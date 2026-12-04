@@ -125,7 +125,7 @@ function DialogInner({
 			<div
 				className="absolute inset-0"
 				data-testid="my-work-new-task-backdrop"
-				onMouseDown={onClose}
+				onMouseDown={form.pending ? undefined : onClose}
 				aria-hidden
 			/>
 			<div
@@ -145,6 +145,7 @@ function DialogInner({
 					<button
 						type="button"
 						onClick={onClose}
+						disabled={form.pending}
 						aria-label="Close dialog"
 						className="rounded-md p-1 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>

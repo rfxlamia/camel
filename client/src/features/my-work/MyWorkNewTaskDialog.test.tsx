@@ -470,3 +470,28 @@ describe("MyWorkNewTaskDialog accessibility", () => {
 		expect(document.activeElement).toBe(last);
 	});
 });
+
+describe("MyWorkNewTaskDialog pending close guard", () => {
+	it("ignores X, Cancel and backdrop while a create is pending", async () => {
+		const pending = deferred<{ id: number; key: string }>();
+		mockCreateCard.mockReturnValue(pending.promise);
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		await typeTitle("Busy");
+		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+		await waitFor(() =>
+			expect(
+				(
+					screen.getByRole("combobox", {
+						name: "Workspace",
+					}) as HTMLSelectElement
+				).disabled,
+			).toBe(true),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		fireEvent.mouseDown(screen.getByTestId("my-work-new-task-backdrop"));
+		expect(onClose).not.toHaveBeenCalled();
+		pending.resolve({ id: 1, key: "A-1" });
+	});
+});

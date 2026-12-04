@@ -57,7 +57,13 @@ export function MyWorkNewTaskDialogBody({
 }) {
 	const { workspaces } = useWorkspace();
 	const catalogs = useTaskMetadataCatalogs();
-	retryRef.current = catalogs.retry;
+	const { retry } = catalogs;
+	useEffect(() => {
+		retryRef.current = retry;
+		return () => {
+			retryRef.current = undefined;
+		};
+	}, [retryRef, retry]);
 	useMyWorkNewTaskPruning(catalogs, form.draft, form.dispatchMetadata);
 	const editorRef = useRef<TaskTitleEditorHandle>(null);
 	const [description, setDescription] = useState("");
@@ -173,6 +179,7 @@ export function MyWorkNewTaskDialogBody({
 				<button
 					type="button"
 					onClick={onClose}
+					disabled={form.pending}
 					className="rounded-md px-3 py-1.5 text-neutral-700 text-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Cancel
