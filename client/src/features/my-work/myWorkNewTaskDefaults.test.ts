@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { Column } from "../board";
 import type { Workspace } from "../workspaces";
 import {
 	defaultBoardColumnId,
+	forgetRememberedWorkspace,
+	readRememberedNewTaskTarget,
 	resolveNewTaskDefaults,
+	writeRememberedNewTaskTarget,
 } from "./myWorkNewTaskDefaults";
 
 function ws(id: number, isPersonal = false): Workspace {
@@ -108,5 +111,56 @@ describe("defaultBoardColumnId", () => {
 		const columns = [col(2, 2), col(1, 1)];
 		defaultBoardColumnId(columns);
 		expect(columns.map((c) => c.id)).toEqual([2, 1]);
+	});
+});
+
+describe("remembered new-task target storage", () => {
+	beforeEach(() => {
+		localStorage.clear();
+	});
+
+	it("round-trips per user", () => {
+		writeRememberedNewTaskTarget(7, { workspaceId: 3, destination: "tracker" });
+		expect(readRememberedNewTaskTarget(7)).toEqual({
+			workspaceId: 3,
+			destination: "tracker",
+		});
+		expect(readRememberedNewTaskTarget(8)).toBeNull();
+	});
+
+	it("returns null for corrupt JSON or unknown destination", () => {
+		const key = "camel:my-work:new-task-target:7";
+		localStorage.setItem(key, "{not json");
+		expect(readRememberedNewTaskTarget(7)).toBeNull();
+		localStorage.setItem(
+			key,
+			JSON.stringify({ workspaceId: 3, destination: "x" }),
+		);
+		expect(readRememberedNewTaskTarget(7)).toBeNull();
+		localStorage.setItem(
+			key,
+			JSON.stringify({ workspaceId: "3", destination: "board" }),
+		);
+		expect(readRememberedNewTaskTarget(7)).toBeNull();
+	});
+
+	it("forgets only when the workspace matches", () => {
+		writeRememberedNewTaskTarget(7, { workspaceId: 3, destination: "board" });
+		forgetRememberedWorkspace(7, 4);
+		expect(readRememberedNewTaskTarget(7)).not.toBeNull();
+		forgetRememberedWorkspace(7, 3);
+		expect(readRememberedNewTaskTarget(7)).toBeNull();
+	});
+
+	it("never throws when storage fails", () => {
+		const orig = Storage.prototype.getItem;
+		Storage.prototype.getItem = () => {
+			throw new Error("denied");
+		};
+		try {
+			expect(readRememberedNewTaskTarget(7)).toBeNull();
+		} finally {
+			Storage.prototype.getItem = orig;
+		}
 	});
 });

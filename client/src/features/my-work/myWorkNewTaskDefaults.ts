@@ -51,3 +51,53 @@ export function defaultBoardColumnId(
 	}
 	return best ? best.id : null;
 }
+
+const STORAGE_PREFIX = "camel:my-work:new-task-target:";
+
+function storageKey(userId: number): string {
+	return `${STORAGE_PREFIX}${userId}`;
+}
+
+export function readRememberedNewTaskTarget(
+	userId: number,
+): NewTaskTarget | null {
+	try {
+		const raw = localStorage.getItem(storageKey(userId));
+		if (raw === null) return null;
+		const parsed: unknown = JSON.parse(raw);
+		if (typeof parsed !== "object" || parsed === null) return null;
+		const { workspaceId, destination } = parsed as Record<string, unknown>;
+		if (typeof workspaceId !== "number" || !Number.isFinite(workspaceId)) {
+			return null;
+		}
+		if (destination !== "board" && destination !== "tracker") return null;
+		return { workspaceId, destination };
+	} catch {
+		return null;
+	}
+}
+
+export function writeRememberedNewTaskTarget(
+	userId: number,
+	value: NewTaskTarget,
+): void {
+	try {
+		localStorage.setItem(storageKey(userId), JSON.stringify(value));
+	} catch {
+		// Storage unavailable: remembering is best-effort.
+	}
+}
+
+export function forgetRememberedWorkspace(
+	userId: number,
+	workspaceId: number,
+): void {
+	try {
+		const current = readRememberedNewTaskTarget(userId);
+		if (current && current.workspaceId === workspaceId) {
+			localStorage.removeItem(storageKey(userId));
+		}
+	} catch {
+		// Best-effort.
+	}
+}
