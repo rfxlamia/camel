@@ -123,7 +123,10 @@ export async function createTask(req: CreateTaskRequest): Promise<CreatedTask> {
 		workspaceId: target.workspaceId,
 		title: input.title,
 	};
-	if (destination === "board" && columnId !== null) {
+	if (destination === "board") {
+		if (columnId === null) {
+			throw new Error("Board destination requires a resolved column");
+		}
 		const card = await api.createCard(
 			target.workspaceId,
 			buildBoardPayload(draft, creatorId, columnId, input),

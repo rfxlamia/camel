@@ -101,6 +101,9 @@ export function useMyWorkNewTask({
 	const submit = useCallback(
 		async (input: SubmitInput): Promise<CreatedTask | null> => {
 			if (!target || pendingRef.current) return null;
+			if (destination === "board" && (!boardAvailable || columnId === null)) {
+				return null;
+			}
 			pendingRef.current = true;
 			setPending(true);
 			setFieldErrors({});
@@ -150,6 +153,7 @@ export function useMyWorkNewTask({
 		[
 			target,
 			destination,
+			boardAvailable,
 			columnId,
 			draft,
 			columns.items,

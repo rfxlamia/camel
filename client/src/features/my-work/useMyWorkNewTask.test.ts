@@ -469,3 +469,32 @@ describe("useMyWorkNewTask lost access", () => {
 		});
 	});
 });
+
+describe("useMyWorkNewTask submit guard", () => {
+	it("does not create anything while board columns are loading", async () => {
+		mockGetBoard.mockReturnValue(new Promise(() => {}));
+		const { result } = setup();
+		expect(result.current.columns.status).toBe("loading");
+		let out: unknown = "unset";
+		await act(async () => {
+			out = await result.current.submit({ title: "T" });
+		});
+		expect(out).toBeNull();
+		expect(mockCreateCard).not.toHaveBeenCalled();
+		expect(mockCreateWorkItem).not.toHaveBeenCalled();
+		expect(result.current.pending).toBe(false);
+	});
+
+	it("does not create anything after the board columns failed to load", async () => {
+		mockGetBoard.mockRejectedValue(new Error("down"));
+		const { result } = setup();
+		await waitFor(() => expect(result.current.columns.status).toBe("failed"));
+		let out: unknown = "unset";
+		await act(async () => {
+			out = await result.current.submit({ title: "T" });
+		});
+		expect(out).toBeNull();
+		expect(mockCreateCard).not.toHaveBeenCalled();
+		expect(mockCreateWorkItem).not.toHaveBeenCalled();
+	});
+});
