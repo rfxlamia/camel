@@ -7,9 +7,16 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { useMemo } from "react";
+import {
+	MemoryRouter,
+	Route,
+	Routes,
+	useLocation,
+	useSearchParams,
+} from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MyWorkItem } from "../shared/myWorkTypes";
+import type { MyWorkItem } from "../../shared/myWorkTypes";
 
 const {
 	mockListMyWork,
@@ -37,7 +44,7 @@ const {
 	mockDelayedLoading: { disableDelay: true },
 }));
 
-vi.mock("../api", () => ({
+vi.mock("../../api", () => ({
 	api: {
 		listMyWork: (...a: unknown[]) => mockListMyWork(...a),
 		listActiveMyWorkCandidates: (...a: unknown[]) => mockListActive(...a),
@@ -51,12 +58,12 @@ vi.mock("../api", () => ({
 	ApiError: class ApiError extends Error {},
 }));
 
-vi.mock("../shared/WorkspaceContext", () => ({
+vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => mockUseWorkspace(),
 }));
 
-vi.mock("../features/my-work", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../features/my-work")>();
+vi.mock("./index", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./index")>();
 	return {
 		...actual,
 		useDelayedLoading: (loading: boolean) => {
@@ -66,7 +73,40 @@ vi.mock("../features/my-work", async (importOriginal) => {
 	};
 });
 
-import MyWorkPage from "./MyWorkPage";
+import { MyWorkPageView, parseMyWorkViewState, useMyWorkData } from "./index";
+
+/**
+ * Feature modules may not import pages/, so this mirrors MyWorkPage's wiring of
+ * useMyWorkData into MyWorkPageView (onListRefresh = fresh load, no detail).
+ */
+function MyWorkPage() {
+	const [searchParams] = useSearchParams();
+	const view = useMemo(
+		() => parseMyWorkViewState(searchParams),
+		[searchParams],
+	);
+	const data = useMyWorkData(view);
+	return (
+		<MyWorkPageView
+			view={view}
+			detailSelection={null}
+			loaded={data.loaded}
+			loading={data.loading}
+			loadError={data.loadError}
+			workspaceOptions={data.workspaceOptions}
+			updateView={() => {}}
+			handlePageChange={data.handlePageChange}
+			onRefresh={() => void data.loadData({ fresh: true, refreshDetail: true })}
+			onListRefresh={() =>
+				void data.loadData({ fresh: true, refreshDetail: false })
+			}
+			onRetry={() => void data.loadData({ fresh: true, refreshDetail: true })}
+			onSelect={() => {}}
+			onCloseDetail={() => {}}
+			detailRefreshToken={data.detailRefreshToken}
+		/>
+	);
+}
 
 const A = {
 	id: 1,
