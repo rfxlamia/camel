@@ -20,6 +20,7 @@ import {
 	resolveNewTaskDefaults,
 	writeRememberedNewTaskTarget,
 } from "./myWorkNewTaskDefaults";
+import { classifyNewTaskError } from "./myWorkNewTaskErrors";
 import type { CreatedTaskInfo } from "./myWorkNewTaskVisibility";
 import { useMyWorkNewTaskColumns } from "./useMyWorkNewTaskColumns";
 
@@ -39,6 +40,24 @@ export interface UseMyWorkNewTaskOptions {
 	onCreated: (created: CreatedTask) => void;
 	catalogRetry: (key: CatalogRetryKey) => void;
 }
+
+export interface NewTaskFormError {
+	kind: "validation" | "session" | "network" | "columnMissing" | "notFound";
+	message: string;
+	retryable: boolean;
+}
+
+const COLUMN_MISSING_MESSAGE = "That column no longer exists";
+const NOT_FOUND_MESSAGE = "Could not create \u2014 the target was not found";
+
+const CATALOG_KEY_BY_FIELD: Record<string, CatalogRetryKey> = {
+	assigneeIds: "assignee",
+	priorityId: "priority",
+	labelIds: "label",
+	statusId: "status",
+	projectId: "project",
+	phaseId: "project",
+};
 
 export interface SubmitInput {
 	title: string;
@@ -101,7 +120,10 @@ function buildTrackerPayload(
  * title is owned by the caller. This hook never switches the active workspace
  * and only calls getBoard / createCard / createWorkItem.
  */
-export function useMyWorkNewTask({ onCreated }: UseMyWorkNewTaskOptions) {
+export function useMyWorkNewTask({
+	onCreated,
+	catalogRetry,
+}: UseMyWorkNewTaskOptions) {
 	const { user, workspaces, activeWorkspaceId } = useWorkspace();
 	const [target, setTargetState] = useState<NewTaskTarget | null>(() =>
 		resolveNewTaskDefaults(
@@ -118,6 +140,8 @@ export function useMyWorkNewTask({ onCreated }: UseMyWorkNewTaskOptions) {
 	const [chosenColumnId, setColumnId] = useState<number | null>(null);
 	const [pending, setPending] = useState(false);
 	const pendingRef = useRef(false);
+	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+	const [error, setError] = useState<NewTaskFormError | null>(null);
 
 	const { columns, reload: reloadColumns } = useMyWorkNewTaskColumns(
 		target?.workspaceId ?? null,
@@ -159,6 +183,8 @@ export function useMyWorkNewTask({ onCreated }: UseMyWorkNewTaskOptions) {
 			if (!target || pendingRef.current) return null;
 			pendingRef.current = true;
 			setPending(true);
+			setFieldErrors({});
+			setError(null);
 			try {
 				let created: CreatedTask;
 				if (destination === "board" && columnId !== null) {
@@ -195,14 +221,62 @@ export function useMyWorkNewTask({ onCreated }: UseMyWorkNewTaskOptions) {
 				});
 				onCreated(created);
 				return created;
-			} catch {
+			} catch (e) {
+				const outcome = classifyNewTaskError(e);
+				switch (outcome.kind) {
+					case "wip":
+						setFieldErrors({ [outcome.field]: outcome.message });
+						break;
+					case "fields": {
+						setFieldErrors(outcome.fieldErrors);
+						const keys = new Set<CatalogRetryKey>();
+						for (const field of Object.keys(outcome.fieldErrors)) {
+							const key = CATALOG_KEY_BY_FIELD[field];
+							if (key) keys.add(key);
+						}
+						for (const key of keys) catalogRetry(key);
+						break;
+					}
+					case "columnMissing":
+						setColumnId(null);
+						reloadColumns();
+						setError({
+							kind: "columnMissing",
+							message: COLUMN_MISSING_MESSAGE,
+							retryable: false,
+						});
+						break;
+					case "notFound":
+						setError({
+							kind: "notFound",
+							message: NOT_FOUND_MESSAGE,
+							retryable: false,
+						});
+						break;
+					default:
+						setError({
+							kind: outcome.kind,
+							message: outcome.message,
+							retryable: outcome.kind === "network",
+						});
+				}
 				return null;
 			} finally {
 				pendingRef.current = false;
 				setPending(false);
 			}
 		},
-		[target, destination, columnId, draft, columns.items, user.id, onCreated],
+		[
+			target,
+			destination,
+			columnId,
+			draft,
+			columns.items,
+			user.id,
+			onCreated,
+			catalogRetry,
+			reloadColumns,
+		],
 	);
 
 	return {
@@ -218,6 +292,8 @@ export function useMyWorkNewTask({ onCreated }: UseMyWorkNewTaskOptions) {
 		boardAvailable,
 		canSubmit,
 		pending,
+		fieldErrors,
+		error,
 		submit,
 	};
 }

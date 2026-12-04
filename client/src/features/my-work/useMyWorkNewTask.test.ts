@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../shared/apiRequest";
 
 const { mockGetBoard, mockCreateCard, mockCreateWorkItem, mockUseWorkspace } =
 	vi.hoisted(() => ({
@@ -327,5 +328,101 @@ describe("useMyWorkNewTask board availability", () => {
 		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
 		expect(result.current.columnId).toBe(11);
 		expect(result.current.canSubmit).toBe(true);
+	});
+});
+
+describe("useMyWorkNewTask create failures", () => {
+	async function failWith(error: unknown) {
+		mockCreateCard.mockRejectedValue(error);
+		const hook = setup();
+		await waitFor(() =>
+			expect(hook.result.current.columns.status).toBe("ready"),
+		);
+		act(() => {
+			hook.result.current.dispatchMetadata({ type: "toggleLabel", id: 4 });
+		});
+		let out: unknown;
+		await act(async () => {
+			out = await hook.result.current.submit({ title: "T" });
+		});
+		expect(out).toBeNull();
+		expect(onCreated).not.toHaveBeenCalled();
+		expect(hook.result.current.pending).toBe(false);
+		expect(hook.result.current.draft.labelIds).toEqual([4]);
+		return hook;
+	}
+
+	it("maps a WIP 409 to a columnId field error", async () => {
+		const { result } = await failWith(new ApiError("WIP limit reached", 409));
+		expect(result.current.fieldErrors).toEqual({
+			columnId: "WIP limit reached",
+		});
+	});
+
+	it("maps 400 phaseId to a field error and retries the project catalog", async () => {
+		const { result } = await failWith(
+			new ApiError("bad", 400, undefined, undefined, { phaseId: "Phase gone" }),
+		);
+		expect(result.current.fieldErrors.phaseId).toBe("Phase gone");
+		expect(catalogRetry).toHaveBeenCalledWith("project");
+	});
+
+	it("maps 400 labelIds to a field error and retries the label catalog", async () => {
+		const { result } = await failWith(
+			new ApiError("bad", 400, undefined, undefined, {
+				labelIds: "Label gone",
+			}),
+		);
+		expect(result.current.fieldErrors.labelIds).toBe("Label gone");
+		expect(catalogRetry).toHaveBeenCalledWith("label");
+		expect(result.current.draft.labelIds).toEqual([4]);
+	});
+
+	it("keeps a signable-assignee columnId message on the column field", async () => {
+		const msg = "column signable assignee must be a member of this workspace";
+		const { result } = await failWith(
+			new ApiError("bad", 400, undefined, undefined, {
+				columnId: msg,
+			} as never),
+		);
+		expect(result.current.fieldErrors.columnId).toBe(msg);
+		expect(catalogRetry).not.toHaveBeenCalled();
+	});
+
+	it("reloads columns and resets the column when it no longer exists", async () => {
+		const { result } = await failWith(new ApiError("column not found", 404));
+		expect(result.current.error?.message).toBe("That column no longer exists");
+		expect(mockGetBoard).toHaveBeenCalledTimes(2);
+		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
+		expect(result.current.columnId).toBe(11);
+	});
+
+	it("marks network errors retryable", async () => {
+		const { result } = await failWith(new TypeError("Failed to fetch"));
+		expect(result.current.error?.retryable).toBe(true);
+	});
+
+	it("carries validation and session messages as non-retryable", async () => {
+		const v = await failWith(new ApiError("Title too long", 400));
+		expect(v.result.current.error).toMatchObject({
+			kind: "validation",
+			message: "Title too long",
+			retryable: false,
+		});
+		const s = await failWith(new ApiError("nope", 401));
+		expect(s.result.current.error).toMatchObject({
+			kind: "session",
+			retryable: false,
+		});
+	});
+
+	it("clears previous errors when a new submit starts", async () => {
+		const { result } = await failWith(new ApiError("WIP limit reached", 409));
+		mockCreateCard.mockResolvedValue({ id: 9 });
+		await act(async () => {
+			await result.current.submit({ title: "T" });
+		});
+		expect(result.current.fieldErrors).toEqual({});
+		expect(result.current.error).toBeNull();
 	});
 });
