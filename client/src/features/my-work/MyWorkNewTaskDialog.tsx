@@ -19,7 +19,9 @@ import {
 	TrackerCreateMetadataFields,
 	type TrackerCreatePickerName,
 } from "../tracker";
+import { MyWorkNewTaskSuccess } from "./MyWorkNewTaskSuccess";
 import { MyWorkNewTaskTargetFields } from "./MyWorkNewTaskTargetFields";
+import { isCreatedTaskHiddenByView } from "./myWorkNewTaskVisibility";
 import type { MyWorkViewState } from "./myWorkUtils";
 import {
 	type CatalogRetryKey,
@@ -177,7 +179,21 @@ function DialogBody({
 	);
 }
 
-function DialogInner({ onClose, onCreated }: MyWorkNewTaskDialogProps) {
+function DialogInner({
+	onClose,
+	onCreated,
+	onOpen,
+	view,
+}: MyWorkNewTaskDialogProps) {
+	const { workspaces } = useWorkspace();
+	const [created, setCreated] = useState<CreatedTask | null>(null);
+	const handleCreated = useCallback(
+		(task: CreatedTask) => {
+			setCreated(task);
+			onCreated(task);
+		},
+		[onCreated],
+	);
 	const retryRef = useRef<((key: CatalogRetryKey) => void) | undefined>(
 		undefined,
 	);
@@ -185,7 +201,7 @@ function DialogInner({ onClose, onCreated }: MyWorkNewTaskDialogProps) {
 		(key: CatalogRetryKey) => retryRef.current?.(key),
 		[],
 	);
-	const form = useMyWorkNewTask({ onCreated, catalogRetry });
+	const form = useMyWorkNewTask({ onCreated: handleCreated, catalogRetry });
 
 	return (
 		<div className="fixed inset-0 z-50 flex items-end justify-center bg-neutral-900/40 backdrop-blur-[2px] md:items-start md:p-4 md:pt-[10vh]">
@@ -211,17 +227,33 @@ function DialogInner({ onClose, onCreated }: MyWorkNewTaskDialogProps) {
 					<button
 						type="button"
 						onClick={onClose}
-						aria-label="Close"
+						aria-label="Close dialog"
 						className="rounded-md p-1 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						<X size={16} aria-hidden />
 					</button>
 				</header>
-				<TaskMetadataCatalogProvider
-					workspaceId={form.target?.workspaceId ?? null}
-				>
-					<DialogBody form={form} retryRef={retryRef} onClose={onClose} />
-				</TaskMetadataCatalogProvider>
+				{created ? (
+					<MyWorkNewTaskSuccess
+						created={created}
+						workspaceName={
+							workspaces.find((w) => w.id === created.workspaceId)?.name ?? ""
+						}
+						hiddenByFilters={isCreatedTaskHiddenByView(view, created)}
+						onOpen={() => onOpen(created)}
+						onCreateAnother={() => {
+							form.dispatchMetadata({ type: "reset" });
+							setCreated(null);
+						}}
+						onClose={onClose}
+					/>
+				) : (
+					<TaskMetadataCatalogProvider
+						workspaceId={form.target?.workspaceId ?? null}
+					>
+						<DialogBody form={form} retryRef={retryRef} onClose={onClose} />
+					</TaskMetadataCatalogProvider>
+				)}
 			</div>
 		</div>
 	);

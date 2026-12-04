@@ -278,3 +278,61 @@ describe("MyWorkNewTaskDialog unavailable and pending states", () => {
 		await waitFor(() => expect(document.activeElement).toBe(columnSelect));
 	});
 });
+
+describe("MyWorkNewTaskDialog success panel", () => {
+	async function createInBeta(view = DEFAULT_MY_WORK_VIEW_STATE) {
+		renderDialog(view);
+		await screen.findByRole("combobox", { name: "Column" });
+		fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
+			target: { value: "2" },
+		});
+		await waitFor(() => expect(mockGetBoard).toHaveBeenCalledWith(2));
+		await screen.findByRole("combobox", { name: "Column" });
+		await typeTitle("Ship it");
+		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+		return screen.findByText("Created in Beta");
+	}
+
+	it("confirms the created task with open, another and close actions", async () => {
+		await createInBeta();
+		expect(screen.getByRole("button", { name: "Open in Board" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Create another" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+		expect(onCreated).toHaveBeenCalledTimes(1);
+		expect(onCreated).toHaveBeenCalledWith({
+			id: 55,
+			key: "B-12",
+			source: "board",
+			workspaceId: 2,
+			title: "Ship it",
+			inDoneColumn: false,
+		});
+		expect(screen.queryByText("Hidden by current filters")).toBeNull();
+	});
+
+	it("notes when current filters hide the created task", async () => {
+		await createInBeta({ ...DEFAULT_MY_WORK_VIEW_STATE, workspaceId: 1 });
+		expect(screen.getByText("Hidden by current filters")).toBeTruthy();
+	});
+
+	it("passes the created identity to onOpen", async () => {
+		await createInBeta();
+		fireEvent.click(screen.getByRole("button", { name: "Open in Board" }));
+		expect(onOpen).toHaveBeenCalledWith(
+			expect.objectContaining({ id: 55, source: "board", workspaceId: 2 }),
+		);
+	});
+
+	it("clears the title but keeps the target on Create another", async () => {
+		await createInBeta();
+		fireEvent.click(screen.getByRole("button", { name: "Create another" }));
+		const title = (await screen.findByRole("combobox", {
+			name: /task title/i,
+		})) as HTMLTextAreaElement;
+		expect(title.value).toBe("");
+		expect(
+			(screen.getByRole("combobox", { name: "Workspace" }) as HTMLSelectElement)
+				.value,
+		).toBe("2");
+	});
+});
