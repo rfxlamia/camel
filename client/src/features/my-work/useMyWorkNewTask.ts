@@ -1,0 +1,219 @@
+import { useCallback, useReducer, useRef, useState } from "react";
+import { api } from "../../api";
+import type {
+	BoardCreatePayload,
+	TrackerCreatePayload,
+} from "../../shared/taskCreateContracts";
+import {
+	createInitialTaskMetadataDraft,
+	selectTaskMetadataPayload,
+	type TaskMetadataAction,
+	type TaskMetadataDraft,
+	taskMetadataReducer,
+} from "../../shared/taskMetadataDraft";
+import { useWorkspace } from "../../shared/WorkspaceContext";
+import {
+	defaultBoardColumnId,
+	type NewTaskDestination,
+	type NewTaskTarget,
+	readRememberedNewTaskTarget,
+	resolveNewTaskDefaults,
+	writeRememberedNewTaskTarget,
+} from "./myWorkNewTaskDefaults";
+import type { CreatedTaskInfo } from "./myWorkNewTaskVisibility";
+import { useMyWorkNewTaskColumns } from "./useMyWorkNewTaskColumns";
+
+export type CatalogRetryKey =
+	| "assignee"
+	| "priority"
+	| "label"
+	| "status"
+	| "project";
+
+export interface CreatedTask extends CreatedTaskInfo {
+	id: number;
+	key: string | null;
+}
+
+export interface UseMyWorkNewTaskOptions {
+	onCreated: (created: CreatedTask) => void;
+	catalogRetry: (key: CatalogRetryKey) => void;
+}
+
+export interface SubmitInput {
+	title: string;
+	description?: string;
+}
+
+const RESET_ALL = "resetAll";
+
+function draftReducer(
+	state: TaskMetadataDraft,
+	action: TaskMetadataAction,
+): TaskMetadataDraft {
+	if (action.type === RESET_ALL) return createInitialTaskMetadataDraft();
+	return taskMetadataReducer(state, action);
+}
+
+function buildBoardPayload(
+	draft: TaskMetadataDraft,
+	creatorId: number,
+	columnId: number,
+	input: SubmitInput,
+): BoardCreatePayload {
+	const {
+		statusId: _s,
+		startDate: _a,
+		endDate: _b,
+		...meta
+	} = selectTaskMetadataPayload(draft);
+	return {
+		...meta,
+		columnId,
+		title: input.title,
+		...(input.description ? { description: input.description } : {}),
+		assigneeIds: [...new Set([creatorId, ...draft.assigneeIds])],
+	};
+}
+
+function buildTrackerPayload(
+	draft: TaskMetadataDraft,
+	creatorId: number,
+	input: SubmitInput,
+): TrackerCreatePayload {
+	const { dueDate: _d, ...meta } = selectTaskMetadataPayload(draft);
+	return {
+		...meta,
+		title: input.title,
+		...(input.description ? { description: input.description } : {}),
+		assigneeIds: [...new Set([creatorId, ...draft.assigneeIds])],
+	};
+}
+
+/**
+ * State and submit logic for the My Work New-task dialog.
+ *
+ * Returns: `target` / `setTarget`, `destination`, `draft` / `dispatchMetadata`
+ * (workspace-scoped metadata), `columns` {status, items} / `reloadColumns`,
+ * `columnId` / `setColumnId`, `boardAvailable`, `canSubmit`, `pending`,
+ * `fieldErrors`, `error`, and `submit({ title, description })`, which resolves
+ * to the created task (also passed to `onCreated`) or null on failure. The
+ * title is owned by the caller. This hook never switches the active workspace
+ * and only calls getBoard / createCard / createWorkItem.
+ */
+export function useMyWorkNewTask({ onCreated }: UseMyWorkNewTaskOptions) {
+	const { user, workspaces, activeWorkspaceId } = useWorkspace();
+	const [target, setTargetState] = useState<NewTaskTarget | null>(() =>
+		resolveNewTaskDefaults(
+			workspaces,
+			readRememberedNewTaskTarget(user.id),
+			activeWorkspaceId,
+		),
+	);
+	const [draft, dispatchMetadata] = useReducer(
+		draftReducer,
+		undefined,
+		createInitialTaskMetadataDraft,
+	);
+	const [chosenColumnId, setColumnId] = useState<number | null>(null);
+	const [pending, setPending] = useState(false);
+	const pendingRef = useRef(false);
+
+	const { columns, reload: reloadColumns } = useMyWorkNewTaskColumns(
+		target?.workspaceId ?? null,
+	);
+	const defaultColumnId =
+		columns.status === "ready" ? defaultBoardColumnId(columns.items) : null;
+	const columnId =
+		chosenColumnId !== null &&
+		columns.items.some((c) => c.id === chosenColumnId)
+			? chosenColumnId
+			: defaultColumnId;
+	const boardAvailable = columns.status === "ready" && defaultColumnId !== null;
+	const destination: NewTaskDestination =
+		target?.destination === "board" &&
+		columns.status === "ready" &&
+		!boardAvailable
+			? "tracker"
+			: (target?.destination ?? "board");
+
+	const setTarget = useCallback(
+		(next: NewTaskTarget) => {
+			if (target && next.workspaceId !== target.workspaceId) {
+				dispatchMetadata({ type: RESET_ALL });
+				setColumnId(null);
+			}
+			setTargetState(next);
+		},
+		[target],
+	);
+
+	const canSubmit =
+		target !== null &&
+		(destination === "tracker" || (boardAvailable && columnId !== null));
+
+	const submit = useCallback(
+		async (input: SubmitInput): Promise<CreatedTask | null> => {
+			if (!target || pendingRef.current) return null;
+			pendingRef.current = true;
+			setPending(true);
+			try {
+				let created: CreatedTask;
+				if (destination === "board" && columnId !== null) {
+					const card = await api.createCard(
+						target.workspaceId,
+						buildBoardPayload(draft, user.id, columnId, input),
+					);
+					created = {
+						id: card.id,
+						key: card.key ?? null,
+						source: "board",
+						workspaceId: target.workspaceId,
+						title: input.title,
+						inDoneColumn:
+							columns.items.find((c) => c.id === columnId)?.isDone ?? false,
+					};
+				} else {
+					const item = await api.createWorkItem(
+						target.workspaceId,
+						buildTrackerPayload(draft, user.id, input),
+					);
+					created = {
+						id: item.id,
+						key: item.key ?? null,
+						source: "tracker",
+						workspaceId: target.workspaceId,
+						title: input.title,
+						inDoneColumn: false,
+					};
+				}
+				writeRememberedNewTaskTarget(user.id, {
+					workspaceId: target.workspaceId,
+					destination,
+				});
+				onCreated(created);
+				return created;
+			} finally {
+				pendingRef.current = false;
+				setPending(false);
+			}
+		},
+		[target, destination, columnId, draft, columns.items, user.id, onCreated],
+	);
+
+	return {
+		target,
+		setTarget,
+		destination,
+		draft,
+		dispatchMetadata,
+		columns,
+		reloadColumns,
+		columnId,
+		setColumnId,
+		boardAvailable,
+		canSubmit,
+		pending,
+		submit,
+	};
+}
