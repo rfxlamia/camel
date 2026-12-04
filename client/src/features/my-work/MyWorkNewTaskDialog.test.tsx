@@ -1,0 +1,197 @@
+// @vitest-environment jsdom
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const {
+	mockGetBoard,
+	mockCreateCard,
+	mockCreateWorkItem,
+	mockGetMembers,
+	mockListVocab,
+	mockListProjects,
+	mockUseWorkspace,
+} = vi.hoisted(() => ({
+	mockGetBoard: vi.fn(),
+	mockCreateCard: vi.fn(),
+	mockCreateWorkItem: vi.fn(),
+	mockGetMembers: vi.fn(),
+	mockListVocab: vi.fn(),
+	mockListProjects: vi.fn(),
+	mockUseWorkspace: vi.fn(),
+}));
+
+vi.mock("../../api", () => ({
+	api: {
+		getBoard: (...a: unknown[]) => mockGetBoard(...a),
+		createCard: (...a: unknown[]) => mockCreateCard(...a),
+		createWorkItem: (...a: unknown[]) => mockCreateWorkItem(...a),
+		getWorkspaceMembers: (...a: unknown[]) => mockGetMembers(...a),
+		listTrackerVocabularies: (...a: unknown[]) => mockListVocab(...a),
+		listTrackerProjects: (...a: unknown[]) => mockListProjects(...a),
+	},
+}));
+
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => mockUseWorkspace(),
+}));
+
+import MyWorkNewTaskDialog from "./MyWorkNewTaskDialog";
+import { DEFAULT_MY_WORK_VIEW_STATE } from "./myWorkUtils";
+
+function ws(id: number, name: string) {
+	return { id, name, role: "member", isPersonal: false, memberCount: 2 };
+}
+
+function column(id: number, title: string, overrides = {}) {
+	return {
+		id,
+		title,
+		position: id,
+		wipLimit: null,
+		policy: "",
+		isDone: false,
+		isSignable: false,
+		signableAssigneeId: null,
+		color: null,
+		cards: [],
+		...overrides,
+	};
+}
+
+function vocab(id: number, kind: string, name: string) {
+	return { id, kind, name, position: id, colour: "#888" };
+}
+
+function deferred<T>() {
+	let resolve!: (v: T) => void;
+	let reject!: (e: unknown) => void;
+	const promise = new Promise<T>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+}
+
+const onClose = vi.fn();
+const onCreated = vi.fn();
+const onOpen = vi.fn();
+
+function renderDialog(view = DEFAULT_MY_WORK_VIEW_STATE) {
+	return render(
+		<MyWorkNewTaskDialog
+			open
+			onClose={onClose}
+			onCreated={onCreated}
+			onOpen={onOpen}
+			view={view}
+		/>,
+	);
+}
+
+async function typeTitle(text: string) {
+	const input = await screen.findByRole("combobox", { name: /task title/i });
+	fireEvent.change(input, { target: { value: text } });
+}
+
+beforeEach(() => {
+	localStorage.clear();
+	mockUseWorkspace.mockReturnValue({
+		user: { id: 7 },
+		workspaces: [ws(1, "Alpha"), ws(2, "Beta"), ws(3, "Gamma")],
+		activeWorkspaceId: 1,
+		reloadWorkspaces: vi.fn().mockResolvedValue([]),
+	});
+	mockGetBoard.mockResolvedValue({
+		columns: [
+			column(11, "Todo"),
+			column(12, "Doing"),
+			column(13, "Done", { isDone: true }),
+		],
+	});
+	mockCreateCard.mockResolvedValue({ id: 55, key: "B-12" });
+	mockCreateWorkItem.mockResolvedValue({ id: 66, key: "T-3" });
+	mockGetMembers.mockResolvedValue({ members: [] });
+	mockListVocab.mockImplementation(async (_id: number, kind: string) =>
+		kind === "status"
+			? [vocab(1, "status", "Backlog"), vocab(2, "status", "Todo")]
+			: [],
+	);
+	mockListProjects.mockResolvedValue([]);
+});
+
+afterEach(() => {
+	cleanup();
+	vi.clearAllMocks();
+});
+
+describe("MyWorkNewTaskDialog render and submit", () => {
+	it("opens with workspace, destination and column defaults", async () => {
+		renderDialog();
+		const dialog = await screen.findByRole("dialog", { name: "New task" });
+		const workspace = within(dialog).getByRole("combobox", {
+			name: "Workspace",
+		}) as HTMLSelectElement;
+		expect(Array.from(workspace.options).map((o) => o.textContent)).toEqual([
+			"Alpha",
+			"Beta",
+			"Gamma",
+		]);
+		expect(
+			within(dialog)
+				.getByRole("button", { name: "Board" })
+				.getAttribute("aria-pressed"),
+		).toBe("true");
+		expect(
+			within(dialog)
+				.getByRole("button", { name: "Tracker" })
+				.getAttribute("aria-pressed"),
+		).toBe("false");
+		const column = (await within(dialog).findByRole("combobox", {
+			name: "Column",
+		})) as HTMLSelectElement;
+		await waitFor(() => expect(column.value).toBe("11"));
+		expect(within(dialog).getByText("You (always assigned)")).toBeTruthy();
+	});
+
+	it("creates a board card from the typed title", async () => {
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		await typeTitle("Fix login");
+		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+		await waitFor(() => expect(mockCreateCard).toHaveBeenCalledTimes(1));
+		expect(mockCreateCard.mock.calls[0][0]).toBe(1);
+		expect(mockCreateCard.mock.calls[0][1]).toMatchObject({
+			title: "Fix login",
+			columnId: 11,
+		});
+	});
+
+	it("shows tracker defaults and the status picker, hiding the column", async () => {
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		expect(screen.queryByRole("button", { name: /^Status/ })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Tracker" }));
+		expect(screen.queryByRole("combobox", { name: "Column" })).toBeNull();
+		expect(screen.getByText("Backlog (default)")).toBeTruthy();
+		expect(await screen.findByRole("button", { name: /^Status/ })).toBeTruthy();
+		await typeTitle("Plan roadmap");
+		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+		await waitFor(() => expect(mockCreateWorkItem).toHaveBeenCalledTimes(1));
+		expect(mockCreateCard).not.toHaveBeenCalled();
+	});
+
+	it("renders no date or attachment controls", async () => {
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		expect(screen.queryByText(/due date|start date|end date/i)).toBeNull();
+		expect(screen.queryByText(/attach/i)).toBeNull();
+	});
+});
+void deferred;
