@@ -232,7 +232,9 @@ describe("MyWorkNewTaskDialog unavailable and pending states", () => {
 		const create = screen.getByRole("button", { name: "Create task" });
 		fireEvent.click(create);
 		await typeTitle("x".repeat(256));
+		expect((create as HTMLButtonElement).disabled).toBe(false);
 		fireEvent.click(create);
+		fireEvent.submit(create.closest("form") as HTMLFormElement);
 		expect(mockCreateCard).not.toHaveBeenCalled();
 		expect(mockCreateWorkItem).not.toHaveBeenCalled();
 	});
@@ -493,5 +495,46 @@ describe("MyWorkNewTaskDialog pending close guard", () => {
 		fireEvent.mouseDown(screen.getByTestId("my-work-new-task-backdrop"));
 		expect(onClose).not.toHaveBeenCalled();
 		pending.resolve({ id: 1, key: "A-1" });
+	});
+});
+
+describe("MyWorkNewTaskDialog escape layering and focus restore", () => {
+	it("closes an open picker on Escape without closing the dialog", async () => {
+		mockListVocab.mockImplementation(async (_id: number, kind: string) =>
+			kind === "label" ? [vocab(1, "label", "bug")] : [],
+		);
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		fireEvent.click(await screen.findByRole("button", { name: /^Labels/ }));
+		await screen.findByRole("listbox", { name: "Labels" });
+		fireEvent.keyDown(document.activeElement ?? document.body, {
+			key: "Escape",
+		});
+		await waitFor(() =>
+			expect(screen.queryByRole("listbox", { name: "Labels" })).toBeNull(),
+		);
+		expect(onClose).not.toHaveBeenCalled();
+		fireEvent.keyDown(document.activeElement ?? document.body, {
+			key: "Escape",
+		});
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	it("restores focus to the opener when the dialog closes", async () => {
+		const opener = document.createElement("button");
+		document.body.appendChild(opener);
+		opener.focus();
+		const props = {
+			onClose,
+			onCreated,
+			onOpen,
+			view: DEFAULT_MY_WORK_VIEW_STATE,
+		};
+		const { rerender } = render(<MyWorkNewTaskDialog open {...props} />);
+		const title = await screen.findByRole("combobox", { name: /task title/i });
+		await waitFor(() => expect(document.activeElement).toBe(title));
+		rerender(<MyWorkNewTaskDialog open={false} {...props} />);
+		expect(document.activeElement).toBe(opener);
+		opener.remove();
 	});
 });
