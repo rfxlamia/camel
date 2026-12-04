@@ -367,6 +367,7 @@ describe("useMyWorkNewTask create failures", () => {
 			new ApiError("bad", 400, undefined, undefined, { phaseId: "Phase gone" }),
 		);
 		expect(result.current.fieldErrors.phaseId).toBe("Phase gone");
+		expect(catalogRetry).toHaveBeenCalledTimes(1);
 		expect(catalogRetry).toHaveBeenCalledWith("project");
 	});
 
@@ -377,6 +378,7 @@ describe("useMyWorkNewTask create failures", () => {
 			}),
 		);
 		expect(result.current.fieldErrors.labelIds).toBe("Label gone");
+		expect(catalogRetry).toHaveBeenCalledTimes(1);
 		expect(catalogRetry).toHaveBeenCalledWith("label");
 		expect(result.current.draft.labelIds).toEqual([4]);
 	});
@@ -392,8 +394,18 @@ describe("useMyWorkNewTask create failures", () => {
 		expect(catalogRetry).not.toHaveBeenCalled();
 	});
 
-	it("reloads columns and resets the column when it no longer exists", async () => {
-		const { result } = await failWith(new ApiError("column not found", 404));
+	it("reloads columns and resets a chosen column to the default when it no longer exists", async () => {
+		mockGetBoard.mockReset();
+		mockGetBoard.mockResolvedValueOnce({ columns: [column(11), column(12)] });
+		mockGetBoard.mockResolvedValueOnce({ columns: [column(11)] });
+		mockCreateCard.mockRejectedValue(new ApiError("column not found", 404));
+		const { result } = setup();
+		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
+		act(() => result.current.setColumnId(12));
+		expect(result.current.columnId).toBe(12);
+		await act(async () => {
+			await result.current.submit({ title: "T" });
+		});
 		expect(result.current.error?.message).toBe("That column no longer exists");
 		expect(mockGetBoard).toHaveBeenCalledTimes(2);
 		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
