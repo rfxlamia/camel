@@ -336,3 +336,84 @@ describe("MyWorkNewTaskDialog success panel", () => {
 		).toBe("2");
 	});
 });
+
+describe("MyWorkNewTaskDialog catalog composition", () => {
+	const bug = vocab(1, "label", "bug");
+	const ui = vocab(2, "label", "ui");
+	const docs = vocab(3, "label", "docs");
+
+	async function openLabels() {
+		fireEvent.click(await screen.findByRole("button", { name: /^Labels/ }));
+		return screen.findByRole("listbox", { name: "Labels" });
+	}
+
+	function optionNames(list: HTMLElement) {
+		return within(list)
+			.getAllByRole("option")
+			.map((o) => o.textContent?.replace(/\d+$/, "").trim());
+	}
+
+	it("discards the old workspace's late labels after a target switch", async () => {
+		const alphaLabels = deferred<ReturnType<typeof vocab>[]>();
+		mockListVocab.mockImplementation(async (id: number, kind: string) => {
+			if (kind !== "label") return [];
+			return id === 1 ? alphaLabels.promise : [ui];
+		});
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
+			target: { value: "3" },
+		});
+		const list = await openLabels();
+		expect(optionNames(list)).toEqual(["ui"]);
+		alphaLabels.resolve([bug]);
+		await new Promise((r) => setTimeout(r, 20));
+		expect(
+			optionNames(screen.getByRole("listbox", { name: "Labels" })),
+		).toEqual(["ui"]);
+		expect(screen.queryByText("bug")).toBeNull();
+	});
+
+	it("prunes selections missing from a refreshed catalog and keeps the title", async () => {
+		let labelCalls = 0;
+		mockListVocab.mockImplementation(async (_id: number, kind: string) => {
+			if (kind !== "label") return [];
+			labelCalls += 1;
+			return labelCalls === 1 ? [bug, ui, docs] : [ui, docs];
+		});
+		mockCreateCard.mockRejectedValueOnce(
+			Object.assign(new Error("Invalid"), {
+				status: 400,
+				fieldErrors: { labelIds: "Label no longer exists" },
+			}),
+		);
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		await typeTitle("Keep my title");
+		let list = await openLabels();
+		fireEvent.click(within(list).getByRole("option", { name: /bug/ }));
+		fireEvent.click(within(list).getByRole("option", { name: /ui/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+		expect(await screen.findByText("Label no longer exists")).toBeTruthy();
+		await waitFor(() => expect(labelCalls).toBe(2));
+		list = await screen.findByRole("listbox", { name: "Labels" });
+		await waitFor(() => {
+			const selected = (n: RegExp) =>
+				within(list)
+					.getByRole("option", { name: n })
+					.getAttribute("aria-selected");
+			expect(selected(/ui/)).toBe("true");
+			expect(within(list).queryByRole("option", { name: /bug/ })).toBeNull();
+		});
+		expect(
+			(
+				screen.getByRole("combobox", {
+					name: /task title/i,
+				}) as HTMLTextAreaElement
+			).value,
+		).toBe("Keep my title");
+		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+		await waitFor(() => expect(mockCreateCard).toHaveBeenCalledTimes(2));
+		expect(mockCreateCard.mock.calls[1][1].labelIds).toEqual([2]);
+	});
+});

@@ -28,6 +28,7 @@ import {
 	type CreatedTask,
 	useMyWorkNewTask,
 } from "./useMyWorkNewTask";
+import { useMyWorkNewTaskPruning } from "./useMyWorkNewTaskPruning";
 
 export interface MyWorkNewTaskDialogProps {
 	open: boolean;
@@ -72,6 +73,7 @@ function DialogBody({
 	const { workspaces } = useWorkspace();
 	const catalogs = useTaskMetadataCatalogs();
 	retryRef.current = catalogs.retry;
+	useMyWorkNewTaskPruning(catalogs, form.draft, form.dispatchMetadata);
 	const editorRef = useRef<TaskTitleEditorHandle>(null);
 	const [description, setDescription] = useState("");
 	const [titleFilled, setTitleFilled] = useState(false);
@@ -81,6 +83,10 @@ function DialogBody({
 	const fields = useMemo(
 		() => titleFields(catalogs, form.destination),
 		[catalogs, form.destination],
+	);
+
+	const fieldMessages = Object.entries(form.fieldErrors).filter(
+		([field]) => field !== "columnId",
 	);
 
 	const handleSubmit = async (e?: { preventDefault: () => void }) => {
@@ -149,6 +155,13 @@ function DialogBody({
 					projects={itemsOf(catalogs.project)}
 					fieldErrors={form.fieldErrors}
 				/>
+				{fieldMessages.length > 0 && (
+					<ul role="alert" className="font-medium text-error-900 text-xs">
+						{fieldMessages.map(([field, message]) => (
+							<li key={field}>{message}</li>
+						))}
+					</ul>
+				)}
 				<p className="text-neutral-600 text-xs">You (always assigned)</p>
 			</div>
 			<div className="flex items-center justify-end gap-3 border-neutral-200 border-t px-4 py-3 md:px-5">
