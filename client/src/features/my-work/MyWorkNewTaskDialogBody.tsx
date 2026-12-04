@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
 	type TaskMetadataCatalogs,
 	useTaskMetadataCatalogs,
@@ -47,10 +47,12 @@ function titleFields(
 export function MyWorkNewTaskDialogBody({
 	form,
 	retryRef,
+	escapeRef,
 	onClose,
 }: {
 	form: Form;
 	retryRef: { current: ((key: CatalogRetryKey) => void) | undefined };
+	escapeRef: { current: (() => boolean) | undefined };
 	onClose: () => void;
 }) {
 	const { workspaces } = useWorkspace();
@@ -63,6 +65,18 @@ export function MyWorkNewTaskDialogBody({
 	const [openPicker, setOpenPicker] = useState<TrackerCreatePickerName | null>(
 		null,
 	);
+	useEffect(() => {
+		escapeRef.current = () => {
+			if (openPicker) {
+				setOpenPicker(null);
+				return true;
+			}
+			return editorRef.current?.peelEscapeLayer() ?? false;
+		};
+		return () => {
+			escapeRef.current = undefined;
+		};
+	}, [escapeRef, openPicker]);
 	const fields = useMemo(
 		() => titleFields(catalogs, form.destination),
 		[catalogs, form.destination],

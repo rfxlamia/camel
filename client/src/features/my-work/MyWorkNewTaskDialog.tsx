@@ -1,5 +1,11 @@
 import { X } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import {
+	type RefObject,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogProvider";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { MyWorkNewTaskDialogBody } from "./MyWorkNewTaskDialogBody";
@@ -18,6 +24,67 @@ export interface MyWorkNewTaskDialogProps {
 	onCreated: (created: CreatedTask) => void;
 	onOpen: (created: CreatedTask) => void;
 	view: MyWorkViewState;
+}
+
+const FOCUSABLE_SELECTOR =
+	"button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
+
+function trapTab(event: KeyboardEvent, panel: HTMLElement) {
+	const focusable = Array.from(
+		panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+	);
+	const first = focusable[0];
+	const last = focusable[focusable.length - 1];
+	if (!first || !last) return;
+	const active = document.activeElement;
+	if (event.shiftKey && active === first) {
+		event.preventDefault();
+		last.focus();
+	} else if (!event.shiftKey && active === last) {
+		event.preventDefault();
+		first.focus();
+	}
+}
+
+/**
+ * File-local dialog behaviour: focus the title on open (and after "Create
+ * another"), restore the opener's focus on close, trap Tab inside the panel,
+ * and close on Escape unless a create is pending. `escapeRef` lets the body
+ * consume Escape first (open picker, title command menu).
+ */
+function useDialogKeyboard(
+	panelRef: RefObject<HTMLDivElement>,
+	escapeRef: { current: (() => boolean) | undefined },
+	pending: boolean,
+	showingForm: boolean,
+	onClose: () => void,
+) {
+	useEffect(() => {
+		const opener = document.activeElement;
+		return () => {
+			if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+		};
+	}, []);
+
+	useEffect(() => {
+		if (showingForm) panelRef.current?.querySelector("textarea")?.focus();
+	}, [panelRef, showingForm]);
+
+	useEffect(() => {
+		const onKeyDown = (event: KeyboardEvent) => {
+			const panel = panelRef.current;
+			if (!panel) return;
+			if (event.key === "Escape") {
+				event.preventDefault();
+				if (pending || escapeRef.current?.()) return;
+				onClose();
+			} else if (event.key === "Tab") {
+				trapTab(event, panel);
+			}
+		};
+		document.addEventListener("keydown", onKeyDown);
+		return () => document.removeEventListener("keydown", onKeyDown);
+	}, [panelRef, escapeRef, pending, onClose]);
 }
 
 function DialogInner({
@@ -43,6 +110,15 @@ function DialogInner({
 		[],
 	);
 	const form = useMyWorkNewTask({ onCreated: handleCreated, catalogRetry });
+	const panelRef = useRef<HTMLDivElement>(null);
+	const escapeRef = useRef<(() => boolean) | undefined>(undefined);
+	useDialogKeyboard(
+		panelRef,
+		escapeRef,
+		form.pending,
+		created === null,
+		onClose,
+	);
 
 	return (
 		<div className="fixed inset-0 z-50 flex items-end justify-center bg-neutral-900/40 backdrop-blur-[2px] md:items-start md:p-4 md:pt-[10vh]">
@@ -53,6 +129,7 @@ function DialogInner({
 				aria-hidden
 			/>
 			<div
+				ref={panelRef}
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="my-work-new-task-title"
@@ -95,6 +172,7 @@ function DialogInner({
 						<MyWorkNewTaskDialogBody
 							form={form}
 							retryRef={retryRef}
+							escapeRef={escapeRef}
 							onClose={onClose}
 						/>
 					</TaskMetadataCatalogProvider>

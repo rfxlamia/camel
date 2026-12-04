@@ -417,3 +417,56 @@ describe("MyWorkNewTaskDialog catalog composition", () => {
 		expect(mockCreateCard.mock.calls[1][1].labelIds).toEqual([2]);
 	});
 });
+
+describe("MyWorkNewTaskDialog accessibility", () => {
+	it("focuses the title editor when opened", async () => {
+		renderDialog();
+		const title = await screen.findByRole("combobox", { name: /task title/i });
+		await waitFor(() => expect(document.activeElement).toBe(title));
+	});
+
+	it("closes on Escape unless a create is pending", async () => {
+		const pending = deferred<{ id: number; key: string }>();
+		mockCreateCard.mockReturnValue(pending.promise);
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		fireEvent.keyDown(document.activeElement ?? document.body, {
+			key: "Escape",
+		});
+		expect(onClose).toHaveBeenCalledTimes(1);
+		await typeTitle("Hold on");
+		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+		await waitFor(() =>
+			expect(
+				(
+					screen.getByRole("combobox", {
+						name: "Workspace",
+					}) as HTMLSelectElement
+				).disabled,
+			).toBe(true),
+		);
+		fireEvent.keyDown(document.activeElement ?? document.body, {
+			key: "Escape",
+		});
+		expect(onClose).toHaveBeenCalledTimes(1);
+		pending.resolve({ id: 1, key: "A-1" });
+	});
+
+	it("wraps Tab from the last focusable element to the first", async () => {
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		const dialog = screen.getByRole("dialog", { name: "New task" });
+		const focusable = Array.from(
+			dialog.querySelectorAll<HTMLElement>(
+				"button:not([disabled]), select:not([disabled]), textarea:not([disabled]), input:not([disabled])",
+			),
+		);
+		const first = focusable[0];
+		const last = focusable[focusable.length - 1];
+		last.focus();
+		fireEvent.keyDown(last, { key: "Tab" });
+		expect(document.activeElement).toBe(first);
+		fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+		expect(document.activeElement).toBe(last);
+	});
+});
