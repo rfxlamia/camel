@@ -50,6 +50,16 @@ function column(id: number, overrides: Record<string, unknown> = {}) {
 	};
 }
 
+function deferred<T>() {
+	let resolve!: (v: T) => void;
+	let reject!: (e: unknown) => void;
+	const promise = new Promise<T>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+}
+
 const reloadWorkspaces = vi.fn();
 const onCreated = vi.fn();
 const catalogRetry = vi.fn();
@@ -147,5 +157,82 @@ describe("useMyWorkNewTask submit payloads", () => {
 			await result.current.submit({ title: "A" });
 		});
 		expect(mockCreateCard.mock.calls[1][1].assigneeIds).toEqual([7, 9]);
+	});
+});
+
+describe("useMyWorkNewTask target change", () => {
+	it("clears workspace-scoped fields but not the caller-owned title", async () => {
+		mockCreateCard.mockResolvedValue({ id: 1 });
+		const { result } = setup();
+		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
+		act(() => {
+			result.current.dispatchMetadata({ type: "toggleLabel", id: 4 });
+			result.current.dispatchMetadata({ type: "toggleAssignee", id: 9 });
+			result.current.dispatchMetadata({ type: "setPriority", value: 2 });
+			result.current.dispatchMetadata({
+				type: "setProject",
+				projectId: 5,
+				projects: [{ id: 5, phases: [{ id: 6, projectId: 5 }] }],
+			});
+			result.current.dispatchMetadata({ type: "setPhase", phaseId: 6 });
+			result.current.setColumnId(11);
+		});
+		expect(result.current.draft.labelIds).toEqual([4]);
+
+		act(() =>
+			result.current.setTarget({ workspaceId: 3, destination: "board" }),
+		);
+
+		const d = result.current.draft;
+		expect(d.labelIds).toEqual([]);
+		expect(d.assigneeIds).toEqual([]);
+		expect(d.priorityId).toBeNull();
+		expect(d.projectId).toBeNull();
+		expect(d.phaseId).toBeNull();
+		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
+		expect(result.current.columnId).toBe(21);
+		// Title is passed at submit time, so it is never held (or cleared) here.
+		await act(async () => {
+			await result.current.submit({ title: "Kept", description: "Body" });
+		});
+		expect(mockCreateCard.mock.calls[0][1]).toMatchObject({
+			title: "Kept",
+			description: "Body",
+		});
+	});
+
+	it("ignores a stale board response that arrives after the newer one", async () => {
+		const first = deferred<{ columns: unknown[] }>();
+		const second = deferred<{ columns: unknown[] }>();
+		mockGetBoard.mockReset();
+		mockGetBoard.mockReturnValueOnce(first.promise);
+		mockGetBoard.mockReturnValueOnce(second.promise);
+		const { result } = setup();
+		act(() =>
+			result.current.setTarget({ workspaceId: 3, destination: "board" }),
+		);
+		await act(async () => {
+			second.resolve({ columns: [column(31)] });
+		});
+		await act(async () => {
+			first.resolve({ columns: [column(11)] });
+		});
+		expect(result.current.columns.items.map((c) => c.id)).toEqual([31]);
+		expect(result.current.columnId).toBe(31);
+	});
+
+	it("is loading with no selected column right after the switch", async () => {
+		const { result } = setup();
+		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
+		expect(result.current.columnId).toBe(11);
+		const pendingBoard = deferred<{ columns: unknown[] }>();
+		mockGetBoard.mockReturnValueOnce(pendingBoard.promise);
+		act(() =>
+			result.current.setTarget({ workspaceId: 3, destination: "board" }),
+		);
+		expect(result.current.columns.status).toBe("loading");
+		expect(result.current.columns.items).toEqual([]);
+		expect(result.current.columnId).toBeNull();
+		expect(result.current.canSubmit).toBe(false);
 	});
 });
