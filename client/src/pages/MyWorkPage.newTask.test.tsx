@@ -261,3 +261,51 @@ describe("MyWorkPage New task entry", () => {
 		);
 	});
 });
+
+describe("MyWorkPage New task guarded Open", () => {
+	const location = () => screen.getByTestId("location").textContent;
+
+	it("switches through the guard, then opens the created card (S3b)", async () => {
+		const view = render(ui("/my-work?scope=all"));
+		await createInBeta();
+		expect(mockAttemptSwitch).not.toHaveBeenCalled();
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Open in Board" }),
+		);
+		expect(mockAttemptSwitch).toHaveBeenCalledTimes(1);
+		expect(mockAttemptSwitch).toHaveBeenCalledWith(2);
+		expect(location()).toContain("/my-work");
+		mockUseWorkspace.mockReturnValue(workspaceValue({ activeWorkspaceId: 2 }));
+		view.rerender(ui("/my-work?scope=all"));
+		await waitFor(() => expect(location()).toBe("/board/card/55"));
+	});
+
+	it("waits for confirmation before navigating (S3b)", async () => {
+		mockUseWorkspace.mockReturnValue(
+			workspaceValue({ hasUnsavedCardEdits: true }),
+		);
+		const view = render(ui("/my-work?scope=all"));
+		await createInBeta();
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Open in Board" }),
+		);
+		expect(mockAttemptSwitch).toHaveBeenCalledWith(2);
+		mockUseWorkspace.mockReturnValue(
+			workspaceValue({
+				hasUnsavedCardEdits: true,
+				switchConfirm: { open: true },
+			}),
+		);
+		view.rerender(ui("/my-work?scope=all"));
+		expect(location()).toContain("/my-work");
+		mockUseWorkspace.mockReturnValue(
+			workspaceValue({
+				hasUnsavedCardEdits: true,
+				activeWorkspaceId: 2,
+				switchConfirm: { open: false },
+			}),
+		);
+		view.rerender(ui("/my-work?scope=all"));
+		await waitFor(() => expect(location()).toBe("/board/card/55"));
+	});
+});

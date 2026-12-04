@@ -8,6 +8,12 @@ import {
 	type SwitchAttemptState,
 } from "../../shared/workspaceSwitcher";
 
+/** The identity fields source navigation needs; a full MyWorkItem satisfies it. */
+export type MyWorkNavigationTarget = Pick<
+	MyWorkItem,
+	"id" | "key" | "source" | "workspaceId"
+>;
+
 export interface MyWorkSourceNavigation {
 	to: string;
 	workspaceId: number;
@@ -16,7 +22,7 @@ export interface MyWorkSourceNavigation {
 
 /** Plan an explicit source transition using the existing workspace guard state. */
 export function planMyWorkSourceNavigation(
-	item: Pick<MyWorkItem, "id" | "key" | "source" | "workspaceId">,
+	item: MyWorkNavigationTarget,
 	context: SwitchAttemptInput,
 ): MyWorkSourceNavigation {
 	return {
@@ -69,7 +75,7 @@ function usePendingSourceTransition(
 }
 
 interface SourceNavigationRuntime {
-	item: MyWorkItem | null;
+	item: MyWorkNavigationTarget | null;
 	activeWorkspaceId: number | null;
 	attemptSwitchWorkspace: (workspaceId: number) => void;
 	hasUnsavedCardEdits: boolean;
@@ -115,7 +121,7 @@ function executeMyWorkSourceNavigation({
 }
 
 /** Execute explicit source navigation only after the existing workspace guard. */
-export function useMyWorkSourceNavigation(item: MyWorkItem | null) {
+export function useMyWorkSourceNavigation(item: MyWorkNavigationTarget | null) {
 	const navigate = useNavigate();
 	const {
 		activeWorkspaceId,

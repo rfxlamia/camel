@@ -95,7 +95,7 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 				open={entry.open}
 				onClose={entry.closeDialog}
 				onCreated={entry.handleCreated}
-				onOpen={entry.closeDialog}
+				onOpen={entry.handleOpen}
 				view={view}
 			/>
 		</div>
