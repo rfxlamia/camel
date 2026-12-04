@@ -302,3 +302,30 @@ describe("useMyWorkNewTask pending lock", () => {
 		expect(result.current.pending).toBe(false);
 	});
 });
+
+describe("useMyWorkNewTask board availability", () => {
+	it("falls back to tracker when only done columns exist", async () => {
+		mockGetBoard.mockResolvedValue({
+			columns: [column(11, { isDone: true }), column(12, { isDone: true })],
+		});
+		const { result } = setup();
+		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
+		expect(result.current.boardAvailable).toBe(false);
+		expect(result.current.destination).toBe("tracker");
+		expect(result.current.canSubmit).toBe(true);
+	});
+
+	it("disables board submit on load failure and recovers via reloadColumns", async () => {
+		mockGetBoard.mockRejectedValueOnce(new Error("down"));
+		const { result } = setup();
+		await waitFor(() => expect(result.current.columns.status).toBe("failed"));
+		expect(result.current.canSubmit).toBe(false);
+		expect(result.current.columnId).toBeNull();
+
+		act(() => result.current.reloadColumns());
+		expect(result.current.columns.status).toBe("loading");
+		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
+		expect(result.current.columnId).toBe(11);
+		expect(result.current.canSubmit).toBe(true);
+	});
+});
