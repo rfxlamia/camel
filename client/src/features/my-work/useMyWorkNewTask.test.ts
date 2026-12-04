@@ -236,3 +236,69 @@ describe("useMyWorkNewTask target change", () => {
 		expect(result.current.canSubmit).toBe(false);
 	});
 });
+
+describe("useMyWorkNewTask pending lock", () => {
+	async function ready() {
+		const hook = setup();
+		await waitFor(() =>
+			expect(hook.result.current.columns.status).toBe("ready"),
+		);
+		return hook;
+	}
+
+	it("sends one request and locks the target while pending", async () => {
+		const d = deferred<{ id: number }>();
+		mockCreateCard.mockReturnValue(d.promise);
+		const { result } = await ready();
+		act(() => {
+			void result.current.submit({ title: "A" });
+			void result.current.submit({ title: "A" });
+		});
+		act(() =>
+			result.current.setTarget({ workspaceId: 3, destination: "board" }),
+		);
+		expect(mockCreateCard).toHaveBeenCalledTimes(1);
+		expect(result.current.target?.workspaceId).toBe(2);
+		expect(result.current.pending).toBe(true);
+		expect(result.current.canSubmit).toBe(false);
+		await act(async () => {
+			d.resolve({ id: 1 });
+		});
+	});
+
+	it("unlocks after a rejection and allows a second request", async () => {
+		const d = deferred<{ id: number }>();
+		mockCreateCard.mockReturnValueOnce(d.promise);
+		mockCreateCard.mockResolvedValueOnce({ id: 2 });
+		const { result } = await ready();
+		act(() => {
+			void result.current.submit({ title: "A" });
+		});
+		await act(async () => {
+			d.reject(new Error("boom"));
+		});
+		expect(result.current.pending).toBe(false);
+		act(() =>
+			result.current.setTarget({ workspaceId: 3, destination: "board" }),
+		);
+		expect(result.current.target?.workspaceId).toBe(3);
+		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
+		await act(async () => {
+			await result.current.submit({ title: "A" });
+		});
+		expect(mockCreateCard).toHaveBeenCalledTimes(2);
+	});
+
+	it("unlocks after a resolve", async () => {
+		const d = deferred<{ id: number }>();
+		mockCreateCard.mockReturnValue(d.promise);
+		const { result } = await ready();
+		act(() => {
+			void result.current.submit({ title: "A" });
+		});
+		await act(async () => {
+			d.resolve({ id: 1 });
+		});
+		expect(result.current.pending).toBe(false);
+	});
+});

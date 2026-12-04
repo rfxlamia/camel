@@ -139,6 +139,7 @@ export function useMyWorkNewTask({ onCreated }: UseMyWorkNewTaskOptions) {
 
 	const setTarget = useCallback(
 		(next: NewTaskTarget) => {
+			if (pendingRef.current) return;
 			if (target && next.workspaceId !== target.workspaceId) {
 				dispatchMetadata({ type: RESET_ALL });
 				setColumnId(null);
@@ -150,6 +151,7 @@ export function useMyWorkNewTask({ onCreated }: UseMyWorkNewTaskOptions) {
 
 	const canSubmit =
 		target !== null &&
+		!pending &&
 		(destination === "tracker" || (boardAvailable && columnId !== null));
 
 	const submit = useCallback(
@@ -193,6 +195,8 @@ export function useMyWorkNewTask({ onCreated }: UseMyWorkNewTaskOptions) {
 				});
 				onCreated(created);
 				return created;
+			} catch {
+				return null;
 			} finally {
 				pendingRef.current = false;
 				setPending(false);
