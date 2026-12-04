@@ -1,5 +1,6 @@
 import { CircleCheck } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { FOCUS_RING } from "./myWorkNewTaskStyles";
 import type { CreatedTask } from "./useMyWorkNewTask";
 
 export interface MyWorkNewTaskSuccessProps {
@@ -10,9 +11,6 @@ export interface MyWorkNewTaskSuccessProps {
 	onCreateAnother: () => void;
 	onClose: () => void;
 }
-
-const FOCUS_RING =
-	"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
 
 export function MyWorkNewTaskSuccess({
 	created,

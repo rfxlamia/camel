@@ -1,4 +1,3 @@
-import { X } from "lucide-react";
 import {
 	type RefObject,
 	useCallback,
@@ -9,6 +8,7 @@ import {
 import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogProvider";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { MyWorkNewTaskDialogBody } from "./MyWorkNewTaskDialogBody";
+import { MyWorkNewTaskDialogShell } from "./MyWorkNewTaskDialogShell";
 import { MyWorkNewTaskSuccess } from "./MyWorkNewTaskSuccess";
 import { isCreatedTaskHiddenByView } from "./myWorkNewTaskVisibility";
 import type { MyWorkViewState } from "./myWorkUtils";
@@ -121,65 +121,38 @@ function DialogInner({
 	);
 
 	return (
-		<div className="fixed inset-0 z-50 flex items-end justify-center bg-neutral-900/40 backdrop-blur-[2px] md:items-start md:p-4 md:pt-[10vh]">
-			<div
-				className="absolute inset-0"
-				data-testid="my-work-new-task-backdrop"
-				onMouseDown={form.pending ? undefined : onClose}
-				aria-hidden
-			/>
-			<div
-				ref={panelRef}
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="my-work-new-task-title"
-				className="relative flex max-h-[92vh] w-full flex-col overflow-y-auto rounded-t-lg border border-neutral-200 bg-white shadow-[0_16px_48px_rgba(23,42,62,0.18)] md:max-w-xl md:rounded-lg"
-			>
-				<header className="flex items-center justify-between px-4 pt-3.5 pb-1 md:px-5">
-					<h2
-						id="my-work-new-task-title"
-						className="font-medium text-neutral-900 text-sm"
-					>
-						New task
-					</h2>
-					<button
-						type="button"
-						onClick={onClose}
-						disabled={form.pending}
-						aria-label="Close dialog"
-						className="rounded-md p-1 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-					>
-						<X size={16} aria-hidden />
-					</button>
-				</header>
-				{created ? (
-					<MyWorkNewTaskSuccess
-						created={created}
-						workspaceName={
-							workspaces.find((w) => w.id === created.workspaceId)?.name ?? ""
-						}
-						hiddenByFilters={isCreatedTaskHiddenByView(view, created)}
-						onOpen={() => onOpen(created)}
-						onCreateAnother={() => {
-							form.dispatchMetadata({ type: "reset" });
-							setCreated(null);
-						}}
+		<MyWorkNewTaskDialogShell
+			panelRef={panelRef}
+			pending={form.pending}
+			onClose={onClose}
+		>
+			{created ? (
+				<MyWorkNewTaskSuccess
+					created={created}
+					workspaceName={
+						workspaces.find((w) => w.id === created.workspaceId)?.name ?? ""
+					}
+					hiddenByFilters={isCreatedTaskHiddenByView(view, created)}
+					onOpen={() => onOpen(created)}
+					onCreateAnother={() => {
+						form.dispatchMetadata({ type: "reset" });
+						setCreated(null);
+					}}
+					onClose={onClose}
+				/>
+			) : (
+				<TaskMetadataCatalogProvider
+					workspaceId={form.target?.workspaceId ?? null}
+				>
+					<MyWorkNewTaskDialogBody
+						form={form}
+						retryRef={retryRef}
+						escapeRef={escapeRef}
 						onClose={onClose}
 					/>
-				) : (
-					<TaskMetadataCatalogProvider
-						workspaceId={form.target?.workspaceId ?? null}
-					>
-						<MyWorkNewTaskDialogBody
-							form={form}
-							retryRef={retryRef}
-							escapeRef={escapeRef}
-							onClose={onClose}
-						/>
-					</TaskMetadataCatalogProvider>
-				)}
-			</div>
-		</div>
+				</TaskMetadataCatalogProvider>
+			)}
+		</MyWorkNewTaskDialogShell>
 	);
 }
 
