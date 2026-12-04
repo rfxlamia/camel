@@ -12,6 +12,17 @@ describe("classifyNewTaskError", () => {
 		});
 	});
 
+	it("maps plain 400 without fieldErrors to non-retryable validation", () => {
+		const outcome = classifyNewTaskError(
+			new ApiError("Title is required", 400),
+		);
+		expect(outcome).toEqual({
+			kind: "validation",
+			message: "Title is required",
+		});
+		expect(outcome).not.toHaveProperty("retryable");
+	});
+
 	it("maps 400 with fieldErrors to fields", () => {
 		const fieldErrors = { phaseId: "Phase is no longer available" };
 		expect(
