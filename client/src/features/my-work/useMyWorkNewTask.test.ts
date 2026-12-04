@@ -22,7 +22,10 @@ vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => mockUseWorkspace(),
 }));
 
-import { readRememberedNewTaskTarget } from "./myWorkNewTaskDefaults";
+import {
+	readRememberedNewTaskTarget,
+	writeRememberedNewTaskTarget,
+} from "./myWorkNewTaskDefaults";
 import { useMyWorkNewTask } from "./useMyWorkNewTask";
 
 function ws(id: number) {
@@ -424,5 +427,45 @@ describe("useMyWorkNewTask create failures", () => {
 		});
 		expect(result.current.fieldErrors).toEqual({});
 		expect(result.current.error).toBeNull();
+	});
+});
+
+describe("useMyWorkNewTask lost access", () => {
+	async function notFound(fresh: ReturnType<typeof ws>[]) {
+		mockCreateCard.mockRejectedValue(new ApiError("Not found", 404));
+		const hook = setup();
+		reloadWorkspaces.mockResolvedValue(fresh);
+		await waitFor(() =>
+			expect(hook.result.current.columns.status).toBe("ready"),
+		);
+		writeRememberedNewTaskTarget(7, { workspaceId: 2, destination: "board" });
+		await act(async () => {
+			await hook.result.current.submit({ title: "T" });
+		});
+		return hook;
+	}
+
+	it("reports lost access, falls back and forgets the remembered target", async () => {
+		const { result } = await notFound([ws(3)]);
+		expect(result.current.error?.message).toBe(
+			"You no longer have access to this workspace",
+		);
+		expect(result.current.target).toEqual({
+			workspaceId: 3,
+			destination: "board",
+		});
+		expect(readRememberedNewTaskTarget(7)).toBeNull();
+	});
+
+	it("keeps the target when membership is intact", async () => {
+		const { result } = await notFound([ws(2), ws(3)]);
+		expect(result.current.error?.message).toBe(
+			"Could not create — the target was not found",
+		);
+		expect(result.current.target?.workspaceId).toBe(2);
+		expect(readRememberedNewTaskTarget(7)).toEqual({
+			workspaceId: 2,
+			destination: "board",
+		});
 	});
 });

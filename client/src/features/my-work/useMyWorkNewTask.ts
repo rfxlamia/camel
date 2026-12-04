@@ -14,6 +14,7 @@ import {
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import {
 	defaultBoardColumnId,
+	forgetRememberedWorkspace,
 	type NewTaskDestination,
 	type NewTaskTarget,
 	readRememberedNewTaskTarget,
@@ -48,6 +49,7 @@ export interface NewTaskFormError {
 }
 
 const COLUMN_MISSING_MESSAGE = "That column no longer exists";
+const ACCESS_LOST_MESSAGE = "You no longer have access to this workspace";
 const NOT_FOUND_MESSAGE = "Could not create \u2014 the target was not found";
 
 const CATALOG_KEY_BY_FIELD: Record<string, CatalogRetryKey> = {
@@ -124,7 +126,8 @@ export function useMyWorkNewTask({
 	onCreated,
 	catalogRetry,
 }: UseMyWorkNewTaskOptions) {
-	const { user, workspaces, activeWorkspaceId } = useWorkspace();
+	const { user, workspaces, activeWorkspaceId, reloadWorkspaces } =
+		useWorkspace();
 	const [target, setTargetState] = useState<NewTaskTarget | null>(() =>
 		resolveNewTaskDefaults(
 			workspaces,
@@ -246,13 +249,31 @@ export function useMyWorkNewTask({
 							retryable: false,
 						});
 						break;
-					case "notFound":
+					case "notFound": {
+						// Decide from the FRESH list returned by the reload, not the
+						// possibly stale `workspaces` captured by this closure.
+						const fresh = await reloadWorkspaces().catch(() => null);
+						const lost =
+							fresh !== null && !fresh.some((w) => w.id === target.workspaceId);
+						if (fresh !== null && lost) {
+							forgetRememberedWorkspace(user.id, target.workspaceId);
+							dispatchMetadata({ type: RESET_ALL });
+							setColumnId(null);
+							setTargetState(
+								resolveNewTaskDefaults(
+									fresh,
+									readRememberedNewTaskTarget(user.id),
+									activeWorkspaceId,
+								),
+							);
+						}
 						setError({
 							kind: "notFound",
-							message: NOT_FOUND_MESSAGE,
+							message: lost ? ACCESS_LOST_MESSAGE : NOT_FOUND_MESSAGE,
 							retryable: false,
 						});
 						break;
+					}
 					default:
 						setError({
 							kind: outcome.kind,
@@ -276,6 +297,8 @@ export function useMyWorkNewTask({
 			onCreated,
 			catalogRetry,
 			reloadColumns,
+			reloadWorkspaces,
+			activeWorkspaceId,
 		],
 	);
 
