@@ -1,3 +1,4 @@
+import type { Column } from "../board";
 import type { Workspace } from "../workspaces";
 
 export type NewTaskDestination = "board" | "tracker";
@@ -28,4 +29,25 @@ export function resolveNewTaskDefaults(
 		return { workspaceId: activeWorkspaceId, destination: "board" };
 	}
 	return { workspaceId: workspaces[0].id, destination: "board" };
+}
+
+/**
+ * First non-done column by position (ties: lower id). WIP-full columns are
+ * still eligible. Null means the board is unavailable for new tasks.
+ */
+export function defaultBoardColumnId(
+	columns: ReadonlyArray<Pick<Column, "id" | "position" | "isDone">>,
+): number | null {
+	let best: (typeof columns)[number] | null = null;
+	for (const c of columns) {
+		if (c.isDone) continue;
+		if (
+			best === null ||
+			c.position < best.position ||
+			(c.position === best.position && c.id < best.id)
+		) {
+			best = c;
+		}
+	}
+	return best ? best.id : null;
 }
