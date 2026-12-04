@@ -1,3 +1,5 @@
+import { isSessionError } from "./myWorkSessionPredicate";
+
 export type NewTaskError =
 	| { kind: "wip"; field: "columnId"; message: string }
 	| { kind: "fields"; fieldErrors: Record<string, string> }
@@ -10,16 +12,6 @@ export type NewTaskError =
 const NETWORK_MESSAGE =
 	"Couldn't create the task. Check your connection and try again.";
 
-function isSession(status: number | undefined, code: string | undefined) {
-	return (
-		status === 401 ||
-		code === "unauthorized" ||
-		code === "auth_required" ||
-		code === "session_expired" ||
-		code === "not_authenticated"
-	);
-}
-
 /**
  * Pure mapping from a create error to a UI outcome. A 404 "Not found" is only
  * reported as notFound; whether access was lost is decided elsewhere by
@@ -31,15 +23,13 @@ export function classifyNewTaskError(error: unknown): NewTaskError {
 	}
 	const e = error as {
 		status?: unknown;
-		code?: unknown;
 		message?: unknown;
 		fieldErrors?: unknown;
 	};
 	const status = typeof e.status === "number" ? e.status : undefined;
-	const code = typeof e.code === "string" ? e.code : undefined;
 	const message = typeof e.message === "string" ? e.message : "";
 
-	if (isSession(status, code)) {
+	if (isSessionError(error)) {
 		return {
 			kind: "session",
 			message: "Your session has expired. Sign in again to continue.",

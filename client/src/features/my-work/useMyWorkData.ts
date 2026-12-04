@@ -8,6 +8,7 @@ import {
 	myWorkLoadIdentity,
 	myWorkRequestKey,
 } from "./myWorkDataLoader";
+import { isSessionError } from "./myWorkSessionPredicate";
 import type { MyWorkViewState } from "./myWorkUtils";
 
 export interface LoadedPage {
@@ -23,18 +24,6 @@ export interface LoadedPage {
 export interface LoadError {
 	kind: "auth" | "transient";
 	message: string;
-}
-
-function isSessionError(error: unknown): boolean {
-	if (error === null || typeof error !== "object") return false;
-	const candidate = error as { status?: number; code?: string };
-	return (
-		candidate.status === 401 ||
-		candidate.code === "unauthorized" ||
-		candidate.code === "auth_required" ||
-		candidate.code === "session_expired" ||
-		candidate.code === "not_authenticated"
-	);
 }
 
 export function classifyLoadError(error: unknown): LoadError {
