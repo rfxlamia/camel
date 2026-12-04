@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { useEffect, useRef } from "react";
 import type {
 	NewTaskDestination,
 	NewTaskTarget,
@@ -16,9 +16,12 @@ export interface MyWorkNewTaskTargetFieldsProps {
 	columns: NewTaskColumnsState;
 	columnId: number | null;
 	statusUnset: boolean;
-	columnRef: Ref<HTMLSelectElement>;
+	boardAvailable: boolean;
+	pending: boolean;
+	columnError?: string;
 	onTargetChange: (next: NewTaskTarget) => void;
 	onColumnChange: (columnId: number) => void;
+	onRetryColumns: () => void;
 }
 
 function toggleClass(pressed: boolean) {
@@ -36,10 +39,18 @@ export function MyWorkNewTaskTargetFields({
 	columns,
 	columnId,
 	statusUnset,
-	columnRef,
+	boardAvailable,
+	pending,
+	columnError,
 	onTargetChange,
 	onColumnChange,
+	onRetryColumns,
 }: MyWorkNewTaskTargetFieldsProps) {
+	const columnRef = useRef<HTMLSelectElement>(null);
+	useEffect(() => {
+		if (columnError) columnRef.current?.focus();
+	}, [columnError]);
+	const boardBlocked = columns.status === "ready" && !boardAvailable;
 	const workspaceId = target?.workspaceId ?? "";
 	const choose = (next: NewTaskDestination) => {
 		if (target) onTargetChange({ ...target, destination: next });
@@ -63,6 +74,7 @@ export function MyWorkNewTaskTargetFields({
 							destination,
 						})
 					}
+					disabled={pending}
 					className={SELECT}
 				>
 					{workspaces.map((w) => (
@@ -84,6 +96,10 @@ export function MyWorkNewTaskTargetFields({
 					<button
 						type="button"
 						aria-pressed={destination === "board"}
+						disabled={pending || boardBlocked}
+						aria-describedby={
+							boardBlocked ? "my-work-new-task-board-reason" : undefined
+						}
 						onClick={() => choose("board")}
 						className={toggleClass(destination === "board")}
 					>
@@ -92,6 +108,7 @@ export function MyWorkNewTaskTargetFields({
 					<button
 						type="button"
 						aria-pressed={destination === "tracker"}
+						disabled={pending}
 						onClick={() => choose("tracker")}
 						className={toggleClass(destination === "tracker")}
 					>
@@ -109,6 +126,11 @@ export function MyWorkNewTaskTargetFields({
 						ref={columnRef}
 						value={columnId ?? ""}
 						onChange={(e) => onColumnChange(Number(e.target.value))}
+						disabled={pending}
+						aria-invalid={columnError ? true : undefined}
+						aria-describedby={
+							columnError ? "my-work-new-task-column-error" : undefined
+						}
 						className={SELECT}
 					>
 						{sortedColumns.map((c) => (
@@ -118,6 +140,35 @@ export function MyWorkNewTaskTargetFields({
 						))}
 					</select>
 				</div>
+			)}
+			{destination === "board" && columns.status === "failed" && (
+				<div className="flex h-9 items-center gap-2 self-end text-neutral-600 text-sm">
+					<span>Couldn't load columns.</span>
+					<button
+						type="button"
+						onClick={onRetryColumns}
+						className="rounded-md px-2 py-1 font-medium text-primary-600 text-sm hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					>
+						Retry
+					</button>
+				</div>
+			)}
+			{boardBlocked && (
+				<p
+					id="my-work-new-task-board-reason"
+					className="basis-full text-neutral-600 text-xs"
+				>
+					This workspace has no open board columns
+				</p>
+			)}
+			{columnError && (
+				<p
+					id="my-work-new-task-column-error"
+					role="alert"
+					className="basis-full font-medium text-error-900 text-xs"
+				>
+					{columnError}
+				</p>
 			)}
 			{destination === "tracker" && statusUnset && (
 				<div className="flex flex-col gap-1">

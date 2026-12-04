@@ -194,4 +194,87 @@ describe("MyWorkNewTaskDialog render and submit", () => {
 		expect(screen.queryByText(/attach/i)).toBeNull();
 	});
 });
-void deferred;
+
+describe("MyWorkNewTaskDialog unavailable and pending states", () => {
+	it("disables Board with a reason when no column is open", async () => {
+		mockGetBoard.mockResolvedValue({
+			columns: [column(13, "Done", { isDone: true })],
+		});
+		renderDialog();
+		expect(
+			await screen.findByText("This workspace has no open board columns"),
+		).toBeTruthy();
+		const board = screen.getByRole("button", {
+			name: "Board",
+		}) as HTMLButtonElement;
+		expect(board.disabled).toBe(true);
+		expect(
+			screen
+				.getByRole("button", { name: "Tracker" })
+				.getAttribute("aria-pressed"),
+		).toBe("true");
+	});
+
+	it("offers an inline Retry when columns fail to load", async () => {
+		mockGetBoard.mockRejectedValueOnce(new Error("boom"));
+		renderDialog();
+		const retry = await screen.findByRole("button", { name: "Retry" });
+		fireEvent.click(retry);
+		expect(
+			await screen.findByRole("combobox", { name: "Column" }),
+		).toBeTruthy();
+		expect(mockGetBoard).toHaveBeenCalledTimes(2);
+	});
+
+	it("makes no request for a blank or over-long title", async () => {
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		const create = screen.getByRole("button", { name: "Create task" });
+		fireEvent.click(create);
+		await typeTitle("x".repeat(256));
+		fireEvent.click(create);
+		expect(mockCreateCard).not.toHaveBeenCalled();
+		expect(mockCreateWorkItem).not.toHaveBeenCalled();
+	});
+
+	it("locks the workspace select and toggle while a create is pending", async () => {
+		const pending = deferred<{ id: number; key: string }>();
+		mockCreateCard.mockReturnValue(pending.promise);
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		await typeTitle("Slow one");
+		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+		await waitFor(() =>
+			expect(
+				(
+					screen.getByRole("combobox", {
+						name: "Workspace",
+					}) as HTMLSelectElement
+				).disabled,
+			).toBe(true),
+		);
+		expect(
+			(screen.getByRole("button", { name: "Tracker" }) as HTMLButtonElement)
+				.disabled,
+		).toBe(true);
+		expect(
+			(screen.getByRole("button", { name: "Board" }) as HTMLButtonElement)
+				.disabled,
+		).toBe(true);
+		pending.resolve({ id: 1, key: "A-1" });
+	});
+
+	it("focuses the column select and shows the WIP message on 409", async () => {
+		mockCreateCard.mockRejectedValue(
+			Object.assign(new Error("WIP limit reached"), { status: 409 }),
+		);
+		renderDialog();
+		const columnSelect = await screen.findByRole("combobox", {
+			name: "Column",
+		});
+		await typeTitle("Overflow");
+		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+		expect(await screen.findByText("WIP limit reached")).toBeTruthy();
+		await waitFor(() => expect(document.activeElement).toBe(columnSelect));
+	});
+});

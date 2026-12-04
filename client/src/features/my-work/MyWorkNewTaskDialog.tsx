@@ -71,7 +71,6 @@ function DialogBody({
 	const catalogs = useTaskMetadataCatalogs();
 	retryRef.current = catalogs.retry;
 	const editorRef = useRef<TaskTitleEditorHandle>(null);
-	const columnRef = useRef<HTMLSelectElement>(null);
 	const [description, setDescription] = useState("");
 	const [titleFilled, setTitleFilled] = useState(false);
 	const [openPicker, setOpenPicker] = useState<TrackerCreatePickerName | null>(
@@ -103,7 +102,10 @@ function DialogBody({
 					columns={form.columns}
 					columnId={form.columnId}
 					statusUnset={form.draft.statusId === null}
-					columnRef={columnRef}
+					boardAvailable={form.boardAvailable}
+					pending={form.pending}
+					columnError={form.fieldErrors.columnId}
+					onRetryColumns={form.reloadColumns}
 					onTargetChange={form.setTarget}
 					onColumnChange={form.setColumnId}
 				/>
@@ -148,6 +150,14 @@ function DialogBody({
 				<p className="text-neutral-600 text-xs">You (always assigned)</p>
 			</div>
 			<div className="flex items-center justify-end gap-3 border-neutral-200 border-t px-4 py-3 md:px-5">
+				{form.error && (
+					<p
+						role="alert"
+						className="mr-auto font-medium text-error-900 text-sm"
+					>
+						{form.error.message}
+					</p>
+				)}
 				<button
 					type="button"
 					onClick={onClose}
