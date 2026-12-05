@@ -1,0 +1,34 @@
+{
+  "phase_key": "phase-1",
+  "phase_file": "execution-plan/index.md",
+  "timestamp": "2026-12-05T14:00:00Z",
+  "reviewer_mode": "read-only",
+  "findings": [
+    {
+      "severity": "Minor",
+      "category": "integration-mismatch / spec-gap",
+      "for_task": "T4",
+      "location": "client/src/features/my-work/MyWorkNewTaskBodyParts.tsx:92",
+      "summary": "S12 says a network error shows an error with Retry. T3 sets NewTaskFormError.retryable (useMyWorkNewTaskSubmit.ts:209), but no T4 component reads it. The Footer shows only the message. Retrying still works because 'Create task' stays enabled and the draft is kept. No dialog-level test covers a network failure.",
+      "fix_instructions": "When error.retryable is true, render an explicit Retry button in Footer that resubmits the form. Add one MyWorkNewTaskDialog test that rejects createCard with a TypeError, then asserts that Retry is shown, the title is kept, and a second request is sent."
+    },
+    {
+      "severity": "Minor",
+      "category": "spec-gap (test coverage)",
+      "for_task": "T3",
+      "location": "client/src/features/my-work/useMyWorkNewTask.ts:48",
+      "summary": "S15 is only partly tested across tasks. T1 tests resolveNewTaskDefaults and the storage functions. T3 tests the write after create and the forget on access loss. No hook or dialog test seeds a remembered {workspaceId, destination:'tracker'} and checks that reopening the dialog preselects it.",
+      "fix_instructions": "Add a hook or dialog test that calls writeRememberedNewTaskTarget(userId, {workspaceId: C, destination: 'tracker'}) before mount and asserts target = C and destination = 'tracker'."
+    },
+    {
+      "severity": "Minor",
+      "category": "cross-task duplication",
+      "for_task": "T5",
+      "location": "client/src/features/my-work/useMyWorkNewTaskEntry.ts:42",
+      "summary": "The created task is stored twice. T4's DialogInner keeps 'created' and calls onOpen(created) (MyWorkNewTaskDialog.tsx:136). T5's handleOpen ignores that argument and navigates from its own lastCreated state. This is correct today because handleCreated always runs before the success panel renders, but there are two sources of truth.",
+      "fix_instructions": "Optional: have handleOpen use the CreatedTask argument, for example by setting the target from it before navigating, or drop the argument from the onOpen contract."
+    }
+  ],
+  "loop_info": {"recovery_window": 1, "current_cycle": 1, "max_cycles": 2, "cycles_remaining": 2, "strategies": [], "prior_windows": []},
+  "status": "PHASE_PASS_CLEAN"
+}

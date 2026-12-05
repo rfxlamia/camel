@@ -1,0 +1,50 @@
+{
+  "task_id": "T2",
+  "task_name": "Create-outcome error and visibility classifiers",
+  "cycle": 2,
+  "timestamp": "2026-12-05T13:00:00Z",
+  "reviewer_mode": "read-only",
+  "reviewer_config": "standard",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "Plain 400 without fieldErrors now returns non-retryable kind 'validation' with the message (myWorkNewTaskErrors.ts:47), with a test asserting no retryable flag.",
+      "Session predicate extracted to myWorkSessionPredicate.ts (name differs from requested myWorkSessionError.ts to avoid a case-insensitive clash with MyWorkSessionError.tsx; accepted). Verified isMyWorkDetailUnavailable keeps its exact superset: isSessionError (401 + 4 codes) || 403 || 404 || code not_found."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "Both Important findings resolved; duplicated predicate now single-sourced across navigation, data loader and create classifier",
+      "Behavior-preserving refactor; helper has focused unit tests (6)",
+      "Fix commits stay in scope; no file extensions in imports; files well under 300 lines"
+    ],
+    "issues": [
+      {
+        "severity": "Minor",
+        "description": "Every 409 is labelled wip regardless of message, and other 4xx (403, 413, 429) map to retryable network. Acceptable while create only emits 409 for WIP.",
+        "location": "client/src/features/my-work/myWorkNewTaskErrors.ts:39"
+      },
+      {
+        "severity": "Minor",
+        "description": "ApiError.fieldErrors type (TaskCreateFieldErrors) lacks columnId although server can emit it (S5b); test uses 'as never' cast.",
+        "location": "client/src/features/my-work/myWorkNewTaskErrors.test.ts:46"
+      }
+    ],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 2,
+    "max_cycles": 2,
+    "cycles_remaining": 1,
+    "strategies": [
+      "Fix round 1: added non-retryable validation outcome for plain 400 and extracted shared isSessionError predicate (myWorkSessionPredicate.ts)"
+    ],
+    "prior_windows": []
+  },
+  "reviewed_sha": "7271999a5aff0fdd334a72eae322a7491327c93e"
+}
