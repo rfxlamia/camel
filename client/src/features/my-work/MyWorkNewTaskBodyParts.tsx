@@ -32,17 +32,31 @@ export function TitleBlock({
 }) {
 	return (
 		<div data-field-error={fieldErrors.title ?? undefined}>
-			<TaskTitleEditor
-				ref={editorRef}
-				fields={fields}
-				draft={draft}
-				dispatch={dispatch}
-				placeholder="Task title"
-				fieldErrors={fieldErrors}
-				suppressPlainEnter
-				layeredEscape
-				onTitleChange={(plain) => onTitleFilled(plain.trim().length > 0)}
-			/>
+			{/* Escape that only deselects a title chip must not reach the
+			    dialog's document-level Escape handler and close the dialog. */}
+			<div
+				onKeyDown={(event) => {
+					if (
+						event.key === "Escape" &&
+						event.target instanceof HTMLTextAreaElement &&
+						event.currentTarget.querySelector('[data-selected="true"]')
+					) {
+						event.stopPropagation();
+					}
+				}}
+			>
+				<TaskTitleEditor
+					ref={editorRef}
+					fields={fields}
+					draft={draft}
+					dispatch={dispatch}
+					placeholder="Task title"
+					fieldErrors={fieldErrors}
+					suppressPlainEnter
+					layeredEscape
+					onTitleChange={(plain) => onTitleFilled(plain.trim().length > 0)}
+				/>
+			</div>
 			<label htmlFor="my-work-new-task-description" className="sr-only">
 				Description
 			</label>

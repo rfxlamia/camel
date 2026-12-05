@@ -41,6 +41,33 @@ describe("isCreatedTaskHiddenByView", () => {
 			false,
 		);
 	});
+	it("matches Active-scope search fuzzily over key, title and description", () => {
+		const task = created({ key: "B-12", description: "OAuth redirect loop" });
+		expect(isCreatedTaskHiddenByView(view({ q: "B-12" }), task)).toBe(false);
+		expect(isCreatedTaskHiddenByView(view({ q: "redirect" }), task)).toBe(
+			false,
+		);
+		expect(isCreatedTaskHiddenByView(view({ q: "Fix logn" }), task)).toBe(
+			false,
+		);
+		expect(isCreatedTaskHiddenByView(view({ q: "zzzz" }), task)).toBe(true);
+	});
+	it("matches All-scope search as a substring over key, title and description", () => {
+		const task = created({ key: "B-12", description: "OAuth redirect loop" });
+		const all = (q: string) => view({ scope: "all", q });
+		expect(isCreatedTaskHiddenByView(all("b-12"), task)).toBe(false);
+		expect(isCreatedTaskHiddenByView(all("REDIRECT"), task)).toBe(false);
+		expect(isCreatedTaskHiddenByView(all("Fix logn"), task)).toBe(true);
+	});
+	it("mirrors the server key predicate in All scope", () => {
+		const task = created({ key: "B-12" });
+		const all = (q: string) => view({ scope: "all", q });
+		expect(isCreatedTaskHiddenByView(all("B-1"), task)).toBe(true);
+		expect(isCreatedTaskHiddenByView(all("C-12"), task)).toBe(true);
+		expect(isCreatedTaskHiddenByView(all("1"), task)).toBe(false);
+		expect(isCreatedTaskHiddenByView(all("ticket 12"), task)).toBe(false);
+		expect(isCreatedTaskHiddenByView(all("3"), task)).toBe(true);
+	});
 	it("hides done-column items in active scope only", () => {
 		const done = created({ inDoneColumn: true });
 		expect(isCreatedTaskHiddenByView(view({ scope: "active" }), done)).toBe(

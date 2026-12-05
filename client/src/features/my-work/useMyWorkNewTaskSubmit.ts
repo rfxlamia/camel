@@ -34,7 +34,13 @@ export interface CreatedTask extends CreatedTaskInfo {
 }
 
 export interface NewTaskFormError {
-	kind: "validation" | "session" | "network" | "columnMissing" | "notFound";
+	kind:
+		| "validation"
+		| "session"
+		| "network"
+		| "server"
+		| "columnMissing"
+		| "notFound";
 	message: string;
 	retryable: boolean;
 }
@@ -42,6 +48,8 @@ export interface NewTaskFormError {
 export interface SubmitInput {
 	title: string;
 	description?: string;
+	/** Tracker only: the chosen status is in a completed/canceled group. */
+	statusIsDone?: boolean;
 }
 
 const COLUMN_MISSING_MESSAGE = "That column no longer exists";
@@ -122,6 +130,7 @@ export async function createTask(req: CreateTaskRequest): Promise<CreatedTask> {
 	const base = {
 		workspaceId: target.workspaceId,
 		title: input.title,
+		description: input.description ?? null,
 	};
 	if (destination === "board") {
 		if (columnId === null) {
@@ -148,7 +157,7 @@ export async function createTask(req: CreateTaskRequest): Promise<CreatedTask> {
 		id: item.id,
 		key: item.key ?? null,
 		source: "tracker",
-		inDoneColumn: false,
+		inDoneColumn: input.statusIsDone ?? false,
 	};
 }
 

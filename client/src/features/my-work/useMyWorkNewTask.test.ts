@@ -112,6 +112,7 @@ describe("useMyWorkNewTask submit payloads", () => {
 			source: "board",
 			workspaceId: 2,
 			title: "Fix login",
+			description: null,
 			inDoneColumn: false,
 		});
 		expect(onCreated).toHaveBeenCalledWith(created);
@@ -334,6 +335,42 @@ describe("useMyWorkNewTask board availability", () => {
 	});
 });
 
+describe("useMyWorkNewTask post-create failures", () => {
+	it("does not report a create failure when onCreated throws", async () => {
+		mockCreateCard.mockResolvedValue({ id: 101, key: "CAM-5" });
+		const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+		onCreated.mockImplementationOnce(() => {
+			throw new Error("render boom");
+		});
+		const { result } = setup();
+		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
+		let out: unknown;
+		await act(async () => {
+			out = await result.current.submit({ title: "T" });
+		});
+		expect(out).toMatchObject({ id: 101 });
+		expect(result.current.error).toBeNull();
+		expect(mockCreateCard).toHaveBeenCalledTimes(1);
+		spy.mockRestore();
+	});
+
+	it("marks a tracker item with a done status as hidden from Active", async () => {
+		mockCreateWorkItem.mockResolvedValue({ id: 55, key: "TRK-1" });
+		const { result } = setup();
+		act(() =>
+			result.current.setTarget({ workspaceId: 2, destination: "tracker" }),
+		);
+		let out: unknown;
+		await act(async () => {
+			out = await result.current.submit({ title: "T", statusIsDone: true });
+		});
+		expect(out).toMatchObject({ source: "tracker", inDoneColumn: true });
+		expect(mockCreateWorkItem.mock.calls[0][1]).not.toHaveProperty(
+			"statusIsDone",
+		);
+	});
+});
+
 describe("useMyWorkNewTask create failures", () => {
 	async function failWith(error: unknown) {
 		mockCreateCard.mockRejectedValue(error);
@@ -431,6 +468,21 @@ describe("useMyWorkNewTask create failures", () => {
 		});
 	});
 
+	it("clears errors when the target workspace changes", async () => {
+		const { result } = await failWith(new ApiError("WIP limit reached", 409));
+		act(() =>
+			result.current.setTarget({ workspaceId: 3, destination: "board" }),
+		);
+		expect(result.current.fieldErrors).toEqual({});
+		expect(result.current.error).toBeNull();
+	});
+
+	it("drops the column error when another column is chosen", async () => {
+		const { result } = await failWith(new ApiError("WIP limit reached", 409));
+		act(() => result.current.setColumnId(12));
+		expect(result.current.fieldErrors.columnId).toBeUndefined();
+	});
+
 	it("clears previous errors when a new submit starts", async () => {
 		const { result } = await failWith(new ApiError("WIP limit reached", 409));
 		mockCreateCard.mockResolvedValue({ id: 9 });
@@ -479,6 +531,26 @@ describe("useMyWorkNewTask lost access", () => {
 			workspaceId: 2,
 			destination: "board",
 		});
+	});
+});
+
+describe("useMyWorkNewTask target removed from workspaces", () => {
+	it("re-resolves the target when its workspace disappears", async () => {
+		const { result, rerender } = setup();
+		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
+		expect(result.current.target?.workspaceId).toBe(2);
+		act(() => {
+			result.current.dispatchMetadata({ type: "toggleLabel", id: 4 });
+		});
+		mockUseWorkspace.mockReturnValue({
+			user: { id: 7 },
+			workspaces: [ws(3)],
+			activeWorkspaceId: 2,
+			reloadWorkspaces,
+		});
+		rerender();
+		await waitFor(() => expect(result.current.target?.workspaceId).toBe(3));
+		expect(result.current.draft.labelIds).toEqual([]);
 	});
 });
 

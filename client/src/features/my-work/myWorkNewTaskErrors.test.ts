@@ -67,11 +67,29 @@ describe("classifyNewTaskError", () => {
 		expect(result.kind).not.toMatch(/access|lost/i);
 	});
 
-	it("maps TypeError, status 0 and 5xx to retryable network", () => {
+	it("maps 5xx to a non-retryable generic server error", () => {
+		expect(
+			classifyNewTaskError(new ApiError("Unable to create card", 500)),
+		).toEqual({
+			kind: "server",
+			message: "Something went wrong creating the task.",
+		});
+		expect(classifyNewTaskError(new ApiError("boom", 503)).kind).toBe("server");
+	});
+
+	it("surfaces the server message for other 4xx", () => {
+		expect(
+			classifyNewTaskError(new ApiError("Too many requests", 429)),
+		).toEqual({ kind: "server", message: "Too many requests" });
+		expect(classifyNewTaskError(new ApiError("Forbidden", 403)).kind).toBe(
+			"server",
+		);
+	});
+
+	it("maps TypeError, status 0 and non-objects to retryable network", () => {
 		for (const error of [
 			new TypeError("Failed to fetch"),
 			new ApiError("offline", 0),
-			new ApiError("boom", 503),
 			"weird",
 			null,
 		]) {

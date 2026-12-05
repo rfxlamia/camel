@@ -187,6 +187,27 @@ describe("MyWorkNewTaskDialog render and submit", () => {
 		expect(mockCreateCard).not.toHaveBeenCalled();
 	});
 
+	it("notes a tracker task created with a completed status as hidden from Active", async () => {
+		mockListVocab.mockImplementation(async (_id: number, kind: string) =>
+			kind === "status"
+				? [
+						vocab(1, "status", "Backlog"),
+						{ ...vocab(2, "status", "Shipped"), category: "completed" },
+					]
+				: [],
+		);
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		fireEvent.click(screen.getByRole("button", { name: "Tracker" }));
+		fireEvent.click(await screen.findByRole("button", { name: /^Status/ }));
+		fireEvent.click(await screen.findByRole("option", { name: /Shipped/ }));
+		await typeTitle("Already done");
+		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+		await waitFor(() => expect(mockCreateWorkItem).toHaveBeenCalledTimes(1));
+		expect(mockCreateWorkItem.mock.calls[0][1]).toMatchObject({ statusId: 2 });
+		expect(await screen.findByText("Hidden by current filters")).toBeTruthy();
+	});
+
 	it("renders no date or attachment controls", async () => {
 		renderDialog();
 		await screen.findByRole("combobox", { name: "Column" });
@@ -307,6 +328,7 @@ describe("MyWorkNewTaskDialog success panel", () => {
 			source: "board",
 			workspaceId: 2,
 			title: "Ship it",
+			description: null,
 			inDoneColumn: false,
 		});
 		expect(screen.queryByText("Hidden by current filters")).toBeNull();
@@ -517,6 +539,36 @@ describe("MyWorkNewTaskDialog escape layering and focus restore", () => {
 		fireEvent.keyDown(document.activeElement ?? document.body, {
 			key: "Escape",
 		});
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	it("deselects a title chip on Escape without closing the dialog", async () => {
+		mockListVocab.mockImplementation(async (_id: number, kind: string) =>
+			kind === "label" ? [vocab(1, "label", "bug")] : [],
+		);
+		renderDialog();
+		await screen.findByRole("combobox", { name: "Column" });
+		fireEvent.click(await screen.findByRole("button", { name: /^Labels/ }));
+		fireEvent.click(await screen.findByRole("option", { name: /bug/ }));
+		fireEvent.keyDown(document.activeElement ?? document.body, {
+			key: "Escape",
+		});
+		await waitFor(() =>
+			expect(screen.queryByRole("listbox", { name: "Labels" })).toBeNull(),
+		);
+		const title = screen.getByRole("combobox", { name: /task title/i });
+		title.focus();
+		fireEvent.keyDown(title, { key: "Backspace" });
+		const dialog = screen.getByRole("dialog", { name: "New task" });
+		await waitFor(() =>
+			expect(dialog.querySelector('[data-selected="true"]')).not.toBeNull(),
+		);
+		fireEvent.keyDown(title, { key: "Escape" });
+		await waitFor(() =>
+			expect(dialog.querySelector('[data-selected="true"]')).toBeNull(),
+		);
+		expect(onClose).not.toHaveBeenCalled();
+		fireEvent.keyDown(title, { key: "Escape" });
 		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 

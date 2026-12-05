@@ -9,7 +9,7 @@ import {
 	getTrackerTaskFieldDefinitions,
 	type TaskFieldCommandDefinition,
 } from "../../shared/taskFieldDefinitions";
-import type { TrackerCreatePickerName } from "../tracker";
+import type { TrackerCreatePickerName, TrackerVocabulary } from "../tracker";
 import type { CatalogRetryKey, useMyWorkNewTask } from "./useMyWorkNewTask";
 import { useMyWorkNewTaskPruning } from "./useMyWorkNewTaskPruning";
 
@@ -34,6 +34,15 @@ function titleFields(
 			!DATE_FIELD_IDS.has(f.id) &&
 			!(destination === "board" && f.id === "statusId"),
 	);
+}
+
+/** Mirrors the server status grouping that the Active scope excludes (2, 3). */
+export function isDoneStatus(status: TrackerVocabulary | undefined): boolean {
+	if (!status) return false;
+	if (status.category) {
+		return status.category === "completed" || status.category === "canceled";
+	}
+	return status.slot === "done" || status.slot === "canceled";
 }
 
 type EditorRef = { current: TaskTitleEditorHandle | null };
@@ -102,9 +111,15 @@ export function useMyWorkNewTaskBody(
 		const candidate = editorRef.current?.getSubmitCandidate();
 		if (!candidate?.valid) return;
 		const text = description.trim();
+		const statusIsDone =
+			form.destination === "tracker" &&
+			isDoneStatus(
+				itemsOf(catalogs.status).find((s) => s.id === form.draft.statusId),
+			);
 		await form.submit({
 			title: candidate.title,
 			...(text ? { description: text } : {}),
+			statusIsDone,
 		});
 	};
 

@@ -1,4 +1,4 @@
-import { useCallback, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { createInitialTaskMetadataDraft } from "../../shared/taskMetadataDraft";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import {
@@ -57,7 +57,7 @@ export function useMyWorkNewTask({
 		undefined,
 		createInitialTaskMetadataDraft,
 	);
-	const [chosenColumnId, setColumnId] = useState<number | null>(null);
+	const [chosenColumnId, setChosenColumnId] = useState<number | null>(null);
 	const [pending, setPending] = useState(false);
 	const pendingRef = useRef(false);
 	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -86,12 +86,41 @@ export function useMyWorkNewTask({
 			if (pendingRef.current) return;
 			if (target && next.workspaceId !== target.workspaceId) {
 				dispatchMetadata({ type: RESET_ALL });
-				setColumnId(null);
+				setChosenColumnId(null);
+				setFieldErrors({});
+				setError(null);
 			}
 			setTargetState(next);
 		},
 		[target],
 	);
+
+	const setColumnId = useCallback((next: number | null) => {
+		setChosenColumnId(next);
+		setFieldErrors((prev) => {
+			if (!("columnId" in prev)) return prev;
+			const { columnId: _dropped, ...rest } = prev;
+			return rest;
+		});
+	}, []);
+
+	// The target workspace can vanish from the list while the dialog is open
+	// (e.g. another flow reloads workspaces after access is lost). Re-resolve
+	// so the select never shows an option that submit does not target. Errors
+	// are kept so an access-lost message from a failed submit stays visible.
+	useEffect(() => {
+		if (pendingRef.current || !target) return;
+		if (workspaces.some((w) => w.id === target.workspaceId)) return;
+		dispatchMetadata({ type: RESET_ALL });
+		setChosenColumnId(null);
+		setTargetState(
+			resolveNewTaskDefaults(
+				workspaces,
+				readRememberedNewTaskTarget(user.id),
+				activeWorkspaceId,
+			),
+		);
+	}, [target, workspaces, user.id, activeWorkspaceId]);
 
 	const canSubmit =
 		target !== null &&
@@ -108,8 +137,9 @@ export function useMyWorkNewTask({
 			setPending(true);
 			setFieldErrors({});
 			setError(null);
+			let created: CreatedTask;
 			try {
-				const created = await createTask({
+				created = await createTask({
 					target,
 					destination,
 					columnId,
@@ -119,12 +149,6 @@ export function useMyWorkNewTask({
 					creatorId: user.id,
 					input,
 				});
-				writeRememberedNewTaskTarget(user.id, {
-					workspaceId: target.workspaceId,
-					destination,
-				});
-				onCreated(created);
-				return created;
 			} catch (e) {
 				const outcome = await resolveCreateFailure(e, {
 					workspaceId: target.workspaceId,
@@ -136,12 +160,12 @@ export function useMyWorkNewTask({
 				setFieldErrors(outcome.fieldErrors);
 				setError(outcome.error);
 				if (outcome.reloadColumns) {
-					setColumnId(null);
+					setChosenColumnId(null);
 					reloadColumns();
 				}
 				if (outcome.retarget) {
 					dispatchMetadata({ type: RESET_ALL });
-					setColumnId(null);
+					setChosenColumnId(null);
 					setTargetState(outcome.retarget.target);
 				}
 				return null;
@@ -149,6 +173,18 @@ export function useMyWorkNewTask({
 				pendingRef.current = false;
 				setPending(false);
 			}
+			// The task exists now: a failure below must never be reported as a
+			// create failure, or a retry would create a duplicate.
+			try {
+				writeRememberedNewTaskTarget(user.id, {
+					workspaceId: target.workspaceId,
+					destination,
+				});
+				onCreated(created);
+			} catch (e) {
+				console.error("My Work new task: post-create handling failed", e);
+			}
+			return created;
 		},
 		[
 			target,
