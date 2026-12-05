@@ -15,9 +15,11 @@ export function MyWorkNewTaskDialogShell({
 	children: ReactNode;
 }) {
 	return (
-		<div className="fixed inset-0 z-50 flex items-end justify-center bg-neutral-900/40 backdrop-blur-[2px] md:items-start md:p-4 md:pt-[10vh]">
+		// The overlay scrolls, not the panel: metadata pickers render their popover
+		// absolutely below the trigger, and a scrolling panel would clip it.
+		<div className="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto bg-neutral-900/40 backdrop-blur-[2px] md:p-4 md:pt-[10vh] md:pb-[30vh]">
 			<div
-				className="absolute inset-0"
+				className="fixed inset-0"
 				data-testid="my-work-new-task-backdrop"
 				onMouseDown={pending ? undefined : onClose}
 				aria-hidden
@@ -27,7 +29,7 @@ export function MyWorkNewTaskDialogShell({
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="my-work-new-task-title"
-				className="relative flex max-h-[92vh] w-full flex-col overflow-y-auto rounded-t-lg border border-neutral-200 bg-white shadow-[0_16px_48px_rgba(23,42,62,0.18)] md:max-w-xl md:rounded-lg"
+				className="relative mt-auto flex w-full shrink-0 flex-col rounded-t-lg border border-neutral-200 bg-white shadow-[0_16px_48px_rgba(23,42,62,0.18)] md:mt-0 md:max-w-xl md:rounded-lg"
 			>
 				<header className="flex items-center justify-between px-4 pt-3.5 pb-1 md:px-5">
 					<h2
