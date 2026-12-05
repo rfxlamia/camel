@@ -37,6 +37,10 @@ _bmad/
 _bmad-output/
 piolium/
 .commandcode/
+.copilot/
+.obsidian/
+copilot/
+Home.md
 
 # Shared Pocket/Superpowers documentation is owned by this repository; other docs stay local.
 docs/**
