@@ -86,6 +86,24 @@ export function searchMyWorkItems(
 		.map((result) => result.item);
 }
 
+/**
+ * True when one record would survive the Active-scope fuzzy search. Shares the
+ * keys, threshold and location settings with `searchMyWorkItems`.
+ */
+export function matchesMyWorkFuzzySearch(
+	record: Record<(typeof MY_WORK_SEARCH_KEYS)[number], string | null>,
+	query: string,
+): boolean {
+	const normalizedQuery = query.trim();
+	if (!normalizedQuery) return true;
+	const fuse = new Fuse([record], {
+		keys: [...MY_WORK_SEARCH_KEYS],
+		threshold: MY_WORK_SEARCH_THRESHOLD,
+		ignoreLocation: true,
+	});
+	return fuse.search(normalizedQuery, { limit: 1 }).length > 0;
+}
+
 /** Explicit name for callers searching an already bounded All-scope window. */
 export function searchMyWorkCandidates(
 	candidateItems: MyWorkItem[],

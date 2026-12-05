@@ -1,8 +1,10 @@
 import type { MyWorkItem, MyWorkWorkspace } from "../../shared/myWorkTypes";
+import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { WorkItemSource } from "../../types";
 import MyWorkDetailSheet from "./MyWorkDetailSheet";
 import MyWorkHeader from "./MyWorkHeader";
 import MyWorkList from "./MyWorkList";
+import MyWorkNewTaskDialog from "./MyWorkNewTaskDialog";
 import { SessionErrorState } from "./MyWorkSessionError";
 import { EmptyResult, LoadingState, TransientErrorState } from "./MyWorkStates";
 import MyWorkToolbar from "./MyWorkToolbar";
@@ -10,6 +12,7 @@ import type { MyWorkDetailSelection } from "./myWorkNavigation";
 import type { MyWorkViewState } from "./myWorkUtils";
 import { useDelayedLoading } from "./useDelayedLoading";
 import type { LoadError, LoadedPage } from "./useMyWorkData";
+import { useMyWorkNewTaskEntry } from "./useMyWorkNewTaskEntry";
 
 type MyWorkViewUpdate = (
 	patch: Partial<MyWorkViewState>,
@@ -47,10 +50,17 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 		onRetry,
 		onSelect,
 	} = props;
+	const { workspaces = [] } = useWorkspace();
+	const entry = useMyWorkNewTaskEntry(onListRefresh);
 	return (
 		<div className="min-h-full bg-neutral-100">
 			<div className="mx-auto max-w-6xl px-4 pt-5 pb-8 md:px-6 md:pt-7">
-				<MyWorkHeader loading={loading} onRefresh={onRefresh} />
+				<MyWorkHeader
+					loading={loading}
+					onRefresh={onRefresh}
+					onNewTask={entry.openDialog}
+					newTaskDisabled={workspaces.length === 0}
+				/>
 				<div className="mt-4 rounded-md border border-neutral-200 bg-white">
 					<MyWorkToolbar
 						scope={view.scope}
@@ -81,6 +91,13 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 				</div>
 			</div>
 			<MyWorkDetail {...props} />
+			<MyWorkNewTaskDialog
+				open={entry.open}
+				onClose={entry.closeDialog}
+				onCreated={entry.handleCreated}
+				onOpen={entry.handleOpen}
+				view={view}
+			/>
 		</div>
 	);
 }

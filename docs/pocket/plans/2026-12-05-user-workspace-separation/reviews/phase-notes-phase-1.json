@@ -1,0 +1,42 @@
+{
+  "contract": 1,
+  "phase_key": "phase-1",
+  "phase_file": "execution-plan/index.md",
+  "recorded_at": "2026-12-04T19:08:26Z",
+  "phase_verdict": "PHASE_PASS_CLEAN",
+  "tasks": [
+    { "task_id": "T1", "name": "New-task defaults and remembered target", "done_sha": "26ef58063bd95175abfa3c656016205faf99cce0", "verdict": "REVIEW_PASS" },
+    { "task_id": "T2", "name": "Create-outcome error and visibility classifiers", "done_sha": "7271999a5aff0fdd334a72eae322a7491327c93e", "verdict": "REVIEW_PASS" },
+    { "task_id": "T3", "name": "New-task form state, column loading and submit hook", "done_sha": "a2356ff022c3fbbabb4d70b78ab8c67a39e580ab", "verdict": "REVIEW_PASS" },
+    { "task_id": "T4", "name": "New-task dialog UI", "done_sha": "a107d0fb462672ed900cd27087a4372892f02abe", "verdict": "REVIEW_PASS" },
+    { "task_id": "T5", "name": "Wire New task into My Work page with refresh and guarded Open", "done_sha": "f7cfb237d9671a7da2f2e67693990d687f343b17", "verdict": "REVIEW_PASS" }
+  ],
+  "verification": [
+    { "check": "npm run test --workspace=client (Node 22) at f7cfb23", "result": "PASS", "evidence": "144/144 files, 1328/1328 tests" },
+    { "check": "npm run check:feature-modules at f7cfb23", "result": "PASS", "evidence": "Feature module check passed." },
+    { "check": "npm run check:mutation-routing at f7cfb23", "result": "PASS", "evidence": "Work item mutation routing check passed." },
+    { "check": "Per-task independent read-only audits T1-T5", "result": "PASS", "evidence": "reviews/T1..T5-review.json overall REVIEW_PASS" },
+    { "check": "Phase-level pass (opus, read-only)", "result": "PASS", "evidence": "reviews/phase-pass-phase-1.json status PHASE_PASS_CLEAN, 3 Minor findings" }
+  ],
+  "obstacles": [
+    { "summary": "Default Node 26 breaks jsdom localStorage in client tests", "resolution": "All gates run with Node 22 from nvm (.nvmrc = 22)", "evidence": ["session report, T1 gate"] },
+    { "summary": "T2 first audit: plain 400 mapped to retryable network error; session detection duplicated in three files", "resolution": "Fix round 1 added non-retryable validation kind and shared myWorkSessionPredicate.ts", "evidence": ["reviews/T2-review.json cycle 2"] },
+    { "summary": "T3 first audit: board submit with unresolved column fell through to tracker create", "resolution": "Fix round 1 added early guard and removed fallback (f688d8d)", "evidence": ["reviews/T3-review.json cycle 2", "f688d8d"] },
+    { "summary": "T4 first audit: three components exceeded ~50-line heuristic; dialog closable while pending", "resolution": "Refactor round 1 split components and locked close controls while pending (b5607af, c0f8466, a107d0f)", "evidence": ["reviews/T4-review.json cycle 2"] },
+    { "summary": "T5 planned test path in pages/ violated feature-module guards (FM-RULE-1/FM-RULE-4)", "resolution": "Page test moved to features/my-work with a local harness mirroring pages/MyWorkPage.tsx wiring", "evidence": ["reviews/T5-review.json", "1ecb857"] },
+    { "summary": "T5 regression: MyWorkPage.performance.test.tsx rendered without WorkspaceContext", "resolution": "User approved editing that test; WorkspaceContext mock added (f7cfb23)", "evidence": ["f7cfb23", "session user decision"] }
+  ],
+  "decisions": [
+    { "kind": "user", "decision": "Workspaces are projects of one team; 'project Z' means workspace Z", "rationale": "Clarification during pitching", "source": "explicit user answer" },
+    { "kind": "user", "decision": "User chooses Board or Tracker when creating; Board is default", "rationale": "Users mostly work on the board; tracker is used by PMs/BAs", "source": "explicit user answer during grinding" },
+    { "kind": "user", "decision": "Allow editing MyWorkPage.performance.test.tsx to add a WorkspaceContext mock", "rationale": "Fix T5 regression without product code change", "source": "explicit user answer" },
+    { "kind": "implementation", "decision": "Success confirmation lives inside the dialog, not a toast", "rationale": "ToastContext has no action support", "source": "plan" },
+    { "kind": "implementation", "decision": "Ref bridge between useMyWorkNewTask and TaskMetadataCatalogProvider; dialog owns stale-selection pruning", "rationale": "Hook owns target while provider needs target and hook needs provider retry", "source": "T4 packet dispatch and T4 report" }
+  ],
+  "recommendations": [
+    { "suggestion": "Render a Retry action for retryable (network) create errors in the dialog to fully match S12", "evidence": "phase-pass Minor 1: MyWorkNewTaskBodyParts.tsx:92 ignores error.retryable" },
+    { "suggestion": "Add an end-to-end test that a remembered tracker target is preselected on reopen (S15)", "evidence": "phase-pass Minor 2: useMyWorkNewTask.ts:48" },
+    { "suggestion": "Use the onOpen(created) argument instead of duplicated lastCreated state", "evidence": "phase-pass Minor 3: useMyWorkNewTaskEntry.ts:42" },
+    { "suggestion": "Add workspaces to the MyWorkPage.test.tsx WorkspaceContext mock and drop the workspaces=[] default", "evidence": "T5 review Minor 2: MyWorkPageView.tsx:53" }
+  ]
+}

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { api } from "../../api";
 import type { MyWorkIdentity, MyWorkItem } from "../../shared/myWorkTypes";
+import { isSessionError } from "./myWorkSessionPredicate";
 
 export interface MyWorkDetailSelection extends MyWorkIdentity {}
 
@@ -179,13 +180,9 @@ export function isMyWorkDetailUnavailable(error: unknown): boolean {
 	if (error === null || typeof error !== "object") return false;
 	const candidate = error as { status?: unknown; code?: unknown };
 	return (
-		candidate.status === 401 ||
+		isSessionError(error) ||
 		candidate.status === 403 ||
 		candidate.status === 404 ||
-		candidate.code === "unauthorized" ||
-		candidate.code === "auth_required" ||
-		candidate.code === "session_expired" ||
-		candidate.code === "not_authenticated" ||
 		candidate.code === "not_found"
 	);
 }

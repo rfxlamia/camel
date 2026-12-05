@@ -1,0 +1,54 @@
+{
+  "task_id": "T4",
+  "task_name": "New-task dialog UI",
+  "cycle": 2,
+  "timestamp": "2026-12-05T13:00:00Z",
+  "reviewer_mode": "read-only",
+  "reviewer_config": "batch-parallel",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "jest-dom unavailable: getAttribute/toBeNull usage is acceptable and assertions are equivalent.",
+      "Extra files MyWorkNewTaskDialogBody.tsx and useMyWorkNewTaskPruning.ts are legitimate extractions to honor the 300-line rule; no tracker/board file touched, tracker imported only via ../tracker, no date/attachment controls (dates filtered from title fields), statuses=[] on board, TaskTitleEditor default max 255, success panel names workspace and calls onOpen without navigating, S14 uses isCreatedTaskHiddenByView.",
+      "S7 late-discard test passing immediately is acceptable as a regression guard (provider sequence guard)."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "Ref-bridge design is sound: outer DialogInner calls useMyWorkNewTask with catalogRetry via retryRef, Provider is driven by target workspaceId, Body assigns retryRef and runs pruning.",
+      "Pruning skips loading/failed catalogs (settledIds returns null) and only dispatches removals so it cannot loop.",
+      "Tests exercise real provider and T3 hooks; S11 asserts second submit sends labelIds [2] and title kept.",
+      "Focus trap, Escape layering (picker/title command menu first, blocked while pending), focus restore, bottom sheet via items-end + md: breakpoint, accessible names on controls.",
+      "Biome check and client typecheck clean on all six files; all new source files under 300 lines.",
+      "Round 1 fixes verified: pending guard on backdrop/X/Cancel (test-first), retryRef now assigned in an effect and cleared on unmount, shared styles constant, escape layering and focus restore tests added; 21/21 dialog tests."
+    ],
+    "issues": [
+      {
+        "severity": "Minor",
+        "description": "Residual size: DialogBody (68 lines incl. 11-line prop destructure, body ~52), DialogInner (68), MyWorkNewTaskSuccess (64, mostly JSX), useMyWorkNewTaskBody (51). Measured by the same method as cycle 1, all are within tolerance of the ~50 heuristic (JSX-dominated); down from 144/149/94. Optional further split.",
+        "location": "client/src/features/my-work/MyWorkNewTaskDialogBody.tsx:10-77"
+      },
+      {
+        "severity": "Minor",
+        "description": "Over-long (256-char) title test still asserts only that no request was made, not that TaskTitleEditor (rather than a disabled button) blocked it.",
+        "location": "client/src/features/my-work/MyWorkNewTaskDialog.test.tsx:229"
+      }
+    ],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 2,
+    "max_cycles": 2,
+    "cycles_remaining": 1,
+    "strategies": [
+      "Targeted refactor of three over-long components plus pending-close guard, behavior-preserving"
+    ],
+    "prior_windows": []
+  },
+  "reviewed_sha": "a107d0fb462672ed900cd27087a4372892f02abe"
+}

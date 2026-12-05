@@ -13,6 +13,20 @@ import type { MyWorkItem } from "../shared/myWorkTypes";
 import { resetMyWorkMutationsForTests } from "../shared/workItemMutations";
 import MyWorkPage from "./MyWorkPage";
 
+// The header reads memberships for the New task entry; the page itself stays real.
+vi.mock("../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({
+		user: { id: 1 },
+		workspaces: [],
+		activeWorkspaceId: null,
+		attemptSwitchWorkspace: vi.fn(),
+		switchConfirm: { open: false },
+		hasUnsavedCardEdits: false,
+		hasActiveFocusSession: false,
+		focusSessionHydrated: true,
+	}),
+}));
+
 function makeReadyItem(): MyWorkItem {
 	return {
 		id: 1,
