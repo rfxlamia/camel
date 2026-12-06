@@ -1,3 +1,5 @@
+import { tagClass } from "../../shared/atomClasses";
+
 interface ThinkingBadgeProps {
 	enabled: boolean;
 }
@@ -15,7 +17,7 @@ export default function ThinkingBadge({ enabled }: ThinkingBadgeProps) {
 				Thinking requested:
 			</span>
 			<span
-				className={`ml-2 rounded-md px-2 py-0.5 text-xs font-medium ${
+				className={`ml-2 ${tagClass} ${
 					enabled
 						? "bg-success-100 text-success-900"
 						: "bg-neutral-100 text-neutral-700"

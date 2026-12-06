@@ -116,10 +116,6 @@
 	--color-cat-rose-500: oklch(68.0% 0.15 355);
 	--color-cat-rose-700: oklch(45.0% 0.12 355);
 
-	/* Surfaces — gradients are exposed via @utility bg-canvas / bg-hero below */
-	--color-canvas-from: oklch(95% 0.03 50);
-	--color-canvas-to: oklch(94% 0.03 300);
-
 	/* Column color palettes — user-selectable column customization */
 
 	/* Powder Blue */

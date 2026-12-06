@@ -32,7 +32,7 @@ export default function EmailGatePage({ user }: Props) {
 						<button
 							type="button"
 							onClick={() => handleOAuth("google")}
-							className="flex w-full items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 shadow-sm hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="flex w-full items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 shadow-sm hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							aria-label="Link Google"
 						>
 							<svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -58,7 +58,7 @@ export default function EmailGatePage({ user }: Props) {
 						<button
 							type="button"
 							onClick={() => handleOAuth("github")}
-							className="flex w-full items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 shadow-sm hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="flex w-full items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-800 shadow-sm hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							aria-label="Link GitHub"
 						>
 							<svg

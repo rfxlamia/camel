@@ -58,7 +58,7 @@ function ChatComposer() {
 					placeholder="Message Camel…"
 					className="max-h-40 min-h-[2.5rem] flex-1 resize-none rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
 				/>
-				<ComposerPrimitive.Send className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-neutral-900 disabled:opacity-50">
+				<ComposerPrimitive.Send className="bg-ink px-4 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed">
 					Send
 				</ComposerPrimitive.Send>
 			</div>

@@ -112,14 +112,14 @@ export function Footer({
 				type="button"
 				onClick={onClose}
 				disabled={pending}
-				className={`rounded-md px-3 py-1.5 text-neutral-700 text-sm transition-colors hover:bg-neutral-100 ${FOCUS_RING}`}
+				className={`rounded-full px-3 py-1.5 text-neutral-700 text-sm transition-colors hover:bg-neutral-100 ${FOCUS_RING}`}
 			>
 				Cancel
 			</button>
 			<button
 				type="submit"
 				disabled={!canSubmit}
-				className={`rounded-md bg-ink px-3 py-1.5 font-medium text-sm text-white shadow-[0_1px_2px_rgba(0,0,0,0.1)] transition-colors hover:bg-neutral-900 ${FOCUS_RING} disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none`}
+				className={`bg-ink px-3 py-1.5 text-sm text-white hover:bg-neutral-900 font-semibold rounded-full shadow-sm transition-[background-color,box-shadow,translate] hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${FOCUS_RING} disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed`}
 			>
 				Create task
 			</button>

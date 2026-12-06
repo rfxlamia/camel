@@ -68,7 +68,7 @@ export default function DeleteColumnConfirmDialog({
 					<button
 						type="button"
 						onClick={onClose}
-						className="flex-1 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
+						className="flex-1 rounded-full border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
 					>
 						Cancel
 					</button>
@@ -77,7 +77,7 @@ export default function DeleteColumnConfirmDialog({
 						onClick={() => void handleDelete()}
 						disabled={deleting}
 						aria-label="Confirm delete column"
-						className="flex-1 rounded-md bg-error-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-error-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
+						className="flex-1 bg-error-500 px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-error-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 					>
 						{deleting ? "Deleting..." : "Delete"}
 					</button>

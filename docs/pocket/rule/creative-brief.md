@@ -198,6 +198,8 @@ Radius: pill. Font 600 14px. Padding 11px 18px.
 Contrast: Default 17.37:1 ✅ AAA · Hover 14.61:1 ✅ AAA · Disabled 3.09:1 (≥3 target) · Error 5.20:1 ✅ AA
 
 ### Button — Secondary
+Radius: pill. Same type and padding as Primary.
+
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
 | Default | white | ink | `1px solid neutral-200` | shadow-sm | pointer | — |
@@ -209,6 +211,8 @@ Contrast: Default 17.37:1 ✅ AAA · Hover 14.61:1 ✅ AAA · Disabled 3.09:1 (�
 Contrast: Default 17.37:1 ✅ AAA · Hover 15.92:1 ✅ AAA · Error see validated pairs (error-900 on error-100) ✅ AAA
 
 ### Button — Ghost
+Radius: pill. Same type and padding as Primary.
+
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
 | Default | transparent | primary-700 | none | none | pointer | — |
@@ -233,7 +237,7 @@ Radius md (12px). Font 400 14px. Padding 10px 14px.
 Contrast: Text 17.37:1 ✅ AAA · Placeholder 5.52:1 ✅ AA · Border 3.37:1 ✅ UI · Helper text error-500 on white 5.20:1 ✅ AA
 
 ### Badge / Tag
-Radius pill. Font 600 12px. Padding 6px 10px. Variants = 6 category colors (`{cat}-200` bg + `{cat}-700` text).
+Radius pill. Font 600 12px. Padding 6px 10px; **dense** size 4px 10px for inline/row chips. Variants = 6 category colors (`{cat}-200` bg + `{cat}-700` text) and **status** (semantic `-100` bg + `-900` text; primary uses `-100` + `-800`). Status chips are shape-only: pill + 600 + 12px (`tagClass`), colors stay semantic.
 
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
@@ -246,7 +250,7 @@ Radius pill. Font 600 12px. Padding 6px 10px. Variants = 6 category colors (`{ca
 Contrast: Default ≥5.39:1 ✅ AA (all 6) · Hover ≥6.21:1 ✅ AA · Error ✅ AAA
 
 ### Link
-Font 600.
+Font 600. Standalone links underline on hover only (`linkClass`). Links inside running prose keep a permanent underline (offset 3px, `proseLinkClass`) so they never rely on color alone (WCAG 1.4.1).
 
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|

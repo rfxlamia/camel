@@ -1,6 +1,7 @@
 import { Shuffle, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
+import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { Column, WorkspaceMember } from "../../types";
 import {
@@ -113,8 +114,7 @@ export default function ColumnSettings({
 		onClose();
 	};
 
-	const inputClass =
-		"w-full rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-sm text-neutral-900 placeholder:text-neutral-500 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)] focus:outline-none";
+	const inputClass = `w-full px-2 py-1.5 text-sm ${inputBaseClass} ${inputOkClass}`;
 
 	return (
 		<div className="mt-2 space-y-2 rounded-lg border border-neutral-200 bg-white p-3 shadow-sm">
@@ -263,13 +263,13 @@ export default function ColumnSettings({
 			<div className="flex gap-2">
 				<button
 					onClick={save}
-					className="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Save
 				</button>
 				<button
 					onClick={onClose}
-					className="rounded-md border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="rounded-full border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Cancel
 				</button>
@@ -279,7 +279,7 @@ export default function ColumnSettings({
 				<button
 					type="button"
 					onClick={() => setConfirmDelete(true)}
-					className="inline-flex items-center gap-1.5 rounded-md border border-error-500 px-2.5 py-1 text-xs font-medium text-error-900 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
+					className="inline-flex items-center gap-1.5 rounded-full border border-error-500 px-2.5 py-1 text-xs font-medium text-error-900 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
 				>
 					<Trash2 size={13} aria-hidden />
 					Delete column

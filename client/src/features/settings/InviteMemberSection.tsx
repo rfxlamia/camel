@@ -1,5 +1,10 @@
 import { useState } from "react";
 import { ApiError, api } from "../../api";
+import {
+	inputBaseClass,
+	inputErrClass,
+	inputOkClass,
+} from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { SettingsSection } from "./SettingsSection";
@@ -71,11 +76,7 @@ export function InviteMemberSection({ onInvited }: { onInvited?: () => void }) {
 						}}
 						placeholder="Username"
 						disabled={isInviting}
-						className={`w-full rounded-md border px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
-							inviteError
-								? "border-error-500"
-								: "border-neutral-300 hover:border-neutral-400"
-						}`}
+						className={`w-full px-3 py-2 text-sm ${inputBaseClass} ${inviteError ? inputErrClass : inputOkClass}`}
 					/>
 					{inviteError && (
 						<p className="mt-1 text-xs text-error-500">{inviteError}</p>
@@ -88,7 +89,7 @@ export function InviteMemberSection({ onInvited }: { onInvited?: () => void }) {
 							setInviteRole(e.target.value as "member" | "admin")
 						}
 						disabled={isInviting}
-						className="w-full appearance-none rounded-md border border-neutral-300 bg-white pl-3 pr-10 py-2 text-sm text-neutral-900 shadow-sm hover:border-neutral-400 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/15 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400 sm:w-auto"
+						className={`w-full appearance-none py-2 pr-10 pl-3 text-sm sm:w-auto ${inputBaseClass} ${inputOkClass}`}
 					>
 						<option value="member">Member</option>
 						<option value="admin">Admin</option>
@@ -112,7 +113,7 @@ export function InviteMemberSection({ onInvited }: { onInvited?: () => void }) {
 					type="button"
 					onClick={handleInviteMember}
 					disabled={isInviting || !inviteUsername.trim()}
-					className="inline-flex items-center justify-center rounded-md bg-ink px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="inline-flex items-center justify-center bg-ink px-4 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 				>
 					{isInviting ? "Sending..." : "Invite"}
 				</button>

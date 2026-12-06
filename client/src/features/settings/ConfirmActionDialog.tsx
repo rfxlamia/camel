@@ -151,7 +151,7 @@ export default function ConfirmActionDialog({
 						type="button"
 						onClick={onCancel}
 						disabled={busy}
-						className="flex-1 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+						className="flex-1 rounded-full border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
 					>
 						Cancel
 					</button>
@@ -160,7 +160,7 @@ export default function ConfirmActionDialog({
 						onClick={onConfirm}
 						disabled={busy}
 						aria-label={confirmAriaLabel}
-						className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 ${
+						className={`flex-1 px-3 py-1.5 text-sm text-white font-semibold rounded-full shadow-sm transition-[background-color,box-shadow,translate] hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed ${
 							tone === "error"
 								? "bg-error-500 hover:bg-error-900"
 								: "bg-ink hover:bg-neutral-900"

@@ -127,7 +127,7 @@ export default function AgentComposer({
 							<button
 								type="submit"
 								disabled={sendDisabled}
-								className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-ink px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className="ml-auto inline-flex items-center gap-1.5 bg-ink px-3.5 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 							>
 								Generate board
 								<ArrowUp size={15} aria-hidden />
@@ -143,7 +143,7 @@ export default function AgentComposer({
 						<button
 							type="button"
 							onClick={onResetError}
-							className="shrink-0 rounded-md bg-white px-2.5 py-1 text-xs font-medium text-error-900 shadow-sm hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-medium text-error-900 shadow-sm hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							Try again
 						</button>

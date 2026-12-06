@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { ToolTraceItem } from "../types";
+import { tagClass } from "./atomClasses";
 
 const SUMMARY_CHAR_LIMIT = 48;
 
@@ -60,12 +61,14 @@ export function ToolTrace({ steps }: ToolTraceProps) {
 				<Search size={14} className="text-primary-600" />
 				<span className="font-medium">{summary}</span>
 				{hasError && (
-					<span className="ml-auto rounded bg-error-100 px-1.5 py-0.5 text-xs font-medium text-error-900">
+					<span className={`ml-auto bg-error-100 text-error-900 ${tagClass}`}>
 						error
 					</span>
 				)}
 				{allSuccess && (
-					<span className="ml-auto rounded bg-success-100 px-1.5 py-0.5 text-xs font-medium text-success-900">
+					<span
+						className={`ml-auto bg-success-100 text-success-900 ${tagClass}`}
+					>
 						success
 					</span>
 				)}
@@ -107,7 +110,9 @@ export function ToolTrace({ steps }: ToolTraceProps) {
 										<span className="text-neutral-600"> · {step.query}</span>
 									)}
 								{step.errorCode && (
-									<span className="ml-2 rounded bg-error-100 px-1.5 py-0.5 text-xs font-medium text-error-900">
+									<span
+										className={`ml-2 bg-error-100 text-error-900 ${tagClass}`}
+									>
 										{step.errorCode}
 									</span>
 								)}

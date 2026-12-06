@@ -1,4 +1,5 @@
 import { Search, SlidersHorizontal } from "lucide-react";
+import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 import type { MyWorkScope, MyWorkWorkspace } from "../../shared/myWorkTypes";
 import type { WorkItemSource } from "../../types";
 
@@ -16,8 +17,7 @@ export interface MyWorkToolbarProps {
 	onSourceChange: (source: WorkItemSource | "") => void;
 }
 
-const CONTROL_CLASS =
-	"h-9 rounded-md border border-neutral-300 bg-white px-2.5 text-sm text-neutral-800 shadow-sm outline-none transition-colors motion-reduce:transition-none hover:border-neutral-400 focus:border-primary-600 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-600";
+const CONTROL_CLASS = `h-9 px-2.5 text-sm transition-colors motion-reduce:transition-none ${inputBaseClass} ${inputOkClass}`;
 
 function workspaceOptionsFor(
 	workspaces: MyWorkWorkspace[],

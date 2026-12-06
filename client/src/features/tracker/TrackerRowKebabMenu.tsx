@@ -107,7 +107,7 @@ export function TrackerRowKebabMenu({
 					type="button"
 					aria-label="Close properties panel"
 					onClick={closePanel}
-					className="rounded-md px-2 py-1 text-neutral-600 text-xs hover:bg-neutral-100"
+					className="rounded-full px-2 py-1 text-neutral-600 text-xs hover:bg-neutral-100"
 				>
 					Close
 				</button>

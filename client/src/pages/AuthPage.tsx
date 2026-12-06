@@ -10,6 +10,12 @@ import {
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { ApiError, api } from "../api";
+import {
+	inputBaseClass,
+	inputErrClass,
+	inputOkClass,
+	linkClass,
+} from "../shared/atomClasses";
 import type { User as AuthUser } from "../types";
 
 interface Props {
@@ -19,13 +25,8 @@ interface Props {
 }
 
 // Input wrapper: leading icon + token-driven field. Error state mirrors the
-// brief's Input/Error spec (error-500 border + 3px error ring on focus).
-const fieldBase =
-	"w-full rounded-md border bg-white py-2.5 pl-10 pr-3 text-base text-neutral-900 placeholder:text-neutral-500 focus:outline-none transition-shadow";
-const fieldOk =
-	"border-neutral-300 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)]";
-const fieldErr =
-	"border-error-500 focus:shadow-[0_0_0_3px_oklch(55%_0.1_25_/_0.15)]";
+// brief's Input/Error spec (error-500 border + 4px error halo on focus).
+const fieldBase = `w-full py-2.5 pl-10 pr-3 text-base transition-shadow ${inputBaseClass}`;
 
 export default function AuthPage({
 	onAuth,
@@ -236,7 +237,7 @@ export default function AuthPage({
 									aria-hidden
 								/>
 								<input
-									className={`${fieldBase} ${error ? fieldErr : fieldOk}`}
+									className={`${fieldBase} ${error ? inputErrClass : inputOkClass}`}
 									value={username}
 									onChange={(e) => setUsername(e.target.value)}
 									placeholder="Username"
@@ -261,7 +262,7 @@ export default function AuthPage({
 										aria-hidden
 									/>
 									<input
-										className={`${fieldBase} ${fieldOk}`}
+										className={`${fieldBase} ${inputOkClass}`}
 										value={displayName}
 										onChange={(e) => setDisplayName(e.target.value)}
 										placeholder="How teammates see you"
@@ -282,7 +283,7 @@ export default function AuthPage({
 								/>
 								<input
 									type={showPassword ? "text" : "password"}
-									className={`${fieldBase} !pr-10 ${error ? fieldErr : fieldOk}`}
+									className={`${fieldBase} !pr-10 ${error ? inputErrClass : inputOkClass}`}
 									value={password}
 									onChange={(e) => setPassword(e.target.value)}
 									placeholder={isLogin ? "Password" : "At least 8 characters"}
@@ -313,7 +314,7 @@ export default function AuthPage({
 						<button
 							type="submit"
 							disabled={busy}
-							className="group flex w-full items-center justify-center gap-2 rounded-md bg-ink px-3 py-2.5 text-base font-medium text-white shadow-sm transition-colors hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
+							className="group flex w-full items-center justify-center gap-2 bg-ink px-3 py-2.5 text-base text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 						>
 							{busy ? "One moment…" : isLogin ? "Sign in" : "Create account"}
 							{!busy && (
@@ -338,7 +339,7 @@ export default function AuthPage({
 						<button
 							type="button"
 							onClick={() => api.startOAuth("google")}
-							className="flex items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-3 py-2.5 text-sm font-medium text-neutral-800 shadow-sm transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="flex items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-3 py-2.5 text-sm font-medium text-neutral-800 shadow-sm transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							aria-label="Sign in with Google"
 						>
 							<svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -364,7 +365,7 @@ export default function AuthPage({
 						<button
 							type="button"
 							onClick={() => api.startOAuth("github")}
-							className="flex items-center justify-center gap-2 rounded-md border border-neutral-300 bg-white px-3 py-2.5 text-sm font-medium text-neutral-800 shadow-sm transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="flex items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-3 py-2.5 text-sm font-medium text-neutral-800 shadow-sm transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							aria-label="Sign in with GitHub"
 						>
 							<svg
@@ -384,7 +385,7 @@ export default function AuthPage({
 						<button
 							type="button"
 							onClick={() => switchMode(isLogin ? "register" : "login")}
-							className="font-medium text-primary-600 hover:text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className={linkClass}
 						>
 							{isLogin ? "Create an account" : "Sign in"}
 						</button>

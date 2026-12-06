@@ -87,7 +87,7 @@ export function DangerZoneSection() {
 					</div>
 					<button
 						onClick={() => setShowResetConfirm(true)}
-						className="shrink-0 rounded-md border border-error-500 px-3 py-1.5 text-sm font-medium text-error-900 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
+						className="shrink-0 rounded-full border border-error-500 px-3 py-1.5 text-sm font-medium text-error-900 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
 					>
 						Reset Settings
 					</button>
@@ -107,7 +107,7 @@ export function DangerZoneSection() {
 						<button
 							onClick={() => setShowDeleteConfirm(true)}
 							disabled={!dangerZone.canDelete || isDeleting}
-							className="shrink-0 rounded-md bg-error-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-error-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
+							className="shrink-0 bg-error-500 px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-error-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 						>
 							Delete Workspace
 						</button>
@@ -133,13 +133,13 @@ export function DangerZoneSection() {
 						<div className="mt-4 flex gap-2">
 							<button
 								onClick={() => setShowResetConfirm(false)}
-								className="flex-1 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
+								className="flex-1 rounded-full border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
 							>
 								Cancel
 							</button>
 							<button
 								onClick={handleResetSettings}
-								className="flex-1 rounded-md bg-error-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-error-900"
+								className="flex-1 bg-error-500 px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-error-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							>
 								Confirm
 							</button>
@@ -164,14 +164,14 @@ export function DangerZoneSection() {
 						<div className="mt-4 flex gap-2">
 							<button
 								onClick={() => setShowDeleteConfirm(false)}
-								className="flex-1 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
+								className="flex-1 rounded-full border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
 							>
 								Cancel
 							</button>
 							<button
 								onClick={handleDeleteWorkspace}
 								disabled={isDeleting}
-								className="flex-1 rounded-md bg-error-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-error-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
+								className="flex-1 bg-error-500 px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-error-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 							>
 								{isDeleting ? "Deleting..." : "Delete"}
 							</button>

@@ -625,7 +625,7 @@ export default function TrackerProjectPage() {
 								type="button"
 								aria-label="Create first phase"
 								onClick={openPhaseCreate}
-								className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-ink px-3 font-medium text-sm text-white transition-colors hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className="mt-4 inline-flex h-8 items-center gap-1.5 bg-ink px-3 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							>
 								<Plus size={15} aria-hidden />
 								Create phase
@@ -712,7 +712,7 @@ export default function TrackerProjectPage() {
 								type="button"
 								aria-label="Add phase"
 								onClick={openPhaseCreate}
-								className="inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-3 text-neutral-700 text-sm transition hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className="inline-flex h-8 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 text-neutral-700 text-sm transition hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							>
 								<Plus size={15} aria-hidden />
 								Add phase

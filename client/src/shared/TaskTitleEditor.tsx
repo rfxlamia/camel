@@ -877,7 +877,7 @@ export const TaskTitleEditor = forwardRef<
 					return false;
 				})();
 				return candidate ? (
-					<p className="w-full text-red-600 text-xs">Title is required.</p>
+					<p className="w-full text-error-500 text-xs">Title is required.</p>
 				) : null;
 			})()}
 		</div>

@@ -1,5 +1,6 @@
-const inputClass =
-	"rounded-md border border-neutral-300 bg-white px-2 py-1 text-neutral-900 text-sm tabular-nums hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)] focus:outline-none";
+import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
+
+const inputClass = `px-2 py-1 text-sm tabular-nums ${inputBaseClass} ${inputOkClass}`;
 
 interface Props {
 	startDate: string;

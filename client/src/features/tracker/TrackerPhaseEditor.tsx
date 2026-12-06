@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 import TrackerDateFields from "./TrackerDateFields";
 
 export interface PhaseEditorValues {
@@ -64,7 +65,7 @@ export default function TrackerPhaseEditor({
 						aria-label="Phase name"
 						value={name}
 						onChange={(e) => setName(e.target.value)}
-						className="h-9 w-full rounded-md border border-neutral-200 bg-white px-3 text-neutral-900 text-sm placeholder:text-neutral-500 focus:border-primary-600 focus-visible:outline-none"
+						className={`h-9 w-full px-3 text-sm ${inputBaseClass} ${inputOkClass}`}
 					/>
 				</label>
 				{mode === "create" && (
@@ -78,7 +79,7 @@ export default function TrackerPhaseEditor({
 							aria-label="Phase subtitle"
 							value={subtitle}
 							onChange={(e) => setSubtitle(e.target.value)}
-							className="h-9 w-full rounded-md border border-neutral-200 bg-white px-3 text-neutral-900 text-sm placeholder:text-neutral-500 focus:border-primary-600 focus-visible:outline-none"
+							className={`h-9 w-full px-3 text-sm ${inputBaseClass} ${inputOkClass}`}
 						/>
 					</label>
 				)}
@@ -103,14 +104,14 @@ export default function TrackerPhaseEditor({
 				<button
 					type="button"
 					onClick={onCancel}
-					className="rounded-md px-3 py-1.5 text-neutral-600 text-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="rounded-full px-3 py-1.5 text-neutral-600 text-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Cancel
 				</button>
 				<button
 					type="submit"
 					disabled={!name.trim() || submitting}
-					className="rounded-md bg-ink px-3 py-1.5 font-medium text-sm text-white transition-colors hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-60"
+					className="bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 				>
 					{mode === "create" ? "Create" : "Save"}
 				</button>

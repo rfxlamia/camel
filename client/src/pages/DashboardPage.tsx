@@ -23,6 +23,7 @@ import {
 } from "recharts";
 import { api } from "../api";
 import { useBoard } from "../features/board";
+import { linkClass, tagClass } from "../shared/atomClasses";
 import EmptyState from "../shared/EmptyState";
 import PageHeader from "../shared/PageHeader";
 import { useWorkspace } from "../shared/WorkspaceContext";
@@ -130,9 +131,7 @@ function DeltaPill({ delta }: { delta: Delta }) {
 				? TrendingDown
 				: Minus;
 	return (
-		<span
-			className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${TONE_CLASS[delta.tone]}`}
-		>
+		<span className={`gap-1 ${tagClass} ${TONE_CLASS[delta.tone]}`}>
 			<Icon size={12} aria-hidden />
 			{delta.text}
 		</span>
@@ -477,7 +476,7 @@ export default function DashboardPage() {
 					{recentActivity.length > 0 && (
 						<Link
 							to="/activity"
-							className="inline-flex items-center gap-1 text-sm text-primary-600 hover:text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className={`inline-flex items-center gap-1 text-sm ${linkClass}`}
 						>
 							View all
 							<ArrowRight size={14} aria-hidden />
@@ -494,7 +493,7 @@ export default function DashboardPage() {
 							action={
 								<Link
 									to="/board"
-									className="inline-flex items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+									className="inline-flex items-center gap-1.5 bg-ink px-4 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 								>
 									Go to board
 									<ArrowRight size={14} aria-hidden />

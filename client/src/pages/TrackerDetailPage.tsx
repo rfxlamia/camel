@@ -458,7 +458,7 @@ export default function TrackerDetailPage() {
 				<button
 					type="button"
 					onClick={() => navigate("/tracker")}
-					className="rounded-md px-1.5 py-1 text-neutral-600 text-sm transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="rounded-full px-1.5 py-1 text-neutral-600 text-sm transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Tracker
 				</button>
@@ -533,7 +533,7 @@ export default function TrackerDetailPage() {
 									<button
 										type="button"
 										onClick={discardDraft}
-										className="rounded-md px-2.5 py-1.5 text-neutral-600 text-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+										className="rounded-full px-2.5 py-1.5 text-neutral-600 text-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 									>
 										Discard
 									</button>
@@ -541,7 +541,7 @@ export default function TrackerDetailPage() {
 										type="button"
 										onClick={() => void handleSave()}
 										disabled={saving || !title.trim()}
-										className="rounded-md bg-ink px-3 py-1.5 font-medium text-sm text-white shadow-[0_1px_2px_rgba(0,0,0,0.1)] transition-colors hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none"
+										className="bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 									>
 										{saving ? "Saving…" : "Save"}
 									</button>

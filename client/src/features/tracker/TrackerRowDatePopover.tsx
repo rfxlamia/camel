@@ -231,7 +231,7 @@ export const TrackerRowDatePopover = forwardRef<
 							onEndDateChange={setDraftEnd}
 						/>
 						{validationError && (
-							<p className="mt-2 text-red-600 text-xs">{validationError}</p>
+							<p className="mt-2 text-error-500 text-xs">{validationError}</p>
 						)}
 						<button
 							type="button"

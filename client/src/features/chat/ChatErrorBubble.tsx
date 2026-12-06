@@ -18,7 +18,7 @@ export function ChatErrorBubble({
 				<button
 					type="button"
 					onClick={onRetry}
-					className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-error-500/40 bg-white px-3 py-1.5 text-xs font-medium text-error-900 hover:bg-error-100"
+					className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-error-500/40 bg-white px-3 py-1.5 text-xs font-medium text-error-900 hover:bg-error-100"
 				>
 					<RefreshCw size={12} aria-hidden />
 					Retry

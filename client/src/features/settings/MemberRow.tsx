@@ -1,3 +1,4 @@
+import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 import { initials } from "../../shared/TrackerGlyphs";
 import type { WorkspaceMember, WorkspaceRole } from "../../types";
 
@@ -62,7 +63,7 @@ export default function MemberRow({
 					onChange={(e) =>
 						onRoleChange(member, e.target.value as "admin" | "member")
 					}
-					className="appearance-none rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm text-neutral-900 shadow-sm hover:border-neutral-400 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/15 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400"
+					className={`appearance-none px-2 py-1 text-sm ${inputBaseClass} ${inputOkClass}`}
 					aria-label={`Role for ${member.displayName}`}
 				>
 					<option value="member">Member</option>
@@ -78,7 +79,7 @@ export default function MemberRow({
 					type="button"
 					onClick={() => onTransfer(member)}
 					disabled={roleUpdating}
-					className="shrink-0 rounded-md border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400"
+					className="shrink-0 rounded-full border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400"
 				>
 					Make owner
 				</button>
@@ -87,7 +88,7 @@ export default function MemberRow({
 				<button
 					type="button"
 					onClick={() => onRemove(member)}
-					className="shrink-0 rounded-md border border-error-500 px-2.5 py-1 text-xs font-medium text-error-900 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
+					className="shrink-0 rounded-full border border-error-500 px-2.5 py-1 text-xs font-medium text-error-900 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
 				>
 					Remove
 				</button>

@@ -305,14 +305,14 @@ export default function LandingPage() {
 						<button
 							type="button"
 							onClick={() => navigate("/login")}
-							className="rounded-md px-3 py-2 text-sm font-medium text-primary-700 hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="rounded-full px-3 py-2 text-sm font-medium text-primary-700 hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							Sign in
 						</button>
 						<button
 							type="button"
 							onClick={() => navigate("/signup")}
-							className="rounded-md bg-ink px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="bg-ink px-3.5 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							Get started
 						</button>
@@ -348,7 +348,7 @@ export default function LandingPage() {
 							<button
 								type="button"
 								onClick={() => navigate("/signup")}
-								className="group inline-flex items-center gap-2 rounded-md bg-ink px-5 py-2.5 text-base font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className="group inline-flex items-center gap-2 bg-ink px-5 py-2.5 text-base text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							>
 								Create your board
 								<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -356,7 +356,7 @@ export default function LandingPage() {
 							<button
 								type="button"
 								onClick={() => navigate("/login")}
-								className="inline-flex items-center gap-2 rounded-md border border-neutral-300 bg-neutral-100 px-5 py-2.5 text-base font-medium text-primary-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className="inline-flex items-center gap-2 rounded-full border border-neutral-300 bg-neutral-100 px-5 py-2.5 text-base font-medium text-primary-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							>
 								Sign in
 							</button>
@@ -613,7 +613,7 @@ export default function LandingPage() {
 						<button
 							type="button"
 							onClick={() => navigate("/signup")}
-							className="group inline-flex items-center gap-2 rounded-md bg-ink px-6 py-3 text-base font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="group inline-flex items-center gap-2 bg-ink px-6 py-3 text-base text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							Get started — it&apos;s free
 							<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -621,7 +621,7 @@ export default function LandingPage() {
 						<button
 							type="button"
 							onClick={() => navigate("/login")}
-							className="inline-flex items-center gap-2 rounded-md border border-neutral-300 bg-neutral-100 px-6 py-3 text-base font-medium text-primary-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="inline-flex items-center gap-2 rounded-full border border-neutral-300 bg-neutral-100 px-6 py-3 text-base font-medium text-primary-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							Sign in
 						</button>

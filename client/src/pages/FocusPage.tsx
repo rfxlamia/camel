@@ -11,7 +11,7 @@ const TASK_LOAD_ERROR =
 	"Couldn't load this task. Check your connection and try again.";
 
 const exitButtonClass =
-	"inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium text-neutral-600 transition-colors duration-150 ease-out hover:bg-neutral-200 hover:text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
+	"inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm font-medium text-neutral-600 transition-colors duration-150 ease-out hover:bg-neutral-200 hover:text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
 
 const focusLoadingScreen = (
 	<div className="focus-field flex min-h-full items-center justify-center px-6">

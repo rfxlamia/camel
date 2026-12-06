@@ -9,6 +9,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api";
+import { tagClass } from "../shared/atomClasses";
 import { useWorkspace } from "../shared/WorkspaceContext";
 import type { AgentBoard } from "../types";
 import { formatRelativeTime, templateName } from "../types";
@@ -156,9 +157,7 @@ function BoardRow({
 				</div>
 			</div>
 
-			<span
-				className={`hidden shrink-0 rounded-md px-2 py-0.5 text-xs font-medium sm:inline ${meta.pill}`}
-			>
+			<span className={`shrink-0 max-sm:hidden ${tagClass} ${meta.pill}`}>
 				{meta.label}
 			</span>
 			<ChevronRight
@@ -257,7 +256,7 @@ export default function HistoryPage() {
 				</p>
 				<button
 					onClick={() => window.location.reload()}
-					className="rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="bg-ink px-3 py-1.5 text-xs text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Retry
 				</button>
@@ -282,7 +281,7 @@ export default function HistoryPage() {
 					</p>
 					<Link
 						to="/agent"
-						className="mt-5 inline-flex items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="mt-5 inline-flex items-center gap-1.5 bg-ink px-4 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						<Sparkles size={15} aria-hidden />
 						Create your first board
@@ -307,7 +306,7 @@ export default function HistoryPage() {
 				</div>
 				<Link
 					to="/agent"
-					className="hidden shrink-0 items-center gap-1.5 rounded-md bg-ink px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:inline-flex"
+					className="hidden shrink-0 items-center gap-1.5 bg-ink px-3.5 py-2 text-sm text-white sm:inline-flex rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					<Sparkles size={15} aria-hidden />
 					New board

@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import { tagClass } from "../../shared/atomClasses";
 import { formatDueDate } from "../../shared/boardViewUtils";
 import {
 	deriveBounds,
@@ -47,7 +48,7 @@ export default function TrackerProjectCard({ project, items }: Props) {
 					{overdue && (
 						<span
 							aria-label="Overdue"
-							className="shrink-0 rounded-md bg-error-100 px-1.5 py-0.5 font-medium text-error-900 text-xs"
+							className={`shrink-0 bg-error-100 text-error-900 ${tagClass}`}
 						>
 							Overdue
 						</span>

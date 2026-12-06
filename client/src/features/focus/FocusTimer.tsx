@@ -13,11 +13,11 @@ export type FocusTimerProps = {
 
 // Disabled buttons never match :active, so the press scale needs no guard.
 const buttonBase =
-	"inline-flex items-center justify-center rounded-md px-5 py-2.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed";
+	"inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed";
 
-const primaryButtonClass = `${buttonBase} bg-ink text-white shadow-sm hover:bg-neutral-900 hover:shadow disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none`;
+const primaryButtonClass = `${buttonBase} bg-ink text-white hover:bg-neutral-900 font-semibold rounded-full shadow-sm transition-[background-color,box-shadow,translate] hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0`;
 
-const secondaryButtonClass = `${buttonBase} border border-neutral-300 bg-neutral-100 text-primary-700 hover:bg-neutral-200 disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400`;
+const secondaryButtonClass = `${buttonBase} border border-neutral-300 bg-neutral-100 font-medium text-primary-700 transition-[background-color,border-color,color,box-shadow,transform] active:scale-[0.97] hover:bg-neutral-200 disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400`;
 
 const STATE_LABEL: Record<FocusSession["state"], string> = {
 	ready: "Ready when you are",

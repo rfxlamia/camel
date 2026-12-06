@@ -61,7 +61,7 @@ export default function PendingInvitesSection({
 							type="button"
 							onClick={() => void handleCancel(invite)}
 							disabled={cancellingId === invite.id}
-							className="shrink-0 rounded-md border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="shrink-0 rounded-full border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							{cancellingId === invite.id ? "Cancelling..." : "Cancel"}
 						</button>
