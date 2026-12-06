@@ -1,6 +1,7 @@
 import { Activity as ActivityIcon, ArrowRight } from "lucide-react";
 import { Link } from "react-router";
 import { useBoard } from "../features/board";
+import { tagClass } from "../shared/atomClasses";
 import EmptyState from "../shared/EmptyState";
 import PageHeader from "../shared/PageHeader";
 import type { ActivityEvent } from "../types";
@@ -76,7 +77,7 @@ export default function ActivityPage() {
 				actions={
 					<Link
 						to="/board"
-						className="inline-flex items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						Back to board
 						<ArrowRight size={14} aria-hidden />
@@ -93,7 +94,7 @@ export default function ActivityPage() {
 						action={
 							<Link
 								to="/board"
-								className="inline-flex items-center gap-1.5 rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className="inline-flex items-center gap-1.5 bg-ink px-4 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							>
 								Go to board
 								<ArrowRight size={14} aria-hidden />
@@ -112,9 +113,7 @@ export default function ActivityPage() {
 									aria-hidden
 								/>
 								<div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-									<span
-										className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${meta.badge}`}
-									>
+									<span className={`shrink-0 ${tagClass} ${meta.badge}`}>
 										{meta.label}
 									</span>
 									<p className="min-w-0 text-sm text-neutral-800">

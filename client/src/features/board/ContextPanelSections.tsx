@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type TicketHistoryEntry } from "../../api";
+import { linkClass } from "../../shared/atomClasses";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { ActivityEvent } from "../../types";
 import { formatRelativeTime } from "../../types";
@@ -20,7 +21,7 @@ export function DangerZone({ onDelete }: { onDelete: () => Promise<void> }) {
 			<button
 				type="button"
 				onClick={() => void onDelete()}
-				className="rounded-md px-3 py-1.5 text-sm font-medium text-error-500 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+				className="rounded-full px-3 py-1.5 text-sm font-medium text-error-500 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 			>
 				Delete card
 			</button>
@@ -79,7 +80,7 @@ export function TicketHistorySection({ cardId }: { cardId: number }) {
 									href={ticket.issueUrl}
 									target="_blank"
 									rel="noopener noreferrer"
-									className="text-primary-600 hover:text-primary-700 hover:underline"
+									className={linkClass}
 								>
 									{issueIdentifierFromUrl(ticket.issueUrl)}
 								</a>

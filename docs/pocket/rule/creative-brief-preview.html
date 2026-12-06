@@ -3,190 +3,353 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Creative Brief Preview — Camel (Refine: Workspace Pivot)</title>
+<title>Creative Brief Preview — Camel (Playful refine)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --font: "Work Sans", system-ui, sans-serif;
-    --primary-100: oklch(97.0% 0.020 250); --primary-200: oklch(92.0% 0.036 250);
-    --primary-300: oklch(84.0% 0.052 250); --primary-400: oklch(74.0% 0.068 250);
-    --primary-500: oklch(64.0% 0.080 250); --primary-600: oklch(55.0% 0.076 250);
-    --primary-700: oklch(46.0% 0.068 250); --primary-800: oklch(37.0% 0.056 250);
-    --primary-900: oklch(28.0% 0.044 250);
-    --accent-600: oklch(55.0% 0.076 40); --accent-700: oklch(46.0% 0.068 40);
-    --neutral-100: oklch(97.0% 0.003 250); --neutral-200: oklch(92.0% 0.005 250);
-    --neutral-300: oklch(84.0% 0.007 250); --neutral-400: oklch(74.0% 0.009 250);
-    --neutral-600: oklch(55.0% 0.009 250); --neutral-700: oklch(46.0% 0.009 250);
-    --neutral-900: oklch(28.0% 0.006 250);
-    --success-bg: oklch(95% 0.025 145); --success-solid: oklch(55% 0.100 145); --success-text: oklch(35% 0.085 145);
-    --warning-bg: oklch(95% 0.025 85); --warning-solid: oklch(55% 0.100 85); --warning-text: oklch(35% 0.085 85);
-    --error-bg: oklch(95% 0.025 25); --error-solid: oklch(55% 0.100 25); --error-text: oklch(35% 0.085 25);
-    --info-bg: oklch(95% 0.020 245); --info-solid: oklch(55% 0.080 245); --info-text: oklch(35% 0.068 245);
-    --radius: 6px;
+    --primary-100: oklch(97.0% 0.015 290);
+    --primary-200: oklch(92.0% 0.041 290);
+    --primary-300: oklch(84.0% 0.077 290);
+    --primary-400: oklch(74.0% 0.143 290);
+    --primary-500: oklch(64.0% 0.180 290);
+    --primary-600: oklch(55.0% 0.171 290);
+    --primary-700: oklch(46.0% 0.153 290);
+    --primary-800: oklch(37.0% 0.126 290);
+    --primary-900: oklch(28.0% 0.099 290);
+    --accent-100: oklch(97.0% 0.015 40);
+    --accent-200: oklch(92.0% 0.033 40);
+    --accent-300: oklch(84.0% 0.091 40);
+    --accent-400: oklch(74.0% 0.119 40);
+    --accent-500: oklch(64.0% 0.140 40);
+    --accent-600: oklch(55.0% 0.133 40);
+    --accent-700: oklch(46.0% 0.119 40);
+    --accent-800: oklch(37.0% 0.098 40);
+    --accent-900: oklch(28.0% 0.077 40);
+    --neutral-50: oklch(98.5% 0.004 285);
+    --neutral-100: oklch(97.0% 0.004 285);
+    --neutral-200: oklch(92.0% 0.006 285);
+    --neutral-300: oklch(84.0% 0.009 285);
+    --neutral-400: oklch(74.0% 0.012 285);
+    --neutral-500: oklch(64.0% 0.014 285);
+    --neutral-600: oklch(52.0% 0.013 285);
+    --neutral-700: oklch(46.0% 0.012 285);
+    --neutral-800: oklch(37.0% 0.010 285);
+    --neutral-900: oklch(28.0% 0.008 285);
+    --neutral-950: oklch(22.0% 0.025 285);
+    --success-100: oklch(95.0% 0.040 150);
+    --success-500: oklch(55.0% 0.140 150);
+    --success-900: oklch(38.0% 0.100 150);
+    --warning-100: oklch(95.0% 0.040 80);
+    --warning-500: oklch(55.0% 0.110 80);
+    --warning-900: oklch(38.0% 0.070 80);
+    --error-100: oklch(95.0% 0.020 25);
+    --error-500: oklch(55.0% 0.140 25);
+    --error-900: oklch(38.0% 0.100 25);
+    --info-100: oklch(95.0% 0.020 245);
+    --info-500: oklch(55.0% 0.130 245);
+    --info-900: oklch(38.0% 0.090 245);
+    --lavender-100: oklch(95.0% 0.025 290);
+    --lavender-200: oklch(90.0% 0.050 290);
+    --lavender-500: oklch(68.0% 0.150 290);
+    --lavender-700: oklch(45.0% 0.120 290);
+    --sky-100: oklch(95.0% 0.025 240);
+    --sky-200: oklch(90.0% 0.050 240);
+    --sky-500: oklch(66.0% 0.150 240);
+    --sky-700: oklch(45.0% 0.100 240);
+    --butter-100: oklch(95.0% 0.035 90);
+    --butter-200: oklch(90.0% 0.060 90);
+    --butter-500: oklch(67.0% 0.130 90);
+    --butter-700: oklch(45.0% 0.090 90);
+    --mint-100: oklch(95.0% 0.035 165);
+    --mint-200: oklch(90.0% 0.060 165);
+    --mint-500: oklch(65.0% 0.130 165);
+    --mint-700: oklch(45.0% 0.090 165);
+    --peach-100: oklch(95.0% 0.025 40);
+    --peach-200: oklch(90.0% 0.050 40);
+    --peach-500: oklch(68.0% 0.150 40);
+    --peach-700: oklch(45.0% 0.120 40);
+    --rose-100: oklch(95.0% 0.025 355);
+    --rose-200: oklch(90.0% 0.050 355);
+    --rose-500: oklch(68.0% 0.150 355);
+    --rose-700: oklch(45.0% 0.120 355);
+    --ink: var(--neutral-950);
+    --canvas: linear-gradient(135deg, oklch(95% 0.03 50) 0%, oklch(94% 0.03 300) 100%);
+    --hero: linear-gradient(135deg, var(--primary-600) 0%, var(--primary-700) 100%);
+    --radius-sm: 8px; --radius-md: 12px; --radius-lg: 18px; --radius-xl: 24px; --radius-pill: 9999px;
+    --shadow-sm: 0 1px 2px oklch(22% 0.025 285 / 0.06), 0 1px 3px oklch(22% 0.025 285 / 0.08);
+    --shadow-md: 0 2px 4px oklch(22% 0.025 285 / 0.05), 0 8px 20px oklch(22% 0.025 285 / 0.08);
+    --shadow-lg: 0 4px 8px oklch(22% 0.025 285 / 0.06), 0 20px 40px oklch(22% 0.025 285 / 0.12);
+    --shadow-glow: 0 12px 32px oklch(55% 0.171 290 / 0.35);
+    --ring: 0 0 0 2px #fff, 0 0 0 4px var(--primary-600);
+    --font: "Plus Jakarta Sans", system-ui, sans-serif;
   }
-  body { font-family: var(--font); margin: 0; padding: 2rem; color: #111; background:#fff; line-height:1.5; max-width: 960px; }
-  h1,h2,h3 { font-weight:700; } h2 { margin-top:3rem; border-bottom:1px solid #eee; padding-bottom:.5rem; }
-  .note { color:#666; font-size:14px; }
-  .diffbox { background:var(--primary-100); border:1px solid var(--primary-300); border-radius:8px; padding:1rem 1.25rem; font-size:14px; }
-  .swatches { display:flex; flex-wrap:wrap; gap:1rem; }
-  .swatch { width:170px; border:1px solid #eee; border-radius:8px; overflow:hidden; font-size:12px; }
-  .swatch .chip { height:64px; }
-  .swatch .meta { padding:.5rem; }
-  .badge { display:inline-block; padding:1px 6px; border-radius:99px; font-weight:600; }
-  .badge.pass { background:#dcfce7; color:#166534; } .badge.fail { background:#fee2e2; color:#991b1b; }
-  .typerow { display:flex; align-items:baseline; gap:1rem; margin:.5rem 0; }
-  .typerow .label { width:64px; color:#888; font-size:12px; }
-  .stategrid { display:grid; grid-template-columns:repeat(5,1fr); gap:1rem; max-width:880px; margin-bottom:1.5rem;}
-  .stategrid .cell { text-align:center; font-size:12px; color:#888; }
-
-  .btn { font-family:var(--font); font-size:14px; font-weight:600; border-radius:var(--radius); padding:.5rem 1rem; border:none; cursor:pointer; }
-  .btn-primary { background:var(--primary-600); color:#fff; box-shadow:0 1px 2px rgba(0,0,0,.1); }
-  .btn-primary.is-hover { background:var(--primary-700); box-shadow:0 2px 4px rgba(0,0,0,.15); }
-  .btn-primary.is-focus { outline:2px solid var(--primary-600); outline-offset:2px; }
-  .btn-primary.is-disabled { background:var(--neutral-200); color:var(--neutral-400); cursor:not-allowed; }
-  .btn-primary.is-error { background:var(--error-solid); }
-
-  .btn-secondary { background:var(--neutral-100); color:var(--primary-700); border:1px solid var(--neutral-300); }
-  .btn-secondary.is-hover { background:var(--neutral-200); }
-  .btn-secondary.is-focus { outline:2px solid var(--primary-600); outline-offset:2px; }
-  .btn-secondary.is-disabled { color:var(--neutral-400); border:1px solid var(--neutral-200); cursor:not-allowed; }
-  .btn-secondary.is-error { background:var(--error-bg); color:var(--error-text); border:1px solid var(--error-solid); }
-
-  .btn-ghost { background:transparent; color:var(--primary-600); }
-  .btn-ghost.is-hover { background:var(--primary-100); color:var(--primary-700); }
-  .btn-ghost.is-focus { outline:2px solid var(--primary-600); outline-offset:2px; }
-  .btn-ghost.is-disabled { color:var(--neutral-400); cursor:not-allowed; }
-  .btn-ghost.is-error { color:var(--error-solid); }
-
-  .input { font-family:var(--font); font-size:14px; border-radius:var(--radius); padding:.5rem .75rem; border:1px solid var(--neutral-300); color:var(--neutral-900); width:150px; }
-  .input.is-hover { border-color:var(--neutral-400); }
-  .input.is-focus { border-color:var(--primary-600); box-shadow:0 0 0 3px oklch(55% 0.076 250 / 15%); }
-  .input.is-disabled { background:var(--neutral-100); color:var(--neutral-400); cursor:not-allowed; }
-  .input.is-error { border-color:var(--error-solid); box-shadow:0 0 0 3px oklch(55% 0.1 25 / 15%); }
-
-  .badge-pill { display:inline-block; font-size:12px; font-weight:600; padding:.2rem .6rem; border-radius:99px; background:var(--primary-100); color:var(--primary-800); }
-  .badge-pill.is-hover { filter:brightness(0.96); }
-  .badge-pill.is-focus { outline:2px solid var(--primary-600); outline-offset:2px; }
-  .badge-pill.is-disabled { background:var(--neutral-200); color:var(--neutral-400); }
-  .badge-pill.is-error { background:var(--error-bg); color:var(--error-text); }
-
-  .link { color:var(--primary-600); font-size:14px; text-decoration:none; cursor:pointer; }
-  .link.is-hover { color:var(--primary-700); text-decoration:underline; }
-  .link.is-focus { outline:2px solid var(--primary-600); outline-offset:2px; }
-  .link.is-disabled { color:var(--neutral-400); cursor:not-allowed; }
-  .link.is-error { color:var(--error-solid); }
+  * { box-sizing: border-box; }
+  body { font-family: var(--font); margin: 0; color: var(--ink); background: var(--canvas); background-attachment: fixed; line-height: 1.5; font-size: 16px; }
+  .page { max-width: 1180px; margin: 0 auto; padding: 32px 16px 80px; }
+  .panel { background: #fff; border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); padding: 28px; margin-top: 28px; }
+  h1 { font-size: 39px; line-height: 1.2; font-weight: 800; margin: 0 0 8px; letter-spacing: -0.02em; }
+  h2 { font-size: 25px; line-height: 1.3; font-weight: 700; margin: 0 0 16px; letter-spacing: -0.01em; }
+  h3 { font-size: 20px; line-height: 1.3; font-weight: 700; margin: 24px 0 12px; }
+  h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--neutral-600); margin: 18px 0 8px; font-weight: 700; }
+  p.lead { color: var(--neutral-700); margin: 0; max-width: 780px; }
+  code { font-size: 11px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+  .sw { width: 150px; border-radius: var(--radius-md); overflow: hidden; font-size: 11px; background: #fff; box-shadow: var(--shadow-sm); border: 1px solid var(--neutral-200); }
+  .sw .chip { height: 56px; }
+  .sw .meta { padding: 8px; line-height: 1.6; }
+  .sw .hx { color: var(--neutral-600); }
+  .b { display: inline-block; padding: 0 6px; border-radius: 99px; font-weight: 700; font-size: 10px; }
+  .b.pass { background: var(--success-100); color: var(--success-900); }
+  .b.warn { background: var(--warning-100); color: var(--warning-900); }
+  .b.mute { background: var(--neutral-100); color: var(--neutral-600); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--neutral-200); }
+  .pp { display: inline-block; padding: 2px 10px; border-radius: 8px; font-weight: 700; border: 1px solid var(--neutral-200); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .fontcard { border: 1px solid var(--neutral-200); border-radius: var(--radius-lg); padding: 16px; }
+  .fontcard.pick { border: 2px solid var(--primary-600); }
+  .fontcard .n { font-size: 13px; color: var(--neutral-600); font-family: var(--font); }
+  .typerow { display: flex; align-items: baseline; gap: 16px; margin: 6px 0; }
+  .typerow .label { width: 80px; flex: none; color: var(--neutral-600); font-size: 13px; }
+  .shapes { display: flex; flex-wrap: wrap; gap: 16px; }
+  .shape { width: 150px; height: 96px; background: #fff; display: grid; place-items: center; font-size: 13px; color: var(--neutral-700); border: 1px solid var(--neutral-200); }
+  /* ---------- state grid ---------- */
+  .stategrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .cell { text-align: center; font-size: 12px; color: var(--neutral-600); display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 14px 6px; background: var(--neutral-50); border-radius: var(--radius-md); }
+  @media (max-width: 760px) { .stategrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* ---------- atoms ---------- */
+  .btn { font: 600 14px/1 var(--font); padding: 11px 18px; border-radius: var(--radius-pill); border: 0; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; transition: transform .12s, box-shadow .12s, background .12s; }
+  .btn-primary { background: var(--ink); color: #fff; box-shadow: var(--shadow-sm); }
+  .btn-primary.is-hover, .btn-primary:hover { background: var(--neutral-900); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+  .btn-primary.is-focus, .btn-primary:focus-visible { outline: none; box-shadow: var(--shadow-sm), var(--ring); }
+  .btn.is-disabled, .btn:disabled { background: var(--neutral-100); color: var(--neutral-500); box-shadow: none; cursor: not-allowed; transform: none; }
+  .btn-primary.is-error { background: var(--error-500); color: #fff; }
+  .btn-secondary { background: #fff; color: var(--ink); border: 1px solid var(--neutral-200); box-shadow: var(--shadow-sm); }
+  .btn-secondary.is-hover, .btn-secondary:hover { background: var(--neutral-100); }
+  .btn-secondary.is-focus, .btn-secondary:focus-visible { outline: none; box-shadow: var(--shadow-sm), var(--ring); }
+  .btn-secondary.is-disabled { border-color: var(--neutral-200); }
+  .btn-secondary.is-error { background: var(--error-100); color: var(--error-900); border-color: var(--error-500); }
+  .btn-ghost { background: transparent; color: var(--primary-700); }
+  .btn-ghost.is-hover, .btn-ghost:hover { background: var(--primary-100); }
+  .btn-ghost.is-focus, .btn-ghost:focus-visible { outline: none; box-shadow: var(--ring); }
+  .btn-ghost.is-disabled { background: transparent; }
+  .btn-ghost.is-error { color: var(--error-500); }
+  .input { font: 400 14px/1.4 var(--font); width: 100%; max-width: 190px; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--neutral-500); background: #fff; color: var(--ink); }
+  .input::placeholder { color: var(--neutral-600); }
+  .input.is-hover, .input:hover { border-color: var(--neutral-600); }
+  .input.is-focus, .input:focus { outline: none; border-color: var(--primary-600); box-shadow: 0 0 0 4px oklch(55% 0.171 290 / 0.18); }
+  .input.is-disabled, .input:disabled { background: var(--neutral-100); color: var(--neutral-500); border-color: var(--neutral-200); cursor: not-allowed; }
+  .input.is-error { border-color: var(--error-500); box-shadow: 0 0 0 4px oklch(55% 0.14 25 / 0.15); }
+  .helper { font-size: 13px; color: var(--error-500); }
+  .tag { font: 600 12px/1 var(--font); padding: 6px 10px; border-radius: var(--radius-pill); display: inline-flex; gap: 6px; align-items: center; border: 0; }
+  .tag.lavender { background: var(--lavender-200); color: var(--lavender-700); }
+  .tag.sky { background: var(--sky-200); color: var(--sky-700); }
+  .tag.butter { background: var(--butter-200); color: var(--butter-700); }
+  .tag.mint { background: var(--mint-200); color: var(--mint-700); }
+  .tag.peach { background: var(--peach-200); color: var(--peach-700); }
+  .tag.rose { background: var(--rose-200); color: var(--rose-700); }
+  .tag.is-hover { background: var(--lavender-100); cursor: pointer; }
+  .tag.is-focus { box-shadow: var(--ring); }
+  .tag.is-disabled { background: var(--neutral-100); color: var(--neutral-500); cursor: not-allowed; }
+  .tag.is-error { background: var(--error-100); color: var(--error-900); }
+  .link { color: var(--primary-600); font-weight: 600; text-decoration: none; font-size: 14px; border-radius: 4px; }
+  .link.is-hover, .link:hover { color: var(--primary-700); text-decoration: underline; text-underline-offset: 3px; }
+  .link.is-focus { color: var(--primary-700); box-shadow: var(--ring); }
+  .link.is-disabled { color: var(--neutral-500); cursor: not-allowed; }
+  .link.is-error { color: var(--error-500); }
+  /* ---------- molecules ---------- */
+  .search { display: flex; gap: 8px; align-items: center; background: #fff; border-radius: var(--radius-pill); padding: 6px 6px 6px 16px; box-shadow: var(--shadow-md); max-width: 460px; }
+  .search input { border: 0; outline: 0; flex: 1; font: 400 14px var(--font); color: var(--ink); background: transparent; }
+  .search input::placeholder { color: var(--neutral-600); }
+  .field label { display: block; font-size: 13px; font-weight: 600; color: var(--neutral-700); margin-bottom: 6px; }
+  .field .input { max-width: 320px; }
+  .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; padding: 18px; border-radius: var(--radius-xl); background: var(--canvas); }
+  .col { border-radius: var(--radius-lg); padding: 10px; }
+  .col.lavender { background: var(--lavender-100); } .col.sky { background: var(--sky-100); } .col.butter { background: var(--butter-100); } .col.mint { background: var(--mint-100); }
+  .colhead { display: flex; align-items: center; gap: 8px; font-weight: 700; padding: 6px 6px 10px; font-size: 15px; }
+  .colhead .cnt { font-size: 12px; font-weight: 700; color: var(--neutral-700); background: #fff; border-radius: 99px; padding: 1px 8px; }
+  .colhead svg { flex: none; }
+  .card { background: #fff; border-radius: var(--radius-lg); padding: 14px; box-shadow: var(--shadow-md); margin-bottom: 10px; }
+  .card .t { font-weight: 600; margin: 8px 0 10px; font-size: 15px; line-height: 1.35; }
+  .card .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .card .meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--neutral-600); margin-top: 10px; }
+  .key { font-size: 11px; color: var(--neutral-600); margin-left: auto; font-weight: 600; }
+  .bar { height: 6px; border-radius: 99px; background: var(--neutral-100); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: var(--ink); }
+  .av { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; border: 2px solid #fff; margin-left: -6px; }
+  .hero { background: var(--hero); color: #fff; border-radius: var(--radius-xl); padding: 22px; box-shadow: var(--shadow-glow); position: relative; overflow: hidden; }
+  .hero .k { font-size: 13px; font-weight: 600; }
+  .hero .big { font-size: 49px; font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; }
+  .hero .btn { background: #fff; color: var(--primary-700); }
+  .hero::after { content: ""; position: absolute; width: 180px; height: 180px; border-radius: 50%; right: -50px; top: -60px; background: oklch(100% 0 0 / 0.12); }
+  .nudge { background: #fff; border-radius: var(--radius-xl); padding: 18px; box-shadow: var(--shadow-md); display: flex; gap: 14px; align-items: flex-start; }
+  .mascot { width: 56px; height: 56px; flex: none; border-radius: 16px; background: var(--butter-200); display: grid; place-items: center; border: 2px solid var(--ink); transform: rotate(-4deg); }
+  .copy td:first-child { width: 190px; font-weight: 600; color: var(--neutral-700); }
+  .note { font-size: 13px; color: var(--neutral-700); background: var(--primary-100); border-radius: var(--radius-md); padding: 10px 14px; margin-top: 12px; }
 </style>
 </head>
 <body>
-  <h1>Creative Brief Preview — Camel</h1>
-  <p>All-in-one workspace: docs + kanban + task, buat tim kecil–menengah (tech &amp; non-tech) · Persona: Calm, Organized, Flexible, Trustworthy · Goal: user feels semua kerjaan (dokumen, task, board) ada di satu tempat — gak perlu app lain.</p>
+<div class="page">
+  <header class="panel">
+    <span class="tag lavender">Refine · Playful + Calm</span>
+    <h1 style="margin-top:12px">Camel — creative brief preview</h1>
+    <p class="lead">All-in-one workspace for small and growing teams. Persona: <b>Calm, Organized, Flexible, Trustworthy, Playful</b>. Goal: everything lives in one place, and work feels light. Playful shows up in surfaces: color, radius, depth and small moments. Structure stays calm: ink CTAs, neutral body text, plain error copy.</p>
+  </header>
 
-  <div class="diffbox">
-    <strong>Refine diff vs brief lama:</strong> Persona &amp; copy digeser dari "kanban + GitHub issue, micro-team" ke "unified workspace (docs+task+board), tim kecil–menengah tech &amp; non-tech". Warna (navy H=250 / accent orange H=40), chroma 0.08, radius 6px, font Work Sans, dan type ratio 1.25 <strong>tidak berubah</strong> — trust/calm menang di struktur (Gate: Conflict Resolution §2), fleksibilitas pivot diekspresikan lewat copy &amp; product scope, bukan lewat warna/radius.
-  </div>
+  <section class="panel">
+    <h2>Font — pick at the gate</h2>
+    <div class="grid2">
+      <div class="fontcard pick"><div class="n">Plus Jakarta Sans · proposed</div><div style="font-family:'Plus Jakarta Sans';font-size:31px;font-weight:800;line-height:1.2">Mobile app 2.0</div><div style="font-family:'Plus Jakarta Sans'">Offline mode for task drafts · 2/5</div></div>
+      <div class="fontcard"><div class="n">DM Sans · alternative</div><div style="font-family:'DM Sans';font-size:31px;font-weight:700;line-height:1.2">Mobile app 2.0</div><div style="font-family:'DM Sans'">Offline mode for task drafts · 2/5</div></div>
+      <div class="fontcard"><div class="n">Nunito · alternative (most rounded)</div><div style="font-family:'Nunito';font-size:31px;font-weight:800;line-height:1.2">Mobile app 2.0</div><div style="font-family:'Nunito'">Offline mode for task drafts · 2/5</div></div>
+    </div>
+  </section>
 
-  <h2>Color System</h2>
-  <h3>Primary (unchanged)</h3>
-  <div class="swatches">
-    <div class="swatch"><div class="chip" style="background:var(--primary-600)"></div><div class="meta">primary-600<br>oklch(55% 0.076 250)<br>on white: 4.83:1 <span class="badge pass">AA</span></div></div>
-    <div class="swatch"><div class="chip" style="background:var(--primary-700)"></div><div class="meta">primary-700<br>oklch(46% 0.068 250)<br>on white: 7.10:1 <span class="badge pass">AAA</span></div></div>
-    <div class="swatch"><div class="chip" style="background:var(--primary-800)"></div><div class="meta">primary-800<br>oklch(37% 0.056 250)<br>on white: 10.40:1 <span class="badge pass">AAA</span></div></div>
-    <div class="swatch"><div class="chip" style="background:var(--primary-900)"></div><div class="meta">primary-900<br>oklch(28% 0.044 250)<br>on white: 14.56:1 <span class="badge pass">AAA</span></div></div>
-  </div>
-  <h3>Accent (unchanged)</h3>
-  <div class="swatches">
-    <div class="swatch"><div class="chip" style="background:var(--accent-600)"></div><div class="meta">accent-600<br>oklch(55% 0.076 40)<br>on white: 5.01:1 <span class="badge pass">AA</span></div></div>
-    <div class="swatch"><div class="chip" style="background:var(--accent-700)"></div><div class="meta">accent-700<br>oklch(46% 0.068 40)<br>on white: 7.33:1 <span class="badge pass">AAA</span></div></div>
-  </div>
-  <h3>Neutrals (unchanged)</h3>
-  <div class="swatches">
-    <div class="swatch"><div class="chip" style="background:var(--neutral-600)"></div><div class="meta">neutral-600<br>oklch(55% 0.009 250)<br>on white: 4.85:1 <span class="badge pass">AA</span></div></div>
-    <div class="swatch"><div class="chip" style="background:var(--neutral-900)"></div><div class="meta">neutral-900<br>oklch(28% 0.006 250)<br>on white: 14.59:1 <span class="badge pass">AAA</span></div></div>
-  </div>
-  <h3>Semantic (unchanged)</h3>
-  <div class="swatches">
-    <div class="swatch"><div class="chip" style="background:var(--success-solid)"></div><div class="meta">success<br>oklch(55% 0.100 145)<br>text-on-bg: 9.52:1 <span class="badge pass">AAA</span></div></div>
-    <div class="swatch"><div class="chip" style="background:var(--warning-solid)"></div><div class="meta">warning<br>oklch(55% 0.100 85)<br>text-on-bg: 9.81:1 <span class="badge pass">AAA</span></div></div>
-    <div class="swatch"><div class="chip" style="background:var(--error-solid)"></div><div class="meta">error<br>oklch(55% 0.100 25)<br>text-on-bg: 10.08:1 <span class="badge pass">AAA</span></div></div>
-    <div class="swatch"><div class="chip" style="background:var(--info-solid)"></div><div class="meta">info<br>oklch(55% 0.080 245)<br>text-on-bg: 9.74:1 <span class="badge pass">AAA</span></div></div>
-  </div>
+  <section class="panel">
+    <h2>Showcase — how it comes together</h2>
+    <div class="board">
+      <div class="col lavender">
+        <div class="colhead"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--lavender-700)" stroke-width="2"><circle cx="8" cy="8" r="6" stroke-dasharray="3 2"/></svg>Backlog <span class="cnt">3</span></div>
+        <div class="card"><div class="row"><span class="tag lavender">Design</span><span class="tag butter">Copy</span><span class="key">CML-151</span></div><div class="t">Empty states for saved lists</div><div class="bar"><i style="width:25%"></i></div><div class="meta"><span>Nov 4 · 2 comments</span><span><span class="av" style="background:var(--peach-200);color:var(--peach-700)">RA</span><span class="av" style="background:var(--sky-200);color:var(--sky-700)">MO</span></span></div></div>
+      </div>
+      <div class="col sky">
+        <div class="colhead"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--sky-700)" stroke-width="2"><path d="M8 2v3M8 11v3M2 8h3M11 8h3"/></svg>In progress <span class="cnt">5</span></div>
+        <div class="card"><div class="row"><span class="tag peach">Data</span><span class="key">CML-149</span></div><div class="t">Analytics events for onboarding funnel</div><div class="bar"><i style="width:40%"></i></div><div class="meta"><span>Nov 3 · 3 comments</span><span><span class="av" style="background:var(--mint-200);color:var(--mint-700)">JW</span></span></div></div>
+      </div>
+      <div class="col mint">
+        <div class="colhead"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--mint-700)" stroke-width="2.4"><path d="M3 8.5l3 3 7-7"/></svg>Done <span class="cnt">5</span></div>
+        <div class="card"><div class="row"><span class="tag mint">Android</span><span class="key">CML-140</span></div><div class="t">Dark launch flag for new nav</div><div class="meta"><span>Oct 23</span></div></div>
+      </div>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="hero"><div class="k">Board progress</div><div class="big">68%</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span class="k">42 of 62 tasks done</span><button class="btn">Open board</button></div></div>
+      <div class="nudge"><div class="mascot" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 30 30"><circle cx="10" cy="12" r="2" fill="var(--ink)"/><circle cx="20" cy="12" r="2" fill="var(--ink)"/><path d="M9 18q6 5 12 0" stroke="var(--ink)" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div><div><div style="font-weight:700;font-size:18px;line-height:1.3">Review is all clear</div><div style="color:var(--neutral-600);font-size:14px">Nothing waiting on you. Nice work this week.</div><a class="link" href="#" style="display:inline-block;margin-top:6px">See what shipped</a></div></div>
+    </div>
+    <p class="note">The mascot tile is a stand-in. For production, use a Camel character from <code>camel-lottie/</code> instead of borrowing the reference's sticky-note mascot.</p>
+  </section>
 
-  <h2>Typography Scale — base 16px · ratio 1.25 (unchanged)</h2>
-  <div class="typerow"><span class="label">xs 10</span><span style="font-size:10px">The quick brown fox</span></div>
-  <div class="typerow"><span class="label">sm 13</span><span style="font-size:13px">The quick brown fox</span></div>
-  <div class="typerow"><span class="label">base 16</span><span style="font-size:16px">The quick brown fox</span></div>
-  <div class="typerow"><span class="label">md 20</span><span style="font-size:20px">The quick brown fox</span></div>
-  <div class="typerow"><span class="label">lg 25</span><span style="font-size:25px">The quick brown fox</span></div>
-  <div class="typerow"><span class="label">xl 31</span><span style="font-size:31px">The quick brown fox</span></div>
-  <div class="typerow"><span class="label">2xl 39</span><span style="font-size:39px">The quick brown fox</span></div>
+  <section class="panel">
+    <h2>Color system</h2>
+    <h3>Surfaces</h3>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:var(--canvas)"></div><div class="meta"><b>canvas</b><br><code>oklch(95% .03 50) → oklch(94% .03 300)</code><br>app background only; text on it ≥ neutral-600</div></div>
+      <div class="sw"><div class="chip" style="background:var(--hero)"></div><div class="meta"><b>hero</b><br><code>primary-600 → primary-700</code><br>white text ≥ 5.19</div></div>
+      <div class="sw"><div class="chip" style="background:#fff"></div><div class="meta"><b>surface</b><br><code>#fff</code><br>cards, panels, inputs (opaque)</div></div>
+    </div>
+    <h3>Primary — violet 290°, C 0.18</h3><div class="swatches"><div class="sw"><div class="chip" style="background:var(--primary-100)"></div><div class="meta"><b>primary-100</b><br><code>oklch(97.0% 0.015 290)</code><br><span class="hx">#f5f4ff</span><br>vs white <span class="b mute">1.09 surface</span><br>vs ink <span class="b pass">15.89 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--primary-200)"></div><div class="meta"><b>primary-200</b><br><code>oklch(92.0% 0.041 290)</code><br><span class="hx">#e3e1ff</span><br>vs white <span class="b mute">1.28 surface</span><br>vs ink <span class="b pass">13.61 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--primary-300)"></div><div class="meta"><b>primary-300</b><br><code>oklch(84.0% 0.077 290)</code><br><span class="hx">#c9c3fa</span><br>vs white <span class="b mute">1.66 surface</span><br>vs ink <span class="b pass">10.46 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--primary-400)"></div><div class="meta"><b>primary-400</b><br><code>oklch(74.0% 0.143 290)</code><br><span class="hx">#aa9afe</span><br>vs white <span class="b mute">2.40 surface</span><br>vs ink <span class="b pass">7.24 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--primary-500)"></div><div class="meta"><b>primary-500</b><br><code>oklch(64.0% 0.180 290)</code><br><span class="hx">#8d73f0</span><br>vs white <span class="b warn">3.58 large/UI</span><br>vs ink <span class="b pass">4.85 AA</span><br><i>large/decor only</i></div></div><div class="sw"><div class="chip" style="background:var(--primary-600)"></div><div class="meta"><b>primary-600</b><br><code>oklch(55.0% 0.171 290)</code><br><span class="hx">#7359cc</span><br>vs white <span class="b pass">5.19 AA</span><br>vs ink <span class="b warn">3.35 large/UI</span><br><i>link, focus ring, hero</i></div></div><div class="sw"><div class="chip" style="background:var(--primary-700)"></div><div class="meta"><b>primary-700</b><br><code>oklch(46.0% 0.153 290)</code><br><span class="hx">#5a42a6</span><br>vs white <span class="b pass">7.59 AAA</span><br>vs ink <span class="b mute">2.29 surface</span></div></div><div class="sw"><div class="chip" style="background:var(--primary-800)"></div><div class="meta"><b>primary-800</b><br><code>oklch(37.0% 0.126 290)</code><br><span class="hx">#412e7c</span><br>vs white <span class="b pass">10.96 AAA</span><br>vs ink <span class="b mute">1.58 surface</span></div></div><div class="sw"><div class="chip" style="background:var(--primary-900)"></div><div class="meta"><b>primary-900</b><br><code>oklch(28.0% 0.099 290)</code><br><span class="hx">#2a1c55</span><br>vs white <span class="b pass">15.06 AAA</span><br>vs ink <span class="b mute">1.15 surface</span></div></div></div>
+    <h3>Accent — peach 40°, C 0.14</h3><div class="swatches"><div class="sw"><div class="chip" style="background:var(--accent-100)"></div><div class="meta"><b>accent-100</b><br><code>oklch(97.0% 0.015 40)</code><br><span class="hx">#fff2ee</span><br>vs white <span class="b mute">1.10 surface</span><br>vs ink <span class="b pass">15.87 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--accent-200)"></div><div class="meta"><b>accent-200</b><br><code>oklch(92.0% 0.033 40)</code><br><span class="hx">#f9ded4</span><br>vs white <span class="b mute">1.28 surface</span><br>vs ink <span class="b pass">13.59 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--accent-300)"></div><div class="meta"><b>accent-300</b><br><code>oklch(84.0% 0.091 40)</code><br><span class="hx">#ffb79e</span><br>vs white <span class="b mute">1.68 surface</span><br>vs ink <span class="b pass">10.33 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--accent-400)"></div><div class="meta"><b>accent-400</b><br><code>oklch(74.0% 0.119 40)</code><br><span class="hx">#ea9070</span><br>vs white <span class="b mute">2.41 surface</span><br>vs ink <span class="b pass">7.22 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--accent-500)"></div><div class="meta"><b>accent-500</b><br><code>oklch(64.0% 0.140 40)</code><br><span class="hx">#d26b46</span><br>vs white <span class="b warn">3.56 large/UI</span><br>vs ink <span class="b pass">4.88 AA</span><br><i>decor, project dot</i></div></div><div class="sw"><div class="chip" style="background:var(--accent-600)"></div><div class="meta"><b>accent-600</b><br><code>oklch(55.0% 0.133 40)</code><br><span class="hx">#b0522f</span><br>vs white <span class="b pass">5.14 AA</span><br>vs ink <span class="b warn">3.38 large/UI</span></div></div><div class="sw"><div class="chip" style="background:var(--accent-700)"></div><div class="meta"><b>accent-700</b><br><code>oklch(46.0% 0.119 40)</code><br><span class="hx">#8d3c1d</span><br>vs white <span class="b pass">7.52 AAA</span><br>vs ink <span class="b mute">2.31 surface</span></div></div><div class="sw"><div class="chip" style="background:var(--accent-800)"></div><div class="meta"><b>accent-800</b><br><code>oklch(37.0% 0.098 40)</code><br><span class="hx">#692911</span><br>vs white <span class="b pass">10.87 AAA</span><br>vs ink <span class="b mute">1.60 surface</span></div></div><div class="sw"><div class="chip" style="background:var(--accent-900)"></div><div class="meta"><b>accent-900</b><br><code>oklch(28.0% 0.077 40)</code><br><span class="hx">#471806</span><br>vs white <span class="b pass">14.98 AAA</span><br>vs ink <span class="b mute">1.16 surface</span></div></div></div>
+    <h3>Neutrals — 285°, lavender-grey · 950 = ink</h3><div class="swatches"><div class="sw"><div class="chip" style="background:var(--neutral-50)"></div><div class="meta"><b>neutral-50</b><br><code>oklch(98.5% 0.004 285)</code><br><span class="hx">#fafafd</span><br>vs white <span class="b mute">1.04 surface</span><br>vs ink <span class="b pass">16.63 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--neutral-100)"></div><div class="meta"><b>neutral-100</b><br><code>oklch(97.0% 0.004 285)</code><br><span class="hx">#f5f5f8</span><br>vs white <span class="b mute">1.09 surface</span><br>vs ink <span class="b pass">15.92 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--neutral-200)"></div><div class="meta"><b>neutral-200</b><br><code>oklch(92.0% 0.006 285)</code><br><span class="hx">#e4e4e8</span><br>vs white <span class="b mute">1.27 surface</span><br>vs ink <span class="b pass">13.70 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--neutral-300)"></div><div class="meta"><b>neutral-300</b><br><code>oklch(84.0% 0.009 285)</code><br><span class="hx">#cacad0</span><br>vs white <span class="b mute">1.64 surface</span><br>vs ink <span class="b pass">10.62 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--neutral-400)"></div><div class="meta"><b>neutral-400</b><br><code>oklch(74.0% 0.012 285)</code><br><span class="hx">#aaaab2</span><br>vs white <span class="b mute">2.31 surface</span><br>vs ink <span class="b pass">7.52 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--neutral-500)"></div><div class="meta"><b>neutral-500</b><br><code>oklch(64.0% 0.014 285)</code><br><span class="hx">#8b8b95</span><br>vs white <span class="b warn">3.37 large/UI</span><br>vs ink <span class="b pass">5.15 AA</span><br><i>input border, disabled text</i></div></div><div class="sw"><div class="chip" style="background:var(--neutral-600)"></div><div class="meta"><b>neutral-600</b><br><code>oklch(52.0% 0.013 285)</code><br><span class="hx">#686870</span><br>vs white <span class="b pass">5.52 AA</span><br>vs ink <span class="b warn">3.15 large/UI</span><br><i>adjusted L 0.55→0.52</i></div></div><div class="sw"><div class="chip" style="background:var(--neutral-700)"></div><div class="meta"><b>neutral-700</b><br><code>oklch(46.0% 0.012 285)</code><br><span class="hx">#57575f</span><br>vs white <span class="b pass">7.14 AAA</span><br>vs ink <span class="b mute">2.43 surface</span></div></div><div class="sw"><div class="chip" style="background:var(--neutral-800)"></div><div class="meta"><b>neutral-800</b><br><code>oklch(37.0% 0.010 285)</code><br><span class="hx">#3f3f45</span><br>vs white <span class="b pass">10.45 AAA</span><br>vs ink <span class="b mute">1.66 surface</span></div></div><div class="sw"><div class="chip" style="background:var(--neutral-900)"></div><div class="meta"><b>neutral-900</b><br><code>oklch(28.0% 0.008 285)</code><br><span class="hx">#28282d</span><br>vs white <span class="b pass">14.61 AAA</span><br>vs ink <span class="b mute">1.19 surface</span></div></div><div class="sw"><div class="chip" style="background:var(--neutral-950)"></div><div class="meta"><b>neutral-950</b><br><code>oklch(22.0% 0.025 285)</code><br><span class="hx">#191926</span><br>vs white <span class="b pass">17.37 AAA</span><br>vs ink <span class="b mute">1.00 surface</span><br><i>ink: primary CTA, headings</i></div></div></div>
+    <h3>Semantic (100 tint · 500 solid · 900 text)</h3><h4>success</h4><div class="swatches"><div class="sw"><div class="chip" style="background:var(--success-100)"></div><div class="meta"><b>success-100</b><br><code>oklch(95.0% 0.040 150)</code><br><span class="hx">#dcf7e1</span><br>vs white <span class="b mute">1.14 surface</span><br>vs ink <span class="b pass">15.22 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--success-500)"></div><div class="meta"><b>success-500</b><br><code>oklch(55.0% 0.140 150)</code><br><span class="hx">#1c8742</span><br>vs white <span class="b pass">4.55 AA</span><br>vs ink <span class="b warn">3.81 large/UI</span></div></div><div class="sw"><div class="chip" style="background:var(--success-900)"></div><div class="meta"><b>success-900</b><br><code>oklch(38.0% 0.100 150)</code><br><span class="hx">#085023</span><br>vs white <span class="b pass">9.57 AAA</span><br>vs ink <span class="b mute">1.81 surface</span></div></div></div><h4>warning</h4><div class="swatches"><div class="sw"><div class="chip" style="background:var(--warning-100)"></div><div class="meta"><b>warning-100</b><br><code>oklch(95.0% 0.040 80)</code><br><span class="hx">#fdecd1</span><br>vs white <span class="b mute">1.16 surface</span><br>vs ink <span class="b pass">14.99 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--warning-500)"></div><div class="meta"><b>warning-500</b><br><code>oklch(55.0% 0.110 80)</code><br><span class="hx">#93690d</span><br>vs white <span class="b pass">4.92 AA</span><br>vs ink <span class="b warn">3.53 large/UI</span></div></div><div class="sw"><div class="chip" style="background:var(--warning-900)"></div><div class="meta"><b>warning-900</b><br><code>oklch(38.0% 0.070 80)</code><br><span class="hx">#563e0e</span><br>vs white <span class="b pass">10.10 AAA</span><br>vs ink <span class="b mute">1.72 surface</span></div></div></div><h4>error</h4><div class="swatches"><div class="sw"><div class="chip" style="background:var(--error-100)"></div><div class="meta"><b>error-100</b><br><code>oklch(95.0% 0.020 25)</code><br><span class="hx">#fceae8</span><br>vs white <span class="b mute">1.16 surface</span><br>vs ink <span class="b pass">14.91 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--error-500)"></div><div class="meta"><b>error-500</b><br><code>oklch(55.0% 0.140 25)</code><br><span class="hx">#b54a46</span><br>vs white <span class="b pass">5.20 AA</span><br>vs ink <span class="b warn">3.34 large/UI</span></div></div><div class="sw"><div class="chip" style="background:var(--error-900)"></div><div class="meta"><b>error-900</b><br><code>oklch(38.0% 0.100 25)</code><br><span class="hx">#6e2826</span><br>vs white <span class="b pass">10.51 AAA</span><br>vs ink <span class="b mute">1.65 surface</span></div></div></div><h4>info</h4><div class="swatches"><div class="sw"><div class="chip" style="background:var(--info-100)"></div><div class="meta"><b>info-100</b><br><code>oklch(95.0% 0.020 245)</code><br><span class="hx">#e4f0fb</span><br>vs white <span class="b mute">1.15 surface</span><br>vs ink <span class="b pass">15.05 AAA</span></div></div><div class="sw"><div class="chip" style="background:var(--info-500)"></div><div class="meta"><b>info-500</b><br><code>oklch(55.0% 0.130 245)</code><br><span class="hx">#1777b8</span><br>vs white <span class="b pass">4.81 AA</span><br>vs ink <span class="b warn">3.61 large/UI</span></div></div><div class="sw"><div class="chip" style="background:var(--info-900)"></div><div class="meta"><b>info-900</b><br><code>oklch(38.0% 0.090 245)</code><br><span class="hx">#09466f</span><br>vs white <span class="b pass">9.95 AAA</span><br>vs ink <span class="b mute">1.75 surface</span></div></div></div>
+    <h3>Category pastels (labels, columns, projects)</h3><h4>lavender</h4><div class="swatches"><div class="sw"><div class="chip" style="background:var(--lavender-100)"></div><div class="meta"><b>lavender-100</b><br><code>oklch(95.0% 0.025 290)</code><br><span class="hx">#eeecff</span><br>vs white <span class="b mute">1.16 surface</span><br>vs ink <span class="b pass">14.95 AAA</span><br><i>column surface</i></div></div><div class="sw"><div class="chip" style="background:var(--lavender-200)"></div><div class="meta"><b>lavender-200</b><br><code>oklch(90.0% 0.050 290)</code><br><span class="hx">#ddd9fe</span><br>vs white <span class="b mute">1.36 surface</span><br>vs ink <span class="b pass">12.77 AAA</span><br><i>tag bg</i></div></div><div class="sw"><div class="chip" style="background:var(--lavender-500)"></div><div class="meta"><b>lavender-500</b><br><code>oklch(68.0% 0.150 290)</code><br><span class="hx">#9886ed</span><br>vs white <span class="b warn">3.02 large/UI</span><br>vs ink <span class="b pass">5.76 AA</span><br><i>dot (white/canvas only)</i></div></div><div class="sw"><div class="chip" style="background:var(--lavender-700)"></div><div class="meta"><b>lavender-700</b><br><code>oklch(45.0% 0.120 290)</code><br><span class="hx">#564692</span><br>vs white <span class="b pass">7.78 AAA</span><br>vs ink <span class="b mute">2.23 surface</span><br><i>tag text, icon on tint</i></div></div></div><h4>sky</h4><div class="swatches"><div class="sw"><div class="chip" style="background:var(--sky-100)"></div><div class="meta"><b>sky-100</b><br><code>oklch(95.0% 0.025 240)</code><br><span class="hx">#e0f1fe</span><br>vs white <span class="b mute">1.15 surface</span><br>vs ink <span class="b pass">15.07 AAA</span><br><i>column surface</i></div></div><div class="sw"><div class="chip" style="background:var(--sky-200)"></div><div class="meta"><b>sky-200</b><br><code>oklch(90.0% 0.050 240)</code><br><span class="hx">#c1e3fc</span><br>vs white <span class="b mute">1.34 surface</span><br>vs ink <span class="b pass">12.98 AAA</span><br><i>tag bg</i></div></div><div class="sw"><div class="chip" style="background:var(--sky-500)"></div><div class="meta"><b>sky-500</b><br><code>oklch(66.0% 0.150 240)</code><br><span class="hx">#069ce4</span><br>vs white <span class="b warn">3.06 large/UI</span><br>vs ink <span class="b pass">5.68 AA</span><br><i>dot (white/canvas only)</i></div></div><div class="sw"><div class="chip" style="background:var(--sky-700)"></div><div class="meta"><b>sky-700</b><br><code>oklch(45.0% 0.100 240)</code><br><span class="hx">#085b87</span><br>vs white <span class="b pass">7.34 AAA</span><br>vs ink <span class="b mute">2.37 surface</span><br><i>tag text, icon on tint</i></div></div></div><h4>butter</h4><div class="swatches"><div class="sw"><div class="chip" style="background:var(--butter-100)"></div><div class="meta"><b>butter-100</b><br><code>oklch(95.0% 0.035 90)</code><br><span class="hx">#f8eed5</span><br>vs white <span class="b mute">1.16 surface</span><br>vs ink <span class="b pass">15.03 AAA</span><br><i>column surface</i></div></div><div class="sw"><div class="chip" style="background:var(--butter-200)"></div><div class="meta"><b>butter-200</b><br><code>oklch(90.0% 0.060 90)</code><br><span class="hx">#edddb1</span><br>vs white <span class="b mute">1.35 surface</span><br>vs ink <span class="b pass">12.90 AAA</span><br><i>tag bg</i></div></div><div class="sw"><div class="chip" style="background:var(--butter-500)"></div><div class="meta"><b>butter-500</b><br><code>oklch(67.0% 0.130 90)</code><br><span class="hx">#b4911b</span><br>vs white <span class="b warn">3.01 large/UI</span><br>vs ink <span class="b pass">5.78 AA</span><br><i>dot (white/canvas only)</i></div></div><div class="sw"><div class="chip" style="background:var(--butter-700)"></div><div class="meta"><b>butter-700</b><br><code>oklch(45.0% 0.090 90)</code><br><span class="hx">#695205</span><br>vs white <span class="b pass">7.46 AAA</span><br>vs ink <span class="b mute">2.33 surface</span><br><i>tag text, icon on tint</i></div></div></div><h4>mint</h4><div class="swatches"><div class="sw"><div class="chip" style="background:var(--mint-100)"></div><div class="meta"><b>mint-100</b><br><code>oklch(95.0% 0.035 165)</code><br><span class="hx">#daf6e9</span><br>vs white <span class="b mute">1.14 surface</span><br>vs ink <span class="b pass">15.21 AAA</span><br><i>column surface</i></div></div><div class="sw"><div class="chip" style="background:var(--mint-200)"></div><div class="meta"><b>mint-200</b><br><code>oklch(90.0% 0.060 165)</code><br><span class="hx">#baebd4</span><br>vs white <span class="b mute">1.32 surface</span><br>vs ink <span class="b pass">13.19 AAA</span><br><i>tag bg</i></div></div><div class="sw"><div class="chip" style="background:var(--mint-500)"></div><div class="meta"><b>mint-500</b><br><code>oklch(65.0% 0.130 165)</code><br><span class="hx">#1ea87b</span><br>vs white <span class="b warn">3.04 large/UI</span><br>vs ink <span class="b pass">5.71 AA</span><br><i>dot (white/canvas only)</i></div></div><div class="sw"><div class="chip" style="background:var(--mint-700)"></div><div class="meta"><b>mint-700</b><br><code>oklch(45.0% 0.090 165)</code><br><span class="hx">#0e6549</span><br>vs white <span class="b pass">7.09 AAA</span><br>vs ink <span class="b mute">2.45 surface</span><br><i>tag text, icon on tint</i></div></div></div><h4>peach</h4><div class="swatches"><div class="sw"><div class="chip" style="background:var(--peach-100)"></div><div class="meta"><b>peach-100</b><br><code>oklch(95.0% 0.025 40)</code><br><span class="hx">#fee9e2</span><br>vs white <span class="b mute">1.17 surface</span><br>vs ink <span class="b pass">14.91 AAA</span><br><i>column surface</i></div></div><div class="sw"><div class="chip" style="background:var(--peach-200)"></div><div class="meta"><b>peach-200</b><br><code>oklch(90.0% 0.050 40)</code><br><span class="hx">#fdd4c6</span><br>vs white <span class="b mute">1.37 surface</span><br>vs ink <span class="b pass">12.70 AAA</span><br><i>tag bg</i></div></div><div class="sw"><div class="chip" style="background:var(--peach-500)"></div><div class="meta"><b>peach-500</b><br><code>oklch(68.0% 0.150 40)</code><br><span class="hx">#e4744b</span><br>vs white <span class="b warn">3.05 large/UI</span><br>vs ink <span class="b pass">5.69 AA</span><br><i>dot (white/canvas only)</i></div></div><div class="sw"><div class="chip" style="background:var(--peach-700)"></div><div class="meta"><b>peach-700</b><br><code>oklch(45.0% 0.120 40)</code><br><span class="hx">#8a3819</span><br>vs white <span class="b pass">7.85 AAA</span><br>vs ink <span class="b mute">2.21 surface</span><br><i>tag text, icon on tint</i></div></div></div><h4>rose</h4><div class="swatches"><div class="sw"><div class="chip" style="background:var(--rose-100)"></div><div class="meta"><b>rose-100</b><br><code>oklch(95.0% 0.025 355)</code><br><span class="hx">#fde8ef</span><br>vs white <span class="b mute">1.17 surface</span><br>vs ink <span class="b pass">14.87 AAA</span><br><i>column surface</i></div></div><div class="sw"><div class="chip" style="background:var(--rose-200)"></div><div class="meta"><b>rose-200</b><br><code>oklch(90.0% 0.050 355)</code><br><span class="hx">#fad1e0</span><br>vs white <span class="b mute">1.38 surface</span><br>vs ink <span class="b pass">12.63 AAA</span><br><i>tag bg</i></div></div><div class="sw"><div class="chip" style="background:var(--rose-500)"></div><div class="meta"><b>rose-500</b><br><code>oklch(68.0% 0.150 355)</code><br><span class="hx">#de6d9d</span><br>vs white <span class="b warn">3.11 large/UI</span><br>vs ink <span class="b pass">5.59 AA</span><br><i>dot (white/canvas only)</i></div></div><div class="sw"><div class="chip" style="background:var(--rose-700)"></div><div class="meta"><b>rose-700</b><br><code>oklch(45.0% 0.120 355)</code><br><span class="hx">#863359</span><br>vs white <span class="b pass">7.96 AAA</span><br>vs ink <span class="b mute">2.18 surface</span><br><i>tag text, icon on tint</i></div></div></div>
+    <h3>Validated pairs</h3>
+    <table><thead><tr><th>Pair</th><th>Sample</th><th>Ratio</th></tr></thead><tbody><tr><td>White on ink (Primary CTA)</td><td><span class="pp" style="background:oklch(22.0% 0.025 285);color:oklch(100.0% 0.000 0)">Aa</span></td><td><span class="b pass">17.37 AAA</span></td></tr><tr><td>White on neutral-900 (CTA hover)</td><td><span class="pp" style="background:oklch(28.0% 0.008 285);color:oklch(100.0% 0.000 0)">Aa</span></td><td><span class="b pass">14.61 AAA</span></td></tr><tr><td>Ink on white (body)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(22.0% 0.025 285)">Aa</span></td><td><span class="b pass">17.37 AAA</span></td></tr><tr><td>Ink on canvas peach end</td><td><span class="pp" style="background:oklch(95.0% 0.030 50);color:oklch(22.0% 0.025 285)">Aa</span></td><td><span class="b pass">14.88 AAA</span></td></tr><tr><td>Ink on canvas violet end</td><td><span class="pp" style="background:oklch(94.0% 0.030 300);color:oklch(22.0% 0.025 285)">Aa</span></td><td><span class="b pass">14.47 AAA</span></td></tr><tr><td>neutral-600 on white (secondary text, placeholder)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(52.0% 0.013 285)">Aa</span></td><td><span class="b pass">5.52 AA</span></td></tr><tr><td>neutral-600 on neutral-100</td><td><span class="pp" style="background:oklch(97.0% 0.004 285);color:oklch(52.0% 0.013 285)">Aa</span></td><td><span class="b pass">5.06 AA</span></td></tr><tr><td>neutral-600 on canvas violet end</td><td><span class="pp" style="background:oklch(94.0% 0.030 300);color:oklch(52.0% 0.013 285)">Aa</span></td><td><span class="b pass">4.60 AA</span></td></tr><tr><td>neutral-700 on canvas</td><td><span class="pp" style="background:oklch(94.0% 0.030 300);color:oklch(46.0% 0.012 285)">Aa</span></td><td><span class="b pass">5.95 AA</span></td></tr><tr><td>primary-600 on white (link)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(55.0% 0.171 290)">Aa</span></td><td><span class="b pass">5.19 AA</span></td></tr><tr><td>primary-700 on white (link hover, ghost)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(46.0% 0.153 290)">Aa</span></td><td><span class="b pass">7.59 AAA</span></td></tr><tr><td>primary-700 on primary-100 (ghost hover, selection)</td><td><span class="pp" style="background:oklch(97.0% 0.015 290);color:oklch(46.0% 0.153 290)">Aa</span></td><td><span class="b pass">6.94 AA</span></td></tr><tr><td>White on primary-600 (hero light stop)</td><td><span class="pp" style="background:oklch(55.0% 0.171 290);color:oklch(100.0% 0.000 0)">Aa</span></td><td><span class="b pass">5.19 AA</span></td></tr><tr><td>White on primary-700 (hero dark stop)</td><td><span class="pp" style="background:oklch(46.0% 0.153 290);color:oklch(100.0% 0.000 0)">Aa</span></td><td><span class="b pass">7.59 AAA</span></td></tr><tr><td>Focus ring primary-600 vs white</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(55.0% 0.171 290)">Aa</span></td><td><span class="b pass">5.19 AA</span></td></tr><tr><td>Focus ring primary-600 vs canvas violet</td><td><span class="pp" style="background:oklch(94.0% 0.030 300);color:oklch(55.0% 0.171 290)">Aa</span></td><td><span class="b warn">4.32 large/UI</span></td></tr><tr><td>Focus ring primary-600 vs canvas peach</td><td><span class="pp" style="background:oklch(95.0% 0.030 50);color:oklch(55.0% 0.171 290)">Aa</span></td><td><span class="b warn">4.44 large/UI</span></td></tr><tr><td>Input border neutral-500 vs white</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(64.0% 0.014 285)">Aa</span></td><td><span class="b warn">3.37 large/UI</span></td></tr><tr><td>Disabled neutral-500 on neutral-100</td><td><span class="pp" style="background:oklch(97.0% 0.004 285);color:oklch(64.0% 0.014 285)">Aa</span></td><td><span class="b warn">3.09 large/UI</span></td></tr><tr><td>White on accent-600 (warm solid)</td><td><span class="pp" style="background:oklch(55.0% 0.133 40);color:oklch(100.0% 0.000 0)">Aa</span></td><td><span class="b pass">5.14 AA</span></td></tr><tr><td>accent-700 on accent-100</td><td><span class="pp" style="background:oklch(97.0% 0.015 40);color:oklch(46.0% 0.119 40)">Aa</span></td><td><span class="b pass">6.86 AA</span></td></tr><tr><td>White on success-500</td><td><span class="pp" style="background:oklch(55.0% 0.140 150);color:oklch(100.0% 0.000 0)">Aa</span></td><td><span class="b pass">4.55 AA</span></td></tr><tr><td>success-900 on success-100</td><td><span class="pp" style="background:oklch(95.0% 0.040 150);color:oklch(38.0% 0.100 150)">Aa</span></td><td><span class="b pass">8.39 AAA</span></td></tr><tr><td>success-500 on white (helper text)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(55.0% 0.140 150)">Aa</span></td><td><span class="b pass">4.55 AA</span></td></tr><tr><td>White on warning-500</td><td><span class="pp" style="background:oklch(55.0% 0.110 80);color:oklch(100.0% 0.000 0)">Aa</span></td><td><span class="b pass">4.92 AA</span></td></tr><tr><td>warning-900 on warning-100</td><td><span class="pp" style="background:oklch(95.0% 0.040 80);color:oklch(38.0% 0.070 80)">Aa</span></td><td><span class="b pass">8.71 AAA</span></td></tr><tr><td>warning-500 on white (helper text)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(55.0% 0.110 80)">Aa</span></td><td><span class="b pass">4.92 AA</span></td></tr><tr><td>White on error-500</td><td><span class="pp" style="background:oklch(55.0% 0.140 25);color:oklch(100.0% 0.000 0)">Aa</span></td><td><span class="b pass">5.20 AA</span></td></tr><tr><td>error-900 on error-100</td><td><span class="pp" style="background:oklch(95.0% 0.020 25);color:oklch(38.0% 0.100 25)">Aa</span></td><td><span class="b pass">9.02 AAA</span></td></tr><tr><td>error-500 on white (helper text)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(55.0% 0.140 25)">Aa</span></td><td><span class="b pass">5.20 AA</span></td></tr><tr><td>White on info-500</td><td><span class="pp" style="background:oklch(55.0% 0.130 245);color:oklch(100.0% 0.000 0)">Aa</span></td><td><span class="b pass">4.81 AA</span></td></tr><tr><td>info-900 on info-100</td><td><span class="pp" style="background:oklch(95.0% 0.020 245);color:oklch(38.0% 0.090 245)">Aa</span></td><td><span class="b pass">8.62 AAA</span></td></tr><tr><td>info-500 on white (helper text)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(55.0% 0.130 245)">Aa</span></td><td><span class="b pass">4.81 AA</span></td></tr><tr><td>lavender-700 on lavender-200 (tag)</td><td><span class="pp" style="background:oklch(90.0% 0.050 290);color:oklch(45.0% 0.120 290)">Aa</span></td><td><span class="b pass">5.72 AA</span></td></tr><tr><td>lavender-700 on lavender-100 (column header)</td><td><span class="pp" style="background:oklch(95.0% 0.025 290);color:oklch(45.0% 0.120 290)">Aa</span></td><td><span class="b pass">6.70 AA</span></td></tr><tr><td>lavender-500 dot vs white (UI)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(68.0% 0.150 290)">Aa</span></td><td><span class="b warn">3.02 large/UI</span></td></tr><tr><td>sky-700 on sky-200 (tag)</td><td><span class="pp" style="background:oklch(90.0% 0.050 240);color:oklch(45.0% 0.100 240)">Aa</span></td><td><span class="b pass">5.49 AA</span></td></tr><tr><td>sky-700 on sky-100 (column header)</td><td><span class="pp" style="background:oklch(95.0% 0.025 240);color:oklch(45.0% 0.100 240)">Aa</span></td><td><span class="b pass">6.37 AA</span></td></tr><tr><td>sky-500 dot vs white (UI)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(66.0% 0.150 240)">Aa</span></td><td><span class="b warn">3.06 large/UI</span></td></tr><tr><td>butter-700 on butter-200 (tag)</td><td><span class="pp" style="background:oklch(90.0% 0.060 90);color:oklch(45.0% 0.090 90)">Aa</span></td><td><span class="b pass">5.54 AA</span></td></tr><tr><td>butter-700 on butter-100 (column header)</td><td><span class="pp" style="background:oklch(95.0% 0.035 90);color:oklch(45.0% 0.090 90)">Aa</span></td><td><span class="b pass">6.46 AA</span></td></tr><tr><td>butter-500 dot vs white (UI)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(67.0% 0.130 90)">Aa</span></td><td><span class="b warn">3.01 large/UI</span></td></tr><tr><td>mint-700 on mint-200 (tag)</td><td><span class="pp" style="background:oklch(90.0% 0.060 165);color:oklch(45.0% 0.090 165)">Aa</span></td><td><span class="b pass">5.39 AA</span></td></tr><tr><td>mint-700 on mint-100 (column header)</td><td><span class="pp" style="background:oklch(95.0% 0.035 165);color:oklch(45.0% 0.090 165)">Aa</span></td><td><span class="b pass">6.21 AA</span></td></tr><tr><td>mint-500 dot vs white (UI)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(65.0% 0.130 165)">Aa</span></td><td><span class="b warn">3.04 large/UI</span></td></tr><tr><td>peach-700 on peach-200 (tag)</td><td><span class="pp" style="background:oklch(90.0% 0.050 40);color:oklch(45.0% 0.120 40)">Aa</span></td><td><span class="b pass">5.74 AA</span></td></tr><tr><td>peach-700 on peach-100 (column header)</td><td><span class="pp" style="background:oklch(95.0% 0.025 40);color:oklch(45.0% 0.120 40)">Aa</span></td><td><span class="b pass">6.74 AA</span></td></tr><tr><td>peach-500 dot vs white (UI)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(68.0% 0.150 40)">Aa</span></td><td><span class="b warn">3.05 large/UI</span></td></tr><tr><td>rose-700 on rose-200 (tag)</td><td><span class="pp" style="background:oklch(90.0% 0.050 355);color:oklch(45.0% 0.120 355)">Aa</span></td><td><span class="b pass">5.79 AA</span></td></tr><tr><td>rose-700 on rose-100 (column header)</td><td><span class="pp" style="background:oklch(95.0% 0.025 355);color:oklch(45.0% 0.120 355)">Aa</span></td><td><span class="b pass">6.81 AA</span></td></tr><tr><td>rose-500 dot vs white (UI)</td><td><span class="pp" style="background:oklch(100.0% 0.000 0);color:oklch(68.0% 0.150 355)">Aa</span></td><td><span class="b warn">3.11 large/UI</span></td></tr></tbody></table>
+  </section>
 
-  <h2>Atoms</h2>
-  <h3>Button — Primary</h3>
-  <div class="stategrid">
-    <div class="cell">Default<br><button class="btn btn-primary">New page</button></div>
-    <div class="cell">Hover<br><button class="btn btn-primary is-hover">New page</button></div>
-    <div class="cell">Focus<br><button class="btn btn-primary is-focus">New page</button></div>
-    <div class="cell">Disabled<br><button class="btn btn-primary is-disabled" disabled>New page</button></div>
-    <div class="cell">Error<br><button class="btn btn-primary is-error">Delete</button></div>
-  </div>
+  <section class="panel">
+    <h2>Shape &amp; depth</h2>
+    <div class="shapes">
+      <div class="shape" style="border-radius:8px">sm 8 · chips in cards</div>
+      <div class="shape" style="border-radius:12px">md 12 · base, inputs</div>
+      <div class="shape" style="border-radius:18px;box-shadow:var(--shadow-md);border:0">lg 18 · cards</div>
+      <div class="shape" style="border-radius:24px;box-shadow:var(--shadow-lg);border:0">xl 24 · panels</div>
+      <div class="shape" style="border-radius:9999px;height:48px">pill · buttons, tags</div>
+      <div class="shape" style="border-radius:24px;box-shadow:var(--shadow-glow);border:0;background:var(--hero);color:#fff">glow · hero only</div>
+    </div>
+  </section>
 
-  <h3>Button — Secondary</h3>
-  <div class="stategrid">
-    <div class="cell">Default<br><button class="btn btn-secondary">Not now</button></div>
-    <div class="cell">Hover<br><button class="btn btn-secondary is-hover">Not now</button></div>
-    <div class="cell">Focus<br><button class="btn btn-secondary is-focus">Not now</button></div>
-    <div class="cell">Disabled<br><button class="btn btn-secondary is-disabled" disabled>Not now</button></div>
-    <div class="cell">Error<br><button class="btn btn-secondary is-error">Remove</button></div>
-  </div>
+  <section class="panel">
+    <h2>Typography — Plus Jakarta Sans · base 16px · ratio 1.25</h2>
+    <div class="typerow"><span class="label">3xl 49 / 800</span><span style="font-size:49px;font-weight:800;line-height:1.2;letter-spacing:-0.03em">68% done</span></div>
+    <div class="typerow"><span class="label">2xl 39 / 800</span><span style="font-size:39px;font-weight:800;line-height:1.2;letter-spacing:-0.02em">Mobile app 2.0</span></div>
+    <div class="typerow"><span class="label">xl 31 / 700</span><span style="font-size:31px;font-weight:700;line-height:1.2">Workspace overview</span></div>
+    <div class="typerow"><span class="label">lg 25 / 700</span><span style="font-size:25px;font-weight:700;line-height:1.3">In progress</span></div>
+    <div class="typerow"><span class="label">md 20 / 600</span><span style="font-size:20px;font-weight:600;line-height:1.3">Offline mode for task drafts</span></div>
+    <div class="typerow"><span class="label">base 16 / 400</span><span style="font-size:16px">Toggle states look great on Pixel. One thing: the picker clips on small screens.</span></div>
+    <div class="typerow"><span class="label">sm 13 / 500</span><span style="font-size:13px;font-weight:500;color:var(--neutral-600)">Nov 3 · 3 comments · 1 attachment</span></div>
+    <div class="typerow"><span class="label">xs 10 / 700</span><span style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--neutral-600)">Projects</span></div>
+  </section>
 
-  <h3>Button — Ghost</h3>
-  <div class="stategrid">
-    <div class="cell">Default<br><button class="btn btn-ghost">Cancel</button></div>
-    <div class="cell">Hover<br><button class="btn btn-ghost is-hover">Cancel</button></div>
-    <div class="cell">Focus<br><button class="btn btn-ghost is-focus">Cancel</button></div>
-    <div class="cell">Disabled<br><button class="btn btn-ghost is-disabled" disabled>Cancel</button></div>
-    <div class="cell">Error<br><button class="btn btn-ghost is-error">Discard</button></div>
-  </div>
+  <section class="panel">
+    <h2>Atoms × 5 states</h2>
+    <h3>Button — Primary (ink)</h3>
+    <div class="stategrid">
+      <div class="cell">Default<button class="btn btn-primary">New task</button></div>
+      <div class="cell">Hover<button class="btn btn-primary is-hover">New task</button></div>
+      <div class="cell">Focus<button class="btn btn-primary is-focus">New task</button></div>
+      <div class="cell">Disabled<button class="btn btn-primary is-disabled" disabled>New task</button></div>
+      <div class="cell">Error<button class="btn btn-primary is-error">Delete board</button></div>
+    </div>
+    <h3>Button — Secondary</h3>
+    <div class="stategrid">
+      <div class="cell">Default<button class="btn btn-secondary">Invite</button></div>
+      <div class="cell">Hover<button class="btn btn-secondary is-hover">Invite</button></div>
+      <div class="cell">Focus<button class="btn btn-secondary is-focus">Invite</button></div>
+      <div class="cell">Disabled<button class="btn btn-secondary is-disabled" disabled>Invite</button></div>
+      <div class="cell">Error<button class="btn btn-secondary is-error">Remove</button></div>
+    </div>
+    <h3>Button — Ghost</h3>
+    <div class="stategrid">
+      <div class="cell">Default<button class="btn btn-ghost">Mark all read</button></div>
+      <div class="cell">Hover<button class="btn btn-ghost is-hover">Mark all read</button></div>
+      <div class="cell">Focus<button class="btn btn-ghost is-focus">Mark all read</button></div>
+      <div class="cell">Disabled<button class="btn btn-ghost is-disabled" disabled>Mark all read</button></div>
+      <div class="cell">Error<button class="btn btn-ghost is-error">Discard</button></div>
+    </div>
+    <h3>Input</h3>
+    <div class="stategrid">
+      <div class="cell">Default<input class="input" placeholder="What needs doing?"></div>
+      <div class="cell">Hover<input class="input is-hover" placeholder="What needs doing?"></div>
+      <div class="cell">Focus<input class="input is-focus" value="Haptics on swipe"></div>
+      <div class="cell">Disabled<input class="input is-disabled" disabled value="Archived board"></div>
+      <div class="cell">Error<input class="input is-error" value="Roadmap"><span class="helper">That name's already taken. Try another.</span></div>
+    </div>
+    <h3>Badge / Tag</h3>
+    <div class="stategrid">
+      <div class="cell">Default<span class="tag lavender">Design</span></div>
+      <div class="cell">Hover<span class="tag lavender is-hover">Design</span></div>
+      <div class="cell">Focus<span class="tag lavender is-focus">Design</span></div>
+      <div class="cell">Disabled<span class="tag is-disabled">Design</span></div>
+      <div class="cell">Error<span class="tag is-error">Blocked</span></div>
+    </div>
+    <div class="row" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><span class="tag lavender">Design</span><span class="tag sky">iOS</span><span class="tag butter">Copy</span><span class="tag mint">Android</span><span class="tag peach">Data</span><span class="tag rose">Bug</span></div>
+    <h3>Link</h3>
+    <div class="stategrid">
+      <div class="cell">Default<a class="link" href="#">Open task</a></div>
+      <div class="cell">Hover<a class="link is-hover" href="#">Open task</a></div>
+      <div class="cell">Focus<a class="link is-focus" href="#">Open task</a></div>
+      <div class="cell">Disabled<span class="link is-disabled">Open task</span></div>
+      <div class="cell">Error<a class="link is-error" href="#">View failed sync</a></div>
+    </div>
+  </section>
 
-  <h3>Input</h3>
-  <div class="stategrid">
-    <div class="cell">Default<br><input class="input" placeholder="Page title"></div>
-    <div class="cell">Hover<br><input class="input is-hover" placeholder="Page title"></div>
-    <div class="cell">Focus<br><input class="input is-focus" placeholder="Page title"></div>
-    <div class="cell">Disabled<br><input class="input is-disabled" placeholder="Page title" disabled></div>
-    <div class="cell">Error<br><input class="input is-error" placeholder="Page title"></div>
-  </div>
+  <section class="panel">
+    <h2>Molecules</h2>
+    <h4>Search bar = Input + Button (Primary)</h4>
+    <div class="search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--neutral-600)" stroke-width="2"><circle cx="7" cy="7" r="5"/><path d="M11 11l3 3"/></svg><input placeholder="Search tasks…"><button class="btn btn-primary">Search</button></div>
+    <h4>Form group (Error) = Label + Input + Error text</h4>
+    <div class="field"><label>Board name</label><input class="input is-error" value="Roadmap"><div class="helper" style="margin-top:6px">That name's already taken. Try another.</div></div>
+    <h4>Filter row = Badge × N + Link</h4>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="tag lavender">Design</span><span class="tag sky">iOS</span><span class="tag rose">Bug</span><a class="link" href="#" style="margin-left:8px">Clear all</a></div>
+  </section>
 
-  <h3>Badge</h3>
-  <div class="stategrid">
-    <div class="cell">Default<br><span class="badge-pill">In progress</span></div>
-    <div class="cell">Hover<br><span class="badge-pill is-hover">In progress</span></div>
-    <div class="cell">Focus<br><span class="badge-pill is-focus">In progress</span></div>
-    <div class="cell">Disabled<br><span class="badge-pill is-disabled">In progress</span></div>
-    <div class="cell">Error<br><span class="badge-pill is-error">Blocked</span></div>
-  </div>
-
-  <h3>Link</h3>
-  <div class="stategrid">
-    <div class="cell">Default<br><a class="link">Clear all</a></div>
-    <div class="cell">Hover<br><a class="link is-hover">Clear all</a></div>
-    <div class="cell">Focus<br><a class="link is-focus">Clear all</a></div>
-    <div class="cell">Disabled<br><a class="link is-disabled">Clear all</a></div>
-    <div class="cell">Error<br><a class="link is-error">Remove page</a></div>
-  </div>
-
-  <h2>Micro-copy (updated for workspace scope)</h2>
-  <p class="note">Register: Neutral-friendly (unchanged). Old GitHub-issue-specific strings dropped; broadened to docs + task + board.</p>
-  <ul>
-    <li><strong>CTA (primary):</strong> "Create page" · "New task" · "Add to board"</li>
-    <li><strong>Secondary:</strong> "Not now" · "Cancel"</li>
-    <li><strong>Validation error:</strong> "That name's already taken — try another."</li>
-    <li><strong>Action failed:</strong> "Couldn't save your changes. Check your connection and try again."</li>
-    <li><strong>Permission error:</strong> "You don't have access to this workspace."</li>
-    <li><strong>Placeholder:</strong> "Page title" · "Search your workspace..." · "Task name"</li>
-    <li><strong>Empty state:</strong> "Nothing here yet. Create your first page or task to get started."</li>
-    <li><strong>Success:</strong> "Page saved." · "Task created." · "Board updated."</li>
-  </ul>
+  <section class="panel copy">
+    <h2>Micro-copy</h2>
+    <p class="lead" style="margin-bottom:12px">Register: neutral-friendly. Casual-lite only in empty, success and celebration moments. Errors, permissions and destructive actions stay plain, with no emoji.</p>
+    <table>
+      <tr><td>Primary CTA</td><td>"New task" · "Create board" · "Add to board"</td></tr>
+      <tr><td>Secondary</td><td>"Not now" · "Cancel"</td></tr>
+      <tr><td>Placeholder</td><td>"What needs doing?" · "Search tasks…" · "Board name"</td></tr>
+      <tr><td>Validation error</td><td>"That name's already taken. Try another."</td></tr>
+      <tr><td>Action failed</td><td>"Couldn't save your changes. Check your connection and try again."</td></tr>
+      <tr><td>Permission</td><td>"You don't have access to this workspace. Ask an owner to invite you."</td></tr>
+      <tr><td>Empty state</td><td>"Clean slate. Add your first task and get rolling."</td></tr>
+      <tr><td>Success</td><td>"Task created." · "Board saved."</td></tr>
+      <tr><td>Celebration</td><td>"Review is all clear. Nice work this week."</td></tr>
+      <tr><td>Nudge</td><td>"3 tasks due Friday. You're on track."</td></tr>
+    </table>
+  </section>
+</div>
 </body>
 </html>

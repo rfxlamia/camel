@@ -7,6 +7,7 @@ import {
 	CircleDot,
 	Clock3,
 } from "lucide-react";
+import { tagClass } from "../../shared/atomClasses";
 import type { MyWorkItem } from "../../shared/myWorkTypes";
 import { isMyWorkItemOverdue } from "./myWorkOrdering";
 import { type MyWorkStatusGroup, normalizeMyWorkStatus } from "./myWorkStatus";
@@ -104,7 +105,7 @@ function RowIdentityMeta({
 			</span>
 			{showStatusBadge && (
 				<span
-					className={`inline-flex max-w-[12rem] items-center rounded-md px-1.5 py-0.5 font-medium text-[10px] ${statusMeta.badge}`}
+					className={`max-w-[12rem] ${tagClass} ${statusMeta.badge}`}
 					data-testid={`my-work-status-${rowIdentity(item)}`}
 				>
 					{statusLabel}

@@ -73,7 +73,7 @@ export function AssigneePicker({ members, value, onChange }: Props) {
 			<div
 				className={`flex min-h-10 flex-wrap items-center gap-1 rounded-md border bg-white px-2 py-1.5 transition-[border-color,box-shadow] ${
 					open
-						? "border-primary-600 shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.15)]"
+						? "border-primary-600 shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)]"
 						: "border-neutral-300 hover:border-neutral-400"
 				}`}
 				onClick={() => {

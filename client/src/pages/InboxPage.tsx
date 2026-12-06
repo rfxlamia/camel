@@ -126,7 +126,7 @@ export default function InboxPage() {
 						<button
 							type="button"
 							onClick={() => void markAllAsRead()}
-							className="inline-flex items-center gap-1.5 rounded-md border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm text-primary-700 transition-colors hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm text-primary-700 transition-colors hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							<CheckCheck size={14} aria-hidden />
 							Mark all as read
@@ -170,7 +170,7 @@ export default function InboxPage() {
 								<button
 									type="button"
 									onClick={() => navigate("/board")}
-									className="inline-flex items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3.5 py-1.5 text-sm font-medium text-primary-700 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+									className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3.5 py-1.5 text-sm font-medium text-primary-700 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 								>
 									Buka board
 									<ChevronRight size={14} aria-hidden />
@@ -215,7 +215,7 @@ export default function InboxPage() {
 									type="button"
 									onClick={() => void loadMore()}
 									disabled={loadingMore}
-									className="rounded-md border border-neutral-300 bg-neutral-100 px-4 py-2 text-sm text-primary-700 transition-colors hover:bg-neutral-200 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+									className="rounded-full border border-neutral-300 bg-neutral-100 px-4 py-2 text-sm text-primary-700 transition-colors hover:bg-neutral-200 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 								>
 									{loadingMore ? "Loading..." : "Load more"}
 								</button>

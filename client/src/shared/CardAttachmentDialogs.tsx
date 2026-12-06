@@ -42,7 +42,7 @@ export function CardAttachmentPreviewDialog({
 				<div className="mt-3 flex justify-end">
 					<a
 						href={attachment.downloadUrl}
-						className="inline-flex items-center gap-1.5 rounded-md border border-neutral-300 bg-neutral-100 px-3 py-1.5 font-medium text-primary-700 text-sm hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-neutral-100 px-3 py-1.5 font-medium text-primary-700 text-sm hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						aria-label="Download original"
 					>
 						<Download size={14} aria-hidden />
@@ -84,7 +84,7 @@ export function CardAttachmentDeleteDialog({
 						ref={cancelRef}
 						type="button"
 						onClick={onCancel}
-						className="rounded-md border border-neutral-300 bg-neutral-100 px-3 py-1.5 font-medium text-primary-700 text-sm hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="rounded-full border border-neutral-300 bg-neutral-100 px-3 py-1.5 font-medium text-primary-700 text-sm hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						Cancel
 					</button>
@@ -92,7 +92,7 @@ export function CardAttachmentDeleteDialog({
 						type="button"
 						onClick={onConfirm}
 						disabled={deleting}
-						className="rounded-md bg-error-500 px-3 py-1.5 font-medium text-sm text-white hover:bg-error-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-50"
+						className="bg-error-500 px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-error-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 					>
 						Delete
 					</button>

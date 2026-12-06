@@ -71,21 +71,21 @@ export default function TrackerConfirmDialog({
 				ref={panelRef}
 				className="w-full max-w-sm rounded-lg bg-white p-4 shadow-lg"
 			>
-				<p className="font-medium text-error-700">{title}</p>
+				<p className="font-medium text-error-900">{title}</p>
 				<p className="mt-1 text-neutral-600 text-sm">{description}</p>
 				<div className="mt-4 flex gap-2">
 					<button
 						ref={cancelRef}
 						type="button"
 						onClick={onCancel}
-						className="flex-1 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
+						className="flex-1 rounded-full border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
 					>
 						{cancelLabel}
 					</button>
 					<button
 						type="button"
 						onClick={() => void onConfirm()}
-						className="flex-1 rounded-md bg-error-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-error-600"
+						className="flex-1 bg-error-500 px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-error-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						{confirmLabel}
 					</button>

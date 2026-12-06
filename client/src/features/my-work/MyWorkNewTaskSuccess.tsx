@@ -31,7 +31,7 @@ export function MyWorkNewTaskSuccess({
 			<div role="status" className="flex items-start gap-3">
 				<CircleCheck
 					size={18}
-					className="mt-0.5 shrink-0 text-success-700"
+					className="mt-0.5 shrink-0 text-success-900"
 					aria-hidden
 				/>
 				<div className="min-w-0">
@@ -53,14 +53,14 @@ export function MyWorkNewTaskSuccess({
 				<button
 					type="button"
 					onClick={onClose}
-					className={`rounded-md px-3 py-1.5 text-neutral-700 text-sm transition-colors hover:bg-neutral-100 ${FOCUS_RING}`}
+					className={`rounded-full px-3 py-1.5 text-neutral-700 text-sm transition-colors hover:bg-neutral-100 ${FOCUS_RING}`}
 				>
 					Close
 				</button>
 				<button
 					type="button"
 					onClick={onCreateAnother}
-					className={`rounded-md border border-neutral-300 bg-neutral-100 px-3 py-1.5 font-medium text-primary-700 text-sm transition-colors hover:bg-neutral-200 ${FOCUS_RING}`}
+					className={`rounded-full border border-neutral-300 bg-neutral-100 px-3 py-1.5 font-medium text-primary-700 text-sm transition-colors hover:bg-neutral-200 ${FOCUS_RING}`}
 				>
 					Create another
 				</button>
@@ -68,7 +68,7 @@ export function MyWorkNewTaskSuccess({
 					type="button"
 					ref={openRef}
 					onClick={onOpen}
-					className={`rounded-md bg-primary-600 px-3 py-1.5 font-medium text-sm text-white shadow-[0_1px_2px_rgba(0,0,0,0.1)] transition-colors hover:bg-primary-700 ${FOCUS_RING}`}
+					className={`bg-ink px-3 py-1.5 text-sm text-white hover:bg-neutral-900 font-semibold rounded-full shadow-sm transition-[background-color,box-shadow,translate] hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${FOCUS_RING}`}
 				>
 					Open in {destination}
 				</button>

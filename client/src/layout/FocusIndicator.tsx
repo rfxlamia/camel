@@ -13,7 +13,7 @@ export default function FocusIndicator() {
 		<button
 			type="button"
 			onClick={() => navigate("/focus")}
-			className="rounded-md px-3 py-1.5 text-sm font-medium text-primary-600 hover:bg-primary-100 hover:text-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+			className="rounded-full px-3 py-1.5 text-sm font-medium text-primary-600 hover:bg-primary-100 hover:text-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 		>
 			Focus active
 		</button>

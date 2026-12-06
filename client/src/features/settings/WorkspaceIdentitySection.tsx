@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../../api";
+import {
+	inputBaseClass,
+	inputErrClass,
+	inputOkClass,
+} from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { SettingsSection } from "./SettingsSection";
@@ -184,28 +189,24 @@ export function WorkspaceIdentitySection() {
 						}}
 						maxLength={100}
 						disabled={!canEdit}
-						className={`flex-1 rounded-md border px-3 py-2 text-base focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 ${
-							workspaceNameVal.valid
-								? "border-neutral-300 focus:border-primary-600"
-								: "border-error-500 focus:border-error-500"
-						}`}
+						className={`flex-1 px-3 py-2 text-base ${inputBaseClass} ${workspaceNameVal.valid ? inputOkClass : inputErrClass}`}
 					/>
 					<button
 						type="button"
 						onClick={handleSaveWorkspaceName}
 						disabled={!canSaveWorkspaceName}
-						className="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+						className="bg-ink px-4 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 					>
 						{isSavingWorkspaceName ? "Saving..." : "Save"}
 					</button>
 				</div>
 				{workspaceNameError && (
-					<p className="mt-1 text-sm text-error-600">{workspaceNameError}</p>
+					<p className="mt-1 text-sm text-error-500">{workspaceNameError}</p>
 				)}
 				{!workspaceNameVal.valid &&
 					!workspaceNameError &&
 					workspaceNameInput.trim() !== "" && (
-						<p className="mt-1 text-sm text-error-600">
+						<p className="mt-1 text-sm text-error-500">
 							{workspaceNameVal.error}
 						</p>
 					)}
@@ -232,25 +233,21 @@ export function WorkspaceIdentitySection() {
 						}}
 						maxLength={15}
 						disabled={!canEdit}
-						className={`flex-1 rounded-md border px-3 py-2 text-base focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 ${
-							nameVal.valid
-								? "border-neutral-300 focus:border-primary-600"
-								: "border-error-500 focus:border-error-500"
-						}`}
+						className={`flex-1 px-3 py-2 text-base ${inputBaseClass} ${nameVal.valid ? inputOkClass : inputErrClass}`}
 					/>
 					<button
 						onClick={handleSaveName}
 						disabled={!canSaveName}
-						className="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+						className="bg-ink px-4 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 					>
 						{isSaving ? "Saving..." : "Save"}
 					</button>
 				</div>
 				{nameError && (
-					<p className="mt-1 text-sm text-error-600">{nameError}</p>
+					<p className="mt-1 text-sm text-error-500">{nameError}</p>
 				)}
 				{!nameVal.valid && !nameError && boardNameInput.trim() !== "" && (
-					<p className="mt-1 text-sm text-error-600">{nameVal.error}</p>
+					<p className="mt-1 text-sm text-error-500">{nameVal.error}</p>
 				)}
 				<p className="mt-1 text-xs text-neutral-500">
 					1–15 characters. Saved changes appear in the sidebar and browser tab.

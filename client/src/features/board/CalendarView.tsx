@@ -7,22 +7,16 @@ import {
 	useSensor,
 	useSensors,
 } from "@dnd-kit/core";
-import {
-	addMonths,
-	format,
-	isToday,
-	startOfMonth,
-	subMonths,
-} from "date-fns";
+import { addMonths, format, isToday, startOfMonth, subMonths } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import type { SaveCardResult } from "./BoardContext";
 import { isDueOverdue } from "../../shared/boardViewUtils";
-import { buildMonthGrid, type CalendarGridCell } from "./calendarGrid";
 import type { Card, Column } from "../../types";
+import type { SaveCardResult } from "./BoardContext";
 import CalendarConflictNotice from "./CalendarConflictNotice";
 import CalendarDayModal from "./CalendarDayModal";
+import { buildMonthGrid, type CalendarGridCell } from "./calendarGrid";
 import UnscheduledTray from "./UnscheduledTray";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -83,9 +77,7 @@ function CalendarCardChip({
 			{...attributes}
 		>
 			{card.title}
-			{showConflict && (
-				<CalendarConflictNotice onDismiss={onConflictDismiss} />
-			)}
+			{showConflict && <CalendarConflictNotice onDismiss={onConflictDismiss} />}
 		</span>
 	);
 }
@@ -299,7 +291,7 @@ export default function CalendarView({
 					<button
 						type="button"
 						onClick={() => setMonth(startOfMonth(new Date()))}
-						className="rounded-md px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="rounded-full px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						Today
 					</button>

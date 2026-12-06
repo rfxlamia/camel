@@ -236,7 +236,7 @@ export default function CardAttachments({
 						type="button"
 						onClick={() => setUploadPopoverOpen(true)}
 						disabled={uploading || total >= MAX_ATTACHMENT_COUNT}
-						className="rounded-md border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
+						className="rounded-full border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
 					>
 						{uploading ? "Uploading…" : "Add images"}
 					</button>

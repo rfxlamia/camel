@@ -1,18 +1,19 @@
 import { Folder, Signpost } from "lucide-react";
+import { tagClass } from "../../shared/atomClasses";
 import { formatDueDate, isDueOverdue } from "../../shared/boardViewUtils";
-import { NO_PRIORITY } from "../../shared/trackerUtils";
-import type {
-	WorkItem,
-	TrackerProject,
-	TrackerVocabulary,
-	WorkspaceMember,
-} from "../../types";
 import {
 	PriorityGlyph,
 	StatusGlyph,
 	statusGlyphSpec,
 } from "../../shared/TrackerGlyphs";
 import { TrackerPropertyPicker } from "../../shared/TrackerPropertyPicker";
+import { NO_PRIORITY } from "../../shared/trackerUtils";
+import type {
+	TrackerProject,
+	TrackerVocabulary,
+	WorkItem,
+	WorkspaceMember,
+} from "../../types";
 import { TrackerRowDatePopover } from "./TrackerRowDatePopover";
 import { TrackerRowKebabTrigger } from "./TrackerRowKebabTrigger";
 import { TrackerRowMemberLabelFields } from "./TrackerRowMemberLabel";
@@ -139,10 +140,10 @@ export default function TrackerRow({
 			{isBoardItem ? (
 				<span
 					data-testid={`row-board-badge-${item.key}`}
-					className="pointer-events-none max-w-24 shrink-0 truncate rounded bg-primary-100 px-1.5 py-0.5 font-medium text-primary-800 text-xs"
+					className={`pointer-events-none max-w-24 shrink-0 bg-primary-100 text-primary-800 ${tagClass}`}
 					title={boardBadgeLabel}
 				>
-					{boardBadgeLabel}
+					<span className="truncate">{boardBadgeLabel}</span>
 				</span>
 			) : null}
 			<span className="pointer-events-auto shrink-0">

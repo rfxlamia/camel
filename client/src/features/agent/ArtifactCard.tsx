@@ -132,7 +132,7 @@ export default function ArtifactCard({
 				<div className="border-t border-neutral-200 px-3.5 py-2.5">
 					<a
 						href={downloadUrl}
-						className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-primary-700 hover:bg-primary-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-primary-700 hover:bg-primary-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						<Download size={14} aria-hidden />
 						Download

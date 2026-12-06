@@ -14,6 +14,7 @@ import {
 } from "@dnd-kit/sortable";
 import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { tagClass } from "../../shared/atomClasses";
 import { formatDueDate } from "../../shared/boardViewUtils";
 import {
 	isPhaseOverdue,
@@ -22,11 +23,11 @@ import {
 	sectionBounds,
 } from "../../shared/trackerRollup";
 import type { TrackerPhase, TrackerVocabulary, WorkItem } from "../../types";
-import TrackerProgressBar from "./TrackerProgressBar";
 import {
 	SortableTrackerRow,
 	StaticTrackerRow,
 } from "./TrackerPhaseSectionRows";
+import TrackerProgressBar from "./TrackerProgressBar";
 
 interface Props {
 	phase: TrackerPhase | null;
@@ -137,7 +138,7 @@ export default function TrackerPhaseSection({
 							{overdue && (
 								<span
 									aria-label="Overdue"
-									className="shrink-0 rounded-md bg-[oklch(95%_0.025_25)] px-1.5 py-0.5 font-medium text-[oklch(35%_0.085_25)] text-xs"
+									className={`shrink-0 bg-error-100 text-error-900 ${tagClass}`}
 								>
 									Overdue
 								</span>

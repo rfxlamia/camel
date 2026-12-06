@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 
 export function AddColumn({
 	onAddColumn,
@@ -42,18 +43,18 @@ export function AddColumn({
 					if (e.key === "Escape") setOpen(false);
 				}}
 				placeholder="Column title"
-				className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-500 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.15)] focus:outline-none"
+				className={`w-full px-3 py-2 text-sm ${inputBaseClass} ${inputOkClass}`}
 			/>
 			<div className="flex gap-2">
 				<button
 					onClick={() => void submit()}
-					className="rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Add column
 				</button>
 				<button
 					onClick={() => setOpen(false)}
-					className="rounded-md px-3 py-1.5 text-sm font-medium text-primary-600 hover:bg-primary-100 hover:text-primary-700"
+					className="rounded-full px-3 py-1.5 text-sm font-medium text-primary-600 hover:bg-primary-100 hover:text-primary-700"
 				>
 					Cancel
 				</button>

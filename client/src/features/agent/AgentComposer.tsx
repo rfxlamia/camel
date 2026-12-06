@@ -65,7 +65,7 @@ export default function AgentComposer({
 				className="pointer-events-none absolute inset-0"
 				style={{
 					backgroundImage:
-						"radial-gradient(60% 50% at 50% 0%, oklch(97% 0.02 250) 0%, transparent 70%)",
+						"radial-gradient(60% 50% at 50% 0%, oklch(97% 0.015 290) 0%, transparent 70%)",
 				}}
 			/>
 			<div
@@ -73,7 +73,7 @@ export default function AgentComposer({
 				className="pointer-events-none absolute inset-0 opacity-[0.5]"
 				style={{
 					backgroundImage:
-						"radial-gradient(oklch(84% 0.007 250) 1px, transparent 1px)",
+						"radial-gradient(oklch(84% 0.009 285) 1px, transparent 1px)",
 					backgroundSize: "22px 22px",
 					maskImage:
 						"radial-gradient(70% 55% at 50% 30%, black 0%, transparent 75%)",
@@ -101,7 +101,7 @@ export default function AgentComposer({
 					}}
 					className="animate-rise-in [animation-delay:120ms] mt-8"
 				>
-					<div className="rounded-xl border border-neutral-300 bg-white p-2 shadow-sm transition-shadow focus-within:border-primary-600 focus-within:shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.15)]">
+					<div className="rounded-xl border border-neutral-300 bg-white p-2 shadow-sm transition-shadow focus-within:border-primary-600 focus-within:shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)]">
 						<textarea
 							ref={textareaRef}
 							value={input}
@@ -127,7 +127,7 @@ export default function AgentComposer({
 							<button
 								type="submit"
 								disabled={sendDisabled}
-								className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-primary-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className="ml-auto inline-flex items-center gap-1.5 bg-ink px-3.5 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 							>
 								Generate board
 								<ArrowUp size={15} aria-hidden />
@@ -143,7 +143,7 @@ export default function AgentComposer({
 						<button
 							type="button"
 							onClick={onResetError}
-							className="shrink-0 rounded-md bg-white px-2.5 py-1 text-xs font-medium text-error-900 shadow-sm hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-medium text-error-900 shadow-sm hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							Try again
 						</button>

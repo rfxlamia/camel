@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { proseLinkClass } from "../../shared/atomClasses";
 import { ToolTrace } from "../../shared/ToolTraceView";
 import type { ChatAttachment, ToolTraceItem } from "../../types";
 import { ChatAttachment as ChatAttachmentLink } from "./ChatAttachment";
@@ -52,7 +53,7 @@ const chatMarkdownComponents = {
 			href={href}
 			target="_blank"
 			rel="noopener noreferrer"
-			className="text-primary-600 hover:text-primary-700 underline underline-offset-2"
+			className={proseLinkClass}
 		>
 			{children}
 		</a>
