@@ -2,247 +2,309 @@
 
 /* Camel design tokens — source of truth: docs/pocket/rule/creative-brief.md */
 @theme {
-  --font-sans: "Work Sans", system-ui, sans-serif;
+	--font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
 
-  /* Border radius — 6px base */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 9px;
-  --radius-xl: 12px;
+	/* Border radius — 12px base (playful refine) */
+	--radius-sm: 8px;
+	--radius-md: 12px;
+	--radius-lg: 18px;
+	--radius-xl: 24px;
+	--radius-pill: 9999px;
 
-  /* Type scale — base 16px, ratio 1.25 (Major Third) */
-  --text-xs: 10px;
-  --text-xs--line-height: 1.5;
-  --text-sm: 13px;
-  --text-sm--line-height: 1.5;
-  --text-base: 16px;
-  --text-base--line-height: 1.5;
-  --text-md: 20px;
-  --text-md--line-height: 1.3;
-  --text-lg: 25px;
-  --text-lg--line-height: 1.3;
-  --text-xl: 31px;
-  --text-xl--line-height: 1.2;
-  --text-2xl: 39px;
-  --text-2xl--line-height: 1.2;
-  --text-3xl: 49px;
-  --text-3xl--line-height: 1.2;
+	/* Shadows — soft, tinted with ink hue 285 */
+	--shadow-sm:
+		0 1px 2px oklch(22% 0.025 285 / 0.06), 0 1px 3px oklch(22% 0.025 285 / 0.08);
+	--shadow-md:
+		0 2px 4px oklch(22% 0.025 285 / 0.05),
+		0 8px 20px oklch(22% 0.025 285 / 0.08);
+	--shadow-lg:
+		0 4px 8px oklch(22% 0.025 285 / 0.06),
+		0 20px 40px oklch(22% 0.025 285 / 0.12);
+	--shadow-glow: 0 12px 32px oklch(55% 0.171 290 / 0.35);
 
-  /* Primary — navy/blue, H=250, C=0.08 */
-  --color-primary-100: oklch(97% 0.02 250);
-  --color-primary-200: oklch(92% 0.036 250);
-  --color-primary-300: oklch(84% 0.052 250);
-  --color-primary-400: oklch(74% 0.068 250);
-  --color-primary-500: oklch(64% 0.08 250);
-  --color-primary-600: oklch(55% 0.076 250);
-  --color-primary-700: oklch(46% 0.068 250);
-  --color-primary-800: oklch(37% 0.056 250);
-  --color-primary-900: oklch(28% 0.044 250);
+	/* Type scale — base 16px, ratio 1.25 (Major Third) */
+	--text-xs: 10px;
+	--text-xs--line-height: 1.5;
+	--text-sm: 13px;
+	--text-sm--line-height: 1.5;
+	--text-base: 16px;
+	--text-base--line-height: 1.5;
+	--text-md: 20px;
+	--text-md--line-height: 1.3;
+	--text-lg: 25px;
+	--text-lg--line-height: 1.3;
+	--text-xl: 31px;
+	--text-xl--line-height: 1.2;
+	--text-2xl: 39px;
+	--text-2xl--line-height: 1.2;
+	--text-3xl: 49px;
+	--text-3xl--line-height: 1.2;
 
-  /* Accent — warm orange, H=40, C=0.08 */
-  --color-accent-100: oklch(97% 0.02 40);
-  --color-accent-200: oklch(92% 0.036 40);
-  --color-accent-300: oklch(84% 0.052 40);
-  --color-accent-400: oklch(74% 0.068 40);
-  --color-accent-500: oklch(64% 0.08 40);
-  --color-accent-600: oklch(55% 0.076 40);
-  --color-accent-700: oklch(46% 0.068 40);
-  --color-accent-800: oklch(37% 0.056 40);
-  --color-accent-900: oklch(28% 0.044 40);
+	/* Primary — violet, H=290, C=0.18 (links, focus, selection, hero; NOT the main CTA) */
+	--color-primary-100: oklch(97.0% 0.015 290);
+	--color-primary-200: oklch(92.0% 0.041 290);
+	--color-primary-300: oklch(84.0% 0.077 290);
+	--color-primary-400: oklch(74.0% 0.143 290);
+	--color-primary-500: oklch(64.0% 0.18 290);
+	--color-primary-600: oklch(55.0% 0.171 290);
+	--color-primary-700: oklch(46.0% 0.153 290);
+	--color-primary-800: oklch(37.0% 0.126 290);
+	--color-primary-900: oklch(28.0% 0.099 290);
 
-  /* Neutrals — H=250, C=0.01 (hint of brand blue) */
-  --color-neutral-100: oklch(97% 0.003 250);
-  --color-neutral-200: oklch(92% 0.005 250);
-  --color-neutral-300: oklch(84% 0.007 250);
-  --color-neutral-400: oklch(74% 0.009 250);
-  --color-neutral-500: oklch(64% 0.01 250);
-  --color-neutral-600: oklch(55% 0.009 250);
-  --color-neutral-700: oklch(46% 0.009 250);
-  --color-neutral-800: oklch(37% 0.007 250);
-  --color-neutral-900: oklch(28% 0.006 250);
+	/* Accent — peach, H=40, C=0.14 */
+	--color-accent-100: oklch(97.0% 0.015 40);
+	--color-accent-200: oklch(92.0% 0.033 40);
+	--color-accent-300: oklch(84.0% 0.091 40);
+	--color-accent-400: oklch(74.0% 0.119 40);
+	--color-accent-500: oklch(64.0% 0.14 40);
+	--color-accent-600: oklch(55.0% 0.133 40);
+	--color-accent-700: oklch(46.0% 0.119 40);
+	--color-accent-800: oklch(37.0% 0.098 40);
+	--color-accent-900: oklch(28.0% 0.077 40);
 
-  /* Semantic — 100 = bg tint, 500 = solid, 900 = text-on-tint */
-  --color-success-100: oklch(95% 0.025 145);
-  --color-success-500: oklch(55% 0.1 145);
-  --color-success-900: oklch(35% 0.085 145);
-  --color-warning-100: oklch(95% 0.025 85);
-  --color-warning-500: oklch(55% 0.1 85);
-  --color-warning-900: oklch(35% 0.085 85);
-  --color-error-100: oklch(95% 0.025 25);
-  --color-error-500: oklch(55% 0.1 25);
-  --color-error-900: oklch(35% 0.085 25);
-  --color-info-100: oklch(95% 0.02 245);
-  --color-info-500: oklch(55% 0.08 245);
-  --color-info-900: oklch(35% 0.068 245);
+	/* Neutrals — lavender-grey, H=285; 950 = ink (primary CTA, headings) */
+	--color-neutral-50: oklch(98.5% 0.004 285);
+	--color-neutral-100: oklch(97.0% 0.004 285);
+	--color-neutral-200: oklch(92.0% 0.006 285);
+	--color-neutral-300: oklch(84.0% 0.009 285);
+	--color-neutral-400: oklch(74.0% 0.012 285);
+	--color-neutral-500: oklch(64.0% 0.014 285);
+	--color-neutral-600: oklch(52.0% 0.013 285);
+	--color-neutral-700: oklch(46.0% 0.012 285);
+	--color-neutral-800: oklch(37.0% 0.01 285);
+	--color-neutral-900: oklch(28.0% 0.008 285);
+	--color-neutral-950: oklch(22.0% 0.025 285);
+	--color-ink: oklch(22.0% 0.025 285);
 
-  /* Column color palettes — user-selectable column customization */
+	/* Semantic — 100 = bg tint, 500 = solid, 900 = text-on-tint */
+	--color-success-100: oklch(95.0% 0.04 150);
+	--color-success-500: oklch(55.0% 0.14 150);
+	--color-success-900: oklch(38.0% 0.1 150);
+	--color-warning-100: oklch(95.0% 0.04 80);
+	--color-warning-500: oklch(55.0% 0.11 80);
+	--color-warning-900: oklch(38.0% 0.07 80);
+	--color-error-100: oklch(95.0% 0.02 25);
+	--color-error-500: oklch(55.0% 0.14 25);
+	--color-error-900: oklch(38.0% 0.1 25);
+	--color-info-100: oklch(95.0% 0.02 245);
+	--color-info-500: oklch(55.0% 0.13 245);
+	--color-info-900: oklch(38.0% 0.09 245);
 
-  /* Powder Blue */
-  --color-powder-blue-50: oklch(96.12% 0.007 233.64);
-  --color-powder-blue-100: oklch(92.45% 0.014 231.22);
-  --color-powder-blue-200: oklch(84.83% 0.027 230.41);
-  --color-powder-blue-300: oklch(77.08% 0.042 231.19);
-  --color-powder-blue-400: oklch(69.26% 0.057 232);
-  --color-powder-blue-500: oklch(61.40% 0.071 232.63);
-  --color-powder-blue-600: oklch(52.32% 0.060 232.93);
-  --color-powder-blue-700: oklch(42.83% 0.047 232.59);
-  --color-powder-blue-800: oklch(32.79% 0.033 231.95);
-  --color-powder-blue-900: oklch(21.89% 0.020 232.69);
-  --color-powder-blue-950: oklch(18.51% 0.015 230.14);
+	/* Category pastels — 100 column surface, 200 tag bg, 500 dot (white/canvas only), 700 tag text / icon on tint */
+	--color-cat-lavender-100: oklch(95.0% 0.025 290);
+	--color-cat-lavender-200: oklch(90.0% 0.05 290);
+	--color-cat-lavender-500: oklch(68.0% 0.15 290);
+	--color-cat-lavender-700: oklch(45.0% 0.12 290);
+	--color-cat-sky-100: oklch(95.0% 0.025 240);
+	--color-cat-sky-200: oklch(90.0% 0.05 240);
+	--color-cat-sky-500: oklch(66.0% 0.15 240);
+	--color-cat-sky-700: oklch(45.0% 0.1 240);
+	--color-cat-butter-100: oklch(95.0% 0.035 90);
+	--color-cat-butter-200: oklch(90.0% 0.06 90);
+	--color-cat-butter-500: oklch(67.0% 0.13 90);
+	--color-cat-butter-700: oklch(45.0% 0.09 90);
+	--color-cat-mint-100: oklch(95.0% 0.035 165);
+	--color-cat-mint-200: oklch(90.0% 0.06 165);
+	--color-cat-mint-500: oklch(65.0% 0.13 165);
+	--color-cat-mint-700: oklch(45.0% 0.09 165);
+	--color-cat-peach-100: oklch(95.0% 0.025 40);
+	--color-cat-peach-200: oklch(90.0% 0.05 40);
+	--color-cat-peach-500: oklch(68.0% 0.15 40);
+	--color-cat-peach-700: oklch(45.0% 0.12 40);
+	--color-cat-rose-100: oklch(95.0% 0.025 355);
+	--color-cat-rose-200: oklch(90.0% 0.05 355);
+	--color-cat-rose-500: oklch(68.0% 0.15 355);
+	--color-cat-rose-700: oklch(45.0% 0.12 355);
 
-  /* Pale Sky */
-  --color-pale-sky-50: oklch(96.43% 0.010 219.59);
-  --color-pale-sky-100: oklch(93.08% 0.022 218.62);
-  --color-pale-sky-200: oklch(85.97% 0.043 221.15);
-  --color-pale-sky-300: oklch(79.13% 0.064 220.98);
-  --color-pale-sky-400: oklch(72.42% 0.083 221.61);
-  --color-pale-sky-500: oklch(65.94% 0.098 223.20);
-  --color-pale-sky-600: oklch(56.03% 0.083 223.29);
-  --color-pale-sky-700: oklch(45.66% 0.066 223.45);
-  --color-pale-sky-800: oklch(34.67% 0.048 223.84);
-  --color-pale-sky-900: oklch(23.04% 0.027 220.63);
-  --color-pale-sky-950: oklch(19.07% 0.021 224.61);
+	/* Surfaces — gradients are exposed via @utility bg-canvas / bg-hero below */
+	--color-canvas-from: oklch(95% 0.03 50);
+	--color-canvas-to: oklch(94% 0.03 300);
 
-  /* Light Cyan */
-  --color-light-cyan-50: oklch(98.12% 0.027 196.72);
-  --color-light-cyan-100: oklch(96.50% 0.052 196.33);
-  --color-light-cyan-200: oklch(93.80% 0.096 195.64);
-  --color-light-cyan-300: oklch(91.93% 0.129 195.15);
-  --color-light-cyan-400: oklch(90.89% 0.148 194.87);
-  --color-light-cyan-500: oklch(90.54% 0.155 194.77);
-  --color-light-cyan-600: oklch(76.53% 0.131 194.77);
-  --color-light-cyan-700: oklch(61.83% 0.106 194.77);
-  --color-light-cyan-800: oklch(46.20% 0.079 194.77);
-  --color-light-cyan-900: oklch(29.07% 0.050 194.77);
-  --color-light-cyan-950: oklch(23.57% 0.040 194.77);
+	/* Column color palettes — user-selectable column customization */
 
-  /* Frozen Water */
-  --color-frozen-water-50: oklch(97.79% 0.022 186.51);
-  --color-frozen-water-100: oklch(95.46% 0.043 185.68);
-  --color-frozen-water-200: oklch(91.58% 0.084 183.66);
-  --color-frozen-water-300: oklch(88.14% 0.116 182.29);
-  --color-frozen-water-400: oklch(85.58% 0.139 180.58);
-  --color-frozen-water-500: oklch(83.42% 0.151 178.19);
-  --color-frozen-water-600: oklch(70.71% 0.128 178.28);
-  --color-frozen-water-700: oklch(57.11% 0.102 178.30);
-  --color-frozen-water-800: oklch(42.96% 0.076 178.49);
-  --color-frozen-water-900: oklch(27.19% 0.045 180.75);
-  --color-frozen-water-950: oklch(22.03% 0.036 182.41);
+	/* Powder Blue */
+	--color-powder-blue-50: oklch(96.12% 0.007 233.64);
+	--color-powder-blue-100: oklch(92.45% 0.014 231.22);
+	--color-powder-blue-200: oklch(84.83% 0.027 230.41);
+	--color-powder-blue-300: oklch(77.08% 0.042 231.19);
+	--color-powder-blue-400: oklch(69.26% 0.057 232);
+	--color-powder-blue-500: oklch(61.40% 0.071 232.63);
+	--color-powder-blue-600: oklch(52.32% 0.06 232.93);
+	--color-powder-blue-700: oklch(42.83% 0.047 232.59);
+	--color-powder-blue-800: oklch(32.79% 0.033 231.95);
+	--color-powder-blue-900: oklch(21.89% 0.02 232.69);
+	--color-powder-blue-950: oklch(18.51% 0.015 230.14);
 
-  /* Turquoise */
-  --color-turquoise-50: oklch(97.03% 0.016 172.65);
-  --color-turquoise-100: oklch(94.17% 0.031 171.36);
-  --color-turquoise-200: oklch(88.51% 0.062 170.14);
-  --color-turquoise-300: oklch(83.08% 0.091 168.61);
-  --color-turquoise-400: oklch(77.96% 0.116 166.64);
-  --color-turquoise-500: oklch(73.25% 0.136 164.48);
-  --color-turquoise-600: oklch(62.14% 0.115 164.21);
-  --color-turquoise-700: oklch(50.53% 0.092 164.51);
-  --color-turquoise-800: oklch(38.22% 0.067 165.05);
-  --color-turquoise-900: oklch(24.81% 0.038 166.32);
-  --color-turquoise-950: oklch(20.33% 0.029 167.24);
+	/* Pale Sky */
+	--color-pale-sky-50: oklch(96.43% 0.01 219.59);
+	--color-pale-sky-100: oklch(93.08% 0.022 218.62);
+	--color-pale-sky-200: oklch(85.97% 0.043 221.15);
+	--color-pale-sky-300: oklch(79.13% 0.064 220.98);
+	--color-pale-sky-400: oklch(72.42% 0.083 221.61);
+	--color-pale-sky-500: oklch(65.94% 0.098 223.2);
+	--color-pale-sky-600: oklch(56.03% 0.083 223.29);
+	--color-pale-sky-700: oklch(45.66% 0.066 223.45);
+	--color-pale-sky-800: oklch(34.67% 0.048 223.84);
+	--color-pale-sky-900: oklch(23.04% 0.027 220.63);
+	--color-pale-sky-950: oklch(19.07% 0.021 224.61);
 
-  /* Toast slide-up */
-  --animate-toast-in: toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	/* Light Cyan */
+	--color-light-cyan-50: oklch(98.12% 0.027 196.72);
+	--color-light-cyan-100: oklch(96.50% 0.052 196.33);
+	--color-light-cyan-200: oklch(93.80% 0.096 195.64);
+	--color-light-cyan-300: oklch(91.93% 0.129 195.15);
+	--color-light-cyan-400: oklch(90.89% 0.148 194.87);
+	--color-light-cyan-500: oklch(90.54% 0.155 194.77);
+	--color-light-cyan-600: oklch(76.53% 0.131 194.77);
+	--color-light-cyan-700: oklch(61.83% 0.106 194.77);
+	--color-light-cyan-800: oklch(46.20% 0.079 194.77);
+	--color-light-cyan-900: oklch(29.07% 0.05 194.77);
+	--color-light-cyan-950: oklch(23.57% 0.04 194.77);
 
-  @keyframes toast-in {
-    from {
-      opacity: 0;
-      transform: translateX(-50%) translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-  }
+	/* Frozen Water */
+	--color-frozen-water-50: oklch(97.79% 0.022 186.51);
+	--color-frozen-water-100: oklch(95.46% 0.043 185.68);
+	--color-frozen-water-200: oklch(91.58% 0.084 183.66);
+	--color-frozen-water-300: oklch(88.14% 0.116 182.29);
+	--color-frozen-water-400: oklch(85.58% 0.139 180.58);
+	--color-frozen-water-500: oklch(83.42% 0.151 178.19);
+	--color-frozen-water-600: oklch(70.71% 0.128 178.28);
+	--color-frozen-water-700: oklch(57.11% 0.102 178.3);
+	--color-frozen-water-800: oklch(42.96% 0.076 178.49);
+	--color-frozen-water-900: oklch(27.19% 0.045 180.75);
+	--color-frozen-water-950: oklch(22.03% 0.036 182.41);
 
-  /* Context panel slide-in (calm, brief — per brand emotional goal) */
-  --animate-backdrop-in: backdrop-in 200ms ease-out;
-  --animate-panel-in: panel-in 200ms ease-out;
-  --animate-sheet-in: sheet-in 200ms ease-out;
+	/* Turquoise */
+	--color-turquoise-50: oklch(97.03% 0.016 172.65);
+	--color-turquoise-100: oklch(94.17% 0.031 171.36);
+	--color-turquoise-200: oklch(88.51% 0.062 170.14);
+	--color-turquoise-300: oklch(83.08% 0.091 168.61);
+	--color-turquoise-400: oklch(77.96% 0.116 166.64);
+	--color-turquoise-500: oklch(73.25% 0.136 164.48);
+	--color-turquoise-600: oklch(62.14% 0.115 164.21);
+	--color-turquoise-700: oklch(50.53% 0.092 164.51);
+	--color-turquoise-800: oklch(38.22% 0.067 165.05);
+	--color-turquoise-900: oklch(24.81% 0.038 166.32);
+	--color-turquoise-950: oklch(20.33% 0.029 167.24);
 
-  @keyframes backdrop-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
+	/* Toast slide-up */
+	--animate-toast-in: toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 
-  @keyframes panel-in {
-    from {
-      transform: translateX(100%);
-    }
-    to {
-      transform: translateX(0);
-    }
-  }
+	@keyframes toast-in {
+		from {
+			opacity: 0;
+			transform: translateX(-50%) translateY(8px);
+		}
+		to {
+			opacity: 1;
+			transform: translateX(-50%) translateY(0);
+		}
+	}
 
-  @keyframes sheet-in {
-    from {
-      transform: translateY(100%);
-    }
-    to {
-      transform: translateY(0);
-    }
-  }
+	/* Context panel slide-in (calm, brief — per brand emotional goal) */
+	--animate-backdrop-in: backdrop-in 200ms ease-out;
+	--animate-panel-in: panel-in 200ms ease-out;
+	--animate-sheet-in: sheet-in 200ms ease-out;
 
-  /* Board fade-in animation */
-  --animate-fade-in: fade-in 300ms ease-in-out;
+	@keyframes backdrop-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
 
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
+	@keyframes panel-in {
+		from {
+			transform: translateX(100%);
+		}
+		to {
+			transform: translateX(0);
+		}
+	}
 
-  /* Column reveal — calm staggered rise on board load */
-  --animate-rise-in: rise-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	@keyframes sheet-in {
+		from {
+			transform: translateY(100%);
+		}
+		to {
+			transform: translateY(0);
+		}
+	}
 
-  @keyframes rise-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
+	/* Board fade-in animation */
+	--animate-fade-in: fade-in 300ms ease-in-out;
 
-  /* Command popover — grows from its anchor (transform-origin is set inline
+	@keyframes fade-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
+	/* Column reveal — calm staggered rise on board load */
+	--animate-rise-in: rise-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+	@keyframes rise-in {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	/* Command popover — grows from its anchor (transform-origin is set inline
      from the caret position) rather than fading in place. Critically damped:
      no overshoot, because nothing was thrown. */
-  --animate-popover-in: popover-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	--animate-popover-in: popover-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
 
-  @keyframes popover-in {
-    from {
-      opacity: 0;
-      transform: scale(0.96) translateY(-4px);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1) translateY(0);
-    }
-  }
+	@keyframes popover-in {
+		from {
+			opacity: 0;
+			transform: scale(0.96) translateY(-4px);
+		}
+		to {
+			opacity: 1;
+			transform: scale(1) translateY(0);
+		}
+	}
 
-  /* Metadata chip — settles into the tray when a field is picked. */
-  --animate-chip-in: chip-in 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	/* Metadata chip — settles into the tray when a field is picked. */
+	--animate-chip-in: chip-in 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
 
-  @keyframes chip-in {
-    from {
-      opacity: 0;
-      transform: scale(0.92);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
+	@keyframes chip-in {
+		from {
+			opacity: 0;
+			transform: scale(0.92);
+		}
+		to {
+			opacity: 1;
+			transform: scale(1);
+		}
+	}
+}
+
+/* Brand surfaces — see creative-brief.md "Surfaces" */
+@utility bg-canvas {
+	background-image: linear-gradient(
+		135deg,
+		oklch(95% 0.03 50) 0%,
+		oklch(94% 0.03 300) 100%
+	);
+}
+
+@utility bg-hero {
+	background-image: linear-gradient(
+		135deg,
+		oklch(55.0% 0.171 290) 0%,
+		oklch(46.0% 0.153 290) 100%
+	);
 }
 
 body {
