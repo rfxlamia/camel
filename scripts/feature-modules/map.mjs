@@ -50,4 +50,67 @@ export const LINE_BUDGET_WAIVERS = new Map([
 	// merges, #226's 2-line hasPassword addition would otherwise trip
 	// 300-on-touch on a file it only extends by 2 lines.
 	["client/src/types.ts", "oversized legacy type barrel — split in #232"],
+	// Brand Phase 0 (#234) touched these oversized files with class-string-only
+	// edits (token, CTA and atom remaps). Remove each entry when the file is
+	// split during its Phase 1 redesign (#235).
+	[
+		"client/src/features/agent/AgentChatPanel.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/features/board/BoardCardTaxonomyFields.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/features/board/CalendarView.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/features/settings/ManageMembersSection.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/layout/sidebar/WorkspaceSwitcher.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/pages/AuthPage.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/pages/DashboardPage.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/pages/HistoryPage.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/pages/InboxPage.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/pages/LandingPage.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/pages/TrackerDetailPage.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/pages/TrackerPage.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/pages/TrackerProjectPage.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/shared/TaskTitleEditor.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
+	[
+		"client/src/shared/TrackerPropertyPicker.tsx",
+		"class-only brand atom remap (#234); split in #235",
+	],
 ]);
