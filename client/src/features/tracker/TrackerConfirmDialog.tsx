@@ -71,7 +71,7 @@ export default function TrackerConfirmDialog({
 				ref={panelRef}
 				className="w-full max-w-sm rounded-lg bg-white p-4 shadow-lg"
 			>
-				<p className="font-medium text-error-700">{title}</p>
+				<p className="font-medium text-error-900">{title}</p>
 				<p className="mt-1 text-neutral-600 text-sm">{description}</p>
 				<div className="mt-4 flex gap-2">
 					<button
@@ -85,7 +85,7 @@ export default function TrackerConfirmDialog({
 					<button
 						type="button"
 						onClick={() => void onConfirm()}
-						className="flex-1 rounded-md bg-error-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-error-600"
+						className="flex-1 rounded-md bg-error-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-error-900"
 					>
 						{confirmLabel}
 					</button>

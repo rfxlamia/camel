@@ -66,6 +66,6 @@ describe("FloatingChatButton", () => {
 		render(<FloatingChatButton />);
 		const button = screen.getByRole("button", { name: /report issue/i });
 		expect(button).toBeTruthy();
-		expect(button.className).toMatch(/bg-primary-600/);
+		expect(button.className).toMatch(/bg-ink/);
 	});
 });

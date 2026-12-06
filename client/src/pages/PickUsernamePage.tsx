@@ -7,7 +7,7 @@ interface Props {
 }
 
 const inputClass =
-	"mt-1 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-900 placeholder:text-neutral-500 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.15)] focus:outline-none";
+	"mt-1 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-900 placeholder:text-neutral-500 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)] focus:outline-none";
 
 export default function PickUsernamePage({ onComplete }: Props) {
 	const [username, setUsername] = useState("");
@@ -86,7 +86,7 @@ export default function PickUsernamePage({ onComplete }: Props) {
 					<button
 						type="submit"
 						disabled={busy}
-						className="mt-5 w-full rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+						className="mt-5 w-full rounded-md bg-ink px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
 					>
 						{busy ? "Setting..." : "Continue"}
 					</button>

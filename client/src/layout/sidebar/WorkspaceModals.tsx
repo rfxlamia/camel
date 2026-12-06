@@ -60,7 +60,7 @@ function BlockingInviteModal({ invite }: { invite: WorkspaceInvite }) {
 						type="button"
 						disabled={busy}
 						onClick={() => void run(() => acceptWorkspaceInvite(invite))}
-						className="flex-1 rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+						className="flex-1 rounded-md bg-ink px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
 					>
 						Accept
 					</button>
@@ -208,7 +208,7 @@ function CreateWorkspaceModal() {
 					<button
 						type="submit"
 						disabled={busy || !name.trim()}
-						className="rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+						className="rounded-md bg-ink px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
 					>
 						Create
 					</button>

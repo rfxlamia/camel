@@ -30,7 +30,7 @@ export default function MyWorkHeader({
 					onClick={onNewTask}
 					disabled={newTaskDisabled}
 					aria-describedby={newTaskDisabled ? NEW_TASK_HINT_ID : undefined}
-					className={`inline-flex h-9 items-center gap-1.5 rounded-md bg-primary-600 px-3 font-medium text-sm text-white shadow-[0_1px_2px_rgba(0,0,0,0.1)] transition-[background-color,transform] motion-safe:active:scale-[0.97] motion-reduce:transition-none hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-500 disabled:shadow-none ${FOCUS_RING}`}
+					className={`inline-flex h-9 items-center gap-1.5 rounded-md bg-ink px-3 font-medium text-sm text-white shadow-[0_1px_2px_rgba(0,0,0,0.1)] transition-[background-color,transform] motion-safe:active:scale-[0.97] motion-reduce:transition-none hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none ${FOCUS_RING}`}
 				>
 					<Plus size={14} aria-hidden />
 					New task

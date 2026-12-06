@@ -89,7 +89,7 @@ export default function TrackerProjectHeader({
 								<button
 									type="submit"
 									disabled={!nameDraft.trim()}
-									className="rounded-md bg-primary-600 px-3 py-1.5 font-medium text-sm text-white hover:bg-primary-700 disabled:opacity-60"
+									className="rounded-md bg-ink px-3 py-1.5 font-medium text-sm text-white hover:bg-neutral-900 disabled:opacity-60"
 								>
 									Save
 								</button>
@@ -134,7 +134,7 @@ export default function TrackerProjectHeader({
 											onMenuOpenChange(false);
 											onOpenDelete();
 										}}
-										className="w-full px-3 py-1.5 text-left text-error-700 text-sm hover:bg-neutral-100"
+										className="w-full px-3 py-1.5 text-left text-error-900 text-sm hover:bg-neutral-100"
 									>
 										Delete project
 									</button>

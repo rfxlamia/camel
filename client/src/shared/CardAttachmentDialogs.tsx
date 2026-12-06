@@ -92,7 +92,7 @@ export function CardAttachmentDeleteDialog({
 						type="button"
 						onClick={onConfirm}
 						disabled={deleting}
-						className="rounded-md bg-error-500 px-3 py-1.5 font-medium text-sm text-white hover:bg-error-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-50"
+						className="rounded-md bg-error-500 px-3 py-1.5 font-medium text-sm text-white hover:bg-error-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-50"
 					>
 						Delete
 					</button>

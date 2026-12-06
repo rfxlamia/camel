@@ -87,7 +87,7 @@ export default function MemberRow({
 				<button
 					type="button"
 					onClick={() => onRemove(member)}
-					className="shrink-0 rounded-md border border-error-500 px-2.5 py-1 text-xs font-medium text-error-700 hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
+					className="shrink-0 rounded-md border border-error-500 px-2.5 py-1 text-xs font-medium text-error-900 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
 				>
 					Remove
 				</button>

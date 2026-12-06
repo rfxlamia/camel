@@ -42,12 +42,12 @@ export function AddColumn({
 					if (e.key === "Escape") setOpen(false);
 				}}
 				placeholder="Column title"
-				className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-500 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.15)] focus:outline-none"
+				className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-500 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)] focus:outline-none"
 			/>
 			<div className="flex gap-2">
 				<button
 					onClick={() => void submit()}
-					className="rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Add column
 				</button>

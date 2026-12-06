@@ -10,10 +10,7 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
-import {
-	computePopoverPosition,
-	POPOVER_WIDTH,
-} from "./popoverPlacement";
+import { computePopoverPosition, POPOVER_WIDTH } from "./popoverPlacement";
 
 export interface PickerOption {
 	id: string;
@@ -306,18 +303,18 @@ export function TrackerPropertyPicker({
 									chosen
 										? "border-neutral-200 bg-white hover:bg-neutral-50"
 										: "border-neutral-200 bg-white hover:bg-neutral-50"
-								} ${open ? "border-primary-600 shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.12)]" : ""}`
+								} ${open ? "border-primary-600 shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.12)]" : ""}`
 							: isRow
 								? `inline-flex w-full min-w-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
 										chosen
 											? "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
 											: "text-neutral-500 hover:bg-neutral-100"
-									} ${open ? "shadow-[0_0_0_2px_oklch(55%_0.076_250_/_0.35)]" : ""}`
+									} ${open ? "shadow-[0_0_0_2px_oklch(55%_0.171_290_/_0.35)]" : ""}`
 								: `inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
 										chosen
 											? "border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50"
 											: "border-neutral-200 bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
-									} ${open ? "border-primary-600 shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.12)]" : ""}`
+									} ${open ? "border-primary-600 shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.12)]" : ""}`
 				}
 			>
 				{icon}

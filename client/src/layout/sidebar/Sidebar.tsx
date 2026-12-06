@@ -42,12 +42,12 @@ export default function Sidebar({
 
 	return (
 		<aside
-			className={`hidden min-h-0 shrink-0 flex-col border-r border-neutral-200 bg-white transition-[width] duration-200 md:flex ${
+			className={`hidden min-h-0 shrink-0 flex-col transition-[width] duration-200 md:flex ${
 				collapsed ? "w-14" : "w-14 lg:w-56"
 			}`}
 		>
 			{/* Header */}
-			<div className="flex h-14 items-center gap-2 border-b border-neutral-200 px-3">
+			<div className="flex h-14 items-center gap-2 px-3">
 				<img
 					src={settings.logoPath}
 					alt={settings.boardName}
@@ -60,7 +60,7 @@ export default function Sidebar({
 
 			{/* Mode switcher — only visible when expanded */}
 			{!collapsed && (
-				<div className="hidden border-b border-neutral-200 px-2 py-2 lg:block">
+				<div className="hidden px-2 py-2 lg:block">
 					<ModeSwitcher mode={mode} onSwitch={onModeChange} />
 				</div>
 			)}
@@ -93,7 +93,7 @@ export default function Sidebar({
 			</nav>
 
 			{/* Footer */}
-			<div className="shrink-0 border-t border-neutral-200 p-2 space-y-1">
+			<div className="shrink-0 p-2 space-y-1">
 				{/* Workspace switcher */}
 				<WorkspaceSwitcher
 					collapsed={collapsed}
@@ -117,7 +117,7 @@ export default function Sidebar({
 						onClick={() => setShowSignOutPopover((prev) => !prev)}
 						title="Sign out"
 						aria-label="Sign out"
-						className="flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-sm text-neutral-700 hover:bg-neutral-200 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-sm text-neutral-700 hover:bg-neutral-900/5 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						<LogOut size={18} className="shrink-0" aria-hidden />
 						<span className={labelClass}>Sign out</span>
@@ -135,7 +135,7 @@ export default function Sidebar({
 					onClick={onToggle}
 					title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
 					aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-					className="hidden lg:flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-sm text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="hidden lg:flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-sm text-neutral-600 hover:bg-neutral-900/5 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					{collapsed ? (
 						<PanelLeftOpen size={18} className="shrink-0" aria-hidden />

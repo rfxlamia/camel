@@ -23,7 +23,7 @@ interface Props {
 const fieldBase =
 	"w-full rounded-md border bg-white py-2.5 pl-10 pr-3 text-base text-neutral-900 placeholder:text-neutral-500 focus:outline-none transition-shadow";
 const fieldOk =
-	"border-neutral-300 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.15)]";
+	"border-neutral-300 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)]";
 const fieldErr =
 	"border-error-500 focus:shadow-[0_0_0_3px_oklch(55%_0.1_25_/_0.15)]";
 
@@ -313,7 +313,7 @@ export default function AuthPage({
 						<button
 							type="submit"
 							disabled={busy}
-							className="group flex w-full items-center justify-center gap-2 rounded-md bg-primary-600 px-3 py-2.5 text-base font-medium text-white shadow-sm transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+							className="group flex w-full items-center justify-center gap-2 rounded-md bg-ink px-3 py-2.5 text-base font-medium text-white shadow-sm transition-colors hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
 						>
 							{busy ? "One moment…" : isLogin ? "Sign in" : "Create account"}
 							{!busy && (

@@ -2,16 +2,24 @@ import { Folder, Plus, Signpost, Tag } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
 import {
-	NO_PRIORITY,
-	resolveToggle,
-	sortStatusesByPosition,
-} from "../../shared/trackerUtils";
-import type { TrackerPhase, TrackerProject, TrackerVocabulary } from "../../types";
-import { LabelDot, PriorityGlyph, priorityBars } from "../../shared/TrackerGlyphs";
+	LabelDot,
+	PriorityGlyph,
+	priorityBars,
+} from "../../shared/TrackerGlyphs";
 import {
 	type PickerOption,
 	TrackerPropertyPicker,
 } from "../../shared/TrackerPropertyPicker";
+import {
+	NO_PRIORITY,
+	resolveToggle,
+	sortStatusesByPosition,
+} from "../../shared/trackerUtils";
+import type {
+	TrackerPhase,
+	TrackerProject,
+	TrackerVocabulary,
+} from "../../types";
 
 type PickerName = "priority" | "labels" | "project" | "phase";
 type LoadState = "loading" | "ready" | "error";
@@ -272,7 +280,7 @@ export default function BoardCardTaxonomyFields({
 					<span className="text-sm font-medium text-neutral-700">Due date</span>
 					<input
 						type="date"
-						className="rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm text-neutral-900 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.15)] focus:outline-none"
+						className="rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm text-neutral-900 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)] focus:outline-none"
 						value={dueDate ?? ""}
 						onChange={(e) =>
 							onDueDateChange(e.target.value === "" ? null : e.target.value)

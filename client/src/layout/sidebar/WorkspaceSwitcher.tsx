@@ -84,7 +84,7 @@ export function WorkspaceSwitchConfirmation({
 						confirmPendingSwitch();
 						onConfirm?.();
 					}}
-					className="flex-1 rounded-md bg-primary-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="flex-1 rounded-md bg-ink px-2.5 py-1.5 text-xs font-medium text-white hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Switch
 				</button>
@@ -193,7 +193,7 @@ export function WorkspaceSwitcher({
 				onClick={() => setOpen((prev) => !prev)}
 				aria-expanded={open}
 				aria-haspopup="listbox"
-				className="flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+				className="flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-neutral-900/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 			>
 				<WorkspaceAvatar
 					workspace={activeWorkspace}
@@ -206,7 +206,7 @@ export function WorkspaceSwitcher({
 				</span>
 				<ChevronDown
 					size={16}
-					className={`shrink-0 text-neutral-500 transition-transform ${open ? "rotate-180" : ""} ${collapsed ? "hidden" : ""}`}
+					className={`shrink-0 text-neutral-600 transition-transform ${open ? "rotate-180" : ""} ${collapsed ? "hidden" : ""}`}
 					aria-hidden
 				/>
 			</button>
@@ -285,7 +285,7 @@ export function WorkspaceSwitcher({
 											type="button"
 											disabled={busy}
 											onClick={() => void handleAcceptInvite(invite)}
-											className="flex-1 rounded-md bg-primary-600 px-2 py-1 text-xs font-medium text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+											className="flex-1 rounded-md bg-ink px-2 py-1 text-xs font-medium text-white hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 										>
 											{busy ? "…" : "Accept"}
 										</button>

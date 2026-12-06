@@ -252,12 +252,12 @@ export default function HistoryPage() {
 	if (error) {
 		return (
 			<div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
-				<p className="text-sm text-error-600">
+				<p className="text-sm text-error-500">
 					Couldn&apos;t load boards. Check your connection and try again.
 				</p>
 				<button
 					onClick={() => window.location.reload()}
-					className="rounded-md bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Retry
 				</button>
@@ -282,7 +282,7 @@ export default function HistoryPage() {
 					</p>
 					<Link
 						to="/agent"
-						className="mt-5 inline-flex items-center gap-1.5 rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="mt-5 inline-flex items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						<Sparkles size={15} aria-hidden />
 						Create your first board
@@ -307,7 +307,7 @@ export default function HistoryPage() {
 				</div>
 				<Link
 					to="/agent"
-					className="hidden shrink-0 items-center gap-1.5 rounded-md bg-primary-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:inline-flex"
+					className="hidden shrink-0 items-center gap-1.5 rounded-md bg-ink px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:inline-flex"
 				>
 					<Sparkles size={15} aria-hidden />
 					New board

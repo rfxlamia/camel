@@ -15,7 +15,7 @@ export type FocusTimerProps = {
 const buttonBase =
 	"inline-flex items-center justify-center rounded-md px-5 py-2.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed";
 
-const primaryButtonClass = `${buttonBase} bg-primary-600 text-white shadow-sm hover:bg-primary-700 hover:shadow disabled:bg-neutral-200 disabled:text-neutral-400 disabled:shadow-none`;
+const primaryButtonClass = `${buttonBase} bg-ink text-white shadow-sm hover:bg-neutral-900 hover:shadow disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none`;
 
 const secondaryButtonClass = `${buttonBase} border border-neutral-300 bg-neutral-100 text-primary-700 hover:bg-neutral-200 disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400`;
 

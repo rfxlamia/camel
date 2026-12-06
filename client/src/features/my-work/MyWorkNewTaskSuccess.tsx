@@ -31,7 +31,7 @@ export function MyWorkNewTaskSuccess({
 			<div role="status" className="flex items-start gap-3">
 				<CircleCheck
 					size={18}
-					className="mt-0.5 shrink-0 text-success-700"
+					className="mt-0.5 shrink-0 text-success-900"
 					aria-hidden
 				/>
 				<div className="min-w-0">
@@ -68,7 +68,7 @@ export function MyWorkNewTaskSuccess({
 					type="button"
 					ref={openRef}
 					onClick={onOpen}
-					className={`rounded-md bg-primary-600 px-3 py-1.5 font-medium text-sm text-white shadow-[0_1px_2px_rgba(0,0,0,0.1)] transition-colors hover:bg-primary-700 ${FOCUS_RING}`}
+					className={`rounded-md bg-ink px-3 py-1.5 font-medium text-sm text-white shadow-[0_1px_2px_rgba(0,0,0,0.1)] transition-colors hover:bg-neutral-900 ${FOCUS_RING}`}
 				>
 					Open in {destination}
 				</button>

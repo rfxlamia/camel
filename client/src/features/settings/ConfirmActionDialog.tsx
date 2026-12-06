@@ -162,8 +162,8 @@ export default function ConfirmActionDialog({
 						aria-label={confirmAriaLabel}
 						className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 ${
 							tone === "error"
-								? "bg-error-500 hover:bg-error-600"
-								: "bg-primary-600 hover:bg-primary-700"
+								? "bg-error-500 hover:bg-error-900"
+								: "bg-ink hover:bg-neutral-900"
 						}`}
 					>
 						{busy ? busyLabel : confirmLabel}

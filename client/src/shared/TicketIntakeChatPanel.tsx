@@ -80,7 +80,7 @@ export function ChatPanel({ onClose, chat: chatOverride }: ChatPanelProps) {
 			</div>
 			<div className="border-t border-neutral-200 p-4">
 				{sendError && (
-					<p className="mb-2 text-sm text-error-700">{sendError}</p>
+					<p className="mb-2 text-sm text-error-900">{sendError}</p>
 				)}
 				{chatSendBlocked && !sendError && (
 					<p className="mb-2 text-sm text-neutral-600">
@@ -116,7 +116,7 @@ export function ChatPanel({ onClose, chat: chatOverride }: ChatPanelProps) {
 						type="button"
 						onClick={() => void handleSend()}
 						disabled={sendDisabled}
-						className="rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.1)] hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="rounded-md bg-ink px-3 py-2 text-sm font-medium text-white shadow-[0_1px_2px_rgba(0,0,0,0.1)] hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						Send
 					</button>

@@ -194,18 +194,18 @@ export function WorkspaceIdentitySection() {
 						type="button"
 						onClick={handleSaveWorkspaceName}
 						disabled={!canSaveWorkspaceName}
-						className="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+						className="rounded-md bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
 					>
 						{isSavingWorkspaceName ? "Saving..." : "Save"}
 					</button>
 				</div>
 				{workspaceNameError && (
-					<p className="mt-1 text-sm text-error-600">{workspaceNameError}</p>
+					<p className="mt-1 text-sm text-error-500">{workspaceNameError}</p>
 				)}
 				{!workspaceNameVal.valid &&
 					!workspaceNameError &&
 					workspaceNameInput.trim() !== "" && (
-						<p className="mt-1 text-sm text-error-600">
+						<p className="mt-1 text-sm text-error-500">
 							{workspaceNameVal.error}
 						</p>
 					)}
@@ -241,16 +241,16 @@ export function WorkspaceIdentitySection() {
 					<button
 						onClick={handleSaveName}
 						disabled={!canSaveName}
-						className="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+						className="rounded-md bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
 					>
 						{isSaving ? "Saving..." : "Save"}
 					</button>
 				</div>
 				{nameError && (
-					<p className="mt-1 text-sm text-error-600">{nameError}</p>
+					<p className="mt-1 text-sm text-error-500">{nameError}</p>
 				)}
 				{!nameVal.valid && !nameError && boardNameInput.trim() !== "" && (
-					<p className="mt-1 text-sm text-error-600">{nameVal.error}</p>
+					<p className="mt-1 text-sm text-error-500">{nameVal.error}</p>
 				)}
 				<p className="mt-1 text-xs text-neutral-500">
 					1–15 characters. Saved changes appear in the sidebar and browser tab.

@@ -17,8 +17,8 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 
 // Logged-out marketing page, mounted at "/" by the unauthenticated router in
-// App.tsx. Calm-Linear aesthetic per docs/pocket/rule/creative-brief.md:
-// Work Sans, primary navy + warm accent, muted chroma, tokens only.
+// App.tsx. Playful + Calm aesthetic per docs/pocket/rule/creative-brief.md:
+// Plus Jakarta Sans, ink CTAs, violet primary + peach accent, tokens only.
 
 const FEATURES = [
 	{
@@ -97,7 +97,7 @@ function MiniCard({
 		tone === "primary"
 			? "bg-primary-300"
 			: tone === "success"
-				? "bg-success-200"
+				? "bg-success-100"
 				: "bg-neutral-200";
 	return (
 		<div className="rounded-sm border border-neutral-200 bg-white px-1.5 py-1 shadow-[0_1px_2px_oklch(28%_0.044_250_/_0.06)]">
@@ -155,7 +155,7 @@ function FeaturePreview({ kind }: { kind: (typeof FEATURES)[number]["key"] }) {
 						{/* Rejected drop — dashed ghost with a clean 409. */}
 						<div className="flex items-center justify-between rounded-sm border border-dashed border-error-500/70 bg-error-100 px-1.5 py-1">
 							<div className="h-1 w-2/5 rounded-full bg-error-500/40" />
-							<span className="text-[9px] font-bold tabular-nums text-error-700">
+							<span className="text-[9px] font-bold tabular-nums text-error-900">
 								409
 							</span>
 						</div>
@@ -312,7 +312,7 @@ export default function LandingPage() {
 						<button
 							type="button"
 							onClick={() => navigate("/signup")}
-							className="rounded-md bg-primary-600 px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="rounded-md bg-ink px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							Get started
 						</button>
@@ -337,10 +337,9 @@ export default function LandingPage() {
 							style={{ transitionDelay: "160ms" }}
 						>
 							Camel is a kanban board for small and growing teams —
-							work-in-progress limits
-							that keep everyone focused, live delivery metrics, real-time
-							collaboration, and built-in AI that work on repetitive tasks, so
-							you don&apos;t have to.
+							work-in-progress limits that keep everyone focused, live delivery
+							metrics, real-time collaboration, and built-in AI that work on
+							repetitive tasks, so you don&apos;t have to.
 						</p>
 						<div
 							className="reveal mt-8 flex flex-wrap items-center gap-3"
@@ -349,7 +348,7 @@ export default function LandingPage() {
 							<button
 								type="button"
 								onClick={() => navigate("/signup")}
-								className="group inline-flex items-center gap-2 rounded-md bg-primary-600 px-5 py-2.5 text-base font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className="group inline-flex items-center gap-2 rounded-md bg-ink px-5 py-2.5 text-base font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							>
 								Create your board
 								<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -614,7 +613,7 @@ export default function LandingPage() {
 						<button
 							type="button"
 							onClick={() => navigate("/signup")}
-							className="group inline-flex items-center gap-2 rounded-md bg-primary-600 px-6 py-3 text-base font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="group inline-flex items-center gap-2 rounded-md bg-ink px-6 py-3 text-base font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							Get started — it&apos;s free
 							<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -636,7 +635,9 @@ export default function LandingPage() {
 					<div className="flex items-center gap-2">
 						<img src="/logo.png" alt="" className="h-5 w-5" />
 						<span className="font-semibold text-neutral-700">Camel Kanban</span>
-						<span className="text-neutral-400">· for small and growing teams</span>
+						<span className="text-neutral-400">
+							· for small and growing teams
+						</span>
 					</div>
 					<p>Visualize · limit WIP · manage flow · improve.</p>
 				</div>

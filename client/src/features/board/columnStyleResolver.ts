@@ -10,7 +10,7 @@ export type ColumnAppearance =
 			style: { borderColor: string; backgroundColor: string };
 	  };
 
-const WIP_CLASSES = "border-error-300 bg-error-100/40";
+const WIP_CLASSES = "border-error-500/40 bg-error-100/40";
 const DEFAULT_CLASSES = "border-neutral-200 bg-neutral-100";
 
 function isLegacyColumnColor(color: string): color is ColumnColor {

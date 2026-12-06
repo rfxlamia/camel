@@ -12,7 +12,7 @@ export default function CalendarConflictNotice({
 
 	return (
 		<span
-			className="ml-1 text-[10px] font-medium text-warning-700"
+			className="ml-1 text-[10px] font-medium text-warning-900"
 			data-testid="calendar-conflict-notice"
 		>
 			Updated elsewhere

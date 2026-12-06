@@ -41,15 +41,15 @@ describe("resolveColumnAppearance", () => {
 	it("returns WIP error classes when over limit, overriding any color", () => {
 		expect(resolveColumnAppearance("powder-blue", true)).toEqual({
 			kind: "wip",
-			className: "border-error-300 bg-error-100/40",
+			className: "border-error-500/40 bg-error-100/40",
 		});
 		expect(resolveColumnAppearance(OKLCH_BORDER, true)).toEqual({
 			kind: "wip",
-			className: "border-error-300 bg-error-100/40",
+			className: "border-error-500/40 bg-error-100/40",
 		});
 		expect(resolveColumnAppearance(null, true)).toEqual({
 			kind: "wip",
-			className: "border-error-300 bg-error-100/40",
+			className: "border-error-500/40 bg-error-100/40",
 		});
 	});
 });

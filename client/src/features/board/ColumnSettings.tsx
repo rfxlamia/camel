@@ -114,7 +114,7 @@ export default function ColumnSettings({
 	};
 
 	const inputClass =
-		"w-full rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-sm text-neutral-900 placeholder:text-neutral-500 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.15)] focus:outline-none";
+		"w-full rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-sm text-neutral-900 placeholder:text-neutral-500 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)] focus:outline-none";
 
 	return (
 		<div className="mt-2 space-y-2 rounded-lg border border-neutral-200 bg-white p-3 shadow-sm">
@@ -203,7 +203,7 @@ export default function ColumnSettings({
 					type="checkbox"
 					checked={isDone}
 					onChange={(e) => setIsDone(e.target.checked)}
-					className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+					className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-600"
 				/>
 				<span className="text-xs font-medium text-neutral-700">
 					Mark as Done column
@@ -222,7 +222,7 @@ export default function ColumnSettings({
 					type="checkbox"
 					checked={isSignable}
 					onChange={(e) => setIsSignable(e.target.checked)}
-					className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+					className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-600"
 				/>
 				<span className="text-xs font-medium text-neutral-700">
 					Mark as Signable Column
@@ -237,7 +237,7 @@ export default function ColumnSettings({
 						Auto-assign to
 					</span>
 					{membersError ? (
-						<p className="text-xs text-error-600">
+						<p className="text-xs text-error-500">
 							Failed to load members. Save and reopen to retry.
 						</p>
 					) : (
@@ -263,7 +263,7 @@ export default function ColumnSettings({
 			<div className="flex gap-2">
 				<button
 					onClick={save}
-					className="rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Save
 				</button>
@@ -279,7 +279,7 @@ export default function ColumnSettings({
 				<button
 					type="button"
 					onClick={() => setConfirmDelete(true)}
-					className="inline-flex items-center gap-1.5 rounded-md border border-error-500 px-2.5 py-1 text-xs font-medium text-error-700 hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
+					className="inline-flex items-center gap-1.5 rounded-md border border-error-500 px-2.5 py-1 text-xs font-medium text-error-900 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
 				>
 					<Trash2 size={13} aria-hidden />
 					Delete column

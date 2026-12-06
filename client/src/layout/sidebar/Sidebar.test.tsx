@@ -63,8 +63,19 @@ describe("sidebar scroll boundaries", () => {
 		);
 		const footer = screen
 			.getByRole("button", { name: "Sign out" })
-			.closest(".border-t");
-		expect(footer?.className).toContain("shrink-0");
+			.closest(".shrink-0");
+		expect(footer).toBeTruthy();
+	});
+
+	it("lets the canvas frame show through the desktop sidebar", () => {
+		const { container } = renderSidebar();
+		const sidebar = container.querySelector("aside");
+
+		expect(sidebar?.className).not.toMatch(/\bbg-white\b/);
+		expect(sidebar?.className).not.toMatch(/\bborder-r\b/);
+		for (const divider of sidebar?.querySelectorAll("div") ?? []) {
+			expect(divider.className).not.toMatch(/\bborder-[bt]\b/);
+		}
 	});
 
 	it("scrolls the mobile navigation within the fixed menu panel", () => {

@@ -34,13 +34,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const HISTORY_WEEKS = 8;
 
 // One consistent color per metric, from the creative brief palette.
+// Hex = sRGB of the brief's OKLCH token (recharts needs plain color strings).
 const COLORS = {
-	throughput: "#4e759d", // primary-600
-	leadTime: "#98624f", // accent-600
-	cycleTime: "#47769d", // info-500
-	wip: "#49814c", // success-500
-	grid: "#e2e5e7", // neutral-200
-	tick: "#6d7277", // neutral-600
+	throughput: "#7359cc", // primary-600 oklch(55% 0.171 290)
+	leadTime: "#b0522f", // accent-600 oklch(55% 0.133 40)
+	cycleTime: "#1777b8", // info-500 oklch(55% 0.130 245)
+	wip: "#1c8742", // success-500 oklch(55% 0.140 150)
+	grid: "#e4e4e8", // neutral-200 oklch(92% 0.006 285)
+	tick: "#686870", // neutral-600 oklch(52% 0.013 285)
 };
 
 const AXIS_TICK = { fill: COLORS.tick, fontSize: 11 };
@@ -493,7 +494,7 @@ export default function DashboardPage() {
 							action={
 								<Link
 									to="/board"
-									className="inline-flex items-center gap-1.5 rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+									className="inline-flex items-center gap-1.5 rounded-md bg-ink px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 								>
 									Go to board
 									<ArrowRight size={14} aria-hidden />

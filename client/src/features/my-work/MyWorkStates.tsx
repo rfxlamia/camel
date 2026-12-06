@@ -136,7 +136,7 @@ function ScopeEmptyResult({
 				<button
 					type="button"
 					onClick={onShowAll}
-					className="mt-4 inline-flex h-9 items-center rounded-md bg-primary-600 px-3 font-medium text-sm text-white shadow-sm transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 motion-reduce:transition-none"
+					className="mt-4 inline-flex h-9 items-center rounded-md bg-ink px-3 font-medium text-sm text-white shadow-sm transition-colors hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 motion-reduce:transition-none"
 				>
 					View all work
 				</button>

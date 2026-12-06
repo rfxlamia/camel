@@ -121,13 +121,13 @@ export default function ChangePasswordSection() {
 					className={`mt-1 ${inputClass(!!error)}`}
 				/>
 			</div>
-			{error && <p className="text-xs text-error-600">{error}</p>}
+			{error && <p className="text-xs text-error-500">{error}</p>}
 			<button
 				type="submit"
 				disabled={
 					isChanging || currentPassword.length === 0 || newPassword.length < 8
 				}
-				className="inline-flex items-center justify-center rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+				className="inline-flex items-center justify-center rounded-md bg-ink px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 			>
 				{isChanging ? "Changing..." : "Change Password"}
 			</button>

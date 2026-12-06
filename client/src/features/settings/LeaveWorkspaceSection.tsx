@@ -62,7 +62,7 @@ export default function LeaveWorkspaceSection() {
 			<button
 				type="button"
 				onClick={() => setConfirmOpen(true)}
-				className="rounded-md border border-error-500 px-3 py-1.5 text-sm font-medium text-error-700 hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
+				className="rounded-md border border-error-500 px-3 py-1.5 text-sm font-medium text-error-900 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
 			>
 				Leave workspace
 			</button>
@@ -103,7 +103,7 @@ export default function LeaveWorkspaceSection() {
 								onClick={() => void handleLeave()}
 								disabled={leaving}
 								aria-label="Confirm leave"
-								className="flex-1 rounded-md bg-error-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-error-600 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+								className="flex-1 rounded-md bg-error-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-error-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
 							>
 								{leaving ? "Leaving..." : "Leave"}
 							</button>

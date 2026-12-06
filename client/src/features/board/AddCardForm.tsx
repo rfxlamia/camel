@@ -71,7 +71,7 @@ export function AddCardForm({
 			>
 				<div
 					ref={editorShellRef}
-					className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 focus-within:border-primary-600 focus-within:shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.15)]"
+					className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 focus-within:border-primary-600 focus-within:shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)]"
 				>
 					<TaskTitleEditor
 						ref={editorRef}
@@ -89,13 +89,13 @@ export function AddCardForm({
 					onRetry={onRetryUpload}
 				/>
 				{stageCapMessage ? (
-					<p className="mt-1 text-error-700 text-xs">{stageCapMessage}</p>
+					<p className="mt-1 text-error-900 text-xs">{stageCapMessage}</p>
 				) : null}
 				<div className="mt-2 flex gap-2">
 					<button
 						type="submit"
 						disabled={hasUnreadyStaged}
-						className="rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-60"
+						className="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-60"
 					>
 						Add to board
 					</button>

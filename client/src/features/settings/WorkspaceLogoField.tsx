@@ -96,7 +96,7 @@ export function WorkspaceLogoField() {
 						PNG or JPG, max 10 MB. Cropped to 1:1 square.
 					</p>
 					{logoError && (
-						<p className="mt-1 text-sm text-error-600">{logoError}</p>
+						<p className="mt-1 text-sm text-error-500">{logoError}</p>
 					)}
 				</div>
 			</div>

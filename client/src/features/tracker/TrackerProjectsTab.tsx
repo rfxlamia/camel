@@ -35,7 +35,7 @@ export default function TrackerProjectsTab({
 				<button
 					type="button"
 					onClick={onNewProject}
-					className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-primary-600 pr-3 pl-2.5 font-medium text-sm text-white transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-ink pr-3 pl-2.5 font-medium text-sm text-white transition-colors hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					<Plus size={15} aria-hidden />
 					Create your first project

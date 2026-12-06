@@ -60,7 +60,7 @@ export function ToolTrace({ steps }: ToolTraceProps) {
 				<Search size={14} className="text-primary-600" />
 				<span className="font-medium">{summary}</span>
 				{hasError && (
-					<span className="ml-auto rounded bg-error-100 px-1.5 py-0.5 text-xs font-medium text-error-700">
+					<span className="ml-auto rounded bg-error-100 px-1.5 py-0.5 text-xs font-medium text-error-900">
 						error
 					</span>
 				)}
@@ -84,7 +84,7 @@ export function ToolTrace({ steps }: ToolTraceProps) {
 					{toolSteps.map((step, i) => (
 						<div key={i} className="flex items-start gap-2 text-sm">
 							{step.errorCode ? (
-								<AlertCircle size={14} className="mt-0.5 text-error-600" />
+								<AlertCircle size={14} className="mt-0.5 text-error-500" />
 							) : (
 								<Search size={14} className="mt-0.5 text-primary-600" />
 							)}
@@ -107,7 +107,7 @@ export function ToolTrace({ steps }: ToolTraceProps) {
 										<span className="text-neutral-600"> · {step.query}</span>
 									)}
 								{step.errorCode && (
-									<span className="ml-2 rounded bg-error-100 px-1.5 py-0.5 text-xs font-medium text-error-700">
+									<span className="ml-2 rounded bg-error-100 px-1.5 py-0.5 text-xs font-medium text-error-900">
 										{step.errorCode}
 									</span>
 								)}

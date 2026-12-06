@@ -12,7 +12,7 @@ const STATUS_SURFACE =
 const SHEET_FOOTER =
 	"flex shrink-0 items-stretch gap-2 border-neutral-200 border-t bg-white px-4 py-3 md:px-5";
 const SOURCE_BUTTON =
-	"inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md bg-primary-600 px-3 font-medium text-sm text-white shadow-sm transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-wait disabled:bg-primary-300 motion-reduce:transition-none";
+	"inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md bg-ink px-3 font-medium text-sm text-white shadow-sm transition-colors hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-wait disabled:bg-neutral-100 disabled:text-neutral-500 motion-reduce:transition-none";
 
 type DetailMessageStatus = "loading" | "unavailable" | "error";
 

@@ -114,7 +114,7 @@ export default function LogoCropper({
 					<button
 						onClick={handleConfirm}
 						disabled={!croppedAreaPixels}
-						className="flex-1 rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+						className="flex-1 rounded-md bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
 					>
 						Confirm crop
 					</button>

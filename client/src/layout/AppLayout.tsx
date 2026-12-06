@@ -87,7 +87,7 @@ export default function AppLayout() {
 
 	return (
 		<NotificationsProvider>
-			<div className="flex h-dvh min-h-0 overflow-hidden">
+			<div className="flex h-dvh min-h-0 overflow-hidden bg-canvas">
 				<WorkspaceOverlays />
 				<Sidebar
 					collapsed={collapsed}
@@ -102,8 +102,8 @@ export default function AppLayout() {
 					onModeChange={setMode}
 				/>
 
-				<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-					<header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-neutral-200 bg-white px-4 md:px-6">
+				<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white md:my-3 md:mr-3 md:rounded-xl md:shadow-md">
+					<header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-neutral-200 px-4 md:px-6">
 						<div className="flex items-center gap-3">
 							<button
 								onClick={() => setMobileNavOpen(true)}

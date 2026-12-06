@@ -102,7 +102,7 @@ function FocusSwitchDialog({
 						type="button"
 						disabled={pending}
 						onClick={() => void onConfirm()}
-						className="flex-1 rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+						className="flex-1 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500"
 					>
 						Switch focus
 					</button>

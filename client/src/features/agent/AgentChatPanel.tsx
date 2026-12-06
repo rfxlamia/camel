@@ -237,7 +237,7 @@ export default function AgentChatPanel({
 				<MessagesSquare size={15} className="text-primary-600" aria-hidden />
 				<p className="text-sm font-semibold text-neutral-800">Conversation</p>
 				{isRunning && (
-					<span className="ml-auto flex items-center gap-1.5 text-xs text-info-700">
+					<span className="ml-auto flex items-center gap-1.5 text-xs text-info-900">
 						<span className="h-1.5 w-1.5 animate-pulse rounded-full bg-info-500" />
 						Running
 					</span>
@@ -349,7 +349,7 @@ export default function AgentChatPanel({
 							<button
 								type="button"
 								onClick={onResetError}
-								className="rounded-md bg-primary-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className="rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							>
 								Retry
 							</button>
@@ -373,13 +373,13 @@ export default function AgentChatPanel({
 							)}
 							Execution Log
 							{isRunning && !isLogExpanded && (
-								<span className="ml-auto text-info-700">Running…</span>
+								<span className="ml-auto text-info-900">Running…</span>
 							)}
 						</button>
 						{isLogExpanded && (
 							<div className="space-y-2 border-t border-neutral-200 p-3">
 								{isRunning && (
-									<p className="text-xs text-info-700">
+									<p className="text-xs text-info-900">
 										Running...{" "}
 										{tokenCount > 0 && `(${tokenCount} tokens received)`}
 									</p>
@@ -441,7 +441,7 @@ export default function AgentChatPanel({
 							type="button"
 							onClick={onApprove}
 							disabled={busy}
-							className="flex w-full items-center justify-center gap-1.5 rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="flex w-full items-center justify-center gap-1.5 rounded-md bg-ink px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							<Play size={15} aria-hidden />
 							{busy ? "Approving..." : "Approve & run"}
@@ -459,7 +459,7 @@ export default function AgentChatPanel({
 								type="button"
 								onClick={() => void onConfirmRegenerate()}
 								disabled={busy}
-								className="flex-1 rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className="flex-1 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							>
 								Yes, Regenerate
 							</button>
@@ -485,7 +485,7 @@ export default function AgentChatPanel({
 							type="button"
 							onClick={onRetryExecution}
 							disabled={busy}
-							className="flex w-full items-center justify-center gap-1.5 rounded-md bg-primary-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="flex w-full items-center justify-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							<RefreshCw size={14} aria-hidden />
 							{busy ? "Retrying..." : "Retry execution"}
@@ -518,13 +518,13 @@ export default function AgentChatPanel({
 												: "Refine the board..."
 							}
 							disabled={inputDisabled}
-							className="flex-1 rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-500 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.15)] focus:outline-none disabled:bg-neutral-100 disabled:text-neutral-400"
+							className="flex-1 rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-500 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)] focus:outline-none disabled:bg-neutral-100 disabled:text-neutral-400"
 						/>
 						<button
 							type="submit"
 							disabled={sendDisabled}
 							aria-label="Send"
-							className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary-600 text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-ink text-white shadow-sm hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							<Send size={16} aria-hidden />
 						</button>
