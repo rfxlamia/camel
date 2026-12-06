@@ -93,7 +93,7 @@ export default function AddCard({ column, onAddCard }: Props) {
 				onClick={() => setOpen(true)}
 				disabled={atLimit}
 				title={atLimit ? "WIP limit reached" : undefined}
-				className="mt-2 flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-sm font-medium text-primary-600 transition-colors hover:bg-primary-100 hover:text-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:text-neutral-400 disabled:hover:bg-transparent"
+				className="mt-2 flex w-full items-center gap-1.5 rounded-full px-2.5 py-1.5 text-left text-sm font-medium text-primary-600 transition-colors hover:bg-primary-100 hover:text-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:text-neutral-500 disabled:hover:bg-transparent"
 			>
 				<Plus size={15} className="shrink-0" aria-hidden />
 				Add card

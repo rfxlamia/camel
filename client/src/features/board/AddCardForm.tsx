@@ -71,7 +71,7 @@ export function AddCardForm({
 			>
 				<div
 					ref={editorShellRef}
-					className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 focus-within:border-primary-600 focus-within:shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)]"
+					className="w-full rounded-md border border-neutral-500 bg-white px-3 py-2 hover:border-neutral-600 focus-within:border-primary-600 focus-within:shadow-[0_0_0_4px_oklch(55%_0.171_290_/_0.18)]"
 				>
 					<TaskTitleEditor
 						ref={editorRef}

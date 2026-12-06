@@ -77,10 +77,10 @@ export function WorkspaceLogoField() {
 				/>
 				<div className="min-w-0">
 					<label
-						className={`inline-flex items-center rounded-md border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm font-medium text-neutral-700 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-600 ${
+						className={`inline-flex items-center rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-sm font-medium text-ink shadow-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-600 ${
 							canEdit
-								? "cursor-pointer hover:bg-neutral-200"
-								: "cursor-not-allowed opacity-60"
+								? "cursor-pointer hover:bg-neutral-100"
+								: "cursor-not-allowed bg-neutral-100 text-neutral-500 shadow-none"
 						}`}
 					>
 						Upload new logo
