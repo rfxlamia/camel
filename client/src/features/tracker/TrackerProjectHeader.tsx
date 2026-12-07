@@ -1,13 +1,22 @@
-import { ArrowLeft, MoreHorizontal, Pencil } from "lucide-react";
+import { MoreHorizontal, Pencil } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef } from "react";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
+import { Link } from "react-router";
+import {
+	inputBaseClass,
+	inputOkClass,
+	linkClass,
+} from "../../shared/atomClasses";
+import { isProjectOverdue, rollup } from "../../shared/trackerRollup";
+import type { TrackerItem, TrackerProject } from "../../types";
+import { TrackerHealthPill } from "./TrackerHealthPill";
+import { TrackerProgressChip } from "./TrackerProgressBar";
 
 interface Props {
-	projectName: string;
+	project: TrackerProject;
+	items: TrackerItem[];
 	renaming: boolean;
 	nameDraft: string;
 	menuOpen: boolean;
-	onBack: () => void;
 	onStartRename: () => void;
 	onCancelRename: () => void;
 	onSaveRename: () => void | Promise<void>;
@@ -17,11 +26,11 @@ interface Props {
 }
 
 export default function TrackerProjectHeader({
-	projectName,
+	project,
+	items,
 	renaming,
 	nameDraft,
 	menuOpen,
-	onBack,
 	onStartRename,
 	onCancelRename,
 	onSaveRename,
@@ -53,16 +62,20 @@ export default function TrackerProjectHeader({
 	};
 
 	return (
-		<div className="sticky top-0 z-20 border-neutral-200 border-b bg-white px-4 py-4 md:px-6">
+		<header className="sticky top-0 z-20 border-neutral-200 border-b bg-white px-4 py-4 md:px-6">
+			<nav
+				aria-label="Breadcrumb"
+				className="mb-2 flex min-w-0 items-center gap-2 text-neutral-600 text-xs"
+			>
+				<Link className={linkClass} to="/tracker">
+					Tracker
+				</Link>
+				<span aria-hidden>/</span>
+				<span className="truncate" aria-current="page">
+					{project.name}
+				</span>
+			</nav>
 			<div className="flex items-start gap-3">
-				<button
-					type="button"
-					aria-label="Back to Tracker"
-					onClick={onBack}
-					className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-				>
-					<ArrowLeft size={16} aria-hidden />
-				</button>
 				<div className="min-w-0 flex-1">
 					{renaming ? (
 						<form onSubmit={handleRenameSubmit} className="space-y-2">
@@ -97,9 +110,15 @@ export default function TrackerProjectHeader({
 							</div>
 						</form>
 					) : (
-						<h1 className="truncate font-semibold text-lg text-neutral-900 tracking-tight">
-							{projectName}
-						</h1>
+						<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+							<h1 className="min-w-0 truncate font-semibold text-xl text-neutral-900 tracking-tight">
+								{project.name}
+							</h1>
+							<div className="flex flex-wrap items-center gap-2">
+								<TrackerHealthPill overdue={isProjectOverdue(project, items)} />
+								<TrackerProgressChip rollup={rollup(items)} />
+							</div>
+						</div>
 					)}
 				</div>
 				{!renaming && (
@@ -145,6 +164,6 @@ export default function TrackerProjectHeader({
 					</div>
 				)}
 			</div>
-		</div>
+		</header>
 	);
 }

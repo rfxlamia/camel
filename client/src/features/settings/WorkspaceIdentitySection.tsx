@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../../api";
 import {
+	buttonPrimaryClass,
 	inputBaseClass,
 	inputErrClass,
 	inputOkClass,
@@ -174,7 +175,7 @@ export function WorkspaceIdentitySection() {
 			<div>
 				<label
 					htmlFor="workspaceName"
-					className="block text-sm font-medium text-neutral-700"
+					className="block text-sm font-semibold text-neutral-700"
 				>
 					Workspace name
 				</label>
@@ -195,7 +196,7 @@ export function WorkspaceIdentitySection() {
 						type="button"
 						onClick={handleSaveWorkspaceName}
 						disabled={!canSaveWorkspaceName}
-						className="bg-ink px-4 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
+						className={buttonPrimaryClass}
 					>
 						{isSavingWorkspaceName ? "Saving..." : "Save"}
 					</button>
@@ -210,7 +211,7 @@ export function WorkspaceIdentitySection() {
 							{workspaceNameVal.error}
 						</p>
 					)}
-				<p className="mt-1 text-xs text-neutral-500">
+				<p className="mt-1 text-xs text-neutral-600">
 					1–100 characters. Shown in the workspace switcher.
 				</p>
 			</div>
@@ -218,7 +219,7 @@ export function WorkspaceIdentitySection() {
 			<div>
 				<label
 					htmlFor="boardName"
-					className="block text-sm font-medium text-neutral-700"
+					className="block text-sm font-semibold text-neutral-700"
 				>
 					Board name
 				</label>
@@ -238,7 +239,7 @@ export function WorkspaceIdentitySection() {
 					<button
 						onClick={handleSaveName}
 						disabled={!canSaveName}
-						className="bg-ink px-4 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
+						className={buttonPrimaryClass}
 					>
 						{isSaving ? "Saving..." : "Save"}
 					</button>
@@ -249,12 +250,12 @@ export function WorkspaceIdentitySection() {
 				{!nameVal.valid && !nameError && boardNameInput.trim() !== "" && (
 					<p className="mt-1 text-sm text-error-500">{nameVal.error}</p>
 				)}
-				<p className="mt-1 text-xs text-neutral-500">
+				<p className="mt-1 text-xs text-neutral-600">
 					1–15 characters. Saved changes appear in the sidebar and browser tab.
 				</p>
 
-				<div className="mt-2 rounded-md border border-neutral-200 bg-neutral-50 p-2 text-sm">
-					<span className="text-neutral-500">Sidebar preview: </span>
+				<div className="mt-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2 text-sm">
+					<span className="text-neutral-600">Sidebar preview: </span>
 					<span className="font-semibold text-primary-900">
 						{nameVal.valid ? nameVal.trimmed : settings.boardName}
 					</span>

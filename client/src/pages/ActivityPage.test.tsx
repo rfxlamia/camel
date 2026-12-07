@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActivityEvent } from "../types";
 
-vi.mock("../features/board", () => ({
+vi.mock("../features/board", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../features/board")>()),
 	useBoard: vi.fn(),
 }));
 

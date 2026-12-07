@@ -3,10 +3,8 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { WorkspaceInvite } from "../../types";
 import { inputClass } from "./shared";
-import {
-	WorkspaceAvatar,
-	WorkspaceSwitchConfirmation,
-} from "./WorkspaceSwitcher";
+import { WorkspaceSwitchConfirmation } from "./WorkspaceSwitchConfirmation";
+import { WorkspaceAvatar } from "./WorkspaceSwitcher";
 
 function ModalBackdrop({
 	children,

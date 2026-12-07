@@ -12,6 +12,7 @@ import AddCard from "./AddCard";
 import CardView from "./CardView";
 import ColumnSettings from "./ColumnSettings";
 import { resolveColumnAppearance } from "./columnStyleResolver";
+import DoneColumnStack from "./DoneColumnStack";
 
 interface Props {
 	column: Column;
@@ -84,6 +85,10 @@ function ColumnView({
 	const { id, isDone, color } = column;
 	const headingId = useId();
 	const [editing, setEditing] = useState(false);
+	const [doneExpanded, setDoneExpanded] = useState(false);
+	const stackable = isDone && column.cards.length >= 2;
+	const visibleCards =
+		stackable && !doneExpanded ? column.cards.slice(0, 1) : column.cards;
 	const [addCardTriggerSlot, setAddCardTriggerSlot] =
 		useState<HTMLDivElement | null>(null);
 	const columnMenuRef = useRef<HTMLButtonElement>(null);
@@ -168,7 +173,7 @@ function ColumnView({
 				</header>
 
 				<SortableContext
-					items={column.cards.map((c) => `card-${c.id}`)}
+					items={visibleCards.map((c) => `card-${c.id}`)}
 					strategy={verticalListSortingStrategy}
 				>
 					<div
@@ -182,9 +187,17 @@ function ColumnView({
 								Nothing here yet.
 							</p>
 						)}
-						{column.cards.map((card) => (
+						{visibleCards.map((card) => (
 							<CardView key={card.id} card={card} onOpen={onOpenCard} />
 						))}
+						{stackable && (
+							<DoneColumnStack
+								title={column.title}
+								hiddenCount={column.cards.length - 1}
+								expanded={doneExpanded}
+								onToggle={() => setDoneExpanded((open) => !open)}
+							/>
+						)}
 					</div>
 				</SortableContext>
 

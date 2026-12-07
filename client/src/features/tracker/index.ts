@@ -10,6 +10,11 @@ export {
 } from "./TrackerCreateMetadataFields";
 export { default as TrackerCreateModal } from "./TrackerCreateModal";
 export { default as TrackerDateFields } from "./TrackerDateFields";
+export { default as TrackerDetailBoardInfo } from "./TrackerDetailBoardInfo";
+export { default as TrackerDetailDraftBar } from "./TrackerDetailDraftBar";
+export { default as TrackerDetailHeader } from "./TrackerDetailHeader";
+export { default as TrackerDetailRail } from "./TrackerDetailRail";
+export { default as TrackerListToolbar } from "./TrackerListToolbar";
 export type { PhaseEditorValues } from "./TrackerPhaseEditor";
 export { default as TrackerPhaseEditor } from "./TrackerPhaseEditor";
 export { default as TrackerPhaseSection } from "./TrackerPhaseSection";
@@ -17,6 +22,8 @@ export { default as TrackerProgressBar } from "./TrackerProgressBar";
 export { default as TrackerProjectCard } from "./TrackerProjectCard";
 export { default as TrackerProjectCreateModal } from "./TrackerProjectCreateModal";
 export { default as TrackerProjectHeader } from "./TrackerProjectHeader";
+export { default as TrackerProjectNotice } from "./TrackerProjectNotice";
+export { default as TrackerProjectPhaseList } from "./TrackerProjectPhaseList";
 export { default as TrackerProjectsTab } from "./TrackerProjectsTab";
 export type { PropertyPatch } from "./TrackerProperties";
 export { default as TrackerProperties } from "./TrackerProperties";
@@ -47,6 +54,11 @@ export {
 	type TrackerAuxiliaryLoadState,
 	trackerAuxiliaryMessage,
 } from "./trackerAuxiliaryState";
+export type { RevealTrackerGroup } from "./trackerItemChanges";
+export {
+	readCollapsedPhases,
+	writeCollapsedPhases,
+} from "./trackerProjectOrdering";
 export {
 	type KebabActiveField,
 	useTrackerRowKebabMenuChrome,
@@ -72,6 +84,23 @@ export type {
 	WorkItem,
 	WorkItemSource,
 } from "./trackerTypes";
+export {
+	type TrackerDetailData,
+	useTrackerDetailData,
+} from "./useTrackerDetailData";
+export { useTrackerDetailEditing } from "./useTrackerDetailEditing";
+export {
+	type TrackerListData,
+	useTrackerListData,
+} from "./useTrackerListData";
+export {
+	type TrackerProjectActions,
+	useTrackerProjectActions,
+} from "./useTrackerProjectActions";
+export {
+	type TrackerProjectData,
+	useTrackerProjectData,
+} from "./useTrackerProjectData";
 export {
 	type OpenPicker,
 	useTrackerRowOpenPicker,

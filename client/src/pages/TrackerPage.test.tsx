@@ -2279,9 +2279,18 @@ describe("TrackerPage projects", () => {
 		render(<TrackerPage />);
 		showProjectsTab();
 		await waitFor(() => screen.getByText("Rilis v2"));
-		expect(screen.getByText("50%")).toBeTruthy();
-		expect(screen.getByText(/2 tasks/i)).toBeTruthy();
-		expect(screen.getByLabelText(/overdue/i)).toBeTruthy();
+		const card = screen.getByRole("button", { name: "Rilis v2" })
+			.parentElement!;
+		const progress = within(card).getByRole("progressbar");
+		expect(card.classList.contains("rounded-lg")).toBe(true);
+		expect(progress.classList.contains("rounded-full")).toBe(true);
+		expect(progress.classList.contains("bg-neutral-100")).toBe(true);
+		expect(progress.firstElementChild?.classList.contains("bg-ink")).toBe(true);
+		expect(within(card).getByText("50%")).toBeTruthy();
+		expect(within(card).getByText(/2 tasks/i)).toBeTruthy();
+		expect(
+			within(card).getByText("Overdue").classList.contains("bg-error-100"),
+		).toBe(true);
 	});
 
 	it("filters project cards by name and reports the count", async () => {
@@ -2806,5 +2815,59 @@ describe("TrackerPage projects", () => {
 		await waitFor(() => expect(screen.getByText("Fresh title")).toBeTruthy());
 		expect(mockShowToast).not.toHaveBeenCalled();
 		expect(screen.queryByText(/couldn't load the tracker/i)).toBeNull();
+	});
+});
+
+describe("TrackerPage data races (PR #242 review)", () => {
+	it("does not revive a row deleted while a list load was in flight", async () => {
+		let sseHandler:
+			| ((e: { type: string; payload?: unknown }) => void)
+			| undefined;
+		let refresh: (() => void) | null = null;
+		mockUseBoard.mockReturnValue({
+			subscribeTrackerEvents: (cb: typeof sseHandler) => {
+				sseHandler = cb;
+				return () => {};
+			},
+			registerRefreshTrackerList: (fn: (() => void) | null) => {
+				refresh = fn;
+			},
+			refreshTrackerList: vi.fn(),
+		});
+		render(<TrackerPage />);
+		await waitFor(() => screen.getByText("CA-2"));
+		const fullList = await mockListWorkItems.mock.results[0]!.value;
+
+		let resolveList: (items: WorkItem[]) => void = () => {};
+		mockListWorkItems.mockReturnValueOnce(
+			new Promise<WorkItem[]>((resolve) => {
+				resolveList = resolve;
+			}),
+		);
+		act(() => refresh?.());
+		await waitFor(() => expect(mockListWorkItems).toHaveBeenCalledTimes(2));
+
+		act(() =>
+			sseHandler?.({ type: "tracker.deleted", payload: { key: "CA-2" } }),
+		);
+		await waitFor(() => expect(screen.queryByText("CA-2")).toBeNull());
+
+		await act(async () => resolveList(fullList));
+		expect(screen.queryByText("CA-2")).toBeNull();
+		expect(screen.getByText("CA-1")).toBeTruthy();
+	});
+
+	it("drops the previous workspace's rows when the new workspace fails to load", async () => {
+		const { rerender } = render(<TrackerPage />);
+		await waitFor(() => screen.getByText("CA-1"));
+
+		mockUseWorkspace.mockReturnValue({ activeWorkspaceId: 8 });
+		mockListWorkItems.mockRejectedValue(new Error("down"));
+		rerender(<TrackerPage />);
+
+		await waitFor(() =>
+			expect(screen.getByText(/couldn't load the tracker/i)).toBeTruthy(),
+		);
+		expect(screen.queryByText("CA-1")).toBeNull();
 	});
 });

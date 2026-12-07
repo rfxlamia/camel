@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // client/src/pages/InboxPage.test.tsx — InboxPage renders notification list
-// with unread/read distinction, sourceDeleted handling, empty state, and
-// "Mark all as read" action. Uses useNotificationsContext (not useNotifications
+// with unread/read distinction, a list + detail pane (mobile: detail replaces
+// the list), sourceDeleted handling, empty state, and "Mark all as read". Uses useNotificationsContext (not useNotifications
 // directly) — the provider is mounted in AppLayout.
 
 import {
@@ -10,6 +10,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppNotification } from "../types";
@@ -20,7 +21,8 @@ const { mockUseNotificationsContext, mockNavigate } = vi.hoisted(() => ({
 	mockNavigate: vi.fn(),
 }));
 
-vi.mock("../features/notifications", () => ({
+vi.mock("../features/notifications", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../features/notifications")>()),
 	useNotificationsContext: () => mockUseNotificationsContext(),
 }));
 
@@ -125,40 +127,21 @@ describe("InboxPage unread/read distinction", () => {
 	});
 });
 
-// ---- sourceDeleted handling ----
+// ---- Selection and detail pane ----
 
-describe("InboxPage sourceDeleted", () => {
-	it("shows 'Card no longer exists' and disables click for sourceDeleted notification", () => {
-		const deleted = makeNotification({
-			id: 3,
-			sourceDeleted: true,
-			readAt: "2026-06-29T11:00:00Z",
-		});
-		mockUseNotificationsContext.mockReturnValue({
-			...baseCtx,
-			notifications: [deleted],
-			unreadCount: 0,
-		});
-		render(<InboxPage />);
+function selectRow(title: string) {
+	fireEvent.click(screen.getByRole("button", { name: title }));
+}
 
-		expect(screen.getByText(/Card no longer exists/i)).toBeTruthy();
-
-		// Clicking should NOT call markAsRead
-		const item = screen
-			.getByText("Bob assigned 'Fix bug' to you")
-			.closest("li")!;
-		fireEvent.click(item);
-		expect(baseCtx.markAsRead).not.toHaveBeenCalled();
-		expect(mockNavigate).not.toHaveBeenCalled();
-	});
-});
-
-// ---- Navigation on click ----
-
-describe("InboxPage click navigation", () => {
-	it("navigates to /board?card={cardId} and calls markAsRead on click", async () => {
+describe("InboxPage detail pane", () => {
+	it("selecting a row shows title, body, time and read state, and marks it read", async () => {
 		const markAsRead = vi.fn().mockResolvedValue(undefined);
-		const notification = makeNotification({ id: 4, cardId: 99, readAt: null });
+		const notification = makeNotification({
+			id: 4,
+			cardId: 99,
+			readAt: null,
+			body: "Due Friday",
+		});
 		mockUseNotificationsContext.mockReturnValue({
 			...baseCtx,
 			notifications: [notification],
@@ -167,18 +150,43 @@ describe("InboxPage click navigation", () => {
 		});
 		render(<InboxPage />);
 
-		const item = screen
-			.getByText("Bob assigned 'Fix bug' to you")
-			.closest("li")!;
-		fireEvent.click(item);
+		selectRow("Bob assigned 'Fix bug' to you");
 
+		const detail = screen.getByTestId("inbox-detail");
+		expect(
+			within(detail).getByRole("heading", {
+				name: "Bob assigned 'Fix bug' to you",
+			}),
+		).toBeTruthy();
+		expect(within(detail).getByText("Due Friday")).toBeTruthy();
+		const time = detail.querySelector("time");
+		expect(time?.getAttribute("dateTime")).toBe("2026-06-29T10:00:00Z");
+		expect(within(detail).getByText("Belum dibaca")).toBeTruthy();
 		await waitFor(() => {
 			expect(markAsRead).toHaveBeenCalledWith(4);
 		});
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(within(detail).queryByRole("textbox")).toBeNull();
+		expect(
+			within(detail).queryByRole("button", { name: /reply|balas/i }),
+		).toBeNull();
+	});
+
+	it("opens the card from the detail pane", () => {
+		const notification = makeNotification({ id: 4, cardId: 99 });
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [notification],
+			unreadCount: 1,
+		});
+		render(<InboxPage />);
+
+		selectRow("Bob assigned 'Fix bug' to you");
+		fireEvent.click(screen.getByRole("button", { name: "Buka kartu" }));
 		expect(mockNavigate).toHaveBeenCalledWith("/board?card=99");
 	});
 
-	it("does not navigate when notification has no cardId", async () => {
+	it("offers no card link when the notification has no cardId", async () => {
 		const markAsRead = vi.fn().mockResolvedValue(undefined);
 		const notification = makeNotification({
 			id: 5,
@@ -194,13 +202,165 @@ describe("InboxPage click navigation", () => {
 		});
 		render(<InboxPage />);
 
-		const item = screen.getByText("Welcome!").closest("li")!;
-		fireEvent.click(item);
-
+		selectRow("Welcome!");
 		await waitFor(() => {
 			expect(markAsRead).toHaveBeenCalledWith(5);
 		});
+		expect(screen.queryByRole("button", { name: "Buka kartu" })).toBeNull();
 		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+
+	it("shows a read pill once the notification is read", () => {
+		const read = makeNotification({ id: 2, readAt: "2026-06-29T11:00:00Z" });
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [read],
+		});
+		render(<InboxPage />);
+		selectRow("Bob assigned 'Fix bug' to you");
+		expect(
+			within(screen.getByTestId("inbox-detail")).getByText("Dibaca"),
+		).toBeTruthy();
+	});
+
+	it("lets a deleted-card row open its detail without marking it read", () => {
+		const markAsRead = vi.fn().mockResolvedValue(undefined);
+		const deleted = makeNotification({
+			id: 3,
+			sourceDeleted: true,
+			readAt: null,
+		});
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [deleted],
+			unreadCount: 1,
+			markAsRead,
+		});
+		render(<InboxPage />);
+
+		expect(screen.getAllByText(/Card no longer exists/i).length).toBe(1);
+		selectRow("Bob assigned 'Fix bug' to you");
+
+		const detail = screen.getByTestId("inbox-detail");
+		expect(within(detail).getByText(/Card no longer exists/i)).toBeTruthy();
+		expect(within(detail).getByText("Belum dibaca")).toBeTruthy();
+		expect(
+			within(detail).queryByRole("button", { name: "Buka kartu" }),
+		).toBeNull();
+		expect(markAsRead).not.toHaveBeenCalled();
+		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+
+	it("marks the selected row and hides the list below md while selected", () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [makeNotification({ id: 1, readAt: null })],
+			unreadCount: 1,
+		});
+		render(<InboxPage />);
+
+		const list = screen.getByTestId("inbox-list");
+		expect(list.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+		expect(screen.getByTestId("inbox-detail-column").className).toMatch(
+			/(^|\s)hidden(\s|$)/,
+		);
+
+		selectRow("Bob assigned 'Fix bug' to you");
+		const row = screen.getByRole("button", {
+			name: "Bob assigned 'Fix bug' to you",
+		});
+		expect(row.getAttribute("aria-current")).toBe("true");
+		expect(list.className).toMatch(/(^|\s)hidden(\s|$)/);
+		expect(list.className).toMatch(/md:block/);
+		expect(screen.getByTestId("inbox-detail-column").className).not.toMatch(
+			/(^|\s)hidden(\s|$)/,
+		);
+		// Unread dot stays on the unread row.
+		expect(screen.getByTestId("unread-dot-1")).toBeTruthy();
+	});
+
+	it("Back returns to the list and focuses the row", async () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [makeNotification({ id: 1, readAt: null })],
+			unreadCount: 1,
+		});
+		render(<InboxPage />);
+
+		selectRow("Bob assigned 'Fix bug' to you");
+		fireEvent.click(screen.getByRole("button", { name: "Kembali" }));
+
+		expect(screen.queryByTestId("inbox-detail")).toBeNull();
+		expect(screen.getByTestId("inbox-list").className).not.toMatch(
+			/(^|\s)hidden(\s|$)/,
+		);
+		await waitFor(() => {
+			expect(document.activeElement?.getAttribute("data-id")).toBe("1");
+		});
+	});
+
+	it("falls back to the list when the selected notification disappears", () => {
+		const first = makeNotification({ id: 1, readAt: null });
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [first, makeNotification({ id: 2, title: "Other" })],
+			unreadCount: 2,
+		});
+		const { rerender } = render(<InboxPage />);
+		selectRow("Bob assigned 'Fix bug' to you");
+		expect(screen.getByTestId("inbox-detail")).toBeTruthy();
+
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [makeNotification({ id: 2, title: "Other" })],
+			unreadCount: 1,
+		});
+		rerender(<InboxPage />);
+		expect(screen.queryByTestId("inbox-detail")).toBeNull();
+		expect(screen.getByTestId("inbox-list").className).not.toMatch(
+			/(^|\s)hidden(\s|$)/,
+		);
+	});
+
+	it("flips the detail pill to read after mark all read", () => {
+		const deleted = makeNotification({
+			id: 3,
+			sourceDeleted: true,
+			readAt: null,
+		});
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [deleted],
+			unreadCount: 1,
+		});
+		const { rerender } = render(<InboxPage />);
+		selectRow("Bob assigned 'Fix bug' to you");
+		expect(
+			within(screen.getByTestId("inbox-detail")).getByText("Belum dibaca"),
+		).toBeTruthy();
+
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [{ ...deleted, readAt: "2026-06-29T12:00:00Z" }],
+			unreadCount: 0,
+		});
+		rerender(<InboxPage />);
+		expect(
+			within(screen.getByTestId("inbox-detail")).getByText("Dibaca"),
+		).toBeTruthy();
+	});
+
+	it("shows a placeholder pane before anything is selected", () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [makeNotification({ id: 1 })],
+			unreadCount: 1,
+		});
+		render(<InboxPage />);
+		expect(
+			screen.getByText("Pilih notifikasi untuk melihat detail"),
+		).toBeTruthy();
+		expect(screen.queryByTestId("inbox-detail")).toBeNull();
 	});
 });
 
@@ -246,5 +406,114 @@ describe("InboxPage load more", () => {
 		await waitFor(() => {
 			expect(loadMore).toHaveBeenCalled();
 		});
+	});
+});
+
+// ---- Filter tabs keyboard contract and focus re-homing (PR #242 review) ----
+
+describe("InboxPage filter tabs and focus", () => {
+	beforeEach(() => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [
+				makeNotification({ id: 1, readAt: null }),
+				makeNotification({
+					id: 2,
+					title: "Read one",
+					readAt: "2026-06-29T11:00:00Z",
+				}),
+			],
+			unreadCount: 1,
+		});
+	});
+
+	it("uses roving focus with arrow keys, Home and End", () => {
+		render(<InboxPage />);
+		const all = screen.getByRole("tab", { name: /Semua/ });
+		const unread = screen.getByRole("tab", { name: /Belum dibaca/ });
+		expect(all.tabIndex).toBe(0);
+		expect(unread.tabIndex).toBe(-1);
+
+		all.focus();
+		fireEvent.keyDown(all, { key: "ArrowRight" });
+		expect(unread.getAttribute("aria-selected")).toBe("true");
+		expect(document.activeElement).toBe(unread);
+		expect(unread.tabIndex).toBe(0);
+		expect(all.tabIndex).toBe(-1);
+
+		fireEvent.keyDown(unread, { key: "Home" });
+		expect(all.getAttribute("aria-selected")).toBe("true");
+		expect(document.activeElement).toBe(all);
+		fireEvent.keyDown(all, { key: "End" });
+		expect(document.activeElement).toBe(unread);
+		fireEvent.keyDown(unread, { key: "ArrowLeft" });
+		expect(document.activeElement).toBe(all);
+	});
+
+	it("links each tab to the list panel both ways", () => {
+		render(<InboxPage />);
+		const panel = screen.getByRole("tabpanel");
+		const all = screen.getByRole("tab", { name: /Semua/ });
+		expect(all.getAttribute("aria-controls")).toBe(panel.id);
+		expect(panel.getAttribute("aria-labelledby")).toBe(all.id);
+		fireEvent.click(screen.getByRole("tab", { name: /Belum dibaca/ }));
+		expect(panel.getAttribute("aria-labelledby")).toBe(
+			screen.getByRole("tab", { name: /Belum dibaca/ }).id,
+		);
+	});
+
+	it("moves focus into the detail when the selected row leaves the Unread list", async () => {
+		const { rerender } = render(<InboxPage />);
+		fireEvent.click(screen.getByRole("tab", { name: /Belum dibaca/ }));
+		const row = screen
+			.getByText("Bob assigned 'Fix bug' to you")
+			.closest("[data-id]") as HTMLElement;
+		row.focus();
+		fireEvent.click(row);
+
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [
+				makeNotification({ id: 1, readAt: "2026-06-29T12:00:00Z" }),
+				makeNotification({
+					id: 2,
+					title: "Read one",
+					readAt: "2026-06-29T11:00:00Z",
+				}),
+			],
+			unreadCount: 0,
+		});
+		rerender(<InboxPage />);
+
+		const heading = within(screen.getByTestId("inbox-detail")).getByRole(
+			"heading",
+			{ level: 2 },
+		);
+		await waitFor(() => expect(document.activeElement).toBe(heading));
+	});
+
+	it("moves focus to the list when the open notification disappears", async () => {
+		const { rerender } = render(<InboxPage />);
+		selectRow("Bob assigned 'Fix bug' to you");
+		within(screen.getByTestId("inbox-detail"))
+			.getByRole("heading", { level: 2 })
+			.focus();
+
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [
+				makeNotification({
+					id: 2,
+					title: "Read one",
+					readAt: "2026-06-29T11:00:00Z",
+				}),
+			],
+			unreadCount: 0,
+		});
+		rerender(<InboxPage />);
+
+		await waitFor(() =>
+			expect(document.activeElement).toBe(screen.getByTestId("inbox-list")),
+		);
 	});
 });

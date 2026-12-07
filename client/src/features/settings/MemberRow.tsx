@@ -1,4 +1,8 @@
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
+import {
+	buttonSecondaryClass,
+	inputBaseClass,
+	inputOkClass,
+} from "../../shared/atomClasses";
 import { initials } from "../../shared/TrackerGlyphs";
 import type { WorkspaceMember, WorkspaceRole } from "../../types";
 
@@ -52,7 +56,7 @@ export default function MemberRow({
 				<div className="truncate text-sm font-medium text-neutral-900">
 					{member.displayName}
 				</div>
-				<div className="truncate text-xs text-neutral-500">
+				<div className="truncate text-xs text-neutral-600">
 					@{member.username}
 				</div>
 			</div>
@@ -79,7 +83,7 @@ export default function MemberRow({
 					type="button"
 					onClick={() => onTransfer(member)}
 					disabled={roleUpdating}
-					className="shrink-0 rounded-full border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400"
+					className={`shrink-0 ${buttonSecondaryClass}`}
 				>
 					Make owner
 				</button>
@@ -88,7 +92,7 @@ export default function MemberRow({
 				<button
 					type="button"
 					onClick={() => onRemove(member)}
-					className="shrink-0 rounded-full border border-error-500 px-2.5 py-1 text-xs font-medium text-error-900 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
+					className="shrink-0 rounded-full border border-error-500 bg-white px-3.5 py-1.5 text-sm font-semibold text-error-900 shadow-sm transition-colors hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
 				>
 					Remove
 				</button>

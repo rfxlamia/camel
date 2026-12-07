@@ -21,3 +21,15 @@ export const linkClass =
 /** Link inside running prose: permanently underlined (WCAG 1.4.1). */
 export const proseLinkClass =
 	"font-semibold text-primary-600 hover:text-primary-700 underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
+
+/** Primary button: ink pill, lifts on hover (brief "Button — Primary"). */
+export const buttonPrimaryClass =
+	"inline-flex items-center justify-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white shadow-sm transition-[background-color,box-shadow,translate] hover:-translate-y-px hover:bg-neutral-900 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:translate-y-0 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none";
+
+/** Secondary button: white pill, neutral-200 border, ink text (brief "Button — Secondary"). */
+export const buttonSecondaryClass =
+	"inline-flex items-center justify-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-ink shadow-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none";
+
+/** Ghost button: transparent pill, primary-700 text, primary-100 hover (brief "Button — Ghost"). */
+export const buttonGhostClass =
+	"inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-primary-700 transition-colors hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:text-neutral-500 disabled:hover:bg-transparent";

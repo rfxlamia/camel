@@ -1,3 +1,4 @@
+import { Settings } from "lucide-react";
 import { useState } from "react";
 import { useLocation } from "react-router";
 import {
@@ -10,6 +11,7 @@ import {
 	SettingsSection,
 	WorkspaceIdentitySection,
 } from "../features/settings";
+import PageHeader from "../shared/PageHeader";
 import { useShowToast } from "../shared/ToastContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
 
@@ -35,10 +37,16 @@ export default function SettingsPage() {
 
 	return (
 		<div className="mx-auto max-w-2xl p-6">
-			<h1 className="mb-6 text-2xl font-semibold text-neutral-900">Settings</h1>
+			<div className="mb-6">
+				<PageHeader
+					icon={Settings}
+					title="Settings"
+					subtitle={activeWorkspace.name}
+				/>
+			</div>
 
 			{!canEdit && (
-				<p className="mb-4 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
+				<p className="mb-4 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
 					Only workspace owners and admins can edit settings.
 				</p>
 			)}

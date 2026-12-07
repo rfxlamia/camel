@@ -1,4 +1,8 @@
 import { ClipboardList, RotateCcw } from "lucide-react";
+import {
+	buttonPrimaryClass,
+	buttonSecondaryClass,
+} from "../../shared/atomClasses";
 import type { MyWorkViewState } from "./myWorkUtils";
 import type { LoadError } from "./useMyWorkData";
 
@@ -52,7 +56,7 @@ export function TransientErrorState({
 			<button
 				type="button"
 				onClick={onRetry}
-				className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3 font-medium text-primary-700 text-sm shadow-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 motion-reduce:transition-none"
+				className={`mt-4 ${buttonSecondaryClass}`}
 			>
 				Try again
 			</button>
@@ -98,7 +102,7 @@ function SearchEmptyResult({
 				<button
 					type="button"
 					onClick={onShowAll}
-					className="mt-4 inline-flex h-9 items-center rounded-full border border-neutral-300 bg-white px-3 font-medium text-primary-700 text-sm shadow-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 motion-reduce:transition-none"
+					className={`mt-4 ${buttonSecondaryClass}`}
 				>
 					Search all work
 				</button>
@@ -136,7 +140,7 @@ function ScopeEmptyResult({
 				<button
 					type="button"
 					onClick={onShowAll}
-					className="mt-4 inline-flex h-9 items-center bg-ink px-3 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className={`mt-4 ${buttonPrimaryClass}`}
 				>
 					View all work
 				</button>

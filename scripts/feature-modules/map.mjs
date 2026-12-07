@@ -54,10 +54,6 @@ export const LINE_BUDGET_WAIVERS = new Map([
 	// edits (token, CTA and atom remaps). Remove each entry when the file is
 	// split during its Phase 1 redesign (#235).
 	[
-		"client/src/features/agent/AgentChatPanel.tsx",
-		"class/token-only brand remap + formatter reflow (#234); split in #235",
-	],
-	[
 		"client/src/features/board/BoardCardTaxonomyFields.tsx",
 		"class/token-only brand remap + formatter reflow (#234); split in #235",
 	],
@@ -66,19 +62,7 @@ export const LINE_BUDGET_WAIVERS = new Map([
 		"class/token-only brand remap + formatter reflow (#234); split in #235",
 	],
 	[
-		"client/src/features/settings/ManageMembersSection.tsx",
-		"class/token-only brand remap + formatter reflow (#234); split in #235",
-	],
-	[
-		"client/src/layout/sidebar/WorkspaceSwitcher.tsx",
-		"class/token-only brand remap + formatter reflow (#234); split in #235",
-	],
-	[
 		"client/src/pages/AuthPage.tsx",
-		"class/token-only brand remap + formatter reflow (#234); split in #235",
-	],
-	[
-		"client/src/pages/DashboardPage.tsx",
 		"class/token-only brand remap + formatter reflow (#234); split in #235",
 	],
 	[
@@ -86,23 +70,7 @@ export const LINE_BUDGET_WAIVERS = new Map([
 		"class/token-only brand remap + formatter reflow (#234); split in #235",
 	],
 	[
-		"client/src/pages/InboxPage.tsx",
-		"class/token-only brand remap + formatter reflow (#234); split in #235",
-	],
-	[
 		"client/src/pages/LandingPage.tsx",
-		"class/token-only brand remap + formatter reflow (#234); split in #235",
-	],
-	[
-		"client/src/pages/TrackerDetailPage.tsx",
-		"class/token-only brand remap + formatter reflow (#234); split in #235",
-	],
-	[
-		"client/src/pages/TrackerPage.tsx",
-		"class/token-only brand remap + formatter reflow (#234); split in #235",
-	],
-	[
-		"client/src/pages/TrackerProjectPage.tsx",
 		"class/token-only brand remap + formatter reflow (#234); split in #235",
 	],
 	[

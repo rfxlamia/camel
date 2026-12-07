@@ -1,33 +1,14 @@
 import { Activity as ActivityIcon, ArrowRight } from "lucide-react";
 import { Link } from "react-router";
-import { useBoard } from "../features/board";
+import { describeEvent, useBoard } from "../features/board";
 import { tagClass } from "../shared/atomClasses";
 import EmptyState from "../shared/EmptyState";
 import PageHeader from "../shared/PageHeader";
 import type { ActivityEvent } from "../types";
 import { formatRelativeTime } from "../types";
 
-export function describeEvent(e: ActivityEvent): string {
-	const card = e.cardTitle ? `“${e.cardTitle}”` : "a card";
-	switch (e.type) {
-		case "create":
-			return `added ${card}${e.toColumn ? ` to ${e.toColumn}` : ""}`;
-		case "move":
-			return `moved ${card}${e.fromColumn ? ` from ${e.fromColumn}` : ""}${
-				e.toColumn ? ` to ${e.toColumn}` : ""
-			}`;
-		case "update":
-			return `updated ${card}`;
-		case "delete":
-			return `deleted ${card}`;
-		case "attachment_added":
-			return `added an image to ${card}`;
-		case "attachment_removed":
-			return `removed an image from ${card}`;
-		default:
-			return `changed ${card}`;
-	}
-}
+// Kept for existing importers; the helper lives in the board module.
+export { describeEvent };
 
 const TYPE_META: Record<
 	ActivityEvent["type"],

@@ -1,0 +1,152 @@
+import { Folder, Signpost } from "lucide-react";
+import { useState } from "react";
+import {
+	type PickerOption,
+	TrackerPropertyPicker,
+} from "../../shared/TrackerPropertyPicker";
+import { isTaskOverdue } from "../../shared/trackerRollup";
+import type { WorkspaceMember } from "../../types";
+import TrackerDateFields from "./TrackerDateFields";
+import TrackerProperties from "./TrackerProperties";
+import type { ItemPropertyPatch } from "./trackerDetailPatch";
+import type {
+	TrackerProject,
+	TrackerVocabulary,
+	WorkItem,
+} from "./trackerTypes";
+
+interface TrackerDetailRailProps {
+	item: WorkItem;
+	startDate: string;
+	endDate: string;
+	onStartDateChange: (value: string) => void;
+	onEndDateChange: (value: string) => void;
+	projects: TrackerProject[];
+	statuses: TrackerVocabulary[];
+	priorities: TrackerVocabulary[];
+	labels: TrackerVocabulary[];
+	members: WorkspaceMember[];
+	onChange: (patch: ItemPropertyPatch) => void;
+}
+
+/** Schedule, project/phase pickers, and the property list beside the item. */
+export default function TrackerDetailRail({
+	item,
+	startDate,
+	endDate,
+	onStartDateChange,
+	onEndDateChange,
+	projects,
+	statuses,
+	priorities,
+	labels,
+	members,
+	onChange,
+}: TrackerDetailRailProps) {
+	const [openRailPicker, setOpenRailPicker] = useState<
+		"project" | "phase" | null
+	>(null);
+	const selectedProject = projects.find((p) => p.id === item.projectId);
+	const selectedPhase = selectedProject?.phases.find(
+		(p) => p.id === item.phaseId,
+	);
+	const projectOptions: PickerOption[] = projects.map((p) => ({
+		id: String(p.id),
+		label: p.name,
+		selected: p.id === item.projectId,
+	}));
+	const phaseOptions: PickerOption[] = (selectedProject?.phases ?? []).map(
+		(ph) => ({
+			id: String(ph.id),
+			label: ph.name,
+			selected: ph.id === item.phaseId,
+		}),
+	);
+
+	return (
+		<div className="order-first shrink-0 border-neutral-200 lg:order-none lg:w-[264px] lg:shrink-0 lg:border-l [&>aside]:lg:border-l-0 [&>aside]:lg:w-full">
+			<div className="border-neutral-200 border-b px-4 py-4 md:px-6 lg:border-b-0 lg:px-5 lg:pt-6 lg:pb-4">
+				<h2 className="font-medium text-[11px] text-neutral-500 uppercase tracking-[0.08em]">
+					{item.source === "board" ? "Due date" : "Schedule"}
+				</h2>
+				<div className="mt-3">
+					{item.source === "board" ? (
+						<p className="text-neutral-700 text-sm">
+							{item.dueDate ?? "No due date"}
+						</p>
+					) : (
+						<>
+							<TrackerDateFields
+								idPrefix="tracker-detail"
+								layout="rail"
+								startDate={startDate}
+								endDate={endDate}
+								onStartDateChange={onStartDateChange}
+								onEndDateChange={onEndDateChange}
+							/>
+							{isTaskOverdue(item) && (
+								<p
+									aria-label="Overdue"
+									className="mt-2 font-medium text-error-900 text-xs"
+								>
+									Overdue
+								</p>
+							)}
+						</>
+					)}
+				</div>
+				{projects.length > 0 && (
+					<div className="mt-4 flex flex-col gap-1.5">
+						<TrackerPropertyPicker
+							placeholder="Project"
+							value={selectedProject?.name}
+							icon={
+								<Folder
+									size={14}
+									className="shrink-0 text-neutral-500"
+									aria-hidden
+								/>
+							}
+							searchPlaceholder="Set project to…"
+							options={projectOptions}
+							open={openRailPicker === "project"}
+							onOpenChange={(open) =>
+								setOpenRailPicker(open ? "project" : null)
+							}
+							onSelect={(id) =>
+								onChange({ projectId: Number(id), phaseId: null })
+							}
+						/>
+						<TrackerPropertyPicker
+							placeholder="Phase"
+							value={selectedPhase?.name}
+							icon={
+								<Signpost
+									size={14}
+									className="shrink-0 text-neutral-500"
+									aria-hidden
+								/>
+							}
+							searchPlaceholder="Set phase to…"
+							options={phaseOptions}
+							open={openRailPicker === "phase"}
+							onOpenChange={(open) => setOpenRailPicker(open ? "phase" : null)}
+							onSelect={(id) => {
+								if (item.projectId == null) return;
+								onChange({ projectId: item.projectId, phaseId: Number(id) });
+							}}
+						/>
+					</div>
+				)}
+			</div>
+			<TrackerProperties
+				item={item}
+				statuses={statuses}
+				priorities={priorities}
+				labels={labels}
+				members={members}
+				onChange={onChange}
+			/>
+		</div>
+	);
+}

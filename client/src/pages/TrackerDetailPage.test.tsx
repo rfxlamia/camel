@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -657,5 +658,73 @@ describe("TrackerDetailPage dates and project/phase pickers", () => {
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		expect(screen.getByLabelText(/overdue/i)).toBeTruthy();
 		vi.useRealTimers();
+	});
+});
+
+describe("TrackerDetailPage write races (PR #242 review)", () => {
+	it("keeps text typed while a save is in flight", async () => {
+		let resolveSave: (value: typeof item) => void = () => {};
+		mockUpdateTrackerItem.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveSave = resolve;
+				}),
+		);
+		render(<TrackerDetailPage />);
+		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
+		fireEvent.change(screen.getByDisplayValue("Workspace Rename"), {
+			target: { value: "First" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		await waitFor(() => expect(mockUpdateTrackerItem).toHaveBeenCalledTimes(1));
+		fireEvent.change(screen.getByDisplayValue("First"), {
+			target: { value: "Second" },
+		});
+
+		await act(async () => resolveSave({ ...item, title: "First", version: 2 }));
+		expect(screen.getByDisplayValue("Second")).toBeTruthy();
+		expect(screen.queryByDisplayValue("First")).toBeNull();
+	});
+
+	it("ignores a load that started before a property write finished", async () => {
+		let resolveStale: (value: typeof item) => void = () => {};
+		mockGetTrackerItem.mockResolvedValueOnce(item).mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveStale = resolve;
+				}),
+		);
+		mockUpdateTrackerItem.mockResolvedValue({
+			...item,
+			status: inProgress,
+			version: 2,
+		});
+		let sseHandler:
+			| ((e: { type: string; trackerItemId?: number }) => void)
+			| undefined;
+		mockUseBoard.mockReturnValue({
+			refreshTrackerList: vi.fn(),
+			subscribeTrackerEvents: (cb: typeof sseHandler) => {
+				sseHandler = cb;
+				return () => {};
+			},
+		});
+		render(<TrackerDetailPage />);
+		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: /backlog/i })).toBeTruthy(),
+		);
+		act(() => sseHandler?.({ type: "tracker.updated", trackerItemId: 42 }));
+		await waitFor(() => expect(mockGetTrackerItem).toHaveBeenCalledTimes(2));
+
+		fireEvent.click(screen.getByRole("button", { name: /backlog/i }));
+		fireEvent.click(screen.getByRole("option", { name: /in progress/i }));
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: /in progress/i })).toBeTruthy(),
+		);
+
+		await act(async () => resolveStale(item));
+		expect(screen.getByRole("button", { name: /in progress/i })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: /backlog/i })).toBeNull();
 	});
 });

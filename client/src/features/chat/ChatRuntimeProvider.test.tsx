@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatRuntimeProvider } from "./ChatRuntimeProvider";
 import { ChatPanel } from "./ui";
 
@@ -19,6 +19,8 @@ vi.mock("./useChatStream", () => ({
 }));
 
 describe("ChatRuntimeProvider", () => {
+	afterEach(cleanup);
+
 	beforeEach(() => {
 		global.ResizeObserver = class {
 			observe() {}
@@ -34,5 +36,21 @@ describe("ChatRuntimeProvider", () => {
 			</ChatRuntimeProvider>,
 		);
 		expect(screen.getByPlaceholderText("Message Camel…")).toBeTruthy();
+	});
+
+	it("styles the composer with the brief input and primary button atoms", () => {
+		render(
+			<ChatRuntimeProvider threadId="42" workspaceId={7}>
+				<ChatPanel />
+			</ChatRuntimeProvider>,
+		);
+		const input = screen.getByPlaceholderText("Message Camel…");
+		expect(input.className).toContain("rounded-md");
+		expect(input.className).toContain("border-neutral-500");
+		expect(input.className).toContain("bg-white");
+		const send = screen.getByRole("button", { name: "Send" });
+		expect(send.className).toContain("bg-ink");
+		expect(send.className).toContain("rounded-full");
+		expect(send.className).toContain("inline-flex");
 	});
 });

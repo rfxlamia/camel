@@ -14,7 +14,6 @@ import {
 } from "@dnd-kit/sortable";
 import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { tagClass } from "../../shared/atomClasses";
 import { formatDueDate } from "../../shared/boardViewUtils";
 import {
 	isPhaseOverdue,
@@ -23,6 +22,7 @@ import {
 	sectionBounds,
 } from "../../shared/trackerRollup";
 import type { TrackerPhase, TrackerVocabulary, WorkItem } from "../../types";
+import { TrackerHealthPill } from "./TrackerHealthPill";
 import {
 	SortableTrackerRow,
 	StaticTrackerRow,
@@ -114,14 +114,15 @@ export default function TrackerPhaseSection({
 	return (
 		<section
 			data-testid={`phase-${label}`}
-			className="border-neutral-200 border-b last:border-b-0"
+			className="mx-4 my-3 rounded-lg border border-neutral-200 bg-white shadow-sm md:mx-6"
 		>
-			<div className="group/head flex min-h-9 items-center gap-2 bg-neutral-100/80 px-4 py-1.5 md:px-6">
+			<div className="group/head flex min-h-9 flex-wrap items-center gap-2 px-3 py-2 md:px-4">
 				<button
 					type="button"
+					aria-expanded={!collapsed}
 					data-testid={`toggle-phase-${sectionKey}`}
 					onClick={onToggle}
-					className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					<ChevronRight
 						size={13}
@@ -135,26 +136,23 @@ export default function TrackerPhaseSection({
 							<span className="truncate font-medium text-neutral-800 text-sm">
 								{label}
 							</span>
-							{overdue && (
-								<span
-									aria-label="Overdue"
-									className={`shrink-0 bg-error-100 text-error-900 ${tagClass}`}
-								>
-									Overdue
-								</span>
-							)}
+							<TrackerHealthPill overdue={overdue} />
 						</div>
 						{subtitle && (
 							<p className="truncate text-neutral-600 text-sm">{subtitle}</p>
 						)}
 					</div>
 				</button>
-				<div className="w-40 shrink-0">
-					<TrackerProgressBar rollup={rollupResult} />
+				<div className="order-last flex w-full min-w-0 items-center gap-2 md:order-none md:w-auto">
+					<div className="min-w-0 flex-1 md:w-32 md:flex-none">
+						<TrackerProgressBar rollup={rollupResult} />
+					</div>
+					{dateRange && (
+						<span className="shrink-0 text-neutral-600 text-xs">
+							{dateRange}
+						</span>
+					)}
 				</div>
-				{dateRange && (
-					<span className="shrink-0 text-neutral-500 text-xs">{dateRange}</span>
-				)}
 				{phase && onRename && (
 					<button
 						type="button"
@@ -197,7 +195,7 @@ export default function TrackerPhaseSection({
 						items={sortableIds}
 						strategy={verticalListSortingStrategy}
 					>
-						<div className="divide-y divide-neutral-200/70 bg-white">
+						<div className="divide-y divide-neutral-200/70 border-t border-neutral-200">
 							{items.map((item) =>
 								item.source === "board" ? (
 									<StaticTrackerRow

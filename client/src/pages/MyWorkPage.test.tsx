@@ -269,12 +269,12 @@ describe("MyWorkPage", () => {
 		expect(filterRow.className).toContain("z-20");
 		expect(filterRow.className).toContain("border-neutral-200/70");
 		expect(filterRow.className).toContain("backdrop-blur-md");
-		expect(filterRow.className).toContain("rounded-t-md");
+		expect(filterRow.className).toContain("rounded-t-lg");
 		expect(filterRow.className).toContain("bg-white/80");
 		expect(filterRow.className).not.toContain("border-y");
 		const group = screen.getByTestId("my-work-group-started");
 		expect(filterRow.parentElement).toBe(group.parentElement);
-		expect(filterRow.parentElement?.className).toContain("rounded-md");
+		expect(filterRow.parentElement?.className).toContain("rounded-lg");
 		expect(filterRow.parentElement?.className).toContain("border");
 		expect(filterRow.parentElement?.className).not.toContain("overflow-hidden");
 		expect(
@@ -359,7 +359,7 @@ describe("MyWorkPage", () => {
 		);
 		expect(
 			screen.getByTestId("my-work-filter-row").parentElement?.className,
-		).toContain("rounded-md");
+		).toContain("rounded-lg");
 		const loadingStatus = screen.getByRole("status", {
 			name: "Loading your work",
 		});
@@ -421,7 +421,7 @@ describe("MyWorkPage", () => {
 		);
 		expect(
 			screen.getByTestId("my-work-filter-row").parentElement?.className,
-		).toContain("rounded-md");
+		).toContain("rounded-lg");
 		expect(screen.getByRole("button", { name: /view all work/i })).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: /view all work/i }));
 		await waitFor(() =>

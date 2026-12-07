@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
 import {
+	buttonPrimaryClass,
 	inputBaseClass,
 	inputErrClass,
 	inputOkClass,
@@ -93,7 +94,7 @@ export function InviteMemberSection({
 						className={`w-full px-3 py-2 text-sm ${inputBaseClass} ${inviteError ? inputErrClass : inputOkClass}`}
 					/>
 					{inviteError && (
-						<p className="mt-1 text-xs text-error-500">{inviteError}</p>
+						<p className="mt-1 text-sm text-error-500">{inviteError}</p>
 					)}
 				</div>
 				<div className="relative">
@@ -110,7 +111,7 @@ export function InviteMemberSection({
 					</select>
 					<div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
 						<svg
-							className="h-5 w-5 text-neutral-400"
+							className="h-5 w-5 text-neutral-600"
 							viewBox="0 0 20 20"
 							fill="currentColor"
 							aria-hidden="true"
@@ -127,7 +128,7 @@ export function InviteMemberSection({
 					type="button"
 					onClick={handleInviteMember}
 					disabled={isInviting || !inviteUsername.trim()}
-					className="inline-flex items-center justify-center bg-ink px-4 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
+					className={buttonPrimaryClass}
 				>
 					{isInviting ? "Sending..." : "Invite"}
 				</button>
