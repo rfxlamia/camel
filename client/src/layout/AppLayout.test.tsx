@@ -173,7 +173,7 @@ describe("AppLayout My Work detail overlay", () => {
 		).toBeTruthy();
 	});
 
-	it("shows live card counts in the Board header", () => {
+	it("shows completed card progress and the in-progress count in the Board header", () => {
 		mockUseBoard.mockReturnValue({
 			columns: [
 				{
@@ -192,9 +192,26 @@ describe("AppLayout My Work detail overlay", () => {
 		const stats = within(screen.getByRole("banner")).getByRole("group", {
 			name: "Board statistics",
 		});
-		expect(stats.textContent?.replace(/\s/g, "")).toContain(
-			"3cards1inprogress1done",
+		expect(
+			within(stats).getByRole("img", { name: "33% complete" }),
+		).toBeTruthy();
+		expect(within(stats).getByText("1 / 3")).toBeTruthy();
+		expect(within(stats).getByText(/1 in progress/)).toBeTruthy();
+		expect(stats.nextElementSibling).toBe(
+			screen.getByRole("link", { name: "Inbox" }),
 		);
+	});
+
+	it("shows zero progress when the Board has a column but no cards", () => {
+		mockUseBoard.mockReturnValue({ columns: [{ cards: [] }] });
+		renderLayout("/board");
+		const stats = within(screen.getByRole("banner")).getByRole("group", {
+			name: "Board statistics",
+		});
+		expect(
+			within(stats).getByRole("img", { name: "0% complete" }),
+		).toBeTruthy();
+		expect(within(stats).getByText("0 / 0")).toBeTruthy();
 	});
 
 	it.each([
@@ -238,7 +255,7 @@ describe("AppLayout My Work detail overlay", () => {
 
 	it.each([
 		1, 6,
-	])("keeps focus and %i online avatars in the header", (count) => {
+	])("shows %i online avatars in the Board header without the focus indicator", (count) => {
 		mockUseWorkspace.mockReturnValue({
 			user: { id: 1 },
 			settings: { boardName: "Camel", logoPath: null },
@@ -257,7 +274,13 @@ describe("AppLayout My Work detail overlay", () => {
 		expect(
 			header.getByText(count === 1 ? "Just you" : "6 online"),
 		).toBeTruthy();
-		fireEvent.click(header.getByRole("button", { name: "Focus active" }));
+		expect(header.queryByRole("button", { name: "Focus active" })).toBeNull();
+	});
+
+	it("keeps the focus indicator usable outside Board", () => {
+		mockFocusSession.mockReturnValue({ session: { id: 1 }, loading: false });
+		renderLayout("/my-work");
+		fireEvent.click(screen.getByRole("button", { name: "Focus active" }));
 		expect(
 			screen.getByRole("heading", { name: "Focus destination" }),
 		).toBeTruthy();

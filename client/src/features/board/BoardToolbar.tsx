@@ -5,30 +5,8 @@ import type { Column } from "../../types";
 import type { BoardViewMode } from "./boardViewPrefs";
 import ViewSwitcher from "./ViewSwitcher";
 
-function StatChip({
-	dot,
-	value,
-	label,
-}: {
-	dot: string;
-	value: number | string;
-	label: string;
-}) {
-	return (
-		<span className="inline-flex items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 py-1.5 shadow-sm">
-			<span className={`size-2 rounded-full ${dot}`} aria-hidden />
-			<span className="flex flex-col leading-tight">
-				<span className="text-base font-bold tabular-nums text-ink">
-					{value}
-				</span>
-				<span className="text-sm text-neutral-600">{label}</span>
-			</span>
-		</span>
-	);
-}
-
 export function BoardHeaderStats({ columns }: { columns: Column[] | null }) {
-	const s = useMemo(() => {
+	const { total, active, done } = useMemo(() => {
 		let total = 0;
 		let active = 0;
 		let done = 0;
@@ -43,15 +21,41 @@ export function BoardHeaderStats({ columns }: { columns: Column[] | null }) {
 	}, [columns]);
 
 	if (!columns?.length) return null;
+	const percentage = total > 0 ? Math.round((done / total) * 100) : 0;
+
 	return (
 		<div
 			role="group"
 			aria-label="Board statistics"
-			className="order-last flex w-full min-w-0 flex-wrap items-center gap-2 md:order-none md:w-auto"
+			className="inline-flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-white px-3 py-1.5 shadow-sm"
 		>
-			<StatChip dot="bg-neutral-500" value={s.total} label="cards" />
-			<StatChip dot="bg-primary-500" value={s.active} label="in progress" />
-			<StatChip dot="bg-success-500" value={s.done} label="done" />
+			<div className="flex items-center gap-2.5">
+				<div
+					role="img"
+					aria-label={`${percentage}% complete`}
+					className="grid size-11 shrink-0 place-items-center rounded-full"
+					style={{
+						background: `conic-gradient(var(--color-accent-400) ${percentage}%, var(--color-neutral-200) 0)`,
+					}}
+				>
+					<span
+						aria-hidden
+						className="grid size-9 place-items-center rounded-full bg-white text-xs font-bold tabular-nums text-ink"
+					>
+						{percentage}%
+					</span>
+				</div>
+				<div className="flex flex-col leading-tight">
+					<span className="text-sm text-neutral-600">Board progress</span>
+					<span className="text-sm font-bold tabular-nums text-ink">
+						{done} / {total}{" "}
+						<span className="font-normal text-neutral-600">cards</span>
+					</span>
+				</div>
+			</div>
+			<span className="whitespace-nowrap border-l border-neutral-200 pl-3 text-sm tabular-nums text-neutral-600">
+				{active} in progress
+			</span>
 		</div>
 	);
 }

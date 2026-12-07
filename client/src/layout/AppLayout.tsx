@@ -193,16 +193,21 @@ export default function AppLayout() {
 							)}
 						</div>
 
-						{onBoard && <AppBoardStats />}
 						<div
 							className={
 								onBoard
-									? "ml-auto flex min-w-0 flex-wrap items-center gap-2 md:gap-3"
+									? "ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 md:gap-3"
 									: "flex items-center gap-3"
 							}
 						>
-							<FocusIndicator />
-							{onBoard && <BoardInboxLink />}
+							{onBoard ? (
+								<div className="flex min-w-0 items-center gap-2 md:gap-3">
+									<AppBoardStats />
+									<BoardInboxLink />
+								</div>
+							) : (
+								<FocusIndicator />
+							)}
 							<PresenceBar users={presence} self={user} />
 							{onBoard &&
 								activeWorkspace &&
