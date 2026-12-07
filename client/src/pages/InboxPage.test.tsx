@@ -20,7 +20,8 @@ const { mockUseNotificationsContext, mockNavigate } = vi.hoisted(() => ({
 	mockNavigate: vi.fn(),
 }));
 
-vi.mock("../features/notifications", () => ({
+vi.mock("../features/notifications", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../features/notifications")>()),
 	useNotificationsContext: () => mockUseNotificationsContext(),
 }));
 

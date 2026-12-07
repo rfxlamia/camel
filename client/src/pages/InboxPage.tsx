@@ -1,22 +1,15 @@
-import {
-	AlarmClock,
-	CalendarClock,
-	CheckCheck,
-	ChevronRight,
-	Inbox,
-	type LucideIcon,
-	Sparkles,
-	TriangleAlert,
-	UserCheck,
-	UserPlus,
-} from "lucide-react";
+import { CheckCheck, ChevronRight, Inbox } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { useNotificationsContext } from "../features/notifications";
+import {
+	InboxFilterTab,
+	InboxNotificationItem,
+	InboxSkeleton,
+	useNotificationsContext,
+} from "../features/notifications";
 import EmptyState from "../shared/EmptyState";
 import PageHeader from "../shared/PageHeader";
-import type { AppNotification, AppNotificationType } from "../types";
-import { formatRelativeTime } from "../types";
+import type { AppNotification } from "../types";
 
 /**
  * InboxPage — workspace-scoped notification center.
@@ -24,29 +17,10 @@ import { formatRelativeTime } from "../types";
  * Colors, typography, and spacing follow docs/pocket/rule/creative-brief.md
  * (calm Notion/Linear, muted chroma). Each notification carries a type-specific
  * icon + semantic tint so its purpose is legible at a glance; rows are grouped
- * by day and an "Unread" filter narrows the view. The empty state names what
+ * by day and an "Unread" filter narrows the view. Row, filter tab, and
+ * skeleton views live in features/notifications. The empty state names what
  * lands here and offers a way back to the board — never a dead end.
  */
-
-type TypeMeta = { icon: LucideIcon; chip: string };
-
-/** Per-type icon + semantic tint (bg-100 / text-900 from the brief). */
-const TYPE_META: Record<AppNotificationType, TypeMeta> = {
-	card_assigned: { icon: UserPlus, chip: "bg-primary-100 text-primary-700" },
-	due_date_changed: { icon: CalendarClock, chip: "bg-info-100 text-info-900" },
-	due_date_reminder: {
-		icon: AlarmClock,
-		chip: "bg-warning-100 text-warning-900",
-	},
-	welcome: { icon: Sparkles, chip: "bg-accent-100 text-accent-700" },
-	member_joined: { icon: UserCheck, chip: "bg-success-100 text-success-900" },
-	system_alert: { icon: TriangleAlert, chip: "bg-error-100 text-error-900" },
-};
-
-const FALLBACK_META: TypeMeta = {
-	icon: Inbox,
-	chip: "bg-neutral-100 text-neutral-700",
-};
 
 /** Bucket a notification into a human day group, preserving input order. */
 function dayGroup(iso: string): "Hari ini" | "Kemarin" | "Sebelumnya" {
@@ -142,13 +116,13 @@ export default function InboxPage() {
 					role="tablist"
 					aria-label="Filter notifikasi"
 				>
-					<FilterTab
+					<InboxFilterTab
 						active={filter === "all"}
 						onClick={() => setFilter("all")}
 						label="Semua"
 						count={notifications.length}
 					/>
-					<FilterTab
+					<InboxFilterTab
 						active={filter === "unread"}
 						onClick={() => setFilter("unread")}
 						label="Belum dibaca"
@@ -199,7 +173,7 @@ export default function InboxPage() {
 									</h2>
 									<ul className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-white">
 										{items.map((n) => (
-											<NotificationItem
+											<InboxNotificationItem
 												key={n.id}
 												notification={n}
 												onClick={handleItemClick}
@@ -224,160 +198,6 @@ export default function InboxPage() {
 					</>
 				)}
 			</div>
-		</div>
-	);
-}
-
-/* ------------------------------------------------------------------ */
-/*  Filter tab                                                         */
-/* ------------------------------------------------------------------ */
-
-function FilterTab({
-	active,
-	onClick,
-	label,
-	count,
-}: {
-	active: boolean;
-	onClick: () => void;
-	label: string;
-	count: number;
-}) {
-	return (
-		<button
-			type="button"
-			role="tab"
-			aria-selected={active}
-			onClick={onClick}
-			className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
-				active
-					? "bg-white font-medium text-neutral-900 shadow-sm"
-					: "text-neutral-600 hover:text-neutral-900"
-			}`}
-		>
-			{label}
-			<span
-				className={`rounded-full px-1.5 text-xs tabular-nums ${
-					active ? "bg-primary-100 text-primary-700" : "text-neutral-500"
-				}`}
-			>
-				{count}
-			</span>
-		</button>
-	);
-}
-
-/* ------------------------------------------------------------------ */
-/*  Notification item                                                  */
-/* ------------------------------------------------------------------ */
-
-function NotificationItem({
-	notification: n,
-	onClick,
-}: {
-	notification: AppNotification;
-	onClick: (n: AppNotification) => void;
-}) {
-	const isUnread = n.readAt === null;
-	const isDeleted = n.sourceDeleted;
-	const { icon: TypeIcon, chip } = TYPE_META[n.type] ?? FALLBACK_META;
-
-	return (
-		<li
-			className={`group relative flex items-start gap-3 px-4 py-3 transition-colors ${
-				isDeleted
-					? "cursor-not-allowed opacity-60"
-					: isUnread
-						? "cursor-pointer bg-primary-100/40 hover:bg-primary-100/70"
-						: "cursor-pointer hover:bg-neutral-100"
-			}`}
-			onClick={() => {
-				if (!isDeleted) void onClick(n);
-			}}
-			onKeyDown={(e) => {
-				if (!isDeleted && (e.key === "Enter" || e.key === " ")) {
-					e.preventDefault();
-					void onClick(n);
-				}
-			}}
-			role={isDeleted ? undefined : "button"}
-			tabIndex={isDeleted ? undefined : 0}
-			aria-label={n.title}
-		>
-			{/* Unread accent rail */}
-			{isUnread && !isDeleted && (
-				<span
-					className="absolute inset-y-0 left-0 w-0.5 bg-primary-600"
-					aria-hidden
-				/>
-			)}
-
-			{/* Type icon chip */}
-			<span
-				className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${chip}`}
-				aria-hidden
-			>
-				<TypeIcon size={16} />
-			</span>
-
-			<div className="min-w-0 flex-1">
-				<div className="flex items-start gap-2">
-					<p
-						className={`min-w-0 flex-1 text-sm leading-snug ${
-							isUnread ? "font-semibold text-neutral-900" : "text-neutral-700"
-						}`}
-					>
-						{n.title}
-					</p>
-					<time className="shrink-0 pt-0.5 text-xs text-neutral-500 tabular-nums">
-						{formatRelativeTime(n.createdAt)}
-					</time>
-					{isUnread ? (
-						<span
-							data-testid={`unread-dot-${n.id}`}
-							className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary-600"
-							aria-hidden
-						/>
-					) : (
-						<span className="mt-1.5 h-2 w-2 shrink-0" aria-hidden />
-					)}
-				</div>
-
-				{n.body && (
-					<p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-neutral-600">
-						{n.body}
-					</p>
-				)}
-
-				{isDeleted && (
-					<span className="mt-1.5 inline-flex items-center gap-1 rounded bg-neutral-200 px-1.5 py-0.5 text-xs text-neutral-600">
-						Card no longer exists
-					</span>
-				)}
-			</div>
-		</li>
-	);
-}
-
-/* ------------------------------------------------------------------ */
-/*  Loading skeleton                                                   */
-/* ------------------------------------------------------------------ */
-
-function InboxSkeleton() {
-	return (
-		<div className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
-			{[0, 1, 2, 3].map((i) => (
-				<div
-					key={i}
-					className="flex items-start gap-3 border-b border-neutral-200 px-4 py-3 last:border-b-0"
-				>
-					<div className="h-8 w-8 shrink-0 animate-pulse rounded-lg bg-neutral-200" />
-					<div className="flex-1 space-y-2 py-0.5">
-						<div className="h-3 w-2/3 animate-pulse rounded bg-neutral-200" />
-						<div className="h-3 w-1/3 animate-pulse rounded bg-neutral-100" />
-					</div>
-				</div>
-			))}
 		</div>
 	);
 }

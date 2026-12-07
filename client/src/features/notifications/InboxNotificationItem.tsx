@@ -1,0 +1,121 @@
+import {
+	AlarmClock,
+	CalendarClock,
+	Inbox,
+	type LucideIcon,
+	Sparkles,
+	TriangleAlert,
+	UserCheck,
+	UserPlus,
+} from "lucide-react";
+import { formatRelativeTime } from "../../types";
+import type { AppNotification, AppNotificationType } from "./notificationTypes";
+
+type TypeMeta = { icon: LucideIcon; chip: string };
+
+/** Per-type icon + semantic tint (bg-100 / text-900 from the brief). */
+const TYPE_META: Record<AppNotificationType, TypeMeta> = {
+	card_assigned: { icon: UserPlus, chip: "bg-primary-100 text-primary-700" },
+	due_date_changed: { icon: CalendarClock, chip: "bg-info-100 text-info-900" },
+	due_date_reminder: {
+		icon: AlarmClock,
+		chip: "bg-warning-100 text-warning-900",
+	},
+	welcome: { icon: Sparkles, chip: "bg-accent-100 text-accent-700" },
+	member_joined: { icon: UserCheck, chip: "bg-success-100 text-success-900" },
+	system_alert: { icon: TriangleAlert, chip: "bg-error-100 text-error-900" },
+};
+
+const FALLBACK_META: TypeMeta = {
+	icon: Inbox,
+	chip: "bg-neutral-100 text-neutral-700",
+};
+
+/** One inbox row: type chip, title, time, unread marker, and body preview. */
+export default function InboxNotificationItem({
+	notification: n,
+	onClick,
+}: {
+	notification: AppNotification;
+	onClick: (n: AppNotification) => void;
+}) {
+	const isUnread = n.readAt === null;
+	const isDeleted = n.sourceDeleted;
+	const { icon: TypeIcon, chip } = TYPE_META[n.type] ?? FALLBACK_META;
+
+	return (
+		<li
+			className={`group relative flex items-start gap-3 px-4 py-3 transition-colors ${
+				isDeleted
+					? "cursor-not-allowed opacity-60"
+					: isUnread
+						? "cursor-pointer bg-primary-100/40 hover:bg-primary-100/70"
+						: "cursor-pointer hover:bg-neutral-100"
+			}`}
+			onClick={() => {
+				if (!isDeleted) void onClick(n);
+			}}
+			onKeyDown={(e) => {
+				if (!isDeleted && (e.key === "Enter" || e.key === " ")) {
+					e.preventDefault();
+					void onClick(n);
+				}
+			}}
+			role={isDeleted ? undefined : "button"}
+			tabIndex={isDeleted ? undefined : 0}
+			aria-label={n.title}
+		>
+			{/* Unread accent rail */}
+			{isUnread && !isDeleted && (
+				<span
+					className="absolute inset-y-0 left-0 w-0.5 bg-primary-600"
+					aria-hidden
+				/>
+			)}
+
+			{/* Type icon chip */}
+			<span
+				className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${chip}`}
+				aria-hidden
+			>
+				<TypeIcon size={16} />
+			</span>
+
+			<div className="min-w-0 flex-1">
+				<div className="flex items-start gap-2">
+					<p
+						className={`min-w-0 flex-1 text-sm leading-snug ${
+							isUnread ? "font-semibold text-neutral-900" : "text-neutral-700"
+						}`}
+					>
+						{n.title}
+					</p>
+					<time className="shrink-0 pt-0.5 text-xs text-neutral-500 tabular-nums">
+						{formatRelativeTime(n.createdAt)}
+					</time>
+					{isUnread ? (
+						<span
+							data-testid={`unread-dot-${n.id}`}
+							className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary-600"
+							aria-hidden
+						/>
+					) : (
+						<span className="mt-1.5 h-2 w-2 shrink-0" aria-hidden />
+					)}
+				</div>
+
+				{n.body && (
+					<p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-neutral-600">
+						{n.body}
+					</p>
+				)}
+
+				{isDeleted && (
+					<span className="mt-1.5 inline-flex items-center gap-1 rounded bg-neutral-200 px-1.5 py-0.5 text-xs text-neutral-600">
+						Card no longer exists
+					</span>
+				)}
+			</div>
+		</li>
+	);
+}
