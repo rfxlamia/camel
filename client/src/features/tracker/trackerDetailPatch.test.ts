@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import {
+	buildDraftPatch,
+	resolvePropertyPatch,
+	trackerEventKey,
+} from "./trackerDetailPatch";
+import type { WorkItem } from "./trackerTypes";
+
+const item = {
+	id: 5,
+	key: "TRK-5",
+	version: 3,
+	startDate: "2026-01-01",
+	endDate: null,
+	assignees: [{ id: 1 }, { id: 2 }],
+	labels: [{ id: 9 }],
+} as unknown as WorkItem;
+
+describe("trackerEventKey", () => {
+	it("matches on payload key when present", () => {
+		expect(
+			trackerEventKey(
+				{ type: "card.updated", payload: { key: "TRK-5" } },
+				"TRK-5",
+				5,
+				"tracker",
+			),
+		).toBe(true);
+		expect(
+			trackerEventKey(
+				{
+					type: "tracker.updated",
+					payload: { key: "TRK-6" },
+					trackerItemId: 5,
+				},
+				"TRK-5",
+				5,
+				"tracker",
+			),
+		).toBe(false);
+	});
+
+	it("falls back to the tracker item id for tracker-sourced items only", () => {
+		const event = { type: "tracker.updated", trackerItemId: 5 };
+		expect(trackerEventKey(event, "TRK-5", 5, "tracker")).toBe(true);
+		expect(trackerEventKey(event, "TRK-5", 5, "board")).toBe(false);
+		expect(trackerEventKey({ type: "x" }, "TRK-5", 5, "tracker")).toBe(false);
+	});
+});
+
+describe("resolvePropertyPatch", () => {
+	it("expands toggles into id lists and keeps other fields", () => {
+		expect(
+			resolvePropertyPatch(
+				{ assigneeToggle: 2, labelToggle: 4, priorityId: 7 },
+				item,
+			),
+		).toEqual({ priorityId: 7, assigneeIds: [1], labelIds: [9, 4] });
+	});
+});
+
+describe("buildDraftPatch", () => {
+	it("always sends title, description, version; dates only when changed", () => {
+		expect(
+			buildDraftPatch(
+				{
+					title: "T",
+					description: "D",
+					startDate: "2026-01-01",
+					endDate: "",
+				},
+				item,
+			),
+		).toEqual({ title: "T", description: "D", version: 3 });
+		expect(
+			buildDraftPatch(
+				{ title: "T", description: "", startDate: "", endDate: "2026-02-01" },
+				item,
+			),
+		).toEqual({
+			title: "T",
+			description: "",
+			version: 3,
+			startDate: null,
+			endDate: "2026-02-01",
+		});
+	});
+});

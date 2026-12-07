@@ -10,6 +10,10 @@ export {
 } from "./TrackerCreateMetadataFields";
 export { default as TrackerCreateModal } from "./TrackerCreateModal";
 export { default as TrackerDateFields } from "./TrackerDateFields";
+export { default as TrackerDetailBoardInfo } from "./TrackerDetailBoardInfo";
+export { default as TrackerDetailDraftBar } from "./TrackerDetailDraftBar";
+export { default as TrackerDetailHeader } from "./TrackerDetailHeader";
+export { default as TrackerDetailRail } from "./TrackerDetailRail";
 export { default as TrackerListToolbar } from "./TrackerListToolbar";
 export type { PhaseEditorValues } from "./TrackerPhaseEditor";
 export { default as TrackerPhaseEditor } from "./TrackerPhaseEditor";
@@ -80,6 +84,11 @@ export type {
 	WorkItem,
 	WorkItemSource,
 } from "./trackerTypes";
+export {
+	type TrackerDetailData,
+	useTrackerDetailData,
+} from "./useTrackerDetailData";
+export { useTrackerDetailEditing } from "./useTrackerDetailEditing";
 export {
 	type TrackerListData,
 	useTrackerListData,

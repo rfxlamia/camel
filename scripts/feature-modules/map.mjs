@@ -90,10 +90,6 @@ export const LINE_BUDGET_WAIVERS = new Map([
 		"class/token-only brand remap + formatter reflow (#234); split in #235",
 	],
 	[
-		"client/src/pages/TrackerDetailPage.tsx",
-		"class/token-only brand remap + formatter reflow (#234); split in #235",
-	],
-	[
 		"client/src/shared/TaskTitleEditor.tsx",
 		"class/token-only brand remap + formatter reflow (#234); split in #235",
 	],
