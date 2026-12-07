@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
 import {
 	inputBaseClass,
@@ -10,7 +10,13 @@ import { useWorkspace } from "../../shared/WorkspaceContext";
 import { SettingsSection } from "./SettingsSection";
 import { canEditWorkspaceSettings } from "./settingsValidation";
 
-export function InviteMemberSection({ onInvited }: { onInvited?: () => void }) {
+export function InviteMemberSection({
+	focusUsername,
+	onInvited,
+}: {
+	focusUsername?: boolean;
+	onInvited?: () => void;
+}) {
 	const { activeWorkspaceId, activeWorkspace, reloadWorkspaces } =
 		useWorkspace();
 	const showToast = useShowToast();
@@ -22,6 +28,11 @@ export function InviteMemberSection({ onInvited }: { onInvited?: () => void }) {
 	const [inviteRole, setInviteRole] = useState<"member" | "admin">("member");
 	const [inviteError, setInviteError] = useState<string | null>(null);
 	const [isInviting, setIsInviting] = useState(false);
+	const usernameRef = useRef<HTMLInputElement>(null);
+
+	useEffect(() => {
+		if (focusUsername && canEdit) usernameRef.current?.focus();
+	}, [canEdit, focusUsername]);
 
 	async function handleInviteMember() {
 		if (!canEdit || activeWorkspaceId === null) return;
@@ -65,7 +76,10 @@ export function InviteMemberSection({ onInvited }: { onInvited?: () => void }) {
 			<div className="flex flex-col sm:flex-row gap-3">
 				<div className="flex-1">
 					<input
+						ref={usernameRef}
+						id="invite-member"
 						type="text"
+						aria-label="Username"
 						value={inviteUsername}
 						onChange={(e) => {
 							setInviteUsername(e.target.value);

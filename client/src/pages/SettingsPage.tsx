@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "react-router";
 import {
 	canEditWorkspaceSettings,
 	DangerZoneSection,
@@ -16,6 +17,7 @@ export default function SettingsPage() {
 	const { user, activeWorkspaceId, activeWorkspace, reloadWorkspaces } =
 		useWorkspace();
 	const showToast = useShowToast();
+	const { hash } = useLocation();
 
 	const [membersRefreshKey, setMembersRefreshKey] = useState(0);
 
@@ -42,6 +44,7 @@ export default function SettingsPage() {
 			)}
 
 			<InviteMemberSection
+				focusUsername={hash === "#invite-member"}
 				onInvited={() => setMembersRefreshKey((k) => k + 1)}
 			/>
 

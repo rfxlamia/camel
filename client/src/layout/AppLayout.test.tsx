@@ -3,11 +3,14 @@ import {
 	fireEvent,
 	render,
 	screen,
+	waitFor,
 	within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../api";
+import SettingsPage from "../pages/SettingsPage";
 
 const { mockUseWorkspace, mockUsePresence, mockUseToastState, mockUseBoard } =
 	vi.hoisted(() => ({
@@ -43,6 +46,7 @@ vi.mock("../shared/PresenceContext", () => ({
 }));
 vi.mock("../shared/ToastContext", () => ({
 	useToastState: () => mockUseToastState(),
+	useShowToast: () => vi.fn(),
 }));
 vi.mock("../features/notifications", async (importOriginal) => {
 	const actual =
@@ -88,6 +92,7 @@ function renderLayout(initialEntry: string) {
 				<Route element={<AppLayout />}>
 					<Route path="/inbox" element={<h1>Inbox destination</h1>} />
 					<Route path="/focus" element={<h1>Focus destination</h1>} />
+					<Route path="/settings" element={<SettingsPage />} />
 					<Route path="*" element={<div data-testid="outlet" />} />
 				</Route>
 			</Routes>
@@ -96,7 +101,10 @@ function renderLayout(initialEntry: string) {
 }
 
 describe("AppLayout My Work detail overlay", () => {
-	afterEach(cleanup);
+	afterEach(() => {
+		cleanup();
+		vi.restoreAllMocks();
+	});
 
 	beforeEach(() => {
 		mockNotifications.mockReturnValue({ unreadCount: 0, loading: false });
@@ -253,6 +261,66 @@ describe("AppLayout My Work detail overlay", () => {
 		expect(
 			screen.getByRole("heading", { name: "Focus destination" }),
 		).toBeTruthy();
+	});
+
+	it.each([
+		"owner",
+		"admin",
+		"member",
+		null,
+	])("exposes the Board invitation link for authorized workspace roles (%s)", (role) => {
+		mockUseWorkspace.mockReturnValue({
+			user: null,
+			activeWorkspace: role ? { id: 7, role, name: "Team" } : null,
+			activeWorkspaceId: role ? 7 : null,
+			settings: { boardName: "Camel", logoPath: null },
+		});
+		renderLayout("/board");
+		const link = screen.queryByRole("link", { name: "Invite" });
+		expect(link?.getAttribute("href") ?? null).toBe(
+			role === "owner" || role === "admin" ? "/settings#invite-member" : null,
+		);
+	});
+
+	it("opens the existing invitation form, focuses Username and invites in the active workspace", async () => {
+		const reloadWorkspaces = vi.fn().mockResolvedValue([]);
+		mockUseWorkspace.mockReturnValue({
+			user: null,
+			activeWorkspace: { id: 7, role: "owner", name: "Team" },
+			activeWorkspaceId: 7,
+			reloadWorkspaces,
+			settings: { boardName: "Camel", logoPath: null },
+		});
+		const addMember = vi.spyOn(api, "addWorkspaceMember").mockResolvedValue({
+			id: 3,
+			workspaceId: 7,
+			username: "iris",
+			role: "member",
+			pending: true,
+		});
+		renderLayout("/board");
+		fireEvent.click(screen.getByRole("link", { name: "Invite" }));
+		const username = screen.getByRole("textbox", { name: "Username" });
+		expect(document.activeElement).toBe(username);
+		fireEvent.change(username, { target: { value: " iris " } });
+		fireEvent.keyDown(username, { key: "Enter" });
+		await waitFor(() => expect(reloadWorkspaces).toHaveBeenCalledTimes(1));
+		expect(addMember).toHaveBeenCalledWith(7, {
+			username: "iris",
+			role: "member",
+		});
+	});
+
+	it("leaves focus alone on a regular visit to Settings", () => {
+		mockUseWorkspace.mockReturnValue({
+			user: null,
+			activeWorkspace: { id: 7, role: "owner", name: "Team" },
+			activeWorkspaceId: 7,
+			settings: { boardName: "Camel", logoPath: null },
+		});
+		renderLayout("/settings");
+		const username = screen.getByRole("textbox", { name: "Username" });
+		expect(document.activeElement).not.toBe(username);
 	});
 
 	it("keeps focus mode free of the panel frame", () => {

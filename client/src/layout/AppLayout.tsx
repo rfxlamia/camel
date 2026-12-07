@@ -1,4 +1,4 @@
-import { Bell, ChevronRight, Menu, SquareKanban } from "lucide-react";
+import { Bell, ChevronRight, Menu, SquareKanban, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { BoardHeaderStats, useBoard } from "../features/board";
@@ -7,6 +7,7 @@ import {
 	NotificationsProvider,
 	useNotificationsContext,
 } from "../features/notifications";
+import { canEditWorkspaceSettings } from "../features/settings";
 import { AutoErrorListener } from "../shared/AutoErrorListener";
 import { FloatingChatButton } from "../shared/FloatingChatButton";
 import PresenceBar from "../shared/PresenceBar";
@@ -203,6 +204,17 @@ export default function AppLayout() {
 							<FocusIndicator />
 							{onBoard && <BoardInboxLink />}
 							<PresenceBar users={presence} self={user} />
+							{onBoard &&
+								activeWorkspace &&
+								canEditWorkspaceSettings(activeWorkspace.role) && (
+									<Link
+										to="/settings#invite-member"
+										className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-sm font-semibold text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+									>
+										<UserPlus size={15} aria-hidden />
+										Invite
+									</Link>
+								)}
 						</div>
 					</header>
 
