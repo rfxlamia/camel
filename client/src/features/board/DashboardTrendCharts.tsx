@@ -14,6 +14,16 @@ import {
 } from "recharts";
 import { AXIS_TICK, type ChartPoint, COLORS } from "./dashboardMetrics";
 
+/** Brief surface for chart tooltips: white, md radius, neutral border, shadow-md. */
+const TOOLTIP_STYLE = {
+	borderRadius: 12,
+	border: `1px solid ${COLORS.grid}`,
+	boxShadow:
+		"0 2px 4px oklch(22% 0.025 285 / 0.05), 0 8px 20px oklch(22% 0.025 285 / 0.08)",
+	fontFamily: "inherit",
+	fontSize: 13,
+};
+
 function ChartCard({
 	title,
 	children,
@@ -22,8 +32,8 @@ function ChartCard({
 	children: ReactNode;
 }) {
 	return (
-		<section className="rounded-xl border border-neutral-200 bg-white p-4">
-			<h3 className="text-sm font-medium text-neutral-700">{title}</h3>
+		<section className="rounded-lg border border-neutral-200 bg-white p-5 shadow-md">
+			<h3 className="font-semibold text-[13px] text-neutral-700">{title}</h3>
 			<div className="mt-3 h-52 min-h-[200px]">{children}</div>
 		</section>
 	);
@@ -51,7 +61,10 @@ export default function DashboardTrendCharts({
 							axisLine={false}
 							allowDecimals={false}
 						/>
-						<Tooltip formatter={(v) => [`${v} cards`, "Done"]} />
+						<Tooltip
+							contentStyle={TOOLTIP_STYLE}
+							formatter={(v) => [`${v} cards`, "Done"]}
+						/>
 						<Bar
 							dataKey="throughput"
 							fill={COLORS.throughput}
@@ -75,7 +88,10 @@ export default function DashboardTrendCharts({
 							axisLine={false}
 							unit="d"
 						/>
-						<Tooltip formatter={(v) => [`${v} days`, "Avg lead time"]} />
+						<Tooltip
+							contentStyle={TOOLTIP_STYLE}
+							formatter={(v) => [`${v} days`, "Avg lead time"]}
+						/>
 						<Line
 							type="monotone"
 							dataKey="leadDays"
@@ -102,7 +118,10 @@ export default function DashboardTrendCharts({
 							axisLine={false}
 							unit="d"
 						/>
-						<Tooltip formatter={(v) => [`${v} days`, "Avg cycle time"]} />
+						<Tooltip
+							contentStyle={TOOLTIP_STYLE}
+							formatter={(v) => [`${v} days`, "Avg cycle time"]}
+						/>
 						<Line
 							type="monotone"
 							dataKey="cycleDays"
@@ -129,7 +148,10 @@ export default function DashboardTrendCharts({
 							axisLine={false}
 							allowDecimals={false}
 						/>
-						<Tooltip formatter={(v) => [`${v} cards`, "WIP"]} />
+						<Tooltip
+							contentStyle={TOOLTIP_STYLE}
+							formatter={(v) => [`${v} cards`, "WIP"]}
+						/>
 						<Area
 							type="monotone"
 							dataKey="wip"

@@ -43,6 +43,7 @@ export {
 } from "./cardPanel";
 export { default as DashboardKpiCard } from "./DashboardKpiCard";
 export { default as DashboardTrendCharts } from "./DashboardTrendCharts";
+export { default as DashboardView } from "./DashboardView";
 export {
 	type ChartPoint,
 	COLORS,
@@ -51,6 +52,7 @@ export {
 	durationDelta,
 	toChartPoints,
 } from "./dashboardMetrics";
+export { describeEvent } from "./describeEvent";
 export { default as ListView } from "./ListView";
 export { default as TemplatePicker } from "./TemplatePicker";
 export { default as TrashZone } from "./TrashZone";

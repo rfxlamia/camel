@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Characterization tests for DashboardPage: loading, error banner, the four
+// Characterization tests for DashboardView (the /dashboard page body): loading, error banner, the four
 // flow-metric tiles with week-over-week deltas, and recent activity. Charts
 // render at 0×0 in jsdom, so chart internals are not asserted.
 
@@ -14,31 +14,31 @@ import {
 	it,
 	vi,
 } from "vitest";
-import type { MetricsHistoryBucket } from "../types";
+import type { MetricsHistoryBucket } from "./boardTypes";
 
 const { mockUseBoard, mockGetMetricsHistory } = vi.hoisted(() => ({
 	mockUseBoard: vi.fn(),
 	mockGetMetricsHistory: vi.fn(),
 }));
 
-vi.mock("../api", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../api")>();
+vi.mock("../../api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../api")>();
 	return {
 		...actual,
 		api: { ...actual.api, getMetricsHistory: mockGetMetricsHistory },
 	};
 });
 
-vi.mock("../features/board", async (importOriginal) => ({
-	...(await importOriginal<typeof import("../features/board")>()),
+vi.mock("./BoardContext", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./BoardContext")>()),
 	useBoard: () => mockUseBoard(),
 }));
 
-vi.mock("../shared/WorkspaceContext", () => ({
+vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({ activeWorkspaceId: 1 }),
 }));
 
-import DashboardPage from "./DashboardPage";
+import DashboardView from "./DashboardView";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -74,7 +74,7 @@ const HISTORY = [
 function renderPage() {
 	return render(
 		<MemoryRouter>
-			<DashboardPage />
+			<DashboardView />
 		</MemoryRouter>,
 	);
 }
@@ -105,7 +105,7 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-describe("DashboardPage", () => {
+describe("DashboardView", () => {
 	it("shows a loading line until history arrives", () => {
 		mockGetMetricsHistory.mockReturnValue(new Promise(() => {}));
 		renderPage();
@@ -172,6 +172,28 @@ describe("DashboardPage", () => {
 		expect(screen.getByText(/updated “Card 5”/)).toBeTruthy();
 		expect(screen.queryByText(/updated “Card 6”/)).toBeNull();
 		expect(screen.getByRole("link", { name: /View all/ })).toBeTruthy();
+	});
+
+	it("first tile (Throughput) is the hero; the other tiles are brief cards", async () => {
+		renderPage();
+		await screen.findByText("5 done");
+		const hero = tile("Throughput");
+		expect(hero.className).toMatch(/\bbg-hero\b/);
+		expect(hero.className).toMatch(/\btext-white\b/);
+		expect(hero.className).toMatch(/\bshadow-glow\b/);
+		for (const label of ["Lead time", "Cycle time", "Work in progress"]) {
+			const card = tile(label);
+			expect(card.className).toMatch(/\bbg-white\b/);
+			expect(card.className).toMatch(/\brounded-lg\b/);
+			expect(card.className).toMatch(/\bshadow-md\b/);
+			expect(card.className).not.toMatch(/\bbg-hero\b/);
+		}
+	});
+
+	it("shows only flow metrics — no capacity, orbit or burndown", async () => {
+		renderPage();
+		await screen.findByText("5 done");
+		expect(screen.queryByText(/capacity|orbit|burndown/i)).toBeNull();
 	});
 
 	it("shows the activity empty state with a link to the board", async () => {

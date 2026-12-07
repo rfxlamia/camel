@@ -9,7 +9,10 @@ const TONE_CLASS: Record<Tone, string> = {
 	flat: "bg-neutral-100 text-neutral-500",
 };
 
-function DeltaPill({ delta }: { delta: Delta }) {
+/** On the hero the pill must stay opaque and legible, so tone tint is dropped. */
+const ON_HERO_CLASS = "bg-white text-primary-800";
+
+function DeltaPill({ delta, onHero }: { delta: Delta; onHero: boolean }) {
 	const Icon =
 		delta.direction === "up"
 			? TrendingUp
@@ -17,7 +20,9 @@ function DeltaPill({ delta }: { delta: Delta }) {
 				? TrendingDown
 				: Minus;
 	return (
-		<span className={`gap-1 ${tagClass} ${TONE_CLASS[delta.tone]}`}>
+		<span
+			className={`gap-1 ${tagClass} ${onHero ? ON_HERO_CLASS : TONE_CLASS[delta.tone]}`}
+		>
 			<Icon size={12} aria-hidden />
 			{delta.text}
 		</span>
@@ -83,27 +88,34 @@ export default function KpiCard({
 	color: string;
 	featured?: boolean;
 }) {
+	const sparkColor = featured ? "#ffffff" : color;
 	return (
 		<section
-			className={`relative flex flex-col overflow-hidden rounded-xl border p-4 ${
+			className={`relative flex flex-col overflow-hidden p-5 ${
 				featured
-					? "border-primary-200 bg-gradient-to-br from-primary-100/70 via-white to-white shadow-sm"
-					: "border-neutral-200 bg-white"
+					? "rounded-xl bg-hero text-white shadow-glow"
+					: "rounded-lg border border-neutral-200 bg-white shadow-md"
 			}`}
 		>
-			{featured && (
-				<span
-					className="absolute inset-y-0 left-0 w-1 bg-primary-500"
-					aria-hidden
-				/>
-			)}
-			<h3 className="text-sm font-medium text-neutral-600">{label}</h3>
-			<p className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-neutral-900">
+			<h3
+				className={`font-medium text-[13px] ${featured ? "text-white" : "text-neutral-600"}`}
+			>
+				{label}
+			</h3>
+			<p
+				className={`mt-1.5 font-bold tabular-nums tracking-tight ${
+					featured
+						? "text-[31px] leading-[1.2]"
+						: "text-[25px] text-ink leading-[1.3]"
+				}`}
+			>
 				{value}
 			</p>
-			<div className="mt-1 min-h-5">{delta && <DeltaPill delta={delta} />}</div>
+			<div className="mt-1 min-h-5">
+				{delta && <DeltaPill delta={delta} onHero={featured} />}
+			</div>
 			<div className="mt-2 -mb-1">
-				<Sparkline points={points} dataKey={dataKey} color={color} />
+				<Sparkline points={points} dataKey={dataKey} color={sparkColor} />
 			</div>
 		</section>
 	);

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { MetricsHistoryBucket } from "./boardTypes";
-import { countDelta, durationDelta, toChartPoints } from "./dashboardMetrics";
+import {
+	COLORS,
+	countDelta,
+	durationDelta,
+	toChartPoints,
+} from "./dashboardMetrics";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -57,5 +62,18 @@ describe("toChartPoints", () => {
 		expect(point.leadDays).toBeNull();
 		expect(point.cycleDays).toBe(1.5);
 		expect(point.wip).toBe(0);
+	});
+});
+
+describe("COLORS", () => {
+	it("uses the brief palette (sRGB of the brief OKLCH tokens)", () => {
+		expect(COLORS).toEqual({
+			throughput: "#7359cc", // primary-600
+			leadTime: "#b0522f", // accent-600
+			cycleTime: "#1777b8", // info-500
+			wip: "#1c8742", // success-500
+			grid: "#e4e4e8", // neutral-200
+			tick: "#686870", // neutral-600
+		});
 	});
 });
