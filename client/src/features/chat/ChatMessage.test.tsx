@@ -130,4 +130,18 @@ describe("ChatMessage", () => {
 		expect(chip.className).not.toContain("bg-neutral-50");
 		expect(chip.getAttribute("title")).toBe("report.md");
 	});
+
+	it("keeps ordered-list numbering and renders one pre per fenced block", () => {
+		const { container } = render(
+			<ChatMessage
+				role="assistant"
+				content={"3. Third\n4. Fourth\n\n```ts\nconst x = 1;\n```"}
+				thinking={null}
+				toolTrace={[]}
+				attachments={[]}
+			/>,
+		);
+		expect(container.querySelector("ol")?.getAttribute("start")).toBe("3");
+		expect(container.querySelectorAll("pre")).toHaveLength(1);
+	});
 });

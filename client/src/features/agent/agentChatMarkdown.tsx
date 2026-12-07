@@ -29,8 +29,11 @@ export const chatMarkdownComponents = {
 			{children}
 		</ul>
 	),
-	ol: ({ children }: { children?: React.ReactNode }) => (
-		<ol className="list-decimal pl-4 mb-1 space-y-0.5 text-sm text-neutral-800">
+	ol: ({ children, start }: { children?: React.ReactNode; start?: number }) => (
+		<ol
+			start={start}
+			className="list-decimal pl-4 mb-1 space-y-0.5 text-sm text-neutral-800"
+		>
 			{children}
 		</ol>
 	),
@@ -53,6 +56,11 @@ export const chatMarkdownComponents = {
 			{children}
 		</a>
 	),
+	pre: ({ children }: { children?: React.ReactNode }) => (
+		<pre className="rounded-md bg-neutral-100 border border-neutral-200 p-2 mb-1 overflow-x-auto">
+			{children}
+		</pre>
+	),
 	code: ({
 		children,
 		className,
@@ -60,12 +68,11 @@ export const chatMarkdownComponents = {
 		children?: React.ReactNode;
 		className?: string;
 	}) => {
+		// react-markdown already wraps fenced blocks in <pre> (styled below).
 		const isBlock = className?.includes("language-");
 		if (isBlock) {
 			return (
-				<pre className="rounded-md bg-neutral-100 border border-neutral-200 p-2 mb-1 overflow-x-auto">
-					<code className="text-xs font-mono text-neutral-800">{children}</code>
-				</pre>
+				<code className="text-xs font-mono text-neutral-800">{children}</code>
 			);
 		}
 		return (

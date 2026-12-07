@@ -110,6 +110,27 @@ describe("AgentChatPanel transcript", () => {
 		).toBeTruthy();
 	});
 
+	it("keeps ordered-list numbering and renders one pre per fenced block", () => {
+		const { container } = render(
+			<AgentChatPanel
+				{...makeProps({
+					board: BOARD,
+					followUpMessages: [
+						{
+							role: "assistant",
+							content: "3. Third\n4. Fourth\n\n```ts\nconst x = 1;\n```",
+						},
+					],
+				})}
+			/>,
+		);
+		expect(container.querySelector("ol")?.getAttribute("start")).toBe("3");
+		expect(container.querySelectorAll("pre")).toHaveLength(1);
+		expect(container.querySelector("pre > code")?.textContent).toContain(
+			"const x = 1;",
+		);
+	});
+
 	it("renders follow-ups with markdown for the assistant and streams text", () => {
 		renderPanel({
 			board: BOARD,
