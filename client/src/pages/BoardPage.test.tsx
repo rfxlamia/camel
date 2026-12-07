@@ -4,6 +4,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -95,6 +96,7 @@ vi.mock("../shared/SuccessAnimation", () => ({
 import type { SetStateAction } from "react";
 import { ApiError } from "../api";
 import type {
+	Card,
 	Column,
 	TrackerProject,
 	TrackerVocabulary,
@@ -156,6 +158,21 @@ function renderListBoard(initialColumns: Column[]) {
 	return { ...view, setColumns };
 }
 
+const createdBoardCard: Card = {
+	id: 99,
+	columnId: 1,
+	title: "New card",
+	description: "",
+	position: 1,
+	version: 1,
+	createdAt: "2026-08-01T00:00:00.000Z",
+	updatedAt: "2026-08-01T00:00:00.000Z",
+	startedAt: null,
+	doneAt: null,
+	dueDate: null,
+	assignees: [],
+};
+
 beforeEach(() => {
 	applyTemplate.mockReset();
 	refresh.mockReset().mockResolvedValue(undefined);
@@ -174,20 +191,7 @@ beforeEach(() => {
 		dueDate: null,
 		assignees: [],
 	});
-	createCard.mockReset().mockResolvedValue({
-		id: 99,
-		columnId: 1,
-		title: "New card",
-		description: "",
-		position: 1,
-		version: 1,
-		createdAt: "2026-08-01T00:00:00.000Z",
-		updatedAt: "2026-08-01T00:00:00.000Z",
-		startedAt: null,
-		doneAt: null,
-		dueDate: null,
-		assignees: [],
-	});
+	createCard.mockReset().mockResolvedValue(createdBoardCard);
 	mockGetWorkspaceMembers.mockReset().mockResolvedValue({
 		members: [
 			{ userId: 1, username: "rafi", displayName: "Rafi", role: "member" },
@@ -635,6 +639,28 @@ function openFirstAddCard() {
 	fireEvent.click(addButtons[0]!);
 }
 
+function openTodoHeaderAdd() {
+	const header = screen
+		.getByRole("heading", { name: "To do" })
+		.closest("header")!;
+	fireEvent.click(within(header).getByRole("button", { name: "Add card" }));
+	return within(header);
+}
+
+function renderBoardWithCreateRefresh(card: Card) {
+	const view = renderBoardView();
+	refresh.mockImplementation(async () => {
+		const board = mockUseBoard();
+		const columns: Column[] = board.columns.map((column: Column) =>
+			column.id === card.columnId
+				? { ...column, cards: [...column.cards, card] }
+				: column,
+		);
+		stubBoardPageContexts({ ...board, columns }, mockUseWorkspace());
+		view.rerender(<BoardPage />);
+	});
+}
+
 function getTitleTextarea() {
 	return screen.getAllByRole("combobox", {
 		name: "Task title",
@@ -673,27 +699,73 @@ async function pickFieldValue(fieldLabel: string, valueLabel: string) {
 }
 
 describe("BoardPage Add Card integration", () => {
-	it("Treat refresh failure as synchronization failure", async () => {
-		refresh
-			.mockRejectedValueOnce(new Error("refresh failed"))
-			.mockResolvedValueOnce(undefined);
-		renderBoardView();
+	it("Recover from a create failure without losing the header composer draft", async () => {
+		const title = "Retry the saved draft";
+		const card = { ...createdBoardCard, title };
+		createCard
+			.mockRejectedValueOnce(new ApiError("server boom", 500))
+			.mockResolvedValueOnce(card);
+		renderBoardWithCreateRefresh(card);
 
-		openFirstAddCard();
-		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
-		const textarea = getTitleTextarea();
-		fireEvent.change(textarea, { target: { value: "Sync test" } });
-		fireEvent.click(
-			screen.getAllByRole("button", { name: /add to board/i })[0]!,
+		const header = openTodoHeaderAdd();
+		await screen.findByRole("combobox", { name: "Task title" });
+		await pickFieldValue("Assignee", "Rafi");
+		fireEvent.change(getTitleTextarea(), { target: { value: title } });
+		fireEvent.click(screen.getByRole("button", { name: "Add to board" }));
+
+		await waitFor(() =>
+			expect(showToast).toHaveBeenCalledWith(
+				expect.stringContaining("Couldn't add the card"),
+				"error",
+			),
 		);
-
-		await waitFor(() => expect(createCard).toHaveBeenCalledTimes(1));
-		await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
-		expect(createCard).toHaveBeenCalledTimes(1);
 		expect(
-			showToast.mock.calls.some((call) => String(call[0]).includes("refresh")),
-		).toBe(true);
+			(
+				await screen.findByRole<HTMLTextAreaElement>("combobox", {
+					name: "Task title",
+				})
+			).value,
+		).toBe(title);
+		expect(screen.getByRole("button", { name: "Assignee: Rafi" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: title })).toBeNull();
+		expect(refresh).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByRole("button", { name: "Add to board" }));
+		await header.findByRole("button", { name: "Add card" });
 		expect(screen.queryByRole("combobox", { name: "Task title" })).toBeNull();
+		expect(screen.getAllByText(title)).toHaveLength(1);
+		expect(createCard).toHaveBeenCalledTimes(2);
+		expect(createCard).toHaveBeenNthCalledWith(
+			2,
+			7,
+			expect.objectContaining({ columnId: 1, title, assigneeIds: [1] }),
+		);
+		expect(refresh).toHaveBeenCalledTimes(1);
+	});
+
+	it("Avoid duplicate creation when only refresh fails", async () => {
+		const title = "Sync test";
+		const card = { ...createdBoardCard, title };
+		createCard.mockResolvedValueOnce(card);
+		renderBoardWithCreateRefresh(card);
+		refresh.mockRejectedValueOnce(new Error("refresh failed"));
+
+		const header = openTodoHeaderAdd();
+		const textarea = await screen.findByRole("combobox", {
+			name: "Task title",
+		});
+		fireEvent.change(textarea, { target: { value: title } });
+		fireEvent.click(screen.getByRole("button", { name: "Add to board" }));
+
+		await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+		await header.findByRole("button", { name: "Add card" });
+		expect(screen.queryByRole("combobox", { name: "Task title" })).toBeNull();
+		expect(createCard).toHaveBeenCalledTimes(1);
+		expect(screen.getAllByText(title)).toHaveLength(1);
+		expect(showToast).toHaveBeenCalledWith(
+			expect.stringContaining("retrying in the background"),
+			"warning",
+		);
 	});
 
 	it("mounts one catalog provider per Board workspace", async () => {

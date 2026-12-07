@@ -341,6 +341,65 @@ describe("Add card @ command popover", () => {
 	});
 });
 
+describe("Kanban column header actions", () => {
+	it("Use the header controls to open the editor or column settings", async () => {
+		renderColumn(makeColumn({ policy: "Pull from the top." }));
+		const header = screen
+			.getByRole("heading", { name: "Todo" })
+			.closest("header")!;
+		const add = within(header).getByRole<HTMLButtonElement>("button", {
+			name: "Add card",
+		});
+		expect(add.type).toBe("button");
+		fireEvent.click(add);
+
+		const editor = await screen.findByRole("combobox", { name: "Task title" });
+		expect(
+			screen.getAllByRole("combobox", { name: "Task title" }),
+		).toHaveLength(1);
+		expect(editor.closest("header")).toBeNull();
+		expect(document.activeElement).toBe(editor);
+
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByRole("combobox", { name: "Task title" })).toBeNull();
+		expect(document.activeElement).toBe(
+			within(header).getByRole("button", { name: "Add card" }),
+		);
+
+		const menu = within(header).getByRole<HTMLButtonElement>("button", {
+			name: "Edit Todo column",
+		});
+		expect(menu.type).toBe("button");
+		fireEvent.click(menu);
+		expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+		expect(menu.getAttribute("aria-expanded")).toBe("true");
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(menu.getAttribute("aria-expanded")).toBe("false");
+		expect(screen.getByText("Pull from the top.")).toBeTruthy();
+	});
+
+	it("Use the header controls to recover focus when Add card becomes disabled", async () => {
+		const column = makeColumn({ wipLimit: 1 });
+		const { rerenderColumns } = renderColumn(column);
+		const header = screen
+			.getByRole("heading", { name: "Todo" })
+			.closest("header")!;
+		fireEvent.click(within(header).getByRole("button", { name: "Add card" }));
+		await screen.findByRole("combobox", { name: "Task title" });
+
+		rerenderColumns([{ ...column, cards: [makeCard(1)] }]);
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(
+			within(header).getByRole<HTMLButtonElement>("button", {
+				name: "Add card",
+			}).disabled,
+		).toBe(true);
+		expect(document.activeElement).toBe(
+			within(header).getByRole("button", { name: "Edit Todo column" }),
+		);
+	});
+});
+
 describe("ColumnSettings color shuffle", () => {
 	it("shows 5 swatches with none selected when column has no color", () => {
 		openSettings(makeColumn({ color: null }));

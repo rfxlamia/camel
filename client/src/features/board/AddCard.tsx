@@ -1,5 +1,14 @@
 import { Image, Plus } from "lucide-react";
-import { useCallback, useMemo, useReducer, useRef, useState } from "react";
+import {
+	type RefObject,
+	useCallback,
+	useLayoutEffect,
+	useMemo,
+	useReducer,
+	useRef,
+	useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
 import {
 	type TaskFileCommandDefinition,
@@ -19,9 +28,13 @@ import { useAddCardSubmit } from "./useAddCardSubmit";
 interface Props {
 	column: Column;
 	onAddCard: (payload: BoardCreatePayload) => Promise<void>;
+	headerActions?: {
+		triggerSlot: HTMLDivElement | null;
+		menuRef: RefObject<HTMLButtonElement>;
+	};
 }
 
-export default function AddCard({ column, onAddCard }: Props) {
+export default function AddCard({ column, onAddCard, headerActions }: Props) {
 	const catalogs = useTaskMetadataCatalogs();
 	const fields = useMemo(
 		() => getBoardTaskFieldDefinitions(catalogs),
@@ -44,8 +57,22 @@ export default function AddCard({ column, onAddCard }: Props) {
 	} = useAddCardImageStaging();
 	const editorRef = useRef<TaskTitleEditorHandle>(null);
 	const editorShellRef = useRef<HTMLDivElement>(null);
+	const triggerRef = useRef<HTMLButtonElement>(null);
+	const wasOpen = useRef(false);
+	const menuRef = headerActions?.menuRef;
 	const atLimit =
 		column.wipLimit !== null && column.cards.length >= column.wipLimit;
+
+	useLayoutEffect(() => {
+		if (open) {
+			editorShellRef.current?.querySelector("textarea")?.focus();
+		} else if (wasOpen.current) {
+			const trigger = triggerRef.current;
+			const target = trigger && !trigger.disabled ? trigger : menuRef?.current;
+			target?.focus();
+		}
+		wasOpen.current = open;
+	}, [menuRef, open]);
 
 	const imageFileCommand = useMemo<TaskFileCommandDefinition>(
 		() => ({
@@ -88,17 +115,28 @@ export default function AddCard({ column, onAddCard }: Props) {
 	});
 
 	if (!open) {
-		return (
+		const trigger = (
 			<button
+				ref={triggerRef}
+				type="button"
+				aria-label="Add card"
 				onClick={() => setOpen(true)}
 				disabled={atLimit}
-				title={atLimit ? "WIP limit reached" : undefined}
-				className="mt-2 flex w-full items-center gap-1.5 rounded-full px-2.5 py-1.5 text-left text-sm font-medium text-primary-600 transition-colors hover:bg-primary-100 hover:text-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:text-neutral-500 disabled:hover:bg-transparent"
+				title={atLimit ? "WIP limit reached" : "Add card"}
+				className={`flex items-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed ${
+					headerActions
+						? "size-7 justify-center rounded-md text-neutral-700 hover:bg-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-500"
+						: "mt-2 w-full gap-1.5 rounded-full px-2.5 py-1.5 text-left text-sm font-medium text-primary-600 hover:bg-primary-100 hover:text-primary-700 disabled:text-neutral-500 disabled:hover:bg-transparent"
+				}`}
 			>
 				<Plus size={15} className="shrink-0" aria-hidden />
-				Add card
+				{!headerActions && "Add card"}
 			</button>
 		);
+		if (!headerActions) return trigger;
+		return headerActions.triggerSlot
+			? createPortal(trigger, headerActions.triggerSlot)
+			: null;
 	}
 
 	return (

@@ -4,7 +4,7 @@ import {
 	verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { Check, Circle, Settings2 } from "lucide-react";
-import { memo, useMemo, useState } from "react";
+import { memo, useId, useMemo, useRef, useState } from "react";
 import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import type { Card, Column } from "../../types";
 import { wipStatus } from "../../types";
@@ -80,7 +80,11 @@ function ColumnView({
 	onDeleteColumn,
 }: Props) {
 	const { id, isDone, color } = column;
+	const headingId = useId();
 	const [editing, setEditing] = useState(false);
+	const [addCardTriggerSlot, setAddCardTriggerSlot] =
+		useState<HTMLDivElement | null>(null);
+	const columnMenuRef = useRef<HTMLButtonElement>(null);
 	const { setNodeRef, isOver } = useDroppable({
 		id: `col-${column.id}`,
 		data: { type: "column", columnId: column.id },
@@ -105,6 +109,7 @@ function ColumnView({
 
 	return (
 		<section
+			aria-labelledby={headingId}
 			className={`flex w-72 shrink-0 flex-col overflow-hidden rounded-lg border transition-colors ${colorClassName}`}
 			style={colorStyle}
 		>
@@ -119,23 +124,31 @@ function ColumnView({
 							>
 								<StatusIcon size={15} aria-hidden />
 							</span>
-							<h2 className="truncate text-[15px] font-bold text-ink">
+							<h2
+								id={headingId}
+								className="truncate text-[15px] font-bold text-ink"
+							>
 								{column.title}
 							</h2>
 							<WipBadge column={column} status={status} />
 						</div>
-						<button
-							onClick={() => setEditing((v) => !v)}
-							aria-label={`Edit ${column.title} column`}
-							aria-expanded={editing}
-							className={`shrink-0 rounded-md p-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
-								editing
-									? "bg-neutral-200 text-neutral-700"
-									: "text-neutral-600 hover:bg-neutral-200 hover:text-neutral-700"
-							}`}
-						>
-							<Settings2 size={15} aria-hidden />
-						</button>
+						<div className="flex shrink-0 items-center gap-1">
+							<div ref={setAddCardTriggerSlot} className="size-7" />
+							<button
+								ref={columnMenuRef}
+								type="button"
+								onClick={() => setEditing((v) => !v)}
+								aria-label={`Edit ${column.title} column`}
+								aria-expanded={editing}
+								className={`flex size-7 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+									editing
+										? "bg-neutral-200 text-neutral-700"
+										: "text-neutral-600 hover:bg-neutral-200 hover:text-neutral-700"
+								}`}
+							>
+								<Settings2 size={15} aria-hidden />
+							</button>
+						</div>
 					</div>
 					{column.policy && !editing && (
 						<p className="mt-1 text-xs leading-snug text-neutral-700">
@@ -173,7 +186,14 @@ function ColumnView({
 					</div>
 				</SortableContext>
 
-				<AddCard column={column} onAddCard={onAddCard} />
+				<AddCard
+					column={column}
+					onAddCard={onAddCard}
+					headerActions={{
+						triggerSlot: addCardTriggerSlot,
+						menuRef: columnMenuRef,
+					}}
+				/>
 			</div>
 		</section>
 	);
