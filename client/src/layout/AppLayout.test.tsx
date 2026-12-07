@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,9 +22,6 @@ vi.mock("../features/board", async (importOriginal) => {
 	return { ...actual, useBoard: () => mockUseBoard() };
 });
 
-vi.mock("../shared/PresenceBar", () => ({
-	default: () => null,
-}));
 vi.mock("../shared/AutoErrorListener", () => ({
 	AutoErrorListener: () => null,
 }));
@@ -49,11 +52,17 @@ vi.mock("../features/notifications", async (importOriginal) => {
 		NotificationsProvider: ({ children }: { children: ReactNode }) => (
 			<>{children}</>
 		),
+		useNotificationsContext: () => mockNotifications(),
 	};
 });
-vi.mock("./FocusIndicator", () => ({
-	default: () => null,
+const { mockNotifications, mockFocusSession } = vi.hoisted(() => ({
+	mockNotifications: vi.fn(),
+	mockFocusSession: vi.fn(),
 }));
+vi.mock("../features/focus", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../features/focus")>();
+	return { ...actual, useFocusSession: () => mockFocusSession() };
+});
 vi.mock("./sidebar", () => ({
 	default: () => <div data-testid="sidebar" />,
 	MobileNav: () => null,
@@ -77,6 +86,8 @@ function renderLayout(initialEntry: string) {
 		<MemoryRouter initialEntries={[initialEntry]}>
 			<Routes>
 				<Route element={<AppLayout />}>
+					<Route path="/inbox" element={<h1>Inbox destination</h1>} />
+					<Route path="/focus" element={<h1>Focus destination</h1>} />
 					<Route path="*" element={<div data-testid="outlet" />} />
 				</Route>
 			</Routes>
@@ -88,6 +99,8 @@ describe("AppLayout My Work detail overlay", () => {
 	afterEach(cleanup);
 
 	beforeEach(() => {
+		mockNotifications.mockReturnValue({ unreadCount: 0, loading: false });
+		mockFocusSession.mockReturnValue({ session: null, loading: false });
 		mockUseBoard.mockReturnValue({ columns: null });
 		mockUseToastState.mockReturnValue(null);
 		mockUsePresence.mockReturnValue({ presence: [] });
@@ -190,6 +203,56 @@ describe("AppLayout My Work detail overlay", () => {
 	it("does not show Board identity on a similarly named route", () => {
 		renderLayout("/boardwalk");
 		expect(screen.queryByRole("heading", { name: "Board" })).toBeNull();
+	});
+
+	it("links to Inbox with an accessible count and the compact badge", () => {
+		mockNotifications.mockReturnValue({ unreadCount: 12, loading: false });
+		renderLayout("/board");
+		const inbox = within(screen.getByRole("banner")).getByRole("link", {
+			name: "Inbox, 12 unread notifications",
+		});
+		expect(inbox.textContent).toBe("9+");
+		fireEvent.click(inbox);
+		expect(
+			screen.getByRole("heading", { name: "Inbox destination" }),
+		).toBeTruthy();
+		expect(screen.queryByRole("link", { name: /inbox/i })).toBeNull();
+	});
+
+	it.each([
+		{ unreadCount: 0, loading: false },
+		{ unreadCount: 12, loading: true },
+	])("keeps Inbox reachable without a count for %j", (notifications) => {
+		mockNotifications.mockReturnValue(notifications);
+		renderLayout("/board");
+		expect(screen.getByRole("link", { name: "Inbox" }).textContent).toBe("");
+	});
+
+	it.each([
+		1, 6,
+	])("keeps focus and %i online avatars in the header", (count) => {
+		mockUseWorkspace.mockReturnValue({
+			user: { id: 1 },
+			settings: { boardName: "Camel", logoPath: null },
+		});
+		mockUsePresence.mockReturnValue({
+			presence: Array.from({ length: count }, (_, i) => ({
+				id: i + 1,
+				displayName: `Teammate ${i + 1}`,
+			})),
+		});
+		mockFocusSession.mockReturnValue({ session: { id: 1 }, loading: false });
+		renderLayout("/board");
+		const header = within(screen.getByRole("banner"));
+		expect(header.getByTitle("Teammate 1 (you)")).toBeTruthy();
+		expect(header.getAllByTitle(/^Teammate /)).toHaveLength(count);
+		expect(
+			header.getByText(count === 1 ? "Just you" : "6 online"),
+		).toBeTruthy();
+		fireEvent.click(header.getByRole("button", { name: "Focus active" }));
+		expect(
+			screen.getByRole("heading", { name: "Focus destination" }),
+		).toBeTruthy();
 	});
 
 	it("keeps focus mode free of the panel frame", () => {

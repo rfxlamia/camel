@@ -1,9 +1,12 @@
-import { ChevronRight, Menu, SquareKanban } from "lucide-react";
+import { Bell, ChevronRight, Menu, SquareKanban } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import { BoardHeaderStats, useBoard } from "../features/board";
 import { parseMyWorkDetailState } from "../features/my-work";
-import { NotificationsProvider } from "../features/notifications";
+import {
+	NotificationsProvider,
+	useNotificationsContext,
+} from "../features/notifications";
 import { AutoErrorListener } from "../shared/AutoErrorListener";
 import { FloatingChatButton } from "../shared/FloatingChatButton";
 import PresenceBar from "../shared/PresenceBar";
@@ -21,6 +24,32 @@ const SIDEBAR_COLLAPSED_KEY = "camel.sidebar.collapsed";
 function AppBoardStats() {
 	const { columns } = useBoard();
 	return <BoardHeaderStats columns={columns} />;
+}
+
+function BoardInboxLink() {
+	const { unreadCount, loading } = useNotificationsContext();
+	const hasUnread = !loading && unreadCount > 0;
+
+	return (
+		<Link
+			to="/inbox"
+			aria-label={
+				hasUnread ? `Inbox, ${unreadCount} unread notifications` : "Inbox"
+			}
+			title="Inbox"
+			className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-neutral-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+		>
+			<Bell size={18} aria-hidden />
+			{hasUnread && (
+				<span
+					aria-hidden
+					className="absolute top-0 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-600 px-0.5 text-[10px] font-semibold text-white"
+				>
+					{unreadCount > 9 ? "9+" : unreadCount}
+				</span>
+			)}
+		</Link>
+	);
 }
 
 function ToastHost() {
@@ -164,8 +193,15 @@ export default function AppLayout() {
 						</div>
 
 						{onBoard && <AppBoardStats />}
-						<div className="flex items-center gap-3">
+						<div
+							className={
+								onBoard
+									? "ml-auto flex min-w-0 flex-wrap items-center gap-2 md:gap-3"
+									: "flex items-center gap-3"
+							}
+						>
 							<FocusIndicator />
+							{onBoard && <BoardInboxLink />}
 							<PresenceBar users={presence} self={user} />
 						</div>
 					</header>
