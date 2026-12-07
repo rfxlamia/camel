@@ -1,7 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { converter } from "culori";
-import { Calendar, Check } from "lucide-react";
+import { Calendar, Check, Folder, Signpost } from "lucide-react";
 import { memo } from "react";
 import { tagClass } from "../../shared/atomClasses";
 import {
@@ -55,10 +55,33 @@ function labelColorClasses(colour: string): string {
 	return nearest.className;
 }
 
+function CardPropertyBadge({
+	icon: Icon,
+	label,
+	name,
+}: {
+	icon: typeof Folder;
+	label: string;
+	name: string;
+}) {
+	return (
+		<span
+			className={`${tagClass} max-w-full min-w-0 gap-1.5 bg-neutral-100 text-neutral-700`}
+			title={`${label}: ${name}`}
+		>
+			<Icon size={12} className="shrink-0" aria-hidden />
+			<span className="sr-only">{label}: </span>
+			<span className="truncate">{name}</span>
+		</span>
+	);
+}
+
 export function CardBody({ card }: { card: Card }) {
 	const done = isCardDone(card);
 	const overdue = isDueOverdue(card);
 	const labels = card.labels ?? [];
+	const projectName = card.projectName?.trim();
+	const phaseName = card.phaseName?.trim();
 	const attachments = orderCardAttachments(card.attachments ?? []);
 	const cover = attachments[0];
 	const extraCount = attachments.length - 1;
@@ -103,6 +126,20 @@ export function CardBody({ card }: { card: Card }) {
 				<p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-sm text-neutral-600">
 					{card.description}
 				</p>
+			)}
+			{(projectName || phaseName) && (
+				<div className="mt-2 flex flex-wrap gap-1.5">
+					{projectName && (
+						<CardPropertyBadge
+							icon={Folder}
+							label="Project"
+							name={projectName}
+						/>
+					)}
+					{phaseName && (
+						<CardPropertyBadge icon={Signpost} label="Phase" name={phaseName} />
+					)}
+				</div>
 			)}
 			{cover && (
 				<div className="relative mt-2 overflow-hidden rounded-sm border border-neutral-200 bg-neutral-100">

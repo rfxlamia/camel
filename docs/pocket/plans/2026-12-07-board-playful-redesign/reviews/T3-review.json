@@ -1,0 +1,38 @@
+{
+  "task_id": "T3",
+  "task_name": "Apply the card anatomy and metadata fallbacks",
+  "cycle": 1,
+  "timestamp": "2026-12-07T06:12:48.000Z",
+  "reviewer_mode": "read-only",
+  "reviewer_config": "batch-parallel",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "CardView.tsx:67-100 and 111-176 render the available label, key, title, ordered cover and overflow, due state, and three avatars plus overflow. CardView.test.tsx:44-98 exercises the real shared CardBody with reversed attachments, four assignees, and a fixed date.",
+      "CardView.tsx:33-43 and 58-83 provides a neutral label fallback and omits the top row when metadata is absent. CardView.test.tsx:100-125 verifies both the legacy title-only fixture and the invalid-color fixture.",
+      "CardView.tsx:59-60,92-100,136-149 retains Done and the normal due treatment on a completed card. CardView.test.tsx:127-145 verifies Done, the regular date, the 13px token class, and the absence of checklist progress. The audit concerns CardBody; the mounted drag overlay is T4."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "The six statically paired category backgrounds and text colors preserve the brief's palette. Culori 4.0.2 computed actual token contrast at 5.39–5.79:1 for category pills and 5.06:1 for the neutral fallback. The tagged API reference (https://github.com/danburzo/culori/blob/v4.0.2/docs/api.md) plus installed-runtime checks confirm invalid strings yield undefined and achromatic/transparent samples lack usable hue; verified the circular normalization also accepts negative parsed hues.",
+      "CardView.tsx:184-211 keeps the same sortable identifiers, refs, styles, listeners, pointer and keyboard attributes from the existing hook, and existing click route callback. CardBody remains shared with BoardPageSurface.tsx:134. Attachment retry and server order are unchanged and retain existing regression cases at CardView.test.tsx:169-251.",
+      "Only the two permitted files changed. Presentation uses the shared tag atom and existing board metadata helpers, no new dependency, no API changes, and the production file remains 214 lines. Controller confirmed all three precise filtered commands and the full CardBody suite (12/12)."
+    ],
+    "issues": [],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 1,
+    "max_cycles": 2,
+    "cycles_remaining": 2,
+    "strategies": [],
+    "prior_windows": []
+  },
+  "reviewed_sha": "3b87a5b1287cd97366b0ca09fb84bf294582084f"
+}

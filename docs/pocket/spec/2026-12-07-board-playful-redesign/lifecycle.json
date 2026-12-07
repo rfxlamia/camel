@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "plan": {
+    "plan_id": "2026-12-07-board-playful-redesign",
+    "spec_dir": "docs/pocket/spec/2026-12-07-board-playful-redesign",
+    "plan_dir": "docs/pocket/plans/2026-12-07-board-playful-redesign",
+    "branch": "feat/board-playful-redesign",
+    "state": {
+      "approval": "APPROVED",
+      "phase_status": {
+        "phase-1": "COMPLETE"
+      },
+      "status": "DONE"
+    },
+    "revision": 3
+  },
+  "events": [
+    {
+      "event_id": "2026-12-07-board-playful-redesign:spec-approved:r1",
+      "plan_id": "2026-12-07-board-playful-redesign",
+      "type": "spec-approved",
+      "revision": 1,
+      "occurred_at": "2026-12-07T05:54:29.080Z",
+      "artifact_refs": [
+        {
+          "root": "spec",
+          "kind": "markdown",
+          "path": "kanban-columns-and-cards.md",
+          "sha256": "d0f6ac59fce5c867b434d6a4cdaf0569f80916b3518f4d577fdbab9ff180184a",
+          "revision": 1
+        }
+      ],
+      "payload_hash": "ebc032e1963bc43a67b184ac04d64e193bcbf632521181950b870ee1ec6f3625",
+      "proof_ref": null,
+      "proof_hash": null,
+      "delivery": {
+        "status": "pending",
+        "attempts": 0
+      }
+    },
+    {
+      "event_id": "2026-12-07-board-playful-redesign:phase-complete:r2",
+      "plan_id": "2026-12-07-board-playful-redesign",
+      "type": "phase-complete",
+      "revision": 2,
+      "occurred_at": "2026-12-07T06:35:01.973Z",
+      "artifact_refs": [
+        {
+          "root": "plan",
+          "kind": "phase-evidence",
+          "path": "execution-plan/index.md",
+          "sha256": "b499d765281533ca86441a1e39a48a787901a2abaf57ae0ff5266801cdb92f5e",
+          "revision": 1
+        }
+      ],
+      "payload_hash": "afc5b711cb9d85229317d2985f2c672fa3c498f080e3e35b65d1b320fa0b4b74",
+      "proof_ref": null,
+      "proof_hash": null,
+      "delivery": {
+        "status": "pending",
+        "attempts": 0
+      }
+    },
+    {
+      "event_id": "2026-12-07-board-playful-redesign:plan-closed:r3",
+      "plan_id": "2026-12-07-board-playful-redesign",
+      "type": "plan-closed",
+      "revision": 3,
+      "occurred_at": "2026-12-07T06:37:10.912Z",
+      "artifact_refs": [
+        {
+          "root": "plan",
+          "kind": "phase-evidence",
+          "path": "execution-plan/index.md",
+          "sha256": "b499d765281533ca86441a1e39a48a787901a2abaf57ae0ff5266801cdb92f5e",
+          "revision": 1
+        }
+      ],
+      "payload_hash": "25bbeb460079b65110c59d658d542f75740ade0ddad6cb4ef6ed3ab68670bc40",
+      "proof_ref": null,
+      "proof_hash": null,
+      "delivery": {
+        "status": "pending",
+        "attempts": 0
+      }
+    }
+  ]
+}

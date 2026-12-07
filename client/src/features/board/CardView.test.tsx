@@ -162,6 +162,18 @@ describe("CardBody", () => {
 		expect(preview.classList.contains("bg-neutral-100")).toBe(false);
 	});
 
+	it("shows the project on its own and removes cleared badges", () => {
+		const { rerender } = render(
+			<CardBody card={card({ projectName: "Project A1", phaseName: null })} />,
+		);
+
+		expect(screen.getByText("Project A1")).toBeTruthy();
+		expect(screen.queryByText("Phase:", { exact: false })).toBeNull();
+
+		rerender(<CardBody card={card({ projectName: null, phaseName: null })} />);
+		expect(screen.queryByText("Project A1")).toBeNull();
+	});
+
 	it("keeps longer server keys readable without falling back to the numeric id", () => {
 		const key = "CAMEL-TRACKER-123456789";
 		render(<CardBody card={card({ key })} />);

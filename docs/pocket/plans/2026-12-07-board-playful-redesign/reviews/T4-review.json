@@ -1,0 +1,41 @@
+{
+  "task_id": "T4",
+  "task_name": "Verify the shared drag preview and assembled Kanban view",
+  "cycle": 1,
+  "timestamp": "2026-12-07T06:33:05.641Z",
+  "reviewer_mode": "read-only",
+  "reviewer_config": "batch-parallel",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "Verified actual BoardPageSurface.tsx:80 and :131–138 keep the existing DndContext, cancel callback, active-card guard, shared CardBody, and TrashZone. The overlay shell's new radius, border, white fill, and shadow match CardView.tsx:207.",
+      "Verified actual BoardPageSurface.drag.test.tsx:196–225 exercises label, key, title, overdue date, three assignees and overflow, ordered cover and overflow, and shell tokens through the mounted Board surface.",
+      "Verified actual BoardPageSurface.drag.test.tsx:227–249 and :252–306 assert the optimistic destination and both counts before cancellation or WIP rejection, then original columns, counts, no call on cancel, one versioned request on rejection, and the existing warning status.",
+      "Controller browser evidence for the same stable T4 tree covers desktop 1920×900 and narrow 390×844, long titles and label rows, 18px radius, 24px/2px avatars, native keyboard activation and focus restoration, same-column reorder, persisted cross-column drop into an initially empty column, and /board/card/2 navigation.",
+      "The installed @dnd-kit/core 6.3.1 and its tagged primary source agree on the callbacks and child composition used here: https://github.com/clauderic/dnd-kit/blob/%40dnd-kit%2Fcore%406.3.1/packages/core/src/components/DndContext/DndContext.tsx and https://github.com/clauderic/dnd-kit/blob/%40dnd-kit%2Fcore%406.3.1/packages/core/src/components/DragOverlay/DragOverlay.tsx."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "Production diff is confined to the existing overlay shell class list. Shared card content, drag handlers, API/schema boundaries, and unrelated Board variants are unchanged.",
+      "Tests keep real Board rendering, DndContext, registrations, state transitions, and Toast. The adapter only injects geometry callbacks and exposes overlay content; the API rejection is deferred until the first request and intermediate move have been verified.",
+      "Independent rerun of npm run test --workspace=client -- src/features/board/BoardPageSurface.drag.test.tsx passed 3/3 at the pinned SHA. Controller confirmed all exact focused tests and make check including zero key collisions. Delegate's full test run and production build passed.",
+      "Production surface is below 300 lines; the integration test is excluded by scripts/feature-modules/line-budget.mjs:14 and :33."
+    ],
+    "issues": [],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 1,
+    "max_cycles": 2,
+    "cycles_remaining": 2,
+    "strategies": [],
+    "prior_windows": []
+  },
+  "reviewed_sha": "0c5f09640bd4137a160a00a3ffaabe4f5db97f7d"
+}

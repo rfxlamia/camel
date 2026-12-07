@@ -1,0 +1,38 @@
+{
+  "task_id": "T2",
+  "task_name": "Move the existing create trigger into the column header",
+  "cycle": 1,
+  "timestamp": "2026-12-07T06:20:12Z",
+  "reviewer_mode": "read-only",
+  "reviewer_config": "batch-parallel",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "ColumnView.tsx:108–153 provides a named column section, real Add card and settings controls, and unchanged settings/policy handling. AddCard.tsx:43–62,117–163 places only the existing trigger in the header while one composer and its draft stay owned by AddCard below the sortable list.",
+      "AddCard.tsx:63–75,94–109,117–139 focuses the existing title textarea on open and returns focus to the mounted Add trigger if enabled, otherwise to the real column Menu. ColumnView.test.tsx:344–399 drives the actual title editor, Cancel, settings, and rerender after a live capacity change and checks the focused elements and policy content. Browser-native Enter/Space validation is T4.",
+      "BoardPage.test.tsx:650–663,702–767 exercises the header-triggered real BoardPage/BoardPageSurface composer and action hook. On rejected creation it checks error, draft title and metadata, no refresh, then the retry payload, exactly one displayed card, and composer closure. On accepted creation with a rejected refresh it checks one create, two refresh attempts, the warning, exactly one visible card, and the restored trigger."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "Both React and React DOM resolve to 18.3.1. The tagged source confirms createPortal accepts an existing DOM container and that layout setup runs during the layout commit. See https://github.com/facebook/react/blob/v18.3.1/packages/react-dom/src/client/ReactDOM.js#L101-L112 and https://github.com/facebook/react/blob/v18.3.1/packages/react-reconciler/src/ReactFiberCommitWork.old.js#L667-L703. ColumnView's stable callback-ref slot and AddCard's null guard meet the container contract, and the committed refs make focus restoration safe after the portal trigger remounts.",
+      "The existing create and refresh handlers, dnd-kit registration, card markup, API/schema and workspace boundaries remain unchanged. One existing submission pipeline owns duplicate protection; the focused changes preserve standalone AddCard's existing footer rendering when no header actions are supplied.",
+      "Only the four task-owned files are in the pinned diff. Production files remain within the 300-line limit. Controller confirmed the three exact scenario checks and both broader commands (30 + 15 tests), and git diff --check on the pinned range exits successfully."
+    ],
+    "issues": [],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 1,
+    "max_cycles": 2,
+    "cycles_remaining": 2,
+    "strategies": [],
+    "prior_windows": []
+  },
+  "reviewed_sha": "e1e381a6f1c16916b069e85856f4234f6e59fea2"
+}

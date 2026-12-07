@@ -9,6 +9,7 @@ import { BoardProvider, useBoard } from "./BoardContext";
 import { CardBody } from "./CardView";
 
 const mockGetBoard = vi.fn();
+const mockUpdateCard = vi.fn();
 const mockGetWorkspaces = vi.fn();
 const mockGetMetrics = vi.fn();
 const mockGetActivity = vi.fn();
@@ -19,6 +20,7 @@ const mockGetPresence = vi.fn();
 vi.mock("../../api", () => ({
 	api: {
 		getBoard: (...args: unknown[]) => mockGetBoard(...args),
+		updateCard: (...args: unknown[]) => mockUpdateCard(...args),
 		getWorkspaces: (...args: unknown[]) => mockGetWorkspaces(...args),
 		getMetrics: (...args: unknown[]) => mockGetMetrics(...args),
 		getActivity: (...args: unknown[]) => mockGetActivity(...args),
@@ -166,23 +168,39 @@ function setupApiMocks() {
 	mockGetPresence.mockResolvedValue({ users: [] });
 }
 
-function HydratedCardBodyProbe() {
-	const { columns } = useBoard();
+function HydratedCardBodyProbe({
+	saveTaxonomy = false,
+}: {
+	saveTaxonomy?: boolean;
+}) {
+	const { columns, saveCard } = useBoard();
 	const card = columns?.[0]?.cards[0];
 	if (!card) {
 		return <span data-testid="board-loading">loading</span>;
 	}
-	return <CardBody card={card} />;
+	return (
+		<>
+			<CardBody card={card} />
+			{saveTaxonomy && (
+				<button
+					type="button"
+					onClick={() => void saveCard(card.id, { projectId: 12, phaseId: 17 })}
+				>
+					Save project and phase
+				</button>
+			)}
+		</>
+	);
 }
 
-async function renderHydratedBoard() {
+async function renderHydratedBoard(saveTaxonomy = false) {
 	await act(async () => {
 		render(
 			<ToastProvider>
 				<WorkspaceProvider user={testUser} onSignedOut={vi.fn()}>
 					<PresenceProvider>
 						<BoardProvider>
-							<HydratedCardBodyProbe />
+							<HydratedCardBodyProbe saveTaxonomy={saveTaxonomy} />
 						</BoardProvider>
 					</PresenceProvider>
 				</WorkspaceProvider>
@@ -193,7 +211,7 @@ async function renderHydratedBoard() {
 	await waitFor(() => expect(screen.queryByTestId("board-loading")).toBeNull());
 }
 
-describe("CardBody hydrated board cover", () => {
+describe("CardBody with hydrated board data", () => {
 	beforeEach(() => {
 		localStorage.clear();
 		MockEventSource.instances = [];
@@ -219,5 +237,37 @@ describe("CardBody hydrated board cover", () => {
 		expect(screen.getByText("+2")).toBeTruthy();
 		expect(screen.getByLabelText("2 more attachments")).toBeTruthy();
 		expect(screen.getByText("Hydrated cover card")).toBeTruthy();
+	});
+
+	it("shows project and phase names after a card save refreshes the board", async () => {
+		const board = serverBoardWithAttachments();
+		const column = board.columns[0];
+		const savedCard = {
+			...column.cards[0],
+			projectId: 12,
+			projectName: "Project A1",
+			phaseId: 17,
+			phaseName: "Phase 1",
+		};
+		mockUpdateCard.mockImplementationOnce(async () => {
+			mockGetBoard.mockResolvedValue({
+				columns: [{ ...column, cards: [savedCard] }],
+			});
+			return savedCard;
+		});
+		await renderHydratedBoard(true);
+		expect(screen.queryByText("Project A1")).toBeNull();
+
+		await act(async () => {
+			screen.getByRole("button", { name: "Save project and phase" }).click();
+		});
+
+		expect(mockUpdateCard).toHaveBeenCalledWith(7, 42, {
+			projectId: 12,
+			phaseId: 17,
+			version: 1,
+		});
+		expect(await screen.findByText("Project A1")).toBeTruthy();
+		expect(screen.getByText("Phase 1")).toBeTruthy();
 	});
 });

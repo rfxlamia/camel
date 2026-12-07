@@ -1,0 +1,104 @@
+{
+  "contract": 1,
+  "phase_key": "phase-1",
+  "phase_file": "execution-plan/index.md",
+  "recorded_at": "2026-12-07T06:35:00.995Z",
+  "phase_verdict": "PHASE_PASS_CLEAN",
+  "tasks": [
+    {
+      "task_id": "T1",
+      "name": "Restyle Kanban column surfaces and WIP indicators",
+      "done_sha": "14c4eba58411cddabb47b19ff652950229a1a501",
+      "verdict": "REVIEW_PASS"
+    },
+    {
+      "task_id": "T2",
+      "name": "Move the existing create trigger into the column header",
+      "done_sha": "e1e381a6f1c16916b069e85856f4234f6e59fea2",
+      "verdict": "REVIEW_PASS"
+    },
+    {
+      "task_id": "T3",
+      "name": "Apply the card anatomy and metadata fallbacks",
+      "done_sha": "3b87a5b1287cd97366b0ca09fb84bf294582084f",
+      "verdict": "REVIEW_PASS"
+    },
+    {
+      "task_id": "T4",
+      "name": "Verify the shared drag preview and assembled Kanban view",
+      "done_sha": "0c5f09640bd4137a160a00a3ffaabe4f5db97f7d",
+      "verdict": "REVIEW_PASS"
+    }
+  ],
+  "verification": [
+    {
+      "check": "NODE_OPTIONS=--no-experimental-webstorage ANTHROPIC_THINKING_ENABLED=true npm run test",
+      "result": "PASS",
+      "evidence": "1,547 server tests, 1,365 client tests, 36 guard tests, and 156 feature-module tests passed. Server default configuration skipped 442 tests."
+    },
+    {
+      "check": "make check",
+      "result": "PASS",
+      "evidence": "Biome, mutation and event routing, feature modules, inline 400 and the key-collision check passed. The isolated PostgreSQL database had zero work-item key collisions."
+    },
+    {
+      "check": "npm run typecheck and npm run build",
+      "result": "PASS",
+      "evidence": "Both workspaces typechecked. The production build succeeded with nonblocking circular chunk, lottie-web eval, and bundle-size warnings."
+    },
+    {
+      "check": "Browser verification on the isolated demo at 1920×900 and 390×844",
+      "result": "PASS",
+      "evidence": "Long title, labels, colors, WIP states, typography, 18px radius, and 24px avatars were checked. At 390px both header buttons were visible and horizontal scroll stayed within the board. Enter and Space opened and focused the title. Cancel restored Add focus. Real pointer reorder and cross-column move into an empty column persisted. Card click opened the detail route."
+    },
+    {
+      "check": "Independent phase-level pass and combined Board rerun",
+      "result": "PASS",
+      "evidence": "PHASE_PASS_CLEAN with no cross-task findings. Four related test files passed 45 tests in the independent rerun."
+    }
+  ],
+  "obstacles": [
+    {
+      "summary": "Default local test environment caused LLM and localStorage failures.",
+      "resolution": "Scoped the thinking and Web Storage settings to test processes and verified the affected cases and full suite.",
+      "evidence": [
+        "LLM focused rerun 55/55",
+        "TrackerPage focused rerun 73/73",
+        "T4 full-suite report"
+      ]
+    },
+    {
+      "summary": "Pocket adapter registration had a contract mismatch while deriving phase branch settings.",
+      "resolution": "Proceed with the Core flat-plan log and the local feat/board-playful-redesign branch.",
+      "evidence": [
+        "log init returned phase_branches.mode none and ADAPTER_CONTRACT_MISMATCH"
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "kind": "user",
+      "decision": "Defer segmented checklist progress until cards expose real completed and total counts.",
+      "rationale": "Keep the final appearance faithful to the reference and retain the existing Done checkmark in this phase.",
+      "source": "GitHub issue #235, Deferred: card checklist progress"
+    },
+    {
+      "kind": "implementation",
+      "decision": "Reuse one AddCard composer with a portal for its header trigger.",
+      "rationale": "Keep one draft and the same create, WIP and refresh path.",
+      "source": "T2 report and audit"
+    },
+    {
+      "kind": "implementation",
+      "decision": "Execute the ready foundation tasks sequentially under the Pocket entry gate.",
+      "rationale": "The flat index recommends a parallel tier but the task packets have no explicit parallel peer annotation.",
+      "source": "Pocket Development entry gate and execution log"
+    }
+  ],
+  "recommendations": [
+    {
+      "suggestion": "Use an opaque fill for the empty-column message during visual polish.",
+      "evidence": "T1-review.json records a nonblocking observation about the existing semitransparent text background."
+    }
+  ]
+}
