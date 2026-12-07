@@ -1,12 +1,14 @@
 import { CheckCheck, ChevronRight, Inbox } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
+	InboxDetailPane,
 	InboxFilterTab,
 	InboxNotificationItem,
 	InboxSkeleton,
 	useNotificationsContext,
 } from "../features/notifications";
+import { buttonSecondaryClass } from "../shared/atomClasses";
 import EmptyState from "../shared/EmptyState";
 import PageHeader from "../shared/PageHeader";
 import type { AppNotification } from "../types";
@@ -15,11 +17,13 @@ import type { AppNotification } from "../types";
  * InboxPage — workspace-scoped notification center.
  *
  * Colors, typography, and spacing follow docs/pocket/rule/creative-brief.md
- * (calm Notion/Linear, muted chroma). Each notification carries a type-specific
+ * (playful surfaces, calm structure). Each notification carries a type-specific
  * icon + semantic tint so its purpose is legible at a glance; rows are grouped
  * by day and an "Unread" filter narrows the view. Row, filter tab, and
- * skeleton views live in features/notifications. The empty state names what
- * lands here and offers a way back to the board — never a dead end.
+ * skeleton views live in features/notifications. Choosing a row opens a
+ * read-only detail pane beside the list; below `md` the detail replaces the
+ * list and "Kembali" returns to it. The empty state names what lands here and
+ * offers a way back to the board — never a dead end.
  */
 
 /** Bucket a notification into a human day group, preserving input order. */
@@ -37,6 +41,14 @@ function dayGroup(iso: string): "Hari ini" | "Kemarin" | "Sebelumnya" {
 	return "Sebelumnya";
 }
 
+const MOBILE_QUERY = "(max-width: 767.98px)";
+
+function isMobileViewport(): boolean {
+	return typeof window.matchMedia === "function"
+		? window.matchMedia(MOBILE_QUERY).matches
+		: false;
+}
+
 export default function InboxPage() {
 	const {
 		notifications,
@@ -50,17 +62,48 @@ export default function InboxPage() {
 	} = useNotificationsContext();
 	const navigate = useNavigate();
 	const [filter, setFilter] = useState<"all" | "unread">("all");
+	const [selectedId, setSelectedId] = useState<number | null>(null);
+	const listRef = useRef<HTMLDivElement>(null);
+	const headingRef = useRef<HTMLHeadingElement>(null);
+	const pendingFocusIdRef = useRef<number | null>(null);
+
+	// Derived, so a notification that leaves the list drops the selection.
+	const selected =
+		selectedId === null
+			? null
+			: (notifications.find((n) => n.id === selectedId) ?? null);
 
 	const handleItemClick = useCallback(
-		async (notification: AppNotification) => {
-			if (notification.sourceDeleted) return;
-			await markAsRead(notification.id);
-			if (notification.cardId != null) {
-				navigate(`/board?card=${notification.cardId}`);
+		(notification: AppNotification) => {
+			setSelectedId(notification.id);
+			if (!notification.sourceDeleted && notification.readAt === null) {
+				void markAsRead(notification.id);
 			}
 		},
-		[markAsRead, navigate],
+		[markAsRead],
 	);
+
+	const handleBack = () => {
+		pendingFocusIdRef.current = selectedId;
+		setSelectedId(null);
+	};
+
+	// Below md the detail replaces the list, so move focus into it.
+	useEffect(() => {
+		if (selectedId !== null && isMobileViewport()) headingRef.current?.focus();
+	}, [selectedId]);
+
+	// After Back, return focus to the row; fall back to the list when the row
+	// is gone (for example, filtered out once it was read).
+	useEffect(() => {
+		if (selected !== null || pendingFocusIdRef.current === null) return;
+		const id = pendingFocusIdRef.current;
+		pendingFocusIdRef.current = null;
+		const row = listRef.current?.querySelector<HTMLElement>(
+			`[data-id="${id}"]`,
+		);
+		(row ?? listRef.current)?.focus();
+	}, [selected]);
 
 	const visible = useMemo(
 		() =>
@@ -86,7 +129,7 @@ export default function InboxPage() {
 	}, [visible]);
 
 	return (
-		<div className="mx-auto max-w-2xl px-4 py-6 md:px-6">
+		<div className="mx-auto max-w-5xl px-4 py-6 md:px-6">
 			<PageHeader
 				icon={Inbox}
 				title="Inbox"
@@ -100,7 +143,7 @@ export default function InboxPage() {
 						<button
 							type="button"
 							onClick={() => void markAllAsRead()}
-							className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm text-primary-700 transition-colors hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className={buttonSecondaryClass}
 						>
 							<CheckCheck size={14} aria-hidden />
 							Mark all as read
@@ -109,95 +152,124 @@ export default function InboxPage() {
 				}
 			/>
 
-			{/* Filter — only meaningful once something has arrived. */}
-			{!loading && notifications.length > 0 && (
-				<div
-					className="mt-5 inline-flex items-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-100 p-0.5"
-					role="tablist"
-					aria-label="Filter notifikasi"
-				>
-					<InboxFilterTab
-						active={filter === "all"}
-						onClick={() => setFilter("all")}
-						label="Semua"
-						count={notifications.length}
-					/>
-					<InboxFilterTab
-						active={filter === "unread"}
-						onClick={() => setFilter("unread")}
-						label="Belum dibaca"
-						count={unreadCount}
+			{loading ? (
+				<div className="mt-5">
+					<InboxSkeleton />
+				</div>
+			) : notifications.length === 0 ? (
+				<div className="mt-5 flex min-h-[420px] items-center justify-center rounded-lg border border-neutral-200 bg-white px-6">
+					<EmptyState
+						icon={CheckCheck}
+						title="Inbox kamu kosong"
+						description="Kamu sudah menyusul semuanya. Penugasan kartu, pengingat tenggat, dan update tim akan muncul di sini."
+						action={
+							<button
+								type="button"
+								onClick={() => navigate("/board")}
+								className={buttonSecondaryClass}
+							>
+								Buka board
+								<ChevronRight size={14} aria-hidden />
+							</button>
+						}
 					/>
 				</div>
-			)}
+			) : (
+				<div className="mt-5 md:grid md:grid-cols-[360px_minmax(0,1fr)] md:items-start md:gap-6">
+					<div
+						ref={listRef}
+						tabIndex={-1}
+						data-testid="inbox-list"
+						className={`focus:outline-none ${selected ? "hidden md:block" : ""}`}
+					>
+						<div
+							className="inline-flex items-center gap-0.5 rounded-full border border-neutral-200 bg-neutral-100 p-0.5"
+							role="tablist"
+							aria-label="Filter notifikasi"
+						>
+							<InboxFilterTab
+								active={filter === "all"}
+								onClick={() => setFilter("all")}
+								label="Semua"
+								count={notifications.length}
+							/>
+							<InboxFilterTab
+								active={filter === "unread"}
+								onClick={() => setFilter("unread")}
+								label="Belum dibaca"
+								count={unreadCount}
+							/>
+						</div>
 
-			<div className="mt-5">
-				{loading ? (
-					<InboxSkeleton />
-				) : notifications.length === 0 ? (
-					<div className="flex min-h-[420px] items-center justify-center rounded-xl border border-neutral-200 bg-white px-6">
-						<EmptyState
-							icon={CheckCheck}
-							title="Inbox kamu kosong"
-							description="Kamu sudah menyusul semuanya. Penugasan kartu, pengingat tenggat, dan update tim akan muncul di sini."
-							action={
-								<button
-									type="button"
-									onClick={() => navigate("/board")}
-									className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3.5 py-1.5 text-sm font-medium text-primary-700 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-								>
-									Buka board
-									<ChevronRight size={14} aria-hidden />
-								</button>
-							}
-						/>
-					</div>
-				) : visible.length === 0 ? (
-					<div className="flex min-h-[280px] items-center justify-center rounded-xl border border-dashed border-neutral-300 bg-neutral-100/40 px-6 text-center">
-						<div>
-							<p className="text-sm font-medium text-neutral-700">
-								Tidak ada yang belum dibaca
-							</p>
-							<p className="mt-1 text-sm text-neutral-500">
-								Kamu sudah menyusul semuanya.
-							</p>
+						<div className="mt-4">
+							{visible.length === 0 ? (
+								<div className="flex min-h-[280px] items-center justify-center rounded-lg border border-dashed border-neutral-300 bg-neutral-50 px-6 text-center">
+									<div>
+										<p className="text-sm font-medium text-neutral-700">
+											Tidak ada yang belum dibaca
+										</p>
+										<p className="mt-1 text-sm text-neutral-600">
+											Kamu sudah menyusul semuanya.
+										</p>
+									</div>
+								</div>
+							) : (
+								<div className="space-y-6">
+									{groups.map(([label, items]) => (
+										<section key={label}>
+											<h2 className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-600">
+												{label}
+											</h2>
+											<ul className="divide-y divide-neutral-200 overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
+												{items.map((n) => (
+													<InboxNotificationItem
+														key={n.id}
+														notification={n}
+														selected={n.id === selected?.id}
+														onClick={handleItemClick}
+													/>
+												))}
+											</ul>
+										</section>
+									))}
+								</div>
+							)}
+							{filter === "all" && hasMore && (
+								<div className="mt-5 flex justify-center">
+									<button
+										type="button"
+										onClick={() => void loadMore()}
+										disabled={loadingMore}
+										className={buttonSecondaryClass}
+									>
+										{loadingMore ? "Loading..." : "Load more"}
+									</button>
+								</div>
+							)}
 						</div>
 					</div>
-				) : (
-					<>
-						<div className="space-y-6">
-							{groups.map(([label, items]) => (
-								<section key={label}>
-									<h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">
-										{label}
-									</h2>
-									<ul className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-white">
-										{items.map((n) => (
-											<InboxNotificationItem
-												key={n.id}
-												notification={n}
-												onClick={handleItemClick}
-											/>
-										))}
-									</ul>
-								</section>
-							))}
-						</div>
-						{filter === "all" && hasMore && (
-							<div className="mt-5 flex justify-center">
-								<button
-									type="button"
-									onClick={() => void loadMore()}
-									disabled={loadingMore}
-									className="rounded-full border border-neutral-300 bg-neutral-100 px-4 py-2 text-sm text-primary-700 transition-colors hover:bg-neutral-200 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-								>
-									{loadingMore ? "Loading..." : "Load more"}
-								</button>
-							</div>
+
+					<div
+						data-testid="inbox-detail-column"
+						className={`rounded-lg border border-neutral-200 bg-white shadow-md md:sticky md:top-6 ${
+							selected ? "" : "hidden md:block"
+						}`}
+					>
+						{selected ? (
+							<InboxDetailPane
+								notification={selected}
+								headingRef={headingRef}
+								onBack={handleBack}
+								onOpenCard={(cardId) => navigate(`/board?card=${cardId}`)}
+							/>
+						) : (
+							<p className="px-6 py-16 text-center text-neutral-600 text-sm">
+								Pilih notifikasi untuk melihat detail
+							</p>
 						)}
-					</>
-				)}
-			</div>
+					</div>
+				</div>
+			)}
 		</div>
 	);
 }

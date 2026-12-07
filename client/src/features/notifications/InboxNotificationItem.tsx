@@ -31,39 +31,46 @@ const FALLBACK_META: TypeMeta = {
 	chip: "bg-neutral-100 text-neutral-700",
 };
 
+/** Icon + tint for a notification type, with a neutral fallback. */
+export function notificationTypeMeta(type: AppNotificationType): TypeMeta {
+	return TYPE_META[type] ?? FALLBACK_META;
+}
+
 /** One inbox row: type chip, title, time, unread marker, and body preview. */
 export default function InboxNotificationItem({
 	notification: n,
 	onClick,
+	selected = false,
 }: {
 	notification: AppNotification;
 	onClick: (n: AppNotification) => void;
+	selected?: boolean;
 }) {
 	const isUnread = n.readAt === null;
 	const isDeleted = n.sourceDeleted;
-	const { icon: TypeIcon, chip } = TYPE_META[n.type] ?? FALLBACK_META;
+	const { icon: TypeIcon, chip } = notificationTypeMeta(n.type);
 
 	return (
 		<li
-			className={`group relative flex items-start gap-3 px-4 py-3 transition-colors ${
-				isDeleted
-					? "cursor-not-allowed opacity-60"
-					: isUnread
-						? "cursor-pointer bg-primary-100/40 hover:bg-primary-100/70"
-						: "cursor-pointer hover:bg-neutral-100"
-			}`}
-			onClick={() => {
-				if (!isDeleted) void onClick(n);
-			}}
+			className={`group relative flex cursor-pointer items-start gap-3 px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 ${
+				selected
+					? "bg-primary-100"
+					: isUnread && !isDeleted
+						? "bg-primary-100/40 hover:bg-primary-100/70"
+						: "hover:bg-neutral-100"
+			} ${isDeleted ? "opacity-60" : ""}`}
+			onClick={() => onClick(n)}
 			onKeyDown={(e) => {
-				if (!isDeleted && (e.key === "Enter" || e.key === " ")) {
+				if (e.key === "Enter" || e.key === " ") {
 					e.preventDefault();
-					void onClick(n);
+					onClick(n);
 				}
 			}}
-			role={isDeleted ? undefined : "button"}
-			tabIndex={isDeleted ? undefined : 0}
+			role="button"
+			tabIndex={0}
 			aria-label={n.title}
+			aria-current={selected ? "true" : undefined}
+			data-id={n.id}
 		>
 			{/* Unread accent rail */}
 			{isUnread && !isDeleted && (

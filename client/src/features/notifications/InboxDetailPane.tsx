@@ -1,0 +1,116 @@
+import { ArrowLeft, ChevronRight } from "lucide-react";
+import { type Ref, useId } from "react";
+import {
+	buttonGhostClass,
+	buttonSecondaryClass,
+	tagClass,
+} from "../../shared/atomClasses";
+import { formatRelativeTime } from "../../types";
+import { notificationTypeMeta } from "./InboxNotificationItem";
+import type { AppNotification } from "./notificationTypes";
+
+const ABSOLUTE_TIME = new Intl.DateTimeFormat("id-ID", {
+	dateStyle: "medium",
+	timeStyle: "short",
+});
+
+interface InboxDetailPaneProps {
+	notification: AppNotification;
+	headingRef?: Ref<HTMLHeadingElement>;
+	onBack: () => void;
+	onOpenCard: (cardId: number) => void;
+}
+
+/**
+ * Read-only detail for one notification. No compose or reply: the inbox
+ * only reports what happened and links back to the card.
+ */
+export default function InboxDetailPane({
+	notification: n,
+	headingRef,
+	onBack,
+	onOpenCard,
+}: InboxDetailPaneProps) {
+	const titleId = useId();
+	const isUnread = n.readAt === null;
+	const { icon: TypeIcon, chip } = notificationTypeMeta(n.type);
+	const created = new Date(n.createdAt);
+	const absolute = Number.isNaN(created.getTime())
+		? n.createdAt
+		: ABSOLUTE_TIME.format(created);
+
+	return (
+		<section
+			aria-labelledby={titleId}
+			data-testid="inbox-detail"
+			className="flex flex-col gap-5 p-5 md:p-6"
+		>
+			<button
+				type="button"
+				onClick={onBack}
+				className={`${buttonGhostClass} -ml-3 self-start md:hidden`}
+			>
+				<ArrowLeft size={14} aria-hidden />
+				Kembali
+			</button>
+
+			<div className="flex items-start gap-3">
+				<span
+					className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${chip}`}
+					aria-hidden
+				>
+					<TypeIcon size={18} />
+				</span>
+				<div className="min-w-0 flex-1">
+					<h2
+						id={titleId}
+						ref={headingRef}
+						tabIndex={-1}
+						className="font-semibold text-[20px] text-ink leading-[1.3] focus:outline-none"
+					>
+						{n.title}
+					</h2>
+					<div className="mt-2 flex flex-wrap items-center gap-2 text-neutral-600 text-sm">
+						<time dateTime={n.createdAt} title={absolute}>
+							{formatRelativeTime(n.createdAt)} · {absolute}
+						</time>
+						<span
+							className={`${tagClass} ${
+								isUnread
+									? "bg-primary-100 text-primary-800"
+									: "bg-neutral-100 text-neutral-700"
+							}`}
+						>
+							{isUnread ? "Belum dibaca" : "Dibaca"}
+						</span>
+					</div>
+				</div>
+			</div>
+
+			{n.body && (
+				<p className="whitespace-pre-line text-base text-neutral-700 leading-relaxed">
+					{n.body}
+				</p>
+			)}
+
+			{n.sourceDeleted && (
+				<p className="rounded-md bg-neutral-100 px-3 py-2 text-neutral-600 text-sm">
+					Card no longer exists
+				</p>
+			)}
+
+			{n.cardId != null && !n.sourceDeleted && (
+				<div>
+					<button
+						type="button"
+						onClick={() => onOpenCard(n.cardId as number)}
+						className={buttonSecondaryClass}
+					>
+						Buka kartu
+						<ChevronRight size={14} aria-hidden />
+					</button>
+				</div>
+			)}
+		</section>
+	);
+}

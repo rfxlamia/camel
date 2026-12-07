@@ -16,7 +16,7 @@ export default function InboxFilterTab({
 			role="tab"
 			aria-selected={active}
 			onClick={onClick}
-			className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+			className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
 				active
 					? "bg-white font-medium text-neutral-900 shadow-sm"
 					: "text-neutral-600 hover:text-neutral-900"
