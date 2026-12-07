@@ -1,7 +1,7 @@
 import { closestCorners, DndContext, DragOverlay } from "@dnd-kit/core";
 import { Columns3 } from "lucide-react";
-import { useCallback } from "react";
-import { Outlet, useNavigate } from "react-router";
+import { useCallback, useState } from "react";
+import { Outlet, useMatch, useNavigate } from "react-router";
 import EmptyState from "../../shared/EmptyState";
 import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogProvider";
 import { useShowToast } from "../../shared/ToastContext";
@@ -29,6 +29,17 @@ export function BoardPageSurface({
 	const { activeWorkspaceId, boardViewMode, setBoardViewMode } = useWorkspace();
 	const showToast = useShowToast();
 	const navigate = useNavigate();
+	const cardDetailOpen = useMatch("/board/card/:cardId") !== null;
+	const [createTarget, setCreateTarget] = useState<{
+		workspaceId: number;
+		columnId: number;
+	} | null>(null);
+	const consumeCreateTarget = useCallback(() => setCreateTarget(null), []);
+	const onNewTask = (columnId: number) => {
+		if (activeWorkspaceId === null) return;
+		setCreateTarget({ workspaceId: activeWorkspaceId, columnId });
+		if (boardViewMode !== "board") setBoardViewMode("board");
+	};
 	const onOpenCard = useCallback(
 		(card: Card) => navigate(`/board/card/${card.id}`),
 		[navigate],
@@ -55,14 +66,16 @@ export function BoardPageSurface({
 	} = useBoardPageActions({ activeWorkspaceId, board, showToast });
 	return (
 		<div className="flex h-full flex-col">
-			{/* Board identity heading — visually carried by the toolbar/columns, but
-			    kept in the document so heading order starts at h1 (topbar is a span). */}
-			<h1 className="sr-only">Board</h1>
 			{columns !== null && (
 				<BoardToolbar
 					columns={columns}
 					boardViewMode={boardViewMode}
 					setBoardViewMode={setBoardViewMode}
+					onNewTask={
+						activeWorkspaceId !== null && !cardDetailOpen && !loadError
+							? onNewTask
+							: undefined
+					}
 				/>
 			)}
 
@@ -119,6 +132,12 @@ export function BoardPageSurface({
 												column={column}
 												onOpenCard={onOpenCard}
 												onAddCard={onAddCard}
+												onOpenRequested={
+													createTarget?.workspaceId === activeWorkspaceId &&
+													createTarget?.columnId === column.id
+														? consumeCreateTarget
+														: undefined
+												}
 												onUpdateColumn={onUpdateColumn}
 												onDeleteColumn={onDeleteColumn}
 											/>

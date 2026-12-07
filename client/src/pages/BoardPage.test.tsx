@@ -51,6 +51,7 @@ vi.mock("../shared/ToastContext", () => ({
 }));
 
 vi.mock("react-router", () => ({
+	useMatch: () => null,
 	useNavigate: () => navigate,
 	Outlet: () => null,
 }));
@@ -95,6 +96,7 @@ vi.mock("../shared/SuccessAnimation", () => ({
 
 import type { SetStateAction } from "react";
 import { ApiError } from "../api";
+import type { BoardViewMode } from "../features/board";
 import type {
 	Card,
 	Column,
@@ -614,7 +616,20 @@ const boardColumns: Column[] = [
 	},
 ];
 
-function renderBoardView(columns: Column[] = boardColumns, workspaceId = 7) {
+function renderBoardView(
+	columns: Column[] = boardColumns,
+	workspaceId = 7,
+	initialMode: BoardViewMode = "board",
+) {
+	let rerenderBoard = () => {};
+	const workspace = {
+		activeWorkspaceId: workspaceId,
+		boardViewMode: initialMode,
+		setBoardViewMode: (mode: BoardViewMode) => {
+			workspace.boardViewMode = mode;
+			rerenderBoard();
+		},
+	};
 	stubBoardPageContexts(
 		{
 			columns,
@@ -625,13 +640,24 @@ function renderBoardView(columns: Column[] = boardColumns, workspaceId = 7) {
 			deleteCard: vi.fn(),
 			saveCard: vi.fn(),
 		},
-		{
-			activeWorkspaceId: workspaceId,
-			boardViewMode: "board",
-			setBoardViewMode: vi.fn(),
-		},
+		workspace,
 	);
-	return render(<BoardPage />);
+	const view = render(<BoardPage />);
+	rerenderBoard = () => view.rerender(<BoardPage />);
+	return view;
+}
+
+function openNewTaskPicker(container: HTMLElement) {
+	const button = screen.getByRole("button", { name: "New task" });
+	const dialog = container.querySelector("dialog")!;
+	dialog.showModal = () => {
+		dialog.open = true;
+	};
+	dialog.close = () => {
+		dialog.open = false;
+	};
+	fireEvent.click(button);
+	return within(screen.getByRole("dialog", { name: "New task" }));
 }
 
 function openFirstAddCard() {
@@ -699,6 +725,91 @@ async function pickFieldValue(fieldLabel: string, valueLabel: string) {
 }
 
 describe("BoardPage Add Card integration", () => {
+	it.each<BoardViewMode>([
+		"board",
+		"list",
+		"calendar",
+	])("creates in the chosen Board column from %s", async (mode) => {
+		const { container } = renderBoardView(
+			[{ ...boardColumns[0], wipLimit: 0 }, boardColumns[1]],
+			7,
+			mode,
+		);
+		const picker = openNewTaskPicker(container);
+		expect(
+			picker.getByRole<HTMLOptionElement>("option", {
+				name: /To do.*WIP limit/,
+			}).disabled,
+		).toBe(true);
+		fireEvent.change(picker.getByLabelText("Column"), {
+			target: { value: "2" },
+		});
+		fireEvent.click(picker.getByRole("button", { name: "Continue" }));
+		const title = screen.getByRole("combobox", { name: "Task title" });
+		expect(document.activeElement).toBe(title);
+		expect(
+			screen.getByRole("tab", { name: "Board" }).getAttribute("aria-selected"),
+		).toBe("true");
+		fireEvent.change(title, { target: { value: "Header task" } });
+		fireEvent.keyDown(title, { key: "Enter" });
+		await waitFor(() =>
+			expect(createCard).toHaveBeenCalledWith(
+				7,
+				expect.objectContaining({ columnId: 2, title: "Header task" }),
+			),
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole("combobox", { name: "Task title" })).toBeNull(),
+		);
+	});
+
+	it("disables New task with no available column and does not send a create", () => {
+		renderBoardView([
+			{ ...boardColumns[0], cards: [createdBoardCard], wipLimit: 0 },
+		]);
+		expect(
+			screen.getByRole<HTMLButtonElement>("button", { name: "New task" })
+				.disabled,
+		).toBe(true);
+		expect(createCard).not.toHaveBeenCalled();
+	});
+
+	it("preserves an open draft when cancelling the picker", () => {
+		const { container } = renderBoardView();
+		const picker = openNewTaskPicker(container);
+		fireEvent.change(picker.getByLabelText("Column"), {
+			target: { value: "2" },
+		});
+		fireEvent.click(picker.getByRole("button", { name: "Continue" }));
+		fireEvent.change(getTitleTextarea(), { target: { value: "Saved draft" } });
+		const reopened = openNewTaskPicker(container);
+		fireEvent.click(reopened.getByRole("button", { name: "Cancel" }));
+		expect(getTitleTextarea().value).toBe("Saved draft");
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByRole("combobox", { name: "Task title" })).toBeNull();
+		expect(createCard).not.toHaveBeenCalled();
+	});
+
+	it("does not retarget the request when a column reaches its limit", () => {
+		const view = renderBoardView();
+		const picker = openNewTaskPicker(view.container);
+		fireEvent.change(picker.getByLabelText("Column"), {
+			target: { value: "2" },
+		});
+		stubBoardPageContexts(
+			{
+				...mockUseBoard(),
+				columns: [boardColumns[0], { ...boardColumns[1], wipLimit: 0 }],
+			},
+			mockUseWorkspace(),
+		);
+		view.rerender(<BoardPage />);
+		const submit = picker.getByRole("button", { name: "Continue" });
+		fireEvent.submit(submit.closest("form")!);
+		expect(screen.queryByRole("combobox", { name: "Task title" })).toBeNull();
+		expect(createCard).not.toHaveBeenCalled();
+	});
+
 	it("Recover from a create failure without losing the header composer draft", async () => {
 		const title = "Retry the saved draft";
 		const card = { ...createdBoardCard, title };

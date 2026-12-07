@@ -28,13 +28,25 @@ import { useAddCardSubmit } from "./useAddCardSubmit";
 interface Props {
 	column: Column;
 	onAddCard: (payload: BoardCreatePayload) => Promise<void>;
+	onOpenRequested?: () => void;
 	headerActions?: {
 		triggerSlot: HTMLDivElement | null;
 		menuRef: RefObject<HTMLButtonElement>;
 	};
 }
 
-export default function AddCard({ column, onAddCard, headerActions }: Props) {
+function focusTitle(shell: HTMLDivElement | null, reveal: boolean) {
+	const title = shell?.querySelector("textarea");
+	if (reveal) title?.scrollIntoView?.({ block: "nearest", inline: "center" });
+	title?.focus({ preventScroll: reveal });
+}
+
+export default function AddCard({
+	column,
+	onAddCard,
+	onOpenRequested,
+	headerActions,
+}: Props) {
 	const catalogs = useTaskMetadataCatalogs();
 	const fields = useMemo(
 		() => getBoardTaskFieldDefinitions(catalogs),
@@ -59,13 +71,28 @@ export default function AddCard({ column, onAddCard, headerActions }: Props) {
 	const editorShellRef = useRef<HTMLDivElement>(null);
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const wasOpen = useRef(false);
+	const revealOnOpen = useRef(false);
 	const menuRef = headerActions?.menuRef;
 	const atLimit =
 		column.wipLimit !== null && column.cards.length >= column.wipLimit;
 
 	useLayoutEffect(() => {
+		if (!onOpenRequested) return;
+		if (!atLimit) {
+			if (open) {
+				focusTitle(editorShellRef.current, true);
+			} else {
+				revealOnOpen.current = true;
+				setOpen(true);
+			}
+		}
+		onOpenRequested();
+	}, [atLimit, onOpenRequested, open]);
+
+	useLayoutEffect(() => {
 		if (open) {
-			editorShellRef.current?.querySelector("textarea")?.focus();
+			focusTitle(editorShellRef.current, revealOnOpen.current);
+			revealOnOpen.current = false;
 		} else if (wasOpen.current) {
 			const trigger = triggerRef.current;
 			const target = trigger && !trigger.disabled ? trigger : menuRef?.current;
