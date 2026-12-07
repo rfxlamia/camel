@@ -1,9 +1,20 @@
 // client/src/components/ColumnView.test.tsx — jsdom; no jest-dom (see TemplatePicker.test.tsx)
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const { attachDropNode } = vi.hoisted(() => ({ attachDropNode: vi.fn() }));
+
 vi.mock("@dnd-kit/core", () => ({
-	useDroppable: () => ({ setNodeRef: vi.fn(), isOver: false }),
+	useDroppable: ({ id }: { id: string }) => ({
+		setNodeRef: (node: HTMLElement | null) => attachDropNode(id, node),
+		isOver: false,
+	}),
 }));
 vi.mock("@dnd-kit/sortable", () => ({
 	SortableContext: ({ children }: { children: React.ReactNode }) => children,
@@ -50,13 +61,12 @@ vi.mock("./columnColorUtils", async (importOriginal) => {
 	return {
 		...actual,
 		generateSwatchCandidates: vi.fn(() => [...SWATCHES]),
-		deriveBackgroundColor: vi.fn((c: string) => c),
-		isStoredOklchColor: vi.fn((c: string) => c.startsWith("oklch(")),
 	};
 });
 
 import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogProvider";
 import type {
+	Card,
 	Column,
 	TrackerProject,
 	TrackerVocabulary,
@@ -107,18 +117,38 @@ function findOverflowHiddenAncestor(element: Element): Element | null {
 	return null;
 }
 
-function renderColumn(column = makeColumn()) {
-	return render(
+function renderColumns(
+	columns: Column[],
+	onUpdateColumn = vi.fn().mockResolvedValue(undefined),
+) {
+	const onOpenCard = vi.fn();
+	const onAddCard = vi.fn().mockResolvedValue(undefined);
+	const onDeleteColumn = vi.fn().mockResolvedValue(undefined);
+	const buildView = (current: Column[]) => (
 		<TaskMetadataCatalogProvider workspaceId={7}>
-			<ColumnView
-				column={column}
-				onOpenCard={vi.fn()}
-				onAddCard={vi.fn().mockResolvedValue(undefined)}
-				onUpdateColumn={vi.fn().mockResolvedValue(undefined)}
-				onDeleteColumn={vi.fn().mockResolvedValue(undefined)}
-			/>
-		</TaskMetadataCatalogProvider>,
+			{current.map((column) => (
+				<ColumnView
+					key={column.id}
+					column={column}
+					onOpenCard={onOpenCard}
+					onAddCard={onAddCard}
+					onUpdateColumn={onUpdateColumn}
+					onDeleteColumn={onDeleteColumn}
+				/>
+			))}
+		</TaskMetadataCatalogProvider>
 	);
+	const view = render(buildView(columns));
+	return {
+		rerenderColumns(current: Column[]) {
+			view.rerender(buildView(current));
+		},
+		onUpdateColumn,
+	};
+}
+
+function renderColumn(column = makeColumn()) {
+	return renderColumns([column]);
 }
 
 function makeColumn(overrides: Partial<Column> = {}): Column {
@@ -137,21 +167,28 @@ function makeColumn(overrides: Partial<Column> = {}): Column {
 	};
 }
 
+function makeCard(id: number): Card {
+	return {
+		id,
+		columnId: 1,
+		title: `Task ${id}`,
+		description: "",
+		position: id,
+		version: 1,
+		createdAt: "2026-12-07T00:00:00Z",
+		updatedAt: "2026-12-07T00:00:00Z",
+		startedAt: null,
+		doneAt: null,
+		dueDate: null,
+		assignees: [],
+	};
+}
+
 function openSettings(
 	column: Column,
 	onUpdate = vi.fn().mockResolvedValue(undefined),
 ) {
-	render(
-		<TaskMetadataCatalogProvider workspaceId={7}>
-			<ColumnView
-				column={column}
-				onOpenCard={vi.fn()}
-				onAddCard={vi.fn().mockResolvedValue(undefined)}
-				onUpdateColumn={onUpdate}
-				onDeleteColumn={vi.fn().mockResolvedValue(undefined)}
-			/>
-		</TaskMetadataCatalogProvider>,
-	);
+	renderColumns([column], onUpdate);
 	fireEvent.click(screen.getByRole("button", { name: /edit todo column/i }));
 	return { onUpdate };
 }
@@ -159,7 +196,131 @@ function openSettings(
 afterEach(cleanup);
 
 beforeEach(() => {
+	attachDropNode.mockClear();
 	mockReadyCatalogs();
+});
+
+describe("Kanban column appearance", () => {
+	it("Scan populated and empty columns", () => {
+		renderColumns([
+			makeColumn({ title: "Backlog", cards: [makeCard(1), makeCard(2)] }),
+			makeColumn({ id: 2, title: "Shipped", isDone: true }),
+		]);
+
+		const backlog = screen
+			.getByRole("heading", { name: "Backlog" })
+			.closest("section")!;
+		const shipped = screen
+			.getByRole("heading", { name: "Shipped" })
+			.closest("section")!;
+		expect(within(backlog).getByRole("img", { name: "Open" })).toBeTruthy();
+		expect(within(shipped).getByRole("img", { name: "Done" })).toBeTruthy();
+		expect(within(backlog).getByText("2").classList.contains("bg-white")).toBe(
+			true,
+		);
+		expect(within(shipped).getByText("0")).toBeTruthy();
+
+		const emptyState = within(shipped).getByText("Nothing here yet.");
+		expect(attachDropNode).toHaveBeenCalledWith(
+			"col-2",
+			emptyState.parentElement,
+		);
+	});
+
+	it("Respect configured colors", async () => {
+		vi.mocked(generateSwatchCandidates)
+			.mockReturnValueOnce(["powder-blue", ...SWATCHES.slice(1)])
+			.mockReturnValueOnce([...SWATCHES]);
+		const legacy = makeColumn({ title: "Legacy", color: "powder-blue" });
+		const custom = makeColumn({ id: 2, title: "Custom", color: SWATCHES[0] });
+		const { onUpdateColumn, rerenderColumns } = renderColumns([legacy, custom]);
+		const legacyColumn = screen
+			.getByRole("heading", { name: "Legacy" })
+			.closest("section")!;
+		const customColumn = screen
+			.getByRole("heading", { name: "Custom" })
+			.closest("section")!;
+
+		expect(
+			legacyColumn.classList.contains("bg-[var(--color-powder-blue-50)]"),
+		).toBe(true);
+		expect(customColumn.style.borderColor).toMatch(/^oklch\(/);
+		expect(customColumn.style.backgroundColor).toMatch(/^oklch\(/);
+
+		for (const [element, column] of [
+			[legacyColumn, legacy],
+			[customColumn, custom],
+		] as const) {
+			fireEvent.click(
+				within(element).getByRole("button", {
+					name: `Edit ${column.title} column`,
+				}),
+			);
+			expect(
+				within(element)
+					.getByRole("button", { name: "Color swatch 1" })
+					.getAttribute("aria-pressed"),
+			).toBe("true");
+		}
+
+		fireEvent.click(
+			within(legacyColumn).getByRole("button", { name: "Remove color" }),
+		);
+		fireEvent.click(within(legacyColumn).getByRole("button", { name: "Save" }));
+		expect(onUpdateColumn).toHaveBeenCalledWith(
+			legacy.id,
+			expect.objectContaining({ color: null }),
+		);
+		await within(legacyColumn).findByRole("button", {
+			name: "Edit Legacy column",
+			expanded: false,
+		});
+
+		rerenderColumns([{ ...legacy, color: null }, custom]);
+		expect(legacyColumn.classList.contains("bg-cat-lavender-100")).toBe(true);
+		expect(customColumn.style.backgroundColor).toMatch(/^oklch\(/);
+	});
+
+	it("Surface at-limit and over-limit states", () => {
+		const cards = [makeCard(1), makeCard(2), makeCard(3)];
+		const column = makeColumn({ wipLimit: 2, color: SWATCHES[0] });
+		const columnAtCount = (count: number) => ({
+			...column,
+			cards: cards.slice(0, count),
+		});
+		const { rerenderColumns } = renderColumn(columnAtCount(1));
+		const section = screen
+			.getByRole("heading", { name: "Todo" })
+			.closest("section")!;
+		const addButton = screen.getByRole<HTMLButtonElement>("button", {
+			name: "Add card",
+		});
+		const savedBackground = section.style.backgroundColor;
+		expect(savedBackground).toMatch(/^oklch\(/);
+		expect(addButton.disabled).toBe(false);
+
+		rerenderColumns([columnAtCount(2)]);
+		expect(screen.getByText("2 / 2").getAttribute("title")).toBe(
+			"WIP limit reached",
+		);
+		expect(addButton.disabled).toBe(true);
+
+		rerenderColumns([columnAtCount(3)]);
+		expect(screen.getByText("3 / 2").getAttribute("title")).toBe(
+			"WIP limit exceeded",
+		);
+		expect(addButton.disabled).toBe(true);
+		expect(section.classList.contains("bg-error-100/40")).toBe(true);
+		expect(section.style.backgroundColor).toBe("");
+		fireEvent.click(screen.getByRole("button", { name: "Edit Todo column" }));
+		expect(
+			screen.getByRole("button", { name: "Color swatch 1", pressed: true }),
+		).toBeTruthy();
+
+		rerenderColumns([columnAtCount(1)]);
+		expect(section.style.backgroundColor).toBe(savedBackground);
+		expect(addButton.disabled).toBe(false);
+	});
 });
 
 describe("Add card @ command popover", () => {
