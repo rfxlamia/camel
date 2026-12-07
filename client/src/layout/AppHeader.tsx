@@ -1,4 +1,4 @@
-import { Bell, ChevronRight, Menu, UserPlus } from "lucide-react";
+import { Bell, Menu, UserPlus } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { BoardHeaderStats, useBoard } from "../features/board";
 import { useNotificationsContext } from "../features/notifications";
@@ -7,6 +7,8 @@ import PresenceBar from "../shared/PresenceBar";
 import { usePresence } from "../shared/PresenceContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
 import FocusIndicator from "./FocusIndicator";
+import PageIdentity from "./PageIdentity";
+import { usePageHeaderSlot } from "./pageHeaderSlot";
 import { NAV_ITEMS } from "./sidebar";
 
 const NEUTRAL_TINT = "bg-neutral-100 text-neutral-700";
@@ -57,6 +59,7 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 	const { activeWorkspace, user } = useWorkspace();
 	const { presence } = usePresence();
 	const { pathname } = useLocation();
+	const { claimed, setSlot } = usePageHeaderSlot();
 
 	const activeItem = NAV_ITEMS.find((item) => matchesRoute(pathname, item.to));
 	const onBoard = activeItem?.to === "/board";
@@ -76,32 +79,20 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 					<Menu size={20} aria-hidden />
 				</button>
 				{activeItem && PageIcon && (
-					<div className="flex min-w-0 items-center gap-3">
-						<span
-							data-testid="page-icon-tile"
-							className={`grid size-11 shrink-0 place-items-center rounded-md ${activeItem.tint ?? NEUTRAL_TINT}`}
-						>
-							<PageIcon size={22} aria-hidden />
-						</span>
-						<div className="min-w-0">
-							{activeWorkspace && (
-								<nav
-									aria-label="Breadcrumb"
-									className="flex min-w-0 items-center gap-1 text-sm text-neutral-600"
-								>
-									<span className="truncate">{activeWorkspace.name}</span>
-									<ChevronRight size={12} className="shrink-0" aria-hidden />
-									<span className="sr-only" aria-current="page">
-										{activeItem.label}
-									</span>
-								</nav>
-							)}
-							<h1 className="truncate text-xl font-bold text-ink md:text-2xl">
-								{activeItem.label}
-							</h1>
-						</div>
-					</div>
+					<span
+						data-testid="page-icon-tile"
+						className={`grid size-11 shrink-0 place-items-center rounded-md ${activeItem.tint ?? NEUTRAL_TINT}`}
+					>
+						<PageIcon size={22} aria-hidden />
+					</span>
 				)}
+				{activeItem && !claimed && (
+					<PageIdentity
+						workspaceName={activeWorkspace?.name}
+						title={activeItem.label}
+					/>
+				)}
+				<div ref={setSlot} className="contents" />
 			</div>
 
 			<div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 md:gap-3">

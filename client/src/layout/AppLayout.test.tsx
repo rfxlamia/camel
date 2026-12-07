@@ -110,6 +110,7 @@ vi.mock("./sidebar/useSidebarMode", () => ({
 }));
 
 import AppLayout from "./AppLayout";
+import { PageHeaderPortal } from "./pageHeaderSlot";
 
 function renderLayout(initialEntry: string) {
 	return render(
@@ -119,6 +120,16 @@ function renderLayout(initialEntry: string) {
 					<Route path="/inbox" element={<h1>Inbox destination</h1>} />
 					<Route path="/focus" element={<h1>Focus destination</h1>} />
 					<Route path="/settings" element={<SettingsPage />} />
+					<Route
+						path="/tracker/p1"
+						element={
+							<PageHeaderPortal
+								crumbs={[{ label: "Tracker", to: "/tracker" }]}
+								title="Project A1"
+								meta={<span>On track</span>}
+							/>
+						}
+					/>
 					<Route path="*" element={<div data-testid="outlet" />} />
 				</Route>
 			</Routes>
@@ -479,5 +490,30 @@ describe("AppLayout shared page header", () => {
 		renderLayout("/somewhere-else");
 		expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
 		expect(screen.getByRole("button", { name: "Open menu" })).toBeTruthy();
+	});
+
+	it("lets a page take over the header identity with its own crumbs", () => {
+		renderLayout("/tracker/p1");
+		const bannerEl = screen.getByRole("banner");
+		const banner = within(bannerEl);
+		expect(screen.getAllByRole("banner")).toHaveLength(1);
+		expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+		expect(
+			banner.getByRole("heading", { level: 1, name: "Project A1" }),
+		).toBeTruthy();
+		expect(
+			screen.getAllByRole("navigation", { name: "Breadcrumb" }),
+		).toHaveLength(1);
+		const crumbs = banner.getByRole("navigation", { name: "Breadcrumb" });
+		expect(crumbs.textContent).toContain("Design Workspace");
+		expect(
+			within(crumbs)
+				.getByRole("link", { name: "Tracker" })
+				.getAttribute("href"),
+		).toBe("/tracker");
+		expect(banner.getByText("On track")).toBeTruthy();
+		expect(banner.getByTestId("page-icon-tile").className).toContain(
+			"bg-cat-mint-200",
+		);
 	});
 });

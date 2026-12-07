@@ -9,6 +9,7 @@ import { useToastState } from "../shared/ToastContext";
 import { formatTitle, getFaviconLink } from "../shared/title";
 import { useWorkspace } from "../shared/WorkspaceContext";
 import AppHeader from "./AppHeader";
+import { PageHeaderSlotProvider } from "./pageHeaderSlot";
 import Sidebar, { MobileNav, WorkspaceOverlays } from "./sidebar";
 import { useSidebarMode } from "./sidebar/useSidebarMode";
 
@@ -93,13 +94,15 @@ export default function AppLayout() {
 				/>
 
 				<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white md:my-3 md:mr-3 md:rounded-xl md:shadow-md">
-					<AppHeader onOpenMenu={() => setMobileNavOpen(true)} />
+					<PageHeaderSlotProvider>
+						<AppHeader onOpenMenu={() => setMobileNavOpen(true)} />
 
-					<main
-						className={`min-h-0 flex-1 ${onChat ? "flex flex-col overflow-hidden" : "overflow-auto overscroll-y-contain"}`}
-					>
-						<Outlet />
-					</main>
+						<main
+							className={`min-h-0 flex-1 ${onChat ? "flex flex-col overflow-hidden" : "overflow-auto overscroll-y-contain"}`}
+						>
+							<Outlet />
+						</main>
+					</PageHeaderSlotProvider>
 				</div>
 
 				<ToastHost />
