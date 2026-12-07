@@ -8,7 +8,10 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { attachDropNode } = vi.hoisted(() => ({ attachDropNode: vi.fn() }));
+const { attachDropNode, recordSortableItems } = vi.hoisted(() => ({
+	attachDropNode: vi.fn(),
+	recordSortableItems: vi.fn(),
+}));
 
 vi.mock("@dnd-kit/core", () => ({
 	useDroppable: ({ id }: { id: string }) => ({
@@ -17,7 +20,16 @@ vi.mock("@dnd-kit/core", () => ({
 	}),
 }));
 vi.mock("@dnd-kit/sortable", () => ({
-	SortableContext: ({ children }: { children: React.ReactNode }) => children,
+	SortableContext: ({
+		children,
+		items,
+	}: {
+		children: React.ReactNode;
+		items?: string[];
+	}) => {
+		recordSortableItems(items);
+		return children;
+	},
 	verticalListSortingStrategy: {},
 }));
 vi.mock("./BoardContext", () => ({
@@ -46,7 +58,13 @@ vi.mock("../../api", () => ({
 			mockListTrackerProjects(...args),
 	},
 }));
-vi.mock("./CardView", () => ({ default: () => null }));
+vi.mock("./CardView", async () => {
+	const { createElement } = await import("react");
+	return {
+		default: ({ card }: { card: { title: string } }) =>
+			createElement("p", null, card.title),
+	};
+});
 
 const SWATCHES = [
 	"oklch(88% 0.09 47.3)",
@@ -197,6 +215,7 @@ afterEach(cleanup);
 
 beforeEach(() => {
 	attachDropNode.mockClear();
+	recordSortableItems.mockClear();
 	mockReadyCatalogs();
 });
 
@@ -395,6 +414,81 @@ describe("Kanban column header actions", () => {
 		expect(document.activeElement).toBe(
 			within(header).getByRole("button", { name: "Edit Todo column" }),
 		);
+	});
+});
+
+describe("Done column stack", () => {
+	function stackButton(name: string) {
+		return screen.queryByRole("button", { name });
+	}
+
+	it("stacks a Done column and expands the mounted cards", () => {
+		const column = makeColumn({
+			title: "Done",
+			isDone: true,
+			cards: [makeCard(1), makeCard(2)],
+		});
+		const { rerenderColumns } = renderColumn(column);
+		const section = screen
+			.getByRole("heading", { name: "Done" })
+			.closest("section")!;
+
+		expect(within(section).getByText("Task 1")).toBeTruthy();
+		expect(within(section).queryByText("Task 2")).toBeNull();
+		expect(within(section).getByText("2")).toBeTruthy();
+		expect(within(section).getAllByTestId("done-stack-edge")).toHaveLength(2);
+		for (const edge of within(section).getAllByTestId("done-stack-edge")) {
+			expect(edge.getAttribute("aria-hidden")).toBe("true");
+		}
+		expect(recordSortableItems.mock.calls.at(-1)?.[0]).toEqual(["card-1"]);
+
+		fireEvent.click(
+			within(section).getByRole("button", { name: "Show 1 more in Done" }),
+		);
+		expect(within(section).getByText("Task 2")).toBeTruthy();
+		expect(recordSortableItems.mock.calls.at(-1)?.[0]).toEqual([
+			"card-1",
+			"card-2",
+		]);
+		expect(within(section).queryAllByTestId("done-stack-edge")).toHaveLength(0);
+
+		fireEvent.click(
+			within(section).getByRole("button", { name: "Stack Done" }),
+		);
+		expect(within(section).queryByText("Task 2")).toBeNull();
+		expect(recordSortableItems.mock.calls.at(-1)?.[0]).toEqual(["card-1"]);
+
+		fireEvent.click(
+			within(section).getByRole("button", { name: "Show 1 more in Done" }),
+		);
+		rerenderColumns([{ ...column, cards: [makeCard(1)] }]);
+		expect(stackButton("Stack Done")).toBeNull();
+		expect(stackButton("Show 1 more in Done")).toBeNull();
+		expect(within(section).getByText("Task 1")).toBeTruthy();
+	});
+
+	it("leaves short Done columns and open columns expanded", () => {
+		renderColumns([
+			makeColumn({
+				title: "Done",
+				isDone: true,
+				cards: [makeCard(1)],
+			}),
+			makeColumn({
+				id: 2,
+				title: "Todo",
+				cards: [makeCard(3), makeCard(4), makeCard(5)],
+			}),
+			makeColumn({ id: 3, title: "Empty", isDone: true, cards: [] }),
+		]);
+
+		expect(screen.getByText("Task 1")).toBeTruthy();
+		expect(screen.getByText("Task 3")).toBeTruthy();
+		expect(screen.getByText("Task 4")).toBeTruthy();
+		expect(screen.getByText("Task 5")).toBeTruthy();
+		expect(screen.getByText("Nothing here yet.")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: /Show \d+ more/ })).toBeNull();
+		expect(screen.queryAllByTestId("done-stack-edge")).toHaveLength(0);
 	});
 });
 
