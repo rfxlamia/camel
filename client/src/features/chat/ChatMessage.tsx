@@ -127,8 +127,8 @@ export function ChatMessage({
 			<div
 				className={`max-w-[85%] space-y-2 rounded-lg px-4 py-3 ${
 					isUser
-						? "bg-primary-600 text-white"
-						: "border border-neutral-200 bg-neutral-50 text-neutral-900"
+						? "rounded-br-sm bg-primary-600 text-white shadow-sm"
+						: "rounded-tl-sm border border-neutral-200 bg-white text-neutral-900 shadow-sm"
 				}`}
 			>
 				{thinking && (
@@ -136,7 +136,7 @@ export function ChatMessage({
 						<button
 							type="button"
 							onClick={() => setIsThinkingOpen((open) => !open)}
-							className="flex w-full items-center gap-1.5 text-left"
+							className="flex w-full items-center gap-1.5 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							{isThinkingOpen ? (
 								<ChevronDown

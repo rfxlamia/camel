@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ChatMessage } from "./ChatMessage";
 
 describe("ChatMessage", () => {
@@ -67,5 +67,67 @@ describe("ChatMessage", () => {
 		);
 		const link = screen.getByRole("button", { name: /notes\.md/i });
 		expect(link).toBeTruthy();
+	});
+
+	it("uses brief bubble surfaces for user and assistant", () => {
+		const { container } = render(
+			<>
+				<ChatMessage
+					role="user"
+					content="Hi"
+					thinking={null}
+					toolTrace={[]}
+					attachments={[]}
+				/>
+				<ChatMessage
+					role="assistant"
+					content="Hello"
+					thinking={null}
+					toolTrace={[]}
+					attachments={[]}
+				/>
+			</>,
+		);
+		const user = container.querySelector('[data-role="user"] > div');
+		const assistant = container.querySelector('[data-role="assistant"] > div');
+		expect(user?.className).toContain("bg-primary-600");
+		expect(user?.className).toContain("rounded-br-sm");
+		expect(user?.className).toContain("shadow-sm");
+		expect(assistant?.className).toContain("bg-white");
+		expect(assistant?.className).toContain("rounded-tl-sm");
+		expect(assistant?.className).toContain("shadow-sm");
+		expect(assistant?.className).not.toContain("bg-neutral-50");
+	});
+
+	it("uses the secondary atom for error retry and attachments", () => {
+		const onRetry = vi.fn();
+		render(
+			<>
+				<ChatMessage
+					role="error"
+					content="Failed"
+					thinking={null}
+					toolTrace={[]}
+					attachments={[]}
+					onRetry={onRetry}
+				/>
+				<ChatMessage
+					role="assistant"
+					content="File"
+					thinking={null}
+					toolTrace={[]}
+					attachments={[{ id: 9, filename: "report.md" } as never]}
+				/>
+			</>,
+		);
+		const retry = screen.getByRole("button", { name: "Retry" });
+		expect(retry.className).toContain("border-neutral-200");
+		expect(retry.className).toContain("bg-white");
+		fireEvent.click(retry);
+		expect(onRetry).toHaveBeenCalledTimes(1);
+		const chip = screen.getByRole("button", { name: /report\.md/ });
+		expect(chip.className).toContain("rounded-full");
+		expect(chip.className).not.toContain("bg-neutral-50");
+		expect(chip.getAttribute("title")).toBe("report.md");
 	});
 });

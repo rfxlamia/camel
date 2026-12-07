@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { useCallback, useState } from "react";
 import { api } from "../../api";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
 import type { ChatAttachment } from "../../types";
 
 interface ChatAttachmentProps {
@@ -30,10 +31,11 @@ export function ChatAttachment({ attachment }: ChatAttachmentProps) {
 			type="button"
 			onClick={() => void handleDownload()}
 			disabled={downloading}
-			className="flex items-center gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-800 hover:bg-neutral-100 disabled:opacity-50"
+			title={attachment.filename}
+			className={`max-w-full ${buttonSecondaryClass}`}
 		>
 			<Download size={14} aria-hidden />
-			<span>{attachment.filename}</span>
+			<span className="truncate">{attachment.filename}</span>
 		</button>
 	);
 }

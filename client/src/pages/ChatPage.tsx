@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { api } from "../api";
 import { ChatPanel, ChatRuntimeProvider } from "../features/chat";
+import { buttonSecondaryClass } from "../shared/atomClasses";
 import { useWorkspace } from "../shared/WorkspaceContext";
 import type { ChatThread } from "../types";
 
@@ -83,7 +84,7 @@ export default function ChatPage() {
 					<button
 						type="button"
 						onClick={() => void handleNewThread()}
-						className="flex w-full items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-100"
+						className={`w-full ${buttonSecondaryClass}`}
 					>
 						<Plus size={16} aria-hidden />
 						New chat
@@ -108,7 +109,7 @@ export default function ChatPage() {
 									type="button"
 									aria-label={`Delete ${thread.title || "Untitled"}`}
 									onClick={() => void handleDeleteThread(thread)}
-									className="mr-1 rounded p-1 text-neutral-400 opacity-0 hover:bg-neutral-200 hover:text-neutral-700 group-hover:opacity-100"
+									className="mr-1 rounded-md p-1 text-neutral-600 opacity-0 hover:bg-neutral-200 hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 								>
 									<Trash2 size={14} aria-hidden />
 								</button>
