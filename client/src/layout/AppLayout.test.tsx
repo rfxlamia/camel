@@ -120,6 +120,37 @@ describe("AppLayout My Work detail overlay", () => {
 		);
 	});
 
+	it.each([
+		"/board",
+		"/board/",
+		"/board/card/42",
+	])("shows the workspace and Board heading on %s", (pathname) => {
+		mockUseWorkspace.mockReturnValue({
+			user: null,
+			activeWorkspace: { name: "Design Workspace" },
+			settings: { boardName: "Camel", logoPath: null },
+		});
+		renderLayout(pathname);
+
+		expect(
+			screen.getByRole("heading", { name: "Board", level: 1 }),
+		).toBeTruthy();
+		expect(screen.getByText("Design Workspace")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Open menu" })).toBeTruthy();
+	});
+
+	it("keeps the Board title when no workspace is active", () => {
+		renderLayout("/board");
+		expect(
+			screen.getByRole("heading", { name: "Board", level: 1 }),
+		).toBeTruthy();
+	});
+
+	it("does not show Board identity on a similarly named route", () => {
+		renderLayout("/boardwalk");
+		expect(screen.queryByRole("heading", { name: "Board" })).toBeNull();
+	});
+
 	it("keeps focus mode free of the panel frame", () => {
 		const { container } = renderLayout("/focus");
 		const focusShell = container.querySelector(".h-dvh.overflow-auto");

@@ -1,4 +1,4 @@
-import { Menu, SquareKanban } from "lucide-react";
+import { ChevronRight, Menu, SquareKanban } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { parseMyWorkDetailState } from "../features/my-work";
@@ -24,7 +24,7 @@ function ToastHost() {
 }
 
 export default function AppLayout() {
-	const { user, settings } = useWorkspace();
+	const { activeWorkspace, user, settings } = useWorkspace();
 	const { presence } = usePresence();
 	const [mode, setMode] = useSidebarMode();
 	const [collapsed, setCollapsed] = useState(
@@ -33,6 +33,8 @@ export default function AppLayout() {
 	const [mobileNavOpen, setMobileNavOpen] = useState(false);
 	const location = useLocation();
 
+	const onBoard =
+		location.pathname === "/board" || location.pathname.startsWith("/board/");
 	const onSettings = location.pathname.startsWith("/settings");
 	const onChat = location.pathname.startsWith("/chat");
 	const onFocus = location.pathname.startsWith("/focus");
@@ -103,8 +105,12 @@ export default function AppLayout() {
 				/>
 
 				<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white md:my-3 md:mr-3 md:rounded-xl md:shadow-md">
-					<header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-neutral-200 px-4 md:px-6">
-						<div className="flex items-center gap-3">
+					<header
+						className={`flex shrink-0 items-center justify-between gap-3 border-b border-neutral-200 px-4 md:px-6 ${
+							onBoard ? "min-h-24 flex-wrap py-3" : "h-14"
+						}`}
+					>
+						<div className="flex min-w-0 items-center gap-3">
 							<button
 								onClick={() => setMobileNavOpen(true)}
 								aria-label="Open menu"
@@ -112,10 +118,43 @@ export default function AppLayout() {
 							>
 								<Menu size={20} aria-hidden />
 							</button>
-							<span className="flex items-center gap-1.5 text-sm font-medium text-neutral-700">
-								<PageIcon size={15} className="text-neutral-400" aria-hidden />
-								{pageTitle}
-							</span>
+							{onBoard ? (
+								<div className="flex min-w-0 items-center gap-3">
+									<span className="grid size-11 shrink-0 place-items-center rounded-md bg-cat-peach-200 text-cat-peach-700">
+										<SquareKanban size={22} aria-hidden />
+									</span>
+									<div className="min-w-0">
+										{activeWorkspace && (
+											<nav
+												aria-label="Breadcrumb"
+												className="flex min-w-0 items-center gap-1 text-sm text-neutral-600"
+											>
+												<span className="truncate">{activeWorkspace.name}</span>
+												<ChevronRight
+													size={12}
+													className="shrink-0"
+													aria-hidden
+												/>
+												<span className="sr-only" aria-current="page">
+													Board
+												</span>
+											</nav>
+										)}
+										<h1 className="text-xl font-bold text-ink md:text-2xl">
+											Board
+										</h1>
+									</div>
+								</div>
+							) : (
+								<span className="flex items-center gap-1.5 text-sm font-medium text-neutral-700">
+									<PageIcon
+										size={15}
+										className="text-neutral-400"
+										aria-hidden
+									/>
+									{pageTitle}
+								</span>
+							)}
 						</div>
 
 						<div className="flex items-center gap-3">

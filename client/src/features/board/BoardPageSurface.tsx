@@ -55,9 +55,6 @@ export function BoardPageSurface({
 	} = useBoardPageActions({ activeWorkspaceId, board, showToast });
 	return (
 		<div className="flex h-full flex-col">
-			{/* Board identity heading — visually carried by the toolbar/columns, but
-			    kept in the document so heading order starts at h1 (topbar is a span). */}
-			<h1 className="sr-only">Board</h1>
 			{columns !== null && (
 				<BoardToolbar
 					columns={columns}
