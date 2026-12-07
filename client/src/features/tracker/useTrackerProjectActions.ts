@@ -1,0 +1,229 @@
+import { useState } from "react";
+import { ApiError, api } from "../../api";
+import type { ShowToast } from "../../shared/ToastContext";
+import type { PhaseEditorValues } from "./TrackerPhaseEditor";
+import type { TrackerPhase, TrackerProject } from "./trackerTypes";
+import type { TrackerProjectData } from "./useTrackerProjectData";
+
+export interface UseTrackerProjectActionsOptions {
+	workspaceId: number | null;
+	project: TrackerProject | undefined;
+	showToast: ShowToast;
+	navigate: (to: string) => void;
+	loadData: () => Promise<void>;
+	updateProjectInState: TrackerProjectData["updateProjectInState"];
+	updatePhaseInState: TrackerProjectData["updatePhaseInState"];
+	appendPhaseInState: TrackerProjectData["appendPhaseInState"];
+}
+
+/** Project rename/delete and phase create/edit/delete for one project page. */
+export function useTrackerProjectActions({
+	workspaceId,
+	project,
+	showToast,
+	navigate,
+	loadData,
+	updateProjectInState,
+	updatePhaseInState,
+	appendPhaseInState,
+}: UseTrackerProjectActionsOptions) {
+	const [renamingProject, setRenamingProject] = useState(false);
+	const [projectNameDraft, setProjectNameDraft] = useState("");
+	const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+	const [projectDeleteOpen, setProjectDeleteOpen] = useState(false);
+	const [phaseCreateOpen, setPhaseCreateOpen] = useState(false);
+	const [editingPhaseId, setEditingPhaseId] = useState<number | null>(null);
+	const [deletingPhaseId, setDeletingPhaseId] = useState<number | null>(null);
+	const [phaseEditorError, setPhaseEditorError] = useState<string | null>(null);
+	const [phaseEditorSubmitting, setPhaseEditorSubmitting] = useState(false);
+
+	const startRenameProject = () => {
+		if (!project) return;
+		setProjectNameDraft(project.name);
+		setRenamingProject(true);
+		setProjectMenuOpen(false);
+	};
+
+	const saveProjectRename = async () => {
+		if (workspaceId === null || !project || !projectNameDraft.trim()) return;
+		try {
+			const updated = await api.updateTrackerProject(workspaceId, project.id, {
+				name: projectNameDraft.trim(),
+				version: project.version,
+			});
+			updateProjectInState(updated);
+			setRenamingProject(false);
+		} catch (err) {
+			if (err instanceof ApiError && err.code === "version_conflict") {
+				showToast(
+					"Someone else updated this project first — refreshed.",
+					"warning",
+				);
+				await loadData();
+				setRenamingProject(false);
+			} else {
+				showToast(
+					"Couldn't rename the project. Check your connection and try again.",
+					"error",
+				);
+			}
+		}
+	};
+
+	const confirmDeleteProject = async () => {
+		if (workspaceId === null || !project) return;
+		try {
+			await api.deleteTrackerProject(workspaceId, project.id);
+			navigate("/tracker");
+		} catch {
+			showToast(
+				"Couldn't delete the project. Check your connection and try again.",
+				"error",
+			);
+		}
+	};
+
+	const openPhaseCreate = () => {
+		setEditingPhaseId(null);
+		setPhaseEditorError(null);
+		setPhaseCreateOpen(true);
+	};
+
+	const startEditPhase = (phaseId: number) => {
+		setPhaseCreateOpen(false);
+		setPhaseEditorError(null);
+		setEditingPhaseId(phaseId);
+	};
+
+	const closePhaseEditor = () => {
+		setPhaseCreateOpen(false);
+		setEditingPhaseId(null);
+		setPhaseEditorError(null);
+	};
+
+	const submitPhaseCreate = async (values: PhaseEditorValues) => {
+		if (workspaceId === null || !project) return;
+		setPhaseEditorSubmitting(true);
+		setPhaseEditorError(null);
+		try {
+			const body: {
+				name: string;
+				subtitle?: string;
+				startDate?: string;
+				endDate?: string;
+			} = { name: values.name };
+			if (values.subtitle) body.subtitle = values.subtitle;
+			if (values.startDate) body.startDate = values.startDate;
+			if (values.endDate) body.endDate = values.endDate;
+			const created = await api.createTrackerPhase(
+				workspaceId,
+				project.id,
+				body,
+			);
+			appendPhaseInState(created);
+			closePhaseEditor();
+		} catch (err) {
+			if (
+				err instanceof ApiError &&
+				(err.status === 400 || err.status === 409)
+			) {
+				setPhaseEditorError(err.message);
+			} else {
+				setPhaseEditorError("Could not create the phase. Try again.");
+			}
+		} finally {
+			setPhaseEditorSubmitting(false);
+		}
+	};
+
+	const submitPhaseUpdate = async (
+		phase: TrackerPhase,
+		values: PhaseEditorValues,
+	) => {
+		if (workspaceId === null) return;
+		setPhaseEditorSubmitting(true);
+		setPhaseEditorError(null);
+		try {
+			const patch: {
+				name: string;
+				version: number;
+				startDate?: string | null;
+				endDate?: string | null;
+			} = { name: values.name, version: phase.version };
+			const hadStart = phase.startDate != null;
+			const hadEnd = phase.endDate != null;
+			const hasStart = values.startDate !== "";
+			const hasEnd = values.endDate !== "";
+			if (hasStart || hasEnd || hadStart || hadEnd) {
+				patch.startDate = values.startDate || null;
+				patch.endDate = values.endDate || null;
+			}
+			const updated = await api.updateTrackerPhase(
+				workspaceId,
+				phase.id,
+				patch,
+			);
+			if (updated) {
+				updatePhaseInState(updated);
+			}
+			closePhaseEditor();
+		} catch (err) {
+			if (err instanceof ApiError && err.code === "version_conflict") {
+				showToast(
+					"Someone else updated this phase first — refreshed.",
+					"warning",
+				);
+				await loadData();
+				closePhaseEditor();
+			} else if (err instanceof ApiError && err.status === 400) {
+				setPhaseEditorError(err.message);
+			} else {
+				setPhaseEditorError("Could not save the phase. Try again.");
+			}
+		} finally {
+			setPhaseEditorSubmitting(false);
+		}
+	};
+
+	const confirmDeletePhase = async () => {
+		if (workspaceId === null || deletingPhaseId === null) return;
+		try {
+			await api.deleteTrackerPhase(workspaceId, deletingPhaseId);
+			setDeletingPhaseId(null);
+			await loadData();
+		} catch {
+			showToast(
+				"Couldn't delete the phase. Check your connection and try again.",
+				"error",
+			);
+		}
+	};
+
+	return {
+		renamingProject,
+		setRenamingProject,
+		projectNameDraft,
+		setProjectNameDraft,
+		projectMenuOpen,
+		setProjectMenuOpen,
+		projectDeleteOpen,
+		setProjectDeleteOpen,
+		phaseCreateOpen,
+		editingPhaseId,
+		deletingPhaseId,
+		setDeletingPhaseId,
+		phaseEditorError,
+		phaseEditorSubmitting,
+		startRenameProject,
+		saveProjectRename,
+		confirmDeleteProject,
+		openPhaseCreate,
+		startEditPhase,
+		closePhaseEditor,
+		submitPhaseCreate,
+		submitPhaseUpdate,
+		confirmDeletePhase,
+	};
+}
+
+export type TrackerProjectActions = ReturnType<typeof useTrackerProjectActions>;

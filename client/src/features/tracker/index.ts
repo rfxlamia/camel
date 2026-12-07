@@ -18,6 +18,8 @@ export { default as TrackerProgressBar } from "./TrackerProgressBar";
 export { default as TrackerProjectCard } from "./TrackerProjectCard";
 export { default as TrackerProjectCreateModal } from "./TrackerProjectCreateModal";
 export { default as TrackerProjectHeader } from "./TrackerProjectHeader";
+export { default as TrackerProjectNotice } from "./TrackerProjectNotice";
+export { default as TrackerProjectPhaseList } from "./TrackerProjectPhaseList";
 export { default as TrackerProjectsTab } from "./TrackerProjectsTab";
 export type { PropertyPatch } from "./TrackerProperties";
 export { default as TrackerProperties } from "./TrackerProperties";
@@ -50,6 +52,10 @@ export {
 } from "./trackerAuxiliaryState";
 export type { RevealTrackerGroup } from "./trackerItemChanges";
 export {
+	readCollapsedPhases,
+	writeCollapsedPhases,
+} from "./trackerProjectOrdering";
+export {
 	type KebabActiveField,
 	useTrackerRowKebabMenuChrome,
 } from "./trackerRowKebabMenuChrome";
@@ -78,6 +84,14 @@ export {
 	type TrackerListData,
 	useTrackerListData,
 } from "./useTrackerListData";
+export {
+	type TrackerProjectActions,
+	useTrackerProjectActions,
+} from "./useTrackerProjectActions";
+export {
+	type TrackerProjectData,
+	useTrackerProjectData,
+} from "./useTrackerProjectData";
 export {
 	type OpenPicker,
 	useTrackerRowOpenPicker,
