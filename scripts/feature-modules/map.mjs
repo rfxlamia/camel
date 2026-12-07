@@ -54,10 +54,6 @@ export const LINE_BUDGET_WAIVERS = new Map([
 	// edits (token, CTA and atom remaps). Remove each entry when the file is
 	// split during its Phase 1 redesign (#235).
 	[
-		"client/src/features/agent/AgentChatPanel.tsx",
-		"class/token-only brand remap + formatter reflow (#234); split in #235",
-	],
-	[
 		"client/src/features/board/BoardCardTaxonomyFields.tsx",
 		"class/token-only brand remap + formatter reflow (#234); split in #235",
 	],
