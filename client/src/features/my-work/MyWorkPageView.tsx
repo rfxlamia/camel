@@ -61,7 +61,7 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 					onNewTask={entry.openDialog}
 					newTaskDisabled={workspaces.length === 0}
 				/>
-				<div className="mt-4 rounded-md border border-neutral-200 bg-white">
+				<div className="mt-4 rounded-lg border border-neutral-200 bg-white shadow-md">
 					<MyWorkToolbar
 						scope={view.scope}
 						q={view.q}

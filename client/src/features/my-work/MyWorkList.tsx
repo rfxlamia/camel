@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
 import type { MyWorkItem, MyWorkScope } from "../../shared/myWorkTypes";
 import {
 	getMyWorkMutationRevision,
@@ -110,7 +111,7 @@ function PaginationControls({
 				aria-label="Previous page"
 				disabled={!previous}
 				onClick={() => onPageChange(Math.max(1, page - 1))}
-				className="inline-flex h-9 items-center gap-1 rounded-full border border-neutral-300 bg-white px-3 text-neutral-700 text-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-600 motion-reduce:transition-none disabled:cursor-not-allowed disabled:border-neutral-200 disabled:text-neutral-400"
+				className={buttonSecondaryClass}
 			>
 				<ChevronLeft size={14} aria-hidden />
 				Previous
@@ -124,7 +125,7 @@ function PaginationControls({
 				aria-label="Next page"
 				disabled={!next}
 				onClick={() => onPageChange(page + 1)}
-				className="inline-flex h-9 items-center gap-1 rounded-full border border-neutral-300 bg-white px-3 text-primary-700 text-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-600 motion-reduce:transition-none disabled:cursor-not-allowed disabled:border-neutral-200 disabled:text-neutral-400"
+				className={buttonSecondaryClass}
 			>
 				Next
 				<ChevronRight size={14} aria-hidden />
