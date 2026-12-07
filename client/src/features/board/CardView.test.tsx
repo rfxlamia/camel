@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Card, CardAttachment } from "../../types";
 import { CardBody } from "./CardView";
@@ -142,6 +148,23 @@ describe("CardBody", () => {
 		expect(screen.queryByTitle("Overdue")).toBeNull();
 		expect(screen.queryByRole("progressbar")).toBeNull();
 		expect(date.classList.contains("text-sm")).toBe(true);
+	});
+
+	it("renders no checklist progress bar on open or done cards (#235)", () => {
+		const open = render(<CardBody card={card()} />);
+		const openView = within(open.container);
+		expect(openView.queryByRole("progressbar")).toBeNull();
+		expect(openView.queryByText(/^\s*\d+\s*\/\s*\d+\s*$/)).toBeNull();
+		expect(openView.queryByLabelText("Done")).toBeNull();
+		cleanup();
+
+		const done = render(
+			<CardBody card={card({ doneAt: "2026-09-06T01:00:00.000Z" })} />,
+		);
+		const doneView = within(done.container);
+		expect(doneView.queryByRole("progressbar")).toBeNull();
+		expect(doneView.queryByText(/^\s*\d+\s*\/\s*\d+\s*$/)).toBeNull();
+		expect(doneView.getByLabelText("Done")).toBeTruthy();
 	});
 
 	it("shows the server key on the card face while keeping the title", () => {
