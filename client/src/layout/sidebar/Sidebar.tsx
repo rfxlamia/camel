@@ -5,6 +5,7 @@ import { useNotificationsContext } from "../../features/notifications";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { ModeSwitcher } from "./ModeSwitcher";
 import { AGENT_NAV, KANBAN_NAV, SETTINGS_ITEM } from "./navItems";
+import { SidebarProjects } from "./SidebarProjects";
 import { SignOutPopover } from "./SignOutPopover";
 import { type Mode, navLinkClass } from "./shared";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
@@ -26,7 +27,7 @@ export default function Sidebar({
 	mode,
 	onModeChange,
 }: SidebarProps) {
-	const { logout, settings } = useWorkspace();
+	const { activeWorkspaceId, logout, settings } = useWorkspace();
 	const { unreadCount } = useNotificationsContext();
 	const labelClass = collapsed
 		? "hidden"
@@ -90,6 +91,9 @@ export default function Sidebar({
 						)}
 					</NavLink>
 				))}
+				{mode === "kanban" && !collapsed && activeWorkspaceId != null && (
+					<SidebarProjects workspaceId={activeWorkspaceId} />
+				)}
 			</nav>
 
 			{/* Footer */}

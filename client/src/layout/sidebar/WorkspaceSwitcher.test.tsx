@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Workspace, WorkspaceInvite } from "../../types";
 
@@ -31,6 +37,7 @@ vi.mock("../../shared/workspaceSwitcher", async (importOriginal) => {
 	};
 });
 
+import { WorkspaceOverlays } from "./WorkspaceModals";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
 const workspaceA: Workspace = {
@@ -117,5 +124,25 @@ describe("WorkspaceSwitcher focus guard wiring", () => {
 		fireEvent.click(screen.getByRole("option", { name: /beta/i }));
 
 		expect(screen.getByRole("listbox")).toBeTruthy();
+	});
+
+	it.each([
+		["switcher", <WorkspaceSwitcher />],
+		["app shell", <WorkspaceOverlays />],
+	])("lets the %s confirmation complete a pending switch", (_surface, view) => {
+		const confirmPendingSwitch = vi.fn();
+		setupBoard({
+			workspacesReady: true,
+			switchConfirm: { open: true, pendingWorkspaceId: workspaceB.id },
+			confirmPendingSwitch,
+		});
+		render(view);
+
+		const dialog = screen.getByRole("dialog", {
+			name: "Confirm workspace switch",
+		});
+		fireEvent.click(within(dialog).getByRole("button", { name: "Switch" }));
+
+		expect(confirmPendingSwitch).toHaveBeenCalledOnce();
 	});
 });

@@ -18,9 +18,14 @@ vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => mockUseWorkspace(),
 }));
 
-vi.mock("../../features/notifications", () => ({
-	useNotificationsContext: () => mockUseNotificationsContext(),
-}));
+vi.mock("../../features/notifications", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("../../features/notifications")>();
+	return {
+		...actual,
+		useNotificationsContext: () => mockUseNotificationsContext(),
+	};
+});
 
 import { useState } from "react";
 import { MobileNav } from "./MobileNav";

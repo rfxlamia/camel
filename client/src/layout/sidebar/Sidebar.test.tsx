@@ -1,17 +1,59 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../../api";
+import type {
+	TrackerProject,
+	TrackerStatusCategory,
+	WorkItem,
+} from "../../types";
 
 const { mockUseWorkspace } = vi.hoisted(() => ({
 	mockUseWorkspace: vi.fn(),
 }));
 
+const eventHandlers = {
+	card: new Set<(event: { type: string }) => void>(),
+	tracker: new Set<(event: { type: string }) => void>(),
+};
+
+vi.mock("../../features/board", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../features/board")>();
+	return {
+		...actual,
+		useBoard: () => ({
+			subscribeCardEvents,
+			subscribeTrackerEvents,
+			connectionRevision: 0,
+		}),
+	};
+});
+
+function subscribeCardEvents(handler: (event: { type: string }) => void) {
+	eventHandlers.card.add(handler);
+	return () => eventHandlers.card.delete(handler);
+}
+
+function subscribeTrackerEvents(handler: (event: { type: string }) => void) {
+	eventHandlers.tracker.add(handler);
+	return () => eventHandlers.tracker.delete(handler);
+}
+
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => mockUseWorkspace(),
 }));
-vi.mock("../../features/notifications", () => ({
-	useNotificationsContext: () => ({ unreadCount: 0 }),
-}));
+vi.mock("../../features/notifications", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("../../features/notifications")>();
+	return { ...actual, useNotificationsContext: () => ({ unreadCount: 0 }) };
+});
 vi.mock("./ModeSwitcher", () => ({ ModeSwitcher: () => null }));
 vi.mock("./WorkspaceSwitcher", () => ({ WorkspaceSwitcher: () => null }));
 vi.mock("./SignOutPopover", () => ({ SignOutPopover: () => null }));
@@ -19,8 +61,8 @@ vi.mock("./SignOutPopover", () => ({ SignOutPopover: () => null }));
 import { MobileNav } from "./MobileNav";
 import Sidebar from "./Sidebar";
 
-function renderSidebar() {
-	return render(
+function sidebarElement() {
+	return (
 		<MemoryRouter>
 			<Sidebar
 				collapsed={false}
@@ -28,7 +70,7 @@ function renderSidebar() {
 				mode="kanban"
 				onModeChange={vi.fn()}
 			/>
-		</MemoryRouter>,
+		</MemoryRouter>
 	);
 }
 
@@ -51,7 +93,7 @@ describe("sidebar scroll boundaries", () => {
 	});
 
 	it("scrolls the desktop navigation without clipping sidebar popovers", () => {
-		const { container } = renderSidebar();
+		const { container } = render(sidebarElement());
 		const sidebar = container.querySelector("aside");
 		const nav = screen.getByRole("navigation", { name: "Main" });
 
@@ -68,7 +110,7 @@ describe("sidebar scroll boundaries", () => {
 	});
 
 	it("lets the canvas frame show through the desktop sidebar", () => {
-		const { container } = renderSidebar();
+		const { container } = render(sidebarElement());
 		const sidebar = container.querySelector("aside");
 
 		expect(sidebar?.className).not.toMatch(/\bbg-white\b/);
@@ -87,5 +129,206 @@ describe("sidebar scroll boundaries", () => {
 		expect(nav.className).toContain("overflow-y-auto");
 		expect(nav.contains(signOut)).toBe(false);
 		expect(signOut.closest(".border-t")?.className).toContain("shrink-0");
+	});
+});
+
+function project(id: number, name: string): TrackerProject {
+	return {
+		id,
+		name,
+		startDate: null,
+		endDate: null,
+		position: id,
+		version: 1,
+		phases: [],
+	};
+}
+
+function item(
+	id: number,
+	projectId: number,
+	category: TrackerStatusCategory,
+	source: WorkItem["source"] = "tracker",
+): WorkItem {
+	return {
+		id,
+		key: `CA-${id}`,
+		title: `Task ${id}`,
+		description: "",
+		projectId,
+		source,
+		status: {
+			id: 1,
+			kind: "status",
+			name: category,
+			position: 1,
+			colour: "#000000",
+			category,
+		},
+		priority: null,
+		labels: [],
+		assignees: [],
+		version: 1,
+		createdAt: "2026-12-07T00:00:00Z",
+		updatedAt: "2026-12-07T00:00:00Z",
+	};
+}
+
+function selectWorkspace(activeWorkspaceId: number) {
+	mockUseWorkspace.mockReturnValue({
+		activeWorkspaceId,
+		logout: vi.fn(),
+		settings: { boardName: "Camel", logoPath: null },
+	});
+}
+
+function emitEvent(channel: keyof typeof eventHandlers, type: string) {
+	for (const handler of eventHandlers[channel]) handler({ type });
+}
+
+describe("sidebar project rows", () => {
+	beforeEach(() => {
+		vi.stubGlobal("matchMedia", () => ({
+			matches: true,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		}));
+		selectWorkspace(1);
+	});
+
+	afterEach(() => {
+		cleanup();
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
+
+	it("shows rounded project rollups and distinguishes empty, canceled and unfinished work", async () => {
+		vi.spyOn(api, "listTrackerProjects").mockResolvedValue([
+			project(7, "Alpha"),
+			project(8, "Empty"),
+			project(9, "Canceled"),
+			project(10, "Unfinished"),
+		]);
+		vi.spyOn(api, "listWorkItems").mockResolvedValue([
+			item(1, 7, "completed", "board"),
+			item(2, 7, "started"),
+			item(3, 7, "backlog"),
+			item(4, 7, "canceled"),
+			item(5, 9, "canceled"),
+			item(6, 10, "started"),
+		]);
+
+		render(sidebarElement());
+
+		const alpha = await screen.findByRole("link", { name: /Alpha/ });
+		expect(alpha.getAttribute("href")).toBe("/tracker/p/7");
+		expect(within(alpha).getByText("33%")).toBeTruthy();
+		expect(within(alpha).getByText("2 open")).toBeTruthy();
+		expect(
+			within(alpha).getByRole("progressbar").getAttribute("aria-valuenow"),
+		).toBe("33");
+		expect(
+			screen.getByRole("link", { name: "Tracker" }).getAttribute("href"),
+		).toBe("/tracker");
+		expect(screen.queryByRole("searchbox")).toBeNull();
+
+		for (const name of ["Empty", "Canceled"]) {
+			const row = within(screen.getByRole("link", { name: new RegExp(name) }));
+			expect(row.getByText("0 open")).toBeTruthy();
+			expect(row.queryByText("0%")).toBeNull();
+			expect(row.queryByRole("progressbar")).toBeNull();
+		}
+		const unfinished = within(screen.getByRole("link", { name: /Unfinished/ }));
+		expect(unfinished.getByText("0%")).toBeTruthy();
+		expect(unfinished.getByText("1 open")).toBeTruthy();
+		expect(
+			unfinished.getByRole("progressbar").getAttribute("aria-valuenow"),
+		).toBe("0");
+	});
+
+	it("retains a project's pastel when it is renamed and reordered by a Tracker event", async () => {
+		const projects = vi
+			.spyOn(api, "listTrackerProjects")
+			.mockResolvedValue([project(7, "Alpha"), project(8, "Beta")]);
+		vi.spyOn(api, "listWorkItems").mockResolvedValue([]);
+		render(sidebarElement());
+
+		const alpha = await screen.findByRole("link", { name: /Alpha/ });
+		const dotClass = alpha.querySelector('[aria-hidden="true"]')?.className;
+		expect(dotClass).toMatch(
+			/bg-cat-(lavender|sky|butter|mint|peach|rose)-500/,
+		);
+
+		projects.mockResolvedValue([project(8, "Beta"), project(7, "Renamed")]);
+		act(() => emitEvent("tracker", "tracker.project.updated"));
+		const renamed = await screen.findByRole("link", { name: /Renamed/ });
+
+		expect(renamed.querySelector('[aria-hidden="true"]')?.className).toBe(
+			dotClass,
+		);
+	});
+
+	it("keeps the latest project rows when an earlier workspace response arrives last", async () => {
+		let resolveOld!: (projects: TrackerProject[]) => void;
+		const oldProjects = new Promise<TrackerProject[]>((resolve) => {
+			resolveOld = resolve;
+		});
+		vi.spyOn(api, "listTrackerProjects").mockImplementation((id) =>
+			id === 1 ? oldProjects : Promise.resolve([project(8, "Current project")]),
+		);
+		vi.spyOn(api, "listWorkItems").mockResolvedValue([]);
+		const { rerender } = render(sidebarElement());
+
+		selectWorkspace(2);
+		rerender(sidebarElement());
+		expect(
+			await screen.findByRole("link", { name: /Current project/ }),
+		).toBeTruthy();
+
+		await act(async () => resolveOld([project(7, "Previous project")]));
+		expect(screen.queryByRole("link", { name: /Previous project/ })).toBeNull();
+		expect(screen.getByRole("link", { name: /Current project/ })).toBeTruthy();
+	});
+
+	it("refreshes rollup after a board card update", async () => {
+		vi.spyOn(api, "listTrackerProjects").mockResolvedValue([
+			project(7, "Alpha"),
+		]);
+		const items = vi
+			.spyOn(api, "listWorkItems")
+			.mockResolvedValue([item(1, 7, "started", "board")]);
+		render(sidebarElement());
+		expect(await screen.findByText("1 open")).toBeTruthy();
+
+		items.mockResolvedValue([item(1, 7, "completed", "board")]);
+		act(() => emitEvent("card", "card.moved"));
+
+		expect(await screen.findByText("100%")).toBeTruthy();
+		expect(screen.getByText("0 open")).toBeTruthy();
+	});
+
+	it("keeps a newer rollup when an earlier refresh finishes later", async () => {
+		vi.spyOn(api, "listTrackerProjects").mockResolvedValue([
+			project(7, "Alpha"),
+		]);
+		let resolveOlder!: (items: WorkItem[]) => void;
+		const olderItems = new Promise<WorkItem[]>((resolve) => {
+			resolveOlder = resolve;
+		});
+		const items = vi
+			.spyOn(api, "listWorkItems")
+			.mockResolvedValueOnce([item(1, 7, "started")])
+			.mockReturnValueOnce(olderItems)
+			.mockResolvedValueOnce([item(1, 7, "completed")]);
+		render(sidebarElement());
+		expect(await screen.findByText("1 open")).toBeTruthy();
+
+		act(() => emitEvent("tracker", "tracker.updated"));
+		await waitFor(() => expect(items).toHaveBeenCalledTimes(2));
+		act(() => emitEvent("tracker", "tracker.updated"));
+		expect(await screen.findByText("100%")).toBeTruthy();
+
+		await act(async () => resolveOlder([item(1, 7, "started")]));
+		expect(screen.getByText("100%")).toBeTruthy();
 	});
 });
