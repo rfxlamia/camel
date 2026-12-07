@@ -290,3 +290,70 @@ describe("AgentChatPanel composer", () => {
 		expect(blocked.onSend).not.toHaveBeenCalled();
 	});
 });
+
+describe("AgentChatPanel brief skin", () => {
+	const states: Partial<Props>[] = [
+		{},
+		{ creating: true, lastIntent: "x" },
+		{ board: BOARD, isPending: true },
+		{ board: BOARD, isRunning: true, isLogExpanded: true },
+		{ board: BOARD, isDone: true, isLogExpanded: true },
+		{ board: BOARD, isFailed: true, isLogExpanded: true },
+		{ board: BOARD, pendingRegenerate: true },
+		{ error: "Boom" },
+	];
+
+	it("offers no plan or apply action in any state", () => {
+		for (const state of states) {
+			renderPanel(state);
+			for (const button of screen.getAllByRole("button")) {
+				expect(button.textContent ?? "").not.toMatch(/plan|apply/i);
+				expect(button.getAttribute("aria-label") ?? "").not.toMatch(
+					/plan|apply/i,
+				);
+			}
+			cleanup();
+		}
+	});
+
+	it("uses the primary and secondary button atoms", () => {
+		renderPanel({ board: BOARD, isPending: true });
+		const approve = screen.getByRole("button", { name: "Approve & run" });
+		expect(approve.className).toContain("bg-ink");
+		expect(approve.className).toContain("rounded-full");
+		cleanup();
+		renderPanel({ board: BOARD, pendingRegenerate: true });
+		const cancel = screen.getByRole("button", { name: "Cancel" });
+		expect(cancel.className).toContain("border-neutral-200");
+		expect(cancel.className).toContain("bg-white");
+		expect(cancel.className).toContain("text-ink");
+		cleanup();
+		renderPanel({ error: "Boom" });
+		expect(screen.getByRole("button", { name: "Retry" }).className).toContain(
+			"text-sm",
+		);
+	});
+
+	it("keeps text-bearing tints opaque", () => {
+		for (const state of [
+			{ board: BOARD, isPending: true },
+			{ board: BOARD, pendingRegenerate: true },
+			{ board: BOARD, isFailed: true },
+			{ queueState: { isGenerating: true, queue: ["a"] } },
+		] as Partial<Props>[]) {
+			const { container } = render(<AgentChatPanel {...makeProps(state)} />);
+			expect(container.innerHTML).not.toMatch(/bg-[a-z]+-100\/\d+/);
+			cleanup();
+		}
+	});
+
+	it("frames the rail with an icon tile and a round send button", () => {
+		const { container } = render(<AgentChatPanel {...makeProps()} />);
+		const rail = container.firstElementChild as HTMLElement;
+		expect(rail.className).toContain("bg-neutral-50");
+		expect(container.querySelector(".bg-primary-100.rounded-md")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Send" }).className).toContain(
+			"rounded-full",
+		);
+	});
+});

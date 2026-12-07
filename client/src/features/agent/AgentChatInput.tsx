@@ -58,7 +58,7 @@ export default function AgentChatInput({
 					type="submit"
 					disabled={sendDisabled}
 					aria-label="Send"
-					className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-ink text-white shadow-sm hover:bg-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-white shadow-sm transition-[background-color,box-shadow] hover:bg-neutral-900 hover:shadow-md motion-reduce:transition-none disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					<Send size={16} aria-hidden />
 				</button>

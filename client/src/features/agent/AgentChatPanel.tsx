@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { QueueState } from "../../shared/agentQueue";
+import { buttonPrimaryClass } from "../../shared/atomClasses";
 import type { AgentArtifact, AgentBoard, AgentEvent } from "../../types";
 import AgentChatActions from "./AgentChatActions";
 import AgentChatInput from "./AgentChatInput";
@@ -91,11 +92,13 @@ export default function AgentChatPanel({
 	const showRetry = board != null && isFailed;
 
 	return (
-		<div className="flex h-[50vh] w-full shrink-0 flex-col border-t border-neutral-200 bg-neutral-100 md:h-auto md:w-96 md:border-l md:border-t-0">
+		<div className="flex h-[50vh] w-full shrink-0 flex-col border-t border-neutral-200 bg-neutral-50 md:h-auto md:w-96 md:border-l md:border-t-0">
 			{/* Rail header — gives the panel a clear identity */}
 			<div className="flex items-center gap-2 border-b border-neutral-200 bg-white px-4 py-3">
-				<MessagesSquare size={15} className="text-primary-600" aria-hidden />
-				<p className="text-sm font-semibold text-neutral-800">Conversation</p>
+				<span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary-100 text-primary-700">
+					<MessagesSquare size={15} aria-hidden />
+				</span>
+				<p className="text-sm font-semibold text-ink">Conversation</p>
 				{isRunning && (
 					<span className="ml-auto flex items-center gap-1.5 text-xs text-info-900">
 						<span className="h-1.5 w-1.5 animate-pulse rounded-full bg-info-500" />
@@ -127,8 +130,10 @@ export default function AgentChatPanel({
 
 				{creating && !board && (
 					<div className="flex justify-start">
-						<div className="max-w-[80%] rounded-lg border border-neutral-200 bg-white px-3 py-2">
-							<p className="text-xs font-medium text-neutral-500 mb-1">Agent</p>
+						<div className="max-w-[80%] rounded-lg rounded-tl-sm border border-neutral-200 bg-white px-3 py-2 shadow-sm">
+							<p className="text-xs font-semibold text-neutral-600 mb-1">
+								Agent
+							</p>
 							<div className="flex items-center gap-1.5" aria-hidden="true">
 								<span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary-600" />
 								<span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary-600 [animation-delay:150ms]" />
@@ -141,7 +146,7 @@ export default function AgentChatPanel({
 
 				{board && (
 					<div className="rounded-lg rounded-tl-sm border border-neutral-200 bg-white p-3 shadow-sm">
-						<p className="text-xs font-medium text-neutral-500 mb-1">Agent</p>
+						<p className="text-xs font-semibold text-neutral-600 mb-1">Agent</p>
 						<p className="text-sm text-neutral-800 whitespace-pre-wrap">
 							{board.columns.length > 0
 								? `Created ${board.columns.length} columns. Review the structure and approve to start execution.`
@@ -165,7 +170,7 @@ export default function AgentChatPanel({
 							}
 						>
 							{msg.role === "assistant" && (
-								<p className="text-xs font-medium text-neutral-500 mb-1">
+								<p className="text-xs font-semibold text-neutral-600 mb-1">
 									Agent
 								</p>
 							)}
@@ -188,7 +193,9 @@ export default function AgentChatPanel({
 				{streamingFollowUpText && (
 					<div className="flex justify-start">
 						<div className="max-w-[80%] rounded-lg rounded-tl-sm border border-neutral-200 bg-white px-3 py-2 shadow-sm">
-							<p className="text-xs font-medium text-neutral-500 mb-1">Agent</p>
+							<p className="text-xs font-semibold text-neutral-600 mb-1">
+								Agent
+							</p>
 							<div className="text-sm text-neutral-800 break-words">
 								<ReactMarkdown
 									remarkPlugins={[remarkGfm]}
@@ -203,13 +210,13 @@ export default function AgentChatPanel({
 
 				{/* Error message */}
 				{error && (
-					<div className="rounded-lg border border-error-500/30 bg-error-100 p-3 space-y-2">
+					<div className="rounded-lg border border-error-500/30 bg-error-100 p-3 space-y-2 shadow-sm">
 						<p className="text-sm text-error-900">{error}</p>
 						{!board && (
 							<button
 								type="button"
 								onClick={onResetError}
-								className="bg-ink px-3 py-1.5 text-xs text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className={buttonPrimaryClass}
 							>
 								Retry
 							</button>
@@ -241,7 +248,7 @@ export default function AgentChatPanel({
 
 				{/* Queue indicator */}
 				{queueState.queue.length > 0 && (
-					<div className="rounded-lg border border-warning-500/30 bg-warning-100/60 p-2">
+					<div className="rounded-lg border border-warning-500/30 bg-warning-100 p-2 shadow-sm">
 						<p className="text-xs text-warning-900">
 							{queueState.queue.length} message
 							{queueState.queue.length !== 1 ? "s" : ""} queued
@@ -251,7 +258,7 @@ export default function AgentChatPanel({
 			</div>
 
 			{/* Docked action + input */}
-			<div className="border-t border-neutral-200 bg-neutral-100">
+			<div className="border-t border-neutral-200 bg-neutral-50">
 				{/* Contextual primary action — at most one shows at a time */}
 				<AgentChatActions
 					showApprove={showApprove}

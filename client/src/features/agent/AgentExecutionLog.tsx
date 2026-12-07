@@ -29,11 +29,11 @@ export default function AgentExecutionLog({
 	logEndRef,
 }: AgentExecutionLogProps) {
 	return (
-		<div className="rounded-lg border border-neutral-200 bg-white">
+		<div className="rounded-lg border border-neutral-200 bg-white shadow-sm">
 			<button
 				type="button"
 				onClick={() => setIsLogExpanded((prev) => !prev)}
-				className="flex w-full items-center gap-1.5 px-3 py-2 text-xs font-medium text-neutral-500 hover:text-neutral-700 transition-colors"
+				className="flex w-full items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-neutral-600 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				aria-expanded={isLogExpanded}
 			>
 				{isLogExpanded ? (
@@ -57,7 +57,7 @@ export default function AgentExecutionLog({
 						<AgentEventEntry key={i} event={event} />
 					))}
 					{isStreaming && (
-						<div className="flex items-center gap-1.5 text-xs text-neutral-500">
+						<div className="flex items-center gap-1.5 text-xs text-neutral-600">
 							<span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-primary-600" />
 							Streaming...
 						</div>

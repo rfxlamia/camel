@@ -1,4 +1,8 @@
 import { Play, RefreshCw, XCircle } from "lucide-react";
+import {
+	buttonPrimaryClass,
+	buttonSecondaryClass,
+} from "../../shared/atomClasses";
 
 // The contextual primary action docked above the agent composer. At most one
 // shows at a time.
@@ -27,7 +31,7 @@ export default function AgentChatActions({
 	return (
 		<>
 			{showApprove && (
-				<div className="animate-rise-in border-b border-neutral-200 bg-primary-100/60 px-3 py-3">
+				<div className="animate-rise-in border-b border-neutral-200 bg-primary-100 px-3 py-3">
 					<p className="mb-2 text-sm text-primary-900">
 						Looks good? Approve to start the run.
 					</p>
@@ -35,7 +39,7 @@ export default function AgentChatActions({
 						type="button"
 						onClick={onApprove}
 						disabled={busy}
-						className="flex w-full items-center justify-center gap-1.5 bg-ink px-4 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
+						className={`w-full ${buttonPrimaryClass}`}
 					>
 						<Play size={15} aria-hidden />
 						{busy ? "Approving..." : "Approve & run"}
@@ -44,7 +48,7 @@ export default function AgentChatActions({
 			)}
 
 			{showRegenerate && (
-				<div className="animate-rise-in border-b border-neutral-200 bg-warning-100/60 px-3 py-3">
+				<div className="animate-rise-in border-b border-neutral-200 bg-warning-100 px-3 py-3">
 					<p className="mb-2 text-sm text-warning-900">
 						That looks like a new topic. Regenerate the board?
 					</p>
@@ -53,7 +57,7 @@ export default function AgentChatActions({
 							type="button"
 							onClick={() => void onConfirmRegenerate()}
 							disabled={busy}
-							className="flex-1 bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
+							className={`flex-1 ${buttonPrimaryClass}`}
 						>
 							Yes, Regenerate
 						</button>
@@ -61,7 +65,7 @@ export default function AgentChatActions({
 							type="button"
 							onClick={() => void onCancelRegenerate()}
 							disabled={busy}
-							className="flex-1 rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className={`flex-1 ${buttonSecondaryClass}`}
 						>
 							Cancel
 						</button>
@@ -70,7 +74,7 @@ export default function AgentChatActions({
 			)}
 
 			{showRetry && (
-				<div className="animate-rise-in border-b border-neutral-200 bg-error-100/60 px-3 py-3">
+				<div className="animate-rise-in border-b border-neutral-200 bg-error-100 px-3 py-3">
 					<p className="mb-2 flex items-center gap-1.5 text-sm text-error-900">
 						<XCircle size={15} aria-hidden />
 						Execution failed.
@@ -79,7 +83,7 @@ export default function AgentChatActions({
 						type="button"
 						onClick={onRetryExecution}
 						disabled={busy}
-						className="flex w-full items-center justify-center gap-1.5 bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
+						className={`w-full ${buttonPrimaryClass}`}
 					>
 						<RefreshCw size={14} aria-hidden />
 						{busy ? "Retrying..." : "Retry execution"}
