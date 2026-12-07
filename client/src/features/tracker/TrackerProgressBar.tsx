@@ -1,37 +1,59 @@
+import { tagClass } from "../../shared/atomClasses";
 import type { RollupResult } from "../../shared/trackerRollup";
 
 interface Props {
 	rollup: RollupResult;
 }
 
+function progressLabel(rollup: RollupResult) {
+	if (rollup.kind !== "percent") {
+		return {
+			percent: null,
+			label: rollup.kind === "no-tasks" ? "No tasks" : "No active work",
+		};
+	}
+
+	const percent = Math.round(rollup.ratio * 100);
+	return { percent, label: `${percent}%` };
+}
+
+export function TrackerProgressChip({ rollup }: Props) {
+	const { label, percent } = progressLabel(rollup);
+	return percent === null ? (
+		<span className="text-neutral-600 text-xs">{label}</span>
+	) : (
+		<span
+			className={`bg-neutral-100 text-neutral-700 tabular-nums ${tagClass}`}
+		>
+			{label}
+			<span className="sr-only"> complete</span>
+		</span>
+	);
+}
+
 export default function TrackerProgressBar({ rollup }: Props) {
-	if (rollup.kind === "no-tasks") {
-		return <span className="text-neutral-500 text-xs">No tasks</span>;
+	const { percent, label } = progressLabel(rollup);
+	if (percent === null) {
+		return <span className="text-neutral-600 text-xs">{label}</span>;
 	}
-
-	if (rollup.kind === "no-active-work") {
-		return <span className="text-neutral-500 text-xs">No active work</span>;
-	}
-
-	const pct = Math.round(rollup.ratio * 100);
 
 	return (
 		<div className="flex min-w-0 items-center gap-2">
 			<div
-				className="h-1.5 min-w-0 flex-1 rounded-full bg-neutral-200"
+				className="h-1.5 min-w-0 flex-1 rounded-full bg-neutral-100"
 				role="progressbar"
 				aria-label="Progress"
-				aria-valuenow={pct}
+				aria-valuenow={percent}
 				aria-valuemin={0}
 				aria-valuemax={100}
 			>
 				<div
-					className="h-full rounded-full bg-primary-600 transition-[width] duration-300 ease-out motion-reduce:transition-none"
-					style={{ width: `${pct}%` }}
+					className="h-full rounded-full bg-ink transition-[width] duration-300 ease-out motion-reduce:transition-none"
+					style={{ width: `${percent}%` }}
 				/>
 			</div>
 			<span className="shrink-0 text-neutral-600 text-xs tabular-nums">
-				{pct}%
+				{label}
 			</span>
 		</div>
 	);

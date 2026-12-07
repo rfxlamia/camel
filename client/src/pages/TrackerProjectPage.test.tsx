@@ -4,11 +4,13 @@ import {
 	act,
 	cleanup,
 	fireEvent,
-	render,
+	render as renderView,
 	screen,
 	waitFor,
 	within,
 } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackerItem, TrackerPhase, TrackerProject } from "../types";
 
@@ -101,10 +103,14 @@ vi.mock("../shared/ToastContext", () => ({
 	useShowToast: () => mockShowToast,
 }));
 
-vi.mock("react-router", () => ({
-	useNavigate: () => mockNavigate,
-	useParams: () => mockUseParams(),
-}));
+vi.mock("react-router", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("react-router")>();
+	return {
+		...actual,
+		useNavigate: () => mockNavigate,
+		useParams: () => mockUseParams(),
+	};
+});
 
 import { ApiError } from "../api";
 import TrackerProjectPage from "./TrackerProjectPage";
@@ -146,6 +152,16 @@ const project: TrackerProject = {
 	createdAt: "2026-08-01T00:00:00Z",
 	updatedAt: "2026-08-01T00:00:00Z",
 };
+
+function render(view: ReactElement) {
+	return renderView(view, { wrapper: MemoryRouter });
+}
+
+function headerContent() {
+	return within(
+		screen.getByRole("navigation", { name: "Breadcrumb" }).closest("header")!,
+	);
+}
 
 const backlog = {
 	id: 1,
@@ -230,6 +246,64 @@ afterEach(() => {
 describe("TrackerProjectPage", () => {
 	afterEach(() => vi.useRealTimers());
 
+	it("shows breadcrumb, health and completion for the whole project", async () => {
+		mockListWorkItems.mockResolvedValueOnce([
+			projectItem({ id: 1, phaseId: 9, status: done }),
+			projectItem({ id: 2, phaseId: 9, status: inProgress }),
+			projectItem({ id: 3, phaseId: null, status: done }),
+			projectItem({
+				id: 4,
+				phaseId: 10,
+				status: { ...backlog, category: "canceled" },
+			}),
+			projectItem({ id: 5, projectId: 8, endDate: "2000-01-01" }),
+		]);
+		render(<TrackerProjectPage />);
+
+		await screen.findByRole("heading", { name: "Rilis v2", level: 1 });
+		const breadcrumb = within(
+			screen.getByRole("navigation", { name: "Breadcrumb" }),
+		);
+		expect(
+			breadcrumb.getByRole("link", { name: "Tracker" }).getAttribute("href"),
+		).toBe("/tracker");
+		expect(breadcrumb.getByText("Rilis v2").getAttribute("aria-current")).toBe(
+			"page",
+		);
+		expect(
+			headerContent()
+				.getByText("On track")
+				.classList.contains("bg-success-100"),
+		).toBe(true);
+		expect(
+			headerContent().getByText("67%").classList.contains("rounded-full"),
+		).toBe(true);
+		expect(
+			within(screen.getByTestId("phase-Persiapan")).getByText("50%"),
+		).toBeTruthy();
+	});
+
+	it.each([
+		{ label: "No tasks", items: [] },
+		{
+			label: "No active work",
+			items: [
+				projectItem({ id: 1, status: { ...backlog, category: "canceled" } }),
+			],
+		},
+		{ label: "0%", items: [projectItem({ id: 1, status: backlog })] },
+	])("shows $label for the project completion state", async ({
+		label,
+		items,
+	}) => {
+		mockListWorkItems.mockResolvedValueOnce(items);
+		render(<TrackerProjectPage />);
+
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		expect(headerContent().getByText(label)).toBeTruthy();
+		if (label !== "0%") expect(headerContent().queryByText("0%")).toBeNull();
+	});
+
 	it("renders phases with a rollup percentage and a derived date range", async () => {
 		mockListWorkItems.mockResolvedValueOnce([
 			projectItem({
@@ -251,8 +325,14 @@ describe("TrackerProjectPage", () => {
 		]);
 		render(<TrackerProjectPage />);
 		await waitFor(() => screen.getByText("Persiapan"));
-		expect(screen.getByText("50%")).toBeTruthy();
-		expect(screen.getByText(/Sep 5.*Sep 25/)).toBeTruthy();
+		const section = screen.getByTestId("phase-Persiapan");
+		const progress = within(section).getByRole("progressbar");
+		expect(section.classList.contains("rounded-lg")).toBe(true);
+		expect(progress.classList.contains("rounded-full")).toBe(true);
+		expect(progress.classList.contains("bg-neutral-100")).toBe(true);
+		expect(progress.firstElementChild?.classList.contains("bg-ink")).toBe(true);
+		expect(within(section).getByText("50%")).toBeTruthy();
+		expect(within(section).getByText(/Sep 5.*Sep 25/)).toBeTruthy();
 	});
 
 	it("keeps WBS task rows free of item property editors", async () => {
@@ -442,14 +522,17 @@ describe("TrackerProjectPage", () => {
 			},
 		});
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("50%"));
+		await waitFor(() => headerContent().getByText("50%"));
 
 		mockListWorkItems.mockResolvedValueOnce([
 			projectItem({ id: 1, key: "CA-1", phaseId: 9, status: done }),
 			projectItem({ id: 2, key: "CA-2", phaseId: 9, status: done }),
 		]);
 		sseHandler?.({ type: "tracker.updated" });
-		await waitFor(() => expect(screen.getByText("100%")).toBeTruthy());
+		await waitFor(() => expect(headerContent().getByText("100%")).toBeTruthy());
+		expect(
+			within(screen.getByTestId("phase-Persiapan")).getByText("100%"),
+		).toBeTruthy();
 	});
 
 	it("shows a new row from a tracker.created event without a manual refresh", async () => {
@@ -489,7 +572,7 @@ describe("TrackerProjectPage", () => {
 			},
 		});
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("50%"));
+		await waitFor(() => headerContent().getByText("50%"));
 
 		mockListWorkItems.mockResolvedValueOnce([
 			projectItem({ id: 1, key: "CA-1", phaseId: 9, status: done }),
@@ -498,7 +581,7 @@ describe("TrackerProjectPage", () => {
 		await waitFor(() =>
 			expect(screen.queryByTestId("tracker-row-CA-2")).toBeNull(),
 		);
-		expect(screen.getByText("100%")).toBeTruthy();
+		expect(headerContent().getByText("100%")).toBeTruthy();
 	});
 
 	it('moves a deleted phase\'s tasks into "No phase" on tracker.phase.deleted', async () => {
@@ -564,7 +647,13 @@ describe("TrackerProjectPage", () => {
 		]);
 		render(<TrackerProjectPage />);
 		await waitFor(() => screen.getByText("Persiapan"));
-		expect(screen.getByLabelText(/overdue/i)).toBeTruthy();
+		const section = within(screen.getByTestId("phase-Persiapan"));
+		expect(
+			section.getByText("Overdue").classList.contains("bg-error-100"),
+		).toBe(true);
+		expect(
+			headerContent().getByText("Overdue").classList.contains("bg-error-100"),
+		).toBe(true);
 	});
 });
 
@@ -576,7 +665,7 @@ describe("TrackerProjectPage project and phase management", () => {
 			version: 2,
 		});
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Rilis v2"));
+		await screen.findByRole("heading", { name: "Rilis v2" });
 		fireEvent.click(screen.getByRole("button", { name: /rename project/i }));
 		fireEvent.change(screen.getByLabelText(/project name/i), {
 			target: { value: "Rilis v2.1" },
@@ -588,7 +677,14 @@ describe("TrackerProjectPage project and phase management", () => {
 				version: 1,
 			}),
 		);
-		expect(await screen.findByText("Rilis v2.1")).toBeTruthy();
+		expect(
+			await screen.findByRole("heading", { name: "Rilis v2.1", level: 1 }),
+		).toBeTruthy();
+		expect(
+			within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByText(
+				"Rilis v2.1",
+			),
+		).toBeTruthy();
 	});
 
 	it("shows the card-mirror conflict UX when a project rename is stale", async () => {
@@ -596,7 +692,7 @@ describe("TrackerProjectPage project and phase management", () => {
 			new ApiError("conflict", 409, "version_conflict"),
 		);
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Rilis v2"));
+		await screen.findByRole("heading", { name: "Rilis v2" });
 		fireEvent.click(screen.getByRole("button", { name: /rename project/i }));
 		fireEvent.change(screen.getByLabelText(/project name/i), {
 			target: { value: "Rilis v2.1" },
@@ -618,7 +714,7 @@ describe("TrackerProjectPage project and phase management", () => {
 			),
 		);
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Rilis v2"));
+		await screen.findByRole("heading", { name: "Rilis v2" });
 		fireEvent.click(screen.getByRole("button", { name: /project menu/i }));
 		fireEvent.click(screen.getByRole("menuitem", { name: /delete project/i }));
 		expect(
@@ -631,7 +727,7 @@ describe("TrackerProjectPage project and phase management", () => {
 	it("deletes the project on confirmation and returns to /tracker", async () => {
 		mockDeleteTrackerProject.mockResolvedValue(undefined);
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Rilis v2"));
+		await screen.findByRole("heading", { name: "Rilis v2" });
 		fireEvent.click(screen.getByRole("button", { name: /project menu/i }));
 		fireEvent.click(screen.getByRole("menuitem", { name: /delete project/i }));
 		await screen.findByText(/will be released to the unassigned list/i);

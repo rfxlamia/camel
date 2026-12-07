@@ -591,11 +591,11 @@ export default function TrackerProjectPage() {
 	return (
 		<div className="min-h-full">
 			<TrackerProjectHeader
-				projectName={project.name}
+				project={project}
+				items={projectItems}
 				renaming={renamingProject}
 				nameDraft={projectNameDraft}
 				menuOpen={projectMenuOpen}
-				onBack={() => navigate("/tracker")}
 				onStartRename={startRenameProject}
 				onCancelRename={() => setRenamingProject(false)}
 				onSaveRename={saveProjectRename}

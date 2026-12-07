@@ -2279,9 +2279,18 @@ describe("TrackerPage projects", () => {
 		render(<TrackerPage />);
 		showProjectsTab();
 		await waitFor(() => screen.getByText("Rilis v2"));
-		expect(screen.getByText("50%")).toBeTruthy();
-		expect(screen.getByText(/2 tasks/i)).toBeTruthy();
-		expect(screen.getByLabelText(/overdue/i)).toBeTruthy();
+		const card = screen.getByRole("button", { name: "Rilis v2" })
+			.parentElement!;
+		const progress = within(card).getByRole("progressbar");
+		expect(card.classList.contains("rounded-lg")).toBe(true);
+		expect(progress.classList.contains("rounded-full")).toBe(true);
+		expect(progress.classList.contains("bg-neutral-100")).toBe(true);
+		expect(progress.firstElementChild?.classList.contains("bg-ink")).toBe(true);
+		expect(within(card).getByText("50%")).toBeTruthy();
+		expect(within(card).getByText(/2 tasks/i)).toBeTruthy();
+		expect(
+			within(card).getByText("Overdue").classList.contains("bg-error-100"),
+		).toBe(true);
 	});
 
 	it("filters project cards by name and reports the count", async () => {

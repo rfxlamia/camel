@@ -1,5 +1,4 @@
 import { useNavigate } from "react-router";
-import { tagClass } from "../../shared/atomClasses";
 import { formatDueDate } from "../../shared/boardViewUtils";
 import {
 	deriveBounds,
@@ -7,6 +6,7 @@ import {
 	rollup,
 } from "../../shared/trackerRollup";
 import type { TrackerItem, TrackerProject } from "../../types";
+import { TrackerHealthPill } from "./TrackerHealthPill";
 import TrackerProgressBar from "./TrackerProgressBar";
 
 interface Props {
@@ -33,7 +33,7 @@ export default function TrackerProjectCard({ project, items }: Props) {
 	const taskLabel = `${projectItems.length} task${projectItems.length === 1 ? "" : "s"}`;
 
 	return (
-		<div className="relative rounded-lg border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-150 hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-[0_8px_20px_-4px_rgba(15,23,42,0.12)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+		<div className="relative rounded-lg border border-neutral-200 bg-white shadow-md transition-[translate,border-color] duration-150 hover:-translate-y-0.5 hover:border-neutral-300 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
 			<button
 				type="button"
 				aria-label={project.name}
@@ -45,19 +45,12 @@ export default function TrackerProjectCard({ project, items }: Props) {
 					<h3 className="truncate font-semibold text-neutral-900 text-sm">
 						{project.name}
 					</h3>
-					{overdue && (
-						<span
-							aria-label="Overdue"
-							className={`shrink-0 bg-error-100 text-error-900 ${tagClass}`}
-						>
-							Overdue
-						</span>
-					)}
+					<TrackerHealthPill overdue={overdue} />
 				</div>
 				<div className="mt-2">
 					<TrackerProgressBar rollup={rollupResult} />
 				</div>
-				<div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-neutral-500 text-xs">
+				<div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-neutral-600 text-xs">
 					<span>{taskLabel}</span>
 					{dateRange && (
 						<>
