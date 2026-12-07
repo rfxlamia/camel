@@ -21,12 +21,15 @@ import {
 } from "../shared/trackerViewPrefs";
 import { useWorkspace } from "../shared/WorkspaceContext";
 
-interface CreateDefaults {
-	statusId?: number;
-	projectId?: number;
+type CreateDefaults = { statusId?: number; projectId?: number };
+
+/** Remount per workspace so no row, project or pending write crosses over. */
+export default function TrackerPage() {
+	const { activeWorkspaceId } = useWorkspace();
+	return <TrackerPageContent key={activeWorkspaceId ?? "none"} />;
 }
 
-export default function TrackerPage() {
+function TrackerPageContent() {
 	const { activeWorkspaceId } = useWorkspace();
 	const { subscribeTrackerEvents, registerRefreshTrackerList } = useBoard();
 	const showToast = useShowToast();

@@ -100,8 +100,12 @@ export async function applyItemPatch(
 					request.version,
 				)
 			: await updateWorkItem(workspaceId, current, request);
+		// A refresh may have installed a newer version while this write was in
+		// flight; never step an item back to an older one.
 		ctx.updateItems((prev) =>
-			prev.map((it) => (it.key === updated.key ? updated : it)),
+			prev.map((it) =>
+				it.key === updated.key && it.version <= updated.version ? updated : it,
+			),
 		);
 	} catch (err) {
 		ctx.updateItems((prev) =>

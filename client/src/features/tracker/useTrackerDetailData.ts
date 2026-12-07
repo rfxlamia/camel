@@ -10,6 +10,12 @@ import type {
 } from "./trackerTypes";
 
 type DetailEvent = { type: string; payload?: unknown; trackerItemId?: number };
+type DraftFields = {
+	title: string;
+	description: string;
+	startDate: string;
+	endDate: string;
+};
 
 export interface UseTrackerDetailDataOptions {
 	workspaceId: number | null;
@@ -77,6 +83,31 @@ export function useTrackerDetailData({
 		setDescription(next.description ?? "");
 		setStartDate(next.startDate ?? "");
 		setEndDate(next.endDate ?? "");
+	};
+
+	/** Load generation when a write starts; see `supersedeLoadsSince`. */
+	const writeStart = () => loadSeqRef.current;
+
+	/**
+	 * Applied write results are newer than any load already in flight when the
+	 * write started, so drop those loads (and their pending `loading` reset).
+	 */
+	const supersedeLoadsSince = (seq: number) => {
+		if (loadSeqRef.current !== seq) return;
+		loadSeqRef.current += 1;
+		setLoading(false);
+	};
+
+	/** Rebases on a saved item, keeping drafts edited after the save started. */
+	const rebaseAfterSave = (next: WorkItem, sent: DraftFields) => {
+		itemRef.current = next;
+		setItem(next);
+		setTitle((d) => (d === sent.title ? next.title : d));
+		setDescription((d) =>
+			d === sent.description ? (next.description ?? "") : d,
+		);
+		setStartDate((d) => (d === sent.startDate ? (next.startDate ?? "") : d));
+		setEndDate((d) => (d === sent.endDate ? (next.endDate ?? "") : d));
 	};
 
 	const loadItem = useCallback(async () => {
@@ -196,6 +227,9 @@ export function useTrackerDetailData({
 		setEndDate,
 		applyItem,
 		resetToItem,
+		rebaseAfterSave,
+		writeStart,
+		supersedeLoadsSince,
 		loadItem,
 		refreshChangelog,
 	};

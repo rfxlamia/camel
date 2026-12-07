@@ -63,6 +63,7 @@ export function useTrackerDetailEditing({
 		enqueueMutation(async () => {
 			const current = itemRef.current;
 			if (!current) return;
+			const loadGen = data.writeStart();
 			try {
 				const resolved = resolvePropertyPatch(patch, current);
 				const { statusId, ...rest } = resolved;
@@ -79,6 +80,7 @@ export function useTrackerDetailEditing({
 								version: current.version,
 							} as Parameters<typeof updateWorkItem>[2]);
 				data.applyItem(updated);
+				data.supersedeLoadsSince(loadGen);
 				await data.refreshChangelog(updated.key);
 				refreshTrackerList();
 			} catch (err) {
@@ -105,6 +107,7 @@ export function useTrackerDetailEditing({
 		const snapshot = { ...draft };
 		setSaving(true);
 		enqueueMutation(async () => {
+			const loadGen = data.writeStart();
 			try {
 				const latest = itemRef.current;
 				if (!latest) return;
@@ -113,7 +116,8 @@ export function useTrackerDetailEditing({
 					latest,
 					buildDraftPatch(snapshot, latest),
 				);
-				data.resetToItem(updated);
+				data.rebaseAfterSave(updated, snapshot);
+				data.supersedeLoadsSince(loadGen);
 				await data.refreshChangelog(updated.key);
 				refreshTrackerList();
 				setSaveError(null);

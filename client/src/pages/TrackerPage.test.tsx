@@ -2817,3 +2817,57 @@ describe("TrackerPage projects", () => {
 		expect(screen.queryByText(/couldn't load the tracker/i)).toBeNull();
 	});
 });
+
+describe("TrackerPage data races (PR #242 review)", () => {
+	it("does not revive a row deleted while a list load was in flight", async () => {
+		let sseHandler:
+			| ((e: { type: string; payload?: unknown }) => void)
+			| undefined;
+		let refresh: (() => void) | null = null;
+		mockUseBoard.mockReturnValue({
+			subscribeTrackerEvents: (cb: typeof sseHandler) => {
+				sseHandler = cb;
+				return () => {};
+			},
+			registerRefreshTrackerList: (fn: (() => void) | null) => {
+				refresh = fn;
+			},
+			refreshTrackerList: vi.fn(),
+		});
+		render(<TrackerPage />);
+		await waitFor(() => screen.getByText("CA-2"));
+		const fullList = await mockListWorkItems.mock.results[0]!.value;
+
+		let resolveList: (items: WorkItem[]) => void = () => {};
+		mockListWorkItems.mockReturnValueOnce(
+			new Promise<WorkItem[]>((resolve) => {
+				resolveList = resolve;
+			}),
+		);
+		act(() => refresh?.());
+		await waitFor(() => expect(mockListWorkItems).toHaveBeenCalledTimes(2));
+
+		act(() =>
+			sseHandler?.({ type: "tracker.deleted", payload: { key: "CA-2" } }),
+		);
+		await waitFor(() => expect(screen.queryByText("CA-2")).toBeNull());
+
+		await act(async () => resolveList(fullList));
+		expect(screen.queryByText("CA-2")).toBeNull();
+		expect(screen.getByText("CA-1")).toBeTruthy();
+	});
+
+	it("drops the previous workspace's rows when the new workspace fails to load", async () => {
+		const { rerender } = render(<TrackerPage />);
+		await waitFor(() => screen.getByText("CA-1"));
+
+		mockUseWorkspace.mockReturnValue({ activeWorkspaceId: 8 });
+		mockListWorkItems.mockRejectedValue(new Error("down"));
+		rerender(<TrackerPage />);
+
+		await waitFor(() =>
+			expect(screen.getByText(/couldn't load the tracker/i)).toBeTruthy(),
+		);
+		expect(screen.queryByText("CA-1")).toBeNull();
+	});
+});

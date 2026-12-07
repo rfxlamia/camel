@@ -104,6 +104,8 @@ export function useTrackerListData({
 	const sessionCreatedStatusIdsRef = useRef<Set<number>>(new Set());
 	/** Monotonic id so a slower stale loadData cannot clobber a newer one. */
 	const loadSeqRef = useRef(0);
+	/** Keys deleted by an event; a list load that started earlier must not revive them. */
+	const deletedKeysRef = useRef(new Set<string>());
 	const projectsLenRef = useRef(0);
 	projectsLenRef.current = projects.length;
 
@@ -119,7 +121,7 @@ export function useTrackerListData({
 		(next: WorkItem[], protectedItemKeys: ReadonlySet<string>) => {
 			const merged = mergeIncomingItems(
 				itemsRef.current,
-				next,
+				next.filter((it) => !deletedKeysRef.current.has(it.key)),
 				protectedItemKeys,
 				(key) => mutationQueueRef.current.hasPending(key),
 			);
@@ -247,6 +249,7 @@ export function useTrackerListData({
 			if (event.type === "tracker.deleted") {
 				const deletedKey = (payload as { key?: string } | undefined)?.key;
 				const { trackerItemId } = event;
+				if (deletedKey) deletedKeysRef.current.add(deletedKey);
 				updateItems((prev) =>
 					prev.filter((item) => {
 						if (deletedKey) return item.key !== deletedKey;
