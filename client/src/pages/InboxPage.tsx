@@ -1,4 +1,4 @@
-import { CheckCheck, ChevronRight, Inbox } from "lucide-react";
+import { CheckCheck, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
@@ -143,8 +143,6 @@ export default function InboxPage() {
 	return (
 		<div className="mx-auto max-w-5xl px-4 py-6 md:px-6">
 			<PageHeader
-				icon={Inbox}
-				title="Inbox"
 				subtitle={
 					unreadCount > 0
 						? `${unreadCount} notifikasi belum dibaca`

@@ -1,4 +1,4 @@
-import { ListChecks, Plus, RefreshCw } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { buttonGhostClass, buttonPrimaryClass } from "../../shared/atomClasses";
 import PageHeader from "../../shared/PageHeader";
 
@@ -17,8 +17,6 @@ export default function MyWorkHeader({
 }) {
 	return (
 		<PageHeader
-			icon={ListChecks}
-			title="My Work"
 			subtitle="Assigned to you."
 			actions={
 				<div className="flex shrink-0 items-center gap-2">

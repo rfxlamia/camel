@@ -75,7 +75,33 @@ vi.mock("./sidebar", () => ({
 			to: "/my-work",
 			label: "My Work",
 			icon: () => null,
+			tint: "bg-cat-lavender-200 text-cat-lavender-700",
 		},
+		{
+			to: "/board",
+			label: "Board",
+			icon: () => null,
+			tint: "bg-cat-peach-200 text-cat-peach-700",
+		},
+		{
+			to: "/tracker",
+			label: "Tracker",
+			icon: () => null,
+			tint: "bg-cat-mint-200 text-cat-mint-700",
+		},
+		{
+			to: "/inbox",
+			label: "Inbox",
+			icon: () => null,
+			tint: "bg-cat-sky-200 text-cat-sky-700",
+		},
+		{
+			to: "/dashboard",
+			label: "Dashboard",
+			icon: () => null,
+			tint: "bg-cat-butter-200 text-cat-butter-700",
+		},
+		{ to: "/settings", label: "Settings", icon: () => null },
 	],
 	WorkspaceOverlays: () => null,
 }));
@@ -241,7 +267,11 @@ describe("AppLayout My Work detail overlay", () => {
 		expect(
 			screen.getByRole("heading", { name: "Inbox destination" }),
 		).toBeTruthy();
-		expect(screen.queryByRole("link", { name: /inbox/i })).toBeNull();
+		expect(
+			within(screen.getByRole("banner"))
+				.getByRole("link", { name: /inbox/i })
+				.getAttribute("aria-current"),
+		).toBe("page");
 	});
 
 	it.each([
@@ -382,5 +412,72 @@ describe("AppLayout My Work detail overlay", () => {
 		);
 
 		expect(screen.getByTestId("floating-chat-button")).toBeTruthy();
+	});
+});
+
+describe("AppLayout shared page header", () => {
+	afterEach(() => {
+		cleanup();
+		vi.restoreAllMocks();
+	});
+
+	beforeEach(() => {
+		mockNotifications.mockReturnValue({ unreadCount: 0, loading: false });
+		mockFocusSession.mockReturnValue({ session: null, loading: false });
+		mockUseBoard.mockReturnValue({ columns: null });
+		mockUseToastState.mockReturnValue(null);
+		mockUsePresence.mockReturnValue({ presence: [] });
+		mockUseWorkspace.mockReturnValue({
+			user: null,
+			activeWorkspace: { id: 7, role: "owner", name: "Design Workspace" },
+			activeWorkspaceId: 7,
+			settings: { boardName: "Camel", logoPath: null },
+		});
+	});
+
+	it.each([
+		["/my-work", "My Work", "bg-cat-lavender-200"],
+		["/tracker/CA-1", "Tracker", "bg-cat-mint-200"],
+		["/dashboard", "Dashboard", "bg-cat-butter-200"],
+	])("gives %s the Board header identity", (pathname, title, tint) => {
+		renderLayout(pathname);
+		const banner = within(screen.getByRole("banner"));
+		const heading = banner.getByRole("heading", { name: title, level: 1 });
+		expect(heading.className).toContain("font-bold");
+		expect(
+			banner.getByRole("navigation", { name: "Breadcrumb" }).textContent,
+		).toContain("Design Workspace");
+		expect(banner.getByTestId("page-icon-tile").className).toContain(tint);
+		expect(banner.getByRole("link", { name: "Inbox" })).toBeTruthy();
+		expect(
+			banner.getByRole("link", { name: "Invite" }).getAttribute("href"),
+		).toBe("/settings#invite-member");
+		expect(screen.getByRole("banner").className).toContain("min-h-24");
+	});
+
+	it("falls back to a neutral tile for a page without a tint", () => {
+		renderLayout("/settings");
+		const tile = within(screen.getByRole("banner")).getByTestId(
+			"page-icon-tile",
+		);
+		expect(tile.className).toContain("bg-neutral-100");
+		expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+	});
+
+	it("hides Invite for members on every page", () => {
+		mockUseWorkspace.mockReturnValue({
+			user: null,
+			activeWorkspace: { id: 7, role: "member", name: "Design Workspace" },
+			activeWorkspaceId: 7,
+			settings: { boardName: "Camel", logoPath: null },
+		});
+		renderLayout("/my-work");
+		expect(screen.queryByRole("link", { name: "Invite" })).toBeNull();
+	});
+
+	it("shows only the menu on a route outside the navigation", () => {
+		renderLayout("/somewhere-else");
+		expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+		expect(screen.getByRole("button", { name: "Open menu" })).toBeTruthy();
 	});
 });

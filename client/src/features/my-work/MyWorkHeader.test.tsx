@@ -20,14 +20,9 @@ function renderHeader(
 }
 
 describe("MyWorkHeader", () => {
-	it("shows an icon tile beside the My Work title", () => {
+	it("leaves the title to the app header and keeps the subtitle", () => {
 		renderHeader();
-		const title = screen.getByRole("heading", { level: 1, name: "My Work" });
-		const header = title.closest("header") as HTMLElement;
-		const tile = header.querySelector('span[aria-hidden="true"] svg')
-			?.parentElement as HTMLElement;
-		expect(tile).toBeTruthy();
-		expect(tile.className).toMatch(/\bbg-primary-100\b/);
+		expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
 		expect(screen.getByText("Assigned to you.")).toBeTruthy();
 	});
 
