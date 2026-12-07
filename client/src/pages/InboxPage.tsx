@@ -3,9 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
 	InboxDetailPane,
-	InboxFilterTab,
+	type InboxFilter,
+	InboxFilterTabs,
 	InboxNotificationItem,
 	InboxSkeleton,
+	inboxTabId,
 	useNotificationsContext,
 } from "../features/notifications";
 import { buttonSecondaryClass } from "../shared/atomClasses";
@@ -61,7 +63,7 @@ export default function InboxPage() {
 		markAllAsRead,
 	} = useNotificationsContext();
 	const navigate = useNavigate();
-	const [filter, setFilter] = useState<"all" | "unread">("all");
+	const [filter, setFilter] = useState<InboxFilter>("all");
 	const [selectedId, setSelectedId] = useState<number | null>(null);
 	const listRef = useRef<HTMLDivElement>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
@@ -94,16 +96,26 @@ export default function InboxPage() {
 	}, [selectedId]);
 
 	// After Back, return focus to the row; fall back to the list when the row
-	// is gone (for example, filtered out once it was read).
+	// is gone (for example, filtered out once it was read). Without a Back,
+	// re-home focus that fell to the body because its element left the DOM:
+	// into the detail while one is open, otherwise onto the list.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: list changes can remove the focused row
 	useEffect(() => {
-		if (selected !== null || pendingFocusIdRef.current === null) return;
+		if (pendingFocusIdRef.current === null) {
+			if (document.activeElement && document.activeElement !== document.body)
+				return;
+			if (selected) headingRef.current?.focus();
+			else if (selectedId !== null) listRef.current?.focus();
+			return;
+		}
+		if (selected !== null) return;
 		const id = pendingFocusIdRef.current;
 		pendingFocusIdRef.current = null;
 		const row = listRef.current?.querySelector<HTMLElement>(
 			`[data-id="${id}"]`,
 		);
 		(row ?? listRef.current)?.focus();
-	}, [selected]);
+	}, [selected, selectedId, notifications, filter]);
 
 	const visible = useMemo(
 		() =>
@@ -182,26 +194,20 @@ export default function InboxPage() {
 						data-testid="inbox-list"
 						className={`focus:outline-none ${selected ? "hidden md:block" : ""}`}
 					>
-						<div
-							className="inline-flex items-center gap-0.5 rounded-full border border-neutral-200 bg-neutral-100 p-0.5"
-							role="tablist"
-							aria-label="Filter notifikasi"
-						>
-							<InboxFilterTab
-								active={filter === "all"}
-								onClick={() => setFilter("all")}
-								label="Semua"
-								count={notifications.length}
-							/>
-							<InboxFilterTab
-								active={filter === "unread"}
-								onClick={() => setFilter("unread")}
-								label="Belum dibaca"
-								count={unreadCount}
-							/>
-						</div>
+						<InboxFilterTabs
+							filter={filter}
+							onChange={setFilter}
+							allCount={notifications.length}
+							unreadCount={unreadCount}
+							panelId="inbox-filter-panel"
+						/>
 
-						<div className="mt-4">
+						<div
+							id="inbox-filter-panel"
+							role="tabpanel"
+							aria-labelledby={inboxTabId(filter)}
+							className="mt-4"
+						>
 							{visible.length === 0 ? (
 								<div className="flex min-h-[280px] items-center justify-center rounded-lg border border-dashed border-neutral-300 bg-neutral-50 px-6 text-center">
 									<div>

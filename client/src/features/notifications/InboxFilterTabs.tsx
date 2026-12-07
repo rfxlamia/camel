@@ -1,20 +1,41 @@
+import { type KeyboardEvent, useRef } from "react";
+
+export type InboxFilter = "all" | "unread";
+
+const ORDER: readonly InboxFilter[] = ["all", "unread"];
+
+/** Id of the tab for `filter`; the panel uses it for `aria-labelledby`. */
+export function inboxTabId(filter: InboxFilter): string {
+	return `inbox-tab-${filter}`;
+}
+
 /** Segmented All / Unread filter tab with a count pill. */
 export default function InboxFilterTab({
 	active,
 	onClick,
 	label,
 	count,
+	id,
+	controls,
+	buttonRef,
 }: {
 	active: boolean;
 	onClick: () => void;
 	label: string;
 	count: number;
+	id?: string;
+	controls?: string;
+	buttonRef?: (node: HTMLButtonElement | null) => void;
 }) {
 	return (
 		<button
+			ref={buttonRef}
 			type="button"
 			role="tab"
+			id={id}
 			aria-selected={active}
+			aria-controls={controls}
+			tabIndex={active ? 0 : -1}
 			onClick={onClick}
 			className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
 				active
@@ -31,5 +52,67 @@ export default function InboxFilterTab({
 				{count}
 			</span>
 		</button>
+	);
+}
+
+/**
+ * All / Unread tablist with roving focus: only the active tab is in the Tab
+ * order, and Arrow keys, Home and End move selection and focus together.
+ */
+export function InboxFilterTabs({
+	filter,
+	onChange,
+	allCount,
+	unreadCount,
+	panelId,
+}: {
+	filter: InboxFilter;
+	onChange: (next: InboxFilter) => void;
+	allCount: number;
+	unreadCount: number;
+	panelId: string;
+}) {
+	const tabs = useRef<Partial<Record<InboxFilter, HTMLButtonElement | null>>>(
+		{},
+	);
+
+	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		const index = ORDER.indexOf(filter);
+		let next: InboxFilter | undefined;
+		if (event.key === "ArrowRight") next = ORDER[(index + 1) % ORDER.length];
+		else if (event.key === "ArrowLeft")
+			next = ORDER[(index - 1 + ORDER.length) % ORDER.length];
+		else if (event.key === "Home") next = ORDER[0];
+		else if (event.key === "End") next = ORDER[ORDER.length - 1];
+		if (!next) return;
+		event.preventDefault();
+		onChange(next);
+		tabs.current[next]?.focus();
+	};
+
+	const tab = (value: InboxFilter, label: string, count: number) => (
+		<InboxFilterTab
+			id={inboxTabId(value)}
+			controls={panelId}
+			active={filter === value}
+			onClick={() => onChange(value)}
+			label={label}
+			count={count}
+			buttonRef={(node) => {
+				tabs.current[value] = node;
+			}}
+		/>
+	);
+
+	return (
+		<div
+			className="inline-flex items-center gap-0.5 rounded-full border border-neutral-200 bg-neutral-100 p-0.5"
+			role="tablist"
+			aria-label="Filter notifikasi"
+			onKeyDown={onKeyDown}
+		>
+			{tab("all", "Semua", allCount)}
+			{tab("unread", "Belum dibaca", unreadCount)}
+		</div>
 	);
 }

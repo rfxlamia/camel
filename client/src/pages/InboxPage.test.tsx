@@ -408,3 +408,112 @@ describe("InboxPage load more", () => {
 		});
 	});
 });
+
+// ---- Filter tabs keyboard contract and focus re-homing (PR #242 review) ----
+
+describe("InboxPage filter tabs and focus", () => {
+	beforeEach(() => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [
+				makeNotification({ id: 1, readAt: null }),
+				makeNotification({
+					id: 2,
+					title: "Read one",
+					readAt: "2026-06-29T11:00:00Z",
+				}),
+			],
+			unreadCount: 1,
+		});
+	});
+
+	it("uses roving focus with arrow keys, Home and End", () => {
+		render(<InboxPage />);
+		const all = screen.getByRole("tab", { name: /Semua/ });
+		const unread = screen.getByRole("tab", { name: /Belum dibaca/ });
+		expect(all.tabIndex).toBe(0);
+		expect(unread.tabIndex).toBe(-1);
+
+		all.focus();
+		fireEvent.keyDown(all, { key: "ArrowRight" });
+		expect(unread.getAttribute("aria-selected")).toBe("true");
+		expect(document.activeElement).toBe(unread);
+		expect(unread.tabIndex).toBe(0);
+		expect(all.tabIndex).toBe(-1);
+
+		fireEvent.keyDown(unread, { key: "Home" });
+		expect(all.getAttribute("aria-selected")).toBe("true");
+		expect(document.activeElement).toBe(all);
+		fireEvent.keyDown(all, { key: "End" });
+		expect(document.activeElement).toBe(unread);
+		fireEvent.keyDown(unread, { key: "ArrowLeft" });
+		expect(document.activeElement).toBe(all);
+	});
+
+	it("links each tab to the list panel both ways", () => {
+		render(<InboxPage />);
+		const panel = screen.getByRole("tabpanel");
+		const all = screen.getByRole("tab", { name: /Semua/ });
+		expect(all.getAttribute("aria-controls")).toBe(panel.id);
+		expect(panel.getAttribute("aria-labelledby")).toBe(all.id);
+		fireEvent.click(screen.getByRole("tab", { name: /Belum dibaca/ }));
+		expect(panel.getAttribute("aria-labelledby")).toBe(
+			screen.getByRole("tab", { name: /Belum dibaca/ }).id,
+		);
+	});
+
+	it("moves focus into the detail when the selected row leaves the Unread list", async () => {
+		const { rerender } = render(<InboxPage />);
+		fireEvent.click(screen.getByRole("tab", { name: /Belum dibaca/ }));
+		const row = screen
+			.getByText("Bob assigned 'Fix bug' to you")
+			.closest("[data-id]") as HTMLElement;
+		row.focus();
+		fireEvent.click(row);
+
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [
+				makeNotification({ id: 1, readAt: "2026-06-29T12:00:00Z" }),
+				makeNotification({
+					id: 2,
+					title: "Read one",
+					readAt: "2026-06-29T11:00:00Z",
+				}),
+			],
+			unreadCount: 0,
+		});
+		rerender(<InboxPage />);
+
+		const heading = within(screen.getByTestId("inbox-detail")).getByRole(
+			"heading",
+			{ level: 2 },
+		);
+		await waitFor(() => expect(document.activeElement).toBe(heading));
+	});
+
+	it("moves focus to the list when the open notification disappears", async () => {
+		const { rerender } = render(<InboxPage />);
+		selectRow("Bob assigned 'Fix bug' to you");
+		within(screen.getByTestId("inbox-detail"))
+			.getByRole("heading", { level: 2 })
+			.focus();
+
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [
+				makeNotification({
+					id: 2,
+					title: "Read one",
+					readAt: "2026-06-29T11:00:00Z",
+				}),
+			],
+			unreadCount: 0,
+		});
+		rerender(<InboxPage />);
+
+		await waitFor(() =>
+			expect(document.activeElement).toBe(screen.getByTestId("inbox-list")),
+		);
+	});
+});
