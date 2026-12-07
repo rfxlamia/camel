@@ -331,4 +331,53 @@ describe("sidebar project rows", () => {
 		await act(async () => resolveOlder([item(1, 7, "started")]));
 		expect(screen.getByText("100%")).toBeTruthy();
 	});
+
+	it("retries a failed initial load without waiting for an event", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.spyOn(api, "listTrackerProjects")
+				.mockRejectedValueOnce(new Error("down"))
+				.mockResolvedValue([project(7, "Alpha")]);
+			vi.spyOn(api, "listWorkItems").mockResolvedValue([item(1, 7, "started")]);
+			render(sidebarElement());
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(0);
+			});
+			expect(screen.queryByText("Alpha")).toBeNull();
+
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(2000);
+			});
+			expect(screen.getByText("Alpha")).toBeTruthy();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("refreshes during a sustained stream of events", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.spyOn(api, "listTrackerProjects").mockResolvedValue([
+				project(7, "Alpha"),
+			]);
+			const items = vi
+				.spyOn(api, "listWorkItems")
+				.mockResolvedValue([item(1, 7, "started")]);
+			render(sidebarElement());
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(0);
+			});
+			expect(items).toHaveBeenCalledTimes(1);
+
+			for (let i = 0; i < 15; i++) {
+				act(() => emitEvent("tracker", "tracker.updated"));
+				await act(async () => {
+					await vi.advanceTimersByTimeAsync(100);
+				});
+			}
+			expect(items.mock.calls.length).toBeGreaterThanOrEqual(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
