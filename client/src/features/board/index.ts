@@ -41,6 +41,16 @@ export {
 	getMissingCardRedirect,
 	parseCardId,
 } from "./cardPanel";
+export { default as DashboardKpiCard } from "./DashboardKpiCard";
+export { default as DashboardTrendCharts } from "./DashboardTrendCharts";
+export {
+	type ChartPoint,
+	COLORS,
+	countDelta,
+	type Delta,
+	durationDelta,
+	toChartPoints,
+} from "./dashboardMetrics";
 export { default as ListView } from "./ListView";
 export { default as TemplatePicker } from "./TemplatePicker";
 export { default as TrashZone } from "./TrashZone";

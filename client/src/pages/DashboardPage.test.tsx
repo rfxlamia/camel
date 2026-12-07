@@ -1,0 +1,185 @@
+// @vitest-environment jsdom
+// Characterization tests for DashboardPage: loading, error banner, the four
+// flow-metric tiles with week-over-week deltas, and recent activity. Charts
+// render at 0×0 in jsdom, so chart internals are not asserted.
+
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import {
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
+import type { MetricsHistoryBucket } from "../types";
+
+const { mockUseBoard, mockGetMetricsHistory } = vi.hoisted(() => ({
+	mockUseBoard: vi.fn(),
+	mockGetMetricsHistory: vi.fn(),
+}));
+
+vi.mock("../api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../api")>();
+	return {
+		...actual,
+		api: { ...actual.api, getMetricsHistory: mockGetMetricsHistory },
+	};
+});
+
+vi.mock("../features/board", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../features/board")>()),
+	useBoard: () => mockUseBoard(),
+}));
+
+vi.mock("../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ activeWorkspaceId: 1 }),
+}));
+
+import DashboardPage from "./DashboardPage";
+
+const DAY = 24 * 60 * 60 * 1000;
+
+function bucket(
+	weekStart: string,
+	overrides: Partial<MetricsHistoryBucket>,
+): MetricsHistoryBucket {
+	return {
+		weekStart,
+		throughput: 0,
+		avgLeadTimeMs: null,
+		avgCycleTimeMs: null,
+		wipCount: 0,
+		...overrides,
+	} as MetricsHistoryBucket;
+}
+
+const HISTORY = [
+	bucket("2026-11-23T12:00:00Z", {
+		throughput: 3,
+		avgLeadTimeMs: 2 * DAY,
+		avgCycleTimeMs: DAY,
+		wipCount: 4,
+	}),
+	bucket("2026-11-30T12:00:00Z", {
+		throughput: 5,
+		avgLeadTimeMs: 3 * DAY,
+		avgCycleTimeMs: DAY,
+		wipCount: 2,
+	}),
+];
+
+function renderPage() {
+	return render(
+		<MemoryRouter>
+			<DashboardPage />
+		</MemoryRouter>,
+	);
+}
+
+/** The KPI tile for a metric (the first section titled `label`; charts come later). */
+function tile(label: string): HTMLElement {
+	const [heading] = screen.getAllByRole("heading", { name: label, level: 3 });
+	return heading.closest("section") as HTMLElement;
+}
+
+beforeAll(() => {
+	if (!("ResizeObserver" in globalThis)) {
+		globalThis.ResizeObserver = class {
+			observe() {}
+			unobserve() {}
+			disconnect() {}
+		} as unknown as typeof ResizeObserver;
+	}
+});
+
+beforeEach(() => {
+	mockUseBoard.mockReturnValue({ metrics: { wipCount: 6 }, activity: [] });
+	mockGetMetricsHistory.mockResolvedValue({ weeks: HISTORY });
+});
+
+afterEach(() => {
+	cleanup();
+	vi.clearAllMocks();
+});
+
+describe("DashboardPage", () => {
+	it("shows a loading line until history arrives", () => {
+		mockGetMetricsHistory.mockReturnValue(new Promise(() => {}));
+		renderPage();
+		expect(screen.getByText("Loading dashboard...")).toBeTruthy();
+	});
+
+	it("shows an error banner when history fails", async () => {
+		mockGetMetricsHistory.mockRejectedValue(new Error("down"));
+		renderPage();
+		expect(
+			await screen.findByText(/Couldn't load metric trends/i),
+		).toBeTruthy();
+		expect(within(tile("Throughput")).getByText("0 done")).toBeTruthy();
+	});
+
+	it("renders the four flow metrics with week-over-week deltas", async () => {
+		renderPage();
+		await screen.findByText("5 done");
+		expect(mockGetMetricsHistory).toHaveBeenCalledWith(1, 8);
+
+		const throughput = tile("Throughput");
+		expect(within(throughput).getByText("+2 vs last week")).toBeTruthy();
+
+		const lead = tile("Lead time");
+		expect(within(lead).getByText("3d")).toBeTruthy();
+		expect(within(lead).getByText("+1d vs last week")).toBeTruthy();
+
+		const cycle = tile("Cycle time");
+		expect(within(cycle).getByText("1d")).toBeTruthy();
+		expect(within(cycle).getByText("same as last week")).toBeTruthy();
+
+		const wip = tile("Work in progress");
+		expect(within(wip).getByText("6")).toBeTruthy();
+		expect(within(wip).getByText("−2 vs last week")).toBeTruthy();
+	});
+
+	it("shows an em dash for missing durations and 0 for an empty week", async () => {
+		mockUseBoard.mockReturnValue({ metrics: null, activity: [] });
+		mockGetMetricsHistory.mockResolvedValue({
+			weeks: [bucket("2026-11-30T12:00:00Z", {})],
+		});
+		renderPage();
+		await screen.findByText("0 done");
+		expect(within(tile("Lead time")).getByText("—")).toBeTruthy();
+		expect(within(tile("Cycle time")).getByText("—")).toBeTruthy();
+		expect(within(tile("Work in progress")).getByText("0")).toBeTruthy();
+	});
+
+	it("lists recent activity, capped at five", async () => {
+		const activity = Array.from({ length: 6 }, (_, i) => ({
+			id: i + 1,
+			type: "update",
+			cardId: i + 1,
+			cardTitle: `Card ${i + 1}`,
+			fromColumn: null,
+			toColumn: null,
+			actor: { username: "ana", displayName: "Ana" },
+			createdAt: "2026-12-01T12:00:00Z",
+		}));
+		mockUseBoard.mockReturnValue({ metrics: null, activity });
+		renderPage();
+		await screen.findByText("5 done");
+		expect(screen.getByText(/updated “Card 1”/)).toBeTruthy();
+		expect(screen.getByText(/updated “Card 5”/)).toBeTruthy();
+		expect(screen.queryByText(/updated “Card 6”/)).toBeNull();
+		expect(screen.getByRole("link", { name: /View all/ })).toBeTruthy();
+	});
+
+	it("shows the activity empty state with a link to the board", async () => {
+		renderPage();
+		await screen.findByText("5 done");
+		expect(screen.getByText("No activity yet")).toBeTruthy();
+		expect(
+			screen.getByRole("link", { name: /Go to board/ }).getAttribute("href"),
+		).toBe("/board");
+	});
+});
