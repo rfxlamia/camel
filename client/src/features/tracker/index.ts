@@ -10,6 +10,7 @@ export {
 } from "./TrackerCreateMetadataFields";
 export { default as TrackerCreateModal } from "./TrackerCreateModal";
 export { default as TrackerDateFields } from "./TrackerDateFields";
+export { default as TrackerListToolbar } from "./TrackerListToolbar";
 export type { PhaseEditorValues } from "./TrackerPhaseEditor";
 export { default as TrackerPhaseEditor } from "./TrackerPhaseEditor";
 export { default as TrackerPhaseSection } from "./TrackerPhaseSection";
@@ -47,6 +48,7 @@ export {
 	type TrackerAuxiliaryLoadState,
 	trackerAuxiliaryMessage,
 } from "./trackerAuxiliaryState";
+export type { RevealTrackerGroup } from "./trackerItemChanges";
 export {
 	type KebabActiveField,
 	useTrackerRowKebabMenuChrome,
@@ -72,6 +74,10 @@ export type {
 	WorkItem,
 	WorkItemSource,
 } from "./trackerTypes";
+export {
+	type TrackerListData,
+	useTrackerListData,
+} from "./useTrackerListData";
 export {
 	type OpenPicker,
 	useTrackerRowOpenPicker,
