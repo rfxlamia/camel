@@ -1,11 +1,10 @@
 import type { Column } from "./boardTypes";
-import { COLUMN_STYLES, type ColumnColor } from "./columnColors";
+import { COLUMN_PALETTES, getNamedColumnPalette } from "./columnColors";
 import { deriveBackgroundColor, isStoredOklchColor } from "./columnColorUtils";
 
 export type ColumnAppearance =
 	| { kind: "wip"; className: string }
-	| { kind: "default"; className: string; iconClassName: string }
-	| { kind: "legacy"; className: string }
+	| { kind: "default" | "legacy"; className: string; iconClassName: string }
 	| {
 			kind: "inline";
 			style: { borderColor: string; backgroundColor: string };
@@ -13,20 +12,12 @@ export type ColumnAppearance =
 
 const WIP_CLASSES = "border-error-500/40 bg-error-100/40";
 const OPEN_PALETTE = [
-	{ className: "bg-cat-lavender-100", iconClassName: "text-cat-lavender-700" },
-	{ className: "bg-cat-sky-100", iconClassName: "text-cat-sky-700" },
-	{ className: "bg-cat-butter-100", iconClassName: "text-cat-butter-700" },
-	{ className: "bg-cat-peach-100", iconClassName: "text-cat-peach-700" },
-	{ className: "bg-cat-rose-100", iconClassName: "text-cat-rose-700" },
+	COLUMN_PALETTES.lavender,
+	COLUMN_PALETTES.sky,
+	COLUMN_PALETTES.butter,
+	COLUMN_PALETTES.peach,
+	COLUMN_PALETTES.rose,
 ] as const;
-const DONE_PALETTE = {
-	className: "bg-cat-mint-100",
-	iconClassName: "text-cat-mint-700",
-};
-
-function isLegacyColumnColor(color: string): color is ColumnColor {
-	return color in COLUMN_STYLES;
-}
 
 export function resolveColumnAppearance(
 	{ id, isDone, color }: Pick<Column, "id" | "isDone" | "color">,
@@ -34,10 +25,6 @@ export function resolveColumnAppearance(
 ): ColumnAppearance {
 	if (isWipOver) {
 		return { kind: "wip", className: WIP_CLASSES };
-	}
-
-	if (color && isLegacyColumnColor(color)) {
-		return { kind: "legacy", className: COLUMN_STYLES[color] };
 	}
 
 	if (color && isStoredOklchColor(color)) {
@@ -50,11 +37,13 @@ export function resolveColumnAppearance(
 		};
 	}
 
-	const palette = isDone
-		? DONE_PALETTE
+	const namedPalette = color ? getNamedColumnPalette(color) : undefined;
+	const defaultPalette = isDone
+		? COLUMN_PALETTES.mint
 		: OPEN_PALETTE[Math.abs(id - 1) % OPEN_PALETTE.length];
+	const palette = namedPalette ?? defaultPalette;
 	return {
-		kind: "default",
+		kind: namedPalette ? "legacy" : "default",
 		className: `border-transparent ${palette.className}`,
 		iconClassName: palette.iconClassName,
 	};

@@ -1,5 +1,5 @@
 import { clampChroma, formatCss, parse, random } from "culori";
-import { COLOR_LABELS, COLOR_PREVIEWS, type ColumnColor } from "./columnColors";
+import { getNamedColumnPalette } from "./columnColors";
 
 /** Border lightness — matches legacy shade-200 OKLCH band (~L 84–94% in index.css). */
 export const PASTEL_BORDER_L = 0.89;
@@ -57,16 +57,12 @@ export function columnColorPreviewStyle(color: string | null): {
 	if (isStoredOklchColor(color)) {
 		return { backgroundColor: color };
 	}
-	if (color in COLOR_PREVIEWS) {
-		return { backgroundColor: COLOR_PREVIEWS[color as ColumnColor] };
-	}
-	return { backgroundColor: color };
+	return { backgroundColor: getNamedColumnPalette(color)?.swatch ?? color };
 }
 
 /** Human-readable label for a known palette color, else a truncated raw value. */
 export function formatSelectedColorLabel(color: string): string {
-	if (color in COLOR_LABELS) {
-		return COLOR_LABELS[color as ColumnColor];
-	}
+	const palette = getNamedColumnPalette(color);
+	if (palette) return palette.label;
 	return color.length > 28 ? `${color.slice(0, 25)}...` : color;
 }

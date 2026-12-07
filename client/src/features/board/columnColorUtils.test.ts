@@ -72,9 +72,9 @@ describe("columnColorPreviewStyle", () => {
 		});
 	});
 
-	it("maps legacy palette names through COLOR_PREVIEWS", () => {
+	it("previews a saved color with its new palette", () => {
 		expect(columnColorPreviewStyle("powder-blue")).toEqual({
-			backgroundColor: "var(--color-powder-blue-200)",
+			backgroundColor: "var(--color-cat-lavender-700)",
 		});
 	});
 

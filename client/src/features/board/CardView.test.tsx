@@ -151,6 +151,17 @@ describe("CardBody", () => {
 		expect(screen.getByText("Keep the title visible")).toBeTruthy();
 	});
 
+	it("shows a multiline task description as plain card text", () => {
+		const description = "Confirm the scope.\nReview the draft.";
+		render(<CardBody card={card({ description })} />);
+
+		const preview = screen.getByText("Confirm the scope. Review the draft.");
+		expect(preview.tagName).toBe("P");
+		expect(preview.textContent).toBe(description);
+		expect(preview.classList.contains("font-mono")).toBe(false);
+		expect(preview.classList.contains("bg-neutral-100")).toBe(false);
+	});
+
 	it("keeps longer server keys readable without falling back to the numeric id", () => {
 		const key = "CAMEL-TRACKER-123456789";
 		render(<CardBody card={card({ key })} />);

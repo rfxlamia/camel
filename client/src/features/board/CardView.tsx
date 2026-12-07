@@ -100,13 +100,9 @@ export function CardBody({ card }: { card: Card }) {
 				)}
 			</div>
 			{card.description.trim() && (
-				<pre
-					className={`mt-1.5 line-clamp-3 overflow-hidden whitespace-pre-wrap break-words rounded-md border border-neutral-200 bg-neutral-100 px-2 py-1.5 font-mono text-[11px] leading-relaxed tracking-tight ${
-						done ? "text-neutral-600" : "text-neutral-700"
-					}`}
-				>
+				<p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-sm text-neutral-600">
 					{card.description}
-				</pre>
+				</p>
 			)}
 			{cover && (
 				<div className="relative mt-2 overflow-hidden rounded-sm border border-neutral-200 bg-neutral-100">

@@ -103,7 +103,7 @@ function ColumnView({
 		appearance.kind === "inline" ? appearance.style : undefined;
 	const StatusIcon = isDone ? Check : Circle;
 	const iconClassName =
-		appearance.kind === "default"
+		appearance.kind === "default" || appearance.kind === "legacy"
 			? appearance.iconClassName
 			: "text-neutral-700";
 

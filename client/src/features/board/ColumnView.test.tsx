@@ -231,7 +231,7 @@ describe("Kanban column appearance", () => {
 		vi.mocked(generateSwatchCandidates)
 			.mockReturnValueOnce(["powder-blue", ...SWATCHES.slice(1)])
 			.mockReturnValueOnce([...SWATCHES]);
-		const legacy = makeColumn({ title: "Legacy", color: "powder-blue" });
+		const legacy = makeColumn({ id: 3, title: "Legacy", color: "powder-blue" });
 		const custom = makeColumn({ id: 2, title: "Custom", color: SWATCHES[0] });
 		const { onUpdateColumn, rerenderColumns } = renderColumns([legacy, custom]);
 		const legacyColumn = screen
@@ -241,9 +241,7 @@ describe("Kanban column appearance", () => {
 			.getByRole("heading", { name: "Custom" })
 			.closest("section")!;
 
-		expect(
-			legacyColumn.classList.contains("bg-[var(--color-powder-blue-50)]"),
-		).toBe(true);
+		expect(legacyColumn.classList.contains("bg-cat-lavender-100")).toBe(true);
 		expect(customColumn.style.borderColor).toMatch(/^oklch\(/);
 		expect(customColumn.style.backgroundColor).toMatch(/^oklch\(/);
 
@@ -277,7 +275,7 @@ describe("Kanban column appearance", () => {
 		});
 
 		rerenderColumns([{ ...legacy, color: null }, custom]);
-		expect(legacyColumn.classList.contains("bg-cat-lavender-100")).toBe(true);
+		expect(legacyColumn.classList.contains("bg-cat-butter-100")).toBe(true);
 		expect(customColumn.style.backgroundColor).toMatch(/^oklch\(/);
 	});
 

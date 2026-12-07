@@ -1,19 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { COLUMN_STYLES } from "./columnColors";
 import { resolveColumnAppearance } from "./columnStyleResolver";
 
 const OKLCH_BORDER = "oklch(88% 0.09 47.3)";
 const OPEN_COLUMN = { id: 1, isDone: false, color: null };
 
 describe("resolveColumnAppearance", () => {
-	it("returns legacy Tailwind classes for named palette colors", () => {
-		const result = resolveColumnAppearance(
-			{ ...OPEN_COLUMN, color: "powder-blue" },
-			false,
-		);
+	it.each([
+		["powder-blue", "lavender"],
+		["pale-sky", "peach"],
+		["light-cyan", "sky"],
+		["frozen-water", "butter"],
+		["turquoise", "mint"],
+	])("renders saved %s with the %s board palette", (color, tint) => {
+		const result = resolveColumnAppearance({ ...OPEN_COLUMN, color }, false);
 		expect(result).toEqual({
 			kind: "legacy",
-			className: COLUMN_STYLES["powder-blue"],
+			className: `border-transparent bg-cat-${tint}-100`,
+			iconClassName: `text-cat-${tint}-700`,
 		});
 	});
 

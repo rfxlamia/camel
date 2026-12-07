@@ -1,7 +1,7 @@
 import { tagClass } from "../../shared/atomClasses";
 import LoadingCamel from "../../shared/LoadingCamel";
 import SuccessAnimation from "../../shared/SuccessAnimation";
-import { COLOR_LABELS, COLOR_PREVIEWS, COLUMN_STYLES } from "./columnColors";
+import { TEMPLATE_COLUMN_PALETTES } from "./columnColors";
 import type { TemplateColumn, WorkspaceTemplate } from "./templates";
 
 type TemplatePickerProps = {
@@ -12,15 +12,16 @@ type TemplatePickerProps = {
 };
 
 function ColumnPreview({ column }: { column: TemplateColumn }) {
+	const palette = TEMPLATE_COLUMN_PALETTES[column.color];
 	return (
 		<div
-			className={`rounded-md border px-2 py-1.5 ${COLUMN_STYLES[column.color]}`}
+			className={`rounded-md border border-transparent px-2 py-1.5 ${palette.className}`}
 		>
 			<div className="flex items-center gap-1.5">
 				<span
 					className="h-2.5 w-2.5 shrink-0 rounded-full border border-neutral-300/60"
-					style={{ backgroundColor: COLOR_PREVIEWS[column.color] }}
-					title={COLOR_LABELS[column.color]}
+					style={{ backgroundColor: palette.swatch }}
+					title={palette.label}
 					aria-hidden
 				/>
 				<span className="text-xs font-medium text-neutral-900">
