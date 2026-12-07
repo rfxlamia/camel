@@ -1,15 +1,20 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockUseWorkspace, mockUsePresence, mockUseToastState } = vi.hoisted(
-	() => ({
+const { mockUseWorkspace, mockUsePresence, mockUseToastState, mockUseBoard } =
+	vi.hoisted(() => ({
 		mockUseWorkspace: vi.fn(),
 		mockUsePresence: vi.fn(),
 		mockUseToastState: vi.fn(),
-	}),
-);
+		mockUseBoard: vi.fn(),
+	}));
+
+vi.mock("../features/board", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../features/board")>();
+	return { ...actual, useBoard: () => mockUseBoard() };
+});
 
 vi.mock("../shared/PresenceBar", () => ({
 	default: () => null,
@@ -83,6 +88,7 @@ describe("AppLayout My Work detail overlay", () => {
 	afterEach(cleanup);
 
 	beforeEach(() => {
+		mockUseBoard.mockReturnValue({ columns: null });
 		mockUseToastState.mockReturnValue(null);
 		mockUsePresence.mockReturnValue({ presence: [] });
 		mockUseWorkspace.mockReturnValue({
@@ -144,6 +150,41 @@ describe("AppLayout My Work detail overlay", () => {
 		expect(
 			screen.getByRole("heading", { name: "Board", level: 1 }),
 		).toBeTruthy();
+	});
+
+	it("shows live card counts in the Board header", () => {
+		mockUseBoard.mockReturnValue({
+			columns: [
+				{
+					cards: [
+						{ startedAt: null, doneAt: null },
+						{ startedAt: "2026-12-06T00:00:00Z", doneAt: null },
+						{
+							startedAt: "2026-12-05T00:00:00Z",
+							doneAt: "2026-12-06T00:00:00Z",
+						},
+					],
+				},
+			],
+		});
+		renderLayout("/board");
+		const stats = within(screen.getByRole("banner")).getByRole("group", {
+			name: "Board statistics",
+		});
+		expect(stats.textContent?.replace(/\s/g, "")).toContain(
+			"3cards1inprogress1done",
+		);
+	});
+
+	it.each([
+		null,
+		[],
+	])("omits the statistics when the Board data is %j", (columns) => {
+		mockUseBoard.mockReturnValue({ columns });
+		renderLayout("/board");
+		expect(
+			screen.queryByRole("group", { name: "Board statistics" }),
+		).toBeNull();
 	});
 
 	it("does not show Board identity on a similarly named route", () => {

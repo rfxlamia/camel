@@ -1,6 +1,7 @@
 import { ChevronRight, Menu, SquareKanban } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router";
+import { BoardHeaderStats, useBoard } from "../features/board";
 import { parseMyWorkDetailState } from "../features/my-work";
 import { NotificationsProvider } from "../features/notifications";
 import { AutoErrorListener } from "../shared/AutoErrorListener";
@@ -16,6 +17,11 @@ import Sidebar, { MobileNav, NAV_ITEMS, WorkspaceOverlays } from "./sidebar";
 import { useSidebarMode } from "./sidebar/useSidebarMode";
 
 const SIDEBAR_COLLAPSED_KEY = "camel.sidebar.collapsed";
+
+function AppBoardStats() {
+	const { columns } = useBoard();
+	return <BoardHeaderStats columns={columns} />;
+}
 
 function ToastHost() {
 	const toast = useToastState();
@@ -157,6 +163,7 @@ export default function AppLayout() {
 							)}
 						</div>
 
+						{onBoard && <AppBoardStats />}
 						<div className="flex items-center gap-3">
 							<FocusIndicator />
 							<PresenceBar users={presence} self={user} />
