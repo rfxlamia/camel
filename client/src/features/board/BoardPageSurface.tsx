@@ -130,7 +130,7 @@ export function BoardPageSurface({
 						)}
 						<DragOverlay>
 							{activeCard && (
-								<div className="rotate-2 cursor-grabbing rounded-md border border-primary-300 bg-white py-2.5 pr-3 pl-3.5 shadow-lg ring-1 ring-primary-600/10">
+								<div className="rotate-2 cursor-grabbing rounded-lg border border-neutral-200 bg-white py-2.5 pr-3 pl-3.5 shadow-md ring-1 ring-primary-600/10">
 									<CardBody card={activeCard} />
 								</div>
 							)}
