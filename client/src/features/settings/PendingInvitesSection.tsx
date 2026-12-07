@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ApiError, api } from "../../api";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
 import type { ToastType } from "../../shared/ToastContext";
 
 export interface PendingInviteRow {
@@ -42,15 +43,15 @@ export default function PendingInvitesSection({
 
 	return (
 		<div className="mt-4">
-			<p className="text-sm font-medium text-neutral-800">Pending invites</p>
-			<ul className="mt-2 divide-y divide-neutral-200 rounded-md border border-neutral-200">
+			<p className="text-sm font-semibold text-neutral-800">Pending invites</p>
+			<ul className="mt-2 divide-y divide-neutral-200 rounded-lg border border-neutral-200">
 				{invites.map((invite) => (
 					<li key={invite.id} className="flex items-center gap-3 px-3 py-2.5">
 						<div className="min-w-0 flex-1">
 							<div className="truncate text-sm font-medium text-neutral-900">
 								@{invite.username}
 							</div>
-							<div className="truncate text-xs text-neutral-500">
+							<div className="truncate text-xs text-neutral-600">
 								Invite not accepted yet
 							</div>
 						</div>
@@ -61,7 +62,7 @@ export default function PendingInvitesSection({
 							type="button"
 							onClick={() => void handleCancel(invite)}
 							disabled={cancellingId === invite.id}
-							className="shrink-0 rounded-full border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className={`shrink-0 ${buttonSecondaryClass}`}
 						>
 							{cancellingId === invite.id ? "Cancelling..." : "Cancel"}
 						</button>

@@ -65,12 +65,12 @@ export function WorkspaceLogoField() {
 
 	return (
 		<div>
-			<div className="text-sm font-medium text-neutral-700">Logo</div>
+			<div className="text-sm font-semibold text-neutral-700">Logo</div>
 			<div className="mt-2 flex items-start gap-4">
 				<img
 					src={settings.logoPath}
 					alt={`${settings.boardName} logo`}
-					className="h-16 w-16 shrink-0 rounded border border-neutral-200 bg-white object-contain"
+					className="h-16 w-16 shrink-0 rounded-md border border-neutral-200 bg-white object-contain"
 					onError={(e) => {
 						(e.currentTarget as HTMLImageElement).src = "/logo.png";
 					}}
@@ -92,7 +92,7 @@ export function WorkspaceLogoField() {
 							onChange={handleLogoSelect}
 						/>
 					</label>
-					<p className="mt-1 text-xs text-neutral-500">
+					<p className="mt-1 text-xs text-neutral-600">
 						PNG or JPG, max 10 MB. Cropped to 1:1 square.
 					</p>
 					{logoError && (
