@@ -16,7 +16,7 @@ export default function ViewSwitcher({
 }) {
 	return (
 		<div
-			className="inline-flex items-center gap-0.5 rounded-md border border-neutral-200 bg-neutral-100 p-0.5"
+			className="inline-flex items-center gap-1"
 			role="tablist"
 			aria-label="Board view"
 		>
@@ -29,10 +29,10 @@ export default function ViewSwitcher({
 						role="tab"
 						aria-selected={active}
 						onClick={() => onChange(mode)}
-						className={`inline-flex items-center gap-1.5 rounded px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+						className={`inline-flex min-h-9 items-center gap-1.5 rounded-t-sm border-b-[3px] px-2.5 pt-0.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary-600 ${
 							active
-								? "bg-white text-primary-700 shadow-sm"
-								: "text-neutral-600 hover:text-neutral-900"
+								? "border-ink text-ink"
+								: "border-transparent text-neutral-600 hover:text-ink"
 						}`}
 					>
 						<Icon size={14} aria-hidden />

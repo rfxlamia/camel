@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { Plus } from "lucide-react";
+import { useId, useMemo, useRef } from "react";
 import { wipStatus } from "../../shared/formatting";
 import type { Column } from "../../types";
 import type { BoardViewMode } from "./boardViewPrefs";
@@ -55,14 +56,112 @@ export function BoardHeaderStats({ columns }: { columns: Column[] | null }) {
 	);
 }
 
+function canAddToColumn(column: Column) {
+	const status = wipStatus(column.cards.length, column.wipLimit);
+	return status === "under" || status === "unlimited";
+}
+
+function NewTaskButton({
+	columns,
+	onNewTask,
+}: {
+	columns: Column[];
+	onNewTask: (columnId: number) => void;
+}) {
+	const ref = useRef<HTMLDialogElement>(null);
+	const titleId = useId();
+	const hasDestination = columns.some(canAddToColumn);
+
+	return (
+		<>
+			<button
+				type="button"
+				aria-haspopup="dialog"
+				disabled={!hasDestination}
+				title={hasDestination ? undefined : "No column can accept a new task"}
+				onClick={() => ref.current?.showModal()}
+				className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 text-sm font-semibold text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-600 disabled:shadow-none"
+			>
+				<Plus size={16} aria-hidden />
+				New task
+			</button>
+			<dialog
+				ref={ref}
+				aria-labelledby={titleId}
+				className="m-auto w-11/12 max-w-sm rounded-lg border border-neutral-200 bg-white p-4 text-ink shadow-lg backdrop:bg-neutral-900/40"
+			>
+				<h2 id={titleId} className="mb-3 text-base font-semibold">
+					New task
+				</h2>
+				<form
+					onSubmit={(event) => {
+						event.preventDefault();
+						const selectedId = Number(
+							new FormData(event.currentTarget).get("column"),
+						);
+						const column = columns.find((entry) => entry.id === selectedId);
+						if (!column || !canAddToColumn(column)) return;
+						ref.current?.close();
+						onNewTask(column.id);
+					}}
+				>
+					<label className="block text-sm font-medium">
+						Column
+						<select
+							name="column"
+							required
+							defaultValue=""
+							className="mt-1 block w-full rounded-md border border-neutral-500 bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						>
+							<option value="" disabled>
+								Select a column
+							</option>
+							{columns.map((column) => {
+								const unavailable = !canAddToColumn(column);
+								return (
+									<option
+										key={column.id}
+										value={column.id}
+										disabled={unavailable}
+									>
+										{column.title}
+										{unavailable ? " · WIP limit reached" : ""}
+									</option>
+								);
+							})}
+						</select>
+					</label>
+					<div className="mt-4 flex justify-end gap-2">
+						<button
+							type="button"
+							className="rounded-full px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							onClick={() => ref.current?.close()}
+						>
+							Cancel
+						</button>
+						<button
+							type="submit"
+							className="rounded-full bg-ink px-3 py-2 text-sm font-semibold text-white hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						>
+							Continue
+						</button>
+					</div>
+				</form>
+			</dialog>
+		</>
+	);
+}
+
 export function BoardToolbar({
 	columns,
 	boardViewMode,
 	setBoardViewMode,
+	onNewTask,
 }: {
 	columns: Column[];
 	boardViewMode: BoardViewMode;
 	setBoardViewMode: (mode: BoardViewMode) => void;
+	onNewTask?: (columnId: number) => void;
 }) {
 	const hasColumns = columns.length > 0;
 	const over = columns.filter(
@@ -91,6 +190,7 @@ export function BoardToolbar({
 							Flow healthy
 						</span>
 					))}
+				{onNewTask && <NewTaskButton columns={columns} onNewTask={onNewTask} />}
 			</div>
 		</div>
 	);

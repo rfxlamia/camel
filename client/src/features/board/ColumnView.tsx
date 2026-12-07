@@ -17,6 +17,7 @@ interface Props {
 	column: Column;
 	onOpenCard: (card: Card) => void;
 	onAddCard: (payload: BoardCreatePayload) => Promise<void>;
+	onOpenRequested?: () => void;
 	onUpdateColumn: (
 		id: number,
 		patch: {
@@ -76,6 +77,7 @@ function ColumnView({
 	column,
 	onOpenCard,
 	onAddCard,
+	onOpenRequested,
 	onUpdateColumn,
 	onDeleteColumn,
 }: Props) {
@@ -189,6 +191,7 @@ function ColumnView({
 				<AddCard
 					column={column}
 					onAddCard={onAddCard}
+					onOpenRequested={onOpenRequested}
 					headerActions={{
 						triggerSlot: addCardTriggerSlot,
 						menuRef: columnMenuRef,
