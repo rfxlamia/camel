@@ -12,7 +12,7 @@ const STATUS_SURFACE =
 const SHEET_FOOTER =
 	"flex shrink-0 items-stretch gap-2 border-neutral-200 border-t bg-white px-4 py-3 md:px-5";
 const SOURCE_BUTTON =
-	"inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md bg-primary-600 px-3 font-medium text-sm text-white shadow-sm transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-wait disabled:bg-primary-300 motion-reduce:transition-none";
+	"inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 bg-ink px-3 text-sm text-white hover:bg-neutral-900 font-semibold rounded-full shadow-sm transition-[background-color,box-shadow,translate] hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-wait";
 
 type DetailMessageStatus = "loading" | "unavailable" | "error";
 
@@ -61,7 +61,7 @@ function DetailRetryButton({ onRetry }: { onRetry: () => void }) {
 		<button
 			type="button"
 			onClick={onRetry}
-			className="mt-4 inline-flex h-9 items-center rounded-md border border-neutral-300 bg-white px-3 font-medium text-primary-700 text-sm shadow-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 motion-reduce:transition-none"
+			className="mt-4 inline-flex h-9 items-center rounded-full border border-neutral-300 bg-white px-3 font-medium text-primary-700 text-sm shadow-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 motion-reduce:transition-none"
 		>
 			Try again
 		</button>

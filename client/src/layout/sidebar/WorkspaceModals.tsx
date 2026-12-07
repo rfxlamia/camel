@@ -60,7 +60,7 @@ function BlockingInviteModal({ invite }: { invite: WorkspaceInvite }) {
 						type="button"
 						disabled={busy}
 						onClick={() => void run(() => acceptWorkspaceInvite(invite))}
-						className="flex-1 rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+						className="flex-1 bg-ink px-3 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 					>
 						Accept
 					</button>
@@ -68,7 +68,7 @@ function BlockingInviteModal({ invite }: { invite: WorkspaceInvite }) {
 						type="button"
 						disabled={busy}
 						onClick={() => void run(() => declineWorkspaceInvite(invite))}
-						className="flex-1 rounded-md border border-neutral-300 bg-neutral-100 px-3 py-2 text-sm font-medium text-primary-700 hover:bg-neutral-200"
+						className="flex-1 rounded-full border border-neutral-300 bg-neutral-100 px-3 py-2 text-sm font-medium text-primary-700 hover:bg-neutral-200"
 					>
 						Decline
 					</button>
@@ -76,7 +76,7 @@ function BlockingInviteModal({ invite }: { invite: WorkspaceInvite }) {
 						type="button"
 						disabled={busy}
 						onClick={() => remindInviteLater(invite)}
-						className="flex-1 rounded-md px-3 py-2 text-sm font-medium text-primary-600 hover:bg-primary-100"
+						className="flex-1 rounded-full px-3 py-2 text-sm font-medium text-primary-600 hover:bg-primary-100"
 					>
 						Remind me later
 					</button>
@@ -129,7 +129,7 @@ function WorkspacePickerModal() {
 					<button
 						type="button"
 						onClick={openCreateWorkspace}
-						className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-primary-600 hover:bg-primary-100"
+						className="flex w-full items-center justify-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-primary-600 hover:bg-primary-100"
 					>
 						<Plus size={16} aria-hidden />
 						Create workspace
@@ -201,14 +201,14 @@ function CreateWorkspaceModal() {
 					<button
 						type="button"
 						onClick={closeCreateWorkspace}
-						className="rounded-md border border-neutral-300 bg-neutral-100 px-3 py-2 text-sm font-medium text-primary-700 hover:bg-neutral-200"
+						className="rounded-full border border-neutral-300 bg-neutral-100 px-3 py-2 text-sm font-medium text-primary-700 hover:bg-neutral-200"
 					>
 						Cancel
 					</button>
 					<button
 						type="submit"
 						disabled={busy || !name.trim()}
-						className="rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+						className="bg-ink px-3 py-2 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 					>
 						Create
 					</button>

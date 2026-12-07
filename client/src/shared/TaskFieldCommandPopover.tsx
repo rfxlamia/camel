@@ -7,6 +7,7 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { linkClass } from "./atomClasses";
 import {
 	computePopoverPosition,
 	POPOVER_WIDTH,
@@ -167,7 +168,7 @@ export function TaskFieldCommandPopover({
 					<button
 						type="button"
 						onClick={onRetry}
-						className="mt-1 text-primary-600 text-sm hover:underline"
+						className={`mt-1 text-sm ${linkClass}`}
 					>
 						Retry
 					</button>

@@ -1,5 +1,6 @@
 import type React from "react";
 import { useEffect, useRef } from "react";
+import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 
 export type Mode = "kanban" | "agent";
 
@@ -8,11 +9,10 @@ export function navLinkClass({ isActive }: { isActive: boolean }): string {
 		"flex items-center gap-3 rounded-md px-2.5 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
 	return isActive
 		? `${base} bg-primary-100 font-medium text-primary-800`
-		: `${base} text-neutral-700 hover:bg-neutral-200 hover:text-neutral-900`;
+		: `${base} text-neutral-700 hover:bg-neutral-900/5 hover:text-neutral-900`;
 }
 
-export const inputClass =
-	"mt-1 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-500 hover:border-neutral-400 focus:border-primary-600 focus:shadow-[0_0_0_3px_oklch(55%_0.076_250_/_0.15)] focus:outline-none";
+export const inputClass = `mt-1 w-full px-3 py-2 text-sm ${inputBaseClass} ${inputOkClass}`;
 
 /* ------------------------------------------------------------------ */
 /*  Shared popover shell (SignOutPopover pattern)                      */

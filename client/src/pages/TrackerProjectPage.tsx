@@ -12,9 +12,12 @@ import TrackerPhaseSection from "../components/tracker/TrackerPhaseSection";
 import TrackerProjectHeader from "../components/tracker/TrackerProjectHeader";
 import { useBoard } from "../features/board";
 import { useShowToast } from "../shared/ToastContext";
-import { useWorkspace } from "../shared/WorkspaceContext";
 import { sortStatusesByPosition } from "../shared/trackerUtils";
-import { updateWorkItemStatus, reorderWorkItem } from "../shared/workItemMutations";
+import { useWorkspace } from "../shared/WorkspaceContext";
+import {
+	reorderWorkItem,
+	updateWorkItemStatus,
+} from "../shared/workItemMutations";
 import type {
 	TrackerPhase,
 	TrackerProject,
@@ -622,7 +625,7 @@ export default function TrackerProjectPage() {
 								type="button"
 								aria-label="Create first phase"
 								onClick={openPhaseCreate}
-								className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-primary-600 px-3 font-medium text-sm text-white transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className="mt-4 inline-flex h-8 items-center gap-1.5 bg-ink px-3 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							>
 								<Plus size={15} aria-hidden />
 								Create phase
@@ -709,7 +712,7 @@ export default function TrackerProjectPage() {
 								type="button"
 								aria-label="Add phase"
 								onClick={openPhaseCreate}
-								className="inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-3 text-neutral-700 text-sm transition hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								className="inline-flex h-8 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 text-neutral-700 text-sm transition hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							>
 								<Plus size={15} aria-hidden />
 								Add phase

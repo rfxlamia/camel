@@ -291,7 +291,7 @@ export default function ManageMembersSection({
 				<button
 					type="button"
 					onClick={() => void loadMembers()}
-					className="mt-2 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
+					className="mt-2 rounded-full border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
 				>
 					Retry
 				</button>

@@ -2,203 +2,319 @@
 
 ## Brand Persona
 - **Character:** All-in-one workspace — docs, tasks, and kanban board in one place, for small-to-midsize teams (tech & non-tech)
-- **Personality:** Calm, Organized, Flexible, Trustworthy
-- **Tone of Voice:** Neutral-friendly — clear, warm, plain language, sparing exclamation
-- **Emotional Goal:** User should feel that all their work (docs, tasks, board) lives in one place — no need for other apps — while staying in control and calm even as scope grows
+- **Personality:** Calm, Organized, Flexible, Trustworthy, **Playful**
+- **Tone of Voice:** Neutral-friendly — clear, warm, plain language. Casual-lite only in empty, success, and celebration moments.
+- **Emotional Goal:** All work (docs, tasks, board) lives in one place — no other apps needed — and the user stays in control and calm as scope grows. Work should feel light.
 
-> **Refine history:** Pivoted from "kanban + GitHub issue, micro-team" to "unified workspace" after the first 1,000 beta users signaled demand for broader Notion+Trello-style scope. Color, radius, font, and type scale are unchanged — trust/calm wins on structure (Conflict Resolution §2: a workspace tool handling team data keeps its structure grounded); the pivot's flexibility is expressed through copy and product scope, not visual identity. Note: docs/pages are not yet shipped — this brief's copy targets the workspace direction; ship code copy should stay feature-accurate until that surface exists (see `client/src/pages/LandingPage.tsx` etc. — positioning broadened to "small and growing teams", feature claims unchanged).
+> **Refine history:**
+> 1. Pivoted from "kanban + GitHub issue, micro-team" to "unified workspace" after the first 1,000 beta users signaled demand for broader Notion+Trello-style scope (copy only; visuals unchanged).
+> 2. **2026-12-06 — Playful refine.** Added *Playful* to the persona, using a playful pastel kanban dashboard (user-supplied screenshots) as the visual reference. Visual references changed from Notion/Linear to that reference style. Changed color, shape/depth, typography, and copy. **Conflict resolution:** Playful wins on *surface* (chroma, radius, depth, category color, illustration). Calm/Trust wins on *structure* (near-black ink CTA, neutral body text, plain error copy). Tiebreaker = emotional goal "in control and calm". Do not import the reference's product language (sprint, pts, capacity); copy must stay feature-accurate.
 
 ## Design Tokens
-- **Font:** Work Sans
-- **Border radius:** 6px (base)
-- **Modular scale:** 1.25 (Major Third)
-- **Chroma:** 0.08 (muted, calm)
-- **Visual references:** Notion, Linear
+- **Font:** Plus Jakarta Sans (400 / 500 / 600 / 700 / 800). Replaces Work Sans. Geometric-friendly instead of the full Rounded Sans the semantic map lists for Playful, because Calm/Trust governs structure.
+- **Base radius:** 12px. Scale: `sm` 8px (chips inside cards) · `md` 12px (inputs, base) · `lg` 18px (cards) · `xl` 24px (panels, hero) · `pill` 9999px (buttons, tags)
+- **Modular scale:** 1.25 (Major Third), unchanged
+- **Primary chroma:** 0.18 (Playful band 0.16–0.26, low end for Calm)
+- **Visual references:** a playful pastel kanban dashboard (board, timeline, team, inbox screenshots supplied by the user)
+
+### Surfaces
+Code: `client/src/index.css` — `@theme` tokens + `@utility bg-canvas` / `bg-hero`. Primary CTA fill is `bg-ink` (= neutral-950).
+
+| Token | Value | Rule |
+|---|---|---|
+| `canvas` (`bg-canvas`) | `linear-gradient(135deg, oklch(95% 0.03 50) 0%, oklch(94% 0.03 300) 100%)` | App frame only: visible behind the desktop sidebar (transparent, no dividers) and as a 12px border around the content panel. Pages never sit directly on it. Text on it must be neutral-600 or darker (≥4.60:1 across the whole gradient); sidebar hover/track fills use `neutral-900/5`. |
+| `surface` | `#fff` (opaque) | Cards, panels, inputs, popovers. Text-bearing surfaces are always opaque; no glass/alpha behind text. The content panel (header + page) is `bg-white`, `radius-xl`, `shadow-md`, inset `my-3 mr-3` on md+; full-bleed white below md. |
+| `hero` (`bg-hero`) | `linear-gradient(135deg, primary-600 0%, primary-700 100%)` | One highlight card per view (stat/progress). White text ≥5.19:1. |
+
+### Shadows (tinted with ink hue 285)
+| Token | Value | Use |
+|---|---|---|
+| `shadow-sm` | `0 1px 2px oklch(22% 0.025 285 / 0.06), 0 1px 3px oklch(22% 0.025 285 / 0.08)` | buttons, small chips |
+| `shadow-md` | `0 2px 4px oklch(22% 0.025 285 / 0.05), 0 8px 20px oklch(22% 0.025 285 / 0.08)` | cards, button hover, search bar |
+| `shadow-lg` | `0 4px 8px oklch(22% 0.025 285 / 0.06), 0 20px 40px oklch(22% 0.025 285 / 0.12)` | panels, popovers, modals |
+| `shadow-glow` | `0 12px 32px oklch(55% 0.171 290 / 0.35)` | hero card only |
+| `ring` (focus) | `0 0 0 2px #fff, 0 0 0 4px primary-600` | every focusable atom |
 
 ---
 
 ## Color System (OKLCH)
 
-### Primary (Navy/Blue, H=250°, C=0.08)
-| Shade | OKLCH | Hex | Contrast vs White |
-|---|---|---|---|
-| 100 | `oklch(97.0% 0.020 250)` | `#ebf7ff` | bg tint |
-| 200 | `oklch(92.0% 0.036 250)` | `#d3e7fc` | bg tint |
-| 300 | `oklch(84.0% 0.052 250)` | `#b2ceec` | border |
-| 400 | `oklch(74.0% 0.068 250)` | `#8aafd5` | icon |
-| 500 | `oklch(64.0% 0.080 250)` | `#6690bb` | large text |
-| **600** | `oklch(55.0% 0.076 250)` | `#4e759d` | 4.83:1 ✅ AA |
-| **700** | `oklch(46.0% 0.068 250)` | `#3a5b7d` | 7.10:1 ✅ AAA |
-| **800** | `oklch(37.0% 0.056 250)` | `#28425c` | 10.40:1 ✅ AAA |
-| **900** | `oklch(28.0% 0.044 250)` | `#172a3e` | 14.56:1 ✅ AAA |
+### Primary — Violet (H=290°, C=0.18)
+Brand color for links, focus rings, selection, and the hero card. **Not** the main CTA fill; that is `ink`.
 
-### Accent (Warm Orange, H=40°, C=0.08)
-| Shade | OKLCH | Hex | Contrast vs White |
-|---|---|---|---|
-| 100 | `oklch(97.0% 0.020 40)` | `#fff1eb` | bg tint |
-| 200 | `oklch(92.0% 0.036 40)` | `#fbddd3` | bg tint |
-| 300 | `oklch(84.0% 0.052 40)` | `#eac0b1` | border |
-| 400 | `oklch(74.0% 0.068 40)` | `#d19d8b` | icon |
-| 500 | `oklch(64.0% 0.080 40)` | `#b67c67` | large text |
-| **600** | `oklch(55.0% 0.076 40)` | `#98624f` | 5.01:1 ✅ AA |
-| **700** | `oklch(46.0% 0.068 40)` | `#794b3b` | 7.33:1 ✅ AAA |
-| **800** | `oklch(37.0% 0.056 40)` | `#593529` | 10.67:1 ✅ AAA |
-| **900** | `oklch(28.0% 0.044 40)` | `#3b2118` | 14.80:1 ✅ AAA |
+| Token | OKLCH | Hex | vs White | vs Ink | Use |
+|---|---|---|---|---|---|
+| primary-100 | `oklch(97.0% 0.015 290)` | `#f5f4ff` | 1.09:1 | 15.89:1 | selection bg, ghost hover |
+| primary-200 | `oklch(92.0% 0.041 290)` | `#e3e1ff` | 1.28:1 | 13.61:1 | subtle tint |
+| primary-300 | `oklch(84.0% 0.077 290)` | `#c9c3fa` | 1.66:1 | 10.46:1 | decor |
+| primary-400 | `oklch(74.0% 0.143 290)` | `#aa9afe` | 2.40:1 | 7.24:1 | decor |
+| primary-500 | `oklch(64.0% 0.180 290)` | `#8d73f0` | 3.58:1 | 4.85:1 | large text / decor only |
+| primary-600 | `oklch(55.0% 0.171 290)` | `#7359cc` | 5.19:1 | 3.35:1 | link, focus ring, hero light stop |
+| primary-700 | `oklch(46.0% 0.153 290)` | `#5a42a6` | 7.59:1 | 2.29:1 | link hover, ghost text, hero dark stop |
+| primary-800 | `oklch(37.0% 0.126 290)` | `#412e7c` | 10.96:1 | 1.58:1 |  |
+| primary-900 | `oklch(28.0% 0.099 290)` | `#2a1c55` | 15.06:1 | 1.15:1 |  |
 
-### Neutrals (H=250°, C=0.01 — hint of brand blue)
-| Shade | OKLCH | Hex | Use |
-|---|---|---|---|
-| 100 | `oklch(97.0% 0.003 250)` | `#f4f5f7` | surface |
-| 200 | `oklch(92.0% 0.005 250)` | `#e2e5e7` | border, disabled bg |
-| 300 | `oklch(84.0% 0.007 250)` | `#c7cbcf` | border |
-| 400 | `oklch(74.0% 0.009 250)` | `#a7abb0` | disabled text |
-| 500 | `oklch(64.0% 0.010 250)` | `#888d92` | placeholder |
-| **600** | `oklch(55.0% 0.009 250)` | `#6d7277` | 4.85:1 ✅ AA |
-| **700** | `oklch(46.0% 0.009 250)` | `#55585d` | 7.12:1 ✅ AAA |
-| **800** | `oklch(37.0% 0.007 250)` | `#3d4043` | 10.42:1 ✅ AAA |
-| **900** | `oklch(28.0% 0.006 250)` | `#27292c` | 14.59:1 ✅ AAA |
+### Accent — Peach (H=40°, C=0.14)
+| Token | OKLCH | Hex | vs White | vs Ink | Use |
+|---|---|---|---|---|---|
+| accent-100 | `oklch(97.0% 0.015 40)` | `#fff2ee` | 1.10:1 | 15.87:1 | warm tint |
+| accent-200 | `oklch(92.0% 0.033 40)` | `#f9ded4` | 1.28:1 | 13.59:1 |  |
+| accent-300 | `oklch(84.0% 0.091 40)` | `#ffb79e` | 1.68:1 | 10.33:1 |  |
+| accent-400 | `oklch(74.0% 0.119 40)` | `#ea9070` | 2.41:1 | 7.22:1 |  |
+| accent-500 | `oklch(64.0% 0.140 40)` | `#d26b46` | 3.56:1 | 4.88:1 | decor, project dot |
+| accent-600 | `oklch(55.0% 0.133 40)` | `#b0522f` | 5.14:1 | 3.38:1 | warm solid (white text) |
+| accent-700 | `oklch(46.0% 0.119 40)` | `#8d3c1d` | 7.52:1 | 2.31:1 | text on accent-100 |
+| accent-800 | `oklch(37.0% 0.098 40)` | `#692911` | 10.87:1 | 1.60:1 |  |
+| accent-900 | `oklch(28.0% 0.077 40)` | `#471806` | 14.98:1 | 1.16:1 |  |
+
+### Neutrals — Lavender-grey (H=285°) · 950 = ink
+| Token | OKLCH | Hex | vs White | vs Ink | Use |
+|---|---|---|---|---|---|
+| neutral-50 | `oklch(98.5% 0.004 285)` | `#fafafd` | 1.04:1 | 16.63:1 | state-grid / subtle surface |
+| neutral-100 | `oklch(97.0% 0.004 285)` | `#f5f5f8` | 1.09:1 | 15.92:1 | surface, disabled bg |
+| neutral-200 | `oklch(92.0% 0.006 285)` | `#e4e4e8` | 1.27:1 | 13.70:1 | divider, card border |
+| neutral-300 | `oklch(84.0% 0.009 285)` | `#cacad0` | 1.64:1 | 10.62:1 | decorative divider |
+| neutral-400 | `oklch(74.0% 0.012 285)` | `#aaaab2` | 2.31:1 | 7.52:1 | decor only |
+| neutral-500 | `oklch(64.0% 0.014 285)` | `#8b8b95` | 3.37:1 | 5.15:1 | input border, disabled text |
+| neutral-600 | `oklch(52.0% 0.013 285)` | `#686870` | 5.52:1 | 3.15:1 | secondary text, placeholder (adjusted L 0.55→0.52) |
+| neutral-700 | `oklch(46.0% 0.012 285)` | `#57575f` | 7.14:1 | 2.43:1 | labels, sidebar text on canvas |
+| neutral-800 | `oklch(37.0% 0.010 285)` | `#3f3f45` | 10.45:1 | 1.66:1 |  |
+| neutral-900 | `oklch(28.0% 0.008 285)` | `#28282d` | 14.61:1 | 1.19:1 | Primary CTA hover |
+| neutral-950 | `oklch(22.0% 0.025 285)` | `#191926` | 17.37:1 | 1.00:1 | **ink** — Primary CTA, headings, body |
 
 ### Semantic Colors
-| Role | BG Tint | Solid | Text | Text-on-BG | White-on-Solid |
+Token convention: `100` = bg tint, `500` = solid, `900` = text-on-tint.
+
+| Role | 100 (tint) | 500 (solid) | 900 (text) | White on 500 | 900 on 100 |
 |---|---|---|---|---|---|
-| **Success** | `oklch(95% 0.025 145)` `#e5f3e4` | `oklch(55% 0.100 145)` `#49814c` | `oklch(35% 0.085 145)` `#18461c` | 9.52:1 ✅ AAA | 4.65:1 ✅ AA |
-| **Warning** | `oklch(95% 0.025 85)` `#f6eedc` | `oklch(55% 0.100 85)` `#8c6c1f` | `oklch(35% 0.085 85)` `#4f3600` | 9.81:1 ✅ AAA | 4.89:1 ✅ AA |
-| **Error** | `oklch(95% 0.025 25)` `#ffe8e6` | `oklch(55% 0.100 25)` `#a45953` | `oklch(35% 0.085 25)` `#5f2623` | 10.08:1 ✅ AAA | 5.09:1 ✅ AA |
-| **Info** | `oklch(95% 0.020 245)` `#e4f0fb` | `oklch(55% 0.080 245)` `#47769d` | `oklch(35% 0.068 245)` `#173e5b` | 9.74:1 ✅ AAA | 4.81:1 ✅ AA |
+| success | `oklch(95.0% 0.040 150)` | `oklch(55.0% 0.140 150)` | `oklch(38.0% 0.100 150)` | 4.55:1 | 8.39:1 |
+| warning | `oklch(95.0% 0.040 80)` | `oklch(55.0% 0.110 80)` | `oklch(38.0% 0.070 80)` | 4.92:1 | 8.71:1 |
+| error | `oklch(95.0% 0.020 25)` | `oklch(55.0% 0.140 25)` | `oklch(38.0% 0.100 25)` | 5.20:1 | 9.02:1 |
+| info | `oklch(95.0% 0.020 245)` | `oklch(55.0% 0.130 245)` | `oklch(38.0% 0.090 245)` | 4.81:1 | 8.62:1 |
+
+### Category Pastels (labels, columns, project colors)
+Token names: `cat-{name}-{stop}` (e.g. `bg-cat-sky-200 text-cat-sky-700`). The `cat-` prefix avoids collision with Tailwind's built-in `sky` and `rose` palettes.
+
+Dot rule: a `-500` dot may sit only on white or canvas (≥3:1). On a tinted surface (`-100`/`-200`), use the `-700` color for icons and dots instead (the 500 dot drops to ~2.2–2.7:1 there).
+
+| Category | 100 (column surface) | 200 (tag bg) | 500 (dot) | 700 (tag text / icon on tint) | 700 on 200 | 700 on 100 | 500 vs white |
+|---|---|---|---|---|---|---|---|
+| lavender | `oklch(95.0% 0.025 290)` | `oklch(90.0% 0.050 290)` | `oklch(68.0% 0.150 290)` | `oklch(45.0% 0.120 290)` | 5.72:1 | 6.70:1 | 3.02:1 |
+| sky | `oklch(95.0% 0.025 240)` | `oklch(90.0% 0.050 240)` | `oklch(66.0% 0.150 240)` | `oklch(45.0% 0.100 240)` | 5.49:1 | 6.37:1 | 3.06:1 |
+| butter | `oklch(95.0% 0.035 90)` | `oklch(90.0% 0.060 90)` | `oklch(67.0% 0.130 90)` | `oklch(45.0% 0.090 90)` | 5.54:1 | 6.46:1 | 3.01:1 |
+| mint | `oklch(95.0% 0.035 165)` | `oklch(90.0% 0.060 165)` | `oklch(65.0% 0.130 165)` | `oklch(45.0% 0.090 165)` | 5.39:1 | 6.21:1 | 3.04:1 |
+| peach | `oklch(95.0% 0.025 40)` | `oklch(90.0% 0.050 40)` | `oklch(68.0% 0.150 40)` | `oklch(45.0% 0.120 40)` | 5.74:1 | 6.74:1 | 3.05:1 |
+| rose | `oklch(95.0% 0.025 355)` | `oklch(90.0% 0.050 355)` | `oklch(68.0% 0.150 355)` | `oklch(45.0% 0.120 355)` | 5.79:1 | 6.81:1 | 3.11:1 |
+
+### Validated Pairs (authority for legal combinations)
+Non-text pairs (focus ring, borders, dots, disabled) need ≥3:1. Text pairs need ≥4.5:1. Any combination not listed here must be computed before use.
+
+| Pair | Ratio | Result |
+|---|---|---|
+| White on ink (Primary CTA) | 17.37:1 | ✅ AAA |
+| White on neutral-900 (CTA hover) | 14.61:1 | ✅ AAA |
+| Ink on white (body) | 17.37:1 | ✅ AAA |
+| Ink on canvas peach end | 14.88:1 | ✅ AAA |
+| Ink on canvas violet end | 14.47:1 | ✅ AAA |
+| neutral-600 on white (secondary text, placeholder) | 5.52:1 | ✅ AA |
+| neutral-600 on neutral-100 | 5.06:1 | ✅ AA |
+| neutral-600 on canvas violet end | 4.60:1 | ✅ AA |
+| neutral-700 on canvas | 5.95:1 | ✅ AA |
+| primary-600 on white (link) | 5.19:1 | ✅ AA |
+| primary-700 on white (link hover, ghost) | 7.59:1 | ✅ AAA |
+| primary-700 on primary-100 (ghost hover, selection) | 6.94:1 | ✅ AA |
+| White on primary-600 (hero light stop) | 5.19:1 | ✅ AA |
+| White on primary-700 (hero dark stop) | 7.59:1 | ✅ AAA |
+| Focus ring primary-600 vs white | 5.19:1 | ✅ AA |
+| Focus ring primary-600 vs canvas violet | 4.32:1 | ✅ UI/large (≥3) |
+| Focus ring primary-600 vs canvas peach | 4.44:1 | ✅ UI/large (≥3) |
+| Input border neutral-500 vs white | 3.37:1 | ✅ UI/large (≥3) |
+| Disabled neutral-500 on neutral-100 | 3.09:1 | ✅ UI/large (≥3) |
+| White on accent-600 (warm solid) | 5.14:1 | ✅ AA |
+| accent-700 on accent-100 | 6.86:1 | ✅ AA |
+| White on success-500 | 4.55:1 | ✅ AA |
+| success-900 on success-100 | 8.39:1 | ✅ AAA |
+| success-500 on white (helper text) | 4.55:1 | ✅ AA |
+| White on warning-500 | 4.92:1 | ✅ AA |
+| warning-900 on warning-100 | 8.71:1 | ✅ AAA |
+| warning-500 on white (helper text) | 4.92:1 | ✅ AA |
+| White on error-500 | 5.20:1 | ✅ AA |
+| error-900 on error-100 | 9.02:1 | ✅ AAA |
+| error-500 on white (helper text) | 5.20:1 | ✅ AA |
+| White on info-500 | 4.81:1 | ✅ AA |
+| info-900 on info-100 | 8.62:1 | ✅ AAA |
+| info-500 on white (helper text) | 4.81:1 | ✅ AA |
+| lavender-700 on lavender-200 (tag) | 5.72:1 | ✅ AA |
+| lavender-700 on lavender-100 (column header) | 6.70:1 | ✅ AA |
+| lavender-500 dot vs white (UI) | 3.02:1 | ✅ UI/large (≥3) |
+| sky-700 on sky-200 (tag) | 5.49:1 | ✅ AA |
+| sky-700 on sky-100 (column header) | 6.37:1 | ✅ AA |
+| sky-500 dot vs white (UI) | 3.06:1 | ✅ UI/large (≥3) |
+| butter-700 on butter-200 (tag) | 5.54:1 | ✅ AA |
+| butter-700 on butter-100 (column header) | 6.46:1 | ✅ AA |
+| butter-500 dot vs white (UI) | 3.01:1 | ✅ UI/large (≥3) |
+| mint-700 on mint-200 (tag) | 5.39:1 | ✅ AA |
+| mint-700 on mint-100 (column header) | 6.21:1 | ✅ AA |
+| mint-500 dot vs white (UI) | 3.04:1 | ✅ UI/large (≥3) |
+| peach-700 on peach-200 (tag) | 5.74:1 | ✅ AA |
+| peach-700 on peach-100 (column header) | 6.74:1 | ✅ AA |
+| peach-500 dot vs white (UI) | 3.05:1 | ✅ UI/large (≥3) |
+| rose-700 on rose-200 (tag) | 5.79:1 | ✅ AA |
+| rose-700 on rose-100 (column header) | 6.81:1 | ✅ AA |
+| rose-500 dot vs white (UI) | 3.11:1 | ✅ UI/large (≥3) |
 
 ---
 
 ## Typography Scale
 
-**Font:** Work Sans | **Base:** 16px | **Ratio:** 1.25 (Major Third)
+**Font:** Plus Jakarta Sans | **Base:** 16px | **Ratio:** 1.25 (Major Third)
 
-| Name | Size | Line-height | Use |
-|---|---|---|---|
-| xs | 10px | 1.5 | helper text, meta |
-| sm | 13px | 1.5 | labels, captions |
-| **base** | 16px | 1.5 | body text |
-| md | 20px | 1.3 | subheadings |
-| lg | 25px | 1.3 | section headings |
-| xl | 31px | 1.2 | page headings |
-| 2xl | 39px | 1.2 | hero text |
-| 3xl | 49px | 1.2 | display |
+| Name | Size | Line-height | Weight | Use |
+|---|---|---|---|---|
+| xs | 10px | 1.5 | 700, uppercase, +0.08em | section labels ("PROJECTS") |
+| sm | 13px | 1.5 | 500 | meta, captions, labels |
+| **base** | 16px | 1.5 | 400 | body text |
+| md | 20px | 1.3 | 600 | card titles, subheadings |
+| lg | 25px | 1.3 | 700 | section headings, column titles |
+| xl | 31px | 1.2 | 700 | page headings |
+| 2xl | 39px | 1.2 | 800, −0.02em | page title / hero |
+| 3xl | 49px | 1.2 | 800, −0.03em | big stat numbers |
 
 ---
 
 ## Atoms
 
-### Button — Primary
+### Button — Primary (ink)
+Radius: pill. Font 600 14px. Padding 11px 18px.
+
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
-| Default | `oklch(55.0% 0.076 250)` — primary-600 | white | none | `0 1px 2px rgba(0,0,0,0.1)` | pointer | — |
-| Hover | `oklch(46.0% 0.068 250)` — primary-700 | white | none | `0 2px 4px rgba(0,0,0,0.15)` | pointer | — |
-| Focus | `oklch(55.0% 0.076 250)` — primary-600 | white | none | `0 1px 2px rgba(0,0,0,0.1)` | pointer | `2px solid primary-600, offset 2px` |
-| Disabled | `oklch(92.0% 0.005 250)` — neutral-200 | `oklch(74.0% 0.009 250)` — neutral-400 | none | none | not-allowed | — |
-| Error | `oklch(55.0% 0.100 25)` — error-500 | white | none | `0 1px 2px rgba(0,0,0,0.1)` | pointer | — |
+| Default | `oklch(22.0% 0.025 285)` — ink | white | none | shadow-sm | pointer | — |
+| Hover | `oklch(28.0% 0.008 285)` — neutral-900, translateY(−1px) | white | none | shadow-md | pointer | — |
+| Focus | ink | white | none | shadow-sm | pointer | ring (2px white + 2px primary-600) |
+| Disabled | `oklch(97.0% 0.004 285)` — neutral-100 | `oklch(64.0% 0.014 285)` — neutral-500 | none | none | not-allowed | — |
+| Error (destructive) | `oklch(55.0% 0.140 25)` — error-500 | white | none | shadow-sm | pointer | — |
 
-Contrast: Default 4.83:1 ✅ AA · Hover 7.10:1 ✅ AAA · Error 5.09:1 ✅ AA
+Contrast: Default 17.37:1 ✅ AAA · Hover 14.61:1 ✅ AAA · Disabled 3.09:1 (≥3 target) · Error 5.20:1 ✅ AA
 
 ### Button — Secondary
+Radius: pill. Same type and padding as Primary.
+
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
-| Default | `oklch(97.0% 0.003 250)` — neutral-100 | `oklch(46.0% 0.068 250)` — primary-700 | `1px solid neutral-300` | none | pointer | — |
-| Hover | `oklch(92.0% 0.005 250)` — neutral-200 | `oklch(46.0% 0.068 250)` — primary-700 | `1px solid neutral-300` | none | pointer | — |
-| Focus | `oklch(97.0% 0.003 250)` — neutral-100 | `oklch(46.0% 0.068 250)` — primary-700 | `1px solid neutral-300` | none | pointer | `2px solid primary-600, offset 2px` |
-| Disabled | `oklch(97.0% 0.003 250)` — neutral-100 | `oklch(74.0% 0.009 250)` — neutral-400 | `1px solid neutral-200` | none | not-allowed | — |
-| Error | `oklch(95.0% 0.025 25)` — error-100 | `oklch(46.0% 0.068 25)` — error-700 | `1px solid error-500` | none | pointer | — |
+| Default | white | ink | `1px solid neutral-200` | shadow-sm | pointer | — |
+| Hover | neutral-100 | ink | `1px solid neutral-200` | shadow-sm | pointer | — |
+| Focus | white | ink | `1px solid neutral-200` | shadow-sm | pointer | ring |
+| Disabled | neutral-100 | neutral-500 | `1px solid neutral-200` | none | not-allowed | — |
+| Error | error-100 | error-900 | `1px solid error-500` | shadow-sm | pointer | — |
 
-Contrast: Default 6.51:1 ✅ AAA · Hover 5.60:1 ✅ AA
+Contrast: Default 17.37:1 ✅ AAA · Hover 15.92:1 ✅ AAA · Error see validated pairs (error-900 on error-100) ✅ AAA
 
 ### Button — Ghost
+Radius: pill. Same type and padding as Primary.
+
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
-| Default | transparent | `oklch(55.0% 0.076 250)` — primary-600 | none | none | pointer | — |
-| Hover | `oklch(97.0% 0.020 250)` — primary-100 | `oklch(46.0% 0.068 250)` — primary-700 | none | none | pointer | — |
-| Focus | transparent | `oklch(55.0% 0.076 250)` — primary-600 | none | none | pointer | `2px solid primary-600, offset 2px` |
-| Disabled | transparent | `oklch(74.0% 0.009 250)` — neutral-400 | none | none | not-allowed | — |
-| Error | transparent | `oklch(55.0% 0.100 25)` — error-600 | none | none | pointer | — |
+| Default | transparent | primary-700 | none | none | pointer | — |
+| Hover | primary-100 | primary-700 | none | none | pointer | — |
+| Focus | transparent | primary-700 | none | none | pointer | ring |
+| Disabled | transparent | neutral-500 | none | none | not-allowed | — |
+| Error | transparent | error-500 | none | none | pointer | — |
 
-Contrast: Default 4.83:1 ✅ AA · Hover 6.51:1 ✅ AAA
+Contrast: Default 7.59:1 ✅ AAA (white) · Hover 6.94:1 ✅ AA · Error 5.20:1 ✅ AA
 
 ### Input / Text Field
+Radius md (12px). Font 400 14px. Padding 10px 14px.
+
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
-| Default | white | `oklch(28.0% 0.006 250)` — neutral-900 | `1px solid neutral-300` | none | text | — |
-| Hover | white | `oklch(28.0% 0.006 250)` — neutral-900 | `1px solid neutral-400` | none | text | — |
-| Focus | white | `oklch(28.0% 0.006 250)` — neutral-900 | `1px solid primary-600` | `0 0 0 3px primary-600/15%` | text | `2px solid primary-600, offset 2px` |
-| Disabled | `oklch(97.0% 0.003 250)` — neutral-100 | `oklch(74.0% 0.009 250)` — neutral-400 | `1px solid neutral-200` | none | not-allowed | — |
-| Error | white | `oklch(28.0% 0.006 250)` — neutral-900 | `1px solid error-500` | `0 0 0 3px error-500/15%` | text | — |
+| Default | white | ink (placeholder neutral-600) | `1px solid neutral-500` | none | text | — |
+| Hover | white | ink | `1px solid neutral-600` | none | text | — |
+| Focus | white | ink | `1px solid primary-600` | `0 0 0 4px oklch(55% 0.171 290 / 0.18)` | text | border + halo |
+| Disabled | neutral-100 | neutral-500 | `1px solid neutral-200` | none | not-allowed | — |
+| Error | white | ink | `1px solid error-500` | `0 0 0 4px oklch(55% 0.14 25 / 0.15)` | text | — |
 
-Contrast: Text on white 14.58:1 ✅ AAA
+Contrast: Text 17.37:1 ✅ AAA · Placeholder 5.52:1 ✅ AA · Border 3.37:1 ✅ UI · Helper text error-500 on white 5.20:1 ✅ AA
 
 ### Badge / Tag
+Radius pill. Font 600 12px. Padding 6px 10px; **dense** size 4px 10px for inline/row chips. Variants = 6 category colors (`{cat}-200` bg + `{cat}-700` text) and **status** (semantic `-100` bg + `-900` text; primary uses `-100` + `-800`). Status chips are shape-only: pill + 600 + 12px in the dense size (`tagClass`); colors stay semantic.
+
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
-| Default (primary) | `oklch(95.0% 0.020 250)` — primary-100 | `oklch(37.0% 0.056 250)` — primary-800 | none | none | default | — |
-| Default (success) | `oklch(95.0% 0.025 145)` | `oklch(35.0% 0.085 145)` | none | none | default | — |
-| Default (warning) | `oklch(95.0% 0.025 85)` | `oklch(35.0% 0.085 85)` | none | none | default | — |
-| Default (error) | `oklch(95.0% 0.025 25)` | `oklch(35.0% 0.085 25)` | none | none | default | — |
-| Hover | slight darken bg | same text | none | none | pointer | — |
-| Focus | same bg | same text | none | none | pointer | `2px solid primary-600, offset 2px` |
-| Disabled | `oklch(92.0% 0.005 250)` | `oklch(74.0% 0.009 250)` | none | none | not-allowed | — |
+| Default | `{cat}-200` | `{cat}-700` | none | none | default | — |
+| Hover (clickable only) | `{cat}-100` | `{cat}-700` | none | none | pointer | — |
+| Focus (clickable only) | `{cat}-200` | `{cat}-700` | none | none | pointer | ring |
+| Disabled | neutral-100 | neutral-500 | none | none | not-allowed | — |
+| Error | error-100 | error-900 | none | none | default | — |
 
-Contrast: All text-on-bg pairs ≥ 9.5:1 ✅ AAA
+Contrast: Default ≥5.39:1 ✅ AA (all 6) · Hover ≥6.21:1 ✅ AA · Error ✅ AAA
 
 ### Link
+Font 600. Standalone links underline on hover only (`linkClass`). Links inside running prose keep a permanent underline (offset 3px, `proseLinkClass`) so they never rely on color alone (WCAG 1.4.1).
+
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
-| Default | transparent | `oklch(55.0% 0.076 250)` — primary-600 | none | none | pointer | — |
-| Hover | transparent | `oklch(46.0% 0.068 250)` — primary-700 + underline | none | none | pointer | — |
-| Focus | transparent | `oklch(46.0% 0.068 250)` — primary-700 | none | none | pointer | `2px solid primary-600, offset 2px` |
-| Disabled | transparent | `oklch(74.0% 0.009 250)` — neutral-400 | none | none | not-allowed | — |
-| Error | transparent | `oklch(55.0% 0.100 25)` — error-600 | none | none | pointer | — |
+| Default | transparent | primary-600 | none | none | pointer | — |
+| Hover | transparent | primary-700 + underline (offset 3px) | none | none | pointer | — |
+| Focus | transparent | primary-700 | none | none | pointer | ring |
+| Disabled | transparent | neutral-500 | none | none | not-allowed | — |
+| Error | transparent | error-500 | none | none | pointer | — |
 
-Contrast: Default 4.83:1 ✅ AA · Hover 7.10:1 ✅ AAA
+Contrast: Default 5.19:1 ✅ AA · Hover 7.59:1 ✅ AAA · Error 5.20:1 ✅ AA
 
 ---
 
 ## Copy Guidelines
 
-**Register:** Neutral-friendly — clear, warm, plain language
+**Register:** Neutral-friendly, with casual-lite moments. Sentence case, verb-first CTAs. No emoji in system copy. Errors, permissions, and destructive actions stay plain.
 
 ### CTA Style
 | Surface | Copy |
 |---|---|
-| Primary action | "Create page" · "New task" · "Add to board" |
+| Primary action | "New task" · "Create board" · "Add to board" |
 | Secondary action | "Not now" · "Cancel" |
 
 ### Error Messages
 | Type | Copy |
 |---|---|
-| Validation | "That name's already taken — try another." |
+| Validation | "That name's already taken. Try another." |
 | Action failed | "Couldn't save your changes. Check your connection and try again." |
-| Permission | "You don't have access to this workspace." |
+| Permission | "You don't have access to this workspace. Ask an owner to invite you." |
 
 ### Placeholders
-- "Page title"
-- "Search your workspace..."
-- "Task name"
+- "What needs doing?"
+- "Search tasks…"
+- "Board name"
 
 ### Empty State
-"Nothing here yet. Create your first page or task to get started."
+"Clean slate. Add your first task and get rolling."
 
-### Success Confirmation
-"Page saved." · "Task created." · "Board updated."
+### Success / Celebration / Nudge
+- Success: "Task created." · "Board saved."
+- Celebration: "Review is all clear. Nice work this week."
+- Nudge: "3 tasks due Friday. You're on track."
+
+### Illustration
+Playful moments (empty states, celebration, nudges) may use a Camel character. Source it from `camel-lottie/`; do not copy the reference's sticky-note mascot or hand-drawn avatars.
 
 ---
 
 ## Molecules (Examples)
 
-### 1. Search Bar = Input + Button(Primary)
-- Input in Default state with placeholder "Search issues..."
-- Button in Default state with label "Search"
+### 1. Search Bar = Input + Button (Primary)
+- Pill container, white, shadow-md; search icon neutral-600; placeholder "Search tasks…"
+- Button Primary (ink) in Default state, label "Search"
 
 ### 2. Form Group = Label + Input + Error Text
-- Label: neutral-700 text, sm size
-- Input in **Error** state (error-500 border)
-- Helper text: error-600 color, xs size
-- Example: "That name's already taken — try another."
+- Label: neutral-700, sm (13px), weight 600
+- Input in **Error** state (error-500 border + halo)
+- Helper text: error-500, sm — "That name's already taken. Try another."
 
 ### 3. Filter Row = Badge ×N + Link("Clear all")
-- Badges in Default (primary) state, clickable
+- Category tags in Default state, clickable (Hover/Focus apply)
 - Link in Default state: "Clear all"
+
+### 4. Board Column (composition reference)
+- Column: `{cat}-100` surface, radius lg (18px), padding 10px; header ink 700 15px + count pill (white bg, neutral-700) + status icon in `{cat}-700`
+- Card: white, radius lg, shadow-md; tags row + key (neutral-600, 11px); title md weight 600; progress bar (neutral-100 track, ink fill, pill); meta neutral-600 13px; avatars 24px with 2px white border
+- Board sits inside the white content panel (the canvas frames it)

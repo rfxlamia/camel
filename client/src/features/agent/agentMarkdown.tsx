@@ -1,4 +1,5 @@
 import type { Components } from "react-markdown";
+import { proseLinkClass } from "../../shared/atomClasses";
 
 // ReactMarkdown element styling for the agent card drawer, split out of
 // AgentCardDetail.tsx (300-on-touch).
@@ -107,7 +108,7 @@ export const outputMarkdownComponents: Components = {
 			href={href}
 			target="_blank"
 			rel="noopener noreferrer"
-			className="text-primary-600 hover:text-primary-700 underline underline-offset-2"
+			className={proseLinkClass}
 		>
 			{children}
 		</a>

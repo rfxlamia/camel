@@ -247,13 +247,13 @@ export default function AgentCardDetail({
 						<p className="text-sm text-neutral-500">Loading output...</p>
 					)}
 					{error && !hasLiveContent && (
-						<p className="text-sm text-error-600">
+						<p className="text-sm text-error-500">
 							Couldn&apos;t load output. This card may not have been executed
 							yet.
 						</p>
 					)}
 					{failureError && !displayOutput && (
-						<p className="text-sm text-error-600">
+						<p className="text-sm text-error-500">
 							This column failed: {failureError}
 						</p>
 					)}

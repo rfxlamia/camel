@@ -1,4 +1,5 @@
 import { ChevronRight, XCircle } from "lucide-react";
+import { tagClass } from "../../shared/atomClasses";
 import LoadingCamel from "../../shared/LoadingCamel";
 import SuccessAnimation from "../../shared/SuccessAnimation";
 import type { AgentBoard, AgentColumn, AgentEvent } from "../../types";
@@ -118,9 +119,7 @@ export default function AgentBoardVisual({
 									<h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
 										{col.name}
 									</h3>
-									<span
-										className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium ${meta.chip}`}
-									>
+									<span className={`${tagClass} ${meta.chip}`}>
 										{meta.label}
 									</span>
 								</div>

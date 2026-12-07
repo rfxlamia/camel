@@ -1,5 +1,6 @@
 import { Check, Plus } from "lucide-react";
 import { Link } from "react-router";
+import { linkClass, tagClass } from "../../shared/atomClasses";
 import type { AgentBoard } from "../../types";
 import { formatRelativeTime, templateName } from "../../types";
 import type { AgentBoardAttempt } from "./agentBoardTypes";
@@ -40,9 +41,7 @@ function StatusPill({ board }: { board: AgentBoard }) {
 	})();
 
 	return (
-		<span
-			className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium ${map.className}`}
-		>
+		<span className={`gap-1.5 ${tagClass} ${map.className}`}>
 			<span className={`h-1.5 w-1.5 rounded-full ${map.dot}`} aria-hidden />
 			{map.label}
 		</span>
@@ -147,7 +146,7 @@ export default function AgentBoardHeader({
 					{board.retryOfBoardId != null && (
 						<Link
 							to={{ search: `?boardId=${board.retryOfBoardId}` }}
-							className="mt-1 inline-block rounded text-xs text-primary-600 hover:text-primary-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className={`mt-1 inline-block rounded text-xs ${linkClass}`}
 						>
 							Previous attempt
 						</Link>
@@ -157,7 +156,7 @@ export default function AgentBoardHeader({
 					<StatusPill board={board} />
 					<button
 						onClick={onNewBoard}
-						className="inline-flex items-center gap-1 rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="inline-flex items-center gap-1 rounded-full border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						<Plus size={14} aria-hidden />
 						New board

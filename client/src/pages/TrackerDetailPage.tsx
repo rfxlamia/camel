@@ -9,21 +9,25 @@ import {
 } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ApiError, api } from "../api";
-import FocusEntryButton from "../features/focus";
 import TrackerChangelog from "../components/tracker/TrackerChangelog";
 import TrackerDateFields from "../components/tracker/TrackerDateFields";
-import {
-	type PickerOption,
-	TrackerPropertyPicker,
-} from "../shared/TrackerPropertyPicker";
 import TrackerProperties, {
 	type PropertyPatch,
 } from "../components/tracker/TrackerProperties";
 import { useBoard } from "../features/board";
+import FocusEntryButton from "../features/focus";
 import { useShowToast } from "../shared/ToastContext";
-import { useWorkspace } from "../shared/WorkspaceContext";
+import {
+	type PickerOption,
+	TrackerPropertyPicker,
+} from "../shared/TrackerPropertyPicker";
 import { isTaskOverdue } from "../shared/trackerRollup";
 import { resolveToggle } from "../shared/trackerUtils";
+import { useWorkspace } from "../shared/WorkspaceContext";
+import {
+	updateWorkItem,
+	updateWorkItemStatus,
+} from "../shared/workItemMutations";
 import type {
 	TrackerEvent,
 	TrackerProject,
@@ -31,7 +35,6 @@ import type {
 	WorkItem,
 	WorkspaceMember,
 } from "../types";
-import { updateWorkItem, updateWorkItemStatus } from "../shared/workItemMutations";
 
 type ItemPropertyPatch = PropertyPatch & {
 	projectId?: number;
@@ -53,7 +56,11 @@ function trackerEventKey(
 	) {
 		return true;
 	}
-	if (event.trackerItemId != null && itemId != null && itemSource === "tracker") {
+	if (
+		event.trackerItemId != null &&
+		itemId != null &&
+		itemSource === "tracker"
+	) {
 		return event.trackerItemId === itemId;
 	}
 	return false;
@@ -87,9 +94,9 @@ export default function TrackerDetailPage() {
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
-	const [openRailPicker, setOpenRailPicker] = useState<"project" | "phase" | null>(
-		null,
-	);
+	const [openRailPicker, setOpenRailPicker] = useState<
+		"project" | "phase" | null
+	>(null);
 	// The server copy is the draft's baseline, so `item` doubles as it. A
 	// property PATCH or an SSE refresh moves the baseline without touching the
 	// draft — see loadItem.
@@ -419,7 +426,9 @@ export default function TrackerDetailPage() {
 	}
 
 	const selectedProject = projects.find((p) => p.id === item.projectId);
-	const selectedPhase = selectedProject?.phases.find((p) => p.id === item.phaseId);
+	const selectedPhase = selectedProject?.phases.find(
+		(p) => p.id === item.phaseId,
+	);
 	const projectOptions: PickerOption[] = projects.map((p) => ({
 		id: String(p.id),
 		label: p.name,
@@ -449,7 +458,7 @@ export default function TrackerDetailPage() {
 				<button
 					type="button"
 					onClick={() => navigate("/tracker")}
-					className="rounded-md px-1.5 py-1 text-neutral-600 text-sm transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="rounded-full px-1.5 py-1 text-neutral-600 text-sm transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Tracker
 				</button>
@@ -524,7 +533,7 @@ export default function TrackerDetailPage() {
 									<button
 										type="button"
 										onClick={discardDraft}
-										className="rounded-md px-2.5 py-1.5 text-neutral-600 text-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+										className="rounded-full px-2.5 py-1.5 text-neutral-600 text-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 									>
 										Discard
 									</button>
@@ -532,7 +541,7 @@ export default function TrackerDetailPage() {
 										type="button"
 										onClick={() => void handleSave()}
 										disabled={saving || !title.trim()}
-										className="rounded-md bg-primary-600 px-3 py-1.5 font-medium text-sm text-white shadow-[0_1px_2px_rgba(0,0,0,0.1)] transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:shadow-none"
+										className="bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
 									>
 										{saving ? "Saving…" : "Save"}
 									</button>

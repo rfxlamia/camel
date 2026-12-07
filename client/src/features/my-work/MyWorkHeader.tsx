@@ -30,7 +30,7 @@ export default function MyWorkHeader({
 					onClick={onNewTask}
 					disabled={newTaskDisabled}
 					aria-describedby={newTaskDisabled ? NEW_TASK_HINT_ID : undefined}
-					className={`inline-flex h-9 items-center gap-1.5 rounded-md bg-primary-600 px-3 font-medium text-sm text-white shadow-[0_1px_2px_rgba(0,0,0,0.1)] transition-[background-color,transform] motion-safe:active:scale-[0.97] motion-reduce:transition-none hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-500 disabled:shadow-none ${FOCUS_RING}`}
+					className={`inline-flex h-9 items-center gap-1.5 bg-ink px-3 text-sm text-white hover:bg-neutral-900 font-semibold rounded-full shadow-sm transition-[background-color,box-shadow,translate] hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed ${FOCUS_RING}`}
 				>
 					<Plus size={14} aria-hidden />
 					New task
@@ -44,7 +44,7 @@ export default function MyWorkHeader({
 					type="button"
 					onClick={onRefresh}
 					disabled={loading}
-					className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3 font-medium text-primary-600 text-sm transition-[background-color,color,transform] motion-safe:active:scale-[0.97] motion-reduce:transition-none hover:bg-primary-100 hover:text-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:text-neutral-400"
+					className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 font-medium text-primary-600 text-sm transition-[background-color,color,transform] motion-safe:active:scale-[0.97] motion-reduce:transition-none hover:bg-primary-100 hover:text-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:text-neutral-400"
 					aria-label="Refresh My Work"
 				>
 					<RefreshCw

@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
+import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 import type { NewTaskDestination } from "./myWorkNewTaskDefaults";
 import { FOCUS_RING } from "./myWorkNewTaskStyles";
 import type { NewTaskColumnsState } from "./useMyWorkNewTaskColumns";
 
-const SELECT = `h-9 min-w-0 rounded-md border border-neutral-300 bg-white px-2 text-neutral-900 text-sm ${FOCUS_RING}`;
+const SELECT = `h-9 min-w-0 px-2 text-sm ${inputBaseClass} ${inputOkClass}`;
 const LABEL = "font-medium text-neutral-600 text-xs";
 
 export function WorkspaceSelect({
@@ -144,7 +145,7 @@ export function ColumnsRetry({ onRetry }: { onRetry: () => void }) {
 			<button
 				type="button"
 				onClick={onRetry}
-				className={`rounded-md px-2 py-1 font-medium text-primary-600 text-sm hover:bg-primary-100 ${FOCUS_RING}`}
+				className={`rounded-full px-2 py-1 font-medium text-primary-600 text-sm hover:bg-primary-100 ${FOCUS_RING}`}
 			>
 				Retry
 			</button>
