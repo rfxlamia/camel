@@ -1,39 +1,33 @@
-import { COLUMN_STYLES, type ColumnColor } from "./columnColors";
+import type { Column } from "./boardTypes";
+import { COLUMN_PALETTES, getNamedColumnPalette } from "./columnColors";
 import { deriveBackgroundColor, isStoredOklchColor } from "./columnColorUtils";
 
 export type ColumnAppearance =
 	| { kind: "wip"; className: string }
-	| { kind: "default"; className: string }
-	| { kind: "legacy"; className: string }
+	| { kind: "default" | "legacy"; className: string; iconClassName: string }
 	| {
 			kind: "inline";
 			style: { borderColor: string; backgroundColor: string };
 	  };
 
 const WIP_CLASSES = "border-error-500/40 bg-error-100/40";
-const DEFAULT_CLASSES = "border-neutral-200 bg-neutral-100";
-
-function isLegacyColumnColor(color: string): color is ColumnColor {
-	return color in COLUMN_STYLES;
-}
+const OPEN_PALETTE = [
+	COLUMN_PALETTES.lavender,
+	COLUMN_PALETTES.sky,
+	COLUMN_PALETTES.butter,
+	COLUMN_PALETTES.peach,
+	COLUMN_PALETTES.rose,
+] as const;
 
 export function resolveColumnAppearance(
-	color: string | null,
+	{ id, isDone, color }: Pick<Column, "id" | "isDone" | "color">,
 	isWipOver: boolean,
 ): ColumnAppearance {
 	if (isWipOver) {
 		return { kind: "wip", className: WIP_CLASSES };
 	}
 
-	if (!color) {
-		return { kind: "default", className: DEFAULT_CLASSES };
-	}
-
-	if (isLegacyColumnColor(color)) {
-		return { kind: "legacy", className: COLUMN_STYLES[color] };
-	}
-
-	if (isStoredOklchColor(color)) {
+	if (color && isStoredOklchColor(color)) {
 		return {
 			kind: "inline",
 			style: {
@@ -43,5 +37,14 @@ export function resolveColumnAppearance(
 		};
 	}
 
-	return { kind: "default", className: DEFAULT_CLASSES };
+	const namedPalette = color ? getNamedColumnPalette(color) : undefined;
+	const defaultPalette = isDone
+		? COLUMN_PALETTES.mint
+		: OPEN_PALETTE[Math.abs(id - 1) % OPEN_PALETTE.length];
+	const palette = namedPalette ?? defaultPalette;
+	return {
+		kind: namedPalette ? "legacy" : "default",
+		className: `border-transparent ${palette.className}`,
+		iconClassName: palette.iconClassName,
+	};
 }

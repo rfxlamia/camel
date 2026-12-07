@@ -15,6 +15,7 @@ export {
 	useBoard,
 } from "./BoardContext";
 export { BoardPageSurface } from "./BoardPageSurface";
+export { BoardHeaderStats } from "./BoardToolbar";
 export { moveCardToColumn, revertCardMove } from "./boardColumnMoves";
 export type {
 	Board,

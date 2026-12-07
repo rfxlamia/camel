@@ -16,6 +16,7 @@ const {
 }));
 
 vi.mock("react-router", () => ({
+	useMatch: () => null,
 	useNavigate: () => vi.fn(),
 	Outlet: () => null,
 }));
@@ -106,7 +107,7 @@ describe("BoardPage view mode routing", () => {
 	it("renders kanban columns when boardViewMode is board", () => {
 		stubContexts("board");
 		render(<BoardPage />);
-		expect(screen.getByText("Todo")).toBeTruthy();
+		expect(screen.getByRole("heading", { name: "Todo" })).toBeTruthy();
 		expect(screen.queryByTestId("list-view")).toBeNull();
 	});
 

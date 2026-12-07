@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Card, CardAttachment } from "../../types";
 import { CardBody } from "./CardView";
 
@@ -38,6 +38,110 @@ const card = (overrides: Partial<Card> = {}): Card => ({
 describe("CardBody", () => {
 	afterEach(() => {
 		cleanup();
+		vi.useRealTimers();
+	});
+
+	it("Scan a task with metadata", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 8, 6, 12));
+		const cover = makeAttachment(1, "A");
+		render(
+			<CardBody
+				card={card({
+					key: "WEB-12",
+					title: "Prepare design review",
+					dueDate: "2026-09-05",
+					labels: [
+						{
+							id: 7,
+							kind: "label",
+							name: "Design",
+							position: 1,
+							colour: "oklch(68% 0.15 290)",
+						},
+					],
+					assignees: [
+						{ id: 1, username: "ada", displayName: "Ada Lovelace" },
+						{ id: 2, username: "grace", displayName: "Grace Hopper" },
+						{ id: 3, username: "alan", displayName: "Alan Turing" },
+						{ id: 4, username: "katherine", displayName: "Katherine Johnson" },
+					],
+					attachments: [makeAttachment(2, "B"), cover],
+				})}
+			/>,
+		);
+
+		const label = screen.getByText("Design");
+		expect(label.classList.contains("bg-cat-lavender-200")).toBe(true);
+		expect(label.classList.contains("text-cat-lavender-700")).toBe(true);
+		expect(screen.getByText("WEB-12")).toBeTruthy();
+		expect(screen.getByText("Prepare design review")).toBeTruthy();
+		expect(screen.getByTitle("Overdue").textContent).toBe("Sep 5");
+		const avatars = screen.getAllByLabelText(/^Assigned to /);
+		expect(avatars.map((avatar) => avatar.textContent)).toEqual([
+			"AL",
+			"GH",
+			"AT",
+		]);
+		expect(avatars.every((avatar) => avatar.classList.contains("size-6"))).toBe(
+			true,
+		);
+		expect(screen.getByTitle("Katherine Johnson").textContent).toBe("+1");
+		expect(
+			screen
+				.getByRole("img", {
+					name: "Attachment preview for Prepare design review",
+				})
+				.getAttribute("src"),
+		).toBe(cover.thumbnailUrl);
+		expect(screen.getByLabelText("1 more attachments").textContent).toBe("+1");
+	});
+
+	it("Read cards with missing metadata", () => {
+		const legacy = render(
+			<CardBody card={card({ key: undefined, title: "Legacy card" })} />,
+		);
+		expect(legacy.container.textContent).toBe("Legacy card");
+		expect(legacy.container.querySelector("img")).toBeNull();
+
+		render(
+			<CardBody
+				card={card({
+					labels: [
+						{
+							id: 9,
+							kind: "label",
+							name: "Imported",
+							position: 1,
+							colour: "unknown-label-paint",
+						},
+					],
+				})}
+			/>,
+		);
+		const label = screen.getByText("Imported");
+		expect(label.classList.contains("bg-neutral-100")).toBe(true);
+		expect(label.classList.contains("text-neutral-600")).toBe(true);
+	});
+
+	it("Read a completed card", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 8, 6, 12));
+		render(
+			<CardBody
+				card={card({
+					dueDate: "2026-09-05",
+					doneAt: "2026-09-06T01:00:00.000Z",
+				})}
+			/>,
+		);
+
+		expect(screen.getByLabelText("Done")).toBeTruthy();
+		const date = screen.getByTitle("Due date");
+		expect(date.textContent).toBe("Sep 5");
+		expect(screen.queryByTitle("Overdue")).toBeNull();
+		expect(screen.queryByRole("progressbar")).toBeNull();
+		expect(date.classList.contains("text-sm")).toBe(true);
 	});
 
 	it("shows the server key on the card face while keeping the title", () => {
@@ -45,6 +149,17 @@ describe("CardBody", () => {
 
 		expect(screen.getByText("CA-41")).toBeTruthy();
 		expect(screen.getByText("Keep the title visible")).toBeTruthy();
+	});
+
+	it("shows a multiline task description as plain card text", () => {
+		const description = "Confirm the scope.\nReview the draft.";
+		render(<CardBody card={card({ description })} />);
+
+		const preview = screen.getByText("Confirm the scope. Review the draft.");
+		expect(preview.tagName).toBe("P");
+		expect(preview.textContent).toBe(description);
+		expect(preview.classList.contains("font-mono")).toBe(false);
+		expect(preview.classList.contains("bg-neutral-100")).toBe(false);
 	});
 
 	it("keeps longer server keys readable without falling back to the numeric id", () => {

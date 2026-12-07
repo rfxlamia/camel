@@ -3,8 +3,8 @@ import {
 	SortableContext,
 	verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { Settings2 } from "lucide-react";
-import { memo, useMemo, useState } from "react";
+import { Check, Circle, Settings2 } from "lucide-react";
+import { memo, useId, useMemo, useRef, useState } from "react";
 import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import type { Card, Column } from "../../types";
 import { wipStatus } from "../../types";
@@ -17,6 +17,7 @@ interface Props {
 	column: Column;
 	onOpenCard: (card: Card) => void;
 	onAddCard: (payload: BoardCreatePayload) => Promise<void>;
+	onOpenRequested?: () => void;
 	onUpdateColumn: (
 		id: number,
 		patch: {
@@ -32,26 +33,39 @@ interface Props {
 	onDeleteColumn: (id: number) => Promise<void>;
 }
 
-const WIP_BADGE_STYLES: Record<string, string> = {
-	under: "bg-primary-100 text-primary-800",
-	at: "bg-warning-100 text-warning-900",
-	over: "bg-error-100 text-error-900",
+const WIP_BADGE = {
+	under: { label: "Within WIP limit", className: "bg-white text-neutral-700" },
+	at: {
+		label: "WIP limit reached",
+		className: "bg-warning-100 text-warning-900",
+	},
+	over: {
+		label: "WIP limit exceeded",
+		className: "bg-error-100 text-error-900",
+	},
 };
 
-function WipBadge({ column }: { column: Column }) {
-	const status = wipStatus(column.cards.length, column.wipLimit);
+function WipBadge({
+	column,
+	status,
+}: {
+	column: Column;
+	status: ReturnType<typeof wipStatus>;
+}) {
 	if (status === "unlimited") {
 		return (
-			<span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-semibold tabular-nums text-neutral-600">
+			<span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-semibold tabular-nums text-neutral-700">
 				{column.cards.length}
 			</span>
 		);
 	}
+	const { label, className } = WIP_BADGE[status];
 	return (
 		<span
-			title={status === "under" ? "Within WIP limit" : "WIP limit reached"}
-			className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${WIP_BADGE_STYLES[status]}`}
+			title={label}
+			className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${className}`}
 		>
+			<span className="sr-only">{label}: </span>
 			{column.cards.length} / {column.wipLimit}
 		</span>
 	);
@@ -63,56 +77,83 @@ function ColumnView({
 	column,
 	onOpenCard,
 	onAddCard,
+	onOpenRequested,
 	onUpdateColumn,
 	onDeleteColumn,
 }: Props) {
+	const { id, isDone, color } = column;
+	const headingId = useId();
 	const [editing, setEditing] = useState(false);
+	const [addCardTriggerSlot, setAddCardTriggerSlot] =
+		useState<HTMLDivElement | null>(null);
+	const columnMenuRef = useRef<HTMLButtonElement>(null);
 	const { setNodeRef, isOver } = useDroppable({
 		id: `col-${column.id}`,
 		data: { type: "column", columnId: column.id },
 	});
-	const over =
-		column.wipLimit !== null && column.cards.length > column.wipLimit;
+	const status = wipStatus(column.cards.length, column.wipLimit);
+	const over = status === "over";
 
 	const appearance = useMemo(
-		() => resolveColumnAppearance(column.color, over),
-		[column.color, over],
+		() => resolveColumnAppearance({ id, isDone, color }, over),
+		[id, isDone, color, over],
 	);
 
 	const colorClassName =
 		appearance.kind === "inline" ? "" : appearance.className;
 	const colorStyle =
 		appearance.kind === "inline" ? appearance.style : undefined;
+	const StatusIcon = isDone ? Check : Circle;
+	const iconClassName =
+		appearance.kind === "default" || appearance.kind === "legacy"
+			? appearance.iconClassName
+			: "text-neutral-700";
 
 	return (
 		<section
-			className={`flex w-72 shrink-0 flex-col overflow-hidden rounded-xl border shadow-[0_1px_2px_oklch(28%_0.044_250_/_0.06)] transition-colors ${colorClassName}`}
+			aria-labelledby={headingId}
+			className={`flex w-72 shrink-0 flex-col overflow-hidden rounded-lg border transition-colors ${colorClassName}`}
 			style={colorStyle}
 		>
-			<div className="flex min-h-0 flex-1 flex-col p-2">
+			<div className="flex min-h-0 flex-1 flex-col p-2.5">
 				<header className="px-1 pt-1">
 					<div className="flex items-center justify-between gap-2">
 						<div className="flex min-w-0 items-center gap-2">
-							<h2 className="truncate text-sm font-semibold tracking-tight text-neutral-800">
+							<span
+								role="img"
+								aria-label={isDone ? "Done" : "Open"}
+								className={`flex size-6 shrink-0 items-center justify-center rounded-full bg-white ${iconClassName}`}
+							>
+								<StatusIcon size={15} aria-hidden />
+							</span>
+							<h2
+								id={headingId}
+								className="truncate text-[15px] font-bold text-ink"
+							>
 								{column.title}
 							</h2>
-							<WipBadge column={column} />
+							<WipBadge column={column} status={status} />
 						</div>
-						<button
-							onClick={() => setEditing((v) => !v)}
-							aria-label={`Edit ${column.title} column`}
-							aria-expanded={editing}
-							className={`shrink-0 rounded-md p-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
-								editing
-									? "bg-neutral-200 text-neutral-700"
-									: "text-neutral-400 hover:bg-neutral-200 hover:text-neutral-700"
-							}`}
-						>
-							<Settings2 size={15} aria-hidden />
-						</button>
+						<div className="flex shrink-0 items-center gap-1">
+							<div ref={setAddCardTriggerSlot} className="size-7" />
+							<button
+								ref={columnMenuRef}
+								type="button"
+								onClick={() => setEditing((v) => !v)}
+								aria-label={`Edit ${column.title} column`}
+								aria-expanded={editing}
+								className={`flex size-7 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+									editing
+										? "bg-neutral-200 text-neutral-700"
+										: "text-neutral-600 hover:bg-neutral-200 hover:text-neutral-700"
+								}`}
+							>
+								<Settings2 size={15} aria-hidden />
+							</button>
+						</div>
 					</div>
 					{column.policy && !editing && (
-						<p className="mt-1 text-xs leading-snug text-neutral-500">
+						<p className="mt-1 text-xs leading-snug text-neutral-700">
 							{column.policy}
 						</p>
 					)}
@@ -137,7 +178,7 @@ function ColumnView({
 						}`}
 					>
 						{column.cards.length === 0 && (
-							<p className="rounded-lg border border-dashed border-neutral-300 bg-neutral-100/60 px-3 py-6 text-center text-xs text-neutral-500">
+							<p className="rounded-lg border border-dashed border-neutral-300 bg-white/60 px-3 py-6 text-center text-xs text-neutral-700">
 								Nothing here yet.
 							</p>
 						)}
@@ -147,7 +188,15 @@ function ColumnView({
 					</div>
 				</SortableContext>
 
-				<AddCard column={column} onAddCard={onAddCard} />
+				<AddCard
+					column={column}
+					onAddCard={onAddCard}
+					onOpenRequested={onOpenRequested}
+					headerActions={{
+						triggerSlot: addCardTriggerSlot,
+						menuRef: columnMenuRef,
+					}}
+				/>
 			</div>
 		</section>
 	);
