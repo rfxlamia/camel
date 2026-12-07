@@ -59,13 +59,23 @@ export default function DashboardView() {
 	// refreshTick bumps on every board change (SSE), keeping trends current.
 	useEffect(() => {
 		if (activeWorkspaceId === null) return;
+		// Drop the previous workspace's trends and ignore its late responses.
+		let ignore = false;
+		setHistory(null);
+		setHistoryError(false);
 		api
 			.getMetricsHistory(activeWorkspaceId, HISTORY_WEEKS)
 			.then(({ weeks }) => {
+				if (ignore) return;
 				setHistory(weeks);
 				setHistoryError(false);
 			})
-			.catch(() => setHistoryError(true));
+			.catch(() => {
+				if (!ignore) setHistoryError(true);
+			});
+		return () => {
+			ignore = true;
+		};
 	}, [activeWorkspaceId]);
 
 	if (history === null && !historyError) {
@@ -148,7 +158,7 @@ export default function DashboardView() {
 						label="Work in progress"
 						value={String(metrics?.wipCount ?? thisWeek?.wipCount ?? 0)}
 						delta={countDelta(
-							thisWeek?.wipCount,
+							metrics?.wipCount ?? thisWeek?.wipCount,
 							lastWeek?.wipCount,
 							"neutral",
 						)}

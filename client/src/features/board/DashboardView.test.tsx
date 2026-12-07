@@ -3,7 +3,7 @@
 // flow-metric tiles with week-over-week deltas, and recent activity. Charts
 // render at 0×0 in jsdom, so chart internals are not asserted.
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import {
 	afterEach,
@@ -16,9 +16,10 @@ import {
 } from "vitest";
 import type { MetricsHistoryBucket } from "./boardTypes";
 
-const { mockUseBoard, mockGetMetricsHistory } = vi.hoisted(() => ({
+const { mockUseBoard, mockGetMetricsHistory, workspace } = vi.hoisted(() => ({
 	mockUseBoard: vi.fn(),
 	mockGetMetricsHistory: vi.fn(),
+	workspace: { activeWorkspaceId: 1 as number | null },
 }));
 
 vi.mock("../../api", async (importOriginal) => {
@@ -35,7 +36,7 @@ vi.mock("./BoardContext", async (importOriginal) => ({
 }));
 
 vi.mock("../../shared/WorkspaceContext", () => ({
-	useWorkspace: () => ({ activeWorkspaceId: 1 }),
+	useWorkspace: () => ({ activeWorkspaceId: workspace.activeWorkspaceId }),
 }));
 
 import DashboardView from "./DashboardView";
@@ -101,6 +102,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	workspace.activeWorkspaceId = 1;
 	cleanup();
 	vi.clearAllMocks();
 });
@@ -139,7 +141,44 @@ describe("DashboardView", () => {
 
 		const wip = tile("Work in progress");
 		expect(within(wip).getByText("6")).toBeTruthy();
+		expect(within(wip).getByText("+2 vs last week")).toBeTruthy();
+	});
+
+	it("falls back to history for the WIP value and delta without live metrics", async () => {
+		mockUseBoard.mockReturnValue({ metrics: null, activity: [] });
+		renderPage();
+		await screen.findByText("5 done");
+		const wip = tile("Work in progress");
+		expect(within(wip).getByText("2")).toBeTruthy();
 		expect(within(wip).getByText("−2 vs last week")).toBeTruthy();
+	});
+
+	it("drops the previous workspace's trends and ignores its late response", async () => {
+		let resolveOld: (value: { weeks: MetricsHistoryBucket[] }) => void =
+			() => {};
+		mockGetMetricsHistory.mockReturnValueOnce(
+			new Promise((resolve) => {
+				resolveOld = resolve;
+			}),
+		);
+		const view = renderPage();
+		expect(screen.getByText("Loading dashboard...")).toBeTruthy();
+
+		workspace.activeWorkspaceId = 2;
+		mockGetMetricsHistory.mockRejectedValueOnce(new Error("down"));
+		view.rerender(
+			<MemoryRouter>
+				<DashboardView />
+			</MemoryRouter>,
+		);
+		expect(
+			await screen.findByText(/Couldn't load metric trends/i),
+		).toBeTruthy();
+		await act(async () => {
+			resolveOld({ weeks: HISTORY });
+		});
+		expect(screen.queryByText("5 done")).toBeNull();
+		expect(within(tile("Throughput")).getByText("0 done")).toBeTruthy();
 	});
 
 	it("shows an em dash for missing durations and 0 for an empty week", async () => {
