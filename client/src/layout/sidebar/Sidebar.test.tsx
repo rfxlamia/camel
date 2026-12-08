@@ -54,6 +54,10 @@ vi.mock("../../features/notifications", async (importOriginal) => {
 		await importOriginal<typeof import("../../features/notifications")>();
 	return { ...actual, useNotificationsContext: () => ({ unreadCount: 0 }) };
 });
+vi.mock("../../features/my-work", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../../features/my-work")>()),
+	MyWorkNudgeCard: () => <p>Nudge card</p>,
+}));
 vi.mock("./ModeSwitcher", () => ({ ModeSwitcher: () => null }));
 vi.mock("./WorkspaceSwitcher", () => ({ WorkspaceSwitcher: () => null }));
 vi.mock("./SignOutPopover", () => ({ SignOutPopover: () => null }));
@@ -90,6 +94,27 @@ describe("sidebar scroll boundaries", () => {
 			logout: vi.fn(),
 			settings: { boardName: "Camel", logoPath: null },
 		});
+	});
+
+	it("puts the nudge card in the footer of the wide, expanded sidebar only", () => {
+		const view = render(sidebarElement());
+		const card = screen.getByText("Nudge card");
+		expect(card.closest(".shrink-0")).toBe(
+			screen.getByRole("button", { name: "Sign out" }).closest(".shrink-0"),
+		);
+		expect(card.parentElement?.className).toContain("hidden lg:block");
+		view.unmount();
+		render(
+			<MemoryRouter>
+				<Sidebar
+					collapsed
+					onToggle={vi.fn()}
+					mode="kanban"
+					onModeChange={vi.fn()}
+				/>
+			</MemoryRouter>,
+		);
+		expect(screen.queryByText("Nudge card")).toBeNull();
 	});
 
 	it("scrolls the desktop navigation without clipping sidebar popovers", () => {

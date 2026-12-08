@@ -48,7 +48,16 @@ import {
 	beginMyWorkMutation,
 	resetMyWorkMutationsForTests,
 } from "../../shared/workItemMutations";
-import { MyWorkCountBadge, MyWorkCountProvider } from "./MyWorkCount";
+import {
+	MyWorkCountBadge,
+	MyWorkCountProvider,
+	useMyWorkNudge,
+} from "./MyWorkCount";
+
+function NudgeProbe() {
+	const { count, nudge } = useMyWorkNudge();
+	return <output aria-label="nudge">{JSON.stringify({ count, nudge })}</output>;
+}
 
 function FilterButton() {
 	const navigate = useNavigate();
@@ -182,5 +191,52 @@ describe("shared My Work count", () => {
 		mocks.get.mockReturnValue(new Promise(() => {}));
 		view.rerender(<App />);
 		expect(screen.queryByText("3")).toBeNull();
+	});
+	it("shares the due-soon nudge from the same request and drops a malformed one", async () => {
+		const nudge = {
+			overdue: 1,
+			dueSoon: 2,
+			firstDue: "2026-12-09",
+			lastDue: "2026-12-11",
+		};
+		mocks.get.mockResolvedValue({ count: 5, nudge });
+		const view = render(
+			<MemoryRouter>
+				<MyWorkCountProvider>
+					<MyWorkCountBadge />
+					<NudgeProbe />
+				</MyWorkCountProvider>
+			</MemoryRouter>,
+		);
+		await flush();
+		expect(screen.getByLabelText("nudge").textContent).toBe(
+			JSON.stringify({ count: 5, nudge }),
+		);
+		expect(mocks.get).toHaveBeenCalledTimes(1);
+		mocks.get.mockResolvedValue({
+			count: 4,
+			nudge: { overdue: -1, dueSoon: "2", firstDue: 7, lastDue: null },
+		});
+		fireEvent.focus(window);
+		await flush();
+		expect(
+			screen.getByLabelText("4 active tasks assigned to you"),
+		).toBeTruthy();
+		expect(screen.getByLabelText("nudge").textContent).toBe(
+			JSON.stringify({ count: 4, nudge: null }),
+		);
+		view.unmount();
+	});
+	it("renders nothing outside the provider", () => {
+		render(
+			<>
+				<MyWorkCountBadge />
+				<NudgeProbe />
+			</>,
+		);
+		expect(screen.getByLabelText("nudge").textContent).toBe(
+			JSON.stringify({ count: null, nudge: null }),
+		);
+		expect(screen.queryByLabelText(/active task/)).toBeNull();
 	});
 });

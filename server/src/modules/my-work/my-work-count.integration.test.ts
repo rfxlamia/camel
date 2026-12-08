@@ -128,7 +128,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("My Work global count", () => {
 			`/count?workspaceId=999&scope=all&q=none&source=tracker&limit=1&userId=${bob}`,
 		);
 		expect(response.status).toBe(200);
-		expect(response.body).toEqual({ count: 64 });
+		expect(response.body).toMatchObject({ count: 64 });
 		currentUser = null;
 		expect((await request(app).get("/count")).status).toBe(401);
 	});

@@ -10,7 +10,7 @@ import {
 } from "../../core/my-work-observability.js";
 import { db } from "../../db/kysely.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
-import { countAssignedActiveTasks } from "./my-work-count.js";
+import { summarizeAssignedActiveTasks } from "./my-work-count.js";
 import { createMarkDoneHandler } from "./my-work-mark-done-handler.js";
 import { parseMyWorkQuery } from "./my-work-query-parser.js";
 import { workItemParams } from "./my-work-route-params.js";
@@ -169,9 +169,9 @@ export function createMyWorkRouter(
 	const router = Router();
 	router.use(createMyWorkAuthMiddleware(observability));
 	router.get("/count", async (req, res) => {
-		res.json({
-			count: await countAssignedActiveTasks(options.dbExec ?? db, req.user!.id),
-		});
+		res.json(
+			await summarizeAssignedActiveTasks(options.dbExec ?? db, req.user!.id),
+		);
 	});
 	router.get("/", createListHandler(methods, observability));
 	router.get("/:workspaceId/:source/:key", createDetailHandler(methods));
