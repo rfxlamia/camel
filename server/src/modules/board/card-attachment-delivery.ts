@@ -3,6 +3,7 @@ import * as path from "node:path";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { config } from "../../config.js";
 import { db } from "../../db/kysely.js";
+import { matchesIfNoneMatch } from "../../lib/http-etag.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parsePositiveIntegerParam } from "../../validators/schemas.js";
 
@@ -146,15 +147,6 @@ function safeDownloadFilename(
 			mimeType as keyof typeof MIME_TO_DOWNLOAD_EXTENSION
 		];
 	return extension ? `${safeBasename}.${extension}` : safeBasename;
-}
-
-function matchesIfNoneMatch(req: Request, etag: string): boolean {
-	const value = req.headers["if-none-match"];
-	if (typeof value !== "string") return false;
-	return value
-		.split(",")
-		.map((candidate) => candidate.trim())
-		.some((candidate) => candidate === etag || candidate === `W/${etag}`);
 }
 
 export async function deliverAttachment(

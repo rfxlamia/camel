@@ -1,7 +1,6 @@
 import { Calendar, ChevronDown, ChevronRight } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import {
-	assigneeInitials,
 	formatDueDate,
 	isCardDone,
 	isDueOverdue,
@@ -10,6 +9,7 @@ import {
 	type PickerOption,
 	TrackerPropertyPicker,
 } from "../../shared/TrackerPropertyPicker";
+import { UserAvatar } from "../../shared/UserAvatar";
 import type { Card, Column } from "../../types";
 import { columnColorPreviewStyle } from "./columnColorUtils";
 
@@ -100,13 +100,14 @@ function ListRow({
 				{card.assignees.length > 0 && (
 					<div className="flex -space-x-1.5">
 						{card.assignees.slice(0, 2).map((assignee) => (
-							<span
+							<UserAvatar
 								key={assignee.id}
-								className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white bg-primary-100 text-[10px] font-semibold text-primary-800"
+								userId={assignee.id}
+								name={assignee.displayName}
+								size={20}
+								className="border border-white"
 								title={assignee.displayName}
-							>
-								{assigneeInitials(assignee.displayName)}
-							</span>
+							/>
 						))}
 					</div>
 				)}

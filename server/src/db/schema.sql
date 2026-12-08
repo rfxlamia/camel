@@ -240,6 +240,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS
 -- Better Auth expects an `image` column for OAuth avatar URLs (not remapped in fields config).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS image TEXT;
 
+-- Avatar picked in Settings (Avatartion part indexes); NULL = use provider photo or initials.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_config JSONB;
+
 -- Better Auth OAuth identity table (one row per provider-link per user).
 CREATE TABLE IF NOT EXISTS ba_accounts (
   id                        TEXT PRIMARY KEY,

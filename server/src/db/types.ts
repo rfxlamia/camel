@@ -216,6 +216,7 @@ export interface Settings {
 }
 
 export interface Users {
+	avatar_config: Json | null;
 	created_at: Generated<Timestamp>;
 	display_name: string;
 	email: string | null;

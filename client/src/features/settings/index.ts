@@ -1,5 +1,7 @@
 import { createSettingsApi } from "./settingsApi";
 
+export { AvatarSection } from "./AvatarSection";
+export { default as ChangePasswordSection } from "./ChangePasswordSection";
 export { DangerZoneSection } from "./DangerZoneSection";
 export { InviteMemberSection } from "./InviteMemberSection";
 export { default as LeaveWorkspaceSection } from "./LeaveWorkspaceSection";
@@ -9,7 +11,6 @@ export {
 	default as ManageMembersSection,
 	type ManageMembersSectionProps,
 } from "./ManageMembersSection";
-export { default as ChangePasswordSection } from "./ChangePasswordSection";
 export { PasswordSettings } from "./PasswordSettings";
 export { SettingsSection } from "./SettingsSection";
 export { type Setting, type SettingsMap } from "./settingsTypes";

@@ -43,6 +43,7 @@ describe("api compatibility surface", () => {
 				"focus",
 				"getActivity",
 				"getAgentArtifact",
+				"getAvatar",
 				"getAgentBoard",
 				"getAgentBoards",
 				"getAgentCardOutput",
@@ -77,11 +78,13 @@ describe("api compatibility surface", () => {
 				"me",
 				"moveCard",
 				"register",
+				"removeAvatar",
 				"removeWorkspaceMember",
 				"resetSettings",
 				"retryAgentBoard",
 				"reorderTrackerItem",
 				"reorderWorkItem",
+				"saveAvatar",
 				"sendAgentBoardMessage",
 				"changePassword",
 				"setPassword",
@@ -169,6 +172,47 @@ describe("shared request boundary", () => {
 			"/api/auth/sign-in/social",
 			expect.objectContaining({ method: "POST", credentials: "same-origin" }),
 		);
+	});
+
+	it("avatar calls hit /avatars/me with the right verbs", async () => {
+		mockFetch.mockClear();
+		const config = {
+			v: 1 as const,
+			face: 1,
+			hair: 2,
+			eyes: 1,
+			mouth: 1,
+			outfit: 1,
+			accessory: 1,
+			facialHair: 1,
+			bg: 0,
+		};
+		mockFetch
+			.mockResolvedValueOnce({
+				ok: true,
+				status: 200,
+				json: () => Promise.resolve({ config: null, parts: {} }),
+			})
+			.mockResolvedValueOnce({
+				ok: true,
+				status: 200,
+				json: () => Promise.resolve({ config }),
+			})
+			.mockResolvedValueOnce({ ok: true, status: 204 });
+		const { api } = await import("./api");
+
+		await api.getAvatar();
+		await api.saveAvatar(config);
+		await api.removeAvatar();
+
+		expect(
+			mockFetch.mock.calls.map(([url, init]) => [url, init?.method]),
+		).toEqual([
+			["/api/avatars/me", undefined],
+			["/api/avatars/me", "PUT"],
+			["/api/avatars/me", "DELETE"],
+		]);
+		expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual(config);
 	});
 
 	it("changePassword posts current and new password to /auth/change-password", async () => {

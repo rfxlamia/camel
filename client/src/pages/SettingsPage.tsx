@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "react-router";
 import {
+	AvatarSection,
 	canEditWorkspaceSettings,
 	DangerZoneSection,
 	InviteMemberSection,
@@ -63,6 +64,8 @@ export default function SettingsPage() {
 			<LeaveWorkspaceSection />
 
 			<WorkspaceIdentitySection />
+
+			<AvatarSection />
 
 			<PasswordSettings />
 
