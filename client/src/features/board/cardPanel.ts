@@ -73,6 +73,8 @@ export function describeCardEvent(event: ActivityEvent): string {
 			return "added an image to this card";
 		case "attachment_removed":
 			return "removed an image from this card";
+		case "comment_added":
+			return "commented on this card";
 		default:
 			return "changed this card";
 	}

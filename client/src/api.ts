@@ -3,6 +3,7 @@ import { createAgentApi } from "./features/agent";
 import { createAuthApi } from "./features/auth";
 import { createBoardApi } from "./features/board";
 import { createChatApi } from "./features/chat";
+import { createCommentsApi } from "./features/comments";
 import { createFocusApi } from "./features/focus";
 import { createMyWorkApi } from "./features/my-work";
 import { createNotificationsApi } from "./features/notifications";
@@ -35,6 +36,7 @@ export const api = {
 	...createBoardApi(request),
 	...createAuthApi(request),
 	...createActivityApi(request),
+	...createCommentsApi(request),
 	...createNotificationsApi(request),
 	...createSettingsApi(request),
 	...createWorkspacesApi(request),

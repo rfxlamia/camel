@@ -22,6 +22,14 @@ function makeEvent(patch: Partial<ActivityEvent>): ActivityEvent {
 	};
 }
 
+describe("describeEvent comment activity (#237)", () => {
+	it("describes comment_added with the card title", () => {
+		expect(describeEvent(makeEvent({ type: "comment_added" }))).toBe(
+			"commented on “Screenshot card”",
+		);
+	});
+});
+
 describe("describeEvent attachment activity", () => {
 	it("describes attachment_added with card title and no image markup", () => {
 		const event = makeEvent({

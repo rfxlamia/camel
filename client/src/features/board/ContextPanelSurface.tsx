@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useShowToast } from "../../shared/ToastContext";
+import { CommentsSection } from "../comments";
 import { StarButton } from "../starred";
 import type { useBoard } from "./BoardContext";
 import { ContextPanelEditor } from "./ContextPanelEditor";
@@ -144,6 +145,7 @@ export function ContextPanelSurface({
 					onClose={close}
 					renderFocusEntryButton={renderFocusEntryButton}
 				>
+					<CommentsSection cardId={card.id} refreshTick={board.refreshTick} />
 					<ActivitySection board={board} cardId={card.id} />
 					<TicketHistorySection cardId={card.id} />
 					<DangerZone onDelete={onDelete} />

@@ -44,6 +44,11 @@ const TYPE_META: Record<
 		badge: "bg-error-100 text-error-900",
 		dot: "bg-error-500",
 	},
+	comment_added: {
+		label: "Commented",
+		badge: "bg-info-100 text-info-900",
+		dot: "bg-info-500",
+	},
 };
 
 export default function ActivityPage() {
