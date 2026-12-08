@@ -1,13 +1,27 @@
 import { Router } from "express";
+import { pool } from "../db/pool.js";
 import { requireWorkspaceMember } from "../middleware/workspace.js";
+import { createCardEditingRouter } from "../realtime/card-editing-router.js";
 import {
+	cardEditors,
 	clearPresence,
 	heartbeat,
 	onlineUsers,
+	setCardEditing,
 	sseHandler,
 } from "../realtime.js";
 
 export const presenceRouter = Router({ mergeParams: true });
+presenceRouter.use(
+	createCardEditingRouter({
+		query: pool,
+		requireMember: requireWorkspaceMember,
+		manager: {
+			setCardEditing: (...args) => setCardEditing(...args),
+			cardEditors: (...args) => cardEditors(...args),
+		},
+	}),
+);
 
 presenceRouter.post(
 	"/presence/heartbeat",

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { parseMyWorkDetailState } from "../features/my-work";
 import { NotificationsProvider } from "../features/notifications";
+import { GlobalSearch } from "../features/search";
 import { AutoErrorListener } from "../shared/AutoErrorListener";
 import { FloatingChatButton } from "../shared/FloatingChatButton";
 import Toast from "../shared/Toast";
@@ -68,6 +69,7 @@ export default function AppLayout() {
 					{/* Kept: without it a user with no workspace selected gets a
 					    blank screen and no picker, since the sidebar is gone. */}
 					<WorkspaceOverlays />
+					<GlobalSearch />
 					<Outlet />
 					<ToastHost />
 					<AutoErrorListener />
@@ -80,6 +82,7 @@ export default function AppLayout() {
 		<NotificationsProvider>
 			<div className="flex h-dvh min-h-0 overflow-hidden bg-canvas">
 				<WorkspaceOverlays />
+				<GlobalSearch />
 				<Sidebar
 					collapsed={collapsed}
 					onToggle={() => setCollapsed((c) => !c)}

@@ -11,6 +11,7 @@ import {
 } from "../../shared/boardViewUtils";
 import { UserAvatar } from "../../shared/UserAvatar";
 import type { Card } from "../../types";
+import { CardEditingIndicator } from "./CardEditingIndicator";
 import { orderCardAttachments } from "./cardAttachmentUtils";
 
 interface Props {
@@ -87,6 +88,7 @@ export function CardBody({ card }: { card: Card }) {
 	const extraCount = attachments.length - 1;
 	return (
 		<>
+			<CardEditingIndicator cardId={card.id} />
 			{(labels.length > 0 || card.key) && (
 				<div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
 					{labels.map((label) => (

@@ -1,4 +1,5 @@
 import type { AuthUser } from "../auth.js";
+import { createCardEditingManager } from "./card-editing.js";
 import {
 	PRESENCE_TTL_SECONDS,
 	workspacePresenceKey,
@@ -81,5 +82,10 @@ export function createPresenceManager({
 		}
 	}
 
-	return { heartbeat, clearPresence, onlineUsers };
+	return {
+		heartbeat,
+		clearPresence,
+		onlineUsers,
+		...createCardEditingManager({ presence, isRedisAvailable }),
+	};
 }

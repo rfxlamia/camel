@@ -970,3 +970,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_focus_sessions_active_unique
 
 CREATE INDEX IF NOT EXISTS idx_focus_sessions_history
   ON focus_sessions (user_id, workspace_id, finished_at);
+
+-- Personal navigation preferences; targets are checked against live access on reads/writes.
+CREATE TABLE IF NOT EXISTS user_stars (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('board', 'project', 'task')),
+  target_id INTEGER NOT NULL CHECK (target_id > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, kind, target_id)
+);

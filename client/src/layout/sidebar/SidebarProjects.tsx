@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { NavLink } from "react-router";
 import { api } from "../../api";
 import { useBoard } from "../../features/board";
+import { StarButton } from "../../features/starred";
 import { type RollupResult, rollup } from "../../shared/trackerRollup";
 import type { TrackerProject, WorkItem } from "../../types";
 
@@ -159,10 +160,10 @@ function SidebarProjectRows({ workspaceId }: { workspaceId: number }) {
 						PROJECT_DOT_COLORS[project.id % PROJECT_DOT_COLORS.length];
 
 					return (
-						<li key={project.id}>
+						<li key={project.id} className="flex items-start">
 							<NavLink
 								to={`/tracker/p/${project.id}`}
-								className="block rounded-md px-2.5 py-2 text-neutral-700 hover:bg-neutral-900/5 aria-[current=page]:bg-neutral-900/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
+								className="min-w-0 flex-1 block rounded-md px-2.5 py-2 text-neutral-700 hover:bg-neutral-900/5 aria-[current=page]:bg-neutral-900/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
 							>
 								<div className="flex items-center gap-2">
 									<span
@@ -197,6 +198,11 @@ function SidebarProjectRows({ workspaceId }: { workspaceId: number }) {
 									)}
 								</div>
 							</NavLink>
+							<StarButton
+								kind="project"
+								targetId={project.id}
+								label={`project ${project.name}`}
+							/>
 						</li>
 					);
 				})}

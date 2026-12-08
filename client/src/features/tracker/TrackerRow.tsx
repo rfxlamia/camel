@@ -23,6 +23,7 @@ import {
 	buildTrackerRowPickerState,
 	buildTrackerRowStatusOptions,
 } from "./trackerRowPickerOptions";
+import { useTrackerRowEditingPresence } from "./useTrackerRowEditingPresence";
 import { useTrackerRowOpenPicker } from "./useTrackerRowOpenPicker";
 
 interface Props {
@@ -74,6 +75,7 @@ export default function TrackerRow({
 }: Props) {
 	const { openPicker, requestPicker, datePopoverRef, kebabRef } =
 		useTrackerRowOpenPicker();
+	useTrackerRowEditingPresence(item, openPicker);
 	const glyph = statusGlyphSpec(statuses, item.status.id);
 	const {
 		selectedProject,

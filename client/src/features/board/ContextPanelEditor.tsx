@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useCardEditingLease } from "../../shared/useCardEditingLease";
 import { ContextPanelEditorView } from "./ContextPanelEditorView";
 import {
 	type ContextPanelEditorInput,
@@ -16,6 +17,7 @@ export function ContextPanelEditor({
 	onClose: () => void;
 	children?: ReactNode;
 }) {
+	const lease = useCardEditingLease(card.id);
 	const viewProps = useContextPanelEditor({
 		board,
 		card,
@@ -26,6 +28,13 @@ export function ContextPanelEditor({
 		<ContextPanelEditorView
 			{...viewProps}
 			onClose={onClose}
+			onEditingStart={lease.focus}
+			onEditingInput={lease.begin}
+			onEditingEnd={lease.blur}
+			save={async () => {
+				lease.end();
+				await viewProps.save();
+			}}
 			children={children}
 		/>
 	);

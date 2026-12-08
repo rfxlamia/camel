@@ -4,6 +4,7 @@ import {
 	type MyWorkRequest,
 } from "./myWork";
 
+export { MyWorkCountBadge, MyWorkCountProvider } from "./MyWorkCount";
 // Load transport factories before UI re-exports, which can import the facade.
 export { MyWorkPageView, type MyWorkPageViewProps } from "./MyWorkPageView";
 export {
