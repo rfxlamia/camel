@@ -9,15 +9,16 @@ name: CE
 # Needs the repository secret OPENROUTER_API_KEY. Without it the job reports
 # that CE did not run and passes.
 #
-# Screenshots are pushed to the orphan branch `ce-evidence` (publish: branch)
-# so they show inline in the comment. Images there are permanent and public in
-# a public repository; only seeded demo data is on screen. Set publish to
-# `none` below to keep them in the workflow artifact only.
+# Screenshots and report.html go to the workflow artifact linked from the
+# comment (publish: none). Inline screenshots (publish: branch) need a CE
+# release that ships it: v0 (v0.1.1) rejects it as not implemented, and
+# rfxlamia/ce main cannot be used as an action ref yet because the action
+# download fails on its broken symlink .kiro/skills/brag.
 on:
   pull_request:
 
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
 
 concurrency:
@@ -105,10 +106,8 @@ jobs:
       # ce.yml, uploads the run as an artifact and posts the comment.
       - name: Run CE
         if: env.HAS_KEY == 'true'
-        # Pinned to rfxlamia/ce main (2026-12-02): the v0 / v0.1.1 release rejects
-        # `publish: branch` as not implemented; main ships it in action/dist.
-        uses: rfxlamia/ce@a0d4f718ac419c147a24c693fbacb4e943e4cfc8 # main
+        uses: rfxlamia/ce@7eb4ac69fbe9d02baab62a0b630811af91097b05 # v0.1.1 (v0)
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         with:
-          publish: branch
+          publish: none
