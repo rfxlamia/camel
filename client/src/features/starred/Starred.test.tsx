@@ -19,6 +19,11 @@ vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({
 		activeWorkspaceId: state.workspaceId,
 		user: { id: 7 },
+		settings: { boardName: "Camel", logoPath: null },
+		workspaces: [],
+		pendingInvites: [],
+		remindedInviteIds: [],
+		switchConfirm: { open: false },
 	}),
 }));
 vi.mock("./starredApi", () => ({
@@ -26,6 +31,7 @@ vi.mock("./starredApi", () => ({
 }));
 
 import { api } from "../../api";
+import { MobileNav } from "../../layout/sidebar/MobileNav";
 import { SidebarProjects } from "../../layout/sidebar/SidebarProjects";
 
 vi.mock("../../features/board", async (importOriginal) => ({
@@ -62,6 +68,54 @@ afterEach(() => {
 	state.workspaceId = 1;
 });
 describe("Starred", () => {
+	it("opens a starred shortcut and closes the mobile drawer", async () => {
+		state.list.mockResolvedValue([row]);
+		const onClose = vi.fn();
+		render(
+			<MemoryRouter>
+				<StarredProvider>
+					<MobileNav
+						open
+						onClose={onClose}
+						mode="kanban"
+						onModeChange={() => {}}
+					/>
+					<LocationProbe />
+				</StarredProvider>
+			</MemoryRouter>,
+		);
+		fireEvent.click(await screen.findByRole("link", { name: "Board one" }));
+		expect(onClose).toHaveBeenCalledOnce();
+		expect(screen.getByTestId("location").textContent).toBe("/board");
+		expect(
+			screen.getAllByRole("button", { name: "Unstar board" }),
+		).toHaveLength(2);
+	});
+	it("keeps the new workspace list when an old toggle finishes", async () => {
+		let finishToggle!: () => void;
+		let finishList!: (items: unknown) => void;
+		state.list.mockResolvedValueOnce([row]);
+		state.set.mockReturnValue(
+			new Promise<void>((resolve) => {
+				finishToggle = resolve;
+			}),
+		);
+		const view = render(<App />);
+		await screen.findByText("Board one");
+		fireEvent.click(screen.getAllByRole("button", { name: "Unstar board" })[0]);
+		state.list.mockReturnValueOnce(
+			new Promise((resolve) => {
+				finishList = resolve;
+			}),
+		);
+		state.workspaceId = 2;
+		view.rerender(<App />);
+		await act(async () => finishToggle());
+		await act(async () =>
+			finishList([{ ...row, workspaceId: 2, targetId: 2, title: "Board two" }]),
+		);
+		expect(screen.getByText("Board two")).toBeTruthy();
+	});
 	it("renders authorized list/count and persists unstar", async () => {
 		state.list.mockResolvedValue([row]);
 		state.set.mockResolvedValue(undefined);

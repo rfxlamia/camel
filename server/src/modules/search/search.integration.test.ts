@@ -79,6 +79,22 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				[],
 			);
 		});
+		it("excludes agent-board cards from task destinations", async () => {
+			const q = scratch.client;
+			await q.query(
+				`WITH board AS (
+					INSERT INTO agent_boards(workspace_id,user_id,template_id,original_intent,status)
+					VALUES ($1,$2,'status-report','fixture','approved') RETURNING id
+				), col AS (
+					INSERT INTO columns(workspace_id,board_id,title,position)
+					SELECT $1,id,'Agent column',1 FROM board RETURNING id
+				)
+				INSERT INTO cards(workspace_id,column_id,status_id,key_number,title,position)
+				SELECT $1,col.id,c.status_id,3,'Agent-only destination',1 FROM col, cards c WHERE c.id=$3`,
+				[ws, alice, taskId],
+			);
+			expect(await searchTargets(q, alice, ws, "Agent-only")).toEqual([]);
+		});
 		it("enforces access, literal wildcard, and excludes deleted targets", async () => {
 			expect(await searchTargets(scratch.client, bob, ws, "Search")).toEqual(
 				[],
@@ -115,6 +131,24 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(await searchTargets(scratch.client, alice, ws, "item")).toEqual(
 				first,
 			);
+		});
+		it("ranks exact keys ahead of 25 title matches and keeps foreign-prefix title matches", async () => {
+			await scratch.client.query(
+				"UPDATE cards SET deleted_at=NULL WHERE id=$1",
+				[taskId],
+			);
+			await scratch.client.query(
+				`INSERT INTO tracker_projects(workspace_id,name,position) SELECT $1,'Crowd SW-2 XX-2 '||g,g/100.0 FROM generate_series(1,30) AS g`,
+				[ws],
+			);
+			for (const term of ["2", "SW-2"]) {
+				const results = await searchTargets(scratch.client, alice, ws, term);
+				expect(results).toHaveLength(25);
+				expect(results[0]).toMatchObject({ kind: "task", targetId: taskId });
+			}
+			const foreign = await searchTargets(scratch.client, alice, ws, "XX-2");
+			expect(foreign).toHaveLength(25);
+			expect(foreign.every((result) => result.kind === "project")).toBe(true);
 		});
 	},
 );

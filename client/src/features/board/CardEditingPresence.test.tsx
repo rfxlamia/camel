@@ -90,10 +90,10 @@ vi.mock("./BoardCardTaxonomyFields", async () => {
 vi.mock("./CardAttachments", () => ({ default: () => null }));
 
 import { ApiError } from "../../shared/apiRequest";
+import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
 import { PresenceProvider } from "../../shared/PresenceContext";
 import { useCardEditingLease } from "../../shared/useCardEditingLease";
 import { TrackerRow } from "../tracker";
-import { CardEditingIndicator } from "./CardEditingIndicator";
 import { ContextPanelEditor } from "./ContextPanelEditor";
 import ListView from "./ListView";
 
@@ -354,8 +354,10 @@ describe("card editing presence", () => {
 				</MemoryRouter>
 			);
 		}
+		mocks.get.mockResolvedValue([editor(2, "Bob")]);
 		const view = render(<Row source="board" />);
 		await flush();
+		expect(screen.getByText("Bob is editing")).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "More properties" }));
 		await flush();
 		expect(mocks.set).not.toHaveBeenCalled();
@@ -376,6 +378,7 @@ describe("card editing presence", () => {
 		await flush();
 		expect(mocks.set.mock.calls.some((call) => call[3] === false)).toBe(true);
 		view.rerender(<Row source="tracker" />);
+		expect(screen.queryByText("Bob is editing")).toBeNull();
 		await flush();
 		mocks.set.mockClear();
 		fireEvent.click(screen.getByRole("button", { name: "Backlog, CA-1" }));
@@ -439,6 +442,7 @@ it("does not let completion of an old save end a new editing cycle", async () =>
 });
 
 it("leases the real board list column picker through selection, Escape and unmount", async () => {
+	mocks.get.mockResolvedValue([editor(2, "Bob")]);
 	const onColumnChange = vi.fn();
 	const task = card();
 	const columns = [
@@ -456,6 +460,7 @@ it("leases the real board list column picker through selection, Escape and unmou
 	);
 	await flush();
 	expect(mocks.set).not.toHaveBeenCalled();
+	expect(screen.getByText("Bob is editing")).toBeTruthy();
 	const open = async () => {
 		fireEvent.click(screen.getByRole("button", { name: "Backlog, A task" }));
 		await flush();

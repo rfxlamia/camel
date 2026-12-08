@@ -17,27 +17,35 @@ export async function searchTargets(
 	if (!term.trim()) return [];
 	const canonical = parseKeyFromUrl(term.toUpperCase());
 	const candidate = /^\d+$/.test(term) ? Number(term) : canonical?.keyNumber;
-	const keyNumber =
+	let keyNumber =
 		candidate !== undefined &&
 		Number.isSafeInteger(candidate) &&
 		candidate > 0 &&
 		candidate <= 2147483647
 			? candidate
 			: null;
+	let workspaceName: string | null = null;
+	if (canonical && keyNumber !== null) {
+		const {
+			rows: [workspace],
+		} = await q.query<{ name: string }>(
+			"SELECT name FROM workspaces WHERE id=$1",
+			[workspaceId],
+		);
+		if (workspace && derivePrefix(workspace.name) === canonical.prefix) {
+			workspaceName = workspace.name;
+		} else {
+			keyNumber = null;
+		}
+	}
 	const { rows } = await q.query<RawNavigationRow>(
 		`WITH targets AS (${NAVIGATION_TARGETS}) SELECT ${NAVIGATION_COLUMNS}
  FROM targets t JOIN workspace_members wm ON wm.workspace_id=t.workspace_id AND wm.user_id=$1
+ CROSS JOIN LATERAL (SELECT coalesce(t.key_number=$4 AND ($5::text IS NULL OR t.workspace_name=$5), false) AS exact_key) rank
  WHERE t.workspace_id=$2 AND t.kind IN ('task','project')
- AND (t.title ILIKE $3 ESCAPE '\\' OR t.key_number=$4)
- ORDER BY lower(t.title),t.kind,t.target_id LIMIT 25`,
-		[userId, workspaceId, buildSearchPattern(term), keyNumber],
+ AND (t.title ILIKE $3 ESCAPE '\\' OR rank.exact_key)
+ ORDER BY rank.exact_key DESC,lower(t.title),t.kind,t.target_id LIMIT 25`,
+		[userId, workspaceId, buildSearchPattern(term), keyNumber, workspaceName],
 	);
-	return rows
-		.filter(
-			(row) =>
-				!canonical ||
-				row.title.toLowerCase().includes(term.toLowerCase()) ||
-				derivePrefix(row.workspaceName) === canonical.prefix,
-		)
-		.map(serializeNavigationTarget);
+	return rows.map(serializeNavigationTarget);
 }

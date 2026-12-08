@@ -56,13 +56,8 @@ export function createCardEditingManager({
 	now = Date.now,
 }: Options) {
 	const local = new Map<string, StoredEditor>();
-	const revisions = new Map<number, number>(),
-		pendingWrites = new Map<number, number>();
-	const bump = (workspaceId: number) => {
-		const next = (revisions.get(workspaceId) ?? 0) + 1;
-		revisions.set(workspaceId, next);
-		return next;
-	};
+	const reads = new Map<number, Promise<void>>();
+	const pendingWrites = new Map<number, number>();
 	const prune = () => {
 		for (const [key, row] of local)
 			if (Date.parse(row.expiresAt) <= now()) local.delete(key);
@@ -80,7 +75,6 @@ export function createCardEditingManager({
 			const remaining = (pendingWrites.get(workspaceId) ?? 1) - 1;
 			if (remaining) pendingWrites.set(workspaceId, remaining);
 			else pendingWrites.delete(workspaceId);
-			bump(workspaceId);
 		}
 	}
 	async function setCardEditing(
@@ -91,7 +85,7 @@ export function createCardEditingManager({
 		editing: boolean,
 	): Promise<void> {
 		prune();
-		bump(workspaceId);
+		reads.delete(workspaceId);
 		const key = `camel:workspace:${workspaceId}:editing:${cardId}:${user.id}:${sessionId}`;
 		if (!editing) {
 			local.delete(key);
@@ -116,36 +110,42 @@ export function createCardEditingManager({
 				}),
 			);
 	}
+	async function readRedisEditors(workspaceId: number) {
+		if (!presence?.scanIterator || !presence.mGet) return null;
+		try {
+			const keys: string[] = [];
+			for await (const batch of presence.scanIterator({
+				MATCH: `camel:workspace:${workspaceId}:editing:*`,
+			}))
+				keys.push(...(Array.isArray(batch) ? batch : [batch]));
+			const values = keys.length ? await presence.mGet(keys) : [];
+			const remote = new Map<string, StoredEditor>();
+			values.forEach((value, index) => {
+				if (value === null) return;
+				const row = decode(value, workspaceId, now());
+				if (row) remote.set(keys[index], row);
+			});
+			return remote;
+		} catch {
+			return null;
+		}
+	}
 	async function cardEditors(workspaceId: number): Promise<CardEditor[]> {
-		prune();
-		const revision = bump(workspaceId);
-		if (isRedisAvailable() && presence?.scanIterator && presence.mGet) {
-			try {
-				const keys: string[] = [];
-				for await (const batch of presence.scanIterator({
-					MATCH: `camel:workspace:${workspaceId}:editing:*`,
-				}))
-					keys.push(...(Array.isArray(batch) ? batch : [batch]));
-				const values = keys.length ? await presence.mGet(keys) : [];
-				const remote = new Map<string, StoredEditor>();
-				values.forEach((value, index) => {
-					if (value === null) return;
-					const row = decode(value, workspaceId, now());
-					if (row) remote.set(keys[index], row);
-				});
-				// A healthy read reflects stops from other instances. An older read must
-				// never erase a newer local start/stop or an unacknowledged write.
-				if (
-					revisions.get(workspaceId) === revision &&
-					!pendingWrites.has(workspaceId)
-				) {
+		if (isRedisAvailable() && !pendingWrites.has(workspaceId)) {
+			let flight = reads.get(workspaceId);
+			if (!flight) {
+				flight = readRedisEditors(workspaceId).then((remote) => {
+					// A local start or stop invalidates the in-flight snapshot.
+					if (reads.get(workspaceId) !== flight) return;
+					reads.delete(workspaceId);
+					if (!remote) return;
 					for (const [key, row] of local)
 						if (row.workspaceId === workspaceId) local.delete(key);
 					for (const [key, row] of remote) local.set(key, row);
-				}
-			} catch {
-				/* retain the unexpired local snapshot on a partial/failed read */
+				});
+				reads.set(workspaceId, flight);
 			}
+			await flight;
 		}
 		prune();
 		const unique = new Map<string, CardEditor>();

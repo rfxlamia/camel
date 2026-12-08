@@ -149,4 +149,25 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("My Work global count", () => {
 		);
 		expect(await countAssignedActiveTasks(executor, alice)).toBe(58);
 	});
+	it("excludes assigned agent cards and cards without keys", async () => {
+		const q = scratch.client;
+		const before = await countAssignedActiveTasks(executor, bob);
+		await q.query(
+			`WITH board AS (
+				INSERT INTO agent_boards(workspace_id,user_id,template_id,original_intent,status)
+				VALUES ($1,$2,'status-report','fixture','approved') RETURNING id
+			), col AS (
+				INSERT INTO columns(workspace_id,board_id,title,position)
+				SELECT $1,id,'Agent column',1 FROM board RETURNING id
+			), excluded AS (
+				INSERT INTO cards(workspace_id,column_id,status_id,key_number,title,position)
+				SELECT $1,id,$3::integer,64,'Agent task',1 FROM col
+				UNION ALL SELECT $1,NULL,$3,NULL,'Keyless task',2
+				RETURNING id
+			)
+			INSERT INTO card_assignees(card_id,user_id) SELECT id,$2 FROM excluded`,
+			[ws1, bob, activeStatus],
+		);
+		expect(await countAssignedActiveTasks(executor, bob)).toBe(before);
+	});
 });

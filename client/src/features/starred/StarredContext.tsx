@@ -33,8 +33,8 @@ export function StarredProvider({ children }: { children: ReactNode }) {
 	currentScope.current = scope;
 	const items = snapshot.scope === scope ? snapshot.items : [];
 	const load = useCallback(async () => {
+		if (activeWorkspaceId === null || currentScope.current !== scope) return;
 		const request = ++revision.current;
-		if (activeWorkspaceId === null) return;
 		try {
 			const rows = await starredApi.list(activeWorkspaceId);
 			if (request === revision.current && currentScope.current === scope) {

@@ -30,7 +30,7 @@ export function StarButton({
 		</button>
 	);
 }
-export function StarredSidebar() {
+export function StarredSidebar({ onNavigate }: { onNavigate?: () => void }) {
 	const stars = useStarred();
 	const { activeWorkspaceId } = useWorkspace();
 	if (!stars || activeWorkspaceId == null) return null;
@@ -65,6 +65,7 @@ export function StarredSidebar() {
 						<Link
 							className="min-w-0 flex-1 truncate rounded-md px-2.5 py-2 text-sm text-neutral-700 hover:bg-neutral-100"
 							to={item.href}
+							onClick={onNavigate}
 						>
 							{item.title}
 						</Link>

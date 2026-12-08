@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { NavLink } from "react-router";
 import { MyWorkCountBadge } from "../../features/my-work";
 import { SearchButton } from "../../features/search";
+import { StarredSidebar } from "../../features/starred";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { ModeSwitcher } from "./ModeSwitcher";
 import { AGENT_NAV, KANBAN_NAV, SETTINGS_ITEM } from "./navItems";
@@ -91,6 +92,7 @@ export function MobileNav({
 							{to === "/my-work" && <MyWorkCountBadge />}
 						</NavLink>
 					))}
+					<StarredSidebar onNavigate={onClose} />
 				</nav>
 
 				{/* Footer */}

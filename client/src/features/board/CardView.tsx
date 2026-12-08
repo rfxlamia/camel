@@ -9,9 +9,9 @@ import {
 	isCardDone,
 	isDueOverdue,
 } from "../../shared/boardViewUtils";
+import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
 import { UserAvatar } from "../../shared/UserAvatar";
 import type { Card } from "../../types";
-import { CardEditingIndicator } from "./CardEditingIndicator";
 import { orderCardAttachments } from "./cardAttachmentUtils";
 
 interface Props {

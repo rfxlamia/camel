@@ -204,3 +204,37 @@ it("keeps an unacknowledged write while a healthy read is still empty", async ()
 	await pending;
 	expect(await manager.cardEditors(1)).toHaveLength(1);
 });
+
+it("shares a successful Redis snapshot with a concurrent reader", async () => {
+	const { redis, data } = cache();
+	const writer = createCardEditingManager({
+		presence: redis,
+		isRedisAvailable: () => true,
+		now: () => 0,
+	});
+	const reader = createCardEditingManager({
+		presence: redis,
+		isRedisAvailable: () => true,
+		now: () => 0,
+	});
+	await writer.setCardEditing(1, 42, alice, "a", true);
+	let finish!: () => void;
+	redis.mGet = vi
+		.fn<NonNullable<PresenceLike["mGet"]>>()
+		.mockImplementationOnce(
+			(keys) =>
+				new Promise((resolve) => {
+					finish = () => resolve(keys.map((key) => data.get(key) ?? null));
+				}),
+		)
+		.mockRejectedValue(new Error("offline"));
+	const first = reader.cardEditors(1);
+	await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+	const second = reader.cardEditors(1);
+	finish();
+	const snapshots = await Promise.all([first, second]);
+	expect(snapshots.map((rows) => rows.map((row) => row.cardId))).toEqual([
+		[42],
+		[42],
+	]);
+});
