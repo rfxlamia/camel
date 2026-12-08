@@ -85,3 +85,7 @@ deploy/*-ggf.sh
 deploy/nginx/*ggf*
 deploy/maintenance/
 deploy/CUTOVER-CHECKLIST.md
+
+# UI screenshot run output
+.ui-screenshots/
+app.log
