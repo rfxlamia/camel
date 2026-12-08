@@ -6,6 +6,7 @@ import {
 	tagClass,
 } from "../../shared/atomClasses";
 import { formatRelativeTime } from "../../types";
+import { CommentsSection } from "../comments";
 import { notificationTypeMeta } from "./InboxNotificationItem";
 import type { AppNotification } from "./notificationTypes";
 
@@ -21,9 +22,12 @@ interface InboxDetailPaneProps {
 	onOpenCard: (cardId: number) => void;
 }
 
+const COMMENT_TYPES = new Set<string>(["commented", "mentioned", "replied"]);
+
 /**
- * Read-only detail for one notification. No compose or reply: the inbox
- * only reports what happened and links back to the card.
+ * Detail for one notification, linking back to the card. Comment, mention
+ * and reply notifications for a card that still exists also show that card's
+ * comment thread with a composer, so the user can answer from the inbox.
  */
 export default function InboxDetailPane({
 	notification: n,
@@ -98,6 +102,13 @@ export default function InboxDetailPane({
 				<p className="rounded-md bg-neutral-100 px-3 py-2 text-neutral-600 text-sm">
 					Card no longer exists
 				</p>
+			)}
+
+			{n.cardId != null && !n.sourceDeleted && COMMENT_TYPES.has(n.type) && (
+				<div className="-mx-4">
+					{/* Keyed by notification so each one fetches the thread fresh. */}
+					<CommentsSection key={n.id} cardId={n.cardId} refreshTick={0} />
+				</div>
 			)}
 
 			{n.cardId != null && !n.sourceDeleted && (

@@ -25,7 +25,8 @@ import type { AppNotification } from "../types";
  * icon + semantic tint so its purpose is legible at a glance; rows are grouped
  * by day and an "Unread" filter narrows the view. Row, filter tab, and
  * skeleton views live in features/notifications. Choosing a row opens a
- * read-only detail pane beside the list; below `md` the detail replaces the
+ * detail pane beside the list (comment notifications include the card's
+ * thread and a composer); below `md` the detail replaces the
  * list and "Kembali" returns to it. The empty state names what lands here and
  * offers a way back to the board — never a dead end.
  */

@@ -8,7 +8,8 @@ import type { CardComment } from "./commentTypes";
 /**
  * Card comments, oldest first. Fetched on open and after every board refresh
  * (a teammate's comment arrives as `comment.created`, which refreshes the
- * board), so new comments show up live.
+ * board), so new comments show up live. If the list can't load, the
+ * section says so and hides the composer until a later fetch succeeds.
  */
 export function CommentsSection({
 	cardId,
@@ -19,6 +20,7 @@ export function CommentsSection({
 }) {
 	const { activeWorkspaceId } = useWorkspace();
 	const [comments, setComments] = useState<CardComment[] | null>(null);
+	const [loadFailed, setLoadFailed] = useState(false);
 	const latestRefreshTickRef = useRef(refreshTick);
 	latestRefreshTickRef.current = refreshTick;
 
@@ -31,9 +33,15 @@ export function CommentsSection({
 			.then(({ comments: list }) => {
 				if (active && latestRefreshTickRef.current === requestRefreshTick) {
 					setComments(list);
+					setLoadFailed(false);
 				}
 			})
-			.catch((err) => console.warn("card comments fetch failed", err));
+			.catch((err) => {
+				console.warn("card comments fetch failed", err);
+				if (active && latestRefreshTickRef.current === requestRefreshTick) {
+					setLoadFailed(true);
+				}
+			});
 		return () => {
 			active = false;
 		};
@@ -61,13 +69,18 @@ export function CommentsSection({
 			<h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
 				Comments
 			</h3>
-			{comments === null && (
+			{loadFailed && (
+				<p role="alert" className="mt-3 text-sm text-error-500">
+					Couldn't load comments.
+				</p>
+			)}
+			{!loadFailed && comments === null && (
 				<p className="mt-3 text-sm text-neutral-500">Loading comments...</p>
 			)}
-			{comments !== null && comments.length === 0 && (
+			{!loadFailed && comments !== null && comments.length === 0 && (
 				<p className="mt-3 text-sm text-neutral-500">No comments yet.</p>
 			)}
-			{comments !== null && comments.length > 0 && (
+			{!loadFailed && comments !== null && comments.length > 0 && (
 				<ol className="mt-3 space-y-3">
 					{comments.map((c) => (
 						<li key={c.id} className="text-sm">
@@ -89,7 +102,7 @@ export function CommentsSection({
 					))}
 				</ol>
 			)}
-			<CommentComposer onSubmit={post} />
+			{!loadFailed && <CommentComposer onSubmit={post} />}
 		</section>
 	);
 }

@@ -119,4 +119,20 @@ describe("CommentsSection", () => {
 		expect(await screen.findByText("from a teammate")).toBeTruthy();
 		expect(listCardComments).toHaveBeenCalledTimes(2);
 	});
+
+	it("says when comments can't load and hides the composer until a refresh works", async () => {
+		listCardComments.mockRejectedValueOnce(new Error("boom"));
+		const { rerender } = render(<CommentsSection cardId={5} refreshTick={0} />);
+		const alert = await screen.findByRole("alert");
+		expect(alert.textContent).toBe("Couldn't load comments.");
+		expect(screen.queryByLabelText("Write a comment")).toBe(null);
+
+		listCardComments.mockResolvedValueOnce({
+			comments: [comment({ id: 3, body: "back" })],
+		});
+		rerender(<CommentsSection cardId={5} refreshTick={1} />);
+		await screen.findByText("back");
+		expect(screen.queryByRole("alert")).toBe(null);
+		expect(screen.getByLabelText("Write a comment")).toBeTruthy();
+	});
 });
