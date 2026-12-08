@@ -67,6 +67,17 @@ export function onlineUsers(
 	return activeHub.onlineUsers(...args);
 }
 
+export function setCardEditing(
+	...args: Parameters<RealtimeHub["setCardEditing"]>
+): ReturnType<RealtimeHub["setCardEditing"]> {
+	return activeHub.setCardEditing(...args);
+}
+export function cardEditors(
+	...args: Parameters<RealtimeHub["cardEditors"]>
+): ReturnType<RealtimeHub["cardEditors"]> {
+	return activeHub.cardEditors(...args);
+}
+
 /** Replace the singleton only in integration tests that exercise the real hub. */
 export function setRealtimeHubForTests(hub: RealtimeHub | null): void {
 	activeHub = hub ?? createDisconnectedHub();
