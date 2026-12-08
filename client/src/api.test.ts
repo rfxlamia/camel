@@ -16,6 +16,7 @@ describe("api compatibility surface", () => {
 		expect(Object.keys(api).sort()).toEqual(
 			[
 				"acceptInvite",
+				"addChecklistItem",
 				"addWorkspaceMember",
 				"agentArtifactDownloadUrl",
 				"approveAgentBoard",
@@ -67,6 +68,7 @@ describe("api compatibility surface", () => {
 				"heartbeat",
 				"listActiveMyWorkCandidates",
 				"listCardComments",
+				"listChecklistItems",
 				"listMyWork",
 				"listTrackerItems",
 				"listTrackerProjects",
@@ -81,6 +83,7 @@ describe("api compatibility surface", () => {
 				"moveCard",
 				"register",
 				"removeAvatar",
+				"removeChecklistItem",
 				"removeWorkspaceMember",
 				"resetSettings",
 				"retryAgentBoard",
@@ -95,6 +98,7 @@ describe("api compatibility surface", () => {
 				"ticketIntake",
 				"transferWorkspaceOwnership",
 				"updateCard",
+				"updateChecklistItem",
 				"updateColumn",
 				"updateSettings",
 				"updateTrackerItem",

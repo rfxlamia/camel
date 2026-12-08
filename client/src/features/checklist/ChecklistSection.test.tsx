@@ -1,0 +1,161 @@
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChecklistItem } from "./checklistTypes";
+
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ activeWorkspaceId: 7 }),
+}));
+
+const listChecklistItems = vi.fn();
+const addChecklistItem = vi.fn();
+const updateChecklistItem = vi.fn();
+const removeChecklistItem = vi.fn();
+vi.mock("../../api", () => ({
+	api: {
+		listChecklistItems: (...a: unknown[]) => listChecklistItems(...a),
+		addChecklistItem: (...a: unknown[]) => addChecklistItem(...a),
+		updateChecklistItem: (...a: unknown[]) => updateChecklistItem(...a),
+		removeChecklistItem: (...a: unknown[]) => removeChecklistItem(...a),
+	},
+}));
+
+import { ChecklistSection } from "./ChecklistSection";
+
+function item(patch: Partial<ChecklistItem>): ChecklistItem {
+	return {
+		id: 1,
+		cardId: 5,
+		title: "Item",
+		done: false,
+		position: 1000,
+		createdAt: "2026-06-11T00:00:00.000Z",
+		...patch,
+	};
+}
+
+const two = () => ({
+	items: [
+		item({ id: 1, title: "Write tests", done: true }),
+		item({ id: 2, title: "Ship it", position: 2000 }),
+	],
+});
+
+afterEach(cleanup);
+beforeEach(() => {
+	for (const fn of [
+		listChecklistItems,
+		addChecklistItem,
+		updateChecklistItem,
+		removeChecklistItem,
+	])
+		fn.mockReset();
+});
+
+describe("ChecklistSection", () => {
+	it("lists items with the done/total count", async () => {
+		listChecklistItems.mockResolvedValue(two());
+		render(<ChecklistSection cardId={5} refreshTick={0} />);
+		const done = (await screen.findByRole("checkbox", {
+			name: "Write tests",
+		})) as HTMLInputElement;
+		expect(done.checked).toBe(true);
+		expect(
+			(screen.getByRole("checkbox", { name: "Ship it" }) as HTMLInputElement)
+				.checked,
+		).toBe(false);
+		expect(screen.getByLabelText("1 of 2 done").textContent).toBe("1/2");
+		expect(listChecklistItems).toHaveBeenCalledWith(7, 5);
+	});
+
+	it("checks an item and updates the count", async () => {
+		listChecklistItems.mockResolvedValue(two());
+		updateChecklistItem.mockResolvedValue(
+			item({ id: 2, title: "Ship it", done: true }),
+		);
+		render(<ChecklistSection cardId={5} refreshTick={0} />);
+		fireEvent.click(await screen.findByRole("checkbox", { name: "Ship it" }));
+		await waitFor(() =>
+			expect(screen.getByLabelText("2 of 2 done").textContent).toBe("2/2"),
+		);
+		expect(updateChecklistItem).toHaveBeenCalledWith(7, 5, 2, { done: true });
+	});
+
+	it("adds an item with Enter without refetching", async () => {
+		listChecklistItems.mockResolvedValue({ items: [] });
+		addChecklistItem.mockResolvedValue(item({ id: 3, title: "New step" }));
+		render(<ChecklistSection cardId={5} refreshTick={0} />);
+		await waitFor(() => expect(listChecklistItems).toHaveBeenCalled());
+		const input = screen.getByLabelText("Add an item") as HTMLInputElement;
+		expect(
+			(screen.getByRole("button", { name: "Add" }) as HTMLButtonElement)
+				.disabled,
+		).toBe(true);
+		fireEvent.change(input, { target: { value: "  New step " } });
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(
+			await screen.findByRole("checkbox", { name: "New step" }),
+		).toBeTruthy();
+		expect(addChecklistItem).toHaveBeenCalledWith(7, 5, "New step");
+		expect(input.value).toBe("");
+		expect(listChecklistItems).toHaveBeenCalledTimes(1);
+	});
+
+	it("removes an item", async () => {
+		listChecklistItems.mockResolvedValue(two());
+		removeChecklistItem.mockResolvedValue(undefined);
+		render(<ChecklistSection cardId={5} refreshTick={0} />);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Remove Ship it" }),
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole("checkbox", { name: "Ship it" })).toBeNull(),
+		);
+		expect(removeChecklistItem).toHaveBeenCalledWith(7, 5, 2);
+	});
+
+	it("shows an error and keeps the text when adding fails", async () => {
+		listChecklistItems.mockResolvedValue({ items: [] });
+		addChecklistItem.mockRejectedValue(new Error("boom"));
+		render(<ChecklistSection cardId={5} refreshTick={0} />);
+		await waitFor(() => expect(listChecklistItems).toHaveBeenCalled());
+		const input = screen.getByLabelText("Add an item") as HTMLInputElement;
+		fireEvent.change(input, { target: { value: "keep" } });
+		fireEvent.click(screen.getByRole("button", { name: "Add" }));
+		expect(await screen.findByRole("alert")).toBeTruthy();
+		expect(input.value).toBe("keep");
+	});
+
+	it("shows an error when checking or removing fails", async () => {
+		listChecklistItems.mockResolvedValue(two());
+		updateChecklistItem.mockRejectedValue(new Error("boom"));
+		removeChecklistItem.mockRejectedValue(new Error("boom"));
+		render(<ChecklistSection cardId={5} refreshTick={0} />);
+		fireEvent.click(await screen.findByRole("checkbox", { name: "Ship it" }));
+		expect(await screen.findByRole("alert")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Remove Ship it" }));
+		await waitFor(() => expect(removeChecklistItem).toHaveBeenCalled());
+		expect(screen.getByRole("checkbox", { name: "Ship it" })).toBeTruthy();
+		expect(screen.getByRole("alert")).toBeTruthy();
+	});
+
+	it("refetches when the board refreshes", async () => {
+		listChecklistItems.mockResolvedValue({ items: [] });
+		const { rerender } = render(
+			<ChecklistSection cardId={5} refreshTick={0} />,
+		);
+		await waitFor(() => expect(listChecklistItems).toHaveBeenCalledTimes(1));
+		listChecklistItems.mockResolvedValue({
+			items: [item({ id: 9, title: "From a teammate" })],
+		});
+		rerender(<ChecklistSection cardId={5} refreshTick={1} />);
+		expect(
+			await screen.findByRole("checkbox", { name: "From a teammate" }),
+		).toBeTruthy();
+	});
+});

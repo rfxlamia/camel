@@ -108,6 +108,7 @@ const listTrackerProjects = vi.fn();
 vi.mock("../../api", () => ({
 	api: {
 		listCardComments: () => Promise.resolve({ comments: [] }),
+		listChecklistItems: () => Promise.resolve({ items: [] }),
 		createCardComment: () => Promise.reject(new Error("not used")),
 		getWorkspaceMembers: (...a: unknown[]) => getWorkspaceMembers(...a),
 		getCardActivity: (...a: unknown[]) => getCardActivity(...a),
