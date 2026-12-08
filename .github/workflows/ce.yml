@@ -45,7 +45,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U camel -d camel_kanban"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -105,7 +105,9 @@ jobs:
       # ce.yml, uploads the run as an artifact and posts the comment.
       - name: Run CE
         if: env.HAS_KEY == 'true'
-        uses: rfxlamia/ce@7eb4ac69fbe9d02baab62a0b630811af91097b05 # v0.1.1 (v0)
+        # Pinned to rfxlamia/ce main (2026-12-02): the v0 / v0.1.1 release rejects
+        # `publish: branch` as not implemented; main ships it in action/dist.
+        uses: rfxlamia/ce@a0d4f718ac419c147a24c693fbacb4e943e4cfc8 # main
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         with:
