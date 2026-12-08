@@ -1,6 +1,6 @@
 import type { ApiRequest } from "../../shared/apiRequest";
 import type { User } from "../../types";
-import type { AvatarConfig, AvatarSettings } from "./avatar";
+import type { AvatarConfig, AvatarSettings } from "./user";
 
 export function createAuthApi(request: ApiRequest) {
 	return {
