@@ -13,6 +13,7 @@ export const FEATURES = [
 	"notifications",
 	"activity",
 	"auth",
+	"checklist",
 	"comments",
 ];
 

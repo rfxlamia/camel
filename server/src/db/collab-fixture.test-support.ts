@@ -1,9 +1,9 @@
 // Fixtures for the #237 collaboration integration tests: two users, one
 // workspace where only the first is a member, a foreign workspace, a column
 // and helpers to insert cards. Ids are fixed so reruns stay idempotent.
-import { seedTrackerVocabulary } from "../../core/tracker-vocabulary-seed.js";
-import { db } from "../../db/kysely.js";
-import { pool } from "../../db/pool.js";
+import { seedTrackerVocabulary } from "../core/tracker-vocabulary-seed.js";
+import { db } from "./kysely.js";
+import { pool } from "./pool.js";
 
 export type CollabFixture = {
 	workspaceId: number;

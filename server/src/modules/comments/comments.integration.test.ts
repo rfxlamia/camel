@@ -40,15 +40,15 @@ vi.mock("../../auth.js", async (importOriginal) => {
 import cookieParser from "cookie-parser";
 import express from "express";
 import request from "supertest";
-import { pool } from "../../db/pool.js";
-import { createErrorHandler } from "../../middleware/error-handler.js";
-import { api } from "../../routes.js";
 import {
 	type CollabFixture,
 	dropCollabWorkspaces,
 	insertCard,
 	setupCollabFixture,
-} from "./comments.test-support.js";
+} from "../../db/collab-fixture.test-support.js";
+import { pool } from "../../db/pool.js";
+import { createErrorHandler } from "../../middleware/error-handler.js";
+import { api } from "../../routes.js";
 
 const BASE = 2370;
 const app = express();

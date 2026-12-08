@@ -186,7 +186,11 @@ export async function recordActivity(
 		| "tracker_phase_updated"
 		| "tracker_phase_deleted"
 		| "tracker_vocabulary_created"
-		| "comment_added",
+		| "comment_added"
+		| "checklist_item_added"
+		| "checklist_item_checked"
+		| "checklist_item_unchecked"
+		| "checklist_item_removed",
 	opts: {
 		cardId?: number | null;
 		fromColumnId?: number | null;

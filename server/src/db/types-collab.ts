@@ -9,3 +9,20 @@ export interface CardComments {
 	id: Generated<number>;
 	workspace_id: number;
 }
+
+export interface CardChecklistItems {
+	card_id: number;
+	created_at: Generated<Timestamp>;
+	created_by: number | null;
+	done: Generated<boolean>;
+	id: Generated<number>;
+	position: number;
+	title: string;
+	workspace_id: number;
+}
+
+/** Collab tables, merged into `DB` (keeps types.ts under its line budget). */
+export interface CollabTables {
+	card_checklist_items: CardChecklistItems;
+	card_comments: CardComments;
+}

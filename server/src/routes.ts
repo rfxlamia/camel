@@ -13,6 +13,7 @@ import {
 	columnsRouter,
 	metricsRouter,
 } from "./modules/board/index.js";
+import { checklistRouter } from "./modules/checklist/index.js";
 import { commentsRouter } from "./modules/comments/index.js";
 import {
 	focusConfigRouter,
@@ -81,6 +82,7 @@ api.use("/workspaces/:workspaceId", boardRouter);
 api.use("/workspaces/:workspaceId", cardsRouter);
 api.use("/workspaces/:workspaceId", cardAttachmentsRouter);
 api.use("/workspaces/:workspaceId", commentsRouter);
+api.use("/workspaces/:workspaceId", checklistRouter);
 api.use("/workspaces/:workspaceId", columnsRouter);
 api.use("/workspaces/:workspaceId", invitesRouter);
 api.use("/workspaces/:workspaceId", membersRouter);

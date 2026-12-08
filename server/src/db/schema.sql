@@ -994,3 +994,15 @@ CREATE TABLE IF NOT EXISTS card_comments (
 
 CREATE INDEX IF NOT EXISTS idx_card_comments_card_created
   ON card_comments (card_id, created_at, id);
+
+CREATE TABLE IF NOT EXISTS card_checklist_items (
+  id SERIAL PRIMARY KEY,
+  card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  title TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 500),
+  done BOOLEAN NOT NULL DEFAULT false,
+  position DOUBLE PRECISION NOT NULL,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_card_checklist_items_card_position ON card_checklist_items (card_id, position, id);
