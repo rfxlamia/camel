@@ -10,6 +10,7 @@ import {
 	type PickerOption,
 	TrackerPropertyPicker,
 } from "../../shared/TrackerPropertyPicker";
+import { useCardEditingLease } from "../../shared/useCardEditingLease";
 import type { Card, Column } from "../../types";
 import { columnColorPreviewStyle } from "./columnColorUtils";
 
@@ -49,6 +50,7 @@ function ListRow({
 	onColumnChange: (card: Card, toColumnId: number) => void;
 }) {
 	const [menuOpen, setMenuOpen] = useState(false);
+	useCardEditingLease(card.id, menuOpen);
 	const overdue = isDueOverdue(card);
 	const done = isCardDone(card) || currentColumn.isDone;
 

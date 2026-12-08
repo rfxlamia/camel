@@ -14,6 +14,10 @@ import {
 	useTrackerDetailEditing,
 } from "../features/tracker";
 import { useShowToast } from "../shared/ToastContext";
+import {
+	isCardEditingField,
+	useCardEditingLease,
+} from "../shared/useCardEditingLease";
 import { useWorkspace } from "../shared/WorkspaceContext";
 
 /** Grows a borderless textarea to fit its content, so no inner scrollbar shows. */
@@ -44,6 +48,15 @@ export default function TrackerDetailPage() {
 		data,
 	});
 	const { item, draft } = data;
+	const lease = useCardEditingLease(item?.source === "board" ? item.id : null);
+	const saveDraft = () => {
+		editing.handleSave();
+		lease.end();
+	};
+	const discardDraft = () => {
+		editing.discardDraft();
+		lease.end();
+	};
 
 	const titleRef = useRef<HTMLTextAreaElement>(null);
 	const descriptionRef = useRef<HTMLTextAreaElement>(null);
@@ -56,7 +69,7 @@ export default function TrackerDetailPage() {
 	const onDraftKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
 		if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
 			e.preventDefault();
-			void editing.handleSave();
+			saveDraft();
 		}
 	};
 
@@ -107,7 +120,15 @@ export default function TrackerDetailPage() {
 				}
 			/>
 
-			<div className="flex flex-col lg:flex-row lg:items-stretch">
+			<div
+				onFocusCapture={(event) => {
+					if (isCardEditingField(event.target)) lease.focus();
+					else lease.blur();
+				}}
+				onInputCapture={lease.begin}
+				onBlurCapture={lease.blur}
+				className="flex flex-col lg:flex-row lg:items-stretch"
+			>
 				<div className="min-w-0 flex-1">
 					<div className="mx-auto max-w-2xl px-4 py-8 md:px-6">
 						<label htmlFor="tracker-title" className="sr-only">
@@ -149,8 +170,8 @@ export default function TrackerDetailPage() {
 								saveError={editing.saveError}
 								saving={editing.saving}
 								canSave={draft.title.trim() !== ""}
-								onDiscard={editing.discardDraft}
-								onSave={() => void editing.handleSave()}
+								onDiscard={discardDraft}
+								onSave={saveDraft}
 							/>
 						)}
 
@@ -181,7 +202,10 @@ export default function TrackerDetailPage() {
 					priorities={data.priorities}
 					labels={data.labels}
 					members={data.members}
-					onChange={editing.changeProperty}
+					onChange={(patch) => {
+						editing.changeProperty(patch);
+						lease.end();
+					}}
 				/>
 			</div>
 		</div>
