@@ -2,11 +2,13 @@ import { CheckCheck, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
+	INBOX_EMPTY_COPY,
 	InboxDetailPane,
 	type InboxFilter,
 	InboxFilterTabs,
 	InboxNotificationItem,
 	InboxSkeleton,
+	inboxFilterMatches,
 	inboxTabId,
 	useNotificationsContext,
 } from "../features/notifications";
@@ -118,10 +120,7 @@ export default function InboxPage() {
 	}, [selected, selectedId, notifications, filter]);
 
 	const visible = useMemo(
-		() =>
-			filter === "unread"
-				? notifications.filter((n) => n.readAt === null)
-				: notifications,
+		() => notifications.filter((n) => inboxFilterMatches(filter, n)),
 		[notifications, filter],
 	);
 
@@ -197,6 +196,9 @@ export default function InboxPage() {
 							onChange={setFilter}
 							allCount={notifications.length}
 							unreadCount={unreadCount}
+							mentionCount={
+								notifications.filter((n) => n.type === "mentioned").length
+							}
 							panelId="inbox-filter-panel"
 						/>
 
@@ -210,10 +212,10 @@ export default function InboxPage() {
 								<div className="flex min-h-[280px] items-center justify-center rounded-lg border border-dashed border-neutral-300 bg-neutral-50 px-6 text-center">
 									<div>
 										<p className="text-sm font-medium text-neutral-700">
-											Tidak ada yang belum dibaca
+											{INBOX_EMPTY_COPY[filter].title}
 										</p>
 										<p className="mt-1 text-sm text-neutral-600">
-											Kamu sudah menyusul semuanya.
+											{INBOX_EMPTY_COPY[filter].description}
 										</p>
 									</div>
 								</div>
@@ -238,7 +240,7 @@ export default function InboxPage() {
 									))}
 								</div>
 							)}
-							{filter === "all" && hasMore && (
+							{hasMore && (
 								<div className="mt-5 flex justify-center">
 									<button
 										type="button"

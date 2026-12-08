@@ -4,8 +4,10 @@ import { createNotificationsApi } from "./notificationsApi";
 export { default as InboxDetailPane } from "./InboxDetailPane";
 export {
 	default as InboxFilterTab,
+	INBOX_EMPTY_COPY,
 	type InboxFilter,
 	InboxFilterTabs,
+	inboxFilterMatches,
 	inboxTabId,
 } from "./InboxFilterTabs";
 export { default as InboxNotificationItem } from "./InboxNotificationItem";

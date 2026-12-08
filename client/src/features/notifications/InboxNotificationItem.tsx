@@ -1,35 +1,76 @@
 import {
 	AlarmClock,
+	AtSign,
 	CalendarClock,
 	Inbox,
 	type LucideIcon,
+	MessageSquare,
+	Reply,
 	Sparkles,
 	TriangleAlert,
 	UserCheck,
 	UserPlus,
 } from "lucide-react";
+import { useId } from "react";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { formatRelativeTime } from "../../types";
 import type { AppNotification, AppNotificationType } from "./notificationTypes";
 
-type TypeMeta = { icon: LucideIcon; chip: string };
+type TypeMeta = { icon: LucideIcon; chip: string; label: string };
 
-/** Per-type icon + semantic tint (bg-100 / text-900 from the brief). */
+/** Per-type icon, semantic tint (bg-100 / text-900 from the brief) and label. */
 const TYPE_META: Record<AppNotificationType, TypeMeta> = {
-	card_assigned: { icon: UserPlus, chip: "bg-primary-100 text-primary-700" },
-	due_date_changed: { icon: CalendarClock, chip: "bg-info-100 text-info-900" },
+	card_assigned: {
+		icon: UserPlus,
+		chip: "bg-primary-100 text-primary-700",
+		label: "Penugasan",
+	},
+	due_date_changed: {
+		icon: CalendarClock,
+		chip: "bg-info-100 text-info-900",
+		label: "Tenggat diubah",
+	},
 	due_date_reminder: {
 		icon: AlarmClock,
 		chip: "bg-warning-100 text-warning-900",
+		label: "Pengingat tenggat",
 	},
-	welcome: { icon: Sparkles, chip: "bg-accent-100 text-accent-700" },
-	member_joined: { icon: UserCheck, chip: "bg-success-100 text-success-900" },
-	system_alert: { icon: TriangleAlert, chip: "bg-error-100 text-error-900" },
+	welcome: {
+		icon: Sparkles,
+		chip: "bg-accent-100 text-accent-700",
+		label: "Sambutan",
+	},
+	member_joined: {
+		icon: UserCheck,
+		chip: "bg-success-100 text-success-900",
+		label: "Anggota baru",
+	},
+	system_alert: {
+		icon: TriangleAlert,
+		chip: "bg-error-100 text-error-900",
+		label: "Peringatan sistem",
+	},
+	commented: {
+		icon: MessageSquare,
+		chip: "bg-info-100 text-info-900",
+		label: "Komentar",
+	},
+	mentioned: {
+		icon: AtSign,
+		chip: "bg-primary-100 text-primary-700",
+		label: "Mention",
+	},
+	replied: {
+		icon: Reply,
+		chip: "bg-accent-100 text-accent-700",
+		label: "Balasan",
+	},
 };
 
 const FALLBACK_META: TypeMeta = {
 	icon: Inbox,
 	chip: "bg-neutral-100 text-neutral-700",
+	label: "Notifikasi",
 };
 
 /** Icon + tint for a notification type, with a neutral fallback. */
@@ -49,7 +90,8 @@ export default function InboxNotificationItem({
 }) {
 	const isUnread = n.readAt === null;
 	const isDeleted = n.sourceDeleted;
-	const { icon: TypeIcon, chip } = notificationTypeMeta(n.type);
+	const { icon: TypeIcon, chip, label } = notificationTypeMeta(n.type);
+	const labelId = useId();
 
 	return (
 		<li
@@ -70,6 +112,7 @@ export default function InboxNotificationItem({
 			role="button"
 			tabIndex={0}
 			aria-label={n.title}
+			aria-describedby={labelId}
 			aria-current={selected ? "true" : undefined}
 			data-id={n.id}
 		>
@@ -122,6 +165,13 @@ export default function InboxNotificationItem({
 						<span className="mt-1.5 h-2 w-2 shrink-0" aria-hidden />
 					)}
 				</div>
+
+				<span
+					id={labelId}
+					className={`mt-1 inline-flex rounded px-1.5 py-0.5 text-[11px] font-medium ${chip}`}
+				>
+					{label}
+				</span>
 
 				{n.body && (
 					<p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-neutral-600">

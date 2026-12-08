@@ -1,15 +1,43 @@
 import { type KeyboardEvent, useRef } from "react";
+import type { AppNotification } from "./notificationTypes";
 
-export type InboxFilter = "all" | "unread";
+export type InboxFilter = "all" | "unread" | "mentions";
 
-const ORDER: readonly InboxFilter[] = ["all", "unread"];
+const ORDER: readonly InboxFilter[] = ["all", "unread", "mentions"];
+
+/** Whether a notification belongs in the list for `filter`. */
+export function inboxFilterMatches(
+	filter: InboxFilter,
+	n: AppNotification,
+): boolean {
+	if (filter === "unread") return n.readAt === null;
+	if (filter === "mentions") return n.type === "mentioned";
+	return true;
+}
+
+/** Empty-list copy per filter ("all" is covered by the page's empty state). */
+export const INBOX_EMPTY_COPY: Record<
+	InboxFilter,
+	{ title: string; description: string }
+> = {
+	all: { title: "Belum ada notifikasi", description: "" },
+	unread: {
+		title: "Tidak ada yang belum dibaca",
+		description: "Kamu sudah menyusul semuanya.",
+	},
+	mentions: {
+		title: "Belum ada mention",
+		description:
+			"Saat seseorang menyebut @kamu di komentar, notifikasinya muncul di sini.",
+	},
+};
 
 /** Id of the tab for `filter`; the panel uses it for `aria-labelledby`. */
 export function inboxTabId(filter: InboxFilter): string {
 	return `inbox-tab-${filter}`;
 }
 
-/** Segmented All / Unread filter tab with a count pill. */
+/** Segmented All / Unread / Mention filter tab with a count pill. */
 export default function InboxFilterTab({
 	active,
 	onClick,
@@ -64,12 +92,14 @@ export function InboxFilterTabs({
 	onChange,
 	allCount,
 	unreadCount,
+	mentionCount,
 	panelId,
 }: {
 	filter: InboxFilter;
 	onChange: (next: InboxFilter) => void;
 	allCount: number;
 	unreadCount: number;
+	mentionCount: number;
 	panelId: string;
 }) {
 	const tabs = useRef<Partial<Record<InboxFilter, HTMLButtonElement | null>>>(
@@ -113,6 +143,7 @@ export function InboxFilterTabs({
 		>
 			{tab("all", "Semua", allCount)}
 			{tab("unread", "Belum dibaca", unreadCount)}
+			{tab("mentions", "Mention", mentionCount)}
 		</div>
 	);
 }

@@ -444,9 +444,14 @@ describe("InboxPage filter tabs and focus", () => {
 		fireEvent.keyDown(unread, { key: "Home" });
 		expect(all.getAttribute("aria-selected")).toBe("true");
 		expect(document.activeElement).toBe(all);
+		const mentions = screen.getByRole("tab", { name: /Mention/ });
 		fireEvent.keyDown(all, { key: "End" });
+		expect(document.activeElement).toBe(mentions);
+		expect(mentions.getAttribute("aria-selected")).toBe("true");
+		fireEvent.keyDown(mentions, { key: "ArrowLeft" });
 		expect(document.activeElement).toBe(unread);
-		fireEvent.keyDown(unread, { key: "ArrowLeft" });
+		fireEvent.keyDown(unread, { key: "ArrowRight" });
+		fireEvent.keyDown(mentions, { key: "ArrowRight" });
 		expect(document.activeElement).toBe(all);
 	});
 
@@ -515,5 +520,95 @@ describe("InboxPage filter tabs and focus", () => {
 		await waitFor(() =>
 			expect(document.activeElement).toBe(screen.getByTestId("inbox-list")),
 		);
+	});
+});
+
+// ---- #237 B2: Mentions tab and comment notification types ----
+
+describe("InboxPage Mentions tab (#237)", () => {
+	const mentioned = makeNotification({
+		id: 11,
+		type: "mentioned",
+		title: "Alice mentioned you on 'Launch'",
+	});
+	const replied = makeNotification({
+		id: 12,
+		type: "replied",
+		title: "Alice replied on 'Launch'",
+	});
+	const commented = makeNotification({
+		id: 13,
+		type: "commented",
+		title: "Alice commented on 'Launch'",
+		readAt: "2026-06-29T11:00:00Z",
+	});
+
+	it("lists only mentions and shows their count", () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [mentioned, replied, commented],
+			unreadCount: 2,
+		});
+		render(<InboxPage />);
+		const tab = screen.getByRole("tab", { name: /Mention/ });
+		expect(tab.textContent).toContain("1");
+		fireEvent.click(tab);
+		const panel = screen.getByRole("tabpanel");
+		expect(
+			within(panel).getByRole("button", { name: mentioned.title }),
+		).toBeTruthy();
+		expect(
+			within(panel).queryByRole("button", { name: replied.title }),
+		).toBeNull();
+		expect(
+			within(panel).queryByRole("button", { name: commented.title }),
+		).toBeNull();
+	});
+
+	it("explains an empty Mentions list", () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [replied],
+			unreadCount: 1,
+		});
+		render(<InboxPage />);
+		fireEvent.click(screen.getByRole("tab", { name: /Mention/ }));
+		expect(screen.getByText("Belum ada mention")).toBeTruthy();
+	});
+
+	it("offers Load more on the Mentions tab while older pages remain", () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [replied],
+			unreadCount: 1,
+			hasMore: true,
+		});
+		render(<InboxPage />);
+		fireEvent.click(screen.getByRole("tab", { name: /Mention/ }));
+		expect(screen.getByRole("button", { name: /load more/i })).toBeTruthy();
+	});
+
+	it("labels each comment notification type", () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [mentioned, replied, commented],
+			unreadCount: 2,
+		});
+		render(<InboxPage />);
+		const panel = screen.getByRole("tabpanel");
+		const label = (title: string) =>
+			within(panel)
+				.getByRole("button", { name: title })
+				.getAttribute("aria-describedby");
+		const text = (title: string) =>
+			document.getElementById(label(title) ?? "")?.textContent;
+		expect(text(mentioned.title)).toBe("Mention");
+		expect(text(replied.title)).toBe("Balasan");
+		expect(text(commented.title)).toBe("Komentar");
+
+		fireEvent.click(within(panel).getByRole("button", { name: replied.title }));
+		expect(
+			within(screen.getByTestId("inbox-detail")).getByText("Balasan"),
+		).toBeTruthy();
 	});
 });

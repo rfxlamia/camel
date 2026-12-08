@@ -33,7 +33,7 @@ export default function InboxDetailPane({
 }: InboxDetailPaneProps) {
 	const titleId = useId();
 	const isUnread = n.readAt === null;
-	const { icon: TypeIcon, chip } = notificationTypeMeta(n.type);
+	const { icon: TypeIcon, chip, label } = notificationTypeMeta(n.type);
 	const created = new Date(n.createdAt);
 	const absolute = Number.isNaN(created.getTime())
 		? n.createdAt
@@ -83,6 +83,7 @@ export default function InboxDetailPane({
 						>
 							{isUnread ? "Belum dibaca" : "Dibaca"}
 						</span>
+						<span className={`${tagClass} ${chip}`}>{label}</span>
 					</div>
 				</div>
 			</div>
