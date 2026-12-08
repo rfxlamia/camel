@@ -32,6 +32,7 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.0",
+		"continuous-evidence": "^0.1.2",
 		"husky": "^9.1.7",
 		"js-yaml": "^4.3.1",
 		"wait-on": "^9.0.10"

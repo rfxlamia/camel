@@ -1,0 +1,112 @@
+name: CE
+
+# Continuous Evidence (https://github.com/rfxlamia/ce): on each same-repository
+# pull request, CE reads the diff, decides whether the UI change needs runtime
+# evidence and, when it does, signs in as the seeded demo user, drives Chromium
+# through the change and posts one comment with screenshots. Settings live in
+# ce.yml at the repository root. Advisory only: not part of ci-ok.
+#
+# Needs the repository secret OPENROUTER_API_KEY. Without it the job reports
+# that CE did not run and passes.
+#
+# Screenshots are pushed to the orphan branch `ce-evidence` (publish: branch)
+# so they show inline in the comment. Images there are permanent and public in
+# a public repository; only seeded demo data is on screen. Set publish to
+# `none` below to keep them in the workflow artifact only.
+on:
+  pull_request:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  evidence:
+    name: evidence (UI)
+    # Forks get no secrets, and never run on the evidence branch itself.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.head_ref != 'ce-evidence'
+      && github.base_ref != 'ce-evidence'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: camel
+          POSTGRES_PASSWORD: camel
+          POSTGRES_DB: camel_kanban
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      HAS_KEY: ${{ secrets.OPENROUTER_API_KEY != '' }}
+      DATABASE_URL: postgres://camel:camel@localhost:5432/camel_kanban
+      REDIS_URL: redis://localhost:6379
+      # The server refuses to start without a value; the agent is never used here.
+      ANTHROPIC_API_KEY: test-not-a-real-key
+      AGENT_SPEND_KILL_SWITCH: "true"
+
+    steps:
+      - name: Report missing key
+        if: env.HAS_KEY != 'true'
+        run: |
+          {
+            echo '## CE could not run (no key)'
+            echo
+            echo 'OPENROUTER_API_KEY is not set for this repository, so CE did not run and produced no evidence.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo '::warning title=CE did not run::OPENROUTER_API_KEY is not available to this run.'
+
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        if: env.HAS_KEY == 'true'
+        with:
+          persist-credentials: false
+          # CE reads the change from Git and needs the base branch history.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: env.HAS_KEY == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: env.HAS_KEY == 'true'
+        run: npm ci
+
+      - name: Migrate and seed the database
+        if: env.HAS_KEY == 'true'
+        run: |
+          npm run db:migrate
+          npm run db:seed
+
+      # The Action installs Chromium, starts the app with target.start from
+      # ce.yml, uploads the run as an artifact and posts the comment.
+      - name: Run CE
+        if: env.HAS_KEY == 'true'
+        uses: rfxlamia/ce@7eb4ac69fbe9d02baab62a0b630811af91097b05 # v0.1.1 (v0)
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        with:
+          publish: branch

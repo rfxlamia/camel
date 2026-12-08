@@ -1,0 +1,45 @@
+# ce.yml - configuration for continuous-evidence (ce).
+# Docs: https://github.com/rfxlamia/ce
+# Schema: https://github.com/rfxlamia/ce/blob/main/schemas/ce.schema.json
+#
+# CE reads a pull request's diff, decides whether the change needs runtime
+# evidence, and if so drives Chromium against the running app and saves
+# screenshots plus report.html. In CI it runs from .github/workflows/ce.yml.
+#
+# Locally: start Postgres + Redis (make services-up), run make db-migrate and
+# make db-seed, set OPENROUTER_API_KEY, run `npx playwright install chromium`,
+# then `npx ce run`.
+
+version: 0
+
+target:
+  # Server on :3001, then the Vite client on 127.0.0.1:5173 (bound to IPv4 so
+  # the URL below never resolves to ::1). The client proxies /api to :3001.
+  start: >-
+    npm run dev:server & npx wait-on tcp:127.0.0.1:3001 &&
+    npm run dev --workspace=client -- --host 127.0.0.1 --port 5173 --strictPort
+  url: http://127.0.0.1:5173
+  ready:
+    path: /
+    timeout: 120s
+
+context:
+  include:
+    - "client/src/**"
+    - "server/src/**"
+
+runtime:
+  # CE has no sign-in step before its loop yet (rfxlamia/ce#65). Camel's board
+  # sits behind the login form, so the loop signs in itself: these keys match
+  # the inputs' autocomplete attributes on AuthPage. They are the seeded demo
+  # account from server/src/db/seed.ts (local/CI only, never a real account).
+  # Fixture values are redacted from run.json, report.html and the comment.
+  fixtures:
+    username: demo
+    current-password: password
+  # Signing in uses about three steps, so allow more than the default 12.
+  max-steps: 18
+  timeout: 150s
+
+output:
+  dir: .ce/runs
