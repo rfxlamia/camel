@@ -129,3 +129,25 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         with:
           publish: branch
+
+      # Prints why the loop stopped and what it did at each step, from run.json
+      # in the run bundle (fixture values are already redacted there), so the
+      # result can be read from the job log without downloading the artifact.
+      - name: Show CE run summary
+        if: always() && env.HAS_KEY == 'true'
+        run: |
+          run_dir=$(ls -td .ce/runs/*/ 2>/dev/null | head -n 1)
+          if [ -z "$run_dir" ] || [ ! -f "${run_dir}run.json" ]; then
+            echo 'No CE run.json found.'
+            exit 0
+          fi
+          jq '{
+            outcome,
+            runtime,
+            finalImage: (.finalImage | if . then {error, signals} else null end),
+            eventLog,
+            steps: [.steps[] | {
+              step, url, title, action, executed,
+              alternatives: (.alternatives | sort_by(-.probability) | .[0:4])
+            }]
+          }' "${run_dir}run.json" || jq 'keys' "${run_dir}run.json"
