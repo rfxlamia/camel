@@ -41,6 +41,7 @@ export interface Card {
 	assignees: CardAssignee[];
 	attachments?: CardAttachment[];
 	commentCount?: number;
+	checklist?: { done: number; total: number };
 	workspaceId?: number;
 }
 

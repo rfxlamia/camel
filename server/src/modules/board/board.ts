@@ -7,6 +7,10 @@ import {
 	type CardResponseRow,
 	loadCardLabelsForCards,
 } from "../../lib/card-response.js";
+import {
+	checklistDoneCount,
+	checklistTotalCount,
+} from "../../lib/checklist-counts.js";
 import { getHumanColumns, type HumanColumn } from "../../lib/helpers.js";
 import type { VocabularyRow } from "../../lib/vocabulary-response.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
@@ -111,6 +115,8 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			sql<number>`(SELECT count(*)::int FROM card_comments cc WHERE cc.card_id = c.id)`.as(
 				"comment_count",
 			),
+			checklistDoneCount,
+			checklistTotalCount,
 		])
 		.where("c.workspace_id", "=", workspaceId)
 		.where("c.deleted_at", "is", null)

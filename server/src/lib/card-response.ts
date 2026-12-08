@@ -9,6 +9,10 @@ import {
 	loadCardAssigneesForCards,
 } from "./card-assignees.js";
 import {
+	type ChecklistCountsRow,
+	checklistCounts,
+} from "./checklist-counts.js";
+import {
 	serializeVocabulary,
 	type VocabularyRow,
 } from "./vocabulary-response.js";
@@ -46,7 +50,7 @@ export type CardResponseRow = {
 	phase_id?: number | null;
 	phase_name?: string | null;
 	comment_count?: number | null;
-};
+} & ChecklistCountsRow;
 
 export type CardResponseHydration = {
 	assignees: CardAssignee[];
@@ -121,6 +125,7 @@ export function buildCardResponse(
 		phaseName: row.phase_name ?? null,
 		assignees: hydration.assignees,
 		commentCount: row.comment_count ?? 0,
+		checklist: checklistCounts(row),
 		...(row.workspace_id == null
 			? {}
 			: { attachments: hydration.attachments ?? [] }),

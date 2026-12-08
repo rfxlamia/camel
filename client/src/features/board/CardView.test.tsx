@@ -176,6 +176,20 @@ describe("CardBody", () => {
 		expect(screen.queryByLabelText(/comments?$/)).toBeNull();
 	});
 
+	it("shows checklist done/total on the card face without a progress bar (#237)", () => {
+		const { rerender } = render(
+			<CardBody card={card({ checklist: { done: 1, total: 3 } })} />,
+		);
+		expect(screen.getByLabelText("Checklist: 1 of 3 done").textContent).toBe(
+			"1/3",
+		);
+		expect(screen.queryByRole("progressbar")).toBeNull();
+		rerender(<CardBody card={card({ checklist: { done: 0, total: 0 } })} />);
+		expect(screen.queryByLabelText(/^Checklist:/)).toBeNull();
+		rerender(<CardBody card={card()} />);
+		expect(screen.queryByLabelText(/^Checklist:/)).toBeNull();
+	});
+
 	it("shows the server key on the card face while keeping the title", () => {
 		render(<CardBody card={card()} />);
 

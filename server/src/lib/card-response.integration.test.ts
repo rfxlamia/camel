@@ -246,6 +246,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 						},
 					],
 					commentCount: 0,
+					checklist: { done: 0, total: 0 },
 					attachments: [],
 				},
 				{
@@ -282,6 +283,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 						},
 					],
 					commentCount: 0,
+					checklist: { done: 0, total: 0 },
 					attachments: [],
 				},
 				{
@@ -306,6 +308,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					phaseName: null,
 					assignees: [],
 					commentCount: 0,
+					checklist: { done: 0, total: 0 },
 					attachments: [],
 				},
 			];

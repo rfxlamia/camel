@@ -54,6 +54,7 @@ export interface WorkItem extends TrackerItem {
 	dueDate?: string | null;
 	startedAt?: string | null;
 	doneAt?: string | null;
+	checklist?: { done: number; total: number };
 }
 
 export interface TrackerPhase {

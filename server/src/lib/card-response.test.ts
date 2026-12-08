@@ -80,6 +80,14 @@ describe("buildCardResponse", () => {
 		expect(buildCardResponse(row).commentCount).toBe(0);
 	});
 
+	it("carries checklist counts and defaults them to 0/0 (#237)", () => {
+		expect(
+			buildCardResponse({ ...row, checklist_done: 1, checklist_total: 3 })
+				.checklist,
+		).toEqual({ done: 1, total: 3 });
+		expect(buildCardResponse(row).checklist).toEqual({ done: 0, total: 0 });
+	});
+
 	it("prefers done_at over started_at and created_at for updatedAt", () => {
 		const result = buildCardResponse(
 			{

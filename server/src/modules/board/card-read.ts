@@ -6,6 +6,10 @@ import {
 	type CardResponseRow,
 	loadCardLabelsForCards,
 } from "../../lib/card-response.js";
+import {
+	checklistDoneCount,
+	checklistTotalCount,
+} from "../../lib/checklist-counts.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
 
 export function selectFullCard(dbExec: DBExecutor) {
@@ -59,6 +63,8 @@ export function selectFullCard(dbExec: DBExecutor) {
 			sql<number>`(SELECT count(*)::int FROM card_comments cc WHERE cc.card_id = c.id)`.as(
 				"comment_count",
 			),
+			checklistDoneCount,
+			checklistTotalCount,
 		]);
 }
 

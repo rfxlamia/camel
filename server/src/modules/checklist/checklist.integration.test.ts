@@ -227,4 +227,30 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card checklist API", () => {
 			(await request(app).post(listPath(cardId)).send({ title: "x" })).status,
 		).toBe(404);
 	});
+
+	it("puts checklist counts on the board card and the work item", async () => {
+		const cardId = await insertCard(fx.workspaceId, fx.columnId, "Counted");
+		await pool.query("UPDATE cards SET key_number = 9001 WHERE id = $1", [
+			cardId,
+		]);
+		const a = await addItem(cardId, "One");
+		await addItem(cardId, "Two");
+		await request(app).patch(itemPath(cardId, a.id)).send({ done: true });
+
+		const board = await request(app).get(
+			`/api/workspaces/${fx.workspaceId}/board`,
+		);
+		const card = board.body.columns
+			.flatMap((c: { cards: { id: number }[] }) => c.cards)
+			.find((c: { id: number }) => c.id === cardId);
+		expect(card.checklist).toEqual({ done: 1, total: 2 });
+
+		const items = await request(app).get(
+			`/api/workspaces/${fx.workspaceId}/tracker/items`,
+		);
+		expect(items.status).toBe(200);
+		const item = items.body.find((i: { id: number }) => i.id === cardId);
+		expect(item).toBeDefined();
+		expect(item.checklist).toEqual({ done: 1, total: 2 });
+	});
 });
