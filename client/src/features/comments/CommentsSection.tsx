@@ -4,6 +4,7 @@ import { formatRelativeTime } from "../../shared/formatting";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { CommentComposer } from "./CommentComposer";
 import type { CardComment } from "./commentTypes";
+import type { MentionCandidate } from "./mentionQuery";
 
 /**
  * Card comments, oldest first. Fetched on open and after every board refresh
@@ -21,6 +22,7 @@ export function CommentsSection({
 	const { activeWorkspaceId } = useWorkspace();
 	const [comments, setComments] = useState<CardComment[] | null>(null);
 	const [loadFailed, setLoadFailed] = useState(false);
+	const [members, setMembers] = useState<MentionCandidate[]>([]);
 	const latestRefreshTickRef = useRef(refreshTick);
 	latestRefreshTickRef.current = refreshTick;
 
@@ -46,6 +48,24 @@ export function CommentsSection({
 			active = false;
 		};
 	}, [activeWorkspaceId, cardId, refreshTick]);
+
+	// Members for the @mention picker; without them the picker just stays hidden.
+	useEffect(() => {
+		if (activeWorkspaceId === null) return;
+		let active = true;
+		api
+			.getWorkspaceMembers(activeWorkspaceId)
+			.then(({ members: list }) => {
+				if (active) setMembers(list);
+			})
+			.catch((err) => {
+				console.warn("workspace members fetch failed", err);
+				if (active) setMembers([]);
+			});
+		return () => {
+			active = false;
+		};
+	}, [activeWorkspaceId]);
 
 	async function post(body: string) {
 		if (activeWorkspaceId === null) return;
@@ -102,7 +122,7 @@ export function CommentsSection({
 					))}
 				</ol>
 			)}
-			{!loadFailed && <CommentComposer onSubmit={post} />}
+			{!loadFailed && <CommentComposer onSubmit={post} members={members} />}
 		</section>
 	);
 }

@@ -14,8 +14,10 @@ vi.mock("../../shared/WorkspaceContext", () => ({
 
 const listCardComments = vi.fn();
 const createCardComment = vi.fn();
+const getWorkspaceMembers = vi.fn();
 vi.mock("../../api", () => ({
 	api: {
+		getWorkspaceMembers: (...a: unknown[]) => getWorkspaceMembers(...a),
 		listCardComments: (...a: unknown[]) => listCardComments(...a),
 		createCardComment: (...a: unknown[]) => createCardComment(...a),
 	},
@@ -40,6 +42,8 @@ afterEach(cleanup);
 beforeEach(() => {
 	listCardComments.mockReset();
 	createCardComment.mockReset();
+	getWorkspaceMembers.mockReset();
+	getWorkspaceMembers.mockResolvedValue({ members: [] });
 });
 
 describe("CommentsSection", () => {
@@ -133,6 +137,31 @@ describe("CommentsSection", () => {
 		rerender(<CommentsSection cardId={5} refreshTick={1} />);
 		await screen.findByText("back");
 		expect(screen.queryByRole("alert")).toBe(null);
+		expect(screen.getByLabelText("Write a comment")).toBeTruthy();
+	});
+
+	it("offers the workspace's members in the mention picker", async () => {
+		listCardComments.mockResolvedValue({ comments: [] });
+		getWorkspaceMembers.mockResolvedValue({
+			members: [
+				{ userId: 2, username: "budi", displayName: "Budi", role: "member" },
+			],
+		});
+		render(<CommentsSection cardId={5} refreshTick={0} />);
+		await screen.findByText("No comments yet.");
+		await waitFor(() => expect(getWorkspaceMembers).toHaveBeenCalledWith(7));
+		const box = screen.getByLabelText("Write a comment");
+		await waitFor(() => {
+			fireEvent.change(box, { target: { value: "@b" } });
+			expect(screen.getByRole("option").textContent).toContain("@budi");
+		});
+	});
+
+	it("keeps the composer when members can't load", async () => {
+		listCardComments.mockResolvedValue({ comments: [] });
+		getWorkspaceMembers.mockRejectedValue(new Error("nope"));
+		render(<CommentsSection cardId={5} refreshTick={0} />);
+		await screen.findByText("No comments yet.");
 		expect(screen.getByLabelText("Write a comment")).toBeTruthy();
 	});
 });

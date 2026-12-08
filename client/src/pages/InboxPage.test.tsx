@@ -21,17 +21,20 @@ const {
 	mockNavigate,
 	listCardComments,
 	createCardComment,
+	getWorkspaceMembers,
 } = vi.hoisted(() => ({
 	mockUseNotificationsContext: vi.fn(),
 	mockNavigate: vi.fn(),
 	listCardComments: vi.fn(),
 	createCardComment: vi.fn(),
+	getWorkspaceMembers: vi.fn(),
 }));
 
 vi.mock("../api", () => ({
 	api: {
 		listCardComments: (...a: unknown[]) => listCardComments(...a),
 		createCardComment: (...a: unknown[]) => createCardComment(...a),
+		getWorkspaceMembers: (...a: unknown[]) => getWorkspaceMembers(...a),
 	},
 }));
 
@@ -83,6 +86,8 @@ beforeEach(() => {
 	listCardComments.mockReset();
 	listCardComments.mockResolvedValue({ comments: [] });
 	createCardComment.mockReset();
+	getWorkspaceMembers.mockReset();
+	getWorkspaceMembers.mockResolvedValue({ members: [] });
 	mockUseNotificationsContext.mockReturnValue({
 		...baseCtx,
 		markAsRead: vi.fn().mockResolvedValue(undefined),
