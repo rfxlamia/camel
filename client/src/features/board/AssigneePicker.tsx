@@ -1,13 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { UserAvatar } from "../../shared/UserAvatar";
 import type { WorkspaceMember } from "../../types";
-
-function initials(name: string): string {
-	const parts = name.trim().split(/\s+/).filter(Boolean);
-	if (parts.length === 0) return "?";
-	if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-	return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
 
 interface Props {
 	members: WorkspaceMember[];
@@ -86,12 +80,7 @@ export function AssigneePicker({ members, value, onChange }: Props) {
 						key={m.userId}
 						className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary-100 py-0.5 pr-1 pl-0.5 text-sm text-primary-800"
 					>
-						<span
-							className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-200 text-[10px] font-semibold"
-							aria-hidden
-						>
-							{initials(m.displayName)}
-						</span>
+						<UserAvatar userId={m.userId} name={m.displayName} size={24} />
 						<span className="max-w-24 truncate">{m.displayName}</span>
 						<button
 							type="button"
@@ -155,12 +144,11 @@ export function AssigneePicker({ members, value, onChange }: Props) {
 										className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-neutral-900 hover:bg-neutral-100 focus-visible:bg-neutral-100 focus-visible:outline-none"
 										onClick={() => addMember(m.userId)}
 									>
-										<span
-											className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-[10px] font-semibold text-neutral-700"
-											aria-hidden
-										>
-											{initials(m.displayName)}
-										</span>
+										<UserAvatar
+											userId={m.userId}
+											name={m.displayName}
+											size={28}
+										/>
 										<span className="min-w-0 flex-1 truncate font-medium">
 											{m.displayName}
 										</span>

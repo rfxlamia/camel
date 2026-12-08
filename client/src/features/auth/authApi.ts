@@ -1,5 +1,6 @@
 import type { ApiRequest } from "../../shared/apiRequest";
 import type { User } from "../../types";
+import type { AvatarConfig, AvatarSettings } from "./avatar";
 
 export function createAuthApi(request: ApiRequest) {
 	return {
@@ -36,6 +37,16 @@ export function createAuthApi(request: ApiRequest) {
 				method: "POST",
 				body: JSON.stringify({ currentPassword, newPassword }),
 			}),
+
+		getAvatar: () => request<AvatarSettings>("/avatars/me"),
+
+		saveAvatar: (config: AvatarConfig) =>
+			request<{ config: AvatarConfig }>("/avatars/me", {
+				method: "PUT",
+				body: JSON.stringify(config),
+			}),
+
+		removeAvatar: () => request<void>("/avatars/me", { method: "DELETE" }),
 
 		startOAuth: async (provider: "google" | "github") => {
 			const data = await request.raw<{ url?: string }>(

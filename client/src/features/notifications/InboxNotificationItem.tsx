@@ -8,6 +8,7 @@ import {
 	UserCheck,
 	UserPlus,
 } from "lucide-react";
+import { UserAvatar } from "../../shared/UserAvatar";
 import { formatRelativeTime } from "../../types";
 import type { AppNotification, AppNotificationType } from "./notificationTypes";
 
@@ -80,13 +81,24 @@ export default function InboxNotificationItem({
 				/>
 			)}
 
-			{/* Type icon chip */}
-			<span
-				className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${chip}`}
-				aria-hidden
-			>
-				<TypeIcon size={16} />
-			</span>
+			{/* Who did it, or the type icon chip when nobody did */}
+			{n.actorId !== null ? (
+				<UserAvatar
+					userId={n.actorId}
+					name=""
+					size={32}
+					className="mt-0.5"
+					tintClass={chip}
+					fallback={<TypeIcon size={16} />}
+				/>
+			) : (
+				<span
+					className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${chip}`}
+					aria-hidden
+				>
+					<TypeIcon size={16} />
+				</span>
+			)}
 
 			<div className="min-w-0 flex-1">
 				<div className="flex items-start gap-2">

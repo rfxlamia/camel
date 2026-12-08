@@ -89,9 +89,7 @@ describe("CardBody", () => {
 			"GH",
 			"AT",
 		]);
-		expect(avatars.every((avatar) => avatar.classList.contains("size-6"))).toBe(
-			true,
-		);
+		expect(avatars.every((avatar) => avatar.style.width === "24px")).toBe(true);
 		expect(screen.getByTitle("Katherine Johnson").textContent).toBe("+1");
 		expect(
 			screen

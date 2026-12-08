@@ -5,11 +5,11 @@ import { Calendar, Check, Folder, Signpost } from "lucide-react";
 import { memo } from "react";
 import { tagClass } from "../../shared/atomClasses";
 import {
-	assigneeInitials,
 	formatDueDate,
 	isCardDone,
 	isDueOverdue,
 } from "../../shared/boardViewUtils";
+import { UserAvatar } from "../../shared/UserAvatar";
 import type { Card } from "../../types";
 import { orderCardAttachments } from "./cardAttachmentUtils";
 
@@ -184,14 +184,15 @@ export function CardBody({ card }: { card: Card }) {
 					{card.assignees.length > 0 && (
 						<div className="ml-auto flex -space-x-1.5">
 							{card.assignees.slice(0, 3).map((assignee) => (
-								<span
+								<UserAvatar
 									key={assignee.id}
-									className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-white bg-primary-100 text-[10px] font-semibold text-primary-800"
+									userId={assignee.id}
+									name={assignee.displayName}
+									size={24}
+									className="border-2 border-white"
 									title={`Assigned to ${assignee.displayName}`}
-									aria-label={`Assigned to ${assignee.displayName}`}
-								>
-									{assigneeInitials(assignee.displayName)}
-								</span>
+									label={`Assigned to ${assignee.displayName}`}
+								/>
 							))}
 							{card.assignees.length > 3 && (
 								<span

@@ -23,6 +23,7 @@
 		"check:feature-modules": "node scripts/check-feature-modules.mjs",
 		"check:inline-400": "node scripts/check-inline-400.mjs",
 		"lint": "biome lint .",
+		"test:e2e": "node --test \"scripts/e2e/*.e2e.mjs\"",
 		"lint:fix": "biome check --write .",
 		"typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=client",
 		"build": "npm run build --workspace=server && npm run build --workspace=client",

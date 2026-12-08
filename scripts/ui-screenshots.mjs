@@ -32,6 +32,13 @@ const PAGES = [
 	{ name: "dashboard", path: "/dashboard", title: "Dashboard" },
 	{ name: "tracker", path: "/tracker", title: "Tracker" },
 	{ name: "inbox", path: "/inbox", title: "Inbox" },
+	{
+		name: "settings-avatar",
+		path: "/settings",
+		title: "Settings: avatar",
+		// Section heading to bring into view before the shot.
+		scrollTo: "Your avatar",
+	},
 ];
 
 const shots = [];
@@ -91,6 +98,13 @@ async function main() {
 			try {
 				await page.goto(`${BASE_URL}${target.path}`);
 				await settle(page);
+				if (target.scrollTo) {
+					await page
+						.getByText(target.scrollTo, { exact: true })
+						.first()
+						.scrollIntoViewIfNeeded();
+					await page.waitForTimeout(500);
+				}
 				await capture(page, target.name, target.title);
 			} catch (error) {
 				errors.push({

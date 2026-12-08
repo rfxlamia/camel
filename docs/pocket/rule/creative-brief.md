@@ -296,6 +296,7 @@ Contrast: Default 5.19:1 ✅ AA · Hover 7.59:1 ✅ AAA · Error 5.20:1 ✅ AA
 
 ### Illustration
 Playful moments (empty states, celebration, nudges) may use a Camel character. Source it from `camel-lottie/`; do not copy the reference's sticky-note mascot or hand-drawn avatars.
+People's avatars use the Avatartion parts (DrawKit artwork) that the server composes into SVG; see `server/src/modules/auth/avatar/NOTICE.md`. With no saved avatar, show the sign-in photo, then initials on a category pastel (`cat-*-200` with `cat-*-700` text). Never assign a random avatar.
 
 ---
 

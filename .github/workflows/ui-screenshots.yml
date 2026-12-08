@@ -113,6 +113,12 @@ jobs:
           OUT_DIR: ${{ env.SHOTS_DIR }}
         run: node scripts/ui-screenshots.mjs
 
+      # After the screenshots, so the Settings shot shows the default state.
+      - name: Run e2e tests
+        env:
+          BASE_URL: http://127.0.0.1:5173
+        run: npm run test:e2e
+
       - name: Show app log
         if: failure()
         run: tail -n 200 app.log || true

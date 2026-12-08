@@ -3,7 +3,7 @@ import {
 	inputBaseClass,
 	inputOkClass,
 } from "../../shared/atomClasses";
-import { initials } from "../../shared/TrackerGlyphs";
+import { UserAvatar } from "../../shared/UserAvatar";
 import type { WorkspaceMember, WorkspaceRole } from "../../types";
 
 function roleLabel(role: WorkspaceRole): string {
@@ -46,12 +46,7 @@ export default function MemberRow({
 
 	return (
 		<li className="flex items-center gap-3 px-3 py-2.5">
-			<div
-				className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-100 text-xs font-semibold text-primary-800"
-				aria-hidden="true"
-			>
-				{initials(member.displayName)}
-			</div>
+			<UserAvatar userId={member.userId} name={member.displayName} size={36} />
 			<div className="min-w-0 flex-1">
 				<div className="truncate text-sm font-medium text-neutral-900">
 					{member.displayName}
