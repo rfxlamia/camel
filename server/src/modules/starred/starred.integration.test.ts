@@ -62,5 +62,38 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("personal starred boards", () => {
 		expect(await listStars(q, alice, ws)).toHaveLength(1);
 		await setStar(q, alice, ws, "board", ws, false);
 		expect(await listStars(q, alice, ws)).toEqual([]);
+
+		const project = await q.query(
+			`INSERT INTO tracker_projects(workspace_id,name,position) VALUES ($1,'Project one',0.5) RETURNING id`,
+			[ws],
+		);
+		const projectId = project.rows[0].id;
+		expect(await setStar(q, alice, ws, "project", projectId, true)).toBe(true);
+		expect(await setStar(q, alice, ws, "project", projectId, true)).toBe(true);
+		expect(await listStars(q, alice, ws)).toEqual([
+			{
+				kind: "project",
+				targetId: projectId,
+				workspaceId: ws,
+				title: "Project one",
+				href: `/tracker/p/${projectId}`,
+			},
+		]);
+		const other = await q.query(
+			`INSERT INTO workspaces(name,owner_user_id) VALUES ('Other',$1) RETURNING id`,
+			[alice],
+		);
+		await q.query(
+			`INSERT INTO workspace_members(workspace_id,user_id,role) VALUES ($1,$2,'owner')`,
+			[other.rows[0].id, alice],
+		);
+		expect(
+			await setStar(q, alice, other.rows[0].id, "project", projectId, true),
+		).toBe(false);
+		await q.query(`UPDATE tracker_projects SET deleted_at=now() WHERE id=$1`, [
+			projectId,
+		]);
+		expect(await listStars(q, alice, ws)).toEqual([]);
+		expect(await setStar(q, alice, ws, "project", projectId, true)).toBe(false);
 	});
 });

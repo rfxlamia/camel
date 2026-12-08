@@ -6,9 +6,11 @@ import type { StarKind } from "./starredApi";
 export function StarButton({
 	kind,
 	targetId,
+	label,
 }: {
 	kind: StarKind;
 	targetId: number;
+	label?: string;
 }) {
 	const stars = useStarred();
 	if (!stars) return null;
@@ -18,7 +20,7 @@ export function StarButton({
 	return (
 		<button
 			type="button"
-			aria-label={`${selected ? "Unstar" : "Star"} ${kind}`}
+			aria-label={`${selected ? "Unstar" : "Star"} ${label ?? kind}`}
 			aria-pressed={selected}
 			disabled={stars.busy}
 			onClick={() => void stars.toggle(kind, targetId)}

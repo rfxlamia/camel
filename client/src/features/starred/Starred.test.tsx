@@ -6,13 +6,14 @@ import {
 	screen,
 	waitFor,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
 	workspaceId: 1,
 	list: vi.fn(),
 	set: vi.fn(),
+	subscribe: () => () => {},
 }));
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({
@@ -22,6 +23,18 @@ vi.mock("../../shared/WorkspaceContext", () => ({
 }));
 vi.mock("./starredApi", () => ({
 	starredApi: { list: (id: number) => state.list(id), set: state.set },
+}));
+
+import { api } from "../../api";
+import { SidebarProjects } from "../../layout/sidebar/SidebarProjects";
+
+vi.mock("../../features/board", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../../features/board")>()),
+	useBoard: () => ({
+		subscribeCardEvents: state.subscribe,
+		subscribeTrackerEvents: state.subscribe,
+		connectionRevision: 0,
+	}),
 }));
 
 import { StarButton, StarredProvider, StarredSidebar } from "./index";
@@ -87,4 +100,43 @@ describe("Starred", () => {
 		fireEvent.focus(window);
 		await waitFor(() => expect(screen.queryByText("Board one")).toBeNull());
 	});
+});
+
+function LocationProbe() {
+	return <output data-testid="location">{useLocation().pathname}</output>;
+}
+it("stars a project from the project row without navigating", async () => {
+	Object.defineProperty(window, "matchMedia", {
+		configurable: true,
+		value: () => ({
+			matches: true,
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		}),
+	});
+	vi.spyOn(api, "listTrackerProjects").mockResolvedValue([
+		{ id: 9, name: "Launch", phases: [] },
+	] as any);
+	vi.spyOn(api, "listWorkItems").mockResolvedValue([]);
+	state.list.mockResolvedValue([]);
+	state.set.mockResolvedValue(undefined);
+	render(
+		<MemoryRouter>
+			<StarredProvider>
+				<SidebarProjects workspaceId={1} />
+				<LocationProbe />
+			</StarredProvider>
+		</MemoryRouter>,
+	);
+	const button = await screen.findByRole("button", {
+		name: "Star project Launch",
+	});
+	expect(
+		screen.getByRole("link", { name: /Launch/ }).getAttribute("href"),
+	).toBe("/tracker/p/9");
+	fireEvent.click(button);
+	await waitFor(() =>
+		expect(state.set).toHaveBeenCalledWith(1, "project", 9, true),
+	);
+	expect(screen.getByTestId("location").textContent).toBe("/");
 });

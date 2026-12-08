@@ -18,7 +18,7 @@ for (const method of ["put", "delete"] as const) {
 		);
 		if (!target.ok) return sendValidationError(res, target.body);
 		const kind = req.params.kind;
-		if (kind !== "board")
+		if (kind !== "board" && kind !== "project")
 			return sendValidationError(res, { error: "Invalid star kind" });
 		const ok = await setStar(
 			pool,
