@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useShowToast } from "../../shared/ToastContext";
+import { StarButton } from "../starred";
 import type { useBoard } from "./BoardContext";
 import { ContextPanelEditor } from "./ContextPanelEditor";
 import {
@@ -122,6 +123,11 @@ export function ContextPanelSurface({
 						)}
 						{columnTitle ?? (card.key ? null : "Card details")}
 					</h2>
+					<StarButton
+						kind="task"
+						targetId={card.id}
+						label={`task ${card.title}`}
+					/>
 					<button
 						onClick={close}
 						aria-label="Close panel"

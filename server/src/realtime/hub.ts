@@ -63,6 +63,8 @@ export function createRealtimeHub(deps: RealtimeHubDeps) {
 		sseHandler: sse.handler,
 		shutdown: sse.shutdown,
 		heartbeat: presence.heartbeat,
+		setCardEditing: presence.setCardEditing,
+		cardEditors: presence.cardEditors,
 		clearPresence: presence.clearPresence,
 		onlineUsers: presence.onlineUsers,
 	};

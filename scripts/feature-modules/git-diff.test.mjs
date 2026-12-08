@@ -114,6 +114,8 @@ describe("Cycle Map — map data (unit)", () => {
 
 		const expectedFeatures = [
 			"board",
+			"starred",
+			"search",
 			"tracker",
 			"my-work",
 			"agent",

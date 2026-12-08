@@ -9,6 +9,7 @@ import {
 	isCardDone,
 	isDueOverdue,
 } from "../../shared/boardViewUtils";
+import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
 import { UserAvatar } from "../../shared/UserAvatar";
 import type { Card } from "../../types";
 import { orderCardAttachments } from "./cardAttachmentUtils";
@@ -87,6 +88,7 @@ export function CardBody({ card }: { card: Card }) {
 	const extraCount = attachments.length - 1;
 	return (
 		<>
+			<CardEditingIndicator cardId={card.id} />
 			{(labels.length > 0 || card.key) && (
 				<div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
 					{labels.map((label) => (

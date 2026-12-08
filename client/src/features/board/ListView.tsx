@@ -5,11 +5,13 @@ import {
 	isCardDone,
 	isDueOverdue,
 } from "../../shared/boardViewUtils";
+import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
 import {
 	type PickerOption,
 	TrackerPropertyPicker,
 } from "../../shared/TrackerPropertyPicker";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { useCardEditingLease } from "../../shared/useCardEditingLease";
 import type { Card, Column } from "../../types";
 import { columnColorPreviewStyle } from "./columnColorUtils";
 
@@ -49,6 +51,7 @@ function ListRow({
 	onColumnChange: (card: Card, toColumnId: number) => void;
 }) {
 	const [menuOpen, setMenuOpen] = useState(false);
+	useCardEditingLease(card.id, menuOpen);
 	const overdue = isDueOverdue(card);
 	const done = isCardDone(card) || currentColumn.isDone;
 
@@ -87,15 +90,18 @@ function ListRow({
 					}}
 				/>
 			</span>
-			<button
-				type="button"
-				onClick={() => onOpenCard(card)}
-				className={`min-w-0 truncate text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
-					done ? "text-neutral-500 line-through" : "text-neutral-900"
-				}`}
-			>
-				{card.title}
-			</button>
+			<div className="flex min-w-0 items-center gap-2">
+				<button
+					type="button"
+					onClick={() => onOpenCard(card)}
+					className={`min-w-0 truncate text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+						done ? "text-neutral-500 line-through" : "text-neutral-900"
+					}`}
+				>
+					{card.title}
+				</button>
+				<CardEditingIndicator cardId={card.id} inline />
+			</div>
 			<div className="flex justify-end">
 				{card.assignees.length > 0 && (
 					<div className="flex -space-x-1.5">

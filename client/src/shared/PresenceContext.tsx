@@ -8,6 +8,7 @@ import {
 } from "react";
 import { api } from "../api";
 import type { PresenceUser } from "../types";
+import { CardEditingProvider } from "./CardEditingProvider";
 import { useWorkspace } from "./WorkspaceContext";
 
 const HEARTBEAT_INTERVAL_MS = 25_000;
@@ -79,7 +80,7 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
 
 	return (
 		<PresenceContext.Provider value={value}>
-			{children}
+			<CardEditingProvider>{children}</CardEditingProvider>
 		</PresenceContext.Provider>
 	);
 }

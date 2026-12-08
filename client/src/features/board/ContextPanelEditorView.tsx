@@ -21,6 +21,9 @@ export interface ContextPanelEditorViewProps {
 	dueDate: string | null;
 	labelIds: number[];
 	onClose: () => void;
+	onEditingStart?: () => void;
+	onEditingInput?: () => void;
+	onEditingEnd?: () => void;
 	openTicketIntake: ReturnType<typeof useTicketIntakeChat>["open"];
 	phaseId: number | null;
 	priorityId: number | null;
@@ -55,6 +58,9 @@ export function ContextPanelEditorView({
 	dueDate,
 	labelIds,
 	onClose,
+	onEditingStart,
+	onEditingInput,
+	onEditingEnd,
 	openTicketIntake,
 	phaseId,
 	priorityId,
@@ -107,7 +113,13 @@ export function ContextPanelEditorView({
 			)}
 
 			<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-				<section aria-label="Details" className="space-y-3 px-4 py-4">
+				<section
+					onFocusCapture={onEditingStart}
+					onInputCapture={onEditingInput}
+					onBlurCapture={onEditingEnd}
+					aria-label="Details"
+					className="space-y-3 px-4 py-4"
+				>
 					<h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
 						Details
 					</h3>

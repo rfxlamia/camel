@@ -1,6 +1,7 @@
 import { Folder, Signpost } from "lucide-react";
 import { tagClass } from "../../shared/atomClasses";
 import { formatDueDate, isDueOverdue } from "../../shared/boardViewUtils";
+import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
 import {
 	PriorityGlyph,
 	StatusGlyph,
@@ -23,6 +24,7 @@ import {
 	buildTrackerRowPickerState,
 	buildTrackerRowStatusOptions,
 } from "./trackerRowPickerOptions";
+import { useTrackerRowEditingPresence } from "./useTrackerRowEditingPresence";
 import { useTrackerRowOpenPicker } from "./useTrackerRowOpenPicker";
 
 interface Props {
@@ -74,6 +76,7 @@ export default function TrackerRow({
 }: Props) {
 	const { openPicker, requestPicker, datePopoverRef, kebabRef } =
 		useTrackerRowOpenPicker();
+	useTrackerRowEditingPresence(item, openPicker);
 	const glyph = statusGlyphSpec(statuses, item.status.id);
 	const {
 		selectedProject,
@@ -159,8 +162,11 @@ export default function TrackerRow({
 					onSelect={(id) => onStatusChange(Number(id))}
 				/>
 			</span>
-			<span className="min-w-0 flex-1 truncate text-neutral-900">
-				{item.title}
+			<span className="flex min-w-0 flex-1 items-center gap-2 text-neutral-900">
+				<span className="truncate">{item.title}</span>
+				{item.source === "board" && (
+					<CardEditingIndicator cardId={item.id} inline />
+				)}
 			</span>
 			{projects !== undefined && onProjectChange && (
 				<span
