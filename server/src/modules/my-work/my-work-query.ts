@@ -60,7 +60,7 @@ export function localDateForTimezone(
 const ALIAS = "c";
 
 /** SQL status ordering kept in lockstep with response status normalization. */
-function statusGroupExpression() {
+export function statusGroupExpression() {
 	return sql<number>`CASE
 		WHEN st.category = 'backlog' THEN 0
 		WHEN st.category = 'started' THEN 1

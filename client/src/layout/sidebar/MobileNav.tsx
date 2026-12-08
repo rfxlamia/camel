@@ -1,6 +1,7 @@
 import { LogOut, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { NavLink } from "react-router";
+import { MyWorkCountBadge } from "../../features/my-work";
 import { SearchButton } from "../../features/search";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { ModeSwitcher } from "./ModeSwitcher";
@@ -87,6 +88,7 @@ export function MobileNav({
 						>
 							<Icon size={20} className="shrink-0" aria-hidden />
 							{label}
+							{to === "/my-work" && <MyWorkCountBadge />}
 						</NavLink>
 					))}
 				</nav>

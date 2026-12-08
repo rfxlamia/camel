@@ -1,6 +1,7 @@
 import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useCallback, useState } from "react";
 import { NavLink } from "react-router";
+import { MyWorkCountBadge } from "../../features/my-work";
 import { useNotificationsContext } from "../../features/notifications";
 import { SearchButton } from "../../features/search";
 import { StarredSidebar } from "../../features/starred";
@@ -86,6 +87,7 @@ export default function Sidebar({
 					>
 						<Icon size={18} className="shrink-0" aria-hidden />
 						<span className={labelClass}>{label}</span>
+						{to === "/my-work" && <MyWorkCountBadge />}
 						{to === "/inbox" && unreadCount > 0 && (
 							<span
 								className="ml-auto inline-flex items-center justify-center rounded-full bg-error-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"

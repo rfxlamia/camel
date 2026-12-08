@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { api } from "./api";
 import { BoardProvider, ContextPanel } from "./features/board";
 import { FocusSessionProvider } from "./features/focus";
+import { MyWorkCountProvider } from "./features/my-work";
 import { StarredProvider } from "./features/starred";
 import AppLayout from "./layout/AppLayout";
 import ActivityPage from "./pages/ActivityPage";
@@ -195,9 +196,11 @@ export default function App() {
 				<PresenceProvider>
 					<BoardProvider>
 						<FocusSessionProvider>
-							<StarredProvider>
-								<AuthenticatedApp />
-							</StarredProvider>
+							<MyWorkCountProvider>
+								<StarredProvider>
+									<AuthenticatedApp />
+								</StarredProvider>
+							</MyWorkCountProvider>
 						</FocusSessionProvider>
 					</BoardProvider>
 				</PresenceProvider>
