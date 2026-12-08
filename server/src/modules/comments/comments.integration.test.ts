@@ -47,6 +47,7 @@ import {
 	setupCollabFixture,
 } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
+import { domainBus, EVENTS } from "../../events.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
 
@@ -176,5 +177,33 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card comments API", () => {
 			cards.find((c: { id: number }) => c.id === id)?.commentCount;
 		expect(count(busy)).toBe(2);
 		expect(count(quiet)).toBe(0);
+	});
+
+	it("emits comment:created for notifications after the comment is saved", async () => {
+		const cardId = await insertCard(fx.workspaceId, fx.columnId, "Ping");
+		const seen: unknown[] = [];
+		const listener = (e: unknown) => seen.push(e);
+		domainBus.on(EVENTS.COMMENT_CREATED, listener);
+		try {
+			const res = await request(app)
+				.post(path(cardId))
+				.send({ body: "hey @x" });
+			expect(seen).toEqual([
+				{
+					type: EVENTS.COMMENT_CREATED,
+					workspaceId: fx.workspaceId,
+					actorId: fx.member.id,
+					payload: {
+						cardId,
+						cardTitle: "Ping",
+						commentId: res.body.id,
+						body: "hey @x",
+						actorDisplayName: fx.member.displayName,
+					},
+				},
+			]);
+		} finally {
+			domainBus.off(EVENTS.COMMENT_CREATED, listener);
+		}
 	});
 });

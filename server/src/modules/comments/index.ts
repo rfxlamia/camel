@@ -1,5 +1,6 @@
 import { type Request, type Response, Router } from "express";
 import { db } from "../../db/kysely.js";
+import { domainBus, EVENTS } from "../../events.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { logger } from "../../lib/logger.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
@@ -46,7 +47,7 @@ commentsRouter.post(
 		const workspaceId = req.workspace!.workspaceId;
 		const actor = req.user!;
 
-		const comment = await db.transaction().execute(async (trx) => {
+		const saved = await db.transaction().execute(async (trx) => {
 			const card = await requireBoardCard(trx, workspaceId, cardId, {
 				lock: true,
 			});
@@ -61,9 +62,23 @@ commentsRouter.post(
 				cardId,
 				payload: { commentId: created.id },
 			});
-			return created;
+			return { created, cardTitle: card.title };
 		});
-		if (!comment) return res.status(404).json({ error: "Not found" });
+		if (!saved) return res.status(404).json({ error: "Not found" });
+		const comment = saved.created;
+
+		domainBus.emit(EVENTS.COMMENT_CREATED, {
+			type: EVENTS.COMMENT_CREATED,
+			workspaceId,
+			actorId: actor.id,
+			payload: {
+				cardId,
+				cardTitle: saved.cardTitle,
+				commentId: comment.id,
+				body: comment.body,
+				actorDisplayName: actor.displayName,
+			},
+		});
 
 		try {
 			await publishEvent(workspaceId, {

@@ -1,6 +1,7 @@
 import { db } from "../../db/kysely.js";
 import { type DomainEvent, domainBus, EVENTS } from "../../events.js";
 import { logger } from "../../lib/logger.js";
+import { notifyCommentRecipients } from "./comment-notifications.js";
 
 type PushFn = (
 	userId: number,
@@ -189,6 +190,15 @@ const onSystemAlertHandler = (event: DomainEvent): void => {
 	void onSystemAlert(event);
 };
 
+const onCommentCreated = (event: DomainEvent): void => {
+	notifyCommentRecipients(event, {
+		insert: insertNotification,
+		push: (userId, workspaceId, row) => pushFn(userId, workspaceId, row),
+	}).catch((err) => {
+		logger.error({ err }, "Failed to send comment notifications");
+	});
+};
+
 export function initNotificationService(): () => void {
 	domainBus.on(EVENTS.CARD_ASSIGNED, onCardAssigned);
 	domainBus.on(EVENTS.CARD_DUE_DATE_CHANGED, onCardDueDateChanged);
@@ -196,6 +206,7 @@ export function initNotificationService(): () => void {
 	domainBus.on(EVENTS.MEMBER_JOINED, onMemberJoined);
 	domainBus.on(EVENTS.CARD_DELETED, onCardDeleted);
 	domainBus.on(EVENTS.SYSTEM_ALERT, onSystemAlertHandler);
+	domainBus.on(EVENTS.COMMENT_CREATED, onCommentCreated);
 	return () => {
 		domainBus.off(EVENTS.CARD_ASSIGNED, onCardAssigned);
 		domainBus.off(EVENTS.CARD_DUE_DATE_CHANGED, onCardDueDateChanged);
@@ -203,5 +214,6 @@ export function initNotificationService(): () => void {
 		domainBus.off(EVENTS.MEMBER_JOINED, onMemberJoined);
 		domainBus.off(EVENTS.CARD_DELETED, onCardDeleted);
 		domainBus.off(EVENTS.SYSTEM_ALERT, onSystemAlertHandler);
+		domainBus.off(EVENTS.COMMENT_CREATED, onCommentCreated);
 	};
 }
