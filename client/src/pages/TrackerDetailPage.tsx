@@ -3,6 +3,7 @@ import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useBoard } from "../features/board";
 import FocusEntryButton from "../features/focus";
+import { StarButton } from "../features/starred";
 import {
 	TrackerChangelog,
 	TrackerDetailBoardInfo,
@@ -91,11 +92,18 @@ export default function TrackerDetailPage() {
 				itemKey={item.key}
 				onBack={() => navigate("/tracker")}
 				actions={
-					<FocusEntryButton
-						source={item.source}
-						taskId={item.id}
-						taskKey={item.key}
-					/>
+					<>
+						<StarButton
+							kind="task"
+							targetId={item.id}
+							label={`task ${item.title}`}
+						/>
+						<FocusEntryButton
+							source={item.source}
+							taskId={item.id}
+							taskKey={item.key}
+						/>
+					</>
 				}
 			/>
 

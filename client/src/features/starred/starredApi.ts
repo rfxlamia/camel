@@ -1,5 +1,5 @@
 import { createApiRequest } from "../../shared/apiRequest";
-export type StarKind = "board" | "project";
+export type StarKind = "board" | "project" | "task";
 export interface StarredItem {
 	kind: StarKind;
 	targetId: number;
