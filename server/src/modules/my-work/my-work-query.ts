@@ -1,5 +1,6 @@
 import { type RawBuilder, sql } from "kysely";
 import { parseKeyFromUrl } from "../../core/tracker-key.js";
+import { buildSearchPattern } from "../../lib/search-pattern.js";
 import { myWorkCursorKeyNumber } from "./my-work-cursor.js";
 import type {
 	MyWorkCursor,
@@ -8,13 +9,10 @@ import type {
 	MyWorkSourceQueryInput,
 } from "./my-work-types.js";
 
-export function escapeIlikePattern(value: string): string {
-	return value.replace(/[\\%_]/g, (character) => `\\${character}`);
-}
-
-export function buildSearchPattern(q: string): string {
-	return `%${escapeIlikePattern(q)}%`;
-}
+export {
+	buildSearchPattern,
+	escapeIlikePattern,
+} from "../../lib/search-pattern.js";
 
 /** Extracts the numeric suffix from either `17` or a canonical `AT-17` key. */
 function keyNumberInSearch(q: string): string | null {

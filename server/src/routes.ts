@@ -21,6 +21,7 @@ import {
 	myWorkRouter,
 } from "./modules/my-work/index.js";
 import { notificationsRouter } from "./modules/notifications/index.js";
+import { searchRouter } from "./modules/search/index.js";
 import { settingsRouter } from "./modules/settings/index.js";
 import { starredRouter } from "./modules/starred/index.js";
 import {
@@ -72,6 +73,7 @@ api.use("/workspaces/:workspaceId/settings", settingsRouter);
 api.use("/workspaces", workspacesRouter);
 api.use("/workspaces/:workspaceId", activityRouter);
 api.use("/workspaces/:workspaceId", starredRouter);
+api.use("/workspaces/:workspaceId", searchRouter);
 api.use("/workspaces/:workspaceId", boardRouter);
 api.use("/workspaces/:workspaceId", cardsRouter);
 api.use("/workspaces/:workspaceId", cardAttachmentsRouter);

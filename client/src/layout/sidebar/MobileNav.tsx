@@ -1,6 +1,7 @@
 import { LogOut, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { NavLink } from "react-router";
+import { SearchButton } from "../../features/search";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { ModeSwitcher } from "./ModeSwitcher";
 import { AGENT_NAV, KANBAN_NAV, SETTINGS_ITEM } from "./navItems";
@@ -62,6 +63,9 @@ export function MobileNav({
 					</button>
 				</div>
 
+				<div className="px-3 py-2">
+					<SearchButton onOpen={onClose} />
+				</div>
 				{/* Mode switcher */}
 				<div className="border-b border-neutral-200 px-3 py-2">
 					<ModeSwitcher mode={mode} onSwitch={onModeChange} />

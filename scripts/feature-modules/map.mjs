@@ -2,6 +2,7 @@
 export const FEATURES = [
 	"board",
 	"starred",
+	"search",
 	"tracker",
 	"my-work",
 	"agent",
