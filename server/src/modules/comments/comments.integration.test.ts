@@ -159,4 +159,22 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card comments API", () => {
 			(await request(app).post(path(cardId)).send({ body: "x" })).status,
 		).toBe(404);
 	});
+
+	it("puts each card's comment count on the board response", async () => {
+		const busy = await insertCard(fx.workspaceId, fx.columnId, "Busy");
+		const quiet = await insertCard(fx.workspaceId, fx.columnId, "Quiet");
+		await request(app).post(path(busy)).send({ body: "one" });
+		await request(app).post(path(busy)).send({ body: "two" });
+		const res = await request(app).get(
+			`/api/workspaces/${fx.workspaceId}/board`,
+		);
+		expect(res.status).toBe(200);
+		const cards = res.body.columns.flatMap(
+			(c: { cards: { id: number; commentCount: number }[] }) => c.cards,
+		);
+		const count = (id: number) =>
+			cards.find((c: { id: number }) => c.id === id)?.commentCount;
+		expect(count(busy)).toBe(2);
+		expect(count(quiet)).toBe(0);
+	});
 });

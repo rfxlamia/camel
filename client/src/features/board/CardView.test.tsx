@@ -165,6 +165,17 @@ describe("CardBody", () => {
 		expect(doneView.getByLabelText("Done")).toBeTruthy();
 	});
 
+	it("shows the comment count on the card face only when there are comments (#237)", () => {
+		const { rerender } = render(<CardBody card={card({ commentCount: 2 })} />);
+		expect(screen.getByLabelText("2 comments").textContent).toBe("2");
+		rerender(<CardBody card={card({ commentCount: 1 })} />);
+		expect(screen.getByLabelText("1 comment").textContent).toBe("1");
+		rerender(<CardBody card={card({ commentCount: 0 })} />);
+		expect(screen.queryByLabelText(/comments?$/)).toBeNull();
+		rerender(<CardBody card={card()} />);
+		expect(screen.queryByLabelText(/comments?$/)).toBeNull();
+	});
+
 	it("shows the server key on the card face while keeping the title", () => {
 		render(<CardBody card={card()} />);
 

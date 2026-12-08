@@ -45,6 +45,7 @@ export type CardResponseRow = {
 	project_name?: string | null;
 	phase_id?: number | null;
 	phase_name?: string | null;
+	comment_count?: number | null;
 };
 
 export type CardResponseHydration = {
@@ -119,6 +120,7 @@ export function buildCardResponse(
 		phaseId: row.phase_id ?? null,
 		phaseName: row.phase_name ?? null,
 		assignees: hydration.assignees,
+		commentCount: row.comment_count ?? 0,
 		...(row.workspace_id == null
 			? {}
 			: { attachments: hydration.attachments ?? [] }),

@@ -156,6 +156,7 @@ describe("buildBoardResponse", () => {
 			phaseId: null,
 			phaseName: null,
 			assignees: [],
+			commentCount: 0,
 		});
 	});
 

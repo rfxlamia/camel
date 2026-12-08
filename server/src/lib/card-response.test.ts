@@ -73,6 +73,13 @@ describe("buildCardResponse", () => {
 		expect(result.updatedAt).toBe("2026-08-29T00:00:00.000Z");
 	});
 
+	it("carries the comment count and defaults it to 0 (#237)", () => {
+		expect(buildCardResponse({ ...row, comment_count: 3 }).commentCount).toBe(
+			3,
+		);
+		expect(buildCardResponse(row).commentCount).toBe(0);
+	});
+
 	it("prefers done_at over started_at and created_at for updatedAt", () => {
 		const result = buildCardResponse(
 			{

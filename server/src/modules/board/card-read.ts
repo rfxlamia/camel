@@ -56,6 +56,9 @@ export function selectFullCard(dbExec: DBExecutor) {
 			"tpr.name as project_name",
 			"c.phase_id",
 			"tph.name as phase_name",
+			sql<number>`(SELECT count(*)::int FROM card_comments cc WHERE cc.card_id = c.id)`.as(
+				"comment_count",
+			),
 		]);
 }
 

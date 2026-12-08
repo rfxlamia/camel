@@ -40,6 +40,7 @@ export interface Card {
 	phaseName?: string | null;
 	assignees: CardAssignee[];
 	attachments?: CardAttachment[];
+	commentCount?: number;
 	workspaceId?: number;
 }
 
