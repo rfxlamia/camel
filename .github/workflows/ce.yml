@@ -9,16 +9,21 @@ name: CE
 # Needs the repository secret OPENROUTER_API_KEY. Without it the job reports
 # that CE did not run and passes.
 #
-# Screenshots and report.html go to the workflow artifact linked from the
-# comment (publish: none). Inline screenshots (publish: branch) need a CE
-# release that ships it: v0 (v0.1.1) rejects it as not implemented, and
-# rfxlamia/ce main cannot be used as an action ref yet because the action
-# download fails on its broken symlink .kiro/skills/brag.
+# Screenshots are pushed to the orphan branch `ce-evidence` (publish: branch)
+# so they show inline in the comment. Images there are permanent and public in
+# a public repository; only seeded demo data is on screen. Set publish to
+# `none` below to keep them in the workflow artifact only.
+#
+# The CE Action is checked out sparsely (action.yml and action/dist only) from
+# rfxlamia/ce main and run as a local action. `uses: rfxlamia/ce@<main sha>`
+# cannot be used yet: the runner fails to unpack the repository because of the
+# broken symlink .kiro/skills/brag, and v0 (v0.1.1) has no publish: branch.
 on:
   pull_request:
 
 permissions:
-  contents: read
+  # contents: write lets publish: branch push screenshots to ce-evidence.
+  contents: write
   pull-requests: write
 
 concurrency:
@@ -86,6 +91,19 @@ jobs:
           # CE reads the change from Git and needs the base branch history.
           fetch-depth: 0
 
+      - name: Checkout CE Action
+        if: env.HAS_KEY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rfxlamia/ce
+          ref: a0d4f718ac419c147a24c693fbacb4e943e4cfc8
+          path: .github/ce-action
+          persist-credentials: false
+          sparse-checkout: |
+            /action.yml
+            /action/dist/
+          sparse-checkout-cone-mode: false
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: env.HAS_KEY == 'true'
         with:
@@ -106,8 +124,8 @@ jobs:
       # ce.yml, uploads the run as an artifact and posts the comment.
       - name: Run CE
         if: env.HAS_KEY == 'true'
-        uses: rfxlamia/ce@7eb4ac69fbe9d02baab62a0b630811af91097b05 # v0.1.1 (v0)
+        uses: ./.github/ce-action
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         with:
-          publish: none
+          publish: branch
