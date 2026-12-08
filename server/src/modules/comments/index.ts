@@ -1,0 +1,80 @@
+import { type Request, type Response, Router } from "express";
+import { db } from "../../db/kysely.js";
+import { recordActivity } from "../../lib/helpers.js";
+import { logger } from "../../lib/logger.js";
+import { requireWorkspaceMember } from "../../middleware/workspace.js";
+import { publishEvent } from "../../realtime.js";
+import { parseWith, sendValidationError } from "../../validators/http.js";
+import { requireBoardCard } from "../board/index.js";
+import { createComment, listComments } from "./comments-data.js";
+import { commentCardIdParam, createCommentBody } from "./comments-schemas.js";
+
+export type { CommentResponse } from "./comments-data.js";
+
+export const commentsRouter = Router({ mergeParams: true });
+
+function cardIdFrom(req: Request, res: Response): number | null {
+	const parsed = parseWith(commentCardIdParam, req.params.cardId);
+	if (!parsed.ok) {
+		sendValidationError(res, parsed.body);
+		return null;
+	}
+	return parsed.data;
+}
+
+commentsRouter.get(
+	"/cards/:cardId/comments",
+	requireWorkspaceMember,
+	async (req, res) => {
+		const cardId = cardIdFrom(req, res);
+		if (cardId === null) return;
+		const workspaceId = req.workspace!.workspaceId;
+		if (!(await requireBoardCard(db, workspaceId, cardId)))
+			return res.status(404).json({ error: "Not found" });
+		res.json({ comments: await listComments(db, workspaceId, cardId) });
+	},
+);
+
+commentsRouter.post(
+	"/cards/:cardId/comments",
+	requireWorkspaceMember,
+	async (req, res) => {
+		const cardId = cardIdFrom(req, res);
+		if (cardId === null) return;
+		const parsed = parseWith(createCommentBody, req.body ?? {});
+		if (!parsed.ok) return sendValidationError(res, parsed.body);
+		const workspaceId = req.workspace!.workspaceId;
+		const actor = req.user!;
+
+		const comment = await db.transaction().execute(async (trx) => {
+			const card = await requireBoardCard(trx, workspaceId, cardId, {
+				lock: true,
+			});
+			if (!card) return null;
+			const created = await createComment(trx, {
+				workspaceId,
+				cardId,
+				authorId: actor.id,
+				body: parsed.data.body,
+			});
+			await recordActivity(trx, actor, workspaceId, "comment_added", {
+				cardId,
+				payload: { commentId: created.id },
+			});
+			return created;
+		});
+		if (!comment) return res.status(404).json({ error: "Not found" });
+
+		try {
+			await publishEvent(workspaceId, {
+				type: "comment.created",
+				actor,
+				cardId,
+				workspaceId,
+			});
+		} catch (err) {
+			logger.error({ err, cardId }, "Failed to publish comment event");
+		}
+		res.status(201).json(comment);
+	},
+);

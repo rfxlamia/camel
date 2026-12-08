@@ -980,3 +980,17 @@ CREATE TABLE IF NOT EXISTS user_stars (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, kind, target_id)
 );
+
+-- Card comments (#237 item 1). Conversation on a board card; each new comment
+-- also writes a `comment_added` card_events row through recordActivity().
+CREATE TABLE IF NOT EXISTS card_comments (
+  id           SERIAL PRIMARY KEY,
+  card_id      INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  author_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  body         TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 5000),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_card_comments_card_created
+  ON card_comments (card_id, created_at, id);

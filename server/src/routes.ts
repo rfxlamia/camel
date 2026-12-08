@@ -13,6 +13,7 @@ import {
 	columnsRouter,
 	metricsRouter,
 } from "./modules/board/index.js";
+import { commentsRouter } from "./modules/comments/index.js";
 import {
 	focusConfigRouter,
 	focusSessionRouter,
@@ -79,6 +80,7 @@ api.use("/workspaces/:workspaceId", searchRouter);
 api.use("/workspaces/:workspaceId", boardRouter);
 api.use("/workspaces/:workspaceId", cardsRouter);
 api.use("/workspaces/:workspaceId", cardAttachmentsRouter);
+api.use("/workspaces/:workspaceId", commentsRouter);
 api.use("/workspaces/:workspaceId", columnsRouter);
 api.use("/workspaces/:workspaceId", invitesRouter);
 api.use("/workspaces/:workspaceId", membersRouter);

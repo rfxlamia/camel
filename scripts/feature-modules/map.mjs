@@ -13,6 +13,7 @@ export const FEATURES = [
 	"notifications",
 	"activity",
 	"auth",
+	"comments",
 ];
 
 /** Repository paths scanned by the feature-module guard. */

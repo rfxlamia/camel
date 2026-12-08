@@ -185,7 +185,8 @@ export async function recordActivity(
 		| "tracker_phase_created"
 		| "tracker_phase_updated"
 		| "tracker_phase_deleted"
-		| "tracker_vocabulary_created",
+		| "tracker_vocabulary_created"
+		| "comment_added",
 	opts: {
 		cardId?: number | null;
 		fromColumnId?: number | null;

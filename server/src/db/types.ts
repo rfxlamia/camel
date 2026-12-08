@@ -14,6 +14,7 @@ import type {
 	ChatMessages,
 	ChatThreads,
 } from "./types-agent-chat.js";
+import type { CardComments } from "./types-collab.js";
 import type {
 	TrackerEvents,
 	TrackerItemAssignees,
@@ -25,6 +26,7 @@ import type {
 } from "./types-tracker.js";
 
 export * from "./types-agent-chat.js";
+export * from "./types-collab.js";
 export * from "./types-tracker.js";
 
 export type Generated<T> =
@@ -273,6 +275,7 @@ export interface DB {
 	chat_messages: ChatMessages;
 	chat_threads: ChatThreads;
 	card_assignees: CardAssignees;
+	card_comments: CardComments;
 	card_events: CardEvents;
 	card_labels: CardLabels;
 	cards: Cards;
