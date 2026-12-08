@@ -1,0 +1,205 @@
+name: UI screenshots
+
+# On each same-repository pull request: start Camel with Postgres and Redis,
+# sign in as the seeded demo account and screenshot the main pages with
+# Playwright (scripts/ui-screenshots.mjs). No model is involved.
+#
+# The images are pushed to the orphan branch `ce-evidence` under
+# ui-screenshots/pr-<number>/ so they show inline in one PR comment, which is
+# updated on every push. They are also uploaded as a workflow artifact.
+# Images on that branch are permanent and public in a public repository; only
+# seeded demo data is on screen. Advisory only: not part of ci-ok.
+on:
+  pull_request:
+
+permissions:
+  # contents: write pushes the images to the ce-evidence branch.
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: screenshots (UI)
+    # Fork PRs get a read-only token, and the evidence branch is never shot.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.head_ref != 'ce-evidence'
+      && github.base_ref != 'ce-evidence'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: camel
+          POSTGRES_PASSWORD: camel
+          POSTGRES_DB: camel_kanban
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U camel -d camel_kanban"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgres://camel:camel@localhost:5432/camel_kanban
+      REDIS_URL: redis://localhost:6379
+      # The server refuses to start without a value; the agent is never used here.
+      ANTHROPIC_API_KEY: test-not-a-real-key
+      AGENT_SPEND_KILL_SWITCH: "true"
+      SHOTS_DIR: ui-screenshots-out
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Migrate and seed the database
+        run: |
+          npm run db:migrate
+          npm run db:seed
+
+      # The seeded demo user signs in with a password, so the email gate
+      # (users.email_verified=false, see server/src/db/schema.sql) would stop
+      # it before the board. Mark it verified in this throwaway CI database
+      # only; the app, the seed and local databases keep the gate.
+      - name: Let the demo user past the email gate (CI database only)
+        run: |
+          updated=$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qtA \
+            -c "UPDATE users SET email_verified = true WHERE username = 'demo' RETURNING id" | wc -l)
+          if [ "$updated" -ne 1 ]; then
+            echo "::error::Expected to update one demo user, updated $updated."
+            exit 1
+          fi
+
+      - name: Start Camel
+        run: |
+          (
+            npm run dev:server &
+            npx wait-on -t 120000 tcp:127.0.0.1:3001 &&
+              npm run dev --workspace=client -- --host 127.0.0.1 --port 5173 --strictPort
+          ) > app.log 2>&1 &
+          npx wait-on -t 180000 http://127.0.0.1:5173
+
+      - name: Take screenshots
+        env:
+          BASE_URL: http://127.0.0.1:5173
+          OUT_DIR: ${{ env.SHOTS_DIR }}
+        run: node scripts/ui-screenshots.mjs
+
+      - name: Show app log
+        if: failure()
+        run: tail -n 200 app.log || true
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-screenshots-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.SHOTS_DIR }}
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Push the PNGs to ce-evidence and upsert one comment that shows them.
+      - name: Comment on the pull request
+        if: always() && hashFiles('ui-screenshots-out/manifest.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          manifest="$SHOTS_DIR/manifest.json"
+          dir="ui-screenshots/pr-$PR/run-$RUN_KEY"
+          evidence_sha=""
+
+          if [ "$(jq '.shots | length' "$manifest")" -gt 0 ]; then
+            remote="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+            work=$(mktemp -d)
+            git -C "$work" init -q
+            git -C "$work" config user.name 'github-actions[bot]'
+            git -C "$work" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git -C "$work" remote add origin "$remote"
+            for attempt in 1 2 3; do
+              if git -C "$work" fetch -q --depth 1 origin ce-evidence; then
+                git -C "$work" checkout -q -B ce-evidence FETCH_HEAD
+              else
+                git -C "$work" checkout -q --orphan ce-evidence
+              fi
+              mkdir -p "$work/$dir"
+              jq -r '.shots[].file' "$manifest" | while read -r f; do
+                cp "$SHOTS_DIR/$f" "$work/$dir/$f"
+              done
+              git -C "$work" add "$dir"
+              git -C "$work" commit -q -m "ui-screenshots: PR #$PR at ${HEAD_SHA:0:7}"
+              if git -C "$work" push -q origin HEAD:ce-evidence; then
+                evidence_sha=$(git -C "$work" rev-parse HEAD)
+                break
+              fi
+              echo "Push to ce-evidence was rejected (attempt $attempt), retrying."
+              sleep $((attempt * 3))
+            done
+            if [ -z "$evidence_sha" ]; then
+              echo '::warning title=Screenshots not published::Could not push to ce-evidence; see the artifact.'
+            fi
+          fi
+
+          {
+            echo '<!-- ui-screenshots -->'
+            echo "### UI screenshots"
+            echo
+            echo "Signed in as the seeded \`demo\` account at ${HEAD_SHA:0:7}. [Workflow run]($RUN_URL) (the PNGs are also in its artifact)."
+            echo
+            if [ "$(jq '.signedIn' "$manifest")" != 'true' ]; then
+              echo '**Sign-in failed**, so only the pages before it are shown.'
+              echo
+            fi
+            if [ -n "$evidence_sha" ]; then
+              jq -r --arg base "https://github.com/$REPO/raw/$evidence_sha/$dir" \
+                '.shots[] | "**\(.title)** (`\(.url)`)\n\n<img src=\"\($base)/\(.file)\" alt=\"\(.title)\" width=\"640\">\n"' \
+                "$manifest"
+            else
+              echo 'The images could not be published to `ce-evidence`; download them from the workflow artifact.'
+              echo
+            fi
+            jq -r '.errors[] | "- Failed: **\(.name)**: `\(.error | split("\n")[0])`"' "$manifest"
+          } > comment.md
+
+          existing=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- ui-screenshots -->"))) | .id' | head -n 1)
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@comment.md > /dev/null
+            echo "Updated comment $existing"
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@comment.md > /dev/null
+            echo 'Posted a new comment'
+          fi
