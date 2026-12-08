@@ -1,15 +1,23 @@
 import { createContext, type ReactNode, useContext } from "react";
-import { useMyWorkCount } from "./useMyWorkCount";
+import {
+	EMPTY_MY_WORK_COUNT,
+	type MyWorkCountState,
+	useMyWorkCount,
+} from "./useMyWorkCount";
 
-const CountContext = createContext<number | null>(null);
+const CountContext = createContext<MyWorkCountState>(EMPTY_MY_WORK_COUNT);
 export function MyWorkCountProvider({ children }: { children: ReactNode }) {
-	const count = useMyWorkCount();
+	const state = useMyWorkCount();
 	return (
-		<CountContext.Provider value={count}>{children}</CountContext.Provider>
+		<CountContext.Provider value={state}>{children}</CountContext.Provider>
 	);
 }
+/** The shared count and due-soon nudge, refreshed with the My Work badge. */
+export function useMyWorkNudge(): MyWorkCountState {
+	return useContext(CountContext);
+}
 export function MyWorkCountBadge() {
-	const count = useContext(CountContext);
+	const { count } = useContext(CountContext);
 	if (count === null) return null;
 	return (
 		<span

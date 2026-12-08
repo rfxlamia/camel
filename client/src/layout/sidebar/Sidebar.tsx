@@ -1,7 +1,7 @@
 import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useCallback, useState } from "react";
 import { NavLink } from "react-router";
-import { MyWorkCountBadge } from "../../features/my-work";
+import { MyWorkCountBadge, MyWorkNudgeCard } from "../../features/my-work";
 import { useNotificationsContext } from "../../features/notifications";
 import { SearchButton } from "../../features/search";
 import { StarredSidebar } from "../../features/starred";
@@ -106,6 +106,13 @@ export default function Sidebar({
 
 			{/* Footer */}
 			<div className="shrink-0 p-2 space-y-1">
+				{/* Due-date nudge with the Camel — wide, expanded sidebar only */}
+				{!collapsed && (
+					<div className="hidden lg:block pb-1">
+						<MyWorkNudgeCard />
+					</div>
+				)}
+
 				{/* Workspace switcher */}
 				<WorkspaceSwitcher
 					collapsed={collapsed}

@@ -3,6 +3,32 @@ import { useWorkspace } from "../../shared/WorkspaceContext";
 import { subscribeToMyWorkMutations } from "../../shared/workItemMutations";
 import { useBoard } from "../board";
 import { myWorkCountApi } from "./myWorkCountApi";
+import type { MyWorkNudge } from "./nudgeCopy";
+
+export interface MyWorkCountState {
+	count: number | null;
+	nudge: MyWorkNudge | null;
+}
+export const EMPTY_MY_WORK_COUNT: MyWorkCountState = {
+	count: null,
+	nudge: null,
+};
+
+const isCount = (n: unknown): n is number =>
+	typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+const isDate = (d: unknown) =>
+	d === null || (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d));
+/** A malformed nudge hides the card without hiding the count badge. */
+function parseNudge(value: unknown): MyWorkNudge | null {
+	if (typeof value !== "object" || value === null) return null;
+	const n = value as Record<string, unknown>;
+	return isCount(n.overdue) &&
+		isCount(n.dueSoon) &&
+		isDate(n.firstDue) &&
+		isDate(n.lastDue)
+		? (n as unknown as MyWorkNudge)
+		: null;
+}
 export function useMyWorkCount() {
 	const { user, workspaces = [] } = useWorkspace();
 	const { subscribeCardEvents, subscribeTrackerEvents, connectionRevision } =
@@ -14,8 +40,8 @@ export function useMyWorkCount() {
 		.join(",")}:${connectionRevision}`;
 	const [snapshot, setSnapshot] = useState<{
 		scope: string;
-		count: number | null;
-	}>({ scope: "", count: null });
+		state: MyWorkCountState;
+	}>({ scope: "", state: EMPTY_MY_WORK_COUNT });
 	useEffect(() => {
 		if (userId == null) return;
 		let active = true,
@@ -24,12 +50,13 @@ export function useMyWorkCount() {
 		const load = async () => {
 			const request = ++epoch;
 			try {
-				const { count } = await myWorkCountApi.get();
-				if (!Number.isSafeInteger(count) || count < 0)
-					throw new Error("Invalid task count");
-				if (active && epoch === request) setSnapshot({ scope, count });
+				const { count, nudge } = await myWorkCountApi.get();
+				if (!isCount(count)) throw new Error("Invalid task count");
+				if (active && epoch === request)
+					setSnapshot({ scope, state: { count, nudge: parseNudge(nudge) } });
 			} catch {
-				if (active && epoch === request) setSnapshot({ scope, count: null });
+				if (active && epoch === request)
+					setSnapshot({ scope, state: EMPTY_MY_WORK_COUNT });
 			}
 		};
 		// A fixed window never lets a continuous event stream postpone a refresh.
@@ -66,5 +93,5 @@ export function useMyWorkCount() {
 			window.removeEventListener("focus", focus);
 		};
 	}, [scope, userId, subscribeCardEvents, subscribeTrackerEvents]);
-	return snapshot.scope === scope ? snapshot.count : null;
+	return snapshot.scope === scope ? snapshot.state : EMPTY_MY_WORK_COUNT;
 }
