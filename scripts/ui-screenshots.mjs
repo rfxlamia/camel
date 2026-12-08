@@ -5,7 +5,7 @@
 // page in PAGES and writes one PNG per page plus manifest.json to OUT_DIR.
 // No model is involved: the same steps run on every pull request.
 //
-// Usage: BASE_URL=http://127.0.0.1:5173 OUT_DIR=.ui-screenshots \
+// Usage: BASE_URL=http://127.0.0.1:5173 OUT_DIR=ui-screenshots-out \
 //   node scripts/ui-screenshots.mjs
 //
 // Exits 1 when sign-in fails. A page that fails on its own is recorded in the
@@ -18,7 +18,7 @@ const BASE_URL = (process.env.BASE_URL ?? "http://127.0.0.1:5173").replace(
 	/\/$/,
 	"",
 );
-const OUT_DIR = process.env.OUT_DIR ?? ".ui-screenshots";
+const OUT_DIR = process.env.OUT_DIR ?? "ui-screenshots-out";
 const USERNAME = process.env.DEMO_USERNAME ?? "demo";
 const PASSWORD = process.env.DEMO_PASSWORD ?? "password";
 // Time for data to load after navigation. The app keeps an SSE stream open,

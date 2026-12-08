@@ -62,7 +62,7 @@ jobs:
       # The server refuses to start without a value; the agent is never used here.
       ANTHROPIC_API_KEY: test-not-a-real-key
       AGENT_SPEND_KILL_SWITCH: "true"
-      SHOTS_DIR: .ui-screenshots
+      SHOTS_DIR: ui-screenshots-out
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -84,6 +84,19 @@ jobs:
         run: |
           npm run db:migrate
           npm run db:seed
+
+      # The seeded demo user signs in with a password, so the email gate
+      # (users.email_verified=false, see server/src/db/schema.sql) would stop
+      # it before the board. Mark it verified in this throwaway CI database
+      # only; the app, the seed and local databases keep the gate.
+      - name: Let the demo user past the email gate (CI database only)
+        run: |
+          updated=$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qtA \
+            -c "UPDATE users SET email_verified = true WHERE username = 'demo' RETURNING id" | wc -l)
+          if [ "$updated" -ne 1 ]; then
+            echo "::error::Expected to update one demo user, updated $updated."
+            exit 1
+          fi
 
       - name: Start Camel
         run: |
@@ -115,7 +128,7 @@ jobs:
 
       # Push the PNGs to ce-evidence and upsert one comment that shows them.
       - name: Comment on the pull request
-        if: always() && hashFiles('.ui-screenshots/manifest.json') != ''
+        if: always() && hashFiles('ui-screenshots-out/manifest.json') != ''
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

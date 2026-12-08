@@ -87,5 +87,5 @@ deploy/maintenance/
 deploy/CUTOVER-CHECKLIST.md
 
 # UI screenshot run output
-.ui-screenshots/
+ui-screenshots-out/
 app.log
