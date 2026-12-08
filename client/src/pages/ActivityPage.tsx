@@ -52,8 +52,6 @@ export default function ActivityPage() {
 	return (
 		<div className="mx-auto max-w-2xl p-6 md:p-8">
 			<PageHeader
-				icon={ActivityIcon}
-				title="Activity"
 				subtitle="Everything your team changed on the board, newest first."
 				actions={
 					<Link

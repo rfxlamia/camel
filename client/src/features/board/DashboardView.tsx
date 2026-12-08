@@ -1,8 +1,4 @@
-import {
-	Activity as ActivityIcon,
-	ArrowRight,
-	LayoutDashboard,
-} from "lucide-react";
+import { Activity as ActivityIcon, ArrowRight } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api";
@@ -90,8 +86,6 @@ export default function DashboardView() {
 	return (
 		<div className="mx-auto max-w-6xl space-y-8 p-6 md:p-8">
 			<PageHeader
-				icon={LayoutDashboard}
-				title="Dashboard"
 				subtitle="How work is flowing — this week compared with last."
 				actions={
 					<span

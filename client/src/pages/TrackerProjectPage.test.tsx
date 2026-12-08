@@ -159,7 +159,9 @@ function render(view: ReactElement) {
 
 function headerContent() {
 	return within(
-		screen.getByRole("navigation", { name: "Breadcrumb" }).closest("header")!,
+		screen
+			.getByRole("navigation", { name: "Breadcrumb" })
+			.closest<HTMLElement>('[data-testid="page-header-inline"]')!,
 	);
 }
 

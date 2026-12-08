@@ -13,16 +13,69 @@ import {
 } from "lucide-react";
 import type { Mode } from "./shared";
 
-export const NAV_ITEMS: { to: string; label: string; icon: LucideIcon }[] = [
-	{ to: "/my-work", label: "My Work", icon: Briefcase },
-	{ to: "/board", label: "Board", icon: SquareKanban },
-	{ to: "/tracker", label: "Tracker", icon: ListTodo },
-	{ to: "/inbox", label: "Inbox", icon: Inbox },
-	{ to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-	{ to: "/activity", label: "Activity", icon: Activity },
-	{ to: "/agent", label: "Agent", icon: Bot },
-	{ to: "/chat", label: "Chat", icon: MessageSquare },
-	{ to: "/history", label: "History", icon: History },
+export interface NavItem {
+	to: string;
+	label: string;
+	icon: LucideIcon;
+	/** Literal pastel tile classes for the page header (Tailwind needs literals). */
+	tint?: string;
+}
+
+export const NAV_ITEMS: NavItem[] = [
+	{
+		to: "/my-work",
+		label: "My Work",
+		icon: Briefcase,
+		tint: "bg-cat-lavender-200 text-cat-lavender-700",
+	},
+	{
+		to: "/board",
+		label: "Board",
+		icon: SquareKanban,
+		tint: "bg-cat-peach-200 text-cat-peach-700",
+	},
+	{
+		to: "/tracker",
+		label: "Tracker",
+		icon: ListTodo,
+		tint: "bg-cat-mint-200 text-cat-mint-700",
+	},
+	{
+		to: "/inbox",
+		label: "Inbox",
+		icon: Inbox,
+		tint: "bg-cat-sky-200 text-cat-sky-700",
+	},
+	{
+		to: "/dashboard",
+		label: "Dashboard",
+		icon: LayoutDashboard,
+		tint: "bg-cat-butter-200 text-cat-butter-700",
+	},
+	{
+		to: "/activity",
+		label: "Activity",
+		icon: Activity,
+		tint: "bg-cat-rose-200 text-cat-rose-700",
+	},
+	{
+		to: "/agent",
+		label: "Agent",
+		icon: Bot,
+		tint: "bg-cat-lavender-200 text-cat-lavender-700",
+	},
+	{
+		to: "/chat",
+		label: "Chat",
+		icon: MessageSquare,
+		tint: "bg-cat-sky-200 text-cat-sky-700",
+	},
+	{
+		to: "/history",
+		label: "History",
+		icon: History,
+		tint: "bg-cat-butter-200 text-cat-butter-700",
+	},
 	{ to: "/settings", label: "Settings", icon: Settings },
 ];
 
