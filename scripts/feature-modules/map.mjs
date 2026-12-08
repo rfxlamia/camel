@@ -1,6 +1,7 @@
 /** Locked feature names (day 1). Same on client features/ and server modules/ when both exist. */
 export const FEATURES = [
 	"board",
+	"starred",
 	"tracker",
 	"my-work",
 	"agent",

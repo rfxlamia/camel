@@ -2,6 +2,7 @@ import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useCallback, useState } from "react";
 import { NavLink } from "react-router";
 import { useNotificationsContext } from "../../features/notifications";
+import { StarredSidebar } from "../../features/starred";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { ModeSwitcher } from "./ModeSwitcher";
 import { AGENT_NAV, KANBAN_NAV, SETTINGS_ITEM } from "./navItems";
@@ -91,6 +92,7 @@ export default function Sidebar({
 						)}
 					</NavLink>
 				))}
+				{!collapsed && <StarredSidebar />}
 				{mode === "kanban" && !collapsed && activeWorkspaceId != null && (
 					<SidebarProjects workspaceId={activeWorkspaceId} />
 				)}

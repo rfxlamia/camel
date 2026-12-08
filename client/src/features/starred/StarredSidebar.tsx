@@ -1,0 +1,75 @@
+import { Star } from "lucide-react";
+import { Link } from "react-router";
+import { useWorkspace } from "../../shared/WorkspaceContext";
+import { useStarred } from "./StarredContext";
+import type { StarKind } from "./starredApi";
+export function StarButton({
+	kind,
+	targetId,
+}: {
+	kind: StarKind;
+	targetId: number;
+}) {
+	const stars = useStarred();
+	if (!stars) return null;
+	const selected = stars.items.some(
+		(r) => r.kind === kind && r.targetId === targetId,
+	);
+	return (
+		<button
+			type="button"
+			aria-label={`${selected ? "Unstar" : "Star"} ${kind}`}
+			aria-pressed={selected}
+			disabled={stars.busy}
+			onClick={() => void stars.toggle(kind, targetId)}
+			className="rounded-md p-1.5 text-neutral-600 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:opacity-50"
+		>
+			<Star size={16} aria-hidden fill={selected ? "currentColor" : "none"} />
+		</button>
+	);
+}
+export function StarredSidebar() {
+	const stars = useStarred();
+	const { activeWorkspaceId } = useWorkspace();
+	if (!stars || activeWorkspaceId == null) return null;
+	return (
+		<section className="mt-3" aria-label="Starred">
+			<div className="flex items-center gap-2 px-2.5">
+				<Star size={16} aria-hidden />
+				<h2 className="flex-1 text-sm font-semibold">Starred</h2>
+				<span
+					aria-label={`${stars.items.length} starred items`}
+					className="rounded-full bg-white px-2 text-xs tabular-nums"
+				>
+					{stars.items.length}
+				</span>
+			</div>
+			<p className="px-2.5 py-1 text-xs text-neutral-600">In this workspace</p>
+			<div className="flex items-center justify-between px-2.5 text-xs text-neutral-600">
+				Star this board
+				<StarButton kind="board" targetId={activeWorkspaceId} />
+			</div>
+			{stars.error && (
+				<p role="alert" className="px-2.5 text-xs text-error-900">
+					{stars.error}
+				</p>
+			)}
+			<ul>
+				{stars.items.map((item) => (
+					<li
+						key={`${item.kind}:${item.targetId}`}
+						className="flex items-center"
+					>
+						<Link
+							className="min-w-0 flex-1 truncate rounded-md px-2.5 py-2 text-sm text-neutral-700 hover:bg-neutral-100"
+							to={item.href}
+						>
+							{item.title}
+						</Link>
+						<StarButton kind={item.kind} targetId={item.targetId} />
+					</li>
+				))}
+			</ul>
+		</section>
+	);
+}
