@@ -316,9 +316,7 @@ describe("AppLayout My Work detail overlay", () => {
 		expect(screen.getByRole("link", { name: "Inbox" }).textContent).toBe("");
 	});
 
-	it.each([
-		1, 6,
-	])("shows %i online avatars in the Board header without the focus indicator", (count) => {
+	it.each([1, 6])("shows %i online avatars in the Board header", (count) => {
 		mockUseWorkspace.mockReturnValue({
 			user: { id: 1 },
 			settings: { boardName: "Camel", logoPath: null },
@@ -337,7 +335,16 @@ describe("AppLayout My Work detail overlay", () => {
 		expect(
 			header.getByText(count === 1 ? "Just you" : "6 online"),
 		).toBeTruthy();
-		expect(header.queryByRole("button", { name: "Focus active" })).toBeNull();
+	});
+
+	it("shows the focus indicator beside Inbox on Board", () => {
+		mockFocusSession.mockReturnValue({ session: { id: 1 }, loading: false });
+		renderLayout("/board");
+		const header = within(screen.getByRole("banner"));
+		const focus = header.getByRole("button", { name: "Focus active" });
+		expect(focus.nextElementSibling).toBe(
+			header.getByRole("link", { name: "Inbox" }),
+		);
 	});
 
 	it("keeps the focus indicator usable outside Board", () => {
@@ -508,11 +515,13 @@ describe("AppLayout shared page header", () => {
 		expect(screen.queryByRole("link", { name: "Invite" })).toBeNull();
 	});
 
-	it("puts the board star beside the Board title for the active workspace", () => {
+	it("puts the board star with the header actions for the active workspace", () => {
 		renderLayout("/board");
-		const star = within(screen.getByRole("banner")).getByRole("button", {
-			name: "Star board",
-		});
+		const banner = within(screen.getByRole("banner"));
+		const star = banner.getByRole("button", { name: "Star board" });
+		expect(star.parentElement).toBe(
+			banner.getByRole("link", { name: "Inbox" }).parentElement,
+		);
 		expect(star.dataset.kind).toBe("board");
 		expect(star.dataset.targetId).toBe("7");
 	});

@@ -92,22 +92,22 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 					<PageIdentity
 						workspaceName={activeWorkspace?.name}
 						title={activeItem.label}
-						actions={
-							onBoard && activeWorkspaceId != null ? (
-								<StarButton
-									kind="board"
-									targetId={activeWorkspaceId}
-									label="board"
-								/>
-							) : undefined
-						}
 					/>
 				)}
 				<div ref={setSlot} className="contents" />
 			</div>
 
 			<div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 md:gap-3">
-				{onBoard ? <AppBoardStats /> : <FocusIndicator />}
+				{onBoard && <AppBoardStats />}
+				{onBoard && activeWorkspaceId != null && (
+					<StarButton
+						kind="board"
+						targetId={activeWorkspaceId}
+						label="board"
+						size="header"
+					/>
+				)}
+				<FocusIndicator />
 				<InboxLink current={matchesRoute(pathname, "/inbox")} />
 				<PresenceBar users={presence} self={user} />
 				{canInvite && (

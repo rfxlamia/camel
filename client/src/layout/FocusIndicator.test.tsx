@@ -81,6 +81,18 @@ describe("FocusIndicator", () => {
 		expect(screen.getByRole("button", { name: /focus active/i })).toBeTruthy();
 	});
 
+	it("renders an icon-only button with no visible label text", () => {
+		setupActiveSession();
+		render(<FocusIndicator />);
+
+		const button = screen.getByRole("button", { name: "Focus active" });
+		expect(button.textContent).toBe("");
+		expect(button.getAttribute("title")).toBe("Focus active");
+		expect(button.querySelector("svg")?.getAttribute("aria-hidden")).toBe(
+			"true",
+		);
+	});
+
 	it("always shows Focus active when a live session exists so the user can exit", () => {
 		setupActiveSession(makeSession({ state: "running" }));
 		render(<FocusIndicator />);
