@@ -1,10 +1,11 @@
+import { AvatarStack, LabelDotCluster } from "../../shared/TrackerGlyphs";
+import { TrackerPropertyPicker } from "../../shared/TrackerPropertyPicker";
 import type {
 	TrackerItem,
 	TrackerVocabulary,
 	WorkspaceMember,
 } from "../../types";
-import { AvatarStack, LabelDotCluster } from "../../shared/TrackerGlyphs";
-import { TrackerPropertyPicker } from "../../shared/TrackerPropertyPicker";
+import { trackerColumns } from "./TrackerListColumns";
 import {
 	type TrackerAuxiliaryLoadState,
 	trackerAuxiliaryMessage,
@@ -57,13 +58,14 @@ export function TrackerRowMemberLabelFields({
 			{labels !== undefined && onLabelToggle ? (
 				<span
 					data-testid={`row-inline-labels-${item.key}`}
-					className="pointer-events-auto hidden w-14 shrink-0 items-center lg:flex"
+					className={`pointer-events-auto hidden shrink-0 items-center xl:flex ${trackerColumns.labels}`}
 				>
 					{effectiveLabelsLoadState === "ready" && labels.length > 0 ? (
 						<TrackerPropertyPicker
 							placeholder="Labels"
 							value={labelValue}
 							triggerLabel="Labels"
+							triggerTitle={`Labels: ${item.labels.map((label) => label.name).join(", ") || "None"}`}
 							icon={
 								<LabelDotCluster
 									labels={item.labels}
@@ -80,13 +82,15 @@ export function TrackerRowMemberLabelFields({
 							iconOnly
 						/>
 					) : (
-						<span className="w-full min-w-0 truncate px-1 text-neutral-500 text-xs">
+						<span className="w-full min-w-0 truncate px-1 text-neutral-600 text-xs">
 							{trackerAuxiliaryMessage("labels", effectiveLabelsLoadState)}
 						</span>
 					)}
 				</span>
 			) : (
-				<div className="hidden w-14 shrink-0 items-center overflow-hidden sm:flex">
+				<div
+					className={`hidden shrink-0 items-center overflow-hidden sm:flex ${trackerColumns.labels}`}
+				>
 					<LabelDotCluster
 						labels={item.labels}
 						testId={`row-label-dots-${item.key}`}
@@ -96,13 +100,14 @@ export function TrackerRowMemberLabelFields({
 			{members !== undefined && onAssigneeToggle ? (
 				<span
 					data-testid={`row-inline-assignees-${item.key}`}
-					className="pointer-events-auto hidden w-12 shrink-0 items-center lg:flex"
+					className={`pointer-events-auto hidden shrink-0 items-center xl:flex ${trackerColumns.assignees}`}
 				>
 					{effectiveMembersLoadState === "ready" && members.length > 0 ? (
 						<TrackerPropertyPicker
 							placeholder="Assignees"
 							value={assigneeValue}
 							triggerLabel="Assignees"
+							triggerTitle={`Assignees: ${item.assignees.map((assignee) => assignee.displayName).join(", ") || "None"}`}
 							icon={
 								<AvatarStack
 									members={item.assignees}
@@ -119,13 +124,15 @@ export function TrackerRowMemberLabelFields({
 							iconOnly
 						/>
 					) : (
-						<span className="w-full min-w-0 truncate px-1 text-neutral-500 text-xs">
+						<span className="w-full min-w-0 truncate px-1 text-neutral-600 text-xs">
 							{trackerAuxiliaryMessage("members", effectiveMembersLoadState)}
 						</span>
 					)}
 				</span>
 			) : (
-				<div className="hidden w-12 shrink-0 items-center justify-end overflow-hidden md:flex">
+				<div
+					className={`hidden shrink-0 items-center justify-end overflow-hidden md:flex ${trackerColumns.assignees}`}
+				>
 					<AvatarStack
 						members={item.assignees}
 						testId={`row-avatar-stack-${item.key}`}

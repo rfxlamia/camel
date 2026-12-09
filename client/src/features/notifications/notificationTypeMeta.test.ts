@@ -11,7 +11,7 @@ describe("notificationTypeMeta (#237)", () => {
 		expect(new Set(metas.map((m) => m.icon)).size).toBe(3);
 		expect(metas.map((m) => m.label)).toEqual([
 			"Komentar",
-			"Mention",
+			"Sebutan",
 			"Balasan",
 		]);
 	});

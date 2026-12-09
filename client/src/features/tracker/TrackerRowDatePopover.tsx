@@ -199,6 +199,7 @@ export const TrackerRowDatePopover = forwardRef<
 				aria-expanded={open}
 				aria-label={`Date: ${triggerLabel}`}
 				data-testid={`row-date-${idPrefix}`}
+				className="min-w-11 rounded px-1.5 text-neutral-700 any-pointer-coarse:min-h-11 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-primary-600"
 				onClick={() => {
 					if (open) close();
 					else onOpenChange(true);

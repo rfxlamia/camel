@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import type { AppNotification, AppNotificationType } from "../../types";
+import {
+	emptyNotificationSnapshot,
+	type NotificationUpdate,
+	prependNotification,
+	readAllNotifications,
+	readNotification,
+} from "./notificationSnapshot";
 
 const PAGE_SIZE = 50;
 
@@ -19,16 +26,15 @@ function normalizeNotification(raw: Record<string, unknown>): AppNotification {
 	};
 }
 
-async function fetchFirstPage(workspaceId: number) {
-	return api.getNotifications(workspaceId, { limit: PAGE_SIZE });
-}
-
 export interface UseNotificationsResult {
 	notifications: AppNotification[];
 	unreadCount: number;
 	loading: boolean;
 	loadingMore: boolean;
+	loadError: boolean;
+	loadMoreError: boolean;
 	hasMore: boolean;
+	retry: () => void;
 	loadMore: () => Promise<void>;
 	markAsRead: (id: number) => Promise<void>;
 	markAllAsRead: () => Promise<void>;
@@ -37,166 +43,175 @@ export interface UseNotificationsResult {
 export function useNotifications(
 	workspaceId: number | null,
 ): UseNotificationsResult {
-	const [notifications, setNotifications] = useState<AppNotification[]>([]);
-	const [unreadCount, setUnreadCount] = useState(0);
-	const [nextCursor, setNextCursor] = useState<number | null>(null);
+	const [snapshot, setSnapshot] = useState(emptyNotificationSnapshot);
 	const [loading, setLoading] = useState(false);
 	const [loadingMore, setLoadingMore] = useState(false);
+	const [loadError, setLoadError] = useState(false);
+	const [loadMoreError, setLoadMoreError] = useState(false);
+	const [retryCount, setRetryCount] = useState(0);
+	const workspaceRequest = useRef<symbol | null>(null);
+	const pageRequest = useRef<symbol | null>(null);
+	const pendingUpdates = useRef<NotificationUpdate[] | null>(null);
+	const retry = useCallback(() => setRetryCount((count) => count + 1), []);
+
+	const applyUpdate = useCallback((update: NotificationUpdate) => {
+		pendingUpdates.current?.push(update);
+		setSnapshot(update);
+	}, []);
 
 	const markAsRead = useCallback(
 		async (id: number) => {
-			if (workspaceId === null) return;
+			const scope = workspaceRequest.current;
+			if (workspaceId === null || scope === null) return;
 
-			setNotifications((prev) => {
-				const target = prev.find((n) => n.id === id);
-				if (target && target.readAt === null) {
-					setUnreadCount((c) => Math.max(0, c - 1));
-				}
-				return prev.map((n) =>
-					n.id === id && n.readAt === null
-						? { ...n, readAt: new Date().toISOString() }
-						: n,
-				);
-			});
-
+			applyUpdate(readNotification(id));
 			try {
 				await api.markNotificationAsRead(workspaceId, id);
 			} catch {
-				const data = await fetchFirstPage(workspaceId);
-				setNotifications(data.notifications);
-				setUnreadCount(data.unreadCount);
-				setNextCursor(data.nextCursor);
+				if (workspaceRequest.current === scope) retry();
 			}
 		},
-		[workspaceId],
+		[workspaceId, applyUpdate, retry],
 	);
 
 	const markAllAsRead = useCallback(async () => {
-		if (workspaceId === null) return;
+		const scope = workspaceRequest.current;
+		if (workspaceId === null || scope === null) return;
 
-		const now = new Date().toISOString();
-		setNotifications((prev) =>
-			prev.map((n) => (n.readAt === null ? { ...n, readAt: now } : n)),
-		);
-		setUnreadCount(0);
-
+		applyUpdate(readAllNotifications());
 		try {
 			await api.markAllNotificationsAsRead(workspaceId);
 		} catch {
-			const data = await fetchFirstPage(workspaceId);
-			setNotifications(data.notifications);
-			setUnreadCount(data.unreadCount);
-			setNextCursor(data.nextCursor);
+			if (workspaceRequest.current === scope) retry();
 		}
-	}, [workspaceId]);
+	}, [workspaceId, applyUpdate, retry]);
 
+	const { nextCursor } = snapshot;
 	const loadMore = useCallback(async () => {
-		if (workspaceId === null || nextCursor === null || loadingMore) return;
+		if (
+			workspaceId === null ||
+			nextCursor === null ||
+			pageRequest.current ||
+			pendingUpdates.current
+		)
+			return;
 
+		const request = Symbol();
+		pageRequest.current = request;
 		setLoadingMore(true);
+		setLoadMoreError(false);
 		try {
 			const data = await api.getNotifications(workspaceId, {
 				cursor: nextCursor,
 				limit: PAGE_SIZE,
 			});
-			setNotifications((prev) => {
-				const seen = new Set(prev.map((n) => n.id));
-				const appended = data.notifications.filter((n) => !seen.has(n.id));
-				return [...prev, ...appended];
+			if (pageRequest.current !== request) return;
+			setSnapshot((previous) => {
+				const seen = new Set(previous.notifications.map(({ id }) => id));
+				const appended = data.notifications.filter(({ id }) => !seen.has(id));
+				return {
+					...previous,
+					notifications: [...previous.notifications, ...appended],
+					nextCursor: data.nextCursor,
+				};
 			});
-			setNextCursor(data.nextCursor);
+		} catch {
+			if (pageRequest.current === request) setLoadMoreError(true);
 		} finally {
-			setLoadingMore(false);
+			if (pageRequest.current === request) {
+				pageRequest.current = null;
+				setLoadingMore(false);
+			}
 		}
-	}, [workspaceId, nextCursor, loadingMore]);
+	}, [workspaceId, nextCursor]);
 
 	useEffect(() => {
-		if (workspaceId === null) {
-			setNotifications([]);
-			setUnreadCount(0);
-			setNextCursor(null);
-			setLoading(false);
-			return;
-		}
+		setSnapshot(emptyNotificationSnapshot);
+		setLoadingMore(false);
+		setLoadMoreError(false);
+		setLoadError(false);
+		if (workspaceId === null) return;
 
-		let active = true;
-		setLoading(true);
-
-		void fetchFirstPage(workspaceId)
-			.then((data) => {
-				if (!active) return;
-				setNotifications(data.notifications);
-				setUnreadCount(data.unreadCount);
-				setNextCursor(data.nextCursor);
-			})
-			.finally(() => {
-				if (active) setLoading(false);
-			});
-
+		workspaceRequest.current = Symbol();
 		const stream = new EventSource(
 			`/api/workspaces/${workspaceId}/notifications/stream`,
 			{ withCredentials: true },
 		);
 
-		const onCreated = (e: MessageEvent) => {
+		const onCreated = (event: MessageEvent) => {
 			try {
-				const raw = JSON.parse(e.data as string) as Record<string, unknown>;
-				const notification = normalizeNotification(raw);
-				setNotifications((prev) => {
-					if (prev.some((n) => n.id === notification.id)) return prev;
-					return [notification, ...prev];
-				});
-				if (notification.readAt === null) {
-					setUnreadCount((c) => c + 1);
-				}
+				const raw = JSON.parse(event.data as string) as Record<string, unknown>;
+				applyUpdate(prependNotification(normalizeNotification(raw)));
 			} catch {
-				// ignore malformed SSE payloads
+				// Ignore malformed SSE payloads.
 			}
 		};
-
-		const onRead = (e: MessageEvent) => {
+		const onRead = (event: MessageEvent) => {
 			try {
-				const { id } = JSON.parse(e.data as string) as { id: number };
-				setNotifications((prev) => {
-					const hadUnread = prev.some((n) => n.id === id && n.readAt === null);
-					if (!hadUnread) return prev;
-					setUnreadCount((c) => Math.max(0, c - 1));
-					return prev.map((n) =>
-						n.id === id ? { ...n, readAt: new Date().toISOString() } : n,
-					);
-				});
+				const { id } = JSON.parse(event.data as string) as { id: number };
+				applyUpdate(readNotification(id));
 			} catch {
-				// ignore malformed SSE payloads
+				// Ignore malformed SSE payloads.
 			}
 		};
-
-		const onReadAll = () => {
-			const now = new Date().toISOString();
-			setNotifications((prev) =>
-				prev.map((n) => (n.readAt === null ? { ...n, readAt: now } : n)),
-			);
-			setUnreadCount(0);
-		};
+		const onReadAll = () => applyUpdate(readAllNotifications());
 
 		stream.addEventListener("notification.created", onCreated);
 		stream.addEventListener("notification.read", onRead);
 		stream.addEventListener("notifications.read-all", onReadAll);
-
 		return () => {
-			active = false;
+			workspaceRequest.current = null;
+			pageRequest.current = null;
 			stream.removeEventListener("notification.created", onCreated);
 			stream.removeEventListener("notification.read", onRead);
 			stream.removeEventListener("notifications.read-all", onReadAll);
 			stream.close();
 		};
-	}, [workspaceId]);
+	}, [workspaceId, applyUpdate]);
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: retryCount reruns this request on demand.
+	useEffect(() => {
+		setLoading(workspaceId !== null);
+		if (workspaceId === null) return;
+		pageRequest.current = null;
+		setLoadingMore(false);
+		setLoadMoreError(false);
+
+		let active = true;
+		// The stream stays connected while we fetch a snapshot that can predate events.
+		const updates: NotificationUpdate[] = [];
+		pendingUpdates.current = updates;
+		void api
+			.getNotifications(workspaceId, { limit: PAGE_SIZE })
+			.then((data) => {
+				if (!active) return;
+				pendingUpdates.current = null;
+				setSnapshot(updates.reduce((state, update) => update(state), data));
+				setLoadError(false);
+			})
+			.catch(() => {
+				if (active) setLoadError(true);
+			})
+			.finally(() => {
+				if (!active) return;
+				pendingUpdates.current = null;
+				setLoading(false);
+			});
+		return () => {
+			active = false;
+			pendingUpdates.current = null;
+		};
+	}, [workspaceId, retryCount]);
 
 	return {
-		notifications,
-		unreadCount,
+		notifications: snapshot.notifications,
+		unreadCount: snapshot.unreadCount,
 		loading,
 		loadingMore,
+		loadError,
+		loadMoreError,
 		hasMore: nextCursor !== null,
+		retry,
 		loadMore,
 		markAsRead,
 		markAllAsRead,

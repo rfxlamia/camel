@@ -31,7 +31,7 @@ const GROUP_ORDER: MyWorkStatusGroup[] = [
 ];
 
 const GROUP_LABELS: Record<MyWorkStatusGroup, string> = {
-	backlog: "Backlog",
+	backlog: "Not started",
 	started: "In progress",
 	completed: "Done",
 	canceled: "Canceled",
@@ -73,7 +73,7 @@ function GroupSection({
 				>
 					{GROUP_LABELS[group]}
 				</h2>
-				<span className="text-neutral-500 text-xs tabular-nums">
+				<span className="text-neutral-600 text-xs tabular-nums">
 					{items.length}
 				</span>
 			</div>

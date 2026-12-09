@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import {
 	type KeyboardEvent,
 	type ReactNode,
@@ -11,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { computePopoverPosition, POPOVER_WIDTH } from "./popoverPlacement";
+import { TrackerPropertyPickerPanel } from "./TrackerPropertyPickerPanel";
 
 export interface PickerOption {
 	id: string;
@@ -21,17 +21,16 @@ export interface PickerOption {
 }
 
 interface Props {
-	/** Chip content when nothing is chosen yet. */
 	placeholder: string;
-	/** Chip content once a value is chosen. */
 	value?: string;
+	emptyText?: string;
+	triggerTitle?: string;
 	icon: ReactNode;
 	searchPlaceholder: string;
 	options: PickerOption[];
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onSelect: (id: string) => void;
-	/** Keeps the popover open after a choice, for multi-value properties. */
 	multiple?: boolean;
 	/**
 	 * "chip" is the labelled pill used in forms; "inline" is an icon-only
@@ -43,7 +42,6 @@ interface Props {
 	 * has no visible label; optional on chips whose value alone is ambiguous.
 	 */
 	triggerLabel?: string;
-	/** Anchors the popover to the trigger's right edge instead of its left. */
 	align?: "left" | "right";
 	/**
 	 * "compact" matches label chips in the detail rail. "row" is the quiet,
@@ -63,6 +61,8 @@ interface Props {
 export function TrackerPropertyPicker({
 	placeholder,
 	value,
+	emptyText = placeholder,
+	triggerTitle,
 	icon,
 	searchPlaceholder,
 	options,
@@ -209,78 +209,22 @@ export function TrackerPropertyPicker({
 		"w-60 overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-[0_8px_24px_rgba(23,42,62,0.12)]";
 
 	const popoverPanel = (
-		<>
-			<input
-				autoFocus
-				type="text"
-				value={query}
-				role="combobox"
-				aria-label={searchPlaceholder}
-				aria-expanded
-				aria-controls={listboxId}
-				aria-autocomplete="list"
-				aria-activedescendant={
-					filtered[active] ? `${listboxId}-${filtered[active].id}` : undefined
-				}
-				placeholder={searchPlaceholder}
-				onChange={(e) => {
-					setQuery(e.target.value);
-					setActive(0);
-				}}
-				onKeyDown={onKeyDown}
-				className="w-full border-neutral-200 border-b px-3 py-2.5 text-neutral-900 text-sm placeholder:text-neutral-500 focus:outline-none"
-			/>
-			<ul
-				id={listboxId}
-				role="listbox"
-				aria-label={placeholder}
-				aria-multiselectable={multiple || undefined}
-				className="max-h-64 overflow-y-auto overscroll-contain p-1"
-			>
-				{filtered.length === 0 ? (
-					<li className="px-2 py-2 text-neutral-500 text-sm">No matches</li>
-				) : (
-					filtered.map((option, i) => (
-						<li key={option.id} role="presentation">
-							<button
-								type="button"
-								id={`${listboxId}-${option.id}`}
-								role="option"
-								aria-selected={option.selected}
-								onMouseEnter={() => setActive(i)}
-								onClick={() => choose(option.id)}
-								className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-neutral-900 text-sm ${
-									i === active ? "bg-neutral-100" : ""
-								}`}
-							>
-								{option.icon}
-								<span className="min-w-0 flex-1 truncate">{option.label}</span>
-								{option.hint && (
-									<span className="shrink-0 text-neutral-500 text-xs">
-										{option.hint}
-									</span>
-								)}
-								{option.selected && (
-									<Check
-										size={14}
-										className="shrink-0 text-primary-600"
-										aria-hidden
-									/>
-								)}
-								{i < 9 && (
-									<span
-										aria-hidden
-										className="w-3 shrink-0 text-right text-neutral-400 text-xs tabular-nums"
-									>
-										{i + 1}
-									</span>
-								)}
-							</button>
-						</li>
-					))
-				)}
-			</ul>
-		</>
+		<TrackerPropertyPickerPanel
+			query={query}
+			onQueryChange={(next) => {
+				setQuery(next);
+				setActive(0);
+			}}
+			onKeyDown={onKeyDown}
+			searchLabel={searchPlaceholder}
+			listLabel={placeholder}
+			listboxId={listboxId}
+			options={filtered}
+			multiple={multiple}
+			active={active}
+			onActiveChange={setActive}
+			onChoose={choose}
+		/>
 	);
 
 	return (
@@ -291,26 +235,23 @@ export function TrackerPropertyPicker({
 				aria-haspopup="listbox"
 				aria-expanded={open}
 				aria-label={triggerLabel}
-				title={inline ? placeholder : undefined}
+				aria-description={triggerTitle}
+				title={triggerTitle ?? (inline || isRow ? triggerLabel : undefined)}
 				onClick={() => onOpenChange(!open)}
 				className={
 					inline
-						? `flex h-6 w-6 items-center justify-center rounded-md transition-colors hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-600 ${
+						? `flex size-6 items-center justify-center rounded-md transition-colors any-pointer-coarse:size-11 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-600 ${
 								open ? "bg-neutral-200" : ""
 							}`
 						: compact
-							? `inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-neutral-600 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
-									chosen
-										? "border-neutral-200 bg-white hover:bg-neutral-50"
-										: "border-neutral-200 bg-white hover:bg-neutral-50"
-								} ${open ? "border-primary-600 shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.12)]" : ""}`
+							? `inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-white px-1.5 py-0.5 text-neutral-600 text-xs transition-colors any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${open ? "border-primary-600 shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.12)]" : ""}`
 							: isRow
-								? `inline-flex w-full min-w-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+								? `inline-flex w-full min-w-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-xs transition-colors any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
 										chosen
 											? "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
-											: "text-neutral-500 hover:bg-neutral-100"
+											: "text-neutral-600 hover:bg-neutral-100"
 									} ${open ? "shadow-[0_0_0_2px_oklch(55%_0.171_290_/_0.35)]" : ""}`
-								: `inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+								: `inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-sm transition-colors any-pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
 										chosen
 											? "border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50"
 											: "border-neutral-200 bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
@@ -322,7 +263,7 @@ export function TrackerPropertyPicker({
 					<span
 						className={isRow ? "min-w-0 flex-1 truncate" : "max-w-40 truncate"}
 					>
-						{value ?? placeholder}
+						{value ?? emptyText}
 					</span>
 				)}
 			</button>

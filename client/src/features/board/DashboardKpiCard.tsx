@@ -6,7 +6,7 @@ import type { ChartPoint, Delta, Tone } from "./dashboardMetrics";
 const TONE_CLASS: Record<Tone, string> = {
 	good: "bg-success-100 text-success-900",
 	bad: "bg-error-100 text-error-900",
-	flat: "bg-neutral-100 text-neutral-500",
+	flat: "bg-neutral-100 text-neutral-600",
 };
 
 /** On the hero the pill must stay opaque and legible, so tone tint is dropped. */
@@ -36,10 +36,10 @@ function Sparkline({
 	color,
 }: {
 	points: ChartPoint[];
-	dataKey: keyof ChartPoint;
+	dataKey: Exclude<keyof ChartPoint, "week">;
 	color: string;
 }) {
-	if (points.length < 2) return null;
+	if (points.filter((point) => point[dataKey] !== null).length < 2) return null;
 	const id = `spark-${String(dataKey)}`;
 	return (
 		<div className="h-9">
@@ -84,7 +84,7 @@ export default function KpiCard({
 	value: string;
 	delta: Delta | null;
 	points: ChartPoint[];
-	dataKey: keyof ChartPoint;
+	dataKey: Exclude<keyof ChartPoint, "week">;
 	color: string;
 	featured?: boolean;
 }) {

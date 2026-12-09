@@ -1,20 +1,20 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { type Ref, useId } from "react";
+import { Link } from "react-router";
 import {
 	buttonGhostClass,
 	buttonSecondaryClass,
 	tagClass,
 } from "../../shared/atomClasses";
-import { formatRelativeTime } from "../../types";
 import { useBoard } from "../board";
 import { CommentsSection } from "../comments";
 import { notificationTypeMeta } from "./InboxNotificationItem";
+import {
+	formatInboxTime,
+	inboxTitle,
+	isSimpleInboxNotice,
+} from "./inboxFormatting";
 import type { AppNotification } from "./notificationTypes";
-
-const ABSOLUTE_TIME = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
 
 interface InboxDetailPaneProps {
 	notification: AppNotification;
@@ -42,56 +42,62 @@ export default function InboxDetailPane({
 	const { refreshTick } = useBoard();
 	const isUnread = n.readAt === null;
 	const { icon: TypeIcon, chip, label } = notificationTypeMeta(n.type);
-	const created = new Date(n.createdAt);
-	const absolute = Number.isNaN(created.getTime())
-		? n.createdAt
-		: ABSOLUTE_TIME.format(created);
+	const { absolute, relative } = formatInboxTime(n.createdAt);
+	const simple = isSimpleInboxNotice(n);
 
 	return (
 		<section
 			aria-labelledby={titleId}
 			data-testid="inbox-detail"
-			className="flex flex-col gap-5 p-5 md:p-6"
+			className={
+				simple
+					? "flex flex-col gap-3 py-4 md:px-4"
+					: "flex flex-col gap-5 p-5 md:p-6"
+			}
 		>
 			<button
 				type="button"
 				onClick={onBack}
-				className={`${buttonGhostClass} -ml-3 self-start md:hidden`}
+				className={`${buttonGhostClass} -ml-3 self-start any-pointer-coarse:min-h-11 md:hidden`}
 			>
 				<ArrowLeft size={14} aria-hidden />
 				Kembali
 			</button>
 
 			<div className="flex items-start gap-3">
-				<span
-					className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${chip}`}
-					aria-hidden
-				>
-					<TypeIcon size={18} />
-				</span>
+				{!simple && (
+					<span
+						className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${chip}`}
+						aria-hidden
+					>
+						<TypeIcon size={18} />
+					</span>
+				)}
 				<div className="min-w-0 flex-1">
 					<h2
 						id={titleId}
 						ref={headingRef}
 						tabIndex={-1}
-						className="font-semibold text-[20px] text-ink leading-[1.3] focus:outline-none"
+						className={`font-semibold text-ink leading-[1.3] focus:outline-none ${simple ? "text-base" : "text-[20px]"}`}
 					>
-						{n.title}
+						{inboxTitle(n)}
 					</h2>
 					<div className="mt-2 flex flex-wrap items-center gap-2 text-neutral-600 text-sm">
 						<time dateTime={n.createdAt} title={absolute}>
-							{formatRelativeTime(n.createdAt)} · {absolute}
+							{simple ? absolute : `${relative} · ${absolute}`}
 						</time>
-						<span
-							className={`${tagClass} ${
-								isUnread
-									? "bg-primary-100 text-primary-800"
-									: "bg-neutral-100 text-neutral-700"
-							}`}
-						>
-							{isUnread ? "Belum dibaca" : "Dibaca"}
-						</span>
-						<span className={`${tagClass} ${chip}`}>{label}</span>
+						{(!simple || isUnread) && (
+							<span
+								className={`${tagClass} ${
+									isUnread
+										? "bg-primary-100 text-primary-800"
+										: "bg-neutral-100 text-neutral-700"
+								}`}
+							>
+								{isUnread ? "Belum dibaca" : "Dibaca"}
+							</span>
+						)}
+						{!simple && <span className={`${tagClass} ${chip}`}>{label}</span>}
 					</div>
 				</div>
 			</div>
@@ -104,7 +110,7 @@ export default function InboxDetailPane({
 
 			{n.sourceDeleted && (
 				<p className="rounded-md bg-neutral-100 px-3 py-2 text-neutral-600 text-sm">
-					Card no longer exists
+					Kartu sudah tidak tersedia
 				</p>
 			)}
 
@@ -129,6 +135,16 @@ export default function InboxDetailPane({
 						Buka kartu
 						<ChevronRight size={14} aria-hidden />
 					</button>
+				</div>
+			)}
+			{n.type === "welcome" && (
+				<div>
+					<Link
+						to="/board"
+						className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
+					>
+						Buka board
+					</Link>
 				</div>
 			)}
 		</section>

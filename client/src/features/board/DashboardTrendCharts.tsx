@@ -26,15 +26,21 @@ const TOOLTIP_STYLE = {
 
 function ChartCard({
 	title,
+	emptyMessage,
 	children,
 }: {
 	title: string;
+	emptyMessage?: string;
 	children: ReactNode;
 }) {
 	return (
 		<section className="rounded-lg border border-neutral-200 bg-white p-5 shadow-md">
 			<h3 className="font-semibold text-[13px] text-neutral-700">{title}</h3>
-			<div className="mt-3 h-52 min-h-[200px]">{children}</div>
+			{emptyMessage ? (
+				<p className="mt-2 text-sm text-neutral-600">{emptyMessage}</p>
+			) : (
+				<div className="mt-3 h-52 min-h-[200px]">{children}</div>
+			)}
 		</section>
 	);
 }
@@ -46,8 +52,15 @@ export default function DashboardTrendCharts({
 	points: ChartPoint[];
 }) {
 	return (
-		<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-			<ChartCard title="Throughput per week">
+		<div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+			<ChartCard
+				title="Throughput per week"
+				emptyMessage={
+					points.every((point) => point.throughput === 0)
+						? "No cards were completed in this period."
+						: undefined
+				}
+			>
 				<ResponsiveContainer width="100%" height="100%" minWidth={0}>
 					<BarChart
 						data={points}
@@ -74,7 +87,14 @@ export default function DashboardTrendCharts({
 				</ResponsiveContainer>
 			</ChartCard>
 
-			<ChartCard title="Lead time trend">
+			<ChartCard
+				title="Lead time trend"
+				emptyMessage={
+					points.every((point) => point.leadDays === null)
+						? "No lead times were recorded in this period."
+						: undefined
+				}
+			>
 				<ResponsiveContainer width="100%" height="100%" minWidth={0}>
 					<LineChart
 						data={points}
@@ -104,7 +124,14 @@ export default function DashboardTrendCharts({
 				</ResponsiveContainer>
 			</ChartCard>
 
-			<ChartCard title="Cycle time trend">
+			<ChartCard
+				title="Cycle time trend"
+				emptyMessage={
+					points.every((point) => point.cycleDays === null)
+						? "No cycle times were recorded in this period."
+						: undefined
+				}
+			>
 				<ResponsiveContainer width="100%" height="100%" minWidth={0}>
 					<LineChart
 						data={points}

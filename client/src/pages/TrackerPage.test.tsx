@@ -375,6 +375,12 @@ describe("TrackerPage", () => {
 		// zero items and must not render an empty band.
 		expect(screen.queryByTestId("toggle-section-In Progress")).toBeNull();
 		expect(screen.getByTestId("toggle-section-Backlog")).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: "Group by: Status" }).textContent,
+		).toContain("Group by: Status");
+		expect(screen.getByTestId("tracker-list-columns").textContent).toContain(
+			"Assignees",
+		);
 		expect(screen.getByTestId("toggle-section-Done")).toBeTruthy();
 	});
 
@@ -383,9 +389,12 @@ describe("TrackerPage", () => {
 			makeItem({ id: 1, key: "CA-1", title: "Workspace Rename" }),
 		]);
 		render(<TrackerPage />);
-		fireEvent.change(screen.getByPlaceholderText(/search/i), {
-			target: { value: "rename" },
-		});
+		fireEvent.change(
+			screen.getByRole("searchbox", { name: /search tracker items/i }),
+			{
+				target: { value: "rename" },
+			},
+		);
 		await waitFor(() => expect(screen.queryByText("Done")).toBeNull());
 		expect(screen.getByText("Backlog")).toBeTruthy();
 	});
@@ -400,9 +409,12 @@ describe("TrackerPage", () => {
 			}),
 		]);
 		render(<TrackerPage />);
-		fireEvent.change(screen.getByPlaceholderText(/search/i), {
-			target: { value: "billing" },
-		});
+		fireEvent.change(
+			screen.getByRole("searchbox", { name: /search tracker items/i }),
+			{
+				target: { value: "billing" },
+			},
+		);
 		await waitFor(() => expect(screen.getByText("CA-9")).toBeTruthy());
 	});
 
@@ -1473,7 +1485,7 @@ describe("TrackerPage items tab", () => {
 		// The in-project item is on the same list, not hidden behind a search.
 		expect(screen.getByText("CA-10")).toBeTruthy();
 		// Toolbar total, group total and rows on screen describe one set.
-		expect(screen.getByText("2 items")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Items 2" })).toBeTruthy();
 		const backlog = screen.getByTestId("toggle-section-Backlog");
 		expect(within(backlog).getByText("2")).toBeTruthy();
 	});
@@ -1515,7 +1527,7 @@ describe("TrackerPage items tab", () => {
 		expect(screen.getByTestId("toggle-section-No project")).toBeTruthy();
 		expect(screen.getByText("CA-1")).toBeTruthy();
 		expect(screen.getByText("CA-10")).toBeTruthy();
-		expect(screen.getByText("2 items")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Items 2" })).toBeTruthy();
 		// Group header names the project, but the row chip still renders.
 		const projectRow = screen.getByTestId("tracker-row-CA-10").parentElement!;
 		expect(
@@ -1543,9 +1555,12 @@ describe("TrackerPage items tab", () => {
 		mockListTrackerProjects.mockResolvedValueOnce([releaseProject]);
 		render(<TrackerPage />);
 		await waitFor(() => screen.getByText("CA-1"));
-		fireEvent.change(screen.getByPlaceholderText(/search tracker items/i), {
-			target: { value: "rilis" },
-		});
+		fireEvent.change(
+			screen.getByRole("searchbox", { name: /search tracker items/i }),
+			{
+				target: { value: "rilis" },
+			},
+		);
 		// A project-name hit no longer suppresses the item empty state: the
 		// Items tab has no project cards to point at.
 		await waitFor(() =>
@@ -2300,11 +2315,18 @@ describe("TrackerPage projects", () => {
 		]);
 		render(<TrackerPage />);
 		showProjectsTab();
-		await waitFor(() => expect(screen.getByText("2 projects")).toBeTruthy());
-		fireEvent.change(screen.getByPlaceholderText(/search projects/i), {
-			target: { value: "migrasi" },
-		});
-		await waitFor(() => expect(screen.getByText("1 project")).toBeTruthy());
+		await waitFor(() =>
+			expect(screen.getByRole("button", { name: "Projects 2" })).toBeTruthy(),
+		);
+		fireEvent.change(
+			screen.getByRole("searchbox", { name: /search projects/i }),
+			{
+				target: { value: "migrasi" },
+			},
+		);
+		await waitFor(() =>
+			expect(screen.getByText("1 matching project")).toBeTruthy(),
+		);
 		expect(screen.queryByText("Rilis v2")).toBeNull();
 	});
 

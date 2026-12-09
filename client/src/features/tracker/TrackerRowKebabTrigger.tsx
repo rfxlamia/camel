@@ -61,7 +61,7 @@ export function TrackerRowKebabTrigger({
 	if (!hasKebabHandlers) return null;
 
 	return (
-		<span className="pointer-events-auto shrink-0">
+		<span className="pointer-events-auto shrink-0 xl:hidden">
 			<button
 				ref={kebabRef}
 				type="button"
@@ -70,7 +70,7 @@ export function TrackerRowKebabTrigger({
 				aria-expanded={openPicker === "kebab"}
 				data-testid={`row-more-${item.key}`}
 				onClick={() => requestPicker(openPicker === "kebab" ? null : "kebab")}
-				className="flex h-6 w-6 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-200 lg:hidden"
+				className="flex size-6 items-center justify-center rounded-md text-neutral-600 any-pointer-coarse:size-11 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-primary-600 xl:hidden"
 			>
 				<span aria-hidden>⋯</span>
 			</button>

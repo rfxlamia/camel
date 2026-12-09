@@ -2,6 +2,7 @@ import { CheckCheck, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
+	groupInboxByDay,
 	INBOX_EMPTY_COPY,
 	InboxDetailPane,
 	type InboxFilter,
@@ -10,41 +11,13 @@ import {
 	InboxSkeleton,
 	inboxFilterMatches,
 	inboxTabId,
+	isSimpleInboxNotice,
 	useNotificationsContext,
 } from "../features/notifications";
 import { buttonSecondaryClass } from "../shared/atomClasses";
 import EmptyState from "../shared/EmptyState";
 import PageHeader from "../shared/PageHeader";
 import type { AppNotification } from "../types";
-
-/**
- * InboxPage — workspace-scoped notification center.
- *
- * Colors, typography, and spacing follow docs/pocket/rule/creative-brief.md
- * (playful surfaces, calm structure). Each notification carries a type-specific
- * icon + semantic tint so its purpose is legible at a glance; rows are grouped
- * by day and an "Unread" filter narrows the view. Row, filter tab, and
- * skeleton views live in features/notifications. Choosing a row opens a
- * detail pane beside the list (comment notifications include the card's
- * thread and a composer); below `md` the detail replaces the
- * list and "Kembali" returns to it. The empty state names what lands here and
- * offers a way back to the board — never a dead end.
- */
-
-/** Bucket a notification into a human day group, preserving input order. */
-function dayGroup(iso: string): "Hari ini" | "Kemarin" | "Sebelumnya" {
-	const startOfDay = (d: Date) => {
-		const x = new Date(d);
-		x.setHours(0, 0, 0, 0);
-		return x.getTime();
-	};
-	const diffDays = Math.round(
-		(startOfDay(new Date()) - startOfDay(new Date(iso))) / 86_400_000,
-	);
-	if (diffDays <= 0) return "Hari ini";
-	if (diffDays === 1) return "Kemarin";
-	return "Sebelumnya";
-}
 
 const MOBILE_QUERY = "(max-width: 767.98px)";
 
@@ -60,7 +33,10 @@ export default function InboxPage() {
 		unreadCount,
 		loading,
 		loadingMore,
+		loadError,
+		loadMoreError,
 		hasMore,
+		retry,
 		loadMore,
 		markAsRead,
 		markAllAsRead,
@@ -71,6 +47,15 @@ export default function InboxPage() {
 	const listRef = useRef<HTMLDivElement>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const pendingFocusIdRef = useRef<number | null>(null);
+	const retryFocus = useRef(false);
+	const contentRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		if (loading || loadError || !retryFocus.current) return;
+		retryFocus.current = false;
+		if (document.activeElement === document.body)
+			(listRef.current ?? contentRef.current)?.focus();
+	}, [loading, loadError]);
 
 	// Derived, so a notification that leaves the list drops the selection.
 	const selected =
@@ -125,44 +110,57 @@ export default function InboxPage() {
 		[notifications, filter],
 	);
 
-	// Ordered day buckets (notifications arrive newest-first).
-	const groups = useMemo(() => {
-		const order: string[] = [];
-		const map = new Map<string, AppNotification[]>();
-		for (const n of visible) {
-			const key = dayGroup(n.createdAt);
-			if (!map.has(key)) {
-				map.set(key, []);
-				order.push(key);
-			}
-			map.get(key)?.push(n);
-		}
-		return order.map((key) => [key, map.get(key) ?? []] as const);
-	}, [visible]);
+	const groups = useMemo(() => Array.from(groupInboxByDay(visible)), [visible]);
 
 	return (
-		<div className="mx-auto max-w-5xl px-4 py-6 md:px-6">
+		<div
+			ref={contentRef}
+			tabIndex={-1}
+			aria-label="Notifikasi"
+			className="mx-auto max-w-5xl px-4 py-6 md:px-6"
+		>
 			<PageHeader
 				subtitle={
-					unreadCount > 0
-						? `${unreadCount} notifikasi belum dibaca`
-						: "Semua notifikasi sudah dibaca"
+					loading || loadError
+						? undefined
+						: unreadCount > 0
+							? `${unreadCount} notifikasi belum dibaca`
+							: "Semua notifikasi sudah dibaca"
 				}
 				actions={
-					unreadCount > 0 ? (
+					!loading && !loadError && unreadCount > 0 ? (
 						<button
 							type="button"
 							onClick={() => void markAllAsRead()}
-							className={buttonSecondaryClass}
+							className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
 						>
 							<CheckCheck size={14} aria-hidden />
-							Mark all as read
+							Tandai semua sudah dibaca
 						</button>
 					) : undefined
 				}
 			/>
 
-			{loading ? (
+			{loadError ? (
+				<div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-error-500 bg-error-100 px-4 py-3 text-sm text-error-900">
+					<p role="alert">
+						Notifikasi gagal dimuat. Periksa koneksi dan coba lagi.
+					</p>
+					<button
+						type="button"
+						onClick={(event) => {
+							if (loading) return;
+							retryFocus.current =
+								event.currentTarget === document.activeElement;
+							retry();
+						}}
+						aria-disabled={loading}
+						className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11 aria-disabled:cursor-wait`}
+					>
+						{loading ? "Memuat…" : "Coba lagi"}
+					</button>
+				</div>
+			) : loading ? (
 				<div className="mt-5">
 					<InboxSkeleton />
 				</div>
@@ -241,15 +239,27 @@ export default function InboxPage() {
 									))}
 								</div>
 							)}
+							{loadMoreError && (
+								<p
+									role="alert"
+									className="mt-4 text-center text-sm text-error-900"
+								>
+									Notifikasi lama gagal dimuat. Coba lagi.
+								</p>
+							)}
 							{hasMore && (
 								<div className="mt-5 flex justify-center">
 									<button
 										type="button"
 										onClick={() => void loadMore()}
 										disabled={loadingMore}
-										className={buttonSecondaryClass}
+										className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
 									>
-										{loadingMore ? "Loading..." : "Load more"}
+										{loadingMore
+											? "Memuat…"
+											: loadMoreError
+												? "Coba lagi"
+												: "Muat lagi"}
 									</button>
 								</div>
 							)}
@@ -258,9 +268,11 @@ export default function InboxPage() {
 
 					<div
 						data-testid="inbox-detail-column"
-						className={`rounded-lg border border-neutral-200 bg-white shadow-md md:sticky md:top-6 ${
-							selected ? "" : "hidden md:block"
-						}`}
+						className={`md:sticky md:top-6 ${
+							selected && isSimpleInboxNotice(selected)
+								? "md:border-neutral-200 md:border-t"
+								: "rounded-lg border border-neutral-200 bg-white shadow-md"
+						} ${selected ? "" : "hidden md:block"}`}
 					>
 						{selected ? (
 							<InboxDetailPane

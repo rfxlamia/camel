@@ -1,0 +1,84 @@
+import type { AppNotification, AppNotificationType } from "./notificationTypes";
+
+const absolute = new Intl.DateTimeFormat("id-ID", {
+	dateStyle: "medium",
+	timeStyle: "short",
+});
+const relative = new Intl.RelativeTimeFormat("id-ID", { numeric: "auto" });
+
+export function formatInboxTime(iso: string, now = Date.now()) {
+	const timestamp = Date.parse(iso);
+	if (Number.isNaN(timestamp)) return { absolute: iso, relative: iso };
+	const minutes = Math.trunc((timestamp - now) / 60_000);
+	const hours = Math.trunc(minutes / 60);
+	return {
+		absolute: absolute.format(timestamp),
+		relative:
+			Math.abs(hours) >= 24
+				? relative.format(Math.trunc(hours / 24), "day")
+				: hours
+					? relative.format(hours, "hour")
+					: minutes
+						? relative.format(minutes, "minute")
+						: "Baru saja",
+	};
+}
+
+const systemTitles: Partial<Record<AppNotificationType, [RegExp, string][]>> = {
+	welcome: [
+		[
+			/^Welcome to (.+)! Start by exploring the board\.$/s,
+			"Selamat datang di $1!",
+		],
+	],
+	member_joined: [[/^(.+?) joined (.+)$/s, "$1 bergabung dengan $2"]],
+	card_assigned: [
+		[/^(.+?) assigned '(.+)' to you$/s, "$1 menugaskan “$2” kepadamu"],
+	],
+	due_date_reminder: [[/^'(.+)' is due today$/s, "Tenggat “$1” hari ini"]],
+	due_date_changed: [
+		[/^(.+?) removed due date from '(.+)'$/s, "$1 menghapus tenggat “$2”"],
+		[
+			/^(.+?) changed due date of '(.+)' from (\S+) to (\S+)$/s,
+			"$1 mengubah tenggat “$2” dari $3 ke $4",
+		],
+		[
+			/^(.+?) set due date of '(.+)' to (\S+)$/s,
+			"$1 menetapkan tenggat “$2” ke $3",
+		],
+	],
+	commented: [[/^(.+?) commented on '(.+)'$/s, "$1 mengomentari “$2”"]],
+	mentioned: [[/^(.+?) mentioned you on '(.+)'$/s, "$1 menyebutmu di “$2”"]],
+	replied: [[/^(.+?) replied on '(.+)'$/s, "$1 membalas di “$2”"]],
+};
+
+export function inboxTitle({ type, title }: AppNotification): string {
+	for (const [pattern, translation] of systemTitles[type] ?? []) {
+		if (pattern.test(title)) return title.replace(pattern, translation);
+	}
+	return title;
+}
+
+export function isSimpleInboxNotice({ type }: AppNotification): boolean {
+	return type === "welcome" || type === "member_joined";
+}
+
+function startOfDay(date: Date): number {
+	date.setHours(0, 0, 0, 0);
+	return date.getTime();
+}
+
+export function groupInboxByDay(notifications: AppNotification[]) {
+	const today = startOfDay(new Date());
+	const groups = new Map<string, AppNotification[]>();
+	for (const notification of notifications) {
+		const days = Math.round(
+			(today - startOfDay(new Date(notification.createdAt))) / 86_400_000,
+		);
+		const key = days <= 0 ? "Hari ini" : days === 1 ? "Kemarin" : "Sebelumnya";
+		const group = groups.get(key);
+		if (group) group.push(notification);
+		else groups.set(key, [notification]);
+	}
+	return groups;
+}

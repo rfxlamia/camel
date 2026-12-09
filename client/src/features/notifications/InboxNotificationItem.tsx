@@ -2,18 +2,18 @@ import {
 	AlarmClock,
 	AtSign,
 	CalendarClock,
+	Hand,
 	Inbox,
 	type LucideIcon,
 	MessageSquare,
 	Reply,
-	Sparkles,
 	TriangleAlert,
 	UserCheck,
 	UserPlus,
 } from "lucide-react";
 import { useId } from "react";
 import { UserAvatar } from "../../shared/UserAvatar";
-import { formatRelativeTime } from "../../types";
+import { formatInboxTime, inboxTitle } from "./inboxFormatting";
 import type { AppNotification, AppNotificationType } from "./notificationTypes";
 
 type TypeMeta = { icon: LucideIcon; chip: string; label: string };
@@ -36,7 +36,7 @@ const TYPE_META: Record<AppNotificationType, TypeMeta> = {
 		label: "Pengingat tenggat",
 	},
 	welcome: {
-		icon: Sparkles,
+		icon: Hand,
 		chip: "bg-accent-100 text-accent-700",
 		label: "Sambutan",
 	},
@@ -58,7 +58,7 @@ const TYPE_META: Record<AppNotificationType, TypeMeta> = {
 	mentioned: {
 		icon: AtSign,
 		chip: "bg-primary-100 text-primary-700",
-		label: "Mention",
+		label: "Sebutan",
 	},
 	replied: {
 		icon: Reply,
@@ -92,6 +92,7 @@ export default function InboxNotificationItem({
 	const isDeleted = n.sourceDeleted;
 	const { icon: TypeIcon, chip, label } = notificationTypeMeta(n.type);
 	const labelId = useId();
+	const title = inboxTitle(n);
 
 	return (
 		<li>
@@ -105,7 +106,7 @@ export default function InboxNotificationItem({
 							: "hover:bg-neutral-100"
 				}`}
 				onClick={() => onClick(n)}
-				aria-label={n.title}
+				aria-label={title}
 				aria-describedby={labelId}
 				aria-current={selected ? "true" : undefined}
 				data-id={n.id}
@@ -144,13 +145,13 @@ export default function InboxNotificationItem({
 								isUnread ? "font-semibold text-neutral-900" : "text-neutral-700"
 							}`}
 						>
-							{n.title}
+							{title}
 						</span>
 						<time
 							dateTime={n.createdAt}
 							className="shrink-0 pt-0.5 text-xs text-neutral-600 tabular-nums"
 						>
-							{formatRelativeTime(n.createdAt)}
+							{formatInboxTime(n.createdAt).relative}
 						</time>
 						{isUnread ? (
 							<span
@@ -178,7 +179,7 @@ export default function InboxNotificationItem({
 
 					{isDeleted && (
 						<span className="mt-1.5 inline-flex items-center gap-1 rounded bg-neutral-200 px-1.5 py-0.5 text-xs text-neutral-600">
-							Card no longer exists
+							Kartu sudah tidak tersedia
 						</span>
 					)}
 				</span>

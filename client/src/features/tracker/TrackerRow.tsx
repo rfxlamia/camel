@@ -1,6 +1,5 @@
 import { Folder, Signpost } from "lucide-react";
 import { tagClass } from "../../shared/atomClasses";
-import { formatDueDate, isDueOverdue } from "../../shared/boardViewUtils";
 import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
 import {
 	PriorityGlyph,
@@ -15,6 +14,8 @@ import type {
 	WorkItem,
 	WorkspaceMember,
 } from "../../types";
+import { trackerColumns } from "./TrackerListColumns";
+import { TrackerRowBoardDueDate } from "./TrackerRowBoardDueDate";
 import { TrackerRowDatePopover } from "./TrackerRowDatePopover";
 import { TrackerRowKebabTrigger } from "./TrackerRowKebabTrigger";
 import { TrackerRowMemberLabelFields } from "./TrackerRowMemberLabel";
@@ -48,15 +49,6 @@ interface Props {
 	onLabelToggle?: (toggledId: number) => void;
 }
 
-/**
- * One issue line. Column rhythm is fixed (priority · key · status · title ·
- * labels · assignee · date) so the eye scans straight down each property
- * instead of following ragged content — the Linear reading pattern.
- *
- * The whole row opens the item, except the status glyph, which opens a status
- * menu in place. That is why the navigation target is an overlay button behind
- * the content rather than a wrapper: a button may not nest inside a button.
- */
 export default function TrackerRow({
 	item,
 	statuses,
@@ -97,23 +89,22 @@ export default function TrackerRow({
 		members,
 	});
 	const statusOptions = buildTrackerRowStatusOptions(statuses, item.status.id);
-
 	const isBoardItem = item.source === "board";
-	const boardBadgeLabel = item.columnName ?? "Board";
-	const boardDueOverdue =
-		isBoardItem &&
-		item.dueDate != null &&
-		isDueOverdue({
-			dueDate: item.dueDate,
-			doneAt: item.doneAt ?? null,
-		} as Parameters<typeof isDueOverdue>[0]);
 
 	return (
-		<TrackerRowShell itemKey={item.key} itemTitle={item.title}>
+		<TrackerRowShell
+			itemKey={item.key}
+			itemTitle={item.title}
+			description={
+				isBoardItem
+					? `Board column: ${item.columnName ?? "Unspecified"}`
+					: undefined
+			}
+		>
 			{onPriorityChange ? (
 				<span
 					data-testid={`row-inline-priority-${item.key}`}
-					className="pointer-events-auto hidden shrink-0 lg:block"
+					className="pointer-events-auto hidden shrink-0 xl:block"
 				>
 					<TrackerPropertyPicker
 						variant="inline"
@@ -137,22 +128,24 @@ export default function TrackerRow({
 					<PriorityGlyph bars={bars} size={13} />
 				</span>
 			)}
-			<span className="w-14 shrink-0 truncate font-mono text-neutral-500 text-xs tabular-nums">
+			<span className="w-14 shrink-0 truncate font-mono text-neutral-600 text-xs tabular-nums">
 				{item.key}
 			</span>
 			{isBoardItem ? (
 				<span
 					data-testid={`row-board-badge-${item.key}`}
-					className={`pointer-events-none max-w-24 shrink-0 bg-primary-100 text-primary-800 ${tagClass}`}
-					title={boardBadgeLabel}
+					className={`pointer-events-none max-w-28 shrink-0 bg-primary-100 text-primary-800 ${tagClass} max-md:hidden`}
 				>
-					<span className="truncate">{boardBadgeLabel}</span>
+					<span className="truncate">
+						Board{item.columnName && ` · ${item.columnName}`}
+					</span>
 				</span>
 			) : null}
 			<span className="pointer-events-auto shrink-0">
 				<TrackerPropertyPicker
 					variant="inline"
 					triggerLabel={`${item.status.name}, ${item.key}`}
+					triggerTitle={`Tracker status: ${item.status.name}`}
 					placeholder="Status"
 					searchPlaceholder="Change status…"
 					icon={<StatusGlyph spec={glyph} size={13} />}
@@ -171,10 +164,11 @@ export default function TrackerRow({
 			{projects !== undefined && onProjectChange && (
 				<span
 					data-testid={`row-inline-project-${item.key}`}
-					className="pointer-events-auto hidden w-28 shrink-0 lg:block"
+					className={`pointer-events-auto hidden shrink-0 xl:block ${trackerColumns.project}`}
 				>
 					<TrackerPropertyPicker
 						placeholder="Set project"
+						emptyText="+"
 						value={selectedProject?.name}
 						triggerLabel={`Project: ${projectLabel}`}
 						icon={
@@ -196,10 +190,11 @@ export default function TrackerRow({
 			{projects !== undefined && onPhaseChange && (
 				<span
 					data-testid={`row-inline-phase-${item.key}`}
-					className="pointer-events-auto hidden w-24 shrink-0 lg:block"
+					className={`pointer-events-auto hidden shrink-0 xl:block ${trackerColumns.phase}`}
 				>
 					<TrackerPropertyPicker
 						placeholder="Set phase"
+						emptyText="+"
 						value={selectedPhase?.name}
 						triggerLabel={`Phase: ${phaseLabel}`}
 						icon={
@@ -234,30 +229,11 @@ export default function TrackerRow({
 				}
 			/>
 			{isBoardItem ? (
-				<span className="pointer-events-none hidden min-w-[9rem] shrink-0 truncate text-right text-xs tabular-nums md:block">
-					{item.dueDate ? (
-						<time
-							data-testid={`row-board-due-${item.key}`}
-							dateTime={item.dueDate}
-							className={`inline-flex items-center rounded px-1.5 py-0.5 font-medium ${
-								boardDueOverdue
-									? "bg-error-100 text-error-900"
-									: "bg-neutral-100 text-neutral-600"
-							}`}
-						>
-							{formatDueDate(item.dueDate)}
-						</time>
-					) : (
-						<span
-							data-testid={`row-board-due-${item.key}`}
-							className="text-neutral-400"
-						>
-							—
-						</span>
-					)}
-				</span>
+				<TrackerRowBoardDueDate item={item} />
 			) : onDateChange ? (
-				<span className="pointer-events-auto hidden min-w-[9rem] shrink-0 truncate text-right text-neutral-500 text-xs tabular-nums lg:block">
+				<span
+					className={`pointer-events-auto hidden shrink-0 text-right text-neutral-600 text-xs tabular-nums xl:block ${trackerColumns.dates}`}
+				>
 					<TrackerRowDatePopover
 						ref={datePopoverRef}
 						startDate={item.startDate ?? null}
@@ -270,7 +246,9 @@ export default function TrackerRow({
 					/>
 				</span>
 			) : (
-				<time className="hidden w-12 shrink-0 text-right text-neutral-500 text-xs tabular-nums lg:block">
+				<time
+					className={`hidden shrink-0 text-right text-neutral-600 text-xs tabular-nums xl:block ${trackerColumns.dates}`}
+				>
 					{new Date(item.createdAt).toLocaleDateString(undefined, {
 						month: "short",
 						day: "numeric",

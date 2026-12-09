@@ -2,6 +2,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppNotification } from "../../types";
+import type { NotificationsResponse } from "./notificationTypes";
 
 const mockGetNotifications = vi.fn();
 const mockMarkNotificationAsRead = vi.fn();
@@ -35,6 +36,13 @@ class MockEventSource {
 		const list = this.listeners.get(type) ?? [];
 		list.push(handler);
 		this.listeners.set(type, list);
+	}
+
+	removeEventListener(type: string, handler: (e: MessageEvent) => void) {
+		this.listeners.set(
+			type,
+			(this.listeners.get(type) ?? []).filter((entry) => entry !== handler),
+		);
 	}
 
 	emit(type: string, data: unknown) {
@@ -103,6 +111,105 @@ describe("useNotifications", () => {
 		expect(MockEventSource.latest()?.url).toBe(
 			"/api/workspaces/1/notifications/stream",
 		);
+	});
+
+	it("retries a failed first page while leaving the event stream connected", async () => {
+		mockGetNotifications.mockRejectedValueOnce(new Error("offline"));
+		const { useNotifications } = await import("./useNotifications");
+		const { result } = renderHook(() => useNotifications(1));
+		await waitFor(() => expect(result.current.loadError).toBe(true));
+		const stream = MockEventSource.latest();
+		act(() => result.current.retry());
+		await waitFor(() =>
+			expect(result.current.notifications).toEqual([sampleNotification]),
+		);
+		expect(result.current.loadError).toBe(false);
+		expect(MockEventSource.latest()).toBe(stream);
+	});
+
+	it("keeps a notification delivered during a retry whose snapshot is older", async () => {
+		let finishRetry!: (snapshot: NotificationsResponse) => void;
+		mockGetNotifications
+			.mockRejectedValueOnce(new Error("offline"))
+			.mockReturnValueOnce(
+				new Promise<NotificationsResponse>((resolve) => {
+					finishRetry = resolve;
+				}),
+			);
+		const { useNotifications } = await import("./useNotifications");
+		const { result } = renderHook(() => useNotifications(1));
+		await waitFor(() => expect(result.current.loadError).toBe(true));
+		act(() => result.current.retry());
+		act(() =>
+			MockEventSource.latest().emit("notification.created", {
+				...sampleNotification,
+				id: 99,
+			}),
+		);
+		await act(async () =>
+			finishRetry({
+				notifications: [sampleNotification],
+				unreadCount: 1,
+				nextCursor: null,
+			}),
+		);
+		expect(result.current.notifications.map(({ id }) => id)).toEqual([
+			99,
+			sampleNotification.id,
+		]);
+		expect(result.current.unreadCount).toBe(2);
+	});
+
+	it("discards a failed read request when its workspace has changed", async () => {
+		let failRead!: (error: Error) => void;
+		mockMarkNotificationAsRead.mockReturnValueOnce(
+			new Promise((_resolve, reject) => {
+				failRead = reject;
+			}),
+		);
+		const { useNotifications } = await import("./useNotifications");
+		const { result, rerender } = renderHook(({ id }) => useNotifications(id), {
+			initialProps: { id: 1 },
+		});
+		await waitFor(() => expect(result.current.notifications).toHaveLength(1));
+		let read!: Promise<void>;
+		act(() => {
+			read = result.current.markAsRead(sampleNotification.id);
+		});
+		rerender({ id: 2 });
+		await waitFor(() => expect(result.current.notifications).toHaveLength(1));
+		await act(async () => {
+			failRead(new Error("offline"));
+			await read;
+		});
+		expect(mockGetNotifications.mock.calls.map(([id]) => id)).toEqual([1, 2]);
+	});
+
+	it("keeps loaded notifications and the cursor when pagination fails", async () => {
+		mockGetNotifications
+			.mockResolvedValueOnce({
+				notifications: [sampleNotification],
+				unreadCount: 1,
+				nextCursor: 12,
+			})
+			.mockRejectedValueOnce(new Error("offline"))
+			.mockResolvedValueOnce({
+				notifications: [{ ...sampleNotification, id: 123 }],
+				unreadCount: 2,
+				nextCursor: null,
+			});
+		const { useNotifications } = await import("./useNotifications");
+		const { result } = renderHook(() => useNotifications(1));
+		await waitFor(() => expect(result.current.hasMore).toBe(true));
+		await act(() => result.current.loadMore());
+		expect(result.current.loadMoreError).toBe(true);
+		expect(result.current.notifications).toEqual([sampleNotification]);
+		await act(() => result.current.loadMore());
+		expect(result.current.loadMoreError).toBe(false);
+		expect(result.current.notifications.map(({ id }) => id)).toEqual([
+			sampleNotification.id,
+			123,
+		]);
 	});
 
 	it("markAsRead optimistically marks a notification read and decrements unreadCount", async () => {

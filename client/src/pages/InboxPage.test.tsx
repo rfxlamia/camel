@@ -56,6 +56,9 @@ vi.mock("../features/notifications", async (importOriginal) => ({
 
 vi.mock("react-router", () => ({
 	useNavigate: () => mockNavigate,
+	Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
+		<a href={to}>{children}</a>
+	),
 }));
 
 import InboxPage from "./InboxPage";
@@ -82,6 +85,9 @@ const baseCtx = {
 	unreadCount: 0,
 	loading: false,
 	loadingMore: false,
+	loadError: false,
+	loadMoreError: false,
+	retry: vi.fn(),
 	hasMore: false,
 	loadMore: vi.fn().mockResolvedValue(undefined),
 	markAsRead: vi.fn().mockResolvedValue(undefined),
@@ -111,6 +117,18 @@ afterEach(() => {
 // ---- Empty state ----
 
 describe("InboxPage empty state", () => {
+	it("offers a retry when notifications fail to load", () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			loadError: true,
+		});
+		render(<InboxPage />);
+		expect(screen.queryByText("Semua notifikasi sudah dibaca")).toBeNull();
+		expect(screen.queryByText("Inbox kamu kosong")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
+		expect(baseCtx.retry).toHaveBeenCalledOnce();
+	});
+
 	it("renders empty state when notifications list is empty", () => {
 		mockUseNotificationsContext.mockReturnValue({
 			...baseCtx,
@@ -139,7 +157,7 @@ describe("InboxPage unread/read distinction", () => {
 		expect(dot).toBeTruthy();
 
 		// Title should be bold (font-semibold or font-bold)
-		const title = screen.getByText("Bob assigned 'Fix bug' to you");
+		const title = screen.getByText("Bob menugaskan “Fix bug” kepadamu");
 		expect(title.className).toMatch(/font-semibold|font-bold/);
 	});
 
@@ -155,7 +173,7 @@ describe("InboxPage unread/read distinction", () => {
 		});
 		render(<InboxPage />);
 
-		const title = screen.getByText("Bob assigned 'Fix bug' to you");
+		const title = screen.getByText("Bob menugaskan “Fix bug” kepadamu");
 		// Read item should not have bold
 		expect(title.className).not.toMatch(/font-semibold|font-bold/);
 	});
@@ -168,6 +186,25 @@ function selectRow(title: string) {
 }
 
 describe("InboxPage detail pane", () => {
+	it("links a previously stored welcome message to the board", () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [
+				makeNotification({
+					id: 42,
+					type: "welcome",
+					title: "Welcome to IOT TEAM! Start by exploring the board.",
+					cardId: null,
+				}),
+			],
+		});
+		render(<InboxPage />);
+		selectRow("Selamat datang di IOT TEAM!");
+		expect(
+			screen.getByRole("link", { name: "Buka board" }).getAttribute("href"),
+		).toBe("/board");
+	});
+
 	it("selecting a row shows title, body, time and read state, and marks it read", async () => {
 		const markAsRead = vi.fn().mockResolvedValue(undefined);
 		const notification = makeNotification({
@@ -184,12 +221,12 @@ describe("InboxPage detail pane", () => {
 		});
 		render(<InboxPage />);
 
-		selectRow("Bob assigned 'Fix bug' to you");
+		selectRow("Bob menugaskan “Fix bug” kepadamu");
 
 		const detail = screen.getByTestId("inbox-detail");
 		expect(
 			within(detail).getByRole("heading", {
-				name: "Bob assigned 'Fix bug' to you",
+				name: "Bob menugaskan “Fix bug” kepadamu",
 			}),
 		).toBeTruthy();
 		expect(within(detail).getByText("Due Friday")).toBeTruthy();
@@ -215,7 +252,7 @@ describe("InboxPage detail pane", () => {
 		});
 		render(<InboxPage />);
 
-		selectRow("Bob assigned 'Fix bug' to you");
+		selectRow("Bob menugaskan “Fix bug” kepadamu");
 		fireEvent.click(screen.getByRole("button", { name: "Buka kartu" }));
 		expect(mockNavigate).toHaveBeenCalledWith("/board?card=99");
 	});
@@ -251,7 +288,7 @@ describe("InboxPage detail pane", () => {
 			notifications: [read],
 		});
 		render(<InboxPage />);
-		selectRow("Bob assigned 'Fix bug' to you");
+		selectRow("Bob menugaskan “Fix bug” kepadamu");
 		expect(
 			within(screen.getByTestId("inbox-detail")).getByText("Dibaca"),
 		).toBeTruthy();
@@ -272,11 +309,13 @@ describe("InboxPage detail pane", () => {
 		});
 		render(<InboxPage />);
 
-		expect(screen.getAllByText(/Card no longer exists/i).length).toBe(1);
-		selectRow("Bob assigned 'Fix bug' to you");
+		expect(screen.getAllByText(/Kartu sudah tidak tersedia/i).length).toBe(1);
+		selectRow("Bob menugaskan “Fix bug” kepadamu");
 
 		const detail = screen.getByTestId("inbox-detail");
-		expect(within(detail).getByText(/Card no longer exists/i)).toBeTruthy();
+		expect(
+			within(detail).getByText(/Kartu sudah tidak tersedia/i),
+		).toBeTruthy();
 		expect(within(detail).getByText("Belum dibaca")).toBeTruthy();
 		expect(
 			within(detail).queryByRole("button", { name: "Buka kartu" }),
@@ -299,9 +338,9 @@ describe("InboxPage detail pane", () => {
 			/(^|\s)hidden(\s|$)/,
 		);
 
-		selectRow("Bob assigned 'Fix bug' to you");
+		selectRow("Bob menugaskan “Fix bug” kepadamu");
 		const row = screen.getByRole("button", {
-			name: "Bob assigned 'Fix bug' to you",
+			name: "Bob menugaskan “Fix bug” kepadamu",
 		});
 		expect(row.tagName).toBe("BUTTON");
 		expect(row.parentElement?.tagName).toBe("LI");
@@ -323,7 +362,7 @@ describe("InboxPage detail pane", () => {
 		});
 		render(<InboxPage />);
 
-		selectRow("Bob assigned 'Fix bug' to you");
+		selectRow("Bob menugaskan “Fix bug” kepadamu");
 		fireEvent.click(screen.getByRole("button", { name: "Kembali" }));
 
 		expect(screen.queryByTestId("inbox-detail")).toBeNull();
@@ -343,7 +382,7 @@ describe("InboxPage detail pane", () => {
 			unreadCount: 2,
 		});
 		const { rerender } = render(<InboxPage />);
-		selectRow("Bob assigned 'Fix bug' to you");
+		selectRow("Bob menugaskan “Fix bug” kepadamu");
 		expect(screen.getByTestId("inbox-detail")).toBeTruthy();
 
 		mockUseNotificationsContext.mockReturnValue({
@@ -370,7 +409,7 @@ describe("InboxPage detail pane", () => {
 			unreadCount: 1,
 		});
 		const { rerender } = render(<InboxPage />);
-		selectRow("Bob assigned 'Fix bug' to you");
+		selectRow("Bob menugaskan “Fix bug” kepadamu");
 		expect(
 			within(screen.getByTestId("inbox-detail")).getByText("Belum dibaca"),
 		).toBeTruthy();
@@ -417,7 +456,9 @@ describe("InboxPage mark all as read", () => {
 		});
 		render(<InboxPage />);
 
-		fireEvent.click(screen.getByRole("button", { name: /mark all as read/i }));
+		fireEvent.click(
+			screen.getByRole("button", { name: /Tandai semua sudah dibaca/i }),
+		);
 
 		await waitFor(() => {
 			expect(markAllAsRead).toHaveBeenCalled();
@@ -437,7 +478,7 @@ describe("InboxPage load more", () => {
 		});
 		render(<InboxPage />);
 
-		fireEvent.click(screen.getByRole("button", { name: /load more/i }));
+		fireEvent.click(screen.getByRole("button", { name: /Muat lagi/i }));
 
 		await waitFor(() => {
 			expect(loadMore).toHaveBeenCalled();
@@ -480,7 +521,7 @@ describe("InboxPage filter tabs and focus", () => {
 		fireEvent.keyDown(unread, { key: "Home" });
 		expect(all.getAttribute("aria-selected")).toBe("true");
 		expect(document.activeElement).toBe(all);
-		const mentions = screen.getByRole("tab", { name: /Mention/ });
+		const mentions = screen.getByRole("tab", { name: /Sebutan/ });
 		fireEvent.keyDown(all, { key: "End" });
 		expect(document.activeElement).toBe(mentions);
 		expect(mentions.getAttribute("aria-selected")).toBe("true");
@@ -507,7 +548,7 @@ describe("InboxPage filter tabs and focus", () => {
 		const { rerender } = render(<InboxPage />);
 		fireEvent.click(screen.getByRole("tab", { name: /Belum dibaca/ }));
 		const row = screen
-			.getByText("Bob assigned 'Fix bug' to you")
+			.getByText("Bob menugaskan “Fix bug” kepadamu")
 			.closest("[data-id]") as HTMLElement;
 		row.focus();
 		fireEvent.click(row);
@@ -535,7 +576,7 @@ describe("InboxPage filter tabs and focus", () => {
 
 	it("moves focus to the list when the open notification disappears", async () => {
 		const { rerender } = render(<InboxPage />);
-		selectRow("Bob assigned 'Fix bug' to you");
+		selectRow("Bob menugaskan “Fix bug” kepadamu");
 		within(screen.getByTestId("inbox-detail"))
 			.getByRole("heading", { level: 2 })
 			.focus();
@@ -565,17 +606,17 @@ describe("InboxPage Mentions tab (#237)", () => {
 	const mentioned = makeNotification({
 		id: 11,
 		type: "mentioned",
-		title: "Alice mentioned you on 'Launch'",
+		title: "Alice menyebutmu di “Launch”",
 	});
 	const replied = makeNotification({
 		id: 12,
 		type: "replied",
-		title: "Alice replied on 'Launch'",
+		title: "Alice membalas di “Launch”",
 	});
 	const commented = makeNotification({
 		id: 13,
 		type: "commented",
-		title: "Alice commented on 'Launch'",
+		title: "Alice mengomentari “Launch”",
 		readAt: "2026-06-29T11:00:00Z",
 	});
 
@@ -586,7 +627,7 @@ describe("InboxPage Mentions tab (#237)", () => {
 			unreadCount: 2,
 		});
 		render(<InboxPage />);
-		const tab = screen.getByRole("tab", { name: /Mention/ });
+		const tab = screen.getByRole("tab", { name: /Sebutan/ });
 		expect(tab.textContent).toContain("1");
 		fireEvent.click(tab);
 		const panel = screen.getByRole("tabpanel");
@@ -608,8 +649,8 @@ describe("InboxPage Mentions tab (#237)", () => {
 			unreadCount: 1,
 		});
 		render(<InboxPage />);
-		fireEvent.click(screen.getByRole("tab", { name: /Mention/ }));
-		expect(screen.getByText("Belum ada mention")).toBeTruthy();
+		fireEvent.click(screen.getByRole("tab", { name: /Sebutan/ }));
+		expect(screen.getByText("Belum ada sebutan")).toBeTruthy();
 	});
 
 	it("offers Load more on the Mentions tab while older pages remain", () => {
@@ -620,8 +661,8 @@ describe("InboxPage Mentions tab (#237)", () => {
 			hasMore: true,
 		});
 		render(<InboxPage />);
-		fireEvent.click(screen.getByRole("tab", { name: /Mention/ }));
-		expect(screen.getByRole("button", { name: /load more/i })).toBeTruthy();
+		fireEvent.click(screen.getByRole("tab", { name: /Sebutan/ }));
+		expect(screen.getByRole("button", { name: /Muat lagi/i })).toBeTruthy();
 	});
 
 	it("labels each comment notification type", () => {
@@ -638,7 +679,7 @@ describe("InboxPage Mentions tab (#237)", () => {
 				.getAttribute("aria-describedby");
 		const text = (title: string) =>
 			document.getElementById(label(title) ?? "")?.textContent;
-		expect(text(mentioned.title)).toBe("Mention");
+		expect(text(mentioned.title)).toBe("Sebutan");
 		expect(text(replied.title)).toBe("Balasan");
 		expect(text(commented.title)).toBe("Komentar");
 
@@ -693,7 +734,7 @@ describe("InboxPage comment thread (#237)", () => {
 					readAt: "2026-06-29T11:00:00Z",
 				}),
 			],
-			"Sinta mentioned you on 'Fix bug'",
+			"Sinta menyebutmu di “Fix bug”",
 		);
 		await within(detail).findByText("@ayu can you check this?");
 		expect(listCardComments).toHaveBeenCalledWith(3, 42);
@@ -724,11 +765,11 @@ describe("InboxPage comment thread (#237)", () => {
 			title: "Sinta replied on 'Fix bug'",
 			readAt: "2026-06-29T11:00:00Z",
 		});
-		const detail = open([newer, older], older.title);
+		const detail = open([newer, older], "Sinta mengomentari “Fix bug”");
 		await within(detail).findByText("first");
 		fireEvent.click(
 			within(screen.getByRole("tabpanel")).getByRole("button", {
-				name: newer.title,
+				name: "Sinta membalas di “Fix bug”",
 			}),
 		);
 		await within(screen.getByTestId("inbox-detail")).findByText("second");
@@ -746,7 +787,7 @@ describe("InboxPage comment thread (#237)", () => {
 			title: "Sinta mentioned you on 'Fix bug'",
 			readAt: "2026-06-29T11:00:00Z",
 		});
-		const detail = open([n], n.title);
+		const detail = open([n], "Sinta menyebutmu di “Fix bug”");
 		await within(detail).findByText("first");
 		boardState.refreshTick = 1;
 		mockUseNotificationsContext.mockReturnValue({
@@ -761,7 +802,7 @@ describe("InboxPage comment thread (#237)", () => {
 	it("shows no thread for other notification types", () => {
 		const detail = open(
 			[makeNotification({ id: 1, readAt: "2026-06-29T11:00:00Z" })],
-			"Bob assigned 'Fix bug' to you",
+			"Bob menugaskan “Fix bug” kepadamu",
 		);
 		expect(within(detail).queryByRole("region", { name: "Comments" })).toBe(
 			null,
@@ -787,7 +828,7 @@ describe("InboxPage comment thread (#237)", () => {
 					readAt: "2026-06-29T11:00:00Z",
 				}),
 			],
-			"Sinta replied on 'Old card'",
+			"Sinta membalas di “Old card”",
 		);
 		expect(within(detail).queryByRole("region", { name: "Comments" })).toBe(
 			null,

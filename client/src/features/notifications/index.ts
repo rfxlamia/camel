@@ -12,6 +12,7 @@ export {
 } from "./InboxFilterTabs";
 export { default as InboxNotificationItem } from "./InboxNotificationItem";
 export { default as InboxSkeleton } from "./InboxSkeleton";
+export { groupInboxByDay, isSimpleInboxNotice } from "./inboxFormatting";
 export {
 	NotificationsProvider,
 	useNotificationsContext,

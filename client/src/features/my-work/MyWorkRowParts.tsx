@@ -19,7 +19,7 @@ const STATUS_META: Record<
 	{ label: string; badge: string; icon: typeof Circle }
 > = {
 	backlog: {
-		label: "Backlog",
+		label: "Not started",
 		badge: "bg-neutral-100 text-neutral-700",
 		icon: Circle,
 	},
@@ -91,19 +91,18 @@ function StatusMark({ statusMeta }: { statusMeta: StatusMetadata }) {
 function RowIdentityMeta({
 	item,
 	statusMeta,
+	statusLabel,
 }: {
 	item: MyWorkItem;
 	statusMeta: StatusMetadata;
+	statusLabel: string | null;
 }) {
-	const statusLabel = item.status.name.trim() || statusMeta.label;
-	const showStatusBadge =
-		statusLabel.toLowerCase() !== statusMeta.label.toLowerCase();
 	return (
 		<span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 			<span className="shrink-0 font-mono text-neutral-600 text-xs tabular-nums">
 				{item.key}
 			</span>
-			{showStatusBadge && (
+			{statusLabel && (
 				<span
 					className={`max-w-[12rem] ${tagClass} ${statusMeta.badge}`}
 					data-testid={`my-work-status-${rowIdentity(item)}`}
@@ -122,7 +121,7 @@ function RowWorkspaceMeta({
 }: {
 	workspaceName: string;
 	sourceLabel: string;
-	sourceContext: string;
+	sourceContext: string | null;
 }) {
 	return (
 		<span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-neutral-600 text-xs">
@@ -133,12 +132,19 @@ function RowWorkspaceMeta({
 				·
 			</span>
 			<span className="shrink-0">{sourceLabel}</span>
-			<span className="text-neutral-300" aria-hidden>
-				·
-			</span>
-			<span className="min-w-0 max-w-[15rem] truncate" title={sourceContext}>
-				{sourceContext}
-			</span>
+			{sourceContext && (
+				<>
+					<span className="text-neutral-300" aria-hidden>
+						·
+					</span>
+					<span
+						className="min-w-0 max-w-[15rem] truncate"
+						title={sourceContext}
+					>
+						{sourceContext}
+					</span>
+				</>
+			)}
 		</span>
 	);
 }
@@ -146,15 +152,17 @@ function RowWorkspaceMeta({
 function RowSummary({
 	item,
 	statusMeta,
+	statusLabel,
 	workspaceName,
 	sourceLabel,
 	sourceContext,
 }: {
 	item: MyWorkItem;
 	statusMeta: StatusMetadata;
+	statusLabel: string | null;
 	workspaceName: string;
 	sourceLabel: string;
-	sourceContext: string;
+	sourceContext: string | null;
 }) {
 	return (
 		<span className="min-w-0 flex-1">
@@ -165,7 +173,11 @@ function RowSummary({
 				{item.title}
 			</span>
 			<span className="mt-1 block">
-				<RowIdentityMeta item={item} statusMeta={statusMeta} />
+				<RowIdentityMeta
+					item={item}
+					statusMeta={statusMeta}
+					statusLabel={statusLabel}
+				/>
 			</span>
 			<RowWorkspaceMeta
 				workspaceName={workspaceName}
@@ -211,20 +223,41 @@ export interface RowView {
 	overdue: boolean;
 	workspaceName: string;
 	sourceLabel: string;
-	sourceContext: string;
+	sourceContext: string | null;
+	statusLabel: string | null;
+}
+
+function sameStatusLabel(left: string, right: string) {
+	const normalize = (name: string) =>
+		name
+			.trim()
+			.toLowerCase()
+			.replace(/\s+/g, " ")
+			.replace(/^to do$/, "todo");
+	return normalize(left) === normalize(right);
 }
 
 export function createRowView(item: MyWorkItem): RowView {
 	const group = normalizeMyWorkStatus(item);
+	const statusMeta = STATUS_META[group];
+	const statusName = item.status.name.trim();
+	const column = item.source === "board" ? item.columnName?.trim() : undefined;
+	const statusLabel =
+		statusName &&
+		!sameStatusLabel(statusName, statusMeta.label) &&
+		(!column || !sameStatusLabel(statusName, column))
+			? statusName
+			: null;
 	return {
-		statusMeta: STATUS_META[group],
+		statusMeta,
+		statusLabel,
 		dueValue:
 			item.source === "board" ? (item.dueDate ?? null) : (item.endDate ?? null),
 		overdue: isMyWorkItemOverdue(item),
 		workspaceName: item.workspaceName || item.workspace.name,
 		sourceLabel: item.source === "board" ? "Board" : "Tracker",
 		sourceContext:
-			item.source === "board" ? item.columnName || "Board" : item.status.name,
+			column || (item.source === "tracker" && !statusLabel ? statusName : null),
 	};
 }
 
@@ -258,6 +291,7 @@ export function RowButton({
 			<RowSummary
 				item={item}
 				statusMeta={view.statusMeta}
+				statusLabel={view.statusLabel}
 				workspaceName={view.workspaceName}
 				sourceLabel={view.sourceLabel}
 				sourceContext={view.sourceContext}

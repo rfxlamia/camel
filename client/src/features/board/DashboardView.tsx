@@ -1,11 +1,11 @@
 import { Activity as ActivityIcon, ArrowRight } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api";
 import {
 	buttonPrimaryClass,
+	buttonSecondaryClass,
 	linkClass,
-	tagClass,
 } from "../../shared/atomClasses";
 import EmptyState from "../../shared/EmptyState";
 import { formatDuration, formatRelativeTime } from "../../shared/formatting";
@@ -25,20 +25,9 @@ import { describeEvent } from "./describeEvent";
 
 const HISTORY_WEEKS = 8;
 
-function SectionHeading({
-	tick,
-	children,
-}: {
-	tick: string;
-	children: ReactNode;
-}) {
+function SectionHeading({ children }: { children: ReactNode }) {
 	return (
-		<div className="mb-3 flex items-center gap-2">
-			<span className={`h-2 w-2 rounded-full ${tick}`} aria-hidden />
-			<h2 className="font-bold text-[10px] text-neutral-600 uppercase tracking-[0.08em]">
-				{children}
-			</h2>
-		</div>
+		<h2 className="mb-3 font-semibold text-sm text-neutral-800">{children}</h2>
 	);
 }
 
@@ -47,20 +36,31 @@ function SectionHeading({
  * 8-week trends, and the latest board activity.
  */
 export default function DashboardView() {
-	const { metrics, activity } = useBoard();
 	const { activeWorkspaceId } = useWorkspace();
+	return (
+		<WorkspaceDashboard
+			key={activeWorkspaceId}
+			workspaceId={activeWorkspaceId}
+		/>
+	);
+}
+
+function WorkspaceDashboard({ workspaceId }: { workspaceId: number | null }) {
+	const { metrics, activity } = useBoard();
 	const [history, setHistory] = useState<MetricsHistoryBucket[] | null>(null);
 	const [historyError, setHistoryError] = useState(false);
+	const [loading, setLoading] = useState(false);
+	const [retryCount, setRetryCount] = useState(0);
+	const retryFocus = useRef(false);
+	const metricsRef = useRef<HTMLElement>(null);
 
-	// refreshTick bumps on every board change (SSE), keeping trends current.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: retryCount reruns this request on demand.
 	useEffect(() => {
-		if (activeWorkspaceId === null) return;
-		// Drop the previous workspace's trends and ignore its late responses.
+		if (workspaceId === null) return;
 		let ignore = false;
-		setHistory(null);
-		setHistoryError(false);
+		setLoading(true);
 		api
-			.getMetricsHistory(activeWorkspaceId, HISTORY_WEEKS)
+			.getMetricsHistory(workspaceId, HISTORY_WEEKS)
 			.then(({ weeks }) => {
 				if (ignore) return;
 				setHistory(weeks);
@@ -68,50 +68,76 @@ export default function DashboardView() {
 			})
 			.catch(() => {
 				if (!ignore) setHistoryError(true);
+			})
+			.finally(() => {
+				if (!ignore) setLoading(false);
 			});
 		return () => {
 			ignore = true;
 		};
-	}, [activeWorkspaceId]);
+	}, [workspaceId, retryCount]);
+
+	useEffect(() => {
+		if (loading || historyError || !retryFocus.current) return;
+		retryFocus.current = false;
+		if (document.activeElement === document.body) metricsRef.current?.focus();
+	}, [loading, historyError]);
 
 	if (history === null && !historyError) {
-		return <p className="p-6 text-sm text-neutral-500">Loading dashboard...</p>;
+		return (
+			<p role="status" className="p-6 text-sm text-neutral-600">
+				Loading dashboard...
+			</p>
+		);
 	}
 
 	const thisWeek = history?.at(-1);
 	const lastWeek = history?.at(-2);
 	const points = history ? toChartPoints(history) : [];
 	const recentActivity = activity.slice(0, 5);
+	const wip = metrics?.wipCount ?? thisWeek?.wipCount;
+	const previousWip = lastWeek?.wipCount;
+	const missingValue = historyError ? "Unavailable" : "No data";
 
 	return (
 		<div className="mx-auto max-w-6xl space-y-8 p-6 md:p-8">
-			<PageHeader
-				subtitle="How work is flowing — this week compared with last."
-				actions={
-					<span
-						className={`${tagClass} border border-neutral-200 bg-white text-neutral-700`}
-					>
-						Last 8 weeks
-					</span>
-				}
-			/>
+			<PageHeader subtitle="This week compared with last week." />
 
 			{historyError && (
-				<div
-					className="rounded-md border border-error-500 bg-error-100 px-4 py-3 text-sm text-error-900"
-					role="alert"
-				>
-					Couldn't load metric trends. Check your connection and try again.
+				<div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-error-500 bg-error-100 px-4 py-3 text-sm text-error-900">
+					<p role="alert">
+						Couldn't load metric trends. Check your connection and try again.
+					</p>
+					<button
+						type="button"
+						className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11 aria-disabled:cursor-wait`}
+						aria-disabled={loading}
+						onClick={(event) => {
+							if (loading) return;
+							retryFocus.current =
+								event.currentTarget === document.activeElement;
+							setRetryCount((count) => count + 1);
+						}}
+					>
+						{loading ? "Retrying…" : "Retry"}
+					</button>
 				</div>
 			)}
 
-			{/* At-a-glance KPIs — throughput leads as the featured metric. */}
-			<section>
-				<SectionHeading tick="bg-primary-500">This week</SectionHeading>
-				<div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+			<section ref={metricsRef} tabIndex={-1} aria-label="This week's metrics">
+				<SectionHeading>This week</SectionHeading>
+				{wip !== undefined &&
+					previousWip !== undefined &&
+					wip !== previousWip && (
+						<p className="mb-3 text-sm text-neutral-700">
+							Work in progress {wip > previousWip ? "rose" : "fell"} from{" "}
+							{previousWip} to {wip} cards.
+						</p>
+					)}
+				<div className="grid grid-cols-1 gap-4 min-[440px]:grid-cols-2 lg:grid-cols-4">
 					<DashboardKpiCard
 						label="Throughput"
-						value={`${thisWeek?.throughput ?? 0} done`}
+						value={thisWeek ? `${thisWeek.throughput} done` : missingValue}
 						delta={countDelta(thisWeek?.throughput, lastWeek?.throughput, "up")}
 						points={points}
 						dataKey="throughput"
@@ -122,7 +148,7 @@ export default function DashboardView() {
 						label="Lead time"
 						value={
 							thisWeek?.avgLeadTimeMs == null
-								? "—"
+								? missingValue
 								: formatDuration(thisWeek.avgLeadTimeMs)
 						}
 						delta={durationDelta(
@@ -137,7 +163,7 @@ export default function DashboardView() {
 						label="Cycle time"
 						value={
 							thisWeek?.avgCycleTimeMs == null
-								? "—"
+								? missingValue
 								: formatDuration(thisWeek.avgCycleTimeMs)
 						}
 						delta={durationDelta(
@@ -150,12 +176,8 @@ export default function DashboardView() {
 					/>
 					<DashboardKpiCard
 						label="Work in progress"
-						value={String(metrics?.wipCount ?? thisWeek?.wipCount ?? 0)}
-						delta={countDelta(
-							metrics?.wipCount ?? thisWeek?.wipCount,
-							lastWeek?.wipCount,
-							"neutral",
-						)}
+						value={wip === undefined ? missingValue : String(wip)}
+						delta={countDelta(wip, previousWip, "neutral")}
 						points={points}
 						dataKey="wip"
 						color={COLORS.wip}
@@ -163,16 +185,23 @@ export default function DashboardView() {
 				</div>
 			</section>
 
-			{/* Trends over the last 8 weeks. */}
-			<section>
-				<SectionHeading tick="bg-accent-500">8-week trends</SectionHeading>
-				<DashboardTrendCharts points={points} />
-			</section>
+			{!historyError && (
+				<section>
+					<SectionHeading>8-week trends</SectionHeading>
+					{points.length > 0 ? (
+						<DashboardTrendCharts points={points} />
+					) : (
+						<p className="text-sm text-neutral-600">
+							No weekly metrics have been recorded yet.
+						</p>
+					)}
+				</section>
+			)}
 
 			{/* Drill-down: latest changes behind the numbers (secondary). */}
 			<section>
 				<div className="mb-3 flex items-center justify-between">
-					<SectionHeading tick="bg-neutral-300">Recent activity</SectionHeading>
+					<SectionHeading>Recent activity</SectionHeading>
 					{recentActivity.length > 0 && (
 						<Link
 							to="/activity"
@@ -210,7 +239,7 @@ export default function DashboardView() {
 										</span>{" "}
 										{describeEvent(e)}
 									</p>
-									<span className="shrink-0 text-xs text-neutral-500">
+									<span className="shrink-0 text-xs text-neutral-600">
 										{formatRelativeTime(e.createdAt)}
 									</span>
 								</li>

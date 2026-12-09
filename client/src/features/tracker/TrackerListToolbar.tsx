@@ -8,12 +8,13 @@ import {
 	TRACKER_GROUP_BY_LABELS,
 	type TrackerGroupBy,
 } from "../../shared/trackerUtils";
+import { TrackerListColumns } from "./TrackerListColumns";
 import TrackerTabs, { type TrackerTab } from "./TrackerTabs";
 
 const GROUP_BY_ORDER: TrackerGroupBy[] = ["status", "project", "priority"];
 
 const CREATE_BUTTON_CLASS =
-	"ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 bg-ink pr-3 pl-2.5 text-sm text-white active:bg-neutral-800 rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
+	"ml-auto inline-flex min-h-9 min-w-11 shrink-0 items-center gap-1.5 bg-ink pr-3 pl-2.5 text-sm text-white active:bg-neutral-800 rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] any-pointer-coarse:min-h-11 hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
 
 interface TrackerListToolbarProps {
 	tab: TrackerTab;
@@ -60,34 +61,29 @@ export default function TrackerListToolbar({
 				projectCount={projectCount}
 				onChange={onTabChange}
 			/>
-			<div className="flex items-center gap-3 border-neutral-200 border-b px-4 py-2 md:px-6">
-				<div className="relative min-w-0 flex-1 sm:max-w-xs">
-					<Search
-						size={14}
-						className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-neutral-500"
-						aria-hidden
-					/>
-					<input
-						type="search"
-						aria-label={
-							projectsTab ? "Search projects or items" : "Search tracker items"
-						}
-						placeholder={
-							projectsTab
-								? "Search projects or items…"
-								: "Search tracker items…"
-						}
-						value={search}
-						onChange={(e) => onSearchChange(e.target.value)}
-						className="h-8 w-full rounded-md border border-transparent bg-neutral-100 pr-3 pl-8 text-neutral-900 text-sm placeholder:text-neutral-500 hover:bg-neutral-200/70 focus:border-primary-600 focus:bg-white focus-visible:outline-none"
-					/>
-				</div>
+			<div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-neutral-200 border-b px-4 py-2 md:px-6">
+				<label className="grid min-w-0 basis-full gap-1 font-medium text-neutral-700 text-xs sm:max-w-xs sm:flex-1">
+					{projectsTab ? "Search projects or items" : "Search tracker items"}
+					<span className="relative">
+						<Search
+							size={14}
+							className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-neutral-600"
+							aria-hidden
+						/>
+						<input
+							type="search"
+							value={search}
+							onChange={(e) => onSearchChange(e.target.value)}
+							className="h-9 w-full rounded-md border border-neutral-300 bg-neutral-100 pr-3 pl-8 text-neutral-900 text-sm any-pointer-coarse:h-11 hover:bg-neutral-200/70 focus:bg-white focus-visible:outline-2 focus-visible:outline-primary-600"
+						/>
+					</span>
+				</label>
 				{!projectsTab && (
 					<TrackerPropertyPicker
 						placeholder="Group by"
 						triggerLabel={`Group by: ${TRACKER_GROUP_BY_LABELS[groupBy]}`}
-						value={TRACKER_GROUP_BY_LABELS[groupBy]}
-						icon={<Rows3 size={14} className="text-neutral-500" aria-hidden />}
+						value={`Group by: ${TRACKER_GROUP_BY_LABELS[groupBy]}`}
+						icon={<Rows3 size={14} className="text-neutral-600" aria-hidden />}
 						searchPlaceholder="Group by…"
 						options={groupByOptions}
 						open={groupByOpen}
@@ -95,9 +91,6 @@ export default function TrackerListToolbar({
 						onSelect={(id) => onGroupByChange(id as TrackerGroupBy)}
 					/>
 				)}
-				<span className="hidden text-neutral-500 text-xs tabular-nums sm:inline">
-					{`${visibleCount} ${noun}${visibleCount === 1 ? "" : "s"}`}
-				</span>
 				{projectsTab ? (
 					<button
 						type="button"
@@ -118,7 +111,17 @@ export default function TrackerListToolbar({
 						New item
 					</button>
 				)}
+				{search.trim() && (
+					<p
+						role="status"
+						className="w-full text-neutral-600 text-xs tabular-nums"
+					>
+						{visibleCount} matching {noun}
+						{visibleCount === 1 ? "" : "s"}
+					</p>
+				)}
 			</div>
+			{!projectsTab && visibleCount > 0 && <TrackerListColumns />}
 		</div>
 	);
 }

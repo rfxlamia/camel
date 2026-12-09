@@ -218,11 +218,11 @@ function renderRow(overrides: Partial<ComponentProps<typeof TrackerRow>> = {}) {
 }
 
 describe("TrackerRow", () => {
-	it("renders the kebab trigger with lg:hidden when field handlers exist", () => {
+	it("renders the kebab trigger below the wide-list breakpoint", () => {
 		renderRow();
 
 		const kebab = screen.getByRole("button", { name: "More properties" });
-		expect(kebab.className).toContain("lg:hidden");
+		expect(kebab.className).toContain("xl:hidden");
 		expect(kebab.getAttribute("data-testid")).toBe("row-more-CA-1");
 	});
 
@@ -286,19 +286,19 @@ describe("TrackerRow", () => {
 		renderRow();
 
 		expect(screen.getByTestId("row-inline-priority-CA-1").className).toContain(
-			"lg:block",
+			"xl:block",
 		);
 		expect(screen.getByTestId("row-inline-project-CA-1").className).toContain(
-			"lg:block",
+			"xl:block",
 		);
 		expect(screen.getByTestId("row-inline-phase-CA-1").className).toContain(
-			"lg:block",
+			"xl:block",
 		);
 		expect(screen.getByTestId("row-inline-labels-CA-1").className).toContain(
-			"lg:flex",
+			"xl:flex",
 		);
 		expect(screen.getByTestId("row-inline-assignees-CA-1").className).toContain(
-			"lg:flex",
+			"xl:flex",
 		);
 	});
 
@@ -388,7 +388,7 @@ describe("TrackerRow", () => {
 		});
 	});
 
-	it('renders a clickable "Set project" placeholder when projectId is null', () => {
+	it("shows a compact add-project control with an accessible name", () => {
 		const onProjectChange = vi.fn();
 		renderRow({
 			item: makeRowItem({ projectId: null, phaseId: null }),
@@ -398,7 +398,7 @@ describe("TrackerRow", () => {
 		const projectTrigger = screen.getByRole("button", {
 			name: "Project: Set project",
 		});
-		expect(projectTrigger.textContent).toContain("Set project");
+		expect(projectTrigger.textContent).toContain("+");
 
 		fireEvent.click(projectTrigger);
 		expect(
@@ -406,7 +406,7 @@ describe("TrackerRow", () => {
 		).toBeTruthy();
 	});
 
-	it('renders a clickable "Set phase" placeholder when phaseId is null', () => {
+	it("shows a compact add-phase control with an accessible name", () => {
 		const onPhaseChange = vi.fn();
 		renderRow({
 			item: makeRowItem({ phaseId: null }),
@@ -416,7 +416,7 @@ describe("TrackerRow", () => {
 		const phaseButton = screen.getByRole("button", {
 			name: "Phase: Set phase",
 		});
-		expect(phaseButton.textContent).toContain("Set phase");
+		expect(phaseButton.textContent).toContain("+");
 
 		fireEvent.click(phaseButton);
 		expect(
@@ -507,7 +507,7 @@ describe("TrackerRow", () => {
 		const unset = screen.getByRole("button", {
 			name: "Project: Set project",
 		});
-		expect(unset.className).toContain("text-neutral-500");
+		expect(unset.className).toContain("text-neutral-600");
 		expect(unset.className).not.toContain("text-neutral-700");
 	});
 
@@ -686,9 +686,12 @@ describe("TrackerRow", () => {
 			renderRow({ item: makeBoardItem() });
 
 			const badge = screen.getByTestId("row-board-badge-TE-9");
-			expect(badge.textContent).toBe("In Progress");
+			expect(badge.textContent).toBe("Board · In Progress");
+			expect(
+				screen.getByTestId("tracker-row-TE-9").getAttribute("aria-description"),
+			).toBe("Board column: In Progress");
 			expect(badge.className).toContain("bg-primary-100");
-			expect(badge.className).not.toContain("hidden");
+			expect(badge.className).toContain("max-md:hidden");
 		});
 
 		it("falls back to Board when columnName is missing", () => {
@@ -719,7 +722,9 @@ describe("TrackerRow", () => {
 		it("shows a placeholder when dueDate is unset", () => {
 			renderRow({ item: makeBoardItem({ dueDate: null }) });
 
-			expect(screen.getByTestId("row-board-due-TE-9").textContent).toBe("—");
+			expect(screen.getByTestId("row-board-due-TE-9").textContent).toBe(
+				"No due date",
+			);
 		});
 
 		it("applies overdue styling for past-due board items", () => {

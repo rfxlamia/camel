@@ -31,7 +31,7 @@ dev-client: ## Start client dev server only
 build: ## Build server and client
 	@$(NPM) run build
 
-test: ## Run server tests
+test: ## Run the default server, client, and guard test suites
 	@$(NPM) run test
 
 test-integration: ## Run DB/route integration tests (requires running DB + Redis; sets RUN_INTEGRATION=1)

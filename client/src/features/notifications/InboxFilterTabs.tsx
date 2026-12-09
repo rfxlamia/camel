@@ -26,7 +26,7 @@ export const INBOX_EMPTY_COPY: Record<
 		description: "Kamu sudah menyusul semuanya.",
 	},
 	mentions: {
-		title: "Belum ada mention",
+		title: "Belum ada sebutan",
 		description:
 			"Saat seseorang menyebut @kamu di komentar, notifikasinya muncul di sini.",
 	},
@@ -65,7 +65,7 @@ export default function InboxFilterTab({
 			aria-controls={controls}
 			tabIndex={active ? 0 : -1}
 			onClick={onClick}
-			className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+			className={`inline-flex min-h-11 min-w-11 items-center gap-1 rounded-full px-2 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:gap-1.5 sm:px-3 ${
 				active
 					? "bg-white font-medium text-neutral-900 shadow-sm"
 					: "text-neutral-600 hover:text-neutral-900"
@@ -74,7 +74,7 @@ export default function InboxFilterTab({
 			{label}
 			<span
 				className={`rounded-full px-1.5 text-xs tabular-nums ${
-					active ? "bg-primary-100 text-primary-700" : "text-neutral-500"
+					active ? "bg-primary-100 text-primary-700" : "text-neutral-600"
 				}`}
 			>
 				{count}
@@ -136,14 +136,14 @@ export function InboxFilterTabs({
 
 	return (
 		<div
-			className="inline-flex items-center gap-0.5 rounded-full border border-neutral-200 bg-neutral-100 p-0.5"
+			className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-100 p-0.5"
 			role="tablist"
 			aria-label="Filter notifikasi"
 			onKeyDown={onKeyDown}
 		>
 			{tab("all", "Semua", allCount)}
 			{tab("unread", "Belum dibaca", unreadCount)}
-			{tab("mentions", "Mention", mentionCount)}
+			{tab("mentions", "Sebutan", mentionCount)}
 		</div>
 	);
 }

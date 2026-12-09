@@ -173,4 +173,19 @@ describe("MyWorkRow", () => {
 		expect(status.textContent).toBe("Requested");
 		expect(status.className).not.toContain("uppercase");
 	});
+
+	it("shows a To Do status only once when it matches the board column", () => {
+		const item = makeItem("board", {
+			columnName: "To Do",
+			statusCategory: "backlog",
+		});
+		item.status = { ...item.status, name: "Todo", slot: "todo" };
+		render(
+			<ul>
+				<MyWorkRow item={item} compact />
+			</ul>,
+		);
+		expect(screen.getAllByText(/^to\s?do$/i)).toHaveLength(1);
+		expect(screen.getByText("To Do")).toBeTruthy();
+	});
 });

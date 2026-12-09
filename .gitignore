@@ -29,7 +29,12 @@ coverage/
 .pi/
 .claude/
 .worktree/
-.agents/
+**/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/test-runner/
+/.agents/skills/test-runner/*
+!/.agents/skills/test-runner/SKILL.md
 .bob/
 .codex/
 .claude.globals/

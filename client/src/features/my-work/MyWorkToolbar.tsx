@@ -1,4 +1,4 @@
-import { Search, SlidersHorizontal } from "lucide-react";
+import { Search } from "lucide-react";
 import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 import type { MyWorkScope, MyWorkWorkspace } from "../../shared/myWorkTypes";
 import type { WorkItemSource } from "../../types";
@@ -17,7 +17,8 @@ export interface MyWorkToolbarProps {
 	onSourceChange: (source: WorkItemSource | "") => void;
 }
 
-const CONTROL_CLASS = `h-9 px-2.5 text-sm transition-colors motion-reduce:transition-none ${inputBaseClass} ${inputOkClass}`;
+const CONTROL_CLASS = `h-9 any-pointer-coarse:h-11 px-2.5 text-sm transition-colors motion-reduce:transition-none ${inputBaseClass} ${inputOkClass}`;
+const LABEL_CLASS = "grid gap-1 font-medium text-neutral-700 text-xs";
 
 function workspaceOptionsFor(
 	workspaces: MyWorkWorkspace[],
@@ -78,21 +79,24 @@ function SearchControl({
 	onQueryChange: (query: string) => void;
 }) {
 	return (
-		<div className="relative min-w-0 flex-1 lg:max-w-sm">
-			<Search
-				size={15}
-				className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-neutral-500"
-				aria-hidden
-			/>
-			<input
-				type="search"
-				value={q}
-				onChange={(event) => onQueryChange(event.target.value)}
-				placeholder="Search your work…"
-				aria-label="Search My Work"
-				className={`${CONTROL_CLASS} w-full pr-3 pl-9`}
-			/>
-		</div>
+		<label className={`${LABEL_CLASS} min-w-0 flex-1 lg:max-w-sm`}>
+			Search
+			<span className="relative">
+				<Search
+					size={15}
+					className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-neutral-600"
+					aria-hidden
+				/>
+				<input
+					type="search"
+					value={q}
+					onChange={(event) => onQueryChange(event.target.value)}
+					placeholder="Title or item key"
+					aria-label="Search My Work"
+					className={`${CONTROL_CLASS} w-full pr-3 pl-9`}
+				/>
+			</span>
+		</label>
 	);
 }
 
@@ -106,12 +110,9 @@ function WorkspaceFilter({
 	onWorkspaceChange: (workspaceId: number | "") => void;
 }) {
 	return (
-		<div>
-			<label className="sr-only" htmlFor="my-work-workspace-filter">
-				Workspace
-			</label>
+		<label className={LABEL_CLASS}>
+			Workspace
 			<select
-				id="my-work-workspace-filter"
 				value={workspaceId === "" ? "" : String(workspaceId)}
 				onChange={(event) =>
 					onWorkspaceChange(
@@ -128,7 +129,7 @@ function WorkspaceFilter({
 					</option>
 				))}
 			</select>
-		</div>
+		</label>
 	);
 }
 
@@ -140,26 +141,21 @@ function SourceFilter({
 	onSourceChange: (source: WorkItemSource | "") => void;
 }) {
 	return (
-		<div className="relative">
-			<SlidersHorizontal
-				size={13}
-				className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-neutral-500"
-				aria-hidden
-			/>
+		<label className={LABEL_CLASS}>
+			Source
 			<select
-				id="my-work-source-filter"
 				value={source}
 				onChange={(event) =>
 					onSourceChange(event.target.value as WorkItemSource | "")
 				}
-				className={`${CONTROL_CLASS} min-w-28 pl-8`}
+				className={`${CONTROL_CLASS} min-w-28`}
 				aria-label="Filter by source"
 			>
 				<option value="">All sources</option>
 				<option value="board">Board</option>
 				<option value="tracker">Tracker</option>
 			</select>
-		</div>
+		</label>
 	);
 }
 
@@ -204,7 +200,7 @@ function ScopeTab({
 			type="button"
 			aria-pressed={active}
 			onClick={onClick}
-			className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-[background-color,border-color,color,transform] motion-safe:active:scale-[0.97] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-600 ${
+			className={`inline-flex min-w-11 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-[background-color,border-color,color,transform] any-pointer-coarse:min-h-11 motion-safe:active:scale-[0.97] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-600 ${
 				active
 					? "bg-white font-medium text-primary-800 shadow-sm"
 					: "text-neutral-600 hover:text-neutral-900"
@@ -214,7 +210,7 @@ function ScopeTab({
 			{count !== undefined && (
 				<span
 					className={`rounded-full px-1.5 text-xs tabular-nums ${
-						active ? "bg-primary-100 text-primary-700" : "text-neutral-500"
+						active ? "bg-primary-100 text-primary-700" : "text-neutral-600"
 					}`}
 				>
 					{count}
@@ -244,7 +240,7 @@ export default function MyWorkToolbar({
 			data-testid="my-work-filter-row"
 			className="sticky top-0 z-20 rounded-t-lg border-neutral-200/70 border-b bg-white/80 px-4 py-3 backdrop-blur-md md:px-5"
 		>
-			<div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center">
+			<div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end">
 				<ScopeTabs
 					scope={scope}
 					activeCount={activeCount}

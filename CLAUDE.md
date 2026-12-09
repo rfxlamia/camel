@@ -74,7 +74,7 @@ This file provides guidance to agents when working with code in this repository.
 ### Conventions
 
 - **Biome** for lint + format (not ESLint/Prettier)
-- **Husky** git hooks on commit
+- **Husky** git hooks: commit runs `biome check --write --staged` on fully staged files only (rejects partial staging; BSD-safe `xargs`); push rejects a ref whose local SHA is not the checked-out HEAD, then runs `npm run lint`, `npm run typecheck`, and `npm run build` on the working tree, without Vitest or architecture guards. Tests and guards stay in CI. CI does not run `npm run build`.
 - **Conventional commits**: feat/fix/refactor/test scopes
 - **NodeNext ESM** on server: `.js` extensions required in imports
 - **Bundler resolution** on client: no extensions

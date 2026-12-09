@@ -3,7 +3,14 @@
 // flow-metric tiles with week-over-week deltas, and recent activity. Charts
 // render at 0×0 in jsdom, so chart internals are not asserted.
 
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import {
 	afterEach,
@@ -114,13 +121,19 @@ describe("DashboardView", () => {
 		expect(screen.getByText("Loading dashboard...")).toBeTruthy();
 	});
 
-	it("shows an error banner when history fails", async () => {
-		mockGetMetricsHistory.mockRejectedValue(new Error("down"));
+	it("preserves live WIP and retries unavailable history", async () => {
+		mockGetMetricsHistory.mockRejectedValueOnce(new Error("down"));
 		renderPage();
 		expect(
 			await screen.findByText(/Couldn't load metric trends/i),
 		).toBeTruthy();
-		expect(within(tile("Throughput")).getByText("0 done")).toBeTruthy();
+		expect(within(tile("Throughput")).getByText("Unavailable")).toBeTruthy();
+		expect(within(tile("Work in progress")).getByText("6")).toBeTruthy();
+		expect(
+			screen.queryByRole("heading", { name: "Throughput per week" }),
+		).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+		expect(await screen.findByText("5 done")).toBeTruthy();
 	});
 
 	it("renders the four flow metrics with week-over-week deltas", async () => {
@@ -178,19 +191,28 @@ describe("DashboardView", () => {
 			resolveOld({ weeks: HISTORY });
 		});
 		expect(screen.queryByText("5 done")).toBeNull();
-		expect(within(tile("Throughput")).getByText("0 done")).toBeTruthy();
+		expect(within(tile("Throughput")).getByText("Unavailable")).toBeTruthy();
 	});
 
-	it("shows an em dash for missing durations and 0 for an empty week", async () => {
+	it("distinguishes missing durations from a measured zero", async () => {
 		mockUseBoard.mockReturnValue({ metrics: null, activity: [] });
 		mockGetMetricsHistory.mockResolvedValue({
 			weeks: [bucket("2026-11-30T12:00:00Z", {})],
 		});
 		renderPage();
 		await screen.findByText("0 done");
-		expect(within(tile("Lead time")).getByText("—")).toBeTruthy();
-		expect(within(tile("Cycle time")).getByText("—")).toBeTruthy();
+		expect(within(tile("Lead time")).getByText("No data")).toBeTruthy();
+		expect(within(tile("Cycle time")).getByText("No data")).toBeTruthy();
 		expect(within(tile("Work in progress")).getByText("0")).toBeTruthy();
+		expect(
+			screen.getByText("No cards were completed in this period."),
+		).toBeTruthy();
+		expect(
+			screen.getByText("No lead times were recorded in this period."),
+		).toBeTruthy();
+		expect(
+			screen.getByText("No cycle times were recorded in this period."),
+		).toBeTruthy();
 	});
 
 	it("lists recent activity, capped at five", async () => {

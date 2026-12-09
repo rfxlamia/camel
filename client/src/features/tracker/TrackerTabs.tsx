@@ -39,16 +39,17 @@ export default function TrackerTabs({
 					<button
 						key={tab.id}
 						type="button"
+						aria-label={`${tab.label} ${tab.count}`}
 						aria-current={active ? "page" : undefined}
 						onClick={() => onChange(tab.id)}
-						className={`-mb-px inline-flex h-9 items-center gap-1.5 border-b-2 font-medium text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-600 ${
+						className={`-mb-px inline-flex h-9 min-w-11 items-center gap-1.5 border-b-2 font-medium text-sm transition-colors any-pointer-coarse:h-11 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-600 ${
 							active
 								? "border-primary-600 text-neutral-900"
 								: "border-transparent text-neutral-600 hover:text-neutral-900"
 						}`}
 					>
 						{tab.label}
-						<span className="text-neutral-500 text-xs tabular-nums">
+						<span className="text-neutral-600 text-xs tabular-nums">
 							{tab.count}
 						</span>
 					</button>
