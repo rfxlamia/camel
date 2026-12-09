@@ -14,6 +14,7 @@ function Harness({
 }) {
 	const anchorRef = createRef<HTMLDivElement>();
 	const [items, setItems] = useState(initial);
+	const [draft, setDraft] = useState("");
 	return (
 		<>
 			<div ref={anchorRef} />
@@ -22,6 +23,8 @@ function Harness({
 				open
 				anchorRef={anchorRef}
 				items={items}
+				draft={draft}
+				onDraftChange={setDraft}
 				onAdd={(title) => setItems((current) => [...current, title])}
 				onRemove={(index) =>
 					setItems((current) => current.filter((_, i) => i !== index))
@@ -64,10 +67,14 @@ describe("AddCardChecklistPopover", () => {
 	it("ignores Enter while an IME composition is active", () => {
 		render(<Harness />);
 		fireEvent.change(input(), { target: { value: "かな" } });
-		fireEvent.keyDown(input(), { key: "Enter", isComposing: true });
-		fireEvent.keyDown(input(), { key: "Enter", keyCode: 229 });
+		expect(
+			fireEvent.keyDown(input(), { key: "Enter", isComposing: true }),
+		).toBe(true);
+		expect(fireEvent.keyDown(input(), { key: "Enter", keyCode: 229 })).toBe(
+			true,
+		);
 		fireEvent.compositionStart(input());
-		fireEvent.keyDown(input(), { key: "Enter" });
+		expect(fireEvent.keyDown(input(), { key: "Enter" })).toBe(true);
 		expect(items()).toEqual([]);
 		fireEvent.compositionEnd(input());
 		fireEvent.keyDown(input(), { key: "Enter" });

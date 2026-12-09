@@ -28,6 +28,9 @@ export function useAddCardDetailCommands({
 }) {
 	const {
 		details,
+		checklistItems,
+		checklistDraft,
+		setChecklistDraft,
 		openPopover,
 		setOpenPopover,
 		setDescription,
@@ -80,7 +83,7 @@ export function useAddCardDetailCommands({
 			},
 		},
 		checklist: {
-			count: details.checklist.length,
+			count: checklistItems.length,
 			error: fieldErrors.checklist,
 			onEdit: () => setOpenPopover("checklist"),
 			onClear: () => {
@@ -102,7 +105,9 @@ export function useAddCardDetailCommands({
 			<AddCardChecklistPopover
 				open={popoversEnabled && openPopover === "checklist"}
 				anchorRef={editorShellRef}
-				items={details.checklist}
+				items={checklistItems}
+				draft={checklistDraft}
+				onDraftChange={setChecklistDraft}
 				onAdd={addChecklistItem}
 				onRemove={removeChecklistItem}
 				onClose={closePopover}

@@ -72,7 +72,16 @@ export function AddCardForm({
 					onSubmit();
 				}}
 				onKeyDown={(event) => {
-					if (event.key !== "Enter" || event.shiftKey) return;
+					if (
+						event.key !== "Enter" ||
+						event.shiftKey ||
+						event.defaultPrevented ||
+						event.nativeEvent.isComposing ||
+						event.nativeEvent.keyCode === 229 ||
+						!(event.target instanceof HTMLTextAreaElement)
+					) {
+						return;
+					}
 					if (event.currentTarget.querySelector('[role="listbox"]')) return;
 					event.preventDefault();
 					onSubmit();

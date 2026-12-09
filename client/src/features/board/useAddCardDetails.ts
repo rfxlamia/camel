@@ -9,40 +9,50 @@ export interface AddCardDetails {
 	checklist: string[];
 }
 
+function appendChecklistItem(items: string[], title: string): string[] {
+	const trimmed = title.trim();
+	if (!trimmed || items.length >= CREATE_CHECKLIST_MAX_ITEMS) return items;
+	return [...items, trimmed];
+}
+
 export function useAddCardDetails() {
 	const [description, setDescription] = useState("");
 	const [checklist, setChecklist] = useState<string[]>([]);
+	const [checklistDraft, setChecklistDraft] = useState("");
 	const [openPopover, setOpenPopover] = useState<AddCardDetailPopover>(null);
 
 	const details = useMemo<AddCardDetails>(
-		() => ({ description, checklist }),
-		[description, checklist],
+		() => ({
+			description,
+			checklist: appendChecklistItem(checklist, checklistDraft),
+		}),
+		[description, checklist, checklistDraft],
 	);
 
 	const addChecklistItem = useCallback((title: string) => {
-		const trimmed = title.trim();
-		if (!trimmed) return;
-		setChecklist((current) =>
-			current.length >= CREATE_CHECKLIST_MAX_ITEMS
-				? current
-				: [...current, trimmed],
-		);
+		setChecklist((current) => appendChecklistItem(current, title));
 	}, []);
 
 	const removeChecklistItem = useCallback((index: number) => {
 		setChecklist((current) => current.filter((_, i) => i !== index));
 	}, []);
 
-	const clearChecklist = useCallback(() => setChecklist([]), []);
+	const clearChecklist = useCallback(() => {
+		setChecklist([]);
+		setChecklistDraft("");
+	}, []);
 
 	const resetDetails = useCallback(() => {
 		setDescription("");
-		setChecklist([]);
+		clearChecklist();
 		setOpenPopover(null);
-	}, []);
+	}, [clearChecklist]);
 
 	return {
 		details,
+		checklistItems: checklist,
+		checklistDraft,
+		setChecklistDraft,
 		openPopover,
 		setOpenPopover,
 		setDescription,

@@ -26,7 +26,13 @@ describe("useAddCardDetails checklist", () => {
 			CREATE_CHECKLIST_MAX_ITEMS,
 		);
 
+		act(() => result.current.setChecklistDraft("Pending"));
+		expect(result.current.details.checklist).toHaveLength(
+			CREATE_CHECKLIST_MAX_ITEMS,
+		);
+
 		act(() => result.current.resetDetails());
 		expect(result.current.details).toEqual({ description: "", checklist: [] });
+		expect(result.current.checklistDraft).toBe("");
 	});
 });

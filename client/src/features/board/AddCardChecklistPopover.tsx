@@ -5,7 +5,6 @@ import {
 	useEffect,
 	useId,
 	useRef,
-	useState,
 } from "react";
 import {
 	type AddCardDetailCloseReason,
@@ -20,6 +19,8 @@ interface Props {
 	open: boolean;
 	anchorRef: RefObject<HTMLElement>;
 	items: string[];
+	draft: string;
+	onDraftChange: (value: string) => void;
 	onAdd: (title: string) => void;
 	onRemove: (index: number) => void;
 	onClose: (reason: AddCardDetailCloseReason) => void;
@@ -29,47 +30,50 @@ export function AddCardChecklistPopover({
 	open,
 	anchorRef,
 	items,
+	draft,
+	onDraftChange,
 	onAdd,
 	onRemove,
 	onClose,
 }: Props) {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const composingRef = useRef(false);
-	const [draft, setDraft] = useState("");
 	const capNoteId = useId();
 	const atCap = items.length >= CREATE_CHECKLIST_MAX_ITEMS;
 
 	useEffect(() => {
 		if (!open) return;
-		setDraft("");
+		composingRef.current = false;
 		const frame = requestAnimationFrame(() => inputRef.current?.focus());
 		return () => cancelAnimationFrame(frame);
 	}, [open]);
 
 	const commitDraft = () => {
 		const title = draft.trim();
-		if (atCap || title === "") return;
+		if (atCap || title === "") return false;
 		onAdd(title);
-		setDraft("");
+		onDraftChange("");
+		return true;
 	};
 
-	// Not memoised: it must read the current draft on every close path.
 	const closeWithDraft = (reason: AddCardDetailCloseReason) => {
-		commitDraft();
+		if (!commitDraft()) onDraftChange("");
 		onClose(reason);
 	};
 
 	const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-		if (event.key !== "Enter" || event.metaKey || event.ctrlKey) return;
-		event.preventDefault();
+		if (event.key !== "Enter") return;
 		// Safari ends a composition with keyCode 229 and isComposing false.
 		if (
 			composingRef.current ||
 			event.nativeEvent.isComposing ||
-			event.keyCode === 229
+			event.nativeEvent.keyCode === 229
 		) {
+			event.stopPropagation();
 			return;
 		}
+		if (event.metaKey || event.ctrlKey) return;
+		event.preventDefault();
 		commitDraft();
 	};
 
@@ -115,7 +119,7 @@ export function AddCardChecklistPopover({
 				ref={inputRef}
 				type="text"
 				value={draft}
-				onChange={(event) => setDraft(event.target.value)}
+				onChange={(event) => onDraftChange(event.target.value)}
 				onKeyDown={handleKeyDown}
 				onCompositionStart={() => {
 					composingRef.current = true;
