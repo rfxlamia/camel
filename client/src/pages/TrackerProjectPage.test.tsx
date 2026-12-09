@@ -79,6 +79,7 @@ vi.mock("../api", () => ({
 		createWorkItem: (...a: unknown[]) => mockCreateWorkItem(...a),
 		createTrackerItem: (...a: unknown[]) => mockCreateTrackerItem(...a),
 		getWorkspaceMembers: (...a: unknown[]) => mockGetWorkspaceMembers(...a),
+		listTrackerMilestones: () => Promise.resolve({ milestones: [] }),
 	},
 	ApiError: class ApiError extends Error {
 		status: number;

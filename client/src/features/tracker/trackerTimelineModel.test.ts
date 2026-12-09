@@ -7,6 +7,7 @@ import {
 	itemPercent,
 	mondayOf,
 	placeBar,
+	placeMilestones,
 	weekdayLabel,
 } from "./trackerTimelineModel";
 import type { TrackerPhase, TrackerProject, WorkItem } from "./trackerTypes";
@@ -212,5 +213,32 @@ describe("buildTimeline", () => {
 		);
 		expect(t.groups.map((g) => g.name)).toEqual(["Design"]);
 		expect(t.groups[0].rows[0].assignee).toBe("Unassigned");
+	});
+});
+
+describe("placeMilestones", () => {
+	const m = (id: number, name: string, date: string) => ({
+		id,
+		projectId: 1,
+		name,
+		date,
+		createdAt: "",
+	});
+	it("keeps milestones in the window, 0-based, in date order", () => {
+		expect(
+			placeMilestones(
+				[
+					m(1, "GA", "2026-12-20"),
+					m(2, "Before", "2026-12-06"),
+					m(3, "Beta", "2026-12-07"),
+					m(4, "After", "2026-12-21"),
+				],
+				"2026-12-07",
+				14,
+			),
+		).toEqual([
+			{ milestone: m(3, "Beta", "2026-12-07"), col: 0 },
+			{ milestone: m(1, "GA", "2026-12-20"), col: 13 },
+		]);
 	});
 });

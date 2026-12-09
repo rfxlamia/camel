@@ -161,6 +161,7 @@ export default function TrackerProjectPage() {
 
 			{view === "timeline" ? (
 				<TrackerTimelinePanel
+					workspaceId={activeWorkspaceId}
 					project={project}
 					itemsByPhase={data.itemsByPhase}
 				/>

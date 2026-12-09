@@ -8,6 +8,7 @@ import type {
 	TrackerVocabularyKind,
 	WorkItem,
 } from "../../types";
+import type { TrackerMilestone } from "./trackerTypes";
 
 export function createTrackerApi(request: ApiRequest) {
 	return {
@@ -180,6 +181,23 @@ export function createTrackerApi(request: ApiRequest) {
 
 		deleteTrackerPhase: (workspaceId: number, id: number) =>
 			request<void>(`/workspaces/${workspaceId}/tracker/phases/${id}`, {
+				method: "DELETE",
+			}),
+		listTrackerMilestones: (workspaceId: number, projectId: number) =>
+			request<{ milestones: TrackerMilestone[] }>(
+				`/workspaces/${workspaceId}/tracker/projects/${projectId}/milestones`,
+			),
+		createTrackerMilestone: (
+			workspaceId: number,
+			projectId: number,
+			body: { name: string; date: string },
+		) =>
+			request<TrackerMilestone>(
+				`/workspaces/${workspaceId}/tracker/projects/${projectId}/milestones`,
+				{ method: "POST", body: JSON.stringify(body) },
+			),
+		deleteTrackerMilestone: (workspaceId: number, id: number) =>
+			request<void>(`/workspaces/${workspaceId}/tracker/milestones/${id}`, {
 				method: "DELETE",
 			}),
 	};

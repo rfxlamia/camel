@@ -1,5 +1,9 @@
 import { type RollupResult, rollup } from "../../shared/trackerRollup";
-import type { TrackerProject, WorkItem } from "./trackerTypes";
+import type {
+	TrackerMilestone,
+	TrackerProject,
+	WorkItem,
+} from "./trackerTypes";
 
 // Dates are `YYYY-MM-DD` strings. Day math runs on UTC midnights so no time
 // zone or daylight-saving change can move a bar by a day.
@@ -160,4 +164,25 @@ export function buildTimeline(
 		days: Array.from({ length: days }, (_, i) => addDays(windowStart, i)),
 		groups,
 	};
+}
+
+export interface MilestonePlacement {
+	milestone: TrackerMilestone;
+	/** 0-based day column inside the window. */
+	col: number;
+}
+
+/** Milestones inside the window with their day column, in date order. */
+export function placeMilestones(
+	milestones: TrackerMilestone[],
+	windowStart: string,
+	days: number,
+): MilestonePlacement[] {
+	return milestones
+		.map((milestone) => ({
+			milestone,
+			col: dayDiff(windowStart, milestone.date),
+		}))
+		.filter((p) => p.col >= 0 && p.col < days)
+		.sort((a, b) => a.col - b.col || a.milestone.id - b.milestone.id);
 }

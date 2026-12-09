@@ -1,8 +1,13 @@
 import { formatDueDate } from "../../shared/boardViewUtils";
 import { TrackerProgressChip } from "./TrackerProgressBar";
+import { TrackerTimelineMilestones } from "./TrackerTimelineMilestones";
 import { TrackerTimelineRow } from "./TrackerTimelineRow";
 import { buildTimeline, weekdayLabel } from "./trackerTimelineModel";
-import type { TrackerProject, WorkItem } from "./trackerTypes";
+import type {
+	TrackerMilestone,
+	TrackerProject,
+	WorkItem,
+} from "./trackerTypes";
 
 interface TrackerTimelineProps {
 	project: TrackerProject;
@@ -13,6 +18,8 @@ interface TrackerTimelineProps {
 	days: number;
 	/** Today (`YYYY-MM-DD`); a line marks it when it is in the window. */
 	today: string;
+	milestones?: TrackerMilestone[];
+	onRemoveMilestone?: (milestone: TrackerMilestone) => void;
 }
 
 /**
@@ -25,6 +32,8 @@ export function TrackerTimeline({
 	windowStart,
 	days,
 	today,
+	milestones = [],
+	onRemoveMilestone,
 }: TrackerTimelineProps) {
 	const timeline = buildTimeline(project, itemsByPhase, windowStart, days);
 	const last = timeline.days[timeline.days.length - 1];
@@ -67,6 +76,12 @@ export function TrackerTimeline({
 					))}
 				</div>
 			</div>
+			<TrackerTimelineMilestones
+				milestones={milestones}
+				windowStart={windowStart}
+				days={days}
+				onRemove={onRemoveMilestone}
+			/>
 
 			{timeline.groups.map((g) => (
 				<section

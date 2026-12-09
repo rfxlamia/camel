@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TrackerTimeline } from "./TrackerTimeline";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 
@@ -148,5 +154,40 @@ describe("TrackerTimeline", () => {
 		renderTimeline(rows, "2026-12-25");
 		expect(screen.queryAllByTestId("timeline-today")).toHaveLength(0);
 		expect(screen.queryByText(/today is/)).toBe(null);
+	});
+
+	it("shows milestones in the window with a remove control", () => {
+		const onRemove = vi.fn();
+		const beta = {
+			id: 1,
+			projectId: 1,
+			name: "Beta",
+			date: "2026-12-10",
+			createdAt: "",
+		};
+		render(
+			<TrackerTimeline
+				project={project}
+				itemsByPhase={new Map([[10, []]])}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+				milestones={[beta, { ...beta, id: 2, name: "GA", date: "2027-01-20" }]}
+				onRemoveMilestone={onRemove}
+			/>,
+		);
+		const list = screen.getByRole("list", { name: "Milestones" });
+		expect(list.textContent).toContain("Beta");
+		expect(list.textContent).toContain("Dec 10");
+		expect(list.textContent).not.toContain("GA");
+		fireEvent.click(
+			within(list).getByRole("button", { name: "Remove milestone Beta" }),
+		);
+		expect(onRemove).toHaveBeenCalledWith(beta);
+	});
+
+	it("shows no milestone row when none is in view", () => {
+		renderTimeline([]);
+		expect(screen.queryByRole("list", { name: "Milestones" })).toBe(null);
 	});
 });
