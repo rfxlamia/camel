@@ -136,6 +136,14 @@ describe("sidebar scroll boundaries", () => {
 		}
 	});
 
+	it("eases the width change and drops it under reduced motion", () => {
+		const { container } = render(sidebarElement());
+		const aside = container.querySelector("aside");
+		expect(aside?.className).toContain("transition-[width]");
+		expect(aside?.className).toContain("ease-[cubic-bezier(0.23,1,0.32,1)]");
+		expect(aside?.className).toContain("motion-reduce:transition-none");
+	});
+
 	it("hides the Inbox badge when nothing is unread", () => {
 		render(sidebarElement());
 		expect(screen.queryByLabelText(/unread notifications/)).toBeNull();

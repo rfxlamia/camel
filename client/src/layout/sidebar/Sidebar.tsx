@@ -47,7 +47,7 @@ export default function Sidebar({
 
 	return (
 		<aside
-			className={`hidden min-h-0 shrink-0 flex-col transition-[width] duration-200 md:flex ${
+			className={`hidden min-h-0 shrink-0 flex-col transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none md:flex ${
 				collapsed ? "w-14" : "w-14 lg:w-56"
 			}`}
 		>

@@ -6,7 +6,7 @@ export type Mode = "kanban" | "agent";
 
 export function navLinkClass({ isActive }: { isActive: boolean }): string {
 	const base =
-		"flex items-center gap-3 rounded-md px-2.5 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
+		"flex items-center gap-3 rounded-md px-2.5 py-2 text-sm transition-[color,background-color,scale] duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
 	return isActive
 		? `${base} bg-primary-100 font-medium text-primary-800`
 		: `${base} text-neutral-700 hover:bg-neutral-900/5 hover:text-neutral-900`;
