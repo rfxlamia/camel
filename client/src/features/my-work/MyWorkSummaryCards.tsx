@@ -88,22 +88,22 @@ export function StatCard({
 			className={`relative overflow-hidden rounded-lg p-5 ${style.tray}`}
 		>
 			<div className="relative z-10">
-				<p className="font-medium text-neutral-700 text-sm">{label}</p>
-				<p className="mt-0.5 flex items-baseline gap-1">
+				<p className="font-semibold text-base text-neutral-700">{label}</p>
+				<p className="mt-1 flex items-baseline gap-1.5">
 					<span
 						data-testid={testId}
-						className="font-bold text-2xl text-ink tabular-nums"
+						className="font-extrabold text-5xl text-ink tabular-nums leading-none tracking-[-0.03em]"
 					>
 						{value}
 					</span>
-					<span className="font-medium text-neutral-700 text-sm">
+					<span className="font-semibold text-neutral-700 text-xl">
 						{value === 1 ? "task" : "tasks"}
 					</span>
 				</p>
-				<p className={`mt-3 font-bold text-base ${style.iconTone}`}>
+				<p className={`mt-3 font-bold text-lg leading-snug ${style.iconTone}`}>
 					{copy.title}
 				</p>
-				<p className="mt-0.5 text-neutral-700 text-xs">{copy.body}</p>
+				<p className="mt-0.5 text-neutral-700 text-sm">{copy.body}</p>
 			</div>
 			{/* Background art: cropped into the corner, behind the text. */}
 			<img
