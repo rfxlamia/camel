@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { formatRelativeTime } from "../../shared/formatting";
+import type { PreparedImagePair } from "../../shared/imageAttachments";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { CommentComposer } from "./CommentComposer";
 import type { CardComment } from "./commentTypes";
@@ -23,6 +24,10 @@ export function CommentsSection({
 	const [comments, setComments] = useState<CardComment[] | null>(null);
 	const [loadFailed, setLoadFailed] = useState(false);
 	const [members, setMembers] = useState<MentionCandidate[]>([]);
+	const [notice, setNotice] = useState<string | null>(null);
+	// Images already uploaded for a draft, so a retry after a failed post
+	// reuses them instead of adding duplicate card attachments.
+	const uploaded = useRef(new WeakMap<PreparedImagePair, number | null>());
 	const latestRefreshTickRef = useRef(refreshTick);
 	latestRefreshTickRef.current = refreshTick;
 
@@ -67,13 +72,30 @@ export function CommentsSection({
 		};
 	}, [activeWorkspaceId]);
 
-	async function post(body: string) {
+	async function uploadImages(ws: number, images: PreparedImagePair[]) {
+		const fresh = images.filter((p) => !uploaded.current.has(p));
+		if (fresh.length > 0) {
+			const res = await api.uploadCardAttachments(ws, cardId, fresh);
+			// Accepted images come back in order; the rest hit the card limit.
+			fresh.forEach((p, i) => {
+				uploaded.current.set(p, res.attachments[i]?.id ?? null);
+			});
+			setNotice(res.rejectedCount > 0 ? (res.message ?? null) : null);
+		}
+		return images.flatMap((p) => {
+			const id = uploaded.current.get(p);
+			return id == null ? [] : [id];
+		});
+	}
+
+	async function post(body: string, images: PreparedImagePair[]) {
 		if (activeWorkspaceId === null) return;
-		const created = await api.createCardComment(
-			activeWorkspaceId,
-			cardId,
-			body,
-		);
+		if (images.length === 0) setNotice(null);
+		const ids = await uploadImages(activeWorkspaceId, images);
+		const created =
+			ids.length > 0
+				? await api.createCardComment(activeWorkspaceId, cardId, body, ids)
+				: await api.createCardComment(activeWorkspaceId, cardId, body);
 		setComments((prev) =>
 			prev?.some((c) => c.id === created.id)
 				? prev
@@ -118,11 +140,34 @@ export function CommentsSection({
 							<p className="mt-1 whitespace-pre-wrap break-words leading-snug text-neutral-700">
 								{c.body}
 							</p>
+							{c.attachments.length > 0 && (
+								<div className="mt-2 flex flex-wrap gap-2">
+									{c.attachments.map((a, i) => (
+										<a
+											key={a.id}
+											href={a.originalUrl}
+											target="_blank"
+											rel="noreferrer"
+										>
+											<img
+												src={a.thumbnailUrl}
+												alt={`Image ${i + 1} from ${c.author?.displayName ?? "Someone"}`}
+												className="h-20 w-20 rounded-md border border-neutral-200 object-cover"
+											/>
+										</a>
+									))}
+								</div>
+							)}
 						</li>
 					))}
 				</ol>
 			)}
 			{!loadFailed && <CommentComposer onSubmit={post} members={members} />}
+			{notice && (
+				<p role="status" className="mt-1 text-neutral-600 text-sm">
+					{notice}
+				</p>
+			)}
 		</section>
 	);
 }

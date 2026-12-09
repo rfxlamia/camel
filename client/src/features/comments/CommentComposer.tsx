@@ -1,4 +1,11 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { ApiError } from "../../shared/apiRequest";
+import {
+	MAX_ATTACHMENT_COUNT,
+	type PreparedImagePair,
+	prepareImageAttachment,
+} from "../../shared/imageAttachments";
+import { CommentImagePicker, type PendingImage } from "./CommentImagePicker";
 import { MentionPicker } from "./MentionPicker";
 import {
 	activeMention,
@@ -11,12 +18,13 @@ import {
  * Textarea + Comment button. Keeps the text when sending fails so nothing
  * typed is lost; Cmd/Ctrl+Enter sends. Typing `@` lists matching members;
  * arrows move, Enter or Tab inserts `@username `, Escape closes the list.
+ * Up to 3 PNG/JPEG images can go with the comment; they stay on a failure.
  */
 export function CommentComposer({
 	onSubmit,
 	members = [],
 }: {
-	onSubmit: (body: string) => Promise<void>;
+	onSubmit: (body: string, images: PreparedImagePair[]) => Promise<void>;
 	members?: MentionCandidate[];
 }) {
 	const [text, setText] = useState("");
@@ -25,6 +33,9 @@ export function CommentComposer({
 	const [dismissedAt, setDismissedAt] = useState<number | null>(null);
 	const [sending, setSending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [images, setImages] = useState<PendingImage[]>([]);
+	const [imageError, setImageError] = useState<string | null>(null);
+	const nextKey = useRef(0);
 	const boxRef = useRef<HTMLTextAreaElement>(null);
 	const pendingCaret = useRef<number | null>(null);
 	const listId = useId();
@@ -52,14 +63,45 @@ export function CommentComposer({
 		setSending(true);
 		setError(null);
 		try {
-			await onSubmit(body);
+			await onSubmit(
+				body,
+				images.map((i) => i.pair),
+			);
 			setText("");
 			setCaret(0);
-		} catch {
-			setError("Couldn't post your comment. Try again.");
+			setImages([]);
+		} catch (err) {
+			setError(
+				err instanceof ApiError && err.status === 409
+					? err.message
+					: "Couldn't post your comment. Try again.",
+			);
 		} finally {
 			setSending(false);
 		}
+	}
+
+	async function addFiles(files: File[]) {
+		setImageError(null);
+		const room = MAX_ATTACHMENT_COUNT - images.length;
+		if (files.length > room) {
+			setImageError(`A comment can have up to ${MAX_ATTACHMENT_COUNT} images.`);
+		}
+		const added: PendingImage[] = [];
+		for (const file of files.slice(0, Math.max(room, 0))) {
+			const result = await prepareImageAttachment(file);
+			if (result.kind === "invalid") {
+				setImageError(`${file.name}: ${result.error}`);
+				continue;
+			}
+			nextKey.current += 1;
+			added.push({
+				key: String(nextKey.current),
+				name: file.name,
+				pair: result.prepared,
+			});
+		}
+		setImages((prev) => [...prev, ...added].slice(0, MAX_ATTACHMENT_COUNT));
 	}
 
 	function choose(member: MentionCandidate) {
@@ -133,12 +175,21 @@ export function CommentComposer({
 					{error}
 				</p>
 			)}
-			<div className="mt-2 flex justify-end">
+			<div className="mt-2 flex items-start justify-between gap-2">
+				<CommentImagePicker
+					images={images}
+					error={imageError}
+					disabled={sending || images.length >= MAX_ATTACHMENT_COUNT}
+					onAdd={(files) => void addFiles(files)}
+					onRemove={(key) =>
+						setImages((prev) => prev.filter((i) => i.key !== key))
+					}
+				/>
 				<button
 					type="button"
 					onClick={() => void send()}
 					disabled={!body || sending}
-					className="rounded-full bg-primary-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="shrink-0 rounded-full bg-primary-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					Comment
 				</button>

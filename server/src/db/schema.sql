@@ -995,6 +995,11 @@ CREATE TABLE IF NOT EXISTS card_comments (
 CREATE INDEX IF NOT EXISTS idx_card_comments_card_created
   ON card_comments (card_id, created_at, id);
 
+-- #237: images on a comment are card attachments; the comment keeps their ids
+-- in the order chosen. Ids whose attachment was deleted are dropped on read.
+ALTER TABLE card_comments
+  ADD COLUMN IF NOT EXISTS attachment_ids INTEGER[] NOT NULL DEFAULT '{}';
+
 CREATE TABLE IF NOT EXISTS card_checklist_items (
   id SERIAL PRIMARY KEY,
   card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,

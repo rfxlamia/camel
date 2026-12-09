@@ -2,6 +2,7 @@ import type { Generated, Timestamp } from "./types.js";
 
 /** Collaboration tables added by #237 (comments, checklists, milestones). */
 export interface CardComments {
+	attachment_ids: Generated<number[]>;
 	author_id: number | null;
 	body: string;
 	card_id: number;

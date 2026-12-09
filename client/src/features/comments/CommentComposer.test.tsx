@@ -1,6 +1,19 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const prepareImageAttachment = vi.fn();
+vi.mock("../../shared/imageAttachments", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../../shared/imageAttachments")>()),
+	prepareImageAttachment: (...a: unknown[]) => prepareImageAttachment(...a),
+}));
+
 import { CommentComposer } from "./CommentComposer";
 
 const members = [
@@ -66,7 +79,7 @@ describe("CommentComposer mention picker", () => {
 		const { box, type, onSubmit } = setup();
 		type("thanks @s");
 		fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
-		expect(onSubmit).toHaveBeenCalledWith("thanks @s");
+		expect(onSubmit).toHaveBeenCalledWith("thanks @s", []);
 	});
 
 	it("shows nothing without members or matches", () => {
@@ -77,5 +90,52 @@ describe("CommentComposer mention picker", () => {
 		const second = setup();
 		second.type("@zz");
 		expect(screen.queryByRole("listbox")).toBe(null);
+	});
+});
+
+describe("CommentComposer images", () => {
+	const png = (name: string) => new File(["x"], name, { type: "image/png" });
+
+	it("adds chosen images as removable chips and sends them", async () => {
+		prepareImageAttachment.mockImplementation(async (file: File) => ({
+			kind: "valid",
+			file,
+			original: file,
+			thumbnail: file,
+			prepared: { thumbnail: file, original: file },
+		}));
+		const { type, onSubmit } = setup();
+		fireEvent.change(screen.getByLabelText("Attach image"), {
+			target: { files: [png("a.png"), png("b.png")] },
+		});
+		await screen.findByRole("button", { name: "Remove b.png" });
+		fireEvent.click(screen.getByRole("button", { name: "Remove a.png" }));
+		expect(screen.queryByRole("button", { name: "Remove a.png" })).toBe(null);
+
+		type("see this");
+		fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+		await waitFor(() =>
+			expect(onSubmit).toHaveBeenCalledWith("see this", [
+				{ thumbnail: expect.any(File), original: expect.any(File) },
+			]),
+		);
+		expect(onSubmit.mock.calls[0][1][0].original.name).toBe("b.png");
+	});
+
+	it("shows why a file can't be attached", async () => {
+		prepareImageAttachment.mockImplementation(async (file: File) => ({
+			kind: "invalid",
+			file,
+			original: file,
+			error: "Only PNG and JPEG accepted",
+		}));
+		setup();
+		fireEvent.change(screen.getByLabelText("Attach image"), {
+			target: { files: [png("doc.gif")] },
+		});
+		expect((await screen.findByRole("alert")).textContent).toContain(
+			"Only PNG and JPEG accepted",
+		);
+		expect(screen.queryByRole("button", { name: "Remove doc.gif" })).toBe(null);
 	});
 });

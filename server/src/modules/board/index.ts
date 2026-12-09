@@ -1,6 +1,7 @@
 export {
 	type CardAttachmentResponse,
 	loadCardAttachmentsForCards,
+	mapAttachmentResponse,
 } from "./attachment-response.js";
 export { boardRouter, buildBoardResponse } from "./board.js";
 export {
@@ -8,6 +9,7 @@ export {
 	loadAttachmentPairsForWorkspace,
 	removeAttachmentPairsBestEffort,
 } from "./card-attachment-cleanup.js";
+export { EXISTING_CARD_ATTACHMENT_LIMIT } from "./card-attachment-persistence.js";
 export { cardAttachmentsRouter } from "./card-attachments.js";
 export { batchUpdateCardPositions, cardsRouter } from "./cards.js";
 export { columnsRouter } from "./columns.js";

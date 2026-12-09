@@ -206,4 +206,63 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card comments API", () => {
 			domainBus.off(EVENTS.COMMENT_CREATED, listener);
 		}
 	});
+
+	describe("image attachments (#237 B5)", () => {
+		async function insertAttachment(cardId: number): Promise<number> {
+			const { rows } = await pool.query(
+				`INSERT INTO attachments
+				   (card_id, mime_type, thumbnail_path, original_path,
+				    thumbnail_size_bytes, original_size_bytes)
+				 VALUES ($1, 'image/png', 'test/t.png', 'test/o.png', 10, 20)
+				 RETURNING id`,
+				[cardId],
+			);
+			return rows[0].id;
+		}
+
+		it("saves the comment's image ids and returns their thumbnails", async () => {
+			const cardId = await insertCard(fx.workspaceId, fx.columnId);
+			const a = await insertAttachment(cardId);
+			const b = await insertAttachment(cardId);
+			const res = await request(app)
+				.post(path(cardId))
+				.send({ body: "Look", attachmentIds: [b, a] });
+			expect(res.status).toBe(201);
+			const base = `/api/workspaces/${fx.workspaceId}/cards/${cardId}/attachments`;
+			expect(res.body.attachments).toEqual([
+				expect.objectContaining({
+					id: b,
+					thumbnailUrl: `${base}/${b}/thumbnail`,
+					originalUrl: `${base}/${b}/original`,
+					mimeType: "image/png",
+				}),
+				expect.objectContaining({ id: a }),
+			]);
+
+			await pool.query("DELETE FROM attachments WHERE id = $1", [b]);
+			const list = await request(app).get(path(cardId));
+			expect(list.status).toBe(200);
+			expect(
+				list.body.comments[0].attachments.map((x: { id: number }) => x.id),
+			).toEqual([a]);
+		});
+
+		it("answers 400 for an image of another card and saves nothing", async () => {
+			const cardId = await insertCard(fx.workspaceId, fx.columnId);
+			const otherCard = await insertCard(fx.workspaceId, fx.columnId);
+			const foreign = await insertAttachment(otherCard);
+			const res = await request(app)
+				.post(path(cardId))
+				.send({ body: "Nope", attachmentIds: [foreign] });
+			expect(res.status).toBe(400);
+			expect(typeof res.body.error).toBe("string");
+			const saved = await pool.query(
+				`SELECT (SELECT count(*)::int FROM card_comments WHERE card_id = $1) AS comments,
+				        (SELECT count(*)::int FROM card_events
+				          WHERE card_id = $1 AND event_type = 'comment_added') AS events`,
+				[cardId],
+			);
+			expect(saved.rows[0]).toEqual({ comments: 0, events: 0 });
+		});
+	});
 });

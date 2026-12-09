@@ -3,7 +3,10 @@ import { createCommentBody } from "./comments-schemas.js";
 
 describe("createCommentBody", () => {
 	it("trims the body", () => {
-		expect(createCommentBody.parse({ body: "  hi  " })).toEqual({ body: "hi" });
+		expect(createCommentBody.parse({ body: "  hi  " })).toEqual({
+			body: "hi",
+			attachmentIds: [],
+		});
 	});
 	it.each([
 		[{ body: "" }],
@@ -18,5 +21,26 @@ describe("createCommentBody", () => {
 		expect(
 			createCommentBody.safeParse({ body: "x".repeat(5000) }).success,
 		).toBe(true);
+	});
+});
+
+describe("createCommentBody attachmentIds", () => {
+	it("accepts up to three distinct ids", () => {
+		expect(
+			createCommentBody.parse({ body: "x", attachmentIds: [4, 2, 9] }),
+		).toEqual({ body: "x", attachmentIds: [4, 2, 9] });
+	});
+	it.each([
+		[[0]],
+		[[-1]],
+		[[1.5]],
+		[["3"]],
+		[[1, 1]],
+		[[1, 2, 3, 4]],
+		["1"],
+	])("rejects %j", (attachmentIds) => {
+		expect(
+			createCommentBody.safeParse({ body: "x", attachmentIds }).success,
+		).toBe(false);
 	});
 });

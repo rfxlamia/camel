@@ -57,7 +57,9 @@ commentsRouter.post(
 				cardId,
 				authorId: actor.id,
 				body: parsed.data.body,
+				attachmentIds: parsed.data.attachmentIds,
 			});
+			if ("invalidAttachments" in created) return created;
 			await recordActivity(trx, actor, workspaceId, "comment_added", {
 				cardId,
 				payload: { commentId: created.id },
@@ -65,6 +67,11 @@ commentsRouter.post(
 			return { created, cardTitle: card.title };
 		});
 		if (!saved) return res.status(404).json({ error: "Not found" });
+		if ("invalidAttachments" in saved) {
+			return sendValidationError(res, {
+				error: "attachmentIds must be images on this card",
+			});
+		}
 		const comment = saved.created;
 
 		domainBus.emit(EVENTS.COMMENT_CREATED, {
