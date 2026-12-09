@@ -50,6 +50,7 @@ export { default as TrackerRowShell } from "./TrackerRowShell";
 export { default as TrackerSection } from "./TrackerSection";
 export type { TrackerTab } from "./TrackerTabs";
 export { default as TrackerTabs } from "./TrackerTabs";
+export { TrackerTimeline } from "./TrackerTimeline";
 export {
 	type TrackerAuxiliaryLoadState,
 	trackerAuxiliaryMessage,
@@ -72,6 +73,7 @@ export {
 	buildTrackerRowStatusOptions,
 	type TrackerRowPickerContext,
 } from "./trackerRowPickerOptions";
+export { addDays, mondayOf } from "./trackerTimelineModel";
 export type {
 	TrackerEvent,
 	TrackerItem,
