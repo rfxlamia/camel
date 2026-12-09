@@ -7,6 +7,7 @@ import {
 	subscribeToMyWorkMutations,
 } from "../../shared/workItemMutations";
 import MyWorkRow from "./MyWorkRow";
+import { MY_WORK_GROUP_STYLE } from "./myWorkGroupStyle";
 import { projectMyWorkListItems } from "./myWorkMutationReconciliation";
 import { deriveMyWorkGroups, type MyWorkStatusGroup } from "./myWorkStatus";
 
@@ -38,14 +39,6 @@ const GROUP_LABELS: Record<MyWorkStatusGroup, string> = {
 	other: "Other",
 };
 
-const GROUP_DOT_CLASSES: Record<MyWorkStatusGroup, string> = {
-	backlog: "bg-primary-400",
-	started: "bg-warning-500",
-	completed: "bg-success-500",
-	canceled: "bg-error-500",
-	other: "bg-primary-400",
-};
-
 function GroupSection({
 	group,
 	items,
@@ -57,27 +50,32 @@ function GroupSection({
 	onSelect?: (item: MyWorkItem) => void;
 	onRefresh?: () => void | Promise<void>;
 }) {
+	const style = MY_WORK_GROUP_STYLE[group];
+	const GroupIcon = style.icon;
 	return (
 		<section
 			data-testid={`my-work-group-${group}`}
 			aria-labelledby={`my-work-group-label-${group}`}
+			className={`rounded-xl p-2 ${style.tray}`}
 		>
-			<div className="flex items-center gap-2 border-neutral-200/70 border-b bg-neutral-100/80 px-4 py-2.5 md:px-5">
-				<span
-					className={`h-2 w-2 rounded-full ${GROUP_DOT_CLASSES[group]}`}
+			<div className="flex items-center gap-2 px-2.5 pt-1.5 pb-2.5">
+				<GroupIcon
+					size={16}
+					strokeWidth={2.2}
+					className={`shrink-0 ${style.iconTone}`}
 					aria-hidden
 				/>
 				<h2
 					id={`my-work-group-label-${group}`}
-					className="font-semibold text-neutral-700 text-xs"
+					className="font-bold text-[15px] text-ink"
 				>
 					{GROUP_LABELS[group]}
 				</h2>
-				<span className="text-neutral-600 text-xs tabular-nums">
+				<span className="rounded-full bg-white px-2 py-0.5 font-semibold text-neutral-700 text-xs tabular-nums">
 					{items.length}
 				</span>
 			</div>
-			<ul className="divide-y divide-neutral-200/80">
+			<ul className="divide-y divide-neutral-200/80 rounded-lg bg-white shadow-sm">
 				{items.map((item) => (
 					<MyWorkRow
 						key={`${item.workspaceId}:${item.source}:${item.key}`}
@@ -103,7 +101,7 @@ function PaginationControls({
 	const next = hasNext ?? page < pageCount;
 	return (
 		<nav
-			className="flex items-center justify-between gap-3 border-neutral-200 border-t px-4 py-3"
+			className="flex items-center justify-between gap-3 px-1 py-1"
 			aria-label="My Work pages"
 		>
 			<button

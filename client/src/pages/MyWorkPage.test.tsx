@@ -267,19 +267,34 @@ describe("MyWorkPage", () => {
 		expect(filterRow.className).toContain("sticky");
 		expect(filterRow.className).toContain("top-0");
 		expect(filterRow.className).toContain("z-20");
-		expect(filterRow.className).toContain("border-neutral-200/70");
-		expect(filterRow.className).toContain("backdrop-blur-md");
-		expect(filterRow.className).toContain("rounded-t-lg");
-		expect(filterRow.className).toContain("bg-white/80");
-		expect(filterRow.className).not.toContain("border-y");
+		expect(filterRow.className).toMatch(/(?:^|\s)bg-white(?:\s|$)/);
+		expect(filterRow.className).not.toContain("backdrop-blur");
+		expect(filterRow.className).not.toContain("border-b");
 		const group = screen.getByTestId("my-work-group-started");
 		expect(filterRow.parentElement).toBe(group.parentElement);
-		expect(filterRow.parentElement?.className).toContain("rounded-lg");
-		expect(filterRow.parentElement?.className).toContain("border");
-		expect(filterRow.parentElement?.className).not.toContain("overflow-hidden");
+		const contentWrapper = filterRow.parentElement?.className ?? "";
+		expect(contentWrapper).not.toContain("rounded-lg");
+		expect(contentWrapper).not.toContain("shadow-md");
+		expect(contentWrapper).not.toMatch(/(?:^|\s)border(?:\s|$)/);
+		expect(filterRow.closest(".min-h-full")?.className ?? "").not.toContain(
+			"bg-neutral-100",
+		);
+		expect(group.className).toContain("bg-cat-butter-100");
+		expect(group.className).toContain("rounded-xl");
+		const groupHeader = group.firstElementChild as HTMLElement;
+		expect(groupHeader.className).not.toContain("border");
 		expect(
-			screen.getByTestId("my-work-group-started").firstElementChild?.className,
-		).toContain("border-neutral-200/70");
+			groupHeader.querySelector("svg")?.getAttribute("class") ?? "",
+		).toContain("text-cat-butter-700");
+		expect(groupHeader.lastElementChild?.className ?? "").toContain("bg-white");
+		for (const name of [/Active/, /All/]) {
+			expect(
+				within(scopeGroup).getByRole("button", { name }).className,
+			).toContain("rounded-full");
+		}
+		const searchInput = screen.getByLabelText("Search My Work");
+		expect(searchInput.className).toContain("rounded-full");
+		expect(searchInput.className).not.toContain("rounded-md");
 		expect(
 			within(screen.getByTestId("my-work-group-started")).getByRole("heading", {
 				name: "In progress",
@@ -359,7 +374,7 @@ describe("MyWorkPage", () => {
 		);
 		expect(
 			screen.getByTestId("my-work-filter-row").parentElement?.className,
-		).toContain("rounded-lg");
+		).not.toContain("rounded-lg");
 		const loadingStatus = screen.getByRole("status", {
 			name: "Loading your work",
 		});
@@ -421,7 +436,7 @@ describe("MyWorkPage", () => {
 		);
 		expect(
 			screen.getByTestId("my-work-filter-row").parentElement?.className,
-		).toContain("rounded-lg");
+		).not.toContain("rounded-lg");
 		expect(screen.getByRole("button", { name: /view all work/i })).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: /view all work/i }));
 		await waitFor(() =>

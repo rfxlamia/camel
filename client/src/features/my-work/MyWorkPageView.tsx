@@ -53,7 +53,7 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 	const { workspaces = [] } = useWorkspace();
 	const entry = useMyWorkNewTaskEntry(onListRefresh);
 	return (
-		<div className="min-h-full bg-neutral-100">
+		<div className="min-h-full">
 			<div className="mx-auto max-w-6xl px-4 pt-5 pb-8 md:px-6 md:pt-7">
 				<MyWorkHeader
 					loading={loading}
@@ -61,7 +61,7 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 					onNewTask={entry.openDialog}
 					newTaskDisabled={workspaces.length === 0}
 				/>
-				<div className="mt-4 rounded-lg border border-neutral-200 bg-white shadow-md">
+				<div className="mt-4 flex flex-col gap-4">
 					<MyWorkToolbar
 						scope={view.scope}
 						q={view.q}
@@ -167,7 +167,7 @@ function MyWorkContent({
 			{loaded.candidateSetIncomplete && (
 				<p
 					role="status"
-					className="border-neutral-200/70 border-b bg-neutral-50 px-4 py-2 text-neutral-600 text-xs md:px-5"
+					className="rounded-lg bg-neutral-100 px-4 py-2 text-neutral-600 text-xs"
 				>
 					Showing the first {loaded.total} active matches. Narrow filters or
 					search to find more.
