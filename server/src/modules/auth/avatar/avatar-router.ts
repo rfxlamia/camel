@@ -99,12 +99,15 @@ export function createAvatarRouter(store: AvatarStore = avatarStore): Router {
 			sendSvg(req, res, renderAvatarSvg(config));
 			return;
 		}
-		res.setHeader("Cache-Control", FALLBACK_CACHE);
 		const photo = allowedPhoto(avatar?.image ?? null);
 		if (photo) {
+			res.setHeader("Cache-Control", FALLBACK_CACHE);
 			res.redirect(302, photo);
 			return;
 		}
+		// Never cache "no avatar": the user may save one a moment later, and a
+		// cached 404 would keep their initials on screen.
+		res.setHeader("Cache-Control", "no-store");
 		res.status(404).json({ error: "Not found" });
 	});
 
