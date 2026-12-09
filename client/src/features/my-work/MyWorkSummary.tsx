@@ -98,7 +98,7 @@ export default function MyWorkSummary({ items }: { items: MyWorkItem[] }) {
 	return (
 		<section
 			aria-label="Summary"
-			className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-[1.35fr_1fr_1fr]"
+			className="grid grid-cols-1 gap-3 md:grid-cols-[1.35fr_1fr_1fr]"
 		>
 			<HeroCard
 				dueThisWeek={counts.dueThisWeek}

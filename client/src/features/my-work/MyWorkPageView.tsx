@@ -7,9 +7,10 @@ import MyWorkList from "./MyWorkList";
 import MyWorkNewTaskDialog from "./MyWorkNewTaskDialog";
 import { SessionErrorState } from "./MyWorkSessionError";
 import { EmptyResult, LoadingState, TransientErrorState } from "./MyWorkStates";
-import MyWorkSummary from "./MyWorkSummary";
+import MyWorkSummaryCollapse from "./MyWorkSummaryCollapse";
 import MyWorkToolbar from "./MyWorkToolbar";
 import type { MyWorkDetailSelection } from "./myWorkNavigation";
+import { staleAttributes, staleClass } from "./myWorkStale";
 import type { MyWorkViewState } from "./myWorkUtils";
 import { useDelayedLoading } from "./useDelayedLoading";
 import type { LoadError, LoadedPage } from "./useMyWorkData";
@@ -26,6 +27,10 @@ export interface MyWorkPageViewProps {
 	loaded: LoadedPage | null;
 	/** Full Active candidate set for the summary; null outside the Active scope. */
 	activeItems?: MyWorkItem[] | null;
+	/** `loaded` is the previous scope's data, shown while the new scope loads. */
+	stale?: boolean;
+	loadedScope?: MyWorkViewState["scope"] | null;
+	loadedQuery?: string | null;
 	loading: boolean;
 	loadError: LoadError | null;
 	workspaceOptions: MyWorkWorkspace[];
@@ -44,6 +49,9 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 		view,
 		loaded,
 		activeItems,
+		stale = false,
+		loadedScope,
+		loadedQuery,
 		loading,
 		loadError,
 		workspaceOptions,
@@ -65,7 +73,7 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 					onNewTask={entry.openDialog}
 					newTaskDisabled={workspaces.length === 0}
 				/>
-				{activeItems && <MyWorkSummary items={activeItems} />}
+				<MyWorkSummaryCollapse items={activeItems} />
 				<div className="mt-4 flex flex-col gap-4">
 					<MyWorkToolbar
 						scope={view.scope}
@@ -73,7 +81,9 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 						workspaceId={view.workspaceId}
 						source={view.source}
 						workspaces={workspaceOptions}
-						activeCount={view.scope === "active" ? loaded?.total : undefined}
+						activeCount={
+							view.scope === "active" && !stale ? loaded?.total : undefined
+						}
 						onScopeChange={(scope) => updateView({ scope })}
 						onQueryChange={(q) => updateView({ q })}
 						onWorkspaceChange={(workspaceId) => updateView({ workspaceId })}
@@ -85,8 +95,9 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 						loaded={loaded}
 						loading={loading}
 						loadError={loadError}
-						scope={view.scope}
-						query={view.q}
+						stale={stale}
+						scope={loadedScope ?? view.scope}
+						query={loadedQuery ?? view.q}
 						onRetry={onRetry}
 						onListRefresh={onListRefresh}
 						onShowAll={() => updateView({ scope: "all" })}
@@ -133,6 +144,8 @@ interface MyWorkContentProps {
 	loaded: LoadedPage | null;
 	loading: boolean;
 	loadError: LoadError | null;
+	stale: boolean;
+	/** Scope/query of the data being shown, which lags the view during a switch. */
 	scope: MyWorkViewState["scope"];
 	query: string;
 	onRetry: () => void;
@@ -146,6 +159,7 @@ function MyWorkContent({
 	loaded,
 	loading,
 	loadError,
+	stale,
 	scope,
 	query,
 	onRetry,
@@ -164,7 +178,14 @@ function MyWorkContent({
 		);
 	}
 	if (loaded?.items.length === 0) {
-		return <EmptyResult scope={scope} query={query} onShowAll={onShowAll} />;
+		return (
+			<EmptyResult
+				scope={scope}
+				query={query}
+				stale={stale}
+				onShowAll={onShowAll}
+			/>
+		);
 	}
 	if (!loaded) return null;
 	return (
@@ -172,7 +193,8 @@ function MyWorkContent({
 			{loaded.candidateSetIncomplete && (
 				<p
 					role="status"
-					className="rounded-lg bg-neutral-100 px-4 py-2 text-neutral-600 text-xs"
+					className={`rounded-lg bg-neutral-100 px-4 py-2 text-neutral-600 text-xs ${staleClass(stale)}`}
+					{...staleAttributes(stale)}
 				>
 					Showing the first {loaded.total} active matches. Narrow filters or
 					search to find more.
@@ -181,6 +203,7 @@ function MyWorkContent({
 			<MyWorkList
 				items={loaded.items}
 				scope={scope}
+				stale={stale}
 				page={loaded.page}
 				pageCount={loaded.pageCount}
 				hasPrevious={loaded.hasPrevious}

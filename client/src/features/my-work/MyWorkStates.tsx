@@ -3,6 +3,7 @@ import {
 	buttonPrimaryClass,
 	buttonSecondaryClass,
 } from "../../shared/atomClasses";
+import { staleAttributes, staleClass } from "./myWorkStale";
 import type { MyWorkViewState } from "./myWorkUtils";
 import type { LoadError } from "./useMyWorkData";
 
@@ -67,30 +68,43 @@ export function TransientErrorState({
 export function EmptyResult({
 	scope,
 	query,
+	stale = false,
 	onShowAll,
 }: {
 	scope: MyWorkViewState["scope"];
 	query: string;
+	/** Previous scope's empty state, kept visible (faded, inert) during a switch. */
+	stale?: boolean;
 	onShowAll: () => void;
 }) {
 	return query ? (
-		<SearchEmptyResult scope={scope} query={query} onShowAll={onShowAll} />
+		<SearchEmptyResult
+			scope={scope}
+			query={query}
+			stale={stale}
+			onShowAll={onShowAll}
+		/>
 	) : (
-		<ScopeEmptyResult scope={scope} onShowAll={onShowAll} />
+		<ScopeEmptyResult scope={scope} stale={stale} onShowAll={onShowAll} />
 	);
 }
 
 function SearchEmptyResult({
 	scope,
 	query,
+	stale,
 	onShowAll,
 }: {
 	scope: MyWorkViewState["scope"];
 	query: string;
+	stale: boolean;
 	onShowAll: () => void;
 }) {
 	return (
-		<div className="mx-auto flex max-w-xl flex-col items-center px-4 py-16 text-center">
+		<div
+			className={`mx-auto flex max-w-xl flex-col items-center px-4 py-16 text-center ${staleClass(stale)}`}
+			{...staleAttributes(stale)}
+		>
 			<ClipboardList size={22} className="text-neutral-400" aria-hidden />
 			<h2 className="mt-3 font-semibold text-neutral-900 text-base">
 				No work matches “{query}”
@@ -113,9 +127,11 @@ function SearchEmptyResult({
 
 function ScopeEmptyResult({
 	scope,
+	stale,
 	onShowAll,
 }: {
 	scope: MyWorkViewState["scope"];
+	stale: boolean;
 	onShowAll: () => void;
 }) {
 	return (
@@ -123,7 +139,8 @@ function ScopeEmptyResult({
 			data-testid={
 				scope === "active" ? "my-work-empty-active" : "my-work-empty-all"
 			}
-			className="mx-auto flex max-w-xl flex-col items-center px-4 py-16 text-center"
+			className={`mx-auto flex max-w-xl flex-col items-center px-4 py-16 text-center ${staleClass(stale)}`}
+			{...staleAttributes(stale)}
 		>
 			<ClipboardList size={22} className="text-neutral-400" aria-hidden />
 			<h2 className="mt-3 font-semibold text-neutral-900 text-base">

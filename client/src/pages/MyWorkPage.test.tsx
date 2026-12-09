@@ -848,4 +848,122 @@ describe("MyWorkPage", () => {
 	});
 });
 
+describe("MyWorkPage scope switch", () => {
+	function held() {
+		let resolve: (value: MyWorkListResponse) => void = () => {};
+		const promise = new Promise<MyWorkListResponse>((r) => {
+			resolve = r;
+		});
+		return { promise, resolve };
+	}
+
+	function renderPage() {
+		render(
+			<MemoryRouter initialEntries={["/my-work"]}>
+				<MyWorkPage />
+			</MemoryRouter>,
+		);
+	}
+
+	const collapse = () => screen.getByTestId("my-work-summary-collapse");
+
+	it("keeps the Active list, inert, until All data arrives", async () => {
+		const active = makeItem({ id: 1, key: "AT-1", title: "Active one" });
+		const done = makeItem({
+			id: 2,
+			key: "AT-2",
+			title: "Finished one",
+			statusCategory: "completed",
+		});
+		mockListActiveMyWorkCandidates.mockResolvedValue(response([active]));
+		const allRequest = held();
+		mockListMyWork.mockReturnValueOnce(allRequest.promise);
+		renderPage();
+
+		const row = await screen.findByTestId("my-work-row-7-tracker-AT-1");
+		expect(collapse().getAttribute("data-open")).toBe("true");
+		fireEvent.click(screen.getByRole("button", { name: /All/ }));
+
+		await waitFor(() =>
+			expect(collapse().getAttribute("data-open")).toBe("false"),
+		);
+		expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
+		expect(collapse().hasAttribute("inert")).toBe(true);
+		const staleGroup = screen.getByTestId("my-work-group-started");
+		expect(staleGroup.getAttribute("aria-hidden")).toBe("true");
+		expect(staleGroup.hasAttribute("inert")).toBe(true);
+		expect(staleGroup.className).toContain("opacity-50");
+		expect(screen.getByTestId("my-work-row-7-tracker-AT-1")).toBe(row);
+
+		await act(async () => {
+			allRequest.resolve(response([active, done]));
+		});
+		await screen.findByText("Finished one");
+		const freshGroup = screen.getByTestId("my-work-group-started");
+		expect(freshGroup.hasAttribute("inert")).toBe(false);
+		expect(freshGroup.getAttribute("aria-hidden")).toBeNull();
+		expect(screen.getByTestId("my-work-row-7-tracker-AT-1")).toBe(row);
+	});
+
+	it("keeps an empty Active state inert while All loads", async () => {
+		mockListActiveMyWorkCandidates.mockResolvedValue(response([]));
+		const allRequest = held();
+		mockListMyWork.mockReturnValueOnce(allRequest.promise);
+		renderPage();
+
+		await screen.findByTestId("my-work-empty-active");
+		fireEvent.click(screen.getByRole("button", { name: /All/ }));
+		await waitFor(() => {
+			const empty = screen.getByTestId("my-work-empty-active");
+			expect(empty.closest("[inert]")).not.toBeNull();
+		});
+		await act(async () => {
+			allRequest.resolve(response([]));
+		});
+		await waitFor(() =>
+			expect(
+				document.querySelector("[inert] [data-testid^='my-work-empty']"),
+			).toBeNull(),
+		);
+	});
+
+	it("replaces the stale list with the skeleton after the delay", async () => {
+		mockDelayedLoading.disableDelay = false;
+		mockListActiveMyWorkCandidates.mockResolvedValue(
+			response([makeItem({ id: 1, key: "AT-1" })]),
+		);
+		mockListMyWork.mockReturnValueOnce(held().promise);
+		renderPage();
+		await screen.findByTestId("my-work-row-7-tracker-AT-1");
+		fireEvent.click(screen.getByRole("button", { name: /All/ }));
+		expect(await screen.findByTestId("my-work-loading")).toBeTruthy();
+		expect(screen.queryByTestId("my-work-row-7-tracker-AT-1")).toBeNull();
+	});
+
+	it("drops the stale list when the All request fails", async () => {
+		mockListActiveMyWorkCandidates.mockResolvedValue(
+			response([makeItem({ id: 1, key: "AT-1" })]),
+		);
+		mockListMyWork.mockRejectedValueOnce(new Error("Network down"));
+		renderPage();
+		await screen.findByTestId("my-work-row-7-tracker-AT-1");
+		fireEvent.click(screen.getByRole("button", { name: /All/ }));
+		await screen.findByText("Network down");
+		expect(screen.queryByTestId("my-work-row-7-tracker-AT-1")).toBeNull();
+	});
+
+	it("opens the summary once Active items arrive", async () => {
+		const activeRequest = held();
+		mockListActiveMyWorkCandidates.mockReturnValueOnce(activeRequest.promise);
+		renderPage();
+		expect(collapse().getAttribute("data-open")).toBe("false");
+		await act(async () => {
+			activeRequest.resolve(response([makeItem({ id: 1, key: "AT-1" })]));
+		});
+		await waitFor(() =>
+			expect(collapse().getAttribute("data-open")).toBe("true"),
+		);
+	});
+});
+
 export { MockApiError };

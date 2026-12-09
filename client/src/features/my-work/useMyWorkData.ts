@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { MyWorkItem, MyWorkWorkspace } from "../../shared/myWorkTypes";
+import type {
+	MyWorkItem,
+	MyWorkScope,
+	MyWorkWorkspace,
+} from "../../shared/myWorkTypes";
 import {
 	type AllPageCache,
 	activeLoadedPage,
@@ -7,6 +11,7 @@ import {
 	mergeWorkspaceOptions,
 	myWorkLoadIdentity,
 	myWorkRequestKey,
+	myWorkSearchQuery,
 } from "./myWorkDataLoader";
 import { isSessionError } from "./myWorkSessionPredicate";
 import type { MyWorkViewState } from "./myWorkUtils";
@@ -52,6 +57,11 @@ type DataSnapshot = {
 	workspaceOptions: MyWorkWorkspace[];
 	/** Latest Active candidate set, keyed by the request that produced it. */
 	activeSet: { key: string; items: MyWorkItem[] } | null;
+	/** Scope and query that produced `loaded` (not the current view's). */
+	loadedScope: MyWorkScope | null;
+	loadedQuery: string | null;
+	/** `loaded` belongs to the previous scope and is shown until the new one lands. */
+	stale: boolean;
 };
 
 type ActiveCandidates = {
@@ -73,6 +83,9 @@ export function useMyWorkData(view: MyWorkViewState) {
 		loadError: null,
 		workspaceOptions: [],
 		activeSet: null,
+		loadedScope: null,
+		loadedQuery: null,
+		stale: false,
 	});
 	const [detailRefreshToken, setDetailRefreshToken] = useState(0);
 	const loadSeqRef = useRef(0);
@@ -106,10 +119,22 @@ export function useMyWorkData(view: MyWorkViewState) {
 			const seq = ++loadSeqRef.current;
 			const isCurrent = () => seq === loadSeqRef.current;
 			const retainLoaded = displayedIdentityRef.current === identity;
-			patchData({
-				loading: true,
-				loadError: null,
-				...(retainLoaded ? {} : { loaded: null }),
+			setData((previous) => {
+				// A scope switch keeps the previous list on screen (marked stale)
+				// instead of blanking it; other identity changes clear it as before.
+				const stale =
+					previous.loaded !== null &&
+					previous.loadedScope !== null &&
+					previous.loadedScope !== requestView.scope;
+				return {
+					...previous,
+					loading: true,
+					loadError: null,
+					stale,
+					...(retainLoaded || stale
+						? {}
+						: { loaded: null, loadedScope: null, loadedQuery: null }),
+				};
 			});
 			try {
 				const prepared = await loadMyWorkRequest({
@@ -134,6 +159,9 @@ export function useMyWorkData(view: MyWorkViewState) {
 				setData((previous) => ({
 					...previous,
 					loaded: prepared.loaded,
+					loadedScope: requestView.scope,
+					loadedQuery: myWorkSearchQuery(requestView),
+					stale: false,
 					...(prepared.activeCandidates
 						? {
 								activeSet: {
@@ -152,7 +180,13 @@ export function useMyWorkData(view: MyWorkViewState) {
 				}
 			} catch (error) {
 				if (!isCurrent()) return;
-				patchData({ loaded: null, loadError: classifyLoadError(error) });
+				patchData({
+					loaded: null,
+					loadedScope: null,
+					loadedQuery: null,
+					stale: false,
+					loadError: classifyLoadError(error),
+				});
 			} finally {
 				if (isCurrent()) patchData({ loading: false });
 			}
@@ -196,6 +230,9 @@ export function useMyWorkData(view: MyWorkViewState) {
 				view,
 				candidates.candidateSetIncomplete,
 			),
+			loadedScope: "active",
+			loadedQuery: myWorkSearchQuery(view),
+			stale: false,
 		}));
 	}, [view, requestKey]);
 
@@ -210,6 +247,9 @@ export function useMyWorkData(view: MyWorkViewState) {
 					{ ...view, page },
 					candidates.candidateSetIncomplete,
 				),
+				loadedScope: "active",
+				loadedQuery: myWorkSearchQuery(view),
+				stale: false,
 			}));
 		},
 		[requestKey, view],
@@ -227,6 +267,10 @@ export function useMyWorkData(view: MyWorkViewState) {
 	return {
 		loaded: data.loaded,
 		activeItems,
+		// Only meaningful while the next scope is still loading.
+		stale: data.stale && data.loading,
+		loadedScope: data.loadedScope,
+		loadedQuery: data.loadedQuery,
 		loading: data.loading,
 		loadError: data.loadError,
 		workspaceOptions: data.workspaceOptions,

@@ -9,11 +9,14 @@ import {
 import MyWorkRow from "./MyWorkRow";
 import { MY_WORK_GROUP_STYLE } from "./myWorkGroupStyle";
 import { projectMyWorkListItems } from "./myWorkMutationReconciliation";
+import { staleAttributes, staleClass } from "./myWorkStale";
 import { deriveMyWorkGroups, type MyWorkStatusGroup } from "./myWorkStatus";
 
 export interface MyWorkListProps {
 	items: MyWorkItem[];
 	scope?: MyWorkScope;
+	/** Previous scope's list shown while the next scope loads: faded and inert. */
+	stale?: boolean;
 	page: number;
 	pageCount?: number;
 	hasPrevious?: boolean;
@@ -42,11 +45,13 @@ const GROUP_LABELS: Record<MyWorkStatusGroup, string> = {
 function GroupSection({
 	group,
 	items,
+	stale,
 	onSelect,
 	onRefresh,
 }: {
 	group: MyWorkStatusGroup;
 	items: MyWorkItem[];
+	stale: boolean;
 	onSelect?: (item: MyWorkItem) => void;
 	onRefresh?: () => void | Promise<void>;
 }) {
@@ -56,7 +61,8 @@ function GroupSection({
 		<section
 			data-testid={`my-work-group-${group}`}
 			aria-labelledby={`my-work-group-label-${group}`}
-			className={`rounded-xl p-2 ${style.tray}`}
+			className={`rounded-xl p-2 ${style.tray} ${staleClass(stale)}`}
+			{...staleAttributes(stale)}
 		>
 			<div className="flex items-center gap-2 px-2.5 pt-1.5 pb-2.5">
 				<GroupIcon
@@ -90,19 +96,23 @@ function GroupSection({
 }
 
 function PaginationControls({
+	stale,
 	page,
 	pageCount,
 	hasPrevious,
 	hasNext,
 	onPageChange,
 }: Pick<Required<MyWorkListProps>, "page" | "pageCount" | "onPageChange"> &
-	Partial<Pick<MyWorkListProps, "hasPrevious" | "hasNext">>) {
+	Partial<Pick<MyWorkListProps, "hasPrevious" | "hasNext">> & {
+		stale: boolean;
+	}) {
 	const previous = hasPrevious ?? page > 1;
 	const next = hasNext ?? page < pageCount;
 	return (
 		<nav
-			className="flex items-center justify-between gap-3 px-1 py-1"
+			className={`flex items-center justify-between gap-3 px-1 py-1 ${staleClass(stale)}`}
 			aria-label="My Work pages"
+			{...staleAttributes(stale)}
 		>
 			<button
 				type="button"
@@ -136,6 +146,7 @@ function PaginationControls({
 export default function MyWorkList({
 	items,
 	scope = "all",
+	stale = false,
 	page,
 	pageCount = 1,
 	hasPrevious = page > 1,
@@ -162,12 +173,14 @@ export default function MyWorkList({
 					key={group}
 					group={group}
 					items={groups[group]}
+					stale={stale}
 					onSelect={onSelect}
 					onRefresh={onRefresh}
 				/>
 			))}
 			{showPagination && (
 				<PaginationControls
+					stale={stale}
 					page={page}
 					pageCount={pageCount}
 					hasPrevious={hasPrevious}
