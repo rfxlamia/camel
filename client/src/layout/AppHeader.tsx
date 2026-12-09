@@ -82,9 +82,9 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 				{activeItem && PageIcon && (
 					<span
 						data-testid="page-icon-tile"
-						className={`grid size-11 shrink-0 place-items-center rounded-md ${activeItem.tint ?? NEUTRAL_TINT}`}
+						className={`grid size-12 shrink-0 place-items-center rounded-md md:size-13 ${activeItem.tint ?? NEUTRAL_TINT}`}
 					>
-						<PageIcon size={22} aria-hidden />
+						<PageIcon size={24} className="md:size-[26px]" aria-hidden />
 					</span>
 				)}
 				{activeItem && !claimed && (
