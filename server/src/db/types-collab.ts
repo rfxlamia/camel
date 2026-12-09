@@ -22,8 +22,19 @@ export interface CardChecklistItems {
 	workspace_id: number;
 }
 
+export interface TrackerMilestones {
+	created_at: Generated<Timestamp>;
+	created_by: number | null;
+	date: Timestamp;
+	id: Generated<number>;
+	name: string;
+	project_id: number;
+	workspace_id: number;
+}
+
 /** Collab tables, merged into `DB` (keeps types.ts under its line budget). */
 export interface CollabTables {
 	card_checklist_items: CardChecklistItems;
 	card_comments: CardComments;
+	tracker_milestones: TrackerMilestones;
 }

@@ -1,0 +1,189 @@
+// #237: project milestones (named dates shown on the tracker timeline).
+import { Router } from "express";
+import { sql } from "kysely";
+import { type DBExecutor, db } from "../../db/kysely.js";
+import { recordActivity } from "../../lib/helpers.js";
+import { requireWorkspaceMember } from "../../middleware/workspace.js";
+import { publishEvent } from "../../realtime.js";
+import { parseWith, sendValidationError } from "../../validators/http.js";
+import {
+	milestoneBody,
+	milestoneIdParam,
+} from "./tracker-milestone-schemas.js";
+import { formatTimestamp } from "./tracker-phase-serialize.js";
+import { projectIdParam } from "./tracker-schemas.js";
+
+export const trackerMilestonesRouter = Router({ mergeParams: true });
+
+// Read the DATE as text so the API never shifts it with the server's zone.
+const MILESTONE_SELECT = [
+	"id",
+	"project_id",
+	"name",
+	sql<string>`to_char(date, 'YYYY-MM-DD')`.as("date"),
+	"created_at",
+] as const;
+
+type MilestoneRow = {
+	id: number;
+	project_id: number;
+	name: string;
+	date: string;
+	created_at: Date | string;
+};
+
+function serializeMilestone(row: MilestoneRow) {
+	return {
+		id: row.id,
+		projectId: row.project_id,
+		name: row.name,
+		date: row.date,
+		createdAt: formatTimestamp(row.created_at),
+	};
+}
+
+async function liveProject(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	id: number,
+) {
+	return dbExec
+		.selectFrom("tracker_projects")
+		.select("id")
+		.where("id", "=", id)
+		.where("workspace_id", "=", workspaceId)
+		.where("deleted_at", "is", null)
+		.executeTakeFirst();
+}
+
+const milestonesPath = "/tracker/projects/:projectId/milestones";
+
+trackerMilestonesRouter.get(
+	milestonesPath,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const { workspaceId } = req.workspace!;
+		const parsedProjectId = parseWith(projectIdParam, req.params.projectId);
+		if (!parsedProjectId.ok) {
+			return sendValidationError(res, parsedProjectId.body);
+		}
+		const projectId = parsedProjectId.data;
+		if (!(await liveProject(db, workspaceId, projectId))) {
+			return res.status(404).json({ error: "project not found" });
+		}
+		const rows = await db
+			.selectFrom("tracker_milestones")
+			.select(MILESTONE_SELECT)
+			.where("project_id", "=", projectId)
+			.where("workspace_id", "=", workspaceId)
+			.orderBy("tracker_milestones.date")
+			.orderBy("id")
+			.execute();
+		res.json({ milestones: rows.map(serializeMilestone) });
+	},
+);
+
+trackerMilestonesRouter.post(
+	milestonesPath,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const { workspaceId } = req.workspace!;
+		const actor = req.user!;
+		const parsedProjectId = parseWith(projectIdParam, req.params.projectId);
+		if (!parsedProjectId.ok) {
+			return sendValidationError(res, parsedProjectId.body);
+		}
+		const projectId = parsedProjectId.data;
+		const parsedBody = parseWith(milestoneBody, req.body, {
+			fieldErrors: true,
+		});
+		if (!parsedBody.ok) return sendValidationError(res, parsedBody.body);
+		const { name, date } = parsedBody.data;
+
+		const created = await db.transaction().execute(async (trx) => {
+			if (!(await liveProject(trx, workspaceId, projectId))) {
+				return { kind: "not_found" as const };
+			}
+			const row = await trx
+				.insertInto("tracker_milestones")
+				.values({
+					workspace_id: workspaceId,
+					project_id: projectId,
+					name,
+					date,
+					created_by: actor.id,
+				})
+				.returning(MILESTONE_SELECT)
+				.executeTakeFirstOrThrow();
+			await recordActivity(
+				trx,
+				actor,
+				workspaceId,
+				"tracker_milestone_created",
+				{ payload: { milestoneId: row.id, projectId, name, date } },
+			);
+			return { kind: "ok" as const, row };
+		});
+
+		if (created.kind === "not_found") {
+			return res.status(404).json({ error: "project not found" });
+		}
+		await publishEvent(workspaceId, {
+			type: "tracker.project.updated",
+			actor,
+		});
+		res.status(201).json(serializeMilestone(created.row));
+	},
+);
+
+trackerMilestonesRouter.delete(
+	"/tracker/milestones/:milestoneId",
+	requireWorkspaceMember,
+	async (req, res) => {
+		const { workspaceId } = req.workspace!;
+		const actor = req.user!;
+		const parsedId = parseWith(milestoneIdParam, req.params.milestoneId);
+		if (!parsedId.ok) return sendValidationError(res, parsedId.body);
+		const milestoneId = parsedId.data;
+
+		const removed = await db.transaction().execute(async (trx) => {
+			const row = await trx
+				.selectFrom("tracker_milestones as m")
+				.innerJoin("tracker_projects as p", "p.id", "m.project_id")
+				.select(["m.id", "m.project_id", "m.name"])
+				.where("m.id", "=", milestoneId)
+				.where("m.workspace_id", "=", workspaceId)
+				.where("p.workspace_id", "=", workspaceId)
+				.where("p.deleted_at", "is", null)
+				.executeTakeFirst();
+			if (!row) return { kind: "not_found" as const };
+			await trx
+				.deleteFrom("tracker_milestones")
+				.where("id", "=", row.id)
+				.execute();
+			await recordActivity(
+				trx,
+				actor,
+				workspaceId,
+				"tracker_milestone_deleted",
+				{
+					payload: {
+						milestoneId: row.id,
+						projectId: row.project_id,
+						name: row.name,
+					},
+				},
+			);
+			return { kind: "ok" as const };
+		});
+
+		if (removed.kind === "not_found") {
+			return res.status(404).json({ error: "milestone not found" });
+		}
+		await publishEvent(workspaceId, {
+			type: "tracker.project.updated",
+			actor,
+		});
+		res.status(204).end();
+	},
+);

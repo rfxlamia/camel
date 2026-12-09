@@ -1011,3 +1011,16 @@ CREATE TABLE IF NOT EXISTS card_checklist_items (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_card_checklist_items_card_position ON card_checklist_items (card_id, position, id);
+
+-- #237: project milestones shown on the tracker timeline.
+CREATE TABLE IF NOT EXISTS tracker_milestones (
+  id           SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  project_id   INTEGER NOT NULL REFERENCES tracker_projects(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 200),
+  date         DATE NOT NULL,
+  created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_tracker_milestones_project_date
+  ON tracker_milestones (project_id, date, id);
