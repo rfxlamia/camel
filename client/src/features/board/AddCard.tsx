@@ -22,11 +22,10 @@ import {
 	taskMetadataReducer,
 } from "../../shared/taskMetadataDraft";
 import type { Column } from "../../types";
-import {
-	AddCardDescriptionPopover,
-	type AddCardDetailCloseReason,
-} from "./AddCardDescriptionPopover";
+import { AddCardDescriptionPopover } from "./AddCardDescriptionPopover";
+import type { AddCardDetailCloseReason } from "./AddCardDetailPopoverShell";
 import { AddCardForm } from "./AddCardForm";
+import { focusTitle } from "./addCardFocus";
 import { useAddCardDetails } from "./useAddCardDetails";
 import { useAddCardImageStaging } from "./useAddCardImageStaging";
 import { useAddCardSubmit } from "./useAddCardSubmit";
@@ -39,12 +38,6 @@ interface Props {
 		triggerSlot: HTMLDivElement | null;
 		menuRef: RefObject<HTMLButtonElement>;
 	};
-}
-
-function focusTitle(shell: HTMLDivElement | null, reveal: boolean) {
-	const title = shell?.querySelector("textarea");
-	if (reveal) title?.scrollIntoView?.({ block: "nearest", inline: "center" });
-	title?.focus({ preventScroll: reveal });
 }
 
 export default function AddCard({
