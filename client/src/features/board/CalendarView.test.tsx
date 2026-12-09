@@ -106,13 +106,26 @@ describe("CalendarView display", () => {
 		expect(aug15.textContent).toMatch(/Deploy fix/);
 	});
 
-	it("moves a focused calendar card with Space, Right and Space", async () => {
+	it.each([
+		["2026-08-28", "ArrowRight", "2026-08-29"],
+		["2026-08-28", "ArrowDown", "2026-09-04"],
+		["2026-09-04", "ArrowDown", null],
+		[null, "ArrowUp", "2026-09-04"],
+	] as const)("moves from %s with one %s press to %s", async (dueDate, arrow, targetDate) => {
 		vi.setSystemTime(new Date("2026-08-03"));
 		const saveCard = vi.fn().mockResolvedValue("saved");
+		const chipId = dueDate === null ? "tray-card-42" : "calendar-card-42";
 		const rects: Record<string, DOMRect> = {
-			"calendar-card-42": new DOMRect(2, 20, 20, 18),
-			"date-2026-08-15": new DOMRect(0, 0, 25, 96),
-			"date-2026-08-16": new DOMRect(25, 0, 25, 96),
+			[chipId]:
+				dueDate === null
+					? new DOMRect(582, 216, 440, 18)
+					: new DOMRect(736, dueDate === "2026-08-28" ? 20 : 116, 132, 18),
+			"date-2026-08-28": new DOMRect(730, 0, 146, 96),
+			"date-2026-08-29": new DOMRect(876, 0, 146, 96),
+			"date-2026-09-03": new DOMRect(584, 96, 146, 96),
+			"date-2026-09-04": new DOMRect(730, 96, 146, 96),
+			"date-2026-09-05": new DOMRect(876, 96, 146, 96),
+			"unscheduled-tray": new DOMRect(0, 192, 1022, 80),
 		};
 		const rect = vi
 			.spyOn(HTMLElement.prototype, "getBoundingClientRect")
@@ -120,18 +133,18 @@ describe("CalendarView display", () => {
 				return rects[this.id] ?? new DOMRect();
 			});
 		try {
-			renderCalendar(cols, saveCard);
+			renderCalendar([todoColumn([makeCard({ id: 42, dueDate })])], saveCard);
 			const chip = screen.getByRole("button", { name: "Deploy fix" });
 			chip.focus();
 			fireEvent.keyDown(chip, { code: "Space", key: " " });
 			await act(async () => {
 				await new Promise((resolve) => setTimeout(resolve, 0));
 			});
-			fireEvent.keyDown(chip, { code: "ArrowRight", key: "ArrowRight" });
+			fireEvent.keyDown(chip, { code: arrow, key: arrow });
 			fireEvent.keyDown(chip, { code: "Space", key: " " });
 			await waitFor(() =>
 				expect(saveCard).toHaveBeenCalledWith(42, {
-					dueDate: "2026-08-16",
+					dueDate: targetDate,
 					version: 3,
 				}),
 			);

@@ -15,6 +15,12 @@ import type { SaveCardResult } from "./BoardContext";
 import { cardKeyboardDragCodes } from "./boardPageUtils";
 import { CalendarDateCell } from "./CalendarDateCell";
 import CalendarDayModal from "./CalendarDayModal";
+import {
+	calendarCollision,
+	calendarKeyboardCoordinates,
+	isTrayDropId,
+	parseDateDropId,
+} from "./calendarDropTargets";
 import { buildMonthGrid } from "./calendarGrid";
 import UnscheduledTray from "./UnscheduledTray";
 
@@ -35,16 +41,6 @@ function parseCardDragId(
 		return Number.isFinite(cardId) ? { cardId, source: "tray" } : null;
 	}
 	return null;
-}
-
-function parseDateDropId(id: string | number): string | null {
-	const str = String(id);
-	if (!str.startsWith("date-")) return null;
-	return str.slice("date-".length);
-}
-
-function isTrayDropId(id: string | number): boolean {
-	return String(id) === "unscheduled-tray";
 }
 
 export default function CalendarView({
@@ -68,7 +64,10 @@ export default function CalendarView({
 
 	const sensors = useSensors(
 		useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-		useSensor(KeyboardSensor, { keyboardCodes: cardKeyboardDragCodes }),
+		useSensor(KeyboardSensor, {
+			keyboardCodes: cardKeyboardDragCodes,
+			coordinateGetter: calendarKeyboardCoordinates,
+		}),
 	);
 
 	const cardsByDate = useMemo(() => {
@@ -204,7 +203,11 @@ export default function CalendarView({
 				))}
 			</div>
 
-			<DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+			<DndContext
+				sensors={sensors}
+				collisionDetection={calendarCollision}
+				onDragEnd={handleDragEnd}
+			>
 				<div className="grid grid-cols-7">
 					{grid.map((cell) => {
 						const cards = cardsByDate.get(cell.iso) ?? [];
