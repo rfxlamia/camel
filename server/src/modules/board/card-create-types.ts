@@ -47,6 +47,8 @@ export type CreateInput = {
 	actor: AuthUser;
 	title: string;
 	description: string;
+	/** Trimmed checklist item titles, in display order. */
+	checklist: string[];
 };
 
 export type WrittenAttachment = {
@@ -63,5 +65,9 @@ export type CreatedAttachmentRow = {
 };
 
 export type PreparedRequest =
-	| { kind: "bad_request"; error: string }
+	| {
+			kind: "bad_request";
+			error: string;
+			fieldErrors?: Record<string, string>;
+	  }
 	| { kind: "ready"; input: CreateInput; attachments: PreparedAttachment[] };
