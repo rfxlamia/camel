@@ -10,8 +10,10 @@ import type { MentionCandidate } from "./mentionQuery";
 /**
  * Card comments, oldest first. Fetched on open and after every board refresh
  * (a teammate's comment arrives as `comment.created`, which refreshes the
- * board), so new comments show up live. If the list can't load, the
- * section says so and hides the composer until a later fetch succeeds.
+ * board), so new comments show up live. If the first load fails, the
+ * section says so and hides the composer until a later fetch succeeds; a
+ * failed refresh after that keeps the list and the composer (and its draft)
+ * and only shows the error.
  */
 export function CommentsSection({
 	cardId,
@@ -119,10 +121,10 @@ export function CommentsSection({
 			{!loadFailed && comments === null && (
 				<p className="mt-3 text-sm text-neutral-500">Loading comments...</p>
 			)}
-			{!loadFailed && comments !== null && comments.length === 0 && (
+			{comments !== null && comments.length === 0 && (
 				<p className="mt-3 text-sm text-neutral-500">No comments yet.</p>
 			)}
-			{!loadFailed && comments !== null && comments.length > 0 && (
+			{comments !== null && comments.length > 0 && (
 				<ol className="mt-3 space-y-3">
 					{comments.map((c) => (
 						<li key={c.id} className="text-sm">
@@ -162,7 +164,9 @@ export function CommentsSection({
 					))}
 				</ol>
 			)}
-			{!loadFailed && <CommentComposer onSubmit={post} members={members} />}
+			{comments !== null && (
+				<CommentComposer onSubmit={post} members={members} />
+			)}
 			{notice && (
 				<p role="status" className="mt-1 text-neutral-600 text-sm">
 					{notice}

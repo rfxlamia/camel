@@ -116,6 +116,22 @@ checklistRouter.patch(
 			const before = await findChecklistItem(trx, workspaceId, cardId, itemId);
 			if (!before) return null;
 			const updated = await updateChecklistItem(trx, itemId, parsed.data);
+			if (updated.title !== before.title) {
+				await recordActivity(
+					trx,
+					actor,
+					workspaceId,
+					"checklist_item_renamed",
+					{
+						cardId,
+						payload: {
+							itemId,
+							title: updated.title,
+							previousTitle: before.title,
+						},
+					},
+				);
+			}
 			if (updated.done !== before.done) {
 				await recordActivity(
 					trx,

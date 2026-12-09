@@ -188,6 +188,7 @@ export async function recordActivity(
 		| "tracker_vocabulary_created"
 		| "comment_added"
 		| "checklist_item_added"
+		| "checklist_item_renamed"
 		| "checklist_item_checked"
 		| "checklist_item_unchecked"
 		| "checklist_item_removed"

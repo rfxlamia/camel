@@ -13,12 +13,15 @@ export function CommentImagePicker({
 	images,
 	error,
 	disabled,
+	locked = false,
 	onAdd,
 	onRemove,
 }: {
 	images: PendingImage[];
 	error: string | null;
 	disabled: boolean;
+	/** True while the comment is sending: the chips can't be removed. */
+	locked?: boolean;
 	onAdd: (files: File[]) => void;
 	onRemove: (key: string) => void;
 }) {
@@ -55,8 +58,9 @@ export function CommentImagePicker({
 					<button
 						type="button"
 						aria-label={`Remove ${img.name}`}
+						disabled={locked}
 						onClick={() => onRemove(img.key)}
-						className="rounded-full p-0.5 hover:bg-neutral-200"
+						className="rounded-full p-0.5 hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-50"
 					>
 						<X size={12} aria-hidden />
 					</button>

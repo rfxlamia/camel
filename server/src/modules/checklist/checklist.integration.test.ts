@@ -126,7 +126,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card checklist API", () => {
 		expect(after.body.items.map((i: { id: number }) => i.id)).toEqual([b.id]);
 	});
 
-	it("records one event per add, check, uncheck and remove, none for a rename", async () => {
+	it("records one event per add, rename, check, uncheck and remove", async () => {
 		const cardId = await insertCard(fx.workspaceId, fx.columnId);
 		const item = await addItem(cardId, "Task");
 		await request(app)
@@ -143,6 +143,14 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card checklist API", () => {
 			{
 				event_type: "checklist_item_added",
 				payload: { itemId: item.id, title: "Task" },
+			},
+			{
+				event_type: "checklist_item_renamed",
+				payload: { itemId: item.id, title: "Renamed", previousTitle: "Task" },
+			},
+			{
+				event_type: "checklist_item_renamed",
+				payload: { itemId: item.id, title: "Final", previousTitle: "Renamed" },
 			},
 			{
 				event_type: "checklist_item_checked",

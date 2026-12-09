@@ -25,6 +25,7 @@ export function ChecklistAddForm({
 				aria-label="Add an item"
 				placeholder="Add an item"
 				value={text}
+				readOnly={busy}
 				maxLength={500}
 				onChange={(e) => setText(e.target.value)}
 				onKeyDown={(e) => {

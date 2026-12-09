@@ -106,6 +106,26 @@ describe("ChecklistSection", () => {
 		expect(listChecklistItems).toHaveBeenCalledTimes(1);
 	});
 
+	it("locks the field while an item is being added", async () => {
+		listChecklistItems.mockResolvedValue({ items: [] });
+		let finish: (i: ChecklistItem) => void = () => {};
+		addChecklistItem.mockReturnValue(
+			new Promise<ChecklistItem>((resolve) => {
+				finish = resolve;
+			}),
+		);
+		render(<ChecklistSection cardId={5} refreshTick={0} />);
+		await waitFor(() => expect(listChecklistItems).toHaveBeenCalled());
+		const input = screen.getByLabelText("Add an item") as HTMLInputElement;
+		fireEvent.change(input, { target: { value: "Slow step" } });
+		fireEvent.keyDown(input, { key: "Enter" });
+		await waitFor(() => expect(input.readOnly).toBe(true));
+		finish(item({ id: 4, title: "Slow step" }));
+		await screen.findByRole("checkbox", { name: "Slow step" });
+		expect(input.readOnly).toBe(false);
+		expect(input.value).toBe("");
+	});
+
 	it("removes an item", async () => {
 		listChecklistItems.mockResolvedValue(two());
 		removeChecklistItem.mockResolvedValue(undefined);

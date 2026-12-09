@@ -122,6 +122,39 @@ describe("CommentComposer images", () => {
 		expect(onSubmit.mock.calls[0][1][0].original.name).toBe("b.png");
 	});
 
+	it("keeps the image chips while the comment is sending", async () => {
+		prepareImageAttachment.mockImplementation(async (file: File) => ({
+			kind: "valid",
+			file,
+			original: file,
+			thumbnail: file,
+			prepared: { thumbnail: file, original: file },
+		}));
+		let finish: () => void = () => {};
+		const onSubmit = vi.fn(
+			() =>
+				new Promise<void>((resolve) => {
+					finish = resolve;
+				}),
+		);
+		render(<CommentComposer onSubmit={onSubmit} />);
+		fireEvent.change(screen.getByLabelText("Attach image"), {
+			target: { files: [png("a.png")] },
+		});
+		const remove = (await screen.findByRole("button", {
+			name: "Remove a.png",
+		})) as HTMLButtonElement;
+		fireEvent.change(screen.getByLabelText("Write a comment"), {
+			target: { value: "with a picture" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+		await waitFor(() => expect(remove.disabled).toBe(true));
+		finish();
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: "Remove a.png" })).toBe(null),
+		);
+	});
+
 	it("shows why a file can't be attached", async () => {
 		prepareImageAttachment.mockImplementation(async (file: File) => ({
 			kind: "invalid",

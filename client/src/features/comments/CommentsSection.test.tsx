@@ -158,6 +158,44 @@ describe("CommentsSection", () => {
 		expect(screen.getByLabelText("Write a comment")).toBeTruthy();
 	});
 
+	it("keeps the list and the draft when a later refresh fails", async () => {
+		listCardComments.mockResolvedValueOnce({
+			comments: [comment({ id: 3, body: "earlier" })],
+		});
+		const { rerender } = render(<CommentsSection cardId={5} refreshTick={0} />);
+		await screen.findByText("earlier");
+		const box = screen.getByLabelText("Write a comment") as HTMLTextAreaElement;
+		fireEvent.change(box, { target: { value: "half written" } });
+		listCardComments.mockRejectedValueOnce(new Error("boom"));
+		rerender(<CommentsSection cardId={5} refreshTick={1} />);
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"Couldn't load comments.",
+		);
+		expect(screen.getByText("earlier")).toBeTruthy();
+		expect(screen.getByLabelText("Write a comment")).toBe(box);
+		expect(box.value).toBe("half written");
+	});
+
+	it("locks the box while a comment is sending", async () => {
+		listCardComments.mockResolvedValue({ comments: [] });
+		let finish: (c: CardComment) => void = () => {};
+		createCardComment.mockReturnValue(
+			new Promise<CardComment>((resolve) => {
+				finish = resolve;
+			}),
+		);
+		render(<CommentsSection cardId={5} refreshTick={0} />);
+		await screen.findByText("No comments yet.");
+		const box = screen.getByLabelText("Write a comment") as HTMLTextAreaElement;
+		fireEvent.change(box, { target: { value: "on its way" } });
+		fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+		await waitFor(() => expect(box.readOnly).toBe(true));
+		finish(comment({ id: 8, body: "on its way" }));
+		await screen.findByText("on its way");
+		expect(box.readOnly).toBe(false);
+		expect(box.value).toBe("");
+	});
+
 	it("offers the workspace's members in the mention picker", async () => {
 		listCardComments.mockResolvedValue({ comments: [] });
 		getWorkspaceMembers.mockResolvedValue({

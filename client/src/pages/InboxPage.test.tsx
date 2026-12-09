@@ -22,12 +22,19 @@ const {
 	listCardComments,
 	createCardComment,
 	getWorkspaceMembers,
+	boardState,
 } = vi.hoisted(() => ({
 	mockUseNotificationsContext: vi.fn(),
 	mockNavigate: vi.fn(),
 	listCardComments: vi.fn(),
 	createCardComment: vi.fn(),
 	getWorkspaceMembers: vi.fn(),
+	boardState: { refreshTick: 0 },
+}));
+
+vi.mock("../features/board", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../features/board")>()),
+	useBoard: () => boardState,
 }));
 
 vi.mock("../api", () => ({
@@ -82,6 +89,7 @@ const baseCtx = {
 };
 
 beforeEach(() => {
+	boardState.refreshTick = 0;
 	mockNavigate.mockReset();
 	listCardComments.mockReset();
 	listCardComments.mockResolvedValue({ comments: [] });
@@ -651,13 +659,16 @@ describe("InboxPage comment thread (#237)", () => {
 		createdAt: "2026-06-29T10:00:00Z",
 	});
 
+	let rerenderPage = () => {};
+
 	function open(notifications: AppNotification[], title: string) {
 		mockUseNotificationsContext.mockReturnValue({
 			...baseCtx,
 			notifications,
 			unreadCount: 0,
 		});
-		render(<InboxPage />);
+		const view = render(<InboxPage />);
+		rerenderPage = () => view.rerender(<InboxPage />);
 		fireEvent.click(
 			within(screen.getByRole("tabpanel")).getByRole("button", {
 				name: title,
@@ -719,6 +730,30 @@ describe("InboxPage comment thread (#237)", () => {
 			}),
 		);
 		await within(screen.getByTestId("inbox-detail")).findByText("second");
+	});
+
+	it("refetches the open thread when the workspace sees new activity", async () => {
+		listCardComments
+			.mockResolvedValueOnce({ comments: [threadComment(1, "first")] })
+			.mockResolvedValueOnce({
+				comments: [threadComment(1, "first"), threadComment(2, "a reply")],
+			});
+		const n = makeNotification({
+			id: 1,
+			type: "mentioned",
+			title: "Sinta mentioned you on 'Fix bug'",
+			readAt: "2026-06-29T11:00:00Z",
+		});
+		const detail = open([n], n.title);
+		await within(detail).findByText("first");
+		boardState.refreshTick = 1;
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [{ ...n }],
+		});
+		rerenderPage();
+		await within(screen.getByTestId("inbox-detail")).findByText("a reply");
+		expect(listCardComments).toHaveBeenCalledTimes(2);
 	});
 
 	it("shows no thread for other notification types", () => {

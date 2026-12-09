@@ -150,6 +150,7 @@ export function CommentComposer({
 				}
 				placeholder="Write a comment"
 				value={text}
+				readOnly={sending}
 				rows={2}
 				onChange={(e) => {
 					setText(e.target.value);
@@ -180,6 +181,7 @@ export function CommentComposer({
 					images={images}
 					error={imageError}
 					disabled={sending || images.length >= MAX_ATTACHMENT_COUNT}
+					locked={sending}
 					onAdd={(files) => void addFiles(files)}
 					onRemove={(key) =>
 						setImages((prev) => prev.filter((i) => i.key !== key))
