@@ -55,6 +55,36 @@ describe("MyWorkSummary", () => {
 		expect(screen.getByText("1 overdue")).toBeTruthy();
 	});
 
+	it.each([
+		[[], "All caught up!", /hero-caught-up/],
+		[
+			[item(1, "backlog", { endDate: "2026-12-10" })],
+			"You're on track.",
+			/hero-on-track/,
+		],
+		[
+			Array.from({ length: 6 }, (_, index) =>
+				item(index + 1, "backlog", { endDate: "2026-12-11" }),
+			),
+			"A busy week.",
+			/hero-busy/,
+		],
+	])("matches the hero illustration and copy to the load (%#)", (items, title, image) => {
+		const { container } = render(<MyWorkSummary items={items} />);
+		expect(screen.getByText(title)).toBeTruthy();
+		const hero = screen.getByTestId("my-work-summary-hero");
+		const illustration = hero.querySelector("img");
+		expect(illustration?.getAttribute("alt")).toBe("");
+		expect(illustration?.getAttribute("src")).toMatch(image);
+		expect(container.querySelectorAll("img")).toHaveLength(3);
+	});
+
+	it("adds microcopy to the stat cards", () => {
+		render(<MyWorkSummary items={[item(1, "started")]} />);
+		expect(screen.getByText("Keep them moving.")).toBeTruthy();
+		expect(screen.getByText("Queue is clear.")).toBeTruthy();
+	});
+
 	it("drops an item while its mark-done mutation is pending", () => {
 		const pending = item(1, "started", { endDate: "2026-12-10" });
 		const { rerender } = render(
