@@ -6,61 +6,28 @@ import {
 	mergeMyWorkMutationResult,
 	settleMyWorkMutation,
 } from "../../shared/workItemMutations";
+import {
+	type ActionState,
+	feedback,
+	isUnavailableError,
+	isVersionConflict,
+	MARKED_DONE_FEEDBACK,
+	type MyWorkDoneFeedback,
+} from "./myWorkDoneFeedback";
+
+export {
+	type ActionState,
+	isUnavailableError,
+	isVersionConflict,
+	MARKED_DONE_FEEDBACK,
+	type MyWorkDoneFeedback,
+};
 
 export type MyWorkDoneMutation = (
 	workspaceId: number,
 	item: MyWorkItem,
 	version: number,
 ) => Promise<MyWorkItem>;
-
-type ActionState =
-	| { status: "idle" }
-	| { status: "pending" }
-	| { status: "success"; item: MyWorkItem }
-	| { status: "failure"; unavailable: boolean; error: unknown };
-
-export type MyWorkDoneFeedback = {
-	kind: "success" | "warning" | "error";
-	message: string;
-};
-
-type ErrorField = "status" | "code" | "message";
-type ErrorFieldValue = number | string | undefined;
-
-function errorField(error: unknown, field: ErrorField): ErrorFieldValue {
-	if (typeof error !== "object" || error === null) return undefined;
-	const value = (error as Record<string, unknown>)[field];
-	return typeof value === "number" || typeof value === "string"
-		? value
-		: undefined;
-}
-
-function errorStatus(error: unknown): number | null {
-	const status = errorField(error, "status");
-	return typeof status === "number" && Number.isInteger(status) ? status : null;
-}
-
-function errorCode(error: unknown): string | null {
-	const code = errorField(error, "code");
-	return typeof code === "string" ? code.toLowerCase() : null;
-}
-
-function errorMessage(error: unknown): string | null {
-	const message = errorField(error, "message");
-	return typeof message === "string" && message.trim() ? message : null;
-}
-
-export function isUnavailableError(error: unknown): boolean {
-	return errorStatus(error) === 404 || errorCode(error) === "not_found";
-}
-
-export function isVersionConflict(error: unknown): boolean {
-	const code = errorCode(error);
-	return (
-		errorStatus(error) === 409 &&
-		(code === "version_conflict" || code === "conflict")
-	);
-}
 
 export function unavailableReason(item: MyWorkItem): string | null {
 	if (item.canMarkDone === true && item.markDoneReason === null) return null;
@@ -145,29 +112,6 @@ async function runMutation({
 		else invokeCallback(onRollback, item, error);
 		await refreshSafely(onRefresh);
 	}
-}
-
-function feedback(state: ActionState): MyWorkDoneFeedback | null {
-	if (state.status === "success")
-		return { kind: "success", message: "Marked done." };
-	if (state.status !== "failure") return null;
-	if (state.unavailable)
-		return {
-			kind: "warning",
-			message: "This work item is no longer assigned to you.",
-		};
-	if (isVersionConflict(state.error)) {
-		return {
-			kind: "warning",
-			message: "Someone else updated this item first — refreshed.",
-		};
-	}
-	return {
-		kind: "error",
-		message:
-			errorMessage(state.error) ??
-			"Couldn't mark this work done. Check your connection and try again.",
-	};
 }
 
 function visibleActionState(
@@ -289,8 +233,12 @@ export function buildActionController({
 		completed,
 		hideButton: completed || item.markDoneReason === "terminal",
 		disabledReason: disabledReason(item, visibleState, inFlight, completed),
-		message: feedback(visibleState),
+		// The snapshot keeps a remounted row done, but "Marked done." is only
+		// announced for the click itself (the row adds it while celebrating).
+		message: feedback(
+			state.status === "idle" && snapshot?.status === "success"
+				? state
+				: visibleState,
+		),
 	};
 }
-
-export type { ActionState };

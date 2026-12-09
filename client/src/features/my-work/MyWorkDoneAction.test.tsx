@@ -9,7 +9,11 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MyWorkItem } from "../../shared/myWorkTypes";
-import { resetMyWorkMutationsForTests } from "../../shared/workItemMutations";
+import {
+	beginMyWorkMutation,
+	resetMyWorkMutationsForTests,
+	settleMyWorkMutation,
+} from "../../shared/workItemMutations";
 import MyWorkDoneAction from "./MyWorkDoneAction";
 import MyWorkRow from "./MyWorkRow";
 import { sourceItem } from "./myWorkTestSupport";
@@ -31,6 +35,15 @@ afterEach(() => {
 });
 
 describe("MyWorkDoneAction", () => {
+	it("does not announce an earlier session's Mark done when mounted later", () => {
+		const item = makeItem();
+		const sequence = beginMyWorkMutation(item);
+		settleMyWorkMutation(item, sequence, "success");
+		render(<MyWorkDoneAction item={item} mutation={vi.fn()} />);
+		expect(screen.queryByRole("status")).toBeNull();
+		expect(screen.queryByText("Marked done.")).toBeNull();
+	});
+
 	it("disables the action and explains a missing mapping reason", () => {
 		const mutation = vi.fn();
 		render(

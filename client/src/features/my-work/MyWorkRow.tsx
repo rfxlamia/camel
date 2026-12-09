@@ -17,6 +17,7 @@ import {
 	rowIdentity,
 } from "./MyWorkRowParts";
 import { useCelebrateOnce } from "./myWorkCelebration";
+import { MARKED_DONE_FEEDBACK } from "./myWorkDoneActionState";
 import { useMyWorkDoneAction } from "./useMyWorkDoneAction";
 
 function useRowMutationSnapshot(
@@ -129,7 +130,11 @@ function MyWorkRowBody({
 			disabledReason={visibleReason}
 		/>
 	);
-	const showStrip = visibleReason !== null || controller.message !== null;
+	// A row remounted after the click (All scope regroups it into Done) has
+	// no local feedback; it announces once while its celebration plays.
+	const message =
+		controller.message ?? (celebrating ? MARKED_DONE_FEEDBACK : null);
+	const showStrip = visibleReason !== null || message !== null;
 	return (
 		<>
 			<div className="flex min-w-0 items-center gap-3 pl-3">
@@ -155,7 +160,7 @@ function MyWorkRowBody({
 					<span className={TOGGLE_SLOT} aria-hidden />
 					<span className="flex min-w-0 flex-col gap-0.5">
 						{reason}
-						<ActionMessage message={controller.message} />
+						<ActionMessage message={message} />
 					</span>
 				</div>
 			) : (

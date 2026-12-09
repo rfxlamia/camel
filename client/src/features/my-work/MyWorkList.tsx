@@ -15,7 +15,7 @@ import { deriveMyWorkGroups, type MyWorkStatusGroup } from "./myWorkStatus";
 export interface MyWorkListProps {
 	items: MyWorkItem[];
 	scope?: MyWorkScope;
-	/** Previous scope's list shown while the next scope loads: faded and inert. */
+	/** Previous scope's list shown while the next scope loads: inert until it settles. */
 	stale?: boolean;
 	page: number;
 	pageCount?: number;

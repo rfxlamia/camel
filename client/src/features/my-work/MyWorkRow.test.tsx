@@ -348,6 +348,18 @@ describe("MyWorkRow", () => {
 		expect(title.className).toContain("line-through");
 		expect(title.className).toContain("animate-strike-in");
 		expect(screen.getByRole("status").textContent).toBe("Marked done.");
+
+		// A later remount (page change, scope switch) keeps the done mark but
+		// does not announce "Marked done." again.
+		cleanup();
+		render(
+			<ul>
+				<MyWorkRow item={item} scope="all" mutation={mutation} />
+			</ul>,
+		);
+		expect(screen.getByTestId("my-work-done-check")).toBeTruthy();
+		expect(screen.queryByRole("status")).toBeNull();
+		expect(screen.queryByTestId("my-work-done-strip")).toBeNull();
 	});
 
 	it("shows a disabled reason in the strip under the row", () => {
