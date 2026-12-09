@@ -1,26 +1,30 @@
 import {
 	DndContext,
 	type DragEndEvent,
+	KeyboardSensor,
 	PointerSensor,
-	useDraggable,
-	useDroppable,
 	useSensor,
 	useSensors,
 } from "@dnd-kit/core";
-import { addMonths, format, isToday, startOfMonth, subMonths } from "date-fns";
+import { addMonths, format, startOfMonth, subMonths } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { isDueOverdue } from "../../shared/boardViewUtils";
 import type { Card, Column } from "../../types";
 import type { SaveCardResult } from "./BoardContext";
-import CalendarConflictNotice from "./CalendarConflictNotice";
+import { cardKeyboardDragCodes } from "./boardPageUtils";
+import { CalendarDateCell } from "./CalendarDateCell";
 import CalendarDayModal from "./CalendarDayModal";
-import { buildMonthGrid, type CalendarGridCell } from "./calendarGrid";
+import {
+	calendarCollision,
+	calendarKeyboardCoordinates,
+	isTrayDropId,
+	parseDateDropId,
+} from "./calendarDropTargets";
+import { buildMonthGrid } from "./calendarGrid";
 import UnscheduledTray from "./UnscheduledTray";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const MAX_VISIBLE_CHIPS = 2;
 
 type CardDragSource = "calendar" | "tray";
 
@@ -37,128 +41,6 @@ function parseCardDragId(
 		return Number.isFinite(cardId) ? { cardId, source: "tray" } : null;
 	}
 	return null;
-}
-
-function parseDateDropId(id: string | number): string | null {
-	const str = String(id);
-	if (!str.startsWith("date-")) return null;
-	return str.slice("date-".length);
-}
-
-function isTrayDropId(id: string | number): boolean {
-	return String(id) === "unscheduled-tray";
-}
-
-function CalendarCardChip({
-	card,
-	showConflict,
-	onConflictDismiss,
-}: {
-	card: Card;
-	showConflict: boolean;
-	onConflictDismiss: () => void;
-}) {
-	const { attributes, listeners, setNodeRef, transform, isDragging } =
-		useDraggable({ id: `calendar-card-${card.id}` });
-
-	const style = transform
-		? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
-		: undefined;
-
-	return (
-		<span
-			ref={setNodeRef}
-			style={style}
-			id={`calendar-card-${card.id}`}
-			className={`truncate rounded bg-primary-100 px-1.5 py-0.5 text-[11px] font-medium text-primary-800 ${
-				isDragging ? "opacity-50" : ""
-			}`}
-			{...listeners}
-			{...attributes}
-		>
-			{card.title}
-			{showConflict && <CalendarConflictNotice onDismiss={onConflictDismiss} />}
-		</span>
-	);
-}
-
-function CalendarDateCell({
-	cell,
-	cards,
-	hideChips,
-	onCellClick,
-	conflictCardIds,
-	onConflictDismiss,
-}: {
-	cell: CalendarGridCell;
-	cards: Card[];
-	hideChips: boolean;
-	onCellClick: (iso: string, cards: Card[]) => void;
-	conflictCardIds: Set<number>;
-	onConflictDismiss: (cardId: number) => void;
-}) {
-	const { setNodeRef } = useDroppable({ id: `date-${cell.iso}` });
-
-	const visible = hideChips ? [] : cards.slice(0, MAX_VISIBLE_CHIPS);
-	const overflow = hideChips ? 0 : cards.length - MAX_VISIBLE_CHIPS;
-	const showOverdue = cards.some(isDueOverdue);
-	const todayCell = isToday(cell.date);
-
-	return (
-		<div
-			ref={setNodeRef}
-			id={`date-${cell.iso}`}
-			data-testid={`date-cell-${cell.iso}`}
-			role="button"
-			tabIndex={0}
-			onClick={() => onCellClick(cell.iso, cards)}
-			onKeyDown={(e) => {
-				if (e.key === "Enter" || e.key === " ") {
-					e.preventDefault();
-					onCellClick(cell.iso, cards);
-				}
-			}}
-			className={`flex min-h-24 cursor-pointer flex-col border-b border-r border-neutral-200 p-1.5 text-left transition-colors hover:bg-primary-100/30 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-600 ${
-				cell.inMonth ? "bg-white" : "bg-neutral-50"
-			}`}
-		>
-			<span className="mb-1 flex items-center gap-1">
-				<span
-					className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-medium ${
-						todayCell
-							? "bg-primary-600 text-white"
-							: cell.inMonth
-								? "text-neutral-900"
-								: "text-neutral-400"
-					}`}
-				>
-					{format(cell.date, "d")}
-				</span>
-				{showOverdue && (
-					<span
-						data-testid="overdue-indicator"
-						className="h-1.5 w-1.5 rounded-full bg-error-500"
-						aria-label="Overdue"
-					/>
-				)}
-			</span>
-			<div className="flex flex-col gap-0.5 overflow-hidden">
-				{visible.map((card) => (
-					<CalendarCardChip
-						key={card.id}
-						card={card}
-						showConflict={conflictCardIds.has(card.id)}
-						onConflictDismiss={() => onConflictDismiss(card.id)}
-					/>
-				))}
-				{overflow > 0 && (
-					<span className="text-[11px] font-medium text-neutral-500">
-						+{overflow} more
-					</span>
-				)}
-			</div>
-		</div>
-	);
 }
 
 export default function CalendarView({
@@ -182,6 +64,10 @@ export default function CalendarView({
 
 	const sensors = useSensors(
 		useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+		useSensor(KeyboardSensor, {
+			keyboardCodes: cardKeyboardDragCodes,
+			coordinateGetter: calendarKeyboardCoordinates,
+		}),
 	);
 
 	const cardsByDate = useMemo(() => {
@@ -310,14 +196,18 @@ export default function CalendarView({
 				{WEEKDAYS.map((day) => (
 					<div
 						key={day}
-						className="px-2 py-2 text-center text-xs font-medium text-neutral-500"
+						className="px-2 py-2 text-center text-xs font-medium text-neutral-600"
 					>
 						{day}
 					</div>
 				))}
 			</div>
 
-			<DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+			<DndContext
+				sensors={sensors}
+				collisionDetection={calendarCollision}
+				onDragEnd={handleDragEnd}
+			>
 				<div className="grid grid-cols-7">
 					{grid.map((cell) => {
 						const cards = cardsByDate.get(cell.iso) ?? [];

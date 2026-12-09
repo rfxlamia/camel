@@ -79,7 +79,7 @@ export function BoardPageSurface({
 				/>
 			)}
 
-			<div className="board-canvas relative flex-1 overflow-x-auto p-6">
+			<div className="relative flex-1 overflow-x-auto p-6">
 				{loadError && (
 					<div className="mx-auto max-w-md rounded-md border border-error-500 bg-error-100 px-4 py-3 text-sm text-error-900">
 						Couldn't load the board. Check that the server is running, then
@@ -107,7 +107,7 @@ export function BoardPageSurface({
 									<EmptyState
 										icon={Columns3}
 										title="Start your board"
-										description="Columns are the stages your work moves through — like To do, In progress, and Done. Add your first one to get going."
+										description="Use columns for stages like To do, In progress, and Done. Add a column to get started."
 										action={<AddColumn onAddColumn={onAddColumn} />}
 									/>
 								) : (

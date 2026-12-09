@@ -2,18 +2,24 @@ import {
 	type DragEndEvent,
 	type DragOverEvent,
 	type DragStartEvent,
+	KeyboardSensor,
 	PointerSensor,
 	useSensor,
 	useSensors,
 } from "@dnd-kit/core";
-import { arrayMove } from "@dnd-kit/sortable";
+import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useCallback, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
 import type { useShowToast } from "../../shared/ToastContext";
 import type { Card, Column } from "../../types";
 import type { useBoard } from "./BoardContext";
 import { moveCardToColumn, revertCardMove } from "./boardColumnMoves";
-import { cardIdFrom, columnIdFrom, findColumnOfCard } from "./boardPageUtils";
+import {
+	cardIdFrom,
+	cardKeyboardDragCodes,
+	columnIdFrom,
+	findColumnOfCard,
+} from "./boardPageUtils";
 export function useBoardDragInteractions({
 	activeWorkspaceId,
 	board,
@@ -127,6 +133,10 @@ export function useBoardDragInteractions({
 	);
 	const sensors = useSensors(
 		useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+		useSensor(KeyboardSensor, {
+			coordinateGetter: sortableKeyboardCoordinates,
+			keyboardCodes: cardKeyboardDragCodes,
+		}),
 	);
 	const onDragStart = (event: DragStartEvent) => {
 		if (!columns) return;

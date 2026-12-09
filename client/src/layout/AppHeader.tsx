@@ -74,7 +74,8 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 					type="button"
 					onClick={onOpenMenu}
 					aria-label="Open menu"
-					className="rounded-md p-2 text-neutral-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 md:hidden"
+					aria-haspopup="dialog"
+					className="grid size-11 shrink-0 place-items-center rounded-md text-neutral-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 md:hidden"
 				>
 					<Menu size={20} aria-hidden />
 				</button>

@@ -25,6 +25,27 @@ afterEach(() => {
 });
 
 describe("AuthPage — OAuth buttons", () => {
+	it("links each auth mode to its own URL", () => {
+		const onAuth = vi.fn();
+		const { rerender } = render(<AuthPage onAuth={onAuth} />);
+		expect(
+			screen.getAllByRole("link", {
+				name: /create account|create an account/i,
+			}),
+		).toHaveLength(2);
+		for (const link of screen.getAllByRole("link", {
+			name: /create account|create an account/i,
+		})) {
+			expect(link.getAttribute("href")).toBe("/signup");
+		}
+		rerender(<AuthPage onAuth={onAuth} initialMode="register" />);
+		expect(
+			screen
+				.getAllByRole("link", { name: "Sign in" })
+				.map((link) => link.getAttribute("href")),
+		).toEqual(["/login", "/login"]);
+	});
+
 	it("renders 'Sign in with Google' and 'Sign in with GitHub' buttons", () => {
 		render(<AuthPage onAuth={vi.fn()} />);
 		expect(

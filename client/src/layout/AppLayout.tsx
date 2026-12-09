@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { parseMyWorkDetailState } from "../features/my-work";
 import { NotificationsProvider } from "../features/notifications";
@@ -29,6 +29,7 @@ export default function AppLayout() {
 		() => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1",
 	);
 	const [mobileNavOpen, setMobileNavOpen] = useState(false);
+	const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
 	const location = useLocation();
 
 	const onSettings = location.pathname.startsWith("/settings");
@@ -65,7 +66,7 @@ export default function AppLayout() {
 	if (onFocus) {
 		return (
 			<NotificationsProvider>
-				<div className="h-dvh overflow-auto">
+				<div data-app-ui className="h-dvh overflow-auto">
 					{/* Kept: without it a user with no workspace selected gets a
 					    blank screen and no picker, since the sidebar is gone. */}
 					<WorkspaceOverlays />
@@ -80,7 +81,7 @@ export default function AppLayout() {
 
 	return (
 		<NotificationsProvider>
-			<div className="flex h-dvh min-h-0 overflow-hidden bg-canvas">
+			<div data-app-ui className="flex h-dvh min-h-0 overflow-hidden bg-canvas">
 				<WorkspaceOverlays />
 				<GlobalSearch />
 				<Sidebar
@@ -91,7 +92,7 @@ export default function AppLayout() {
 				/>
 				<MobileNav
 					open={mobileNavOpen}
-					onClose={() => setMobileNavOpen(false)}
+					onClose={closeMobileNav}
 					mode={mode}
 					onModeChange={setMode}
 				/>

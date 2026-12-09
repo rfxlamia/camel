@@ -303,6 +303,8 @@ describe("InboxPage detail pane", () => {
 		const row = screen.getByRole("button", {
 			name: "Bob assigned 'Fix bug' to you",
 		});
+		expect(row.tagName).toBe("BUTTON");
+		expect(row.parentElement?.tagName).toBe("LI");
 		expect(row.getAttribute("aria-current")).toBe("true");
 		expect(list.className).toMatch(/(^|\s)hidden(\s|$)/);
 		expect(list.className).toMatch(/md:block/);

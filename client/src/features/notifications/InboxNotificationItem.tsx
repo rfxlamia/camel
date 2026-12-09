@@ -94,97 +94,95 @@ export default function InboxNotificationItem({
 	const labelId = useId();
 
 	return (
-		<li
-			className={`group relative flex cursor-pointer items-start gap-3 px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 ${
-				selected
-					? "bg-primary-100"
-					: isUnread && !isDeleted
-						? "bg-primary-100/40 hover:bg-primary-100/70"
-						: "hover:bg-neutral-100"
-			} ${isDeleted ? "opacity-60" : ""}`}
-			onClick={() => onClick(n)}
-			onKeyDown={(e) => {
-				if (e.key === "Enter" || e.key === " ") {
-					e.preventDefault();
-					onClick(n);
-				}
-			}}
-			role="button"
-			tabIndex={0}
-			aria-label={n.title}
-			aria-describedby={labelId}
-			aria-current={selected ? "true" : undefined}
-			data-id={n.id}
-		>
-			{/* Unread accent rail */}
-			{isUnread && !isDeleted && (
-				<span
-					className="absolute inset-y-0 left-0 w-0.5 bg-primary-600"
-					aria-hidden
-				/>
-			)}
-
-			{/* Who did it, or the type icon chip when nobody did */}
-			{n.actorId !== null ? (
-				<UserAvatar
-					userId={n.actorId}
-					name=""
-					size={32}
-					className="mt-0.5"
-					tintClass={chip}
-					fallback={<TypeIcon size={16} />}
-				/>
-			) : (
-				<span
-					className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${chip}`}
-					aria-hidden
-				>
-					<TypeIcon size={16} />
-				</span>
-			)}
-
-			<div className="min-w-0 flex-1">
-				<div className="flex items-start gap-2">
-					<p
-						className={`min-w-0 flex-1 text-sm leading-snug ${
-							isUnread ? "font-semibold text-neutral-900" : "text-neutral-700"
-						}`}
-					>
-						{n.title}
-					</p>
-					<time className="shrink-0 pt-0.5 text-xs text-neutral-500 tabular-nums">
-						{formatRelativeTime(n.createdAt)}
-					</time>
-					{isUnread ? (
-						<span
-							data-testid={`unread-dot-${n.id}`}
-							className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary-600"
-							aria-hidden
-						/>
-					) : (
-						<span className="mt-1.5 h-2 w-2 shrink-0" aria-hidden />
-					)}
-				</div>
-
-				<span
-					id={labelId}
-					className={`mt-1 inline-flex rounded px-1.5 py-0.5 text-[11px] font-medium ${chip}`}
-				>
-					{label}
-				</span>
-
-				{n.body && (
-					<p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-neutral-600">
-						{n.body}
-					</p>
+		<li>
+			<button
+				type="button"
+				className={`relative flex w-full items-start gap-3 px-4 py-3 text-left transition-colors active:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 ${
+					selected
+						? "bg-primary-100"
+						: isUnread && !isDeleted
+							? "bg-primary-100/40 hover:bg-primary-100/70"
+							: "hover:bg-neutral-100"
+				}`}
+				onClick={() => onClick(n)}
+				aria-label={n.title}
+				aria-describedby={labelId}
+				aria-current={selected ? "true" : undefined}
+				data-id={n.id}
+			>
+				{/* Unread accent rail */}
+				{isUnread && !isDeleted && (
+					<span
+						className="absolute inset-y-0 left-0 w-0.5 bg-primary-600"
+						aria-hidden
+					/>
 				)}
 
-				{isDeleted && (
-					<span className="mt-1.5 inline-flex items-center gap-1 rounded bg-neutral-200 px-1.5 py-0.5 text-xs text-neutral-600">
-						Card no longer exists
+				{/* Who did it, or the type icon chip when nobody did */}
+				{n.actorId !== null ? (
+					<UserAvatar
+						userId={n.actorId}
+						name=""
+						size={32}
+						className="mt-0.5"
+						tintClass={chip}
+						fallback={<TypeIcon size={16} />}
+					/>
+				) : (
+					<span
+						className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${chip}`}
+						aria-hidden
+					>
+						<TypeIcon size={16} />
 					</span>
 				)}
-			</div>
+
+				<span className="min-w-0 flex-1">
+					<span className="flex items-start gap-2">
+						<span
+							className={`min-w-0 flex-1 text-sm leading-snug ${
+								isUnread ? "font-semibold text-neutral-900" : "text-neutral-700"
+							}`}
+						>
+							{n.title}
+						</span>
+						<time
+							dateTime={n.createdAt}
+							className="shrink-0 pt-0.5 text-xs text-neutral-600 tabular-nums"
+						>
+							{formatRelativeTime(n.createdAt)}
+						</time>
+						{isUnread ? (
+							<span
+								data-testid={`unread-dot-${n.id}`}
+								className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary-600"
+								aria-hidden
+							/>
+						) : (
+							<span className="mt-1.5 h-2 w-2 shrink-0" aria-hidden />
+						)}
+					</span>
+
+					<span
+						id={labelId}
+						className={`mt-1 inline-flex rounded px-1.5 py-0.5 text-[11px] font-medium ${chip}`}
+					>
+						{label}
+					</span>
+
+					{n.body && (
+						<span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-neutral-600">
+							{n.body}
+						</span>
+					)}
+
+					{isDeleted && (
+						<span className="mt-1.5 inline-flex items-center gap-1 rounded bg-neutral-200 px-1.5 py-0.5 text-xs text-neutral-600">
+							Card no longer exists
+						</span>
+					)}
+				</span>
+			</button>
 		</li>
 	);
 }

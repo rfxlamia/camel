@@ -16,3 +16,27 @@ if (typeof HTMLCanvasElement !== "undefined") {
 				: null,
 	});
 }
+
+// jsdom exposes the element but does not implement the dialog top layer.
+if (
+	typeof HTMLDialogElement !== "undefined" &&
+	!HTMLDialogElement.prototype.showModal
+) {
+	HTMLDialogElement.prototype.showModal = function () {
+		this.open = true;
+	};
+	HTMLDialogElement.prototype.close = function () {
+		this.open = false;
+	};
+}
+
+if (typeof window !== "undefined" && !window.matchMedia) {
+	window.matchMedia = (media) =>
+		Object.assign(new window.EventTarget(), {
+			matches: false,
+			media,
+			onchange: null,
+			addListener: () => undefined,
+			removeListener: () => undefined,
+		});
+}

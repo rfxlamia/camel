@@ -39,6 +39,7 @@ export function CommentComposer({
 	const boxRef = useRef<HTMLTextAreaElement>(null);
 	const pendingCaret = useRef<number | null>(null);
 	const listId = useId();
+	const inputId = useId();
 	const body = text.trim();
 
 	const mention = activeMention(text, caret);
@@ -140,15 +141,20 @@ export function CommentComposer({
 
 	return (
 		<div className="mt-3">
+			<label
+				htmlFor={inputId}
+				className="mb-1.5 block text-sm font-medium text-neutral-700"
+			>
+				Write a comment
+			</label>
 			<textarea
 				ref={boxRef}
-				aria-label="Write a comment"
+				id={inputId}
 				aria-autocomplete="list"
 				aria-controls={open ? listId : undefined}
 				aria-activedescendant={
 					open ? `${listId}-${options[active].userId}` : undefined
 				}
-				placeholder="Write a comment"
 				value={text}
 				readOnly={sending}
 				rows={2}
@@ -161,7 +167,7 @@ export function CommentComposer({
 				onKeyDown={onKeyDown}
 				onKeyUp={syncCaret}
 				onClick={syncCaret}
-				className="w-full resize-y rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+				className="w-full resize-y rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 			/>
 			{open && (
 				<MentionPicker

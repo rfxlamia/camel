@@ -26,7 +26,7 @@ function TrayCardChip({
 			ref={setNodeRef}
 			style={style}
 			id={`tray-card-${card.id}`}
-			className={`rounded border border-dashed border-neutral-300 bg-neutral-50 px-2 py-1 text-xs font-medium text-neutral-800 ${
+			className={`rounded border border-dashed border-neutral-300 bg-neutral-50 px-2 py-1 text-xs font-medium text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
 				isDragging ? "opacity-50" : ""
 			}`}
 			{...listeners}

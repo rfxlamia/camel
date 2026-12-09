@@ -247,6 +247,18 @@ describe("ContextPanel server→form sync", () => {
 });
 
 describe("ContextPanel activity refresh", () => {
+	it("shows an activity load failure and retries the request", async () => {
+		getCardActivity.mockRejectedValueOnce(new Error("Offline"));
+		setBoard(makeCard({}));
+		render(<ContextPanel />);
+		expect(await screen.findByText("Couldn't load activity.")).toBeTruthy();
+		expect(screen.queryByText("Loading activity...")).toBeNull();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Retry loading activity" }),
+		);
+		expect(await screen.findByText("No activity yet.")).toBeTruthy();
+	});
+
 	it("refetches activity when the board refresh tick changes", async () => {
 		setBoard(makeCard({}), undefined, 0);
 		const { rerender } = render(<ContextPanel />);
@@ -286,6 +298,20 @@ describe("ContextPanel — Report issue prefill", () => {
 });
 
 describe("ContextPanel — ticket history section", () => {
+	it("shows a ticket history load failure and retries the request", async () => {
+		mockGetHistory.mockRejectedValueOnce(new Error("Offline"));
+		setBoard(makeCard({}));
+		render(<ContextPanel />);
+		expect(
+			await screen.findByText("Couldn't load ticket history."),
+		).toBeTruthy();
+		expect(screen.queryByText("Loading ticket history...")).toBeNull();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Retry loading ticket history" }),
+		);
+		expect(await screen.findByText("No tickets reported yet.")).toBeTruthy();
+	});
+
 	it("shows 2 history entries with title, link, and relative time", async () => {
 		mockGetHistory.mockResolvedValueOnce({
 			tickets: [

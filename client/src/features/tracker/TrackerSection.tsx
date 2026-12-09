@@ -1,17 +1,17 @@
 import { ChevronRight, Folder, Plus } from "lucide-react";
-import type { TrackerGroup } from "../../shared/trackerUtils";
-import type {
-	WorkItem,
-	TrackerProject,
-	TrackerVocabulary,
-	WorkspaceMember,
-} from "../../types";
 import {
 	PriorityGlyph,
 	priorityBars,
 	StatusGlyph,
 	statusGlyphSpec,
 } from "../../shared/TrackerGlyphs";
+import type { TrackerGroup } from "../../shared/trackerUtils";
+import type {
+	TrackerProject,
+	TrackerVocabulary,
+	WorkItem,
+	WorkspaceMember,
+} from "../../types";
 import TrackerRow from "./TrackerRow";
 import type { TrackerAuxiliaryLoadState } from "./trackerAuxiliaryState";
 
@@ -78,10 +78,11 @@ export default function TrackerSection({
 
 	return (
 		<section className="border-neutral-200 border-b last:border-b-0">
-			<div className="group/head flex h-9 items-center gap-2 bg-neutral-100/80 px-4 md:px-6">
+			<div className="flex min-h-11 items-stretch gap-2 bg-neutral-100/80 px-4 md:px-6">
 				<button
 					type="button"
 					data-testid={`toggle-section-${group.label}`}
+					aria-expanded={!collapsed}
 					onClick={onToggle}
 					className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
@@ -96,7 +97,7 @@ export default function TrackerSection({
 					<span className="truncate font-semibold text-neutral-600 text-xs uppercase tracking-wide">
 						{group.label}
 					</span>
-					<span className="text-neutral-500 text-xs tabular-nums">
+					<span className="text-neutral-600 text-xs tabular-nums">
 						{group.items.length}
 					</span>
 				</button>
@@ -105,7 +106,7 @@ export default function TrackerSection({
 						type="button"
 						aria-label={`Add item to ${group.label}`}
 						onClick={onCreate}
-						className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-neutral-500 opacity-0 transition hover:bg-neutral-200 hover:text-neutral-800 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 group-hover/head:opacity-100"
+						className="grid size-11 shrink-0 place-items-center rounded-md text-neutral-600 hover:bg-neutral-200 hover:text-neutral-800 active:scale-95 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 motion-reduce:active:scale-100"
 					>
 						<Plus size={14} aria-hidden />
 					</button>
