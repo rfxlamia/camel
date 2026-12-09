@@ -308,6 +308,20 @@ describe("MyWorkPage", () => {
 			expect.objectContaining({ workspaceId: 999 }),
 		);
 
+		const summary = screen.getByRole("region", { name: "Summary" });
+		const inProgressCount = () =>
+			within(screen.getByRole("region", { name: "Summary" })).getByTestId(
+				"my-work-summary-in-progress",
+			).textContent;
+		expect(summary).toBeTruthy();
+		expect(inProgressCount()).toBe("2");
+		fireEvent.change(searchInput, { target: { value: "Orbit" } });
+		await waitFor(() =>
+			expect(screen.queryByText("Fix Atlas sync")).toBeNull(),
+		);
+		expect(inProgressCount()).toBe("2");
+		fireEvent.change(searchInput, { target: { value: "" } });
+
 		fireEvent.click(screen.getByRole("button", { name: /All/ }));
 		await waitFor(() =>
 			expect(mockListMyWork).toHaveBeenCalledWith(
@@ -322,6 +336,7 @@ describe("MyWorkPage", () => {
 		expect(screen.getByTestId("location").textContent).toContain(
 			"scope=all&workspaceId=7&source=board",
 		);
+		expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
 	});
 
 	it("reveals an Active board row once a leftover pending overlay is cleared", async () => {

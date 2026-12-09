@@ -27,6 +27,7 @@ export default function MyWorkPage() {
 	);
 	const {
 		loaded,
+		activeItems,
 		loading,
 		loadError,
 		workspaceOptions,
@@ -53,6 +54,7 @@ export default function MyWorkPage() {
 			view={view}
 			detailSelection={detailSelection}
 			loaded={loaded}
+			activeItems={activeItems}
 			loading={loading}
 			loadError={loadError}
 			workspaceOptions={workspaceOptions}

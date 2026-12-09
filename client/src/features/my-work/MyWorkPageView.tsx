@@ -7,6 +7,7 @@ import MyWorkList from "./MyWorkList";
 import MyWorkNewTaskDialog from "./MyWorkNewTaskDialog";
 import { SessionErrorState } from "./MyWorkSessionError";
 import { EmptyResult, LoadingState, TransientErrorState } from "./MyWorkStates";
+import MyWorkSummary from "./MyWorkSummary";
 import MyWorkToolbar from "./MyWorkToolbar";
 import type { MyWorkDetailSelection } from "./myWorkNavigation";
 import type { MyWorkViewState } from "./myWorkUtils";
@@ -23,6 +24,8 @@ export interface MyWorkPageViewProps {
 	view: MyWorkViewState;
 	detailSelection: MyWorkDetailSelection | null;
 	loaded: LoadedPage | null;
+	/** Full Active candidate set for the summary; null outside the Active scope. */
+	activeItems?: MyWorkItem[] | null;
 	loading: boolean;
 	loadError: LoadError | null;
 	workspaceOptions: MyWorkWorkspace[];
@@ -40,6 +43,7 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 	const {
 		view,
 		loaded,
+		activeItems,
 		loading,
 		loadError,
 		workspaceOptions,
@@ -61,6 +65,7 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 					onNewTask={entry.openDialog}
 					newTaskDisabled={workspaces.length === 0}
 				/>
+				{activeItems && <MyWorkSummary items={activeItems} />}
 				<div className="mt-4 flex flex-col gap-4">
 					<MyWorkToolbar
 						scope={view.scope}

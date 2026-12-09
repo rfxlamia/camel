@@ -50,6 +50,8 @@ type DataSnapshot = {
 	loading: boolean;
 	loadError: LoadError | null;
 	workspaceOptions: MyWorkWorkspace[];
+	/** Latest Active candidate set, keyed by the request that produced it. */
+	activeSet: { key: string; items: MyWorkItem[] } | null;
 };
 
 type ActiveCandidates = {
@@ -70,6 +72,7 @@ export function useMyWorkData(view: MyWorkViewState) {
 		loading: true,
 		loadError: null,
 		workspaceOptions: [],
+		activeSet: null,
 	});
 	const [detailRefreshToken, setDetailRefreshToken] = useState(0);
 	const loadSeqRef = useRef(0);
@@ -131,6 +134,14 @@ export function useMyWorkData(view: MyWorkViewState) {
 				setData((previous) => ({
 					...previous,
 					loaded: prepared.loaded,
+					...(prepared.activeCandidates
+						? {
+								activeSet: {
+									key: requestViewKey,
+									items: prepared.activeCandidates,
+								},
+							}
+						: {}),
 					workspaceOptions: mergeWorkspaceOptions(
 						previous.workspaceOptions,
 						prepared.workspaceItems,
@@ -204,8 +215,18 @@ export function useMyWorkData(view: MyWorkViewState) {
 		[requestKey, view],
 	);
 
+	// Derived rather than reset by hand: it follows scope switches, filter changes
+	// and the cached All→Active path, and hides with the error state.
+	const activeItems =
+		view.scope === "active" &&
+		data.activeSet?.key === requestKey &&
+		!data.loadError
+			? data.activeSet.items
+			: null;
+
 	return {
 		loaded: data.loaded,
+		activeItems,
 		loading: data.loading,
 		loadError: data.loadError,
 		workspaceOptions: data.workspaceOptions,

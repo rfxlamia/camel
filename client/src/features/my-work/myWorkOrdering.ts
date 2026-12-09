@@ -31,7 +31,7 @@ function timezoneOrUtc(timezone: string | null | undefined): string {
 	return timezone?.trim() || "UTC";
 }
 
-function localDateInTimezone(
+export function localDateInTimezone(
 	date: Date,
 	timezone: string | null | undefined,
 ): string | null {
@@ -57,7 +57,7 @@ function localDateInTimezone(
 	}
 }
 
-function dueDateForComparison(item: MyWorkItem): string | null {
+export function dueDateForComparison(item: MyWorkItem): string | null {
 	const raw = item.source === "board" ? item.dueDate : item.endDate;
 	if (!raw) return null;
 	const dateOnly = validDateOnly(raw);
