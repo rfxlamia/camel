@@ -1,4 +1,10 @@
-import { Ban, CheckCircle2, Circle, CircleDot, Clock3 } from "lucide-react";
+import { Ban, CheckCircle2, Clock3 } from "lucide-react";
+import type { ComponentType } from "react";
+import {
+	InProgressIcon,
+	MyWorkGroupIconProps,
+	NotStartedIcon,
+} from "./myWorkGroupIcons";
 import type { MyWorkStatusGroup } from "./myWorkStatus";
 
 /** Heading copy per status group; also the name a row's status chip hides behind. */
@@ -11,7 +17,7 @@ export const MY_WORK_GROUP_LABELS: Record<MyWorkStatusGroup, string> = {
 };
 
 export interface MyWorkGroupStyle {
-	icon: typeof Circle;
+	icon: ComponentType<MyWorkGroupIconProps>;
 	/** Pastel tray surface for the group (brief: category `-100` surface). */
 	tray: string;
 	/** Icon colour on the tray tint (brief dot rule: `-700` on `-100`). */
@@ -26,12 +32,12 @@ export interface MyWorkGroupStyle {
 export const MY_WORK_GROUP_STYLE: Record<MyWorkStatusGroup, MyWorkGroupStyle> =
 	{
 		backlog: {
-			icon: Circle,
+			icon: NotStartedIcon,
 			tray: "bg-cat-lavender-100",
 			iconTone: "text-cat-lavender-700",
 		},
 		started: {
-			icon: CircleDot,
+			icon: InProgressIcon,
 			tray: "bg-cat-butter-100",
 			iconTone: "text-cat-butter-700",
 		},
