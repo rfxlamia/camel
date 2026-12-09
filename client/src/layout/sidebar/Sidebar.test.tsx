@@ -15,8 +15,9 @@ import type {
 	WorkItem,
 } from "../../types";
 
-const { mockUseWorkspace } = vi.hoisted(() => ({
+const { mockUseWorkspace, notifications } = vi.hoisted(() => ({
 	mockUseWorkspace: vi.fn(),
+	notifications: { unreadCount: 0 },
 }));
 
 const eventHandlers = {
@@ -52,7 +53,7 @@ vi.mock("../../shared/WorkspaceContext", () => ({
 vi.mock("../../features/notifications", async (importOriginal) => {
 	const actual =
 		await importOriginal<typeof import("../../features/notifications")>();
-	return { ...actual, useNotificationsContext: () => ({ unreadCount: 0 }) };
+	return { ...actual, useNotificationsContext: () => notifications };
 });
 vi.mock("../../features/my-work", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../../features/my-work")>()),
@@ -120,6 +121,24 @@ describe("sidebar scroll boundaries", () => {
 			</MemoryRouter>,
 		);
 		expect(screen.queryByText("Nudge card")).toBeNull();
+	});
+
+	it("shows unread Inbox count in the shared neutral badge", () => {
+		notifications.unreadCount = 12;
+		try {
+			render(sidebarElement());
+			const badge = screen.getByLabelText("12 unread notifications");
+			expect(badge.textContent).toBe("9+");
+			expect(badge.className).toContain("bg-white");
+			expect(badge.className).not.toContain("bg-error-500");
+		} finally {
+			notifications.unreadCount = 0;
+		}
+	});
+
+	it("hides the Inbox badge when nothing is unread", () => {
+		render(sidebarElement());
+		expect(screen.queryByLabelText(/unread notifications/)).toBeNull();
 	});
 
 	it("scrolls the desktop navigation without clipping sidebar popovers", () => {

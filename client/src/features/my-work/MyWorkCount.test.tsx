@@ -227,6 +227,22 @@ describe("shared My Work count", () => {
 		);
 		view.unmount();
 	});
+	it("hides the badge when no tasks are assigned", async () => {
+		mocks.get.mockResolvedValue({ count: 0, nudge: null });
+		render(
+			<MemoryRouter>
+				<MyWorkCountProvider>
+					<MyWorkCountBadge />
+					<NudgeProbe />
+				</MyWorkCountProvider>
+			</MemoryRouter>,
+		);
+		await flush();
+		expect(screen.getByLabelText("nudge").textContent).toBe(
+			JSON.stringify({ count: 0, nudge: null }),
+		);
+		expect(screen.queryByLabelText(/active task/)).toBeNull();
+	});
 	it("renders nothing outside the provider", () => {
 		render(
 			<>

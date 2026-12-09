@@ -1,6 +1,7 @@
 import { Star } from "lucide-react";
 import { Link } from "react-router";
 import { sidebarSectionLabelClass } from "../../shared/atomClasses";
+import { CountBadge } from "../../shared/CountBadge";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { useStarred } from "./StarredContext";
 import type { StarKind } from "./starredApi";
@@ -49,14 +50,7 @@ export function StarredSidebar({ onNavigate }: { onNavigate?: () => void }) {
 		<section className="mt-3" aria-label="Starred">
 			<div className="flex items-center gap-2 px-2.5 pb-1">
 				<h2 className={`flex-1 ${sidebarSectionLabelClass}`}>Starred</h2>
-				{count > 0 && (
-					<span
-						aria-label={`${count} starred items`}
-						className="rounded-full bg-white px-2 text-xs tabular-nums"
-					>
-						{count}
-					</span>
-				)}
+				<CountBadge count={count} label={`${count} starred items`} />
 			</div>
 			{stars.error && (
 				<p role="alert" className="px-2.5 text-xs text-error-900">

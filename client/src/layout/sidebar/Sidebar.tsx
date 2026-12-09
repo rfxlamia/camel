@@ -5,6 +5,7 @@ import { MyWorkCountBadge, MyWorkNudgeCard } from "../../features/my-work";
 import { useNotificationsContext } from "../../features/notifications";
 import { SearchButton } from "../../features/search";
 import { StarredSidebar } from "../../features/starred";
+import { CountBadge } from "../../shared/CountBadge";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { ModeSwitcher } from "./ModeSwitcher";
 import { AGENT_NAV, KANBAN_NAV, SETTINGS_ITEM } from "./navItems";
@@ -88,13 +89,12 @@ export default function Sidebar({
 						<Icon size={18} className="shrink-0" aria-hidden />
 						<span className={labelClass}>{label}</span>
 						{to === "/my-work" && <MyWorkCountBadge />}
-						{to === "/inbox" && unreadCount > 0 && (
-							<span
-								className="ml-auto inline-flex items-center justify-center rounded-full bg-error-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
-								aria-label={`${unreadCount} unread notifications`}
-							>
-								{unreadCount > 9 ? "9+" : unreadCount}
-							</span>
+						{to === "/inbox" && (
+							<CountBadge
+								count={unreadCount}
+								max={9}
+								label={`${unreadCount} unread notifications`}
+							/>
 						)}
 					</NavLink>
 				))}
