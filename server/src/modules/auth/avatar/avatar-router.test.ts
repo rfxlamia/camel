@@ -117,7 +117,21 @@ describe("avatar router", () => {
 	it("answers 404 for a user who shares no workspace", async () => {
 		const res = await request(app(fakeStore())).get("/api/avatars/7");
 		expect(res.status).toBe(404);
-		expect(res.headers["cache-control"]).toBe("private, max-age=300");
+		expect(res.headers["cache-control"]).toBe("no-store");
+	});
+
+	// A cached 404 kept showing initials after the user saved an avatar.
+	it("answers an uncached 404 for a teammate with no avatar and no photo", async () => {
+		const res = await request(
+			app(
+				fakeStore({
+					getVisible: vi.fn(async () => ({ config: null, image: null })),
+				}),
+			),
+		).get("/api/avatars/7");
+		expect(res.status).toBe(404);
+		expect(res.headers["cache-control"]).toBe("no-store");
+		expect(res.headers["cache-control"]).not.toMatch(/max-age/);
 	});
 
 	it.each([
@@ -148,6 +162,7 @@ describe("avatar router", () => {
 			),
 		).get("/api/avatars/7");
 		expect(res.status).toBe(404);
+		expect(res.headers["cache-control"]).toBe("no-store");
 	});
 
 	it("draws the saved avatar instead of the provider photo", async () => {
