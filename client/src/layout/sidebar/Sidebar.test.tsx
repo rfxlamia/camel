@@ -252,11 +252,20 @@ describe("sidebar project rows", () => {
 
 		const alpha = await screen.findByRole("link", { name: /Alpha/ });
 		expect(alpha.getAttribute("href")).toBe("/tracker/p/7");
-		expect(within(alpha).getByText("33%")).toBeTruthy();
+		expect(within(alpha).queryByText("33%")).toBeNull();
 		expect(within(alpha).getByText("2 open")).toBeTruthy();
-		expect(
-			within(alpha).getByRole("progressbar").getAttribute("aria-valuenow"),
-		).toBe("33");
+		const alphaBar = within(alpha).getByRole("progressbar");
+		expect(alphaBar.getAttribute("aria-valuenow")).toBe("33");
+		expect(alphaBar.className).toContain("h-1");
+		const heading = screen.getByRole("heading", { name: "Projects" });
+		for (const token of [
+			"text-[10px]",
+			"font-bold",
+			"uppercase",
+			"tracking-[0.08em]",
+			"text-neutral-600",
+		])
+			expect(heading.className).toContain(token);
 		expect(
 			screen.getByRole("link", { name: "Tracker" }).getAttribute("href"),
 		).toBe("/tracker");
@@ -264,12 +273,12 @@ describe("sidebar project rows", () => {
 
 		for (const name of ["Empty", "Canceled"]) {
 			const row = within(screen.getByRole("link", { name: new RegExp(name) }));
-			expect(row.getByText("0 open")).toBeTruthy();
+			expect(row.queryByText("0 open")).toBeNull();
 			expect(row.queryByText("0%")).toBeNull();
 			expect(row.queryByRole("progressbar")).toBeNull();
 		}
 		const unfinished = within(screen.getByRole("link", { name: /Unfinished/ }));
-		expect(unfinished.getByText("0%")).toBeTruthy();
+		expect(unfinished.queryByText("0%")).toBeNull();
 		expect(unfinished.getByText("1 open")).toBeTruthy();
 		expect(
 			unfinished.getByRole("progressbar").getAttribute("aria-valuenow"),
@@ -333,8 +342,12 @@ describe("sidebar project rows", () => {
 		items.mockResolvedValue([item(1, 7, "completed", "board")]);
 		act(() => emitEvent("card", "card.moved"));
 
-		expect(await screen.findByText("100%")).toBeTruthy();
-		expect(screen.getByText("0 open")).toBeTruthy();
+		await waitFor(() =>
+			expect(
+				screen.getByRole("progressbar").getAttribute("aria-valuenow"),
+			).toBe("100"),
+		);
+		expect(screen.queryByText("0 open")).toBeNull();
 	});
 
 	it("keeps a newer rollup when an earlier refresh finishes later", async () => {
@@ -356,10 +369,16 @@ describe("sidebar project rows", () => {
 		act(() => emitEvent("tracker", "tracker.updated"));
 		await waitFor(() => expect(items).toHaveBeenCalledTimes(2));
 		act(() => emitEvent("tracker", "tracker.updated"));
-		expect(await screen.findByText("100%")).toBeTruthy();
+		await waitFor(() =>
+			expect(
+				screen.getByRole("progressbar").getAttribute("aria-valuenow"),
+			).toBe("100"),
+		);
 
 		await act(async () => resolveOlder([item(1, 7, "started")]));
-		expect(screen.getByText("100%")).toBeTruthy();
+		expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(
+			"100",
+		);
 	});
 
 	it("retries a failed initial load without waiting for an event", async () => {

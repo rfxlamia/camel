@@ -249,9 +249,27 @@ it("stars a project from the project row without navigating", async () => {
 	expect(
 		screen.getByRole("link", { name: /Launch/ }).getAttribute("href"),
 	).toBe("/tracker/p/9");
+	expect(button.className).toContain("[@media(hover:hover)]:opacity-0");
+	expect(button.className).toContain("group-hover:opacity-100");
+	expect(button.className).toContain("group-focus-within:opacity-100");
+	expect(button.closest("li")?.className).toContain("group");
+	state.list.mockResolvedValue([
+		{
+			kind: "project",
+			targetId: 9,
+			workspaceId: 1,
+			title: "Launch",
+			href: "/tracker/p/9",
+		},
+	]);
 	fireEvent.click(button);
 	await waitFor(() =>
 		expect(state.set).toHaveBeenCalledWith(1, "project", 9, true),
 	);
+	const starred = await screen.findByRole("button", {
+		name: "Unstar project Launch",
+	});
+	expect(starred.className).toContain("text-primary-600");
+	expect(starred.className).not.toContain("opacity-0");
 	expect(screen.getByTestId("location").textContent).toBe("/");
 });

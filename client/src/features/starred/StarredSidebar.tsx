@@ -4,14 +4,21 @@ import { sidebarSectionLabelClass } from "../../shared/atomClasses";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { useStarred } from "./StarredContext";
 import type { StarKind } from "./starredApi";
+
+const REVEAL_ON_HOVER_CLASS =
+	"transition-opacity motion-reduce:transition-none [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100";
+
 export function StarButton({
 	kind,
 	targetId,
 	label,
+	revealOnHover = false,
 }: {
 	kind: StarKind;
 	targetId: number;
 	label?: string;
+	/** Hide an unstarred star on hover-capable devices until its `group` row is hovered or focused. */
+	revealOnHover?: boolean;
 }) {
 	const stars = useStarred();
 	if (!stars) return null;
@@ -25,7 +32,9 @@ export function StarButton({
 			aria-pressed={selected}
 			disabled={stars.busy}
 			onClick={() => void stars.toggle(kind, targetId)}
-			className="rounded-md p-1.5 text-neutral-600 hover:bg-neutral-900/5 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:opacity-50"
+			className={`rounded-md p-1.5 hover:bg-neutral-900/5 focus-visible:outline-2 focus-visible:outline-primary-600 disabled:opacity-50 ${
+				selected ? "text-primary-600" : "text-neutral-600"
+			} ${revealOnHover && !selected ? REVEAL_ON_HOVER_CLASS : ""}`}
 		>
 			<Star size={16} aria-hidden fill={selected ? "currentColor" : "none"} />
 		</button>
