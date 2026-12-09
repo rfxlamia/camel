@@ -57,9 +57,20 @@ export interface TaskFileCommandDefinition {
 	onFilesSelected: (files: File[]) => void;
 }
 
+/** A menu row that hands off to the caller (e.g. opens a popover) instead of picking a value. */
+export interface TaskActionCommandDefinition {
+	kind: "action";
+	id: string;
+	label: string;
+	/** Leading glyph for this action's row in the command menu. */
+	icon?: ReactNode;
+	onSelect: () => void;
+}
+
 type TaskCommandDefinition =
 	| TaskFieldCommandDefinition
-	| TaskFileCommandDefinition;
+	| TaskFileCommandDefinition
+	| TaskActionCommandDefinition;
 
 function isTaskFileCommand(
 	command: TaskCommandDefinition,
@@ -67,7 +78,14 @@ function isTaskFileCommand(
 	return "kind" in command && command.kind === "file";
 }
 
+function isTaskActionCommand(
+	command: TaskCommandDefinition,
+): command is TaskActionCommandDefinition {
+	return "kind" in command && command.kind === "action";
+}
+
 const EMPTY_FILE_COMMANDS: TaskFileCommandDefinition[] = [];
+const EMPTY_ACTION_COMMANDS: TaskActionCommandDefinition[] = [];
 
 export interface TaskSubmitCandidate {
 	valid: boolean;
@@ -85,6 +103,8 @@ export interface TaskTitleEditorHandle {
 interface TaskTitleEditorProps {
 	fields: TaskFieldCommandDefinition[];
 	fileCommands?: TaskFileCommandDefinition[];
+	/** Listed after the fields and before the file commands. */
+	actionCommands?: TaskActionCommandDefinition[];
 	draft: TaskMetadataDraft;
 	dispatch: (action: TaskMetadataAction) => void;
 	placeholder?: string;
@@ -162,6 +182,7 @@ export const TaskTitleEditor = forwardRef<
 	{
 		fields,
 		fileCommands = EMPTY_FILE_COMMANDS,
+		actionCommands = EMPTY_ACTION_COMMANDS,
 		draft,
 		dispatch,
 		placeholder = "Task title",
@@ -197,8 +218,8 @@ export const TaskTitleEditor = forwardRef<
 		[fields],
 	);
 	const fieldCommands = useMemo<TaskCommandDefinition[]>(
-		() => [...availableFields, ...fileCommands],
-		[availableFields, fileCommands],
+		() => [...availableFields, ...actionCommands, ...fileCommands],
+		[availableFields, actionCommands, fileCommands],
 	);
 
 	const getField = useCallback(
@@ -491,6 +512,22 @@ export const TaskTitleEditor = forwardRef<
 		setFilePickerCommand(fileCommand);
 	};
 
+	const runActionCommand = (actionCommand: TaskActionCommandDefinition) => {
+		setTitle(plainTitle(title, command.commandStart));
+		setCommand(initialCommandState());
+		actionCommand.onSelect();
+	};
+
+	const enterCommand = (selectedCommand: TaskCommandDefinition) => {
+		if (isTaskFileCommand(selectedCommand)) {
+			enterFileStage(selectedCommand);
+		} else if (isTaskActionCommand(selectedCommand)) {
+			runActionCommand(selectedCommand);
+		} else {
+			enterFieldStage(selectedCommand);
+		}
+	};
+
 	const handleFilesSelected = (files: File[]) => {
 		const selectedCommand = filePickerCommand;
 		if (selectedCommand && files.length > 0) {
@@ -526,11 +563,7 @@ export const TaskTitleEditor = forwardRef<
 		if (command.stage === "field") {
 			const selectedCommand = fieldOptions[index];
 			if (!selectedCommand) return;
-			if (isTaskFileCommand(selectedCommand)) {
-				enterFileStage(selectedCommand);
-			} else {
-				enterFieldStage(selectedCommand);
-			}
+			enterCommand(selectedCommand);
 			return;
 		}
 		if (command.stage !== "value" || !activeField || pickerUnavailable) return;
@@ -659,11 +692,7 @@ export const TaskTitleEditor = forwardRef<
 				const selectedCommand =
 					fieldOptions[command.activeIndex] ?? fieldOptions[0];
 				if (!selectedCommand) return;
-				if (isTaskFileCommand(selectedCommand)) {
-					enterFileStage(selectedCommand);
-				} else {
-					enterFieldStage(selectedCommand);
-				}
+				enterCommand(selectedCommand);
 				return;
 			}
 

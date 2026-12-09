@@ -5,6 +5,7 @@ import {
 	createInitialTaskMetadataDraft,
 	selectTaskMetadataPayload,
 } from "../../shared/taskMetadataDraft";
+import type { AddCardDetails } from "./useAddCardDetails";
 
 export const STAGE_CAP_MESSAGE = "Max 3 images per card";
 export const UPLOAD_RETRY_MESSAGE = "Upload failed. Try again.";
@@ -65,8 +66,10 @@ export function buildBoardPayload(
 	title: string,
 	draft: ReturnType<typeof createInitialTaskMetadataDraft>,
 	stagedImages: StagedImage[],
+	details: AddCardDetails,
 ): BoardCreatePayload {
 	const metadata = selectTaskMetadataPayload(draft);
+	const description = details.description.trim();
 	const {
 		statusId: _statusId,
 		startDate: _startDate,
@@ -77,6 +80,7 @@ export function buildBoardPayload(
 	return {
 		columnId,
 		title,
+		...(description ? { description } : {}),
 		...boardMetadata,
 		...(attachments.length > 0 ? { attachments } : {}),
 	};

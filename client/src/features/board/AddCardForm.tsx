@@ -1,5 +1,6 @@
 import type { Dispatch, Ref } from "react";
 import {
+	type TaskActionCommandDefinition,
 	type TaskFieldCommandDefinition,
 	type TaskFileCommandDefinition,
 	TaskTitleEditor,
@@ -9,6 +10,10 @@ import type {
 	TaskMetadataAction,
 	TaskMetadataDraft,
 } from "../../shared/taskMetadataDraft";
+import {
+	AddCardDetailChips,
+	type AddCardDetailChipsProps,
+} from "./AddCardDetailChips";
 import { AddCardImageChips } from "./AddCardImageChips";
 import type { StagedImage } from "./addCardImageStaging";
 
@@ -19,6 +24,8 @@ interface AddCardFormProps {
 	stageCapMessage: string | null;
 	fields: TaskFieldCommandDefinition[];
 	fileCommand: TaskFileCommandDefinition;
+	actionCommands: TaskActionCommandDefinition[];
+	details: AddCardDetailChipsProps;
 	draft: TaskMetadataDraft;
 	dispatch: Dispatch<TaskMetadataAction>;
 	editorRef: Ref<TaskTitleEditorHandle>;
@@ -36,6 +43,8 @@ export function AddCardForm({
 	stageCapMessage,
 	fields,
 	fileCommand,
+	actionCommands,
+	details,
 	draft,
 	dispatch,
 	editorRef,
@@ -77,12 +86,14 @@ export function AddCardForm({
 						ref={editorRef}
 						fields={fields}
 						fileCommands={[fileCommand]}
+						actionCommands={actionCommands}
 						draft={draft}
 						dispatch={dispatch}
 						placeholder="What needs doing?"
 						ariaLabel="Task title"
 					/>
 				</div>
+				<AddCardDetailChips {...details} />
 				<AddCardImageChips
 					stagedImages={stagedImages}
 					onRemove={onRemoveImage}

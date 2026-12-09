@@ -697,3 +697,129 @@ describe("AddCard", () => {
 		expect(onAddCard.mock.calls[0]?.[0]).not.toHaveProperty("statusId");
 	});
 });
+
+async function openDetailCommand(label: string) {
+	const textarea = getTitleTextarea();
+	const baseTitle = textarea.value.replace(/\s+$/, "");
+	fireEvent.change(textarea, {
+		target: { value: baseTitle ? `${baseTitle} ` : "" },
+	});
+	fireEvent.keyDown(textarea, { key: "@" });
+	fireEvent.change(textarea, {
+		target: {
+			value: `${baseTitle ? `${baseTitle} ` : ""}@${label.toLowerCase()}`,
+		},
+	});
+	await waitFor(() =>
+		expect(screen.getByRole("option", { name: label })).toBeTruthy(),
+	);
+	fireEvent.click(screen.getByRole("option", { name: label }));
+	return screen.getByRole("dialog", { name: label });
+}
+
+describe("AddCard description", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockReadyCatalogs();
+	});
+
+	afterEach(() => cleanup());
+
+	it("fills the description from the @ menu and sends it on submit", async () => {
+		const onAddCard = vi.fn().mockResolvedValue(undefined);
+		renderAddCard(onAddCard);
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		fireEvent.change(getTitleTextarea(), { target: { value: "Fix login" } });
+
+		await openDetailCommand("Description");
+		expect(getTitleTextarea().value).toBe("Fix login");
+		const editor = screen.getByRole("textbox", {
+			name: "Card description",
+		}) as HTMLTextAreaElement;
+		fireEvent.change(editor, {
+			target: { value: "  Steps:\nopen the page  " },
+		});
+		// Enter inside the popover is a newline, never a form submit.
+		fireEvent.keyDown(editor, { key: "Enter" });
+		expect(onAddCard).not.toHaveBeenCalled();
+
+		fireEvent.keyDown(editor, { key: "Escape" });
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog", { name: "Description" })).toBeNull(),
+		);
+		// Escape peels the popover only; the add-card form stays open.
+		expect(getTitleTextarea()).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: /^Description: Steps:/ }),
+		).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: /add to board/i }));
+		await waitFor(() => expect(onAddCard).toHaveBeenCalledTimes(1));
+		expect(onAddCard).toHaveBeenCalledWith({
+			columnId: 42,
+			title: "Fix login",
+			description: "Steps:\nopen the page",
+		});
+	});
+
+	it("omits a whitespace-only description and clears via the chip", async () => {
+		const onAddCard = vi.fn().mockResolvedValue(undefined);
+		renderAddCard(onAddCard);
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		fireEvent.change(getTitleTextarea(), { target: { value: "Fix login" } });
+
+		await openDetailCommand("Description");
+		fireEvent.change(
+			screen.getByRole("textbox", { name: "Card description" }),
+			{ target: { value: "Drop me" } },
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: "Remove description" }));
+		expect(screen.queryByRole("button", { name: /^Description:/ })).toBeNull();
+
+		await openDetailCommand("Description");
+		fireEvent.change(
+			screen.getByRole("textbox", { name: "Card description" }),
+			{ target: { value: "   " } },
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: /add to board/i }));
+		await waitFor(() => expect(onAddCard).toHaveBeenCalledTimes(1));
+		expect(onAddCard.mock.calls[0]?.[0]).not.toHaveProperty("description");
+	});
+
+	it("does not steal focus back to the title on an outside click", async () => {
+		renderAddCard();
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+
+		await openDetailCommand("Description");
+		const cancel = screen.getByRole("button", { name: "Cancel" });
+		fireEvent.mouseDown(cancel);
+		cancel.focus();
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog", { name: "Description" })).toBeNull(),
+		);
+		await new Promise((resolve) => requestAnimationFrame(resolve));
+		expect(document.activeElement).toBe(cancel);
+	});
+
+	it("resets the description after cancel", async () => {
+		renderAddCard();
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+
+		await openDetailCommand("Description");
+		fireEvent.change(
+			screen.getByRole("textbox", { name: "Card description" }),
+			{ target: { value: "Forget me" } },
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		expect(screen.queryByRole("button", { name: /^Description:/ })).toBeNull();
+	});
+});

@@ -1,4 +1,4 @@
-import { Image, Plus } from "lucide-react";
+import { AlignLeft, Image, Plus } from "lucide-react";
 import {
 	type RefObject,
 	useCallback,
@@ -10,9 +10,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
-import {
-	type TaskFileCommandDefinition,
-	type TaskTitleEditorHandle,
+import type {
+	TaskActionCommandDefinition,
+	TaskFileCommandDefinition,
+	TaskTitleEditorHandle,
 } from "../../shared/TaskTitleEditor";
 import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import { getBoardTaskFieldDefinitions } from "../../shared/taskFieldDefinitions";
@@ -21,7 +22,12 @@ import {
 	taskMetadataReducer,
 } from "../../shared/taskMetadataDraft";
 import type { Column } from "../../types";
+import {
+	AddCardDescriptionPopover,
+	type AddCardDetailCloseReason,
+} from "./AddCardDescriptionPopover";
 import { AddCardForm } from "./AddCardForm";
+import { useAddCardDetails } from "./useAddCardDetails";
 import { useAddCardImageStaging } from "./useAddCardImageStaging";
 import { useAddCardSubmit } from "./useAddCardSubmit";
 
@@ -67,6 +73,8 @@ export default function AddCard({
 		removeStagedImage,
 		resetStagedImages,
 	} = useAddCardImageStaging();
+	const { details, openPopover, setOpenPopover, setDescription, resetDetails } =
+		useAddCardDetails();
 	const editorRef = useRef<TaskTitleEditorHandle>(null);
 	const editorShellRef = useRef<HTMLDivElement>(null);
 	const triggerRef = useRef<HTMLButtonElement>(null);
@@ -118,14 +126,44 @@ export default function AddCard({
 		[stageFiles],
 	);
 
+	const actionCommands = useMemo<TaskActionCommandDefinition[]>(
+		() => [
+			{
+				kind: "action",
+				id: "description",
+				label: "Description",
+				icon: (
+					<AlignLeft
+						size={14}
+						className="shrink-0 text-neutral-500"
+						aria-hidden
+					/>
+				),
+				onSelect: () => setOpenPopover("description"),
+			},
+		],
+		[setOpenPopover],
+	);
+
+	const closeDetailPopover = useCallback(
+		(reason: AddCardDetailCloseReason) => {
+			setOpenPopover(null);
+			// An outside click already moved focus where the user wanted it.
+			if (reason !== "outside") focusTitle(editorShellRef.current, false);
+		},
+		[setOpenPopover],
+	);
+
 	const close = useCallback(() => {
 		resetStagedImages();
+		resetDetails();
 		setOpen(false);
-	}, [resetStagedImages]);
+	}, [resetDetails, resetStagedImages]);
 
-	const { submitting, submit } = useAddCardSubmit({
+	const { submitting, fieldErrors, submit } = useAddCardSubmit({
 		columnId: column.id,
 		draft,
+		details,
 		stagedImages,
 		hasUnreadyStaged,
 		setStagedImages,
@@ -133,6 +171,7 @@ export default function AddCard({
 		onAddCard,
 		onSuccess: () => {
 			dispatch({ type: "reset" });
+			resetDetails();
 			setOpen(false);
 		},
 		editorRef,
@@ -167,25 +206,41 @@ export default function AddCard({
 	}
 
 	return (
-		<AddCardForm
-			submitting={submitting}
-			hasUnreadyStaged={hasUnreadyStaged}
-			stagedImages={stagedImages}
-			stageCapMessage={stageCapMessage}
-			fields={fields}
-			fileCommand={imageFileCommand}
-			draft={draft}
-			dispatch={dispatch}
-			editorRef={editorRef}
-			editorShellRef={editorShellRef}
-			onSubmit={() => {
-				void submit();
-			}}
-			onCancel={close}
-			onRemoveImage={removeStagedImage}
-			onRetryUpload={() => {
-				void submit();
-			}}
-		/>
+		<>
+			<AddCardForm
+				submitting={submitting}
+				hasUnreadyStaged={hasUnreadyStaged}
+				stagedImages={stagedImages}
+				stageCapMessage={stageCapMessage}
+				fields={fields}
+				fileCommand={imageFileCommand}
+				actionCommands={actionCommands}
+				details={{
+					description: details.description,
+					descriptionError: fieldErrors.description,
+					onEditDescription: () => setOpenPopover("description"),
+					onClearDescription: () => setDescription(""),
+				}}
+				draft={draft}
+				dispatch={dispatch}
+				editorRef={editorRef}
+				editorShellRef={editorShellRef}
+				onSubmit={() => {
+					void submit();
+				}}
+				onCancel={close}
+				onRemoveImage={removeStagedImage}
+				onRetryUpload={() => {
+					void submit();
+				}}
+			/>
+			<AddCardDescriptionPopover
+				open={openPopover === "description" && !submitting}
+				anchorRef={editorShellRef}
+				value={details.description}
+				onChange={setDescription}
+				onClose={closeDetailPopover}
+			/>
+		</>
 	);
 }

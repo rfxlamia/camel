@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import { createInitialTaskMetadataDraft } from "../../shared/taskMetadataDraft";
 import {
+	buildBoardPayload,
 	countStagedSlots,
 	mapStagedImagesToAttachments,
 	type StagedImage,
@@ -56,5 +58,15 @@ describe("addCardImageStaging", () => {
 			},
 		];
 		expect(mapStagedImagesToAttachments(entries)).toEqual([prepared, prepared]);
+	});
+
+	it("adds a trimmed description only when it has content", () => {
+		const draft = createInitialTaskMetadataDraft();
+		expect(
+			buildBoardPayload(1, "Ship", draft, [], { description: "  Why  " }),
+		).toEqual({ columnId: 1, title: "Ship", description: "Why" });
+		expect(
+			buildBoardPayload(1, "Ship", draft, [], { description: " \n " }),
+		).toEqual({ columnId: 1, title: "Ship" });
 	});
 });

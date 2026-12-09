@@ -20,6 +20,7 @@ import {
 	type StagedImage,
 	uploadFailureMessage,
 } from "./addCardImageStaging";
+import type { AddCardDetails } from "./useAddCardDetails";
 
 const CHIP_FIELD_PREFIXES: Partial<
 	Record<keyof TaskCreateFieldErrors, string>
@@ -35,6 +36,7 @@ const CHIP_FIELD_PREFIXES: Partial<
 interface UseAddCardSubmitOptions {
 	columnId: number;
 	draft: TaskMetadataDraft;
+	details: AddCardDetails;
 	stagedImages: StagedImage[];
 	hasUnreadyStaged: boolean;
 	setStagedImages: Dispatch<SetStateAction<StagedImage[]>>;
@@ -50,6 +52,7 @@ interface UseAddCardSubmitOptions {
 export function useAddCardSubmit({
 	columnId,
 	draft,
+	details,
 	stagedImages,
 	hasUnreadyStaged,
 	setStagedImages,
@@ -73,7 +76,13 @@ export function useAddCardSubmit({
 		setFieldErrors({});
 		try {
 			await onAddCard(
-				buildBoardPayload(columnId, candidate.title, draft, stagedImages),
+				buildBoardPayload(
+					columnId,
+					candidate.title,
+					draft,
+					stagedImages,
+					details,
+				),
 			);
 			resetStagedImages();
 			onSuccess();
@@ -90,6 +99,7 @@ export function useAddCardSubmit({
 		}
 	}, [
 		columnId,
+		details,
 		draft,
 		editorRef,
 		hasUnreadyStaged,
