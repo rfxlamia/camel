@@ -16,16 +16,28 @@
  * Requires a running PostgreSQL instance. Gated behind RUN_INTEGRATION=1.
  *
  * Run:
- *   RUN_INTEGRATION=1 npx vitest run src/modules/workspaces/invite-always-lifecycle.integration.test.ts
+ *   RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/workspaces/invite-always-lifecycle.integration.test.ts
  */
 import "dotenv/config";
-import express from "express";
+import express, { type RequestHandler } from "express";
 import request from "supertest";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import { db } from "../../db/kysely.js";
 import { domainBus, EVENTS } from "../../events.js";
-import { invitesRouter } from "./invites.js";
-import { membersRouter } from "./members.js";
+import { api } from "../../routes.js";
+
+vi.mock("../../auth.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../../auth.js")>()),
+	requireAuth: ((_req, _res, next) => next()) satisfies RequestHandler,
+}));
 
 const stamp = Date.now();
 const ownerUsername = `ia-owner-${stamp}`;
@@ -48,8 +60,7 @@ function appAs(user: TestUser) {
 		(req as Record<string, unknown>).user = user;
 		next();
 	});
-	app.use("/workspaces/:workspaceId", membersRouter);
-	app.use("/workspaces/:workspaceId", invitesRouter);
+	app.use("/api", api);
 	return app;
 }
 
@@ -147,7 +158,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 			// Owner invites the already-registered Bob.
 			const inviteRes = await request(ownerApp)
-				.post(`/workspaces/${workspaceId}/members`)
+				.post(`/api/workspaces/${workspaceId}/members`)
 				.send({ username: bobUsername });
 			expect(inviteRes.status).toBe(201);
 			expect(inviteRes.body).toMatchObject({
@@ -168,7 +179,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 			// Owner sees the pending invitation; Bob is not listed as a member.
 			const ownerView = await request(ownerApp).get(
-				`/workspaces/${workspaceId}/members`,
+				`/api/workspaces/${workspaceId}/members`,
 			);
 			expect(ownerView.status).toBe(200);
 			expect(
@@ -182,15 +193,38 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 			// Duplicate invite of the same username is rejected.
 			const dupRes = await request(ownerApp)
-				.post(`/workspaces/${workspaceId}/members`)
+				.post(`/api/workspaces/${workspaceId}/members`)
 				.send({ username: bobUsername });
 			expect(dupRes.status).toBe(409);
 
+			const listedBefore = await request(bobApp).get("/api/workspaces");
+			expect(listedBefore.status).toBe(200);
+			expect(listedBefore.body.pendingInvites).toEqual([
+				expect.objectContaining({ id: inviteRes.body.id, workspaceId }),
+			]);
+
+			const starsBefore = await request(bobApp).get(
+				`/api/workspaces/${workspaceId}/stars`,
+			);
+			expect(starsBefore.status).toBe(404);
+
+			const wrongRecipient = await request(miaApp).post(
+				`/api/workspaces/${workspaceId}/invites/${inviteRes.body.id}/accept`,
+			);
+			expect(wrongRecipient.status).toBe(404);
+
 			// Bob accepts: membership established, invite gone, MEMBER_JOINED once.
 			const acceptRes = await request(bobApp).post(
-				`/workspaces/${workspaceId}/invites/${inviteRes.body.id}/accept`,
+				`/api/workspaces/${workspaceId}/invites/${inviteRes.body.id}/accept`,
 			);
 			expect(acceptRes.status).toBe(200);
+
+			const listedAfter = await request(bobApp).get("/api/workspaces");
+			expect(listedAfter.status).toBe(200);
+			expect(listedAfter.body.pendingInvites).toEqual([]);
+			expect(listedAfter.body.workspaces).toEqual([
+				expect.objectContaining({ id: workspaceId, role: "member" }),
+			]);
 
 			const membersAfter = await db
 				.selectFrom("workspace_members")
@@ -199,6 +233,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				.select("user_id")
 				.execute();
 			expect(membersAfter).toHaveLength(1);
+
+			const starsAfter = await request(bobApp).get(
+				`/api/workspaces/${workspaceId}/stars`,
+			);
+			expect(starsAfter.status).toBe(200);
 
 			const invitesAfter = await db
 				.selectFrom("workspace_invites")
@@ -213,12 +252,12 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 		it("Scenario B: a cancelled pending invitation can no longer be accepted", async () => {
 			const inviteRes = await request(ownerApp)
-				.post(`/workspaces/${workspaceId}/members`)
+				.post(`/api/workspaces/${workspaceId}/members`)
 				.send({ username: carolUsername });
 			expect(inviteRes.status).toBe(201);
 
 			const ownerView = await request(ownerApp).get(
-				`/workspaces/${workspaceId}/members`,
+				`/api/workspaces/${workspaceId}/members`,
 			);
 			expect(
 				ownerView.body.invites.some(
@@ -227,7 +266,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			).toBe(true);
 
 			const cancelRes = await request(ownerApp).delete(
-				`/workspaces/${workspaceId}/invites/${inviteRes.body.id}`,
+				`/api/workspaces/${workspaceId}/invites/${inviteRes.body.id}`,
 			);
 			expect(cancelRes.status).toBe(204);
 
@@ -237,7 +276,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				displayName: "Carol",
 			});
 			const acceptRes = await request(carolApp).post(
-				`/workspaces/${workspaceId}/invites/${inviteRes.body.id}/accept`,
+				`/api/workspaces/${workspaceId}/invites/${inviteRes.body.id}/accept`,
 			);
 			expect(acceptRes.status).toBe(404);
 
@@ -255,13 +294,13 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			// neither a member nor invite-pending). Re-inviting Bob would 409
 			// because he became a member via Scenario A acceptance.
 			const inviteRes = await request(ownerApp)
-				.post(`/workspaces/${workspaceId}/members`)
+				.post(`/api/workspaces/${workspaceId}/members`)
 				.send({ username: carolUsername });
 			expect(inviteRes.status).toBe(201);
 
 			// A plain member gets no privileged invitation data.
 			const miaView = await request(miaApp).get(
-				`/workspaces/${workspaceId}/members`,
+				`/api/workspaces/${workspaceId}/members`,
 			);
 			expect(miaView.status).toBe(200);
 			expect(miaView.body.invites).toBeUndefined();
@@ -273,7 +312,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 			// A plain member cannot cancel someone else's invitation.
 			const miaCancel = await request(miaApp).delete(
-				`/workspaces/${workspaceId}/invites/${inviteRes.body.id}`,
+				`/api/workspaces/${workspaceId}/invites/${inviteRes.body.id}`,
 			);
 			expect(miaCancel.status).toBe(404);
 
@@ -284,7 +323,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				displayName: "Carol",
 			});
 			const carolDecline = await request(carolApp).delete(
-				`/workspaces/${workspaceId}/invites/${inviteRes.body.id}`,
+				`/api/workspaces/${workspaceId}/invites/${inviteRes.body.id}`,
 			);
 			expect(carolDecline.status).toBe(204);
 

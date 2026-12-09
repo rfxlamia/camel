@@ -6,7 +6,7 @@ import { positiveIdParam } from "../../validators/schemas.js";
 import { listStars, setStar } from "./starred-data.js";
 
 export const starredRouter = Router({ mergeParams: true });
-starredRouter.use(requireWorkspaceMember);
+starredRouter.use("/stars", requireWorkspaceMember);
 starredRouter.get("/stars", async (req, res) => {
 	res.json(await listStars(pool, req.user!.id, req.workspace!.workspaceId));
 });
