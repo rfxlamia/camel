@@ -1,5 +1,7 @@
 import { ArrowUpRight, CalendarDays } from "lucide-react";
 import { tagClass } from "../../shared/atomClasses";
+import type { MyWorkItem } from "../../shared/myWorkTypes";
+import { RowAvatars } from "./MyWorkRowTags";
 import type { MyWorkDueTone } from "./myWorkDueDate";
 
 // Full literals so Tailwind can see every class (brief: `-100` bg + `-900` text).
@@ -16,17 +18,20 @@ function dueCopy(tone: MyWorkDueTone, date: string) {
 	return { text: date, label: `Due ${date}` };
 }
 
-/** Due chip plus the hover "Open" hint on the row's trailing edge. */
+/** Assignees, due chip and the hover "Open" hint on the row's trailing edge. */
 export function RowDueMeta({
 	formatted,
 	tone,
+	assignees = [],
 }: {
 	formatted: string | null;
 	tone: MyWorkDueTone | null;
+	assignees?: MyWorkItem["assignees"];
 }) {
 	const copy = formatted && tone ? dueCopy(tone, formatted) : null;
 	return (
 		<span className="flex w-[5.75rem] shrink-0 flex-col items-end gap-1 text-right text-xs tabular-nums sm:w-28">
+			<RowAvatars assignees={assignees} />
 			{copy && tone ? (
 				<span
 					className={`${tagClass} gap-1 ${TONE_CLASS[tone]}`}

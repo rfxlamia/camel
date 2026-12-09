@@ -1,7 +1,9 @@
 import { ArrowUpRight } from "lucide-react";
+import { useId } from "react";
 import { tagClass } from "../../shared/atomClasses";
 import type { MyWorkItem } from "../../shared/myWorkTypes";
 import { RowDueMeta } from "./MyWorkRowDue";
+import { hasRowTags, RowTags } from "./MyWorkRowTags";
 import {
 	dueTone,
 	dueValueOf,
@@ -72,10 +74,12 @@ function RowSummary({
 	item,
 	view,
 	showWorkspace,
+	tagsId,
 }: {
 	item: MyWorkItem;
 	view: RowView;
 	showWorkspace: boolean;
+	tagsId: string;
 }) {
 	return (
 		<span className="min-w-0 flex-1">
@@ -92,6 +96,7 @@ function RowSummary({
 					statusLabel={view.statusLabel}
 				/>
 			</span>
+			<RowTags id={tagsId} item={item} />
 			{showWorkspace && (
 				<span
 					className="mt-1 block min-w-0 max-w-[16rem] truncate text-neutral-600 text-xs"
@@ -154,11 +159,13 @@ export function RowButton({
 	showWorkspace: boolean;
 	onActivate: () => void;
 }) {
+	const tagsId = useId();
 	return (
 		<button
 			type="button"
 			onClick={onActivate}
 			aria-label={`Open ${item.key} ${item.title}`}
+			aria-describedby={hasRowTags(item) ? tagsId : undefined}
 			className={`group/row relative flex min-w-0 flex-1 items-start gap-3 bg-white text-left transition-colors hover:bg-primary-100/35 active:bg-primary-100/55 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-600 motion-reduce:transition-none ${
 				compact ? "px-3 py-2.5" : "px-4 py-3 md:px-5"
 			}`}
@@ -169,10 +176,16 @@ export function RowButton({
 				aria-hidden
 			/>
 			<StatusMark group={view.group} />
-			<RowSummary item={item} view={view} showWorkspace={showWorkspace} />
+			<RowSummary
+				item={item}
+				view={view}
+				showWorkspace={showWorkspace}
+				tagsId={tagsId}
+			/>
 			<RowDueMeta
 				formatted={formatDueDate(view.dueValue)}
 				tone={view.dueTone}
+				assignees={item.assignees}
 			/>
 			<span
 				className="flex shrink-0 items-center gap-1 text-primary-700 sm:hidden"

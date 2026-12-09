@@ -178,6 +178,54 @@ describe("MyWorkRow", () => {
 		});
 	});
 
+	it("shows tags and assignees and describes the row button with them", () => {
+		render(
+			<ul>
+				<MyWorkRow
+					item={makeItem("board", {
+						priority: {
+							id: 9,
+							kind: "priority",
+							name: "High",
+							position: 1,
+							colour: "#c0392b",
+						},
+						labels: [
+							{
+								id: 1,
+								kind: "label",
+								name: "Bug",
+								position: 1,
+								colour: "#4e9d6a",
+							},
+						],
+						checklist: { done: 1, total: 4 },
+						assignees: [{ id: 3, username: "ana", displayName: "Ana Ruiz" }],
+					})}
+				/>
+			</ul>,
+		);
+		const row = screen.getByTestId("my-work-row-7-board-AT-17");
+		const action = within(row).getByRole("button", { name: /Open AT-17/ });
+		const describedBy = action.getAttribute("aria-describedby");
+		expect(describedBy).toBeTruthy();
+		const tags = document.getElementById(describedBy as string);
+		expect(tags?.textContent).toContain("Priority: High");
+		expect(tags?.textContent).toContain("Bug");
+		expect(tags?.textContent).toContain("Checklist: 1 of 4 done");
+		expect(within(row).getByLabelText("Assigned to Ana Ruiz")).toBeTruthy();
+	});
+
+	it("leaves the row button undescribed without tags", () => {
+		render(
+			<ul>
+				<MyWorkRow item={makeItem("board", { checklist: undefined })} />
+			</ul>,
+		);
+		const action = screen.getByRole("button", { name: /Open AT-17/ });
+		expect(action.getAttribute("aria-describedby")).toBeNull();
+	});
+
 	it("omits due chrome when the board item has no due date", () => {
 		render(
 			<ul>
