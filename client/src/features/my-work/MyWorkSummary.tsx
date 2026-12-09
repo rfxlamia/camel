@@ -33,15 +33,17 @@ export default function MyWorkSummary({ items }: { items: MyWorkItem[] }) {
 				label="In progress"
 				value={counts.inProgress}
 				testId="my-work-summary-in-progress"
+				group="started"
 				illustration={statInProgress}
-				note={statCopy("inProgress", counts.inProgress)}
+				copy={statCopy("inProgress", counts.inProgress)}
 			/>
 			<StatCard
 				label="Not started"
 				value={counts.notStarted}
 				testId="my-work-summary-not-started"
+				group="backlog"
 				illustration={statNotStarted}
-				note={statCopy("notStarted", counts.notStarted)}
+				copy={statCopy("notStarted", counts.notStarted)}
 			/>
 		</section>
 	);

@@ -1,6 +1,8 @@
 import heroBusy from "./assets/hero-busy.webp";
 import heroCaughtUp from "./assets/hero-caught-up.webp";
 import heroOnTrack from "./assets/hero-on-track.webp";
+import { MY_WORK_GROUP_STYLE } from "./myWorkGroupStyle";
+import type { MyWorkStatusGroup } from "./myWorkStatus";
 import type { MyWorkHeroTier } from "./myWorkSummaryCopy";
 import { heroCopy } from "./myWorkSummaryCopy";
 import type { MyWorkSummaryCounts } from "./myWorkSummaryCounts";
@@ -67,24 +69,26 @@ export function StatCard({
 	label,
 	value,
 	testId,
+	group,
 	illustration,
-	note,
+	copy,
 }: {
 	label: string;
 	value: number;
 	testId: string;
+	/** Status group whose tray tint and `-700` tone the card shares. */
+	group: MyWorkStatusGroup;
 	illustration: string;
-	note: string;
+	copy: { title: string; body: string };
 }) {
+	const style = MY_WORK_GROUP_STYLE[group];
 	return (
-		// Image beside the text on mobile and xl+; on top at md–lg, where the
-		// stat column (~200px) is too narrow to share a row (as the hero image).
 		<div
 			data-testid={`my-work-summary-card-${testId.replace("my-work-summary-", "")}`}
-			className="flex items-center gap-3 rounded-lg border border-neutral-200 bg-white p-5 shadow-sm md:flex-col-reverse md:items-start xl:flex-row xl:items-center xl:gap-4"
+			className={`relative overflow-hidden rounded-lg p-5 ${style.tray}`}
 		>
-			<div className="min-w-0 flex-1">
-				<p className="font-medium text-neutral-600 text-sm">{label}</p>
+			<div className="relative z-10">
+				<p className="font-medium text-neutral-700 text-sm">{label}</p>
 				<p className="mt-0.5 flex items-baseline gap-1">
 					<span
 						data-testid={testId}
@@ -92,20 +96,23 @@ export function StatCard({
 					>
 						{value}
 					</span>
-					<span className="font-medium text-neutral-600 text-sm">
+					<span className="font-medium text-neutral-700 text-sm">
 						{value === 1 ? "task" : "tasks"}
 					</span>
 				</p>
-				<p className="mt-1 text-neutral-600 text-xs">{note}</p>
+				<p className={`mt-3 font-bold text-base ${style.iconTone}`}>
+					{copy.title}
+				</p>
+				<p className="mt-0.5 text-neutral-700 text-xs">{copy.body}</p>
 			</div>
-			{/* 160px source: 80px is the largest size that stays sharp at 2x. */}
+			{/* Background art: cropped into the corner, behind the text. */}
 			<img
 				src={illustration}
 				alt=""
-				width={80}
-				height={80}
+				width={160}
+				height={160}
 				draggable={false}
-				className="h-16 w-16 shrink-0 select-none md:h-14 md:w-14 xl:h-20 xl:w-20"
+				className="pointer-events-none absolute -right-8 -bottom-8 h-36 w-36 select-none md:h-24 md:w-24 xl:h-40 xl:w-40"
 			/>
 		</div>
 	);

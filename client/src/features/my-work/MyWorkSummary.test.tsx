@@ -79,24 +79,26 @@ describe("MyWorkSummary", () => {
 		expect(container.querySelectorAll("img")).toHaveLength(3);
 	});
 
-	it("adds microcopy to the stat cards", () => {
+	it("tints stat cards by group with a title, note and corner illustration", () => {
 		render(<MyWorkSummary items={[item(1, "started")]} />);
-		expect(screen.getByText("Keep them moving.")).toBeTruthy();
-		expect(screen.getByText("Queue is clear.")).toBeTruthy();
-	});
-
-	it("places each stat illustration after its text so it sits beside it", () => {
-		render(<MyWorkSummary items={[item(1, "started")]} />);
-		for (const card of ["in-progress", "not-started"]) {
+		const cases = [
+			["in-progress", "bg-cat-butter-100", "In motion.", "Keep them moving."],
+			[
+				"not-started",
+				"bg-cat-lavender-100",
+				"All clear.",
+				"Nothing waiting to start.",
+			],
+		] as const;
+		for (const [card, surface, title, note] of cases) {
 			const root = screen.getByTestId(`my-work-summary-card-${card}`);
-			const label = within(root).getByText(/In progress|Not started/);
+			expect(root.className).toContain(surface);
+			expect(root.className).toContain("overflow-hidden");
+			expect(within(root).getByText(title)).toBeTruthy();
+			expect(within(root).getByText(note)).toBeTruthy();
 			const illustration = root.querySelector("img");
 			expect(illustration?.getAttribute("alt")).toBe("");
-			expect(
-				label.compareDocumentPosition(illustration as Node) &
-					Node.DOCUMENT_POSITION_FOLLOWING,
-			).toBeTruthy();
-			expect(root.className).toContain("xl:flex-row");
+			expect(illustration?.className).toContain("absolute");
 		}
 	});
 

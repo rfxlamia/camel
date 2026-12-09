@@ -52,9 +52,13 @@ export function heroCopy(counts: MyWorkSummaryCounts): MyWorkHeroCopy {
 export function statCopy(
 	stat: "inProgress" | "notStarted",
 	value: number,
-): string {
+): { title: string; body: string } {
 	if (stat === "inProgress") {
-		return value === 0 ? "Nothing underway yet." : "Keep them moving.";
+		return value === 0
+			? { title: "A fresh start.", body: "Nothing underway yet." }
+			: { title: "In motion.", body: "Keep them moving." };
 	}
-	return value === 0 ? "Queue is clear." : "Ready when you are.";
+	return value === 0
+		? { title: "All clear.", body: "Nothing waiting to start." }
+		: { title: "Let's get going.", body: "Ready when you are." };
 }

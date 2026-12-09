@@ -67,10 +67,12 @@ describe("heroCopy", () => {
 });
 
 describe("statCopy", () => {
-	it("words in-progress and not-started counts", () => {
-		expect(statCopy("inProgress", 0)).toBe("Nothing underway yet.");
-		expect(statCopy("inProgress", 3)).toBe("Keep them moving.");
-		expect(statCopy("notStarted", 0)).toBe("Queue is clear.");
-		expect(statCopy("notStarted", 1)).toBe("Ready when you are.");
+	it.each([
+		["inProgress", 0, "A fresh start.", "Nothing underway yet."],
+		["inProgress", 3, "In motion.", "Keep them moving."],
+		["notStarted", 0, "All clear.", "Nothing waiting to start."],
+		["notStarted", 1, "Let's get going.", "Ready when you are."],
+	] as const)("words %s at %i", (stat, value, title, body) => {
+		expect(statCopy(stat, value)).toEqual({ title, body });
 	});
 });
