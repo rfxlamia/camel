@@ -5,13 +5,11 @@ import {
 	type RefObject,
 	useCallback,
 	useEffect,
-	useLayoutEffect,
 	useRef,
-	useState,
 } from "react";
 import { createPortal } from "react-dom";
 import { MAX_ATTACHMENT_BYTES } from "./imageAttachments";
-import { computePopoverPosition, type ViewportRect } from "./popoverPlacement";
+import { useAnchoredPopover } from "./useAnchoredPopover";
 
 const POPOVER_WIDTH = 320;
 const POPOVER_HEIGHT = 250;
@@ -45,64 +43,14 @@ export default function ImageUploadPopover({
 	const popoverRef = useRef<HTMLDivElement>(null);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const selectButtonRef = useRef<HTMLButtonElement>(null);
-	const [position, setPosition] = useState<{
-		top: number;
-		left: number;
-		originX: number;
-		placement: "above" | "below";
-	} | null>(null);
-
-	useLayoutEffect(() => {
-		if (!open) return;
-
-		const updatePosition = () => {
-			const anchor = anchorRef.current;
-			if (!anchor) return;
-			const trigger: ViewportRect = anchor.getBoundingClientRect();
-			const popover = popoverRef.current;
-			const popoverWidth = popover?.offsetWidth || POPOVER_WIDTH;
-			const popoverHeight = popover?.offsetHeight || POPOVER_HEIGHT;
-			const next = computePopoverPosition({
-				trigger,
-				popoverWidth,
-				popoverHeight,
-				viewportWidth: window.innerWidth,
-				viewportHeight: window.innerHeight,
-			});
-			const top = Math.min(
-				Math.max(next.top, 8),
-				Math.max(8, window.innerHeight - popoverHeight - 8),
-			);
-			setPosition({
-				top,
-				left: next.left,
-				originX: Math.min(
-					Math.max(trigger.left - next.left, 8),
-					Math.max(popoverWidth - 8, 8),
-				),
-				placement: next.placement,
-			});
-		};
-
-		setPosition(null);
-		updatePosition();
-		const raf = requestAnimationFrame(updatePosition);
-		window.addEventListener("resize", updatePosition);
-		document.addEventListener("scroll", updatePosition, true);
-		const resizeObserver =
-			typeof ResizeObserver !== "undefined"
-				? new ResizeObserver(updatePosition)
-				: null;
-		if (popoverRef.current && resizeObserver) {
-			resizeObserver.observe(popoverRef.current);
-		}
-		return () => {
-			cancelAnimationFrame(raf);
-			window.removeEventListener("resize", updatePosition);
-			document.removeEventListener("scroll", updatePosition, true);
-			resizeObserver?.disconnect();
-		};
-	}, [anchorRef, open]);
+	const style = useAnchoredPopover({
+		open,
+		anchorRef,
+		popoverRef,
+		onClose,
+		fallbackWidth: POPOVER_WIDTH,
+		fallbackHeight: POPOVER_HEIGHT,
+	});
 
 	useEffect(() => {
 		if (!open) return;
@@ -118,29 +66,6 @@ export default function ImageUploadPopover({
 		input.addEventListener("cancel", handleCancel);
 		return () => input.removeEventListener("cancel", handleCancel);
 	}, [onClose, open]);
-
-	useEffect(() => {
-		if (!open) return;
-		const onPointerDown = (event: MouseEvent) => {
-			const target = event.target;
-			if (!(target instanceof Node)) return;
-			if (popoverRef.current?.contains(target)) return;
-			if (anchorRef.current?.contains(target)) return;
-			onClose();
-		};
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape") return;
-			event.preventDefault();
-			event.stopPropagation();
-			onClose();
-		};
-		document.addEventListener("mousedown", onPointerDown);
-		document.addEventListener("keydown", onKeyDown, true);
-		return () => {
-			document.removeEventListener("mousedown", onPointerDown);
-			document.removeEventListener("keydown", onKeyDown, true);
-		};
-	}, [anchorRef, onClose, open]);
 
 	const handlePaste = useCallback(
 		(event: ClipboardEvent<HTMLDivElement>) => {
@@ -176,16 +101,7 @@ export default function ImageUploadPopover({
 			role="dialog"
 			aria-label="Upload images"
 			className="max-h-[calc(100vh-1rem)] w-[min(20rem,calc(100vw-1rem))] overflow-y-auto rounded-lg border border-neutral-200 bg-white p-3 shadow-[0_8px_24px_rgba(23,42,62,0.14)] animate-popover-in motion-reduce:animate-none"
-			style={{
-				position: "fixed",
-				top: position?.top ?? 0,
-				left: position?.left ?? 0,
-				zIndex: 50,
-				visibility: position ? "visible" : "hidden",
-				transformOrigin: position
-					? `${position.originX}px ${position.placement === "below" ? "top" : "bottom"}`
-					: undefined,
-			}}
+			style={style}
 			onPaste={handlePaste}
 		>
 			<div className="flex items-start justify-between gap-3 px-1 pb-2">

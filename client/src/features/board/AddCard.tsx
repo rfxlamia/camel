@@ -10,9 +10,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
-import {
-	type TaskFileCommandDefinition,
-	type TaskTitleEditorHandle,
+import type {
+	TaskFileCommandDefinition,
+	TaskTitleEditorHandle,
 } from "../../shared/TaskTitleEditor";
 import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import { getBoardTaskFieldDefinitions } from "../../shared/taskFieldDefinitions";
@@ -22,6 +22,9 @@ import {
 } from "../../shared/taskMetadataDraft";
 import type { Column } from "../../types";
 import { AddCardForm } from "./AddCardForm";
+import { focusTitle } from "./addCardFocus";
+import { useAddCardDetailCommands } from "./useAddCardDetailCommands";
+import { useAddCardDetails } from "./useAddCardDetails";
 import { useAddCardImageStaging } from "./useAddCardImageStaging";
 import { useAddCardSubmit } from "./useAddCardSubmit";
 
@@ -33,12 +36,6 @@ interface Props {
 		triggerSlot: HTMLDivElement | null;
 		menuRef: RefObject<HTMLButtonElement>;
 	};
-}
-
-function focusTitle(shell: HTMLDivElement | null, reveal: boolean) {
-	const title = shell?.querySelector("textarea");
-	if (reveal) title?.scrollIntoView?.({ block: "nearest", inline: "center" });
-	title?.focus({ preventScroll: reveal });
 }
 
 export default function AddCard({
@@ -67,6 +64,8 @@ export default function AddCard({
 		removeStagedImage,
 		resetStagedImages,
 	} = useAddCardImageStaging();
+	const detailState = useAddCardDetails();
+	const { details, resetDetails } = detailState;
 	const editorRef = useRef<TaskTitleEditorHandle>(null);
 	const editorShellRef = useRef<HTMLDivElement>(null);
 	const triggerRef = useRef<HTMLButtonElement>(null);
@@ -120,12 +119,14 @@ export default function AddCard({
 
 	const close = useCallback(() => {
 		resetStagedImages();
+		resetDetails();
 		setOpen(false);
-	}, [resetStagedImages]);
+	}, [resetDetails, resetStagedImages]);
 
-	const { submitting, submit } = useAddCardSubmit({
+	const { submitting, fieldErrors, submit } = useAddCardSubmit({
 		columnId: column.id,
 		draft,
+		details,
 		stagedImages,
 		hasUnreadyStaged,
 		setStagedImages,
@@ -133,12 +134,19 @@ export default function AddCard({
 		onAddCard,
 		onSuccess: () => {
 			dispatch({ type: "reset" });
+			resetDetails();
 			setOpen(false);
 		},
 		editorRef,
 		editorShellRef,
 		fields,
 		open,
+	});
+	const { actionCommands, chips, popovers } = useAddCardDetailCommands({
+		state: detailState,
+		editorShellRef,
+		fieldErrors,
+		popoversEnabled: !submitting,
 	});
 
 	if (!open) {
@@ -167,25 +175,30 @@ export default function AddCard({
 	}
 
 	return (
-		<AddCardForm
-			submitting={submitting}
-			hasUnreadyStaged={hasUnreadyStaged}
-			stagedImages={stagedImages}
-			stageCapMessage={stageCapMessage}
-			fields={fields}
-			fileCommand={imageFileCommand}
-			draft={draft}
-			dispatch={dispatch}
-			editorRef={editorRef}
-			editorShellRef={editorShellRef}
-			onSubmit={() => {
-				void submit();
-			}}
-			onCancel={close}
-			onRemoveImage={removeStagedImage}
-			onRetryUpload={() => {
-				void submit();
-			}}
-		/>
+		<>
+			<AddCardForm
+				submitting={submitting}
+				hasUnreadyStaged={hasUnreadyStaged}
+				stagedImages={stagedImages}
+				stageCapMessage={stageCapMessage}
+				fields={fields}
+				fileCommand={imageFileCommand}
+				actionCommands={actionCommands}
+				details={chips}
+				draft={draft}
+				dispatch={dispatch}
+				editorRef={editorRef}
+				editorShellRef={editorShellRef}
+				onSubmit={() => {
+					void submit();
+				}}
+				onCancel={close}
+				onRemoveImage={removeStagedImage}
+				onRetryUpload={() => {
+					void submit();
+				}}
+			/>
+			{popovers}
+		</>
 	);
 }

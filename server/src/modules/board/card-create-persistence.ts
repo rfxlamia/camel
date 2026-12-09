@@ -5,6 +5,7 @@ import type { DBExecutor } from "../../db/kysely.js";
 import type { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { addCardAssignee } from "../../lib/card-assignees.js";
 import { hydrateCardResponses } from "../../lib/card-response.js";
+import { insertNewCardChecklist } from "../../lib/checklist-items.js";
 import { recordActivity } from "../../lib/helpers.js";
 import type { NormalizedTaskCreateMetadata } from "../../lib/work-item-create-metadata.js";
 import type {
@@ -146,6 +147,29 @@ async function recordCreatedCardActivity(
 	}
 }
 
+async function insertCreatedChecklist(
+	trx: DBExecutor,
+	input: CreateInput,
+	cardId: number,
+): Promise<void> {
+	const items = await insertNewCardChecklist(trx, {
+		workspaceId: input.workspaceId,
+		cardId,
+		createdBy: input.actor.id,
+		titles: input.checklist,
+	});
+	// Same event shape as the checklist route's POST.
+	for (const item of items) {
+		await recordActivity(
+			trx,
+			input.actor,
+			input.workspaceId,
+			"checklist_item_added",
+			{ cardId, payload: { itemId: item.id, title: item.title } },
+		);
+	}
+}
+
 export async function persistCreatedCard(
 	trx: DBExecutor,
 	input: CreateInput,
@@ -165,6 +189,7 @@ export async function persistCreatedCard(
 		attachments,
 	);
 	await recordCreatedCardActivity(trx, input, prepared, cardId, attachmentRows);
+	await insertCreatedChecklist(trx, input, cardId);
 	const card = await hydrateCreatedCard(trx, cardId, input.workspaceId);
 	return {
 		kind: "ok",

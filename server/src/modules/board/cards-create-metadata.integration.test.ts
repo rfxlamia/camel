@@ -269,6 +269,55 @@ integration("POST /cards — atomic metadata create", () => {
 		).toHaveLength(1);
 	});
 
+	it("creates the checklist atomically with the card", async () => {
+		const response = await request(app)
+			.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
+			.send({
+				columnId: fixtures.columnId,
+				title: "With checklist",
+				checklist: ["Write tests", " Ship it "],
+			});
+		expect(response.status).toBe(201);
+		expect(response.body.checklist).toEqual({ done: 0, total: 2 });
+		const items = await query<{ title: string; done: boolean }>(
+			"SELECT title, done FROM card_checklist_items WHERE card_id = $1 ORDER BY position, id",
+			[response.body.id],
+		);
+		expect(items).toEqual([
+			{ title: "Write tests", done: false },
+			{ title: "Ship it", done: false },
+		]);
+		const events = await query<{ payload: { title: string } }>(
+			"SELECT payload FROM card_events WHERE card_id = $1 AND event_type = 'checklist_item_added' ORDER BY id",
+			[response.body.id],
+		);
+		expect(events.map((event) => event.payload.title)).toEqual([
+			"Write tests",
+			"Ship it",
+		]);
+		expect(mockPublishEvent).toHaveBeenCalledTimes(1);
+	});
+
+	it("rejects an invalid checklist without persisting the card", async () => {
+		const response = await request(app)
+			.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
+			.send({
+				columnId: fixtures.columnId,
+				title: "Bad checklist",
+				checklist: ["ok", ""],
+			});
+		expect(response.status).toBe(400);
+		expect(response.body).toEqual({
+			error: "Some card fields are invalid",
+			fieldErrors: { checklist: "checklist items cannot be blank" },
+		});
+		expect(
+			await query("SELECT id FROM cards WHERE workspace_id = $1", [
+				WORKSPACE_ID,
+			]),
+		).toHaveLength(0);
+	});
+
 	it("Merge explicit and signable-column assignees", async () => {
 		const response = await request(app)
 			.post(`/api/workspaces/${WORKSPACE_ID}/cards`)

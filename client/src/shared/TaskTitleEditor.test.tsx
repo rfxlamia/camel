@@ -9,6 +9,7 @@ import {
 import { useReducer } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	type TaskActionCommandDefinition,
 	type TaskFieldCommandDefinition,
 	type TaskFileCommandDefinition,
 	TaskTitleEditor,
@@ -518,6 +519,76 @@ describe("TaskTitleEditor", () => {
 
 		expect(onFilesSelected).toHaveBeenCalledWith(files);
 		expect(dispatch).not.toHaveBeenCalled();
+		expect(textarea.value).toBe("Fix login");
+		expect(screen.queryByRole("listbox")).toBeNull();
+	});
+
+	it("runs an action command on Enter and strips the @query from the title", () => {
+		const onSelect = vi.fn();
+		const dispatch = vi.fn();
+		const descriptionCommand: TaskActionCommandDefinition = {
+			kind: "action",
+			id: "description",
+			label: "Description",
+			onSelect,
+		};
+		render(
+			<TaskTitleEditor
+				fields={boardFields()}
+				actionCommands={[descriptionCommand]}
+				fileCommands={[
+					{
+						kind: "file",
+						id: "image",
+						label: "Image",
+						accept: "image/png",
+						onFilesSelected: vi.fn(),
+					},
+				]}
+				draft={createInitialTaskMetadataDraft()}
+				dispatch={dispatch}
+			/>,
+		);
+
+		const textarea = getTitleTextarea();
+		fireEvent.change(textarea, { target: { value: "Fix login " } });
+		fireEvent.keyDown(textarea, { key: "@" });
+		fireEvent.change(textarea, { target: { value: "Fix login @" } });
+		const labels = screen
+			.getAllByRole("option")
+			.map((option) => option.textContent);
+		expect(labels).toEqual(["Assignee", "Priority", "Description", "Image"]);
+
+		fireEvent.change(textarea, { target: { value: "Fix login @desc" } });
+		expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+			"Description",
+		]);
+		fireEvent.keyDown(textarea, { key: "Enter" });
+
+		expect(onSelect).toHaveBeenCalledTimes(1);
+		expect(dispatch).not.toHaveBeenCalled();
+		expect(textarea.value).toBe("Fix login");
+		expect(screen.queryByRole("listbox")).toBeNull();
+	});
+
+	it("runs an action command when its menu row is clicked", () => {
+		const onSelect = vi.fn();
+		render(
+			<TaskTitleEditor
+				fields={boardFields()}
+				actionCommands={[
+					{ kind: "action", id: "description", label: "Description", onSelect },
+				]}
+				draft={createInitialTaskMetadataDraft()}
+				dispatch={vi.fn()}
+			/>,
+		);
+
+		const textarea = getTitleTextarea();
+		fireEvent.change(textarea, { target: { value: "Fix login @de" } });
+		fireEvent.click(screen.getByRole("option", { name: "Description" }));
+
+		expect(onSelect).toHaveBeenCalledTimes(1);
 		expect(textarea.value).toBe("Fix login");
 		expect(screen.queryByRole("listbox")).toBeNull();
 	});

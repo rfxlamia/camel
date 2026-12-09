@@ -61,6 +61,7 @@ function serializeBoardCreateMetadata(body: BoardCreatePayload): string {
 		projectId: body.projectId,
 		phaseId: body.phaseId,
 		dueDate: body.dueDate,
+		checklist: body.checklist,
 	});
 }
 function buildAttachmentFormData(
@@ -118,6 +119,7 @@ export function createBoardApi(request: ApiRequest) {
 						projectId: body.projectId,
 						phaseId: body.phaseId,
 						dueDate: body.dueDate,
+						checklist: body.checklist,
 					}),
 				},
 				{ userInitiated: true, userAction: "submit" },

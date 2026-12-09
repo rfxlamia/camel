@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import { checkWipLimit } from "../../core/wip.js";
 import type { DBExecutor } from "../../db/kysely.js";
 import { validateAttachmentPairs } from "../../lib/attachment-validation.js";
+import { createCardChecklistSchema } from "../../lib/checklist-items.js";
 import { extractIntegerIds } from "../../lib/integer-ids.js";
 import { validateTaskCreateMetadata } from "../../lib/work-item-create-metadata.js";
 import { lockTaskCreateReferences } from "../../lib/workspace-mutation-lock.js";
@@ -134,6 +135,19 @@ async function validateSignableAssignee(
 	}
 }
 
+function parseCreateChecklist(
+	body: CreateBody,
+): { checklist: string[] } | { error: string } {
+	if (!("checklist" in body) || body.checklist === undefined) {
+		return { checklist: [] };
+	}
+	const parsed = createCardChecklistSchema.safeParse(body.checklist);
+	if (parsed.success) return { checklist: parsed.data };
+	return {
+		error: parsed.error.issues[0]?.message ?? "checklist is invalid",
+	};
+}
+
 function parseRequestBody(req: Request): CreateBody {
 	if (!req.is("multipart/form-data")) return (req.body ?? {}) as CreateBody;
 	const metadata = (req.body as Record<string, unknown> | undefined)?.metadata;
@@ -211,6 +225,14 @@ export async function prepareCreateRequest(
 			error: description.error ?? "invalid description",
 		};
 	}
+	const checklist = parseCreateChecklist(body);
+	if ("error" in checklist) {
+		return {
+			kind: "bad_request",
+			error: "Some card fields are invalid",
+			fieldErrors: { checklist: checklist.error },
+		};
+	}
 	// Last: inspects file contents, so run it only once the cheap body checks pass.
 	const attachmentValidationError = await validateAttachmentPairs(attachments);
 	if (attachmentValidationError) {
@@ -225,6 +247,7 @@ export async function prepareCreateRequest(
 			actor: req.user!,
 			title: title.trimmed as string,
 			description: description.trimmed ?? "",
+			checklist: checklist.checklist,
 		},
 		attachments,
 	};

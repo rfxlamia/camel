@@ -697,3 +697,311 @@ describe("AddCard", () => {
 		expect(onAddCard.mock.calls[0]?.[0]).not.toHaveProperty("statusId");
 	});
 });
+
+async function openDetailCommand(label: string) {
+	const textarea = getTitleTextarea();
+	const baseTitle = textarea.value.replace(/\s+$/, "");
+	fireEvent.change(textarea, {
+		target: { value: baseTitle ? `${baseTitle} ` : "" },
+	});
+	fireEvent.keyDown(textarea, { key: "@" });
+	fireEvent.change(textarea, {
+		target: {
+			value: `${baseTitle ? `${baseTitle} ` : ""}@${label.toLowerCase()}`,
+		},
+	});
+	await waitFor(() =>
+		expect(screen.getByRole("option", { name: label })).toBeTruthy(),
+	);
+	fireEvent.click(screen.getByRole("option", { name: label }));
+	return screen.getByRole("dialog", { name: label });
+}
+
+describe("AddCard description", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockReadyCatalogs();
+	});
+
+	afterEach(() => cleanup());
+
+	it("fills the description from the @ menu and sends it on submit", async () => {
+		const onAddCard = vi.fn().mockResolvedValue(undefined);
+		renderAddCard(onAddCard);
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		fireEvent.change(getTitleTextarea(), { target: { value: "Fix login" } });
+
+		await openDetailCommand("Description");
+		expect(getTitleTextarea().value).toBe("Fix login");
+		const editor = screen.getByRole("textbox", {
+			name: "Card description",
+		}) as HTMLTextAreaElement;
+		fireEvent.change(editor, {
+			target: { value: "  Steps:\nopen the page  " },
+		});
+		// Enter inside the popover is a newline, never a form submit.
+		fireEvent.keyDown(editor, { key: "Enter" });
+		expect(onAddCard).not.toHaveBeenCalled();
+
+		fireEvent.keyDown(editor, { key: "Escape" });
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog", { name: "Description" })).toBeNull(),
+		);
+		// Escape peels the popover only; the add-card form stays open.
+		expect(getTitleTextarea()).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: /^Description: Steps:/ }),
+		).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: /add to board/i }));
+		await waitFor(() => expect(onAddCard).toHaveBeenCalledTimes(1));
+		expect(onAddCard).toHaveBeenCalledWith({
+			columnId: 42,
+			title: "Fix login",
+			description: "Steps:\nopen the page",
+		});
+	});
+
+	it("omits a whitespace-only description and clears via the chip", async () => {
+		const onAddCard = vi.fn().mockResolvedValue(undefined);
+		renderAddCard(onAddCard);
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		fireEvent.change(getTitleTextarea(), { target: { value: "Fix login" } });
+
+		await openDetailCommand("Description");
+		fireEvent.change(
+			screen.getByRole("textbox", { name: "Card description" }),
+			{ target: { value: "Drop me" } },
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		const remove = screen.getByRole("button", { name: "Remove description" });
+		remove.focus();
+		expect(fireEvent.keyDown(remove, { key: "Enter" })).toBe(true);
+		expect(onAddCard).not.toHaveBeenCalled();
+		fireEvent.click(remove);
+		expect(screen.queryByRole("button", { name: /^Description:/ })).toBeNull();
+
+		await openDetailCommand("Description");
+		fireEvent.change(
+			screen.getByRole("textbox", { name: "Card description" }),
+			{ target: { value: "   " } },
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: /add to board/i }));
+		await waitFor(() => expect(onAddCard).toHaveBeenCalledTimes(1));
+		expect(onAddCard.mock.calls[0]?.[0]).not.toHaveProperty("description");
+	});
+
+	it("does not steal focus back to the title on an outside click", async () => {
+		renderAddCard();
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+
+		await openDetailCommand("Description");
+		const cancel = screen.getByRole("button", { name: "Cancel" });
+		fireEvent.mouseDown(cancel);
+		cancel.focus();
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog", { name: "Description" })).toBeNull(),
+		);
+		await new Promise((resolve) => requestAnimationFrame(resolve));
+		expect(document.activeElement).toBe(cancel);
+	});
+
+	it("resets the description after cancel", async () => {
+		renderAddCard();
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+
+		await openDetailCommand("Description");
+		fireEvent.change(
+			screen.getByRole("textbox", { name: "Card description" }),
+			{ target: { value: "Forget me" } },
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		expect(screen.queryByRole("button", { name: /^Description:/ })).toBeNull();
+	});
+});
+
+describe("AddCard checklist", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockReadyCatalogs();
+	});
+
+	afterEach(() => cleanup());
+
+	function addItem(value: string) {
+		const input = screen.getByRole("textbox", { name: "New checklist item" });
+		fireEvent.change(input, { target: { value } });
+		fireEvent.keyDown(input, { key: "Enter" });
+	}
+
+	it("builds the checklist from the @ menu and sends it on submit", async () => {
+		const onAddCard = vi.fn().mockResolvedValue(undefined);
+		renderAddCard(onAddCard);
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		fireEvent.change(getTitleTextarea(), { target: { value: "Release" } });
+
+		await openDetailCommand("Checklist");
+		addItem("Write tests");
+		addItem("  ");
+		addItem("Tag build");
+		addItem("Ship");
+		expect(onAddCard).not.toHaveBeenCalled();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Remove checklist item: Tag build" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		expect(
+			screen.getByRole("button", { name: "Checklist: 2 items" }),
+		).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: /add to board/i }));
+		await waitFor(() => expect(onAddCard).toHaveBeenCalledTimes(1));
+		expect(onAddCard).toHaveBeenCalledWith({
+			columnId: 42,
+			title: "Release",
+			checklist: ["Write tests", "Ship"],
+		});
+	});
+
+	it("keeps an un-entered item when Add to board is clicked directly", async () => {
+		const onAddCard = vi.fn().mockResolvedValue(undefined);
+		renderAddCard(onAddCard);
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		fireEvent.change(getTitleTextarea(), { target: { value: "Release" } });
+
+		await openDetailCommand("Checklist");
+		fireEvent.change(
+			screen.getByRole("textbox", { name: "New checklist item" }),
+			{ target: { value: "Ship" } },
+		);
+		const add = screen.getByRole("button", { name: /add to board/i });
+		fireEvent.mouseDown(add);
+		fireEvent.click(add);
+
+		await waitFor(() => expect(onAddCard).toHaveBeenCalledTimes(1));
+		expect(onAddCard).toHaveBeenCalledWith({
+			columnId: 42,
+			title: "Release",
+			checklist: ["Ship"],
+		});
+	});
+
+	it("keeps a pending item through title Enter, a failed submit, and button activation", async () => {
+		const onAddCard = vi
+			.fn()
+			.mockRejectedValueOnce(new Error("Offline"))
+			.mockResolvedValueOnce(undefined);
+		renderAddCard(onAddCard);
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		fireEvent.change(getTitleTextarea(), { target: { value: "Release" } });
+
+		await openDetailCommand("Checklist");
+		addItem("Write tests");
+		fireEvent.change(
+			screen.getByRole("textbox", { name: "New checklist item" }),
+			{ target: { value: "  Ship  " } },
+		);
+		getTitleTextarea().focus();
+		fireEvent.keyDown(getTitleTextarea(), { key: "Enter" });
+
+		expect(onAddCard).toHaveBeenNthCalledWith(1, {
+			columnId: 42,
+			title: "Release",
+			checklist: ["Write tests", "Ship"],
+		});
+		const item = await screen.findByRole("textbox", {
+			name: "New checklist item",
+		});
+		expect((item as HTMLInputElement).value).toBe("  Ship  ");
+		// Keyboard and assistive technology can activate a button without mousedown.
+		fireEvent.click(screen.getByRole("button", { name: /add to board/i }));
+		await waitFor(() => expect(onAddCard).toHaveBeenCalledTimes(2));
+		expect(onAddCard.mock.calls[1]).toEqual(onAddCard.mock.calls[0]);
+	});
+
+	it("commits a typed item on Done and pluralises the chip", async () => {
+		renderAddCard();
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+
+		await openDetailCommand("Checklist");
+		fireEvent.change(
+			screen.getByRole("textbox", { name: "New checklist item" }),
+			{ target: { value: "Ship" } },
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		expect(
+			screen.getByRole("button", { name: "Checklist: 1 item" }),
+		).toBeTruthy();
+	});
+
+	it("keeps only one detail popover open when switching", async () => {
+		renderAddCard();
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+
+		await openDetailCommand("Checklist");
+		addItem("A");
+		fireEvent.mouseDown(getTitleTextarea());
+		await openDetailCommand("Description");
+		expect(screen.getAllByRole("dialog")).toHaveLength(1);
+
+		fireEvent.mouseDown(
+			screen.getByRole("button", { name: "Checklist: 1 item" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Checklist: 1 item" }));
+		expect(screen.getAllByRole("dialog")).toHaveLength(1);
+		expect(screen.getByRole("dialog", { name: "Checklist" })).toBeTruthy();
+	});
+
+	it("clears the checklist from the chip and refocuses the title", async () => {
+		const onAddCard = vi.fn().mockResolvedValue(undefined);
+		renderAddCard(onAddCard);
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		fireEvent.change(getTitleTextarea(), { target: { value: "Release" } });
+
+		await openDetailCommand("Checklist");
+		addItem("A");
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		const edit = screen.getByRole("button", { name: "Checklist: 1 item" });
+		edit.focus();
+		expect(fireEvent.keyDown(edit, { key: "Enter" })).toBe(true);
+		expect(onAddCard).not.toHaveBeenCalled();
+		fireEvent.click(edit);
+		expect(screen.getByRole("dialog", { name: "Checklist" })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: "Remove checklist" }));
+		expect(screen.queryByRole("button", { name: /^Checklist:/ })).toBeNull();
+		expect(document.activeElement).toBe(getTitleTextarea());
+
+		fireEvent.click(screen.getByRole("button", { name: /add to board/i }));
+		await waitFor(() => expect(onAddCard).toHaveBeenCalledTimes(1));
+		expect(onAddCard.mock.calls[0]?.[0]).not.toHaveProperty("checklist");
+	});
+
+	it("resets the checklist after cancel", async () => {
+		renderAddCard();
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+
+		await openDetailCommand("Checklist");
+		addItem("A");
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		expect(screen.queryByRole("button", { name: /^Checklist:/ })).toBeNull();
+	});
+});

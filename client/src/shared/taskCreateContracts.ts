@@ -8,6 +8,8 @@ export type BoardCreatePayload = {
 	projectId?: number | null;
 	phaseId?: number | null;
 	dueDate?: string | null;
+	/** Checklist item titles created with the card, in order. */
+	checklist?: string[];
 	attachments?: Array<{ thumbnail: File; original: File }>;
 };
 
@@ -28,6 +30,7 @@ export type TaskCreateFieldErrors = Partial<
 	Record<
 		| "title"
 		| "description"
+		| "checklist"
 		| "statusId"
 		| "assigneeIds"
 		| "priorityId"

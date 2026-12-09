@@ -35,7 +35,12 @@ export async function createCard(req: Request, res: Response) {
 	const { workspaceId } = req.workspace!;
 	const preparedRequest = await prepareCreateRequest(req, workspaceId);
 	if (preparedRequest.kind === "bad_request") {
-		return sendValidationError(res, { error: preparedRequest.error });
+		return sendValidationError(res, {
+			error: preparedRequest.error,
+			...(preparedRequest.fieldErrors
+				? { fieldErrors: preparedRequest.fieldErrors }
+				: {}),
+		});
 	}
 
 	const { input, attachments } = preparedRequest;

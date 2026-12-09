@@ -78,3 +78,61 @@ describe("prepareCreateRequest validation order", () => {
 		expect(result.kind).toBe("ready");
 	});
 });
+
+describe("prepareCreateRequest checklist", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockValidateAttachmentPairs.mockResolvedValue(null);
+	});
+
+	it("defaults to an empty checklist when absent", async () => {
+		const result = await prepareCreateRequest(
+			jsonReq({ columnId: 1, title: "Fix login" }),
+			1,
+		);
+		expect(result.kind === "ready" && result.input.checklist).toEqual([]);
+	});
+
+	it.each([
+		["JSON", jsonReq],
+		["multipart", multipartReq],
+	])("accepts trimmed checklist items from a %s body", async (_kind, req) => {
+		const result = await prepareCreateRequest(
+			req({ columnId: 1, title: "Fix login", checklist: [" A ", "B", "B"] }),
+			1,
+		);
+		expect(result.kind === "ready" && result.input.checklist).toEqual([
+			"A",
+			"B",
+			"B",
+		]);
+	});
+
+	it.each([
+		["a string", "A,B", "checklist must be an array"],
+		["null", null, "checklist must be an array"],
+		["a blank item", ["A", "  "], "checklist items cannot be blank"],
+		[
+			"an over-long item",
+			["x".repeat(501)],
+			"checklist items must be at most 500 characters",
+		],
+		[
+			"too many items",
+			Array.from({ length: 51 }, (_, i) => `Item ${i}`),
+			"checklist can have at most 50 items",
+		],
+		["a non-string item", [1], "checklist items must be strings"],
+	])("rejects %s with a checklist field error", async (_case, checklist, message) => {
+		const result = await prepareCreateRequest(
+			jsonReq({ columnId: 1, title: "Fix login", checklist }),
+			1,
+		);
+		expect(result).toEqual({
+			kind: "bad_request",
+			error: "Some card fields are invalid",
+			fieldErrors: { checklist: message },
+		});
+		expect(mockValidateAttachmentPairs).not.toHaveBeenCalled();
+	});
+});
