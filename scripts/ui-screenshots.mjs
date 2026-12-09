@@ -2,7 +2,9 @@
 // Takes screenshots of Camel's main pages for a pull request comment.
 //
 // Signs in as the seeded demo account (server/src/db/seed.ts), visits each
-// page in PAGES and writes one PNG per page plus manifest.json to OUT_DIR.
+// page in PAGES, then seeds and shoots the #237 collaboration views
+// (scripts/ui-screenshots-collab.mjs, with a teammate the workflow adds), and
+// writes one PNG per shot plus manifest.json to OUT_DIR.
 // No model is involved: the same steps run on every pull request.
 //
 // Usage: BASE_URL=http://127.0.0.1:5173 OUT_DIR=ui-screenshots-out \
@@ -13,6 +15,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { shootCollaboration } from "./ui-screenshots-collab.mjs";
 
 const BASE_URL = (process.env.BASE_URL ?? "http://127.0.0.1:5173").replace(
 	/\/$/,
@@ -21,6 +24,8 @@ const BASE_URL = (process.env.BASE_URL ?? "http://127.0.0.1:5173").replace(
 const OUT_DIR = process.env.OUT_DIR ?? "ui-screenshots-out";
 const USERNAME = process.env.DEMO_USERNAME ?? "demo";
 const PASSWORD = process.env.DEMO_PASSWORD ?? "password";
+// Signs in with the demo password; the workflow adds it in its CI database.
+const TEAMMATE = process.env.TEAMMATE_USERNAME ?? "sinta";
 // Time for data to load after navigation. The app keeps an SSE stream open,
 // so the network never goes idle and cannot be waited on.
 const SETTLE_MS = Number(process.env.SETTLE_MS ?? 2000);
@@ -112,6 +117,22 @@ async function main() {
 					error: String(error?.message ?? error),
 				});
 			}
+		}
+		try {
+			await shootCollaboration({
+				browser,
+				page,
+				baseUrl: BASE_URL,
+				teammate: { username: TEAMMATE, password: PASSWORD },
+				capture,
+				settle,
+				errors,
+			});
+		} catch (error) {
+			errors.push({
+				name: "collaboration",
+				error: String(error?.message ?? error),
+			});
 		}
 	}
 

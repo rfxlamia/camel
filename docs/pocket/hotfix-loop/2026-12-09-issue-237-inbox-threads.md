@@ -127,4 +127,4 @@
 
 ## Amendments
 
-- none
+- 2026-12-09, PR #250 follow-up ("Tambah shot fitur baru"): the UI screenshots workflow adds a CI-only teammate (`sinta`) to the demo workspace, and `scripts/ui-screenshots-collab.mjs` seeds through the API a card with a checklist and a mention thread plus a project with dated items and two milestones, then shoots the card detail, the inbox mention thread and the timeline. Plan reviewed (CRITICAL: a seeding error must not drop the manifest; fixed with per-unit try/catch). Tests first: `ui-screenshots-collab.test.mjs` keeps every seeded date inside the timeline window for any weekday. The teammate SQL step and every seeding call were run against a scratch copy of a freshly seeded database (all expected statuses, exactly one mention notification for demo). The shots themselves are checked in the PR comment.
