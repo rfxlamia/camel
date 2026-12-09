@@ -77,28 +77,36 @@ export function StatCard({
 	note: string;
 }) {
 	return (
-		<div className="rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
+		// Image beside the text on mobile and xl+; on top at md–lg, where the
+		// stat column (~200px) is too narrow to share a row (as the hero image).
+		<div
+			data-testid={`my-work-summary-card-${testId.replace("my-work-summary-", "")}`}
+			className="flex items-center gap-3 rounded-lg border border-neutral-200 bg-white p-5 shadow-sm md:flex-col-reverse md:items-start xl:flex-row xl:items-center xl:gap-4"
+		>
+			<div className="min-w-0 flex-1">
+				<p className="font-medium text-neutral-600 text-sm">{label}</p>
+				<p className="mt-0.5 flex items-baseline gap-1">
+					<span
+						data-testid={testId}
+						className="font-bold text-2xl text-ink tabular-nums"
+					>
+						{value}
+					</span>
+					<span className="font-medium text-neutral-600 text-sm">
+						{value === 1 ? "task" : "tasks"}
+					</span>
+				</p>
+				<p className="mt-1 text-neutral-600 text-xs">{note}</p>
+			</div>
+			{/* 160px source: 80px is the largest size that stays sharp at 2x. */}
 			<img
 				src={illustration}
 				alt=""
-				width={56}
-				height={56}
+				width={80}
+				height={80}
 				draggable={false}
-				className="h-14 w-14 select-none"
+				className="h-16 w-16 shrink-0 select-none md:h-14 md:w-14 xl:h-20 xl:w-20"
 			/>
-			<p className="mt-2 font-medium text-neutral-600 text-sm">{label}</p>
-			<p className="mt-0.5 flex items-baseline gap-1">
-				<span
-					data-testid={testId}
-					className="font-bold text-2xl text-ink tabular-nums"
-				>
-					{value}
-				</span>
-				<span className="font-medium text-neutral-600 text-sm">
-					{value === 1 ? "task" : "tasks"}
-				</span>
-			</p>
-			<p className="mt-1 text-neutral-600 text-xs">{note}</p>
 		</div>
 	);
 }

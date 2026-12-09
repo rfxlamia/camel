@@ -85,6 +85,21 @@ describe("MyWorkSummary", () => {
 		expect(screen.getByText("Queue is clear.")).toBeTruthy();
 	});
 
+	it("places each stat illustration after its text so it sits beside it", () => {
+		render(<MyWorkSummary items={[item(1, "started")]} />);
+		for (const card of ["in-progress", "not-started"]) {
+			const root = screen.getByTestId(`my-work-summary-card-${card}`);
+			const label = within(root).getByText(/In progress|Not started/);
+			const illustration = root.querySelector("img");
+			expect(illustration?.getAttribute("alt")).toBe("");
+			expect(
+				label.compareDocumentPosition(illustration as Node) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+			expect(root.className).toContain("xl:flex-row");
+		}
+	});
+
 	it("drops an item while its mark-done mutation is pending", () => {
 		const pending = item(1, "started", { endDate: "2026-12-10" });
 		const { rerender } = render(
