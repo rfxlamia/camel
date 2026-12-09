@@ -47,10 +47,6 @@ export function StarredSidebar({ onNavigate }: { onNavigate?: () => void }) {
 				</span>
 			</div>
 			<p className="px-2.5 py-1 text-xs text-neutral-600">In this workspace</p>
-			<div className="flex items-center justify-between px-2.5 text-xs text-neutral-600">
-				Star this board
-				<StarButton kind="board" targetId={activeWorkspaceId} />
-			</div>
 			{stars.error && (
 				<p role="alert" className="px-2.5 text-xs text-error-900">
 					{stars.error}

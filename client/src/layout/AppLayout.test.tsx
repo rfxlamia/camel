@@ -67,6 +67,28 @@ vi.mock("../features/focus", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../features/focus")>();
 	return { ...actual, useFocusSession: () => mockFocusSession() };
 });
+vi.mock("../features/starred", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../features/starred")>();
+	return {
+		...actual,
+		StarButton: ({
+			kind,
+			targetId,
+			label,
+		}: {
+			kind: string;
+			targetId: number;
+			label?: string;
+		}) => (
+			<button
+				type="button"
+				aria-label={`Star ${label ?? kind}`}
+				data-kind={kind}
+				data-target-id={targetId}
+			/>
+		),
+	};
+});
 vi.mock("./sidebar", () => ({
 	default: () => <div data-testid="sidebar" />,
 	MobileNav: () => null,
@@ -484,6 +506,20 @@ describe("AppLayout shared page header", () => {
 		});
 		renderLayout("/my-work");
 		expect(screen.queryByRole("link", { name: "Invite" })).toBeNull();
+	});
+
+	it("puts the board star beside the Board title for the active workspace", () => {
+		renderLayout("/board");
+		const star = within(screen.getByRole("banner")).getByRole("button", {
+			name: "Star board",
+		});
+		expect(star.dataset.kind).toBe("board");
+		expect(star.dataset.targetId).toBe("7");
+	});
+
+	it("keeps the board star off other pages", () => {
+		renderLayout("/inbox");
+		expect(screen.queryByRole("button", { name: "Star board" })).toBeNull();
 	});
 
 	it("shows only the menu on a route outside the navigation", () => {

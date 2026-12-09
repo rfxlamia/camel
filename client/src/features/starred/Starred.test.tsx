@@ -89,7 +89,7 @@ describe("Starred", () => {
 		expect(screen.getByTestId("location").textContent).toBe("/board");
 		expect(
 			screen.getAllByRole("button", { name: "Unstar board" }),
-		).toHaveLength(2);
+		).toHaveLength(1);
 	});
 	it("keeps the new workspace list when an old toggle finishes", async () => {
 		let finishToggle!: () => void;

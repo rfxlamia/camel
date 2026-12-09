@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router";
 import { BoardHeaderStats, useBoard } from "../features/board";
 import { useNotificationsContext } from "../features/notifications";
 import { canEditWorkspaceSettings } from "../features/settings";
+import { StarButton } from "../features/starred";
 import PresenceBar from "../shared/PresenceBar";
 import { usePresence } from "../shared/PresenceContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
@@ -56,7 +57,7 @@ function InboxLink({ current }: { current: boolean }) {
  * presence, and Invite. Pages put their own subtitle/actions below it.
  */
 export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
-	const { activeWorkspace, user } = useWorkspace();
+	const { activeWorkspace, activeWorkspaceId, user } = useWorkspace();
 	const { presence } = usePresence();
 	const { pathname } = useLocation();
 	const { claimed, setSlot } = usePageHeaderSlot();
@@ -91,6 +92,15 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 					<PageIdentity
 						workspaceName={activeWorkspace?.name}
 						title={activeItem.label}
+						actions={
+							onBoard && activeWorkspaceId != null ? (
+								<StarButton
+									kind="board"
+									targetId={activeWorkspaceId}
+									label="board"
+								/>
+							) : undefined
+						}
 					/>
 				)}
 				<div ref={setSlot} className="contents" />
