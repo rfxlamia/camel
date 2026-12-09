@@ -13,6 +13,8 @@ import { type StarKind, type StarredItem, starredApi } from "./starredApi";
 
 interface Value {
 	items: StarredItem[];
+	/** True once the active workspace's list has resolved (or failed). */
+	loaded: boolean;
 	busy: boolean;
 	error: string | null;
 	toggle: (kind: StarKind, id: number) => Promise<void>;
@@ -25,13 +27,14 @@ export function StarredProvider({ children }: { children: ReactNode }) {
 	const [snapshot, setSnapshot] = useState<{
 		scope: string;
 		items: StarredItem[];
-	}>({ scope, items: [] });
+	}>({ scope: "", items: [] });
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const revision = useRef(0);
 	const currentScope = useRef(scope);
 	currentScope.current = scope;
-	const items = snapshot.scope === scope ? snapshot.items : [];
+	const loaded = snapshot.scope === scope;
+	const items = loaded ? snapshot.items : [];
 	const load = useCallback(async () => {
 		if (activeWorkspaceId === null || currentScope.current !== scope) return;
 		const request = ++revision.current;
@@ -84,8 +87,8 @@ export function StarredProvider({ children }: { children: ReactNode }) {
 		[activeWorkspaceId, busy, items, load, scope],
 	);
 	const value = useMemo(
-		() => ({ items, busy, error, toggle }),
-		[items, busy, error, toggle],
+		() => ({ items, loaded, busy, error, toggle }),
+		[items, loaded, busy, error, toggle],
 	);
 	return <Context.Provider value={value}>{children}</Context.Provider>;
 }

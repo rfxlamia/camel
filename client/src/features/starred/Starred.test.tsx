@@ -133,6 +133,67 @@ describe("Starred", () => {
 		);
 		await waitFor(() => expect(screen.queryByRole("link")).toBeNull());
 	});
+	it("collapses an empty Starred list to its label and one hint", async () => {
+		let resolve!: (value: unknown) => void;
+		state.list.mockReturnValueOnce(
+			new Promise((r) => {
+				resolve = r;
+			}),
+		);
+		render(
+			<MemoryRouter>
+				<StarredProvider>
+					<StarredSidebar />
+				</StarredProvider>
+			</MemoryRouter>,
+		);
+		const hint = "Star a board, project, or task to pin it here.";
+		expect(screen.queryByText(hint)).toBeNull();
+		await act(async () => resolve([]));
+		expect(screen.getByText(hint).className).toContain("text-neutral-600");
+		const section = screen.getByRole("region", { name: "Starred" });
+		expect(section.textContent).toBe(`Starred${hint}`);
+		expect(screen.queryByLabelText("0 starred items")).toBeNull();
+		expect(screen.queryByText("In this workspace")).toBeNull();
+		expect(screen.queryByText("Star this board")).toBeNull();
+		const heading = screen.getByRole("heading", { name: "Starred" });
+		for (const token of [
+			"text-[10px]",
+			"font-bold",
+			"uppercase",
+			"tracking-[0.08em]",
+			"text-neutral-600",
+		])
+			expect(heading.className).toContain(token);
+	});
+	it("shows the load error without the empty hint", async () => {
+		state.list.mockRejectedValue(new Error("boom"));
+		render(
+			<MemoryRouter>
+				<StarredProvider>
+					<StarredSidebar />
+				</StarredProvider>
+			</MemoryRouter>,
+		);
+		expect((await screen.findByRole("alert")).textContent).toContain(
+			"Couldn't load starred items",
+		);
+		expect(
+			screen.queryByText("Star a board, project, or task to pin it here."),
+		).toBeNull();
+	});
+	it("uses the canvas hover fill on star buttons and starred links", async () => {
+		state.list.mockResolvedValue([row]);
+		render(<App />);
+		const link = await screen.findByRole("link", { name: "Board one" });
+		for (const el of [
+			link,
+			...screen.getAllByRole("button", { name: "Unstar board" }),
+		]) {
+			expect(el.className).toContain("hover:bg-neutral-900/5");
+			expect(el.className).not.toContain("hover:bg-neutral-100");
+		}
+	});
 	it("drops stale workspace responses and clears revoked-access snapshots", async () => {
 		let resolve!: (value: unknown) => void;
 		state.list.mockReturnValueOnce(
