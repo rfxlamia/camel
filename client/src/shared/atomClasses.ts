@@ -33,3 +33,7 @@ export const buttonSecondaryClass =
 /** Ghost button: transparent pill, primary-700 text, primary-100 hover (brief "Button — Ghost"). */
 export const buttonGhostClass =
 	"inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-primary-700 transition-colors hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:text-neutral-500 disabled:hover:bg-transparent";
+
+/** Sidebar section label on canvas (brief `xs` token: 10px / 700 / uppercase / +0.08em). */
+export const sidebarSectionLabelClass =
+	"text-[10px] font-bold uppercase tracking-[0.08em] text-neutral-600";

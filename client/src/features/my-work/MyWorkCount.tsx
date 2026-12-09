@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useContext } from "react";
+import { CountBadge } from "../../shared/CountBadge";
 import {
 	EMPTY_MY_WORK_COUNT,
 	type MyWorkCountState,
@@ -20,11 +21,9 @@ export function MyWorkCountBadge() {
 	const { count } = useContext(CountContext);
 	if (count === null) return null;
 	return (
-		<span
-			aria-label={`${count} active ${count === 1 ? "task" : "tasks"} assigned to you`}
-			className="ml-auto rounded-full bg-white px-2 py-0.5 text-xs font-semibold tabular-nums text-neutral-700"
-		>
-			{count}
-		</span>
+		<CountBadge
+			count={count}
+			label={`${count} active ${count === 1 ? "task" : "tasks"} assigned to you`}
+		/>
 	);
 }

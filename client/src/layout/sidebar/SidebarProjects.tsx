@@ -3,6 +3,7 @@ import { NavLink } from "react-router";
 import { api } from "../../api";
 import { useBoard } from "../../features/board";
 import { StarButton } from "../../features/starred";
+import { sidebarSectionLabelClass } from "../../shared/atomClasses";
 import { type RollupResult, rollup } from "../../shared/trackerRollup";
 import type { TrackerProject, WorkItem } from "../../types";
 
@@ -142,7 +143,7 @@ function SidebarProjectRows({ workspaceId }: { workspaceId: number }) {
 		<section aria-labelledby="sidebar-projects-heading" className="mt-4">
 			<h2
 				id="sidebar-projects-heading"
-				className="px-2.5 pb-1 text-xs font-semibold text-neutral-600"
+				className={`px-2.5 pb-1 ${sidebarSectionLabelClass}`}
 			>
 				Projects
 			</h2>
@@ -160,7 +161,7 @@ function SidebarProjectRows({ workspaceId }: { workspaceId: number }) {
 						PROJECT_DOT_COLORS[project.id % PROJECT_DOT_COLORS.length];
 
 					return (
-						<li key={project.id} className="flex items-start">
+						<li key={project.id} className="group flex items-start">
 							<NavLink
 								to={`/tracker/p/${project.id}`}
 								className="min-w-0 flex-1 block rounded-md px-2.5 py-2 text-neutral-700 hover:bg-neutral-900/5 aria-[current=page]:bg-neutral-900/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
@@ -173,36 +174,34 @@ function SidebarProjectRows({ workspaceId }: { workspaceId: number }) {
 									<span className="min-w-0 flex-1 truncate text-sm font-medium">
 										{project.name}
 									</span>
-									{percent !== null && (
-										<span className="shrink-0 text-xs tabular-nums">
-											{percent}%
+									{openCount > 0 && (
+										<span className="shrink-0 text-xs text-neutral-600 tabular-nums">
+											{openCount} open
 										</span>
 									)}
 								</div>
-								<div className="mt-1 flex items-center gap-2 pl-4">
-									<span className="shrink-0 text-xs text-neutral-600 tabular-nums">
-										{openCount} open
-									</span>
-									{percent !== null && (
+								{percent !== null && (
+									<div
+										role="progressbar"
+										aria-label="Completion"
+										aria-valuenow={percent}
+										className="mt-1.5 ml-4 h-1 overflow-hidden rounded-full bg-neutral-900/5"
+									>
 										<div
-											role="progressbar"
-											aria-label="Completion"
-											aria-valuenow={percent}
-											className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-neutral-900/5"
-										>
-											<div
-												className="h-full rounded-full bg-ink"
-												style={{ width: `${percent}%` }}
-											/>
-										</div>
-									)}
-								</div>
+											className="h-full rounded-full bg-ink"
+											style={{ width: `${percent}%` }}
+										/>
+									</div>
+								)}
 							</NavLink>
-							<StarButton
-								kind="project"
-								targetId={project.id}
-								label={`project ${project.name}`}
-							/>
+							<div className="mt-1 shrink-0">
+								<StarButton
+									kind="project"
+									targetId={project.id}
+									label={`project ${project.name}`}
+									revealOnHover
+								/>
+							</div>
 						</li>
 					);
 				})}

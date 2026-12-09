@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router";
 import { BoardHeaderStats, useBoard } from "../features/board";
 import { useNotificationsContext } from "../features/notifications";
 import { canEditWorkspaceSettings } from "../features/settings";
+import { StarButton } from "../features/starred";
 import PresenceBar from "../shared/PresenceBar";
 import { usePresence } from "../shared/PresenceContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
@@ -56,7 +57,7 @@ function InboxLink({ current }: { current: boolean }) {
  * presence, and Invite. Pages put their own subtitle/actions below it.
  */
 export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
-	const { activeWorkspace, user } = useWorkspace();
+	const { activeWorkspace, activeWorkspaceId, user } = useWorkspace();
 	const { presence } = usePresence();
 	const { pathname } = useLocation();
 	const { claimed, setSlot } = usePageHeaderSlot();
@@ -97,7 +98,16 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 			</div>
 
 			<div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 md:gap-3">
-				{onBoard ? <AppBoardStats /> : <FocusIndicator />}
+				{onBoard && <AppBoardStats />}
+				{onBoard && activeWorkspaceId != null && (
+					<StarButton
+						kind="board"
+						targetId={activeWorkspaceId}
+						label="board"
+						size="header"
+					/>
+				)}
+				<FocusIndicator />
 				<InboxLink current={matchesRoute(pathname, "/inbox")} />
 				<PresenceBar users={presence} self={user} />
 				{canInvite && (

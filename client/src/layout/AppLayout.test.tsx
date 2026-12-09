@@ -67,6 +67,28 @@ vi.mock("../features/focus", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../features/focus")>();
 	return { ...actual, useFocusSession: () => mockFocusSession() };
 });
+vi.mock("../features/starred", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../features/starred")>();
+	return {
+		...actual,
+		StarButton: ({
+			kind,
+			targetId,
+			label,
+		}: {
+			kind: string;
+			targetId: number;
+			label?: string;
+		}) => (
+			<button
+				type="button"
+				aria-label={`Star ${label ?? kind}`}
+				data-kind={kind}
+				data-target-id={targetId}
+			/>
+		),
+	};
+});
 vi.mock("./sidebar", () => ({
 	default: () => <div data-testid="sidebar" />,
 	MobileNav: () => null,
@@ -294,9 +316,7 @@ describe("AppLayout My Work detail overlay", () => {
 		expect(screen.getByRole("link", { name: "Inbox" }).textContent).toBe("");
 	});
 
-	it.each([
-		1, 6,
-	])("shows %i online avatars in the Board header without the focus indicator", (count) => {
+	it.each([1, 6])("shows %i online avatars in the Board header", (count) => {
 		mockUseWorkspace.mockReturnValue({
 			user: { id: 1 },
 			settings: { boardName: "Camel", logoPath: null },
@@ -315,7 +335,16 @@ describe("AppLayout My Work detail overlay", () => {
 		expect(
 			header.getByText(count === 1 ? "Just you" : "6 online"),
 		).toBeTruthy();
-		expect(header.queryByRole("button", { name: "Focus active" })).toBeNull();
+	});
+
+	it("shows the focus indicator beside Inbox on Board", () => {
+		mockFocusSession.mockReturnValue({ session: { id: 1 }, loading: false });
+		renderLayout("/board");
+		const header = within(screen.getByRole("banner"));
+		const focus = header.getByRole("button", { name: "Focus active" });
+		expect(focus.nextElementSibling).toBe(
+			header.getByRole("link", { name: "Inbox" }),
+		);
 	});
 
 	it("keeps the focus indicator usable outside Board", () => {
@@ -484,6 +513,22 @@ describe("AppLayout shared page header", () => {
 		});
 		renderLayout("/my-work");
 		expect(screen.queryByRole("link", { name: "Invite" })).toBeNull();
+	});
+
+	it("puts the board star with the header actions for the active workspace", () => {
+		renderLayout("/board");
+		const banner = within(screen.getByRole("banner"));
+		const star = banner.getByRole("button", { name: "Star board" });
+		expect(star.parentElement).toBe(
+			banner.getByRole("link", { name: "Inbox" }).parentElement,
+		);
+		expect(star.dataset.kind).toBe("board");
+		expect(star.dataset.targetId).toBe("7");
+	});
+
+	it("keeps the board star off other pages", () => {
+		renderLayout("/inbox");
+		expect(screen.queryByRole("button", { name: "Star board" })).toBeNull();
 	});
 
 	it("shows only the menu on a route outside the navigation", () => {
