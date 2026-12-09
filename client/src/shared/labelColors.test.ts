@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelColorClasses } from "./labelColors";
+import { labelColorClasses, labelToneClass } from "./labelColors";
 
 describe("labelColorClasses", () => {
 	it.each([
@@ -25,5 +25,10 @@ describe("labelColorClasses", () => {
 
 	it("returns the same classes for a repeated colour", () => {
 		expect(labelColorClasses("#4e759d")).toBe(labelColorClasses("#4e759d"));
+	});
+
+	it("gives the text-only tone for plain-text tags", () => {
+		expect(labelToneClass("oklch(70% 0.15 5)")).toBe("text-cat-rose-700");
+		expect(labelToneClass("#808080")).toBe("text-neutral-600");
 	});
 });

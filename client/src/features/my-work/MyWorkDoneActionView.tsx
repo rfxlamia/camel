@@ -1,4 +1,5 @@
 import { Check, LoaderCircle } from "lucide-react";
+import { ActionMessage, ActionReason } from "./MyWorkDoneActionParts";
 import type { MyWorkDoneActionController } from "./useMyWorkDoneAction";
 
 const ACTION_BUTTON =
@@ -51,20 +52,6 @@ function ActionButton({
 	);
 }
 
-function ActionMessage({
-	message,
-}: Pick<MyWorkDoneActionController, "message">) {
-	if (!message) return null;
-	return (
-		<span
-			role={message.kind === "success" ? "status" : "alert"}
-			className={`text-[11px] ${message.kind === "success" ? "text-success-900" : message.kind === "warning" ? "text-warning-900" : "text-error-900"}`}
-		>
-			{message.message}
-		</span>
-	);
-}
-
 export default function MyWorkDoneActionView({
 	identity,
 	reasonId,
@@ -91,13 +78,11 @@ export default function MyWorkDoneActionView({
 						completed={completed}
 						disabledReason={disabledReason}
 					/>
-					<span
-						id={reasonId}
-						role={disabledReason ? "note" : undefined}
-						className={`max-w-56 text-right text-[11px] leading-snug ${disabledReason ? "text-neutral-600" : "sr-only"}`}
-					>
-						{disabledReason ?? "Marks this work item done."}
-					</span>
+					<ActionReason
+						reasonId={reasonId}
+						disabledReason={disabledReason}
+						className="max-w-56 text-right"
+					/>
 				</>
 			)}
 			<ActionMessage message={message} />

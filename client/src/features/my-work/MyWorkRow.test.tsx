@@ -8,7 +8,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MyWorkItem } from "../../shared/myWorkTypes";
+import { resetMyWorkMutationsForTests } from "../../shared/workItemMutations";
 import MyWorkRow from "./MyWorkRow";
+import { resetMyWorkCelebrationsForTests } from "./myWorkCelebration";
 
 function makeItem(
 	source: "board" | "tracker",
@@ -58,7 +60,11 @@ function makeItem(
 	return item;
 }
 
-afterEach(() => cleanup());
+afterEach(() => {
+	cleanup();
+	resetMyWorkMutationsForTests();
+	resetMyWorkCelebrationsForTests();
+});
 
 describe("MyWorkRow", () => {
 	it.each([
@@ -162,8 +168,8 @@ describe("MyWorkRow", () => {
 			const row = renderDue("2026-12-12");
 			const chip = within(row).getByLabelText("Due Dec 12");
 			expect(chip.textContent).toBe("Dec 12");
-			expect(chip.className).toContain("bg-neutral-100");
-			expect(chip.className).toContain("text-neutral-700");
+			expect(chip.className).not.toContain("bg-");
+			expect(chip.className).toContain("text-neutral-600");
 		});
 
 		it("keeps a finished item's late date neutral", () => {
@@ -174,7 +180,7 @@ describe("MyWorkRow", () => {
 			});
 			expect(within(row).queryByText("Overdue")).toBeNull();
 			const chip = within(row).getByLabelText("Due Dec 1");
-			expect(chip.className).toContain("bg-neutral-100");
+			expect(chip.className).toContain("text-neutral-600");
 		});
 	});
 
@@ -237,10 +243,10 @@ describe("MyWorkRow", () => {
 		expect(within(row).queryByText("No due date")).toBeNull();
 		expect(within(row).queryByLabelText(/^Due /)).toBeNull();
 		expect(row.querySelector(".lucide-calendar-days")).toBeNull();
-		expect(within(row).getByText("Open")).toBeTruthy();
+		expect(within(row).queryByText("Open")).toBeNull();
 	});
 
-	it("collapses the action gutter when the item is already terminal", () => {
+	it("shows a static mark instead of Mark done when the item is terminal", () => {
 		render(
 			<ul>
 				<MyWorkRow
@@ -263,13 +269,104 @@ describe("MyWorkRow", () => {
 		);
 
 		const row = screen.getByTestId("my-work-row-7-board-AT-17");
-		const gutter = row.querySelector("[data-testid='my-work-done-gutter']");
 		expect(
 			within(row).queryByRole("button", { name: /mark done/i }),
 		).toBeNull();
-		expect(gutter).toBeTruthy();
-		expect(gutter?.className).toContain("[&:not(:has(*))]:hidden");
-		expect(gutter?.childElementCount).toBe(0);
+		expect(within(row).getByTestId("my-work-status-static")).toBeTruthy();
+		expect(row.querySelector("[data-testid='my-work-done-gutter']")).toBeNull();
+		expect(within(row).getByText(/A title/).className).toContain(
+			"line-through",
+		);
+	});
+
+	it("lays the row out compactly: toggle, title + one meta line, due and avatars together", () => {
+		render(
+			<ul>
+				<MyWorkRow
+					item={makeItem("board", {
+						priority: {
+							id: 9,
+							kind: "priority",
+							name: "High",
+							position: 1,
+							colour: "oklch(70% 0.15 5)",
+						},
+						assignees: [{ id: 3, username: "ana", displayName: "Ana Ruiz" }],
+					})}
+				/>
+			</ul>,
+		);
+		const row = screen.getByTestId("my-work-row-7-board-AT-17");
+		expect(row.className).toContain("group/row");
+		expect(row.className).toContain("hover:bg-primary-100/35");
+		const toggle = within(row).getByRole("button", { name: "Mark done" });
+		const open = within(row).getByRole("button", { name: /Open AT-17/ });
+		expect(
+			toggle.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(open.contains(toggle)).toBe(false);
+		expect(open.className).not.toContain("bg-white");
+		const accent = within(row).getByTestId("my-work-accent");
+		expect(accent.className).toContain(
+			"group-has-[button:focus-visible]/row:opacity-100",
+		);
+		const meta = within(row).getByTestId("my-work-meta");
+		expect(within(meta).getByText("AT-17")).toBeTruthy();
+		expect(within(meta).getByTestId("my-work-priority")).toBeTruthy();
+		const end = within(row).getByTestId("my-work-end");
+		expect(within(end).getByLabelText("Due Jan 2")).toBeTruthy();
+		expect(within(end).getByLabelText("Assigned to Ana Ruiz")).toBeTruthy();
+		expect(end.className).toContain("whitespace-nowrap");
+		expect(row.querySelector("[data-testid='my-work-done-strip']")).toBeNull();
+	});
+
+	it("celebrates a Mark done in All scope: check draws, title strikes, success message", async () => {
+		const item = makeItem("board");
+		const done = {
+			...item,
+			version: 2,
+			statusCategory: "completed" as const,
+			canMarkDone: false,
+			markDoneReason: "terminal" as const,
+			status: {
+				...item.status,
+				name: "Done",
+				category: "completed" as const,
+				slot: "done" as const,
+			},
+		};
+		const mutation = vi.fn().mockResolvedValue(done);
+		render(
+			<ul>
+				<MyWorkRow item={item} scope="all" mutation={mutation} />
+			</ul>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Mark done" }));
+		const check = await screen.findByTestId("my-work-done-check");
+		expect(check.getAttribute("class")).toContain("animate-check-draw");
+		const title = screen.getByText(/A title that stays readable/);
+		expect(title.className).toContain("line-through");
+		expect(title.className).toContain("animate-strike-in");
+		expect(screen.getByRole("status").textContent).toBe("Marked done.");
+	});
+
+	it("shows a disabled reason in the strip under the row", () => {
+		render(
+			<ul>
+				<MyWorkRow
+					item={makeItem("board", {
+						canMarkDone: false,
+						markDoneReason: "missing_done_mapping",
+					})}
+				/>
+			</ul>,
+		);
+		const row = screen.getByTestId("my-work-row-7-board-AT-17");
+		const strip = within(row).getByTestId("my-work-done-strip");
+		const toggle = within(row).getByRole("button", { name: "Mark done" });
+		const reason = within(strip).getByRole("note");
+		expect(reason.id).toBe(toggle.getAttribute("aria-describedby"));
+		expect((toggle as HTMLButtonElement).disabled).toBe(true);
 	});
 
 	it("keeps a custom status badge when it differs from the group label", () => {

@@ -1,6 +1,6 @@
 import { Flag, ListChecks } from "lucide-react";
 import { tagClass } from "../../shared/atomClasses";
-import { labelColorClasses } from "../../shared/labelColors";
+import { labelColorClasses, labelToneClass } from "../../shared/labelColors";
 import type { MyWorkItem } from "../../shared/myWorkTypes";
 import { UserAvatar } from "../../shared/UserAvatar";
 
@@ -45,9 +45,10 @@ function ChecklistProgress({ done, total }: { done: number; total: number }) {
 }
 
 /**
- * Priority, labels and checklist progress on their own wrapping line. The
- * row button's aria-label replaces its content, so the button points here
- * with aria-describedby (`id`) and all meaning lives in visible or sr text.
+ * Priority, labels and checklist progress, laid out inline in the row's meta
+ * line (`display: contents`). The row button's aria-label replaces its
+ * content, so the button points here with aria-describedby (`id`) and all
+ * meaning lives in visible or sr text.
  */
 export function RowTags({ id, item }: { id: string; item: MyWorkItem }) {
 	if (!hasRowTags(item)) return null;
@@ -55,14 +56,11 @@ export function RowTags({ id, item }: { id: string; item: MyWorkItem }) {
 	const hidden = item.labels.slice(MAX_LABELS);
 	const checklist = item.checklist;
 	return (
-		<span
-			id={id}
-			className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1"
-		>
+		<span id={id} className="contents">
 			{item.priority && (
 				<span
 					data-testid="my-work-priority"
-					className={`${tagClass} max-w-[8rem] gap-1 ${labelColorClasses(item.priority.colour)}`}
+					className={`inline-flex max-w-[8rem] items-center gap-1 font-semibold text-xs ${labelToneClass(item.priority.colour)}`}
 				>
 					<Flag size={11} className="shrink-0" aria-hidden />
 					<span className="sr-only">Priority: </span>

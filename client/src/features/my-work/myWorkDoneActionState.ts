@@ -174,9 +174,14 @@ function visibleActionState(
 	state: ActionState,
 	snapshot: MyWorkMutationSnapshot | undefined,
 ): ActionState {
-	return state.status === "idle" && snapshot?.status === "failure"
-		? { status: "failure", unavailable: false, error: snapshot.error }
-		: state;
+	if (state.status !== "idle") return state;
+	// A row remounted after Mark done (All scope regroups it) has no local
+	// state; the shared snapshot still says what happened.
+	if (snapshot?.status === "failure")
+		return { status: "failure", unavailable: false, error: snapshot.error };
+	if (snapshot?.status === "success")
+		return { status: "success", item: snapshot.item };
+	return state;
 }
 
 function disabledReason(

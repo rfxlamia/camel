@@ -42,7 +42,8 @@ describe("RowTags", () => {
 		const priority = screen.getByTestId("my-work-priority");
 		expect(priority.textContent).toBe("Priority: High");
 		expect(priority.querySelector(".lucide-flag")).toBeTruthy();
-		expect(priority.className).toContain("bg-cat-rose-200");
+		expect(priority.className).toContain("text-cat-rose-700");
+		expect(priority.className).not.toContain("bg-");
 		expect(
 			priority.compareDocumentPosition(screen.getByText("Bug")) &
 				Node.DOCUMENT_POSITION_FOLLOWING,
