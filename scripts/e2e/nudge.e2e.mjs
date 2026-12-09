@@ -74,7 +74,9 @@ test("the sidebar card shows the Camel and its line, and Not now hides it until 
 
 	const card = page.getByRole("region", { name: "Your week" });
 	await card.getByText("3 tasks due today. You're on track.").waitFor();
-	assert.ok(await card.getByRole("img", { name: "Camel" }).isVisible());
+	// waitFor, not a one-shot isVisible: the card can unmount for a moment
+	// when the event stream (re)connects and the count reloads.
+	await card.getByRole("img", { name: "Camel" }).waitFor();
 	assert.equal(await card.getByRole("link").getAttribute("href"), "/my-work");
 
 	await card.getByRole("button", { name: "Not now", exact: true }).click();
