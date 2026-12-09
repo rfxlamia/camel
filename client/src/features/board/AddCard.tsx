@@ -1,4 +1,4 @@
-import { AlignLeft, Image, Plus } from "lucide-react";
+import { Image, Plus } from "lucide-react";
 import {
 	type RefObject,
 	useCallback,
@@ -11,7 +11,6 @@ import {
 import { createPortal } from "react-dom";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
 import type {
-	TaskActionCommandDefinition,
 	TaskFileCommandDefinition,
 	TaskTitleEditorHandle,
 } from "../../shared/TaskTitleEditor";
@@ -22,10 +21,9 @@ import {
 	taskMetadataReducer,
 } from "../../shared/taskMetadataDraft";
 import type { Column } from "../../types";
-import { AddCardDescriptionPopover } from "./AddCardDescriptionPopover";
-import type { AddCardDetailCloseReason } from "./AddCardDetailPopoverShell";
 import { AddCardForm } from "./AddCardForm";
 import { focusTitle } from "./addCardFocus";
+import { useAddCardDetailCommands } from "./useAddCardDetailCommands";
 import { useAddCardDetails } from "./useAddCardDetails";
 import { useAddCardImageStaging } from "./useAddCardImageStaging";
 import { useAddCardSubmit } from "./useAddCardSubmit";
@@ -66,8 +64,8 @@ export default function AddCard({
 		removeStagedImage,
 		resetStagedImages,
 	} = useAddCardImageStaging();
-	const { details, openPopover, setOpenPopover, setDescription, resetDetails } =
-		useAddCardDetails();
+	const detailState = useAddCardDetails();
+	const { details, resetDetails } = detailState;
 	const editorRef = useRef<TaskTitleEditorHandle>(null);
 	const editorShellRef = useRef<HTMLDivElement>(null);
 	const triggerRef = useRef<HTMLButtonElement>(null);
@@ -119,34 +117,6 @@ export default function AddCard({
 		[stageFiles],
 	);
 
-	const actionCommands = useMemo<TaskActionCommandDefinition[]>(
-		() => [
-			{
-				kind: "action",
-				id: "description",
-				label: "Description",
-				icon: (
-					<AlignLeft
-						size={14}
-						className="shrink-0 text-neutral-500"
-						aria-hidden
-					/>
-				),
-				onSelect: () => setOpenPopover("description"),
-			},
-		],
-		[setOpenPopover],
-	);
-
-	const closeDetailPopover = useCallback(
-		(reason: AddCardDetailCloseReason) => {
-			setOpenPopover(null);
-			// An outside click already moved focus where the user wanted it.
-			if (reason !== "outside") focusTitle(editorShellRef.current, false);
-		},
-		[setOpenPopover],
-	);
-
 	const close = useCallback(() => {
 		resetStagedImages();
 		resetDetails();
@@ -171,6 +141,12 @@ export default function AddCard({
 		editorShellRef,
 		fields,
 		open,
+	});
+	const { actionCommands, chips, popovers } = useAddCardDetailCommands({
+		state: detailState,
+		editorShellRef,
+		fieldErrors,
+		popoversEnabled: !submitting,
 	});
 
 	if (!open) {
@@ -208,12 +184,7 @@ export default function AddCard({
 				fields={fields}
 				fileCommand={imageFileCommand}
 				actionCommands={actionCommands}
-				details={{
-					description: details.description,
-					descriptionError: fieldErrors.description,
-					onEditDescription: () => setOpenPopover("description"),
-					onClearDescription: () => setDescription(""),
-				}}
+				details={chips}
 				draft={draft}
 				dispatch={dispatch}
 				editorRef={editorRef}
@@ -227,13 +198,7 @@ export default function AddCard({
 					void submit();
 				}}
 			/>
-			<AddCardDescriptionPopover
-				open={openPopover === "description" && !submitting}
-				anchorRef={editorShellRef}
-				value={details.description}
-				onChange={setDescription}
-				onClose={closeDetailPopover}
-			/>
+			{popovers}
 		</>
 	);
 }

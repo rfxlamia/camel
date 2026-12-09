@@ -63,10 +63,25 @@ describe("addCardImageStaging", () => {
 	it("adds a trimmed description only when it has content", () => {
 		const draft = createInitialTaskMetadataDraft();
 		expect(
-			buildBoardPayload(1, "Ship", draft, [], { description: "  Why  " }),
+			buildBoardPayload(1, "Ship", draft, [], {
+				description: "  Why  ",
+				checklist: [],
+			}),
 		).toEqual({ columnId: 1, title: "Ship", description: "Why" });
 		expect(
-			buildBoardPayload(1, "Ship", draft, [], { description: " \n " }),
+			buildBoardPayload(1, "Ship", draft, [], {
+				description: " \n ",
+				checklist: [" ", ""],
+			}),
 		).toEqual({ columnId: 1, title: "Ship" });
+	});
+
+	it("adds trimmed, non-blank checklist items in order", () => {
+		expect(
+			buildBoardPayload(1, "Ship", createInitialTaskMetadataDraft(), [], {
+				description: "",
+				checklist: [" A ", "  ", "B"],
+			}),
+		).toEqual({ columnId: 1, title: "Ship", checklist: ["A", "B"] });
 	});
 });

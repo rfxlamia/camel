@@ -70,6 +70,9 @@ export function buildBoardPayload(
 ): BoardCreatePayload {
 	const metadata = selectTaskMetadataPayload(draft);
 	const description = details.description.trim();
+	const checklist = details.checklist
+		.map((item) => item.trim())
+		.filter((item) => item !== "");
 	const {
 		statusId: _statusId,
 		startDate: _startDate,
@@ -82,6 +85,7 @@ export function buildBoardPayload(
 		title,
 		...(description ? { description } : {}),
 		...boardMetadata,
+		...(checklist.length > 0 ? { checklist } : {}),
 		...(attachments.length > 0 ? { attachments } : {}),
 	};
 }

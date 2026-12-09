@@ -823,3 +823,116 @@ describe("AddCard description", () => {
 		expect(screen.queryByRole("button", { name: /^Description:/ })).toBeNull();
 	});
 });
+
+describe("AddCard checklist", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockReadyCatalogs();
+	});
+
+	afterEach(() => cleanup());
+
+	function addItem(value: string) {
+		const input = screen.getByRole("textbox", { name: "New checklist item" });
+		fireEvent.change(input, { target: { value } });
+		fireEvent.keyDown(input, { key: "Enter" });
+	}
+
+	it("builds the checklist from the @ menu and sends it on submit", async () => {
+		const onAddCard = vi.fn().mockResolvedValue(undefined);
+		renderAddCard(onAddCard);
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		fireEvent.change(getTitleTextarea(), { target: { value: "Release" } });
+
+		await openDetailCommand("Checklist");
+		addItem("Write tests");
+		addItem("  ");
+		addItem("Tag build");
+		addItem("Ship");
+		expect(onAddCard).not.toHaveBeenCalled();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Remove checklist item: Tag build" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		expect(
+			screen.getByRole("button", { name: "Checklist: 2 items" }),
+		).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: /add to board/i }));
+		await waitFor(() => expect(onAddCard).toHaveBeenCalledTimes(1));
+		expect(onAddCard).toHaveBeenCalledWith({
+			columnId: 42,
+			title: "Release",
+			checklist: ["Write tests", "Ship"],
+		});
+	});
+
+	it("commits a typed item on Done and pluralises the chip", async () => {
+		renderAddCard();
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+
+		await openDetailCommand("Checklist");
+		fireEvent.change(
+			screen.getByRole("textbox", { name: "New checklist item" }),
+			{ target: { value: "Ship" } },
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		expect(
+			screen.getByRole("button", { name: "Checklist: 1 item" }),
+		).toBeTruthy();
+	});
+
+	it("keeps only one detail popover open when switching", async () => {
+		renderAddCard();
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+
+		await openDetailCommand("Checklist");
+		addItem("A");
+		fireEvent.mouseDown(getTitleTextarea());
+		await openDetailCommand("Description");
+		expect(screen.getAllByRole("dialog")).toHaveLength(1);
+
+		fireEvent.mouseDown(
+			screen.getByRole("button", { name: "Checklist: 1 item" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Checklist: 1 item" }));
+		expect(screen.getAllByRole("dialog")).toHaveLength(1);
+		expect(screen.getByRole("dialog", { name: "Checklist" })).toBeTruthy();
+	});
+
+	it("clears the checklist from the chip and refocuses the title", async () => {
+		const onAddCard = vi.fn().mockResolvedValue(undefined);
+		renderAddCard(onAddCard);
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		fireEvent.change(getTitleTextarea(), { target: { value: "Release" } });
+
+		await openDetailCommand("Checklist");
+		addItem("A");
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: "Remove checklist" }));
+		expect(screen.queryByRole("button", { name: /^Checklist:/ })).toBeNull();
+		expect(document.activeElement).toBe(getTitleTextarea());
+
+		fireEvent.click(screen.getByRole("button", { name: /add to board/i }));
+		await waitFor(() => expect(onAddCard).toHaveBeenCalledTimes(1));
+		expect(onAddCard.mock.calls[0]?.[0]).not.toHaveProperty("checklist");
+	});
+
+	it("resets the checklist after cancel", async () => {
+		renderAddCard();
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+
+		await openDetailCommand("Checklist");
+		addItem("A");
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		expect(screen.queryByRole("button", { name: /^Checklist:/ })).toBeNull();
+	});
+});

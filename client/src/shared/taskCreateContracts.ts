@@ -30,6 +30,7 @@ export type TaskCreateFieldErrors = Partial<
 	Record<
 		| "title"
 		| "description"
+		| "checklist"
 		| "statusId"
 		| "assigneeIds"
 		| "priorityId"
