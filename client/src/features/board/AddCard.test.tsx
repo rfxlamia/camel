@@ -868,6 +868,30 @@ describe("AddCard checklist", () => {
 		});
 	});
 
+	it("keeps an un-entered item when Add to board is clicked directly", async () => {
+		const onAddCard = vi.fn().mockResolvedValue(undefined);
+		renderAddCard(onAddCard);
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		fireEvent.change(getTitleTextarea(), { target: { value: "Release" } });
+
+		await openDetailCommand("Checklist");
+		fireEvent.change(
+			screen.getByRole("textbox", { name: "New checklist item" }),
+			{ target: { value: "Ship" } },
+		);
+		const add = screen.getByRole("button", { name: /add to board/i });
+		fireEvent.mouseDown(add);
+		fireEvent.click(add);
+
+		await waitFor(() => expect(onAddCard).toHaveBeenCalledTimes(1));
+		expect(onAddCard).toHaveBeenCalledWith({
+			columnId: 42,
+			title: "Release",
+			checklist: ["Ship"],
+		});
+	});
+
 	it("commits a typed item on Done and pluralises the chip", async () => {
 		renderAddCard();
 		openAddCard();
