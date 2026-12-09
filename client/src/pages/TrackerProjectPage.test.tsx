@@ -79,6 +79,7 @@ vi.mock("../api", () => ({
 		createWorkItem: (...a: unknown[]) => mockCreateWorkItem(...a),
 		createTrackerItem: (...a: unknown[]) => mockCreateTrackerItem(...a),
 		getWorkspaceMembers: (...a: unknown[]) => mockGetWorkspaceMembers(...a),
+		listTrackerMilestones: () => Promise.resolve({ milestones: [] }),
 	},
 	ApiError: class ApiError extends Error {
 		status: number;
@@ -153,8 +154,16 @@ const project: TrackerProject = {
 	updatedAt: "2026-08-01T00:00:00Z",
 };
 
-function render(view: ReactElement) {
-	return renderView(view, { wrapper: MemoryRouter });
+function render(view: ReactElement, initialEntries?: string[]) {
+	return renderView(view, {
+		wrapper: initialEntries
+			? ({ children }) => (
+					<MemoryRouter initialEntries={initialEntries}>
+						{children}
+					</MemoryRouter>
+				)
+			: MemoryRouter,
+	});
 }
 
 function headerContent() {
@@ -1158,5 +1167,65 @@ describe("TrackerProjectPage drag reorder", () => {
 		const grip = screen.getByRole("button", { name: /reorder ca-1/i });
 		expect(grip).toBeTruthy();
 		expect(grip.getAttribute("aria-label")).toBe("Reorder CA-1");
+	});
+});
+
+describe("TrackerProjectPage timeline view (#237)", () => {
+	beforeEach(() => {
+		vi.setSystemTime(new Date("2026-12-09T12:00:00"));
+		mockListWorkItems.mockResolvedValue([
+			projectItem({
+				id: 1,
+				key: "CA-1",
+				title: "Survey",
+				phaseId: 9,
+				startDate: "2026-12-08",
+				endDate: "2026-12-10",
+				status: inProgress,
+			}),
+		]);
+	});
+	afterEach(() => vi.useRealTimers());
+
+	const caption = (text: string) =>
+		screen.getByText((_, el) => el?.tagName === "P" && el.textContent === text);
+
+	it("switches between list and timeline", async () => {
+		render(<TrackerProjectPage />);
+		await screen.findByText("Persiapan");
+		const view = screen.getByRole("group", { name: "View" });
+		expect(
+			within(view)
+				.getByRole("button", { name: "List" })
+				.getAttribute("aria-pressed"),
+		).toBe("true");
+		fireEvent.click(within(view).getByRole("button", { name: "Timeline" }));
+		expect(
+			await screen.findByRole("img", { name: /CA-1 Survey: Dec 8 to Dec 10/ }),
+		).toBeTruthy();
+		fireEvent.click(within(view).getByRole("button", { name: "List" }));
+		expect(screen.queryByRole("img", { name: /CA-1 Survey/ })).toBe(null);
+	});
+
+	it("opens the timeline from ?view=timeline and moves through weeks", async () => {
+		render(<TrackerProjectPage />, ["/tracker/projects/1?view=timeline"]);
+		await screen.findByRole("img", { name: /CA-1 Survey/ });
+		expect(caption("Dec 7 to Dec 20")).toBeTruthy();
+		expect(screen.getAllByTestId("timeline-today").length).toBeGreaterThan(0);
+
+		fireEvent.click(screen.getByRole("button", { name: "Next" }));
+		expect(caption("Dec 21 to Jan 3")).toBeTruthy();
+		expect(screen.queryAllByTestId("timeline-today")).toHaveLength(0);
+		fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+		fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+		expect(caption("Nov 23 to Dec 6")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Today" }));
+		expect(caption("Dec 7 to Dec 20")).toBeTruthy();
+
+		const zoom = screen.getByRole("group", { name: "Zoom" });
+		fireEvent.click(within(zoom).getByRole("button", { name: "4 weeks" }));
+		expect(caption("Dec 7 to Jan 3")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Next" }));
+		expect(caption("Jan 4 to Jan 31")).toBeTruthy();
 	});
 });

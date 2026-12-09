@@ -54,6 +54,17 @@ export interface WorkItem extends TrackerItem {
 	dueDate?: string | null;
 	startedAt?: string | null;
 	doneAt?: string | null;
+	checklist?: { done: number; total: number };
+}
+
+/** A named date on a project's timeline (#237). */
+export interface TrackerMilestone {
+	id: number;
+	projectId: number;
+	name: string;
+	/** `YYYY-MM-DD`. */
+	date: string;
+	createdAt: string;
 }
 
 export interface TrackerPhase {

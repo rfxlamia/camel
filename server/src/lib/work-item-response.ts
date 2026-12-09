@@ -4,6 +4,7 @@ import { sql } from "kysely";
 import type { DBExecutor } from "../db/kysely.js";
 import { loadCardAssigneesForCards } from "./card-assignees.js";
 import { loadCardLabelsForCards } from "./card-response.js";
+import { checklistDoneCount, checklistTotalCount } from "./checklist-counts.js";
 import {
 	type BoardWorkItemRow,
 	type MergedWorkItemRow,
@@ -55,6 +56,8 @@ export function selectBoardWorkItemRows(dbExec: DBExecutor) {
 			"pr.colour as priority_colour",
 			"c.project_id",
 			"c.phase_id",
+			checklistDoneCount,
+			checklistTotalCount,
 		])
 		.where("col.board_id", "is", null);
 }
@@ -102,6 +105,8 @@ export function selectWorkItemRows(dbExec: DBExecutor) {
 			"pr.colour as priority_colour",
 			"c.project_id",
 			"c.phase_id",
+			checklistDoneCount,
+			checklistTotalCount,
 		])
 		.where((eb) =>
 			eb.or([eb("c.column_id", "is", null), eb("col.board_id", "is", null)]),

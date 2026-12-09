@@ -13,6 +13,8 @@ import {
 	columnsRouter,
 	metricsRouter,
 } from "./modules/board/index.js";
+import { checklistRouter } from "./modules/checklist/index.js";
+import { commentsRouter } from "./modules/comments/index.js";
 import {
 	focusConfigRouter,
 	focusSessionRouter,
@@ -27,6 +29,7 @@ import { settingsRouter } from "./modules/settings/index.js";
 import { starredRouter } from "./modules/starred/index.js";
 import {
 	trackerItemsRouter,
+	trackerMilestonesRouter,
 	trackerPhasesRouter,
 	trackerProjectsRouter,
 	trackerVocabulariesRouter,
@@ -79,6 +82,8 @@ api.use("/workspaces/:workspaceId", searchRouter);
 api.use("/workspaces/:workspaceId", boardRouter);
 api.use("/workspaces/:workspaceId", cardsRouter);
 api.use("/workspaces/:workspaceId", cardAttachmentsRouter);
+api.use("/workspaces/:workspaceId", commentsRouter);
+api.use("/workspaces/:workspaceId", checklistRouter);
 api.use("/workspaces/:workspaceId", columnsRouter);
 api.use("/workspaces/:workspaceId", invitesRouter);
 api.use("/workspaces/:workspaceId", membersRouter);
@@ -90,6 +95,7 @@ api.use("/workspaces/:workspaceId", workItemsRouter);
 api.use("/workspaces/:workspaceId", trackerItemsRouter);
 api.use("/workspaces/:workspaceId", trackerProjectsRouter);
 api.use("/workspaces/:workspaceId", trackerPhasesRouter);
+api.use("/workspaces/:workspaceId", trackerMilestonesRouter);
 api.use("/workspaces/:workspaceId", trackerVocabulariesRouter);
 api.use("/workspaces/:workspaceId", focusSessionRouter);
 api.use("/workspaces/:workspaceId/notifications", notificationsRouter);

@@ -73,6 +73,7 @@ const TRACKER_KEYS = [
 	"version",
 	"createdAt",
 	"updatedAt",
+	"checklist",
 ];
 const BOARD_KEYS = [
 	...TRACKER_KEYS,
@@ -307,6 +308,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 			version: 3,
 			createdAt: "2026-01-01T00:00:01.000Z",
 			updatedAt: "2026-01-01T00:00:01.000Z",
+			checklist: { done: 0, total: 0 },
 			columnId: fx.columnId,
 			columnName: "Requested",
 			dueDate: null,
@@ -349,6 +351,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 			version: 3,
 			createdAt: "2026-01-01T00:00:26.000Z",
 			updatedAt: "2026-02-01T00:00:00.000Z",
+			checklist: { done: 0, total: 0 },
 		});
 	});
 	// Labeled regression guard: the single-query rewrite already keeps the

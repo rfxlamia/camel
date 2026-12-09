@@ -45,7 +45,8 @@ export type BoardEventType =
 	| "tracker.phase.created"
 	| "tracker.phase.updated"
 	| "tracker.phase.deleted"
-	| "focus_session.updated";
+	| "focus_session.updated"
+	| "comment.created";
 
 type BoardEventFields = {
 	actor?: AuthUser;

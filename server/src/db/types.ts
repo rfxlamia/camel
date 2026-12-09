@@ -14,6 +14,7 @@ import type {
 	ChatMessages,
 	ChatThreads,
 } from "./types-agent-chat.js";
+import type { CollabTables } from "./types-collab.js";
 import type {
 	TrackerEvents,
 	TrackerItemAssignees,
@@ -25,6 +26,7 @@ import type {
 } from "./types-tracker.js";
 
 export * from "./types-agent-chat.js";
+export * from "./types-collab.js";
 export * from "./types-tracker.js";
 
 export type Generated<T> =
@@ -258,7 +260,7 @@ export interface WorkspaceSettings {
 	workspace_id: number;
 }
 
-export interface DB {
+export interface DB extends CollabTables {
 	agent_artifacts: AgentArtifacts;
 	agent_boards: AgentBoards;
 	agent_card_outputs: AgentCardOutputs;

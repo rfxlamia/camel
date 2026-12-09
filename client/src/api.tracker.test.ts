@@ -503,3 +503,63 @@ describe("tracker phase API methods", () => {
 		);
 	});
 });
+
+describe("tracker milestone API methods (#237)", () => {
+	beforeEach(() => mockFetch.mockReset());
+	const beta = {
+		id: 5,
+		projectId: 3,
+		name: "Beta",
+		date: "2026-12-10",
+		createdAt: "2026-12-09T00:00:00.000Z",
+	};
+
+	it("listTrackerMilestones GETs the project's milestones", async () => {
+		mockFetch.mockResolvedValueOnce({
+			ok: true,
+			status: 200,
+			json: () => Promise.resolve({ milestones: [beta] }),
+		});
+		const { api } = await import("./api");
+		expect(await api.listTrackerMilestones(7, 3)).toEqual({
+			milestones: [beta],
+		});
+		expect(mockFetch).toHaveBeenCalledWith(
+			"/api/workspaces/7/tracker/projects/3/milestones",
+			expect.anything(),
+		);
+	});
+
+	it("createTrackerMilestone POSTs name and date", async () => {
+		mockFetch.mockResolvedValueOnce({
+			ok: true,
+			status: 201,
+			json: () => Promise.resolve(beta),
+		});
+		const { api } = await import("./api");
+		expect(
+			await api.createTrackerMilestone(7, 3, {
+				name: "Beta",
+				date: "2026-12-10",
+			}),
+		).toEqual(beta);
+		expect(mockFetch).toHaveBeenCalledWith(
+			"/api/workspaces/7/tracker/projects/3/milestones",
+			expect.objectContaining({ method: "POST" }),
+		);
+		expect(JSON.parse(mockFetch.mock.calls[0][1].body as string)).toEqual({
+			name: "Beta",
+			date: "2026-12-10",
+		});
+	});
+
+	it("deleteTrackerMilestone DELETEs /tracker/milestones/:id", async () => {
+		mockFetch.mockResolvedValueOnce({ ok: true, status: 204 });
+		const { api } = await import("./api");
+		await api.deleteTrackerMilestone(7, 5);
+		expect(mockFetch).toHaveBeenCalledWith(
+			"/api/workspaces/7/tracker/milestones/5",
+			expect.objectContaining({ method: "DELETE" }),
+		);
+	});
+});

@@ -980,3 +980,47 @@ CREATE TABLE IF NOT EXISTS user_stars (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, kind, target_id)
 );
+
+-- Card comments (#237 item 1). Conversation on a board card; each new comment
+-- also writes a `comment_added` card_events row through recordActivity().
+CREATE TABLE IF NOT EXISTS card_comments (
+  id           SERIAL PRIMARY KEY,
+  card_id      INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  author_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  body         TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 5000),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_card_comments_card_created
+  ON card_comments (card_id, created_at, id);
+
+-- #237: images on a comment are card attachments; the comment keeps their ids
+-- in the order chosen. Ids whose attachment was deleted are dropped on read.
+ALTER TABLE card_comments
+  ADD COLUMN IF NOT EXISTS attachment_ids INTEGER[] NOT NULL DEFAULT '{}';
+
+CREATE TABLE IF NOT EXISTS card_checklist_items (
+  id SERIAL PRIMARY KEY,
+  card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  title TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 500),
+  done BOOLEAN NOT NULL DEFAULT false,
+  position DOUBLE PRECISION NOT NULL,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_card_checklist_items_card_position ON card_checklist_items (card_id, position, id);
+
+-- #237: project milestones shown on the tracker timeline.
+CREATE TABLE IF NOT EXISTS tracker_milestones (
+  id           SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  project_id   INTEGER NOT NULL REFERENCES tracker_projects(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 200),
+  date         DATE NOT NULL,
+  created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_tracker_milestones_project_date
+  ON tracker_milestones (project_id, date, id);

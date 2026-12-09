@@ -6,6 +6,8 @@ import {
 	tagClass,
 } from "../../shared/atomClasses";
 import { formatRelativeTime } from "../../types";
+import { useBoard } from "../board";
+import { CommentsSection } from "../comments";
 import { notificationTypeMeta } from "./InboxNotificationItem";
 import type { AppNotification } from "./notificationTypes";
 
@@ -21,9 +23,13 @@ interface InboxDetailPaneProps {
 	onOpenCard: (cardId: number) => void;
 }
 
+const COMMENT_TYPES = new Set<string>(["commented", "mentioned", "replied"]);
+
 /**
- * Read-only detail for one notification. No compose or reply: the inbox
- * only reports what happened and links back to the card.
+ * Detail for one notification, linking back to the card. Comment, mention
+ * and reply notifications for a card that still exists also show that card's
+ * comment thread with a composer, so the user can answer from the inbox.
+ * The thread refetches on board refreshes, so replies show up live.
  */
 export default function InboxDetailPane({
 	notification: n,
@@ -32,8 +38,10 @@ export default function InboxDetailPane({
 	onOpenCard,
 }: InboxDetailPaneProps) {
 	const titleId = useId();
+	// Bumps on every workspace change, a teammate's new comment included.
+	const { refreshTick } = useBoard();
 	const isUnread = n.readAt === null;
-	const { icon: TypeIcon, chip } = notificationTypeMeta(n.type);
+	const { icon: TypeIcon, chip, label } = notificationTypeMeta(n.type);
 	const created = new Date(n.createdAt);
 	const absolute = Number.isNaN(created.getTime())
 		? n.createdAt
@@ -83,6 +91,7 @@ export default function InboxDetailPane({
 						>
 							{isUnread ? "Belum dibaca" : "Dibaca"}
 						</span>
+						<span className={`${tagClass} ${chip}`}>{label}</span>
 					</div>
 				</div>
 			</div>
@@ -97,6 +106,17 @@ export default function InboxDetailPane({
 				<p className="rounded-md bg-neutral-100 px-3 py-2 text-neutral-600 text-sm">
 					Card no longer exists
 				</p>
+			)}
+
+			{n.cardId != null && !n.sourceDeleted && COMMENT_TYPES.has(n.type) && (
+				<div className="-mx-4">
+					{/* Keyed by notification so each one fetches the thread fresh. */}
+					<CommentsSection
+						key={n.id}
+						cardId={n.cardId}
+						refreshTick={refreshTick}
+					/>
+				</div>
 			)}
 
 			{n.cardId != null && !n.sourceDeleted && (

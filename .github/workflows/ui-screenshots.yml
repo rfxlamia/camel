@@ -2,7 +2,8 @@ name: UI screenshots
 
 # On each same-repository pull request: start Camel with Postgres and Redis,
 # sign in as the seeded demo account and screenshot the main pages with
-# Playwright (scripts/ui-screenshots.mjs). No model is involved.
+# Playwright (scripts/ui-screenshots.mjs), then the collaboration views on
+# data it seeds with a CI-only teammate. No model is involved.
 #
 # The images are pushed to the orphan branch `ce-evidence` under
 # ui-screenshots/pr-<number>/ so they show inline in one PR comment, which is
@@ -63,6 +64,7 @@ jobs:
       ANTHROPIC_API_KEY: test-not-a-real-key
       AGENT_SPEND_KILL_SWITCH: "true"
       SHOTS_DIR: ui-screenshots-out
+      TEAMMATE_USERNAME: sinta
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -95,6 +97,32 @@ jobs:
             -c "UPDATE users SET email_verified = true WHERE username = 'demo' RETURNING id" | wc -l)
           if [ "$updated" -ne 1 ]; then
             echo "::error::Expected to update one demo user, updated $updated."
+            exit 1
+          fi
+
+      # A second member of the demo workspace, so the collaboration shots can
+      # show a real @mention and a reply thread. It signs in with the demo
+      # password. CI database only; the seed and local databases are unchanged.
+      - name: Add a teammate to the demo workspace (CI database only)
+        run: |
+          added=$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qtA \
+            -v teammate="$TEAMMATE_USERNAME" <<'SQL' | wc -l
+          WITH demo AS (
+            SELECT u.id, u.password_hash, w.id AS workspace_id
+            FROM users u JOIN workspaces w ON w.owner_user_id = u.id
+            WHERE u.username = 'demo'
+          ), mate AS (
+            INSERT INTO users (username, display_name, password_hash, email_verified)
+            SELECT :'teammate', 'Sinta Dewi', password_hash, true FROM demo
+            RETURNING id
+          )
+          INSERT INTO workspace_members (workspace_id, user_id, role)
+          SELECT demo.workspace_id, mate.id, 'member' FROM demo, mate
+          RETURNING user_id;
+          SQL
+          )
+          if [ "$added" -ne 1 ]; then
+            echo "::error::Expected to add one teammate membership, added $added."
             exit 1
           fi
 
@@ -183,7 +211,7 @@ jobs:
             echo '<!-- ui-screenshots -->'
             echo "### UI screenshots"
             echo
-            echo "Signed in as the seeded \`demo\` account at ${HEAD_SHA:0:7}. [Workflow run]($RUN_URL) (the PNGs are also in its artifact)."
+            echo "Signed in as the seeded \`demo\` account at ${HEAD_SHA:0:7}; the collaboration shots use data seeded with a CI-only teammate. [Workflow run]($RUN_URL) (the PNGs are also in its artifact)."
             echo
             if [ "$(jq '.signedIn' "$manifest")" != 'true' ]; then
               echo '**Sign-in failed**, so only the pages before it are shown.'

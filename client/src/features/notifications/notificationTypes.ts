@@ -4,7 +4,10 @@ export type AppNotificationType =
 	| "due_date_reminder"
 	| "welcome"
 	| "member_joined"
-	| "system_alert";
+	| "system_alert"
+	| "commented"
+	| "mentioned"
+	| "replied";
 
 export interface AppNotification {
 	id: number;

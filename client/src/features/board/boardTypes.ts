@@ -40,6 +40,8 @@ export interface Card {
 	phaseName?: string | null;
 	assignees: CardAssignee[];
 	attachments?: CardAttachment[];
+	commentCount?: number;
+	checklist?: { done: number; total: number };
 	workspaceId?: number;
 }
 
@@ -80,7 +82,8 @@ export type BoardEventType =
 	| "tracker.phase.created"
 	| "tracker.phase.updated"
 	| "tracker.phase.deleted"
-	| "focus_session.updated";
+	| "focus_session.updated"
+	| "comment.created";
 
 export interface BoardEvent {
 	type: BoardEventType;

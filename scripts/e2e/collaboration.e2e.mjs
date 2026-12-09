@@ -1,0 +1,170 @@
+// End-to-end check of the #237 collaboration features: a signed-in person adds
+// a checklist item and a comment on a card, then opens a project's timeline
+// and adds and removes a milestone there.
+//
+// Needs a running Camel (client + server) with the seeded demo account able to
+// sign in, as the UI screenshots workflow sets up.
+// Usage: BASE_URL=http://127.0.0.1:5173 npm run test:e2e
+
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright";
+
+const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:5173";
+const USERNAME = process.env.DEMO_USERNAME ?? "demo";
+const PASSWORD = process.env.DEMO_PASSWORD ?? "password";
+
+const stamp = Date.now();
+const CARD_TITLE = `E2E collab card ${stamp}`;
+const PROJECT_NAME = `E2E roadmap ${stamp}`;
+
+// The milestone goes on the browser's own today, which is always in view.
+const pad = (n) => String(n).padStart(2, "0");
+const now = new Date();
+const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+let browser;
+let context;
+let page;
+let workspaceId;
+let cardId;
+let projectId;
+
+async function csrfHeaders() {
+	const cookies = await context.cookies(BASE_URL);
+	const token = cookies.find((cookie) => cookie.name === "csrf_token")?.value;
+	return token ? { "X-CSRF-Token": decodeURIComponent(token) } : {};
+}
+
+// Cleanup is best effort: a leftover test card or project is harmless.
+const ignore = () => undefined;
+
+const wsApi = (path) => `${BASE_URL}/api/workspaces/${workspaceId}${path}`;
+
+async function pickWorkspace() {
+	// Use the workspace the client chose; it saves it before the nav shows.
+	const saved = await page.evaluate(() =>
+		localStorage.getItem("activeWorkspaceId"),
+	);
+	if (saved && /^\d+$/.test(saved)) return Number(saved);
+	const res = await page.request.get(`${BASE_URL}/api/workspaces`);
+	assert.equal(res.status(), 200);
+	const { workspaces } = await res.json();
+	assert.equal(workspaces.length, 1, "the demo user should have one workspace");
+	return workspaces[0].id;
+}
+
+before(async () => {
+	browser = await chromium.launch();
+	context = await browser.newContext({
+		viewport: { width: 1280, height: 800 },
+	});
+	page = await context.newPage();
+	await page.goto(`${BASE_URL}/login`);
+	await page.getByPlaceholder("Username").fill(USERNAME);
+	await page.getByPlaceholder("Password").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	await page.waitForURL((url) => url.pathname.startsWith("/board"), {
+		timeout: 30_000,
+	});
+	await page.getByRole("navigation", { name: "Main" }).first().waitFor();
+	workspaceId = await pickWorkspace();
+
+	const board = await page.request.get(wsApi("/board"));
+	assert.equal(board.status(), 200);
+	const columnId = (await board.json()).columns[0]?.id;
+	assert.ok(Number.isInteger(columnId), "the board should have a column");
+
+	const card = await page.request.post(wsApi("/cards"), {
+		headers: await csrfHeaders(),
+		data: { columnId, title: CARD_TITLE },
+	});
+	assert.equal(card.status(), 201, "creating the test card should succeed");
+	cardId = (await card.json()).id;
+
+	const project = await page.request.post(wsApi("/tracker/projects"), {
+		headers: await csrfHeaders(),
+		data: { name: PROJECT_NAME },
+	});
+	assert.equal(project.status(), 201, "creating the project should succeed");
+	projectId = (await project.json()).id;
+});
+
+after(async () => {
+	if (page) {
+		const headers = await csrfHeaders().catch(() => ({}));
+		if (cardId)
+			await page.request
+				.delete(wsApi(`/cards/${cardId}`), { headers })
+				.catch(ignore);
+		if (projectId)
+			await page.request
+				.delete(wsApi(`/tracker/projects/${projectId}`), { headers })
+				.catch(ignore);
+	}
+	await browser?.close();
+});
+
+test("a card takes a checklist item and a comment", async () => {
+	await page.goto(`${BASE_URL}/board`);
+	await page.getByText(CARD_TITLE, { exact: true }).first().click();
+	const panel = page.getByRole("dialog", {
+		name: `Card details: ${CARD_TITLE}`,
+	});
+	await panel.waitFor();
+
+	const checklist = panel.getByRole("region", { name: "Checklist" });
+	await checklist
+		.getByRole("textbox", { name: "Add an item" })
+		.fill("Write tests");
+	await checklist.getByRole("button", { name: "Add", exact: true }).click();
+	await checklist.getByText("Write tests", { exact: true }).waitFor();
+
+	const comments = panel.getByRole("region", { name: "Comments" });
+	await comments
+		.getByRole("textbox", { name: "Write a comment" })
+		.fill("Looks good to me");
+	await comments.getByRole("button", { name: "Comment", exact: true }).click();
+	await comments.getByText("Looks good to me").first().waitFor();
+
+	const items = await page.request.get(wsApi(`/cards/${cardId}/checklist`));
+	assert.equal(items.status(), 200);
+	assert.deepEqual(
+		(await items.json()).items.map((item) => item.title),
+		["Write tests"],
+	);
+	const saved = await page.request.get(wsApi(`/cards/${cardId}/comments`));
+	assert.equal(saved.status(), 200);
+	assert.deepEqual(
+		(await saved.json()).comments.map((comment) => comment.body),
+		["Looks good to me"],
+	);
+});
+
+test("a project timeline takes and drops a milestone", async () => {
+	await page.goto(`${BASE_URL}/tracker/p/${projectId}?view=timeline`);
+	const view = page.getByRole("group", { name: "View" });
+	await view.waitFor();
+	assert.equal(
+		await view
+			.getByRole("button", { name: "Timeline", exact: true })
+			.getAttribute("aria-pressed"),
+		"true",
+	);
+
+	await page
+		.getByRole("button", { name: "Add milestone", exact: true })
+		.click();
+	const form = page.getByRole("form", { name: "Add milestone" });
+	await form.getByLabel("Name", { exact: true }).fill("Beta");
+	await form.getByLabel("Date", { exact: true }).fill(today);
+	await form.getByRole("button", { name: "Add", exact: true }).click();
+
+	const milestones = page.getByRole("list", { name: "Milestones" });
+	await milestones.getByText("Beta", { exact: true }).waitFor();
+
+	await milestones
+		.getByRole("button", { name: "Remove milestone Beta", exact: true })
+		.click();
+	await milestones.waitFor({ state: "detached" });
+});

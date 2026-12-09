@@ -1,6 +1,10 @@
 import { formatKey } from "../core/tracker-key.js";
 import type { CardAssignee } from "./card-assignees.js";
 import { computeCardUpdatedAt } from "./card-response.js";
+import {
+	type ChecklistCountsRow,
+	checklistCounts,
+} from "./checklist-counts.js";
 import type { TrackerItemAssignee } from "./tracker-assignees.js";
 import {
 	serializeVocabulary,
@@ -37,7 +41,7 @@ export type TrackerItemRow = {
 	end_date: Date | string | null;
 	completed_at: Date | null;
 	position: number | null;
-};
+} & ChecklistCountsRow;
 
 export type BoardWorkItemRow = {
 	id: number;
@@ -67,7 +71,7 @@ export type BoardWorkItemRow = {
 	priority_colour: string | null;
 	project_id: number | null;
 	phase_id: number | null;
-};
+} & ChecklistCountsRow;
 
 /**
  * Stored `updated_at` wins. NULL means "use the computed value" (the board
@@ -157,6 +161,7 @@ export function serializeTrackerWorkItem(
 		version: row.version,
 		createdAt: row.created_at.toISOString(),
 		updatedAt: serializeUpdatedAt(row),
+		checklist: checklistCounts(row),
 	};
 	if (opts?.redirectFrom) {
 		body.canonicalKey = key;
@@ -201,6 +206,7 @@ export function serializeBoardWorkItem(
 		version: row.version,
 		createdAt: row.created_at.toISOString(),
 		updatedAt: serializeUpdatedAt(row),
+		checklist: checklistCounts(row),
 		columnId: row.column_id,
 		columnName: row.column_name,
 		dueDate: row.due_date,

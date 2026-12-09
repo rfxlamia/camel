@@ -12,7 +12,8 @@ export interface ActivityEvent {
 		| "move"
 		| "delete"
 		| "attachment_added"
-		| "attachment_removed";
+		| "attachment_removed"
+		| "comment_added";
 	cardId: number | null;
 	cardTitle: string | null;
 	fromColumn: string | null;

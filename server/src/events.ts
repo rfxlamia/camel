@@ -16,4 +16,5 @@ export const EVENTS = {
 	MEMBER_JOINED: "member:joined",
 	SYSTEM_ALERT: "system:alert",
 	CARD_DELETED: "card:deleted",
+	COMMENT_CREATED: "comment:created",
 } as const;

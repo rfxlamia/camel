@@ -1,7 +1,14 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { converter } from "culori";
-import { Calendar, Check, Folder, Signpost } from "lucide-react";
+import {
+	Calendar,
+	Check,
+	Folder,
+	ListChecks,
+	MessageSquare,
+	Signpost,
+} from "lucide-react";
 import { memo } from "react";
 import { tagClass } from "../../shared/atomClasses";
 import {
@@ -80,6 +87,8 @@ function CardPropertyBadge({
 export function CardBody({ card }: { card: Card }) {
 	const done = isCardDone(card);
 	const overdue = isDueOverdue(card);
+	const commentCount = card.commentCount ?? 0;
+	const checklist = card.checklist ?? { done: 0, total: 0 };
 	const labels = card.labels ?? [];
 	const projectName = card.projectName?.trim();
 	const phaseName = card.phaseName?.trim();
@@ -168,7 +177,10 @@ export function CardBody({ card }: { card: Card }) {
 					)}
 				</div>
 			)}
-			{(card.dueDate || card.assignees.length > 0) && (
+			{(card.dueDate ||
+				card.assignees.length > 0 ||
+				commentCount > 0 ||
+				checklist.total > 0) && (
 				<div className="mt-2 flex flex-wrap items-center gap-2">
 					{card.dueDate && (
 						<span
@@ -181,6 +193,24 @@ export function CardBody({ card }: { card: Card }) {
 						>
 							<Calendar size={11} aria-hidden />
 							{formatDueDate(card.dueDate)}
+						</span>
+					)}
+					{checklist.total > 0 && (
+						<span
+							className="inline-flex items-center gap-1 text-sm tabular-nums text-neutral-600"
+							aria-label={`Checklist: ${checklist.done} of ${checklist.total} done`}
+						>
+							<ListChecks size={11} aria-hidden />
+							{checklist.done}/{checklist.total}
+						</span>
+					)}
+					{commentCount > 0 && (
+						<span
+							className="inline-flex items-center gap-1 text-sm text-neutral-600"
+							aria-label={`${commentCount} ${commentCount === 1 ? "comment" : "comments"}`}
+						>
+							<MessageSquare size={11} aria-hidden />
+							{commentCount}
 						</span>
 					)}
 					{card.assignees.length > 0 && (

@@ -95,6 +95,12 @@ describe("findCardInColumns", () => {
 });
 
 describe("describeCardEvent", () => {
+	it("describes a comment (#237)", () => {
+		expect(describeCardEvent(makeEvent({ type: "comment_added" }))).toBe(
+			"commented on this card",
+		);
+	});
+
 	it("describes a move with both columns (R3.2)", () => {
 		const e = makeEvent({ fromColumn: "Doing", toColumn: "Review" });
 		expect(describeCardEvent(e)).toBe("moved Doing → Review");

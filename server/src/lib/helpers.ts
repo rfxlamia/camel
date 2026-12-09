@@ -185,7 +185,15 @@ export async function recordActivity(
 		| "tracker_phase_created"
 		| "tracker_phase_updated"
 		| "tracker_phase_deleted"
-		| "tracker_vocabulary_created",
+		| "tracker_vocabulary_created"
+		| "comment_added"
+		| "checklist_item_added"
+		| "checklist_item_renamed"
+		| "checklist_item_checked"
+		| "checklist_item_unchecked"
+		| "checklist_item_removed"
+		| "tracker_milestone_created"
+		| "tracker_milestone_deleted",
 	opts: {
 		cardId?: number | null;
 		fromColumnId?: number | null;

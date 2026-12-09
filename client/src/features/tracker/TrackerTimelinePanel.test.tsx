@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../shared/apiRequest";
+import { TrackerTimelinePanel } from "./TrackerTimelinePanel";
+import type { TrackerMilestone, TrackerProject } from "./trackerTypes";
+
+const listTrackerMilestones = vi.fn();
+const createTrackerMilestone = vi.fn();
+const deleteTrackerMilestone = vi.fn();
+vi.mock("../../api", () => ({
+	api: {
+		listTrackerMilestones: (...a: unknown[]) => listTrackerMilestones(...a),
+		createTrackerMilestone: (...a: unknown[]) => createTrackerMilestone(...a),
+		deleteTrackerMilestone: (...a: unknown[]) => deleteTrackerMilestone(...a),
+	},
+}));
+
+const project = { id: 3, phases: [] } as unknown as TrackerProject;
+const ms = (id: number, name: string, date: string): TrackerMilestone => ({
+	id,
+	projectId: 3,
+	name,
+	date,
+	createdAt: "",
+});
+
+function renderPanel(p = project) {
+	return render(
+		<TrackerTimelinePanel
+			workspaceId={7}
+			project={p}
+			itemsByPhase={new Map()}
+		/>,
+	);
+}
+
+const milestoneList = () => screen.getByRole("list", { name: "Milestones" });
+
+beforeEach(() => {
+	vi.setSystemTime(new Date("2026-12-09T12:00:00"));
+	vi.clearAllMocks();
+});
+afterEach(() => {
+	cleanup();
+	vi.useRealTimers();
+});
+
+describe("TrackerTimelinePanel milestones (#237)", () => {
+	it("loads the project's milestones onto the timeline", async () => {
+		listTrackerMilestones.mockResolvedValue({
+			milestones: [ms(1, "Beta", "2026-12-10")],
+		});
+		renderPanel();
+		await waitFor(() => expect(milestoneList().textContent).toContain("Beta"));
+		expect(listTrackerMilestones).toHaveBeenCalledWith(7, 3);
+	});
+
+	it("adds a milestone from the form", async () => {
+		listTrackerMilestones
+			.mockResolvedValueOnce({ milestones: [] })
+			.mockResolvedValue({ milestones: [ms(2, "GA", "2026-12-18")] });
+		createTrackerMilestone.mockResolvedValue(ms(2, "GA", "2026-12-18"));
+		renderPanel();
+		fireEvent.click(screen.getByRole("button", { name: "Add milestone" }));
+		const form = screen.getByRole("form", { name: "Add milestone" });
+		const add = within(form).getByRole("button", { name: "Add" });
+		fireEvent.change(within(form).getByLabelText("Name"), {
+			target: { value: "   " },
+		});
+		fireEvent.change(within(form).getByLabelText("Date"), {
+			target: { value: "2026-12-18" },
+		});
+		expect((add as HTMLButtonElement).disabled).toBe(true);
+		fireEvent.change(within(form).getByLabelText("Name"), {
+			target: { value: "GA" },
+		});
+		fireEvent.click(add);
+		await waitFor(() => expect(milestoneList().textContent).toContain("GA"));
+		expect(createTrackerMilestone).toHaveBeenCalledWith(7, 3, {
+			name: "GA",
+			date: "2026-12-18",
+		});
+		expect(screen.queryByRole("form", { name: "Add milestone" })).toBe(null);
+	});
+
+	it("keeps the form and shows the error when adding fails", async () => {
+		listTrackerMilestones.mockResolvedValue({ milestones: [] });
+		createTrackerMilestone.mockRejectedValue(
+			new ApiError("date must be YYYY-MM-DD", 400),
+		);
+		renderPanel();
+		fireEvent.click(screen.getByRole("button", { name: "Add milestone" }));
+		const form = screen.getByRole("form", { name: "Add milestone" });
+		fireEvent.change(within(form).getByLabelText("Name"), {
+			target: { value: "GA" },
+		});
+		fireEvent.change(within(form).getByLabelText("Date"), {
+			target: { value: "2026-12-18" },
+		});
+		fireEvent.click(within(form).getByRole("button", { name: "Add" }));
+		expect((await within(form).findByRole("alert")).textContent).toBe(
+			"date must be YYYY-MM-DD",
+		);
+		expect(
+			(within(form).getByLabelText("Name") as HTMLInputElement).value,
+		).toBe("GA");
+	});
+
+	it("removes a milestone", async () => {
+		listTrackerMilestones
+			.mockResolvedValueOnce({ milestones: [ms(1, "Beta", "2026-12-10")] })
+			.mockResolvedValue({ milestones: [] });
+		deleteTrackerMilestone.mockResolvedValue(undefined);
+		renderPanel();
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Remove milestone Beta" }),
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole("list", { name: "Milestones" })).toBe(null),
+		);
+		expect(deleteTrackerMilestone).toHaveBeenCalledWith(7, 1);
+	});
+
+	it("shows only the newest list when loads finish out of order", async () => {
+		let resolveFirst!: (v: unknown) => void;
+		listTrackerMilestones
+			.mockImplementationOnce(
+				() =>
+					new Promise((resolve) => {
+						resolveFirst = resolve;
+					}),
+			)
+			.mockResolvedValue({ milestones: [ms(2, "New", "2026-12-11")] });
+		const { rerender } = renderPanel();
+		rerender(
+			<TrackerTimelinePanel
+				workspaceId={7}
+				project={{ ...project } as TrackerProject}
+				itemsByPhase={new Map()}
+			/>,
+		);
+		await waitFor(() => expect(milestoneList().textContent).toContain("New"));
+		await act(async () => {
+			resolveFirst({ milestones: [ms(1, "Old", "2026-12-10")] });
+		});
+		expect(milestoneList().textContent).not.toContain("Old");
+	});
+
+	it("says when milestones can't load", async () => {
+		listTrackerMilestones.mockRejectedValue(new Error("boom"));
+		renderPanel();
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"Couldn't load milestones.",
+		);
+	});
+});

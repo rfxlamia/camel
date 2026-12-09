@@ -16,9 +16,37 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppNotification } from "../types";
 
 // Hoisted mocks
-const { mockUseNotificationsContext, mockNavigate } = vi.hoisted(() => ({
+const {
+	mockUseNotificationsContext,
+	mockNavigate,
+	listCardComments,
+	createCardComment,
+	getWorkspaceMembers,
+	boardState,
+} = vi.hoisted(() => ({
 	mockUseNotificationsContext: vi.fn(),
 	mockNavigate: vi.fn(),
+	listCardComments: vi.fn(),
+	createCardComment: vi.fn(),
+	getWorkspaceMembers: vi.fn(),
+	boardState: { refreshTick: 0 },
+}));
+
+vi.mock("../features/board", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../features/board")>()),
+	useBoard: () => boardState,
+}));
+
+vi.mock("../api", () => ({
+	api: {
+		listCardComments: (...a: unknown[]) => listCardComments(...a),
+		createCardComment: (...a: unknown[]) => createCardComment(...a),
+		getWorkspaceMembers: (...a: unknown[]) => getWorkspaceMembers(...a),
+	},
+}));
+
+vi.mock("../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ activeWorkspaceId: 3 }),
 }));
 
 vi.mock("../features/notifications", async (importOriginal) => ({
@@ -61,7 +89,13 @@ const baseCtx = {
 };
 
 beforeEach(() => {
+	boardState.refreshTick = 0;
 	mockNavigate.mockReset();
+	listCardComments.mockReset();
+	listCardComments.mockResolvedValue({ comments: [] });
+	createCardComment.mockReset();
+	getWorkspaceMembers.mockReset();
+	getWorkspaceMembers.mockResolvedValue({ members: [] });
 	mockUseNotificationsContext.mockReturnValue({
 		...baseCtx,
 		markAsRead: vi.fn().mockResolvedValue(undefined),
@@ -444,9 +478,14 @@ describe("InboxPage filter tabs and focus", () => {
 		fireEvent.keyDown(unread, { key: "Home" });
 		expect(all.getAttribute("aria-selected")).toBe("true");
 		expect(document.activeElement).toBe(all);
+		const mentions = screen.getByRole("tab", { name: /Mention/ });
 		fireEvent.keyDown(all, { key: "End" });
+		expect(document.activeElement).toBe(mentions);
+		expect(mentions.getAttribute("aria-selected")).toBe("true");
+		fireEvent.keyDown(mentions, { key: "ArrowLeft" });
 		expect(document.activeElement).toBe(unread);
-		fireEvent.keyDown(unread, { key: "ArrowLeft" });
+		fireEvent.keyDown(unread, { key: "ArrowRight" });
+		fireEvent.keyDown(mentions, { key: "ArrowRight" });
 		expect(document.activeElement).toBe(all);
 	});
 
@@ -515,5 +554,252 @@ describe("InboxPage filter tabs and focus", () => {
 		await waitFor(() =>
 			expect(document.activeElement).toBe(screen.getByTestId("inbox-list")),
 		);
+	});
+});
+
+// ---- #237 B2: Mentions tab and comment notification types ----
+
+describe("InboxPage Mentions tab (#237)", () => {
+	const mentioned = makeNotification({
+		id: 11,
+		type: "mentioned",
+		title: "Alice mentioned you on 'Launch'",
+	});
+	const replied = makeNotification({
+		id: 12,
+		type: "replied",
+		title: "Alice replied on 'Launch'",
+	});
+	const commented = makeNotification({
+		id: 13,
+		type: "commented",
+		title: "Alice commented on 'Launch'",
+		readAt: "2026-06-29T11:00:00Z",
+	});
+
+	it("lists only mentions and shows their count", () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [mentioned, replied, commented],
+			unreadCount: 2,
+		});
+		render(<InboxPage />);
+		const tab = screen.getByRole("tab", { name: /Mention/ });
+		expect(tab.textContent).toContain("1");
+		fireEvent.click(tab);
+		const panel = screen.getByRole("tabpanel");
+		expect(
+			within(panel).getByRole("button", { name: mentioned.title }),
+		).toBeTruthy();
+		expect(
+			within(panel).queryByRole("button", { name: replied.title }),
+		).toBeNull();
+		expect(
+			within(panel).queryByRole("button", { name: commented.title }),
+		).toBeNull();
+	});
+
+	it("explains an empty Mentions list", () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [replied],
+			unreadCount: 1,
+		});
+		render(<InboxPage />);
+		fireEvent.click(screen.getByRole("tab", { name: /Mention/ }));
+		expect(screen.getByText("Belum ada mention")).toBeTruthy();
+	});
+
+	it("offers Load more on the Mentions tab while older pages remain", () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [replied],
+			unreadCount: 1,
+			hasMore: true,
+		});
+		render(<InboxPage />);
+		fireEvent.click(screen.getByRole("tab", { name: /Mention/ }));
+		expect(screen.getByRole("button", { name: /load more/i })).toBeTruthy();
+	});
+
+	it("labels each comment notification type", () => {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [mentioned, replied, commented],
+			unreadCount: 2,
+		});
+		render(<InboxPage />);
+		const panel = screen.getByRole("tabpanel");
+		const label = (title: string) =>
+			within(panel)
+				.getByRole("button", { name: title })
+				.getAttribute("aria-describedby");
+		const text = (title: string) =>
+			document.getElementById(label(title) ?? "")?.textContent;
+		expect(text(mentioned.title)).toBe("Mention");
+		expect(text(replied.title)).toBe("Balasan");
+		expect(text(commented.title)).toBe("Komentar");
+
+		fireEvent.click(within(panel).getByRole("button", { name: replied.title }));
+		expect(
+			within(screen.getByTestId("inbox-detail")).getByText("Balasan"),
+		).toBeTruthy();
+	});
+});
+
+// ---- Comment thread in the detail pane (#237 B3) ----
+
+describe("InboxPage comment thread (#237)", () => {
+	const threadComment = (id: number, body: string) => ({
+		id,
+		cardId: 42,
+		body,
+		author: { id: 9, username: "sinta", displayName: "Sinta" },
+		attachments: [],
+		createdAt: "2026-06-29T10:00:00Z",
+	});
+
+	let rerenderPage = () => {};
+
+	function open(notifications: AppNotification[], title: string) {
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications,
+			unreadCount: 0,
+		});
+		const view = render(<InboxPage />);
+		rerenderPage = () => view.rerender(<InboxPage />);
+		fireEvent.click(
+			within(screen.getByRole("tabpanel")).getByRole("button", {
+				name: title,
+			}),
+		);
+		return screen.getByTestId("inbox-detail");
+	}
+
+	it("shows the card's thread for a mention and posts a reply into it", async () => {
+		listCardComments.mockResolvedValue({
+			comments: [threadComment(1, "@ayu can you check this?")],
+		});
+		createCardComment.mockResolvedValue(threadComment(2, "On it"));
+		const detail = open(
+			[
+				makeNotification({
+					id: 1,
+					type: "mentioned",
+					title: "Sinta mentioned you on 'Fix bug'",
+					readAt: "2026-06-29T11:00:00Z",
+				}),
+			],
+			"Sinta mentioned you on 'Fix bug'",
+		);
+		await within(detail).findByText("@ayu can you check this?");
+		expect(listCardComments).toHaveBeenCalledWith(3, 42);
+
+		fireEvent.change(within(detail).getByLabelText("Write a comment"), {
+			target: { value: "On it" },
+		});
+		fireEvent.click(within(detail).getByRole("button", { name: "Comment" }));
+		await within(detail).findByText("On it");
+		expect(createCardComment).toHaveBeenCalledWith(3, 42, "On it");
+	});
+
+	it("refetches the thread when another notification on the same card opens", async () => {
+		listCardComments
+			.mockResolvedValueOnce({ comments: [threadComment(1, "first")] })
+			.mockResolvedValueOnce({
+				comments: [threadComment(1, "first"), threadComment(2, "second")],
+			});
+		const older = makeNotification({
+			id: 1,
+			type: "commented",
+			title: "Sinta commented on 'Fix bug'",
+			readAt: "2026-06-29T11:00:00Z",
+		});
+		const newer = makeNotification({
+			id: 2,
+			type: "replied",
+			title: "Sinta replied on 'Fix bug'",
+			readAt: "2026-06-29T11:00:00Z",
+		});
+		const detail = open([newer, older], older.title);
+		await within(detail).findByText("first");
+		fireEvent.click(
+			within(screen.getByRole("tabpanel")).getByRole("button", {
+				name: newer.title,
+			}),
+		);
+		await within(screen.getByTestId("inbox-detail")).findByText("second");
+	});
+
+	it("refetches the open thread when the workspace sees new activity", async () => {
+		listCardComments
+			.mockResolvedValueOnce({ comments: [threadComment(1, "first")] })
+			.mockResolvedValueOnce({
+				comments: [threadComment(1, "first"), threadComment(2, "a reply")],
+			});
+		const n = makeNotification({
+			id: 1,
+			type: "mentioned",
+			title: "Sinta mentioned you on 'Fix bug'",
+			readAt: "2026-06-29T11:00:00Z",
+		});
+		const detail = open([n], n.title);
+		await within(detail).findByText("first");
+		boardState.refreshTick = 1;
+		mockUseNotificationsContext.mockReturnValue({
+			...baseCtx,
+			notifications: [{ ...n }],
+		});
+		rerenderPage();
+		await within(screen.getByTestId("inbox-detail")).findByText("a reply");
+		expect(listCardComments).toHaveBeenCalledTimes(2);
+	});
+
+	it("shows no thread for other notification types", () => {
+		const detail = open(
+			[makeNotification({ id: 1, readAt: "2026-06-29T11:00:00Z" })],
+			"Bob assigned 'Fix bug' to you",
+		);
+		expect(within(detail).queryByRole("region", { name: "Comments" })).toBe(
+			null,
+		);
+		expect(listCardComments).not.toHaveBeenCalled();
+	});
+
+	it("shows no thread when the card is gone or missing", () => {
+		const detail = open(
+			[
+				makeNotification({
+					id: 1,
+					type: "replied",
+					title: "Sinta replied on 'Old card'",
+					sourceDeleted: true,
+					readAt: "2026-06-29T11:00:00Z",
+				}),
+				makeNotification({
+					id: 2,
+					type: "mentioned",
+					title: "Sinta mentioned you",
+					cardId: null,
+					readAt: "2026-06-29T11:00:00Z",
+				}),
+			],
+			"Sinta replied on 'Old card'",
+		);
+		expect(within(detail).queryByRole("region", { name: "Comments" })).toBe(
+			null,
+		);
+		fireEvent.click(
+			within(screen.getByRole("tabpanel")).getByRole("button", {
+				name: "Sinta mentioned you",
+			}),
+		);
+		expect(
+			within(screen.getByTestId("inbox-detail")).queryByRole("region", {
+				name: "Comments",
+			}),
+		).toBe(null);
+		expect(listCardComments).not.toHaveBeenCalled();
 	});
 });
