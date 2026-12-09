@@ -34,6 +34,11 @@ describe("MyWorkDoneToggle", () => {
 		expect(button.className).toContain("motion-safe:active:scale-[0.97]");
 		expect(button.className).toContain("any-pointer-coarse:h-11");
 		expect(button.className).toContain("text-cat-butter-700");
+		// The hit target is large; the visible circle stays small.
+		expect(button.className).not.toContain("border-2");
+		const circle = button.querySelector("[data-testid='my-work-done-circle']");
+		expect(circle?.className).toContain("h-5 w-5");
+		expect(circle?.className).toContain("border-2");
 		expect(button.parentElement?.className).toBe(TOGGLE_SLOT);
 	});
 
@@ -75,9 +80,9 @@ describe("MyWorkDoneToggle", () => {
 		expect(check.getAttribute("class")).toContain(
 			"motion-reduce:animate-check-fade",
 		);
-		expect(check.parentElement?.parentElement?.className).toContain(
-			"bg-cat-mint-200",
-		);
+		const mark = check.parentElement?.parentElement;
+		expect(mark?.className).toContain("bg-cat-mint-200");
+		expect(mark?.className).toContain("h-5 w-5");
 		rerender(
 			<MyWorkDoneToggle
 				controller={controller({ completed: true, hideButton: true })}

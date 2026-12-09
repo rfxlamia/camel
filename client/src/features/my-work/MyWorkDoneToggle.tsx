@@ -10,14 +10,16 @@ import type { MyWorkDoneActionController } from "./useMyWorkDoneAction";
 export const TOGGLE_SLOT =
 	"flex w-8 shrink-0 justify-center any-pointer-coarse:w-11";
 
+// The button is the hit target (32px, 44px on coarse pointers); the visible
+// circle inside it stays 20px so the row reads compact.
 const TOGGLE_BUTTON =
-	"group/toggle flex h-8 w-8 items-center justify-center rounded-full border-2 border-current bg-white transition-[background-color,transform] any-pointer-coarse:h-11 any-pointer-coarse:w-11 hover:bg-neutral-50 motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-600 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60";
+	"group/toggle flex h-8 w-8 items-center justify-center rounded-full transition-transform any-pointer-coarse:h-11 any-pointer-coarse:w-11 motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-600 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Filled mint circle; the check draws in once when `celebrating`. */
 function DoneMark({ celebrating }: { celebrating: boolean }) {
 	return (
-		<span className="flex h-8 w-8 items-center justify-center rounded-full bg-cat-mint-200 text-cat-mint-700">
-			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+		<span className="flex h-5 w-5 items-center justify-center rounded-full bg-cat-mint-200 text-cat-mint-700">
+			<svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden>
 				<path
 					data-testid="my-work-done-check"
 					d="M5 12.5 10 17.5 19 7"
@@ -66,7 +68,7 @@ export function MyWorkDoneToggle({
 				<Icon
 					data-testid="my-work-status-static"
 					size={20}
-					className={`my-1.5 ${style.iconTone}`}
+					className={style.iconTone}
 					aria-hidden
 				/>
 			</span>
@@ -87,20 +89,25 @@ export function MyWorkDoneToggle({
 				data-testid={`my-work-done-action-${identity.replace(/[^a-zA-Z0-9_-]+/g, "-")}`}
 				className={`${TOGGLE_BUTTON} ${style.iconTone}`}
 			>
-				{inFlight ? (
-					<LoaderCircle
-						size={14}
-						className="animate-spin motion-reduce:animate-none"
-						aria-hidden
-					/>
-				) : (
-					<Check
-						size={14}
-						strokeWidth={3}
-						className="opacity-0 transition-opacity group-hover/toggle:opacity-40 motion-reduce:transition-none"
-						aria-hidden
-					/>
-				)}
+				<span
+					data-testid="my-work-done-circle"
+					className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-current bg-white transition-colors group-hover/toggle:bg-neutral-50 motion-reduce:transition-none"
+				>
+					{inFlight ? (
+						<LoaderCircle
+							size={12}
+							className="animate-spin motion-reduce:animate-none"
+							aria-hidden
+						/>
+					) : (
+						<Check
+							size={11}
+							strokeWidth={3}
+							className="opacity-0 transition-opacity group-hover/toggle:opacity-40 motion-reduce:transition-none"
+							aria-hidden
+						/>
+					)}
+				</span>
 			</button>
 		</span>
 	);
