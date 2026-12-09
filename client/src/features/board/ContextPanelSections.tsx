@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type TicketHistoryEntry } from "../../api";
-import { linkClass } from "../../shared/atomClasses";
+import { buttonSecondaryClass, linkClass } from "../../shared/atomClasses";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { ActivityEvent } from "../../types";
 import { formatRelativeTime } from "../../types";
@@ -29,10 +29,37 @@ export function DangerZone({ onDelete }: { onDelete: () => Promise<void> }) {
 	);
 }
 
+function LoadError({
+	section,
+	onRetry,
+}: {
+	section: string;
+	onRetry: () => void;
+}) {
+	return (
+		<div className="mt-3 flex flex-wrap items-center gap-2">
+			<p role="alert" className="text-sm text-error-900">
+				Couldn't load {section}.
+			</p>
+			<button
+				type="button"
+				aria-label={`Retry loading ${section}`}
+				onClick={onRetry}
+				className={`min-h-11 ${buttonSecondaryClass}`}
+			>
+				Retry
+			</button>
+		</div>
+	);
+}
+
 export function TicketHistorySection({ cardId }: { cardId: number }) {
 	const { activeWorkspaceId } = useWorkspace();
 	const [tickets, setTickets] = useState<TicketHistoryEntry[] | null>(null);
+	const [loadFailed, setLoadFailed] = useState(false);
+	const [attempt, setAttempt] = useState(0);
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Retry reissues the same history request.
 	useEffect(() => {
 		if (activeWorkspaceId === null) return;
 		let active = true;
@@ -41,27 +68,38 @@ export function TicketHistorySection({ cardId }: { cardId: number }) {
 			.then(({ tickets: history }) => {
 				if (active) setTickets(history);
 			})
-			.catch((err) => console.warn("ticket history fetch failed", err));
+			.catch(() => {
+				if (active) setLoadFailed(true);
+			});
 		return () => {
 			active = false;
 		};
-	}, [activeWorkspaceId, cardId]);
+	}, [activeWorkspaceId, cardId, attempt]);
 
 	return (
 		<section
 			aria-label="Ticket history"
 			className="border-t border-neutral-200 px-4 py-4"
 		>
-			<h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
+			<h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-neutral-600">
 				Ticket history
 			</h3>
-			{tickets === null && (
-				<p className="mt-3 text-sm text-neutral-500">
+			{loadFailed && (
+				<LoadError
+					section="ticket history"
+					onRetry={() => {
+						setLoadFailed(false);
+						setAttempt((value) => value + 1);
+					}}
+				/>
+			)}
+			{tickets === null && !loadFailed && (
+				<p role="status" className="mt-3 text-sm text-neutral-600">
 					Loading ticket history...
 				</p>
 			)}
 			{tickets !== null && tickets.length === 0 && (
-				<p className="mt-3 text-sm text-neutral-500">
+				<p className="mt-3 text-sm text-neutral-600">
 					No tickets reported yet.
 				</p>
 			)}
@@ -87,7 +125,7 @@ export function TicketHistorySection({ cardId }: { cardId: number }) {
 							</span>
 							<time
 								dateTime={ticket.createdAt}
-								className="shrink-0 tabular-nums text-xs text-neutral-400"
+								className="shrink-0 tabular-nums text-xs text-neutral-600"
 							>
 								{formatRelativeTime(ticket.createdAt)}
 							</time>
@@ -109,41 +147,59 @@ export function ActivitySection({
 	const { activeWorkspaceId } = useWorkspace();
 	const { refreshTick } = board;
 	const [events, setEvents] = useState<ActivityEvent[] | null>(null);
-	const latestRefreshTickRef = useRef(refreshTick);
-	latestRefreshTickRef.current = refreshTick;
+	const [loadFailed, setLoadFailed] = useState(false);
+	const [attempt, setAttempt] = useState(0);
+	const latestRefreshTick = useRef(refreshTick);
+	latestRefreshTick.current = refreshTick;
 
 	// Fetched on open and after every board refresh, so teammate changes show
 	// up through the existing SSE → refresh model.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Retry reissues the same activity request.
 	useEffect(() => {
 		if (activeWorkspaceId === null) return;
-		const requestRefreshTick = refreshTick;
 		let active = true;
 		api
 			.getCardActivity(activeWorkspaceId, cardId)
 			.then(({ events }) => {
-				if (active && latestRefreshTickRef.current === requestRefreshTick) {
+				if (active && latestRefreshTick.current === refreshTick) {
 					setEvents(events);
+					setLoadFailed(false);
 				}
 			})
-			.catch((err) => console.warn("card activity fetch failed", err));
+			.catch(() => {
+				if (active && latestRefreshTick.current === refreshTick) {
+					setLoadFailed(true);
+				}
+			});
 		return () => {
 			active = false;
 		};
-	}, [activeWorkspaceId, cardId, refreshTick]);
+	}, [activeWorkspaceId, cardId, refreshTick, attempt]);
 
 	return (
 		<section
 			aria-label="Activity"
 			className="border-t border-neutral-200 px-4 py-4"
 		>
-			<h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
+			<h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-neutral-600">
 				Activity
 			</h3>
-			{events === null && (
-				<p className="mt-3 text-sm text-neutral-500">Loading activity...</p>
+			{loadFailed && (
+				<LoadError
+					section="activity"
+					onRetry={() => {
+						setLoadFailed(false);
+						setAttempt((value) => value + 1);
+					}}
+				/>
+			)}
+			{events === null && !loadFailed && (
+				<p role="status" className="mt-3 text-sm text-neutral-600">
+					Loading activity...
+				</p>
 			)}
 			{events !== null && events.length === 0 && (
-				<p className="mt-3 text-sm text-neutral-500">No activity yet.</p>
+				<p className="mt-3 text-sm text-neutral-600">No activity yet.</p>
 			)}
 			{events !== null && events.length > 0 && (
 				<ol className="mt-3 divide-y divide-neutral-100">
@@ -160,7 +216,7 @@ export function ActivitySection({
 							</span>
 							<time
 								dateTime={e.createdAt}
-								className="shrink-0 tabular-nums text-xs text-neutral-400"
+								className="shrink-0 tabular-nums text-xs text-neutral-600"
 							>
 								{formatRelativeTime(e.createdAt)}
 							</time>

@@ -1,4 +1,4 @@
-import type { DragEndEvent } from "@dnd-kit/core";
+import { type DragEndEvent, KeyboardSensor, useSensor } from "@dnd-kit/core";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
@@ -68,6 +68,7 @@ vi.mock("@dnd-kit/core", () => ({
 	}),
 	DragOverlay: () => null,
 	PointerSensor: vi.fn(),
+	KeyboardSensor: vi.fn(),
 	useSensor: vi.fn(),
 	useSensors: vi.fn(() => []),
 }));
@@ -122,6 +123,16 @@ function renderCalendarDrag(saveCard = vi.fn().mockResolvedValue("saved")) {
 }
 
 describe("CalendarView drag reschedule", () => {
+	it("registers a keyboard drag sensor for scheduled and unscheduled cards", () => {
+		renderCalendarDrag();
+		expect(useSensor).toHaveBeenCalledWith(
+			KeyboardSensor,
+			expect.objectContaining({
+				keyboardCodes: expect.objectContaining({ start: ["Space"] }),
+			}),
+		);
+	});
+
 	afterEach(() => {
 		cleanup();
 		vi.clearAllMocks();

@@ -16,7 +16,7 @@ export default function TrackerDetailDraftBar({
 }: TrackerDetailDraftBarProps) {
 	return (
 		<div className="sticky bottom-0 z-10 mt-4 flex items-center gap-2 border-neutral-200 border-t bg-white/95 py-3 backdrop-blur-sm">
-			<span className="text-neutral-500 text-xs">Unsaved changes</span>
+			<span className="text-neutral-600 text-xs">Unsaved changes</span>
 			{saveError && (
 				<p role="alert" className="mr-auto text-error-900 text-sm font-medium">
 					{saveError}

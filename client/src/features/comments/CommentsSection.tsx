@@ -134,7 +134,7 @@ export function CommentsSection({
 								</span>
 								<time
 									dateTime={c.createdAt}
-									className="shrink-0 tabular-nums text-xs text-neutral-400"
+									className="shrink-0 tabular-nums text-xs text-neutral-600"
 								>
 									{formatRelativeTime(c.createdAt)}
 								</time>

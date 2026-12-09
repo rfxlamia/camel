@@ -36,14 +36,14 @@ export function SortableTrackerRow({
 			}}
 			className={isDragging ? "relative z-10 opacity-60" : undefined}
 		>
-			<div className="group/row flex items-stretch">
+			<div className="flex items-stretch">
 				<button
 					type="button"
 					ref={setActivatorNodeRef}
 					aria-label={`Reorder ${item.key}`}
 					{...attributes}
 					{...listeners}
-					className="flex w-7 shrink-0 cursor-grab items-center justify-center text-neutral-400 opacity-0 transition hover:text-neutral-600 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-600 active:cursor-grabbing group-hover/row:opacity-100"
+					className="flex min-h-11 w-11 shrink-0 cursor-grab touch-none items-center justify-center text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 active:cursor-grabbing"
 				>
 					<GripVertical size={14} aria-hidden />
 				</button>

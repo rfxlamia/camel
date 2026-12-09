@@ -1,15 +1,7 @@
-import {
-	ArrowRight,
-	AtSign,
-	Check,
-	Eye,
-	EyeOff,
-	GitBranch,
-	Lock,
-	User,
-} from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { ArrowRight, AtSign, Eye, EyeOff, Lock, User } from "lucide-react";
+import { type FormEvent, useId, useState } from "react";
 import { ApiError, api } from "../api";
+import { AuthShowcase } from "../features/auth";
 import {
 	inputBaseClass,
 	inputErrClass,
@@ -33,21 +25,15 @@ export default function AuthPage({
 	oauthError,
 	initialMode = "login",
 }: Props) {
-	const [mode, setMode] = useState<"login" | "register">(initialMode);
 	const [username, setUsername] = useState("");
 	const [displayName, setDisplayName] = useState("");
 	const [password, setPassword] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
+	const passwordId = useId();
 
-	const isLogin = mode === "login";
-
-	const switchMode = (next: "login" | "register") => {
-		if (next === mode) return;
-		setMode(next);
-		setError(null);
-	};
+	const isLogin = initialMode === "login";
 
 	const submit = async (e: FormEvent) => {
 		e.preventDefault();
@@ -71,97 +57,8 @@ export default function AuthPage({
 	};
 
 	return (
-		<div className="grid min-h-screen lg:grid-cols-2">
-			{/* ── Showcase (static, calm depth) — hidden on small screens ── */}
-			<aside className="auth-showcase relative hidden flex-col justify-between overflow-hidden p-12 text-primary-100 lg:flex">
-				<div
-					className="board-canvas absolute inset-0 opacity-[0.07]"
-					aria-hidden
-				/>
-
-				{/* Wordmark → home */}
-				<a
-					href="/"
-					className="auth-enter relative flex items-center gap-2.5 self-start rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-400"
-					style={{ animationDelay: "40ms" }}
-					aria-label="Camel — back to home"
-				>
-					<img src="/logo.png" alt="" className="h-8 w-8" />
-					<span className="text-md font-bold tracking-tight text-white">
-						Camel
-					</span>
-				</a>
-
-				{/* Center: headline + a crisp static product visual */}
-				<div className="relative max-w-md">
-					<h2
-						className="auth-enter text-2xl font-bold leading-[1.12] tracking-tight text-white"
-						style={{ animationDelay: "120ms" }}
-					>
-						The board that moves the work forward,{" "}
-						<span className="text-accent-400">calmly.</span>
-					</h2>
-					<p
-						className="auth-enter mt-4 text-base leading-relaxed text-primary-200"
-						style={{ animationDelay: "200ms" }}
-					>
-						WIP limits that hold, live flow metrics, and real-time presence —
-						for small and growing teams that want a steady pace.
-					</p>
-
-					{/* Static mini-board: a "look how organized this is" demo. */}
-					<div
-						className="auth-enter mt-9 rounded-xl border border-primary-700 bg-primary-800/50 p-4 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.7)] backdrop-blur-sm"
-						style={{ animationDelay: "300ms" }}
-						aria-hidden
-					>
-						<div className="grid grid-cols-3 gap-2.5">
-							{[
-								{ label: "To do", cards: 2, tone: "bg-primary-600" },
-								{ label: "Doing", cards: 1, tone: "bg-accent-500" },
-								{ label: "Done", cards: 2, tone: "bg-success-500" },
-							].map((col) => (
-								<div key={col.label}>
-									<div className="mb-2 flex items-center justify-between">
-										<span className="text-[10px] font-semibold uppercase tracking-wide text-primary-300">
-											{col.label}
-										</span>
-										<span className={`h-1.5 w-1.5 rounded-full ${col.tone}`} />
-									</div>
-									<div className="space-y-1.5">
-										{Array.from({ length: col.cards }).map((_, i) => (
-											<div
-												key={`${col.label}-${i}`}
-												className="rounded-md border border-primary-700 bg-primary-900/70 px-2 py-1.5"
-											>
-												<div className="h-1.5 w-full rounded-full bg-primary-700" />
-												<div className="mt-1.5 h-1.5 w-2/3 rounded-full bg-primary-700/60" />
-											</div>
-										))}
-									</div>
-								</div>
-							))}
-						</div>
-					</div>
-				</div>
-
-				{/* Bottom: trust signals + the single sanctioned live pulse */}
-				<div
-					className="auth-enter relative flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-primary-200"
-					style={{ animationDelay: "380ms" }}
-				>
-					<span className="inline-flex items-center gap-2">
-						<span className="pulse-dot relative inline-flex h-2 w-2 rounded-full bg-success-500" />
-						Real-time presence
-					</span>
-					<span className="inline-flex items-center gap-1.5">
-						<GitBranch className="h-3.5 w-3.5" /> GitHub-friendly
-					</span>
-					<span className="inline-flex items-center gap-1.5">
-						<Check className="h-3.5 w-3.5" /> Free to self-host
-					</span>
-				</div>
-			</aside>
+		<div data-app-ui className="grid min-h-screen lg:grid-cols-2">
+			<AuthShowcase />
 
 			{/* ── Form ─────────────────────────────────────────────────── */}
 			<main className="relative flex items-center justify-center bg-neutral-100 px-5 py-12">
@@ -173,7 +70,7 @@ export default function AuthPage({
 					<a
 						href="/"
 						className="mb-8 flex items-center gap-2 lg:hidden"
-						aria-label="Camel — back to home"
+						aria-label="Camel, back to home"
 					>
 						<img src="/logo.png" alt="" className="h-7 w-7" />
 						<span className="text-md font-bold tracking-tight text-primary-900">
@@ -186,14 +83,13 @@ export default function AuthPage({
 					</h1>
 					<p className="mt-2 text-base text-neutral-600">
 						{isLogin
-							? "Sign in — your board's waiting."
+							? "Sign in to open your workspace."
 							: "Join your team's board in a few seconds."}
 					</p>
 
 					{/* Segmented mode toggle */}
-					<div
+					<nav
 						className="relative mt-7 grid grid-cols-2 rounded-lg border border-neutral-200 bg-neutral-100 p-1"
-						role="tablist"
 						aria-label="Sign in or create an account"
 					>
 						<span
@@ -202,29 +98,25 @@ export default function AuthPage({
 							}`}
 							aria-hidden
 						/>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={isLogin}
-							onClick={() => switchMode("login")}
-							className={`relative z-10 rounded-md py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+						<a
+							href="/login"
+							aria-current={isLogin ? "page" : undefined}
+							className={`relative z-10 grid min-h-11 place-items-center rounded-md text-sm font-semibold transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
 								isLogin ? "text-primary-800" : "text-neutral-600"
 							}`}
 						>
 							Sign in
-						</button>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={!isLogin}
-							onClick={() => switchMode("register")}
-							className={`relative z-10 rounded-md py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+						</a>
+						<a
+							href="/signup"
+							aria-current={!isLogin ? "page" : undefined}
+							className={`relative z-10 grid min-h-11 place-items-center rounded-md text-sm font-semibold transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
 								!isLogin ? "text-primary-800" : "text-neutral-600"
 							}`}
 						>
 							Create account
-						</button>
-					</div>
+						</a>
+					</nav>
 
 					<form onSubmit={(e) => void submit(e)} className="mt-6 space-y-4">
 						<label className="block">
@@ -252,7 +144,7 @@ export default function AuthPage({
 							<label className="block">
 								<span className="text-sm font-medium text-neutral-700">
 									Display name{" "}
-									<span className="font-normal text-neutral-500">
+									<span className="font-normal text-neutral-600">
 										(optional)
 									</span>
 								</span>
@@ -272,18 +164,22 @@ export default function AuthPage({
 							</label>
 						)}
 
-						<label className="block">
-							<span className="text-sm font-medium text-neutral-700">
+						<div>
+							<label
+								htmlFor={passwordId}
+								className="text-sm font-medium text-neutral-700"
+							>
 								Password
-							</span>
+							</label>
 							<div className="relative mt-1.5">
 								<Lock
 									className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
 									aria-hidden
 								/>
 								<input
+									id={passwordId}
 									type={showPassword ? "text" : "password"}
-									className={`${fieldBase} !pr-10 ${error ? inputErrClass : inputOkClass}`}
+									className={`${fieldBase} !pr-12 ${error ? inputErrClass : inputOkClass}`}
 									value={password}
 									onChange={(e) => setPassword(e.target.value)}
 									placeholder={isLogin ? "Password" : "At least 8 characters"}
@@ -293,17 +189,17 @@ export default function AuthPage({
 								<button
 									type="button"
 									onClick={() => setShowPassword((v) => !v)}
-									className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1.5 text-neutral-500 hover:text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-600"
+									className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded text-neutral-600 hover:text-neutral-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
 									aria-label={showPassword ? "Hide password" : "Show password"}
 								>
 									{showPassword ? (
-										<EyeOff className="h-4 w-4" />
+										<EyeOff className="h-4 w-4" aria-hidden />
 									) : (
-										<Eye className="h-4 w-4" />
+										<Eye className="h-4 w-4" aria-hidden />
 									)}
 								</button>
 							</div>
-						</label>
+						</div>
 
 						{error && (
 							<p role="alert" className="text-sm font-medium text-error-900">
@@ -325,13 +221,13 @@ export default function AuthPage({
 
 					{oauthError && (
 						<p role="alert" className="mt-3 text-sm font-medium text-error-900">
-							Login cancelled — try again.
+							Login cancelled. Try again.
 						</p>
 					)}
 
 					<div className="mt-7 flex items-center gap-3">
 						<div className="h-px flex-1 bg-neutral-200" />
-						<span className="text-sm text-neutral-500">or continue with</span>
+						<span className="text-sm text-neutral-600">or continue with</span>
 						<div className="h-px flex-1 bg-neutral-200" />
 					</div>
 
@@ -339,7 +235,7 @@ export default function AuthPage({
 						<button
 							type="button"
 							onClick={() => api.startOAuth("google")}
-							className="flex items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-3 py-2.5 text-sm font-medium text-neutral-800 shadow-sm transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-3 py-2.5 text-sm font-medium text-neutral-800 shadow-sm transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							aria-label="Sign in with Google"
 						>
 							<svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -365,7 +261,7 @@ export default function AuthPage({
 						<button
 							type="button"
 							onClick={() => api.startOAuth("github")}
-							className="flex items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-3 py-2.5 text-sm font-medium text-neutral-800 shadow-sm transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-neutral-300 bg-white px-3 py-2.5 text-sm font-medium text-neutral-800 shadow-sm transition-colors hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 							aria-label="Sign in with GitHub"
 						>
 							<svg
@@ -380,15 +276,14 @@ export default function AuthPage({
 						</button>
 					</div>
 
-					<p className="mt-8 text-center text-sm text-neutral-500">
+					<p className="mt-6 text-center text-sm text-neutral-600">
 						{isLogin ? "New to Camel? " : "Already have an account? "}
-						<button
-							type="button"
-							onClick={() => switchMode(isLogin ? "register" : "login")}
-							className={linkClass}
+						<a
+							href={isLogin ? "/signup" : "/login"}
+							className={`inline-flex min-h-11 items-center ${linkClass}`}
 						>
 							{isLogin ? "Create an account" : "Sign in"}
-						</button>
+						</a>
 					</p>
 				</div>
 			</main>

@@ -1,5 +1,5 @@
 import { LogOut, X } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router";
 import { MyWorkCountBadge } from "../../features/my-work";
 import { SearchButton } from "../../features/search";
@@ -24,23 +24,88 @@ export function MobileNav({
 	mode,
 	onModeChange,
 }: MobileNavProps) {
-	const { logout, settings } = useWorkspace();
+	const {
+		activeWorkspaceId,
+		createWorkspaceOpen,
+		logout,
+		pendingInvites,
+		pickerRequired,
+		remindedInviteIds,
+		settings,
+		switchConfirm,
+	} = useWorkspace();
 	const [showSignOutPopover, setShowSignOutPopover] = useState(false);
+	const dialogRef = useRef<HTMLDialogElement>(null);
+	const closeRef = useRef<HTMLButtonElement>(null);
+	const workspaceDialogOpen =
+		open &&
+		(createWorkspaceOpen ||
+			switchConfirm.open ||
+			(pickerRequired && activeWorkspaceId === null) ||
+			pendingInvites.some((invite) => !remindedInviteIds.includes(invite.id)));
 
-	const handleSignOut = useCallback(() => {
+	const close = useCallback(() => {
 		setShowSignOutPopover(false);
 		onClose();
+	}, [onClose]);
+
+	useEffect(() => {
+		if (!open || workspaceDialogOpen) return;
+		const dialog = dialogRef.current;
+		if (!dialog) return;
+		const opener = document.activeElement;
+		dialog.showModal();
+		closeRef.current?.focus();
+		return () => {
+			const active = document.activeElement;
+			const restoreFocus = active === document.body || dialog.contains(active);
+			dialog.close();
+			if (restoreFocus && opener instanceof HTMLElement && opener.isConnected) {
+				opener.focus();
+			}
+		};
+	}, [open, workspaceDialogOpen]);
+
+	useEffect(() => {
+		if (!open) return;
+		if (workspaceDialogOpen) {
+			close();
+			return;
+		}
+		const desktop = window.matchMedia("(min-width: 768px)");
+		const closeOnDesktop = () => {
+			if (desktop.matches) close();
+		};
+		closeOnDesktop();
+		desktop.addEventListener("change", closeOnDesktop);
+		return () => desktop.removeEventListener("change", closeOnDesktop);
+	}, [open, workspaceDialogOpen, close]);
+
+	const handleSignOut = () => {
+		close();
 		void logout();
-	}, [logout, onClose]);
+	};
 
 	const activeNav = mode === "kanban" ? KANBAN_NAV : AGENT_NAV;
 
-	if (!open) return null;
+	if (!open || workspaceDialogOpen) return null;
 	return (
-		<div className="fixed inset-0 z-40 md:hidden">
+		<dialog
+			ref={dialogRef}
+			aria-label="Workspace navigation"
+			aria-modal="true"
+			onKeyDown={(event) => {
+				if (event.key === "Escape") event.stopPropagation();
+			}}
+			onCancel={(event) => {
+				event.preventDefault();
+				close();
+			}}
+			className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent backdrop:bg-transparent md:hidden"
+		>
 			<div
 				className="absolute inset-0 bg-neutral-900/40"
-				onClick={showSignOutPopover ? undefined : onClose}
+				onClick={showSignOutPopover ? undefined : close}
 				aria-hidden
 			/>
 			<div className="absolute inset-y-0 left-0 flex w-64 flex-col bg-white shadow-lg">
@@ -57,16 +122,18 @@ export function MobileNav({
 						</span>
 					</div>
 					<button
-						onClick={onClose}
+						ref={closeRef}
+						type="button"
+						onClick={close}
 						aria-label="Close menu"
-						className="shrink-0 rounded-md p-2 text-neutral-600 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="grid size-11 shrink-0 place-items-center rounded-md text-neutral-600 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						<X size={18} aria-hidden />
 					</button>
 				</div>
 
 				<div className="px-3 py-2">
-					<SearchButton onOpen={onClose} />
+					<SearchButton onOpen={close} />
 				</div>
 				{/* Mode switcher */}
 				<div className="border-b border-neutral-200 px-3 py-2">
@@ -82,7 +149,7 @@ export function MobileNav({
 						<NavLink
 							key={to}
 							to={to}
-							onClick={onClose}
+							onClick={close}
 							className={({ isActive }) =>
 								`${navLinkClass({ isActive })} min-h-11 text-base`
 							}
@@ -92,14 +159,14 @@ export function MobileNav({
 							{to === "/my-work" && <MyWorkCountBadge />}
 						</NavLink>
 					))}
-					<StarredSidebar onNavigate={onClose} />
+					<StarredSidebar onNavigate={close} />
 				</nav>
 
 				{/* Footer */}
 				<div className="shrink-0 border-t border-neutral-200 p-3 space-y-1">
 					<NavLink
 						to={SETTINGS_ITEM.to}
-						onClick={onClose}
+						onClick={close}
 						className={({ isActive }) =>
 							`${navLinkClass({ isActive })} min-h-11 text-base`
 						}
@@ -127,6 +194,6 @@ export function MobileNav({
 					</div>
 				</div>
 			</div>
-		</div>
+		</dialog>
 	);
 }

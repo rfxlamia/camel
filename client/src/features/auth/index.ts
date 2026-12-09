@@ -1,5 +1,6 @@
 import { createAuthApi } from "./authApi";
 
+export { AuthShowcase } from "./AuthShowcase";
 export type {
 	AvatarConfig,
 	AvatarPartCounts,

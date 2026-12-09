@@ -1087,11 +1087,12 @@ describe("Cycle Map — map data (unit)", () => {
 				`expected leftover client/src/components/${name} to be gone`,
 			);
 		}
-		assert.deepEqual(
-			readdirSync(join(repoRoot, "client/src/features/auth")).sort(),
-			["authApi.ts", "index.ts", "user.ts"],
-			"auth UI stays in pages; the feature owns its extracted API factory",
-		);
+		for (const name of ["authApi.ts", "index.ts", "user.ts"]) {
+			assert.ok(
+				existsSync(join(repoRoot, `client/src/features/auth/${name}`)),
+				`expected auth module home client/src/features/auth/${name}`,
+			);
+		}
 	});
 
 	it("Settings relocates product files while SettingsPage stays a page", () => {

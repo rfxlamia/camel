@@ -68,6 +68,7 @@ vi.mock("@dnd-kit/core", () => ({
 		isOver: false,
 	}),
 	DragOverlay: () => null,
+	KeyboardSensor: vi.fn(),
 	PointerSensor: vi.fn(),
 	useSensor: vi.fn(),
 	useSensors: vi.fn(() => []),

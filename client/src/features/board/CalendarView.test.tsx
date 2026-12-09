@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Card, Column } from "../../types";
@@ -63,10 +70,14 @@ const cols: Column[] = [
 	]),
 ];
 
-function renderCalendar(columns: Column[] = cols) {
+function renderCalendar(columns: Column[] = cols, saveCard = vi.fn()) {
 	return render(
 		<MemoryRouter>
-			<CalendarView columns={columns} onOpenCard={vi.fn()} saveCard={vi.fn()} />
+			<CalendarView
+				columns={columns}
+				onOpenCard={vi.fn()}
+				saveCard={saveCard}
+			/>
 		</MemoryRouter>,
 	);
 }
@@ -95,6 +106,41 @@ describe("CalendarView display", () => {
 		expect(aug15.textContent).toMatch(/Deploy fix/);
 	});
 
+	it("moves a focused calendar card with Space, Right and Space", async () => {
+		vi.setSystemTime(new Date("2026-08-03"));
+		const saveCard = vi.fn().mockResolvedValue("saved");
+		const rects: Record<string, DOMRect> = {
+			"calendar-card-42": new DOMRect(2, 20, 20, 18),
+			"date-2026-08-15": new DOMRect(0, 0, 25, 96),
+			"date-2026-08-16": new DOMRect(25, 0, 25, 96),
+		};
+		const rect = vi
+			.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+			.mockImplementation(function (this: HTMLElement) {
+				return rects[this.id] ?? new DOMRect();
+			});
+		try {
+			renderCalendar(cols, saveCard);
+			const chip = screen.getByRole("button", { name: "Deploy fix" });
+			chip.focus();
+			fireEvent.keyDown(chip, { code: "Space", key: " " });
+			await act(async () => {
+				await new Promise((resolve) => setTimeout(resolve, 0));
+			});
+			fireEvent.keyDown(chip, { code: "ArrowRight", key: "ArrowRight" });
+			fireEvent.keyDown(chip, { code: "Space", key: " " });
+			await waitFor(() =>
+				expect(saveCard).toHaveBeenCalledWith(42, {
+					dueDate: "2026-08-16",
+					version: 3,
+				}),
+			);
+			expect(navigate).not.toHaveBeenCalled();
+		} finally {
+			rect.mockRestore();
+		}
+	});
+
 	it("shows red overdue indicator on date cell for overdue not-done card", () => {
 		vi.setSystemTime(new Date("2026-08-03"));
 		renderCalendar();
@@ -107,7 +153,9 @@ describe("CalendarView display", () => {
 	it("opens modal when multiple cards share a date", () => {
 		vi.setSystemTime(new Date("2026-08-03"));
 		renderCalendar();
-		fireEvent.click(screen.getByTestId("date-cell-2026-08-25"));
+		fireEvent.click(
+			screen.getByRole("button", { name: "View tasks for August 25, 2026" }),
+		);
 		expect(screen.getByRole("dialog")).toBeTruthy();
 		expect(screen.getByText("Alpha")).toBeTruthy();
 		expect(screen.getByText("Beta")).toBeTruthy();
@@ -128,7 +176,9 @@ describe("CalendarView display", () => {
 			),
 		];
 		renderCalendar(sixOnOneDay);
-		fireEvent.click(screen.getByTestId("date-cell-2026-08-20"));
+		fireEvent.click(
+			screen.getByRole("button", { name: "View tasks for August 20, 2026" }),
+		);
 		expect(screen.getByRole("dialog")).toBeTruthy();
 		for (let i = 1; i <= 6; i++) {
 			expect(screen.getByText(`Task ${i}`)).toBeTruthy();
@@ -152,7 +202,9 @@ describe("CalendarView display", () => {
 	it("navigates to card detail when single card on date", () => {
 		vi.setSystemTime(new Date("2026-08-03"));
 		renderCalendar();
-		fireEvent.click(screen.getByTestId("date-cell-2026-08-20"));
+		fireEvent.click(
+			screen.getByRole("button", { name: "View tasks for August 20, 2026" }),
+		);
 		expect(navigate).toHaveBeenCalledWith("/board/card/20");
 	});
 

@@ -1,5 +1,18 @@
-import type { DndContext, DragOverEvent, DragStartEvent } from "@dnd-kit/core";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+	type DndContext,
+	type DragOverEvent,
+	type DragStartEvent,
+	KeyboardSensor,
+} from "@dnd-kit/core";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { type ComponentProps, useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -180,6 +193,52 @@ const dragOver: DragOverEvent = {
 };
 
 describe("BoardPageSurface drag", () => {
+	it("registers a keyboard drag sensor", async () => {
+		await renderBoard([makeColumn(1, "Ready", [movingCard])]);
+		expect(
+			dragContext.current?.sensors?.some(
+				({ sensor }) => sensor === KeyboardSensor,
+			),
+		).toBe(true);
+	});
+
+	it("moves the focused card into an empty column with the keyboard", async () => {
+		const move = vi
+			.spyOn(api, "moveCard")
+			.mockResolvedValue({ ...movingCard, columnId: 2 });
+		await renderBoard([
+			makeColumn(1, "Ready", [movingCard]),
+			makeColumn(2, "Review", []),
+		]);
+		const card = screen
+			.getByText(movingCard.title)
+			.closest<HTMLElement>('[role="button"]')!;
+		const source = card.parentElement;
+		const target = screen.getByText("Nothing here yet.").parentElement;
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+			function (this: HTMLElement) {
+				if (this === card) return new DOMRect(10, 30, 120, 70);
+				if (this === source) return new DOMRect(0, 20, 140, 100);
+				if (this === target) return new DOMRect(150, 20, 140, 100);
+				return new DOMRect();
+			},
+		);
+		card.focus();
+		fireEvent.keyDown(card, { code: "Space", key: " " });
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+		fireEvent.keyDown(card, { code: "ArrowRight", key: "ArrowRight" });
+		fireEvent.keyDown(document, { code: "Space", key: " " });
+		await waitFor(() =>
+			expect(move).toHaveBeenCalledWith(7, movingCard.id, {
+				toColumnId: 2,
+				index: 0,
+				version: movingCard.version,
+			}),
+		);
+	});
+
 	beforeEach(() => {
 		vi.spyOn(api, "getWorkspaceMembers").mockResolvedValue({ members: [] });
 		vi.spyOn(api, "listTrackerVocabularies").mockResolvedValue([]);

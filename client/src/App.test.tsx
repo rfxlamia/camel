@@ -55,7 +55,7 @@ describe("App — oauth_error wiring", () => {
 		});
 
 		// AuthPage should have received oauthError="cancelled" and render the message
-		expect(screen.getByText(/login cancelled — try again/i)).toBeTruthy();
+		expect(screen.getByText(/login cancelled\. try again/i)).toBeTruthy();
 	});
 
 	it("renders the landing page (not the auth form) at / when logged out and no oauth_error", async () => {

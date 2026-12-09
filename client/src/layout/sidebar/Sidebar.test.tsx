@@ -91,8 +91,13 @@ describe("sidebar scroll boundaries", () => {
 
 	beforeEach(() => {
 		mockUseWorkspace.mockReturnValue({
+			createWorkspaceOpen: false,
 			logout: vi.fn(),
+			pendingInvites: [],
+			pickerRequired: false,
+			remindedInviteIds: [],
 			settings: { boardName: "Camel", logoPath: null },
+			switchConfirm: { open: false },
 		});
 	});
 

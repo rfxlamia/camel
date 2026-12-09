@@ -1,5 +1,11 @@
 import type { Column } from "../../types";
 
+export const cardKeyboardDragCodes = {
+	start: ["Space"],
+	end: ["Space"],
+	cancel: ["Escape"],
+};
+
 export function cardIdFrom(dndId: string | number): number | null {
 	const s = String(dndId);
 	return s.startsWith("card-") ? Number(s.slice(5)) : null;
