@@ -7,7 +7,7 @@ import {
 	subscribeToMyWorkMutations,
 } from "../../shared/workItemMutations";
 import MyWorkRow from "./MyWorkRow";
-import { MY_WORK_GROUP_STYLE } from "./myWorkGroupStyle";
+import { MY_WORK_GROUP_LABELS, MY_WORK_GROUP_STYLE } from "./myWorkGroupStyle";
 import { projectMyWorkListItems } from "./myWorkMutationReconciliation";
 import { staleAttributes } from "./myWorkStale";
 import { deriveMyWorkGroups, type MyWorkStatusGroup } from "./myWorkStatus";
@@ -34,24 +34,18 @@ const GROUP_ORDER: MyWorkStatusGroup[] = [
 	"other",
 ];
 
-const GROUP_LABELS: Record<MyWorkStatusGroup, string> = {
-	backlog: "Not started",
-	started: "In progress",
-	completed: "Done",
-	canceled: "Canceled",
-	other: "Other",
-};
-
 function GroupSection({
 	group,
 	items,
 	stale,
+	showWorkspace,
 	onSelect,
 	onRefresh,
 }: {
 	group: MyWorkStatusGroup;
 	items: MyWorkItem[];
 	stale: boolean;
+	showWorkspace: boolean;
 	onSelect?: (item: MyWorkItem) => void;
 	onRefresh?: () => void | Promise<void>;
 }) {
@@ -75,17 +69,18 @@ function GroupSection({
 					id={`my-work-group-label-${group}`}
 					className="font-bold text-[15px] text-ink"
 				>
-					{GROUP_LABELS[group]}
+					{MY_WORK_GROUP_LABELS[group]}
 				</h2>
 				<span className="rounded-full bg-white px-2 py-0.5 font-semibold text-neutral-700 text-xs tabular-nums">
 					{items.length}
 				</span>
 			</div>
-			<ul className="divide-y divide-neutral-200/80 rounded-lg bg-white shadow-sm">
+			<ul className="flex flex-col gap-1.5">
 				{items.map((item) => (
 					<MyWorkRow
 						key={`${item.workspaceId}:${item.source}:${item.key}`}
 						item={item}
+						showWorkspace={showWorkspace}
 						onSelect={onSelect}
 						onRefresh={onRefresh}
 					/>
@@ -165,6 +160,8 @@ export default function MyWorkList({
 	const groups = deriveMyWorkGroups(projectedItems, scope);
 	const visibleGroups = GROUP_ORDER.filter((group) => groups[group].length > 0);
 	const showPagination = hasPrevious || hasNext || pageCount > 1;
+	// Name workspaces only when the loaded page spans more than one.
+	const showWorkspace = new Set(items.map((item) => item.workspaceId)).size > 1;
 
 	return (
 		<>
@@ -174,6 +171,7 @@ export default function MyWorkList({
 					group={group}
 					items={groups[group]}
 					stale={stale}
+					showWorkspace={showWorkspace}
 					onSelect={onSelect}
 					onRefresh={onRefresh}
 				/>

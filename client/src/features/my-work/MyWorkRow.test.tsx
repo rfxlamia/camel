@@ -62,9 +62,9 @@ afterEach(() => cleanup());
 
 describe("MyWorkRow", () => {
 	it.each([
-		["board", "AT-17", "Board", "A board column with long metadata", "Jan 2"],
-		["tracker", "OR-4", "Tracker", "In progress", "Jan 4"],
-	] as const)("keeps %s identity, metadata, due date, and action usable in compact layout", (source, key, sourceLabel, context, dueLabel) => {
+		["board", "AT-17", "A board column with long metadata", "Jan 2"],
+		["tracker", "OR-4", "In progress", "Jan 4"],
+	] as const)("shows %s identity, title, and due date without source context", (source, key, context, dueLabel) => {
 		const onSelect = vi.fn();
 		render(
 			<ul>
@@ -73,7 +73,9 @@ describe("MyWorkRow", () => {
 		);
 
 		const row = screen.getByTestId(`my-work-row-7-${source}-${key}`);
-		expect(row.className).toContain("border-neutral-200");
+		expect(row.className).toContain("rounded-lg");
+		expect(row.className).toContain("shadow-sm");
+		expect(row.className).not.toContain("border-b");
 		const action = within(row).getByRole("button", {
 			name: new RegExp(`Open ${key}`),
 		});
@@ -92,26 +94,88 @@ describe("MyWorkRow", () => {
 			screen.queryByTestId(`my-work-status-7-${source}-${key}`),
 		).toBeNull();
 		expect(doneAction.className).toContain("motion-safe:active:scale-[0.97]");
-		if (source === "tracker") {
-			expect(within(row).getAllByText("In progress").length).toBeGreaterThan(0);
-		}
+		expect(within(row).queryByText("Board")).toBeNull();
+		expect(within(row).queryByText("Tracker")).toBeNull();
+		expect(within(row).queryByText("·")).toBeNull();
+		expect(within(row).queryByText(context)).toBeNull();
 		expect(
-			within(row).getByText(
+			within(row).queryByText(
 				"A workspace with a deliberately long display name",
 			),
-		).toBeTruthy();
-		const sourceEl = within(row).getByText(sourceLabel);
-		expect(sourceEl).toBeTruthy();
-		expect(sourceEl.className).not.toContain("bg-primary-100");
-		expect(sourceEl.className).not.toContain("rounded-md");
-		expect(sourceEl.className).not.toContain("px-1.5");
-		expect(within(row).queryByText("A", { exact: true })).toBeNull();
-		expect(within(row).getAllByText("·")).toHaveLength(2);
-		expect(within(row).getAllByText(context).length).toBeGreaterThan(0);
+		).toBeNull();
 		expect(within(row).getByText(dueLabel)).toBeTruthy();
 
 		fireEvent.click(action);
 		expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ key }));
+	});
+
+	it("shows the workspace name when asked to", () => {
+		render(
+			<ul>
+				<MyWorkRow item={makeItem("board")} showWorkspace />
+			</ul>,
+		);
+		const row = screen.getByTestId("my-work-row-7-board-AT-17");
+		const name = within(row).getByText(
+			"A workspace with a deliberately long display name",
+		);
+		expect(name.getAttribute("title")).toBe(
+			"A workspace with a deliberately long display name",
+		);
+		expect(within(row).queryByText("Board")).toBeNull();
+	});
+
+	describe("due chip", () => {
+		afterEach(() => vi.useRealTimers());
+
+		function renderDue(dueDate: string, overrides: Partial<MyWorkItem> = {}) {
+			vi.useFakeTimers({ toFake: ["Date"] });
+			vi.setSystemTime(new Date("2026-12-09T12:00:00.000Z"));
+			render(
+				<ul>
+					<MyWorkRow item={makeItem("board", { dueDate, ...overrides })} />
+				</ul>,
+			);
+			return screen.getByTestId("my-work-row-7-board-AT-17");
+		}
+
+		it("marks an item due today with a warning chip", () => {
+			const row = renderDue("2026-12-09");
+			const chip = within(row).getByLabelText("Due today");
+			expect(chip.textContent).toBe("Today");
+			expect(chip.className).toContain("bg-warning-100");
+			expect(chip.className).toContain("text-warning-900");
+			expect(chip.className).toContain("rounded-full");
+		});
+
+		it("marks an overdue item with an error chip and no forced accent bar", () => {
+			const row = renderDue("2026-12-01");
+			const chip = within(row).getByLabelText("Overdue, due Dec 1");
+			expect(chip.textContent).toBe("Overdue");
+			expect(chip.className).toContain("bg-error-100");
+			expect(chip.className).toContain("text-error-900");
+			const accent = row.querySelector("[data-testid='my-work-accent']");
+			expect(accent?.classList.contains("opacity-100")).toBe(false);
+		});
+
+		it("shows a later due date as a neutral chip", () => {
+			const row = renderDue("2026-12-12");
+			const chip = within(row).getByLabelText("Due Dec 12");
+			expect(chip.textContent).toBe("Dec 12");
+			expect(chip.className).toContain("bg-neutral-100");
+			expect(chip.className).toContain("text-neutral-700");
+		});
+
+		it("keeps a finished item's late date neutral", () => {
+			const row = renderDue("2026-12-01", {
+				statusCategory: "completed",
+				canMarkDone: false,
+				markDoneReason: "terminal",
+			});
+			expect(within(row).queryByText("Overdue")).toBeNull();
+			const chip = within(row).getByLabelText("Due Dec 1");
+			expect(chip.className).toContain("bg-neutral-100");
+		});
 	});
 
 	it("omits due chrome when the board item has no due date", () => {
@@ -174,18 +238,26 @@ describe("MyWorkRow", () => {
 		expect(status.className).not.toContain("uppercase");
 	});
 
-	it("shows a To Do status only once when it matches the board column", () => {
+	it.each([
+		["Todo", "backlog"],
+		["To Do", "backlog"],
+		["Backlog", "backlog"],
+		["Doing", "started"],
+		["Completed", "completed"],
+		["Cancelled", "canceled"],
+	] as const)("treats the default status name %s as its group label", (name, category) => {
 		const item = makeItem("board", {
 			columnName: "To Do",
-			statusCategory: "backlog",
+			statusCategory: category,
+			canMarkDone: category === "backlog" || category === "started",
 		});
-		item.status = { ...item.status, name: "Todo", slot: "todo" };
+		item.status = { ...item.status, name, category };
 		render(
 			<ul>
 				<MyWorkRow item={item} compact />
 			</ul>,
 		);
-		expect(screen.getAllByText(/^to\s?do$/i)).toHaveLength(1);
-		expect(screen.getByText("To Do")).toBeTruthy();
+		expect(screen.queryByTestId("my-work-status-7-board-AT-17")).toBeNull();
+		expect(screen.queryByText(/^to\s?do$/i)).toBeNull();
 	});
 });

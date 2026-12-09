@@ -226,9 +226,15 @@ describe("MyWorkPage", () => {
 		);
 		expect(screen.getByText("AT-17")).toBeTruthy();
 		expect(screen.getByText("Fix Atlas sync")).toBeTruthy();
+		// Two workspaces are listed (Atlas, Orbit), so rows name theirs.
 		expect(within(row).getByText("Atlas")).toBeTruthy();
-		expect(within(row).getByText("Board")).toBeTruthy();
-		expect(within(row).getAllByText("In progress").length).toBeGreaterThan(0);
+		expect(within(row).queryByText("Board")).toBeNull();
+		expect(within(row).queryByText("In progress")).toBeNull();
+		expect(
+			within(screen.getByTestId("my-work-group-started")).getByRole("heading", {
+				name: "In progress",
+			}),
+		).toBeTruthy();
 		const scopeGroup = screen.getByRole("group", { name: "My Work scope" });
 		expect(screen.queryByRole("tablist")).toBeNull();
 		expect(

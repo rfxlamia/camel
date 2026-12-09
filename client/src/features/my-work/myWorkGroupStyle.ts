@@ -1,6 +1,15 @@
 import { Ban, CheckCircle2, Circle, CircleDot, Clock3 } from "lucide-react";
 import type { MyWorkStatusGroup } from "./myWorkStatus";
 
+/** Heading copy per status group; also the name a row's status chip hides behind. */
+export const MY_WORK_GROUP_LABELS: Record<MyWorkStatusGroup, string> = {
+	backlog: "Not started",
+	started: "In progress",
+	completed: "Done",
+	canceled: "Canceled",
+	other: "Other",
+};
+
 export interface MyWorkGroupStyle {
 	icon: typeof Circle;
 	/** Pastel tray surface for the group (brief: category `-100` surface). */

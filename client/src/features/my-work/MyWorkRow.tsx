@@ -34,6 +34,8 @@ export interface MyWorkRowProps
 	compact?: boolean;
 	/** Scope controls whether a successful item is hidden or retained as Done. */
 	scope?: MyWorkScope;
+	/** Name the item's workspace (the list spans more than one). */
+	showWorkspace?: boolean;
 }
 
 function activateRow(
@@ -51,6 +53,7 @@ function RowShell({
 	onOpen,
 	compact = false,
 	scope = "active",
+	showWorkspace = false,
 	...actionProps
 }: MyWorkRowProps & { scope: MyWorkScope }) {
 	const snapshot = useRowMutationSnapshot(item);
@@ -68,13 +71,14 @@ function RowShell({
 		<li
 			data-testid={`my-work-row-${rowIdentity(item)}`}
 			data-work-item-key={item.key}
-			className="border-neutral-200 border-b last:border-b-0"
+			className="overflow-hidden rounded-lg bg-white shadow-sm"
 		>
 			<div className="flex min-w-0 items-stretch bg-white">
 				<RowButton
 					item={displayItem}
 					compact={compact}
 					view={view}
+					showWorkspace={showWorkspace}
 					onActivate={() => activateRow(displayItem, onSelect, onOpen)}
 				/>
 				<div
