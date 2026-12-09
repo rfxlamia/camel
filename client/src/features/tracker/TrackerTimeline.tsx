@@ -11,6 +11,8 @@ interface TrackerTimelineProps {
 	windowStart: string;
 	/** Days shown: 14 or 28. */
 	days: number;
+	/** Today (`YYYY-MM-DD`); a line marks it when it is in the window. */
+	today: string;
 }
 
 /**
@@ -22,18 +24,26 @@ export function TrackerTimeline({
 	itemsByPhase,
 	windowStart,
 	days,
+	today,
 }: TrackerTimelineProps) {
 	const timeline = buildTimeline(project, itemsByPhase, windowStart, days);
 	const last = timeline.days[timeline.days.length - 1];
+	const todayIndex = timeline.days.indexOf(today);
+	const todayCol = todayIndex >= 0 ? todayIndex : null;
 	const gridColumns = {
 		gridTemplateColumns: `repeat(${days}, minmax(0, 1fr))`,
 	};
 
 	return (
 		<div className="px-4 pb-8 md:px-6">
-			<p className="mb-2 text-neutral-600 text-sm">
-				{formatDueDate(windowStart)} to {formatDueDate(last)}
-			</p>
+			<div className="mb-2 text-neutral-600 text-sm">
+				<p>
+					{formatDueDate(windowStart)} to {formatDueDate(last)}
+				</p>
+				{todayCol !== null && (
+					<span className="sr-only">, today is {formatDueDate(today)}</span>
+				)}
+			</div>
 			<div
 				aria-hidden
 				className="grid grid-cols-[minmax(10rem,14rem)_1fr] gap-3 border-neutral-200 border-b pb-1"
@@ -44,7 +54,12 @@ export function TrackerTimeline({
 					style={gridColumns}
 				>
 					{timeline.days.map((day) => (
-						<span key={day}>
+						<span
+							key={day}
+							className={
+								day === today ? "rounded-md bg-error-100 text-error-700" : ""
+							}
+						>
 							{weekdayLabel(day).slice(0, 1)}
 							<br />
 							{Number(day.slice(8))}
@@ -66,7 +81,12 @@ export function TrackerTimeline({
 					{g.rows.length > 0 && (
 						<ul className="mt-1">
 							{g.rows.map((row) => (
-								<TrackerTimelineRow key={row.item.key} row={row} days={days} />
+								<TrackerTimelineRow
+									key={row.item.key}
+									row={row}
+									days={days}
+									todayCol={todayCol}
+								/>
 							))}
 						</ul>
 					)}

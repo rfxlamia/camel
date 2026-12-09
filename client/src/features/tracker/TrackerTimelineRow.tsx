@@ -15,9 +15,12 @@ function barLabel(row: TimelineRow): string {
 export function TrackerTimelineRow({
 	row,
 	days,
+	todayCol,
 }: {
 	row: TimelineRow;
 	days: number;
+	/** Day column of today, or null when today is outside the window. */
+	todayCol: number | null;
 }) {
 	const { item, bar } = row;
 	return (
@@ -43,7 +46,10 @@ export function TrackerTimelineRow({
 						className={`relative h-5 overflow-hidden bg-primary-100 ${
 							bar.clippedStart ? "rounded-l-none" : "rounded-l-full"
 						} ${bar.clippedEnd ? "rounded-r-none" : "rounded-r-full"}`}
-						style={{ gridColumn: `${bar.startCol + 1} / span ${bar.span}` }}
+						style={{
+							gridColumn: `${bar.startCol + 1} / span ${bar.span}`,
+							gridRow: 1,
+						}}
 					>
 						<div
 							className="h-full bg-primary-500"
@@ -53,10 +59,18 @@ export function TrackerTimelineRow({
 				) : (
 					<span
 						className="text-neutral-500 text-xs"
-						style={{ gridColumn: `1 / span ${days}` }}
+						style={{ gridColumn: `1 / span ${days}`, gridRow: 1 }}
 					>
 						Outside this view
 					</span>
+				)}
+				{todayCol !== null && (
+					<span
+						aria-hidden
+						data-testid="timeline-today"
+						className="pointer-events-none z-10 h-6 w-px justify-self-center bg-error-500"
+						style={{ gridColumn: todayCol + 1, gridRow: 1 }}
+					/>
 				)}
 			</div>
 		</li>

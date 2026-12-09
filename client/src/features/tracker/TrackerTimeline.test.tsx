@@ -62,13 +62,14 @@ const project = {
 	],
 } as unknown as TrackerProject;
 
-function renderTimeline(items: WorkItem[]) {
+function renderTimeline(items: WorkItem[], today = "2026-12-09") {
 	render(
 		<TrackerTimeline
 			project={project}
 			itemsByPhase={new Map([[10, items]])}
 			windowStart="2026-12-07"
 			days={14}
+			today={today}
 		/>,
 	);
 	return screen.getByRole("region", { name: "Design" });
@@ -133,5 +134,19 @@ describe("TrackerTimeline", () => {
 		expect(unscheduled.textContent).toContain("Someday");
 		expect(within(design).getByText("Outside this view")).toBeTruthy();
 		expect(within(design).queryByRole("img")).toBe(null);
+	});
+
+	it("draws the today line on each row only when today is in view", () => {
+		const rows = [
+			item({ id: 1, startDate: "2026-12-08" }),
+			item({ id: 2, startDate: "2027-03-01" }),
+		];
+		renderTimeline(rows);
+		expect(screen.getAllByTestId("timeline-today")).toHaveLength(2);
+		expect(screen.getByText(/today is Dec 9/)).toBeTruthy();
+		cleanup();
+		renderTimeline(rows, "2026-12-25");
+		expect(screen.queryAllByTestId("timeline-today")).toHaveLength(0);
+		expect(screen.queryByText(/today is/)).toBe(null);
 	});
 });

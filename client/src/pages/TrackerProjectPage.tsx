@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useBoard } from "../features/board";
 import {
 	readCollapsedPhases,
@@ -8,6 +8,8 @@ import {
 	TrackerProjectHeader,
 	TrackerProjectNotice,
 	TrackerProjectPhaseList,
+	TrackerSegmented,
+	TrackerTimelinePanel,
 	useTrackerProjectActions,
 	useTrackerProjectData,
 	writeCollapsedPhases,
@@ -24,6 +26,18 @@ export default function TrackerProjectPage() {
 	const { projectId: projectIdParam } = useParams<{ projectId: string }>();
 	const navigate = useNavigate();
 	const { activeWorkspaceId } = useWorkspace();
+	const [searchParams, setSearchParams] = useSearchParams();
+	const view = searchParams.get("view") === "timeline" ? "timeline" : "list";
+	const setView = (next: "list" | "timeline") =>
+		setSearchParams(
+			(prev) => {
+				const params = new URLSearchParams(prev);
+				if (next === "timeline") params.set("view", "timeline");
+				else params.delete("view");
+				return params;
+			},
+			{ replace: true },
+		);
 	const { subscribeTrackerEvents } = useBoard();
 	const showToast = useShowToast();
 	const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
@@ -133,23 +147,42 @@ export default function TrackerProjectPage() {
 				onOpenDelete={() => actions.setProjectDeleteOpen(true)}
 			/>
 
-			<TrackerProjectPhaseList
-				project={project}
-				projectItemCount={projectItems.length}
-				itemsByPhase={data.itemsByPhase}
-				statuses={statuses}
-				priorities={priorities}
-				collapsedKeys={collapsedKeys}
-				onTogglePhase={togglePhase}
-				onReorder={(phaseId, oldIndex, newIndex, itemKey) =>
-					void data.reorderPhaseItems(phaseId, oldIndex, newIndex, itemKey)
-				}
-				onStatusChange={(item, statusId) =>
-					void data.changeStatus(item, statusId)
-				}
-				onAddTask={openCreateTask}
-				actions={actions}
-			/>
+			<div className="px-4 pt-3 md:px-6">
+				<TrackerSegmented
+					label="View"
+					options={[
+						{ value: "list", label: "List" },
+						{ value: "timeline", label: "Timeline" },
+					]}
+					value={view}
+					onChange={setView}
+				/>
+			</div>
+
+			{view === "timeline" ? (
+				<TrackerTimelinePanel
+					project={project}
+					itemsByPhase={data.itemsByPhase}
+				/>
+			) : (
+				<TrackerProjectPhaseList
+					project={project}
+					projectItemCount={projectItems.length}
+					itemsByPhase={data.itemsByPhase}
+					statuses={statuses}
+					priorities={priorities}
+					collapsedKeys={collapsedKeys}
+					onTogglePhase={togglePhase}
+					onReorder={(phaseId, oldIndex, newIndex, itemKey) =>
+						void data.reorderPhaseItems(phaseId, oldIndex, newIndex, itemKey)
+					}
+					onStatusChange={(item, statusId) =>
+						void data.changeStatus(item, statusId)
+					}
+					onAddTask={openCreateTask}
+					actions={actions}
+				/>
+			)}
 
 			{actions.projectDeleteOpen && (
 				<TrackerConfirmDialog
