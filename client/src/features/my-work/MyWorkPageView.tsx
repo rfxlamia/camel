@@ -10,7 +10,7 @@ import { EmptyResult, LoadingState, TransientErrorState } from "./MyWorkStates";
 import MyWorkSummaryCollapse from "./MyWorkSummaryCollapse";
 import MyWorkToolbar from "./MyWorkToolbar";
 import type { MyWorkDetailSelection } from "./myWorkNavigation";
-import { staleAttributes, staleClass } from "./myWorkStale";
+import { staleAttributes } from "./myWorkStale";
 import type { MyWorkViewState } from "./myWorkUtils";
 import { useDelayedLoading } from "./useDelayedLoading";
 import type { LoadError, LoadedPage } from "./useMyWorkData";
@@ -64,16 +64,32 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 	} = props;
 	const { workspaces = [] } = useWorkspace();
 	const entry = useMyWorkNewTaskEntry(onListRefresh);
+	// One delayed flag drives every loading cue, so loads under 200ms show none.
+	const showLoading = useDelayedLoading(loading);
+	// Hold Active-derived chrome through a scope switch until the new data or
+	// the loading surface arrives; `loadedScope` covers the render before the
+	// hook marks the load stale.
+	const holdActive =
+		!loadError &&
+		view.scope !== "active" &&
+		loadedScope === "active" &&
+		!showLoading;
+	const activeCount =
+		loadedScope === "active" &&
+		!loadError &&
+		(view.scope === "active" || !showLoading)
+			? loaded?.total
+			: undefined;
 	return (
 		<div className="min-h-full">
 			<div className="mx-auto max-w-6xl px-4 pt-5 pb-8 md:px-6 md:pt-7">
 				<MyWorkHeader
-					loading={loading}
+					loading={showLoading}
 					onRefresh={onRefresh}
 					onNewTask={entry.openDialog}
 					newTaskDisabled={workspaces.length === 0}
 				/>
-				<MyWorkSummaryCollapse items={activeItems} />
+				<MyWorkSummaryCollapse items={activeItems} hold={holdActive} />
 				<div className="mt-4 flex flex-col gap-4">
 					<MyWorkToolbar
 						scope={view.scope}
@@ -81,9 +97,7 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 						workspaceId={view.workspaceId}
 						source={view.source}
 						workspaces={workspaceOptions}
-						activeCount={
-							view.scope === "active" && !stale ? loaded?.total : undefined
-						}
+						activeCount={activeCount}
 						onScopeChange={(scope) => updateView({ scope })}
 						onQueryChange={(q) => updateView({ q })}
 						onWorkspaceChange={(workspaceId) => updateView({ workspaceId })}
@@ -93,7 +107,7 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 					/>
 					<MyWorkContent
 						loaded={loaded}
-						loading={loading}
+						showSkeleton={showLoading}
 						loadError={loadError}
 						stale={stale}
 						scope={loadedScope ?? view.scope}
@@ -142,7 +156,7 @@ function MyWorkDetail({
 
 interface MyWorkContentProps {
 	loaded: LoadedPage | null;
-	loading: boolean;
+	showSkeleton: boolean;
 	loadError: LoadError | null;
 	stale: boolean;
 	/** Scope/query of the data being shown, which lags the view during a switch. */
@@ -157,7 +171,7 @@ interface MyWorkContentProps {
 
 function MyWorkContent({
 	loaded,
-	loading,
+	showSkeleton,
 	loadError,
 	stale,
 	scope,
@@ -168,7 +182,6 @@ function MyWorkContent({
 	onPageChange,
 	onSelect,
 }: MyWorkContentProps) {
-	const showSkeleton = useDelayedLoading(loading);
 	if (showSkeleton) return <LoadingState />;
 	if (loadError) {
 		return loadError.kind === "auth" ? (
@@ -193,7 +206,7 @@ function MyWorkContent({
 			{loaded.candidateSetIncomplete && (
 				<p
 					role="status"
-					className={`rounded-lg bg-neutral-100 px-4 py-2 text-neutral-600 text-xs ${staleClass(stale)}`}
+					className={`rounded-lg bg-neutral-100 px-4 py-2 text-neutral-600 text-xs`}
 					{...staleAttributes(stale)}
 				>
 					Showing the first {loaded.total} active matches. Narrow filters or

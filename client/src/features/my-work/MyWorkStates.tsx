@@ -3,7 +3,7 @@ import {
 	buttonPrimaryClass,
 	buttonSecondaryClass,
 } from "../../shared/atomClasses";
-import { staleAttributes, staleClass } from "./myWorkStale";
+import { staleAttributes } from "./myWorkStale";
 import type { MyWorkViewState } from "./myWorkUtils";
 import type { LoadError } from "./useMyWorkData";
 
@@ -102,7 +102,7 @@ function SearchEmptyResult({
 }) {
 	return (
 		<div
-			className={`mx-auto flex max-w-xl flex-col items-center px-4 py-16 text-center ${staleClass(stale)}`}
+			className={`mx-auto flex max-w-xl flex-col items-center px-4 py-16 text-center`}
 			{...staleAttributes(stale)}
 		>
 			<ClipboardList size={22} className="text-neutral-400" aria-hidden />
@@ -139,7 +139,7 @@ function ScopeEmptyResult({
 			data-testid={
 				scope === "active" ? "my-work-empty-active" : "my-work-empty-all"
 			}
-			className={`mx-auto flex max-w-xl flex-col items-center px-4 py-16 text-center ${staleClass(stale)}`}
+			className={`mx-auto flex max-w-xl flex-col items-center px-4 py-16 text-center`}
 			{...staleAttributes(stale)}
 		>
 			<ClipboardList size={22} className="text-neutral-400" aria-hidden />

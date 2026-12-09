@@ -30,7 +30,6 @@ const {
 	mockListActiveMyWorkCandidates,
 	mockMarkMyWorkDone,
 	mockUseWorkspace,
-	mockDelayedLoading,
 	MockApiError,
 } = vi.hoisted(() => {
 	class TestApiError extends Error {
@@ -49,7 +48,6 @@ const {
 		mockListActiveMyWorkCandidates: vi.fn(),
 		mockMarkMyWorkDone: vi.fn(),
 		mockUseWorkspace: vi.fn(),
-		mockDelayedLoading: { disableDelay: true },
 		MockApiError: TestApiError,
 	};
 });
@@ -67,18 +65,6 @@ vi.mock("../api", () => ({
 vi.mock("../shared/WorkspaceContext", () => ({
 	useWorkspace: () => mockUseWorkspace(),
 }));
-
-vi.mock("../features/my-work", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../features/my-work")>();
-	return {
-		...actual,
-		useDelayedLoading: (loading: boolean) => {
-			// Always call the hook (Rules of Hooks); gate only the returned value.
-			const delayed = actual.useDelayedLoading(loading);
-			return mockDelayedLoading.disableDelay ? false : delayed;
-		},
-	};
-});
 
 import MyWorkPage from "./MyWorkPage";
 
@@ -178,7 +164,6 @@ function RecoveryRouterBoundary() {
 beforeEach(() => {
 	vi.useRealTimers();
 	resetMyWorkMutationsForTests();
-	mockDelayedLoading.disableDelay = true;
 	Object.defineProperty(document, "hidden", {
 		configurable: true,
 		get: () => false,
@@ -369,7 +354,6 @@ describe("MyWorkPage", () => {
 	});
 
 	it("shows the page loading surface while the personal request is pending", async () => {
-		mockDelayedLoading.disableDelay = false;
 		let resolveRequest: (value: MyWorkListResponse) => void = () => {};
 		const pendingRequest = new Promise<MyWorkListResponse>((resolve) => {
 			resolveRequest = resolve;
@@ -866,8 +850,11 @@ describe("MyWorkPage scope switch", () => {
 	}
 
 	const collapse = () => screen.getByTestId("my-work-summary-collapse");
+	const refreshButton = () =>
+		screen.getByRole("button", { name: "Refresh My Work" });
+	const activeTab = () => screen.getByRole("button", { name: /Active/ });
 
-	it("keeps the Active list, inert, until All data arrives", async () => {
+	it("holds the Active list and summary, inert, while a slow All load starts", async () => {
 		const active = makeItem({ id: 1, key: "AT-1", title: "Active one" });
 		const done = makeItem({
 			id: 2,
@@ -881,19 +868,28 @@ describe("MyWorkPage scope switch", () => {
 		renderPage();
 
 		const row = await screen.findByTestId("my-work-row-7-tracker-AT-1");
+		await waitFor(() => expect(refreshButton().textContent).toBe("Refresh"));
 		expect(collapse().getAttribute("data-open")).toBe("true");
 		fireEvent.click(screen.getByRole("button", { name: /All/ }));
 
-		await waitFor(() =>
-			expect(collapse().getAttribute("data-open")).toBe("false"),
-		);
-		expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
+		// Under the 200ms delay nothing signals loading: no label flip, no
+		// collapse, no dim, and the Active count stays.
+		expect(collapse().getAttribute("data-open")).toBe("true");
 		expect(collapse().hasAttribute("inert")).toBe(true);
+		expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
+		expect(refreshButton().textContent).toBe("Refresh");
+		expect((refreshButton() as HTMLButtonElement).disabled).toBe(false);
+		expect(activeTab().textContent).toContain("1");
 		const staleGroup = screen.getByTestId("my-work-group-started");
 		expect(staleGroup.getAttribute("aria-hidden")).toBe("true");
 		expect(staleGroup.hasAttribute("inert")).toBe(true);
-		expect(staleGroup.className).toContain("opacity-50");
+		expect(staleGroup.className).not.toContain("opacity-50");
 		expect(screen.getByTestId("my-work-row-7-tracker-AT-1")).toBe(row);
+
+		// Past the delay the loading surfaces take over, once.
+		expect(await screen.findByText("Refreshing…")).toBeTruthy();
+		expect(collapse().getAttribute("data-open")).toBe("false");
+		expect(await screen.findByTestId("my-work-loading")).toBeTruthy();
 
 		await act(async () => {
 			allRequest.resolve(response([active, done]));
@@ -902,6 +898,35 @@ describe("MyWorkPage scope switch", () => {
 		const freshGroup = screen.getByTestId("my-work-group-started");
 		expect(freshGroup.hasAttribute("inert")).toBe(false);
 		expect(freshGroup.getAttribute("aria-hidden")).toBeNull();
+		expect(collapse().getAttribute("data-open")).toBe("false");
+	});
+
+	it("closes the summary when fast All data lands, without a loading flash", async () => {
+		const active = makeItem({ id: 1, key: "AT-1", title: "Active one" });
+		mockListActiveMyWorkCandidates.mockResolvedValue(response([active]));
+		const allRequest = held();
+		mockListMyWork.mockReturnValueOnce(allRequest.promise);
+		renderPage();
+		const row = await screen.findByTestId("my-work-row-7-tracker-AT-1");
+		await waitFor(() => expect(refreshButton().textContent).toBe("Refresh"));
+
+		const opens: string[] = [];
+		const observer = new MutationObserver(() => {
+			opens.push(collapse().getAttribute("data-open") ?? "");
+		});
+		observer.observe(collapse(), { attributeFilter: ["data-open"] });
+		fireEvent.click(screen.getByRole("button", { name: /All/ }));
+		expect(collapse().getAttribute("data-open")).toBe("true");
+		await act(async () => {
+			allRequest.resolve(response([active]));
+		});
+		await waitFor(() =>
+			expect(collapse().getAttribute("data-open")).toBe("false"),
+		);
+		observer.disconnect();
+		// data-open changes exactly once (true → false); it never flickers.
+		expect(opens).toEqual(["false"]);
+		expect(screen.queryByText("Refreshing…")).toBeNull();
 		expect(screen.getByTestId("my-work-row-7-tracker-AT-1")).toBe(row);
 	});
 
@@ -913,34 +938,20 @@ describe("MyWorkPage scope switch", () => {
 
 		await screen.findByTestId("my-work-empty-active");
 		fireEvent.click(screen.getByRole("button", { name: /All/ }));
-		await waitFor(() => {
-			const empty = screen.getByTestId("my-work-empty-active");
-			expect(empty.closest("[inert]")).not.toBeNull();
-		});
+		const empty = screen.getByTestId("my-work-empty-active");
+		expect(empty.hasAttribute("inert")).toBe(true);
+		expect(empty.className).not.toContain("opacity-50");
 		await act(async () => {
 			allRequest.resolve(response([]));
 		});
 		await waitFor(() =>
 			expect(
-				document.querySelector("[inert] [data-testid^='my-work-empty']"),
+				document.querySelector("[inert][data-testid^='my-work-empty']"),
 			).toBeNull(),
 		);
 	});
 
-	it("replaces the stale list with the skeleton after the delay", async () => {
-		mockDelayedLoading.disableDelay = false;
-		mockListActiveMyWorkCandidates.mockResolvedValue(
-			response([makeItem({ id: 1, key: "AT-1" })]),
-		);
-		mockListMyWork.mockReturnValueOnce(held().promise);
-		renderPage();
-		await screen.findByTestId("my-work-row-7-tracker-AT-1");
-		fireEvent.click(screen.getByRole("button", { name: /All/ }));
-		expect(await screen.findByTestId("my-work-loading")).toBeTruthy();
-		expect(screen.queryByTestId("my-work-row-7-tracker-AT-1")).toBeNull();
-	});
-
-	it("drops the stale list when the All request fails", async () => {
+	it("drops the stale list and closes the summary when the All request fails", async () => {
 		mockListActiveMyWorkCandidates.mockResolvedValue(
 			response([makeItem({ id: 1, key: "AT-1" })]),
 		);
@@ -950,6 +961,24 @@ describe("MyWorkPage scope switch", () => {
 		fireEvent.click(screen.getByRole("button", { name: /All/ }));
 		await screen.findByText("Network down");
 		expect(screen.queryByTestId("my-work-row-7-tracker-AT-1")).toBeNull();
+		expect(collapse().getAttribute("data-open")).toBe("false");
+	});
+
+	it("keeps the newest response when Refresh is clicked mid-load", async () => {
+		const first = makeItem({ id: 1, key: "AT-1", title: "First answer" });
+		const second = makeItem({ id: 2, key: "AT-2", title: "Second answer" });
+		const older = held();
+		mockListActiveMyWorkCandidates
+			.mockReturnValueOnce(older.promise)
+			.mockResolvedValueOnce(response([second]));
+		renderPage();
+		fireEvent.click(refreshButton());
+		await screen.findByText("Second answer");
+		await act(async () => {
+			older.resolve(response([first]));
+		});
+		expect(screen.getByText("Second answer")).toBeTruthy();
+		expect(screen.queryByText("First answer")).toBeNull();
 	});
 
 	it("opens the summary once Active items arrive", async () => {

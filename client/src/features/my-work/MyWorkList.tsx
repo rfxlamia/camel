@@ -9,7 +9,7 @@ import {
 import MyWorkRow from "./MyWorkRow";
 import { MY_WORK_GROUP_STYLE } from "./myWorkGroupStyle";
 import { projectMyWorkListItems } from "./myWorkMutationReconciliation";
-import { staleAttributes, staleClass } from "./myWorkStale";
+import { staleAttributes } from "./myWorkStale";
 import { deriveMyWorkGroups, type MyWorkStatusGroup } from "./myWorkStatus";
 
 export interface MyWorkListProps {
@@ -61,7 +61,7 @@ function GroupSection({
 		<section
 			data-testid={`my-work-group-${group}`}
 			aria-labelledby={`my-work-group-label-${group}`}
-			className={`rounded-xl p-2 ${style.tray} ${staleClass(stale)}`}
+			className={`rounded-xl p-2 ${style.tray}`}
 			{...staleAttributes(stale)}
 		>
 			<div className="flex items-center gap-2 px-2.5 pt-1.5 pb-2.5">
@@ -110,7 +110,7 @@ function PaginationControls({
 	const next = hasNext ?? page < pageCount;
 	return (
 		<nav
-			className={`flex items-center justify-between gap-3 px-1 py-1 ${staleClass(stale)}`}
+			className={`flex items-center justify-between gap-3 px-1 py-1`}
 			aria-label="My Work pages"
 			{...staleAttributes(stale)}
 		>

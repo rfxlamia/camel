@@ -29,7 +29,6 @@ const {
 	mockListProjects,
 	mockAttemptSwitch,
 	mockUseWorkspace,
-	mockDelayedLoading,
 } = vi.hoisted(() => ({
 	mockListMyWork: vi.fn(),
 	mockListActive: vi.fn(),
@@ -41,7 +40,6 @@ const {
 	mockListProjects: vi.fn(),
 	mockAttemptSwitch: vi.fn(),
 	mockUseWorkspace: vi.fn(),
-	mockDelayedLoading: { disableDelay: true },
 }));
 
 vi.mock("../../api", () => ({
@@ -61,17 +59,6 @@ vi.mock("../../api", () => ({
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => mockUseWorkspace(),
 }));
-
-vi.mock("./index", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("./index")>();
-	return {
-		...actual,
-		useDelayedLoading: (loading: boolean) => {
-			const delayed = actual.useDelayedLoading(loading);
-			return mockDelayedLoading.disableDelay ? false : delayed;
-		},
-	};
-});
 
 import { MyWorkPageView, parseMyWorkViewState, useMyWorkData } from "./index";
 
@@ -212,7 +199,6 @@ let listed: MyWorkItem[] = [];
 beforeEach(() => {
 	localStorage.clear();
 	listed = [];
-	mockDelayedLoading.disableDelay = true;
 	mockUseWorkspace.mockReturnValue(workspaceValue());
 	const list = async () => ({ items: listed, nextCursor: null });
 	mockListMyWork.mockImplementation(list);

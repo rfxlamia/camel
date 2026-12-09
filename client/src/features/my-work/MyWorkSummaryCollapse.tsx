@@ -11,14 +11,17 @@ import { staleAttributes } from "./myWorkStale";
  */
 export default function MyWorkSummaryCollapse({
 	items,
+	hold = false,
 }: {
 	items: MyWorkItem[] | null | undefined;
+	/** Stay open (with the last items) during a scope switch until data lands. */
+	hold?: boolean;
 }) {
 	const [lastItems, setLastItems] = useState<MyWorkItem[] | null>(null);
 	useEffect(() => {
 		if (items) setLastItems(items);
 	}, [items]);
-	const open = Boolean(items);
+	const open = Boolean(items) || hold;
 	const shown = items ?? lastItems;
 	return (
 		<div
@@ -27,7 +30,7 @@ export default function MyWorkSummaryCollapse({
 			className={`grid transition-[grid-template-rows,opacity] duration-[180ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${
 				open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
 			}`}
-			{...staleAttributes(!open)}
+			{...staleAttributes(!items)}
 		>
 			<div className="min-h-0 overflow-hidden">
 				<div className="pt-4">{shown && <MyWorkSummary items={shown} />}</div>
