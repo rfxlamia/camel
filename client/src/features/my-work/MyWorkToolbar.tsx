@@ -17,8 +17,12 @@ export interface MyWorkToolbarProps {
 	onSourceChange: (source: WorkItemSource | "") => void;
 }
 
-const CONTROL_CLASS = `h-9 any-pointer-coarse:h-11 px-2.5 text-sm transition-colors motion-reduce:transition-none ${inputBaseClass} ${inputOkClass}`;
-const LABEL_CLASS = "grid gap-1 font-medium text-neutral-700 text-xs";
+/** Toolbar controls are pills; swap the input atom's radius once so no two radius utilities compete. */
+const PILL_INPUT_CLASS = inputBaseClass.replace("rounded-md", "rounded-full");
+const CONTROL_CLASS = `h-9 any-pointer-coarse:h-11 px-3.5 text-sm transition-colors motion-reduce:transition-none ${PILL_INPUT_CLASS} ${inputOkClass}`;
+/** Visible text lives in each control's aria-label; the wrapping label stays for click targeting. */
+const LABEL_CLASS = "block";
+const LABEL_TEXT_CLASS = "sr-only";
 
 function workspaceOptionsFor(
 	workspaces: MyWorkWorkspace[],
@@ -51,7 +55,7 @@ function ScopeTabs({
 }) {
 	return (
 		<div
-			className="inline-flex w-fit items-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-100 p-0.5"
+			className="inline-flex w-fit items-center gap-0.5 rounded-full bg-neutral-100 p-1"
 			role="group"
 			aria-label="My Work scope"
 		>
@@ -80,7 +84,7 @@ function SearchControl({
 }) {
 	return (
 		<label className={`${LABEL_CLASS} min-w-0 flex-1 lg:max-w-sm`}>
-			Search
+			<span className={LABEL_TEXT_CLASS}>Search</span>
 			<span className="relative">
 				<Search
 					size={15}
@@ -111,7 +115,7 @@ function WorkspaceFilter({
 }) {
 	return (
 		<label className={LABEL_CLASS}>
-			Workspace
+			<span className={LABEL_TEXT_CLASS}>Workspace</span>
 			<select
 				value={workspaceId === "" ? "" : String(workspaceId)}
 				onChange={(event) =>
@@ -142,7 +146,7 @@ function SourceFilter({
 }) {
 	return (
 		<label className={LABEL_CLASS}>
-			Source
+			<span className={LABEL_TEXT_CLASS}>Source</span>
 			<select
 				value={source}
 				onChange={(event) =>
@@ -200,9 +204,9 @@ function ScopeTab({
 			type="button"
 			aria-pressed={active}
 			onClick={onClick}
-			className={`inline-flex min-w-11 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-[background-color,border-color,color,transform] any-pointer-coarse:min-h-11 motion-safe:active:scale-[0.97] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-600 ${
+			className={`inline-flex min-w-11 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition-[background-color,border-color,color,transform] any-pointer-coarse:min-h-11 motion-safe:active:scale-[0.97] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-600 ${
 				active
-					? "bg-white font-medium text-primary-800 shadow-sm"
+					? "bg-white font-semibold text-ink shadow-sm"
 					: "text-neutral-600 hover:text-neutral-900"
 			}`}
 		>
@@ -238,9 +242,9 @@ export default function MyWorkToolbar({
 	return (
 		<div
 			data-testid="my-work-filter-row"
-			className="sticky top-0 z-20 rounded-t-lg border-neutral-200/70 border-b bg-white/80 px-4 py-3 backdrop-blur-md md:px-5"
+			className="sticky top-0 z-20 bg-white py-2"
 		>
-			<div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end">
+			<div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center">
 				<ScopeTabs
 					scope={scope}
 					activeCount={activeCount}

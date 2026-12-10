@@ -10,7 +10,7 @@ const MY_WORK_GROUP_ORDER: Record<MyWorkStatusGroup, number> = {
 	other: 4,
 };
 
-function validDateOnly(value: string): string | null {
+export function validDateOnly(value: string): string | null {
 	const match = DATE_ONLY_PATTERN.exec(value);
 	if (!match) return null;
 	const year = Number(match[1]);
@@ -31,7 +31,7 @@ function timezoneOrUtc(timezone: string | null | undefined): string {
 	return timezone?.trim() || "UTC";
 }
 
-function localDateInTimezone(
+export function localDateInTimezone(
 	date: Date,
 	timezone: string | null | undefined,
 ): string | null {
@@ -57,7 +57,7 @@ function localDateInTimezone(
 	}
 }
 
-function dueDateForComparison(item: MyWorkItem): string | null {
+export function dueDateForComparison(item: MyWorkItem): string | null {
 	const raw = item.source === "board" ? item.dueDate : item.endDate;
 	if (!raw) return null;
 	const dateOnly = validDateOnly(raw);
@@ -77,6 +77,21 @@ export function isMyWorkItemOverdue(
 	const dueDate = dueDateForComparison(item);
 	const today = localDateInTimezone(now, item.workspace.timezone);
 	return dueDate !== null && today !== null && dueDate < today;
+}
+
+/** Whether an unfinished item is due on its workspace-local current date. */
+export function isMyWorkItemDueToday(
+	item: MyWorkItem,
+	now = new Date(),
+): boolean {
+	const group = normalizeMyWorkStatus(item);
+	if (group === "completed" || group === "canceled") return false;
+
+	const dueDate = dueDateForComparison(item);
+	return (
+		dueDate !== null &&
+		dueDate === localDateInTimezone(now, item.workspace.timezone)
+	);
 }
 
 function compareStrings(a: string, b: string): number {

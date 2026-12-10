@@ -1,7 +1,7 @@
 import { AlertTriangle, ArrowUpRight, LoaderCircle } from "lucide-react";
 import type { MyWorkItem } from "../../shared/myWorkTypes";
 import MyWorkDoneAction from "./MyWorkDoneAction";
-import { createRowView, formatDueDate } from "./MyWorkRowParts";
+import { dueValueOf, formatDueDate } from "./myWorkDueDate";
 import {
 	type MyWorkDetailState,
 	myWorkDetailErrorMessage,
@@ -102,7 +102,7 @@ function DetailContent({ item }: { item: MyWorkItem }) {
 	const sourceName = item.source === "board" ? "Board" : "Tracker";
 	const sourceContext =
 		item.source === "board" ? item.columnName || "Board" : item.status.name;
-	const due = formatDueDate(createRowView(item).dueValue);
+	const due = formatDueDate(dueValueOf(item));
 	return (
 		<div className="space-y-5 px-4 py-5 md:px-5">
 			<section

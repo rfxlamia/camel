@@ -7,12 +7,16 @@ import {
 	subscribeToMyWorkMutations,
 } from "../../shared/workItemMutations";
 import MyWorkRow from "./MyWorkRow";
+import { MY_WORK_GROUP_LABELS, MY_WORK_GROUP_STYLE } from "./myWorkGroupStyle";
 import { projectMyWorkListItems } from "./myWorkMutationReconciliation";
+import { staleAttributes } from "./myWorkStale";
 import { deriveMyWorkGroups, type MyWorkStatusGroup } from "./myWorkStatus";
 
 export interface MyWorkListProps {
 	items: MyWorkItem[];
 	scope?: MyWorkScope;
+	/** Previous scope's list shown while the next scope loads: inert until it settles. */
+	stale?: boolean;
 	page: number;
 	pageCount?: number;
 	hasPrevious?: boolean;
@@ -30,58 +34,53 @@ const GROUP_ORDER: MyWorkStatusGroup[] = [
 	"other",
 ];
 
-const GROUP_LABELS: Record<MyWorkStatusGroup, string> = {
-	backlog: "Not started",
-	started: "In progress",
-	completed: "Done",
-	canceled: "Canceled",
-	other: "Other",
-};
-
-const GROUP_DOT_CLASSES: Record<MyWorkStatusGroup, string> = {
-	backlog: "bg-primary-400",
-	started: "bg-warning-500",
-	completed: "bg-success-500",
-	canceled: "bg-error-500",
-	other: "bg-primary-400",
-};
-
 function GroupSection({
 	group,
 	items,
+	stale,
+	showWorkspace,
 	onSelect,
 	onRefresh,
 }: {
 	group: MyWorkStatusGroup;
 	items: MyWorkItem[];
+	stale: boolean;
+	showWorkspace: boolean;
 	onSelect?: (item: MyWorkItem) => void;
 	onRefresh?: () => void | Promise<void>;
 }) {
+	const style = MY_WORK_GROUP_STYLE[group];
+	const GroupIcon = style.icon;
 	return (
 		<section
 			data-testid={`my-work-group-${group}`}
 			aria-labelledby={`my-work-group-label-${group}`}
+			className={`rounded-xl p-2 ${style.tray}`}
+			{...staleAttributes(stale)}
 		>
-			<div className="flex items-center gap-2 border-neutral-200/70 border-b bg-neutral-100/80 px-4 py-2.5 md:px-5">
-				<span
-					className={`h-2 w-2 rounded-full ${GROUP_DOT_CLASSES[group]}`}
+			<div className="flex items-center gap-2 px-2.5 pt-1.5 pb-2.5">
+				<GroupIcon
+					size={16}
+					strokeWidth={2.2}
+					className={`shrink-0 ${style.iconTone}`}
 					aria-hidden
 				/>
 				<h2
 					id={`my-work-group-label-${group}`}
-					className="font-semibold text-neutral-700 text-xs"
+					className="font-bold text-[15px] text-ink"
 				>
-					{GROUP_LABELS[group]}
+					{MY_WORK_GROUP_LABELS[group]}
 				</h2>
-				<span className="text-neutral-600 text-xs tabular-nums">
+				<span className="rounded-full bg-white px-2 py-0.5 font-semibold text-neutral-700 text-xs tabular-nums">
 					{items.length}
 				</span>
 			</div>
-			<ul className="divide-y divide-neutral-200/80">
+			<ul className="flex flex-col gap-1.5">
 				{items.map((item) => (
 					<MyWorkRow
 						key={`${item.workspaceId}:${item.source}:${item.key}`}
 						item={item}
+						showWorkspace={showWorkspace}
 						onSelect={onSelect}
 						onRefresh={onRefresh}
 					/>
@@ -92,19 +91,23 @@ function GroupSection({
 }
 
 function PaginationControls({
+	stale,
 	page,
 	pageCount,
 	hasPrevious,
 	hasNext,
 	onPageChange,
 }: Pick<Required<MyWorkListProps>, "page" | "pageCount" | "onPageChange"> &
-	Partial<Pick<MyWorkListProps, "hasPrevious" | "hasNext">>) {
+	Partial<Pick<MyWorkListProps, "hasPrevious" | "hasNext">> & {
+		stale: boolean;
+	}) {
 	const previous = hasPrevious ?? page > 1;
 	const next = hasNext ?? page < pageCount;
 	return (
 		<nav
-			className="flex items-center justify-between gap-3 border-neutral-200 border-t px-4 py-3"
+			className={`flex items-center justify-between gap-3 px-1 py-1`}
 			aria-label="My Work pages"
+			{...staleAttributes(stale)}
 		>
 			<button
 				type="button"
@@ -138,6 +141,7 @@ function PaginationControls({
 export default function MyWorkList({
 	items,
 	scope = "all",
+	stale = false,
 	page,
 	pageCount = 1,
 	hasPrevious = page > 1,
@@ -156,6 +160,8 @@ export default function MyWorkList({
 	const groups = deriveMyWorkGroups(projectedItems, scope);
 	const visibleGroups = GROUP_ORDER.filter((group) => groups[group].length > 0);
 	const showPagination = hasPrevious || hasNext || pageCount > 1;
+	// Name workspaces only when the loaded page spans more than one.
+	const showWorkspace = new Set(items.map((item) => item.workspaceId)).size > 1;
 
 	return (
 		<>
@@ -164,12 +170,15 @@ export default function MyWorkList({
 					key={group}
 					group={group}
 					items={groups[group]}
+					stale={stale}
+					showWorkspace={showWorkspace}
 					onSelect={onSelect}
 					onRefresh={onRefresh}
 				/>
 			))}
 			{showPagination && (
 				<PaginationControls
+					stale={stale}
 					page={page}
 					pageCount={pageCount}
 					hasPrevious={hasPrevious}

@@ -7,10 +7,18 @@ import {
 	myWorkMutationIdentity,
 	subscribeToMyWorkMutations,
 } from "../../shared/workItemMutations";
-import MyWorkDoneAction, {
-	type MyWorkDoneActionProps,
-} from "./MyWorkDoneAction";
-import { createRowView, RowButton, rowIdentity } from "./MyWorkRowParts";
+import type { MyWorkDoneActionProps } from "./MyWorkDoneAction";
+import { ActionMessage, ActionReason } from "./MyWorkDoneActionParts";
+import { MyWorkDoneToggle, TOGGLE_SLOT } from "./MyWorkDoneToggle";
+import {
+	createRowView,
+	RowButton,
+	type RowView,
+	rowIdentity,
+} from "./MyWorkRowParts";
+import { useCelebrateOnce } from "./myWorkCelebration";
+import { MARKED_DONE_FEEDBACK } from "./myWorkDoneActionState";
+import { useMyWorkDoneAction } from "./useMyWorkDoneAction";
 
 function useRowMutationSnapshot(
 	item: MyWorkItem,
@@ -34,6 +42,8 @@ export interface MyWorkRowProps
 	compact?: boolean;
 	/** Scope controls whether a successful item is hidden or retained as Done. */
 	scope?: MyWorkScope;
+	/** Name the item's workspace (the list spans more than one). */
+	showWorkspace?: boolean;
 }
 
 function activateRow(
@@ -51,6 +61,7 @@ function RowShell({
 	onOpen,
 	compact = false,
 	scope = "active",
+	showWorkspace = false,
 	...actionProps
 }: MyWorkRowProps & { scope: MyWorkScope }) {
 	const snapshot = useRowMutationSnapshot(item);
@@ -68,25 +79,94 @@ function RowShell({
 		<li
 			data-testid={`my-work-row-${rowIdentity(item)}`}
 			data-work-item-key={item.key}
-			className="border-neutral-200 border-b last:border-b-0"
+			className="group/row relative overflow-hidden rounded-lg bg-white shadow-sm transition-colors hover:bg-primary-100/35 motion-reduce:transition-none"
 		>
-			<div className="flex min-w-0 items-stretch bg-white">
+			<span
+				data-testid="my-work-accent"
+				className="absolute inset-y-0 left-0 w-0.5 bg-primary-600 opacity-0 transition-opacity motion-reduce:transition-none group-hover/row:opacity-100 group-has-[button:focus-visible]/row:opacity-100"
+				aria-hidden
+			/>
+			<MyWorkRowBody
+				item={displayItem}
+				view={view}
+				compact={compact}
+				showWorkspace={showWorkspace}
+				onActivate={() => activateRow(displayItem, onSelect, onOpen)}
+				actionProps={actionProps}
+			/>
+		</li>
+	);
+}
+
+/**
+ * Toggle + open action, and the feedback strip under them. Rendered only once
+ * RowShell has decided the row is visible, so the hooks run in a stable order.
+ */
+function MyWorkRowBody({
+	item,
+	view,
+	compact,
+	showWorkspace,
+	onActivate,
+	actionProps,
+}: {
+	item: MyWorkItem;
+	view: RowView;
+	compact: boolean;
+	showWorkspace: boolean;
+	onActivate: () => void;
+	actionProps: Partial<Omit<MyWorkDoneActionProps, "item" | "className">>;
+}) {
+	const controller = useMyWorkDoneAction({ item, ...actionProps });
+	const celebrating = useCelebrateOnce(myWorkMutationIdentity(item));
+	// The in-flight reason stays screen-reader only; a visible line would flash.
+	const visibleReason =
+		!controller.hideButton && !controller.inFlight
+			? controller.disabledReason
+			: null;
+	const reason = (
+		<ActionReason
+			reasonId={controller.reasonId}
+			disabledReason={visibleReason}
+		/>
+	);
+	// A row remounted after the click (All scope regroups it into Done) has
+	// no local feedback; it announces once while its celebration plays.
+	const message =
+		controller.message ?? (celebrating ? MARKED_DONE_FEEDBACK : null);
+	const showStrip = visibleReason !== null || message !== null;
+	return (
+		<>
+			<div className="flex min-w-0 items-center gap-3 pl-3">
+				<MyWorkDoneToggle
+					controller={controller}
+					group={view.group}
+					celebrating={celebrating}
+				/>
 				<RowButton
-					item={displayItem}
+					item={item}
 					compact={compact}
 					view={view}
-					onActivate={() => activateRow(displayItem, onSelect, onOpen)}
+					showWorkspace={showWorkspace}
+					celebrating={celebrating}
+					onActivate={onActivate}
 				/>
-				<div
-					data-testid="my-work-done-gutter"
-					className={`flex shrink-0 items-center justify-center border-neutral-100 border-l bg-white [&:not(:has(*))]:hidden ${
-						compact ? "px-2" : "px-2 md:px-3"
-					}`}
-				>
-					<MyWorkDoneAction item={displayItem} {...actionProps} />
-				</div>
 			</div>
-		</li>
+			{showStrip ? (
+				<div
+					data-testid="my-work-done-strip"
+					className="flex gap-3 pr-4 pb-2 pl-3"
+				>
+					<span className={TOGGLE_SLOT} aria-hidden />
+					<span className="flex min-w-0 flex-col gap-0.5">
+						{reason}
+						<ActionMessage message={message} />
+					</span>
+				</div>
+			) : (
+				reason
+			)}
+		</>
 	);
 }
 

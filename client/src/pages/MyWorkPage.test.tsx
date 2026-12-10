@@ -30,7 +30,6 @@ const {
 	mockListActiveMyWorkCandidates,
 	mockMarkMyWorkDone,
 	mockUseWorkspace,
-	mockDelayedLoading,
 	MockApiError,
 } = vi.hoisted(() => {
 	class TestApiError extends Error {
@@ -49,7 +48,6 @@ const {
 		mockListActiveMyWorkCandidates: vi.fn(),
 		mockMarkMyWorkDone: vi.fn(),
 		mockUseWorkspace: vi.fn(),
-		mockDelayedLoading: { disableDelay: true },
 		MockApiError: TestApiError,
 	};
 });
@@ -67,18 +65,6 @@ vi.mock("../api", () => ({
 vi.mock("../shared/WorkspaceContext", () => ({
 	useWorkspace: () => mockUseWorkspace(),
 }));
-
-vi.mock("../features/my-work", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../features/my-work")>();
-	return {
-		...actual,
-		useDelayedLoading: (loading: boolean) => {
-			// Always call the hook (Rules of Hooks); gate only the returned value.
-			const delayed = actual.useDelayedLoading(loading);
-			return mockDelayedLoading.disableDelay ? false : delayed;
-		},
-	};
-});
 
 import MyWorkPage from "./MyWorkPage";
 
@@ -178,7 +164,6 @@ function RecoveryRouterBoundary() {
 beforeEach(() => {
 	vi.useRealTimers();
 	resetMyWorkMutationsForTests();
-	mockDelayedLoading.disableDelay = true;
 	Object.defineProperty(document, "hidden", {
 		configurable: true,
 		get: () => false,
@@ -241,9 +226,15 @@ describe("MyWorkPage", () => {
 		);
 		expect(screen.getByText("AT-17")).toBeTruthy();
 		expect(screen.getByText("Fix Atlas sync")).toBeTruthy();
+		// Two workspaces are listed (Atlas, Orbit), so rows name theirs.
 		expect(within(row).getByText("Atlas")).toBeTruthy();
-		expect(within(row).getByText("Board")).toBeTruthy();
-		expect(within(row).getAllByText("In progress").length).toBeGreaterThan(0);
+		expect(within(row).queryByText("Board")).toBeNull();
+		expect(within(row).queryByText("In progress")).toBeNull();
+		expect(
+			within(screen.getByTestId("my-work-group-started")).getByRole("heading", {
+				name: "In progress",
+			}),
+		).toBeTruthy();
 		const scopeGroup = screen.getByRole("group", { name: "My Work scope" });
 		expect(screen.queryByRole("tablist")).toBeNull();
 		expect(
@@ -267,19 +258,34 @@ describe("MyWorkPage", () => {
 		expect(filterRow.className).toContain("sticky");
 		expect(filterRow.className).toContain("top-0");
 		expect(filterRow.className).toContain("z-20");
-		expect(filterRow.className).toContain("border-neutral-200/70");
-		expect(filterRow.className).toContain("backdrop-blur-md");
-		expect(filterRow.className).toContain("rounded-t-lg");
-		expect(filterRow.className).toContain("bg-white/80");
-		expect(filterRow.className).not.toContain("border-y");
+		expect(filterRow.className).toMatch(/(?:^|\s)bg-white(?:\s|$)/);
+		expect(filterRow.className).not.toContain("backdrop-blur");
+		expect(filterRow.className).not.toContain("border-b");
 		const group = screen.getByTestId("my-work-group-started");
 		expect(filterRow.parentElement).toBe(group.parentElement);
-		expect(filterRow.parentElement?.className).toContain("rounded-lg");
-		expect(filterRow.parentElement?.className).toContain("border");
-		expect(filterRow.parentElement?.className).not.toContain("overflow-hidden");
+		const contentWrapper = filterRow.parentElement?.className ?? "";
+		expect(contentWrapper).not.toContain("rounded-lg");
+		expect(contentWrapper).not.toContain("shadow-md");
+		expect(contentWrapper).not.toMatch(/(?:^|\s)border(?:\s|$)/);
+		expect(filterRow.closest(".min-h-full")?.className ?? "").not.toContain(
+			"bg-neutral-100",
+		);
+		expect(group.className).toContain("bg-cat-butter-100");
+		expect(group.className).toContain("rounded-xl");
+		const groupHeader = group.firstElementChild as HTMLElement;
+		expect(groupHeader.className).not.toContain("border");
 		expect(
-			screen.getByTestId("my-work-group-started").firstElementChild?.className,
-		).toContain("border-neutral-200/70");
+			groupHeader.querySelector("svg")?.getAttribute("class") ?? "",
+		).toContain("text-cat-butter-700");
+		expect(groupHeader.lastElementChild?.className ?? "").toContain("bg-white");
+		for (const name of [/Active/, /All/]) {
+			expect(
+				within(scopeGroup).getByRole("button", { name }).className,
+			).toContain("rounded-full");
+		}
+		const searchInput = screen.getByLabelText("Search My Work");
+		expect(searchInput.className).toContain("rounded-full");
+		expect(searchInput.className).not.toContain("rounded-md");
 		expect(
 			within(screen.getByTestId("my-work-group-started")).getByRole("heading", {
 				name: "In progress",
@@ -292,6 +298,20 @@ describe("MyWorkPage", () => {
 		expect(mockListActiveMyWorkCandidates.mock.calls[0]?.[0]).not.toEqual(
 			expect.objectContaining({ workspaceId: 999 }),
 		);
+
+		const summary = screen.getByRole("region", { name: "Summary" });
+		const inProgressCount = () =>
+			within(screen.getByRole("region", { name: "Summary" })).getByTestId(
+				"my-work-summary-in-progress",
+			).textContent;
+		expect(summary).toBeTruthy();
+		expect(inProgressCount()).toBe("2");
+		fireEvent.change(searchInput, { target: { value: "Orbit" } });
+		await waitFor(() =>
+			expect(screen.queryByText("Fix Atlas sync")).toBeNull(),
+		);
+		expect(inProgressCount()).toBe("2");
+		fireEvent.change(searchInput, { target: { value: "" } });
 
 		fireEvent.click(screen.getByRole("button", { name: /All/ }));
 		await waitFor(() =>
@@ -307,6 +327,7 @@ describe("MyWorkPage", () => {
 		expect(screen.getByTestId("location").textContent).toContain(
 			"scope=all&workspaceId=7&source=board",
 		);
+		expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
 	});
 
 	it("reveals an Active board row once a leftover pending overlay is cleared", async () => {
@@ -339,7 +360,6 @@ describe("MyWorkPage", () => {
 	});
 
 	it("shows the page loading surface while the personal request is pending", async () => {
-		mockDelayedLoading.disableDelay = false;
 		let resolveRequest: (value: MyWorkListResponse) => void = () => {};
 		const pendingRequest = new Promise<MyWorkListResponse>((resolve) => {
 			resolveRequest = resolve;
@@ -359,7 +379,7 @@ describe("MyWorkPage", () => {
 		);
 		expect(
 			screen.getByTestId("my-work-filter-row").parentElement?.className,
-		).toContain("rounded-lg");
+		).not.toContain("rounded-lg");
 		const loadingStatus = screen.getByRole("status", {
 			name: "Loading your work",
 		});
@@ -421,7 +441,7 @@ describe("MyWorkPage", () => {
 		);
 		expect(
 			screen.getByTestId("my-work-filter-row").parentElement?.className,
-		).toContain("rounded-lg");
+		).not.toContain("rounded-lg");
 		expect(screen.getByRole("button", { name: /view all work/i })).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: /view all work/i }));
 		await waitFor(() =>
@@ -814,6 +834,169 @@ describe("MyWorkPage", () => {
 		);
 		expect(mockListMyWork).toHaveBeenLastCalledWith(
 			expect.objectContaining({ scope: "all", cursor: "history-1", limit: 50 }),
+		);
+	});
+});
+
+describe("MyWorkPage scope switch", () => {
+	function held() {
+		let resolve: (value: MyWorkListResponse) => void = () => {};
+		const promise = new Promise<MyWorkListResponse>((r) => {
+			resolve = r;
+		});
+		return { promise, resolve };
+	}
+
+	function renderPage() {
+		render(
+			<MemoryRouter initialEntries={["/my-work"]}>
+				<MyWorkPage />
+			</MemoryRouter>,
+		);
+	}
+
+	const collapse = () => screen.getByTestId("my-work-summary-collapse");
+	const refreshButton = () =>
+		screen.getByRole("button", { name: "Refresh My Work" });
+	const activeTab = () => screen.getByRole("button", { name: /Active/ });
+
+	it("holds the Active list and summary, inert, while a slow All load starts", async () => {
+		const active = makeItem({ id: 1, key: "AT-1", title: "Active one" });
+		const done = makeItem({
+			id: 2,
+			key: "AT-2",
+			title: "Finished one",
+			statusCategory: "completed",
+		});
+		mockListActiveMyWorkCandidates.mockResolvedValue(response([active]));
+		const allRequest = held();
+		mockListMyWork.mockReturnValueOnce(allRequest.promise);
+		renderPage();
+
+		const row = await screen.findByTestId("my-work-row-7-tracker-AT-1");
+		await waitFor(() => expect(refreshButton().textContent).toBe("Refresh"));
+		expect(collapse().getAttribute("data-open")).toBe("true");
+		fireEvent.click(screen.getByRole("button", { name: /All/ }));
+
+		// Under the 200ms delay nothing signals loading: no label flip, no
+		// collapse, no dim, and the Active count stays.
+		expect(collapse().getAttribute("data-open")).toBe("true");
+		expect(collapse().hasAttribute("inert")).toBe(true);
+		expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
+		expect(refreshButton().textContent).toBe("Refresh");
+		expect((refreshButton() as HTMLButtonElement).disabled).toBe(false);
+		expect(activeTab().textContent).toContain("1");
+		const staleGroup = screen.getByTestId("my-work-group-started");
+		expect(staleGroup.getAttribute("aria-hidden")).toBe("true");
+		expect(staleGroup.hasAttribute("inert")).toBe(true);
+		expect(staleGroup.className).not.toContain("opacity-50");
+		expect(screen.getByTestId("my-work-row-7-tracker-AT-1")).toBe(row);
+
+		// Past the delay the loading surfaces take over, once.
+		expect(await screen.findByText("Refreshing…")).toBeTruthy();
+		expect(collapse().getAttribute("data-open")).toBe("false");
+		expect(await screen.findByTestId("my-work-loading")).toBeTruthy();
+
+		await act(async () => {
+			allRequest.resolve(response([active, done]));
+		});
+		await screen.findByText("Finished one");
+		const freshGroup = screen.getByTestId("my-work-group-started");
+		expect(freshGroup.hasAttribute("inert")).toBe(false);
+		expect(freshGroup.getAttribute("aria-hidden")).toBeNull();
+		expect(collapse().getAttribute("data-open")).toBe("false");
+	});
+
+	it("closes the summary when fast All data lands, without a loading flash", async () => {
+		const active = makeItem({ id: 1, key: "AT-1", title: "Active one" });
+		mockListActiveMyWorkCandidates.mockResolvedValue(response([active]));
+		const allRequest = held();
+		mockListMyWork.mockReturnValueOnce(allRequest.promise);
+		renderPage();
+		const row = await screen.findByTestId("my-work-row-7-tracker-AT-1");
+		await waitFor(() => expect(refreshButton().textContent).toBe("Refresh"));
+
+		const opens: string[] = [];
+		const observer = new MutationObserver(() => {
+			opens.push(collapse().getAttribute("data-open") ?? "");
+		});
+		observer.observe(collapse(), { attributeFilter: ["data-open"] });
+		fireEvent.click(screen.getByRole("button", { name: /All/ }));
+		expect(collapse().getAttribute("data-open")).toBe("true");
+		await act(async () => {
+			allRequest.resolve(response([active]));
+		});
+		await waitFor(() =>
+			expect(collapse().getAttribute("data-open")).toBe("false"),
+		);
+		observer.disconnect();
+		// data-open changes exactly once (true → false); it never flickers.
+		expect(opens).toEqual(["false"]);
+		expect(screen.queryByText("Refreshing…")).toBeNull();
+		expect(screen.getByTestId("my-work-row-7-tracker-AT-1")).toBe(row);
+	});
+
+	it("keeps an empty Active state inert while All loads", async () => {
+		mockListActiveMyWorkCandidates.mockResolvedValue(response([]));
+		const allRequest = held();
+		mockListMyWork.mockReturnValueOnce(allRequest.promise);
+		renderPage();
+
+		await screen.findByTestId("my-work-empty-active");
+		fireEvent.click(screen.getByRole("button", { name: /All/ }));
+		const empty = screen.getByTestId("my-work-empty-active");
+		expect(empty.hasAttribute("inert")).toBe(true);
+		expect(empty.className).not.toContain("opacity-50");
+		await act(async () => {
+			allRequest.resolve(response([]));
+		});
+		await waitFor(() =>
+			expect(
+				document.querySelector("[inert][data-testid^='my-work-empty']"),
+			).toBeNull(),
+		);
+	});
+
+	it("drops the stale list and closes the summary when the All request fails", async () => {
+		mockListActiveMyWorkCandidates.mockResolvedValue(
+			response([makeItem({ id: 1, key: "AT-1" })]),
+		);
+		mockListMyWork.mockRejectedValueOnce(new Error("Network down"));
+		renderPage();
+		await screen.findByTestId("my-work-row-7-tracker-AT-1");
+		fireEvent.click(screen.getByRole("button", { name: /All/ }));
+		await screen.findByText("Network down");
+		expect(screen.queryByTestId("my-work-row-7-tracker-AT-1")).toBeNull();
+		expect(collapse().getAttribute("data-open")).toBe("false");
+	});
+
+	it("keeps the newest response when Refresh is clicked mid-load", async () => {
+		const first = makeItem({ id: 1, key: "AT-1", title: "First answer" });
+		const second = makeItem({ id: 2, key: "AT-2", title: "Second answer" });
+		const older = held();
+		mockListActiveMyWorkCandidates
+			.mockReturnValueOnce(older.promise)
+			.mockResolvedValueOnce(response([second]));
+		renderPage();
+		fireEvent.click(refreshButton());
+		await screen.findByText("Second answer");
+		await act(async () => {
+			older.resolve(response([first]));
+		});
+		expect(screen.getByText("Second answer")).toBeTruthy();
+		expect(screen.queryByText("First answer")).toBeNull();
+	});
+
+	it("opens the summary once Active items arrive", async () => {
+		const activeRequest = held();
+		mockListActiveMyWorkCandidates.mockReturnValueOnce(activeRequest.promise);
+		renderPage();
+		expect(collapse().getAttribute("data-open")).toBe("false");
+		await act(async () => {
+			activeRequest.resolve(response([makeItem({ id: 1, key: "AT-1" })]));
+		});
+		await waitFor(() =>
+			expect(collapse().getAttribute("data-open")).toBe("true"),
 		);
 	});
 });
