@@ -149,7 +149,9 @@ export default function InboxNotificationItem({
 						</span>
 						<time
 							dateTime={n.createdAt}
-							className="shrink-0 pt-0.5 text-xs text-neutral-600 tabular-nums"
+							className={`shrink-0 pt-0.5 text-xs tabular-nums ${
+								isUnread && !isDeleted ? "text-neutral-700" : "text-neutral-600"
+							}`}
 						>
 							{formatInboxTime(n.createdAt).relative}
 						</time>
@@ -172,7 +174,11 @@ export default function InboxNotificationItem({
 					</span>
 
 					{n.body && (
-						<span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-neutral-600">
+						<span
+							className={`mt-0.5 line-clamp-2 text-xs leading-relaxed ${
+								isUnread && !isDeleted ? "text-neutral-700" : "text-neutral-600"
+							}`}
+						>
 							{n.body}
 						</span>
 					)}

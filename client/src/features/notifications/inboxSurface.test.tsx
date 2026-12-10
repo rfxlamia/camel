@@ -31,10 +31,10 @@ afterEach(cleanup);
 
 describe("inbox surface", () => {
 	it("opaque.row: unread row uses an opaque primary wash", () => {
-		render(
+		const { container } = render(
 			<ul>
 				<InboxNotificationItem
-					notification={unreadAssignment}
+					notification={{ ...unreadAssignment, body: "Preview of the comment" }}
 					onClick={vi.fn()}
 				/>
 			</ul>,
@@ -45,6 +45,13 @@ describe("inbox surface", () => {
 		expect(classList.contains("hover:bg-primary-200")).toBe(true);
 		expect(classList.contains("bg-primary-100/40")).toBe(false);
 		expect(classList.contains("hover:bg-primary-100/70")).toBe(false);
+
+		const time = container.querySelector("time");
+		const body = screen.getByText("Preview of the comment");
+		expect(time?.className).toContain("text-neutral-700");
+		expect(time?.className).not.toContain("text-neutral-600");
+		expect(body.className).toContain("text-neutral-700");
+		expect(body.className).not.toContain("text-neutral-600");
 	});
 
 	it("tab.prefix: a prefix keeps two tablists' ids apart", () => {
