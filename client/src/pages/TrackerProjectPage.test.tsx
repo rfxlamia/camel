@@ -340,8 +340,9 @@ describe("TrackerProjectPage", () => {
 		const progress = within(section).getByRole("progressbar");
 		expect(section.classList.contains("rounded-lg")).toBe(true);
 		expect(progress.classList.contains("rounded-full")).toBe(true);
-		expect(progress.classList.contains("bg-neutral-100")).toBe(true);
-		expect(progress.firstElementChild?.classList.contains("bg-ink")).toBe(true);
+		expect(
+			progress.firstElementChild?.classList.contains("text-cat-mint-700"),
+		).toBe(true);
 		expect(within(section).getByText("50%")).toBeTruthy();
 		expect(within(section).getByText(/Sep 5.*Sep 25/)).toBeTruthy();
 	});
@@ -1189,6 +1190,69 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 
 	const caption = (text: string) =>
 		screen.getByText((_, el) => el?.tagName === "P" && el.textContent === text);
+
+	it("uses the same phase colors in List and Timeline, including the bar fill", async () => {
+		const phases = [
+			{
+				id: 9,
+				name: "Persiapan",
+				title: "Survey",
+				surface: "bg-cat-mint-100",
+				ink: "text-cat-mint-700",
+			},
+			{
+				id: 10,
+				name: "Pengembangan",
+				title: "Build",
+				surface: "bg-cat-peach-100",
+				ink: "text-cat-peach-700",
+			},
+			{
+				id: null,
+				name: "No phase",
+				title: "Publish",
+				surface: "bg-neutral-100",
+				ink: "text-neutral-700",
+			},
+		];
+		mockListWorkItems.mockResolvedValueOnce(
+			phases.map(({ id, title }, index) =>
+				projectItem({
+					id: index + 1,
+					key: `CA-${index + 1}`,
+					title,
+					phaseId: id,
+					startDate: "2026-12-08",
+					endDate: "2026-12-10",
+					status: done,
+				}),
+			),
+		);
+		render(<TrackerProjectPage />);
+		await screen.findByTestId("phase-Persiapan");
+
+		for (const { name, surface, ink } of phases) {
+			const section = screen.getByTestId(`phase-${name}`);
+			expect(section.classList.contains(surface)).toBe(true);
+			const progress = within(section).getByRole("progressbar");
+			expect(progress.firstElementChild?.classList.contains(ink)).toBe(true);
+		}
+
+		fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+		for (const { name, title, surface, ink } of phases) {
+			const section = within(await screen.findByRole("region", { name }));
+			const heading = section.getByRole("heading", { name });
+			expect(heading.parentElement?.classList.contains(surface)).toBe(true);
+			const bar = section.getByRole("img", {
+				name: new RegExp(`${title}: .*100% done`),
+			});
+			expect(bar.classList.contains(surface)).toBe(true);
+			expect(bar.classList.contains(ink)).toBe(true);
+			expect((bar.firstElementChild as HTMLElement | null)?.style.width).toBe(
+				"100%",
+			);
+		}
+	});
 
 	it("switches between list and timeline", async () => {
 		render(<TrackerProjectPage />);

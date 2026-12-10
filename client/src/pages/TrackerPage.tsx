@@ -5,10 +5,10 @@ import { useBoard } from "../features/board";
 import {
 	type RevealTrackerGroup,
 	TrackerCreateModal,
+	TrackerItemsList,
 	TrackerListToolbar,
 	TrackerProjectCreateModal,
 	TrackerProjectsTab,
-	TrackerSection,
 	type TrackerTab,
 	useTrackerListData,
 } from "../features/tracker";
@@ -199,11 +199,7 @@ function TrackerPageContent() {
 					search={search}
 					onNewProject={() => setProjectCreateOpen(true)}
 				/>
-			) : searchActive && filteredItems.length === 0 ? (
-				<p className="px-4 py-16 text-center text-neutral-600 text-sm md:px-6">
-					No items match “{search.trim()}”.
-				</p>
-			) : items.length === 0 ? (
+			) : !searchActive && items.length === 0 ? (
 				<div className="flex flex-col items-center px-4 py-16 text-center md:px-6">
 					<ListTodo size={20} className="text-neutral-400" aria-hidden />
 					<p className="mt-3 font-medium text-neutral-900 text-sm">
@@ -223,57 +219,31 @@ function TrackerPageContent() {
 					</button>
 				</div>
 			) : (
-				<div>
-					{groups.map((group) => {
-						// A group with no hits is noise while searching (any kind), and
-						// an empty status/priority band is noise even outside search —
-						// but an empty project, or a status just created this session,
-						// keeps its header: it's a real thing the user made, not a vocab
-						// bucket that has always been empty.
-						const isFreshlyCreatedStatus =
-							group.status != null &&
-							sessionCreatedStatusIds.has(group.status.id);
-						if (
-							group.items.length === 0 &&
-							(searchActive ||
-								(group.projectId == null && !isFreshlyCreatedStatus))
-						) {
-							return null;
-						}
-						const createDefaultsForGroup: CreateDefaults | null = group.status
-							? { statusId: group.status.id }
-							: group.projectId != null
-								? { projectId: group.projectId }
-								: null;
-						return (
-							<TrackerSection
-								key={group.key}
-								group={group}
-								statuses={statuses}
-								priorities={priorities}
-								collapsed={collapsedKeys.has(group.key)}
-								onToggle={() => toggleSection(group.key)}
-								onCreate={
-									createDefaultsForGroup
-										? () => openCreate(createDefaultsForGroup)
-										: undefined
-								}
-								onStatusChange={changeStatus}
-								onDateChange={changeDate}
-								onPriorityChange={changePriority}
-								onProjectChange={changeProject}
-								onPhaseChange={changePhase}
-								projects={projects}
-								members={members}
-								labels={labels}
-								labelsLoadState={labelsLoadState}
-								membersLoadState={membersLoadState}
-								onAssigneeToggle={changeAssignee}
-								onLabelToggle={changeLabel}
-							/>
-						);
-					})}
-				</div>
+				<TrackerItemsList
+					key={groupBy}
+					groups={groups}
+					groupBy={groupBy}
+					itemCount={filteredItems.length}
+					searchQuery={search.trim()}
+					sessionCreatedStatusIds={sessionCreatedStatusIds}
+					collapsedKeys={collapsedKeys}
+					onToggle={toggleSection}
+					onCreateInGroup={openCreate}
+					statuses={statuses}
+					priorities={priorities}
+					projects={projects}
+					members={members}
+					labels={labels}
+					labelsLoadState={labelsLoadState}
+					membersLoadState={membersLoadState}
+					onStatusChange={changeStatus}
+					onDateChange={changeDate}
+					onPriorityChange={changePriority}
+					onProjectChange={changeProject}
+					onPhaseChange={changePhase}
+					onAssigneeToggle={changeAssignee}
+					onLabelToggle={changeLabel}
+				/>
 			)}
 
 			{createOpen && (

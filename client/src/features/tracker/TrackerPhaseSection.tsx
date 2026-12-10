@@ -15,6 +15,7 @@ import {
 import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatDueDate } from "../../shared/boardViewUtils";
+import { getTrackerPalette } from "../../shared/trackerPalette";
 import {
 	isPhaseOverdue,
 	isTaskOverdue,
@@ -44,6 +45,9 @@ interface Props {
 	onReorder?: (oldIndex: number, newIndex: number, itemKey: string) => void;
 	children?: ReactNode;
 }
+
+const phaseActionClass =
+	"flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-700 opacity-0 transition-colors any-pointer-coarse:size-11 any-pointer-coarse:opacity-100 hover:bg-white hover:text-neutral-900 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 group-hover/head:opacity-100 motion-reduce:transition-none";
 
 function formatDateRange(
 	startDate: string | null,
@@ -80,6 +84,7 @@ export default function TrackerPhaseSection({
 	);
 
 	const rollupResult = rollup(items);
+	const palette = getTrackerPalette(phase?.id ?? null);
 	const bounds = sectionBounds(phase, items);
 	const sectionKey = phase ? String(phase.id) : "no-phase";
 	const dateRange = formatDateRange(bounds.startDate, bounds.endDate);
@@ -114,7 +119,7 @@ export default function TrackerPhaseSection({
 	return (
 		<section
 			data-testid={`phase-${label}`}
-			className="mx-4 my-3 rounded-lg border border-neutral-200 bg-white shadow-sm md:mx-6"
+			className={`mx-4 my-3 rounded-lg border border-neutral-200 shadow-sm md:mx-6 ${palette.surface}`}
 		>
 			<div className="group/head flex min-h-9 flex-wrap items-center gap-2 px-3 py-2 md:px-4">
 				<button
@@ -122,33 +127,36 @@ export default function TrackerPhaseSection({
 					aria-expanded={!collapsed}
 					data-testid={`toggle-phase-${sectionKey}`}
 					onClick={onToggle}
-					className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					<ChevronRight
 						size={13}
-						className={`shrink-0 text-neutral-500 transition-transform duration-150 ${
+						className={`shrink-0 transition-transform duration-150 motion-reduce:transition-none ${palette.ink} ${
 							collapsed ? "" : "rotate-90"
 						}`}
 						aria-hidden
 					/>
 					<div className="min-w-0 flex-1">
 						<div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-							<span className="truncate font-medium text-neutral-800 text-sm">
+							<span className="truncate font-bold text-ink text-sm">
 								{label}
 							</span>
 							<TrackerHealthPill overdue={overdue} />
 						</div>
 						{subtitle && (
-							<p className="truncate text-neutral-600 text-sm">{subtitle}</p>
+							<p className="truncate text-neutral-700 text-sm">{subtitle}</p>
 						)}
 					</div>
 				</button>
 				<div className="order-last flex w-full min-w-0 items-center gap-2 md:order-none md:w-auto">
 					<div className="min-w-0 flex-1 md:w-32 md:flex-none">
-						<TrackerProgressBar rollup={rollupResult} />
+						<TrackerProgressBar
+							rollup={rollupResult}
+							accentClassName={palette.ink}
+						/>
 					</div>
 					{dateRange && (
-						<span className="shrink-0 text-neutral-600 text-xs">
+						<span className="shrink-0 text-neutral-700 text-xs">
 							{dateRange}
 						</span>
 					)}
@@ -158,7 +166,7 @@ export default function TrackerPhaseSection({
 						type="button"
 						aria-label={`Rename phase ${label}`}
 						onClick={onRename}
-						className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-neutral-500 opacity-0 transition hover:bg-neutral-200 hover:text-neutral-800 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 group-hover/head:opacity-100"
+						className={phaseActionClass}
 					>
 						<Pencil size={13} aria-hidden />
 					</button>
@@ -168,7 +176,7 @@ export default function TrackerPhaseSection({
 						type="button"
 						aria-label={`Delete phase ${label}`}
 						onClick={onDelete}
-						className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-neutral-500 opacity-0 transition hover:bg-neutral-200 hover:text-neutral-800 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 group-hover/head:opacity-100"
+						className={phaseActionClass}
 					>
 						<Trash2 size={13} aria-hidden />
 					</button>
@@ -178,7 +186,7 @@ export default function TrackerPhaseSection({
 						type="button"
 						aria-label={`Add task to ${label}`}
 						onClick={onAddTask}
-						className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-neutral-500 opacity-0 transition hover:bg-neutral-200 hover:text-neutral-800 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 group-hover/head:opacity-100"
+						className={phaseActionClass}
 					>
 						<Plus size={14} aria-hidden />
 					</button>
@@ -195,7 +203,7 @@ export default function TrackerPhaseSection({
 						items={sortableIds}
 						strategy={verticalListSortingStrategy}
 					>
-						<div className="divide-y divide-neutral-200/70 border-t border-neutral-200">
+						<div className="flex flex-col gap-1 px-1.5 pb-1.5">
 							{items.map((item) =>
 								item.source === "board" ? (
 									<StaticTrackerRow

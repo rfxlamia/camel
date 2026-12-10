@@ -4,17 +4,9 @@ import { api } from "../../api";
 import { useBoard } from "../../features/board";
 import { StarButton } from "../../features/starred";
 import { sidebarSectionLabelClass } from "../../shared/atomClasses";
+import { getTrackerPalette } from "../../shared/trackerPalette";
 import { type RollupResult, rollup } from "../../shared/trackerRollup";
 import type { TrackerProject, WorkItem } from "../../types";
-
-const PROJECT_DOT_COLORS = [
-	"bg-cat-lavender-500",
-	"bg-cat-sky-500",
-	"bg-cat-butter-500",
-	"bg-cat-mint-500",
-	"bg-cat-peach-500",
-	"bg-cat-rose-500",
-];
 
 const TRACKER_EVENTS = new Set([
 	"tracker.project.created",
@@ -157,8 +149,7 @@ function SidebarProjectRows({ workspaceId }: { workspaceId: number }) {
 						progress.kind === "percent"
 							? progress.total - progress.completed
 							: 0;
-					const dotColor =
-						PROJECT_DOT_COLORS[project.id % PROJECT_DOT_COLORS.length];
+					const { dot } = getTrackerPalette(project.id);
 
 					return (
 						<li key={project.id} className="group flex items-start">
@@ -169,7 +160,7 @@ function SidebarProjectRows({ workspaceId }: { workspaceId: number }) {
 								<div className="flex items-center gap-2">
 									<span
 										aria-hidden
-										className={`size-2 shrink-0 rounded-full ${dotColor}`}
+										className={`size-2 shrink-0 rounded-full ${dot}`}
 									/>
 									<span className="min-w-0 flex-1 truncate text-sm font-medium">
 										{project.name}

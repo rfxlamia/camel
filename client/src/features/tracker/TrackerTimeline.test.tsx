@@ -129,6 +129,27 @@ describe("TrackerTimeline", () => {
 		).toContain("starts before this view");
 	});
 
+	it("outlines the scheduled span when an item has zero progress", () => {
+		render(
+			<TrackerTimeline
+				project={project}
+				itemsByPhase={
+					new Map([
+						[null, [item({ id: 1, phaseId: null, startDate: "2026-12-08" })]],
+					])
+				}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+			/>,
+		);
+		const bar = screen.getByRole("img", { name: /T-1 Item 1: .*0% done/ });
+		expect(bar.classList.contains("outline-1")).toBe(true);
+		expect(bar.classList.contains("outline-current")).toBe(true);
+		expect(bar.classList.contains("text-neutral-700")).toBe(true);
+		expect((bar.firstElementChild as HTMLElement).style.width).toBe("0%");
+	});
+
 	it("lists unscheduled items and items outside the window", () => {
 		const design = renderTimeline([
 			item({ id: 1, title: "Someday" }),

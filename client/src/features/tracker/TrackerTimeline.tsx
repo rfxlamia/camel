@@ -1,4 +1,5 @@
 import { formatDueDate } from "../../shared/boardViewUtils";
+import { getTrackerPalette } from "../../shared/trackerPalette";
 import { TrackerProgressChip } from "./TrackerProgressBar";
 import { TrackerTimelineMilestones } from "./TrackerTimelineMilestones";
 import { TrackerTimelineRow } from "./TrackerTimelineRow";
@@ -83,43 +84,58 @@ export function TrackerTimeline({
 				onRemove={onRemoveMilestone}
 			/>
 
-			{timeline.groups.map((g) => (
-				<section
-					key={g.key}
-					aria-label={g.name}
-					className="border-neutral-200 border-b py-3"
-				>
-					<div className="flex items-center gap-2">
-						<h3 className="font-semibold text-neutral-900 text-sm">{g.name}</h3>
-						<TrackerProgressChip rollup={g.rollup} />
-					</div>
-					{g.rows.length > 0 && (
-						<ul className="mt-1">
-							{g.rows.map((row) => (
-								<TrackerTimelineRow
-									key={row.item.key}
-									row={row}
-									days={days}
-									todayCol={todayCol}
-								/>
-							))}
-						</ul>
-					)}
-					{g.unscheduled.length > 0 && (
-						<>
-							<p className="mt-2 text-neutral-500 text-xs">Unscheduled</p>
-							<ul aria-label="Unscheduled" className="text-sm">
-								{g.unscheduled.map((row) => (
-									<li key={row.item.key} className="text-neutral-700">
-										{row.item.title}
-										<span className="text-neutral-500"> · {row.assignee}</span>
-									</li>
+			{timeline.groups.map((g) => {
+				const palette = getTrackerPalette(g.phaseId);
+				return (
+					<section
+						key={g.key}
+						aria-label={g.name}
+						className="border-neutral-200 border-b py-3"
+					>
+						<div
+							className={`flex min-w-0 flex-wrap items-center gap-2 rounded-md px-3 py-1.5 ${palette.surface}`}
+						>
+							<span
+								aria-hidden
+								className={`size-2 shrink-0 rounded-full bg-current ${palette.ink}`}
+							/>
+							<h3 className="min-w-0 wrap-anywhere font-bold text-ink text-sm">
+								{g.name}
+							</h3>
+							<TrackerProgressChip rollup={g.rollup} />
+						</div>
+						{g.rows.length > 0 && (
+							<ul className="mt-1">
+								{g.rows.map((row) => (
+									<TrackerTimelineRow
+										key={row.item.key}
+										row={row}
+										palette={palette}
+										days={days}
+										todayCol={todayCol}
+									/>
 								))}
 							</ul>
-						</>
-					)}
-				</section>
-			))}
+						)}
+						{g.unscheduled.length > 0 && (
+							<>
+								<p className="mt-2 text-neutral-500 text-xs">Unscheduled</p>
+								<ul aria-label="Unscheduled" className="text-sm">
+									{g.unscheduled.map((row) => (
+										<li key={row.item.key} className="text-neutral-700">
+											{row.item.title}
+											<span className="text-neutral-500">
+												{" "}
+												· {row.assignee}
+											</span>
+										</li>
+									))}
+								</ul>
+							</>
+						)}
+					</section>
+				);
+			})}
 		</div>
 	);
 }

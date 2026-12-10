@@ -1,4 +1,5 @@
 import { formatDueDate } from "../../shared/boardViewUtils";
+import type { getTrackerPalette } from "../../shared/trackerPalette";
 import type { TimelineRow } from "./trackerTimelineModel";
 
 function barLabel(row: TimelineRow): string {
@@ -14,10 +15,12 @@ function barLabel(row: TimelineRow): string {
 /** One item: title and assignee on the left, its bar on the day grid. */
 export function TrackerTimelineRow({
 	row,
+	palette,
 	days,
 	todayCol,
 }: {
 	row: TimelineRow;
+	palette: ReturnType<typeof getTrackerPalette>;
 	days: number;
 	/** Day column of today, or null when today is outside the window. */
 	todayCol: number | null;
@@ -43,7 +46,7 @@ export function TrackerTimelineRow({
 						role="img"
 						aria-label={barLabel(row)}
 						title={barLabel(row)}
-						className={`relative h-5 overflow-hidden bg-primary-100 ${
+						className={`relative h-5 overflow-hidden outline outline-1 -outline-offset-1 outline-current ${palette.surface} ${palette.ink} ${
 							bar.clippedStart ? "rounded-l-none" : "rounded-l-full"
 						} ${bar.clippedEnd ? "rounded-r-none" : "rounded-r-full"}`}
 						style={{
@@ -52,7 +55,7 @@ export function TrackerTimelineRow({
 						}}
 					>
 						<div
-							className="h-full bg-primary-500"
+							className="h-full bg-current"
 							style={{ width: `${row.percent}%` }}
 						/>
 					</div>

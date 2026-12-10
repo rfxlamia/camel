@@ -682,16 +682,23 @@ describe("TrackerRow", () => {
 			});
 		}
 
-		it("renders a board badge with column name", () => {
+		it("places the Board column and item key after the task title", () => {
 			renderRow({ item: makeBoardItem() });
 
-			const badge = screen.getByTestId("row-board-badge-TE-9");
-			expect(badge.textContent).toBe("Board · In Progress");
+			const title = screen.getByText("Workspace Rename");
+			const key = screen.getByText("TE-9");
+			const column = screen.getByTestId("row-board-badge-TE-9");
+			expect(column.textContent).toBe("Board: In Progress");
+			expect(
+				title.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+			expect(
+				title.compareDocumentPosition(column) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
 			expect(
 				screen.getByTestId("tracker-row-TE-9").getAttribute("aria-description"),
 			).toBe("Board column: In Progress");
-			expect(badge.className).toContain("bg-primary-100");
-			expect(badge.className).toContain("max-md:hidden");
 		});
 
 		it("falls back to Board when columnName is missing", () => {

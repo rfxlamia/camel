@@ -99,6 +99,7 @@ export interface TimelineRow {
 
 export interface TimelineGroup {
 	key: string;
+	phaseId: number | null;
 	name: string;
 	rollup: RollupResult;
 	/** Items with dates, in list order; `bar` is null outside the window. */
@@ -121,7 +122,7 @@ function toRow(item: WorkItem, windowStart: string, days: number): TimelineRow {
 }
 
 function group(
-	key: string,
+	phaseId: number | null,
 	name: string,
 	items: WorkItem[],
 	windowStart: string,
@@ -129,7 +130,8 @@ function group(
 ): TimelineGroup {
 	const all = items.map((item) => toRow(item, windowStart, days));
 	return {
-		key,
+		key: phaseId === null ? NO_PHASE_GROUP_KEY : String(phaseId),
+		phaseId,
 		name,
 		rollup: rollup(items),
 		rows: all.filter((r) => r.dates !== null),
@@ -147,7 +149,7 @@ export function buildTimeline(
 	const phases = [...project.phases].sort((a, b) => a.position - b.position);
 	const groups = phases.map((phase) =>
 		group(
-			String(phase.id),
+			phase.id,
 			phase.name,
 			itemsByPhase.get(phase.id) ?? [],
 			windowStart,
@@ -156,9 +158,7 @@ export function buildTimeline(
 	);
 	const loose = itemsByPhase.get(null) ?? [];
 	if (loose.length > 0) {
-		groups.push(
-			group(NO_PHASE_GROUP_KEY, "No phase", loose, windowStart, days),
-		);
+		groups.push(group(null, "No phase", loose, windowStart, days));
 	}
 	return {
 		days: Array.from({ length: days }, (_, i) => addDays(windowStart, i)),
