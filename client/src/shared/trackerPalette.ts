@@ -1,4 +1,4 @@
-const PROJECT_PALETTE = [
+const TRACKER_PALETTES = [
 	{
 		dot: "bg-cat-lavender-500",
 		surface: "bg-cat-lavender-100",
@@ -31,6 +31,14 @@ const PROJECT_PALETTE = [
 	},
 ];
 
-export function getProjectPalette(projectId: number) {
-	return PROJECT_PALETTE[projectId % PROJECT_PALETTE.length];
+const NEUTRAL_PALETTE = {
+	dot: "bg-neutral-500",
+	surface: "bg-neutral-100",
+	ink: "text-neutral-700",
+};
+
+export function getTrackerPalette(id: number | null) {
+	return id === null
+		? NEUTRAL_PALETTE
+		: TRACKER_PALETTES[id % TRACKER_PALETTES.length];
 }

@@ -1,7 +1,7 @@
 import { Folder } from "lucide-react";
 import { useNavigate } from "react-router";
 import { formatDueDate } from "../../shared/boardViewUtils";
-import { getProjectPalette } from "../../shared/projectPalette";
+import { getTrackerPalette } from "../../shared/trackerPalette";
 import {
 	deriveBounds,
 	isProjectOverdue,
@@ -32,7 +32,7 @@ export default function TrackerProjectCard({ project, items }: Props) {
 	const rollupResult = rollup(projectItems);
 	const overdue = isProjectOverdue(project, items);
 	const dateRange = formatDateRange(projectItems);
-	const palette = getProjectPalette(project.id);
+	const palette = getTrackerPalette(project.id);
 	const hasTasks = projectItems.length > 0;
 	const taskLabel = `${projectItems.length} task${projectItems.length === 1 ? "" : "s"}`;
 

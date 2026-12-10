@@ -4,7 +4,7 @@ import { api } from "../../api";
 import { useBoard } from "../../features/board";
 import { StarButton } from "../../features/starred";
 import { sidebarSectionLabelClass } from "../../shared/atomClasses";
-import { getProjectPalette } from "../../shared/projectPalette";
+import { getTrackerPalette } from "../../shared/trackerPalette";
 import { type RollupResult, rollup } from "../../shared/trackerRollup";
 import type { TrackerProject, WorkItem } from "../../types";
 
@@ -149,7 +149,7 @@ function SidebarProjectRows({ workspaceId }: { workspaceId: number }) {
 						progress.kind === "percent"
 							? progress.total - progress.completed
 							: 0;
-					const { dot } = getProjectPalette(project.id);
+					const { dot } = getTrackerPalette(project.id);
 
 					return (
 						<li key={project.id} className="group flex items-start">
