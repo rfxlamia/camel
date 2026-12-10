@@ -1,5 +1,6 @@
 import { Bell } from "lucide-react";
 import {
+	type MouseEvent,
 	type RefObject,
 	useCallback,
 	useEffect,
@@ -7,8 +8,10 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useNavigate } from "react-router";
 import { computePopoverPosition } from "../../shared/popoverPlacement";
 import { useWorkspace } from "../../shared/WorkspaceContext";
+import InboxDetailPane from "./InboxDetailPane";
 import {
 	type InboxFilter,
 	InboxFilterTabs,
@@ -16,6 +19,7 @@ import {
 } from "./InboxFilterTabs";
 import NotificationBellList from "./NotificationBellList";
 import { useNotificationsContext } from "./NotificationsContext";
+import type { AppNotification } from "./notificationTypes";
 
 const PANEL_WIDTH = 360;
 const VIEWPORT_GUTTER = 8;
@@ -30,10 +34,41 @@ function BellDialog({
 	anchorRef: RefObject<HTMLButtonElement>;
 	onClose: () => void;
 }) {
-	const { notifications, unreadCount } = useNotificationsContext();
+	const { notifications, unreadCount, loading, loadError, markAsRead } =
+		useNotificationsContext();
+	const navigate = useNavigate();
 	const [filter, setFilter] = useState<InboxFilter>("all");
+	const [selectedId, setSelectedId] = useState<number | null>(null);
 	const [position, setPosition] = useState({ top: 0, left: 0 });
 	const dialogRef = useRef<HTMLDivElement>(null);
+	const headingRef = useRef<HTMLHeadingElement>(null);
+	const listRef = useRef<HTMLDivElement>(null);
+	const backFocusId = useRef<number | null>(null);
+	const retryFocus = useRef(false);
+	// Looked up in the whole snapshot, not the filtered list.
+	const selected = notifications.find((n) => n.id === selectedId) ?? null;
+
+	const select = (notification: AppNotification) => {
+		setSelectedId(notification.id);
+		if (!notification.sourceDeleted && notification.readAt === null) {
+			void markAsRead(notification.id);
+		}
+	};
+
+	// A successful retry removes the focused button; put focus back in the panel.
+	useEffect(() => {
+		if (loading || loadError || !retryFocus.current) return;
+		retryFocus.current = false;
+		if (document.activeElement !== document.body) return;
+		(headingRef.current ?? listRef.current)?.focus();
+	}, [loading, loadError]);
+
+	// The pane's welcome link navigates on its own; only the close is added.
+	// Other anchors, such as comment attachments, leave the dialog open.
+	const closeOnWelcomeLink = ({ target }: MouseEvent) => {
+		if (selected?.type !== "welcome") return;
+		if ((target as Element).closest('a[href="/board"]')) onClose();
+	};
 
 	useLayoutEffect(() => {
 		const place = () => {
@@ -58,6 +93,22 @@ function BellDialog({
 		dialogRef.current?.focus();
 	}, []);
 
+	// The activated row leaves the DOM, so move focus into the detail.
+	useLayoutEffect(() => {
+		if (selectedId !== null) {
+			// A scrolled list must not leave Kembali above the visible area.
+			if (dialogRef.current) dialogRef.current.scrollTop = 0;
+			headingRef.current?.focus();
+			return;
+		}
+		const id = backFocusId.current;
+		if (id === null) return;
+		backFocusId.current = null;
+		const list = listRef.current;
+		const row = list?.querySelector<HTMLElement>(`[data-id="${id}"]`);
+		(row ?? list)?.focus();
+	}, [selectedId]);
+
 	return (
 		<div
 			ref={dialogRef}
@@ -70,25 +121,55 @@ function BellDialog({
 			}}
 			className="fixed z-50 w-[360px] max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-xl border border-neutral-200 bg-white p-3 text-ink shadow-lg"
 		>
-			<InboxFilterTabs
-				filter={filter}
-				onChange={setFilter}
-				allCount={notifications.length}
-				unreadCount={unreadCount}
-				mentionCount={
-					notifications.filter((n) => n.type === "mentioned").length
-				}
-				panelId={PANEL_ID}
-				idPrefix={TAB_PREFIX}
-			/>
-			<div
-				id={PANEL_ID}
-				role="tabpanel"
-				aria-labelledby={inboxTabId(filter, TAB_PREFIX)}
-				className="mt-3"
-			>
-				<NotificationBellList filter={filter} onClose={onClose} />
-			</div>
+			{/* A refetch or its failure takes over, as on the inbox page. */}
+			{selected && !loading && !loadError ? (
+				<div onClick={closeOnWelcomeLink}>
+					<InboxDetailPane
+						notification={selected}
+						headingRef={headingRef}
+						onBack={() => {
+							backFocusId.current = selectedId;
+							setSelectedId(null);
+						}}
+						onOpenCard={(cardId) => {
+							onClose();
+							navigate(`/board/card/${cardId}`);
+						}}
+						showBack
+					/>
+				</div>
+			) : (
+				<>
+					<InboxFilterTabs
+						filter={filter}
+						onChange={setFilter}
+						allCount={notifications.length}
+						unreadCount={unreadCount}
+						mentionCount={
+							notifications.filter((n) => n.type === "mentioned").length
+						}
+						panelId={PANEL_ID}
+						idPrefix={TAB_PREFIX}
+					/>
+					<div
+						ref={listRef}
+						id={PANEL_ID}
+						role="tabpanel"
+						tabIndex={-1}
+						aria-labelledby={inboxTabId(filter, TAB_PREFIX)}
+						className="mt-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					>
+						<NotificationBellList
+							filter={filter}
+							onSelect={select}
+							onRetry={(hadFocus) => {
+								retryFocus.current = hadFocus;
+							}}
+							onClose={onClose}
+						/>
+					</div>
+				</>
+			)}
 		</div>
 	);
 }
@@ -111,7 +192,10 @@ export default function NotificationBellPopover() {
 	useEffect(() => {
 		if (!open) return;
 		const handler = (event: KeyboardEvent) => {
-			if (event.key === "Escape") close();
+			if (event.key !== "Escape") return;
+			// One Escape closes one layer: not also the card panel behind.
+			event.stopPropagation();
+			close();
 		};
 		document.addEventListener("keydown", handler);
 		return () => document.removeEventListener("keydown", handler);

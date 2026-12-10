@@ -11,13 +11,19 @@ import InboxNotificationItem from "./InboxNotificationItem";
 import InboxSkeleton from "./InboxSkeleton";
 import { groupInboxByDay } from "./inboxFormatting";
 import { useNotificationsContext } from "./NotificationsContext";
+import type { AppNotification } from "./notificationTypes";
 
 /** Body of the bell dialog's tab panel for the selected filter. */
 export default function NotificationBellList({
 	filter,
+	onSelect,
+	onRetry,
 	onClose,
 }: {
 	filter: InboxFilter;
+	onSelect: (notification: AppNotification) => void;
+	/** Whether the retry button held focus, so it can be restored afterwards. */
+	onRetry: (hadFocus: boolean) => void;
 	/** Closes the dialog before an action here leaves for another page. */
 	onClose: () => void;
 }) {
@@ -41,8 +47,10 @@ export default function NotificationBellList({
 				</p>
 				<button
 					type="button"
-					onClick={() => {
-						if (!loading) retry();
+					onClick={(event) => {
+						if (loading) return;
+						onRetry(event.currentTarget === document.activeElement);
+						retry();
 					}}
 					aria-disabled={loading}
 					className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11 aria-disabled:cursor-wait`}
@@ -104,8 +112,7 @@ export default function NotificationBellList({
 									<InboxNotificationItem
 										key={n.id}
 										notification={n}
-										// Rows get an action when the dialog gains a detail view.
-										onClick={() => undefined}
+										onClick={onSelect}
 									/>
 								))}
 							</ul>

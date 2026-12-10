@@ -12,7 +12,9 @@ import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api";
 import AppHeader from "../../layout/AppHeader";
-import type { AppNotification } from "../../types";
+import Toast from "../../shared/Toast";
+import { ToastProvider, useToastState } from "../../shared/ToastContext";
+import type { AppNotification, CardAttachment } from "../../types";
 import { NotificationsProvider } from "./NotificationsContext";
 
 const { mockUseWorkspace } = vi.hoisted(() => ({ mockUseWorkspace: vi.fn() }));
@@ -32,7 +34,7 @@ vi.mock("../focus", async (importOriginal) => {
 });
 vi.mock("../board", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../board")>();
-	return { ...actual, useBoard: () => ({ columns: null }) };
+	return { ...actual, useBoard: () => ({ columns: null, refreshTick: 0 }) };
 });
 vi.mock("../starred", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../starred")>();
@@ -100,13 +102,23 @@ function LocationProbe() {
 	return <div data-testid="pathname">{useLocation().pathname}</div>;
 }
 
+/** Renders the toast like AppLayout does, and marks when there is none. */
+function ToastProbe() {
+	const toast = useToastState();
+	if (!toast) return <span data-testid="no-toast" />;
+	return <Toast message={toast.message} type={toast.type} />;
+}
+
 function renderHeader(path: string) {
 	return render(
 		<MemoryRouter initialEntries={[path]}>
-			<NotificationsProvider>
-				<AppHeader onOpenMenu={() => undefined} />
-				<LocationProbe />
-			</NotificationsProvider>
+			<ToastProvider>
+				<NotificationsProvider>
+					<AppHeader onOpenMenu={() => undefined} />
+					<LocationProbe />
+				</NotificationsProvider>
+				<ToastProbe />
+			</ToastProvider>
 		</MemoryRouter>,
 	);
 }
@@ -133,6 +145,9 @@ beforeEach(() => {
 		activeWorkspaceId: 3,
 	});
 	mockList([notification(1), notification(2)], 2);
+	vi.spyOn(api, "markNotificationAsRead")
+		.mockClear()
+		.mockResolvedValue(undefined as never);
 });
 
 afterEach(() => {
@@ -291,9 +306,14 @@ describe("NotificationBellPopover", () => {
 			"Notifikasi gagal dimuat. Periksa koneksi dan coba lagi.",
 		);
 
-		fireEvent.click(within(panel).getByRole("button", { name: "Coba lagi" }));
+		const retry = within(panel).getByRole("button", { name: "Coba lagi" });
+		retry.focus();
+		fireEvent.click(retry);
 
 		await within(panel).findByRole("button", { name: "Assignment 5" });
+		await waitFor(() =>
+			expect(document.activeElement).toBe(within(panel).getByRole("tabpanel")),
+		);
 		expect(within(panel).queryByRole("alert")).toBeNull();
 		expect(fetch).toHaveBeenCalledTimes(2);
 	});
@@ -434,5 +454,379 @@ describe("NotificationBellPopover", () => {
 
 		expect(pathname()).toBe("/board");
 		expect(dialog()).toBeNull();
+	});
+
+	const mention: AppNotification = {
+		...notification(15),
+		type: "mentioned",
+		cardId: 4,
+	};
+	const welcome: AppNotification = {
+		...notification(30),
+		type: "welcome",
+		cardId: null,
+	};
+	const mockThread = (
+		body: string,
+		attachments: CardAttachment[] = [],
+		members: Awaited<
+			ReturnType<typeof api.getWorkspaceMembers>
+		>["members"] = [],
+	) => {
+		vi.spyOn(api, "getWorkspaceMembers").mockResolvedValue({ members });
+		return vi.spyOn(api, "listCardComments").mockResolvedValue({
+			comments: [
+				{
+					id: 1,
+					cardId: 4,
+					body,
+					author: { id: 8, username: "budi", displayName: "Budi" },
+					attachments,
+					createdAt: "2026-12-09T10:00:00Z",
+				},
+			],
+		});
+	};
+	/** Opens detail for notification 42 from the Belum dibaca filter. */
+	const openUnreadDetail = async () => {
+		mockList([notification(42)], 1);
+		renderHeader("/my-work");
+		const panel = openPanel();
+		await row(panel, 42);
+		fireEvent.click(within(panel).getByRole("tab", { name: /^Belum dibaca/ }));
+		const unread = await row(panel, 42);
+		await act(async () => {
+			fireEvent.click(unread);
+		});
+		return panel;
+	};
+	const expectFreshPanel = async () => {
+		const panel = openPanel();
+		expect(
+			within(panel)
+				.getByRole("tab", { name: /^Semua/ })
+				.getAttribute("aria-selected"),
+		).toBe("true");
+		expect(within(panel).queryByTestId("inbox-detail")).toBeNull();
+		expect((await row(panel, 42)).getAttribute("aria-current")).toBeNull();
+	};
+	const row = (panel: HTMLElement, id: number) =>
+		within(panel).findByRole("button", { name: `Assignment ${id}` });
+
+	it("unread.detail replaces the list and marks the row read", async () => {
+		mockList([{ ...notification(42), cardId: 7 }], 2);
+		renderHeader("/my-work");
+		const panel = openPanel();
+
+		fireEvent.click(await row(panel, 42));
+
+		expect(within(panel).queryByRole("tablist")).toBeNull();
+		expect(
+			within(panel).getByRole("heading", { name: "Assignment 42" }),
+		).not.toBeNull();
+		expect(
+			within(panel).getByRole("button", { name: "Buka kartu" }),
+		).not.toBeNull();
+		const back = within(panel).getByRole("button", { name: "Kembali" });
+		expect(back.className.split(" ")).not.toContain("md:hidden");
+		expect(document.activeElement).toBe(
+			within(panel).getByRole("heading", { name: "Assignment 42" }),
+		);
+		expect(api.markNotificationAsRead).toHaveBeenCalledWith(3, 42);
+		expect(bell().textContent).toBe("1");
+	});
+
+	it("deleted.source shows the gone notice and leaves the row unread", async () => {
+		mockList([{ ...notification(9), cardId: 7, sourceDeleted: true }], 2);
+		renderHeader("/my-work");
+		const panel = openPanel();
+
+		fireEvent.click(await row(panel, 9));
+
+		expect(within(panel).getByTestId("inbox-detail")).not.toBeNull();
+		expect(
+			within(panel).getByText("Kartu sudah tidak tersedia"),
+		).not.toBeNull();
+		expect(
+			within(panel).queryByRole("button", { name: "Buka kartu" }),
+		).toBeNull();
+		expect(api.markNotificationAsRead).not.toHaveBeenCalled();
+		expect(bell().textContent).toBe("2");
+	});
+
+	it("mention.thread shows the card's comments in the dialog", async () => {
+		mockList([mention], 1);
+		const comments = mockThread("@ayu can you check this?");
+		renderHeader("/my-work");
+		const panel = openPanel();
+
+		fireEvent.click(await row(panel, 15));
+
+		expect(
+			await within(panel).findByText("@ayu can you check this?"),
+		).not.toBeNull();
+		expect(comments).toHaveBeenCalledWith(3, 4);
+	});
+
+	it("markread.fails falls back to the skeleton and then the load alert", async () => {
+		let rejectRetry: (reason: Error) => void = () => undefined;
+		const fetch = vi
+			.spyOn(api, "getNotifications")
+			.mockResolvedValueOnce({
+				notifications: [notification(42)],
+				unreadCount: 1,
+				nextCursor: null,
+			})
+			.mockReturnValueOnce(
+				new Promise((_, reject) => {
+					rejectRetry = reject;
+				}),
+			);
+		fetch.mockClear();
+		vi.mocked(api.markNotificationAsRead).mockRejectedValue(
+			new Error("offline"),
+		);
+		renderHeader("/my-work");
+		const panel = openPanel();
+
+		fireEvent.click(await row(panel, 42));
+
+		expect(
+			await within(panel).findByRole("status", {
+				name: "Loading notifications",
+			}),
+		).not.toBeNull();
+		expect(within(panel).queryByTestId("inbox-detail")).toBeNull();
+		expect(fetch).toHaveBeenCalledTimes(2);
+
+		await act(async () => rejectRetry(new Error("offline")));
+
+		expect(within(panel).getByRole("alert").textContent).toBe(
+			"Notifikasi gagal dimuat. Periksa koneksi dan coba lagi.",
+		);
+		expect(screen.getByTestId("no-toast")).not.toBeNull();
+	});
+
+	it("back.row returns to the same filter and focuses the opened row", async () => {
+		mockList([notification(1), mention], 2);
+		mockThread("hello");
+		renderHeader("/my-work");
+		const panel = openPanel();
+		await row(panel, 1);
+		fireEvent.click(within(panel).getByRole("tab", { name: /^Sebutan/ }));
+		fireEvent.click(await row(panel, 15));
+
+		fireEvent.click(within(panel).getByRole("button", { name: "Kembali" }));
+
+		expect(
+			within(panel)
+				.getByRole("tab", { name: /^Sebutan/ })
+				.getAttribute("aria-selected"),
+		).toBe("true");
+		expect(document.activeElement?.getAttribute("data-id")).toBe("15");
+	});
+
+	it("back.empty focuses the list when the opened row has left the filter", async () => {
+		mockList([notification(42)], 1);
+		renderHeader("/my-work");
+		const panel = openPanel();
+		await row(panel, 42);
+		fireEvent.click(within(panel).getByRole("tab", { name: /^Belum dibaca/ }));
+		const unread = await row(panel, 42);
+		await act(async () => {
+			fireEvent.click(unread);
+		});
+
+		fireEvent.click(within(panel).getByRole("button", { name: "Kembali" }));
+
+		expect(
+			within(panel).getByText("Tidak ada yang belum dibaca"),
+		).not.toBeNull();
+		expect(document.activeElement).toBe(within(panel).getByRole("tabpanel"));
+	});
+
+	it("open.card goes to the card route and closes the dialog", async () => {
+		mockList([{ ...notification(42), cardId: 7 }], 1);
+		renderHeader("/tracker");
+		const panel = openPanel();
+		fireEvent.click(await row(panel, 42));
+
+		fireEvent.click(within(panel).getByRole("button", { name: "Buka kartu" }));
+
+		expect(pathname()).toBe("/board/card/7");
+		expect(dialog()).toBeNull();
+	});
+
+	it("welcome.board closes the dialog on the way to the board", async () => {
+		mockList([welcome], 1);
+		renderHeader("/my-work");
+		const panel = openPanel();
+		await loaded(1);
+		fireEvent.click(panel.querySelector('[data-id="30"]') as HTMLElement);
+
+		fireEvent.click(within(panel).getByRole("link", { name: "Buka board" }));
+
+		expect(pathname()).toBe("/board");
+		expect(dialog()).toBeNull();
+	});
+
+	it("mention.escape closes the mention list first and the dialog second", async () => {
+		mockList([mention], 1);
+		mockThread(
+			"",
+			[],
+			[
+				{
+					userId: 1,
+					username: "sinta",
+					displayName: "Sinta Dewi",
+					role: "member",
+				},
+			],
+		).mockResolvedValue({ comments: [] });
+		const members = vi.mocked(api.getWorkspaceMembers);
+		members.mockClear();
+		renderHeader("/my-work");
+		const panel = openPanel();
+		fireEvent.click(await row(panel, 15));
+		const box = (await within(panel).findByLabelText(
+			"Write a comment",
+		)) as HTMLTextAreaElement;
+		await act(async () => {
+			await members.mock.results[0]?.value;
+		});
+
+		fireEvent.change(box, { target: { value: "@" } });
+		expect(
+			within(panel).getByRole("listbox", { name: "Mention someone" }),
+		).not.toBeNull();
+
+		fireEvent.keyDown(box, { key: "Escape" });
+
+		expect(within(panel).queryByRole("listbox")).toBeNull();
+		expect(dialog()).not.toBeNull();
+		expect(box.value).toBe("@");
+
+		fireEvent.keyDown(box, { key: "Escape" });
+
+		expect(dialog()).toBeNull();
+		expect(pathname()).toBe("/my-work");
+	});
+
+	it("detail.stays after the open row is marked read on Belum dibaca", async () => {
+		mockList([notification(42)], 1);
+		renderHeader("/my-work");
+		const panel = openPanel();
+		await row(panel, 42);
+		fireEvent.click(within(panel).getByRole("tab", { name: /^Belum dibaca/ }));
+		const unread = await row(panel, 42);
+
+		await act(async () => {
+			fireEvent.click(unread);
+		});
+
+		expect(api.markNotificationAsRead).toHaveBeenCalledWith(3, 42);
+		expect(within(panel).getByText("Dibaca")).not.toBeNull();
+		expect(within(panel).getByTestId("inbox-detail")).not.toBeNull();
+	});
+
+	it("snapshot.missing returns to the list when the open id is gone", async () => {
+		const fetch = vi
+			.spyOn(api, "getNotifications")
+			.mockResolvedValueOnce({
+				notifications: [notification(42)],
+				unreadCount: 1,
+				nextCursor: null,
+			})
+			.mockResolvedValueOnce({
+				notifications: [notification(43)],
+				unreadCount: 1,
+				nextCursor: null,
+			});
+		fetch.mockClear();
+		vi.mocked(api.markNotificationAsRead).mockRejectedValue(
+			new Error("offline"),
+		);
+		renderHeader("/my-work");
+		const panel = openPanel();
+
+		fireEvent.click(await row(panel, 42));
+
+		expect(await row(panel, 43)).not.toBeNull();
+		expect(within(panel).queryByTestId("inbox-detail")).toBeNull();
+		expect(within(panel).queryByText("Assignment 42")).toBeNull();
+		expect(within(panel).queryByText("Inbox kamu kosong")).toBeNull();
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it("reopen.resets the filter and selection after Escape", async () => {
+		const panel = await openUnreadDetail();
+		expect(within(panel).getByTestId("inbox-detail")).not.toBeNull();
+
+		fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+
+		expect(dialog()).toBeNull();
+		expect(document.activeElement).toBe(bell());
+		await expectFreshPanel();
+	});
+
+	it("read.skip opens an already read row without marking it again", async () => {
+		mockList([{ ...notification(42), readAt: "2026-12-09T11:00:00Z" }], 0);
+		renderHeader("/my-work");
+		const panel = openPanel();
+
+		fireEvent.click(await row(panel, 42));
+
+		expect(within(panel).getByTestId("inbox-detail")).not.toBeNull();
+		expect(api.markNotificationAsRead).not.toHaveBeenCalled();
+	});
+
+	it("welcome.stay closes the dialog when the path does not change", async () => {
+		mockList([welcome], 1);
+		renderHeader("/board");
+		const panel = openPanel();
+		await loaded(1);
+		fireEvent.click(panel.querySelector('[data-id="30"]') as HTMLElement);
+
+		fireEvent.click(within(panel).getByRole("link", { name: "Buka board" }));
+
+		expect(pathname()).toBe("/board");
+		expect(dialog()).toBeNull();
+	});
+
+	it("attachment.stay keeps the dialog open on a comment image link", async () => {
+		mockList([mention], 1);
+		mockThread("see this", [
+			{
+				id: 5,
+				thumbnailUrl: "/thumb.png",
+				originalUrl: "/original.png",
+				downloadUrl: "/download.png",
+				mimeType: "image/png",
+				createdAt: "2026-12-09T10:00:00Z",
+			},
+		]);
+		renderHeader("/my-work");
+		const panel = openPanel();
+		fireEvent.click(await row(panel, 15));
+		const link = (
+			await within(panel).findByRole("img", { name: "Image 1 from Budi" })
+		).closest("a") as HTMLAnchorElement;
+		expect(link.getAttribute("target")).toBe("_blank");
+
+		fireEvent.click(link);
+
+		expect(dialog()).not.toBeNull();
+	});
+
+	it("reopen.bell resets the filter and selection after a second press", async () => {
+		await openUnreadDetail();
+
+		fireEvent.mouseDown(bell());
+		fireEvent.click(bell());
+
+		expect(dialog()).toBeNull();
+		expect(document.activeElement).toBe(bell());
+		await expectFreshPanel();
 	});
 });
