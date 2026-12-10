@@ -321,9 +321,7 @@ describe("sidebar project rows", () => {
 
 		const alpha = await screen.findByRole("link", { name: /Alpha/ });
 		const dotClass = alpha.querySelector('[aria-hidden="true"]')?.className;
-		expect(dotClass).toMatch(
-			/bg-cat-(lavender|sky|butter|mint|peach|rose)-500/,
-		);
+		expect(dotClass).toContain("bg-cat-sky-500");
 
 		projects.mockResolvedValue([project(8, "Beta"), project(7, "Renamed")]);
 		act(() => emitEvent("tracker", "tracker.project.updated"));

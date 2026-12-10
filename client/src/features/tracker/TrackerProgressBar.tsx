@@ -31,7 +31,10 @@ export function TrackerProgressChip({ rollup }: Props) {
 	);
 }
 
-export default function TrackerProgressBar({ rollup }: Props) {
+export default function TrackerProgressBar({
+	rollup,
+	accentClassName,
+}: Props & { accentClassName?: string }) {
 	const { percent, label } = progressLabel(rollup);
 	if (percent === null) {
 		return <span className="text-neutral-600 text-xs">{label}</span>;
@@ -40,7 +43,7 @@ export default function TrackerProgressBar({ rollup }: Props) {
 	return (
 		<div className="flex min-w-0 items-center gap-2">
 			<div
-				className="h-1.5 min-w-0 flex-1 rounded-full bg-neutral-100"
+				className={`h-1.5 min-w-0 flex-1 rounded-full ${accentClassName ? "bg-white" : "bg-neutral-100"}`}
 				role="progressbar"
 				aria-label="Progress"
 				aria-valuenow={percent}
@@ -48,7 +51,7 @@ export default function TrackerProgressBar({ rollup }: Props) {
 				aria-valuemax={100}
 			>
 				<div
-					className="h-full rounded-full bg-ink transition-[width] duration-300 ease-out motion-reduce:transition-none"
+					className={`h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none ${accentClassName ? `bg-current ${accentClassName}` : "bg-ink"}`}
 					style={{ width: `${percent}%` }}
 				/>
 			</div>

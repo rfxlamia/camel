@@ -2373,6 +2373,13 @@ describe("TrackerPage items tab", () => {
 });
 
 describe("TrackerPage projects", () => {
+	const canceledStatus: TrackerVocabulary = {
+		...statuses[0]!,
+		id: 8,
+		name: "Canceled",
+		category: "canceled",
+	};
+
 	it("shows a create CTA on the projects tab when none exist", async () => {
 		render(<TrackerPage />);
 		await waitFor(() =>
@@ -2421,17 +2428,31 @@ describe("TrackerPage projects", () => {
 		expect(screen.getByRole("dialog")).toBeTruthy();
 	});
 
-	it("shows name, percentage, task count and an overdue marker on a project card", async () => {
+	it("shows the project card palette and derives progress without canceled tasks", async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		vi.setSystemTime(new Date("2026-10-05T12:00:00"));
-		mockListTrackerProjects.mockResolvedValueOnce([releaseProject]);
+		const project = { ...releaseProject, id: 7 };
+		mockListTrackerProjects.mockResolvedValueOnce([project]);
 		mockListWorkItems.mockResolvedValueOnce([
-			inProjectItem({ id: 10, key: "CA-10", status: statuses[2]! }),
+			inProjectItem({
+				id: 10,
+				key: "CA-10",
+				status: statuses[2]!,
+				source: "board",
+				projectId: project.id,
+			}),
 			inProjectItem({
 				id: 11,
 				key: "CA-11",
 				status: statuses[1]!,
 				endDate: "2026-09-20",
+				projectId: project.id,
+			}),
+			inProjectItem({
+				id: 12,
+				key: "CA-12",
+				status: canceledStatus,
+				projectId: project.id,
 			}),
 		]);
 		render(<TrackerPage />);
@@ -2441,14 +2462,52 @@ describe("TrackerPage projects", () => {
 			.parentElement!;
 		const progress = within(card).getByRole("progressbar");
 		expect(card.classList.contains("rounded-lg")).toBe(true);
+		expect(card.classList.contains("bg-cat-sky-100")).toBe(true);
 		expect(progress.classList.contains("rounded-full")).toBe(true);
-		expect(progress.classList.contains("bg-neutral-100")).toBe(true);
-		expect(progress.firstElementChild?.classList.contains("bg-ink")).toBe(true);
+		expect(progress.getAttribute("aria-valuenow")).toBe("50");
+		expect(
+			progress.firstElementChild?.classList.contains("text-cat-sky-700"),
+		).toBe(true);
 		expect(within(card).getByText("50%")).toBeTruthy();
-		expect(within(card).getByText(/2 tasks/i)).toBeTruthy();
+		expect(within(card).getByText(/3 tasks/i)).toBeTruthy();
 		expect(
 			within(card).getByText("Overdue").classList.contains("bg-error-100"),
 		).toBe(true);
+	});
+
+	it("distinguishes an empty project card from canceled work and zero percent", async () => {
+		mockListTrackerProjects.mockResolvedValueOnce([
+			releaseProject,
+			{ ...projectB, name: "Empty project" },
+			{ ...zeroPhaseProject, name: "Canceled work" },
+		]);
+		mockListWorkItems.mockResolvedValueOnce([
+			inProjectItem({ id: 10, key: "CA-10" }),
+			inProjectItem({
+				id: 11,
+				key: "CA-11",
+				projectId: zeroPhaseProject.id,
+				status: canceledStatus,
+			}),
+		]);
+		render(<TrackerPage />);
+		showProjectsTab();
+
+		const empty = await screen.findByRole("button", { name: "Empty project" });
+		const emptyCard = within(empty.parentElement!);
+		expect(emptyCard.getByText("No tasks")).toBeTruthy();
+		expect(emptyCard.queryByText("0 tasks")).toBeNull();
+		expect(emptyCard.queryByRole("progressbar")).toBeNull();
+		const canceled = screen.getByRole("button", { name: "Canceled work" });
+		const canceledCard = within(canceled.parentElement!);
+		expect(canceledCard.getByText("No active work")).toBeTruthy();
+		expect(canceledCard.queryByRole("progressbar")).toBeNull();
+		const unfinished = screen.getByRole("button", { name: "Rilis v2" });
+		expect(
+			within(unfinished.parentElement!)
+				.getByRole("progressbar")
+				.getAttribute("aria-valuenow"),
+		).toBe("0");
 	});
 
 	it("filters project cards by name and reports the count", async () => {
