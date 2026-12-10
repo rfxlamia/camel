@@ -1,7 +1,7 @@
-import { Bell, Menu, UserPlus } from "lucide-react";
+import { Menu, UserPlus } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { BoardHeaderStats, useBoard } from "../features/board";
-import { useNotificationsContext } from "../features/notifications";
+import { NotificationBellPopover } from "../features/notifications";
 import { canEditWorkspaceSettings } from "../features/settings";
 import { StarButton } from "../features/starred";
 import PresenceBar from "../shared/PresenceBar";
@@ -22,33 +22,6 @@ function matchesRoute(pathname: string, to: string) {
 function AppBoardStats() {
 	const { columns } = useBoard();
 	return <BoardHeaderStats columns={columns} />;
-}
-
-function InboxLink({ current }: { current: boolean }) {
-	const { unreadCount, loading } = useNotificationsContext();
-	const hasUnread = !loading && unreadCount > 0;
-
-	return (
-		<Link
-			to="/inbox"
-			aria-label={
-				hasUnread ? `Inbox, ${unreadCount} unread notifications` : "Inbox"
-			}
-			aria-current={current ? "page" : undefined}
-			title="Inbox"
-			className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-neutral-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-		>
-			<Bell size={18} aria-hidden />
-			{hasUnread && (
-				<span
-					aria-hidden
-					className="absolute top-0 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-600 px-0.5 text-[10px] font-semibold text-white"
-				>
-					{unreadCount > 9 ? "9+" : unreadCount}
-				</span>
-			)}
-		</Link>
-	);
 }
 
 /**
@@ -108,7 +81,7 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 					/>
 				)}
 				<FocusIndicator />
-				<InboxLink current={matchesRoute(pathname, "/inbox")} />
+				<NotificationBellPopover />
 				<PresenceBar users={presence} self={user} />
 				{canInvite && (
 					<Link

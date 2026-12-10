@@ -48,17 +48,14 @@ vi.mock("../shared/ToastContext", () => ({
 	useToastState: () => mockUseToastState(),
 	useShowToast: () => vi.fn(),
 }));
-vi.mock("../features/notifications", async (importOriginal) => {
-	const actual =
-		await importOriginal<typeof import("../features/notifications")>();
-	return {
-		...actual,
-		NotificationsProvider: ({ children }: { children: ReactNode }) => (
-			<>{children}</>
-		),
-		useNotificationsContext: () => mockNotifications(),
-	};
-});
+// Mocked at the context module, not the barrel: the bell inside the feature
+// imports the hook from here, and the barrel re-exports the same double.
+vi.mock("../features/notifications/NotificationsContext", () => ({
+	NotificationsProvider: ({ children }: { children: ReactNode }) => (
+		<>{children}</>
+	),
+	useNotificationsContext: () => mockNotifications(),
+}));
 const { mockNotifications, mockFocusSession } = vi.hoisted(() => ({
 	mockNotifications: vi.fn(),
 	mockFocusSession: vi.fn(),
@@ -166,7 +163,11 @@ describe("AppLayout My Work detail overlay", () => {
 	});
 
 	beforeEach(() => {
-		mockNotifications.mockReturnValue({ unreadCount: 0, loading: false });
+		mockNotifications.mockReturnValue({
+			notifications: [],
+			unreadCount: 0,
+			loading: false,
+		});
 		mockFocusSession.mockReturnValue({ session: null, loading: false });
 		mockUseBoard.mockReturnValue({ columns: null });
 		mockUseToastState.mockReturnValue(null);
@@ -257,7 +258,7 @@ describe("AppLayout My Work detail overlay", () => {
 		expect(within(stats).getByText("1 / 3")).toBeTruthy();
 		expect(within(stats).getByText(/1 in progress/)).toBeTruthy();
 		expect(stats.nextElementSibling).toBe(
-			screen.getByRole("link", { name: "Inbox" }),
+			screen.getByRole("button", { name: "Notifikasi" }),
 		);
 	});
 
@@ -289,31 +290,34 @@ describe("AppLayout My Work detail overlay", () => {
 		expect(screen.queryByRole("heading", { name: "Board" })).toBeNull();
 	});
 
-	it("links to Inbox with an accessible count and the compact badge", () => {
-		mockNotifications.mockReturnValue({ unreadCount: 12, loading: false });
-		renderLayout("/board");
-		const inbox = within(screen.getByRole("banner")).getByRole("link", {
-			name: "Inbox, 12 unread notifications",
+	it("keeps the bell on the current page and shows the compact badge", () => {
+		mockNotifications.mockReturnValue({
+			notifications: [],
+			unreadCount: 12,
+			loading: false,
 		});
-		expect(inbox.textContent).toBe("9+");
-		fireEvent.click(inbox);
+		renderLayout("/board");
+		const bell = within(screen.getByRole("banner")).getByRole("button", {
+			name: "Notifikasi, 12 belum dibaca",
+		});
+		expect(bell.textContent).toBe("9+");
+		expect(bell.getAttribute("aria-current")).toBeNull();
+		fireEvent.click(bell);
+		expect(screen.getByRole("dialog", { name: "Notifikasi" })).toBeTruthy();
 		expect(
-			screen.getByRole("heading", { name: "Inbox destination" }),
-		).toBeTruthy();
-		expect(
-			within(screen.getByRole("banner"))
-				.getByRole("link", { name: /inbox/i })
-				.getAttribute("aria-current"),
-		).toBe("page");
+			screen.queryByRole("heading", { name: "Inbox destination" }),
+		).toBeNull();
 	});
 
 	it.each([
 		{ unreadCount: 0, loading: false },
 		{ unreadCount: 12, loading: true },
-	])("keeps Inbox reachable without a count for %j", (notifications) => {
-		mockNotifications.mockReturnValue(notifications);
+	])("keeps the bell reachable without a count for %j", (state) => {
+		mockNotifications.mockReturnValue({ notifications: [], ...state });
 		renderLayout("/board");
-		expect(screen.getByRole("link", { name: "Inbox" }).textContent).toBe("");
+		expect(screen.getByRole("button", { name: "Notifikasi" }).textContent).toBe(
+			"",
+		);
 	});
 
 	it.each([1, 6])("shows %i online avatars in the Board header", (count) => {
@@ -343,7 +347,7 @@ describe("AppLayout My Work detail overlay", () => {
 		const header = within(screen.getByRole("banner"));
 		const focus = header.getByRole("button", { name: "Focus active" });
 		expect(focus.nextElementSibling).toBe(
-			header.getByRole("link", { name: "Inbox" }),
+			header.getByRole("button", { name: "Notifikasi" }),
 		);
 	});
 
@@ -462,7 +466,11 @@ describe("AppLayout shared page header", () => {
 	});
 
 	beforeEach(() => {
-		mockNotifications.mockReturnValue({ unreadCount: 0, loading: false });
+		mockNotifications.mockReturnValue({
+			notifications: [],
+			unreadCount: 0,
+			loading: false,
+		});
 		mockFocusSession.mockReturnValue({ session: null, loading: false });
 		mockUseBoard.mockReturnValue({ columns: null });
 		mockUseToastState.mockReturnValue(null);
@@ -488,7 +496,7 @@ describe("AppLayout shared page header", () => {
 			banner.getByRole("navigation", { name: "Breadcrumb" }).textContent,
 		).toContain("Design Workspace");
 		expect(banner.getByTestId("page-icon-tile").className).toContain(tint);
-		expect(banner.getByRole("link", { name: "Inbox" })).toBeTruthy();
+		expect(banner.getByRole("button", { name: "Notifikasi" })).toBeTruthy();
 		expect(
 			banner.getByRole("link", { name: "Invite" }).getAttribute("href"),
 		).toBe("/settings#invite-member");
@@ -520,7 +528,7 @@ describe("AppLayout shared page header", () => {
 		const banner = within(screen.getByRole("banner"));
 		const star = banner.getByRole("button", { name: "Star board" });
 		expect(star.parentElement).toBe(
-			banner.getByRole("link", { name: "Inbox" }).parentElement,
+			banner.getByRole("button", { name: "Notifikasi" }).parentElement,
 		);
 		expect(star.dataset.kind).toBe("board");
 		expect(star.dataset.targetId).toBe("7");
