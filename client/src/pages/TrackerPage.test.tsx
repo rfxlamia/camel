@@ -480,6 +480,61 @@ describe("TrackerPage", () => {
 		expect(screen.queryByText("CA-10")).toBeNull();
 	});
 
+	it("uses distinct pastel group surfaces with slotless status vocabulary", async () => {
+		mockListWorkItems.mockResolvedValueOnce(
+			statuses.map((status) =>
+				makeItem({ id: status.id, key: `CA-${status.id}`, status }),
+			),
+		);
+		render(<TrackerPage />);
+		await screen.findByTestId("toggle-section-Backlog");
+
+		for (const [status, tone] of [
+			["Backlog", "bg-cat-sky-100"],
+			["Todo", "bg-cat-lavender-100"],
+			["In Progress", "bg-cat-butter-100"],
+			["Done", "bg-cat-mint-100"],
+		] as const) {
+			expect(
+				screen
+					.getByTestId(`toggle-section-${status}`)
+					.closest("section")
+					?.classList.contains(tone),
+			).toBe(true);
+		}
+	});
+
+	it("shows separate Tracker status and Board column in project and priority groups", async () => {
+		mockListTrackerProjects.mockResolvedValueOnce([releaseProject]);
+		const todo = statuses[3]!;
+		mockListWorkItems.mockResolvedValueOnce([
+			inProjectItem({
+				id: 7,
+				key: "TE-7",
+				source: "board",
+				status: todo,
+				columnName: "In Progress",
+				priority: priorities[0]!,
+			}),
+		]);
+		render(<TrackerPage />);
+		await screen.findByTestId("tracker-row-TE-7");
+		expect(screen.queryByText("Tracker: Todo")).toBeNull();
+
+		let grouping = "Status";
+		for (const option of ["Project", "Priority"]) {
+			fireEvent.click(
+				screen.getByRole("button", { name: `Group by: ${grouping}` }),
+			);
+			fireEvent.click(screen.getByRole("option", { name: option }));
+			const row = within(screen.getByTestId("tracker-row-TE-7").parentElement!);
+			expect(row.getByText("Tracker: Todo")).toBeTruthy();
+			expect(row.getByText("Board: In Progress")).toBeTruthy();
+			expect(row.getByRole("button", { name: "Todo, TE-7" })).toBeTruthy();
+			grouping = option;
+		}
+	});
+
 	it("matches search against description text", async () => {
 		mockListWorkItems.mockResolvedValueOnce([
 			makeItem({

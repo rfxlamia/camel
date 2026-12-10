@@ -1,5 +1,4 @@
-import { Folder, Signpost } from "lucide-react";
-import { tagClass } from "../../shared/atomClasses";
+import { Folder, Kanban, Signpost } from "lucide-react";
 import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
 import {
 	PriorityGlyph,
@@ -32,6 +31,7 @@ interface Props {
 	item: WorkItem;
 	statuses: TrackerVocabulary[];
 	priorities: TrackerVocabulary[];
+	showStatusLabel?: boolean;
 	onStatusChange: (statusId: number) => void;
 	onDateChange?: (dates: {
 		startDate: string | null;
@@ -53,6 +53,7 @@ export default function TrackerRow({
 	item,
 	statuses,
 	priorities,
+	showStatusLabel = true,
 	onStatusChange,
 	onDateChange,
 	onPriorityChange,
@@ -90,6 +91,7 @@ export default function TrackerRow({
 	});
 	const statusOptions = buildTrackerRowStatusOptions(statuses, item.status.id);
 	const isBoardItem = item.source === "board";
+	const boardColumn = item.columnName ? `Board: ${item.columnName}` : "Board";
 
 	return (
 		<TrackerRowShell
@@ -128,19 +130,6 @@ export default function TrackerRow({
 					<PriorityGlyph bars={bars} size={13} />
 				</span>
 			)}
-			<span className="w-14 shrink-0 truncate font-mono text-neutral-600 text-xs tabular-nums">
-				{item.key}
-			</span>
-			{isBoardItem ? (
-				<span
-					data-testid={`row-board-badge-${item.key}`}
-					className={`pointer-events-none max-w-28 shrink-0 bg-primary-100 text-primary-800 ${tagClass} max-md:hidden`}
-				>
-					<span className="truncate">
-						Board{item.columnName && ` · ${item.columnName}`}
-					</span>
-				</span>
-			) : null}
 			<span className="pointer-events-auto shrink-0">
 				<TrackerPropertyPicker
 					variant="inline"
@@ -155,12 +144,31 @@ export default function TrackerRow({
 					onSelect={(id) => onStatusChange(Number(id))}
 				/>
 			</span>
-			<span className="flex min-w-0 flex-1 items-center gap-2 text-neutral-900">
-				<span className="truncate">{item.title}</span>
-				{item.source === "board" && (
-					<CardEditingIndicator cardId={item.id} inline />
-				)}
-			</span>
+			<div className="min-w-0 flex-1">
+				<div className="flex min-w-0 items-center gap-2 text-sm font-bold text-ink">
+					<span className="truncate">{item.title}</span>
+					{isBoardItem && <CardEditingIndicator cardId={item.id} inline />}
+				</div>
+				<div className="flex min-w-0 flex-wrap items-center gap-x-2 text-neutral-600 text-xs">
+					<span className="font-mono tabular-nums">{item.key}</span>
+					{showStatusLabel && (
+						<span className="min-w-0 max-w-full wrap-anywhere">
+							Tracker: {item.status.name}
+						</span>
+					)}
+					{isBoardItem && (
+						<span className="flex min-w-0 max-w-full items-start gap-1">
+							<Kanban size={12} aria-hidden className="shrink-0" />
+							<span
+								className="min-w-0 wrap-anywhere"
+								data-testid={`row-board-badge-${item.key}`}
+							>
+								{boardColumn}
+							</span>
+						</span>
+					)}
+				</div>
+			</div>
 			{projects !== undefined && onProjectChange && (
 				<span
 					data-testid={`row-inline-project-${item.key}`}

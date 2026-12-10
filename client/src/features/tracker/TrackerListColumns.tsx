@@ -10,7 +10,7 @@ export function TrackerListColumns() {
 	return (
 		<div
 			data-testid="tracker-list-columns"
-			className="hidden items-center gap-2.5 border-neutral-200 border-b px-6 py-2 font-medium text-neutral-600 text-xs xl:flex"
+			className="hidden items-center gap-2.5 px-7.5 py-1 font-medium text-neutral-600 text-xs xl:flex"
 		>
 			<span className="min-w-0 flex-1">Item</span>
 			<span className={trackerColumns.project}>Project</span>

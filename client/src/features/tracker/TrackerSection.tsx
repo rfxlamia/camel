@@ -64,11 +64,36 @@ export function TrackerGroupGlyph({
 	return <Folder size={13} className="shrink-0 text-neutral-600" aria-hidden />;
 }
 
-/**
- * A group band and the rows beneath it. No card chrome — the band alone carries
- * the grouping, so an empty group costs one thin line instead of an empty box.
- * The band is grouping-agnostic: only the leading glyph changes.
- */
+function groupSurface({ status, projectId, priority }: TrackerGroup): string {
+	if (!status) {
+		if (projectId != null) return "bg-cat-sky-100";
+		return priority ? "bg-cat-peach-100" : "bg-neutral-100";
+	}
+
+	if (
+		status.slot === "backlog" ||
+		(status.slot == null &&
+			status.category === "backlog" &&
+			status.name.trim().toLowerCase() === "backlog")
+	) {
+		return "bg-cat-sky-100";
+	}
+
+	switch (status.slot ?? status.category) {
+		case "todo":
+		case "backlog":
+			return "bg-cat-lavender-100";
+		case "in_progress":
+		case "started":
+			return "bg-cat-butter-100";
+		case "done":
+		case "completed":
+			return "bg-cat-mint-100";
+		default:
+			return "bg-neutral-100";
+	}
+}
+
 export default function TrackerSection({
 	group,
 	statuses,
@@ -90,31 +115,33 @@ export default function TrackerSection({
 	onLabelToggle,
 }: Props) {
 	return (
-		<section className="border-neutral-200 border-b last:border-b-0">
-			<div className="flex min-h-11 items-stretch gap-2 bg-neutral-100/80 px-4 md:px-6">
+		<section className={`rounded-lg ${groupSurface(group)}`}>
+			<div className="flex min-h-11 items-stretch gap-2 px-3 md:px-4">
 				<button
 					type="button"
 					data-testid={`toggle-section-${group.label}`}
 					aria-expanded={!collapsed}
 					onClick={onToggle}
-					className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
 					<ChevronRight
 						size={13}
-						className={`shrink-0 text-neutral-500 transition-transform duration-150 ${
+						className={`shrink-0 text-neutral-700 transition-transform duration-150 motion-reduce:transition-none ${
 							collapsed ? "" : "rotate-90"
 						}`}
 						aria-hidden
 					/>
-					<TrackerGroupGlyph
-						group={group}
-						statuses={statuses}
-						priorities={priorities}
-					/>
-					<span className="truncate font-semibold text-neutral-600 text-xs uppercase tracking-wide">
+					<span className="grid size-6 shrink-0 place-items-center rounded-full bg-white">
+						<TrackerGroupGlyph
+							group={group}
+							statuses={statuses}
+							priorities={priorities}
+						/>
+					</span>
+					<span className="truncate font-bold text-ink text-sm">
 						{group.label}
 					</span>
-					<span className="text-neutral-600 text-xs tabular-nums">
+					<span className="shrink-0 rounded-full bg-white px-1.5 py-0.5 font-semibold text-neutral-700 text-xs tabular-nums">
 						{group.items.length}
 					</span>
 				</button>
@@ -130,13 +157,14 @@ export default function TrackerSection({
 				)}
 			</div>
 			{!collapsed && group.items.length > 0 && (
-				<div className="divide-y divide-neutral-200/70 bg-white">
+				<div className="grid gap-1 px-1.5 pb-1.5">
 					{group.items.map((item) => (
 						<TrackerRow
 							key={item.key}
 							item={item}
 							statuses={statuses}
 							priorities={priorities}
+							showStatusLabel={group.status == null}
 							projects={projects}
 							onStatusChange={(statusId) => onStatusChange(item, statusId)}
 							{...(item.source !== "board"

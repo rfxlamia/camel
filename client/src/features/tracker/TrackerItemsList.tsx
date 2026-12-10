@@ -94,7 +94,7 @@ export default function TrackerItemsList({
 				))}
 			</div>
 
-			<div id={listId} className="min-w-0">
+			<div id={listId} className="grid min-w-0 grid-cols-1 gap-3">
 				{itemCount > 0 && <TrackerListColumns />}
 				{itemCount === 0 && searchQuery && (
 					<p className="px-4 py-12 text-center text-neutral-600 text-sm wrap-anywhere">
