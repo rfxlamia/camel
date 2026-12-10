@@ -117,6 +117,10 @@ const bell = () =>
 	});
 const dialog = () => screen.queryByRole("dialog", { name: "Notifikasi" });
 const pathname = () => screen.getByTestId("pathname").textContent;
+const openPanel = () => {
+	fireEvent.click(bell());
+	return screen.getByRole("dialog", { name: "Notifikasi" });
+};
 /** Waits until the first fetch has settled into the provider. */
 const loaded = (unread: number) =>
 	waitFor(() => expect(bell().textContent).toBe(String(unread)));
@@ -231,7 +235,6 @@ describe("NotificationBellPopover", () => {
 		expect(bell().getAttribute("aria-label")).toBe(
 			"Notifikasi, 3 belum dibaca",
 		);
-		expect(within(panel).queryByRole("heading")).toBeNull();
 	});
 
 	it("no.workspace leaves the dialog closed", () => {
@@ -268,5 +271,168 @@ describe("NotificationBellPopover", () => {
 			expect(classes).toContain(name);
 		}
 		expect(bell().className).toContain("focus-visible:outline-primary-600");
+	});
+
+	it("load.failure shows the alert and retries into the list", async () => {
+		const fetch = vi
+			.spyOn(api, "getNotifications")
+			.mockRejectedValueOnce(new Error("offline"))
+			.mockResolvedValueOnce({
+				notifications: [notification(5)],
+				unreadCount: 1,
+				nextCursor: null,
+			});
+		fetch.mockClear();
+		renderHeader("/my-work");
+		const panel = openPanel();
+
+		const alert = await within(panel).findByRole("alert");
+		expect(alert.textContent).toBe(
+			"Notifikasi gagal dimuat. Periksa koneksi dan coba lagi.",
+		);
+
+		fireEvent.click(within(panel).getByRole("button", { name: "Coba lagi" }));
+
+		await within(panel).findByRole("button", { name: "Assignment 5" });
+		expect(within(panel).queryByRole("alert")).toBeNull();
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it("first.skeleton shows placeholders while the first load is pending", () => {
+		vi.spyOn(api, "getNotifications").mockReturnValue(new Promise(() => {}));
+		renderHeader("/my-work");
+
+		const panel = openPanel();
+
+		expect(
+			within(panel).getByRole("status", { name: "Loading notifications" }),
+		).not.toBeNull();
+		expect(within(panel).queryByRole("alert")).toBeNull();
+	});
+
+	it("empty.board shows the empty inbox and its action leaves for the board", async () => {
+		mockList([], 0);
+		renderHeader("/my-work");
+		const panel = openPanel();
+		await within(panel).findByText("Inbox kamu kosong");
+
+		fireEvent.click(within(panel).getByRole("button", { name: "Buka board" }));
+
+		expect(pathname()).toBe("/board");
+		expect(dialog()).toBeNull();
+	});
+
+	it("filter.empty shows the unread copy when everything is read", async () => {
+		const readAt = "2026-12-09T11:00:00Z";
+		mockList(
+			[
+				{ ...notification(1), readAt },
+				{ ...notification(2), readAt },
+			],
+			0,
+		);
+		renderHeader("/my-work");
+		const panel = openPanel();
+		await within(panel).findByRole("button", { name: "Assignment 1" });
+
+		fireEvent.click(within(panel).getByRole("tab", { name: /^Belum dibaca/ }));
+
+		expect(
+			within(panel).getByText("Tidak ada yang belum dibaca"),
+		).not.toBeNull();
+	});
+
+	it("load.more.next asks for the page after the cursor", async () => {
+		const fetch = vi
+			.spyOn(api, "getNotifications")
+			.mockResolvedValueOnce({
+				notifications: [notification(11)],
+				unreadCount: 2,
+				nextCursor: 10,
+			})
+			.mockResolvedValueOnce({
+				notifications: [notification(9)],
+				unreadCount: 2,
+				nextCursor: null,
+			});
+		fetch.mockClear();
+		renderHeader("/my-work");
+		const panel = openPanel();
+		await within(panel).findByRole("button", { name: "Assignment 11" });
+		expect(within(panel).queryByRole("alert")).toBeNull();
+
+		fireEvent.click(within(panel).getByRole("button", { name: "Muat lagi" }));
+
+		await within(panel).findByRole("button", { name: "Assignment 9" });
+		expect(fetch).toHaveBeenLastCalledWith(3, { cursor: 10, limit: 50 });
+		expect(
+			within(panel).queryByRole("button", { name: "Muat lagi" }),
+		).toBeNull();
+	});
+
+	it("load.more.error reports the failed older page and offers a retry", async () => {
+		const fetch = vi
+			.spyOn(api, "getNotifications")
+			.mockResolvedValueOnce({
+				notifications: [notification(11)],
+				unreadCount: 1,
+				nextCursor: 10,
+			})
+			.mockRejectedValueOnce(new Error("offline"));
+		fetch.mockClear();
+		renderHeader("/my-work");
+		const panel = openPanel();
+		await within(panel).findByRole("button", { name: "Assignment 11" });
+		expect(within(panel).queryByRole("alert")).toBeNull();
+
+		fireEvent.click(within(panel).getByRole("button", { name: "Muat lagi" }));
+
+		const alert = await within(panel).findByRole("alert");
+		expect(alert.textContent).toBe("Notifikasi lama gagal dimuat. Coba lagi.");
+		fetch.mockResolvedValueOnce({
+			notifications: [notification(9)],
+			unreadCount: 1,
+			nextCursor: null,
+		});
+		fireEvent.click(within(panel).getByRole("button", { name: "Coba lagi" }));
+
+		await within(panel).findByRole("button", { name: "Assignment 9" });
+		expect(fetch).toHaveBeenLastCalledWith(3, { cursor: 10, limit: 50 });
+		expect(within(panel).queryByRole("alert")).toBeNull();
+	});
+
+	it("day.groups puts rows under their day headings", async () => {
+		mockList(
+			[
+				{ ...notification(1), createdAt: new Date().toISOString() },
+				{
+					...notification(2),
+					createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+				},
+			],
+			2,
+		);
+		renderHeader("/my-work");
+		const panel = openPanel();
+		await within(panel).findByRole("button", { name: "Assignment 1" });
+
+		expect(
+			within(panel).getByRole("heading", { name: "Hari ini" }),
+		).not.toBeNull();
+		expect(
+			within(panel).getByRole("heading", { name: "Sebelumnya" }),
+		).not.toBeNull();
+	});
+
+	it("empty.stay closes the dialog when already on the board", async () => {
+		mockList([], 0);
+		renderHeader("/board");
+		const panel = openPanel();
+		await within(panel).findByText("Inbox kamu kosong");
+
+		fireEvent.click(within(panel).getByRole("button", { name: "Buka board" }));
+
+		expect(pathname()).toBe("/board");
+		expect(dialog()).toBeNull();
 	});
 });

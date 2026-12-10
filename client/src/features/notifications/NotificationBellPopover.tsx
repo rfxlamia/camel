@@ -12,10 +12,9 @@ import { useWorkspace } from "../../shared/WorkspaceContext";
 import {
 	type InboxFilter,
 	InboxFilterTabs,
-	inboxFilterMatches,
 	inboxTabId,
 } from "./InboxFilterTabs";
-import InboxNotificationItem from "./InboxNotificationItem";
+import NotificationBellList from "./NotificationBellList";
 import { useNotificationsContext } from "./NotificationsContext";
 
 const PANEL_WIDTH = 360;
@@ -26,8 +25,10 @@ const TAB_PREFIX = "bell";
 /** The open panel. Its state lives here, so every open starts on Semua. */
 function BellDialog({
 	anchorRef,
+	onClose,
 }: {
 	anchorRef: RefObject<HTMLButtonElement>;
+	onClose: () => void;
 }) {
 	const { notifications, unreadCount } = useNotificationsContext();
 	const [filter, setFilter] = useState<InboxFilter>("all");
@@ -86,18 +87,7 @@ function BellDialog({
 				aria-labelledby={inboxTabId(filter, TAB_PREFIX)}
 				className="mt-3"
 			>
-				<ul className="divide-y divide-neutral-200">
-					{notifications
-						.filter((n) => inboxFilterMatches(filter, n))
-						.map((n) => (
-							<InboxNotificationItem
-								key={n.id}
-								notification={n}
-								// Rows get an action when the dialog gains a detail view.
-								onClick={() => undefined}
-							/>
-						))}
-				</ul>
+				<NotificationBellList filter={filter} onClose={onClose} />
 			</div>
 		</div>
 	);
@@ -154,7 +144,7 @@ export default function NotificationBellPopover() {
 					</span>
 				)}
 			</button>
-			{open && <BellDialog anchorRef={buttonRef} />}
+			{open && <BellDialog anchorRef={buttonRef} onClose={close} />}
 		</>
 	);
 }
