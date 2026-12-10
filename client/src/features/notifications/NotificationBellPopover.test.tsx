@@ -166,11 +166,11 @@ describe("NotificationBellPopover", () => {
 		const panel = screen.getByRole("dialog", { name: "Notifikasi" });
 		const all = within(panel).getByRole("tab", { name: /^Semua/ });
 		expect(all.id).toBe("bell-tab-all");
-		expect(all.getAttribute("aria-controls")).toBe("inbox-filter-panel");
+		expect(all.getAttribute("aria-controls")).toBe("bell-filter-panel");
 		expect(
 			within(panel).getByRole("tabpanel").getAttribute("aria-labelledby"),
 		).toBe("bell-tab-all");
-		expect(within(panel).getByRole("tabpanel").id).toBe("inbox-filter-panel");
+		expect(within(panel).getByRole("tabpanel").id).toBe("bell-filter-panel");
 		expect(panel.contains(document.activeElement)).toBe(true);
 		expect(bell().getAttribute("aria-expanded")).toBe("true");
 	});

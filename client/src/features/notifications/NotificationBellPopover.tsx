@@ -1,4 +1,4 @@
-import { Bell } from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
 import {
 	type MouseEvent,
 	type RefObject,
@@ -9,6 +9,7 @@ import {
 	useState,
 } from "react";
 import { useNavigate } from "react-router";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { computePopoverPosition } from "../../shared/popoverPlacement";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import InboxDetailPane from "./InboxDetailPane";
@@ -23,19 +24,29 @@ import type { AppNotification } from "./notificationTypes";
 
 const PANEL_WIDTH = 360;
 const VIEWPORT_GUTTER = 8;
-const PANEL_ID = "inbox-filter-panel";
+const PANEL_ID = "bell-filter-panel";
 const TAB_PREFIX = "bell";
 
 /** The open panel. Its state lives here, so every open starts on Semua. */
 function BellDialog({
 	anchorRef,
 	onClose,
+	onDismiss,
 }: {
 	anchorRef: RefObject<HTMLButtonElement>;
+	/** Closes and returns focus to the bell. */
 	onClose: () => void;
+	/** Closes and leaves focus with whatever took over. */
+	onDismiss: () => void;
 }) {
-	const { notifications, unreadCount, loading, loadError, markAsRead } =
-		useNotificationsContext();
+	const {
+		notifications,
+		unreadCount,
+		loading,
+		loadError,
+		markAsRead,
+		markAllAsRead,
+	} = useNotificationsContext();
 	const navigate = useNavigate();
 	const [filter, setFilter] = useState<InboxFilter>("all");
 	const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -62,6 +73,20 @@ function BellDialog({
 		if (document.activeElement !== document.body) return;
 		(headingRef.current ?? listRef.current)?.focus();
 	}, [loading, loadError]);
+
+	// Never cancels the press, so the control underneath still gets its click.
+	useEffect(() => {
+		const handler = (event: Event) => {
+			// The path, not contains(): a pressed mention option can already be gone.
+			const path = event.composedPath();
+			// The bell is left to its click handler; closing here would reopen.
+			const own = [dialogRef.current, anchorRef.current];
+			if (own.some((node) => node && path.includes(node))) return;
+			onDismiss();
+		};
+		document.addEventListener("mousedown", handler);
+		return () => document.removeEventListener("mousedown", handler);
+	}, [anchorRef, onDismiss]);
 
 	// The pane's welcome link navigates on its own; only the close is added.
 	// Other anchors, such as comment attachments, leave the dialog open.
@@ -140,6 +165,18 @@ function BellDialog({
 				</div>
 			) : (
 				<>
+					{!loading && !loadError && unreadCount > 0 && (
+						<div className="mb-2 flex justify-end">
+							<button
+								type="button"
+								onClick={() => void markAllAsRead()}
+								className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
+							>
+								<CheckCheck size={14} aria-hidden />
+								Tandai semua sudah dibaca
+							</button>
+						</div>
+					)}
 					<InboxFilterTabs
 						filter={filter}
 						onChange={setFilter}
@@ -179,6 +216,7 @@ export default function NotificationBellPopover() {
 	const { unreadCount, loading } = useNotificationsContext();
 	const { activeWorkspaceId } = useWorkspace();
 	const [open, setOpen] = useState(false);
+	const [workspaceId, setWorkspaceId] = useState(activeWorkspaceId);
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const hasUnread = !loading && unreadCount > 0;
 
@@ -186,6 +224,13 @@ export default function NotificationBellPopover() {
 		setOpen(false);
 		buttonRef.current?.focus();
 	}, []);
+	const dismiss = useCallback(() => setOpen(false), []);
+
+	// Closed during render, so the panel never shows another workspace.
+	if (workspaceId !== activeWorkspaceId) {
+		setWorkspaceId(activeWorkspaceId);
+		setOpen(false);
+	}
 
 	// Bubble phase on document: a control inside the panel (the mention list)
 	// can consume the first Escape with stopPropagation.
@@ -228,7 +273,9 @@ export default function NotificationBellPopover() {
 					</span>
 				)}
 			</button>
-			{open && <BellDialog anchorRef={buttonRef} onClose={close} />}
+			{open && (
+				<BellDialog anchorRef={buttonRef} onClose={close} onDismiss={dismiss} />
+			)}
 		</>
 	);
 }
