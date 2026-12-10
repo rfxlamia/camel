@@ -361,7 +361,9 @@ afterEach(() => {
 describe("TrackerPage", () => {
 	it("renders sections ordered by vocab position with row metadata", async () => {
 		render(<TrackerPage />);
-		await waitFor(() => expect(screen.getByText("Backlog")).toBeTruthy());
+		await waitFor(() =>
+			expect(screen.getByTestId("toggle-section-Backlog")).toBeTruthy(),
+		);
 		expect(screen.getByText("CA-1")).toBeTruthy();
 		expect(screen.getByText("Workspace Rename")).toBeTruthy();
 		expect(screen.getByTitle("Feature")).toBeTruthy();
@@ -370,7 +372,9 @@ describe("TrackerPage", () => {
 
 	it("hides empty status sections outside of search", async () => {
 		render(<TrackerPage />);
-		await waitFor(() => expect(screen.getByText("Backlog")).toBeTruthy());
+		await waitFor(() =>
+			expect(screen.getByTestId("toggle-section-Backlog")).toBeTruthy(),
+		);
 		// Default fixture only seeds Backlog and Done items — In Progress has
 		// zero items and must not render an empty band.
 		expect(screen.queryByTestId("toggle-section-In Progress")).toBeNull();
@@ -396,7 +400,84 @@ describe("TrackerPage", () => {
 			},
 		);
 		await waitFor(() => expect(screen.queryByText("Done")).toBeNull());
-		expect(screen.getByText("Backlog")).toBeTruthy();
+		expect(screen.getByTestId("toggle-section-Backlog")).toBeTruthy();
+	});
+
+	it("filters using the group index and keeps its counts in sync with search", async () => {
+		render(<TrackerPage />);
+		const index = within(
+			await screen.findByRole("group", { name: "Filter items by status" }),
+		);
+		expect(
+			index.getByRole("button", { name: "All items, 2 items", pressed: true }),
+		).toBeTruthy();
+		fireEvent.click(index.getByRole("button", { name: "Done, 1 item" }));
+		expect(index.getAllByRole("button", { pressed: true })).toHaveLength(1);
+		expect(screen.getByText("CA-2")).toBeTruthy();
+		expect(screen.queryByText("CA-1")).toBeNull();
+
+		const search = screen.getByRole("searchbox", {
+			name: /search tracker items/i,
+		});
+		fireEvent.change(search, { target: { value: "workspace" } });
+		expect(
+			index.getByRole("button", { name: "All items, 1 item", pressed: true }),
+		).toBeTruthy();
+		expect(index.queryByRole("button", { name: /^Done,/ })).toBeNull();
+		expect(screen.getByText("CA-1")).toBeTruthy();
+
+		fireEvent.change(search, { target: { value: "" } });
+		expect(
+			index.getByRole("button", { name: "All items, 2 items", pressed: true }),
+		).toBeTruthy();
+		expect(screen.getByText("CA-2")).toBeTruthy();
+
+		fireEvent.change(search, { target: { value: "something absent" } });
+		expect(
+			index.getByRole("button", { name: "All items, 0 items", pressed: true }),
+		).toBeTruthy();
+		expect(screen.getByText(/No items match/)).toBeTruthy();
+	});
+
+	it("rebuilds the group index for project and priority without carrying over the filter", async () => {
+		mockListTrackerProjects.mockResolvedValueOnce([releaseProject, projectB]);
+		mockListWorkItems.mockResolvedValueOnce([
+			makeItem({ id: 1, key: "CA-1", priority: priorities[0]! }),
+			inProjectItem({ id: 10, key: "CA-10", priority: priorities[1]! }),
+		]);
+		render(<TrackerPage />);
+		await screen.findByRole("group", { name: "Filter items by status" });
+
+		fireEvent.click(screen.getByRole("button", { name: "Group by: Status" }));
+		fireEvent.click(screen.getByRole("option", { name: /^Project$/ }));
+		const projectIndex = within(
+			screen.getByRole("group", { name: "Filter items by project" }),
+		);
+		expect(
+			projectIndex.getByRole("button", { name: "Migrasi JSX, 0 items" }),
+		).toBeTruthy();
+		fireEvent.click(
+			projectIndex.getByRole("button", { name: "Rilis v2, 1 item" }),
+		);
+		expect(screen.queryByText("CA-1")).toBeNull();
+		expect(screen.getByText("CA-10")).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: "Group by: Project" }));
+		fireEvent.click(screen.getByRole("option", { name: /^Priority$/ }));
+		const priorityIndex = within(
+			screen.getByRole("group", { name: "Filter items by priority" }),
+		);
+		expect(
+			priorityIndex.getByRole("button", {
+				name: "All items, 2 items",
+				pressed: true,
+			}),
+		).toBeTruthy();
+		fireEvent.click(
+			priorityIndex.getByRole("button", { name: "High, 1 item" }),
+		);
+		expect(screen.getByText("CA-1")).toBeTruthy();
+		expect(screen.queryByText("CA-10")).toBeNull();
 	});
 
 	it("matches search against description text", async () => {
@@ -905,7 +986,7 @@ describe("TrackerPage", () => {
 
 	it("resets collapsed sections when re-navigating to /tracker", async () => {
 		const { rerender } = render(<TrackerPage />);
-		await waitFor(() => screen.getByText("Done"));
+		await waitFor(() => screen.getByTestId("toggle-section-Done"));
 		fireEvent.click(screen.getByTestId("toggle-section-Done"));
 		expect(screen.queryByText("CA-2")).toBeNull();
 
@@ -916,7 +997,7 @@ describe("TrackerPage", () => {
 
 	it("opens create modal from global + and submits the default status", async () => {
 		render(<TrackerPage />);
-		await waitFor(() => screen.getByText("Backlog"));
+		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
 		fireEvent.click(screen.getByRole("button", { name: /^New item$/ }));
 		const modal = within(screen.getByRole("dialog"));
 		await waitFor(() => modal.getByRole("button", { name: /^Backlog$/ }));
@@ -935,7 +1016,7 @@ describe("TrackerPage", () => {
 
 	it("submits picker values on create", async () => {
 		render(<TrackerPage />);
-		await waitFor(() => screen.getByText("Backlog"));
+		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
 		fireEvent.click(screen.getByRole("button", { name: /^New item$/ }));
 		const modal = within(screen.getByRole("dialog"));
 		fireEvent.change(screen.getByLabelText(/item title/i), {
@@ -960,7 +1041,7 @@ describe("TrackerPage", () => {
 
 	it("submits label and assignee pickers on create", async () => {
 		render(<TrackerPage />);
-		await waitFor(() => screen.getByText("Backlog"));
+		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
 		fireEvent.click(screen.getByRole("button", { name: /^New item$/ }));
 		const modal = within(screen.getByRole("dialog"));
 		await waitFor(() => modal.getByRole("button", { name: /Labels/ }));
@@ -1038,7 +1119,7 @@ describe("TrackerPage", () => {
 			refreshTrackerList: vi.fn(),
 		});
 		render(<TrackerPage />);
-		await waitFor(() => screen.getByText("Backlog"));
+		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
 		sseHandler?.({
 			type: "tracker.vocabulary.created",
 			payload: {
@@ -1049,7 +1130,12 @@ describe("TrackerPage", () => {
 				colour: "oklch(0.7 0.1 180)",
 			},
 		});
-		await waitFor(() => expect(screen.getByText("Blocked")).toBeTruthy());
+		await waitFor(() =>
+			expect(screen.getByTestId("toggle-section-Blocked")).toBeTruthy(),
+		);
+		expect(
+			screen.getByRole("button", { name: "Blocked, 0 items" }),
+		).toBeTruthy();
 	});
 
 	it("includes Tracker nav between Board and Inbox", () => {
@@ -1622,7 +1708,7 @@ describe("TrackerPage items tab", () => {
 
 	it("keeps collapsed groups collapsed across a tab switch", async () => {
 		render(<TrackerPage />);
-		await waitFor(() => screen.getByText("Done"));
+		await waitFor(() => screen.getByTestId("toggle-section-Done"));
 		fireEvent.click(screen.getByTestId("toggle-section-Done"));
 		expect(screen.queryByText("CA-2")).toBeNull();
 
@@ -1630,13 +1716,13 @@ describe("TrackerPage items tab", () => {
 		// /tracker should clear collapse state.
 		showProjectsTab();
 		showItemsTab();
-		await waitFor(() => screen.getByText("Done"));
+		await waitFor(() => screen.getByTestId("toggle-section-Done"));
 		expect(screen.queryByText("CA-2")).toBeNull();
 	});
 
 	it("marks the active tab for assistive tech", async () => {
 		render(<TrackerPage />);
-		await waitFor(() => screen.getByText("Backlog"));
+		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
 		expect(
 			screen.getByRole("button", { name: /^Items/, current: "page" }),
 		).toBeTruthy();
@@ -2234,7 +2320,9 @@ describe("TrackerPage items tab", () => {
 describe("TrackerPage projects", () => {
 	it("shows a create CTA on the projects tab when none exist", async () => {
 		render(<TrackerPage />);
-		await waitFor(() => expect(screen.getByText("Backlog")).toBeTruthy());
+		await waitFor(() =>
+			expect(screen.getByTestId("toggle-section-Backlog")).toBeTruthy(),
+		);
 		showProjectsTab();
 		expect(screen.getByText(/no projects yet/i)).toBeTruthy();
 		expect(
@@ -2248,7 +2336,7 @@ describe("TrackerPage projects", () => {
 			.mockResolvedValueOnce([releaseProject]);
 		mockCreateTrackerProject.mockResolvedValue(releaseProject);
 		render(<TrackerPage />);
-		await waitFor(() => screen.getByText("Backlog"));
+		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
 		showProjectsTab();
 		fireEvent.click(screen.getByRole("button", { name: /^new project$/i }));
 		const modal = within(screen.getByRole("dialog"));
@@ -2269,7 +2357,7 @@ describe("TrackerPage projects", () => {
 			new ApiError("Name is required", 400),
 		);
 		render(<TrackerPage />);
-		await waitFor(() => screen.getByText("Backlog"));
+		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
 		showProjectsTab();
 		fireEvent.click(screen.getByRole("button", { name: /^new project$/i }));
 		const modal = within(screen.getByRole("dialog"));
@@ -2344,7 +2432,7 @@ describe("TrackerPage projects", () => {
 			refreshTrackerList: vi.fn(),
 		});
 		render(<TrackerPage />);
-		await waitFor(() => screen.getByText("Backlog"));
+		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
 		showProjectsTab();
 		mockListTrackerProjects.mockResolvedValueOnce([releaseProject]);
 		sseHandler?.({ type: "tracker.project.created" });

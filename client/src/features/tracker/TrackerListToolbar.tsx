@@ -8,7 +8,6 @@ import {
 	TRACKER_GROUP_BY_LABELS,
 	type TrackerGroupBy,
 } from "../../shared/trackerUtils";
-import { TrackerListColumns } from "./TrackerListColumns";
 import TrackerTabs, { type TrackerTab } from "./TrackerTabs";
 
 const GROUP_BY_ORDER: TrackerGroupBy[] = ["status", "project", "priority"];
@@ -121,7 +120,6 @@ export default function TrackerListToolbar({
 					</p>
 				)}
 			</div>
-			{!projectsTab && visibleCount > 0 && <TrackerListColumns />}
 		</div>
 	);
 }

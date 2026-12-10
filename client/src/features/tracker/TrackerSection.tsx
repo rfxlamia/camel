@@ -40,6 +40,30 @@ interface Props {
 	onLabelToggle: (item: WorkItem, toggledId: number) => void;
 }
 
+export function TrackerGroupGlyph({
+	group,
+	statuses,
+	priorities,
+}: Pick<Props, "group" | "statuses" | "priorities">) {
+	if (group.status) {
+		return (
+			<StatusGlyph
+				spec={statusGlyphSpec(statuses, group.status.id)}
+				size={13}
+			/>
+		);
+	}
+	if (group.priority) {
+		return (
+			<PriorityGlyph
+				bars={priorityBars(priorities, group.priority.id)}
+				size={13}
+			/>
+		);
+	}
+	return <Folder size={13} className="shrink-0 text-neutral-600" aria-hidden />;
+}
+
 /**
  * A group band and the rows beneath it. No card chrome — the band alone carries
  * the grouping, so an empty group costs one thin line instead of an empty box.
@@ -65,17 +89,6 @@ export default function TrackerSection({
 	onAssigneeToggle,
 	onLabelToggle,
 }: Props) {
-	const glyph = group.status ? (
-		<StatusGlyph spec={statusGlyphSpec(statuses, group.status.id)} size={13} />
-	) : group.priority ? (
-		<PriorityGlyph
-			bars={priorityBars(priorities, group.priority.id)}
-			size={13}
-		/>
-	) : (
-		<Folder size={13} className="shrink-0 text-neutral-500" aria-hidden />
-	);
-
 	return (
 		<section className="border-neutral-200 border-b last:border-b-0">
 			<div className="flex min-h-11 items-stretch gap-2 bg-neutral-100/80 px-4 md:px-6">
@@ -93,7 +106,11 @@ export default function TrackerSection({
 						}`}
 						aria-hidden
 					/>
-					{glyph}
+					<TrackerGroupGlyph
+						group={group}
+						statuses={statuses}
+						priorities={priorities}
+					/>
 					<span className="truncate font-semibold text-neutral-600 text-xs uppercase tracking-wide">
 						{group.label}
 					</span>
