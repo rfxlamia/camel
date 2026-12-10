@@ -91,6 +91,7 @@ function ColumnView({
 		stackable && !doneExpanded ? column.cards.slice(0, 1) : column.cards;
 	const [addCardTriggerSlot, setAddCardTriggerSlot] =
 		useState<HTMLDivElement | null>(null);
+	const columnRef = useRef<HTMLElement>(null);
 	const columnMenuRef = useRef<HTMLButtonElement>(null);
 	const { setNodeRef, isOver } = useDroppable({
 		id: `col-${column.id}`,
@@ -116,61 +117,70 @@ function ColumnView({
 
 	return (
 		<section
+			ref={columnRef}
 			aria-labelledby={headingId}
-			className={`flex w-72 shrink-0 flex-col overflow-hidden rounded-lg border transition-colors ${colorClassName}`}
+			className={`w-72 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-lg border transition-colors scrollbar-none ${editing ? "" : "scroll-pt-12"} ${colorClassName}`}
 			style={colorStyle}
 		>
-			<div className="flex min-h-0 flex-1 flex-col p-2.5">
-				<header className="px-1 pt-1">
-					<div className="flex items-center justify-between gap-2">
-						<div className="flex min-w-0 items-center gap-2">
-							<span
-								role="img"
-								aria-label={isDone ? "Done" : "Open"}
-								className={`flex size-6 shrink-0 items-center justify-center rounded-full bg-white ${iconClassName}`}
-							>
-								<StatusIcon size={15} aria-hidden />
-							</span>
-							<h2
-								id={headingId}
-								className="truncate text-[15px] font-bold text-ink"
-							>
-								{column.title}
-							</h2>
-							<WipBadge column={column} status={status} />
-						</div>
-						<div className="flex shrink-0 items-center gap-1">
-							<div ref={setAddCardTriggerSlot} className="size-7" />
-							<button
-								ref={columnMenuRef}
-								type="button"
-								onClick={() => setEditing((v) => !v)}
-								aria-label={`Edit ${column.title} column`}
-								aria-expanded={editing}
-								className={`flex size-7 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
-									editing
-										? "bg-neutral-200 text-neutral-700"
-										: "text-neutral-600 hover:bg-neutral-200 hover:text-neutral-700"
-								}`}
-							>
-								<Settings2 size={15} aria-hidden />
-							</button>
-						</div>
+			<header
+				className={`px-3.5 pt-3.5 ${editing ? "" : `sticky top-0 z-10 ${over ? "bg-error-100" : "bg-inherit"}`}`}
+			>
+				<div className="flex items-center justify-between gap-2">
+					<div className="flex min-w-0 items-center gap-2">
+						<span
+							role="img"
+							aria-label={isDone ? "Done" : "Open"}
+							className={`flex size-6 shrink-0 items-center justify-center rounded-full bg-white ${iconClassName}`}
+						>
+							<StatusIcon size={15} aria-hidden />
+						</span>
+						<h2
+							id={headingId}
+							className="truncate text-[15px] font-bold text-ink"
+						>
+							{column.title}
+						</h2>
+						<WipBadge column={column} status={status} />
 					</div>
-					{column.policy && !editing && (
-						<p className="mt-1 text-xs leading-snug text-neutral-700">
-							{column.policy}
-						</p>
-					)}
-					{editing && (
+					<div className="flex shrink-0 items-center gap-1">
+						<div ref={setAddCardTriggerSlot} className="size-7" />
+						<button
+							ref={columnMenuRef}
+							type="button"
+							onClick={() => {
+								if (!editing && columnRef.current)
+									columnRef.current.scrollTop = 0;
+								setEditing(!editing);
+							}}
+							aria-label={`Edit ${column.title} column`}
+							aria-expanded={editing}
+							className={`flex size-7 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+								editing
+									? "bg-neutral-200 text-neutral-700"
+									: "text-neutral-600 hover:bg-neutral-200 hover:text-neutral-700"
+							}`}
+						>
+							<Settings2 size={15} aria-hidden />
+						</button>
+					</div>
+				</div>
+			</header>
+			<div className="px-2.5 pb-2.5">
+				{column.policy && !editing && (
+					<p className="mt-1 px-1 text-xs leading-snug text-neutral-700">
+						{column.policy}
+					</p>
+				)}
+				{editing && (
+					<div className="px-1">
 						<ColumnSettings
 							column={column}
 							onUpdateColumn={onUpdateColumn}
 							onDeleteColumn={onDeleteColumn}
 							onClose={() => setEditing(false)}
 						/>
-					)}
-				</header>
+					</div>
+				)}
 
 				<SortableContext
 					items={visibleCards.map((c) => `card-${c.id}`)}

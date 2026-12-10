@@ -27,6 +27,8 @@ export function BoardPageSurface({
 }) {
 	const { columns, loadError, saveCard } = board;
 	const { activeWorkspaceId, boardViewMode, setBoardViewMode } = useWorkspace();
+	const hasBoardColumns =
+		boardViewMode === "board" && !loadError && Boolean(columns?.length);
 	const showToast = useShowToast();
 	const navigate = useNavigate();
 	const cardDetailOpen = useMatch("/board/card/:cardId") !== null;
@@ -79,7 +81,9 @@ export function BoardPageSurface({
 				/>
 			)}
 
-			<div className="relative flex-1 overflow-x-auto p-6">
+			<div
+				className={`relative flex-1 overflow-x-auto p-6 ${hasBoardColumns ? "min-h-0 overflow-y-hidden scrollbar-none" : ""}`}
+			>
 				{loadError && (
 					<div className="mx-auto max-w-md rounded-md border border-error-500 bg-error-100 px-4 py-3 text-sm text-error-900">
 						Couldn't load the board. Check that the server is running, then
@@ -125,7 +129,7 @@ export function BoardPageSurface({
 									{columns.map((column, i) => (
 										<div
 											key={column.id}
-											className="animate-rise-in shrink-0"
+											className="flex max-h-full animate-rise-in shrink-0 flex-col"
 											style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
 										>
 											<ColumnView
