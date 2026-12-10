@@ -1,0 +1,99 @@
+{
+  "task_id": "T2",
+  "task_name": "Replace the header bell link with a list toggle",
+  "cycle": 1,
+  "timestamp": "2026-12-10T07:15:00Z",
+  "reviewer_mode": "read-only",
+  "reviewer_config": "batch-parallel",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "Concern 1 (extra bell.escape cycle): accepted, no finding. Escape is required by the OBJECTIVE, so the test is not scope creep. It rejects a capture-phase listener on document. It cannot tell a document listener from one on the dialog node, because the stopPropagation on the tab blocks both; the document registration is confirmed by reading client/src/features/notifications/NotificationBellPopover.tsx:121-128. The ordering against CommentComposer rests on installed react-dom 18.3.1 delegating at the root container (node_modules/react-dom/cjs/react-dom.development.js:9132, :29425) and on client/src/features/comments/CommentComposer.tsx:131-135 calling stopPropagation. The behavioral proof is mention.escape in T4.",
+      "Concern 2 (position not tested): confirmed, Minor, see stage_2. computePopoverPosition is called with width 360, align right and the bell rect (NotificationBellPopover.tsx:37-54). Real-browser rendering is unverified by the implementer and by this audit.",
+      "Concern 3 (weak zero case in badge.cap): confirmed, Minor, see stage_2. The zero branch is also covered by the AppLayout it.each case with loading false and unreadCount 0 (client/src/layout/AppLayout.test.tsx:313).",
+      "Concern 4 (AppLayout badge test opens the dialog with activeWorkspaceId undefined): confirmed, Minor, see stage_2. It is test-double drift only: the real value is typed number | null (client/src/shared/WorkspaceContext.tsx:46), so production cannot reach undefined.",
+      "Concern 5 (aria-haspopup, title, filtered rows, inert row click): no defect. aria-haspopup=\"dialog\" matches the Open menu button in client/src/layout/AppHeader.tsx and title carries over from the removed link. Filtering by the active tab keeps tab and panel consistent and renders no empty title, so the T3 filter.empty RED is not pre-empted. The inert row click matches \"This task does not open detail\".",
+      "Concern 6 (first bell.opens RED ran on Node 26): process note, no code impact, no finding. RED-before-GREEN order cannot be verified from the single squashed commit.",
+      "DELIVERABLE 1, bell opens on Semua without navigating, bell-tab-all, aria-labelledby, focus inside: met (NotificationBellPopover.tsx:56-58, :72-89; test bell.opens).",
+      "DELIVERABLE 2, second activation closes and returns focus: met (NotificationBellPopover.tsx:114-117, :135-138; test bell.closes).",
+      "DELIVERABLE 3 and 4, name, 9+ badge, absent while loading or at zero, aria-expanded, no aria-current: met (NotificationBellPopover.tsx:112, :139-155).",
+      "DELIVERABLE 5, SSE create adds row and count: met through the real provider and hook (NotificationBellPopover.tsx:90-100; test live.create).",
+      "DELIVERABLE 6, no list without a workspace: met (NotificationBellPopover.tsx:137; test no.workspace).",
+      "DELIVERABLE 7, opaque white, rounded-xl (--radius-xl: 24px in client/src/index.css), shadow-lg, internal scroll, primary-600 bell ring: met (NotificationBellPopover.tsx:66-70, :145).",
+      "OBJECTIVE items outside the DELIVERABLE: one document keydown listener with no capture flag, fixed z-50 border border-neutral-200 text-ink, panelId inbox-filter-panel, idPrefix bell, no day headings, export from features/notifications/index.ts, AppHeader imports through the barrel. All met.",
+      "Must-not-have: no detail, Buka kartu or composer; no edit to navItems.ts, InboxPage.tsx, server or chat; no capture listener; no useAnchoredPopover call; no toast or new dependency. The range 5c92e798..eb9e3400 touches only the five files in scope.",
+      "Auditor re-ran at eb9e3400 on Node 22.23.4: full client suite 194 files and 1819 tests passed (includes the seven NotificationBellPopover tests, AppLayout, Sidebar and InboxPage), client typecheck clean, biome check clean on the touched paths, check:feature-modules and check:mutation-routing passed."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "Open-panel state lives in BellDialog, which unmounts on close, so every open starts on Semua without a manual reset.",
+      "The Escape listener is bubble-phase on document, registered only while open and removed on cleanup, with a comment that states why the phase matters.",
+      "Reuses InboxFilterTabs, InboxNotificationItem, inboxFilterMatches, inboxTabId and computePopoverPosition; no new dependency or fetch path.",
+      "Tests drive the real provider, hook, tabs and rows through AppHeader; doubles stay at the api, EventSource and neighbouring-context boundaries.",
+      "AppLayout.test.tsx mocks the NotificationsContext module, so the product import was not bent to suit the old barrel mock.",
+      "NotificationBellPopover.tsx is 160 lines and AppHeader.tsx shrank to 98."
+    ],
+    "issues": [
+      {
+        "severity": "Minor",
+        "description": "bell.opens pins the temporary panel id \"inbox-filter-panel\" in two assertions. T5 step 15 changes the dialog to bell-filter-panel, which will turn this test red, and the T5 files-in-scope list does not name NotificationBellPopover.test.tsx. The T2 test intent only needs aria-controls to point at the panel inside the dialog. Forward to T5: update both assertions. T5's commands run only the integration file, Sidebar and InboxPage, so the controller should add NotificationBellPopover.test.tsx to the T5 scope and run it unfiltered at that gate.",
+        "location": "client/src/features/notifications/NotificationBellPopover.test.tsx:150, :154"
+      },
+      {
+        "severity": "Minor",
+        "description": "live.create asserts that the dialog has no heading. T3 step 21 adds day headings through groupInboxByDay, so this assertion will fail there while T3 requires the T2 tests to stay green. Forward to T3: remove the assertion when day.groups lands. T3's step commands are all filtered with -t and never run live.create, so the controller should run the unfiltered file at the T3 gate.",
+        "location": "client/src/features/notifications/NotificationBellPopover.test.tsx:234"
+      },
+      {
+        "severity": "Minor",
+        "description": "The AppLayout badge test opens the dialog while the useWorkspace double has no activeWorkspaceId. It passes only because undefined !== null. Give the double activeWorkspaceId: 7; keep the product guard as it is.",
+        "location": "client/src/layout/AppLayout.test.tsx:175-178, :293-309"
+      },
+      {
+        "severity": "Minor",
+        "description": "The zero half of badge.cap cannot distinguish loaded-with-zero from still-loading (same name, no badge text) and does not re-assert aria-current. The behavior is correct by inspection and covered by the AppLayout it.each case.",
+        "location": "client/src/features/notifications/NotificationBellPopover.test.tsx:201-212"
+      },
+      {
+        "severity": "Minor",
+        "description": "Placement, the resize listener and maxHeight have no test and were not checked in a real browser (jsdom returns zero rects). Height is measured only on mount and resize; that would matter only for an above placement, which a header bell is unlikely to reach.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:37-54, :66-69"
+      },
+      {
+        "severity": "Minor",
+        "description": "From the classes alone, FloatingChatButton (fixed bottom-6 right-6 z-[9999]) sits above the z-50 panel, so a tall panel on a narrow viewport has its bottom-right corner covered. z-50 is what the packet specifies. Not verified in a browser; worth a check during the phase.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:70; client/src/shared/FloatingChatButton.tsx:24"
+      },
+      {
+        "severity": "Minor",
+        "description": "The dialog container takes programmatic focus (tabIndex -1) and has no outline class, so a keyboard open may show the browser default ring instead of the primary-600 ring. Not verified in a browser.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:56-70"
+      },
+      {
+        "severity": "Minor",
+        "description": "The bell's document handler does not stop propagation, and the card panel closes on a window-level Escape listener. On /board/card/:cardId, if keyboard focus reaches the bell and opens the dialog, one Escape closes the dialog and also navigates to /board. By static reading, not run. Reach is narrow (the panel overlay covers the header for pointer users) and the panel already closed on any Escape before this change. No planned T4 Escape test starts on a card route. Forward to T4: consider event.stopPropagation() in the document handler, which leaves the CommentComposer ordering intact.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:121-128; client/src/features/board/ContextPanelSurface.tsx:71-77"
+      },
+      {
+        "severity": "Minor",
+        "description": "The bell() test helper still accepts the old name \"Inbox\" (/^(Inbox|Notifikasi)/), a leftover from the intermediate cycle.",
+        "location": "client/src/features/notifications/NotificationBellPopover.test.tsx:116"
+      }
+    ],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 1,
+    "max_cycles": 2,
+    "cycles_remaining": 2,
+    "strategies": [],
+    "prior_windows": []
+  },
+  "reviewed_sha": "eb9e34008a770cbc00cdf5eac415a3d4113d74b4"
+}

@@ -22,7 +22,6 @@ import NotificationBellList from "./NotificationBellList";
 import { useNotificationsContext } from "./NotificationsContext";
 import type { AppNotification } from "./notificationTypes";
 
-const PANEL_WIDTH = 360;
 const VIEWPORT_GUTTER = 8;
 const PANEL_ID = "bell-filter-panel";
 const TAB_PREFIX = "bell";
@@ -96,22 +95,31 @@ function BellDialog({
 	};
 
 	useLayoutEffect(() => {
+		const node = dialogRef.current;
+		const anchor = anchorRef.current;
+		if (!node || !anchor) return;
 		const place = () => {
-			const anchor = anchorRef.current;
-			if (!anchor) return;
 			const { top, left } = computePopoverPosition({
 				trigger: anchor.getBoundingClientRect(),
-				popoverWidth: PANEL_WIDTH,
-				popoverHeight: dialogRef.current?.offsetHeight ?? 0,
+				popoverWidth: node.offsetWidth,
+				popoverHeight: node.offsetHeight,
 				align: "right",
 				viewportWidth: window.innerWidth,
 				viewportHeight: window.innerHeight,
 			});
-			setPosition({ top, left });
+			setPosition((current) =>
+				current.top === top && current.left === left ? current : { top, left },
+			);
 		};
 		place();
+		const observer =
+			typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
+		observer?.observe(node);
 		window.addEventListener("resize", place);
-		return () => window.removeEventListener("resize", place);
+		return () => {
+			observer?.disconnect();
+			window.removeEventListener("resize", place);
+		};
 	}, [anchorRef]);
 
 	useLayoutEffect(() => {
@@ -144,11 +152,13 @@ function BellDialog({
 				...position,
 				maxHeight: `calc(100dvh - ${position.top + VIEWPORT_GUTTER}px)`,
 			}}
-			className="fixed z-50 w-[360px] max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-xl border border-neutral-200 bg-white p-3 text-ink shadow-lg"
+			className={`fixed z-50 flex w-fit max-w-[min(360px,calc(100vw-16px))] flex-col overflow-y-auto overscroll-contain rounded-xl border border-neutral-200 bg-white p-3 text-ink shadow-lg ${
+				selected && !loading && !loadError ? "min-w-[320px]" : ""
+			}`}
 		>
 			{/* A refetch or its failure takes over, as on the inbox page. */}
 			{selected && !loading && !loadError ? (
-				<div onClick={closeOnWelcomeLink}>
+				<div className="w-0 min-w-full" onClick={closeOnWelcomeLink}>
 					<InboxDetailPane
 						notification={selected}
 						headingRef={headingRef}
@@ -166,7 +176,7 @@ function BellDialog({
 			) : (
 				<>
 					{!loading && !loadError && unreadCount > 0 && (
-						<div className="mb-2 flex justify-end">
+						<div className="mb-2 flex w-0 min-w-full justify-end">
 							<button
 								type="button"
 								onClick={() => void markAllAsRead()}
@@ -187,6 +197,7 @@ function BellDialog({
 						}
 						panelId={PANEL_ID}
 						idPrefix={TAB_PREFIX}
+						singleLine
 					/>
 					<div
 						ref={listRef}
@@ -194,7 +205,7 @@ function BellDialog({
 						role="tabpanel"
 						tabIndex={-1}
 						aria-labelledby={inboxTabId(filter, TAB_PREFIX)}
-						className="mt-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="mt-3 w-0 min-w-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						<NotificationBellList
 							filter={filter}

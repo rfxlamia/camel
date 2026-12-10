@@ -49,6 +49,7 @@ export default function InboxFilterTab({
 	id,
 	controls,
 	buttonRef,
+	singleLine,
 }: {
 	active: boolean;
 	onClick: () => void;
@@ -57,6 +58,8 @@ export default function InboxFilterTab({
 	id?: string;
 	controls?: string;
 	buttonRef?: (node: HTMLButtonElement | null) => void;
+	/** Bell track: no viewport padding, and the label stays on one line. */
+	singleLine?: boolean;
 }) {
 	return (
 		<button
@@ -68,7 +71,11 @@ export default function InboxFilterTab({
 			aria-controls={controls}
 			tabIndex={active ? 0 : -1}
 			onClick={onClick}
-			className={`inline-flex min-h-11 min-w-11 items-center gap-1 rounded-full px-2 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:gap-1.5 sm:px-3 ${
+			className={`inline-flex min-h-11 min-w-11 items-center rounded-full py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+				singleLine
+					? "gap-1 whitespace-nowrap px-1.5"
+					: "gap-1 px-2 sm:gap-1.5 sm:px-3"
+			} ${
 				active
 					? "bg-white font-medium text-neutral-900 shadow-sm"
 					: "text-neutral-600 hover:text-neutral-900"
@@ -98,6 +105,7 @@ export function InboxFilterTabs({
 	mentionCount,
 	panelId,
 	idPrefix,
+	singleLine,
 }: {
 	filter: InboxFilter;
 	onChange: (next: InboxFilter) => void;
@@ -106,6 +114,8 @@ export function InboxFilterTabs({
 	mentionCount: number;
 	panelId: string;
 	idPrefix?: string;
+	/** One row that hugs the tabs. The inbox page keeps the wrapping track. */
+	singleLine?: boolean;
 }) {
 	const tabs = useRef<Partial<Record<InboxFilter, HTMLButtonElement | null>>>(
 		{},
@@ -133,6 +143,7 @@ export function InboxFilterTabs({
 			onClick={() => onChange(value)}
 			label={label}
 			count={count}
+			singleLine={singleLine}
 			buttonRef={(node) => {
 				tabs.current[value] = node;
 			}}
@@ -141,7 +152,9 @@ export function InboxFilterTabs({
 
 	return (
 		<div
-			className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-100 p-0.5"
+			className={`inline-flex max-w-full ${
+				singleLine ? "flex-nowrap" : "flex-wrap"
+			} items-center gap-0.5 rounded-lg border border-neutral-200 bg-neutral-100 p-0.5`}
 			role="tablist"
 			aria-label="Filter notifikasi"
 			onKeyDown={onKeyDown}

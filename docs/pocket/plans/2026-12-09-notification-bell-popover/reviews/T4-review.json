@@ -1,0 +1,98 @@
+{
+  "task_id": "T4",
+  "task_name": "Open notification detail inside the popover",
+  "cycle": 1,
+  "timestamp": "2026-12-10T08:26:30Z",
+  "reviewer_mode": "read-only",
+  "reviewer_config": "batch-parallel",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "Range 37fb0f32..9cc2487a confirmed at HEAD 9cc2487ae7f4c695ee6ee7692125378a52d1fcc4: NotificationBellList.tsx, NotificationBellPopover.test.tsx and NotificationBellPopover.tsx only, 517 insertions and 32 deletions. InboxPage.tsx, InboxDetailPane.tsx, App.tsx and AppLayout.test.tsx are not in the diff. Working tree extras are log.json and reviews/ only. Line counts verified: popover 234, list 146.",
+      "DELIVERABLE row to detail: met. The real InboxDetailPane is mounted with showBack (NotificationBellPopover.tsx:125-141); mark-read is skipped when sourceDeleted or readAt is set (:51-56), the same guard as InboxPage. Tests unread.detail, deleted.source, read.skip, mention.thread.",
+      "The test file mocks only WorkspaceContext, PresenceContext, focus, board and starred. InboxDetailPane, CommentsSection and CommentComposer are real. The useBoard double is safe in production: BoardProvider wraps the authenticated app (client/src/App.tsx), so the pane has its context under AppHeader.",
+      "DELIVERABLE Buka kartu and welcome Buka board: met. onClose then navigate('/board/card/<id>') (:134-137). The welcome close is a click handler limited to a welcome selection and a[href=\"/board\"] (:68-71), so it works when already at /board and leaves attachment links alone. No pathname effect, no close on every anchor.",
+      "DELIVERABLE Kembali: met. The filter lives beside the selection and survives; focus goes to the [data-id] row or the tabpanel (:96-110). Selection is notifications.find on the whole snapshot (:49), so mark-read on Belum dibaca keeps the detail and a missing id returns the list, not the empty-inbox title.",
+      "DELIVERABLE failed mark-read: met. The detail renders only when not loading and not loadError (:125), so the existing retry() shows InboxSkeleton and then the existing alert. markread.fails holds the retry call pending for the skeleton assertion and rejects it afterwards. No toast was added.",
+      "DELIVERABLE Escape: met. One document keydown listener, bubble phase, no capture flag, none on the dialog node (:190-202). The mention-list order rests on react-dom 18.3.1 (installed) delegating at the root container (node_modules/react-dom/cjs/react-dom.development.js:9132, :29425) and on CommentComposer stopping propagation only while the list is open; mention.escape proves it behaviorally.",
+      "DELIVERABLE reset on every close: met because filter and selection live in BellDialog, which unmounts. As the packet says, the state stays there.",
+      "Packet negatives: panelId is still inbox-filter-panel, no document mousedown listener, no Task 5 work, no useAnchoredPopover call, no server or chat edit. Installed react-router is 7.18.2.",
+      "Carried note, Coba lagi focus: done as allowed. Recorded only when the button held focus, restored after loading and loadError clear and only if focus is on body, heading first and tabpanel otherwise (:58-64). load.failure asserts the tabpanel branch. Muat lagi was left alone.",
+      "Carried note, stopPropagation: done as allowed, inside the same document bubble handler (:197). No capture flag and no second listener. It keeps one Escape from also closing the window-level card panel (by reading; see stage_2). This addresses T2's forwarded Minor.",
+      "Implementer concern 1 (column-less or agent-board cards land on /board): Minor, see stage_2. The spec mandates /board/card/<cardId> and board routing is out of scope, so no escalation. Comment, mention and reply require column_id not null (server/src/modules/board/require-board-card.ts), and due reminders inner-join columns. No current producer of a column-less card_assigned was found in the emit sites read, but that is not exhaustively verified; agent-board cards were not checked.",
+      "Implementer concern 2 (focus on the bell after leaving): confirmed, Minor, see stage_2. The spec limits focus rules to dismissal, and T3 accepted the same close() for the empty-state action.",
+      "Implementer concern 3 (heading focus and scrollTop reset): not scope creep. The activated row unmounts, so focus has to move into the detail, and the page does the same on mobile. The untested scrollTop reset is in the test-gap Minor.",
+      "Implementer concern 4 (load.failure and harness changes): no finding. load.failure only gained a focus() call and one assertion; no T3 assertion was removed. The harness changes are local to this test file and the ToastProvider probe is what markread.fails requires.",
+      "Implementer concern 5 (focus on body after the automatic retry): confirmed, Minor, see stage_2.",
+      "Implementer concern 6 (vanished detail can reappear): confirmed by reading, Minor, see stage_2.",
+      "welcome.board first run ReferenceError was a missing fixture, not a RED; the reported RED after it matches the packet's expected RED. markread.fails first-run failure and the move behind !loading && !loadError is step 11's contingency. reopen.resets passing first is the case step 36 allows. Every listed pass-first token is a declared non-RED cycle (attachment.stay per step 43). RED-before-GREEN order cannot be verified from the single commit.",
+      "Auditor re-ran at 9cc2487a on Node 22.23.4: full client suite 194 files and 1843 tests passed (T3's 1827 plus 16, AppLayout and InboxPage included), client typecheck clean, biome check clean on client/src/features/notifications, check:feature-modules and check:mutation-routing passed. No real-browser check was made by the implementer or this audit."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "QUALITY BAR met: InboxPage tests pass inside the full suite with InboxPage.tsx untouched, and showBack is the only reason Kembali lacks md:hidden. No must-not-have or red flag is present.",
+      "Reuses InboxDetailPane and the existing retry(); no second comment renderer, fetch path or toast.",
+      "Selection is stored as an id and derived from the snapshot, so no stale notification object can be rendered.",
+      "The welcome close is narrowly scoped and independent of the route, with tests for both starting paths and for an attachment link.",
+      "Focus is handled on open, back, filtered-out row and keyboard retry, and the new tabpanel focus target uses the primary-600 ring.",
+      "Tests drive the real provider, hook, detail pane, comments and composer through AppHeader and read the pathname from useLocation."
+    ],
+    "issues": [
+      {
+        "severity": "Minor",
+        "description": "Focus falls to body when the open detail is replaced without a user action on Coba lagi: after a rejected mark-read whose automatic retry succeeds (the detail unmounts for the skeleton and remounts without refocus, since the layout effect depends only on selectedId), and when the selected id leaves the snapshot. InboxPage re-homes this focus (client/src/pages/InboxPage.tsx, the effect after handleBack). Escape still works because the listener is on document. No spec scenario covers it. By static reading.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:58-64, :96-110"
+      },
+      {
+        "severity": "Minor",
+        "description": "selectedId is kept after its notification leaves the snapshot. If a later Muat lagi brings it back (for example a second-page row after a retry refetched only page one), the detail reopens without a click. This follows the packet's find lookup and matches InboxPage. If changed later, clear the id once a settled snapshot no longer contains it. By static reading.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:49"
+      },
+      {
+        "severity": "Minor",
+        "description": "Buka kartu and welcome Buka board use close(), which focuses the header bell. After Buka kartu, keyboard focus sits on a control behind the card panel's overlay, and the next Enter would reopen the popover. ContextPanelSurface does not take focus itself. Not verified in a browser.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:134-137, :185-188"
+      },
+      {
+        "severity": "Minor",
+        "description": "The card panel only finds cards in the board's columns and redirects to /board otherwise. A notification whose card is not there would land on /board with no panel. The route is spec-mandated and board routing is out of scope; carry to closing as a known limit rather than a change here.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:136; client/src/features/board/ContextPanelSurface.tsx:45-68"
+      },
+      {
+        "severity": "Minor",
+        "description": "Three added behaviors have no test: stopPropagation shielding the window-level card panel Escape (no test mounts a window listener or starts on a card route), the retry focus branch that targets the detail heading, and the dialog scrollTop reset. Removing any of them would leave the suite green.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:63, :100, :197"
+      },
+      {
+        "severity": "Minor",
+        "description": "BellDialog is now about 145 lines and carries placement, selection, three focus paths and rendering, and it repeats InboxPage's mark-read guard, back-focus and retry-focus logic. The file is 234 lines and cohesive, so this is non-blocking; a selection and focus hook (the packet's bellDetailState.ts) is the extraction point if Task 5 grows it.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:30-175"
+      },
+      {
+        "severity": "Minor",
+        "description": "InboxDetailPane's md: padding is keyed to the viewport, so inside the 360px panel on a desktop it adds p-6 (or md:px-4 for simple notices) on top of the dialog's p-3. The pane is outside this task's files. Visual result not verified in a browser; worth a check during the phase.",
+        "location": "client/src/features/notifications/InboxDetailPane.tsx:57-58"
+      },
+      {
+        "severity": "Minor",
+        "description": "A modifier-click on welcome Buka board opens a new tab and still closes the popover in the current one. The spec does not cover it.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:68-71"
+      }
+    ],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 1,
+    "max_cycles": 2,
+    "cycles_remaining": 2,
+    "strategies": [],
+    "prior_windows": []
+  },
+  "reviewed_sha": "9cc2487ae7f4c695ee6ee7692125378a52d1fcc4"
+}

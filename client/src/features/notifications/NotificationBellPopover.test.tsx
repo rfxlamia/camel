@@ -173,6 +173,9 @@ describe("NotificationBellPopover", () => {
 		expect(within(panel).getByRole("tabpanel").id).toBe("bell-filter-panel");
 		expect(panel.contains(document.activeElement)).toBe(true);
 		expect(bell().getAttribute("aria-expanded")).toBe("true");
+		expect(within(panel).getByRole("tablist").className).toContain(
+			"flex-nowrap",
+		);
 	});
 
 	it("bell.closes the dialog and returns focus to the bell", async () => {
@@ -281,7 +284,8 @@ describe("NotificationBellPopover", () => {
 			"rounded-xl",
 			"shadow-lg",
 			"overflow-y-auto",
-			"w-[360px]",
+			"w-fit",
+			"max-w-[min(360px,calc(100vw-16px))]",
 		]) {
 			expect(classes).toContain(name);
 		}

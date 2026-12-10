@@ -1,0 +1,81 @@
+{
+  "task_id": "T3",
+  "task_name": "Show inbox list states in the popover",
+  "cycle": 1,
+  "timestamp": "2026-12-10T07:46:24Z",
+  "reviewer_mode": "read-only",
+  "reviewer_config": "batch-parallel",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "Range eb9e3400..37fb0f32 confirmed at HEAD 37fb0f32: NotificationBellList.tsx new (139 lines), NotificationBellPopover.test.tsx +168 (one line of it a deletion), NotificationBellPopover.tsx 20 lines changed. No tracked file is modified in the working tree.",
+      "DELIVERABLE load error and retry: met. Alert copy and Coba lagi at NotificationBellList.tsx:36-54, calling the provider retry() with no local fetch; test load.failure drives the real provider and sees the row and no alert.",
+      "DELIVERABLE first-load skeleton: met (NotificationBellList.tsx:56; test first.skeleton).",
+      "DELIVERABLE empty inbox: met. Title 'Inbox kamu kosong', same description as InboxPage, Buka board closes from the click handler and then navigates to /board (NotificationBellList.tsx:58-80; tests empty.board and empty.stay). Neither component reads useLocation or pathname; installed react-router is 7.18.2.",
+      "DELIVERABLE unread filter empty: met. INBOX_EMPTY_COPY[filter] resolves to INBOX_EMPTY_COPY.unread (NotificationBellList.tsx:86-94; test filter.empty). INBOX_EMPTY_COPY.all is unreachable: an empty inbox returns earlier, and inboxFilterMatches('all') is always true.",
+      "DELIVERABLE load more: met through the real hook, with no spy on loadMore. load.more.next asserts getNotifications(3, { cursor: 10, limit: 50 }) and the second-page row (NotificationBellList.tsx:121-135).",
+      "DELIVERABLE older-page failure: met. Alert 'Notifikasi lama gagal dimuat. Coba lagi.' and button label Coba lagi (NotificationBellList.tsx:116-134; test load.more.error).",
+      "DELIVERABLE day headings: met through the real groupInboxByDay (NotificationBellList.tsx:96-112; test day.groups).",
+      "Packet negatives: panelId stays inbox-filter-panel; the added lines contain no InboxDetailPane, Kembali, Buka kartu, CommentComposer or toast; useNotifications.ts, index.ts, InboxPage.tsx, navItems.ts, AppLayout.test.tsx, server and chat are untouched. Only the popover imports NotificationBellList, so no barrel export is needed. Mark all belongs to T5.",
+      "Only the negative heading assertion was removed from live.create; every other T2 assertion is unchanged. This resolves T2's forwarded Minor about that assertion. The other T2 Minors named in the dispatch were not touched or made worse.",
+      "Implementer concern 1 (focus drops after retry): confirmed by reading, graded Minor, see stage_2. No DELIVERABLE, QUALITY BAR item or spec scenario covers focus after retry.",
+      "Implementer concern 2 (tabs show 0 or stale counts): confirmed, Minor, see stage_2.",
+      "load.failure RED rerun against the parent popover: process note, no finding. The file is restored (no tracked change). RED-before-GREEN order cannot be verified from the single commit.",
+      "Extra load.more.error retry assertions without their own RED: no finding. They are meaningful: the second-page row can only appear if Coba lagi issued a new request.",
+      "Tabs and tabpanel rendered in every state: no spec violation. It keeps aria-controls pointing at a mounted panel, and bell.opens only waits for getNotifications to be called, not resolved, before looking for the Semua tab, so hiding tabs while loading would break that T2 test.",
+      "Empty-state Buka board returns focus to the bell through the popover's close(): no finding. AppHeader keeps the bell at a stable position in the tree across routes. The spec limits 'no focus return' to outside presses taken by another control.",
+      "Placement with a taller list: no new defect. For a header bell the space above is far smaller than below, so computePopoverPosition (client/src/shared/popoverPlacement.ts) stays 'below' whatever height it measures; maxHeight and overflow-y-auto absorb the list. Not verified in a real browser.",
+      "Auditor re-ran at 37fb0f32 on Node 22.23.4: full client suite 194 files and 1827 tests passed (T2's 1819 plus the 8 new ones, AppLayout included), client typecheck clean, biome check clean on client/src/features/notifications, check:feature-modules and check:mutation-routing passed."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "QUALITY BAR met: Coba lagi calls the provider retry(); component files are 139 and 150 lines; no toast, hook, chat or server change; neither red flag is present.",
+      "The list body is one cohesive component with flat early returns (error, loading, empty, list) and takes only filter and onClose; data comes from the shared context.",
+      "Closing is explicit in the click handler, so it works when the router is already at /board.",
+      "Tests drive the real provider, hook, tabs, rows, skeleton and day grouping through AppHeader; doubles stay at the api boundary.",
+      "The error retry button keeps focus while the retry is pending (aria-disabled, not disabled), matching the inbox page."
+    ],
+    "issues": [
+      {
+        "severity": "Minor",
+        "description": "After a successful keyboard Coba lagi the focused button unmounts with the error block and focus falls to body. InboxPage re-homes it with retryFocus (client/src/pages/InboxPage.tsx:50-57, :151-155); the popover has no equivalent. Escape still closes the dialog and returns focus to the bell because the listener is on document. Forward to T4, which adds a list focus target: record whether the button had focus and focus the list or dialog once loading and loadError clear. By static reading, no test covers it. Muat lagi disappearing after the last page also drops focus, but InboxPage behaves the same way when nothing is selected, so that is not a new gap.",
+        "location": "client/src/features/notifications/NotificationBellList.tsx:36-54"
+      },
+      {
+        "severity": "Minor",
+        "description": "The error block, empty state, filter-empty block, day-grouped list and load-more alert and button repeat InboxPage.tsx:144-266 almost verbatim, so the copy strings and button states now live in two places and can drift. Non-blocking: the packet asks for the page's states to be copied, InboxPage.tsx is outside this task's files, and the spec expects that page to become chat. If the page stays longer, extract the shared states into the notifications feature.",
+        "location": "client/src/features/notifications/NotificationBellList.tsx:36-137; client/src/pages/InboxPage.tsx:144-266"
+      },
+      {
+        "severity": "Minor",
+        "description": "The tablist renders during first load, first-load error and empty inbox, showing counts of 0 (a retry after an earlier snapshot would show that snapshot's counts). InboxPage hides the tabs in these states. It is cosmetic; switching tabs there changes nothing in the panel.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:73-83"
+      },
+      {
+        "severity": "Minor",
+        "description": "The packet allows NotificationBellList.tsx only if the popover would otherwise exceed 300 lines. The two files total 289 lines including duplicated imports and component headers, so an inlined popover would likely have stayed under 300 (estimate, not measured). The split is cohesive, behavior is unaffected and T4's scope already names the file, so no change is requested.",
+        "location": "client/src/features/notifications/NotificationBellList.tsx"
+      },
+      {
+        "severity": "Minor",
+        "description": "day.groups is named 'puts rows under their day headings' but only asserts that both headings exist, so rows placed under the wrong heading would still pass. The packet's test intent asks for heading presence only.",
+        "location": "client/src/features/notifications/NotificationBellPopover.test.tsx:404-425"
+      }
+    ],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 1,
+    "max_cycles": 2,
+    "cycles_remaining": 2,
+    "strategies": [],
+    "prior_windows": []
+  },
+  "reviewed_sha": "37fb0f32f8cba04e817eb746b7957ad92d09d357"
+}

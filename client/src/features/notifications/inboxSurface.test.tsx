@@ -79,6 +79,50 @@ describe("inbox surface", () => {
 		expect(inboxTabId("all", "bell")).toBe("bell-tab-all");
 	});
 
+	it("tabs.default keeps the wrapping inbox track", () => {
+		render(
+			<InboxFilterTabs
+				filter="all"
+				onChange={vi.fn()}
+				allCount={0}
+				unreadCount={0}
+				mentionCount={0}
+				panelId="panel"
+			/>,
+		);
+
+		const tablist = screen.getByRole("tablist");
+		expect(tablist.classList.contains("flex-wrap")).toBe(true);
+		expect(tablist.classList.contains("flex-nowrap")).toBe(false);
+		expect(screen.getByRole("tab", { name: /Semua/ }).className).toContain(
+			"sm:px-3",
+		);
+	});
+
+	it("tabs.singleLine stays on one row without viewport padding", () => {
+		render(
+			<InboxFilterTabs
+				filter="unread"
+				onChange={vi.fn()}
+				allCount={0}
+				unreadCount={0}
+				mentionCount={0}
+				panelId="panel"
+				singleLine
+			/>,
+		);
+
+		const tablist = screen.getByRole("tablist");
+		expect(tablist.classList.contains("w-full")).toBe(false);
+		expect(tablist.classList.contains("max-w-full")).toBe(true);
+		expect(tablist.classList.contains("flex-nowrap")).toBe(true);
+		expect(tablist.classList.contains("flex-wrap")).toBe(false);
+		for (const tab of screen.getAllByRole("tab")) {
+			expect(tab.className).toContain("whitespace-nowrap");
+			expect(tab.className).not.toContain("sm:px-3");
+		}
+	});
+
 	it("show.back: Kembali stays visible only when showBack is set", () => {
 		const pane = (showBack?: boolean) => (
 			<InboxDetailPane

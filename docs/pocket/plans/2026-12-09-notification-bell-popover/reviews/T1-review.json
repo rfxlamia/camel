@@ -1,0 +1,59 @@
+{
+  "task_id": "T1",
+  "task_name": "Prepare shared inbox pieces for a second surface",
+  "cycle": 2,
+  "timestamp": "2026-12-10T06:47:00Z",
+  "reviewer_mode": "read-only",
+  "reviewer_config": "batch-parallel",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "Previous Important (12px unread secondary text at 4.33:1 on hover:bg-primary-200): resolved. Unread non-deleted rows render the relative time (client/src/features/notifications/InboxNotificationItem.tsx:152-154) and the body preview (:178-180) with text-neutral-700. Read and deleted rows keep text-neutral-600. bg-primary-100 and hover:bg-primary-200 are unchanged (:105).",
+      "The brief requires unlisted text pairs to be computed. Computed from the tokens in client/src/index.css: neutral-700 is 6.53:1 on primary-100 and 5.60:1 on primary-200 (neutral-600 was 5.05:1 and 4.33:1). Deleted rows stay on the hover:bg-neutral-100 branch with neutral-600, a validated 5.06:1 pair. The unread rail and dot (primary-600 on primary-200, 4.06:1) are non-text and clear the 3:1 floor.",
+      "opaque.row now gives the fixture a body and asserts text-neutral-700 and the absence of text-neutral-600 on both the time and the body (client/src/features/notifications/inboxSurface.test.tsx:49-54).",
+      "Implementer note (card_assigned and mentioned chips are bg-primary-100 on a bg-primary-100 unread row): still present, classified Minor, see stage_2. Label and icon stay legible (primary-700 on primary-100 is a validated 6.94:1 pair); only the pill edge is lost.",
+      "DELIVERABLE 1, opaque unread fill and hover: met (client/src/features/notifications/InboxNotificationItem.tsx:105).",
+      "DELIVERABLE 2, idPrefix with unchanged default ids: met (client/src/features/notifications/InboxFilterTabs.tsx:39-40, :130).",
+      "DELIVERABLE 3 and 4, showBack removes md:hidden and omission keeps it: met (client/src/features/notifications/InboxDetailPane.tsx:64).",
+      "Must-not-have: no popover component, no InboxPage.tsx edit, no new dependency, no toast or API change. The range ed84a489..5c92e798 touches only the four files in scope.",
+      "Auditor re-ran at 5c92e798: 44 tests passed across src/features/notifications and src/pages/InboxPage.test.tsx, server and client typecheck clean, check-feature-modules passed, biome check on the feature folder clean."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "Small, additive API changes: both new props are optional and the default tab id is byte-identical to before, so the page is untouched.",
+      "inboxTabId takes the prefix as a default parameter, so the tab component and a later panel aria-labelledby share one source for the id.",
+      "Tests exercise the real components, cover both the set and omitted cases for idPrefix and showBack, and mock only useBoard.",
+      "Row fill and hover match the spec tokens exactly and remove the alpha wash behind text.",
+      "The contrast fix is scoped to the two affected text nodes on unread non-deleted rows and is pinned by an assertion, with the spec-mandated fills left as they were."
+    ],
+    "issues": [
+      {
+        "severity": "Minor",
+        "description": "card_assigned and mentioned chips use bg-primary-100, the same fill as an unread row, so the pill shape (and the matching icon chip or avatar fallback tint) disappears until hover. Text and icon remain legible at a validated 6.94:1, and selected rows already looked like this. Non-blocking.",
+        "location": "client/src/features/notifications/InboxNotificationItem.tsx:23-27, :58-62, :171"
+      },
+      {
+        "severity": "Minor",
+        "description": "Selected and unread rows now share the identical bg-primary-100 fill. On the desktop /inbox two-pane view the selected row (normally read after the click) differs from unread rows only by lacking the rail, dot and bold title, and a hovered unread row (primary-200) looks stronger than the selected one. This follows from the spec's required unread token; the spec accepts the /inbox change but does not discuss selection. Non-blocking; worth a product look.",
+        "location": "client/src/features/notifications/InboxNotificationItem.tsx:101-107"
+      }
+    ],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 2,
+    "max_cycles": 2,
+    "cycles_remaining": 1,
+    "strategies": [
+      "Unread non-deleted time and body use text-neutral-700; opaque.row asserts that class; fill tokens stay bg-primary-100 and hover:bg-primary-200."
+    ],
+    "prior_windows": []
+  },
+  "reviewed_sha": "5c92e7988f73c02babf088d068f3417e9bccbe26"
+}

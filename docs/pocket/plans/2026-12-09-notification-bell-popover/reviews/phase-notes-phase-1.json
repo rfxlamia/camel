@@ -1,0 +1,114 @@
+{
+  "contract": 1,
+  "phase_key": "phase-1",
+  "phase_file": "execution-plan/index.md",
+  "recorded_at": "2026-12-10T09:03:04Z",
+  "phase_verdict": "PHASE_PASS_CLEAN",
+  "tasks": [
+    {
+      "task_id": "T1",
+      "name": "Prepare shared inbox pieces for a second surface",
+      "done_sha": "5c92e7988f73c02babf088d068f3417e9bccbe26",
+      "verdict": "REVIEW_PASS"
+    },
+    {
+      "task_id": "T2",
+      "name": "Replace the header bell link with a list toggle",
+      "done_sha": "eb9e34008a770cbc00cdf5eac415a3d4113d74b4",
+      "verdict": "REVIEW_PASS"
+    },
+    {
+      "task_id": "T3",
+      "name": "Show inbox list states in the popover",
+      "done_sha": "37fb0f32f8cba04e817eb746b7957ad92d09d357",
+      "verdict": "REVIEW_PASS"
+    },
+    {
+      "task_id": "T4",
+      "name": "Open notification detail inside the popover",
+      "done_sha": "9cc2487ae7f4c695ee6ee7692125378a52d1fcc4",
+      "verdict": "REVIEW_PASS"
+    },
+    {
+      "task_id": "T5",
+      "name": "Prove dismiss and the shared inbox snapshot",
+      "done_sha": "bc52fe83c02a7c61f685dde2a60724b3c3e72f54",
+      "verdict": "REVIEW_PASS"
+    }
+  ],
+  "verification": [
+    {
+      "check": "Phase-level pass record",
+      "result": "PASS",
+      "evidence": "reviews/phase-pass-phase-1.json status PHASE_PASS_CLEAN, findings empty, reviewer_mode read-only, timestamp 2026-12-10T09:02:23Z"
+    },
+    {
+      "check": "Per-task verdict freshness",
+      "result": "PASS",
+      "evidence": "reviews/T1-review.json through T5-review.json are REVIEW_PASS and each reviewed_sha equals the task done_sha in log.json"
+    },
+    {
+      "check": "Phase-pass reviewer suite at bc52fe83 on Node 22.23.4",
+      "result": "PASS",
+      "evidence": "Reviewer report: client suite 195 files / 1854 tests passed; client typecheck, check:feature-modules, and check:mutation-routing passed. The WorkspaceContext.test.tsx provider trace was reported as pre-existing and outside this phase."
+    },
+    {
+      "check": "T5 correction gate at bc52fe83 on Node 22.23.4",
+      "result": "PASS",
+      "evidence": "Controller run after the layout move: check:feature-modules exit 0; src/layout/NotificationBellPopover.integration.test.tsx 11 passed and each of the eleven tokens 1 passed; Sidebar.test.tsx 14 passed; InboxPage.test.tsx 30 passed; NotificationBellPopover.test.tsx 31 passed; client typecheck and npm run lint exit 0"
+    }
+  ],
+  "obstacles": [
+    {
+      "summary": "T1 unread-row hover text was below the 4.5:1 contrast floor.",
+      "resolution": "Unread non-deleted time and body use text-neutral-700. Commit 5c92e7988f73c02babf088d068f3417e9bccbe26. Re-audit REVIEW_PASS.",
+      "evidence": ["reviews/T1-review.json", "5c92e7988f73c02babf088d068f3417e9bccbe26"]
+    },
+    {
+      "summary": "The T5 integration test imported pages/InboxPage from inside the notifications feature, so check:feature-modules failed FM-RULE-4.",
+      "resolution": "git mv to client/src/layout/NotificationBellPopover.integration.test.tsx and import notifications and board through their barrels. Commit bc52fe83c02a7c61f685dde2a60724b3c3e72f54. Re-audit REVIEW_PASS.",
+      "evidence": ["reviews/T5-review.json", "bc52fe83c02a7c61f685dde2a60724b3c3e72f54"]
+    },
+    {
+      "summary": "The controller shell's default Node 26 left localStorage undefined, so AppLayout tests failed before any product assertion.",
+      "resolution": "Every mechanical gate was rerun with Node v22.23.4 from ~/.nvm/versions/node/v22.23.4/bin.",
+      "evidence": ["controller session report for the T2 AppLayout gate"]
+    }
+  ],
+  "decisions": [
+    {
+      "kind": "user",
+      "decision": "A row opens notification detail inside the popover. Kembali returns to the list. Buka kartu still goes to the board.",
+      "rationale": "The user chose option 1 during pocket-grinding.",
+      "source": "docs/pocket/spec/2026-12-09-notification-bell-popover/bell-popover.md"
+    },
+    {
+      "kind": "user",
+      "decision": "One more independent spec-review window was authorized for the corrected Task 4 cycles.",
+      "rationale": "The user replied ok boleh.",
+      "source": "session instruction before structuring"
+    },
+    {
+      "kind": "implementation",
+      "decision": "Four advisory notes from the approved confirmation review were not edited into the plan.",
+      "rationale": "The confirmation review said they do not block, and applying them would change the approved plan after the confirmation cap.",
+      "source": "execution-plan header and the confirmation re-check"
+    },
+    {
+      "kind": "implementation",
+      "decision": "The shared integration harness lives in client/src/layout and reaches notifications and board only through their barrels.",
+      "rationale": "The feature-module guard rejects a feature file that imports pages/InboxPage. The T5 fix instructions named this move.",
+      "source": "reviews/T5-review.json fix_instructions and commit bc52fe83c02a7c61f685dde2a60724b3c3e72f54"
+    }
+  ],
+  "recommendations": [
+    {
+      "suggestion": "After keyboard Tandai semua sudah dibaca, move focus somewhere inside the dialog. On /inbox with a selected notification, the current drop can land on the page detail heading behind the dialog. Escape still closes the dialog.",
+      "evidence": "reviews/T5-review.json Minor; phase-pass reviewer session note, explicitly excluded from phase-pass-phase-1.json"
+    },
+    {
+      "suggestion": "Check placement, outside click-through, and Kembali at 1280px in a real browser before release. The phase pass proved Kembali through its class and the outside press through defaultPrevented.",
+      "evidence": "phase-pass reviewer evidence limit at reviews/phase-pass-phase-1.json and the T5 [test-risk] marker"
+    }
+  ]
+}

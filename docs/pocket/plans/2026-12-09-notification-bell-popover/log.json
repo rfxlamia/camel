@@ -1,0 +1,55 @@
+{
+  "header": {
+    "plan_dir": "docs/pocket/plans/2026-12-09-notification-bell-popover",
+    "plan_type": "flat",
+    "status": "DONE",
+    "date_started": "2026-12-10",
+    "date_completed": "2026-12-10",
+    "baseline_sha": "ed84a4895a16710175fa47957e7ff112eab8990c",
+    "pipeline": 5
+  },
+  "phases": [
+    {
+      "order": 1,
+      "file": "execution-plan/index.md",
+      "status": "DONE",
+      "tasks": [
+        {
+          "id": "T1",
+          "name": "Prepare shared inbox pieces for a second surface",
+          "file": "execution-plan/tasks/T1-prepare-shared-inbox-pieces-for-a-second-surface.md",
+          "status": "DONE",
+          "done_sha": "5c92e7988f73c02babf088d068f3417e9bccbe26"
+        },
+        {
+          "id": "T2",
+          "name": "Replace the header bell link with a list toggle",
+          "file": "execution-plan/tasks/T2-replace-the-header-bell-link-with-a-list-toggle.md",
+          "status": "DONE",
+          "done_sha": "eb9e34008a770cbc00cdf5eac415a3d4113d74b4"
+        },
+        {
+          "id": "T3",
+          "name": "Show inbox list states in the popover",
+          "file": "execution-plan/tasks/T3-show-inbox-list-states-in-the-popover.md",
+          "status": "DONE",
+          "done_sha": "37fb0f32f8cba04e817eb746b7957ad92d09d357"
+        },
+        {
+          "id": "T4",
+          "name": "Open notification detail inside the popover",
+          "file": "execution-plan/tasks/T4-open-notification-detail-inside-the-popover.md",
+          "status": "DONE",
+          "done_sha": "9cc2487ae7f4c695ee6ee7692125378a52d1fcc4"
+        },
+        {
+          "id": "T5",
+          "name": "Prove dismiss and the shared inbox snapshot",
+          "file": "execution-plan/tasks/T5-prove-dismiss-and-the-shared-inbox-snapshot.md",
+          "status": "DONE",
+          "done_sha": "bc52fe83c02a7c61f685dde2a60724b3c3e72f54"
+        }
+      ]
+    }
+  ]
+}

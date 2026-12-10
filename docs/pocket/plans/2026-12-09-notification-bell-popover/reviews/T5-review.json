@@ -1,0 +1,64 @@
+{
+  "task_id": "T5",
+  "task_name": "Prove dismiss and the shared inbox snapshot",
+  "cycle": 2,
+  "timestamp": "2026-12-10T08:51:32Z",
+  "reviewer_mode": "read-only",
+  "reviewer_config": "batch-parallel",
+  "stage_1": {
+    "status": "PASS",
+    "issues": [],
+    "concerns_addressed": [
+      "Range 9cc2487a..bc52fe83 judged at HEAD bc52fe83c02a7c61f685dde2a60724b3c3e72f54: NotificationBellPopover.tsx (281 lines), NotificationBellPopover.test.tsx and client/src/layout/NotificationBellPopover.integration.test.tsx (new, 400 lines); 454 insertions, 7 deletions. layout/sidebar, pages and scripts are not in the diff. log.json and reviews/ are untracked only.",
+      "Correction commit bc52fe83 (parent 3be7c29f) is a single rename with one hunk, limited to import specifiers, the two vi.mock paths and typeof import. No assertion or test body changed. Product code and the unit test are unchanged since the previous audit.",
+      "Previous Important (FM-RULE-4) resolved: this audit re-ran npm run check:feature-modules on Node 22.23.4 at bc52fe83, exit 0. No reference to the old test path remains outside docs/.",
+      "Outside dismiss: met. One bubble-phase document mousedown listener, no preventDefault or stopPropagation, using composedPath() against the dialog and the bell (NotificationBellPopover.tsx:77-89). dismiss does not move focus (:227); Escape and a second bell press use close, which focuses the bell (:223-226, :255).",
+      "Workspace change: met. The previous id is held in state and the dialog closes during render on any change, including to null (:219, :229-233). The bell stays a no-op at null (:256). Filter and selection live in BellDialog, so every close clears them.",
+      "Mark all: met. The button shows only when not loading, not loadError and unreadCount > 0, and calls the shared markAllAsRead (:168-179). No second fetch client and no toast.",
+      "Tab ids: met. PANEL_ID is bell-filter-panel and idPrefix stays bell (:27-28). The integration test asserts the page keeps inbox-filter-panel. The unit test edit is two lines, both the panel id.",
+      "Page independence: met. Filter and selection stay local to each surface; no context field was added.",
+      "Harness: met. Real popover and real InboxPage under one real NotificationsProvider and one real MemoryRouter, with the popover and provider imported through the notifications barrel. Only WorkspaceContext and useBoard (partial, via importOriginal) are mocked; react-router is real, EventSource is stubbed at file scope, and the link is built from the Inbox entry of KANBAN_NAV. All eleven packet tokens are present as tests.",
+      "mention.pick: met. The native listener on the option removes it without stopPropagation, and a document probe asserts the node is already outside the panel.",
+      "QUALITY BAR: all three must-haves present. No must-not-have (no user-event, no capture listener, no second fetch client, no sidebar change, no toast). Neither red flag applies.",
+      "Path deviation: the packet names the test under features/notifications/ and its gate commands use that path. The file is now in client/src/layout/ because the repository guard rejects the old location, as the previous fix instruction directed. Observation only.",
+      "Command evidence from the controller at the new path, not re-run by this audit: integration file 11 passed; each of the eleven -t tokens 1 passed, 10 skipped; Sidebar.test.tsx 14 passed; InboxPage.test.tsx 30 passed; unit file 31 passed; client typecheck and npm run lint exit 0.",
+      "No real-browser check was made by this audit."
+    ]
+  },
+  "stage_2": {
+    "status": "PASS",
+    "strengths": [
+      "The outside listener is small and uses composedPath(), so a node removed during the same press still counts as inside. A grep found no createPortal, confirm dialog or showModal in the notifications or comments sources.",
+      "Two clearly named close paths (close returns focus, dismiss does not) express the spec's focus rule without a flag argument.",
+      "Closing during render on a workspace change avoids a committed frame that shows the dialog under another workspace.",
+      "The integration tests assert behavior that fails for the intended regressions: a window probe for preventDefault and stopPropagation, a document probe proving the mention option is detached, page-scoped unread dots for the shared snapshot, and document-wide id counts.",
+      "The correction is minimal and respects the module boundary: barrel-only feature imports, with no guard, map or allowlist change."
+    ],
+    "issues": [
+      {
+        "severity": "Minor",
+        "description": "Activating Tandai semua sudah dibaca by keyboard unmounts the focused button (the optimistic update drops unreadCount to 0), and nothing re-homes focus, so it falls to body. The dialog already restores focus for the comparable Coba lagi case. InboxPage has the same loss when nothing is selected. Escape still works because its listener is on document. No spec scenario covers it. By static reading, not checked in a browser.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:168-179"
+      },
+      {
+        "severity": "Minor",
+        "description": "BellDialog grew from about 145 to about 180 lines and now also owns outside dismiss and mark-all, on top of placement, selection, focus paths and rendering. The file is 281 lines and cohesive, so this is a non-blocking size observation. The next change should extract a selection and focus hook or the list view before the file crosses 300 lines.",
+        "location": "client/src/features/notifications/NotificationBellPopover.tsx:31-212"
+      }
+    ],
+    "assessment": "Approved"
+  },
+  "overall": "REVIEW_PASS",
+  "fix_instructions": "",
+  "loop_info": {
+    "recovery_window": 1,
+    "current_cycle": 2,
+    "max_cycles": 2,
+    "cycles_remaining": 1,
+    "strategies": [
+      "Moved NotificationBellPopover.integration.test.tsx to client/src/layout and imported notifications and board through their barrels. Commit bc52fe83c02a7c61f685dde2a60724b3c3e72f54."
+    ],
+    "prior_windows": []
+  },
+  "reviewed_sha": "bc52fe83c02a7c61f685dde2a60724b3c3e72f54"
+}
