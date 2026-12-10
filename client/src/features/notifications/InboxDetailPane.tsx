@@ -21,6 +21,8 @@ interface InboxDetailPaneProps {
 	headingRef?: Ref<HTMLHeadingElement>;
 	onBack: () => void;
 	onOpenCard: (cardId: number) => void;
+	/** Keep the back button on wide screens, where there is no list beside it. */
+	showBack?: boolean;
 }
 
 const COMMENT_TYPES = new Set<string>(["commented", "mentioned", "replied"]);
@@ -36,6 +38,7 @@ export default function InboxDetailPane({
 	headingRef,
 	onBack,
 	onOpenCard,
+	showBack,
 }: InboxDetailPaneProps) {
 	const titleId = useId();
 	// Bumps on every workspace change, a teammate's new comment included.
@@ -58,7 +61,7 @@ export default function InboxDetailPane({
 			<button
 				type="button"
 				onClick={onBack}
-				className={`${buttonGhostClass} -ml-3 self-start any-pointer-coarse:min-h-11 md:hidden`}
+				className={`${buttonGhostClass} -ml-3 self-start any-pointer-coarse:min-h-11 ${showBack ? "" : "md:hidden"}`}
 			>
 				<ArrowLeft size={14} aria-hidden />
 				Kembali

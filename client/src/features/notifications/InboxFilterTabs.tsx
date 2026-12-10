@@ -32,9 +32,12 @@ export const INBOX_EMPTY_COPY: Record<
 	},
 };
 
-/** Id of the tab for `filter`; the panel uses it for `aria-labelledby`. */
-export function inboxTabId(filter: InboxFilter): string {
-	return `inbox-tab-${filter}`;
+/**
+ * Id of the tab for `filter`; the panel uses it for `aria-labelledby`.
+ * A second tablist on the same document passes its own prefix.
+ */
+export function inboxTabId(filter: InboxFilter, prefix = "inbox"): string {
+	return `${prefix}-tab-${filter}`;
 }
 
 /** Segmented All / Unread / Mention filter tab with a count pill. */
@@ -94,6 +97,7 @@ export function InboxFilterTabs({
 	unreadCount,
 	mentionCount,
 	panelId,
+	idPrefix,
 }: {
 	filter: InboxFilter;
 	onChange: (next: InboxFilter) => void;
@@ -101,6 +105,7 @@ export function InboxFilterTabs({
 	unreadCount: number;
 	mentionCount: number;
 	panelId: string;
+	idPrefix?: string;
 }) {
 	const tabs = useRef<Partial<Record<InboxFilter, HTMLButtonElement | null>>>(
 		{},
@@ -122,7 +127,7 @@ export function InboxFilterTabs({
 
 	const tab = (value: InboxFilter, label: string, count: number) => (
 		<InboxFilterTab
-			id={inboxTabId(value)}
+			id={inboxTabId(value, idPrefix)}
 			controls={panelId}
 			active={filter === value}
 			onClick={() => onChange(value)}

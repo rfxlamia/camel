@@ -102,7 +102,7 @@ export default function InboxNotificationItem({
 					selected
 						? "bg-primary-100"
 						: isUnread && !isDeleted
-							? "bg-primary-100/40 hover:bg-primary-100/70"
+							? "bg-primary-100 hover:bg-primary-200"
 							: "hover:bg-neutral-100"
 				}`}
 				onClick={() => onClick(n)}
