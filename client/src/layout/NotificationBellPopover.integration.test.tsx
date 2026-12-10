@@ -12,26 +12,28 @@ import {
 } from "@testing-library/react";
 import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "../../api";
-import { KANBAN_NAV } from "../../layout/sidebar/navItems";
-import InboxPage from "../../pages/InboxPage";
-import type { AppNotification } from "../../types";
-import NotificationBellPopover from "./NotificationBellPopover";
-import { NotificationsProvider } from "./NotificationsContext";
+import { api } from "../api";
+import {
+	NotificationBellPopover,
+	NotificationsProvider,
+} from "../features/notifications";
+import InboxPage from "../pages/InboxPage";
+import type { AppNotification } from "../types";
+import { KANBAN_NAV } from "./sidebar/navItems";
 
 const { workspace } = vi.hoisted(() => ({
 	workspace: { activeWorkspaceId: 3 as number | null },
 }));
 
-vi.mock("../../shared/WorkspaceContext", () => ({
+vi.mock("../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({
 		user: null,
 		activeWorkspace: null,
 		activeWorkspaceId: workspace.activeWorkspaceId,
 	}),
 }));
-vi.mock("../board", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../board")>();
+vi.mock("../features/board", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../features/board")>();
 	return { ...actual, useBoard: () => ({ refreshTick: 0 }) };
 });
 
