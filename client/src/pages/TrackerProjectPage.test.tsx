@@ -1247,7 +1247,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 				name: new RegExp(`${title}: .*100% done`),
 			});
 			expect(bar.classList.contains(surface)).toBe(true);
-			expect(bar.firstElementChild?.classList.contains(ink)).toBe(true);
+			expect(bar.classList.contains(ink)).toBe(true);
 			expect((bar.firstElementChild as HTMLElement | null)?.style.width).toBe(
 				"100%",
 			);

@@ -58,7 +58,9 @@ export default function TrackerProjectCard({ project, items }: Props) {
 							{project.name}
 						</h3>
 					</div>
-					{(hasTasks || overdue) && <TrackerHealthPill overdue={overdue} />}
+					{(rollupResult.kind === "percent" || overdue) && (
+						<TrackerHealthPill overdue={overdue} />
+					)}
 				</div>
 				<div className="mt-3">
 					<TrackerProgressBar

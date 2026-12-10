@@ -46,7 +46,7 @@ export function TrackerTimelineRow({
 						role="img"
 						aria-label={barLabel(row)}
 						title={barLabel(row)}
-						className={`relative h-5 overflow-hidden ${palette.surface} ${
+						className={`relative h-5 overflow-hidden outline outline-1 -outline-offset-1 outline-current ${palette.surface} ${palette.ink} ${
 							bar.clippedStart ? "rounded-l-none" : "rounded-l-full"
 						} ${bar.clippedEnd ? "rounded-r-none" : "rounded-r-full"}`}
 						style={{
@@ -55,7 +55,7 @@ export function TrackerTimelineRow({
 						}}
 					>
 						<div
-							className={`h-full bg-current ${palette.ink}`}
+							className="h-full bg-current"
 							style={{ width: `${row.percent}%` }}
 						/>
 					</div>

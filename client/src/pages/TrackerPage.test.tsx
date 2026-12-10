@@ -2502,7 +2502,11 @@ describe("TrackerPage projects", () => {
 		const canceledCard = within(canceled.parentElement!);
 		expect(canceledCard.getByText("No active work")).toBeTruthy();
 		expect(canceledCard.queryByRole("progressbar")).toBeNull();
+		expect(canceledCard.queryByText("On track")).toBeNull();
 		const unfinished = screen.getByRole("button", { name: "Rilis v2" });
+		expect(
+			within(unfinished.parentElement!).getByText("On track"),
+		).toBeTruthy();
 		expect(
 			within(unfinished.parentElement!)
 				.getByRole("progressbar")
