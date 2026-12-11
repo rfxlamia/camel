@@ -8,6 +8,7 @@ import type { Card } from "../../types";
 import type { BoardContextValue } from "./boardContextDefinition";
 import { CardAssigneeChip } from "./CardAssigneeChip";
 import { CardChecklistChip } from "./CardChecklistChip";
+import { CardCommentPreviews } from "./CardCommentPreviews";
 import { CardDetailsReveal, useCardDetailsHover } from "./CardDetailsReveal";
 import { CardDueDateChip } from "./CardDueDateChip";
 import { CardLabelsChip } from "./CardLabelsChip";
@@ -170,6 +171,7 @@ export function CardBody({
 					/>
 				</div>
 			</div>
+			<CardCommentPreviews comments={card.recentComments} />
 		</>
 	);
 }

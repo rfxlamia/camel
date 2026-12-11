@@ -564,6 +564,49 @@ describe("CardView inline due date", () => {
 		expect(onOpen).toHaveBeenCalledWith(subject);
 	});
 
+	it("shows the newest comments above the details row (#271)", () => {
+		renderCard({
+			recentComments: [
+				{
+					id: 9,
+					body: "Sent to the client",
+					truncated: false,
+					imageCount: 0,
+					author: { id: 2, username: "budi", displayName: "Budi" },
+					createdAt: "2026-12-01T00:00:00.000Z",
+				},
+			],
+		});
+		const list = screen.getByRole("list", { name: "Latest comments" });
+		const details = screen.getByRole("button", {
+			name: "Open details for Keep the title visible",
+		});
+		expect(list.textContent).toContain("Sent to the client");
+		expect(
+			list.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+
+	it("shows the comments on the static drag-overlay body too (#271)", () => {
+		render(
+			<CardBody
+				card={card({
+					recentComments: [
+						{
+							id: 9,
+							body: "Sent to the client",
+							truncated: false,
+							imageCount: 0,
+							author: null,
+							createdAt: "2026-12-01T00:00:00.000Z",
+						},
+					],
+				})}
+			/>,
+		);
+		expect(screen.getByRole("list", { name: "Latest comments" })).toBeTruthy();
+	});
+
 	it("shows no details button on a read-only card body", () => {
 		render(<CardBody card={card()} />);
 		expect(screen.queryByRole("button", { name: /Open details/ })).toBeNull();
