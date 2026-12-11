@@ -11,11 +11,11 @@ import { memo } from "react";
 import { tagClass } from "../../shared/atomClasses";
 import { isCardDone, isDueOverdue } from "../../shared/boardViewUtils";
 import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
-import { labelColorClasses } from "../../shared/labelColors";
 import type { Card } from "../../types";
 import type { BoardContextValue } from "./boardContextDefinition";
 import { CardAssigneeChip } from "./CardAssigneeChip";
 import { CardDueDateChip } from "./CardDueDateChip";
+import { CardLabelsChip } from "./CardLabelsChip";
 import { CardPriorityChip } from "./CardPriorityChip";
 import { orderCardAttachments } from "./cardAttachmentUtils";
 
@@ -54,6 +54,7 @@ export function CardBody({
 	onDueDateChange,
 	onAssigneesChange,
 	onPriorityChange,
+	onLabelsChange,
 }: {
 	card: Card;
 	onDueDateChange?: (dueDate: string | null) => Promise<unknown> | undefined;
@@ -61,6 +62,7 @@ export function CardBody({
 	onPriorityChange?: (
 		priorityId: number | null,
 	) => Promise<unknown> | undefined;
+	onLabelsChange?: (labelIds: number[]) => Promise<unknown>;
 }) {
 	const done = isCardDone(card);
 	const overdue = isDueOverdue(card);
@@ -75,23 +77,14 @@ export function CardBody({
 	return (
 		<>
 			<CardEditingIndicator cardId={card.id} />
-			{(labels.length > 0 || card.key) && (
-				<div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-					{labels.map((label) => (
-						<span
-							key={label.id}
-							className={`${tagClass} max-w-full break-all text-[12px]! ${labelColorClasses(label.colour)}`}
-						>
-							{label.name}
-						</span>
-					))}
-					{card.key && (
-						<span className="ml-auto max-w-full break-all font-mono text-[11px] leading-tight text-neutral-600 tabular-nums">
-							{card.key}
-						</span>
-					)}
-				</div>
-			)}
+			<div className="mb-2 flex items-start gap-2">
+				<CardLabelsChip labels={labels} onChange={onLabelsChange} />
+				{card.key && (
+					<span className="ml-auto max-w-full shrink-0 break-all pt-0.5 font-mono text-[11px] leading-tight text-neutral-600 tabular-nums">
+						{card.key}
+					</span>
+				)}
+			</div>
 			<div className="flex items-start gap-2">
 				<p
 					className={`min-w-0 flex-1 break-words text-md font-semibold ${
@@ -245,6 +238,12 @@ function CardView({ card, onOpen, onSaveCard }: Props) {
 					onSaveCard
 						? (priorityId) =>
 								onSaveCard(card.id, { priorityId, version: card.version })
+						: undefined
+				}
+				onLabelsChange={
+					onSaveCard
+						? (labelIds) =>
+								onSaveCard(card.id, { labelIds, version: card.version })
 						: undefined
 				}
 			/>

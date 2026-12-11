@@ -34,6 +34,13 @@ vi.mock("../../shared/TaskMetadataCatalogProvider", () => ({
 				},
 			],
 		},
+		label: {
+			status: "ready",
+			items: [
+				{ id: 5, kind: "label", name: "Bug", position: 1, colour: "#888" },
+				{ id: 6, kind: "label", name: "Feature", position: 2, colour: "#888" },
+			],
+		},
 		retry: () => {},
 	}),
 }));
@@ -136,7 +143,7 @@ describe("CardBody", () => {
 		);
 		// Due-date and assignee chips always render so empty fields stay visible (#271).
 		expect(legacy.container.textContent).toBe(
-			"Legacy cardNo priorityNo due dateUnassigned",
+			"No labelsLegacy cardNo priorityNo due dateUnassigned",
 		);
 		expect(legacy.container.querySelector("img")).toBeNull();
 
@@ -427,6 +434,16 @@ describe("CardView inline due date", () => {
 			fireEvent.click(screen.getByRole("option", { name: /High/ }));
 		});
 		expect(onSaveCard).toHaveBeenCalledWith(41, { priorityId: 12, version: 3 });
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("saves toggled labels with the card version without opening the panel", async () => {
+		const { onOpen, onSaveCard } = renderCard();
+		fireEvent.click(screen.getByRole("button", { name: "Labels: none" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("option", { name: /Feature/ }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, { labelIds: [6], version: 3 });
 		expect(onOpen).not.toHaveBeenCalled();
 	});
 
