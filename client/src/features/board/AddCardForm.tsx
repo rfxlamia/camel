@@ -98,7 +98,7 @@ export function AddCardForm({
 						actionCommands={actionCommands}
 						draft={draft}
 						dispatch={dispatch}
-						placeholder="What needs doing?"
+						placeholder="Type @ to set card properties"
 						ariaLabel="Task title"
 					/>
 				</div>
