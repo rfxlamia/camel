@@ -1188,9 +1188,6 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 	});
 	afterEach(() => vi.useRealTimers());
 
-	const caption = (text: string) =>
-		screen.getByText((_, el) => el?.tagName === "P" && el.textContent === text);
-
 	it("uses the same phase colors in List and Timeline, including the bar fill", async () => {
 		const phases = [
 			{
@@ -1426,12 +1423,15 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 				.getByRole("button", { name: "List" })
 				.getAttribute("aria-pressed"),
 		).toBe("true");
-		fireEvent.click(within(view).getByRole("button", { name: "Timeline" }));
+		const timeline = within(view).getByRole("button", { name: "Timeline" });
+		timeline.focus();
+		fireEvent.click(timeline);
 		expect(
 			await screen.findByRole("button", {
 				name: /CA-1 Survey: Dec 8 to Dec 10/,
 			}),
 		).toBeTruthy();
+		expect(document.activeElement).toBe(timeline);
 		fireEvent.click(within(view).getByRole("button", { name: "List" }));
 		expect(screen.queryByRole("button", { name: /CA-1 Survey: Dec/ })).toBe(
 			null,
@@ -1441,25 +1441,30 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 	it("opens the timeline from ?view=timeline and moves through weeks", async () => {
 		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
 		await screen.findByRole("button", { name: /CA-1 Survey/ });
-		expect(caption("Dec 7 to Dec 20")).toBeTruthy();
+		const navigation = within(
+			screen.getByRole("group", { name: "Calendar navigation" }),
+		);
+		expect(navigation.getByText("Dec 7 to Dec 20")).toBeTruthy();
+		expect(navigation.getByText(/today is Dec 9/)).toBeTruthy();
 		expect(screen.getAllByTestId("timeline-today").length).toBeGreaterThan(0);
 
-		fireEvent.click(screen.getByRole("button", { name: "Next" }));
-		expect(caption("Dec 21 to Jan 3")).toBeTruthy();
+		fireEvent.click(navigation.getByRole("button", { name: "Next" }));
+		expect(navigation.getByText("Dec 21 to Jan 3")).toBeTruthy();
+		expect(navigation.queryByText(/today is/)).toBe(null);
 		expect(screen.getAllByTestId("gantt-week")[0].textContent).toBe(
 			"Dec 21 – Dec 27",
 		);
 		expect(screen.queryAllByTestId("timeline-today")).toHaveLength(0);
-		fireEvent.click(screen.getByRole("button", { name: "Previous" }));
-		fireEvent.click(screen.getByRole("button", { name: "Previous" }));
-		expect(caption("Nov 23 to Dec 6")).toBeTruthy();
-		fireEvent.click(screen.getByRole("button", { name: "Today" }));
-		expect(caption("Dec 7 to Dec 20")).toBeTruthy();
+		fireEvent.click(navigation.getByRole("button", { name: "Previous" }));
+		fireEvent.click(navigation.getByRole("button", { name: "Previous" }));
+		expect(navigation.getByText("Nov 23 to Dec 6")).toBeTruthy();
+		fireEvent.click(navigation.getByRole("button", { name: "Today" }));
+		expect(navigation.getByText("Dec 7 to Dec 20")).toBeTruthy();
 
 		const zoom = screen.getByRole("group", { name: "Zoom" });
 		fireEvent.click(within(zoom).getByRole("button", { name: "4 weeks" }));
-		expect(caption("Dec 7 to Jan 3")).toBeTruthy();
-		fireEvent.click(screen.getByRole("button", { name: "Next" }));
-		expect(caption("Jan 4 to Jan 31")).toBeTruthy();
+		expect(navigation.getByText("Dec 7 to Jan 3")).toBeTruthy();
+		fireEvent.click(navigation.getByRole("button", { name: "Next" }));
+		expect(navigation.getByText("Jan 4 to Jan 31")).toBeTruthy();
 	});
 });

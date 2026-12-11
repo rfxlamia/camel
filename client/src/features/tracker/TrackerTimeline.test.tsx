@@ -188,7 +188,7 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 		expect(bar.classList.contains("outline-current")).toBe(true);
 	});
 
-	it("names the window and says when a bar runs past it", () => {
+	it("says when a bar runs past the visible window", () => {
 		const { timeline } = renderTimeline([
 			item({
 				id: 1,
@@ -197,7 +197,6 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 				endDate: "2026-12-09",
 			}),
 		]);
-		expect(screen.getByText("Dec 7 to Dec 20")).toBeTruthy();
 		const bar = within(timeline).getByRole("img");
 		expect(bar.getAttribute("aria-label")).toContain("starts before this view");
 		expect(bar.style.left).toBe("calc(var(--gantt-column-width) * 0)");
@@ -212,11 +211,9 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 		const lines = screen.getAllByTestId("timeline-today");
 		expect(lines).toHaveLength(1);
 		expect(lines[0].style.left).toBe("calc(var(--gantt-column-width) * 2.5)");
-		expect(screen.getByText(/today is Dec 9/)).toBeTruthy();
 		cleanup();
 		renderTimeline(rows, "2026-12-25");
 		expect(screen.queryAllByTestId("timeline-today")).toHaveLength(0);
-		expect(screen.queryByText(/today is/)).toBe(null);
 	});
 
 	it("shows milestones in the window with a remove control", () => {

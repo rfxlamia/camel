@@ -147,45 +147,56 @@ export default function TrackerProjectPage() {
 				onOpenDelete={() => actions.setProjectDeleteOpen(true)}
 			/>
 
-			<div className="px-4 pt-3 md:px-6">
-				<TrackerSegmented
-					label="View"
-					options={[
-						{ value: "list", label: "List" },
-						{ value: "timeline", label: "Timeline" },
-					]}
-					value={view}
-					onChange={setView}
-				/>
-			</div>
+			<div className="@container/project">
+				<div className="grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)]">
+					<div className="px-4 py-3 md:px-6">
+						<TrackerSegmented
+							label="View"
+							options={[
+								{ value: "list", label: "List" },
+								{ value: "timeline", label: "Timeline" },
+							]}
+							value={view}
+							onChange={setView}
+						/>
+					</div>
 
-			{view === "timeline" ? (
-				<TrackerTimelinePanel
-					workspaceId={activeWorkspaceId}
-					project={project}
-					itemsByPhase={data.itemsByPhase}
-					onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
-					onReschedule={data.rescheduleItem}
-				/>
-			) : (
-				<TrackerProjectPhaseList
-					project={project}
-					projectItemCount={projectItems.length}
-					itemsByPhase={data.itemsByPhase}
-					statuses={statuses}
-					priorities={priorities}
-					collapsedKeys={collapsedKeys}
-					onTogglePhase={togglePhase}
-					onReorder={(phaseId, oldIndex, newIndex, itemKey) =>
-						void data.reorderPhaseItems(phaseId, oldIndex, newIndex, itemKey)
-					}
-					onStatusChange={(item, statusId) =>
-						void data.changeStatus(item, statusId)
-					}
-					onAddTask={openCreateTask}
-					actions={actions}
-				/>
-			)}
+					{view === "timeline" ? (
+						<TrackerTimelinePanel
+							workspaceId={activeWorkspaceId}
+							project={project}
+							itemsByPhase={data.itemsByPhase}
+							onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
+							onReschedule={data.rescheduleItem}
+						/>
+					) : (
+						<div className="col-span-full min-w-0">
+							<TrackerProjectPhaseList
+								project={project}
+								projectItemCount={projectItems.length}
+								itemsByPhase={data.itemsByPhase}
+								statuses={statuses}
+								priorities={priorities}
+								collapsedKeys={collapsedKeys}
+								onTogglePhase={togglePhase}
+								onReorder={(phaseId, oldIndex, newIndex, itemKey) =>
+									void data.reorderPhaseItems(
+										phaseId,
+										oldIndex,
+										newIndex,
+										itemKey,
+									)
+								}
+								onStatusChange={(item, statusId) =>
+									void data.changeStatus(item, statusId)
+								}
+								onAddTask={openCreateTask}
+								actions={actions}
+							/>
+						</div>
+					)}
+				</div>
+			</div>
 
 			{actions.projectDeleteOpen && (
 				<TrackerConfirmDialog

@@ -21,9 +21,7 @@ import { TrackerGanttBarContent } from "./TrackerGanttBarContent";
 import { TrackerProgressChip } from "./TrackerProgressBar";
 import type { DragMode } from "./timelineReschedule";
 import {
-	addDays,
 	buildTimeline,
-	dayDiff,
 	placeMilestones,
 	type TimelineRow,
 } from "./trackerTimelineModel";
@@ -114,9 +112,6 @@ export function TrackerTimeline({
 }: TrackerTimelineProps) {
 	const idBase = useId();
 	const timeline = buildTimeline(project, itemsByPhase, windowStart, days);
-	const last = addDays(windowStart, days - 1);
-	const todayCol = dayDiff(windowStart, today);
-	const todayInView = todayCol >= 0 && todayCol < days;
 	const placed = placeMilestones(milestones, windowStart, days);
 	const groups = timeline.groups.map((g) => ({
 		...g,
@@ -146,14 +141,6 @@ export function TrackerTimeline({
 
 	return (
 		<div className="px-4 pb-8 md:px-6">
-			<div className="mb-2 text-neutral-600 text-sm">
-				<p>
-					{formatDueDate(windowStart)} to {formatDueDate(last)}
-				</p>
-				{todayInView && (
-					<span className="sr-only">, today is {formatDueDate(today)}</span>
-				)}
-			</div>
 			<GanttProvider windowStart={windowStart} days={days}>
 				<GanttSidebar>
 					{groups.map((g) => (

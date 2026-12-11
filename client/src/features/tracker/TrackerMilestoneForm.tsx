@@ -1,7 +1,9 @@
+import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import {
 	buttonGhostClass,
 	buttonPrimaryClass,
+	buttonSecondaryClass,
 	inputOkClass,
 } from "../../shared/atomClasses";
 
@@ -23,9 +25,10 @@ export function TrackerMilestoneForm({
 		return (
 			<button
 				type="button"
-				className={buttonGhostClass}
+				className={buttonSecondaryClass}
 				onClick={() => setOpen(true)}
 			>
+				<Plus aria-hidden className="size-4" />
 				Add milestone
 			</button>
 		);
