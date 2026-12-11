@@ -1,3 +1,4 @@
+import { format, isValid, parseISO } from "date-fns";
 import { Calendar } from "lucide-react";
 import { type SyntheticEvent, useEffect, useId, useRef, useState } from "react";
 import { formatDueDate } from "../../shared/boardViewUtils";
@@ -5,6 +6,7 @@ import {
 	type AddCardDetailCloseReason,
 	AddCardDetailPopoverShell,
 } from "./AddCardDetailPopoverShell";
+import { DueDateCalendar } from "./DueDateCalendar";
 
 interface Props {
 	dueDate: string | null;
@@ -25,11 +27,16 @@ function chipTone(dueDate: string | null, overdue: boolean): string {
 		: "bg-neutral-100 text-neutral-600";
 }
 
-/** "YYYY-MM-DD" with a four-digit year; Chrome emits 0002-… while typing. */
-function isPlausibleDate(value: string): boolean {
+/** A real local calendar day written as "YYYY-MM-DD", year 1000 or later. */
+function isRealDate(value: string): boolean {
 	const match = /^(\d{4})-\d{2}-\d{2}$/.exec(value);
-	return match !== null && Number(match[1]) >= 1000;
+	if (match === null || Number(match[1]) < 1000) return false;
+	const parsed = parseISO(value);
+	// The round trip rejects rollovers such as 2026-02-31 → Mar 3.
+	return isValid(parsed) && format(parsed, "yyyy-MM-dd") === value;
 }
+
+const DATE_LENGTH = "YYYY-MM-DD".length;
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
 
@@ -77,8 +84,14 @@ function InteractiveDueDateChip({
 	const [open, setOpen] = useState(false);
 	const [draft, setDraft] = useState("");
 	const [saving, setSaving] = useState(false);
-	const draftInvalid = draft !== "" && !isPlausibleDate(draft);
-	const draftChanged = draft !== "" && !draftInvalid && draft !== dueDate;
+	const [attempted, setAttempted] = useState(false);
+	const draftValid = draft !== "" && isRealDate(draft);
+	const draftBlocked = draft !== "" && !draftValid;
+	const draftChanged = draftValid && draft !== dueDate;
+	// Stay quiet while a date is half typed; flag it once it is complete or
+	// after a Done/Enter that could not save it.
+	const showInvalid =
+		draftBlocked && (draft.length >= DATE_LENGTH || attempted);
 	const invalidMessageId = useId();
 
 	useEffect(() => {
@@ -94,6 +107,7 @@ function InteractiveDueDateChip({
 	const openPicker = () => {
 		if (saving || open) return;
 		setDraft(dueDate ?? "");
+		setAttempted(false);
 		setOpen(true);
 	};
 
@@ -111,7 +125,10 @@ function InteractiveDueDateChip({
 
 	const handleClose = (reason: AddCardDetailCloseReason) => {
 		if (reason === "done") {
-			if (draftInvalid) return;
+			if (draftBlocked) {
+				setAttempted(true);
+				return;
+			}
 			void commit(draft === "" ? dueDate : draft);
 			return;
 		}
@@ -156,19 +173,25 @@ function InteractiveDueDateChip({
 				open={open}
 				anchorRef={chipRef}
 				title="Due date"
-				fallbackHeight={160}
+				fallbackHeight={400}
 				ignoreAnchorPointer
 				onClose={handleClose}
 			>
 				<div className="flex items-center gap-2">
 					<input
 						ref={inputRef}
-						type="date"
+						type="text"
 						value={draft}
+						placeholder="YYYY-MM-DD"
+						autoComplete="off"
+						spellCheck={false}
 						aria-label="Due date value"
-						aria-invalid={draftInvalid || undefined}
-						aria-describedby={draftInvalid ? invalidMessageId : undefined}
-						onChange={(event) => setDraft(event.target.value)}
+						aria-invalid={showInvalid || undefined}
+						aria-describedby={showInvalid ? invalidMessageId : undefined}
+						onChange={(event) => {
+							setDraft(event.target.value);
+							setAttempted(false);
+						}}
 						onKeyDown={(event) => {
 							if (event.key !== "Enter") return;
 							event.preventDefault();
@@ -187,15 +210,19 @@ function InteractiveDueDateChip({
 						</button>
 					)}
 				</div>
-				{draftInvalid && (
+				{showInvalid && (
 					<p
 						id={invalidMessageId}
 						role="status"
 						className="mt-1.5 px-1 text-error-900 text-xs"
 					>
-						Enter a valid date (year 1000 or later)
+						Enter a valid date (YYYY-MM-DD)
 					</p>
 				)}
+				<DueDateCalendar
+					value={draftValid ? draft : dueDate}
+					onPick={(iso) => void commit(iso)}
+				/>
 			</AddCardDetailPopoverShell>
 		</span>
 	);

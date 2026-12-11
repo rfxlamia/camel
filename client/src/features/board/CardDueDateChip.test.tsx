@@ -282,7 +282,7 @@ describe("CardDueDateChip", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Due date: not set" }));
 		fireEvent.change(dateInput(), { target: { value: "0202-12-20" } });
 		const message = screen.getByRole("status");
-		expect(message.textContent).toBe("Enter a valid date (year 1000 or later)");
+		expect(message.textContent).toBe("Enter a valid date (YYYY-MM-DD)");
 		expect(dateInput().getAttribute("aria-describedby")).toBe(message.id);
 		await act(async () => {
 			fireEvent.click(screen.getByRole("button", { name: "Done" }));
@@ -291,5 +291,98 @@ describe("CardDueDateChip", () => {
 		expect(onChange).not.toHaveBeenCalled();
 		fireEvent.change(dateInput(), { target: { value: "2026-12-20" } });
 		expect(screen.queryByRole("status")).toBeNull();
+	});
+
+	describe("inline calendar", () => {
+		it("saves a clicked day once and closes", async () => {
+			const { onChange } = renderChip({ dueDate: "2026-12-13" });
+			fireEvent.click(
+				screen.getByRole("button", { name: /^Due date: Dec 13/ }),
+			);
+			fireEvent.change(dateInput(), { target: { value: "2026-1" } });
+			await act(async () => {
+				fireEvent.click(
+					screen.getByRole("button", { name: "Friday, December 18, 2026" }),
+				);
+			});
+			expect(onChange).toHaveBeenCalledTimes(1);
+			expect(onChange).toHaveBeenCalledWith("2026-12-18");
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+
+		it("closes without saving when the saved day is clicked", async () => {
+			const { onChange } = renderChip({ dueDate: "2026-12-13" });
+			fireEvent.click(
+				screen.getByRole("button", { name: /^Due date: Dec 13/ }),
+			);
+			await act(async () => {
+				fireEvent.click(
+					screen.getByRole("button", { name: "Sunday, December 13, 2026" }),
+				);
+			});
+			expect(onChange).not.toHaveBeenCalled();
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+
+		it("highlights a valid typed draft", () => {
+			renderChip({ dueDate: "2026-12-13" });
+			fireEvent.click(
+				screen.getByRole("button", { name: /^Due date: Dec 13/ }),
+			);
+			fireEvent.change(dateInput(), { target: { value: "2026-12-20" } });
+			expect(
+				screen
+					.getByRole("button", { name: "Sunday, December 20, 2026" })
+					.getAttribute("aria-pressed"),
+			).toBe("true");
+		});
+	});
+
+	describe("typed validation", () => {
+		it.each([
+			"2026-02-31",
+			"2026-13-01",
+		])("rejects the impossible date %s", async (value) => {
+			const { onChange } = renderChip();
+			fireEvent.click(
+				screen.getByRole("button", { name: "Due date: not set" }),
+			);
+			fireEvent.change(dateInput(), { target: { value } });
+			expect(screen.getByRole("status").textContent).toBe(
+				"Enter a valid date (YYYY-MM-DD)",
+			);
+			await act(async () => {
+				fireEvent.click(screen.getByRole("button", { name: "Done" }));
+			});
+			expect(onChange).not.toHaveBeenCalled();
+			expect(screen.getByRole("dialog", { name: "Due date" })).toBeTruthy();
+		});
+
+		it("stays quiet while a date is half typed", () => {
+			renderChip();
+			fireEvent.click(
+				screen.getByRole("button", { name: "Due date: not set" }),
+			);
+			fireEvent.change(dateInput(), { target: { value: "2026-1" } });
+			expect(screen.queryByRole("status")).toBeNull();
+			expect(dateInput().hasAttribute("aria-invalid")).toBe(false);
+		});
+
+		it("explains a half-typed date after Done and resets on edit", async () => {
+			const { onChange } = renderChip();
+			fireEvent.click(
+				screen.getByRole("button", { name: "Due date: not set" }),
+			);
+			fireEvent.change(dateInput(), { target: { value: "2026-1" } });
+			await act(async () => {
+				fireEvent.click(screen.getByRole("button", { name: "Done" }));
+			});
+			expect(onChange).not.toHaveBeenCalled();
+			expect(screen.getByRole("status").textContent).toBe(
+				"Enter a valid date (YYYY-MM-DD)",
+			);
+			fireEvent.change(dateInput(), { target: { value: "2026-12" } });
+			expect(screen.queryByRole("status")).toBeNull();
+		});
 	});
 });
