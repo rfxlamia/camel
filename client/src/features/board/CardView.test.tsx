@@ -530,9 +530,42 @@ describe("CardView inline due date", () => {
 		expect(icon.parentElement?.className).toContain("order-last");
 	});
 
-	it("still opens the card when the body is clicked", () => {
+	it("does not open the details when the body is clicked or Enter is pressed", () => {
 		const { onOpen } = renderCard();
 		fireEvent.click(screen.getByText("Keep the title visible"));
+		const wrapper = screen
+			.getByText("Keep the title visible")
+			.closest("[aria-roledescription]") as HTMLElement;
+		wrapper.focus();
+		fireEvent.keyDown(wrapper, { key: "Enter" });
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("opens the details from the explicit button only", () => {
+		const parent = { onPointerDown: vi.fn() };
+		const onOpen = vi.fn();
+		const subject = card({ version: 3 });
+		render(
+			<div onPointerDown={parent.onPointerDown}>
+				<DndContext>
+					<SortableContext items={[`card-${subject.id}`]}>
+						<CardView card={subject} onOpen={onOpen} onSaveCard={vi.fn()} />
+					</SortableContext>
+				</DndContext>
+			</div>,
+		);
+		const button = screen.getByRole("button", {
+			name: "Open details for Keep the title visible",
+		});
+		fireEvent.pointerDown(button);
+		expect(parent.onPointerDown).not.toHaveBeenCalled();
+		fireEvent.click(button);
 		expect(onOpen).toHaveBeenCalledTimes(1);
+		expect(onOpen).toHaveBeenCalledWith(subject);
+	});
+
+	it("shows no details button on a read-only card body", () => {
+		render(<CardBody card={card()} />);
+		expect(screen.queryByRole("button", { name: /Open details/ })).toBeNull();
 	});
 });

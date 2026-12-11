@@ -107,7 +107,13 @@ after(async () => {
 
 test("a card takes a checklist item and a comment", async () => {
 	await page.goto(`${BASE_URL}/board`);
-	await page.getByText(CARD_TITLE, { exact: true }).first().click();
+	await page
+		.getByRole("button", {
+			name: `Open details for ${CARD_TITLE}`,
+			exact: true,
+		})
+		.first()
+		.click();
 	const panel = page.getByRole("dialog", {
 		name: `Card details: ${CARD_TITLE}`,
 	});
