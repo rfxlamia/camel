@@ -142,7 +142,12 @@ export function TrackerTimeline({
 	return (
 		<div className="px-4 pb-8 md:px-6">
 			<GanttProvider windowStart={windowStart} days={days}>
-				<GanttSidebar>
+				<GanttSidebar
+					itemCount={groups.reduce(
+						(count, group) => count + group.all.length,
+						0,
+					)}
+				>
 					{groups.map((g) => (
 						<GanttSidebarGroup
 							key={g.key}
@@ -167,9 +172,9 @@ export function TrackerTimeline({
 											{row.item.title}
 										</p>
 									)}
-									<p className="truncate text-neutral-500 text-xs">
+									<p className="truncate text-neutral-600 text-xs">
 										<span>{row.assignee}</span>
-										<span aria-hidden> · {row.percent}%</span>
+										{!row.bar && <span> · {row.percent}%</span>}
 									</p>
 								</GanttSidebarItem>
 							))}

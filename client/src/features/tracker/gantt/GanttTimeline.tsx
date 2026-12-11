@@ -32,10 +32,10 @@ export function GanttHeader({ today }: { today: string }) {
 	return (
 		<div
 			aria-hidden
-			className="sticky top-0 z-20 flex flex-col border-neutral-200 border-b bg-white text-center text-neutral-500 text-xs"
+			className="sticky top-0 z-20 flex flex-col border-neutral-200 border-b bg-white text-center text-neutral-600 text-xs"
 			style={{ height: "var(--gantt-header-height)" }}
 		>
-			<div className="grid h-6 border-neutral-100 border-b" style={columns}>
+			<div className="grid h-5 border-neutral-100 border-b" style={columns}>
 				{weekSpans(windowStart, days).map((week) => {
 					const label = formatDueRange(week.start, week.end) ?? "";
 					return (
@@ -43,7 +43,7 @@ export function GanttHeader({ today }: { today: string }) {
 							key={week.start}
 							data-testid="gantt-week"
 							title={label}
-							className="truncate whitespace-nowrap border-neutral-100 border-l px-2 pt-1 text-left font-medium text-neutral-700"
+							className="truncate whitespace-nowrap border-neutral-100 border-l px-2 pt-0.5 text-left font-medium text-neutral-700"
 							style={{ gridColumn: `${week.startCol + 1} / span ${week.span}` }}
 						>
 							{label}
@@ -60,7 +60,7 @@ export function GanttHeader({ today }: { today: string }) {
 							key={day}
 							data-testid="gantt-day"
 							data-weekend={weekend || undefined}
-							className={`flex flex-col items-center justify-end pb-1.5 ${
+							className={`flex flex-col items-center justify-end pb-0.5 ${
 								day === today
 									? "font-semibold text-error-700"
 									: weekend
@@ -69,7 +69,9 @@ export function GanttHeader({ today }: { today: string }) {
 							}`}
 						>
 							<span>{weekdayLabel(day).slice(0, 1)}</span>
-							<span className="tabular-nums">{Number(day.slice(8))}</span>
+							<span className="font-medium tabular-nums">
+								{Number(day.slice(8))}
+							</span>
 						</span>
 					);
 				})}

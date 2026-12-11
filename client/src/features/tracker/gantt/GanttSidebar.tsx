@@ -1,21 +1,30 @@
 // Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
 import type { ReactNode } from "react";
+import { ganttPhaseClass } from "./GanttContext";
 
 /** Sticky left column holding one group per phase. */
-export function GanttSidebar({ children }: { children: ReactNode }) {
+export function GanttSidebar({
+	itemCount,
+	children,
+}: {
+	itemCount: number;
+	children: ReactNode;
+}) {
 	return (
 		<div
 			className="sticky left-0 z-30 min-h-full border-neutral-200 border-r bg-white"
 			data-roadmap-ui="gantt-sidebar"
 		>
 			<div
-				aria-hidden
-				className="sticky top-0 z-10 flex items-end border-neutral-200 border-b bg-white px-3 pb-2 font-medium text-neutral-500 text-xs"
+				className="sticky top-0 z-10 flex items-end justify-between gap-2 border-neutral-200 border-b bg-white px-3 pb-2"
 				style={{ height: "var(--gantt-header-height)" }}
 			>
-				Items
+				<span className="font-semibold text-ink text-sm">Roadmap</span>
+				<span className="text-neutral-600 text-xs tabular-nums">
+					{itemCount} {itemCount === 1 ? "task" : "tasks"}
+				</span>
 			</div>
-			<div className="space-y-4 py-2">{children}</div>
+			{children}
 		</div>
 	);
 }
@@ -46,8 +55,7 @@ export function GanttSidebarGroup({
 			<div
 				data-testid="gantt-phase-header"
 				data-phase={name}
-				className="flex min-w-0 items-center gap-2 px-3"
-				style={{ height: "var(--gantt-row-height)" }}
+				className={`flex min-w-0 items-center gap-2 px-3 ${ganttPhaseClass}`}
 			>
 				<span
 					aria-hidden
@@ -63,11 +71,15 @@ export function GanttSidebarGroup({
 				</span>
 				<span
 					data-testid="gantt-phase-count"
-					className="shrink-0 text-neutral-500 text-xs tabular-nums"
+					className="shrink-0 text-neutral-600 text-xs tabular-nums"
 				>
 					{count}
 				</span>
-				{aside && <span className="ml-auto shrink-0">{aside}</span>}
+				{aside && (
+					<span className="ml-auto max-w-[44%] shrink-0 text-right leading-none">
+						{aside}
+					</span>
+				)}
 			</div>
 			<ul>{children}</ul>
 		</div>

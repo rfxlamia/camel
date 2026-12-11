@@ -181,6 +181,29 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 		expect(within(sidebar).getByText("Someday")).toBeTruthy();
 	});
 
+	it("keeps progress in the sidebar only when a task has no visible bar", () => {
+		const boardItem = {
+			source: "board",
+			checklist: { done: 1, total: 4 },
+		} as const;
+		const { sidebar, timeline } = renderTimeline([
+			item({ ...boardItem, id: 1, startDate: "2026-12-08" }),
+			item({ ...boardItem, id: 2, startDate: "2027-02-01" }),
+			item({ ...boardItem, id: 3 }),
+		]);
+		const [scheduled, later, unscheduled] =
+			within(sidebar).getAllByRole("listitem");
+		expect(scheduled.textContent).not.toContain("25%");
+		for (const row of [later, unscheduled]) {
+			expect(within(row).getByText(/25%/).getAttribute("aria-hidden")).toBe(
+				null,
+			);
+		}
+		expect(
+			within(timeline).getByRole("img", { name: /25% done/ }),
+		).toBeTruthy();
+	});
+
 	it("outlines the scheduled span when an item has zero progress", () => {
 		renderTimeline([item({ id: 1, startDate: "2026-12-08" })]);
 		const bar = screen.getByRole("img", { name: /T-1 Item 1: .*0% done/ });

@@ -22,9 +22,10 @@ export interface GanttContextValue {
 	headerHeight: number;
 }
 
-const SIDEBAR_WIDTH = 280;
-const ROW_HEIGHT = 44;
-const HEADER_HEIGHT = 64;
+const FALLBACK_SIDEBAR_WIDTH = 224;
+const ROW_HEIGHT = 40;
+const PHASE_HEIGHT = 32;
+const HEADER_HEIGHT = 56;
 const MIN_COLUMN_WIDTH = 32;
 /** Used until the container is measured (and in tests, which have no layout). */
 const FALLBACK_COLUMN_WIDTH = 48;
@@ -33,7 +34,7 @@ const GanttContext = createContext<GanttContextValue>({
 	windowStart: "1970-01-01",
 	days: 14,
 	columnWidth: FALLBACK_COLUMN_WIDTH,
-	sidebarWidth: SIDEBAR_WIDTH,
+	sidebarWidth: FALLBACK_SIDEBAR_WIDTH,
 	rowHeight: ROW_HEIGHT,
 	headerHeight: HEADER_HEIGHT,
 });
@@ -42,12 +43,24 @@ export function useGantt(): GanttContextValue {
 	return useContext(GanttContext);
 }
 
+export const ganttPhaseClass =
+	"h-(--gantt-phase-height) border-neutral-200 border-t bg-neutral-50";
+
+function sidebarWidthFor(containerWidth: number): number {
+	if (containerWidth <= 0) return FALLBACK_SIDEBAR_WIDTH;
+	return Math.min(248, Math.max(160, Math.round(containerWidth * 0.21)));
+}
+
 /** The day columns share the width left of the sidebar, never below a minimum. */
-export function columnWidthFor(containerWidth: number, days: number): number {
+export function columnWidthFor(
+	containerWidth: number,
+	days: number,
+	sidebarWidth = sidebarWidthFor(containerWidth),
+): number {
 	if (containerWidth <= 0) return FALLBACK_COLUMN_WIDTH;
 	return Math.max(
 		MIN_COLUMN_WIDTH,
-		Math.floor((containerWidth - SIDEBAR_WIDTH) / days),
+		Math.floor((containerWidth - sidebarWidth) / days),
 	);
 }
 
@@ -81,23 +94,24 @@ export function GanttProvider({
 		return () => observer.disconnect();
 	}, []);
 
-	const value = useMemo<GanttContextValue>(
-		() => ({
+	const value = useMemo<GanttContextValue>(() => {
+		const sidebarWidth = sidebarWidthFor(containerWidth);
+		return {
 			windowStart,
 			days,
-			columnWidth: columnWidthFor(containerWidth, days),
-			sidebarWidth: SIDEBAR_WIDTH,
+			columnWidth: columnWidthFor(containerWidth, days, sidebarWidth),
+			sidebarWidth,
 			rowHeight: ROW_HEIGHT,
 			headerHeight: HEADER_HEIGHT,
-		}),
-		[windowStart, days, containerWidth],
-	);
+		};
+	}, [windowStart, days, containerWidth]);
 
 	const cssVariables = {
 		"--gantt-column-width": `${value.columnWidth}px`,
 		"--gantt-header-height": `${HEADER_HEIGHT}px`,
 		"--gantt-row-height": `${ROW_HEIGHT}px`,
-		"--gantt-sidebar-width": `${SIDEBAR_WIDTH}px`,
+		"--gantt-phase-height": `${PHASE_HEIGHT}px`,
+		"--gantt-sidebar-width": `${value.sidebarWidth}px`,
 		gridTemplateColumns: "var(--gantt-sidebar-width) 1fr",
 	} as CSSProperties;
 

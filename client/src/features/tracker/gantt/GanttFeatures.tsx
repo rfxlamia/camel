@@ -3,15 +3,15 @@ import { useDraggable } from "@dnd-kit/core";
 import type { ReactNode } from "react";
 import { type DragMode, shiftSpan } from "../timelineReschedule";
 import { placeBar } from "../trackerTimelineModel";
-import { useGantt } from "./GanttContext";
+import { ganttPhaseClass, useGantt } from "./GanttContext";
 import { useDragPreview } from "./GanttFeatureDrag";
 
 /** The rows under the header, one group per phase. */
 export function GanttFeatureList({ children }: { children: ReactNode }) {
-	return <div className="relative space-y-4 py-2">{children}</div>;
+	return <div className="relative">{children}</div>;
 }
 
-/** A phase's rows; the top padding lines up with the sidebar group header. */
+/** A phase band and the scheduled rows beneath it. */
 export function GanttFeatureListGroup({
 	labelId,
 	children,
@@ -20,11 +20,12 @@ export function GanttFeatureListGroup({
 	children: ReactNode;
 }) {
 	return (
-		<div
-			role="group"
-			aria-labelledby={labelId}
-			style={{ paddingTop: "var(--gantt-row-height)" }}
-		>
+		<div role="group" aria-labelledby={labelId}>
+			<div
+				aria-hidden
+				data-testid="gantt-phase-separator"
+				className={ganttPhaseClass}
+			/>
 			{children}
 		</div>
 	);
