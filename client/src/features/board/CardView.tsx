@@ -16,6 +16,7 @@ import type { Card } from "../../types";
 import type { BoardContextValue } from "./boardContextDefinition";
 import { CardAssigneeChip } from "./CardAssigneeChip";
 import { CardDueDateChip } from "./CardDueDateChip";
+import { CardPriorityChip } from "./CardPriorityChip";
 import { orderCardAttachments } from "./cardAttachmentUtils";
 
 export type CardSaveHandler = BoardContextValue["saveCard"];
@@ -52,10 +53,14 @@ export function CardBody({
 	card,
 	onDueDateChange,
 	onAssigneesChange,
+	onPriorityChange,
 }: {
 	card: Card;
 	onDueDateChange?: (dueDate: string | null) => Promise<unknown> | undefined;
 	onAssigneesChange?: (assigneeIds: number[]) => Promise<unknown> | undefined;
+	onPriorityChange?: (
+		priorityId: number | null,
+	) => Promise<unknown> | undefined;
 }) {
 	const done = isCardDone(card);
 	const overdue = isDueOverdue(card);
@@ -110,20 +115,18 @@ export function CardBody({
 					{card.description}
 				</p>
 			)}
-			{(projectName || phaseName) && (
-				<div className="mt-2 flex flex-wrap gap-1.5">
-					{projectName && (
-						<CardPropertyBadge
-							icon={Folder}
-							label="Project"
-							name={projectName}
-						/>
-					)}
-					{phaseName && (
-						<CardPropertyBadge icon={Signpost} label="Phase" name={phaseName} />
-					)}
-				</div>
-			)}
+			<div className="mt-2 flex flex-wrap items-center gap-1.5">
+				<CardPriorityChip
+					priority={card.priority}
+					onChange={onPriorityChange}
+				/>
+				{projectName && (
+					<CardPropertyBadge icon={Folder} label="Project" name={projectName} />
+				)}
+				{phaseName && (
+					<CardPropertyBadge icon={Signpost} label="Phase" name={phaseName} />
+				)}
+			</div>
 			{cover && (
 				<div className="relative mt-2 overflow-hidden rounded-sm border border-neutral-200 bg-neutral-100">
 					<img
@@ -236,6 +239,12 @@ function CardView({ card, onOpen, onSaveCard }: Props) {
 					onSaveCard
 						? (assigneeIds) =>
 								onSaveCard(card.id, { assigneeIds, version: card.version })
+						: undefined
+				}
+				onPriorityChange={
+					onSaveCard
+						? (priorityId) =>
+								onSaveCard(card.id, { priorityId, version: card.version })
 						: undefined
 				}
 			/>

@@ -21,6 +21,19 @@ vi.mock("../../shared/TaskMetadataCatalogProvider", () => ({
 				{ userId: 2, username: "budi", displayName: "Budi", role: "member" },
 			],
 		},
+		priority: {
+			status: "ready",
+			items: [
+				{ id: 10, kind: "priority", name: "Low", position: 1, colour: "#888" },
+				{
+					id: 12,
+					kind: "priority",
+					name: "High",
+					position: 3,
+					colour: "#e5484d",
+				},
+			],
+		},
 		retry: () => {},
 	}),
 }));
@@ -123,7 +136,7 @@ describe("CardBody", () => {
 		);
 		// Due-date and assignee chips always render so empty fields stay visible (#271).
 		expect(legacy.container.textContent).toBe(
-			"Legacy cardNo due dateUnassigned",
+			"Legacy cardNo priorityNo due dateUnassigned",
 		);
 		expect(legacy.container.querySelector("img")).toBeNull();
 
@@ -404,6 +417,16 @@ describe("CardView inline due date", () => {
 			assigneeIds: [1, 2],
 			version: 3,
 		});
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("saves a picked priority with the card version without opening the panel", async () => {
+		const { onOpen, onSaveCard } = renderCard();
+		fireEvent.click(screen.getByRole("button", { name: "Priority: none" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("option", { name: /High/ }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, { priorityId: 12, version: 3 });
 		expect(onOpen).not.toHaveBeenCalled();
 	});
 
