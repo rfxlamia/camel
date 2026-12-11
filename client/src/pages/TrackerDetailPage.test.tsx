@@ -763,6 +763,20 @@ describe("TrackerDetailPage board card schedule (#266)", () => {
 		);
 	});
 
+	it("shows checklist progress with the board card's schedule", async () => {
+		mockGetTrackerItem.mockResolvedValue({
+			...card,
+			checklist: { done: 1, total: 4 },
+		});
+		await renderCard();
+
+		const label = screen.getByText("Progress", { selector: "dt" });
+		expect(label.nextElementSibling?.textContent).toBe("25%");
+		expect((screen.getByLabelText(/due date/i) as HTMLInputElement).value).toBe(
+			"2026-12-11",
+		);
+	});
+
 	it("saves a start date through the card PATCH and settles the draft", async () => {
 		mockUpdateCard.mockResolvedValue({
 			...card,
