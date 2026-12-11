@@ -47,7 +47,12 @@ function renderChip(
 ) {
 	return render(
 		<div onClick={parent.onClick} onPointerDown={parent.onPointerDown}>
-			<CardChecklistChip cardId={41} checklist={checklist} editable />
+			<CardChecklistChip
+				cardId={41}
+				cardVersion={3}
+				checklist={checklist}
+				editable
+			/>
 		</div>,
 	);
 }
@@ -65,7 +70,13 @@ describe("CardChecklistChip", () => {
 	afterEach(() => cleanup());
 
 	it("draws one segment per item, filled for done ones", () => {
-		render(<CardChecklistChip cardId={41} checklist={{ done: 2, total: 5 }} />);
+		render(
+			<CardChecklistChip
+				cardId={41}
+				cardVersion={3}
+				checklist={{ done: 2, total: 5 }}
+			/>,
+		);
 		const face = screen.getByRole("img", { name: "Checklist: 2 of 5 done" });
 		expect(face.textContent).toBe("2/5");
 		expect(segments()).toHaveLength(5);
@@ -75,7 +86,11 @@ describe("CardChecklistChip", () => {
 
 	it("uses one continuous bar for long checklists", () => {
 		render(
-			<CardChecklistChip cardId={41} checklist={{ done: 3, total: 12 }} />,
+			<CardChecklistChip
+				cardId={41}
+				cardVersion={3}
+				checklist={{ done: 3, total: 12 }}
+			/>,
 		);
 		expect(segments()).toHaveLength(1);
 		expect(segments()[0].style.width).toBe("25%");
@@ -99,16 +114,23 @@ describe("CardChecklistChip", () => {
 	});
 
 	it("saves a toggle and moves the bar at once", async () => {
-		apiMocks.updateChecklistItem.mockResolvedValue(item(2, "Review", true));
+		apiMocks.updateChecklistItem.mockResolvedValue({
+			...item(2, "Review", true),
+			cardVersion: 4,
+		});
 		renderChip();
 		fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
 		await flush();
 		await act(async () => {
 			fireEvent.click(screen.getByRole("checkbox", { name: "Review" }));
 		});
-		expect(apiMocks.updateChecklistItem).toHaveBeenCalledWith(7, 41, 2, {
-			done: true,
-		});
+		expect(apiMocks.updateChecklistItem).toHaveBeenCalledWith(
+			7,
+			41,
+			2,
+			{ done: true },
+			3,
+		);
 		expect(
 			(screen.getByRole("checkbox", { name: "Review" }) as HTMLInputElement)
 				.checked,
@@ -140,7 +162,10 @@ describe("CardChecklistChip", () => {
 
 	it("ignores a list fetched before a toggle", async () => {
 		let resolveReload: (v: { items: ChecklistItem[] }) => void = () => {};
-		apiMocks.updateChecklistItem.mockResolvedValue(item(2, "Review", true));
+		apiMocks.updateChecklistItem.mockResolvedValue({
+			...item(2, "Review", true),
+			cardVersion: 4,
+		});
 		const view = renderChip();
 		fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
 		await flush();
@@ -152,6 +177,7 @@ describe("CardChecklistChip", () => {
 			<div>
 				<CardChecklistChip
 					cardId={41}
+					cardVersion={3}
 					checklist={{ done: 0, total: 2 }}
 					editable
 				/>
@@ -211,7 +237,10 @@ describe("CardChecklistChip", () => {
 		});
 
 		it("adds an item with Enter and keeps the popover open", async () => {
-			apiMocks.addChecklistItem.mockResolvedValue(item(3, "Ship", false));
+			apiMocks.addChecklistItem.mockResolvedValue({
+				...item(3, "Ship", false),
+				cardVersion: 4,
+			});
 			renderChip();
 			fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
 			await flush();
@@ -219,7 +248,7 @@ describe("CardChecklistChip", () => {
 			await act(async () => {
 				fireEvent.keyDown(addField(), { key: "Enter" });
 			});
-			expect(apiMocks.addChecklistItem).toHaveBeenCalledWith(7, 41, "Ship");
+			expect(apiMocks.addChecklistItem).toHaveBeenCalledWith(7, 41, "Ship", 3);
 			expect(screen.getByRole("checkbox", { name: "Ship" })).toBeTruthy();
 			expect((addField() as HTMLInputElement).value).toBe("");
 			expect(screen.getByRole("dialog", { name: "Checklist" })).toBeTruthy();
@@ -245,7 +274,10 @@ describe("CardChecklistChip", () => {
 
 		it("keeps the popover open when the first item's refresh lands", async () => {
 			apiMocks.listChecklistItems.mockResolvedValue({ items: [] });
-			apiMocks.addChecklistItem.mockResolvedValue(item(3, "Ship", false));
+			apiMocks.addChecklistItem.mockResolvedValue({
+				...item(3, "Ship", false),
+				cardVersion: 4,
+			});
 			const view = renderChip({ done: 0, total: 0 });
 			fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
 			await flush();
@@ -260,6 +292,7 @@ describe("CardChecklistChip", () => {
 				<div>
 					<CardChecklistChip
 						cardId={41}
+						cardVersion={3}
 						checklist={{ done: 0, total: 1 }}
 						editable
 					/>
@@ -268,6 +301,86 @@ describe("CardChecklistChip", () => {
 			await flush();
 			expect(screen.getByRole("dialog", { name: "Checklist" })).toBeTruthy();
 			expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+		});
+	});
+
+	describe("card version", () => {
+		it("sends the version from the previous write with the next one", async () => {
+			let resolveFirst: (v: unknown) => void = () => {};
+			apiMocks.updateChecklistItem
+				.mockImplementationOnce(
+					() => new Promise((resolve) => (resolveFirst = resolve)),
+				)
+				.mockResolvedValueOnce({ ...item(1, "Draft", false), cardVersion: 5 });
+			renderChip();
+			fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
+			await flush();
+			fireEvent.click(screen.getByRole("checkbox", { name: "Review" }));
+			fireEvent.click(screen.getByRole("checkbox", { name: "Draft" }));
+			await act(async () => {});
+			// The second toggle waits for the first instead of racing it.
+			expect(apiMocks.updateChecklistItem).toHaveBeenCalledTimes(1);
+			await act(async () => {
+				resolveFirst({ ...item(2, "Review", true), cardVersion: 4 });
+			});
+			expect(apiMocks.updateChecklistItem).toHaveBeenCalledTimes(2);
+			expect(apiMocks.updateChecklistItem).toHaveBeenLastCalledWith(
+				7,
+				41,
+				1,
+				{ done: false },
+				4,
+			);
+		});
+
+		it("reverts, explains and reloads on a version conflict", async () => {
+			const { ApiError } = await import("../../shared/apiRequest");
+			apiMocks.updateChecklistItem.mockRejectedValue(
+				new ApiError(
+					"Someone else updated this card first.",
+					409,
+					"version_conflict",
+				),
+			);
+			renderChip();
+			fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
+			await flush();
+			expect(apiMocks.listChecklistItems).toHaveBeenCalledTimes(1);
+			await act(async () => {
+				fireEvent.click(screen.getByRole("checkbox", { name: "Review" }));
+			});
+			await flush();
+			expect(
+				(screen.getByRole("checkbox", { name: "Review" }) as HTMLInputElement)
+					.checked,
+			).toBe(false);
+			expect(screen.getByRole("alert").textContent).toBe(
+				"Someone else changed this card. Showing the latest.",
+			);
+			expect(apiMocks.listChecklistItems).toHaveBeenCalledTimes(2);
+		});
+
+		it("drops a toggle queued behind a conflict", async () => {
+			const { ApiError } = await import("../../shared/apiRequest");
+			let rejectFirst: (e: unknown) => void = () => {};
+			apiMocks.updateChecklistItem.mockImplementationOnce(
+				() => new Promise((_r, reject) => (rejectFirst = reject)),
+			);
+			renderChip();
+			fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
+			await flush();
+			fireEvent.click(screen.getByRole("checkbox", { name: "Review" }));
+			fireEvent.click(screen.getByRole("checkbox", { name: "Draft" }));
+			await act(async () => {});
+			await act(async () => {
+				rejectFirst(new ApiError("stale", 409, "version_conflict"));
+			});
+			await flush();
+			expect(apiMocks.updateChecklistItem).toHaveBeenCalledTimes(1);
+			expect(
+				(screen.getByRole("checkbox", { name: "Draft" }) as HTMLInputElement)
+					.checked,
+			).toBe(true);
 		});
 	});
 });

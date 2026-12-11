@@ -100,6 +100,7 @@ export function CardBody({
 				{(checklist.total > 0 || checklistEditable) && (
 					<CardChecklistChip
 						cardId={card.id}
+						cardVersion={card.version}
 						checklist={checklist}
 						editable={checklistEditable}
 					/>

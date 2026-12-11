@@ -4,6 +4,11 @@ import { api } from "../../api";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { ChecklistAddForm } from "./ChecklistAddForm";
 import type { ChecklistItem } from "./checklistTypes";
+import {
+	CHECKLIST_CONFLICT_MESSAGE,
+	type ChecklistWriteOutcome,
+	useChecklistWrites,
+} from "./useChecklistWrites";
 
 /**
  * Card checklist (#237): check, add and remove items. Each write updates the
@@ -12,17 +17,23 @@ import type { ChecklistItem } from "./checklistTypes";
  */
 export function ChecklistSection({
 	cardId,
+	cardVersion,
 	refreshTick,
 }: {
 	cardId: number;
+	/** Sent with every write; a stale one is refused with a conflict. */
+	cardVersion: number;
 	refreshTick: number;
 }) {
 	const { activeWorkspaceId: ws } = useWorkspace();
 	const [items, setItems] = useState<ChecklistItem[]>([]);
 	const [error, setError] = useState<string | null>(null);
+	const [reloadTick, setReloadTick] = useState(0);
+	const runWrite = useChecklistWrites(cardVersion);
 	const latestRefreshTickRef = useRef(refreshTick);
 	latestRefreshTickRef.current = refreshTick;
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reloadTick refetches after a conflict.
 	useEffect(() => {
 		if (ws === null) return;
 		const requestRefreshTick = refreshTick;
@@ -38,41 +49,58 @@ export function ChecklistSection({
 		return () => {
 			active = false;
 		};
-	}, [ws, cardId, refreshTick]);
+	}, [ws, cardId, refreshTick, reloadTick]);
 
-	async function attempt(write: (workspaceId: number) => Promise<void>) {
-		if (ws === null) return false;
+	/** Runs one write; on failure shows why, and on a conflict resyncs. */
+	async function attempt<T extends { cardVersion: number }>(
+		write: (workspaceId: number, version: number) => Promise<T>,
+	): Promise<ChecklistWriteOutcome<T>> {
+		if (ws === null) return { kind: "error" };
 		setError(null);
-		try {
-			await write(ws);
-			return true;
-		} catch {
+		const outcome = await runWrite((version) => write(ws, version));
+		if (outcome.kind === "conflict") {
+			setError(CHECKLIST_CONFLICT_MESSAGE);
+			setReloadTick((t) => t + 1);
+		} else if (outcome.kind === "error") {
 			setError("Couldn't update the checklist. Try again.");
-			return false;
 		}
+		return outcome;
 	}
 
-	const add = (title: string) =>
-		attempt(async (w) => {
-			const created = await api.addChecklistItem(w, cardId, title);
-			setItems((prev) =>
-				prev.some((i) => i.id === created.id) ? prev : [...prev, created],
-			);
-		});
+	const add = async (title: string) => {
+		const outcome = await attempt((w, version) =>
+			api.addChecklistItem(w, cardId, title, version),
+		);
+		if (outcome.kind !== "ok") return false;
+		const { cardVersion: _v, ...created } = outcome.value;
+		setItems((prev) =>
+			prev.some((i) => i.id === created.id) ? prev : [...prev, created],
+		);
+		return true;
+	};
 
-	const toggle = (item: ChecklistItem) =>
-		attempt(async (w) => {
-			const updated = await api.updateChecklistItem(w, cardId, item.id, {
-				done: !item.done,
-			});
-			setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
-		});
+	const toggle = async (item: ChecklistItem) => {
+		const outcome = await attempt((w, version) =>
+			api.updateChecklistItem(
+				w,
+				cardId,
+				item.id,
+				{ done: !item.done },
+				version,
+			),
+		);
+		if (outcome.kind !== "ok") return;
+		const { cardVersion: _v, ...updated } = outcome.value;
+		setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+	};
 
-	const remove = (item: ChecklistItem) =>
-		attempt(async (w) => {
-			await api.removeChecklistItem(w, cardId, item.id);
-			setItems((prev) => prev.filter((i) => i.id !== item.id));
-		});
+	const remove = async (item: ChecklistItem) => {
+		const outcome = await attempt((w, version) =>
+			api.removeChecklistItem(w, cardId, item.id, version),
+		);
+		if (outcome.kind !== "ok") return;
+		setItems((prev) => prev.filter((i) => i.id !== item.id));
+	};
 
 	const done = items.filter((i) => i.done).length;
 

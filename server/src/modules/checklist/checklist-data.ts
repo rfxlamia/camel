@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import type { DBExecutor } from "../../db/kysely.js";
 
 export type ChecklistItemResponse = {
@@ -118,4 +119,21 @@ export async function deleteChecklistItem(dbExec: DBExecutor, itemId: number) {
 		.deleteFrom("card_checklist_items")
 		.where("id", "=", itemId)
 		.execute();
+}
+
+/**
+ * Every checklist write counts as a card change: bumps the card's version
+ * (optimistic locking) and returns the new one. Call with the card locked.
+ */
+export async function bumpCardVersion(
+	dbExec: DBExecutor,
+	cardId: number,
+): Promise<number> {
+	const row = await dbExec
+		.updateTable("cards")
+		.set({ version: sql`version + 1` })
+		.where("id", "=", cardId)
+		.returning("version")
+		.executeTakeFirstOrThrow();
+	return row.version;
 }

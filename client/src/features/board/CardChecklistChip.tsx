@@ -15,6 +15,8 @@ export const CHECKLIST_MAX_SEGMENTS = 8;
 
 interface Props {
 	cardId: number;
+	/** The card's version, sent with each checklist write. */
+	cardVersion: number;
 	checklist: ChecklistSummary;
 	/** Read-only (drag overlay, previews) when false. */
 	editable?: boolean;
@@ -77,7 +79,12 @@ function ChecklistFace(summary: ChecklistSummary) {
  * just the checklist icon when there are no items yet. When editable it
  * opens a popover where items can be checked off and added.
  */
-export function CardChecklistChip({ cardId, checklist, editable }: Props) {
+export function CardChecklistChip({
+	cardId,
+	cardVersion,
+	checklist,
+	editable,
+}: Props) {
 	if (!editable) {
 		return (
 			<span
@@ -89,14 +96,22 @@ export function CardChecklistChip({ cardId, checklist, editable }: Props) {
 			</span>
 		);
 	}
-	return <InteractiveChecklistChip cardId={cardId} checklist={checklist} />;
+	return (
+		<InteractiveChecklistChip
+			cardId={cardId}
+			cardVersion={cardVersion}
+			checklist={checklist}
+		/>
+	);
 }
 
 function InteractiveChecklistChip({
 	cardId,
+	cardVersion,
 	checklist,
 }: {
 	cardId: number;
+	cardVersion: number;
 	checklist: ChecklistSummary;
 }) {
 	const chipRef = useRef<HTMLButtonElement>(null);
@@ -155,6 +170,7 @@ function InteractiveChecklistChip({
 			>
 				<CardChecklistItems
 					cardId={cardId}
+					cardVersion={cardVersion}
 					summaryKey={summaryKey}
 					onSummary={(next) =>
 						setLocal(
