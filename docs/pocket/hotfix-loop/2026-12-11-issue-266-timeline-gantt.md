@@ -26,8 +26,8 @@
 |---|-------|-----------|----------|--------|--------|
 | C1 | Server: board cards read/write startDate | — | AC1 | DONE | 256dd012 |
 | C2 | Client: start date field in card detail, bar spans start..due | AC1 | — | DONE | b54389fd |
-| C3 | Vendor Kibo Gantt (split ≤300 lines), timeline on it with phase groups | AC2 | — | DONE | (this commit) |
-| C4 | Bar content: range, avatar, %, check | AC3 | — | TODO | — |
+| C3 | Vendor Kibo Gantt (split ≤300 lines), timeline on it with phase groups | AC2 | — | DONE | 5022c280 |
+| C4 | Bar content: range, avatar, %, check | AC3 | — | DONE | (this commit) |
 | C5 | Week header, weekends, single Today line, zoom/nav | AC4 | — | TODO | — |
 | C6 | Milestone diamonds + dashed lines | AC5 | — | TODO | — |
 | C7 | Click opens item; drag move/resize persists, 409 revert | AC6, AC8 | — | TODO | — |
@@ -66,5 +66,8 @@
   Behaviour changes from the old timeline: undated items are rows saying "No dates" (no separate Unscheduled list); items outside the window say "Outside this view"; one today line instead of one per row; the phase rollup chip stays in the group header; the phase header is a dot, caps name and count rather than a tinted heading. TrackerProjectPage colour test now checks the sidebar dot and the bar.
   Kibo adapted to a fixed window (windowStart, days) with string dates and no new deps; MIT notice in client/src/features/tracker/gantt/NOTICE.md. Drag lands in C7.
   Verify: C3 tests red first (8 failing), green after; `npm run test` server 1653 passed, client 1894 passed; typecheck, lint clean; `make check` passed.
+
+- 2026-12-11 C4 review APPROVED with 5 warnings. Applied: same-day range shows one date (new shared formatDueRange, also used by the phase header and project card instead of their own copies); the range test uses an item that starts before the window and asserts its real start. Accepted: a one-day bar clips its content from the right (avatar first, then range, percent, check). E2E stays in C8.
+  Verify: tests red first (3 failing), green after; `npm run test` server 1653 passed, client 1897 passed; typecheck, lint clean; `make check` passed.
 
 ## Amendments

@@ -16,6 +16,7 @@ import {
 	GanttTimeline,
 	GanttToday,
 } from "./gantt";
+import { TrackerGanttBarContent } from "./TrackerGanttBarContent";
 import { TrackerProgressChip } from "./TrackerProgressBar";
 import {
 	addDays,
@@ -77,10 +78,7 @@ function ItemRow({ row, palette }: { row: TimelineRow; palette: Palette }) {
 					bar.clippedStart ? "rounded-l-none" : "rounded-l-full"
 				} ${bar.clippedEnd ? "rounded-r-none" : "rounded-r-full"}`}
 			>
-				<div
-					className="h-full bg-current opacity-30"
-					style={{ width: `${row.percent}%` }}
-				/>
+				<TrackerGanttBarContent row={row} />
 			</GanttFeatureItem>
 		</GanttFeatureRow>
 	);

@@ -1,6 +1,6 @@
 import { Folder } from "lucide-react";
 import { useNavigate } from "react-router";
-import { formatDueDate } from "../../shared/boardViewUtils";
+import { formatDueRange } from "../../shared/boardViewUtils";
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import {
 	deriveBounds,
@@ -18,12 +18,7 @@ interface Props {
 
 function formatDateRange(items: TrackerItem[]): string | null {
 	const { startDate, endDate } = deriveBounds(items);
-	if (startDate && endDate) {
-		return `${formatDueDate(startDate)} – ${formatDueDate(endDate)}`;
-	}
-	if (startDate) return formatDueDate(startDate);
-	if (endDate) return formatDueDate(endDate);
-	return null;
+	return formatDueRange(startDate, endDate);
 }
 
 export default function TrackerProjectCard({ project, items }: Props) {

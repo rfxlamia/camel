@@ -246,3 +246,50 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 		expect(screen.queryByRole("list", { name: "Milestones" })).toBe(null);
 	});
 });
+
+describe("timeline bar content (AC3)", () => {
+	it("shows the item's real dates, first assignee, percent and a done check", () => {
+		const { timeline } = renderTimeline([
+			item({
+				id: 1,
+				title: "Wireframes",
+				startDate: "2026-12-03",
+				endDate: "2026-12-10",
+				status: done,
+				assignees: [
+					{ id: 5, username: "budi", displayName: "Budi Santoso" },
+					{ id: 6, username: "ani", displayName: "Ani" },
+				],
+			}),
+		]);
+		const bar = within(timeline).getByRole("img", { name: /Wireframes/ });
+		expect(within(bar).getByTestId("gantt-bar-range").textContent).toBe(
+			"Dec 3 – Dec 10",
+		);
+		expect(within(bar).getByTestId("gantt-bar-avatar").textContent).toBe("BS");
+		expect(within(bar).getByTestId("gantt-bar-percent").textContent).toBe(
+			"100%",
+		);
+		expect(within(bar).getByTestId("gantt-bar-done")).toBeTruthy();
+	});
+
+	it("leaves out the avatar and check for an unassigned item in progress", () => {
+		const { timeline } = renderTimeline([
+			item({
+				id: 2,
+				source: "board",
+				dueDate: "2026-12-10",
+				checklist: { done: 1, total: 4 },
+			}),
+		]);
+		const bar = within(timeline).getByRole("img");
+		expect(within(bar).getByTestId("gantt-bar-range").textContent).toBe(
+			"Dec 10",
+		);
+		expect(within(bar).getByTestId("gantt-bar-percent").textContent).toBe(
+			"25%",
+		);
+		expect(within(bar).queryByTestId("gantt-bar-avatar")).toBe(null);
+		expect(within(bar).queryByTestId("gantt-bar-done")).toBe(null);
+	});
+});
