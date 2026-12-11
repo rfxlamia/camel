@@ -4,6 +4,7 @@ import type { PickerOption } from "../../shared/TrackerPropertyPicker";
 import { CardOptionList } from "./CardOptionList";
 import { CardPlacementFace } from "./CardPlacementFace";
 import { CardSingleSelectChip } from "./CardSingleSelectChip";
+import { useCardCatalogCreate } from "./useCardCatalogCreate";
 
 const NO_PHASE = "no-phase";
 
@@ -62,6 +63,7 @@ function CardPhasePicker({
 	onPick,
 }: Omit<Props, "onChange"> & { onPick: (phaseId: number | null) => void }) {
 	const catalogs = useTaskMetadataCatalogs();
+	const { createPhase } = useCardCatalogCreate();
 	const entry = catalogs.project;
 	const project =
 		entry.status === "ready"
@@ -95,6 +97,18 @@ function CardPhasePicker({
 			loadingText="Loading phases…"
 			failedText="Couldn't load phases."
 			emptyText="No phases in this project yet."
+			create={
+				// Only under a project the catalog lists, so the new phase shows up.
+				project
+					? {
+							label: (name) => `Create phase "${name}"`,
+							onCreate: async (name) => {
+								const created = await createPhase(projectId, name);
+								onPick(created.id);
+							},
+						}
+					: undefined
+			}
 		/>
 	);
 }

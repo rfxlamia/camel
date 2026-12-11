@@ -4,6 +4,7 @@ import type { PickerOption } from "../../shared/TrackerPropertyPicker";
 import { CardOptionList } from "./CardOptionList";
 import { CardPlacementFace } from "./CardPlacementFace";
 import { CardSingleSelectChip } from "./CardSingleSelectChip";
+import { useCardCatalogCreate } from "./useCardCatalogCreate";
 
 const NO_PROJECT = "no-project";
 
@@ -57,6 +58,7 @@ function CardProjectPicker({
 	onPick: (projectId: number | null) => void;
 }) {
 	const catalogs = useTaskMetadataCatalogs();
+	const { createProject } = useCardCatalogCreate();
 	const entry = catalogs.project;
 	const listed = entry.status === "ready" ? entry.items : [];
 	const projects = [...listed]
@@ -87,6 +89,13 @@ function CardProjectPicker({
 			loadingText="Loading projects…"
 			failedText="Couldn't load projects."
 			emptyText="No projects in this workspace yet."
+			create={{
+				label: (name) => `Create project "${name}"`,
+				onCreate: async (name) => {
+					const created = await createProject(name);
+					onPick(created.id);
+				},
+			}}
 		/>
 	);
 }

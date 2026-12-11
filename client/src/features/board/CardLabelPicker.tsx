@@ -1,9 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
 import { LabelDot } from "../../shared/TrackerGlyphs";
 import type { PickerOption } from "../../shared/TrackerPropertyPicker";
 import type { TrackerVocabulary } from "../../types";
 import { CardOptionList } from "./CardOptionList";
+import { useCardCatalogCreate } from "./useCardCatalogCreate";
 
 interface Props {
 	/** The card's saved labels; kept selectable even if the catalog drops them. */
@@ -18,15 +19,18 @@ interface Props {
  */
 export function CardLabelPicker({ labels, draft, onToggle }: Props) {
 	const catalogs = useTaskMetadataCatalogs();
+	const { createLabel } = useCardCatalogCreate();
 	const entry = catalogs.label;
+	// Labels made here, shown until the catalog refresh lists them.
+	const [created, setCreated] = useState<TrackerVocabulary[]>([]);
 
 	const pickable = useMemo<TrackerVocabulary[]>(() => {
-		const listed = entry.status === "ready" ? entry.items : [];
-		const missing = labels.filter((l) => !listed.some((i) => i.id === l.id));
-		return [...listed, ...missing].sort(
-			(a, b) => a.position - b.position || a.id - b.id,
-		);
-	}, [labels, entry]);
+		const merged = entry.status === "ready" ? [...entry.items] : [];
+		for (const label of [...labels, ...created]) {
+			if (!merged.some((i) => i.id === label.id)) merged.push(label);
+		}
+		return merged.sort((a, b) => a.position - b.position || a.id - b.id);
+	}, [labels, entry, created]);
 
 	const options = useMemo<PickerOption[]>(
 		() =>
@@ -54,7 +58,15 @@ export function CardLabelPicker({ labels, draft, onToggle }: Props) {
 			listLabel="Workspace labels"
 			loadingText="Loading labels…"
 			failedText="Couldn't load labels."
-			emptyText="No labels in this workspace yet."
+			emptyText="No labels yet. Type a name to create one."
+			create={{
+				label: (name) => `Create label "${name}"`,
+				onCreate: async (name) => {
+					const label = await createLabel(name);
+					setCreated((prev) => [...prev, label]);
+					onToggle(label.id);
+				},
+			}}
 		/>
 	);
 }

@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import {
 	type KeyboardEvent,
 	useEffect,
@@ -11,6 +12,16 @@ import { TrackerPropertyPickerPanel } from "../../shared/TrackerPropertyPickerPa
 
 export type CardOptionListStatus = "loading" | "ready" | "failed" | "empty";
 
+/** Lets the user add the typed name to the catalog from the picker. */
+export interface CardOptionCreate {
+	/** Row text for a typed name, e.g. `Create project "Apollo"`. */
+	label: (name: string) => string;
+	/** Rejects with an Error whose message is shown in the picker. */
+	onCreate: (name: string) => Promise<void>;
+}
+
+const CREATE_ID = "__create__";
+
 interface Props {
 	status: CardOptionListStatus;
 	onRetry: () => void;
@@ -23,6 +34,7 @@ interface Props {
 	loadingText: string;
 	failedText: string;
 	emptyText: string;
+	create?: CardOptionCreate;
 }
 
 const messageClass = "px-1 py-2 text-neutral-600 text-sm";
@@ -43,12 +55,17 @@ export function CardOptionList({
 	loadingText,
 	failedText,
 	emptyText,
+	create,
 }: Props) {
 	const [query, setQuery] = useState("");
 	const [active, setActive] = useState(0);
+	const [creating, setCreating] = useState(false);
+	const [createError, setCreateError] = useState<string | null>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const listboxId = useId();
-	const ready = status === "ready";
+	// With create, an empty catalog still shows the search so a name can be typed.
+	const listStatus = create && status === "empty" ? "ready" : status;
+	const ready = listStatus === "ready";
 
 	// autoFocus misses while the popover is still hidden for measuring.
 	useEffect(() => {
@@ -57,19 +74,56 @@ export function CardOptionList({
 		return () => cancelAnimationFrame(frame);
 	}, [ready]);
 
+	const name = query.trim();
 	const filtered = useMemo(() => {
-		const q = query.trim().toLowerCase();
+		const q = name.toLowerCase();
 		if (!q) return options;
-		return options.filter(
+		const matches = options.filter(
 			(option) =>
 				option.label.toLowerCase().includes(q) ||
 				(option.hint?.toLowerCase().includes(q) ?? false),
 		);
-	}, [options, query]);
+		const taken = options.some((option) => option.label.toLowerCase() === q);
+		if (!create || taken) return matches;
+		return [
+			...matches,
+			{
+				id: CREATE_ID,
+				label: creating ? "Creating…" : create.label(name),
+				icon: <Plus size={14} className="shrink-0" aria-hidden />,
+				selected: false,
+			},
+		];
+	}, [options, name, create, creating]);
 
-	if (status === "loading")
+	const runCreate = async () => {
+		if (!create || creating || !name) return;
+		setCreating(true);
+		setCreateError(null);
+		try {
+			await create.onCreate(name);
+			setQuery("");
+			setActive(0);
+		} catch (error) {
+			setCreateError(
+				error instanceof Error && error.message
+					? error.message
+					: "Couldn't create it. Try again.",
+			);
+		} finally {
+			setCreating(false);
+		}
+	};
+
+	// The synthetic create row never reaches the caller's onChoose.
+	const choose = (id: string) => {
+		if (id === CREATE_ID) void runCreate();
+		else onChoose(id);
+	};
+
+	if (listStatus === "loading")
 		return <p className={messageClass}>{loadingText}</p>;
-	if (status === "failed") {
+	if (listStatus === "failed") {
 		return (
 			<div className="flex items-center justify-between gap-2 px-1 py-1">
 				<p className="text-neutral-600 text-sm">{failedText}</p>
@@ -83,11 +137,12 @@ export function CardOptionList({
 			</div>
 		);
 	}
-	if (status === "empty") return <p className={messageClass}>{emptyText}</p>;
+	if (listStatus === "empty")
+		return <p className={messageClass}>{emptyText}</p>;
 
 	const chooseAt = (index: number) => {
 		const option = filtered[index];
-		if (option) onChoose(option.id);
+		if (option) choose(option.id);
 	};
 
 	const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -117,6 +172,7 @@ export function CardOptionList({
 				onQueryChange={(next) => {
 					setQuery(next);
 					setActive(0);
+					setCreateError(null);
 				}}
 				onKeyDown={onKeyDown}
 				searchLabel={searchLabel}
@@ -126,9 +182,17 @@ export function CardOptionList({
 				multiple={multiple}
 				active={active}
 				onActiveChange={setActive}
-				onChoose={onChoose}
+				onChoose={choose}
 				inputRef={inputRef}
 			/>
+			{create && options.length === 0 && !name && (
+				<p className="px-4 pb-2 text-neutral-600 text-sm">{emptyText}</p>
+			)}
+			{createError && (
+				<p role="alert" className="px-4 pb-2 text-error-900 text-sm">
+					{createError}
+				</p>
+			)}
 		</div>
 	);
 }

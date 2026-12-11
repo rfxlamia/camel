@@ -12,6 +12,21 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Card, CardAttachment } from "../../types";
 import CardView, { CardBody } from "./CardView";
 
+const apiMocks = vi.hoisted(() => ({
+	createTrackerProject: vi.fn(),
+	createTrackerPhase: vi.fn(),
+	createTrackerVocabulary: vi.fn(),
+}));
+
+vi.mock("../../api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../api")>();
+	return { ...actual, api: { ...actual.api, ...apiMocks } };
+});
+
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ activeWorkspaceId: 7 }),
+}));
+
 vi.mock("../../shared/TaskMetadataCatalogProvider", () => ({
 	useTaskMetadataCatalogs: () => ({
 		assignee: {

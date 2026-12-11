@@ -1,7 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TrackerProject, TrackerVocabulary, WorkspaceMember } from "../types";
+import type {
+	TrackerProject,
+	TrackerVocabulary,
+	WorkspaceMember,
+} from "../types";
 import {
 	TaskMetadataCatalogProvider,
 	useTaskMetadataCatalogs,
@@ -20,10 +31,12 @@ const {
 
 vi.mock("../api", () => ({
 	api: {
-		getWorkspaceMembers: (...args: unknown[]) => mockGetWorkspaceMembers(...args),
+		getWorkspaceMembers: (...args: unknown[]) =>
+			mockGetWorkspaceMembers(...args),
 		listTrackerVocabularies: (...args: unknown[]) =>
 			mockListTrackerVocabularies(...args),
-		listTrackerProjects: (...args: unknown[]) => mockListTrackerProjects(...args),
+		listTrackerProjects: (...args: unknown[]) =>
+			mockListTrackerProjects(...args),
 	},
 }));
 
@@ -80,7 +93,9 @@ function CatalogConsumer({
 						<span data-testid={`field-${field.id}`}>{field.label}</span>
 						<span data-testid={`state-${field.id}`}>{field.catalogState}</span>
 						{field.errorMessage ? (
-							<span data-testid={`error-${field.id}`}>{field.errorMessage}</span>
+							<span data-testid={`error-${field.id}`}>
+								{field.errorMessage}
+							</span>
 						) : null}
 						{field.onRetry ? (
 							<button type="button" onClick={field.onRetry}>
@@ -100,7 +115,9 @@ function CatalogConsumer({
 
 function renderProvider(
 	workspaceId = 7,
-	extra?: { onReady?: (value: ReturnType<typeof useTaskMetadataCatalogs>) => void },
+	extra?: {
+		onReady?: (value: ReturnType<typeof useTaskMetadataCatalogs>) => void;
+	},
 ) {
 	return render(
 		<TaskMetadataCatalogProvider workspaceId={workspaceId}>
@@ -131,7 +148,9 @@ describe("TaskMetadataCatalogProvider", () => {
 	afterEach(() => cleanup());
 
 	it("Continue when one catalog fails", async () => {
-		mockGetWorkspaceMembers.mockRejectedValue(new Error("Assignee catalog failed"));
+		mockGetWorkspaceMembers.mockRejectedValue(
+			new Error("Assignee catalog failed"),
+		);
 
 		renderProvider();
 
@@ -157,10 +176,13 @@ describe("TaskMetadataCatalogProvider", () => {
 	});
 
 	it("Distinguish loading, empty, and failed catalogs", async () => {
-		let resolveAssignee: (value: { members: WorkspaceMember[] }) => void = () => {};
-		const assigneePending = new Promise<{ members: WorkspaceMember[] }>((resolve) => {
-			resolveAssignee = resolve;
-		});
+		let resolveAssignee: (value: { members: WorkspaceMember[] }) => void =
+			() => {};
+		const assigneePending = new Promise<{ members: WorkspaceMember[] }>(
+			(resolve) => {
+				resolveAssignee = resolve;
+			},
+		);
 		mockGetWorkspaceMembers.mockReturnValue(assigneePending);
 		mockListTrackerVocabularies.mockImplementation(
 			(_workspaceId: number, kind: string) => {
@@ -211,13 +233,19 @@ describe("TaskMetadataCatalogProvider", () => {
 		expect(mockGetWorkspaceMembers).toHaveBeenCalledTimes(1);
 		expect(mockListTrackerProjects).toHaveBeenCalledTimes(1);
 		expect(
-			mockListTrackerVocabularies.mock.calls.filter(([, kind]) => kind === "priority"),
+			mockListTrackerVocabularies.mock.calls.filter(
+				([, kind]) => kind === "priority",
+			),
 		).toHaveLength(1);
 		expect(
-			mockListTrackerVocabularies.mock.calls.filter(([, kind]) => kind === "label"),
+			mockListTrackerVocabularies.mock.calls.filter(
+				([, kind]) => kind === "label",
+			),
 		).toHaveLength(1);
 		expect(
-			mockListTrackerVocabularies.mock.calls.filter(([, kind]) => kind === "status"),
+			mockListTrackerVocabularies.mock.calls.filter(
+				([, kind]) => kind === "status",
+			),
 		).toHaveLength(1);
 
 		rerender(
@@ -239,15 +267,28 @@ describe("TaskMetadataCatalogProvider", () => {
 
 	it("ignores stale workspace catalog responses after workspace switch", async () => {
 		const ws7Members: WorkspaceMember[] = [
-			{ userId: 1, username: "ws7", displayName: "Workspace 7", role: "member" },
+			{
+				userId: 1,
+				username: "ws7",
+				displayName: "Workspace 7",
+				role: "member",
+			},
 		];
 		const ws9Members: WorkspaceMember[] = [
-			{ userId: 2, username: "ws9", displayName: "Workspace 9", role: "member" },
+			{
+				userId: 2,
+				username: "ws9",
+				displayName: "Workspace 9",
+				role: "member",
+			},
 		];
-		let resolveWs7Members: (value: { members: WorkspaceMember[] }) => void = () => {};
-		const ws7MembersPending = new Promise<{ members: WorkspaceMember[] }>((resolve) => {
-			resolveWs7Members = resolve;
-		});
+		let resolveWs7Members: (value: { members: WorkspaceMember[] }) => void =
+			() => {};
+		const ws7MembersPending = new Promise<{ members: WorkspaceMember[] }>(
+			(resolve) => {
+				resolveWs7Members = resolve;
+			},
+		);
 
 		mockGetWorkspaceMembers.mockImplementation((workspaceId: number) => {
 			if (workspaceId === 7) return ws7MembersPending;
@@ -287,5 +328,45 @@ describe("TaskMetadataCatalogProvider", () => {
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
 		expect(screen.getByTestId("assignee-ids").textContent).toBe("2");
+	});
+
+	it("refreshes silently: keeps the list while loading and on failure", async () => {
+		let latest: ReturnType<typeof useTaskMetadataCatalogs> | null = null;
+		renderProvider(7, { onReady: (value) => (latest = value) });
+		await waitFor(() => {
+			expect(screen.getByTestId("state-priorityId").textContent).toBe("ready");
+		});
+
+		let rejectReload: (error: Error) => void = () => {};
+		mockListTrackerVocabularies.mockImplementation(
+			() =>
+				new Promise((_resolve, reject) => {
+					rejectReload = reject;
+				}),
+		);
+		await act(async () => {
+			latest?.retry("priority", { silent: true });
+		});
+		expect(screen.getByTestId("state-priorityId").textContent).toBe("ready");
+
+		await act(async () => {
+			rejectReload(new Error("network down"));
+		});
+		expect(screen.getByTestId("state-priorityId").textContent).toBe("ready");
+	});
+
+	it("applies a silent refresh once it lands", async () => {
+		let latest: ReturnType<typeof useTaskMetadataCatalogs> | null = null;
+		renderProvider(7, { onReady: (value) => (latest = value) });
+		await waitFor(() => {
+			expect(screen.getByTestId("state-projectId").textContent).toBe("ready");
+		});
+		mockListTrackerProjects.mockResolvedValue([]);
+		await act(async () => {
+			latest?.retry("project", { silent: true });
+		});
+		await waitFor(() => {
+			expect(screen.getByTestId("state-projectId").textContent).toBe("empty");
+		});
 	});
 });

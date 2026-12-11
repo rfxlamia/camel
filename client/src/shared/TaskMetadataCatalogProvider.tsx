@@ -1,15 +1,19 @@
 import {
 	createContext,
+	type ReactNode,
 	useCallback,
 	useContext,
 	useEffect,
 	useMemo,
 	useRef,
 	useState,
-	type ReactNode,
 } from "react";
 import { api } from "../api";
-import type { TrackerProject, TrackerVocabulary, WorkspaceMember } from "../types";
+import type {
+	TrackerProject,
+	TrackerVocabulary,
+	WorkspaceMember,
+} from "../types";
 
 export type TaskMetadataCatalogKey =
 	| "assignee"
@@ -38,7 +42,11 @@ export interface TaskMetadataCatalogs {
 	label: TaskMetadataCatalogEntry<"label">;
 	status: TaskMetadataCatalogEntry<"status">;
 	project: TaskMetadataCatalogEntry<"project">;
-	retry: (key: TaskMetadataCatalogKey) => void;
+	/**
+	 * Refetch a catalog. `silent` keeps the current entry on screen while the
+	 * request runs, and keeps it if the request fails (used after a create).
+	 */
+	retry: (key: TaskMetadataCatalogKey, options?: { silent?: boolean }) => void;
 }
 
 const loadingCatalogs = (): Omit<TaskMetadataCatalogs, "retry"> => ({
@@ -49,20 +57,28 @@ const loadingCatalogs = (): Omit<TaskMetadataCatalogs, "retry"> => ({
 	project: { status: "loading" },
 });
 
-const TaskMetadataCatalogContext = createContext<TaskMetadataCatalogs | null>(null);
+const TaskMetadataCatalogContext = createContext<TaskMetadataCatalogs | null>(
+	null,
+);
 
 const LOADERS: {
-	[K in TaskMetadataCatalogKey]: (workspaceId: number) => Promise<CatalogItems[K]>;
+	[K in TaskMetadataCatalogKey]: (
+		workspaceId: number,
+	) => Promise<CatalogItems[K]>;
 } = {
 	assignee: (workspaceId) =>
 		api.getWorkspaceMembers(workspaceId).then((result) => result.members),
-	priority: (workspaceId) => api.listTrackerVocabularies(workspaceId, "priority"),
+	priority: (workspaceId) =>
+		api.listTrackerVocabularies(workspaceId, "priority"),
 	label: (workspaceId) => api.listTrackerVocabularies(workspaceId, "label"),
 	status: (workspaceId) => api.listTrackerVocabularies(workspaceId, "status"),
 	project: (workspaceId) => api.listTrackerProjects(workspaceId),
 };
 
-function conciseCatalogError(key: TaskMetadataCatalogKey, error: unknown): string {
+function conciseCatalogError(
+	key: TaskMetadataCatalogKey,
+	error: unknown,
+): string {
 	const fallback = {
 		assignee: "Couldn't load assignees.",
 		priority: "Couldn't load priorities.",
@@ -93,12 +109,14 @@ export function TaskMetadataCatalogProvider({
 	workspaceId: number | null;
 	children: ReactNode;
 }) {
-	const [catalogs, setCatalogs] = useState<Omit<TaskMetadataCatalogs, "retry">>(
-		loadingCatalogs,
-	);
+	const [catalogs, setCatalogs] =
+		useState<Omit<TaskMetadataCatalogs, "retry">>(loadingCatalogs);
 	const loadSeqRef = useRef(0);
 	const inFlightRef = useRef(
-		new Map<string, Promise<TaskMetadataCatalogEntry<TaskMetadataCatalogKey>>>(),
+		new Map<
+			string,
+			Promise<TaskMetadataCatalogEntry<TaskMetadataCatalogKey>>
+		>(),
 	);
 
 	const loadCatalog = useCallback(
@@ -106,6 +124,7 @@ export function TaskMetadataCatalogProvider({
 			key: TaskMetadataCatalogKey,
 			activeWorkspaceId: number,
 			expectedSeq: number,
+			silent = false,
 		) => {
 			const isActive = () => expectedSeq === loadSeqRef.current;
 			const cacheKey = `${activeWorkspaceId}:${key}`;
@@ -118,7 +137,9 @@ export function TaskMetadataCatalogProvider({
 			}
 
 			if (!isActive()) return;
-			setCatalogs((prev) => ({ ...prev, [key]: { status: "loading" } }));
+			if (!silent) {
+				setCatalogs((prev) => ({ ...prev, [key]: { status: "loading" } }));
+			}
 
 			const request = LOADERS[key](activeWorkspaceId)
 				.then((items) => toCatalogEntry(key, items))
@@ -133,17 +154,23 @@ export function TaskMetadataCatalogProvider({
 			inFlightRef.current.set(cacheKey, request);
 			const entry = await request;
 			if (!isActive()) return;
+			if (silent && entry.status === "failed") return;
 			setCatalogs((prev) => ({ ...prev, [key]: entry }));
 		},
 		[],
 	);
 
 	const retry = useCallback(
-		(key: TaskMetadataCatalogKey) => {
+		(key: TaskMetadataCatalogKey, options?: { silent?: boolean }) => {
 			if (workspaceId === null) return;
 			const cacheKey = `${workspaceId}:${key}`;
 			inFlightRef.current.delete(cacheKey);
-			void loadCatalog(key, workspaceId, loadSeqRef.current);
+			void loadCatalog(
+				key,
+				workspaceId,
+				loadSeqRef.current,
+				options?.silent ?? false,
+			);
 		},
 		[loadCatalog, workspaceId],
 	);
@@ -180,7 +207,9 @@ export function TaskMetadataCatalogProvider({
 export function useTaskMetadataCatalogs(): TaskMetadataCatalogs {
 	const value = useContext(TaskMetadataCatalogContext);
 	if (!value) {
-		throw new Error("useTaskMetadataCatalogs must be used within TaskMetadataCatalogProvider");
+		throw new Error(
+			"useTaskMetadataCatalogs must be used within TaskMetadataCatalogProvider",
+		);
 	}
 	return value;
 }

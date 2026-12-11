@@ -15,6 +15,21 @@ const catalogState = vi.hoisted(() => ({
 	current: null as unknown as TaskMetadataCatalogs,
 }));
 
+const apiMocks = vi.hoisted(() => ({
+	createTrackerProject: vi.fn(),
+	createTrackerPhase: vi.fn(),
+	createTrackerVocabulary: vi.fn(),
+}));
+
+vi.mock("../../api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../api")>();
+	return { ...actual, api: { ...actual.api, ...apiMocks } };
+});
+
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ activeWorkspaceId: 7 }),
+}));
+
 vi.mock("../../shared/TaskMetadataCatalogProvider", () => ({
 	useTaskMetadataCatalogs: () => catalogState.current,
 }));
@@ -72,6 +87,10 @@ async function flushFrames() {
 
 const optionNames = () =>
 	screen.getAllByRole("option").map((o) => o.textContent?.replace(/\d+$/, ""));
+
+beforeEach(() => {
+	for (const mock of Object.values(apiMocks)) mock.mockReset();
+});
 
 describe("CardProjectChip", () => {
 	beforeEach(() => setCatalog({ status: "ready", items: [APOLLO, ZEUS] }));
@@ -211,6 +230,52 @@ describe("CardProjectChip", () => {
 				.getAttribute("aria-selected"),
 		).toBe("true");
 	});
+	it("creates a typed project and puts the card in it", async () => {
+		setCatalog({ status: "empty" });
+		apiMocks.createTrackerProject.mockResolvedValue(
+			project(30, "Hermes", 1024),
+		);
+		const onChange = vi.fn().mockResolvedValue("saved");
+		render(
+			<CardProjectChip
+				projectId={null}
+				projectName={null}
+				onChange={onChange}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Project: none" }));
+		fireEvent.change(screen.getByRole("combobox", { name: "Set project" }), {
+			target: { value: "Hermes" },
+		});
+		await act(async () => {
+			fireEvent.click(
+				screen.getByRole("option", { name: 'Create project "Hermes"' }),
+			);
+		});
+		expect(apiMocks.createTrackerProject).toHaveBeenCalledWith(7, {
+			name: "Hermes",
+		});
+		expect(catalogState.current.retry).toHaveBeenCalledWith("project", {
+			silent: true,
+		});
+		expect(onChange).toHaveBeenCalledWith(30);
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("offers no create row for an existing project name", () => {
+		render(
+			<CardProjectChip
+				projectId={null}
+				projectName={null}
+				onChange={vi.fn()}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Project: none" }));
+		fireEvent.change(screen.getByRole("combobox", { name: "Set project" }), {
+			target: { value: "zeus" },
+		});
+		expect(screen.queryByRole("option", { name: /Create project/ })).toBeNull();
+	});
 });
 
 describe("CardPhaseChip", () => {
@@ -308,5 +373,47 @@ describe("CardPhaseChip", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Phase: none" }));
 		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 		expect(catalogState.current.retry).toHaveBeenCalledWith("project");
+	});
+
+	it("creates a typed phase under the card's project", async () => {
+		apiMocks.createTrackerPhase.mockResolvedValue(phase(40, "Launch", 3));
+		const onChange = vi.fn().mockResolvedValue("saved");
+		render(
+			<CardPhaseChip
+				projectId={12}
+				phaseId={null}
+				phaseName={null}
+				onChange={onChange}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Phase: none" }));
+		fireEvent.change(screen.getByRole("combobox", { name: "Set phase" }), {
+			target: { value: "Launch" },
+		});
+		await act(async () => {
+			fireEvent.click(
+				screen.getByRole("option", { name: 'Create phase "Launch"' }),
+			);
+		});
+		expect(apiMocks.createTrackerPhase).toHaveBeenCalledWith(7, 12, {
+			name: "Launch",
+		});
+		expect(onChange).toHaveBeenCalledWith(40);
+	});
+
+	it("offers no phase create when the card's project is not listed", () => {
+		render(
+			<CardPhaseChip
+				projectId={77}
+				phaseId={null}
+				phaseName={null}
+				onChange={vi.fn()}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Phase: none" }));
+		fireEvent.change(screen.getByRole("combobox", { name: "Set phase" }), {
+			target: { value: "Launch" },
+		});
+		expect(screen.queryByRole("option", { name: /Create phase/ })).toBeNull();
 	});
 });

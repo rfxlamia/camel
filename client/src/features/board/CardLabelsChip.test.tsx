@@ -14,6 +14,21 @@ const catalogState = vi.hoisted(() => ({
 	current: null as unknown as TaskMetadataCatalogs,
 }));
 
+const apiMocks = vi.hoisted(() => ({
+	createTrackerProject: vi.fn(),
+	createTrackerPhase: vi.fn(),
+	createTrackerVocabulary: vi.fn(),
+}));
+
+vi.mock("../../api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../api")>();
+	return { ...actual, api: { ...actual.api, ...apiMocks } };
+});
+
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ activeWorkspaceId: 7 }),
+}));
+
 vi.mock("../../shared/TaskMetadataCatalogProvider", () => ({
 	useTaskMetadataCatalogs: () => catalogState.current,
 }));
@@ -246,6 +261,128 @@ describe("CardLabelsChip", () => {
 		setCatalog({ status: "empty" });
 		renderChip();
 		openChip("Labels: none");
-		expect(screen.getByText("No labels in this workspace yet.")).toBeTruthy();
+		expect(
+			screen.getByText("No labels yet. Type a name to create one."),
+		).toBeTruthy();
+	});
+
+	describe("create", () => {
+		beforeEach(() => {
+			for (const mock of Object.values(apiMocks)) mock.mockReset();
+		});
+
+		const typeName = (name: string) =>
+			fireEvent.change(
+				screen.getByRole("combobox", { name: "Search labels" }),
+				{
+					target: { value: name },
+				},
+			);
+
+		it("offers to create a typed name that no label matches", () => {
+			renderChip();
+			openChip("Labels: none");
+			typeName("bug");
+			expect(screen.queryByRole("option", { name: /Create label/ })).toBeNull();
+			typeName("  Urgent ");
+			expect(
+				screen.getByRole("option", { name: 'Create label "Urgent"' }),
+			).toBeTruthy();
+		});
+
+		it("creates the label, lists it and toggles it on", async () => {
+			setCatalog({ status: "empty" });
+			catalogState.current.retry = vi.fn();
+			apiMocks.createTrackerVocabulary.mockResolvedValue(
+				label(20, "Urgent", 1024),
+			);
+			const { onChange } = renderChip();
+			openChip("Labels: none");
+			typeName("Urgent");
+			await act(async () => {
+				fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+			});
+			expect(apiMocks.createTrackerVocabulary).toHaveBeenCalledWith(7, {
+				kind: "label",
+				name: "Urgent",
+				position: 1024,
+			});
+			expect(catalogState.current.retry).toHaveBeenCalledWith("label", {
+				silent: true,
+			});
+			expect(onChange).toHaveBeenCalledWith([20]);
+			// Listed from local state before the catalog refresh lands.
+			expect(option(/Urgent/)).toBeTruthy();
+			expect(screen.getByRole("dialog", { name: "Labels" })).toBeTruthy();
+		});
+
+		it("places a new label after the last one", async () => {
+			apiMocks.createTrackerVocabulary.mockResolvedValue(label(21, "Ops", 4));
+			renderChip();
+			openChip("Labels: none");
+			typeName("Ops");
+			await act(async () => {
+				fireEvent.click(
+					screen.getByRole("option", { name: 'Create label "Ops"' }),
+				);
+			});
+			expect(apiMocks.createTrackerVocabulary).toHaveBeenCalledWith(7, {
+				kind: "label",
+				name: "Ops",
+				position: 3 + 1024,
+			});
+		});
+
+		it("shows the server's reason when the name is taken", async () => {
+			const { ApiError } = await import("../../api");
+			apiMocks.createTrackerVocabulary.mockRejectedValue(
+				new ApiError("Vocabulary name already exists", 409),
+			);
+			const { onChange } = renderChip();
+			openChip("Labels: none");
+			typeName("Ops");
+			await act(async () => {
+				fireEvent.click(
+					screen.getByRole("option", { name: 'Create label "Ops"' }),
+				);
+			});
+			expect(screen.getByRole("alert").textContent).toBe(
+				"Vocabulary name already exists",
+			);
+			expect(onChange).not.toHaveBeenCalled();
+		});
+
+		it("hides other failures behind a retry message", async () => {
+			apiMocks.createTrackerVocabulary.mockRejectedValue(
+				new TypeError("fetch"),
+			);
+			renderChip();
+			openChip("Labels: none");
+			typeName("Ops");
+			await act(async () => {
+				fireEvent.click(
+					screen.getByRole("option", { name: 'Create label "Ops"' }),
+				);
+			});
+			expect(screen.getByRole("alert").textContent).toBe(
+				"Couldn't create the label. Try again.",
+			);
+		});
+
+		it("ignores a second create while one is running", async () => {
+			let resolveCreate: (value: unknown) => void = () => {};
+			apiMocks.createTrackerVocabulary.mockImplementation(
+				() => new Promise((resolve) => (resolveCreate = resolve)),
+			);
+			renderChip();
+			openChip("Labels: none");
+			typeName("Ops");
+			const row = screen.getByRole("option", { name: 'Create label "Ops"' });
+			fireEvent.click(row);
+			expect(row.textContent).toContain("Creating…");
+			fireEvent.click(row);
+			expect(apiMocks.createTrackerVocabulary).toHaveBeenCalledTimes(1);
+			await act(async () => resolveCreate(label(22, "Ops", 4)));
+		});
 	});
 });
