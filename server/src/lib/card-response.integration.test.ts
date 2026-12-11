@@ -323,7 +323,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			const boardCards = board.body.columns.flatMap(
 				(entry: { cards: unknown[] }) => entry.cards,
 			);
-			expect(boardCards).toEqual(expectedCards);
+			// The board also carries each card's newest comments (#271).
+			expect(boardCards).toEqual(
+				expectedCards.map((card) => ({ ...card, recentComments: [] })),
+			);
 			expect(
 				new Set(boardCards.map((card: { id: number }) => card.id)).size,
 			).toBe(cards.length);

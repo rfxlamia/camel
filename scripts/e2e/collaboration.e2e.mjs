@@ -107,13 +107,19 @@ after(async () => {
 
 test("a card takes a checklist item and a comment", async () => {
 	await page.goto(`${BASE_URL}/board`);
-	await page
+	const openDetails = page
 		.getByRole("button", {
 			name: `Open details for ${CARD_TITLE}`,
 			exact: true,
 		})
-		.first()
-		.click();
+		.first();
+	// The Open details row slides out of the card after a short hover.
+	const card = page
+		.locator('[aria-roledescription="sortable"]', { has: openDetails })
+		.first();
+	await card.hover();
+	await card.locator("[data-card-details-reveal][data-revealed]").waitFor();
+	await openDetails.click();
 	const panel = page.getByRole("dialog", {
 		name: `Card details: ${CARD_TITLE}`,
 	});
