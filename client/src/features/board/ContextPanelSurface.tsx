@@ -146,7 +146,11 @@ export function ContextPanelSurface({
 					onClose={close}
 					renderFocusEntryButton={renderFocusEntryButton}
 				>
-					<ChecklistSection cardId={card.id} refreshTick={board.refreshTick} />
+					<ChecklistSection
+						cardId={card.id}
+						cardVersion={card.version}
+						refreshTick={board.refreshTick}
+					/>
 					<CommentsSection cardId={card.id} refreshTick={board.refreshTick} />
 					<ActivitySection board={board} cardId={card.id} />
 					<TicketHistorySection cardId={card.id} />

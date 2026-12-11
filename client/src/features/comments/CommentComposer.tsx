@@ -23,12 +23,17 @@ import {
 export function CommentComposer({
 	onSubmit,
 	members = [],
+	initialBody = "",
+	autoFocus = false,
 }: {
 	onSubmit: (body: string, images: PreparedImagePair[]) => Promise<void>;
 	members?: MentionCandidate[];
+	/** Starting text, e.g. `@name ` for a reply; the caret goes to its end. */
+	initialBody?: string;
+	autoFocus?: boolean;
 }) {
-	const [text, setText] = useState("");
-	const [caret, setCaret] = useState(0);
+	const [text, setText] = useState(initialBody);
+	const [caret, setCaret] = useState(initialBody.length);
 	const [activeIndex, setActiveIndex] = useState(0);
 	const [dismissedAt, setDismissedAt] = useState<number | null>(null);
 	const [sending, setSending] = useState(false);
@@ -139,6 +144,14 @@ export function CommentComposer({
 
 	const syncCaret = () => setCaret(boxRef.current?.selectionStart ?? 0);
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: focus once on mount only
+	useEffect(() => {
+		if (!autoFocus || !boxRef.current) return;
+		const box = boxRef.current;
+		box.focus();
+		box.setSelectionRange(box.value.length, box.value.length);
+	}, []);
+
 	return (
 		<div className="mt-3">
 			<label
@@ -151,6 +164,9 @@ export function CommentComposer({
 				ref={boxRef}
 				id={inputId}
 				aria-autocomplete="list"
+				// While the list is open its Escape is ours: a surrounding popover
+				// (useAnchoredPopover) leaves it alone instead of closing.
+				data-owns-escape={open ? "" : undefined}
 				aria-controls={open ? listId : undefined}
 				aria-activedescendant={
 					open ? `${listId}-${options[active].userId}` : undefined

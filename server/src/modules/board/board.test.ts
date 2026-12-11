@@ -79,6 +79,45 @@ describe("buildBoardResponse", () => {
 		expect(result.columns[0].cards[0].assignees).toEqual([]);
 	});
 
+	it("leaves recentComments out unless the previews are given (#271)", () => {
+		const columns = [makeColumn({ id: 1 })];
+		const cards = [makeCard({ id: 10, column_id: 1 })];
+
+		const result = buildBoardResponse(columns, cards, new Map());
+
+		expect("recentComments" in result.columns[0].cards[0]).toBe(false);
+	});
+
+	it("puts each card's comment previews on it, [] for none (#271)", () => {
+		const columns = [makeColumn({ id: 1 })];
+		const cards = [
+			makeCard({ id: 10, column_id: 1 }),
+			makeCard({ id: 11, column_id: 1 }),
+		];
+		const preview = {
+			id: 1,
+			body: "Sent to the client",
+			truncated: false,
+			imageCount: 0,
+			author: null,
+			createdAt: "2026-12-11T00:00:00.000Z",
+		};
+
+		const result = buildBoardResponse(
+			columns,
+			cards,
+			new Map(),
+			new Map(),
+			new Map(),
+			new Map([[10, [preview]]]),
+		);
+
+		expect(result.columns[0].cards[0]).toMatchObject({
+			recentComments: [preview],
+		});
+		expect(result.columns[0].cards[1]).toMatchObject({ recentComments: [] });
+	});
+
 	it("maps assignees from the lookup map", () => {
 		const columns = [makeColumn({ id: 1 })];
 		const cards = [makeCard({ id: 10, column_id: 1 })];

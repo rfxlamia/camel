@@ -71,8 +71,33 @@ async function eventsFor(cardId: number) {
 	return rows;
 }
 
+async function cardVersion(cardId: number): Promise<number> {
+	const { rows } = await pool.query("SELECT version FROM cards WHERE id = $1", [
+		cardId,
+	]);
+	return rows[0].version;
+}
+
+/** Sends the card's current version unless the body sets its own. */
+async function withVersion(cardId: number, body: object) {
+	return { version: await cardVersion(cardId), ...body };
+}
+
+const post = async (cardId: number, body: object, ws?: number) =>
+	request(app)
+		.post(listPath(cardId, ws))
+		.send(await withVersion(cardId, body));
+const patch = async (cardId: number, itemId: number, body: object) =>
+	request(app)
+		.patch(itemPath(cardId, itemId))
+		.send(await withVersion(cardId, body));
+const del = async (cardId: number, itemId: number, body: object = {}) =>
+	request(app)
+		.delete(itemPath(cardId, itemId))
+		.send(await withVersion(cardId, body));
+
 async function addItem(cardId: number, title: string) {
-	const res = await request(app).post(listPath(cardId)).send({ title });
+	const res = await post(cardId, { title });
 	expect(res.status).toBe(201);
 	return res.body as { id: number; title: string; done: boolean };
 }
@@ -98,12 +123,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card checklist API", () => {
 			done: false,
 			position: expect.any(Number),
 			createdAt: expect.any(String),
+			cardVersion: expect.any(Number),
 		});
 		const b = await addItem(cardId, "Second");
 
-		const checked = await request(app)
-			.patch(itemPath(cardId, b.id))
-			.send({ done: true, title: "Second!" });
+		const checked = await patch(cardId, b.id, { done: true, title: "Second!" });
 		expect(checked.status).toBe(200);
 		expect(checked.body).toMatchObject({ done: true, title: "Second!" });
 
@@ -119,26 +143,25 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card checklist API", () => {
 			["Second!", true],
 		]);
 
-		expect((await request(app).delete(itemPath(cardId, a.id))).status).toBe(
-			204,
-		);
+		const removed = await del(cardId, a.id);
+		expect(removed.status).toBe(200);
+		expect(removed.body).toEqual({ cardVersion: expect.any(Number) });
 		const after = await request(app).get(listPath(cardId));
 		expect(after.body.items.map((i: { id: number }) => i.id)).toEqual([b.id]);
+		// The list says which card version its items belong to.
+		expect(after.body.cardVersion).toBe(removed.body.cardVersion);
+		expect(after.body.cardVersion).toBe(await cardVersion(cardId));
 	});
 
 	it("records one event per add, rename, check, uncheck and remove", async () => {
 		const cardId = await insertCard(fx.workspaceId, fx.columnId);
 		const item = await addItem(cardId, "Task");
-		await request(app)
-			.patch(itemPath(cardId, item.id))
-			.send({ title: "Renamed" });
-		await request(app).patch(itemPath(cardId, item.id)).send({ done: false });
-		await request(app)
-			.patch(itemPath(cardId, item.id))
-			.send({ done: true, title: "Final" });
-		await request(app).patch(itemPath(cardId, item.id)).send({ done: true });
-		await request(app).patch(itemPath(cardId, item.id)).send({ done: false });
-		await request(app).delete(itemPath(cardId, item.id));
+		await patch(cardId, item.id, { title: "Renamed" });
+		await patch(cardId, item.id, { done: false });
+		await patch(cardId, item.id, { done: true, title: "Final" });
+		await patch(cardId, item.id, { done: true });
+		await patch(cardId, item.id, { done: false });
+		await del(cardId, item.id);
 		expect(await eventsFor(cardId)).toEqual([
 			{
 				event_type: "checklist_item_added",
@@ -183,8 +206,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card checklist API", () => {
 		const item = await addItem(cardId, "Keep");
 		const res =
 			method === "post"
-				? await request(app).post(listPath(cardId)).send(payload)
-				: await request(app).patch(itemPath(cardId, item.id)).send(payload);
+				? await post(cardId, payload)
+				: await patch(cardId, item.id, payload);
 		expect(res.status).toBe(400);
 		expect(typeof res.body.error).toBe("string");
 	});
@@ -214,26 +237,74 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card checklist API", () => {
 
 		for (const id of [foreign, columnless, deleted]) {
 			expect((await request(app).get(listPath(id))).status).toBe(404);
-			expect(
-				(await request(app).post(listPath(id)).send({ title: "x" })).status,
-			).toBe(404);
+			expect((await post(id, { title: "x" })).status).toBe(404);
 		}
-		expect(
-			(
-				await request(app)
-					.patch(itemPath(cardId, otherItem.id))
-					.send({ done: true })
-			).status,
-		).toBe(404);
-		expect(
-			(await request(app).delete(itemPath(cardId, otherItem.id))).status,
-		).toBe(404);
+		expect((await patch(cardId, otherItem.id, { done: true })).status).toBe(
+			404,
+		);
+		expect((await del(cardId, otherItem.id)).status).toBe(404);
 
 		Object.assign(currentUser, fx.outsider);
 		expect((await request(app).get(listPath(cardId))).status).toBe(404);
-		expect(
-			(await request(app).post(listPath(cardId)).send({ title: "x" })).status,
-		).toBe(404);
+		expect((await post(cardId, { title: "x" })).status).toBe(404);
+	});
+
+	it("bumps the card version on each change and returns it", async () => {
+		const cardId = await insertCard(fx.workspaceId, fx.columnId);
+		const start = await cardVersion(cardId);
+		const added = await post(cardId, { title: "One" });
+		expect(added.body.cardVersion).toBe(start + 1);
+		const checked = await patch(cardId, added.body.id, { done: true });
+		expect(checked.body.cardVersion).toBe(start + 2);
+		// Nothing changes, so the version stays.
+		const same = await patch(cardId, added.body.id, { done: true });
+		expect(same.status).toBe(200);
+		expect(same.body.cardVersion).toBe(start + 2);
+		const removed = await del(cardId, added.body.id);
+		expect(removed.body.cardVersion).toBe(start + 3);
+		expect(await cardVersion(cardId)).toBe(start + 3);
+	});
+
+	it("answers 409 for a stale card version and writes nothing", async () => {
+		const cardId = await insertCard(fx.workspaceId, fx.columnId);
+		const item = await addItem(cardId, "Keep");
+		const stale = (await cardVersion(cardId)) - 1;
+		const before = await eventsFor(cardId);
+		mockPublishEvent.mockClear();
+
+		const conflict = {
+			error: "Someone else updated this card first.",
+			code: "version_conflict",
+		};
+		const added = await post(cardId, { title: "Late", version: stale });
+		expect(added.status).toBe(409);
+		expect(added.body).toEqual(conflict);
+		const toggled = await patch(cardId, item.id, {
+			done: true,
+			version: stale,
+		});
+		expect(toggled.status).toBe(409);
+		const removed = await del(cardId, item.id, { version: stale });
+		expect(removed.status).toBe(409);
+
+		const list = await request(app).get(listPath(cardId));
+		expect(list.body.items).toEqual([
+			expect.objectContaining({ id: item.id, title: "Keep", done: false }),
+		]);
+		expect(await eventsFor(cardId)).toEqual(before);
+		expect(mockPublishEvent).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["missing", {}],
+		["zero", { version: 0 }],
+		["fractional", { version: 1.5 }],
+	])("answers 400 for a %s version", async (_label, version) => {
+		const cardId = await insertCard(fx.workspaceId, fx.columnId);
+		const res = await request(app)
+			.post(listPath(cardId))
+			.send({ title: "x", ...version });
+		expect(res.status).toBe(400);
 	});
 
 	it("puts checklist counts on the board card and the work item", async () => {
@@ -243,7 +314,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card checklist API", () => {
 		]);
 		const a = await addItem(cardId, "One");
 		await addItem(cardId, "Two");
-		await request(app).patch(itemPath(cardId, a.id)).send({ done: true });
+		await patch(cardId, a.id, { done: true });
 
 		const board = await request(app).get(
 			`/api/workspaces/${fx.workspaceId}/board`,

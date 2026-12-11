@@ -1,3 +1,5 @@
+import { DndContext } from "@dnd-kit/core";
+import { SortableContext } from "@dnd-kit/sortable";
 import {
 	cleanup,
 	fireEvent,
@@ -5,9 +7,85 @@ import {
 	screen,
 	within,
 } from "@testing-library/react";
+import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Card, CardAttachment } from "../../types";
-import { CardBody } from "./CardView";
+import CardView, { CardBody } from "./CardView";
+
+const apiMocks = vi.hoisted(() => ({
+	createTrackerProject: vi.fn(),
+	createTrackerPhase: vi.fn(),
+	createTrackerVocabulary: vi.fn(),
+}));
+
+vi.mock("../../api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../api")>();
+	return { ...actual, api: { ...actual.api, ...apiMocks } };
+});
+
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ activeWorkspaceId: 7 }),
+}));
+
+vi.mock("../../shared/TaskMetadataCatalogProvider", () => ({
+	useTaskMetadataCatalogs: () => ({
+		assignee: {
+			status: "ready",
+			items: [
+				{ userId: 1, username: "ana", displayName: "Ana", role: "member" },
+				{ userId: 2, username: "budi", displayName: "Budi", role: "member" },
+			],
+		},
+		priority: {
+			status: "ready",
+			items: [
+				{ id: 10, kind: "priority", name: "Low", position: 1, colour: "#888" },
+				{
+					id: 12,
+					kind: "priority",
+					name: "High",
+					position: 3,
+					colour: "#e5484d",
+				},
+			],
+		},
+		label: {
+			status: "ready",
+			items: [
+				{ id: 5, kind: "label", name: "Bug", position: 1, colour: "#888" },
+				{ id: 6, kind: "label", name: "Feature", position: 2, colour: "#888" },
+			],
+		},
+		project: {
+			status: "ready",
+			items: [
+				{
+					id: 12,
+					name: "Apollo",
+					startDate: null,
+					endDate: null,
+					position: 1,
+					version: 1,
+					phases: [
+						{
+							id: 17,
+							projectId: 12,
+							name: "Design",
+							subtitle: "",
+							startDate: null,
+							endDate: null,
+							position: 1,
+							version: 1,
+							createdAt: "",
+							updatedAt: "",
+						},
+					],
+				},
+			],
+		},
+		retry: () => {},
+	}),
+}));
 
 function makeAttachment(
 	id: number,
@@ -105,7 +183,10 @@ describe("CardBody", () => {
 		const legacy = render(
 			<CardBody card={card({ key: undefined, title: "Legacy card" })} />,
 		);
-		expect(legacy.container.textContent).toBe("Legacy card");
+		// Due-date and assignee chips always render so empty fields stay visible (#271).
+		expect(legacy.container.textContent).toBe(
+			"No labelsLegacy cardNo priorityNo projectNo due dateUnassigned",
+		);
 		expect(legacy.container.querySelector("img")).toBeNull();
 
 		render(
@@ -319,5 +400,215 @@ describe("CardBody", () => {
 		expect(screen.queryByRole("img")).toBeNull();
 		expect(screen.queryByText(/^\+/)).toBeNull();
 		expect(screen.getByText("Keep the title visible")).toBeTruthy();
+	});
+});
+
+describe("CardView inline due date", () => {
+	afterEach(() => cleanup());
+
+	function renderCard(overrides: Partial<Card> = {}) {
+		const onOpen = vi.fn();
+		const onSaveCard = vi.fn().mockResolvedValue("saved");
+		const subject = card({ version: 3, ...overrides });
+		render(
+			<DndContext>
+				<SortableContext items={[`card-${subject.id}`]}>
+					<CardView card={subject} onOpen={onOpen} onSaveCard={onSaveCard} />
+				</SortableContext>
+			</DndContext>,
+		);
+		return { onOpen, onSaveCard };
+	}
+
+	it("shows the empty due-date chip on a card without a date", () => {
+		renderCard();
+		expect(
+			screen.getByRole("button", { name: "Due date: not set" }).textContent,
+		).toContain("No due date");
+	});
+
+	it("saves a picked date with the card version without opening the panel", async () => {
+		const { onOpen, onSaveCard } = renderCard();
+		fireEvent.click(screen.getByRole("button", { name: "Due date: not set" }));
+		fireEvent.change(screen.getByLabelText("Due date value"), {
+			target: { value: "2026-12-20" },
+		});
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Close due date" }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, {
+			dueDate: "2026-12-20",
+			version: 3,
+		});
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("clears the date through saveCard", async () => {
+		const { onOpen, onSaveCard } = renderCard({ dueDate: "2026-12-20" });
+		fireEvent.click(screen.getByRole("button", { name: /^Due date: Dec 20/ }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Clear due date" }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, { dueDate: null, version: 3 });
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("saves picked assignees with the card version without opening the panel", async () => {
+		const { onOpen, onSaveCard } = renderCard({
+			assignees: [{ id: 1, username: "ana", displayName: "Ana" }],
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Assignees: Ana" }));
+		fireEvent.click(screen.getByRole("option", { name: /Budi/ }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Close assignees" }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, {
+			assigneeIds: [1, 2],
+			version: 3,
+		});
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("saves a picked priority with the card version without opening the panel", async () => {
+		const { onOpen, onSaveCard } = renderCard();
+		fireEvent.click(screen.getByRole("button", { name: "Priority: none" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("option", { name: /High/ }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, { priorityId: 12, version: 3 });
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("saves toggled labels with the card version without opening the panel", async () => {
+		const { onOpen, onSaveCard } = renderCard();
+		fireEvent.click(screen.getByRole("button", { name: "Labels: none" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("option", { name: /Feature/ }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, { labelIds: [6], version: 3 });
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("saves a picked project and clears the phase", async () => {
+		const { onOpen, onSaveCard } = renderCard();
+		expect(screen.queryByRole("button", { name: /^Phase/ })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Project: none" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("option", { name: /Apollo/ }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, {
+			projectId: 12,
+			phaseId: null,
+			version: 3,
+		});
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("saves a picked phase within the card's project", async () => {
+		const { onSaveCard } = renderCard({
+			projectId: 12,
+			projectName: "Apollo",
+			phaseId: null,
+			phaseName: null,
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Phase: none" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("option", { name: /Design/ }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, { phaseId: 17, version: 3 });
+	});
+
+	it("keeps an icon-only checklist control on editable cards without items", () => {
+		renderCard({ checklist: { done: 0, total: 0 } });
+		const icon = screen.getByRole("button", {
+			name: "Checklist: no items, add one",
+		});
+		const priority = screen.getByRole("button", { name: "Priority: none" });
+		// Same flex row as the other chips, ordered after them.
+		const row = icon.parentElement?.parentElement;
+		expect(row?.contains(priority)).toBe(true);
+		expect(icon.parentElement?.className).toContain("order-last");
+	});
+
+	it("does not open the details when the body is clicked or Enter is pressed", () => {
+		const { onOpen } = renderCard();
+		fireEvent.click(screen.getByText("Keep the title visible"));
+		const wrapper = screen
+			.getByText("Keep the title visible")
+			.closest("[aria-roledescription]") as HTMLElement;
+		wrapper.focus();
+		fireEvent.keyDown(wrapper, { key: "Enter" });
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("opens the details from the explicit button only", () => {
+		const parent = { onPointerDown: vi.fn() };
+		const onOpen = vi.fn();
+		const subject = card({ version: 3 });
+		render(
+			<div onPointerDown={parent.onPointerDown}>
+				<DndContext>
+					<SortableContext items={[`card-${subject.id}`]}>
+						<CardView card={subject} onOpen={onOpen} onSaveCard={vi.fn()} />
+					</SortableContext>
+				</DndContext>
+			</div>,
+		);
+		const button = screen.getByRole("button", {
+			name: "Open details for Keep the title visible",
+		});
+		fireEvent.pointerDown(button);
+		expect(parent.onPointerDown).not.toHaveBeenCalled();
+		fireEvent.click(button);
+		expect(onOpen).toHaveBeenCalledTimes(1);
+		expect(onOpen).toHaveBeenCalledWith(subject);
+	});
+
+	it("shows the newest comments above the details row (#271)", () => {
+		renderCard({
+			recentComments: [
+				{
+					id: 9,
+					body: "Sent to the client",
+					truncated: false,
+					imageCount: 0,
+					author: { id: 2, username: "budi", displayName: "Budi" },
+					createdAt: "2026-12-01T00:00:00.000Z",
+				},
+			],
+		});
+		const list = screen.getByRole("list", { name: "Latest comments" });
+		const details = screen.getByRole("button", {
+			name: "Open details for Keep the title visible",
+		});
+		expect(list.textContent).toContain("Sent to the client");
+		expect(
+			list.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+
+	it("shows the comments on the static drag-overlay body too (#271)", () => {
+		render(
+			<CardBody
+				card={card({
+					recentComments: [
+						{
+							id: 9,
+							body: "Sent to the client",
+							truncated: false,
+							imageCount: 0,
+							author: null,
+							createdAt: "2026-12-01T00:00:00.000Z",
+						},
+					],
+				})}
+			/>,
+		);
+		expect(screen.getByRole("list", { name: "Latest comments" })).toBeTruthy();
+	});
+
+	it("shows no details button on a read-only card body", () => {
+		render(<CardBody card={card()} />);
+		expect(screen.queryByRole("button", { name: /Open details/ })).toBeNull();
 	});
 });

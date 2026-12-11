@@ -43,8 +43,22 @@ export interface Card {
 	assignees: CardAssignee[];
 	attachments?: CardAttachment[];
 	commentCount?: number;
+	/** The board's preview of the newest comments, oldest first (#271). */
+	recentComments?: CardCommentPreview[];
 	checklist?: { done: number; total: number };
 	workspaceId?: number;
+}
+
+/** A comment as the board shows it on a card (see the server's previews). */
+export interface CardCommentPreview {
+	id: number;
+	/** The start of the body; `truncated` says whether it was cut. */
+	body: string;
+	truncated: boolean;
+	imageCount: number;
+	/** null when the author's account was deleted. */
+	author: { id: number; username: string | null; displayName: string } | null;
+	createdAt: string;
 }
 
 export type BoardEventType =

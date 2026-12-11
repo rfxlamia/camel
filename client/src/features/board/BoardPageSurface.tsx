@@ -1,6 +1,6 @@
 import { closestCorners, DndContext, DragOverlay } from "@dnd-kit/core";
 import { Columns3 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Outlet, useMatch, useNavigate } from "react-router";
 import EmptyState from "../../shared/EmptyState";
 import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogProvider";
@@ -11,7 +11,7 @@ import { AddColumn } from "./AddColumn";
 import type { useBoard } from "./BoardContext";
 import { BoardToolbar } from "./BoardToolbar";
 import CalendarView from "./CalendarView";
-import { CardBody } from "./CardView";
+import { CardBody, type CardSaveHandler } from "./CardView";
 import ColumnView from "./ColumnView";
 import ListView from "./ListView";
 import TemplatePicker from "./TemplatePicker";
@@ -26,6 +26,14 @@ export function BoardPageSurface({
 	board: ReturnType<typeof useBoard>;
 }) {
 	const { columns, loadError, saveCard } = board;
+	// saveCard's identity follows `columns`; a stable wrapper keeps memoized
+	// columns and cards from re-rendering on every board refresh.
+	const saveCardRef = useRef(saveCard);
+	saveCardRef.current = saveCard;
+	const onSaveCard = useCallback<CardSaveHandler>(
+		(id, patch) => saveCardRef.current(id, patch),
+		[],
+	);
 	const { activeWorkspaceId, boardViewMode, setBoardViewMode } = useWorkspace();
 	const hasBoardColumns =
 		boardViewMode === "board" && !loadError && Boolean(columns?.length);
@@ -135,6 +143,7 @@ export function BoardPageSurface({
 											<ColumnView
 												column={column}
 												onOpenCard={onOpenCard}
+												onSaveCard={onSaveCard}
 												onAddCard={onAddCard}
 												onOpenRequested={
 													createTarget?.workspaceId === activeWorkspaceId &&

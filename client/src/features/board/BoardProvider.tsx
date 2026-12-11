@@ -6,6 +6,7 @@ import {
 	useState,
 } from "react";
 import { ApiError, api } from "../../api";
+import { writeWithCardVersion } from "../../shared/cardVersionRegistry";
 import { useShowToast } from "../../shared/ToastContext";
 import type { TicketIntakeResultEvent } from "../../shared/useTicketIntakeChat";
 import { useWorkspace } from "../../shared/WorkspaceContext";
@@ -219,10 +220,10 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 				?.flatMap((col) => col.cards)
 				.find((c) => c.id === id);
 			try {
-				await api.updateCard(activeWorkspaceId, id, {
-					...patch,
-					version: patch.version ?? current?.version,
-				});
+				// Moved past this client's own writes only (see the registry).
+				await writeWithCardVersion(id, patch.version ?? current?.version, (v) =>
+					api.updateCard(activeWorkspaceId, id, { ...patch, version: v }),
+				);
 				cancelScheduledRefresh();
 				await refresh();
 				return "saved";

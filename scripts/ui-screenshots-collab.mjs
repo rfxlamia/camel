@@ -91,11 +91,20 @@ async function seedCard({ browser, page, baseUrl, workspaceId, teammate }) {
 	const card = await api("post", "/cards", { columnId, title: CARD_TITLE });
 	const path = `/cards/${card.id}`;
 	const steps = ["Draft the welcome copy", "Review with design", "Ship it"];
-	const first = await api("post", `${path}/checklist`, { title: steps[0] });
+	// Checklist writes carry the card version and answer the bumped one.
+	let version = card.version;
+	const first = await api("post", `${path}/checklist`, {
+		title: steps[0],
+		version,
+	});
+	version = first.cardVersion;
 	for (const title of steps.slice(1)) {
-		await api("post", `${path}/checklist`, { title });
+		({ cardVersion: version } = await api("post", `${path}/checklist`, {
+			title,
+			version,
+		}));
 	}
-	await api("patch", `${path}/checklist/${first.id}`, { done: true });
+	await api("patch", `${path}/checklist/${first.id}`, { done: true, version });
 	await api("post", `${path}/comments`, {
 		body: "First pass of the welcome copy is in the doc.",
 	});
@@ -174,7 +183,20 @@ export async function shootCollaboration({
 		await shoot("card-collab", "Card: checklist and comments", async () => {
 			await page.goto(`${baseUrl}/board`);
 			await settle(page);
-			await page.getByText(CARD_TITLE, { exact: true }).first().click();
+			// The panel opens from the card's Open details row, which slides
+			// out after a short hover.
+			const openDetails = page
+				.getByRole("button", {
+					name: `Open details for ${CARD_TITLE}`,
+					exact: true,
+				})
+				.first();
+			const card = page
+				.locator('[aria-roledescription="sortable"]', { has: openDetails })
+				.first();
+			await card.hover();
+			await card.locator("[data-card-details-reveal][data-revealed]").waitFor();
+			await openDetails.click();
 			const panel = page.getByRole("dialog", {
 				name: `Card details: ${CARD_TITLE}`,
 			});

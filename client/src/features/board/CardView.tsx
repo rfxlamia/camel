@@ -1,53 +1,56 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import {
-	Calendar,
-	Check,
-	Folder,
-	ListChecks,
-	MessageSquare,
-	Signpost,
-} from "lucide-react";
+import { Check, MessageSquare } from "lucide-react";
 import { memo } from "react";
-import { tagClass } from "../../shared/atomClasses";
-import {
-	formatDueDate,
-	isCardDone,
-	isDueOverdue,
-} from "../../shared/boardViewUtils";
+import { isCardDone, isDueOverdue } from "../../shared/boardViewUtils";
 import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
-import { labelColorClasses } from "../../shared/labelColors";
-import { UserAvatar } from "../../shared/UserAvatar";
 import type { Card } from "../../types";
+import type { BoardContextValue } from "./boardContextDefinition";
+import { CardAssigneeChip } from "./CardAssigneeChip";
+import { CardChecklistChip } from "./CardChecklistChip";
+import { CardCommentPreviews } from "./CardCommentPreviews";
+import { CardDetailsReveal, useCardDetailsHover } from "./CardDetailsReveal";
+import { CardDueDateChip } from "./CardDueDateChip";
+import { CardLabelsChip } from "./CardLabelsChip";
+import { CardPhaseChip } from "./CardPhaseChip";
+import { CardPriorityChip } from "./CardPriorityChip";
+import { CardProjectChip } from "./CardProjectChip";
 import { orderCardAttachments } from "./cardAttachmentUtils";
+
+export type CardSaveHandler = BoardContextValue["saveCard"];
 
 interface Props {
 	card: Card;
 	onOpen: (card: Card) => void;
+	/** Enables in-place property editing; omit for a read-only card. */
+	onSaveCard?: CardSaveHandler;
 }
 
-function CardPropertyBadge({
-	icon: Icon,
-	label,
-	name,
+export function CardBody({
+	card,
+	onDueDateChange,
+	onAssigneesChange,
+	onPriorityChange,
+	onLabelsChange,
+	onProjectChange,
+	onPhaseChange,
+	checklistEditable = false,
+	commentsInteractive = false,
 }: {
-	icon: typeof Folder;
-	label: string;
-	name: string;
+	card: Card;
+	onDueDateChange?: (dueDate: string | null) => Promise<unknown> | undefined;
+	onAssigneesChange?: (assigneeIds: number[]) => Promise<unknown>;
+	onPriorityChange?: (
+		priorityId: number | null,
+	) => Promise<unknown> | undefined;
+	onLabelsChange?: (labelIds: number[]) => Promise<unknown>;
+	onProjectChange?: (projectId: number | null) => Promise<unknown> | undefined;
+	onPhaseChange?: (phaseId: number | null) => Promise<unknown> | undefined;
+	/** Lets the checklist bar open a popover to check items off. */
+	checklistEditable?: boolean;
+	/** Lets each comment open in full and be replied to. */
+	commentsInteractive?: boolean;
 }) {
-	return (
-		<span
-			className={`${tagClass} max-w-full min-w-0 gap-1.5 bg-neutral-100 text-neutral-700`}
-			title={`${label}: ${name}`}
-		>
-			<Icon size={12} className="shrink-0" aria-hidden />
-			<span className="sr-only">{label}: </span>
-			<span className="truncate">{name}</span>
-		</span>
-	);
-}
-
-export function CardBody({ card }: { card: Card }) {
 	const done = isCardDone(card);
 	const overdue = isDueOverdue(card);
 	const commentCount = card.commentCount ?? 0;
@@ -61,23 +64,16 @@ export function CardBody({ card }: { card: Card }) {
 	return (
 		<>
 			<CardEditingIndicator cardId={card.id} />
-			{(labels.length > 0 || card.key) && (
-				<div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-					{labels.map((label) => (
-						<span
-							key={label.id}
-							className={`${tagClass} max-w-full break-all text-[12px]! ${labelColorClasses(label.colour)}`}
-						>
-							{label.name}
-						</span>
-					))}
-					{card.key && (
-						<span className="ml-auto max-w-full break-all font-mono text-[11px] leading-tight text-neutral-600 tabular-nums">
-							{card.key}
-						</span>
-					)}
+			<div className="mb-2 flex items-start gap-2">
+				<div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+					<CardLabelsChip labels={labels} onChange={onLabelsChange} />
 				</div>
-			)}
+				{card.key && (
+					<span className="shrink-0 pt-0.5 font-mono text-[11px] leading-tight text-neutral-600 tabular-nums">
+						{card.key}
+					</span>
+				)}
+			</div>
 			<div className="flex items-start gap-2">
 				<p
 					className={`min-w-0 flex-1 break-words text-md font-semibold ${
@@ -101,20 +97,36 @@ export function CardBody({ card }: { card: Card }) {
 					{card.description}
 				</p>
 			)}
-			{(projectName || phaseName) && (
-				<div className="mt-2 flex flex-wrap gap-1.5">
-					{projectName && (
-						<CardPropertyBadge
-							icon={Folder}
-							label="Project"
-							name={projectName}
-						/>
-					)}
-					{phaseName && (
-						<CardPropertyBadge icon={Signpost} label="Phase" name={phaseName} />
-					)}
-				</div>
-			)}
+			<div className="mt-2 flex flex-wrap items-center gap-1.5">
+				{/* One slot for both looks, so the chip (and an open popover)
+				    survives the first item landing: a full-width bar on its own
+				    line first, or just the icon after the other chips. */}
+				{(checklist.total > 0 || checklistEditable) && (
+					<CardChecklistChip
+						cardId={card.id}
+						cardVersion={card.version}
+						checklist={checklist}
+						editable={checklistEditable}
+					/>
+				)}
+				<CardPriorityChip
+					priority={card.priority}
+					onChange={onPriorityChange}
+				/>
+				<CardProjectChip
+					projectId={card.projectId ?? null}
+					projectName={projectName || null}
+					onChange={onProjectChange}
+				/>
+				{(card.projectId != null || (!onProjectChange && phaseName)) && (
+					<CardPhaseChip
+						projectId={card.projectId ?? 0}
+						phaseId={card.phaseId ?? null}
+						phaseName={phaseName || null}
+						onChange={card.projectId != null ? onPhaseChange : undefined}
+					/>
+				)}
+			</div>
 			{cover && (
 				<div className="relative mt-2 overflow-hidden rounded-sm border border-neutral-200 bg-neutral-100">
 					<img
@@ -140,77 +152,40 @@ export function CardBody({ card }: { card: Card }) {
 					)}
 				</div>
 			)}
-			{(card.dueDate ||
-				card.assignees.length > 0 ||
-				commentCount > 0 ||
-				checklist.total > 0) && (
-				<div className="mt-2 flex flex-wrap items-center gap-2">
-					{card.dueDate && (
-						<span
-							className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-sm font-medium ${
-								overdue
-									? "bg-error-100 text-error-900"
-									: "bg-neutral-100 text-neutral-600"
-							}`}
-							title={overdue ? "Overdue" : "Due date"}
-						>
-							<Calendar size={11} aria-hidden />
-							{formatDueDate(card.dueDate)}
-						</span>
-					)}
-					{checklist.total > 0 && (
-						<span
-							className="inline-flex items-center gap-1 text-sm tabular-nums text-neutral-600"
-							aria-label={`Checklist: ${checklist.done} of ${checklist.total} done`}
-						>
-							<ListChecks size={11} aria-hidden />
-							{checklist.done}/{checklist.total}
-						</span>
-					)}
-					{commentCount > 0 && (
-						<span
-							className="inline-flex items-center gap-1 text-sm text-neutral-600"
-							aria-label={`${commentCount} ${commentCount === 1 ? "comment" : "comments"}`}
-						>
-							<MessageSquare size={11} aria-hidden />
-							{commentCount}
-						</span>
-					)}
-					{card.assignees.length > 0 && (
-						<div className="ml-auto flex -space-x-1.5">
-							{card.assignees.slice(0, 3).map((assignee) => (
-								<UserAvatar
-									key={assignee.id}
-									userId={assignee.id}
-									name={assignee.displayName}
-									size={24}
-									className="border-2 border-white"
-									title={`Assigned to ${assignee.displayName}`}
-									label={`Assigned to ${assignee.displayName}`}
-								/>
-							))}
-							{card.assignees.length > 3 && (
-								<span
-									className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full border-2 border-white bg-neutral-200 px-1 text-[9px] font-semibold text-neutral-700"
-									title={card.assignees
-										.slice(3)
-										.map((a) => a.displayName)
-										.join(", ")}
-								>
-									+{card.assignees.length - 3}
-								</span>
-							)}
-						</div>
-					)}
+			<div className="mt-2 flex flex-wrap items-center gap-2">
+				<CardDueDateChip
+					dueDate={card.dueDate}
+					overdue={overdue}
+					onChange={onDueDateChange}
+				/>
+				{commentCount > 0 && (
+					<span
+						className="inline-flex items-center gap-1 text-sm text-neutral-600"
+						aria-label={`${commentCount} ${commentCount === 1 ? "comment" : "comments"}`}
+					>
+						<MessageSquare size={11} aria-hidden />
+						{commentCount}
+					</span>
+				)}
+				<div className="ml-auto">
+					<CardAssigneeChip
+						assignees={card.assignees}
+						onChange={onAssigneesChange}
+					/>
 				</div>
-			)}
+			</div>
+			<CardCommentPreviews
+				cardId={card.id}
+				comments={card.recentComments}
+				interactive={commentsInteractive}
+			/>
 		</>
 	);
 }
 
 export default memo(CardView);
 
-function CardView({ card, onOpen }: Props) {
+function CardView({ card, onOpen, onSaveCard }: Props) {
 	const {
 		attributes,
 		listeners,
@@ -222,6 +197,7 @@ function CardView({ card, onOpen }: Props) {
 		id: `card-${card.id}`,
 		data: { type: "card", card },
 	});
+	const details = useCardDetailsHover();
 
 	return (
 		<div
@@ -232,23 +208,65 @@ function CardView({ card, onOpen }: Props) {
 			}}
 			{...attributes}
 			{...listeners}
-			onClick={() => onOpen(card)}
-			onKeyDown={(event) => {
-				listeners?.onKeyDown?.(event);
-				if (
-					!isDragging &&
-					event.target === event.currentTarget &&
-					event.key === "Enter"
-				) {
-					event.preventDefault();
-					onOpen(card);
-				}
-			}}
+			onPointerDownCapture={details.collapseOnAction}
+			onKeyDownCapture={details.collapseOnAction}
+			onPointerEnter={details.onPointerEnter}
+			onPointerLeave={details.onPointerLeave}
 			className={`group relative cursor-grab touch-none rounded-lg border border-neutral-200 bg-white py-2.5 pr-3 pl-3.5 shadow-md transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-neutral-300 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 active:cursor-grabbing ${
 				isDragging ? "opacity-40" : ""
 			}`}
 		>
-			<CardBody card={card} />
+			<CardBody
+				card={card}
+				onDueDateChange={
+					onSaveCard
+						? (dueDate) =>
+								onSaveCard(card.id, { dueDate, version: card.version })
+						: undefined
+				}
+				onAssigneesChange={
+					onSaveCard
+						? (assigneeIds) =>
+								onSaveCard(card.id, { assigneeIds, version: card.version })
+						: undefined
+				}
+				onPriorityChange={
+					onSaveCard
+						? (priorityId) =>
+								onSaveCard(card.id, { priorityId, version: card.version })
+						: undefined
+				}
+				onLabelsChange={
+					onSaveCard
+						? (labelIds) =>
+								onSaveCard(card.id, { labelIds, version: card.version })
+						: undefined
+				}
+				onProjectChange={
+					onSaveCard
+						? (projectId) =>
+								onSaveCard(card.id, {
+									projectId,
+									phaseId: null,
+									version: card.version,
+								})
+						: undefined
+				}
+				onPhaseChange={
+					onSaveCard
+						? (phaseId) =>
+								onSaveCard(card.id, { phaseId, version: card.version })
+						: undefined
+				}
+				checklistEditable={Boolean(onSaveCard)}
+				commentsInteractive={Boolean(onSaveCard)}
+			/>
+			<CardDetailsReveal
+				title={card.title}
+				revealed={details.revealed}
+				instant={details.instant}
+				onOpen={() => onOpen(card)}
+			/>
 		</div>
 	);
 }

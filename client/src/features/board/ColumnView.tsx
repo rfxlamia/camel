@@ -9,7 +9,7 @@ import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import type { Card, Column } from "../../types";
 import { wipStatus } from "../../types";
 import AddCard from "./AddCard";
-import CardView from "./CardView";
+import CardView, { type CardSaveHandler } from "./CardView";
 import ColumnSettings from "./ColumnSettings";
 import { resolveColumnAppearance } from "./columnStyleResolver";
 import DoneColumnStack from "./DoneColumnStack";
@@ -17,6 +17,7 @@ import DoneColumnStack from "./DoneColumnStack";
 interface Props {
 	column: Column;
 	onOpenCard: (card: Card) => void;
+	onSaveCard?: CardSaveHandler;
 	onAddCard: (payload: BoardCreatePayload) => Promise<void>;
 	onOpenRequested?: () => void;
 	onUpdateColumn: (
@@ -77,6 +78,7 @@ export default memo(ColumnView);
 function ColumnView({
 	column,
 	onOpenCard,
+	onSaveCard,
 	onAddCard,
 	onOpenRequested,
 	onUpdateColumn,
@@ -198,7 +200,12 @@ function ColumnView({
 							</p>
 						)}
 						{visibleCards.map((card) => (
-							<CardView key={card.id} card={card} onOpen={onOpenCard} />
+							<CardView
+								key={card.id}
+								card={card}
+								onOpen={onOpenCard}
+								onSaveCard={onSaveCard}
+							/>
 						))}
 						{stackable && (
 							<DoneColumnStack

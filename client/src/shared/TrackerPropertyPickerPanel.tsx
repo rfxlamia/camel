@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, RefObject } from "react";
 import type { PickerOption } from "./TrackerPropertyPicker";
 
 interface Props {
@@ -14,6 +14,8 @@ interface Props {
 	active: number;
 	onActiveChange: (index: number) => void;
 	onChoose: (id: string) => void;
+	/** Lets a host focus the search itself when `autoFocus` can't (hidden panel). */
+	inputRef?: RefObject<HTMLInputElement>;
 }
 
 export function TrackerPropertyPickerPanel({
@@ -28,11 +30,13 @@ export function TrackerPropertyPickerPanel({
 	active,
 	onActiveChange,
 	onChoose,
+	inputRef,
 }: Props) {
 	const activeOption = options[active];
 	return (
 		<>
 			<input
+				ref={inputRef}
 				autoFocus
 				type="text"
 				value={query}

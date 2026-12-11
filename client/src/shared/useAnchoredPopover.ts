@@ -109,6 +109,16 @@ export function useAnchoredPopover({
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== "Escape") return;
+			// A widget inside the popover that is open itself (a mention list)
+			// takes this Escape; the next one closes the popover.
+			const target = event.target;
+			if (
+				target instanceof Element &&
+				popoverRef.current?.contains(target) &&
+				target.closest("[data-owns-escape]")
+			) {
+				return;
+			}
 			event.preventDefault();
 			event.stopPropagation();
 			onClose("escape");

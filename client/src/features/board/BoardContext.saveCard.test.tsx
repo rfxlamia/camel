@@ -118,6 +118,11 @@ function setupApiMocks() {
 }
 
 import { ApiError } from "../../api";
+import {
+	newestCardVersion,
+	noteCardWrite,
+	resetCardVersions,
+} from "../../shared/cardVersionRegistry";
 import { PresenceProvider } from "../../shared/PresenceContext";
 import { ToastProvider, useToastState } from "../../shared/ToastContext";
 import { WorkspaceProvider } from "../../shared/WorkspaceContext";
@@ -182,5 +187,68 @@ describe("BoardContext saveCard errors (#266)", () => {
 	it("keeps the connection message for other failures", async () => {
 		await saveWith(new ApiError("boom", 500));
 		expect(await screen.findByText(/check your connection/i)).toBeTruthy();
+	});
+});
+
+describe("BoardContext saveCard version (#271)", () => {
+	beforeEach(() => {
+		localStorage.clear();
+		MockEventSource.instances = [];
+		setupApiMocks();
+		resetCardVersions();
+	});
+
+	afterEach(() => {
+		cleanup();
+		localStorage.clear();
+		vi.clearAllMocks();
+		resetCardVersions();
+	});
+
+	async function renderSave() {
+		let save: ReturnType<typeof useBoard>["saveCard"] | null = null;
+		function Probe() {
+			save = useBoard().saveCard;
+			return null;
+		}
+		await renderBoard(<Probe />);
+		return (patch: Parameters<ReturnType<typeof useBoard>["saveCard"]>[1]) =>
+			act(async () => {
+				await save?.(42, patch);
+			});
+	}
+
+	it("sends the version this client's own later write produced", async () => {
+		mockUpdateCard.mockResolvedValue({ id: 42, version: 8 });
+		// A checklist toggle went 6 → 7 before the board refreshed.
+		noteCardWrite(42, 6, 7);
+		const save = await renderSave();
+		await save({ dueDate: "2026-12-01", version: 6 });
+		expect(mockUpdateCard.mock.calls[0][2].version).toBe(7);
+	});
+
+	it("keeps a stale panel draft's version, so a teammate's change still conflicts", async () => {
+		mockUpdateCard.mockResolvedValue({ id: 42, version: 8 });
+		// Panel loaded at 5, a teammate made 6, our checklist write went 6 → 7.
+		noteCardWrite(42, 6, 7);
+		const save = await renderSave();
+		await save({ description: "draft", version: 5 });
+		expect(mockUpdateCard.mock.calls[0][2].version).toBe(5);
+	});
+
+	it("records the version a successful save returns", async () => {
+		mockUpdateCard.mockResolvedValue({ id: 42, version: 8 });
+		const save = await renderSave();
+		await save({ dueDate: "2026-12-01", version: 7 });
+		expect(newestCardVersion(42, 7)).toBe(8);
+	});
+
+	it("does not raise the version on a conflict", async () => {
+		mockUpdateCard.mockRejectedValue(
+			new ApiError("stale", 409, "version_conflict"),
+		);
+		const save = await renderSave();
+		await save({ dueDate: "2026-12-01", version: 7 });
+		expect(newestCardVersion(42, 7)).toBe(7);
 	});
 });

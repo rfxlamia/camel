@@ -8,6 +8,7 @@ import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { requireBoardCard } from "../board/index.js";
 import {
+	bumpCardVersion,
 	deleteChecklistItem,
 	findChecklistItem,
 	insertChecklistItem,
@@ -18,6 +19,7 @@ import {
 	checklistCardIdParam,
 	checklistItemIdParam,
 	createChecklistItemBody,
+	deleteChecklistItemBody,
 	patchChecklistItemBody,
 } from "./checklist-schemas.js";
 
@@ -54,6 +56,15 @@ async function announce(workspaceId: number, actor: AuthUser, cardId: number) {
 const notFound = (res: Response) =>
 	res.status(404).json({ error: "Not found" });
 
+/** Same body as a stale card PATCH, so the client handles both alike. */
+const versionConflict = (res: Response) =>
+	res.status(409).json({
+		error: "Someone else updated this card first.",
+		code: "version_conflict",
+	});
+
+const CONFLICT = "conflict" as const;
+
 checklistRouter.get(
 	"/cards/:cardId/checklist",
 	requireWorkspaceMember,
@@ -61,9 +72,20 @@ checklistRouter.get(
 		const cardId = idFrom(checklistCardIdParam, req.params.cardId, res);
 		if (cardId === null) return;
 		const workspaceId = req.workspace!.workspaceId;
-		if (!(await requireBoardCard(db, workspaceId, cardId)))
-			return notFound(res);
-		res.json({ items: await listChecklistItems(db, workspaceId, cardId) });
+		// One snapshot, so cardVersion is the version these items belong to:
+		// a client sends it with its next write and gets a 409 if a teammate
+		// changed the card since.
+		const found = await db
+			.transaction()
+			.setIsolationLevel("repeatable read")
+			.execute(async (trx) => {
+				const card = await requireBoardCard(trx, workspaceId, cardId);
+				if (!card) return null;
+				const items = await listChecklistItems(trx, workspaceId, cardId);
+				return { items, cardVersion: card.version };
+			});
+		if (!found) return notFound(res);
+		res.json(found);
 	},
 );
 
@@ -77,9 +99,12 @@ checklistRouter.post(
 		if (!parsed.ok) return sendValidationError(res, parsed.body);
 		const workspaceId = req.workspace!.workspaceId;
 		const actor = req.user!;
-		const item = await db.transaction().execute(async (trx) => {
-			if (!(await requireBoardCard(trx, workspaceId, cardId, { lock: true })))
-				return null;
+		const result = await db.transaction().execute(async (trx) => {
+			const card = await requireBoardCard(trx, workspaceId, cardId, {
+				lock: true,
+			});
+			if (!card) return null;
+			if (card.version !== parsed.data.version) return CONFLICT;
 			const created = await insertChecklistItem(trx, {
 				workspaceId,
 				cardId,
@@ -90,11 +115,13 @@ checklistRouter.post(
 				cardId,
 				payload: { itemId: created.id, title: created.title },
 			});
-			return created;
+			const cardVersion = await bumpCardVersion(trx, cardId);
+			return { ...created, cardVersion };
 		});
-		if (!item) return notFound(res);
+		if (!result) return notFound(res);
+		if (result === CONFLICT) return versionConflict(res);
 		await announce(workspaceId, actor, cardId);
-		res.status(201).json(item);
+		res.status(201).json(result);
 	},
 );
 
@@ -110,12 +137,16 @@ checklistRouter.patch(
 		if (!parsed.ok) return sendValidationError(res, parsed.body);
 		const workspaceId = req.workspace!.workspaceId;
 		const actor = req.user!;
-		const item = await db.transaction().execute(async (trx) => {
-			if (!(await requireBoardCard(trx, workspaceId, cardId, { lock: true })))
-				return null;
+		const { version, ...patch } = parsed.data;
+		const result = await db.transaction().execute(async (trx) => {
+			const card = await requireBoardCard(trx, workspaceId, cardId, {
+				lock: true,
+			});
+			if (!card) return null;
 			const before = await findChecklistItem(trx, workspaceId, cardId, itemId);
 			if (!before) return null;
-			const updated = await updateChecklistItem(trx, itemId, parsed.data);
+			if (card.version !== version) return CONFLICT;
+			const updated = await updateChecklistItem(trx, itemId, patch);
 			if (updated.title !== before.title) {
 				await recordActivity(
 					trx,
@@ -141,11 +172,18 @@ checklistRouter.patch(
 					{ cardId, payload: { itemId, title: updated.title } },
 				);
 			}
-			return updated;
+			// A no-op PATCH changes nothing, so the card keeps its version.
+			const changed =
+				updated.title !== before.title || updated.done !== before.done;
+			const cardVersion = changed
+				? await bumpCardVersion(trx, cardId)
+				: card.version;
+			return { ...updated, cardVersion };
 		});
-		if (!item) return notFound(res);
+		if (!result) return notFound(res);
+		if (result === CONFLICT) return versionConflict(res);
 		await announce(workspaceId, actor, cardId);
-		res.json(item);
+		res.json(result);
 	},
 );
 
@@ -157,22 +195,28 @@ checklistRouter.delete(
 		if (cardId === null) return;
 		const itemId = idFrom(checklistItemIdParam, req.params.itemId, res);
 		if (itemId === null) return;
+		const parsed = parseWith(deleteChecklistItemBody, req.body ?? {});
+		if (!parsed.ok) return sendValidationError(res, parsed.body);
 		const workspaceId = req.workspace!.workspaceId;
 		const actor = req.user!;
-		const removed = await db.transaction().execute(async (trx) => {
-			if (!(await requireBoardCard(trx, workspaceId, cardId, { lock: true })))
-				return false;
+		const result = await db.transaction().execute(async (trx) => {
+			const card = await requireBoardCard(trx, workspaceId, cardId, {
+				lock: true,
+			});
+			if (!card) return null;
 			const item = await findChecklistItem(trx, workspaceId, cardId, itemId);
-			if (!item) return false;
+			if (!item) return null;
+			if (card.version !== parsed.data.version) return CONFLICT;
 			await deleteChecklistItem(trx, itemId);
 			await recordActivity(trx, actor, workspaceId, "checklist_item_removed", {
 				cardId,
 				payload: { itemId, title: item.title },
 			});
-			return true;
+			return { cardVersion: await bumpCardVersion(trx, cardId) };
 		});
-		if (!removed) return notFound(res);
+		if (!result) return notFound(res);
+		if (result === CONFLICT) return versionConflict(res);
 		await announce(workspaceId, actor, cardId);
-		res.status(204).end();
+		res.json(result);
 	},
 );
