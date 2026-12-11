@@ -173,9 +173,9 @@ export function TrackerTimeline({
 										<button
 											type="button"
 											onClick={open(row.item)}
-											className="w-fit max-w-full cursor-pointer truncate text-left font-medium text-neutral-900 text-sm hover:underline focus-visible:outline-2 focus-visible:outline-primary-600"
+											className="w-fit max-w-full cursor-pointer text-left font-medium text-neutral-900 text-sm any-pointer-coarse:after:absolute any-pointer-coarse:after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-primary-600"
 										>
-											{row.item.title}
+											<span className="block truncate">{row.item.title}</span>
 										</button>
 									) : (
 										<p className="truncate font-medium text-neutral-900 text-sm">

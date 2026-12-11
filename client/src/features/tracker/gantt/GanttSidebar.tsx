@@ -103,7 +103,7 @@ export function GanttSidebarGroup({
 export function GanttSidebarItem({ children }: { children: ReactNode }) {
 	return (
 		<li
-			className="flex min-w-0 flex-col justify-center px-3"
+			className="relative flex min-w-0 flex-col justify-center px-3"
 			style={{ height: "var(--gantt-row-height)" }}
 		>
 			{children}

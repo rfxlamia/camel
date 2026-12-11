@@ -114,7 +114,7 @@ export function GanttProvider({
 	const cssVariables = {
 		"--gantt-column-width": `${value.columnWidth}px`,
 		"--gantt-header-height": `${HEADER_HEIGHT}px`,
-		"--gantt-row-height": `${ROW_HEIGHT}px`,
+		"--gantt-row-height": `var(--gantt-touch-row-height, ${ROW_HEIGHT}px)`,
 		"--gantt-phase-height": `${PHASE_HEIGHT}px`,
 		"--gantt-milestone-row-height": `${MILESTONE_ROW_HEIGHT}px`,
 		"--gantt-milestones-height": `${MILESTONE_ROW_HEIGHT * milestoneRows}px`,
@@ -126,7 +126,7 @@ export function GanttProvider({
 		<GanttContext.Provider value={value}>
 			<div
 				ref={ref}
-				className={`gantt relative isolate grid w-full overflow-x-auto rounded-lg border border-neutral-200 bg-white ${className}`}
+				className={`gantt relative isolate grid w-full overflow-x-auto rounded-lg border border-neutral-200 bg-white any-pointer-coarse:[--gantt-touch-row-height:2.75rem] ${className}`}
 				style={cssVariables}
 			>
 				{children}

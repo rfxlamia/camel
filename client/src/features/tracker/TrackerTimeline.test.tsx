@@ -480,6 +480,19 @@ describe("opening and dragging timeline items (AC6, AC8)", () => {
 		expect(onOpenItem).toHaveBeenCalledWith(wireframes);
 	});
 
+	it("opens a bar without exposing resize handles when scheduling is unavailable", () => {
+		const onOpenItem = vi.fn();
+		const { timeline } = renderTimeline([wireframes], undefined, {
+			onOpenItem,
+		});
+		expect(within(timeline).queryByTestId("gantt-bar-start-handle")).toBe(null);
+		expect(within(timeline).queryByTestId("gantt-bar-end-handle")).toBe(null);
+		fireEvent.click(
+			within(timeline).getByRole("button", { name: /Wireframes/ }),
+		);
+		expect(onOpenItem).toHaveBeenCalledWith(wireframes);
+	});
+
 	it("moves the whole bar by the dragged number of days", () => {
 		const { timeline, onReschedule, onOpenItem } = renderInteractive();
 		const bar = within(timeline).getByRole("button", { name: /Wireframes/ });

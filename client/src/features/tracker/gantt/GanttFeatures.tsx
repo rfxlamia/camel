@@ -70,6 +70,7 @@ export function GanttFeatureItem({
 }: GanttFeatureItemProps) {
 	const { windowStart, days } = useGantt();
 	const preview = useDragPreview();
+	const canReschedule = preview !== undefined;
 	const span =
 		preview?.featureId === id
 			? shiftSpan({ start, end }, preview.mode, preview.days)
@@ -104,13 +105,16 @@ export function GanttFeatureItem({
 			<BarBody
 				id={id}
 				label={label}
+				canReschedule={canReschedule}
 				onOpen={onOpen}
 				className={`${shape} ${className}`}
 			>
 				{children}
 			</BarBody>
-			{!bar.clippedStart && <EdgeHandle id={id} mode="start" />}
-			{!bar.clippedEnd && <EdgeHandle id={id} mode="end" />}
+			{canReschedule && !bar.clippedStart && (
+				<EdgeHandle id={id} mode="start" />
+			)}
+			{canReschedule && !bar.clippedEnd && <EdgeHandle id={id} mode="end" />}
 		</div>
 	);
 }
@@ -118,20 +122,24 @@ export function GanttFeatureItem({
 function BarBody({
 	id,
 	label,
+	canReschedule,
 	onOpen,
 	className,
 	children,
 }: {
 	id: string;
 	label: string;
+	canReschedule: boolean;
 	onOpen: () => void;
 	className: string;
 	children?: ReactNode;
 }) {
 	const { listeners, setNodeRef, isDragging } = useDraggable({
 		id: `${id}:move`,
+		disabled: !canReschedule,
 		data: { featureId: id, mode: "move" },
 	});
+	const cursor = canReschedule ? "cursor-grab" : "cursor-pointer";
 	return (
 		<button
 			ref={setNodeRef}
@@ -140,7 +148,7 @@ function BarBody({
 			title={label}
 			onClick={onOpen}
 			className={`relative block h-full w-full overflow-hidden text-left focus-visible:outline-2 focus-visible:outline-primary-600 focus-visible:outline-offset-2 ${
-				isDragging ? "cursor-grabbing shadow-md" : "cursor-pointer"
+				isDragging ? "cursor-grabbing shadow-md" : cursor
 			} ${className}`}
 			{...listeners}
 		>
@@ -156,7 +164,7 @@ function EdgeHandle({
 	id: string;
 	mode: Exclude<DragMode, "move">;
 }) {
-	const { listeners, setNodeRef } = useDraggable({
+	const { listeners, setNodeRef, isDragging } = useDraggable({
 		id: `${id}:${mode}`,
 		data: { featureId: id, mode },
 	});
@@ -171,9 +179,9 @@ function EdgeHandle({
 			{...listeners}
 		>
 			<span
-				className={`absolute inset-y-1.5 w-1 rounded-sm bg-neutral-500 opacity-0 transition-opacity group-hover/bar:opacity-60 ${
+				className={`pointer-events-none absolute inset-y-1.5 w-1 rounded-sm bg-neutral-700 transition-opacity motion-reduce:transition-none ${
 					mode === "start" ? "left-0.5" : "right-0.5"
-				}`}
+				} ${isDragging ? "opacity-100" : "opacity-0 group-focus-within/bar:opacity-75 group-hover/bar:opacity-75"}`}
 			/>
 		</div>
 	);
