@@ -102,12 +102,6 @@ function InteractiveLabelsChip({ labels, onChange }: Required<Props>) {
 				{labels.length > 0 ? (
 					<span className="flex flex-wrap items-center gap-1">
 						<LabelPills labels={labels} />
-						<span
-							className="inline-flex size-5 items-center justify-center rounded-full border border-dashed border-neutral-400 text-neutral-600"
-							aria-hidden
-						>
-							<Plus size={11} />
-						</span>
 					</span>
 				) : (
 					<span className={emptyClass}>
