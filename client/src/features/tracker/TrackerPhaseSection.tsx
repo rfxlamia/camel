@@ -14,7 +14,7 @@ import {
 } from "@dnd-kit/sortable";
 import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { formatDueDate } from "../../shared/boardViewUtils";
+import { formatDueRange } from "../../shared/boardViewUtils";
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import {
 	isPhaseOverdue,
@@ -49,18 +49,6 @@ interface Props {
 const phaseActionClass =
 	"flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-700 opacity-0 transition-colors any-pointer-coarse:size-11 any-pointer-coarse:opacity-100 hover:bg-white hover:text-neutral-900 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 group-hover/head:opacity-100 motion-reduce:transition-none";
 
-function formatDateRange(
-	startDate: string | null,
-	endDate: string | null,
-): string | null {
-	if (startDate && endDate) {
-		return `${formatDueDate(startDate)} – ${formatDueDate(endDate)}`;
-	}
-	if (startDate) return formatDueDate(startDate);
-	if (endDate) return formatDueDate(endDate);
-	return null;
-}
-
 export default function TrackerPhaseSection({
 	phase,
 	label,
@@ -87,7 +75,7 @@ export default function TrackerPhaseSection({
 	const palette = getTrackerPalette(phase?.id ?? null);
 	const bounds = sectionBounds(phase, items);
 	const sectionKey = phase ? String(phase.id) : "no-phase";
-	const dateRange = formatDateRange(bounds.startDate, bounds.endDate);
+	const dateRange = formatDueRange(bounds.startDate, bounds.endDate);
 	const overdue = phase
 		? isPhaseOverdue(phase, items)
 		: items.some(isTaskOverdue);

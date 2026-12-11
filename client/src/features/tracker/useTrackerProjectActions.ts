@@ -10,7 +10,7 @@ export interface UseTrackerProjectActionsOptions {
 	project: TrackerProject | undefined;
 	showToast: ShowToast;
 	navigate: (to: string) => void;
-	loadData: () => Promise<void>;
+	loadData: () => Promise<unknown>;
 	updateProjectInState: TrackerProjectData["updateProjectInState"];
 	updatePhaseInState: TrackerProjectData["updatePhaseInState"];
 	appendPhaseInState: TrackerProjectData["appendPhaseInState"];

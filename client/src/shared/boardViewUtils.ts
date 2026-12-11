@@ -33,6 +33,18 @@ export function formatDueDate(iso: string): string {
 	return `${MONTHS[m - 1]} ${d}`;
 }
 
+/** "Dec 8 – Dec 10", or one day when only one is set or both match. */
+export function formatDueRange(
+	start: string | null,
+	end: string | null,
+): string | null {
+	if (start && end && start !== end) {
+		return `${formatDueDate(start)} – ${formatDueDate(end)}`;
+	}
+	const day = start ?? end;
+	return day ? formatDueDate(day) : null;
+}
+
 /** Initials for the assignee avatar: "Jane Doe" → "JD", "cher" → "CH". */
 export { initials as assigneeInitials } from "./UserAvatar";
 

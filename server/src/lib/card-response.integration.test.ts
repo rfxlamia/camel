@@ -225,6 +225,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					startedAt: "2026-08-30T10:00:00.000Z",
 					doneAt: null,
 					dueDate: "2026-09-05",
+					startDate: null,
 					status: expectedStatus,
 					priority: {
 						id: high.id,
@@ -262,6 +263,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					startedAt: null,
 					doneAt: "2026-08-31T10:00:00.000Z",
 					dueDate: "2026-09-06",
+					startDate: null,
 					status: expectedStatus,
 					priority: {
 						id: low.id,
@@ -299,6 +301,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					startedAt: null,
 					doneAt: null,
 					dueDate: null,
+					startDate: null,
 					status: expectedStatus,
 					priority: null,
 					labels: expectedLabels,

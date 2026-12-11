@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { buttonGhostClass } from "../../shared/atomClasses";
 import { todayISODate } from "../../shared/boardViewUtils";
 import { TrackerMilestoneForm } from "./TrackerMilestoneForm";
@@ -23,11 +23,16 @@ export function TrackerTimelinePanel({
 	workspaceId,
 	project,
 	itemsByPhase,
+	onOpenItem,
+	onReschedule,
 }: {
 	workspaceId: number;
 	project: TrackerProject;
 	itemsByPhase: Map<number | null, WorkItem[]>;
-}) {
+} & Pick<
+	ComponentProps<typeof TrackerTimeline>,
+	"onOpenItem" | "onReschedule"
+>) {
 	const [days, setDays] = useState(14);
 	const [offset, setOffset] = useState(0);
 	const today = todayISODate();
@@ -82,6 +87,8 @@ export function TrackerTimelinePanel({
 				today={today}
 				milestones={milestones.milestones}
 				onRemoveMilestone={milestones.remove}
+				onOpenItem={onOpenItem}
+				onReschedule={onReschedule}
 			/>
 		</div>
 	);

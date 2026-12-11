@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	buildDraftPatch,
 	resolvePropertyPatch,
+	scheduleEnd,
 	trackerEventKey,
 } from "./trackerDetailPatch";
 import type { WorkItem } from "./trackerTypes";
@@ -84,5 +85,51 @@ describe("buildDraftPatch", () => {
 			startDate: null,
 			endDate: "2026-02-01",
 		});
+	});
+});
+
+describe("buildDraftPatch for a board card (#266)", () => {
+	const card = {
+		...item,
+		source: "board",
+		startDate: null,
+		endDate: null,
+		dueDate: "2026-12-11",
+	} as unknown as WorkItem;
+
+	it("treats the due date as the end of the schedule", () => {
+		expect(scheduleEnd(card)).toBe("2026-12-11");
+		expect(scheduleEnd(item)).toBe(null);
+	});
+
+	it("sends startDate and dueDate, never endDate, and only when changed", () => {
+		expect(
+			buildDraftPatch(
+				{ title: "T", description: "", startDate: "", endDate: "2026-12-11" },
+				card,
+			),
+		).toEqual({ title: "T", description: "", version: 3 });
+		expect(
+			buildDraftPatch(
+				{
+					title: "T",
+					description: "",
+					startDate: "2026-12-07",
+					endDate: "2026-12-11",
+				},
+				card,
+			),
+		).toEqual({
+			title: "T",
+			description: "",
+			version: 3,
+			startDate: "2026-12-07",
+		});
+		expect(
+			buildDraftPatch(
+				{ title: "T", description: "", startDate: "", endDate: "" },
+				card,
+			),
+		).toEqual({ title: "T", description: "", version: 3, dueDate: null });
 	});
 });

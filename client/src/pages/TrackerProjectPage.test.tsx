@@ -1240,10 +1240,14 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
 		for (const { name, title, surface, ink } of phases) {
-			const section = within(await screen.findByRole("region", { name }));
-			const heading = section.getByRole("heading", { name });
-			expect(heading.parentElement?.classList.contains(surface)).toBe(true);
-			const bar = section.getByRole("img", {
+			const [sidebar, timeline] = await screen.findAllByRole("group", {
+				name,
+			});
+			const dot = within(sidebar).getByTestId("gantt-phase-dot");
+			expect(dot.classList.contains(surface.replace("-100", "-500"))).toBe(
+				true,
+			);
+			const bar = within(timeline).getByRole("button", {
 				name: new RegExp(`${title}: .*100% done`),
 			});
 			expect(bar.classList.contains(surface)).toBe(true);
@@ -1252,6 +1256,165 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 				"100%",
 			);
 		}
+	});
+
+	it("opens an item from its timeline bar", async () => {
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		fireEvent.click(
+			await screen.findByRole("button", { name: /CA-1 Survey: Dec 8/ }),
+		);
+		expect(mockNavigate).toHaveBeenCalledWith("/tracker/CA-1");
+	});
+
+	const dragSurveyTwoDays = async (from = /CA-1 Survey: Dec 8 to Dec 10/) => {
+		const bar = await screen.findByRole("button", { name: from });
+		fireEvent.mouseDown(bar, { button: 0, clientX: 100, clientY: 10 });
+		fireEvent.mouseMove(document, { clientX: 148, clientY: 10 });
+		fireEvent.mouseMove(document, { clientX: 196, clientY: 10 });
+		fireEvent.mouseUp(document, { clientX: 196, clientY: 10 });
+	};
+
+	it("moves a dragged bar at once, then shows the other person's dates after a conflict", async () => {
+		let reject: (err: unknown) => void = () => {};
+		mockUpdateWorkItem.mockReturnValueOnce(
+			new Promise((_, r) => {
+				reject = r;
+			}),
+		);
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		await dragSurveyTwoDays();
+		await waitFor(() =>
+			expect(mockUpdateWorkItem).toHaveBeenCalledWith(7, "CA-1", {
+				startDate: "2026-12-10",
+				endDate: "2026-12-12",
+				version: 1,
+			}),
+		);
+		expect(
+			await screen.findByRole("button", {
+				name: /CA-1 Survey: Dec 10 to Dec 12/,
+			}),
+		).toBeTruthy();
+
+		mockListWorkItems.mockResolvedValue([
+			projectItem({
+				id: 1,
+				key: "CA-1",
+				title: "Survey",
+				phaseId: 9,
+				startDate: "2026-12-09",
+				endDate: "2026-12-11",
+				status: inProgress,
+				version: 2,
+			}),
+		]);
+		reject(new ApiError("conflict", 409, "version_conflict"));
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(
+				"Someone else updated this item first — refreshed.",
+				"warning",
+			),
+		);
+		expect(
+			await screen.findByRole("button", {
+				name: /CA-1 Survey: Dec 9 to Dec 11/,
+			}),
+		).toBeTruthy();
+		// The drag library swallows clicks for 50 ms after a drop.
+		await new Promise((resolve) => setTimeout(resolve, 60));
+	});
+
+	const survey = (startDate: string, endDate: string, version: number) =>
+		projectItem({
+			id: 1,
+			key: "CA-1",
+			title: "Survey",
+			phaseId: 9,
+			startDate,
+			endDate,
+			status: inProgress,
+			version,
+		});
+
+	it("saves a second drag after the first, with the first save's version", async () => {
+		let resolveFirst: (item: unknown) => void = () => {};
+		mockUpdateWorkItem
+			.mockReturnValueOnce(
+				new Promise((resolve) => {
+					resolveFirst = resolve;
+				}),
+			)
+			.mockResolvedValueOnce(survey("2026-12-12", "2026-12-14", 3));
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		await dragSurveyTwoDays();
+		await new Promise((resolve) => setTimeout(resolve, 60));
+		await dragSurveyTwoDays(/CA-1 Survey: Dec 10 to Dec 12/);
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(mockUpdateWorkItem).toHaveBeenCalledTimes(1);
+
+		resolveFirst(survey("2026-12-10", "2026-12-12", 2));
+		await waitFor(() => expect(mockUpdateWorkItem).toHaveBeenCalledTimes(2));
+		expect(mockUpdateWorkItem).toHaveBeenLastCalledWith(7, "CA-1", {
+			startDate: "2026-12-12",
+			endDate: "2026-12-14",
+			version: 2,
+		});
+		expect(
+			await screen.findByRole("button", {
+				name: /CA-1 Survey: Dec 12 to Dec 14/,
+			}),
+		).toBeTruthy();
+		expect(mockShowToast).not.toHaveBeenCalled();
+		await new Promise((resolve) => setTimeout(resolve, 60));
+	});
+
+	it("keeps a dragged bar's new dates when a reload lands before its save", async () => {
+		let reload: ((e: { type: string }) => void) | undefined;
+		mockUseBoard.mockReturnValue({
+			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
+				reload = cb;
+				return () => {};
+			},
+		});
+		let resolveSave: (item: unknown) => void = () => {};
+		mockUpdateWorkItem.mockReturnValueOnce(
+			new Promise((resolve) => {
+				resolveSave = resolve;
+			}),
+		);
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		await dragSurveyTwoDays();
+		await screen.findByRole("button", {
+			name: /CA-1 Survey: Dec 10 to Dec 12/,
+		});
+
+		reload?.({ type: "card.updated" });
+		await waitFor(() => expect(mockListWorkItems).toHaveBeenCalledTimes(2));
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(
+			screen.getByRole("button", { name: /CA-1 Survey: Dec 10 to Dec 12/ }),
+		).toBeTruthy();
+
+		resolveSave(survey("2026-12-10", "2026-12-12", 2));
+		await new Promise((resolve) => setTimeout(resolve, 60));
+	});
+
+	it("puts a dragged bar back and shows an error when saving fails", async () => {
+		mockUpdateWorkItem.mockRejectedValueOnce(new TypeError("offline"));
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		await dragSurveyTwoDays();
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(
+				"Couldn't change the dates. Check your connection and try again.",
+				"error",
+			),
+		);
+		expect(
+			await screen.findByRole("button", {
+				name: /CA-1 Survey: Dec 8 to Dec 10/,
+			}),
+		).toBeTruthy();
+		await new Promise((resolve) => setTimeout(resolve, 60));
 	});
 
 	it("switches between list and timeline", async () => {
@@ -1265,20 +1428,27 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 		).toBe("true");
 		fireEvent.click(within(view).getByRole("button", { name: "Timeline" }));
 		expect(
-			await screen.findByRole("img", { name: /CA-1 Survey: Dec 8 to Dec 10/ }),
+			await screen.findByRole("button", {
+				name: /CA-1 Survey: Dec 8 to Dec 10/,
+			}),
 		).toBeTruthy();
 		fireEvent.click(within(view).getByRole("button", { name: "List" }));
-		expect(screen.queryByRole("img", { name: /CA-1 Survey/ })).toBe(null);
+		expect(screen.queryByRole("button", { name: /CA-1 Survey: Dec/ })).toBe(
+			null,
+		);
 	});
 
 	it("opens the timeline from ?view=timeline and moves through weeks", async () => {
 		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
-		await screen.findByRole("img", { name: /CA-1 Survey/ });
+		await screen.findByRole("button", { name: /CA-1 Survey/ });
 		expect(caption("Dec 7 to Dec 20")).toBeTruthy();
 		expect(screen.getAllByTestId("timeline-today").length).toBeGreaterThan(0);
 
 		fireEvent.click(screen.getByRole("button", { name: "Next" }));
 		expect(caption("Dec 21 to Jan 3")).toBeTruthy();
+		expect(screen.getAllByTestId("gantt-week")[0].textContent).toBe(
+			"Dec 21 – Dec 27",
+		);
 		expect(screen.queryAllByTestId("timeline-today")).toHaveLength(0);
 		fireEvent.click(screen.getByRole("button", { name: "Previous" }));
 		fireEvent.click(screen.getByRole("button", { name: "Previous" }));

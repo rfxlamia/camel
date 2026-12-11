@@ -3,7 +3,10 @@ import { api } from "../api";
 import type { MyWorkItem } from "../shared/myWorkTypes";
 import type { TrackerItem, WorkItem } from "../types";
 
-type TrackerItemPatch = Parameters<typeof api.updateWorkItem>[2];
+/** A board card's schedule ends on its due date, so the patch can carry one. */
+type TrackerItemPatch = Parameters<typeof api.updateWorkItem>[2] & {
+	dueDate?: string | null;
+};
 type CardPatch = Parameters<typeof api.updateCard>[2];
 
 export type MyWorkMutationStatus =
@@ -164,6 +167,8 @@ export async function updateWorkItem(
 		if (patch.assigneeIds !== undefined) {
 			cardPatch.assigneeIds = patch.assigneeIds;
 		}
+		if (patch.startDate !== undefined) cardPatch.startDate = patch.startDate;
+		if (patch.dueDate !== undefined) cardPatch.dueDate = patch.dueDate;
 		if (patch.version !== undefined) cardPatch.version = patch.version;
 
 		const updated = await api.updateCard(workspaceId, item.id, cardPatch);
@@ -177,12 +182,14 @@ export async function updateWorkItem(
 			phaseId: updated.phaseId ?? null,
 			assignees: updated.assignees,
 			version: updated.version,
+			startDate: updated.startDate ?? null,
 			dueDate: updated.dueDate,
 			updatedAt: updated.updatedAt,
 		};
 	}
 
-	const updated = await api.updateWorkItem(workspaceId, item.key, patch);
+	const { dueDate: _dueDate, ...trackerPatch } = patch;
+	const updated = await api.updateWorkItem(workspaceId, item.key, trackerPatch);
 	return { ...item, ...updated, source: "tracker" };
 }
 

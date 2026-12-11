@@ -8,16 +8,26 @@ import {
 	updateWorkItemStatus,
 } from "../../shared/workItemMutations";
 import {
+	type DragMode,
+	rescheduleItem as reschedule,
+} from "./timelineReschedule";
+import {
 	optimisticReorderPosition,
 	reorderNeighborBody,
 	sortByPosition,
 } from "./trackerProjectOrdering";
+import {
+	appendPhase,
+	replacePhase,
+	replaceProject,
+} from "./trackerProjectState";
 import type {
 	TrackerPhase,
 	TrackerProject,
 	TrackerVocabulary,
 	WorkItem,
 } from "./trackerTypes";
+import { useTrackerProjectItems } from "./useTrackerProjectItems";
 
 const RELOAD_EVENTS = new Set([
 	"tracker.project.created",
@@ -57,7 +67,6 @@ export function useTrackerProjectData({
 	subscribeTrackerEvents,
 }: UseTrackerProjectDataOptions) {
 	const [projects, setProjects] = useState<TrackerProject[]>([]);
-	const [items, setItems] = useState<WorkItem[]>([]);
 	const [statuses, setStatuses] = useState<TrackerVocabulary[]>([]);
 	const [priorities, setPriorities] = useState<TrackerVocabulary[]>([]);
 	const [loading, setLoading] = useState(true);
@@ -65,10 +74,15 @@ export function useTrackerProjectData({
 	const [loadSucceeded, setLoadSucceeded] = useState(false);
 	const reorderSeqMapRef = useRef<Map<string, number>>(new Map());
 
-	const loadData = useCallback(async () => {
-		if (workspaceId === null) return;
+	const { items, itemsRef, updateItems, beginItemsLoad, enqueue } =
+		useTrackerProjectItems();
+	const recoveryBlockedItemKeysRef = useRef(new Set<string>());
+
+	const loadData = useCallback(async (): Promise<boolean> => {
+		if (workspaceId === null) return false;
 		setLoading(true);
 		setLoadError(false);
+		const installItems = beginItemsLoad();
 		try {
 			const [projectList, itemList, statusList, priorityList] =
 				await Promise.all([
@@ -78,10 +92,12 @@ export function useTrackerProjectData({
 					api.listTrackerVocabularies(workspaceId, "priority"),
 				]);
 			setProjects(projectList);
-			setItems(itemList);
+			installItems(itemList);
 			setStatuses(sortStatusesByPosition(statusList));
 			setPriorities(priorityList);
 			setLoadSucceeded(true);
+			recoveryBlockedItemKeysRef.current.clear();
+			return true;
 		} catch {
 			setLoadError(true);
 			setLoadSucceeded(false);
@@ -89,10 +105,11 @@ export function useTrackerProjectData({
 				"Couldn't load the tracker. Check your connection and try again.",
 				"error",
 			);
+			return false;
 		} finally {
 			setLoading(false);
 		}
-	}, [workspaceId, showToast]);
+	}, [workspaceId, showToast, beginItemsLoad]);
 
 	useEffect(() => {
 		void loadData();
@@ -141,7 +158,7 @@ export function useTrackerProjectData({
 		if (!nextStatus) return;
 
 		const priorStatus = item.status;
-		setItems((prev) =>
+		updateItems((prev) =>
 			prev.map((it) =>
 				it.key === item.key ? { ...it, status: nextStatus } : it,
 			),
@@ -153,11 +170,11 @@ export function useTrackerProjectData({
 				statusId,
 				item.version,
 			);
-			setItems((prev) =>
+			updateItems((prev) =>
 				prev.map((it) => (it.key === updated.key ? updated : it)),
 			);
 		} catch (err) {
-			setItems((prev) =>
+			updateItems((prev) =>
 				prev.map((it) =>
 					it.key === item.key ? { ...it, status: priorStatus } : it,
 				),
@@ -198,7 +215,7 @@ export function useTrackerProjectData({
 		const priorPosition = movedItem.position;
 		const optimisticPosition = optimisticReorderPosition(reordered, newIndex);
 
-		setItems((prev) =>
+		updateItems((prev) =>
 			prev.map((item) =>
 				item.key === itemKey ? { ...item, position: optimisticPosition } : item,
 			),
@@ -207,13 +224,13 @@ export function useTrackerProjectData({
 		try {
 			const updated = await reorderWorkItem(workspaceId, movedItem, neighbors);
 			if (seq === reorderSeqMapRef.current.get(itemKey)) {
-				setItems((prev) =>
+				updateItems((prev) =>
 					prev.map((item) => (item.key === updated.key ? updated : item)),
 				);
 			}
 		} catch {
 			if (seq === reorderSeqMapRef.current.get(itemKey)) {
-				setItems((prev) =>
+				updateItems((prev) =>
 					prev.map((item) =>
 						item.key === itemKey ? { ...item, position: priorPosition } : item,
 					),
@@ -226,39 +243,24 @@ export function useTrackerProjectData({
 		}
 	};
 
-	const updateProjectInState = (updated: TrackerProject) => {
-		setProjects((prev) =>
-			prev.map((candidate) =>
-				candidate.id === updated.id ? updated : candidate,
-			),
+	const rescheduleItem = (item: WorkItem, mode: DragMode, days: number) => {
+		const ctx = {
+			workspaceId,
+			itemsRef,
+			recoveryBlockedItemKeysRef,
+			showToast,
+		};
+		enqueue(item.key, () =>
+			reschedule({ ...ctx, updateItems, loadData }, item, mode, days),
 		);
 	};
 
-	const updatePhaseInState = (updated: TrackerPhase) => {
-		setProjects((prev) =>
-			prev.map((candidate) => {
-				if (candidate.id !== updated.projectId) return candidate;
-				return {
-					...candidate,
-					phases: candidate.phases.map((phase) =>
-						phase.id === updated.id ? updated : phase,
-					),
-				};
-			}),
-		);
-	};
-
-	const appendPhaseInState = (created: TrackerPhase) => {
-		setProjects((prev) =>
-			prev.map((candidate) => {
-				if (candidate.id !== created.projectId) return candidate;
-				const phases = [...candidate.phases, created].sort(
-					(a, b) => a.position - b.position,
-				);
-				return { ...candidate, phases };
-			}),
-		);
-	};
+	const updateProjectInState = (updated: TrackerProject) =>
+		setProjects((prev) => replaceProject(prev, updated));
+	const updatePhaseInState = (updated: TrackerPhase) =>
+		setProjects((prev) => replacePhase(prev, updated));
+	const appendPhaseInState = (created: TrackerPhase) =>
+		setProjects((prev) => appendPhase(prev, created));
 
 	return {
 		statuses,
@@ -272,6 +274,7 @@ export function useTrackerProjectData({
 		loadData,
 		changeStatus,
 		reorderPhaseItems,
+		rescheduleItem,
 		updateProjectInState,
 		updatePhaseInState,
 		appendPhaseInState,

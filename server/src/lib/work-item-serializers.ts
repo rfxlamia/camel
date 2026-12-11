@@ -54,6 +54,7 @@ export type BoardWorkItemRow = {
 	started_at: Date | null;
 	done_at: Date | null;
 	due_date: string | null;
+	start_date?: Date | string | null;
 	column_id: number;
 	column_name: string | null;
 	position: number;
@@ -195,7 +196,7 @@ export function serializeBoardWorkItem(
 		description: row.description,
 		projectId: row.project_id,
 		phaseId: row.phase_id,
-		startDate: null,
+		startDate: formatDateOnly(row.start_date ?? null),
 		endDate: null,
 		completedAt: null,
 		position: row.position,
@@ -223,7 +224,7 @@ export function serializeBoardWorkItem(
 /** Row shape of the merged `cards` read: board cards and column-less items. */
 export type MergedWorkItemRow = Omit<
 	BoardWorkItemRow,
-	"column_id" | "column_name"
+	"column_id" | "column_name" | "start_date"
 > & {
 	column_id: number | null;
 	column_name: string | null;

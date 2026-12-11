@@ -24,7 +24,10 @@ import {
 } from "./card-events.js";
 import { syncCardLabels } from "./card-labels.js";
 import { loadCardResponse, selectFullCard } from "./card-read.js";
-import { parseCardUpdateBody } from "./card-update-parse.js";
+import {
+	cardDateOrderError,
+	parseCardUpdateBody,
+} from "./card-update-parse.js";
 import { requireBoardCard } from "./require-board-card.js";
 
 export const cardsUpdateRouter = Router({ mergeParams: true });
@@ -49,6 +52,7 @@ cardsUpdateRouter.patch(
 			hasDescription,
 			hasAssigneeIds,
 			hasDueDate,
+			hasStartDate,
 			hasPriorityId,
 			hasLabelIds,
 			hasProjectPhase,
@@ -57,7 +61,11 @@ cardsUpdateRouter.patch(
 
 		type TxResult =
 			| { kind: "not_found" }
-			| { kind: "bad_request"; error: string }
+			| {
+					kind: "bad_request";
+					error: string;
+					fieldErrors?: Record<string, string>;
+			  }
 			| { kind: "conflict"; card: ReturnType<typeof buildCardResponse> | null }
 			| {
 					kind: "ok";
@@ -75,6 +83,10 @@ cardsUpdateRouter.patch(
 				return { kind: "not_found" };
 			}
 			const prevDueDate = lockedRow.due_date;
+			if (version === undefined || version === lockedRow.version) {
+				const orderErr = cardDateOrderError(setFields, flags, lockedRow);
+				if (orderErr) return { kind: "bad_request", ...orderErr };
+			}
 			const prevAssigneeIds = await getCardAssigneeIds(trx, id);
 
 			const trxSetFields = { ...setFields };
@@ -117,6 +129,7 @@ cardsUpdateRouter.patch(
 						"started_at",
 						"done_at",
 						sql<string | null>`due_date::text`.as("due_date"),
+						sql<string | null>`start_date::text`.as("start_date"),
 					])
 					.executeTakeFirst();
 
@@ -143,6 +156,7 @@ cardsUpdateRouter.patch(
 					started_at: updatedRow.started_at?.toISOString() ?? null,
 					done_at: updatedRow.done_at?.toISOString() ?? null,
 					due_date: updatedRow.due_date,
+					start_date: updatedRow.start_date,
 				};
 			} else {
 				const current = await selectFullCard(trx)
@@ -186,6 +200,7 @@ cardsUpdateRouter.patch(
 						hasDescription && "description",
 						hasAssigneeIds && "assignees",
 						hasDueDate && "dueDate",
+						hasStartDate && "startDate",
 						hasPriorityId && "priority",
 						hasLabelIds && "labels",
 						hasProjectPhase && "project",
@@ -207,7 +222,10 @@ cardsUpdateRouter.patch(
 			return res.status(404).json({ error: "card not found" });
 		}
 		if (result.kind === "bad_request") {
-			return sendValidationError(res, { error: result.error });
+			return sendValidationError(res, {
+				error: result.error,
+				fieldErrors: result.fieldErrors,
+			});
 		}
 		if (result.kind === "conflict") {
 			if (result.card) {

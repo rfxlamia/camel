@@ -1,9 +1,32 @@
+import { useId } from "react";
 import { formatDueDate } from "../../shared/boardViewUtils";
 import { getTrackerPalette } from "../../shared/trackerPalette";
+import {
+	GanttColumns,
+	GanttDragArea,
+	GanttFeatureItem,
+	GanttFeatureList,
+	GanttFeatureListGroup,
+	GanttFeatureRow,
+	GanttHeader,
+	GanttMarker,
+	GanttProvider,
+	GanttSidebar,
+	GanttSidebarGroup,
+	GanttSidebarItem,
+	GanttTimeline,
+	GanttToday,
+} from "./gantt";
+import { TrackerGanttBarContent } from "./TrackerGanttBarContent";
 import { TrackerProgressChip } from "./TrackerProgressBar";
-import { TrackerTimelineMilestones } from "./TrackerTimelineMilestones";
-import { TrackerTimelineRow } from "./TrackerTimelineRow";
-import { buildTimeline, weekdayLabel } from "./trackerTimelineModel";
+import type { DragMode } from "./timelineReschedule";
+import {
+	addDays,
+	buildTimeline,
+	dayDiff,
+	placeMilestones,
+	type TimelineRow,
+} from "./trackerTimelineModel";
 import type {
 	TrackerMilestone,
 	TrackerProject,
@@ -21,11 +44,62 @@ interface TrackerTimelineProps {
 	today: string;
 	milestones?: TrackerMilestone[];
 	onRemoveMilestone?: (milestone: TrackerMilestone) => void;
+	/** Opens an item's detail from its bar or title. */
+	onOpenItem?: (item: WorkItem) => void;
+	/** Saves a dragged bar; `days` is whole days moved. */
+	onReschedule?: (item: WorkItem, mode: DragMode, days: number) => void;
+}
+
+function barLabel(row: TimelineRow): string {
+	const { item, dates, percent, bar } = row;
+	const parts = [
+		`${item.key} ${item.title}: ${formatDueDate(dates!.start)} to ${formatDueDate(dates!.end)}, ${percent}% done`,
+	];
+	if (bar?.clippedStart) parts.push("starts before this view");
+	if (bar?.clippedEnd) parts.push("ends after this view");
+	return parts.join(", ");
+}
+
+type Palette = ReturnType<typeof getTrackerPalette>;
+
+/** One item's timeline row: its bar, or why it has none here. */
+function ItemRow({
+	row,
+	palette,
+	onOpen,
+}: {
+	row: TimelineRow;
+	palette: Palette;
+	onOpen?: () => void;
+}) {
+	if (!row.dates || !row.bar) {
+		return (
+			<GanttFeatureRow>
+				<span className="sticky left-2 px-2 text-neutral-500 text-xs">
+					{row.dates ? "Outside this view" : "No dates"}
+				</span>
+			</GanttFeatureRow>
+		);
+	}
+	return (
+		<GanttFeatureRow>
+			<GanttFeatureItem
+				id={row.item.key}
+				start={row.dates.start}
+				end={row.dates.end}
+				label={barLabel(row)}
+				onOpen={onOpen}
+				className={`outline outline-1 -outline-offset-1 outline-current ${palette.surface} ${palette.ink}`}
+			>
+				<TrackerGanttBarContent row={row} />
+			</GanttFeatureItem>
+		</GanttFeatureRow>
+	);
 }
 
 /**
- * Project timeline: one section per phase (phase order, then No phase) with
- * each item's bar on a day grid. Undated items are listed as unscheduled.
+ * Project timeline on a vendored Kibo gantt: phase groups (phase order, then
+ * No phase) in the sidebar, each item's bar on the day grid beside it.
  */
 export function TrackerTimeline({
 	project,
@@ -35,14 +109,40 @@ export function TrackerTimeline({
 	today,
 	milestones = [],
 	onRemoveMilestone,
+	onOpenItem,
+	onReschedule,
 }: TrackerTimelineProps) {
+	const idBase = useId();
 	const timeline = buildTimeline(project, itemsByPhase, windowStart, days);
-	const last = timeline.days[timeline.days.length - 1];
-	const todayIndex = timeline.days.indexOf(today);
-	const todayCol = todayIndex >= 0 ? todayIndex : null;
-	const gridColumns = {
-		gridTemplateColumns: `repeat(${days}, minmax(0, 1fr))`,
-	};
+	const last = addDays(windowStart, days - 1);
+	const todayCol = dayDiff(windowStart, today);
+	const todayInView = todayCol >= 0 && todayCol < days;
+	const placed = placeMilestones(milestones, windowStart, days);
+	const groups = timeline.groups.map((g) => ({
+		...g,
+		labelId: `${idBase}-phase-${g.key}`,
+		palette: getTrackerPalette(g.phaseId),
+		all: [...g.rows, ...g.unscheduled],
+	}));
+	const open = onOpenItem && ((item: WorkItem) => () => onOpenItem(item));
+	const rows = (
+		<GanttFeatureList>
+			{groups.map((g) => (
+				<GanttFeatureListGroup key={g.key} labelId={g.labelId}>
+					{g.all.map((row) => (
+						<ItemRow
+							key={row.item.key}
+							row={row}
+							palette={g.palette}
+							onOpen={open?.(row.item)}
+						/>
+					))}
+				</GanttFeatureListGroup>
+			))}
+		</GanttFeatureList>
+	);
+	const itemByKey = (key: string) =>
+		groups.flatMap((g) => g.all).find((row) => row.item.key === key)?.item;
 
 	return (
 		<div className="px-4 pb-8 md:px-6">
@@ -50,92 +150,84 @@ export function TrackerTimeline({
 				<p>
 					{formatDueDate(windowStart)} to {formatDueDate(last)}
 				</p>
-				{todayCol !== null && (
+				{todayInView && (
 					<span className="sr-only">, today is {formatDueDate(today)}</span>
 				)}
 			</div>
-			<div
-				aria-hidden
-				className="grid grid-cols-[minmax(10rem,14rem)_1fr] gap-3 border-neutral-200 border-b pb-1"
-			>
-				<span />
-				<div
-					className="grid text-center text-neutral-500 text-xs"
-					style={gridColumns}
-				>
-					{timeline.days.map((day) => (
-						<span
-							key={day}
-							className={
-								day === today ? "rounded-md bg-error-100 text-error-700" : ""
-							}
+			<GanttProvider windowStart={windowStart} days={days}>
+				<GanttSidebar>
+					{groups.map((g) => (
+						<GanttSidebarGroup
+							key={g.key}
+							labelId={g.labelId}
+							name={g.name}
+							count={g.all.length}
+							dotClassName={g.palette.dot}
+							aside={<TrackerProgressChip rollup={g.rollup} />}
 						>
-							{weekdayLabel(day).slice(0, 1)}
-							<br />
-							{Number(day.slice(8))}
-						</span>
-					))}
-				</div>
-			</div>
-			<TrackerTimelineMilestones
-				milestones={milestones}
-				windowStart={windowStart}
-				days={days}
-				onRemove={onRemoveMilestone}
-			/>
-
-			{timeline.groups.map((g) => {
-				const palette = getTrackerPalette(g.phaseId);
-				return (
-					<section
-						key={g.key}
-						aria-label={g.name}
-						className="border-neutral-200 border-b py-3"
-					>
-						<div
-							className={`flex min-w-0 flex-wrap items-center gap-2 rounded-md px-3 py-1.5 ${palette.surface}`}
-						>
-							<span
-								aria-hidden
-								className={`size-2 shrink-0 rounded-full bg-current ${palette.ink}`}
-							/>
-							<h3 className="min-w-0 wrap-anywhere font-bold text-ink text-sm">
-								{g.name}
-							</h3>
-							<TrackerProgressChip rollup={g.rollup} />
-						</div>
-						{g.rows.length > 0 && (
-							<ul className="mt-1">
-								{g.rows.map((row) => (
-									<TrackerTimelineRow
-										key={row.item.key}
-										row={row}
-										palette={palette}
-										days={days}
-										todayCol={todayCol}
-									/>
-								))}
-							</ul>
-						)}
-						{g.unscheduled.length > 0 && (
-							<>
-								<p className="mt-2 text-neutral-500 text-xs">Unscheduled</p>
-								<ul aria-label="Unscheduled" className="text-sm">
-									{g.unscheduled.map((row) => (
-										<li key={row.item.key} className="text-neutral-700">
+							{g.all.map((row) => (
+								<GanttSidebarItem key={row.item.key}>
+									{open ? (
+										<button
+											type="button"
+											onClick={open(row.item)}
+											className="w-fit max-w-full cursor-pointer truncate text-left font-medium text-neutral-900 text-sm hover:underline focus-visible:outline-2 focus-visible:outline-primary-600"
+										>
 											{row.item.title}
-											<span className="text-neutral-500">
-												{" "}
-												· {row.assignee}
-											</span>
-										</li>
-									))}
-								</ul>
-							</>
-						)}
-					</section>
-				);
-			})}
+										</button>
+									) : (
+										<p className="truncate font-medium text-neutral-900 text-sm">
+											{row.item.title}
+										</p>
+									)}
+									<p className="truncate text-neutral-500 text-xs">
+										<span>{row.assignee}</span>
+										<span aria-hidden> · {row.percent}%</span>
+									</p>
+								</GanttSidebarItem>
+							))}
+						</GanttSidebarGroup>
+					))}
+				</GanttSidebar>
+				<GanttTimeline>
+					<GanttHeader today={today} />
+					<GanttColumns />
+					{onReschedule ? (
+						<GanttDragArea
+							onMove={(key, mode, days) => {
+								const item = itemByKey(key);
+								if (item) onReschedule(item, mode, days);
+							}}
+						>
+							{rows}
+						</GanttDragArea>
+					) : (
+						rows
+					)}
+					{placed.length > 0 && (
+						<ul
+							aria-label="Milestones"
+							className="pointer-events-none absolute inset-0"
+						>
+							{placed.map(({ milestone }) => (
+								<GanttMarker
+									key={milestone.id}
+									date={milestone.date}
+									label={milestone.name}
+									detail={formatDueDate(milestone.date)}
+									removeLabel={`Remove milestone ${milestone.name}`}
+									onRemove={
+										onRemoveMilestone
+											? () => onRemoveMilestone(milestone)
+											: undefined
+									}
+								/>
+							))}
+						</ul>
+					)}
+					<GanttToday today={today} />
+				</GanttTimeline>
+			</GanttProvider>
 		</div>
 	);
 }

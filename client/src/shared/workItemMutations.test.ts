@@ -99,6 +99,29 @@ describe("workItemMutations", () => {
 		expect(updated.updatedAt).toBe("2026-09-01T00:00:00.000Z");
 	});
 
+	it("forwards a board card's start and due dates to updateCard (#266)", async () => {
+		vi.mocked(api.updateCard).mockResolvedValue({
+			...boardItem,
+			startDate: "2026-12-07",
+			dueDate: "2026-12-11",
+			version: 2,
+		} as never);
+
+		const updated = await updateWorkItem(1, boardItem, {
+			startDate: "2026-12-07",
+			dueDate: "2026-12-11",
+			version: 1,
+		});
+
+		expect(api.updateCard).toHaveBeenCalledWith(1, 7, {
+			startDate: "2026-12-07",
+			dueDate: "2026-12-11",
+			version: 1,
+		});
+		expect(updated.startDate).toBe("2026-12-07");
+		expect(updated.dueDate).toBe("2026-12-11");
+	});
+
 	it("routes board status changes through tracker PATCH", async () => {
 		vi.mocked(api.updateWorkItem).mockResolvedValue({
 			...boardItem,

@@ -1,0 +1,81 @@
+// Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
+import {
+	DndContext,
+	type DragEndEvent,
+	type DragMoveEvent,
+	MouseSensor,
+	useSensor,
+	useSensors,
+} from "@dnd-kit/core";
+import { createContext, type ReactNode, useContext, useState } from "react";
+import { type DragMode, dragDays } from "../timelineReschedule";
+import { useGantt } from "./GanttContext";
+
+export interface GanttDragData {
+	featureId: string;
+	mode: DragMode;
+}
+
+interface DragPreview extends GanttDragData {
+	days: number;
+}
+
+const DragPreviewContext = createContext<DragPreview | null>(null);
+
+/** The drag in progress, for a bar to draw where it would land. */
+export function useDragPreview(): DragPreview | null {
+	return useContext(DragPreviewContext);
+}
+
+// Mouse-only drags (a touch swipe scrolls the timeline); no announcements,
+// since the dates are changed from the keyboard in the item's detail.
+const silent = {
+	onDragStart: () => undefined,
+	onDragOver: () => undefined,
+	onDragEnd: () => undefined,
+	onDragCancel: () => undefined,
+};
+
+/**
+ * One drag area for every bar. Bars and their edge handles are draggables
+ * whose data says which feature and which part; a drop reports the whole
+ * days moved.
+ */
+export function GanttDragArea({
+	onMove,
+	children,
+}: {
+	onMove: (featureId: string, mode: DragMode, days: number) => void;
+	children: ReactNode;
+}) {
+	const { columnWidth } = useGantt();
+	const sensors = useSensors(
+		useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+	);
+	const [preview, setPreview] = useState<DragPreview | null>(null);
+
+	const read = (event: DragMoveEvent | DragEndEvent): DragPreview | null => {
+		const data = event.active.data.current as GanttDragData | undefined;
+		if (!data) return null;
+		return { ...data, days: dragDays(event.delta.x, columnWidth) };
+	};
+
+	return (
+		<DndContext
+			sensors={sensors}
+			accessibility={{ announcements: silent }}
+			onDragMove={(event) => setPreview(read(event))}
+			onDragCancel={() => setPreview(null)}
+			onDragEnd={(event) => {
+				setPreview(null);
+				const drop = read(event);
+				if (drop && drop.days !== 0)
+					onMove(drop.featureId, drop.mode, drop.days);
+			}}
+		>
+			<DragPreviewContext.Provider value={preview}>
+				{children}
+			</DragPreviewContext.Provider>
+		</DndContext>
+	);
+}

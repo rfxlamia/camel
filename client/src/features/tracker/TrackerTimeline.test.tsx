@@ -50,25 +50,31 @@ function item(patch: Partial<WorkItem> & { id: number }): WorkItem {
 	} as WorkItem;
 }
 
+function phase(id: number, name: string, position: number) {
+	return {
+		id,
+		projectId: 1,
+		name,
+		subtitle: "",
+		startDate: null,
+		endDate: null,
+		position,
+		version: 1,
+		createdAt: "",
+		updatedAt: "",
+	};
+}
+
 const project = {
 	id: 1,
-	phases: [
-		{
-			id: 10,
-			projectId: 1,
-			name: "Design",
-			subtitle: "",
-			startDate: null,
-			endDate: null,
-			position: 1,
-			version: 1,
-			createdAt: "",
-			updatedAt: "",
-		},
-	],
+	phases: [phase(10, "Design", 1)],
 } as unknown as TrackerProject;
 
-function renderTimeline(items: WorkItem[], today = "2026-12-09") {
+function renderTimeline(
+	items: WorkItem[],
+	today = "2026-12-09",
+	props: Partial<Parameters<typeof TrackerTimeline>[0]> = {},
+) {
 	render(
 		<TrackerTimeline
 			project={project}
@@ -76,14 +82,59 @@ function renderTimeline(items: WorkItem[], today = "2026-12-09") {
 			windowStart="2026-12-07"
 			days={14}
 			today={today}
+			{...props}
 		/>,
 	);
-	return screen.getByRole("region", { name: "Design" });
+	return phaseGroups("Design");
 }
 
-describe("TrackerTimeline", () => {
-	it("shows each item's bar with its dates and percent, and the phase rollup", () => {
-		const design = renderTimeline([
+/** The sidebar and timeline halves of one phase, both named by its header. */
+function phaseGroups(name: string) {
+	const [sidebar, timeline] = screen.getAllByRole("group", { name });
+	return { sidebar, timeline };
+}
+
+describe("TrackerTimeline on the Kibo gantt", () => {
+	it("orders phases by position, then No phase, each with dot, caps name and count", () => {
+		const twoPhases = {
+			id: 1,
+			phases: [phase(10, "Build", 2), phase(20, "Discover", 1)],
+		} as unknown as TrackerProject;
+		render(
+			<TrackerTimeline
+				project={twoPhases}
+				itemsByPhase={
+					new Map([
+						[10, [item({ id: 1 }), item({ id: 2, startDate: "2026-12-08" })]],
+						[null, [item({ id: 3, phaseId: null })]],
+					])
+				}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+			/>,
+		);
+		const headers = screen.getAllByTestId("gantt-phase-header");
+		expect(headers.map((h) => h.dataset.phase)).toEqual([
+			"Discover",
+			"Build",
+			"No phase",
+		]);
+		const build = headers[1];
+		expect(within(build).getByTestId("gantt-phase-dot")).toBeTruthy();
+		expect(
+			within(build).getByText("Build").classList.contains("uppercase"),
+		).toBe(true);
+		expect(within(build).getByTestId("gantt-phase-count").textContent).toBe(
+			"2",
+		);
+		expect(
+			within(headers[0]).getByTestId("gantt-phase-count").textContent,
+		).toBe("0");
+	});
+
+	it("places each bar by day column and keeps its label", () => {
+		const { sidebar, timeline } = renderTimeline([
 			item({
 				id: 1,
 				title: "Wireframes",
@@ -96,26 +147,48 @@ describe("TrackerTimeline", () => {
 				id: 2,
 				title: "Copy",
 				source: "board",
-				dueDate: "2026-12-09",
+				startDate: "2026-12-08",
+				dueDate: "2026-12-10",
 				checklist: { done: 1, total: 4 },
 			}),
 		]);
-		expect(within(design).getByText("50%")).toBeTruthy();
-		const bar = within(design).getByRole("img", { name: /T-1 Wireframes/ });
+		const bar = within(timeline).getByRole("img", { name: /T-1 Wireframes/ });
 		expect(bar.getAttribute("aria-label")).toBe(
 			"T-1 Wireframes: Dec 8 to Dec 10, 100% done",
 		);
-		expect(within(design).getByText("Budi")).toBeTruthy();
-		expect(
-			within(design).getByRole("img", {
-				name: "T-2 Copy: Dec 9 to Dec 9, 25% done",
-			}),
-		).toBeTruthy();
-		expect(within(design).getByText("Unassigned")).toBeTruthy();
+		const copy = within(timeline).getByRole("img", {
+			name: "T-2 Copy: Dec 8 to Dec 10, 25% done",
+		});
+		expect(copy.style.left).toBe("calc(var(--gantt-column-width) * 1)");
+		expect(copy.style.width).toBe("calc(var(--gantt-column-width) * 3)");
+		expect(within(sidebar).getByText("Wireframes")).toBeTruthy();
+		expect(within(sidebar).getByText("Budi")).toBeTruthy();
+		expect(within(sidebar).getByText("Unassigned")).toBeTruthy();
+		expect(within(sidebar).getByText("50%")).toBeTruthy();
+	});
+
+	it("gives every sidebar row exactly one timeline row", () => {
+		const { sidebar, timeline } = renderTimeline([
+			item({ id: 1, startDate: "2026-12-08" }),
+			item({ id: 2, title: "Later", startDate: "2027-02-01" }),
+			item({ id: 3, title: "Someday" }),
+		]);
+		expect(within(sidebar).getAllByRole("listitem")).toHaveLength(3);
+		expect(timeline.querySelectorAll("[data-gantt-row]")).toHaveLength(3);
+		expect(within(timeline).getByText("Outside this view")).toBeTruthy();
+		expect(within(timeline).getByText("No dates")).toBeTruthy();
+		expect(within(sidebar).getByText("Someday")).toBeTruthy();
+	});
+
+	it("outlines the scheduled span when an item has zero progress", () => {
+		renderTimeline([item({ id: 1, startDate: "2026-12-08" })]);
+		const bar = screen.getByRole("img", { name: /T-1 Item 1: .*0% done/ });
+		expect(bar.classList.contains("outline-1")).toBe(true);
+		expect(bar.classList.contains("outline-current")).toBe(true);
 	});
 
 	it("names the window and says when a bar runs past it", () => {
-		const design = renderTimeline([
+		const { timeline } = renderTimeline([
 			item({
 				id: 1,
 				title: "Long",
@@ -124,52 +197,20 @@ describe("TrackerTimeline", () => {
 			}),
 		]);
 		expect(screen.getByText("Dec 7 to Dec 20")).toBeTruthy();
-		expect(
-			within(design).getByRole("img").getAttribute("aria-label"),
-		).toContain("starts before this view");
+		const bar = within(timeline).getByRole("img");
+		expect(bar.getAttribute("aria-label")).toContain("starts before this view");
+		expect(bar.style.left).toBe("calc(var(--gantt-column-width) * 0)");
 	});
 
-	it("outlines the scheduled span when an item has zero progress", () => {
-		render(
-			<TrackerTimeline
-				project={project}
-				itemsByPhase={
-					new Map([
-						[null, [item({ id: 1, phaseId: null, startDate: "2026-12-08" })]],
-					])
-				}
-				windowStart="2026-12-07"
-				days={14}
-				today="2026-12-09"
-			/>,
-		);
-		const bar = screen.getByRole("img", { name: /T-1 Item 1: .*0% done/ });
-		expect(bar.classList.contains("outline-1")).toBe(true);
-		expect(bar.classList.contains("outline-current")).toBe(true);
-		expect(bar.classList.contains("text-neutral-700")).toBe(true);
-		expect((bar.firstElementChild as HTMLElement).style.width).toBe("0%");
-	});
-
-	it("lists unscheduled items and items outside the window", () => {
-		const design = renderTimeline([
-			item({ id: 1, title: "Someday" }),
-			item({ id: 2, title: "Later", startDate: "2027-02-01" }),
-		]);
-		const unscheduled = within(design).getByRole("list", {
-			name: "Unscheduled",
-		});
-		expect(unscheduled.textContent).toContain("Someday");
-		expect(within(design).getByText("Outside this view")).toBeTruthy();
-		expect(within(design).queryByRole("img")).toBe(null);
-	});
-
-	it("draws the today line on each row only when today is in view", () => {
+	it("draws one today line only when today is in view", () => {
 		const rows = [
 			item({ id: 1, startDate: "2026-12-08" }),
 			item({ id: 2, startDate: "2027-03-01" }),
 		];
 		renderTimeline(rows);
-		expect(screen.getAllByTestId("timeline-today")).toHaveLength(2);
+		const lines = screen.getAllByTestId("timeline-today");
+		expect(lines).toHaveLength(1);
+		expect(lines[0].style.left).toBe("calc(var(--gantt-column-width) * 2.5)");
 		expect(screen.getByText(/today is Dec 9/)).toBeTruthy();
 		cleanup();
 		renderTimeline(rows, "2026-12-25");
@@ -186,17 +227,10 @@ describe("TrackerTimeline", () => {
 			date: "2026-12-10",
 			createdAt: "",
 		};
-		render(
-			<TrackerTimeline
-				project={project}
-				itemsByPhase={new Map([[10, []]])}
-				windowStart="2026-12-07"
-				days={14}
-				today="2026-12-09"
-				milestones={[beta, { ...beta, id: 2, name: "GA", date: "2027-01-20" }]}
-				onRemoveMilestone={onRemove}
-			/>,
-		);
+		renderTimeline([], "2026-12-09", {
+			milestones: [beta, { ...beta, id: 2, name: "GA", date: "2027-01-20" }],
+			onRemoveMilestone: onRemove,
+		});
 		const list = screen.getByRole("list", { name: "Milestones" });
 		expect(list.textContent).toContain("Beta");
 		expect(list.textContent).toContain("Dec 10");
@@ -207,8 +241,183 @@ describe("TrackerTimeline", () => {
 		expect(onRemove).toHaveBeenCalledWith(beta);
 	});
 
-	it("shows no milestone row when none is in view", () => {
+	it("shows no milestone list when none is in view", () => {
 		renderTimeline([]);
 		expect(screen.queryByRole("list", { name: "Milestones" })).toBe(null);
+	});
+});
+
+describe("timeline bar content (AC3)", () => {
+	it("shows the item's real dates, first assignee, percent and a done check", () => {
+		const { timeline } = renderTimeline([
+			item({
+				id: 1,
+				title: "Wireframes",
+				startDate: "2026-12-03",
+				endDate: "2026-12-10",
+				status: done,
+				assignees: [
+					{ id: 5, username: "budi", displayName: "Budi Santoso" },
+					{ id: 6, username: "ani", displayName: "Ani" },
+				],
+			}),
+		]);
+		const bar = within(timeline).getByRole("img", { name: /Wireframes/ });
+		expect(within(bar).getByTestId("gantt-bar-range").textContent).toBe(
+			"Dec 3 – Dec 10",
+		);
+		expect(within(bar).getByTestId("gantt-bar-avatar").textContent).toBe("BS");
+		expect(within(bar).getByTestId("gantt-bar-percent").textContent).toBe(
+			"100%",
+		);
+		expect(within(bar).getByTestId("gantt-bar-done")).toBeTruthy();
+	});
+
+	it("leaves out the avatar and check for an unassigned item in progress", () => {
+		const { timeline } = renderTimeline([
+			item({
+				id: 2,
+				source: "board",
+				dueDate: "2026-12-10",
+				checklist: { done: 1, total: 4 },
+			}),
+		]);
+		const bar = within(timeline).getByRole("img");
+		expect(within(bar).getByTestId("gantt-bar-range").textContent).toBe(
+			"Dec 10",
+		);
+		expect(within(bar).getByTestId("gantt-bar-percent").textContent).toBe(
+			"25%",
+		);
+		expect(within(bar).queryByTestId("gantt-bar-avatar")).toBe(null);
+		expect(within(bar).queryByTestId("gantt-bar-done")).toBe(null);
+	});
+});
+
+describe("timeline header and grid (AC4)", () => {
+	it("labels each week above its days", () => {
+		renderTimeline([]);
+		expect(
+			screen.getAllByTestId("gantt-week").map((w) => w.textContent),
+		).toEqual(["Dec 7 – Dec 13", "Dec 14 – Dec 20"]);
+	});
+
+	it("marks weekend days in the header and shades their columns", () => {
+		renderTimeline([]);
+		const weekendDays = screen
+			.getAllByTestId("gantt-day")
+			.filter((d) => d.dataset.weekend !== undefined);
+		const weekendColumns = screen
+			.getAllByTestId("gantt-column")
+			.filter((c) => c.dataset.weekend !== undefined);
+		expect(weekendDays.map((d) => d.textContent)).toEqual([
+			"S12",
+			"S13",
+			"S19",
+			"S20",
+		]);
+		expect(weekendColumns).toHaveLength(4);
+		expect(screen.getAllByTestId("gantt-column")).toHaveLength(14);
+	});
+
+	it("labels the today line", () => {
+		renderTimeline([]);
+		expect(screen.getByTestId("timeline-today").textContent).toBe("Today");
+	});
+});
+
+describe("timeline milestones (AC5)", () => {
+	it("draws a milestone as a diamond with its name and a dashed line", () => {
+		renderTimeline([item({ id: 1, startDate: "2026-12-08" })], "2026-12-09", {
+			milestones: [
+				{
+					id: 1,
+					projectId: 1,
+					name: "Beta",
+					date: "2026-12-10",
+					createdAt: "",
+				},
+			],
+		});
+		const list = screen.getByRole("list", { name: "Milestones" });
+		const diamond = within(list).getByTestId("gantt-milestone-diamond");
+		expect(diamond.classList.contains("rotate-45")).toBe(true);
+		expect(diamond.parentElement?.textContent).toContain("Beta");
+		// The name sits in its own element, apart from its hidden date and the
+		// remove button, so a whole-text match on "Beta" finds it.
+		expect(
+			within(list).getByText((_, el) => el?.textContent === "Beta"),
+		).toBeTruthy();
+		const line = within(list).getByTestId("gantt-milestone-line");
+		expect(line.classList.contains("border-dashed")).toBe(true);
+	});
+});
+
+describe("opening and dragging timeline items (AC6, AC8)", () => {
+	const wireframes = item({
+		id: 1,
+		title: "Wireframes",
+		startDate: "2026-12-08",
+		endDate: "2026-12-10",
+	});
+
+	function renderInteractive(items = [wireframes]) {
+		const onOpenItem = vi.fn();
+		const onReschedule = vi.fn();
+		const groups = renderTimeline(items, "2026-12-09", {
+			onOpenItem,
+			onReschedule,
+		});
+		return { ...groups, onOpenItem, onReschedule };
+	}
+
+	function drag(el: Element, dx: number) {
+		fireEvent.mouseDown(el, { button: 0, clientX: 100, clientY: 10 });
+		fireEvent.mouseMove(document, { clientX: 100 + dx / 2, clientY: 10 });
+		fireEvent.mouseMove(document, { clientX: 100 + dx, clientY: 10 });
+		fireEvent.mouseUp(document, { clientX: 100 + dx, clientY: 10 });
+	}
+
+	it("opens the item from its bar and from its title", () => {
+		const { sidebar, timeline, onOpenItem } = renderInteractive();
+		fireEvent.click(
+			within(timeline).getByRole("button", { name: /T-1 Wireframes: Dec 8/ }),
+		);
+		fireEvent.click(
+			within(sidebar).getByRole("button", { name: "Wireframes" }),
+		);
+		expect(onOpenItem).toHaveBeenCalledTimes(2);
+		expect(onOpenItem).toHaveBeenCalledWith(wireframes);
+	});
+
+	it("moves the whole bar by the dragged number of days", () => {
+		const { timeline, onReschedule, onOpenItem } = renderInteractive();
+		const bar = within(timeline).getByRole("button", { name: /Wireframes/ });
+		drag(bar, 96);
+		expect(onReschedule).toHaveBeenCalledWith(wireframes, "move", 2);
+		fireEvent.click(bar);
+		expect(onOpenItem).not.toHaveBeenCalled();
+	});
+
+	it("changes one edge from its handle", () => {
+		const { timeline, onReschedule } = renderInteractive();
+		drag(within(timeline).getByTestId("gantt-bar-end-handle"), 48);
+		expect(onReschedule).toHaveBeenCalledWith(wireframes, "end", 1);
+		drag(within(timeline).getByTestId("gantt-bar-start-handle"), -48);
+		expect(onReschedule).toHaveBeenLastCalledWith(wireframes, "start", -1);
+	});
+
+	it("ignores a drag shorter than half a day", () => {
+		const { timeline, onReschedule } = renderInteractive();
+		drag(within(timeline).getByRole("button", { name: /Wireframes/ }), 12);
+		expect(onReschedule).not.toHaveBeenCalled();
+	});
+
+	it("has no handle on a side cut off by the window", () => {
+		const { timeline } = renderInteractive([
+			item({ id: 2, startDate: "2026-12-01", endDate: "2026-12-09" }),
+		]);
+		expect(within(timeline).queryByTestId("gantt-bar-start-handle")).toBe(null);
+		expect(within(timeline).getByTestId("gantt-bar-end-handle")).toBeTruthy();
 	});
 });

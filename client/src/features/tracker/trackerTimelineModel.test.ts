@@ -9,6 +9,7 @@ import {
 	placeBar,
 	placeMilestones,
 	weekdayLabel,
+	weekSpans,
 } from "./trackerTimelineModel";
 import type { TrackerPhase, TrackerProject, WorkItem } from "./trackerTypes";
 
@@ -91,6 +92,16 @@ describe("itemDates", () => {
 		expect(
 			itemDates(item({ id: 1, source: "board", dueDate: "2026-12-11" })),
 		).toEqual({ start: "2026-12-11", end: "2026-12-11" });
+		expect(
+			itemDates(
+				item({
+					id: 1,
+					source: "board",
+					startDate: "2026-12-01",
+					dueDate: "2026-12-11",
+				}),
+			),
+		).toEqual({ start: "2026-12-01", end: "2026-12-11" });
 		expect(
 			itemDates(
 				item({ id: 1, startDate: "2026-12-12", endDate: "2026-12-09" }),
@@ -239,6 +250,22 @@ describe("placeMilestones", () => {
 		).toEqual([
 			{ milestone: m(3, "Beta", "2026-12-07"), col: 0 },
 			{ milestone: m(1, "GA", "2026-12-20"), col: 13 },
+		]);
+	});
+});
+
+describe("weekSpans", () => {
+	it("splits a Monday window into whole weeks", () => {
+		expect(weekSpans("2026-12-07", 14)).toEqual([
+			{ start: "2026-12-07", end: "2026-12-13", startCol: 0, span: 7 },
+			{ start: "2026-12-14", end: "2026-12-20", startCol: 7, span: 7 },
+		]);
+	});
+
+	it("cuts weeks at the window's edges", () => {
+		expect(weekSpans("2026-12-09", 7)).toEqual([
+			{ start: "2026-12-09", end: "2026-12-13", startCol: 0, span: 5 },
+			{ start: "2026-12-14", end: "2026-12-15", startCol: 5, span: 2 },
 		]);
 	});
 });

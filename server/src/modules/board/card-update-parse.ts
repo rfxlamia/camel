@@ -1,6 +1,7 @@
 import {
 	parseAssigneeIds,
 	parseLabelIds,
+	parseOptionalDate,
 	parsePriorityId,
 } from "../../lib/tracker-item-parsers.js";
 import { parseWith } from "../../validators/http.js";
@@ -15,6 +16,7 @@ export type CardSetFields = {
 	title?: string;
 	description?: string;
 	due_date?: string | null;
+	start_date?: string | null;
 	priority_id?: number | null;
 	project_id?: number | null;
 	phase_id?: number | null;
@@ -28,6 +30,7 @@ export type CardUpdateFlags = {
 	hasDescription: boolean;
 	hasAssigneeIds: boolean;
 	hasDueDate: boolean;
+	hasStartDate: boolean;
 	hasPriorityId: boolean;
 	hasLabelIds: boolean;
 	hasProjectPhase: boolean;
@@ -60,6 +63,7 @@ export async function parseCardUpdateBody(
 		hasDescription: "description" in body,
 		hasAssigneeIds: "assigneeIds" in body,
 		hasDueDate: "dueDate" in body,
+		hasStartDate: "startDate" in body,
 		hasPriorityId: "priorityId" in body,
 		hasLabelIds: "labelIds" in body,
 		hasProjectPhase: "projectId" in body || "phaseId" in body,
@@ -87,6 +91,14 @@ export async function parseCardUpdateBody(
 			if (!v.valid) return { error: v.error as string };
 			setFields.due_date = v.trimmed as string;
 		}
+	}
+
+	if (flags.hasStartDate) {
+		const parsed = parseOptionalDate(body.startDate, "startDate");
+		if (parsed !== null && typeof parsed === "object") {
+			return { error: parsed.error };
+		}
+		setFields.start_date = parsed;
 	}
 
 	let assigneeIds: number[] | undefined;
@@ -122,5 +134,29 @@ export async function parseCardUpdateBody(
 		flags,
 		assigneeIds,
 		labelIds,
+	};
+}
+
+const DATE_ORDER_ERROR = "start date must not be after due date";
+
+/**
+ * A card's start may not fall after its due date. Checked only when the PATCH
+ * touches either date, against the new value or else the stored one, so an
+ * unrelated edit never fails on dates that were already out of order.
+ */
+export function cardDateOrderError(
+	setFields: Pick<CardSetFields, "start_date" | "due_date">,
+	flags: Pick<CardUpdateFlags, "hasStartDate" | "hasDueDate">,
+	stored: { start_date: string | null; due_date: string | null },
+): { error: string; fieldErrors: Record<string, string> } | null {
+	if (!flags.hasStartDate && !flags.hasDueDate) return null;
+	const start = flags.hasStartDate
+		? (setFields.start_date ?? null)
+		: stored.start_date;
+	const due = flags.hasDueDate ? (setFields.due_date ?? null) : stored.due_date;
+	if (start === null || due === null || start <= due) return null;
+	return {
+		error: DATE_ORDER_ERROR,
+		fieldErrors: { startDate: DATE_ORDER_ERROR, dueDate: DATE_ORDER_ERROR },
 	};
 }

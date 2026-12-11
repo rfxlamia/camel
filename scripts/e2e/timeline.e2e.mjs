@@ -1,0 +1,195 @@
+// End-to-end check of the #266 project timeline: a signed-in person gives a
+// card a start date from its detail, sees it as a multi-day bar on the
+// project's timeline, drags the bar two days later and sees the new dates
+// stay after a reload.
+//
+// Needs a running Camel (client + server) with the seeded demo account able to
+// sign in, as the UI screenshots workflow sets up.
+// Usage: BASE_URL=http://127.0.0.1:5173 npm run test:e2e
+
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright";
+
+const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:5173";
+const USERNAME = process.env.DEMO_USERNAME ?? "demo";
+const PASSWORD = process.env.DEMO_PASSWORD ?? "password";
+
+const stamp = Date.now();
+const CARD_TITLE = `E2E timeline card ${stamp}`;
+const PROJECT_NAME = `E2E timeline ${stamp}`;
+
+// Dates are the browser's own today and later; the timeline opens on this
+// week's Monday for 14 days, so today through today + 4 is always in view.
+const pad = (n) => String(n).padStart(2, "0");
+const now = new Date();
+const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+const DAY_MS = 86_400_000;
+const addDays = (iso, n) =>
+	new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY_MS)
+		.toISOString()
+		.slice(0, 10);
+const MONTHS = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec",
+];
+const short = (iso) => {
+	const [, m, d] = iso.split("-").map(Number);
+	return `${MONTHS[m - 1]} ${d}`;
+};
+
+const START = today;
+const DUE = addDays(today, 2);
+
+let browser;
+let context;
+let page;
+let workspaceId;
+let cardId;
+let cardKey;
+let projectId;
+
+async function csrfHeaders() {
+	const cookies = await context.cookies(BASE_URL);
+	const token = cookies.find((cookie) => cookie.name === "csrf_token")?.value;
+	return token ? { "X-CSRF-Token": decodeURIComponent(token) } : {};
+}
+
+// Cleanup is best effort: a leftover test card or project is harmless.
+const ignore = () => undefined;
+
+const wsApi = (path) => `${BASE_URL}/api/workspaces/${workspaceId}${path}`;
+
+async function pickWorkspace() {
+	// Use the workspace the client chose; it saves it before the nav shows.
+	const saved = await page.evaluate(() =>
+		localStorage.getItem("activeWorkspaceId"),
+	);
+	if (saved && /^\d+$/.test(saved)) return Number(saved);
+	const res = await page.request.get(`${BASE_URL}/api/workspaces`);
+	assert.equal(res.status(), 200);
+	const { workspaces } = await res.json();
+	assert.equal(workspaces.length, 1, "the demo user should have one workspace");
+	return workspaces[0].id;
+}
+
+// The card's save goes to its board PATCH, not the tracker one.
+const isCardSave = (res) =>
+	res.request().method() === "PATCH" &&
+	new URL(res.url()).pathname.endsWith(`/cards/${cardId}`);
+
+// The bar's name reads "KEY Title: Dec 8 to Dec 10, N% done".
+const barName = (start, due) =>
+	new RegExp(`^${cardKey} ${CARD_TITLE}: ${short(start)} to ${short(due)},`);
+
+before(async () => {
+	browser = await chromium.launch();
+	context = await browser.newContext({
+		viewport: { width: 1280, height: 800 },
+	});
+	page = await context.newPage();
+	await page.goto(`${BASE_URL}/login`);
+	await page.getByPlaceholder("Username").fill(USERNAME);
+	await page.getByPlaceholder("Password").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	await page.waitForURL((url) => url.pathname.startsWith("/board"), {
+		timeout: 30_000,
+	});
+	await page.getByRole("navigation", { name: "Main" }).first().waitFor();
+	workspaceId = await pickWorkspace();
+
+	const board = await page.request.get(wsApi("/board"));
+	assert.equal(board.status(), 200);
+	const columnId = (await board.json()).columns.find((c) => !c.isDone)?.id;
+	assert.ok(Number.isInteger(columnId), "the board should have an open column");
+
+	const project = await page.request.post(wsApi("/tracker/projects"), {
+		headers: await csrfHeaders(),
+		data: { name: PROJECT_NAME },
+	});
+	assert.equal(project.status(), 201, "creating the project should succeed");
+	projectId = (await project.json()).id;
+
+	const card = await page.request.post(wsApi("/cards"), {
+		headers: await csrfHeaders(),
+		data: { columnId, title: CARD_TITLE, projectId, dueDate: DUE },
+	});
+	assert.equal(card.status(), 201, "creating the test card should succeed");
+	const created = await card.json();
+	cardId = created.id;
+	cardKey = created.key;
+	assert.equal(created.startDate ?? null, null, "the card starts undated");
+});
+
+after(async () => {
+	if (cardId) {
+		await page.request
+			.delete(wsApi(`/cards/${cardId}`), {
+				headers: await csrfHeaders(),
+			})
+			.catch(ignore);
+	}
+	if (projectId) {
+		await page.request
+			.delete(wsApi(`/tracker/projects/${projectId}`), {
+				headers: await csrfHeaders(),
+			})
+			.catch(ignore);
+	}
+	await browser?.close();
+});
+
+test("a start date makes a multi-day bar that can be dragged to new dates", async () => {
+	// Set the start date from the card's detail.
+	await page.goto(`${BASE_URL}/tracker/${cardKey}`);
+	await page.getByLabel("Start date").fill(START);
+	const saved = page.waitForResponse(isCardSave);
+	await page.getByRole("button", { name: "Save", exact: true }).click();
+	assert.equal((await saved).status(), 200, "saving the start date succeeds");
+
+	// The project's timeline shows the card as a bar from start to due.
+	await page.goto(`${BASE_URL}/projects/${projectId}?view=timeline`);
+	const bar = page.getByRole("button", { name: barName(START, DUE) });
+	await bar.waitFor();
+
+	// Drag the bar two day columns to the right.
+	const column = await page.getByTestId("gantt-column").first().boundingBox();
+	const box = await bar.boundingBox();
+	assert.ok(column && box, "the timeline and bar should be on screen");
+	const x = box.x + box.width / 2;
+	const y = box.y + box.height / 2;
+	const moved = page.waitForResponse(isCardSave);
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x + column.width * 2, y, { steps: 10 });
+	await page.mouse.up();
+	assert.equal((await moved).status(), 200, "saving the drag succeeds");
+
+	const newStart = addDays(START, 2);
+	const newDue = addDays(DUE, 2);
+	await page.getByRole("button", { name: barName(newStart, newDue) }).waitFor();
+	assert.equal(
+		new URL(page.url()).pathname,
+		`/projects/${projectId}`,
+		"dropping the bar does not open the card",
+	);
+
+	// The new dates are saved.
+	await page.reload();
+	await page.getByRole("button", { name: barName(newStart, newDue) }).waitFor();
+	const item = await page.request.get(wsApi(`/tracker/items/${cardKey}`));
+	assert.equal(item.status(), 200);
+	const dates = await item.json();
+	assert.equal(dates.startDate, newStart, "the new start date is saved");
+	assert.equal(dates.dueDate, newDue, "the new due date is saved");
+});

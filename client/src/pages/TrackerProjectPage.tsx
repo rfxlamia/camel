@@ -164,6 +164,8 @@ export default function TrackerProjectPage() {
 					workspaceId={activeWorkspaceId}
 					project={project}
 					itemsByPhase={data.itemsByPhase}
+					onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
+					onReschedule={data.rescheduleItem}
 				/>
 			) : (
 				<TrackerProjectPhaseList

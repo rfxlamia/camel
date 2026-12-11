@@ -5,6 +5,7 @@ import type { Card } from "../types";
 import {
 	assigneeInitials,
 	formatDueDate,
+	formatDueRange,
 	isCardDone,
 	isDueOverdue,
 	todayISODate,
@@ -59,6 +60,14 @@ describe("boardViewUtils", () => {
 
 	it("formatDueDate renders month and day without timezone shift", () => {
 		expect(formatDueDate("2026-06-21")).toBe("Jun 21");
+	});
+
+	it("formatDueRange joins two days and collapses one day", () => {
+		expect(formatDueRange("2026-12-08", "2026-12-10")).toBe("Dec 8 – Dec 10");
+		expect(formatDueRange("2026-12-08", "2026-12-08")).toBe("Dec 8");
+		expect(formatDueRange("2026-12-08", null)).toBe("Dec 8");
+		expect(formatDueRange(null, "2026-12-10")).toBe("Dec 10");
+		expect(formatDueRange(null, null)).toBe(null);
 	});
 
 	it("assigneeInitials derives avatar initials", () => {
