@@ -1,14 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import {
-	Check,
-	Folder,
-	ListChecks,
-	MessageSquare,
-	Signpost,
-} from "lucide-react";
+import { Check, ListChecks, MessageSquare } from "lucide-react";
 import { memo } from "react";
-import { tagClass } from "../../shared/atomClasses";
 import { isCardDone, isDueOverdue } from "../../shared/boardViewUtils";
 import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
 import type { Card } from "../../types";
@@ -16,7 +9,9 @@ import type { BoardContextValue } from "./boardContextDefinition";
 import { CardAssigneeChip } from "./CardAssigneeChip";
 import { CardDueDateChip } from "./CardDueDateChip";
 import { CardLabelsChip } from "./CardLabelsChip";
+import { CardPhaseChip } from "./CardPhaseChip";
 import { CardPriorityChip } from "./CardPriorityChip";
+import { CardProjectChip } from "./CardProjectChip";
 import { orderCardAttachments } from "./cardAttachmentUtils";
 
 export type CardSaveHandler = BoardContextValue["saveCard"];
@@ -28,33 +23,14 @@ interface Props {
 	onSaveCard?: CardSaveHandler;
 }
 
-function CardPropertyBadge({
-	icon: Icon,
-	label,
-	name,
-}: {
-	icon: typeof Folder;
-	label: string;
-	name: string;
-}) {
-	return (
-		<span
-			className={`${tagClass} max-w-full min-w-0 gap-1.5 bg-neutral-100 text-neutral-700`}
-			title={`${label}: ${name}`}
-		>
-			<Icon size={12} className="shrink-0" aria-hidden />
-			<span className="sr-only">{label}: </span>
-			<span className="truncate">{name}</span>
-		</span>
-	);
-}
-
 export function CardBody({
 	card,
 	onDueDateChange,
 	onAssigneesChange,
 	onPriorityChange,
 	onLabelsChange,
+	onProjectChange,
+	onPhaseChange,
 }: {
 	card: Card;
 	onDueDateChange?: (dueDate: string | null) => Promise<unknown> | undefined;
@@ -63,6 +39,8 @@ export function CardBody({
 		priorityId: number | null,
 	) => Promise<unknown> | undefined;
 	onLabelsChange?: (labelIds: number[]) => Promise<unknown>;
+	onProjectChange?: (projectId: number | null) => Promise<unknown> | undefined;
+	onPhaseChange?: (phaseId: number | null) => Promise<unknown> | undefined;
 }) {
 	const done = isCardDone(card);
 	const overdue = isDueOverdue(card);
@@ -113,11 +91,18 @@ export function CardBody({
 					priority={card.priority}
 					onChange={onPriorityChange}
 				/>
-				{projectName && (
-					<CardPropertyBadge icon={Folder} label="Project" name={projectName} />
-				)}
-				{phaseName && (
-					<CardPropertyBadge icon={Signpost} label="Phase" name={phaseName} />
+				<CardProjectChip
+					projectId={card.projectId ?? null}
+					projectName={projectName || null}
+					onChange={onProjectChange}
+				/>
+				{(card.projectId != null || (!onProjectChange && phaseName)) && (
+					<CardPhaseChip
+						projectId={card.projectId ?? 0}
+						phaseId={card.phaseId ?? null}
+						phaseName={phaseName || null}
+						onChange={card.projectId != null ? onPhaseChange : undefined}
+					/>
 				)}
 			</div>
 			{cover && (
@@ -244,6 +229,22 @@ function CardView({ card, onOpen, onSaveCard }: Props) {
 					onSaveCard
 						? (labelIds) =>
 								onSaveCard(card.id, { labelIds, version: card.version })
+						: undefined
+				}
+				onProjectChange={
+					onSaveCard
+						? (projectId) =>
+								onSaveCard(card.id, {
+									projectId,
+									phaseId: null,
+									version: card.version,
+								})
+						: undefined
+				}
+				onPhaseChange={
+					onSaveCard
+						? (phaseId) =>
+								onSaveCard(card.id, { phaseId, version: card.version })
 						: undefined
 				}
 			/>

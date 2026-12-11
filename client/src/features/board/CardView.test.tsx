@@ -41,6 +41,33 @@ vi.mock("../../shared/TaskMetadataCatalogProvider", () => ({
 				{ id: 6, kind: "label", name: "Feature", position: 2, colour: "#888" },
 			],
 		},
+		project: {
+			status: "ready",
+			items: [
+				{
+					id: 12,
+					name: "Apollo",
+					startDate: null,
+					endDate: null,
+					position: 1,
+					version: 1,
+					phases: [
+						{
+							id: 17,
+							projectId: 12,
+							name: "Design",
+							subtitle: "",
+							startDate: null,
+							endDate: null,
+							position: 1,
+							version: 1,
+							createdAt: "",
+							updatedAt: "",
+						},
+					],
+				},
+			],
+		},
 		retry: () => {},
 	}),
 }));
@@ -143,7 +170,7 @@ describe("CardBody", () => {
 		);
 		// Due-date and assignee chips always render so empty fields stay visible (#271).
 		expect(legacy.container.textContent).toBe(
-			"No labelsLegacy cardNo priorityNo due dateUnassigned",
+			"No labelsLegacy cardNo priorityNo projectNo due dateUnassigned",
 		);
 		expect(legacy.container.querySelector("img")).toBeNull();
 
@@ -445,6 +472,35 @@ describe("CardView inline due date", () => {
 		});
 		expect(onSaveCard).toHaveBeenCalledWith(41, { labelIds: [6], version: 3 });
 		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("saves a picked project and clears the phase", async () => {
+		const { onOpen, onSaveCard } = renderCard();
+		expect(screen.queryByRole("button", { name: /^Phase/ })).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Project: none" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("option", { name: /Apollo/ }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, {
+			projectId: 12,
+			phaseId: null,
+			version: 3,
+		});
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("saves a picked phase within the card's project", async () => {
+		const { onSaveCard } = renderCard({
+			projectId: 12,
+			projectName: "Apollo",
+			phaseId: null,
+			phaseName: null,
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Phase: none" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("option", { name: /Design/ }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, { phaseId: 17, version: 3 });
 	});
 
 	it("still opens the card when the body is clicked", () => {
