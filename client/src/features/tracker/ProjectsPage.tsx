@@ -1,16 +1,14 @@
 import { CloudOff } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useBoard } from "../features/board";
-import {
-	type RevealTrackerGroup,
-	TrackerListToolbar,
-	TrackerProjectCreateModal,
-	TrackerProjectsTab,
-	useTrackerListData,
-} from "../features/tracker";
-import { useShowToast } from "../shared/ToastContext";
-import { partitionTrackerSearch } from "../shared/trackerSearch";
-import { useWorkspace } from "../shared/WorkspaceContext";
+import { useShowToast } from "../../shared/ToastContext";
+import { partitionTrackerSearch } from "../../shared/trackerSearch";
+import { useWorkspace } from "../../shared/WorkspaceContext";
+import { useBoard } from "../board";
+import TrackerListToolbar from "./TrackerListToolbar";
+import TrackerProjectCreateModal from "./TrackerProjectCreateModal";
+import TrackerProjectsTab from "./TrackerProjectsTab";
+import type { RevealTrackerGroup } from "./trackerItemChanges";
+import { useTrackerListData } from "./useTrackerListData";
 
 /** Projects has no collapsible groups, so there is nothing to reveal. */
 const noRevealGroup: RevealTrackerGroup = () => {

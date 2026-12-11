@@ -14,7 +14,7 @@ import type {
 	TrackerProject,
 	TrackerVocabulary,
 	WorkItem,
-} from "../types";
+} from "../../types";
 
 const {
 	mockListWorkItems,
@@ -36,7 +36,7 @@ const {
 	mockUseWorkspace: vi.fn(),
 }));
 
-vi.mock("../api", () => ({
+vi.mock("../../api", () => ({
 	api: {
 		listWorkItems: (...a: unknown[]) => mockListWorkItems(...a),
 		listTrackerProjects: (...a: unknown[]) => mockListTrackerProjects(...a),
@@ -56,19 +56,19 @@ vi.mock("../api", () => ({
 	},
 }));
 
-vi.mock("../features/board", () => ({
+vi.mock("../board", () => ({
 	useBoard: () => mockUseBoard(),
 }));
 
-vi.mock("../shared/WorkspaceContext", () => ({
+vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => mockUseWorkspace(),
 }));
 
-vi.mock("../shared/ToastContext", () => ({
+vi.mock("../../shared/ToastContext", () => ({
 	useShowToast: () => mockShowToast,
 }));
 
-import { ApiError } from "../api";
+import { ApiError } from "../../api";
 import ProjectsPage from "./ProjectsPage";
 
 const statuses: TrackerVocabulary[] = [
