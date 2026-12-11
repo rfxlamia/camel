@@ -137,33 +137,46 @@ describe("CardAssigneeChip", () => {
 		);
 	});
 
-	it("saves the edited set once when closed", async () => {
+	it("saves each toggle at once and stays open", async () => {
 		const { onChange } = renderChip([ANA]);
 		openChip("Assignees: Ana");
-		expect(option(/Ana/).getAttribute("aria-selected")).toBe("true");
 		fireEvent.click(option(/Budi/));
-		fireEvent.click(option(/Ana/));
-		expect(onChange).not.toHaveBeenCalled();
-		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Close assignees" }));
-		});
 		expect(onChange).toHaveBeenCalledTimes(1);
-		expect(onChange).toHaveBeenCalledWith([2]);
-		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(onChange).toHaveBeenCalledWith([1, 2]);
+		expect(option(/Budi/).getAttribute("aria-selected")).toBe("true");
+		await act(async () => {});
+		expect(screen.getByRole("dialog", { name: "Assignees" })).toBeTruthy();
 	});
 
-	it("saves the set on Cmd+Enter", async () => {
-		const { onChange } = renderChip();
-		openChip("Assignees: none");
+	it("queues a toggle made while a save is in flight", async () => {
+		let resolveSave: (value: string) => void = () => {};
+		const onChange = vi.fn(
+			() =>
+				new Promise<string>((resolve) => {
+					resolveSave = resolve;
+				}),
+		);
+		const view = render(
+			<CardAssigneeChip assignees={[ANA]} onChange={onChange} />,
+		);
+		openChip("Assignees: Ana");
 		fireEvent.click(option(/Budi/));
+		fireEvent.click(option(/Citra/));
+		expect(onChange).toHaveBeenCalledTimes(1);
+		const chip = screen.getByRole("button", { name: "Assignees: Ana" });
+		expect(chip.getAttribute("aria-busy")).toBe("true");
 		await act(async () => {
-			fireEvent.keyDown(screen.getByRole("dialog", { name: "Assignees" }), {
-				key: "Enter",
-				metaKey: true,
-			});
+			resolveSave("saved");
+			await Promise.resolve();
+			view.rerender(
+				<CardAssigneeChip
+					assignees={[ANA, { id: 2, username: "budi", displayName: "Budi" }]}
+					onChange={onChange}
+				/>,
+			);
 		});
-		expect(onChange).toHaveBeenCalledWith([2]);
-		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(onChange).toHaveBeenCalledTimes(2);
+		expect(onChange).toHaveBeenLastCalledWith([1, 2, 3]);
 	});
 
 	it("has no Done button", () => {
@@ -172,52 +185,42 @@ describe("CardAssigneeChip", () => {
 		expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
 	});
 
-	it("does not save an unchanged set", async () => {
-		const { onChange } = renderChip([ANA]);
-		openChip("Assignees: Ana");
-		fireEvent.click(option(/Budi/));
-		fireEvent.click(option(/Budi/));
-		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Close assignees" }));
-		});
-		expect(onChange).not.toHaveBeenCalled();
-	});
-
-	it("discards the draft on Escape and returns focus to the chip", async () => {
+	it.each([
+		["Escape", () => fireEvent.keyDown(document, { key: "Escape" }), true],
+		[
+			"the X button",
+			() =>
+				fireEvent.click(
+					screen.getByRole("button", { name: "Close assignees" }),
+				),
+			true,
+		],
+		["an outside press", () => fireEvent.mouseDown(document.body), false],
+	])("closes on %s without another save", async (_how, close, focusesChip) => {
 		const { onChange } = renderChip();
 		const chip = openChip("Assignees: none");
-		fireEvent.click(option(/Budi/));
-		fireEvent.keyDown(document, { key: "Escape" });
+		await act(async () => {
+			fireEvent.click(option(/Budi/));
+		});
+		await act(async () => {
+			close();
+		});
 		expect(screen.queryByRole("dialog")).toBeNull();
-		expect(onChange).not.toHaveBeenCalled();
+		expect(onChange).toHaveBeenCalledTimes(1);
 		await flushFrames();
-		expect(document.activeElement).toBe(chip);
+		expect(document.activeElement === chip).toBe(focusesChip);
 	});
 
-	it("saves a changed set on an outside press without stealing focus", async () => {
-		const { onChange } = renderChip();
-		const chip = openChip("Assignees: none");
-		fireEvent.click(option(/Citra/));
-		await act(async () => {
-			fireEvent.mouseDown(document.body);
-		});
-		expect(onChange).toHaveBeenCalledWith([3]);
-		await flushFrames();
-		expect(document.activeElement).not.toBe(chip);
-	});
-
-	it("toggles the active member with the keyboard", async () => {
+	it("toggles and saves the active member with the keyboard", async () => {
 		const { onChange } = renderChip();
 		openChip("Assignees: none");
 		const search = screen.getByRole("combobox", { name: "Search members" });
 		fireEvent.keyDown(search, { key: "ArrowDown" });
-		fireEvent.keyDown(search, { key: "Enter" });
-		expect(option(/Budi/).getAttribute("aria-selected")).toBe("true");
-		expect(screen.getByRole("dialog", { name: "Assignees" })).toBeTruthy();
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Close assignees" }));
+			fireEvent.keyDown(search, { key: "Enter" });
 		});
 		expect(onChange).toHaveBeenCalledWith([2]);
+		expect(screen.getByRole("dialog", { name: "Assignees" })).toBeTruthy();
 	});
 
 	it("keeps a current assignee the catalog no longer lists", () => {
@@ -245,26 +248,5 @@ describe("CardAssigneeChip", () => {
 		renderChip();
 		openChip("Assignees: none");
 		expect(screen.getByText("No members in this workspace yet.")).toBeTruthy();
-	});
-
-	it("ignores clicks while a save is in flight", async () => {
-		let resolveSave: (value: string) => void = () => {};
-		const onChange = vi.fn(
-			() =>
-				new Promise<string>((resolve) => {
-					resolveSave = resolve;
-				}),
-		);
-		render(<CardAssigneeChip assignees={[]} onChange={onChange} />);
-		const chip = openChip("Assignees: none");
-		fireEvent.click(option(/Budi/));
-		fireEvent.click(screen.getByRole("button", { name: "Close assignees" }));
-		expect(chip.getAttribute("aria-disabled")).toBe("true");
-		fireEvent.click(chip);
-		expect(screen.queryByRole("dialog")).toBeNull();
-		await act(async () => {
-			resolveSave("saved");
-		});
-		expect(chip.hasAttribute("aria-disabled")).toBe(false);
 	});
 });

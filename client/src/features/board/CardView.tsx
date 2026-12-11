@@ -57,7 +57,7 @@ export function CardBody({
 }: {
 	card: Card;
 	onDueDateChange?: (dueDate: string | null) => Promise<unknown> | undefined;
-	onAssigneesChange?: (assigneeIds: number[]) => Promise<unknown> | undefined;
+	onAssigneesChange?: (assigneeIds: number[]) => Promise<unknown>;
 	onPriorityChange?: (
 		priorityId: number | null,
 	) => Promise<unknown> | undefined;

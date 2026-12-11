@@ -1,5 +1,5 @@
 import { UserPlus } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { UserAvatar } from "../../shared/UserAvatar";
 import {
 	type AddCardDetailCloseReason,
@@ -9,11 +9,13 @@ import type { CardAssignee } from "./boardTypes";
 import { CardAssigneePicker } from "./CardAssigneePicker";
 import { CardInlineEditFrame } from "./CardInlineEditFrame";
 import { assigneeIdsEqual } from "./contextPanelPrimitives";
+import { useQueuedSave } from "./useQueuedSave";
 
 interface Props {
 	assignees: CardAssignee[];
 	/** Omit for a read-only chip (drag overlay, previews). */
-	onChange?: (assigneeIds: number[]) => Promise<unknown> | undefined;
+	/** Called per toggle; resolve "saved" on success (see useQueuedSave). */
+	onChange?: (assigneeIds: number[]) => Promise<unknown>;
 }
 
 const VISIBLE_AVATARS = 3;
@@ -71,49 +73,35 @@ export function CardAssigneeChip({ assignees, onChange }: Props) {
 function InteractiveAssigneeChip({ assignees, onChange }: Required<Props>) {
 	const chipRef = useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = useState(false);
-	const [draft, setDraft] = useState<number[]>([]);
-	const [saving, setSaving] = useState(false);
-	const currentIds = assignees.map((a) => a.id);
+	const currentKey = assignees
+		.map((a) => a.id)
+		.sort((x, y) => x - y)
+		.join(",");
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the sorted-id key is the identity of the assignee set.
+	const currentIds = useMemo(() => assignees.map((a) => a.id), [currentKey]);
+	const queue = useQueuedSave({
+		current: currentIds,
+		currentKey,
+		equals: assigneeIdsEqual,
+		save: onChange,
+	});
 
 	const focusChip = () => {
 		requestAnimationFrame(() => chipRef.current?.focus());
 	};
 
-	const openPicker = () => {
-		if (saving || open) return;
-		setDraft(currentIds);
-		setOpen(true);
-	};
-
 	const toggle = (userId: number) => {
-		setDraft((ids) =>
+		queue.update((ids) =>
 			ids.includes(userId)
 				? ids.filter((id) => id !== userId)
 				: [...ids, userId],
 		);
 	};
 
-	const commit = async (returnFocus: boolean) => {
-		setOpen(false);
-		if (returnFocus) focusChip();
-		if (assigneeIdsEqual(draft, currentIds)) return;
-		setSaving(true);
-		try {
-			await onChange(draft);
-		} finally {
-			setSaving(false);
-		}
-	};
-
+	// Every toggle is already saved (or queued), so closing only closes.
 	const handleClose = (reason: AddCardDetailCloseReason) => {
-		if (reason === "escape") {
-			setOpen(false);
-			focusChip();
-			return;
-		}
-		// Done keeps focus on the chip; an outside press leaves it where the
-		// user clicked.
-		void commit(reason === "done");
+		setOpen(false);
+		if (reason !== "outside") focusChip();
 	};
 
 	const accessibleName =
@@ -127,11 +115,11 @@ function InteractiveAssigneeChip({ assignees, onChange }: Required<Props>) {
 				ref={chipRef}
 				type="button"
 				aria-label={accessibleName}
-				aria-disabled={saving || undefined}
+				aria-busy={queue.busy || undefined}
 				aria-haspopup="dialog"
 				aria-expanded={open}
-				onClick={openPicker}
-				className="cursor-pointer rounded-full transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 aria-disabled:cursor-wait aria-disabled:opacity-60"
+				onClick={() => setOpen(true)}
+				className="cursor-pointer rounded-full transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 aria-busy:opacity-80"
 			>
 				<ChipFace assignees={assignees} />
 			</button>
@@ -146,7 +134,7 @@ function InteractiveAssigneeChip({ assignees, onChange }: Required<Props>) {
 			>
 				<CardAssigneePicker
 					assignees={assignees}
-					draft={draft}
+					draft={queue.selected}
 					onToggle={toggle}
 				/>
 			</AddCardDetailPopoverShell>
