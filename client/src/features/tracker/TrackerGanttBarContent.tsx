@@ -14,11 +14,11 @@ export function TrackerGanttBarContent({ row }: { row: TimelineRow }) {
 	const first = item.assignees[0];
 	return (
 		<>
-			<div
+			<span
 				className="absolute inset-y-0 left-0 bg-current opacity-20"
 				style={{ width: `${percent}%` }}
 			/>
-			<div className="relative flex h-full min-w-0 items-center gap-1.5 px-1.5 text-xs">
+			<span className="relative flex h-full min-w-0 items-center gap-1.5 px-1.5 text-xs">
 				{first && (
 					<span data-testid="gantt-bar-avatar" className="shrink-0">
 						<UserAvatar
@@ -45,7 +45,7 @@ export function TrackerGanttBarContent({ row }: { row: TimelineRow }) {
 						strokeWidth={3}
 					/>
 				)}
-			</div>
+			</span>
 		</>
 	);
 }

@@ -1247,7 +1247,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 			expect(dot.classList.contains(surface.replace("-100", "-500"))).toBe(
 				true,
 			);
-			const bar = within(timeline).getByRole("img", {
+			const bar = within(timeline).getByRole("button", {
 				name: new RegExp(`${title}: .*100% done`),
 			});
 			expect(bar.classList.contains(surface)).toBe(true);
@@ -1256,6 +1256,48 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 				"100%",
 			);
 		}
+	});
+
+	it("opens an item from its timeline bar", async () => {
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		fireEvent.click(
+			await screen.findByRole("button", { name: /CA-1 Survey: Dec 8/ }),
+		);
+		expect(mockNavigate).toHaveBeenCalledWith("/tracker/CA-1");
+	});
+
+	it("saves a dragged bar and puts it back when someone else changed the item", async () => {
+		mockUpdateWorkItem.mockRejectedValueOnce(
+			new ApiError("conflict", 409, "version_conflict"),
+		);
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		const bar = await screen.findByRole("button", {
+			name: /CA-1 Survey: Dec 8 to Dec 10/,
+		});
+		fireEvent.mouseDown(bar, { button: 0, clientX: 100, clientY: 10 });
+		fireEvent.mouseMove(document, { clientX: 148, clientY: 10 });
+		fireEvent.mouseMove(document, { clientX: 196, clientY: 10 });
+		fireEvent.mouseUp(document, { clientX: 196, clientY: 10 });
+		await waitFor(() =>
+			expect(mockUpdateWorkItem).toHaveBeenCalledWith(7, "CA-1", {
+				startDate: "2026-12-10",
+				endDate: "2026-12-12",
+				version: 1,
+			}),
+		);
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(
+				"Someone else updated this item first — refreshed.",
+				"warning",
+			),
+		);
+		expect(
+			await screen.findByRole("button", {
+				name: /CA-1 Survey: Dec 8 to Dec 10/,
+			}),
+		).toBeTruthy();
+		// The drag library swallows clicks for 50 ms after a drop.
+		await new Promise((resolve) => setTimeout(resolve, 60));
 	});
 
 	it("switches between list and timeline", async () => {
@@ -1269,15 +1311,19 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 		).toBe("true");
 		fireEvent.click(within(view).getByRole("button", { name: "Timeline" }));
 		expect(
-			await screen.findByRole("img", { name: /CA-1 Survey: Dec 8 to Dec 10/ }),
+			await screen.findByRole("button", {
+				name: /CA-1 Survey: Dec 8 to Dec 10/,
+			}),
 		).toBeTruthy();
 		fireEvent.click(within(view).getByRole("button", { name: "List" }));
-		expect(screen.queryByRole("img", { name: /CA-1 Survey/ })).toBe(null);
+		expect(screen.queryByRole("button", { name: /CA-1 Survey: Dec/ })).toBe(
+			null,
+		);
 	});
 
 	it("opens the timeline from ?view=timeline and moves through weeks", async () => {
 		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
-		await screen.findByRole("img", { name: /CA-1 Survey/ });
+		await screen.findByRole("button", { name: /CA-1 Survey/ });
 		expect(caption("Dec 7 to Dec 20")).toBeTruthy();
 		expect(screen.getAllByTestId("timeline-today").length).toBeGreaterThan(0);
 

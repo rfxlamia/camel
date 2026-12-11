@@ -12,6 +12,8 @@ export interface ItemPatchRequest {
 	statusId?: number;
 	startDate?: string | null;
 	endDate?: string | null;
+	/** A board card's schedule ends on its due date. */
+	dueDate?: string | null;
 	projectId?: number | null;
 	phaseId?: number | null;
 	priorityId?: number | null;

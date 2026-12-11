@@ -347,3 +347,72 @@ describe("timeline milestones (AC5)", () => {
 		expect(line.classList.contains("border-dashed")).toBe(true);
 	});
 });
+
+describe("opening and dragging timeline items (AC6, AC8)", () => {
+	const wireframes = item({
+		id: 1,
+		title: "Wireframes",
+		startDate: "2026-12-08",
+		endDate: "2026-12-10",
+	});
+
+	function renderInteractive(items = [wireframes]) {
+		const onOpenItem = vi.fn();
+		const onReschedule = vi.fn();
+		const groups = renderTimeline(items, "2026-12-09", {
+			onOpenItem,
+			onReschedule,
+		});
+		return { ...groups, onOpenItem, onReschedule };
+	}
+
+	function drag(el: Element, dx: number) {
+		fireEvent.mouseDown(el, { button: 0, clientX: 100, clientY: 10 });
+		fireEvent.mouseMove(document, { clientX: 100 + dx / 2, clientY: 10 });
+		fireEvent.mouseMove(document, { clientX: 100 + dx, clientY: 10 });
+		fireEvent.mouseUp(document, { clientX: 100 + dx, clientY: 10 });
+	}
+
+	it("opens the item from its bar and from its title", () => {
+		const { sidebar, timeline, onOpenItem } = renderInteractive();
+		fireEvent.click(
+			within(timeline).getByRole("button", { name: /T-1 Wireframes: Dec 8/ }),
+		);
+		fireEvent.click(
+			within(sidebar).getByRole("button", { name: "Wireframes" }),
+		);
+		expect(onOpenItem).toHaveBeenCalledTimes(2);
+		expect(onOpenItem).toHaveBeenCalledWith(wireframes);
+	});
+
+	it("moves the whole bar by the dragged number of days", () => {
+		const { timeline, onReschedule, onOpenItem } = renderInteractive();
+		const bar = within(timeline).getByRole("button", { name: /Wireframes/ });
+		drag(bar, 96);
+		expect(onReschedule).toHaveBeenCalledWith(wireframes, "move", 2);
+		fireEvent.click(bar);
+		expect(onOpenItem).not.toHaveBeenCalled();
+	});
+
+	it("changes one edge from its handle", () => {
+		const { timeline, onReschedule } = renderInteractive();
+		drag(within(timeline).getByTestId("gantt-bar-end-handle"), 48);
+		expect(onReschedule).toHaveBeenCalledWith(wireframes, "end", 1);
+		drag(within(timeline).getByTestId("gantt-bar-start-handle"), -48);
+		expect(onReschedule).toHaveBeenLastCalledWith(wireframes, "start", -1);
+	});
+
+	it("ignores a drag shorter than half a day", () => {
+		const { timeline, onReschedule } = renderInteractive();
+		drag(within(timeline).getByRole("button", { name: /Wireframes/ }), 12);
+		expect(onReschedule).not.toHaveBeenCalled();
+	});
+
+	it("has no handle on a side cut off by the window", () => {
+		const { timeline } = renderInteractive([
+			item({ id: 2, startDate: "2026-12-01", endDate: "2026-12-09" }),
+		]);
+		expect(within(timeline).queryByTestId("gantt-bar-start-handle")).toBe(null);
+		expect(within(timeline).getByTestId("gantt-bar-end-handle")).toBeTruthy();
+	});
+});

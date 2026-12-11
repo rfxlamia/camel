@@ -3,6 +3,7 @@ import { formatDueDate } from "../../shared/boardViewUtils";
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import {
 	GanttColumns,
+	GanttDragArea,
 	GanttFeatureItem,
 	GanttFeatureList,
 	GanttFeatureListGroup,
@@ -18,6 +19,7 @@ import {
 } from "./gantt";
 import { TrackerGanttBarContent } from "./TrackerGanttBarContent";
 import { TrackerProgressChip } from "./TrackerProgressBar";
+import type { DragMode } from "./timelineReschedule";
 import {
 	addDays,
 	buildTimeline,
@@ -42,6 +44,10 @@ interface TrackerTimelineProps {
 	today: string;
 	milestones?: TrackerMilestone[];
 	onRemoveMilestone?: (milestone: TrackerMilestone) => void;
+	/** Opens an item's detail from its bar or title. */
+	onOpenItem?: (item: WorkItem) => void;
+	/** Saves a dragged bar; `days` is whole days moved. */
+	onReschedule?: (item: WorkItem, mode: DragMode, days: number) => void;
 }
 
 function barLabel(row: TimelineRow): string {
@@ -57,9 +63,16 @@ function barLabel(row: TimelineRow): string {
 type Palette = ReturnType<typeof getTrackerPalette>;
 
 /** One item's timeline row: its bar, or why it has none here. */
-function ItemRow({ row, palette }: { row: TimelineRow; palette: Palette }) {
-	const { bar } = row;
-	if (!row.dates || !bar) {
+function ItemRow({
+	row,
+	palette,
+	onOpen,
+}: {
+	row: TimelineRow;
+	palette: Palette;
+	onOpen?: () => void;
+}) {
+	if (!row.dates || !row.bar) {
 		return (
 			<GanttFeatureRow>
 				<span className="sticky left-2 px-2 text-neutral-500 text-xs">
@@ -71,12 +84,12 @@ function ItemRow({ row, palette }: { row: TimelineRow; palette: Palette }) {
 	return (
 		<GanttFeatureRow>
 			<GanttFeatureItem
-				startCol={bar.startCol}
-				span={bar.span}
+				id={row.item.key}
+				start={row.dates.start}
+				end={row.dates.end}
 				label={barLabel(row)}
-				className={`outline outline-1 -outline-offset-1 outline-current ${palette.surface} ${palette.ink} ${
-					bar.clippedStart ? "rounded-l-none" : "rounded-l-full"
-				} ${bar.clippedEnd ? "rounded-r-none" : "rounded-r-full"}`}
+				onOpen={onOpen}
+				className={`outline outline-1 -outline-offset-1 outline-current ${palette.surface} ${palette.ink}`}
 			>
 				<TrackerGanttBarContent row={row} />
 			</GanttFeatureItem>
@@ -96,6 +109,8 @@ export function TrackerTimeline({
 	today,
 	milestones = [],
 	onRemoveMilestone,
+	onOpenItem,
+	onReschedule,
 }: TrackerTimelineProps) {
 	const idBase = useId();
 	const timeline = buildTimeline(project, itemsByPhase, windowStart, days);
@@ -109,6 +124,25 @@ export function TrackerTimeline({
 		palette: getTrackerPalette(g.phaseId),
 		all: [...g.rows, ...g.unscheduled],
 	}));
+	const open = onOpenItem && ((item: WorkItem) => () => onOpenItem(item));
+	const rows = (
+		<GanttFeatureList>
+			{groups.map((g) => (
+				<GanttFeatureListGroup key={g.key} labelId={g.labelId}>
+					{g.all.map((row) => (
+						<ItemRow
+							key={row.item.key}
+							row={row}
+							palette={g.palette}
+							onOpen={open?.(row.item)}
+						/>
+					))}
+				</GanttFeatureListGroup>
+			))}
+		</GanttFeatureList>
+	);
+	const itemByKey = (key: string) =>
+		groups.flatMap((g) => g.all).find((row) => row.item.key === key)?.item;
 
 	return (
 		<div className="px-4 pb-8 md:px-6">
@@ -133,9 +167,19 @@ export function TrackerTimeline({
 						>
 							{g.all.map((row) => (
 								<GanttSidebarItem key={row.item.key}>
-									<p className="truncate font-medium text-neutral-900 text-sm">
-										{row.item.title}
-									</p>
+									{open ? (
+										<button
+											type="button"
+											onClick={open(row.item)}
+											className="w-fit max-w-full cursor-pointer truncate text-left font-medium text-neutral-900 text-sm hover:underline focus-visible:outline-2 focus-visible:outline-primary-600"
+										>
+											{row.item.title}
+										</button>
+									) : (
+										<p className="truncate font-medium text-neutral-900 text-sm">
+											{row.item.title}
+										</p>
+									)}
 									<p className="truncate text-neutral-500 text-xs">
 										<span>{row.assignee}</span>
 										<span aria-hidden> · {row.percent}%</span>
@@ -148,15 +192,18 @@ export function TrackerTimeline({
 				<GanttTimeline>
 					<GanttHeader today={today} />
 					<GanttColumns />
-					<GanttFeatureList>
-						{groups.map((g) => (
-							<GanttFeatureListGroup key={g.key} labelId={g.labelId}>
-								{g.all.map((row) => (
-									<ItemRow key={row.item.key} row={row} palette={g.palette} />
-								))}
-							</GanttFeatureListGroup>
-						))}
-					</GanttFeatureList>
+					{onReschedule ? (
+						<GanttDragArea
+							onMove={(key, mode, days) => {
+								const item = itemByKey(key);
+								if (item) onReschedule(item, mode, days);
+							}}
+						>
+							{rows}
+						</GanttDragArea>
+					) : (
+						rows
+					)}
 					{placed.length > 0 && (
 						<ul
 							aria-label="Milestones"

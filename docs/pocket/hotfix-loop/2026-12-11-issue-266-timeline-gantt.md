@@ -29,8 +29,8 @@
 | C3 | Vendor Kibo Gantt (split ≤300 lines), timeline on it with phase groups | AC2 | — | DONE | 5022c280 |
 | C4 | Bar content: range, avatar, %, check | AC3 | — | DONE | 425c689b |
 | C5 | Week header, weekends, single Today line, zoom/nav | AC4 | — | DONE | 051eb550 |
-| C6 | Milestone diamonds + dashed lines | AC5 | — | DONE | (this commit) |
-| C7 | Click opens item; drag move/resize persists, 409 revert | AC6, AC8 | — | TODO | — |
+| C6 | Milestone diamonds + dashed lines | AC5 | — | DONE | 14141294 |
+| C7 | Click opens item; drag move/resize persists, 409 revert | AC6, AC8 | — | DONE | (this commit) |
 | C8 | Playwright e2e | AC7 | — | TODO | — |
 
 | AC | Advanced by | Completed by |
@@ -75,5 +75,9 @@
 
 - 2026-12-11 C6 review APPROVED with 2 warnings, both applied: the test asserts the diamond's rotate-45 and the line's border-dashed; the name keeps its warning-100 chip for readability. NOTICE.md lists the header and marker changes. Add/remove unchanged and still tested in TrackerTimelinePanel.test.tsx.
   Verify: test red first (1 failing), green after; `npm run test` server 1653 passed, client 1903 passed; typecheck, lint clean; `make check` passed.
+
+- 2026-12-11 C7 review APPROVED with 5 warnings, all applied: the save reuses applyItemPatch (trackerItemPatch.ts; request gains dueDate) instead of a third copy, with itemsRef, a recovery block and a boolean loadData in useTrackerProjectData; only the dragged fields are sent, so a lone date stays alone on a move (rescheduleChange); the bar body is a real button, bar content uses spans, no dnd-kit describedby text; one DndContext for all bars (GanttDragArea) with move/start/end draggables; mouse sensor only (a touch swipe scrolls). INFO applied: preview resets on cancel, no handle on a clipped side, dnd-kit's own post-drop click guard is relied on (the page test waits 60 ms after a drop so the next test's click isn't swallowed).
+  useTrackerProjectData kept under 300 lines by moving the project/phase state updaters to trackerProjectState.ts. Without onOpenItem the bar stays role=img (TrackerTimeline alone); the page passes navigate and rescheduleItem.
+  Verify: tests red first (7 failing plus a missing module), green after; `npm run test` server 1653 passed, client 1919 passed; typecheck, lint clean; `make check` passed (mutation routing included). Real-browser drag is covered by C8.
 
 ## Amendments

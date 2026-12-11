@@ -1,5 +1,10 @@
 // Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
+import { useDraggable } from "@dnd-kit/core";
 import type { ReactNode } from "react";
+import { type DragMode, shiftSpan } from "../timelineReschedule";
+import { placeBar } from "../trackerTimelineModel";
+import { useGantt } from "./GanttContext";
+import { useDragPreview } from "./GanttFeatureDrag";
 
 /** The rows under the header, one group per phase. */
 export function GanttFeatureList({ children }: { children: ReactNode }) {
@@ -39,38 +44,136 @@ export function GanttFeatureRow({ children }: { children?: ReactNode }) {
 }
 
 export interface GanttFeatureItemProps {
-	/** 0-based day column the bar starts in. */
-	startCol: number;
-	/** Days covered, end inclusive. */
-	span: number;
+	id: string;
+	/** First day (`YYYY-MM-DD`), which may lie before the window. */
+	start: string;
+	/** Last day, inclusive, which may lie after the window. */
+	end: string;
 	/** Accessible description of the bar. */
 	label: string;
 	className?: string;
+	/** Makes the bar a button; inside a GanttDragArea it can also be dragged. */
+	onOpen?: () => void;
 	children?: ReactNode;
 }
 
-/** A bar placed by day column inside its row. */
+/** A bar placed by day column inside its row, drawn where a drag would drop it. */
 export function GanttFeatureItem({
-	startCol,
-	span,
+	id,
+	start,
+	end,
 	label,
 	className = "",
+	onOpen,
 	children,
 }: GanttFeatureItemProps) {
+	const { windowStart, days } = useGantt();
+	const preview = useDragPreview();
+	const span =
+		preview?.featureId === id
+			? shiftSpan({ start, end }, preview.mode, preview.days)
+			: { start, end };
+	const bar = placeBar(span, windowStart, days);
+	if (!bar) return null;
+	const shape = `${bar.clippedStart ? "rounded-l-none" : "rounded-l-full"} ${
+		bar.clippedEnd ? "rounded-r-none" : "rounded-r-full"
+	}`;
+	const box = {
+		left: `calc(var(--gantt-column-width) * ${bar.startCol})`,
+		width: `calc(var(--gantt-column-width) * ${bar.span})`,
+		top: 6,
+		height: "calc(var(--gantt-row-height) - 12px)",
+	};
+
+	if (!onOpen) {
+		return (
+			<div
+				role="img"
+				aria-label={label}
+				title={label}
+				className={`absolute overflow-hidden ${shape} ${className}`}
+				style={box}
+			>
+				{children}
+			</div>
+		);
+	}
 	return (
-		<div
-			role="img"
+		<div className="group/bar absolute" style={box}>
+			<BarBody
+				id={id}
+				label={label}
+				onOpen={onOpen}
+				className={`${shape} ${className}`}
+			>
+				{children}
+			</BarBody>
+			{!bar.clippedStart && <EdgeHandle id={id} mode="start" />}
+			{!bar.clippedEnd && <EdgeHandle id={id} mode="end" />}
+		</div>
+	);
+}
+
+function BarBody({
+	id,
+	label,
+	onOpen,
+	className,
+	children,
+}: {
+	id: string;
+	label: string;
+	onOpen: () => void;
+	className: string;
+	children?: ReactNode;
+}) {
+	const { listeners, setNodeRef, isDragging } = useDraggable({
+		id: `${id}:move`,
+		data: { featureId: id, mode: "move" },
+	});
+	return (
+		<button
+			ref={setNodeRef}
+			type="button"
 			aria-label={label}
 			title={label}
-			className={`absolute overflow-hidden ${className}`}
-			style={{
-				left: `calc(var(--gantt-column-width) * ${startCol})`,
-				width: `calc(var(--gantt-column-width) * ${span})`,
-				top: 6,
-				height: "calc(var(--gantt-row-height) - 12px)",
-			}}
+			onClick={onOpen}
+			className={`relative block h-full w-full overflow-hidden text-left focus-visible:outline-2 focus-visible:outline-primary-600 focus-visible:outline-offset-2 ${
+				isDragging ? "cursor-grabbing shadow-md" : "cursor-pointer"
+			} ${className}`}
+			{...listeners}
 		>
 			{children}
+		</button>
+	);
+}
+
+function EdgeHandle({
+	id,
+	mode,
+}: {
+	id: string;
+	mode: Exclude<DragMode, "move">;
+}) {
+	const { listeners, setNodeRef } = useDraggable({
+		id: `${id}:${mode}`,
+		data: { featureId: id, mode },
+	});
+	return (
+		<div
+			ref={setNodeRef}
+			aria-hidden
+			data-testid={`gantt-bar-${mode}-handle`}
+			className={`absolute inset-y-0 z-10 w-2.5 cursor-col-resize ${
+				mode === "start" ? "left-0" : "right-0"
+			}`}
+			{...listeners}
+		>
+			<span
+				className={`absolute inset-y-1.5 w-1 rounded-sm bg-neutral-500 opacity-0 transition-opacity group-hover/bar:opacity-60 ${
+					mode === "start" ? "left-0.5" : "right-0.5"
+				}`}
+			/>
 		</div>
 	);
 }
