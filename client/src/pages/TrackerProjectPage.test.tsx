@@ -1240,10 +1240,14 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
 		for (const { name, title, surface, ink } of phases) {
-			const section = within(await screen.findByRole("region", { name }));
-			const heading = section.getByRole("heading", { name });
-			expect(heading.parentElement?.classList.contains(surface)).toBe(true);
-			const bar = section.getByRole("img", {
+			const [sidebar, timeline] = await screen.findAllByRole("group", {
+				name,
+			});
+			const dot = within(sidebar).getByTestId("gantt-phase-dot");
+			expect(dot.classList.contains(surface.replace("-100", "-500"))).toBe(
+				true,
+			);
+			const bar = within(timeline).getByRole("img", {
 				name: new RegExp(`${title}: .*100% done`),
 			});
 			expect(bar.classList.contains(surface)).toBe(true);

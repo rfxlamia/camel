@@ -24,9 +24,9 @@
 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
-| C1 | Server: board cards read/write startDate | — | AC1 | DONE | (this commit) |
-| C2 | Client: start date field in card detail, bar spans start..due | AC1 | — | DONE | (this commit) |
-| C3 | Vendor Kibo Gantt (split ≤300 lines), timeline on it with phase groups | AC2 | — | TODO | — |
+| C1 | Server: board cards read/write startDate | — | AC1 | DONE | 256dd012 |
+| C2 | Client: start date field in card detail, bar spans start..due | AC1 | — | DONE | b54389fd |
+| C3 | Vendor Kibo Gantt (split ≤300 lines), timeline on it with phase groups | AC2 | — | DONE | (this commit) |
 | C4 | Bar content: range, avatar, %, check | AC3 | — | TODO | — |
 | C5 | Week header, weekends, single Today line, zoom/nav | AC4 | — | TODO | — |
 | C6 | Milestone diamonds + dashed lines | AC5 | — | TODO | — |
@@ -61,5 +61,10 @@
 - 2026-12-11 C2 review APPROVED with 3 warnings, all applied: add updateCard to the detail page test mock; assert the draft settles after a save and a due-only edit sends dueDate; board saveCard now toasts the server's 400 reason (new BoardContext.saveCard.test.tsx). INFO applied: timeline model case for board start..due.
   "Its detail" for AC1 is the work-item detail page (TrackerDetailRail), which AC6 opens; the board side panel still has no start date field. Overdue stays tracker-only (isTaskOverdue reads endDate).
   Verify: tests red first (10 failing), green after; `npm run test` server 1653 passed, client 1893 passed; typecheck, lint clean; `make check` exit 0.
+
+- 2026-12-11 C3 review APPROVED with warnings, all applied: both halves are role=group named by the phase header; 44px rows with one timeline row per sidebar row; long phase names truncate; Camel tokens only, no shadcn classes; sidebar rows plain li until C7; one today line placed at its column centre; milestones as GanttMarker li in a list labelled Milestones with a visible remove button; ordering and empty-count tests; no lanes or add-feature helper vendored.
+  Behaviour changes from the old timeline: undated items are rows saying "No dates" (no separate Unscheduled list); items outside the window say "Outside this view"; one today line instead of one per row; the phase rollup chip stays in the group header; the phase header is a dot, caps name and count rather than a tinted heading. TrackerProjectPage colour test now checks the sidebar dot and the bar.
+  Kibo adapted to a fixed window (windowStart, days) with string dates and no new deps; MIT notice in client/src/features/tracker/gantt/NOTICE.md. Drag lands in C7.
+  Verify: C3 tests red first (8 failing), green after; `npm run test` server 1653 passed, client 1894 passed; typecheck, lint clean; `make check` passed.
 
 ## Amendments

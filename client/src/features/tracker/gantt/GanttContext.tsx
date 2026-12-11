@@ -1,0 +1,115 @@
+// Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
+import {
+	type CSSProperties,
+	createContext,
+	type ReactNode,
+	useContext,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+
+export interface GanttContextValue {
+	/** First day shown (`YYYY-MM-DD`). */
+	windowStart: string;
+	/** Days shown. */
+	days: number;
+	/** Width of one day column in pixels. */
+	columnWidth: number;
+	sidebarWidth: number;
+	rowHeight: number;
+	headerHeight: number;
+}
+
+const SIDEBAR_WIDTH = 280;
+const ROW_HEIGHT = 44;
+const HEADER_HEIGHT = 52;
+const MIN_COLUMN_WIDTH = 32;
+/** Used until the container is measured (and in tests, which have no layout). */
+const FALLBACK_COLUMN_WIDTH = 48;
+
+const GanttContext = createContext<GanttContextValue>({
+	windowStart: "1970-01-01",
+	days: 14,
+	columnWidth: FALLBACK_COLUMN_WIDTH,
+	sidebarWidth: SIDEBAR_WIDTH,
+	rowHeight: ROW_HEIGHT,
+	headerHeight: HEADER_HEIGHT,
+});
+
+export function useGantt(): GanttContextValue {
+	return useContext(GanttContext);
+}
+
+/** The day columns share the width left of the sidebar, never below a minimum. */
+export function columnWidthFor(containerWidth: number, days: number): number {
+	if (containerWidth <= 0) return FALLBACK_COLUMN_WIDTH;
+	return Math.max(
+		MIN_COLUMN_WIDTH,
+		Math.floor((containerWidth - SIDEBAR_WIDTH) / days),
+	);
+}
+
+export interface GanttProviderProps {
+	windowStart: string;
+	days: number;
+	children: ReactNode;
+	className?: string;
+}
+
+/**
+ * Holds the window and sizes, and exposes them as Kibo's CSS variables. The
+ * sidebar and the timeline sit side by side in one scroll container.
+ */
+export function GanttProvider({
+	windowStart,
+	days,
+	children,
+	className = "",
+}: GanttProviderProps) {
+	const ref = useRef<HTMLDivElement>(null);
+	const [containerWidth, setContainerWidth] = useState(0);
+
+	useEffect(() => {
+		const el = ref.current;
+		if (!el || typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(([entry]) => {
+			setContainerWidth(entry.contentRect.width);
+		});
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, []);
+
+	const value = useMemo<GanttContextValue>(
+		() => ({
+			windowStart,
+			days,
+			columnWidth: columnWidthFor(containerWidth, days),
+			sidebarWidth: SIDEBAR_WIDTH,
+			rowHeight: ROW_HEIGHT,
+			headerHeight: HEADER_HEIGHT,
+		}),
+		[windowStart, days, containerWidth],
+	);
+
+	const cssVariables = {
+		"--gantt-column-width": `${value.columnWidth}px`,
+		"--gantt-header-height": `${HEADER_HEIGHT}px`,
+		"--gantt-row-height": `${ROW_HEIGHT}px`,
+		"--gantt-sidebar-width": `${SIDEBAR_WIDTH}px`,
+		gridTemplateColumns: "var(--gantt-sidebar-width) 1fr",
+	} as CSSProperties;
+
+	return (
+		<GanttContext.Provider value={value}>
+			<div
+				ref={ref}
+				className={`gantt relative isolate grid w-full overflow-x-auto rounded-lg border border-neutral-200 bg-white ${className}`}
+				style={cssVariables}
+			>
+				{children}
+			</div>
+		</GanttContext.Provider>
+	);
+}
