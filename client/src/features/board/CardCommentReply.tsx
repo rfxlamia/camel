@@ -84,8 +84,9 @@ export function CardCommentFull({
 	}, [activeWorkspaceId, cardId, preview.id]);
 
 	if (comment) {
+		// Comments run up to 5,000 characters: keep the popover on screen.
 		return (
-			<div className="px-1 text-sm">
+			<div className="max-h-[min(60vh,28rem)] overflow-y-auto px-1 text-sm">
 				<CommentItem comment={comment} />
 			</div>
 		);

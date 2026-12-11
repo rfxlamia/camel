@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { ApiError } from "../../shared/apiRequest";
 import {
+	isOwnCardVersion,
 	newestCardVersion,
-	noteCardVersion,
+	noteCardWrite,
 } from "../../shared/cardVersionRegistry";
 
 /** What became of a queued checklist write. */
@@ -15,24 +16,23 @@ export type ChecklistWriteOutcome<T> =
 	| { kind: "error" };
 
 /**
- * Runs a card's checklist writes one at a time, each with the newest card
- * version known: the card's own (which rises when the board refreshes), the
- * one the previous write returned, or one another inline editor noted in the
- * card version registry. Two quick toggles therefore never
- * send the same version and conflict with each other. A conflict drops the
- * writes still queued behind it; the caller reverts them and resyncs.
+ * Runs a card's checklist writes one at a time. Each one sends the card
+ * version the shown items belong to (the `cardVersion` of the last list
+ * load, or the card's own before the first load), moved forward only past
+ * this client's own writes (see the card version registry). Two quick
+ * toggles therefore never conflict with each other, while a teammate's
+ * change since the load still answers 409. A conflict drops the writes
+ * still queued behind it; the caller reverts them and reloads.
  */
 export function useChecklistWrites(cardId: number, cardVersion: number) {
-	const latestRef = useRef(cardVersion);
+	const loadedRef = useRef<number | null>(null);
+	const cardVersionRef = useRef(cardVersion);
+	cardVersionRef.current = cardVersion;
 	const chainRef = useRef<Promise<unknown>>(Promise.resolve());
 	// Bumped by a conflict, so writes queued before it are dropped.
 	const generationRef = useRef(0);
 
-	useEffect(() => {
-		latestRef.current = Math.max(latestRef.current, cardVersion);
-	}, [cardVersion]);
-
-	return useCallback(
+	const run = useCallback(
 		<T extends { cardVersion: number }>(
 			write: (version: number) => Promise<T>,
 		): Promise<ChecklistWriteOutcome<T>> => {
@@ -40,17 +40,11 @@ export function useChecklistWrites(cardId: number, cardVersion: number) {
 			const next = chainRef.current.then(
 				async (): Promise<ChecklistWriteOutcome<T>> => {
 					if (generation !== generationRef.current) return { kind: "dropped" };
+					const held = loadedRef.current ?? cardVersionRef.current;
+					const sent = newestCardVersion(cardId, held) ?? held;
 					try {
-						const value = await write(
-							newestCardVersion(cardId, latestRef.current) ?? latestRef.current,
-						);
-						if (Number.isFinite(value.cardVersion)) {
-							latestRef.current = Math.max(
-								latestRef.current,
-								value.cardVersion,
-							);
-							noteCardVersion(cardId, value.cardVersion);
-						}
+						const value = await write(sent);
+						noteCardWrite(cardId, sent, value.cardVersion);
 						return { kind: "ok", value };
 					} catch (error) {
 						if (error instanceof ApiError && error.status === 409) {
@@ -66,6 +60,27 @@ export function useChecklistWrites(cardId: number, cardVersion: number) {
 		},
 		[cardId],
 	);
+
+	/** Call with the `cardVersion` a list load answered. */
+	const loaded = useCallback((version: number) => {
+		if (Number.isFinite(version)) loadedRef.current = version;
+	}, []);
+
+	/**
+	 * True when the card is at a version someone else made since the shown
+	 * items were loaded, so the list should be reloaded.
+	 */
+	const isStale = useCallback(
+		(version: number) => {
+			const held = loadedRef.current;
+			if (held === null) return false;
+			const ours = newestCardVersion(cardId, held) ?? held;
+			return version > ours && !isOwnCardVersion(cardId, version);
+		},
+		[cardId],
+	);
+
+	return useMemo(() => ({ run, loaded, isStale }), [run, loaded, isStale]);
 }
 
 /** Shown when a checklist write lost to a newer change of the card. */

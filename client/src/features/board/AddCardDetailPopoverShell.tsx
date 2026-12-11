@@ -71,6 +71,10 @@ export function AddCardDetailPopoverShell({
 			// handler would submit the card.
 			onKeyDown={(event) => {
 				event.stopPropagation();
+				// A child that already handled the key (a composer sending, a date
+				// input committing) keeps it: closing here would unmount it mid-
+				// send or commit a second time.
+				if (event.defaultPrevented) return;
 				if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
 					event.preventDefault();
 					onClose("done");

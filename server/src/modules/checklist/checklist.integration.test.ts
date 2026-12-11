@@ -148,6 +148,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card checklist API", () => {
 		expect(removed.body).toEqual({ cardVersion: expect.any(Number) });
 		const after = await request(app).get(listPath(cardId));
 		expect(after.body.items.map((i: { id: number }) => i.id)).toEqual([b.id]);
+		// The list says which card version its items belong to.
+		expect(after.body.cardVersion).toBe(removed.body.cardVersion);
+		expect(after.body.cardVersion).toBe(await cardVersion(cardId));
 	});
 
 	it("records one event per add, rename, check, uncheck and remove", async () => {

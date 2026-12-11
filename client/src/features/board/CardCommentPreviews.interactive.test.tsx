@@ -110,6 +110,10 @@ describe("CardCommentPreviews (interactive)", () => {
 		await nextFrame();
 		const dialog = screen.getByRole("dialog", { name: "Comment" });
 		expect(dialog.textContent).toContain("The whole text");
+		// A long comment scrolls inside the popover instead of leaving the screen.
+		expect(dialog.querySelector(".overflow-y-auto")?.textContent).toContain(
+			"The whole text",
+		);
 		expect(screen.getByAltText("Image 1 from Rina")).toBeTruthy();
 		expect(document.activeElement).toBe(dialog);
 		expect(apiMocks.listCardComments).toHaveBeenCalledWith(7, 41);
@@ -185,6 +189,27 @@ describe("CardCommentPreviews (interactive)", () => {
 		);
 		expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(
 			"@budi ok",
+		);
+	});
+
+	it("keeps the reply popover and draft when a Cmd+Enter post fails", async () => {
+		apiMocks.createCardComment.mockRejectedValue(new Error("offline"));
+		renderList();
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Reply to Budi" }));
+		});
+		const box = screen.getByRole("textbox");
+		fireEvent.change(box, { target: { value: "@budi ok" } });
+		await act(async () => {
+			fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+		});
+		expect(apiMocks.createCardComment).toHaveBeenCalledTimes(1);
+		expect(screen.getByRole("dialog", { name: "Reply" })).toBeTruthy();
+		expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(
+			"@budi ok",
+		);
+		expect(screen.getByRole("alert").textContent).toContain(
+			"Couldn't post your comment",
 		);
 	});
 

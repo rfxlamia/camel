@@ -42,7 +42,10 @@ export function CardChecklistItems({
 	const [loadFailed, setLoadFailed] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [reloadTick, setReloadTick] = useState(0);
-	const runWrite = useChecklistWrites(cardId, cardVersion);
+	const writes = useChecklistWrites(cardId, cardVersion);
+	const { run: runWrite, loaded: noteLoaded, isStale } = writes;
+	const cardVersionRef = useRef(cardVersion);
+	cardVersionRef.current = cardVersion;
 	const pendingRef = useRef(new Set<number>());
 	// Bumped by every toggle: a list fetched before it may be stale.
 	const toggleEpochRef = useRef(0);
@@ -60,9 +63,12 @@ export function CardChecklistItems({
 		let active = true;
 		api
 			.listChecklistItems(ws, cardId)
-			.then(({ items: list }) => {
+			.then(({ items: list, cardVersion: listVersion }) => {
 				if (!active || epoch !== toggleEpochRef.current) return;
+				noteLoaded(listVersion);
 				setItems(list);
+				// A teammate's change can land while this load is in flight.
+				if (isStale(cardVersionRef.current)) setReloadTick((t) => t + 1);
 				setLoadFailed(false);
 			})
 			.catch(() => {
@@ -71,7 +77,15 @@ export function CardChecklistItems({
 		return () => {
 			active = false;
 		};
-	}, [ws, cardId, summaryKey, reloadTick]);
+	}, [ws, cardId, summaryKey, reloadTick, noteLoaded, isStale]);
+
+	// A teammate's change can keep the done/total counts (one item checked,
+	// another unchecked), so a newer card version someone else made reloads
+	// the list too. A reload that lands mid-toggle is dropped; the next write
+	// then answers 409, which reloads.
+	useEffect(() => {
+		if (isStale(cardVersion)) setReloadTick((t) => t + 1);
+	}, [cardVersion, isStale]);
 
 	const loaded = items !== null;
 	useEffect(() => {

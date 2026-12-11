@@ -72,9 +72,20 @@ checklistRouter.get(
 		const cardId = idFrom(checklistCardIdParam, req.params.cardId, res);
 		if (cardId === null) return;
 		const workspaceId = req.workspace!.workspaceId;
-		if (!(await requireBoardCard(db, workspaceId, cardId)))
-			return notFound(res);
-		res.json({ items: await listChecklistItems(db, workspaceId, cardId) });
+		// One snapshot, so cardVersion is the version these items belong to:
+		// a client sends it with its next write and gets a 409 if a teammate
+		// changed the card since.
+		const found = await db
+			.transaction()
+			.setIsolationLevel("repeatable read")
+			.execute(async (trx) => {
+				const card = await requireBoardCard(trx, workspaceId, cardId);
+				if (!card) return null;
+				const items = await listChecklistItems(trx, workspaceId, cardId);
+				return { items, cardVersion: card.version };
+			});
+		if (!found) return notFound(res);
+		res.json(found);
 	},
 );
 

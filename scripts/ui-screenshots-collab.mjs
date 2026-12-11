@@ -183,7 +183,20 @@ export async function shootCollaboration({
 		await shoot("card-collab", "Card: checklist and comments", async () => {
 			await page.goto(`${baseUrl}/board`);
 			await settle(page);
-			await page.getByText(CARD_TITLE, { exact: true }).first().click();
+			// The panel opens from the card's Open details row, which slides
+			// out after a short hover.
+			const openDetails = page
+				.getByRole("button", {
+					name: `Open details for ${CARD_TITLE}`,
+					exact: true,
+				})
+				.first();
+			const card = page
+				.locator('[aria-roledescription="sortable"]', { has: openDetails })
+				.first();
+			await card.hover();
+			await card.locator("[data-card-details-reveal][data-revealed]").waitFor();
+			await openDetails.click();
 			const panel = page.getByRole("dialog", {
 				name: `Card details: ${CARD_TITLE}`,
 			});

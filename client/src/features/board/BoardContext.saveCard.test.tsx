@@ -119,8 +119,8 @@ function setupApiMocks() {
 
 import { ApiError } from "../../api";
 import {
-	latestCardVersion,
-	noteCardVersion,
+	newestCardVersion,
+	noteCardWrite,
 	resetCardVersions,
 } from "../../shared/cardVersionRegistry";
 import { PresenceProvider } from "../../shared/PresenceContext";
@@ -218,34 +218,29 @@ describe("BoardContext saveCard version (#271)", () => {
 			});
 	}
 
-	it("sends the newer version another inline write noted", async () => {
-		mockUpdateCard.mockResolvedValue({ id: 42, version: 10 });
-		noteCardVersion(42, 9);
-		const save = await renderSave();
-		await save({ dueDate: "2026-12-01", version: 7 });
-		expect(mockUpdateCard.mock.calls[0][2].version).toBe(9);
-	});
-
-	it("keeps a newer prop version over an older noted one", async () => {
-		mockUpdateCard.mockResolvedValue({ id: 42, version: 13 });
-		noteCardVersion(42, 9);
-		const save = await renderSave();
-		await save({ dueDate: "2026-12-01", version: 12 });
-		expect(mockUpdateCard.mock.calls[0][2].version).toBe(12);
-	});
-
-	it("sends the patch version when nothing was noted", async () => {
+	it("sends the version this client's own later write produced", async () => {
 		mockUpdateCard.mockResolvedValue({ id: 42, version: 8 });
+		// A checklist toggle went 6 → 7 before the board refreshed.
+		noteCardWrite(42, 6, 7);
 		const save = await renderSave();
-		await save({ dueDate: "2026-12-01", version: 7 });
+		await save({ dueDate: "2026-12-01", version: 6 });
 		expect(mockUpdateCard.mock.calls[0][2].version).toBe(7);
 	});
 
-	it("notes the version a successful save returns", async () => {
+	it("keeps a stale panel draft's version, so a teammate's change still conflicts", async () => {
+		mockUpdateCard.mockResolvedValue({ id: 42, version: 8 });
+		// Panel loaded at 5, a teammate made 6, our checklist write went 6 → 7.
+		noteCardWrite(42, 6, 7);
+		const save = await renderSave();
+		await save({ description: "draft", version: 5 });
+		expect(mockUpdateCard.mock.calls[0][2].version).toBe(5);
+	});
+
+	it("records the version a successful save returns", async () => {
 		mockUpdateCard.mockResolvedValue({ id: 42, version: 8 });
 		const save = await renderSave();
 		await save({ dueDate: "2026-12-01", version: 7 });
-		expect(latestCardVersion(42)).toBe(8);
+		expect(newestCardVersion(42, 7)).toBe(8);
 	});
 
 	it("does not raise the version on a conflict", async () => {
@@ -254,6 +249,6 @@ describe("BoardContext saveCard version (#271)", () => {
 		);
 		const save = await renderSave();
 		await save({ dueDate: "2026-12-01", version: 7 });
-		expect(latestCardVersion(42)).toBeUndefined();
+		expect(newestCardVersion(42, 7)).toBe(7);
 	});
 });

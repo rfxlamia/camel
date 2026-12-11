@@ -3,7 +3,7 @@ import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AddCardDetailPopoverShell } from "./AddCardDetailPopoverShell";
 
-function renderShell(showDone?: boolean) {
+function renderShell(showDone?: boolean, body = <p>Body</p>) {
 	const onClose = vi.fn();
 	const anchorRef = createRef<HTMLButtonElement>();
 	render(
@@ -19,7 +19,7 @@ function renderShell(showDone?: boolean) {
 				onClose={onClose}
 				showDone={showDone}
 			>
-				<p>Body</p>
+				{body}
 			</AddCardDetailPopoverShell>
 		</>,
 	);
@@ -46,5 +46,20 @@ describe("AddCardDetailPopoverShell", () => {
 		});
 		expect(onClose).toHaveBeenCalledTimes(2);
 		expect(onClose).toHaveBeenLastCalledWith("done");
+	});
+
+	it("leaves a Cmd+Enter a child already handled alone", () => {
+		const { onClose } = renderShell(
+			false,
+			<textarea
+				aria-label="Draft"
+				onKeyDown={(event) => event.preventDefault()}
+			/>,
+		);
+		fireEvent.keyDown(screen.getByLabelText("Draft"), {
+			key: "Enter",
+			metaKey: true,
+		});
+		expect(onClose).not.toHaveBeenCalled();
 	});
 });

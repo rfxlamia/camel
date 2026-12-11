@@ -29,7 +29,8 @@ export function ChecklistSection({
 	const [items, setItems] = useState<ChecklistItem[]>([]);
 	const [error, setError] = useState<string | null>(null);
 	const [reloadTick, setReloadTick] = useState(0);
-	const runWrite = useChecklistWrites(cardId, cardVersion);
+	const writes = useChecklistWrites(cardId, cardVersion);
+	const { loaded: noteLoaded } = writes;
 	const latestRefreshTickRef = useRef(refreshTick);
 	latestRefreshTickRef.current = refreshTick;
 
@@ -40,8 +41,9 @@ export function ChecklistSection({
 		let active = true;
 		api
 			.listChecklistItems(ws, cardId)
-			.then(({ items: list }) => {
+			.then(({ items: list, cardVersion: listVersion }) => {
 				if (active && latestRefreshTickRef.current === requestRefreshTick) {
+					noteLoaded(listVersion);
 					setItems(list);
 				}
 			})
@@ -49,7 +51,7 @@ export function ChecklistSection({
 		return () => {
 			active = false;
 		};
-	}, [ws, cardId, refreshTick, reloadTick]);
+	}, [ws, cardId, refreshTick, reloadTick, noteLoaded]);
 
 	/** Runs one write; on failure shows why, and on a conflict resyncs. */
 	async function attempt<T extends { cardVersion: number }>(
@@ -57,7 +59,7 @@ export function ChecklistSection({
 	): Promise<ChecklistWriteOutcome<T>> {
 		if (ws === null) return { kind: "error" };
 		setError(null);
-		const outcome = await runWrite((version) => write(ws, version));
+		const outcome = await writes.run((version) => write(ws, version));
 		if (outcome.kind === "conflict") {
 			setError(CHECKLIST_CONFLICT_MESSAGE);
 			setReloadTick((t) => t + 1);

@@ -7,8 +7,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	latestCardVersion,
-	noteCardVersion,
+	newestCardVersion,
+	noteCardWrite,
 	resetCardVersions,
 } from "../../shared/cardVersionRegistry";
 import type { ChecklistItem } from "../checklist";
@@ -339,12 +339,17 @@ describe("CardChecklistChip", () => {
 			);
 		});
 
-		it("uses a newer version another inline editor noted", async () => {
+		it("sends the version the list was loaded at, past this client's own writes", async () => {
+			apiMocks.listChecklistItems.mockResolvedValue({
+				items: ITEMS,
+				cardVersion: 6,
+			});
 			apiMocks.updateChecklistItem.mockResolvedValue({
 				...item(2, "Review", true),
-				cardVersion: 10,
+				cardVersion: 8,
 			});
-			noteCardVersion(41, 9);
+			// A chip edit went 6 → 7 before the board refreshed.
+			noteCardWrite(41, 6, 7);
 			renderChip();
 			fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
 			await flush();
@@ -356,10 +361,84 @@ describe("CardChecklistChip", () => {
 				41,
 				2,
 				{ done: true },
-				9,
+				7,
 			);
-			// The reply is shared, so a chip edit next sends version 10.
-			expect(latestCardVersion(41)).toBe(10);
+			// The reply is shared, so a chip edit next sends version 8.
+			expect(newestCardVersion(41, 6)).toBe(8);
+		});
+
+		it("does not adopt a teammate's newer version; it reloads the list", async () => {
+			apiMocks.listChecklistItems.mockResolvedValue({
+				items: ITEMS,
+				cardVersion: 3,
+			});
+			const { rerender } = renderChip();
+			fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
+			await flush();
+			expect(apiMocks.listChecklistItems).toHaveBeenCalledTimes(1);
+			// Same counts, newer version someone else made.
+			apiMocks.listChecklistItems.mockResolvedValue({
+				items: [item(1, "Draft", false), item(2, "Review", true)],
+				cardVersion: 4,
+			});
+			rerender(
+				<div>
+					<CardChecklistChip
+						cardId={41}
+						cardVersion={4}
+						checklist={{ done: 1, total: 2 }}
+						editable
+					/>
+				</div>,
+			);
+			await flush();
+			expect(apiMocks.listChecklistItems).toHaveBeenCalledTimes(2);
+			expect(
+				(screen.getByRole("checkbox", { name: "Review" }) as HTMLInputElement)
+					.checked,
+			).toBe(true);
+			apiMocks.updateChecklistItem.mockResolvedValue({
+				...item(2, "Review", false),
+				cardVersion: 5,
+			});
+			await act(async () => {
+				fireEvent.click(screen.getByRole("checkbox", { name: "Review" }));
+			});
+			expect(apiMocks.updateChecklistItem).toHaveBeenLastCalledWith(
+				7,
+				41,
+				2,
+				{ done: false },
+				4,
+			);
+		});
+
+		it("reloads when a teammate's change landed during the first load", async () => {
+			let resolveFirst: (v: unknown) => void = () => {};
+			apiMocks.listChecklistItems.mockImplementationOnce(
+				() => new Promise((resolve) => (resolveFirst = resolve)),
+			);
+			const { rerender } = renderChip();
+			fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
+			rerender(
+				<div>
+					<CardChecklistChip
+						cardId={41}
+						cardVersion={4}
+						checklist={{ done: 1, total: 2 }}
+						editable
+					/>
+				</div>,
+			);
+			apiMocks.listChecklistItems.mockResolvedValue({
+				items: ITEMS,
+				cardVersion: 4,
+			});
+			await act(async () => {
+				resolveFirst({ items: ITEMS, cardVersion: 3 });
+			});
+			await flush();
+			expect(apiMocks.listChecklistItems).toHaveBeenCalledTimes(2);
 		});
 
 		it("reverts, explains and reloads on a version conflict", async () => {

@@ -122,6 +122,16 @@ describe("CardDueDateChip", () => {
 		expect(onChange).toHaveBeenCalledWith("2026-12-21");
 	});
 
+	it("saves once on Cmd+Enter in the date input", async () => {
+		const { onChange } = renderChip();
+		fireEvent.click(screen.getByRole("button", { name: "Due date: not set" }));
+		fireEvent.change(dateInput(), { target: { value: "2026-12-21" } });
+		await act(async () => {
+			fireEvent.keyDown(dateInput(), { key: "Enter", metaKey: true });
+		});
+		expect(onChange).toHaveBeenCalledTimes(1);
+	});
+
 	it("does not save an implausible year", async () => {
 		const { onChange } = renderChip();
 		fireEvent.click(screen.getByRole("button", { name: "Due date: not set" }));
