@@ -12,6 +12,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Card, CardAttachment } from "../../types";
 import CardView, { CardBody } from "./CardView";
 
+vi.mock("../../shared/TaskMetadataCatalogProvider", () => ({
+	useTaskMetadataCatalogs: () => ({
+		assignee: {
+			status: "ready",
+			items: [
+				{ userId: 1, username: "ana", displayName: "Ana", role: "member" },
+				{ userId: 2, username: "budi", displayName: "Budi", role: "member" },
+			],
+		},
+		retry: () => {},
+	}),
+}));
+
 function makeAttachment(
 	id: number,
 	label: "A" | "B" | "C",
@@ -108,8 +121,10 @@ describe("CardBody", () => {
 		const legacy = render(
 			<CardBody card={card({ key: undefined, title: "Legacy card" })} />,
 		);
-		// The due-date chip always renders so an empty date stays visible (#271).
-		expect(legacy.container.textContent).toBe("Legacy cardNo due date");
+		// Due-date and assignee chips always render so empty fields stay visible (#271).
+		expect(legacy.container.textContent).toBe(
+			"Legacy cardNo due dateUnassigned",
+		);
 		expect(legacy.container.querySelector("img")).toBeNull();
 
 		render(
@@ -373,6 +388,22 @@ describe("CardView inline due date", () => {
 			fireEvent.click(screen.getByRole("button", { name: "Clear due date" }));
 		});
 		expect(onSaveCard).toHaveBeenCalledWith(41, { dueDate: null, version: 3 });
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("saves picked assignees with the card version without opening the panel", async () => {
+		const { onOpen, onSaveCard } = renderCard({
+			assignees: [{ id: 1, username: "ana", displayName: "Ana" }],
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Assignees: Ana" }));
+		fireEvent.click(screen.getByRole("option", { name: /Budi/ }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, {
+			assigneeIds: [1, 2],
+			version: 3,
+		});
 		expect(onOpen).not.toHaveBeenCalled();
 	});
 

@@ -12,9 +12,9 @@ import { tagClass } from "../../shared/atomClasses";
 import { isCardDone, isDueOverdue } from "../../shared/boardViewUtils";
 import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
 import { labelColorClasses } from "../../shared/labelColors";
-import { UserAvatar } from "../../shared/UserAvatar";
 import type { Card } from "../../types";
 import type { BoardContextValue } from "./boardContextDefinition";
+import { CardAssigneeChip } from "./CardAssigneeChip";
 import { CardDueDateChip } from "./CardDueDateChip";
 import { orderCardAttachments } from "./cardAttachmentUtils";
 
@@ -51,9 +51,11 @@ function CardPropertyBadge({
 export function CardBody({
 	card,
 	onDueDateChange,
+	onAssigneesChange,
 }: {
 	card: Card;
 	onDueDateChange?: (dueDate: string | null) => Promise<unknown> | undefined;
+	onAssigneesChange?: (assigneeIds: number[]) => Promise<unknown> | undefined;
 }) {
 	const done = isCardDone(card);
 	const overdue = isDueOverdue(card);
@@ -171,32 +173,12 @@ export function CardBody({
 						{commentCount}
 					</span>
 				)}
-				{card.assignees.length > 0 && (
-					<div className="ml-auto flex -space-x-1.5">
-						{card.assignees.slice(0, 3).map((assignee) => (
-							<UserAvatar
-								key={assignee.id}
-								userId={assignee.id}
-								name={assignee.displayName}
-								size={24}
-								className="border-2 border-white"
-								title={`Assigned to ${assignee.displayName}`}
-								label={`Assigned to ${assignee.displayName}`}
-							/>
-						))}
-						{card.assignees.length > 3 && (
-							<span
-								className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full border-2 border-white bg-neutral-200 px-1 text-[9px] font-semibold text-neutral-700"
-								title={card.assignees
-									.slice(3)
-									.map((a) => a.displayName)
-									.join(", ")}
-							>
-								+{card.assignees.length - 3}
-							</span>
-						)}
-					</div>
-				)}
+				<div className="ml-auto">
+					<CardAssigneeChip
+						assignees={card.assignees}
+						onChange={onAssigneesChange}
+					/>
+				</div>
 			</div>
 		</>
 	);
@@ -248,6 +230,12 @@ function CardView({ card, onOpen, onSaveCard }: Props) {
 					onSaveCard
 						? (dueDate) =>
 								onSaveCard(card.id, { dueDate, version: card.version })
+						: undefined
+				}
+				onAssigneesChange={
+					onSaveCard
+						? (assigneeIds) =>
+								onSaveCard(card.id, { assigneeIds, version: card.version })
 						: undefined
 				}
 			/>

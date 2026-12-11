@@ -1,11 +1,12 @@
 import { format, isValid, parseISO } from "date-fns";
 import { Calendar } from "lucide-react";
-import { type SyntheticEvent, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { formatDueDate } from "../../shared/boardViewUtils";
 import {
 	type AddCardDetailCloseReason,
 	AddCardDetailPopoverShell,
 } from "./AddCardDetailPopoverShell";
+import { CardInlineEditFrame } from "./CardInlineEditFrame";
 import { DueDateCalendar } from "./DueDateCalendar";
 
 interface Props {
@@ -37,8 +38,6 @@ function isRealDate(value: string): boolean {
 }
 
 const DATE_LENGTH = "YYYY-MM-DD".length;
-
-const stop = (event: SyntheticEvent) => event.stopPropagation();
 
 /**
  * Due-date chip on a board card. With `onChange` it opens a picker in place;
@@ -149,12 +148,7 @@ function InteractiveDueDateChip({
 			: `Due date: ${label}${overdue ? ", overdue" : ""}`;
 
 	return (
-		<span
-			className="inline-flex"
-			onPointerDown={stop}
-			onClick={stop}
-			onKeyDown={stop}
-		>
+		<CardInlineEditFrame>
 			<button
 				ref={chipRef}
 				type="button"
@@ -224,6 +218,6 @@ function InteractiveDueDateChip({
 					onPick={(iso) => void commit(iso)}
 				/>
 			</AddCardDetailPopoverShell>
-		</span>
+		</CardInlineEditFrame>
 	);
 }
