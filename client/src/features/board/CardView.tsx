@@ -90,6 +90,15 @@ export function CardBody({
 					{card.description}
 				</p>
 			)}
+			{checklist.total > 0 && (
+				<div className="mt-2 flex">
+					<CardChecklistChip
+						cardId={card.id}
+						checklist={checklist}
+						editable={checklistEditable}
+					/>
+				</div>
+			)}
 			<div className="mt-2 flex flex-wrap items-center gap-1.5">
 				<CardPriorityChip
 					priority={card.priority}
@@ -140,13 +149,6 @@ export function CardBody({
 					overdue={overdue}
 					onChange={onDueDateChange}
 				/>
-				{checklist.total > 0 && (
-					<CardChecklistChip
-						cardId={card.id}
-						checklist={checklist}
-						editable={checklistEditable}
-					/>
-				)}
 				{commentCount > 0 && (
 					<span
 						className="inline-flex items-center gap-1 text-sm text-neutral-600"

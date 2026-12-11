@@ -30,7 +30,7 @@ function ChecklistBar({ done, total }: ChecklistSummary) {
 			<span
 				aria-hidden
 				data-testid="checklist-bar"
-				className="flex h-1.5 w-14 overflow-hidden rounded-full bg-neutral-100"
+				className="flex h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-neutral-100"
 			>
 				<span
 					className="h-full rounded-full bg-ink"
@@ -40,7 +40,11 @@ function ChecklistBar({ done, total }: ChecklistSummary) {
 		);
 	}
 	return (
-		<span aria-hidden data-testid="checklist-bar" className="flex w-14 gap-0.5">
+		<span
+			aria-hidden
+			data-testid="checklist-bar"
+			className="flex min-w-0 flex-1 gap-1"
+		>
 			{Array.from({ length: total }, (_, i) => (
 				<span
 					key={i}
@@ -56,7 +60,7 @@ function ChecklistBar({ done, total }: ChecklistSummary) {
 
 function ChecklistFace(summary: ChecklistSummary) {
 	return (
-		<span className="inline-flex items-center gap-1.5 text-sm tabular-nums text-neutral-600">
+		<span className="flex w-full items-center gap-2 text-sm tabular-nums text-neutral-600">
 			<ListChecks size={11} aria-hidden />
 			<ChecklistBar {...summary} />
 			<span>
@@ -73,7 +77,11 @@ function ChecklistFace(summary: ChecklistSummary) {
 export function CardChecklistChip({ cardId, checklist, editable }: Props) {
 	if (!editable) {
 		return (
-			<span role="img" aria-label={summaryLabel(checklist)}>
+			<span
+				role="img"
+				aria-label={summaryLabel(checklist)}
+				className="flex w-full"
+			>
 				<ChecklistFace {...checklist} />
 			</span>
 		);
@@ -109,7 +117,7 @@ function InteractiveChecklistChip({
 	};
 
 	return (
-		<CardInlineEditFrame>
+		<CardInlineEditFrame className="flex w-full min-w-0">
 			<button
 				ref={chipRef}
 				type="button"
@@ -117,7 +125,7 @@ function InteractiveChecklistChip({
 				aria-haspopup="dialog"
 				aria-expanded={open}
 				onClick={() => setOpen(true)}
-				className="cursor-pointer rounded-full px-1 py-0.5 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+				className="flex w-full min-w-0 cursor-pointer rounded-full px-1 py-0.5 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 			>
 				<ChecklistFace {...shown} />
 			</button>
