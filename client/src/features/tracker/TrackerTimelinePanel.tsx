@@ -90,7 +90,7 @@ export function TrackerTimelinePanel({
 					</button>
 					<button
 						type="button"
-						className={`min-h-9 ${buttonGhostClass}`}
+						className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-ink px-3 text-sm font-semibold text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						onClick={() => setOffset(0)}
 					>
 						Today

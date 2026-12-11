@@ -55,6 +55,14 @@ afterEach(() => {
 });
 
 describe("TrackerTimelinePanel milestones (#237)", () => {
+	it("paints Today as an ink button", () => {
+		listTrackerMilestones.mockResolvedValue({ milestones: [] });
+		renderPanel();
+		const today = screen.getByRole("button", { name: "Today" });
+		expect(today.classList.contains("bg-ink")).toBe(true);
+		expect(today.classList.contains("text-white")).toBe(true);
+	});
+
 	it("loads the project's milestones onto the timeline", async () => {
 		listTrackerMilestones.mockResolvedValue({
 			milestones: [ms(1, "Beta", "2026-12-10")],
