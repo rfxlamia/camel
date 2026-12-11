@@ -343,6 +343,11 @@ describe("timeline milestones (AC5)", () => {
 		const diamond = within(list).getByTestId("gantt-milestone-diamond");
 		expect(diamond.classList.contains("rotate-45")).toBe(true);
 		expect(diamond.parentElement?.textContent).toContain("Beta");
+		// The name sits in its own element, apart from its hidden date and the
+		// remove button, so a whole-text match on "Beta" finds it.
+		expect(
+			within(list).getByText((_, el) => el?.textContent === "Beta"),
+		).toBeTruthy();
 		const line = within(list).getByTestId("gantt-milestone-line");
 		expect(line.classList.contains("border-dashed")).toBe(true);
 	});

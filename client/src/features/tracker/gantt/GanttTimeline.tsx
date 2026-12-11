@@ -169,7 +169,7 @@ export function GanttMarker({
 					data-testid="gantt-milestone-diamond"
 					className="size-2.5 shrink-0 rotate-45 rounded-[2px] bg-warning-500"
 				/>
-				{label}
+				<span>{label}</span>
 				<span className="sr-only">, {detail}</span>
 				{onRemove && (
 					<button
