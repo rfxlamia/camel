@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -248,6 +249,52 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 });
 
 describe("timeline bar content (AC3)", () => {
+	it.each([14, 28])("shows a date only when it fits at %i days", (days) => {
+		const resize: Array<() => void> = [];
+		vi.stubGlobal(
+			"ResizeObserver",
+			class {
+				constructor(private callback: ResizeObserverCallback) {}
+				observe(target: HTMLElement) {
+					if (target.dataset.testid === "gantt-bar-range") {
+						resize.push(() =>
+							this.callback([], this as unknown as ResizeObserver),
+						);
+					}
+				}
+				disconnect() {}
+			},
+		);
+		let available = 27.75;
+		const layout = vi
+			.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+			.mockImplementation(function (this: HTMLElement) {
+				const width =
+					this.dataset.testid === "gantt-bar-range" ? 28 : available;
+				return new DOMRect(0, 0, width, 12);
+			});
+		try {
+			renderTimeline([item({ id: 1, endDate: "2026-12-10" })], undefined, {
+				days,
+			});
+			const date = screen.getByTestId("gantt-bar-range");
+			expect(getComputedStyle(date).visibility).toBe("hidden");
+			expect(
+				screen.getByRole("img", { name: /Dec 10 to Dec 10, 0% done/ }),
+			).toBeTruthy();
+
+			available = 28;
+			act(() => {
+				for (const update of resize) update();
+			});
+			expect(getComputedStyle(date).visibility).toBe("visible");
+			expect(date.textContent).toBe("Dec 10");
+		} finally {
+			layout.mockRestore();
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it("shows the item's real dates, first assignee, percent and a done check", () => {
 		const { timeline } = renderTimeline([
 			item({
