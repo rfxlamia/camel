@@ -1,6 +1,13 @@
 // Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
 import type { ReactNode } from "react";
-import { addDays, dayDiff, weekdayLabel } from "../trackerTimelineModel";
+import { formatDueRange } from "../../../shared/boardViewUtils";
+import {
+	addDays,
+	dayDiff,
+	isWeekend,
+	weekdayLabel,
+	weekSpans,
+} from "../trackerTimelineModel";
 import { useGantt } from "./GanttContext";
 
 /** The right column: header, day columns and rows, with overlays on top. */
@@ -16,39 +23,64 @@ export function GanttTimeline({ children }: { children: ReactNode }) {
 	);
 }
 
-/** One header cell per day: weekday initial and day of month. */
+/** Week ranges above one cell per day (weekday initial and day of month). */
 export function GanttHeader({ today }: { today: string }) {
 	const { windowStart, days } = useGantt();
+	const columns = {
+		gridTemplateColumns: `repeat(${days}, var(--gantt-column-width))`,
+	};
 	return (
 		<div
 			aria-hidden
-			className="sticky top-0 z-20 grid border-neutral-200 border-b bg-white text-center text-neutral-500 text-xs"
-			style={{
-				height: "var(--gantt-header-height)",
-				gridTemplateColumns: `repeat(${days}, var(--gantt-column-width))`,
-			}}
+			className="sticky top-0 z-20 flex flex-col border-neutral-200 border-b bg-white text-center text-neutral-500 text-xs"
+			style={{ height: "var(--gantt-header-height)" }}
 		>
-			{Array.from({ length: days }, (_, i) => {
-				const day = addDays(windowStart, i);
-				return (
-					<span
-						key={day}
-						className={`flex flex-col items-center justify-end pb-2 ${
-							day === today ? "font-semibold text-error-700" : ""
-						}`}
-					>
-						<span>{weekdayLabel(day).slice(0, 1)}</span>
-						<span className="tabular-nums">{Number(day.slice(8))}</span>
-					</span>
-				);
-			})}
+			<div className="grid h-6 border-neutral-100 border-b" style={columns}>
+				{weekSpans(windowStart, days).map((week) => {
+					const label = formatDueRange(week.start, week.end) ?? "";
+					return (
+						<span
+							key={week.start}
+							data-testid="gantt-week"
+							title={label}
+							className="truncate whitespace-nowrap border-neutral-100 border-l px-2 pt-1 text-left font-medium text-neutral-700"
+							style={{ gridColumn: `${week.startCol + 1} / span ${week.span}` }}
+						>
+							{label}
+						</span>
+					);
+				})}
+			</div>
+			<div className="grid flex-1" style={columns}>
+				{Array.from({ length: days }, (_, i) => {
+					const day = addDays(windowStart, i);
+					const weekend = isWeekend(day);
+					return (
+						<span
+							key={day}
+							data-testid="gantt-day"
+							data-weekend={weekend || undefined}
+							className={`flex flex-col items-center justify-end pb-1.5 ${
+								day === today
+									? "font-semibold text-error-700"
+									: weekend
+										? "bg-neutral-50"
+										: ""
+							}`}
+						>
+							<span>{weekdayLabel(day).slice(0, 1)}</span>
+							<span className="tabular-nums">{Number(day.slice(8))}</span>
+						</span>
+					);
+				})}
+			</div>
 		</div>
 	);
 }
 
-/** Vertical day lines behind the rows. */
+/** Vertical day lines behind the rows; weekend columns are shaded. */
 export function GanttColumns() {
-	const { days } = useGantt();
+	const { windowStart, days } = useGantt();
 	return (
 		<div
 			aria-hidden
@@ -58,9 +90,17 @@ export function GanttColumns() {
 				gridTemplateColumns: `repeat(${days}, var(--gantt-column-width))`,
 			}}
 		>
-			{Array.from({ length: days }, (_, i) => (
-				<span key={i} />
-			))}
+			{Array.from({ length: days }, (_, i) => {
+				const weekend = isWeekend(addDays(windowStart, i));
+				return (
+					<span
+						key={i}
+						data-testid="gantt-column"
+						data-weekend={weekend || undefined}
+						className={weekend ? "bg-neutral-50" : undefined}
+					/>
+				);
+			})}
 		</div>
 	);
 }
@@ -82,7 +122,14 @@ export function GanttToday({ today }: { today: string }) {
 			data-testid="timeline-today"
 			className="pointer-events-none absolute top-0 bottom-0 z-20 w-px bg-error-500"
 			style={{ left: `calc(var(--gantt-column-width) * ${col + 0.5})` }}
-		/>
+		>
+			<span
+				className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-error-500 px-2 py-0.5 font-medium text-white text-xs"
+				style={{ top: "calc(var(--gantt-header-height) + 2px)" }}
+			>
+				Today
+			</span>
+		</div>
 	);
 }
 
@@ -95,7 +142,7 @@ export interface GanttMarkerProps {
 	removeLabel?: string;
 }
 
-/** A dated marker: a label at the top of a line through all rows. */
+/** A dated marker: a label under the header, then a line through all rows. */
 export function GanttMarker({
 	date,
 	label,
@@ -108,11 +155,15 @@ export function GanttMarker({
 	if (col === null) return null;
 	return (
 		<li
-			className="pointer-events-none absolute top-0 bottom-0 z-20 flex w-0 flex-col items-center"
-			style={{ left: `calc(var(--gantt-column-width) * ${col + 0.5})` }}
+			className="pointer-events-none absolute bottom-0 z-20 flex w-0 flex-col items-center"
+			style={{
+				left: `calc(var(--gantt-column-width) * ${col + 0.5})`,
+				// Below the header and the Today label, in the band above the rows.
+				top: "calc(var(--gantt-header-height) + 24px)",
+			}}
 			title={`${label}, ${detail}`}
 		>
-			<span className="pointer-events-auto flex items-center gap-1 whitespace-nowrap rounded-b-md bg-warning-100 px-2 py-0.5 text-neutral-800 text-xs">
+			<span className="pointer-events-auto flex items-center gap-1 whitespace-nowrap rounded-md bg-warning-100 px-2 py-0.5 text-neutral-800 text-xs">
 				{label}
 				<span className="sr-only">, {detail}</span>
 				{onRemove && (

@@ -37,6 +37,33 @@ export function weekdayLabel(date: string): string {
 	return WEEKDAYS[new Date(toUtc(date)).getUTCDay()];
 }
 
+export function isWeekend(date: string): boolean {
+	const weekday = new Date(toUtc(date)).getUTCDay();
+	return weekday === 0 || weekday === 6;
+}
+
+export interface WeekSpan {
+	start: string;
+	end: string;
+	/** 0-based day column inside the window. */
+	startCol: number;
+	span: number;
+}
+
+/** Monday-start weeks across the window, cut at its edges. */
+export function weekSpans(windowStart: string, days: number): WeekSpan[] {
+	const weeks: WeekSpan[] = [];
+	let col = 0;
+	while (col < days) {
+		const start = addDays(windowStart, col);
+		const nextMonday = addDays(mondayOf(start), 7);
+		const span = Math.min(dayDiff(start, nextMonday), days - col);
+		weeks.push({ start, end: addDays(start, span - 1), startCol: col, span });
+		col += span;
+	}
+	return weeks;
+}
+
 export interface DateSpan {
 	start: string;
 	end: string;

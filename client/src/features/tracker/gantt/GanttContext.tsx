@@ -24,7 +24,7 @@ export interface GanttContextValue {
 
 const SIDEBAR_WIDTH = 280;
 const ROW_HEIGHT = 44;
-const HEADER_HEIGHT = 52;
+const HEADER_HEIGHT = 64;
 const MIN_COLUMN_WIDTH = 32;
 /** Used until the container is measured (and in tests, which have no layout). */
 const FALLBACK_COLUMN_WIDTH = 48;

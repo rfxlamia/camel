@@ -27,8 +27,8 @@
 | C1 | Server: board cards read/write startDate | — | AC1 | DONE | 256dd012 |
 | C2 | Client: start date field in card detail, bar spans start..due | AC1 | — | DONE | b54389fd |
 | C3 | Vendor Kibo Gantt (split ≤300 lines), timeline on it with phase groups | AC2 | — | DONE | 5022c280 |
-| C4 | Bar content: range, avatar, %, check | AC3 | — | DONE | (this commit) |
-| C5 | Week header, weekends, single Today line, zoom/nav | AC4 | — | TODO | — |
+| C4 | Bar content: range, avatar, %, check | AC3 | — | DONE | 425c689b |
+| C5 | Week header, weekends, single Today line, zoom/nav | AC4 | — | DONE | (this commit) |
 | C6 | Milestone diamonds + dashed lines | AC5 | — | TODO | — |
 | C7 | Click opens item; drag move/resize persists, 409 revert | AC6, AC8 | — | TODO | — |
 | C8 | Playwright e2e | AC7 | — | TODO | — |
@@ -69,5 +69,8 @@
 
 - 2026-12-11 C4 review APPROVED with 5 warnings. Applied: same-day range shows one date (new shared formatDueRange, also used by the phase header and project card instead of their own copies); the range test uses an item that starts before the window and asserts its real start. Accepted: a one-day bar clips its content from the right (avatar first, then range, percent, check). E2E stays in C8.
   Verify: tests red first (3 failing), green after; `npm run test` server 1653 passed, client 1897 passed; typecheck, lint clean; `make check` passed.
+
+- 2026-12-11 C5 review APPROVED with 2 warnings, both applied: the Today label and milestone labels sit under the header (Today first, milestones 24px lower) so they never cover the week row; a weekend day that is today keeps its red text, and weekends are shaded by background only (no neutral-400 text). INFO applied: separate gantt-day / gantt-column testids, week cells truncate with a title, the page test checks the week row after Next. Zoom and Previous/Today/Next were already working and tested; no change there. Header height 52 -> 64 for the week row.
+  Verify: tests red first (6 failing), green after; `npm run test` server 1653 passed, client 1902 passed; typecheck, lint clean; `make check` passed.
 
 ## Amendments

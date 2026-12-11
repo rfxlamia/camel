@@ -293,3 +293,35 @@ describe("timeline bar content (AC3)", () => {
 		expect(within(bar).queryByTestId("gantt-bar-done")).toBe(null);
 	});
 });
+
+describe("timeline header and grid (AC4)", () => {
+	it("labels each week above its days", () => {
+		renderTimeline([]);
+		expect(
+			screen.getAllByTestId("gantt-week").map((w) => w.textContent),
+		).toEqual(["Dec 7 – Dec 13", "Dec 14 – Dec 20"]);
+	});
+
+	it("marks weekend days in the header and shades their columns", () => {
+		renderTimeline([]);
+		const weekendDays = screen
+			.getAllByTestId("gantt-day")
+			.filter((d) => d.dataset.weekend !== undefined);
+		const weekendColumns = screen
+			.getAllByTestId("gantt-column")
+			.filter((c) => c.dataset.weekend !== undefined);
+		expect(weekendDays.map((d) => d.textContent)).toEqual([
+			"S12",
+			"S13",
+			"S19",
+			"S20",
+		]);
+		expect(weekendColumns).toHaveLength(4);
+		expect(screen.getAllByTestId("gantt-column")).toHaveLength(14);
+	});
+
+	it("labels the today line", () => {
+		renderTimeline([]);
+		expect(screen.getByTestId("timeline-today").textContent).toBe("Today");
+	});
+});

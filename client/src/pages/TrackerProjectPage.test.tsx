@@ -1283,6 +1283,9 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "Next" }));
 		expect(caption("Dec 21 to Jan 3")).toBeTruthy();
+		expect(screen.getAllByTestId("gantt-week")[0].textContent).toBe(
+			"Dec 21 – Dec 27",
+		);
 		expect(screen.queryAllByTestId("timeline-today")).toHaveLength(0);
 		fireEvent.click(screen.getByRole("button", { name: "Previous" }));
 		fireEvent.click(screen.getByRole("button", { name: "Previous" }));
