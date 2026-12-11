@@ -9,6 +9,7 @@ import {
 	buildDraftPatch,
 	type ItemPropertyPatch,
 	resolvePropertyPatch,
+	scheduleEnd,
 } from "./trackerDetailPatch";
 import type { TrackerDetailData } from "./useTrackerDetailData";
 
@@ -98,7 +99,7 @@ export function useTrackerDetailEditing({
 		(draft.title !== item.title ||
 			draft.description !== (item.description ?? "") ||
 			draft.startDate !== (item.startDate ?? "") ||
-			draft.endDate !== (item.endDate ?? ""));
+			draft.endDate !== (scheduleEnd(item) ?? ""));
 
 	// Plain per-render function on purpose: it snapshots the current draft.
 	const handleSave = () => {

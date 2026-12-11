@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import type { WorkspaceMember } from "../../types";
-import { trackerEventKey } from "./trackerDetailPatch";
+import { scheduleEnd, trackerEventKey } from "./trackerDetailPatch";
 import type {
 	TrackerEvent,
 	TrackerProject,
@@ -71,7 +71,9 @@ export function useTrackerDetailData({
 			prev && draft !== (prev.startDate ?? "") ? draft : (next.startDate ?? ""),
 		);
 		setEndDate((draft) =>
-			prev && draft !== (prev.endDate ?? "") ? draft : (next.endDate ?? ""),
+			prev && draft !== (scheduleEnd(prev) ?? "")
+				? draft
+				: (scheduleEnd(next) ?? ""),
 		);
 	}, []);
 
@@ -82,7 +84,7 @@ export function useTrackerDetailData({
 		setTitle(next.title);
 		setDescription(next.description ?? "");
 		setStartDate(next.startDate ?? "");
-		setEndDate(next.endDate ?? "");
+		setEndDate(scheduleEnd(next) ?? "");
 	};
 
 	/** Load generation when a write starts; see `supersedeLoadsSince`. */
@@ -107,7 +109,7 @@ export function useTrackerDetailData({
 			d === sent.description ? (next.description ?? "") : d,
 		);
 		setStartDate((d) => (d === sent.startDate ? (next.startDate ?? "") : d));
-		setEndDate((d) => (d === sent.endDate ? (next.endDate ?? "") : d));
+		setEndDate((d) => (d === sent.endDate ? (scheduleEnd(next) ?? "") : d));
 	};
 
 	const loadItem = useCallback(async () => {

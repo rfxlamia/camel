@@ -20,6 +20,7 @@ const {
 	mockUseBoard,
 	mockUseWorkspace,
 	mockShowToast,
+	mockUpdateCard,
 } = vi.hoisted(() => ({
 	mockGetTrackerItem: vi.fn(),
 	mockUpdateTrackerItem: vi.fn(),
@@ -31,6 +32,7 @@ const {
 	mockUseBoard: vi.fn(),
 	mockUseWorkspace: vi.fn(),
 	mockShowToast: vi.fn(),
+	mockUpdateCard: vi.fn(),
 }));
 
 vi.mock("../api", () => ({
@@ -39,6 +41,7 @@ vi.mock("../api", () => ({
 		getTrackerItem: (...a: unknown[]) => mockGetTrackerItem(...a),
 		updateWorkItem: (...a: unknown[]) => mockUpdateTrackerItem(...a),
 		updateTrackerItem: (...a: unknown[]) => mockUpdateTrackerItem(...a),
+		updateCard: (...a: unknown[]) => mockUpdateCard(...a),
 		getWorkItemChangelog: (...a: unknown[]) => mockGetTrackerChangelog(...a),
 		getTrackerChangelog: (...a: unknown[]) => mockGetTrackerChangelog(...a),
 		listTrackerVocabularies: (...a: unknown[]) => mockListVocabularies(...a),
@@ -726,5 +729,122 @@ describe("TrackerDetailPage write races (PR #242 review)", () => {
 		await act(async () => resolveStale(item));
 		expect(screen.getByRole("button", { name: /in progress/i })).toBeTruthy();
 		expect(screen.queryByRole("button", { name: /backlog/i })).toBeNull();
+	});
+});
+
+describe("TrackerDetailPage board card schedule (#266)", () => {
+	const card = {
+		...item,
+		key: "CA-42",
+		source: "board" as const,
+		columnId: 3,
+		columnName: "Todo",
+		startDate: null,
+		endDate: null,
+		dueDate: "2026-12-11",
+	};
+
+	beforeEach(() => {
+		mockGetTrackerItem.mockResolvedValue(card);
+	});
+
+	async function renderCard() {
+		render(<TrackerDetailPage />);
+		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
+	}
+
+	it("shows start date and due date fields, with the due date filled in", async () => {
+		await renderCard();
+		expect(
+			(screen.getByLabelText(/start date/i) as HTMLInputElement).value,
+		).toBe("");
+		expect((screen.getByLabelText(/due date/i) as HTMLInputElement).value).toBe(
+			"2026-12-11",
+		);
+	});
+
+	it("saves a start date through the card PATCH and settles the draft", async () => {
+		mockUpdateCard.mockResolvedValue({
+			...card,
+			startDate: "2026-12-07",
+			version: 2,
+		});
+		await renderCard();
+		fireEvent.change(screen.getByLabelText(/start date/i), {
+			target: { value: "2026-12-07" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		await waitFor(() =>
+			expect(mockUpdateCard).toHaveBeenCalledWith(7, 42, {
+				title: "Workspace Rename",
+				description: "details",
+				startDate: "2026-12-07",
+				version: 1,
+			}),
+		);
+		await waitFor(() =>
+			expect(screen.queryByText(/unsaved changes/i)).toBeNull(),
+		);
+		expect((screen.getByLabelText(/due date/i) as HTMLInputElement).value).toBe(
+			"2026-12-11",
+		);
+		expect(mockUpdateTrackerItem).not.toHaveBeenCalled();
+	});
+
+	it("sends only dueDate when just the due date changes", async () => {
+		mockUpdateCard.mockResolvedValue({
+			...card,
+			dueDate: "2026-12-14",
+			version: 2,
+		});
+		await renderCard();
+		fireEvent.change(screen.getByLabelText(/due date/i), {
+			target: { value: "2026-12-14" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		await waitFor(() =>
+			expect(mockUpdateCard).toHaveBeenCalledWith(7, 42, {
+				title: "Workspace Rename",
+				description: "details",
+				dueDate: "2026-12-14",
+				version: 1,
+			}),
+		);
+	});
+
+	it("clears a start date with null", async () => {
+		mockGetTrackerItem.mockResolvedValue({ ...card, startDate: "2026-12-07" });
+		mockUpdateCard.mockResolvedValue({ ...card, version: 2 });
+		await renderCard();
+		fireEvent.change(screen.getByLabelText(/start date/i), {
+			target: { value: "" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		await waitFor(() =>
+			expect(mockUpdateCard).toHaveBeenCalledWith(7, 42, {
+				title: "Workspace Rename",
+				description: "details",
+				startDate: null,
+				version: 1,
+			}),
+		);
+	});
+
+	it("shows the server's 400 inline when the start is after the due date", async () => {
+		mockUpdateCard.mockRejectedValue(
+			new ApiError("start date must not be after due date", 400),
+		);
+		await renderCard();
+		fireEvent.change(screen.getByLabelText(/start date/i), {
+			target: { value: "2026-12-20" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		expect(
+			await screen.findByText(/start date must not be after due date/i),
+		).toBeTruthy();
+		expect(mockShowToast).not.toHaveBeenCalledWith(
+			"Couldn't save the tracker item. Check your connection and try again.",
+			"error",
+		);
 	});
 });

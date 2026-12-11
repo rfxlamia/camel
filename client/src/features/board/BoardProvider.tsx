@@ -236,8 +236,11 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 					await refresh();
 					return "conflict";
 				}
+				// A 400 carries the server's reason, e.g. a due date before the start.
 				showToast(
-					"Couldn't save the card. Check your connection and try again.",
+					err instanceof ApiError && err.status === 400
+						? err.message
+						: "Couldn't save the card. Check your connection and try again.",
 					"error",
 				);
 				return "error";

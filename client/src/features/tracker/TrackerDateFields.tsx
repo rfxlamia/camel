@@ -13,6 +13,8 @@ interface Props {
 	layout?: "chips" | "rail";
 	/** Moves focus into a newly opened date popover. */
 	autoFocusStart?: boolean;
+	/** Rail label for the end field; a board card ends on its due date. */
+	endLabel?: string;
 }
 
 export default function TrackerDateFields({
@@ -23,6 +25,7 @@ export default function TrackerDateFields({
 	idPrefix = "tracker",
 	layout = "chips",
 	autoFocusStart = false,
+	endLabel = "End date",
 }: Props) {
 	const startId = `${idPrefix}-start-date`;
 	const endId = `${idPrefix}-end-date`;
@@ -43,11 +46,11 @@ export default function TrackerDateFields({
 					/>
 				</label>
 				<label className="block">
-					<span className="text-neutral-500 text-xs">End date</span>
+					<span className="text-neutral-500 text-xs">{endLabel}</span>
 					<input
 						id={endId}
 						type="date"
-						aria-label="End date"
+						aria-label={endLabel}
 						className={`mt-1 w-full ${inputClass}`}
 						value={endDate}
 						onChange={(e) => onEndDateChange(e.target.value)}

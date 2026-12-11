@@ -25,7 +25,7 @@
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C1 | Server: board cards read/write startDate | — | AC1 | DONE | (this commit) |
-| C2 | Client: start date field in card detail, bar spans start..due | AC1 | — | TODO | — |
+| C2 | Client: start date field in card detail, bar spans start..due | AC1 | — | DONE | (this commit) |
 | C3 | Vendor Kibo Gantt (split ≤300 lines), timeline on it with phase groups | AC2 | — | TODO | — |
 | C4 | Bar content: range, avatar, %, check | AC3 | — | TODO | — |
 | C5 | Week header, weekends, single Today line, zoom/nav | AC4 | — | TODO | — |
@@ -56,5 +56,10 @@
   Two existing tests needed updates for the new field: tracker-item-parsers.test.ts export list (+parseOptionalDate), card-response.integration.test.ts expected cards (+startDate: null).
   One earlier full integration run had 2 failures in notifications/sse and agent/retry; those 4 files passed 3 of 3 reruns on this branch and on clean main, so they look flaky and are unrelated to C1.
   AC1 is still FAILING until C2 (client field + bar).
+
+- 2026-12-11 V chose "Lanjut sampai habis" (01:59Z): batch C2 to C8 without checkpoints, report before any push.
+- 2026-12-11 C2 review APPROVED with 3 warnings, all applied: add updateCard to the detail page test mock; assert the draft settles after a save and a due-only edit sends dueDate; board saveCard now toasts the server's 400 reason (new BoardContext.saveCard.test.tsx). INFO applied: timeline model case for board start..due.
+  "Its detail" for AC1 is the work-item detail page (TrackerDetailRail), which AC6 opens; the board side panel still has no start date field. Overdue stays tracker-only (isTaskOverdue reads endDate).
+  Verify: tests red first (10 failing), green after; `npm run test` server 1653 passed, client 1893 passed; typecheck, lint clean; `make check` exit 0.
 
 ## Amendments

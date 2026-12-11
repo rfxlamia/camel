@@ -93,6 +93,16 @@ describe("itemDates", () => {
 		).toEqual({ start: "2026-12-11", end: "2026-12-11" });
 		expect(
 			itemDates(
+				item({
+					id: 1,
+					source: "board",
+					startDate: "2026-12-01",
+					dueDate: "2026-12-11",
+				}),
+			),
+		).toEqual({ start: "2026-12-01", end: "2026-12-11" });
+		expect(
+			itemDates(
 				item({ id: 1, startDate: "2026-12-12", endDate: "2026-12-09" }),
 			),
 		).toEqual({ start: "2026-12-09", end: "2026-12-12" });

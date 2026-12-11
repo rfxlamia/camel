@@ -59,7 +59,15 @@ export function resolvePropertyPatch(
 	return result;
 }
 
-/** Builds the save PATCH; dates are sent only when they differ from `latest`. */
+/** The schedule's last day: a board card ends on its due date (#266). */
+export function scheduleEnd(item: WorkItem): string | null {
+	return (item.source === "board" ? item.dueDate : item.endDate) ?? null;
+}
+
+/**
+ * Builds the save PATCH; dates are sent only when they differ from `latest`.
+ * The draft's end field is a board card's due date.
+ */
 export function buildDraftPatch(
 	draft: DetailDraft,
 	latest: WorkItem,
@@ -69,6 +77,7 @@ export function buildDraftPatch(
 	version: number;
 	startDate?: string | null;
 	endDate?: string | null;
+	dueDate?: string | null;
 } {
 	const patch: ReturnType<typeof buildDraftPatch> = {
 		title: draft.title,
@@ -78,8 +87,10 @@ export function buildDraftPatch(
 	if (draft.startDate !== (latest.startDate ?? "")) {
 		patch.startDate = draft.startDate || null;
 	}
-	if (draft.endDate !== (latest.endDate ?? "")) {
-		patch.endDate = draft.endDate || null;
+	if (draft.endDate !== (scheduleEnd(latest) ?? "")) {
+		const end = draft.endDate || null;
+		if (latest.source === "board") patch.dueDate = end;
+		else patch.endDate = end;
 	}
 	return patch;
 }

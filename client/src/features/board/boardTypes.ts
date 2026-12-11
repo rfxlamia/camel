@@ -31,6 +31,8 @@ export interface Card {
 	doneAt: string | null;
 	// Calendar date "YYYY-MM-DD" (no time-of-day) or null when unset.
 	dueDate: string | null;
+	// Calendar date "YYYY-MM-DD"; the card's timeline bar runs from here to dueDate.
+	startDate?: string | null;
 	status?: TrackerVocabulary | null;
 	priority?: TrackerVocabulary | null;
 	labels?: TrackerVocabulary[];

@@ -67,32 +67,25 @@ export default function TrackerDetailRail({
 		<div className="order-first shrink-0 border-neutral-200 lg:order-none lg:w-[264px] lg:shrink-0 lg:border-l [&>aside]:lg:border-l-0 [&>aside]:lg:w-full">
 			<div className="border-neutral-200 border-b px-4 py-4 md:px-6 lg:border-b-0 lg:px-5 lg:pt-6 lg:pb-4">
 				<h2 className="font-medium text-[11px] text-neutral-500 uppercase tracking-[0.08em]">
-					{item.source === "board" ? "Due date" : "Schedule"}
+					Schedule
 				</h2>
 				<div className="mt-3">
-					{item.source === "board" ? (
-						<p className="text-neutral-700 text-sm">
-							{item.dueDate ?? "No due date"}
+					<TrackerDateFields
+						idPrefix="tracker-detail"
+						layout="rail"
+						startDate={startDate}
+						endDate={endDate}
+						endLabel={item.source === "board" ? "Due date" : undefined}
+						onStartDateChange={onStartDateChange}
+						onEndDateChange={onEndDateChange}
+					/>
+					{item.source !== "board" && isTaskOverdue(item) && (
+						<p
+							aria-label="Overdue"
+							className="mt-2 font-medium text-error-900 text-xs"
+						>
+							Overdue
 						</p>
-					) : (
-						<>
-							<TrackerDateFields
-								idPrefix="tracker-detail"
-								layout="rail"
-								startDate={startDate}
-								endDate={endDate}
-								onStartDateChange={onStartDateChange}
-								onEndDateChange={onEndDateChange}
-							/>
-							{isTaskOverdue(item) && (
-								<p
-									aria-label="Overdue"
-									className="mt-2 font-medium text-error-900 text-xs"
-								>
-									Overdue
-								</p>
-							)}
-						</>
 					)}
 				</div>
 				{projects.length > 0 && (
