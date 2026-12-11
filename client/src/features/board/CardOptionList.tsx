@@ -111,7 +111,7 @@ export function CardOptionList({
 	};
 
 	return (
-		<div className="-mx-1 overflow-hidden rounded-md border border-neutral-200">
+		<div className="-mx-3">
 			<TrackerPropertyPickerPanel
 				query={query}
 				onQueryChange={(next) => {

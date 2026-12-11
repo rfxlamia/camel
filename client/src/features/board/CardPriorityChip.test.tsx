@@ -165,8 +165,9 @@ describe("CardPriorityChip", () => {
 		["Escape", () => fireEvent.keyDown(document, { key: "Escape" })],
 		["an outside press", () => fireEvent.mouseDown(document.body)],
 		[
-			"Done",
-			() => fireEvent.click(screen.getByRole("button", { name: "Done" })),
+			"the X button",
+			() =>
+				fireEvent.click(screen.getByRole("button", { name: "Close priority" })),
 		],
 	])("closes without saving on %s", async (_how, close) => {
 		const { onChange } = renderChip(HIGH);

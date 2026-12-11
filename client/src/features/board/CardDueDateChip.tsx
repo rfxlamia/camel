@@ -169,6 +169,7 @@ function InteractiveDueDateChip({
 				title="Due date"
 				fallbackHeight={400}
 				ignoreAnchorPointer
+				showDone={false}
 				onClose={handleClose}
 			>
 				<div className="flex items-center gap-2">

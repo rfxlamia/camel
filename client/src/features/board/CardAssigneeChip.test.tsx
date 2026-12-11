@@ -137,7 +137,7 @@ describe("CardAssigneeChip", () => {
 		);
 	});
 
-	it("saves the edited set once on Done", async () => {
+	it("saves the edited set once when closed", async () => {
 		const { onChange } = renderChip([ANA]);
 		openChip("Assignees: Ana");
 		expect(option(/Ana/).getAttribute("aria-selected")).toBe("true");
@@ -145,11 +145,31 @@ describe("CardAssigneeChip", () => {
 		fireEvent.click(option(/Ana/));
 		expect(onChange).not.toHaveBeenCalled();
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Done" }));
+			fireEvent.click(screen.getByRole("button", { name: "Close assignees" }));
 		});
 		expect(onChange).toHaveBeenCalledTimes(1);
 		expect(onChange).toHaveBeenCalledWith([2]);
 		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("saves the set on Cmd+Enter", async () => {
+		const { onChange } = renderChip();
+		openChip("Assignees: none");
+		fireEvent.click(option(/Budi/));
+		await act(async () => {
+			fireEvent.keyDown(screen.getByRole("dialog", { name: "Assignees" }), {
+				key: "Enter",
+				metaKey: true,
+			});
+		});
+		expect(onChange).toHaveBeenCalledWith([2]);
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("has no Done button", () => {
+		renderChip();
+		openChip("Assignees: none");
+		expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
 	});
 
 	it("does not save an unchanged set", async () => {
@@ -158,7 +178,7 @@ describe("CardAssigneeChip", () => {
 		fireEvent.click(option(/Budi/));
 		fireEvent.click(option(/Budi/));
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Done" }));
+			fireEvent.click(screen.getByRole("button", { name: "Close assignees" }));
 		});
 		expect(onChange).not.toHaveBeenCalled();
 	});
@@ -195,7 +215,7 @@ describe("CardAssigneeChip", () => {
 		expect(option(/Budi/).getAttribute("aria-selected")).toBe("true");
 		expect(screen.getByRole("dialog", { name: "Assignees" })).toBeTruthy();
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Done" }));
+			fireEvent.click(screen.getByRole("button", { name: "Close assignees" }));
 		});
 		expect(onChange).toHaveBeenCalledWith([2]);
 	});
@@ -238,7 +258,7 @@ describe("CardAssigneeChip", () => {
 		render(<CardAssigneeChip assignees={[]} onChange={onChange} />);
 		const chip = openChip("Assignees: none");
 		fireEvent.click(option(/Budi/));
-		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: "Close assignees" }));
 		expect(chip.getAttribute("aria-disabled")).toBe("true");
 		fireEvent.click(chip);
 		expect(screen.queryByRole("dialog")).toBeNull();

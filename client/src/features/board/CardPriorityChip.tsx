@@ -112,6 +112,7 @@ function InteractivePriorityChip({
 				title="Priority"
 				fallbackHeight={300}
 				ignoreAnchorPointer
+				showDone={false}
 				onClose={handleClose}
 			>
 				<CardPriorityPicker

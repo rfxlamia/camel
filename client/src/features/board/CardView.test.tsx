@@ -385,7 +385,7 @@ describe("CardView inline due date", () => {
 			target: { value: "2026-12-20" },
 		});
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Done" }));
+			fireEvent.click(screen.getByRole("button", { name: "Close due date" }));
 		});
 		expect(onSaveCard).toHaveBeenCalledWith(41, {
 			dueDate: "2026-12-20",
@@ -411,7 +411,7 @@ describe("CardView inline due date", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Assignees: Ana" }));
 		fireEvent.click(screen.getByRole("option", { name: /Budi/ }));
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Done" }));
+			fireEvent.click(screen.getByRole("button", { name: "Close assignees" }));
 		});
 		expect(onSaveCard).toHaveBeenCalledWith(41, {
 			assigneeIds: [1, 2],

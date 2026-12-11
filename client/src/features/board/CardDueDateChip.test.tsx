@@ -92,7 +92,7 @@ describe("CardDueDateChip", () => {
 		expect(parent.onPointerDown).not.toHaveBeenCalled();
 	});
 
-	it("saves once on Done after several partial changes", async () => {
+	it("saves once when closed after several partial changes", async () => {
 		const { onChange } = renderChip();
 		fireEvent.click(screen.getByRole("button", { name: "Due date: not set" }));
 		for (const value of [
@@ -105,7 +105,7 @@ describe("CardDueDateChip", () => {
 		}
 		expect(onChange).not.toHaveBeenCalled();
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Done" }));
+			fireEvent.click(screen.getByRole("button", { name: "Close due date" }));
 		});
 		expect(onChange).toHaveBeenCalledTimes(1);
 		expect(onChange).toHaveBeenCalledWith("2026-12-20");
@@ -127,7 +127,7 @@ describe("CardDueDateChip", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Due date: not set" }));
 		fireEvent.change(dateInput(), { target: { value: "0202-12-20" } });
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Done" }));
+			fireEvent.click(screen.getByRole("button", { name: "Close due date" }));
 		});
 		expect(onChange).not.toHaveBeenCalled();
 	});
@@ -149,7 +149,7 @@ describe("CardDueDateChip", () => {
 		fireEvent.click(screen.getByRole("button", { name: /^Due date: Dec 20/ }));
 		expect(dateInput().value).toBe("2026-12-20");
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Done" }));
+			fireEvent.click(screen.getByRole("button", { name: "Close due date" }));
 		});
 		expect(onChange).not.toHaveBeenCalled();
 	});
@@ -190,7 +190,7 @@ describe("CardDueDateChip", () => {
 		const chip = screen.getByRole("button", { name: "Due date: not set" });
 		fireEvent.click(chip);
 		fireEvent.change(dateInput(), { target: { value: "2026-12-20" } });
-		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		fireEvent.click(screen.getByRole("button", { name: "Close due date" }));
 		expect(chip.getAttribute("aria-disabled")).toBe("true");
 		fireEvent.click(chip);
 		expect(screen.queryByRole("dialog")).toBeNull();
@@ -277,7 +277,7 @@ describe("CardDueDateChip", () => {
 		});
 	});
 
-	it("explains an implausible date and stays open on Done", async () => {
+	it("explains an implausible date and stays open when closed", async () => {
 		const { onChange } = renderChip();
 		fireEvent.click(screen.getByRole("button", { name: "Due date: not set" }));
 		fireEvent.change(dateInput(), { target: { value: "0202-12-20" } });
@@ -285,7 +285,7 @@ describe("CardDueDateChip", () => {
 		expect(message.textContent).toBe("Enter a valid date (YYYY-MM-DD)");
 		expect(dateInput().getAttribute("aria-describedby")).toBe(message.id);
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "Done" }));
+			fireEvent.click(screen.getByRole("button", { name: "Close due date" }));
 		});
 		expect(screen.getByRole("dialog", { name: "Due date" })).toBeTruthy();
 		expect(onChange).not.toHaveBeenCalled();
@@ -352,7 +352,7 @@ describe("CardDueDateChip", () => {
 				"Enter a valid date (YYYY-MM-DD)",
 			);
 			await act(async () => {
-				fireEvent.click(screen.getByRole("button", { name: "Done" }));
+				fireEvent.click(screen.getByRole("button", { name: "Close due date" }));
 			});
 			expect(onChange).not.toHaveBeenCalled();
 			expect(screen.getByRole("dialog", { name: "Due date" })).toBeTruthy();
@@ -368,14 +368,14 @@ describe("CardDueDateChip", () => {
 			expect(dateInput().hasAttribute("aria-invalid")).toBe(false);
 		});
 
-		it("explains a half-typed date after Done and resets on edit", async () => {
+		it("explains a half-typed date after a close attempt and resets on edit", async () => {
 			const { onChange } = renderChip();
 			fireEvent.click(
 				screen.getByRole("button", { name: "Due date: not set" }),
 			);
 			fireEvent.change(dateInput(), { target: { value: "2026-1" } });
 			await act(async () => {
-				fireEvent.click(screen.getByRole("button", { name: "Done" }));
+				fireEvent.click(screen.getByRole("button", { name: "Close due date" }));
 			});
 			expect(onChange).not.toHaveBeenCalled();
 			expect(screen.getByRole("status").textContent).toBe(

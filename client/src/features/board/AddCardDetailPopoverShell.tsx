@@ -16,6 +16,8 @@ interface Props {
 	onClose: (reason: AddCardDetailCloseReason) => void;
 	/** When true, a press on the anchor does not dismiss as "outside". */
 	ignoreAnchorPointer?: boolean;
+	/** False for pickers that apply each choice at once; X still closes. */
+	showDone?: boolean;
 	children: ReactNode;
 }
 
@@ -30,6 +32,7 @@ export function AddCardDetailPopoverShell({
 	fallbackHeight,
 	onClose,
 	ignoreAnchorPointer = false,
+	showDone = true,
 	children,
 }: Props) {
 	const popoverRef = useRef<HTMLDivElement>(null);
@@ -74,15 +77,17 @@ export function AddCardDetailPopoverShell({
 				</button>
 			</div>
 			{children}
-			<div className="mt-2 flex justify-end">
-				<button
-					type="button"
-					onClick={() => onClose("done")}
-					className="bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow] hover:bg-neutral-900 hover:shadow-md motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-				>
-					Done
-				</button>
-			</div>
+			{showDone && (
+				<div className="mt-2 flex justify-end">
+					<button
+						type="button"
+						onClick={() => onClose("done")}
+						className="bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow] hover:bg-neutral-900 hover:shadow-md motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					>
+						Done
+					</button>
+				</div>
+			)}
 		</div>,
 		document.body,
 	);

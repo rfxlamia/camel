@@ -141,6 +141,7 @@ function InteractiveAssigneeChip({ assignees, onChange }: Required<Props>) {
 				title="Assignees"
 				fallbackHeight={380}
 				ignoreAnchorPointer
+				showDone={false}
 				onClose={handleClose}
 			>
 				<CardAssigneePicker
