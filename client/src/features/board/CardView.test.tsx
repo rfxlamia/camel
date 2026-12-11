@@ -518,6 +518,13 @@ describe("CardView inline due date", () => {
 		expect(onSaveCard).toHaveBeenCalledWith(41, { phaseId: 17, version: 3 });
 	});
 
+	it("keeps an icon-only checklist control on editable cards without items", () => {
+		renderCard({ checklist: { done: 0, total: 0 } });
+		expect(
+			screen.getByRole("button", { name: "Checklist: no items, add one" }),
+		).toBeTruthy();
+	});
+
 	it("still opens the card when the body is clicked", () => {
 		const { onOpen } = renderCard();
 		fireEvent.click(screen.getByText("Keep the title visible"));

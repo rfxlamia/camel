@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { useWorkspace } from "../../shared/WorkspaceContext";
-import type { ChecklistItem } from "../checklist";
+import { ChecklistAddForm, type ChecklistItem } from "../checklist";
 
 export interface ChecklistSummary {
 	done: number;
@@ -21,7 +21,7 @@ const messageClass = "px-1 py-2 text-neutral-600 text-sm";
 /**
  * Checkable items for a card's checklist popover. Mounted only while the
  * popover is open. Each toggle flips at once and is reverted if the save
- * fails. Adding and removing items stays in the detail panel.
+ * fails. New items can be added here; removing them stays in the detail panel.
  */
 export function CardChecklistItems({ cardId, summaryKey, onSummary }: Props) {
 	const { activeWorkspaceId: ws } = useWorkspace();
@@ -32,13 +32,16 @@ export function CardChecklistItems({ cardId, summaryKey, onSummary }: Props) {
 	const pendingRef = useRef(new Set<number>());
 	// Bumped by every toggle: a list fetched before it may be stale.
 	const toggleEpochRef = useRef(0);
-	const firstBoxRef = useRef<HTMLInputElement>(null);
+	// Adds in flight; they have no item id yet.
+	const addingRef = useRef(0);
+	const containerRef = useRef<HTMLDivElement>(null);
 	const onSummaryRef = useRef(onSummary);
 	onSummaryRef.current = onSummary;
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: summaryKey and reloadTick are refetch triggers.
 	useEffect(() => {
-		if (ws === null || pendingRef.current.size > 0) return;
+		if (ws === null || pendingRef.current.size > 0 || addingRef.current > 0)
+			return;
 		const epoch = toggleEpochRef.current;
 		let active = true;
 		api
@@ -59,7 +62,10 @@ export function CardChecklistItems({ cardId, summaryKey, onSummary }: Props) {
 	const loaded = items !== null;
 	useEffect(() => {
 		if (!loaded) return;
-		const frame = requestAnimationFrame(() => firstBoxRef.current?.focus());
+		// First checkbox, or the add field when the list is empty.
+		const frame = requestAnimationFrame(() =>
+			containerRef.current?.querySelector<HTMLInputElement>("input")?.focus(),
+		);
 		return () => cancelAnimationFrame(frame);
 	}, [loaded]);
 
@@ -97,6 +103,27 @@ export function CardChecklistItems({ cardId, summaryKey, onSummary }: Props) {
 		[ws, cardId],
 	);
 
+	const add = async (title: string) => {
+		if (ws === null) return false;
+		addingRef.current += 1;
+		toggleEpochRef.current += 1;
+		setError(null);
+		try {
+			const created = await api.addChecklistItem(ws, cardId, title);
+			setItems((prev) =>
+				!prev || prev.some((i) => i.id === created.id)
+					? prev
+					: [...prev, created],
+			);
+			return true;
+		} catch {
+			setError("Couldn't add the item. Try again.");
+			return false;
+		} finally {
+			addingRef.current -= 1;
+		}
+	};
+
 	if (loadFailed && !items) {
 		return (
 			<div className="flex items-center justify-between gap-2 px-1 py-1">
@@ -112,17 +139,15 @@ export function CardChecklistItems({ cardId, summaryKey, onSummary }: Props) {
 		);
 	}
 	if (!items) return <p className={messageClass}>Loading checklist…</p>;
-	if (items.length === 0)
-		return <p className={messageClass}>This checklist is empty.</p>;
 
 	return (
-		<div>
+		<div ref={containerRef}>
+			{items.length === 0 && <p className={messageClass}>No items yet.</p>}
 			<ul className="max-h-64 space-y-0.5 overflow-y-auto overscroll-contain">
-				{items.map((item, index) => (
+				{items.map((item) => (
 					<li key={item.id}>
 						<label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1.5 text-sm hover:bg-neutral-100 any-pointer-coarse:min-h-11">
 							<input
-								ref={index === 0 ? firstBoxRef : undefined}
 								type="checkbox"
 								checked={item.done}
 								onChange={() => void toggle(item)}
@@ -146,6 +171,7 @@ export function CardChecklistItems({ cardId, summaryKey, onSummary }: Props) {
 					{error}
 				</p>
 			)}
+			<ChecklistAddForm onAdd={add} />
 		</div>
 	);
 }

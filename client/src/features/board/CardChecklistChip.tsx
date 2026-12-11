@@ -21,7 +21,9 @@ interface Props {
 }
 
 const summaryLabel = ({ done, total }: ChecklistSummary) =>
-	`Checklist: ${done} of ${total} done`;
+	total === 0
+		? "Checklist: no items, add one"
+		: `Checklist: ${done} of ${total} done`;
 
 /** Decorative: the chip's label carries the counts. */
 function ChecklistBar({ done, total }: ChecklistSummary) {
@@ -71,8 +73,9 @@ function ChecklistFace(summary: ChecklistSummary) {
 }
 
 /**
- * Checklist progress on a board card: a segmented bar plus done/total.
- * When editable it opens a popover where items can be checked off.
+ * Checklist progress on a board card: a segmented bar plus done/total, or
+ * just the checklist icon when there are no items yet. When editable it
+ * opens a popover where items can be checked off and added.
  */
 export function CardChecklistChip({ cardId, checklist, editable }: Props) {
 	if (!editable) {
@@ -125,9 +128,15 @@ function InteractiveChecklistChip({
 				aria-haspopup="dialog"
 				aria-expanded={open}
 				onClick={() => setOpen(true)}
-				className="flex w-full min-w-0 cursor-pointer rounded-full px-1 py-0.5 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+				className={`flex min-w-0 cursor-pointer items-center rounded-full px-1 py-0.5 text-neutral-600 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 any-pointer-coarse:min-h-11 ${
+					shown.total === 0 ? "" : "w-full"
+				}`}
 			>
-				<ChecklistFace {...shown} />
+				{shown.total === 0 ? (
+					<ListChecks size={14} aria-hidden />
+				) : (
+					<ChecklistFace {...shown} />
+				)}
 			</button>
 			<AddCardDetailPopoverShell
 				open={open}

@@ -90,7 +90,9 @@ export function CardBody({
 					{card.description}
 				</p>
 			)}
-			{checklist.total > 0 && (
+			{/* Editable cards keep this row when empty, so the chip (and an open
+			    popover) survives the first item landing. */}
+			{(checklist.total > 0 || checklistEditable) && (
 				<div className="mt-2 flex">
 					<CardChecklistChip
 						cardId={card.id}

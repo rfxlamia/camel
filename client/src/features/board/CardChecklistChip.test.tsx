@@ -12,6 +12,7 @@ import { CardChecklistChip } from "./CardChecklistChip";
 const apiMocks = vi.hoisted(() => ({
 	listChecklistItems: vi.fn(),
 	updateChecklistItem: vi.fn(),
+	addChecklistItem: vi.fn(),
 }));
 
 vi.mock("../../api", async (importOriginal) => {
@@ -58,6 +59,7 @@ describe("CardChecklistChip", () => {
 	beforeEach(() => {
 		apiMocks.listChecklistItems.mockReset();
 		apiMocks.updateChecklistItem.mockReset();
+		apiMocks.addChecklistItem.mockReset();
 		apiMocks.listChecklistItems.mockResolvedValue({ items: ITEMS });
 	});
 	afterEach(() => cleanup());
@@ -188,5 +190,84 @@ describe("CardChecklistChip", () => {
 			fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 		});
 		expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+	});
+
+	describe("adding items", () => {
+		const addField = () => screen.getByRole("textbox", { name: "Add an item" });
+
+		it("shows only an icon on an empty card and focuses the add field", async () => {
+			apiMocks.listChecklistItems.mockResolvedValue({ items: [] });
+			renderChip({ done: 0, total: 0 });
+			const chip = screen.getByRole("button", {
+				name: "Checklist: no items, add one",
+			});
+			expect(chip.textContent).toBe("");
+			expect(screen.queryByTestId("checklist-bar")).toBeNull();
+			fireEvent.click(chip);
+			await flush();
+			expect(screen.getByText("No items yet.")).toBeTruthy();
+			await flush();
+			expect(document.activeElement).toBe(addField());
+		});
+
+		it("adds an item with Enter and keeps the popover open", async () => {
+			apiMocks.addChecklistItem.mockResolvedValue(item(3, "Ship", false));
+			renderChip();
+			fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
+			await flush();
+			fireEvent.change(addField(), { target: { value: "  Ship " } });
+			await act(async () => {
+				fireEvent.keyDown(addField(), { key: "Enter" });
+			});
+			expect(apiMocks.addChecklistItem).toHaveBeenCalledWith(7, 41, "Ship");
+			expect(screen.getByRole("checkbox", { name: "Ship" })).toBeTruthy();
+			expect((addField() as HTMLInputElement).value).toBe("");
+			expect(screen.getByRole("dialog", { name: "Checklist" })).toBeTruthy();
+			expect(
+				screen.getByRole("button", { name: "Checklist: 1 of 3 done" }),
+			).toBeTruthy();
+		});
+
+		it("keeps the text and explains when the add fails", async () => {
+			apiMocks.addChecklistItem.mockRejectedValue(new Error("boom"));
+			renderChip();
+			fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
+			await flush();
+			fireEvent.change(addField(), { target: { value: "Ship" } });
+			await act(async () => {
+				fireEvent.keyDown(addField(), { key: "Enter" });
+			});
+			expect((addField() as HTMLInputElement).value).toBe("Ship");
+			expect(screen.getByRole("alert").textContent).toBe(
+				"Couldn't add the item. Try again.",
+			);
+		});
+
+		it("keeps the popover open when the first item's refresh lands", async () => {
+			apiMocks.listChecklistItems.mockResolvedValue({ items: [] });
+			apiMocks.addChecklistItem.mockResolvedValue(item(3, "Ship", false));
+			const view = renderChip({ done: 0, total: 0 });
+			fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
+			await flush();
+			fireEvent.change(addField(), { target: { value: "Ship" } });
+			await act(async () => {
+				fireEvent.keyDown(addField(), { key: "Enter" });
+			});
+			apiMocks.listChecklistItems.mockResolvedValue({
+				items: [item(3, "Ship", false)],
+			});
+			view.rerender(
+				<div>
+					<CardChecklistChip
+						cardId={41}
+						checklist={{ done: 0, total: 1 }}
+						editable
+					/>
+				</div>,
+			);
+			await flush();
+			expect(screen.getByRole("dialog", { name: "Checklist" })).toBeTruthy();
+			expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+		});
 	});
 });
