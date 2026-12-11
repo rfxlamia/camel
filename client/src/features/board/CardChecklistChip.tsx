@@ -83,7 +83,7 @@ export function CardChecklistChip({ cardId, checklist, editable }: Props) {
 			<span
 				role="img"
 				aria-label={summaryLabel(checklist)}
-				className="flex w-full"
+				className="order-first flex w-full basis-full"
 			>
 				<ChecklistFace {...checklist} />
 			</span>
@@ -120,7 +120,13 @@ function InteractiveChecklistChip({
 	};
 
 	return (
-		<CardInlineEditFrame className="flex w-full min-w-0">
+		<CardInlineEditFrame
+			className={
+				shown.total === 0
+					? "order-last inline-flex"
+					: "order-first flex w-full min-w-0 basis-full"
+			}
+		>
 			<button
 				ref={chipRef}
 				type="button"

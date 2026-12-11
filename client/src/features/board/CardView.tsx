@@ -90,18 +90,17 @@ export function CardBody({
 					{card.description}
 				</p>
 			)}
-			{/* Editable cards keep this row when empty, so the chip (and an open
-			    popover) survives the first item landing. */}
-			{(checklist.total > 0 || checklistEditable) && (
-				<div className="mt-2 flex">
+			<div className="mt-2 flex flex-wrap items-center gap-1.5">
+				{/* One slot for both looks, so the chip (and an open popover)
+				    survives the first item landing: a full-width bar on its own
+				    line first, or just the icon after the other chips. */}
+				{(checklist.total > 0 || checklistEditable) && (
 					<CardChecklistChip
 						cardId={card.id}
 						checklist={checklist}
 						editable={checklistEditable}
 					/>
-				</div>
-			)}
-			<div className="mt-2 flex flex-wrap items-center gap-1.5">
+				)}
 				<CardPriorityChip
 					priority={card.priority}
 					onChange={onPriorityChange}

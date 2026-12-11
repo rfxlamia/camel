@@ -520,9 +520,14 @@ describe("CardView inline due date", () => {
 
 	it("keeps an icon-only checklist control on editable cards without items", () => {
 		renderCard({ checklist: { done: 0, total: 0 } });
-		expect(
-			screen.getByRole("button", { name: "Checklist: no items, add one" }),
-		).toBeTruthy();
+		const icon = screen.getByRole("button", {
+			name: "Checklist: no items, add one",
+		});
+		const priority = screen.getByRole("button", { name: "Priority: none" });
+		// Same flex row as the other chips, ordered after them.
+		const row = icon.parentElement?.parentElement;
+		expect(row?.contains(priority)).toBe(true);
+		expect(icon.parentElement?.className).toContain("order-last");
 	});
 
 	it("still opens the card when the body is clicked", () => {
