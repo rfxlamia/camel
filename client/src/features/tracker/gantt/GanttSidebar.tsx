@@ -1,13 +1,15 @@
 // Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
 import type { ReactNode } from "react";
-import { ganttPhaseClass } from "./GanttContext";
+import { ganttMilestoneLaneClass, ganttPhaseClass } from "./GanttContext";
 
 /** Sticky left column holding one group per phase. */
 export function GanttSidebar({
 	itemCount,
+	hasMilestones,
 	children,
 }: {
 	itemCount: number;
+	hasMilestones: boolean;
 	children: ReactNode;
 }) {
 	return (
@@ -24,6 +26,17 @@ export function GanttSidebar({
 					{itemCount} {itemCount === 1 ? "task" : "tasks"}
 				</span>
 			</div>
+			{hasMilestones && (
+				<div
+					className={`flex items-start gap-2 px-3 py-2 text-neutral-700 text-xs ${ganttMilestoneLaneClass}`}
+				>
+					<span
+						aria-hidden
+						className="mt-0.5 size-2.5 shrink-0 rotate-45 rounded-[2px] border border-warning-500 bg-warning-100"
+					/>
+					Milestones
+				</div>
+			)}
 			{children}
 		</div>
 	);

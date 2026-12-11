@@ -25,6 +25,7 @@ export interface GanttContextValue {
 const FALLBACK_SIDEBAR_WIDTH = 224;
 const ROW_HEIGHT = 40;
 const PHASE_HEIGHT = 32;
+const MILESTONE_ROW_HEIGHT = 32;
 const HEADER_HEIGHT = 56;
 const MIN_COLUMN_WIDTH = 32;
 /** Used until the container is measured (and in tests, which have no layout). */
@@ -45,6 +46,8 @@ export function useGantt(): GanttContextValue {
 
 export const ganttPhaseClass =
 	"h-(--gantt-phase-height) border-neutral-200 border-t bg-neutral-50";
+export const ganttMilestoneLaneClass =
+	"h-(--gantt-milestones-height) border-neutral-200 border-b";
 
 function sidebarWidthFor(containerWidth: number): number {
 	if (containerWidth <= 0) return FALLBACK_SIDEBAR_WIDTH;
@@ -67,6 +70,7 @@ export function columnWidthFor(
 export interface GanttProviderProps {
 	windowStart: string;
 	days: number;
+	milestoneRows?: number;
 	children: ReactNode;
 	className?: string;
 }
@@ -78,6 +82,7 @@ export interface GanttProviderProps {
 export function GanttProvider({
 	windowStart,
 	days,
+	milestoneRows = 0,
 	children,
 	className = "",
 }: GanttProviderProps) {
@@ -111,6 +116,8 @@ export function GanttProvider({
 		"--gantt-header-height": `${HEADER_HEIGHT}px`,
 		"--gantt-row-height": `${ROW_HEIGHT}px`,
 		"--gantt-phase-height": `${PHASE_HEIGHT}px`,
+		"--gantt-milestone-row-height": `${MILESTONE_ROW_HEIGHT}px`,
+		"--gantt-milestones-height": `${MILESTONE_ROW_HEIGHT * milestoneRows}px`,
 		"--gantt-sidebar-width": `${value.sidebarWidth}px`,
 		gridTemplateColumns: "var(--gantt-sidebar-width) 1fr",
 	} as CSSProperties;

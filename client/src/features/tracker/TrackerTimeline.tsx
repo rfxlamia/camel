@@ -16,12 +16,14 @@ import {
 	GanttSidebarItem,
 	GanttTimeline,
 	GanttToday,
+	ganttMilestoneLaneClass,
 } from "./gantt";
 import { TrackerGanttBarContent } from "./TrackerGanttBarContent";
 import { TrackerProgressChip } from "./TrackerProgressBar";
 import type { DragMode } from "./timelineReschedule";
 import {
 	buildTimeline,
+	layoutMilestoneLabels,
 	placeMilestones,
 	type TimelineRow,
 } from "./trackerTimelineModel";
@@ -112,7 +114,10 @@ export function TrackerTimeline({
 }: TrackerTimelineProps) {
 	const idBase = useId();
 	const timeline = buildTimeline(project, itemsByPhase, windowStart, days);
-	const placed = placeMilestones(milestones, windowStart, days);
+	const { markers, rowCount } = layoutMilestoneLabels(
+		placeMilestones(milestones, windowStart, days),
+		days,
+	);
 	const groups = timeline.groups.map((g) => ({
 		...g,
 		labelId: `${idBase}-phase-${g.key}`,
@@ -141,8 +146,13 @@ export function TrackerTimeline({
 
 	return (
 		<div className="px-4 pb-8 md:px-6">
-			<GanttProvider windowStart={windowStart} days={days}>
+			<GanttProvider
+				windowStart={windowStart}
+				days={days}
+				milestoneRows={rowCount}
+			>
 				<GanttSidebar
+					hasMilestones={rowCount > 0}
 					itemCount={groups.reduce(
 						(count, group) => count + group.all.length,
 						0,
@@ -184,6 +194,32 @@ export function TrackerTimeline({
 				<GanttTimeline>
 					<GanttHeader today={today} />
 					<GanttColumns />
+					{rowCount > 0 && (
+						<>
+							<div aria-hidden className={ganttMilestoneLaneClass} />
+							<ul
+								aria-label="Milestones"
+								className="pointer-events-none absolute inset-0"
+							>
+								{markers.map(({ milestone, col, row, labelBefore }) => (
+									<GanttMarker
+										key={milestone.id}
+										col={col}
+										row={row}
+										labelBefore={labelBefore}
+										label={milestone.name}
+										detail={formatDueDate(milestone.date)}
+										removeLabel={`Remove milestone ${milestone.name}`}
+										onRemove={
+											onRemoveMilestone
+												? () => onRemoveMilestone(milestone)
+												: undefined
+										}
+									/>
+								))}
+							</ul>
+						</>
+					)}
 					{onReschedule ? (
 						<GanttDragArea
 							onMove={(key, mode, days) => {
@@ -195,27 +231,6 @@ export function TrackerTimeline({
 						</GanttDragArea>
 					) : (
 						rows
-					)}
-					{placed.length > 0 && (
-						<ul
-							aria-label="Milestones"
-							className="pointer-events-none absolute inset-0"
-						>
-							{placed.map(({ milestone }) => (
-								<GanttMarker
-									key={milestone.id}
-									date={milestone.date}
-									label={milestone.name}
-									detail={formatDueDate(milestone.date)}
-									removeLabel={`Remove milestone ${milestone.name}`}
-									onRemove={
-										onRemoveMilestone
-											? () => onRemoveMilestone(milestone)
-											: undefined
-									}
-								/>
-							))}
-						</ul>
 					)}
 					<GanttToday today={today} />
 				</GanttTimeline>

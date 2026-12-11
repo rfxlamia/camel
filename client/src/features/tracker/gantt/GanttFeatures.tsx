@@ -92,7 +92,7 @@ export function GanttFeatureItem({
 				role="img"
 				aria-label={label}
 				title={label}
-				className={`absolute overflow-hidden ${shape} ${className}`}
+				className={`absolute z-10 overflow-hidden ${shape} ${className}`}
 				style={box}
 			>
 				{children}
@@ -100,7 +100,7 @@ export function GanttFeatureItem({
 		);
 	}
 	return (
-		<div className="group/bar absolute" style={box}>
+		<div className="group/bar absolute z-10" style={box}>
 			<BarBody
 				id={id}
 				label={label}

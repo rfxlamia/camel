@@ -387,9 +387,14 @@ describe("timeline header and grid (AC4)", () => {
 		expect(screen.getAllByTestId("gantt-column")).toHaveLength(14);
 	});
 
-	it("labels the today line", () => {
+	it("labels the current date in the header where the today line starts", () => {
 		renderTimeline([]);
-		expect(screen.getByTestId("timeline-today").textContent).toBe("Today");
+		const today = screen.getAllByTestId("gantt-day")[2];
+		expect(within(today).getByText("Today")).toBeTruthy();
+		expect(within(today).getByText("9")).toBeTruthy();
+		expect(screen.getByTestId("timeline-today").style.top).toBe(
+			"var(--gantt-header-height)",
+		);
 	});
 });
 
@@ -417,6 +422,24 @@ describe("timeline milestones (AC5)", () => {
 		).toBeTruthy();
 		const line = within(list).getByTestId("gantt-milestone-line");
 		expect(line.classList.contains("border-dashed")).toBe(true);
+	});
+
+	it("stacks overlapping milestone labels in their own lane", () => {
+		renderTimeline([item({ id: 1, startDate: "2026-12-08" })], "2026-12-18", {
+			milestones: ["2026-12-17", "2026-12-18", "2026-12-18", "2026-12-20"].map(
+				(date, id) => ({
+					id,
+					projectId: 1,
+					name: `Milestone ${id}`,
+					date,
+					createdAt: "",
+				}),
+			),
+		});
+		expect(screen.getByText("Milestones")).toBeTruthy();
+		const list = screen.getByRole("list", { name: "Milestones" });
+		const markers = within(list).getAllByRole("listitem");
+		expect(new Set(markers.map((marker) => marker.style.top)).size).toBe(4);
 	});
 });
 
