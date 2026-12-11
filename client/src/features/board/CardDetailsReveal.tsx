@@ -10,7 +10,7 @@ import {
 import { CardInlineEditFrame } from "./CardInlineEditFrame";
 
 /** How long the pointer must rest on a card before the row slides out. */
-export const CARD_DETAILS_HOVER_MS = 1500;
+export const CARD_DETAILS_HOVER_MS = 1000;
 /** Grace before collapsing, so brushing the card edge doesn't flicker. */
 export const CARD_DETAILS_LEAVE_MS = 150;
 
@@ -26,6 +26,7 @@ export function useCardDetailsHover() {
 	const [revealed, setRevealed] = useState(false);
 	const [instant, setInstant] = useState(false);
 	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const cardRef = useRef<HTMLElement | null>(null);
 
 	const clearTimer = useCallback(() => {
 		if (timerRef.current !== null) clearTimeout(timerRef.current);
@@ -43,11 +44,12 @@ export function useCardDetailsHover() {
 
 	const onPointerEnter = (event: PointerEvent) => {
 		if (event.pointerType === "touch" || dragging) return;
+		cardRef.current = event.currentTarget as HTMLElement;
 		clearTimer();
 		setInstant(false);
 		timerRef.current = setTimeout(() => {
 			timerRef.current = null;
-			setRevealed(true);
+			if (isCardIdle(cardRef.current)) setRevealed(true);
 		}, CARD_DETAILS_HOVER_MS);
 	};
 
@@ -66,7 +68,40 @@ export function useCardDetailsHover() {
 		setRevealed(false);
 	};
 
-	return { revealed, instant, onPointerEnter, onPointerLeave, collapseNow };
+	/**
+	 * Any press or key inside the card (a chip, the body, a keyboard drag)
+	 * hides the row at once; the row's own button is left alone so its click
+	 * still lands. Use in the capture phase: chip frames stop bubbling.
+	 */
+	const collapseOnAction = (event: { target: EventTarget | null }) => {
+		const target = event.target as Element | null;
+		if (target?.closest?.("[data-card-details-reveal]")) return;
+		collapseNow();
+	};
+
+	return {
+		revealed,
+		instant,
+		onPointerEnter,
+		onPointerLeave,
+		collapseNow,
+		collapseOnAction,
+	};
+}
+
+/**
+ * True when nothing on the card is in use: no chip popover is open and no
+ * text field in the card (like the checklist add field) has focus.
+ */
+function isCardIdle(card: HTMLElement | null): boolean {
+	if (!card) return true;
+	if (card.querySelector('[aria-expanded="true"]')) return false;
+	const focused = document.activeElement;
+	return !(
+		focused &&
+		card.contains(focused) &&
+		focused.matches("input, textarea, select, [contenteditable]")
+	);
 }
 
 /**
@@ -88,8 +123,9 @@ export function CardDetailsReveal({
 	return (
 		<div
 			data-testid="card-details-reveal"
+			data-card-details-reveal=""
 			data-revealed={revealed || undefined}
-			className={`grid has-[:focus-visible]:grid-rows-[1fr] [@media(hover:none)]:grid-rows-[1fr] ${
+			className={`-mr-3 -ml-3.5 grid has-[:focus-visible]:grid-rows-[1fr] [@media(hover:none)]:grid-rows-[1fr] ${
 				revealed ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
 			} ${
 				instant
@@ -98,12 +134,12 @@ export function CardDetailsReveal({
 			}`}
 		>
 			<div className="min-h-0 overflow-hidden">
-				<CardInlineEditFrame className="-mr-3 -mb-2.5 -ml-3.5 mt-2.5 flex border-neutral-200 border-t">
+				<CardInlineEditFrame className="mt-2 flex border-neutral-200 border-t px-1.5 pt-1">
 					<button
 						type="button"
 						aria-label={`Open details for ${title}`}
 						onClick={onOpen}
-						className="flex w-full cursor-pointer items-center gap-1.5 rounded-b-lg px-3.5 py-1.5 text-left text-neutral-600 text-sm transition-colors hover:bg-neutral-100 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 any-pointer-coarse:min-h-11"
+						className="flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-neutral-600 text-sm transition-colors hover:bg-neutral-100 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 any-pointer-coarse:min-h-11"
 					>
 						<PanelRightOpen size={14} aria-hidden />
 						Open details

@@ -22,10 +22,10 @@ vi.mock("@dnd-kit/core", async (importOriginal) => {
 
 function Harness({
 	onOpen = vi.fn(),
-	onCardPointerDown = vi.fn(),
+	busy = false,
 }: {
 	onOpen?: () => void;
-	onCardPointerDown?: () => void;
+	busy?: boolean;
 }) {
 	const details = useCardDetailsHover();
 	return (
@@ -33,11 +33,15 @@ function Harness({
 			data-testid="card"
 			onPointerEnter={details.onPointerEnter}
 			onPointerLeave={details.onPointerLeave}
-			onPointerDown={() => {
-				onCardPointerDown();
-				details.collapseNow();
-			}}
+			onPointerDownCapture={details.collapseOnAction}
+			onKeyDownCapture={details.collapseOnAction}
 		>
+			<span onPointerDown={(event) => event.stopPropagation()}>
+				<button type="button" aria-expanded={busy}>
+					Chip
+				</button>
+			</span>
+			<input aria-label="Add an item" />
 			<CardDetailsReveal
 				title="Ship it"
 				revealed={details.revealed}
@@ -67,7 +71,7 @@ describe("CardDetailsReveal", () => {
 		vi.useRealTimers();
 	});
 
-	it("slides out only after the pointer rests for 1.5s", () => {
+	it("slides out only after the pointer rests for 1s", () => {
 		render(<Harness />);
 		enter();
 		advance(CARD_DETAILS_HOVER_MS - 1);
@@ -97,11 +101,17 @@ describe("CardDetailsReveal", () => {
 		expect(isRevealed()).toBe(false);
 	});
 
-	it("collapses at once, without animation, when the card is pressed", () => {
+	it("rests for one second", () => {
+		expect(CARD_DETAILS_HOVER_MS).toBe(1000);
+	});
+
+	it("collapses at once, without animation, when a chip is pressed", () => {
 		render(<Harness />);
 		enter();
 		advance(CARD_DETAILS_HOVER_MS);
-		fireEvent.pointerDown(screen.getByTestId("card"));
+		expect(isRevealed()).toBe(true);
+		// The chip's frame stops bubbling, so only the capture phase sees it.
+		fireEvent.pointerDown(screen.getByRole("button", { name: "Chip" }));
 		expect(isRevealed()).toBe(false);
 		expect(reveal().className).toContain("transition-none");
 		expect(reveal().className).not.toContain("duration-200");
@@ -129,17 +139,51 @@ describe("CardDetailsReveal", () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
-	it("opens the details without reaching the card", () => {
+	it("keeps the row open when its own button is pressed", () => {
 		const onOpen = vi.fn();
-		const onCardPointerDown = vi.fn();
-		render(<Harness onOpen={onOpen} onCardPointerDown={onCardPointerDown} />);
+		render(<Harness onOpen={onOpen} />);
+		enter();
+		advance(CARD_DETAILS_HOVER_MS);
 		const button = screen.getByRole("button", {
 			name: "Open details for Ship it",
 		});
 		fireEvent.pointerDown(button);
 		fireEvent.click(button);
+		expect(isRevealed()).toBe(true);
 		expect(onOpen).toHaveBeenCalledTimes(1);
-		expect(onCardPointerDown).not.toHaveBeenCalled();
+	});
+
+	it("collapses when a key is pressed on the card", () => {
+		render(<Harness />);
+		enter();
+		advance(CARD_DETAILS_HOVER_MS);
+		fireEvent.keyDown(screen.getByRole("button", { name: "Chip" }), {
+			key: "Enter",
+		});
+		expect(isRevealed()).toBe(false);
+	});
+
+	it("stays hidden while a chip popover is open", () => {
+		render(<Harness busy />);
+		enter();
+		advance(CARD_DETAILS_HOVER_MS);
+		expect(isRevealed()).toBe(false);
+	});
+
+	it("stays hidden while a field on the card is focused", () => {
+		render(<Harness />);
+		screen.getByRole("textbox", { name: "Add an item" }).focus();
+		enter();
+		advance(CARD_DETAILS_HOVER_MS);
+		expect(isRevealed()).toBe(false);
+	});
+
+	it("still reveals when a chip button merely keeps focus", () => {
+		render(<Harness />);
+		screen.getByRole("button", { name: "Chip" }).focus();
+		enter();
+		advance(CARD_DETAILS_HOVER_MS);
+		expect(isRevealed()).toBe(true);
 	});
 
 	it("opens for keyboard focus and stays open without hover", () => {
