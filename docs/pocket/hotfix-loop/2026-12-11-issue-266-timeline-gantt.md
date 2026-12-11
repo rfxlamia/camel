@@ -30,8 +30,8 @@
 | C4 | Bar content: range, avatar, %, check | AC3 | — | DONE | 425c689b |
 | C5 | Week header, weekends, single Today line, zoom/nav | AC4 | — | DONE | 051eb550 |
 | C6 | Milestone diamonds + dashed lines | AC5 | — | DONE | 14141294 |
-| C7 | Click opens item; drag move/resize persists, 409 revert | AC6, AC8 | — | DONE | (this commit) |
-| C8 | Playwright e2e | AC7 | — | TODO | — |
+| C7 | Click opens item; drag move/resize persists, 409 revert | AC6, AC8 | — | DONE | c363a2b3 |
+| C8 | Playwright e2e | AC7 | — | DONE | (this commit) |
 
 | AC | Advanced by | Completed by |
 |----|-------------|--------------|
@@ -79,5 +79,9 @@
 - 2026-12-11 C7 review APPROVED with 5 warnings, all applied: the save reuses applyItemPatch (trackerItemPatch.ts; request gains dueDate) instead of a third copy, with itemsRef, a recovery block and a boolean loadData in useTrackerProjectData; only the dragged fields are sent, so a lone date stays alone on a move (rescheduleChange); the bar body is a real button, bar content uses spans, no dnd-kit describedby text; one DndContext for all bars (GanttDragArea) with move/start/end draggables; mouse sensor only (a touch swipe scrolls). INFO applied: preview resets on cancel, no handle on a clipped side, dnd-kit's own post-drop click guard is relied on (the page test waits 60 ms after a drop so the next test's click isn't swallowed).
   useTrackerProjectData kept under 300 lines by moving the project/phase state updaters to trackerProjectState.ts. Without onOpenItem the bar stays role=img (TrackerTimeline alone); the page passes navigate and rescheduleItem.
   Verify: tests red first (7 failing plus a missing module), green after; `npm run test` server 1653 passed, client 1919 passed; typecheck, lint clean; `make check` passed (mutation routing included). Real-browser drag is covered by C8.
+
+- 2026-12-11 C8 review APPROVED with 3 warnings, all applied: the test waits for the card's own PATCH (/cards/:id, not the tracker route) after Save and after the drop, and checks 200 before reloading; the card goes in the first open (not done) column and the bar name is matched on its dates only. The e2e step in ui-screenshots.yml is not part of ci-ok, so AC7 counts only once that job is green on the PR. INFO applied: login, csrf, pickWorkspace and best-effort cleanup copied from collaboration.e2e.mjs; dates use UTC day math and the app's month names; drag from the bar's centre in 10 steps; the URL stays on the project after the drop.
+  scripts/e2e/timeline.e2e.mjs sets a start date from the card detail, sees a multi-day bar, drags it two columns, sees the new dates, reloads, and checks the saved dates through GET tracker/items/:key.
+  No red phase: the feature already exists from C1 to C7, so this acceptance test was written after it. Verify: `node --check` and biome clean; the API calls it makes were checked against the local dev server with curl. A local browser run isn't possible because this container blocks Playwright browser downloads, so the run happens in CI (`npm run test:e2e` in ui-screenshots.yml).
 
 ## Amendments
