@@ -179,6 +179,65 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("card comments API", () => {
 		expect(count(quiet)).toBe(0);
 	});
 
+	it("puts each card's two newest comments on the board, oldest first (#271)", async () => {
+		const busy = await insertCard(fx.workspaceId, fx.columnId, "Busy");
+		const quiet = await insertCard(fx.workspaceId, fx.columnId, "Quiet");
+		await request(app).post(path(busy)).send({ body: "one" });
+		await request(app).post(path(busy)).send({ body: "two" });
+		await request(app)
+			.post(path(busy))
+			.send({ body: `@ana ${"x".repeat(300)}` });
+		const res = await request(app).get(
+			`/api/workspaces/${fx.workspaceId}/board`,
+		);
+		const cards = res.body.columns.flatMap(
+			(c: { cards: { id: number }[] }) => c.cards,
+		);
+		const recent = (id: number) =>
+			cards.find((c: { id: number }) => c.id === id)?.recentComments;
+		const shown = recent(busy);
+		expect(shown).toHaveLength(2);
+		expect(shown[0]).toMatchObject({
+			body: "two",
+			truncated: false,
+			imageCount: 0,
+			author: {
+				id: fx.member.id,
+				username: fx.member.username,
+				displayName: fx.member.displayName,
+			},
+		});
+		expect(shown[1].body).toHaveLength(280);
+		expect(shown[1].body.startsWith("@ana x")).toBe(true);
+		expect(shown[1].truncated).toBe(true);
+		expect(Date.parse(shown[1].createdAt)).not.toBeNaN();
+		expect(recent(quiet)).toEqual([]);
+	});
+
+	it("shows a comment whose author was deleted with no author (#271)", async () => {
+		const card = await insertCard(fx.workspaceId, fx.columnId, "Orphan");
+		// Synthetic row: author_id is ON DELETE SET NULL, so a deleted account
+		// leaves exactly this behind.
+		await pool.query(
+			`INSERT INTO card_comments (card_id, workspace_id, author_id, body, attachment_ids)
+			 VALUES ($1, $2, NULL, 'left behind', '{7,8}')`,
+			[card, fx.workspaceId],
+		);
+		const res = await request(app).get(
+			`/api/workspaces/${fx.workspaceId}/board`,
+		);
+		const found = res.body.columns
+			.flatMap((c: { cards: { id: number }[] }) => c.cards)
+			.find((c: { id: number }) => c.id === card);
+		expect(found.recentComments).toEqual([
+			expect.objectContaining({
+				body: "left behind",
+				author: null,
+				imageCount: 2,
+			}),
+		]);
+	});
+
 	it("emits comment:created for notifications after the comment is saved", async () => {
 		const cardId = await insertCard(fx.workspaceId, fx.columnId, "Ping");
 		const seen: unknown[] = [];

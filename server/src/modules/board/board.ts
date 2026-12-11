@@ -16,6 +16,10 @@ import type { VocabularyRow } from "../../lib/vocabulary-response.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import type { CardAttachmentResponse } from "./attachment-response.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
+import {
+	type CommentPreview,
+	loadRecentCommentsForCards,
+} from "./comment-previews.js";
 
 type CardRow = CardResponseRow;
 
@@ -28,6 +32,8 @@ export function buildBoardResponse(
 	>,
 	labelsByCard: Map<number, VocabularyRow[]> = new Map(),
 	attachmentsByCard: Map<number, CardAttachmentResponse[]> = new Map(),
+	/** Each card's newest comments; omitted from the cards when not given. */
+	recentCommentsByCard?: Map<number, CommentPreview[]>,
 ) {
 	const cardsByColumn = new Map<number, CardRow[]>();
 	for (const c of cards) {
@@ -48,13 +54,16 @@ export function buildBoardResponse(
 			isSignable: col.is_signable,
 			signableAssigneeId: col.signable_assignee_id,
 			color: col.color,
-			cards: (cardsByColumn.get(col.id) ?? []).map((c) =>
-				buildCardResponse(c, {
+			cards: (cardsByColumn.get(col.id) ?? []).map((c) => ({
+				...buildCardResponse(c, {
 					assignees: assigneesByCard.get(c.id) ?? [],
 					labels: labelsByCard.get(c.id) ?? [],
 					attachments: attachmentsByCard.get(c.id) ?? [],
 				}),
-			),
+				...(recentCommentsByCard
+					? { recentComments: recentCommentsByCard.get(c.id) ?? [] }
+					: {}),
+			})),
 		})),
 	};
 }
@@ -131,11 +140,13 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 		done_at: c.done_at?.toISOString() ?? null,
 	}));
 	const cardIds = cards.map((c) => c.id);
-	const [assigneesByCard, labelsByCard, attachmentsByCard] = await Promise.all([
-		loadCardAssigneesForCards(db, cardIds),
-		loadCardLabelsForCards(db, cardIds),
-		loadCardAttachmentsForCards(db, workspaceId, cardIds),
-	]);
+	const [assigneesByCard, labelsByCard, attachmentsByCard, recentComments] =
+		await Promise.all([
+			loadCardAssigneesForCards(db, cardIds),
+			loadCardLabelsForCards(db, cardIds),
+			loadCardAttachmentsForCards(db, workspaceId, cardIds),
+			loadRecentCommentsForCards(db, workspaceId, cardIds),
+		]);
 	res.json(
 		buildBoardResponse(
 			columns,
@@ -143,6 +154,7 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			assigneesByCard,
 			labelsByCard,
 			attachmentsByCard,
+			recentComments,
 		),
 	);
 });
