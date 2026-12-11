@@ -20,7 +20,8 @@ const MILESTONE_SELECT = [
 	"id",
 	"project_id",
 	"name",
-	sql<string>`to_char(date, 'YYYY-MM-DD')`.as("date"),
+	sql<string>`to_char(start_date, 'YYYY-MM-DD')`.as("start_date"),
+	sql<string>`to_char(end_date, 'YYYY-MM-DD')`.as("end_date"),
 	"created_at",
 ] as const;
 
@@ -28,7 +29,8 @@ type MilestoneRow = {
 	id: number;
 	project_id: number;
 	name: string;
-	date: string;
+	start_date: string;
+	end_date: string;
 	created_at: Date | string;
 };
 
@@ -37,7 +39,8 @@ function serializeMilestone(row: MilestoneRow) {
 		id: row.id,
 		projectId: row.project_id,
 		name: row.name,
-		date: row.date,
+		startDate: row.start_date,
+		endDate: row.end_date,
 		createdAt: formatTimestamp(row.created_at),
 	};
 }
@@ -76,7 +79,8 @@ trackerMilestonesRouter.get(
 			.select(MILESTONE_SELECT)
 			.where("project_id", "=", projectId)
 			.where("workspace_id", "=", workspaceId)
-			.orderBy("tracker_milestones.date")
+			.orderBy("tracker_milestones.start_date")
+			.orderBy("tracker_milestones.end_date")
 			.orderBy("id")
 			.execute();
 		res.json({ milestones: rows.map(serializeMilestone) });
@@ -98,7 +102,7 @@ trackerMilestonesRouter.post(
 			fieldErrors: true,
 		});
 		if (!parsedBody.ok) return sendValidationError(res, parsedBody.body);
-		const { name, date } = parsedBody.data;
+		const { name, startDate, endDate } = parsedBody.data;
 
 		const created = await db.transaction().execute(async (trx) => {
 			if (!(await liveProject(trx, workspaceId, projectId))) {
@@ -110,7 +114,8 @@ trackerMilestonesRouter.post(
 					workspace_id: workspaceId,
 					project_id: projectId,
 					name,
-					date,
+					start_date: startDate,
+					end_date: endDate,
 					created_by: actor.id,
 				})
 				.returning(MILESTONE_SELECT)
@@ -120,7 +125,15 @@ trackerMilestonesRouter.post(
 				actor,
 				workspaceId,
 				"tracker_milestone_created",
-				{ payload: { milestoneId: row.id, projectId, name, date } },
+				{
+					payload: {
+						milestoneId: row.id,
+						projectId,
+						name,
+						startDate,
+						endDate,
+					},
+				},
 			);
 			return { kind: "ok" as const, row };
 		});

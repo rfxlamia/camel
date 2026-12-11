@@ -167,7 +167,7 @@ function EdgeHandle({
 	id: string;
 	mode: Exclude<DragMode, "move">;
 }) {
-	const { listeners, setNodeRef, isDragging } = useDraggable({
+	const { listeners, setNodeRef } = useDraggable({
 		id: `${id}:${mode}`,
 		data: { featureId: id, mode },
 	});
@@ -180,12 +180,6 @@ function EdgeHandle({
 				mode === "start" ? "left-0" : "right-0"
 			}`}
 			{...listeners}
-		>
-			<span
-				className={`pointer-events-none absolute inset-y-1.5 w-1 rounded-sm bg-neutral-700 transition-opacity motion-reduce:transition-none ${
-					mode === "start" ? "left-0.5" : "right-0.5"
-				} ${isDragging ? "opacity-100" : "opacity-0 group-focus-within/bar:opacity-75 group-hover/bar:opacity-75"}`}
-			/>
-		</div>
+		/>
 	);
 }

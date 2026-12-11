@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { formatDueDate } from "../../shared/boardViewUtils";
+import { formatDueDate, formatDueRange } from "../../shared/boardViewUtils";
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import {
 	GanttColumns,
@@ -199,7 +199,14 @@ export function TrackerTimeline({
 									row={row}
 									labelBefore={labelBefore}
 									label={milestone.name}
-									detail={formatDueDate(milestone.date)}
+									detail={
+										milestone.startDate === milestone.endDate
+											? formatDueDate(milestone.startDate)
+											: (formatDueRange(
+													milestone.startDate,
+													milestone.endDate,
+												) ?? formatDueDate(milestone.startDate))
+									}
 									markClassName={getTrackerPalette(index).mark}
 									removeLabel={`Remove milestone ${milestone.name}`}
 									onRemove={

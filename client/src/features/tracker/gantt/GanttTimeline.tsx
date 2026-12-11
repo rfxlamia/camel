@@ -64,7 +64,7 @@ export function GanttHeader({ today }: { today: string }) {
 							data-weekend={weekend || undefined}
 							className={`flex flex-col items-center justify-end pb-0.5 ${
 								isToday
-									? "font-semibold text-ink"
+									? "bg-ink font-semibold text-white"
 									: weekend
 										? "bg-neutral-50"
 										: ""
@@ -73,9 +73,7 @@ export function GanttHeader({ today }: { today: string }) {
 							<span className={isToday ? "text-[10px] leading-3" : undefined}>
 								{isToday ? "Today" : weekdayLabel(day).slice(0, 1)}
 							</span>
-							<span
-								className={`font-medium tabular-nums ${isToday ? "min-w-5 rounded-full bg-ink px-1 text-white" : ""}`}
-							>
+							<span className="font-medium tabular-nums">
 								{Number(day.slice(8))}
 							</span>
 						</span>

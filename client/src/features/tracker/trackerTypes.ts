@@ -57,13 +57,15 @@ export interface WorkItem extends TrackerItem {
 	checklist?: { done: number; total: number };
 }
 
-/** A named date on a project's timeline (#237). */
+/** A named date span on a project's timeline (#237). */
 export interface TrackerMilestone {
 	id: number;
 	projectId: number;
 	name: string;
-	/** `YYYY-MM-DD`. */
-	date: string;
+	/** Inclusive first day, `YYYY-MM-DD`. */
+	startDate: string;
+	/** Inclusive last day, `YYYY-MM-DD`. */
+	endDate: string;
 	createdAt: string;
 }
 

@@ -530,7 +530,7 @@ describe("tracker milestone API methods (#237)", () => {
 		);
 	});
 
-	it("createTrackerMilestone POSTs name and date", async () => {
+	it("createTrackerMilestone POSTs name and dates", async () => {
 		mockFetch.mockResolvedValueOnce({
 			ok: true,
 			status: 201,
@@ -540,7 +540,8 @@ describe("tracker milestone API methods (#237)", () => {
 		expect(
 			await api.createTrackerMilestone(7, 3, {
 				name: "Beta",
-				date: "2026-12-10",
+				startDate: "2026-12-10",
+				endDate: "2026-12-18",
 			}),
 		).toEqual(beta);
 		expect(mockFetch).toHaveBeenCalledWith(
@@ -549,7 +550,8 @@ describe("tracker milestone API methods (#237)", () => {
 		);
 		expect(JSON.parse(mockFetch.mock.calls[0][1].body as string)).toEqual({
 			name: "Beta",
-			date: "2026-12-10",
+			startDate: "2026-12-10",
+			endDate: "2026-12-18",
 		});
 	});
 

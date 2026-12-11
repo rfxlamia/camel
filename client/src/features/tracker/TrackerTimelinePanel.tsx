@@ -100,9 +100,9 @@ export function TrackerTimelinePanel({
 					defaultDate={
 						today >= windowStart && today <= windowEnd ? today : windowStart
 					}
-					onAdd={async (name, date) => {
-						await milestones.add(name, date);
-						setOffset(Math.floor(dayDiff(firstMonday, date) / days));
+					onAdd={async (name, startDate, endDate) => {
+						await milestones.add(name, startDate, endDate);
+						setOffset(Math.floor(dayDiff(firstMonday, startDate) / days));
 					}}
 				/>
 			</div>

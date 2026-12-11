@@ -25,11 +25,17 @@ vi.mock("../../api", () => ({
 }));
 
 const project = { id: 3, phases: [] } as unknown as TrackerProject;
-const ms = (id: number, name: string, date: string): TrackerMilestone => ({
+const ms = (
+	id: number,
+	name: string,
+	startDate: string,
+	endDate = startDate,
+): TrackerMilestone => ({
 	id,
 	projectId: 3,
 	name,
-	date,
+	startDate,
+	endDate,
 	createdAt: "",
 });
 
@@ -84,7 +90,10 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		fireEvent.change(within(form).getByLabelText("Name"), {
 			target: { value: "   " },
 		});
-		fireEvent.change(within(form).getByLabelText("Date"), {
+		fireEvent.change(within(form).getByLabelText("Start date"), {
+			target: { value: "2026-12-18" },
+		});
+		fireEvent.change(within(form).getByLabelText("End date"), {
 			target: { value: "2026-12-18" },
 		});
 		expect((add as HTMLButtonElement).disabled).toBe(true);
@@ -95,7 +104,8 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		await waitFor(() => expect(milestoneList().textContent).toContain("GA"));
 		expect(createTrackerMilestone).toHaveBeenCalledWith(7, 3, {
 			name: "GA",
-			date: "2026-12-18",
+			startDate: "2026-12-18",
+			endDate: "2026-12-18",
 		});
 		expect(screen.queryByRole("form", { name: "Add milestone" })).toBe(null);
 	});
@@ -111,7 +121,10 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		fireEvent.change(within(form).getByLabelText("Name"), {
 			target: { value: "GA" },
 		});
-		fireEvent.change(within(form).getByLabelText("Date"), {
+		fireEvent.change(within(form).getByLabelText("Start date"), {
+			target: { value: "2026-12-18" },
+		});
+		fireEvent.change(within(form).getByLabelText("End date"), {
 			target: { value: "2026-12-18" },
 		});
 		fireEvent.click(within(form).getByRole("button", { name: "Add" }));
@@ -135,8 +148,11 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		fireEvent.change(form.getByLabelText("Name"), {
 			target: { value: launch.name },
 		});
-		fireEvent.change(form.getByLabelText("Date"), {
-			target: { value: launch.date },
+		fireEvent.change(form.getByLabelText("Start date"), {
+			target: { value: launch.startDate },
+		});
+		fireEvent.change(form.getByLabelText("End date"), {
+			target: { value: launch.endDate },
 		});
 		fireEvent.click(form.getByRole("button", { name: "Add" }));
 		expect(

@@ -244,11 +244,21 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 			id: 1,
 			projectId: 1,
 			name: "Beta",
-			date: "2026-12-10",
+			startDate: "2026-12-10",
+			endDate: "2026-12-10",
 			createdAt: "",
 		};
 		renderTimeline([], "2026-12-09", {
-			milestones: [beta, { ...beta, id: 2, name: "GA", date: "2027-01-20" }],
+			milestones: [
+				beta,
+				{
+					...beta,
+					id: 2,
+					name: "GA",
+					startDate: "2027-01-20",
+					endDate: "2027-01-20",
+				},
+			],
 			onRemoveMilestone: onRemove,
 		});
 		const list = screen.getByRole("list", { name: "Milestones" });
@@ -405,8 +415,12 @@ describe("timeline header and grid (AC4)", () => {
 	it("labels the current date in the header where the today line starts", () => {
 		renderTimeline([]);
 		const today = screen.getAllByTestId("gantt-day")[2];
+		expect(today.classList.contains("bg-ink")).toBe(true);
+		expect(today.classList.contains("text-white")).toBe(true);
 		expect(within(today).getByText("Today")).toBeTruthy();
-		expect(within(today).getByText("9")).toBeTruthy();
+		expect(within(today).getByText("9").classList.contains("bg-ink")).toBe(
+			false,
+		);
 		expect(screen.getByTestId("timeline-today").style.top).toBe(
 			"var(--gantt-header-height)",
 		);
@@ -421,7 +435,8 @@ describe("timeline milestones (AC5)", () => {
 					id: 1,
 					projectId: 1,
 					name: "Beta",
-					date: "2026-12-10",
+					startDate: "2026-12-10",
+					endDate: "2026-12-10",
 					createdAt: "",
 				},
 			],
@@ -446,7 +461,8 @@ describe("timeline milestones (AC5)", () => {
 					id,
 					projectId: 1,
 					name: `Milestone ${id}`,
-					date,
+					startDate: date,
+					endDate: date,
 					createdAt: "",
 				}),
 			),
@@ -519,7 +535,10 @@ describe("opening and dragging timeline items (AC6, AC8)", () => {
 
 	it("changes one edge from its handle", () => {
 		const { timeline, onReschedule } = renderInteractive();
-		drag(within(timeline).getByTestId("gantt-bar-end-handle"), 48);
+		const end = within(timeline).getByTestId("gantt-bar-end-handle");
+		expect(end.classList.contains("cursor-col-resize")).toBe(true);
+		expect(end.querySelector("span")).toBe(null);
+		drag(end, 48);
 		expect(onReschedule).toHaveBeenCalledWith(wireframes, "end", 1);
 		drag(within(timeline).getByTestId("gantt-bar-start-handle"), -48);
 		expect(onReschedule).toHaveBeenLastCalledWith(wireframes, "start", -1);

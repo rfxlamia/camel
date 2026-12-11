@@ -206,11 +206,14 @@ export function placeMilestones(
 	days: number,
 ): MilestonePlacement[] {
 	return milestones
-		.map((milestone) => ({
-			milestone,
-			col: dayDiff(windowStart, milestone.date),
-		}))
-		.filter((p) => p.col >= 0 && p.col < days)
+		.flatMap((milestone) => {
+			const start = dayDiff(windowStart, milestone.startDate);
+			const end = dayDiff(windowStart, milestone.endDate);
+			const from = Math.min(start, end);
+			const to = Math.max(start, end);
+			if (to < 0 || from >= days) return [];
+			return [{ milestone, col: Math.min(Math.max(from, 0), days - 1) }];
+		})
 		.sort((a, b) => a.col - b.col || a.milestone.id - b.milestone.id);
 }
 

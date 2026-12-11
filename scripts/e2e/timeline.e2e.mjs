@@ -209,7 +209,8 @@ test("saving a milestone outside the calendar range brings it into view", async 
 		true,
 	);
 	await form.getByLabel("Name").fill(name);
-	await form.getByLabel("Date").fill(date);
+	await form.getByLabel("Start date").fill(date);
+	await form.getByLabel("End date").fill(date);
 	const saved = page.waitForResponse(
 		(response) =>
 			response.request().method() === "POST" &&
@@ -225,7 +226,10 @@ test("saving a milestone outside the calendar range brings it into view", async 
 	assert.equal(list.status(), 200);
 	assert.ok(
 		(await list.json()).milestones.some(
-			(milestone) => milestone.name === name && milestone.date === date,
+			(milestone) =>
+				milestone.name === name &&
+				milestone.startDate === date &&
+				milestone.endDate === date,
 		),
 	);
 

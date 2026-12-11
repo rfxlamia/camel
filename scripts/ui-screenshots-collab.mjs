@@ -38,8 +38,8 @@ export function collabDates(today) {
 			{ title: "Usability test", startDate: at(8), endDate: at(12) },
 		],
 		milestones: [
-			{ name: "Beta", date: at(4) },
-			{ name: "Launch", date: at(12) },
+			{ name: "Beta", startDate: at(4), endDate: at(4) },
+			{ name: "Launch", startDate: at(10), endDate: at(12) },
 		],
 	};
 }

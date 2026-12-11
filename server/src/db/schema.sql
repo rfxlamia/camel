@@ -1018,9 +1018,33 @@ CREATE TABLE IF NOT EXISTS tracker_milestones (
   workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
   project_id   INTEGER NOT NULL REFERENCES tracker_projects(id) ON DELETE CASCADE,
   name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 200),
-  date         DATE NOT NULL,
+  start_date   DATE NOT NULL,
+  end_date     DATE NOT NULL,
   created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT tracker_milestones_span CHECK (end_date >= start_date)
 );
-CREATE INDEX IF NOT EXISTS idx_tracker_milestones_project_date
-  ON tracker_milestones (project_id, date, id);
+-- Installs that already have the single `date` column keep that table.
+ALTER TABLE tracker_milestones ADD COLUMN IF NOT EXISTS end_date DATE;
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'tracker_milestones'
+      AND column_name = 'date'
+  ) THEN
+    ALTER TABLE tracker_milestones RENAME COLUMN date TO start_date;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'tracker_milestones_span'
+  ) THEN
+    ALTER TABLE tracker_milestones
+      ADD CONSTRAINT tracker_milestones_span CHECK (end_date >= start_date);
+  END IF;
+END $$;
+UPDATE tracker_milestones SET end_date = start_date WHERE end_date IS NULL;
+ALTER TABLE tracker_milestones ALTER COLUMN end_date SET NOT NULL;
+DROP INDEX IF EXISTS idx_tracker_milestones_project_date;
+CREATE INDEX IF NOT EXISTS idx_tracker_milestones_project_span
+  ON tracker_milestones (project_id, start_date, end_date, id);
