@@ -199,4 +199,97 @@ describe("CardDueDateChip", () => {
 		});
 		expect(chip.hasAttribute("aria-disabled")).toBe(false);
 	});
+
+	describe("outside presses", () => {
+		function renderTwoChips() {
+			const onChangeA = vi.fn().mockResolvedValue("saved");
+			const onChangeB = vi.fn().mockResolvedValue("saved");
+			render(
+				<div>
+					<CardDueDateChip
+						dueDate={null}
+						overdue={false}
+						onChange={onChangeA}
+					/>
+					<CardDueDateChip
+						dueDate="2026-12-20"
+						overdue={false}
+						onChange={onChangeB}
+					/>
+				</div>,
+			);
+			return {
+				onChangeA,
+				onChangeB,
+				chipA: screen.getByRole("button", { name: "Due date: not set" }),
+				chipB: screen.getByRole("button", { name: /^Due date: Dec 20/ }),
+			};
+		}
+
+		it("pressing another chip saves the first draft and leaves one dialog", async () => {
+			const { onChangeA, onChangeB, chipA, chipB } = renderTwoChips();
+			fireEvent.click(chipA);
+			fireEvent.change(dateInput(), { target: { value: "2026-12-24" } });
+			await act(async () => {
+				fireEvent.mouseDown(chipB);
+				fireEvent.click(chipB);
+			});
+			expect(screen.getAllByRole("dialog")).toHaveLength(1);
+			expect(onChangeA).toHaveBeenCalledTimes(1);
+			expect(onChangeA).toHaveBeenCalledWith("2026-12-24");
+			expect(onChangeB).not.toHaveBeenCalled();
+			expect(dateInput().value).toBe("2026-12-20");
+			await flushFrames();
+			expect(document.activeElement).not.toBe(chipA);
+			expect(document.activeElement).toBe(dateInput());
+		});
+
+		it("saves a valid changed draft without stealing focus", async () => {
+			const { onChange } = renderChip();
+			const chip = screen.getByRole("button", { name: "Due date: not set" });
+			fireEvent.click(chip);
+			fireEvent.change(dateInput(), { target: { value: "2026-12-24" } });
+			await act(async () => {
+				fireEvent.mouseDown(document.body);
+			});
+			expect(screen.queryByRole("dialog")).toBeNull();
+			expect(onChange).toHaveBeenCalledTimes(1);
+			expect(onChange).toHaveBeenCalledWith("2026-12-24");
+			await flushFrames();
+			expect(document.activeElement).not.toBe(chip);
+		});
+
+		it.each([
+			["an implausible", "0202-12-24"],
+			["an empty", ""],
+			["an unchanged", "2026-12-20"],
+		])("closes without saving %s draft", async (_kind, value) => {
+			const { onChange } = renderChip({ dueDate: "2026-12-20" });
+			fireEvent.click(
+				screen.getByRole("button", { name: /^Due date: Dec 20/ }),
+			);
+			fireEvent.change(dateInput(), { target: { value } });
+			await act(async () => {
+				fireEvent.mouseDown(document.body);
+			});
+			expect(screen.queryByRole("dialog")).toBeNull();
+			expect(onChange).not.toHaveBeenCalled();
+		});
+	});
+
+	it("explains an implausible date and stays open on Done", async () => {
+		const { onChange } = renderChip();
+		fireEvent.click(screen.getByRole("button", { name: "Due date: not set" }));
+		fireEvent.change(dateInput(), { target: { value: "0202-12-20" } });
+		const message = screen.getByRole("status");
+		expect(message.textContent).toBe("Enter a valid date (year 1000 or later)");
+		expect(dateInput().getAttribute("aria-describedby")).toBe(message.id);
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		});
+		expect(screen.getByRole("dialog", { name: "Due date" })).toBeTruthy();
+		expect(onChange).not.toHaveBeenCalled();
+		fireEvent.change(dateInput(), { target: { value: "2026-12-20" } });
+		expect(screen.queryByRole("status")).toBeNull();
+	});
 });

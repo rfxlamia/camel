@@ -1,5 +1,5 @@
 import { Calendar } from "lucide-react";
-import { type SyntheticEvent, useEffect, useRef, useState } from "react";
+import { type SyntheticEvent, useEffect, useId, useRef, useState } from "react";
 import { formatDueDate } from "../../shared/boardViewUtils";
 import {
 	type AddCardDetailCloseReason,
@@ -78,6 +78,8 @@ function InteractiveDueDateChip({
 	const [draft, setDraft] = useState("");
 	const [saving, setSaving] = useState(false);
 	const draftInvalid = draft !== "" && !isPlausibleDate(draft);
+	const draftChanged = draft !== "" && !draftInvalid && draft !== dueDate;
+	const invalidMessageId = useId();
 
 	useEffect(() => {
 		if (!open) return;
@@ -95,9 +97,9 @@ function InteractiveDueDateChip({
 		setOpen(true);
 	};
 
-	const commit = async (next: string | null) => {
+	const commit = async (next: string | null, returnFocus = true) => {
 		setOpen(false);
-		focusChip();
+		if (returnFocus) focusChip();
 		if (next === dueDate) return;
 		setSaving(true);
 		try {
@@ -113,8 +115,15 @@ function InteractiveDueDateChip({
 			void commit(draft === "" ? dueDate : draft);
 			return;
 		}
+		if (reason === "outside") {
+			// The press landed elsewhere (another chip, the card body): keep the
+			// pick, but leave focus where the user clicked.
+			if (draftChanged) void commit(draft, false);
+			else setOpen(false);
+			return;
+		}
 		setOpen(false);
-		if (reason === "escape") focusChip();
+		focusChip();
 	};
 
 	const accessibleName =
@@ -126,7 +135,6 @@ function InteractiveDueDateChip({
 		<span
 			className="inline-flex"
 			onPointerDown={stop}
-			onMouseDown={stop}
 			onClick={stop}
 			onKeyDown={stop}
 		>
@@ -159,6 +167,7 @@ function InteractiveDueDateChip({
 						value={draft}
 						aria-label="Due date value"
 						aria-invalid={draftInvalid || undefined}
+						aria-describedby={draftInvalid ? invalidMessageId : undefined}
 						onChange={(event) => setDraft(event.target.value)}
 						onKeyDown={(event) => {
 							if (event.key !== "Enter") return;
@@ -178,6 +187,15 @@ function InteractiveDueDateChip({
 						</button>
 					)}
 				</div>
+				{draftInvalid && (
+					<p
+						id={invalidMessageId}
+						role="status"
+						className="mt-1.5 px-1 text-error-900 text-xs"
+					>
+						Enter a valid date (year 1000 or later)
+					</p>
+				)}
 			</AddCardDetailPopoverShell>
 		</span>
 	);
