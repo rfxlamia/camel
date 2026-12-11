@@ -1,3 +1,5 @@
+import { DndContext } from "@dnd-kit/core";
+import { SortableContext } from "@dnd-kit/sortable";
 import {
 	cleanup,
 	fireEvent,
@@ -5,9 +7,10 @@ import {
 	screen,
 	within,
 } from "@testing-library/react";
+import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Card, CardAttachment } from "../../types";
-import { CardBody } from "./CardView";
+import CardView, { CardBody } from "./CardView";
 
 function makeAttachment(
 	id: number,
@@ -105,7 +108,8 @@ describe("CardBody", () => {
 		const legacy = render(
 			<CardBody card={card({ key: undefined, title: "Legacy card" })} />,
 		);
-		expect(legacy.container.textContent).toBe("Legacy card");
+		// The due-date chip always renders so an empty date stays visible (#271).
+		expect(legacy.container.textContent).toBe("Legacy cardNo due date");
 		expect(legacy.container.querySelector("img")).toBeNull();
 
 		render(
@@ -319,5 +323,62 @@ describe("CardBody", () => {
 		expect(screen.queryByRole("img")).toBeNull();
 		expect(screen.queryByText(/^\+/)).toBeNull();
 		expect(screen.getByText("Keep the title visible")).toBeTruthy();
+	});
+});
+
+describe("CardView inline due date", () => {
+	afterEach(() => cleanup());
+
+	function renderCard(overrides: Partial<Card> = {}) {
+		const onOpen = vi.fn();
+		const onSaveCard = vi.fn().mockResolvedValue("saved");
+		const subject = card({ version: 3, ...overrides });
+		render(
+			<DndContext>
+				<SortableContext items={[`card-${subject.id}`]}>
+					<CardView card={subject} onOpen={onOpen} onSaveCard={onSaveCard} />
+				</SortableContext>
+			</DndContext>,
+		);
+		return { onOpen, onSaveCard };
+	}
+
+	it("shows the empty due-date chip on a card without a date", () => {
+		renderCard();
+		expect(
+			screen.getByRole("button", { name: "Due date: not set" }).textContent,
+		).toContain("No due date");
+	});
+
+	it("saves a picked date with the card version without opening the panel", async () => {
+		const { onOpen, onSaveCard } = renderCard();
+		fireEvent.click(screen.getByRole("button", { name: "Due date: not set" }));
+		fireEvent.change(screen.getByLabelText("Due date value"), {
+			target: { value: "2026-12-20" },
+		});
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, {
+			dueDate: "2026-12-20",
+			version: 3,
+		});
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("clears the date through saveCard", async () => {
+		const { onOpen, onSaveCard } = renderCard({ dueDate: "2026-12-20" });
+		fireEvent.click(screen.getByRole("button", { name: /^Due date: Dec 20/ }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Clear due date" }));
+		});
+		expect(onSaveCard).toHaveBeenCalledWith(41, { dueDate: null, version: 3 });
+		expect(onOpen).not.toHaveBeenCalled();
+	});
+
+	it("still opens the card when the body is clicked", () => {
+		const { onOpen } = renderCard();
+		fireEvent.click(screen.getByText("Keep the title visible"));
+		expect(onOpen).toHaveBeenCalledTimes(1);
 	});
 });

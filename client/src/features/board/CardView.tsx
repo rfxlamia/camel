@@ -1,7 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
-	Calendar,
 	Check,
 	Folder,
 	ListChecks,
@@ -10,20 +9,22 @@ import {
 } from "lucide-react";
 import { memo } from "react";
 import { tagClass } from "../../shared/atomClasses";
-import {
-	formatDueDate,
-	isCardDone,
-	isDueOverdue,
-} from "../../shared/boardViewUtils";
+import { isCardDone, isDueOverdue } from "../../shared/boardViewUtils";
 import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
 import { labelColorClasses } from "../../shared/labelColors";
 import { UserAvatar } from "../../shared/UserAvatar";
 import type { Card } from "../../types";
+import type { BoardContextValue } from "./boardContextDefinition";
+import { CardDueDateChip } from "./CardDueDateChip";
 import { orderCardAttachments } from "./cardAttachmentUtils";
+
+export type CardSaveHandler = BoardContextValue["saveCard"];
 
 interface Props {
 	card: Card;
 	onOpen: (card: Card) => void;
+	/** Enables in-place property editing; omit for a read-only card. */
+	onSaveCard?: CardSaveHandler;
 }
 
 function CardPropertyBadge({
@@ -47,7 +48,13 @@ function CardPropertyBadge({
 	);
 }
 
-export function CardBody({ card }: { card: Card }) {
+export function CardBody({
+	card,
+	onDueDateChange,
+}: {
+	card: Card;
+	onDueDateChange?: (dueDate: string | null) => Promise<unknown> | undefined;
+}) {
 	const done = isCardDone(card);
 	const overdue = isDueOverdue(card);
 	const commentCount = card.commentCount ?? 0;
@@ -140,77 +147,64 @@ export function CardBody({ card }: { card: Card }) {
 					)}
 				</div>
 			)}
-			{(card.dueDate ||
-				card.assignees.length > 0 ||
-				commentCount > 0 ||
-				checklist.total > 0) && (
-				<div className="mt-2 flex flex-wrap items-center gap-2">
-					{card.dueDate && (
-						<span
-							className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-sm font-medium ${
-								overdue
-									? "bg-error-100 text-error-900"
-									: "bg-neutral-100 text-neutral-600"
-							}`}
-							title={overdue ? "Overdue" : "Due date"}
-						>
-							<Calendar size={11} aria-hidden />
-							{formatDueDate(card.dueDate)}
-						</span>
-					)}
-					{checklist.total > 0 && (
-						<span
-							className="inline-flex items-center gap-1 text-sm tabular-nums text-neutral-600"
-							aria-label={`Checklist: ${checklist.done} of ${checklist.total} done`}
-						>
-							<ListChecks size={11} aria-hidden />
-							{checklist.done}/{checklist.total}
-						</span>
-					)}
-					{commentCount > 0 && (
-						<span
-							className="inline-flex items-center gap-1 text-sm text-neutral-600"
-							aria-label={`${commentCount} ${commentCount === 1 ? "comment" : "comments"}`}
-						>
-							<MessageSquare size={11} aria-hidden />
-							{commentCount}
-						</span>
-					)}
-					{card.assignees.length > 0 && (
-						<div className="ml-auto flex -space-x-1.5">
-							{card.assignees.slice(0, 3).map((assignee) => (
-								<UserAvatar
-									key={assignee.id}
-									userId={assignee.id}
-									name={assignee.displayName}
-									size={24}
-									className="border-2 border-white"
-									title={`Assigned to ${assignee.displayName}`}
-									label={`Assigned to ${assignee.displayName}`}
-								/>
-							))}
-							{card.assignees.length > 3 && (
-								<span
-									className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full border-2 border-white bg-neutral-200 px-1 text-[9px] font-semibold text-neutral-700"
-									title={card.assignees
-										.slice(3)
-										.map((a) => a.displayName)
-										.join(", ")}
-								>
-									+{card.assignees.length - 3}
-								</span>
-							)}
-						</div>
-					)}
-				</div>
-			)}
+			<div className="mt-2 flex flex-wrap items-center gap-2">
+				<CardDueDateChip
+					dueDate={card.dueDate}
+					overdue={overdue}
+					onChange={onDueDateChange}
+				/>
+				{checklist.total > 0 && (
+					<span
+						className="inline-flex items-center gap-1 text-sm tabular-nums text-neutral-600"
+						aria-label={`Checklist: ${checklist.done} of ${checklist.total} done`}
+					>
+						<ListChecks size={11} aria-hidden />
+						{checklist.done}/{checklist.total}
+					</span>
+				)}
+				{commentCount > 0 && (
+					<span
+						className="inline-flex items-center gap-1 text-sm text-neutral-600"
+						aria-label={`${commentCount} ${commentCount === 1 ? "comment" : "comments"}`}
+					>
+						<MessageSquare size={11} aria-hidden />
+						{commentCount}
+					</span>
+				)}
+				{card.assignees.length > 0 && (
+					<div className="ml-auto flex -space-x-1.5">
+						{card.assignees.slice(0, 3).map((assignee) => (
+							<UserAvatar
+								key={assignee.id}
+								userId={assignee.id}
+								name={assignee.displayName}
+								size={24}
+								className="border-2 border-white"
+								title={`Assigned to ${assignee.displayName}`}
+								label={`Assigned to ${assignee.displayName}`}
+							/>
+						))}
+						{card.assignees.length > 3 && (
+							<span
+								className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full border-2 border-white bg-neutral-200 px-1 text-[9px] font-semibold text-neutral-700"
+								title={card.assignees
+									.slice(3)
+									.map((a) => a.displayName)
+									.join(", ")}
+							>
+								+{card.assignees.length - 3}
+							</span>
+						)}
+					</div>
+				)}
+			</div>
 		</>
 	);
 }
 
 export default memo(CardView);
 
-function CardView({ card, onOpen }: Props) {
+function CardView({ card, onOpen, onSaveCard }: Props) {
 	const {
 		attributes,
 		listeners,
@@ -248,7 +242,15 @@ function CardView({ card, onOpen }: Props) {
 				isDragging ? "opacity-40" : ""
 			}`}
 		>
-			<CardBody card={card} />
+			<CardBody
+				card={card}
+				onDueDateChange={
+					onSaveCard
+						? (dueDate) =>
+								onSaveCard(card.id, { dueDate, version: card.version })
+						: undefined
+				}
+			/>
 		</div>
 	);
 }

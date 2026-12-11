@@ -64,7 +64,7 @@ export function createSubscriberRegistry<T>(): SubscriberRegistry<T> {
 	};
 }
 
-interface BoardContextValue {
+export interface BoardContextValue {
 	columns: Column[] | null;
 	setColumns: Dispatch<SetStateAction<Column[] | null>>;
 	metrics: FlowMetrics | null;

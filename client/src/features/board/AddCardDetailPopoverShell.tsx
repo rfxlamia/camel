@@ -14,6 +14,8 @@ interface Props {
 	title: string;
 	fallbackHeight: number;
 	onClose: (reason: AddCardDetailCloseReason) => void;
+	/** When true, a press on the anchor does not dismiss as "outside". */
+	ignoreAnchorPointer?: boolean;
 	children: ReactNode;
 }
 
@@ -27,6 +29,7 @@ export function AddCardDetailPopoverShell({
 	title,
 	fallbackHeight,
 	onClose,
+	ignoreAnchorPointer = false,
 	children,
 }: Props) {
 	const popoverRef = useRef<HTMLDivElement>(null);
@@ -37,7 +40,7 @@ export function AddCardDetailPopoverShell({
 		onClose,
 		fallbackWidth: 320,
 		fallbackHeight,
-		ignoreAnchorPointer: false,
+		ignoreAnchorPointer,
 	});
 
 	if (!open) return null;
