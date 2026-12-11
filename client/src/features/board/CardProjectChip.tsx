@@ -84,7 +84,7 @@ function CardProjectPicker({
 			onRetry={() => catalogs.retry("project")}
 			options={options}
 			onChoose={(id) => onPick(id === NO_PROJECT ? null : Number(id))}
-			searchLabel="Set project"
+			searchLabel="Set project or create new"
 			listLabel="Projects"
 			loadingText="Loading projects…"
 			failedText="Couldn't load projects."

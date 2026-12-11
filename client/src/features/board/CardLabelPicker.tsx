@@ -54,7 +54,7 @@ export function CardLabelPicker({ labels, draft, onToggle }: Props) {
 			options={options}
 			onChoose={(id) => onToggle(Number(id))}
 			multiple
-			searchLabel="Search labels"
+			searchLabel="Set labels or create new"
 			listLabel="Workspace labels"
 			loadingText="Loading labels…"
 			failedText="Couldn't load labels."

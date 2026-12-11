@@ -92,7 +92,7 @@ function CardPhasePicker({
 			onRetry={() => catalogs.retry("project")}
 			options={options}
 			onChoose={(id) => onPick(id === NO_PHASE ? null : Number(id))}
-			searchLabel="Set phase"
+			searchLabel="Set phase or create new"
 			listLabel="Phases"
 			loadingText="Loading phases…"
 			failedText="Couldn't load phases."

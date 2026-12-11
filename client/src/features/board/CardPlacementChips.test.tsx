@@ -244,9 +244,12 @@ describe("CardProjectChip", () => {
 			/>,
 		);
 		fireEvent.click(screen.getByRole("button", { name: "Project: none" }));
-		fireEvent.change(screen.getByRole("combobox", { name: "Set project" }), {
-			target: { value: "Hermes" },
-		});
+		fireEvent.change(
+			screen.getByRole("combobox", { name: "Set project or create new" }),
+			{
+				target: { value: "Hermes" },
+			},
+		);
 		await act(async () => {
 			fireEvent.click(
 				screen.getByRole("option", { name: 'Create project "Hermes"' }),
@@ -271,9 +274,12 @@ describe("CardProjectChip", () => {
 			/>,
 		);
 		fireEvent.click(screen.getByRole("button", { name: "Project: none" }));
-		fireEvent.change(screen.getByRole("combobox", { name: "Set project" }), {
-			target: { value: "zeus" },
-		});
+		fireEvent.change(
+			screen.getByRole("combobox", { name: "Set project or create new" }),
+			{
+				target: { value: "zeus" },
+			},
+		);
 		expect(screen.queryByRole("option", { name: /Create project/ })).toBeNull();
 	});
 });
@@ -387,9 +393,12 @@ describe("CardPhaseChip", () => {
 			/>,
 		);
 		fireEvent.click(screen.getByRole("button", { name: "Phase: none" }));
-		fireEvent.change(screen.getByRole("combobox", { name: "Set phase" }), {
-			target: { value: "Launch" },
-		});
+		fireEvent.change(
+			screen.getByRole("combobox", { name: "Set phase or create new" }),
+			{
+				target: { value: "Launch" },
+			},
+		);
 		await act(async () => {
 			fireEvent.click(
 				screen.getByRole("option", { name: 'Create phase "Launch"' }),
@@ -411,9 +420,12 @@ describe("CardPhaseChip", () => {
 			/>,
 		);
 		fireEvent.click(screen.getByRole("button", { name: "Phase: none" }));
-		fireEvent.change(screen.getByRole("combobox", { name: "Set phase" }), {
-			target: { value: "Launch" },
-		});
+		fireEvent.change(
+			screen.getByRole("combobox", { name: "Set phase or create new" }),
+			{
+				target: { value: "Launch" },
+			},
+		);
 		expect(screen.queryByRole("option", { name: /Create phase/ })).toBeNull();
 	});
 });

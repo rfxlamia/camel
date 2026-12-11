@@ -155,7 +155,7 @@ describe("CardLabelsChip", () => {
 		expect(option(/Bug/).getAttribute("aria-selected")).toBe("true");
 		await flushFrames();
 		expect(document.activeElement).toBe(
-			screen.getByRole("combobox", { name: "Search labels" }),
+			screen.getByRole("combobox", { name: "Set labels or create new" }),
 		);
 	});
 
@@ -222,7 +222,9 @@ describe("CardLabelsChip", () => {
 	it("toggles with the keyboard", async () => {
 		const { onChange } = renderChip();
 		openChip("Labels: none");
-		const search = screen.getByRole("combobox", { name: "Search labels" });
+		const search = screen.getByRole("combobox", {
+			name: "Set labels or create new",
+		});
 		fireEvent.keyDown(search, { key: "ArrowDown" });
 		await act(async () => {
 			fireEvent.keyDown(search, { key: "Enter" });
@@ -273,7 +275,7 @@ describe("CardLabelsChip", () => {
 
 		const typeName = (name: string) =>
 			fireEvent.change(
-				screen.getByRole("combobox", { name: "Search labels" }),
+				screen.getByRole("combobox", { name: "Set labels or create new" }),
 				{
 					target: { value: name },
 				},
