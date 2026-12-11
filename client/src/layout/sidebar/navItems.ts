@@ -2,6 +2,7 @@ import {
 	Activity,
 	Bot,
 	Briefcase,
+	FolderKanban,
 	History,
 	Inbox,
 	LayoutDashboard,
@@ -33,6 +34,12 @@ export const NAV_ITEMS: NavItem[] = [
 		label: "Board",
 		icon: SquareKanban,
 		tint: "bg-cat-peach-200 text-cat-peach-700",
+	},
+	{
+		to: "/projects",
+		label: "Projects",
+		icon: FolderKanban,
+		tint: "bg-cat-rose-200 text-cat-rose-700",
 	},
 	{
 		to: "/tracker",
@@ -83,7 +90,14 @@ export const NAV_ITEMS: NavItem[] = [
 // Activity is intentionally not a top-level nav item — it's a board changelog,
 // reachable from the Dashboard "View all" drill-down rather than a primary peer.
 export const KANBAN_NAV = NAV_ITEMS.filter((i) =>
-	["/my-work", "/board", "/tracker", "/inbox", "/dashboard"].includes(i.to),
+	[
+		"/my-work",
+		"/board",
+		"/projects",
+		"/tracker",
+		"/inbox",
+		"/dashboard",
+	].includes(i.to),
 );
 export const AGENT_NAV = NAV_ITEMS.filter((i) =>
 	["/my-work", "/agent", "/chat", "/history"].includes(i.to),

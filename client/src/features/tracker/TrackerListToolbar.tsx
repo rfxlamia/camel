@@ -8,61 +8,56 @@ import {
 	TRACKER_GROUP_BY_LABELS,
 	type TrackerGroupBy,
 } from "../../shared/trackerUtils";
-import TrackerTabs, { type TrackerTab } from "./TrackerTabs";
 
 const GROUP_BY_ORDER: TrackerGroupBy[] = ["status", "project", "priority"];
 
 const CREATE_BUTTON_CLASS =
 	"ml-auto inline-flex min-h-9 min-w-11 shrink-0 items-center gap-1.5 bg-ink pr-3 pl-2.5 text-sm text-white active:bg-neutral-800 rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] any-pointer-coarse:min-h-11 hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
 
+interface GroupByControl {
+	value: TrackerGroupBy;
+	onChange: (next: TrackerGroupBy) => void;
+}
+
 interface TrackerListToolbarProps {
-	tab: TrackerTab;
-	onTabChange: (next: TrackerTab) => void;
-	itemCount: number;
-	projectCount: number;
+	/** Visible label of the search field. */
+	searchLabel: string;
+	/** Singular noun for the "N matching …" status line. */
+	noun: string;
 	visibleCount: number;
 	search: string;
 	onSearchChange: (next: string) => void;
-	groupBy: TrackerGroupBy;
-	onGroupByChange: (next: TrackerGroupBy) => void;
-	onNewItem: () => void;
-	onNewProject: () => void;
+	/** Omit on surfaces that do not group (Projects). */
+	groupBy?: GroupByControl;
+	createLabel: string;
+	onCreate: () => void;
 }
 
-/** Sticky Tracker list header: tabs, search, group picker, and create. */
+/** Sticky list header shared by Tracker and Projects: search, group, create. */
 export default function TrackerListToolbar({
-	tab,
-	onTabChange,
-	itemCount,
-	projectCount,
+	searchLabel,
+	noun,
 	visibleCount,
 	search,
 	onSearchChange,
 	groupBy,
-	onGroupByChange,
-	onNewItem,
-	onNewProject,
+	createLabel,
+	onCreate,
 }: TrackerListToolbarProps) {
 	const [groupByOpen, setGroupByOpen] = useState(false);
-	const projectsTab = tab === "projects";
-	const groupByOptions: PickerOption[] = GROUP_BY_ORDER.map((option) => ({
-		id: option,
-		label: TRACKER_GROUP_BY_LABELS[option],
-		selected: option === groupBy,
-	}));
-	const noun = projectsTab ? "project" : "item";
+	const groupByOptions: PickerOption[] = groupBy
+		? GROUP_BY_ORDER.map((option) => ({
+				id: option,
+				label: TRACKER_GROUP_BY_LABELS[option],
+				selected: option === groupBy.value,
+			}))
+		: [];
 
 	return (
 		<div className="sticky top-0 z-20 bg-white">
-			<TrackerTabs
-				value={tab}
-				itemCount={itemCount}
-				projectCount={projectCount}
-				onChange={onTabChange}
-			/>
 			<div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-neutral-200 border-b px-4 py-2 md:px-6">
 				<label className="grid min-w-0 basis-full gap-1 font-medium text-neutral-700 text-xs sm:max-w-xs sm:flex-1">
-					{projectsTab ? "Search projects or items" : "Search tracker items"}
+					{searchLabel}
 					<span className="relative">
 						<Search
 							size={14}
@@ -77,39 +72,27 @@ export default function TrackerListToolbar({
 						/>
 					</span>
 				</label>
-				{!projectsTab && (
+				{groupBy && (
 					<TrackerPropertyPicker
 						placeholder="Group by"
-						triggerLabel={`Group by: ${TRACKER_GROUP_BY_LABELS[groupBy]}`}
-						value={`Group by: ${TRACKER_GROUP_BY_LABELS[groupBy]}`}
+						triggerLabel={`Group by: ${TRACKER_GROUP_BY_LABELS[groupBy.value]}`}
+						value={`Group by: ${TRACKER_GROUP_BY_LABELS[groupBy.value]}`}
 						icon={<Rows3 size={14} className="text-neutral-600" aria-hidden />}
 						searchPlaceholder="Group by…"
 						options={groupByOptions}
 						open={groupByOpen}
 						onOpenChange={setGroupByOpen}
-						onSelect={(id) => onGroupByChange(id as TrackerGroupBy)}
+						onSelect={(id) => groupBy.onChange(id as TrackerGroupBy)}
 					/>
 				)}
-				{projectsTab ? (
-					<button
-						type="button"
-						aria-label="New project"
-						onClick={onNewProject}
-						className={CREATE_BUTTON_CLASS}
-					>
-						<Plus size={15} aria-hidden />
-						New project
-					</button>
-				) : (
-					<button
-						type="button"
-						onClick={onNewItem}
-						className={CREATE_BUTTON_CLASS}
-					>
-						<Plus size={15} aria-hidden />
-						New item
-					</button>
-				)}
+				<button
+					type="button"
+					onClick={onCreate}
+					className={CREATE_BUTTON_CLASS}
+				>
+					<Plus size={15} aria-hidden />
+					{createLabel}
+				</button>
 				{search.trim() && (
 					<p
 						role="status"

@@ -276,8 +276,8 @@ describe("TrackerProjectPage", () => {
 			screen.getByRole("navigation", { name: "Breadcrumb" }),
 		);
 		expect(
-			breadcrumb.getByRole("link", { name: "Tracker" }).getAttribute("href"),
-		).toBe("/tracker");
+			breadcrumb.getByRole("link", { name: "Projects" }).getAttribute("href"),
+		).toBe("/projects");
 		expect(breadcrumb.getByText("Rilis v2").getAttribute("aria-current")).toBe(
 			"page",
 		);
@@ -747,7 +747,7 @@ describe("TrackerProjectPage project and phase management", () => {
 		await waitFor(() =>
 			expect(mockDeleteTrackerProject).toHaveBeenCalledWith(7, 1),
 		);
-		expect(mockNavigate).toHaveBeenCalledWith("/tracker");
+		expect(mockNavigate).toHaveBeenCalledWith("/projects");
 	});
 
 	it("creates the first phase from the empty project's CTA", async () => {
@@ -1272,7 +1272,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 	});
 
 	it("opens the timeline from ?view=timeline and moves through weeks", async () => {
-		render(<TrackerProjectPage />, ["/tracker/projects/1?view=timeline"]);
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
 		await screen.findByRole("img", { name: /CA-1 Survey/ });
 		expect(caption("Dec 7 to Dec 20")).toBeTruthy();
 		expect(screen.getAllByTestId("timeline-today").length).toBeGreaterThan(0);

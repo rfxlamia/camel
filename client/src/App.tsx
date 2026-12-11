@@ -76,15 +76,28 @@ const router = createBrowserRouter([
 				}),
 			},
 			{
+				path: "projects",
+				lazy: async () => ({
+					Component: (await import("./pages/ProjectsPage")).default,
+				}),
+			},
+			{
+				path: "projects/:projectId",
+				lazy: async () => ({
+					Component: (await import("./pages/TrackerProjectPage")).default,
+				}),
+			},
+			{
 				path: "tracker",
 				lazy: async () => ({
 					Component: (await import("./pages/TrackerPage")).default,
 				}),
 			},
 			{
+				// Legacy project URL; kept so old links and bookmarks still resolve.
 				path: "tracker/p/:projectId",
 				lazy: async () => ({
-					Component: (await import("./pages/TrackerProjectPage")).default,
+					Component: (await import("./features/tracker")).LegacyProjectRedirect,
 				}),
 			},
 			{

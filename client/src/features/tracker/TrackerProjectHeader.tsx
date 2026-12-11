@@ -59,7 +59,7 @@ export default function TrackerProjectHeader({
 
 	return (
 		<PageHeaderPortal
-			crumbs={[{ label: "Tracker", to: "/tracker" }]}
+			crumbs={[{ label: "Projects", to: "/projects" }]}
 			title={project.name}
 			editor={
 				renaming ? (

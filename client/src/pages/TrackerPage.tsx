@@ -1,15 +1,12 @@
 import { CloudOff, ListTodo, Plus } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useSearchParams } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import { Navigate, useLocation, useSearchParams } from "react-router";
 import { useBoard } from "../features/board";
 import {
 	type RevealTrackerGroup,
 	TrackerCreateModal,
 	TrackerItemsList,
 	TrackerListToolbar,
-	TrackerProjectCreateModal,
-	TrackerProjectsTab,
-	type TrackerTab,
 	useTrackerListData,
 } from "../features/tracker";
 import { useShowToast } from "../shared/ToastContext";
@@ -26,6 +23,11 @@ type CreateDefaults = { statusId?: number; projectId?: number };
 /** Remount per workspace so no row, project or pending write crosses over. */
 export default function TrackerPage() {
 	const { activeWorkspaceId } = useWorkspace();
+	const [searchParams] = useSearchParams();
+	// Projects used to be a tab here; old links land on their own page now.
+	if (searchParams.get("tab") === "projects") {
+		return <Navigate to="/projects" replace />;
+	}
 	return <TrackerPageContent key={activeWorkspaceId ?? "none"} />;
 }
 
@@ -34,15 +36,11 @@ function TrackerPageContent() {
 	const { subscribeTrackerEvents, registerRefreshTrackerList } = useBoard();
 	const showToast = useShowToast();
 	const location = useLocation();
-	const [searchParams, setSearchParams] = useSearchParams();
 	const [search, setSearch] = useState("");
 	const [groupBy, setGroupBy] = useState<TrackerGroupBy>("status");
 	const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
 	const [createOpen, setCreateOpen] = useState(false);
-	const [projectCreateOpen, setProjectCreateOpen] = useState(false);
 	const [createDefaults, setCreateDefaults] = useState<CreateDefaults>({});
-	/** Set while this page is the one changing the location, not the router. */
-	const skipCollapseResetRef = useRef(false);
 
 	const revealGroup: RevealTrackerGroup = (groupKey, onlyWhen) => {
 		setCollapsedKeys((prev) => {
@@ -82,32 +80,9 @@ function TrackerPageContent() {
 		revealGroup,
 	});
 
-	const tab: TrackerTab =
-		searchParams.get("tab") === "projects" ? "projects" : "items";
-
-	const selectTab = (next: TrackerTab) => {
-		// Rewriting the query string mints a fresh location key, which would
-		// otherwise read as a re-navigation to /tracker and wipe collapse state.
-		skipCollapseResetRef.current = true;
-		setSearchParams(
-			(prev) => {
-				const params = new URLSearchParams(prev);
-				if (next === "items") params.delete("tab");
-				else params.set("tab", next);
-				return params;
-			},
-			{ replace: true },
-		);
-	};
-
-	// Reset in-memory collapse when React Router re-navigates to /tracker,
-	// but not when this page rewrote the query string itself.
+	// Reset in-memory collapse when React Router re-navigates to /tracker.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: location.key is the intentional trigger
 	useEffect(() => {
-		if (skipCollapseResetRef.current) {
-			skipCollapseResetRef.current = false;
-			return;
-		}
 		setCollapsedKeys(new Set());
 	}, [location.key]);
 
@@ -122,7 +97,7 @@ function TrackerPageContent() {
 			writeTrackerGroupBy(activeWorkspaceId, next);
 	};
 
-	const { filteredItems, visibleProjects, searchActive } = useMemo(
+	const { filteredItems, searchActive } = useMemo(
 		() => partitionTrackerSearch(items, projects, search),
 		[items, projects, search],
 	);
@@ -149,24 +124,17 @@ function TrackerPageContent() {
 
 	if (activeWorkspaceId === null) return null;
 
-	const projectsTab = tab === "projects";
-
 	return (
 		<div className="min-h-full">
 			<TrackerListToolbar
-				tab={tab}
-				onTabChange={selectTab}
-				itemCount={items.length}
-				projectCount={projects.length}
-				visibleCount={
-					projectsTab ? visibleProjects.length : filteredItems.length
-				}
+				searchLabel="Search tracker items"
+				noun="item"
+				visibleCount={filteredItems.length}
 				search={search}
 				onSearchChange={setSearch}
-				groupBy={groupBy}
-				onGroupByChange={changeGroupBy}
-				onNewItem={() => openCreate()}
-				onNewProject={() => setProjectCreateOpen(true)}
+				groupBy={{ value: groupBy, onChange: changeGroupBy }}
+				createLabel="New item"
+				onCreate={() => openCreate()}
 			/>
 
 			{loadFailed && items.length === 0 && projects.length === 0 ? (
@@ -191,14 +159,6 @@ function TrackerPageContent() {
 				<p className="px-4 py-8 text-center text-neutral-500 text-sm md:px-6">
 					Loading…
 				</p>
-			) : projectsTab ? (
-				<TrackerProjectsTab
-					visibleProjects={visibleProjects}
-					items={items}
-					searchActive={searchActive}
-					search={search}
-					onNewProject={() => setProjectCreateOpen(true)}
-				/>
 			) : !searchActive && items.length === 0 ? (
 				<div className="flex flex-col items-center px-4 py-16 text-center md:px-6">
 					<ListTodo size={20} className="text-neutral-400" aria-hidden />
@@ -254,14 +214,6 @@ function TrackerPageContent() {
 					defaultStatusId={createDefaults.statusId}
 					defaultProjectId={createDefaults.projectId}
 					onClose={() => setCreateOpen(false)}
-					onCreated={() => void loadData()}
-				/>
-			)}
-
-			{projectCreateOpen && (
-				<TrackerProjectCreateModal
-					workspaceId={activeWorkspaceId}
-					onClose={() => setProjectCreateOpen(false)}
 					onCreated={() => void loadData()}
 				/>
 			)}

@@ -93,7 +93,7 @@ export default function TrackerProjectPage() {
 		return (
 			<TrackerProjectNotice
 				kind="not-found"
-				onAction={() => navigate("/tracker")}
+				onAction={() => navigate("/projects")}
 			/>
 		);
 	}
@@ -119,7 +119,7 @@ export default function TrackerProjectPage() {
 		return (
 			<TrackerProjectNotice
 				kind="not-found"
-				onAction={() => navigate("/tracker")}
+				onAction={() => navigate("/projects")}
 			/>
 		);
 	}

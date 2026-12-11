@@ -27,7 +27,9 @@ const {
 	mockUseBoard,
 	mockUseWorkspace,
 	mockNavigate,
+	mockRedirect,
 	mockLocation,
+	mockInitialSearch,
 } = vi.hoisted(() => ({
 	mockListWorkItems: vi.fn(),
 	mockListTrackerItems: vi.fn(),
@@ -43,7 +45,9 @@ const {
 	mockUseBoard: vi.fn(),
 	mockUseWorkspace: vi.fn(),
 	mockNavigate: vi.fn(),
+	mockRedirect: vi.fn(),
 	mockLocation: { pathname: "/tracker", key: "tracker-1" },
+	mockInitialSearch: { value: "" },
 }));
 
 let locationKeySeq = 0;
@@ -85,18 +89,22 @@ vi.mock("../shared/ToastContext", () => ({
 	useShowToast: () => mockShowToast,
 }));
 
-// useSearchParams is stateful here: the page reads the active tab from the
-// query string, so a stub returning a frozen value could never switch tabs.
-// Writing the params also mints a new location key, because that is what the
-// real router does — replace() is not key-preserving — and the page has to
-// tell that apart from a genuine re-navigation.
+// useSearchParams starts from mockInitialSearch so a test can open a legacy
+// /tracker?tab=projects link. Writing the params mints a new location key,
+// because that is what the real router does.
 vi.mock("react-router", async () => {
 	const React = await vi.importActual<typeof import("react")>("react");
 	return {
 		useNavigate: () => mockNavigate,
 		useLocation: () => mockLocation,
+		Navigate: (props: { to: string; replace?: boolean }) => {
+			mockRedirect(props);
+			return null;
+		},
 		useSearchParams: () => {
-			const [params, setParams] = React.useState(() => new URLSearchParams());
+			const [params, setParams] = React.useState(
+				() => new URLSearchParams(mockInitialSearch.value),
+			);
 			const update = (
 				next: URLSearchParams | ((prev: URLSearchParams) => URLSearchParams),
 			) => {
@@ -347,6 +355,7 @@ beforeEach(() => {
 		refreshTrackerList: vi.fn(),
 	});
 	mockLocation.key = "tracker-1";
+	mockInitialSearch.value = "";
 });
 
 afterEach(() => {
@@ -1193,13 +1202,15 @@ describe("TrackerPage", () => {
 		).toBeTruthy();
 	});
 
-	it("includes Tracker nav between Board and Inbox", () => {
+	it("puts Projects between Board and Tracker, and Tracker before Inbox", () => {
 		const paths = KANBAN_NAV.map((i) => i.to);
 		const board = paths.indexOf("/board");
+		const projects = paths.indexOf("/projects");
 		const tracker = paths.indexOf("/tracker");
 		const inbox = paths.indexOf("/inbox");
 		expect(board).toBeGreaterThanOrEqual(0);
-		expect(tracker).toBe(board + 1);
+		expect(projects).toBe(board + 1);
+		expect(tracker).toBe(projects + 1);
 		expect(inbox).toBe(tracker + 1);
 	});
 
@@ -1604,15 +1615,6 @@ describe("TrackerPage", () => {
 	});
 });
 
-/** The Projects tab is where project cards live now. */
-function showProjectsTab() {
-	fireEvent.click(screen.getByRole("button", { name: /^Projects/ }));
-}
-
-function showItemsTab() {
-	fireEvent.click(screen.getByRole("button", { name: /^Items/ }));
-}
-
 describe("TrackerPage items tab", () => {
 	it("lists every item, project-assigned or not, and counts them all", async () => {
 		mockListTrackerProjects.mockResolvedValueOnce([releaseProject]);
@@ -1625,8 +1627,7 @@ describe("TrackerPage items tab", () => {
 		await waitFor(() => expect(screen.getByText("CA-1")).toBeTruthy());
 		// The in-project item is on the same list, not hidden behind a search.
 		expect(screen.getByText("CA-10")).toBeTruthy();
-		// Toolbar total, group total and rows on screen describe one set.
-		expect(screen.getByRole("button", { name: "Items 2" })).toBeTruthy();
+		// Group total and rows on screen describe one set.
 		const backlog = screen.getByTestId("toggle-section-Backlog");
 		expect(within(backlog).getByText("2")).toBeTruthy();
 	});
@@ -1668,7 +1669,6 @@ describe("TrackerPage items tab", () => {
 		expect(screen.getByTestId("toggle-section-No project")).toBeTruthy();
 		expect(screen.getByText("CA-1")).toBeTruthy();
 		expect(screen.getByText("CA-10")).toBeTruthy();
-		expect(screen.getByRole("button", { name: "Items 2" })).toBeTruthy();
 		// Group header names the project, but the row chip still renders.
 		const projectRow = screen.getByTestId("tracker-row-CA-10").parentElement!;
 		expect(
@@ -1761,41 +1761,26 @@ describe("TrackerPage items tab", () => {
 		expect(screen.queryByText(/couldn't load the tracker/i)).toBeNull();
 	});
 
-	it("keeps collapsed groups collapsed across a tab switch", async () => {
-		render(<TrackerPage />);
-		await waitFor(() => screen.getByTestId("toggle-section-Done"));
-		fireEvent.click(screen.getByTestId("toggle-section-Done"));
-		expect(screen.queryByText("CA-2")).toBeNull();
-
-		// Writing ?tab= mints a new location key; only a real re-navigation to
-		// /tracker should clear collapse state.
-		showProjectsTab();
-		showItemsTab();
-		await waitFor(() => screen.getByTestId("toggle-section-Done"));
-		expect(screen.queryByText("CA-2")).toBeNull();
-	});
-
-	it("marks the active tab for assistive tech", async () => {
-		render(<TrackerPage />);
-		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
-		expect(
-			screen.getByRole("button", { name: /^Items/, current: "page" }),
-		).toBeTruthy();
-
-		showProjectsTab();
-		expect(
-			screen.getByRole("button", { name: /^Projects/, current: "page" }),
-		).toBeTruthy();
-	});
-
-	it("keeps project cards off the items tab", async () => {
+	it("has no Items/Projects switcher and no project cards", async () => {
 		mockListTrackerProjects.mockResolvedValueOnce([releaseProject]);
 		render(<TrackerPage />);
 		await waitFor(() => screen.getByText("CA-1"));
+		expect(
+			screen.queryByRole("navigation", { name: "Tracker view" }),
+		).toBeNull();
+		expect(screen.queryByRole("button", { name: /^Projects/ })).toBeNull();
+		expect(screen.queryByRole("button", { name: /new project/i })).toBeNull();
 		expect(screen.queryByLabelText("Rilis v2")).toBeNull();
+	});
 
-		showProjectsTab();
-		await waitFor(() => expect(screen.getByLabelText("Rilis v2")).toBeTruthy());
+	it("sends a legacy ?tab=projects link to /projects without loading items", () => {
+		mockInitialSearch.value = "tab=projects";
+		render(<TrackerPage />);
+		expect(mockRedirect).toHaveBeenCalledWith(
+			expect.objectContaining({ to: "/projects", replace: true }),
+		);
+		expect(mockListWorkItems).not.toHaveBeenCalled();
+		expect(mockListTrackerProjects).not.toHaveBeenCalled();
 	});
 
 	it("shows Set project placeholder for items without a project", async () => {
@@ -2372,192 +2357,8 @@ describe("TrackerPage items tab", () => {
 	});
 });
 
-describe("TrackerPage projects", () => {
-	const canceledStatus: TrackerVocabulary = {
-		...statuses[0]!,
-		id: 8,
-		name: "Canceled",
-		category: "canceled",
-	};
-
-	it("shows a create CTA on the projects tab when none exist", async () => {
-		render(<TrackerPage />);
-		await waitFor(() =>
-			expect(screen.getByTestId("toggle-section-Backlog")).toBeTruthy(),
-		);
-		showProjectsTab();
-		expect(screen.getByText(/no projects yet/i)).toBeTruthy();
-		expect(
-			screen.getByRole("button", { name: /create your first project/i }),
-		).toBeTruthy();
-	});
-
-	it("opens the project modal, creates a project and shows the card without a manual refresh", async () => {
-		mockListTrackerProjects
-			.mockResolvedValueOnce([])
-			.mockResolvedValueOnce([releaseProject]);
-		mockCreateTrackerProject.mockResolvedValue(releaseProject);
-		render(<TrackerPage />);
-		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
-		showProjectsTab();
-		fireEvent.click(screen.getByRole("button", { name: /^new project$/i }));
-		const modal = within(screen.getByRole("dialog"));
-		fireEvent.change(modal.getByLabelText(/project name/i), {
-			target: { value: "Rilis v2" },
-		});
-		fireEvent.click(modal.getByRole("button", { name: /create project/i }));
-		await waitFor(() =>
-			expect(mockCreateTrackerProject).toHaveBeenCalledWith(7, {
-				name: "Rilis v2",
-			}),
-		);
-		await waitFor(() => expect(screen.getByText("Rilis v2")).toBeTruthy());
-	});
-
-	it("surfaces the server's 400 inline for a blank project name", async () => {
-		mockCreateTrackerProject.mockRejectedValueOnce(
-			new ApiError("Name is required", 400),
-		);
-		render(<TrackerPage />);
-		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
-		showProjectsTab();
-		fireEvent.click(screen.getByRole("button", { name: /^new project$/i }));
-		const modal = within(screen.getByRole("dialog"));
-		fireEvent.click(modal.getByRole("button", { name: /create project/i }));
-		expect(await modal.findByText("Name is required")).toBeTruthy();
-		expect(screen.getByRole("dialog")).toBeTruthy();
-	});
-
-	it("shows the project card palette and derives progress without canceled tasks", async () => {
-		vi.useFakeTimers({ shouldAdvanceTime: true });
-		vi.setSystemTime(new Date("2026-10-05T12:00:00"));
-		const project = { ...releaseProject, id: 7 };
-		mockListTrackerProjects.mockResolvedValueOnce([project]);
-		mockListWorkItems.mockResolvedValueOnce([
-			inProjectItem({
-				id: 10,
-				key: "CA-10",
-				status: statuses[2]!,
-				source: "board",
-				projectId: project.id,
-			}),
-			inProjectItem({
-				id: 11,
-				key: "CA-11",
-				status: statuses[1]!,
-				endDate: "2026-09-20",
-				projectId: project.id,
-			}),
-			inProjectItem({
-				id: 12,
-				key: "CA-12",
-				status: canceledStatus,
-				projectId: project.id,
-			}),
-		]);
-		render(<TrackerPage />);
-		showProjectsTab();
-		await waitFor(() => screen.getByText("Rilis v2"));
-		const card = screen.getByRole("button", { name: "Rilis v2" })
-			.parentElement!;
-		const progress = within(card).getByRole("progressbar");
-		expect(card.classList.contains("rounded-lg")).toBe(true);
-		expect(card.classList.contains("bg-cat-sky-100")).toBe(true);
-		expect(progress.classList.contains("rounded-full")).toBe(true);
-		expect(progress.getAttribute("aria-valuenow")).toBe("50");
-		expect(
-			progress.firstElementChild?.classList.contains("text-cat-sky-700"),
-		).toBe(true);
-		expect(within(card).getByText("50%")).toBeTruthy();
-		expect(within(card).getByText(/3 tasks/i)).toBeTruthy();
-		expect(
-			within(card).getByText("Overdue").classList.contains("bg-error-100"),
-		).toBe(true);
-	});
-
-	it("distinguishes an empty project card from canceled work and zero percent", async () => {
-		mockListTrackerProjects.mockResolvedValueOnce([
-			releaseProject,
-			{ ...projectB, name: "Empty project" },
-			{ ...zeroPhaseProject, name: "Canceled work" },
-		]);
-		mockListWorkItems.mockResolvedValueOnce([
-			inProjectItem({ id: 10, key: "CA-10" }),
-			inProjectItem({
-				id: 11,
-				key: "CA-11",
-				projectId: zeroPhaseProject.id,
-				status: canceledStatus,
-			}),
-		]);
-		render(<TrackerPage />);
-		showProjectsTab();
-
-		const empty = await screen.findByRole("button", { name: "Empty project" });
-		const emptyCard = within(empty.parentElement!);
-		expect(emptyCard.getByText("No tasks")).toBeTruthy();
-		expect(emptyCard.queryByText("0 tasks")).toBeNull();
-		expect(emptyCard.queryByRole("progressbar")).toBeNull();
-		const canceled = screen.getByRole("button", { name: "Canceled work" });
-		const canceledCard = within(canceled.parentElement!);
-		expect(canceledCard.getByText("No active work")).toBeTruthy();
-		expect(canceledCard.queryByRole("progressbar")).toBeNull();
-		expect(canceledCard.queryByText("On track")).toBeNull();
-		const unfinished = screen.getByRole("button", { name: "Rilis v2" });
-		expect(
-			within(unfinished.parentElement!).getByText("On track"),
-		).toBeTruthy();
-		expect(
-			within(unfinished.parentElement!)
-				.getByRole("progressbar")
-				.getAttribute("aria-valuenow"),
-		).toBe("0");
-	});
-
-	it("filters project cards by name and reports the count", async () => {
-		mockListTrackerProjects.mockResolvedValueOnce([
-			releaseProject,
-			{ ...releaseProject, id: 2, name: "Migrasi JSX", phases: [] },
-		]);
-		render(<TrackerPage />);
-		showProjectsTab();
-		await waitFor(() =>
-			expect(screen.getByRole("button", { name: "Projects 2" })).toBeTruthy(),
-		);
-		fireEvent.change(
-			screen.getByRole("searchbox", { name: /search projects/i }),
-			{
-				target: { value: "migrasi" },
-			},
-		);
-		await waitFor(() =>
-			expect(screen.getByText("1 matching project")).toBeTruthy(),
-		);
-		expect(screen.queryByText("Rilis v2")).toBeNull();
-	});
-
-	it("reloads and shows the card on tracker.project.created without a manual refresh", async () => {
-		let sseHandler: ((e: { type: string }) => void) | undefined;
-		mockUseWorkspace.mockReturnValue({
-			activeWorkspaceId: 7,
-		});
-		mockUseBoard.mockReturnValue({
-			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
-				sseHandler = cb;
-				return () => {};
-			},
-			registerRefreshTrackerList: vi.fn(),
-			refreshTrackerList: vi.fn(),
-		});
-		render(<TrackerPage />);
-		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
-		showProjectsTab();
-		mockListTrackerProjects.mockResolvedValueOnce([releaseProject]);
-		sseHandler?.({ type: "tracker.project.created" });
-		await waitFor(() => expect(screen.getByText("Rilis v2")).toBeTruthy());
-	});
-
-	it("drops the card and the item's chip on tracker.project.deleted", async () => {
+describe("TrackerPage project changes", () => {
+	it("drops the item's project chip on tracker.project.deleted", async () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
@@ -2599,43 +2400,6 @@ describe("TrackerPage projects", () => {
 			).toBeTruthy(),
 		);
 		expect(screen.getByText("CA-10")).toBeTruthy();
-
-		showProjectsTab();
-		await waitFor(() => expect(screen.queryByLabelText("Rilis v2")).toBeNull());
-	});
-
-	it("keeps the projects tab mounted when items are empty during a refresh", async () => {
-		let sseHandler: ((e: { type: string }) => void) | undefined;
-		mockUseWorkspace.mockReturnValue({
-			activeWorkspaceId: 7,
-		});
-		mockUseBoard.mockReturnValue({
-			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
-				sseHandler = cb;
-				return () => {};
-			},
-			registerRefreshTrackerList: vi.fn(),
-			refreshTrackerList: vi.fn(),
-		});
-		mockListWorkItems.mockResolvedValueOnce([]);
-		mockListTrackerProjects.mockResolvedValueOnce([releaseProject]);
-		render(<TrackerPage />);
-		showProjectsTab();
-		await waitFor(() => expect(screen.getByLabelText("Rilis v2")).toBeTruthy());
-
-		let resolveItems: (value: WorkItem[]) => void = () => {};
-		mockListWorkItems.mockImplementationOnce(
-			() =>
-				new Promise((resolve) => {
-					resolveItems = resolve;
-				}),
-		);
-		mockListTrackerProjects.mockResolvedValueOnce([releaseProject]);
-		sseHandler?.({ type: "tracker.project.updated" });
-		expect(screen.queryByText("Loading…")).toBeNull();
-		expect(screen.getByLabelText("Rilis v2")).toBeTruthy();
-		resolveItems([]);
-		await waitFor(() => expect(screen.getByLabelText("Rilis v2")).toBeTruthy());
 	});
 
 	describe("auxiliary labels and members loading", () => {

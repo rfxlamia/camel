@@ -2,6 +2,7 @@ import { createTrackerApi } from "./trackerApi";
 import { createWorkItemApi } from "./workItemApi";
 
 // Load transport factories before UI re-exports, which can import the facade.
+export { default as LegacyProjectRedirect } from "./LegacyProjectRedirect";
 export { default as TrackerChangelog } from "./TrackerChangelog";
 export { default as TrackerConfirmDialog } from "./TrackerConfirmDialog";
 export {
@@ -50,8 +51,6 @@ export { TrackerRowMemberLabelFields } from "./TrackerRowMemberLabel";
 export { default as TrackerRowShell } from "./TrackerRowShell";
 export { default as TrackerSection } from "./TrackerSection";
 export { TrackerSegmented } from "./TrackerSegmented";
-export type { TrackerTab } from "./TrackerTabs";
-export { default as TrackerTabs } from "./TrackerTabs";
 export { TrackerTimeline } from "./TrackerTimeline";
 export { TrackerTimelinePanel } from "./TrackerTimelinePanel";
 export {

@@ -71,7 +71,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("personal starred boards", () => {
 				targetId: projectId,
 				workspaceId: ws,
 				title: "Project one",
-				href: `/tracker/p/${projectId}`,
+				href: `/projects/${projectId}`,
 			},
 		]);
 		const other = await q.query(

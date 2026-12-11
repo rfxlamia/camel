@@ -63,7 +63,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					targetId: projectId,
 					workspaceId: ws,
 					title: "100% ready",
-					href: `/tracker/p/${projectId}`,
+					href: `/projects/${projectId}`,
 				},
 			]);
 			expect(await searchTargets(scratch.client, alice, ws, "SW-2")).toEqual([

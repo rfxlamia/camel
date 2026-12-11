@@ -74,7 +74,7 @@ export function useTrackerProjectActions({
 		if (workspaceId === null || !project) return;
 		try {
 			await api.deleteTrackerProject(workspaceId, project.id);
-			navigate("/tracker");
+			navigate("/projects");
 		} catch {
 			showToast(
 				"Couldn't delete the project. Check your connection and try again.",

@@ -43,7 +43,7 @@ export default function TrackerProjectCard({ project, items }: Props) {
 			<button
 				type="button"
 				aria-label={project.name}
-				onClick={() => navigate(`/tracker/p/${project.id}`)}
+				onClick={() => navigate(`/projects/${project.id}`)}
 				className="absolute inset-0 cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 active:bg-neutral-900/[0.02]"
 			/>
 			<div className="pointer-events-none relative p-4">
