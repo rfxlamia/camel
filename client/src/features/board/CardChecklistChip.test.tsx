@@ -6,6 +6,11 @@ import {
 	screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	latestCardVersion,
+	noteCardVersion,
+	resetCardVersions,
+} from "../../shared/cardVersionRegistry";
 import type { ChecklistItem } from "../checklist";
 import { CardChecklistChip } from "./CardChecklistChip";
 
@@ -66,6 +71,7 @@ describe("CardChecklistChip", () => {
 		apiMocks.updateChecklistItem.mockReset();
 		apiMocks.addChecklistItem.mockReset();
 		apiMocks.listChecklistItems.mockResolvedValue({ items: ITEMS });
+		resetCardVersions();
 	});
 	afterEach(() => cleanup());
 
@@ -331,6 +337,29 @@ describe("CardChecklistChip", () => {
 				{ done: false },
 				4,
 			);
+		});
+
+		it("uses a newer version another inline editor noted", async () => {
+			apiMocks.updateChecklistItem.mockResolvedValue({
+				...item(2, "Review", true),
+				cardVersion: 10,
+			});
+			noteCardVersion(41, 9);
+			renderChip();
+			fireEvent.click(screen.getByRole("button", { name: /Checklist/ }));
+			await flush();
+			await act(async () => {
+				fireEvent.click(screen.getByRole("checkbox", { name: "Review" }));
+			});
+			expect(apiMocks.updateChecklistItem).toHaveBeenLastCalledWith(
+				7,
+				41,
+				2,
+				{ done: true },
+				9,
+			);
+			// The reply is shared, so a chip edit next sends version 10.
+			expect(latestCardVersion(41)).toBe(10);
 		});
 
 		it("reverts, explains and reloads on a version conflict", async () => {

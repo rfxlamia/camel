@@ -6,6 +6,7 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetCardVersions } from "../../shared/cardVersionRegistry";
 import type { ChecklistItem } from "./checklistTypes";
 
 vi.mock("../../shared/WorkspaceContext", () => ({
@@ -48,6 +49,7 @@ const two = () => ({
 
 afterEach(cleanup);
 beforeEach(() => {
+	resetCardVersions();
 	for (const fn of [
 		listChecklistItems,
 		addChecklistItem,

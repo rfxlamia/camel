@@ -6,6 +6,10 @@ import {
 	useState,
 } from "react";
 import { ApiError, api } from "../../api";
+import {
+	newestCardVersion,
+	noteCardVersion,
+} from "../../shared/cardVersionRegistry";
 import { useShowToast } from "../../shared/ToastContext";
 import type { TicketIntakeResultEvent } from "../../shared/useTicketIntakeChat";
 import { useWorkspace } from "../../shared/WorkspaceContext";
@@ -219,10 +223,12 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 				?.flatMap((col) => col.cards)
 				.find((c) => c.id === id);
 			try {
-				await api.updateCard(activeWorkspaceId, id, {
+				// Newest version this client wrote beats a stale prop (no self-409).
+				const updated = await api.updateCard(activeWorkspaceId, id, {
 					...patch,
-					version: patch.version ?? current?.version,
+					version: newestCardVersion(id, patch.version ?? current?.version),
 				});
+				if (updated) noteCardVersion(id, updated.version);
 				cancelScheduledRefresh();
 				await refresh();
 				return "saved";

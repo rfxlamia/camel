@@ -29,7 +29,7 @@ export function ChecklistSection({
 	const [items, setItems] = useState<ChecklistItem[]>([]);
 	const [error, setError] = useState<string | null>(null);
 	const [reloadTick, setReloadTick] = useState(0);
-	const runWrite = useChecklistWrites(cardVersion);
+	const runWrite = useChecklistWrites(cardId, cardVersion);
 	const latestRefreshTickRef = useRef(refreshTick);
 	latestRefreshTickRef.current = refreshTick;
 

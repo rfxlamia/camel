@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
 import { ApiError } from "../../shared/apiRequest";
+import {
+	newestCardVersion,
+	noteCardVersion,
+} from "../../shared/cardVersionRegistry";
 
 /** What became of a queued checklist write. */
 export type ChecklistWriteOutcome<T> =
@@ -12,12 +16,13 @@ export type ChecklistWriteOutcome<T> =
 
 /**
  * Runs a card's checklist writes one at a time, each with the newest card
- * version known: the card's own (which rises when the board refreshes) or
- * the one the previous write returned. Two quick toggles therefore never
+ * version known: the card's own (which rises when the board refreshes), the
+ * one the previous write returned, or one another inline editor noted in the
+ * card version registry. Two quick toggles therefore never
  * send the same version and conflict with each other. A conflict drops the
  * writes still queued behind it; the caller reverts them and resyncs.
  */
-export function useChecklistWrites(cardVersion: number) {
+export function useChecklistWrites(cardId: number, cardVersion: number) {
 	const latestRef = useRef(cardVersion);
 	const chainRef = useRef<Promise<unknown>>(Promise.resolve());
 	// Bumped by a conflict, so writes queued before it are dropped.
@@ -36,12 +41,15 @@ export function useChecklistWrites(cardVersion: number) {
 				async (): Promise<ChecklistWriteOutcome<T>> => {
 					if (generation !== generationRef.current) return { kind: "dropped" };
 					try {
-						const value = await write(latestRef.current);
+						const value = await write(
+							newestCardVersion(cardId, latestRef.current) ?? latestRef.current,
+						);
 						if (Number.isFinite(value.cardVersion)) {
 							latestRef.current = Math.max(
 								latestRef.current,
 								value.cardVersion,
 							);
+							noteCardVersion(cardId, value.cardVersion);
 						}
 						return { kind: "ok", value };
 					} catch (error) {
@@ -56,7 +64,7 @@ export function useChecklistWrites(cardVersion: number) {
 			chainRef.current = next;
 			return next;
 		},
-		[],
+		[cardId],
 	);
 }
 

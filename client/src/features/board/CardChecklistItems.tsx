@@ -42,7 +42,7 @@ export function CardChecklistItems({
 	const [loadFailed, setLoadFailed] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [reloadTick, setReloadTick] = useState(0);
-	const runWrite = useChecklistWrites(cardVersion);
+	const runWrite = useChecklistWrites(cardId, cardVersion);
 	const pendingRef = useRef(new Set<number>());
 	// Bumped by every toggle: a list fetched before it may be stale.
 	const toggleEpochRef = useRef(0);
