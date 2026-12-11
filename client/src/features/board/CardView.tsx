@@ -35,6 +35,7 @@ export function CardBody({
 	onProjectChange,
 	onPhaseChange,
 	checklistEditable = false,
+	commentsInteractive = false,
 }: {
 	card: Card;
 	onDueDateChange?: (dueDate: string | null) => Promise<unknown> | undefined;
@@ -47,6 +48,8 @@ export function CardBody({
 	onPhaseChange?: (phaseId: number | null) => Promise<unknown> | undefined;
 	/** Lets the checklist bar open a popover to check items off. */
 	checklistEditable?: boolean;
+	/** Lets each comment open in full and be replied to. */
+	commentsInteractive?: boolean;
 }) {
 	const done = isCardDone(card);
 	const overdue = isDueOverdue(card);
@@ -171,7 +174,11 @@ export function CardBody({
 					/>
 				</div>
 			</div>
-			<CardCommentPreviews comments={card.recentComments} />
+			<CardCommentPreviews
+				cardId={card.id}
+				comments={card.recentComments}
+				interactive={commentsInteractive}
+			/>
 		</>
 	);
 }
@@ -252,6 +259,7 @@ function CardView({ card, onOpen, onSaveCard }: Props) {
 						: undefined
 				}
 				checklistEditable={Boolean(onSaveCard)}
+				commentsInteractive={Boolean(onSaveCard)}
 			/>
 			<CardDetailsReveal
 				title={card.title}

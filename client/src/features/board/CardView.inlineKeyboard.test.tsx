@@ -18,12 +18,11 @@ import CardView from "./CardView";
 
 const apiMocks = vi.hoisted(() => ({
 	listChecklistItems: vi.fn(),
+	listCardComments: vi.fn(),
+	getWorkspaceMembers: vi.fn(),
 }));
 
-vi.mock("../../api", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("../../api")>();
-	return { ...actual, api: { ...actual.api, ...apiMocks } };
-});
+vi.mock("../../api", () => ({ api: apiMocks }));
 
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({ activeWorkspaceId: 7 }),
@@ -99,6 +98,16 @@ const subject: Card = {
 	phaseId: null,
 	phaseName: null,
 	checklist: { done: 1, total: 2 },
+	recentComments: [
+		{
+			id: 7,
+			body: "Sent to the client",
+			truncated: false,
+			imageCount: 0,
+			author: { id: 2, username: "rina", displayName: "Rina" },
+			createdAt: "2026-12-01T00:00:00.000Z",
+		},
+	],
 };
 
 const CHIPS = [
@@ -109,6 +118,8 @@ const CHIPS = [
 	"Project: Apollo",
 	"Phase: none",
 	/^Checklist/,
+	"Comment by Rina",
+	"Reply to Rina",
 ] as const;
 
 function renderCard(save: () => Promise<SaveCardResult> = async () => "saved") {
@@ -143,6 +154,8 @@ describe("CardView inline controls: keyboard and drag (AC8)", () => {
 	beforeEach(() => {
 		apiMocks.listChecklistItems.mockReset();
 		apiMocks.listChecklistItems.mockResolvedValue({ items: [] });
+		apiMocks.listCardComments.mockResolvedValue({ comments: [] });
+		apiMocks.getWorkspaceMembers.mockResolvedValue({ members: [] });
 	});
 	afterEach(() => cleanup());
 

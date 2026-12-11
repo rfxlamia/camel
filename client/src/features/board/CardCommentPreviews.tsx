@@ -1,77 +1,116 @@
-import { Image as ImageIcon } from "lucide-react";
-import { formatRelativeTime } from "../../shared/formatting";
-import { UserAvatar } from "../../shared/UserAvatar";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { CardComment } from "../comments";
+import type { AddCardDetailCloseReason } from "./AddCardDetailPopoverShell";
 import type { CardCommentPreview } from "./boardTypes";
+import { CommentPreviewFace } from "./CardCommentPreviewFace";
+import { CardCommentRow, type CommentPopoverKind } from "./CardCommentRow";
+import { mergeCommentPreviews, previewFromComment } from "./commentPreview";
 
-/** Name shown for a comment whose author's account was deleted. */
-export const UNKNOWN_AUTHOR = "Someone";
+export { CommentPreviewFace, UNKNOWN_AUTHOR } from "./CardCommentPreviewFace";
 
-/**
- * The look of one comment on a card: avatar, name, time, an image hint and
- * the body clamped to two lines.
- */
-export function CommentPreviewFace({
-	comment,
-}: {
-	comment: CardCommentPreview;
-}) {
-	const name = comment.author?.displayName || UNKNOWN_AUTHOR;
-	return (
-		<span className="flex min-w-0 flex-1 items-start gap-2">
-			<UserAvatar
-				userId={comment.author?.id ?? null}
-				name={name}
-				size={20}
-				className="mt-px"
-			/>
-			<span className="min-w-0 flex-1">
-				<span className="flex min-w-0 items-baseline gap-1.5 text-xs">
-					<span className="truncate font-medium text-neutral-800">{name}</span>
-					<time
-						dateTime={comment.createdAt}
-						className="shrink-0 text-neutral-600 tabular-nums"
-					>
-						{formatRelativeTime(comment.createdAt)}
-					</time>
-					{comment.imageCount > 0 && (
-						<span
-							className="inline-flex shrink-0 items-center gap-0.5 self-center text-neutral-600"
-							aria-label={`${comment.imageCount} ${
-								comment.imageCount === 1 ? "image" : "images"
-							}`}
-						>
-							<ImageIcon size={11} aria-hidden />
-							{comment.imageCount}
-						</span>
-					)}
-				</span>
-				<span className="mt-0.5 line-clamp-2 block whitespace-pre-line break-words text-[13px] text-neutral-700 leading-snug">
-					{comment.truncated ? `${comment.body}…` : comment.body}
-				</span>
-			</span>
-		</span>
-	);
-}
+const listClass =
+	"-mr-3 -ml-3.5 mt-2 space-y-2 border-neutral-200 border-t pt-2 pr-3 pl-3.5 focus:outline-none";
 
 /**
  * A card's newest comments, oldest first, under a divider at the bottom of
  * the card. Nothing renders when the card has no comments. Always visible
  * and seen all over the board, so nothing here animates.
+ *
+ * With `interactive`, each comment opens in full and has a Reply button. A
+ * reply shows on the card at once, before the board refresh that the
+ * server's comment.created event triggers brings it back; the comment count
+ * chip catches up with that refresh.
  */
 export function CardCommentPreviews({
+	cardId,
 	comments,
+	interactive = false,
 }: {
+	cardId: number;
 	comments: CardCommentPreview[] | undefined;
+	interactive?: boolean;
 }) {
-	if (!comments || comments.length === 0) return null;
+	const listRef = useRef<HTMLOListElement>(null);
+	const [posted, setPosted] = useState<CardCommentPreview[]>([]);
+	const [open, setOpen] = useState<{
+		id: number;
+		kind: CommentPopoverKind;
+	} | null>(null);
+	// Where focus goes after the next render: a row's trigger, or the list.
+	const focusNext = useRef<{
+		id: number;
+		kind: CommentPopoverKind;
+	} | null>(null);
+	const shown = mergeCommentPreviews(comments ?? [], posted);
+	const shownKey = shown.map((c) => c.id).join(",");
+
+	useLayoutEffect(() => {
+		const ids = new Set(shownKey.split(",").map(Number));
+		// A refresh pushed out the row whose popover was open.
+		if (open && !ids.has(open.id)) {
+			setOpen(null);
+			listRef.current?.focus();
+		}
+		const target = focusNext.current;
+		if (!target) return;
+		focusNext.current = null;
+		const trigger = listRef.current?.querySelector<HTMLElement>(
+			`[data-comment-id="${target.id}"] [data-comment-trigger="${target.kind}"]`,
+		);
+		(trigger ?? listRef.current)?.focus();
+	}, [shownKey, open]);
+
+	if (shown.length === 0) return null;
+
+	if (!interactive) {
+		return (
+			<ol aria-label="Latest comments" className={listClass}>
+				{shown.map((comment) => (
+					<li key={comment.id} className="flex items-start gap-2">
+						<CommentPreviewFace comment={comment} />
+					</li>
+				))}
+			</ol>
+		);
+	}
+
+	const close =
+		(comment: CardCommentPreview) => (reason: AddCardDetailCloseReason) => {
+			if (open?.id !== comment.id) return;
+			if (reason !== "outside") {
+				focusNext.current = { id: comment.id, kind: open.kind };
+			}
+			setOpen(null);
+		};
+
+	const onPosted = (created: CardComment) => {
+		const preview = previewFromComment(created);
+		setPosted((prev) => [
+			// Drop the ones the board already brought back.
+			...prev.filter((p) => !comments?.some((c) => c.id === p.id)),
+			preview,
+		]);
+		focusNext.current = { id: preview.id, kind: "reply" };
+		setOpen(null);
+	};
+
 	return (
 		<ol
+			ref={listRef}
 			aria-label="Latest comments"
-			className="-mr-3 -ml-3.5 mt-2 space-y-2 border-neutral-200 border-t pt-2 pr-3 pl-3.5"
+			tabIndex={-1}
+			className={listClass}
 		>
-			{comments.map((comment) => (
-				<li key={comment.id} className="flex items-start gap-2">
-					<CommentPreviewFace comment={comment} />
+			{shown.map((comment) => (
+				<li key={comment.id} data-comment-id={comment.id}>
+					<CardCommentRow
+						cardId={cardId}
+						comment={comment}
+						open={open?.id === comment.id ? open.kind : null}
+						onOpen={(kind) => setOpen({ id: comment.id, kind })}
+						onClose={close(comment)}
+						onPosted={onPosted}
+					/>
 				</li>
 			))}
 		</ol>

@@ -25,7 +25,9 @@ describe("CardCommentPreviews", () => {
 	afterEach(() => cleanup());
 
 	it("shows the comments in the order given, oldest first", () => {
-		render(<CardCommentPreviews comments={[preview(1), preview(2)]} />);
+		render(
+			<CardCommentPreviews cardId={41} comments={[preview(1), preview(2)]} />,
+		);
 		expect(items().map((li) => li.textContent)).toEqual([
 			expect.stringContaining("Comment 1"),
 			expect.stringContaining("Comment 2"),
@@ -36,15 +38,20 @@ describe("CardCommentPreviews", () => {
 
 	it("renders nothing for a card without comments", () => {
 		const { container, rerender } = render(
-			<CardCommentPreviews comments={[]} />,
+			<CardCommentPreviews cardId={41} comments={[]} />,
 		);
 		expect(container.innerHTML).toBe("");
-		rerender(<CardCommentPreviews comments={undefined} />);
+		rerender(<CardCommentPreviews cardId={41} comments={undefined} />);
 		expect(container.innerHTML).toBe("");
 	});
 
 	it("names a deleted author 'Someone' with initials", () => {
-		render(<CardCommentPreviews comments={[preview(1, { author: null })]} />);
+		render(
+			<CardCommentPreviews
+				cardId={41}
+				comments={[preview(1, { author: null })]}
+			/>,
+		);
 		expect(items()[0].textContent).toContain("Someone");
 		expect(items()[0].querySelector("img")).toBeNull();
 	});
@@ -52,6 +59,7 @@ describe("CardCommentPreviews", () => {
 	it("marks a cut body and clamps it to two lines", () => {
 		render(
 			<CardCommentPreviews
+				cardId={41}
 				comments={[preview(1, { body: "Long start", truncated: true })]}
 			/>,
 		);
@@ -61,13 +69,21 @@ describe("CardCommentPreviews", () => {
 	});
 
 	it("hints at images on the comment", () => {
-		render(<CardCommentPreviews comments={[preview(1, { imageCount: 2 })]} />);
+		render(
+			<CardCommentPreviews
+				cardId={41}
+				comments={[preview(1, { imageCount: 2 })]}
+			/>,
+		);
 		expect(screen.getByLabelText("2 images")).toBeTruthy();
 	});
 
 	it("keeps mentions as plain text", () => {
 		render(
-			<CardCommentPreviews comments={[preview(1, { body: "@budi cek ya" })]} />,
+			<CardCommentPreviews
+				cardId={41}
+				comments={[preview(1, { body: "@budi cek ya" })]}
+			/>,
 		);
 		expect(screen.getByText("@budi cek ya").tagName).toBe("SPAN");
 	});

@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { type ReactNode, type RefObject, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
 	type AnchoredPopoverCloseReason,
@@ -18,6 +18,8 @@ interface Props {
 	ignoreAnchorPointer?: boolean;
 	/** False for pickers that apply each choice at once; X still closes. */
 	showDone?: boolean;
+	/** Moves focus to the panel on open, for content with nothing to focus. */
+	autoFocusDialog?: boolean;
 	children: ReactNode;
 }
 
@@ -33,9 +35,18 @@ export function AddCardDetailPopoverShell({
 	onClose,
 	ignoreAnchorPointer = false,
 	showDone = true,
+	autoFocusDialog = false,
 	children,
 }: Props) {
 	const popoverRef = useRef<HTMLDivElement>(null);
+
+	// After the first frame: the panel stays hidden until it is positioned,
+	// and a hidden element ignores focus().
+	useEffect(() => {
+		if (!open || !autoFocusDialog) return;
+		const frame = requestAnimationFrame(() => popoverRef.current?.focus());
+		return () => cancelAnimationFrame(frame);
+	}, [open, autoFocusDialog]);
 	const style = useAnchoredPopover({
 		open,
 		anchorRef,
@@ -53,7 +64,8 @@ export function AddCardDetailPopoverShell({
 			ref={popoverRef}
 			role="dialog"
 			aria-label={title}
-			className="w-[min(20rem,calc(100vw-1rem))] rounded-lg border border-neutral-200 bg-white p-3 shadow-[0_8px_24px_rgba(23,42,62,0.14)] animate-popover-in motion-reduce:animate-none"
+			tabIndex={autoFocusDialog ? -1 : undefined}
+			className="w-[min(20rem,calc(100vw-1rem))] rounded-lg focus:outline-none border border-neutral-200 bg-white p-3 shadow-[0_8px_24px_rgba(23,42,62,0.14)] animate-popover-in motion-reduce:animate-none"
 			style={style}
 			// React portal events still bubble to AddCardForm, whose Enter
 			// handler would submit the card.
