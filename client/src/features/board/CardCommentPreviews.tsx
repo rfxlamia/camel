@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CardComment } from "../comments";
 import type { AddCardDetailCloseReason } from "./AddCardDetailPopoverShell";
 import type { CardCommentPreview } from "./boardTypes";
@@ -41,6 +41,16 @@ export function CardCommentPreviews({
 		id: number;
 		kind: CommentPopoverKind;
 	} | null>(null);
+	const boardKey = (comments ?? []).map((c) => c.id).join(",");
+	// A posted reply the board has brought back is the board's to show now.
+	useEffect(() => {
+		const fromBoard = new Set(boardKey.split(",").map(Number));
+		setPosted((prev) =>
+			prev.some((p) => fromBoard.has(p.id))
+				? prev.filter((p) => !fromBoard.has(p.id))
+				: prev,
+		);
+	}, [boardKey]);
 	const shown = mergeCommentPreviews(comments ?? [], posted);
 	const shownKey = shown.map((c) => c.id).join(",");
 

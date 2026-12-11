@@ -78,6 +78,18 @@ describe("CardCommentPreviews", () => {
 		expect(screen.getByLabelText("2 images")).toBeTruthy();
 	});
 
+	it("shows 'Image' for a comment that is only images", () => {
+		// Synthetic fixture: the API needs text today, so this cannot be posted.
+		render(
+			<CardCommentPreviews
+				cardId={41}
+				comments={[preview(1, { body: "", imageCount: 1 })]}
+			/>,
+		);
+		expect(screen.getByText("Image")).toBeTruthy();
+		expect(screen.getByLabelText("1 image")).toBeTruthy();
+	});
+
 	it("keeps mentions as plain text", () => {
 		render(
 			<CardCommentPreviews

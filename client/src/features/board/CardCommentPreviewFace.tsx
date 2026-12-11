@@ -3,6 +3,16 @@ import { formatRelativeTime } from "../../shared/formatting";
 import { UserAvatar } from "../../shared/UserAvatar";
 import type { CardCommentPreview } from "./boardTypes";
 
+/**
+ * The body as the card shows it: "…" after a cut one, and "Image" for a
+ * comment that is only images (the composer needs text today, so this is a
+ * fallback for comments made some other way).
+ */
+function previewText(comment: CardCommentPreview): string {
+	if (comment.body.trim() === "" && comment.imageCount > 0) return "Image";
+	return comment.truncated ? `${comment.body}…` : comment.body;
+}
+
 /** Name shown for a comment whose author's account was deleted. */
 export const UNKNOWN_AUTHOR = "Someone";
 
@@ -46,7 +56,7 @@ export function CommentPreviewFace({
 					)}
 				</span>
 				<span className="mt-0.5 line-clamp-2 block whitespace-pre-line break-words text-[13px] text-neutral-700 leading-snug">
-					{comment.truncated ? `${comment.body}…` : comment.body}
+					{previewText(comment)}
 				</span>
 			</span>
 		</span>
