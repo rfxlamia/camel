@@ -1266,11 +1266,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 		expect(mockNavigate).toHaveBeenCalledWith("/tracker/CA-1");
 	});
 
-	it("saves a dragged bar and puts it back when someone else changed the item", async () => {
-		mockUpdateWorkItem.mockRejectedValueOnce(
-			new ApiError("conflict", 409, "version_conflict"),
-		);
-		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+	const dragSurveyTwoDays = async () => {
 		const bar = await screen.findByRole("button", {
 			name: /CA-1 Survey: Dec 8 to Dec 10/,
 		});
@@ -1278,6 +1274,17 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 		fireEvent.mouseMove(document, { clientX: 148, clientY: 10 });
 		fireEvent.mouseMove(document, { clientX: 196, clientY: 10 });
 		fireEvent.mouseUp(document, { clientX: 196, clientY: 10 });
+	};
+
+	it("moves a dragged bar at once, then shows the other person's dates after a conflict", async () => {
+		let reject: (err: unknown) => void = () => {};
+		mockUpdateWorkItem.mockReturnValueOnce(
+			new Promise((_, r) => {
+				reject = r;
+			}),
+		);
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		await dragSurveyTwoDays();
 		await waitFor(() =>
 			expect(mockUpdateWorkItem).toHaveBeenCalledWith(7, "CA-1", {
 				startDate: "2026-12-10",
@@ -1285,6 +1292,25 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 				version: 1,
 			}),
 		);
+		expect(
+			await screen.findByRole("button", {
+				name: /CA-1 Survey: Dec 10 to Dec 12/,
+			}),
+		).toBeTruthy();
+
+		mockListWorkItems.mockResolvedValue([
+			projectItem({
+				id: 1,
+				key: "CA-1",
+				title: "Survey",
+				phaseId: 9,
+				startDate: "2026-12-09",
+				endDate: "2026-12-11",
+				status: inProgress,
+				version: 2,
+			}),
+		]);
+		reject(new ApiError("conflict", 409, "version_conflict"));
 		await waitFor(() =>
 			expect(mockShowToast).toHaveBeenCalledWith(
 				"Someone else updated this item first — refreshed.",
@@ -1293,10 +1319,28 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 		);
 		expect(
 			await screen.findByRole("button", {
-				name: /CA-1 Survey: Dec 8 to Dec 10/,
+				name: /CA-1 Survey: Dec 9 to Dec 11/,
 			}),
 		).toBeTruthy();
 		// The drag library swallows clicks for 50 ms after a drop.
+		await new Promise((resolve) => setTimeout(resolve, 60));
+	});
+
+	it("puts a dragged bar back and shows an error when saving fails", async () => {
+		mockUpdateWorkItem.mockRejectedValueOnce(new TypeError("offline"));
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		await dragSurveyTwoDays();
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(
+				"Couldn't change the dates. Check your connection and try again.",
+				"error",
+			),
+		);
+		expect(
+			await screen.findByRole("button", {
+				name: /CA-1 Survey: Dec 8 to Dec 10/,
+			}),
+		).toBeTruthy();
 		await new Promise((resolve) => setTimeout(resolve, 60));
 	});
 

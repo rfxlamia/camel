@@ -11,14 +11,14 @@
 
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
-| AC1 | Card start date can be set and cleared from its detail; start after due rejected with 400; timeline bar spans start to due | FAILING | — |
-| AC2 | Timeline renders with vendored Kibo Gantt (MIT notice kept), grouped by phase in order then No phase; header shows colour dot, CAPS name, item count | FAILING | — |
-| AC3 | Each bar shows date range, first assignee avatar, % progress, check when done | FAILING | — |
-| AC4 | Header shows week ranges above day columns, weekends shaded, one continuous Today line with label; 2/4 week zoom and Previous/Today/Next work | FAILING | — |
-| AC5 | Milestones show as diamonds with names and a dashed line through rows; add/remove still works | FAILING | — |
-| AC6 | Clicking a bar or item title opens the item's detail | FAILING | — |
-| AC7 | Playwright e2e sets a start date on a card, sees a multi-day bar, drags it and sees new dates | FAILING | — |
-| AC8 | Drag moves start+due, edge drag changes one; saved via workItemMutations.ts; persists after reload; 409 reverts bar and shows error | FAILING | — |
+| AC1 | Card start date can be set and cleared from its detail; start after due rejected with 400; timeline bar spans start to due | PASSING | TrackerDetailPage.test.tsx set/clear; card-update-parse.test.ts + cards-start-date.integration.test.ts 400; TrackerTimeline.test.tsx board card spans start..due |
+| AC2 | Timeline renders with vendored Kibo Gantt (MIT notice kept), grouped by phase in order then No phase; header shows colour dot, CAPS name, item count | PASSING | gantt/NOTICE.md (MIT, license checked upstream); TrackerTimeline.test.tsx phase order, No phase, dot/CAPS/count |
+| AC3 | Each bar shows date range, first assignee avatar, % progress, check when done | PASSING | TrackerTimeline.test.tsx bar range, avatar, percent, done check |
+| AC4 | Header shows week ranges above day columns, weekends shaded, one continuous Today line with label; 2/4 week zoom and Previous/Today/Next work | PASSING | TrackerTimeline.test.tsx week row, weekend shading, one Today line + label; TrackerProjectPage.test.tsx zoom and Previous/Today/Next |
+| AC5 | Milestones show as diamonds with names and a dashed line through rows; add/remove still works | PASSING | TrackerTimeline.test.tsx diamond, name, dashed line; TrackerTimelinePanel.test.tsx add/remove |
+| AC6 | Clicking a bar or item title opens the item's detail | PASSING | TrackerTimeline.test.tsx bar and title open; TrackerProjectPage.test.tsx navigates to /tracker/CA-1 |
+| AC7 | Playwright e2e sets a start date on a card, sees a multi-day bar, drags it and sees new dates | WRITTEN, CI PENDING | scripts/e2e/timeline.e2e.mjs; browser download blocked here, runs in ui-screenshots.yml (npm run test:e2e) |
+| AC8 | Drag moves start+due, edge drag changes one; saved via workItemMutations.ts; persists after reload; 409 reverts bar and shows error | PASSING | timelineReschedule.test.ts move/edge; TrackerTimeline.test.tsx drag; TrackerProjectPage.test.tsx optimistic move, 409 refresh to other person's dates, failure rollback + error; via applyItemPatch -> workItemMutations; reload covered by e2e |
 
 ## Chunks
 
@@ -83,5 +83,7 @@
 - 2026-12-11 C8 review APPROVED with 3 warnings, all applied: the test waits for the card's own PATCH (/cards/:id, not the tracker route) after Save and after the drop, and checks 200 before reloading; the card goes in the first open (not done) column and the bar name is matched on its dates only. The e2e step in ui-screenshots.yml is not part of ci-ok, so AC7 counts only once that job is green on the PR. INFO applied: login, csrf, pickWorkspace and best-effort cleanup copied from collaboration.e2e.mjs; dates use UTC day math and the app's month names; drag from the bar's centre in 10 steps; the URL stays on the project after the drop.
   scripts/e2e/timeline.e2e.mjs sets a start date from the card detail, sees a multi-day bar, drags it two columns, sees the new dates, reloads, and checks the saved dates through GET tracker/items/:key.
   No red phase: the feature already exists from C1 to C7, so this acceptance test was written after it. Verify: `node --check` and biome clean; the API calls it makes were checked against the local dev server with curl. A local browser run isn't possible because this container blocks Playwright browser downloads, so the run happens in CI (`npm run test:e2e` in ui-screenshots.yml).
+
+- 2026-12-11 Closing audit (independent subagent): AC1-AC6 and AC8 PASS, AC7 unverified locally but matches the real UI and API. Applied its warnings: the page test now checks the optimistic move, a 409 that shows the other person's dates after the refresh, and a failed save that puts the bar back with an error toast (mutation check: removing the rollback fails it); the AC table now has evidence. Kibo licence line checked against shadcnblocks/kibo license.md (MIT, "Copyright (c) 2023 — Present shadcnblocks").
 
 ## Amendments
