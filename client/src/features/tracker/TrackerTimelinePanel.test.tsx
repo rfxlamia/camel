@@ -86,6 +86,10 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		renderPanel();
 		fireEvent.click(screen.getByRole("button", { name: "Add milestone" }));
 		const form = screen.getByRole("form", { name: "Add milestone" });
+		expect(form.parentElement?.className).toContain("left-0");
+		expect(form.parentElement?.className).toContain(
+			"@min-[48rem]/project:right-0",
+		);
 		const add = within(form).getByRole("button", { name: "Add" });
 		fireEvent.change(within(form).getByLabelText("Name"), {
 			target: { value: "   " },

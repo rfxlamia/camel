@@ -7,6 +7,28 @@ const parse = (input: unknown) =>
 	parseWith(milestoneBody, input, { fieldErrors: true });
 
 describe("milestoneBody", () => {
+	it("trims dates before it compares the span", () => {
+		expect(
+			parse({
+				name: "Beta",
+				startDate: " 2026-12-01 ",
+				endDate: " 2026-12-20",
+			}),
+		).toEqual({
+			ok: true,
+			data: { name: "Beta", startDate: "2026-12-01", endDate: "2026-12-20" },
+		});
+		const inverted = parse({
+			name: "Beta",
+			startDate: " 2026-12-20",
+			endDate: "2026-12-01",
+		});
+		expect(inverted.ok).toBe(false);
+		if (!inverted.ok) {
+			expect(Object.keys(inverted.body.fieldErrors ?? {})).toContain("endDate");
+		}
+	});
+
 	it("accepts a trimmed name and an inclusive span", () => {
 		expect(
 			parse({

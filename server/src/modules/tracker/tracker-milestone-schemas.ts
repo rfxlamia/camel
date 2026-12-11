@@ -9,6 +9,7 @@ export const milestoneIdParam = positiveIdParam("invalid milestone id");
 function calendarDate(field: string) {
 	return z
 		.string({ error: `${field} must be YYYY-MM-DD` })
+		.trim()
 		.refine((value) => validateDueDate(value).valid, {
 			error: `${field} must be YYYY-MM-DD`,
 		});

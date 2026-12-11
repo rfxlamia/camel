@@ -1196,6 +1196,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 				title: "Survey",
 				surface: "bg-cat-mint-100",
 				ink: "text-cat-mint-700",
+				roadmap: "[--roadmap-accent:var(--color-cat-mint-500)]",
 			},
 			{
 				id: 10,
@@ -1203,6 +1204,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 				title: "Build",
 				surface: "bg-cat-peach-100",
 				ink: "text-cat-peach-700",
+				roadmap: "[--roadmap-accent:var(--color-cat-peach-500)]",
 			},
 			{
 				id: null,
@@ -1210,6 +1212,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 				title: "Publish",
 				surface: "bg-neutral-100",
 				ink: "text-neutral-700",
+				roadmap: "[--roadmap-accent:var(--color-neutral-500)]",
 			},
 		];
 		mockListWorkItems.mockResolvedValueOnce(
@@ -1236,7 +1239,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 		}
 
 		fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
-		for (const { name, title, surface, ink } of phases) {
+		for (const { name, title, surface, ink, roadmap } of phases) {
 			const [sidebar, timeline] = await screen.findAllByRole("group", {
 				name,
 			});
@@ -1247,7 +1250,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 			const bar = within(timeline).getByRole("button", {
 				name: new RegExp(`${title}: .*100% done`),
 			});
-			expect(bar.classList.contains(surface)).toBe(true);
+			expect(bar.classList.contains(roadmap)).toBe(true);
 			expect(bar.classList.contains(ink)).toBe(true);
 			expect((bar.firstElementChild as HTMLElement | null)?.style.width).toBe(
 				"100%",

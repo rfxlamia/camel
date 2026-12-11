@@ -84,7 +84,7 @@ export function TrackerMilestoneForm({
 				Add milestone
 			</button>
 			{open && (
-				<div className="tracker-milestone-popover absolute top-[calc(100%+0.5rem)] right-0 z-40 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border border-neutral-200 bg-white p-4 text-ink shadow-lg">
+				<div className="tracker-milestone-popover absolute top-[calc(100%+0.5rem)] left-0 z-40 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border border-neutral-200 bg-white p-4 text-ink shadow-lg @min-[48rem]/project:right-0 @min-[48rem]/project:left-auto">
 					<h2 id={`${id}-heading`} className="font-semibold text-base">
 						Add milestone
 					</h2>
