@@ -325,3 +325,25 @@ describe("timeline header and grid (AC4)", () => {
 		expect(screen.getByTestId("timeline-today").textContent).toBe("Today");
 	});
 });
+
+describe("timeline milestones (AC5)", () => {
+	it("draws a milestone as a diamond with its name and a dashed line", () => {
+		renderTimeline([item({ id: 1, startDate: "2026-12-08" })], "2026-12-09", {
+			milestones: [
+				{
+					id: 1,
+					projectId: 1,
+					name: "Beta",
+					date: "2026-12-10",
+					createdAt: "",
+				},
+			],
+		});
+		const list = screen.getByRole("list", { name: "Milestones" });
+		const diamond = within(list).getByTestId("gantt-milestone-diamond");
+		expect(diamond.classList.contains("rotate-45")).toBe(true);
+		expect(diamond.parentElement?.textContent).toContain("Beta");
+		const line = within(list).getByTestId("gantt-milestone-line");
+		expect(line.classList.contains("border-dashed")).toBe(true);
+	});
+});

@@ -28,8 +28,8 @@
 | C2 | Client: start date field in card detail, bar spans start..due | AC1 | — | DONE | b54389fd |
 | C3 | Vendor Kibo Gantt (split ≤300 lines), timeline on it with phase groups | AC2 | — | DONE | 5022c280 |
 | C4 | Bar content: range, avatar, %, check | AC3 | — | DONE | 425c689b |
-| C5 | Week header, weekends, single Today line, zoom/nav | AC4 | — | DONE | (this commit) |
-| C6 | Milestone diamonds + dashed lines | AC5 | — | TODO | — |
+| C5 | Week header, weekends, single Today line, zoom/nav | AC4 | — | DONE | 051eb550 |
+| C6 | Milestone diamonds + dashed lines | AC5 | — | DONE | (this commit) |
 | C7 | Click opens item; drag move/resize persists, 409 revert | AC6, AC8 | — | TODO | — |
 | C8 | Playwright e2e | AC7 | — | TODO | — |
 
@@ -72,5 +72,8 @@
 
 - 2026-12-11 C5 review APPROVED with 2 warnings, both applied: the Today label and milestone labels sit under the header (Today first, milestones 24px lower) so they never cover the week row; a weekend day that is today keeps its red text, and weekends are shaded by background only (no neutral-400 text). INFO applied: separate gantt-day / gantt-column testids, week cells truncate with a title, the page test checks the week row after Next. Zoom and Previous/Today/Next were already working and tested; no change there. Header height 52 -> 64 for the week row.
   Verify: tests red first (6 failing), green after; `npm run test` server 1653 passed, client 1902 passed; typecheck, lint clean; `make check` passed.
+
+- 2026-12-11 C6 review APPROVED with 2 warnings, both applied: the test asserts the diamond's rotate-45 and the line's border-dashed; the name keeps its warning-100 chip for readability. NOTICE.md lists the header and marker changes. Add/remove unchanged and still tested in TrackerTimelinePanel.test.tsx.
+  Verify: test red first (1 failing), green after; `npm run test` server 1653 passed, client 1903 passed; typecheck, lint clean; `make check` passed.
 
 ## Amendments

@@ -142,7 +142,7 @@ export interface GanttMarkerProps {
 	removeLabel?: string;
 }
 
-/** A dated marker: a label under the header, then a line through all rows. */
+/** A milestone: a diamond and its name under the header, then a dashed line through all rows. */
 export function GanttMarker({
 	date,
 	label,
@@ -163,7 +163,12 @@ export function GanttMarker({
 			}}
 			title={`${label}, ${detail}`}
 		>
-			<span className="pointer-events-auto flex items-center gap-1 whitespace-nowrap rounded-md bg-warning-100 px-2 py-0.5 text-neutral-800 text-xs">
+			<span className="pointer-events-auto flex items-center gap-1.5 whitespace-nowrap rounded-md bg-warning-100 px-2 py-0.5 text-neutral-800 text-xs">
+				<span
+					aria-hidden
+					data-testid="gantt-milestone-diamond"
+					className="size-2.5 shrink-0 rotate-45 rounded-[2px] bg-warning-500"
+				/>
 				{label}
 				<span className="sr-only">, {detail}</span>
 				{onRemove && (
@@ -177,7 +182,11 @@ export function GanttMarker({
 					</button>
 				)}
 			</span>
-			<span aria-hidden className="w-px flex-1 bg-warning-500" />
+			<span
+				aria-hidden
+				data-testid="gantt-milestone-line"
+				className="w-0 flex-1 border-warning-500 border-l border-dashed"
+			/>
 		</li>
 	);
 }

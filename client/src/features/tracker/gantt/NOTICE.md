@@ -7,8 +7,9 @@ commit 3d63cdb), used under the MIT License below.
 Changes for Camel: a fixed day window instead of infinite scroll, daily range
 only, string dates (`YYYY-MM-DD`) from `trackerTimelineModel.ts` for placement,
 React context instead of jotai, no extra npm dependencies, Camel design tokens
-instead of shadcn classes, and a visible remove button on markers instead of a
-context menu.
+instead of shadcn classes, a visible remove button on markers instead of a
+context menu, a week row and weekend shading in the header, and milestone
+markers drawn as a diamond with a dashed line.
 
 ---
 
