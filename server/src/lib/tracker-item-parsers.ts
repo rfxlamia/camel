@@ -211,7 +211,7 @@ export async function parseCardProjectPhase(
 	return parseProjectPhase(body, workspaceId, dbExec);
 }
 
-function parseOptionalDate(
+export function parseOptionalDate(
 	value: unknown,
 	field: "startDate" | "endDate",
 ): string | null | { error: string } {

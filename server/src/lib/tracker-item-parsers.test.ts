@@ -222,6 +222,7 @@ describe("reference parser characterization", () => {
 			"parseProjectPhase",
 			"parseCardProjectPhase",
 			"parseDateRange",
+			"parseOptionalDate",
 		];
 		expect(Object.keys(exports).sort()).toEqual(names.sort());
 		for (const value of Object.values(exports)) {

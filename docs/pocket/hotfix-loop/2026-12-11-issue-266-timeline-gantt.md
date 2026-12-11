@@ -1,0 +1,60 @@
+# Hotfix Loop — #266: Project timeline: functional Gantt on Kibo UI, styled after the Kanbo reference
+
+- Issue: https://github.com/rfxlamia/camel/issues/266
+- Branch: feat/timeline-gantt
+- Baseline SHA: 4703609c
+- Education: implement-by-agent (no Pocket Education section in CLAUDE.md)
+- Sync: off
+- Pacing: checkpoint
+
+## Acceptance Criteria (frozen 2026-12-11; V asked to start with hotfix-in-loop, added drag, picked Kibo UI Gantt)
+
+| AC | Statement | Status | Evidence |
+|----|-----------|--------|----------|
+| AC1 | Card start date can be set and cleared from its detail; start after due rejected with 400; timeline bar spans start to due | FAILING | — |
+| AC2 | Timeline renders with vendored Kibo Gantt (MIT notice kept), grouped by phase in order then No phase; header shows colour dot, CAPS name, item count | FAILING | — |
+| AC3 | Each bar shows date range, first assignee avatar, % progress, check when done | FAILING | — |
+| AC4 | Header shows week ranges above day columns, weekends shaded, one continuous Today line with label; 2/4 week zoom and Previous/Today/Next work | FAILING | — |
+| AC5 | Milestones show as diamonds with names and a dashed line through rows; add/remove still works | FAILING | — |
+| AC6 | Clicking a bar or item title opens the item's detail | FAILING | — |
+| AC7 | Playwright e2e sets a start date on a card, sees a multi-day bar, drags it and sees new dates | FAILING | — |
+| AC8 | Drag moves start+due, edge drag changes one; saved via workItemMutations.ts; persists after reload; 409 reverts bar and shows error | FAILING | — |
+
+## Chunks
+
+| # | Scope | Completes | Advances | Status | Commit |
+|---|-------|-----------|----------|--------|--------|
+| C1 | Server: board cards read/write startDate | — | AC1 | DONE | (this commit) |
+| C2 | Client: start date field in card detail, bar spans start..due | AC1 | — | TODO | — |
+| C3 | Vendor Kibo Gantt (split ≤300 lines), timeline on it with phase groups | AC2 | — | TODO | — |
+| C4 | Bar content: range, avatar, %, check | AC3 | — | TODO | — |
+| C5 | Week header, weekends, single Today line, zoom/nav | AC4 | — | TODO | — |
+| C6 | Milestone diamonds + dashed lines | AC5 | — | TODO | — |
+| C7 | Click opens item; drag move/resize persists, 409 revert | AC6, AC8 | — | TODO | — |
+| C8 | Playwright e2e | AC7 | — | TODO | — |
+
+| AC | Advanced by | Completed by |
+|----|-------------|--------------|
+| AC1 | C1 | C2 |
+| AC2 | — | C3 |
+| AC3 | — | C4 |
+| AC4 | — | C5 |
+| AC5 | — | C6 |
+| AC6 | — | C7 |
+| AC7 | — | C8 |
+| AC8 | — | C7 |
+
+## Log
+
+- 2026-12-11 Issue #266 created from V's request. ACs frozen.
+
+- 2026-12-11 C1 review round 1 BLOCKED (parseOptionalDate not exported; DATE->JS Date tz day shift). Round 2 APPROVED with 3 warnings, all applied:
+  C1 plan (final): (1) Test first: card-update-parse.test.ts (startDate valid/null/bad; cardDateOrderError) + cards-start-date.integration.test.ts (PATCH startDate 200; GET /work-items and /work-items/:key show it; typeof start_date string on selectWorkItemRows/selectBoardWorkItemRows rows; start>due 400 with fieldErrors; due-only before start 400; both valid 200 / bad 400; null clears; stale version + bad dates 409; title-only PATCH on card with bad dates 200; activity changed has startDate). (2) Parse: export parseOptionalDate; card-update-parse accepts startDate, hasStartDate flag, cardDateOrderError(setFields, flags, lockedRow) only when hasStartDate||hasDueDate. (3) Write: requireBoardCard selects start_date::text; check only when version undefined or equals locked version (else existing 409 path); changed += startDate; returning start_date::text. (4) Read: CardResponseRow.start_date required, buildCardResponse startDate; selectFullCard + board.ts selects; selectBoardWorkItemRows start_date::text; selectWorkItemRows start/end ::text; serializeBoardWorkItem startDate. (5) Verify server tests, full suite, typecheck, lint, make check.
+
+- 2026-12-11 C1 implemented and verified. Tests were red before the code (7 of 8 integration cases failed with the code stashed), green after.
+  Verify on branch: `npm run test` 164 files passed, 0 failed (server 1653 passed, client 1883 passed); `RUN_INTEGRATION=1 npm run test --workspace=server` 252 files passed, 2 skipped, 0 failed; typecheck clean; lint clean; `make check` exit 0.
+  Two existing tests needed updates for the new field: tracker-item-parsers.test.ts export list (+parseOptionalDate), card-response.integration.test.ts expected cards (+startDate: null).
+  One earlier full integration run had 2 failures in notifications/sse and agent/retry; those 4 files passed 3 of 3 reruns on this branch and on clean main, so they look flaky and are unrelated to C1.
+  AC1 is still FAILING until C2 (client field + bar).
+
+## Amendments

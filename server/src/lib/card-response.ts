@@ -30,6 +30,7 @@ export type CardResponseRow = {
 	started_at: Date | string | null;
 	done_at: Date | string | null;
 	due_date: string | null;
+	start_date: string | null;
 	workspace_id?: number;
 	workspace_name?: string;
 	key_number?: number | null;
@@ -116,6 +117,7 @@ export function buildCardResponse(
 		startedAt: toIso(row.started_at),
 		doneAt: toIso(row.done_at),
 		dueDate: row.due_date,
+		startDate: row.start_date,
 		status: status ? serializeVocabulary(status) : null,
 		priority: priority ? serializeVocabulary(priority) : null,
 		labels: hydration.labels.map(serializeVocabulary),
