@@ -13,13 +13,14 @@ import {
 	GanttProvider,
 	GanttSidebar,
 	GanttSidebarGroup,
-	GanttSidebarItem,
 	GanttTimeline,
 	GanttToday,
 	ganttMilestoneLaneClass,
 } from "./gantt";
 import { TrackerGanttBarContent } from "./TrackerGanttBarContent";
 import { TrackerProgressChip } from "./TrackerProgressBar";
+import { TrackerRoadmapItem } from "./TrackerRoadmapItem";
+import "./trackerRoadmap.css";
 import type { DragMode } from "./timelineReschedule";
 import {
 	buildTimeline,
@@ -89,7 +90,7 @@ function ItemRow({
 				end={row.dates.end}
 				label={barLabel(row)}
 				onOpen={onOpen}
-				className={`outline outline-1 -outline-offset-1 outline-current ${palette.surface} ${palette.ink}`}
+				className={`tracker-roadmap-bar ${palette.ink} ${palette.roadmap}`}
 			>
 				<TrackerGanttBarContent row={row} />
 			</GanttFeatureItem>
@@ -128,7 +129,11 @@ export function TrackerTimeline({
 	const rows = (
 		<GanttFeatureList>
 			{groups.map((g) => (
-				<GanttFeatureListGroup key={g.key} labelId={g.labelId}>
+				<GanttFeatureListGroup
+					key={g.key}
+					labelId={g.labelId}
+					bandClassName={g.palette.surface}
+				>
 					{g.all.map((row) => (
 						<ItemRow
 							key={row.item.key}
@@ -149,10 +154,9 @@ export function TrackerTimeline({
 			<GanttProvider
 				windowStart={windowStart}
 				days={days}
-				milestoneRows={rowCount}
+				milestoneRows={Math.max(1, rowCount)}
 			>
 				<GanttSidebar
-					hasMilestones={rowCount > 0}
 					itemCount={groups.reduce(
 						(count, group) => count + group.all.length,
 						0,
@@ -165,28 +169,16 @@ export function TrackerTimeline({
 							name={g.name}
 							count={g.all.length}
 							dotClassName={g.palette.dot}
+							bandClassName={g.palette.surface}
 							aside={<TrackerProgressChip rollup={g.rollup} />}
 						>
 							{g.all.map((row) => (
-								<GanttSidebarItem key={row.item.key}>
-									{open ? (
-										<button
-											type="button"
-											onClick={open(row.item)}
-											className="w-fit max-w-full cursor-pointer text-left font-medium text-neutral-900 text-sm any-pointer-coarse:after:absolute any-pointer-coarse:after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-primary-600"
-										>
-											<span className="block truncate">{row.item.title}</span>
-										</button>
-									) : (
-										<p className="truncate font-medium text-neutral-900 text-sm">
-											{row.item.title}
-										</p>
-									)}
-									<p className="truncate text-neutral-600 text-xs">
-										<span>{row.assignee}</span>
-										{!row.bar && <span> · {row.percent}%</span>}
-									</p>
-								</GanttSidebarItem>
+								<TrackerRoadmapItem
+									key={row.item.key}
+									row={row}
+									toneClass={g.palette.ink}
+									onOpen={open?.(row.item)}
+								/>
 							))}
 						</GanttSidebarGroup>
 					))}
@@ -194,31 +186,30 @@ export function TrackerTimeline({
 				<GanttTimeline>
 					<GanttHeader today={today} />
 					<GanttColumns />
+					<div aria-hidden className={ganttMilestoneLaneClass} />
 					{rowCount > 0 && (
-						<>
-							<div aria-hidden className={ganttMilestoneLaneClass} />
-							<ul
-								aria-label="Milestones"
-								className="pointer-events-none absolute inset-0"
-							>
-								{markers.map(({ milestone, col, row, labelBefore }) => (
-									<GanttMarker
-										key={milestone.id}
-										col={col}
-										row={row}
-										labelBefore={labelBefore}
-										label={milestone.name}
-										detail={formatDueDate(milestone.date)}
-										removeLabel={`Remove milestone ${milestone.name}`}
-										onRemove={
-											onRemoveMilestone
-												? () => onRemoveMilestone(milestone)
-												: undefined
-										}
-									/>
-								))}
-							</ul>
-						</>
+						<ul
+							aria-label="Milestones"
+							className="pointer-events-none absolute inset-0"
+						>
+							{markers.map(({ milestone, col, row, labelBefore }, index) => (
+								<GanttMarker
+									key={milestone.id}
+									col={col}
+									row={row}
+									labelBefore={labelBefore}
+									label={milestone.name}
+									detail={formatDueDate(milestone.date)}
+									markClassName={getTrackerPalette(index).mark}
+									removeLabel={`Remove milestone ${milestone.name}`}
+									onRemove={
+										onRemoveMilestone
+											? () => onRemoveMilestone(milestone)
+											: undefined
+									}
+								/>
+							))}
+						</ul>
 					)}
 					{onReschedule ? (
 						<GanttDragArea

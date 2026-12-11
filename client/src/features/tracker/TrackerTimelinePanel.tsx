@@ -5,7 +5,7 @@ import { formatDueDate, todayISODate } from "../../shared/boardViewUtils";
 import { TrackerMilestoneForm } from "./TrackerMilestoneForm";
 import { TrackerSegmented } from "./TrackerSegmented";
 import { TrackerTimeline } from "./TrackerTimeline";
-import { addDays, mondayOf } from "./trackerTimelineModel";
+import { addDays, dayDiff, mondayOf } from "./trackerTimelineModel";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 import { useTrackerMilestones } from "./useTrackerMilestones";
 
@@ -37,7 +37,8 @@ export function TrackerTimelinePanel({
 	const [days, setDays] = useState(14);
 	const [offset, setOffset] = useState(0);
 	const today = todayISODate();
-	const windowStart = addDays(mondayOf(today), offset * days);
+	const firstMonday = mondayOf(today);
+	const windowStart = addDays(firstMonday, offset * days);
 	const windowEnd = addDays(windowStart, days - 1);
 	const milestones = useTrackerMilestones(workspaceId, project.id, project);
 
@@ -95,7 +96,15 @@ export function TrackerTimelinePanel({
 						Today
 					</button>
 				</div>
-				<TrackerMilestoneForm onAdd={milestones.add} />
+				<TrackerMilestoneForm
+					defaultDate={
+						today >= windowStart && today <= windowEnd ? today : windowStart
+					}
+					onAdd={async (name, date) => {
+						await milestones.add(name, date);
+						setOffset(Math.floor(dayDiff(firstMonday, date) / days));
+					}}
+				/>
 			</div>
 			{milestones.error && (
 				<p

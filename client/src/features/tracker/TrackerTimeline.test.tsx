@@ -204,11 +204,10 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 		).toBeTruthy();
 	});
 
-	it("outlines the scheduled span when an item has zero progress", () => {
+	it("keeps the raised bar surface when an item has zero progress", () => {
 		renderTimeline([item({ id: 1, startDate: "2026-12-08" })]);
 		const bar = screen.getByRole("img", { name: /T-1 Item 1: .*0% done/ });
-		expect(bar.classList.contains("outline-1")).toBe(true);
-		expect(bar.classList.contains("outline-current")).toBe(true);
+		expect(bar.classList.contains("tracker-roadmap-bar")).toBe(true);
 	});
 
 	it("says when a bar runs past the visible window", () => {
@@ -338,6 +337,22 @@ describe("timeline bar content (AC3)", () => {
 			"100%",
 		);
 		expect(within(bar).getByTestId("gantt-bar-done")).toBeTruthy();
+	});
+
+	it("keeps the assignee picture on a one-day bar", () => {
+		const { timeline } = renderTimeline([
+			item({
+				id: 1,
+				startDate: "2026-12-10",
+				endDate: "2026-12-10",
+				assignees: [{ id: 5, username: "budi", displayName: "Budi" }],
+			}),
+		]);
+		const bar = within(timeline).getByRole("img");
+		const avatar = within(bar).getByTestId("gantt-bar-avatar");
+		expect(avatar.className).not.toContain("hidden");
+		expect(avatar.textContent).toBe("BU");
+		expect(within(bar).getByTestId("gantt-bar-percent").textContent).toBe("0%");
 	});
 
 	it("leaves out the avatar and check for an unassigned item in progress", () => {

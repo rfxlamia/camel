@@ -5,11 +5,9 @@ import { ganttMilestoneLaneClass, ganttPhaseClass } from "./GanttContext";
 /** Sticky left column holding one group per phase. */
 export function GanttSidebar({
 	itemCount,
-	hasMilestones,
 	children,
 }: {
 	itemCount: number;
-	hasMilestones: boolean;
 	children: ReactNode;
 }) {
 	return (
@@ -26,17 +24,15 @@ export function GanttSidebar({
 					{itemCount} {itemCount === 1 ? "task" : "tasks"}
 				</span>
 			</div>
-			{hasMilestones && (
-				<div
-					className={`flex items-start gap-2 px-3 py-2 text-neutral-700 text-xs ${ganttMilestoneLaneClass}`}
-				>
-					<span
-						aria-hidden
-						className="mt-0.5 size-2.5 shrink-0 rotate-45 rounded-[2px] border border-warning-500 bg-warning-100"
-					/>
-					Milestones
-				</div>
-			)}
+			<div
+				className={`flex items-center gap-2 px-3 text-neutral-600 text-xs ${ganttMilestoneLaneClass}`}
+			>
+				<span
+					aria-hidden
+					className="size-2.5 shrink-0 rotate-45 rounded-[3px] border border-primary-500 bg-primary-100 shadow-[inset_0_1px_0_rgb(255_255_255/0.8)]"
+				/>
+				Milestones
+			</div>
 			{children}
 		</div>
 	);
@@ -47,8 +43,10 @@ export interface GanttSidebarGroupProps {
 	labelId: string;
 	name: string;
 	count: number;
-	/** Colour class for the dot, e.g. `bg-cat-sky-500`. */
+	/** Colour class for the mark, e.g. `bg-cat-sky-500`. */
 	dotClassName: string;
+	/** Same pastel as this phase's bars, so the band matches the timeline. */
+	bandClassName: string;
 	/** Extra content at the end of the header, such as a progress chip. */
 	aside?: ReactNode;
 	children: ReactNode;
@@ -60,6 +58,7 @@ export function GanttSidebarGroup({
 	name,
 	count,
 	dotClassName,
+	bandClassName,
 	aside,
 	children,
 }: GanttSidebarGroupProps) {
@@ -68,33 +67,29 @@ export function GanttSidebarGroup({
 			<div
 				data-testid="gantt-phase-header"
 				data-phase={name}
-				className={`flex min-w-0 items-center gap-2 px-3 ${ganttPhaseClass}`}
+				className={`flex min-w-0 items-center gap-2 px-3 ${bandClassName} ${ganttPhaseClass}`}
 			>
 				<span
 					aria-hidden
 					data-testid="gantt-phase-dot"
-					className={`size-2 shrink-0 rounded-full ${dotClassName}`}
+					className={`size-4 shrink-0 rounded-md shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] ${dotClassName}`}
 				/>
 				<span
 					id={labelId}
 					title={name}
-					className="min-w-0 truncate font-semibold text-neutral-800 text-xs uppercase tracking-[0.06em]"
+					className="min-w-0 truncate font-semibold text-neutral-700 text-xs uppercase tracking-[0.07em]"
 				>
 					{name}
 				</span>
 				<span
 					data-testid="gantt-phase-count"
-					className="shrink-0 text-neutral-600 text-xs tabular-nums"
+					className="ml-auto shrink-0 text-neutral-600 text-xs tabular-nums"
 				>
 					{count}
 				</span>
-				{aside && (
-					<span className="ml-auto max-w-[44%] shrink-0 text-right leading-none">
-						{aside}
-					</span>
-				)}
+				{aside && <span className="sr-only">{aside}</span>}
 			</div>
-			<ul>{children}</ul>
+			<ul className="m-0 list-none p-0">{children}</ul>
 		</div>
 	);
 }
@@ -103,7 +98,7 @@ export function GanttSidebarGroup({
 export function GanttSidebarItem({ children }: { children: ReactNode }) {
 	return (
 		<li
-			className="relative flex min-w-0 flex-col justify-center px-3"
+			className="relative min-w-0 overflow-hidden"
 			style={{ height: "var(--gantt-row-height)" }}
 		>
 			{children}

@@ -14,9 +14,12 @@ export function GanttFeatureList({ children }: { children: ReactNode }) {
 /** A phase band and the scheduled rows beneath it. */
 export function GanttFeatureListGroup({
 	labelId,
+	bandClassName,
 	children,
 }: {
 	labelId: string;
+	/** Same pastel as the sidebar phase band. */
+	bandClassName: string;
 	children: ReactNode;
 }) {
 	return (
@@ -24,7 +27,7 @@ export function GanttFeatureListGroup({
 			<div
 				aria-hidden
 				data-testid="gantt-phase-separator"
-				className={ganttPhaseClass}
+				className={`${bandClassName} ${ganttPhaseClass}`}
 			/>
 			{children}
 		</div>
@@ -83,8 +86,8 @@ export function GanttFeatureItem({
 	const box = {
 		left: `calc(var(--gantt-column-width) * ${bar.startCol})`,
 		width: `calc(var(--gantt-column-width) * ${bar.span})`,
-		top: 6,
-		height: "calc(var(--gantt-row-height) - 12px)",
+		top: 8,
+		height: "calc(var(--gantt-row-height) - 16px)",
 	};
 
 	if (!onOpen) {

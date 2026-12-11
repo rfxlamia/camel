@@ -115,6 +115,28 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		).toBe("GA");
 	});
 
+	it("brings a newly saved milestone outside the current range into view", async () => {
+		const launch = ms(4, "Launch", "2027-01-15");
+		listTrackerMilestones
+			.mockResolvedValueOnce({ milestones: [] })
+			.mockResolvedValue({ milestones: [launch] });
+		createTrackerMilestone.mockResolvedValue(launch);
+		renderPanel();
+		fireEvent.click(screen.getByRole("button", { name: "Add milestone" }));
+		const form = within(screen.getByRole("form", { name: "Add milestone" }));
+		fireEvent.change(form.getByLabelText("Name"), {
+			target: { value: launch.name },
+		});
+		fireEvent.change(form.getByLabelText("Date"), {
+			target: { value: launch.date },
+		});
+		fireEvent.click(form.getByRole("button", { name: "Add" }));
+		expect(
+			await screen.findByRole("button", { name: "Remove milestone Launch" }),
+		).toBeTruthy();
+		expect(screen.getByText("Jan 4 to Jan 17")).toBeTruthy();
+	});
+
 	it("removes a milestone", async () => {
 		listTrackerMilestones
 			.mockResolvedValueOnce({ milestones: [ms(1, "Beta", "2026-12-10")] })

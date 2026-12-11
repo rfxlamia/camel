@@ -17,24 +17,18 @@ export function TrackerGanttBarContent({ row }: { row: TimelineRow }) {
 		<>
 			<span
 				aria-hidden
-				className="absolute inset-y-0 left-0 bg-current opacity-20"
+				className="tracker-roadmap-fill pointer-events-none absolute inset-y-0 left-0 rounded-r-full"
 				style={{ width: `${percent}%` }}
 			/>
 			<span className="@container/bar block h-full" aria-hidden>
-				<span className="relative flex h-full min-w-0 items-center gap-1 px-1 text-xs @max-[3.5rem]/bar:gap-0 @max-[3.5rem]/bar:px-0.5">
+				<span className="relative flex h-full min-w-0 items-center gap-1 px-1 text-xs">
 					{first && (
-						<span
-							data-testid="gantt-bar-avatar"
-							className={
-								completed
-									? "shrink-0 @max-[5.5rem]/bar:hidden"
-									: "shrink-0 @max-[4.25rem]/bar:hidden"
-							}
-						>
+						<span data-testid="gantt-bar-avatar" className="shrink-0">
 							<UserAvatar
 								userId={first.id}
 								name={first.displayName || first.username}
-								size={20}
+								size={18}
+								className="ring-1 ring-white/90"
 							/>
 						</span>
 					)}
@@ -43,17 +37,21 @@ export function TrackerGanttBarContent({ row }: { row: TimelineRow }) {
 					/>
 					<span
 						data-testid="gantt-bar-percent"
-						className="shrink-0 tabular-nums"
+						className={`shrink-0 font-semibold tabular-nums ${completed ? "@min-[3.5rem]/bar:sr-only" : ""}`}
 					>
 						{percent}%
 					</span>
 					{completed && (
-						<Check
+						<span
 							data-testid="gantt-bar-done"
-							aria-hidden
-							className="size-3.5 shrink-0 @max-[3.5rem]/bar:hidden"
-							strokeWidth={3}
-						/>
+							className="tracker-roadmap-done grid size-4 shrink-0 place-items-center rounded-full @max-[3.5rem]/bar:hidden"
+						>
+							<Check
+								aria-hidden
+								className="size-3 text-white"
+								strokeWidth={3}
+							/>
+						</span>
 					)}
 				</span>
 			</span>
@@ -89,7 +87,7 @@ function BarDateRange({ label }: { label: string | null }) {
 			<span
 				ref={textRef}
 				data-testid="gantt-bar-range"
-				className="block w-max whitespace-nowrap font-medium tabular-nums"
+				className="block w-max whitespace-nowrap font-semibold tabular-nums"
 				style={{ visibility: fits ? "visible" : "hidden" }}
 			>
 				{label}

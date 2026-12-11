@@ -128,7 +128,7 @@ export function GanttToday({ today }: { today: string }) {
 		<div
 			aria-hidden
 			data-testid="timeline-today"
-			className="pointer-events-none absolute bottom-0 z-[5] w-px bg-ink/65"
+			className="pointer-events-none absolute bottom-0 z-[5] w-0.5 -translate-x-1/2 bg-ink"
 			style={{
 				left: `calc(var(--gantt-column-width) * ${col + 0.5})`,
 				top: "var(--gantt-header-height)",
@@ -144,6 +144,8 @@ export interface GanttMarkerProps {
 	label: string;
 	/** Text after the label for screen readers and the tooltip. */
 	detail: string;
+	/** Border and fill classes for the diamond and its dashed line. */
+	markClassName?: string;
 	onRemove?: () => void;
 	removeLabel?: string;
 }
@@ -155,6 +157,7 @@ export function GanttMarker({
 	labelBefore,
 	label,
 	detail,
+	markClassName = "border-warning-500 bg-warning-100",
 	onRemove,
 	removeLabel,
 }: GanttMarkerProps) {
@@ -170,7 +173,7 @@ export function GanttMarker({
 			<span
 				aria-hidden
 				data-testid="gantt-milestone-diamond"
-				className="absolute top-[calc(var(--gantt-milestone-row-height)/2)] z-20 size-2.5 -translate-1/2 rotate-45 rounded-[2px] border border-warning-500 bg-warning-100"
+				className={`absolute top-[calc(var(--gantt-milestone-row-height)/2)] z-20 size-3 -translate-1/2 rotate-45 rounded-[3px] border shadow-[inset_0_1px_0_rgb(255_255_255/0.8)] ${markClassName}`}
 			/>
 			<span
 				className={`pointer-events-auto absolute z-20 flex h-(--gantt-milestone-row-height) w-max items-center gap-1 whitespace-nowrap text-neutral-800 text-xs ${labelBefore ? "right-2" : "left-2"}`}
@@ -194,7 +197,7 @@ export function GanttMarker({
 			<span
 				aria-hidden
 				data-testid="gantt-milestone-line"
-				className="absolute top-[calc(var(--gantt-milestone-row-height)/2)] bottom-0 z-[6] border-warning-500 border-l border-dashed"
+				className={`absolute top-[calc(var(--gantt-milestone-row-height)/2)] bottom-0 z-[6] border-l border-dashed ${markClassName}`}
 			/>
 		</li>
 	);

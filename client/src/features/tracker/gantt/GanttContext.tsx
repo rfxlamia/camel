@@ -23,7 +23,7 @@ export interface GanttContextValue {
 }
 
 const FALLBACK_SIDEBAR_WIDTH = 224;
-const ROW_HEIGHT = 40;
+const ROW_HEIGHT = 44;
 const PHASE_HEIGHT = 32;
 const MILESTONE_ROW_HEIGHT = 32;
 const HEADER_HEIGHT = 56;
@@ -45,7 +45,7 @@ export function useGantt(): GanttContextValue {
 }
 
 export const ganttPhaseClass =
-	"h-(--gantt-phase-height) border-neutral-200 border-t bg-neutral-50";
+	"h-(--gantt-phase-height) border-neutral-100 border-t";
 export const ganttMilestoneLaneClass =
 	"h-(--gantt-milestones-height) border-neutral-200 border-b";
 
@@ -126,7 +126,7 @@ export function GanttProvider({
 		<GanttContext.Provider value={value}>
 			<div
 				ref={ref}
-				className={`gantt relative isolate grid w-full overflow-x-auto rounded-lg border border-neutral-200 bg-white any-pointer-coarse:[--gantt-touch-row-height:2.75rem] ${className}`}
+				className={`gantt relative isolate grid w-full overflow-x-auto rounded-xl border border-neutral-200 bg-white shadow-sm any-pointer-coarse:[--gantt-touch-row-height:3rem] ${className}`}
 				style={cssVariables}
 			>
 				{children}
