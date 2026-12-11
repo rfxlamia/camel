@@ -37,6 +37,7 @@ describe("mode nav order", () => {
 		expect(KANBAN_NAV.map((i) => i.to)).toEqual([
 			"/my-work",
 			"/board",
+			"/projects",
 			"/tracker",
 			"/inbox",
 			"/dashboard",

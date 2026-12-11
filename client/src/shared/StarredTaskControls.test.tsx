@@ -63,7 +63,7 @@ const saved = [
 		targetId: 9,
 		workspaceId: 1,
 		title: "Launch",
-		href: "/tracker/p/9",
+		href: "/projects/9",
 	},
 	{
 		kind: "task",

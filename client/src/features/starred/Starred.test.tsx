@@ -235,6 +235,7 @@ function LocationProbe() {
 	return <output data-testid="location">{useLocation().pathname}</output>;
 }
 it("stars a project from the project row without navigating", async () => {
+	localStorage.clear();
 	Object.defineProperty(window, "matchMedia", {
 		configurable: true,
 		value: () => ({
@@ -252,7 +253,9 @@ it("stars a project from the project row without navigating", async () => {
 	render(
 		<MemoryRouter>
 			<StarredProvider>
-				<SidebarProjects workspaceId={1} />
+				<SidebarProjects workspaceId={1}>
+					<a href="/projects">Projects</a>
+				</SidebarProjects>
 				<LocationProbe />
 			</StarredProvider>
 		</MemoryRouter>,
@@ -262,7 +265,7 @@ it("stars a project from the project row without navigating", async () => {
 	});
 	expect(
 		screen.getByRole("link", { name: /Launch/ }).getAttribute("href"),
-	).toBe("/tracker/p/9");
+	).toBe("/projects/9");
 	expect(button.className).toContain("[@media(hover:hover)]:opacity-0");
 	expect(button.className).toContain("group-hover:opacity-100");
 	expect(button.className).toContain("group-focus-within:opacity-100");
@@ -273,7 +276,7 @@ it("stars a project from the project row without navigating", async () => {
 			targetId: 9,
 			workspaceId: 1,
 			title: "Launch",
-			href: "/tracker/p/9",
+			href: "/projects/9",
 		},
 	]);
 	fireEvent.click(button);

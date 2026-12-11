@@ -78,30 +78,39 @@ export default function Sidebar({
 				className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2"
 				aria-label="Main"
 			>
-				{activeNav.map(({ to, label, icon: Icon }) => (
-					<NavLink
-						key={to}
-						to={to}
-						className={navLinkClass}
-						title={label}
-						aria-label={collapsed ? label : undefined}
-					>
-						<Icon size={18} className="shrink-0" aria-hidden />
-						<span className={labelClass}>{label}</span>
-						{to === "/my-work" && <MyWorkCountBadge />}
-						{to === "/inbox" && (
-							<CountBadge
-								count={unreadCount}
-								max={9}
-								label={`${unreadCount} unread notifications`}
-							/>
-						)}
-					</NavLink>
-				))}
+				{activeNav.map(({ to, label, icon: Icon }) => {
+					const link = (
+						<NavLink
+							key={to}
+							to={to}
+							className={navLinkClass}
+							title={label}
+							aria-label={collapsed ? label : undefined}
+						>
+							<Icon size={18} className="shrink-0" aria-hidden />
+							<span className={labelClass}>{label}</span>
+							{to === "/my-work" && <MyWorkCountBadge />}
+							{to === "/inbox" && (
+								<CountBadge
+									count={unreadCount}
+									max={9}
+									label={`${unreadCount} unread notifications`}
+								/>
+							)}
+						</NavLink>
+					);
+					// Projects carries its own project list as an accordion.
+					return to === "/projects" &&
+						!collapsed &&
+						activeWorkspaceId != null ? (
+						<SidebarProjects key={to} workspaceId={activeWorkspaceId}>
+							{link}
+						</SidebarProjects>
+					) : (
+						link
+					);
+				})}
 				{!collapsed && <StarredSidebar />}
-				{mode === "kanban" && !collapsed && activeWorkspaceId != null && (
-					<SidebarProjects workspaceId={activeWorkspaceId} />
-				)}
 			</nav>
 
 			{/* Footer */}

@@ -204,7 +204,7 @@ export async function shootCollaboration({
 	}
 	if (projectId !== null) {
 		await shoot("timeline", "Tracker: timeline with milestones", async () => {
-			await page.goto(`${baseUrl}/tracker/p/${projectId}?view=timeline`);
+			await page.goto(`${baseUrl}/projects/${projectId}?view=timeline`);
 			await page.getByRole("list", { name: "Milestones" }).waitFor();
 			await settle(page);
 		});

@@ -299,7 +299,7 @@ describe("Cycle Map — map data (unit)", () => {
 			"TrackerConfirmDialog.tsx",
 			"TrackerProjectHeader.tsx",
 			"TrackerProjectCreateModal.tsx",
-			"TrackerTabs.tsx",
+			// TrackerTabs.tsx was deleted in #264 (Projects left Tracker).
 			"TrackerChangelog.tsx",
 			"TrackerDateFields.tsx",
 			"TrackerProperties.tsx",
@@ -940,7 +940,7 @@ describe("Cycle Map — map data (unit)", () => {
 			"expected BoardPage not to move into features/board/ yet",
 		);
 		for (const name of [
-			"TrackerTabs.tsx",
+			"TrackerProjectsTab.tsx",
 			"TrackerChangelog.tsx",
 			"TrackerRow.tsx",
 		]) {
@@ -960,7 +960,7 @@ describe("Cycle Map — map data (unit)", () => {
 			"BoardContext must live under features/board/ after T9",
 		);
 		for (const name of [
-			"TrackerTabs.tsx",
+			"TrackerProjectsTab.tsx",
 			"TrackerChangelog.tsx",
 			"TrackerRow.tsx",
 		]) {
@@ -1360,7 +1360,8 @@ describe("Cycle Map — map data (unit)", () => {
 
 		// Tracker stubs remain thin re-exports of the tracker feature.
 		const stubs = listFiles("client/src/components");
-		assert.equal(stubs.length, 25, "expected the 25 documented tracker stubs");
+		// 24 since #264 deleted the TrackerTabs stub.
+		assert.equal(stubs.length, 24, "expected the 24 documented tracker stubs");
 		for (const stub of stubs) {
 			assert.ok(
 				stub.startsWith("client/src/components/tracker/"),

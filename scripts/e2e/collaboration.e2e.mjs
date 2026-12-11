@@ -142,7 +142,7 @@ test("a card takes a checklist item and a comment", async () => {
 });
 
 test("a project timeline takes and drops a milestone", async () => {
-	await page.goto(`${BASE_URL}/tracker/p/${projectId}?view=timeline`);
+	await page.goto(`${BASE_URL}/projects/${projectId}?view=timeline`);
 	const view = page.getByRole("group", { name: "View" });
 	await view.waitFor();
 	assert.equal(

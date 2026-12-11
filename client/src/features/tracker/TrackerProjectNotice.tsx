@@ -20,7 +20,7 @@ export default function TrackerProjectNotice({
 					<p className="text-neutral-600 text-sm">Project not found.</p>
 					<button type="button" onClick={onAction} className={ACTION_CLASS}>
 						<ArrowLeft size={14} aria-hidden />
-						Back to Tracker
+						Back to Projects
 					</button>
 				</>
 			) : (

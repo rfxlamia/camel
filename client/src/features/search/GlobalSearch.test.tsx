@@ -67,7 +67,7 @@ const project = {
 	targetId: 9,
 	workspaceId: 1,
 	title: "Launch project",
-	href: "/tracker/p/9",
+	href: "/projects/9",
 };
 describe("global command palette", () => {
 	it.each([
@@ -109,7 +109,7 @@ describe("global command palette", () => {
 		fireEvent.keyDown(input, { key: "ArrowDown" });
 		fireEvent.keyDown(input, { key: "Enter" });
 		await waitFor(() =>
-			expect(screen.getByTestId("location").textContent).toBe("/tracker/p/9"),
+			expect(screen.getByTestId("location").textContent).toBe("/projects/9"),
 		);
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
