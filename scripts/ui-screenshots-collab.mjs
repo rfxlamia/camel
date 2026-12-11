@@ -91,11 +91,20 @@ async function seedCard({ browser, page, baseUrl, workspaceId, teammate }) {
 	const card = await api("post", "/cards", { columnId, title: CARD_TITLE });
 	const path = `/cards/${card.id}`;
 	const steps = ["Draft the welcome copy", "Review with design", "Ship it"];
-	const first = await api("post", `${path}/checklist`, { title: steps[0] });
+	// Checklist writes carry the card version and answer the bumped one.
+	let version = card.version;
+	const first = await api("post", `${path}/checklist`, {
+		title: steps[0],
+		version,
+	});
+	version = first.cardVersion;
 	for (const title of steps.slice(1)) {
-		await api("post", `${path}/checklist`, { title });
+		({ cardVersion: version } = await api("post", `${path}/checklist`, {
+			title,
+			version,
+		}));
 	}
-	await api("patch", `${path}/checklist/${first.id}`, { done: true });
+	await api("patch", `${path}/checklist/${first.id}`, { done: true, version });
 	await api("post", `${path}/comments`, {
 		body: "First pass of the welcome copy is in the doc.",
 	});
