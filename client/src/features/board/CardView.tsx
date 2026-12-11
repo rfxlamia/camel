@@ -1,6 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Check, MessageSquare, PanelRightOpen } from "lucide-react";
+import { Check, MessageSquare } from "lucide-react";
 import { memo } from "react";
 import { isCardDone, isDueOverdue } from "../../shared/boardViewUtils";
 import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
@@ -8,8 +8,8 @@ import type { Card } from "../../types";
 import type { BoardContextValue } from "./boardContextDefinition";
 import { CardAssigneeChip } from "./CardAssigneeChip";
 import { CardChecklistChip } from "./CardChecklistChip";
+import { CardDetailsReveal, useCardDetailsHover } from "./CardDetailsReveal";
 import { CardDueDateChip } from "./CardDueDateChip";
-import { CardInlineEditFrame } from "./CardInlineEditFrame";
 import { CardLabelsChip } from "./CardLabelsChip";
 import { CardPhaseChip } from "./CardPhaseChip";
 import { CardPriorityChip } from "./CardPriorityChip";
@@ -34,7 +34,6 @@ export function CardBody({
 	onProjectChange,
 	onPhaseChange,
 	checklistEditable = false,
-	onOpenDetails,
 }: {
 	card: Card;
 	onDueDateChange?: (dueDate: string | null) => Promise<unknown> | undefined;
@@ -47,8 +46,6 @@ export function CardBody({
 	onPhaseChange?: (phaseId: number | null) => Promise<unknown> | undefined;
 	/** Lets the checklist bar open a popover to check items off. */
 	checklistEditable?: boolean;
-	/** Shows the "Open details" button; omit on read-only cards. */
-	onOpenDetails?: () => void;
 }) {
 	const done = isCardDone(card);
 	const overdue = isDueOverdue(card);
@@ -71,19 +68,6 @@ export function CardBody({
 					<span className="shrink-0 pt-0.5 font-mono text-[11px] leading-tight text-neutral-600 tabular-nums">
 						{card.key}
 					</span>
-				)}
-				{onOpenDetails && (
-					<CardInlineEditFrame className="-mt-1 -mr-1.5 inline-flex shrink-0">
-						<button
-							type="button"
-							aria-label={`Open details for ${card.title}`}
-							title="Open details"
-							onClick={onOpenDetails}
-							className="inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 any-pointer-coarse:size-11"
-						>
-							<PanelRightOpen size={14} aria-hidden />
-						</button>
-					</CardInlineEditFrame>
 				)}
 			</div>
 			<div className="flex items-start gap-2">
@@ -203,6 +187,7 @@ function CardView({ card, onOpen, onSaveCard }: Props) {
 		id: `card-${card.id}`,
 		data: { type: "card", card },
 	});
+	const details = useCardDetailsHover();
 
 	return (
 		<div
@@ -213,6 +198,12 @@ function CardView({ card, onOpen, onSaveCard }: Props) {
 			}}
 			{...attributes}
 			{...listeners}
+			onPointerDown={(event) => {
+				listeners?.onPointerDown?.(event);
+				details.collapseNow();
+			}}
+			onPointerEnter={details.onPointerEnter}
+			onPointerLeave={details.onPointerLeave}
 			className={`group relative cursor-grab touch-none rounded-lg border border-neutral-200 bg-white py-2.5 pr-3 pl-3.5 shadow-md transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-neutral-300 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 active:cursor-grabbing ${
 				isDragging ? "opacity-40" : ""
 			}`}
@@ -260,7 +251,12 @@ function CardView({ card, onOpen, onSaveCard }: Props) {
 						: undefined
 				}
 				checklistEditable={Boolean(onSaveCard)}
-				onOpenDetails={() => onOpen(card)}
+			/>
+			<CardDetailsReveal
+				title={card.title}
+				revealed={details.revealed}
+				instant={details.instant}
+				onOpen={() => onOpen(card)}
 			/>
 		</div>
 	);
