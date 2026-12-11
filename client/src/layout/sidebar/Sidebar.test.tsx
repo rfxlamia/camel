@@ -1,6 +1,7 @@
 import {
 	act,
 	cleanup,
+	fireEvent,
 	render,
 	screen,
 	waitFor,
@@ -66,11 +67,17 @@ vi.mock("./SignOutPopover", () => ({ SignOutPopover: () => null }));
 import { MobileNav } from "./MobileNav";
 import Sidebar from "./Sidebar";
 
-function sidebarElement() {
+function sidebarElement({
+	entry = "/",
+	collapsed = false,
+}: {
+	entry?: string;
+	collapsed?: boolean;
+} = {}) {
 	return (
-		<MemoryRouter>
+		<MemoryRouter initialEntries={[entry]}>
 			<Sidebar
-				collapsed={false}
+				collapsed={collapsed}
 				onToggle={vi.fn()}
 				mode="kanban"
 				onModeChange={vi.fn()}
@@ -245,6 +252,7 @@ function emitEvent(channel: keyof typeof eventHandlers, type: string) {
 
 describe("sidebar project rows", () => {
 	beforeEach(() => {
+		localStorage.clear();
 		vi.stubGlobal("matchMedia", () => ({
 			matches: true,
 			addEventListener: vi.fn(),
@@ -257,6 +265,7 @@ describe("sidebar project rows", () => {
 		cleanup();
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
+		localStorage.clear();
 	});
 
 	it("shows rounded project rollups and distinguishes empty, canceled and unfinished work", async () => {
@@ -278,21 +287,16 @@ describe("sidebar project rows", () => {
 		render(sidebarElement());
 
 		const alpha = await screen.findByRole("link", { name: /Alpha/ });
-		expect(alpha.getAttribute("href")).toBe("/tracker/p/7");
+		expect(alpha.getAttribute("href")).toBe("/projects/7");
 		expect(within(alpha).queryByText("33%")).toBeNull();
 		expect(within(alpha).getByText("2 open")).toBeTruthy();
 		const alphaBar = within(alpha).getByRole("progressbar");
 		expect(alphaBar.getAttribute("aria-valuenow")).toBe("33");
 		expect(alphaBar.className).toContain("h-1");
-		const heading = screen.getByRole("heading", { name: "Projects" });
-		for (const token of [
-			"text-[10px]",
-			"font-bold",
-			"uppercase",
-			"tracking-[0.08em]",
-			"text-neutral-600",
-		])
-			expect(heading.className).toContain(token);
+		// The list lives inside the Projects nav item, not under its own heading.
+		expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
+		const list = screen.getByRole("list", { name: "Projects" });
+		expect(within(list).getByRole("link", { name: /Alpha/ })).toBeTruthy();
 		expect(
 			screen.getByRole("link", { name: "Tracker" }).getAttribute("href"),
 		).toBe("/tracker");
@@ -453,5 +457,132 @@ describe("sidebar project rows", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe("sidebar projects accordion", () => {
+	beforeEach(() => {
+		localStorage.clear();
+		vi.stubGlobal("matchMedia", () => ({
+			matches: true,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		}));
+		selectWorkspace(1);
+	});
+
+	afterEach(() => {
+		cleanup();
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+		localStorage.clear();
+	});
+
+	function mockProjects(count: number) {
+		vi.spyOn(api, "listTrackerProjects").mockResolvedValue(
+			Array.from({ length: count }, (_, i) => project(i + 1, `P${i + 1}`)),
+		);
+		vi.spyOn(api, "listWorkItems").mockResolvedValue([]);
+	}
+
+	const toggle = () => screen.getByRole("button", { name: /projects$/i });
+
+	it("nests the list under the Projects link and toggles it with the chevron", async () => {
+		mockProjects(2);
+		render(sidebarElement());
+		await screen.findByRole("link", { name: /P1/ });
+		expect(
+			screen.getByRole("link", { name: "Projects" }).getAttribute("href"),
+		).toBe("/projects");
+		const button = toggle();
+		expect(button.getAttribute("aria-expanded")).toBe("true");
+		const listId = button.getAttribute("aria-controls");
+		expect(listId).toBeTruthy();
+		expect(document.getElementById(listId!)).toBeTruthy();
+
+		fireEvent.click(button);
+		expect(toggle().getAttribute("aria-expanded")).toBe("false");
+		expect(toggle().hasAttribute("aria-controls")).toBe(false);
+		expect(screen.queryByRole("link", { name: /P1/ })).toBeNull();
+		// Collapsing the list never hides the nav link itself.
+		expect(screen.getByRole("link", { name: "Projects" })).toBeTruthy();
+
+		fireEvent.click(toggle());
+		expect(await screen.findByRole("link", { name: /P1/ })).toBeTruthy();
+	});
+
+	it("remembers a collapsed list across remounts", async () => {
+		mockProjects(2);
+		const first = render(sidebarElement());
+		await screen.findByRole("link", { name: /P1/ });
+		fireEvent.click(toggle());
+		first.unmount();
+
+		render(sidebarElement());
+		await waitFor(() =>
+			expect(toggle().getAttribute("aria-expanded")).toBe("false"),
+		);
+		expect(screen.queryByRole("link", { name: /P1/ })).toBeNull();
+	});
+
+	it("stays collapsed on a non-project route when stored closed", async () => {
+		localStorage.setItem("camel.sidebar.projectsExpanded", "false");
+		mockProjects(2);
+		render(sidebarElement({ entry: "/board" }));
+		await waitFor(() =>
+			expect(toggle().getAttribute("aria-expanded")).toBe("false"),
+		);
+	});
+
+	it("opens on a project page even when stored closed, and still lets the user collapse it", async () => {
+		localStorage.setItem("camel.sidebar.projectsExpanded", "false");
+		mockProjects(2);
+		render(sidebarElement({ entry: "/projects/2" }));
+		expect(await screen.findByRole("link", { name: /P2/ })).toBeTruthy();
+		expect(toggle().getAttribute("aria-expanded")).toBe("true");
+
+		fireEvent.click(toggle());
+		expect(toggle().getAttribute("aria-expanded")).toBe("false");
+		expect(screen.queryByRole("link", { name: /P2/ })).toBeNull();
+	});
+
+	it("shows eight projects and a View all link when there are more", async () => {
+		mockProjects(10);
+		render(sidebarElement());
+		const list = await screen.findByRole("list", { name: "Projects" });
+		await waitFor(() =>
+			expect(within(list).getAllByRole("listitem")).toHaveLength(8),
+		);
+		const viewAll = screen.getByRole("link", { name: "View all 10 projects" });
+		expect(viewAll.getAttribute("href")).toBe("/projects");
+		expect(screen.queryByRole("link", { name: /P9/ })).toBeNull();
+	});
+
+	it("keeps the active project visible when it is past the first eight", async () => {
+		mockProjects(10);
+		render(sidebarElement({ entry: "/projects/10" }));
+		expect(await screen.findByRole("link", { name: /P10/ })).toBeTruthy();
+		expect(screen.queryByRole("link", { name: /P9/ })).toBeNull();
+	});
+
+	it("has no View all link at exactly eight projects", async () => {
+		mockProjects(8);
+		render(sidebarElement());
+		await screen.findByRole("link", { name: /P8/ });
+		expect(screen.queryByRole("link", { name: /view all/i })).toBeNull();
+	});
+
+	it("shows no chevron without projects or when the sidebar is collapsed", async () => {
+		mockProjects(0);
+		const view = render(sidebarElement());
+		await waitFor(() => expect(api.listTrackerProjects).toHaveBeenCalled());
+		expect(screen.queryByRole("button", { name: /projects$/i })).toBeNull();
+		expect(screen.getByRole("link", { name: "Projects" })).toBeTruthy();
+		view.unmount();
+
+		mockProjects(2);
+		render(sidebarElement({ collapsed: true }));
+		expect(screen.getByRole("link", { name: "Projects" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: /projects$/i })).toBeNull();
 	});
 });

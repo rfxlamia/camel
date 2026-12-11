@@ -1,35 +1,25 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { NavLink } from "react-router";
-import { api } from "../../api";
-import { useBoard } from "../../features/board";
+import { ChevronDown } from "lucide-react";
+import {
+	type ReactNode,
+	useEffect,
+	useId,
+	useState,
+	useSyncExternalStore,
+} from "react";
+import { Link, NavLink, useLocation } from "react-router";
 import { StarButton } from "../../features/starred";
-import { sidebarSectionLabelClass } from "../../shared/atomClasses";
 import { getTrackerPalette } from "../../shared/trackerPalette";
-import { type RollupResult, rollup } from "../../shared/trackerRollup";
-import type { TrackerProject, WorkItem } from "../../types";
-
-const TRACKER_EVENTS = new Set([
-	"tracker.project.created",
-	"tracker.project.updated",
-	"tracker.project.deleted",
-	"tracker.created",
-	"tracker.updated",
-	"tracker.deleted",
-]);
-const CARD_EVENTS = new Set([
-	"card.created",
-	"card.updated",
-	"card.moved",
-	"card.deleted",
-]);
-const REFRESH_DELAY_MS = 150;
-/** Longest a burst of events may postpone a refresh. */
-const REFRESH_MAX_WAIT_MS = 1000;
-/** Bounded backoff so a failed load recovers without waiting for an event. */
-const RETRY_DELAYS_MS = [2000, 5000, 10000];
+import {
+	type ProjectSummary,
+	useSidebarProjectRows,
+	visibleProjectRows,
+} from "./sidebarProjectRows";
 
 // Match the sidebar's lg breakpoint before requesting workspace-wide data.
 const SIDEBAR_PROJECTS_MEDIA = "(min-width: 64rem)";
+const EXPANDED_STORAGE_KEY = "camel.sidebar.projectsExpanded";
+/** Rows shown before the list hands off to the Projects page. */
+const SIDEBAR_PROJECT_LIMIT = 8;
 
 function subscribeToDesktop(onChange: () => void) {
 	const media = window.matchMedia?.(SIDEBAR_PROJECTS_MEDIA);
@@ -41,106 +31,143 @@ function isDesktop() {
 	return window.matchMedia?.(SIDEBAR_PROJECTS_MEDIA).matches ?? false;
 }
 
-interface ProjectSummary {
-	project: TrackerProject;
-	progress: RollupResult;
-}
-
-function summarizeProjects(projects: TrackerProject[], items: WorkItem[]) {
-	const itemsByProject = new Map<number, WorkItem[]>();
-	for (const item of items) {
-		if (item.projectId == null) continue;
-		const projectItems = itemsByProject.get(item.projectId);
-		if (projectItems) projectItems.push(item);
-		else itemsByProject.set(item.projectId, [item]);
+function readExpanded(): boolean {
+	try {
+		return localStorage.getItem(EXPANDED_STORAGE_KEY) !== "false";
+	} catch {
+		return true;
 	}
-	return projects.map((project) => ({
-		project,
-		progress: rollup(itemsByProject.get(project.id) ?? []),
-	}));
 }
 
-function SidebarProjectRows({ workspaceId }: { workspaceId: number }) {
-	const { subscribeCardEvents, subscribeTrackerEvents, connectionRevision } =
-		useBoard();
-	const [rows, setRows] = useState<ProjectSummary[]>([]);
+function writeExpanded(expanded: boolean) {
+	try {
+		localStorage.setItem(EXPANDED_STORAGE_KEY, String(expanded));
+	} catch {
+		// Storage unavailable (private mode): the toggle still works this session.
+	}
+}
 
+function activeProjectId(pathname: string): number | null {
+	const match = /^\/projects\/(\d+)(?:\/|$)/.exec(pathname);
+	return match ? Number(match[1]) : null;
+}
+
+interface SidebarProjectsProps {
+	workspaceId: number;
+	/** The Projects nav link; rendered as-is, with the project list under it. */
+	children: ReactNode;
+}
+
+/**
+ * The Projects nav item as a disclosure: the link opens the Projects page, the
+ * chevron beside it shows or hides the workspace's projects underneath.
+ */
+export function SidebarProjects({
+	workspaceId,
+	children,
+}: SidebarProjectsProps) {
+	const desktop = useSyncExternalStore(
+		subscribeToDesktop,
+		isDesktop,
+		() => false,
+	);
+	const activeId = activeProjectId(useLocation().pathname);
+	// Seed open on a project page so it never flashes closed first.
+	const [expanded, setExpanded] = useState(
+		() => readExpanded() || activeId !== null,
+	);
+
+	// Entering a project opens the list so the current project is visible. This
+	// is not persisted: the stored preference is only what the user chose, and
+	// the user can still collapse the list while on the project.
 	useEffect(() => {
-		let latestRequest = 0;
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		let burstStartedAt = 0;
-		let retryTimer: ReturnType<typeof setTimeout> | undefined;
-		let retries = 0;
+		if (activeId !== null) setExpanded(true);
+	}, [activeId]);
 
-		async function load() {
-			const request = ++latestRequest;
-			try {
-				const [projects, items] = await Promise.all([
-					api.listTrackerProjects(workspaceId),
-					api.listWorkItems(workspaceId),
-				]);
-				if (request === latestRequest) {
-					setRows(summarizeProjects(projects, items));
-					retries = 0;
-				}
-			} catch {
-				// Keep the last successful snapshot; retry a few times with backoff.
-				if (request !== latestRequest || retries >= RETRY_DELAYS_MS.length)
-					return;
-				clearTimeout(retryTimer);
-				retryTimer = setTimeout(() => void load(), RETRY_DELAYS_MS[retries++]);
-			}
-		}
+	const toggle = () => {
+		writeExpanded(!expanded);
+		setExpanded(!expanded);
+	};
 
-		// Coalesce bursts, but never let a steady stream postpone the refresh
-		// past REFRESH_MAX_WAIT_MS.
-		function scheduleRefresh() {
-			const now = Date.now();
-			if (timer === undefined) burstStartedAt = now;
-			else if (now - burstStartedAt >= REFRESH_MAX_WAIT_MS) return;
-			clearTimeout(timer);
-			timer = setTimeout(() => {
-				timer = undefined;
-				void load();
-			}, REFRESH_DELAY_MS);
-		}
+	if (!desktop) return <>{children}</>;
+	return (
+		<SidebarProjectsDisclosure
+			key={workspaceId}
+			workspaceId={workspaceId}
+			activeId={activeId}
+			expanded={expanded}
+			onToggle={toggle}
+		>
+			{children}
+		</SidebarProjectsDisclosure>
+	);
+}
 
-		const unsubscribeTracker = subscribeTrackerEvents(({ type }) => {
-			if (TRACKER_EVENTS.has(type)) scheduleRefresh();
-		});
-		const unsubscribeCard = subscribeCardEvents(({ type }) => {
-			if (CARD_EVENTS.has(type)) scheduleRefresh();
-		});
+interface DisclosureProps {
+	workspaceId: number;
+	activeId: number | null;
+	expanded: boolean;
+	onToggle: () => void;
+	children: ReactNode;
+}
 
-		if (connectionRevision === 0) void load();
-		else scheduleRefresh();
+function SidebarProjectsDisclosure({
+	workspaceId,
+	activeId,
+	expanded,
+	onToggle,
+	children,
+}: DisclosureProps) {
+	const rows = useSidebarProjectRows(workspaceId);
+	const listId = useId();
 
-		return () => {
-			latestRequest++;
-			clearTimeout(timer);
-			clearTimeout(retryTimer);
-			unsubscribeTracker();
-			unsubscribeCard();
-		};
-	}, [
-		workspaceId,
-		subscribeTrackerEvents,
-		subscribeCardEvents,
-		connectionRevision,
-	]);
-
-	if (rows.length === 0) return null;
+	if (rows.length === 0) return <>{children}</>;
 
 	return (
-		<section aria-labelledby="sidebar-projects-heading" className="mt-4">
-			<h2
-				id="sidebar-projects-heading"
-				className={`px-2.5 pb-1 ${sidebarSectionLabelClass}`}
-			>
-				Projects
-			</h2>
-			<ul className="space-y-0.5">
-				{rows.map(({ project, progress }) => {
+		<div>
+			<div className="flex items-center gap-0.5">
+				<div className="min-w-0 flex-1">{children}</div>
+				<button
+					type="button"
+					onClick={onToggle}
+					aria-expanded={expanded}
+					aria-controls={expanded ? listId : undefined}
+					aria-label={expanded ? "Hide projects" : "Show projects"}
+					title={expanded ? "Hide projects" : "Show projects"}
+					className="grid size-7 shrink-0 place-items-center rounded-md text-neutral-600 hover:bg-neutral-900/5 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+				>
+					<ChevronDown
+						size={16}
+						aria-hidden
+						className={`transition-transform duration-150 ease-out motion-reduce:transition-none ${
+							expanded ? "" : "-rotate-90"
+						}`}
+					/>
+				</button>
+			</div>
+			{expanded && <ProjectList id={listId} rows={rows} activeId={activeId} />}
+		</div>
+	);
+}
+
+function ProjectList({
+	id,
+	rows,
+	activeId,
+}: {
+	id: string;
+	rows: ProjectSummary[];
+	activeId: number | null;
+}) {
+	const visible = visibleProjectRows(rows, activeId, SIDEBAR_PROJECT_LIMIT);
+
+	return (
+		<div
+			id={id}
+			className="mt-0.5 mb-1 ml-4 border-neutral-900/10 border-l pl-1.5"
+		>
+			<ul aria-label="Projects" className="space-y-0.5">
+				{visible.map(({ project, progress }) => {
 					const percent =
 						progress.kind === "percent"
 							? Math.round(progress.ratio * 100)
@@ -154,7 +181,7 @@ function SidebarProjectRows({ workspaceId }: { workspaceId: number }) {
 					return (
 						<li key={project.id} className="group flex items-start">
 							<NavLink
-								to={`/tracker/p/${project.id}`}
+								to={`/projects/${project.id}`}
 								className="min-w-0 flex-1 block rounded-md px-2.5 py-2 text-neutral-700 hover:bg-neutral-900/5 aria-[current=page]:bg-neutral-900/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
 							>
 								<div className="flex items-center gap-2">
@@ -197,17 +224,14 @@ function SidebarProjectRows({ workspaceId }: { workspaceId: number }) {
 					);
 				})}
 			</ul>
-		</section>
+			{rows.length > SIDEBAR_PROJECT_LIMIT && (
+				<Link
+					to="/projects"
+					className="mt-0.5 block rounded-md px-2.5 py-1.5 font-medium text-neutral-600 text-xs hover:bg-neutral-900/5 hover:text-neutral-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
+				>
+					View all {rows.length} projects
+				</Link>
+			)}
+		</div>
 	);
-}
-
-export function SidebarProjects({ workspaceId }: { workspaceId: number }) {
-	const desktop = useSyncExternalStore(
-		subscribeToDesktop,
-		isDesktop,
-		() => false,
-	);
-	return desktop ? (
-		<SidebarProjectRows key={workspaceId} workspaceId={workspaceId} />
-	) : null;
 }
