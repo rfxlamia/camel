@@ -1,12 +1,13 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Check, ListChecks, MessageSquare } from "lucide-react";
+import { Check, MessageSquare } from "lucide-react";
 import { memo } from "react";
 import { isCardDone, isDueOverdue } from "../../shared/boardViewUtils";
 import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
 import type { Card } from "../../types";
 import type { BoardContextValue } from "./boardContextDefinition";
 import { CardAssigneeChip } from "./CardAssigneeChip";
+import { CardChecklistChip } from "./CardChecklistChip";
 import { CardDueDateChip } from "./CardDueDateChip";
 import { CardLabelsChip } from "./CardLabelsChip";
 import { CardPhaseChip } from "./CardPhaseChip";
@@ -31,6 +32,7 @@ export function CardBody({
 	onLabelsChange,
 	onProjectChange,
 	onPhaseChange,
+	checklistEditable = false,
 }: {
 	card: Card;
 	onDueDateChange?: (dueDate: string | null) => Promise<unknown> | undefined;
@@ -41,6 +43,8 @@ export function CardBody({
 	onLabelsChange?: (labelIds: number[]) => Promise<unknown>;
 	onProjectChange?: (projectId: number | null) => Promise<unknown> | undefined;
 	onPhaseChange?: (phaseId: number | null) => Promise<unknown> | undefined;
+	/** Lets the checklist bar open a popover to check items off. */
+	checklistEditable?: boolean;
 }) {
 	const done = isCardDone(card);
 	const overdue = isDueOverdue(card);
@@ -137,13 +141,11 @@ export function CardBody({
 					onChange={onDueDateChange}
 				/>
 				{checklist.total > 0 && (
-					<span
-						className="inline-flex items-center gap-1 text-sm tabular-nums text-neutral-600"
-						aria-label={`Checklist: ${checklist.done} of ${checklist.total} done`}
-					>
-						<ListChecks size={11} aria-hidden />
-						{checklist.done}/{checklist.total}
-					</span>
+					<CardChecklistChip
+						cardId={card.id}
+						checklist={checklist}
+						editable={checklistEditable}
+					/>
 				)}
 				{commentCount > 0 && (
 					<span
@@ -247,6 +249,7 @@ function CardView({ card, onOpen, onSaveCard }: Props) {
 								onSaveCard(card.id, { phaseId, version: card.version })
 						: undefined
 				}
+				checklistEditable={Boolean(onSaveCard)}
 			/>
 		</div>
 	);
