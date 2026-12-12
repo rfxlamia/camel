@@ -2,6 +2,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	FOCUS_RUNNING_SINCE,
+	makeFocusSession,
+} from "../../shared/focusFixtures.test-support";
 import type { FocusSession, User } from "../../types";
 
 const {
@@ -56,37 +60,19 @@ const testUser: User = {
 };
 
 function makeReadySession(overrides: Partial<FocusSession> = {}): FocusSession {
-	return {
-		id: 2,
-		state: "ready",
-		accumulatedSeconds: 0,
-		runningSince: null,
-		version: 1,
-		source: "board",
-		taskId: 481,
-		taskKey: "CA-42",
-		returnPath: "/board/card/481",
-		finishedAt: null,
-		...overrides,
-	};
+	return makeFocusSession({ id: 2, ...overrides });
 }
 
 function makeRunningSession(
 	overrides: Partial<FocusSession> = {},
 ): FocusSession {
-	return {
-		id: 1,
+	return makeFocusSession({
 		state: "running",
 		accumulatedSeconds: 1200,
-		runningSince: "2026-09-04T10:00:00.000Z",
+		runningSince: FOCUS_RUNNING_SINCE,
 		version: 2,
-		source: "board",
-		taskId: 481,
-		taskKey: "CA-42",
-		returnPath: "/board/card/481",
-		finishedAt: null,
 		...overrides,
-	};
+	});
 }
 
 function makePausedSession(

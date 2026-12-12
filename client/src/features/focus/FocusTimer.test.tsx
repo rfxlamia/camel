@@ -7,26 +7,10 @@ import {
 	screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FocusSession } from "../../types";
+import { makeFocusSession as makeSession } from "../../shared/focusFixtures.test-support";
 import FocusTimer from "./FocusTimer";
 
 const T0 = new Date("2026-09-04T10:00:00.000Z");
-
-function makeSession(overrides: Partial<FocusSession> = {}): FocusSession {
-	return {
-		id: 1,
-		state: "ready",
-		accumulatedSeconds: 0,
-		runningSince: null,
-		version: 1,
-		source: "board",
-		taskId: 481,
-		taskKey: "CA-42",
-		returnPath: "/board/card/481",
-		finishedAt: null,
-		...overrides,
-	};
-}
 
 const noop = () => {};
 

@@ -20,7 +20,7 @@ Global rule G (applies to AC10–AC14): the client suite stays green; every remo
 | AC11 | `api.test.ts` and `api.tracker.test.ts` no longer both assert the same serialization (same endpoint, method and body). | PASS | Audit at baseline 112b8a0d and at the C6 commit: `/api/...` paths asserted per file, `comm -12` → empty; `grep -nE "tracker\|work-items" client/src/api.test.ts` → only the method-key list and prose strings (`"Build a task tracker"`). Already satisfied before C6, so no cross-file removal was needed; the two within-file removals below are rule-G hygiene. |
 | AC12 (amended A2) | Repeated tracker fixtures in TrackerPage, TrackerProjectPage, TrackerRow and TrackerCreateModal tests are consolidated into one test-support module in `client/src/shared/`. | PASS | C4: `client/src/shared/trackerFixtures.test-support.ts` imported by all 4 files; grep `const persiapan`/`const releaseProject`/`name: "Feature"` in the 4 files → 0; focused 4 files 187 pass; full client 230/2314; NO_DROPS (4cbc605a) |
 | AC13 | MyWorkDetailSheet and MyWorkPage tests: duplicated fixtures and setup are consolidated. | PASS | C5: `client/src/shared/myWorkFixtures.test-support.tsx` (`makeMyWorkItem`, `myWorkResponse`, `LocationProbe`, `setDocumentHidden`) used by both; api resets → `resetApiMock()`; grep local `function response`/`function LocationProbe` → 0, MyWorkPage `makeItem` → 0 (DetailSheet keeps a thin wrapper for its own defaults); focused 50 pass; full 230/2314; NO_DROPS (bec8b18c) |
-| AC14 | Overlap across the focus/board-context tests (11 files, ~4.4k lines) is checked, the report is recorded here, and duplicates are removed. | FAILING | — |
+| AC14 | Overlap across the focus/board-context tests (11 files, ~4.4k lines) is checked, the report is recorded here, and duplicates are removed. | PASS | Report: "AC14 overlap report" below. C7a 8f0afdf0 (BoardContext harness shared, 1 duplicate `it` removed) + C7b (C7b commit) (FocusSession builder shared); 11 files 4442 → 4030 lines; full client 230/2311 pass; NO_DROPS |
 | (item 2) | Coverage thresholds on core/concurrency modules | DEFERRED | user approved 2026-12-12; follow-up #291 |
 
 Baseline line counts: TrackerPage.test 2865, TrackerProjectPage.test 1473, TrackerCreateModal.test 865, TrackerRow.test 819, MyWorkDetailSheet.test 1508, MyWorkPage.test 1004, BoardPage.test 998, api.test 1749, api.tracker.test 567.
@@ -36,8 +36,8 @@ Baseline line counts: TrackerPage.test 2865, TrackerProjectPage.test 1473, Track
 | C5 | MyWork fixtures/setup consolidation | AC13 | — | DONE | bec8b18c |
 | C6 | dedupe api.test + api.tracker.test serialization | AC11 | — | DONE | 33be3f18 |
 | C7 | focus/board-context overlap audit + duplicate removal | AC14 | — | SPLIT → C7a, C7b | — |
-| C7a | BoardContext.* harness consolidation (6 files) + duplicate `it` in focusFlag | — | AC14 | DONE | (this commit) |
-| C7b | focus session fixtures (5 focus files) + overlap report for all 11 files | AC14 | — | TODO | — |
+| C7a | BoardContext.* harness consolidation (6 files) + duplicate `it` in focusFlag | — | AC14 | DONE | 8f0afdf0 |
+| C7b | focus session fixtures (5 focus files) + overlap report for all 11 files | AC14 | — | DONE | (this commit) |
 
 ## Log
 
@@ -176,6 +176,36 @@ C7a verification (working tree = commit content):
 - focused 6 BoardContext files → `Test Files 6 passed (6)`, `Tests 30 passed (30)`
 - `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2311 passed (2311)` (2312 − 1 removed), `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
 - lines: attachments 238 → 177, focusFlag 190 → 123 (`it` 3 → 2), focusGuard 368 → 318, focusSeams 469 → 410, saveCard 274 → 208, viewMode 245 → 192; other `it` counts unchanged (2/5/7/8/6)
+
+### C7b plan (pre-review)
+
+1. New `client/src/shared/focusFixtures.test-support.ts` (kernel, because `pages/FocusPage.test.tsx` cannot deep-import `features/focus` — FM-RULE-4): `makeFocusSession(overrides)` with defaults id 1, `state: "ready"`, `accumulatedSeconds: 0`, `runningSince: null`, `version: 1`, `source: "board"`, `taskId: 481`, `taskKey: "CA-42"`, `returnPath: "/board/card/481"`, `finishedAt: null`; plus `FOCUS_RUNNING_SINCE = "2026-09-04T10:00:00.000Z"`.
+2. FocusTimer.test: import `makeFocusSession as makeSession` (identical defaults). FocusEntryButton.test: `makeSession = (o = {}) => makeFocusSession({ version: 2, ...o })`. FocusPage.test: `makeSession = (o = {}) => makeFocusSession({ taskKey: "CAM-42", ...o })`.
+3. FocusSessionContext.test: `makeReadySession` → `makeFocusSession({ id: 2, ...o })`; `makeRunningSession` → `makeFocusSession({ state: "running", accumulatedSeconds: 1200, runningSince: FOCUS_RUNNING_SINCE, version: 2, ...o })`; `makePausedSession` unchanged. Guards test: `makeBoardSession` → running/600/`FOCUS_RUNNING_SINCE`/v2; `makeTrackerSession` → id 2, running/300/`FOCUS_RUNNING_SINCE`/v1, tracker 77 "CAM-77" "/tracker/CAM-77". Every field equals today's literal.
+4. Overlap report (closes AC14), recorded in the ledger: BoardContext harness consolidated (C7a); session builders consolidated (C7b); FocusSessionContext.test vs guards harness kept local (their `vi.hoisted` handler sets and mocked `subscribe*` hooks differ; sharing would need mock factories to import shared mutable state); within-file candidates kept: "version_conflict adopts the body session silently on resume" vs "switchTo version_conflict adopts ..." (different actions/endpoints), guards "deleted finish 409" vs "5xx" (different error branches); one duplicate test removed in total (C7a). No `it` removed in C7b.
+5. Verify: focused 5 files (`it` counts unchanged), typecheck, biome (explicit paths), full coverage + cov-compare NO_DROPS, each file below baseline (391/787/259/571/650), `make check` + `test:feature-modules` after commit.
+
+Review round 1 (sonnet): APPROVED_WITH_WARNINGS, no CRITICAL. Field-for-field match confirmed for every wrapper; no builder is called from a `vi.mock`/`vi.hoisted` factory. Applied: FocusTimer's now-unused `FocusSession` type import replaced by the fixture import; line counts checked per file.
+
+C7b verification (working tree = commit content):
+- typecheck clean; biome clean
+- focused FocusTimer, FocusEntryButton, FocusPage, FocusSessionContext, FocusSessionContext.guards → `Test Files 5 passed (5)`, `Tests 72 passed (72)`
+- `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2311 passed (2311)`, `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
+- lines: FocusEntryButton 391 → 380, FocusSessionContext 787 → 773, FocusTimer 259 → 243, guards 571 → 567, FocusPage 650 → 639; `it` counts 9/24/7/15/17 unchanged
+
+### AC14 overlap report (focus/board-context tests, 11 files)
+
+| Overlap found | Files | Outcome |
+|---|---|---|
+| Same BoardProvider harness copied 6× (api forwarding block + local `ApiError`, `MockEventSource`, identical `testUser`, `setupApiMocks` variants) | the 6 `features/board/BoardContext.*.test.tsx` | Consolidated in C7a: `apiModuleMock()` + `features/board/boardContextHarness.test-support.ts` (`MockEventSource`, `testUser`, `setupBoardContextApi({ workspaces, activity })`); per-file variants passed as arguments |
+| `FocusSession` builder copied 5× with 1–4 differing defaults | FocusTimer, FocusEntryButton, FocusPage, FocusSessionContext, FocusSessionContext.guards | Consolidated in C7b: `shared/focusFixtures.test-support.ts` (`makeFocusSession`, `FOCUS_RUNNING_SINCE`); thin per-file wrappers keep each file's defaults |
+| Duplicate test: focusFlag "sets true when getConfig resolves enabled:true" ⊂ "defaults to false while getConfig is pending" | BoardContext.focusFlag | Removed (C7a), logged below |
+| `workspaceSelection` module mocks | BoardContext.* | Kept local: 3 files replace the module, 3 wrap `importOriginal`, and `readSavedWorkspaceId`/`persistWorkspaceId` differ |
+| FocusSessionContext.test vs guards harness (`vi.hoisted` state, `WorkspaceContext`/`ToastContext`/`../board` mocks, `createWrapper`) | FocusSessionContext.test, .guards | Kept local: the hoisted handler sets and the mocked `subscribe*` hooks differ per file; sharing would need mock factories to import shared mutable state |
+| Same scenario at different layers (not duplicates) | FocusPage "Start fails 5xx" (UI) vs FocusSessionContext "retryable error when Start fails with 5xx" (state); FocusEntryButton "409 session_active" (dialog) vs FocusSessionContext "session_active adopts" (adoption); focusSeams vs guards `membership.removed` (fan-out vs auto-finish); focusSeams "focus flags on the real provider" (`hasActiveFocusSession`) vs focusFlag (`focusModeEnabled`) | Kept |
+| Same file, different branch (not duplicates) | FocusSessionContext "version_conflict … on resume" (`focus.patch`, then next call uses adopted version) vs "switchTo version_conflict" (`focus.post`); guards "deleted finish 409" (`version_conflict` body branch) vs "5xx" (generic error branch) | Kept |
+
+Net: 11 files 4442 → 4030 lines; 1 duplicate test removed; coverage unchanged (NO_DROPS).
 
 ## Removed tests
 

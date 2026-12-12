@@ -7,6 +7,7 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { makeFocusSession } from "../../shared/focusFixtures.test-support";
 import type { FocusSession } from "../../types";
 
 const { mockUseFocusSession, mockNavigate, mockUseWorkspace, mockShowToast } =
@@ -41,19 +42,7 @@ import { ApiError } from "../../api";
 import FocusEntryButton from "./FocusEntryButton";
 
 function makeSession(overrides: Partial<FocusSession> = {}): FocusSession {
-	return {
-		id: 1,
-		state: "ready",
-		accumulatedSeconds: 0,
-		runningSince: null,
-		version: 2,
-		source: "board",
-		taskId: 481,
-		taskKey: "CA-42",
-		returnPath: "/board/card/481",
-		finishedAt: null,
-		...overrides,
-	};
+	return makeFocusSession({ version: 2, ...overrides });
 }
 
 function setupNoSession() {
