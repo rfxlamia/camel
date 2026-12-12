@@ -1396,6 +1396,7 @@ describe("Cycle Map — map data (unit)", () => {
 			[
 				"server/src/routes/cards-identity.integration.helpers.ts",
 				"server/src/routes/cards-identity.integration.test.ts",
+				"server/src/routes/presence.test.ts",
 				"server/src/routes/presence.ts",
 				"server/src/routes/work-item-member-concurrency.integration.test.ts",
 				"server/src/routes/work-item-phase-concurrency.integration.test.ts",
