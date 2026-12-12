@@ -817,8 +817,12 @@ describe("Cycle Map — map data (unit)", () => {
 			"expected AgentPage to remain under client/src/pages/AgentPage.tsx",
 		);
 		assert.ok(
-			existsSync(join(repoRoot, "client/src/pages/HistoryPage.tsx")),
-			"expected HistoryPage to remain under client/src/pages/HistoryPage.tsx",
+			existsSync(join(repoRoot, "client/src/features/agent/HistoryPage.tsx")),
+			"expected HistoryPage under client/src/features/agent/HistoryPage.tsx",
+		);
+		assert.ok(
+			!existsSync(join(repoRoot, "client/src/pages/HistoryPage.tsx")),
+			"expected leftover client/src/pages/HistoryPage.tsx to be gone",
 		);
 		assert.equal(
 			readFileSync(
@@ -848,6 +852,7 @@ describe("Cycle Map — map data (unit)", () => {
 				"\tAgentEvent,",
 				"\tToolTraceItem,",
 				'} from "./agentTypes";',
+				'export { default as HistoryPage } from "./HistoryPage";',
 				'export { useAgentBoard } from "./useAgentBoard";',
 				'export { useAgentChat } from "./useAgentChat";',
 				"export {",

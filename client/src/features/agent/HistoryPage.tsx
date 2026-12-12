@@ -8,11 +8,11 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { api } from "../api";
-import { tagClass } from "../shared/atomClasses";
-import { useWorkspace } from "../shared/WorkspaceContext";
-import type { AgentBoard } from "../types";
-import { formatRelativeTime, templateName } from "../types";
+import { api } from "../../api";
+import { tagClass } from "../../shared/atomClasses";
+import { useWorkspace } from "../../shared/WorkspaceContext";
+import type { AgentBoard } from "../../types";
+import { formatRelativeTime, templateName } from "../../types";
 
 // ---- Status model ----
 

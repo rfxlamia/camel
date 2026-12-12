@@ -133,7 +133,7 @@ const router = createBrowserRouter([
 			{
 				path: "history",
 				lazy: async () => ({
-					Component: (await import("./pages/HistoryPage")).default,
+					Component: (await import("./features/agent")).HistoryPage,
 				}),
 			},
 			{ path: "activity", Component: ActivityPage },

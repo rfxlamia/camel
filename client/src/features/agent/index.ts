@@ -20,6 +20,7 @@ export type {
 	AgentEvent,
 	ToolTraceItem,
 } from "./agentTypes";
+export { default as HistoryPage } from "./HistoryPage";
 export { useAgentBoard } from "./useAgentBoard";
 export { useAgentChat } from "./useAgentChat";
 export {
