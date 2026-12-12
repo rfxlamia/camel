@@ -8,12 +8,12 @@ import {
 	TrackerProjectHeader,
 	TrackerProjectNotice,
 	TrackerProjectPhaseList,
-	TrackerSegmented,
 	TrackerTimelinePanel,
 	useTrackerProjectActions,
 	useTrackerProjectData,
 	writeCollapsedPhases,
 } from "../features/tracker";
+import { SegmentedControl } from "../shared/SegmentedControl";
 import { useShowToast } from "../shared/ToastContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
 
@@ -150,7 +150,7 @@ export default function TrackerProjectPage() {
 			<div className="@container/project">
 				<div className="grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)]">
 					<div className="px-4 py-3 md:px-6 any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11">
-						<TrackerSegmented
+						<SegmentedControl
 							label="View"
 							options={[
 								{ value: "list", label: "List" },

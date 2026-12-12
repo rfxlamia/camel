@@ -1,23 +1,40 @@
-export type BoardViewMode = "board" | "list" | "calendar";
+export type BoardViewMode = "board" | "list" | "timeline";
 
 export const BOARD_VIEW_STORAGE_KEY = "boardViewModeByWorkspace";
 
-function readMap(): Record<string, BoardViewMode> {
+function readMap(): Record<string, unknown> {
 	try {
 		const raw = localStorage.getItem(BOARD_VIEW_STORAGE_KEY);
 		if (!raw) return {};
 		const parsed: unknown = JSON.parse(raw);
 		if (typeof parsed !== "object" || parsed === null) return {};
-		return parsed as Record<string, BoardViewMode>;
+		return parsed as Record<string, unknown>;
 	} catch {
 		return {};
 	}
 }
 
+/**
+ * A stored view preference as a known mode. The month Calendar view was
+ * replaced by Timeline, so a saved "calendar" opens Timeline; anything else
+ * unknown opens the Board.
+ */
+export function normalizeBoardViewMode(value: unknown): BoardViewMode {
+	switch (value) {
+		case "board":
+		case "list":
+		case "timeline":
+			return value;
+		case "calendar":
+			return "timeline";
+		default:
+			return "board";
+	}
+}
+
 export function readBoardViewMode(workspaceId: number): BoardViewMode {
 	try {
-		const map = readMap();
-		return map[String(workspaceId)] ?? "board";
+		return normalizeBoardViewMode(readMap()[String(workspaceId)]);
 	} catch {
 		return "board";
 	}

@@ -44,6 +44,27 @@ export function deriveBackgroundColor(borderCss: string): string {
 	});
 }
 
+/** Dot and bar accent for a custom colour: its hue at the category 500 stop. */
+export const ACCENT_L = 0.67;
+export const ACCENT_C = 0.14;
+/** Ink on that colour's tint: its hue at the category 700 stop. */
+export const INK_L = 0.45;
+export const INK_C = 0.1;
+
+function toneOf(borderCss: string, l: number, c: number): string {
+	const parsed = parse(borderCss);
+	const h = parsed?.mode === "oklch" ? (parsed.h ?? 0) : 0;
+	return formatCss(clampChroma({ mode: "oklch", l, c, h }, "oklch"));
+}
+
+export function deriveAccentColor(borderCss: string): string {
+	return toneOf(borderCss, ACCENT_L, ACCENT_C);
+}
+
+export function deriveInkColor(borderCss: string): string {
+	return toneOf(borderCss, INK_L, INK_C);
+}
+
 export function isStoredOklchColor(value: string): boolean {
 	return value.startsWith("oklch(");
 }

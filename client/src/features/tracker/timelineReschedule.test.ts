@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dragDays, rescheduleChange, shiftSpan } from "./timelineReschedule";
+import { dragDays, shiftSpan } from "../../shared/gantt/ganttDates";
+import { rescheduleChange } from "./timelineReschedule";
 import type { WorkItem } from "./trackerTypes";
 
 const span = { start: "2026-12-08", end: "2026-12-10" };
@@ -106,6 +107,19 @@ describe("rescheduleChange", () => {
 		expect(
 			rescheduleChange(item({ startDate: "2026-12-08" }), "end", 2),
 		).toEqual({ endDate: "2026-12-10" });
+	});
+
+	it("keeps the old day as the fixed edge when a one-day bar is stretched by its set edge", () => {
+		expect(
+			rescheduleChange(
+				item({ source: "board", dueDate: "2026-12-10" }),
+				"end",
+				2,
+			),
+		).toEqual({ startDate: "2026-12-10", dueDate: "2026-12-12" });
+		expect(
+			rescheduleChange(item({ startDate: "2026-12-10" }), "start", -2),
+		).toEqual({ startDate: "2026-12-08", endDate: "2026-12-10" });
 	});
 
 	it("returns null when nothing changes", () => {

@@ -1,4 +1,6 @@
 // Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
+
+export { GanttBarContent, type GanttBarContentProps } from "./GanttBarContent";
 export {
 	columnWidthFor,
 	GanttProvider,
@@ -24,3 +26,8 @@ export {
 	GanttTimeline,
 	GanttToday,
 } from "./GanttTimeline";
+export {
+	type GanttWindow,
+	GanttWindowControls,
+	useGanttWindow,
+} from "./GanttWindowControls";

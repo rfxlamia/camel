@@ -124,7 +124,7 @@ function makeListBoardValue(
 function makeWorkspaceValue(
 	overrides: {
 		activeWorkspaceId?: number;
-		boardViewMode?: "board" | "list" | "calendar";
+		boardViewMode?: "board" | "list" | "timeline";
 		setBoardViewMode?: ReturnType<typeof vi.fn>;
 	} = {},
 ) {
@@ -728,7 +728,7 @@ describe("BoardPage Add Card integration", () => {
 	it.each<BoardViewMode>([
 		"board",
 		"list",
-		"calendar",
+		"timeline",
 	])("creates in the chosen Board column from %s", async (mode) => {
 		const { container } = renderBoardView(
 			[{ ...boardColumns[0], wipLimit: 0 }, boardColumns[1]],

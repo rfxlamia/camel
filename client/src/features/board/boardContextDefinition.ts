@@ -82,6 +82,7 @@ export interface BoardContextValue {
 			description?: string;
 			assigneeIds?: number[];
 			dueDate?: string | null;
+			startDate?: string | null;
 			priorityId?: number | null;
 			labelIds?: number[];
 			projectId?: number | null;

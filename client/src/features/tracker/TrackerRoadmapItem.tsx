@@ -1,6 +1,6 @@
+import { GanttSidebarItem } from "../../shared/gantt";
 import { StatusGlyph, type StatusGlyphSpec } from "../../shared/TrackerGlyphs";
 import { UserAvatar } from "../../shared/UserAvatar";
-import { GanttSidebarItem } from "./gantt";
 import type { TimelineRow } from "./trackerTimelineModel";
 
 function statusFor(row: TimelineRow): StatusGlyphSpec {

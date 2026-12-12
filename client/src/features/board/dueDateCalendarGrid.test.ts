@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMonthGrid } from "./calendarGrid";
+import { buildMonthGrid } from "./dueDateCalendarGrid";
 
 describe("buildMonthGrid", () => {
 	it("returns 42 cells for August 2026 with Sunday-start weeks", () => {

@@ -15,7 +15,7 @@ import {
 	useState,
 } from "react";
 import { todayISODate } from "../../shared/boardViewUtils";
-import { buildMonthGrid, type CalendarGridCell } from "./calendarGrid";
+import { buildMonthGrid, type CalendarGridCell } from "./dueDateCalendarGrid";
 
 interface Props {
 	/** Selected day as "YYYY-MM-DD", parsed as a local calendar day. */

@@ -1,10 +1,9 @@
 // Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
 import { useDraggable } from "@dnd-kit/core";
-import type { ReactNode } from "react";
-import { type DragMode, shiftSpan } from "../timelineReschedule";
-import { placeBar } from "../trackerTimelineModel";
+import type { CSSProperties, ReactNode } from "react";
 import { ganttPhaseClass, useGantt } from "./GanttContext";
 import { useDragPreview } from "./GanttFeatureDrag";
+import { type DragMode, placeBar, shiftSpan } from "./ganttDates";
 
 /** The rows under the header, one group per phase. */
 export function GanttFeatureList({ children }: { children: ReactNode }) {
@@ -15,11 +14,14 @@ export function GanttFeatureList({ children }: { children: ReactNode }) {
 export function GanttFeatureListGroup({
 	labelId,
 	bandClassName,
+	bandStyle,
 	children,
 }: {
 	labelId: string;
 	/** Same pastel as the sidebar phase band. */
 	bandClassName: string;
+	/** Inline colour for a band with no class, such as a custom colour. */
+	bandStyle?: CSSProperties;
 	children: ReactNode;
 }) {
 	return (
@@ -28,6 +30,7 @@ export function GanttFeatureListGroup({
 				aria-hidden
 				data-testid="gantt-phase-separator"
 				className={`${bandClassName} ${ganttPhaseClass}`}
+				style={bandStyle}
 			/>
 			{children}
 		</div>
@@ -56,6 +59,8 @@ export interface GanttFeatureItemProps {
 	/** Accessible description of the bar. */
 	label: string;
 	className?: string;
+	/** Inline style for the bar, such as a custom `--roadmap-accent`. */
+	style?: CSSProperties;
 	/** Makes the bar a button; inside a GanttDragArea it can also be dragged. */
 	onOpen?: () => void;
 	children?: ReactNode;
@@ -68,6 +73,7 @@ export function GanttFeatureItem({
 	end,
 	label,
 	className = "",
+	style,
 	onOpen,
 	children,
 }: GanttFeatureItemProps) {
@@ -97,7 +103,7 @@ export function GanttFeatureItem({
 				aria-label={label}
 				title={label}
 				className={`absolute z-10 overflow-hidden ${shape} ${className}`}
-				style={box}
+				style={{ ...style, ...box }}
 			>
 				{children}
 			</div>
@@ -111,6 +117,7 @@ export function GanttFeatureItem({
 				canReschedule={canReschedule}
 				onOpen={onOpen}
 				className={`${shape} ${className}`}
+				style={style}
 			>
 				{children}
 			</BarBody>
@@ -128,6 +135,7 @@ function BarBody({
 	canReschedule,
 	onOpen,
 	className,
+	style,
 	children,
 }: {
 	id: string;
@@ -135,6 +143,7 @@ function BarBody({
 	canReschedule: boolean;
 	onOpen: () => void;
 	className: string;
+	style?: CSSProperties;
 	children?: ReactNode;
 }) {
 	const { listeners, setNodeRef, isDragging } = useDraggable({
@@ -153,6 +162,7 @@ function BarBody({
 			className={`relative block h-full w-full overflow-hidden text-left focus-visible:outline-2 focus-visible:outline-primary-600 focus-visible:outline-offset-2 ${
 				isDragging ? "cursor-grabbing shadow-md" : cursor
 			} ${className}`}
+			style={style}
 			{...listeners}
 		>
 			{children}

@@ -1,5 +1,5 @@
 /** Small segmented button group (one pressed at a time). */
-export function TrackerSegmented<T extends string | number>({
+export function SegmentedControl<T extends string | number>({
 	label,
 	options,
 	value,

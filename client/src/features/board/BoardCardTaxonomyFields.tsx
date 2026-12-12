@@ -1,7 +1,6 @@
 import { Folder, Plus, Signpost, Tag } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 import {
 	LabelDot,
 	PriorityGlyph,
@@ -21,6 +20,7 @@ import type {
 	TrackerProject,
 	TrackerVocabulary,
 } from "../../types";
+import CardDateFields from "./CardDateFields";
 
 type PickerName = "priority" | "labels" | "project" | "phase";
 type LoadState = "loading" | "ready" | "error";
@@ -46,6 +46,9 @@ export interface BoardCardTaxonomyFieldsProps {
 	 */
 	dueDate?: string | null;
 	onDueDateChange?: (dueDate: string | null) => void;
+	/** Draft start date; the Start row shows only with `onStartDateChange`. */
+	startDate?: string | null;
+	onStartDateChange?: (startDate: string | null) => void;
 	onPriorityChange: (priorityId: number | null) => void;
 	onLabelIdsChange: (labelIds: number[]) => void;
 	onProjectChange: (projectId: number | null, phaseId: number | null) => void;
@@ -89,6 +92,8 @@ export default function BoardCardTaxonomyFields({
 	phaseName,
 	dueDate,
 	onDueDateChange,
+	startDate,
+	onStartDateChange,
 	onPriorityChange,
 	onLabelIdsChange,
 	onProjectChange,
@@ -277,17 +282,12 @@ export default function BoardCardTaxonomyFields({
 			)}
 
 			{onDueDateChange && (
-				<label className="flex flex-wrap items-center gap-2">
-					<span className="text-sm font-medium text-neutral-700">Due date</span>
-					<input
-						type="date"
-						className={`px-2 py-1 text-sm ${inputBaseClass} ${inputOkClass}`}
-						value={dueDate ?? ""}
-						onChange={(e) =>
-							onDueDateChange(e.target.value === "" ? null : e.target.value)
-						}
-					/>
-				</label>
+				<CardDateFields
+					startDate={startDate}
+					onStartDateChange={onStartDateChange}
+					dueDate={dueDate}
+					onDueDateChange={onDueDateChange}
+				/>
 			)}
 
 			<div className="flex flex-wrap items-center gap-1.5">

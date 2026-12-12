@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
 	addDays,
-	buildTimeline,
 	dayDiff,
-	itemDates,
-	itemPercent,
 	mondayOf,
 	placeBar,
-	placeMilestones,
 	weekdayLabel,
 	weekSpans,
+} from "../../shared/gantt/ganttDates";
+import {
+	buildTimeline,
+	itemDates,
+	itemPercent,
+	placeMilestones,
 } from "./trackerTimelineModel";
 import type { TrackerPhase, TrackerProject, WorkItem } from "./trackerTypes";
 

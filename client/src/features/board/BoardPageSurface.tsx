@@ -9,8 +9,8 @@ import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { Card } from "../../types";
 import { AddColumn } from "./AddColumn";
 import type { useBoard } from "./BoardContext";
+import BoardTimelinePanel from "./BoardTimelinePanel";
 import { BoardToolbar } from "./BoardToolbar";
-import CalendarView from "./CalendarView";
 import { CardBody, type CardSaveHandler } from "./CardView";
 import ColumnView from "./ColumnView";
 import ListView from "./ListView";
@@ -179,11 +179,11 @@ export function BoardPageSurface({
 						}
 					/>
 				)}
-				{!loadError && columns !== null && boardViewMode === "calendar" && (
-					<CalendarView
+				{!loadError && columns !== null && boardViewMode === "timeline" && (
+					<BoardTimelinePanel
 						columns={columns}
 						onOpenCard={onOpenCard}
-						saveCard={saveCard}
+						saveCard={onSaveCard}
 					/>
 				)}
 			</div>

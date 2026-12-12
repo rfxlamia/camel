@@ -29,7 +29,6 @@ export type {
 	MetricsHistoryBucket,
 } from "./boardTypes";
 export { type BoardViewMode } from "./boardViewPrefs";
-export { default as CalendarView } from "./CalendarView";
 export { default as CardAttachments } from "./CardAttachments";
 export { CardBody } from "./CardView";
 export { default as ColumnView } from "./ColumnView";

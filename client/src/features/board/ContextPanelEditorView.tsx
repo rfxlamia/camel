@@ -19,6 +19,7 @@ export interface ContextPanelEditorViewProps {
 	deleteAttachment: (attachmentId: number) => Promise<void>;
 	description: string;
 	dueDate: string | null;
+	startDate: string | null;
 	labelIds: number[];
 	onClose: () => void;
 	onEditingStart?: () => void;
@@ -33,6 +34,7 @@ export interface ContextPanelEditorViewProps {
 	setAssigneeIds: Dispatch<SetStateAction<number[]>>;
 	setDescription: Dispatch<SetStateAction<string>>;
 	setDueDate: Dispatch<SetStateAction<string | null>>;
+	setStartDate: Dispatch<SetStateAction<string | null>>;
 	setLabelIds: Dispatch<SetStateAction<number[]>>;
 	setPhaseId: Dispatch<SetStateAction<number | null>>;
 	setPriorityId: Dispatch<SetStateAction<number | null>>;
@@ -56,6 +58,7 @@ export function ContextPanelEditorView({
 	deleteAttachment,
 	description,
 	dueDate,
+	startDate,
 	labelIds,
 	onClose,
 	onEditingStart,
@@ -70,6 +73,7 @@ export function ContextPanelEditorView({
 	setAssigneeIds,
 	setDescription,
 	setDueDate,
+	setStartDate,
 	setLabelIds,
 	setPhaseId,
 	setPriorityId,
@@ -168,6 +172,8 @@ export function ContextPanelEditorView({
 							labels={card.labels}
 							dueDate={dueDate}
 							onDueDateChange={setDueDate}
+							startDate={startDate}
+							onStartDateChange={setStartDate}
 							onPriorityChange={setPriorityId}
 							onLabelIdsChange={setLabelIds}
 							onProjectChange={(nextProjectId, nextPhaseId) => {
