@@ -165,6 +165,36 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		expect(screen.getByText("Jan 4 to Jan 17")).toBeTruthy();
 	});
 
+	it("right-aligns the milestone popover when it would overflow the clip edge", () => {
+		renderPanel();
+		const rect = (right: number) =>
+			({
+				right,
+				left: right - 320,
+				top: 0,
+				bottom: 0,
+				width: 320,
+				height: 0,
+			}) as DOMRect;
+		const spy = vi
+			.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+			.mockImplementation(function (this: HTMLElement) {
+				return this.classList.contains("tracker-milestone-popover")
+					? rect(2000)
+					: rect(800);
+			});
+		try {
+			fireEvent.click(screen.getByRole("button", { name: "Add milestone" }));
+			const popover = screen
+				.getByRole("form", { name: "Add milestone" })
+				.closest(".tracker-milestone-popover");
+			expect(popover?.classList.contains("right-0")).toBe(true);
+			expect(popover?.classList.contains("left-0")).toBe(false);
+		} finally {
+			spy.mockRestore();
+		}
+	});
+
 	it("removes a milestone", async () => {
 		listTrackerMilestones
 			.mockResolvedValueOnce({ milestones: [ms(1, "Beta", "2026-12-10")] })

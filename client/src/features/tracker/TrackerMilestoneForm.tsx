@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
 	buttonGhostClass,
 	buttonPrimaryClass,
@@ -8,6 +8,16 @@ import {
 	inputOkClass,
 } from "../../shared/atomClasses";
 import "./trackerRoadmap.css";
+
+/** Right edge of the nearest clipping ancestor, or the viewport. */
+function clipRight(el: HTMLElement): number {
+	for (let node = el.parentElement; node; node = node.parentElement) {
+		if (getComputedStyle(node).overflowX !== "visible") {
+			return node.getBoundingClientRect().right;
+		}
+	}
+	return window.innerWidth;
+}
 
 export function TrackerMilestoneForm({
 	defaultDate,
@@ -24,6 +34,8 @@ export function TrackerMilestoneForm({
 	const [error, setError] = useState<string | null>(null);
 	const id = useId();
 	const rootRef = useRef<HTMLDivElement>(null);
+	const popoverRef = useRef<HTMLDivElement>(null);
+	const [alignRight, setAlignRight] = useState(false);
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const nameRef = useRef<HTMLInputElement>(null);
 	const savingRef = useRef(false);
@@ -33,6 +45,16 @@ export function TrackerMilestoneForm({
 		setOpen(false);
 		triggerRef.current?.focus();
 	};
+
+	// The toolbar left-packs below the project breakpoint, so the trigger can
+	// sit mid-row; flip to right-aligned when the popover would be clipped.
+	useLayoutEffect(() => {
+		if (!open) return;
+		const popover = popoverRef.current;
+		if (popover && popover.getBoundingClientRect().right > clipRight(popover)) {
+			setAlignRight(true);
+		}
+	}, [open]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -77,6 +99,7 @@ export function TrackerMilestoneForm({
 					setStartDate(defaultDate);
 					setEndDate(defaultDate);
 					setError(null);
+					setAlignRight(false);
 					setOpen(true);
 				}}
 			>
@@ -84,7 +107,10 @@ export function TrackerMilestoneForm({
 				Add milestone
 			</button>
 			{open && (
-				<div className="tracker-milestone-popover absolute top-[calc(100%+0.5rem)] left-0 z-40 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border border-neutral-200 bg-white p-4 text-ink shadow-lg @min-[48rem]/project:right-0 @min-[48rem]/project:left-auto">
+				<div
+					ref={popoverRef}
+					className={`tracker-milestone-popover absolute top-[calc(100%+0.5rem)] z-40 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border border-neutral-200 bg-white p-4 text-ink shadow-lg @min-[48rem]/project:right-0 @min-[48rem]/project:left-auto ${alignRight ? "right-0 left-auto" : "left-0"}`}
+				>
 					<h2 id={`${id}-heading`} className="font-semibold text-base">
 						Add milestone
 					</h2>
