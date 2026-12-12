@@ -57,6 +57,7 @@ export {
 } from "./lib/helpers.js";
 
 import { createScopedBoardService } from "./lib/helpers.js";
+import { workloadRouter } from "./modules/workload/index.js";
 
 export const api = Router();
 
@@ -98,6 +99,7 @@ api.use("/workspaces/:workspaceId", trackerPhasesRouter);
 api.use("/workspaces/:workspaceId", trackerMilestonesRouter);
 api.use("/workspaces/:workspaceId", trackerVocabulariesRouter);
 api.use("/workspaces/:workspaceId", focusSessionRouter);
+api.use("/workspaces/:workspaceId", workloadRouter);
 api.use("/workspaces/:workspaceId/notifications", notificationsRouter);
 
 // ---- Integration test helpers (in-memory, no DB) ------------------------------
