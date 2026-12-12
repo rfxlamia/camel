@@ -18,7 +18,7 @@ Source: issue #269 "Acceptance Criteria" (AC1–AC4) and the maintainer's standi
 | AC2 | Given a connected repo, a signed `issues` `opened` webhook creates exactly one card in the workspace's first non-done column, with the issue title, the issue body, and a link to the issue URL, recorded through `recordActivity()`. | PASS (C2) | `issue-opened.integration.test.ts` "creates one card in the first open column…" (column, title, body, link line, `card_events` create by connecting user, one `card.created`); link = URL as text in the description (see C2 log) |
 | AC3 | A signed `issues` `closed` webhook moves the linked card to the first done column (`is_done`), and `reopened` moves it back to the first non-done column, each recorded through `recordActivity()`. | PASS (C3) | `issue-state.integration.test.ts` "moves the card to the first done column when the issue closes" and "…back to the first open column when the issue reopens" (column, `done_at`, `card_events` `move` by the connecting user, `card.moved`) |
 | AC4 | The same delivery (`X-GitHub-Delivery`) sent twice creates one card, and a second `opened` for the same issue never creates a second card. A request with a missing or wrong `X-Hub-Signature-256` gets 401 and changes nothing. | PASS (C2) | `issue-opened.integration.test.ts` "never creates a second card for the same issue" (same delivery → `{duplicate:true}`, new delivery → still one card); 401 cases in `webhook-route.test.ts` (db stub fails if touched) |
-| AC5 | At least one e2e test: a signed webhook for a connected repo makes the new card visible on the board in a browser (`scripts/e2e/*.e2e.mjs`, runs in CI `ui-screenshots`). | FAILING | — |
+| AC5 | At least one e2e test: a signed webhook for a connected repo makes the new card visible on the board in a browser (`scripts/e2e/*.e2e.mjs`, runs in CI `ui-screenshots`). | PASS pending CI (C6) | `scripts/e2e/github-sync.e2e.mjs` in CI `ui-screenshots` (signed `opened` → `{ok:true}`, same delivery → `{duplicate:true}`, card title visible on /board, Settings shows the repo); browsers can't download in the thread container, so the first CI run on the PR is the browser evidence. Local smoke without a browser passed (see C6 DONE). |
 
 Assumed defaults (not maintainer-stated): one repo per workspace; connect needs read access only; card actor = admin who connected; no non-done column → skip with log; no done column on close → card stays; deleting the connecting admin's account removes the connection (connected_by CASCADE).
 
@@ -30,8 +30,8 @@ Assumed defaults (not maintainer-stated): one repo per workspace; connect needs 
 | C2 | `issues.opened` → card + issue link + activity + realtime | AC2, AC4 | — | DONE | 9c6099c |
 | C3 | `issues.closed` / `reopened` → move card | AC3 | — | DONE | 04506f5 |
 | C4 | Connect / disconnect API with GitHub access check | — | AC1 | DONE | a00d6ac |
-| C5 | Workspace settings UI: connect / disconnect | AC1 | — | DONE | (this commit) |
-| C6 | e2e + App setup notes (env, App permissions) | AC5 | — | TODO | — |
+| C5 | Workspace settings UI: connect / disconnect | AC1 | — | DONE | d6022eb |
+| C6 | e2e + App setup notes (env, App permissions) | AC5 | — | DONE | (this commit) |
 
 Coverage: AC1 ← C4 → C5 · AC2 ← C1 → C2 · AC3 → C3 · AC4 ← C1 → C2 · AC5 → C6
 
@@ -96,5 +96,16 @@ Coverage: AC1 ← C4 → C5 · AC2 ← C1 → C2 · AC3 → C3 · AC4 ← C1 →
   - `npm run test` → exit 0 (server 1692 passed / 536 skipped, client 2169 passed)
   - `npm run typecheck` exit 0, `npm run lint` exit 0, `make check` exit 0
   - ACs: AC1, AC2, AC3, AC4 PASS (4/5). Next: C6.
+- 2026-12-12 C6 plan reviewed (round 1 BLOCKED: issue number from `Date.now()` overflows the INTEGER column → 500; warnings: JSON content-type, fail in CI when the secret is missing, skip must not launch the browser. Round 2 APPROVED, 0 CRITICAL, 0 WARNING). Plan as executed:
+  - `issue-payload.ts` caps `issue.number` at 2147483647, so a larger number is ignored (200 no-op) instead of a 500.
+  - `scripts/e2e/github-sync.e2e.mjs`: describe skipped when `GITHUB_WEBHOOK_SECRET` is unset outside CI, and `before` fails in CI without it; Node `fetch` sends the exact signed JSON string; random issue number below 2^31 and random title suffix; opened → `{ok:true}`, same delivery → `{duplicate:true}`, card title visible on /board; /settings shows "Connected to camel-e2e/issue-sync by".
+  - `ui-screenshots.yml`: job env `GITHUB_WEBHOOK_SECRET` (throwaway) and `GITHUB_E2E_REPO_ID`; new step after the screenshots and before the e2e inserts the demo workspace's connection row with a count check (CI database only).
+  - README: `GITHUB_WEBHOOK_SECRET` env row and a "GitHub issue sync (optional)" section (Issues read permission + Issues event, webhook URL and secret, install the App on each repo incl. private ones, owner/admin connects in Settings, redeliver from the App's Advanced tab).
+- 2026-12-12 C6 DONE. Test seen failing first (`ignores an issue number too large for the database`). Verify:
+  - `npm run test --workspace=server -- src/modules/github/issue-payload.test.ts` → Tests 8 passed
+  - `node --check scripts/e2e/github-sync.e2e.mjs` ok; `node --test scripts/e2e/github-sync.e2e.mjs` without the secret and without CI → `# SKIP GITHUB_WEBHOOK_SECRET unset`
+  - The workflow's insert SQL run against the local DB → 1 row; local server started with a secret, signed webhooks sent with the e2e's signing code: opened `{ok:true}`, same delivery `{duplicate:true}`, closed `{ok:true}` with the card in Done, issue number 2^31 `{ok:true}` with nothing created; test rows deleted afterwards
+  - `npm run test` → exit 0 (server 1693 passed / 536 skipped, client 2169 passed); `npm run typecheck` exit 0, `npm run lint` exit 0, `make check` exit 0; workflow YAML parses
+  - ACs: AC1–AC4 PASS, AC5 written and waiting on the first CI run of `ui-screenshots`. Next: closing gate.
 
 ## Amendments

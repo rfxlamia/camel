@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { MAX_LENGTHS } from "../../validators/input-length.js";
 
+// github_issue_cards.issue_number is a Postgres INTEGER.
+const MAX_ISSUE_NUMBER = 2_147_483_647;
+
 const issuesPayloadSchema = z.object({
 	action: z.string(),
 	issue: z.object({
-		number: z.number().int().positive(),
+		number: z.number().int().positive().max(MAX_ISSUE_NUMBER),
 		title: z.string(),
 		body: z.string().nullable().optional(),
 		html_url: z.string().url(),

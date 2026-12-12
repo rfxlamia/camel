@@ -103,6 +103,17 @@ APP_BASE_URL=http://localhost:3001
 CLIENT_URL=http://localhost:5173
 ```
 
+### GitHub issue sync (optional)
+
+A workspace can follow one GitHub repository: a new issue becomes a card in the first open column, closing the issue moves the card to the first done column, and reopening moves it back. It uses the same GitHub App as GitHub login.
+
+1. On the Camel GitHub App, set **Repository permissions → Issues** to **Read-only** and subscribe to the **Issues** event.
+2. Set the App's webhook URL to `https://<your-host>/api/github/webhook` with a secret, and put the same secret in `GITHUB_WEBHOOK_SECRET` in `server/.env`.
+3. Install the App on each repository you want to sync. Webhooks only arrive from repositories where the App is installed, and a private repository can't be connected without it.
+4. A workspace owner or admin who signed in with GitHub connects `owner/repo` under **Settings → GitHub issues**. Their GitHub account must be able to read the repository.
+
+GitHub doesn't redeliver a failed delivery by itself. To retry one, use **Redeliver** under the App's **Advanced** tab.
+
 > [!TIP]
 > Run `make help` to see all available targets. You can also reset the database with `make db-reset` or do a hard reset with `make db-reset-hard` (destructive — removes volumes).
 
@@ -237,6 +248,7 @@ The server reads the following environment variables (all validated at startup v
 | `OAUTH_ENABLED` | `false` | Enable Google/GitHub OAuth via Better Auth |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | *(unset)* | Google OAuth credentials |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | *(unset)* | GitHub OAuth credentials |
+| `GITHUB_WEBHOOK_SECRET` | *(unset)* | Webhook secret of the Camel GitHub App for issue sync. Unset: `POST /api/github/webhook` answers 503 |
 | `CORS_ORIGIN` | `http://localhost:5173` | Comma-separated allowed CORS origins |
 
 See [`server/.env.example`](server/.env.example) for the full template.

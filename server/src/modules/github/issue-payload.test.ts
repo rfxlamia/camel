@@ -34,6 +34,13 @@ describe("parseIssuesPayload", () => {
 		expect(parseIssuesPayload(payload({ body: null }))?.issue.body).toBeNull();
 	});
 
+	it("ignores an issue number too large for the database", () => {
+		expect(parseIssuesPayload(payload({ number: 2_147_483_648 }))).toBeNull();
+		expect(
+			parseIssuesPayload(payload({ number: 2_147_483_647 }))?.issue.number,
+		).toBe(2_147_483_647);
+	});
+
 	it("returns null when a required field is missing", () => {
 		expect(
 			parseIssuesPayload({ action: "opened", issue: { number: 7 } }),
