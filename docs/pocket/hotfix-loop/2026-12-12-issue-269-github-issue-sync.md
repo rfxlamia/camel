@@ -31,7 +31,7 @@ Assumed defaults (not maintainer-stated): one repo per workspace; connect needs 
 | C3 | `issues.closed` / `reopened` → move card | AC3 | — | DONE | 04506f5 |
 | C4 | Connect / disconnect API with GitHub access check | — | AC1 | DONE | a00d6ac |
 | C5 | Workspace settings UI: connect / disconnect | AC1 | — | DONE | d6022eb |
-| C6 | e2e + App setup notes (env, App permissions) | AC5 | — | DONE | (this commit) |
+| C6 | e2e + App setup notes (env, App permissions) | AC5 | — | DONE | fe882d4 |
 
 Coverage: AC1 ← C4 → C5 · AC2 ← C1 → C2 · AC3 → C3 · AC4 ← C1 → C2 · AC5 → C6
 
@@ -107,5 +107,6 @@ Coverage: AC1 ← C4 → C5 · AC2 ← C1 → C2 · AC3 → C3 · AC4 ← C1 →
   - The workflow's insert SQL run against the local DB → 1 row; local server started with a secret, signed webhooks sent with the e2e's signing code: opened `{ok:true}`, same delivery `{duplicate:true}`, closed `{ok:true}` with the card in Done, issue number 2^31 `{ok:true}` with nothing created; test rows deleted afterwards
   - `npm run test` → exit 0 (server 1693 passed / 536 skipped, client 2169 passed); `npm run typecheck` exit 0, `npm run lint` exit 0, `make check` exit 0; workflow YAML parses
   - ACs: AC1–AC4 PASS, AC5 written and waiting on the first CI run of `ui-screenshots`. Next: closing gate.
+- 2026-12-12 Closing gate on HEAD fe882d4. Re-verify: `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/github src/db/github-schema.integration.test.ts src/modules/auth/github-token.test.ts src/core/board-card-status-change.test.ts` → Test Files 11 passed, Tests 66 passed; `npm run test --workspace=client -- src/features/settings/GithubSyncSection.test.tsx src/pages/ActivityPage.test.tsx` → Tests 9 passed. Independent AC audit: AC1–AC4 PASS, AC5 PASS by reading (waiting on CI), 0 CRITICAL, 0 WARNING; AUDIT: PASS. Follow-ups noted, not in scope: prune `github_webhook_deliveries`; `issue-opened.ts` repeats the board's card insert.
 
 ## Amendments
