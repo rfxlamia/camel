@@ -184,6 +184,16 @@ describe("BoardContext saveCard errors (#266)", () => {
 		expect(screen.queryByText(/check your connection/i)).toBeNull();
 	});
 
+	it("refreshes and says so when a teammate saved first (409)", async () => {
+		const result = await saveWith(
+			new ApiError("stale", 409, "version_conflict"),
+		);
+		expect(result).toBe("conflict");
+		expect(
+			await screen.findByText(/Someone else updated this card first/),
+		).toBeTruthy();
+	});
+
 	it("keeps the connection message for other failures", async () => {
 		await saveWith(new ApiError("boom", 500));
 		expect(await screen.findByText(/check your connection/i)).toBeTruthy();
@@ -234,6 +244,16 @@ describe("BoardContext saveCard version (#271)", () => {
 		const save = await renderSave();
 		await save({ description: "draft", version: 5 });
 		expect(mockUpdateCard.mock.calls[0][2].version).toBe(5);
+	});
+
+	it("forwards a start date to the API", async () => {
+		mockUpdateCard.mockResolvedValue({ id: 42, version: 8 });
+		const save = await renderSave();
+		await save({ startDate: "2026-12-08", dueDate: "2026-12-10", version: 7 });
+		expect(mockUpdateCard.mock.calls[0][2]).toMatchObject({
+			startDate: "2026-12-08",
+			dueDate: "2026-12-10",
+		});
 	});
 
 	it("records the version a successful save returns", async () => {

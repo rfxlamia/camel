@@ -39,8 +39,8 @@ on the board; keep an Unscheduled list below the timeline (click to open, no dra
 | C3b | Prefs guard (`calendar`→`timeline`), Timeline tab, surface wiring, existing test fixtures | AC1, AC3, AC6 | — | DONE | 7cf5e993 |
 | C4 | Board toolbar + Today + no milestones + 375px | AC2 | — | DONE | c9229d66 |
 | C5 | Unscheduled section (click to open) | AC5 | — | DONE | 11846702 |
-| C6a | Shared `rescheduleDates` (field-agnostic drag math) + tracker mapper + `cardRescheduleChange` | — | AC4 | IN_PROGRESS | — |
-| C6 | Drag move/resize → `saveCard` (+`startDate`), conflict/400 | — | AC4 | TODO | — |
+| C6a | Shared `rescheduleDates` (field-agnostic drag math) + tracker mapper + `cardRescheduleChange` | — | AC4 | DONE | c41027bb |
+| C6 | Drag move/resize → `saveCard` (+`startDate`), conflict/400 | — | AC4 | IN_PROGRESS | — |
 | C6b | Start date field in board card detail (keyboard edit of both dates); `useContextPanelEditor.ts` is at 300 lines → extract per 300-on-touch | AC4 | — | TODO | — |
 | C7 | Remove calendar code + allowlist entry, full gate | AC7 | — | TODO | — |
 
@@ -68,6 +68,9 @@ on the board; keep an Unscheduled list below the timeline (click to open, no dra
 - 2026-12-12 User approved C6b and continuing the batch ("Tambah C6b, lanjut batch"); approved browser checks for AC1/AC2 at the closing gate ("Ya, cek di browser").
 - 2026-12-12 C6 pre-split (≈7 source files): C6a enabling (shared reschedule math + mappers) then C6 (UI drag wiring + save).
 - 2026-12-12 C6a plan reviewed (APPROVED round 1, 2 WARNING applied): (1) shared `rescheduleDates(start,end,mode,days)` in ganttDates.ts = field-agnostic body of tracker rescheduleChange, verbatim. (2) tracker rescheduleChange maps start→startDate, end→endField with conditional assignment (no undefined keys, W1); timelineReschedule.test unchanged oracle. (3) board `cardRescheduleChange(card,mode,days)` → {startDate?,dueDate?}. (4) Tests first with toStrictEqual: ganttDates.test.ts (incl. no-op edge-cross → null, W2) + cardRescheduleChange cases. (5) Verify shared/gantt, tracker, board model tests; typecheck; biome; guard.
+- 2026-12-12 C6a DONE c41027bb. Red first (cardRescheduleChange not a function). Verify: `npm run test --workspace=client -- src/shared/gantt src/features/tracker src/features/board/boardTimelineModel` → Test Files 17 passed, Tests 201 passed; timelineReschedule.test.ts unchanged (empty diff); typecheck clean; guard passed.
+- 2026-12-12 C6 review round 1 BLOCKED: CRITICAL saveCard patch type also declared in boardContextDefinition.ts (CardSaveHandler). Plan revised: add startDate there too; surface passes stable `onSaveCard`; Map lookup ignoring misses; snap-back-on-error test; 409 conflict toast test. Round 2 dispatched.
+- 2026-12-12 C6 review round 2 APPROVED (W3 applied: card Map built from the view's existing groups). Final plan = revised plan above.
 
 ## Amendments
 

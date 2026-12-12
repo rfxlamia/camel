@@ -77,7 +77,7 @@ const columns = [
 	}),
 ];
 
-function renderView(onOpenCard = vi.fn()) {
+function renderView(onOpenCard = vi.fn(), onReschedule?: () => void) {
 	render(
 		<BoardTimelineView
 			columns={columns}
@@ -85,9 +85,17 @@ function renderView(onOpenCard = vi.fn()) {
 			days={14}
 			today="2026-12-09"
 			onOpenCard={onOpenCard}
+			onReschedule={onReschedule}
 		/>,
 	);
 	return onOpenCard;
+}
+
+function drag(el: Element, dx: number) {
+	fireEvent.mouseDown(el, { button: 0, clientX: 100, clientY: 10 });
+	fireEvent.mouseMove(document, { clientX: 100 + dx / 2, clientY: 10 });
+	fireEvent.mouseMove(document, { clientX: 100 + dx, clientY: 10 });
+	fireEvent.mouseUp(document, { clientX: 100 + dx, clientY: 10 });
 }
 
 function columnGroups(name: string) {
@@ -162,5 +170,34 @@ describe("BoardTimelineView", () => {
 			within(timeline).getByRole("button", { name: /^Due only: / }),
 		);
 		expect(onOpenCard).toHaveBeenLastCalledWith(columns[1].cards[1]);
+	});
+
+	it("has no resize handles without a reschedule handler", () => {
+		renderView();
+		expect(screen.queryByTestId("gantt-bar-start-handle")).toBeNull();
+		expect(screen.queryByTestId("gantt-bar-end-handle")).toBeNull();
+	});
+
+	it("reports a dragged bar or edge in whole days", () => {
+		const onReschedule = vi.fn();
+		const onOpenCard = renderView(vi.fn(), onReschedule);
+		const bar = screen.getByRole("button", { name: /^Plan sprint: / });
+		drag(bar, 96);
+		expect(onReschedule).toHaveBeenLastCalledWith(
+			columns[1].cards[0],
+			"move",
+			2,
+		);
+		fireEvent.click(bar);
+		expect(onOpenCard).not.toHaveBeenCalled();
+		const end = within(bar.parentElement as HTMLElement).getByTestId(
+			"gantt-bar-end-handle",
+		);
+		drag(end, 48);
+		expect(onReschedule).toHaveBeenLastCalledWith(
+			columns[1].cards[0],
+			"end",
+			1,
+		);
 	});
 });

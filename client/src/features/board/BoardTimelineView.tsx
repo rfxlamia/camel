@@ -3,6 +3,7 @@ import { formatDueDate } from "../../shared/boardViewUtils";
 import {
 	GanttBarContent,
 	GanttColumns,
+	GanttDragArea,
 	GanttFeatureItem,
 	GanttFeatureList,
 	GanttFeatureListGroup,
@@ -15,6 +16,7 @@ import {
 	GanttTimeline,
 	GanttToday,
 } from "../../shared/gantt";
+import type { DragMode } from "../../shared/gantt/ganttDates";
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import { UserAvatar } from "../../shared/UserAvatar";
 import {
@@ -122,6 +124,7 @@ export default function BoardTimelineView({
 	days,
 	today,
 	onOpenCard,
+	onReschedule,
 }: {
 	columns: Column[];
 	/** First day shown (`YYYY-MM-DD`). */
@@ -130,6 +133,8 @@ export default function BoardTimelineView({
 	/** Today (`YYYY-MM-DD`); a line marks it when it is in the window. */
 	today: string;
 	onOpenCard: (card: Card) => void;
+	/** Saves a dragged bar; `days` is whole days moved. Without it, bars only open. */
+	onReschedule?: (card: Card, mode: DragMode, days: number) => void;
 }) {
 	const idBase = useId();
 	const groups = buildBoardTimeline(columns, windowStart, days).map((g) => ({
@@ -137,6 +142,32 @@ export default function BoardTimelineView({
 		labelId: `${idBase}-column-${g.column.id}`,
 		palette: getTrackerPalette(g.paletteIndex),
 	}));
+
+	const cardByKey = new Map(
+		groups.flatMap((g) =>
+			g.rows.map((row) => [`card-${row.card.id}`, row.card]),
+		),
+	);
+	const rows = (
+		<GanttFeatureList>
+			{groups.map((g) => (
+				<GanttFeatureListGroup
+					key={g.column.id}
+					labelId={g.labelId}
+					bandClassName={g.palette.surface}
+				>
+					{g.rows.map((row) => (
+						<CardRow
+							key={row.card.id}
+							row={row}
+							palette={g.palette}
+							onOpen={() => onOpenCard(row.card)}
+						/>
+					))}
+				</GanttFeatureListGroup>
+			))}
+		</GanttFeatureList>
+	);
 
 	return (
 		<GanttProvider windowStart={windowStart} days={days}>
@@ -167,24 +198,18 @@ export default function BoardTimelineView({
 			<GanttTimeline>
 				<GanttHeader today={today} />
 				<GanttColumns />
-				<GanttFeatureList>
-					{groups.map((g) => (
-						<GanttFeatureListGroup
-							key={g.column.id}
-							labelId={g.labelId}
-							bandClassName={g.palette.surface}
-						>
-							{g.rows.map((row) => (
-								<CardRow
-									key={row.card.id}
-									row={row}
-									palette={g.palette}
-									onOpen={() => onOpenCard(row.card)}
-								/>
-							))}
-						</GanttFeatureListGroup>
-					))}
-				</GanttFeatureList>
+				{onReschedule ? (
+					<GanttDragArea
+						onMove={(key, mode, moved) => {
+							const card = cardByKey.get(key);
+							if (card) onReschedule(card, mode, moved);
+						}}
+					>
+						{rows}
+					</GanttDragArea>
+				) : (
+					rows
+				)}
 				<GanttToday today={today} />
 			</GanttTimeline>
 		</GanttProvider>

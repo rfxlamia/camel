@@ -74,7 +74,13 @@ describe("BoardTimelinePanel", () => {
 	});
 
 	it("moves the window with zoom, Previous / Next and Today", () => {
-		render(<BoardTimelinePanel columns={columns} onOpenCard={vi.fn()} />);
+		render(
+			<BoardTimelinePanel
+				columns={columns}
+				onOpenCard={vi.fn()}
+				saveCard={vi.fn()}
+			/>,
+		);
 		expect(
 			screen
 				.getByRole("button", { name: "2 weeks" })
@@ -94,7 +100,13 @@ describe("BoardTimelinePanel", () => {
 	});
 
 	it("highlights today in the header and draws the Today line", () => {
-		render(<BoardTimelinePanel columns={columns} onOpenCard={vi.fn()} />);
+		render(
+			<BoardTimelinePanel
+				columns={columns}
+				onOpenCard={vi.fn()}
+				saveCard={vi.fn()}
+			/>,
+		);
 		const days = screen.getAllByTestId("gantt-day");
 		const today = days.find((day) => day.textContent === "Today9");
 		expect(today?.className).toContain("bg-ink");
@@ -103,7 +115,11 @@ describe("BoardTimelinePanel", () => {
 
 	it("has no milestone lane or Add milestone control", () => {
 		const { container } = render(
-			<BoardTimelinePanel columns={columns} onOpenCard={vi.fn()} />,
+			<BoardTimelinePanel
+				columns={columns}
+				onOpenCard={vi.fn()}
+				saveCard={vi.fn()}
+			/>,
 		);
 		expect(screen.getByText("Timeline")).toBeTruthy();
 		expect(screen.getByText("1 task")).toBeTruthy();
@@ -117,7 +133,13 @@ describe("BoardTimelinePanel", () => {
 
 	it("lists undated cards below the timeline", () => {
 		const onOpenCard = vi.fn();
-		render(<BoardTimelinePanel columns={columns} onOpenCard={onOpenCard} />);
+		render(
+			<BoardTimelinePanel
+				columns={columns}
+				onOpenCard={onOpenCard}
+				saveCard={vi.fn()}
+			/>,
+		);
 		const section = screen.getByRole("region", { name: "Unscheduled" });
 		const gantt = screen.getByText("Timeline").closest(".gantt") as Element;
 		expect(
@@ -128,5 +150,68 @@ describe("BoardTimelinePanel", () => {
 			within(section).getByRole("button", { name: "Someday task" }),
 		);
 		expect(onOpenCard).toHaveBeenCalledWith(columns[0].cards[1]);
+	});
+
+	function drag(el: Element, dx: number) {
+		fireEvent.mouseDown(el, { button: 0, clientX: 100, clientY: 10 });
+		fireEvent.mouseMove(document, { clientX: 100 + dx / 2, clientY: 10 });
+		fireEvent.mouseMove(document, { clientX: 100 + dx, clientY: 10 });
+		fireEvent.mouseUp(document, { clientX: 100 + dx, clientY: 10 });
+	}
+
+	function renderWithSave(cards: Column["cards"], result = "saved") {
+		const saveCard = vi.fn().mockResolvedValue(result);
+		render(
+			<BoardTimelinePanel
+				columns={[{ ...columns[0], cards }]}
+				onOpenCard={vi.fn()}
+				saveCard={saveCard}
+			/>,
+		);
+		return saveCard;
+	}
+
+	it("saves a moved bar's start and due dates with the card version", () => {
+		const saveCard = renderWithSave([{ ...columns[0].cards[0], version: 4 }]);
+		drag(screen.getByRole("button", { name: /^Plan sprint: / }), 96);
+		expect(saveCard).toHaveBeenCalledWith(1, {
+			startDate: "2026-12-10",
+			dueDate: "2026-12-13",
+			version: 4,
+		});
+	});
+
+	it("adds a start date when a due-only bar is stretched back", () => {
+		const dueOnly = {
+			...columns[0].cards[0],
+			startDate: null,
+			dueDate: "2026-12-11",
+			version: 2,
+		};
+		const saveCard = renderWithSave([dueOnly]);
+		const bar = screen.getByRole("button", { name: /^Plan sprint: / });
+		drag(
+			within(bar.parentElement as HTMLElement).getByTestId(
+				"gantt-bar-start-handle",
+			),
+			-96,
+		);
+		expect(saveCard).toHaveBeenCalledWith(1, {
+			startDate: "2026-12-09",
+			version: 2,
+		});
+	});
+
+	it("leaves the bar where it was when the save fails", async () => {
+		const saveCard = renderWithSave([columns[0].cards[0]], "error");
+		const bar = screen.getByRole("button", { name: /^Plan sprint: / });
+		const box = bar.parentElement as HTMLElement;
+		const before = [box.style.left, box.style.width];
+		drag(bar, 96);
+		await Promise.resolve();
+		expect(saveCard).toHaveBeenCalled();
+		const after = screen.getByRole("button", { name: /^Plan sprint: / })
+			.parentElement as HTMLElement;
+		expect([after.style.left, after.style.width]).toEqual(before);
 	});
 });

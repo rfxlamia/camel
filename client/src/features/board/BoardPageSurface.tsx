@@ -180,7 +180,11 @@ export function BoardPageSurface({
 					/>
 				)}
 				{!loadError && columns !== null && boardViewMode === "timeline" && (
-					<BoardTimelinePanel columns={columns} onOpenCard={onOpenCard} />
+					<BoardTimelinePanel
+						columns={columns}
+						onOpenCard={onOpenCard}
+						saveCard={onSaveCard}
+					/>
 				)}
 			</div>
 
