@@ -1,0 +1,170 @@
+// Requires PostgreSQL with the schema applied. Gated behind RUN_INTEGRATION=1.
+// Run: RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/github/issue-state.integration.test.ts
+// #269: `closed` moves an issue's card to the first done column, `reopened` back.
+import "dotenv/config";
+import {
+	afterAll,
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
+
+vi.mock("../../db/redis.js", () => ({
+	getRedisClient: vi.fn(),
+	connectRedis: vi.fn(),
+}));
+vi.mock("../../realtime.js", () => ({
+	publishEvent: vi.fn().mockResolvedValue(undefined),
+	clearPresence: vi.fn(),
+	heartbeat: vi.fn(),
+	onlineUsers: vi.fn().mockResolvedValue([]),
+	sseHandler: vi.fn(),
+	createRealtimeHub: vi.fn(),
+	initRealtime: vi.fn(),
+	workspaceEventChannel: vi.fn(),
+	workspacePresenceKey: vi.fn(),
+	workspacePresencePattern: vi.fn(),
+}));
+
+import { db } from "../../db/kysely.js";
+import { pool } from "../../db/pool.js";
+import { publishEvent } from "../../realtime.js";
+import {
+	cleanupIssueFixture,
+	connectRepo,
+	deliver,
+	type IssueFixture,
+	issueBody,
+	setupIssueFixture,
+	workspaceCards,
+} from "./issue-test-fixture.js";
+
+const WORKSPACE_ID = 7270; // Isolated from every other integration test.
+const USER_ID = 72701;
+let fx: IssueFixture;
+const cards = () => workspaceCards(WORKSPACE_ID);
+
+async function moveEvents() {
+	return db
+		.selectFrom("card_events")
+		.select(["event_type", "from_column_id", "to_column_id", "actor_id"])
+		.where("workspace_id", "=", WORKSPACE_ID)
+		.where("event_type", "in", ["move", "update"])
+		.orderBy("id")
+		.execute();
+}
+
+async function openIssue(number: number) {
+	expect((await deliver(issueBody(fx, number))).status).toBe(200);
+}
+
+describe.skipIf(!process.env.RUN_INTEGRATION)(
+	"GitHub issues closed / reopened webhook (#269)",
+	() => {
+		beforeEach(async () => {
+			fx = await setupIssueFixture(WORKSPACE_ID, USER_ID);
+			await connectRepo(fx);
+			await openIssue(7);
+			vi.mocked(publishEvent).mockClear();
+		});
+		afterEach(() => cleanupIssueFixture(WORKSPACE_ID));
+		afterAll(async () => {
+			await cleanupIssueFixture(WORKSPACE_ID);
+			await pool.end();
+		});
+
+		it("moves the card to the first done column when the issue closes", async () => {
+			const res = await deliver(issueBody(fx, 7, "closed"));
+
+			expect(res.status).toBe(200);
+			const [card] = await cards();
+			expect(card!.column_id).toBe(fx.doneColumnId);
+			expect(card!.done_at).not.toBeNull();
+			expect(await moveEvents()).toEqual([
+				{
+					event_type: "move",
+					from_column_id: fx.todoColumnId,
+					to_column_id: fx.doneColumnId,
+					actor_id: USER_ID,
+				},
+			]);
+			expect(publishEvent).toHaveBeenCalledTimes(1);
+			expect(publishEvent).toHaveBeenCalledWith(WORKSPACE_ID, {
+				type: "card.moved",
+				actor: expect.objectContaining({ id: USER_ID }),
+				cardId: card!.id,
+				payload: { key: expect.stringMatching(/-\d+$/) },
+			});
+		});
+
+		it("moves the card back to the first open column when the issue reopens", async () => {
+			await deliver(issueBody(fx, 7, "closed"));
+			const res = await deliver(issueBody(fx, 7, "reopened"));
+
+			expect(res.status).toBe(200);
+			const [card] = await cards();
+			expect(card!.column_id).toBe(fx.todoColumnId);
+			expect(card!.done_at).toBeNull();
+			expect((await moveEvents()).at(-1)).toEqual({
+				event_type: "move",
+				from_column_id: fx.doneColumnId,
+				to_column_id: fx.todoColumnId,
+				actor_id: USER_ID,
+			});
+		});
+
+		it("writes nothing for a second close of an already closed issue", async () => {
+			await deliver(issueBody(fx, 7, "closed"));
+			await deliver(issueBody(fx, 7, "closed"));
+
+			expect(await moveEvents()).toHaveLength(1);
+			expect(publishEvent).toHaveBeenCalledTimes(1);
+		});
+
+		it("leaves a card the user placed in an open column on reopen", async () => {
+			const [card] = await cards();
+			await pool.query("UPDATE cards SET column_id = $1 WHERE id = $2", [
+				fx.doingColumnId,
+				card!.id,
+			]);
+
+			await deliver(issueBody(fx, 7, "reopened"));
+
+			expect((await cards())[0]!.column_id).toBe(fx.doingColumnId);
+			expect(await moveEvents()).toHaveLength(0);
+		});
+
+		it("keeps the card where it is when the workspace has no done column", async () => {
+			await pool.query("DELETE FROM columns WHERE id = $1", [fx.doneColumnId]);
+
+			const res = await deliver(issueBody(fx, 7, "closed"));
+
+			expect(res.status).toBe(200);
+			expect((await cards())[0]!.column_id).toBe(fx.todoColumnId);
+			expect(await moveEvents()).toHaveLength(0);
+		});
+
+		it("does nothing for an issue that has no card", async () => {
+			const res = await deliver(issueBody(fx, 99, "closed"));
+
+			expect(res.status).toBe(200);
+			expect((await cards())[0]!.column_id).toBe(fx.todoColumnId);
+			expect(await moveEvents()).toHaveLength(0);
+		});
+
+		it("reopens into the first open column even when it is at its WIP limit", async () => {
+			await deliver(issueBody(fx, 7, "closed"));
+			await openIssue(8);
+
+			await deliver(issueBody(fx, 7, "reopened"));
+
+			expect((await cards()).map((card) => card.column_id)).toEqual([
+				fx.todoColumnId,
+				fx.todoColumnId,
+			]);
+		});
+	},
+);

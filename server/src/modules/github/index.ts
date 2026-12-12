@@ -1,4 +1,4 @@
-export { handleIssuesEvent } from "./issue-opened.js";
+export { handleIssuesEvent } from "./issues-event.js";
 export {
 	type AfterCommitCallback,
 	createGithubWebhookHandler,

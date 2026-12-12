@@ -16,7 +16,7 @@ Source: issue #269 "Acceptance Criteria" (AC1–AC4) and the maintainer's standi
 |----|-----------|--------|----------|
 | AC1 | A workspace owner/admin can connect one GitHub repository (`owner/repo`) to the workspace from workspace settings and disconnect it again. Connect succeeds only when the admin's linked GitHub account can read the repo; a plain member gets 403. After disconnect, webhooks for that repo create or move nothing in the workspace. | FAILING | — |
 | AC2 | Given a connected repo, a signed `issues` `opened` webhook creates exactly one card in the workspace's first non-done column, with the issue title, the issue body, and a link to the issue URL, recorded through `recordActivity()`. | PASS (C2) | `issue-opened.integration.test.ts` "creates one card in the first open column…" (column, title, body, link line, `card_events` create by connecting user, one `card.created`); link = URL as text in the description (see C2 log) |
-| AC3 | A signed `issues` `closed` webhook moves the linked card to the first done column (`is_done`), and `reopened` moves it back to the first non-done column, each recorded through `recordActivity()`. | FAILING | — |
+| AC3 | A signed `issues` `closed` webhook moves the linked card to the first done column (`is_done`), and `reopened` moves it back to the first non-done column, each recorded through `recordActivity()`. | PASS (C3) | `issue-state.integration.test.ts` "moves the card to the first done column when the issue closes" and "…back to the first open column when the issue reopens" (column, `done_at`, `card_events` `move` by the connecting user, `card.moved`) |
 | AC4 | The same delivery (`X-GitHub-Delivery`) sent twice creates one card, and a second `opened` for the same issue never creates a second card. A request with a missing or wrong `X-Hub-Signature-256` gets 401 and changes nothing. | PASS (C2) | `issue-opened.integration.test.ts` "never creates a second card for the same issue" (same delivery → `{duplicate:true}`, new delivery → still one card); 401 cases in `webhook-route.test.ts` (db stub fails if touched) |
 | AC5 | At least one e2e test: a signed webhook for a connected repo makes the new card visible on the board in a browser (`scripts/e2e/*.e2e.mjs`, runs in CI `ui-screenshots`). | FAILING | — |
 
@@ -27,8 +27,8 @@ Assumed defaults (not maintainer-stated): one repo per workspace; connect needs 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C1 | Tables + webhook receiver: raw body, HMAC verify, delivery dedup in one transaction | — | AC2, AC4 | DONE | 4f74aa2 |
-| C2 | `issues.opened` → card + issue link + activity + realtime | AC2, AC4 | — | DONE | (C2 commit, hash in next entry) |
-| C3 | `issues.closed` / `reopened` → move card | AC3 | — | TODO | — |
+| C2 | `issues.opened` → card + issue link + activity + realtime | AC2, AC4 | — | DONE | 9c6099c |
+| C3 | `issues.closed` / `reopened` → move card | AC3 | — | DONE | (C3 commit, hash in next entry) |
 | C4 | Connect / disconnect API with GitHub access check | — | AC1 | TODO | — |
 | C5 | Workspace settings UI: connect / disconnect | AC1 | — | TODO | — |
 | C6 | e2e + App setup notes (env, App permissions) | AC5 | — | TODO | — |
@@ -61,5 +61,17 @@ Coverage: AC1 ← C4 → C5 · AC2 ← C1 → C2 · AC3 → C3 · AC4 ← C1 →
   - `npm run test` → exit 0 (server 1684 passed / 518 skipped, client 2164 passed, guards 41 pass, feature-modules 156 pass)
   - `npm run typecheck` exit 0, `npm run lint` exit 0, `make check` exit 0
   - ACs: AC2 PASS, AC4 PASS (2/5). Next: C3.
+- 2026-12-12 C3 plan reviewed (APPROVED round 1, 0 CRITICAL, 2 WARNING applied). Plan as executed:
+  - `issue-connections.ts` holds `connectionsForRepo` + `Connection` (moved from issue-opened.ts); `issues-event.ts` `handleIssuesEvent` dispatches `opened` → create (C2), `closed` → move to the first done column, `reopened` → move to the first non-done column, anything else → no-op.
+  - `issue-state.ts` `moveIssueCard`: linked, not-deleted card (selects `column_id`, `key_number`) → none → skip; guard (W1): `closed` skips when the card already sits in a done column, `reopened` skips when it already sits in an open column, so a hand-placed card is not pulled around and redundant events write nothing; otherwise `applyBoardCardStatusChange` with the status id for slot `done` / `backlog` (moves, sets status, started_at/done_at, signer, version, `move` activity). Ok → afterCommit publishes `card.moved` with `{ key }` and emits `CARD_ASSIGNED` when a signer was added (tracker route precedent). `unmappable` / `not_found` / `invalid_status` → warn + skip.
+  - W2: `applyBoardCardStatusChange` gains an optional `enforceWip` (default true); sync moves pass `false`, same stance as C2's create, so a reopen always meets AC3.
+  - Assumed defaults: WIP limit not enforced for synced moves (as for create); no done column on close → card stays; closed/reopened ordering is not guaranteed by GitHub, the last delivery to commit wins.
+  - Tests: shared `issue-test-fixture.ts` (plain functions taking a workspace id) used by issue-opened and the new `issue-state.integration.test.ts`: close → first done column, `done_at` set, `move` by the connecting user, `card.moved`; reopen → first open column, `done_at` NULL, `move`; second `closed` with a new delivery id → one `move`, no `update`; `reopened` for a card already hand-moved to Doing → stays in Doing; no done column → stays, 200; unlinked issue → nothing; reopen into a WIP-full open column → still moves.
+- 2026-12-12 C3 DONE. Tests seen failing first (3 of 7: no move on close/reopen). Verify:
+  - `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/github/issue-state.integration.test.ts src/modules/github/issue-opened.integration.test.ts src/modules/github/webhook-route.integration.test.ts src/db/github-schema.integration.test.ts src/core/board-card-status-change.test.ts` → Test Files 5 passed, Tests 26 passed
+  - `npm run test --workspace=server -- src/modules/github/issue-payload.test.ts src/modules/github/webhook-route.test.ts src/modules/github/webhook-signature.test.ts` → Tests 20 passed
+  - `npm run test` → exit 0 (server 1684 passed / 525 skipped, client 2164 passed, guards 41 pass, feature-modules 156 pass)
+  - `npm run typecheck` exit 0, `npm run lint` exit 0, `make check` exit 0
+  - ACs: AC2, AC3, AC4 PASS (3/5). Next: C4.
 
 ## Amendments
