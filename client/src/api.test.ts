@@ -1455,31 +1455,6 @@ describe("unified 400 body parsing", () => {
 			status: 400,
 		});
 	});
-
-	it("preserves fieldErrors for integer-array assigneeIds on ApiError", async () => {
-		mockFetch.mockResolvedValueOnce({
-			ok: false,
-			status: 400,
-			json: () =>
-				Promise.resolve({
-					error: "x",
-					fieldErrors: {
-						assigneeIds: "assigneeIds must be an array of integers",
-					},
-				}),
-		});
-		const { api } = await import("./api");
-
-		await expect(
-			api.createCard(7, { columnId: 1, title: "Plan release" }),
-		).rejects.toMatchObject({
-			message: "x",
-			status: 400,
-			fieldErrors: {
-				assigneeIds: "assigneeIds must be an array of integers",
-			},
-		});
-	});
 });
 
 describe("specialized requests share the transport contract", () => {

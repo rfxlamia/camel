@@ -12,47 +12,15 @@ import {
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TrackerItem, TrackerPhase, TrackerProject } from "../types";
+import type { TrackerItem } from "../types";
 
 const {
-	mockListTrackerProjects,
-	mockListWorkItems,
-	mockListTrackerItems,
-	mockListTrackerVocabularies,
-	mockUpdateTrackerProject,
-	mockDeleteTrackerProject,
-	mockCreateTrackerPhase,
-	mockUpdateTrackerPhase,
-	mockDeleteTrackerPhase,
-	mockReorderWorkItem,
-	mockReorderTrackerItem,
-	mockUpdateWorkItem,
-	mockUpdateTrackerItem,
-	mockCreateWorkItem,
-	mockCreateTrackerItem,
-	mockGetWorkspaceMembers,
 	mockNavigate,
 	mockUseParams,
 	mockUseBoard,
 	mockUseWorkspace,
 	mockShowToast,
 } = vi.hoisted(() => ({
-	mockListTrackerProjects: vi.fn(),
-	mockListWorkItems: vi.fn(),
-	mockListTrackerItems: vi.fn(),
-	mockListTrackerVocabularies: vi.fn(),
-	mockUpdateTrackerProject: vi.fn(),
-	mockDeleteTrackerProject: vi.fn(),
-	mockCreateTrackerPhase: vi.fn(),
-	mockUpdateTrackerPhase: vi.fn(),
-	mockDeleteTrackerPhase: vi.fn(),
-	mockReorderWorkItem: vi.fn(),
-	mockReorderTrackerItem: vi.fn(),
-	mockUpdateWorkItem: vi.fn(),
-	mockUpdateTrackerItem: vi.fn(),
-	mockCreateWorkItem: vi.fn(),
-	mockCreateTrackerItem: vi.fn(),
-	mockGetWorkspaceMembers: vi.fn(),
 	mockNavigate: vi.fn(),
 	mockUseParams: vi.fn(),
 	mockUseBoard: vi.fn(),
@@ -60,37 +28,9 @@ const {
 	mockShowToast: vi.fn(),
 }));
 
-vi.mock("../api", () => ({
-	api: {
-		listTrackerProjects: (...a: unknown[]) => mockListTrackerProjects(...a),
-		listWorkItems: (...a: unknown[]) => mockListWorkItems(...a),
-		listTrackerItems: (...a: unknown[]) => mockListTrackerItems(...a),
-		listTrackerVocabularies: (...a: unknown[]) =>
-			mockListTrackerVocabularies(...a),
-		updateTrackerProject: (...a: unknown[]) => mockUpdateTrackerProject(...a),
-		deleteTrackerProject: (...a: unknown[]) => mockDeleteTrackerProject(...a),
-		createTrackerPhase: (...a: unknown[]) => mockCreateTrackerPhase(...a),
-		updateTrackerPhase: (...a: unknown[]) => mockUpdateTrackerPhase(...a),
-		deleteTrackerPhase: (...a: unknown[]) => mockDeleteTrackerPhase(...a),
-		reorderWorkItem: (...a: unknown[]) => mockReorderWorkItem(...a),
-		reorderTrackerItem: (...a: unknown[]) => mockReorderTrackerItem(...a),
-		updateWorkItem: (...a: unknown[]) => mockUpdateWorkItem(...a),
-		updateTrackerItem: (...a: unknown[]) => mockUpdateTrackerItem(...a),
-		createWorkItem: (...a: unknown[]) => mockCreateWorkItem(...a),
-		createTrackerItem: (...a: unknown[]) => mockCreateTrackerItem(...a),
-		getWorkspaceMembers: (...a: unknown[]) => mockGetWorkspaceMembers(...a),
-		listTrackerMilestones: () => Promise.resolve({ milestones: [] }),
-	},
-	ApiError: class ApiError extends Error {
-		status: number;
-		code?: string;
-		constructor(message: string, status: number, code?: string) {
-			super(message);
-			this.status = status;
-			this.code = code;
-		}
-	},
-}));
+vi.mock("../api", async () =>
+	(await import("../shared/apiMock.test-support")).apiModuleMock(),
+);
 
 vi.mock("../features/board", () => ({
 	useBoard: () => mockUseBoard(),
@@ -114,45 +54,40 @@ vi.mock("react-router", async (importOriginal) => {
 });
 
 import { ApiError } from "../api";
+import { apiMock } from "../shared/apiMock.test-support";
+import {
+	makePhase,
+	makeProject,
+	persiapan,
+} from "../shared/trackerFixtures.test-support";
 import TrackerProjectPage from "./TrackerProjectPage";
 
-const persiapan: TrackerPhase = {
-	id: 9,
-	projectId: 1,
-	name: "Persiapan",
-	subtitle: "",
-	startDate: null,
-	endDate: null,
-	position: 1024,
-	version: 1,
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
+const {
+	listTrackerProjects: mockListTrackerProjects,
+	listWorkItems: mockListWorkItems,
+	listTrackerVocabularies: mockListTrackerVocabularies,
+	updateTrackerProject: mockUpdateTrackerProject,
+	deleteTrackerProject: mockDeleteTrackerProject,
+	createTrackerPhase: mockCreateTrackerPhase,
+	updateTrackerPhase: mockUpdateTrackerPhase,
+	deleteTrackerPhase: mockDeleteTrackerPhase,
+	reorderWorkItem: mockReorderWorkItem,
+	updateWorkItem: mockUpdateWorkItem,
+	createWorkItem: mockCreateWorkItem,
+	getWorkspaceMembers: mockGetWorkspaceMembers,
+} = apiMock;
 
-const pengembangan: TrackerPhase = {
+const pengembangan = makePhase({
 	id: 10,
-	projectId: 1,
 	name: "Pengembangan",
-	subtitle: "",
-	startDate: null,
-	endDate: null,
 	position: 2048,
-	version: 1,
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
+});
 
-const project: TrackerProject = {
+const project = makeProject({
 	id: 1,
 	name: "Rilis v2",
-	startDate: null,
-	endDate: null,
-	position: 1024,
-	version: 1,
 	phases: [persiapan, pengembangan],
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
+});
 
 function render(view: ReactElement, initialEntries?: string[]) {
 	return renderView(view, {
@@ -224,6 +159,7 @@ function projectItem(
 }
 
 beforeEach(() => {
+	apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] });
 	mockUseParams.mockReturnValue({ projectId: "1" });
 	mockListTrackerProjects.mockResolvedValue([project]);
 	mockListWorkItems.mockResolvedValue([

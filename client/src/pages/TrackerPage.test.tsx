@@ -13,16 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackerVocabulary, WorkItem } from "../types";
 
 const {
-	mockListWorkItems,
-	mockListTrackerItems,
-	mockCreateWorkItem,
-	mockCreateTrackerItem,
-	mockListTrackerProjects,
-	mockCreateTrackerProject,
-	mockListTrackerVocabularies,
-	mockGetWorkspaceMembers,
-	mockUpdateWorkItem,
-	mockUpdateTrackerItem,
 	mockShowToast,
 	mockUseBoard,
 	mockUseWorkspace,
@@ -31,16 +21,6 @@ const {
 	mockLocation,
 	mockInitialSearch,
 } = vi.hoisted(() => ({
-	mockListWorkItems: vi.fn(),
-	mockListTrackerItems: vi.fn(),
-	mockCreateWorkItem: vi.fn(),
-	mockCreateTrackerItem: vi.fn(),
-	mockListTrackerProjects: vi.fn(),
-	mockCreateTrackerProject: vi.fn(),
-	mockListTrackerVocabularies: vi.fn(),
-	mockGetWorkspaceMembers: vi.fn(),
-	mockUpdateWorkItem: vi.fn(),
-	mockUpdateTrackerItem: vi.fn(),
 	mockShowToast: vi.fn(),
 	mockUseBoard: vi.fn(),
 	mockUseWorkspace: vi.fn(),
@@ -52,30 +32,9 @@ const {
 
 let locationKeySeq = 0;
 
-vi.mock("../api", () => ({
-	api: {
-		listWorkItems: (...a: unknown[]) => mockListWorkItems(...a),
-		listTrackerItems: (...a: unknown[]) => mockListTrackerItems(...a),
-		createWorkItem: (...a: unknown[]) => mockCreateWorkItem(...a),
-		createTrackerItem: (...a: unknown[]) => mockCreateTrackerItem(...a),
-		listTrackerProjects: (...a: unknown[]) => mockListTrackerProjects(...a),
-		createTrackerProject: (...a: unknown[]) => mockCreateTrackerProject(...a),
-		updateWorkItem: (...a: unknown[]) => mockUpdateWorkItem(...a),
-		updateTrackerItem: (...a: unknown[]) => mockUpdateTrackerItem(...a),
-		listTrackerVocabularies: (...a: unknown[]) =>
-			mockListTrackerVocabularies(...a),
-		getWorkspaceMembers: (...a: unknown[]) => mockGetWorkspaceMembers(...a),
-	},
-	ApiError: class ApiError extends Error {
-		status: number;
-		code?: string;
-		constructor(message: string, status: number, code?: string) {
-			super(message);
-			this.status = status;
-			this.code = code;
-		}
-	},
-}));
+vi.mock("../api", async () =>
+	(await import("../shared/apiMock.test-support")).apiModuleMock(),
+);
 
 vi.mock("../features/board", () => ({
 	useBoard: () => mockUseBoard(),
@@ -118,8 +77,25 @@ vi.mock("react-router", async () => {
 
 import { ApiError } from "../api";
 import { KANBAN_NAV } from "../layout/sidebar/navItems";
-import type { TrackerPhase, TrackerProject } from "../types";
+import { apiMock } from "../shared/apiMock.test-support";
+import {
+	featureLabel,
+	makePhase,
+	makeProject,
+	makeWorkItem,
+	persiapan,
+	releaseProject,
+} from "../shared/trackerFixtures.test-support";
 import TrackerPage from "./TrackerPage";
+
+const {
+	listWorkItems: mockListWorkItems,
+	createWorkItem: mockCreateWorkItem,
+	listTrackerProjects: mockListTrackerProjects,
+	listTrackerVocabularies: mockListTrackerVocabularies,
+	getWorkspaceMembers: mockGetWorkspaceMembers,
+	updateWorkItem: mockUpdateWorkItem,
+} = apiMock;
 
 const statuses: TrackerVocabulary[] = [
 	{
@@ -174,13 +150,7 @@ const priorities: TrackerVocabulary[] = [
 ];
 
 const labels: TrackerVocabulary[] = [
-	{
-		id: 3,
-		kind: "label",
-		name: "Feature",
-		position: 1000,
-		colour: "oklch(0.7 0.1 260)",
-	},
+	featureLabel,
 	{
 		id: 4,
 		kind: "label",
@@ -191,96 +161,26 @@ const labels: TrackerVocabulary[] = [
 ];
 
 function makeItem(overrides: Partial<WorkItem> & { id: number }): WorkItem {
-	return {
-		key: "CA-1",
-		title: "Workspace Rename",
-		description: "",
-		source: "tracker",
-		status: statuses[0]!,
-		priority: null,
-		labels: [
-			{
-				id: 3,
-				kind: "label",
-				name: "Feature",
-				position: 1000,
-				colour: "oklch(0.7 0.1 260)",
-			},
-		],
-		assignees: [{ id: 7, displayName: "Alice", username: "alice" }],
-		version: 1,
-		createdAt: "2026-07-04T00:00:00Z",
-		updatedAt: "2026-07-04T00:00:00Z",
-		...overrides,
-	};
+	return makeWorkItem({ status: statuses[0]!, ...overrides });
 }
-
-const persiapan: TrackerPhase = {
-	id: 9,
-	projectId: 1,
-	name: "Persiapan",
-	subtitle: "",
-	startDate: null,
-	endDate: null,
-	position: 1024,
-	version: 1,
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
-
-const releaseProject: TrackerProject = {
-	id: 1,
-	name: "Rilis v2",
-	startDate: null,
-	endDate: null,
-	position: 1024,
-	version: 1,
-	phases: [persiapan],
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
 
 const P1 = releaseProject.id;
 const Ph1 = persiapan.id;
 
-const projectB: TrackerProject = {
+const projectB = makeProject({
 	id: 2,
 	name: "Migrasi JSX",
-	startDate: null,
-	endDate: null,
 	position: 2048,
-	version: 1,
-	phases: [
-		{
-			id: 12,
-			projectId: 2,
-			name: "Cutover",
-			subtitle: "",
-			startDate: null,
-			endDate: null,
-			position: 1024,
-			version: 1,
-			createdAt: "2026-08-01T00:00:00Z",
-			updatedAt: "2026-08-01T00:00:00Z",
-		},
-	],
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
+	phases: [makePhase({ id: 12, projectId: 2, name: "Cutover" })],
+});
 
 const P2 = projectB.id;
 
-const zeroPhaseProject: TrackerProject = {
+const zeroPhaseProject = makeProject({
 	id: 3,
 	name: "FASTRACK TRACTOR",
-	startDate: null,
-	endDate: null,
 	position: 3072,
-	version: 1,
-	phases: [],
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
+});
 
 function inProjectItem(
 	overrides: Partial<WorkItem> & { id: number },

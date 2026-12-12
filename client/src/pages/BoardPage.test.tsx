@@ -8,31 +8,14 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const {
-	mockUseBoard,
-	mockUseWorkspace,
-	applyTemplate,
-	refresh,
-	showToast,
-	navigate,
-	moveCard,
-	createCard,
-	mockGetWorkspaceMembers,
-	mockListTrackerVocabularies,
-	mockListTrackerProjects,
-} = vi.hoisted(() => ({
-	mockUseBoard: vi.fn(),
-	mockUseWorkspace: vi.fn(),
-	applyTemplate: vi.fn(),
-	refresh: vi.fn(),
-	showToast: vi.fn(),
-	navigate: vi.fn(),
-	moveCard: vi.fn(),
-	createCard: vi.fn(),
-	mockGetWorkspaceMembers: vi.fn(),
-	mockListTrackerVocabularies: vi.fn(),
-	mockListTrackerProjects: vi.fn(),
-}));
+const { mockUseBoard, mockUseWorkspace, refresh, showToast, navigate } =
+	vi.hoisted(() => ({
+		mockUseBoard: vi.fn(),
+		mockUseWorkspace: vi.fn(),
+		refresh: vi.fn(),
+		showToast: vi.fn(),
+		navigate: vi.fn(),
+	}));
 
 vi.mock("../features/board", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../features/board")>();
@@ -56,36 +39,9 @@ vi.mock("react-router", () => ({
 	Outlet: () => null,
 }));
 
-vi.mock("../api", () => ({
-	ApiError: class ApiError extends Error {
-		status: number;
-		code?: string;
-		fieldErrors?: Record<string, string>;
-		constructor(
-			message: string,
-			status: number,
-			code?: string,
-			_retryAfterMs?: number,
-			fieldErrors?: Record<string, string>,
-		) {
-			super(message);
-			this.status = status;
-			this.code = code;
-			this.fieldErrors = fieldErrors;
-		}
-	},
-	api: {
-		applyTemplate: (...a: unknown[]) => applyTemplate(...a),
-		createColumn: vi.fn(),
-		createCard: (...a: unknown[]) => createCard(...a),
-		moveCard: (...a: unknown[]) => moveCard(...a),
-		updateColumn: vi.fn(),
-		getWorkspaceMembers: (...a: unknown[]) => mockGetWorkspaceMembers(...a),
-		listTrackerVocabularies: (...a: unknown[]) =>
-			mockListTrackerVocabularies(...a),
-		listTrackerProjects: (...a: unknown[]) => mockListTrackerProjects(...a),
-	},
-}));
+vi.mock("../api", async () =>
+	(await import("../shared/apiMock.test-support")).apiModuleMock(),
+);
 
 vi.mock("../shared/LoadingCamel", () => ({
 	default: () => <div data-testid="loading-camel" />,
@@ -97,6 +53,7 @@ vi.mock("../shared/SuccessAnimation", () => ({
 import type { SetStateAction } from "react";
 import { ApiError } from "../api";
 import type { BoardViewMode } from "../features/board";
+import { apiMock } from "../shared/apiMock.test-support";
 import type {
 	Card,
 	Column,
@@ -105,6 +62,15 @@ import type {
 	WorkspaceMember,
 } from "../types";
 import BoardPage from "./BoardPage";
+
+const {
+	applyTemplate,
+	createCard,
+	moveCard,
+	getWorkspaceMembers: mockGetWorkspaceMembers,
+	listTrackerVocabularies: mockListTrackerVocabularies,
+	listTrackerProjects: mockListTrackerProjects,
+} = apiMock;
 
 function makeListBoardValue(
 	columns: Column[],

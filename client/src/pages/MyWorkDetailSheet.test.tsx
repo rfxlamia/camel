@@ -8,86 +8,24 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
-import {
-	MemoryRouter,
-	Route,
-	Routes,
-	useLocation,
-	useNavigate,
-} from "react-router";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("lottie-react", () => ({
 	default: () => null,
 }));
 
-import type { MyWorkItem, MyWorkListResponse } from "../shared/myWorkTypes";
+import type { MyWorkItem } from "../shared/myWorkTypes";
 import { resetMyWorkMutationsForTests } from "../shared/workItemMutations";
 import type { User } from "../types";
 
-const {
-	mockListActive,
-	mockListAll,
-	mockGetDetail,
-	mockMarkMyWorkDone,
-	mockGetWorkspaces,
-	mockGetBoard,
-	mockGetMetrics,
-	mockGetActivity,
-	mockGetSettings,
-	mockHeartbeat,
-	mockGetPresence,
-	mockFocusConfig,
-	mockUseNotificationsContext,
-	MockApiError,
-} = vi.hoisted(() => {
-	class HoistedApiError extends Error {
-		status: number;
-		code?: string;
-
-		constructor(message: string, status: number, code?: string) {
-			super(message);
-			this.status = status;
-			this.code = code;
-		}
-	}
-
-	return {
-		mockListActive: vi.fn(),
-		mockListAll: vi.fn(),
-		mockGetDetail: vi.fn(),
-		mockMarkMyWorkDone: vi.fn(),
-		mockGetWorkspaces: vi.fn(),
-		mockGetBoard: vi.fn(),
-		mockGetMetrics: vi.fn(),
-		mockGetActivity: vi.fn(),
-		mockGetSettings: vi.fn(),
-		mockHeartbeat: vi.fn(),
-		mockGetPresence: vi.fn(),
-		mockFocusConfig: vi.fn(),
-		mockUseNotificationsContext: vi.fn(),
-		MockApiError: HoistedApiError,
-	};
-});
-
-vi.mock("../api", () => ({
-	api: {
-		listActiveMyWorkCandidates: (...args: unknown[]) => mockListActive(...args),
-		listMyWork: (...args: unknown[]) => mockListAll(...args),
-		getMyWorkItem: (...args: unknown[]) => mockGetDetail(...args),
-		markMyWorkDone: (...args: unknown[]) => mockMarkMyWorkDone(...args),
-		getWorkspaces: (...args: unknown[]) => mockGetWorkspaces(...args),
-		getBoard: (...args: unknown[]) => mockGetBoard(...args),
-		getMetrics: (...args: unknown[]) => mockGetMetrics(...args),
-		getActivity: (...args: unknown[]) => mockGetActivity(...args),
-		getSettings: (...args: unknown[]) => mockGetSettings(...args),
-		heartbeat: (...args: unknown[]) => mockHeartbeat(...args),
-		getPresence: (...args: unknown[]) => mockGetPresence(...args),
-		ticketIntake: { getConfig: vi.fn().mockResolvedValue({ enabled: false }) },
-		focus: { getConfig: (...args: unknown[]) => mockFocusConfig(...args) },
-	},
-	ApiError: MockApiError,
+const { mockUseNotificationsContext } = vi.hoisted(() => ({
+	mockUseNotificationsContext: vi.fn(),
 }));
+
+vi.mock("../api", async () =>
+	(await import("../shared/apiMock.test-support")).apiModuleMock(),
+);
 
 vi.mock("../features/notifications", () => ({
 	useNotificationsContext: (...args: unknown[]) =>
@@ -107,72 +45,55 @@ import { MobileNav } from "../layout/sidebar/MobileNav";
 import Sidebar from "../layout/sidebar/Sidebar";
 import { WorkspaceOverlays } from "../layout/sidebar/WorkspaceModals";
 import { WorkspaceSwitcher } from "../layout/sidebar/WorkspaceSwitcher";
+import { apiMock, resetApiMock } from "../shared/apiMock.test-support";
+import {
+	LocationProbe,
+	makeMyWorkItem,
+	myWorkResponse as response,
+	setDocumentHidden,
+} from "../shared/myWorkFixtures.test-support";
 import { PresenceProvider } from "../shared/PresenceContext";
 import { ToastProvider } from "../shared/ToastContext";
 import { useWorkspace, WorkspaceProvider } from "../shared/WorkspaceContext";
 import MyWorkPage from "./MyWorkPage";
 
+const {
+	listActiveMyWorkCandidates: mockListActive,
+	listMyWork: mockListAll,
+	getMyWorkItem: mockGetDetail,
+	markMyWorkDone: mockMarkMyWorkDone,
+	getWorkspaces: mockGetWorkspaces,
+	getBoard: mockGetBoard,
+	getMetrics: mockGetMetrics,
+	getActivity: mockGetActivity,
+	getSettings: mockGetSettings,
+	heartbeat: mockHeartbeat,
+	getPresence: mockGetPresence,
+} = apiMock;
+const mockFocusConfig = apiMock.focus.getConfig;
+
 function makeItem(
 	overrides: Partial<MyWorkItem> & { id: number; key: string },
 ): MyWorkItem {
-	const { id, key, ...rest } = overrides;
-	const workspaceId = overrides.workspaceId ?? 7;
-	const workspaceName = overrides.workspaceName ?? "Atlas";
-	const source = overrides.source ?? "board";
-	const statusCategory = overrides.statusCategory ?? "started";
-	return {
-		id,
-		key,
-		title: overrides.title ?? overrides.key,
-		description: overrides.description ?? "A detail description",
-		source,
-		status: {
-			id: overrides.id,
-			kind: "status",
-			name: "In progress",
-			position: overrides.id,
-			colour: "#4e759d",
-			category: statusCategory,
-			slot: "in_progress",
-		},
-		priority: null,
-		labels: [],
-		assignees: [],
-		version: 1,
-		createdAt: "2026-09-11T00:00:00.000Z",
-		updatedAt: "2026-09-11T00:00:00.000Z",
-		workspace: {
-			id: workspaceId,
-			name: workspaceName,
-			timezone: "Asia/Jakarta",
-		},
-		workspaceId,
-		workspaceName,
-		identity: { workspaceId, source, key: overrides.key },
-		statusCategory,
-		canMarkDone: true,
-		markDoneReason: null,
+	return makeMyWorkItem({
+		source: "board",
+		description: "A detail description",
 		columnId: 3,
 		columnName: "In progress",
 		dueDate: null,
 		doneAt: null,
 		startedAt: null,
-		...rest,
-	};
-}
-
-function response(items: MyWorkItem[]): MyWorkListResponse {
-	return { items, nextCursor: null };
-}
-
-function LocationProbe() {
-	const location = useLocation();
-	return (
-		<output data-testid="location">
-			{location.pathname}
-			{location.search}
-		</output>
-	);
+		...overrides,
+		status: overrides.status ?? {
+			id: overrides.id,
+			kind: "status",
+			name: "In progress",
+			position: overrides.id,
+			colour: "#4e759d",
+			category: overrides.statusCategory ?? "started",
+			slot: "in_progress",
+		},
+	});
 }
 
 function ActiveWorkspaceProbe() {
@@ -472,25 +393,12 @@ async function openShellDetail({
 
 beforeEach(() => {
 	vi.useRealTimers();
-	Object.defineProperty(document, "hidden", {
-		configurable: true,
-		get: () => false,
-	});
+	setDocumentHidden(false);
 	localStorage.clear();
 	localStorage.setItem("activeWorkspaceId", "999");
 	TestEventSource.instances = [];
-	mockListActive.mockReset();
-	mockListAll.mockReset();
-	mockGetDetail.mockReset();
-	mockMarkMyWorkDone.mockReset();
-	mockGetWorkspaces.mockReset();
-	mockGetBoard.mockReset();
-	mockGetMetrics.mockReset();
-	mockGetActivity.mockReset();
-	mockGetSettings.mockReset();
-	mockHeartbeat.mockReset();
-	mockGetPresence.mockReset();
-	mockFocusConfig.mockReset();
+	resetApiMock();
+	apiMock.ticketIntake.getConfig.mockResolvedValue({ enabled: false });
 	mockUseNotificationsContext.mockReset();
 	mockUseNotificationsContext.mockReturnValue({ unreadCount: 0 });
 	mockGetWorkspaces.mockResolvedValue({

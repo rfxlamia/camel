@@ -8,6 +8,7 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { makeFocusSession } from "../shared/focusFixtures.test-support";
 import type { FocusSession, TrackerVocabulary } from "../types";
 
 const cardEventHandlers: Array<(event: unknown) => void> = [];
@@ -61,19 +62,7 @@ import FocusPage from "./FocusPage";
 const WORKSPACE_ID = 7;
 
 function makeSession(overrides: Partial<FocusSession> = {}): FocusSession {
-	return {
-		id: 1,
-		state: "ready",
-		accumulatedSeconds: 0,
-		runningSince: null,
-		version: 1,
-		source: "board",
-		taskId: 481,
-		taskKey: "CAM-42",
-		returnPath: "/board/card/481",
-		finishedAt: null,
-		...overrides,
-	};
+	return makeFocusSession({ taskKey: "CAM-42", ...overrides });
 }
 
 const backlog: TrackerVocabulary = {
