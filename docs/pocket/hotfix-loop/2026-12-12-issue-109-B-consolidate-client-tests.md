@@ -222,6 +222,13 @@ Re-verification on HEAD 98ebca2c (2026-12-13):
 - Rule G: every touched test file below baseline (19 files listed by `git diff --name-only 112b8a0d..HEAD`, plus `api.test.ts` 1749 → 1724 and `api.tracker.test.ts` 567 → 546); only new test file is `shared/apiMock.test.ts`; 3 removed `it`s logged below
 - Commit messages `112b8a0d..HEAD`: no closing keyword (all `refs #109`)
 
+Independent audit (opus, 2026-12-13, HEAD 369b202a): **AUDIT: PASS**. AC10–AC14 MET; 0 closing keywords in 9 commits; A1 (#291 open) and A2 approvals present. Auditor re-ran: 21 touched test files 457 tests pass; full client coverage 230/2311, 88.96%, cov-compare NO_DROPS with all 493 baseline files matched; `make check` exit 0. Non-blocking notes:
+- AC10: real `ApiError` instead of a stub accepted as meeting intent; no explicit user approval quoted for that reading (asked at the push/PR confirmation).
+- AC11: condition already held at baseline (also at `c3b52503`, when the issue was written); reported as such.
+- AC12: TrackerRow/TrackerCreateModal still define the same one-line `Backlog`/`High` vocab inline (the "values differ per file" note is true only for TrackerPage/TrackerProjectPage).
+- AC14: FocusSessionContext.test and .guards keep identical local `testUser` (not mentioned in the report; harness kept local by design).
+- Ledger C4 line notes were taken before the pre-commit biome pass: committed sizes at 4cbc605a are TrackerPage 2765, TrackerProjectPage 1409, TrackerRow 776 (all still below baseline).
+
 ## Removed tests
 
 | Chunk | Removed test (file, baseline line) | Surviving test asserting the same behavior | Why |
