@@ -1,0 +1,78 @@
+// Shared tracker fixtures for TrackerPage, TrackerProjectPage, TrackerRow and
+// TrackerCreateModal tests. Lives in shared/ so page tests can import it
+// without a deep import into features/tracker (FM-RULE-4).
+import type {
+	TrackerPhase,
+	TrackerProject,
+	TrackerVocabulary,
+	WorkItem,
+} from "../types";
+
+const FIXTURE_TIMESTAMP = "2026-08-01T00:00:00Z";
+
+export function makePhase(
+	overrides: Partial<TrackerPhase> & { id: number },
+): TrackerPhase {
+	return {
+		projectId: 1,
+		name: "Phase",
+		subtitle: "",
+		startDate: null,
+		endDate: null,
+		position: 1024,
+		version: 1,
+		createdAt: FIXTURE_TIMESTAMP,
+		updatedAt: FIXTURE_TIMESTAMP,
+		...overrides,
+	};
+}
+
+export function makeProject(
+	overrides: Partial<TrackerProject> & { id: number },
+): TrackerProject {
+	return {
+		name: "Project",
+		startDate: null,
+		endDate: null,
+		position: 1024,
+		version: 1,
+		phases: [],
+		createdAt: FIXTURE_TIMESTAMP,
+		updatedAt: FIXTURE_TIMESTAMP,
+		...overrides,
+	};
+}
+
+export const persiapan = makePhase({ id: 9, name: "Persiapan" });
+
+export const releaseProject = makeProject({
+	id: 1,
+	name: "Rilis v2",
+	phases: [persiapan],
+});
+
+export const featureLabel: TrackerVocabulary = {
+	id: 3,
+	kind: "label",
+	name: "Feature",
+	position: 1000,
+	colour: "oklch(0.7 0.1 260)",
+};
+
+export function makeWorkItem(
+	overrides: Partial<WorkItem> & { id: number; status: WorkItem["status"] },
+): WorkItem {
+	return {
+		key: "CA-1",
+		title: "Workspace Rename",
+		description: "",
+		source: "tracker",
+		priority: null,
+		labels: [featureLabel],
+		assignees: [{ id: 7, displayName: "Alice", username: "alice" }],
+		version: 1,
+		createdAt: "2026-07-04T00:00:00Z",
+		updatedAt: "2026-07-04T00:00:00Z",
+		...overrides,
+	};
+}

@@ -15,11 +15,12 @@ vi.mock("../../api", async () =>
 
 import { ApiError } from "../../api";
 import { apiMock } from "../../shared/apiMock.test-support";
-import type {
-	TrackerPhase,
-	TrackerProject,
-	TrackerVocabulary,
-} from "../../types";
+import {
+	makePhase,
+	makeProject,
+	releaseProject,
+} from "../../shared/trackerFixtures.test-support";
+import type { TrackerProject, TrackerVocabulary } from "../../types";
 import TrackerCreateModal from "./TrackerCreateModal";
 
 const {
@@ -45,67 +46,18 @@ const priorities: TrackerVocabulary[] = [
 	{ id: 11, kind: "priority", name: "Low", position: 2048, colour: "#eee" },
 ];
 
-const persiapan: TrackerPhase = {
-	id: 9,
-	projectId: 1,
-	name: "Persiapan",
-	subtitle: "",
-	startDate: null,
-	endDate: null,
-	position: 1024,
-	version: 1,
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
+const projectA = releaseProject;
 
-const projectA: TrackerProject = {
-	id: 1,
-	name: "Rilis v2",
-	startDate: null,
-	endDate: null,
-	position: 1024,
-	version: 1,
-	phases: [persiapan],
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
+const projectB = makeProject({ id: 2, name: "Rilis v3", position: 2048 });
 
-const projectB: TrackerProject = {
-	id: 2,
-	name: "Rilis v3",
-	startDate: null,
-	endDate: null,
-	position: 2048,
-	version: 1,
-	phases: [],
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
+const phaseBuild = makePhase({ id: 19, projectId: 3, name: "Build" });
 
-const phaseBuild: TrackerPhase = {
-	id: 19,
-	projectId: 3,
-	name: "Build",
-	subtitle: "",
-	startDate: null,
-	endDate: null,
-	position: 1024,
-	version: 1,
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
-
-const projectWeb: TrackerProject = {
+const projectWeb = makeProject({
 	id: 3,
 	name: "Web",
-	startDate: null,
-	endDate: null,
 	position: 3072,
-	version: 1,
 	phases: [phaseBuild],
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
+});
 
 function renderModal() {
 	const onClose = vi.fn();

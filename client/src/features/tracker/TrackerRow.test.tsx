@@ -10,14 +10,13 @@ import {
 } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	featureLabel,
+	makeWorkItem,
+	releaseProject,
+} from "../../shared/trackerFixtures.test-support";
 import type { TrackerGroup } from "../../shared/trackerUtils";
-import type {
-	TrackerPhase,
-	TrackerProject,
-	TrackerVocabulary,
-	WorkItem,
-	WorkspaceMember,
-} from "../../types";
+import type { TrackerVocabulary, WorkItem, WorkspaceMember } from "../../types";
 import TrackerRow from "./TrackerRow";
 import TrackerSection from "./TrackerSection";
 
@@ -43,15 +42,7 @@ const statuses: TrackerVocabulary[] = [
 const priorities: TrackerVocabulary[] = [
 	{ id: 10, kind: "priority", name: "High", position: 1024, colour: "#eee" },
 ];
-const labels: TrackerVocabulary[] = [
-	{
-		id: 3,
-		kind: "label",
-		name: "Feature",
-		position: 1000,
-		colour: "oklch(0.7 0.1 260)",
-	},
-];
+const labels: TrackerVocabulary[] = [featureLabel];
 const members: WorkspaceMember[] = [
 	{
 		userId: 7,
@@ -61,51 +52,17 @@ const members: WorkspaceMember[] = [
 	},
 ];
 
-const persiapan: TrackerPhase = {
-	id: 9,
-	projectId: 1,
-	name: "Persiapan",
-	subtitle: "",
-	startDate: null,
-	endDate: null,
-	position: 1024,
-	version: 1,
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
-
-const releaseProject: TrackerProject = {
-	id: 1,
-	name: "Rilis v2",
-	startDate: null,
-	endDate: null,
-	position: 1024,
-	version: 1,
-	phases: [persiapan],
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
-
 function makeRowItem(overrides: Partial<WorkItem> = {}): WorkItem {
-	return {
+	return makeWorkItem({
 		id: 1,
-		key: "CA-1",
-		title: "Workspace Rename",
-		description: "",
-		source: "tracker",
 		projectId: 1,
 		phaseId: 9,
 		startDate: null,
 		endDate: null,
 		status: statuses[0]!,
 		priority: priorities[0]!,
-		labels: [labels[0]!],
-		assignees: [{ id: 7, displayName: "Alice", username: "alice" }],
-		version: 1,
-		createdAt: "2026-07-04T00:00:00Z",
-		updatedAt: "2026-07-04T00:00:00Z",
 		...overrides,
-	};
+	});
 }
 
 const defaultItem = makeRowItem();

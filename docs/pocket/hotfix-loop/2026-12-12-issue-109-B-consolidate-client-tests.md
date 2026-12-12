@@ -16,9 +16,9 @@ Global rule G (applies to AC10–AC14): the client suite stays green; every remo
 
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
-| AC10 | A shared helper in `client/src/shared/` builds an auto api mock (a `vi.fn` per method) plus an `ApiError` stub, has its own unit test, and is adopted by the 6 files that mock `../api`: TrackerPage, TrackerProjectPage, TrackerCreateModal, MyWorkDetailSheet, MyWorkPage, BoardPage. | PASS | C1–C3; `grep -l apiModuleMock` over the 6 files → 6, forwarding `vi.mock("../api", () =>` in them → 0; `apiMock.test.ts` 8 tests pass; full client 230/2314 pass; NO_DROPS (C3 commit). `ApiError` = real class re-exported (see C1 note) |
+| AC10 | A shared helper in `client/src/shared/` builds an auto api mock (a `vi.fn` per method) plus an `ApiError` stub, has its own unit test, and is adopted by the 6 files that mock `../api`: TrackerPage, TrackerProjectPage, TrackerCreateModal, MyWorkDetailSheet, MyWorkPage, BoardPage. | PASS | C1–C3; `grep -l apiModuleMock` over the 6 files → 6, forwarding `vi.mock("../api", () =>` in them → 0; `apiMock.test.ts` 8 tests pass; full client 230/2314 pass; NO_DROPS (5751b4e3). `ApiError` = real class re-exported (see C1 note) |
 | AC11 | `api.test.ts` and `api.tracker.test.ts` no longer both assert the same serialization (same endpoint, method and body). | FAILING | — |
-| AC12 | Repeated tracker fixtures in TrackerPage, TrackerProjectPage, TrackerRow and TrackerCreateModal tests are consolidated into one test-support module in `features/tracker/`. | FAILING | — |
+| AC12 (amended A2) | Repeated tracker fixtures in TrackerPage, TrackerProjectPage, TrackerRow and TrackerCreateModal tests are consolidated into one test-support module in `client/src/shared/`. | PASS | C4: `client/src/shared/trackerFixtures.test-support.ts` imported by all 4 files; grep `const persiapan`/`const releaseProject`/`name: "Feature"` in the 4 files → 0; focused 4 files 187 pass; full client 230/2314; NO_DROPS (C4 commit) |
 | AC13 | MyWorkDetailSheet and MyWorkPage tests: duplicated fixtures and setup are consolidated. | FAILING | — |
 | AC14 | Overlap across the focus/board-context tests (11 files, ~4.4k lines) is checked, the report is recorded here, and duplicates are removed. | FAILING | — |
 | (item 2) | Coverage thresholds on core/concurrency modules | DEFERRED | user approved 2026-12-12; follow-up #291 |
@@ -31,8 +31,8 @@ Baseline line counts: TrackerPage.test 2865, TrackerProjectPage.test 1473, Track
 |---|-------|-----------|----------|--------|--------|
 | C1 | shared api-mock helper + unit test; adopt in TrackerPage.test | — | AC10 | DONE | a69072ed |
 | C2 | adopt helper in TrackerProjectPage.test + TrackerCreateModal.test | — | AC10 | DONE | e0a78e0e |
-| C3 | adopt helper in MyWorkDetailSheet.test, MyWorkPage.test, BoardPage.test | AC10 | — | DONE | (this commit) |
-| C4 | tracker fixtures test-support (TrackerPage, TrackerProjectPage, TrackerRow, TrackerCreateModal) | AC12 | — | TODO | — |
+| C3 | adopt helper in MyWorkDetailSheet.test, MyWorkPage.test, BoardPage.test | AC10 | — | DONE | 5751b4e3 |
+| C4 | tracker fixtures test-support (TrackerPage, TrackerProjectPage, TrackerRow, TrackerCreateModal) | AC12 | — | DONE | (this commit) |
 | C5 | MyWork fixtures/setup consolidation | AC13 | — | TODO | — |
 | C6 | dedupe api.test + api.tracker.test serialization | AC11 | — | TODO | — |
 | C7 | focus/board-context overlap audit + duplicate removal | AC14 | — | TODO | — |
@@ -98,10 +98,31 @@ C3 verification (working tree = commit content):
 - `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2314 passed (2314)` (+2 namespace unit tests), `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
 - lines: BoardPage.test 998 → 964, MyWorkPage.test 1004 → 981, MyWorkDetailSheet.test 1508 → 1469; `it` counts 18→18, 21→21, 22→22
 
+### C4 plan (pre-review)
+
+1. New `client/src/shared/trackerFixtures.test-support.ts` (kernel dir, amended A2; `.test-support` is excluded from coverage and line budget; imports only kernel types). Exports: `makePhase(o: Partial<TrackerPhase> & { id })` and `makeProject(o: Partial<TrackerProject> & { id })` with the boilerplate every file repeats (`subtitle: ""`, null dates, `position: 1024`, `version: 1`, `phases: []`, `2026-08-01T00:00:00Z` timestamps, phase `projectId: 1`); shared constants `persiapan` (phase 9 "Persiapan") and `releaseProject` (project 1 "Rilis v2", `phases: [persiapan]`), byte-identical in all four files today; `featureLabel` (label 3 "Feature", oklch 260; identical in TrackerPage and TrackerRow); `makeWorkItem(o: Partial<WorkItem> & { id; status })` with the shared WorkItem defaults of TrackerPage `makeItem` and TrackerRow `makeRowItem` (key CA-1, "Workspace Rename", source tracker, `labels: [featureLabel]`, assignee Alice 7, version 1, 2026-07-04 timestamps, priority null).
+2. TrackerPage.test: import `persiapan`, `releaseProject`, `featureLabel`; `projectB`/`zeroPhaseProject` via `makeProject`/`makePhase`; `makeItem` = `makeWorkItem({ status: statuses[0]!, ...overrides })`; `labels[0]` literal → `featureLabel`.
+3. TrackerProjectPage.test: import `persiapan`; `pengembangan = makePhase({ id: 10, name: "Pengembangan", position: 2048 })`; `project = makeProject({ id: 1, name: "Rilis v2", phases: [persiapan, pengembangan] })`. `projectItem` stays local (TrackerItem type, different defaults).
+4. TrackerRow.test: import `persiapan`, `releaseProject`, `featureLabel`; `makeRowItem` = `makeWorkItem` with its own extra defaults (id 1, project 1 / phase 9, null dates, `priority: priorities[0]`). TrackerCreateModal.test: `projectA` = imported `releaseProject`; `projectB`, `phaseBuild`, `projectWeb` via makers. Status/priority vocabularies stay local in each file: ids, positions and colours differ per file and tests read them, so merging would change fixtures.
+5. Verify: 4 focused files (`it` counts unchanged), typecheck, biome, full coverage + cov-compare NO_DROPS, each file below its baseline (2865/1473/819/865 and below its C1/C2 size), `make check` (import wall) + `test:feature-modules` after commit. Completes AC12.
+
+Review round 1 (sonnet): CHANGES_REQUIRED — CRITICAL: the import wall (`collectImportViolations` → `walkScanTree`, `scripts/feature-modules/import-wall-scan.mjs:87-120`) scans test files too, so `pages/TrackerPage.test.tsx` / `pages/TrackerProjectPage.test.tsx` importing `../features/tracker/trackerFixtures.test-support` fails FM-RULE-4 (deep import into feature module must use index.ts). Verified by reading the walk. WARNINGs: `makePhase` callers must pass `projectId` for projectB phase 12 (2) and phaseBuild (3); `makeWorkItem` must not default project fields.
+Status: BLOCKED (needs a user decision on the AC12 location; fixing it changes frozen AC12 wording "in `features/tracker/`"). Batch run stopped per loop rules. No C4 code written.
+Review round 2 (sonnet): APPROVED_WITH_WARNINGS, no CRITICAL; `checkImports`/`checkPlacement`/line budget run read-only on the new path → no violations. Step 1 path text updated; `labels: [featureLabel]` stays a `makeWorkItem` default.
+2026-12-13 unblocked by amendment A2; batch resumed. Plan revision: module path becomes `client/src/shared/trackerFixtures.test-support.ts` (kernel; legal import target from `pages/` and `features/`); explicit `projectId` for projectB's phase 12 (2) and phaseBuild (3); `makeWorkItem` defaults carry no project fields (TrackerRow's wrapper adds id 1, projectId 1, phaseId 9, null dates, priority); TrackerRow `labels = [featureLabel]`.
+
+C4 verification (working tree = commit content):
+- typecheck clean (after dropping imports the fixtures made unused)
+- focused TrackerPage, TrackerProjectPage, TrackerRow, TrackerCreateModal → `Test Files 4 passed (4)`, `Tests 187 passed (187)`
+- `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2314 passed (2314)`, `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
+- lines (baseline → C3 HEAD → C4): TrackerPage.test 2865 → 2834 → 2767; TrackerProjectPage.test 1473 → 1430 → 1410; TrackerRow.test 819 → 819 → 782; TrackerCreateModal.test 865 → 847 → 799; `it` counts 71/48/25/31 unchanged
+- Status/priority vocabularies kept per file (values differ and are asserted).
+
 ## Removed tests
 
 (none yet)
 
 ## Amendments
 
+- A2 2026-12-13 AC12 location. Original: "... consolidated into one test-support module in `features/tracker/`." New: "... in `client/src/shared/`." Reason: the import wall (FM-RULE-4) scans test files, so `pages/*.test.tsx` cannot deep-import `features/tracker/`. User: "Amend: ke shared/ (Recommended)"; batch run continued through C7: "Lanjut batch (Recommended)".
 - A1 2026-12-12 Item 2 "consider thresholds" DEFERRED — user: "Follow-up issue (Recommended)"; follow-up #291.

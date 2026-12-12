@@ -12,7 +12,7 @@ import {
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TrackerItem, TrackerPhase, TrackerProject } from "../types";
+import type { TrackerItem } from "../types";
 
 const {
 	mockNavigate,
@@ -55,6 +55,11 @@ vi.mock("react-router", async (importOriginal) => {
 
 import { ApiError } from "../api";
 import { apiMock } from "../shared/apiMock.test-support";
+import {
+	makePhase,
+	makeProject,
+	persiapan,
+} from "../shared/trackerFixtures.test-support";
 import TrackerProjectPage from "./TrackerProjectPage";
 
 const {
@@ -72,43 +77,17 @@ const {
 	getWorkspaceMembers: mockGetWorkspaceMembers,
 } = apiMock;
 
-const persiapan: TrackerPhase = {
-	id: 9,
-	projectId: 1,
-	name: "Persiapan",
-	subtitle: "",
-	startDate: null,
-	endDate: null,
-	position: 1024,
-	version: 1,
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
-
-const pengembangan: TrackerPhase = {
+const pengembangan = makePhase({
 	id: 10,
-	projectId: 1,
 	name: "Pengembangan",
-	subtitle: "",
-	startDate: null,
-	endDate: null,
 	position: 2048,
-	version: 1,
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
+});
 
-const project: TrackerProject = {
+const project = makeProject({
 	id: 1,
 	name: "Rilis v2",
-	startDate: null,
-	endDate: null,
-	position: 1024,
-	version: 1,
 	phases: [persiapan, pengembangan],
-	createdAt: "2026-08-01T00:00:00Z",
-	updatedAt: "2026-08-01T00:00:00Z",
-};
+});
 
 function render(view: ReactElement, initialEntries?: string[]) {
 	return renderView(view, {
