@@ -16,7 +16,7 @@
 | AC2 | CI uploads client and server coverage reports as artifacts (client from the Node 22 leg only); coverage never fails the build. | FAILING | workflow written + `actionlint` OK @ b4e64fc4; needs a real CI run (after push) to verify artifacts |
 | AC3 (amended A1) | Server presence router (`realtime/presence-router.ts`, formerly `routes/presence.ts`) and `modules/board/metrics.ts` each have a dedicated passing test file covering their main behaviors. | PASS | `realtime/presence-router.test.ts` 5 passed + `modules/board/metrics.test.ts` 11 passed; presence 88% lines (20–21 = card-editing lambdas), metrics 100%; make check 0, test:feature-modules 0 @ 71691d56 |
 | AC4 | Server `modules/board/card-attachment-persistence.ts` has a dedicated passing test file covering its main behaviors. | PASS | `card-attachment-persistence.test.ts` → 6 passed; focused coverage 100% lines (38/38) @ 85036a2a |
-| AC5 | Server `lib/helpers.ts` has a dedicated passing test covering `serializeWorkspaceList`, `getHumanColumns`, `recordActivity`, `createScopedBoardService`. | FAILING | — |
+| AC5 | Server `lib/helpers.ts` has a dedicated passing test covering `serializeWorkspaceList`, `getHumanColumns`, `recordActivity`, `createScopedBoardService`. | PASS | `lib/helpers.test.ts` 14 passed (hermetic, `env -u DATABASE_URL`); helpers.ts 85% lines (124–126 = getBoard happy path, covered in workspaceAccess.test.ts) @ c5507759 |
 | AC6 | Client `features/agent/useAgentChat.ts` has a dedicated passing test file covering its main behaviors. | FAILING | — |
 | AC7 | Client `features/my-work/useMyWorkData.ts` has a dedicated passing test file covering its main behaviors. | FAILING | — |
 | AC8 (amended A1) | Client `HistoryPage.tsx` (moved to `features/agent/`) has a dedicated passing test file covering its main behaviors. | FAILING | — |
@@ -31,8 +31,8 @@ N/A by user decision (2026-12-12): SettingsPage (81-line shell), DashboardPage (
 | C1 | coverage-v8 config + `test:coverage` scripts + CI artifact upload | AC1, AC2 | — | DONE | b4e64fc4 |
 | C2 | tests: server presence route + board metrics router | AC3 | — | DONE | c648fed1 |
 | C3 | tests: card-attachment-persistence | AC4 | — | DONE | 85036a2a |
-| C4 | tests: lib/helpers | AC5 | — | IN_PROGRESS | — |
-| C5 | tests: useAgentChat | AC6 | — | TODO | — |
+| C4 | tests: lib/helpers | AC5 | — | DONE | c5507759 |
+| C5 | tests: useAgentChat | AC6 | — | IN_PROGRESS | — |
 | C6 | tests: useMyWorkData | AC7 | — | TODO | — |
 | C7 | move HistoryPage to `features/agent/` + tests | AC8 | — | TODO | — |
 | C8 | move LandingPage to `layout/` + tests | AC9 | — | TODO | — |
@@ -54,6 +54,8 @@ N/A by user decision (2026-12-12): SettingsPage (81-line shell), DashboardPage (
 - 2026-12-12 C2b plan reviewed (round 1 BLOCKED: missed existsSync(routes/presence.ts) assertion in git-diff.test.mjs ~L1181; round 2 APPROVED): git mv presence.ts → realtime/presence-router.ts (only `./card-editing-router.js` import changes), git mv test → realtime/presence-router.test.ts, update routes.ts import + server/index.md link, git-diff.test.mjs: drop both presence snapshot entries, replace presence existsSync assertion (new location exists, old gone) + retitle test; biome --write; guards after commit.
 - 2026-12-12 C2b DONE 71691d56. Verify: focused 5 passed; server suite 174 passed/99 skipped (1742); typecheck 0; make check 0; test:feature-modules 0; build 0.
 - 2026-12-12 C4 plan reviewed (APPROVED round 1, WARNINGs applied): `lib/helpers.test.ts` unit; mock only `./workspace-access-deps.js` (vi.hoisted fns), real workspace-access-service; hermetic check with `env -u DATABASE_URL`. Cases: recordActivity minimal/full/cardId 0/rejection propagates; getHumanColumns exact chain; serializeWorkspaceList memberCount 0 kept, undefined absent (toStrictEqual), mixed, empty, extra fields stripped on workspaces+invites; scoped service non-member never calls getCardById, other-workspace card 404, null card 404, happy path args, getBoard non-member 404 w/o fetch; wiring createRemoveMemberDep default {} + opts, createDefaultWorkspaceAccessDeps, module-load call.
+- 2026-12-12 C4 DONE c5507759. Verify: focused 14 passed; server suite 175 passed/99 skipped (1756); make check 0; test:feature-modules 0.
+- 2026-12-12 C5 plan reviewed (APPROVED round 1, WARNINGs applied): `features/agent/useAgentChat.test.tsx` renderHook w/ props; mock api send/get (default resolved values in beforeEach), real agentQueue/agentFollowUp. Cases: getStreamingFollowUpText filter; no-board createBoard + queued 2nd message (deferred createBoard, boardRef set before resolve) routed to send; pending board send + explanation + boardUpdated; pendingRegenerate → confirm (conversations >2) / cancel; send error toast; done-board follow-up order [streamed, user]; computed (auto-expand, isStreaming, logEvents/tokenCount, sendDisabled on pending board); board→null reset; plus cheap streamed-branch dedup and guard cases.
 
 ## Amendments
 
