@@ -9,6 +9,7 @@ import {
 	ManageMembersSection,
 	PasswordSettings,
 	SettingsSection,
+	WorkloadLimitSection,
 	WorkspaceIdentitySection,
 } from "../features/settings";
 import { useShowToast } from "../shared/ToastContext";
@@ -64,6 +65,8 @@ export default function SettingsPage() {
 			<LeaveWorkspaceSection />
 
 			<WorkspaceIdentitySection />
+
+			<WorkloadLimitSection />
 
 			<AvatarSection />
 

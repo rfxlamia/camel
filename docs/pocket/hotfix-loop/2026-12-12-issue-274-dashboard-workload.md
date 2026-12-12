@@ -33,8 +33,8 @@ in progress = group 1; scope = active workspace.
 | C1 | Server `modules/workload`: count query + `GET /api/workspaces/:id/workload` + zod validation + map entry | AC1, AC2 | AC8 | DONE | a44d6baa |
 | C2 | Client `features/workload`: section rows + stacked bar + label + sort, mounted in Dashboard | AC3 | AC8 | DONE | 312eec66 |
 | C3 | Workspace setting in-progress limit: schema column + API + Settings UI | AC9 | AC4 | SPLIT | — |
-| C3a | Server: `workload_in_progress_limit` settings key, default 3, validation, GET/PATCH | — | AC9, AC4 | IN_PROGRESS | — |
-| C3b | Client: Settings UI to view/edit the limit (owner/admin), `SettingsMap` field | AC9 | AC4 | TODO | — |
+| C3a | Server: `workload_in_progress_limit` settings key, default 3, validation, GET/PATCH | — | AC9, AC4 | DONE | 8589ef4f |
+| C3b | Client: Settings UI to view/edit the limit (owner/admin), `SettingsMap` field | AC9 | AC4 | IN_PROGRESS | — |
 | C4 | "rebalance?" indicator using the limit | AC4 | — | TODO | — |
 | C5 | Per-member drill-down list (server + client) | AC5 | — | TODO | — |
 | C6 | Empty state + unassigned count + final `make check` gate | AC6, AC7, AC8 | — | TODO | — |
@@ -96,3 +96,14 @@ in progress = group 1; scope = active workspace.
   4. `settings-patch.ts`: `parseKeyedValue` handles the new key; `parseObjectBody` accepts `workloadInProgressLimit`.
   5. `settings-repo.ts`: default 3; `SettingsResponse.workloadInProgressLimit: number`; `generateDefaultSettings` parses with the same rule and falls back. Update exact-shape expectations. Verify settings tests, typecheck, lint, `make check`, build.
   Warnings and info applied: (W1) upper bound 999. This adds a constraint the AC9 wording ("integer ≥1") does not state, so it is surfaced to the user in the report. Boundary tests: 999 ok, 1000 rejected, plus "05", " 5", "+5", "1e2". (W2) one `parseInProgressLimit(text)` in `settings-validation.ts`, used by the zod field and by the repo read path. (W3) reset deletes all rows; `generateDefaultSettings([])` → 3 covers it, so no separate route test. (W4) real-DB PATCH test: a limit-only PATCH stores "5", leaves `board_name` untouched, bumps the version, and returns `workloadInProgressLimit: 5`. (INFO) object form dropped (YAGNI): the client sends the array form like `board_name`; `updates[]` `value` goes through the same text rule. Pinned message: "workload_in_progress_limit must be an integer between 1 and 999". Corrupt stored values "3.5", "", null and "1e2" fall back to 3.
+- 2026-12-12 C3a DONE 8589ef4f. Verify:
+  - `npm run test --workspace=server -- src/modules/settings` → Test Files 2 passed, Tests 69 passed | 7 skipped (before migrating the local DB).
+  - `make db-migrate` (local dev DB), then `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/settings` → Test Files 2 passed, Tests 76 passed.
+  - typecheck 0; lint 0; `make check` (staged) 0, "Feature module check passed."; build 0.
+- 2026-12-12 C3b plan reviewed (APPROVED round 1, 0 CRITICAL). Plan verbatim:
+  1. Tests first: `WorkloadLimitSection.test.tsx` (mocks like `WorkspaceLogoField.test.tsx`): "Workload" section with number input "In-progress limit per person" showing the saved value (3 when absent); owner saving 5 → `api.updateSettings(7, [{ key: "workload_in_progress_limit", textValue: "5", version: 3 }])`, refresh, success toast; invalid input (0, 1000, 1.5, empty) disables Save and shows a message; plain member sees it disabled; `version_conflict` → warning toast + refresh; 403 → permission toast.
+  2. `SettingsMap.workloadInProgressLimit?: number`; `settingsValidation.ts` gains `DEFAULT_IN_PROGRESS_LIMIT = 3`, `MAX_IN_PROGRESS_LIMIT = 999`, `validateInProgressLimit(input)`.
+  3. `WorkloadLimitSection.tsx` in `features/settings`, modelled on the board-name field and save flow, in `SettingsSection title="Workload"`.
+  4. Export from `features/settings/index.ts`; mount in `SettingsPage.tsx` after `WorkspaceIdentitySection`.
+  5. Verify settings tests, typecheck, lint, `make check`, `test:feature-modules`, build.
+  Warnings applied: the client rule trims, then applies the server regex `^[1-9][0-9]{0,2}$` and sends the canonical string, with unit tests for "05", "1e2", "1.5", "", "0", "1000", "999" and "  5 ". An undefined field means "not loaded yet": the input is disabled with no value shown (amends plan step 1's "3 when absent"). C4 treats undefined as unknown too. Save is enabled only when the value is valid and differs from the saved one. a11y: label, `aria-invalid`, `aria-describedby` (help + error), error `role="alert"`, `inputMode="numeric"`, text input so the raw string is validated. A server 400 message is shown inline. No beforeunload guard (YAGNI).

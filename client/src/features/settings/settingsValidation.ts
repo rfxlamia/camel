@@ -22,6 +22,28 @@ export function validateBoardName(
 	return { valid: true, trimmed };
 }
 
+/** Workload in-progress limit per person (#274); mirrors the server rule. */
+export const DEFAULT_IN_PROGRESS_LIMIT = 3;
+export const MAX_IN_PROGRESS_LIMIT = 999;
+const IN_PROGRESS_LIMIT_PATTERN = /^[1-9][0-9]{0,2}$/;
+
+export function validateInProgressLimit(
+	input: string,
+): { valid: false; error: string } | { valid: true; value: number } {
+	const trimmed = input.trim();
+	const value = Number(trimmed);
+	if (
+		!IN_PROGRESS_LIMIT_PATTERN.test(trimmed) ||
+		value > MAX_IN_PROGRESS_LIMIT
+	) {
+		return {
+			valid: false,
+			error: `Enter a whole number from 1 to ${MAX_IN_PROGRESS_LIMIT}`,
+		};
+	}
+	return { valid: true, value };
+}
+
 export function validateUnsavedChanges(
 	original: string,
 	current: string,

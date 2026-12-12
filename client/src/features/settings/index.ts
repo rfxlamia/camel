@@ -16,10 +16,12 @@ export { SettingsSection } from "./SettingsSection";
 export { type Setting, type SettingsMap } from "./settingsTypes";
 export {
 	canEditWorkspaceSettings,
+	DEFAULT_IN_PROGRESS_LIMIT,
 	getWorkspaceDangerZoneState,
 	validateBoardName,
 	validateUnsavedChanges,
 	validateWorkspaceName,
 } from "./settingsValidation";
+export { WorkloadLimitSection } from "./WorkloadLimitSection";
 export { WorkspaceIdentitySection } from "./WorkspaceIdentitySection";
 export { createSettingsApi };
