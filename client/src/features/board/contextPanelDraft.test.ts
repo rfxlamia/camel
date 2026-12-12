@@ -12,6 +12,7 @@ const base: CardDraft = {
 	description: "",
 	assigneeIds: [1, 2],
 	dueDate: "2026-12-10",
+	startDate: null,
 	priorityId: null,
 	labelIds: [3, 4],
 	projectId: null,
@@ -31,6 +32,9 @@ describe("draftFromCard", () => {
 			labels: [{ id: 3 }, { id: 4 }],
 		} as unknown as Card;
 		expect(draftFromCard(card)).toStrictEqual(base);
+		expect(
+			draftFromCard({ ...card, startDate: "2026-12-08" } as Card).startDate,
+		).toBe("2026-12-08");
 	});
 });
 
@@ -47,6 +51,7 @@ describe("isDraftDirty", () => {
 		expect(isDraftDirty({ ...base, assigneeIds: [1] }, base)).toBe(true);
 		expect(isDraftDirty({ ...base, labelIds: [3] }, base)).toBe(true);
 		expect(isDraftDirty({ ...base, phaseId: 9 }, base)).toBe(true);
+		expect(isDraftDirty({ ...base, startDate: "2026-12-08" }, base)).toBe(true);
 	});
 });
 
@@ -64,5 +69,16 @@ describe("draftPatch", () => {
 				assigneeIds: [2, 1, 7],
 			},
 		);
+	});
+
+	it("sends a changed or cleared start date, and omits an unchanged one", () => {
+		expect(
+			draftPatch({ ...base, startDate: "2026-12-08" }, base),
+		).toStrictEqual({ startDate: "2026-12-08" });
+		const dated = { ...base, startDate: "2026-12-08" };
+		expect(draftPatch({ ...dated, startDate: null }, dated)).toStrictEqual({
+			startDate: null,
+		});
+		expect(draftPatch(dated, dated)).toStrictEqual({});
 	});
 });

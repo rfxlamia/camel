@@ -38,6 +38,7 @@ export function useContextPanelEditor({
 	const [description, setDescription] = useState(initial.description);
 	const [assigneeIds, setAssigneeIds] = useState<number[]>(initial.assigneeIds);
 	const [dueDate, setDueDate] = useState<string | null>(initial.dueDate);
+	const [startDate, setStartDate] = useState<string | null>(initial.startDate);
 	const [priorityId, setPriorityId] = useState<number | null>(
 		initial.priorityId,
 	);
@@ -119,6 +120,7 @@ export function useContextPanelEditor({
 				description,
 				assigneeIds,
 				dueDate,
+				startDate,
 				priorityId,
 				labelIds,
 				projectId,
@@ -136,6 +138,7 @@ export function useContextPanelEditor({
 			setAssigneeIds(next.assigneeIds);
 		}
 		if (dueDate !== card.dueDate) setDueDate(card.dueDate);
+		if (startDate !== next.startDate) setStartDate(next.startDate);
 		if (priorityId !== next.priorityId) {
 			setPriorityId(next.priorityId);
 		}
@@ -152,6 +155,7 @@ export function useContextPanelEditor({
 		cardAssigneeKey,
 		cardTaxonomyKey,
 		card.dueDate,
+		card.startDate,
 		card.version,
 	]);
 
@@ -162,6 +166,7 @@ export function useContextPanelEditor({
 				description,
 				assigneeIds,
 				dueDate,
+				startDate,
 				priorityId,
 				labelIds,
 				projectId,
@@ -176,6 +181,7 @@ export function useContextPanelEditor({
 		description,
 		assigneeIds,
 		dueDate,
+		startDate,
 		priorityId,
 		labelIds,
 		projectId,
@@ -192,6 +198,7 @@ export function useContextPanelEditor({
 			description,
 			assigneeIds,
 			dueDate,
+			startDate,
 			priorityId,
 			labelIds,
 			projectId,
@@ -253,7 +260,9 @@ export function useContextPanelEditor({
 		setPhaseId,
 		setPriorityId,
 		setProjectId,
+		setStartDate,
 		showTaskActions,
+		startDate,
 		ticketIntakeChat,
 		ticketIntakeEnabled,
 		title,

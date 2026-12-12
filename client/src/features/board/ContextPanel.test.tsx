@@ -246,6 +246,61 @@ describe("ContextPanel server→form sync", () => {
 	});
 });
 
+describe("ContextPanel dates", () => {
+	function startInput(): HTMLInputElement {
+		return screen.getByLabelText("Start date") as HTMLInputElement;
+	}
+
+	it("edits the start date from a labelled date input and saves it", async () => {
+		const saveCard = vi.fn().mockResolvedValue("saved");
+		setBoard(makeCard({ version: 5, dueDate: "2026-12-12" }), saveCard);
+		render(<ContextPanel />);
+		await waitFor(() => expect(startInput().value).toBe(""));
+		expect(startInput().type).toBe("date");
+		expect((screen.getByLabelText("Due date") as HTMLInputElement).value).toBe(
+			"2026-12-12",
+		);
+
+		fireEvent.change(startInput(), { target: { value: "2026-12-08" } });
+		fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+		await waitFor(() => expect(saveCard).toHaveBeenCalled());
+		const patch = saveCard.mock.calls[0]![1];
+		expect(patch.startDate).toBe("2026-12-08");
+		expect(patch.version).toBe(5);
+		expect(patch).not.toHaveProperty("dueDate");
+	});
+
+	it("keeps the edited start date when the save fails", async () => {
+		const saveCard = vi.fn().mockResolvedValue("error");
+		setBoard(makeCard({ dueDate: "2026-12-12" }), saveCard);
+		render(<ContextPanel />);
+		fireEvent.change(startInput(), { target: { value: "2026-12-20" } });
+		fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+		await waitFor(() => expect(saveCard).toHaveBeenCalled());
+		expect(startInput().value).toBe("2026-12-20");
+	});
+
+	it("adopts a refreshed start date into a clean draft", async () => {
+		setBoard(makeCard({ version: 1, startDate: null }));
+		const { rerender } = render(<ContextPanel />);
+		await waitFor(() => expect(startInput().value).toBe(""));
+		setBoard(makeCard({ version: 2, startDate: "2026-12-08" }));
+		rerender(<ContextPanel />);
+		await waitFor(() => expect(startInput().value).toBe("2026-12-08"));
+	});
+
+	it("keeps an edited start date when a refresh arrives", async () => {
+		setBoard(makeCard({ version: 1, startDate: null }));
+		const { rerender } = render(<ContextPanel />);
+		fireEvent.change(startInput(), { target: { value: "2026-12-09" } });
+		setBoard(makeCard({ version: 2, startDate: "2026-12-08" }));
+		rerender(<ContextPanel />);
+		await waitFor(() => expect(getCardActivity).toHaveBeenCalled());
+		expect(startInput().value).toBe("2026-12-09");
+	});
+});
+
 describe("ContextPanel activity refresh", () => {
 	it("shows an activity load failure and retries the request", async () => {
 		getCardActivity.mockRejectedValueOnce(new Error("Offline"));
