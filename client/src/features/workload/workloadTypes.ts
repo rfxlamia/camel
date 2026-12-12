@@ -19,3 +19,17 @@ export interface WorkloadMember {
 export interface WorkspaceWorkload {
 	members: WorkloadMember[];
 }
+
+/** Mirrors `GET .../workload/members/:userId/items` (server workload-items.ts). */
+export interface WorkloadItem {
+	id: number;
+	key: string;
+	source: "board" | "tracker";
+	title: string;
+	projectId: number | null;
+	projectName: string | null;
+	status: { name: string; inProgress: boolean };
+	priority: string | null;
+	/** YYYY-MM-DD: board due date or tracker end date. */
+	dueDate: string | null;
+}

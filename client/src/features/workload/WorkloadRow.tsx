@@ -1,12 +1,9 @@
+import { useId, useState } from "react";
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { WorkloadMemberItems } from "./WorkloadMemberItems";
+import { NO_PROJECT_LABEL } from "./workloadLabels";
 import type { WorkloadMember, WorkloadProjectBucket } from "./workloadTypes";
-
-/**
- * Label for the null-project bucket. Frozen AC1 (#274) names it "Board"; it
- * also holds Tracker items that have no project.
- */
-export const NO_PROJECT_LABEL = "Board";
 
 function bucketName(bucket: WorkloadProjectBucket): string {
 	return bucket.name ?? NO_PROJECT_LABEL;
@@ -17,6 +14,7 @@ function bucketKey(bucket: WorkloadProjectBucket): string {
 }
 
 interface Props {
+	workspaceId: number;
 	member: WorkloadMember;
 	/** Highest open count in the team; bars are scaled against it. */
 	maxOpen: number;
@@ -24,13 +22,26 @@ interface Props {
 	inProgressLimit?: number;
 }
 
-export function WorkloadRow({ member, maxOpen, inProgressLimit }: Props) {
+export function WorkloadRow({
+	workspaceId,
+	member,
+	maxOpen,
+	inProgressLimit,
+}: Props) {
+	const [expanded, setExpanded] = useState(false);
+	const panelId = useId();
 	const overLimit =
 		inProgressLimit !== undefined && member.inProgress > inProgressLimit;
 	const scale = maxOpen > 0 ? 100 / maxOpen : 0;
 	return (
 		<li className="grid grid-cols-[minmax(0,12rem)_1fr] items-center gap-x-4 gap-y-1 border-b border-neutral-100 px-4 py-3 last:border-b-0 max-sm:grid-cols-1">
-			<div className="flex min-w-0 items-center gap-3">
+			<button
+				type="button"
+				aria-expanded={expanded}
+				aria-controls={expanded ? panelId : undefined}
+				onClick={() => setExpanded((open) => !open)}
+				className="flex min-w-0 items-center gap-3 rounded-md text-left hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 any-pointer-coarse:min-h-11"
+			>
 				<UserAvatar
 					userId={member.userId}
 					name={member.displayName}
@@ -39,7 +50,7 @@ export function WorkloadRow({ member, maxOpen, inProgressLimit }: Props) {
 				<span className="min-w-0 truncate text-sm font-medium text-neutral-900">
 					{member.displayName}
 				</span>
-			</div>
+			</button>
 			<div className="min-w-0 space-y-1.5">
 				<div className="flex h-3 gap-0.5 overflow-hidden rounded-full border border-neutral-200 bg-white p-px">
 					{member.projects.map((bucket) => {
@@ -90,6 +101,13 @@ export function WorkloadRow({ member, maxOpen, inProgressLimit }: Props) {
 					</span>
 				</div>
 			</div>
+			{expanded && (
+				<WorkloadMemberItems
+					id={panelId}
+					workspaceId={workspaceId}
+					userId={member.userId}
+				/>
+			)}
 		</li>
 	);
 }

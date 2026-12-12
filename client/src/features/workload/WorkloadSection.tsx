@@ -51,7 +51,11 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 					</p>
 				)}
 				{state.status === "ready" && (
-					<WorkloadRows data={state.data} inProgressLimit={inProgressLimit} />
+					<WorkloadRows
+						workspaceId={workspaceId}
+						data={state.data}
+						inProgressLimit={inProgressLimit}
+					/>
 				)}
 			</div>
 		</section>
@@ -59,9 +63,11 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 }
 
 function WorkloadRows({
+	workspaceId,
 	data,
 	inProgressLimit,
 }: {
+	workspaceId: number;
 	data: WorkspaceWorkload;
 	inProgressLimit: number | undefined;
 }) {
@@ -71,6 +77,7 @@ function WorkloadRows({
 			{data.members.map((member) => (
 				<WorkloadRow
 					key={member.userId}
+					workspaceId={workspaceId}
 					member={member}
 					maxOpen={maxOpen}
 					inProgressLimit={inProgressLimit}

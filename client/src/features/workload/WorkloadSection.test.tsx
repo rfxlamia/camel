@@ -1,12 +1,22 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceWorkload } from "./workloadTypes";
 
 const mocks = vi.hoisted(() => ({
 	get: vi.fn(),
+	listMemberItems: vi.fn(),
 	limit: undefined as number | undefined,
 }));
-vi.mock("./workloadApi", () => ({ workloadApi: { get: mocks.get } }));
+vi.mock("./workloadApi", () => ({
+	workloadApi: { get: mocks.get, listMemberItems: mocks.listMemberItems },
+}));
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({
 		settings: { workloadInProgressLimit: mocks.limit },
@@ -45,6 +55,7 @@ function rows() {
 describe("WorkloadSection", () => {
 	beforeEach(() => {
 		mocks.get.mockReset();
+		mocks.listMemberItems.mockReset();
 		mocks.limit = undefined;
 	});
 	afterEach(cleanup);
@@ -154,5 +165,56 @@ describe("WorkloadSection", () => {
 		mocks.limit = 1;
 		rerender(<WorkloadSection workspaceId={5} />);
 		expect(screen.getAllByText("Rebalance?")).toHaveLength(1);
+	});
+
+	it("expands a member to show their items and collapses again", async () => {
+		mocks.get.mockResolvedValue(WORKLOAD);
+		mocks.listMemberItems.mockResolvedValue({ items: [] });
+		render(
+			<MemoryRouter>
+				<WorkloadSection workspaceId={5} />
+			</MemoryRouter>,
+		);
+		const toggle = await screen.findByRole("button", { name: /^Bob/ });
+		expect(toggle.getAttribute("aria-expanded")).toBe("false");
+		expect(toggle.hasAttribute("aria-controls")).toBe(false);
+		expect(toggle.className).toContain("any-pointer-coarse:min-h-11");
+
+		fireEvent.click(toggle);
+		expect(toggle.getAttribute("aria-expanded")).toBe("true");
+		const panelId = toggle.getAttribute("aria-controls") ?? "";
+		expect(document.getElementById(panelId)).not.toBeNull();
+		expect(mocks.listMemberItems).toHaveBeenCalledWith(5, 2);
+		expect(await screen.findByText("No open items")).toBeTruthy();
+
+		fireEvent.click(toggle);
+		expect(toggle.getAttribute("aria-expanded")).toBe("false");
+		expect(screen.queryByText("No open items")).toBeNull();
+
+		// Re-expanding fetches again (no cache).
+		fireEvent.click(toggle);
+		expect(mocks.listMemberItems).toHaveBeenCalledTimes(2);
+	});
+
+	it("drops a response that lands after the panel was collapsed", async () => {
+		mocks.get.mockResolvedValue(WORKLOAD);
+		let resolveItems: (value: { items: [] }) => void = () => {};
+		mocks.listMemberItems.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					resolveItems = resolve;
+				}),
+		);
+		render(
+			<MemoryRouter>
+				<WorkloadSection workspaceId={5} />
+			</MemoryRouter>,
+		);
+		const toggle = await screen.findByRole("button", { name: /^Bob/ });
+		fireEvent.click(toggle);
+		fireEvent.click(toggle);
+		resolveItems({ items: [] });
+		await Promise.resolve();
+		expect(screen.queryByText("No open items")).toBeNull();
 	});
 });

@@ -37,8 +37,8 @@ in progress = group 1; scope = active workspace.
 | C3b | Client: Settings UI to view/edit the limit (owner/admin), `SettingsMap` field | AC9 | AC4 | DONE | ad3716e0 |
 | C4 | "rebalance?" indicator using the limit | AC4 | — | DONE | 4b5487ef |
 | C5 | Per-member drill-down list (server + client) | AC5 | — | SPLIT | — |
-| C5a | Server: `GET /workspaces/:id/workload/members/:userId/items` (open items of one member) | — | AC5 | IN_PROGRESS | — |
-| C5b | Client: click a row → that member's open items, each linking to the item | AC5 | — | TODO | — |
+| C5a | Server: `GET /workspaces/:id/workload/members/:userId/items` (open items of one member) | — | AC5 | DONE | 6002e70a |
+| C5b | Client: click a row → that member's open items, each linking to the item | AC5 | — | IN_PROGRESS | — |
 | C6 | Empty state + unassigned count + final `make check` gate | AC6, AC7, AC8 | — | TODO | — |
 
 ## Coverage
@@ -130,3 +130,13 @@ in progress = group 1; scope = active workspace.
   4. Router `GET /workload/members/:userId/items` with params schema (`fieldErrors: true`) → `requireWorkspaceMember` → 404 for a non-member target → `{ items }`. Export the item type.
   5. Verify workload tests with `RUN_INTEGRATION=1`, typecheck, lint, `make check` staged, build.
   Warnings applied: the target check reuses `lookupMembership` (not a new `isWorkspaceMember`) and answers `{ error: "Not found" }`, the same as the viewer 404. Explicit `NULLS LAST`, with a fixture that has null, tied and distinct dates across both board and tracker branches. Key prefix via a `workspaces` join + `derivePrefix` (kernel). `openAssignedRows` returns a cleared-select builder. No item cap (decided: the AC needs the full list; noted).
+- 2026-12-12 C5a DONE 6002e70a. Verify:
+  - `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/workload` → Test Files 2 passed, Tests 9 passed (C1 cases still green after the `openAssignedRows` extraction).
+  - typecheck 0; lint 0; `make check` (staged) 0; build 0.
+- 2026-12-12 C5b plan reviewed (APPROVED round 1, 0 CRITICAL). Plan verbatim:
+  1. Tests first: `WorkloadMemberItems.test.tsx` + `WorkloadSection.test.tsx` additions (MemoryRouter). Member name = disclosure button (`aria-expanded`, `aria-controls`); click → `workloadApi.listMemberItems(5, 1)`; each item shows key, title, project label (`projectName ?? "Board"`), status, priority (when set), due "Dec 15"; title links to `/board/card/:id` or `/tracker/:key`; click again collapses; loading and calm error states; empty → "No open items".
+  2. `workloadApi.listMemberItems` + `WorkloadItem` type.
+  3. `WorkloadMemberItems.tsx`: fetch on mount (ignore flag), `<ul>` of items with `Link`; path from `getMyWorkSourcePath`, date from `formatDueDate` (`shared/boardViewUtils.ts`), project label `NO_PROJECT_LABEL`.
+  4. `WorkloadRow.tsx`: name area → `<button type="button">` with `aria-expanded`/`aria-controls`; expanded panel spans the grid. ≤300 lines.
+  5. Verify workload, DashboardView, my-work tests; typecheck; lint; `make check`; `test:feature-modules`; build.
+  Warnings applied: `getMyWorkSourcePath` body moves to a pure kernel leaf `client/src/shared/workItemPath.ts` (`workItemSourcePath`); `myWorkSourceNavigation.ts` keeps its export by delegating, so no my-work barrel import from workload. `aria-controls` only while expanded, ids via `useId()`. `any-pointer-coarse:min-h-11` + primary focus ring on the button and item links. Test: collapse before the fetch resolves → nothing renders, no setState after unmount; re-expand refetches (intended, no cache). Tracker key path asserted URI-encoded.

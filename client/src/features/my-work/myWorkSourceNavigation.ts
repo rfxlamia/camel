@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { MyWorkItem } from "../../shared/myWorkTypes";
 import { useWorkspace } from "../../shared/WorkspaceContext";
+import { workItemSourcePath } from "../../shared/workItemPath";
 import {
 	getSwitchAttemptState,
 	type SwitchAttemptInput,
@@ -35,9 +36,7 @@ export function planMyWorkSourceNavigation(
 export function getMyWorkSourcePath(
 	item: Pick<MyWorkItem, "id" | "key" | "source">,
 ): string {
-	return item.source === "board"
-		? `/board/card/${item.id}`
-		: `/tracker/${encodeURIComponent(item.key)}`;
+	return workItemSourcePath(item);
 }
 
 interface PendingSourceNavigation {
