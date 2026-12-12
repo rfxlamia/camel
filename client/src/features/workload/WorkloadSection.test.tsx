@@ -1,0 +1,119 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { WorkspaceWorkload } from "./workloadTypes";
+
+const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock("./workloadApi", () => ({ workloadApi: { get: mocks.get } }));
+
+import { WorkloadSection } from "./WorkloadSection";
+
+const WORKLOAD: WorkspaceWorkload = {
+	members: [
+		{
+			userId: 1,
+			displayName: "Alice Wonderland With A Very Long Display Name",
+			open: 4,
+			inProgress: 2,
+			projects: [
+				{ projectId: 7, name: "Mobile app", open: 2, inProgress: 1 },
+				{ projectId: null, name: null, open: 2, inProgress: 1 },
+			],
+		},
+		{
+			userId: 2,
+			displayName: "Bob",
+			open: 1,
+			inProgress: 0,
+			projects: [{ projectId: null, name: null, open: 1, inProgress: 0 }],
+		},
+		{ userId: 3, displayName: "Carol", open: 0, inProgress: 0, projects: [] },
+	],
+};
+
+function rows() {
+	return screen.getAllByRole("listitem");
+}
+
+describe("WorkloadSection", () => {
+	beforeEach(() => mocks.get.mockReset());
+	afterEach(cleanup);
+
+	it("renders one row per member in server order with project segments", async () => {
+		mocks.get.mockResolvedValue(WORKLOAD);
+		render(<WorkloadSection workspaceId={5} />);
+
+		expect(screen.getByRole("heading", { name: "Workload" })).toBeTruthy();
+		expect(await screen.findByText("4 open · 2 in progress")).toBeTruthy();
+		expect(mocks.get).toHaveBeenCalledWith(5);
+
+		const [alice, bob, carol] = rows();
+		const aliceName = within(alice).getByText(
+			"Alice Wonderland With A Very Long Display Name",
+		);
+		expect(aliceName.className).toContain("truncate");
+		const segments = within(alice).getAllByRole("img");
+		expect(segments.map((s) => s.getAttribute("aria-label"))).toEqual([
+			"Mobile app: 2 open, 1 in progress",
+			"Board: 2 open, 1 in progress",
+		]);
+		// Alice has the most open items, so her bar fills the track.
+		expect(segments.map((s) => s.style.width)).toEqual(["50%", "50%"]);
+		expect(within(alice).getByText("Mobile app 2")).toBeTruthy();
+		expect(within(alice).getByText("Board 2")).toBeTruthy();
+
+		expect(within(bob).getByText("1 open · 0 in progress")).toBeTruthy();
+		expect(within(bob).getByRole("img").style.width).toBe("25%");
+		expect(within(carol).getByText("0 open · 0 in progress")).toBeTruthy();
+		expect(within(carol).queryAllByRole("img")).toHaveLength(0);
+	});
+
+	it("draws no segments when nobody has open items", async () => {
+		mocks.get.mockResolvedValue({
+			members: [
+				{ userId: 1, displayName: "Ann", open: 0, inProgress: 0, projects: [] },
+			],
+		});
+		render(<WorkloadSection workspaceId={5} />);
+		expect(await screen.findByText("0 open · 0 in progress")).toBeTruthy();
+		expect(screen.queryAllByRole("img")).toHaveLength(0);
+	});
+
+	it("shows loading, then a calm error when the request fails", async () => {
+		mocks.get.mockRejectedValueOnce(new Error("offline"));
+		render(<WorkloadSection workspaceId={5} />);
+		expect(screen.getByRole("status").textContent).toContain(
+			"Loading workload",
+		);
+		expect((await screen.findByRole("alert")).textContent).toContain(
+			"Couldn't load workload",
+		);
+	});
+
+	it("ignores a stale response after the workspace changes", async () => {
+		let resolveFirst: (value: WorkspaceWorkload) => void = () => {};
+		mocks.get
+			.mockImplementationOnce(
+				() =>
+					new Promise<WorkspaceWorkload>((resolve) => {
+						resolveFirst = resolve;
+					}),
+			)
+			.mockResolvedValueOnce({
+				members: [
+					{
+						userId: 9,
+						displayName: "Zed",
+						open: 0,
+						inProgress: 0,
+						projects: [],
+					},
+				],
+			});
+		const { rerender } = render(<WorkloadSection workspaceId={5} />);
+		rerender(<WorkloadSection workspaceId={6} />);
+		expect(await screen.findByText("Zed")).toBeTruthy();
+		resolveFirst(WORKLOAD);
+		await Promise.resolve();
+		expect(screen.queryByText("Bob")).toBeNull();
+	});
+});
