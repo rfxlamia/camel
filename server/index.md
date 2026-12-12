@@ -82,7 +82,7 @@ Route modules extracted from routes.ts.
 - **[invites.ts](./src/modules/workspaces/invites.ts)** - Accept and decline workspace invites
 - **[members.ts](./src/modules/workspaces/members.ts)** - Workspace member list, add, and remove
 - **[metrics.ts](./src/routes/metrics.ts)** - GET flow metrics and 8-bucket weekly history
-- **[presence.ts](./src/routes/presence.ts)** - SSE endpoint, heartbeat, and online user list
+- **[presence-router.ts](./src/realtime/presence-router.ts)** - SSE endpoint, heartbeat, and online user list
 - **[settings.ts](./src/modules/settings/settings.ts)** - Board settings API (board_name, logo_path) with file upload support
 - **[workspaces.ts](./src/modules/workspaces/workspaces.ts)** - CRUD for workspaces with membership cap enforcement
 

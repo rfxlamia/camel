@@ -1146,7 +1146,7 @@ describe("Cycle Map — map data (unit)", () => {
 		);
 	});
 
-	it("Workspaces relocates server routers while kernel chrome and presence stay", () => {
+	it("Workspaces relocates server routers while kernel chrome stays and presence joins the realtime kernel", () => {
 		assert.ok(
 			existsSync(join(repoRoot, "server/src/modules/workspaces/index.ts")),
 			"expected server/src/modules/workspaces/index.ts",
@@ -1179,8 +1179,12 @@ describe("Cycle Map — map data (unit)", () => {
 			"expected WorkspaceContext to remain in client/src/shared/",
 		);
 		assert.ok(
-			existsSync(join(repoRoot, "server/src/routes/presence.ts")),
-			"expected presence.ts to stay beside the realtime kernel",
+			existsSync(join(repoRoot, "server/src/realtime/presence-router.ts")),
+			"expected presence router in the realtime kernel",
+		);
+		assert.ok(
+			!existsSync(join(repoRoot, "server/src/routes/presence.ts")),
+			"expected leftover server/src/routes/presence.ts to be gone",
 		);
 		assert.deepEqual(
 			readdirSync(join(repoRoot, "client/src/features/workspaces")).sort(),
@@ -1396,8 +1400,6 @@ describe("Cycle Map — map data (unit)", () => {
 			[
 				"server/src/routes/cards-identity.integration.helpers.ts",
 				"server/src/routes/cards-identity.integration.test.ts",
-				"server/src/routes/presence.test.ts",
-				"server/src/routes/presence.ts",
 				"server/src/routes/work-item-member-concurrency.integration.test.ts",
 				"server/src/routes/work-item-phase-concurrency.integration.test.ts",
 				"server/src/routes/work-item-project-concurrency.integration.test.ts",

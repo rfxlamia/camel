@@ -21,7 +21,7 @@ vi.mock("../middleware/workspace.js", () => ({
 		next(),
 }));
 
-import { presenceRouter } from "./presence.js";
+import { presenceRouter } from "./presence-router.js";
 
 const user = { id: 3, name: "Ana", email: "ana@example.com" };
 

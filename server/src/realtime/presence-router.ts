@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { pool } from "../db/pool.js";
 import { requireWorkspaceMember } from "../middleware/workspace.js";
-import { createCardEditingRouter } from "../realtime/card-editing-router.js";
 import {
 	cardEditors,
 	clearPresence,
@@ -10,6 +9,7 @@ import {
 	setCardEditing,
 	sseHandler,
 } from "../realtime.js";
+import { createCardEditingRouter } from "./card-editing-router.js";
 
 export const presenceRouter = Router({ mergeParams: true });
 presenceRouter.use(

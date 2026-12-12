@@ -40,7 +40,7 @@ import {
 	membersRouter,
 	workspacesRouter,
 } from "./modules/workspaces/index.js";
-import { presenceRouter } from "./routes/presence.js";
+import { presenceRouter } from "./realtime/presence-router.js";
 
 // Re-export helpers for backward compatibility
 export {
