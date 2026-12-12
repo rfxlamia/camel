@@ -4,6 +4,7 @@ import {
 	AvatarSection,
 	canEditWorkspaceSettings,
 	DangerZoneSection,
+	GithubSyncSection,
 	InviteMemberSection,
 	LeaveWorkspaceSection,
 	ManageMembersSection,
@@ -64,6 +65,8 @@ export default function SettingsPage() {
 			<LeaveWorkspaceSection />
 
 			<WorkspaceIdentitySection />
+
+			<GithubSyncSection />
 
 			<AvatarSection />
 

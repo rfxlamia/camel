@@ -1,5 +1,6 @@
 import type { ApiRequest } from "../../shared/apiRequest";
 import type { SettingsMap } from "../../types";
+import type { GithubConnectionResponse } from "./settingsTypes";
 
 export function createSettingsApi(request: ApiRequest) {
 	return {
@@ -22,6 +23,20 @@ export function createSettingsApi(request: ApiRequest) {
 
 		resetSettings: (workspaceId: number) =>
 			request<void>(`/workspaces/${workspaceId}/settings`, {
+				method: "DELETE",
+			}),
+
+		getGithubConnection: (workspaceId: number) =>
+			request<GithubConnectionResponse>(`/workspaces/${workspaceId}/github`),
+
+		connectGithubRepo: (workspaceId: number, repo: string) =>
+			request<GithubConnectionResponse>(`/workspaces/${workspaceId}/github`, {
+				method: "PUT",
+				body: JSON.stringify({ repo }),
+			}),
+
+		disconnectGithubRepo: (workspaceId: number) =>
+			request<GithubConnectionResponse>(`/workspaces/${workspaceId}/github`, {
 				method: "DELETE",
 			}),
 

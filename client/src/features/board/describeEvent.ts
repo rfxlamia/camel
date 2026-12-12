@@ -20,6 +20,10 @@ export function describeEvent(e: ActivityEvent): string {
 			return `removed an image from ${card}`;
 		case "comment_added":
 			return `commented on ${card}`;
+		case "github_repo_connected":
+			return "connected a GitHub repository";
+		case "github_repo_disconnected":
+			return "disconnected the GitHub repository";
 		default:
 			return `changed ${card}`;
 	}

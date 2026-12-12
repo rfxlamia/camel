@@ -14,7 +14,7 @@ Source: issue #269 "Acceptance Criteria" (AC1–AC4) and the maintainer's standi
 
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
-| AC1 | A workspace owner/admin can connect one GitHub repository (`owner/repo`) to the workspace from workspace settings and disconnect it again. Connect succeeds only when the admin's linked GitHub account can read the repo; a plain member gets 403. After disconnect, webhooks for that repo create or move nothing in the workspace. | FAILING | — |
+| AC1 | A workspace owner/admin can connect one GitHub repository (`owner/repo`) to the workspace from workspace settings and disconnect it again. Connect succeeds only when the admin's linked GitHub account can read the repo; a plain member gets 403. After disconnect, webhooks for that repo create or move nothing in the workspace. | PASS (C4+C5) | API: `connection-route.integration.test.ts` (connect needs a readable repo, member 403, disconnect then `opened`/`closed` change nothing); UI: `GithubSyncSection.test.tsx` (owner/admin connect + confirmed disconnect, member sees status only) |
 | AC2 | Given a connected repo, a signed `issues` `opened` webhook creates exactly one card in the workspace's first non-done column, with the issue title, the issue body, and a link to the issue URL, recorded through `recordActivity()`. | PASS (C2) | `issue-opened.integration.test.ts` "creates one card in the first open column…" (column, title, body, link line, `card_events` create by connecting user, one `card.created`); link = URL as text in the description (see C2 log) |
 | AC3 | A signed `issues` `closed` webhook moves the linked card to the first done column (`is_done`), and `reopened` moves it back to the first non-done column, each recorded through `recordActivity()`. | PASS (C3) | `issue-state.integration.test.ts` "moves the card to the first done column when the issue closes" and "…back to the first open column when the issue reopens" (column, `done_at`, `card_events` `move` by the connecting user, `card.moved`) |
 | AC4 | The same delivery (`X-GitHub-Delivery`) sent twice creates one card, and a second `opened` for the same issue never creates a second card. A request with a missing or wrong `X-Hub-Signature-256` gets 401 and changes nothing. | PASS (C2) | `issue-opened.integration.test.ts` "never creates a second card for the same issue" (same delivery → `{duplicate:true}`, new delivery → still one card); 401 cases in `webhook-route.test.ts` (db stub fails if touched) |
@@ -29,8 +29,8 @@ Assumed defaults (not maintainer-stated): one repo per workspace; connect needs 
 | C1 | Tables + webhook receiver: raw body, HMAC verify, delivery dedup in one transaction | — | AC2, AC4 | DONE | 4f74aa2 |
 | C2 | `issues.opened` → card + issue link + activity + realtime | AC2, AC4 | — | DONE | 9c6099c |
 | C3 | `issues.closed` / `reopened` → move card | AC3 | — | DONE | 04506f5 |
-| C4 | Connect / disconnect API with GitHub access check | — | AC1 | DONE | (this commit) |
-| C5 | Workspace settings UI: connect / disconnect | AC1 | — | TODO | — |
+| C4 | Connect / disconnect API with GitHub access check | — | AC1 | DONE | a00d6ac |
+| C5 | Workspace settings UI: connect / disconnect | AC1 | — | DONE | (this commit) |
 | C6 | e2e + App setup notes (env, App permissions) | AC5 | — | TODO | — |
 
 Coverage: AC1 ← C4 → C5 · AC2 ← C1 → C2 · AC3 → C3 · AC4 ← C1 → C2 · AC5 → C6
@@ -86,5 +86,15 @@ Coverage: AC1 ← C4 → C5 · AC2 ← C1 → C2 · AC3 → C3 · AC4 ← C1 →
   - `npm run test` → exit 0 (server 1692 passed / 536 skipped, client 2164 passed, guards 41 pass, feature-modules 156 pass)
   - `npm run typecheck` exit 0, `npm run lint` exit 0, `make check` exit 0
   - ACs: AC2, AC3, AC4 PASS; AC1 API half done (connect/disconnect, member 403, readable-repo check, nothing after disconnect), UI half in C5. Next: C5.
+- 2026-12-12 C5 plan reviewed (APPROVED round 1, 0 CRITICAL, 4 WARNING applied). Plan as executed:
+  - `settingsApi.ts`: `getGithubConnection`, `connectGithubRepo`, `disconnectGithubRepo`; `GithubConnection` type in settingsTypes.ts.
+  - `GithubSyncSection.tsx` (settings index, mounted in SettingsPage after WorkspaceIdentitySection): loads the connection with an ignore guard on workspace switch and shows nothing until loaded (W2); status line + what syncs + install-the-App hint; owner/admin with no connection get the `owner/repo` input + Connect (trimmed), with a connection only Disconnect behind `ConfirmActionDialog` (W3, no silent replace); members see the status only; shared atom classes; errors toast the server message.
+  - Activity: `ActivityEvent.type` gains the two github types, `describeEvent` cases, `TYPE_META` entries.
+  - Tests: `GithubSyncSection.test.tsx` (member sees status, no textbox/Connect/Disconnect by name (W4); admin connects trimmed repo; 422 toast; admin with connection sees Disconnect and no input; confirmed disconnect); two describeEvent cases in ActivityPage.test.tsx; AppLayout.test.tsx stubs `getGithubConnection` (W1).
+- 2026-12-12 C5 DONE. Tests seen failing first (`GithubSyncSection` missing; describeEvent fell to "changed …"). During verify the section looped when `useShowToast` returned a new function each render (AppLayout's mock), so the load effect depends only on the workspace id and reads the toast through a ref. `api.test.ts` key list gains the three new methods. Verify:
+  - `npm run test --workspace=client -- src/features/settings/GithubSyncSection.test.tsx src/pages/ActivityPage.test.tsx src/layout/AppLayout.test.tsx` → Test Files 3 passed, Tests 47 passed
+  - `npm run test` → exit 0 (server 1692 passed / 536 skipped, client 2169 passed)
+  - `npm run typecheck` exit 0, `npm run lint` exit 0, `make check` exit 0
+  - ACs: AC1, AC2, AC3, AC4 PASS (4/5). Next: C6.
 
 ## Amendments

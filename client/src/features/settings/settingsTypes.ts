@@ -11,3 +11,14 @@ export interface SettingsMap {
 	logoPath: string;
 	version: number;
 }
+
+/** The workspace's connected GitHub repository (#269). */
+export interface GithubConnection {
+	repoFullName: string;
+	connectedBy: { id: number; displayName: string };
+	createdAt: string;
+}
+
+export interface GithubConnectionResponse {
+	connection: GithubConnection | null;
+}

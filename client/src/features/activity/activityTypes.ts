@@ -13,7 +13,9 @@ export interface ActivityEvent {
 		| "delete"
 		| "attachment_added"
 		| "attachment_removed"
-		| "comment_added";
+		| "comment_added"
+		| "github_repo_connected"
+		| "github_repo_disconnected";
 	cardId: number | null;
 	cardTitle: string | null;
 	fromColumn: string | null;
