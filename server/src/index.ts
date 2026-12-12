@@ -35,7 +35,10 @@ import {
 	oauthRouter,
 } from "./modules/auth/index.js";
 import { createChatRouter } from "./modules/chat/index.js";
-import { mountGithubWebhook } from "./modules/github/index.js";
+import {
+	handleIssuesEvent,
+	mountGithubWebhook,
+} from "./modules/github/index.js";
 import { UPLOADS_DIR } from "./modules/settings/index.js";
 import { shutdownRealtime } from "./realtime.js";
 import { api } from "./routes.js";
@@ -62,7 +65,7 @@ if (config.OAUTH_ENABLED === "true") {
 mountGithubWebhook(app, {
 	db,
 	secret: config.GITHUB_WEBHOOK_SECRET,
-	handlers: {},
+	handlers: { issues: handleIssuesEvent },
 });
 
 app.use(express.json());

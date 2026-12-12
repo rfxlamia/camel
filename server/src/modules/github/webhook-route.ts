@@ -13,7 +13,14 @@ import { verifyGithubSignature } from "./webhook-signature.js";
 
 export const GITHUB_WEBHOOK_PATH = "/api/github/webhook";
 
-export type GithubWebhookContext = { deliveryId: string; event: string };
+export type AfterCommitCallback = () => void | Promise<void>;
+
+export type GithubWebhookContext = {
+	deliveryId: string;
+	event: string;
+	/** Runs only after the delivery committed, e.g. realtime publishes. */
+	afterCommit(fn: AfterCommitCallback): void;
+};
 
 /** Runs inside the delivery's transaction; a throw rolls the delivery back. */
 export type GithubWebhookHandler = (
@@ -35,6 +42,22 @@ function parseJson(raw: Buffer): { ok: true; value: unknown } | { ok: false } {
 		return { ok: true, value: JSON.parse(raw.toString("utf8")) };
 	} catch {
 		return { ok: false };
+	}
+}
+
+async function runAfterCommit(
+	callbacks: AfterCommitCallback[],
+	logContext: Record<string, string>,
+) {
+	for (const fn of callbacks) {
+		try {
+			await fn();
+		} catch (err) {
+			logger.error(
+				{ err, ...logContext },
+				"github webhook after-commit failed",
+			);
+		}
 	}
 }
 
@@ -62,9 +85,18 @@ export function createGithubWebhookHandler(
 		const handler = deps.handlers[event];
 		if (!handler) return res.json({ ignored: true });
 
-		const context = { deliveryId: delivery.data, event };
+		const callbacks: AfterCommitCallback[] = [];
+		const context: GithubWebhookContext = {
+			deliveryId: delivery.data,
+			event,
+			afterCommit: (fn) => {
+				callbacks.push(fn);
+			},
+		};
+		const logContext = { deliveryId: context.deliveryId, event };
+		let duplicate: boolean;
 		try {
-			const duplicate = await deps.db.transaction().execute(async (trx) => {
+			duplicate = await deps.db.transaction().execute(async (trx) => {
 				const inserted = await trx
 					.insertInto("github_webhook_deliveries")
 					.values({ delivery_id: context.deliveryId, event })
@@ -75,13 +107,15 @@ export function createGithubWebhookHandler(
 				await handler(trx, payload.value, context);
 				return false;
 			});
-			return res.json(duplicate ? { duplicate: true } : { ok: true });
 		} catch (err) {
 			// Answered here, not via next(err): the shared error handler maps some
 			// messages to 4xx, and GitHub must see this as a server failure.
-			logger.error({ err, ...context }, "github webhook handler failed");
+			logger.error({ err, ...logContext }, "github webhook handler failed");
 			return res.status(500).json({ error: "Webhook processing failed" });
 		}
+		if (duplicate) return res.json({ duplicate: true });
+		await runAfterCommit(callbacks, logContext);
+		return res.json({ ok: true });
 	};
 }
 

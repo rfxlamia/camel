@@ -5,7 +5,7 @@
 - Baseline SHA: fbc2f83 (origin/main, 2026-12-12)
 - Education: implement-by-agent (no `## Pocket Education` heading in CLAUDE.md)
 - Sync: off (no progress comment on #269)
-- Pacing: checkpoint
+- Pacing: batch (2026-12-12, V: "Lanjut sampai habis" — C2 to C6 without stopping; stop on BLOCKED, surviving CRITICAL, new chunk or AC change; still ask before push and PR)
 - Approach (maintainer decision 2026-12-12, V: "GitHub App"): reuse the existing Camel GitHub App (already used for GitHub login). One App-wide webhook, secret in server env `GITHUB_WEBHOOK_SECRET`. No GitHub token stored by this feature; connect checks repo access with the admin's own GitHub login token. Backfill, labels, assignees and Board → GitHub are out of scope.
 
 ## Acceptance Criteria (frozen 2026-12-12)
@@ -15,9 +15,9 @@ Source: issue #269 "Acceptance Criteria" (AC1–AC4) and the maintainer's standi
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
 | AC1 | A workspace owner/admin can connect one GitHub repository (`owner/repo`) to the workspace from workspace settings and disconnect it again. Connect succeeds only when the admin's linked GitHub account can read the repo; a plain member gets 403. After disconnect, webhooks for that repo create or move nothing in the workspace. | FAILING | — |
-| AC2 | Given a connected repo, a signed `issues` `opened` webhook creates exactly one card in the workspace's first non-done column, with the issue title, the issue body, and a link to the issue URL, recorded through `recordActivity()`. | FAILING | — |
+| AC2 | Given a connected repo, a signed `issues` `opened` webhook creates exactly one card in the workspace's first non-done column, with the issue title, the issue body, and a link to the issue URL, recorded through `recordActivity()`. | PASS (C2) | `issue-opened.integration.test.ts` "creates one card in the first open column…" (column, title, body, link line, `card_events` create by connecting user, one `card.created`); link = URL as text in the description (see C2 log) |
 | AC3 | A signed `issues` `closed` webhook moves the linked card to the first done column (`is_done`), and `reopened` moves it back to the first non-done column, each recorded through `recordActivity()`. | FAILING | — |
-| AC4 | The same delivery (`X-GitHub-Delivery`) sent twice creates one card, and a second `opened` for the same issue never creates a second card. A request with a missing or wrong `X-Hub-Signature-256` gets 401 and changes nothing. | FAILING | — |
+| AC4 | The same delivery (`X-GitHub-Delivery`) sent twice creates one card, and a second `opened` for the same issue never creates a second card. A request with a missing or wrong `X-Hub-Signature-256` gets 401 and changes nothing. | PASS (C2) | `issue-opened.integration.test.ts` "never creates a second card for the same issue" (same delivery → `{duplicate:true}`, new delivery → still one card); 401 cases in `webhook-route.test.ts` (db stub fails if touched) |
 | AC5 | At least one e2e test: a signed webhook for a connected repo makes the new card visible on the board in a browser (`scripts/e2e/*.e2e.mjs`, runs in CI `ui-screenshots`). | FAILING | — |
 
 Assumed defaults (not maintainer-stated): one repo per workspace; connect needs read access only; card actor = admin who connected; no non-done column → skip with log; no done column on close → card stays; deleting the connecting admin's account removes the connection (connected_by CASCADE).
@@ -26,8 +26,8 @@ Assumed defaults (not maintainer-stated): one repo per workspace; connect needs 
 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
-| C1 | Tables + webhook receiver: raw body, HMAC verify, delivery dedup in one transaction | — | AC2, AC4 | IN_PROGRESS | — |
-| C2 | `issues.opened` → card + issue link + activity + realtime | AC2, AC4 | — | TODO | — |
+| C1 | Tables + webhook receiver: raw body, HMAC verify, delivery dedup in one transaction | — | AC2, AC4 | DONE | 4f74aa2 |
+| C2 | `issues.opened` → card + issue link + activity + realtime | AC2, AC4 | — | DONE | (C2 commit, hash in next entry) |
 | C3 | `issues.closed` / `reopened` → move card | AC3 | — | TODO | — |
 | C4 | Connect / disconnect API with GitHub access check | — | AC1 | TODO | — |
 | C5 | Workspace settings UI: connect / disconnect | AC1 | — | TODO | — |
@@ -43,5 +43,23 @@ Coverage: AC1 ← C4 → C5 · AC2 ← C1 → C2 · AC3 → C3 · AC4 ← C1 →
   - Route: `mountGithubWebhook` in `index.ts` before `express.json()` with `express.raw({ type: "application/json", limit: "1mb" })`. Secret unset → 503; body not a Buffer or bad/missing signature → 401; `X-GitHub-Delivery` checked with zod `parseWith`, bad JSON → 400 via `sendValidationError`; event with no handler → 200 `{ ignored: true }` and no write; handled event → one transaction: insert delivery ON CONFLICT DO NOTHING (conflict → 200 `{ duplicate: true }`), run handler; handler error caught locally → log + 500, transaction rolled back.
   - Tests first: `webhook-signature.test.ts`; non-gated `webhook-route.test.ts` (supertest, app mounts route then `express.json()` and CSRF like index.ts, db stub that fails if touched) for 503/401/400/ignored; `webhook-route.integration.test.ts` (RUN_INTEGRATION) for handled → one delivery row, duplicate, throwing handler → 500 + no row.
   - Verify: the three files, full `npm run test`, `npm run typecheck`, `npm run lint`, `make check`.
+- 2026-12-12 C1 DONE 4f74aa2. Tests seen failing first (module missing, tables missing). Verify:
+  - `npm run test --workspace=server -- src/modules/github/webhook-signature.test.ts src/modules/github/webhook-route.test.ts` → Test Files 2 passed, Tests 13 passed
+  - `RUN_INTEGRATION=1 npm run test --workspace=server -- src/db/github-schema.integration.test.ts src/modules/github/webhook-route.integration.test.ts` → Test Files 2 passed, Tests 3 passed
+  - `npm run test` → exit 0 (server 1677 passed / 509 skipped, client 2164 passed, guards 41 pass, feature-modules 156 pass; feature list test updated for `github`)
+  - `npm run typecheck` exit 0, `npm run lint` clean, `make check` exit 0
+  - ACs: 0/5 PASS (C1 is enabling). Next: C2.
+- 2026-12-12 C2 plan round 1 BLOCKED (1 CRITICAL: title/description not clamped to `MAX_LENGTHS`). Round 2 APPROVED (0 CRITICAL, 2 WARNING applied). Plan as executed:
+  - `modules/github/issue-payload.ts`: `parseIssuesPayload` (zod; invalid → null) and `buildIssueCardText` → `{ title, description }` clamped to `MAX_LENGTHS` (title trimmed and cut, empty → `Issue #<n>`; description = body + blank line + `GitHub issue: <html_url>`, an over-long body is cut and marked `(truncated)` so the link line always survives; null body → the link line alone). Unit test first.
+  - `modules/github/issue-opened.ts` `handleIssuesEvent`: action ≠ `opened` or unparsable → no-op. Per connection of `repository.id` (joined to the connecting user and workspace name): existing link row → skip; `firstNonDoneColumnId(getHumanColumns)` none → log + skip; card via `allocateCardIdentity` + board append position; link row; `recordActivity("create", { cardTitle, source: "github", issueNumber })`; `ctx.afterCommit` publishes `card.created` with the key from `derivePrefix`/`formatKey`.
+  - Route: `GithubWebhookContext.afterCommit(fn)`; callbacks run after commit, not for duplicates or rollbacks, each wrapped and logged, and the response is sent after them (review W1: same order as the board's create, deterministic tests).
+  - Assumed defaults: WIP limit not enforced for synced cards; column's signable signer not auto-assigned; one failing connection rolls back the delivery for all connections of that repo; a concurrent second `opened` hits the link PK → 500, card rolled back; AC2's "link to the issue URL" = the URL as text in the card description, because descriptions render as plain text (review W2, interpretation, not maintainer-stated).
+  - Tests: `issue-payload.test.ts`; `issue-opened.integration.test.ts` (isolated workspace, random repo_id, realtime mocked); afterCommit cases in `webhook-route.integration.test.ts`.
+- 2026-12-12 C2 DONE. Tests seen failing first (module missing; 0 cards; afterCommit not on context). Verify:
+  - `npm run test --workspace=server -- src/modules/github/issue-payload.test.ts src/modules/github/webhook-route.test.ts src/modules/github/webhook-signature.test.ts` → Test Files 3 passed, Tests 20 passed
+  - `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/github/issue-opened.integration.test.ts src/modules/github/webhook-route.integration.test.ts src/db/github-schema.integration.test.ts` → Test Files 3 passed, Tests 12 passed
+  - `npm run test` → exit 0 (server 1684 passed / 518 skipped, client 2164 passed, guards 41 pass, feature-modules 156 pass)
+  - `npm run typecheck` exit 0, `npm run lint` exit 0, `make check` exit 0
+  - ACs: AC2 PASS, AC4 PASS (2/5). Next: C3.
 
 ## Amendments

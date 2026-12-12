@@ -76,5 +76,61 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(res.status).toBe(500);
 			expect(await deliveryRows(deliveryId)).toHaveLength(0);
 		});
+		it("runs after-commit callbacks once the delivery is committed", async () => {
+			const seen: string[] = [];
+			const deliveryId = randomUUID();
+			const app = appWith(async (_trx, _payload, context) => {
+				context.afterCommit(async () => {
+					seen.push(`committed:${(await deliveryRows(deliveryId)).length}`);
+				});
+			});
+
+			const first = await request(app)
+				.post("/api/github/webhook")
+				.set(signedHeaders(body, "issues", deliveryId))
+				.send(body);
+			const duplicate = await request(app)
+				.post("/api/github/webhook")
+				.set(signedHeaders(body, "issues", deliveryId))
+				.send(body);
+
+			expect(first.body).toEqual({ ok: true });
+			expect(duplicate.body).toEqual({ duplicate: true });
+			expect(seen).toEqual(["committed:1"]);
+		});
+
+		it("skips after-commit callbacks when the handler fails", async () => {
+			let ran = false;
+			const app = appWith(async (_trx, _payload, context) => {
+				context.afterCommit(() => {
+					ran = true;
+				});
+				throw new Error("boom");
+			});
+
+			const res = await request(app)
+				.post("/api/github/webhook")
+				.set(signedHeaders(body, "issues"))
+				.send(body);
+
+			expect(res.status).toBe(500);
+			expect(ran).toBe(false);
+		});
+
+		it("still answers 200 when an after-commit callback fails", async () => {
+			const app = appWith(async (_trx, _payload, context) => {
+				context.afterCommit(() => {
+					throw new Error("publish failed");
+				});
+			});
+
+			const res = await request(app)
+				.post("/api/github/webhook")
+				.set(signedHeaders(body, "issues"))
+				.send(body);
+
+			expect(res.status).toBe(200);
+			expect(res.body).toEqual({ ok: true });
+		});
 	},
 );
