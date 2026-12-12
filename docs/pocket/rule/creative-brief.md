@@ -11,7 +11,7 @@
 > 2. **2026-12-06 — Playful refine.** Added *Playful* to the persona, using a playful pastel kanban dashboard (user-supplied screenshots) as the visual reference. Visual references changed from Notion/Linear to that reference style. Changed color, shape/depth, typography, and copy. **Conflict resolution:** Playful wins on *surface* (chroma, radius, depth, category color, illustration). Calm/Trust wins on *structure* (near-black ink CTA, neutral body text, plain error copy). Tiebreaker = emotional goal "in control and calm". Do not import the reference's product language (sprint, pts, capacity); copy must stay feature-accurate.
 
 ## Design Tokens
-- **Font:** Plus Jakarta Sans (400 / 500 / 600 / 700 / 800). Replaces Work Sans. Geometric-friendly instead of the full Rounded Sans the semantic map lists for Playful, because Calm/Trust governs structure.
+- **Font:** Plus Jakarta Sans (400 / 500 / 600 / 700 / 800 loaded). **Weight scale is shifted +100 for legibility** (2026-12-11): `font-normal` = 500, `font-medium` = 600, `font-semibold` = 700, `font-bold` / `font-extrabold` = 800. Body text no longer uses forced grayscale smoothing (`antialiased` removed). Weights below are the rendered values. Replaces Work Sans. Geometric-friendly instead of the full Rounded Sans the semantic map lists for Playful, because Calm/Trust governs structure.
 - **Base radius:** 12px. Scale: `sm` 8px (chips inside cards) · `md` 12px (inputs, base) · `lg` 18px (cards) · `xl` 24px (panels, hero) · `pill` 9999px (buttons, tags)
 - **Modular scale:** 1.25 (Major Third), unchanged
 - **Primary chroma:** 0.18 (Playful band 0.16–0.26, low end for Calm)
@@ -171,12 +171,12 @@ Non-text pairs (focus ring, borders, dots, disabled) need ≥3:1. Text pairs nee
 
 | Name | Size | Line-height | Weight | Use |
 |---|---|---|---|---|
-| xs | 10px | 1.5 | 700, uppercase, +0.08em | section labels ("PROJECTS") |
-| sm | 13px | 1.5 | 500 | meta, captions, labels |
-| **base** | 16px | 1.5 | 400 | body text |
-| md | 20px | 1.3 | 600 | card titles, subheadings |
-| lg | 25px | 1.3 | 700 | section headings, column titles |
-| xl | 31px | 1.2 | 700 | page headings |
+| xs | 10px | 1.5 | 800, uppercase, +0.08em | section labels ("PROJECTS") |
+| sm | 13px | 1.5 | 600 | meta, captions, labels |
+| **base** | 16px | 1.5 | 500 | body text |
+| md | 20px | 1.3 | 700 | card titles, subheadings |
+| lg | 25px | 1.3 | 800 | section headings, column titles |
+| xl | 31px | 1.2 | 800 | page headings |
 | 2xl | 39px | 1.2 | 800, −0.02em | page title / hero |
 | 3xl | 49px | 1.2 | 800, −0.03em | big stat numbers |
 
@@ -185,7 +185,7 @@ Non-text pairs (focus ring, borders, dots, disabled) need ≥3:1. Text pairs nee
 ## Atoms
 
 ### Button — Primary (ink)
-Radius: pill. Font 600 14px. Padding 11px 18px.
+Radius: pill. Font 700 14px. Padding 11px 18px.
 
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
@@ -224,7 +224,7 @@ Radius: pill. Same type and padding as Primary.
 Contrast: Default 7.59:1 ✅ AAA (white) · Hover 6.94:1 ✅ AA · Error 5.20:1 ✅ AA
 
 ### Input / Text Field
-Radius md (12px). Font 400 14px. Padding 10px 14px.
+Radius md (12px). Font 500 14px. Padding 10px 14px.
 
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
@@ -237,7 +237,7 @@ Radius md (12px). Font 400 14px. Padding 10px 14px.
 Contrast: Text 17.37:1 ✅ AAA · Placeholder 5.52:1 ✅ AA · Border 3.37:1 ✅ UI · Helper text error-500 on white 5.20:1 ✅ AA
 
 ### Badge / Tag
-Radius pill. Font 600 12px. Padding 6px 10px; **dense** size 4px 10px for inline/row chips. Variants = 6 category colors (`{cat}-200` bg + `{cat}-700` text) and **status** (semantic `-100` bg + `-900` text; primary uses `-100` + `-800`). Status chips are shape-only: pill + 600 + 12px in the dense size (`tagClass`); colors stay semantic.
+Radius pill. Font 700 12px. Padding 6px 10px; **dense** size 4px 10px for inline/row chips. Variants = 6 category colors (`{cat}-200` bg + `{cat}-700` text) and **status** (semantic `-100` bg + `-900` text; primary uses `-100` + `-800`). Status chips are shape-only: pill + 700 + 12px in the dense size (`tagClass`); colors stay semantic.
 
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
@@ -250,7 +250,7 @@ Radius pill. Font 600 12px. Padding 6px 10px; **dense** size 4px 10px for inline
 Contrast: Default ≥5.39:1 ✅ AA (all 6) · Hover ≥6.21:1 ✅ AA · Error ✅ AAA
 
 ### Link
-Font 600. Standalone links underline on hover only (`linkClass`). Links inside running prose keep a permanent underline (offset 3px, `proseLinkClass`) so they never rely on color alone (WCAG 1.4.1).
+Font 700. Standalone links underline on hover only (`linkClass`). Links inside running prose keep a permanent underline (offset 3px, `proseLinkClass`) so they never rely on color alone (WCAG 1.4.1).
 
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
@@ -308,7 +308,7 @@ People's avatars use the Avatartion parts (DrawKit artwork) that the server comp
 - Button Primary (ink) in Default state, label "Search"
 
 ### 2. Form Group = Label + Input + Error Text
-- Label: neutral-700, sm (13px), weight 600
+- Label: neutral-700, sm (13px), weight 700
 - Input in **Error** state (error-500 border + halo)
 - Helper text: error-500, sm — "That name's already taken. Try another."
 
@@ -318,5 +318,5 @@ People's avatars use the Avatartion parts (DrawKit artwork) that the server comp
 
 ### 4. Board Column (composition reference)
 - Column: `{cat}-100` surface, radius lg (18px), padding 10px; header ink 700 15px + count pill (white bg, neutral-700) + status icon in `{cat}-700`
-- Card: white, radius lg, shadow-md; tags row + key (neutral-600, 11px); title md weight 600; progress bar (neutral-100 track, ink fill, pill); meta neutral-600 13px; avatars 24px with 2px white border
+- Card: white, radius lg, shadow-md; tags row + key (neutral-600, 11px); title md weight 700; progress bar (neutral-100 track, ink fill, pill); meta neutral-600 13px; avatars 24px with 2px white border
 - Board sits inside the white content panel (the canvas frames it)
