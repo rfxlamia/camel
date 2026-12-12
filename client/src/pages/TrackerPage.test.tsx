@@ -13,16 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackerVocabulary, WorkItem } from "../types";
 
 const {
-	mockListWorkItems,
-	mockListTrackerItems,
-	mockCreateWorkItem,
-	mockCreateTrackerItem,
-	mockListTrackerProjects,
-	mockCreateTrackerProject,
-	mockListTrackerVocabularies,
-	mockGetWorkspaceMembers,
-	mockUpdateWorkItem,
-	mockUpdateTrackerItem,
 	mockShowToast,
 	mockUseBoard,
 	mockUseWorkspace,
@@ -31,16 +21,6 @@ const {
 	mockLocation,
 	mockInitialSearch,
 } = vi.hoisted(() => ({
-	mockListWorkItems: vi.fn(),
-	mockListTrackerItems: vi.fn(),
-	mockCreateWorkItem: vi.fn(),
-	mockCreateTrackerItem: vi.fn(),
-	mockListTrackerProjects: vi.fn(),
-	mockCreateTrackerProject: vi.fn(),
-	mockListTrackerVocabularies: vi.fn(),
-	mockGetWorkspaceMembers: vi.fn(),
-	mockUpdateWorkItem: vi.fn(),
-	mockUpdateTrackerItem: vi.fn(),
 	mockShowToast: vi.fn(),
 	mockUseBoard: vi.fn(),
 	mockUseWorkspace: vi.fn(),
@@ -52,30 +32,9 @@ const {
 
 let locationKeySeq = 0;
 
-vi.mock("../api", () => ({
-	api: {
-		listWorkItems: (...a: unknown[]) => mockListWorkItems(...a),
-		listTrackerItems: (...a: unknown[]) => mockListTrackerItems(...a),
-		createWorkItem: (...a: unknown[]) => mockCreateWorkItem(...a),
-		createTrackerItem: (...a: unknown[]) => mockCreateTrackerItem(...a),
-		listTrackerProjects: (...a: unknown[]) => mockListTrackerProjects(...a),
-		createTrackerProject: (...a: unknown[]) => mockCreateTrackerProject(...a),
-		updateWorkItem: (...a: unknown[]) => mockUpdateWorkItem(...a),
-		updateTrackerItem: (...a: unknown[]) => mockUpdateTrackerItem(...a),
-		listTrackerVocabularies: (...a: unknown[]) =>
-			mockListTrackerVocabularies(...a),
-		getWorkspaceMembers: (...a: unknown[]) => mockGetWorkspaceMembers(...a),
-	},
-	ApiError: class ApiError extends Error {
-		status: number;
-		code?: string;
-		constructor(message: string, status: number, code?: string) {
-			super(message);
-			this.status = status;
-			this.code = code;
-		}
-	},
-}));
+vi.mock("../api", async () =>
+	(await import("../shared/apiMock.test-support")).apiModuleMock(),
+);
 
 vi.mock("../features/board", () => ({
 	useBoard: () => mockUseBoard(),
@@ -118,8 +77,18 @@ vi.mock("react-router", async () => {
 
 import { ApiError } from "../api";
 import { KANBAN_NAV } from "../layout/sidebar/navItems";
+import { apiMock } from "../shared/apiMock.test-support";
 import type { TrackerPhase, TrackerProject } from "../types";
 import TrackerPage from "./TrackerPage";
+
+const {
+	listWorkItems: mockListWorkItems,
+	createWorkItem: mockCreateWorkItem,
+	listTrackerProjects: mockListTrackerProjects,
+	listTrackerVocabularies: mockListTrackerVocabularies,
+	getWorkspaceMembers: mockGetWorkspaceMembers,
+	updateWorkItem: mockUpdateWorkItem,
+} = apiMock;
 
 const statuses: TrackerVocabulary[] = [
 	{
