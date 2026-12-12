@@ -40,8 +40,10 @@ on the board; keep an Unscheduled list below the timeline (click to open, no dra
 | C4 | Board toolbar + Today + no milestones + 375px | AC2 | — | DONE | c9229d66 |
 | C5 | Unscheduled section (click to open) | AC5 | — | DONE | 11846702 |
 | C6a | Shared `rescheduleDates` (field-agnostic drag math) + tracker mapper + `cardRescheduleChange` | — | AC4 | DONE | c41027bb |
-| C6 | Drag move/resize → `saveCard` (+`startDate`), conflict/400 | — | AC4 | IN_PROGRESS | — |
-| C6b | Start date field in board card detail (keyboard edit of both dates); `useContextPanelEditor.ts` is at 300 lines → extract per 300-on-touch | AC4 | — | TODO | — |
+| C6 | Drag move/resize → `saveCard` (+`startDate`), conflict/400 | — | AC4 | DONE | 4fa3bc89 |
+| C6b | Start date field in board card detail (keyboard edit of both dates); `useContextPanelEditor.ts` is at 300 lines → extract per 300-on-touch | — | — | SPLIT | — |
+| C6b1 | Extract card-detail draft logic to `contextPanelDraft.ts` (behavior-neutral, hook < 300) | — | AC4 | IN_PROGRESS | — |
+| C6b2 | Start date draft field + `CardDateFields` (Start + Due) in card detail | AC4 | — | TODO | — |
 | C7 | Remove calendar code + allowlist entry, full gate | AC7 | — | TODO | — |
 
 ## Log
@@ -71,6 +73,9 @@ on the board; keep an Unscheduled list below the timeline (click to open, no dra
 - 2026-12-12 C6a DONE c41027bb. Red first (cardRescheduleChange not a function). Verify: `npm run test --workspace=client -- src/shared/gantt src/features/tracker src/features/board/boardTimelineModel` → Test Files 17 passed, Tests 201 passed; timelineReschedule.test.ts unchanged (empty diff); typecheck clean; guard passed.
 - 2026-12-12 C6 review round 1 BLOCKED: CRITICAL saveCard patch type also declared in boardContextDefinition.ts (CardSaveHandler). Plan revised: add startDate there too; surface passes stable `onSaveCard`; Map lookup ignoring misses; snap-back-on-error test; 409 conflict toast test. Round 2 dispatched.
 - 2026-12-12 C6 review round 2 APPROVED (W3 applied: card Map built from the view's existing groups). Final plan = revised plan above.
+- 2026-12-12 C6 DONE 4fa3bc89. Red first (4 drag tests failing; saveCard 409/startDate tests already green on existing behavior, type added). Verify: `npm run test --workspace=client -- src/features/board src/pages` → Test Files 75 passed, Tests 850 passed; typecheck clean; check:feature-modules passed; check:mutation-routing passed; BoardProvider 296 lines, view 217.
+- 2026-12-12 C6b SPLIT → C6b1 (enabling extraction) + C6b2 (start date field). Note: BoardCardTaxonomyFields.tsx (403 lines) is under a line-budget waiver for class/token-only edits, so the new date rows go into a new CardDateFields component instead of adding logic there.
+- 2026-12-12 C6b1 plan reviewed (APPROVED round 1, 3 WARNING applied): new contextPanelDraft.ts (CardDraft = title, description, assigneeIds, dueDate + TaxonomyBaseline; draftFromCard; isDraftDirty; draftPatch of changed optional fields, unsorted arrays); hook builds `current` inside each effect/save (deps unchanged, biome-ignore kept, W1); saveCard type → BoardContextValue["saveCard"], drop unused SaveCardResult import (W2); saved baseline = {...baseline, ...current, title: trimmed} without version change (W3). Tests: contextPanelDraft.test + existing ContextPanel tests as oracle.
 
 ## Amendments
 

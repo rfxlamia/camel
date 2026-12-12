@@ -4,32 +4,20 @@ import type { PreparedImagePair } from "../../shared/imageAttachments";
 import { useTicketIntakeChat } from "../../shared/useTicketIntakeChat";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { Card, WorkspaceMember } from "../../types";
-import type { SaveCardResult, useBoard } from "./BoardContext";
+import type { useBoard } from "./BoardContext";
+import type { BoardContextValue } from "./boardContextDefinition";
+import { draftFromCard, draftPatch, isDraftDirty } from "./contextPanelDraft";
 import {
 	assigneeIdsEqual,
 	type FocusEntryButtonRenderer,
 	labelIdsEqual,
-	taxonomyFromCard,
 } from "./contextPanelPrimitives";
 
 export interface ContextPanelEditorInput {
 	board: ReturnType<typeof useBoard>;
 	card: Card;
 	renderFocusEntryButton: FocusEntryButtonRenderer;
-	saveCard: (
-		id: number,
-		patch: {
-			title?: string;
-			description?: string;
-			assigneeIds?: number[];
-			dueDate?: string | null;
-			priorityId?: number | null;
-			labelIds?: number[];
-			projectId?: number | null;
-			phaseId?: number | null;
-			version?: number;
-		},
-	) => Promise<SaveCardResult>;
+	saveCard: BoardContextValue["saveCard"];
 }
 
 export function useContextPanelEditor({
@@ -45,32 +33,19 @@ export function useContextPanelEditor({
 		focusModeEnabled,
 	} = useWorkspace();
 	const { ticketIntakeEvents, refresh, cancelScheduledRefresh } = board;
-	const [title, setTitle] = useState(card.title);
-	const [description, setDescription] = useState(card.description);
-	const [assigneeIds, setAssigneeIds] = useState<number[]>(
-		card.assignees.map((a) => a.id),
-	);
-	const [dueDate, setDueDate] = useState<string | null>(card.dueDate);
-	const initialTaxonomy = taxonomyFromCard(card);
+	const initial = draftFromCard(card);
+	const [title, setTitle] = useState(initial.title);
+	const [description, setDescription] = useState(initial.description);
+	const [assigneeIds, setAssigneeIds] = useState<number[]>(initial.assigneeIds);
+	const [dueDate, setDueDate] = useState<string | null>(initial.dueDate);
 	const [priorityId, setPriorityId] = useState<number | null>(
-		initialTaxonomy.priorityId,
+		initial.priorityId,
 	);
-	const [labelIds, setLabelIds] = useState<number[]>(initialTaxonomy.labelIds);
-	const [projectId, setProjectId] = useState<number | null>(
-		initialTaxonomy.projectId,
-	);
-	const [phaseId, setPhaseId] = useState<number | null>(
-		initialTaxonomy.phaseId,
-	);
+	const [labelIds, setLabelIds] = useState<number[]>(initial.labelIds);
+	const [projectId, setProjectId] = useState<number | null>(initial.projectId);
+	const [phaseId, setPhaseId] = useState<number | null>(initial.phaseId);
 	const [members, setMembers] = useState<WorkspaceMember[]>([]);
-	const baselineRef = useRef({
-		title: card.title,
-		description: card.description,
-		assigneeIds: card.assignees.map((a) => a.id),
-		dueDate: card.dueDate,
-		...initialTaxonomy,
-		version: card.version,
-	});
+	const baselineRef = useRef({ ...initial, version: card.version });
 	const forceSyncRef = useRef(false);
 	const [_syncNonce, setSyncNonce] = useState(0);
 	const ticketIntakeChat = useTicketIntakeChat({
@@ -138,44 +113,39 @@ export function useContextPanelEditor({
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: draft state is read to gate the sync, not to trigger it — see comment above.
 	useEffect(() => {
-		const base = baselineRef.current;
-		const dirty =
-			title !== base.title ||
-			description !== base.description ||
-			!assigneeIdsEqual(assigneeIds, base.assigneeIds) ||
-			dueDate !== base.dueDate ||
-			priorityId !== base.priorityId ||
-			!labelIdsEqual(labelIds, base.labelIds) ||
-			projectId !== base.projectId ||
-			phaseId !== base.phaseId;
+		const dirty = isDraftDirty(
+			{
+				title,
+				description,
+				assigneeIds,
+				dueDate,
+				priorityId,
+				labelIds,
+				projectId,
+				phaseId,
+			},
+			baselineRef.current,
+		);
 		if (dirty && !forceSyncRef.current) return;
 		forceSyncRef.current = false;
-		const nextAssigneeIds = card.assignees.map((a) => a.id);
-		const nextTaxonomy = taxonomyFromCard(card);
-		baselineRef.current = {
-			title: card.title,
-			description: card.description,
-			assigneeIds: nextAssigneeIds,
-			dueDate: card.dueDate,
-			...nextTaxonomy,
-			version: card.version,
-		};
+		const next = draftFromCard(card);
+		baselineRef.current = { ...next, version: card.version };
 		if (title !== card.title) setTitle(card.title);
 		if (description !== card.description) setDescription(card.description);
-		if (!assigneeIdsEqual(assigneeIds, nextAssigneeIds)) {
-			setAssigneeIds(nextAssigneeIds);
+		if (!assigneeIdsEqual(assigneeIds, next.assigneeIds)) {
+			setAssigneeIds(next.assigneeIds);
 		}
 		if (dueDate !== card.dueDate) setDueDate(card.dueDate);
-		if (priorityId !== nextTaxonomy.priorityId) {
-			setPriorityId(nextTaxonomy.priorityId);
+		if (priorityId !== next.priorityId) {
+			setPriorityId(next.priorityId);
 		}
-		if (!labelIdsEqual(labelIds, nextTaxonomy.labelIds)) {
-			setLabelIds(nextTaxonomy.labelIds);
+		if (!labelIdsEqual(labelIds, next.labelIds)) {
+			setLabelIds(next.labelIds);
 		}
-		if (projectId !== nextTaxonomy.projectId) {
-			setProjectId(nextTaxonomy.projectId);
+		if (projectId !== next.projectId) {
+			setProjectId(next.projectId);
 		}
-		if (phaseId !== nextTaxonomy.phaseId) setPhaseId(nextTaxonomy.phaseId);
+		if (phaseId !== next.phaseId) setPhaseId(next.phaseId);
 	}, [
 		card.title,
 		card.description,
@@ -186,16 +156,19 @@ export function useContextPanelEditor({
 	]);
 
 	useEffect(() => {
-		const base = baselineRef.current;
-		const dirty =
-			title !== base.title ||
-			description !== base.description ||
-			!assigneeIdsEqual(assigneeIds, base.assigneeIds) ||
-			dueDate !== base.dueDate ||
-			priorityId !== base.priorityId ||
-			!labelIdsEqual(labelIds, base.labelIds) ||
-			projectId !== base.projectId ||
-			phaseId !== base.phaseId;
+		const dirty = isDraftDirty(
+			{
+				title,
+				description,
+				assigneeIds,
+				dueDate,
+				priorityId,
+				labelIds,
+				projectId,
+				phaseId,
+			},
+			baselineRef.current,
+		);
 		setHasUnsavedCardEdits(dirty);
 		return () => setHasUnsavedCardEdits(false);
 	}, [
@@ -214,37 +187,27 @@ export function useContextPanelEditor({
 		const trimmed = title.trim();
 		if (trimmed === "") return;
 		const base = baselineRef.current;
-		const patch: {
-			title: string;
-			description: string;
-			assigneeIds?: number[];
-			dueDate?: string | null;
-			priorityId?: number | null;
-			labelIds?: number[];
-			projectId?: number | null;
-			phaseId?: number | null;
-			version?: number;
-		} = { title: trimmed, description, version: base.version };
-		if (!assigneeIdsEqual(assigneeIds, base.assigneeIds)) {
-			patch.assigneeIds = assigneeIds;
-		}
-		if (dueDate !== base.dueDate) patch.dueDate = dueDate;
-		if (priorityId !== base.priorityId) patch.priorityId = priorityId;
-		if (!labelIdsEqual(labelIds, base.labelIds)) patch.labelIds = labelIds;
-		if (projectId !== base.projectId) patch.projectId = projectId;
-		if (phaseId !== base.phaseId) patch.phaseId = phaseId;
-		const result = await saveCard(card.id, patch);
+		const current = {
+			title,
+			description,
+			assigneeIds,
+			dueDate,
+			priorityId,
+			labelIds,
+			projectId,
+			phaseId,
+		};
+		const result = await saveCard(card.id, {
+			title: trimmed,
+			description,
+			version: base.version,
+			...draftPatch(current, base),
+		});
 		if (result === "saved") {
 			baselineRef.current = {
 				...baselineRef.current,
+				...current,
 				title: trimmed,
-				description,
-				assigneeIds,
-				dueDate,
-				priorityId,
-				labelIds,
-				projectId,
-				phaseId,
 			};
 			setTitle(trimmed);
 		} else if (result === "conflict") {
