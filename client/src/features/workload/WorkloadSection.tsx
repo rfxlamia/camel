@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useWorkspace } from "../../shared/WorkspaceContext";
 import { WorkloadRow } from "./WorkloadRow";
 import { workloadApi } from "./workloadApi";
 import type { WorkspaceWorkload } from "./workloadTypes";
@@ -11,6 +12,8 @@ type LoadState =
 /** Dashboard section: open work per member, stacked by project (#274). */
 export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 	const [state, setState] = useState<LoadState>({ status: "loading" });
+	// undefined until settings load: never fall back to a default limit here.
+	const inProgressLimit = useWorkspace().settings.workloadInProgressLimit;
 
 	useEffect(() => {
 		let ignore = false;
@@ -47,18 +50,31 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 						Couldn't load workload. Refresh the page to try again.
 					</p>
 				)}
-				{state.status === "ready" && <WorkloadRows data={state.data} />}
+				{state.status === "ready" && (
+					<WorkloadRows data={state.data} inProgressLimit={inProgressLimit} />
+				)}
 			</div>
 		</section>
 	);
 }
 
-function WorkloadRows({ data }: { data: WorkspaceWorkload }) {
+function WorkloadRows({
+	data,
+	inProgressLimit,
+}: {
+	data: WorkspaceWorkload;
+	inProgressLimit: number | undefined;
+}) {
 	const maxOpen = Math.max(0, ...data.members.map((m) => m.open));
 	return (
 		<ul>
 			{data.members.map((member) => (
-				<WorkloadRow key={member.userId} member={member} maxOpen={maxOpen} />
+				<WorkloadRow
+					key={member.userId}
+					member={member}
+					maxOpen={maxOpen}
+					inProgressLimit={inProgressLimit}
+				/>
 			))}
 		</ul>
 	);

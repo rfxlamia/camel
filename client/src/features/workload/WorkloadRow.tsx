@@ -20,9 +20,13 @@ interface Props {
 	member: WorkloadMember;
 	/** Highest open count in the team; bars are scaled against it. */
 	maxOpen: number;
+	/** Workspace in-progress limit; undefined while settings load. */
+	inProgressLimit?: number;
 }
 
-export function WorkloadRow({ member, maxOpen }: Props) {
+export function WorkloadRow({ member, maxOpen, inProgressLimit }: Props) {
+	const overLimit =
+		inProgressLimit !== undefined && member.inProgress > inProgressLimit;
 	const scale = maxOpen > 0 ? 100 / maxOpen : 0;
 	return (
 		<li className="grid grid-cols-[minmax(0,12rem)_1fr] items-center gap-x-4 gap-y-1 border-b border-neutral-100 px-4 py-3 last:border-b-0 max-sm:grid-cols-1">
@@ -69,8 +73,20 @@ export function WorkloadRow({ member, maxOpen }: Props) {
 							</span>
 						))}
 					</div>
-					<span className="shrink-0 tabular-nums">
-						{member.open} open · {member.inProgress} in progress
+					<span className="inline-flex shrink-0 items-center gap-2">
+						{overLimit && (
+							<span className="rounded-full bg-neutral-100 px-2 py-0.5 font-medium text-neutral-600">
+								Rebalance?
+								<span className="sr-only">
+									{" "}
+									{member.inProgress} in progress, above the limit of{" "}
+									{inProgressLimit}
+								</span>
+							</span>
+						)}
+						<span className="tabular-nums">
+							{member.open} open · {member.inProgress} in progress
+						</span>
 					</span>
 				</div>
 			</div>

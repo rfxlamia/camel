@@ -24,7 +24,7 @@ in progress = group 1; scope = active workspace.
 | AC6 | A solo workspace, or one with no open assigned items, shows a calm empty state | FAILING | — |
 | AC7 | Section header shows the number of open items with no assignee (`N unassigned`) | FAILING | — |
 | AC8 | `features/workload` + `modules/workload` registered in `scripts/feature-modules/map.mjs`; `make check` passes; `DashboardView.tsx` ≤300 lines | FAILING | — |
-| AC9 | Workspace setting "In-progress limit per person": default 3, integer ≥1, stored per workspace, viewable and editable in Settings with the same permission as other workspace settings; invalid value → 400 | FAILING | — |
+| AC9 | Workspace setting "In-progress limit per person": default 3, integer ≥1, stored per workspace, viewable and editable in Settings with the same permission as other workspace settings; invalid value → 400 | PASS | server: `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/settings` → 76 passed @ 8589ef4f; client: `npm run test --workspace=client -- src/layout/AppLayout.test.tsx src/features/settings` → 146 passed @ ad3716e0. Note: an upper bound of 999 was added (not in the AC text), surfaced to the user |
 
 ## Chunks
 
@@ -34,8 +34,8 @@ in progress = group 1; scope = active workspace.
 | C2 | Client `features/workload`: section rows + stacked bar + label + sort, mounted in Dashboard | AC3 | AC8 | DONE | 312eec66 |
 | C3 | Workspace setting in-progress limit: schema column + API + Settings UI | AC9 | AC4 | SPLIT | — |
 | C3a | Server: `workload_in_progress_limit` settings key, default 3, validation, GET/PATCH | — | AC9, AC4 | DONE | 8589ef4f |
-| C3b | Client: Settings UI to view/edit the limit (owner/admin), `SettingsMap` field | AC9 | AC4 | IN_PROGRESS | — |
-| C4 | "rebalance?" indicator using the limit | AC4 | — | TODO | — |
+| C3b | Client: Settings UI to view/edit the limit (owner/admin), `SettingsMap` field | AC9 | AC4 | DONE | ad3716e0 |
+| C4 | "rebalance?" indicator using the limit | AC4 | — | IN_PROGRESS | — |
 | C5 | Per-member drill-down list (server + client) | AC5 | — | TODO | — |
 | C6 | Empty state + unassigned count + final `make check` gate | AC6, AC7, AC8 | — | TODO | — |
 
@@ -107,3 +107,13 @@ in progress = group 1; scope = active workspace.
   4. Export from `features/settings/index.ts`; mount in `SettingsPage.tsx` after `WorkspaceIdentitySection`.
   5. Verify settings tests, typecheck, lint, `make check`, `test:feature-modules`, build.
   Warnings applied: the client rule trims, then applies the server regex `^[1-9][0-9]{0,2}$` and sends the canonical string, with unit tests for "05", "1e2", "1.5", "", "0", "1000", "999" and "  5 ". An undefined field means "not loaded yet": the input is disabled with no value shown (amends plan step 1's "3 when absent"). C4 treats undefined as unknown too. Save is enabled only when the value is valid and differs from the saved one. a11y: label, `aria-invalid`, `aria-describedby` (help + error), error `role="alert"`, `inputMode="numeric"`, text input so the raw string is validated. A server 400 message is shown inline. No beforeunload guard (YAGNI).
+- 2026-12-12 C3b DONE ad3716e0. Verify:
+  - `NODE_OPTIONS=--no-webstorage npm run test --workspace=client -- src/layout/AppLayout.test.tsx src/features/settings` → Test Files 12 passed, Tests 146 passed.
+  - typecheck 0; lint 0; `make check` (staged) 0, "Feature module check passed."; `test:feature-modules` pass 156 fail 0; build 0.
+- 2026-12-12 C4 plan reviewed (APPROVED round 1, 0 CRITICAL). Plan verbatim:
+  1. Tests first in `WorkloadSection.test.tsx`: mock `useWorkspace` → `{ settings: { workloadInProgressLimit } }`. Limit 1: Alice (2) shows "Rebalance?", Bob (1, equal) does not, Carol (0) does not. Limit undefined: no indicator. Accessible text states the numbers; not `role="alert"`.
+  2. `WorkloadSection.tsx`: read `settings.workloadInProgressLimit` and pass `inProgressLimit` to each row.
+  3. `WorkloadRow.tsx`: when `inProgressLimit !== undefined && member.inProgress > inProgressLimit`, render a small neutral pill "Rebalance?" next to the label, rounded-full, with the numbers in its accessible text. No red/error tokens.
+  4. No other files change.
+  5. Verify workload + DashboardView tests, typecheck, lint, `make check`, `test:feature-modules`, build.
+  Warnings applied: `bg-neutral-100 text-neutral-600` (validated brief pair, 5.06:1); visible "Rebalance?" plus an `sr-only` span with "{n} in progress, above the limit of {limit}" (no aria-label on a span); hoisted mutable `limit` mock reset per test; rerender test for a limit that arrives after the first render. Accepted risk: on a workspace switch the previous workspace's limit can briefly apply until its settings fetch lands (WorkspaceContext never clears settings; out of C4 scope; the indicator is neutral). Nit noted, not a chunk: `DEFAULT_IN_PROGRESS_LIMIT` (C3b) is exported but unused; report at closing.

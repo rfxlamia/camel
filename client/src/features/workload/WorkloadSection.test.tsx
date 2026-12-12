@@ -2,8 +2,16 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceWorkload } from "./workloadTypes";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	get: vi.fn(),
+	limit: undefined as number | undefined,
+}));
 vi.mock("./workloadApi", () => ({ workloadApi: { get: mocks.get } }));
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({
+		settings: { workloadInProgressLimit: mocks.limit },
+	}),
+}));
 
 import { WorkloadSection } from "./WorkloadSection";
 
@@ -35,7 +43,10 @@ function rows() {
 }
 
 describe("WorkloadSection", () => {
-	beforeEach(() => mocks.get.mockReset());
+	beforeEach(() => {
+		mocks.get.mockReset();
+		mocks.limit = undefined;
+	});
 	afterEach(cleanup);
 
 	it("renders one row per member in server order with project segments", async () => {
@@ -115,5 +126,33 @@ describe("WorkloadSection", () => {
 		resolveFirst(WORKLOAD);
 		await Promise.resolve();
 		expect(screen.queryByText("Bob")).toBeNull();
+	});
+
+	it("suggests rebalancing only above the in-progress limit", async () => {
+		mocks.limit = 1;
+		mocks.get.mockResolvedValue(WORKLOAD);
+		render(<WorkloadSection workspaceId={5} />);
+		await screen.findByText("4 open · 2 in progress");
+
+		const [alice, bob, carol] = rows();
+		const pill = within(alice).getByText("Rebalance?");
+		expect(pill.textContent).toBe(
+			"Rebalance? 2 in progress, above the limit of 1",
+		);
+		expect(pill.closest("[role=alert]")).toBeNull();
+		expect(pill.className).not.toContain("error");
+		expect(within(bob).queryByText("Rebalance?")).toBeNull();
+		expect(within(carol).queryByText("Rebalance?")).toBeNull();
+	});
+
+	it("shows no indicator until the limit loads, then applies it", async () => {
+		mocks.get.mockResolvedValue(WORKLOAD);
+		const { rerender } = render(<WorkloadSection workspaceId={5} />);
+		await screen.findByText("4 open · 2 in progress");
+		expect(screen.queryByText("Rebalance?")).toBeNull();
+
+		mocks.limit = 1;
+		rerender(<WorkloadSection workspaceId={5} />);
+		expect(screen.getAllByText("Rebalance?")).toHaveLength(1);
 	});
 });
