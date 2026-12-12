@@ -2,40 +2,19 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { apiMock } from "../../shared/apiMock.test-support";
 import type { User } from "../../types";
+import {
+	MockEventSource,
+	setupBoardContextApi,
+	testUser,
+} from "./boardContextHarness.test-support";
 
-const mockGetBoard = vi.fn();
-const mockGetWorkspaces = vi.fn();
-const mockGetMetrics = vi.fn();
-const mockGetActivity = vi.fn();
-const mockGetSettings = vi.fn();
-const mockHeartbeat = vi.fn();
-const mockGetPresence = vi.fn();
+vi.mock("../../api", async () =>
+	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
+);
 
-vi.mock("../../api", () => ({
-	api: {
-		getBoard: (...a: unknown[]) => mockGetBoard(...a),
-		getWorkspaces: (...a: unknown[]) => mockGetWorkspaces(...a),
-		getMetrics: (...a: unknown[]) => mockGetMetrics(...a),
-		getActivity: (...a: unknown[]) => mockGetActivity(...a),
-		getSettings: (...a: unknown[]) => mockGetSettings(...a),
-		heartbeat: (...a: unknown[]) => mockHeartbeat(...a),
-		getPresence: (...a: unknown[]) => mockGetPresence(...a),
-		ticketIntake: {
-			getConfig: vi.fn().mockResolvedValue({ enabled: false }),
-		},
-		focus: {
-			getConfig: vi.fn().mockResolvedValue({ enabled: false }),
-		},
-	},
-	ApiError: class ApiError extends Error {
-		status: number;
-		constructor(message: string, status = 0) {
-			super(message);
-			this.status = status;
-		}
-	},
-}));
+const { getBoard: mockGetBoard } = apiMock;
 
 vi.mock("../../shared/workspaceSelection", async (importOriginal) => {
 	const actual =
@@ -71,26 +50,7 @@ vi.mock("../../shared/workspaceSelection", async (importOriginal) => {
 	};
 });
 
-class MockEventSource {
-	static instances: MockEventSource[] = [];
-	url: string;
-	onopen: (() => void) | null = null;
-	onmessage: ((event: { data: string }) => void) | null = null;
-	close = vi.fn();
-	constructor(url: string) {
-		this.url = url;
-		MockEventSource.instances.push(this);
-	}
-}
 vi.stubGlobal("EventSource", MockEventSource);
-
-const testUser: User = {
-	id: 1,
-	username: "alice",
-	displayName: "Alice",
-	emailVerified: true,
-	needsUsername: false,
-};
 
 const testActor: User = {
 	id: 2,
@@ -99,27 +59,6 @@ const testActor: User = {
 	emailVerified: true,
 	needsUsername: false,
 };
-
-function setupApiMocks() {
-	mockGetWorkspaces.mockResolvedValue({
-		workspaces: [
-			{
-				id: 7,
-				name: "Workspace A",
-				role: "member",
-				isPersonal: false,
-				memberCount: 2,
-			},
-		],
-		invites: [],
-	});
-	mockGetBoard.mockResolvedValue({ columns: [] });
-	mockGetMetrics.mockResolvedValue(null);
-	mockGetActivity.mockResolvedValue({ events: [] });
-	mockGetSettings.mockResolvedValue({ settings: {} });
-	mockHeartbeat.mockResolvedValue({ ok: true });
-	mockGetPresence.mockResolvedValue({ users: [] });
-}
 
 function getEventSource(): MockEventSource {
 	const instance = MockEventSource.instances.at(-1);
@@ -165,7 +104,7 @@ describe("BoardContext attachment SSE", () => {
 	beforeEach(() => {
 		localStorage.clear();
 		MockEventSource.instances = [];
-		setupApiMocks();
+		setupBoardContextApi();
 	});
 
 	afterEach(() => {

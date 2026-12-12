@@ -1,41 +1,20 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { User } from "../../types";
+import { apiMock } from "../../shared/apiMock.test-support";
+import {
+	type HarnessWorkspace,
+	MockEventSource,
+	setupBoardContextApi,
+	testUser,
+	workspaceA,
+} from "./boardContextHarness.test-support";
 
-const mockGetBoard = vi.fn();
-const mockGetWorkspaces = vi.fn();
-const mockGetMetrics = vi.fn();
-const mockGetActivity = vi.fn();
-const mockGetSettings = vi.fn();
-const mockHeartbeat = vi.fn();
-const mockGetPresence = vi.fn();
-const mockFocusGetConfig = vi.fn();
+vi.mock("../../api", async () =>
+	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
+);
 
-vi.mock("../../api", () => ({
-	api: {
-		getBoard: (...a: unknown[]) => mockGetBoard(...a),
-		getWorkspaces: (...a: unknown[]) => mockGetWorkspaces(...a),
-		getMetrics: (...a: unknown[]) => mockGetMetrics(...a),
-		getActivity: (...a: unknown[]) => mockGetActivity(...a),
-		getSettings: (...a: unknown[]) => mockGetSettings(...a),
-		heartbeat: (...a: unknown[]) => mockHeartbeat(...a),
-		getPresence: (...a: unknown[]) => mockGetPresence(...a),
-		ticketIntake: {
-			getConfig: vi.fn().mockResolvedValue({ enabled: false }),
-		},
-		focus: {
-			getConfig: (...a: unknown[]) => mockFocusGetConfig(...a),
-		},
-	},
-	ApiError: class ApiError extends Error {
-		status: number;
-		constructor(message: string, status = 0) {
-			super(message);
-			this.status = status;
-		}
-	},
-}));
+const { getBoard: mockGetBoard, getWorkspaces: mockGetWorkspaces } = apiMock;
 
 vi.mock("../../shared/workspaceSelection", async (importOriginal) => {
 	const actual =
@@ -71,26 +50,7 @@ vi.mock("../../shared/workspaceSelection", async (importOriginal) => {
 	};
 });
 
-class MockEventSource {
-	static instances: MockEventSource[] = [];
-	url: string;
-	onopen: (() => void) | null = null;
-	onmessage: ((event: { data: string }) => void) | null = null;
-	close = vi.fn();
-	constructor(url: string) {
-		this.url = url;
-		MockEventSource.instances.push(this);
-	}
-}
 vi.stubGlobal("EventSource", MockEventSource);
-
-const testUser: User = {
-	id: 1,
-	username: "alice",
-	displayName: "Alice",
-	emailVerified: true,
-	needsUsername: false,
-};
 
 const testActor = {
 	id: 1,
@@ -101,20 +61,8 @@ const testActor = {
 };
 
 function setupApiMocks(
-	workspaces: Array<{
-		id: number;
-		name: string;
-		role: string;
-		isPersonal: boolean;
-		memberCount: number;
-	}> = [
-		{
-			id: 7,
-			name: "Workspace A",
-			role: "member",
-			isPersonal: false,
-			memberCount: 2,
-		},
+	workspaces: HarnessWorkspace[] = [
+		workspaceA,
 		{
 			id: 99,
 			name: "Personal",
@@ -124,14 +72,7 @@ function setupApiMocks(
 		},
 	],
 ) {
-	mockGetWorkspaces.mockResolvedValue({ workspaces, invites: [] });
-	mockGetBoard.mockResolvedValue({ columns: [] });
-	mockGetMetrics.mockResolvedValue(null);
-	mockGetActivity.mockResolvedValue({ events: [] });
-	mockGetSettings.mockResolvedValue({ settings: {} });
-	mockHeartbeat.mockResolvedValue({ ok: true });
-	mockGetPresence.mockResolvedValue({ users: [] });
-	mockFocusGetConfig.mockResolvedValue({ enabled: false });
+	setupBoardContextApi({ workspaces });
 }
 
 function getEventSource(): MockEventSource {

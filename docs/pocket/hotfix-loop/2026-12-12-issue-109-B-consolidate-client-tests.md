@@ -34,8 +34,10 @@ Baseline line counts: TrackerPage.test 2865, TrackerProjectPage.test 1473, Track
 | C3 | adopt helper in MyWorkDetailSheet.test, MyWorkPage.test, BoardPage.test | AC10 | — | DONE | 5751b4e3 |
 | C4 | tracker fixtures test-support (TrackerPage, TrackerProjectPage, TrackerRow, TrackerCreateModal) | AC12 | — | DONE | 4cbc605a |
 | C5 | MyWork fixtures/setup consolidation | AC13 | — | DONE | bec8b18c |
-| C6 | dedupe api.test + api.tracker.test serialization | AC11 | — | DONE | (this commit) |
-| C7 | focus/board-context overlap audit + duplicate removal | AC14 | — | TODO | — |
+| C6 | dedupe api.test + api.tracker.test serialization | AC11 | — | DONE | 33be3f18 |
+| C7 | focus/board-context overlap audit + duplicate removal | AC14 | — | SPLIT → C7a, C7b | — |
+| C7a | BoardContext.* harness consolidation (6 files) + duplicate `it` in focusFlag | — | AC14 | DONE | (this commit) |
+| C7b | focus session fixtures (5 focus files) + overlap report for all 11 files | AC14 | — | TODO | — |
 
 ## Log
 
@@ -150,12 +152,38 @@ C6 verification (working tree = commit content):
 - `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2312 passed (2312)` (2314 − 2 removed), `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
 - lines: api.test 1749 → 1724 (`it` 62 → 61); api.tracker.test 567 → 546 (`it` 25 → 24)
 
+### C7 audit (orientation) and split
+
+Test titles of all 11 files were listed side by side. Findings:
+- Duplicate harness, not duplicate behavior, is the main overlap. All 6 `features/board/BoardContext.*.test.tsx` files repeat the same `vi.mock("../../api")` forwarding block (7–8 fns + `ticketIntake`/`focus` namespaces + local `ApiError`), the same `MockEventSource` (two variants: basic, and basic + `onopen`/`onmessage`), an identical `testUser` (same hash in all 6), and a `setupApiMocks` whose only differences are the workspace list, `getActivity` resolving `[]` vs `{ events: [] }`, and the `focus.getConfig` default.
+- The 5 focus files repeat a `FocusSession` builder (`makeSession` ×3, `makeReadySession`, `makeBoardSession`/`makeTrackerSession`) that differ only in a few defaults.
+- Duplicate test: `BoardContext.focusFlag.test.tsx` "sets true when getConfig resolves enabled:true" is covered by "defaults to false while getConfig is pending" in the same file (it resolves `{ enabled: true }` and asserts `"true"`).
+- Not duplicates (different layer or different flag): FocusPage "Start fails 5xx" (UI) vs FocusSessionContext "exposes a retryable error when Start fails with 5xx" (context state); focusSeams "focus flags on the real provider" (`hasActiveFocusSession`/`focusSessionHydrated`) vs focusFlag (`focusModeEnabled`); focusSeams `membership.removed` fan-out vs guards membership auto-finish; attachments vs focusSeams fan-out (different events).
+The whole of C7 needs more than 5 plan bullets, so it is split into C7a and C7b (same AC14; C7b closes it with the written report).
+
+### C7a plan (pre-review)
+
+1. New `client/src/features/board/boardContextHarness.test-support.ts` (only `features/board` tests import it, so no cross-module import). Exports `MockEventSource` (the superset class: `static instances`, `url`, `onopen`/`onmessage` null, `close = vi.fn()`), `testUser` (the identical `User`), and `setupBoardContextApi({ workspaces = [workspace A id 7], activity = { events: [] } } = {})` which stubs through `apiMock`: `getWorkspaces({ workspaces, invites: [] })`, `getBoard({ columns: [] })`, `getMetrics(null)`, `getActivity(activity)`, `getSettings({ settings: {} })`, `heartbeat({ ok: true })`, `getPresence({ users: [] })`, `ticketIntake.getConfig({ enabled: false })`, `focus.getConfig({ enabled: false })`.
+2. Each of the 6 files: `vi.mock("../../api", ...)` → `apiModuleMock()` (real `ApiError`; saveCard's `(message, status, code)` calls match the real constructor); destructure only the api fns a test still references (`const mockFocusGetConfig = apiMock.focus.getConfig` where used); keep `vi.stubGlobal("EventSource", MockEventSource)` in each file with the imported class; import `testUser`; local `setupApiMocks` → `setupBoardContextApi` with that file's exact variant (focusGuard: workspaces 1+2, then `focus.getConfig` `{ enabled: true }`; viewMode: 7+9, activity `[]`; focusFlag: 7, activity `[]`; focusSeams keeps its `workspaces` parameter (default 7+99); attachments/saveCard: defaults). The `workspaceSelection` mocks stay local (they differ per file).
+3. Remove `BoardContext.focusFlag.test.tsx` "sets true when getConfig resolves enabled:true"; survivor "defaults to false while getConfig is pending" (logged).
+4. Semantics: the inline `ticketIntake.getConfig`/`focus.getConfig` defaults were set once at module load and never reset; now they are set in each `beforeEach` via the helper (files only use `vi.clearAllMocks`, which keeps implementations; focusFlag's explicit `mockFocusGetConfig.mockReset()` after setup stays).
+5. Verify: focused 6 files (`it` counts unchanged except focusFlag −1), typecheck, biome (explicit paths), full coverage + cov-compare NO_DROPS, each file below baseline (245/190/238/469/368/274), `make check` + `test:feature-modules` after commit.
+
+Review round 1 (sonnet): APPROVED_WITH_WARNINGS, no CRITICAL. Applied: no `any` in the harness, biome run on it explicitly; focusFlag keeps `mockFocusGetConfig.mockReset()` after the shared setup; confirmed `useBoardEventStream` assigns `onopen`/`onmessage`, so the superset `MockEventSource` is safe; `vi.stubGlobal` stays per file. Reviewer pointed C7b at two within-file candidates (FocusSessionContext version_conflict resume vs switchTo; guards deleted-finish 409/5xx).
+
+C7a verification (working tree = commit content):
+- typecheck clean (dropped `User` type imports the shared `testUser` made unused); biome clean
+- focused 6 BoardContext files → `Test Files 6 passed (6)`, `Tests 30 passed (30)`
+- `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2311 passed (2311)` (2312 − 1 removed), `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
+- lines: attachments 238 → 177, focusFlag 190 → 123 (`it` 3 → 2), focusGuard 368 → 318, focusSeams 469 → 410, saveCard 274 → 208, viewMode 245 → 192; other `it` counts unchanged (2/5/7/8/6)
+
 ## Removed tests
 
 | Chunk | Removed test (file, baseline line) | Surviving test asserting the same behavior | Why |
 |---|---|---|---|
 | C6 | `api.test.ts` ~L1459 "preserves fieldErrors for integer-array assigneeIds on ApiError" | `api.test.ts` "preserves Board structured field errors" | Same call (`createCard(7, { columnId: 1, title })` → POST `/cards`), same 400 + `fieldErrors` pass-through assertion. `shared/apiRequest.ts` copies `fieldErrors` generically, so the dropped "assigneeIds must be an array of integers" wording exercised no distinct line. |
 | C6 | `api.tracker.test.ts` ~L192 "updateTrackerItem PATCHes with version" and ~L210 "updateTrackerItem PATCHes project, phase, and date fields" | `api.tracker.test.ts` "updateTrackerItem PATCHes title, project, phase, dates and version" (merged) | Same endpoint + method; `trackerApi.ts` serializes the patch with an unconditional `JSON.stringify`. The merged test sends and `toEqual`s all six fields (title, projectId, phaseId, startDate, endDate, version). Net −1 test. |
+| C7a | `features/board/BoardContext.focusFlag.test.tsx` "sets true when getConfig resolves enabled:true" | same file, "defaults to false while getConfig is pending" | The survivor resolves `focus.getConfig` with `{ enabled: true }` and waits for `focus-enabled` = "true" — the same `setFocusModeEnabled(true)` path; the removed test only skipped the pending phase. |
 
 ## Amendments
 

@@ -2,44 +2,18 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { User } from "../../types";
+import { apiMock } from "../../shared/apiMock.test-support";
+import {
+	MockEventSource,
+	setupBoardContextApi,
+	testUser,
+} from "./boardContextHarness.test-support";
 
-const mockGetBoard = vi.fn();
-const mockGetWorkspaces = vi.fn();
-const mockGetMetrics = vi.fn();
-const mockGetActivity = vi.fn();
-const mockGetSettings = vi.fn();
-const mockHeartbeat = vi.fn();
-const mockGetPresence = vi.fn();
-const mockUpdateCard = vi.fn();
+vi.mock("../../api", async () =>
+	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
+);
 
-vi.mock("../../api", () => ({
-	api: {
-		getBoard: (...a: unknown[]) => mockGetBoard(...a),
-		getWorkspaces: (...a: unknown[]) => mockGetWorkspaces(...a),
-		getMetrics: (...a: unknown[]) => mockGetMetrics(...a),
-		getActivity: (...a: unknown[]) => mockGetActivity(...a),
-		getSettings: (...a: unknown[]) => mockGetSettings(...a),
-		heartbeat: (...a: unknown[]) => mockHeartbeat(...a),
-		getPresence: (...a: unknown[]) => mockGetPresence(...a),
-		updateCard: (...a: unknown[]) => mockUpdateCard(...a),
-		ticketIntake: {
-			getConfig: vi.fn().mockResolvedValue({ enabled: false }),
-		},
-		focus: {
-			getConfig: vi.fn().mockResolvedValue({ enabled: false }),
-		},
-	},
-	ApiError: class ApiError extends Error {
-		status: number;
-		code?: string;
-		constructor(message: string, status = 0, code?: string) {
-			super(message);
-			this.status = status;
-			this.code = code;
-		}
-	},
-}));
+const { getBoard: mockGetBoard, updateCard: mockUpdateCard } = apiMock;
 
 vi.mock("../../shared/workspaceSelection", async (importOriginal) => {
 	const actual =
@@ -75,47 +49,7 @@ vi.mock("../../shared/workspaceSelection", async (importOriginal) => {
 	};
 });
 
-class MockEventSource {
-	static instances: MockEventSource[] = [];
-	url: string;
-	onopen: (() => void) | null = null;
-	onmessage: ((event: { data: string }) => void) | null = null;
-	close = vi.fn();
-	constructor(url: string) {
-		this.url = url;
-		MockEventSource.instances.push(this);
-	}
-}
 vi.stubGlobal("EventSource", MockEventSource);
-
-const testUser: User = {
-	id: 1,
-	username: "alice",
-	displayName: "Alice",
-	emailVerified: true,
-	needsUsername: false,
-};
-
-function setupApiMocks() {
-	mockGetWorkspaces.mockResolvedValue({
-		workspaces: [
-			{
-				id: 7,
-				name: "Workspace A",
-				role: "member",
-				isPersonal: false,
-				memberCount: 2,
-			},
-		],
-		invites: [],
-	});
-	mockGetBoard.mockResolvedValue({ columns: [] });
-	mockGetMetrics.mockResolvedValue(null);
-	mockGetActivity.mockResolvedValue({ events: [] });
-	mockGetSettings.mockResolvedValue({ settings: {} });
-	mockHeartbeat.mockResolvedValue({ ok: true });
-	mockGetPresence.mockResolvedValue({ users: [] });
-}
 
 import { ApiError } from "../../api";
 import {
@@ -148,7 +82,7 @@ describe("BoardContext saveCard errors (#266)", () => {
 	beforeEach(() => {
 		localStorage.clear();
 		MockEventSource.instances = [];
-		setupApiMocks();
+		setupBoardContextApi();
 	});
 
 	afterEach(() => {
@@ -204,7 +138,7 @@ describe("BoardContext saveCard version (#271)", () => {
 	beforeEach(() => {
 		localStorage.clear();
 		MockEventSource.instances = [];
-		setupApiMocks();
+		setupBoardContextApi();
 		resetCardVersions();
 	});
 

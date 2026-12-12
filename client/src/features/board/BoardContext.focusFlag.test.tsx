@@ -1,41 +1,18 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { User } from "../../types";
+import { apiMock } from "../../shared/apiMock.test-support";
+import {
+	MockEventSource,
+	setupBoardContextApi,
+	testUser,
+} from "./boardContextHarness.test-support";
 
-const mockGetBoard = vi.fn();
-const mockGetWorkspaces = vi.fn();
-const mockGetMetrics = vi.fn();
-const mockGetActivity = vi.fn();
-const mockGetSettings = vi.fn();
-const mockHeartbeat = vi.fn();
-const mockGetPresence = vi.fn();
-const mockFocusGetConfig = vi.fn();
+vi.mock("../../api", async () =>
+	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
+);
 
-vi.mock("../../api", () => ({
-	api: {
-		getBoard: (...a: unknown[]) => mockGetBoard(...a),
-		getWorkspaces: (...a: unknown[]) => mockGetWorkspaces(...a),
-		getMetrics: (...a: unknown[]) => mockGetMetrics(...a),
-		getActivity: (...a: unknown[]) => mockGetActivity(...a),
-		getSettings: (...a: unknown[]) => mockGetSettings(...a),
-		heartbeat: (...a: unknown[]) => mockHeartbeat(...a),
-		getPresence: (...a: unknown[]) => mockGetPresence(...a),
-		ticketIntake: {
-			getConfig: vi.fn().mockResolvedValue({ enabled: false }),
-		},
-		focus: {
-			getConfig: (...a: unknown[]) => mockFocusGetConfig(...a),
-		},
-	},
-	ApiError: class ApiError extends Error {
-		status: number;
-		constructor(message: string, status = 0) {
-			super(message);
-			this.status = status;
-		}
-	},
-}));
+const mockFocusGetConfig = apiMock.focus.getConfig;
 
 vi.mock("../../shared/workspaceSelection", () => ({
 	chooseInitialWorkspace: ({
@@ -68,44 +45,10 @@ vi.mock("../../shared/workspaceSelection", () => ({
 	getRemovalRedirect: vi.fn(),
 }));
 
-class MockEventSource {
-	static instances: MockEventSource[] = [];
-	url: string;
-	close = vi.fn();
-	constructor(url: string) {
-		this.url = url;
-		MockEventSource.instances.push(this);
-	}
-}
 vi.stubGlobal("EventSource", MockEventSource);
 
-const testUser: User = {
-	id: 1,
-	username: "alice",
-	displayName: "Alice",
-	emailVerified: true,
-	needsUsername: false,
-};
-
 function setupApiMocks() {
-	mockGetWorkspaces.mockResolvedValue({
-		workspaces: [
-			{
-				id: 7,
-				name: "Workspace A",
-				role: "member",
-				isPersonal: false,
-				memberCount: 2,
-			},
-		],
-		invites: [],
-	});
-	mockGetBoard.mockResolvedValue({ columns: [] });
-	mockGetMetrics.mockResolvedValue(null);
-	mockGetActivity.mockResolvedValue([]);
-	mockGetSettings.mockResolvedValue({ settings: {} });
-	mockHeartbeat.mockResolvedValue({ ok: true });
-	mockGetPresence.mockResolvedValue({ users: [] });
+	setupBoardContextApi({ activity: [] });
 }
 
 import { PresenceProvider } from "../../shared/PresenceContext";
@@ -163,16 +106,6 @@ describe("BoardContext focusModeEnabled", () => {
 		await act(async () => {
 			resolve({ enabled: true });
 		});
-
-		await waitFor(() =>
-			expect(screen.getByTestId("focus-enabled").textContent).toBe("true"),
-		);
-	});
-
-	it("sets true when getConfig resolves enabled:true", async () => {
-		mockFocusGetConfig.mockResolvedValue({ enabled: true });
-
-		await renderBoard();
 
 		await waitFor(() =>
 			expect(screen.getByTestId("focus-enabled").textContent).toBe("true"),
