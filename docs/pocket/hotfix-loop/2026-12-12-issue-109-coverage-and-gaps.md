@@ -17,7 +17,7 @@
 | AC3 (amended A1) | Server presence router (`realtime/presence-router.ts`, formerly `routes/presence.ts`) and `modules/board/metrics.ts` each have a dedicated passing test file covering their main behaviors. | PASS | `realtime/presence-router.test.ts` 5 passed + `modules/board/metrics.test.ts` 11 passed; presence 88% lines (20–21 = card-editing lambdas), metrics 100%; make check 0, test:feature-modules 0 @ 71691d56 |
 | AC4 | Server `modules/board/card-attachment-persistence.ts` has a dedicated passing test file covering its main behaviors. | PASS | `card-attachment-persistence.test.ts` → 6 passed; focused coverage 100% lines (38/38) @ 85036a2a |
 | AC5 | Server `lib/helpers.ts` has a dedicated passing test covering `serializeWorkspaceList`, `getHumanColumns`, `recordActivity`, `createScopedBoardService`. | PASS | `lib/helpers.test.ts` 14 passed (hermetic, `env -u DATABASE_URL`); helpers.ts 85% lines (124–126 = getBoard happy path, covered in workspaceAccess.test.ts) @ c5507759 |
-| AC6 | Client `features/agent/useAgentChat.ts` has a dedicated passing test file covering its main behaviors. | FAILING | — |
+| AC6 | Client `features/agent/useAgentChat.ts` has a dedicated passing test file covering its main behaviors. | PASS | `useAgentChat.test.tsx` 14 passed; focused coverage 98.05% lines (151/154) @ 30c30671 |
 | AC7 | Client `features/my-work/useMyWorkData.ts` has a dedicated passing test file covering its main behaviors. | FAILING | — |
 | AC8 (amended A1) | Client `HistoryPage.tsx` (moved to `features/agent/`) has a dedicated passing test file covering its main behaviors. | FAILING | — |
 | AC9 (amended A1) | Client `LandingPage.tsx` (moved to `layout/`) has a dedicated passing test file covering its main behaviors. | FAILING | — |
@@ -32,8 +32,8 @@ N/A by user decision (2026-12-12): SettingsPage (81-line shell), DashboardPage (
 | C2 | tests: server presence route + board metrics router | AC3 | — | DONE | c648fed1 |
 | C3 | tests: card-attachment-persistence | AC4 | — | DONE | 85036a2a |
 | C4 | tests: lib/helpers | AC5 | — | DONE | c5507759 |
-| C5 | tests: useAgentChat | AC6 | — | IN_PROGRESS | — |
-| C6 | tests: useMyWorkData | AC7 | — | TODO | — |
+| C5 | tests: useAgentChat | AC6 | — | DONE | 30c30671 |
+| C6 | tests: useMyWorkData | AC7 | — | IN_PROGRESS | — |
 | C7 | move HistoryPage to `features/agent/` + tests | AC8 | — | TODO | — |
 | C8 | move LandingPage to `layout/` + tests | AC9 | — | TODO | — |
 | C2b | move presence router to `realtime/presence-router.ts` + colocate its test | AC3 | — | DONE | 71691d56 |
@@ -56,6 +56,9 @@ N/A by user decision (2026-12-12): SettingsPage (81-line shell), DashboardPage (
 - 2026-12-12 C4 plan reviewed (APPROVED round 1, WARNINGs applied): `lib/helpers.test.ts` unit; mock only `./workspace-access-deps.js` (vi.hoisted fns), real workspace-access-service; hermetic check with `env -u DATABASE_URL`. Cases: recordActivity minimal/full/cardId 0/rejection propagates; getHumanColumns exact chain; serializeWorkspaceList memberCount 0 kept, undefined absent (toStrictEqual), mixed, empty, extra fields stripped on workspaces+invites; scoped service non-member never calls getCardById, other-workspace card 404, null card 404, happy path args, getBoard non-member 404 w/o fetch; wiring createRemoveMemberDep default {} + opts, createDefaultWorkspaceAccessDeps, module-load call.
 - 2026-12-12 C4 DONE c5507759. Verify: focused 14 passed; server suite 175 passed/99 skipped (1756); make check 0; test:feature-modules 0.
 - 2026-12-12 C5 plan reviewed (APPROVED round 1, WARNINGs applied): `features/agent/useAgentChat.test.tsx` renderHook w/ props; mock api send/get (default resolved values in beforeEach), real agentQueue/agentFollowUp. Cases: getStreamingFollowUpText filter; no-board createBoard + queued 2nd message (deferred createBoard, boardRef set before resolve) routed to send; pending board send + explanation + boardUpdated; pendingRegenerate → confirm (conversations >2) / cancel; send error toast; done-board follow-up order [streamed, user]; computed (auto-expand, isStreaming, logEvents/tokenCount, sendDisabled on pending board); board→null reset; plus cheap streamed-branch dedup and guard cases.
+- 2026-12-12 C5 DONE 30c30671. Verify: focused 14 passed, 98.05% lines; client typecheck 0; client suite 226 passed (2273 tests); make check 0; test:feature-modules 0.
+- 2026-12-12 C6 plan reviewed (APPROVED round 1, WARNINGs applied): `features/my-work/useMyWorkData.test.tsx` renderHook; mock `./myWorkDataLoader` loadMyWorkRequest only (importOriginal) + `../../api` stub; deferreds resolved inside act. Cases: classifyLoadError; active mount (workspace options sorted); q-only change no refetch, exact search ids; handlePageChange w/ 60 candidates, no-op in all; active→all stale; out-of-order seq guard (loading stays true); error on mount + error after success hides activeItems; visibilitychange hidden→visible fresh + detailRefreshToken, visible-only no call (document.hidden defined/restored); all-scope page change reloads, same page does not.
+- 2026-12-12 C6 note: first run failed (visibility test) because hooks from earlier tests stayed mounted (no RTL auto-cleanup) and their listeners consumed the queued loader mock; fixed with `cleanup()` in afterEach. No plan change.
 
 ## Amendments
 
