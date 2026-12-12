@@ -8,5 +8,22 @@ export default defineConfig({
 		env: {
 			NODE_ENV: "test",
 		},
+		// Opt-in via `npm run test:coverage`; informational only, no thresholds
+		// until a baseline exists (#109). Env-gated integration suites skip in
+		// this run, so modules covered only by them read low.
+		coverage: {
+			provider: "v8",
+			include: ["src/**/*.ts"],
+			exclude: [
+				"src/**/*.test.ts",
+				"src/**/*.test-support.ts",
+				"src/**/*.d.ts",
+				"src/**/*.generated.ts",
+				"src/**/generated/**",
+			],
+			reporter: ["text-summary", "json-summary", "lcov"],
+			reportsDirectory: "./coverage",
+			reportOnFailure: true,
+		},
 	},
 });

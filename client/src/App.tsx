@@ -6,11 +6,11 @@ import { FocusSessionProvider } from "./features/focus";
 import { MyWorkCountProvider } from "./features/my-work";
 import { StarredProvider } from "./features/starred";
 import AppLayout from "./layout/AppLayout";
+import LandingPage from "./layout/LandingPage";
 import ActivityPage from "./pages/ActivityPage";
 import AuthPage from "./pages/AuthPage";
 import BoardPage from "./pages/BoardPage";
 import EmailGatePage from "./pages/EmailGatePage";
-import LandingPage from "./pages/LandingPage";
 import PickUsernamePage from "./pages/PickUsernamePage";
 import SettingsPage from "./pages/SettingsPage";
 import LoadingCamel from "./shared/LoadingCamel";
@@ -133,7 +133,7 @@ const router = createBrowserRouter([
 			{
 				path: "history",
 				lazy: async () => ({
-					Component: (await import("./pages/HistoryPage")).default,
+					Component: (await import("./features/agent")).HistoryPage,
 				}),
 			},
 			{ path: "activity", Component: ActivityPage },

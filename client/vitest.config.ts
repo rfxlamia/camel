@@ -15,5 +15,22 @@ export default defineConfig({
 		// jsdom integration tests inflate up to ~8x under parallel CPU load; the
 		// heaviest reaches 10.9s against the 5s default with no hang to catch.
 		testTimeout: 20000,
+		// Opt-in via `npm run test:coverage`; informational only, no thresholds
+		// until a baseline exists (#109). `include` lists untested files at 0%.
+		coverage: {
+			provider: "v8",
+			include: ["src/**/*.{ts,tsx}"],
+			exclude: [
+				"src/**/*.test.{ts,tsx}",
+				"src/**/*.test-support.{ts,tsx}",
+				"src/**/*.d.ts",
+				"src/**/*.generated.{ts,tsx}",
+				"src/**/generated/**",
+				"src/shared/testSetup.ts",
+			],
+			reporter: ["text-summary", "json-summary", "lcov"],
+			reportsDirectory: "./coverage",
+			reportOnFailure: true,
+		},
 	},
 });

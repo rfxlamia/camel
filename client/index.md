@@ -37,7 +37,7 @@ Route-level page components.
 - **[BoardPage.tsx](./src/pages/BoardPage.tsx)** - Kanban board with @dnd-kit drag-and-drop
 - **[DashboardPage.tsx](./src/pages/DashboardPage.tsx)** - Lazy-loaded Recharts KPI cards + 8-week trends
 - **[AgentPage.tsx](./src/pages/AgentPage.tsx)** - LLM agent interaction page with streaming
-- **[HistoryPage.tsx](./src/pages/HistoryPage.tsx)** - Agent board execution history
+- **[HistoryPage.tsx](./src/features/agent/HistoryPage.tsx)** - Agent board execution history
 - **[ActivityPage.tsx](./src/pages/ActivityPage.tsx)** - Activity feed showing card events
 - **[SettingsPage.tsx](./src/pages/SettingsPage.tsx)** - Board and workspace settings
 
