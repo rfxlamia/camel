@@ -6,6 +6,7 @@ import { domainBus, EVENTS } from "../../events.js";
 import { logger } from "../../lib/logger.js";
 import { publishEvent } from "../../realtime.js";
 import type { Connection } from "./issue-connections.js";
+import { createIssueCard, lockIssue } from "./issue-opened.js";
 import type { GithubIssue } from "./issue-payload.js";
 import type { GithubWebhookContext } from "./webhook-route.js";
 
@@ -37,8 +38,19 @@ export async function moveIssueCard(
 	context: GithubWebhookContext,
 ): Promise<void> {
 	const { connectionId, workspaceId, actor } = connection;
-	const card = await linkedCard(trx, connectionId, issue.number);
-	// Already on the right side: leave hand-placed cards and repeats alone.
+	await lockIssue(trx, connectionId, issue.number);
+	let card = await linkedCard(trx, connectionId, issue.number);
+	// GitHub may deliver the close before the open: create the card first, but
+	// only for issues opened after the repo was connected.
+	if (
+		!card &&
+		issue.createdAt != null &&
+		issue.createdAt >= connection.connectedAt
+	) {
+		await createIssueCard(trx, connection, issue, context);
+		card = await linkedCard(trx, connectionId, issue.number);
+	}
+	// A deleted card stays deleted. Already on the right side: leave hand-placed cards and repeats alone.
 	if (!card || card.is_done === (slot === "done")) return;
 	const status = await trx
 		.selectFrom("tracker_vocabularies")

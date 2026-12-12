@@ -12,6 +12,21 @@ import type { Connection } from "./issue-connections.js";
 import { buildIssueCardText, type GithubIssue } from "./issue-payload.js";
 import type { GithubWebhookContext } from "./webhook-route.js";
 
+/**
+ * Serialises deliveries for one issue of one connection: GitHub sends them
+ * concurrently and unordered, so a `closed` must not miss an `opened` that is
+ * still in flight (#269). Released when the transaction or savepoint ends.
+ */
+export async function lockIssue(
+	trx: Transaction<DB>,
+	connectionId: number,
+	issueNumber: number,
+): Promise<void> {
+	await sql`select pg_advisory_xact_lock(${connectionId}::int, ${issueNumber}::int)`.execute(
+		trx,
+	);
+}
+
 export async function createIssueCard(
 	trx: Transaction<DB>,
 	connection: Connection,
@@ -19,6 +34,7 @@ export async function createIssueCard(
 	context: GithubWebhookContext,
 ): Promise<void> {
 	const { connectionId, workspaceId, actor } = connection;
+	await lockIssue(trx, connectionId, issue.number);
 	const linked = await trx
 		.selectFrom("github_issue_cards")
 		.select("card_id")

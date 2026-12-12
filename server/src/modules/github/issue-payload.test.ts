@@ -25,9 +25,25 @@ describe("parseIssuesPayload", () => {
 	it("reads the fields a card needs", () => {
 		expect(parseIssuesPayload(payload({}))).toEqual({
 			action: "opened",
-			issue: { number: 7, title: "Fix login", body: "Steps", htmlUrl: URL },
+			issue: {
+				number: 7,
+				title: "Fix login",
+				body: "Steps",
+				htmlUrl: URL,
+				createdAt: null,
+			},
 			repositoryId: 123456,
 		});
+	});
+
+	it("reads when the issue was created, and ignores a bad date", () => {
+		expect(
+			parseIssuesPayload(payload({ created_at: "2026-12-12T05:58:00Z" }))?.issue
+				.createdAt,
+		).toEqual(new Date("2026-12-12T05:58:00Z"));
+		expect(
+			parseIssuesPayload(payload({ created_at: "soon" }))?.issue.createdAt,
+		).toBeNull();
 	});
 
 	it("accepts a null body", () => {
@@ -50,7 +66,13 @@ describe("parseIssuesPayload", () => {
 });
 
 describe("buildIssueCardText", () => {
-	const issue = { number: 7, title: "Fix login", body: "Steps", htmlUrl: URL };
+	const issue = {
+		number: 7,
+		title: "Fix login",
+		body: "Steps",
+		htmlUrl: URL,
+		createdAt: null,
+	};
 
 	it("puts the body first and the issue link last", () => {
 		expect(buildIssueCardText(issue)).toEqual({

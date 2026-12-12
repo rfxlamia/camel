@@ -8,6 +8,7 @@ const issuesPayloadSchema = z.object({
 	action: z.string(),
 	issue: z.object({
 		number: z.number().int().positive().max(MAX_ISSUE_NUMBER),
+		created_at: z.string().optional(),
 		title: z.string(),
 		body: z.string().nullable().optional(),
 		html_url: z.string().url(),
@@ -20,6 +21,8 @@ export type GithubIssue = {
 	title: string;
 	body: string | null;
 	htmlUrl: string;
+	/** When GitHub created the issue; null when missing or unreadable. */
+	createdAt: Date | null;
 };
 
 export type IssuesPayload = {
@@ -33,6 +36,7 @@ export function parseIssuesPayload(payload: unknown): IssuesPayload | null {
 	const parsed = issuesPayloadSchema.safeParse(payload);
 	if (!parsed.success) return null;
 	const { action, issue, repository } = parsed.data;
+	const createdAt = issue.created_at ? new Date(issue.created_at) : null;
 	return {
 		action,
 		issue: {
@@ -40,6 +44,8 @@ export function parseIssuesPayload(payload: unknown): IssuesPayload | null {
 			title: issue.title,
 			body: issue.body ?? null,
 			htmlUrl: issue.html_url,
+			createdAt:
+				createdAt && !Number.isNaN(createdAt.getTime()) ? createdAt : null,
 		},
 		repositoryId: repository.id,
 	};

@@ -32,6 +32,9 @@ vi.mock("../../realtime.js", () => ({
 import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
 import { publishEvent } from "../../realtime.js";
+import { connectionsForRepo } from "./issue-connections.js";
+import { createIssueCard } from "./issue-opened.js";
+import { parseIssuesPayload } from "./issue-payload.js";
 import {
 	cleanupIssueFixture,
 	connectRepo,
@@ -147,12 +150,69 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(await moveEvents()).toHaveLength(0);
 		});
 
-		it("does nothing for an issue that has no card", async () => {
-			const res = await deliver(issueBody(fx, 99, "closed"));
+		it("ignores a close for an issue opened before the repo was connected", async () => {
+			const res = await deliver(
+				issueBody(fx, 99, "closed", "2020-01-01T00:00:00Z"),
+			);
 
 			expect(res.status).toBe(200);
-			expect((await cards())[0]!.column_id).toBe(fx.todoColumnId);
+			expect(await cards()).toHaveLength(1);
 			expect(await moveEvents()).toHaveLength(0);
+		});
+
+		it("creates the card in Done when the close arrives before its opened delivery", async () => {
+			const res = await deliver(issueBody(fx, 99, "closed"));
+			await openIssue(99);
+
+			expect(res.status).toBe(200);
+			const all = await cards();
+			expect(all).toHaveLength(2);
+			expect(all[1]!.column_id).toBe(fx.doneColumnId);
+		});
+
+		it("leaves a deleted card deleted when its issue closes", async () => {
+			await pool.query(
+				"UPDATE cards SET deleted_at = now() WHERE workspace_id = $1",
+				[WORKSPACE_ID],
+			);
+
+			const res = await deliver(issueBody(fx, 7, "closed"));
+
+			expect(res.status).toBe(200);
+			expect(await cards()).toHaveLength(1);
+			expect(await moveEvents()).toHaveLength(0);
+		});
+
+		it("waits for an opened delivery still in flight before moving its card", async () => {
+			let entered!: () => void;
+			let release!: () => void;
+			const inside = new Promise<void>((r) => {
+				entered = r;
+			});
+			const gate = new Promise<void>((r) => {
+				release = r;
+			});
+			const opening = db.transaction().execute(async (trx) => {
+				const [connection] = await connectionsForRepo(trx, fx.repoId);
+				const issue = parseIssuesPayload(JSON.parse(issueBody(fx, 50)))!;
+				await createIssueCard(trx, connection!, issue.issue, {
+					deliveryId: "in-flight",
+					event: "issues",
+					afterCommit: () => {},
+				});
+				entered();
+				await gate;
+			});
+			await inside;
+			const closing = deliver(issueBody(fx, 50, "closed")).then((r) => r);
+			await new Promise((r) => setTimeout(r, 300));
+			release();
+			await opening;
+
+			expect((await closing).status).toBe(200);
+			const all = await cards();
+			expect(all).toHaveLength(2);
+			expect(all[1]!.column_id).toBe(fx.doneColumnId);
 		});
 
 		it("reopens into the first open column even when it is at its WIP limit", async () => {

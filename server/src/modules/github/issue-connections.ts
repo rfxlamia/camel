@@ -6,6 +6,7 @@ export type Connection = {
 	connectionId: number;
 	workspaceId: number;
 	workspaceName: string;
+	connectedAt: Date;
 	actor: AuthUser;
 };
 
@@ -26,6 +27,7 @@ export async function connectionsForRepo(
 		.select([
 			"c.id as connection_id",
 			"c.workspace_id",
+			"c.created_at as connected_at",
 			"w.name as workspace_name",
 			"u.id as user_id",
 			"u.username",
@@ -42,6 +44,7 @@ export async function connectionsForRepo(
 		connectionId: row.connection_id,
 		workspaceId: row.workspace_id,
 		workspaceName: row.workspace_name,
+		connectedAt: row.connected_at,
 		actor: toUser({
 			id: row.user_id,
 			username: row.username,

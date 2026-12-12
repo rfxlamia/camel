@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
 	cleanupExpiredSessions: vi.fn(async () => undefined),
+	pruneWebhookDeliveries: vi.fn(async () => 0),
 	initNotificationService: vi.fn(),
 	startDueDateScheduler: vi.fn(),
 	startWorkItemLatencyReporter: vi.fn(),
@@ -15,6 +16,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../auth.js", () => ({
 	cleanupExpiredSessions: mocks.cleanupExpiredSessions,
+}));
+vi.mock("../modules/github/index.js", () => ({
+	pruneWebhookDeliveries: mocks.pruneWebhookDeliveries,
 }));
 vi.mock("../modules/notifications/index.js", () => ({
 	initNotificationService: mocks.initNotificationService,
@@ -40,6 +44,7 @@ describe("BACKGROUND_JOBS switch", () => {
 		vi.useFakeTimers();
 		mocks.order.length = 0;
 		mocks.cleanupExpiredSessions.mockClear();
+		mocks.pruneWebhookDeliveries.mockClear();
 		mocks.initNotificationService.mockReset();
 		mocks.startDueDateScheduler.mockReset();
 		mocks.startWorkItemLatencyReporter.mockReset();
@@ -65,6 +70,10 @@ describe("BACKGROUND_JOBS switch", () => {
 		mocks.cleanupExpiredSessions.mockImplementation(async () => {
 			mocks.order.push("cleanup");
 		});
+		mocks.pruneWebhookDeliveries.mockImplementation(async () => {
+			mocks.order.push("prune");
+			return 0;
+		});
 	});
 
 	afterEach(() => {
@@ -84,6 +93,7 @@ describe("BACKGROUND_JOBS switch", () => {
 		expect(mocks.startWorkItemLatencyReporter).not.toHaveBeenCalled();
 		expect(mocks.initNotificationService).not.toHaveBeenCalled();
 		expect(mocks.cleanupExpiredSessions).not.toHaveBeenCalled();
+		expect(mocks.pruneWebhookDeliveries).not.toHaveBeenCalled();
 		expect(mocks.duplicate).not.toHaveBeenCalled();
 		expect(mocks.pSubscribe).not.toHaveBeenCalled();
 	});
@@ -103,9 +113,12 @@ describe("BACKGROUND_JOBS switch", () => {
 			"scheduler",
 			"latency",
 			"cleanup",
+			"prune",
 		]);
-		// scheduler + latency reporter + 24h session cleanup
+		// scheduler + latency reporter + 24h cleanup (sessions, webhook ids)
 		expect(vi.getTimerCount()).toBe(3);
+		await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+		expect(mocks.pruneWebhookDeliveries).toHaveBeenCalledTimes(2);
 	});
 });
 

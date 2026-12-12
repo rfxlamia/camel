@@ -93,11 +93,13 @@ export function issueBody(
 	fixture: IssueFixture,
 	number: number,
 	action = "opened",
+	createdAt: string = new Date().toISOString(),
 ) {
 	return JSON.stringify({
 		action,
 		issue: {
 			number,
+			created_at: createdAt,
 			title: "Fix login",
 			body: "Steps to reproduce",
 			html_url: `https://github.com/acme/app/issues/${number}`,

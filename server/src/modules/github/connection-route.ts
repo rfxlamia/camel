@@ -122,7 +122,9 @@ export function createGithubConnectionRouter(deps: GithubConnectionDeps = {}) {
 				.returning("id")
 				.executeTakeFirstOrThrow();
 			// Issue numbers are per repo: links of another repo mean nothing here.
-			if (previous && previous.repo_id !== String(repo.repoId)) {
+			// No previous row: a racing PUT may have connected another repo and
+			// linked issues meanwhile, so clear them too (a fresh row has none).
+			if (!previous || previous.repo_id !== String(repo.repoId)) {
 				await trx
 					.deleteFrom("github_issue_cards")
 					.where("connection_id", "=", id)
