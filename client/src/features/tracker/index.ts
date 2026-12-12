@@ -52,7 +52,6 @@ export {
 export { TrackerRowMemberLabelFields } from "./TrackerRowMemberLabel";
 export { default as TrackerRowShell } from "./TrackerRowShell";
 export { default as TrackerSection } from "./TrackerSection";
-export { TrackerSegmented } from "./TrackerSegmented";
 export { TrackerTimeline } from "./TrackerTimeline";
 export { TrackerTimelinePanel } from "./TrackerTimelinePanel";
 export {

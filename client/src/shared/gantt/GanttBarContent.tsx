@@ -1,18 +1,30 @@
 import { Check } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { formatDueRange } from "../../shared/boardViewUtils";
-import { UserAvatar } from "../../shared/UserAvatar";
-import type { TimelineRow } from "./trackerTimelineModel";
+import { formatDueRange } from "../boardViewUtils";
+import { UserAvatar } from "../UserAvatar";
+import "./ganttBar.css";
+
+export interface GanttBarContentProps {
+	start: string;
+	end: string;
+	/** 0–100, drawn as a light fill. */
+	percent: number;
+	completed: boolean;
+	assignee: { id: number; name: string } | null;
+}
 
 /**
  * What a timeline bar shows (Kanbo style): its progress as a light fill, then
  * the first assignee, the item's own dates, its percent and a check when done.
  * The accessible bar label retains the dates and progress at every width.
  */
-export function TrackerGanttBarContent({ row }: { row: TimelineRow }) {
-	const { item, dates, percent } = row;
-	const first = item.assignees[0];
-	const completed = item.status.category === "completed";
+export function GanttBarContent({
+	start,
+	end,
+	percent,
+	completed,
+	assignee,
+}: GanttBarContentProps) {
 	return (
 		<>
 			<span
@@ -22,19 +34,17 @@ export function TrackerGanttBarContent({ row }: { row: TimelineRow }) {
 			/>
 			<span className="@container/bar block h-full" aria-hidden>
 				<span className="relative flex h-full min-w-0 items-center gap-1 px-1 text-xs">
-					{first && (
+					{assignee && (
 						<span data-testid="gantt-bar-avatar" className="shrink-0">
 							<UserAvatar
-								userId={first.id}
-								name={first.displayName || first.username}
+								userId={assignee.id}
+								name={assignee.name}
 								size={18}
 								className="ring-1 ring-white/90"
 							/>
 						</span>
 					)}
-					<BarDateRange
-						label={dates && formatDueRange(dates.start, dates.end)}
-					/>
+					<BarDateRange label={formatDueRange(start, end)} />
 					<span
 						data-testid="gantt-bar-percent"
 						className={`shrink-0 font-semibold tabular-nums ${completed ? "@min-[3.5rem]/bar:sr-only" : ""}`}

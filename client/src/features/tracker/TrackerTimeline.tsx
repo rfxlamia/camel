@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { formatDueDate, formatDueRange } from "../../shared/boardViewUtils";
 import {
+	GanttBarContent,
 	GanttColumns,
 	GanttDragArea,
 	GanttFeatureItem,
@@ -17,7 +18,6 @@ import {
 	ganttMilestoneLaneClass,
 } from "../../shared/gantt";
 import { getTrackerPalette } from "../../shared/trackerPalette";
-import { TrackerGanttBarContent } from "./TrackerGanttBarContent";
 import { TrackerProgressChip } from "./TrackerProgressBar";
 import { TrackerRoadmapItem } from "./TrackerRoadmapItem";
 import "./trackerRoadmap.css";
@@ -61,6 +61,20 @@ function barLabel(row: TimelineRow): string {
 	return parts.join(", ");
 }
 
+/** What a bar shows; the first assignee's avatar, or none. */
+function barContent(row: TimelineRow) {
+	const first = row.item.assignees[0];
+	return {
+		start: row.dates!.start,
+		end: row.dates!.end,
+		percent: row.percent,
+		completed: row.item.status.category === "completed",
+		assignee: first
+			? { id: first.id, name: first.displayName || first.username }
+			: null,
+	};
+}
+
 type Palette = ReturnType<typeof getTrackerPalette>;
 
 /** One item's timeline row: its bar, or why it has none here. */
@@ -92,7 +106,7 @@ function ItemRow({
 				onOpen={onOpen}
 				className={`tracker-roadmap-bar ${palette.ink} ${palette.roadmap}`}
 			>
-				<TrackerGanttBarContent row={row} />
+				<GanttBarContent {...barContent(row)} />
 			</GanttFeatureItem>
 		</GanttFeatureRow>
 	);
