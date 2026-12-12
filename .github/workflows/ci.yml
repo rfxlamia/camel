@@ -102,7 +102,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run test --workspace=server -- --maxWorkers=4
+      - run: npm run test:coverage --workspace=server -- --maxWorkers=4
+      - name: Upload server coverage
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-coverage
+          path: server/coverage/
+          if-no-files-found: warn
+          retention-days: 14
 
   client-unit:
     name: Client Unit Tests (Node ${{ matrix.node }})
@@ -124,7 +133,19 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      - run: npm run test --workspace=client -- --maxWorkers=2
+      - if: matrix.node == 22
+        run: npm run test:coverage --workspace=client -- --maxWorkers=2
+      - if: matrix.node != 22
+        run: npm run test --workspace=client -- --maxWorkers=2
+      - name: Upload client coverage
+        if: ${{ !cancelled() && matrix.node == 22 }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-coverage
+          path: client/coverage/
+          if-no-files-found: warn
+          retention-days: 14
 
   db-integration:
     name: DB & Route Integration Tests
