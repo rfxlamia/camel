@@ -20,7 +20,7 @@
 | AC6 | Client `features/agent/useAgentChat.ts` has a dedicated passing test file covering its main behaviors. | PASS | `useAgentChat.test.tsx` 14 passed; focused coverage 98.05% lines (151/154) @ 30c30671 |
 | AC7 | Client `features/my-work/useMyWorkData.ts` has a dedicated passing test file covering its main behaviors. | PASS | `useMyWorkData.test.tsx` 16 passed; focused coverage 98.64% lines (73/74) @ e2dde627 |
 | AC8 (amended A1) | Client `HistoryPage.tsx` (moved to `features/agent/`) has a dedicated passing test file covering its main behaviors. | PASS | `features/agent/HistoryPage.test.tsx` 7 passed; focused coverage 97.26% lines (147 = Retry reload, 258 = no-match filter state) @ 86186d85 |
-| AC9 (amended A1) | Client `LandingPage.tsx` (moved to `layout/`) has a dedicated passing test file covering its main behaviors. | FAILING | — |
+| AC9 (amended A1) | Client `LandingPage.tsx` (moved to `layout/`) has a dedicated passing test file covering its main behaviors. | PASS | `layout/LandingPage.test.tsx` 10 passed; focused coverage 100% lines (45/45) @ ca5e28fe |
 
 N/A by user decision (2026-12-12): SettingsPage (81-line shell), DashboardPage (5-line wrapper), NotificationsContext (29 lines). Already tested since the issue comment: AgentChatPanel, useAgentBoard, myWorkDataLoader.
 
@@ -35,7 +35,7 @@ N/A by user decision (2026-12-12): SettingsPage (81-line shell), DashboardPage (
 | C5 | tests: useAgentChat | AC6 | — | DONE | 30c30671 |
 | C6 | tests: useMyWorkData | AC7 | — | DONE | e2dde627 |
 | C7 | move HistoryPage to `features/agent/` + tests | AC8 | — | DONE | 86186d85 |
-| C8 | move LandingPage to `layout/` + tests | AC9 | — | IN_PROGRESS | — |
+| C8 | move LandingPage to `layout/` + tests | AC9 | — | DONE | ca5e28fe |
 | C2b | move presence router to `realtime/presence-router.ts` + colocate its test | AC3 | — | DONE | 71691d56 |
 
 ## Log
@@ -64,6 +64,9 @@ N/A by user decision (2026-12-12): SettingsPage (81-line shell), DashboardPage (
 - 2026-12-12 C7 fix-up (amended into the C7 commit before push): biome sorts the barrel's HistoryPage export after `./agentTypes`; pinned index text in git-diff.test.mjs updated to that order (test:feature-modules had failed).
 - 2026-12-12 C7 DONE 86186d85. Verify: focused 7 passed, 97.26% lines; typecheck 0; build OK (HistoryPage lazy chunk kept, ~8.6 kB; main +0.07 kB); client suite 228 passed (2296); make check 0; test:feature-modules 0.
 - 2026-12-12 C8 plan reviewed (APPROVED round 1, WARNINGs applied): git mv pages/LandingPage.tsx → layout/LandingPage.tsx (pure rename; spec 2026-09-16 already lists LandingPage under layout kernel), App import + map.mjs waiver key; dated audit links in anti-slop/ left as historical. Test: heading by role/name, nav links by name + href, exact CTA names (3× Sign in → /login, 3 signup CTAs), reveal cases reduced-motion (IO never constructed) / no IO / IO stub observe+intersect+unobserve+disconnect; stubGlobal + unstubAllGlobals; cleanup in afterEach.
+- 2026-12-12 C8 DONE ca5e28fe. Verify: focused 10 passed, 100% lines; typecheck 0; build 0; client suite 229 passed (2306); make check 0; test:feature-modules 0. All chunks done; entering closing gate.
+- 2026-12-12 Closing gate re-verify on HEAD ca5e28fe: `npm run test` → server 175 passed/99 skipped (1756 tests), client 229 passed (2306), no coverage dirs created; lint OK; typecheck 0; build 0; make check 0; test:feature-modules 0; actionlint OK. `test:coverage` server Lines 62.43% (5448/8726), client Lines 88.96% (10606/11921); per-file lines: presence-router 88.23, board/metrics 100, card-attachment-persistence 100, lib/helpers 100, useAgentChat 98.05, useMyWorkData 100, HistoryPage 97.26, LandingPage 100. AC2 still needs a CI run after push.
+- 2026-12-12 Independent AC audit (opus, fresh context): AUDIT: PASS — AC1, AC3–AC9 MET; AC2 MET as written, live CI run pending push; no closing keywords in 9 commits; moves behavior-neutral; guard edits do not weaken guards. PR keyword: `Refs #109` (item B out of scope for this loop).
 
 ## Amendments
 
