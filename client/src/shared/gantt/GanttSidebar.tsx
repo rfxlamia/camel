@@ -1,5 +1,5 @@
 // Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { ganttMilestoneLaneClass, ganttPhaseClass } from "./GanttContext";
 
 /** Sticky left column holding one group per phase. */
@@ -54,6 +54,9 @@ export interface GanttSidebarGroupProps {
 	dotClassName: string;
 	/** Same pastel as this phase's bars, so the band matches the timeline. */
 	bandClassName: string;
+	/** Inline colours for a mark or band with no class, such as a custom colour. */
+	dotStyle?: CSSProperties;
+	bandStyle?: CSSProperties;
 	/** Extra content at the end of the header, such as a progress chip. */
 	aside?: ReactNode;
 	children: ReactNode;
@@ -66,6 +69,8 @@ export function GanttSidebarGroup({
 	count,
 	dotClassName,
 	bandClassName,
+	dotStyle,
+	bandStyle,
 	aside,
 	children,
 }: GanttSidebarGroupProps) {
@@ -75,11 +80,13 @@ export function GanttSidebarGroup({
 				data-testid="gantt-phase-header"
 				data-phase={name}
 				className={`flex min-w-0 items-center gap-2 px-3 ${bandClassName} ${ganttPhaseClass}`}
+				style={bandStyle}
 			>
 				<span
 					aria-hidden
 					data-testid="gantt-phase-dot"
 					className={`size-4 shrink-0 rounded-md shadow-[inset_0_1px_0_rgb(255_255_255/0.7)] ${dotClassName}`}
+					style={dotStyle}
 				/>
 				<span
 					id={labelId}

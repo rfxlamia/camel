@@ -112,7 +112,6 @@ describe("buildBoardTimeline", () => {
 			14,
 		);
 		expect(groups.map((g) => g.column.title)).toEqual(["To do", "Done"]);
-		expect(groups.map((g) => g.paletteIndex)).toEqual([0, 1]);
 	});
 
 	it("keeps dated cards as rows in card order", () => {

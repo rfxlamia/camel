@@ -17,15 +17,16 @@ import {
 	GanttToday,
 } from "../../shared/gantt";
 import type { DragMode } from "../../shared/gantt/ganttDates";
-import { getTrackerPalette } from "../../shared/trackerPalette";
 import { UserAvatar } from "../../shared/UserAvatar";
 import {
 	type BoardTimelineRow,
 	buildBoardTimeline,
 } from "./boardTimelineModel";
 import type { Card, Column } from "./boardTypes";
-
-type Palette = ReturnType<typeof getTrackerPalette>;
+import {
+	type ColumnTimelineTone,
+	columnTimelineTone,
+} from "./columnTimelineTone";
 
 function barLabel({ card, dates, percent, bar }: BoardTimelineRow): string {
 	const parts = [
@@ -76,11 +77,11 @@ function SidebarCard({ card, onOpen }: { card: Card; onOpen: () => void }) {
 /** A card's timeline row: its bar, or a note when it lies outside the window. */
 function CardRow({
 	row,
-	palette,
+	tone,
 	onOpen,
 }: {
 	row: BoardTimelineRow;
-	palette: Palette;
+	tone: ColumnTimelineTone;
 	onOpen: () => void;
 }) {
 	if (!row.bar) {
@@ -100,7 +101,8 @@ function CardRow({
 				end={row.dates.end}
 				label={barLabel(row)}
 				onOpen={onOpen}
-				className={`tracker-roadmap-bar ${palette.ink} ${palette.roadmap}`}
+				className={`tracker-roadmap-bar ${tone.barClassName}`}
+				style={tone.barStyle}
 			>
 				<GanttBarContent
 					start={row.dates.start}
@@ -140,7 +142,7 @@ export default function BoardTimelineView({
 	const groups = buildBoardTimeline(columns, windowStart, days).map((g) => ({
 		...g,
 		labelId: `${idBase}-column-${g.column.id}`,
-		palette: getTrackerPalette(g.paletteIndex),
+		tone: columnTimelineTone(g.column),
 	}));
 
 	const cardByKey = new Map(
@@ -154,13 +156,14 @@ export default function BoardTimelineView({
 				<GanttFeatureListGroup
 					key={g.column.id}
 					labelId={g.labelId}
-					bandClassName={g.palette.surface}
+					bandClassName={g.tone.bandClassName}
+					bandStyle={g.tone.bandStyle}
 				>
 					{g.rows.map((row) => (
 						<CardRow
 							key={row.card.id}
 							row={row}
-							palette={g.palette}
+							tone={g.tone}
 							onOpen={() => onOpenCard(row.card)}
 						/>
 					))}
@@ -182,8 +185,10 @@ export default function BoardTimelineView({
 						labelId={g.labelId}
 						name={g.column.title}
 						count={g.rows.length}
-						dotClassName={g.palette.dot}
-						bandClassName={g.palette.surface}
+						dotClassName={g.tone.dotClassName}
+						bandClassName={g.tone.bandClassName}
+						dotStyle={g.tone.dotStyle}
+						bandStyle={g.tone.bandStyle}
 					>
 						{g.rows.map((row) => (
 							<SidebarCard

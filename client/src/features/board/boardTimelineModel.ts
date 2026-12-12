@@ -56,8 +56,6 @@ export interface BoardTimelineRow {
 
 export interface BoardTimelineGroup {
 	column: Column;
-	/** Position of the column on the board; picks its category pastel. */
-	paletteIndex: number;
 	/** Dated cards, in the column's card order. */
 	rows: BoardTimelineRow[];
 }
@@ -82,9 +80,8 @@ export function buildBoardTimeline(
 	windowStart: string,
 	days: number,
 ): BoardTimelineGroup[] {
-	return sortedColumns(columns).map((column, paletteIndex) => ({
+	return sortedColumns(columns).map((column) => ({
 		column,
-		paletteIndex,
 		rows: column.cards.flatMap((card) => {
 			const dates = cardDates(card);
 			if (!dates) return [];

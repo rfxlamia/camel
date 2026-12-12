@@ -201,3 +201,69 @@ describe("BoardTimelineView", () => {
 		);
 	});
 });
+
+describe("BoardTimelineView colours", () => {
+	function renderColumns(cols: Column[]) {
+		render(
+			<BoardTimelineView
+				columns={cols}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+				onOpenCard={() => {}}
+			/>,
+		);
+	}
+
+	it("paints each column in the colour its board column uses", () => {
+		const dated = (id: number) => [card({ id, dueDate: "2026-12-10" })];
+		// The Software Dev template: board order differs from the hue order.
+		renderColumns([
+			column({
+				id: 11,
+				title: "Backlog",
+				color: "powder-blue",
+				cards: dated(1),
+			}),
+			column({ id: 12, title: "To Do", color: "pale-sky", cards: dated(2) }),
+			column({ id: 13, title: "Doing", color: "light-cyan", cards: dated(3) }),
+			column({
+				id: 14,
+				title: "Review",
+				color: "frozen-water",
+				cards: dated(4),
+			}),
+			column({
+				id: 15,
+				title: "Shipped",
+				color: "turquoise",
+				isDone: true,
+				cards: dated(5),
+			}),
+		]);
+		const dots = screen
+			.getAllByTestId("gantt-phase-dot")
+			.map((dot) => dot.className.match(/bg-cat-(\w+)-500/)?.[1]);
+		expect(dots).toEqual(["lavender", "peach", "sky", "butter", "mint"]);
+		const bar = screen.getByRole("button", { name: /^Card 2:/ });
+		expect(bar.className).toContain("text-cat-peach-700");
+	});
+
+	it("uses a custom column colour for its dot, band and bars", () => {
+		renderColumns([
+			column({
+				id: 1,
+				title: "Custom",
+				color: "oklch(0.89 0.07 140)",
+				cards: [card({ id: 1, dueDate: "2026-12-10" })],
+			}),
+		]);
+		const dot = screen.getByTestId("gantt-phase-dot");
+		expect(dot.style.backgroundColor).toContain("140");
+		expect(
+			screen.getByTestId("gantt-phase-header").style.backgroundColor,
+		).toContain("140");
+		const bar = screen.getByRole("button", { name: /^Card 1:/ });
+		expect(bar.style.getPropertyValue("--roadmap-accent")).toContain("140");
+	});
+});
