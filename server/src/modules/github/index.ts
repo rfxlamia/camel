@@ -1,3 +1,7 @@
+export {
+	createGithubConnectionRouter,
+	type GithubConnectionDeps,
+} from "./connection-route.js";
 export { handleIssuesEvent } from "./issues-event.js";
 export {
 	type AfterCommitCallback,

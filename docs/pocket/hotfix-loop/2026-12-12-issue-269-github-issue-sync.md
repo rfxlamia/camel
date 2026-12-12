@@ -28,8 +28,8 @@ Assumed defaults (not maintainer-stated): one repo per workspace; connect needs 
 |---|-------|-----------|----------|--------|--------|
 | C1 | Tables + webhook receiver: raw body, HMAC verify, delivery dedup in one transaction | — | AC2, AC4 | DONE | 4f74aa2 |
 | C2 | `issues.opened` → card + issue link + activity + realtime | AC2, AC4 | — | DONE | 9c6099c |
-| C3 | `issues.closed` / `reopened` → move card | AC3 | — | DONE | (C3 commit, hash in next entry) |
-| C4 | Connect / disconnect API with GitHub access check | — | AC1 | TODO | — |
+| C3 | `issues.closed` / `reopened` → move card | AC3 | — | DONE | 04506f5 |
+| C4 | Connect / disconnect API with GitHub access check | — | AC1 | DONE | (this commit) |
 | C5 | Workspace settings UI: connect / disconnect | AC1 | — | TODO | — |
 | C6 | e2e + App setup notes (env, App permissions) | AC5 | — | TODO | — |
 
@@ -73,5 +73,18 @@ Coverage: AC1 ← C4 → C5 · AC2 ← C1 → C2 · AC3 → C3 · AC4 ← C1 →
   - `npm run test` → exit 0 (server 1684 passed / 525 skipped, client 2164 passed, guards 41 pass, feature-modules 156 pass)
   - `npm run typecheck` exit 0, `npm run lint` exit 0, `make check` exit 0
   - ACs: AC2, AC3, AC4 PASS (3/5). Next: C4.
+- 2026-12-12 C4 plan reviewed (APPROVED round 1, 0 CRITICAL, 5 WARNING applied). Plan as executed:
+  - `modules/auth/github-token.ts` `getGithubAccessToken(userId)`: Better Auth `getAccessToken` (provider `github`, refreshes an expiring GitHub App user token) → `{ ok, token }` | `not_linked` (no account / provider off / empty token) | `reauth` (refresh failed). Exported from the auth index; injected into the router (W1).
+  - `modules/github/github-repo-access.ts` `fetchGithubRepo(token, fullName, fetchFn = fetch)`: `GET /repos/{owner}/{repo}` with a 10 s timeout (W3); 200 → `{ repoId, fullName }`; 404/403 → `no_access`; 401 → `token_expired`; other → throws.
+  - `modules/github/connection-route.ts` at `/workspaces/:workspaceId/github` (`requireWorkspaceMember`): `GET` any member → `{ connection }`; `PUT { repo }` (zod) and `DELETE` need owner/admin via `checkCanEditSettings` (403); not linked → 409 `github_not_linked`; reauth/expired → 409 `github_reauth_required`; no access → 422 `github_repo_unreadable` whose message says to install the Camel GitHub App on the repo (W2). GitHub is called before the transaction. Connect upserts on workspace_id (keeps id; drops issue links when the repo changed) + `github_repo_connected` activity; disconnect deletes (links cascade) + `github_repo_disconnected` activity only when a row existed.
+  - `connectionsForRepo` joins `workspace_members` on the connecting user, so a connection whose admin left creates or moves nothing.
+  - Assumed defaults: read access is enough; replacing the repo drops the old repo's links; connecting does not check the App installation for public repos (C6 notes); activity labels for the two new events land in C5 (W5: `describeEvent` + `TYPE_META`).
+  - Tests: `github-token.test.ts`, `github-repo-access.test.ts` (injected fetch); `connection-route.integration.test.ts` incl. the 409 reauth case (W4), disconnect then `opened` and `closed` change nothing, empty disconnect writes no activity, removed admin → nothing.
+- 2026-12-12 C4 DONE. Tests seen failing first (modules missing; `createGithubConnectionRouter is not a function`). Verify:
+  - `npm run test --workspace=server -- src/modules/auth/github-token.test.ts src/modules/github/github-repo-access.test.ts src/modules/github/issue-payload.test.ts src/modules/github/webhook-route.test.ts src/modules/github/webhook-signature.test.ts` → Tests 28 passed
+  - `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/github/connection-route.integration.test.ts src/modules/github/issue-state.integration.test.ts src/modules/github/issue-opened.integration.test.ts src/modules/github/webhook-route.integration.test.ts src/db/github-schema.integration.test.ts` → Test Files 5 passed, Tests 30 passed
+  - `npm run test` → exit 0 (server 1692 passed / 536 skipped, client 2164 passed, guards 41 pass, feature-modules 156 pass)
+  - `npm run typecheck` exit 0, `npm run lint` exit 0, `make check` exit 0
+  - ACs: AC2, AC3, AC4 PASS; AC1 API half done (connect/disconnect, member 403, readable-repo check, nothing after disconnect), UI half in C5. Next: C5.
 
 ## Amendments

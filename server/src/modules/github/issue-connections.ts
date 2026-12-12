@@ -17,6 +17,12 @@ export async function connectionsForRepo(
 		.selectFrom("github_repo_connections as c")
 		.innerJoin("users as u", "u.id", "c.connected_by")
 		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
+		// An admin who left the workspace no longer speaks for it.
+		.innerJoin("workspace_members as m", (join) =>
+			join
+				.onRef("m.workspace_id", "=", "c.workspace_id")
+				.onRef("m.user_id", "=", "c.connected_by"),
+		)
 		.select([
 			"c.id as connection_id",
 			"c.workspace_id",

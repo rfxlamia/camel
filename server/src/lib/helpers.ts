@@ -193,7 +193,9 @@ export async function recordActivity(
 		| "checklist_item_unchecked"
 		| "checklist_item_removed"
 		| "tracker_milestone_created"
-		| "tracker_milestone_deleted",
+		| "tracker_milestone_deleted"
+		| "github_repo_connected"
+		| "github_repo_disconnected",
 	opts: {
 		cardId?: number | null;
 		fromColumnId?: number | null;
