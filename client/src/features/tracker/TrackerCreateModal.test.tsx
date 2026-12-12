@@ -9,43 +9,25 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const listTrackerVocabularies = vi.fn();
-const getWorkspaceMembers = vi.fn();
-const listTrackerProjects = vi.fn();
-const createWorkItem = vi.fn();
-
-vi.mock("../../api", () => ({
-	api: {
-		listTrackerVocabularies: (...args: unknown[]) =>
-			listTrackerVocabularies(...args),
-		getWorkspaceMembers: (...args: unknown[]) => getWorkspaceMembers(...args),
-		listTrackerProjects: (...args: unknown[]) => listTrackerProjects(...args),
-		createWorkItem: (...args: unknown[]) => createWorkItem(...args),
-	},
-	ApiError: class ApiError extends Error {
-		status: number;
-		fieldErrors?: import("../../shared/taskCreateContracts").TaskCreateFieldErrors;
-		constructor(
-			message: string,
-			status: number,
-			_code?: string,
-			_retryAfterMs?: number,
-			fieldErrors?: import("../../shared/taskCreateContracts").TaskCreateFieldErrors,
-		) {
-			super(message);
-			this.status = status;
-			this.fieldErrors = fieldErrors;
-		}
-	},
-}));
+vi.mock("../../api", async () =>
+	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
+);
 
 import { ApiError } from "../../api";
+import { apiMock } from "../../shared/apiMock.test-support";
 import type {
 	TrackerPhase,
 	TrackerProject,
 	TrackerVocabulary,
 } from "../../types";
 import TrackerCreateModal from "./TrackerCreateModal";
+
+const {
+	listTrackerVocabularies,
+	getWorkspaceMembers,
+	listTrackerProjects,
+	createWorkItem,
+} = apiMock;
 
 const statuses: TrackerVocabulary[] = [
 	{ id: 1, kind: "status", name: "Backlog", position: 1024, colour: "#eee" },

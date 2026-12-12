@@ -6,7 +6,7 @@
 - Baseline SHA: 112b8a0d
 - Education: skipped (no `## Pocket Education` heading in CLAUDE.md)
 - Sync: off
-- Pacing: checkpoint
+- Pacing: checkpoint; batch run C2–C7 authorized by user 2026-12-12 ("jalankan semua chunk secara batch sampai c7")
 - Coverage baseline: client Lines 88.96% (10606/11921), per-file in `2026-12-12-issue-109-B-coverage-baseline.json` (`npm run test:coverage --workspace=client` @ 112b8a0d, 229 files / 2306 tests)
 - Goal: close #109 (PR body `Closes #109` after closing gate)
 
@@ -29,8 +29,8 @@ Baseline line counts: TrackerPage.test 2865, TrackerProjectPage.test 1473, Track
 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
-| C1 | shared api-mock helper + unit test; adopt in TrackerPage.test | — | AC10 | DONE | (this commit) |
-| C2 | adopt helper in TrackerProjectPage.test + TrackerCreateModal.test | — | AC10 | TODO | — |
+| C1 | shared api-mock helper + unit test; adopt in TrackerPage.test | — | AC10 | DONE | a69072ed |
+| C2 | adopt helper in TrackerProjectPage.test + TrackerCreateModal.test | — | AC10 | DONE | (this commit) |
 | C3 | adopt helper in MyWorkDetailSheet.test, MyWorkPage.test, BoardPage.test | AC10 | — | TODO | — |
 | C4 | tracker fixtures test-support (TrackerPage, TrackerProjectPage, TrackerRow, TrackerCreateModal) | AC12 | — | TODO | — |
 | C5 | MyWork fixtures/setup consolidation | AC13 | — | TODO | — |
@@ -62,7 +62,24 @@ C1 verification (working tree = commit content):
 - `npm run typecheck --workspace=client` → clean
 - `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2312 passed (2312)` (baseline 229/2306 + new apiMock.test), `Lines 88.96% (10606/11921)`
 - cov-compare vs baseline JSON → `total 88.96% -> 88.96%`, `NO_DROPS`, exit 0
+- post-commit a69072ed: `make check` exit 0 (`Feature module check passed.`); `npm run test:feature-modules` → pass 156, fail 0
 - TrackerPage.test: 2865 → 2834 lines; `it(` count 71 → 71 (no test removed); leftover `apiMock.<name>` rename grep = n/a (names kept by destructure)
+
+### C2 plan (pre-review)
+
+1. `client/src/pages/TrackerProjectPage.test.tsx`: replace `vi.mock("../api", ...)` (L63–93, forwarding block + local `ApiError` class) with `vi.mock("../api", async () => (await import("../shared/apiMock.test-support")).apiModuleMock())`; drop the 16 api names from the `vi.hoisted` destructure/values; import `apiMock` and destructure only the names still referenced (`const { listWorkItems: mockListWorkItems, ... } = apiMock;`), same pattern as C1.
+2. Its inline default `listTrackerMilestones: () => Promise.resolve({ milestones: [] })` moves into the top-level `beforeEach` (L226) as `apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] })` (top-level beforeEach runs for every nested describe; `vi.clearAllMocks` / `vi.restoreAllMocks` in afterEach do not reset `vi.fn` implementations in vitest 4).
+3. `client/src/features/tracker/TrackerCreateModal.test.tsx`: same `vi.mock("../../api", ...)` swap (L17–40, including its local `ApiError` with `fieldErrors` as 5th arg, which matches the real constructor `(message, status, code?, retryAfterMs?, fieldErrors?)`); replace the 4 module-level `vi.fn()` consts with `const { listTrackerVocabularies, getWorkspaceMembers, listTrackerProjects, createWorkItem } = apiMock;`.
+4. No `it` removed; `vi.clearAllMocks` usage unchanged.
+5. Verify: both files focused (it counts unchanged: 48, 31), client typecheck, biome, full client coverage run + cov-compare NO_DROPS, line counts below baseline (1473, 865), post-commit `make check` + `test:feature-modules`.
+
+Review round 1 (sonnet): APPROVED_WITH_WARNINGS, no CRITICAL. Confirmed in @vitest/spy 4.1.10 that `restoreAllMocks` only restores `spyOn` spies and `clearAllMocks` keeps implementations. Warnings applied: line count checked after biome; only referenced names destructured (typecheck). Note: api methods that were unlisted (e.g. `createTrackerMilestone`, `getWorkItem`) now resolve to `vi.fn()` returning `undefined` instead of being `undefined`; no test in these files triggers them.
+
+C2 verification (working tree = commit content):
+- focused `npm run test --workspace=client -- src/pages/TrackerProjectPage.test.tsx src/features/tracker/TrackerCreateModal.test.tsx` → `Test Files 2 passed (2)`, `Tests 81 passed (81)`
+- `npm run typecheck --workspace=client` → clean
+- `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2312 passed (2312)` (unchanged from C1), `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
+- lines: TrackerProjectPage.test 1473 → 1430, TrackerCreateModal.test 865 → 847; `it`/`test` count (incl. `.each`) 48 → 48, 31 → 31
 
 ## Removed tests
 
