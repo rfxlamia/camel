@@ -42,6 +42,12 @@ vi.mock("./BoardContext", async (importOriginal) => ({
 	useBoard: () => mockUseBoard(),
 }));
 
+vi.mock("../workload", () => ({
+	WorkloadSection: ({ workspaceId }: { workspaceId: number }) => (
+		<section data-testid="workload-section" data-workspace={workspaceId} />
+	),
+}));
+
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({ activeWorkspaceId: workspace.activeWorkspaceId }),
 }));

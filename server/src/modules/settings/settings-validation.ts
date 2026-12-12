@@ -1,4 +1,21 @@
-export const VALID_SETTING_KEYS = new Set(["board_name", "logo_path"]);
+export const VALID_SETTING_KEYS = new Set([
+	"board_name",
+	"logo_path",
+	"workload_in_progress_limit",
+]);
+
+/** Upper bound for the per-person in-progress limit (workload, #274). */
+export const MAX_IN_PROGRESS_LIMIT = 999;
+
+/**
+ * The one rule for the workload in-progress limit: a canonical decimal string
+ * of an integer from 1 to MAX_IN_PROGRESS_LIMIT. Returns null otherwise.
+ */
+export function parseInProgressLimit(text: string | null): number | null {
+	if (text === null || !/^[1-9][0-9]{0,2}$/.test(text)) return null;
+	const limit = Number(text);
+	return limit <= MAX_IN_PROGRESS_LIMIT ? limit : null;
+}
 
 export function validateBoardName(
 	name: string,

@@ -27,5 +27,6 @@ export {
 	validateUnsavedChanges,
 	validateWorkspaceName,
 } from "./settingsValidation";
+export { WorkloadLimitSection } from "./WorkloadLimitSection";
 export { WorkspaceIdentitySection } from "./WorkspaceIdentitySection";
 export { createSettingsApi };

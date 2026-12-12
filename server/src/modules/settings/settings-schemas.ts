@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { type ParseResult, parseWith } from "../../validators/http.js";
 import { workspaceIdParam } from "../../validators/schemas.js";
-import { validateBoardName } from "./settings-validation.js";
+import {
+	MAX_IN_PROGRESS_LIMIT,
+	parseInProgressLimit,
+	validateBoardName,
+} from "./settings-validation.js";
 
 type WorkspaceRouteParams = { workspaceId: string };
 
@@ -30,4 +34,15 @@ export function logoPathField(typeMessage: string, emptyMessage: string) {
 		.string({ error: typeMessage })
 		.transform((value) => value.trim())
 		.refine((value) => value.length > 0, { error: emptyMessage });
+}
+
+/** Workload in-progress limit as stored text ("1".."999"); see parseInProgressLimit. */
+export function inProgressLimitField(key: string) {
+	const message = `${key} must be an integer between 1 and ${MAX_IN_PROGRESS_LIMIT}`;
+	const typeMessage = `${key} must be a string containing an integer between 1 and ${MAX_IN_PROGRESS_LIMIT}`;
+	return z
+		.string({ error: typeMessage })
+		.refine((value) => parseInProgressLimit(value) !== null, {
+			error: message,
+		});
 }

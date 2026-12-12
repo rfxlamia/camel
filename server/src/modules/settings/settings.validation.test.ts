@@ -239,6 +239,81 @@ describe("settings route ordering (membership and role before body validation)",
 	});
 });
 
+describe("parseSettingsPatch workload in-progress limit", () => {
+	const LIMIT_MSG =
+		"workload_in_progress_limit must be an integer between 1 and 999";
+
+	it("accepts 1 to 999 in the array and updates[] forms", () => {
+		for (const textValue of ["1", "5", "999"]) {
+			expect(
+				parseSettingsPatch([
+					{ key: "workload_in_progress_limit", textValue, version: 0 },
+				]),
+			).toEqual({
+				ok: true,
+				data: {
+					updates: [{ key: "workload_in_progress_limit", textValue }],
+					clientVersion: 0,
+				},
+			});
+		}
+		expect(
+			parseSettingsPatch({
+				updates: [{ key: "workload_in_progress_limit", value: "7" }],
+				version: 0,
+			}),
+		).toEqual({
+			ok: true,
+			data: {
+				updates: [{ key: "workload_in_progress_limit", textValue: "7" }],
+				clientVersion: 0,
+			},
+		});
+	});
+
+	it.each([
+		"0",
+		"-1",
+		"1.5",
+		"abc",
+		"",
+		"05",
+		" 5",
+		"+5",
+		"1e2",
+		"1000",
+	])("rejects %j with a pinned message", (textValue) => {
+		expect(
+			failure([{ key: "workload_in_progress_limit", textValue, version: 0 }]),
+		).toEqual({ error: LIMIT_MSG });
+	});
+
+	it.each([5, null])("says a non-string %j must be a string", (textValue) => {
+		expect(
+			failure([{ key: "workload_in_progress_limit", textValue, version: 0 }]),
+		).toEqual({
+			error:
+				"workload_in_progress_limit must be a string containing an integer between 1 and 999",
+		});
+	});
+
+	it("keeps the owner/admin rule: 404 non-member, 403 member", async () => {
+		const body = [
+			{ key: "workload_in_progress_limit", textValue: "5", version: 0 },
+		];
+		mockGetMemberRole.mockResolvedValueOnce(undefined);
+		const outsider = await request(createApp())
+			.patch("/workspaces/1/settings")
+			.send(body);
+		expect(outsider.status).toBe(404);
+		mockGetMemberRole.mockResolvedValueOnce("member");
+		const member = await request(createApp())
+			.patch("/workspaces/1/settings")
+			.send(body);
+		expect(member.status).toBe(403);
+	});
+});
+
 describe("parseSettingsPatch version range", () => {
 	it("rejects unsafe integers (zod int) that used to reach the 409 path", () => {
 		expect(failure({ version: 1e300 })).toEqual({ error: VERSION_MSG });

@@ -61,6 +61,7 @@ describe("validateSettingKey", () => {
 	it("accepts known setting keys", () => {
 		expect(validateSettingKey("board_name")).toBe(true);
 		expect(validateSettingKey("logo_path")).toBe(true);
+		expect(validateSettingKey("workload_in_progress_limit")).toBe(true);
 	});
 
 	it("rejects unknown setting keys", () => {
@@ -73,6 +74,7 @@ describe("DEFAULT_SETTINGS", () => {
 	it("has correct default values", () => {
 		expect(DEFAULT_SETTINGS.boardName).toBe("Camel");
 		expect(DEFAULT_SETTINGS.logoPath).toBe("/logo.png");
+		expect(DEFAULT_SETTINGS.workloadInProgressLimit).toBe(3);
 	});
 });
 
@@ -82,8 +84,28 @@ describe("generateDefaultSettings", () => {
 		expect(settings).toEqual({
 			boardName: "Camel",
 			logoPath: "/logo.png",
+			workloadInProgressLimit: 3,
 			version: 0,
 		});
+	});
+
+	it("reads the workload in-progress limit and falls back on bad data", () => {
+		const row = (textValue: string | null) => [
+			{
+				key: "workload_in_progress_limit",
+				textValue,
+				boolValue: null,
+				version: 1,
+				updatedAt: "2026-12-12",
+			},
+		];
+		expect(generateDefaultSettings(row("5")).workloadInProgressLimit).toBe(5);
+		expect(generateDefaultSettings(row("999")).workloadInProgressLimit).toBe(
+			999,
+		);
+		for (const bad of ["0", "abc", "3.5", "", null, "1e2", "1000"]) {
+			expect(generateDefaultSettings(row(bad)).workloadInProgressLimit).toBe(3);
+		}
 	});
 
 	it("merges board_name from rows", () => {
@@ -563,6 +585,41 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				.where("key", "=", "board_name")
 				.executeTakeFirstOrThrow();
 			expect(row.version).toBe(2);
+		});
+
+		it("a limit-only PATCH stores the limit, bumps the version and keeps other keys", async () => {
+			await db
+				.insertInto("settings")
+				.values({
+					workspace_id: workspaceId,
+					key: "board_name",
+					text_value: "Kept",
+					version: 1,
+				})
+				.execute();
+
+			const res = await request(app)
+				.patch(`/workspaces/${workspaceId}/settings`)
+				.send([
+					{ key: "workload_in_progress_limit", textValue: "5", version: 1 },
+				]);
+
+			expect(res.status).toBe(200);
+			expect(res.body).toMatchObject({
+				boardName: "Kept",
+				workloadInProgressLimit: 5,
+				version: 2,
+			});
+			const rows = await db
+				.selectFrom("settings")
+				.select(["key", "text_value"])
+				.where("workspace_id", "=", workspaceId)
+				.orderBy("key")
+				.execute();
+			expect(rows).toEqual([
+				{ key: "board_name", text_value: "Kept" },
+				{ key: "workload_in_progress_limit", text_value: "5" },
+			]);
 		});
 
 		it("array body with a duplicate key does not crash the multi-row upsert", async () => {

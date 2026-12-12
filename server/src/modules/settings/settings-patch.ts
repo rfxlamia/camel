@@ -1,6 +1,10 @@
 import { type ParseResult, parseWith } from "../../validators/http.js";
 import { requiredVersion } from "../../validators/schemas.js";
-import { boardNameField, logoPathField } from "./settings-schemas.js";
+import {
+	boardNameField,
+	inProgressLimitField,
+	logoPathField,
+} from "./settings-schemas.js";
 import { validateSettingKey } from "./settings-validation.js";
 
 export type SettingUpdate = { key: string; textValue: string };
@@ -17,11 +21,18 @@ function invalidKey<T>(item: Loose): ParseResult<T> {
 	return fail(`Invalid setting key: ${item?.key ?? ""}`);
 }
 
-/** board_name / logo_path value rules shared by the array and `updates[]` forms. */
+type SettingKey = "board_name" | "logo_path" | "workload_in_progress_limit";
+
+/** Per-key value rules shared by the array and `updates[]` forms. */
 function parseKeyedValue(
-	key: "board_name" | "logo_path",
+	key: SettingKey,
 	value: unknown,
 ): ParseResult<SettingUpdate> {
+	if (key === "workload_in_progress_limit") {
+		const parsed = parseWith(inProgressLimitField(key), value);
+		if (!parsed.ok) return parsed;
+		return { ok: true, data: { key, textValue: parsed.data } };
+	}
 	const parsed =
 		key === "board_name"
 			? parseWith(boardNameField("board_name value must be a string"), value)
@@ -47,10 +58,7 @@ function parseArrayBody(items: unknown[]): ParseResult<PatchInput> {
 		if (!item?.key || !validateSettingKey(item.key as string)) {
 			return invalidKey(item);
 		}
-		const parsed = parseKeyedValue(
-			item.key as "board_name" | "logo_path",
-			item.textValue,
-		);
+		const parsed = parseKeyedValue(item.key as SettingKey, item.textValue);
 		if (!parsed.ok) return parsed;
 		updates.push(parsed.data);
 	}
@@ -90,10 +98,7 @@ function parseObjectBody(
 			) {
 				return invalidKey(item);
 			}
-			const parsed = parseKeyedValue(
-				item.key as "board_name" | "logo_path",
-				item.value,
-			);
+			const parsed = parseKeyedValue(item.key as SettingKey, item.value);
 			if (!parsed.ok) return parsed;
 			if (!updates.some((u) => u.key === parsed.data.key)) {
 				updates.push(parsed.data);

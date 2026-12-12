@@ -3,6 +3,7 @@ import {
 	canEditWorkspaceSettings,
 	getWorkspaceDangerZoneState,
 	validateBoardName,
+	validateInProgressLimit,
 	validateUnsavedChanges,
 	validateWorkspaceName,
 } from "./settingsValidation";
@@ -117,5 +118,32 @@ describe("workspace settings validation state", () => {
 				isPersonal: true,
 			}),
 		).toMatchObject({ canDelete: false, resetAppVisible: false });
+	});
+});
+
+describe("validateInProgressLimit", () => {
+	const ERROR = "Enter a whole number from 1 to 999";
+
+	it("accepts 1 to 999 and trims surrounding spaces", () => {
+		expect(validateInProgressLimit("1")).toEqual({ valid: true, value: 1 });
+		expect(validateInProgressLimit("999")).toEqual({ valid: true, value: 999 });
+		expect(validateInProgressLimit("  5 ")).toEqual({ valid: true, value: 5 });
+	});
+
+	it.each([
+		"",
+		"0",
+		"05",
+		"1000",
+		"1.5",
+		"1e2",
+		"-1",
+		"+5",
+		"abc",
+	])("rejects %j like the server does", (input) => {
+		expect(validateInProgressLimit(input)).toEqual({
+			valid: false,
+			error: ERROR,
+		});
 	});
 });
