@@ -15,6 +15,7 @@ import type {
 	ChatThreads,
 } from "./types-agent-chat.js";
 import type { CollabTables } from "./types-collab.js";
+import type { GithubTables } from "./types-github.js";
 import type {
 	TrackerEvents,
 	TrackerItemAssignees,
@@ -35,7 +36,6 @@ export type Generated<T> =
 		: ColumnType<T, T | undefined, T>;
 
 export type Json = JsonValue;
-
 export type JsonArray = JsonValue[];
 
 export type JsonObject = {
@@ -260,7 +260,7 @@ export interface WorkspaceSettings {
 	workspace_id: number;
 }
 
-export interface DB extends CollabTables {
+export interface DB extends CollabTables, GithubTables {
 	agent_artifacts: AgentArtifacts;
 	agent_boards: AgentBoards;
 	agent_card_outputs: AgentCardOutputs;

@@ -8,6 +8,7 @@ import {
 } from "./core/background-jobs.js";
 import { createOriginValidator } from "./core/cors.js";
 import { listenAfterRecovery } from "./core/startup.js";
+import { db } from "./db/kysely.js";
 import { pool } from "./db/pool.js";
 import { connectRedis } from "./db/redis.js";
 import { registerHealthRoutes } from "./lib/health.js";
@@ -34,6 +35,7 @@ import {
 	oauthRouter,
 } from "./modules/auth/index.js";
 import { createChatRouter } from "./modules/chat/index.js";
+import { mountGithubWebhook } from "./modules/github/index.js";
 import { UPLOADS_DIR } from "./modules/settings/index.js";
 import { shutdownRealtime } from "./realtime.js";
 import { api } from "./routes.js";
@@ -54,6 +56,14 @@ if (config.OAUTH_ENABLED === "true") {
 	app.all("/api/auth/sign-in/*splat", betterAuthHandler);
 	app.all("/api/auth/callback/*splat", betterAuthHandler);
 }
+
+// GitHub App webhook (#269): signed raw body, so it must run before express.json().
+// It answers on its own, so CSRF and session middleware below never see it.
+mountGithubWebhook(app, {
+	db,
+	secret: config.GITHUB_WEBHOOK_SECRET,
+	handlers: {},
+});
 
 app.use(express.json());
 app.use(cookieParser());
