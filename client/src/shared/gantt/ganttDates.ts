@@ -115,9 +115,10 @@ export function shiftSpan(span: DateSpan, mode: DragMode, days: number) {
 }
 
 /**
- * The dates a drag changes. Moving keeps a missing date missing; stretching
- * a one-day bar adds the edge that was dragged. Returns null when nothing
- * would change.
+ * The dates a drag changes. Moving keeps a missing date missing. Stretching
+ * saves both edges of the new span, so a one-day bar with a missing date
+ * keeps its old day as the fixed edge instead of jumping to the dragged one.
+ * Returns null when nothing would change.
  */
 export function rescheduleDates(
 	start: string | null,
@@ -127,15 +128,15 @@ export function rescheduleDates(
 ): { start?: string; end?: string } | null {
 	if (days === 0 || (start === null && end === null)) return null;
 
-	const next = shiftSpan(
-		{ start: start ?? end!, end: end ?? start! },
-		mode,
-		days,
-	);
+	const span = { start: start ?? end!, end: end ?? start! };
+	const next = shiftSpan(span, mode, days);
+	if (next.start === span.start && next.end === span.end) return null;
 	const change: { start?: string; end?: string } = {};
-	const startMoves = mode !== "end" && (start !== null || mode === "start");
-	const endMoves = mode !== "start" && (end !== null || mode === "end");
-	if (startMoves && next.start !== start) change.start = next.start;
-	if (endMoves && next.end !== end) change.end = next.end;
-	return Object.keys(change).length > 0 ? change : null;
+	// A move keeps a missing date missing; a stretch fills it with the fixed edge.
+	const resize = mode !== "move";
+	if ((resize || start !== null) && next.start !== start) {
+		change.start = next.start;
+	}
+	if ((resize || end !== null) && next.end !== end) change.end = next.end;
+	return change;
 }

@@ -109,6 +109,19 @@ describe("rescheduleChange", () => {
 		).toEqual({ endDate: "2026-12-10" });
 	});
 
+	it("keeps the old day as the fixed edge when a one-day bar is stretched by its set edge", () => {
+		expect(
+			rescheduleChange(
+				item({ source: "board", dueDate: "2026-12-10" }),
+				"end",
+				2,
+			),
+		).toEqual({ startDate: "2026-12-10", dueDate: "2026-12-12" });
+		expect(
+			rescheduleChange(item({ startDate: "2026-12-10" }), "start", -2),
+		).toEqual({ startDate: "2026-12-08", endDate: "2026-12-10" });
+	});
+
 	it("returns null when nothing changes", () => {
 		expect(rescheduleChange(item({ startDate: "2026-12-08" }), "move", 0)).toBe(
 			null,

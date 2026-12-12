@@ -200,6 +200,12 @@ describe("cardRescheduleChange", () => {
 		).toStrictEqual({ startDate: "2026-12-08" });
 	});
 
+	it("keeps the old day as the start when a due-only card is stretched forward", () => {
+		expect(
+			cardRescheduleChange(card({ id: 1, dueDate: "2026-12-10" }), "end", 3),
+		).toStrictEqual({ startDate: "2026-12-10", dueDate: "2026-12-13" });
+	});
+
 	it("adds a due date when a start-only card is stretched forward", () => {
 		expect(
 			cardRescheduleChange(card({ id: 1, startDate: "2026-12-10" }), "end", 1),
