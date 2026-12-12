@@ -3,6 +3,7 @@ import {
 	buildBoardTimeline,
 	cardDates,
 	cardPercent,
+	unscheduledCards,
 } from "./boardTimelineModel";
 import type { Card, Column } from "./boardTypes";
 
@@ -113,7 +114,7 @@ describe("buildBoardTimeline", () => {
 		expect(groups.map((g) => g.paletteIndex)).toEqual([0, 1]);
 	});
 
-	it("keeps dated cards as rows in card order and undated ones apart", () => {
+	it("keeps dated cards as rows in card order", () => {
 		const [group] = buildBoardTimeline(
 			[
 				column({
@@ -129,7 +130,6 @@ describe("buildBoardTimeline", () => {
 			14,
 		);
 		expect(group.rows.map((r) => r.card.id)).toEqual([1, 3]);
-		expect(group.unscheduled.map((c) => c.id)).toEqual([2]);
 		expect(group.rows[1].bar).toEqual({
 			startCol: 3,
 			span: 3,
@@ -156,5 +156,28 @@ describe("buildBoardTimeline", () => {
 		);
 		expect(groups).toHaveLength(1);
 		expect(groups[0].rows).toEqual([]);
+	});
+});
+
+describe("unscheduledCards", () => {
+	it("lists cards with neither date, by column order then card order", () => {
+		const cards = unscheduledCards([
+			column({
+				id: 2,
+				position: 2048,
+				cards: [card({ id: 5, doneAt: "2026-12-10T00:00:00Z" })],
+			}),
+			column({
+				id: 1,
+				position: 1024,
+				cards: [
+					card({ id: 1 }),
+					card({ id: 2, startDate: "2026-12-10" }),
+					card({ id: 3, dueDate: "2026-12-11" }),
+					card({ id: 4 }),
+				],
+			}),
+		]);
+		expect(cards.map((c) => c.id)).toEqual([1, 4, 5]);
 	});
 });

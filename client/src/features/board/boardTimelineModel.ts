@@ -39,8 +39,20 @@ export interface BoardTimelineGroup {
 	paletteIndex: number;
 	/** Dated cards, in the column's card order. */
 	rows: BoardTimelineRow[];
-	/** Cards with neither a start nor a due date. */
-	unscheduled: Card[];
+}
+
+function sortedColumns(columns: Column[]): Column[] {
+	return [...columns].sort((a, b) => a.position - b.position);
+}
+
+/**
+ * Cards with neither a start nor a due date, by board order. Done cards are
+ * included: unlike the old calendar tray, every undated card is listed.
+ */
+export function unscheduledCards(columns: Column[]): Card[] {
+	return sortedColumns(columns).flatMap((column) =>
+		column.cards.filter((card) => cardDates(card) === null),
+	);
 }
 
 /** One group per column, in board order; empty columns stay as groups. */
@@ -49,24 +61,20 @@ export function buildBoardTimeline(
 	windowStart: string,
 	days: number,
 ): BoardTimelineGroup[] {
-	return [...columns]
-		.sort((a, b) => a.position - b.position)
-		.map((column, paletteIndex) => {
-			const rows: BoardTimelineRow[] = [];
-			const unscheduled: Card[] = [];
-			for (const card of column.cards) {
-				const dates = cardDates(card);
-				if (!dates) {
-					unscheduled.push(card);
-					continue;
-				}
-				rows.push({
+	return sortedColumns(columns).map((column, paletteIndex) => ({
+		column,
+		paletteIndex,
+		rows: column.cards.flatMap((card) => {
+			const dates = cardDates(card);
+			if (!dates) return [];
+			return [
+				{
 					card,
 					dates,
 					percent: cardPercent(card),
 					bar: placeBar(dates, windowStart, days),
-				});
-			}
-			return { column, paletteIndex, rows, unscheduled };
-		});
+				},
+			];
+		}),
+	}));
 }

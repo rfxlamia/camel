@@ -37,6 +37,21 @@ const columns: Column[] = [
 				dueDate: "2026-12-11",
 				assignees: [],
 			},
+			{
+				id: 2,
+				columnId: 1,
+				title: "Someday task",
+				description: "",
+				position: 2,
+				version: 1,
+				createdAt: "",
+				updatedAt: "",
+				startedAt: null,
+				doneAt: null,
+				startDate: null,
+				dueDate: null,
+				assignees: [],
+			},
 		],
 	},
 ];
@@ -98,5 +113,20 @@ describe("BoardTimelinePanel", () => {
 		expect(
 			container.querySelector('[class*="--gantt-milestones-height"]'),
 		).toBeNull();
+	});
+
+	it("lists undated cards below the timeline", () => {
+		const onOpenCard = vi.fn();
+		render(<BoardTimelinePanel columns={columns} onOpenCard={onOpenCard} />);
+		const section = screen.getByRole("region", { name: "Unscheduled" });
+		const gantt = screen.getByText("Timeline").closest(".gantt") as Element;
+		expect(
+			gantt.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(within(section).queryByText("Plan sprint")).toBeNull();
+		fireEvent.click(
+			within(section).getByRole("button", { name: "Someday task" }),
+		);
+		expect(onOpenCard).toHaveBeenCalledWith(columns[0].cards[1]);
 	});
 });
