@@ -25,69 +25,13 @@ import type { MyWorkItem, MyWorkListResponse } from "../shared/myWorkTypes";
 import { resetMyWorkMutationsForTests } from "../shared/workItemMutations";
 import type { User } from "../types";
 
-const {
-	mockListActive,
-	mockListAll,
-	mockGetDetail,
-	mockMarkMyWorkDone,
-	mockGetWorkspaces,
-	mockGetBoard,
-	mockGetMetrics,
-	mockGetActivity,
-	mockGetSettings,
-	mockHeartbeat,
-	mockGetPresence,
-	mockFocusConfig,
-	mockUseNotificationsContext,
-	MockApiError,
-} = vi.hoisted(() => {
-	class HoistedApiError extends Error {
-		status: number;
-		code?: string;
-
-		constructor(message: string, status: number, code?: string) {
-			super(message);
-			this.status = status;
-			this.code = code;
-		}
-	}
-
-	return {
-		mockListActive: vi.fn(),
-		mockListAll: vi.fn(),
-		mockGetDetail: vi.fn(),
-		mockMarkMyWorkDone: vi.fn(),
-		mockGetWorkspaces: vi.fn(),
-		mockGetBoard: vi.fn(),
-		mockGetMetrics: vi.fn(),
-		mockGetActivity: vi.fn(),
-		mockGetSettings: vi.fn(),
-		mockHeartbeat: vi.fn(),
-		mockGetPresence: vi.fn(),
-		mockFocusConfig: vi.fn(),
-		mockUseNotificationsContext: vi.fn(),
-		MockApiError: HoistedApiError,
-	};
-});
-
-vi.mock("../api", () => ({
-	api: {
-		listActiveMyWorkCandidates: (...args: unknown[]) => mockListActive(...args),
-		listMyWork: (...args: unknown[]) => mockListAll(...args),
-		getMyWorkItem: (...args: unknown[]) => mockGetDetail(...args),
-		markMyWorkDone: (...args: unknown[]) => mockMarkMyWorkDone(...args),
-		getWorkspaces: (...args: unknown[]) => mockGetWorkspaces(...args),
-		getBoard: (...args: unknown[]) => mockGetBoard(...args),
-		getMetrics: (...args: unknown[]) => mockGetMetrics(...args),
-		getActivity: (...args: unknown[]) => mockGetActivity(...args),
-		getSettings: (...args: unknown[]) => mockGetSettings(...args),
-		heartbeat: (...args: unknown[]) => mockHeartbeat(...args),
-		getPresence: (...args: unknown[]) => mockGetPresence(...args),
-		ticketIntake: { getConfig: vi.fn().mockResolvedValue({ enabled: false }) },
-		focus: { getConfig: (...args: unknown[]) => mockFocusConfig(...args) },
-	},
-	ApiError: MockApiError,
+const { mockUseNotificationsContext } = vi.hoisted(() => ({
+	mockUseNotificationsContext: vi.fn(),
 }));
+
+vi.mock("../api", async () =>
+	(await import("../shared/apiMock.test-support")).apiModuleMock(),
+);
 
 vi.mock("../features/notifications", () => ({
 	useNotificationsContext: (...args: unknown[]) =>
@@ -107,10 +51,26 @@ import { MobileNav } from "../layout/sidebar/MobileNav";
 import Sidebar from "../layout/sidebar/Sidebar";
 import { WorkspaceOverlays } from "../layout/sidebar/WorkspaceModals";
 import { WorkspaceSwitcher } from "../layout/sidebar/WorkspaceSwitcher";
+import { apiMock } from "../shared/apiMock.test-support";
 import { PresenceProvider } from "../shared/PresenceContext";
 import { ToastProvider } from "../shared/ToastContext";
 import { useWorkspace, WorkspaceProvider } from "../shared/WorkspaceContext";
 import MyWorkPage from "./MyWorkPage";
+
+const {
+	listActiveMyWorkCandidates: mockListActive,
+	listMyWork: mockListAll,
+	getMyWorkItem: mockGetDetail,
+	markMyWorkDone: mockMarkMyWorkDone,
+	getWorkspaces: mockGetWorkspaces,
+	getBoard: mockGetBoard,
+	getMetrics: mockGetMetrics,
+	getActivity: mockGetActivity,
+	getSettings: mockGetSettings,
+	heartbeat: mockHeartbeat,
+	getPresence: mockGetPresence,
+} = apiMock;
+const mockFocusConfig = apiMock.focus.getConfig;
 
 function makeItem(
 	overrides: Partial<MyWorkItem> & { id: number; key: string },
@@ -491,6 +451,7 @@ beforeEach(() => {
 	mockHeartbeat.mockReset();
 	mockGetPresence.mockReset();
 	mockFocusConfig.mockReset();
+	apiMock.ticketIntake.getConfig.mockResolvedValue({ enabled: false });
 	mockUseNotificationsContext.mockReset();
 	mockUseNotificationsContext.mockReturnValue({ unreadCount: 0 });
 	mockGetWorkspaces.mockResolvedValue({

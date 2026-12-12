@@ -36,6 +36,27 @@ describe("apiMock", () => {
 	});
 });
 
+describe("apiMock namespaces", () => {
+	it("returns stable namespace objects with stable member fns", () => {
+		expect(apiMock.focus).toBe(apiMock.focus);
+		expect(apiMock.focus.getConfig).toBe(apiMock.focus.getConfig);
+		expect(apiMock.focus.getConfig).not.toBe(apiMock.ticketIntake.getConfig);
+		expect(apiMock.chat.listThreads).toBeTypeOf("function");
+	});
+
+	it("stubs and resets namespace members without changing identity", async () => {
+		const getConfig = apiMock.focus.getConfig;
+		getConfig.mockResolvedValue({ enabled: true });
+		await expect(apiMock.focus.getConfig()).resolves.toEqual({
+			enabled: true,
+		});
+		resetApiMock();
+		expect(apiMock.focus.getConfig).toBe(getConfig);
+		expect(getConfig).not.toHaveBeenCalled();
+		expect(getConfig()).toBeUndefined();
+	});
+});
+
 describe("apiModuleMock", () => {
 	it("exposes the singleton api mock and the real ApiError", () => {
 		const mod = apiModuleMock();

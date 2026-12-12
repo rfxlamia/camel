@@ -16,7 +16,7 @@ Global rule G (applies to AC10–AC14): the client suite stays green; every remo
 
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
-| AC10 | A shared helper in `client/src/shared/` builds an auto api mock (a `vi.fn` per method) plus an `ApiError` stub, has its own unit test, and is adopted by the 6 files that mock `../api`: TrackerPage, TrackerProjectPage, TrackerCreateModal, MyWorkDetailSheet, MyWorkPage, BoardPage. | FAILING | — |
+| AC10 | A shared helper in `client/src/shared/` builds an auto api mock (a `vi.fn` per method) plus an `ApiError` stub, has its own unit test, and is adopted by the 6 files that mock `../api`: TrackerPage, TrackerProjectPage, TrackerCreateModal, MyWorkDetailSheet, MyWorkPage, BoardPage. | PASS | C1–C3; `grep -l apiModuleMock` over the 6 files → 6, forwarding `vi.mock("../api", () =>` in them → 0; `apiMock.test.ts` 8 tests pass; full client 230/2314 pass; NO_DROPS (C3 commit). `ApiError` = real class re-exported (see C1 note) |
 | AC11 | `api.test.ts` and `api.tracker.test.ts` no longer both assert the same serialization (same endpoint, method and body). | FAILING | — |
 | AC12 | Repeated tracker fixtures in TrackerPage, TrackerProjectPage, TrackerRow and TrackerCreateModal tests are consolidated into one test-support module in `features/tracker/`. | FAILING | — |
 | AC13 | MyWorkDetailSheet and MyWorkPage tests: duplicated fixtures and setup are consolidated. | FAILING | — |
@@ -30,8 +30,8 @@ Baseline line counts: TrackerPage.test 2865, TrackerProjectPage.test 1473, Track
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C1 | shared api-mock helper + unit test; adopt in TrackerPage.test | — | AC10 | DONE | a69072ed |
-| C2 | adopt helper in TrackerProjectPage.test + TrackerCreateModal.test | — | AC10 | DONE | (this commit) |
-| C3 | adopt helper in MyWorkDetailSheet.test, MyWorkPage.test, BoardPage.test | AC10 | — | TODO | — |
+| C2 | adopt helper in TrackerProjectPage.test + TrackerCreateModal.test | — | AC10 | DONE | e0a78e0e |
+| C3 | adopt helper in MyWorkDetailSheet.test, MyWorkPage.test, BoardPage.test | AC10 | — | DONE | (this commit) |
 | C4 | tracker fixtures test-support (TrackerPage, TrackerProjectPage, TrackerRow, TrackerCreateModal) | AC12 | — | TODO | — |
 | C5 | MyWork fixtures/setup consolidation | AC13 | — | TODO | — |
 | C6 | dedupe api.test + api.tracker.test serialization | AC11 | — | TODO | — |
@@ -80,6 +80,23 @@ C2 verification (working tree = commit content):
 - `npm run typecheck --workspace=client` → clean
 - `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2312 passed (2312)` (unchanged from C1), `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
 - lines: TrackerProjectPage.test 1473 → 1430, TrackerCreateModal.test 865 → 847; `it`/`test` count (incl. `.each`) 48 → 48, 31 → 31
+
+### C3 plan (pre-review)
+
+1. Helper: `api` has three nested namespaces (`chat`, `ticketIntake`, `focus`, from `features/{chat,agent,focus}/*Api.ts`). Add namespace support to `apiMock.test-support.ts`: `ApiMock` maps function keys to `Mock` and namespace keys to `{ [J in keyof Api[K]]: Mock }`; a typed `NAMESPACES: Record<NamespaceKey, true>` (NamespaceKey = non-function keys of `typeof api`) makes typecheck fail if a namespace is added to or removed from `api` without updating the helper; accessing a namespace returns a stable child Proxy whose methods are stable `vi.fn()`s (same name rules); `resetApiMock` resets child fns too. Unit tests added for namespace identity/stubbing/reset.
+2. `BoardPage.test.tsx`: swap `vi.mock("../api", ...)` (L59–88, local `ApiError` with `fieldErrors`, inline `createColumn`/`updateColumn: vi.fn()`) for `apiModuleMock()`; drop api entries from `vi.hoisted` (`applyTemplate`, `createCard`, `moveCard`, `mockGetWorkspaceMembers`, `mockListTrackerVocabularies`, `mockListTrackerProjects`); destructure them from `apiMock` under the same local names. The existing `beforeEach` `mockReset()` calls keep working on the same fns.
+3. `MyWorkPage.test.tsx`: swap the block (L55–63); drop the 3 api fns and the hoisted `TestApiError` class; replace `MockApiError` usages (L522, L545) with the real `ApiError` imported from `../api` (mocked module re-exports the real class); delete the stray `export { MockApiError };` at L1004 (nothing imports the test file).
+4. `MyWorkDetailSheet.test.tsx`: swap the block (L73–90); drop the 11 api fns, `mockFocusConfig` and the hoisted `HoistedApiError` class (and any `MockApiError` usage → `ApiError` from `../api`); `const mockFocusConfig = apiMock.focus.getConfig`; the inline `ticketIntake.getConfig` default (`vi.fn().mockResolvedValue({ enabled: false })`, never reset today) becomes `apiMock.ticketIntake.getConfig.mockResolvedValue({ enabled: false })` in the top-level `beforeEach`.
+5. Verify: focused 3 files + apiMock.test, `it` counts unchanged (incl. `.each`), typecheck, biome, full client coverage + cov-compare NO_DROPS, line counts below baseline (998, 1004, 1508), post-commit `make check` + `test:feature-modules`. Completes AC10 (6 files adopted + helper unit test).
+
+Review round 1 (sonnet): APPROVED_WITH_WARNINGS, no CRITICAL. Confirmed `chat`/`ticketIntake`/`focus` are the only namespaces. Applied: no `any` in the helper (`(...args: never[]) => unknown`); `mockFocusConfig` alias at module level + unit test for namespace identity across `resetApiMock`. Noted: unlisted calls in the render tree (`api.focus.get`, `api.ticketIntake.getHistory`, sidebar `listTrackerProjects`) threw TypeError before and still fail in the same try/then path.
+Implementation note: the conversion script mapped `focus.getConfig`'s forward to a top-level `getConfig`; fixed by hand to `const mockFocusConfig = apiMock.focus.getConfig;`.
+
+C3 verification (working tree = commit content):
+- focused BoardPage, MyWorkPage, MyWorkDetailSheet, apiMock tests → `Test Files 4 passed (4)`, `Tests 79 passed (79)`
+- `npm run typecheck --workspace=client` → clean
+- `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2314 passed (2314)` (+2 namespace unit tests), `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
+- lines: BoardPage.test 998 → 964, MyWorkPage.test 1004 → 981, MyWorkDetailSheet.test 1508 → 1469; `it` counts 18→18, 21→21, 22→22
 
 ## Removed tests
 

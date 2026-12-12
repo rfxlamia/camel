@@ -25,48 +25,27 @@ import {
 } from "../shared/workItemMutations";
 import AuthPage from "./AuthPage";
 
-const {
-	mockListMyWork,
-	mockListActiveMyWorkCandidates,
-	mockMarkMyWorkDone,
-	mockUseWorkspace,
-	MockApiError,
-} = vi.hoisted(() => {
-	class TestApiError extends Error {
-		status: number;
-		code?: string;
-
-		constructor(message: string, status: number, code?: string) {
-			super(message);
-			this.status = status;
-			this.code = code;
-		}
-	}
-
-	return {
-		mockListMyWork: vi.fn(),
-		mockListActiveMyWorkCandidates: vi.fn(),
-		mockMarkMyWorkDone: vi.fn(),
-		mockUseWorkspace: vi.fn(),
-		MockApiError: TestApiError,
-	};
-});
-
-vi.mock("../api", () => ({
-	api: {
-		listMyWork: (...args: unknown[]) => mockListMyWork(...args),
-		listActiveMyWorkCandidates: (...args: unknown[]) =>
-			mockListActiveMyWorkCandidates(...args),
-		markMyWorkDone: (...args: unknown[]) => mockMarkMyWorkDone(...args),
-	},
-	ApiError: MockApiError,
+const { mockUseWorkspace } = vi.hoisted(() => ({
+	mockUseWorkspace: vi.fn(),
 }));
+
+vi.mock("../api", async () =>
+	(await import("../shared/apiMock.test-support")).apiModuleMock(),
+);
 
 vi.mock("../shared/WorkspaceContext", () => ({
 	useWorkspace: () => mockUseWorkspace(),
 }));
 
+import { ApiError } from "../api";
+import { apiMock } from "../shared/apiMock.test-support";
 import MyWorkPage from "./MyWorkPage";
+
+const {
+	listMyWork: mockListMyWork,
+	listActiveMyWorkCandidates: mockListActiveMyWorkCandidates,
+	markMyWorkDone: mockMarkMyWorkDone,
+} = apiMock;
 
 function makeItem(
 	overrides: Partial<MyWorkItem> & { id: number; key: string },
@@ -519,7 +498,7 @@ describe("MyWorkPage", () => {
 
 	it("distinguishes an expired session from an empty Active result", async () => {
 		mockListActiveMyWorkCandidates.mockRejectedValueOnce(
-			new MockApiError("Not authenticated", 401, "session_expired"),
+			new ApiError("Not authenticated", 401, "session_expired"),
 		);
 
 		render(
@@ -542,7 +521,7 @@ describe("MyWorkPage", () => {
 		});
 		mockUseWorkspace.mockReturnValue({ activeWorkspaceId: 999, logout });
 		mockListActiveMyWorkCandidates.mockRejectedValueOnce(
-			new MockApiError("Not authenticated", 401, "session_expired"),
+			new ApiError("Not authenticated", 401, "session_expired"),
 		);
 		Object.defineProperty(window, "location", {
 			configurable: true,
@@ -1000,5 +979,3 @@ describe("MyWorkPage scope switch", () => {
 		);
 	});
 });
-
-export { MockApiError };
