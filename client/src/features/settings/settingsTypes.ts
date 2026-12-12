@@ -17,6 +17,8 @@ export interface GithubConnection {
 	repoFullName: string;
 	connectedBy: { id: number; displayName: string };
 	createdAt: string;
+	/** False once the connecting user is no longer an owner or admin. */
+	active: boolean;
 }
 
 export interface GithubConnectionResponse {

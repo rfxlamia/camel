@@ -1,4 +1,5 @@
 import { type Request, type Response, Router } from "express";
+import { sql } from "kysely";
 import { z } from "zod";
 import { db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
@@ -10,6 +11,7 @@ import {
 	fetchGithubRepo,
 	type GithubRepoResult,
 } from "./github-repo-access.js";
+import { SYNC_ROLES } from "./issue-connections.js";
 
 export type GithubConnectionDeps = {
 	getToken?: (userId: number) => Promise<GithubTokenResult>;
@@ -27,7 +29,8 @@ const connectBody = z.object({
 });
 
 const REAUTH = {
-	error: "Sign in with GitHub again, then try connecting.",
+	error:
+		"Couldn't refresh your GitHub sign-in. Try again, or sign in with GitHub again.",
 	code: "github_reauth_required",
 };
 
@@ -35,7 +38,14 @@ async function readConnection(workspaceId: number) {
 	const row = await db
 		.selectFrom("github_repo_connections as c")
 		.innerJoin("users as u", "u.id", "c.connected_by")
+		.leftJoin("workspace_members as m", (join) =>
+			join
+				.onRef("m.workspace_id", "=", "c.workspace_id")
+				.onRef("m.user_id", "=", "c.connected_by")
+				.on("m.role", "in", SYNC_ROLES),
+		)
 		.select([
+			"m.role",
 			"c.repo_full_name",
 			"c.created_at",
 			"u.id as user_id",
@@ -48,6 +58,8 @@ async function readConnection(workspaceId: number) {
 				repoFullName: row.repo_full_name,
 				connectedBy: { id: row.user_id, displayName: row.display_name },
 				createdAt: row.created_at,
+				// Issues sync only while the connecting user is still an admin.
+				active: row.role != null,
 			}
 		: null;
 }
@@ -90,6 +102,19 @@ export function createGithubConnectionRouter(deps: GithubConnectionDeps = {}) {
 		const repo = await fetchRepo(token.token, body.data.repo);
 		if (!repo.ok) {
 			if (repo.reason === "token_expired") return res.status(409).json(REAUTH);
+			if (repo.reason === "rate_limited") {
+				return res.status(503).json({
+					error:
+						"GitHub is limiting requests right now. Try again in a few minutes.",
+					code: "github_rate_limited",
+				});
+			}
+			if (repo.reason === "not_installed") {
+				return res.status(422).json({
+					error: `Install the Camel GitHub App on ${body.data.repo}, then connect again.`,
+					code: "github_app_not_installed",
+				});
+			}
 			return res.status(422).json({
 				error:
 					"Your GitHub account can't read this repository. Check the name and install the Camel GitHub App on it.",
@@ -117,6 +142,8 @@ export function createGithubConnectionRouter(deps: GithubConnectionDeps = {}) {
 						repo_id: eb.ref("excluded.repo_id"),
 						repo_full_name: eb.ref("excluded.repo_full_name"),
 						connected_by: eb.ref("excluded.connected_by"),
+						// Another repo starts over: its older issues get no cards.
+						created_at: sql<Date>`case when github_repo_connections.repo_id = excluded.repo_id then github_repo_connections.created_at else now() end`,
 					})),
 				)
 				.returning("id")

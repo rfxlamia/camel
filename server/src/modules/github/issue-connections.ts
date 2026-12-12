@@ -2,6 +2,9 @@ import { sql, type Transaction } from "kysely";
 import { type AuthUser, toUser } from "../../auth.js";
 import type { DB } from "../../db/types.js";
 
+/** Roles whose connection still syncs issues (#269). */
+export const SYNC_ROLES = ["owner", "admin"] as const;
+
 export type Connection = {
 	connectionId: number;
 	workspaceId: number;
@@ -18,11 +21,12 @@ export async function connectionsForRepo(
 		.selectFrom("github_repo_connections as c")
 		.innerJoin("users as u", "u.id", "c.connected_by")
 		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
-		// An admin who left the workspace no longer speaks for it.
+		// An admin who left the workspace, or was demoted, no longer speaks for it.
 		.innerJoin("workspace_members as m", (join) =>
 			join
 				.onRef("m.workspace_id", "=", "c.workspace_id")
-				.onRef("m.user_id", "=", "c.connected_by"),
+				.onRef("m.user_id", "=", "c.connected_by")
+				.on("m.role", "in", SYNC_ROLES),
 		)
 		.select([
 			"c.id as connection_id",

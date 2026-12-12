@@ -43,6 +43,7 @@ const connection = {
 	repoFullName: "Acme/App",
 	connectedBy: { id: 3, displayName: "Rani" },
 	createdAt: "2026-12-12T00:00:00.000Z",
+	active: true,
 };
 
 function asRole(role: string, workspaceId = 7) {
@@ -75,6 +76,19 @@ describe("GithubSyncSection", () => {
 		expect(repoInput()).toBeNull();
 		expect(connectButton()).toBeNull();
 		expect(disconnectButton()).toBeNull();
+	});
+
+	it("says syncing is paused when the connecting admin lost their role", async () => {
+		asRole("member");
+		getGithubConnection.mockResolvedValue({
+			connection: { ...connection, active: false },
+		});
+
+		render(<GithubSyncSection />);
+
+		expect(
+			await screen.findByText(/Rani is no longer an admin.*paused/i),
+		).toBeTruthy();
 	});
 
 	it("lets an admin connect a repo", async () => {

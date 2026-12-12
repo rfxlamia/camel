@@ -15,7 +15,7 @@ import type { GithubWebhookContext } from "./webhook-route.js";
 /**
  * Serialises deliveries for one issue of one connection: GitHub sends them
  * concurrently and unordered, so a `closed` must not miss an `opened` that is
- * still in flight (#269). Released when the transaction or savepoint ends.
+ * still in flight (#269). Held until the delivery commits or rolls back.
  */
 export async function lockIssue(
 	trx: Transaction<DB>,

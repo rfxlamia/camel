@@ -110,7 +110,11 @@ A workspace can follow one GitHub repository: a new issue becomes a card in the 
 1. On the Camel GitHub App, set **Repository permissions → Issues** to **Read-only** and subscribe to the **Issues** event.
 2. Set the App's webhook URL to `https://<your-host>/api/github/webhook` with a secret, and put the same secret in `GITHUB_WEBHOOK_SECRET` in `server/.env`.
 3. Install the App on each repository you want to sync. Webhooks only arrive from repositories where the App is installed, and a private repository can't be connected without it.
-4. A workspace owner or admin who signed in with GitHub connects `owner/repo` under **Settings → GitHub issues**. Their GitHub account must be able to read the repository.
+4. A workspace owner or admin who signed in with GitHub connects `owner/repo` under **Settings → GitHub issues**. Their GitHub account must be able to read the repository, and Camel checks that the App is installed on it.
+
+Repository access is checked once, when the repository is connected. After that, every member of the workspace sees the cards for new issues, including the issue text of a private repository, for as long as the person who connected it stays an owner or admin of the workspace. If that person leaves or loses the role, syncing pauses and the settings page says so. Disconnect the repository to stop syncing.
+
+Issues that existed before the repository was connected don't get cards, and closing them changes nothing.
 
 GitHub doesn't redeliver a failed delivery by itself. To retry one, use **Redeliver** under the App's **Advanced** tab.
 

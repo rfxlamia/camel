@@ -150,6 +150,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(seen.body.connection).toMatchObject({
 				repoFullName: "Acme/App",
 				connectedBy: { id: OWNER_ID },
+				active: true,
 			});
 		});
 
@@ -199,6 +200,56 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(res.body.code).toBe("github_repo_unreadable");
 			expect(res.body.error).toMatch(/install/i);
 			expect(await connectionRows()).toHaveLength(0);
+		});
+
+		it("refuses a repo the Camel GitHub App is not installed on", async () => {
+			fetchRepo.mockResolvedValue({ ok: false, reason: "not_installed" });
+
+			const res = await connect("acme/app");
+
+			expect(res.status).toBe(422);
+			expect(res.body.code).toBe("github_app_not_installed");
+			expect(res.body.error).toContain("acme/app");
+			expect(await connectionRows()).toHaveLength(0);
+		});
+
+		it("says GitHub is rate limiting instead of blaming repo access", async () => {
+			fetchRepo.mockResolvedValue({ ok: false, reason: "rate_limited" });
+
+			const res = await connect();
+
+			expect(res.status).toBe(503);
+			expect(res.body.code).toBe("github_rate_limited");
+			expect(await connectionRows()).toHaveLength(0);
+		});
+
+		it("explains that a failed token refresh may be temporary", async () => {
+			getToken.mockResolvedValue({ ok: false, reason: "reauth" });
+
+			const res = await connect();
+
+			expect(res.body.error).toMatch(/try again/i);
+		});
+
+		it("restarts the connection time only when another repo is connected", async () => {
+			await connect();
+			await pool.query(
+				"UPDATE github_repo_connections SET created_at = '2020-01-01' WHERE workspace_id = $1",
+				[WORKSPACE_ID],
+			);
+			await connect();
+			expect((await connectionRows())[0]!.created_at.getFullYear()).toBe(2020);
+
+			fetchRepo.mockResolvedValue({
+				ok: true,
+				repoId: 1,
+				fullName: "Acme/Web",
+			});
+			await connect("acme/web");
+
+			expect(
+				(await connectionRows())[0]!.created_at.getFullYear(),
+			).toBeGreaterThan(2020);
 		});
 
 		it("keeps issue links when the same repo is connected again", async () => {
@@ -273,6 +324,23 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			await deliver(issueBody(fx, 7));
 
 			expect(await workspaceCards(WORKSPACE_ID)).toHaveLength(0);
+			currentUser = asUser(MEMBER_ID);
+			const seen = await request(app).get(base);
+			expect(seen.body.connection).toMatchObject({ active: false });
+		});
+
+		it("pauses syncing when the connecting admin is demoted to member", async () => {
+			await connect();
+			await pool.query(
+				"UPDATE workspace_members SET role = 'member' WHERE workspace_id = $1 AND user_id = $2",
+				[WORKSPACE_ID, OWNER_ID],
+			);
+
+			await deliver(issueBody(fx, 7));
+
+			expect(await workspaceCards(WORKSPACE_ID)).toHaveLength(0);
+			const seen = await request(app).get(base);
+			expect(seen.body.connection).toMatchObject({ active: false });
 		});
 	},
 );

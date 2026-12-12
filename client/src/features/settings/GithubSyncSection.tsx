@@ -112,6 +112,13 @@ function GithubSyncPanel() {
 					? `Connected to ${connection.repoFullName} by ${connection.connectedBy.displayName}.`
 					: "No repository connected."}
 			</p>
+			{connection && !connection.active && (
+				<p className="text-sm text-warning-900">
+					{connection.connectedBy.displayName} is no longer an admin of this
+					workspace, so syncing is paused. An admin can disconnect and connect
+					the repository again.
+				</p>
+			)}
 			<p className="text-sm text-neutral-600">
 				New issues become cards, and closing an issue moves its card to Done.
 				The Camel GitHub App must be installed on the repository.
