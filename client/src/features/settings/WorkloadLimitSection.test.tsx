@@ -136,6 +136,8 @@ describe("WorkloadLimitSection", () => {
 		render(<WorkloadLimitSection />);
 		expect(input().disabled).toBe(true);
 		expect(input().value).toBe("");
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(input().getAttribute("aria-invalid")).toBe("false");
 	});
 
 	it("handles a version conflict and a lost permission", async () => {

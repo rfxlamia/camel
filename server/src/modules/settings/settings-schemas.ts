@@ -39,8 +39,9 @@ export function logoPathField(typeMessage: string, emptyMessage: string) {
 /** Workload in-progress limit as stored text ("1".."999"); see parseInProgressLimit. */
 export function inProgressLimitField(key: string) {
 	const message = `${key} must be an integer between 1 and ${MAX_IN_PROGRESS_LIMIT}`;
+	const typeMessage = `${key} must be a string containing an integer between 1 and ${MAX_IN_PROGRESS_LIMIT}`;
 	return z
-		.string({ error: message })
+		.string({ error: typeMessage })
 		.refine((value) => parseInProgressLimit(value) !== null, {
 			error: message,
 		});

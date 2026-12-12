@@ -86,6 +86,10 @@ describe("WorkloadSection", () => {
 		// Alice has the most open items, so her bar fills the track.
 		expect(segments.map((s) => s.style.width)).toEqual(["50%", "50%"]);
 		expect(within(alice).getByText("Mobile app 2")).toBeTruthy();
+		// Legend is visual only; the segments above are the screen-reader source.
+		expect(
+			within(alice).getByText("Mobile app 2").closest("[aria-hidden=true]"),
+		).not.toBeNull();
 		expect(within(alice).getByText("Board 2")).toBeTruthy();
 
 		expect(within(bob).getByText("1 open · 0 in progress")).toBeTruthy();
@@ -241,6 +245,7 @@ describe("WorkloadSection", () => {
 		);
 		const toggle = await screen.findByRole("button", { name: /^Bob/ });
 		expect(toggle.getAttribute("aria-expanded")).toBe("false");
+		expect(screen.getByRole("button", { name: "Bob open items" })).toBe(toggle);
 		expect(toggle.hasAttribute("aria-controls")).toBe(false);
 		expect(toggle.className).toContain("any-pointer-coarse:min-h-11");
 

@@ -23,7 +23,6 @@ export function validateBoardName(
 }
 
 /** Workload in-progress limit per person (#274); mirrors the server rule. */
-export const DEFAULT_IN_PROGRESS_LIMIT = 3;
 export const MAX_IN_PROGRESS_LIMIT = 999;
 const IN_PROGRESS_LIMIT_PATTERN = /^[1-9][0-9]{0,2}$/;
 

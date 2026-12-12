@@ -22,7 +22,6 @@ export {
 } from "./settingsTypes";
 export {
 	canEditWorkspaceSettings,
-	DEFAULT_IN_PROGRESS_LIMIT,
 	getWorkspaceDangerZoneState,
 	validateBoardName,
 	validateUnsavedChanges,

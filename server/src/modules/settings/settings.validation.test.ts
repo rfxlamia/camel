@@ -282,12 +282,19 @@ describe("parseSettingsPatch workload in-progress limit", () => {
 		"+5",
 		"1e2",
 		"1000",
-		5,
-		null,
 	])("rejects %j with a pinned message", (textValue) => {
 		expect(
 			failure([{ key: "workload_in_progress_limit", textValue, version: 0 }]),
 		).toEqual({ error: LIMIT_MSG });
+	});
+
+	it.each([5, null])("says a non-string %j must be a string", (textValue) => {
+		expect(
+			failure([{ key: "workload_in_progress_limit", textValue, version: 0 }]),
+		).toEqual({
+			error:
+				"workload_in_progress_limit must be a string containing an integer between 1 and 999",
+		});
 	});
 
 	it("keeps the owner/admin rule: 404 non-member, 403 member", async () => {

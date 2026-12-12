@@ -44,7 +44,12 @@ export function WorkloadLimitSection() {
 	}, [saved]);
 
 	const validation = validateInProgressLimit(input);
-	const error = !validation.valid ? validation.error : serverError;
+	// Nothing to validate until the saved value loads (the input is disabled).
+	const error = !loaded
+		? null
+		: !validation.valid
+			? validation.error
+			: serverError;
 	const isDirty = validation.valid && validation.value !== saved;
 	const canSave = canEdit && loaded && isDirty && !isSaving;
 

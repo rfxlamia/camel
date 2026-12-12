@@ -37,6 +37,7 @@ export function WorkloadRow({
 		<li className="grid grid-cols-[minmax(0,12rem)_1fr] items-center gap-x-4 gap-y-1 border-b border-neutral-100 px-4 py-3 last:border-b-0 max-sm:grid-cols-1">
 			<button
 				type="button"
+				aria-label={`${member.displayName} open items`}
 				aria-expanded={expanded}
 				aria-controls={expanded ? panelId : undefined}
 				onClick={() => setExpanded((open) => !open)}
@@ -68,7 +69,8 @@ export function WorkloadRow({
 					})}
 				</div>
 				<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-neutral-700">
-					<div className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5">
+					{/* Visual legend; the bar segments carry the same data for screen readers. */}
+					<div aria-hidden className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5">
 						{member.projects.map((bucket) => (
 							<span
 								key={bucketKey(bucket)}
