@@ -21,6 +21,8 @@ export interface WorkloadMember {
 
 export interface WorkspaceWorkload {
 	members: WorkloadMember[];
+	/** Open items with no assignee who is still a member. */
+	unassigned: number;
 }
 
 interface MemberRow {
@@ -64,7 +66,7 @@ function compareMembers(a: WorkloadMember, b: WorkloadMember) {
 export function assembleWorkload(
 	members: MemberRow[],
 	buckets: BucketRow[],
-): WorkspaceWorkload {
+): Pick<WorkspaceWorkload, "members"> {
 	const byUser = new Map<number, WorkloadMember>(
 		members.map((m) => [
 			m.user_id,
@@ -106,13 +108,24 @@ function listMembers(executor: DBExecutor, workspaceId: number) {
 }
 
 /**
- * Open, keyed items joined to each assignee who is still a member, plus the
- * item's live project (`tp`). "Open" is My Work's active rule, so Board and
- * Tracker items share one definition of done. Select list starts empty.
+ * Open, keyed, live items in the workspace. "Open" is My Work's active rule,
+ * so Board and Tracker items share one definition of done. Select list empty.
  */
-export function openAssignedRows(executor: DBExecutor, workspaceId: number) {
+function openRows(executor: DBExecutor, workspaceId: number) {
 	return selectWorkItemRows(executor)
 		.clearSelect()
+		.where("c.workspace_id", "=", workspaceId)
+		.where("c.deleted_at", "is", null)
+		.where("c.key_number", "is not", null)
+		.where(sql<boolean>`${statusGroupExpression()} NOT IN (2, 3)`);
+}
+
+/**
+ * Open items joined to each assignee who is still a member, plus the item's
+ * live project (`tp`). Select list starts empty.
+ */
+export function openAssignedRows(executor: DBExecutor, workspaceId: number) {
+	return openRows(executor, workspaceId)
 		.innerJoin("card_assignees as ca", "ca.card_id", "c.id")
 		.innerJoin("workspace_members as wm", (join) =>
 			join
@@ -121,11 +134,36 @@ export function openAssignedRows(executor: DBExecutor, workspaceId: number) {
 		)
 		.leftJoin("tracker_projects as tp", (join) =>
 			join.onRef("tp.id", "=", "c.project_id").on("tp.deleted_at", "is", null),
+		);
+}
+
+/**
+ * Open items with no assignee who is still a member. Items assigned only to
+ * people who left appear in no member row, so they are counted here instead.
+ */
+async function countUnassigned(
+	executor: DBExecutor,
+	workspaceId: number,
+): Promise<number> {
+	const row = await openRows(executor, workspaceId)
+		.where((eb) =>
+			eb.not(
+				eb.exists(
+					eb
+						.selectFrom("card_assignees as ua")
+						.innerJoin("workspace_members as uwm", (join) =>
+							join
+								.onRef("uwm.user_id", "=", "ua.user_id")
+								.onRef("uwm.workspace_id", "=", "c.workspace_id"),
+						)
+						.select("ua.card_id")
+						.whereRef("ua.card_id", "=", "c.id"),
+				),
+			),
 		)
-		.where("c.workspace_id", "=", workspaceId)
-		.where("c.deleted_at", "is", null)
-		.where("c.key_number", "is not", null)
-		.where(sql<boolean>`${statusGroupExpression()} NOT IN (2, 3)`);
+		.select(sql<string>`count(DISTINCT c.id)`.as("unassigned"))
+		.executeTakeFirstOrThrow();
+	return toCount(row.unassigned);
 }
 
 /** Open item counts per (assignee, live project). */
@@ -149,9 +187,10 @@ export async function getWorkspaceWorkload(
 	executor: DBExecutor,
 	workspaceId: number,
 ): Promise<WorkspaceWorkload> {
-	const [members, buckets] = await Promise.all([
+	const [members, buckets, unassigned] = await Promise.all([
 		listMembers(executor, workspaceId),
 		listBuckets(executor, workspaceId),
+		countUnassigned(executor, workspaceId),
 	]);
-	return assembleWorkload(members, buckets);
+	return { ...assembleWorkload(members, buckets), unassigned };
 }

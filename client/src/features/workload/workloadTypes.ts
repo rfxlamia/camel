@@ -18,6 +18,8 @@ export interface WorkloadMember {
 
 export interface WorkspaceWorkload {
 	members: WorkloadMember[];
+	/** Open items with no assignee who is still a member. */
+	unassigned: number;
 }
 
 /** Mirrors `GET .../workload/members/:userId/items` (server workload-items.ts). */

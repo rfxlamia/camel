@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 	get: vi.fn(),
 	listMemberItems: vi.fn(),
 	limit: undefined as number | undefined,
+	role: "owner" as string | null,
 }));
 vi.mock("./workloadApi", () => ({
 	workloadApi: { get: mocks.get, listMemberItems: mocks.listMemberItems },
@@ -20,6 +21,7 @@ vi.mock("./workloadApi", () => ({
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({
 		settings: { workloadInProgressLimit: mocks.limit },
+		activeWorkspace: mocks.role === null ? null : { role: mocks.role },
 	}),
 }));
 
@@ -46,6 +48,7 @@ const WORKLOAD: WorkspaceWorkload = {
 		},
 		{ userId: 3, displayName: "Carol", open: 0, inProgress: 0, projects: [] },
 	],
+	unassigned: 2,
 };
 
 function rows() {
@@ -57,16 +60,18 @@ describe("WorkloadSection", () => {
 		mocks.get.mockReset();
 		mocks.listMemberItems.mockReset();
 		mocks.limit = undefined;
+		mocks.role = "owner";
 	});
 	afterEach(cleanup);
 
 	it("renders one row per member in server order with project segments", async () => {
 		mocks.get.mockResolvedValue(WORKLOAD);
-		render(<WorkloadSection workspaceId={5} />);
+		render(<WorkloadSection workspaceId={5} />, { wrapper: MemoryRouter });
 
 		expect(screen.getByRole("heading", { name: "Workload" })).toBeTruthy();
 		expect(await screen.findByText("4 open · 2 in progress")).toBeTruthy();
 		expect(mocks.get).toHaveBeenCalledWith(5);
+		expect(screen.getByText("2 unassigned")).toBeTruthy();
 
 		const [alice, bob, carol] = rows();
 		const aliceName = within(alice).getByText(
@@ -89,20 +94,67 @@ describe("WorkloadSection", () => {
 		expect(within(carol).queryAllByRole("img")).toHaveLength(0);
 	});
 
-	it("draws no segments when nobody has open items", async () => {
+	it("shows a calm empty state when nobody has open work", async () => {
 		mocks.get.mockResolvedValue({
 			members: [
 				{ userId: 1, displayName: "Ann", open: 0, inProgress: 0, projects: [] },
+				{ userId: 2, displayName: "Ben", open: 0, inProgress: 0, projects: [] },
 			],
+			unassigned: 3,
 		});
-		render(<WorkloadSection workspaceId={5} />);
-		expect(await screen.findByText("0 open · 0 in progress")).toBeTruthy();
-		expect(screen.queryAllByRole("img")).toHaveLength(0);
+		render(<WorkloadSection workspaceId={5} />, { wrapper: MemoryRouter });
+		expect(await screen.findByText("No open work assigned")).toBeTruthy();
+		expect(screen.getByText("3 unassigned")).toBeTruthy();
+		expect(
+			screen.getByRole("link", { name: /Go to board/ }).getAttribute("href"),
+		).toBe("/board");
+		expect(screen.queryByText("Ann")).toBeNull();
+	});
+
+	it.each([
+		[
+			"owner",
+			"Invite teammates",
+			"/settings#invite-member",
+			"Invite teammates to see",
+		],
+		[
+			"admin",
+			"Invite teammates",
+			"/settings#invite-member",
+			"Invite teammates to see",
+		],
+		["member", "Go to board", "/board", "Ask a workspace admin"],
+		[null, "Go to board", "/board", "Ask a workspace admin"],
+	])("a solo workspace (role %s) asks for a team, even with open items", async (role, action, href, description) => {
+		mocks.role = role;
+		mocks.get.mockResolvedValue({
+			members: [
+				{
+					userId: 1,
+					displayName: "Solo",
+					open: 2,
+					inProgress: 1,
+					projects: [{ projectId: null, name: null, open: 2, inProgress: 1 }],
+				},
+			],
+			unassigned: 0,
+		});
+		render(<WorkloadSection workspaceId={5} />, { wrapper: MemoryRouter });
+		expect(await screen.findByText("Workload needs a team")).toBeTruthy();
+		expect(screen.getByText(new RegExp(description))).toBeTruthy();
+		expect(
+			screen
+				.getByRole("link", { name: new RegExp(action) })
+				.getAttribute("href"),
+		).toBe(href);
+		expect(screen.getByText("0 unassigned")).toBeTruthy();
+		expect(screen.queryByText("Solo")).toBeNull();
 	});
 
 	it("shows loading, then a calm error when the request fails", async () => {
 		mocks.get.mockRejectedValueOnce(new Error("offline"));
-		render(<WorkloadSection workspaceId={5} />);
+		render(<WorkloadSection workspaceId={5} />, { wrapper: MemoryRouter });
 		expect(screen.getByRole("status").textContent).toContain(
 			"Loading workload",
 		);
@@ -125,13 +177,23 @@ describe("WorkloadSection", () => {
 					{
 						userId: 9,
 						displayName: "Zed",
+						open: 1,
+						inProgress: 0,
+						projects: [{ projectId: null, name: null, open: 1, inProgress: 0 }],
+					},
+					{
+						userId: 8,
+						displayName: "Yan",
 						open: 0,
 						inProgress: 0,
 						projects: [],
 					},
 				],
+				unassigned: 0,
 			});
-		const { rerender } = render(<WorkloadSection workspaceId={5} />);
+		const { rerender } = render(<WorkloadSection workspaceId={5} />, {
+			wrapper: MemoryRouter,
+		});
 		rerender(<WorkloadSection workspaceId={6} />);
 		expect(await screen.findByText("Zed")).toBeTruthy();
 		resolveFirst(WORKLOAD);
@@ -142,7 +204,7 @@ describe("WorkloadSection", () => {
 	it("suggests rebalancing only above the in-progress limit", async () => {
 		mocks.limit = 1;
 		mocks.get.mockResolvedValue(WORKLOAD);
-		render(<WorkloadSection workspaceId={5} />);
+		render(<WorkloadSection workspaceId={5} />, { wrapper: MemoryRouter });
 		await screen.findByText("4 open · 2 in progress");
 
 		const [alice, bob, carol] = rows();
@@ -158,7 +220,9 @@ describe("WorkloadSection", () => {
 
 	it("shows no indicator until the limit loads, then applies it", async () => {
 		mocks.get.mockResolvedValue(WORKLOAD);
-		const { rerender } = render(<WorkloadSection workspaceId={5} />);
+		const { rerender } = render(<WorkloadSection workspaceId={5} />, {
+			wrapper: MemoryRouter,
+		});
 		await screen.findByText("4 open · 2 in progress");
 		expect(screen.queryByText("Rebalance?")).toBeNull();
 

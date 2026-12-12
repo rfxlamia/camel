@@ -20,7 +20,7 @@ in progress = group 1; scope = active workspace.
 | AC2 | Non-member → 403/404; invalid `:id` → 400 `{ error, fieldErrors }` via shared zod validators | PASS | `npm run test --workspace=server -- src/modules/workload/workload-router.test.ts` → 3 passed (400 body with fieldErrors, 404 non-member) @ a44d6baa |
 | AC3 | Dashboard has a **Workload** section: one row per member (avatar, name, bar stacked by project with project colors, label `N open · M in progress`), sorted by open count descending | PASS | `npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx` → 14 passed @ 312eec66 (order from server sort, C1 integration test) |
 | AC4 | A member whose in-progress count is above the workspace in-progress limit shows a neutral "rebalance?" indicator (not a red alarm) | PASS | `npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx` → 16 passed @ 4b5487ef (above-limit pill, equal-to-limit none, unloaded limit none, neutral tokens) |
-| AC5 | Clicking a row shows that member's open items (key, title, project, status, priority, due date); each item can be opened | FAILING | — |
+| AC5 | Clicking a row shows that member's open items (key, title, project, status, priority, due date); each item can be opened | PASS | server: `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/workload` → 9 passed @ 6002e70a; client: `npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx src/features/my-work` → 278 passed @ 22b27928 |
 | AC6 | A solo workspace, or one with no open assigned items, shows a calm empty state | FAILING | — |
 | AC7 | Section header shows the number of open items with no assignee (`N unassigned`) | FAILING | — |
 | AC8 | `features/workload` + `modules/workload` registered in `scripts/feature-modules/map.mjs`; `make check` passes; `DashboardView.tsx` ≤300 lines | FAILING | — |
@@ -38,8 +38,8 @@ in progress = group 1; scope = active workspace.
 | C4 | "rebalance?" indicator using the limit | AC4 | — | DONE | 4b5487ef |
 | C5 | Per-member drill-down list (server + client) | AC5 | — | SPLIT | — |
 | C5a | Server: `GET /workspaces/:id/workload/members/:userId/items` (open items of one member) | — | AC5 | DONE | 6002e70a |
-| C5b | Client: click a row → that member's open items, each linking to the item | AC5 | — | IN_PROGRESS | — |
-| C6 | Empty state + unassigned count + final `make check` gate | AC6, AC7, AC8 | — | TODO | — |
+| C5b | Client: click a row → that member's open items, each linking to the item | AC5 | — | DONE | 22b27928 |
+| C6 | Empty state + unassigned count + final `make check` gate | AC6, AC7, AC8 | — | IN_PROGRESS | — |
 
 ## Coverage
 
@@ -140,3 +140,14 @@ in progress = group 1; scope = active workspace.
   4. `WorkloadRow.tsx`: name area → `<button type="button">` with `aria-expanded`/`aria-controls`; expanded panel spans the grid. ≤300 lines.
   5. Verify workload, DashboardView, my-work tests; typecheck; lint; `make check`; `test:feature-modules`; build.
   Warnings applied: `getMyWorkSourcePath` body moves to a pure kernel leaf `client/src/shared/workItemPath.ts` (`workItemSourcePath`); `myWorkSourceNavigation.ts` keeps its export by delegating, so no my-work barrel import from workload. `aria-controls` only while expanded, ids via `useId()`. `any-pointer-coarse:min-h-11` + primary focus ring on the button and item links. Test: collapse before the fetch resolves → nothing renders, no setState after unmount; re-expand refetches (intended, no cache). Tracker key path asserted URI-encoded.
+- 2026-12-12 C5b DONE 22b27928. Verify:
+  - `NODE_OPTIONS=--no-webstorage npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx src/features/my-work` → Test Files 33 passed, Tests 278 passed.
+  - typecheck 0; lint 0; `make check` (staged) 0; `test:feature-modules` pass 156 fail 0; build 0.
+- 2026-12-12 C6 review round 1 BLOCKED (1 CRITICAL): the solo empty state linked every member to `/settings#invite-member`, but only owner/admin can invite (SettingsPage read-only notice, AppHeader gate), so a plain member hit a dead end.
+- 2026-12-12 C6 plan round 2 APPROVED (0 CRITICAL). Plan verbatim:
+  1. Tests first. Server: `getWorkspaceWorkload` returns `unassigned` = count(DISTINCT c.id) of open, keyed, non-deleted items with no assignee who is still a member. Fixture: one open item with no assignee + "Former member" (only Dave) → 2. An item assigned to a member and Dave is not counted; done/deleted are not counted. Client: header shows "N unassigned" beside the h2. Solo (`members.length <= 1`, not `isPersonal`) → "Workload needs a team"; owner/admin action "Invite teammates" → `/settings#invite-member`, plain member "Go to board" → `/board`; a test per role; a solo workspace whose member has open items still shows the empty state. Everyone at 0 open → "No open work assigned" + "Go to board". No rows in either empty state; the unassigned count still shows.
+  2. Server: `openRows` base; `openAssignedRows` = `openRows` + the same joins (order unchanged); `countUnassigned` = `openRows` + `NOT EXISTS` (assignee who is a member), with a comment on why ex-member-only items count. `unassigned` computed in the same Promise.all.
+  3. Client: `unassigned` in the type; fixtures and the router payload updated; shared `EmptyState` inside the card; actions are `Link`s with `buttonPrimaryClass`; extract `WorkloadEmpty.tsx` only near 300 lines.
+  4. Copy: solo "Workload needs a team" / "Invite teammates to see who has room and who is stretched."; nobody open "No open work assigned" / "Assign items on the board or in Tracker to see each person's load."
+  5. Decision: per AC6 wording, a solo workspace shows the empty state even when its member has open items (this hides the drill-down for that one user). Verify server + client tests, typecheck, lint, `make check` (AC8), `test:feature-modules`, build, `wc -l DashboardView.tsx`.
+  Round 2 warnings applied: the solo description depends on role (owner/admin: "Invite teammates to see who has room and who is stretched."; member: "Ask a workspace admin to invite teammates, then you'll see who has room and who is stretched."); a null `activeWorkspace` counts as not allowed to invite; the "nobody open" fixture has `unassigned > 0`.

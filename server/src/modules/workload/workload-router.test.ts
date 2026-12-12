@@ -53,7 +53,7 @@ describe("GET /workspaces/:workspaceId/workload", () => {
 
 	it("returns the workload for a member", async () => {
 		vi.mocked(lookupMembership).mockResolvedValue("member");
-		const payload = { members: [] };
+		const payload = { members: [], unassigned: 0 };
 		vi.mocked(getWorkspaceWorkload).mockResolvedValue(payload);
 		const res = await request(app()).get("/workspaces/7/workload");
 		expect(res.status).toBe(200);

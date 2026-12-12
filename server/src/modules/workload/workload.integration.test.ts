@@ -143,8 +143,14 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("workspace workload", () => {
 			await insertCard("Other ws", { status: otherTodo, workspace: otherWs }),
 			alice,
 		);
-		// Assigned to someone who is no longer a member.
+		// Assigned to someone who is no longer a member: counts as unassigned.
 		await assign(await insertCard("Former member", { status: todo }), dave);
+		// A current member plus an ex-member: assigned, not unassigned.
+		await assign(await insertCard("Bob and Dave", { status: todo }), bob, dave);
+		// Unassigned: one open (counted), one done and one deleted (not counted).
+		await insertCard("Nobody", { status: todo });
+		await insertCard("Nobody done", { status: done });
+		await insertCard("Nobody deleted", { status: todo, deleted: true });
 	});
 
 	afterAll(async () => {
@@ -154,7 +160,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("workspace workload", () => {
 	});
 
 	it("counts open and in-progress items per member, bucketed by project", async () => {
-		const { members } = await getWorkspaceWorkload(executor, ws);
+		const { members, unassigned } = await getWorkspaceWorkload(executor, ws);
+		expect(unassigned).toBe(2);
 
 		expect(members.map((m) => m.userId)).toEqual([alice, bob, carol]);
 		expect(members.some((m) => m.userId === dave)).toBe(false);
@@ -165,9 +172,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("workspace workload", () => {
 			{ projectId, name: "Mobile app", open: 2, inProgress: 1 },
 			{ projectId: null, name: null, open: 2, inProgress: 1 },
 		]);
-		expect(b).toMatchObject({ displayName: "Bob", open: 1, inProgress: 1 });
+		expect(b).toMatchObject({ displayName: "Bob", open: 2, inProgress: 1 });
 		expect(b.projects).toEqual([
-			{ projectId: null, name: null, open: 1, inProgress: 1 },
+			{ projectId: null, name: null, open: 2, inProgress: 1 },
 		]);
 		expect(c).toEqual({
 			userId: carol,
@@ -239,5 +246,6 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("workspace workload", () => {
 		expect(byTitle["Shared doing"].dueDate).toBeNull();
 
 		expect(await listMemberOpenItems(executor, ws, carol)).toEqual([]);
+		expect((await getWorkspaceWorkload(executor, otherWs)).unassigned).toBe(0);
 	});
 });
