@@ -9,8 +9,12 @@ vi.mock("../../db/kysely.js", () => ({ db: {} }));
 vi.mock("./workload-query.js", () => ({
 	getWorkspaceWorkload: vi.fn(),
 }));
+vi.mock("./workload-items.js", () => ({
+	listMemberOpenItems: vi.fn(),
+}));
 
 import { lookupMembership } from "../../lib/helpers.js";
+import { listMemberOpenItems } from "./workload-items.js";
 import { getWorkspaceWorkload } from "./workload-query.js";
 import { workloadRouter } from "./workload-router.js";
 
@@ -55,5 +59,56 @@ describe("GET /workspaces/:workspaceId/workload", () => {
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual(payload);
 		expect(getWorkspaceWorkload).toHaveBeenCalledWith({}, 7);
+	});
+});
+
+describe("GET /workspaces/:workspaceId/workload/members/:userId/items", () => {
+	beforeEach(() => {
+		vi.mocked(lookupMembership).mockReset();
+		vi.mocked(listMemberOpenItems).mockReset();
+	});
+
+	it("rejects a bad user id with fieldErrors", async () => {
+		const res = await request(app()).get(
+			"/workspaces/7/workload/members/abc/items",
+		);
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({
+			error: "userId must be an integer",
+			fieldErrors: { userId: "userId must be an integer" },
+		});
+	});
+
+	it("hides the workspace from a non-member viewer", async () => {
+		vi.mocked(lookupMembership).mockResolvedValue(null);
+		const res = await request(app()).get(
+			"/workspaces/7/workload/members/2/items",
+		);
+		expect(res.status).toBe(404);
+		expect(listMemberOpenItems).not.toHaveBeenCalled();
+	});
+
+	it("answers 404 for a target who is not a member", async () => {
+		vi.mocked(lookupMembership)
+			.mockResolvedValueOnce("member")
+			.mockResolvedValueOnce(null);
+		const res = await request(app()).get(
+			"/workspaces/7/workload/members/2/items",
+		);
+		expect(res.status).toBe(404);
+		expect(res.body).toEqual({ error: "Not found" });
+		expect(lookupMembership).toHaveBeenLastCalledWith(2, 7);
+		expect(listMemberOpenItems).not.toHaveBeenCalled();
+	});
+
+	it("returns the member's open items", async () => {
+		vi.mocked(lookupMembership).mockResolvedValue("member");
+		vi.mocked(listMemberOpenItems).mockResolvedValue([]);
+		const res = await request(app()).get(
+			"/workspaces/7/workload/members/2/items",
+		);
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({ items: [] });
+		expect(listMemberOpenItems).toHaveBeenCalledWith({}, 7, 2);
 	});
 });

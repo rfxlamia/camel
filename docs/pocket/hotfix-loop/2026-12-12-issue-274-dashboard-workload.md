@@ -19,7 +19,7 @@ in progress = group 1; scope = active workspace.
 | AC1 | Given a workspace with assigned Board + Tracker items, when `GET /api/workspaces/:id/workload`, then each member gets `open`, `inProgress` and a per-project breakdown (`project_id` null → "Board" bucket); done/canceled/deleted items are excluded; a multi-assignee item counts once per assignee | PASS | `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/workload/workload.integration.test.ts` → 1 passed @ a44d6baa |
 | AC2 | Non-member → 403/404; invalid `:id` → 400 `{ error, fieldErrors }` via shared zod validators | PASS | `npm run test --workspace=server -- src/modules/workload/workload-router.test.ts` → 3 passed (400 body with fieldErrors, 404 non-member) @ a44d6baa |
 | AC3 | Dashboard has a **Workload** section: one row per member (avatar, name, bar stacked by project with project colors, label `N open · M in progress`), sorted by open count descending | PASS | `npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx` → 14 passed @ 312eec66 (order from server sort, C1 integration test) |
-| AC4 | A member whose in-progress count is above the workspace in-progress limit shows a neutral "rebalance?" indicator (not a red alarm) | FAILING | — |
+| AC4 | A member whose in-progress count is above the workspace in-progress limit shows a neutral "rebalance?" indicator (not a red alarm) | PASS | `npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx` → 16 passed @ 4b5487ef (above-limit pill, equal-to-limit none, unloaded limit none, neutral tokens) |
 | AC5 | Clicking a row shows that member's open items (key, title, project, status, priority, due date); each item can be opened | FAILING | — |
 | AC6 | A solo workspace, or one with no open assigned items, shows a calm empty state | FAILING | — |
 | AC7 | Section header shows the number of open items with no assignee (`N unassigned`) | FAILING | — |
@@ -35,8 +35,10 @@ in progress = group 1; scope = active workspace.
 | C3 | Workspace setting in-progress limit: schema column + API + Settings UI | AC9 | AC4 | SPLIT | — |
 | C3a | Server: `workload_in_progress_limit` settings key, default 3, validation, GET/PATCH | — | AC9, AC4 | DONE | 8589ef4f |
 | C3b | Client: Settings UI to view/edit the limit (owner/admin), `SettingsMap` field | AC9 | AC4 | DONE | ad3716e0 |
-| C4 | "rebalance?" indicator using the limit | AC4 | — | IN_PROGRESS | — |
-| C5 | Per-member drill-down list (server + client) | AC5 | — | TODO | — |
+| C4 | "rebalance?" indicator using the limit | AC4 | — | DONE | 4b5487ef |
+| C5 | Per-member drill-down list (server + client) | AC5 | — | SPLIT | — |
+| C5a | Server: `GET /workspaces/:id/workload/members/:userId/items` (open items of one member) | — | AC5 | IN_PROGRESS | — |
+| C5b | Client: click a row → that member's open items, each linking to the item | AC5 | — | TODO | — |
 | C6 | Empty state + unassigned count + final `make check` gate | AC6, AC7, AC8 | — | TODO | — |
 
 ## Coverage
@@ -47,7 +49,7 @@ in progress = group 1; scope = active workspace.
 | AC2 | — | C1 |
 | AC3 | — | C2 |
 | AC4 | C3a, C3b | C4 |
-| AC5 | — | C5 |
+| AC5 | C5a | C5b |
 | AC6 | — | C6 |
 | AC7 | — | C6 |
 | AC8 | C1, C2 | C6 |
@@ -117,3 +119,14 @@ in progress = group 1; scope = active workspace.
   4. No other files change.
   5. Verify workload + DashboardView tests, typecheck, lint, `make check`, `test:feature-modules`, build.
   Warnings applied: `bg-neutral-100 text-neutral-600` (validated brief pair, 5.06:1); visible "Rebalance?" plus an `sr-only` span with "{n} in progress, above the limit of {limit}" (no aria-label on a span); hoisted mutable `limit` mock reset per test; rerender test for a limit that arrives after the first render. Accepted risk: on a workspace switch the previous workspace's limit can briefly apply until its settings fetch lands (WorkspaceContext never clears settings; out of C4 scope; the indicator is neutral). Nit noted, not a chunk: `DEFAULT_IN_PROGRESS_LIMIT` (C3b) is exported but unused; report at closing.
+- 2026-12-12 C4 DONE 4b5487ef. Verify:
+  - `NODE_OPTIONS=--no-webstorage npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx` → Test Files 2 passed, Tests 16 passed.
+  - typecheck 0; lint 0; `make check` (staged) 0; `test:feature-modules` pass 156 fail 0; build 0.
+- 2026-12-12 C5 SPLIT → C5a (server endpoint), C5b (client drill-down): server and client together exceed one hotfix-sized plan.
+- 2026-12-12 C5a plan reviewed (APPROVED round 1, 0 CRITICAL). Plan verbatim:
+  1. Tests first: integration case for `listMemberOpenItems(executor, ws, alice)` → exactly Alice's 4 open items, each `{ id, key, source, title, projectId, projectName, status: { name, inProgress }, priority, dueDate }`; key = `${derivePrefix("Team")}-n`; `source` board when `column_id` set; dueDate = board `due_date`, tracker `end_date`; order in-progress first, due asc nulls last, then key number; Carol → `[]`. Router tests: bad userId → 400 `fieldErrors.userId`; viewer non-member → 404; target non-member → 404; member → 200 `{ items }`.
+  2. Extract `openAssignedRows(executor, workspaceId)` shared by `listBuckets` and the new query.
+  3. `workload-items.ts`: `listMemberOpenItems` with the CASE due date and the key prefix via `derivePrefix` + `formatKey`; `isWorkspaceMember`.
+  4. Router `GET /workload/members/:userId/items` with params schema (`fieldErrors: true`) → `requireWorkspaceMember` → 404 for a non-member target → `{ items }`. Export the item type.
+  5. Verify workload tests with `RUN_INTEGRATION=1`, typecheck, lint, `make check` staged, build.
+  Warnings applied: the target check reuses `lookupMembership` (not a new `isWorkspaceMember`) and answers `{ error: "Not found" }`, the same as the viewer 404. Explicit `NULLS LAST`, with a fixture that has null, tied and distinct dates across both board and tracker branches. Key prefix via a `workspaces` join + `derivePrefix` (kernel). `openAssignedRows` returns a cleared-select builder. No item cap (decided: the AC needs the full list; noted).

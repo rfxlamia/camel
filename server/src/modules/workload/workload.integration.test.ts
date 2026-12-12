@@ -3,6 +3,7 @@ import { Kysely, PostgresDialect } from "kysely";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { config } from "../../config.js";
+import { derivePrefix } from "../../core/tracker-key.js";
 import { applySchema } from "../../db/migrate.js";
 import { pool } from "../../db/pool.js";
 import {
@@ -10,6 +11,7 @@ import {
 	type ScratchSchema,
 } from "../../db/scratch-schema-test-support.js";
 import type { DB } from "../../db/types.js";
+import { listMemberOpenItems } from "./workload-items.js";
 import { getWorkspaceWorkload } from "./workload-query.js";
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("workspace workload", () => {
@@ -179,5 +181,63 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("workspace workload", () => {
 			const sum = member.projects.reduce((n, p) => n + p.open, 0);
 			expect(member.open).toBe(sum);
 		}
+	});
+
+	it("lists one member's open items in a stable order", async () => {
+		const q = scratch.client;
+		// Distinct, tied and missing dates across both board and tracker rows.
+		await q.query(
+			`UPDATE cards SET due_date = '2026-12-15' WHERE workspace_id = $1 AND title = 'Board todo'`,
+			[ws],
+		);
+		await q.query(
+			`UPDATE cards SET end_date = '2026-12-15' WHERE workspace_id = $1 AND title = 'Project todo'`,
+			[ws],
+		);
+		await q.query(
+			`UPDATE cards SET end_date = '2026-12-20' WHERE workspace_id = $1 AND title = 'Project doing'`,
+			[ws],
+		);
+		const keys = await q.query(
+			`SELECT title, key_number FROM cards WHERE workspace_id = $1`,
+			[ws],
+		);
+		const keyOf = (title: string) =>
+			`${derivePrefix("Team")}-${keys.rows.find((r) => r.title === title).key_number}`;
+		const tied = ["Board todo", "Project todo"].sort(
+			(a, b) =>
+				keys.rows.find((r) => r.title === a).key_number -
+				keys.rows.find((r) => r.title === b).key_number,
+		);
+
+		const items = await listMemberOpenItems(executor, ws, alice);
+
+		expect(items.map((i) => i.title)).toEqual([
+			"Project doing",
+			"Shared doing",
+			...tied,
+		]);
+		const byTitle = Object.fromEntries(items.map((i) => [i.title, i]));
+		expect(byTitle["Project doing"]).toEqual({
+			id: expect.any(Number),
+			key: keyOf("Project doing"),
+			source: "tracker",
+			title: "Project doing",
+			projectId,
+			projectName: "Mobile app",
+			status: { name: "Doing", inProgress: true },
+			priority: null,
+			dueDate: "2026-12-20",
+		});
+		expect(byTitle["Board todo"]).toMatchObject({
+			source: "board",
+			projectId: null,
+			projectName: null,
+			status: { name: "Todo", inProgress: false },
+			dueDate: "2026-12-15",
+		});
+		expect(byTitle["Shared doing"].dueDate).toBeNull();
+
+		expect(await listMemberOpenItems(executor, ws, carol)).toEqual([]);
 	});
 });

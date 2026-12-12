@@ -106,11 +106,11 @@ function listMembers(executor: DBExecutor, workspaceId: number) {
 }
 
 /**
- * Open, keyed items per (assignee, live project). "Open" is My Work's active
- * rule, so Board and Tracker items share one definition of done.
+ * Open, keyed items joined to each assignee who is still a member, plus the
+ * item's live project (`tp`). "Open" is My Work's active rule, so Board and
+ * Tracker items share one definition of done. Select list starts empty.
  */
-function listBuckets(executor: DBExecutor, workspaceId: number) {
-	const group = statusGroupExpression();
+export function openAssignedRows(executor: DBExecutor, workspaceId: number) {
 	return selectWorkItemRows(executor)
 		.clearSelect()
 		.innerJoin("card_assignees as ca", "ca.card_id", "c.id")
@@ -125,7 +125,13 @@ function listBuckets(executor: DBExecutor, workspaceId: number) {
 		.where("c.workspace_id", "=", workspaceId)
 		.where("c.deleted_at", "is", null)
 		.where("c.key_number", "is not", null)
-		.where(sql<boolean>`${group} NOT IN (2, 3)`)
+		.where(sql<boolean>`${statusGroupExpression()} NOT IN (2, 3)`);
+}
+
+/** Open item counts per (assignee, live project). */
+function listBuckets(executor: DBExecutor, workspaceId: number) {
+	const group = statusGroupExpression();
+	return openAssignedRows(executor, workspaceId)
 		.select([
 			"ca.user_id",
 			"tp.id as project_id",

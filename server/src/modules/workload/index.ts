@@ -1,3 +1,4 @@
+export type { WorkloadItem } from "./workload-items.js";
 export type {
 	WorkloadMember,
 	WorkloadProjectBucket,
