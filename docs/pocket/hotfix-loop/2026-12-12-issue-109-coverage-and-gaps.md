@@ -19,7 +19,7 @@
 | AC5 | Server `lib/helpers.ts` has a dedicated passing test covering `serializeWorkspaceList`, `getHumanColumns`, `recordActivity`, `createScopedBoardService`. | PASS | `lib/helpers.test.ts` 14 passed (hermetic, `env -u DATABASE_URL`); helpers.ts 85% lines (124–126 = getBoard happy path, covered in workspaceAccess.test.ts) @ c5507759 |
 | AC6 | Client `features/agent/useAgentChat.ts` has a dedicated passing test file covering its main behaviors. | PASS | `useAgentChat.test.tsx` 14 passed; focused coverage 98.05% lines (151/154) @ 30c30671 |
 | AC7 | Client `features/my-work/useMyWorkData.ts` has a dedicated passing test file covering its main behaviors. | PASS | `useMyWorkData.test.tsx` 16 passed; focused coverage 98.64% lines (73/74) @ e2dde627 |
-| AC8 (amended A1) | Client `HistoryPage.tsx` (moved to `features/agent/`) has a dedicated passing test file covering its main behaviors. | FAILING | — |
+| AC8 (amended A1) | Client `HistoryPage.tsx` (moved to `features/agent/`) has a dedicated passing test file covering its main behaviors. | PASS | `features/agent/HistoryPage.test.tsx` 7 passed; focused coverage 97.26% lines (147 = Retry reload, 258 = no-match filter state) @ 86186d85 |
 | AC9 (amended A1) | Client `LandingPage.tsx` (moved to `layout/`) has a dedicated passing test file covering its main behaviors. | FAILING | — |
 
 N/A by user decision (2026-12-12): SettingsPage (81-line shell), DashboardPage (5-line wrapper), NotificationsContext (29 lines). Already tested since the issue comment: AgentChatPanel, useAgentBoard, myWorkDataLoader.
@@ -34,8 +34,8 @@ N/A by user decision (2026-12-12): SettingsPage (81-line shell), DashboardPage (
 | C4 | tests: lib/helpers | AC5 | — | DONE | c5507759 |
 | C5 | tests: useAgentChat | AC6 | — | DONE | 30c30671 |
 | C6 | tests: useMyWorkData | AC7 | — | DONE | e2dde627 |
-| C7 | move HistoryPage to `features/agent/` + tests | AC8 | — | IN_PROGRESS | — |
-| C8 | move LandingPage to `layout/` + tests | AC9 | — | TODO | — |
+| C7 | move HistoryPage to `features/agent/` + tests | AC8 | — | DONE | 86186d85 |
+| C8 | move LandingPage to `layout/` + tests | AC9 | — | IN_PROGRESS | — |
 | C2b | move presence router to `realtime/presence-router.ts` + colocate its test | AC3 | — | DONE | 71691d56 |
 
 ## Log
@@ -62,6 +62,8 @@ N/A by user decision (2026-12-12): SettingsPage (81-line shell), DashboardPage (
 - 2026-12-12 C6 DONE e2dde627. Verify: focused 16 passed, 98.64% lines; typecheck 0; client suite 227 passed (2289); make check 0; test:feature-modules 0.
 - 2026-12-12 C7 plan reviewed (APPROVED round 1, WARNINGs applied): git mv pages/HistoryPage.tsx → features/agent/HistoryPage.tsx (import-depth only); barrel export after AgentComposer; App lazy import via barrel; map.mjs waiver key + git-diff.test.mjs assertions/pinned index updated; client/index.md link. Accepted trade-off: api.ts statically imports the agent barrel, so the HistoryPage lazy chunk folds into main (checked in build output). Test imports ./HistoryPage directly; fake Date only, local-noon fixtures incl. 7/8-day boundary; Retry rendered not clicked; pill/chip queries scoped.
 - 2026-12-12 C7 fix-up (amended into the C7 commit before push): biome sorts the barrel's HistoryPage export after `./agentTypes`; pinned index text in git-diff.test.mjs updated to that order (test:feature-modules had failed).
+- 2026-12-12 C7 DONE 86186d85. Verify: focused 7 passed, 97.26% lines; typecheck 0; build OK (HistoryPage lazy chunk kept, ~8.6 kB; main +0.07 kB); client suite 228 passed (2296); make check 0; test:feature-modules 0.
+- 2026-12-12 C8 plan reviewed (APPROVED round 1, WARNINGs applied): git mv pages/LandingPage.tsx → layout/LandingPage.tsx (pure rename; spec 2026-09-16 already lists LandingPage under layout kernel), App import + map.mjs waiver key; dated audit links in anti-slop/ left as historical. Test: heading by role/name, nav links by name + href, exact CTA names (3× Sign in → /login, 3 signup CTAs), reveal cases reduced-motion (IO never constructed) / no IO / IO stub observe+intersect+unobserve+disconnect; stubGlobal + unstubAllGlobals; cleanup in afterEach.
 
 ## Amendments
 
