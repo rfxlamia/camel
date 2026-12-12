@@ -14,11 +14,10 @@ import {
 	Navigate,
 	Route,
 	Routes,
-	useLocation,
 	useNavigate,
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MyWorkItem, MyWorkListResponse } from "../shared/myWorkTypes";
+import type { MyWorkListResponse } from "../shared/myWorkTypes";
 import {
 	beginMyWorkMutation,
 	resetMyWorkMutationsForTests,
@@ -38,7 +37,13 @@ vi.mock("../shared/WorkspaceContext", () => ({
 }));
 
 import { ApiError } from "../api";
-import { apiMock } from "../shared/apiMock.test-support";
+import { apiMock, resetApiMock } from "../shared/apiMock.test-support";
+import {
+	LocationProbe,
+	makeMyWorkItem as makeItem,
+	myWorkResponse as response,
+	setDocumentHidden,
+} from "../shared/myWorkFixtures.test-support";
 import MyWorkPage from "./MyWorkPage";
 
 const {
@@ -46,64 +51,6 @@ const {
 	listActiveMyWorkCandidates: mockListActiveMyWorkCandidates,
 	markMyWorkDone: mockMarkMyWorkDone,
 } = apiMock;
-
-function makeItem(
-	overrides: Partial<MyWorkItem> & { id: number; key: string },
-): MyWorkItem {
-	const { id, key, ...rest } = overrides;
-	const workspaceId = overrides.workspaceId ?? 7;
-	const workspaceName = overrides.workspaceName ?? "Atlas";
-	const source = overrides.source ?? "tracker";
-	const statusCategory = overrides.statusCategory ?? "started";
-	return {
-		id,
-		key,
-		title: overrides.title ?? key,
-		description: overrides.description ?? "",
-		source,
-		status: {
-			id: overrides.id,
-			kind: "status",
-			name: statusCategory === "started" ? "In progress" : statusCategory,
-			position: overrides.id,
-			colour: "#4e759d",
-			category: statusCategory,
-			slot: statusCategory === "started" ? "in_progress" : null,
-		},
-		priority: null,
-		labels: [],
-		assignees: [],
-		version: 1,
-		createdAt: "2026-09-11T00:00:00.000Z",
-		updatedAt: "2026-09-11T00:00:00.000Z",
-		workspace: {
-			id: workspaceId,
-			name: workspaceName,
-			timezone: "Asia/Jakarta",
-		},
-		workspaceId,
-		workspaceName,
-		identity: { workspaceId, source, key: overrides.key },
-		statusCategory,
-		canMarkDone: true,
-		markDoneReason: null,
-		...rest,
-	};
-}
-
-function response(items: MyWorkItem[]): MyWorkListResponse {
-	return { items, nextCursor: null };
-}
-
-function LocationProbe() {
-	const location = useLocation();
-	return (
-		<output data-testid="location">
-			{location.pathname}
-			{location.search}
-		</output>
-	);
-}
 
 const originalLocation = window.location;
 let recoveryNavigate: ((to: string) => void) | undefined;
@@ -143,14 +90,9 @@ function RecoveryRouterBoundary() {
 beforeEach(() => {
 	vi.useRealTimers();
 	resetMyWorkMutationsForTests();
-	Object.defineProperty(document, "hidden", {
-		configurable: true,
-		get: () => false,
-	});
+	setDocumentHidden(false);
 	mockUseWorkspace.mockReturnValue({ activeWorkspaceId: 999, logout: vi.fn() });
-	mockListMyWork.mockReset();
-	mockListActiveMyWorkCandidates.mockReset();
-	mockMarkMyWorkDone.mockReset();
+	resetApiMock();
 	recoveryNavigate = undefined;
 	recoverySignOut = undefined;
 });
@@ -459,29 +401,17 @@ describe("MyWorkPage", () => {
 		);
 		await waitFor(() => expect(screen.getByText("Initial work")).toBeTruthy());
 
-		Object.defineProperty(document, "hidden", {
-			configurable: true,
-			value: true,
-		});
+		setDocumentHidden(true);
 		document.dispatchEvent(new Event("visibilitychange"));
-		Object.defineProperty(document, "hidden", {
-			configurable: true,
-			value: false,
-		});
+		setDocumentHidden(false);
 		document.dispatchEvent(new Event("visibilitychange"));
 		await waitFor(() =>
 			expect(mockListActiveMyWorkCandidates).toHaveBeenCalledTimes(2),
 		);
 
-		Object.defineProperty(document, "hidden", {
-			configurable: true,
-			value: true,
-		});
+		setDocumentHidden(true);
 		document.dispatchEvent(new Event("visibilitychange"));
-		Object.defineProperty(document, "hidden", {
-			configurable: true,
-			value: false,
-		});
+		setDocumentHidden(false);
 		document.dispatchEvent(new Event("visibilitychange"));
 		await waitFor(() =>
 			expect(mockListActiveMyWorkCandidates).toHaveBeenCalledTimes(3),

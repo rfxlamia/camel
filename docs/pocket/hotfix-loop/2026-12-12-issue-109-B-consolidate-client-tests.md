@@ -18,8 +18,8 @@ Global rule G (applies to AC10–AC14): the client suite stays green; every remo
 |----|-----------|--------|----------|
 | AC10 | A shared helper in `client/src/shared/` builds an auto api mock (a `vi.fn` per method) plus an `ApiError` stub, has its own unit test, and is adopted by the 6 files that mock `../api`: TrackerPage, TrackerProjectPage, TrackerCreateModal, MyWorkDetailSheet, MyWorkPage, BoardPage. | PASS | C1–C3; `grep -l apiModuleMock` over the 6 files → 6, forwarding `vi.mock("../api", () =>` in them → 0; `apiMock.test.ts` 8 tests pass; full client 230/2314 pass; NO_DROPS (5751b4e3). `ApiError` = real class re-exported (see C1 note) |
 | AC11 | `api.test.ts` and `api.tracker.test.ts` no longer both assert the same serialization (same endpoint, method and body). | FAILING | — |
-| AC12 (amended A2) | Repeated tracker fixtures in TrackerPage, TrackerProjectPage, TrackerRow and TrackerCreateModal tests are consolidated into one test-support module in `client/src/shared/`. | PASS | C4: `client/src/shared/trackerFixtures.test-support.ts` imported by all 4 files; grep `const persiapan`/`const releaseProject`/`name: "Feature"` in the 4 files → 0; focused 4 files 187 pass; full client 230/2314; NO_DROPS (C4 commit) |
-| AC13 | MyWorkDetailSheet and MyWorkPage tests: duplicated fixtures and setup are consolidated. | FAILING | — |
+| AC12 (amended A2) | Repeated tracker fixtures in TrackerPage, TrackerProjectPage, TrackerRow and TrackerCreateModal tests are consolidated into one test-support module in `client/src/shared/`. | PASS | C4: `client/src/shared/trackerFixtures.test-support.ts` imported by all 4 files; grep `const persiapan`/`const releaseProject`/`name: "Feature"` in the 4 files → 0; focused 4 files 187 pass; full client 230/2314; NO_DROPS (4cbc605a) |
+| AC13 | MyWorkDetailSheet and MyWorkPage tests: duplicated fixtures and setup are consolidated. | PASS | C5: `client/src/shared/myWorkFixtures.test-support.tsx` (`makeMyWorkItem`, `myWorkResponse`, `LocationProbe`, `setDocumentHidden`) used by both; api resets → `resetApiMock()`; grep local `function response`/`function LocationProbe` → 0, MyWorkPage `makeItem` → 0 (DetailSheet keeps a thin wrapper for its own defaults); focused 50 pass; full 230/2314; NO_DROPS (C5 commit) |
 | AC14 | Overlap across the focus/board-context tests (11 files, ~4.4k lines) is checked, the report is recorded here, and duplicates are removed. | FAILING | — |
 | (item 2) | Coverage thresholds on core/concurrency modules | DEFERRED | user approved 2026-12-12; follow-up #291 |
 
@@ -32,8 +32,8 @@ Baseline line counts: TrackerPage.test 2865, TrackerProjectPage.test 1473, Track
 | C1 | shared api-mock helper + unit test; adopt in TrackerPage.test | — | AC10 | DONE | a69072ed |
 | C2 | adopt helper in TrackerProjectPage.test + TrackerCreateModal.test | — | AC10 | DONE | e0a78e0e |
 | C3 | adopt helper in MyWorkDetailSheet.test, MyWorkPage.test, BoardPage.test | AC10 | — | DONE | 5751b4e3 |
-| C4 | tracker fixtures test-support (TrackerPage, TrackerProjectPage, TrackerRow, TrackerCreateModal) | AC12 | — | DONE | (this commit) |
-| C5 | MyWork fixtures/setup consolidation | AC13 | — | TODO | — |
+| C4 | tracker fixtures test-support (TrackerPage, TrackerProjectPage, TrackerRow, TrackerCreateModal) | AC12 | — | DONE | 4cbc605a |
+| C5 | MyWork fixtures/setup consolidation | AC13 | — | DONE | (this commit) |
 | C6 | dedupe api.test + api.tracker.test serialization | AC11 | — | TODO | — |
 | C7 | focus/board-context overlap audit + duplicate removal | AC14 | — | TODO | — |
 
@@ -117,6 +117,22 @@ C4 verification (working tree = commit content):
 - `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2314 passed (2314)`, `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
 - lines (baseline → C3 HEAD → C4): TrackerPage.test 2865 → 2834 → 2767; TrackerProjectPage.test 1473 → 1430 → 1410; TrackerRow.test 819 → 819 → 782; TrackerCreateModal.test 865 → 847 → 799; `it` counts 71/48/25/31 unchanged
 - Status/priority vocabularies kept per file (values differ and are asserted).
+
+### C5 plan (pre-review)
+
+1. New `client/src/shared/myWorkFixtures.test-support.tsx` (kernel, next to `myWorkTypes`; `.test-support` excluded from coverage/line budget). Exports `makeMyWorkItem(overrides & { id; key })` = today's MyWorkPage `makeItem` body verbatim (source "tracker", description "", status name/slot derived from `statusCategory`, Atlas/7 workspace, 2026-09-11 timestamps); `myWorkResponse(items)` (`{ items, nextCursor: null }`); `LocationProbe` (pathname+search `<output data-testid="location">`); `setDocumentHidden(hidden)` (`Object.defineProperty(document, "hidden", { configurable: true, value: hidden })`).
+2. MyWorkPage.test: `makeItem` → imported `makeMyWorkItem` (alias import `makeMyWorkItem as makeItem` to keep call sites), `response` → `myWorkResponse as response`, local `LocationProbe` removed; `beforeEach` `defineProperty(... get: () => false)` and the 4 in-test toggles (L462–485) → `setDocumentHidden(true|false)`; the 3 api `mockReset()` lines → `resetApiMock()`.
+3. MyWorkDetailSheet.test: `makeItem` becomes a thin wrapper over `makeMyWorkItem` with its own defaults (source "board", description "A detail description", `columnId: 3`, `columnName: "In progress"`, `dueDate`/`doneAt`/`startedAt: null`) and, unless the caller passes `status`, forces `status.name = "In progress"` / `slot = "in_progress"` (today's fixed values, which matter for the two `statusCategory: "completed"` calls at ~L938/L991); `response`/`LocationProbe` imported; `beforeEach` hidden setup → `setDocumentHidden(false)`; the 12 api `mockReset()` lines → one `resetApiMock()` placed before the `ticketIntake.getConfig` default.
+4. Semantics note: `resetApiMock()` resets every api fn created in the file, not only the listed ones; any test that relied on an implementation leaking from an earlier test would now fail loudly (caught by the focused run). No `it` removed.
+5. Verify: focused both files (`it` 21/22 unchanged), typecheck, biome, full coverage + cov-compare NO_DROPS, each file below its C4 HEAD size (981/1469) and baseline; `make check` + `test:feature-modules` after commit. Completes AC13.
+
+Review round 1 (sonnet): APPROVED_WITH_WARNINGS, no CRITICAL. Applied W1 (DetailSheet wrapper passes its defaults into the base call so `identity.source` = "board", and sets the full fixed `status` object unless the caller passes one); W2 (`resetApiMock()` before the `ticketIntake.getConfig` default; hoisted non-api mocks reset separately). Verified: no api fn outside the old reset lists is stubbed in either file.
+
+C5 verification (working tree = commit content):
+- typecheck clean; biome clean
+- focused MyWorkPage + MyWorkDetailSheet → `Test Files 2 passed (2)`, `Tests 50 passed (50)`
+- `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2314 passed (2314)`, `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
+- lines (baseline → C4 HEAD → C5): MyWorkPage.test 1004 → 981 → 911; MyWorkDetailSheet.test 1508 → 1469 → 1416; `it` counts 21/22 unchanged
 
 ## Removed tests
 
