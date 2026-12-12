@@ -1,4 +1,4 @@
-import type { Transaction } from "kysely";
+import { sql, type Transaction } from "kysely";
 import { type AuthUser, toUser } from "../../auth.js";
 import type { DB } from "../../db/types.js";
 
@@ -32,6 +32,11 @@ export async function connectionsForRepo(
 			"u.display_name",
 		])
 		.where("c.repo_id", "=", String(repoId))
+		.orderBy("c.id")
+		// Hold the connection rows (only these) until the delivery commits, so
+		// connecting another repo or disconnecting waits for it, and a delivery
+		// that waited on such a change re-reads the row and skips it (#269).
+		.modifyEnd(sql`for share of c`)
 		.execute();
 	return rows.map((row) => ({
 		connectionId: row.connection_id,

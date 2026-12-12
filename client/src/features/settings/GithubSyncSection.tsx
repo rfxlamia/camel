@@ -23,6 +23,13 @@ function errorMessage(err: unknown, fallback: string): string {
 
 /** Workspace settings: connect one GitHub repo so its issues become cards (#269). */
 export function GithubSyncSection() {
+	const { activeWorkspaceId } = useWorkspace();
+	// A fresh panel per workspace: a connect or disconnect still in flight
+	// when the user switches workspaces can't land in the new one.
+	return <GithubSyncPanel key={activeWorkspaceId ?? "none"} />;
+}
+
+function GithubSyncPanel() {
 	const { activeWorkspace, activeWorkspaceId } = useWorkspace();
 	const showToast = useShowToast();
 	const toastRef = useRef(showToast);

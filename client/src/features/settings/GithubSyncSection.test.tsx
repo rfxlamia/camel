@@ -45,10 +45,10 @@ const connection = {
 	createdAt: "2026-12-12T00:00:00.000Z",
 };
 
-function asRole(role: string) {
+function asRole(role: string, workspaceId = 7) {
 	mockUseWorkspace.mockReturnValue({
-		activeWorkspaceId: 7,
-		activeWorkspace: { id: 7, name: "Acme", role, isPersonal: false },
+		activeWorkspaceId: workspaceId,
+		activeWorkspace: { id: workspaceId, name: "Acme", role, isPersonal: false },
 	});
 }
 
@@ -134,5 +134,34 @@ describe("GithubSyncSection", () => {
 		expect(
 			await screen.findByRole("textbox", { name: /repository/i }),
 		).toBeTruthy();
+	});
+
+	it("keeps a connect that finishes after a workspace switch out of the new workspace", async () => {
+		asRole("admin", 7);
+		let finishConnect: (value: unknown) => void = () => {};
+		connectGithubRepo.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					finishConnect = resolve;
+				}),
+		);
+		const { rerender } = render(<GithubSyncSection />);
+		const input = await screen.findByRole("textbox", { name: /repository/i });
+		fireEvent.change(input, { target: { value: "acme/app" } });
+		fireEvent.click(connectButton()!);
+		await waitFor(() =>
+			expect(connectGithubRepo).toHaveBeenCalledWith(7, "acme/app"),
+		);
+
+		asRole("admin", 8);
+		rerender(<GithubSyncSection />);
+		await waitFor(() => expect(getGithubConnection).toHaveBeenCalledWith(8));
+		expect(await screen.findByText("No repository connected.")).toBeTruthy();
+
+		finishConnect({ connection });
+		await new Promise((r) => setTimeout(r, 0));
+		expect(screen.queryByText(/Acme\/App/)).toBeNull();
+		expect(screen.getByText("No repository connected.")).toBeTruthy();
+		expect(connectButton()).toBeTruthy();
 	});
 });
