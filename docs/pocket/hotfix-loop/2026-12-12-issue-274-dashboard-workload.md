@@ -21,10 +21,10 @@ in progress = group 1; scope = active workspace.
 | AC3 | Dashboard has a **Workload** section: one row per member (avatar, name, bar stacked by project with project colors, label `N open · M in progress`), sorted by open count descending | PASS | `npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx` → 14 passed @ 312eec66 (order from server sort, C1 integration test) |
 | AC4 | A member whose in-progress count is above the workspace in-progress limit shows a neutral "rebalance?" indicator (not a red alarm) | PASS | `npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx` → 16 passed @ 4b5487ef (above-limit pill, equal-to-limit none, unloaded limit none, neutral tokens) |
 | AC5 | Clicking a row shows that member's open items (key, title, project, status, priority, due date); each item can be opened | PASS | server: `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/workload` → 9 passed @ 6002e70a; client: `npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx src/features/my-work` → 278 passed @ 22b27928 |
-| AC6 | A solo workspace, or one with no open assigned items, shows a calm empty state | FAILING | — |
-| AC7 | Section header shows the number of open items with no assignee (`N unassigned`) | FAILING | — |
-| AC8 | `features/workload` + `modules/workload` registered in `scripts/feature-modules/map.mjs`; `make check` passes; `DashboardView.tsx` ≤300 lines | FAILING | — |
-| AC9 | Workspace setting "In-progress limit per person": default 3, integer ≥1, stored per workspace, viewable and editable in Settings with the same permission as other workspace settings; invalid value → 400 | PASS | server: `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/settings` → 76 passed @ 8589ef4f; client: `npm run test --workspace=client -- src/layout/AppLayout.test.tsx src/features/settings` → 146 passed @ ad3716e0. Note: an upper bound of 999 was added (not in the AC text), surfaced to the user |
+| AC6 | A solo workspace, or one with no open assigned items, shows a calm empty state | PASS | `npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx` → 26 passed @ f257e8c1 (solo per role, solo with open items, idle team) |
+| AC7 | Section header shows the number of open items with no assignee (`N unassigned`) | PASS | server `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/workload` → 9 passed (unassigned 2, ex-member-only counted, member+ex-member not, other ws 0); client header test → 26 passed @ f257e8c1 |
+| AC8 | `features/workload` + `modules/workload` registered in `scripts/feature-modules/map.mjs`; `make check` passes; `DashboardView.tsx` ≤300 lines | PASS | `make check` (staged) exit 0 "Feature module check passed."; `map.mjs:18` "workload"; `wc -l` DashboardView.tsx = 256 @ f257e8c1 |
+| AC9 | (amended A1) Workspace setting "In-progress limit per person": default 3, integer from 1 to 999, stored per workspace, viewable and editable in Settings with the same permission as other workspace settings; invalid value → 400 | PASS | server: `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/settings` → 76 passed @ 8589ef4f; client: `npm run test --workspace=client -- src/layout/AppLayout.test.tsx src/features/settings` → 146 passed @ ad3716e0. Note: an upper bound of 999 was added (not in the AC text), surfaced to the user |
 
 ## Chunks
 
@@ -39,7 +39,7 @@ in progress = group 1; scope = active workspace.
 | C5 | Per-member drill-down list (server + client) | AC5 | — | SPLIT | — |
 | C5a | Server: `GET /workspaces/:id/workload/members/:userId/items` (open items of one member) | — | AC5 | DONE | 6002e70a |
 | C5b | Client: click a row → that member's open items, each linking to the item | AC5 | — | DONE | 22b27928 |
-| C6 | Empty state + unassigned count + final `make check` gate | AC6, AC7, AC8 | — | IN_PROGRESS | — |
+| C6 | Empty state + unassigned count + final `make check` gate | AC6, AC7, AC8 | — | DONE | f257e8c1 |
 
 ## Coverage
 
@@ -63,7 +63,7 @@ in progress = group 1; scope = active workspace.
 
 ## Amendments
 
-(none)
+- A1 2026-12-12 AC9 amended. Original: "default 3, integer ≥1" → new: "default 3, integer from 1 to 999". User chose: "Amend AC9 to 1–999 (Recommended)". Existing evidence on f257e8c1 already meets the new text (999 accepted, 1000 rejected), so AC9 stays PASS.
 - 2026-12-12 C1 plan reviewed (APPROVED round 1, 0 CRITICAL, 6 WARNING applied). Plan verbatim:
   1. Test first (TDD). `server/src/modules/workload/workload.integration.test.ts` (scratch schema, `RUN_INTEGRATION`): 3 members; Board + Tracker items; 1 multi-assignee item; done, canceled, deleted items, and an item in a soft-deleted project; 1 member with no items. Assert `open`/`inProgress` per member, project buckets (`projectId: null` = Board), member with 0 items still present. Then `workload-router.test.ts` (supertest + mocks like `validators/workspace-id.strict.test.ts`): `:id = "abc"` → 400 `{error, fieldErrors}`, non-member (`lookupMembership` → null) → 404.
   2. Query. `workload-query.ts` → `getWorkspaceWorkload(executor, workspaceId)`. Query A: all `workspace_members` + `users.display_name`. Query B: `selectWorkItemRows` + `card_assignees` + `workspace_members` (assignee must still be a member) + left join `tracker_projects` (`deleted_at IS NULL`). Filter: `workspace_id`, `deleted_at IS NULL`, `key_number IS NOT NULL`, `statusGroupExpression() NOT IN (2,3)`. Group by (user, project): `count(distinct c.id)` and count of group = 1. Assemble in TS into `{ members: [{ userId, displayName, open, inProgress, projects: [{ projectId|null, name|null, open, inProgress }] }] }`, sorted by open desc then name.
@@ -151,3 +151,14 @@ in progress = group 1; scope = active workspace.
   4. Copy: solo "Workload needs a team" / "Invite teammates to see who has room and who is stretched."; nobody open "No open work assigned" / "Assign items on the board or in Tracker to see each person's load."
   5. Decision: per AC6 wording, a solo workspace shows the empty state even when its member has open items (this hides the drill-down for that one user). Verify server + client tests, typecheck, lint, `make check` (AC8), `test:feature-modules`, build, `wc -l DashboardView.tsx`.
   Round 2 warnings applied: the solo description depends on role (owner/admin: "Invite teammates to see who has room and who is stretched."; member: "Ask a workspace admin to invite teammates, then you'll see who has room and who is stretched."); a null `activeWorkspace` counts as not allowed to invite; the "nobody open" fixture has `unassigned > 0`.
+- 2026-12-12 C6 DONE f257e8c1. Verify:
+  - `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/workload` → Test Files 2 passed, Tests 9 passed.
+  - `NODE_OPTIONS=--no-webstorage npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx` → Test Files 3 passed, Tests 26 passed.
+  - typecheck 0; lint 0; `make check` (staged) 0; `test:feature-modules` pass 156 fail 0; build 0; DashboardView.tsx 256 lines.
+- 2026-12-12 Batch run complete: all chunks DONE. Next: Phase 2 closing gate.
+- 2026-12-12 Closing gate, re-verify on HEAD f257e8c1:
+  - `NODE_OPTIONS=--no-webstorage npm run test` → server Test Files 166 passed | 91 skipped, Tests 1686 passed | 509 skipped; client Test Files 218 passed, Tests 2200 passed; feature-modules pass 156 fail 0; exit 0.
+  - `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/workload src/modules/settings src/modules/my-work/my-work-count.integration.test.ts` → Test Files 5 passed, Tests 88 passed.
+  - `test:guards` pass 41 fail 0; lint 0; typecheck 0; build 0; `make check` 0, "Feature module check passed."
+- 2026-12-12 Independent AC audit (fresh sonnet subagent, read-only) on HEAD f257e8c1: AC1–AC9 MET; commits carry only `(refs #274)`, no closing keyword. AUDIT: PASS. Flag: AC9's 999 upper bound is not in the frozen text; the auditor judged it MET but asks for stakeholder confirmation or an amendment. Open nit: `DEFAULT_IN_PROGRESS_LIMIT` (client settings) exported but unused.
+- 2026-12-12 User approved push + PR ("Push and open PR"); amendment A1 recorded.
