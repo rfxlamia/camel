@@ -18,7 +18,7 @@ in progress = group 1; scope = active workspace.
 |----|-----------|--------|----------|
 | AC1 | Given a workspace with assigned Board + Tracker items, when `GET /api/workspaces/:id/workload`, then each member gets `open`, `inProgress` and a per-project breakdown (`project_id` null → "Board" bucket); done/canceled/deleted items are excluded; a multi-assignee item counts once per assignee | PASS | `RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/workload/workload.integration.test.ts` → 1 passed @ a44d6baa |
 | AC2 | Non-member → 403/404; invalid `:id` → 400 `{ error, fieldErrors }` via shared zod validators | PASS | `npm run test --workspace=server -- src/modules/workload/workload-router.test.ts` → 3 passed (400 body with fieldErrors, 404 non-member) @ a44d6baa |
-| AC3 | Dashboard has a **Workload** section: one row per member (avatar, name, bar stacked by project with project colors, label `N open · M in progress`), sorted by open count descending | FAILING | — |
+| AC3 | Dashboard has a **Workload** section: one row per member (avatar, name, bar stacked by project with project colors, label `N open · M in progress`), sorted by open count descending | PASS | `npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx` → 14 passed @ 312eec66 (order from server sort, C1 integration test) |
 | AC4 | A member whose in-progress count is above the workspace in-progress limit shows a neutral "rebalance?" indicator (not a red alarm) | FAILING | — |
 | AC5 | Clicking a row shows that member's open items (key, title, project, status, priority, due date); each item can be opened | FAILING | — |
 | AC6 | A solo workspace, or one with no open assigned items, shows a calm empty state | FAILING | — |
@@ -31,8 +31,10 @@ in progress = group 1; scope = active workspace.
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C1 | Server `modules/workload`: count query + `GET /api/workspaces/:id/workload` + zod validation + map entry | AC1, AC2 | AC8 | DONE | a44d6baa |
-| C2 | Client `features/workload`: section rows + stacked bar + label + sort, mounted in Dashboard | AC3 | AC8 | IN_PROGRESS | — |
-| C3 | Workspace setting in-progress limit: schema column + API + Settings UI | AC9 | AC4 | TODO | — |
+| C2 | Client `features/workload`: section rows + stacked bar + label + sort, mounted in Dashboard | AC3 | AC8 | DONE | 312eec66 |
+| C3 | Workspace setting in-progress limit: schema column + API + Settings UI | AC9 | AC4 | SPLIT | — |
+| C3a | Server: `workload_in_progress_limit` settings key, default 3, validation, GET/PATCH | — | AC9, AC4 | IN_PROGRESS | — |
+| C3b | Client: Settings UI to view/edit the limit (owner/admin), `SettingsMap` field | AC9 | AC4 | TODO | — |
 | C4 | "rebalance?" indicator using the limit | AC4 | — | TODO | — |
 | C5 | Per-member drill-down list (server + client) | AC5 | — | TODO | — |
 | C6 | Empty state + unassigned count + final `make check` gate | AC6, AC7, AC8 | — | TODO | — |
@@ -44,12 +46,12 @@ in progress = group 1; scope = active workspace.
 | AC1 | — | C1 |
 | AC2 | — | C1 |
 | AC3 | — | C2 |
-| AC4 | C3 | C4 |
+| AC4 | C3a, C3b | C4 |
 | AC5 | — | C5 |
 | AC6 | — | C6 |
 | AC7 | — | C6 |
 | AC8 | C1, C2 | C6 |
-| AC9 | — | C3 |
+| AC9 | C3a | C3b |
 
 ## Log
 
@@ -82,3 +84,15 @@ in progress = group 1; scope = active workspace.
   4. Mount: `features/workload/index.ts` exports `WorkloadSection`; `DashboardView.tsx` renders it between trends and activity when `workspaceId !== null`; `DashboardView.test.tsx` mocks `../workload`.
   5. Verify: client tests (workload + DashboardView), typecheck, lint, `make check` staged, `test:feature-modules`, build.
   Warnings applied: per-row text legend naming each project (dot `-500` on white) plus `title`/`aria-label` per segment and a white gap between segments (WCAG 1.4.1); white track with `border-neutral-200` (brief dot rule); "Board" label in one constant (it also covers Tracker items with no project, per frozen AC1 wording); 4px min segment width; `open` already includes in-progress (groups 0+1); tests for all-zero team (no NaN widths), long-name truncation, and a stale in-flight response after a workspace switch.
+- 2026-12-12 C2 DONE 312eec66. Verify:
+  - `NODE_OPTIONS=--no-webstorage npm run test --workspace=client -- src/features/workload src/features/board/DashboardView.test.tsx` → Test Files 2 passed, Tests 14 passed.
+  - typecheck 0; lint 0; `make check` (staged) 0, "Feature module check passed."; `test:feature-modules` pass 156 fail 0; build 0. `DashboardView.tsx` 256 lines.
+  - Notes: repo has no jest-dom, so tests use plain assertions; the error-state test uses `mockRejectedValueOnce` (a persistent rejecting implementation surfaced as an unhandled rejection under Vitest 4).
+- 2026-12-12 C3 SPLIT → C3a (server), C3b (client). One plan would span ~10 files across server and client, over hotfix size. The existing key-value `settings` store (keys `board_name`, `logo_path`) replaces the planned schema column, so no migration is needed.
+- 2026-12-12 C3a plan reviewed (APPROVED round 1, 0 CRITICAL). Plan verbatim:
+  1. Tests first. `settings.test.ts`: `DEFAULT_SETTINGS.workloadInProgressLimit === 3`; `generateDefaultSettings([])` returns `{ boardName, logoPath, workloadInProgressLimit: 3, version: 0 }`; stored "5" → 5; corrupt stored value falls back to 3; `validateSettingKey("workload_in_progress_limit")` is true. `settings.validation.test.ts`: array form parses; object form parses; invalid values fail with a pinned 400 message; plain member PATCH → 403, non-member → 404.
+  2. `settings-validation.ts`: add `"workload_in_progress_limit"` to `VALID_SETTING_KEYS`.
+  3. `settings-schemas.ts`: zod fields for the text (array/updates[]) and number (object) forms, one positive-safe-integer rule, canonical string for storage.
+  4. `settings-patch.ts`: `parseKeyedValue` handles the new key; `parseObjectBody` accepts `workloadInProgressLimit`.
+  5. `settings-repo.ts`: default 3; `SettingsResponse.workloadInProgressLimit: number`; `generateDefaultSettings` parses with the same rule and falls back. Update exact-shape expectations. Verify settings tests, typecheck, lint, `make check`, build.
+  Warnings and info applied: (W1) upper bound 999. This adds a constraint the AC9 wording ("integer ≥1") does not state, so it is surfaced to the user in the report. Boundary tests: 999 ok, 1000 rejected, plus "05", " 5", "+5", "1e2". (W2) one `parseInProgressLimit(text)` in `settings-validation.ts`, used by the zod field and by the repo read path. (W3) reset deletes all rows; `generateDefaultSettings([])` → 3 covers it, so no separate route test. (W4) real-DB PATCH test: a limit-only PATCH stores "5", leaves `board_name` untouched, bumps the version, and returns `workloadInProgressLimit: 5`. (INFO) object form dropped (YAGNI): the client sends the array form like `board_name`; `updates[]` `value` goes through the same text rule. Pinned message: "workload_in_progress_limit must be an integer between 1 and 999". Corrupt stored values "3.5", "", null and "1e2" fall back to 3.

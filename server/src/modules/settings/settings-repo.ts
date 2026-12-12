@@ -1,9 +1,11 @@
 import { sql } from "kysely";
 import { type DBExecutor, db } from "../../db/kysely.js";
+import { parseInProgressLimit } from "./settings-validation.js";
 
 export const DEFAULT_SETTINGS = {
 	boardName: "Camel",
 	logoPath: "/logo.png",
+	workloadInProgressLimit: 3,
 } as const;
 
 export interface SettingRow {
@@ -34,6 +36,8 @@ function mapPgSettingRow(r: PgSettingRow): SettingRow {
 export interface SettingsResponse {
 	boardName: string;
 	logoPath: string;
+	/** Started items per person before the Dashboard suggests rebalancing. */
+	workloadInProgressLimit: number;
 	version: number;
 }
 
@@ -42,8 +46,12 @@ export function generateDefaultSettings(rows: SettingRow[]): SettingsResponse {
 	const boardName =
 		map.get("board_name")?.textValue ?? DEFAULT_SETTINGS.boardName;
 	const logoPath = map.get("logo_path")?.textValue ?? DEFAULT_SETTINGS.logoPath;
+	const workloadInProgressLimit =
+		parseInProgressLimit(
+			map.get("workload_in_progress_limit")?.textValue ?? null,
+		) ?? DEFAULT_SETTINGS.workloadInProgressLimit;
 	const version = rows.reduce((max, r) => Math.max(max, r.version), 0);
-	return { boardName, logoPath, version };
+	return { boardName, logoPath, workloadInProgressLimit, version };
 }
 
 export type SettingsAuthCheck =
