@@ -1,4 +1,4 @@
-import { useGanttWindow } from "../../shared/gantt";
+import { GanttWindowControls, useGanttWindow } from "../../shared/gantt";
 import BoardTimelineView from "./BoardTimelineView";
 import type { Card, Column } from "./boardTypes";
 
@@ -13,6 +13,9 @@ export default function BoardTimelinePanel({
 	const controls = useGanttWindow();
 	return (
 		<div data-testid="board-timeline" className="w-full min-w-0">
+			<div className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 pb-3">
+				<GanttWindowControls controls={controls} />
+			</div>
 			<BoardTimelineView
 				columns={columns}
 				windowStart={controls.windowStart}

@@ -14,7 +14,6 @@ import {
 	GanttSidebarItem,
 	GanttTimeline,
 	GanttToday,
-	ganttMilestoneLaneClass,
 } from "../../shared/gantt";
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import { UserAvatar } from "../../shared/UserAvatar";
@@ -140,9 +139,11 @@ export default function BoardTimelineView({
 	}));
 
 	return (
-		<GanttProvider windowStart={windowStart} days={days} milestoneRows={1}>
+		<GanttProvider windowStart={windowStart} days={days}>
 			<GanttSidebar
 				itemCount={groups.reduce((count, g) => count + g.rows.length, 0)}
+				title="Timeline"
+				showMilestones={false}
 			>
 				{groups.map((g) => (
 					<GanttSidebarGroup
@@ -166,7 +167,6 @@ export default function BoardTimelineView({
 			<GanttTimeline>
 				<GanttHeader today={today} />
 				<GanttColumns />
-				<div aria-hidden className={ganttMilestoneLaneClass} />
 				<GanttFeatureList>
 					{groups.map((g) => (
 						<GanttFeatureListGroup

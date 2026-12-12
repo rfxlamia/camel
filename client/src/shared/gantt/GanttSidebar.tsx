@@ -5,9 +5,14 @@ import { ganttMilestoneLaneClass, ganttPhaseClass } from "./GanttContext";
 /** Sticky left column holding one group per phase. */
 export function GanttSidebar({
 	itemCount,
+	title = "Roadmap",
+	showMilestones = true,
 	children,
 }: {
 	itemCount: number;
+	title?: string;
+	/** False leaves out the Milestones lane (and the timeline must too). */
+	showMilestones?: boolean;
 	children: ReactNode;
 }) {
 	return (
@@ -19,20 +24,22 @@ export function GanttSidebar({
 				className="sticky top-0 z-10 flex items-end justify-between gap-2 border-neutral-200 border-b bg-white px-3 pb-2"
 				style={{ height: "var(--gantt-header-height)" }}
 			>
-				<span className="font-semibold text-ink text-sm">Roadmap</span>
+				<span className="font-semibold text-ink text-sm">{title}</span>
 				<span className="text-neutral-600 text-xs tabular-nums">
 					{itemCount} {itemCount === 1 ? "task" : "tasks"}
 				</span>
 			</div>
-			<div
-				className={`flex items-center gap-2 px-3 text-neutral-600 text-xs ${ganttMilestoneLaneClass}`}
-			>
-				<span
-					aria-hidden
-					className="size-2.5 shrink-0 rotate-45 rounded-[3px] border border-primary-500 bg-primary-100 shadow-[inset_0_1px_0_rgb(255_255_255/0.8)]"
-				/>
-				Milestones
-			</div>
+			{showMilestones && (
+				<div
+					className={`flex items-center gap-2 px-3 text-neutral-600 text-xs ${ganttMilestoneLaneClass}`}
+				>
+					<span
+						aria-hidden
+						className="size-2.5 shrink-0 rotate-45 rounded-[3px] border border-primary-500 bg-primary-100 shadow-[inset_0_1px_0_rgb(255_255_255/0.8)]"
+					/>
+					Milestones
+				</div>
+			)}
 			{children}
 		</div>
 	);
