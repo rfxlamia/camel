@@ -239,5 +239,6 @@ Independent audit (opus, 2026-12-13, HEAD 369b202a): **AUDIT: PASS**. AC10–AC1
 
 ## Amendments
 
+- A3 2026-12-13 AC10 reading confirmed: the helper's `ApiError` is the real class (not a hand-written stub). User chose "Push + PR, Closes #109 (Recommended)", whose option text stated the real `ApiError` reading counts as approved.
 - A2 2026-12-13 AC12 location. Original: "... consolidated into one test-support module in `features/tracker/`." New: "... in `client/src/shared/`." Reason: the import wall (FM-RULE-4) scans test files, so `pages/*.test.tsx` cannot deep-import `features/tracker/`. User: "Amend: ke shared/ (Recommended)"; batch run continued through C7: "Lanjut batch (Recommended)".
 - A1 2026-12-12 Item 2 "consider thresholds" DEFERRED — user: "Follow-up issue (Recommended)"; follow-up #291.
