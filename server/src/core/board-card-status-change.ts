@@ -33,6 +33,8 @@ export async function applyBoardCardStatusChange(
 		cardId: number;
 		targetStatusId: number;
 		version?: number;
+		/** False for system moves (GitHub sync) that must not be held by a WIP limit. */
+		enforceWip?: boolean;
 	},
 ): Promise<BoardCardStatusChangeResult> {
 	const card = await trx
@@ -168,7 +170,9 @@ export async function applyBoardCardStatusChange(
 		wipLimit: target.wip_limit,
 		isSameColumn: false,
 	});
-	if (!wip.allowed) return { kind: "wip", reason: wip.reason };
+	if (params.enforceWip !== false && !wip.allowed) {
+		return { kind: "wip", reason: wip.reason };
+	}
 
 	const maxPosition = siblings.at(-1)?.position ?? null;
 	const position = positionBetween(

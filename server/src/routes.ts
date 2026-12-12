@@ -19,6 +19,7 @@ import {
 	focusConfigRouter,
 	focusSessionRouter,
 } from "./modules/focus/index.js";
+import { createGithubConnectionRouter } from "./modules/github/index.js";
 import {
 	createMyWorkPreAuthObservabilityMiddleware,
 	myWorkRouter,
@@ -76,6 +77,7 @@ api.use(focusConfigRouter);
 api.use("/my-work", myWorkRouter);
 
 api.use("/workspaces/:workspaceId/settings", settingsRouter);
+api.use("/workspaces/:workspaceId/github", createGithubConnectionRouter());
 api.use("/workspaces", workspacesRouter);
 api.use("/workspaces/:workspaceId", activityRouter);
 api.use("/workspaces/:workspaceId", starredRouter);

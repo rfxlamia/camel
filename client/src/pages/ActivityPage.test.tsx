@@ -30,6 +30,18 @@ describe("describeEvent comment activity (#237)", () => {
 	});
 });
 
+describe("describeEvent GitHub repo activity (#269)", () => {
+	it("describes connecting and disconnecting a repository", () => {
+		const base = { cardId: null, cardTitle: null };
+		expect(
+			describeEvent(makeEvent({ ...base, type: "github_repo_connected" })),
+		).toBe("connected a GitHub repository");
+		expect(
+			describeEvent(makeEvent({ ...base, type: "github_repo_disconnected" })),
+		).toBe("disconnected the GitHub repository");
+	});
+});
+
 describe("describeEvent attachment activity", () => {
 	it("describes attachment_added with card title and no image markup", () => {
 		const event = makeEvent({

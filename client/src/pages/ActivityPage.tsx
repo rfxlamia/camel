@@ -49,6 +49,16 @@ const TYPE_META: Record<
 		badge: "bg-info-100 text-info-900",
 		dot: "bg-info-500",
 	},
+	github_repo_connected: {
+		label: "GitHub",
+		badge: "bg-neutral-100 text-neutral-800",
+		dot: "bg-neutral-500",
+	},
+	github_repo_disconnected: {
+		label: "GitHub",
+		badge: "bg-neutral-100 text-neutral-800",
+		dot: "bg-neutral-500",
+	},
 };
 
 export default function ActivityPage() {

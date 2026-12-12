@@ -129,6 +129,7 @@ describe("Cycle Map — map data (unit)", () => {
 			"checklist",
 			"comments",
 			"workload",
+			"github",
 		];
 		assert.deepEqual([...map.FEATURES].sort(), [...expectedFeatures].sort());
 		assert.deepEqual(map.SCAN_ROOTS, ["client/src", "server/src"]);
