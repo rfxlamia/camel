@@ -228,11 +228,17 @@ describe("buildTimeline", () => {
 });
 
 describe("placeMilestones", () => {
-	const m = (id: number, name: string, date: string) => ({
+	const m = (
+		id: number,
+		name: string,
+		startDate: string,
+		endDate = startDate,
+	) => ({
 		id,
 		projectId: 1,
 		name,
-		date,
+		startDate,
+		endDate,
 		createdAt: "",
 	});
 	it("keeps milestones in the window, 0-based, in date order", () => {
@@ -250,6 +256,18 @@ describe("placeMilestones", () => {
 		).toEqual([
 			{ milestone: m(3, "Beta", "2026-12-07"), col: 0 },
 			{ milestone: m(1, "GA", "2026-12-20"), col: 13 },
+		]);
+	});
+
+	it("keeps a span that overlaps the window on its first visible day", () => {
+		expect(
+			placeMilestones(
+				[m(1, "Beta", "2026-12-01", "2026-12-10")],
+				"2026-12-07",
+				14,
+			),
+		).toEqual([
+			{ milestone: m(1, "Beta", "2026-12-01", "2026-12-10"), col: 0 },
 		]);
 	});
 });

@@ -20,10 +20,12 @@ interface DragPreview extends GanttDragData {
 	days: number;
 }
 
-const DragPreviewContext = createContext<DragPreview | null>(null);
+const DragPreviewContext = createContext<DragPreview | null | undefined>(
+	undefined,
+);
 
-/** The drag in progress, for a bar to draw where it would land. */
-export function useDragPreview(): DragPreview | null {
+/** Undefined outside a drag area, null inside an idle drag area. */
+export function useDragPreview(): DragPreview | null | undefined {
 	return useContext(DragPreviewContext);
 }
 

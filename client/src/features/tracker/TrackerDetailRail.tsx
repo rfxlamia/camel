@@ -9,6 +9,7 @@ import type { WorkspaceMember } from "../../types";
 import TrackerDateFields from "./TrackerDateFields";
 import TrackerProperties from "./TrackerProperties";
 import type { ItemPropertyPatch } from "./trackerDetailPatch";
+import { itemPercent } from "./trackerTimelineModel";
 import type {
 	TrackerProject,
 	TrackerVocabulary,
@@ -79,6 +80,12 @@ export default function TrackerDetailRail({
 						onStartDateChange={onStartDateChange}
 						onEndDateChange={onEndDateChange}
 					/>
+					<dl className="mt-3 flex items-baseline justify-between gap-3 text-sm">
+						<dt className="text-neutral-600">Progress</dt>
+						<dd className="font-medium text-neutral-900 tabular-nums">
+							{itemPercent(item)}%
+						</dd>
+					</dl>
 					{item.source !== "board" && isTaskOverdue(item) && (
 						<p
 							aria-label="Overdue"

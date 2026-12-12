@@ -193,3 +193,52 @@ test("a start date makes a multi-day bar that can be dragged to new dates", asyn
 	assert.equal(dates.startDate, newStart, "the new start date is saved");
 	assert.equal(dates.dueDate, newDue, "the new due date is saved");
 });
+
+test("saving a milestone outside the calendar range brings it into view", async () => {
+	await page.goto(`${BASE_URL}/projects/${projectId}?view=timeline`);
+	const date = addDays(today, 35);
+	const name = `Release review ${stamp}`;
+	const path = `/api/workspaces/${workspaceId}/tracker/projects/${projectId}/milestones`;
+
+	await page.getByRole("button", { name: "Add milestone" }).click();
+	const form = page.getByRole("form", { name: "Add milestone" });
+	assert.equal(
+		await form
+			.getByLabel("Name")
+			.evaluate((field) => field === document.activeElement),
+		true,
+	);
+	await form.getByLabel("Name").fill(name);
+	await form.getByLabel("Start date").fill(date);
+	await form.getByLabel("End date").fill(date);
+	const saved = page.waitForResponse(
+		(response) =>
+			response.request().method() === "POST" &&
+			new URL(response.url()).pathname === path,
+	);
+	await form.getByRole("button", { name: "Add", exact: true }).click();
+	const result = await saved;
+	assert.equal(result.status(), 201);
+
+	const marker = page.getByRole("button", { name: `Remove milestone ${name}` });
+	await marker.waitFor();
+	const list = await page.request.get(`${BASE_URL}${path}`);
+	assert.equal(list.status(), 200);
+	assert.ok(
+		(await list.json()).milestones.some(
+			(milestone) =>
+				milestone.name === name &&
+				milestone.startDate === date &&
+				milestone.endDate === date,
+		),
+	);
+
+	const deleted = page.waitForResponse(
+		(response) =>
+			response.request().method() === "DELETE" &&
+			new URL(response.url()).pathname.includes("/tracker/milestones/"),
+	);
+	await marker.click();
+	assert.equal((await deleted).status(), 204);
+	await marker.waitFor({ state: "hidden" });
+});

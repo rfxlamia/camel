@@ -3,28 +3,32 @@ import { useDraggable } from "@dnd-kit/core";
 import type { ReactNode } from "react";
 import { type DragMode, shiftSpan } from "../timelineReschedule";
 import { placeBar } from "../trackerTimelineModel";
-import { useGantt } from "./GanttContext";
+import { ganttPhaseClass, useGantt } from "./GanttContext";
 import { useDragPreview } from "./GanttFeatureDrag";
 
 /** The rows under the header, one group per phase. */
 export function GanttFeatureList({ children }: { children: ReactNode }) {
-	return <div className="relative space-y-4 py-2">{children}</div>;
+	return <div className="relative">{children}</div>;
 }
 
-/** A phase's rows; the top padding lines up with the sidebar group header. */
+/** A phase band and the scheduled rows beneath it. */
 export function GanttFeatureListGroup({
 	labelId,
+	bandClassName,
 	children,
 }: {
 	labelId: string;
+	/** Same pastel as the sidebar phase band. */
+	bandClassName: string;
 	children: ReactNode;
 }) {
 	return (
-		<div
-			role="group"
-			aria-labelledby={labelId}
-			style={{ paddingTop: "var(--gantt-row-height)" }}
-		>
+		<div role="group" aria-labelledby={labelId}>
+			<div
+				aria-hidden
+				data-testid="gantt-phase-separator"
+				className={`${bandClassName} ${ganttPhaseClass}`}
+			/>
 			{children}
 		</div>
 	);
@@ -69,6 +73,7 @@ export function GanttFeatureItem({
 }: GanttFeatureItemProps) {
 	const { windowStart, days } = useGantt();
 	const preview = useDragPreview();
+	const canReschedule = preview !== undefined;
 	const span =
 		preview?.featureId === id
 			? shiftSpan({ start, end }, preview.mode, preview.days)
@@ -81,8 +86,8 @@ export function GanttFeatureItem({
 	const box = {
 		left: `calc(var(--gantt-column-width) * ${bar.startCol})`,
 		width: `calc(var(--gantt-column-width) * ${bar.span})`,
-		top: 6,
-		height: "calc(var(--gantt-row-height) - 12px)",
+		top: 8,
+		height: "calc(var(--gantt-row-height) - 16px)",
 	};
 
 	if (!onOpen) {
@@ -91,7 +96,7 @@ export function GanttFeatureItem({
 				role="img"
 				aria-label={label}
 				title={label}
-				className={`absolute overflow-hidden ${shape} ${className}`}
+				className={`absolute z-10 overflow-hidden ${shape} ${className}`}
 				style={box}
 			>
 				{children}
@@ -99,17 +104,20 @@ export function GanttFeatureItem({
 		);
 	}
 	return (
-		<div className="group/bar absolute" style={box}>
+		<div className="group/bar absolute z-10" style={box}>
 			<BarBody
 				id={id}
 				label={label}
+				canReschedule={canReschedule}
 				onOpen={onOpen}
 				className={`${shape} ${className}`}
 			>
 				{children}
 			</BarBody>
-			{!bar.clippedStart && <EdgeHandle id={id} mode="start" />}
-			{!bar.clippedEnd && <EdgeHandle id={id} mode="end" />}
+			{canReschedule && !bar.clippedStart && (
+				<EdgeHandle id={id} mode="start" />
+			)}
+			{canReschedule && !bar.clippedEnd && <EdgeHandle id={id} mode="end" />}
 		</div>
 	);
 }
@@ -117,20 +125,24 @@ export function GanttFeatureItem({
 function BarBody({
 	id,
 	label,
+	canReschedule,
 	onOpen,
 	className,
 	children,
 }: {
 	id: string;
 	label: string;
+	canReschedule: boolean;
 	onOpen: () => void;
 	className: string;
 	children?: ReactNode;
 }) {
 	const { listeners, setNodeRef, isDragging } = useDraggable({
 		id: `${id}:move`,
+		disabled: !canReschedule,
 		data: { featureId: id, mode: "move" },
 	});
+	const cursor = canReschedule ? "cursor-grab" : "cursor-pointer";
 	return (
 		<button
 			ref={setNodeRef}
@@ -139,7 +151,7 @@ function BarBody({
 			title={label}
 			onClick={onOpen}
 			className={`relative block h-full w-full overflow-hidden text-left focus-visible:outline-2 focus-visible:outline-primary-600 focus-visible:outline-offset-2 ${
-				isDragging ? "cursor-grabbing shadow-md" : "cursor-pointer"
+				isDragging ? "cursor-grabbing shadow-md" : cursor
 			} ${className}`}
 			{...listeners}
 		>
@@ -168,12 +180,6 @@ function EdgeHandle({
 				mode === "start" ? "left-0" : "right-0"
 			}`}
 			{...listeners}
-		>
-			<span
-				className={`absolute inset-y-1.5 w-1 rounded-sm bg-neutral-500 opacity-0 transition-opacity group-hover/bar:opacity-60 ${
-					mode === "start" ? "left-0.5" : "right-0.5"
-				}`}
-			/>
-		</div>
+		/>
 	);
 }

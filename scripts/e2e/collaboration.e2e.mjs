@@ -169,7 +169,8 @@ test("a project timeline takes and drops a milestone", async () => {
 		.click();
 	const form = page.getByRole("form", { name: "Add milestone" });
 	await form.getByLabel("Name", { exact: true }).fill("Beta");
-	await form.getByLabel("Date", { exact: true }).fill(today);
+	await form.getByLabel("Start date", { exact: true }).fill(today);
+	await form.getByLabel("End date", { exact: true }).fill(today);
 	await form.getByRole("button", { name: "Add", exact: true }).click();
 
 	const milestones = page.getByRole("list", { name: "Milestones" });

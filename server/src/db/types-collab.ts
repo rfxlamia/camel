@@ -25,8 +25,9 @@ export interface CardChecklistItems {
 export interface TrackerMilestones {
 	created_at: Generated<Timestamp>;
 	created_by: number | null;
-	date: Timestamp;
+	end_date: Timestamp;
 	id: Generated<number>;
+	start_date: Timestamp;
 	name: string;
 	project_id: number;
 	workspace_id: number;

@@ -64,9 +64,11 @@ const CIRCUMFERENCE = 2 * Math.PI * (RADIUS / 2);
 export function StatusGlyph({
 	spec,
 	size = 14,
+	toneClass,
 }: {
 	spec: StatusGlyphSpec;
 	size?: number;
+	toneClass?: string;
 }) {
 	const tone =
 		spec.shape === "done"
@@ -80,7 +82,7 @@ export function StatusGlyph({
 			width={size}
 			height={size}
 			viewBox="0 0 14 14"
-			className={`shrink-0 ${tone}`}
+			className={`shrink-0 ${toneClass ?? tone}`}
 			aria-hidden
 		>
 			{spec.shape === "done" || spec.shape === "cancelled" ? (

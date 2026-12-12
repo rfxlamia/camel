@@ -206,10 +206,39 @@ export function placeMilestones(
 	days: number,
 ): MilestonePlacement[] {
 	return milestones
-		.map((milestone) => ({
-			milestone,
-			col: dayDiff(windowStart, milestone.date),
-		}))
-		.filter((p) => p.col >= 0 && p.col < days)
+		.flatMap((milestone) => {
+			const start = dayDiff(windowStart, milestone.startDate);
+			const end = dayDiff(windowStart, milestone.endDate);
+			const from = Math.min(start, end);
+			const to = Math.max(start, end);
+			if (to < 0 || from >= days) return [];
+			return [{ milestone, col: Math.min(Math.max(from, 0), days - 1) }];
+		})
 		.sort((a, b) => a.col - b.col || a.milestone.id - b.milestone.id);
+}
+
+export const MILESTONE_LABEL_DAYS = 3;
+
+/** Reserve a span beside each marker, stacking labels whose spans intersect. */
+export function layoutMilestoneLabels(
+	placed: MilestonePlacement[],
+	days: number,
+) {
+	const rows: Array<Array<{ start: number; end: number }>> = [];
+	const markers = placed.map((placement) => {
+		const { col } = placement;
+		const labelBefore = col + MILESTONE_LABEL_DAYS >= days;
+		const interval = labelBefore
+			? { start: col - MILESTONE_LABEL_DAYS, end: col }
+			: { start: col, end: col + MILESTONE_LABEL_DAYS };
+		const freeRow = rows.findIndex((row) =>
+			row.every(
+				({ start, end }) => interval.end < start || interval.start > end,
+			),
+		);
+		const row = freeRow === -1 ? rows.length : freeRow;
+		(rows[row] ??= []).push(interval);
+		return { ...placement, row, labelBefore };
+	});
+	return { markers, rowCount: rows.length };
 }

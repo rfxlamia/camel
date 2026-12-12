@@ -22,9 +22,11 @@ export interface GanttContextValue {
 	headerHeight: number;
 }
 
-const SIDEBAR_WIDTH = 280;
+const FALLBACK_SIDEBAR_WIDTH = 224;
 const ROW_HEIGHT = 44;
-const HEADER_HEIGHT = 64;
+const PHASE_HEIGHT = 32;
+const MILESTONE_ROW_HEIGHT = 32;
+const HEADER_HEIGHT = 56;
 const MIN_COLUMN_WIDTH = 32;
 /** Used until the container is measured (and in tests, which have no layout). */
 const FALLBACK_COLUMN_WIDTH = 48;
@@ -33,7 +35,7 @@ const GanttContext = createContext<GanttContextValue>({
 	windowStart: "1970-01-01",
 	days: 14,
 	columnWidth: FALLBACK_COLUMN_WIDTH,
-	sidebarWidth: SIDEBAR_WIDTH,
+	sidebarWidth: FALLBACK_SIDEBAR_WIDTH,
 	rowHeight: ROW_HEIGHT,
 	headerHeight: HEADER_HEIGHT,
 });
@@ -42,18 +44,33 @@ export function useGantt(): GanttContextValue {
 	return useContext(GanttContext);
 }
 
+export const ganttPhaseClass =
+	"h-(--gantt-phase-height) border-neutral-100 border-t";
+export const ganttMilestoneLaneClass =
+	"h-(--gantt-milestones-height) border-neutral-200 border-b";
+
+function sidebarWidthFor(containerWidth: number): number {
+	if (containerWidth <= 0) return FALLBACK_SIDEBAR_WIDTH;
+	return Math.min(248, Math.max(160, Math.round(containerWidth * 0.21)));
+}
+
 /** The day columns share the width left of the sidebar, never below a minimum. */
-export function columnWidthFor(containerWidth: number, days: number): number {
+export function columnWidthFor(
+	containerWidth: number,
+	days: number,
+	sidebarWidth = sidebarWidthFor(containerWidth),
+): number {
 	if (containerWidth <= 0) return FALLBACK_COLUMN_WIDTH;
 	return Math.max(
 		MIN_COLUMN_WIDTH,
-		Math.floor((containerWidth - SIDEBAR_WIDTH) / days),
+		Math.floor((containerWidth - sidebarWidth) / days),
 	);
 }
 
 export interface GanttProviderProps {
 	windowStart: string;
 	days: number;
+	milestoneRows?: number;
 	children: ReactNode;
 	className?: string;
 }
@@ -65,6 +82,7 @@ export interface GanttProviderProps {
 export function GanttProvider({
 	windowStart,
 	days,
+	milestoneRows = 0,
 	children,
 	className = "",
 }: GanttProviderProps) {
@@ -81,23 +99,26 @@ export function GanttProvider({
 		return () => observer.disconnect();
 	}, []);
 
-	const value = useMemo<GanttContextValue>(
-		() => ({
+	const value = useMemo<GanttContextValue>(() => {
+		const sidebarWidth = sidebarWidthFor(containerWidth);
+		return {
 			windowStart,
 			days,
-			columnWidth: columnWidthFor(containerWidth, days),
-			sidebarWidth: SIDEBAR_WIDTH,
+			columnWidth: columnWidthFor(containerWidth, days, sidebarWidth),
+			sidebarWidth,
 			rowHeight: ROW_HEIGHT,
 			headerHeight: HEADER_HEIGHT,
-		}),
-		[windowStart, days, containerWidth],
-	);
+		};
+	}, [windowStart, days, containerWidth]);
 
 	const cssVariables = {
 		"--gantt-column-width": `${value.columnWidth}px`,
 		"--gantt-header-height": `${HEADER_HEIGHT}px`,
-		"--gantt-row-height": `${ROW_HEIGHT}px`,
-		"--gantt-sidebar-width": `${SIDEBAR_WIDTH}px`,
+		"--gantt-row-height": `var(--gantt-touch-row-height, ${ROW_HEIGHT}px)`,
+		"--gantt-phase-height": `${PHASE_HEIGHT}px`,
+		"--gantt-milestone-row-height": `${MILESTONE_ROW_HEIGHT}px`,
+		"--gantt-milestones-height": `${MILESTONE_ROW_HEIGHT * milestoneRows}px`,
+		"--gantt-sidebar-width": `${value.sidebarWidth}px`,
 		gridTemplateColumns: "var(--gantt-sidebar-width) 1fr",
 	} as CSSProperties;
 
@@ -105,7 +126,7 @@ export function GanttProvider({
 		<GanttContext.Provider value={value}>
 			<div
 				ref={ref}
-				className={`gantt relative isolate grid w-full overflow-x-auto rounded-lg border border-neutral-200 bg-white ${className}`}
+				className={`gantt relative isolate grid w-full overflow-x-auto rounded-xl border border-neutral-200 bg-white shadow-sm any-pointer-coarse:[--gantt-touch-row-height:3rem] ${className}`}
 				style={cssVariables}
 			>
 				{children}

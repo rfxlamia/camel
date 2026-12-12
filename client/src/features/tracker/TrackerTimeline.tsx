@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { formatDueDate } from "../../shared/boardViewUtils";
+import { formatDueDate, formatDueRange } from "../../shared/boardViewUtils";
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import {
 	GanttColumns,
@@ -13,17 +13,18 @@ import {
 	GanttProvider,
 	GanttSidebar,
 	GanttSidebarGroup,
-	GanttSidebarItem,
 	GanttTimeline,
 	GanttToday,
+	ganttMilestoneLaneClass,
 } from "./gantt";
 import { TrackerGanttBarContent } from "./TrackerGanttBarContent";
 import { TrackerProgressChip } from "./TrackerProgressBar";
+import { TrackerRoadmapItem } from "./TrackerRoadmapItem";
+import "./trackerRoadmap.css";
 import type { DragMode } from "./timelineReschedule";
 import {
-	addDays,
 	buildTimeline,
-	dayDiff,
+	layoutMilestoneLabels,
 	placeMilestones,
 	type TimelineRow,
 } from "./trackerTimelineModel";
@@ -89,7 +90,7 @@ function ItemRow({
 				end={row.dates.end}
 				label={barLabel(row)}
 				onOpen={onOpen}
-				className={`outline outline-1 -outline-offset-1 outline-current ${palette.surface} ${palette.ink}`}
+				className={`tracker-roadmap-bar ${palette.ink} ${palette.roadmap}`}
 			>
 				<TrackerGanttBarContent row={row} />
 			</GanttFeatureItem>
@@ -114,10 +115,10 @@ export function TrackerTimeline({
 }: TrackerTimelineProps) {
 	const idBase = useId();
 	const timeline = buildTimeline(project, itemsByPhase, windowStart, days);
-	const last = addDays(windowStart, days - 1);
-	const todayCol = dayDiff(windowStart, today);
-	const todayInView = todayCol >= 0 && todayCol < days;
-	const placed = placeMilestones(milestones, windowStart, days);
+	const { markers, rowCount } = layoutMilestoneLabels(
+		placeMilestones(milestones, windowStart, days),
+		days,
+	);
 	const groups = timeline.groups.map((g) => ({
 		...g,
 		labelId: `${idBase}-phase-${g.key}`,
@@ -128,7 +129,11 @@ export function TrackerTimeline({
 	const rows = (
 		<GanttFeatureList>
 			{groups.map((g) => (
-				<GanttFeatureListGroup key={g.key} labelId={g.labelId}>
+				<GanttFeatureListGroup
+					key={g.key}
+					labelId={g.labelId}
+					bandClassName={g.palette.surface}
+				>
 					{g.all.map((row) => (
 						<ItemRow
 							key={row.item.key}
@@ -146,16 +151,17 @@ export function TrackerTimeline({
 
 	return (
 		<div className="px-4 pb-8 md:px-6">
-			<div className="mb-2 text-neutral-600 text-sm">
-				<p>
-					{formatDueDate(windowStart)} to {formatDueDate(last)}
-				</p>
-				{todayInView && (
-					<span className="sr-only">, today is {formatDueDate(today)}</span>
-				)}
-			</div>
-			<GanttProvider windowStart={windowStart} days={days}>
-				<GanttSidebar>
+			<GanttProvider
+				windowStart={windowStart}
+				days={days}
+				milestoneRows={Math.max(1, rowCount)}
+			>
+				<GanttSidebar
+					itemCount={groups.reduce(
+						(count, group) => count + group.all.length,
+						0,
+					)}
+				>
 					{groups.map((g) => (
 						<GanttSidebarGroup
 							key={g.key}
@@ -163,28 +169,16 @@ export function TrackerTimeline({
 							name={g.name}
 							count={g.all.length}
 							dotClassName={g.palette.dot}
+							bandClassName={g.palette.surface}
 							aside={<TrackerProgressChip rollup={g.rollup} />}
 						>
 							{g.all.map((row) => (
-								<GanttSidebarItem key={row.item.key}>
-									{open ? (
-										<button
-											type="button"
-											onClick={open(row.item)}
-											className="w-fit max-w-full cursor-pointer truncate text-left font-medium text-neutral-900 text-sm hover:underline focus-visible:outline-2 focus-visible:outline-primary-600"
-										>
-											{row.item.title}
-										</button>
-									) : (
-										<p className="truncate font-medium text-neutral-900 text-sm">
-											{row.item.title}
-										</p>
-									)}
-									<p className="truncate text-neutral-500 text-xs">
-										<span>{row.assignee}</span>
-										<span aria-hidden> · {row.percent}%</span>
-									</p>
-								</GanttSidebarItem>
+								<TrackerRoadmapItem
+									key={row.item.key}
+									row={row}
+									toneClass={g.palette.ink}
+									onOpen={open?.(row.item)}
+								/>
 							))}
 						</GanttSidebarGroup>
 					))}
@@ -192,6 +186,38 @@ export function TrackerTimeline({
 				<GanttTimeline>
 					<GanttHeader today={today} />
 					<GanttColumns />
+					<div aria-hidden className={ganttMilestoneLaneClass} />
+					{rowCount > 0 && (
+						<ul
+							aria-label="Milestones"
+							className="pointer-events-none absolute inset-0"
+						>
+							{markers.map(({ milestone, col, row, labelBefore }, index) => (
+								<GanttMarker
+									key={milestone.id}
+									col={col}
+									row={row}
+									labelBefore={labelBefore}
+									label={milestone.name}
+									detail={
+										milestone.startDate === milestone.endDate
+											? formatDueDate(milestone.startDate)
+											: (formatDueRange(
+													milestone.startDate,
+													milestone.endDate,
+												) ?? formatDueDate(milestone.startDate))
+									}
+									markClassName={getTrackerPalette(index).mark}
+									removeLabel={`Remove milestone ${milestone.name}`}
+									onRemove={
+										onRemoveMilestone
+											? () => onRemoveMilestone(milestone)
+											: undefined
+									}
+								/>
+							))}
+						</ul>
+					)}
 					{onReschedule ? (
 						<GanttDragArea
 							onMove={(key, mode, days) => {
@@ -203,27 +229,6 @@ export function TrackerTimeline({
 						</GanttDragArea>
 					) : (
 						rows
-					)}
-					{placed.length > 0 && (
-						<ul
-							aria-label="Milestones"
-							className="pointer-events-none absolute inset-0"
-						>
-							{placed.map(({ milestone }) => (
-								<GanttMarker
-									key={milestone.id}
-									date={milestone.date}
-									label={milestone.name}
-									detail={formatDueDate(milestone.date)}
-									removeLabel={`Remove milestone ${milestone.name}`}
-									onRemove={
-										onRemoveMilestone
-											? () => onRemoveMilestone(milestone)
-											: undefined
-									}
-								/>
-							))}
-						</ul>
 					)}
 					<GanttToday today={today} />
 				</GanttTimeline>

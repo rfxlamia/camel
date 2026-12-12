@@ -5,6 +5,7 @@ import {
 	addDays,
 	dayDiff,
 	isWeekend,
+	MILESTONE_LABEL_DAYS,
 	weekdayLabel,
 	weekSpans,
 } from "../trackerTimelineModel";
@@ -32,10 +33,10 @@ export function GanttHeader({ today }: { today: string }) {
 	return (
 		<div
 			aria-hidden
-			className="sticky top-0 z-20 flex flex-col border-neutral-200 border-b bg-white text-center text-neutral-500 text-xs"
+			className="sticky top-0 z-20 flex flex-col border-neutral-200 border-b bg-white text-center text-neutral-600 text-xs"
 			style={{ height: "var(--gantt-header-height)" }}
 		>
-			<div className="grid h-6 border-neutral-100 border-b" style={columns}>
+			<div className="grid h-5 border-neutral-100 border-b" style={columns}>
 				{weekSpans(windowStart, days).map((week) => {
 					const label = formatDueRange(week.start, week.end) ?? "";
 					return (
@@ -43,7 +44,7 @@ export function GanttHeader({ today }: { today: string }) {
 							key={week.start}
 							data-testid="gantt-week"
 							title={label}
-							className="truncate whitespace-nowrap border-neutral-100 border-l px-2 pt-1 text-left font-medium text-neutral-700"
+							className="truncate whitespace-nowrap border-neutral-100 border-l px-2 pt-0.5 text-left font-medium text-neutral-700"
 							style={{ gridColumn: `${week.startCol + 1} / span ${week.span}` }}
 						>
 							{label}
@@ -55,21 +56,26 @@ export function GanttHeader({ today }: { today: string }) {
 				{Array.from({ length: days }, (_, i) => {
 					const day = addDays(windowStart, i);
 					const weekend = isWeekend(day);
+					const isToday = day === today;
 					return (
 						<span
 							key={day}
 							data-testid="gantt-day"
 							data-weekend={weekend || undefined}
-							className={`flex flex-col items-center justify-end pb-1.5 ${
-								day === today
-									? "font-semibold text-error-700"
+							className={`flex flex-col items-center justify-end pb-0.5 ${
+								isToday
+									? "bg-ink font-semibold text-white"
 									: weekend
 										? "bg-neutral-50"
 										: ""
 							}`}
 						>
-							<span>{weekdayLabel(day).slice(0, 1)}</span>
-							<span className="tabular-nums">{Number(day.slice(8))}</span>
+							<span className={isToday ? "text-[10px] leading-3" : undefined}>
+								{isToday ? "Today" : weekdayLabel(day).slice(0, 1)}
+							</span>
+							<span className="font-medium tabular-nums">
+								{Number(day.slice(8))}
+							</span>
 						</span>
 					);
 				})}
@@ -120,62 +126,66 @@ export function GanttToday({ today }: { today: string }) {
 		<div
 			aria-hidden
 			data-testid="timeline-today"
-			className="pointer-events-none absolute top-0 bottom-0 z-20 w-px bg-error-500"
-			style={{ left: `calc(var(--gantt-column-width) * ${col + 0.5})` }}
-		>
-			<span
-				className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-error-500 px-2 py-0.5 font-medium text-white text-xs"
-				style={{ top: "calc(var(--gantt-header-height) + 2px)" }}
-			>
-				Today
-			</span>
-		</div>
+			className="pointer-events-none absolute bottom-0 z-[5] w-0.5 -translate-x-1/2 bg-ink"
+			style={{
+				left: `calc(var(--gantt-column-width) * ${col + 0.5})`,
+				top: "var(--gantt-header-height)",
+			}}
+		/>
 	);
 }
 
 export interface GanttMarkerProps {
-	date: string;
+	col: number;
+	row: number;
+	labelBefore: boolean;
 	label: string;
 	/** Text after the label for screen readers and the tooltip. */
 	detail: string;
+	/** Border and fill classes for the diamond and its dashed line. */
+	markClassName?: string;
 	onRemove?: () => void;
 	removeLabel?: string;
 }
 
-/** A milestone: a diamond and its name under the header, then a dashed line through all rows. */
+/** The label sits beside its date marker; the dashed line extends through the task rows. */
 export function GanttMarker({
-	date,
+	col,
+	row,
+	labelBefore,
 	label,
 	detail,
+	markClassName = "border-warning-500 bg-warning-100",
 	onRemove,
 	removeLabel,
 }: GanttMarkerProps) {
-	const { windowStart, days } = useGantt();
-	const col = columnOf(windowStart, days, date);
-	if (col === null) return null;
 	return (
 		<li
-			className="pointer-events-none absolute bottom-0 z-20 flex w-0 flex-col items-center"
+			className="absolute bottom-0 w-0"
 			style={{
 				left: `calc(var(--gantt-column-width) * ${col + 0.5})`,
-				// Below the header and the Today label, in the band above the rows.
-				top: "calc(var(--gantt-header-height) + 24px)",
+				top: `calc(var(--gantt-header-height) + var(--gantt-milestone-row-height) * ${row})`,
 			}}
 			title={`${label}, ${detail}`}
 		>
-			<span className="pointer-events-auto flex items-center gap-1.5 whitespace-nowrap rounded-md bg-warning-100 px-2 py-0.5 text-neutral-800 text-xs">
-				<span
-					aria-hidden
-					data-testid="gantt-milestone-diamond"
-					className="size-2.5 shrink-0 rotate-45 rounded-[2px] bg-warning-500"
-				/>
-				<span>{label}</span>
+			<span
+				aria-hidden
+				data-testid="gantt-milestone-diamond"
+				className={`absolute top-[calc(var(--gantt-milestone-row-height)/2)] z-20 size-3 -translate-1/2 rotate-45 rounded-[3px] border shadow-[inset_0_1px_0_rgb(255_255_255/0.8)] ${markClassName}`}
+			/>
+			<span
+				className={`pointer-events-auto absolute z-20 flex h-(--gantt-milestone-row-height) w-max items-center gap-1 whitespace-nowrap text-neutral-800 text-xs ${labelBefore ? "right-2" : "left-2"}`}
+				style={{
+					maxWidth: `min(9rem, calc(var(--gantt-column-width) * ${MILESTONE_LABEL_DAYS} - 0.75rem))`,
+				}}
+			>
+				<span className="min-w-0 truncate font-medium">{label}</span>
 				<span className="sr-only">, {detail}</span>
 				{onRemove && (
 					<button
 						type="button"
 						aria-label={removeLabel}
-						className="rounded px-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800"
+						className="grid size-6 shrink-0 place-items-center rounded text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-2 focus-visible:outline-primary-600"
 						onClick={onRemove}
 					>
 						×
@@ -185,7 +195,7 @@ export function GanttMarker({
 			<span
 				aria-hidden
 				data-testid="gantt-milestone-line"
-				className="w-0 flex-1 border-warning-500 border-l border-dashed"
+				className={`absolute top-[calc(var(--gantt-milestone-row-height)/2)] bottom-0 z-[6] border-l border-dashed ${markClassName}`}
 			/>
 		</li>
 	);

@@ -105,42 +105,46 @@ afterAll(async () => {
 describe.skipIf(!process.env.RUN_INTEGRATION)("project milestones API", () => {
 	it("adds milestones and lists them in date order", async () => {
 		const projectId = await insertProject(fx.workspaceId, "Launch");
-		const late = await request(app)
-			.post(milestonesPath(projectId))
-			.send({ name: "  GA ", date: "2026-12-20" });
+		const late = await request(app).post(milestonesPath(projectId)).send({
+			name: "  GA ",
+			startDate: "2026-12-18",
+			endDate: "2026-12-20",
+		});
 		expect(late.status).toBe(201);
 		expect(late.body).toEqual({
 			id: expect.any(Number),
 			projectId,
 			name: "GA",
-			date: "2026-12-20",
+			startDate: "2026-12-18",
+			endDate: "2026-12-20",
 			createdAt: expect.any(String),
 		});
 		await request(app)
 			.post(milestonesPath(projectId))
-			.send({ name: "Beta", date: "2026-12-08" })
+			.send({ name: "Beta", startDate: "2026-12-08", endDate: "2026-12-08" })
 			.expect(201);
 
 		const list = await request(app).get(milestonesPath(projectId));
 		expect(list.status).toBe(200);
 		expect(
-			list.body.milestones.map((m: { name: string; date: string }) => [
+			list.body.milestones.map((m: { name: string; startDate: string }) => [
 				m.name,
-				m.date,
+				m.startDate,
 			]),
 		).toEqual([
 			["Beta", "2026-12-08"],
-			["GA", "2026-12-20"],
+			["GA", "2026-12-18"],
 		]);
 	});
 
 	it("rejects a bad name or date with 400", async () => {
 		const projectId = await insertProject(fx.workspaceId, "Launch");
 		for (const body of [
-			{ name: "", date: "2026-12-20" },
-			{ name: "x".repeat(201), date: "2026-12-20" },
-			{ name: "Beta", date: "2026-02-30" },
-			{ name: "Beta", date: "20-12-2026" },
+			{ name: "", startDate: "2026-12-20", endDate: "2026-12-20" },
+			{ name: "x".repeat(201), startDate: "2026-12-20", endDate: "2026-12-20" },
+			{ name: "Beta", startDate: "2026-02-30", endDate: "2026-12-20" },
+			{ name: "Beta", startDate: "20-12-2026", endDate: "2026-12-20" },
+			{ name: "Beta", startDate: "2026-12-20", endDate: "2026-12-01" },
 		]) {
 			const res = await request(app).post(milestonesPath(projectId)).send(body);
 			expect(res.status).toBe(400);
@@ -153,7 +157,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project milestones API", () => {
 	it("returns 404 for foreign, deleted or missing projects and milestones", async () => {
 		const foreign = await insertProject(fx.foreignWorkspaceId, "Theirs");
 		const deleted = await insertProject(fx.workspaceId, "Gone", true);
-		const body = { name: "M", date: "2026-12-20" };
+		const body = {
+			name: "M",
+			startDate: "2026-12-20",
+			endDate: "2026-12-20",
+		};
 		for (const id of [foreign, deleted, 999999]) {
 			expect((await request(app).get(milestonesPath(id))).status).toBe(404);
 			expect(
@@ -161,8 +169,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project milestones API", () => {
 			).toBe(404);
 		}
 		const { rows } = await pool.query(
-			`INSERT INTO tracker_milestones (workspace_id, project_id, name, date)
-       VALUES ($1, $2, 'Theirs', '2026-12-20') RETURNING id`,
+			`INSERT INTO tracker_milestones (workspace_id, project_id, name, start_date, end_date)
+       VALUES ($1, $2, 'Theirs', '2026-12-20', '2026-12-20') RETURNING id`,
 			[fx.foreignWorkspaceId, foreign],
 		);
 		expect((await request(app).delete(milestonePath(rows[0].id))).status).toBe(
@@ -183,7 +191,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project milestones API", () => {
 		const projectId = await insertProject(fx.workspaceId, "Launch");
 		const created = await request(app)
 			.post(milestonesPath(projectId))
-			.send({ name: "Beta", date: "2026-12-08" });
+			.send({ name: "Beta", startDate: "2026-12-08", endDate: "2026-12-08" });
 		expect(created.status).toBe(201);
 		expect(
 			(await request(app).delete(milestonePath(created.body.id))).status,

@@ -190,7 +190,7 @@ export function createTrackerApi(request: ApiRequest) {
 		createTrackerMilestone: (
 			workspaceId: number,
 			projectId: number,
-			body: { name: string; date: string },
+			body: { name: string; startDate: string; endDate: string },
 		) =>
 			request<TrackerMilestone>(
 				`/workspaces/${workspaceId}/tracker/projects/${projectId}/milestones`,

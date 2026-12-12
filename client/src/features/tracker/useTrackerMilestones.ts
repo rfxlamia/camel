@@ -39,11 +39,12 @@ export function useTrackerMilestones(
 
 	/** Adds a milestone; throws a message to show when it fails. */
 	const add = useCallback(
-		async (name: string, date: string) => {
+		async (name: string, startDate: string, endDate: string) => {
 			try {
 				await api.createTrackerMilestone(workspaceId, projectId, {
 					name,
-					date,
+					startDate,
+					endDate,
 				});
 			} catch (err) {
 				throw new Error(

@@ -29,6 +29,10 @@ for (const today of [
 			assert.ok(inWindow(item.endDate), item.endDate);
 			assert.ok(item.startDate <= item.endDate);
 		}
-		for (const m of milestones) assert.ok(inWindow(m.date), m.date);
+		for (const milestone of milestones) {
+			assert.ok(inWindow(milestone.startDate), milestone.startDate);
+			assert.ok(inWindow(milestone.endDate), milestone.endDate);
+			assert.ok(milestone.startDate <= milestone.endDate);
+		}
 	});
 }

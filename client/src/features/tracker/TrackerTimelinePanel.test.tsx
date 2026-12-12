@@ -25,11 +25,17 @@ vi.mock("../../api", () => ({
 }));
 
 const project = { id: 3, phases: [] } as unknown as TrackerProject;
-const ms = (id: number, name: string, date: string): TrackerMilestone => ({
+const ms = (
+	id: number,
+	name: string,
+	startDate: string,
+	endDate = startDate,
+): TrackerMilestone => ({
 	id,
 	projectId: 3,
 	name,
-	date,
+	startDate,
+	endDate,
 	createdAt: "",
 });
 
@@ -55,6 +61,14 @@ afterEach(() => {
 });
 
 describe("TrackerTimelinePanel milestones (#237)", () => {
+	it("paints Today as an ink button", () => {
+		listTrackerMilestones.mockResolvedValue({ milestones: [] });
+		renderPanel();
+		const today = screen.getByRole("button", { name: "Today" });
+		expect(today.classList.contains("bg-ink")).toBe(true);
+		expect(today.classList.contains("text-white")).toBe(true);
+	});
+
 	it("loads the project's milestones onto the timeline", async () => {
 		listTrackerMilestones.mockResolvedValue({
 			milestones: [ms(1, "Beta", "2026-12-10")],
@@ -72,11 +86,18 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		renderPanel();
 		fireEvent.click(screen.getByRole("button", { name: "Add milestone" }));
 		const form = screen.getByRole("form", { name: "Add milestone" });
+		expect(form.parentElement?.className).toContain("left-0");
+		expect(form.parentElement?.className).toContain(
+			"@min-[48rem]/project:right-0",
+		);
 		const add = within(form).getByRole("button", { name: "Add" });
 		fireEvent.change(within(form).getByLabelText("Name"), {
 			target: { value: "   " },
 		});
-		fireEvent.change(within(form).getByLabelText("Date"), {
+		fireEvent.change(within(form).getByLabelText("Start date"), {
+			target: { value: "2026-12-18" },
+		});
+		fireEvent.change(within(form).getByLabelText("End date"), {
 			target: { value: "2026-12-18" },
 		});
 		expect((add as HTMLButtonElement).disabled).toBe(true);
@@ -87,7 +108,8 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		await waitFor(() => expect(milestoneList().textContent).toContain("GA"));
 		expect(createTrackerMilestone).toHaveBeenCalledWith(7, 3, {
 			name: "GA",
-			date: "2026-12-18",
+			startDate: "2026-12-18",
+			endDate: "2026-12-18",
 		});
 		expect(screen.queryByRole("form", { name: "Add milestone" })).toBe(null);
 	});
@@ -103,7 +125,10 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		fireEvent.change(within(form).getByLabelText("Name"), {
 			target: { value: "GA" },
 		});
-		fireEvent.change(within(form).getByLabelText("Date"), {
+		fireEvent.change(within(form).getByLabelText("Start date"), {
+			target: { value: "2026-12-18" },
+		});
+		fireEvent.change(within(form).getByLabelText("End date"), {
 			target: { value: "2026-12-18" },
 		});
 		fireEvent.click(within(form).getByRole("button", { name: "Add" }));
@@ -113,6 +138,61 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		expect(
 			(within(form).getByLabelText("Name") as HTMLInputElement).value,
 		).toBe("GA");
+	});
+
+	it("brings a newly saved milestone outside the current range into view", async () => {
+		const launch = ms(4, "Launch", "2027-01-15");
+		listTrackerMilestones
+			.mockResolvedValueOnce({ milestones: [] })
+			.mockResolvedValue({ milestones: [launch] });
+		createTrackerMilestone.mockResolvedValue(launch);
+		renderPanel();
+		fireEvent.click(screen.getByRole("button", { name: "Add milestone" }));
+		const form = within(screen.getByRole("form", { name: "Add milestone" }));
+		fireEvent.change(form.getByLabelText("Name"), {
+			target: { value: launch.name },
+		});
+		fireEvent.change(form.getByLabelText("Start date"), {
+			target: { value: launch.startDate },
+		});
+		fireEvent.change(form.getByLabelText("End date"), {
+			target: { value: launch.endDate },
+		});
+		fireEvent.click(form.getByRole("button", { name: "Add" }));
+		expect(
+			await screen.findByRole("button", { name: "Remove milestone Launch" }),
+		).toBeTruthy();
+		expect(screen.getByText("Jan 4 to Jan 17")).toBeTruthy();
+	});
+
+	it("right-aligns the milestone popover when it would overflow the clip edge", () => {
+		renderPanel();
+		const rect = (right: number) =>
+			({
+				right,
+				left: right - 320,
+				top: 0,
+				bottom: 0,
+				width: 320,
+				height: 0,
+			}) as DOMRect;
+		const spy = vi
+			.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+			.mockImplementation(function (this: HTMLElement) {
+				return this.classList.contains("tracker-milestone-popover")
+					? rect(2000)
+					: rect(800);
+			});
+		try {
+			fireEvent.click(screen.getByRole("button", { name: "Add milestone" }));
+			const popover = screen
+				.getByRole("form", { name: "Add milestone" })
+				.closest(".tracker-milestone-popover");
+			expect(popover?.classList.contains("right-0")).toBe(true);
+			expect(popover?.classList.contains("left-0")).toBe(false);
+		} finally {
+			spy.mockRestore();
+		}
 	});
 
 	it("removes a milestone", async () => {
