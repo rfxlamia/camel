@@ -3,6 +3,7 @@ import {
 	buildBoardTimeline,
 	cardDates,
 	cardPercent,
+	cardRescheduleChange,
 	unscheduledCards,
 } from "./boardTimelineModel";
 import type { Card, Column } from "./boardTypes";
@@ -179,5 +180,33 @@ describe("unscheduledCards", () => {
 			}),
 		]);
 		expect(cards.map((c) => c.id)).toEqual([1, 4, 5]);
+	});
+});
+
+describe("cardRescheduleChange", () => {
+	it("moves the start and due dates together", () => {
+		expect(
+			cardRescheduleChange(
+				card({ id: 1, startDate: "2026-12-08", dueDate: "2026-12-10" }),
+				"move",
+				2,
+			),
+		).toStrictEqual({ startDate: "2026-12-10", dueDate: "2026-12-12" });
+	});
+
+	it("adds a start date when a due-only card is stretched back", () => {
+		expect(
+			cardRescheduleChange(card({ id: 1, dueDate: "2026-12-10" }), "start", -2),
+		).toStrictEqual({ startDate: "2026-12-08" });
+	});
+
+	it("adds a due date when a start-only card is stretched forward", () => {
+		expect(
+			cardRescheduleChange(card({ id: 1, startDate: "2026-12-10" }), "end", 1),
+		).toStrictEqual({ dueDate: "2026-12-11" });
+	});
+
+	it("is null without dates", () => {
+		expect(cardRescheduleChange(card({ id: 1 }), "move", 1)).toBeNull();
 	});
 });

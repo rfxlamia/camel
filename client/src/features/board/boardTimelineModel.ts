@@ -2,7 +2,9 @@ import { isCardDone } from "../../shared/boardViewUtils";
 import {
 	type BarPlacement,
 	type DateSpan,
+	type DragMode,
 	placeBar,
+	rescheduleDates,
 } from "../../shared/gantt/ganttDates";
 import type { Card, Column } from "./boardTypes";
 
@@ -23,6 +25,25 @@ export function cardPercent(card: Card): number {
 	const total = card.checklist?.total ?? 0;
 	if (total > 0) return Math.round(((card.checklist?.done ?? 0) / total) * 100);
 	return 0;
+}
+
+/** The card dates a timeline drag changes, or null when nothing changes. */
+export function cardRescheduleChange(
+	card: Card,
+	mode: DragMode,
+	days: number,
+): { startDate?: string; dueDate?: string } | null {
+	const dates = rescheduleDates(
+		card.startDate ?? null,
+		card.dueDate,
+		mode,
+		days,
+	);
+	if (!dates) return null;
+	const change: { startDate?: string; dueDate?: string } = {};
+	if (dates.start !== undefined) change.startDate = dates.start;
+	if (dates.end !== undefined) change.dueDate = dates.end;
+	return change;
 }
 
 export interface BoardTimelineRow {

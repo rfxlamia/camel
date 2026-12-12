@@ -1,4 +1,4 @@
-import { type DragMode, shiftSpan } from "../../shared/gantt/ganttDates";
+import { type DragMode, rescheduleDates } from "../../shared/gantt/ganttDates";
 import { applyItemPatch, type ItemPatchContext } from "./trackerItemPatch";
 import type { WorkItem } from "./trackerTypes";
 
@@ -10,9 +10,7 @@ export type RescheduleChange = {
 
 /**
  * The date fields a drag changes on the item itself. A board card ends on its
- * due date, a tracker item on its end date. Moving keeps a missing date
- * missing; stretching a one-day bar adds the edge that was dragged. Returns
- * null when nothing would change.
+ * due date, a tracker item on its end date (see `rescheduleDates`).
  */
 export function rescheduleChange(
 	item: WorkItem,
@@ -20,21 +18,17 @@ export function rescheduleChange(
 	days: number,
 ): RescheduleChange | null {
 	const endField = item.source === "board" ? "dueDate" : "endDate";
-	const start = item.startDate ?? null;
-	const end = item[endField] ?? null;
-	if (days === 0 || (start === null && end === null)) return null;
-
-	const next = shiftSpan(
-		{ start: start ?? end!, end: end ?? start! },
+	const dates = rescheduleDates(
+		item.startDate ?? null,
+		item[endField] ?? null,
 		mode,
 		days,
 	);
+	if (!dates) return null;
 	const change: RescheduleChange = {};
-	const startMoves = mode !== "end" && (start !== null || mode === "start");
-	const endMoves = mode !== "start" && (end !== null || mode === "end");
-	if (startMoves && next.start !== start) change.startDate = next.start;
-	if (endMoves && next.end !== end) change[endField] = next.end;
-	return Object.keys(change).length > 0 ? change : null;
+	if (dates.start !== undefined) change.startDate = dates.start;
+	if (dates.end !== undefined) change[endField] = dates.end;
+	return change;
 }
 
 /** Optimistically saves a drag through the work-item mutation layer. */

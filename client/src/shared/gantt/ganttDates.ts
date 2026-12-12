@@ -113,3 +113,29 @@ export function shiftSpan(span: DateSpan, mode: DragMode, days: number) {
 	const end = addDays(span.end, days);
 	return { start: span.start, end: end < span.start ? span.start : end };
 }
+
+/**
+ * The dates a drag changes. Moving keeps a missing date missing; stretching
+ * a one-day bar adds the edge that was dragged. Returns null when nothing
+ * would change.
+ */
+export function rescheduleDates(
+	start: string | null,
+	end: string | null,
+	mode: DragMode,
+	days: number,
+): { start?: string; end?: string } | null {
+	if (days === 0 || (start === null && end === null)) return null;
+
+	const next = shiftSpan(
+		{ start: start ?? end!, end: end ?? start! },
+		mode,
+		days,
+	);
+	const change: { start?: string; end?: string } = {};
+	const startMoves = mode !== "end" && (start !== null || mode === "start");
+	const endMoves = mode !== "start" && (end !== null || mode === "end");
+	if (startMoves && next.start !== start) change.start = next.start;
+	if (endMoves && next.end !== end) change.end = next.end;
+	return Object.keys(change).length > 0 ? change : null;
+}
