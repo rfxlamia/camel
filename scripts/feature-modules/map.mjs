@@ -15,6 +15,7 @@ export const FEATURES = [
 	"auth",
 	"checklist",
 	"comments",
+	"github",
 ];
 
 /** Repository paths scanned by the feature-module guard. */

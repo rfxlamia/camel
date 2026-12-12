@@ -50,6 +50,9 @@ const envSchema = z.object({
 	GOOGLE_CLIENT_SECRET: z.string().optional(),
 	GITHUB_CLIENT_ID: z.string().optional(),
 	GITHUB_CLIENT_SECRET: z.string().optional(),
+	// Webhook secret set on the Camel GitHub App (#269 issue sync).
+	// Unset or empty: POST /api/github/webhook answers 503.
+	GITHUB_WEBHOOK_SECRET: z.string().optional(),
 	BETTER_AUTH_SECRET: z.string().default("dev-secret-change-in-production"),
 	APP_BASE_URL: z.string().default("http://localhost:3001"),
 	CLIENT_URL: z.string().default("http://localhost:5173"),

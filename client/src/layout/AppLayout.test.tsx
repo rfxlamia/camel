@@ -466,6 +466,9 @@ describe("AppLayout shared page header", () => {
 	});
 
 	beforeEach(() => {
+		vi.spyOn(api, "getGithubConnection").mockResolvedValue({
+			connection: null,
+		});
 		mockNotifications.mockReturnValue({
 			notifications: [],
 			unreadCount: 0,

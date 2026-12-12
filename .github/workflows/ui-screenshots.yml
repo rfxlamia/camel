@@ -65,6 +65,10 @@ jobs:
       AGENT_SPEND_KILL_SWITCH: "true"
       SHOTS_DIR: ui-screenshots-out
       TEAMMATE_USERNAME: sinta
+      # GitHub issue sync e2e (#269): a throwaway webhook secret for this
+      # localhost server only, and the repo id of the test connection below.
+      GITHUB_WEBHOOK_SECRET: ci-webhook-secret-not-a-real-secret
+      GITHUB_E2E_REPO_ID: "269000269"
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -140,6 +144,25 @@ jobs:
           BASE_URL: http://127.0.0.1:5173
           OUT_DIR: ${{ env.SHOTS_DIR }}
         run: node scripts/ui-screenshots.mjs
+
+      # Connect a fake repo to the demo workspace for the GitHub issue sync
+      # e2e. After the screenshots, so the Settings shot shows no connection.
+      # CI database only; the app never calls GitHub for this row.
+      - name: Connect a test GitHub repo to the demo workspace (CI database only)
+        run: |
+          added=$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qtA \
+            -v repo_id="$GITHUB_E2E_REPO_ID" <<'SQL' | wc -l
+          INSERT INTO github_repo_connections (workspace_id, repo_id, repo_full_name, connected_by)
+          SELECT w.id, :'repo_id'::bigint, 'camel-e2e/issue-sync', u.id
+          FROM users u JOIN workspaces w ON w.owner_user_id = u.id
+          WHERE u.username = 'demo'
+          RETURNING id;
+          SQL
+          )
+          if [ "$added" -ne 1 ]; then
+            echo "::error::Expected to add one GitHub repo connection, added $added."
+            exit 1
+          fi
 
       # After the screenshots, so the Settings shot shows the default state.
       - name: Run e2e tests

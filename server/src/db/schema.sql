@@ -1048,3 +1048,30 @@ ALTER TABLE tracker_milestones ALTER COLUMN end_date SET NOT NULL;
 DROP INDEX IF EXISTS idx_tracker_milestones_project_date;
 CREATE INDEX IF NOT EXISTS idx_tracker_milestones_project_span
   ON tracker_milestones (project_id, start_date, end_date, id);
+
+-- GitHub issue sync (#269): one repository per workspace, issue -> card links,
+-- and processed webhook deliveries (dedup for GitHub redelivery).
+CREATE TABLE IF NOT EXISTS github_repo_connections (
+  id             SERIAL PRIMARY KEY,
+  workspace_id   INTEGER NOT NULL UNIQUE REFERENCES workspaces(id) ON DELETE CASCADE,
+  repo_id        BIGINT NOT NULL,
+  repo_full_name TEXT NOT NULL,
+  connected_by   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_github_repo_connections_repo
+  ON github_repo_connections (repo_id);
+
+CREATE TABLE IF NOT EXISTS github_issue_cards (
+  connection_id INTEGER NOT NULL REFERENCES github_repo_connections(id) ON DELETE CASCADE,
+  issue_number  INTEGER NOT NULL,
+  card_id       INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  PRIMARY KEY (connection_id, issue_number)
+);
+CREATE INDEX IF NOT EXISTS idx_github_issue_cards_card ON github_issue_cards (card_id);
+
+CREATE TABLE IF NOT EXISTS github_webhook_deliveries (
+  delivery_id TEXT PRIMARY KEY,
+  event       TEXT NOT NULL,
+  received_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
