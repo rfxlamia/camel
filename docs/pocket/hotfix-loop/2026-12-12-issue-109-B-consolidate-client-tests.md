@@ -17,9 +17,9 @@ Global rule G (applies to AC10–AC14): the client suite stays green; every remo
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
 | AC10 | A shared helper in `client/src/shared/` builds an auto api mock (a `vi.fn` per method) plus an `ApiError` stub, has its own unit test, and is adopted by the 6 files that mock `../api`: TrackerPage, TrackerProjectPage, TrackerCreateModal, MyWorkDetailSheet, MyWorkPage, BoardPage. | PASS | C1–C3; `grep -l apiModuleMock` over the 6 files → 6, forwarding `vi.mock("../api", () =>` in them → 0; `apiMock.test.ts` 8 tests pass; full client 230/2314 pass; NO_DROPS (5751b4e3). `ApiError` = real class re-exported (see C1 note) |
-| AC11 | `api.test.ts` and `api.tracker.test.ts` no longer both assert the same serialization (same endpoint, method and body). | FAILING | — |
+| AC11 | `api.test.ts` and `api.tracker.test.ts` no longer both assert the same serialization (same endpoint, method and body). | PASS | Audit at baseline 112b8a0d and at the C6 commit: `/api/...` paths asserted per file, `comm -12` → empty; `grep -nE "tracker\|work-items" client/src/api.test.ts` → only the method-key list and prose strings (`"Build a task tracker"`). Already satisfied before C6, so no cross-file removal was needed; the two within-file removals below are rule-G hygiene. |
 | AC12 (amended A2) | Repeated tracker fixtures in TrackerPage, TrackerProjectPage, TrackerRow and TrackerCreateModal tests are consolidated into one test-support module in `client/src/shared/`. | PASS | C4: `client/src/shared/trackerFixtures.test-support.ts` imported by all 4 files; grep `const persiapan`/`const releaseProject`/`name: "Feature"` in the 4 files → 0; focused 4 files 187 pass; full client 230/2314; NO_DROPS (4cbc605a) |
-| AC13 | MyWorkDetailSheet and MyWorkPage tests: duplicated fixtures and setup are consolidated. | PASS | C5: `client/src/shared/myWorkFixtures.test-support.tsx` (`makeMyWorkItem`, `myWorkResponse`, `LocationProbe`, `setDocumentHidden`) used by both; api resets → `resetApiMock()`; grep local `function response`/`function LocationProbe` → 0, MyWorkPage `makeItem` → 0 (DetailSheet keeps a thin wrapper for its own defaults); focused 50 pass; full 230/2314; NO_DROPS (C5 commit) |
+| AC13 | MyWorkDetailSheet and MyWorkPage tests: duplicated fixtures and setup are consolidated. | PASS | C5: `client/src/shared/myWorkFixtures.test-support.tsx` (`makeMyWorkItem`, `myWorkResponse`, `LocationProbe`, `setDocumentHidden`) used by both; api resets → `resetApiMock()`; grep local `function response`/`function LocationProbe` → 0, MyWorkPage `makeItem` → 0 (DetailSheet keeps a thin wrapper for its own defaults); focused 50 pass; full 230/2314; NO_DROPS (bec8b18c) |
 | AC14 | Overlap across the focus/board-context tests (11 files, ~4.4k lines) is checked, the report is recorded here, and duplicates are removed. | FAILING | — |
 | (item 2) | Coverage thresholds on core/concurrency modules | DEFERRED | user approved 2026-12-12; follow-up #291 |
 
@@ -33,8 +33,8 @@ Baseline line counts: TrackerPage.test 2865, TrackerProjectPage.test 1473, Track
 | C2 | adopt helper in TrackerProjectPage.test + TrackerCreateModal.test | — | AC10 | DONE | e0a78e0e |
 | C3 | adopt helper in MyWorkDetailSheet.test, MyWorkPage.test, BoardPage.test | AC10 | — | DONE | 5751b4e3 |
 | C4 | tracker fixtures test-support (TrackerPage, TrackerProjectPage, TrackerRow, TrackerCreateModal) | AC12 | — | DONE | 4cbc605a |
-| C5 | MyWork fixtures/setup consolidation | AC13 | — | DONE | (this commit) |
-| C6 | dedupe api.test + api.tracker.test serialization | AC11 | — | TODO | — |
+| C5 | MyWork fixtures/setup consolidation | AC13 | — | DONE | bec8b18c |
+| C6 | dedupe api.test + api.tracker.test serialization | AC11 | — | DONE | (this commit) |
 | C7 | focus/board-context overlap audit + duplicate removal | AC14 | — | TODO | — |
 
 ## Log
@@ -134,9 +134,28 @@ C5 verification (working tree = commit content):
 - `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2314 passed (2314)`, `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
 - lines (baseline → C4 HEAD → C5): MyWorkPage.test 1004 → 981 → 911; MyWorkDetailSheet.test 1508 → 1469 → 1416; `it` counts 21/22 unchanged
 
+### C6 plan (pre-review)
+
+Audit (before planning): the URL literals asserted in `api.test.ts` and `api.tracker.test.ts` do not intersect (`grep -oE` of quoted `/api/...` paths per file, `comm -12` → empty). `api.test.ts` has no tracker/work-item endpoint test; its only tracker mention is the method-key list in "preserves all top-level and nested API method keys". So no cross-file pair asserts the same endpoint+method+body, even at baseline. The duplication that does exist is within each file:
+1. `api.test.ts` "preserves fieldErrors for integer-array assigneeIds on ApiError" (`unified 400 body parsing`) and "preserves Board structured field errors" (`scoped board API paths`) both call `createCard(7, { columnId: 1, title })` → POST `/cards`, 400 with `fieldErrors` → assert `rejects.toMatchObject({ message, status: 400, fieldErrors })`. Remove the first; survivor: "preserves Board structured field errors".
+2. `api.tracker.test.ts` "updateTrackerItem PATCHes with version" and "updateTrackerItem PATCHes project, phase, and date fields" both PATCH `/tracker/items/CA-1` and assert the body is sent verbatim. Merge into one test "updateTrackerItem PATCHes title, project, phase, dates and version" whose body has `title`, `projectId`, `phaseId`, `startDate`, `endDate`, `version` and `toEqual`s all of them; remove the other.
+3. Both removals logged under "Removed tests" with the surviving test. No other test changes.
+4. Verify: focused `api.test.ts` + `api.tracker.test.ts` (it count −1 each), typecheck, biome, full coverage + cov-compare NO_DROPS, both files below baseline (1749, 567); re-run the URL-intersection audit; `make check` + `test:feature-modules` after commit. AC11 PASS rests on the audit (cross-file intersection empty) on the commit.
+
+Review round 1 (sonnet): APPROVED_WITH_WARNINGS, no CRITICAL. Confirmed no cross-file overlap beyond literals (`it.each` tables, multipart test, compat surface). Applied: honest AC11 evidence wording (already true at baseline); second audit via `grep -nE "tracker|work-items"`.
+
+C6 verification (working tree = commit content):
+- typecheck clean; biome clean
+- focused `api.test.ts` + `api.tracker.test.ts` → `Test Files 2 passed (2)`, `Tests 89 passed (89)`
+- `npm run test:coverage --workspace=client` → `Test Files 230 passed (230)`, `Tests 2312 passed (2312)` (2314 − 2 removed), `Lines 88.96% (10606/11921)`; cov-compare `NO_DROPS`, exit 0
+- lines: api.test 1749 → 1724 (`it` 62 → 61); api.tracker.test 567 → 546 (`it` 25 → 24)
+
 ## Removed tests
 
-(none yet)
+| Chunk | Removed test (file, baseline line) | Surviving test asserting the same behavior | Why |
+|---|---|---|---|
+| C6 | `api.test.ts` ~L1459 "preserves fieldErrors for integer-array assigneeIds on ApiError" | `api.test.ts` "preserves Board structured field errors" | Same call (`createCard(7, { columnId: 1, title })` → POST `/cards`), same 400 + `fieldErrors` pass-through assertion. `shared/apiRequest.ts` copies `fieldErrors` generically, so the dropped "assigneeIds must be an array of integers" wording exercised no distinct line. |
+| C6 | `api.tracker.test.ts` ~L192 "updateTrackerItem PATCHes with version" and ~L210 "updateTrackerItem PATCHes project, phase, and date fields" | `api.tracker.test.ts` "updateTrackerItem PATCHes title, project, phase, dates and version" (merged) | Same endpoint + method; `trackerApi.ts` serializes the patch with an unconditional `JSON.stringify`. The merged test sends and `toEqual`s all six fields (title, projectId, phaseId, startDate, endDate, version). Net −1 test. |
 
 ## Amendments
 

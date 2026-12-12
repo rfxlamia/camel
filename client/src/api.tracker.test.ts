@@ -189,31 +189,14 @@ describe("tracker item API methods", () => {
 		);
 	});
 
-	it("updateTrackerItem PATCHes with version", async () => {
-		mockFetch.mockResolvedValueOnce({
-			ok: true,
-			status: 200,
-			json: () =>
-				Promise.resolve({ ...sampleItem, title: "Updated", version: 2 }),
-		});
-		const { api } = await import("./api");
-
-		await api.updateTrackerItem(7, "CA-1", { title: "Updated", version: 1 });
-		expect(mockFetch).toHaveBeenCalledWith(
-			"/api/workspaces/7/tracker/items/CA-1",
-			expect.objectContaining({ method: "PATCH" }),
-		);
-		const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-		expect(body).toEqual({ title: "Updated", version: 1 });
-	});
-
-	it("updateTrackerItem PATCHes project, phase, and date fields", async () => {
+	it("updateTrackerItem PATCHes title, project, phase, dates and version", async () => {
 		mockFetch.mockResolvedValueOnce({
 			ok: true,
 			status: 200,
 			json: () =>
 				Promise.resolve({
 					...sampleItem,
+					title: "Updated",
 					projectId: 3,
 					phaseId: 20,
 					startDate: "2026-08-01",
@@ -223,25 +206,21 @@ describe("tracker item API methods", () => {
 		});
 		const { api } = await import("./api");
 
-		await api.updateTrackerItem(7, "CA-1", {
+		const patch = {
+			title: "Updated",
 			projectId: 3,
 			phaseId: 20,
 			startDate: "2026-08-01",
 			endDate: "2026-08-31",
 			version: 1,
-		});
+		};
+		await api.updateTrackerItem(7, "CA-1", patch);
 		expect(mockFetch).toHaveBeenCalledWith(
 			"/api/workspaces/7/tracker/items/CA-1",
 			expect.objectContaining({ method: "PATCH" }),
 		);
 		const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-		expect(body).toEqual({
-			projectId: 3,
-			phaseId: 20,
-			startDate: "2026-08-01",
-			endDate: "2026-08-31",
-			version: 1,
-		});
+		expect(body).toEqual(patch);
 	});
 
 	it("reorderTrackerItem PATCHes /tracker/items/:key/position", async () => {
