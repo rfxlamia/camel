@@ -114,7 +114,7 @@ A workspace can follow one GitHub repository: a new issue becomes a card in the 
 
 Repository access is checked once, when the repository is connected. After that, every member of the workspace sees the cards for new issues, including the issue text of a private repository, for as long as the person who connected it stays an owner or admin of the workspace. If that person leaves or loses the role, syncing pauses and the settings page says so. Disconnect the repository to stop syncing.
 
-Issues that existed before the repository was connected don't get cards, and closing them changes nothing.
+Issues that existed before the repository was connected don't get cards, and closing them changes nothing. Closing an issue moves its card to the first done column whatever the reason (completed or not planned). Deleting or transferring an issue leaves its card where it is.
 
 GitHub doesn't redeliver a failed delivery by itself. To retry one, use **Redeliver** under the App's **Advanced** tab.
 
