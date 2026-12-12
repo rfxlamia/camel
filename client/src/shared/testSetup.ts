@@ -1,3 +1,10 @@
+import { restoreJsdomWebStorage } from "./restoreJsdomWebStorage";
+
+// Vitest's jsdom environment exposes the JSDOM instance; suites that opt into
+// `@vitest-environment node` have none and keep Node's globals.
+const jsdomGlobal = (globalThis as { jsdom?: { window: Window } }).jsdom;
+if (jsdomGlobal) restoreJsdomWebStorage(globalThis, jsdomGlobal.window);
+
 // jsdom has no canvas backend. Lottie's SVG player nevertheless creates a
 // one-pixel canvas at import time. Supply only that import-time 2D operation so
 // real feature barrels can load without mocking their factories or UI exports.

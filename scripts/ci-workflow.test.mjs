@@ -187,6 +187,21 @@ test("DB job uses the tested selector and preserves serialized Vitest execution"
 	assert.match(dbCommands, /Selected integration test files:/);
 });
 
+test("client unit tests run on Node 22 and Node 26 (issue #260)", () => {
+	const clientUnit = jobs["client-unit"];
+	assert.deepEqual(clientUnit.strategy?.matrix?.node, [22, 26]);
+	assert.equal(clientUnit.strategy["fail-fast"], false);
+	const setupNode = clientUnit.steps.find((step) =>
+		step.uses?.startsWith("actions/setup-node@"),
+	);
+	assert.equal(setupNode.with["node-version"], "${{ matrix.node }}");
+	assert.deepEqual(
+		Object.keys(jobs).filter((name) => jobs[name].strategy),
+		["client-unit"],
+		"only client-unit runs a Node matrix",
+	);
+});
+
 test("local Vitest worker configuration remains untouched", () => {
 	for (const config of ["server/vitest.config.ts", "client/vitest.config.ts"]) {
 		const text = readFileSync(new URL(`../${config}`, import.meta.url), "utf8");
