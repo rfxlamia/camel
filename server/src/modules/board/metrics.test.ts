@@ -84,12 +84,49 @@ describe("GET /metrics", () => {
 		});
 	});
 
-	it("passes windowDays through as a number", async () => {
-		await request(createApp()).get("/workspaces/7/metrics?windowDays=14");
+	it.each([
+		1, 14, 365,
+	])("passes windowDays=%i through as a number", async (windowDays) => {
+		const res = await request(createApp()).get(
+			`/workspaces/7/metrics?windowDays=${windowDays}`,
+		);
 
+		expect(res.status).toBe(200);
 		expect(mockComputeFlowMetrics).toHaveBeenCalledWith(expect.any(Array), {
-			windowDays: 14,
+			windowDays,
 		});
+	});
+
+	it("treats an empty windowDays as absent", async () => {
+		const res = await request(createApp()).get(
+			"/workspaces/7/metrics?windowDays=",
+		);
+
+		expect(res.status).toBe(200);
+		expect(mockComputeFlowMetrics).toHaveBeenCalledWith(expect.any(Array), {
+			windowDays: undefined,
+		});
+	});
+
+	it.each([
+		"windowDays=abc",
+		"windowDays=0",
+		"windowDays=-3",
+		"windowDays=1.5",
+		"windowDays=366",
+		"windowDays=1e2",
+		"windowDays=1&windowDays=2",
+	])("rejects %s without querying", async (query) => {
+		const res = await request(createApp()).get(
+			`/workspaces/7/metrics?${query}`,
+		);
+
+		expect(res.status).toBe(400);
+		expect(res.body).toEqual({
+			error: "windowDays must be an integer between 1 and 365",
+		});
+		expect(mockSelectFrom).not.toHaveBeenCalled();
+		expect(mockComputeFlowMetrics).not.toHaveBeenCalled();
 	});
 
 	it("surfaces a query failure as a 500", async () => {
