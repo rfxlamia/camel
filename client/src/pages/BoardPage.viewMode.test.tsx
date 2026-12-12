@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -37,14 +37,10 @@ vi.mock("../features/board", async (importOriginal) => {
 		...actual,
 		useBoard: () => mockUseBoard(),
 		ListView: () => <div data-testid="list-view" />,
-		CalendarView: () => <div data-testid="calendar-view" />,
 	};
 });
 vi.mock("../features/board/ListView", () => ({
 	default: () => <div data-testid="list-view" />,
-}));
-vi.mock("../features/board/CalendarView", () => ({
-	default: () => <div data-testid="calendar-view" />,
 }));
 vi.mock("../shared/WorkspaceContext", () => ({
 	useWorkspace: () => mockUseWorkspace(),
@@ -71,7 +67,7 @@ const boardColumns = [
 ];
 
 function stubContexts(
-	boardViewMode: "board" | "list" | "calendar",
+	boardViewMode: "board" | "list" | "timeline",
 	columns: typeof boardColumns | [] = boardColumns,
 ) {
 	mockUseBoard.mockReturnValue({
@@ -111,10 +107,32 @@ describe("BoardPage view mode routing", () => {
 		expect(screen.queryByTestId("list-view")).toBeNull();
 	});
 
-	it("renders CalendarView when boardViewMode is calendar", () => {
-		stubContexts("calendar", []);
+	it("renders the Gantt timeline when boardViewMode is timeline", () => {
+		const today = new Date();
+		const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+		stubContexts("timeline", [
+			{
+				...boardColumns[0],
+				cards: [
+					{
+						id: 41,
+						columnId: 1,
+						title: "Dated task",
+						dueDate: iso,
+						startDate: null,
+						doneAt: null,
+						assignees: [],
+					},
+				],
+			},
+		] as unknown as typeof boardColumns);
 		render(<BoardPage />);
-		expect(screen.getByTestId("calendar-view")).toBeTruthy();
+		const [sidebar] = screen.getAllByRole("group", { name: "Todo" });
+		expect(
+			within(sidebar).getByRole("button", { name: "Dated task" }),
+		).toBeTruthy();
+		expect(screen.getByRole("button", { name: /^Dated task: / })).toBeTruthy();
+		expect(screen.queryByTestId("list-view")).toBeNull();
 	});
 
 	it("renders ViewSwitcher in the toolbar, not in the board canvas", () => {

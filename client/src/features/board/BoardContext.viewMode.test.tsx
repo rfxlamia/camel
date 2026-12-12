@@ -8,7 +8,11 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "../../types";
-import { readBoardViewMode, writeBoardViewMode } from "./boardViewPrefs";
+import {
+	BOARD_VIEW_STORAGE_KEY,
+	readBoardViewMode,
+	writeBoardViewMode,
+} from "./boardViewPrefs";
 
 const mockGetBoard = vi.fn();
 const mockGetWorkspaces = vi.fn();
@@ -140,10 +144,10 @@ function ViewModeProbe() {
 			</button>
 			<button
 				type="button"
-				data-testid="set-calendar"
-				onClick={() => setBoardViewMode("calendar")}
+				data-testid="set-timeline"
+				onClick={() => setBoardViewMode("timeline")}
 			>
-				Set calendar
+				Set timeline
 			</button>
 		</>
 	);
@@ -190,31 +194,40 @@ describe("BoardContext view mode", () => {
 		expect(screen.getByTestId("view-mode").textContent).toBe("list");
 	});
 
+	it("opens Timeline for a stored legacy calendar preference", async () => {
+		localStorage.setItem(
+			BOARD_VIEW_STORAGE_KEY,
+			JSON.stringify({ "7": "calendar" }),
+		);
+		await renderBoard();
+		expect(screen.getByTestId("view-mode").textContent).toBe("timeline");
+	});
+
 	it("re-resolves view mode immediately on workspace switch", async () => {
 		writeBoardViewMode(7, "list");
-		writeBoardViewMode(9, "calendar");
+		writeBoardViewMode(9, "timeline");
 		await renderBoard();
 		expect(screen.getByTestId("view-mode").textContent).toBe("list");
 		await act(async () => {
 			fireEvent.click(screen.getByTestId("switch-to-9"));
 		});
 		await waitFor(() =>
-			expect(screen.getByTestId("view-mode").textContent).toBe("calendar"),
+			expect(screen.getByTestId("view-mode").textContent).toBe("timeline"),
 		);
 	});
 
 	it("persists view mode via setBoardViewMode per workspace", async () => {
 		await renderBoard();
 		await act(async () => {
-			fireEvent.click(screen.getByTestId("set-calendar"));
+			fireEvent.click(screen.getByTestId("set-timeline"));
 		});
-		expect(screen.getByTestId("view-mode").textContent).toBe("calendar");
-		expect(readBoardViewMode(7)).toBe("calendar");
+		expect(screen.getByTestId("view-mode").textContent).toBe("timeline");
+		expect(readBoardViewMode(7)).toBe("timeline");
 		expect(readBoardViewMode(9)).toBe("board");
 	});
 
 	it("falls back to board when localStorage read fails on workspace switch", async () => {
-		writeBoardViewMode(9, "calendar");
+		writeBoardViewMode(9, "timeline");
 		const getItem = vi
 			.spyOn(Storage.prototype, "getItem")
 			.mockImplementation(() => {

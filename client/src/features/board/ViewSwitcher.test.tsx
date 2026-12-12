@@ -4,7 +4,7 @@ import ViewSwitcher from "./ViewSwitcher";
 
 describe("ViewSwitcher", () => {
 	afterEach(cleanup);
-	it("renders Board, List, Calendar options with active state", () => {
+	it("renders Board, List, Timeline options with active state", () => {
 		const onChange = vi.fn();
 		render(<ViewSwitcher value="board" onChange={onChange} />);
 		expect(
@@ -14,10 +14,10 @@ describe("ViewSwitcher", () => {
 		expect(onChange).toHaveBeenCalledWith("list");
 	});
 
-	it("calls onChange with calendar when Calendar tab clicked", () => {
+	it("calls onChange with timeline when Timeline tab clicked", () => {
 		const onChange = vi.fn();
 		render(<ViewSwitcher value="board" onChange={onChange} />);
-		fireEvent.click(screen.getByRole("tab", { name: /calendar/i }));
-		expect(onChange).toHaveBeenCalledWith("calendar");
+		fireEvent.click(screen.getByRole("tab", { name: /timeline/i }));
+		expect(onChange).toHaveBeenCalledWith("timeline");
 	});
 });
