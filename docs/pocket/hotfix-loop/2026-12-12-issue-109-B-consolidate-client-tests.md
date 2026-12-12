@@ -20,7 +20,7 @@ Global rule G (applies to AC10–AC14): the client suite stays green; every remo
 | AC11 | `api.test.ts` and `api.tracker.test.ts` no longer both assert the same serialization (same endpoint, method and body). | PASS | Audit at baseline 112b8a0d and at the C6 commit: `/api/...` paths asserted per file, `comm -12` → empty; `grep -nE "tracker\|work-items" client/src/api.test.ts` → only the method-key list and prose strings (`"Build a task tracker"`). Already satisfied before C6, so no cross-file removal was needed; the two within-file removals below are rule-G hygiene. |
 | AC12 (amended A2) | Repeated tracker fixtures in TrackerPage, TrackerProjectPage, TrackerRow and TrackerCreateModal tests are consolidated into one test-support module in `client/src/shared/`. | PASS | C4: `client/src/shared/trackerFixtures.test-support.ts` imported by all 4 files; grep `const persiapan`/`const releaseProject`/`name: "Feature"` in the 4 files → 0; focused 4 files 187 pass; full client 230/2314; NO_DROPS (4cbc605a) |
 | AC13 | MyWorkDetailSheet and MyWorkPage tests: duplicated fixtures and setup are consolidated. | PASS | C5: `client/src/shared/myWorkFixtures.test-support.tsx` (`makeMyWorkItem`, `myWorkResponse`, `LocationProbe`, `setDocumentHidden`) used by both; api resets → `resetApiMock()`; grep local `function response`/`function LocationProbe` → 0, MyWorkPage `makeItem` → 0 (DetailSheet keeps a thin wrapper for its own defaults); focused 50 pass; full 230/2314; NO_DROPS (bec8b18c) |
-| AC14 | Overlap across the focus/board-context tests (11 files, ~4.4k lines) is checked, the report is recorded here, and duplicates are removed. | PASS | Report: "AC14 overlap report" below. C7a 8f0afdf0 (BoardContext harness shared, 1 duplicate `it` removed) + C7b (C7b commit) (FocusSession builder shared); 11 files 4442 → 4030 lines; full client 230/2311 pass; NO_DROPS |
+| AC14 | Overlap across the focus/board-context tests (11 files, ~4.4k lines) is checked, the report is recorded here, and duplicates are removed. | PASS | Report: "AC14 overlap report" below. C7a 8f0afdf0 (BoardContext harness shared, 1 duplicate `it` removed) + C7b 98ebca2c (FocusSession builder shared); 11 files 4442 → 4030 lines; full client 230/2311 pass; NO_DROPS |
 | (item 2) | Coverage thresholds on core/concurrency modules | DEFERRED | user approved 2026-12-12; follow-up #291 |
 
 Baseline line counts: TrackerPage.test 2865, TrackerProjectPage.test 1473, TrackerCreateModal.test 865, TrackerRow.test 819, MyWorkDetailSheet.test 1508, MyWorkPage.test 1004, BoardPage.test 998, api.test 1749, api.tracker.test 567.
@@ -37,7 +37,7 @@ Baseline line counts: TrackerPage.test 2865, TrackerProjectPage.test 1473, Track
 | C6 | dedupe api.test + api.tracker.test serialization | AC11 | — | DONE | 33be3f18 |
 | C7 | focus/board-context overlap audit + duplicate removal | AC14 | — | SPLIT → C7a, C7b | — |
 | C7a | BoardContext.* harness consolidation (6 files) + duplicate `it` in focusFlag | — | AC14 | DONE | 8f0afdf0 |
-| C7b | focus session fixtures (5 focus files) + overlap report for all 11 files | AC14 | — | DONE | (this commit) |
+| C7b | focus session fixtures (5 focus files) + overlap report for all 11 files | AC14 | — | DONE | 98ebca2c |
 
 ## Log
 
@@ -206,6 +206,21 @@ C7b verification (working tree = commit content):
 | Same file, different branch (not duplicates) | FocusSessionContext "version_conflict … on resume" (`focus.patch`, then next call uses adopted version) vs "switchTo version_conflict" (`focus.post`); guards "deleted finish 409" (`version_conflict` body branch) vs "5xx" (generic error branch) | Kept |
 
 Net: 11 files 4442 → 4030 lines; 1 duplicate test removed; coverage unchanged (NO_DROPS).
+
+## Closing gate (HEAD 98ebca2c)
+
+Re-verification on HEAD 98ebca2c (2026-12-13):
+- `npm run lint` → exit 0 (`Checked 1402 files … No fixes applied.`); `npm run typecheck` → exit 0; `npm run build` → exit 0
+- `npm run test` → server `Test Files 175 passed | 99 skipped (274)`, `Tests 1766 passed | 550 skipped (2316)`; client `Test Files 230 passed (230)`, `Tests 2311 passed (2311)`; exit 0
+- `npm run test:coverage --workspace=client` → `Lines 88.96% (10606/11921)`; cov-compare vs baseline JSON → `total 88.96% -> 88.96%`, `NO_DROPS`, exit 0
+- `make check` → exit 0; `npm run test:feature-modules` → pass 156, fail 0
+- AC10: `apiModuleMock` in the 6 files → 6; forwarding `vi.mock("…api", () =>` in them → 0; `apiMock.test.ts` → `Tests 8 passed (8)`
+- AC11: `/api/…` path intersection api.test ∩ api.tracker.test → 0; `tracker|work-items` in api.test outside the method-key list → only prose strings (L675, L749, L778)
+- AC12: `trackerFixtures.test-support` imported by 4/4 files; local `const persiapan` / `const releaseProject` / `name: "Feature"` → 0 in each
+- AC13: `myWorkFixtures.test-support` imported by 2/2 files; local `function response` / `function LocationProbe` → 0 in each
+- AC14: report present (C7 audit + AC14 overlap report); 11 files 4442 → 4030 lines
+- Rule G: every touched test file below baseline (19 files listed by `git diff --name-only 112b8a0d..HEAD`, plus `api.test.ts` 1749 → 1724 and `api.tracker.test.ts` 567 → 546); only new test file is `shared/apiMock.test.ts`; 3 removed `it`s logged below
+- Commit messages `112b8a0d..HEAD`: no closing keyword (all `refs #109`)
 
 ## Removed tests
 
