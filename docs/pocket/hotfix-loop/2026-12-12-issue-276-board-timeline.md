@@ -1,0 +1,55 @@
+# Hotfix Loop — #276: Replace the board Calendar view with a Gantt timeline
+
+- Issue: https://github.com/rfxlamia/camel/issues/276
+- Branch: feat/276-board-timeline
+- Baseline SHA: 95cb05d965e9adac25b4a06476fbe599d07e5efa
+- Education: implement-by-agent (guard skipped: no `## Pocket Education` heading in CLAUDE.md)
+- Sync: off
+- Pacing: batch through chunk C7 (authorized 2026-12-12)
+
+## Context
+
+User asked to run the loop on #268, but #268 (project timeline refinement) was already
+delivered by PR #270. The request (replace the board Calendar view with the project
+timeline Gantt) is new scope, so the user approved filing #276 for it.
+
+Product decisions (user, 2026-12-12): group rows per board column; no milestone lane
+on the board; keep an Unscheduled list below the timeline (click to open, no drag).
+
+## Acceptance Criteria (frozen 2026-12-12)
+
+| AC | Statement | Status | Evidence |
+|----|-----------|--------|----------|
+| AC1 | The view switcher shows Board · List · Timeline (no Calendar). Timeline shows a Gantt whose sidebar groups the board's dated cards per board column (column order, with a card count). Each card has a bar from its `startDate` to its `dueDate`; with only one date set, the bar covers one day. | FAILING | — |
+| AC2 | The toolbar has a 2 weeks / 4 weeks zoom, Previous/Next moving by the window length, the visible range label, and a Today button returning to the current week. Today is highlighted in the header with a Today line. There is no milestone lane or Add milestone control. At 375px all controls stay reachable and the timeline scrolls horizontally inside its container, with no page-level horizontal scroll. | FAILING | — |
+| AC3 | Clicking a card title in the sidebar or its bar opens the card detail at `/board/card/:id`. | FAILING | — |
+| AC4 | Dragging a bar (move) or its edge (resize) saves `startDate`/`dueDate` with the card `version` through the board save path. A 409 shows the "Someone else updated this card first" toast and refreshes; a 400 shows the server message. Keyboard users can still edit both dates in card detail. | FAILING | — |
+| AC5 | Cards with neither a start date nor a due date are listed in an "Unscheduled" section below the timeline. Each one is a button that opens the card detail (not draggable). | FAILING | — |
+| AC6 | A stored board view preference of `"calendar"` opens Timeline; any other unknown value opens Board. | FAILING | — |
+| AC7 | The month calendar code is removed (`CalendarView`, `CalendarDateCell`, `CalendarDayModal`, `CalendarConflictNotice`, `calendarDropTargets`, `calendarGrid`, their tests, and the `map.mjs` allowlist entry). `DueDateCalendar` (#271) stays. The project timeline is unchanged (tracker timeline tests pass). `make check`, typecheck, lint and `npm run test` pass. | FAILING | — |
+
+## Chunks
+
+| # | Scope | Completes | Advances | Status | Commit |
+|---|-------|-----------|----------|--------|--------|
+| C1 | `git mv` Gantt primitives + date math to `client/src/shared/gantt/`; tracker imports follow | — | AC2, AC7 | DONE | 36b30c5f |
+| C2 | Extract window controls (zoom/nav/Today) + generic bar content to shared; tracker uses them | — | AC1, AC2 | TODO | — |
+| C3 | Timeline tab + pref fallback + read-only Gantt per column + click to open | AC1, AC3, AC6 | — | TODO | — |
+| C4 | Board toolbar + Today + no milestones + 375px | AC2 | — | TODO | — |
+| C5 | Unscheduled section (click to open) | AC5 | — | TODO | — |
+| C6 | Drag move/resize → `saveCard` (+`startDate`), conflict/400 | AC4 | — | TODO | — |
+| C7 | Remove calendar code + allowlist entry, full gate | AC7 | — | TODO | — |
+
+## Log
+
+- 2026-12-12 Setup: issue #276 filed (user approved), ACs frozen, branch created, sync off, batch through C7.
+- 2026-12-12 Advisor note: tracker imports `../board` at runtime (`ProjectsPage.tsx`), so board must not import tracker runtime values; shared kernel placement avoids the cycle.
+
+- 2026-12-12 C1 plan reviewed (APPROVED round 1, 3 WARNING applied): (1) `git mv` tracker/gantt/{GanttContext,GanttFeatureDrag,GanttFeatures,GanttSidebar,GanttTimeline}.tsx, index.ts, NOTICE.md → client/src/shared/gantt/. (2) New shared/gantt/ganttDates.ts holds generic UTC day math (addDays, dayDiff, mondayOf, weekdayLabel, isWeekend, weekSpans/WeekSpan), DateSpan, placeBar/BarPlacement, DragMode, dragDays, shiftSpan, moved verbatim; trackerTimelineModel.ts/timelineReschedule.ts import them (no re-export shim — WARNING 2), and all consumers + tests repoint to the shared path. (3) Moved gantt files import ./ganttDates and ../boardViewUtils; TrackerTimeline/TrackerRoadmapItem import ../../shared/gantt; NOTICE.md path text updated (WARNING 3). (4) Test: tracker client tests unchanged and green, typecheck, lint, check:feature-modules, test:feature-modules, grep features/ in shared/gantt empty.
+- 2026-12-12 C1 deviation (in plan spirit): `MILESTONE_LABEL_DAYS` also moved to ganttDates.ts because GanttTimeline imports it. Biome `--write` reformatted 4 unrelated tracker files (pre-existing import-order debt); reverted, not in commit.
+- 2026-12-12 C1 DONE 36b30c5f. Verify: `npm run test --workspace=client -- src/features/tracker` → Test Files 14 passed, Tests 177 passed; `npm run typecheck` clean; `npm run lint` → Checked 1379 files, no fixes; `npm run check:feature-modules` (after staging) → passed; `npm run test:feature-modules` → pass 156 fail 0; `grep -rn features/ client/src/shared/gantt` → empty. Full `npm run test` deferred to closing gate per user's standing preference (memory: hotfix-loop-focused-tests).
+- 2026-12-12 AC7 conflict found: `DueDateCalendar.tsx` (#271, must stay) imports `buildMonthGrid` from `calendarGrid.ts`, which AC7 lists for removal. Amendment proposal raised to user; batch halted per loop rules.
+
+## Amendments
+
+(none)

@@ -1,27 +1,6 @@
+import { type DragMode, shiftSpan } from "../../shared/gantt/ganttDates";
 import { applyItemPatch, type ItemPatchContext } from "./trackerItemPatch";
-import { addDays, type DateSpan } from "./trackerTimelineModel";
 import type { WorkItem } from "./trackerTypes";
-
-/** What a drag changes: the whole bar, or one of its edges. */
-export type DragMode = "move" | "start" | "end";
-
-/** Whole day columns covered by a horizontal drag of `dx` pixels. */
-export function dragDays(dx: number, columnWidth: number): number {
-	return Math.round(dx / columnWidth) || 0;
-}
-
-/** A span after a drag; an edge never crosses the other one. */
-export function shiftSpan(span: DateSpan, mode: DragMode, days: number) {
-	if (mode === "move") {
-		return { start: addDays(span.start, days), end: addDays(span.end, days) };
-	}
-	if (mode === "start") {
-		const start = addDays(span.start, days);
-		return { start: start > span.end ? span.end : start, end: span.end };
-	}
-	const end = addDays(span.end, days);
-	return { start: span.start, end: end < span.start ? span.start : end };
-}
 
 export type RescheduleChange = {
 	startDate?: string;

@@ -1,16 +1,14 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
+import type { DragMode } from "../../shared/gantt/ganttDates";
 import type { ShowToast } from "../../shared/ToastContext";
 import { sortStatusesByPosition } from "../../shared/trackerUtils";
 import {
 	reorderWorkItem,
 	updateWorkItemStatus,
 } from "../../shared/workItemMutations";
-import {
-	type DragMode,
-	rescheduleItem as reschedule,
-} from "./timelineReschedule";
+import { rescheduleItem as reschedule } from "./timelineReschedule";
 import {
 	optimisticReorderPosition,
 	reorderNeighborBody,

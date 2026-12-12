@@ -8,8 +8,8 @@ import {
 	useSensors,
 } from "@dnd-kit/core";
 import { createContext, type ReactNode, useContext, useState } from "react";
-import { type DragMode, dragDays } from "../timelineReschedule";
 import { useGantt } from "./GanttContext";
+import { type DragMode, dragDays } from "./ganttDates";
 
 export interface GanttDragData {
 	featureId: string;

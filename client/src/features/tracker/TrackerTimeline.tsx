@@ -1,6 +1,5 @@
 import { useId } from "react";
 import { formatDueDate, formatDueRange } from "../../shared/boardViewUtils";
-import { getTrackerPalette } from "../../shared/trackerPalette";
 import {
 	GanttColumns,
 	GanttDragArea,
@@ -16,12 +15,13 @@ import {
 	GanttTimeline,
 	GanttToday,
 	ganttMilestoneLaneClass,
-} from "./gantt";
+} from "../../shared/gantt";
+import { getTrackerPalette } from "../../shared/trackerPalette";
 import { TrackerGanttBarContent } from "./TrackerGanttBarContent";
 import { TrackerProgressChip } from "./TrackerProgressBar";
 import { TrackerRoadmapItem } from "./TrackerRoadmapItem";
 import "./trackerRoadmap.css";
-import type { DragMode } from "./timelineReschedule";
+import type { DragMode } from "../../shared/gantt/ganttDates";
 import {
 	buildTimeline,
 	layoutMilestoneLabels,

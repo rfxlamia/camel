@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dragDays, rescheduleChange, shiftSpan } from "./timelineReschedule";
+import { dragDays, shiftSpan } from "../../shared/gantt/ganttDates";
+import { rescheduleChange } from "./timelineReschedule";
 import type { WorkItem } from "./trackerTypes";
 
 const span = { start: "2026-12-08", end: "2026-12-10" };

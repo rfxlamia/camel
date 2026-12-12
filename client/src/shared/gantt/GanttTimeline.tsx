@@ -1,6 +1,7 @@
 // Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
 import type { ReactNode } from "react";
-import { formatDueRange } from "../../../shared/boardViewUtils";
+import { formatDueRange } from "../boardViewUtils";
+import { useGantt } from "./GanttContext";
 import {
 	addDays,
 	dayDiff,
@@ -8,8 +9,7 @@ import {
 	MILESTONE_LABEL_DAYS,
 	weekdayLabel,
 	weekSpans,
-} from "../trackerTimelineModel";
-import { useGantt } from "./GanttContext";
+} from "./ganttDates";
 
 /** The right column: header, day columns and rows, with overlays on top. */
 export function GanttTimeline({ children }: { children: ReactNode }) {

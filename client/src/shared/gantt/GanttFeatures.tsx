@@ -1,10 +1,9 @@
 // Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
 import { useDraggable } from "@dnd-kit/core";
 import type { ReactNode } from "react";
-import { type DragMode, shiftSpan } from "../timelineReschedule";
-import { placeBar } from "../trackerTimelineModel";
 import { ganttPhaseClass, useGantt } from "./GanttContext";
 import { useDragPreview } from "./GanttFeatureDrag";
+import { type DragMode, placeBar, shiftSpan } from "./ganttDates";
 
 /** The rows under the header, one group per phase. */
 export function GanttFeatureList({ children }: { children: ReactNode }) {

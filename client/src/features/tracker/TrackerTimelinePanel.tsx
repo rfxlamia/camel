@@ -2,10 +2,10 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 import { buttonGhostClass } from "../../shared/atomClasses";
 import { formatDueDate, todayISODate } from "../../shared/boardViewUtils";
+import { addDays, dayDiff, mondayOf } from "../../shared/gantt/ganttDates";
 import { TrackerMilestoneForm } from "./TrackerMilestoneForm";
 import { TrackerSegmented } from "./TrackerSegmented";
 import { TrackerTimeline } from "./TrackerTimeline";
-import { addDays, dayDiff, mondayOf } from "./trackerTimelineModel";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 import { useTrackerMilestones } from "./useTrackerMilestones";
 
