@@ -1,0 +1,72 @@
+import { isCardDone } from "../../shared/boardViewUtils";
+import {
+	type BarPlacement,
+	type DateSpan,
+	placeBar,
+} from "../../shared/gantt/ganttDates";
+import type { Card, Column } from "./boardTypes";
+
+/**
+ * A card's span on the timeline: start date to due date. With one date set
+ * the span is that single day; reversed dates are swapped.
+ */
+export function cardDates(card: Card): DateSpan | null {
+	const start = card.startDate ?? card.dueDate ?? null;
+	const end = card.dueDate ?? card.startDate ?? null;
+	if (start === null || end === null) return null;
+	return start <= end ? { start, end } : { start: end, end: start };
+}
+
+/** 100 when done, else the checklist ratio when there is one, else 0. */
+export function cardPercent(card: Card): number {
+	if (isCardDone(card)) return 100;
+	const total = card.checklist?.total ?? 0;
+	if (total > 0) return Math.round(((card.checklist?.done ?? 0) / total) * 100);
+	return 0;
+}
+
+export interface BoardTimelineRow {
+	card: Card;
+	dates: DateSpan;
+	percent: number;
+	/** Null when the card lies outside the window. */
+	bar: BarPlacement | null;
+}
+
+export interface BoardTimelineGroup {
+	column: Column;
+	/** Position of the column on the board; picks its category pastel. */
+	paletteIndex: number;
+	/** Dated cards, in the column's card order. */
+	rows: BoardTimelineRow[];
+	/** Cards with neither a start nor a due date. */
+	unscheduled: Card[];
+}
+
+/** One group per column, in board order; empty columns stay as groups. */
+export function buildBoardTimeline(
+	columns: Column[],
+	windowStart: string,
+	days: number,
+): BoardTimelineGroup[] {
+	return [...columns]
+		.sort((a, b) => a.position - b.position)
+		.map((column, paletteIndex) => {
+			const rows: BoardTimelineRow[] = [];
+			const unscheduled: Card[] = [];
+			for (const card of column.cards) {
+				const dates = cardDates(card);
+				if (!dates) {
+					unscheduled.push(card);
+					continue;
+				}
+				rows.push({
+					card,
+					dates,
+					percent: cardPercent(card),
+					bar: placeBar(dates, windowStart, days),
+				});
+			}
+			return { column, paletteIndex, rows, unscheduled };
+		});
+}
