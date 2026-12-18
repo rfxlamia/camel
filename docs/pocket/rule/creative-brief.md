@@ -224,7 +224,7 @@ Radius: pill. Same type and padding as Primary.
 Contrast: Default 7.59:1 ✅ AAA (white) · Hover 6.94:1 ✅ AA · Error 5.20:1 ✅ AA
 
 ### Input / Text Field
-Radius md (12px). Font 500 14px. Padding 10px 14px.
+Radius md (12px). Font 500 14px. Size, padding and radius per theme now come from the shared controls: see [Shared form controls (#362)](#shared-form-controls-362).
 
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
@@ -235,6 +235,42 @@ Radius md (12px). Font 500 14px. Padding 10px 14px.
 | Error | white | ink | `1px solid error-500` | `0 0 0 4px oklch(55% 0.14 25 / 0.15)` | text | — |
 
 Contrast: Text 17.37:1 ✅ AAA · Placeholder 5.52:1 ✅ AA · Border 3.37:1 ✅ UI · Helper text error-500 on white 5.20:1 ✅ AA
+
+### Shared form controls (#362)
+Every text field, select, textarea and selectable chip renders a shared control from `client/src/shared/ui`. Consumers pick a variant and pass layout (width, margins) only, never radius or padding. Which files use them, and which stay as exceptions, is in the [form controls audit](form-controls-audit.md).
+
+| Variant | Used for | Height | Padding | Radius token |
+|---|---|---|---|---|
+| Field, default | Settings and form fields, selects | 40px (`h-10`) | 8px 12px (`px-3 py-2`) | `rounded-field` |
+| Field, compact | Dense rows (member role, new-task targets) | 36px (`h-9`) | 0 10px (`px-2.5`) | `rounded-field` |
+| Field, toolbar | Toolbar search and filters | 36px, 44px on coarse pointers | 0 14px (`px-3.5`) | `rounded-toolbar` |
+| Textarea | Multi-line fields | grows with rows | default 8px 12px, compact 6px 10px | `rounded-field` |
+| Chip | Selectable filter chips | 28px (`h-7`) | 0 10px; 4px start inset with an avatar | `rounded-chip` |
+
+Radius tokens by theme:
+
+| Token | Pastel | Apple (light and dark) |
+|---|---|---|
+| `rounded-field` (`--ui-radius-field`) | 12px (`--radius-md`) | 8px (`--radius-md`) |
+| `rounded-chip` (`--ui-radius-chip`) | pill | 8px |
+| `rounded-toolbar` (`--ui-radius-toolbar`) | pill | 8px |
+
+States, defined once in `fieldClass` and `chipClass`:
+
+- **Field default and hover:** `border-field` on `bg-surface`; hover raises the border to `border-field-hover` (enabled, valid fields only).
+- **Field focus:** `border-focus` plus the `shadow-focus` halo.
+- **Field invalid:** `aria-invalid` gives `border-error-500` and the `shadow-invalid` halo, and wins over hover and focus. `FormField` sets `aria-invalid` and links its hint and error with `aria-describedby`.
+- **Field disabled:** `bg-subtle`, `border-line`, `text-disabled`, not-allowed cursor.
+- **Chip:** neutral tone `bg-subtle text-content`, hover `bg-contrast`; a caller tone (a label colour) replaces it. Selected adds `ring-2 ring-content` and a check icon, so selection never rests on colour alone. Focus uses the `outline-focus` ring; press scales to .97 (off with reduced motion).
+- **Select:** the native `<select>` (keyboard and mobile pickers stay native) with one shared chevron. Searchable pickers stay on the Tracker property picker; no new searchable picker.
+- **FormField:** label (`text-sm`, weight 600, `text-label`; can be visually hidden), optional hint (`text-muted`) and error (`text-error-500`) under the field.
+
+Intentional changes in this contract:
+
+- Default field padding is 8px 12px at a fixed 40px height (the Input atom above said 10px 14px). One height per variant keeps a field and a select side by side the same size.
+- FormField labels use weight 600, not the 700 in the Form Group molecule.
+- Apple chips and toolbar fields use `--radius-md` (8px) instead of a pill.
+- The Invite Member role select now has the accessible name "Role".
 
 ### Badge / Tag
 Radius pill. Font 700 12px. Padding 6px 10px; **dense** size 4px 10px for inline/row chips. Variants = 6 category colors (`{cat}-200` bg + `{cat}-700` text) and **status** (semantic `-100` bg + `-900` text; primary uses `-100` + `-800`). Status chips are shape-only: pill + 700 + 12px in the dense size (`tagClass`); colors stay semantic.
