@@ -251,7 +251,8 @@ const shape = (locator) =>
 		const style = getComputedStyle(el);
 		return {
 			radius: style.borderTopLeftRadius,
-			height: el.getBoundingClientRect().height,
+			// Layout height ignores the scale-in transform of popovers and dialogs.
+			height: el.offsetHeight,
 		};
 	});
 

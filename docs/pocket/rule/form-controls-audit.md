@@ -86,7 +86,6 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 | File | Control | Status |
 |---|---|---|
 | `features/agent/AgentChatInput.tsx` | Chat field | Candidate W5 |
-| `features/chat/ui.tsx` | Duplicate input class constant | Candidate W5 (remove) |
 | `features/checklist/ChecklistAddForm.tsx` | Add item field | Candidate W5 |
 | `features/focus/FocusTaskPicker.tsx` | Search tasks field | Candidate W5 |
 | `features/search/GlobalSearch.tsx` | Search field (combobox) | Candidate W5 |
@@ -115,6 +114,7 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 | `features/comments/CommentComposer.tsx` | Comment textarea with mention autocomplete | Exception | Specialized editor |
 | `shared/TaskTitleEditor.tsx` | Inline title editor | Exception | Specialized editor |
 | `features/agent/AgentComposer.tsx` | Borderless auto-grow textarea inside a composer shell, Enter to send | Exception | Specialized editor |
+| `features/chat/ui.tsx` | Chat composer textarea built on the chat library's composer input, auto-grow, Enter to send | Exception | Specialized editor |
 
 ## Appendix: checked, not a form control
 

@@ -224,7 +224,7 @@ Radius: pill. Same type and padding as Primary.
 Contrast: Default 7.59:1 ✅ AAA (white) · Hover 6.94:1 ✅ AA · Error 5.20:1 ✅ AA
 
 ### Input / Text Field
-Radius md (12px). Font 500 14px. Size, padding and radius per theme now come from the shared controls: see [Shared form controls (#362)](#shared-form-controls-362).
+Font 500 14px. Radius is 12px in Pastel and 8px in Apple. Size, padding and radius per theme now come from the shared controls: see [Shared form controls (#362)](#shared-form-controls-362).
 
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
@@ -237,7 +237,7 @@ Radius md (12px). Font 500 14px. Size, padding and radius per theme now come fro
 Contrast: Text 17.37:1 ✅ AAA · Placeholder 5.52:1 ✅ AA · Border 3.37:1 ✅ UI · Helper text error-500 on white 5.20:1 ✅ AA
 
 ### Shared form controls (#362)
-Every text field, select, textarea and selectable chip renders a shared control from `client/src/shared/ui`. Consumers pick a variant and pass layout (width, margins) only, never radius or padding. Which files use them, and which stay as exceptions, is in the [form controls audit](form-controls-audit.md).
+Every text field, select, textarea and selectable chip is to render a shared control from `client/src/shared/ui`; the migration runs in waves, so some files still use their own classes. Consumers pick a variant and pass layout (width, margins) only, never radius or padding. Which files use them today, which are planned for a later wave, and which stay as exceptions, is in the [form controls audit](form-controls-audit.md).
 
 | Variant | Used for | Height | Padding | Radius token |
 |---|---|---|---|---|
@@ -271,6 +271,7 @@ Intentional changes in this contract:
 - FormField labels use weight 600, not the 700 in the Form Group molecule.
 - Apple chips and toolbar fields use `--radius-md` (8px) instead of a pill.
 - The Invite Member role select now has the accessible name "Role".
+- The member row role select grows from about 30px to the compact 36px height.
 
 ### Badge / Tag
 Radius pill. Font 700 12px. Padding 6px 10px; **dense** size 4px 10px for inline/row chips. Variants = 6 category colors (`{cat}-200` bg + `{cat}-700` text) and **status** (semantic `-100` bg + `-900` text; primary uses `-100` + `-800`). Status chips are shape-only: pill + 700 + 12px in the dense size (`tagClass`); colors stay semantic.
