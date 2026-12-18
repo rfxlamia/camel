@@ -108,7 +108,7 @@ async function shootFormControls(page, errors) {
 		await page
 			.getByRole("navigation", { name: "Main" })
 			.first()
-			.getByRole("link", { name: /^My Work(\s|$)/ })
+			.getByRole("link", { name: /^My Work\b/ })
 			.click();
 		await page.getByRole("searchbox", { name: "Search My Work" }).waitFor();
 		await page.waitForTimeout(500);

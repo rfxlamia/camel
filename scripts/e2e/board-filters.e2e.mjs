@@ -196,9 +196,15 @@ test("Due this week, then no matches, then Clear all restores the board", async 
 // theme, theme switches that keep the Board's state, and nothing clipped on a
 // phone. Runs last: test A leaves the label filter on.
 const THEMES = [
-	{ theme: "pastel", mode: "light", field: "12px", chip: "9999px" },
-	{ theme: "apple", mode: "light", field: "8px", chip: "8px" },
-	{ theme: "apple", mode: "dark", field: "8px", chip: "8px" },
+	{
+		theme: "pastel",
+		mode: "light",
+		field: "12px",
+		chip: "9999px",
+		toolbar: "9999px",
+	},
+	{ theme: "apple", mode: "light", field: "8px", chip: "8px", toolbar: "8px" },
+	{ theme: "apple", mode: "dark", field: "8px", chip: "8px", toolbar: "8px" },
 ];
 const settingsDialog = () => page.getByRole("dialog", { name: "Settings" });
 
@@ -445,7 +451,7 @@ const mainNav = () => page.getByRole("navigation", { name: "Main" }).first();
 
 async function gotoMyWork() {
 	await mainNav()
-		.getByRole("link", { name: /^My Work(\s|$)/ })
+		.getByRole("link", { name: /^My Work\b/ })
 		.click();
 	const search = page.getByRole("searchbox", { name: "Search My Work" });
 	await search.waitFor();
@@ -488,7 +494,11 @@ test("Settings Profile and My Work controls share shapes in every theme (#362)",
 			],
 		]) {
 			const s = await shape(locator);
-			assert.equal(s.radius, expected.chip, `${label}: My Work ${what} radius`);
+			assert.equal(
+				s.radius,
+				expected.toolbar,
+				`${label}: My Work ${what} radius`,
+			);
 			assert.equal(s.height, 36, `${label}: My Work ${what} height`);
 		}
 
