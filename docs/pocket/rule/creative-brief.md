@@ -224,7 +224,7 @@ Radius: pill. Same type and padding as Primary.
 Contrast: Default 7.59:1 ✅ AAA (white) · Hover 6.94:1 ✅ AA · Error 5.20:1 ✅ AA
 
 ### Input / Text Field
-Font 500 14px. Radius is 12px in Pastel and 8px in Apple. Size, padding and radius per theme now come from the shared controls: see [Shared form controls (#362)](#shared-form-controls-362).
+Font 400 14px. Radius is 12px in Pastel and 8px in Apple. Size, padding and radius per theme now come from the shared controls: see [Shared form controls (#362)](#shared-form-controls-362).
 
 | State | Background | Text | Border | Shadow | Cursor | Focus ring |
 |---|---|---|---|---|---|---|
@@ -269,6 +269,8 @@ Intentional changes in this contract:
 
 - Default field padding is 8px 12px at a fixed 40px height (the Input atom above said 10px 14px). One height per variant keeps a field and a select side by side the same size.
 - FormField labels use weight 600, not the 700 in the Form Group molecule.
+- Field text keeps weight 400, as the app shipped before #362 (this atom used to say 500).
+- On the Invite Member row the Invite button takes the field height (40px) from the `sm` breakpoint up.
 - Apple chips and toolbar fields use `--radius-md` (8px) instead of a pill.
 - The Invite Member role select now has the accessible name "Role".
 - The member row role select grows from about 30px to the compact 36px height.

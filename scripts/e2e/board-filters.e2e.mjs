@@ -307,6 +307,10 @@ test("theme switches keep shared control shapes and the Board's state (#362)", a
 		assert.equal(username.height, 40, `${label}: default field height`);
 		assert.equal(role.height, 40, `${label}: default select height`);
 		assert.equal(compact.height, 36, `${label}: compact select height`);
+		const invite = await shape(
+			dialog.getByRole("button", { name: "Invite", exact: true }),
+		);
+		assert.equal(invite.height, 40, `${label}: Invite matches the field row`);
 		await closeSettings();
 
 		const panel = await filters();

@@ -111,7 +111,7 @@ export function InviteMemberSection({
 					type="button"
 					onClick={handleInviteMember}
 					disabled={isInviting || !inviteUsername.trim()}
-					className={buttonPrimaryClass}
+					className={`${buttonPrimaryClass} sm:h-10`}
 				>
 					{isInviting ? "Sending..." : "Invite"}
 				</button>
