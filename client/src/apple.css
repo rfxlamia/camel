@@ -81,7 +81,7 @@
 		border-radius: var(--radius-md);
 	}
 	/* Text actions use compact corners. Keep chips and square icon controls intact. */
-	:is(button, a, label):is(.rounded-pill, .rounded-full):is(
+	:is(button, a, label):is(.rounded-pill, .rounded-full, .rounded-chip):is(
 			.text-sm,
 			.text-base
 		):is(.px-2\.5, .px-3, .px-3\.5, .px-4, .px-5, .px-6) {

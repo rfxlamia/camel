@@ -1,4 +1,11 @@
 export {
+	Chip,
+	type ChipClassOptions,
+	type ChipInset,
+	type ChipProps,
+	chipClass,
+} from "./Chip";
+export {
 	type FieldControlProps,
 	type FieldVariant,
 	FormField,

@@ -216,6 +216,19 @@ describe("BoardFilterControls", () => {
 		});
 	});
 
+	it("draws Due this week and filter chips with the shared chip", async () => {
+		await renderControls({ ...EMPTY_BOARD_FILTERS, dueThisWeek: true });
+		const group = await openPanel();
+		const toggle = within(group).getByRole("button", { name: "Due this week" });
+		const label = chip("Label", "Bug");
+		for (const el of [toggle, label]) {
+			expect(el.className).toContain("rounded-chip");
+			expect(el.className).not.toContain("rounded-full");
+		}
+		expect(toggle.querySelectorAll('[data-slot="chip-check"]')).toHaveLength(1);
+		expect(label.querySelector('[data-slot="chip-check"]')).toBeNull();
+	});
+
 	it("starts closed and names the trigger with the active count", async () => {
 		await renderControls({
 			...EMPTY_BOARD_FILTERS,

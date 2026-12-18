@@ -1,4 +1,4 @@
-import { Check, Folder } from "lucide-react";
+import { Folder } from "lucide-react";
 import {
 	type KeyboardEvent,
 	useEffect,
@@ -9,45 +9,24 @@ import {
 } from "react";
 import { labelColorClasses } from "../../shared/labelColors";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { Chip } from "../../shared/ui";
 import type { BoardFilterOption } from "./useBoardFilterOptions";
 
 export type FilterChipKind = "label" | "assignee" | "project";
 
-const NEUTRAL_TONE = "bg-neutral-100 text-ink hover:bg-neutral-200";
-
-/**
- * One chip look for every filter: a pill that presses in, with an ink ring
- * and a check once chosen (selection never rests on colour alone).
- */
-export function filterChipClass(selected: boolean, tone = NEUTRAL_TONE) {
-	return `inline-flex h-7 max-w-full items-center gap-1.5 rounded-full text-sm font-semibold transition-[scale,box-shadow] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 active:scale-[.97] motion-reduce:transition-none ${tone} ${
-		selected ? "ring-2 ring-ink" : ""
-	}`;
-}
-
-function ChipContent({
-	kind,
-	option,
-	known,
-	selected,
-}: {
-	kind: FilterChipKind;
-	option: BoardFilterOption;
-	known: boolean;
-	selected: boolean;
-}) {
-	return (
-		<>
-			{known && kind === "assignee" && (
-				<UserAvatar userId={option.id} name={option.name} size={20} />
-			)}
-			{known && kind === "project" && (
-				<Folder size={13} className="shrink-0 text-neutral-600" aria-hidden />
-			)}
-			<span className="truncate">{option.name}</span>
-			{selected && <Check size={13} className="shrink-0" aria-hidden />}
-		</>
-	);
+function chipLeading(
+	kind: FilterChipKind,
+	option: BoardFilterOption,
+	known: boolean,
+) {
+	if (!known) return undefined;
+	if (kind === "assignee")
+		return <UserAvatar userId={option.id} name={option.name} size={20} />;
+	if (kind === "project")
+		return (
+			<Folder size={13} className="shrink-0 text-neutral-600" aria-hidden />
+		);
+	return undefined;
 }
 
 /**
@@ -144,10 +123,12 @@ export function FilterChipGroup({
 								? labelColorClasses(option.colour ?? "")
 								: undefined;
 						return (
-							<button
+							<Chip
 								key={option.id}
-								type="button"
-								aria-pressed={selected}
+								selected={selected}
+								tone={tone}
+								inset={known && kind === "assignee" ? "leading" : "none"}
+								leading={chipLeading(kind, option, known)}
 								tabIndex={option.id === tabId ? 0 : -1}
 								onFocus={() => setFocusId(option.id)}
 								onClick={() => {
@@ -156,17 +137,9 @@ export function FilterChipGroup({
 									setFocusId(null);
 									onChange(null);
 								}}
-								className={`${filterChipClass(selected, tone)} ${
-									known && kind === "assignee" ? "pr-2.5 pl-1" : "px-2.5"
-								}`}
 							>
-								<ChipContent
-									kind={kind}
-									option={option}
-									known={known}
-									selected={selected}
-								/>
-							</button>
+								{option.name}
+							</Chip>
 						);
 					})}
 				</div>

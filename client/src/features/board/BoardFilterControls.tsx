@@ -1,4 +1,4 @@
-import { CalendarClock, Check, ListFilter } from "lucide-react";
+import { CalendarClock, ListFilter } from "lucide-react";
 import {
 	type FocusEvent,
 	type RefObject,
@@ -8,11 +8,12 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { Chip } from "../../shared/ui";
 import {
 	type AnchoredPopoverCloseReason,
 	useAnchoredPopover,
 } from "../../shared/useAnchoredPopover";
-import { FilterChipGroup, filterChipClass } from "./BoardFilterChips";
+import { FilterChipGroup } from "./BoardFilterChips";
 import type { BoardCardFilters } from "./boardCardFilters";
 import { useBoardFilterOptions } from "./useBoardFilterOptions";
 
@@ -127,20 +128,18 @@ export function BoardFilterControls({
 					style={style}
 					className="flex max-h-[calc(100vh-16px)] w-80 flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-3 shadow-lg transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:scale-[.97] starting:opacity-0 motion-reduce:transition-none"
 				>
-					<button
-						type="button"
-						aria-pressed={filters.dueThisWeek}
+					<Chip
+						selected={filters.dueThisWeek}
 						onClick={() =>
 							onChange({ ...filters, dueThisWeek: !filters.dueThisWeek })
 						}
-						className={`${filterChipClass(filters.dueThisWeek)} self-start px-2.5`}
+						leading={
+							<CalendarClock size={14} className="shrink-0" aria-hidden />
+						}
+						className="self-start"
 					>
-						<CalendarClock size={14} className="shrink-0" aria-hidden />
 						Due this week
-						{filters.dueThisWeek && (
-							<Check size={13} className="shrink-0" aria-hidden />
-						)}
-					</button>
+					</Chip>
 					<FilterChipGroup
 						heading="Label"
 						emptyText="No labels yet."
