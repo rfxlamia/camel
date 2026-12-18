@@ -3,10 +3,9 @@ import { ApiError, api } from "../../api";
 import {
 	buttonPrimaryClass,
 	buttonSecondaryClass,
-	inputBaseClass,
-	inputOkClass,
 } from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
+import { Input } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import ConfirmActionDialog from "./ConfirmActionDialog";
 import { SettingsSection } from "./SettingsSection";
@@ -128,14 +127,14 @@ function GithubSyncPanel() {
 					<label htmlFor="github-repo" className="sr-only">
 						GitHub repository
 					</label>
-					<input
+					<Input
 						id="github-repo"
 						type="text"
 						value={repo}
 						onChange={(e) => setRepo(e.target.value)}
 						placeholder="owner/repo"
 						disabled={busy}
-						className={`${inputBaseClass} ${inputOkClass} min-w-0 flex-1 px-3 py-2 text-sm`}
+						className="min-w-0 flex-1"
 					/>
 					<button
 						type="submit"

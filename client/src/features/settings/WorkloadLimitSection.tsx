@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../../api";
-import {
-	buttonPrimaryClass,
-	inputBaseClass,
-	inputErrClass,
-	inputOkClass,
-} from "../../shared/atomClasses";
+import { buttonPrimaryClass } from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
+import { Input } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { SettingsSection } from "./SettingsSection";
 import {
@@ -99,7 +95,7 @@ export function WorkloadLimitSection() {
 					In-progress limit per person
 				</label>
 				<div className="mt-1 flex gap-2">
-					<input
+					<Input
 						id={INPUT_ID}
 						type="text"
 						inputMode="numeric"
@@ -111,7 +107,7 @@ export function WorkloadLimitSection() {
 						disabled={!canEdit || !loaded}
 						aria-invalid={error !== null}
 						aria-describedby={error ? `${HELP_ID} ${ERROR_ID}` : HELP_ID}
-						className={`w-24 px-3 py-2 text-base ${inputBaseClass} ${error ? inputErrClass : inputOkClass}`}
+						className="w-24"
 					/>
 					<button
 						type="button"

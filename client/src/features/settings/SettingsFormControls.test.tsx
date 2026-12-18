@@ -11,6 +11,10 @@ const mocks = vi.hoisted(() => ({
 		updateProfile: vi.fn(),
 		setPassword: vi.fn(),
 		changePassword: vi.fn(),
+		getGithubConnection: vi.fn(),
+		getTimezone: vi.fn(),
+		setTimezone: vi.fn(),
+		updateBoardSettings: vi.fn(),
 	},
 }));
 
@@ -31,8 +35,12 @@ vi.mock("../../shared/ToastContext", () => ({
 }));
 
 import ChangePasswordSection from "./ChangePasswordSection";
+import { GithubSyncSection } from "./GithubSyncSection";
 import { PasswordSettings } from "./PasswordSettings";
 import { ProfileDetails } from "./ProfileDetails";
+import { TimezoneSection } from "./TimezoneSection";
+import { WorkloadLimitSection } from "./WorkloadLimitSection";
+import { WorkspaceIdentitySection } from "./WorkspaceIdentitySection";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = (name: string) => readFileSync(join(here, name), "utf8");
@@ -54,7 +62,21 @@ beforeEach(() => {
 			emailVerified: true,
 		},
 		onDisplayNameChange: vi.fn(),
+		activeWorkspace: {
+			id: 7,
+			name: "Beta WS",
+			role: "owner",
+			isPersonal: false,
+			memberCount: 3,
+		},
+		activeWorkspaceId: 7,
+		settings: { boardName: "Board", logoUrl: null, workloadInProgressLimit: 3 },
+		settingsVersion: 1,
+		refreshSettings: vi.fn(),
+		reloadWorkspaces: vi.fn(),
 	});
+	mocks.api.getGithubConnection.mockResolvedValue({ connection: null });
+	mocks.api.getTimezone.mockResolvedValue({ timezone: "Asia/Jakarta" });
 });
 
 afterEach(() => {
@@ -114,6 +136,62 @@ describe("Profile and security forms (#362 wave 2)", () => {
 			"ProfileDetails.tsx",
 			"PasswordSettings.tsx",
 			"ChangePasswordSection.tsx",
+		])
+			expect(source(file)).not.toMatch(/input(Base|Ok|Err)Class/);
+	});
+});
+
+describe("Workspace forms (#362 wave 2)", () => {
+	it("renders Workspace name and Board name as shared fields, invalid when empty", () => {
+		render(<WorkspaceIdentitySection />);
+		for (const name of ["Workspace name", "Board name"]) {
+			const input = screen.getByLabelText(name);
+			expectDefaultField(input);
+			expect(input.className).toContain("text-sm");
+			expect(input.className).not.toContain("text-base");
+			expect(input.getAttribute("aria-invalid")).not.toBe("true");
+			fireEvent.change(input, { target: { value: "" } });
+			expect(input.getAttribute("aria-invalid")).toBe("true");
+		}
+	});
+
+	it("renders the workload limit as a shared field that keeps its error wiring", () => {
+		render(<WorkloadLimitSection />);
+		const input = screen.getByLabelText("In-progress limit per person");
+		expectDefaultField(input);
+		expect(input.className).toContain("w-24");
+		expect(input.getAttribute("aria-invalid")).toBe("false");
+		fireEvent.change(input, { target: { value: "abc" } });
+		expect(input.getAttribute("aria-invalid")).toBe("true");
+		expect(input.getAttribute("aria-describedby")).toContain(
+			"workloadInProgressLimit-error",
+		);
+	});
+
+	it("renders the GitHub repository field as a shared field", async () => {
+		render(<GithubSyncSection />);
+		expectDefaultField(await screen.findByLabelText("GitHub repository"));
+	});
+
+	it("renders the timezone picker as the shared select", async () => {
+		const { container } = render(
+			<TimezoneSection workspaceId={7} canEdit={true} />,
+		);
+		const select = await screen.findByRole("combobox", {
+			name: "Workspace timezone",
+		});
+		expectDefaultField(select);
+		expect(
+			container.querySelector('[data-slot="select-chevron"]'),
+		).not.toBeNull();
+	});
+
+	it("drops the old input atoms from the workspace forms", () => {
+		for (const file of [
+			"WorkspaceIdentitySection.tsx",
+			"WorkloadLimitSection.tsx",
+			"GithubSyncSection.tsx",
+			"TimezoneSection.tsx",
 		])
 			expect(source(file)).not.toMatch(/input(Base|Ok|Err)Class/);
 	});

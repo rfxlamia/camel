@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../../api";
-import {
-	buttonPrimaryClass,
-	inputBaseClass,
-	inputErrClass,
-	inputOkClass,
-} from "../../shared/atomClasses";
+import { buttonPrimaryClass } from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
+import { Input } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { SettingsSection } from "./SettingsSection";
 import {
@@ -180,7 +176,7 @@ export function WorkspaceIdentitySection() {
 					Workspace name
 				</label>
 				<div className="mt-1 flex gap-2">
-					<input
+					<Input
 						id="workspaceName"
 						type="text"
 						value={workspaceNameInput}
@@ -190,7 +186,8 @@ export function WorkspaceIdentitySection() {
 						}}
 						maxLength={100}
 						disabled={!canEdit}
-						className={`flex-1 px-3 py-2 text-base ${inputBaseClass} ${workspaceNameVal.valid ? inputOkClass : inputErrClass}`}
+						aria-invalid={workspaceNameVal.valid ? undefined : true}
+						className="flex-1"
 					/>
 					<button
 						type="button"
@@ -224,7 +221,7 @@ export function WorkspaceIdentitySection() {
 					Board name
 				</label>
 				<div className="mt-1 flex gap-2">
-					<input
+					<Input
 						id="boardName"
 						type="text"
 						value={boardNameInput}
@@ -234,7 +231,8 @@ export function WorkspaceIdentitySection() {
 						}}
 						maxLength={15}
 						disabled={!canEdit}
-						className={`flex-1 px-3 py-2 text-base ${inputBaseClass} ${nameVal.valid ? inputOkClass : inputErrClass}`}
+						aria-invalid={nameVal.valid ? undefined : true}
+						className="flex-1"
 					/>
 					<button
 						onClick={handleSaveName}
