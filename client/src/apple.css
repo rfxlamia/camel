@@ -21,6 +21,9 @@
 	--radius-lg: 8px;
 	--radius-xl: 8px;
 	--radius-pill: 980px;
+	/* Shared chips and toolbar controls take Apple's compact corners (#362). */
+	--ui-radius-chip: var(--radius-md);
+	--ui-radius-toolbar: var(--radius-md);
 	--color-ink: #1d1d1f;
 	--color-neutral-50: #fafafa;
 	--color-neutral-100: #f5f5f7;
