@@ -1,12 +1,8 @@
 import { useState } from "react";
 import { ApiError, api } from "../../api";
-import {
-	buttonPrimaryClass,
-	inputBaseClass,
-	inputErrClass,
-	inputOkClass,
-} from "../../shared/atomClasses";
+import { buttonPrimaryClass } from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
+import { Input } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { User } from "../../types";
 import ChangePasswordSection from "./ChangePasswordSection";
@@ -71,7 +67,7 @@ export function PasswordSettings() {
 					</p>
 					<div className="flex flex-col sm:flex-row gap-3">
 						<div className="flex-1">
-							<input
+							<Input
 								type="password"
 								autoComplete="new-password"
 								value={newPassword}
@@ -84,7 +80,8 @@ export function PasswordSettings() {
 								}}
 								placeholder="At least 8 characters"
 								disabled={isSettingPassword}
-								className={`w-full px-3 py-2 text-sm ${inputBaseClass} ${passwordError ? inputErrClass : inputOkClass}`}
+								aria-invalid={passwordError ? true : undefined}
+								className="w-full"
 							/>
 							{passwordError && (
 								<p className="mt-1 text-xs text-error-500">{passwordError}</p>

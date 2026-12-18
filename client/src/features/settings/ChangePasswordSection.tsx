@@ -1,12 +1,8 @@
 import { useState } from "react";
 import { ApiError, api } from "../../api";
-import {
-	buttonPrimaryClass,
-	inputBaseClass,
-	inputErrClass,
-	inputOkClass,
-} from "../../shared/atomClasses";
+import { buttonPrimaryClass } from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
+import { FormField, Input } from "../../shared/ui";
 
 export default function ChangePasswordSection() {
 	const showToast = useShowToast();
@@ -49,9 +45,6 @@ export default function ChangePasswordSection() {
 		}
 	}
 
-	const inputClass = (hasError: boolean) =>
-		`w-full px-3 py-2 text-sm ${inputBaseClass} ${hasError ? inputErrClass : inputOkClass}`;
-
 	return (
 		<form
 			className="space-y-3"
@@ -60,69 +53,58 @@ export default function ChangePasswordSection() {
 				void handleChangePassword();
 			}}
 		>
-			<div>
-				<label
-					htmlFor="current-password"
-					className="block text-sm font-medium text-neutral-700"
-				>
-					Current password
-				</label>
-				<input
-					id="current-password"
-					type="password"
-					autoComplete="current-password"
-					value={currentPassword}
-					onChange={(e) => {
-						setCurrentPassword(e.target.value);
-						if (error) setError(null);
-					}}
-					placeholder="Your current password"
-					disabled={isChanging}
-					className={`mt-1 ${inputClass(false)}`}
-				/>
-			</div>
-			<div>
-				<label
-					htmlFor="new-password"
-					className="block text-sm font-medium text-neutral-700"
-				>
-					New password
-				</label>
-				<input
-					id="new-password"
-					type="password"
-					autoComplete="new-password"
-					value={newPassword}
-					onChange={(e) => {
-						setNewPassword(e.target.value);
-						if (error) setError(null);
-					}}
-					placeholder="At least 8 characters"
-					disabled={isChanging}
-					className={`mt-1 ${inputClass(false)}`}
-				/>
-			</div>
-			<div>
-				<label
-					htmlFor="confirm-password"
-					className="block text-sm font-medium text-neutral-700"
-				>
-					Confirm new password
-				</label>
-				<input
-					id="confirm-password"
-					type="password"
-					autoComplete="new-password"
-					value={confirmPassword}
-					onChange={(e) => {
-						setConfirmPassword(e.target.value);
-						if (error) setError(null);
-					}}
-					placeholder="Repeat the new password"
-					disabled={isChanging}
-					className={`mt-1 ${inputClass(!!error)}`}
-				/>
-			</div>
+			<FormField id="current-password" label="Current password">
+				{(field) => (
+					<Input
+						{...field}
+						type="password"
+						autoComplete="current-password"
+						value={currentPassword}
+						onChange={(e) => {
+							setCurrentPassword(e.target.value);
+							if (error) setError(null);
+						}}
+						placeholder="Your current password"
+						disabled={isChanging}
+						className="w-full"
+					/>
+				)}
+			</FormField>
+			<FormField id="new-password" label="New password">
+				{(field) => (
+					<Input
+						{...field}
+						type="password"
+						autoComplete="new-password"
+						value={newPassword}
+						onChange={(e) => {
+							setNewPassword(e.target.value);
+							if (error) setError(null);
+						}}
+						placeholder="At least 8 characters"
+						disabled={isChanging}
+						className="w-full"
+					/>
+				)}
+			</FormField>
+			<FormField id="confirm-password" label="Confirm new password">
+				{(field) => (
+					<Input
+						{...field}
+						type="password"
+						autoComplete="new-password"
+						value={confirmPassword}
+						onChange={(e) => {
+							setConfirmPassword(e.target.value);
+							if (error) setError(null);
+						}}
+						placeholder="Repeat the new password"
+						disabled={isChanging}
+						aria-invalid={error ? true : undefined}
+						className="w-full"
+					/>
+				)}
+			</FormField>
 			{error && <p className="text-xs text-error-500">{error}</p>}
 			<button
 				type="submit"
