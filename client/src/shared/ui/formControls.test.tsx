@@ -34,7 +34,13 @@ describe("fieldClass", () => {
 
 	it("defines each size centrally", () => {
 		expect(fieldClass("default")).toMatch(/(^| )px-3 py-2 text-sm( |$)/);
-		expect(fieldClass("compact")).toMatch(/(^| )h-9 px-2\.5 text-sm( |$)/);
+		expect(fieldClass("default").split(" ")).toContain("h-10");
+		expect(fieldClass("compact").split(" ")).toContain("h-9");
+		expect(fieldClass("toolbar").split(" ")).toContain(
+			"any-pointer-coarse:h-11",
+		);
+		for (const t of ["h-9", "px-2.5", "text-sm"])
+			expect(fieldClass("compact").split(" ")).toContain(t);
 		const toolbar = fieldClass("toolbar").split(" ");
 		for (const t of [
 			"h-9",
@@ -241,5 +247,22 @@ describe("theme tokens", () => {
 		const apple = css("apple.css");
 		expect(apple).toContain("--ui-radius-chip: var(--radius-md)");
 		expect(apple).toContain("--ui-radius-toolbar: var(--radius-md)");
+	});
+});
+
+describe("Textarea height (#362)", () => {
+	it("keeps no fixed height so rows can grow", () => {
+		render(
+			<>
+				<Textarea aria-label="Notes" />
+				<Textarea aria-label="Short" variant="compact" />
+			</>,
+		);
+		for (const name of ["Notes", "Short"]) {
+			const cls = screen.getByRole("textbox", { name }).className.split(" ");
+			expect(cls).not.toContain("h-9");
+			expect(cls).not.toContain("h-10");
+			expect(cls).toContain("resize-y");
+		}
 	});
 });

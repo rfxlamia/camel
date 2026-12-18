@@ -19,13 +19,20 @@ const FIELD_BASE =
 
 const FIELD_SIZE: Record<FieldVariant, string> = {
 	default: "rounded-field px-3 py-2 text-sm",
-	compact: "rounded-field h-9 px-2.5 text-sm",
-	toolbar: "rounded-toolbar h-9 any-pointer-coarse:h-11 px-3.5 text-sm",
+	compact: "rounded-field px-2.5 text-sm",
+	toolbar: "rounded-toolbar px-3.5 text-sm",
+};
+
+/** One height per single-line variant, so input and select always match. */
+const FIELD_HEIGHT: Record<FieldVariant, string> = {
+	default: "h-10",
+	compact: "h-9",
+	toolbar: "h-9 any-pointer-coarse:h-11",
 };
 
 /** Class string for a field of the given size. Prefer the components below. */
 export function fieldClass(variant: FieldVariant = "default"): string {
-	return `${FIELD_BASE} ${FIELD_SIZE[variant]}`;
+	return `${FIELD_BASE} ${FIELD_SIZE[variant]} ${FIELD_HEIGHT[variant]}`;
 }
 
 function join(...parts: Array<string | false | undefined>): string {
@@ -80,7 +87,13 @@ export function Textarea({
 	return (
 		<textarea
 			{...props}
-			className={join(fieldClass(variant), "h-auto resize-y", className)}
+			className={join(
+				FIELD_BASE,
+				FIELD_SIZE[variant],
+				variant === "compact" && "py-1.5",
+				"resize-y",
+				className,
+			)}
 		/>
 	);
 }
