@@ -1,10 +1,9 @@
 import { useEffect, useRef } from "react";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
+import { Select } from "../../shared/ui";
 import type { NewTaskDestination } from "./myWorkNewTaskDefaults";
 import { FOCUS_RING } from "./myWorkNewTaskStyles";
 import type { NewTaskColumnsState } from "./useMyWorkNewTaskColumns";
 
-const SELECT = `h-9 min-w-0 px-2 text-sm ${inputBaseClass} ${inputOkClass}`;
 const LABEL = "font-medium text-neutral-600 text-xs";
 
 export function WorkspaceSelect({
@@ -23,19 +22,20 @@ export function WorkspaceSelect({
 			<label htmlFor="my-work-new-task-workspace" className={LABEL}>
 				Workspace
 			</label>
-			<select
+			<Select
+				variant="compact"
 				id="my-work-new-task-workspace"
 				value={workspaceId}
 				onChange={(e) => onChange(Number(e.target.value))}
 				disabled={disabled}
-				className={SELECT}
+				className="min-w-0"
 			>
 				{workspaces.map((w) => (
 					<option key={w.id} value={w.id}>
 						{w.name}
 					</option>
 				))}
-			</select>
+			</Select>
 		</div>
 	);
 }
@@ -118,7 +118,8 @@ export function ColumnField({
 			<label htmlFor="my-work-new-task-column" className={LABEL}>
 				Column
 			</label>
-			<select
+			<Select
+				variant="compact"
 				id="my-work-new-task-column"
 				ref={ref}
 				value={columnId ?? ""}
@@ -126,14 +127,14 @@ export function ColumnField({
 				disabled={pending}
 				aria-invalid={error ? true : undefined}
 				aria-describedby={error ? "my-work-new-task-column-error" : undefined}
-				className={SELECT}
+				className="min-w-0"
 			>
 				{sorted.map((c) => (
 					<option key={c.id} value={c.id}>
 						{c.title}
 					</option>
 				))}
-			</select>
+			</Select>
 		</div>
 	);
 }
