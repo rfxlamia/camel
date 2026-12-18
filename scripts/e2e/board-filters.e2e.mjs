@@ -437,3 +437,105 @@ test("shared controls stay inside a 375px screen (#362)", async () => {
 		await page.setViewportSize({ width: 1440, height: 900 });
 	}
 });
+
+// #362 wave 2: Settings Profile and My Work (toolbar, new-task pickers) use
+// the shared controls. Client-side navigation only: each full page load calls
+// /api/auth/me, which shares the run's auth rate limit.
+const mainNav = () => page.getByRole("navigation", { name: "Main" }).first();
+
+async function gotoMyWork() {
+	await mainNav()
+		.getByRole("link", { name: /^My Work(\s|$)/ })
+		.click();
+	const search = page.getByRole("searchbox", { name: "Search My Work" });
+	await search.waitFor();
+	return search;
+}
+
+async function gotoBoard() {
+	await mainNav().getByRole("link", { name: "Board", exact: true }).click();
+	await page.getByRole("button", { name: /^Filters/ }).waitFor();
+}
+
+test("Settings Profile and My Work controls share shapes in every theme (#362)", async () => {
+	for (const expected of THEMES) {
+		const label = `${expected.theme}/${expected.mode}`;
+		await pickTheme(expected);
+
+		await page
+			.getByRole("banner")
+			.getByRole("button", { name: "Invite", exact: true })
+			.click();
+		const dialog = settingsDialog();
+		await dialog.getByRole("button", { name: "Profile", exact: true }).click();
+		const name = await shape(
+			dialog.getByRole("textbox", { name: "Display name" }),
+		);
+		assert.equal(name.radius, expected.field, `${label}: Display name radius`);
+		assert.equal(name.height, 40, `${label}: Display name height`);
+		await closeSettings();
+
+		const search = await gotoMyWork();
+		for (const [what, locator] of [
+			["search", search],
+			[
+				"workspace filter",
+				page.getByRole("combobox", { name: "Filter by workspace" }),
+			],
+			[
+				"source filter",
+				page.getByRole("combobox", { name: "Filter by source" }),
+			],
+		]) {
+			const s = await shape(locator);
+			assert.equal(s.radius, expected.chip, `${label}: My Work ${what} radius`);
+			assert.equal(s.height, 36, `${label}: My Work ${what} height`);
+		}
+
+		await page.getByRole("button", { name: "New task", exact: true }).click();
+		const newTask = page.getByRole("dialog", { name: "New task" });
+		const workspace = await shape(
+			newTask.getByRole("combobox", { name: "Workspace", exact: true }),
+		);
+		assert.equal(
+			workspace.radius,
+			expected.field,
+			`${label}: new-task Workspace radius`,
+		);
+		assert.equal(workspace.height, 36, `${label}: new-task Workspace height`);
+		await newTask.getByRole("button", { name: "Close dialog" }).click();
+		await newTask.waitFor({ state: "detached" });
+		await gotoBoard();
+	}
+
+	const search = await gotoMyWork();
+	await page.setViewportSize({ width: 375, height: 800 });
+	try {
+		for (const [what, locator] of [
+			["search", search],
+			[
+				"workspace filter",
+				page.getByRole("combobox", { name: "Filter by workspace" }),
+			],
+			[
+				"source filter",
+				page.getByRole("combobox", { name: "Filter by source" }),
+			],
+		]) {
+			await locator.scrollIntoViewIfNeeded();
+			const box = await settledBox(locator);
+			assert.ok(box, `My Work ${what} should be visible at 375px`);
+			assert.ok(
+				box.x >= 0 && box.x + box.width <= 375 + 0.5,
+				`My Work ${what} should fit 375px (x ${box.x}, width ${box.width})`,
+			);
+		}
+		assert.ok(
+			(await page.evaluate(() => document.documentElement.scrollWidth)) <= 375,
+			"My Work should not scroll sideways at 375px",
+		);
+	} finally {
+		await page.setViewportSize({ width: 1440, height: 900 });
+	}
+	await gotoBoard();
+});

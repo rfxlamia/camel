@@ -10,7 +10,7 @@ This audit lists the client's form and selection controls and says, for each, wh
 - **Candidate:** the control still uses `inputBaseClass` or local classes. The wave column gives the planned PR. Waves are a planned order; a wave may be split again to keep each PR at 20 files or fewer. Each wave updates this file.
 - **Exception:** the control stays as it is, for a reason from the issue's list: native browser behaviour, or a specialized editor.
 
-Last updated: wave 1 (2026-12-18).
+Last updated: wave 2 (2026-12-18).
 
 ## The shared contract
 
@@ -30,22 +30,21 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 | `features/settings/InviteMemberSection.tsx` | Username field, role select | Migrated: `FormField`, `Input`, `Select` (default) |
 | `features/settings/MemberRow.tsx` | Member role select | Migrated: `Select` (compact) |
 
-## Candidates
-
-### Wave 2: Settings and My Work
+## Migrated (wave 2)
 
 | File | Control | Status |
 |---|---|---|
-| `features/settings/ChangePasswordSection.tsx` | Password fields | Candidate W2 |
-| `features/settings/GithubSyncSection.tsx` | Repository field | Candidate W2 |
-| `features/settings/PasswordSettings.tsx` | Password field | Candidate W2 |
-| `features/settings/ProfileDetails.tsx` | Display name field | Candidate W2 |
-| `features/settings/TimezoneSection.tsx` | Timezone select | Candidate W2 |
-| `features/settings/WorkloadLimitSection.tsx` | Workload limit field | Candidate W2 |
-| `features/settings/WorkspaceIdentitySection.tsx` | Workspace name and board name fields | Candidate W2 |
-| `features/my-work/MyWorkToolbar.tsx` | Search field, workspace and source selects, scope pills (still uses a `.replace("rounded-md","rounded-full")` class rewrite) | Candidate W2 (toolbar variant) |
-| `features/my-work/MyWorkNewTaskTargetControls.tsx` | Board, column and project selects, destination toggle | Candidate W2 (compact variant) |
-| `features/my-work/MyWorkNewTaskBodyParts.tsx` | Description textarea | Candidate W2 |
+| `features/settings/ChangePasswordSection.tsx` | Current, new and confirm password fields | Migrated: `FormField`, `Input` (default) |
+| `features/settings/GithubSyncSection.tsx` | Repository field | Migrated: `Input` (default) |
+| `features/settings/PasswordSettings.tsx` | Recovery password field | Migrated: `Input` (default) |
+| `features/settings/ProfileDetails.tsx` | Display name field | Migrated: `FormField`, `Input` (default) |
+| `features/settings/TimezoneSection.tsx` | Timezone select | Migrated: `Select` (default) |
+| `features/settings/WorkloadLimitSection.tsx` | Workload limit field | Migrated: `Input` (default) |
+| `features/settings/WorkspaceIdentitySection.tsx` | Workspace name and board name fields | Migrated: `Input` (default) |
+| `features/my-work/MyWorkToolbar.tsx` | Search field, workspace and source filters | Migrated: `Input`, `Select` (toolbar); the old radius rewrite is gone |
+| `features/my-work/MyWorkNewTaskTargetControls.tsx` | Workspace and column selects | Migrated: `Select` (compact) |
+
+## Candidates
 
 ### Wave 3: Board
 
@@ -115,6 +114,7 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 | `shared/TaskTitleEditor.tsx` | Inline title editor | Exception | Specialized editor |
 | `features/agent/AgentComposer.tsx` | Borderless auto-grow textarea inside a composer shell, Enter to send | Exception | Specialized editor |
 | `features/chat/ui.tsx` | Chat composer textarea built on the chat library's composer input, auto-grow, Enter to send | Exception | Specialized editor |
+| `features/my-work/MyWorkNewTaskBodyParts.tsx` | Description textarea in the new-task composer | Exception | Specialized editor: borderless body of the new-task composer under the task title editor; a bordered, resizable `Textarea` would break the composer |
 
 ## Appendix: checked, not a form control
 
@@ -133,6 +133,8 @@ These files matched the inventory search but hold no text field, select, textare
 | `features/board/CardOptionList.tsx` | Listbox used by pickers |
 | `features/my-work/MyWorkStatusPicker.tsx` | Status menu (`menuitemradio`) |
 | `features/tracker/TrackerCreateModal.tsx` | "Create more" switch (its textarea is a W4 candidate) |
+| `features/my-work/MyWorkToolbar.tsx` | Active/All scope segments (`aria-pressed`; its fields are migrated) |
+| `features/my-work/MyWorkNewTaskTargetControls.tsx` | Board/Tracker destination segments (`aria-pressed`; its selects are migrated) |
 
 ## How this list was made
 

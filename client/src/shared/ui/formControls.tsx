@@ -10,7 +10,7 @@ import type {
  * layout (width, margin); shape, size, colour and states live here and in the
  * theme tokens (`rounded-field`, `rounded-toolbar`, `border-field`, ...).
  * The older `inputBaseClass`/`inputOkClass` atoms in atomClasses.ts remain
- * only for controls not yet migrated (wave 2 removes them).
+ * only for controls not yet migrated (the audit removes them in wave 5).
  */
 export type FieldVariant = "default" | "compact" | "toolbar";
 

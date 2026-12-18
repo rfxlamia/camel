@@ -275,6 +275,15 @@ Intentional changes in this contract:
 - The Invite Member role select now has the accessible name "Role".
 - The member row role select grows from about 30px to the compact 36px height.
 
+Wave 2 (Settings forms and My Work) adds these intentional changes:
+
+- Workspace name, board name and the workload limit used 16px text; they now use the shared 14px field text like every other field.
+- The password and profile fields take FormField's label (weight 600, `text-label`, 4px gap above the field).
+- An empty workspace or board name, which already showed the error border, is now also marked `aria-invalid`. The password field that shows an error carries `aria-invalid` too.
+- My Work toolbar search and filters: 8px radius in Apple instead of a pill (Pastel stays a pill); the search icon uses `text-muted`; the filters get the shared chevron.
+- New-task workspace and column pickers: compact padding (10px instead of 8px), the shared chevron, and a red invalid border when the column is missing.
+- Segmented toggles (My Work Active/All, the new-task Board/Tracker destination) are segmented controls, not fields or chips, and keep their own styling.
+
 ### Badge / Tag
 Radius pill. Font 700 12px. Padding 6px 10px; **dense** size 4px 10px for inline/row chips. Variants = 6 category colors (`{cat}-200` bg + `{cat}-700` text) and **status** (semantic `-100` bg + `-900` text; primary uses `-100` + `-800`). Status chips are shape-only: pill + 700 + 12px in the dense size (`tagClass`); colors stay semantic.
 
