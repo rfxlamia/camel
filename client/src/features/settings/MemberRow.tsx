@@ -1,9 +1,6 @@
-import {
-	buttonSecondaryClass,
-	inputBaseClass,
-	inputOkClass,
-} from "../../shared/atomClasses";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { Select } from "../../shared/ui";
 import type { WorkspaceMember, WorkspaceRole } from "../../types";
 
 function roleLabel(role: WorkspaceRole): string {
@@ -45,9 +42,9 @@ export default function MemberRow({
 		viewerRole === "owner" && !isPersonal && !isSelf && !isOwnerRow;
 
 	return (
-		<li className="flex items-center gap-3 px-3 py-2.5">
+		<li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
 			<UserAvatar userId={member.userId} name={member.displayName} size={36} />
-			<div className="min-w-0 flex-1">
+			<div className="min-w-0 flex-1 basis-32">
 				<div className="truncate text-sm font-medium text-neutral-900">
 					{member.displayName}
 				</div>
@@ -55,43 +52,46 @@ export default function MemberRow({
 					@{member.username}
 				</div>
 			</div>
-			{showRoleDropdown ? (
-				<select
-					value={member.role}
-					disabled={roleUpdating}
-					onChange={(e) =>
-						onRoleChange(member, e.target.value as "admin" | "member")
-					}
-					className={`appearance-none px-2 py-1 text-sm ${inputBaseClass} ${inputOkClass}`}
-					aria-label={`Role for ${member.displayName}`}
-				>
-					<option value="member">Member</option>
-					<option value="admin">Admin</option>
-				</select>
-			) : (
-				<span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700">
-					{roleLabel(member.role)}
-				</span>
-			)}
-			{showTransferOwnership && (
-				<button
-					type="button"
-					onClick={() => onTransfer(member)}
-					disabled={roleUpdating}
-					className={`shrink-0 ${buttonSecondaryClass}`}
-				>
-					Make owner
-				</button>
-			)}
-			{showRemove && (
-				<button
-					type="button"
-					onClick={() => onRemove(member)}
-					className="shrink-0 rounded-full border border-error-500 bg-white px-3.5 py-1.5 text-sm font-semibold text-error-900 shadow-sm transition-colors hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
-				>
-					Remove
-				</button>
-			)}
+			<div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+				{showRoleDropdown ? (
+					<Select
+						variant="compact"
+						value={member.role}
+						disabled={roleUpdating}
+						onChange={(e) =>
+							onRoleChange(member, e.target.value as "admin" | "member")
+						}
+						className="shrink-0"
+						aria-label={`Role for ${member.displayName}`}
+					>
+						<option value="member">Member</option>
+						<option value="admin">Admin</option>
+					</Select>
+				) : (
+					<span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700">
+						{roleLabel(member.role)}
+					</span>
+				)}
+				{showTransferOwnership && (
+					<button
+						type="button"
+						onClick={() => onTransfer(member)}
+						disabled={roleUpdating}
+						className={`shrink-0 ${buttonSecondaryClass}`}
+					>
+						Make owner
+					</button>
+				)}
+				{showRemove && (
+					<button
+						type="button"
+						onClick={() => onRemove(member)}
+						className="shrink-0 rounded-full border border-error-500 bg-white px-3.5 py-1.5 text-sm font-semibold text-error-900 shadow-sm transition-colors hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
+					>
+						Remove
+					</button>
+				)}
+			</div>
 		</li>
 	);
 }

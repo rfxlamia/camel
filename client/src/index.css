@@ -332,6 +332,10 @@
 	color-scheme: only light;
 	--ui-focus-ring: oklch(55% 0.171 290 / 0.18);
 	--ui-invalid-ring: oklch(55% 0.14 25 / 0.15);
+	/* Shared control shapes (#362): fields, selectable chips, toolbar controls. */
+	--ui-radius-field: var(--radius-md);
+	--ui-radius-chip: var(--radius-pill);
+	--ui-radius-toolbar: var(--radius-pill);
 	--ui-surface: var(--color-white);
 	--ui-elevated: var(--color-white);
 	--ui-subtle: var(--color-neutral-100);
@@ -405,6 +409,9 @@
 	--color-scrim: var(--ui-scrim);
 	--shadow-focus: 0 0 0 4px var(--ui-focus-ring);
 	--shadow-invalid: 0 0 0 4px var(--ui-invalid-ring);
+	--radius-field: var(--ui-radius-field);
+	--radius-chip: var(--ui-radius-chip);
+	--radius-toolbar: var(--ui-radius-toolbar);
 }
 
 /* Brand surfaces — see creative-brief.md "Surfaces" */

@@ -191,3 +191,249 @@ test("Due this week, then no matches, then Clear all restores the board", async 
 		"focus should land on the Filters trigger",
 	);
 });
+
+// #362: shared form controls. One radius and height per variant in each
+// theme, theme switches that keep the Board's state, and nothing clipped on a
+// phone. Runs last: test A leaves the label filter on.
+const THEMES = [
+	{ theme: "pastel", mode: "light", field: "12px", chip: "9999px" },
+	{ theme: "apple", mode: "light", field: "8px", chip: "8px" },
+	{ theme: "apple", mode: "dark", field: "8px", chip: "8px" },
+];
+const settingsDialog = () => page.getByRole("dialog", { name: "Settings" });
+
+async function openMembers() {
+	await page
+		.getByRole("banner")
+		.getByRole("button", { name: "Invite", exact: true })
+		.click();
+	const dialog = settingsDialog();
+	await dialog.getByRole("textbox", { name: "Username" }).waitFor();
+	// CI seeds the teammate Sinta Dewi, so the owner sees a compact role select.
+	await dialog
+		.getByRole("combobox", { name: "Role for Sinta Dewi" })
+		.waitFor({ timeout: 15_000 });
+	return dialog;
+}
+
+async function closeSettings() {
+	await settingsDialog()
+		.getByRole("button", { name: "Close settings" })
+		.click();
+	await settingsDialog().waitFor({ state: "detached" });
+}
+
+async function pickTheme({ theme, mode }) {
+	await page
+		.getByRole("banner")
+		.getByRole("button", { name: "Invite", exact: true })
+		.click();
+	const dialog = settingsDialog();
+	await dialog.getByRole("button", { name: "Appearance", exact: true }).click();
+	await dialog
+		.getByRole("radio", { name: theme === "apple" ? "Apple" : "Pastel" })
+		.check();
+	if (theme === "apple")
+		await dialog
+			.getByRole("radio", { name: mode === "dark" ? "Dark" : "Light" })
+			.check();
+	await page.waitForFunction(
+		([t, m]) =>
+			document.documentElement.dataset.theme === t &&
+			document.documentElement.dataset.colorMode === m,
+		[theme, mode],
+	);
+	await closeSettings();
+}
+
+const shape = (locator) =>
+	locator.evaluate((el) => {
+		const style = getComputedStyle(el);
+		return {
+			radius: style.borderTopLeftRadius,
+			// Layout height ignores the scale-in transform of popovers and dialogs.
+			height: el.offsetHeight,
+		};
+	});
+
+/** Waits until the element stops moving (popovers scale in), then its box. */
+async function settledBox(locator) {
+	let last = await locator.boundingBox();
+	for (let i = 0; i < 20; i += 1) {
+		await page.waitForTimeout(50);
+		const next = await locator.boundingBox();
+		if (next && last && next.x === last.x && next.width === last.width)
+			return next;
+		last = next;
+	}
+	return last;
+}
+
+test("theme switches keep shared control shapes and the Board's state (#362)", async () => {
+	await (await labelChip()).click();
+	await labelBadge().waitFor();
+	await page.keyboard.press("Escape");
+	await page
+		.getByRole("group", { name: "Filter cards" })
+		.waitFor({ state: "detached" });
+	const pathname = await page.evaluate(() => {
+		document
+			.querySelector('[aria-label="Active filters"]')
+			?.setAttribute("data-e2e-keep", "filters");
+		document.querySelector("main > *")?.setAttribute("data-e2e-keep", "main");
+		return location.pathname;
+	});
+
+	for (const expected of THEMES) {
+		const label = `${expected.theme}/${expected.mode}`;
+		await pickTheme(expected);
+
+		const dialog = await openMembers();
+		const username = await shape(
+			dialog.getByRole("textbox", { name: "Username" }),
+		);
+		const role = await shape(
+			dialog.getByRole("combobox", { name: "Role", exact: true }),
+		);
+		const compact = await shape(
+			dialog.getByRole("combobox", { name: "Role for Sinta Dewi" }),
+		);
+		for (const [name, s] of [
+			["Username", username],
+			["Role", role],
+			["Role for Sinta Dewi", compact],
+		])
+			assert.equal(s.radius, expected.field, `${label}: ${name} radius`);
+		assert.equal(username.height, 40, `${label}: default field height`);
+		assert.equal(role.height, 40, `${label}: default select height`);
+		assert.equal(compact.height, 36, `${label}: compact select height`);
+		const invite = await shape(
+			dialog.getByRole("button", { name: "Invite", exact: true }),
+		);
+		assert.equal(invite.height, 40, `${label}: Invite matches the field row`);
+		await closeSettings();
+
+		const panel = await filters();
+		const due = await shape(
+			panel.getByRole("button", { name: "Due this week" }),
+		);
+		const chip = await shape(await labelChip());
+		for (const [name, s] of [
+			["Due this week", due],
+			["label chip", chip],
+		]) {
+			assert.equal(s.radius, expected.chip, `${label}: ${name} radius`);
+			assert.equal(s.height, 28, `${label}: ${name} height`);
+		}
+		assert.equal(
+			await (await labelChip()).getAttribute("aria-pressed"),
+			"true",
+			`${label}: the label chip should stay selected`,
+		);
+		await page.keyboard.press("Escape");
+		await panel.waitFor({ state: "detached" });
+	}
+
+	assert.equal(await page.evaluate(() => location.pathname), pathname);
+	await labelBadge().waitFor();
+	assert.equal(
+		await page.locator('[data-e2e-keep="filters"]').count(),
+		1,
+		"the active filters should not remount on a theme switch",
+	);
+	assert.equal(
+		await page.locator('[data-e2e-keep="main"]').count(),
+		1,
+		"the page should not remount on a theme switch",
+	);
+	await shown(LABELED_TITLE);
+	await hidden(DUE_TITLE);
+});
+
+test("shared controls stay inside a 375px screen (#362)", async () => {
+	await page.setViewportSize({ width: 375, height: 800 });
+	try {
+		const inside = (box, name) => {
+			assert.ok(box, `${name} should be visible`);
+			assert.ok(
+				box.x >= 0 && box.x + box.width <= 375 + 0.5,
+				`${name} should fit 375px (x ${box.x}, width ${box.width})`,
+			);
+		};
+
+		const dialog = await openMembers();
+		for (const [name, locator] of [
+			["Username", dialog.getByRole("textbox", { name: "Username" })],
+			["Role", dialog.getByRole("combobox", { name: "Role", exact: true })],
+			[
+				"Role for Sinta Dewi",
+				dialog.getByRole("combobox", { name: "Role for Sinta Dewi" }),
+			],
+			["Invite", dialog.getByRole("button", { name: "Invite", exact: true })],
+		]) {
+			await locator.scrollIntoViewIfNeeded();
+			inside(await settledBox(locator), name);
+		}
+		// The member row: every action stays inside the row, and the name keeps room.
+		const row = dialog.getByRole("listitem").filter({
+			has: page.getByRole("combobox", { name: "Role for Sinta Dewi" }),
+		});
+		assert.equal(await row.count(), 1, "one member row for Sinta Dewi");
+		await row.scrollIntoViewIfNeeded();
+		const rowBox = await settledBox(row);
+		assert.ok(rowBox, "Sinta Dewi's row should be visible");
+		for (const [name, locator] of [
+			["Role for Sinta Dewi", row.getByRole("combobox")],
+			["Make owner", row.getByRole("button", { name: "Make owner" })],
+			["Remove", row.getByRole("button", { name: "Remove" })],
+		]) {
+			await locator.waitFor();
+			const box = await settledBox(locator);
+			inside(box, name);
+			assert.ok(
+				box.x >= rowBox.x - 0.5 &&
+					box.x + box.width <= rowBox.x + rowBox.width + 0.5 &&
+					box.y >= rowBox.y - 0.5 &&
+					box.y + box.height <= rowBox.y + rowBox.height + 0.5,
+				`${name} should sit inside its member row`,
+			);
+		}
+		const nameBox = await row
+			.getByText("Sinta Dewi", { exact: true })
+			.boundingBox();
+		assert.ok(
+			nameBox && nameBox.width >= 40,
+			`the member name should keep room (width ${nameBox?.width})`,
+		);
+
+		const overflow = await dialog
+			.getByRole("textbox", { name: "Username" })
+			.evaluate((el) => {
+				let pane = el.parentElement;
+				while (pane && getComputedStyle(pane).overflowY !== "auto")
+					pane = pane.parentElement;
+				return {
+					pane: pane ? pane.scrollWidth - pane.clientWidth : null,
+					page: document.documentElement.scrollWidth,
+				};
+			});
+		assert.ok(
+			overflow.pane !== null && overflow.pane <= 0,
+			"the Settings pane should not scroll sideways",
+		);
+		assert.ok(overflow.page <= 375, "the page should not scroll sideways");
+		await closeSettings();
+
+		const panel = await filters();
+		const chips = panel.getByRole("button");
+		await chips.first().waitFor();
+		for (let i = 0; i < (await chips.count()); i += 1) {
+			const chip = chips.nth(i);
+			if (!(await chip.isVisible())) continue;
+			inside(await settledBox(chip), `filter chip ${i + 1}`);
+		}
+		await page.keyboard.press("Escape");
+	} finally {
+		await page.setViewportSize({ width: 1440, height: 900 });
+	}
+});

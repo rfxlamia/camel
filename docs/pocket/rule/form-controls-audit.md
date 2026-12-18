@@ -1,0 +1,145 @@
+# Form controls audit (#362)
+
+This audit lists the client's form and selection controls and says, for each, whether it uses the shared controls in `client/src/shared/ui`. The contract itself (variants, radius tokens, states) lives in the creative brief, under [Shared form controls](creative-brief.md#shared-form-controls-362).
+
+**Scope:** text fields, selects, textareas and selectable chips under `client/src`. Tests and the vendored Gantt are left out.
+
+**Status** is one of three values:
+
+- **Migrated:** the control renders a shared `Input`, `Select`, `Textarea`, `FormField` or `Chip`.
+- **Candidate:** the control still uses `inputBaseClass` or local classes. The wave column gives the planned PR. Waves are a planned order; a wave may be split again to keep each PR at 20 files or fewer. Each wave updates this file.
+- **Exception:** the control stays as it is, for a reason from the issue's list: native browser behaviour, or a specialized editor.
+
+Last updated: wave 1 (2026-12-18).
+
+## The shared contract
+
+| Primitive | File | Variants |
+|---|---|---|
+| `Input`, `Select`, `Textarea`, `FormField`, `fieldClass` | `shared/ui/formControls.tsx` | default (40px), compact (36px), toolbar (36px, 44px on coarse pointers); Textarea default and compact, no fixed height |
+| `Chip`, `chipClass` | `shared/ui/Chip.tsx` | one size (28px); neutral or caller tone; `leading` slot with avatar inset |
+
+Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolbar` (`client/src/index.css`, `client/src/apple.css`).
+
+## Migrated (wave 1)
+
+| File | Control | Status |
+|---|---|---|
+| `features/board/BoardFilterChips.tsx` | Label, assignee and project filter chips | Migrated: `Chip` |
+| `features/board/BoardFilterControls.tsx` | Due this week toggle | Migrated: `Chip` |
+| `features/settings/InviteMemberSection.tsx` | Username field, role select | Migrated: `FormField`, `Input`, `Select` (default) |
+| `features/settings/MemberRow.tsx` | Member role select | Migrated: `Select` (compact) |
+
+## Candidates
+
+### Wave 2: Settings and My Work
+
+| File | Control | Status |
+|---|---|---|
+| `features/settings/ChangePasswordSection.tsx` | Password fields | Candidate W2 |
+| `features/settings/GithubSyncSection.tsx` | Repository field | Candidate W2 |
+| `features/settings/PasswordSettings.tsx` | Password field | Candidate W2 |
+| `features/settings/ProfileDetails.tsx` | Display name field | Candidate W2 |
+| `features/settings/TimezoneSection.tsx` | Timezone select | Candidate W2 |
+| `features/settings/WorkloadLimitSection.tsx` | Workload limit field | Candidate W2 |
+| `features/settings/WorkspaceIdentitySection.tsx` | Workspace name and board name fields | Candidate W2 |
+| `features/my-work/MyWorkToolbar.tsx` | Search field, workspace and source selects, scope pills (still uses a `.replace("rounded-md","rounded-full")` class rewrite) | Candidate W2 (toolbar variant) |
+| `features/my-work/MyWorkNewTaskTargetControls.tsx` | Board, column and project selects, destination toggle | Candidate W2 (compact variant) |
+| `features/my-work/MyWorkNewTaskBodyParts.tsx` | Description textarea | Candidate W2 |
+
+### Wave 3: Board
+
+| File | Control | Status |
+|---|---|---|
+| `features/board/AddCardChecklistPopover.tsx` | Checklist item field | Candidate W3 |
+| `features/board/AddCardDescriptionPopover.tsx` | Description textarea | Candidate W3 |
+| `features/board/AddColumn.tsx` | Column name field | Candidate W3 |
+| `features/board/AssigneePicker.tsx` | Search field in the picker | Candidate W3 |
+| `features/board/BoardActiveFilters.tsx` | Removable active-filter badges | Candidate W3 (`Chip` or badge contract) |
+| `features/board/BoardToolbar.tsx` | Column select in the Board statistics popover | Candidate W3 |
+| `features/board/CardDateFields.tsx` | Start and due date fields | Candidate W3 |
+| `features/board/CardDueDateChip.tsx` | Typed date field (YYYY-MM-DD) | Candidate W3 |
+| `features/board/ColumnSettings.tsx` | Name, WIP and description fields, select | Candidate W3 (its checkbox is an exception, below) |
+| `features/board/ColumnStatusRoleField.tsx` | Status role select | Candidate W3 |
+| `features/board/ContextPanelEditorView.tsx` | Card title and description fields | Candidate W3 |
+| `features/board/contextPanelPrimitives.tsx` | Duplicate input class constant | Candidate W3 (remove) |
+
+### Wave 4: Tracker
+
+| File | Control | Status |
+|---|---|---|
+| `features/tracker/ProjectIconField.tsx` | Icon picker trigger styled as a field | Candidate W4 |
+| `features/tracker/ProjectIconPicker.tsx` | Search field (its icon grid is in the appendix) | Candidate W4 |
+| `features/tracker/TrackerCreateModal.tsx` | Description textarea | Candidate W4 |
+| `features/tracker/TrackerDateFields.tsx` | Start and end date fields | Candidate W4 |
+| `features/tracker/TrackerListToolbar.tsx` | Search field | Candidate W4 (toolbar variant) |
+| `features/tracker/TrackerMilestoneForm.tsx` | Name and date fields | Candidate W4 |
+| `features/tracker/TrackerPhaseEditor.tsx` | Phase name fields | Candidate W4 |
+| `features/tracker/TrackerProjectCreateModal.tsx` | Project name field | Candidate W4 |
+| `features/tracker/TrackerProjectHeader.tsx` | Project name field | Candidate W4 |
+| `shared/TrackerPropertyPicker.tsx` | Chip-style trigger variants (`rounded-full`) | Candidate W4 (`Chip`) |
+| `shared/TrackerPropertyPickerPanel.tsx` | Search field in the picker | Candidate W4 |
+| `pages/TrackerDetailPage.tsx` | Title and description textareas | Candidate W4 |
+
+### Wave 5: everything else, then the duplicate constants
+
+| File | Control | Status |
+|---|---|---|
+| `features/agent/AgentChatInput.tsx` | Chat field | Candidate W5 |
+| `features/checklist/ChecklistAddForm.tsx` | Add item field | Candidate W5 |
+| `features/focus/FocusTaskPicker.tsx` | Search tasks field | Candidate W5 |
+| `features/search/GlobalSearch.tsx` | Search field (combobox) | Candidate W5 |
+| `layout/sidebar/WorkspaceModals.tsx` | Workspace name field | Candidate W5 |
+| `layout/sidebar/shared.tsx` | Duplicate input class constant | Candidate W5 (remove) |
+| `pages/AuthPage.tsx` | Username, display name and password fields | Candidate W5 |
+| `pages/PickUsernamePage.tsx` | Username field | Candidate W5 |
+| `shared/PreviewScreen.tsx` | Field and textarea | Candidate W5 |
+| `shared/TicketIntakeChatPanel.tsx` | Message textarea (`ticketIntakeInputClass`) | Candidate W5 |
+| `shared/inputClass.ts` | Duplicate input class constants | Candidate W5 (remove) |
+| `shared/atomClasses.ts` | `inputBaseClass`, `inputOkClass`, `inputErrClass` atoms | Candidate W5 (remove once unused) |
+
+## Exceptions
+
+| File | Control | Status | Reason |
+|---|---|---|---|
+| `features/board/CardChecklistItems.tsx` | Checkbox | Exception | Native browser behaviour |
+| `features/board/ColumnSettings.tsx` | Checkbox | Exception | Native browser behaviour |
+| `features/checklist/ChecklistSection.tsx` | Checkbox | Exception | Native browser behaviour |
+| `features/settings/AppearancePanel.tsx` | Theme, mode and compact level radios | Exception | Native browser behaviour |
+| `features/focus/FocusRadio.tsx` | Volume range | Exception | Native browser behaviour |
+| `features/settings/LogoCropper.tsx` | Zoom range | Exception | Native browser behaviour |
+| `features/comments/CommentImagePicker.tsx` | File input | Exception | Native browser behaviour |
+| `features/settings/WorkspaceLogoField.tsx` | File input | Exception | Native browser behaviour |
+| `shared/ImageUploadPopover.tsx` | File input | Exception | Native browser behaviour |
+| `features/comments/CommentComposer.tsx` | Comment textarea with mention autocomplete | Exception | Specialized editor |
+| `shared/TaskTitleEditor.tsx` | Inline title editor | Exception | Specialized editor |
+| `features/agent/AgentComposer.tsx` | Borderless auto-grow textarea inside a composer shell, Enter to send | Exception | Specialized editor |
+| `features/chat/ui.tsx` | Chat composer textarea built on the chat library's composer input, auto-grow, Enter to send | Exception | Specialized editor |
+
+## Appendix: checked, not a form control
+
+These files matched the inventory search but hold no text field, select, textarea or selectable chip. They are outside this audit's scope and carry no status.
+
+| File | What it is |
+|---|---|
+| `shared/SegmentedControl.tsx` | Segmented control (`aria-pressed` segments) |
+| `layout/sidebar/ModeSwitcher.tsx` | Sidebar mode segments |
+| `features/starred/StarredSidebar.tsx` | Star toggle button |
+| `features/tracker/TrackerItemsList.tsx` | Row toggle buttons |
+| `features/tracker/ProjectIconPicker.tsx` | Icon grid buttons (its search field is a W4 candidate) |
+| `features/board/DueDateCalendar.tsx` | Calendar day grid |
+| `features/settings/AvatarPartControls.tsx` | Avatar swatch buttons |
+| `features/board/ColumnSettings.tsx` | Colour swatch buttons (its fields are W3 candidates) |
+| `features/board/CardOptionList.tsx` | Listbox used by pickers |
+| `features/my-work/MyWorkStatusPicker.tsx` | Status menu (`menuitemradio`) |
+| `features/tracker/TrackerCreateModal.tsx` | "Create more" switch (its textarea is a W4 candidate) |
+
+## How this list was made
+
+```sh
+cd client/src
+grep -rlE '<input|<select|<textarea|inputBaseClass|aria-pressed|aria-checked|role="(checkbox|radio|switch|menuitemradio)"' \
+  --include=*.tsx --include=*.ts . | grep -v '\.test\.\|/gantt/'
+```
+
+Plus the files the issue names that the search can't find (`shared/TrackerPropertyPicker.tsx`, `features/board/BoardActiveFilters.tsx`, `features/board/CardOptionList.tsx`) and the migrated files, which no longer match it.

@@ -64,6 +64,63 @@ async function settle(page) {
 	await page.waitForTimeout(SETTLE_MS);
 }
 
+/**
+ * Shared form controls (#362): Members in Apple dark, then Members and the
+ * Board filters on a 375px phone. Restores the viewport and Pastel after.
+ */
+async function shootFormControls(page, errors) {
+	const dialog = page.getByRole("dialog", { name: "Settings" });
+	const invite = () =>
+		page
+			.getByRole("banner")
+			.getByRole("button", { name: "Invite", exact: true })
+			.click();
+	try {
+		await page.goto(`${BASE_URL}/board`);
+		await settle(page);
+		await invite();
+		await dialog
+			.getByRole("button", { name: "Appearance", exact: true })
+			.click();
+		await dialog.getByRole("radio", { name: "Apple" }).check();
+		await dialog.getByRole("radio", { name: "Dark" }).check();
+		await dialog.getByRole("button", { name: "Members", exact: true }).click();
+		await page.waitForTimeout(500);
+		await capture(page, "settings-members-apple-dark", "Members: Apple dark");
+
+		await page.setViewportSize({ width: 375, height: 800 });
+		await page.waitForTimeout(500);
+		await capture(page, "settings-members-375", "Members: 375px");
+
+		await dialog.getByRole("button", { name: "Close settings" }).click();
+		await page.getByRole("button", { name: /^Filters/ }).click();
+		await page.getByRole("group", { name: "Filter cards" }).waitFor();
+		await page.waitForTimeout(500);
+		await capture(page, "board-filters-375", "Board filters: 375px");
+	} catch (error) {
+		errors.push({
+			name: "form-controls",
+			error: String(error?.message ?? error),
+		});
+	}
+	await page.setViewportSize({ width: 1280, height: 800 });
+	try {
+		await page.goto(`${BASE_URL}/board`);
+		await settle(page);
+		await invite();
+		await dialog
+			.getByRole("button", { name: "Appearance", exact: true })
+			.click();
+		await dialog.getByRole("radio", { name: "Pastel" }).check();
+	} catch {
+		// Fall back to the stored default so later shots stay in Pastel.
+		await page.evaluate(() => {
+			for (const key of Object.keys(localStorage))
+				if (key.startsWith("camel:theme")) localStorage.removeItem(key);
+		});
+	}
+}
+
 async function main() {
 	await mkdir(OUT_DIR, { recursive: true });
 	const browser = await chromium.launch();
@@ -136,6 +193,7 @@ async function main() {
 				error: String(error?.message ?? error),
 			});
 		}
+		await shootFormControls(page, errors);
 		// Last, so no other shot shows a live focus session.
 		try {
 			await shootFocus({ page, baseUrl: BASE_URL, capture, settle, errors });

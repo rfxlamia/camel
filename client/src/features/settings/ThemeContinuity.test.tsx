@@ -6,6 +6,7 @@ import {
 	makeFocusSession,
 } from "../../shared/focusFixtures.test-support";
 import { ToastProvider } from "../../shared/ToastContext";
+import { Input, Select } from "../../shared/ui";
 import { useWorkspace, WorkspaceProvider } from "../../shared/WorkspaceContext";
 import { FocusSessionProvider, useFocusSession } from "../focus";
 import { ThemeProvider, useTheme } from "./ThemeProvider";
@@ -52,7 +53,11 @@ function Editor() {
 			>
 				Open
 			</button>
-			<input aria-label="Draft" />
+			<Input aria-label="Draft" />
+			<Select aria-label="Role" defaultValue="member">
+				<option value="member">Member</option>
+				<option value="admin">Admin</option>
+			</Select>
 			<button type="button" onClick={() => setMode("dark")}>
 				Dark
 			</button>
@@ -83,7 +88,7 @@ afterEach(() => {
 		localStorage.removeItem(key);
 });
 
-it("retains the route, workspace, running session and focused draft on a theme change", async () => {
+it("retains the route, workspace, running session, shared-control values and focused draft on a theme change", async () => {
 	loadWorkspaces.mockResolvedValue({
 		workspaces: [
 			{
@@ -118,6 +123,8 @@ it("retains the route, workspace, running session and focused draft on a theme c
 	);
 	await screen.findByText("pastel|/board|7|board|1|running");
 	fireEvent.click(screen.getByText("Open"));
+	const role = screen.getByLabelText<HTMLSelectElement>("Role");
+	fireEvent.change(role, { target: { value: "admin" } });
 	const draft = screen.getByLabelText<HTMLInputElement>("Draft");
 	draft.focus();
 	fireEvent.input(draft, { target: { value: "Keep this edit" } });
@@ -132,6 +139,8 @@ it("retains the route, workspace, running session and focused draft on a theme c
 	expect(screen.getByLabelText("Draft")).toBe(draft);
 	expect(document.activeElement).toBe(draft);
 	expect(draft.value).toBe("Keep this edit");
+	expect(screen.getByLabelText("Role")).toBe(role);
+	expect(role.value).toBe("admin");
 	expect(
 		screen.getByText("apple|/board/card/481|7|list|1|running"),
 	).toBeTruthy();
