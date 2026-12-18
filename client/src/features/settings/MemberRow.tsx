@@ -1,9 +1,6 @@
-import {
-	buttonSecondaryClass,
-	inputBaseClass,
-	inputOkClass,
-} from "../../shared/atomClasses";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { Select } from "../../shared/ui";
 import type { WorkspaceMember, WorkspaceRole } from "../../types";
 
 function roleLabel(role: WorkspaceRole): string {
@@ -56,18 +53,19 @@ export default function MemberRow({
 				</div>
 			</div>
 			{showRoleDropdown ? (
-				<select
+				<Select
+					variant="compact"
 					value={member.role}
 					disabled={roleUpdating}
 					onChange={(e) =>
 						onRoleChange(member, e.target.value as "admin" | "member")
 					}
-					className={`appearance-none px-2 py-1 text-sm ${inputBaseClass} ${inputOkClass}`}
+					className="shrink-0"
 					aria-label={`Role for ${member.displayName}`}
 				>
 					<option value="member">Member</option>
 					<option value="admin">Admin</option>
-				</select>
+				</Select>
 			) : (
 				<span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700">
 					{roleLabel(member.role)}

@@ -1,7 +1,10 @@
 // Brief skin for Settings identity, invite and members (#235): button atoms,
 // form-group labels and card/list radius. Behavior is covered by the other
 // settings tests.
-import { cleanup, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const getWorkspaceMembers = vi.fn();
@@ -114,5 +117,67 @@ describe("Settings brief skin", () => {
 		expectSecondary(makeOwner);
 		expect(makeOwner.closest("ul")?.className).toContain("rounded-lg");
 		expect(screen.getByText("@mem").className).toContain("text-neutral-600");
+	});
+});
+
+describe("Members form controls (#362)", () => {
+	const here = dirname(fileURLToPath(import.meta.url));
+	const source = (name: string) => readFileSync(join(here, name), "utf8");
+
+	const expectSharedSelect = (select: HTMLElement) => {
+		expect(select.className).toContain("rounded-field");
+		const wrapper = select.parentElement;
+		expect(
+			wrapper?.querySelectorAll('[data-slot="select-chevron"]'),
+		).toHaveLength(1);
+	};
+
+	it("puts Invite and member roles on one shared Select", async () => {
+		getWorkspaceMembers.mockResolvedValue({
+			members: [
+				{ userId: 1, username: "own", displayName: "Owner", role: "owner" },
+				{ userId: 2, username: "mem", displayName: "Mia", role: "member" },
+			],
+			invites: [],
+		});
+		render(
+			<>
+				<InviteMemberSection />
+				<ManageMembersSection
+					workspaceId={7}
+					currentUserId={1}
+					currentUserRole="owner"
+					showToast={vi.fn()}
+				/>
+			</>,
+		);
+		const inviteRole = screen.getByRole("combobox", { name: "Role" });
+		const memberRole = await screen.findByRole("combobox", {
+			name: "Role for Mia",
+		});
+		expectSharedSelect(inviteRole);
+		expectSharedSelect(memberRole);
+		expect(inviteRole.className).toContain("py-2");
+		expect(memberRole.className).toContain("h-9");
+		expect(memberRole.className).not.toContain("py-2");
+	});
+
+	it("links the Username error to the field", () => {
+		render(<InviteMemberSection />);
+		const username = screen.getByRole("textbox", { name: "Username" });
+		fireEvent.keyDown(username, { key: "Enter" });
+		expect(username.getAttribute("aria-invalid")).toBe("true");
+		const errorId = username.getAttribute("aria-describedby") ?? "";
+		expect(document.getElementById(errorId)?.textContent).toBe(
+			"Username is required",
+		);
+	});
+
+	it("keeps no local chevron or appearance reset", () => {
+		for (const name of ["InviteMemberSection.tsx", "MemberRow.tsx"]) {
+			const text = source(name);
+			expect(text).not.toContain("<svg");
+			expect(text).not.toContain("appearance-none");
+		}
 	});
 });
