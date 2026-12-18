@@ -370,6 +370,38 @@ test("shared controls stay inside a 375px screen (#362)", async () => {
 			await locator.scrollIntoViewIfNeeded();
 			inside(await settledBox(locator), name);
 		}
+		// The member row: every action stays inside the row, and the name keeps room.
+		const row = dialog.getByRole("listitem").filter({
+			has: page.getByRole("combobox", { name: "Role for Sinta Dewi" }),
+		});
+		assert.equal(await row.count(), 1, "one member row for Sinta Dewi");
+		await row.scrollIntoViewIfNeeded();
+		const rowBox = await settledBox(row);
+		assert.ok(rowBox, "Sinta Dewi's row should be visible");
+		for (const [name, locator] of [
+			["Role for Sinta Dewi", row.getByRole("combobox")],
+			["Make owner", row.getByRole("button", { name: "Make owner" })],
+			["Remove", row.getByRole("button", { name: "Remove" })],
+		]) {
+			await locator.waitFor();
+			const box = await settledBox(locator);
+			inside(box, name);
+			assert.ok(
+				box.x >= rowBox.x - 0.5 &&
+					box.x + box.width <= rowBox.x + rowBox.width + 0.5 &&
+					box.y >= rowBox.y - 0.5 &&
+					box.y + box.height <= rowBox.y + rowBox.height + 0.5,
+				`${name} should sit inside its member row`,
+			);
+		}
+		const nameBox = await row
+			.getByText("Sinta Dewi", { exact: true })
+			.boundingBox();
+		assert.ok(
+			nameBox && nameBox.width >= 40,
+			`the member name should keep room (width ${nameBox?.width})`,
+		);
+
 		const overflow = await dialog
 			.getByRole("textbox", { name: "Username" })
 			.evaluate((el) => {
