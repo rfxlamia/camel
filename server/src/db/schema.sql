@@ -1252,3 +1252,13 @@ BEGIN
     tracker_items;
   DROP FUNCTION IF EXISTS work_item_merge_block_tracker_insert();
 END $work_item_contract$;
+CREATE TABLE IF NOT EXISTS ai_tokens (
+ id SERIAL PRIMARY KEY,
+ workspace_id INTEGER NOT NULL,
+ user_id INTEGER NOT NULL,
+ name TEXT NOT NULL,
+ digest TEXT NOT NULL UNIQUE,
+ scopes TEXT[] NOT NULL,
+ expires_at TIMESTAMPTZ NOT NULL,
+ FOREIGN KEY(workspace_id,user_id) REFERENCES workspace_members(workspace_id,user_id) ON DELETE CASCADE
+);

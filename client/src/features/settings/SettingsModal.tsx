@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
+import { AiPanel } from "./AiTokens";
 import { AppearancePanel } from "./AppearancePanel";
 import { focusableIn } from "./ConfirmActionDialog";
 import { ConnectedAccounts } from "./ConnectedAccounts";
@@ -8,6 +9,7 @@ import { ProfileSettingsPanel, WorkspaceSettingsPanel } from "./SettingsPanels";
 
 export type SettingsSectionId =
 	| "security"
+	| "ai"
 	| "connections"
 	| "profile"
 	| "appearance"
@@ -20,6 +22,7 @@ const GROUPS = [
 		name: "Personal",
 		items: [
 			{ id: "profile", label: "Profile" },
+			{ id: "ai", label: "AI Integrations" },
 			{ id: "connections", label: "Connected accounts" },
 			{ id: "security", label: "Security" },
 			{ id: "appearance", label: "Appearance" },
@@ -190,6 +193,8 @@ export function SettingsModal({
 					<div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
 						{section === "security" ? (
 							<SecurityPanel />
+						) : section === "ai" ? (
+							<AiPanel />
 						) : section === "connections" ? (
 							<ConnectedAccounts />
 						) : section === "profile" ? (
