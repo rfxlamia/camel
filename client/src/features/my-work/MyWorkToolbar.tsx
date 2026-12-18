@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 import type { MyWorkScope, MyWorkWorkspace } from "../../shared/myWorkTypes";
+import { Input, Select } from "../../shared/ui";
 import type { WorkItemSource } from "../../types";
 
 export interface MyWorkToolbarProps {
@@ -17,9 +17,6 @@ export interface MyWorkToolbarProps {
 	onSourceChange: (source: WorkItemSource | "") => void;
 }
 
-/** Toolbar controls are pills; swap the input atom's radius once so no two radius utilities compete. */
-const PILL_INPUT_CLASS = inputBaseClass.replace("rounded-md", "rounded-full");
-const CONTROL_CLASS = `h-9 any-pointer-coarse:h-11 px-3.5 text-sm transition-colors motion-reduce:transition-none ${PILL_INPUT_CLASS} ${inputOkClass}`;
 /** Visible text lives in each control's aria-label; the wrapping label stays for click targeting. */
 const LABEL_CLASS = "block";
 const LABEL_TEXT_CLASS = "sr-only";
@@ -85,21 +82,15 @@ function SearchControl({
 	return (
 		<label className={`${LABEL_CLASS} min-w-0 flex-1 lg:max-w-sm`}>
 			<span className={LABEL_TEXT_CLASS}>Search</span>
-			<span className="relative">
-				<Search
-					size={15}
-					className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-neutral-600"
-					aria-hidden
-				/>
-				<input
-					type="search"
-					value={q}
-					onChange={(event) => onQueryChange(event.target.value)}
-					placeholder="Title or item key"
-					aria-label="Search My Work"
-					className={`${CONTROL_CLASS} w-full pr-3 pl-9`}
-				/>
-			</span>
+			<Input
+				variant="toolbar"
+				type="search"
+				leadingIcon={<Search size={15} />}
+				value={q}
+				onChange={(event) => onQueryChange(event.target.value)}
+				placeholder="Title or item key"
+				aria-label="Search My Work"
+			/>
 		</label>
 	);
 }
@@ -116,14 +107,15 @@ function WorkspaceFilter({
 	return (
 		<label className={LABEL_CLASS}>
 			<span className={LABEL_TEXT_CLASS}>Workspace</span>
-			<select
+			<Select
+				variant="toolbar"
 				value={workspaceId === "" ? "" : String(workspaceId)}
 				onChange={(event) =>
 					onWorkspaceChange(
 						event.target.value ? Number(event.target.value) : "",
 					)
 				}
-				className={`${CONTROL_CLASS} min-w-32 max-w-[12rem]`}
+				className="min-w-32 max-w-[12rem]"
 				aria-label="Filter by workspace"
 			>
 				<option value="">All workspaces</option>
@@ -132,7 +124,7 @@ function WorkspaceFilter({
 						{workspace.name}
 					</option>
 				))}
-			</select>
+			</Select>
 		</label>
 	);
 }
@@ -147,18 +139,19 @@ function SourceFilter({
 	return (
 		<label className={LABEL_CLASS}>
 			<span className={LABEL_TEXT_CLASS}>Source</span>
-			<select
+			<Select
+				variant="toolbar"
 				value={source}
 				onChange={(event) =>
 					onSourceChange(event.target.value as WorkItemSource | "")
 				}
-				className={`${CONTROL_CLASS} min-w-28`}
+				className="min-w-28"
 				aria-label="Filter by source"
 			>
 				<option value="">All sources</option>
 				<option value="board">Board</option>
 				<option value="tracker">Tracker</option>
-			</select>
+			</Select>
 		</label>
 	);
 }
