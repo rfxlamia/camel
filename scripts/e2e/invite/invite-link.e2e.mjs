@@ -1,12 +1,20 @@
 // End-to-end check of workspace invite links: the owner creates a link, a brand
 // new person registers from it and is not added until they click Join Workspace,
-// an existing person signs in from it, and a revoked link cannot be joined.
+// an existing person signs in from it, and a link revoked while the page is open
+// cannot be joined.
+//
+// The auth rate limit (100 requests per IP per 15 minutes, every /api/auth call
+// including the /me on each page load) is shared by the whole e2e run, so only
+// the flows under test go through the UI. Setup uses the API directly.
 //
 // Needs a running Camel (client + server) with the seeded demo account, and
 // DATABASE_URL for that stack's OWN database: a password account can only be
 // verified through an OAuth round trip, so the test marks new accounts
 // verified directly, then reloads "/" the way the OAuth return does.
-// Usage: BASE_URL=http://127.0.0.1:5173 DATABASE_URL=... node --test scripts/e2e/invite-link.e2e.mjs
+// Runs in its own CI step after a rate-limit reset, because the main e2e run
+// already uses about 95 of the 100 auth requests per window (see the focus
+// e2e, #363).
+// Usage: BASE_URL=http://127.0.0.1:5173 DATABASE_URL=... npm run test:e2e:invite
 
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -65,20 +73,23 @@ async function isMember(context, wsId) {
 	return body.workspaces.some((w) => w.id === wsId);
 }
 
+async function apiLogin(ctx, username) {
+	// The CSRF cookie is set on any response; login itself is CSRF-exempt.
+	const res = await ctx.request.post(`${BASE_URL}/api/auth/login`, {
+		data: { username, password: PASSWORD },
+	});
+	assert.equal(res.status(), 200, `${username} should sign in`);
+}
+
 before(async () => {
 	browser = await chromium.launch();
 	const ctx = await browser.newContext();
-	const page = await ctx.newPage();
-	await page.goto(`${BASE_URL}/login`);
-	await signIn(page, OWNER);
-	await page.waitForURL((u) => u.pathname.startsWith("/board"), {
-		timeout: 30_000,
-	});
+	await apiLogin(ctx, OWNER);
 	const list = await (
 		await ctx.request.get(`${BASE_URL}/api/workspaces`)
 	).json();
 	workspaceId = list.workspaces.find((w) => w.role === "owner").id;
-	owner = { ctx, page };
+	owner = { ctx };
 	const res = await ctx.request.post(
 		`${BASE_URL}/api/workspaces/${workspaceId}/invite-link`,
 		{ headers: await csrf(ctx) },
@@ -128,18 +139,14 @@ test("a new person registers from the link, is not added, then joins on click", 
 	await ctx.close();
 });
 
-test("an existing person signs in from the link and lands on the invite", async () => {
-	// Create the account first, in a separate context, so they are not signed in.
+test("an existing person signs in from the link, reopens it signed in, and a link revoked while the page is open cannot be joined", async () => {
+	// Create a verified account without the UI.
 	const setup = await browser.newContext();
-	const sp = await setup.newPage();
-	await sp.goto(`${BASE_URL}/signup`);
-	await register(sp, OLDTIMER);
-	await sp.getByRole("heading", { name: "Verify your email" }).waitFor();
-	await markVerified(OLDTIMER);
-	await sp.goto(`${BASE_URL}/`);
-	await sp.waitForURL((u) => u.pathname.startsWith("/board"), {
-		timeout: 30_000,
+	const reg = await setup.request.post(`${BASE_URL}/api/auth/register`, {
+		data: { username: OLDTIMER, password: PASSWORD },
 	});
+	assert.equal(reg.status(), 201, "registering the existing person");
+	await markVerified(OLDTIMER);
 	await setup.close();
 
 	const ctx = await browser.newContext();
@@ -152,17 +159,8 @@ test("an existing person signs in from the link and lands on the invite", async 
 	});
 	await page.getByRole("button", { name: "Join Workspace" }).waitFor();
 	assert.equal(await isMember(ctx, workspaceId), false);
-	await ctx.close();
-});
 
-test("a link opened before it was revoked cannot be joined", async () => {
-	const ctx = await browser.newContext();
-	const page = await ctx.newPage();
-	await page.goto(`${BASE_URL}/login`);
-	await signIn(page, OLDTIMER);
-	await page.waitForURL((u) => u.pathname.startsWith("/board"), {
-		timeout: 30_000,
-	});
+	// Signed in already: opening the link shows the invite straight away.
 	await page.goto(`${BASE_URL}/invite/${token}`);
 	const join = page.getByRole("button", { name: "Join Workspace" });
 	await join.waitFor();

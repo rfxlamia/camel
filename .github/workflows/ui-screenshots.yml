@@ -193,6 +193,21 @@ jobs:
           BASE_URL: http://127.0.0.1:5173
         run: npm run test:e2e:focus
 
+      # The invite link e2e (#359) signs in, registers and reloads pages, which
+      # would not fit in what the main run leaves of the login budget.
+      - name: Reset the auth rate limit for the invite e2e (CI Redis only)
+        if: ${{ !cancelled() }}
+        run: |
+          deleted=$(docker exec "${{ job.services.redis.id }}" sh -c \
+            "redis-cli --scan --pattern 'ratelimit:auth:ip:*' | xargs -r redis-cli del")
+          echo "Deleted auth rate-limit keys: ${deleted:-0}"
+
+      - name: Run invite link e2e tests
+        if: ${{ !cancelled() }}
+        env:
+          BASE_URL: http://127.0.0.1:5173
+        run: npm run test:e2e:invite
+
       - name: Show app log
         if: failure()
         run: tail -n 200 app.log || true

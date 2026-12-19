@@ -53,13 +53,17 @@ app.use(createErrorHandler());
 
 const tag = `ij${Date.now()}`;
 const ids: Record<string, number> = {};
+// Fixed ids in a range reserved for this file: serial ids would advance the
+// shared sequence into ids that other suites insert explicitly (1, 95-99).
+const ID_BASE = 359200;
+let nextId = ID_BASE;
 let wsId = 0;
 let wsTwo = 0;
 
 async function mkUser(name: string, ws?: number, role?: string) {
 	const u = await pool.query(
-		"INSERT INTO users (username, display_name, password_hash) VALUES ($1,$1,'h') RETURNING id",
-		[`${tag}-${name}`],
+		"INSERT INTO users (id, username, display_name, password_hash) VALUES ($1,$2,$2,'h') RETURNING id",
+		[nextId++, `${tag}-${name}`],
 	);
 	ids[name] = u.rows[0].id;
 	if (ws && role) {
@@ -91,11 +95,18 @@ const JUNK = "A".repeat(43);
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("invite link join", () => {
 	beforeAll(async () => {
+		// Remove leftovers from an aborted run in this file's id range.
+		await pool.query("DELETE FROM workspaces WHERE id BETWEEN $1 AND $1 + 99", [
+			ID_BASE,
+		]);
+		await pool.query("DELETE FROM users WHERE id BETWEEN $1 AND $1 + 99", [
+			ID_BASE,
+		]);
 		await mkUser("owner");
 		const mk = async (n: string) => {
 			const ws = await pool.query(
-				"INSERT INTO workspaces (name, owner_user_id, is_personal) VALUES ($1,$2,false) RETURNING id",
-				[`${tag} ${n}`, ids.owner],
+				"INSERT INTO workspaces (id, name, owner_user_id, is_personal) VALUES ($3,$1,$2,false) RETURNING id",
+				[`${tag} ${n}`, ids.owner, nextId++],
 			);
 			await pool.query(
 				"INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1,$2,'owner')",
