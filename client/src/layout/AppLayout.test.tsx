@@ -628,9 +628,9 @@ describe("AppLayout shared page header", () => {
 			configurable: true,
 		});
 		const token = "Z".repeat(43);
-		vi.spyOn(api, "getInviteLink").mockResolvedValue({ link: null });
 		const create = vi.spyOn(api, "createInviteLink").mockResolvedValue({
 			link: { token, expiresAt: "2030-01-01T00:00:00.000Z" },
+			created: true,
 		});
 		renderLayout("/my-work");
 		const button = screen.getByRole("button", { name: "Copy invite link" });
@@ -642,6 +642,7 @@ describe("AppLayout shared page header", () => {
 			),
 		);
 		expect(create).toHaveBeenCalledTimes(1);
+		expect(create).toHaveBeenCalledWith(7, { ifMissing: true });
 	});
 
 	it("puts the board star with the header actions for the active workspace", () => {

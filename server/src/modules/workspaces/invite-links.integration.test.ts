@@ -160,6 +160,65 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("invite-link routes", () => {
 		expect((await request(app).delete(url())).status).toBe(404);
 	});
 
+	it("create-if-missing from two callers yields one link that both share", async () => {
+		as("owner");
+		await request(app).delete(url());
+		const [a, b] = await Promise.all([
+			request(app).post(url()).send({ ifMissing: true }),
+			request(app).post(url()).send({ ifMissing: true }),
+		]);
+		expect(a.body.link.token).toBe(b.body.link.token);
+		expect((await request(app).get(url())).body.link.token).toBe(
+			a.body.link.token,
+		);
+	});
+
+	it("create-if-missing keeps an active link instead of replacing it", async () => {
+		as("owner");
+		const first = (await request(app).post(url())).body.link.token;
+		const again = await request(app).post(url()).send({ ifMissing: true });
+		expect(again.status).toBe(200);
+		expect(again.body).toMatchObject({ created: false });
+		expect(again.body.link.token).toBe(first);
+	});
+
+	it("create-if-missing replaces an expired link", async () => {
+		as("owner");
+		const old = (await request(app).post(url())).body.link.token;
+		await pool.query(
+			"UPDATE workspace_invite_links SET expires_at = now() - interval '1 second' WHERE workspace_id=$1",
+			[wsId],
+		);
+		const res = await request(app).post(url()).send({ ifMissing: true });
+		expect(res.status).toBe(201);
+		expect(res.body.created).toBe(true);
+		expect(res.body.link.token).not.toBe(old);
+	});
+
+	it("create-if-missing replaces a link the current secret no longer derives", async () => {
+		as("owner");
+		await request(app).post(url());
+		await pool.query(
+			"UPDATE workspace_invite_links SET token_hash='stale' WHERE workspace_id=$1",
+			[wsId],
+		);
+		const res = await request(app).post(url()).send({ ifMissing: true });
+		expect(res.status).toBe(201);
+		expect((await request(app).get(url())).body.link.token).toBe(
+			res.body.link.token,
+		);
+	});
+
+	it("regenerates with no body and rejects a non-boolean ifMissing", async () => {
+		as("owner");
+		const res = await request(app).post(url());
+		expect(res.status).toBe(201);
+		expect(res.body.created).toBe(true);
+		const bad = await request(app).post(url()).send({ ifMissing: "yes" });
+		expect(bad.status).toBe(400);
+		expect(bad.body.error).toEqual(expect.any(String));
+	});
+
 	it("rejects a non-integer workspace id with the standard 400", async () => {
 		as("owner");
 		const res = await request(app).get("/api/workspaces/abc/invite-link");

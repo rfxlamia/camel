@@ -65,7 +65,7 @@ describe("InviteLinkSection", () => {
 
 	it("creates a link and copies it when none exists", async () => {
 		getInviteLink.mockResolvedValue({ link: null });
-		createInviteLink.mockResolvedValue({ link: LINK });
+		createInviteLink.mockResolvedValue({ link: LINK, created: true });
 		render(<InviteLinkSection />);
 		fireEvent.click(
 			await screen.findByRole("button", { name: /create invite link/i }),
@@ -75,7 +75,7 @@ describe("InviteLinkSection", () => {
 				`${window.location.origin}/invite/${TOKEN}`,
 			),
 		);
-		expect(createInviteLink).toHaveBeenCalledWith(7);
+		expect(createInviteLink).toHaveBeenCalledWith(7, { ifMissing: true });
 		expect(
 			(screen.getByLabelText("Invite link") as HTMLInputElement).value,
 		).toBe(`${window.location.origin}/invite/${TOKEN}`);
@@ -92,7 +92,7 @@ describe("InviteLinkSection", () => {
 	it("regenerates after confirmation and shows the new token", async () => {
 		const next = { ...LINK, token: "N".repeat(43) };
 		getInviteLink.mockResolvedValue({ link: LINK });
-		createInviteLink.mockResolvedValue({ link: next });
+		createInviteLink.mockResolvedValue({ link: next, created: true });
 		render(<InviteLinkSection />);
 		fireEvent.click(await screen.findByRole("button", { name: /regenerate/i }));
 		fireEvent.click(
@@ -103,6 +103,7 @@ describe("InviteLinkSection", () => {
 				(screen.getByLabelText("Invite link") as HTMLInputElement).value,
 			).toContain(next.token),
 		);
+		expect(createInviteLink).toHaveBeenCalledWith(7, { ifMissing: false });
 	});
 
 	it("revokes after confirmation and offers to create again", async () => {

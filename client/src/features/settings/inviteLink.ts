@@ -15,10 +15,10 @@ export function ensureInviteLinkUrl(workspaceId: number): Promise<Ensured> {
 	const pending = inFlight.get(workspaceId);
 	if (pending) return pending;
 	const run = (async (): Promise<Ensured> => {
-		const { link } = await api.getInviteLink(workspaceId);
-		if (link) return { url: inviteLinkUrl(link.token), created: false };
-		const made = await api.createInviteLink(workspaceId);
-		return { url: inviteLinkUrl(made.link.token), created: true };
+		// One request: the server keeps an active link, so a second admin
+		// creating at the same time gets the same link instead of replacing it.
+		const res = await api.createInviteLink(workspaceId, { ifMissing: true });
+		return { url: inviteLinkUrl(res.link.token), created: res.created };
 	})().finally(() => inFlight.delete(workspaceId));
 	inFlight.set(workspaceId, run);
 	return run;

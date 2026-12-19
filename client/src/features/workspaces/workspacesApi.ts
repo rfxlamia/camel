@@ -37,11 +37,18 @@ export function createWorkspacesApi(request: ApiRequest) {
 				`/workspaces/${workspaceId}/invite-link`,
 			),
 
-		/** Creates the link, or replaces (and so invalidates) the current one. */
-		createInviteLink: (workspaceId: number) =>
-			request<{ link: InviteLink }>(`/workspaces/${workspaceId}/invite-link`, {
-				method: "POST",
-			}),
+		/**
+		 * Replaces (and so invalidates) the current link. With `ifMissing` an
+		 * active link is kept and returned instead, with `created: false`.
+		 */
+		createInviteLink: (workspaceId: number, opts?: { ifMissing?: boolean }) =>
+			request<{ link: InviteLink; created: boolean }>(
+				`/workspaces/${workspaceId}/invite-link`,
+				{
+					method: "POST",
+					body: JSON.stringify({ ifMissing: opts?.ifMissing === true }),
+				},
+			),
 
 		revokeInviteLink: (workspaceId: number) =>
 			request<void>(`/workspaces/${workspaceId}/invite-link`, {

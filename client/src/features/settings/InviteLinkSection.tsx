@@ -80,7 +80,10 @@ export function InviteLinkSection() {
 		if (workspaceId === null || busy) return;
 		setBusy(true);
 		try {
-			const res = await api.createInviteLink(workspaceId);
+			// "Create" keeps a link someone else just made; "Regenerate" replaces.
+			const res = await api.createInviteLink(workspaceId, {
+				ifMissing: copyAfter,
+			});
 			if (currentWorkspace.current !== workspaceId) return;
 			setLink(res.link);
 			if (copyAfter) await copy(inviteLinkUrl(res.link.token));
