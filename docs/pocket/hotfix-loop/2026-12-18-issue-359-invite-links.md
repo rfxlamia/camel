@@ -29,7 +29,7 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 |---|-------|-----------|----------|--------|--------|
 | C1 | Schema + owner/admin API (get/create/regenerate/revoke), derived token | — | AC1, AC6 | DONE | 5f8da08b |
 | C2 | Public preview + auth'd join endpoints (revalidate, member role, already-member) | AC5 | AC4, AC7, AC9 | DONE | 935e6183 |
-| C3 | Settings UI: create/copy/revoke/regenerate; header Invite creates+copies | AC1, AC6 | — | TODO | — |
+| C3 | Settings UI: create/copy/revoke/regenerate; header Invite creates+copies | AC1, AC6 | — | DONE | 85336a2a |
 | C4 | Join page /invite/:token (states: valid, invalid, member, join) | AC4, AC9, AC7 | — | TODO | — |
 | C5 | Preserve invite across login/register/email verify/username | AC2, AC3 | — | TODO | — |
 | C6 | Regression check username invites + e2e | AC8 | — | TODO | — |
@@ -43,5 +43,8 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 
 - 2026-12-18 C2 plan reviewed: round 1 CHANGES REQUIRED (one CRITICAL: email verification only enforced when EMAIL_GATE_ENABLED=true). Resolution recorded, not a code change: AC2's verification step follows the existing app-wide gate; the new routes are mounted behind it, so with the gate on an unverified user gets 403 needsEmailVerification. Warnings applied: tight 43-char token regex, FOR SHARE, returning() to detect already-member, extra tests (concurrent join, expiry, day-6). Personal-workspace blocking not added (username invites do not block it either); open to a product decision.
 - 2026-12-18 C2 DONE 935e6183. Verify: invite-link-join.integration.test.ts 9 passed; workspaces unit tests 65 passed; make check clean; tsc clean.
+
+- 2026-12-18 C3 draft written before review, then reviewed with the draft attached (CHANGES REQUIRED: 3 CRITICAL = header double-click race, stale workspace result, no confirm on regenerate/revoke). All fixed: per-workspace in-flight dedupe + busy button, workspace-switch guard, ConfirmActionDialog for both, ClipboardItem promise for late gesture, 'created and copied' toast, loading state. Not re-reviewed (fixes were the reviewer's own prescriptions).
+- 2026-12-18 C3 DONE 85336a2a. Verify: client InviteLinkSection 6, inviteLink 3, AppLayout 47, settings+layout+workspaces dirs 377 tests pass; typecheck, lint, make check clean. Decision for AC1: header keeps Invite (username) and adds a separate 'Copy invite link' button that creates when none exists.
 
 ## Amendments
