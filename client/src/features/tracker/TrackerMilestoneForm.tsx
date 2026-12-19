@@ -4,9 +4,8 @@ import {
 	buttonGhostClass,
 	buttonPrimaryClass,
 	buttonSecondaryClass,
-	inputBaseClass,
-	inputOkClass,
 } from "../../shared/atomClasses";
+import { Input } from "../../shared/ui";
 import "./trackerRoadmap.css";
 
 /** Right edge of the nearest clipping ancestor, or the viewport. */
@@ -81,8 +80,6 @@ export function TrackerMilestoneForm({
 	}, [open]);
 
 	const rangeInvalid = Boolean(startDate && endDate && endDate < startDate);
-	const fieldClass = `mt-1.5 block min-h-11 w-full px-3 text-sm ${inputBaseClass} ${inputOkClass}`;
-
 	return (
 		<div ref={rootRef} className="relative">
 			<button
@@ -146,9 +143,9 @@ export function TrackerMilestoneForm({
 					>
 						<label className="font-medium text-neutral-700 text-sm">
 							Name
-							<input
+							<Input
 								ref={nameRef}
-								className={fieldClass}
+								className="mt-1.5 block w-full"
 								value={name}
 								maxLength={200}
 								required
@@ -157,9 +154,9 @@ export function TrackerMilestoneForm({
 						</label>
 						<label className="font-medium text-neutral-700 text-sm">
 							Start date
-							<input
+							<Input
 								type="date"
-								className={fieldClass}
+								className="mt-1.5 block w-full"
 								value={startDate}
 								required
 								onChange={(event) => setStartDate(event.target.value)}
@@ -167,9 +164,9 @@ export function TrackerMilestoneForm({
 						</label>
 						<label className="font-medium text-neutral-700 text-sm">
 							End date
-							<input
+							<Input
 								type="date"
-								className={fieldClass}
+								className="mt-1.5 block w-full"
 								value={endDate}
 								required
 								onChange={(event) => setEndDate(event.target.value)}

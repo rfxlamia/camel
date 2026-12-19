@@ -1,3 +1,4 @@
+import { Select } from "../../shared/ui";
 import type { ColumnStatusRole } from "./boardTypes";
 
 /** A column's effective status slot: its role, or Done (#284). */
@@ -29,21 +30,20 @@ const OPTIONS: { value: ColumnStatusSlot; label: string; help: string }[] = [
 interface ColumnStatusRoleFieldProps {
 	value: ColumnStatusSlot;
 	onChange: (value: ColumnStatusSlot) => void;
-	className: string;
 }
 
 export default function ColumnStatusRoleField({
 	value,
 	onChange,
-	className,
 }: ColumnStatusRoleFieldProps) {
 	const help = OPTIONS.find((option) => option.value === value)?.help;
 	return (
 		<>
 			<label className="block">
 				<span className="text-xs font-medium text-neutral-700">Status</span>
-				<select
-					className={className}
+				<Select
+					variant="compact"
+					className="w-full"
 					value={value}
 					onChange={(e) => onChange(e.target.value as ColumnStatusSlot)}
 				>
@@ -52,7 +52,7 @@ export default function ColumnStatusRoleField({
 							{option.label}
 						</option>
 					))}
-				</select>
+				</Select>
 			</label>
 			<p className="-mt-1 text-xs text-neutral-500">{help}</p>
 		</>

@@ -6,6 +6,7 @@ import {
 	useId,
 	useRef,
 } from "react";
+import { Input } from "../../shared/ui";
 import {
 	type AddCardDetailCloseReason,
 	AddCardDetailPopoverShell,
@@ -115,8 +116,9 @@ export function AddCardChecklistPopover({
 					))}
 				</ul>
 			) : null}
-			<input
+			<Input
 				ref={inputRef}
+				variant="compact"
 				type="text"
 				value={draft}
 				onChange={(event) => onDraftChange(event.target.value)}
@@ -133,7 +135,7 @@ export function AddCardChecklistPopover({
 				maxLength={CHECKLIST_ITEM_TITLE_MAX}
 				aria-label="New checklist item"
 				placeholder={atCap ? "" : "Add an item, press Enter"}
-				className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-neutral-900 text-sm hover:border-neutral-500 focus:border-primary-600 focus:outline-none aria-disabled:bg-neutral-100 aria-disabled:text-neutral-500"
+				className="w-full"
 			/>
 			<div className="mt-1 flex items-center justify-between px-1 text-neutral-600 text-xs">
 				<span id={capNoteId} role="status">

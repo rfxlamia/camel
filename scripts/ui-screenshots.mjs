@@ -66,8 +66,9 @@ async function settle(page) {
 
 /**
  * Shared form controls (#362): Members in Apple dark, then Members and the
- * Board filters on a 375px phone, then the My Work toolbar in Apple dark
- * (reached through the sidebar, so no extra page load). Restores the
+ * Board filters on a 375px phone, then the My Work toolbar, the Board column
+ * settings, a card panel, the Tracker list and its Group by picker in Apple
+ * dark (reached through the sidebar, so no extra page load). Restores the
  * viewport and Pastel after.
  */
 async function shootFormControls(page, errors) {
@@ -117,6 +118,79 @@ async function shootFormControls(page, errors) {
 			"my-work-toolbar-apple-dark",
 			"My Work toolbar: Apple dark",
 		);
+
+		// #362 wave 3: Board column settings and the card panel, still Apple dark.
+		await page
+			.getByRole("navigation", { name: "Main" })
+			.first()
+			.getByRole("link", { name: "Board", exact: true })
+			.click();
+		await page.getByRole("button", { name: /^Filters/ }).waitFor();
+		const editColumn = page
+			.getByRole("button", { name: /^Edit .+ column$/ })
+			.first();
+		await editColumn.click();
+		await page
+			.getByRole("textbox", { name: "Column name", exact: true })
+			.first()
+			.waitFor();
+		await page.waitForTimeout(500);
+		await capture(
+			page,
+			"board-column-settings-apple-dark",
+			"Board column settings: Apple dark",
+		);
+		await editColumn.click();
+
+		const openDetails = page
+			.getByRole("button", { name: /^Open details for / })
+			.first();
+		const cardTitle = (
+			(await openDetails.getAttribute("aria-label")) ?? ""
+		).replace(/^Open details for /, "");
+		const card = page
+			.locator('[aria-roledescription="sortable"]', { has: openDetails })
+			.first();
+		const revealed = card.locator("[data-card-details-reveal][data-revealed]");
+		if ((await revealed.count()) === 0)
+			await card.getByText(cardTitle, { exact: true }).first().click();
+		await revealed.waitFor({ state: "attached" });
+		await openDetails.click();
+		const panel = page.getByRole("dialog", { name: /^Card details: / });
+		await panel.getByRole("textbox", { name: "Title", exact: true }).waitFor();
+		await page.waitForTimeout(500);
+		await capture(
+			page,
+			"board-card-panel-apple-dark",
+			"Board card panel: Apple dark",
+		);
+		await panel.getByRole("button", { name: "Close panel" }).click();
+		await panel.waitFor({ state: "detached" });
+
+		// #362 wave 4: the Tracker list and its Group by picker, still Apple dark.
+		await page
+			.getByRole("navigation", { name: "Main" })
+			.first()
+			.getByRole("link", { name: "Tracker", exact: true })
+			.click();
+		await page
+			.getByRole("searchbox", { name: "Search tracker items" })
+			.waitFor();
+		await page.waitForTimeout(500);
+		await capture(page, "tracker-list-apple-dark", "Tracker list: Apple dark");
+		await page.getByRole("button", { name: /^Group by: / }).click();
+		const groupBySearch = page.getByRole("combobox", {
+			name: "Group by…",
+			exact: true,
+		});
+		await groupBySearch.waitFor();
+		await page.waitForTimeout(500);
+		await capture(
+			page,
+			"tracker-picker-apple-dark",
+			"Tracker Group by picker: Apple dark",
+		);
+		await groupBySearch.press("Escape");
 	} catch (error) {
 		errors.push({
 			name: "form-controls",

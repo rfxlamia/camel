@@ -549,3 +549,199 @@ test("Settings Profile and My Work controls share shapes in every theme (#362)",
 	}
 	await gotoBoard();
 });
+
+// #362 wave 3: Board column settings, the Board New task dialog and the card
+// panel use the shared controls. Client-side only, like the wave 2 test.
+async function openCardPanel(title) {
+	const openDetails = page
+		.getByRole("button", { name: `Open details for ${title}`, exact: true })
+		.first();
+	const card = page
+		.locator('[aria-roledescription="sortable"]', { has: openDetails })
+		.first();
+	await card.waitFor();
+	const revealed = card.locator("[data-card-details-reveal][data-revealed]");
+	// The title click toggles the details row; only click while it is closed.
+	if ((await revealed.count()) === 0)
+		await card.getByText(title, { exact: true }).click();
+	await revealed.waitFor({ state: "attached" });
+	await openDetails.click();
+	const panel = page.getByRole("dialog", { name: `Card details: ${title}` });
+	await panel.waitFor();
+	return panel;
+}
+
+test("Board column settings, New task and card panel controls share shapes in every theme (#362)", async () => {
+	for (const expected of THEMES) {
+		const label = `${expected.theme}/${expected.mode}`;
+		await pickTheme(expected);
+
+		const editColumn = page
+			.getByRole("button", { name: /^Edit .+ column$/ })
+			.first();
+		const column = page.locator("section", { has: editColumn }).first();
+		await editColumn.click();
+		const columnName = column.getByRole("textbox", {
+			name: "Column name",
+			exact: true,
+		});
+		await columnName.waitFor();
+		for (const [what, locator] of [
+			["Column name", columnName],
+			["Status", column.getByRole("combobox", { name: "Status", exact: true })],
+		]) {
+			const s = await shape(locator);
+			assert.equal(s.radius, expected.field, `${label}: column ${what} radius`);
+			assert.equal(s.height, 36, `${label}: column ${what} height`);
+		}
+		await editColumn.click();
+		await columnName.waitFor({ state: "detached" });
+
+		await page.getByRole("button", { name: "New task", exact: true }).click();
+		const newTask = page.getByRole("dialog", { name: "New task" });
+		const select = await shape(
+			newTask.getByRole("combobox", { name: "Column", exact: true }),
+		);
+		assert.equal(
+			select.radius,
+			expected.field,
+			`${label}: New task Column radius`,
+		);
+		assert.equal(select.height, 40, `${label}: New task Column height`);
+		await newTask.getByRole("button", { name: "Cancel", exact: true }).click();
+		await newTask.waitFor({ state: "hidden" });
+
+		const panel = await openCardPanel(LABELED_TITLE);
+		const title = await shape(
+			panel.getByRole("textbox", { name: "Title", exact: true }),
+		);
+		assert.equal(title.radius, expected.field, `${label}: card Title radius`);
+		assert.equal(title.height, 40, `${label}: card Title height`);
+		const date = await shape(panel.locator('input[type="date"]').first());
+		assert.equal(date.radius, expected.field, `${label}: card date radius`);
+		assert.equal(date.height, 36, `${label}: card date height`);
+		await panel.getByRole("button", { name: "Close panel" }).click();
+		await panel.waitFor({ state: "detached" });
+	}
+});
+
+// #362 wave 4: the Tracker list search (toolbar variant), the Group by picker
+// trigger (theme chip radius) and its search (compact field). Client-side
+// navigation only, like the earlier #362 tests.
+test("Tracker search, Group by trigger and picker search share shapes in every theme (#362)", async () => {
+	for (const expected of THEMES) {
+		const label = `${expected.theme}/${expected.mode}`;
+		await pickTheme(expected);
+
+		await mainNav().getByRole("link", { name: "Tracker", exact: true }).click();
+		const search = page.getByRole("searchbox", {
+			name: "Search tracker items",
+		});
+		await search.waitFor();
+		const s = await shape(search);
+		assert.equal(s.radius, expected.toolbar, `${label}: Tracker search radius`);
+		assert.equal(s.height, 36, `${label}: Tracker search height`);
+
+		const groupBy = page.getByRole("button", { name: /^Group by: / });
+		const trigger = await shape(groupBy);
+		assert.equal(trigger.radius, expected.chip, `${label}: Group by radius`);
+
+		await groupBy.click();
+		const combo = page.getByRole("combobox", {
+			name: "Group by…",
+			exact: true,
+		});
+		await combo.waitFor();
+		const field = await shape(combo);
+		assert.equal(
+			field.radius,
+			expected.field,
+			`${label}: picker search radius`,
+		);
+		assert.equal(field.height, 36, `${label}: picker search height`);
+		await combo.press("Escape");
+		await combo.waitFor({ state: "detached" });
+		assert.match(
+			(await page.evaluate(() =>
+				document.activeElement?.getAttribute("aria-label"),
+			)) ?? "",
+			/^Group by: /,
+			`${label}: Escape returns focus to the Group by trigger`,
+		);
+
+		await gotoBoard();
+	}
+});
+
+// #362: on touch screens shared fields use the base text size (16px in
+// Pastel) so iOS Safari doesn't zoom on focus. Touch emulation runs on the
+// same page through CDP, so no new context and no extra login.
+test("shared fields use 16px text on touch screens (#362)", async () => {
+	// Earlier tests end in Apple dark, where the base text size is 17px.
+	await pickTheme({ theme: "pastel", mode: "light" });
+	const cdp = await context.newCDPSession(page);
+	try {
+		await cdp.send("Emulation.setTouchEmulationEnabled", {
+			enabled: true,
+			maxTouchPoints: 1,
+		});
+		assert.equal(
+			await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches),
+			true,
+			"touch emulation should make (any-pointer: coarse) match",
+		);
+		const fontSize = (locator) =>
+			locator.evaluate((el) => getComputedStyle(el).fontSize);
+
+		await page
+			.getByRole("banner")
+			.getByRole("button", { name: "Invite", exact: true })
+			.click();
+		const dialog = settingsDialog();
+		await dialog.getByRole("button", { name: "Profile", exact: true }).click();
+		assert.equal(
+			await fontSize(dialog.getByRole("textbox", { name: "Display name" })),
+			"16px",
+			"Display name text on touch",
+		);
+		await closeSettings();
+
+		await mainNav().getByRole("link", { name: "Tracker", exact: true }).click();
+		const search = page.getByRole("searchbox", {
+			name: "Search tracker items",
+		});
+		await search.waitFor();
+		assert.equal(
+			await fontSize(search),
+			"16px",
+			"Tracker search text on touch",
+		);
+		assert.equal(
+			(await shape(search)).height,
+			44,
+			"Tracker search height on touch",
+		);
+
+		await gotoBoard();
+		const panel = await openCardPanel(LABELED_TITLE);
+		assert.equal(
+			await fontSize(
+				panel.getByRole("textbox", { name: "Title", exact: true }),
+			),
+			"16px",
+			"card Title text on touch",
+		);
+		assert.equal(
+			await fontSize(panel.getByPlaceholder("Search members…")),
+			"16px",
+			"assignee search text on touch",
+		);
+		await panel.getByRole("button", { name: "Close panel" }).click();
+		await panel.waitFor({ state: "detached" });
+	} finally {
+		await cdp
+			.send("Emulation.setTouchEmulationEnabled", { enabled: false })
+			.catch(() => undefined);
+		await cdp.detach().catch(() => undefined);
+	}
+});

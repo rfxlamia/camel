@@ -10,6 +10,7 @@ export {
 	type FieldVariant,
 	FormField,
 	fieldClass,
+	fieldShellClass,
 	Input,
 	type InputProps,
 	Select,

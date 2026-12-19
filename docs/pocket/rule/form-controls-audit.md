@@ -10,13 +10,14 @@ This audit lists the client's form and selection controls and says, for each, wh
 - **Candidate:** the control still uses `inputBaseClass` or local classes. The wave column gives the planned PR. Waves are a planned order; a wave may be split again to keep each PR at 20 files or fewer. Each wave updates this file.
 - **Exception:** the control stays as it is, for a reason from the issue's list: native browser behaviour, or a specialized editor.
 
-Last updated: wave 2 (2026-12-18).
+Last updated: wave 4 (2026-12-19).
 
 ## The shared contract
 
 | Primitive | File | Variants |
 |---|---|---|
 | `Input`, `Select`, `Textarea`, `FormField`, `fieldClass` | `shared/ui/formControls.tsx` | default (40px), compact (36px), toolbar (36px, 44px on coarse pointers); Textarea default and compact, no fixed height |
+| `fieldShellClass` | `shared/ui/formControls.tsx` | the field look on a wrapper around a borderless token or combobox input (at least 40px, focus shown while anything inside has focus) |
 | `Chip`, `chipClass` | `shared/ui/Chip.tsx` | one size (28px); neutral or caller tone; `leading` slot with avatar inset |
 
 Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolbar` (`client/src/index.css`, `client/src/apple.css`).
@@ -44,41 +45,38 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 | `features/my-work/MyWorkToolbar.tsx` | Search field, workspace and source filters | Migrated: `Input`, `Select` (toolbar); the old radius rewrite is gone |
 | `features/my-work/MyWorkNewTaskTargetControls.tsx` | Workspace and column selects | Migrated: `Select` (compact) |
 
+## Migrated (wave 3)
+
+| File | Control | Status |
+|---|---|---|
+| `features/board/AddCardChecklistPopover.tsx` | Checklist item field (readOnly and `aria-disabled` at the item cap) | Migrated: `Input` (compact) |
+| `features/board/AddCardDescriptionPopover.tsx` | Description textarea | Migrated: `Textarea` (compact) |
+| `features/board/AddColumn.tsx` | Column title field | Migrated: `Input` (default) |
+| `features/board/AssigneePicker.tsx` | Assignee field: chips and a borderless search inside one field | Migrated: `fieldShellClass` on the wrapper; the inner search stays borderless |
+| `features/board/BoardToolbar.tsx` | Column select in the Board New task dialog | Migrated: `Select` (default) |
+| `features/board/CardDateFields.tsx` | Start and due date fields | Migrated: `Input` (compact) |
+| `features/board/CardDueDateChip.tsx` | Typed date field (YYYY-MM-DD) | Migrated: `Input` (compact) |
+| `features/board/ColumnSettings.tsx` | Name, WIP and policy fields, auto-assign select | Migrated: `Input`, `Textarea`, `Select` (compact); its checkbox stays an exception, below |
+| `features/board/ColumnStatusRoleField.tsx` | Status role select | Migrated: `Select` (compact) |
+| `features/board/ContextPanelEditorView.tsx` | Card title and description fields | Migrated: `Input`, `Textarea` (default) |
+| `features/board/contextPanelPrimitives.tsx` | Duplicate input class constant | Removed |
+
+## Migrated (wave 4)
+
+| File | Control | Status |
+|---|---|---|
+| `features/tracker/ProjectIconField.tsx` | Icon picker trigger styled as a field | Migrated: `fieldClass` (compact) on the trigger button |
+| `features/tracker/ProjectIconPicker.tsx` | Search field (its icon grid is in the appendix) | Migrated: `Input` (compact) |
+| `features/tracker/TrackerDateFields.tsx` | Start and end date fields (rail layout); date chips (chip layout) | Migrated: `Input` (compact); the chip layout takes the `rounded-chip` token |
+| `features/tracker/TrackerListToolbar.tsx` | Search field | Migrated: `Input` (toolbar, leading icon) |
+| `features/tracker/TrackerMilestoneForm.tsx` | Name and date fields | Migrated: `Input` (default) |
+| `features/tracker/TrackerPhaseEditor.tsx` | Phase name and subtitle fields | Migrated: `Input` (compact) |
+| `features/tracker/TrackerProjectCreateModal.tsx` | Project name field | Migrated: `Input` (compact) |
+| `features/tracker/TrackerProjectHeader.tsx` | Project name field | Migrated: `Input` (compact) |
+| `shared/TrackerPropertyPicker.tsx` | Chip, compact and row triggers (popover triggers, not toggles) | Migrated: `rounded-chip` token; the icon-only inline trigger is unchanged |
+| `shared/TrackerPropertyPickerPanel.tsx` | Search field in the picker | Migrated: `Input` (compact) |
+
 ## Candidates
-
-### Wave 3: Board
-
-| File | Control | Status |
-|---|---|---|
-| `features/board/AddCardChecklistPopover.tsx` | Checklist item field | Candidate W3 |
-| `features/board/AddCardDescriptionPopover.tsx` | Description textarea | Candidate W3 |
-| `features/board/AddColumn.tsx` | Column name field | Candidate W3 |
-| `features/board/AssigneePicker.tsx` | Search field in the picker | Candidate W3 |
-| `features/board/BoardActiveFilters.tsx` | Removable active-filter badges | Candidate W3 (`Chip` or badge contract) |
-| `features/board/BoardToolbar.tsx` | Column select in the Board statistics popover | Candidate W3 |
-| `features/board/CardDateFields.tsx` | Start and due date fields | Candidate W3 |
-| `features/board/CardDueDateChip.tsx` | Typed date field (YYYY-MM-DD) | Candidate W3 |
-| `features/board/ColumnSettings.tsx` | Name, WIP and description fields, select | Candidate W3 (its checkbox is an exception, below) |
-| `features/board/ColumnStatusRoleField.tsx` | Status role select | Candidate W3 |
-| `features/board/ContextPanelEditorView.tsx` | Card title and description fields | Candidate W3 |
-| `features/board/contextPanelPrimitives.tsx` | Duplicate input class constant | Candidate W3 (remove) |
-
-### Wave 4: Tracker
-
-| File | Control | Status |
-|---|---|---|
-| `features/tracker/ProjectIconField.tsx` | Icon picker trigger styled as a field | Candidate W4 |
-| `features/tracker/ProjectIconPicker.tsx` | Search field (its icon grid is in the appendix) | Candidate W4 |
-| `features/tracker/TrackerCreateModal.tsx` | Description textarea | Candidate W4 |
-| `features/tracker/TrackerDateFields.tsx` | Start and end date fields | Candidate W4 |
-| `features/tracker/TrackerListToolbar.tsx` | Search field | Candidate W4 (toolbar variant) |
-| `features/tracker/TrackerMilestoneForm.tsx` | Name and date fields | Candidate W4 |
-| `features/tracker/TrackerPhaseEditor.tsx` | Phase name fields | Candidate W4 |
-| `features/tracker/TrackerProjectCreateModal.tsx` | Project name field | Candidate W4 |
-| `features/tracker/TrackerProjectHeader.tsx` | Project name field | Candidate W4 |
-| `shared/TrackerPropertyPicker.tsx` | Chip-style trigger variants (`rounded-full`) | Candidate W4 (`Chip`) |
-| `shared/TrackerPropertyPickerPanel.tsx` | Search field in the picker | Candidate W4 |
-| `pages/TrackerDetailPage.tsx` | Title and description textareas | Candidate W4 |
 
 ### Wave 5: everything else, then the duplicate constants
 
@@ -115,6 +113,8 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 | `features/agent/AgentComposer.tsx` | Borderless auto-grow textarea inside a composer shell, Enter to send | Exception | Specialized editor |
 | `features/chat/ui.tsx` | Chat composer textarea built on the chat library's composer input, auto-grow, Enter to send | Exception | Specialized editor |
 | `features/my-work/MyWorkNewTaskBodyParts.tsx` | Description textarea in the new-task composer | Exception | Specialized editor: borderless body of the new-task composer under the task title editor; a bordered, resizable `Textarea` would break the composer |
+| `features/tracker/TrackerCreateModal.tsx` | Description textarea in the create composer | Exception | Specialized editor: borderless body under the item title in the create composer, like the new-task composer in My Work |
+| `pages/TrackerDetailPage.tsx` | Item title and description textareas | Exception | Specialized editor: borderless page editor with an auto-growing 25px title and body text |
 
 ## Appendix: checked, not a form control
 
@@ -126,15 +126,16 @@ These files matched the inventory search but hold no text field, select, textare
 | `layout/sidebar/ModeSwitcher.tsx` | Sidebar mode segments |
 | `features/starred/StarredSidebar.tsx` | Star toggle button |
 | `features/tracker/TrackerItemsList.tsx` | Row toggle buttons |
-| `features/tracker/ProjectIconPicker.tsx` | Icon grid buttons (its search field is a W4 candidate) |
+| `features/tracker/ProjectIconPicker.tsx` | Icon grid buttons (its search field is migrated in wave 4) |
 | `features/board/DueDateCalendar.tsx` | Calendar day grid |
 | `features/settings/AvatarPartControls.tsx` | Avatar swatch buttons |
-| `features/board/ColumnSettings.tsx` | Colour swatch buttons (its fields are W3 candidates) |
+| `features/board/ColumnSettings.tsx` | Colour swatch buttons (its fields are migrated in wave 3) |
 | `features/board/CardOptionList.tsx` | Listbox used by pickers |
 | `features/my-work/MyWorkStatusPicker.tsx` | Status menu (`menuitemradio`) |
-| `features/tracker/TrackerCreateModal.tsx` | "Create more" switch (its textarea is a W4 candidate) |
+| `features/tracker/TrackerCreateModal.tsx` | "Create more" switch (its textarea is an exception) |
 | `features/my-work/MyWorkToolbar.tsx` | Active/All scope segments (`aria-pressed`; its fields are migrated) |
 | `features/my-work/MyWorkNewTaskTargetControls.tsx` | Board/Tracker destination segments (`aria-pressed`; its selects are migrated) |
+| `features/board/BoardActiveFilters.tsx` | Removable active-filter badges: buttons that remove one filter, with no selected state; focus moves to the next badge or Clear all (#283, #336). They keep the shared `tagClass` and their own primary colours and focus outline |
 
 ## How this list was made
 

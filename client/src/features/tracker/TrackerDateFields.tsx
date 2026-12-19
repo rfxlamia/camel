@@ -1,6 +1,4 @@
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
-
-const inputClass = `px-2 py-1 text-sm tabular-nums ${inputBaseClass} ${inputOkClass}`;
+import { Input } from "../../shared/ui";
 
 interface Props {
 	startDate: string;
@@ -35,23 +33,25 @@ export default function TrackerDateFields({
 			<div className="space-y-2">
 				<label className="block">
 					<span className="text-neutral-500 text-xs">Start date</span>
-					<input
+					<Input
+						variant="compact"
 						id={startId}
 						type="date"
 						aria-label="Start date"
 						autoFocus={autoFocusStart}
-						className={`mt-1 w-full ${inputClass}`}
+						className="mt-1 w-full tabular-nums"
 						value={startDate}
 						onChange={(e) => onStartDateChange(e.target.value)}
 					/>
 				</label>
 				<label className="block">
 					<span className="text-neutral-500 text-xs">{endLabel}</span>
-					<input
+					<Input
+						variant="compact"
 						id={endId}
 						type="date"
 						aria-label={endLabel}
-						className={`mt-1 w-full ${inputClass}`}
+						className="mt-1 w-full tabular-nums"
 						value={endDate}
 						onChange={(e) => onEndDateChange(e.target.value)}
 					/>
@@ -64,7 +64,7 @@ export default function TrackerDateFields({
 		<>
 			<label
 				htmlFor={startId}
-				className="inline-flex h-8 items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-2.5 text-sm text-neutral-600"
+				className="inline-flex h-8 items-center gap-1.5 rounded-chip border border-neutral-200 bg-neutral-100 px-2.5 text-sm text-neutral-600"
 			>
 				<span className="text-neutral-500">Start</span>
 				<input
@@ -72,21 +72,21 @@ export default function TrackerDateFields({
 					type="date"
 					aria-label="Start date"
 					autoFocus={autoFocusStart}
-					className="border-0 bg-transparent p-0 text-neutral-900 text-sm tabular-nums focus:outline-none"
+					className="border-0 bg-transparent p-0 text-neutral-900 text-sm tabular-nums focus:outline-none any-pointer-coarse:text-base"
 					value={startDate}
 					onChange={(e) => onStartDateChange(e.target.value)}
 				/>
 			</label>
 			<label
 				htmlFor={endId}
-				className="inline-flex h-8 items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-2.5 text-sm text-neutral-600"
+				className="inline-flex h-8 items-center gap-1.5 rounded-chip border border-neutral-200 bg-neutral-100 px-2.5 text-sm text-neutral-600"
 			>
 				<span className="text-neutral-500">End</span>
 				<input
 					id={endId}
 					type="date"
 					aria-label="End date"
-					className="border-0 bg-transparent p-0 text-neutral-900 text-sm tabular-nums focus:outline-none"
+					className="border-0 bg-transparent p-0 text-neutral-900 text-sm tabular-nums focus:outline-none any-pointer-coarse:text-base"
 					value={endDate}
 					onChange={(e) => onEndDateChange(e.target.value)}
 				/>

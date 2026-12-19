@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
+import { Input } from "../../shared/ui";
 import TrackerDateFields from "./TrackerDateFields";
 
 export interface PhaseEditorValues {
@@ -60,12 +60,13 @@ export default function TrackerPhaseEditor({
 					<span className="mb-1 block font-medium text-neutral-700 text-sm">
 						Phase name
 					</span>
-					<input
+					<Input
 						type="text"
 						aria-label="Phase name"
 						value={name}
 						onChange={(e) => setName(e.target.value)}
-						className={`h-9 w-full px-3 text-sm ${inputBaseClass} ${inputOkClass}`}
+						variant="compact"
+						className="w-full"
 					/>
 				</label>
 				{mode === "create" && (
@@ -74,12 +75,13 @@ export default function TrackerPhaseEditor({
 							Subtitle
 							<span className="font-normal text-neutral-500"> (optional)</span>
 						</span>
-						<input
+						<Input
 							type="text"
 							aria-label="Phase subtitle"
 							value={subtitle}
 							onChange={(e) => setSubtitle(e.target.value)}
-							className={`h-9 w-full px-3 text-sm ${inputBaseClass} ${inputOkClass}`}
+							variant="compact"
+							className="w-full"
 						/>
 					</label>
 				)}
