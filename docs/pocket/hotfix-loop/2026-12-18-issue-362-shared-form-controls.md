@@ -1,7 +1,7 @@
 # Hotfix Loop — #362: [UI Refactor] Standardize theme-aware form controls and selection primitives
 
 - Issue: https://github.com/rfxlamia/camel/issues/362
-- Branch: refactor/362-shared-form-controls (wave 1, PR #382 merged); refactor/362-forms-wave-2 (wave 2, from f28fc0c)
+- Branch: refactor/362-shared-form-controls (wave 1, PR #382 merged); refactor/362-forms-wave-2 (wave 2, PR #384 merged); refactor/362-forms-wave-3 (wave 3, from 0c589d1)
 - Baseline SHA: f30ad5a
 - Education: implement-by-agent
 - Sync: off (AGENTS.md loop default)
@@ -17,6 +17,9 @@
 - D6 (W2) The new-task description textarea is borderless text inside the new-task composer under TaskTitleEditor: exception, specialized editor (like AgentComposer).
 - D7 (W2) Settings fields that used text-base (workspace name, board name, workload limit) take the shared 14px field text like every other field.
 - D8 (W2) Password fields keep their one shared error line; the field that shows red now also carries aria-invalid (the shared contract draws invalid only from aria-invalid).
+- D9 (W3) Card panel Title and Description used text-base: they take the shared 14px field text (same as D7). Ties into V's open 16px-on-touch question.
+- D10 (W3) BoardActiveFilters removable badges are remove-action buttons with no selected state (#283, focus handling #336), not text fields, selects or selectable chips: audit appendix, not migrated; their primary colours and focus outline stay as they are.
+- D11 (W3) AddCardChecklistPopover's capped field stays readOnly + aria-disabled (keeps focus and the cap note); the shared field contract gains aria-disabled styling (bg-subtle, text-disabled, cursor-not-allowed, no hover border) so the consumer passes no state colours.
 - D4 Neutral chip tone maps to semantic tokens (bg-subtle / text-content / hover:bg-contrast), selected ring `ring-content`, focus outline `outline-focus`; identical in Pastel, correct in Apple Dark.
 
 ## Acceptance Criteria (frozen 2026-12-18; numbering follows the issue's AC order)
@@ -52,7 +55,12 @@
 | C10 | My Work toolbar: search and filters on the toolbar variant; the `.replace("rounded-md","rounded-full")` rewrite goes; scope pills to appendix (D5) | — | AC5, AC7, AC9 | DONE | 4b34b2f |
 | C11 | New-task target controls: workspace and column selects on compact Select; destination toggle to appendix (D5); description textarea exception (D6) | — | AC5, AC7, AC9 | DONE | f510f96 |
 | C12 | e2e (Settings Profile Display name, My Work toolbar, new-task Workspace select per theme; toolbar at 375px) + screenshot + audit + brief for wave 2 | — | AC1, AC8, AC12 | DONE | 93cfa58, c37cb4d |
-| W3–W5 | Board, Tracker, rest + duplicate constants (audit doc waves) | AC5, AC7 | AC9 | TODO (later PRs) | — |
+| W3 | Split into C13–C16 (wave 3 PR) | — | — | SPLIT | — |
+| C13 | Column settings (ColumnSettings, ColumnStatusRoleField) + AddColumn on shared Input/Select/Textarea | — | AC5, AC7, AC9 | DONE | 45fa1b1 |
+| C14 | Card fields: CardDateFields, card panel Title/Description (contextPanelPrimitives inputClass removed), typed due date, add-card checklist + description popovers; aria-disabled in the contract (D11) | — | AC5, AC7, AC9 | DONE | 01f1a6b |
+| C15 | Board New task Column select + AssigneePicker field shell (`fieldShellClass`) | — | AC5, AC7, AC9 | TODO | — |
+| C16 | e2e (column settings, card panel, New task select per theme) + screenshots (column settings, card panel) + audit + brief for wave 3 | — | AC1, AC8, AC12 | TODO | — |
+| W4–W5 | Tracker, rest + duplicate constants (audit doc waves) | AC5, AC7 | AC9 | TODO (later PRs) | — |
 
 AC6 and AC11 complete at the closing gate (diff review / gate commands). AC7 and AC9 complete in the last migration wave; AC8 and AC10 are re-checked at the final gate. Wave 1's PR ships `Refs #362`; AC5 stays FAILING (not DEFERRED); the loop's closing gate runs at the final wave.
 
@@ -80,3 +88,7 @@ AC6 and AC11 complete at the closing gate (diff review / gate commands). AC7 and
 - 2026-12-18 C11 DONE f510f96. Red first: 3 new cases failed (rounded-md, px-2, atoms imported). Green: my-work + MyWorkPage vitest 36 files / 345 passed (incl. MyWorkNewTaskDialog.test.tsx); tsc 0; make check exit 0. Column select keeps focus-on-error via ref-as-prop.
 - 2026-12-18 C12 plan: round 1 RETURNED (CRITICAL: each page.goto calls /api/auth/me under the 100/15min auth limit the run already uses ~95 of). Round 2 APPROVED: client-side navigation only via the sidebar Main nav; exact names; Escape the Filters popover before the screenshot. Done 93cfa58: one e2e case at the end of board-filters.e2e.mjs, one shot my-work-toolbar-apple-dark, audit Migrated (wave 2) + D5 appendix + D6 exception, brief wave-2 changes, formControls.tsx comment (atoms go in wave 5). The new-task Column select is covered by the unit test only (it shows only for the Board destination with loaded columns). node --check ok; make check exit 0; audit inventory check: no MISSING.
 - 2026-12-18 Wave 2 close-out. make test-gate exit 0 (CI server env vars): server 184 files / 1869 passed, client 285 / 2796 passed, guards 192 pass. AC auditor: AC2, AC3, AC6 MET; AC1, AC7, AC12 MET-FOR-WAVE-2; AC4, AC8, AC9, AC10, AC11 MET-PENDING-CI; AC5 PARTIAL (regex part holds; Board/Tracker/rest in W3-W5). 18 files, no closing keyword in commits. Auditor fixes in c37cb4d: toolbar radius checked against an explicit `toolbar` value, ledger C12 row. Bug hunt (proactive): no confirmed bug. Noted for V, not changed: three Settings fields that used 16px now use 14px, so iOS Safari zooms on focus there (same as the wave-1 fields; a one-line `any-pointer-coarse:text-base` in the contract would fix it app-wide); My Work link regex loosened to /^My Work\b/. Ships Refs #362.
+- 2026-12-19 Wave 3 start (V: "Lanjut wave 3", after asking what wave 3 is and noting wave 1–2 changes weren't visible in CI screenshots). Branch refactor/362-forms-wave-3 from 0c589d1. W3 split into C13–C16, batch run. Budget: 11 Board source + formControls.tsx/.test.tsx + new BoardFormControls.test.tsx + e2e + screenshots + audit + brief + ledger = 19 files. Screenshots of column settings and the card panel added so the change is visible. 16px question still open with V: no change to text size on touch.
+- 2026-12-19 W3 plan reviews (one independent reviewer per chunk, plans in this log's C13–C15 rows). C13 APPROVED round 1, applied: await members before the Auto-assign assert; api mock via vi.hoisted; fs check also forbids a local `inputClass`. C14 APPROVED round 1, applied: hover border gated with not-aria-disabled so the capped readOnly field doesn't look live; date fields queried by label. C15 APPROVED round 1, applied: fieldShellClass carries hover:border-field-hover and the border/shadow transition (`:enabled` never matches a div); D10 reason names #283/#336; e2e must cover the Board New task Column select.
+- 2026-12-19 C13 DONE 45fa1b1. Red first: BoardFormControls.test.tsx 5 failed against the old source (rounded-md, no chevron, atoms and local inputClass). Green: board vitest 68 files / 645 passed; tsc 0; make check exit 0.
+- 2026-12-19 C14 DONE 01f1a6b. Red first: 7 failed (5 board cases + the new aria-disabled contract case + the existing hover-gate assertion retargeted to `enabled:not-aria-invalid:not-aria-disabled:hover:border-field-hover`). Green: board + my-work + settings + pages vitest 139 files / 1443 passed; shared/ui pass; tsc 0; make check exit 0. Card panel Title/Description now 14px (D9).
