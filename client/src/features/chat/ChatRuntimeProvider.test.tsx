@@ -70,16 +70,24 @@ describe("ChatRuntimeProvider", () => {
 		expect(submit).toHaveBeenCalledTimes(1);
 	});
 
-	it("styles the composer with the brief input and primary button atoms", () => {
+	it("styles the composer with the shared field and the primary button atom", () => {
 		render(
 			<ChatRuntimeProvider threadId="42" workspaceId={7}>
 				<ChatPanel />
 			</ChatRuntimeProvider>,
 		);
 		const input = screen.getByPlaceholderText("Message Camel…");
-		expect(input.className).toContain("rounded-md");
-		expect(input.className).toContain("border-field");
-		expect(input.className).toContain("bg-surface");
+		const cls = input.className.split(/\s+/);
+		for (const t of [
+			"rounded-field",
+			"border-field",
+			"bg-surface",
+			"text-sm",
+			"any-pointer-coarse:text-base",
+			"resize-none",
+		])
+			expect(cls, t).toContain(t);
+		expect(cls).not.toContain("resize-y");
 		const send = screen.getByRole("button", { name: "Send" });
 		expect(send.className).toContain("bg-action");
 		expect(send.className).toContain("rounded-pill");

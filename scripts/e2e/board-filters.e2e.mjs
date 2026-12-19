@@ -24,6 +24,8 @@ let browser;
 let context;
 let page;
 let workspaceId;
+/** Sign-in field shapes, read on the login page before signing in (#362). */
+let signInFields;
 const cardIds = [];
 
 async function csrfHeaders() {
@@ -94,6 +96,30 @@ before(async () => {
 	});
 	page = await context.newPage();
 	await page.goto(`${BASE_URL}/login`);
+	await page.getByPlaceholder("Username").waitFor();
+	signInFields = await page.evaluate(async () => {
+		await Promise.all(
+			document
+				.getAnimations()
+				.filter((a) => a.effect?.getTiming().iterations !== Infinity)
+				.map((a) => a.finished.catch(() => undefined)),
+		);
+		const username = document.querySelector('input[placeholder="Username"]');
+		const password = document.querySelector('input[placeholder="Password"]');
+		const toggle = document.querySelector('button[aria-label="Show password"]');
+		if (!username || !password || !toggle) return null;
+		const box = (el) => el.getBoundingClientRect();
+		const field = (el) => ({
+			radius: getComputedStyle(el).borderTopLeftRadius,
+			height: el.offsetHeight,
+		});
+		return {
+			username: field(username),
+			password: field(password),
+			passwordBox: box(password).toJSON(),
+			toggleBox: box(toggle).toJSON(),
+		};
+	});
 	await page.getByPlaceholder("Username").fill(USERNAME);
 	await page.getByPlaceholder("Password").fill(PASSWORD);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -716,6 +742,30 @@ test("Global search and Focus task search share shapes in every theme (#362)", a
 		await page.goBack();
 		await page.getByRole("button", { name: /^Filters/ }).waitFor();
 	}
+});
+
+// #362 wave 5b: the sign-in fields use the default shared field in Pastel
+// light (the login page has no theme switch), with the show password button
+// inside the password field. Read in before(), so no extra login.
+test("sign-in fields use the default shared field (#362)", () => {
+	assert.ok(signInFields, "the login form should have rendered its fields");
+	const pastel = THEMES[0];
+	for (const name of ["username", "password"]) {
+		assert.equal(
+			signInFields[name].radius,
+			pastel.field,
+			`sign-in ${name} radius`,
+		);
+		assert.equal(signInFields[name].height, 40, `sign-in ${name} height`);
+	}
+	const field = signInFields.passwordBox;
+	const toggle = signInFields.toggleBox;
+	const inside =
+		toggle.left >= field.left - 0.5 &&
+		toggle.right <= field.right + 0.5 &&
+		toggle.top >= field.top - 0.5 &&
+		toggle.bottom <= field.bottom + 0.5;
+	assert.ok(inside, "the show password button sits inside the field");
 });
 
 // #362: on touch screens shared fields use the base text size (16px in

@@ -237,7 +237,7 @@ Font 400 14px. Radius is 12px in Pastel and 8px in Apple. Size, padding and radi
 Contrast: Text 17.37:1 ✅ AAA · Placeholder 5.52:1 ✅ AA · Border 3.37:1 ✅ UI · Helper text error-500 on white 5.20:1 ✅ AA
 
 ### Shared form controls (#362)
-Every text field, select, textarea and selectable chip is to render a shared control from `client/src/shared/ui`; the migration runs in waves, so some files still use their own classes. Consumers pick a variant and pass layout (width, margins) only, never radius or padding. Which files use them today, which are planned for a later wave, and which stay as exceptions, is in the [form controls audit](form-controls-audit.md).
+Every text field, select, textarea and selectable chip is to render a shared control from `client/src/shared/ui`; the migration finished in wave 5b (#362). Consumers pick a variant and pass layout (width, margins) only, never radius or padding. Which files use them, and which stay as exceptions, is in the [form controls audit](form-controls-audit.md).
 
 | Variant | Used for | Height | Padding | Radius token |
 |---|---|---|---|---|
@@ -260,7 +260,7 @@ States, defined once in `fieldClass` and `chipClass`:
 - **Field default and hover:** `border-field` on `bg-surface`; hover raises the border to `border-field-hover` (enabled, valid fields only).
 - **Field focus:** `border-focus` plus the `shadow-focus` halo.
 - **Field invalid:** `aria-invalid` gives `border-error-500` and the `shadow-invalid` halo, and wins over hover and focus. `FormField` sets `aria-invalid` and links its hint and error with `aria-describedby`.
-- **Field text:** 14px (`text-sm`) with a pointer; on touch screens (coarse pointers) the base size, 16px in Pastel and 17px in Apple, so iOS Safari does not zoom in when a field gets focus. Fields not yet on the shared controls keep their own size until they migrate.
+- **Field text:** 14px (`text-sm`) with a pointer; on touch screens (coarse pointers) the base size, 16px in Pastel and 17px in Apple, so iOS Safari does not zoom in when a field gets focus.
 - **Field disabled:** `bg-subtle`, `border-line`, `text-disabled`, not-allowed cursor. A readOnly field marked `aria-disabled` (kept focusable, e.g. a list at its limit) gets the same background, text and cursor, and no hover border.
 - **Chip:** neutral tone `bg-subtle text-content`, hover `bg-contrast`; a caller tone (a label colour) replaces it. Selected adds `ring-2 ring-content` and a check icon, so selection never rests on colour alone. Focus uses the `outline-focus` ring; press scales to .97 (off with reduced motion).
 - **Select:** the native `<select>` (keyboard and mobile pickers stay native) with one shared chevron. Searchable pickers stay on the Tracker property picker; no new searchable picker.
@@ -315,6 +315,14 @@ Wave 5a (the remaining fields outside sign-in) adds these intentional changes:
 - Checklist "Add an item" grows from about 32px with a light border to the compact 36px field.
 - Pick username and the ticket intake title, description and message used 16px text; they use the shared field text (14px with a pointer, 16px on touch).
 - Agent chat message and the new workspace name field take the default 40px field.
+
+Wave 5b (sign-in page and chat composer) finishes the migration:
+
+- Sign-in fields (username, display name, password) were about 44px tall with 16px text and their own neutral-400 icons; they use the default field with a leading icon (40px, 14px with a pointer, 16px on touch, icon in `text-muted`). The sign-in page only renders in Pastel light.
+- The show/hide password button sits in the field's `trailing` slot: 44px wide and the field's 40px tall (it was a 44px square).
+- A sign-in the server rejects (wrong credentials, taken or invalid username: 400, 401, 409, 422) marks Username and Password `aria-invalid` and links them to the error message. A network failure only shows the message; the fields no longer turn red for it.
+- The chat composer takes `textareaClass` (field radius per theme, focus halo, 16px on touch) and keeps its auto-grow bounds.
+- `inputBaseClass`, `inputOkClass` and `inputErrClass` are removed; fields use the shared controls only.
 
 ### Badge / Tag
 Radius pill. Font 700 12px. Padding 6px 10px; **dense** size 4px 10px for inline/row chips. Variants = 6 category colors (`{cat}-200` bg + `{cat}-700` text) and **status** (semantic `-100` bg + `-900` text; primary uses `-100` + `-800`). Status chips are shape-only: pill + 700 + 12px in the dense size (`tagClass`); colors stay semantic.

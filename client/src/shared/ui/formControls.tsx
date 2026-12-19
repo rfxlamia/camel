@@ -9,8 +9,6 @@ import type {
  * Shared field controls (#362). Features pass values, options, callbacks and
  * layout (width, margin); shape, size, colour and states live here and in the
  * theme tokens (`rounded-field`, `rounded-toolbar`, `border-field`, ...).
- * The older `inputBaseClass`/`inputOkClass` atoms in atomClasses.ts remain
- * only for controls not yet migrated (the audit removes them in wave 5).
  */
 export type FieldVariant = "default" | "compact" | "toolbar";
 
@@ -56,34 +54,47 @@ export type InputProps = Omit<ComponentPropsWithRef<"input">, "size"> & {
 	variant?: FieldVariant;
 	/** Decorative icon shown inside the field's start edge. */
 	leadingIcon?: ReactNode;
+	/** A control inside the field's end edge, e.g. a show-password button. */
+	trailing?: ReactNode;
 };
 
 export function Input({
 	variant = "default",
 	leadingIcon,
+	trailing,
 	className,
 	...props
 }: InputProps) {
+	const wrapped = Boolean(leadingIcon || trailing);
 	const input = (
 		<input
 			{...props}
 			className={join(
 				fieldClass(variant),
-				leadingIcon ? "w-full pl-9" : undefined,
-				leadingIcon ? undefined : className,
+				wrapped && "w-full",
+				leadingIcon ? "pl-9" : undefined,
+				trailing ? "pr-11" : undefined,
+				wrapped ? undefined : className,
 			)}
 		/>
 	);
-	if (!leadingIcon) return input;
+	if (!wrapped) return input;
 	return (
 		<span className={join("relative block", className)}>
-			<span
-				aria-hidden="true"
-				className="pointer-events-none absolute top-1/2 left-3 flex -translate-y-1/2 text-muted"
-			>
-				{leadingIcon}
-			</span>
+			{leadingIcon ? (
+				<span
+					aria-hidden="true"
+					className="pointer-events-none absolute top-1/2 left-3 flex -translate-y-1/2 text-muted"
+				>
+					{leadingIcon}
+				</span>
+			) : null}
 			{input}
+			{trailing ? (
+				<span className="absolute inset-y-0 right-0 flex items-center">
+					{trailing}
+				</span>
+			) : null}
 		</span>
 	);
 }
@@ -91,6 +102,20 @@ export function Input({
 export type TextareaProps = ComponentPropsWithRef<"textarea"> & {
 	variant?: Exclude<FieldVariant, "toolbar">;
 };
+
+/**
+ * The Textarea look without its resize rule, for a textarea a library renders
+ * (e.g. the chat composer, which grows with its text and sets its own bounds).
+ */
+export function textareaClass(
+	variant: Exclude<FieldVariant, "toolbar"> = "default",
+): string {
+	return join(
+		FIELD_BASE,
+		FIELD_SIZE[variant],
+		variant === "compact" && "py-1.5",
+	);
+}
 
 export function Textarea({
 	variant = "default",
@@ -100,13 +125,7 @@ export function Textarea({
 	return (
 		<textarea
 			{...props}
-			className={join(
-				FIELD_BASE,
-				FIELD_SIZE[variant],
-				variant === "compact" && "py-1.5",
-				"resize-y",
-				className,
-			)}
+			className={join(textareaClass(variant), "resize-y", className)}
 		/>
 	);
 }

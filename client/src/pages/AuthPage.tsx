@@ -2,12 +2,8 @@ import { ArrowRight, AtSign, Eye, EyeOff, Lock, User } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { ApiError, api } from "../api";
 import { AuthShowcase } from "../features/auth";
-import {
-	inputBaseClass,
-	inputErrClass,
-	inputOkClass,
-	linkClass,
-} from "../shared/atomClasses";
+import { linkClass } from "../shared/atomClasses";
+import { Input } from "../shared/ui";
 import type { User as AuthUser } from "../types";
 
 interface Props {
@@ -16,9 +12,9 @@ interface Props {
 	initialMode?: "login" | "register";
 }
 
-// Input wrapper: leading icon + token-driven field. Error state mirrors the
-// brief's Input/Error spec (error-500 border + 4px error halo on focus).
-const fieldBase = `w-full py-2.5 pl-10 pr-3 text-base transition-shadow ${inputBaseClass}`;
+// Server answers that reject what was typed (bad credentials, taken or
+// invalid username) mark the fields invalid; other failures only show the alert.
+const INVALID_STATUSES = new Set([400, 401, 409, 422]);
 
 export default function AuthPage({
 	onAuth,
@@ -30,8 +26,13 @@ export default function AuthPage({
 	const [password, setPassword] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [invalid, setInvalid] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const passwordId = useId();
+	const errorId = useId();
+	const invalidProps = invalid
+		? { "aria-invalid": true, "aria-describedby": errorId }
+		: {};
 
 	const isLogin = initialMode === "login";
 
@@ -39,6 +40,7 @@ export default function AuthPage({
 		e.preventDefault();
 		if (busy) return;
 		setError(null);
+		setInvalid(false);
 		setBusy(true);
 		try {
 			const { user } = isLogin
@@ -46,6 +48,7 @@ export default function AuthPage({
 				: await api.register(username.trim(), password, displayName.trim());
 			onAuth(user);
 		} catch (err) {
+			setInvalid(err instanceof ApiError && INVALID_STATUSES.has(err.status));
 			setError(
 				err instanceof ApiError
 					? err.message
@@ -123,21 +126,17 @@ export default function AuthPage({
 							<span className="text-sm font-medium text-neutral-700">
 								Username
 							</span>
-							<div className="relative mt-1.5">
-								<AtSign
-									className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
-									aria-hidden
-								/>
-								<input
-									className={`${fieldBase} ${error ? inputErrClass : inputOkClass}`}
-									value={username}
-									onChange={(e) => setUsername(e.target.value)}
-									placeholder="Username"
-									autoComplete="username"
-									autoFocus
-									required
-								/>
-							</div>
+							<Input
+								className="mt-1.5"
+								leadingIcon={<AtSign size={16} />}
+								{...invalidProps}
+								value={username}
+								onChange={(e) => setUsername(e.target.value)}
+								placeholder="Username"
+								autoComplete="username"
+								autoFocus
+								required
+							/>
 						</label>
 
 						{!isLogin && (
@@ -148,19 +147,14 @@ export default function AuthPage({
 										(optional)
 									</span>
 								</span>
-								<div className="relative mt-1.5">
-									<User
-										className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
-										aria-hidden
-									/>
-									<input
-										className={`${fieldBase} ${inputOkClass}`}
-										value={displayName}
-										onChange={(e) => setDisplayName(e.target.value)}
-										placeholder="How teammates see you"
-										autoComplete="name"
-									/>
-								</div>
+								<Input
+									className="mt-1.5"
+									leadingIcon={<User size={16} />}
+									value={displayName}
+									onChange={(e) => setDisplayName(e.target.value)}
+									placeholder="How teammates see you"
+									autoComplete="name"
+								/>
 							</label>
 						)}
 
@@ -171,38 +165,42 @@ export default function AuthPage({
 							>
 								Password
 							</label>
-							<div className="relative mt-1.5">
-								<Lock
-									className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
-									aria-hidden
-								/>
-								<input
-									id={passwordId}
-									type={showPassword ? "text" : "password"}
-									className={`${fieldBase} !pr-12 ${error ? inputErrClass : inputOkClass}`}
-									value={password}
-									onChange={(e) => setPassword(e.target.value)}
-									placeholder={isLogin ? "Password" : "At least 8 characters"}
-									autoComplete={isLogin ? "current-password" : "new-password"}
-									required
-								/>
-								<button
-									type="button"
-									onClick={() => setShowPassword((v) => !v)}
-									className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded text-neutral-600 hover:text-neutral-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
-									aria-label={showPassword ? "Hide password" : "Show password"}
-								>
-									{showPassword ? (
-										<EyeOff className="h-4 w-4" aria-hidden />
-									) : (
-										<Eye className="h-4 w-4" aria-hidden />
-									)}
-								</button>
-							</div>
+							<Input
+								className="mt-1.5"
+								leadingIcon={<Lock size={16} />}
+								id={passwordId}
+								type={showPassword ? "text" : "password"}
+								{...invalidProps}
+								value={password}
+								onChange={(e) => setPassword(e.target.value)}
+								placeholder={isLogin ? "Password" : "At least 8 characters"}
+								autoComplete={isLogin ? "current-password" : "new-password"}
+								required
+								trailing={
+									<button
+										type="button"
+										onClick={() => setShowPassword((v) => !v)}
+										className="grid h-full w-11 place-items-center rounded text-neutral-600 hover:text-neutral-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
+										aria-label={
+											showPassword ? "Hide password" : "Show password"
+										}
+									>
+										{showPassword ? (
+											<EyeOff className="h-4 w-4" aria-hidden />
+										) : (
+											<Eye className="h-4 w-4" aria-hidden />
+										)}
+									</button>
+								}
+							/>
 						</div>
 
 						{error && (
-							<p role="alert" className="text-sm font-medium text-error-900">
+							<p
+								id={errorId}
+								role="alert"
+								className="text-sm font-medium text-error-900"
+							>
 								{error}
 							</p>
 						)}
