@@ -68,7 +68,7 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 |---|---|---|
 | `features/tracker/ProjectIconField.tsx` | Icon picker trigger styled as a field | Migrated: `fieldClass` (compact) on the trigger button |
 | `features/tracker/ProjectIconPicker.tsx` | Search field (its icon grid is in the appendix) | Migrated: `Input` (compact) |
-| `features/tracker/TrackerDateFields.tsx` | Start and end date fields (rail layout); date chips (chip layout) | Migrated: `Input` (compact); the chip layout takes the `rounded-chip` token |
+| `features/tracker/TrackerDateFields.tsx` | Start and end date fields (rail layout); date chips (chip layout) | Migrated: `Input` (compact). The chip layout has no callers today (every caller passes the rail layout); it keeps its own label chip around borderless date inputs, with the `rounded-chip` token and 16px touch text |
 | `features/tracker/TrackerListToolbar.tsx` | Search field | Migrated: `Input` (toolbar, leading icon) |
 | `features/tracker/TrackerMilestoneForm.tsx` | Name and date fields | Migrated: `Input` (default) |
 | `features/tracker/TrackerPhaseEditor.tsx` | Phase name and subtitle fields | Migrated: `Input` (compact) |
