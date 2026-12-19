@@ -300,8 +300,9 @@ Wave 4 (Tracker) adds these intentional changes:
 
 - Project create and rename, phase name and subtitle, and the project icon search use the compact field (padding 12px to 10px); the project icon trigger looks like a compact field and shows focus with the shared border and halo.
 - Milestone name and date fields were 44px tall on every pointer; they now use the default 40px field.
-- Tracker list search uses the toolbar field like My Work: pill in Pastel, 8px in Apple, surface background instead of a grey fill.
-- The property picker's search is now a compact bordered field inside the popover instead of a borderless row with a bottom rule. Focus shows the shared border and halo (Apple keeps its focus outline).
+- Rail date fields (item detail rail, phase editor, row date popover) grow from about 30px to the compact 36px.
+- Tracker list search uses the toolbar field like My Work: pill in Pastel, 8px in Apple, surface background instead of a grey fill; its search icon is 15px in `text-muted` with 36px start padding, as in My Work.
+- The property picker's search, in Tracker and in the Board card option lists, is now a compact bordered field inside the popover instead of a borderless row with a bottom rule. Focus shows the shared border and halo (Apple keeps its focus outline).
 - Property picker triggers take the theme chip radius. Only the small compact and row triggers change on screen: from a pill to 8px in Apple. That includes the compact pickers on Board cards.
 - The Tracker item page title and description, and the create composer's description, stay borderless editors.
 
