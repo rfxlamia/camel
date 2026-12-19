@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
+import { pathForLog } from "../lib/log-path.js";
 import { logger, requestContext } from "../lib/logger.js";
 
 const SAFE_REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
@@ -31,7 +32,7 @@ export function requestContextMiddleware() {
 					// Explicit: this listener runs outside the ALS scope.
 					requestId,
 					method: req.method,
-					path: req.path,
+					path: pathForLog(req.path),
 					status: res.statusCode,
 					durationMs: Number(process.hrtime.bigint() - start) / 1e6,
 				},

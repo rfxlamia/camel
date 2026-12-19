@@ -1,0 +1,184 @@
+// End-to-end check of workspace invite links: the owner creates a link, a brand
+// new person registers from it and is not added until they click Join Workspace,
+// an existing person signs in from it, and a link revoked while the page is open
+// cannot be joined.
+//
+// The auth rate limit (100 requests per IP per 15 minutes, every /api/auth call
+// including the /me on each page load) is shared by the whole e2e run, so only
+// the flows under test go through the UI. Setup uses the API directly.
+//
+// Needs a running Camel (client + server) with the seeded demo account, and
+// DATABASE_URL for that stack's OWN database: a password account can only be
+// verified through an OAuth round trip, so the test marks new accounts
+// verified directly, then reloads "/" the way the OAuth return does.
+// Runs in its own CI step after a rate-limit reset, because the main e2e run
+// already uses about 95 of the 100 auth requests per window (see the focus
+// e2e, #363).
+// Usage: BASE_URL=http://127.0.0.1:5173 DATABASE_URL=... npm run test:e2e:invite
+
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import pg from "pg";
+import { chromium } from "playwright";
+
+const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:5173";
+const OWNER = process.env.DEMO_USERNAME ?? "demo";
+const PASSWORD = process.env.DEMO_PASSWORD ?? "password";
+const stamp = Date.now().toString(36);
+const NEWBIE = `invnew${stamp}`;
+const OLDTIMER = `invold${stamp}`;
+
+let browser;
+let owner;
+let workspaceId;
+let token;
+
+async function csrf(context) {
+	const cookies = await context.cookies(BASE_URL);
+	const value = cookies.find((c) => c.name === "csrf_token")?.value;
+	return value ? { "X-CSRF-Token": decodeURIComponent(value) } : {};
+}
+
+async function signIn(page, username) {
+	await page.getByRole("heading", { name: "Welcome back" }).waitFor();
+	await page.getByPlaceholder("Username").fill(username);
+	await page.getByPlaceholder("Password").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+async function register(page, username) {
+	await page.waitForURL((u) => u.pathname === "/signup");
+	await page.getByRole("heading", { name: "Create your account" }).waitFor();
+	await page.getByPlaceholder("Username").fill(username);
+	await page.getByPlaceholder("At least 8 characters").fill(PASSWORD);
+	await page.locator('form button[type="submit"]').click();
+}
+
+async function markVerified(username) {
+	const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+	await client.connect();
+	try {
+		await client.query(
+			"UPDATE users SET email_verified = true WHERE username = $1",
+			[username],
+		);
+	} finally {
+		await client.end();
+	}
+}
+
+async function isMember(context, wsId) {
+	const res = await context.request.get(`${BASE_URL}/api/workspaces`);
+	const body = await res.json();
+	return body.workspaces.some((w) => w.id === wsId);
+}
+
+async function apiLogin(ctx, username) {
+	// The CSRF cookie is set on any response; login itself is CSRF-exempt.
+	const res = await ctx.request.post(`${BASE_URL}/api/auth/login`, {
+		data: { username, password: PASSWORD },
+	});
+	assert.equal(res.status(), 200, `${username} should sign in`);
+}
+
+before(async () => {
+	browser = await chromium.launch();
+	const ctx = await browser.newContext();
+	await apiLogin(ctx, OWNER);
+	const list = await (
+		await ctx.request.get(`${BASE_URL}/api/workspaces`)
+	).json();
+	workspaceId = list.workspaces.find((w) => w.role === "owner").id;
+	owner = { ctx };
+	const res = await ctx.request.post(
+		`${BASE_URL}/api/workspaces/${workspaceId}/invite-link`,
+		{ headers: await csrf(ctx) },
+	);
+	assert.equal(res.status(), 201);
+	token = (await res.json()).link.token;
+});
+
+after(async () => {
+	await browser?.close();
+});
+
+test("a new person registers from the link, is not added, then joins on click", async () => {
+	const ctx = await browser.newContext();
+	const page = await ctx.newPage();
+	await page.goto(`${BASE_URL}/invite/${token}`);
+	await page
+		.getByRole("heading", { name: /invited to a Camel workspace/i })
+		.waitFor();
+	await page.getByRole("link", { name: "Create account" }).click();
+	await register(page, NEWBIE);
+	await page.getByRole("heading", { name: "Verify your email" }).waitFor();
+	await markVerified(NEWBIE);
+	await page.goto(`${BASE_URL}/`);
+
+	await page.waitForURL((u) => u.pathname === `/invite/${token}`, {
+		timeout: 30_000,
+	});
+	const join = page.getByRole("button", { name: "Join Workspace" });
+	await join.waitFor();
+	assert.equal(await isMember(ctx, workspaceId), false, "not a member yet");
+
+	await join.click();
+	await page.waitForURL((u) => u.pathname.startsWith("/board"), {
+		timeout: 30_000,
+	});
+	assert.equal(await isMember(ctx, workspaceId), true, "member after Join");
+	const members = await (
+		await owner.ctx.request.get(
+			`${BASE_URL}/api/workspaces/${workspaceId}/members`,
+		)
+	).json();
+	assert.equal(
+		members.members.find((m) => m.username === NEWBIE)?.role,
+		"member",
+	);
+	await ctx.close();
+});
+
+test("an existing person signs in from the link, reopens it signed in, and a link revoked while the page is open cannot be joined", async () => {
+	// Create a verified account without the UI.
+	const setup = await browser.newContext();
+	const reg = await setup.request.post(`${BASE_URL}/api/auth/register`, {
+		data: { username: OLDTIMER, password: PASSWORD },
+	});
+	assert.equal(reg.status(), 201, "registering the existing person");
+	await markVerified(OLDTIMER);
+	await setup.close();
+
+	const ctx = await browser.newContext();
+	const page = await ctx.newPage();
+	await page.goto(`${BASE_URL}/invite/${token}`);
+	await page.getByRole("link", { name: "Sign in" }).click();
+	await signIn(page, OLDTIMER);
+	await page.waitForURL((u) => u.pathname === `/invite/${token}`, {
+		timeout: 30_000,
+	});
+	await page.getByRole("button", { name: "Join Workspace" }).waitFor();
+	assert.equal(await isMember(ctx, workspaceId), false);
+
+	// Signed in already: opening the link shows the invite straight away.
+	await page.goto(`${BASE_URL}/invite/${token}`);
+	const join = page.getByRole("button", { name: "Join Workspace" });
+	await join.waitFor();
+
+	const del = await owner.ctx.request.delete(
+		`${BASE_URL}/api/workspaces/${workspaceId}/invite-link`,
+		{ headers: await csrf(owner.ctx) },
+	);
+	assert.equal(del.status(), 204);
+
+	await join.click();
+	await page
+		.getByRole("heading", { name: /no longer valid/i })
+		.waitFor({ timeout: 10_000 });
+	assert.equal(
+		await page.getByRole("button", { name: "Join Workspace" }).count(),
+		0,
+	);
+	assert.equal(await isMember(ctx, workspaceId), false);
+	await ctx.close();
+});

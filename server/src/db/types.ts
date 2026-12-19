@@ -227,6 +227,15 @@ export interface Users {
 	username: string | null;
 }
 
+export interface WorkspaceInviteLinks {
+	created_at: Generated<Timestamp>;
+	created_by: number | null;
+	expires_at: Timestamp;
+	nonce: string;
+	token_hash: string;
+	workspace_id: number;
+}
+
 export interface WorkspaceInvites {
 	created_at: Generated<Timestamp>;
 	id: Generated<number>;
@@ -284,6 +293,7 @@ export interface DB extends CollabTables, GithubTables {
 	tracker_projects: TrackerProjects;
 	tracker_vocabularies: TrackerVocabularies;
 	users: Users;
+	workspace_invite_links: WorkspaceInviteLinks;
 	workspace_invites: WorkspaceInvites;
 	workspace_members: WorkspaceMembers;
 	workspace_settings: WorkspaceSettings;

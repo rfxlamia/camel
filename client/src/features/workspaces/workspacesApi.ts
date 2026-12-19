@@ -4,7 +4,11 @@ import type {
 	WorkspaceListResponse,
 	WorkspaceMember,
 } from "../../types";
-import type { WorkspacePendingInvite } from "./workspaceTypes";
+import type {
+	InviteLink,
+	InviteLinkPreview,
+	WorkspacePendingInvite,
+} from "./workspaceTypes";
 
 export function createWorkspacesApi(request: ApiRequest) {
 	return {
@@ -27,6 +31,38 @@ export function createWorkspacesApi(request: ApiRequest) {
 				members: WorkspaceMember[];
 				invites?: WorkspacePendingInvite[];
 			}>(`/workspaces/${workspaceId}/members`),
+
+		getInviteLink: (workspaceId: number) =>
+			request<{ link: InviteLink | null }>(
+				`/workspaces/${workspaceId}/invite-link`,
+			),
+
+		/**
+		 * Replaces (and so invalidates) the current link. With `ifMissing` an
+		 * active link is kept and returned instead, with `created: false`.
+		 */
+		createInviteLink: (workspaceId: number, opts?: { ifMissing?: boolean }) =>
+			request<{ link: InviteLink; created: boolean }>(
+				`/workspaces/${workspaceId}/invite-link`,
+				{
+					method: "POST",
+					body: JSON.stringify({ ifMissing: opts?.ifMissing === true }),
+				},
+			),
+
+		revokeInviteLink: (workspaceId: number) =>
+			request<void>(`/workspaces/${workspaceId}/invite-link`, {
+				method: "DELETE",
+			}),
+
+		previewInviteLink: (token: string) =>
+			request<InviteLinkPreview>(`/invite-links/${encodeURIComponent(token)}`),
+
+		/** Adds the signed-in user as a Member; 404 when the link is no longer valid. */
+		joinInviteLink: (token: string) =>
+			request<Workspace>(`/invite-links/${encodeURIComponent(token)}/join`, {
+				method: "POST",
+			}),
 
 		cancelWorkspaceInvite: (workspaceId: number, inviteId: number) =>
 			request<void>(`/workspaces/${workspaceId}/invites/${inviteId}`, {

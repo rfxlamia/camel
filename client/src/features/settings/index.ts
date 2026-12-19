@@ -6,6 +6,7 @@ export { useCompactLevel } from "./CompactLevelProvider";
 export { DangerZoneSection } from "./DangerZoneSection";
 export { GithubSyncSection } from "./GithubSyncSection";
 export { InviteMemberSection } from "./InviteMemberSection";
+export { copyInviteLink } from "./inviteLink";
 export { default as LeaveWorkspaceSection } from "./LeaveWorkspaceSection";
 // Load transport factories before UI re-exports, which can import the facade.
 export { default as LogoCropper } from "./LogoCropper";

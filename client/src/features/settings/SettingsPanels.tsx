@@ -4,6 +4,7 @@ import { useWorkspace } from "../../shared/WorkspaceContext";
 import { AvatarSection } from "./AvatarSection";
 import { DangerZoneSection } from "./DangerZoneSection";
 import { GithubSyncSection } from "./GithubSyncSection";
+import { InviteLinkSection } from "./InviteLinkSection";
 import { InviteMemberSection } from "./InviteMemberSection";
 import LeaveWorkspaceSection from "./LeaveWorkspaceSection";
 import ManageMembersSection from "./ManageMembersSection";
@@ -87,6 +88,7 @@ export function WorkspaceSettingsPanel({
 						focusUsername={focusInvite}
 						onInvited={() => setMembersRefreshKey((k) => k + 1)}
 					/>
+					<InviteLinkSection />
 					{user && (
 						<SettingsSection title="Manage Members">
 							<ManageMembersSection

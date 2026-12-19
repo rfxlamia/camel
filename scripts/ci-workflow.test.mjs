@@ -298,3 +298,41 @@ test("the UI job runs the focus picker e2e with focus mode on, after its own log
 		);
 	}
 });
+
+test("the UI job runs the invite link e2e after the focus e2e and its own login-limit reset (#359)", () => {
+	const uiWorkflow = yaml.load(
+		readFileSync(
+			new URL("../.github/workflows/ui-screenshots.yml", import.meta.url),
+			"utf8",
+		),
+	);
+	const job = uiWorkflow.jobs.screenshots;
+	const pkg = JSON.parse(
+		readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+	);
+	assert.equal(
+		pkg.scripts["test:e2e:invite"],
+		'node --test "scripts/e2e/invite/*.e2e.mjs"',
+	);
+	// The main run's glob must not pick it up and spend the shared budget.
+	assert.doesNotMatch(pkg.scripts["test:e2e"], /e2e\/invite/);
+
+	const names = job.steps.map((step) => step.name);
+	const focus = names.indexOf("Run focus e2e tests");
+	const reset = names.indexOf(
+		"Reset the auth rate limit for the invite e2e (CI Redis only)",
+	);
+	const invite = names.indexOf("Run invite link e2e tests");
+	assert.ok(focus >= 0 && reset > focus, "a reset follows the focus e2e");
+	assert.ok(invite > reset, "the invite e2e runs after that reset");
+
+	const resetStep = job.steps[reset];
+	const inviteStep = job.steps[invite];
+	assert.match(resetStep.run, /ratelimit:auth:ip:\*/);
+	assert.match(inviteStep.run, /npm run test:e2e:invite/);
+	assert.equal(inviteStep.env.BASE_URL, "http://127.0.0.1:5173");
+	assert.ok(job.env.DATABASE_URL, "the job gives the e2e its database");
+	for (const step of [resetStep, inviteStep]) {
+		assert.equal(step.if, "${{ !cancelled() }}");
+	}
+});
