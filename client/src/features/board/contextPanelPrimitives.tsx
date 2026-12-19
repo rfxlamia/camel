@@ -46,16 +46,23 @@ export function taxonomyFromCard(card: Card): TaxonomyBaseline {
 export function MetaRow({
 	label,
 	value,
+	display,
 }: {
 	label: string;
 	value: string | null;
+	/** When passed, shown as-is. Null becomes an em dash and skips relative time. */
+	display?: string | null;
 }) {
+	const text =
+		display !== undefined
+			? (display ?? "—")
+			: value
+				? formatRelativeTime(value)
+				: "—";
 	return (
 		<div className="flex items-baseline justify-between gap-3">
 			<dt className="text-sm text-neutral-600">{label}</dt>
-			<dd className="text-sm text-neutral-800">
-				{value ? formatRelativeTime(value) : "—"}
-			</dd>
+			<dd className="text-sm text-neutral-800">{text}</dd>
 		</div>
 	);
 }
