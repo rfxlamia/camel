@@ -352,3 +352,39 @@ describe("touch text size (#362, 16px on coarse pointers)", () => {
 		);
 	});
 });
+
+describe("Input trailing slot (#362 wave 5b)", () => {
+	it("puts a trailing control inside the field and pads for it", () => {
+		render(
+			<Input
+				aria-label="Secret"
+				className="mt-1.5"
+				trailing={<button type="button">Show</button>}
+			/>,
+		);
+		const input = screen.getByRole("textbox", { name: "Secret" });
+		const wrapper = input.parentElement as HTMLElement;
+		expect(tokens(wrapper)).toEqual(
+			expect.arrayContaining(["relative", "block", "mt-1.5"]),
+		);
+		expect(tokens(input)).toEqual(expect.arrayContaining(["w-full", "pr-11"]));
+		expect(tokens(input)).not.toContain("mt-1.5");
+		expect(tokens(input)).not.toContain("pl-9");
+		expect(wrapper.contains(screen.getByRole("button", { name: "Show" }))).toBe(
+			true,
+		);
+		expect(input.hasAttribute("trailing")).toBe(false);
+	});
+
+	it("pads both sides with a leading icon and a trailing control", () => {
+		render(
+			<Input
+				aria-label="Both"
+				leadingIcon={<svg />}
+				trailing={<button type="button">Go</button>}
+			/>,
+		);
+		const input = screen.getByRole("textbox", { name: "Both" });
+		expect(tokens(input)).toEqual(expect.arrayContaining(["pl-9", "pr-11"]));
+	});
+});

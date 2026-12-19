@@ -56,34 +56,47 @@ export type InputProps = Omit<ComponentPropsWithRef<"input">, "size"> & {
 	variant?: FieldVariant;
 	/** Decorative icon shown inside the field's start edge. */
 	leadingIcon?: ReactNode;
+	/** A control inside the field's end edge, e.g. a show-password button. */
+	trailing?: ReactNode;
 };
 
 export function Input({
 	variant = "default",
 	leadingIcon,
+	trailing,
 	className,
 	...props
 }: InputProps) {
+	const wrapped = Boolean(leadingIcon || trailing);
 	const input = (
 		<input
 			{...props}
 			className={join(
 				fieldClass(variant),
-				leadingIcon ? "w-full pl-9" : undefined,
-				leadingIcon ? undefined : className,
+				wrapped && "w-full",
+				leadingIcon ? "pl-9" : undefined,
+				trailing ? "pr-11" : undefined,
+				wrapped ? undefined : className,
 			)}
 		/>
 	);
-	if (!leadingIcon) return input;
+	if (!wrapped) return input;
 	return (
 		<span className={join("relative block", className)}>
-			<span
-				aria-hidden="true"
-				className="pointer-events-none absolute top-1/2 left-3 flex -translate-y-1/2 text-muted"
-			>
-				{leadingIcon}
-			</span>
+			{leadingIcon ? (
+				<span
+					aria-hidden="true"
+					className="pointer-events-none absolute top-1/2 left-3 flex -translate-y-1/2 text-muted"
+				>
+					{leadingIcon}
+				</span>
+			) : null}
 			{input}
+			{trailing ? (
+				<span className="absolute inset-y-0 right-0 flex items-center">
+					{trailing}
+				</span>
+			) : null}
 		</span>
 	);
 }
