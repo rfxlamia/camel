@@ -32,7 +32,7 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 | C3 | Settings UI: create/copy/revoke/regenerate; header Invite creates+copies | AC1, AC6 | — | DONE | 85336a2a |
 | C4 | Join page /invite/:token (states: valid, invalid, member, join) | AC4, AC9, AC7 | — | DONE | 3c5278da |
 | C5 | Preserve invite across login/register/email verify/username | AC2, AC3 | — | DONE | 86d9cbc6 |
-| C6 | Regression check username invites + e2e | AC8 | — | TODO | — |
+| C6 | Regression check username invites + e2e | AC8 | — | DONE | 93550e1b |
 
 ## Log
 
@@ -52,5 +52,8 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 
 - 2026-12-18 C5 plan reviewed, round 1 CHANGES REQUIRED, no CRITICAL (6 warnings). Applied: TTL 2h not 24h, pending token cleared on sign-out, redirect only from /, /login, /signup (no hijack of mistyped URLs), peek-only in render, clear in effect on InviteJoinPage, storage-throwing test, token shape check on save and read.
 - 2026-12-18 C5 DONE 86d9cbc6. Verify: pendingInvite 5, PostAuthRedirect 5, InviteJoinPage 9 tests; client App/workspaces/layout/settings suites 400 passed; typecheck, lint, make check clean. Real browser flow is covered in C6.
+
+- 2026-12-18 C6 (test-only chunk; plan = add scripts/e2e/invite-link.e2e.mjs covering register-from-link, sign-in-from-link, revoked-after-open, and run username invite suites; no production code, reviewed as part of the final audit). Found while writing it: password accounts can only verify email through OAuth, so the e2e marks the user verified in the stack's own DB and reloads "/" like the OAuth return does; usernames may not contain hyphens; repeated local runs hit the shared-Redis auth IP limiter (100 per 15 min), waited it out instead of resetting shared Redis.
+- 2026-12-18 C6 DONE 93550e1b. Verify: `node --test scripts/e2e/invite-link.e2e.mjs` against the own-DB stack: 3 pass, 0 fail. `RUN_INTEGRATION=1 vitest run src/modules/workspaces src/modules/auth/router.integration.test.ts`: 20 files, 80 tests pass (username invite suites included).
 
 ## Amendments
