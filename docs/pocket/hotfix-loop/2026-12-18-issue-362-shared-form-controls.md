@@ -1,7 +1,7 @@
 # Hotfix Loop — #362: [UI Refactor] Standardize theme-aware form controls and selection primitives
 
 - Issue: https://github.com/rfxlamia/camel/issues/362
-- Branch: refactor/362-shared-form-controls (wave 1, PR #382 merged); refactor/362-forms-wave-2 (wave 2, PR #384 merged); refactor/362-forms-wave-3 (wave 3, PR #385 merged); refactor/362-forms-wave-4 (wave 4, PR #387 merged); refactor/362-forms-wave-5 (wave 5a, from e00de3d)
+- Branch: refactor/362-shared-form-controls (wave 1, PR #382 merged); refactor/362-forms-wave-2 (wave 2, PR #384 merged); refactor/362-forms-wave-3 (wave 3, PR #385 merged); refactor/362-forms-wave-4 (wave 4, PR #387 merged); refactor/362-forms-wave-5 (wave 5a, PR #389 merged); refactor/362-forms-wave-5b (wave 5b, from d088c42)
 - Baseline SHA: f30ad5a
 - Education: implement-by-agent
 - Sync: off (AGENTS.md loop default)
@@ -29,6 +29,8 @@
 - D18 (W5) Ticket intake preview and chat fields, and Pick username, used 16px text: they take the shared 14px (16px on touch).
 - D19 (W5) Checklist "Add an item" (about 32px, light border) takes the compact 36px field.
 - D20 (W5) Global search (Cmd K) field takes the default field: border-field + focus halo instead of its separator border + selected ring.
+- D21 (W5b) Sign-in fields were about 44px with 16px text on every pointer and neutral-400 icons: they take the default field with a leading icon (40px, 14px with a pointer, 16px on touch, `text-muted` icon). The show password toggle becomes 44x40 (was a 44px square) to fit inside the field.
+- D22 (W5b) A rejected sign-in (400/401/409/422) sets aria-invalid on Username and Password and links them to the error message; a network failure only shows the message (the old code drew a red border for any error).
 - D4 Neutral chip tone maps to semantic tokens (bg-subtle / text-content / hover:bg-contrast), selected ring `ring-content`, focus outline `outline-focus`; identical in Pastel, correct in Apple Dark.
 
 ## Acceptance Criteria (frozen 2026-12-18; numbering follows the issue's AC order)
@@ -77,7 +79,10 @@
 | W5 | Rest + duplicate constants (audit doc wave 5) | AC5, AC7 | AC9 | SPLIT → C21, C22 (5a) and 5b | — |
 | C21 | Last field consumers outside sign-in (agent chat, checklist add, Focus search, global search, workspace name, pick username, ticket intake preview + message) on `Input`/`Textarea`; `shared/inputClass.ts` and the sidebar `inputClass` removed | — | AC5, AC7, AC9 | DONE | 395ffc6 |
 | C22 | e2e (global search default field, Focus search toolbar per theme) + screenshot global-search-apple-dark + audit + brief | — | AC1, AC8, AC12 | DONE | 3c3c792 |
-| W5b | Input trailing slot, AuthPage, chat composer off the atoms, remove `inputBaseClass`/`inputOkClass`/`inputErrClass`, closing gate | AC5, AC7, AC9 | — | TODO (next PR) | — |
+| W5b | Input trailing slot, AuthPage, chat composer off the atoms, remove `inputBaseClass`/`inputOkClass`/`inputErrClass`, closing gate | AC5, AC7, AC9 | — | SPLIT → C23–C25 | — |
+| C23 | `Input` trailing slot; AuthPage username, display name, password on `Input` (leading icon, trailing show/hide); aria-invalid + aria-describedby on rejected sign-in | — | AC5, AC7, AC9 | DONE | 599f9ae |
+| C24 | `textareaClass` for library textareas; chat composer on it; `inputBaseClass`/`inputOkClass`/`inputErrClass` removed | AC5, AC7 | AC9 | DONE | a2904d6 |
+| C25 | e2e (sign-in fields read in `before`, no extra login) + sign-in screenshot + audit (wave 5b, no candidates, DoneColumnFilter, card chips appendix, inventory grep) + brief | AC1, AC12 | AC8 | DONE | 341192c |
 
 AC6 and AC11 complete at the closing gate (diff review / gate commands). AC7 and AC9 complete in the last migration wave; AC8 and AC10 are re-checked at the final gate. Wave 1's PR ships `Refs #362`; AC5 stays FAILING (not DEFERRED); the loop's closing gate runs at the final wave.
 
@@ -125,3 +130,7 @@ AC6 and AC11 complete at the closing gate (diff review / gate commands). AC7 and
 - 2026-12-19 C22 DONE 3c3c792: e2e case "Global search and Focus task search share shapes in every theme (#362)" (combobox field radius + 40px, Escape detaches; Focus searchbox toolbar radius + 36px, back via history), screenshot global-search-apple-dark after the Tracker picker detaches, audit "Migrated (wave 5a)" + "Wave 5b" candidates, brief wave 5a changes (D17-D20). node --check ok. E2e proves in CI.
 - 2026-12-19 C21 test placement: `make check` (feature import wall FM-RULE-4) refused the shared test's deep imports of the agent and checklist components, so those two cases moved to new feature-local tests AgentChatInput.test.tsx and ChecklistAddForm.test.tsx (both fail against the old source, pass now), folded into the C21 commit before push. Wave 5a is 19 files; with the guard fix below, 20.
 - 2026-12-19 make test-gate: guard scripts/feature-modules/git-diff.test.mjs "Chrome extract retargets every importer" listed shared/inputClass.ts as a kernel home that must exist; the entry is removed with a note that #362 deleted the file (folded into C21). Guard file then 20 pass.
+- 2026-12-19 Wave 5b start (V: "Mulai 5b", relayed by the coordinator with V's own message). Branch refactor/362-forms-wave-5b from d088c42. Plan /tmp/w5/plan5b.md. Review round 1 RETURNED: CRITICAL ChatRuntimeProvider.test.tsx asserts rounded-md on the composer (fixed: that test is retargeted, no new chat test); CRITICAL size-11 toggle in a 40px field breaks the e2e containment check (fixed: h-full w-11). Warnings applied: DoneColumnFilter.tsx (#381) added to the audit, composer status Migrated not Exception, e2e waits for finite animations and reads rects in one evaluate, sign-in shot in its own try/catch, no repo-wide grep guard. Round 2 APPROVED; warnings applied: before() waits for the Username field and returns null instead of throwing; CardPriorityChip/CardAssigneeChip go to the appendix (tag/avatar faces); inventory grep `<Chip[[:space:]>/]`.
+- 2026-12-19 C23 DONE 599f9ae. Red first: formControls.test.tsx 2 trailing-slot cases and AuthPage.test.tsx 4 cases failed (no rounded-field/pl-9, toggle outside a shared wrapper, no aria-invalid, atoms in source). Green: pages + shared/ui 342 passed; tsc -b 0.
+- 2026-12-19 C24 DONE a2904d6. Red first: 4 failed (composer rounded-md, no textareaClass export x2, atoms still exported). Green: full client vitest 293 files / 2879 passed; tsc -b 0; no file in client/src, scripts or docs guards imports the atoms.
+- 2026-12-19 C25 DONE 341192c: e2e "sign-in fields use the default shared field (#362)" (Pastel 12px, 40px, toggle inside the field; values read in before() on the existing /login load), screenshot "sign-in" in its own try/catch, audit wave 5b + inventory check (every file found by both greps is in the audit), brief D21/D22. node --check ok.
