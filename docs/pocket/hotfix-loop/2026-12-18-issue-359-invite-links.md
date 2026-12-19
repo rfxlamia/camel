@@ -31,7 +31,7 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 | C2 | Public preview + auth'd join endpoints (revalidate, member role, already-member) | AC5 | AC4, AC7, AC9 | DONE | 935e6183 |
 | C3 | Settings UI: create/copy/revoke/regenerate; header Invite creates+copies | AC1, AC6 | — | DONE | 85336a2a |
 | C4 | Join page /invite/:token (states: valid, invalid, member, join) | AC4, AC9, AC7 | — | DONE | 3c5278da |
-| C5 | Preserve invite across login/register/email verify/username | AC2, AC3 | — | TODO | — |
+| C5 | Preserve invite across login/register/email verify/username | AC2, AC3 | — | DONE | 86d9cbc6 |
 | C6 | Regression check username invites + e2e | AC8 | — | TODO | — |
 
 ## Log
@@ -49,5 +49,8 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 
 - 2026-12-18 C4 plan reviewed, round 1 CHANGES REQUIRED (switch logic placement/focus guard, route placement, AC7 tests, preview network error state, ADR location). Applied: page and hook in features/workspaces, switch via reloadWorkspaces then attemptSwitchWorkspace (focus guard included) then navigate; top-level /invite/:token outside AppLayout; separate error/retry state; stale-response guard; lock against double submit; preview/join transport in workspacesApi. Signed-out page is generic copy (no workspace name) and links to /login and /signup; token persistence is C5 (known gap in C4).
 - 2026-12-18 C4 DONE 3c5278da. Verify: InviteJoinPage.test.tsx 8 passed, App.test.tsx 2 passed, typecheck, lint, make check clean.
+
+- 2026-12-18 C5 plan reviewed, round 1 CHANGES REQUIRED, no CRITICAL (6 warnings). Applied: TTL 2h not 24h, pending token cleared on sign-out, redirect only from /, /login, /signup (no hijack of mistyped URLs), peek-only in render, clear in effect on InviteJoinPage, storage-throwing test, token shape check on save and read.
+- 2026-12-18 C5 DONE 86d9cbc6. Verify: pendingInvite 5, PostAuthRedirect 5, InviteJoinPage 9 tests; client App/workspaces/layout/settings suites 400 passed; typecheck, lint, make check clean. Real browser flow is covered in C6.
 
 ## Amendments
