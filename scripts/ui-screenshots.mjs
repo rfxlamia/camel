@@ -256,6 +256,16 @@ async function main() {
 		await capture(page, "landing", "Landing page");
 
 		await page.goto(`${BASE_URL}/login`);
+		// #362 wave 5b: the sign-in fields on the shared controls.
+		try {
+			await page.getByPlaceholder("Username").waitFor();
+			await capture(page, "sign-in", "Sign in");
+		} catch (error) {
+			errors.push({
+				name: "sign-in-page",
+				error: String(error?.message ?? error),
+			});
+		}
 		await page.getByPlaceholder("Username").fill(USERNAME);
 		await page.getByPlaceholder("Password").fill(PASSWORD);
 		await page.getByRole("button", { name: "Sign in", exact: true }).click();

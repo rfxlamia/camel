@@ -7,16 +7,17 @@ This audit lists the client's form and selection controls and says, for each, wh
 **Status** is one of three values:
 
 - **Migrated:** the control renders a shared `Input`, `Select`, `Textarea`, `FormField` or `Chip`.
-- **Candidate:** the control still uses `inputBaseClass` or local classes. The wave column gives the planned PR. Waves are a planned order; a wave may be split again to keep each PR at 20 files or fewer. Each wave updates this file.
+- **Candidate:** the control still uses local classes (or, before wave 5b, the removed `inputBaseClass` atoms). The wave column gives the planned PR. Waves are a planned order; a wave may be split again to keep each PR at 20 files or fewer. Each wave updates this file.
 - **Exception:** the control stays as it is, for a reason from the issue's list: native browser behaviour, or a specialized editor.
 
-Last updated: wave 4 (2026-12-19).
+Last updated: wave 5b (2026-12-19). No candidates are left.
 
 ## The shared contract
 
 | Primitive | File | Variants |
 |---|---|---|
-| `Input`, `Select`, `Textarea`, `FormField`, `fieldClass` | `shared/ui/formControls.tsx` | default (40px), compact (36px), toolbar (36px, 44px on coarse pointers); Textarea default and compact, no fixed height |
+| `Input`, `Select`, `Textarea`, `FormField`, `fieldClass` | `shared/ui/formControls.tsx` | default (40px), compact (36px), toolbar (36px, 44px on coarse pointers); Textarea default and compact, no fixed height; `Input` takes a `leadingIcon` and a `trailing` control (e.g. show password) inside the field |
+| `textareaClass` | `shared/ui/formControls.tsx` | the Textarea look without its resize rule, for a textarea a library renders (the chat composer) |
 | `fieldShellClass` | `shared/ui/formControls.tsx` | the field look on a wrapper around a borderless token or combobox input (at least 40px, focus shown while anything inside has focus) |
 | `Chip`, `chipClass` | `shared/ui/Chip.tsx` | one size (28px); neutral or caller tone; `leading` slot with avatar inset |
 
@@ -91,15 +92,18 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 | `shared/TicketIntakeChatPanel.tsx` | Message textarea | Migrated: `Textarea` (default) |
 | `shared/inputClass.ts` | Duplicate input class constant (`ticketIntakeInputClass`) | Removed |
 
-## Candidates
-
-### Wave 5b: sign-in fields, then the old atoms
+## Migrated (wave 5b)
 
 | File | Control | Status |
 |---|---|---|
-| `pages/AuthPage.tsx` | Username, display name and password fields (icon at the start, show-password button at the end) | Candidate W5b: needs a trailing slot on `Input` |
-| `features/chat/ui.tsx` | Chat composer (still built on the atoms; see Exceptions) | Candidate W5b: stop using the atoms |
-| `shared/atomClasses.ts` | `inputBaseClass`, `inputOkClass`, `inputErrClass` atoms | Candidate W5b (remove once unused) |
+| `pages/AuthPage.tsx` | Username, display name and password fields | Migrated: `Input` (default, leading icon; password has a `trailing` show/hide button). The sign-in page only renders in Pastel light (it sits outside the theme provider) |
+| `features/chat/ui.tsx` | Chat composer textarea (the chat library's auto-grow input) | Migrated: `textareaClass` (default); `min-h`/`max-h`/`flex-1` are auto-grow and layout bounds, not shape overrides |
+| `features/board/DoneColumnFilter.tsx` | Done column completion date fields and options (added by #381 after wave 4) | Migrated: `Input` and `Chip` |
+| `shared/atomClasses.ts` | `inputBaseClass`, `inputOkClass`, `inputErrClass` atoms | Removed (no users left) |
+
+## Candidates
+
+None. Every control is migrated or an exception below.
 
 ## Exceptions
 
@@ -117,7 +121,6 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 | `features/comments/CommentComposer.tsx` | Comment textarea with mention autocomplete | Exception | Specialized editor |
 | `shared/TaskTitleEditor.tsx` | Inline title editor | Exception | Specialized editor |
 | `features/agent/AgentComposer.tsx` | Borderless auto-grow textarea inside a composer shell, Enter to send | Exception | Specialized editor |
-| `features/chat/ui.tsx` | Chat composer textarea built on the chat library's composer input, auto-grow, Enter to send | Exception | Specialized editor |
 | `features/my-work/MyWorkNewTaskBodyParts.tsx` | Description textarea in the new-task composer | Exception | Specialized editor: borderless body of the new-task composer under the task title editor; a bordered, resizable `Textarea` would break the composer |
 | `features/tracker/TrackerCreateModal.tsx` | Description textarea in the create composer | Exception | Specialized editor: borderless body under the item title in the create composer, like the new-task composer in My Work |
 | `pages/TrackerDetailPage.tsx` | Item title and description textareas | Exception | Specialized editor: borderless page editor with an auto-growing 25px title and body text |
@@ -141,14 +144,18 @@ These files matched the inventory search but hold no text field, select, textare
 | `features/tracker/TrackerCreateModal.tsx` | "Create more" switch (its textarea is an exception) |
 | `features/my-work/MyWorkToolbar.tsx` | Active/All scope segments (`aria-pressed`; its fields are migrated) |
 | `features/my-work/MyWorkNewTaskTargetControls.tsx` | Board/Tracker destination segments (`aria-pressed`; its selects are migrated) |
+| `features/board/CardPriorityChip.tsx`, `features/board/CardAssigneeChip.tsx` | Card priority tag and assignee avatars that open a picker: the face is a tag (Badge spec, pill in every theme) or an avatar stack, and the button only wraps it. Not a field or a selectable chip |
 | `features/board/BoardActiveFilters.tsx` | Removable active-filter badges: buttons that remove one filter, with no selected state; focus moves to the next badge or Clear all (#283, #336). They keep the shared `tagClass` and their own primary colours and focus outline |
 
 ## How this list was made
 
 ```sh
 cd client/src
-grep -rlE '<input|<select|<textarea|inputBaseClass|aria-pressed|aria-checked|role="(checkbox|radio|switch|menuitemradio)"' \
+grep -rlE '<input|<select|<textarea|aria-pressed|aria-checked|role="(checkbox|radio|switch|menuitemradio)"' \
   --include=*.tsx --include=*.ts . | grep -v '\.test\.\|/gantt/'
+# files on the shared controls
+grep -rlE '<Input|<Select|<Textarea|<FormField|<Chip[[:space:]>/]|fieldClass\(|fieldShellClass\(|chipClass\(|textareaClass\(' \
+  --include=*.tsx --include=*.ts . | grep -v '\.test\.\|/gantt/\|^./shared/ui/'
 ```
 
 Plus the files the issue names that the search can't find (`shared/TrackerPropertyPicker.tsx`, `features/board/BoardActiveFilters.tsx`, `features/board/CardOptionList.tsx`) and the migrated files, which no longer match it.

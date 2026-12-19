@@ -316,6 +316,14 @@ Wave 5a (the remaining fields outside sign-in) adds these intentional changes:
 - Pick username and the ticket intake title, description and message used 16px text; they use the shared field text (14px with a pointer, 16px on touch).
 - Agent chat message and the new workspace name field take the default 40px field.
 
+Wave 5b (sign-in page and chat composer) finishes the migration:
+
+- Sign-in fields (username, display name, password) were about 44px tall with 16px text and their own neutral-400 icons; they use the default field with a leading icon (40px, 14px with a pointer, 16px on touch, icon in `text-muted`). The sign-in page only renders in Pastel light.
+- The show/hide password button sits in the field's `trailing` slot: 44px wide and the field's 40px tall (it was a 44px square).
+- A sign-in the server rejects (wrong credentials, taken or invalid username: 400, 401, 409, 422) marks Username and Password `aria-invalid` and links them to the error message. A network failure only shows the message; the fields no longer turn red for it.
+- The chat composer takes `textareaClass` (field radius per theme, focus halo, 16px on touch) and keeps its auto-grow bounds.
+- `inputBaseClass`, `inputOkClass` and `inputErrClass` are removed; fields use the shared controls only.
+
 ### Badge / Tag
 Radius pill. Font 700 12px. Padding 6px 10px; **dense** size 4px 10px for inline/row chips. Variants = 6 category colors (`{cat}-200` bg + `{cat}-700` text) and **status** (semantic `-100` bg + `-900` text; primary uses `-100` + `-800`). Status chips are shape-only: pill + 700 + 12px in the dense size (`tagClass`); colors stay semantic.
 
