@@ -15,7 +15,7 @@ import type {
 export type FieldVariant = "default" | "compact" | "toolbar";
 
 const FIELD_BASE =
-	"border border-field bg-surface text-content placeholder:text-muted transition-[border-color,box-shadow] focus:outline-none enabled:not-aria-invalid:hover:border-field-hover not-aria-invalid:focus:border-focus not-aria-invalid:focus:shadow-focus disabled:cursor-not-allowed disabled:border-line disabled:bg-subtle disabled:text-disabled aria-invalid:border-error-500 aria-invalid:focus:shadow-invalid motion-reduce:transition-none";
+	"border border-field bg-surface text-content placeholder:text-muted transition-[border-color,box-shadow] focus:outline-none enabled:not-aria-invalid:not-aria-disabled:hover:border-field-hover not-aria-invalid:focus:border-focus not-aria-invalid:focus:shadow-focus disabled:cursor-not-allowed disabled:border-line disabled:bg-subtle disabled:text-disabled aria-disabled:cursor-not-allowed aria-disabled:bg-subtle aria-disabled:text-disabled aria-invalid:border-error-500 aria-invalid:focus:shadow-invalid motion-reduce:transition-none";
 
 const FIELD_SIZE: Record<FieldVariant, string> = {
 	default: "rounded-field px-3 py-2 text-sm",
@@ -33,6 +33,15 @@ const FIELD_HEIGHT: Record<FieldVariant, string> = {
 /** Class string for a field of the given size. Prefer the components below. */
 export function fieldClass(variant: FieldVariant = "default"): string {
 	return `${FIELD_BASE} ${FIELD_SIZE[variant]} ${FIELD_HEIGHT[variant]}`;
+}
+
+/**
+ * The field look on a wrapper, for a token or combobox input whose own
+ * <input> stays borderless inside it (e.g. the assignee picker). Focus shows
+ * while anything inside the wrapper has focus.
+ */
+export function fieldShellClass(): string {
+	return "rounded-field border border-field bg-surface text-content min-h-10 px-2 py-1.5 transition-[border-color,box-shadow] hover:border-field-hover focus-within:border-focus focus-within:shadow-focus motion-reduce:transition-none";
 }
 
 function join(...parts: Array<string | false | undefined>): string {

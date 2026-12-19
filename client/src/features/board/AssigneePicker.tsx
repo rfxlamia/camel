@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { fieldShellClass } from "../../shared/ui";
 import type { WorkspaceMember } from "../../types";
 
 interface Props {
@@ -65,11 +66,7 @@ export function AssigneePicker({ members, value, onChange }: Props) {
 	return (
 		<div ref={rootRef} className="relative mt-1">
 			<div
-				className={`flex min-h-10 flex-wrap items-center gap-1 rounded-md border bg-white px-2 py-1.5 transition-[border-color,box-shadow] ${
-					open
-						? "border-primary-600 shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.15)]"
-						: "border-neutral-300 hover:border-neutral-400"
-				}`}
+				className={`${fieldShellClass()} flex cursor-text flex-wrap items-center gap-1`}
 				onClick={() => {
 					setOpen(true);
 					inputRef.current?.focus();
@@ -104,7 +101,7 @@ export function AssigneePicker({ members, value, onChange }: Props) {
 					aria-controls={listboxId}
 					aria-autocomplete="list"
 					placeholder={selected.length === 0 ? "Search members…" : "Add…"}
-					className="min-w-16 flex-1 border-0 bg-transparent py-1 text-sm text-neutral-900 placeholder:text-neutral-500 focus:outline-none"
+					className="min-w-16 flex-1 border-0 bg-transparent py-1 text-sm text-content placeholder:text-muted focus:outline-none"
 					onChange={(e) => {
 						setQuery(e.target.value);
 						setOpen(true);

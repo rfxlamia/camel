@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
+import { Input } from "../../shared/ui";
 
 export function AddColumn({
 	onAddColumn,
@@ -31,7 +31,7 @@ export function AddColumn({
 
 	return (
 		<div className="w-72 shrink-0 self-start space-y-2 rounded-xl border border-neutral-200 bg-neutral-100 p-3 shadow-sm">
-			<input
+			<Input
 				autoFocus
 				value={title}
 				onChange={(e) => setTitle(e.target.value)}
@@ -43,7 +43,7 @@ export function AddColumn({
 					if (e.key === "Escape") setOpen(false);
 				}}
 				placeholder="Column title"
-				className={`w-full px-3 py-2 text-sm ${inputBaseClass} ${inputOkClass}`}
+				className="w-full"
 			/>
 			<div className="flex gap-2">
 				<button

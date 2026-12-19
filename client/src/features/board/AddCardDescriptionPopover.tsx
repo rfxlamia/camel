@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef } from "react";
+import { Textarea } from "../../shared/ui";
 import {
 	type AddCardDetailCloseReason,
 	AddCardDetailPopoverShell,
@@ -41,15 +42,16 @@ export function AddCardDescriptionPopover({
 			fallbackHeight={220}
 			onClose={onClose}
 		>
-			<textarea
+			<Textarea
 				ref={textareaRef}
+				variant="compact"
 				value={value}
 				onChange={(event) => onChange(event.target.value)}
 				maxLength={CARD_DESCRIPTION_MAX_LENGTH}
 				rows={5}
 				aria-label="Card description"
 				placeholder="Add more detail…"
-				className="w-full resize-y rounded-md border border-neutral-300 bg-white px-2.5 py-2 text-neutral-900 text-sm hover:border-neutral-500 focus:border-primary-600 focus:outline-none"
+				className="w-full"
 			/>
 		</AddCardDetailPopoverShell>
 	);

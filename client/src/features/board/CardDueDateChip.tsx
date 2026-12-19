@@ -2,6 +2,7 @@ import { format, isValid, parseISO } from "date-fns";
 import { Calendar } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { formatDueDate } from "../../shared/boardViewUtils";
+import { Input } from "../../shared/ui";
 import {
 	type AddCardDetailCloseReason,
 	AddCardDetailPopoverShell,
@@ -183,8 +184,9 @@ function InteractiveDueDateChip({
 				onClose={handleClose}
 			>
 				<div className="flex items-center gap-2">
-					<input
+					<Input
 						ref={inputRef}
+						variant="compact"
 						type="text"
 						value={draft}
 						placeholder="YYYY-MM-DD"
@@ -202,7 +204,7 @@ function InteractiveDueDateChip({
 							event.preventDefault();
 							handleClose("done");
 						}}
-						className="min-w-0 flex-1 rounded-md border border-neutral-500 bg-white px-2.5 py-1.5 text-neutral-900 text-sm hover:border-neutral-600 focus:border-primary-600 focus:outline-none aria-invalid:border-error-500"
+						className="min-w-0 flex-1"
 					/>
 					{dueDate !== null && (
 						<button

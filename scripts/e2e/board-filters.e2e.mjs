@@ -549,3 +549,78 @@ test("Settings Profile and My Work controls share shapes in every theme (#362)",
 	}
 	await gotoBoard();
 });
+
+// #362 wave 3: Board column settings, the Board New task dialog and the card
+// panel use the shared controls. Client-side only, like the wave 2 test.
+async function openCardPanel(title) {
+	const openDetails = page
+		.getByRole("button", { name: `Open details for ${title}`, exact: true })
+		.first();
+	const card = page
+		.locator('[aria-roledescription="sortable"]', { has: openDetails })
+		.first();
+	await card.waitFor();
+	const revealed = card.locator("[data-card-details-reveal][data-revealed]");
+	// The title click toggles the details row; only click while it is closed.
+	if ((await revealed.count()) === 0)
+		await card.getByText(title, { exact: true }).click();
+	await revealed.waitFor({ state: "attached" });
+	await openDetails.click();
+	const panel = page.getByRole("dialog", { name: `Card details: ${title}` });
+	await panel.waitFor();
+	return panel;
+}
+
+test("Board column settings, New task and card panel controls share shapes in every theme (#362)", async () => {
+	for (const expected of THEMES) {
+		const label = `${expected.theme}/${expected.mode}`;
+		await pickTheme(expected);
+
+		const editColumn = page
+			.getByRole("button", { name: /^Edit .+ column$/ })
+			.first();
+		const column = page.locator("section", { has: editColumn }).first();
+		await editColumn.click();
+		const columnName = column.getByRole("textbox", {
+			name: "Column name",
+			exact: true,
+		});
+		await columnName.waitFor();
+		for (const [what, locator] of [
+			["Column name", columnName],
+			["Status", column.getByRole("combobox", { name: "Status", exact: true })],
+		]) {
+			const s = await shape(locator);
+			assert.equal(s.radius, expected.field, `${label}: column ${what} radius`);
+			assert.equal(s.height, 36, `${label}: column ${what} height`);
+		}
+		await editColumn.click();
+		await columnName.waitFor({ state: "detached" });
+
+		await page.getByRole("button", { name: "New task", exact: true }).click();
+		const newTask = page.getByRole("dialog", { name: "New task" });
+		const select = await shape(
+			newTask.getByRole("combobox", { name: "Column", exact: true }),
+		);
+		assert.equal(
+			select.radius,
+			expected.field,
+			`${label}: New task Column radius`,
+		);
+		assert.equal(select.height, 40, `${label}: New task Column height`);
+		await newTask.getByRole("button", { name: "Cancel", exact: true }).click();
+		await newTask.waitFor({ state: "hidden" });
+
+		const panel = await openCardPanel(LABELED_TITLE);
+		const title = await shape(
+			panel.getByRole("textbox", { name: "Title", exact: true }),
+		);
+		assert.equal(title.radius, expected.field, `${label}: card Title radius`);
+		assert.equal(title.height, 40, `${label}: card Title height`);
+		const date = await shape(panel.locator('input[type="date"]').first());
+		assert.equal(date.radius, expected.field, `${label}: card date radius`);
+		assert.equal(date.height, 36, `${label}: card date height`);
+		await panel.getByRole("button", { name: "Close panel" }).click();
+		await panel.waitFor({ state: "detached" });
+	}
+});

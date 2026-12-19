@@ -1,7 +1,7 @@
 import { Shuffle, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
+import { Input, Select, Textarea } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { Column, WorkspaceMember } from "../../types";
 import type { ColumnPatch } from "./boardTypes";
@@ -111,16 +111,15 @@ export default function ColumnSettings({
 		onClose();
 	};
 
-	const inputClass = `w-full px-2 py-1.5 text-sm ${inputBaseClass} ${inputOkClass}`;
-
 	return (
 		<div className="mt-2 space-y-2 rounded-lg border border-neutral-200 bg-white p-3 shadow-sm">
 			<label className="block">
 				<span className="text-xs font-medium text-neutral-700">
 					Column name
 				</span>
-				<input
-					className={inputClass}
+				<Input
+					variant="compact"
+					className="w-full"
 					value={title}
 					onChange={(e) => setTitle(e.target.value)}
 					placeholder="Column name"
@@ -130,8 +129,9 @@ export default function ColumnSettings({
 				<span className="text-xs font-medium text-neutral-700">
 					WIP limit (leave empty for none)
 				</span>
-				<input
-					className={inputClass}
+				<Input
+					variant="compact"
+					className="w-full"
 					value={wipLimit}
 					onChange={(e) => setWipLimit(e.target.value)}
 					type="number"
@@ -141,8 +141,9 @@ export default function ColumnSettings({
 			</label>
 			<label className="block">
 				<span className="text-xs font-medium text-neutral-700">Policy</span>
-				<textarea
-					className={inputClass}
+				<Textarea
+					variant="compact"
+					className="w-full"
 					value={policy}
 					onChange={(e) => setPolicy(e.target.value)}
 					rows={2}
@@ -195,11 +196,7 @@ export default function ColumnSettings({
 						: "Default neutral"}
 				</p>
 			</div>
-			<ColumnStatusRoleField
-				value={slot}
-				onChange={setSlot}
-				className={inputClass}
-			/>
+			<ColumnStatusRoleField value={slot} onChange={setSlot} />
 			{column.isDone && slot !== "done" && (
 				<p className="-mt-1 text-xs text-neutral-500">
 					Clearing the last Done column is allowed; saving remains available.
@@ -229,8 +226,9 @@ export default function ColumnSettings({
 							Failed to load members. Save and reopen to retry.
 						</p>
 					) : (
-						<select
-							className={inputClass}
+						<Select
+							variant="compact"
+							className="w-full"
 							value={signableAssigneeId ?? ""}
 							onChange={(e) =>
 								setSignableAssigneeId(
@@ -244,7 +242,7 @@ export default function ColumnSettings({
 									{m.displayName}
 								</option>
 							))}
-						</select>
+						</Select>
 					)}
 				</label>
 			)}
