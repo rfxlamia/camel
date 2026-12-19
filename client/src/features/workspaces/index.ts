@@ -1,6 +1,7 @@
 import { createWorkspacesApi } from "./workspacesApi";
 
 export type {
+	InviteLink,
 	SwitchConfirmState,
 	Workspace,
 	WorkspaceCreateState,

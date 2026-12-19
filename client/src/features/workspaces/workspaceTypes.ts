@@ -52,3 +52,9 @@ export interface WorkspacePendingInvite {
 	username: string;
 	role: WorkspaceRole;
 }
+
+/** Shareable join link as exposed to owners/admins (GET /workspaces/:id/invite-link). */
+export interface InviteLink {
+	token: string;
+	expiresAt: string;
+}

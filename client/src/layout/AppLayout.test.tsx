@@ -602,6 +602,48 @@ describe("AppLayout shared page header", () => {
 		expect(screen.queryByRole("button", { name: "Invite" })).toBeNull();
 	});
 
+	it("hides Copy invite link for members", () => {
+		mockUseWorkspace.mockReturnValue({
+			user: null,
+			activeWorkspace: { id: 7, role: "member", name: "Team" },
+			activeWorkspaceId: 7,
+			settings: { boardName: "Camel", logoPath: null },
+		});
+		renderLayout("/my-work");
+		expect(
+			screen.queryByRole("button", { name: "Copy invite link" }),
+		).toBeNull();
+	});
+
+	it("Copy invite link creates a link once, even on a double click, and copies it", async () => {
+		mockUseWorkspace.mockReturnValue({
+			user: null,
+			activeWorkspace: { id: 7, role: "admin", name: "Team" },
+			activeWorkspaceId: 7,
+			settings: { boardName: "Camel", logoPath: null },
+		});
+		const writeText = vi.fn().mockResolvedValue(undefined);
+		Object.defineProperty(navigator, "clipboard", {
+			value: { writeText },
+			configurable: true,
+		});
+		const token = "Z".repeat(43);
+		vi.spyOn(api, "getInviteLink").mockResolvedValue({ link: null });
+		const create = vi.spyOn(api, "createInviteLink").mockResolvedValue({
+			link: { token, expiresAt: "2030-01-01T00:00:00.000Z" },
+		});
+		renderLayout("/my-work");
+		const button = screen.getByRole("button", { name: "Copy invite link" });
+		fireEvent.click(button);
+		fireEvent.click(button);
+		await waitFor(() =>
+			expect(writeText).toHaveBeenCalledWith(
+				`${window.location.origin}/invite/${token}`,
+			),
+		);
+		expect(create).toHaveBeenCalledTimes(1);
+	});
+
 	it("puts the board star with the header actions for the active workspace", () => {
 		renderLayout("/board");
 		const banner = within(screen.getByRole("banner"));

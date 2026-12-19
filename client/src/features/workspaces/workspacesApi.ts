@@ -4,7 +4,7 @@ import type {
 	WorkspaceListResponse,
 	WorkspaceMember,
 } from "../../types";
-import type { WorkspacePendingInvite } from "./workspaceTypes";
+import type { InviteLink, WorkspacePendingInvite } from "./workspaceTypes";
 
 export function createWorkspacesApi(request: ApiRequest) {
 	return {
@@ -27,6 +27,22 @@ export function createWorkspacesApi(request: ApiRequest) {
 				members: WorkspaceMember[];
 				invites?: WorkspacePendingInvite[];
 			}>(`/workspaces/${workspaceId}/members`),
+
+		getInviteLink: (workspaceId: number) =>
+			request<{ link: InviteLink | null }>(
+				`/workspaces/${workspaceId}/invite-link`,
+			),
+
+		/** Creates the link, or replaces (and so invalidates) the current one. */
+		createInviteLink: (workspaceId: number) =>
+			request<{ link: InviteLink }>(`/workspaces/${workspaceId}/invite-link`, {
+				method: "POST",
+			}),
+
+		revokeInviteLink: (workspaceId: number) =>
+			request<void>(`/workspaces/${workspaceId}/invite-link`, {
+				method: "DELETE",
+			}),
 
 		cancelWorkspaceInvite: (workspaceId: number, inviteId: number) =>
 			request<void>(`/workspaces/${workspaceId}/invites/${inviteId}`, {
