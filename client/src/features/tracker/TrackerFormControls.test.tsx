@@ -14,6 +14,8 @@ vi.mock("../../shared/WorkspaceContext", () => ({
 
 import ProjectIconField from "./ProjectIconField";
 import ProjectIconPicker from "./ProjectIconPicker";
+import TrackerDateFields from "./TrackerDateFields";
+import TrackerListToolbar from "./TrackerListToolbar";
 import { TrackerMilestoneForm } from "./TrackerMilestoneForm";
 import TrackerPhaseEditor from "./TrackerPhaseEditor";
 import TrackerProjectCreateModal from "./TrackerProjectCreateModal";
@@ -136,5 +138,63 @@ describe("Tracker form fields (C17)", () => {
 			expect(text, file).not.toMatch(/input(Base|Ok|Err)Class/);
 			expect(text, file).not.toMatch(/const fieldClass\b/);
 		}
+	});
+});
+
+describe("Tracker dates and list search (C18)", () => {
+	it("uses compact shared date fields in the rail layout", () => {
+		render(
+			<TrackerDateFields
+				layout="rail"
+				startDate="2026-12-01"
+				endDate="2026-12-19"
+				onStartDateChange={vi.fn()}
+				onEndDateChange={vi.fn()}
+			/>,
+		);
+		for (const name of ["Start date", "End date"]) {
+			const field = screen.getByLabelText(name);
+			expect(field.getAttribute("type")).toBe("date");
+			expectClasses(field, "rounded-field", "h-9");
+		}
+	});
+
+	it("gives the chip-layout date chips the theme chip radius", () => {
+		render(
+			<TrackerDateFields
+				startDate="2026-12-01"
+				endDate="2026-12-19"
+				onStartDateChange={vi.fn()}
+				onEndDateChange={vi.fn()}
+			/>,
+		);
+		for (const name of ["Start date", "End date"]) {
+			const chip = screen.getByLabelText(name).closest("label") as Element;
+			expectClasses(chip, "rounded-chip");
+			expect(chip.classList.contains("rounded-full")).toBe(false);
+		}
+	});
+
+	it("uses the shared toolbar field for the list search", () => {
+		render(
+			<TrackerListToolbar
+				searchLabel="Search items"
+				noun="item"
+				visibleCount={0}
+				search=""
+				onSearchChange={vi.fn()}
+				createLabel="New item"
+				onCreate={vi.fn()}
+			/>,
+		);
+		const search = screen.getByRole("searchbox", { name: "Search items" });
+		expectClasses(search, "rounded-toolbar", "h-9", "pl-9");
+		expect(search.parentElement?.querySelector("svg")).not.toBeNull();
+	});
+
+	it("keeps no local field recipe in the date fields", () => {
+		expect(source("TrackerDateFields.tsx")).not.toMatch(
+			/input(Base|Ok|Err)Class/,
+		);
 	});
 });

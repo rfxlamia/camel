@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
 import type { PickerOption } from "./TrackerPropertyPicker";
+import { Input } from "./ui";
 
 interface Props {
 	query: string;
@@ -35,12 +36,13 @@ export function TrackerPropertyPickerPanel({
 	const activeOption = options[active];
 	return (
 		<>
-			<label className="block shrink-0">
-				<span className="block px-3 pt-2 font-medium text-label text-xs">
+			<label className="block shrink-0 px-3 pt-2 pb-1">
+				<span className="mb-1 block font-medium text-label text-xs">
 					{searchLabel.replace(/…$/, "")}
 				</span>
-				<input
+				<Input
 					ref={inputRef}
+					variant="compact"
 					autoFocus
 					type="text"
 					value={query}
@@ -55,7 +57,7 @@ export function TrackerPropertyPickerPanel({
 					placeholder={searchLabel}
 					onChange={(event) => onQueryChange(event.target.value)}
 					onKeyDown={onKeyDown}
-					className="w-full shrink-0 border-neutral-200 border-b px-3 py-2.5 text-neutral-900 text-sm placeholder:text-neutral-600 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600"
+					className="w-full"
 				/>
 			</label>
 			<ul
