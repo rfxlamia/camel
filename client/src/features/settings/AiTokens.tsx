@@ -3,9 +3,8 @@ import { createApiRequest } from "../../shared/apiRequest";
 import {
 	buttonPrimaryClass,
 	buttonSecondaryClass,
-	inputBaseClass,
-	inputOkClass,
 } from "../../shared/atomClasses";
+import { Input, Select } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 
 const permissions = {
@@ -118,27 +117,22 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 				>
 					<label className="flex flex-col gap-2">
 						Token name
-						<input
+						<Input
 							name="name"
 							required
 							maxLength={60}
 							placeholder="Codex on my laptop"
-							className={inputBaseClass + " " + inputOkClass}
 						/>
 					</label>
 					<label className="flex flex-col gap-2">
 						Expires in
-						<select
-							className={inputBaseClass + " " + inputOkClass}
-							name="days"
-							defaultValue="30"
-						>
+						<Select name="days" defaultValue="30">
 							{[7, 30, 90].map((n) => (
 								<option key={n} value={n}>
 									{n} days
 								</option>
 							))}
-						</select>
+						</Select>
 					</label>
 					<fieldset className="grid gap-2 sm:grid-cols-2">
 						<legend className="mb-2 font-semibold">Permissions</legend>
@@ -209,9 +203,8 @@ function NewToken({ secret, onDone }: { secret: string; onDone: () => void }) {
 	return (
 		<div className="space-y-3">
 			<p>Save this token now. You won’t see it again.</p>
-			<input
+			<Input
 				ref={field}
-				className={inputBaseClass + " " + inputOkClass}
 				aria-label="New token"
 				readOnly
 				value={secret}
