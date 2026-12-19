@@ -1,10 +1,7 @@
 import { useState } from "react";
 import { api } from "../../api";
-import {
-	buttonPrimaryClass,
-	inputBaseClass,
-	inputOkClass,
-} from "../../shared/atomClasses";
+import { buttonPrimaryClass } from "../../shared/atomClasses";
+import { FormField, Input } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 export function ProfileDetails() {
 	const { user, onDisplayNameChange } = useWorkspace();
@@ -44,20 +41,26 @@ export function ProfileDetails() {
 				</div>
 			</div>
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-				<label className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm font-semibold text-content">
-					Display name
-					<input
-						className={`${inputBaseClass} ${inputOkClass} w-full px-3 py-2 text-sm font-normal`}
-						required
-						maxLength={50}
-						value={name}
-						disabled={status === "saving"}
-						onChange={(event) => {
-							setName(event.target.value);
-							setStatus("idle");
-						}}
-					/>
-				</label>
+				<FormField
+					id="profile-display-name"
+					label="Display name"
+					className="min-w-0 flex-1"
+				>
+					{(field) => (
+						<Input
+							{...field}
+							className="w-full"
+							required
+							maxLength={50}
+							value={name}
+							disabled={status === "saving"}
+							onChange={(event) => {
+								setName(event.target.value);
+								setStatus("idle");
+							}}
+						/>
+					)}
+				</FormField>
 				<button
 					type="submit"
 					className={buttonPrimaryClass}

@@ -66,7 +66,9 @@ async function settle(page) {
 
 /**
  * Shared form controls (#362): Members in Apple dark, then Members and the
- * Board filters on a 375px phone. Restores the viewport and Pastel after.
+ * Board filters on a 375px phone, then the My Work toolbar in Apple dark
+ * (reached through the sidebar, so no extra page load). Restores the
+ * viewport and Pastel after.
  */
 async function shootFormControls(page, errors) {
 	const dialog = page.getByRole("dialog", { name: "Settings" });
@@ -97,6 +99,24 @@ async function shootFormControls(page, errors) {
 		await page.getByRole("group", { name: "Filter cards" }).waitFor();
 		await page.waitForTimeout(500);
 		await capture(page, "board-filters-375", "Board filters: 375px");
+
+		await page.keyboard.press("Escape");
+		await page
+			.getByRole("group", { name: "Filter cards" })
+			.waitFor({ state: "detached" });
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page
+			.getByRole("navigation", { name: "Main" })
+			.first()
+			.getByRole("link", { name: /^My Work\b/ })
+			.click();
+		await page.getByRole("searchbox", { name: "Search My Work" }).waitFor();
+		await page.waitForTimeout(500);
+		await capture(
+			page,
+			"my-work-toolbar-apple-dark",
+			"My Work toolbar: Apple dark",
+		);
 	} catch (error) {
 		errors.push({
 			name: "form-controls",

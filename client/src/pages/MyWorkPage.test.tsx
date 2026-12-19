@@ -206,7 +206,8 @@ describe("MyWorkPage", () => {
 			).toContain("rounded-full");
 		}
 		const searchInput = screen.getByLabelText("Search My Work");
-		expect(searchInput.className).toContain("rounded-full");
+		expect(searchInput.className).toContain("rounded-toolbar");
+		expect(searchInput.className).not.toContain("rounded-full");
 		expect(searchInput.className).not.toContain("rounded-md");
 		expect(
 			within(screen.getByTestId("my-work-group-started")).getByRole("heading", {
