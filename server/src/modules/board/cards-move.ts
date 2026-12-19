@@ -6,6 +6,10 @@ import {
 	statusIdForSlot,
 } from "../../core/column-status-map.js";
 import {
+	doneAtOnMove,
+	sourceIsDoneForMove,
+} from "../../core/done-at-on-move.js";
+import {
 	neighborsAt,
 	positionBetween,
 	rebalance,
@@ -99,16 +103,39 @@ cardsMoveRouter.post(
 			const isSameColumn = card.column_id === toColumnId;
 
 			let destinationStatusId: number | undefined;
-			if (!isSameColumn) {
-				const siblingColumns = await trx
+			const siblingColumns = isSameColumn
+				? []
+				: await trx
+						.selectFrom("columns")
+						.select(["id", "position", "is_done", "status_role"])
+						.where("workspace_id", "=", workspaceId)
+						.where(
+							sql<boolean>`board_id IS NOT DISTINCT FROM ${target.board_id}`,
+						)
+						.orderBy("position")
+						.orderBy("id")
+						.execute();
+			let sourceIsDone = sourceIsDoneForMove({
+				isSameColumn,
+				targetIsDone: target.is_done,
+				sourceColumnId: card.column_id,
+				siblingColumns,
+			});
+			if (sourceIsDone === "missing") {
+				const sourceColumn = await trx
 					.selectFrom("columns")
-					.select(["id", "position", "is_done", "status_role"])
+					.select("is_done")
+					.where("id", "=", card.column_id)
 					.where("workspace_id", "=", workspaceId)
-					.where(sql<boolean>`board_id IS NOT DISTINCT FROM ${target.board_id}`)
-					.orderBy("position")
-					.orderBy("id")
-					.execute();
-
+					.executeTakeFirst();
+				if (!sourceColumn) {
+					throw new Error(
+						"Source column is not in the workspace board geometry",
+					);
+				}
+				sourceIsDone = sourceColumn.is_done;
+			}
+			if (!isSameColumn) {
 				const slot = mapColumnSlots(siblingColumns).get(toColumnId);
 				if (!slot) {
 					throw new Error(
@@ -182,7 +209,7 @@ cardsMoveRouter.post(
 						? { status_id: destinationStatusId }
 						: {}),
 					started_at: sql`CASE WHEN started_at IS NULL AND ${columnStartsWork(target)} THEN now() ELSE started_at END`,
-					done_at: sql`CASE WHEN ${target.is_done} THEN COALESCE(done_at, now()) ELSE NULL END`,
+					done_at: doneAtOnMove(target.is_done, sourceIsDone),
 				})
 				.where("id", "=", cardId)
 				.execute();

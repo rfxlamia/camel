@@ -1,5 +1,6 @@
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import type { CardAttachmentUploadResponse } from "../../api";
+import { formatCompletionInstant } from "../../shared/formatting";
 import type { PreparedImagePair } from "../../shared/imageAttachments";
 import { TicketIntakeChatOverlay } from "../../shared/TicketIntakeChatOverlay";
 import { Input, Textarea } from "../../shared/ui";
@@ -190,7 +191,11 @@ export function ContextPanelEditorView({
 					<dl className="space-y-1 border-t border-neutral-200 pt-3">
 						<MetaRow label="Created" value={card.createdAt} />
 						<MetaRow label="Started" value={card.startedAt} />
-						<MetaRow label="Done" value={card.doneAt} />
+						<MetaRow
+							label="Done"
+							value={card.doneAt}
+							display={formatCompletionInstant(card.doneAt)}
+						/>
 					</dl>
 				</section>
 				{activeWorkspaceId !== null && (

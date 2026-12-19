@@ -13,7 +13,13 @@ import type { ColumnPatch } from "./boardTypes";
 import CardView, { type CardSaveHandler } from "./CardView";
 import ColumnSettings from "./ColumnSettings";
 import { resolveColumnAppearance } from "./columnStyleResolver";
+import DoneColumnFilter from "./DoneColumnFilter";
 import DoneColumnStack from "./DoneColumnStack";
+import {
+	type CompletionSelection,
+	completionWindow,
+	doneAtInWindow,
+} from "./doneCompletionFilter";
 
 interface Props {
 	column: Column;
@@ -21,7 +27,7 @@ interface Props {
 	onSaveCard?: CardSaveHandler;
 	onAddCard: (payload: BoardCreatePayload) => Promise<void>;
 	onOpenRequested?: () => void;
-	/** Shows only matching cards; WIP and the Done stack count stay honest (#283). */
+	/** Board filter (#283) hides cards but leaves the badge and WIP color on the full column. A Done completion filter (#381) also changes the badge. */
 	cardFilter?: (card: Card) => boolean;
 	onUpdateColumn: (id: number, patch: ColumnPatch) => Promise<void>;
 	onDeleteColumn: (id: number) => Promise<void>;
@@ -42,14 +48,16 @@ const WIP_BADGE = {
 function WipBadge({
 	column,
 	status,
+	count,
 }: {
 	column: Column;
 	status: ReturnType<typeof wipStatus>;
+	count: number;
 }) {
 	if (status === "unlimited") {
 		return (
 			<span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-semibold tabular-nums text-neutral-700">
-				{column.cards.length}
+				{count}
 			</span>
 		);
 	}
@@ -60,7 +68,7 @@ function WipBadge({
 			className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${className}`}
 		>
 			<span className="sr-only">{label}: </span>
-			{column.cards.length} / {column.wipLimit}
+			{count} / {column.wipLimit}
 		</span>
 	);
 }
@@ -81,10 +89,29 @@ function ColumnView({
 	const headingId = useId();
 	const [editing, setEditing] = useState(false);
 	const [doneExpanded, setDoneExpanded] = useState(false);
-	const shownCards = useMemo(
-		() => (cardFilter ? column.cards.filter(cardFilter) : column.cards),
-		[column.cards, cardFilter],
-	);
+	const [completion, setCompletion] = useState<CompletionSelection>({
+		preset: "semua",
+	});
+	const completionWindowNow = isDone
+		? completionWindow(completion, new Date())
+		: null;
+	const boardCards = cardFilter
+		? column.cards.filter(cardFilter)
+		: column.cards;
+	const shownCards =
+		completionWindowNow && completionWindowNow.kind !== "open"
+			? boardCards.filter((card) =>
+					doneAtInWindow(card.doneAt, completionWindowNow),
+				)
+			: boardCards;
+	const headerCount =
+		!completionWindowNow || completionWindowNow.kind === "open"
+			? column.cards.length
+			: column.cards.filter(
+					(card) =>
+						(!cardFilter || cardFilter(card)) &&
+						doneAtInWindow(card.doneAt, completionWindowNow),
+				).length;
 	const stackable = isDone && shownCards.length >= 2;
 	const visibleCards =
 		stackable && !doneExpanded ? shownCards.slice(0, 1) : shownCards;
@@ -141,10 +168,13 @@ function ColumnView({
 						>
 							{column.title}
 						</h2>
-						<WipBadge column={column} status={status} />
+						<WipBadge column={column} status={status} count={headerCount} />
 					</div>
 					<div className="flex shrink-0 items-center gap-1">
 						<div ref={setAddCardTriggerSlot} className="size-7" />
+						{isDone && (
+							<DoneColumnFilter value={completion} onChange={setCompletion} />
+						)}
 						<button
 							ref={columnMenuRef}
 							type="button"

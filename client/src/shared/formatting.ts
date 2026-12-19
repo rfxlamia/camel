@@ -18,6 +18,31 @@ export function formatDuration(ms: number): string {
 	return `${(ms / day).toFixed(1).replace(/\.0$/, "")}d`;
 }
 
+const COMPLETION_MONTHS = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec",
+];
+
+/** Viewer's local completion time: "19 Dec 2026, 15:00". Null when missing. */
+export function formatCompletionInstant(iso: string | null): string | null {
+	if (iso === null || iso.trim() === "") return null;
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return null;
+	const hours = String(date.getHours()).padStart(2, "0");
+	const minutes = String(date.getMinutes()).padStart(2, "0");
+	return `${date.getDate()} ${COMPLETION_MONTHS[date.getMonth()]} ${date.getFullYear()}, ${hours}:${minutes}`;
+}
+
 export function formatRelativeTime(iso: string): string {
 	const ms = Date.now() - new Date(iso).getTime();
 	const minute = 60 * 1000;

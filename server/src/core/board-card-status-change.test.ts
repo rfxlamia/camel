@@ -135,6 +135,16 @@ function makeTrx(scenario: MockScenario) {
 	};
 }
 
+function rawSql(value: unknown): string {
+	if (typeof value !== "object" || value === null) return "";
+	const operationNode = (
+		value as {
+			toOperationNode?: () => { sqlFragments?: readonly string[] };
+		}
+	).toOperationNode?.();
+	return operationNode?.sqlFragments?.join("") ?? "";
+}
+
 beforeEach(() => {
 	mockRecordActivity.mockReset();
 	mockAddCardAssignee.mockReset();
@@ -271,6 +281,7 @@ describe("applyBoardCardStatusChange", () => {
 			cardTitle: "Test card",
 		});
 		expect(updateCalls).toHaveLength(1);
+		expect(updateCalls[0]).not.toHaveProperty("done_at");
 		expect(mockRecordActivity).toHaveBeenCalledWith(
 			trx,
 			actor,
@@ -366,6 +377,7 @@ describe("applyBoardCardStatusChange", () => {
 			addedSignableAssignee: 42,
 		});
 		expect(updateCalls).toHaveLength(1);
+		expect(rawSql(updateCalls[0]?.done_at)).toBe("now()");
 		expect(mockAddCardAssignee).toHaveBeenCalledWith(trx, 50, 42);
 		expect(mockRecordActivity).toHaveBeenCalledWith(
 			trx,
@@ -378,5 +390,82 @@ describe("applyBoardCardStatusChange", () => {
 				toColumnId: 15,
 			}),
 		);
+	});
+
+	it("clears done_at when a status change leaves a Done column", async () => {
+		const { trx, updateCalls } = makeTrx({
+			card: {
+				id: 50,
+				column_id: 15,
+				title: "Test card",
+				version: 1,
+				started_at: new Date("2026-12-12T09:20:00.000Z"),
+				done_at: new Date("2026-12-12T09:20:00.000Z"),
+			},
+			targetStatusId: 102,
+			targetStatusSlot: "todo",
+			siblingColumns: [
+				{ id: 11, position: 1024, is_done: false, status_role: "backlog" },
+				{ id: 12, position: 2048, is_done: false, status_role: "todo" },
+				{ id: 15, position: 5120, is_done: true, status_role: "in_progress" },
+			],
+			targetColumn: {
+				id: 12,
+				wip_limit: null,
+				is_done: false,
+				is_signable: false,
+				signable_assignee_id: null,
+				status_role: "todo",
+			},
+		});
+
+		const result = await applyBoardCardStatusChange(trx, {
+			workspaceId: 7,
+			actor,
+			cardId: 50,
+			targetStatusId: 102,
+		});
+
+		expect(result).toEqual({
+			kind: "ok",
+			moved: true,
+			cardTitle: "Test card",
+		});
+		expect(updateCalls).toHaveLength(1);
+		expect(updateCalls[0]?.done_at).toBeNull();
+	});
+
+	it("does not rewrite done_at when the status stays in the Done column", async () => {
+		const { trx, updateCalls } = makeTrx({
+			card: {
+				id: 50,
+				column_id: 15,
+				title: "Test card",
+				version: 1,
+				started_at: new Date("2026-12-12T09:20:00.000Z"),
+				done_at: null,
+			},
+			targetStatusId: 104,
+			targetStatusSlot: "done",
+			siblingColumns: [
+				{ id: 11, position: 1024, is_done: false, status_role: "backlog" },
+				{ id: 15, position: 5120, is_done: true, status_role: "in_progress" },
+			],
+		});
+
+		const result = await applyBoardCardStatusChange(trx, {
+			workspaceId: 7,
+			actor,
+			cardId: 50,
+			targetStatusId: 104,
+		});
+
+		expect(result).toEqual({
+			kind: "ok",
+			moved: false,
+			cardTitle: "Test card",
+		});
+		expect(updateCalls).toHaveLength(1);
+		expect(updateCalls[0]).not.toHaveProperty("done_at");
 	});
 });

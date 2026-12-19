@@ -16,6 +16,10 @@ import {
 	within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	formatCompletionInstant,
+	formatRelativeTime,
+} from "../../shared/formatting";
 import type {
 	Card,
 	Column,
@@ -299,6 +303,31 @@ describe("ContextPanel dates", () => {
 		rerender(<ContextPanel />);
 		await waitFor(() => expect(getCardActivity).toHaveBeenCalled());
 		expect(startInput().value).toBe("2026-12-09");
+	});
+
+	function metaText(label: string): string {
+		const dd = screen.getByText(label).parentElement?.querySelector("dd");
+		if (!dd) throw new Error(`missing value for ${label}`);
+		return dd.textContent ?? "";
+	}
+
+	it("shows Done as an exact local time and leaves Created relative", async () => {
+		const doneAt = "2026-12-19T20:00:00.000Z";
+		const card = makeCard({ doneAt });
+		setBoard(card);
+		render(<ContextPanel />);
+		await waitFor(() =>
+			expect(metaText("Done")).toBe(formatCompletionInstant(doneAt)),
+		);
+		expect(metaText("Created")).toBe(formatRelativeTime(card.createdAt));
+		expect(metaText("Created")).not.toBe(metaText("Done"));
+	});
+
+	it("shows an em dash when the card has no completion time", async () => {
+		setBoard(makeCard({ doneAt: null }));
+		render(<ContextPanel />);
+		await waitFor(() => expect(metaText("Done")).toBe("—"));
+		expect(metaText("Done")).not.toBe("just now");
 	});
 });
 

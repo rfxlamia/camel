@@ -10,6 +10,7 @@ import {
 	statusIdForSlot,
 } from "./column-status-map.js";
 import { resolveColumnForStatusChange } from "./column-status-reverse.js";
+import { doneAtOnMove, sourceIsDoneForMove } from "./done-at-on-move.js";
 import { positionBetween } from "./position.js";
 import { checkWipLimit } from "./wip.js";
 
@@ -179,6 +180,25 @@ export async function applyBoardCardStatusChange(
 		null,
 	);
 
+	let sourceIsDone = sourceIsDoneForMove({
+		isSameColumn: false,
+		targetIsDone: target.is_done,
+		sourceColumnId: card.column_id,
+		siblingColumns,
+	});
+	if (sourceIsDone === "missing") {
+		const sourceColumn = await trx
+			.selectFrom("columns")
+			.select("is_done")
+			.where("id", "=", card.column_id)
+			.where("workspace_id", "=", params.workspaceId)
+			.executeTakeFirst();
+		if (!sourceColumn) {
+			throw new Error("Source column is not in the workspace board geometry");
+		}
+		sourceIsDone = sourceColumn.is_done;
+	}
+
 	await trx
 		.updateTable("cards")
 		.set({
@@ -187,7 +207,7 @@ export async function applyBoardCardStatusChange(
 			status_id: effectiveStatusId,
 			version: sql`version + 1`,
 			started_at: sql`CASE WHEN started_at IS NULL AND ${columnStartsWork(target)} THEN now() ELSE started_at END`,
-			done_at: sql`CASE WHEN ${target.is_done} THEN COALESCE(done_at, now()) ELSE NULL END`,
+			done_at: doneAtOnMove(target.is_done, sourceIsDone),
 		})
 		.where("id", "=", params.cardId)
 		.execute();

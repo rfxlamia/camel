@@ -9,6 +9,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { formatCompletionInstant } from "../../shared/formatting";
 import type { Card, CardAttachment } from "../../types";
 import CardView, { CardBody } from "./CardView";
 
@@ -222,6 +223,12 @@ describe("CardBody", () => {
 		);
 
 		expect(screen.getByLabelText("Done")).toBeTruthy();
+		const doneAt = "2026-09-06T01:00:00.000Z";
+		expect(screen.queryByText(/,\s\d{2}:\d{2}/)).toBeNull();
+		expect(
+			screen.queryByText(formatCompletionInstant(doneAt) ?? ""),
+		).toBeNull();
+		expect(screen.queryByText(doneAt)).toBeNull();
 		const date = screen.getByTitle("Due date");
 		expect(date.textContent).toBe("Sep 5");
 		expect(screen.queryByTitle("Overdue")).toBeNull();
