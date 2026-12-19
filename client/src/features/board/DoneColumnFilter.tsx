@@ -54,7 +54,7 @@ function dayMonth(iso: string): string | null {
 	return `${day} ${name}`;
 }
 
-/** Quiet when every card is shown. A set filter names itself on the pill. */
+/** Names the active preset for the trigger. Semua stays an unlabeled icon. */
 function triggerText(value: CompletionSelection): string | null {
 	if (value.preset === "semua") return null;
 	const named = OPTIONS.find(([preset]) => preset === value.preset);
@@ -65,19 +65,13 @@ function triggerText(value: CompletionSelection): string | null {
 	return "Rentang";
 }
 
-function triggerClass(open: boolean, active: boolean): string {
-	const tone = active
-		? "bg-white text-primary-700"
-		: open
-			? "bg-neutral-900/5 text-ink"
-			: "text-neutral-600 hover:text-ink";
+function triggerClass(pressed: boolean): string {
+	const tone = pressed
+		? "bg-neutral-200 text-neutral-700"
+		: "text-neutral-700 hover:bg-neutral-200";
 	return [
-		"inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-full text-sm font-semibold",
-		"transition-[scale,background-color,color] duration-150 ease-out",
-		"hover:bg-neutral-900/5",
+		"flex size-7 shrink-0 items-center justify-center rounded-md transition-colors",
 		"focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600",
-		"active:scale-[.97] motion-reduce:transition-none",
-		active ? "max-w-36 px-2" : "size-7",
 		tone,
 	].join(" ");
 }
@@ -142,11 +136,11 @@ export default function DoneColumnFilter({
 				aria-label={label ? `Completion date, ${label}` : "Completion date"}
 				aria-expanded={open}
 				aria-controls={open ? panelId : undefined}
+				title={label ?? "Completion date"}
 				onClick={() => setOpen((current) => !current)}
-				className={triggerClass(open, label !== null)}
+				className={triggerClass(open || label !== null)}
 			>
 				<CalendarDays size={15} aria-hidden />
-				{label && <span className="truncate">{label}</span>}
 			</button>
 			{open &&
 				createPortal(

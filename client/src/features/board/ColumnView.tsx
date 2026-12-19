@@ -169,12 +169,12 @@ function ColumnView({
 							{column.title}
 						</h2>
 						<WipBadge column={column} status={status} count={headerCount} />
-						{isDone && (
-							<DoneColumnFilter value={completion} onChange={setCompletion} />
-						)}
 					</div>
 					<div className="flex shrink-0 items-center gap-1">
 						<div ref={setAddCardTriggerSlot} className="size-7" />
+						{isDone && (
+							<DoneColumnFilter value={completion} onChange={setCompletion} />
+						)}
 						<button
 							ref={columnMenuRef}
 							type="button"
