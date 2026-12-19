@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 import type { Card } from "../../types";
 import { formatRelativeTime } from "../../types";
 
@@ -8,8 +7,6 @@ export type FocusEntryButtonRenderer = (props: {
 	taskId: number;
 	taskKey: string | null;
 }) => ReactNode;
-
-export const inputClass = `mt-1 w-full px-3 py-2 text-base ${inputBaseClass} ${inputOkClass}`;
 
 export function issueIdentifierFromUrl(issueUrl: string): string {
 	const segment = issueUrl.split("/").pop();

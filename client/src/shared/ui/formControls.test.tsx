@@ -60,7 +60,9 @@ describe("fieldClass", () => {
 		expect(cls).toContain("aria-invalid:focus:shadow-invalid");
 		expect(cls).toContain("not-aria-invalid:focus:border-focus");
 		expect(cls).toContain("not-aria-invalid:focus:shadow-focus");
-		expect(cls).toContain("enabled:not-aria-invalid:hover:border-field-hover");
+		expect(cls).toContain(
+			"enabled:not-aria-invalid:not-aria-disabled:hover:border-field-hover",
+		);
 		expect(cls).not.toContain("hover:border-field-hover");
 	});
 
@@ -264,5 +266,24 @@ describe("Textarea height (#362)", () => {
 			expect(cls).not.toContain("h-10");
 			expect(cls).toContain("resize-y");
 		}
+	});
+});
+
+describe("aria-disabled fields (#362 wave 3)", () => {
+	it("styles a readOnly, aria-disabled field as disabled without a live hover", () => {
+		const cls = fieldClass("compact").split(" ");
+		for (const token of [
+			"aria-disabled:bg-subtle",
+			"aria-disabled:text-disabled",
+			"aria-disabled:cursor-not-allowed",
+		]) {
+			expect(cls, token).toContain(token);
+		}
+		expect(cls).toContain(
+			"enabled:not-aria-invalid:not-aria-disabled:hover:border-field-hover",
+		);
+		expect(cls).not.toContain(
+			"enabled:not-aria-invalid:hover:border-field-hover",
+		);
 	});
 });

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Column } from "../../types";
 
@@ -24,7 +25,12 @@ vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({ activeWorkspaceId: 7 }),
 }));
 
+import { AddCardChecklistPopover } from "./AddCardChecklistPopover";
+import { AddCardDescriptionPopover } from "./AddCardDescriptionPopover";
 import { AddColumn } from "./AddColumn";
+import { CREATE_CHECKLIST_MAX_ITEMS } from "./addCardDetailLimits";
+import CardDateFields from "./CardDateFields";
+import { CardDueDateChip } from "./CardDueDateChip";
 import ColumnSettings from "./ColumnSettings";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -123,5 +129,97 @@ describe("Column settings (C13)", () => {
 			expect(text, file).not.toMatch(/input(Base|Ok|Err)Class/);
 			expect(text, file).not.toMatch(/\binputClass\b/);
 		}
+	});
+});
+
+describe("Card fields (C14)", () => {
+	it("uses compact shared date fields for start and due dates", () => {
+		render(
+			<CardDateFields
+				startDate={null}
+				onStartDateChange={vi.fn()}
+				dueDate="2026-12-20"
+				onDueDateChange={vi.fn()}
+			/>,
+		);
+		for (const name of ["Start date", "Due date"]) {
+			const field = screen.getByLabelText(name);
+			expect(field.getAttribute("type")).toBe("date");
+			expectClasses(field, "rounded-field", "h-9");
+		}
+	});
+
+	it("uses a compact shared textarea in the add-card description popover", () => {
+		const anchorRef = createRef<HTMLDivElement>();
+		render(
+			<>
+				<div ref={anchorRef} />
+				<AddCardDescriptionPopover
+					open
+					anchorRef={anchorRef}
+					value=""
+					onChange={vi.fn()}
+					onClose={vi.fn()}
+				/>
+			</>,
+		);
+		const field = screen.getByRole("textbox", { name: "Card description" });
+		expectClasses(field, "rounded-field", "resize-y");
+	});
+
+	it("keeps the capped checklist field readOnly and aria-disabled on the shared field", () => {
+		const anchorRef = createRef<HTMLDivElement>();
+		render(
+			<>
+				<div ref={anchorRef} />
+				<AddCardChecklistPopover
+					open
+					anchorRef={anchorRef}
+					items={Array.from(
+						{ length: CREATE_CHECKLIST_MAX_ITEMS },
+						(_, i) => `Item ${i}`,
+					)}
+					draft=""
+					onDraftChange={vi.fn()}
+					onAdd={vi.fn()}
+					onRemove={vi.fn()}
+					onClose={vi.fn()}
+				/>
+			</>,
+		);
+		const field = screen.getByRole("textbox", {
+			name: "New checklist item",
+		}) as HTMLInputElement;
+		expectClasses(field, "rounded-field", "h-9", "aria-disabled:bg-subtle");
+		expect(field.readOnly).toBe(true);
+		expect(field.getAttribute("aria-disabled")).toBe("true");
+	});
+
+	it("uses a compact shared field for the typed due date and keeps it invalid on a bad value", () => {
+		render(
+			<CardDueDateChip
+				dueDate={null}
+				overdue={false}
+				onChange={vi.fn().mockResolvedValue("saved")}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Due date: not set" }));
+		const field = screen.getByLabelText("Due date value");
+		expectClasses(field, "rounded-field", "h-9");
+		fireEvent.change(field, { target: { value: "not a date" } });
+		fireEvent.keyDown(field, { key: "Enter" });
+		expect(field.getAttribute("aria-invalid")).toBe("true");
+	});
+
+	it("drops the card panel's local field recipe", () => {
+		const primitives = source("contextPanelPrimitives.tsx");
+		expect(primitives).not.toMatch(/\binputClass\b/);
+		expect(primitives).not.toMatch(/input(Base|Ok|Err)Class/);
+		const editor = source("ContextPanelEditorView.tsx");
+		expect(editor).toMatch(
+			/import \{[^}]*\bInput\b[^}]*\bTextarea\b[^}]*\} from "\.\.\/\.\.\/shared\/ui"/,
+		);
+		expect(editor).not.toMatch(/\binputClass\b/);
+		expect(source("CardDateFields.tsx")).not.toMatch(/input(Base|Ok|Err)Class/);
 	});
 });

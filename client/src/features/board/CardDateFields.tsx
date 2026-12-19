@@ -1,4 +1,4 @@
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
+import { Input } from "../../shared/ui";
 
 function DateRow({
 	label,
@@ -12,9 +12,9 @@ function DateRow({
 	return (
 		<label className="flex flex-wrap items-center gap-2">
 			<span className="text-sm font-medium text-neutral-700">{label}</span>
-			<input
+			<Input
 				type="date"
-				className={`px-2 py-1 text-sm ${inputBaseClass} ${inputOkClass}`}
+				variant="compact"
 				value={value ?? ""}
 				onChange={(e) =>
 					onChange(e.target.value === "" ? null : e.target.value)

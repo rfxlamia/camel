@@ -2,13 +2,14 @@ import type { Dispatch, ReactNode, SetStateAction } from "react";
 import type { CardAttachmentUploadResponse } from "../../api";
 import type { PreparedImagePair } from "../../shared/imageAttachments";
 import { TicketIntakeChatOverlay } from "../../shared/TicketIntakeChatOverlay";
+import { Input, Textarea } from "../../shared/ui";
 import { useTicketIntakeChat } from "../../shared/useTicketIntakeChat";
 import type { Card, WorkspaceMember } from "../../types";
 import { AssigneePicker } from "./AssigneePicker";
 import BoardCardTaxonomyFields from "./BoardCardTaxonomyFields";
 import CardAttachments from "./CardAttachments";
 import type { FocusEntryButtonRenderer } from "./contextPanelPrimitives";
-import { inputClass, MetaRow } from "./contextPanelPrimitives";
+import { MetaRow } from "./contextPanelPrimitives";
 
 export interface ContextPanelEditorViewProps {
 	activeWorkspaceId: number | null;
@@ -129,8 +130,8 @@ export function ContextPanelEditorView({
 					</h3>
 					<label className="block">
 						<span className="text-sm font-medium text-neutral-700">Title</span>
-						<input
-							className={inputClass}
+						<Input
+							className="mt-1 w-full"
 							value={title}
 							onChange={(e) => setTitle(e.target.value)}
 							placeholder="Card title"
@@ -140,8 +141,8 @@ export function ContextPanelEditorView({
 						<span className="text-sm font-medium text-neutral-700">
 							Description
 						</span>
-						<textarea
-							className={inputClass}
+						<Textarea
+							className="mt-1 w-full"
 							value={description}
 							onChange={(e) => setDescription(e.target.value)}
 							rows={4}
