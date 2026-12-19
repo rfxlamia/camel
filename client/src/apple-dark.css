@@ -76,6 +76,14 @@
 	--color-cat-rose-500: oklch(73% 0.13 355);
 	--color-cat-rose-700: oklch(88% 0.075 355);
 
+	.focus-valley::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(#151b37, #394775 72%, #26345a);
+		mix-blend-mode: multiply;
+	}
+
 	/* Keep white foregrounds independent from older surface utilities. */
 	:is(.bg-white, [class*="bg-white/"], .hover\:bg-white:hover) {
 		--color-white: var(--ui-elevated);

@@ -700,6 +700,16 @@ describe("FocusPage", () => {
 			setupSessionMocks({ session: makeSession({ id: 3, state: "running" }) });
 		});
 
+		it("places the task switch immediately after the task title", async () => {
+			render(<FocusPage />);
+			const button = await screen.findByRole("button", {
+				name: "Choose another task",
+			});
+			expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toBe(
+				button,
+			);
+		});
+
 		it("swaps the timer for the picker and Back to focus returns to it", async () => {
 			await openPicker();
 			expect(screen.queryByRole("button", { name: "Finish focus" })).toBeNull();
