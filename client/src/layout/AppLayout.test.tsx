@@ -47,7 +47,7 @@ vi.mock("../shared/PresenceContext", () => ({
 }));
 vi.mock("../shared/ToastContext", () => ({
 	useToastState: () => mockUseToastState(),
-	useShowToast: () => vi.fn(),
+	useShowToast: vi.fn().mockReturnValue(vi.fn()),
 }));
 // Mocked at the context module, not the barrel: the bell inside the feature
 // imports the hook from here, and the barrel re-exports the same double.
@@ -429,44 +429,39 @@ describe("AppLayout My Work detail overlay", () => {
 		);
 	});
 
-	it("opens the existing invitation form, focuses Username and invites in the active workspace", async () => {
-		const reloadWorkspaces = vi.fn().mockResolvedValue([]);
+	it("opens Invite Link in place and dismisses nested confirmations first", async () => {
 		mockUseWorkspace.mockReturnValue({
 			user: null,
 			activeWorkspace: { id: 7, role: "owner", name: "Team" },
 			activeWorkspaceId: 7,
-			reloadWorkspaces,
 			settings: { boardName: "Camel", logoPath: null },
 		});
-		const addMember = vi.spyOn(api, "addWorkspaceMember").mockResolvedValue({
-			id: 3,
-			workspaceId: 7,
-			username: "iris",
-			role: "member",
-			pending: true,
+		const get = vi.spyOn(api, "getInviteLink").mockResolvedValue({
+			link: { token: "Z".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" },
 		});
 		renderLayout("/my-work");
 		const outlet = screen.getByTestId("outlet");
-		const mount = outlet.dataset.mount;
-		fireEvent.click(screen.getByRole("button", { name: "Invite" }));
-		const dialog = screen.getByRole("dialog", { name: "Settings" });
-		expect(
-			within(dialog)
-				.getByRole("button", { name: "Members" })
-				.getAttribute("aria-current"),
-		).toBe("page");
-		expect(outlet.dataset.path).toBe("/my-work");
+		const invite = screen.getByRole("button", { name: "Invite" });
+		expect(screen.queryByText("Copy invite link")).toBeNull();
+		expect(get).not.toHaveBeenCalled();
+		fireEvent.click(invite);
+		const dialog = screen.getByRole("dialog", { name: "Invite Link" });
+		expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull();
 		expect(screen.getByTestId("outlet")).toBe(outlet);
-		expect(outlet.dataset.mount).toBe(mount);
-		const username = screen.getByRole("textbox", { name: "Username" });
-		expect(document.activeElement).toBe(username);
-		fireEvent.change(username, { target: { value: " iris " } });
-		fireEvent.keyDown(username, { key: "Enter" });
-		await waitFor(() => expect(reloadWorkspaces).toHaveBeenCalledTimes(1));
-		expect(addMember).toHaveBeenCalledWith(7, {
-			username: "iris",
-			role: "member",
-		});
+		expect(outlet.dataset.path).toBe("/my-work");
+		fireEvent.click(
+			await within(dialog).findByRole("button", { name: "Revoke" }),
+		);
+		expect(screen.getByText("Revoke invite link?")).toBeTruthy();
+		fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+		expect(screen.queryByText("Revoke invite link?")).toBeNull();
+		expect(dialog.isConnected).toBe(true);
+		fireEvent.keyDown(dialog, { key: "Escape" });
+		expect(dialog.isConnected).toBe(false);
+		expect(document.activeElement).toBe(invite);
+		fireEvent.click(invite);
+		fireEvent.pointerDown(document.body);
+		expect(screen.queryByRole("dialog", { name: "Invite Link" })).toBeNull();
 	});
 
 	it("opens Profile, not the invite field, on a regular visit to Settings", () => {
@@ -615,7 +610,7 @@ describe("AppLayout shared page header", () => {
 		).toBeNull();
 	});
 
-	it("Copy invite link creates a link once, even on a double click, and copies it", async () => {
+	it("Create invite link creates a link once, even on a double click, and copies it", async () => {
 		mockUseWorkspace.mockReturnValue({
 			user: null,
 			activeWorkspace: { id: 7, role: "admin", name: "Team" },
@@ -628,12 +623,17 @@ describe("AppLayout shared page header", () => {
 			configurable: true,
 		});
 		const token = "Z".repeat(43);
+		vi.spyOn(api, "getInviteLink").mockResolvedValue({ link: null });
 		const create = vi.spyOn(api, "createInviteLink").mockResolvedValue({
 			link: { token, expiresAt: "2030-01-01T00:00:00.000Z" },
 			created: true,
 		});
 		renderLayout("/my-work");
-		const button = screen.getByRole("button", { name: "Copy invite link" });
+		fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+		const button = await screen.findByRole("button", {
+			name: "Create invite link",
+		});
+		expect(create).not.toHaveBeenCalled();
 		fireEvent.click(button);
 		fireEvent.click(button);
 		await waitFor(() =>
