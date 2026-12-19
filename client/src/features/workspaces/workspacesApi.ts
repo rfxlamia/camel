@@ -4,7 +4,11 @@ import type {
 	WorkspaceListResponse,
 	WorkspaceMember,
 } from "../../types";
-import type { InviteLink, WorkspacePendingInvite } from "./workspaceTypes";
+import type {
+	InviteLink,
+	InviteLinkPreview,
+	WorkspacePendingInvite,
+} from "./workspaceTypes";
 
 export function createWorkspacesApi(request: ApiRequest) {
 	return {
@@ -42,6 +46,15 @@ export function createWorkspacesApi(request: ApiRequest) {
 		revokeInviteLink: (workspaceId: number) =>
 			request<void>(`/workspaces/${workspaceId}/invite-link`, {
 				method: "DELETE",
+			}),
+
+		previewInviteLink: (token: string) =>
+			request<InviteLinkPreview>(`/invite-links/${encodeURIComponent(token)}`),
+
+		/** Adds the signed-in user as a Member; 404 when the link is no longer valid. */
+		joinInviteLink: (token: string) =>
+			request<Workspace>(`/invite-links/${encodeURIComponent(token)}/join`, {
+				method: "POST",
 			}),
 
 		cancelWorkspaceInvite: (workspaceId: number, inviteId: number) =>

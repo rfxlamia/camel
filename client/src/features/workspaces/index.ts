@@ -1,7 +1,10 @@
 import { createWorkspacesApi } from "./workspacesApi";
 
+export { InviteJoinPage } from "./InviteJoinPage";
+export { InviteSignedOutPage } from "./InviteSignedOutPage";
 export type {
 	InviteLink,
+	InviteLinkPreview,
 	SwitchConfirmState,
 	Workspace,
 	WorkspaceCreateState,

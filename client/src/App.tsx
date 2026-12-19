@@ -6,6 +6,7 @@ import { FocusSessionProvider } from "./features/focus";
 import { MyWorkCountProvider } from "./features/my-work";
 import { ThemeProvider } from "./features/settings";
 import { StarredProvider } from "./features/starred";
+import { InviteJoinPage, InviteSignedOutPage } from "./features/workspaces";
 import AppLayout from "./layout/AppLayout";
 import LandingPage from "./layout/LandingPage";
 import ActivityPage from "./pages/ActivityPage";
@@ -47,6 +48,7 @@ function LoadingScreen() {
 
 // Dashboard loads lazily so Recharts stays out of the initial bundle.
 const router = createBrowserRouter([
+	{ path: "/invite/:token", Component: InviteJoinPage },
 	{
 		path: "/",
 		Component: AppLayout,
@@ -165,6 +167,7 @@ function UnauthenticatedApp({ onAuth }: { onAuth: (user: User) => void }) {
 		() =>
 			createBrowserRouter([
 				{ path: "/", element: <LandingPage /> },
+				{ path: "/invite/:token", element: <InviteSignedOutPage /> },
 				{ path: "/login", element: <AuthPage onAuth={onAuth} /> },
 				{
 					path: "/signup",
