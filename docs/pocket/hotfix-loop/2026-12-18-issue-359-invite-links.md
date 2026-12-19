@@ -34,6 +34,7 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 | C5 | Preserve invite across login/register/email verify/username | AC2, AC3 | — | DONE | 86d9cbc6 |
 | C7 | Hardening: create-if-missing must not replace an active link (bug hunt, Medium) | — | — | DONE | 8f3bdfe7 |
 | C8 | Hardening from bug hunt (details in session) | — | — | DONE | 9806f31c |
+| C9 | Hardening: CI red on PR #393 (integration id collision, e2e login budget) | — | — | DONE | ea6e0929 |
 | C6 | Regression check username invites + e2e | AC8 | — | DONE | 93550e1b |
 
 ## Log
@@ -65,5 +66,9 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 - 2026-12-18 C8 hardening chunk: user said "fix dulu". Plan reviewed (APPROVED round 1). C8 DONE 9806f31c. Verify: log-path 3, request-context 5, error-handler 9 tests pass (two new tests failed before the change); tsc, lint, make check clean. Restarting close-out at step 1.
 
 - 2026-12-18 Close-out after C8: make test-gate exit 0 on 9806f31c; AC audit AUDIT: PASS. Screenshots captured in the prdemo Ardia profile (own-DB stack as demo plus a made-up e2e account; before shot from a throwaway origin/main worktree as prdemo), uploaded with scripts/pr-asset.sh. PR #393 opened (Closes #359). Low findings filed as #394 and #395. The 20-file limit was not met (41 files, 24 of them production); this is stated in the PR checklist and a split was offered.
+
+- 2026-12-19 PR #393 CI red. (a) DB & Route Integration: createChatFile.test.ts 23505 users_pkey id 99, because my two integration files took ~9 serial user ids and 3 serial workspace ids per run while other suites insert fixed ids (1, 95-99). (b) screenshots (UI): template-picker WebKit and two timeline tests timed out on both the run and a rerun of the same commit; the app log shows 429 on /login and /me, and the workflow notes the main e2e run already uses about 95 of the 100 auth requests per 15 minutes. C9 plan reviewed (round 1 CHANGES REQUIRED minor: prove headroom, keep the signed-in reopen path; round 2 APPROVED). Fix: explicit reserved ids 359100+/359200+ with leftover cleanup; e2e moved to scripts/e2e/invite/ with its own rate-limit reset and CI step after the focus e2e (the #363 pattern), guarded by scripts/ci-workflow.test.mjs; e2e setup through the API (25 -> 14 auth requests) and the signed-in reopen step kept.
+- 2026-12-19 C9 DONE ea6e0929. Verify: ci-workflow.test.mjs 10 pass; npm run test:e2e:invite 2 pass; invite-links.integration 11, invite-link-join.integration 9; make lint, make check clean; make test-gate exit 0 (server 189 files / 1894 tests, client 299 / 2919, scripts 163 + 192).
+- Pre-existing risk noted by the C9 reviewer: fixed-id fixtures (95-99) can still collide with any suite that uses serial ids; to be filed after a second opinion.
 
 ## Amendments
