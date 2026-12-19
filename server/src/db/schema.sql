@@ -128,6 +128,18 @@ CREATE TABLE IF NOT EXISTS workspace_invites (
   UNIQUE (workspace_id, username)
 );
 
+-- Shareable workspace invite link: one active link per workspace. The token is
+-- derived (HMAC of workspace id + nonce) so owners can copy it again; only its
+-- sha256 is used for lookup. Revoke deletes the row; regenerate replaces it.
+CREATE TABLE IF NOT EXISTS workspace_invite_links (
+  workspace_id INTEGER PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+  nonce        TEXT NOT NULL,
+  token_hash   TEXT NOT NULL UNIQUE,
+  created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at   TIMESTAMPTZ NOT NULL
+);
+
 ALTER TABLE columns ADD COLUMN IF NOT EXISTS workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE;
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE;
 ALTER TABLE card_events ADD COLUMN IF NOT EXISTS workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE;

@@ -44,6 +44,24 @@ describe("Error Sanitization", () => {
 	});
 
 	describe("createErrorHandler", () => {
+		it("never logs an invite token from the path", () => {
+			const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+			const error = vi.spyOn(logger, "error").mockImplementation(() => {});
+			const token = "Q".repeat(43);
+			const req = {
+				get: vi.fn(),
+				method: "POST",
+				path: `/invite-links/${token}/join`,
+			} as any;
+			const res = { status: vi.fn().mockReturnThis(), json: vi.fn() } as any;
+			createErrorHandler()(new Error("boom"), req, res, vi.fn());
+			const calls = [...warn.mock.calls, ...error.mock.calls];
+			expect(JSON.stringify(calls)).not.toContain(token);
+			expect(JSON.stringify(calls)).toContain("/invite-links/:token/join");
+			warn.mockRestore();
+			error.mockRestore();
+		});
+
 		it("should return generic error for 500 errors", () => {
 			const handler = createErrorHandler();
 			const req = { get: vi.fn() } as any;

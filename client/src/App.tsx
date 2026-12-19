@@ -6,6 +6,12 @@ import { FocusSessionProvider } from "./features/focus";
 import { MyWorkCountProvider } from "./features/my-work";
 import { ThemeProvider } from "./features/settings";
 import { StarredProvider } from "./features/starred";
+import {
+	clearPendingInvite,
+	InviteJoinPage,
+	InviteSignedOutPage,
+	PostAuthRedirect,
+} from "./features/workspaces";
 import AppLayout from "./layout/AppLayout";
 import LandingPage from "./layout/LandingPage";
 import ActivityPage from "./pages/ActivityPage";
@@ -47,12 +53,13 @@ function LoadingScreen() {
 
 // Dashboard loads lazily so Recharts stays out of the initial bundle.
 const router = createBrowserRouter([
+	{ path: "/invite/:token", Component: InviteJoinPage },
 	{
 		path: "/",
 		Component: AppLayout,
 		HydrateFallback: LoadingScreen,
 		children: [
-			{ index: true, element: <Navigate to="/board" replace /> },
+			{ index: true, element: <PostAuthRedirect /> },
 			{
 				path: "board",
 				Component: BoardPage,
@@ -145,7 +152,7 @@ const router = createBrowserRouter([
 			},
 			{ path: "activity", Component: ActivityPage },
 			{ path: "settings", Component: SettingsPage },
-			{ path: "*", element: <Navigate to="/board" replace /> },
+			{ path: "*", element: <PostAuthRedirect /> },
 		],
 	},
 ]);
@@ -165,6 +172,7 @@ function UnauthenticatedApp({ onAuth }: { onAuth: (user: User) => void }) {
 		() =>
 			createBrowserRouter([
 				{ path: "/", element: <LandingPage /> },
+				{ path: "/invite/:token", element: <InviteSignedOutPage /> },
 				{ path: "/login", element: <AuthPage onAuth={onAuth} /> },
 				{
 					path: "/signup",
@@ -220,7 +228,10 @@ export default function App() {
 							current?.id === user.id ? { ...current, displayName } : current,
 						)
 					}
-					onSignedOut={() => setUser(null)}
+					onSignedOut={() => {
+						clearPendingInvite();
+						setUser(null);
+					}}
 				>
 					<PresenceProvider>
 						<BoardProvider>

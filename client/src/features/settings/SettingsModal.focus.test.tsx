@@ -35,6 +35,7 @@ vi.mock("./WorkspaceIdentitySection", () => ({
 	WorkspaceIdentitySection: stub(),
 }));
 vi.mock("./WorkloadLimitSection", () => ({ WorkloadLimitSection: stub() }));
+vi.mock("./InviteLinkSection", () => ({ InviteLinkSection: stub() }));
 vi.mock("./GithubSyncSection", () => ({ GithubSyncSection: stub() }));
 vi.mock("./DangerZoneSection", () => ({ DangerZoneSection: stub() }));
 

@@ -1,6 +1,12 @@
 import { createWorkspacesApi } from "./workspacesApi";
 
+export { InviteJoinPage } from "./InviteJoinPage";
+export { InviteSignedOutPage } from "./InviteSignedOutPage";
+export { PostAuthRedirect } from "./PostAuthRedirect";
+export { clearPendingInvite } from "./pendingInvite";
 export type {
+	InviteLink,
+	InviteLinkPreview,
 	SwitchConfirmState,
 	Workspace,
 	WorkspaceCreateState,

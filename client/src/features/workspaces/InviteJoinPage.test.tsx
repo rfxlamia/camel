@@ -1,0 +1,186 @@
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const previewInviteLink = vi.fn();
+const joinInviteLink = vi.fn();
+const reloadWorkspaces = vi.fn();
+const attemptSwitchWorkspace = vi.fn();
+const showToast = vi.fn();
+const order: string[] = [];
+
+vi.mock("../../api", () => ({
+	api: {
+		previewInviteLink: (...a: unknown[]) => previewInviteLink(...a),
+		joinInviteLink: (...a: unknown[]) => joinInviteLink(...a),
+	},
+	ApiError: class ApiError extends Error {
+		status: number;
+		constructor(message: string, status: number) {
+			super(message);
+			this.status = status;
+		}
+	},
+}));
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ reloadWorkspaces, attemptSwitchWorkspace }),
+}));
+vi.mock("../../shared/ToastContext", () => ({
+	useShowToast: () => showToast,
+}));
+
+import { ApiError } from "../../api";
+import { InviteJoinPage } from "./InviteJoinPage";
+import { peekPendingInvite, savePendingInvite } from "./pendingInvite";
+
+const TOKEN = "T".repeat(43);
+
+function Where() {
+	return <div data-testid="where">{useLocation().pathname}</div>;
+}
+
+function renderPage() {
+	return render(
+		<MemoryRouter initialEntries={[`/invite/${TOKEN}`]}>
+			<Routes>
+				<Route path="/invite/:token" element={<InviteJoinPage />} />
+				<Route path="*" element={<Where />} />
+			</Routes>
+		</MemoryRouter>,
+	);
+}
+
+const valid = {
+	status: "valid",
+	workspace: { id: 9, name: "Acme" },
+	alreadyMember: false,
+};
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	order.length = 0;
+	reloadWorkspaces.mockImplementation(async () => {
+		order.push("reload");
+		return [];
+	});
+	attemptSwitchWorkspace.mockImplementation(() => order.push("switch"));
+});
+afterEach(cleanup);
+
+describe("InviteJoinPage", () => {
+	it("consumes the waiting token when the page opens", async () => {
+		savePendingInvite(TOKEN);
+		previewInviteLink.mockResolvedValue(valid);
+		renderPage();
+		await screen.findByRole("heading", { name: /invited to Acme/ });
+		expect(peekPendingInvite()).toBeNull();
+	});
+
+	it("shows the workspace and does not join on open", async () => {
+		previewInviteLink.mockResolvedValue(valid);
+		renderPage();
+		await screen.findByRole("heading", { name: /invited to Acme/ });
+		expect(screen.getByRole("button", { name: "Join Workspace" })).toBeTruthy();
+		expect(previewInviteLink).toHaveBeenCalledWith(TOKEN);
+		expect(joinInviteLink).not.toHaveBeenCalled();
+	});
+
+	it("joins once on a double click, then reloads, switches and goes to the board", async () => {
+		previewInviteLink.mockResolvedValue(valid);
+		joinInviteLink.mockResolvedValue({ id: 9, name: "Acme" });
+		renderPage();
+		const button = await screen.findByRole("button", {
+			name: "Join Workspace",
+		});
+		fireEvent.click(button);
+		fireEvent.click(button);
+		await waitFor(() =>
+			expect(screen.getByTestId("where").textContent).toBe("/board"),
+		);
+		expect(joinInviteLink).toHaveBeenCalledTimes(1);
+		expect(order).toEqual(["reload", "switch"]);
+		expect(attemptSwitchWorkspace).toHaveBeenCalledWith(9);
+	});
+
+	it("shows the invalid state without Join and never joins", async () => {
+		previewInviteLink.mockResolvedValue({ status: "invalid" });
+		renderPage();
+		await screen.findByRole("heading", { name: /no longer valid/ });
+		expect(
+			screen.queryByRole("button", { name: /join workspace/i }),
+		).toBeNull();
+		expect(joinInviteLink).not.toHaveBeenCalled();
+	});
+
+	it("flips to invalid, with no Join, when the link was revoked after the page opened", async () => {
+		previewInviteLink.mockResolvedValue(valid);
+		joinInviteLink.mockRejectedValue(new ApiError("gone", 404));
+		renderPage();
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Join Workspace" }),
+		);
+		await screen.findByRole("heading", { name: /no longer valid/ });
+		expect(
+			screen.queryByRole("button", { name: /join workspace/i }),
+		).toBeNull();
+		expect(reloadWorkspaces).not.toHaveBeenCalled();
+	});
+
+	it("tells existing members they already belong, with no Join, and opens the workspace", async () => {
+		previewInviteLink.mockResolvedValue({ ...valid, alreadyMember: true });
+		renderPage();
+		await screen.findByRole("heading", { name: /already belong to Acme/ });
+		expect(
+			screen.queryByRole("button", { name: /join workspace/i }),
+		).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Open workspace" }));
+		await waitFor(() =>
+			expect(screen.getByTestId("where").textContent).toBe("/board"),
+		);
+		expect(attemptSwitchWorkspace).toHaveBeenCalledWith(9);
+		expect(joinInviteLink).not.toHaveBeenCalled();
+	});
+
+	it("turns a 409 on join into the already-member state", async () => {
+		previewInviteLink.mockResolvedValue(valid);
+		joinInviteLink.mockRejectedValue(new ApiError("dup", 409));
+		renderPage();
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Join Workspace" }),
+		);
+		await screen.findByRole("heading", { name: /already belong/ });
+	});
+
+	it("keeps Join available after another failure and shows a toast", async () => {
+		previewInviteLink.mockResolvedValue(valid);
+		joinInviteLink.mockRejectedValue(new Error("network"));
+		renderPage();
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Join Workspace" }),
+		);
+		await waitFor(() => expect(showToast).toHaveBeenCalled());
+		expect(
+			(
+				screen.getByRole("button", {
+					name: "Join Workspace",
+				}) as HTMLButtonElement
+			).disabled,
+		).toBe(false);
+	});
+
+	it("offers a retry, not an invalid message, when the preview request fails", async () => {
+		previewInviteLink.mockRejectedValueOnce(new Error("offline"));
+		previewInviteLink.mockResolvedValueOnce(valid);
+		renderPage();
+		await screen.findByRole("heading", { name: /couldn't check/i });
+		expect(screen.queryByText(/no longer valid/)).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+		await screen.findByRole("heading", { name: /invited to Acme/ });
+	});
+});

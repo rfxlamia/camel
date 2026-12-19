@@ -1,14 +1,17 @@
-import { Menu, UserPlus } from "lucide-react";
+import { Link2, Menu, UserPlus } from "lucide-react";
+import { useState } from "react";
 import { useLocation } from "react-router";
 import { BoardHeaderStats, useBoard } from "../features/board";
 import { NotificationBellPopover } from "../features/notifications";
 import {
 	canEditWorkspaceSettings,
+	copyInviteLink,
 	useSettingsModal,
 } from "../features/settings";
 import { StarButton } from "../features/starred";
 import PresenceBar from "../shared/PresenceBar";
 import { usePresence } from "../shared/PresenceContext";
+import { useShowToast } from "../shared/ToastContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
 import PageIdentity from "./PageIdentity";
 import { usePageHeaderSlot } from "./pageHeaderSlot";
@@ -37,6 +40,25 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 	const { pathname } = useLocation();
 	const { claimed, setSlot } = usePageHeaderSlot();
 	const { openSettings } = useSettingsModal();
+	const showToast = useShowToast();
+	const [copying, setCopying] = useState(false);
+
+	async function handleCopyLink() {
+		if (activeWorkspaceId == null) return;
+		if (copying) return;
+		setCopying(true);
+		try {
+			const { created } = await copyInviteLink(activeWorkspaceId);
+			showToast(
+				created ? "Invite link created and copied" : "Invite link copied",
+				"success",
+			);
+		} catch {
+			showToast("Couldn't copy the invite link. Try again.", "error");
+		} finally {
+			setCopying(false);
+		}
+	}
 
 	const activeItem = NAV_ITEMS.find((item) => matchesRoute(pathname, item.to));
 	const onBoard = activeItem?.to === "/board";
@@ -85,6 +107,17 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 				)}
 				<NotificationBellPopover />
 				<PresenceBar users={presence} self={user} />
+				{canInvite && (
+					<button
+						type="button"
+						disabled={copying}
+						onClick={() => void handleCopyLink()}
+						className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-pill border border-line px-3 text-sm font-semibold text-label hover:bg-contrast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+					>
+						<Link2 size={15} aria-hidden />
+						Copy invite link
+					</button>
+				)}
 				{canInvite && (
 					<button
 						type="button"

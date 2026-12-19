@@ -52,3 +52,18 @@ export interface WorkspacePendingInvite {
 	username: string;
 	role: WorkspaceRole;
 }
+
+/** Shareable join link as exposed to owners/admins (GET /workspaces/:id/invite-link). */
+export interface InviteLink {
+	token: string;
+	expiresAt: string;
+}
+
+/** Reply to GET /invite-links/:token. Unknown, expired, revoked and replaced links look the same. */
+export type InviteLinkPreview =
+	| { status: "invalid" }
+	| {
+			status: "valid";
+			workspace: { id: number; name: string };
+			alreadyMember: boolean;
+	  };
