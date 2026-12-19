@@ -10,13 +10,14 @@ This audit lists the client's form and selection controls and says, for each, wh
 - **Candidate:** the control still uses `inputBaseClass` or local classes. The wave column gives the planned PR. Waves are a planned order; a wave may be split again to keep each PR at 20 files or fewer. Each wave updates this file.
 - **Exception:** the control stays as it is, for a reason from the issue's list: native browser behaviour, or a specialized editor.
 
-Last updated: wave 2 (2026-12-18).
+Last updated: wave 3 (2026-12-19).
 
 ## The shared contract
 
 | Primitive | File | Variants |
 |---|---|---|
 | `Input`, `Select`, `Textarea`, `FormField`, `fieldClass` | `shared/ui/formControls.tsx` | default (40px), compact (36px), toolbar (36px, 44px on coarse pointers); Textarea default and compact, no fixed height |
+| `fieldShellClass` | `shared/ui/formControls.tsx` | the field look on a wrapper around a borderless token or combobox input (at least 40px, focus shown while anything inside has focus) |
 | `Chip`, `chipClass` | `shared/ui/Chip.tsx` | one size (28px); neutral or caller tone; `leading` slot with avatar inset |
 
 Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolbar` (`client/src/index.css`, `client/src/apple.css`).
@@ -44,24 +45,23 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 | `features/my-work/MyWorkToolbar.tsx` | Search field, workspace and source filters | Migrated: `Input`, `Select` (toolbar); the old radius rewrite is gone |
 | `features/my-work/MyWorkNewTaskTargetControls.tsx` | Workspace and column selects | Migrated: `Select` (compact) |
 
-## Candidates
-
-### Wave 3: Board
+## Migrated (wave 3)
 
 | File | Control | Status |
 |---|---|---|
-| `features/board/AddCardChecklistPopover.tsx` | Checklist item field | Candidate W3 |
-| `features/board/AddCardDescriptionPopover.tsx` | Description textarea | Candidate W3 |
-| `features/board/AddColumn.tsx` | Column name field | Candidate W3 |
-| `features/board/AssigneePicker.tsx` | Search field in the picker | Candidate W3 |
-| `features/board/BoardActiveFilters.tsx` | Removable active-filter badges | Candidate W3 (`Chip` or badge contract) |
-| `features/board/BoardToolbar.tsx` | Column select in the Board statistics popover | Candidate W3 |
-| `features/board/CardDateFields.tsx` | Start and due date fields | Candidate W3 |
-| `features/board/CardDueDateChip.tsx` | Typed date field (YYYY-MM-DD) | Candidate W3 |
-| `features/board/ColumnSettings.tsx` | Name, WIP and description fields, select | Candidate W3 (its checkbox is an exception, below) |
-| `features/board/ColumnStatusRoleField.tsx` | Status role select | Candidate W3 |
-| `features/board/ContextPanelEditorView.tsx` | Card title and description fields | Candidate W3 |
-| `features/board/contextPanelPrimitives.tsx` | Duplicate input class constant | Candidate W3 (remove) |
+| `features/board/AddCardChecklistPopover.tsx` | Checklist item field (readOnly and `aria-disabled` at the item cap) | Migrated: `Input` (compact) |
+| `features/board/AddCardDescriptionPopover.tsx` | Description textarea | Migrated: `Textarea` (compact) |
+| `features/board/AddColumn.tsx` | Column title field | Migrated: `Input` (default) |
+| `features/board/AssigneePicker.tsx` | Assignee field: chips and a borderless search inside one field | Migrated: `fieldShellClass` on the wrapper; the inner search stays borderless |
+| `features/board/BoardToolbar.tsx` | Column select in the Board New task dialog | Migrated: `Select` (default) |
+| `features/board/CardDateFields.tsx` | Start and due date fields | Migrated: `Input` (compact) |
+| `features/board/CardDueDateChip.tsx` | Typed date field (YYYY-MM-DD) | Migrated: `Input` (compact) |
+| `features/board/ColumnSettings.tsx` | Name, WIP and policy fields, auto-assign select | Migrated: `Input`, `Textarea`, `Select` (compact); its checkbox stays an exception, below |
+| `features/board/ColumnStatusRoleField.tsx` | Status role select | Migrated: `Select` (compact) |
+| `features/board/ContextPanelEditorView.tsx` | Card title and description fields | Migrated: `Input`, `Textarea` (default) |
+| `features/board/contextPanelPrimitives.tsx` | Duplicate input class constant | Removed |
+
+## Candidates
 
 ### Wave 4: Tracker
 
@@ -135,6 +135,7 @@ These files matched the inventory search but hold no text field, select, textare
 | `features/tracker/TrackerCreateModal.tsx` | "Create more" switch (its textarea is a W4 candidate) |
 | `features/my-work/MyWorkToolbar.tsx` | Active/All scope segments (`aria-pressed`; its fields are migrated) |
 | `features/my-work/MyWorkNewTaskTargetControls.tsx` | Board/Tracker destination segments (`aria-pressed`; its selects are migrated) |
+| `features/board/BoardActiveFilters.tsx` | Removable active-filter badges: buttons that remove one filter, with no selected state; focus moves to the next badge or Clear all (#283, #336). They keep the shared `tagClass` and their own primary colours and focus outline |
 
 ## How this list was made
 
