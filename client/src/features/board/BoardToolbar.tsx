@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { type ReactNode, useId, useMemo, useRef } from "react";
 import { wipStatus } from "../../shared/formatting";
+import { Select } from "../../shared/ui";
 import type { Column } from "../../types";
 import type { BoardViewMode } from "./boardViewPrefs";
 import ViewSwitcher from "./ViewSwitcher";
@@ -111,11 +112,11 @@ function NewTaskButton({
 				>
 					<label className="block text-sm font-medium">
 						Column
-						<select
+						<Select
 							name="column"
 							required
 							defaultValue=""
-							className="mt-1 block w-full rounded-md border border-neutral-500 bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className="mt-1 w-full"
 						>
 							<option value="" disabled>
 								Select a column
@@ -133,7 +134,7 @@ function NewTaskButton({
 									</option>
 								);
 							})}
-						</select>
+						</Select>
 					</label>
 					<div className="mt-4 flex justify-end gap-2">
 						<button

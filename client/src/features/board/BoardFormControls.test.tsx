@@ -28,7 +28,9 @@ vi.mock("../../shared/WorkspaceContext", () => ({
 import { AddCardChecklistPopover } from "./AddCardChecklistPopover";
 import { AddCardDescriptionPopover } from "./AddCardDescriptionPopover";
 import { AddColumn } from "./AddColumn";
+import { AssigneePicker } from "./AssigneePicker";
 import { CREATE_CHECKLIST_MAX_ITEMS } from "./addCardDetailLimits";
+import { BoardToolbar } from "./BoardToolbar";
 import CardDateFields from "./CardDateFields";
 import { CardDueDateChip } from "./CardDueDateChip";
 import ColumnSettings from "./ColumnSettings";
@@ -221,5 +223,47 @@ describe("Card fields (C14)", () => {
 		);
 		expect(editor).not.toMatch(/\binputClass\b/);
 		expect(source("CardDateFields.tsx")).not.toMatch(/input(Base|Ok|Err)Class/);
+	});
+});
+
+describe("New task and assignee controls (C15)", () => {
+	it("uses the shared Select for the New task column", () => {
+		render(
+			<BoardToolbar
+				columns={[
+					{ ...column, id: 1, title: "Todo" },
+					{ ...column, id: 2, title: "Doing" },
+				]}
+				boardViewMode="board"
+				setBoardViewMode={vi.fn()}
+				onNewTask={vi.fn()}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "New task" }));
+		const select = screen.getByLabelText("Column");
+		expect(select.tagName).toBe("SELECT");
+		expect((select as HTMLSelectElement).required).toBe(true);
+		expectClasses(select, "rounded-field", "h-10");
+		expectChevron(select);
+	});
+
+	it("draws the assignee field with the shared field shell", () => {
+		render(
+			<AssigneePicker
+				members={
+					[
+						{ userId: 3, displayName: "Mia", username: "mia" },
+						{ userId: 4, displayName: "Sinta", username: "sinta" },
+					] as never
+				}
+				value={[3]}
+				onChange={vi.fn()}
+			/>,
+		);
+		const shell = screen.getByRole("combobox").parentElement as HTMLElement;
+		expectClasses(shell, "rounded-field", "border-field", "bg-surface");
+		for (const raw of ["border-neutral-300", "bg-white", "rounded-md"]) {
+			expect(shell.classList.contains(raw), raw).toBe(false);
+		}
 	});
 });

@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { FormField, fieldClass, Input, Select, Textarea } from "./index";
+import {
+	FormField,
+	fieldClass,
+	fieldShellClass,
+	Input,
+	Select,
+	Textarea,
+} from "./index";
 
 afterEach(cleanup);
 
@@ -285,5 +292,28 @@ describe("aria-disabled fields (#362 wave 3)", () => {
 		expect(cls).not.toContain(
 			"enabled:not-aria-invalid:hover:border-field-hover",
 		);
+	});
+});
+
+describe("fieldShellClass (#362 wave 3)", () => {
+	it("draws the field look on a wrapper around a token or combobox input", () => {
+		const cls = fieldShellClass().split(" ");
+		for (const token of [
+			"border",
+			"border-field",
+			"bg-surface",
+			"rounded-field",
+			"min-h-10",
+			"px-2",
+			"py-1.5",
+			"hover:border-field-hover",
+			"focus-within:border-focus",
+			"focus-within:shadow-focus",
+			"transition-[border-color,box-shadow]",
+			"motion-reduce:transition-none",
+		]) {
+			expect(cls, token).toContain(token);
+		}
+		expect(cls).not.toContain("h-10");
 	});
 });

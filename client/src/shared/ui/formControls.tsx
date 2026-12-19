@@ -35,6 +35,15 @@ export function fieldClass(variant: FieldVariant = "default"): string {
 	return `${FIELD_BASE} ${FIELD_SIZE[variant]} ${FIELD_HEIGHT[variant]}`;
 }
 
+/**
+ * The field look on a wrapper, for a token or combobox input whose own
+ * <input> stays borderless inside it (e.g. the assignee picker). Focus shows
+ * while anything inside the wrapper has focus.
+ */
+export function fieldShellClass(): string {
+	return "rounded-field border border-field bg-surface text-content min-h-10 px-2 py-1.5 transition-[border-color,box-shadow] hover:border-field-hover focus-within:border-focus focus-within:shadow-focus motion-reduce:transition-none";
+}
+
 function join(...parts: Array<string | false | undefined>): string {
 	return parts.filter(Boolean).join(" ");
 }
