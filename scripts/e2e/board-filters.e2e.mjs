@@ -624,3 +624,51 @@ test("Board column settings, New task and card panel controls share shapes in ev
 		await panel.waitFor({ state: "detached" });
 	}
 });
+
+// #362 wave 4: the Tracker list search (toolbar variant), the Group by picker
+// trigger (theme chip radius) and its search (compact field). Client-side
+// navigation only, like the earlier #362 tests.
+test("Tracker search, Group by trigger and picker search share shapes in every theme (#362)", async () => {
+	for (const expected of THEMES) {
+		const label = `${expected.theme}/${expected.mode}`;
+		await pickTheme(expected);
+
+		await mainNav().getByRole("link", { name: "Tracker", exact: true }).click();
+		const search = page.getByRole("searchbox", {
+			name: "Search tracker items",
+		});
+		await search.waitFor();
+		const s = await shape(search);
+		assert.equal(s.radius, expected.toolbar, `${label}: Tracker search radius`);
+		assert.equal(s.height, 36, `${label}: Tracker search height`);
+
+		const groupBy = page.getByRole("button", { name: /^Group by: / });
+		const trigger = await shape(groupBy);
+		assert.equal(trigger.radius, expected.chip, `${label}: Group by radius`);
+
+		await groupBy.click();
+		const combo = page.getByRole("combobox", {
+			name: "Group by…",
+			exact: true,
+		});
+		await combo.waitFor();
+		const field = await shape(combo);
+		assert.equal(
+			field.radius,
+			expected.field,
+			`${label}: picker search radius`,
+		);
+		assert.equal(field.height, 36, `${label}: picker search height`);
+		await combo.press("Escape");
+		await combo.waitFor({ state: "detached" });
+		assert.match(
+			(await page.evaluate(() =>
+				document.activeElement?.getAttribute("aria-label"),
+			)) ?? "",
+			/^Group by: /,
+			`${label}: Escape returns focus to the Group by trigger`,
+		);
+
+		await gotoBoard();
+	}
+});
