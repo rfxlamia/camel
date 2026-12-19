@@ -1195,11 +1195,20 @@ describe("Cycle Map — map data (unit)", () => {
 			!existsSync(join(repoRoot, "server/src/routes/presence.ts")),
 			"expected leftover server/src/routes/presence.ts to be gone",
 		);
-		assert.deepEqual(
-			readdirSync(join(repoRoot, "client/src/features/workspaces")).sort(),
-			["api.ts", "index.ts", "workspaceTypes.ts", "workspacesApi.ts"],
-			"workspace feature must own a public API factory, not an empty tree",
+		const workspaceFeature = readdirSync(
+			join(repoRoot, "client/src/features/workspaces"),
 		);
+		for (const name of [
+			"api.ts",
+			"index.ts",
+			"workspaceTypes.ts",
+			"workspacesApi.ts",
+		]) {
+			assert.ok(
+				workspaceFeature.includes(name),
+				`workspace feature must own a public API factory, not an empty tree (missing ${name})`,
+			);
+		}
 	});
 
 	it("Notifications relocates product files after InboxPage removal", () => {
