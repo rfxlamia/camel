@@ -708,11 +708,21 @@ describe("Done completion filter (#381)", () => {
 		return section.querySelector(".tabular-nums")?.textContent ?? "";
 	}
 
+	const PRESET_LABEL: Record<string, string> = {
+		semua: "Semua",
+		"hari-ini": "Hari ini",
+		kemarin: "Kemarin",
+		"minggu-ini": "Minggu ini",
+		rentang: "Rentang tanggal",
+	};
+
 	function choose(preset: string, section?: HTMLElement) {
 		const scope = section ? within(section) : screen;
-		fireEvent.change(scope.getByRole("combobox", { name: "Completion date" }), {
-			target: { value: preset },
-		});
+		fireEvent.click(scope.getByRole("button", { name: /^Completion date/ }));
+		const label = PRESET_LABEL[preset] ?? preset;
+		fireEvent.click(
+			screen.getByRole("button", { name: new RegExp(`^${label}$`) }),
+		);
 	}
 
 	beforeEach(() => {
@@ -727,8 +737,9 @@ describe("Done completion filter (#381)", () => {
 	it("offers the five completion presets on a Done column only", () => {
 		renderColumns([doneColumn([]), makeColumn({ id: 2, title: "Todo" })]);
 
-		const select = screen.getByRole("combobox", { name: "Completion date" });
-		expect((select as HTMLSelectElement).value).toBe("semua");
+		const trigger = screen.getByRole("button", { name: "Completion date" });
+		expect(trigger.getAttribute("aria-expanded")).toBe("false");
+		fireEvent.click(trigger);
 		for (const label of [
 			"Semua",
 			"Hari ini",
@@ -736,11 +747,18 @@ describe("Done completion filter (#381)", () => {
 			"Minggu ini",
 			"Rentang tanggal",
 		]) {
-			expect(within(select).getByRole("option", { name: label })).toBeTruthy();
+			expect(
+				screen.getByRole("button", { name: new RegExp(`^${label}$`) }),
+			).toBeTruthy();
 		}
 		expect(
-			within(sectionOf("Todo")).queryByRole("combobox", {
-				name: "Completion date",
+			screen
+				.getByRole("button", { name: /^Semua$/ })
+				.getAttribute("aria-pressed"),
+		).toBe("true");
+		expect(
+			within(sectionOf("Todo")).queryByRole("button", {
+				name: /^Completion date/,
 			}),
 		).toBeNull();
 	});
@@ -828,7 +846,7 @@ describe("Done completion filter (#381)", () => {
 			]),
 		]);
 		choose("rentang");
-		fireEvent.change(screen.getByLabelText("Completion range start"), {
+		fireEvent.change(screen.getByLabelText("Dari"), {
 			target: { value: dateInput(2026, 11, 18) },
 		});
 		const section = sectionOf("Done");
@@ -851,10 +869,10 @@ describe("Done completion filter (#381)", () => {
 		]);
 		choose("rentang");
 		const day = dateInput(2026, 11, 18);
-		fireEvent.change(screen.getByLabelText("Completion range start"), {
+		fireEvent.change(screen.getByLabelText("Dari"), {
 			target: { value: day },
 		});
-		fireEvent.change(screen.getByLabelText("Completion range end"), {
+		fireEvent.change(screen.getByLabelText("Sampai"), {
 			target: { value: day },
 		});
 		const section = sectionOf("Done");
@@ -872,10 +890,10 @@ describe("Done completion filter (#381)", () => {
 			]),
 		]);
 		choose("rentang");
-		fireEvent.change(screen.getByLabelText("Completion range start"), {
+		fireEvent.change(screen.getByLabelText("Dari"), {
 			target: { value: dateInput(2026, 11, 20) },
 		});
-		fireEvent.change(screen.getByLabelText("Completion range end"), {
+		fireEvent.change(screen.getByLabelText("Sampai"), {
 			target: { value: dateInput(2026, 11, 18) },
 		});
 		const section = sectionOf("Done");
@@ -945,11 +963,9 @@ describe("Done completion filter (#381)", () => {
 		expect(within(sectionOf("Done")).queryByText("Task 1")).toBeNull();
 		expect(within(sectionOf("Also done")).getByText("Task 2")).toBeTruthy();
 		expect(
-			(
-				within(sectionOf("Also done")).getByRole("combobox", {
-					name: "Completion date",
-				}) as HTMLSelectElement
-			).value,
-		).toBe("semua");
+			within(sectionOf("Also done")).getByRole("button", {
+				name: "Completion date",
+			}),
+		).toBeTruthy();
 	});
 });

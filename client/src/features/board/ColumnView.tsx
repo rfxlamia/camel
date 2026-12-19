@@ -147,11 +147,11 @@ function ColumnView({
 		<section
 			ref={columnRef}
 			aria-labelledby={headingId}
-			className={`w-72 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-lg border transition-colors scrollbar-none ${editing ? "" : isDone ? "scroll-pt-40" : "scroll-pt-12"} ${colorClassName}`}
+			className={`w-72 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-lg border transition-colors scrollbar-none ${editing ? "" : "scroll-pt-12"} ${colorClassName}`}
 			style={colorStyle}
 		>
 			<header
-				className={`px-3.5 pt-3.5 ${isDone ? "pb-3" : ""} ${editing ? "" : `sticky top-0 z-10 ${over ? "bg-error-100" : "bg-inherit"}`}`}
+				className={`px-3.5 pt-3.5 ${editing ? "" : `sticky top-0 z-10 ${over ? "bg-error-100" : "bg-inherit"}`}`}
 			>
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex min-w-0 items-center gap-2">
@@ -169,6 +169,9 @@ function ColumnView({
 							{column.title}
 						</h2>
 						<WipBadge column={column} status={status} count={headerCount} />
+						{isDone && (
+							<DoneColumnFilter value={completion} onChange={setCompletion} />
+						)}
 					</div>
 					<div className="flex shrink-0 items-center gap-1">
 						<div ref={setAddCardTriggerSlot} className="size-7" />
@@ -192,9 +195,6 @@ function ColumnView({
 						</button>
 					</div>
 				</div>
-				{isDone && (
-					<DoneColumnFilter value={completion} onChange={setCompletion} />
-				)}
 			</header>
 			<div className="px-2.5 pb-2.5">
 				{column.policy && !editing && (
