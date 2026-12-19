@@ -1,7 +1,7 @@
 # Hotfix Loop — #362: [UI Refactor] Standardize theme-aware form controls and selection primitives
 
 - Issue: https://github.com/rfxlamia/camel/issues/362
-- Branch: refactor/362-shared-form-controls (wave 1, PR #382 merged); refactor/362-forms-wave-2 (wave 2, PR #384 merged); refactor/362-forms-wave-3 (wave 3, PR #385 merged); refactor/362-forms-wave-4 (wave 4, from 297f100)
+- Branch: refactor/362-shared-form-controls (wave 1, PR #382 merged); refactor/362-forms-wave-2 (wave 2, PR #384 merged); refactor/362-forms-wave-3 (wave 3, PR #385 merged); refactor/362-forms-wave-4 (wave 4, PR #387 merged); refactor/362-forms-wave-5 (wave 5a, from e00de3d)
 - Baseline SHA: f30ad5a
 - Education: implement-by-agent
 - Sync: off (AGENTS.md loop default)
@@ -25,6 +25,10 @@
 - D14 (W4) Tracker list search uses the toolbar variant like My Work: pill in Pastel, 8px in Apple, bg-surface instead of bg-neutral-100.
 - D15 (W4) The picker search becomes a compact bordered field inside the popover (like the project icon picker search) instead of a borderless row with a bottom rule. Focus shows the shared border + halo (Apple keeps its focus-visible outline); the #253 unit assertion on an outline is retargeted to the shared focus tokens.
 - D16 (W4) Milestone form fields were min-h-11 (44px on every pointer); they take the default 40px field (still above the 24px WCAG 2.5.8 minimum). `any-pointer-coarse:min-h-11` would keep 44px on touch if V wants it.
+- D17 (W5) Focus page task search was a 40px pill: it takes the toolbar field (pill in Pastel, 8px in Apple, 36px; 44px on touch).
+- D18 (W5) Ticket intake preview and chat fields, and Pick username, used 16px text: they take the shared 14px (16px on touch).
+- D19 (W5) Checklist "Add an item" (about 32px, light border) takes the compact 36px field.
+- D20 (W5) Global search (Cmd K) field takes the default field: border-field + focus halo instead of its separator border + selected ring.
 - D4 Neutral chip tone maps to semantic tokens (bg-subtle / text-content / hover:bg-contrast), selected ring `ring-content`, focus outline `outline-focus`; identical in Pastel, correct in Apple Dark.
 
 ## Acceptance Criteria (frozen 2026-12-18; numbering follows the issue's AC order)
@@ -70,7 +74,10 @@
 | C18 | Tracker date fields (rail), list search (toolbar), property picker triggers (`rounded-chip`) and picker search (compact Input); #253 focus test retargeted | — | AC5, AC7, AC9 | DONE | 21a39f1 |
 | C19 | e2e (Tracker list search, Group by trigger + picker search per theme) + screenshots (Tracker list, Group by picker) + audit + brief | — | AC1, AC8, AC12 | DONE | 5f440b3 |
 | C20 | 16px field text on touch screens (V: "Pakai 16px di sentuh"): `any-pointer-coarse:text-base` in the field sizes and the field shell; e2e with CDP touch emulation | — | AC7, AC8 | DONE | d4d6afb |
-| W5 | Rest + duplicate constants (audit doc wave 5) | AC5, AC7 | AC9 | TODO (later PR) | — |
+| W5 | Rest + duplicate constants (audit doc wave 5) | AC5, AC7 | AC9 | SPLIT → C21, C22 (5a) and 5b | — |
+| C21 | Last field consumers outside sign-in (agent chat, checklist add, Focus search, global search, workspace name, pick username, ticket intake preview + message) on `Input`/`Textarea`; `shared/inputClass.ts` and the sidebar `inputClass` removed | — | AC5, AC7, AC9 | DONE | 395ffc6 |
+| C22 | e2e (global search default field, Focus search toolbar per theme) + screenshot global-search-apple-dark + audit + brief | — | AC1, AC8, AC12 | DONE | 3c3c792 |
+| W5b | Input trailing slot, AuthPage, chat composer off the atoms, remove `inputBaseClass`/`inputOkClass`/`inputErrClass`, closing gate | AC5, AC7, AC9 | — | TODO (next PR) | — |
 
 AC6 and AC11 complete at the closing gate (diff review / gate commands). AC7 and AC9 complete in the last migration wave; AC8 and AC10 are re-checked at the final gate. Wave 1's PR ships `Refs #362`; AC5 stays FAILING (not DEFERRED); the loop's closing gate runs at the final wave.
 
@@ -113,3 +120,8 @@ AC6 and AC11 complete at the closing gate (diff review / gate commands). AC7 and
 - 2026-12-19 Wave 4 close-out. make test-gate exit 0 (CI server env vars): server 184 files / 1869 passed, client 288 / 2830 passed, guards 156 + 192 pass. AC auditor: AC2, AC3, AC4, AC6 MET; AC1 MET-FOR-WAVE-4; AC8–AC11 MET-PENDING-CI; AC5, AC7 PARTIAL (wave 5 left); AC12 PARTIAL until the doc gaps below; 17 files; no closing keywords. Bug hunt: no confirmed regression (refs/autoFocus reach the native input; combobox props pass through; the 320x350 Group by e2e still has room; Apple triggers unchanged except compact/row). Doc gaps fixed: rail date fields 30->36px, Tracker search icon/padding, picker search also in Board card option lists.
 - 2026-12-19 V answered the open question: "Pakai 16px di sentuh" (relayed by the coordinator, V's own message). C20 added to PR #387 (stays at 20 files). Plan review: round 1 RETURNED (CRITICAL: SettingsFormControls.test.tsx:151 `not.toContain("text-base")` breaks and its fix would pass 20 files) -> amended: field shell gets `any-pointer-coarse:[&_input]:text-base` instead of an AssigneePicker edit, the settings assertion becomes a token check, TrackerDateFields chip inputs get the variant, e2e uses the Assignees placeholder and restores emulation. Round 2 RETURNED (CRITICAL: Apple's --text-base is 17px and earlier e2e tests end in Apple dark) -> e2e switches to Pastel light first; brief notes 17px in Apple. Round 3 APPROVED (warning: CDP touch emulation making any-pointer coarse match in headless CI is unproven; the test checks matchMedia first and the fallback is a hasTouch context with one extra login).
 - 2026-12-19 C20 DONE d4d6afb. Red first: formControls.test.tsx 3 new cases failed (no any-pointer-coarse:text-base). Green: shared + settings + board + tracker + my-work vitest 202 files / 1810 passed; tsc 0; vite build has the coarse text-base rule and `.any-pointer-coarse\:[&_input]\:text-base input`; make check exit 0. Touch e2e proves in CI.
+- 2026-12-19 Wave 5 start (V: "Lanjut wave 5"). Branch refactor/362-forms-wave-5 from e00de3d. Split (chunk plan, no AC change): AuthPage's password field needs a trailing slot on Input and removing the atoms needs the chat composer changed too; with formControls and tests that passes 20 files. 5a = C21, C22 (20 files, Refs #362); 5b = trailing slot, AuthPage, chat composer, atom removal, closing gate. Plan reviewed: 5a APPROVED round 1; warnings applied: Focus e2e step gated on FOCUS_MODE_ENABLED, new e2e test inserted before the touch test (which stays last), `items-center` on the agent chat form, import regex accepts ./ui, ../ui and ../../shared/ui, agent chat field found by role textbox.
+- 2026-12-19 C21 DONE 395ffc6. Red first: FormControlsWave5.test.tsx 9 failed (no rounded-field; no shared/ui import; inputClass.ts still there). Green: 9 passed; full client vitest 289 files / 2841 passed (GlobalSearch, Focus, checklist, intake and username tests unchanged); tsc -b 0; biome on changed files clean.
+- 2026-12-19 C22 DONE 3c3c792: e2e case "Global search and Focus task search share shapes in every theme (#362)" (combobox field radius + 40px, Escape detaches; Focus searchbox toolbar radius + 36px, back via history), screenshot global-search-apple-dark after the Tracker picker detaches, audit "Migrated (wave 5a)" + "Wave 5b" candidates, brief wave 5a changes (D17-D20). node --check ok. E2e proves in CI.
+- 2026-12-19 C21 test placement: `make check` (feature import wall FM-RULE-4) refused the shared test's deep imports of the agent and checklist components, so those two cases moved to new feature-local tests AgentChatInput.test.tsx and ChecklistAddForm.test.tsx (both fail against the old source, pass now), folded into the C21 commit before push. Wave 5a is 19 files; with the guard fix below, 20.
+- 2026-12-19 make test-gate: guard scripts/feature-modules/git-diff.test.mjs "Chrome extract retargets every importer" listed shared/inputClass.ts as a kernel home that must exist; the entry is removed with a note that #362 deleted the file (folded into C21). Guard file then 20 pass.

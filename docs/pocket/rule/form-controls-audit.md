@@ -76,24 +76,30 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 | `shared/TrackerPropertyPicker.tsx` | Chip, compact and row triggers (popover triggers, not toggles) | Migrated: `rounded-chip` token; the icon-only inline trigger is unchanged |
 | `shared/TrackerPropertyPickerPanel.tsx` | Search field in the picker | Migrated: `Input` (compact) |
 
-## Candidates
-
-### Wave 5: everything else, then the duplicate constants
+## Migrated (wave 5a)
 
 | File | Control | Status |
 |---|---|---|
-| `features/agent/AgentChatInput.tsx` | Chat field | Candidate W5 |
-| `features/checklist/ChecklistAddForm.tsx` | Add item field | Candidate W5 |
-| `features/focus/FocusTaskPicker.tsx` | Search tasks field | Candidate W5 |
-| `features/search/GlobalSearch.tsx` | Search field (combobox) | Candidate W5 |
-| `layout/sidebar/WorkspaceModals.tsx` | Workspace name field | Candidate W5 |
-| `layout/sidebar/shared.tsx` | Duplicate input class constant | Candidate W5 (remove) |
-| `pages/AuthPage.tsx` | Username, display name and password fields | Candidate W5 |
-| `pages/PickUsernamePage.tsx` | Username field | Candidate W5 |
-| `shared/PreviewScreen.tsx` | Field and textarea | Candidate W5 |
-| `shared/TicketIntakeChatPanel.tsx` | Message textarea (`ticketIntakeInputClass`) | Candidate W5 |
-| `shared/inputClass.ts` | Duplicate input class constants | Candidate W5 (remove) |
-| `shared/atomClasses.ts` | `inputBaseClass`, `inputOkClass`, `inputErrClass` atoms | Candidate W5 (remove once unused) |
+| `features/agent/AgentChatInput.tsx` | Chat field | Migrated: `Input` (default) |
+| `features/checklist/ChecklistAddForm.tsx` | Add item field | Migrated: `Input` (compact) |
+| `features/focus/FocusTaskPicker.tsx` | Search tasks field | Migrated: `Input` (toolbar) |
+| `features/search/GlobalSearch.tsx` | Search field (combobox) | Migrated: `Input` (default), keeps its combobox role and keys |
+| `layout/sidebar/WorkspaceModals.tsx` | Workspace name field | Migrated: `Input` (default) |
+| `layout/sidebar/shared.tsx` | Duplicate input class constant | Removed |
+| `pages/PickUsernamePage.tsx` | Username field | Migrated: `Input` (default) |
+| `shared/PreviewScreen.tsx` | Title field and description textarea | Migrated: `Input` and `Textarea` (default) |
+| `shared/TicketIntakeChatPanel.tsx` | Message textarea | Migrated: `Textarea` (default) |
+| `shared/inputClass.ts` | Duplicate input class constant (`ticketIntakeInputClass`) | Removed |
+
+## Candidates
+
+### Wave 5b: sign-in fields, then the old atoms
+
+| File | Control | Status |
+|---|---|---|
+| `pages/AuthPage.tsx` | Username, display name and password fields (icon at the start, show-password button at the end) | Candidate W5b: needs a trailing slot on `Input` |
+| `features/chat/ui.tsx` | Chat composer (still built on the atoms; see Exceptions) | Candidate W5b: stop using the atoms |
+| `shared/atomClasses.ts` | `inputBaseClass`, `inputOkClass`, `inputErrClass` atoms | Candidate W5b (remove once unused) |
 
 ## Exceptions
 

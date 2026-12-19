@@ -1,6 +1,5 @@
 import type React from "react";
 import { useEffect, useRef } from "react";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 
 export type Mode = "kanban" | "agent";
 
@@ -49,8 +48,6 @@ export function FocusActiveDot() {
 		/>
 	);
 }
-
-export const inputClass = `mt-1 w-full px-3 py-2 text-sm ${inputBaseClass} ${inputOkClass}`;
 
 /* ------------------------------------------------------------------ */
 /*  Shared popover shell (SignOutPopover pattern)                      */

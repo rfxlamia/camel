@@ -1,13 +1,11 @@
 import { type FormEvent, useState } from "react";
 import { ApiError, api } from "../api";
-import { inputBaseClass, inputOkClass } from "../shared/atomClasses";
+import { Input } from "../shared/ui";
 import type { User } from "../types";
 
 interface Props {
 	onComplete: (user: User) => void;
 }
-
-const inputClass = `mt-1 w-full px-3 py-2 text-base ${inputBaseClass} ${inputOkClass}`;
 
 export default function PickUsernamePage({ onComplete }: Props) {
 	const [username, setUsername] = useState("");
@@ -64,8 +62,8 @@ export default function PickUsernamePage({ onComplete }: Props) {
 							<span className="text-sm font-medium text-neutral-700">
 								Username
 							</span>
-							<input
-								className={inputClass}
+							<Input
+								className="mt-1 w-full"
 								value={username}
 								onChange={(e) => {
 									setUsername(e.target.value);

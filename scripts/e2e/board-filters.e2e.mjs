@@ -673,6 +673,51 @@ test("Tracker search, Group by trigger and picker search share shapes in every t
 	}
 });
 
+// #362 wave 5: the global search (Cmd K) field and the Focus page task search
+// use the shared field. Client-side navigation only, like the earlier #362
+// tests. The Focus page needs focus mode on (set in the CI screenshots job).
+test("Global search and Focus task search share shapes in every theme (#362)", async () => {
+	for (const expected of THEMES) {
+		const label = `${expected.theme}/${expected.mode}`;
+		await pickTheme(expected);
+
+		await page
+			.getByRole("button", {
+				name: "Search tasks, projects and pages",
+				exact: true,
+			})
+			.first()
+			.click();
+		const combo = page.getByRole("combobox", {
+			name: "Search tasks, projects and pages",
+			exact: true,
+		});
+		await combo.waitFor();
+		const field = await shape(combo);
+		assert.equal(
+			field.radius,
+			expected.field,
+			`${label}: global search radius`,
+		);
+		assert.equal(field.height, 40, `${label}: global search height`);
+		await combo.press("Escape");
+		await combo.waitFor({ state: "detached" });
+
+		if (process.env.FOCUS_MODE_ENABLED !== "true") continue;
+		await mainNav()
+			.getByRole("link", { name: /^Focus\b/ })
+			.click();
+		const search = page.getByRole("searchbox", { name: "Search tasks" });
+		await search.waitFor();
+		const s = await shape(search);
+		assert.equal(s.radius, expected.toolbar, `${label}: Focus search radius`);
+		assert.equal(s.height, 36, `${label}: Focus search height`);
+		// The Focus page hides the app chrome; history back is client-side.
+		await page.goBack();
+		await page.getByRole("button", { name: /^Filters/ }).waitFor();
+	}
+});
+
 // #362: on touch screens shared fields use the base text size (16px in
 // Pastel) so iOS Safari doesn't zoom on focus. Touch emulation runs on the
 // same page through CDP, so no new context and no extra login.

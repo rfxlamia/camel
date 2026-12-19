@@ -7,6 +7,7 @@ import {
 } from "react";
 import { api } from "../../api";
 import type { MyWorkItem } from "../../shared/myWorkTypes";
+import { Input } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { type SearchResult, useSearchResults } from "../search";
 import {
@@ -25,9 +26,6 @@ const SEARCH_MAX_LENGTH = 120;
 
 const retryClass =
 	"inline-flex h-9 items-center rounded-full border border-neutral-300 bg-white px-3 text-sm font-medium text-primary-700 shadow-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 motion-reduce:transition-none";
-
-const searchClass =
-	"h-10 w-full rounded-full border border-neutral-300 bg-white px-4 text-sm text-neutral-900 placeholder:text-neutral-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
 
 type ListState =
 	| { status: "loading" }
@@ -153,15 +151,16 @@ export default function FocusTaskPicker({
 				>
 					What do you want to focus on?
 				</h1>
-				<input
+				<Input
 					ref={boxRef}
+					variant="toolbar"
 					type="search"
 					aria-label="Search tasks"
 					placeholder="Search tasks…"
 					maxLength={SEARCH_MAX_LENGTH}
 					value={query}
 					onChange={(event) => setQuery(event.target.value)}
-					className={`mt-8 ${searchClass}`}
+					className="mt-8 w-full"
 				/>
 				<div ref={listRef} className="mt-6">
 					{searching ? (

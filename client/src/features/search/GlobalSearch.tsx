@@ -6,6 +6,7 @@ import {
 	SETTINGS_ITEM,
 	visibleNav,
 } from "../../layout/sidebar/navItems";
+import { Input } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { useSettingsModal } from "../settings";
 import { useSearchResults } from "./useSearchResults";
@@ -190,7 +191,7 @@ export function GlobalSearch() {
 					<X size={18} aria-hidden />
 				</button>
 			</div>
-			<input
+			<Input
 				role="combobox"
 				aria-label="Search tasks, projects and pages"
 				aria-expanded="true"
@@ -221,7 +222,7 @@ export function GlobalSearch() {
 						choose(rows[active]);
 					}
 				}}
-				className="my-3 w-full rounded-md border border-separator bg-surface px-3 py-2 text-sm outline-none focus:border-focus focus:ring-2 focus:ring-selected"
+				className="my-3 w-full"
 			/>
 			{remote.loading && (
 				<p role="status" className="py-2 text-sm text-muted">

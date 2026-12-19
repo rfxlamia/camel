@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { TicketIntakeDraft } from "../api";
 import { proseLinkClass } from "./atomClasses";
-import { ticketIntakeInputClass } from "./inputClass";
+import { Input, Textarea } from "./ui";
 
 export type PreviewSubmitState = {
 	status:
@@ -98,12 +98,12 @@ export function PreviewScreen({
 				>
 					Title
 				</label>
-				<input
+				<Input
 					id="ticket-preview-title"
 					type="text"
 					value={title}
 					onChange={(event) => setTitle(event.target.value)}
-					className={ticketIntakeInputClass}
+					className="mt-1 w-full"
 				/>
 			</div>
 
@@ -114,12 +114,12 @@ export function PreviewScreen({
 				>
 					Description
 				</label>
-				<textarea
+				<Textarea
 					id="ticket-preview-description"
 					rows={5}
 					value={description}
 					onChange={(event) => setDescription(event.target.value)}
-					className={ticketIntakeInputClass}
+					className="mt-1 w-full"
 				/>
 			</div>
 

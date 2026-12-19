@@ -8,7 +8,6 @@ import {
 	proseLinkClass,
 	tagClass,
 } from "./atomClasses";
-import { ticketIntakeInputClass } from "./inputClass";
 
 const tokens = (s: string) => s.split(/\s+/);
 
@@ -32,13 +31,6 @@ describe("input atoms", () => {
 
 	it("disabled rules live in base", () => {
 		expect(inputBaseClass).toContain("disabled:border-line");
-	});
-
-	it("ticketIntakeInputClass has the field border exactly once", () => {
-		const hits = tokens(ticketIntakeInputClass).filter(
-			(t) => t === "border-field",
-		);
-		expect(hits).toHaveLength(1);
 	});
 });
 
