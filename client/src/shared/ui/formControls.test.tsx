@@ -317,3 +317,38 @@ describe("fieldShellClass (#362 wave 3)", () => {
 		expect(cls).not.toContain("h-10");
 	});
 });
+
+describe("touch text size (#362, 16px on coarse pointers)", () => {
+	it("keeps 14px text and switches to the base size on coarse pointers", () => {
+		for (const variant of ["default", "compact", "toolbar"] as const) {
+			const cls = fieldClass(variant).split(" ");
+			expect(cls, variant).toContain("text-sm");
+			expect(cls, variant).toContain("any-pointer-coarse:text-base");
+		}
+	});
+
+	it("applies it to textareas and selects", () => {
+		render(
+			<>
+				<Textarea aria-label="Notes" />
+				<Textarea aria-label="Short" variant="compact" />
+				<Select aria-label="Pick">
+					<option>One</option>
+				</Select>
+			</>,
+		);
+		for (const el of [
+			screen.getByRole("textbox", { name: "Notes" }),
+			screen.getByRole("textbox", { name: "Short" }),
+			screen.getByRole("combobox", { name: "Pick" }),
+		]) {
+			expect(el.className.split(" ")).toContain("any-pointer-coarse:text-base");
+		}
+	});
+
+	it("sizes the borderless input inside a field shell", () => {
+		expect(fieldShellClass().split(" ")).toContain(
+			"any-pointer-coarse:[&_input]:text-base",
+		);
+	});
+});

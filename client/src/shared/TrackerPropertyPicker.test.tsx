@@ -82,10 +82,11 @@ describe("TrackerPropertyPicker search field (#253)", () => {
 		});
 		const input = screen.getByRole("combobox", { name: "Group by…" });
 		expect(visibleLabel.closest("label")?.contains(input)).toBe(true);
-		expect(input.className).toContain("focus-visible:outline-2");
-		expect(input.className).not.toMatch(
-			/(^|\s)(focus:)?outline-(none|hidden)(\s|$)/,
-		);
+		// #362: the search is the shared compact field; focus shows the shared
+		// border and halo (Apple keeps its focus-visible outline on top).
+		const cls = input.className.split(" ");
+		expect(cls).toContain("not-aria-invalid:focus:border-focus");
+		expect(cls).toContain("not-aria-invalid:focus:shadow-focus");
 	});
 });
 
@@ -148,5 +149,63 @@ describe("TrackerPropertyPicker Escape (#253)", () => {
 
 		expect(notCancelled).toBe(false);
 		expect(onOpenChange).toHaveBeenCalledWith(false);
+	});
+});
+
+describe("TrackerPropertyPicker shared shapes (#362)", () => {
+	it("uses the compact shared field for its search", () => {
+		renderPicker();
+		const input = screen.getByRole("combobox", { name: "Group by…" });
+		const cls = input.className.split(" ");
+		expect(cls).toContain("rounded-field");
+		expect(cls).toContain("h-9");
+		expect(cls).not.toContain("border-b");
+	});
+
+	it.each([
+		["default", undefined],
+		["compact", "compact"],
+		["row", "row"],
+	] as const)("gives the %s chip trigger the theme chip radius", (_, size) => {
+		render(
+			<TrackerPropertyPicker
+				placeholder="Priority"
+				triggerLabel="Priority"
+				value="High"
+				icon={null}
+				searchPlaceholder="Priority…"
+				options={options}
+				open={false}
+				onOpenChange={vi.fn()}
+				onSelect={vi.fn()}
+				{...(size ? { size } : {})}
+			/>,
+		);
+		const cls = screen
+			.getByRole("button", { name: "Priority" })
+			.className.split(" ");
+		expect(cls).toContain("rounded-chip");
+		expect(cls).not.toContain("rounded-full");
+	});
+
+	it("leaves the icon-only inline trigger as it is", () => {
+		render(
+			<TrackerPropertyPicker
+				placeholder="Priority"
+				triggerLabel="Priority"
+				icon={null}
+				searchPlaceholder="Priority…"
+				options={options}
+				open={false}
+				onOpenChange={vi.fn()}
+				onSelect={vi.fn()}
+				variant="inline"
+			/>,
+		);
+		const cls = screen
+			.getByRole("button", { name: "Priority" })
+			.className.split(" ");
+		expect(cls).toContain("rounded-md");
+		expect(cls).not.toContain("rounded-chip");
 	});
 });

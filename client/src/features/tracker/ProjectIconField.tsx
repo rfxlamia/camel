@@ -1,7 +1,7 @@
 import { Folder } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 import { ProjectIcon } from "../../shared/ProjectIcon";
+import { fieldClass } from "../../shared/ui";
 import { LazyProjectIconPicker } from "./LazyProjectIconPicker";
 import { iconLabel } from "./projectIconSearch";
 
@@ -42,7 +42,7 @@ export default function ProjectIconField({
 				aria-expanded={open}
 				aria-controls={open ? panelId : undefined}
 				onClick={() => setOpen((current) => !current)}
-				className={`flex h-9 w-full items-center gap-2 px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${inputBaseClass} ${inputOkClass}`}
+				className={`flex w-full items-center gap-2 text-left ${fieldClass("compact")}`}
 			>
 				<ProjectIcon
 					name={value}

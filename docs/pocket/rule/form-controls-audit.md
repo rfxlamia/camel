@@ -10,7 +10,7 @@ This audit lists the client's form and selection controls and says, for each, wh
 - **Candidate:** the control still uses `inputBaseClass` or local classes. The wave column gives the planned PR. Waves are a planned order; a wave may be split again to keep each PR at 20 files or fewer. Each wave updates this file.
 - **Exception:** the control stays as it is, for a reason from the issue's list: native browser behaviour, or a specialized editor.
 
-Last updated: wave 3 (2026-12-19).
+Last updated: wave 4 (2026-12-19).
 
 ## The shared contract
 
@@ -61,24 +61,22 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 | `features/board/ContextPanelEditorView.tsx` | Card title and description fields | Migrated: `Input`, `Textarea` (default) |
 | `features/board/contextPanelPrimitives.tsx` | Duplicate input class constant | Removed |
 
-## Candidates
-
-### Wave 4: Tracker
+## Migrated (wave 4)
 
 | File | Control | Status |
 |---|---|---|
-| `features/tracker/ProjectIconField.tsx` | Icon picker trigger styled as a field | Candidate W4 |
-| `features/tracker/ProjectIconPicker.tsx` | Search field (its icon grid is in the appendix) | Candidate W4 |
-| `features/tracker/TrackerCreateModal.tsx` | Description textarea | Candidate W4 |
-| `features/tracker/TrackerDateFields.tsx` | Start and end date fields | Candidate W4 |
-| `features/tracker/TrackerListToolbar.tsx` | Search field | Candidate W4 (toolbar variant) |
-| `features/tracker/TrackerMilestoneForm.tsx` | Name and date fields | Candidate W4 |
-| `features/tracker/TrackerPhaseEditor.tsx` | Phase name fields | Candidate W4 |
-| `features/tracker/TrackerProjectCreateModal.tsx` | Project name field | Candidate W4 |
-| `features/tracker/TrackerProjectHeader.tsx` | Project name field | Candidate W4 |
-| `shared/TrackerPropertyPicker.tsx` | Chip-style trigger variants (`rounded-full`) | Candidate W4 (`Chip`) |
-| `shared/TrackerPropertyPickerPanel.tsx` | Search field in the picker | Candidate W4 |
-| `pages/TrackerDetailPage.tsx` | Title and description textareas | Candidate W4 |
+| `features/tracker/ProjectIconField.tsx` | Icon picker trigger styled as a field | Migrated: `fieldClass` (compact) on the trigger button |
+| `features/tracker/ProjectIconPicker.tsx` | Search field (its icon grid is in the appendix) | Migrated: `Input` (compact) |
+| `features/tracker/TrackerDateFields.tsx` | Start and end date fields (rail layout); date chips (chip layout) | Migrated: `Input` (compact); the chip layout takes the `rounded-chip` token |
+| `features/tracker/TrackerListToolbar.tsx` | Search field | Migrated: `Input` (toolbar, leading icon) |
+| `features/tracker/TrackerMilestoneForm.tsx` | Name and date fields | Migrated: `Input` (default) |
+| `features/tracker/TrackerPhaseEditor.tsx` | Phase name and subtitle fields | Migrated: `Input` (compact) |
+| `features/tracker/TrackerProjectCreateModal.tsx` | Project name field | Migrated: `Input` (compact) |
+| `features/tracker/TrackerProjectHeader.tsx` | Project name field | Migrated: `Input` (compact) |
+| `shared/TrackerPropertyPicker.tsx` | Chip, compact and row triggers (popover triggers, not toggles) | Migrated: `rounded-chip` token; the icon-only inline trigger is unchanged |
+| `shared/TrackerPropertyPickerPanel.tsx` | Search field in the picker | Migrated: `Input` (compact) |
+
+## Candidates
 
 ### Wave 5: everything else, then the duplicate constants
 
@@ -115,6 +113,8 @@ Radius comes from theme tokens: `rounded-field`, `rounded-chip`, `rounded-toolba
 | `features/agent/AgentComposer.tsx` | Borderless auto-grow textarea inside a composer shell, Enter to send | Exception | Specialized editor |
 | `features/chat/ui.tsx` | Chat composer textarea built on the chat library's composer input, auto-grow, Enter to send | Exception | Specialized editor |
 | `features/my-work/MyWorkNewTaskBodyParts.tsx` | Description textarea in the new-task composer | Exception | Specialized editor: borderless body of the new-task composer under the task title editor; a bordered, resizable `Textarea` would break the composer |
+| `features/tracker/TrackerCreateModal.tsx` | Description textarea in the create composer | Exception | Specialized editor: borderless body under the item title in the create composer, like the new-task composer in My Work |
+| `pages/TrackerDetailPage.tsx` | Item title and description textareas | Exception | Specialized editor: borderless page editor with an auto-growing 25px title and body text |
 
 ## Appendix: checked, not a form control
 
@@ -126,13 +126,13 @@ These files matched the inventory search but hold no text field, select, textare
 | `layout/sidebar/ModeSwitcher.tsx` | Sidebar mode segments |
 | `features/starred/StarredSidebar.tsx` | Star toggle button |
 | `features/tracker/TrackerItemsList.tsx` | Row toggle buttons |
-| `features/tracker/ProjectIconPicker.tsx` | Icon grid buttons (its search field is a W4 candidate) |
+| `features/tracker/ProjectIconPicker.tsx` | Icon grid buttons (its search field is migrated in wave 4) |
 | `features/board/DueDateCalendar.tsx` | Calendar day grid |
 | `features/settings/AvatarPartControls.tsx` | Avatar swatch buttons |
 | `features/board/ColumnSettings.tsx` | Colour swatch buttons (its fields are migrated in wave 3) |
 | `features/board/CardOptionList.tsx` | Listbox used by pickers |
 | `features/my-work/MyWorkStatusPicker.tsx` | Status menu (`menuitemradio`) |
-| `features/tracker/TrackerCreateModal.tsx` | "Create more" switch (its textarea is a W4 candidate) |
+| `features/tracker/TrackerCreateModal.tsx` | "Create more" switch (its textarea is an exception) |
 | `features/my-work/MyWorkToolbar.tsx` | Active/All scope segments (`aria-pressed`; its fields are migrated) |
 | `features/my-work/MyWorkNewTaskTargetControls.tsx` | Board/Tracker destination segments (`aria-pressed`; its selects are migrated) |
 | `features/board/BoardActiveFilters.tsx` | Removable active-filter badges: buttons that remove one filter, with no selected state; focus moves to the next badge or Clear all (#283, #336). They keep the shared `tagClass` and their own primary colours and focus outline |

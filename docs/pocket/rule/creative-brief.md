@@ -260,6 +260,7 @@ States, defined once in `fieldClass` and `chipClass`:
 - **Field default and hover:** `border-field` on `bg-surface`; hover raises the border to `border-field-hover` (enabled, valid fields only).
 - **Field focus:** `border-focus` plus the `shadow-focus` halo.
 - **Field invalid:** `aria-invalid` gives `border-error-500` and the `shadow-invalid` halo, and wins over hover and focus. `FormField` sets `aria-invalid` and links its hint and error with `aria-describedby`.
+- **Field text:** 14px (`text-sm`) with a pointer; on touch screens (coarse pointers) the base size, 16px in Pastel and 17px in Apple, so iOS Safari does not zoom in when a field gets focus. Fields not yet on the shared controls keep their own size until they migrate.
 - **Field disabled:** `bg-subtle`, `border-line`, `text-disabled`, not-allowed cursor. A readOnly field marked `aria-disabled` (kept focusable, e.g. a list at its limit) gets the same background, text and cursor, and no hover border.
 - **Chip:** neutral tone `bg-subtle text-content`, hover `bg-contrast`; a caller tone (a label colour) replaces it. Selected adds `ring-2 ring-content` and a check icon, so selection never rests on colour alone. Focus uses the `outline-focus` ring; press scales to .97 (off with reduced motion).
 - **Select:** the native `<select>` (keyboard and mobile pickers stay native) with one shared chevron. Searchable pickers stay on the Tracker property picker; no new searchable picker.
@@ -295,6 +296,17 @@ Wave 3 (Board) adds these intentional changes:
 - The Board New task dialog's column select gets the shared chevron and the field radius per theme.
 - The add-card checklist and description fields, the typed due date and the assignee field take their border, focus and disabled colours from the theme tokens, so Apple dark draws them in its own colours.
 - Active filter badges are remove buttons, not selectable chips, and stay as they are.
+
+Wave 4 (Tracker) adds these intentional changes:
+
+- Project create and rename, phase name and subtitle, and the project icon search use the compact field (padding 12px to 10px); the project icon trigger looks like a compact field and shows focus with the shared border and halo.
+- Milestone name and date fields were 44px tall on every pointer; they now use the default 40px field.
+- Rail date fields (item detail rail, phase editor, row date popover) grow from about 30px to the compact 36px.
+- Tracker list search uses the toolbar field like My Work: pill in Pastel, 8px in Apple, surface background instead of a grey fill; its search icon is 15px in `text-muted` with 36px start padding, as in My Work.
+- The property picker's search, in Tracker and in the Board card option lists, is now a compact bordered field inside the popover instead of a borderless row with a bottom rule. Focus shows the shared border and halo (Apple keeps its focus outline).
+- Property picker triggers take the theme chip radius. Only the small compact and row triggers change on screen: from a pill to 8px in Apple. That includes the compact pickers on Board cards.
+- The Tracker item page title and description, and the create composer's description, stay borderless editors.
+- On touch screens every shared field uses the base text size (16px Pastel, 17px Apple) instead of 14px, so the 16px-to-14px changes in waves 2 and 3 apply to pointer screens only.
 
 ### Badge / Tag
 Radius pill. Font 700 12px. Padding 6px 10px; **dense** size 4px 10px for inline/row chips. Variants = 6 category colors (`{cat}-200` bg + `{cat}-700` text) and **status** (semantic `-100` bg + `-900` text; primary uses `-100` + `-800`). Status chips are shape-only: pill + 700 + 12px in the dense size (`tagClass`); colors stay semantic.

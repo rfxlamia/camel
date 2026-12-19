@@ -1,7 +1,7 @@
 import { FolderKanban, X } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { ApiError, api } from "../../api";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
+import { Input } from "../../shared/ui";
 import ProjectIconField from "./ProjectIconField";
 
 interface Props {
@@ -105,14 +105,15 @@ export default function TrackerProjectCreateModal({
 						>
 							Project name
 						</label>
-						<input
+						<Input
 							id="tracker-project-create-name"
 							type="text"
 							value={name}
 							onChange={(e) => setName(e.target.value)}
 							placeholder="e.g. Rilis v2"
 							autoFocus
-							className={`h-9 w-full px-3 text-sm ${inputBaseClass} ${inputOkClass}`}
+							variant="compact"
+							className="w-full"
 						/>
 						<div className="mt-3">
 							<ProjectIconField value={icon} onChange={setIcon} />

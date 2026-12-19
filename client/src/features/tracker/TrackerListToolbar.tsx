@@ -8,6 +8,7 @@ import {
 	TRACKER_GROUP_BY_LABELS,
 	type TrackerGroupBy,
 } from "../../shared/trackerUtils";
+import { Input } from "../../shared/ui";
 
 const GROUP_BY_ORDER: TrackerGroupBy[] = ["status", "project", "priority"];
 
@@ -58,19 +59,14 @@ export default function TrackerListToolbar({
 			<div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-neutral-200 border-b px-4 py-2 md:px-6">
 				<label className="grid min-w-0 basis-full gap-1 font-medium text-neutral-700 text-xs sm:max-w-xs sm:flex-1">
 					{searchLabel}
-					<span className="relative">
-						<Search
-							size={14}
-							className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-neutral-600"
-							aria-hidden
-						/>
-						<input
-							type="search"
-							value={search}
-							onChange={(e) => onSearchChange(e.target.value)}
-							className="h-9 w-full rounded-md border border-field bg-neutral-100 hover:border-field-hover pr-3 pl-8 text-neutral-900 text-sm any-pointer-coarse:h-11 hover:bg-neutral-200/70 focus:bg-white focus-visible:outline-2 focus-visible:outline-primary-600"
-						/>
-					</span>
+					<Input
+						variant="toolbar"
+						type="search"
+						leadingIcon={<Search size={15} />}
+						className="w-full"
+						value={search}
+						onChange={(e) => onSearchChange(e.target.value)}
+					/>
 				</label>
 				{groupBy && (
 					<TrackerPropertyPicker

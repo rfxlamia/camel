@@ -148,7 +148,8 @@ describe("Workspace forms (#362 wave 2)", () => {
 			const input = screen.getByLabelText(name);
 			expectDefaultField(input);
 			expect(input.className).toContain("text-sm");
-			expect(input.className).not.toContain("text-base");
+			// 14px on fine pointers; only the coarse-pointer variant is base size.
+			expect(input.className.split(" ")).not.toContain("text-base");
 			expect(input.getAttribute("aria-invalid")).not.toBe("true");
 			fireEvent.change(input, { target: { value: "" } });
 			expect(input.getAttribute("aria-invalid")).toBe("true");

@@ -1,8 +1,8 @@
 import { MoreHorizontal, Pencil } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef } from "react";
 import { PageHeaderPortal } from "../../layout/pageHeaderSlot";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 import { isProjectOverdue, rollup } from "../../shared/trackerRollup";
+import { Input } from "../../shared/ui";
 import type { TrackerItem, TrackerProject } from "../../types";
 import { TrackerHealthPill } from "./TrackerHealthPill";
 import { TrackerProgressChip } from "./TrackerProgressBar";
@@ -70,13 +70,14 @@ export default function TrackerProjectHeader({
 							<span className="mb-1 block font-medium text-neutral-700 text-sm">
 								Project name
 							</span>
-							<input
+							<Input
 								type="text"
 								aria-label="Project name"
 								value={nameDraft}
 								onChange={(e) => onNameDraftChange(e.target.value)}
 								onKeyDown={handleRenameKeyDown}
-								className={`h-9 w-full px-3 text-sm ${inputBaseClass} ${inputOkClass}`}
+								variant="compact"
+								className="w-full"
 							/>
 						</label>
 						<div className="flex gap-2">

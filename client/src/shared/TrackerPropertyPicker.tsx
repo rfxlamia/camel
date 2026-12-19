@@ -232,14 +232,14 @@ export function TrackerPropertyPicker({
 								open ? "bg-neutral-200" : ""
 							}`
 						: compact
-							? `inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-white px-1.5 py-0.5 text-neutral-600 text-xs transition-colors any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${open ? "border-primary-600 shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.12)]" : ""}`
+							? `inline-flex items-center gap-1 rounded-chip border border-neutral-200 bg-white px-1.5 py-0.5 text-neutral-600 text-xs transition-colors any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${open ? "border-primary-600 shadow-[0_0_0_3px_oklch(55%_0.171_290_/_0.12)]" : ""}`
 							: isRow
-								? `inline-flex w-full min-w-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-xs transition-colors any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+								? `inline-flex w-full min-w-0 items-center gap-1 rounded-chip px-1.5 py-0.5 text-xs transition-colors any-pointer-coarse:min-h-11 any-pointer-coarse:min-w-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
 										chosen
 											? "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
 											: "text-neutral-600 hover:bg-neutral-100"
 									} ${open ? "shadow-[0_0_0_2px_oklch(55%_0.171_290_/_0.35)]" : ""}`
-								: `inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-sm transition-colors any-pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+								: `inline-flex h-8 items-center gap-1.5 rounded-chip border px-2.5 text-sm transition-colors any-pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
 										chosen
 											? "border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50"
 											: "border-neutral-200 bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
