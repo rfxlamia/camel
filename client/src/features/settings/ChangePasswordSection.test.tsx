@@ -80,7 +80,10 @@ describe("ChangePasswordSection", () => {
 			);
 		});
 		await waitFor(() => {
-			expect(showToast).toHaveBeenCalledWith("Password changed", "success");
+			expect(showToast).toHaveBeenCalledWith(
+				"Password changed. AI tokens stay active until you revoke them.",
+				"success",
+			);
 		});
 		expect(
 			(screen.getByLabelText("Current password") as HTMLInputElement).value,
@@ -88,6 +91,11 @@ describe("ChangePasswordSection", () => {
 		expect(
 			(screen.getByLabelText("Confirm new password") as HTMLInputElement).value,
 		).toBe("");
+	});
+
+	it("warns that AI tokens stay active", () => {
+		render(<ChangePasswordSection />);
+		expect(screen.getByText(/leaves AI tokens active/)).toBeTruthy();
 	});
 
 	it("keeps the autocomplete hints for password managers", () => {

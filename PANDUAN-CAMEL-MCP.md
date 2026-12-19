@@ -31,7 +31,9 @@ Dengan Camel MCP, kamu bisa meminta Codex membaca board, membuat task, dan mempe
 
 ## 3. Hubungkan ke Codex
 
-Jalankan blok berikut di PowerShell 7. Masukkan alamat server yang diberikan admin, misalnya `https://camel.ggfsystem.com` jika fitur sudah dirilis di sana. Untuk pengujian dengan server lokal yang berjalan di komputer sendiri, gunakan `http://localhost:5183`. Jangan tambahkan `/board` atau `/api`.
+Jalankan blok berikut di PowerShell 7. Masukkan alamat server yang diberikan admin, misalnya `https://camel.ggfsystem.com` jika fitur sudah dirilis di sana. Untuk pengujian dengan server lokal yang berjalan di komputer sendiri, gunakan `http://localhost:3001`. Jika API memakai port lain, isi origin port itu. Jangan tambahkan `/board` atau `/api`.
+
+Blok ini menyimpan token ke disk hanya setelah Codex mencatat alamat dan Workspace ID. `codex mcp add` mengganti pendaftaran `camel` yang sudah ada. Jika blok berhenti sebelum baris token, file token yang lama tidak berubah.
 
 Ketika muncul permintaan **Token Camel**, klik **Copy token** di Camel lalu tempel di PowerShell. Jika salin otomatis ditolak browser, tekan **Ctrl+C** pada teks yang dipilih. Input token di terminal disamarkan.
 
@@ -51,8 +53,10 @@ $key = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'token.dpapi') | Conver
 $env:CAMEL_TOKEN = [Net.NetworkCredential]::new('', $key).Password
 & node (Join-Path $PSScriptRoot 'camel-mcp.mjs')
 '@ | Set-Content -LiteralPath $runner
-Read-Host 'Token Camel' -AsSecureString | ConvertFrom-SecureString | Set-Content -LiteralPath (Join-Path $dir 'token.dpapi')
+$secret = Read-Host 'Token Camel' -AsSecureString
 codex mcp add camel --env "CAMEL_URL=$origin" --env "CAMEL_WORKSPACE=$id" -- pwsh -NoProfile -NonInteractive -File $runner
+if ($LASTEXITCODE -ne 0) { throw 'Pendaftaran Codex gagal. Token yang tersimpan tidak diubah.' }
+$secret | ConvertFrom-SecureString | Set-Content -LiteralPath (Join-Path $dir 'token.dpapi')
 codex mcp get camel
 ```
 
@@ -74,7 +78,7 @@ MCP hanya bekerja saat dipanggil. Skill `camel-ai` bersifat opsional. Jika beber
 
 ## 5. Ganti atau cabut token
 
-Jika token bocor, segera klik **Revoke** pada token terkait di **Your active tokens**. Untuk mengganti izin atau memperpanjang akses, buat token baru pada akun dan workspace yang sama. Jika memakai langkah 3, jalankan blok ini di PowerShell 7, tempel token baru saat diminta, lalu mulai ulang Codex.
+Mengganti password Camel tidak mencabut token. Jika token bocor, segera klik **Revoke** pada token terkait di **Your active tokens**. Untuk mengganti izin atau memperpanjang akses, buat token baru pada akun dan workspace yang sama. Blok di bawah hanya mengganti token untuk server dan workspace yang sedang terdaftar. Untuk akun, server, atau workspace lain, ulangi bagian 3 agar alamat dan token diganti bersama-sama. Jalankan blok ini di PowerShell 7, tempel token baru saat diminta, lalu mulai ulang Codex.
 
 ```powershell
 $file = Join-Path $env:LOCALAPPDATA 'CamelMCP\token.dpapi'

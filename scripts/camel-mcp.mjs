@@ -13,6 +13,7 @@ const fields = {
 	phaseId: int,
 	labelIds: { type: "array", items: int },
 };
+const clearableId = { type: ["integer", "null"], minimum: 1 };
 const card = { id: int, version: { type: "integer", minimum: 0 } };
 const definitions = [
 	["board", "tasks:read", "GET", "/board", {}],
@@ -33,7 +34,13 @@ const definitions = [
 		"tasks:update",
 		"PATCH",
 		"/cards/:id",
-		{ ...card, ...fields },
+		{
+			...card,
+			...fields,
+			priorityId: clearableId,
+			projectId: clearableId,
+			phaseId: clearableId,
+		},
 		["id", "version"],
 	],
 	[
@@ -155,6 +162,29 @@ export async function rpc({ method, params }, call) {
 	}
 }
 
+export function describeHttpFailure(status, payload) {
+	const record = payload && typeof payload === "object" ? payload : {};
+	const error =
+		typeof record.error === "string" ? record.error.slice(0, 200) : "";
+	const fields =
+		record.fieldErrors && typeof record.fieldErrors === "object"
+			? Object.entries(record.fieldErrors)
+					.filter(
+						(entry) =>
+							typeof entry[0] === "string" && typeof entry[1] === "string",
+					)
+					.slice(0, 5)
+					.map(([key, value]) => key + ": " + value.slice(0, 80))
+					.join("; ")
+			: "";
+	const detail = [error, fields].filter(Boolean).join(" ").slice(0, 300);
+	const reload =
+		status === 409 && record.code === "version_conflict"
+			? " Reload task before retrying."
+			: "";
+	return "Camel HTTP " + status + (detail ? " " + detail : "") + reload;
+}
+
 async function start() {
 	const { CAMEL_URL, CAMEL_WORKSPACE, CAMEL_TOKEN } = process.env;
 	const url = new URL(CAMEL_URL);
@@ -182,12 +212,15 @@ async function start() {
 				signal: AbortSignal.timeout(30000),
 			},
 		);
-		if (!response.ok)
-			throw Error(
-				"Camel HTTP " +
-					response.status +
-					(response.status === 409 ? " Reload task before retrying." : ""),
-			);
+		if (!response.ok) {
+			let payload = null;
+			try {
+				payload = await response.json();
+			} catch {
+				payload = null;
+			}
+			throw Error(describeHttpFailure(response.status, payload));
+		}
 		return response.status === 204 ? { success: true } : response.json();
 	}
 	for await (const line of createInterface({ input: process.stdin })) {

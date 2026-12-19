@@ -36,8 +36,11 @@ export function AiPanel() {
 export function AiTokens({ workspaceId }: { workspaceId: number }) {
 	const path = "/workspaces/" + workspaceId + "/ai-tokens";
 	const [items, setItems] = useState<Item[]>([]);
-	const [secret, setSecret] = useState("");
+	const [secret, setSecret] = useState<{ id: number; value: string } | null>(
+		null,
+	);
 	const [busy, setBusy] = useState(true);
+	const [loadError, setLoadError] = useState("");
 	const [error, setError] = useState("");
 	useEffect(() => {
 		let live = true;
@@ -48,7 +51,7 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 				},
 				() => {
 					if (live)
-						setError("Could not load tokens. Reopen settings to retry.");
+						setLoadError("Could not load tokens. Reopen settings to retry.");
 				},
 			)
 			.finally(() => {
@@ -69,7 +72,7 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 					{ userInitiated: true, userAction: "submit" },
 				);
 				setItems((old) => old.filter((item) => item.id !== data));
-				setSecret("");
+				setSecret((current) => (current?.id === data ? null : current));
 			} else {
 				const result = await request<{ token: string; item: Item }>(
 					path,
@@ -83,8 +86,17 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 					},
 					{ userInitiated: true, userAction: "submit" },
 				);
-				setSecret(result.token);
-				setItems((old) => [result.item, ...old]);
+				setSecret({ id: result.item.id, value: result.token });
+				setItems((old) => [
+					result.item,
+					...old.filter((item) => item.id !== result.item.id),
+				]);
+			}
+			try {
+				setItems(await request<Item[]>(path));
+				setLoadError("");
+			} catch {
+				setLoadError("Could not load tokens. Reopen settings to retry.");
 			}
 		} catch {
 			setError("Change failed. Select a permission and check your connection.");
@@ -95,7 +107,7 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 	return (
 		<div className="space-y-5 text-sm">
 			{secret ? (
-				<NewToken secret={secret} onDone={() => setSecret("")} />
+				<NewToken secret={secret.value} onDone={() => setSecret(null)} />
 			) : (
 				<form
 					className="space-y-4"
@@ -147,9 +159,14 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 					</button>
 				</form>
 			)}
+			{loadError && <p role="alert">{loadError}</p>}
 			{error && <p role="alert">{error}</p>}
 			<h3 className="font-semibold">Your active tokens</h3>
-			{!items.length && !error && (
+			<p>
+				A password change does not revoke these tokens. Use Revoke on a token to
+				disconnect it.
+			</p>
+			{!items.length && !loadError && (
 				<p>{busy ? "Loading…" : "No active tokens in this workspace."}</p>
 			)}
 			{items.map((item) => (
