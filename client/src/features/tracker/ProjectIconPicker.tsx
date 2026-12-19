@@ -5,11 +5,11 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
 import ProjectIconGlyph, {
 	isProjectIconName,
 	projectIconNames,
 } from "../../shared/ProjectIconGlyph";
+import { Input } from "../../shared/ui";
 import {
 	filterIconNames,
 	iconLabel,
@@ -88,7 +88,7 @@ export default function ProjectIconPicker({
 			<label htmlFor={`${id}-search`} className="sr-only">
 				Search icons
 			</label>
-			<input
+			<Input
 				id={`${id}-search`}
 				type="text"
 				value={query}
@@ -96,7 +96,8 @@ export default function ProjectIconPicker({
 				onKeyDown={handleSearchKeyDown}
 				placeholder="Search icons…"
 				autoFocus
-				className={`h-9 w-full px-3 text-sm ${inputBaseClass} ${inputOkClass}`}
+				variant="compact"
+				className="w-full"
 			/>
 			<p
 				role="status"
