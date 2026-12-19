@@ -4,11 +4,8 @@ import {
 	unstable_useComposerInput,
 } from "@assistant-ui/react";
 import { useEffect } from "react";
-import {
-	buttonPrimaryClass,
-	inputBaseClass,
-	inputOkClass,
-} from "../../shared/atomClasses";
+import { buttonPrimaryClass } from "../../shared/atomClasses";
+import { textareaClass } from "../../shared/ui";
 import { ChatMessage } from "./ChatMessage";
 import { useChatStreamContext } from "./ChatRuntimeProvider";
 
@@ -61,7 +58,7 @@ function ChatComposer() {
 				<ComposerPrimitive.Input
 					rows={1}
 					placeholder="Message Camel…"
-					className={`max-h-40 min-h-[2.5rem] flex-1 resize-none px-3 py-2 text-sm ${inputBaseClass} ${inputOkClass}`}
+					className={`${textareaClass()} max-h-40 min-h-[2.5rem] flex-1 resize-none`}
 				/>
 				<ComposerPrimitive.Send className={buttonPrimaryClass}>
 					Send

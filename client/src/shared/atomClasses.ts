@@ -1,14 +1,5 @@
 /** Brand atom class strings (creative-brief "Atoms"). Compose, don't copy. */
 
-/** Input shell. Always combine with exactly one of inputOkClass / inputErrClass. */
-export const inputBaseClass =
-	"rounded-md border bg-surface text-content placeholder:text-muted focus:outline-none disabled:cursor-not-allowed disabled:border-line disabled:bg-subtle disabled:text-disabled";
-
-export const inputOkClass =
-	"border-field hover:border-field-hover focus:border-focus focus:shadow-focus";
-
-export const inputErrClass = "border-error-500 focus:shadow-invalid";
-
 /** Status chip shape; colors are supplied by the site. */
 export const tagClass =
 	"inline-flex items-center rounded-pill px-2.5 py-1 text-xs font-semibold";

@@ -9,8 +9,6 @@ import type {
  * Shared field controls (#362). Features pass values, options, callbacks and
  * layout (width, margin); shape, size, colour and states live here and in the
  * theme tokens (`rounded-field`, `rounded-toolbar`, `border-field`, ...).
- * The older `inputBaseClass`/`inputOkClass` atoms in atomClasses.ts remain
- * only for controls not yet migrated (the audit removes them in wave 5).
  */
 export type FieldVariant = "default" | "compact" | "toolbar";
 
@@ -105,6 +103,20 @@ export type TextareaProps = ComponentPropsWithRef<"textarea"> & {
 	variant?: Exclude<FieldVariant, "toolbar">;
 };
 
+/**
+ * The Textarea look without its resize rule, for a textarea a library renders
+ * (e.g. the chat composer, which grows with its text and sets its own bounds).
+ */
+export function textareaClass(
+	variant: Exclude<FieldVariant, "toolbar"> = "default",
+): string {
+	return join(
+		FIELD_BASE,
+		FIELD_SIZE[variant],
+		variant === "compact" && "py-1.5",
+	);
+}
+
 export function Textarea({
 	variant = "default",
 	className,
@@ -113,13 +125,7 @@ export function Textarea({
 	return (
 		<textarea
 			{...props}
-			className={join(
-				FIELD_BASE,
-				FIELD_SIZE[variant],
-				variant === "compact" && "py-1.5",
-				"resize-y",
-				className,
-			)}
+			className={join(textareaClass(variant), "resize-y", className)}
 		/>
 	);
 }

@@ -1,36 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import {
-	inputBaseClass,
-	inputErrClass,
-	inputOkClass,
-	linkClass,
-	proseLinkClass,
-	tagClass,
-} from "./atomClasses";
+import * as atoms from "./atomClasses";
+import { linkClass, proseLinkClass, tagClass } from "./atomClasses";
 
 const tokens = (s: string) => s.split(/\s+/);
 
-describe("input atoms", () => {
-	it("base carries no border color, padding or size", () => {
-		expect(inputBaseClass).not.toMatch(
-			/(^|\s)border-(neutral|primary|error)-\d/,
-		);
-		expect(inputBaseClass).not.toMatch(
-			/(^|\s)(p[xy]?-\d|text-(sm|base|xs)(\s|$))/,
-		);
-	});
-
-	it("ok and err are mutually exclusive on border color", () => {
-		expect(inputOkClass).toContain("border-field");
-		expect(inputOkClass).not.toContain("border-error-500");
-		expect(inputErrClass).toContain("border-error-500");
-		expect(inputErrClass).not.toMatch(/border-neutral-\d/);
-		expect(inputErrClass).not.toContain("focus:border-focus");
-	});
-
-	it("disabled rules live in base", () => {
-		expect(inputBaseClass).toContain("disabled:border-line");
+describe("input atoms (#362)", () => {
+	it("are gone: fields use the shared controls in shared/ui", () => {
+		for (const name of ["inputBaseClass", "inputOkClass", "inputErrClass"])
+			expect(Object.keys(atoms), name).not.toContain(name);
 	});
 });
 

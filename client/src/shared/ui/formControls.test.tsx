@@ -9,6 +9,7 @@ import {
 	Input,
 	Select,
 	Textarea,
+	textareaClass,
 } from "./index";
 
 afterEach(cleanup);
@@ -386,5 +387,31 @@ describe("Input trailing slot (#362 wave 5b)", () => {
 		);
 		const input = screen.getByRole("textbox", { name: "Both" });
 		expect(tokens(input)).toEqual(expect.arrayContaining(["pl-9", "pr-11"]));
+	});
+});
+
+describe("textareaClass (#362 wave 5b)", () => {
+	it("is the Textarea look without the resize rule, for library textareas", () => {
+		const cls = textareaClass().split(" ");
+		for (const t of [
+			"rounded-field",
+			"border-field",
+			"px-3",
+			"py-2",
+			"text-sm",
+			"any-pointer-coarse:text-base",
+		])
+			expect(cls, t).toContain(t);
+		expect(cls).not.toContain("resize-y");
+		expect(cls.some((t) => /^h-\d/.test(t))).toBe(false);
+		expect(textareaClass("compact").split(" ")).toContain("py-1.5");
+	});
+
+	it("is what Textarea renders, plus resize-y", () => {
+		render(<Textarea aria-label="Notes" />);
+		const el = screen.getByRole("textbox", { name: "Notes" });
+		expect(tokens(el)).toEqual(
+			expect.arrayContaining([...textareaClass().split(" "), "resize-y"]),
+		);
 	});
 });

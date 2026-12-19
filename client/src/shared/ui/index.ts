@@ -17,4 +17,5 @@ export {
 	type SelectProps,
 	Textarea,
 	type TextareaProps,
+	textareaClass,
 } from "./formControls";
