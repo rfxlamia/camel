@@ -161,6 +161,8 @@ const item = {
 };
 
 beforeEach(() => {
+	mockGetTrackerItem.mockReset();
+	mockUpdateTrackerItem.mockReset();
 	mockListTrackerProjects.mockResolvedValue([projectA, projectB]);
 	mockGetTrackerItem.mockResolvedValue(item);
 	mockGetTrackerChangelog.mockResolvedValue({
@@ -502,10 +504,19 @@ describe("TrackerDetailPage", () => {
 		});
 		render(<TrackerDetailPage />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
-		sseHandler?.({ type: "tracker.updated", trackerItemId: 42 });
-		sseHandler?.({ type: "tracker.updated", trackerItemId: 42 });
-		resolveFresh({ ...item, title: "Fresh title", version: 4 });
-		resolveStale({ ...item, title: "Stale title", version: 3 });
+		const handler = await waitFor(() => {
+			if (!sseHandler) throw new Error("Waiting for tracker subscription");
+			return sseHandler;
+		});
+		act(() => {
+			handler({ type: "tracker.updated", trackerItemId: 42 });
+			handler({ type: "tracker.updated", trackerItemId: 42 });
+		});
+		expect(mockGetTrackerItem).toHaveBeenCalledTimes(3);
+		await act(async () => {
+			resolveFresh({ ...item, title: "Fresh title", version: 4 });
+			resolveStale({ ...item, title: "Stale title", version: 3 });
+		});
 		await waitFor(() =>
 			expect(screen.getByDisplayValue("Fresh title")).toBeTruthy(),
 		);

@@ -57,6 +57,11 @@ test.each([
 	});
 	try {
 		render(<AiTokens workspaceId={1} />);
+		const days = screen.getByRole("combobox", {
+			name: "Expires in",
+		}) as HTMLSelectElement;
+		expect(days.value).toBe("30");
+		fireEvent.change(days, { target: { value: "90" } });
 		const input = screen.getByLabelText("Token name");
 		fireEvent.change(input, { target: { value: "Laptop" } });
 		const generate = screen.getByRole("button", { name: "Generate token" });
@@ -64,6 +69,8 @@ test.each([
 			expect((generate as HTMLButtonElement).disabled).toBe(false),
 		);
 		fireEvent.click(generate);
+		const post = request.mock.calls.find(([, init]) => init?.method === "POST");
+		expect(JSON.parse(post?.[1].body)).toMatchObject({ days: 90 });
 		const secret = (await screen.findByLabelText(
 			"New token",
 		)) as HTMLInputElement;
