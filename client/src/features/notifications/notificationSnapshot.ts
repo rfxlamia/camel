@@ -30,14 +30,18 @@ export function prependNotification(
 export function readNotification(id: number): NotificationUpdate {
 	const readAt = new Date().toISOString();
 	return (snapshot) => {
-		if (!snapshot.notifications.some((n) => n.id === id && n.readAt === null))
-			return snapshot;
+		const target = snapshot.notifications.find(
+			(n) => n.id === id && n.readAt === null,
+		);
+		if (!target) return snapshot;
 		return {
 			...snapshot,
 			notifications: snapshot.notifications.map((n) =>
 				n.id === id && n.readAt === null ? { ...n, readAt } : n,
 			),
-			unreadCount: Math.max(0, snapshot.unreadCount - 1),
+			unreadCount: target.sourceDeleted
+				? snapshot.unreadCount
+				: Math.max(0, snapshot.unreadCount - 1),
 		};
 	};
 }
