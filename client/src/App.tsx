@@ -6,7 +6,12 @@ import { FocusSessionProvider } from "./features/focus";
 import { MyWorkCountProvider } from "./features/my-work";
 import { ThemeProvider } from "./features/settings";
 import { StarredProvider } from "./features/starred";
-import { InviteJoinPage, InviteSignedOutPage } from "./features/workspaces";
+import {
+	clearPendingInvite,
+	InviteJoinPage,
+	InviteSignedOutPage,
+	PostAuthRedirect,
+} from "./features/workspaces";
 import AppLayout from "./layout/AppLayout";
 import LandingPage from "./layout/LandingPage";
 import ActivityPage from "./pages/ActivityPage";
@@ -54,7 +59,7 @@ const router = createBrowserRouter([
 		Component: AppLayout,
 		HydrateFallback: LoadingScreen,
 		children: [
-			{ index: true, element: <Navigate to="/board" replace /> },
+			{ index: true, element: <PostAuthRedirect /> },
 			{
 				path: "board",
 				Component: BoardPage,
@@ -147,7 +152,7 @@ const router = createBrowserRouter([
 			},
 			{ path: "activity", Component: ActivityPage },
 			{ path: "settings", Component: SettingsPage },
-			{ path: "*", element: <Navigate to="/board" replace /> },
+			{ path: "*", element: <PostAuthRedirect /> },
 		],
 	},
 ]);
@@ -223,7 +228,10 @@ export default function App() {
 							current?.id === user.id ? { ...current, displayName } : current,
 						)
 					}
-					onSignedOut={() => setUser(null)}
+					onSignedOut={() => {
+						clearPendingInvite();
+						setUser(null);
+					}}
 				>
 					<PresenceProvider>
 						<BoardProvider>

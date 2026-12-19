@@ -1,10 +1,18 @@
+import { useEffect } from "react";
+import { useParams } from "react-router";
 import {
 	buttonPrimaryClass,
 	buttonSecondaryClass,
 } from "../../shared/atomClasses";
+import { savePendingInvite } from "./pendingInvite";
 
 /** Logged-out landing for an invite link. Shows no workspace details. */
 export function InviteSignedOutPage() {
+	const { token } = useParams();
+	useEffect(() => {
+		if (token) savePendingInvite(token);
+	}, [token]);
+
 	return (
 		<div className="flex min-h-screen items-center justify-center bg-neutral-100 p-4">
 			<div className="w-full max-w-sm">

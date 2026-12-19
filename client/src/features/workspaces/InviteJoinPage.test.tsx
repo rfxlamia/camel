@@ -37,6 +37,7 @@ vi.mock("../../shared/ToastContext", () => ({
 
 import { ApiError } from "../../api";
 import { InviteJoinPage } from "./InviteJoinPage";
+import { peekPendingInvite, savePendingInvite } from "./pendingInvite";
 
 const TOKEN = "T".repeat(43);
 
@@ -73,6 +74,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("InviteJoinPage", () => {
+	it("consumes the waiting token when the page opens", async () => {
+		savePendingInvite(TOKEN);
+		previewInviteLink.mockResolvedValue(valid);
+		renderPage();
+		await screen.findByRole("heading", { name: /invited to Acme/ });
+		expect(peekPendingInvite()).toBeNull();
+	});
+
 	it("shows the workspace and does not join on open", async () => {
 		previewInviteLink.mockResolvedValue(valid);
 		renderPage();

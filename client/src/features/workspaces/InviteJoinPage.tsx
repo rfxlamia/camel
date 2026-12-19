@@ -4,6 +4,7 @@ import {
 	buttonPrimaryClass,
 	buttonSecondaryClass,
 } from "../../shared/atomClasses";
+import { clearPendingInvite } from "./pendingInvite";
 import { useInviteJoin } from "./useInviteJoin";
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -30,6 +31,8 @@ export function InviteJoinPage() {
 		navigate("/board", { replace: true }),
 	);
 	const headingRef = useRef<HTMLHeadingElement>(null);
+	// The user has landed on the invite, so the waiting token is consumed.
+	useEffect(() => clearPendingInvite(), []);
 	// Focus the heading whenever the page settles into a new state.
 	useEffect(() => {
 		if (state.kind !== "loading") headingRef.current?.focus();
