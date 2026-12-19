@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { pathForLog } from "../lib/log-path.js";
 import { logger } from "../lib/logger.js";
 
 const SENSITIVE_PATTERNS = [
@@ -81,7 +82,7 @@ export function createErrorHandler() {
 			err,
 			statusCode: err.statusCode,
 			code: err.code,
-			path: sanitizeForLog(req.path),
+			path: sanitizeForLog(pathForLog(req.path)),
 			method: sanitizeForLog(req.method),
 			ip: req.ip,
 			userAgent: sanitizeForLog(req.get("user-agent")),

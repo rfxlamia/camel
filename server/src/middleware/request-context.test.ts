@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { logger, requestContext } from "../lib/logger.js";
 import { requestContextMiddleware } from "./request-context.js";
 
-function run(inbound?: string) {
-	const req = { get: vi.fn(() => inbound), method: "GET", path: "/x" } as any;
+function run(inbound?: string, path = "/x") {
+	const req = { get: vi.fn(() => inbound), method: "GET", path } as any;
 	const res = Object.assign(new EventEmitter(), {
 		setHeader: vi.fn(),
 		statusCode: 200,
@@ -43,6 +43,17 @@ describe("requestContextMiddleware", () => {
 			expect.objectContaining({ requestId: "abc-123", status: 200 }),
 			"request completed",
 		);
+		info.mockRestore();
+	});
+
+	it("never logs an invite token from the path", () => {
+		const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+		const token = "Z".repeat(43);
+		const { res } = run(undefined, `/${token}/join`);
+		res.emit("finish");
+		const fields = info.mock.calls[0][0] as unknown as { path: string };
+		expect(fields.path).toBe("/:token/join");
+		expect(JSON.stringify(info.mock.calls)).not.toContain(token);
 		info.mockRestore();
 	});
 });
