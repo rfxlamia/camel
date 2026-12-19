@@ -1008,7 +1008,7 @@ describe("Cycle Map — map data (unit)", () => {
 			"FloatingChatButton.tsx",
 			"TicketIntakeChatOverlay.tsx",
 			"PreviewScreen.tsx",
-			"inputClass.ts",
+			// inputClass.ts was removed by #362 (shared form controls).
 			"AutoErrorListener.tsx",
 			"TicketIntakeChatPanel.tsx",
 			"TicketIntakeChatPanel.test.tsx",

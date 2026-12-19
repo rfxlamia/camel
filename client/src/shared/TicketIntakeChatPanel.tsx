@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useBoard } from "../features/board";
-import { ticketIntakeInputClass } from "./inputClass";
 import { PreviewScreen } from "./PreviewScreen";
+import { Textarea } from "./ui";
 import { useTicketIntakeChat } from "./useTicketIntakeChat";
 import { useWorkspace } from "./WorkspaceContext";
 
@@ -90,7 +90,7 @@ export function ChatPanel({ onClose, chat: chatOverride }: ChatPanelProps) {
 				<label htmlFor="ticket-intake-input" className="sr-only">
 					Your message
 				</label>
-				<textarea
+				<Textarea
 					id="ticket-intake-input"
 					rows={3}
 					value={input}
@@ -102,7 +102,7 @@ export function ChatPanel({ onClose, chat: chatOverride }: ChatPanelProps) {
 						}
 					}}
 					placeholder="Describe the issue..."
-					className={ticketIntakeInputClass}
+					className="mt-1 w-full"
 				/>
 				<div className="mt-2 flex justify-end gap-2">
 					<button

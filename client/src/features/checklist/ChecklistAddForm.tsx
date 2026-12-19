@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Input } from "../../shared/ui";
 
 /** "Add an item" field; keeps the text when the add fails. */
 export function ChecklistAddForm({
@@ -20,7 +21,8 @@ export function ChecklistAddForm({
 
 	return (
 		<div className="mt-3 flex gap-2">
-			<input
+			<Input
+				variant="compact"
 				type="text"
 				aria-label="Add an item"
 				placeholder="Add an item"
@@ -34,7 +36,7 @@ export function ChecklistAddForm({
 						void add();
 					}
 				}}
-				className="min-w-0 flex-1 rounded-md border border-neutral-200 px-3 py-1.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+				className="min-w-0 flex-1"
 			/>
 			<button
 				type="button"

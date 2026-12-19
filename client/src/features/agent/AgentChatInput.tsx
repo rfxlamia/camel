@@ -1,6 +1,6 @@
 import { Send } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
-import { inputBaseClass, inputOkClass } from "../../shared/atomClasses";
+import { Input } from "../../shared/ui";
 
 // Message input docked at the bottom of the agent chat panel.
 
@@ -34,9 +34,9 @@ export default function AgentChatInput({
 					e.preventDefault();
 					if (!sendDisabled) void onSend();
 				}}
-				className="flex gap-2"
+				className="flex items-center gap-2"
 			>
-				<input
+				<Input
 					type="text"
 					value={input}
 					onChange={(e) => setInput(e.target.value)}
@@ -52,7 +52,7 @@ export default function AgentChatInput({
 										: "Refine the board..."
 					}
 					disabled={inputDisabled}
-					className={`flex-1 px-3 py-2 text-sm ${inputBaseClass} ${inputOkClass}`}
+					className="min-w-0 flex-1"
 				/>
 				<button
 					type="submit"

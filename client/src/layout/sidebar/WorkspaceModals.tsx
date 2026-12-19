@@ -1,8 +1,8 @@
 import { Plus, X } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
+import { Input } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { WorkspaceInvite } from "../../types";
-import { inputClass } from "./shared";
 import { WorkspaceSwitchConfirmation } from "./WorkspaceSwitchConfirmation";
 import { WorkspaceAvatar } from "./WorkspaceSwitcher";
 
@@ -176,8 +176,8 @@ function CreateWorkspaceModal() {
 				</div>
 				<label className="mt-4 block">
 					<span className="text-sm font-medium text-label">Workspace name</span>
-					<input
-						className={inputClass}
+					<Input
+						className="mt-1 w-full"
 						value={name}
 						onChange={(e) => setName(e.target.value)}
 						placeholder="Workspace name"
