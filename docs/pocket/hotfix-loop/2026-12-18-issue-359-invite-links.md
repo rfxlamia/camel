@@ -27,7 +27,7 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
-| C1 | Schema + owner/admin API (get/create/regenerate/revoke), derived token | — | AC1, AC6 | TODO | — |
+| C1 | Schema + owner/admin API (get/create/regenerate/revoke), derived token | — | AC1, AC6 | DONE | 5f8da08b |
 | C2 | Public preview + auth'd join endpoints (revalidate, member role, already-member) | AC5 | AC4, AC7, AC9 | TODO | — |
 | C3 | Settings UI: create/copy/revoke/regenerate; header Invite creates+copies | AC1, AC6 | — | TODO | — |
 | C4 | Join page /invite/:token (states: valid, invalid, member, join) | AC4, AC9, AC7 | — | TODO | — |
@@ -37,5 +37,8 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 ## Log
 
 - 2026-12-18 AC list reviewed by reviewer subagent: RETURNED once. Applied: AC7 completed only by C4 (C2 advances); AC2 reworded (username is collected at register, per user-approved default 3); AC1 404 marked assumed; AC5 check = server test (join succeeds before day 7, fails at/after expiry, two users). advisor approval: wording-only changes.
+
+- 2026-12-18 C1 plan reviewed: round 1 CHANGES REQUIRED (token design/GET), round 2 APPROVED. Plan: schema table workspace_invite_links (one row/workspace); derived HMAC token with stored nonce and sha256 hash; router GET/POST/DELETE /workspaces/:id/invite-link, owner/admin only with identical 404; GET returns null when expired or hash mismatch (secret rotated); POST always regenerates via atomic upsert; tests unit + integration.
+- 2026-12-18 C1 DONE 5f8da08b. Verify: invite-links.integration.test.ts 6 passed, invite-link-token.test.ts 4 passed, make check and lint clean. Note for PR body: nonce AND hash are stored, so the token is derivable by someone holding DB plus BETTER_AUTH_SECRET.
 
 ## Amendments
