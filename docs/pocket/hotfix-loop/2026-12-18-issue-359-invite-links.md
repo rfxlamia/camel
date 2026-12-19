@@ -64,4 +64,6 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 
 - 2026-12-18 C8 hardening chunk: user said "fix dulu". Plan reviewed (APPROVED round 1). C8 DONE 9806f31c. Verify: log-path 3, request-context 5, error-handler 9 tests pass (two new tests failed before the change); tsc, lint, make check clean. Restarting close-out at step 1.
 
+- 2026-12-18 Close-out after C8: make test-gate exit 0 on 9806f31c; AC audit AUDIT: PASS. Screenshots captured in the prdemo Ardia profile (own-DB stack as demo plus a made-up e2e account; before shot from a throwaway origin/main worktree as prdemo), uploaded with scripts/pr-asset.sh. PR #393 opened (Closes #359). Low findings filed as #394 and #395. The 20-file limit was not met (41 files, 24 of them production); this is stated in the PR checklist and a split was offered.
+
 ## Amendments
