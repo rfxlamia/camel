@@ -590,9 +590,7 @@ body {
 }
 
 /* ── Focus session ────────────────────────────────────────────────────
-   A full-bleed field with one soft centre of light above the timer, so
-   the eye lands there and nowhere else. Tokens only: neutral-100 ground
-   with a primary-200 tint at low strength. */
+   The sky and sun share the palette of the valley illustration. */
 .focus-valley {
 	background:
 		url("./features/focus/valley.svg") center / 100% 100% no-repeat,
@@ -625,28 +623,4 @@ body {
 			transparent 78%
 		),
 		var(--color-neutral-100);
-}
-
-/* The one motion moment on this surface: a single staggered entrance on
-   load (delays are set inline). The timer itself never animates — it
-   changes 60 times a minute, and animated digits read as restless. */
-.focus-enter {
-	animation: focus-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes focus-enter {
-	from {
-		opacity: 0;
-		transform: translateY(10px);
-	}
-	to {
-		opacity: 1;
-		transform: none;
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.focus-enter {
-		animation: none;
-		opacity: 1;
-		transform: none;
-	}
 }

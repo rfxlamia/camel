@@ -24,6 +24,26 @@ describe("FocusTimer", () => {
 		vi.useRealTimers();
 	});
 
+	it.each([
+		["ready", "Ready when you are"],
+		["running", "Focusing"],
+		["paused", "Paused"],
+	] as const)("exposes %s state without a visible caption", (state, name) => {
+		render(
+			<FocusTimer
+				session={makeSession({ state })}
+				onStart={noop}
+				onPause={noop}
+				onResume={noop}
+				onFinish={noop}
+			/>,
+		);
+		expect(screen.getByRole("timer", { name })).toBe(
+			screen.getByTestId("focus-duration"),
+		);
+		expect(screen.queryByText(name)).toBeNull();
+	});
+
 	it("advances the Running session display with the clock", () => {
 		const session = makeSession({
 			state: "running",

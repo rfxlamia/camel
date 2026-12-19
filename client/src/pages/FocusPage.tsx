@@ -213,7 +213,7 @@ export default function FocusPage() {
 		<div className="relative isolate flex min-h-full flex-col bg-primary-100">
 			<div
 				aria-hidden="true"
-				className="focus-valley pointer-events-none absolute inset-x-0 top-0 -z-10 h-dvh max-md:opacity-60"
+				className="focus-valley pointer-events-none fixed inset-0 -z-10 max-md:opacity-60"
 			/>
 			<BackBar label="Back to board" onBack={() => navigate("/board")} />
 
