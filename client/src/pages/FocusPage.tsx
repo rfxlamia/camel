@@ -1,3 +1,4 @@
+import { ArrowLeftRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../api";
@@ -209,13 +210,27 @@ export default function FocusPage() {
 	}
 
 	return (
-		<div className="focus-field flex min-h-full flex-col">
+		<div className="relative isolate flex min-h-full flex-col bg-primary-100">
+			<div
+				aria-hidden="true"
+				className="focus-valley pointer-events-none absolute inset-x-0 top-0 -z-10 h-dvh max-md:opacity-60"
+			/>
 			<BackBar label="Back to board" onBack={() => navigate("/board")} />
 
-			<div className="flex flex-1 flex-col items-center justify-center px-6 pb-20">
-				<h1 className="focus-enter max-w-[22ch] text-balance text-center font-sans text-lg font-medium leading-[1.3] tracking-[-0.01em] text-neutral-900 md:text-xl">
+			<div className="flex flex-1 flex-col items-center justify-center px-4 pb-10 pt-3">
+				<h1 className="max-w-[32ch] [overflow-wrap:anywhere] text-balance text-center font-sans text-lg font-semibold leading-[1.3] tracking-[-0.01em] text-neutral-900 md:text-xl">
 					{task?.title}
 				</h1>
+				{focusModeEnabled ? (
+					<button
+						ref={chooseButtonRef}
+						type="button"
+						onClick={openPicker}
+						className={exitButtonClass}
+					>
+						<ArrowLeftRight size={15} aria-hidden /> Choose another task
+					</button>
+				) : null}
 
 				{actionError ? (
 					<p className="mt-5 max-w-[46ch] rounded-md border border-error-500 bg-error-100 px-4 py-3 text-center text-sm text-error-900">
@@ -223,7 +238,7 @@ export default function FocusPage() {
 					</p>
 				) : null}
 
-				<div className="focus-enter mt-12" style={{ animationDelay: "70ms" }}>
+				<div className="mt-5 w-full">
 					<FocusTimer
 						session={session}
 						pending={pending}
@@ -235,22 +250,8 @@ export default function FocusPage() {
 				</div>
 
 				<FocusRadio />
-				{focusModeEnabled ? (
-					<button
-						ref={chooseButtonRef}
-						type="button"
-						onClick={openPicker}
-						className={`mt-6 ${exitButtonClass}`}
-					>
-						Choose another task
-					</button>
-				) : null}
-
 				{task?.description ? (
-					<div
-						className="focus-enter mt-16 w-full max-w-[58ch] border-t border-neutral-300/70 pt-5"
-						style={{ animationDelay: "150ms" }}
-					>
+					<div className="mt-8 [overflow-wrap:anywhere] w-full max-w-[58ch] rounded-lg bg-white p-5 shadow-sm">
 						<p className="whitespace-pre-wrap font-sans text-sm leading-[1.65] text-neutral-600">
 							{task.description}
 						</p>
