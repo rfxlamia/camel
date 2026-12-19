@@ -37,6 +37,7 @@ import {
 	trackerVocabulariesRouter,
 } from "./modules/tracker/index.js";
 import {
+	inviteLinkJoinRouter,
 	inviteLinksRouter,
 	invitesRouter,
 	membersRouter,
@@ -94,6 +95,7 @@ api.use("/my-work", myWorkRouter);
 
 api.use("/workspaces/:workspaceId/settings", settingsRouter);
 api.use("/workspaces/:workspaceId/github", createGithubConnectionRouter());
+api.use("/invite-links", inviteLinkJoinRouter);
 api.use("/workspaces", workspacesRouter);
 api.use("/workspaces/:workspaceId", activityRouter);
 api.use("/workspaces/:workspaceId", starredRouter);
