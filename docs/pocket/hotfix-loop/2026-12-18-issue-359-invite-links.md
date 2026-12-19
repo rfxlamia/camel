@@ -1,0 +1,41 @@
+# Hotfix Loop — #359: Add workspace invite links from settings and header
+
+- Issue: https://github.com/rfxlamia/camel/issues/359
+- Branch: wt/invite-links
+- Baseline SHA: 18d029dc
+- Education: implement-by-agent
+- Sync: off
+- Pacing: batch through all chunks (authorized by user "approve", 2026-12-18)
+
+Design decisions (user-approved defaults): invalid link page says "no longer valid", no Join; already-member page says so, no Join, Open workspace button; invite token kept across register, email verify and login; one active link per workspace; token derived by HMAC(BETTER_AUTH_SECRET, workspaceId:nonce), only sha256 stored.
+
+## Acceptance Criteria (frozen 2026-12-18; advisor approval: reviewer returned 4 wording points, all applied; see Log)
+
+| AC | Statement | Status | Evidence |
+|----|-----------|--------|----------|
+| AC1 | Only workspace owners/admins can create, copy, revoke or regenerate the link (members and non-members get 404, assumed); Workspace Settings and the header Invite button both can create and copy a link. | FAILING | — |
+| AC2 | New users who register from an invite link return to that invite after registration (the register form collects the username) and email verification, and land on the invite review. Check: client tests plus e2e. | FAILING | — |
+| AC3 | Existing users return to the invite after signing in; signed-in users see the invite directly. | FAILING | — |
+| AC4 | Opening the link or finishing authentication does not add the recipient; only clicking Join Workspace adds them, as Member. | FAILING | — |
+| AC5 | The same link works for multiple recipients until 7 days after creation. | FAILING | — |
+| AC6 | Owners/admins can revoke at any time; regenerating immediately invalidates the previous link. | FAILING | — |
+| AC7 | Expired, revoked or replaced links cannot grant membership, including when the recipient opened the page before invalidation (join re-checks validity); the page says the link is no longer valid and shows no Join. | FAILING | — |
+| AC8 | Invitations by username keep working. | FAILING | — |
+| AC9 | A signed-in user who is already a member sees that they already belong and is not offered Join. | FAILING | — |
+
+## Chunks
+
+| # | Scope | Completes | Advances | Status | Commit |
+|---|-------|-----------|----------|--------|--------|
+| C1 | Schema + owner/admin API (get/create/regenerate/revoke), derived token | — | AC1, AC6 | TODO | — |
+| C2 | Public preview + auth'd join endpoints (revalidate, member role, already-member) | AC5 | AC4, AC7, AC9 | TODO | — |
+| C3 | Settings UI: create/copy/revoke/regenerate; header Invite creates+copies | AC1, AC6 | — | TODO | — |
+| C4 | Join page /invite/:token (states: valid, invalid, member, join) | AC4, AC9, AC7 | — | TODO | — |
+| C5 | Preserve invite across login/register/email verify/username | AC2, AC3 | — | TODO | — |
+| C6 | Regression check username invites + e2e | AC8 | — | TODO | — |
+
+## Log
+
+- 2026-12-18 AC list reviewed by reviewer subagent: RETURNED once. Applied: AC7 completed only by C4 (C2 advances); AC2 reworded (username is collected at register, per user-approved default 3); AC1 404 marked assumed; AC5 check = server test (join succeeds before day 7, fails at/after expiry, two users). advisor approval: wording-only changes.
+
+## Amendments
