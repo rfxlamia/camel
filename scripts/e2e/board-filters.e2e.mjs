@@ -672,3 +672,76 @@ test("Tracker search, Group by trigger and picker search share shapes in every t
 		await gotoBoard();
 	}
 });
+
+// #362: on touch screens shared fields use the base text size (16px in
+// Pastel) so iOS Safari doesn't zoom on focus. Touch emulation runs on the
+// same page through CDP, so no new context and no extra login.
+test("shared fields use 16px text on touch screens (#362)", async () => {
+	// Earlier tests end in Apple dark, where the base text size is 17px.
+	await pickTheme({ theme: "pastel", mode: "light" });
+	const cdp = await context.newCDPSession(page);
+	try {
+		await cdp.send("Emulation.setTouchEmulationEnabled", {
+			enabled: true,
+			maxTouchPoints: 1,
+		});
+		assert.equal(
+			await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches),
+			true,
+			"touch emulation should make (any-pointer: coarse) match",
+		);
+		const fontSize = (locator) =>
+			locator.evaluate((el) => getComputedStyle(el).fontSize);
+
+		await page
+			.getByRole("banner")
+			.getByRole("button", { name: "Invite", exact: true })
+			.click();
+		const dialog = settingsDialog();
+		await dialog.getByRole("button", { name: "Profile", exact: true }).click();
+		assert.equal(
+			await fontSize(dialog.getByRole("textbox", { name: "Display name" })),
+			"16px",
+			"Display name text on touch",
+		);
+		await closeSettings();
+
+		await mainNav().getByRole("link", { name: "Tracker", exact: true }).click();
+		const search = page.getByRole("searchbox", {
+			name: "Search tracker items",
+		});
+		await search.waitFor();
+		assert.equal(
+			await fontSize(search),
+			"16px",
+			"Tracker search text on touch",
+		);
+		assert.equal(
+			(await shape(search)).height,
+			44,
+			"Tracker search height on touch",
+		);
+
+		await gotoBoard();
+		const panel = await openCardPanel(LABELED_TITLE);
+		assert.equal(
+			await fontSize(
+				panel.getByRole("textbox", { name: "Title", exact: true }),
+			),
+			"16px",
+			"card Title text on touch",
+		);
+		assert.equal(
+			await fontSize(panel.getByPlaceholder("Search members…")),
+			"16px",
+			"assignee search text on touch",
+		);
+		await panel.getByRole("button", { name: "Close panel" }).click();
+		await panel.waitFor({ state: "detached" });
+	} finally {
+		await cdp
+			.send("Emulation.setTouchEmulationEnabled", { enabled: false })
+			.catch(() => undefined);
+		await cdp.detach().catch(() => undefined);
+	}
+});

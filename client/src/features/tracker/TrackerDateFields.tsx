@@ -72,7 +72,7 @@ export default function TrackerDateFields({
 					type="date"
 					aria-label="Start date"
 					autoFocus={autoFocusStart}
-					className="border-0 bg-transparent p-0 text-neutral-900 text-sm tabular-nums focus:outline-none"
+					className="border-0 bg-transparent p-0 text-neutral-900 text-sm tabular-nums focus:outline-none any-pointer-coarse:text-base"
 					value={startDate}
 					onChange={(e) => onStartDateChange(e.target.value)}
 				/>
@@ -86,7 +86,7 @@ export default function TrackerDateFields({
 					id={endId}
 					type="date"
 					aria-label="End date"
-					className="border-0 bg-transparent p-0 text-neutral-900 text-sm tabular-nums focus:outline-none"
+					className="border-0 bg-transparent p-0 text-neutral-900 text-sm tabular-nums focus:outline-none any-pointer-coarse:text-base"
 					value={endDate}
 					onChange={(e) => onEndDateChange(e.target.value)}
 				/>
