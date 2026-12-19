@@ -234,12 +234,22 @@ const THEMES = [
 ];
 const settingsDialog = () => page.getByRole("dialog", { name: "Settings" });
 
-async function openMembers() {
+async function openSettings() {
+	const header = page.getByRole("banner");
+	await header.waitFor();
+	const menu = header.getByRole("button", { name: "Open menu", exact: true });
+	if (await menu.isVisible()) await menu.click();
 	await page
-		.getByRole("banner")
-		.getByRole("button", { name: "Invite", exact: true })
+		.getByRole("button", { name: "Settings", exact: true })
+		.first()
 		.click();
+	await settingsDialog().waitFor();
+}
+
+async function openMembers() {
+	await openSettings();
 	const dialog = settingsDialog();
+	await dialog.getByRole("button", { name: "Members", exact: true }).click();
 	await dialog.getByRole("textbox", { name: "Username" }).waitFor();
 	// CI seeds the teammate Sinta Dewi, so the owner sees a compact role select.
 	await dialog
@@ -256,10 +266,7 @@ async function closeSettings() {
 }
 
 async function pickTheme({ theme, mode }) {
-	await page
-		.getByRole("banner")
-		.getByRole("button", { name: "Invite", exact: true })
-		.click();
+	await openSettings();
 	const dialog = settingsDialog();
 	await dialog.getByRole("button", { name: "Appearance", exact: true }).click();
 	await dialog
@@ -494,10 +501,7 @@ test("Settings Profile and My Work controls share shapes in every theme (#362)",
 		const label = `${expected.theme}/${expected.mode}`;
 		await pickTheme(expected);
 
-		await page
-			.getByRole("banner")
-			.getByRole("button", { name: "Invite", exact: true })
-			.click();
+		await openSettings();
 		const dialog = settingsDialog();
 		await dialog.getByRole("button", { name: "Profile", exact: true }).click();
 		const name = await shape(
@@ -788,10 +792,7 @@ test("shared fields use 16px text on touch screens (#362)", async () => {
 		const fontSize = (locator) =>
 			locator.evaluate((el) => getComputedStyle(el).fontSize);
 
-		await page
-			.getByRole("banner")
-			.getByRole("button", { name: "Invite", exact: true })
-			.click();
+		await openSettings();
 		const dialog = settingsDialog();
 		await dialog.getByRole("button", { name: "Profile", exact: true }).click();
 		assert.equal(

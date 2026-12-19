@@ -88,7 +88,7 @@ test("/settings deep link opens Settings on Profile over the board", async () =>
 	assert.equal(new URL(page.url()).pathname, "/board");
 });
 
-test("header Invite opens Members with Username focused, staying on the page", async () => {
+test("header Invite opens Invite Link, staying on the page", async () => {
 	await page.goto(`${BASE_URL}/dashboard`);
 	// Wait out the "Loading dashboard..." placeholder: it is replaced by the
 	// loaded view, so marking it would look like a remount.
@@ -96,32 +96,25 @@ test("header Invite opens Members with Username focused, staying on the page", a
 	const view = page.locator("main > *").first();
 	await view.evaluate((el) => el.setAttribute("data-e2e-mark", "dashboard"));
 
-	await page
-		.locator("header")
-		.getByRole("button", { name: "Invite", exact: true })
-		.click();
-	const dialog = page.getByRole("dialog", { name: "Settings" });
+	const header = page.getByRole("banner");
+	const invite = header.getByRole("button", { name: "Invite", exact: true });
+	await invite.click();
+	const dialog = page.getByRole("dialog", { name: "Invite Link" });
 	await dialog.waitFor();
 	assert.equal(
-		await dialog
-			.getByRole("button", { name: "Members", exact: true })
-			.getAttribute("aria-current"),
-		"page",
+		await header.getByRole("button", { name: "Copy invite link" }).count(),
+		0,
 	);
-	const username = dialog.getByRole("textbox", { name: "Username" });
-	await username.waitFor();
-	assert.ok(
-		await username.evaluate((el) => el === document.activeElement),
-		"the invite Username field should have focus",
-	);
+	assert.equal(await page.getByRole("dialog", { name: "Settings" }).count(), 0);
 	assert.equal(new URL(page.url()).pathname, "/dashboard");
 
 	await page.keyboard.press("Escape");
 	await dialog.waitFor({ state: "detached" });
+	assert.ok(await invite.evaluate((el) => el === document.activeElement));
 	assert.equal(new URL(page.url()).pathname, "/dashboard");
 	assert.equal(
 		await page.locator('[data-e2e-mark="dashboard"]').count(),
 		1,
-		"the dashboard should not remount while Settings is open",
+		"the dashboard should not remount while Invite Link is open",
 	);
 });
