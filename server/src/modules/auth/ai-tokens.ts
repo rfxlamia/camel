@@ -6,7 +6,7 @@ import { pool } from "../../db/pool.js";
 import { requireEmailVerified } from "../../middleware/email-gate.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { sendValidationError } from "../../validators/http.js";
-import { grant, permission } from "./ai-policy.js";
+import { parseGrant, permission } from "./ai-policy.js";
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export const tokens = Router({ mergeParams: true });
@@ -23,9 +23,8 @@ tokens.get("/", async (req, res) => {
 	res.json(result.rows);
 });
 tokens.post("/", async (req, res) => {
-	const input = grant.safeParse(req.body);
-	if (!input.success)
-		return sendValidationError(res, { error: "Invalid token settings" });
+	const input = parseGrant(req.body);
+	if (!input.ok) return sendValidationError(res, input.body);
 	const { name, days, scopes } = input.data;
 	const token = "camel_" + randomBytes(32).toString("hex");
 	const result = await pool.query(

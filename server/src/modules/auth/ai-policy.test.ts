@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { grant, permission } from "./ai-policy.js";
+import { parseGrant, permission } from "./ai-policy.js";
 
 test("deny unrelated endpoints and mismatched methods", () => {
 	for (const path of [
@@ -22,10 +22,8 @@ test("distinguish operations", () => {
 });
 test("reject invalid grants", () => {
 	for (const scopes of [[], ["admin"], ["tasks:read", "*"]])
-		expect(grant.safeParse({ name: "AI", days: 30, scopes }).success).toBe(
-			false,
-		);
+		expect(parseGrant({ name: "AI", days: 30, scopes }).ok).toBe(false);
 	expect(
-		grant.safeParse({ name: "AI", days: 3650, scopes: ["tasks:read"] }).success,
+		parseGrant({ name: "AI", days: 3650, scopes: ["tasks:read"] }).ok,
 	).toBe(false);
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseWith } from "../../validators/http.js";
 
 const scopes = [
 	"tasks:read",
@@ -8,13 +9,16 @@ const scopes = [
 	"comments:write",
 	"tasks:delete",
 ] as const;
-export const grant = z
+const grant = z
 	.object({
 		name: z.string().trim().min(1).max(60),
 		days: z.number().int().min(1).max(90),
 		scopes: z.array(z.enum(scopes)).min(1).max(6),
 	})
 	.strict();
+export function parseGrant(input: unknown) {
+	return parseWith(grant, input, { message: "Invalid token settings" });
+}
 export function permission(method: string, path: string) {
 	const route = method + " " + path;
 	if (
