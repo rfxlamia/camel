@@ -32,6 +32,7 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 | C3 | Settings UI: create/copy/revoke/regenerate; header Invite creates+copies | AC1, AC6 | — | DONE | 85336a2a |
 | C4 | Join page /invite/:token (states: valid, invalid, member, join) | AC4, AC9, AC7 | — | DONE | 3c5278da |
 | C5 | Preserve invite across login/register/email verify/username | AC2, AC3 | — | DONE | 86d9cbc6 |
+| C7 | Hardening: create-if-missing must not replace an active link (bug hunt, Medium) | — | — | DONE | 8f3bdfe7 |
 | C6 | Regression check username invites + e2e | AC8 | — | DONE | 93550e1b |
 
 ## Log
@@ -55,5 +56,9 @@ Design decisions (user-approved defaults): invalid link page says "no longer val
 
 - 2026-12-18 C6 (test-only chunk; plan = add scripts/e2e/invite-link.e2e.mjs covering register-from-link, sign-in-from-link, revoked-after-open, and run username invite suites; no production code, reviewed as part of the final audit). Found while writing it: password accounts can only verify email through OAuth, so the e2e marks the user verified in the stack's own DB and reloads "/" like the OAuth return does; usernames may not contain hyphens; repeated local runs hit the shared-Redis auth IP limiter (100 per 15 min), waited it out instead of resetting shared Redis.
 - 2026-12-18 C6 DONE 93550e1b. Verify: `node --test scripts/e2e/invite-link.e2e.mjs` against the own-DB stack: 3 pass, 0 fail. `RUN_INTEGRATION=1 vitest run src/modules/workspaces src/modules/auth/router.integration.test.ts`: 20 files, 80 tests pass (username invite suites included).
+
+- 2026-12-18 Close-out step 1: make test-gate exit 0 on bd71d70b (after two test-only fixes: api key snapshot, feature-module tree listing; two unrelated flakes csrf.test.ts and ticket-intake routes.integration passed in isolation and on rerun with the dev stack stopped). Step 2: AC auditor AUDIT: PASS (all 9 MET, no closing keywords). Step 3: bug hunt returned findings handled below.
+- 2026-12-18 Step 4 proof. Medium: two "create if missing" calls replace each other's link; proven by two failing integration tests, fixed as C7. Low (proven by a throwaway test): Open workspace has no error handling and a join whose reload fails says "Couldn't join"; to be filed. Low: after a join, an active focus session blocks the switch and the user lands on the old workspace's board with the focus toast; to be filed. Dismissed: a removed member can rejoin while the link is valid; this is the multi-use link the issue asks for, and owners revoke or regenerate to stop it.
+- 2026-12-18 C7 plan reviewed (no CRITICAL; warnings applied: created flag in body, no-body POST keeps regenerate, conditional replace for rotated secret, retry after concurrent revoke). C7 DONE 8f3bdfe7. Verify: invite-links.integration 11 passed (incl. the 2 previously failing), invite-link-join.integration 9 passed, client inviteLink 3, InviteLinkSection 6, AppLayout 47; typecheck, lint, make check clean.
 
 ## Amendments
