@@ -191,6 +191,28 @@ async function shootFormControls(page, errors) {
 			"Tracker Group by picker: Apple dark",
 		);
 		await groupBySearch.press("Escape");
+		await groupBySearch.waitFor({ state: "detached" });
+
+		// #362 wave 5: the global search (Cmd K) field, still Apple dark.
+		await page
+			.getByRole("button", {
+				name: "Search tasks, projects and pages",
+				exact: true,
+			})
+			.first()
+			.click();
+		const globalSearch = page.getByRole("combobox", {
+			name: "Search tasks, projects and pages",
+			exact: true,
+		});
+		await globalSearch.waitFor();
+		await page.waitForTimeout(500);
+		await capture(
+			page,
+			"global-search-apple-dark",
+			"Global search: Apple dark",
+		);
+		await globalSearch.press("Escape");
 	} catch (error) {
 		errors.push({
 			name: "form-controls",

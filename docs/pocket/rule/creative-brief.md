@@ -308,6 +308,14 @@ Wave 4 (Tracker) adds these intentional changes:
 - The Tracker item page title and description, and the create composer's description, stay borderless editors.
 - On touch screens every shared field uses the base text size (16px Pastel, 17px Apple) instead of 14px, so the 16px-to-14px changes in waves 2 and 3 apply to pointer screens only.
 
+Wave 5a (the remaining fields outside sign-in) adds these intentional changes:
+
+- Focus page task search was a 40px pill with its own grey border; it uses the toolbar field (pill in Pastel, 8px in Apple, 36px, 44px on touch).
+- Global search (Cmd K) uses the default field: field border and focus halo instead of its separator border and selected ring.
+- Checklist "Add an item" grows from about 32px with a light border to the compact 36px field.
+- Pick username and the ticket intake title, description and message used 16px text; they use the shared field text (14px with a pointer, 16px on touch).
+- Agent chat message and the new workspace name field take the default 40px field.
+
 ### Badge / Tag
 Radius pill. Font 700 12px. Padding 6px 10px; **dense** size 4px 10px for inline/row chips. Variants = 6 category colors (`{cat}-200` bg + `{cat}-700` text) and **status** (semantic `-100` bg + `-900` text; primary uses `-100` + `-800`). Status chips are shape-only: pill + 700 + 12px in the dense size (`tagClass`); colors stay semantic.
 
