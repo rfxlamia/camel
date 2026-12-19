@@ -5,7 +5,7 @@ import { myWorkObservability } from "./core/my-work-observability.js";
 import { workItemsRouter } from "./lib/work-items.js";
 import { requireEmailVerified } from "./middleware/email-gate.js";
 import { activityRouter } from "./modules/activity/index.js";
-import { createAvatarRouter } from "./modules/auth/index.js";
+import { aiAccess, createAvatarRouter, tokens } from "./modules/auth/index.js";
 import {
 	boardRouter,
 	cardAttachmentsRouter,
@@ -61,6 +61,19 @@ export {
 import { createScopedBoardService } from "./lib/helpers.js";
 import { workloadRouter } from "./modules/workload/index.js";
 
+export const ai = Router({ mergeParams: true });
+ai.use(
+	aiAccess,
+	boardRouter,
+	cardsRouter,
+	commentsRouter,
+	checklistRouter,
+	membersRouter,
+);
+ai.use((_req, res) => {
+	res.sendStatus(404);
+});
+
 export const api = Router();
 
 api.use(
@@ -73,6 +86,7 @@ if (config.EMAIL_GATE_ENABLED === "true") {
 	api.use(requireEmailVerified);
 }
 
+api.use("/workspaces/:workspaceId/ai-tokens", tokens);
 api.use("/avatars", createAvatarRouter());
 api.use(focusConfigRouter);
 api.use("/my-work", myWorkRouter);

@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { describeHttpFailure, rpc } from "./camel-mcp.mjs";
+
+test("MCP advertises only granted tools", async () => {
+	const result = await rpc({ method: "tools/list" }, async () => ({
+		scopes: ["tasks:read"],
+	}));
+	assert.ok(result.tools.some((t) => t.name === "board"));
+	assert.ok(!result.tools.some((t) => t.name === "move"));
+});
+test("MCP cannot substitute a path or workspace", async () => {
+	await assert.rejects(() =>
+		rpc(
+			{
+				method: "tools/call",
+				params: {
+					name: "move",
+					arguments: { id: "../settings", workspaceId: 2 },
+				},
+			},
+			() => assert.fail(),
+		),
+	);
+});
+test("move uses version and card id", async () => {
+	const result = await rpc(
+		{
+			method: "tools/call",
+			params: {
+				name: "move",
+				arguments: { id: 3, version: 2, toColumnId: 5, index: 0 },
+			},
+		},
+		async (path, method, body) => ({ path, method, body }),
+	);
+	assert.deepEqual(JSON.parse(result.content[0].text), {
+		path: "/cards/3/move",
+		method: "POST",
+		body: { version: 2, toColumnId: 5, index: 0 },
+	});
+});
+test("update accepts null metadata and create keeps positive ids", async () => {
+	const listed = await rpc({ method: "tools/list" }, async () => ({
+		scopes: ["tasks:create", "tasks:update"],
+	}));
+	const update = listed.tools.find((tool) => tool.name === "update");
+	const create = listed.tools.find((tool) => tool.name === "create");
+	for (const key of ["priorityId", "projectId", "phaseId"]) {
+		assert.deepEqual(update.inputSchema.properties[key].type, [
+			"integer",
+			"null",
+		]);
+		assert.deepEqual(create.inputSchema.properties[key], {
+			type: "integer",
+			minimum: 1,
+		});
+	}
+	const result = await rpc(
+		{
+			method: "tools/call",
+			params: {
+				name: "update",
+				arguments: { id: 3, version: 1, priorityId: null, phaseId: 4 },
+			},
+		},
+		async (_path, _method, body) => body,
+	);
+	assert.deepEqual(JSON.parse(result.content[0].text), {
+		version: 1,
+		priorityId: null,
+		phaseId: 4,
+	});
+});
+test("HTTP failures keep a bounded reason and reload only on version conflict", () => {
+	assert.equal(
+		describeHttpFailure(409, {
+			error: "Someone else moved this card first.",
+			code: "version_conflict",
+			card: { title: "hidden" },
+		}),
+		"Camel HTTP 409 Someone else moved this card first. Reload task before retrying.",
+	);
+	assert.equal(
+		describeHttpFailure(409, { error: "WIP limit reached for this column" }),
+		"Camel HTTP 409 WIP limit reached for this column",
+	);
+	const validation = describeHttpFailure(400, {
+		error: "Some card fields are invalid",
+		fieldErrors: { dueDate: "Invalid date" },
+		authorization: "Bearer camel_secret",
+	});
+	assert.equal(
+		validation,
+		"Camel HTTP 400 Some card fields are invalid dueDate: Invalid date",
+	);
+	assert.equal(validation.includes("camel_"), false);
+	assert.equal(describeHttpFailure(500, null), "Camel HTTP 500");
+});

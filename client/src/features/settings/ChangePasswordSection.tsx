@@ -29,7 +29,10 @@ export default function ChangePasswordSection() {
 		setIsChanging(true);
 		try {
 			await api.changePassword(currentPassword, newPassword);
-			showToast("Password changed", "success");
+			showToast(
+				"Password changed. AI tokens stay active until you revoke them.",
+				"success",
+			);
 			setCurrentPassword("");
 			setNewPassword("");
 			setConfirmPassword("");
@@ -106,6 +109,10 @@ export default function ChangePasswordSection() {
 				)}
 			</FormField>
 			{error && <p className="text-xs text-error-500">{error}</p>}
+			<p className="text-xs text-neutral-600">
+				Changing your password leaves AI tokens active. Revoke them in AI
+				Integrations.
+			</p>
 			<button
 				type="submit"
 				disabled={
