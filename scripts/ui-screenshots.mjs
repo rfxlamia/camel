@@ -73,15 +73,12 @@ async function settle(page) {
  */
 async function shootFormControls(page, errors) {
 	const dialog = page.getByRole("dialog", { name: "Settings" });
-	const invite = () =>
-		page
-			.getByRole("banner")
-			.getByRole("button", { name: "Invite", exact: true })
-			.click();
+	const openSettings = () =>
+		page.getByRole("button", { name: "Settings", exact: true }).first().click();
 	try {
 		await page.goto(`${BASE_URL}/board`);
 		await settle(page);
-		await invite();
+		await openSettings();
 		await dialog
 			.getByRole("button", { name: "Appearance", exact: true })
 			.click();
@@ -223,7 +220,7 @@ async function shootFormControls(page, errors) {
 	try {
 		await page.goto(`${BASE_URL}/board`);
 		await settle(page);
-		await invite();
+		await openSettings();
 		await dialog
 			.getByRole("button", { name: "Appearance", exact: true })
 			.click();
