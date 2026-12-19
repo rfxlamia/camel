@@ -129,7 +129,7 @@ These files matched the inventory search but hold no text field, select, textare
 | `features/tracker/ProjectIconPicker.tsx` | Icon grid buttons (its search field is a W4 candidate) |
 | `features/board/DueDateCalendar.tsx` | Calendar day grid |
 | `features/settings/AvatarPartControls.tsx` | Avatar swatch buttons |
-| `features/board/ColumnSettings.tsx` | Colour swatch buttons (its fields are W3 candidates) |
+| `features/board/ColumnSettings.tsx` | Colour swatch buttons (its fields are migrated in wave 3) |
 | `features/board/CardOptionList.tsx` | Listbox used by pickers |
 | `features/my-work/MyWorkStatusPicker.tsx` | Status menu (`menuitemradio`) |
 | `features/tracker/TrackerCreateModal.tsx` | "Create more" switch (its textarea is a W4 candidate) |

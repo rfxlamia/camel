@@ -289,6 +289,8 @@ Wave 3 (Board) adds these intentional changes:
 
 - Column settings: name, WIP limit and policy fields use the compact size (about 34px to 36px); the status and auto-assign selects get the shared chevron instead of the browser's own.
 - Card start and due date fields grow from about 28px to the compact 36px.
+- The Add column title field grows from about 38px to 40px; the add-card checklist field and the typed due date from about 34px to 36px; the add-card description textarea uses the compact padding (6px 10px instead of 8px 10px).
+- Focus on the Board New task column select and the assignee field now shows the shared border and halo (the select used an outline; the assignee halo was 3px).
 - Card panel Title and Description used 16px text; they now use the shared 14px field text.
 - The Board New task dialog's column select gets the shared chevron and the field radius per theme.
 - The add-card checklist and description fields, the typed due date and the assignee field take their border, focus and disabled colours from the theme tokens, so Apple dark draws them in its own colours.
