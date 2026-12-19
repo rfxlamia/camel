@@ -139,6 +139,7 @@ function findOverflowHiddenAncestor(element: Element): Element | null {
 function renderColumns(
 	columns: Column[],
 	onUpdateColumn = vi.fn().mockResolvedValue(undefined),
+	cardFilter?: (card: Card) => boolean,
 ) {
 	const onOpenCard = vi.fn();
 	const onAddCard = vi.fn().mockResolvedValue(undefined);
@@ -153,6 +154,7 @@ function renderColumns(
 					onAddCard={onAddCard}
 					onUpdateColumn={onUpdateColumn}
 					onDeleteColumn={onDeleteColumn}
+					cardFilter={cardFilter}
 				/>
 			))}
 		</TaskMetadataCatalogProvider>
@@ -668,5 +670,286 @@ describe("Filtered column (#283)", () => {
 		expect(
 			within(section).getByRole("button", { name: "Show 1 more in Done" }),
 		).toBeTruthy();
+	});
+});
+
+describe("Done completion filter (#381)", () => {
+	const SATURDAY = new Date(2026, 11, 19, 15, 0, 0, 0);
+
+	function atLocal(year: number, month: number, day: number, hour = 15) {
+		return new Date(year, month, day, hour).toISOString();
+	}
+
+	function dateInput(year: number, month: number, day: number) {
+		const date = new Date(year, month, day);
+		const monthText = String(date.getMonth() + 1).padStart(2, "0");
+		const dayText = String(date.getDate()).padStart(2, "0");
+		return `${date.getFullYear()}-${monthText}-${dayText}`;
+	}
+
+	function doneColumn(cards: Card[], overrides: Partial<Column> = {}) {
+		return makeColumn({
+			title: "Done",
+			isDone: true,
+			cards,
+			...overrides,
+		});
+	}
+
+	function card(id: number, doneAt: string | null): Card {
+		return { ...makeCard(id), doneAt, title: `Task ${id}` };
+	}
+
+	function sectionOf(title: string) {
+		return screen.getByRole("heading", { name: title }).closest("section")!;
+	}
+
+	function badge(section: HTMLElement) {
+		return section.querySelector(".tabular-nums")?.textContent ?? "";
+	}
+
+	function choose(preset: string, section?: HTMLElement) {
+		const scope = section ? within(section) : screen;
+		fireEvent.change(scope.getByRole("combobox", { name: "Completion date" }), {
+			target: { value: preset },
+		});
+	}
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(SATURDAY);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("offers the five completion presets on a Done column only", () => {
+		renderColumns([doneColumn([]), makeColumn({ id: 2, title: "Todo" })]);
+
+		const select = screen.getByRole("combobox", { name: "Completion date" });
+		expect((select as HTMLSelectElement).value).toBe("semua");
+		for (const label of [
+			"Semua",
+			"Hari ini",
+			"Kemarin",
+			"Minggu ini",
+			"Rentang tanggal",
+		]) {
+			expect(within(select).getByRole("option", { name: label })).toBeTruthy();
+		}
+		expect(
+			within(sectionOf("Todo")).queryByRole("combobox", {
+				name: "Completion date",
+			}),
+		).toBeNull();
+	});
+
+	it("filters Hari ini to the local day and counts both stacked cards", () => {
+		renderColumns([
+			doneColumn([
+				card(1, atLocal(2026, 11, 19)),
+				card(2, atLocal(2026, 11, 19, 9)),
+				card(3, atLocal(2026, 11, 18)),
+				card(4, null),
+			]),
+		]);
+		const section = sectionOf("Done");
+		choose("hari-ini");
+
+		expect(within(section).getByText("Task 1")).toBeTruthy();
+		expect(within(section).queryByText("Task 2")).toBeNull();
+		expect(within(section).queryByText("Task 3")).toBeNull();
+		expect(within(section).queryByText("Task 4")).toBeNull();
+		expect(
+			within(section).getByRole("button", { name: "Show 1 more in Done" }),
+		).toBeTruthy();
+		expect(badge(section)).toBe("2");
+	});
+
+	it("shows Friday for Kemarin and hides Saturday and a missing time", () => {
+		renderColumns([
+			doneColumn([
+				card(1, atLocal(2026, 11, 18)),
+				card(2, atLocal(2026, 11, 19)),
+				card(3, null),
+			]),
+		]);
+		choose("kemarin");
+		const section = sectionOf("Done");
+
+		expect(within(section).getByText("Task 1")).toBeTruthy();
+		expect(within(section).queryByText("Task 2")).toBeNull();
+		expect(within(section).queryByText("Task 3")).toBeNull();
+		expect(badge(section)).toBe("1");
+	});
+
+	it("keeps Minggu ini from Monday through today, not through Sunday night", () => {
+		renderColumns([
+			doneColumn([
+				card(1, atLocal(2026, 11, 14)),
+				card(2, atLocal(2026, 11, 13)),
+				card(3, atLocal(2026, 11, 20)),
+			]),
+		]);
+		choose("minggu-ini");
+		const section = sectionOf("Done");
+
+		expect(within(section).getByText("Task 1")).toBeTruthy();
+		expect(within(section).queryByText("Task 2")).toBeNull();
+		expect(within(section).queryByText("Task 3")).toBeNull();
+	});
+
+	it("restores every card and the full count when Semua is selected again", () => {
+		renderColumns([
+			doneColumn([
+				card(1, atLocal(2026, 11, 19)),
+				card(2, atLocal(2026, 11, 18)),
+			]),
+		]);
+		choose("hari-ini");
+		choose("semua");
+		const section = sectionOf("Done");
+
+		expect(badge(section)).toBe("2");
+		fireEvent.click(
+			within(section).getByRole("button", { name: "Show 1 more in Done" }),
+		);
+		expect(within(section).getByText("Task 1")).toBeTruthy();
+		expect(within(section).getByText("Task 2")).toBeTruthy();
+	});
+
+	it("does not filter until both range dates are set", () => {
+		renderColumns([
+			doneColumn([
+				card(1, atLocal(2026, 11, 18)),
+				card(2, atLocal(2026, 11, 19)),
+				card(3, null),
+			]),
+		]);
+		choose("rentang");
+		fireEvent.change(screen.getByLabelText("Completion range start"), {
+			target: { value: dateInput(2026, 11, 18) },
+		});
+		const section = sectionOf("Done");
+
+		expect(badge(section)).toBe("3");
+		fireEvent.click(
+			within(section).getByRole("button", { name: "Show 2 more in Done" }),
+		);
+		expect(within(section).getByText("Task 2")).toBeTruthy();
+		expect(within(section).getByText("Task 3")).toBeTruthy();
+	});
+
+	it("matches a finished range to those local days", () => {
+		renderColumns([
+			doneColumn([
+				card(1, atLocal(2026, 11, 18)),
+				card(2, atLocal(2026, 11, 19)),
+				card(3, null),
+			]),
+		]);
+		choose("rentang");
+		const day = dateInput(2026, 11, 18);
+		fireEvent.change(screen.getByLabelText("Completion range start"), {
+			target: { value: day },
+		});
+		fireEvent.change(screen.getByLabelText("Completion range end"), {
+			target: { value: day },
+		});
+		const section = sectionOf("Done");
+
+		expect(within(section).getByText("Task 1")).toBeTruthy();
+		expect(within(section).queryByText("Task 2")).toBeNull();
+		expect(within(section).queryByText("Task 3")).toBeNull();
+	});
+
+	it("shows nothing when the range is inverted", () => {
+		renderColumns([
+			doneColumn([
+				card(1, atLocal(2026, 11, 19)),
+				card(2, atLocal(2026, 11, 18)),
+			]),
+		]);
+		choose("rentang");
+		fireEvent.change(screen.getByLabelText("Completion range start"), {
+			target: { value: dateInput(2026, 11, 20) },
+		});
+		fireEvent.change(screen.getByLabelText("Completion range end"), {
+			target: { value: dateInput(2026, 11, 18) },
+		});
+		const section = sectionOf("Done");
+
+		expect(within(section).getByText("No matching cards")).toBeTruthy();
+		expect(badge(section)).toBe("0");
+	});
+
+	it("counts the intersection while a date filter is on, and the full column for Semua", () => {
+		const cards = [
+			card(1, atLocal(2026, 11, 19)),
+			card(2, atLocal(2026, 11, 19, 9)),
+			card(3, atLocal(2026, 11, 18)),
+			card(4, null),
+		];
+		renderColumns([doneColumn(cards)], undefined, (item) => item.id !== 2);
+		const section = sectionOf("Done");
+
+		expect(badge(section)).toBe("4");
+		expect(within(section).queryByText("Task 2")).toBeNull();
+		fireEvent.click(
+			within(section).getByRole("button", { name: "Show 2 more in Done" }),
+		);
+		expect(within(section).getByText("Task 1")).toBeTruthy();
+		expect(within(section).getByText("Task 3")).toBeTruthy();
+		expect(within(section).getByText("Task 4")).toBeTruthy();
+
+		choose("hari-ini", section);
+		expect(within(section).getByText("Task 1")).toBeTruthy();
+		expect(within(section).queryByText("Task 2")).toBeNull();
+		expect(within(section).queryByText("Task 3")).toBeNull();
+		expect(within(section).queryByText("Task 4")).toBeNull();
+		expect(badge(section)).toBe("1");
+	});
+
+	it("keeps the WIP breach color when the date filter leaves one card", () => {
+		renderColumns([
+			doneColumn(
+				[
+					card(1, atLocal(2026, 11, 19)),
+					card(2, atLocal(2026, 11, 18)),
+					card(3, null),
+				],
+				{ wipLimit: 2, color: SWATCHES[0] },
+			),
+		]);
+		choose("hari-ini");
+		const section = sectionOf("Done");
+
+		expect(screen.getByText("1 / 2").getAttribute("title")).toBe(
+			"WIP limit exceeded",
+		);
+		expect(within(section).getByText("WIP limit exceeded:")).toBeTruthy();
+		expect(section.classList.contains("bg-error-100/40")).toBe(true);
+	});
+
+	it("filters one Done column without hiding cards in the other", () => {
+		renderColumns([
+			doneColumn([card(1, atLocal(2026, 11, 18))], { id: 1, title: "Done" }),
+			doneColumn([card(2, atLocal(2026, 11, 18))], {
+				id: 2,
+				title: "Also done",
+			}),
+		]);
+		choose("hari-ini", sectionOf("Done"));
+
+		expect(within(sectionOf("Done")).queryByText("Task 1")).toBeNull();
+		expect(within(sectionOf("Also done")).getByText("Task 2")).toBeTruthy();
+		expect(
+			(
+				within(sectionOf("Also done")).getByRole("combobox", {
+					name: "Completion date",
+				}) as HTMLSelectElement
+			).value,
+		).toBe("semua");
 	});
 });
