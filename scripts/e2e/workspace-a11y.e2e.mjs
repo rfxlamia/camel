@@ -249,9 +249,12 @@ test("at 320×350 List grouping, row properties and their pickers stay on screen
 		await page.getByTestId(`tracker-row-${cardKey}`).waitFor();
 
 		const group = page.getByRole("combobox", { name: "Group by" });
+		await page.keyboard.press("Tab");
+		assert.equal((await activeElement()).label, "Group by");
 		await expectInViewport(group, "Group by");
-		await group.focus();
-		await group.press("End");
+		await group.press("p");
+		await group.press("r");
+		await group.press("i");
 		await page.waitForFunction(
 			() =>
 				document.querySelector('select[aria-label="Group by"]')?.value ===
