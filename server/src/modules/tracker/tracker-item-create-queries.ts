@@ -15,48 +15,19 @@ export async function workspacePrefix(
 	return row ? derivePrefix(row.name) : null;
 }
 
-export async function backlogStatusId(
-	dbExec: DBExecutor,
-	workspaceId: number,
-): Promise<number> {
-	const row = await dbExec
-		.selectFrom("tracker_vocabularies")
-		.select("id")
-		.where("workspace_id", "=", workspaceId)
-		.where("kind", "=", "status")
-		.where(sql`lower(name)`, "=", "backlog")
-		.executeTakeFirst();
-	if (!row) throw new Error("Backlog status not found for workspace");
-	return row.id;
-}
-
-export async function statusCategory(
-	dbExec: DBExecutor,
-	workspaceId: number,
-	statusId: number,
-): Promise<string | null> {
-	const row = await dbExec
-		.selectFrom("tracker_vocabularies")
-		.select("category")
-		.where("id", "=", statusId)
-		.where("workspace_id", "=", workspaceId)
-		.where("kind", "=", "status")
-		.executeTakeFirst();
-	return row?.category ?? null;
-}
-
 export async function endOfBucketPosition(
 	dbExec: DBExecutor,
 	workspaceId: number,
 	projectId: number | null,
 	phaseId: number | null,
+	includeBoard = false,
 ): Promise<number> {
 	let query = dbExec
 		.selectFrom("cards")
 		.select(sql<number | null>`max(plan_position)`.as("max_position"))
 		.where("workspace_id", "=", workspaceId)
-		.where("column_id", "is", null)
 		.where("deleted_at", "is", null);
+	if (!includeBoard) query = query.where("column_id", "is", null);
 	query =
 		projectId === null
 			? query.where("project_id", "is", null)
