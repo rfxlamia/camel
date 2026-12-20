@@ -34,6 +34,10 @@
 
 ## Reviews and evidence
 
+### DB re-audit for #424
+
+AC5 layer audit PASS at 5caba78b. make test-gate passed (1902 server and 2944 client). With TZ=UTC on a fresh isolated PostgreSQL and Redis, npm run test:integration:routes --workspace=server -- --no-cache $(node scripts/list-integration-tests.mjs) passed all 110 files, 757 tests passed and 1 skipped. Cached suite ordering separately reproduced users_pkey collisions tracked in #396. No application or agent changes.
+
 ### H9 — DB integration follow-up for #424
 
 Plan approved including the fresh workspace addendum. Model a real Backlog and slot for the membership race. Require 400 with no artifacts or 201 with exactly one Backlog row, one create event and no removed assignee. Verify both create endpoints share the same Backlog column, status and key sequence.
