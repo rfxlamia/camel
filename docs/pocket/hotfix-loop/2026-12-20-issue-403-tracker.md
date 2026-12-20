@@ -34,6 +34,12 @@
 
 ## Reviews and evidence
 
+### H13 — PR #432 UI checks
+
+The failed run 156270884306 looked for the obsolete Board Column dialog. Merged main at f042c180 to take the reviewed Board test from #428 while retaining the My Work changes. All 22 screenshots were captured without warnings and the Board test passed.
+
+The same job reproduced #438 locally at collaboration.e2e.mjs:155 (GET returned [] before the comment was saved). Approved plan: await the card-specific POST, require 201 and exact rendered list text, and retain the GET assertions. Isolated verification passed 44 main browser tests, 4 Focus tests and 2 invite tests after supplying the isolated DATABASE_URL to the invite runner. Focused comment and My Work tests, make check and make typecheck passed.
+
 H12 DONE at f8dc2534. AC5 forms MET, independent audit PASS. Final make test-gate exited 0 with 1902 server and 2947 client tests passed, plus 163 and 192 checks. 16 changed files against main.
 
 ### H12 — PR #428 CI and base update
