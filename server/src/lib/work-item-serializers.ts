@@ -176,6 +176,12 @@ export function legacyTrackerItemResponse(
 	canonical: boolean,
 ): Record<string, unknown> {
 	if (canonical) return item;
+	if (item.source === "board")
+		return {
+			...item,
+			endDate:
+				typeof item.dueDate === "string" ? formatDateOnly(item.dueDate) : null,
+		};
 	const { source: _source, ...legacy } = item;
 	return legacy;
 }

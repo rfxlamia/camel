@@ -1,3 +1,4 @@
+import { insertLegacyTask } from "./legacy-task.test-support.js";
 // server/src/modules/tracker/tracker-items.integration.test.ts
 // Requires PostgreSQL. Gated: RUN_INTEGRATION=1
 // Run: RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/tracker/tracker-items.integration.test.ts
@@ -169,6 +170,14 @@ async function setupFixtures() {
 			[wid, mockCurrentUser.id],
 		);
 		await seedVocabularies(wid);
+		await pool.query(
+			"UPDATE tracker_vocabularies SET slot='backlog' WHERE workspace_id=$1 AND kind='status' AND name='Backlog'",
+			[wid],
+		);
+		await pool.query(
+			"INSERT INTO columns(workspace_id,title,position,status_role) SELECT $1,'Inbox',1,'backlog' WHERE NOT EXISTS (SELECT 1 FROM columns WHERE workspace_id=$1)",
+			[wid],
+		);
 	}
 }
 
@@ -210,6 +219,44 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker items CRUD", () => {
 		expect(recordSpy).toHaveBeenCalled();
 	});
 
+	it("identifies Board mutations and preserves legacy dates", async () => {
+		const base = `/api/workspaces/${WORKSPACE_ID}/tracker/items`;
+		const created = await request(app)
+			.post(base)
+			.send({ title: "Dated", endDate: "2027-01-02" })
+			.expect(201);
+		const path = base + "/" + created.body.key;
+		const patch = await request(app)
+			.patch(path)
+			.send({ title: "Changed", version: 1 })
+			.expect(409);
+		expect(patch.body.code).toBe("board_item_use_card_api");
+		const read = await request(app).get(path).expect(200);
+		const canonical = base.replace("tracker/items", "work-items");
+		const other = await request(app)
+			.post(canonical)
+			.send({ title: "Other", endDate: "2027-01-02" })
+			.expect(201);
+		const detail = await request(app)
+			.get(canonical + "/" + other.body.key)
+			.expect(200);
+		for (const r of [other, detail])
+			expect(r.body).toMatchObject({
+				source: "board",
+				dueDate: "2027-01-02",
+				endDate: null,
+			});
+		const list = await request(app).get(base).expect(200);
+		expect(list.body).toContainEqual(
+			expect.objectContaining({ id: created.body.id, endDate: "2027-01-02" }),
+		);
+		for (const result of [created, read])
+			expect(result.body).toMatchObject({
+				source: "board",
+				endDate: "2027-01-02",
+				dueDate: "2027-01-02",
+			});
+	});
 	it("rejects whitespace-only title with 400", async () => {
 		const res = await request(app)
 			.post(`/api/workspaces/${WORKSPACE_ID}/tracker/items`)
@@ -237,15 +284,17 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker items CRUD", () => {
 
 	it("returns 409 on stale version PATCH", async () => {
 		recordSpy.mockClear();
-		const created = await request(app)
-			.post(`/api/workspaces/${WORKSPACE_ID}/tracker/items`)
-			.send({ title: "Conflict test" });
+		const id = await insertLegacyTask(
+			WORKSPACE_ID,
+			mockCurrentUser,
+			"Conflict test",
+		);
 		const res = await request(app)
 			.patch(`/api/workspaces/${WORKSPACE_ID}/tracker/items/CA-1`)
 			.send({ title: "Updated", version: 999 });
 		expect(res.status).toBe(409);
 		expect(res.body.code).toBe("version_conflict");
-		expect(created.body.version).toBe(1);
+		expect((await snapshotTrackerItem(id)).row[0]?.version).toBe(1);
 		expect(recordSpy).toHaveBeenCalled();
 	});
 
@@ -267,9 +316,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker items CRUD", () => {
 	});
 
 	it("returns changelog events from card_events", async () => {
-		await request(app)
-			.post(`/api/workspaces/${WORKSPACE_ID}/tracker/items`)
-			.send({ title: "Changelog test" });
+		await insertLegacyTask(WORKSPACE_ID, mockCurrentUser, "Changelog test");
 		await request(app)
 			.patch(`/api/workspaces/${WORKSPACE_ID}/tracker/items/CA-1`)
 			.send({ title: "Changelog test v2", version: 1 });
@@ -301,11 +348,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker items CRUD", () => {
 			[WORKSPACE_ID],
 		);
 		const labelId = label.rows[0]!.id;
-		const created = await request(app)
-			.post(`/api/workspaces/${WORKSPACE_ID}/tracker/items`)
-			.send({ title: "Existing references" });
-		expect(created.status).toBe(201);
-		const id = created.body.id;
+		const id = await insertLegacyTask(
+			WORKSPACE_ID,
+			mockCurrentUser,
+			"Existing references",
+		);
 		await pool.query(
 			"INSERT INTO card_labels (card_id, vocabulary_id) VALUES ($1, $2)",
 			[id, labelId],
@@ -328,9 +375,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker items CRUD", () => {
 	});
 
 	it("replaces labels on PATCH and records labels in activity", async () => {
-		await request(app)
-			.post(`/api/workspaces/${WORKSPACE_ID}/tracker/items`)
-			.send({ title: "Label patch test" });
+		await insertLegacyTask(WORKSPACE_ID, mockCurrentUser, "Label patch test");
 
 		const vocab = await request(app).get(
 			`/api/workspaces/${WORKSPACE_ID}/tracker/vocabularies?kind=label`,
@@ -367,9 +412,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker items CRUD", () => {
 	});
 
 	it("soft-deletes item: absent from list, search, detail 404; key_number not reused", async () => {
-		await request(app)
-			.post(`/api/workspaces/${WORKSPACE_ID}/tracker/items`)
-			.send({ title: "To delete" });
+		await insertLegacyTask(WORKSPACE_ID, mockCurrentUser, "To delete");
 
 		const del = await request(app)
 			.delete(`/api/workspaces/${WORKSPACE_ID}/tracker/items/CA-1`)
@@ -473,7 +516,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker items CRUD", () => {
 });
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("tracker realtime SSE", () => {
-	it("publishes tracker.created on item POST", async () => {
+	it("publishes card.created on item POST", async () => {
 		mockPublishEvent.mockClear();
 
 		const res = await request(app)
@@ -483,14 +526,16 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker realtime SSE", () => {
 
 		expect(mockPublishEvent).toHaveBeenCalledWith(
 			WORKSPACE_ID,
-			expect.objectContaining({ type: "tracker.created" }),
+			expect.objectContaining({
+				type: "card.created",
+				cardId: res.body.id,
+				payload: { key: res.body.key },
+			}),
 		);
 	});
 
 	it("publishes tracker.updated on item PATCH", async () => {
-		await request(app)
-			.post(`/api/workspaces/${WORKSPACE_ID}/tracker/items`)
-			.send({ title: "Live update" });
+		await insertLegacyTask(WORKSPACE_ID, mockCurrentUser, "Live update");
 
 		mockPublishEvent.mockClear();
 
@@ -506,9 +551,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker realtime SSE", () => {
 	});
 
 	it("publishes tracker.deleted on soft delete", async () => {
-		await request(app)
-			.post(`/api/workspaces/${WORKSPACE_ID}/tracker/items`)
-			.send({ title: "Delete me" });
+		await insertLegacyTask(WORKSPACE_ID, mockCurrentUser, "Delete me");
 		mockPublishEvent.mockClear();
 
 		const res = await request(app)

@@ -342,7 +342,7 @@ itRun("My Work on the merged table", () => {
 		});
 	});
 
-	it("publishes the card id as trackerItemId for every Tracker write route", async () => {
+	it("publishes Board creation and legacy Tracker mutations with the correct ids", async () => {
 		const base = `/api/workspaces/${WS}/tracker/items`;
 		const published = () =>
 			mockPublishEvent.mock.calls.map(([, event]) => ({
@@ -378,11 +378,15 @@ itRun("My Work on the merged table", () => {
 			"SELECT id, column_id FROM cards WHERE workspace_id = $1 AND title = 'Created via route'",
 			[WS],
 		);
-		expect(createdCard.rows[0]!.column_id).toBeNull();
-		expect(published()).toContainEqual({
-			type: "tracker.created",
-			trackerItemId: createdCard.rows[0]!.id,
-		});
+		expect(createdCard.rows[0]!.column_id).not.toBeNull();
+		expect(mockPublishEvent).toHaveBeenCalledWith(
+			WS,
+			expect.objectContaining({
+				type: "card.created",
+				cardId: createdCard.rows[0].id,
+				payload: { key: created.body.key },
+			}),
+		);
 		mockPublishEvent.mockClear();
 		const removed = await request(app).delete(`${base}/ME-2`);
 		expect(removed.status).toBeLessThan(300);

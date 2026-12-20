@@ -243,6 +243,43 @@ H1 DONE @ c5de145d
     > @camel/server@0.1.0 typecheck
     > @camel/client@0.1.0 typecheck
 
+### H3 IN_PROGRESS — advances AC5 — completes — APPROVED round 1
+
+- Reproduce both CI integration suites on the isolated database. Add a failing legacy POST test for Board identity, date alias and the explicit Board edit routing response.
+- Update `tracker-items.integration.test.ts` and `my-work.merged.integration.test.ts` to seed Backlog and use historical fixtures for columnless operations, retaining membership, metadata, SSE and CRUD coverage.
+- Preserve `source` and `endDate` for newly created Board tasks on the legacy API, keep Board mutations on `/cards`, and test live events and follow-up reads.
+- Rerun focused integration suites, `make check`, typecheck and the full gate.
+
+Warnings accepted: keep canonical serialization and historical task behavior; assert routing code and live identity.
+
+    Tests 15 failed | 4 passed (19)
+    Tests 1 failed | 7 passed (8)
+
+H3 round 2 APPROVED after reproducing the composed route's canonical flag on both URLs:
+
+- Extend the failing composed-router test to compare legacy and canonical POST and GET dates, identity and edit routing.
+- Preserve existing canonical dispatch and mark the original legacy path before rewriting in `work-items.ts`. Apply the date alias only to legacy Board responses. Use `recordTrackerItemActivity` for fixture events.
+- Rerun isolated tests, `make check`, typecheck and the gate.
+
+    - "endDate": "2027-01-02"
+    + "endDate": null
+H3 DONE @ 17b96adc. Isolated integration and write suites, make check, make typecheck:
+    x-issue-opened:      Tests  8 passed (8)
+    x-issue-state:      Tests  10 passed (10)
+    x-my-work.merged:      Tests  8 passed (8)
+    x-tracker-item-create-metadata:      Tests  13 passed (13)
+    x-tracker-items:      Tests  20 passed (20)
+    x-tracker-writes.merged:      Tests  13 passed (13)
+    x-write:      Tests  20 passed (20)
+    xcheck:Work item mutation routing check passed.
+    xcheck:Event write routing check passed.
+    xcheck:Feature module check passed.
+    xtype:> @camel/server@0.1.0 typecheck
+    xtype:> @camel/client@0.1.0 typecheck
+
+Hunt disposition: M1 reproduced and addressed. M2 reproduced as board_item_use_card_api; this is the required source-specific mutation contract. Legacy POST now exposes Board identity and a date alias (L1), with coverage for GET, list and 409. L2 assignment notifications are tracked by #106, confirmed by the absence of CARD_ASSIGNED in the Tracker create path. L3 dismissed: a future independent event may recover an unlinked issue only if Backlog accepts it. The skipped delivery never retries or falls back. L4 tracked in #423.
+
+
 ### C1e1 IN_PROGRESS wt/403-forms based on 67e4ac3f
 
 - Write failing `BoardPage` and `BoardFormControls` tests for direct Backlog creation from every view, plus on another column, full or missing Backlog and draft preservation.
