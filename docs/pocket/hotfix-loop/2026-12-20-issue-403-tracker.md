@@ -219,3 +219,20 @@ C1c2 DONE @ b726991a. Board dates use due_date for Tracker endDate. Focused suit
     Feature module check passed.
     > @camel/server@0.1.0 typecheck
     > @camel/client@0.1.0 typecheck
+
+### C1d IN_PROGRESS
+
+Round 1 REVISE for recovery fixture capacity. Round 2 APPROVED:
+
+- First test missing Backlog with Todo still present and full Backlog in `issue-opened.integration.test.ts`. Assert acknowledgement, skip reason, no new card, link or event.
+- In `issue-state.integration.test.ts`, set capacity two only for the two recovery cases requiring a second card. Keep WIP one for full and reopen scenarios. Confirm failures before implementation.
+- Keep deduplication in `issue-opened.ts`, lock workspace then call `lockTaskBacklog`. Log and skip missing or full. Leave linked transitions and agent output unchanged.
+- Run both isolated suites, `make check` and typecheck.
+C1d DONE @ 1af07ab5. Isolated webhook suites, make check and make typecheck:
+    issue-opened:      Tests  8 passed (8)
+    issue-state:      Tests  10 passed (10)
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
