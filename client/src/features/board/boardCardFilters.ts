@@ -43,7 +43,12 @@ export function dueThisWeekWindow(
 }
 
 export function cardMatchesBoardFilters(
-	card: Card,
+	card: {
+		labels?: readonly { id: number }[];
+		assignees: readonly { id: number }[];
+		projectId?: number | null;
+		dueDate?: string | null;
+	},
 	filters: BoardCardFilters,
 	week: DueWeekWindow | null,
 ): boolean {

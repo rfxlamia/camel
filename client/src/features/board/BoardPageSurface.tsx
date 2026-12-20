@@ -29,10 +29,10 @@ import { boardCollisionDetection } from "./boardCollisionDetection";
 import { cardIdFrom, findColumnOfCard } from "./boardPageUtils";
 import { CardBody, type CardSaveHandler } from "./CardView";
 import ColumnView from "./ColumnView";
-import ListView from "./ListView";
 import TemplatePicker from "./TemplatePicker";
 import TrashZone from "./TrashZone";
 import { WORKSPACE_TEMPLATES } from "./templates";
+import { UnifiedBoardList } from "./UnifiedBoardList";
 import { useBoardDragInteractions } from "./useBoardDragInteractions";
 import { useBoardPageActions } from "./useBoardPageActions";
 import { useWorkspaceToday } from "./useWorkspaceToday";
@@ -74,7 +74,8 @@ export function BoardPageSurface({
 		if (!hasActiveBoardFilters(filters)) return undefined;
 		const week =
 			today === null ? null : dueThisWeekWindow(new Date(), timezone);
-		return (card: Card) => cardMatchesBoardFilters(card, filters, week);
+		return (card: Parameters<typeof cardMatchesBoardFilters>[0]) =>
+			cardMatchesBoardFilters(card, filters, week);
 	}, [filters, timezone, today]);
 	// An empty Board is not a "no match": it needs at least one card.
 	const noMatches = useMemo(() => {
@@ -109,7 +110,6 @@ export function BoardPageSurface({
 	);
 	const {
 		activeCard,
-		changeColumn,
 		onDragEnd,
 		onDragOver,
 		onDragStart,
@@ -142,9 +142,9 @@ export function BoardPageSurface({
 	return (
 		<div className="flex h-full flex-col">
 			<TaskMetadataCatalogProvider workspaceId={activeWorkspaceId}>
-				{columns !== null && (
+				{activeWorkspaceId !== null && (
 					<BoardToolbar
-						columns={columns}
+						columns={columns ?? []}
 						boardViewMode={boardViewMode}
 						setBoardViewMode={setBoardViewMode}
 						onNewTask={
@@ -167,7 +167,7 @@ export function BoardPageSurface({
 					<BoardActiveFilters
 						filters={filters}
 						onChange={setFilters}
-						noMatches={noMatches}
+						noMatches={boardViewMode !== "list" && noMatches}
 						focusAfterClearRef={filterTriggerRef}
 					/>
 				)}
@@ -175,13 +175,13 @@ export function BoardPageSurface({
 				<div
 					className={`relative flex-1 overflow-x-auto p-6 ${hasBoardColumns ? "min-h-0 overflow-y-hidden scrollbar-none" : ""}`}
 				>
-					{loadError && (
+					{boardViewMode !== "list" && loadError && (
 						<div className="mx-auto max-w-md rounded-md border border-error-500 bg-error-100 px-4 py-3 text-sm text-error-900">
 							Couldn't load the board. Check that the server is running, then
 							refresh.
 						</div>
 					)}
-					{!loadError && columns === null && (
+					{boardViewMode !== "list" && !loadError && columns === null && (
 						<p className="text-sm text-neutral-500">Loading board...</p>
 					)}
 					{!loadError && columns && boardViewMode === "board" && (
@@ -252,14 +252,12 @@ export function BoardPageSurface({
 							<TrashZone visible={activeCard !== null} />
 						</DndContext>
 					)}
-					{!loadError && viewColumns && boardViewMode === "list" && (
-						<ListView
-							columns={viewColumns}
-							filtered={cardFilter !== undefined}
-							onOpenCard={onOpenCard}
-							onColumnChange={(card, toColumnId) =>
-								void changeColumn(card, toColumnId)
-							}
+					{activeWorkspaceId !== null && boardViewMode === "list" && (
+						<UnifiedBoardList
+							key={activeWorkspaceId}
+							workspaceId={activeWorkspaceId}
+							board={board}
+							filter={cardFilter}
 						/>
 					)}
 					{!loadError && viewColumns && boardViewMode === "timeline" && (
