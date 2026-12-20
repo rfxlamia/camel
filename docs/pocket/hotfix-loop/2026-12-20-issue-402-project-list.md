@@ -12,7 +12,7 @@
 | AC | Statement | Status | Evidence |
 |---|---|---|---|
 | AC1 | Project List filters to current project, defaults to phase including No phase, group creation inherits project and phase. | PASS | Project tests @ f67ef857 |
-| AC2 | Edit in Project List appears on same ID in Workspace List. | FAILING | — |
+| AC2 | Edit in Project List appears on same ID in Workspace List. | PASS | Cross-view test @ 75d3d8e9 |
 | AC3 | Per-phase reorder survives reload, same drag eligibility, Timeline opens correct detail. | FAILING | — |
 
 ## Chunks
@@ -21,8 +21,8 @@
 |---|---|---|---|---|---|
 | C1 | Shared grouped list | AC1 | AC2, AC3 | DONE | f67ef857 |
 | C2 | Queued edits | — | AC2 | DONE | 6f7a64b7 |
-| C2b | Share actual Workspace List rows | AC2 | — | IN_PROGRESS | — |
-| C3 | Ordering and Timeline regression coverage | AC3 | — | TODO | — |
+| C2b | Share actual Workspace List rows | AC2 | — | DONE | 75d3d8e9 |
+| C3 | Ordering and Timeline regression coverage | AC3 | — | IN_PROGRESS | — |
 
 ## Amendments
 
@@ -45,3 +45,10 @@ None.
 - Bagikan konfigurasi `TrackerRow` antara Workspace List dan kedua jenis baris proyek lewat context, tanpa mengubah pembungkus drag.
 - Uji penyimpanan, kegagalan, dan identitas item di kedua halaman, lalu jalankan `make check` dan typecheck.
 - C2 DONE 6f7a64b7. make test-focused WORKSPACE=client FILE=src/pages/TrackerProjectPage.test.tsx → Tests 57 passed (57). FILE=src/pages/TrackerPage.test.tsx → Tests 71 passed (71). FILE=src/features/tracker/useTrackerListData.test.ts → Tests 5 passed (5). make check → Feature module check passed. make typecheck exited 0. AC2 still FAILING: TrackerPage is separate from UnifiedBoardList. Add C2b to replace provisional Tracker presentation with the actual shared Workspace List row.
+- C2b APPROVED round 1. Preserve column picker, use local imports and read back saved state.
+
+- Uji kontrol Workspace List di proyek dan baca ulang item yang diedit melalui `UnifiedBoardList`.
+- Pindahkan `UnifiedListMetadata` ke modul Tracker dan bagikan baris berisi tautan detail, status, serta menu properti dengan `UnifiedBoardList`.
+- Hapus perubahan tampilan Tracker yang sementara, pertahankan grup fase dan drag proyek, serta aktifkan edit tanggal Board seperti Workspace List.
+- Jalankan tes Project, UnifiedBoardList, Tracker, `make check`, dan typecheck.
+- C2b DONE 75d3d8e9. Corrected FM-RULE-4 via board public export before finalizing local commit. make test-focused WORKSPACE=client FILE=src/pages/TrackerProjectPage.test.tsx → Tests 57 passed (57); FILE=src/features/board/UnifiedBoardList.test.tsx → Tests 12 passed (12); FILE=src/pages/TrackerPage.test.tsx → Tests 71 passed (71). make check → Feature module check passed. make typecheck exited 0.
