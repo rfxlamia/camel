@@ -117,7 +117,6 @@ function MetadataHarness({
 				dispatch={(action: TaskMetadataAction) => dispatch(action)}
 				openPicker={openPicker}
 				onOpenPickerChange={setOpenPicker}
-				statuses={statuses}
 				priorities={priorities}
 				labels={labels}
 				members={members}

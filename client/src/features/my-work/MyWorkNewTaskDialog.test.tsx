@@ -56,6 +56,7 @@ function column(id: number, title: string, overrides = {}) {
 		wipLimit: null,
 		policy: "",
 		isDone: false,
+		statusRole: "backlog",
 		isSignable: false,
 		signableAssigneeId: null,
 		color: null,
@@ -131,7 +132,7 @@ afterEach(() => {
 });
 
 describe("MyWorkNewTaskDialog render and submit", () => {
-	it("opens with workspace, destination and column defaults", async () => {
+	it("opens with a workspace and automatic Backlog", async () => {
 		renderDialog();
 		const dialog = await screen.findByRole("dialog", { name: "New task" });
 		const workspace = within(dialog).getByRole("combobox", {
@@ -142,26 +143,17 @@ describe("MyWorkNewTaskDialog render and submit", () => {
 			"Beta",
 			"Gamma",
 		]);
+		expect(await screen.findByText("Backlog")).toBeTruthy();
+		expect(screen.queryByLabelText("Column")).toBeNull();
 		expect(
-			within(dialog)
-				.getByRole("button", { name: "Board" })
-				.getAttribute("aria-pressed"),
-		).toBe("true");
-		expect(
-			within(dialog)
-				.getByRole("button", { name: "Tracker" })
-				.getAttribute("aria-pressed"),
-		).toBe("false");
-		const column = (await within(dialog).findByRole("combobox", {
-			name: "Column",
-		})) as HTMLSelectElement;
-		await waitFor(() => expect(column.value).toBe("11"));
+			screen.queryByRole("button", { name: /Tracker|Board|Status/ }),
+		).toBeNull();
 		expect(within(dialog).getByText("You (always assigned)")).toBeTruthy();
 	});
 
 	it("creates a board card from the typed title", async () => {
 		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		await typeTitle("Fix login");
 		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
 		await waitFor(() => expect(mockCreateCard).toHaveBeenCalledTimes(1));
@@ -172,44 +164,9 @@ describe("MyWorkNewTaskDialog render and submit", () => {
 		});
 	});
 
-	it("shows tracker defaults and the status picker, hiding the column", async () => {
-		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
-		expect(screen.queryByRole("button", { name: /^Status/ })).toBeNull();
-		fireEvent.click(screen.getByRole("button", { name: "Tracker" }));
-		expect(screen.queryByRole("combobox", { name: "Column" })).toBeNull();
-		expect(screen.getByText("Backlog (default)")).toBeTruthy();
-		expect(await screen.findByRole("button", { name: /^Status/ })).toBeTruthy();
-		await typeTitle("Plan roadmap");
-		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
-		await waitFor(() => expect(mockCreateWorkItem).toHaveBeenCalledTimes(1));
-		expect(mockCreateCard).not.toHaveBeenCalled();
-	});
-
-	it("notes a tracker task created with a completed status as hidden from Active", async () => {
-		mockListVocab.mockImplementation(async (_id: number, kind: string) =>
-			kind === "status"
-				? [
-						vocab(1, "status", "Backlog"),
-						{ ...vocab(2, "status", "Shipped"), category: "completed" },
-					]
-				: [],
-		);
-		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
-		fireEvent.click(screen.getByRole("button", { name: "Tracker" }));
-		fireEvent.click(await screen.findByRole("button", { name: /^Status/ }));
-		fireEvent.click(await screen.findByRole("option", { name: /Shipped/ }));
-		await typeTitle("Already done");
-		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
-		await waitFor(() => expect(mockCreateWorkItem).toHaveBeenCalledTimes(1));
-		expect(mockCreateWorkItem.mock.calls[0][1]).toMatchObject({ statusId: 2 });
-		expect(await screen.findByText("Hidden by current filters")).toBeTruthy();
-	});
-
 	it("renders no date or attachment controls", async () => {
 		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		expect(screen.queryByText(/due date|start date|end date/i)).toBeNull();
 		expect(screen.queryByText(/attach/i)).toBeNull();
 	});
@@ -222,33 +179,22 @@ describe("MyWorkNewTaskDialog unavailable and pending states", () => {
 		});
 		renderDialog();
 		expect(
-			await screen.findByText("This workspace has no open board columns"),
+			await screen.findByText("No Backlog column is configured"),
 		).toBeTruthy();
-		const board = screen.getByRole("button", {
-			name: "Board",
-		}) as HTMLButtonElement;
-		expect(board.disabled).toBe(true);
-		expect(
-			screen
-				.getByRole("button", { name: "Tracker" })
-				.getAttribute("aria-pressed"),
-		).toBe("true");
+		expect(screen.queryByRole("button", { name: "Tracker" })).toBeNull();
 	});
-
 	it("offers an inline Retry when columns fail to load", async () => {
 		mockGetBoard.mockRejectedValueOnce(new Error("boom"));
 		renderDialog();
 		const retry = await screen.findByRole("button", { name: "Retry" });
 		fireEvent.click(retry);
-		expect(
-			await screen.findByRole("combobox", { name: "Column" }),
-		).toBeTruthy();
+		expect(await screen.findByText("Backlog")).toBeTruthy();
 		expect(mockGetBoard).toHaveBeenCalledTimes(2);
 	});
 
 	it("makes no request for a blank or over-long title", async () => {
 		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		const create = screen.getByRole("button", { name: "Create task" });
 		fireEvent.click(create);
 		await typeTitle("x".repeat(256));
@@ -259,11 +205,11 @@ describe("MyWorkNewTaskDialog unavailable and pending states", () => {
 		expect(mockCreateWorkItem).not.toHaveBeenCalled();
 	});
 
-	it("locks the workspace select and toggle while a create is pending", async () => {
+	it("locks the workspace select while a create is pending", async () => {
 		const pending = deferred<{ id: number; key: string }>();
 		mockCreateCard.mockReturnValue(pending.promise);
 		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		await typeTitle("Slow one");
 		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
 		await waitFor(() =>
@@ -275,41 +221,37 @@ describe("MyWorkNewTaskDialog unavailable and pending states", () => {
 				).disabled,
 			).toBe(true),
 		);
-		expect(
-			(screen.getByRole("button", { name: "Tracker" }) as HTMLButtonElement)
-				.disabled,
-		).toBe(true);
-		expect(
-			(screen.getByRole("button", { name: "Board" }) as HTMLButtonElement)
-				.disabled,
-		).toBe(true);
 		pending.resolve({ id: 1, key: "A-1" });
 	});
 
-	it("focuses the column select and shows the WIP message on 409", async () => {
-		mockCreateCard.mockRejectedValue(
-			Object.assign(new Error("WIP limit reached"), { status: 409 }),
+	it.each([
+		"WIP limit reached for Backlog",
+		"No Backlog column is configured",
+	])("keeps the draft on %s", async (message) => {
+		mockCreateCard.mockRejectedValueOnce(
+			Object.assign(new Error(message), { status: 409 }),
 		);
 		renderDialog();
-		const columnSelect = await screen.findByRole("combobox", {
-			name: "Column",
-		});
+		await screen.findByText("Backlog");
 		await typeTitle("Overflow");
 		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
-		expect(await screen.findByText("WIP limit reached")).toBeTruthy();
-		await waitFor(() => expect(document.activeElement).toBe(columnSelect));
+		expect(await screen.findByText(message)).toBeTruthy();
+		expect(screen.getByDisplayValue("Overflow")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+		await waitFor(() => expect(mockGetBoard).toHaveBeenCalledTimes(2));
+		expect(await screen.findByText("Backlog")).toBeTruthy();
+		expect(screen.getByDisplayValue("Overflow")).toBeTruthy();
 	});
 });
-
 describe("MyWorkNewTaskDialog success panel", () => {
 	async function createInBeta(view = DEFAULT_MY_WORK_VIEW_STATE) {
 		renderDialog(view);
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
 			target: { value: "2" },
 		});
 		await waitFor(() => expect(mockGetBoard).toHaveBeenCalledWith(2));
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		await typeTitle("Ship it");
 		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
 		return screen.findByText("Created in Beta");
@@ -383,7 +325,7 @@ describe("MyWorkNewTaskDialog catalog composition", () => {
 			return id === 1 ? alphaLabels.promise : [ui];
 		});
 		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
 			target: { value: "3" },
 		});
@@ -411,7 +353,7 @@ describe("MyWorkNewTaskDialog catalog composition", () => {
 			}),
 		);
 		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		await typeTitle("Keep my title");
 		let list = await openLabels();
 		fireEvent.click(within(list).getByRole("option", { name: /bug/ }));
@@ -452,7 +394,7 @@ describe("MyWorkNewTaskDialog accessibility", () => {
 		const pending = deferred<{ id: number; key: string }>();
 		mockCreateCard.mockReturnValue(pending.promise);
 		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		fireEvent.keyDown(document.activeElement ?? document.body, {
 			key: "Escape",
 		});
@@ -477,7 +419,7 @@ describe("MyWorkNewTaskDialog accessibility", () => {
 
 	it("wraps Tab from the last focusable element to the first", async () => {
 		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		const dialog = screen.getByRole("dialog", { name: "New task" });
 		const focusable = Array.from(
 			dialog.querySelectorAll<HTMLElement>(
@@ -499,7 +441,7 @@ describe("MyWorkNewTaskDialog pending close guard", () => {
 		const pending = deferred<{ id: number; key: string }>();
 		mockCreateCard.mockReturnValue(pending.promise);
 		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		await typeTitle("Busy");
 		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
 		await waitFor(() =>
@@ -525,7 +467,7 @@ describe("MyWorkNewTaskDialog escape layering and focus restore", () => {
 			kind === "label" ? [vocab(1, "label", "bug")] : [],
 		);
 		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		fireEvent.click(await screen.findByRole("button", { name: /^Labels/ }));
 		await screen.findByRole("listbox", { name: "Labels" });
 		fireEvent.keyDown(document.activeElement ?? document.body, {
@@ -546,7 +488,7 @@ describe("MyWorkNewTaskDialog escape layering and focus restore", () => {
 			kind === "label" ? [vocab(1, "label", "bug")] : [],
 		);
 		renderDialog();
-		await screen.findByRole("combobox", { name: "Column" });
+		await screen.findByText("Backlog");
 		fireEvent.click(await screen.findByRole("button", { name: /^Labels/ }));
 		fireEvent.click(await screen.findByRole("option", { name: /bug/ }));
 		fireEvent.keyDown(document.activeElement ?? document.body, {

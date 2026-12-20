@@ -12,7 +12,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ColumnField, WorkspaceSelect } from "./MyWorkNewTaskTargetControls";
+import { WorkspaceSelect } from "./MyWorkNewTaskTargetControls";
 import MyWorkToolbar from "./MyWorkToolbar";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -160,41 +160,6 @@ describe("New-task target controls (#362 wave 2)", () => {
 			(screen.getByRole("combobox", { name: "Workspace" }) as HTMLSelectElement)
 				.disabled,
 		).toBe(true);
-	});
-
-	it("renders the column picker as a compact shared select that takes focus on error", () => {
-		const columns = {
-			status: "ready" as const,
-			items: [
-				{ id: 2, title: "Doing", position: 1 },
-				{ id: 1, title: "Todo", position: 0 },
-			],
-		};
-		const { rerender } = render(
-			<ColumnField
-				columns={columns as never}
-				columnId={1}
-				pending={false}
-				onChange={vi.fn()}
-			/>,
-		);
-		const select = screen.getByRole("combobox", { name: "Column" });
-		expectCompactSelect(select);
-		expect(select.hasAttribute("aria-invalid")).toBe(false);
-		rerender(
-			<ColumnField
-				columns={columns as never}
-				columnId={1}
-				pending={false}
-				error="Pick a column"
-				onChange={vi.fn()}
-			/>,
-		);
-		expect(select.getAttribute("aria-invalid")).toBe("true");
-		expect(select.getAttribute("aria-describedby")).toBe(
-			"my-work-new-task-column-error",
-		);
-		expect(document.activeElement).toBe(select);
 	});
 
 	it("drops the old input atoms from the new-task target controls", () => {

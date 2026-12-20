@@ -1,8 +1,5 @@
 import { api } from "../../api";
-import type {
-	BoardCreatePayload,
-	TrackerCreatePayload,
-} from "../../shared/taskCreateContracts";
+import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import {
 	createInitialTaskMetadataDraft,
 	selectTaskMetadataPayload,
@@ -13,7 +10,6 @@ import {
 import type { Workspace } from "../workspaces";
 import {
 	forgetRememberedWorkspace,
-	type NewTaskDestination,
 	type NewTaskTarget,
 	readRememberedNewTaskTarget,
 	resolveNewTaskDefaults,
@@ -48,8 +44,6 @@ export interface NewTaskFormError {
 export interface SubmitInput {
 	title: string;
 	description?: string;
-	/** Tracker only: the chosen status is in a completed/canceled group. */
-	statusIsDone?: boolean;
 }
 
 const COLUMN_MISSING_MESSAGE = "That column no longer exists";
@@ -100,67 +94,35 @@ function buildBoardPayload(
 	};
 }
 
-function buildTrackerPayload(
-	draft: TaskMetadataDraft,
-	creatorId: number,
-	input: SubmitInput,
-): TrackerCreatePayload {
-	const { dueDate: _d, ...meta } = selectTaskMetadataPayload(draft);
-	return {
-		...meta,
-		title: input.title,
-		...(input.description ? { description: input.description } : {}),
-		assigneeIds: assigneesWithCreator(draft, creatorId),
-	};
-}
-
 export interface CreateTaskRequest {
 	target: NewTaskTarget;
-	destination: NewTaskDestination;
-	columnId: number | null;
-	columnIsDone: boolean;
+
+	columnId: number;
+
 	draft: TaskMetadataDraft;
 	creatorId: number;
 	input: SubmitInput;
 }
 
-/** Calls exactly one create API (createCard or createWorkItem). */
 export async function createTask(req: CreateTaskRequest): Promise<CreatedTask> {
-	const { target, destination, columnId, draft, creatorId, input } = req;
+	const { target, columnId, draft, creatorId, input } = req;
 	const base = {
 		workspaceId: target.workspaceId,
 		title: input.title,
 		description: input.description ?? null,
 	};
-	if (destination === "board") {
-		if (columnId === null) {
-			throw new Error("Board destination requires a resolved column");
-		}
-		const card = await api.createCard(
-			target.workspaceId,
-			buildBoardPayload(draft, creatorId, columnId, input),
-		);
-		return {
-			...base,
-			id: card.id,
-			key: card.key ?? null,
-			source: "board",
-			inDoneColumn: req.columnIsDone,
-		};
-	}
-	const item = await api.createWorkItem(
+	const card = await api.createCard(
 		target.workspaceId,
-		buildTrackerPayload(draft, creatorId, input),
+		buildBoardPayload(draft, creatorId, columnId, input),
 	);
 	return {
 		...base,
-		id: item.id,
-		key: item.key ?? null,
-		source: "tracker",
-		inDoneColumn: input.statusIsDone ?? false,
+		id: card.id,
+		key: card.key ?? null,
+		source: "board",
+		inDoneColumn: false,
 	};
 }
-
 export interface FailureOutcome {
 	fieldErrors: Record<string, string>;
 	error: NewTaskFormError | null;

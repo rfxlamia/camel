@@ -5,8 +5,6 @@ import {
 	LabelDot,
 	PriorityGlyph,
 	priorityBars,
-	StatusGlyph,
-	statusGlyphSpec,
 } from "../../shared/TrackerGlyphs";
 import { TrackerPropertyPicker } from "../../shared/TrackerPropertyPicker";
 import type {
@@ -26,12 +24,10 @@ import {
 	buildCreatePhaseOptions,
 	buildCreatePriorityOptions,
 	buildCreateProjectOptions,
-	buildCreateStatusOptions,
 	summarise,
 } from "./trackerCreatePickerOptions";
 
 export type TrackerCreatePickerName =
-	| "status"
 	| "priority"
 	| "assignees"
 	| "labels"
@@ -43,7 +39,7 @@ interface Props {
 	dispatch: (action: TaskMetadataAction) => void;
 	openPicker: TrackerCreatePickerName | null;
 	onOpenPickerChange: (picker: TrackerCreatePickerName | null) => void;
-	statuses: TrackerVocabulary[];
+
 	priorities: TrackerVocabulary[];
 	labels: TrackerVocabulary[];
 	members: WorkspaceMember[];
@@ -57,7 +53,6 @@ export function TrackerCreateMetadataFields({
 	dispatch,
 	openPicker,
 	onOpenPickerChange,
-	statuses,
 	priorities,
 	labels,
 	members,
@@ -65,16 +60,11 @@ export function TrackerCreateMetadataFields({
 	hideProjectPickers = false,
 	fieldErrors = {},
 }: Props) {
-	const orderedStatuses = useMemo(
-		() => sortStatusesByPosition(statuses),
-		[statuses],
-	);
 	const orderedPriorities = useMemo(
 		() => sortStatusesByPosition(priorities),
 		[priorities],
 	);
 
-	const selectedStatus = orderedStatuses.find((s) => s.id === draft.statusId);
 	const selectedPriority = orderedPriorities.find(
 		(p) => p.id === draft.priorityId,
 	);
@@ -90,7 +80,6 @@ export function TrackerCreateMetadataFields({
 		() => toMetadataProjects(projects),
 		[projects],
 	);
-	const statusOptions = buildCreateStatusOptions(orderedStatuses, draft);
 	const priorityOptions = buildCreatePriorityOptions(orderedPriorities, draft);
 	const labelOptions = buildCreateLabelOptions(labels, draft);
 	const assigneeOptions = buildCreateAssigneeOptions(members, draft);
@@ -106,35 +95,6 @@ export function TrackerCreateMetadataFields({
 
 	return (
 		<div className="flex flex-wrap items-center gap-2">
-			{orderedStatuses.length > 0 && (
-				<span {...pickerErrorProps("statusId")}>
-					<TrackerPropertyPicker
-						placeholder="Status"
-						value={selectedStatus?.name}
-						icon={
-							selectedStatus ? (
-								<StatusGlyph
-									spec={statusGlyphSpec(orderedStatuses, selectedStatus.id)}
-								/>
-							) : (
-								<StatusGlyph spec={{ shape: "pending", fraction: 0 }} />
-							)
-						}
-						searchPlaceholder="Change status…"
-						options={statusOptions}
-						open={openPicker === "status"}
-						onOpenChange={(open) => onOpenPickerChange(open ? "status" : null)}
-						onSelect={(id) =>
-							dispatch({
-								type: "setField",
-								field: "statusId",
-								value: Number(id),
-							})
-						}
-					/>
-				</span>
-			)}
-
 			{orderedPriorities.length > 0 && (
 				<span {...pickerErrorProps("priorityId")}>
 					<TrackerPropertyPicker

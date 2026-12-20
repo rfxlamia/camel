@@ -3,8 +3,6 @@ import {
 	LabelDot,
 	PriorityGlyph,
 	priorityBars,
-	StatusGlyph,
-	statusGlyphSpec,
 } from "../../shared/TrackerGlyphs";
 import type { PickerOption } from "../../shared/TrackerPropertyPicker";
 import type { TaskMetadataDraft } from "../../shared/taskMetadataDraft";
@@ -21,18 +19,6 @@ export const summarise = (names: string[]) =>
 		: names.length === 1
 			? names[0]
 			: `${names[0]} +${names.length - 1}`;
-
-export function buildCreateStatusOptions(
-	orderedStatuses: TrackerVocabulary[],
-	draft: TaskMetadataDraft,
-): PickerOption[] {
-	return orderedStatuses.map((s) => ({
-		id: String(s.id),
-		label: s.name,
-		selected: s.id === draft.statusId,
-		icon: <StatusGlyph spec={statusGlyphSpec(orderedStatuses, s.id)} />,
-	}));
-}
 
 export function buildCreatePriorityOptions(
 	orderedPriorities: TrackerVocabulary[],

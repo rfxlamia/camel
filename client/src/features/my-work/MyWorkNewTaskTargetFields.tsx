@@ -1,38 +1,26 @@
-import {
-	ColumnField,
-	ColumnNotes,
-	ColumnsRetry,
-	DestinationToggle,
-	StartsInNote,
-	WorkspaceSelect,
-} from "./MyWorkNewTaskTargetControls";
-import type {
-	NewTaskDestination,
-	NewTaskTarget,
-} from "./myWorkNewTaskDefaults";
+import { ColumnsRetry, WorkspaceSelect } from "./MyWorkNewTaskTargetControls";
+import type { NewTaskTarget } from "./myWorkNewTaskDefaults";
 import type { NewTaskColumnsState } from "./useMyWorkNewTaskColumns";
 
 export interface MyWorkNewTaskTargetFieldsProps {
 	workspaces: ReadonlyArray<{ id: number; name: string }>;
 	target: NewTaskTarget | null;
-	destination: NewTaskDestination;
+
 	columns: NewTaskColumnsState;
-	columnId: number | null;
-	statusUnset: boolean;
-	boardAvailable: boolean;
+
+	unavailable: string | null;
 	pending: boolean;
 	columnError?: string;
 	onTargetChange: (next: NewTaskTarget) => void;
-	onColumnChange: (columnId: number) => void;
+
 	onRetryColumns: () => void;
 }
 
 export function MyWorkNewTaskTargetFields(
 	props: MyWorkNewTaskTargetFieldsProps,
 ) {
-	const { target, destination, columns, pending, columnError } = props;
-	const boardBlocked = columns.status === "ready" && !props.boardAvailable;
-	const onBoard = destination === "board";
+	const { target, columns, pending, columnError } = props;
+	const message = columnError ?? props.unavailable;
 	return (
 		<div className="flex flex-wrap items-end gap-3">
 			<WorkspaceSelect
@@ -40,31 +28,28 @@ export function MyWorkNewTaskTargetFields(
 				workspaceId={target?.workspaceId ?? ""}
 				disabled={pending}
 				onChange={(workspaceId) =>
-					props.onTargetChange({ workspaceId, destination })
+					props.onTargetChange({ workspaceId, destination: "board" })
 				}
 			/>
-			<DestinationToggle
-				destination={destination}
-				pending={pending}
-				boardBlocked={boardBlocked}
-				onChange={(next) =>
-					target && props.onTargetChange({ ...target, destination: next })
-				}
-			/>
-			{onBoard && columns.status === "ready" && (
-				<ColumnField
-					columns={columns}
-					columnId={props.columnId}
-					pending={pending}
-					error={columnError}
-					onChange={props.onColumnChange}
-				/>
-			)}
-			{onBoard && columns.status === "failed" && (
+			{columns.status === "failed" ? (
 				<ColumnsRetry onRetry={props.onRetryColumns} />
+			) : (
+				columns.status === "ready" &&
+				(message ? (
+					<div role="alert" className="text-sm text-error-900">
+						<span>{message}</span>{" "}
+						<button
+							type="button"
+							className="underline"
+							onClick={props.onRetryColumns}
+						>
+							Retry
+						</button>
+					</div>
+				) : (
+					<span className="text-sm text-muted">Backlog</span>
+				))
 			)}
-			<ColumnNotes boardBlocked={boardBlocked} columnError={columnError} />
-			{!onBoard && props.statusUnset && <StartsInNote />}
 		</div>
 	);
 }

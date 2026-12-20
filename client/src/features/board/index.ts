@@ -55,6 +55,7 @@ export { describeEvent } from "./describeEvent";
 export { default as ListView } from "./ListView";
 export { default as TemplatePicker } from "./TemplatePicker";
 export { default as TrashZone } from "./TrashZone";
+export { backlogError, taskBacklog } from "./taskBacklog";
 export {
 	type TemplateColumn,
 	WORKSPACE_TEMPLATES,

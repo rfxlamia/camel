@@ -46,6 +46,7 @@ function column(id: number, overrides: Record<string, unknown> = {}) {
 		wipLimit: null,
 		policy: "",
 		isDone: false,
+		statusRole: "backlog",
 		isSignable: false,
 		signableAssigneeId: null,
 		color: null,
@@ -122,27 +123,20 @@ describe("useMyWorkNewTask submit payloads", () => {
 		});
 	});
 
-	it("creates a tracker item without statusId when none is chosen", async () => {
-		mockCreateWorkItem.mockResolvedValue({ id: 55, key: "TRK-1" });
+	it("routes a remembered Tracker workspace to Backlog", async () => {
+		writeRememberedNewTaskTarget(7, { workspaceId: 3, destination: "tracker" });
+		mockCreateCard.mockResolvedValue({ id: 55, key: "T-1" });
 		const { result } = setup();
-		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
-		act(() =>
-			result.current.setTarget({ workspaceId: 3, destination: "tracker" }),
-		);
-		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
-
+		await waitFor(() => expect(result.current.canSubmit).toBe(true));
 		await act(async () => {
 			await result.current.submit({ title: "Plan" });
 		});
-
-		expect(mockCreateWorkItem).toHaveBeenCalledTimes(1);
-		const [workspaceId, body] = mockCreateWorkItem.mock.calls[0];
-		expect(workspaceId).toBe(3);
-		expect(body).not.toHaveProperty("statusId");
-		expect(body.assigneeIds).toEqual([7]);
-		expect(mockCreateCard).not.toHaveBeenCalled();
+		expect(mockCreateCard).toHaveBeenCalledWith(
+			3,
+			expect.objectContaining({ columnId: 21, assigneeIds: [7] }),
+		);
+		expect(mockCreateWorkItem).not.toHaveBeenCalled();
 	});
-
 	it("dedupes the creator among chosen assignees", async () => {
 		mockCreateCard.mockResolvedValue({ id: 1 });
 		const { result } = setup();
@@ -180,7 +174,6 @@ describe("useMyWorkNewTask target change", () => {
 				projects: [{ id: 5, phases: [{ id: 6, projectId: 5 }] }],
 			});
 			result.current.dispatchMetadata({ type: "setPhase", phaseId: 6 });
-			result.current.setColumnId(11);
 		});
 		expect(result.current.draft.labelIds).toEqual([4]);
 
@@ -309,15 +302,14 @@ describe("useMyWorkNewTask pending lock", () => {
 });
 
 describe("useMyWorkNewTask board availability", () => {
-	it("falls back to tracker when only done columns exist", async () => {
+	it("blocks submission when only done columns exist", async () => {
 		mockGetBoard.mockResolvedValue({
 			columns: [column(11, { isDone: true }), column(12, { isDone: true })],
 		});
 		const { result } = setup();
 		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
 		expect(result.current.boardAvailable).toBe(false);
-		expect(result.current.destination).toBe("tracker");
-		expect(result.current.canSubmit).toBe(true);
+		expect(result.current.canSubmit).toBe(false);
 	});
 
 	it("disables board submit on load failure and recovers via reloadColumns", async () => {
@@ -354,23 +346,15 @@ describe("useMyWorkNewTask post-create failures", () => {
 		spy.mockRestore();
 	});
 
-	it("marks a tracker item with a done status as hidden from Active", async () => {
-		mockCreateWorkItem.mockResolvedValue({ id: 55, key: "TRK-1" });
-		const { result } = setup();
-		act(() =>
-			result.current.setTarget({ workspaceId: 2, destination: "tracker" }),
-		);
-		let out: unknown;
-		await act(async () => {
-			out = await result.current.submit({ title: "T", statusIsDone: true });
+	it("blocks a full first Backlog without selecting another", async () => {
+		mockGetBoard.mockResolvedValue({
+			columns: [column(11, { wipLimit: 1, cards: [{}] }), column(12)],
 		});
-		expect(out).toMatchObject({ source: "tracker", inDoneColumn: true });
-		expect(mockCreateWorkItem.mock.calls[0][1]).not.toHaveProperty(
-			"statusIsDone",
-		);
+		const { result } = setup();
+		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
+		expect(result.current.canSubmit).toBe(false);
 	});
 });
-
 describe("useMyWorkNewTask create failures", () => {
 	async function failWith(error: unknown) {
 		mockCreateCard.mockRejectedValue(error);
@@ -433,12 +417,14 @@ describe("useMyWorkNewTask create failures", () => {
 
 	it("reloads columns and resets a chosen column to the default when it no longer exists", async () => {
 		mockGetBoard.mockReset();
-		mockGetBoard.mockResolvedValueOnce({ columns: [column(11), column(12)] });
+		mockGetBoard.mockResolvedValueOnce({
+			columns: [column(11, { statusRole: "todo" }), column(12)],
+		});
 		mockGetBoard.mockResolvedValueOnce({ columns: [column(11)] });
 		mockCreateCard.mockRejectedValue(new ApiError("column not found", 404));
 		const { result } = setup();
 		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
-		act(() => result.current.setColumnId(12));
+
 		expect(result.current.columnId).toBe(12);
 		await act(async () => {
 			await result.current.submit({ title: "T" });
@@ -475,12 +461,6 @@ describe("useMyWorkNewTask create failures", () => {
 		);
 		expect(result.current.fieldErrors).toEqual({});
 		expect(result.current.error).toBeNull();
-	});
-
-	it("drops the column error when another column is chosen", async () => {
-		const { result } = await failWith(new ApiError("WIP limit reached", 409));
-		act(() => result.current.setColumnId(12));
-		expect(result.current.fieldErrors.columnId).toBeUndefined();
 	});
 
 	it("clears previous errors when a new submit starts", async () => {
