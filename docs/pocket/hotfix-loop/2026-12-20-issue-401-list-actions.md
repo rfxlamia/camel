@@ -103,3 +103,4 @@ Independent review approved and requested production-shaped event identities and
 - `make build` exited 0. `git diff --check origin/main...HEAD` exited 0.
 - Independent audit: **PASS**. AC1 through AC4 are MET, and all branch commits reference the issue without closing keywords.
 - Sidebar workspace-switch concern dismissed: `SidebarProjectsDisclosure` already uses `key={workspaceId}`, so its list subscription, state and timers remount on workspace changes.
+- Independent proactive bug hunt: no findings across the branch diff and called code. This was a static review. Runtime evidence is recorded in the acceptance verification above.
