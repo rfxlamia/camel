@@ -34,6 +34,30 @@
 
 ## Reviews and evidence
 
+### H11 — deterministic project and phase removal tests
+
+AC5 verification at a4b72fd7: independent audit PASS. Fresh UTC DB integration run with no test cache: 110 files passed, 759 tests passed and 1 skipped. make test-gate exited 0 with 1902 server and 2944 client tests passed.
+
+CI run 50637001373: both work-items races sometimes returned 409 before exercising reference deletion. Plan approved: queue each operation first in turn, check pg_blocking_pids against the holder, release safely, seed Backlog with a status slot and verify the committed state.
+
+Both create-first tests failed with 409 before the fixture change. Afterward the 4 phase and 3 project tests passed. Removal first requires 400 without artifacts. Creation first requires a version 2 Backlog card with the deleted references cleared and create/update events. make check and make typecheck passed.
+
+### DB re-audit for #424
+
+AC5 layer audit PASS at 5caba78b. make test-gate passed (1902 server and 2944 client). With TZ=UTC on a fresh isolated PostgreSQL and Redis, npm run test:integration:routes --workspace=server -- --no-cache $(node scripts/list-integration-tests.mjs) passed all 110 files, 757 tests passed and 1 skipped. Cached suite ordering separately reproduced users_pkey collisions tracked in #396. No application or agent changes.
+
+### H9 — DB integration follow-up for #424
+
+Plan approved including the fresh workspace addendum. Model a real Backlog and slot for the membership race. Require 400 with no artifacts or 201 with exactly one Backlog row, one create event and no removed assignee. Verify both create endpoints share the same Backlog column, status and key sequence.
+
+Red: unexpected 409 and stale board/tracker source expectation. Green: 3 concurrency and 1 fresh workspace checks passed. Settings (39) and workload (2) passed on isolated replay after a serial collision (#396) and timeout. make check and make typecheck passed.
+
+### H10 — Board validation placement
+
+AC5 verification at f3472508: independent audit PASS. Fresh UTC DB integration run with no test cache: 110 files passed, 749 tests passed and 1 skipped. make test-gate exited 0 with 1902 server and 2944 client tests passed.
+
+Approved plan: move the existing signable-assignee helper extraction and its mock from layer two into the Board layer to keep the amended layer within 20 files. No cumulative production change. Focused validation 17 passed, Backlog 4 passed. make check and make typecheck passed.
+
 ### H8 — DB integration follow-up for #422
 
 **Verification**
@@ -181,3 +205,110 @@ Evidence: tracker-writes.merged.integration.test.ts:151–249 relies on POST pro
 
 User override: “lanjut hotfix-in-loop saja. pecah jadi beberapa PR stacked”
 Batch resumed beyond eight chunks. Each intermediate PR references #403, retains the remaining AC list and targets its predecessor. Only the final PR may claim completion. First layer: C1a and C1b, Board creation only.
+
+### C1c1 IN_PROGRESS, wt/403-work-items based on 0fd4fae8
+
+- Run the existing merged Tracker integration suite on the isolated database and add a failing test for a directly seeded legacy task before implementing the fixture.
+- In `tracker-writes.merged.integration.test.ts`, create legacy rows with stable keys, Backlog status and plan positions, and use `recordActivity` for historical creation events.
+- Keep both POST contracts separately covered. Use fixtures for legacy edits, stale writes, reorder, delete and status changes. Verify with the isolated focused suite and `make check`.
+
+Round 1 APPROVED. Use allocateWorkItemKey and recordActivity in one transaction. Preserve POST metadata checks and use fixtures for all legacy-only tests.
+
+    Tests  8 passed (8)
+C1c1 DONE @ 091b03da. Isolated focused merged suite, make check and make typecheck:
+     Test Files  1 passed (1)
+          Tests  10 passed (10)
+    Checked 1668 files in 898ms. No fixes applied.
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
+
+### C1c2 IN_PROGRESS, APPROVED round 1
+
+- Start with failing tests for both POST routes, Backlog placement, WIP and missing errors, valid non-Backlog hints, metadata, and live events.
+- After existing validation and locks, use `lockTaskBacklog` and `allocateCardIdentity` in `tracker-item-create.ts`. Preserve metadata and dates, merge signable assignments, and reject stale automatic assignees. Return 409 if missing or full.
+- Insert at the Board tail with a project/phase plan position across sources. Record one `create` activity and publish `card.created` after commit. Preserve response adapters and legacy edit behavior.
+- Verify focused write tests, isolated merged and metadata suites, `make check` and typecheck.
+
+Warnings: share signable validation, preserve legacy position semantics, test mixed ordering and automatic assignees.
+C1c2 DONE @ b726991a. Board dates use due_date for Tracker endDate. Focused suites, make check and make typecheck:
+    tracker-item-create-metadata.integration:      Tests  13 passed (13)
+    tracker-items.write:      Tests  20 passed (20)
+    tracker-validation:      Tests  48 passed (48)
+    tracker-writes.merged.integration:      Tests  13 passed (13)
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
+
+### C1d IN_PROGRESS
+
+Round 1 REVISE for recovery fixture capacity. Round 2 APPROVED:
+
+- First test missing Backlog with Todo still present and full Backlog in `issue-opened.integration.test.ts`. Assert acknowledgement, skip reason, no new card, link or event.
+- In `issue-state.integration.test.ts`, set capacity two only for the two recovery cases requiring a second card. Keep WIP one for full and reopen scenarios. Confirm failures before implementation.
+- Keep deduplication in `issue-opened.ts`, lock workspace then call `lockTaskBacklog`. Log and skip missing or full. Leave linked transitions and agent output unchanged.
+- Run both isolated suites, `make check` and typecheck.
+C1d DONE @ 1af07ab5. Isolated webhook suites, make check and make typecheck:
+    issue-opened:      Tests  8 passed (8)
+    issue-state:      Tests  10 passed (10)
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
+
+### H1 IN_PROGRESS — advances — completes — APPROVED round 1
+
+- Reproduce the two failures with the focused Board validation suite.
+- Partially mock `task-create-backlog` in `card-create-validation.test.ts` so the real signable validator runs and only the destination lookup is mocked.
+- Rerun the focused suite, `make check` and the full gate.
+
+    Tests  2 failed | 15 passed (17)
+H1 DONE @ c5de145d
+     Test Files  1 passed (1)
+          Tests  17 passed (17)
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
+
+### H3 IN_PROGRESS — advances AC5 — completes — APPROVED round 1
+
+- Reproduce both CI integration suites on the isolated database. Add a failing legacy POST test for Board identity, date alias and the explicit Board edit routing response.
+- Update `tracker-items.integration.test.ts` and `my-work.merged.integration.test.ts` to seed Backlog and use historical fixtures for columnless operations, retaining membership, metadata, SSE and CRUD coverage.
+- Preserve `source` and `endDate` for newly created Board tasks on the legacy API, keep Board mutations on `/cards`, and test live events and follow-up reads.
+- Rerun focused integration suites, `make check`, typecheck and the full gate.
+
+Warnings accepted: keep canonical serialization and historical task behavior; assert routing code and live identity.
+
+    Tests 15 failed | 4 passed (19)
+    Tests 1 failed | 7 passed (8)
+
+H3 round 2 APPROVED after reproducing the composed route's canonical flag on both URLs:
+
+- Extend the failing composed-router test to compare legacy and canonical POST and GET dates, identity and edit routing.
+- Preserve existing canonical dispatch and mark the original legacy path before rewriting in `work-items.ts`. Apply the date alias only to legacy Board responses. Use `recordTrackerItemActivity` for fixture events.
+- Rerun isolated tests, `make check`, typecheck and the gate.
+
+    - "endDate": "2027-01-02"
+    + "endDate": null
+H3 DONE @ 17b96adc. Isolated integration and write suites, make check, make typecheck:
+    x-issue-opened:      Tests  8 passed (8)
+    x-issue-state:      Tests  10 passed (10)
+    x-my-work.merged:      Tests  8 passed (8)
+    x-tracker-item-create-metadata:      Tests  13 passed (13)
+    x-tracker-items:      Tests  20 passed (20)
+    x-tracker-writes.merged:      Tests  13 passed (13)
+    x-write:      Tests  20 passed (20)
+    xcheck:Work item mutation routing check passed.
+    xcheck:Event write routing check passed.
+    xcheck:Feature module check passed.
+    xtype:> @camel/server@0.1.0 typecheck
+    xtype:> @camel/client@0.1.0 typecheck
+
+Hunt disposition: M1 reproduced and addressed. M2 reproduced as board_item_use_card_api; this is the required source-specific mutation contract. Legacy POST now exposes Board identity and a date alias (L1), with coverage for GET, list and 409. L2 assignment notifications are tracked by #106, confirmed by the absence of CARD_ASSIGNED in the Tracker create path. L3 dismissed: a future independent event may recover an unlinked issue only if Backlog accepts it. The skipped delivery never retries or falls back. L4 tracked in #423.

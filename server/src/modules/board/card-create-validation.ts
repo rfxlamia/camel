@@ -3,7 +3,10 @@ import type { DBExecutor } from "../../db/kysely.js";
 import { validateAttachmentPairs } from "../../lib/attachment-validation.js";
 import { createCardChecklistSchema } from "../../lib/checklist-items.js";
 import { extractIntegerIds } from "../../lib/integer-ids.js";
-import { lockTaskBacklog } from "../../lib/task-create-backlog.js";
+import {
+	lockTaskBacklog,
+	validateSignableAssignee,
+} from "../../lib/task-create-backlog.js";
 import { validateTaskCreateMetadata } from "../../lib/work-item-create-metadata.js";
 import { lockTaskCreateReferences } from "../../lib/workspace-mutation-lock.js";
 import {
@@ -12,7 +15,6 @@ import {
 	validateDueDate,
 } from "../../validators/input-length.js";
 import type {
-	Column,
 	CreateBody,
 	CreateInput,
 	PreparedAttachment,
@@ -95,25 +97,6 @@ export async function prepareCreate(
 		metadata: metadata.metadata,
 		dueDate: dueDate.dueDate,
 	};
-}
-
-async function validateSignableAssignee(
-	trx: DBExecutor,
-	workspaceId: number,
-	column: Column,
-	fieldErrors: Record<string, string>,
-): Promise<void> {
-	if (!column.is_signable || column.signable_assignee_id == null) return;
-	const member = await trx
-		.selectFrom("workspace_members")
-		.select("user_id")
-		.where("workspace_id", "=", workspaceId)
-		.where("user_id", "=", column.signable_assignee_id)
-		.executeTakeFirst();
-	if (!member) {
-		fieldErrors.columnId =
-			"column signable assignee must be a member of this workspace";
-	}
 }
 
 function parseCreateChecklist(

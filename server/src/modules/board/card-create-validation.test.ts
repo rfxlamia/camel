@@ -137,7 +137,8 @@ describe("prepareCreateRequest checklist", () => {
 	});
 });
 
-vi.mock("../../lib/task-create-backlog.js", () => ({
+vi.mock(import("../../lib/task-create-backlog.js"), async (original) => ({
+	...(await original()),
 	lockTaskBacklog: vi.fn(),
 }));
 vi.mock("../../lib/work-item-create-metadata.js", () => ({
