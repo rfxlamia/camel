@@ -182,3 +182,30 @@ it("reloads once when the Board refresh settles", async () => {
 		request.mockRestore();
 	}
 });
+
+it("offers task creation in a named project group", async () => {
+	const request = vi
+		.spyOn(api, "listWorkItems")
+		.mockResolvedValue([{ ...row(1, "Project task"), projectId: 5 }]);
+	const subscribe = () => () => {};
+	try {
+		renderList(
+			<UnifiedBoardList
+				workspaceId={7}
+				board={{
+					connectionRevision: 0,
+					subscribeCardEvents: subscribe,
+					subscribeTrackerEvents: subscribe,
+				}}
+			/>,
+		);
+		await screen.findByText("Project task");
+		expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
+		fireEvent.change(screen.getByRole("combobox", { name: "Group by" }), {
+			target: { value: "project" },
+		});
+		expect(screen.getByRole("button", { name: "New task" })).toBeTruthy();
+	} finally {
+		request.mockRestore();
+	}
+});

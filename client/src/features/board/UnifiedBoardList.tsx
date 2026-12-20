@@ -5,7 +5,12 @@ import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvide
 import { useShowToast } from "../../shared/ToastContext";
 import { Input, Select } from "../../shared/ui";
 import type { Card, Column } from "../../types";
-import type { TrackerProject, WorkItem } from "../tracker";
+import {
+	TrackerCreateModal,
+	type TrackerProject,
+	type TrackerVocabulary,
+	type WorkItem,
+} from "../tracker";
 import type { useBoard } from "./BoardContext";
 import { ListColumnPicker } from "./ListColumnPicker";
 import { groupUnifiedList, type UnifiedListGroupBy } from "./unifiedListGroups";
@@ -23,13 +28,18 @@ function itemDetailPath(item: WorkItem) {
 }
 
 export function WorkspaceBoardList(
-	props: Omit<Parameters<typeof UnifiedBoardList>[0], "projects">,
+	props: Omit<
+		Parameters<typeof UnifiedBoardList>[0],
+		"projects" | "statuses" | "priorities"
+	>,
 ) {
-	const { project } = useTaskMetadataCatalogs();
+	const { project, status, priority } = useTaskMetadataCatalogs();
 	return (
 		<UnifiedBoardList
 			{...props}
 			projects={project.status === "ready" ? project.items : []}
+			statuses={status.status === "ready" ? status.items : []}
+			priorities={priority.status === "ready" ? priority.items : []}
 		/>
 	);
 }
@@ -41,15 +51,20 @@ export function UnifiedBoardList({
 	onColumnChange,
 	columns = [],
 	projects = [],
+	statuses = [],
+	priorities = [],
 }: {
 	workspaceId: number;
 	board: LiveBoard;
 	columns?: readonly Column[];
 	projects?: readonly TrackerProject[];
+	statuses?: TrackerVocabulary[];
+	priorities?: TrackerVocabulary[];
 	onColumnChange?: (card: Card, columnId: number) => void;
 	filter?: (item: WorkItem) => boolean;
 }) {
 	const [items, setItems] = useState<WorkItem[]>();
+	const [createProjectId, setCreateProjectId] = useState<number>();
 	const [query, setQuery] = useState("");
 	const [groupBy, setGroupBy] = useState<UnifiedListGroupBy>("column");
 	const [failed, setFailed] = useState(false);
@@ -192,9 +207,18 @@ export function UnifiedBoardList({
 					key={group.id ?? "unassigned"}
 					className="rounded-lg border border-line bg-surface"
 				>
-					<h2 className="border-b border-line px-4 py-3 text-sm font-semibold">
-						{group.name}
-					</h2>
+					<div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+						<h2 className="text-sm font-semibold">{group.name}</h2>
+						{groupBy === "project" && group.id !== null && (
+							<button
+								type="button"
+								className="rounded-field px-2 py-1 text-sm hover:bg-subtle focus-visible:outline-focus"
+								onClick={() => setCreateProjectId(group.id ?? undefined)}
+							>
+								New task
+							</button>
+						)}
+					</div>
 					<ul className="divide-y divide-line">
 						{group.items.map((item) => {
 							const placement =
@@ -224,6 +248,16 @@ export function UnifiedBoardList({
 					</ul>
 				</section>
 			))}
+			{createProjectId !== undefined && (
+				<TrackerCreateModal
+					workspaceId={workspaceId}
+					statuses={statuses}
+					priorities={priorities}
+					defaultProjectId={createProjectId}
+					onClose={() => setCreateProjectId(undefined)}
+					onCreated={() => retryRef.current?.()}
+				/>
+			)}
 		</div>
 	);
 }
