@@ -24,8 +24,8 @@
 |---|---|---|---|---|---|
 | C1 | Original mobile parity | — | — | SPLIT (superseded by A1) | — |
 | C1a | Shared destination | — | AC5 | DONE | 2342e03f |
-| C1b | Board API | — | AC5 | IN_PROGRESS | — |
-| C1c | Work item and Tracker APIs | — | AC5 | TODO | — |
+| C1b | Board API | — | AC5 | DONE | 0ec04fbf |
+| C1c | Work item and Tracker APIs | — | AC5 | IN_PROGRESS | — |
 | C1d | GitHub issues | — | AC5 | TODO | — |
 | C1e | Board, List and Project forms | — | AC3, AC5 | TODO | — |
 | C1f | My Work and mobile parity | AC3, AC5 | — | TODO | — |
@@ -128,3 +128,24 @@ Verification @ 2342e03f, focused suite then make check (exit 0):
     Work item mutation routing check passed.
     Event write routing check passed.
     Feature module check passed.
+
+### C1b APPROVED round 1
+
+- Add failing Board validation tests for omitted and legacy column IDs, automatic Backlog selection, missing and full responses.
+- In `card-create-validation.ts` and `card-create-types.ts` accept optional integer column hints, discard them, preserve status rejection and lock metadata before `lockTaskBacklog`.
+- Use the locked column for identity, position, insert and activity in `card-create-persistence.ts`. Return 409 for missing or full Backlog in `card-create.ts`. Preserve attachments, signable checks and metadata.
+- Run focused Board tests, typecheck and `make check`.
+
+Warning accepted: make integration Backlog fixtures explicit and update omitted-column expectations. Keep malformed ID rejection.
+GitHub decision (user): “Lewati pembuatan kartu dan catat alasannya. Jangan pindah ke status lain.”
+
+Verification @ 0ec04fbf, make test-focused WORKSPACE=server FILE=src/modules/board/card-create-validation.test.ts, make check and make typecheck (exit 0). Integration tests pending isolated database.
+
+     Test Files  1 passed (1)
+          Tests  17 passed (17)
+    Checked 1668 files in 834ms. No fixes applied.
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
