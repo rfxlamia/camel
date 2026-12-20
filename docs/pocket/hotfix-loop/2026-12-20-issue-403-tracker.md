@@ -34,6 +34,12 @@
 
 ## Reviews and evidence
 
+### H8 — DB integration follow-up for #422
+
+Plan: reproduce the selected CI tests, verify first Backlog for all hints, set up other roles through versioned moves and test auto-assignment on the first Backlog. Round 1 REVISE for started_at on entry into Todo. Round 2 and role fixture addendum APPROVED. Preserve the Todo timestamp through a WIP rejection and Review move.
+
+Red: eight obsolete creation assumptions across four suites. Green: 19 unified, 9 identity, 5 notification, 2 role and 5 merged read tests passed with TZ=UTC. Local date expectations differed in Asia/Jakarta. make check and make typecheck passed.
+
 ### C1 APPROVED round 1
 - Check mobile Workspace List against Tracker in PR demo at 390×844.
 - Search, create a columnless task, edit and reload it. Compare status, priority, phase, assignee, label, date and project controls.
