@@ -34,6 +34,10 @@
 
 ## Reviews and evidence
 
+### H10 — Board validation placement
+
+Approved plan: move the existing signable-assignee helper extraction and its mock from layer two into the Board layer to keep the amended layer within 20 files. No cumulative production change. Focused validation 17 passed, Backlog 4 passed. make check and make typecheck passed.
+
 ### H8 — DB integration follow-up for #422
 
 **Verification**
