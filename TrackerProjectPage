@@ -1,0 +1,8 @@
+H2 DONE @ 58c44cca
+          Tests  71 passed (71)
+          Tests  58 passed (58)
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
