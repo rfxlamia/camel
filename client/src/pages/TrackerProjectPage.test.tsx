@@ -1009,6 +1009,39 @@ describe("TrackerProjectPage drag reorder", () => {
 		vi.restoreAllMocks();
 	});
 
+	it("reloads saved phase order while Board rows stay static", async () => {
+		const rows = [1, 2, 3, 4, 5].map((id) => ({
+			...projectItem({ id, phaseId: id <= 3 ? 9 : 10, position: id * 1024 }),
+			source: id === 2 ? "board" : "tracker",
+		}));
+		mockListWorkItems.mockImplementation(async () =>
+			rows.map((row) => ({ ...row })),
+		);
+		mockReorderWorkItem.mockImplementationOnce(async (_, key, body) => {
+			const moved = rows.find((row) => row.key === key)!;
+			const neighbor = rows.find((row) => row.key === body.beforeKey)!;
+			moved.position = neighbor.position! + 512;
+			return { ...moved };
+		});
+		const view = render(<TrackerProjectPage />);
+		expect(
+			(await screen.findByRole("link", { name: /CA-2/ })).getAttribute("href"),
+		).toBe("/board/card/2");
+		expect(screen.queryByRole("button", { name: "Reorder CA-2" })).toBeNull();
+		await pressReorder(/reorder ca-1/i, "ArrowDown");
+		await waitFor(() =>
+			expect(mockReorderWorkItem).toHaveBeenCalledWith(7, "CA-1", {
+				beforeKey: "CA-3",
+			}),
+		);
+		view.unmount();
+		render(<TrackerProjectPage />);
+		await screen.findByTestId("tracker-row-CA-1");
+		expect(
+			screen.getAllByTestId(/^tracker-row-CA-/).map((el) => el.dataset.testid),
+		).toEqual([2, 3, 1, 4, 5].map((id) => `tracker-row-CA-${id}`));
+	});
+
 	it("calls reorderTrackerItem with the drop target when a task moves within its phase", async () => {
 		mockReorderWorkItem.mockResolvedValue(
 			projectItem({ id: 1, key: "CA-1", phaseId: 9, position: 3072 }),
