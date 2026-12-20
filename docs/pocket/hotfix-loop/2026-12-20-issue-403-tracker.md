@@ -14,14 +14,21 @@
 |---|---|---|---|
 | AC1 | Keep /tracker/:key detail and title, /tracker/p/:projectId project with view and hash, /tracker?tab=projects directory, TrackerDetailPage, LegacyProjectRedirect and tracker items API. Compare wrong-workspace behavior for all three with baseline. | FAILING | — |
 | AC2 | Start Focus on a columnless task before upgrade and return to the same key and detail afterward. Verify global search result and cold bookmark. | FAILING | — |
-| AC3 | At 390×844 search, create and edit. Compare status, priority, phase, assignee, label, date and project. Hold retirement for essential gaps and ask user on borderline actions. List can ship separately. | FAILING | — |
+| AC3 (amended A1) | At 390×844 search, create automatically in Backlog and edit after reload. Compare status, priority, phase, assignee, label, date and project. Hold retirement for other essential gaps. | FAILING | — |
 | AC4 | After #400–402 pass and AC3 clears, redirect only /tracker to Workspace List except tab=projects to Projects. Test against prefix redirects. Remove desktop and mobile Tracker navigation including NAV_ITEMS and KANBAN_NAV. | FAILING | — |
+| AC5 (A1) | New workspace tasks start in the first effective Backlog by position and ID without a status or column picker. Preserve metadata and legacy edits. No fallback when missing or WIP-full. Exclude agent output cards. | FAILING | — |
 
 ## Chunks
 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|---|---|---|---|---|
-| C1 | Mobile parity | AC3 | AC4 | BLOCKED | — |
+| C1 | Original mobile parity | — | — | SPLIT (superseded by A1) | — |
+| C1a | Shared destination | — | AC5 | DONE | 2342e03f |
+| C1b | Board API | — | AC5 | IN_PROGRESS | — |
+| C1c | Work item and Tracker APIs | — | AC5 | TODO | — |
+| C1d | GitHub issues | — | AC5 | TODO | — |
+| C1e | Board, List and Project forms | — | AC3, AC5 | TODO | — |
+| C1f | My Work and mobile parity | AC3, AC5 | — | TODO | — |
 | C2 | Index and compatibility | AC1, AC2 | AC4 | TODO | — |
 | C3 | Menu retirement | AC4 | — | TODO | — |
 
@@ -102,3 +109,22 @@ Resume at 00483251: clean branch, no draft, no DONE chunks. Issue comments uncha
     Tests  1894 passed | 91 skipped (1985)
     Test Files  301 passed (301)
     Tests  2944 passed (2944)
+
+### C1a
+
+Round 1 REVISE: test first and verify scope and effective role after locking. Round 2 plan:
+
+- Write `task-create-backlog.test.ts` first and run `make test-focused WORKSPACE=server FILE=src/lib/task-create-backlog.test.ts` to confirm failure. Cover ordering, Done exclusion, missing, changed role, full first of two Backlogs and live counts.
+- Add `server/src/lib/task-create-backlog.ts` for callers holding workspace and metadata locks in the insert transaction. Use `getHumanColumns` and `firstColumnForSlot`.
+- Lock the selected ID with workspace, null board, non-Done and Backlog filters. Apply `checkWipLimit` to live cards. Return ready, missing or full without fallback.
+- Rerun focused tests and `make check`.
+Round 2 APPROVED, 0 CRITICAL, 0 WARNING.
+
+Verification @ 2342e03f, focused suite then make check (exit 0):
+
+     Test Files  1 passed (1)
+          Tests  4 passed (4)
+    Checked 1668 files in 775ms. No fixes applied.
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
