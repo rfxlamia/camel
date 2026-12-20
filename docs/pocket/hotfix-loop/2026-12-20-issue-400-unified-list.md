@@ -24,6 +24,7 @@
 | C2 | Search and grouping | AC2 | — | DONE | d25bad8c |
 | C3 | Detail and load states | AC3 | — | DONE | 849c00ca |
 | C4 | Preserve existing List column moves | — | — | DONE | 98099330 |
+| C5 | Preserve access to active List filters | — | — | DONE | 9f96e62e |
 
 ## Log
 
@@ -60,3 +61,9 @@
   - The unified row layout currently omits legacy collapse, inline assignee and due date, and completed-row styling.
 
 - C4 DONE 98099330. Focused BoardPage: `Tests  21 passed (21)`, view mode: `Tests  4 passed (4)`, UnifiedBoardList: `Tests  3 passed (3)`, BoardPageSurface filters: `Tests  12 passed (12)`, drag: `Tests  5 passed (5)`, ListView and CardEditingPresence: `Tests  10 passed (10)` each. `make check` and `make typecheck` exited 0.
+
+- Full gate on 7565c303 passed (163 guards, 1894 server tests, 2930 client tests). Build passed. The independent audit marked AC1–AC3 MET. The proactive hunt confirmed a Medium regression: an active List filter could become impossible to clear after column loading failed. Reproduced with `TEST_NAME=lets.users.clear` → `Unable to find an accessible element with the role "button" and name "Clear all"`.
+- C5 plan approved without critical findings. Keep both the filter controls and active badges available in List independently of column loading, using one shared predicate. Cover a failed column load, zero columns, and the Board-only failure case. Rerun focused tests, checks, and the final gate.
+- Proactive hunt notes: connection and Board refresh each trigger a snapshot reload by design; latest-request wins. Tracker rows without a dueDate do not match the existing due-date filter. The old ListView remains for legacy test coverage. No evidence was found for toast spam in the exercised flows.
+
+- C5 DONE 9f96e62e. `make test-focused WORKSPACE=client FILE=src/features/board/BoardPageSurface.filters.test.tsx` → `Tests  15 passed (15)`. `make check` → `Feature module check passed.` `make typecheck` exited 0.
