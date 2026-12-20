@@ -121,6 +121,7 @@ function expectMyWorkInMainNav() {
 	expect(screen.queryByRole("navigation", { name: "Global" })).toBeNull();
 	expect(screen.getAllByRole("link", { name: "My Work" })).toHaveLength(1);
 	const main = screen.getByRole("navigation", { name: "Main" });
+	expect(within(main).queryByRole("link", { name: "Tracker" })).toBeNull();
 	const firstLink = within(main).getAllByRole("link")[0];
 	expect(firstLink.getAttribute("href")).toBe("/my-work");
 	return main;
@@ -135,7 +136,7 @@ describe("My Work navigation", () => {
 	it.each([
 		"/my-work",
 		"/board",
-		"/tracker",
+		"/tracker/CA-1",
 	])("renders My Work as the first main-nav link for %s with route-driven active state", (path) => {
 		renderSidebarAt(path);
 

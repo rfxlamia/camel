@@ -41,7 +41,6 @@ describe("mode nav order", () => {
 			"/focus",
 			"/board",
 			"/projects",
-			"/tracker",
 			"/messages",
 			"/dashboard",
 		]);

@@ -5,7 +5,6 @@ import {
 	FolderKanban,
 	History,
 	LayoutDashboard,
-	ListTodo,
 	type LucideIcon,
 	MessageSquare,
 	MessagesSquare,
@@ -42,12 +41,6 @@ export const NAV_ITEMS: NavItem[] = [
 		label: "Projects",
 		icon: FolderKanban,
 		tint: "bg-cat-rose-200 text-cat-rose-700",
-	},
-	{
-		to: "/tracker",
-		label: "Tracker",
-		icon: ListTodo,
-		tint: "bg-cat-mint-200 text-cat-mint-700",
 	},
 	{
 		to: "/messages",
@@ -97,7 +90,6 @@ export const KANBAN_NAV = NAV_ITEMS.filter((i) =>
 		"/focus",
 		"/board",
 		"/projects",
-		"/tracker",
 		"/messages",
 		"/dashboard",
 	].includes(i.to),

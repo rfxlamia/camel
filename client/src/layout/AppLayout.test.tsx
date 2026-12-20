@@ -104,12 +104,6 @@ vi.mock("./sidebar", () => ({
 			tint: "bg-cat-peach-200 text-cat-peach-700",
 		},
 		{
-			to: "/tracker",
-			label: "Tracker",
-			icon: () => null,
-			tint: "bg-cat-mint-200 text-cat-mint-700",
-		},
-		{
 			to: "/inbox",
 			label: "Inbox",
 			icon: () => null,
