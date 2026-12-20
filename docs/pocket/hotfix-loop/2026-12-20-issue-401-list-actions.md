@@ -14,7 +14,7 @@ Source: issue #401 acceptance criteria and scope.
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
 | AC1 | Creating from a Project group defaults to that project and the task remains columnless after refetch. Creating a card from Board still works. | PASS | Focused suites and demo server refetch @ 23d16a98 |
-| AC2 | Editing project, phase, priority, assignee, labels, or dates from List persists after refetch for Board cards and columnless tasks. Failed saves restore the previous value and display an error. | FAILING | — |
+| AC2 | Editing project, phase, priority, assignee, labels, or dates from List persists after refetch for Board cards and columnless tasks. Failed saves restore the previous value and display an error. | PASS | List regressions, routing checks, and demo refetch @ 54e83faf |
 | AC3 | Changing a Board card's status moves it to the server-mapped destination column. A full destination rejects the edit and leaves the card in its original column. Status edits leave columnless tasks columnless. | FAILING | — |
 | AC4 | Editing and deleting each item kind in one tab updates the related row in another tab without a full list fetch for normal single-row events. Reconnecting retains the full refresh fallback. | FAILING | — |
 
@@ -23,7 +23,7 @@ Source: issue #401 acceptance criteria and scope.
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C1 | Project group creation | AC1 | — | DONE | 23d16a98 |
-| C2 | Inline metadata editing and rollback | AC2 | — | TODO | — |
+| C2 | Inline metadata editing and rollback | AC2 | — | DONE | 54e83faf |
 | C3 | Status editing through the existing server mapping and WIP enforcement | AC3 | — | TODO | — |
 | C4 | Live row patching and reconnect refresh | AC4 | — | TODO | — |
 
@@ -51,3 +51,20 @@ None.
 - `make test-focused WORKSPACE=client FILE=src/features/board/AddCard.test.tsx`: `Tests 26 passed (26)`.
 - `make check`: `Checked 1660 files in 811ms. No fixes applied.` and `Feature module check passed.`
 - Ardia PR demo: `POST http://localhost:5293/api/workspaces/113/work-items → 201`. Reload and fetch List rows: `{"key":"PD-3","projectId":190,"source":"tracker"}`. The API omits the column ID on tracker rows.
+
+### C2 plan approved
+
+- Write a List regression that demonstrates metadata editing is unavailable before implementation, then cover save rejection and refetch.
+- Reuse Tracker controls for project, phase, priority, assignees, labels, and dates in a separate row component.
+- Save via workItemMutations with the item's version and source-aware dates. Protect the edited row from stale refetches and show an error when saving fails.
+- Run List and mutation-routing checks, then verify persistence and rollback for Board and columnless items.
+
+The reviewer approved the plan and requested coverage for refetches completing after settlement, serialized per-item edits, version conflicts, phase reset on project changes, and retention of the two detail routes.
+
+### C2 verification
+
+- Resume test gate first run: server suite reported `Error: read ECONNRESET` in the playlist configuration test. The same test passed in baseline main (`Tests 12 passed (12)`). The retry passed the server suite (`Tests 1894 passed | 91 skipped`); the client suite picked up the intentional C2 red regression (`Tests 1 failed | 2934 passed`).
+- `make test-focused WORKSPACE=client FILE=src/features/board/UnifiedBoardList.test.tsx`: before implementation `Unable to find ... More properties for W-1`; after implementation `Tests 8 passed (8)`, including source-aware routing, rollback, 409 refresh and stale refetch.
+- `make check`: `Work item mutation routing check passed.` and `Feature module check passed.`
+- `make typecheck`: server and client compilation exited 0.
+- Ardia PR demo: `PATCH /api/workspaces/113/cards/662 → 200` and `PATCH /api/workspaces/113/work-items/PD-3 → 200`. A no-cache list read returned PD-1 with priority Medium and `dueDate: "2026-12-28"`, and PD-3 with priority Low and `endDate: "2026-12-27"`.
