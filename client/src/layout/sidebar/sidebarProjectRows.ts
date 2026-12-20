@@ -1,23 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { useBoard } from "../../features/board";
+import {
+	mergeIncomingItems,
+	useLiveItemSubscription,
+} from "../../features/tracker";
 import { type RollupResult, rollup } from "../../shared/trackerRollup";
 import type { TrackerProject, WorkItem } from "../../types";
 
-const TRACKER_EVENTS = new Set([
-	"tracker.project.created",
-	"tracker.project.updated",
-	"tracker.project.deleted",
-	"tracker.created",
-	"tracker.updated",
-	"tracker.deleted",
-]);
-const CARD_EVENTS = new Set([
-	"card.created",
-	"card.updated",
-	"card.moved",
-	"card.deleted",
-]);
+const hasPending = () => false;
+const NO_PENDING_KEYS = new Set<string>();
 const REFRESH_DELAY_MS = 150;
 /** Longest a burst of events may postpone a refresh. */
 const REFRESH_MAX_WAIT_MS = 1000;
@@ -64,6 +56,26 @@ export function useSidebarProjectRows(workspaceId: number): ProjectSummary[] {
 	const { subscribeCardEvents, subscribeTrackerEvents, connectionRevision } =
 		useBoard();
 	const [rows, setRows] = useState<ProjectSummary[]>([]);
+	const projectsRef = useRef<TrackerProject[]>([]);
+	const itemsRef = useRef<WorkItem[]>([]);
+	const deletedKeysRef = useRef(new Set<string>());
+	const scheduleRef = useRef<(() => void) | null>(null);
+
+	const updateItems = useCallback(
+		(update: (previous: WorkItem[]) => WorkItem[]) => {
+			itemsRef.current = update(itemsRef.current);
+			setRows(summarizeProjects(projectsRef.current, itemsRef.current));
+		},
+		[],
+	);
+
+	// The subscriber requests a fallback refresh. The scheduler owns debounce
+	// and retries, so this promise only acknowledges that refresh was queued.
+	const scheduleReload = useCallback(async () => {
+		if (!scheduleRef.current) return false;
+		scheduleRef.current();
+		return true;
+	}, []);
 
 	useEffect(() => {
 		let latestRequest = 0;
@@ -80,7 +92,16 @@ export function useSidebarProjectRows(workspaceId: number): ProjectSummary[] {
 					api.listWorkItems(workspaceId),
 				]);
 				if (request === latestRequest) {
-					setRows(summarizeProjects(projects, items));
+					projectsRef.current = projects;
+					updateItems((current) =>
+						mergeIncomingItems(
+							current,
+							items.filter((item) => !deletedKeysRef.current.has(item.key)),
+							NO_PENDING_KEYS,
+							hasPending,
+						),
+					);
+					clearTimeout(retryTimer);
 					retries = 0;
 				}
 			} catch {
@@ -105,12 +126,7 @@ export function useSidebarProjectRows(workspaceId: number): ProjectSummary[] {
 			}, REFRESH_DELAY_MS);
 		}
 
-		const unsubscribeTracker = subscribeTrackerEvents(({ type }) => {
-			if (TRACKER_EVENTS.has(type)) scheduleRefresh();
-		});
-		const unsubscribeCard = subscribeCardEvents(({ type }) => {
-			if (CARD_EVENTS.has(type)) scheduleRefresh();
-		});
+		scheduleRef.current = scheduleRefresh;
 
 		if (connectionRevision === 0) void load();
 		else scheduleRefresh();
@@ -119,15 +135,20 @@ export function useSidebarProjectRows(workspaceId: number): ProjectSummary[] {
 			latestRequest++;
 			clearTimeout(timer);
 			clearTimeout(retryTimer);
-			unsubscribeTracker();
-			unsubscribeCard();
+			scheduleRef.current = null;
 		};
-	}, [
+	}, [workspaceId, connectionRevision, updateItems]);
+
+	useLiveItemSubscription({
 		workspaceId,
 		subscribeTrackerEvents,
 		subscribeCardEvents,
-		connectionRevision,
-	]);
+		itemsRef,
+		updateItems,
+		deletedKeysRef,
+		hasPending,
+		loadData: scheduleReload,
+	});
 
 	return rows;
 }
