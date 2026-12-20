@@ -1,0 +1,36 @@
+# Hotfix Loop — #400: Unified workspace List
+
+- Issue: https://github.com/rfxlamia/camel/issues/400
+- Branch: feat/400-unified-list
+- Baseline SHA: aeab7fef
+- Education: guard skipped (project has no Pocket Education section)
+- Sync: off
+- Pacing: batch authorized by AGENTS.md
+- Advisor approval: Sonnet accepted the revised criteria on round two with wording pins incorporated below. The issue explicitly identifies Board → List as the entry point.
+
+## Acceptance Criteria (frozen 2026-12-20)
+
+| AC | Statement | Status | Evidence |
+|---|---|---|---|
+| AC1 | Board → List uses one listWorkItems request per load as its sole row source. Mixed workspaces render each key exactly once, including after refresh through either card or Tracker events. With zero Board columns or failed column loading, a successful unified request still renders. Verify through BoardPageSurface. | PASS | Focused client suites and make check |
+| AC2 | Client-side title and key search and Status, Project, and Priority grouping work for both sources. Column grouping uses occupied physical column IDs, including distinct groups for equal names, puts known groups in Board order and remaining groups in name then ID order, and shows null column IDs in Tanpa kolom (localized where applicable). A populated ID without a name uses an unnamed-column label. Fixtures distinguish status from column and match both sources in search. Legacy Tracker options and preferences are preserved. | FAILING | — |
+| AC3 | Row navigation uses source to open the existing Board or Tracker detail. The first committed render after workspace switch shows no previous rows. Test both response orders and A→B→A without cached A or late B rows. Show distinct initial and post-switch loading, failure with retry, empty workspace, and no search results. Retry loads only unified items. Same-workspace refresh failure retains accepted rows and surfaces a toast. Test List failure while Board columns load successfully. | FAILING | — |
+
+## Chunks
+
+| Chunk | Scope | Completes | Advances | Status | Commit |
+|---|---|---|---|---|---|
+| C1 | Unified source, exact rows, and workspace isolation | AC1 | AC3 | DONE | 27ec8472 |
+| C2 | Search and grouping | AC2 | — | TODO | — |
+| C3 | Detail and load states | AC3 | — | TODO | — |
+
+## Log
+
+- 2026-12-20: C1 plan submitted for independent review. Implementation is pending the verdict.
+- C1 approved in round one, no critical findings.
+  - Add BoardPageSurface tests for mixed and zero-column workspaces, column failure, exact keys, request counts, both event families, out-of-order responses and workspace transitions.
+  - Mount a minimal unified List with workspace identity as its React key and use a latest-request token with cleanup. Keep accepted rows on refresh failure and reload on SSE reconnection.
+  - Keep BoardPageSurface as wiring, isolate Board loading/error displays from List, and preserve Board filters using the corresponding fields from unified rows. Keep legacy ListView pending the subsequent presentation chunks.
+  - Run focused client tests and make check. Detailed navigation, grouping and final loading/error presentation are covered by later chunks.
+
+- C1 DONE 27ec8472. `make test-focused WORKSPACE=client FILE=src/features/board/BoardPageSurface.filters.test.tsx` → `Tests  11 passed (11)`. `make test-focused WORKSPACE=client FILE=src/features/board/UnifiedBoardList.test.tsx` → `Tests  1 passed (1)`. `make check` → `Feature module check passed.` Mutation and event routing and inline-400 guards exited 0. `make typecheck` exited 0.
