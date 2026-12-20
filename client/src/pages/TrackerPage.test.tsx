@@ -981,12 +981,12 @@ describe("TrackerPage", () => {
 		await waitFor(() => expect(screen.getByText("CA-2")).toBeTruthy());
 	});
 
-	it("opens create modal from global + and submits the default status", async () => {
+	it("opens create modal from global + and leaves status to the server", async () => {
 		render(<TrackerPage />);
 		await waitFor(() => screen.getByTestId("toggle-section-Backlog"));
 		fireEvent.click(screen.getByRole("button", { name: /^New item$/ }));
 		const modal = within(screen.getByRole("dialog"));
-		await waitFor(() => modal.getByRole("button", { name: /^Backlog$/ }));
+		expect(modal.getByText("Backlog")).toBeTruthy();
 		fireEvent.change(screen.getByLabelText(/item title/i), {
 			target: { value: "Fix realtime" },
 		});
@@ -994,7 +994,7 @@ describe("TrackerPage", () => {
 		await waitFor(() =>
 			expect(mockCreateWorkItem).toHaveBeenCalledWith(7, {
 				title: "Fix realtime",
-				statusId: 1,
+
 				priorityId: null,
 			}),
 		);
@@ -1008,20 +1008,17 @@ describe("TrackerPage", () => {
 		fireEvent.change(screen.getByLabelText(/item title/i), {
 			target: { value: "Full" },
 		});
-		fireEvent.click(modal.getByRole("button", { name: /^Backlog$/ }));
-		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
+		expect(modal.queryByRole("button", { name: /Backlog|Status/ })).toBeNull();
+
 		fireEvent.click(modal.getByRole("button", { name: /Priority/ }));
 		fireEvent.click(screen.getByRole("option", { name: /High/ }));
 		fireEvent.click(screen.getByRole("button", { name: /create item/i }));
 		await waitFor(() =>
-			expect(mockCreateWorkItem).toHaveBeenCalledWith(
-				7,
-				expect.objectContaining({
-					title: "Full",
-					statusId: 2,
-					priorityId: 10,
-				}),
-			),
+			expect(mockCreateWorkItem).toHaveBeenCalledWith(7, {
+				title: "Full",
+
+				priorityId: 10,
+			}),
 		);
 	});
 
