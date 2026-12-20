@@ -282,16 +282,52 @@ describe("TrackerProjectPage", () => {
 		expect(within(section).getByText(/Sep 5.*Sep 25/)).toBeTruthy();
 	});
 
-	it("keeps WBS task rows free of item property editors", async () => {
+	it("edits the same item using its key and latest version", async () => {
+		const high = {
+			...backlog,
+			kind: "priority" as const,
+			id: 10,
+			name: "High",
+		};
+		const low = { ...high, id: 11, name: "Low" };
+		mockListTrackerVocabularies.mockImplementation(async (_, kind) =>
+			kind === "priority" ? [high, low] : [],
+		);
+		const item = projectItem({ id: 1, priority: high });
+		mockListWorkItems.mockResolvedValueOnce([item]);
+		mockUpdateWorkItem
+			.mockResolvedValueOnce({ ...item, version: 2, priority: low })
+			.mockRejectedValueOnce(new Error("offline"));
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByTestId("tracker-row-CA-1"));
-
-		const row = screen.getByTestId("tracker-row-CA-1").parentElement!;
+		const row = within(
+			(await screen.findByTestId("tracker-row-CA-1")).parentElement!,
+		);
+		fireEvent.click(
+			row.getByRole("button", { name: "Priority: High", hidden: true }),
+		);
+		fireEvent.click(screen.getByRole("option", { name: "Low" }));
+		await waitFor(() =>
+			expect(mockUpdateWorkItem).toHaveBeenCalledWith(7, "CA-1", {
+				priorityId: 11,
+				version: 1,
+			}),
+		);
+		fireEvent.click(
+			row.getByRole("button", { name: "Priority: Low", hidden: true }),
+		);
+		fireEvent.click(screen.getByRole("option", { name: "High" }));
+		await waitFor(() =>
+			expect(mockUpdateWorkItem).toHaveBeenCalledWith(7, "CA-1", {
+				priorityId: 10,
+				version: 2,
+			}),
+		);
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(expect.any(String), "error"),
+		);
 		expect(
-			within(row).queryByRole("button", { name: "More properties" }),
-		).toBeNull();
-		expect(within(row).queryByRole("button", { name: /^Project:/ })).toBeNull();
-		expect(within(row).queryByRole("button", { name: /^Date:/ })).toBeNull();
+			row.getByRole("button", { name: "Priority: Low", hidden: true }),
+		).toBeTruthy();
 	});
 
 	it('shows a "No phase" section when phase-less tasks exist for this project', async () => {

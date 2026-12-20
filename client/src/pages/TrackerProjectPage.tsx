@@ -187,8 +187,7 @@ export default function TrackerProjectPage() {
 								project={project}
 								projectItemCount={projectItems.length}
 								itemsByPhase={data.itemsByPhase}
-								statuses={statuses}
-								priorities={priorities}
+								editors={data.editors}
 								collapsedKeys={collapsedKeys}
 								onTogglePhase={togglePhase}
 								onReorder={(phaseId, oldIndex, newIndex, itemKey) =>
@@ -198,9 +197,6 @@ export default function TrackerProjectPage() {
 										newIndex,
 										itemKey,
 									)
-								}
-								onStatusChange={(item, statusId) =>
-									void data.changeStatus(item, statusId)
 								}
 								onAddTask={openCreateTask}
 								actions={actions}

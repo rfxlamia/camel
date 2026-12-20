@@ -1,22 +1,19 @@
 import { Layers, Plus } from "lucide-react";
+import { ListEditorContext, type ListEditors } from "./ListRow";
 import { GroupedList } from "./TrackerItemsList";
 import TrackerPhaseEditor from "./TrackerPhaseEditor";
 import TrackerPhaseSection from "./TrackerPhaseSection";
-import type {
-	TrackerProject,
-	TrackerVocabulary,
-	WorkItem,
-} from "./trackerTypes";
+import type { TrackerProject, WorkItem } from "./trackerTypes";
 import type { TrackerProjectActions } from "./useTrackerProjectActions";
 
 export const NO_PHASE_KEY = "no-phase";
 
 interface TrackerProjectPhaseListProps {
+	editors: ListEditors;
 	project: TrackerProject;
 	projectItemCount: number;
 	itemsByPhase: Map<number | null, WorkItem[]>;
-	statuses: TrackerVocabulary[];
-	priorities: TrackerVocabulary[];
+
 	collapsedKeys: Set<string>;
 	onTogglePhase: (key: string) => void;
 	onReorder: (
@@ -25,22 +22,22 @@ interface TrackerProjectPhaseListProps {
 		newIndex: number,
 		itemKey: string,
 	) => void;
-	onStatusChange: (item: WorkItem, statusId: number) => void;
+
 	onAddTask: (phaseId: number | null) => void;
 	actions: TrackerProjectActions;
 }
 
 /** Phase sections, the "No phase" bucket, and phase create/edit editors. */
 export default function TrackerProjectPhaseList({
+	editors,
 	project,
 	projectItemCount,
 	itemsByPhase,
-	statuses,
-	priorities,
+
 	collapsedKeys,
 	onTogglePhase,
 	onReorder,
-	onStatusChange,
+
 	onAddTask,
 	actions,
 }: TrackerProjectPhaseListProps) {
@@ -87,55 +84,54 @@ export default function TrackerProjectPhaseList({
 	}));
 	return (
 		<div>
-			<GroupedList
-				key={project.id}
-				visibleGroups={groups}
-				itemCount={projectItemCount}
-				groupLabel="phase"
-				icon={() => <Layers size={14} />}
-				renderGroup={({ phase, key: phaseKey, items, label }) => {
-					return (
-						<TrackerPhaseSection
-							key={phaseKey}
-							phase={phase}
-							label={label}
-							items={items}
-							statuses={statuses}
-							priorities={priorities}
-							collapsed={collapsedKeys.has(phaseKey)}
-							onToggle={() => onTogglePhase(phaseKey)}
-							onReorder={(oldIndex, newIndex, itemKey) =>
-								onReorder(phase?.id ?? null, oldIndex, newIndex, itemKey)
-							}
-							onRename={
-								phase ? () => actions.startEditPhase(phase.id) : undefined
-							}
-							onDelete={
-								phase ? () => actions.setDeletingPhaseId(phase.id) : undefined
-							}
-							onAddTask={() => onAddTask(phase?.id ?? null)}
-							onStatusChange={onStatusChange}
-						>
-							{phase && actions.editingPhaseId === phase.id && (
-								<TrackerPhaseEditor
-									mode="edit"
-									idPrefix={`phase-${phase.id}`}
-									initialName={phase.name}
-									initialSubtitle={phase.subtitle ?? ""}
-									initialStartDate={phase.startDate ?? ""}
-									initialEndDate={phase.endDate ?? ""}
-									onSubmit={(values) =>
-										void actions.submitPhaseUpdate(phase, values)
-									}
-									onCancel={actions.closePhaseEditor}
-									submitting={actions.phaseEditorSubmitting}
-									error={actions.phaseEditorError}
-								/>
-							)}
-						</TrackerPhaseSection>
-					);
-				}}
-			/>
+			<ListEditorContext.Provider value={editors}>
+				<GroupedList
+					key={project.id}
+					visibleGroups={groups}
+					itemCount={projectItemCount}
+					groupLabel="phase"
+					icon={() => <Layers size={14} />}
+					renderGroup={({ phase, key: phaseKey, items, label }) => {
+						return (
+							<TrackerPhaseSection
+								key={phaseKey}
+								phase={phase}
+								label={label}
+								items={items}
+								collapsed={collapsedKeys.has(phaseKey)}
+								onToggle={() => onTogglePhase(phaseKey)}
+								onReorder={(oldIndex, newIndex, itemKey) =>
+									onReorder(phase?.id ?? null, oldIndex, newIndex, itemKey)
+								}
+								onRename={
+									phase ? () => actions.startEditPhase(phase.id) : undefined
+								}
+								onDelete={
+									phase ? () => actions.setDeletingPhaseId(phase.id) : undefined
+								}
+								onAddTask={() => onAddTask(phase?.id ?? null)}
+							>
+								{phase && actions.editingPhaseId === phase.id && (
+									<TrackerPhaseEditor
+										mode="edit"
+										idPrefix={`phase-${phase.id}`}
+										initialName={phase.name}
+										initialSubtitle={phase.subtitle ?? ""}
+										initialStartDate={phase.startDate ?? ""}
+										initialEndDate={phase.endDate ?? ""}
+										onSubmit={(values) =>
+											void actions.submitPhaseUpdate(phase, values)
+										}
+										onCancel={actions.closePhaseEditor}
+										submitting={actions.phaseEditorSubmitting}
+										error={actions.phaseEditorError}
+									/>
+								)}
+							</TrackerPhaseSection>
+						);
+					}}
+				/>
+			</ListEditorContext.Provider>
 			{actions.phaseCreateOpen ? (
 				createEditor
 			) : (

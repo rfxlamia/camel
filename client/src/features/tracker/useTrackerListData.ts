@@ -4,6 +4,7 @@ import type { ShowToast } from "../../shared/ToastContext";
 import { createItemMutationQueue } from "../../shared/trackerItemMutationQueue";
 import { sortStatusesByPosition } from "../../shared/trackerUtils";
 import type { WorkspaceMember } from "../../types";
+import { loadListOptions } from "./loadListOptions";
 import type { TrackerAuxiliaryLoadState } from "./trackerAuxiliaryState";
 import {
 	createTrackerItemChanges,
@@ -124,22 +125,7 @@ export function useTrackerListData({
 	);
 
 	const loadAuxiliary = useCallback(async (wsId: number, seq: number) => {
-		const [labelResult, memberResult] = await Promise.all([
-			api
-				.listTrackerVocabularies(wsId, "label")
-				.then((data) => ({ data, state: "ready" as const }))
-				.catch(() => ({
-					data: [] as TrackerVocabulary[],
-					state: "failed" as const,
-				})),
-			api
-				.getWorkspaceMembers(wsId)
-				.then((result) => ({ data: result.members, state: "ready" as const }))
-				.catch(() => ({
-					data: [] as WorkspaceMember[],
-					state: "failed" as const,
-				})),
-		]);
+		const { labelResult, memberResult } = await loadListOptions(wsId);
 		if (seq !== loadSeqRef.current) return;
 		setLabels(labelResult.data);
 		setLabelsLoadState(labelResult.state);

@@ -22,7 +22,7 @@ import {
 	rollup,
 	sectionBounds,
 } from "../../shared/trackerRollup";
-import type { TrackerPhase, TrackerVocabulary, WorkItem } from "../../types";
+import type { TrackerPhase, WorkItem } from "../../types";
 import { TrackerHealthPill } from "./TrackerHealthPill";
 import {
 	SortableTrackerRow,
@@ -34,11 +34,10 @@ interface Props {
 	phase: TrackerPhase | null;
 	label: string;
 	items: WorkItem[];
-	statuses: TrackerVocabulary[];
-	priorities: TrackerVocabulary[];
+
 	collapsed: boolean;
 	onToggle: () => void;
-	onStatusChange?: (item: WorkItem, statusId: number) => void;
+
 	onRename?: () => void;
 	onDelete?: () => void;
 	onAddTask?: () => void;
@@ -53,11 +52,10 @@ export default function TrackerPhaseSection({
 	phase,
 	label,
 	items,
-	statuses,
-	priorities,
+
 	collapsed,
 	onToggle,
-	onStatusChange,
+
 	onRename,
 	onDelete,
 	onAddTask,
@@ -194,21 +192,9 @@ export default function TrackerPhaseSection({
 						<div className="flex flex-col gap-1 px-1.5 pb-1.5">
 							{items.map((item) =>
 								item.source === "board" ? (
-									<StaticTrackerRow
-										key={item.key}
-										item={item}
-										statuses={statuses}
-										priorities={priorities}
-										onStatusChange={onStatusChange}
-									/>
+									<StaticTrackerRow key={item.key} item={item} />
 								) : (
-									<SortableTrackerRow
-										key={item.key}
-										item={item}
-										statuses={statuses}
-										priorities={priorities}
-										onStatusChange={onStatusChange}
-									/>
+									<SortableTrackerRow key={item.key} item={item} />
 								),
 							)}
 						</div>
