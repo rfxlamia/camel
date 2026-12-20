@@ -34,6 +34,12 @@
 
 ## Reviews and evidence
 
+### H9 — DB integration follow-up for #424
+
+Plan approved including the fresh workspace addendum. Model a real Backlog and slot for the membership race. Require 400 with no artifacts or 201 with exactly one Backlog row, one create event and no removed assignee. Verify both create endpoints share the same Backlog column, status and key sequence.
+
+Red: unexpected 409 and stale board/tracker source expectation. Green: 3 concurrency and 1 fresh workspace checks passed. Settings (39) and workload (2) passed on isolated replay after a serial collision (#396) and timeout. make check and make typecheck passed.
+
 ### H8 — DB integration follow-up for #422
 
 **Verification**
