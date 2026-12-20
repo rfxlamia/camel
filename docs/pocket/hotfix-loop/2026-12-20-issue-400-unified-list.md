@@ -14,7 +14,7 @@
 |---|---|---|---|
 | AC1 | Board → List uses one listWorkItems request per load as its sole row source. Mixed workspaces render each key exactly once, including after refresh through either card or Tracker events. With zero Board columns or failed column loading, a successful unified request still renders. Verify through BoardPageSurface. | PASS | Focused client suites and make check |
 | AC2 | Client-side title and key search and Status, Project, and Priority grouping work for both sources. Column grouping uses occupied physical column IDs, including distinct groups for equal names, puts known groups in Board order and remaining groups in name then ID order, and shows null column IDs in Tanpa kolom (localized where applicable). A populated ID without a name uses an unnamed-column label. Fixtures distinguish status from column and match both sources in search. Legacy Tracker options and preferences are preserved. | PASS | Focused client suites and make check |
-| AC3 | Row navigation uses source to open the existing Board or Tracker detail. The first committed render after workspace switch shows no previous rows. Test both response orders and A→B→A without cached A or late B rows. Show distinct initial and post-switch loading, failure with retry, empty workspace, and no search results. Retry loads only unified items. Same-workspace refresh failure retains accepted rows and surfaces a toast. Test List failure while Board columns load successfully. | FAILING | — |
+| AC3 | Row navigation uses source to open the existing Board or Tracker detail. The first committed render after workspace switch shows no previous rows. Test both response orders and A→B→A without cached A or late B rows. Show distinct initial and post-switch loading, failure with retry, empty workspace, and no search results. Retry loads only unified items. Same-workspace refresh failure retains accepted rows and surfaces a toast. Test List failure while Board columns load successfully. | PASS | Focused client suites and make check |
 
 ## Chunks
 
@@ -22,7 +22,7 @@
 |---|---|---|---|---|---|
 | C1 | Unified source, exact rows, and workspace isolation | AC1 | AC3 | DONE | 27ec8472 |
 | C2 | Search and grouping | AC2 | — | DONE | d25bad8c |
-| C3 | Detail and load states | AC3 | — | TODO | — |
+| C3 | Detail and load states | AC3 | — | DONE | 849c00ca |
 
 ## Log
 
@@ -42,3 +42,11 @@
   - Run focused client tests and make check.
 
 - C2 DONE d25bad8c. `make test-focused WORKSPACE=client FILE=src/features/board/UnifiedBoardList.test.tsx` → `Tests  2 passed (2)`; `make test-focused WORKSPACE=client FILE=src/features/board/BoardPageSurface.filters.test.tsx` → `Tests  11 passed (11)`. `make check` → `Feature module check passed.` `make typecheck` exited 0.
+
+- C3 plan approved with no critical findings.
+  - Extend focused tests for Board and Tracker link targets, initial and switched loading, List-only failure and retry, empty workspace versus search results, and refresh-error toast with retained rows.
+  - Use native links to /board/card/:id and /tracker/:key by source. Wrap standalone tests with router and toast providers.
+  - Make retry call the current effect's loader, clear the initial error while pending, and invalidate the retry closure on cleanup. Use accepted rows to distinguish initial failure from refresh failure.
+  - Run focused tests, make check and make typecheck.
+
+- C3 DONE 849c00ca. `make test-focused WORKSPACE=client FILE=src/features/board/UnifiedBoardList.test.tsx` → `Tests  2 passed (2)`; `make test-focused WORKSPACE=client FILE=src/features/board/BoardPageSurface.filters.test.tsx` → `Tests  12 passed (12)`. `make check` → `Feature module check passed.` `make typecheck` exited 0.
