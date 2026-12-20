@@ -65,17 +65,20 @@ function NewTaskButton({
 	columns,
 	onNewTask,
 }: {
-	columns: Column[];
+	columns: Column[] | null;
 	onNewTask: (id: number) => void;
 }) {
-	const backlog = taskBacklog(columns);
-	const error = backlogError(backlog);
+	// Columns still loading: keep the action pending, announce nothing (#425).
+	const loading = columns === null;
+	const backlog = loading ? null : taskBacklog(columns);
+	const error = loading ? null : backlogError(backlog);
 	return (
 		<>
 			<button
 				type="button"
-				disabled={!!error}
-				title={error ?? "Create in Backlog"}
+				disabled={loading || !!error}
+				aria-busy={loading || undefined}
+				title={loading ? "Loading board…" : (error ?? "Create in Backlog")}
 				onClick={() => {
 					if (backlog && !error) onNewTask(backlog.id);
 				}}
@@ -100,15 +103,16 @@ export function BoardToolbar({
 	onNewTask,
 	filters,
 }: {
-	columns: Column[];
+	/** null while the board is still loading. */
+	columns: Column[] | null;
 	boardViewMode: BoardViewMode;
 	setBoardViewMode: (mode: BoardViewMode) => void;
 	onNewTask?: (columnId: number) => void;
 	/** Card filter controls, shared by every Board view (#283). */
 	filters?: ReactNode;
 }) {
-	const hasColumns = columns.length > 0;
-	const over = columns.filter(
+	const hasColumns = !!columns?.length;
+	const over = (columns ?? []).filter(
 		(column) => wipStatus(column.cards.length, column.wipLimit) === "over",
 	).length;
 

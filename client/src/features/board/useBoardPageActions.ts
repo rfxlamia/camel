@@ -4,6 +4,7 @@ import type { useShowToast } from "../../shared/ToastContext";
 import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import type { useBoard } from "./BoardContext";
 import type { ColumnPatch } from "./boardTypes";
+import { NO_BACKLOG_MESSAGE } from "./taskBacklog";
 import type { WorkspaceTemplate } from "./templates";
 
 export function useBoardPageActions({
@@ -28,7 +29,16 @@ export function useBoardPageActions({
 				await api.createCard(activeWorkspaceId, payload);
 			} catch (err) {
 				if (err instanceof ApiError && err.status === 409) {
-					showToast("WIP limit reached — finish something first.", "warning");
+					// The Backlog role changed under a stale composer (#426).
+					const noBacklog =
+						err.message.trim().toLowerCase() ===
+						NO_BACKLOG_MESSAGE.toLowerCase();
+					showToast(
+						noBacklog
+							? NO_BACKLOG_MESSAGE
+							: "WIP limit reached — finish something first.",
+						"warning",
+					);
 				} else {
 					showToast(
 						"Couldn't add the card. Check your connection and try again.",

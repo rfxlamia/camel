@@ -149,7 +149,7 @@ export function BoardPageSurface({
 			<TaskMetadataCatalogProvider workspaceId={activeWorkspaceId}>
 				{activeWorkspaceId !== null && (
 					<BoardToolbar
-						columns={columns ?? []}
+						columns={columns}
 						boardViewMode={boardViewMode}
 						setBoardViewMode={setBoardViewMode}
 						onNewTask={
