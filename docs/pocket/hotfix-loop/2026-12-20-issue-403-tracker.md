@@ -81,3 +81,24 @@ make test-focused WORKSPACE=client FILE=src/features/board/UnifiedBoardList.test
     Work item mutation routing check passed.
     Event write routing check passed.
     Feature module check passed.
+
+## Amendments
+
+A1, 2026-12-20. Original AC3: At 390×844 search, create and edit. Compare status, priority, phase, assignee, label, date and project. Hold retirement for essential gaps and ask user on borderline actions. List can ship separately.
+
+User approval (later clarification supersedes the earlier column and status selectors):
+> sekalian di #403. semua jalur pembuatan tugas wajib memilih kolom.
+> bukan kolom. lebih tepatnya status. karena dari status itu, menentukan tugas masuk ke kolom mana
+> selalu masuk ke kolom dengan status backlog saja. jauh lebih sederhana
+> iya betul. pipeline agent itu bukan tugas jadi jangan disamakan
+
+AC3 (amended A1, FAILING): repeat the mobile flow with automatic Backlog creation and edit after reload. Retiring columnless creation is intentional. Retain the hold for other essential gaps.
+
+AC5 (A1, FAILING): New workspace tasks start in Backlog without a status or column picker, including Board quick add, List, Project and My Work. Resolve the first effective human Backlog by position and ID. Never create a columnless task or silently fall back to another role. Preserve existing task edits. Agent pipeline output cards are outside scope.
+
+Resume at 00483251: clean branch, no draft, no DONE chunks. Issue comments unchanged. Baseline make test-gate exited 0:
+
+    Test Files  189 passed | 11 skipped (200)
+    Tests  1894 passed | 91 skipped (1985)
+    Test Files  301 passed (301)
+    Tests  2944 passed (2944)
