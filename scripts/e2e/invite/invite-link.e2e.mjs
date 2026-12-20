@@ -27,6 +27,7 @@ const PASSWORD = process.env.DEMO_PASSWORD ?? "password";
 const stamp = Date.now().toString(36);
 const NEWBIE = `invnew${stamp}`;
 const OLDTIMER = `invold${stamp}`;
+const FOCUSER = `invfoc${stamp}`;
 
 let browser;
 let owner;
@@ -180,5 +181,73 @@ test("an existing person signs in from the link, reopens it signed in, and a lin
 		0,
 	);
 	assert.equal(await isMember(ctx, workspaceId), false);
+	await ctx.close();
+});
+
+// #395: a person in a focus session in their own workspace joins from a link.
+// The switch is blocked, so the page tells them they joined instead of
+// dropping them on their old board. POST /focus-session needs
+// FOCUS_MODE_ENABLED=true, which the UI screenshots workflow sets for the job.
+test("a person in a focus session joins and is told they joined, staying on the invite page", async () => {
+	const setup = await browser.newContext();
+	const reg = await setup.request.post(`${BASE_URL}/api/auth/register`, {
+		data: { username: FOCUSER, password: PASSWORD },
+	});
+	assert.equal(reg.status(), 201, "registering the focusing person");
+	await markVerified(FOCUSER);
+	await setup.close();
+
+	const ctx = await browser.newContext();
+	await apiLogin(ctx, FOCUSER);
+	const post = async (path, data) =>
+		ctx.request.post(`${BASE_URL}${path}`, {
+			headers: await csrf(ctx),
+			data,
+		});
+	const ws = await post("/api/workspaces", { name: "Focus home" });
+	assert.equal(ws.status(), 201, "creating their own workspace");
+	const homeId = (await ws.json()).id;
+	const col = await post(`/api/workspaces/${homeId}/columns`, {
+		title: "Todo",
+	});
+	assert.equal(col.status(), 201, "creating a column");
+	const card = await post(`/api/workspaces/${homeId}/cards`, {
+		columnId: (await col.json()).id,
+		title: "Deep work",
+	});
+	assert.equal(card.status(), 201, "creating a card");
+	const focus = await post(`/api/workspaces/${homeId}/focus-session`, {
+		action: "focus",
+		source: "board",
+		taskId: (await card.json()).id,
+	});
+	assert.ok(focus.ok(), `starting focus (status ${focus.status()})`);
+
+	const link = await owner.ctx.request.post(
+		`${BASE_URL}/api/workspaces/${workspaceId}/invite-link`,
+		{ headers: await csrf(owner.ctx) },
+	);
+	assert.equal(link.status(), 201);
+	const freshToken = (await link.json()).link.token;
+
+	await ctx.addInitScript((id) => {
+		localStorage.setItem("activeWorkspaceId", String(id));
+	}, homeId);
+	const page = await ctx.newPage();
+	const focusLoaded = page.waitForResponse(
+		(r) =>
+			r.url().includes(`/api/workspaces/${homeId}/focus-session`) &&
+			r.request().method() === "GET",
+		{ timeout: 30_000 },
+	);
+	await page.goto(`${BASE_URL}/invite/${freshToken}`);
+	await focusLoaded;
+	await page.getByRole("button", { name: "Join Workspace" }).click();
+
+	await page
+		.getByRole("heading", { name: /^You joined / })
+		.waitFor({ timeout: 10_000 });
+	assert.equal(new URL(page.url()).pathname, `/invite/${freshToken}`);
+	assert.equal(await isMember(ctx, workspaceId), true, "member after Join");
 	await ctx.close();
 });

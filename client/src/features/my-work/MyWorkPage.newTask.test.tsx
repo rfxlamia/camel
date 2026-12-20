@@ -200,6 +200,7 @@ beforeEach(() => {
 	localStorage.clear();
 	listed = [];
 	mockUseWorkspace.mockReturnValue(workspaceValue());
+	mockAttemptSwitch.mockReturnValue(true);
 	const list = async () => ({ items: listed, nextCursor: null });
 	mockListMyWork.mockImplementation(list);
 	mockListActive.mockImplementation(list);
@@ -335,5 +336,21 @@ describe("MyWorkPage New task guarded Open", () => {
 		);
 		view.rerender(ui("/my-work?scope=all"));
 		await waitFor(() => expect(location()).toBe("/board/card/55"));
+	});
+
+	it("keeps the success dialog open when Focus blocks the switch (#430)", async () => {
+		mockUseWorkspace.mockReturnValue(
+			workspaceValue({ hasActiveFocusSession: true }),
+		);
+		mockAttemptSwitch.mockReturnValue(false);
+		render(ui("/my-work?scope=all"));
+		const dialog = await createInBeta();
+		fireEvent.click(
+			await within(dialog).findByRole("button", { name: "Open in Board" }),
+		);
+		expect(mockAttemptSwitch).toHaveBeenCalledWith(2);
+		expect(screen.getByRole("dialog", { name: "New task" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Open in Board" })).toBeTruthy();
+		expect(location()).toContain("/my-work");
 	});
 });

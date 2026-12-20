@@ -76,7 +76,7 @@ function usePendingSourceTransition(
 interface SourceNavigationRuntime {
 	item: MyWorkNavigationTarget | null;
 	activeWorkspaceId: number | null;
-	attemptSwitchWorkspace: (workspaceId: number) => void;
+	attemptSwitchWorkspace: (workspaceId: number) => boolean;
 	hasUnsavedCardEdits: boolean;
 	hasActiveFocusSession: boolean;
 	focusSessionHydrated: boolean;
@@ -84,6 +84,7 @@ interface SourceNavigationRuntime {
 	setPending: (value: PendingSourceNavigation | null) => void;
 }
 
+/** Returns false when Focus blocks the workspace switch. */
 function executeMyWorkSourceNavigation({
 	item,
 	activeWorkspaceId,
@@ -93,8 +94,8 @@ function executeMyWorkSourceNavigation({
 	focusSessionHydrated,
 	navigate,
 	setPending,
-}: SourceNavigationRuntime) {
-	if (!item) return;
+}: SourceNavigationRuntime): boolean {
+	if (!item) return true;
 	const plan = planMyWorkSourceNavigation(item, {
 		activeWorkspaceId,
 		targetWorkspaceId: item.workspaceId,
@@ -104,9 +105,9 @@ function executeMyWorkSourceNavigation({
 	});
 	if (plan.guardState.status === "noop") {
 		navigate(plan.to);
-		return;
+		return true;
 	}
-	attemptSwitchWorkspace(item.workspaceId);
+	if (!attemptSwitchWorkspace(item.workspaceId)) return false;
 	if (
 		plan.guardState.status === "switch" ||
 		plan.guardState.status === "confirm-required"
@@ -117,6 +118,7 @@ function executeMyWorkSourceNavigation({
 			confirmationRequired: plan.guardState.status === "confirm-required",
 		});
 	}
+	return true;
 }
 
 /** Execute explicit source navigation only after the existing workspace guard. */

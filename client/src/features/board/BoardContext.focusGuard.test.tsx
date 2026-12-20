@@ -6,7 +6,7 @@ import {
 	screen,
 	waitFor,
 } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiMock } from "../../shared/apiMock.test-support";
 import {
@@ -97,9 +97,11 @@ function FocusGuardProbe() {
 		confirmPendingSwitch,
 	} = useWorkspace();
 	const toast = useToastState();
+	const [switchResult, setSwitchResult] = useState("");
 	return (
 		<>
 			<span data-testid="active-workspace">{String(activeWorkspaceId)}</span>
+			<span data-testid="switch-result">{switchResult}</span>
 			<span data-testid="toast">{toast?.message ?? ""}</span>
 			<button
 				type="button"
@@ -131,7 +133,7 @@ function FocusGuardProbe() {
 			<button
 				type="button"
 				data-testid="switch-to-2"
-				onClick={() => attemptSwitchWorkspace(2)}
+				onClick={() => setSwitchResult(String(attemptSwitchWorkspace(2)))}
 			>
 				Switch to B
 			</button>
@@ -205,6 +207,7 @@ describe("BoardContext focus workspace switch guard", () => {
 		expect(screen.getByTestId("active-workspace").textContent).toBe("1");
 		expect(mockPersistWorkspaceId).not.toHaveBeenCalled();
 		expect(screen.getByTestId("toast").textContent).toBe(FOCUS_BLOCKED_TOAST);
+		expect(screen.getByTestId("switch-result").textContent).toBe("false");
 	});
 
 	it("allows workspace switch when focus is hydrated and no session is active", async () => {
@@ -222,6 +225,7 @@ describe("BoardContext focus workspace switch guard", () => {
 		);
 		expect(mockPersistWorkspaceId).toHaveBeenCalledWith(2);
 		expect(screen.getByTestId("toast").textContent).toBe("");
+		expect(screen.getByTestId("switch-result").textContent).toBe("true");
 	});
 
 	it("blocks workspace switch while focus session is still hydrating", async () => {
@@ -234,6 +238,7 @@ describe("BoardContext focus workspace switch guard", () => {
 		expect(screen.getByTestId("active-workspace").textContent).toBe("1");
 		expect(mockPersistWorkspaceId).not.toHaveBeenCalled();
 		expect(screen.getByTestId("toast").textContent).toBe(FOCUS_LOADING_TOAST);
+		expect(screen.getByTestId("switch-result").textContent).toBe("false");
 	});
 
 	it("re-checks the focus guard before confirming a pending switch", async () => {

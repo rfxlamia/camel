@@ -69,7 +69,10 @@ beforeEach(() => {
 		order.push("reload");
 		return [];
 	});
-	attemptSwitchWorkspace.mockImplementation(() => order.push("switch"));
+	attemptSwitchWorkspace.mockImplementation(() => {
+		order.push("switch");
+		return true;
+	});
 });
 afterEach(cleanup);
 
@@ -182,5 +185,50 @@ describe("InviteJoinPage", () => {
 		expect(screen.queryByText(/no longer valid/)).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 		await screen.findByRole("heading", { name: /invited to Acme/ });
+	});
+
+	it("tells the user they joined, and stays on the page, when Focus blocks the switch (#395)", async () => {
+		previewInviteLink.mockResolvedValue(valid);
+		joinInviteLink.mockResolvedValue({ id: 9, name: "Acme" });
+		attemptSwitchWorkspace.mockReturnValue(false);
+		renderPage();
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Join Workspace" }),
+		);
+		await screen.findByRole("heading", { name: "You joined Acme" });
+		expect(screen.getByText(/focus session/i)).toBeTruthy();
+		expect(screen.queryByTestId("where")).toBeNull();
+
+		// Still blocked: the page keeps saying they joined.
+		fireEvent.click(screen.getByRole("button", { name: "Open workspace" }));
+		await waitFor(() =>
+			expect(attemptSwitchWorkspace).toHaveBeenCalledTimes(2),
+		);
+		expect(
+			screen.getByRole("heading", { name: "You joined Acme" }),
+		).toBeTruthy();
+		expect(screen.queryByTestId("where")).toBeNull();
+
+		// Focus ended: Open workspace now goes to the board.
+		attemptSwitchWorkspace.mockReturnValue(true);
+		fireEvent.click(screen.getByRole("button", { name: "Open workspace" }));
+		await waitFor(() =>
+			expect(screen.getByTestId("where").textContent).toBe("/board"),
+		);
+		expect(joinInviteLink).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps an existing member on the page with the Focus message when the switch is blocked", async () => {
+		previewInviteLink.mockResolvedValue({ ...valid, alreadyMember: true });
+		attemptSwitchWorkspace.mockReturnValue(false);
+		renderPage();
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Open workspace" }),
+		);
+		await screen.findByText(/focus session/i);
+		expect(
+			screen.getByRole("heading", { name: /already belong to Acme/ }),
+		).toBeTruthy();
+		expect(screen.queryByTestId("where")).toBeNull();
 	});
 });
