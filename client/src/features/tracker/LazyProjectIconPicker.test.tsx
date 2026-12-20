@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createLazyProjectIconPicker } from "./LazyProjectIconPicker";
 import type { ProjectIconPickerProps } from "./ProjectIconPicker";
@@ -43,9 +49,8 @@ describe("LazyProjectIconPicker", () => {
 		expect(alert.textContent).toContain(
 			"Couldn't load icons. Check your connection and try again.",
 		);
-		expect(document.activeElement).toBe(
-			screen.getByRole("button", { name: "Try again" }),
-		);
+		const retry = screen.getByRole("button", { name: "Try again" });
+		await waitFor(() => expect(document.activeElement).toBe(retry));
 	});
 
 	it("retries after a failure and shows the picker once the load succeeds", async () => {
