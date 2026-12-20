@@ -272,6 +272,31 @@ describe("BoardPageSurface filters", () => {
 		}
 	});
 
+	it("distinguishes List loading, failure, retry and empty while Board columns are loaded", async () => {
+		workspace.viewMode = "list";
+		let reject!: (error: Error) => void;
+		const request = vi
+			.mocked(api.listWorkItems)
+			.mockReturnValueOnce(
+				new Promise((_resolve, rejectRequest) => {
+					reject = rejectRequest;
+				}),
+			)
+			.mockResolvedValueOnce([]);
+		await renderBoard();
+		expect(screen.getByText("Loading tasks…")).toBeTruthy();
+		await act(async () => reject(new Error("Offline")));
+		expect(screen.getByRole("alert").textContent).toContain(
+			"Couldn't load tasks.",
+		);
+		expect(screen.queryByText(/Couldn't load the board/)).toBeNull();
+		await act(async () =>
+			fireEvent.click(screen.getByRole("button", { name: "Retry" })),
+		);
+		expect(screen.getByText("No tasks yet.")).toBeTruthy();
+		expect(request.mock.calls).toEqual([[7], [7]]);
+	});
+
 	it.each([
 		true,
 		false,

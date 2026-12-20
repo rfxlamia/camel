@@ -5,12 +5,31 @@ import {
 	render,
 	screen,
 } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { api } from "../../api";
+import { ToastProvider, useToastState } from "../../shared/ToastContext";
 import type { WorkItem } from "../tracker";
 import { UnifiedBoardList } from "./UnifiedBoardList";
 
 afterEach(cleanup);
+
+function ToastProbe() {
+	const toast = useToastState();
+	return toast && <div role="status">{toast.message}</div>;
+}
+
+function renderList(element: ReactElement) {
+	return render(
+		<MemoryRouter>
+			<ToastProvider>
+				{element}
+				<ToastProbe />
+			</ToastProvider>
+		</MemoryRouter>,
+	);
+}
 
 function deferredRows() {
 	let resolve!: (rows: WorkItem[]) => void;
@@ -41,7 +60,7 @@ it("refreshes from both event families and drops older responses", async () => {
 		subscribeTrackerEvents: tracker,
 	};
 	try {
-		render(<UnifiedBoardList workspaceId={7} board={board} />);
+		renderList(<UnifiedBoardList workspaceId={7} board={board} />);
 		await screen.findByText("Initial");
 		const emitCard = cards.mock.calls[0] as unknown as [() => void];
 		const emitTracker = tracker.mock.calls[0] as unknown as [() => void];
@@ -55,6 +74,9 @@ it("refreshes from both event families and drops older responses", async () => {
 		expect(screen.getAllByText("Current")).toHaveLength(1);
 		expect(screen.getAllByText("Other")).toHaveLength(1);
 		expect(screen.queryByText("Stale")).toBeNull();
+		expect(screen.getByRole("status").textContent).toBe(
+			"Couldn't refresh tasks.",
+		);
 		expect(request.mock.calls).toEqual([[7], [7], [7], [7]]);
 	} finally {
 		request.mockRestore();
@@ -89,7 +111,7 @@ it("searches titles and keys and groups physical columns separately from status"
 	] as WorkItem[]);
 	const unsubscribe = () => () => {};
 	try {
-		render(
+		renderList(
 			<UnifiedBoardList
 				workspaceId={7}
 				board={{
@@ -100,6 +122,12 @@ it("searches titles and keys and groups physical columns separately from status"
 			/>,
 		);
 		await screen.findByText("Review tracker");
+		expect(
+			screen.getByRole("link", { name: /Review board/ }).getAttribute("href"),
+		).toBe("/board/card/1");
+		expect(
+			screen.getByRole("link", { name: /Review tracker/ }).getAttribute("href"),
+		).toBe("/tracker/W-3");
 		expect(screen.getAllByRole("heading", { name: "Doing" })).toHaveLength(2);
 		expect(screen.getByRole("heading", { name: "Tanpa kolom" })).toBeTruthy();
 		const select = screen.getByRole("combobox", { name: "Group by" });
@@ -116,6 +144,7 @@ it("searches titles and keys and groups physical columns separately from status"
 		expect(screen.getAllByText(/^Review /)).toHaveLength(3);
 		fireEvent.change(search, { target: { value: "secret needle" } });
 		expect(screen.queryByText("Review tracker")).toBeNull();
+		expect(screen.getByText("No tasks match your search.")).toBeTruthy();
 		expect(request).toHaveBeenCalledExactlyOnceWith(7);
 	} finally {
 		request.mockRestore();

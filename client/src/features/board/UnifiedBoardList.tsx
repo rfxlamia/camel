@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { api } from "../../api";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
+import { useShowToast } from "../../shared/ToastContext";
 import { Input, Select } from "../../shared/ui";
 import type { Column } from "../../types";
 import type { TrackerProject, WorkItem } from "../tracker";
@@ -11,6 +13,12 @@ type LiveBoard = Pick<
 	ReturnType<typeof useBoard>,
 	"subscribeCardEvents" | "subscribeTrackerEvents" | "connectionRevision"
 >;
+
+function itemDetailPath(item: WorkItem) {
+	return item.source === "board"
+		? `/board/card/${item.id}`
+		: `/tracker/${encodeURIComponent(item.key)}`;
+}
 
 export function WorkspaceBoardList(
 	props: Omit<Parameters<typeof UnifiedBoardList>[0], "projects">,
@@ -41,6 +49,9 @@ export function UnifiedBoardList({
 	const [query, setQuery] = useState("");
 	const [groupBy, setGroupBy] = useState<UnifiedListGroupBy>("column");
 	const [failed, setFailed] = useState(false);
+	const retryRef = useRef<(() => void) | null>(null);
+	const hasAcceptedRows = useRef(false);
+	const showToast = useShowToast();
 	const { subscribeCardEvents, subscribeTrackerEvents, connectionRevision } =
 		board;
 
@@ -49,21 +60,30 @@ export function UnifiedBoardList({
 		// The caller keys the List by workspace. Each effect and request also
 		// has its own lifetime, including reconnects within one workspace.
 		let latestRequest = 0;
+		let active = true;
 		const reload = async () => {
+			if (!active) return;
 			const request = ++latestRequest;
+			setFailed(false);
 			try {
 				const rows = await api.listWorkItems(workspaceId);
 				if (request !== latestRequest) return;
+				hasAcceptedRows.current = true;
 				setItems(rows);
-				setFailed(false);
 			} catch {
-				if (request === latestRequest) setFailed(true);
+				if (request !== latestRequest) return;
+				if (hasAcceptedRows.current)
+					showToast("Couldn't refresh tasks.", "error");
+				else setFailed(true);
 			}
 		};
 		const unsubscribeCards = subscribeCardEvents(() => void reload());
 		const unsubscribeTracker = subscribeTrackerEvents(() => void reload());
+		retryRef.current = () => void reload();
 		void reload();
 		return () => {
+			active = false;
+			retryRef.current = null;
 			latestRequest++;
 			unsubscribeCards();
 			unsubscribeTracker();
@@ -73,11 +93,21 @@ export function UnifiedBoardList({
 		subscribeCardEvents,
 		subscribeTrackerEvents,
 		connectionRevision,
+		showToast,
 	]);
 
 	if (!items) {
 		return failed ? (
-			<p role="alert">Couldn't load tasks.</p>
+			<div className="space-y-2">
+				<p role="alert">Couldn't load tasks.</p>
+				<button
+					type="button"
+					className="rounded-field border border-line px-3 py-2 text-sm focus-visible:outline-focus"
+					onClick={() => retryRef.current?.()}
+				>
+					Retry
+				</button>
+			</div>
 		) : (
 			<p role="status">Loading tasks…</p>
 		);
@@ -118,7 +148,11 @@ export function UnifiedBoardList({
 			</div>
 			{groups.length === 0 && (
 				<p>
-					{items.length ? "No cards match these filters." : "No tasks yet."}
+					{search
+						? "No tasks match your search."
+						: items.length
+							? "No cards match these filters."
+							: "No tasks yet."}
 				</p>
 			)}
 			{groups.map((group) => (
@@ -131,9 +165,14 @@ export function UnifiedBoardList({
 					</h2>
 					<ul className="divide-y divide-line">
 						{group.items.map((item) => (
-							<li key={item.id} className="flex gap-3 px-4 py-3 text-sm">
-								<span className="text-muted">{item.key}</span>
-								<span>{item.title}</span>
+							<li key={item.id}>
+								<Link
+									to={itemDetailPath(item)}
+									className="flex gap-3 px-4 py-3 text-sm hover:bg-subtle focus-visible:outline-focus"
+								>
+									<span className="text-muted">{item.key}</span>
+									<span>{item.title}</span>
+								</Link>
 							</li>
 						))}
 					</ul>
