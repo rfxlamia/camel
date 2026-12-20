@@ -58,3 +58,10 @@ None.
 - Simulasikan simpan urutan lalu muat ulang halaman dari data tersimpan, dan pastikan urutan fase lain tetap sama.
 - Jalankan ulang tes Project termasuk navigasi Timeline, `make check`, dan typecheck.
 - C3 DONE 70e65df6. make test-focused WORKSPACE=client FILE=src/pages/TrackerProjectPage.test.tsx → Tests 58 passed (58). make check → Feature module check passed. make typecheck exited 0.
+
+## Closing verification
+
+- HEAD 58d4b368 (last code 70e65df6), make test-gate exit 0. Server: Tests 1894 passed | 91 skipped (1985). Client: Tests 2944 passed (2944). Additional suites: 163 passed, 192 passed.
+- make test-focused WORKSPACE=client FILE=src/pages/TrackerProjectPage.test.tsx → Tests 58 passed (58). FILE=src/features/board/UnifiedBoardList.test.tsx → Tests 12 passed (12). make build → built in 1.63s.
+- Ardia PR demo: project 190 showed No phase, PD-1, status and More properties. Before and after main-area screenshots checked. Cross-view persistence and reorder reload tests use simulated API state.
+- Independent AUDIT: PASS. AC1 MET (filter, phase defaults), AC2 MET (CA-1 rollback and Workspace readback), AC3 MET (mixed rows, reload, Timeline). No closing keywords.
