@@ -20,15 +20,18 @@ vi.mock("react-router", () => ({
 	useNavigate: () => vi.fn(),
 	Outlet: () => null,
 }));
-vi.mock("../api", () => ({
-	ApiError: class extends Error {},
-	api: {
-		getWorkspaceMembers: (...a: unknown[]) => mockGetWorkspaceMembers(...a),
-		listTrackerVocabularies: (...a: unknown[]) =>
-			mockListTrackerVocabularies(...a),
-		listTrackerProjects: (...a: unknown[]) => mockListTrackerProjects(...a),
-	},
-}));
+vi.mock("../api", () => {
+	const api = {
+		listWorkItems: async () => [],
+		getWorkspaceMembers: (...args: unknown[]) =>
+			mockGetWorkspaceMembers(...args),
+		listTrackerVocabularies: (...args: unknown[]) =>
+			mockListTrackerVocabularies(...args),
+		listTrackerProjects: (...args: unknown[]) =>
+			mockListTrackerProjects(...args),
+	};
+	return { ApiError: Error, api };
+});
 vi.mock("../shared/LoadingCamel", () => ({ default: () => null }));
 vi.mock("../shared/SuccessAnimation", () => ({ default: () => null }));
 vi.mock("../features/board", async (importOriginal) => {
@@ -36,20 +39,19 @@ vi.mock("../features/board", async (importOriginal) => {
 	return {
 		...actual,
 		useBoard: () => mockUseBoard(),
-		ListView: () => <div data-testid="list-view" />,
 	};
 });
-vi.mock("../features/board/ListView", () => ({
-	default: () => <div data-testid="list-view" />,
-}));
 vi.mock("../shared/WorkspaceContext", () => ({
 	useWorkspace: () => mockUseWorkspace(),
 }));
 vi.mock("../shared/ToastContext", () => ({
-	useShowToast: () => vi.fn(),
+	useShowToast: () => showToast,
 }));
 
 import BoardPage from "./BoardPage";
+
+const showToast = vi.fn();
+const subscribeEvents = () => () => {};
 
 const boardColumns = [
 	{
@@ -72,6 +74,9 @@ function stubContexts(
 ) {
 	mockUseBoard.mockReturnValue({
 		columns,
+		connectionRevision: 0,
+		subscribeCardEvents: subscribeEvents,
+		subscribeTrackerEvents: subscribeEvents,
 		setColumns: vi.fn(),
 		loadError: false,
 		refresh: vi.fn(),
@@ -94,10 +99,12 @@ describe("BoardPage view mode routing", () => {
 
 	afterEach(cleanup);
 
-	it("renders ListView when boardViewMode is list", () => {
+	it("renders the unified List when boardViewMode is list", async () => {
 		stubContexts("list");
 		render(<BoardPage />);
-		expect(screen.getByTestId("list-view")).toBeTruthy();
+		expect(
+			await screen.findByRole("searchbox", { name: "Search tasks" }),
+		).toBeTruthy();
 	});
 
 	it("renders kanban columns when boardViewMode is board", () => {

@@ -6,14 +6,9 @@ import {
 	isDueOverdue,
 } from "../../shared/boardViewUtils";
 import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
-import {
-	type PickerOption,
-	TrackerPropertyPicker,
-} from "../../shared/TrackerPropertyPicker";
 import { UserAvatar } from "../../shared/UserAvatar";
-import { useCardEditingLease } from "../../shared/useCardEditingLease";
 import type { Card, Column } from "../../types";
-import { columnColorPreviewStyle } from "./columnColorUtils";
+import { ColumnDot, ListColumnPicker } from "./ListColumnPicker";
 
 interface Props {
 	columns: Column[];
@@ -21,22 +16,6 @@ interface Props {
 	onColumnChange: (card: Card, toColumnId: number) => void;
 	/** Board filters are on, so an empty column means "no match". */
 	filtered?: boolean;
-}
-
-function ColumnDot({
-	color,
-	size = 10,
-}: {
-	color: string | null;
-	size?: number;
-}) {
-	return (
-		<span
-			className="shrink-0 rounded-full border border-neutral-300/60"
-			style={{ width: size, height: size, ...columnColorPreviewStyle(color) }}
-			aria-hidden
-		/>
-	);
 }
 
 function ListRow({
@@ -52,23 +31,8 @@ function ListRow({
 	onOpenCard: (card: Card) => void;
 	onColumnChange: (card: Card, toColumnId: number) => void;
 }) {
-	const [menuOpen, setMenuOpen] = useState(false);
-	useCardEditingLease(card.id, menuOpen);
 	const overdue = isDueOverdue(card);
 	const done = isCardDone(card) || currentColumn.isDone;
-
-	const columnOptions: PickerOption[] = useMemo(
-		() =>
-			[...columns]
-				.sort((a, b) => a.position - b.position)
-				.map((column) => ({
-					id: String(column.id),
-					label: column.title,
-					icon: <ColumnDot color={column.color} />,
-					selected: column.id === card.columnId,
-				})),
-		[columns, card.columnId],
-	);
 
 	return (
 		<div className="group grid h-10 grid-cols-[minmax(7rem,max-content)_28px_minmax(0,1fr)_80px_88px] items-center gap-2 border-b border-neutral-100 px-3 last:border-b-0 hover:bg-neutral-50">
@@ -76,20 +40,8 @@ function ListRow({
 				{card.key}
 			</span>
 			<span className="flex justify-center">
-				<TrackerPropertyPicker
-					variant="inline"
-					triggerLabel={`${currentColumn.title}, ${card.title}`}
-					placeholder="Column"
-					searchPlaceholder="Change column…"
-					icon={<ColumnDot color={currentColumn.color} size={12} />}
-					options={columnOptions}
-					open={menuOpen}
-					onOpenChange={setMenuOpen}
-					onSelect={(id) => {
-						const toColumnId = Number(id);
-						if (toColumnId === card.columnId) return;
-						onColumnChange(card, toColumnId);
-					}}
+				<ListColumnPicker
+					{...{ card, columns, currentColumn, onColumnChange }}
 				/>
 			</span>
 			<div className="flex min-w-0 items-center gap-2">

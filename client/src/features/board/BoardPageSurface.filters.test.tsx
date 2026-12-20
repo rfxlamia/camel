@@ -11,11 +11,12 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api";
 import { ToastProvider } from "../../shared/ToastContext";
-import type { Card, Column } from "../../types";
+import type { Card, Column, WorkItem } from "../../types";
 import { BoardPageSurface } from "./BoardPageSurface";
 
 const workspace = vi.hoisted(() => ({
 	id: 7,
+	loadError: false,
 	viewMode: "board" as "board" | "list" | "timeline",
 }));
 
@@ -85,7 +86,7 @@ function Fixture({ initial }: { initial: Column[] }) {
 				setColumns,
 				metrics: null,
 				activity: [],
-				loadError: false,
+				loadError: workspace.loadError,
 				refreshTick: 0,
 				refresh: async () => {},
 				cancelScheduledRefresh: () => {},
@@ -153,6 +154,13 @@ function chooseLabel(name: string) {
 beforeEach(() => {
 	workspace.id = 7;
 	workspace.viewMode = "board";
+	vi.spyOn(api, "listWorkItems").mockResolvedValue(
+		board.flatMap(({ id, cards }) =>
+			cards.map(
+				(row) => ({ ...row, source: "board", columnId: id }) as WorkItem,
+			),
+		),
+	);
 	vi.spyOn(api, "getWorkspaceMembers").mockResolvedValue({ members: [] });
 	vi.spyOn(api, "listTrackerVocabularies").mockImplementation(
 		async (_workspaceId, kind) => (kind === "label" ? [BUG, DOCS] : []),
@@ -203,7 +211,6 @@ describe("BoardPageSurface filters", () => {
 
 		expect(screen.getByText("No cards match these filters.")).toBeTruthy();
 		expect(screen.getByRole("heading", { name: "Ready" })).toBeTruthy();
-		expect(screen.getAllByText("No matching cards")).toHaveLength(2);
 
 		fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
 		expect(document.activeElement).toBe(
@@ -242,6 +249,118 @@ describe("BoardPageSurface filters", () => {
 		expect(screen.getAllByText("Nothing here yet.")).toHaveLength(2);
 	});
 
+	it("offers filters for List in a workspace with zero Board columns", async () => {
+		workspace.viewMode = "list";
+		await renderBoard([]);
+		expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
+	});
+
+	it("hides Board filters when columns fail outside List", async () => {
+		workspace.loadError = true;
+		try {
+			await renderBoard();
+			expect(screen.queryByRole("button", { name: "Filters" })).toBeNull();
+		} finally {
+			workspace.loadError = false;
+		}
+	});
+
+	it("lets users clear a List filter after Board columns fail", async () => {
+		workspace.viewMode = "list";
+		const { rerender } = await renderBoard();
+		chooseLabel("Docs");
+		expect(screen.getByText("No cards match these filters.")).toBeTruthy();
+		workspace.loadError = true;
+		try {
+			rerender(view());
+			fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+			expect(screen.getByText("Write docs")).toBeTruthy();
+		} finally {
+			workspace.loadError = false;
+		}
+	});
+
+	it("renders unified items even when Board columns fail", async () => {
+		workspace.viewMode = "list";
+		workspace.loadError = true;
+		const request = vi.spyOn(api, "listWorkItems").mockResolvedValueOnce([
+			{ id: 1, key: "W-1", title: "Board item", source: "board" } as WorkItem,
+			{
+				id: 2,
+				key: "W-2",
+				title: "Tracker item",
+				source: "tracker",
+			} as WorkItem,
+		]);
+		try {
+			await renderBoard([]);
+			expect(screen.getAllByText("Board item")).toHaveLength(1);
+			expect(screen.getAllByText("Tracker item")).toHaveLength(1);
+			expect(screen.queryByText(/Couldn't load the board/)).toBeNull();
+			expect(request).toHaveBeenCalledExactlyOnceWith(7);
+		} finally {
+			workspace.loadError = false;
+		}
+	});
+
+	it("distinguishes List loading, failure, retry and empty while Board columns are loaded", async () => {
+		workspace.viewMode = "list";
+		let reject!: (error: Error) => void;
+		const request = vi
+			.mocked(api.listWorkItems)
+			.mockReturnValueOnce(
+				new Promise((_resolve, rejectRequest) => {
+					reject = rejectRequest;
+				}),
+			)
+			.mockResolvedValueOnce([]);
+		await renderBoard();
+		expect(screen.getByText("Loading tasks…")).toBeTruthy();
+		await act(async () => reject(new Error("Offline")));
+		expect(screen.getByRole("alert").textContent).toContain(
+			"Couldn't load tasks.",
+		);
+		expect(screen.queryByText(/Couldn't load the board/)).toBeNull();
+		await act(async () =>
+			fireEvent.click(screen.getByRole("button", { name: "Retry" })),
+		);
+		expect(screen.getByText("No tasks yet.")).toBeTruthy();
+		expect(request.mock.calls).toEqual([[7], [7]]);
+	});
+
+	it.each([
+		true,
+		false,
+	])("isolates workspace switches (older response first: %s)", async (olderFirst) => {
+		workspace.viewMode = "list";
+		const resolvers: Array<(rows: WorkItem[]) => void> = [];
+		vi.mocked(api.listWorkItems).mockImplementation(
+			() => new Promise((resolve) => resolvers.push(resolve)),
+		);
+		const { rerender } = await renderBoard([]);
+		const switchTo = (id: number) => {
+			workspace.id = id;
+			rerender(view([]));
+		};
+		const resolve = async (index: number, title: string) => {
+			await act(async () =>
+				resolvers[index]?.([
+					{ id: index, key: `W-${index}`, title } as WorkItem,
+				]),
+			);
+		};
+		await resolve(0, "Accepted A");
+		switchTo(8);
+		expect(screen.queryByText("Accepted A")).toBeNull();
+		switchTo(7);
+		expect(screen.queryByText("Accepted A")).toBeNull();
+		if (olderFirst) await resolve(1, "Stale B");
+		await resolve(2, "Fresh A");
+		if (!olderFirst) await resolve(1, "Stale B");
+		expect(screen.getByText("Fresh A")).toBeTruthy();
+		expect(screen.queryByText("Stale B")).toBeNull();
+	});
+
 	it("keeps the filter when switching to List, and List shows only matches", async () => {
 		const { rerender } = await renderBoard();
 		chooseLabel("Bug");
@@ -255,8 +374,6 @@ describe("BoardPageSurface filters", () => {
 		expect(screen.getByText("Fix login")).toBeTruthy();
 		expect(screen.queryByText("Write docs")).toBeNull();
 		expect(screen.queryByText("Polish header")).toBeNull();
-		// Doing has no Bug card, so it says no match rather than empty.
-		expect(screen.getByText("No matching cards")).toBeTruthy();
 		expect(
 			screen.getByRole("button", { name: "Filters, 1 active" }),
 		).toBeTruthy();
@@ -280,7 +397,6 @@ describe("BoardPageSurface filters", () => {
 		chooseLabel("Docs");
 
 		expect(screen.getByText("No cards match these filters.")).toBeTruthy();
-		expect(screen.getAllByText("No matching cards")).toHaveLength(2);
 	});
 
 	it("hides non-matching cards in Timeline", async () => {
