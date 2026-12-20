@@ -260,3 +260,19 @@ C1e1 DONE @ b5866b5a. Focused tests, make check and typecheck:
     formcheck:Feature module check passed.
     formcheck:> @camel/server@0.1.0 typecheck
     formcheck:> @camel/client@0.1.0 typecheck
+
+### C1e2 IN_PROGRESS
+
+Round 1 REVISE: shared picker still used by My Work. Round 2 APPROVED:
+
+- Test automatic Backlog, no status controls or payload, locked project and phase, and preserved drafts for both 409 responses first.
+- In `TrackerCreateModal` pass empty statuses, label Backlog and leave the shared picker intact for My Work. In `useTrackerCreateModal` remove initial status, filter status commands, and surface 409 messages.
+- Run Tracker and My Work dialog suites, `make check`, typecheck and Ardia.
+C1e2 DONE @ a4362be7. Focused tests, make check and typecheck:
+    modal:      Tests  32 passed (32)
+    mydialog:      Tests  23 passed (23)
+    mcheck:Work item mutation routing check passed.
+    mcheck:Event write routing check passed.
+    mcheck:Feature module check passed.
+    mcheck:> @camel/server@0.1.0 typecheck
+    mcheck:> @camel/client@0.1.0 typecheck
