@@ -443,3 +443,14 @@ Red isolated npm run test:e2e: 40 passed. Group by top 367 before focus, WebKit 
 
 Round 1 APPROVED. Check keyboard focus and position before End.
 H7 implemented @ 1b47c4b4. Native End did not select Priority on macOS. Keyboard typeahead pri passed, including Tab focus, bounds, picker and Escape checks. workspace-a11y 6 passed, one notification fixture skip. TrackerIndexRedirect 4 passed. make check passed.
+
+### Final audit — layer 5
+
+AC1, AC2, AC3, AC4 and AC5 MET. Independent audit PASS on e3e6e7ae. Last code change 1b47c4b4. No issue-closing keyword in commit history. 15 changed files against wt/403-mywork.
+
+- H6 and H7 DONE. Confirmed Medium obsolete browser locators, including theme and screenshot callers. Replaced them with the live List and inline Backlog composer.
+- make test-gate exited 0. Server 1902 passed, 91 skipped. Client 2948 passed. Other checks 163 and 192 passed.
+- npm run test:e2e on a clean isolated CI fixture: 43 passed plus 1 serial pass, zero failed or skipped. Chromium and WebKit, including keyboard grouping at 320×350, all toolbar themes and GitHub opened delivery deduplication.
+- node scripts/ui-screenshots.mjs produced 22 captures without warnings. Earlier reused fixtures hit the auth budget and duplicate project and mention data. The clean run followed CI order with isolated Redis.
+- Back and delete send users to the same List as any Tracker index visit. Persisting List follows AC4. The former Tracker page is unreachable and cleanup is covered by #427. Manual smoke anchor navigation tracked in #433. The route budget landmark is still in the work-items fixture. No missing-workspace regression, view preference race or broken sibling route found.
+- Audit history: no Critical or High findings. No outstanding Medium findings. Merge order #422, #424, #428, #432 and the final navigation PR.
