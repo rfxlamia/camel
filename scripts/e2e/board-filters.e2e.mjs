@@ -580,7 +580,7 @@ test("Settings Profile and My Work controls share shapes in every theme (#362)",
 	await gotoBoard();
 });
 
-// #362 wave 3: Board column settings, the Board New task dialog and the card
+// #362 wave 3: Board column settings, the Board composer and the card
 // panel use the shared controls. Client-side only, like the wave 2 test.
 async function openCardPanel(title) {
 	const openDetails = page
@@ -628,18 +628,22 @@ test("Board column settings, New task and card panel controls share shapes in ev
 		await columnName.waitFor({ state: "detached" });
 
 		await page.getByRole("button", { name: "New task", exact: true }).click();
-		const newTask = page.getByRole("dialog", { name: "New task" });
-		const select = await shape(
-			newTask.getByRole("combobox", { name: "Column", exact: true }),
+		const editor = page.getByRole("combobox", {
+			name: "Task title",
+			exact: true,
+		});
+		await editor.waitFor();
+		await page.getByText("Creates in Backlog", { exact: true }).waitFor();
+		assert.ok(
+			await editor.evaluate((el) => el === document.activeElement),
+			`${label}: task title focused`,
 		);
 		assert.equal(
-			select.radius,
-			expected.field,
-			`${label}: New task Column radius`,
+			await page.getByRole("combobox", { name: "Column", exact: true }).count(),
+			0,
 		);
-		assert.equal(select.height, 40, `${label}: New task Column height`);
-		await newTask.getByRole("button", { name: "Cancel", exact: true }).click();
-		await newTask.waitFor({ state: "hidden" });
+		await page.getByRole("button", { name: "Cancel", exact: true }).click();
+		await editor.waitFor({ state: "detached" });
 
 		const panel = await openCardPanel(LABELED_TITLE);
 		const title = await shape(
@@ -655,51 +659,27 @@ test("Board column settings, New task and card panel controls share shapes in ev
 	}
 });
 
-// #362 wave 4: the Tracker list search (toolbar variant), the Group by picker
-// trigger (theme chip radius) and its search (compact field). Client-side
-// navigation only, like the earlier #362 tests.
-test("Tracker search, Group by trigger and picker search share shapes in every theme (#362)", async () => {
+// #362 wave 4: both List controls use the shared toolbar variant.
+test("List search and grouping share toolbar shapes in every theme (#362)", async () => {
 	for (const expected of THEMES) {
 		const label = `${expected.theme}/${expected.mode}`;
 		await pickTheme(expected);
 
-		await mainNav().getByRole("link", { name: "Tracker", exact: true }).click();
+		await gotoBoard();
+		await page.getByRole("tab", { name: "List", exact: true }).click();
 		const search = page.getByRole("searchbox", {
-			name: "Search tracker items",
+			name: "Search tasks",
 		});
 		await search.waitFor();
 		const s = await shape(search);
-		assert.equal(s.radius, expected.toolbar, `${label}: Tracker search radius`);
-		assert.equal(s.height, 36, `${label}: Tracker search height`);
+		assert.equal(s.radius, expected.toolbar, `${label}: List search radius`);
+		assert.equal(s.height, 36, `${label}: List search height`);
 
-		const groupBy = page.getByRole("button", { name: /^Group by: / });
-		const trigger = await shape(groupBy);
-		assert.equal(trigger.radius, expected.chip, `${label}: Group by radius`);
-
-		await groupBy.click();
-		const combo = page.getByRole("combobox", {
-			name: "Group by…",
-			exact: true,
-		});
-		await combo.waitFor();
-		const field = await shape(combo);
-		assert.equal(
-			field.radius,
-			expected.field,
-			`${label}: picker search radius`,
-		);
-		assert.equal(field.height, 36, `${label}: picker search height`);
-		await combo.press("Escape");
-		await combo.waitFor({ state: "detached" });
-		assert.match(
-			(await page.evaluate(() =>
-				document.activeElement?.getAttribute("aria-label"),
-			)) ?? "",
-			/^Group by: /,
-			`${label}: Escape returns focus to the Group by trigger`,
-		);
-
-		await gotoBoard();
+		const group = page.getByRole("combobox", { name: "Group by" });
+		const trigger = await shape(group);
+		assert.equal(trigger.radius, expected.toolbar, `${label}: Group by radius`);
+		assert.equal(trigger.height, 36, `${label}: Group by height`);
+		await page.getByRole("tab", { name: "Board", exact: true }).click();
 	}
 });
 
@@ -802,23 +782,20 @@ test("shared fields use 16px text on touch screens (#362)", async () => {
 		);
 		await closeSettings();
 
-		await mainNav().getByRole("link", { name: "Tracker", exact: true }).click();
+		await gotoBoard();
+		await page.getByRole("tab", { name: "List", exact: true }).click();
 		const search = page.getByRole("searchbox", {
-			name: "Search tracker items",
+			name: "Search tasks",
 		});
 		await search.waitFor();
-		assert.equal(
-			await fontSize(search),
-			"16px",
-			"Tracker search text on touch",
-		);
+		assert.equal(await fontSize(search), "16px", "List search text on touch");
 		assert.equal(
 			(await shape(search)).height,
 			44,
-			"Tracker search height on touch",
+			"List search height on touch",
 		);
 
-		await gotoBoard();
+		await page.getByRole("tab", { name: "Board", exact: true }).click();
 		const panel = await openCardPanel(LABELED_TITLE);
 		assert.equal(
 			await fontSize(

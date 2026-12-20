@@ -52,12 +52,14 @@ async function pickWorkspace() {
  * Client-side navigation: no page load, so no extra session checks. The pushed
  * state has no router idx, which only matters if a route ever uses useBlocker.
  */
-async function navigate(path) {
+async function navigate(path, expectedPath = path) {
 	await page.evaluate((to) => {
 		history.pushState({}, "", to);
 		dispatchEvent(new PopStateEvent("popstate"));
 	}, path);
-	await page.waitForURL((url) => `${url.pathname}${url.search}` === path);
+	await page.waitForURL(
+		(url) => `${url.pathname}${url.search}` === expectedPath,
+	);
 }
 
 /** Waits until the element is fully inside the viewport (1px tolerance). */
@@ -237,24 +239,30 @@ test("at 900px the compact rail keeps the Kanban/Agent control usable", async ()
 	}
 });
 
-test("at 320×350 the Tracker Group by list, row properties and their pickers stay on screen", async () => {
+test("at 320×350 List grouping, row properties and their pickers stay on screen", async () => {
 	await page.setViewportSize({ width: 320, height: 350 });
 	try {
-		await navigate("/tracker");
-		await page.getByLabel("Search tracker items").fill(CARD_TITLE);
+		await navigate("/tracker", "/board");
+		await page
+			.getByRole("searchbox", { name: "Search tasks", exact: true })
+			.fill(CARD_TITLE);
 		await page.getByTestId(`tracker-row-${cardKey}`).waitFor();
 
-		await page.getByRole("button", { name: /^Group by:/ }).click();
-		const search = page.getByRole("combobox", { name: "Group by…" });
-		await search.waitFor();
-		await expectInViewport(
-			search.locator("xpath=ancestor::div[contains(@class,'absolute')][1]"),
-			"Group by list",
+		const group = page.getByRole("combobox", { name: "Group by" });
+		await expectInViewport(group, "Group by");
+		await group.focus();
+		await group.press("End");
+		await page.waitForFunction(
+			() =>
+				document.querySelector('select[aria-label="Group by"]')?.value ===
+				"priority",
 		);
-		await page.keyboard.press("Escape");
-		await search.waitFor({ state: "detached" });
-
-		await page.getByTestId(`row-more-${cardKey}`).focus();
+		await page
+			.getByRole("button", {
+				name: `More properties for ${cardKey}`,
+				exact: true,
+			})
+			.focus();
 		await page.keyboard.press("Enter");
 		const panel = page.getByRole("dialog", {
 			name: `More properties for ${cardKey}`,
@@ -305,6 +313,7 @@ test("at 320×350 the Tracker Group by list, row properties and their pickers st
 		);
 		await page.keyboard.press("Escape");
 		await panel.waitFor({ state: "detached" });
+		await page.getByRole("tab", { name: "Board", exact: true }).click();
 	} finally {
 		await page.setViewportSize({ width: 1280, height: 800 });
 	}
