@@ -23,6 +23,7 @@
 | C1 | Unified source, exact rows, and workspace isolation | AC1 | AC3 | DONE | 27ec8472 |
 | C2 | Search and grouping | AC2 | — | DONE | d25bad8c |
 | C3 | Detail and load states | AC3 | — | DONE | 849c00ca |
+| C4 | Preserve existing List column moves | — | — | DONE | 98099330 |
 
 ## Log
 
@@ -50,3 +51,12 @@
   - Run focused tests, make check and make typecheck.
 
 - C3 DONE 849c00ca. `make test-focused WORKSPACE=client FILE=src/features/board/UnifiedBoardList.test.tsx` → `Tests  2 passed (2)`; `make test-focused WORKSPACE=client FILE=src/features/board/BoardPageSurface.filters.test.tsx` → `Tests  12 passed (12)`. `make check` → `Feature module check passed.` `make typecheck` exited 0.
+
+- Full gate on a160786a found seven BoardPage failures. Opened C4 hardening; AC wording unchanged. C4 approved with no critical findings.
+  - Retain the existing move and queue assertions in BoardPage tests and add stable subscriptions, router context, and authoritative unified fixtures.
+  - Extract the existing column picker and reuse it for unified Board rows backed by a live Board card. Delegate moves to the existing drag-interactions hook.
+  - Overlay only physical column metadata of accepted Board rows for optimistic grouping. Refresh unified items after a settled Board refresh tick.
+  - Verify focused Board and List suites, make check, make typecheck and the full gate.
+  - The unified row layout currently omits legacy collapse, inline assignee and due date, and completed-row styling.
+
+- C4 DONE 98099330. Focused BoardPage: `Tests  21 passed (21)`, view mode: `Tests  4 passed (4)`, UnifiedBoardList: `Tests  3 passed (3)`, BoardPageSurface filters: `Tests  12 passed (12)`, drag: `Tests  5 passed (5)`, ListView and CardEditingPresence: `Tests  10 passed (10)` each. `make check` and `make typecheck` exited 0.
