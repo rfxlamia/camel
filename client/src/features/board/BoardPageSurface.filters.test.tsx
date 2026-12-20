@@ -249,6 +249,37 @@ describe("BoardPageSurface filters", () => {
 		expect(screen.getAllByText("Nothing here yet.")).toHaveLength(2);
 	});
 
+	it("offers filters for List in a workspace with zero Board columns", async () => {
+		workspace.viewMode = "list";
+		await renderBoard([]);
+		expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
+	});
+
+	it("hides Board filters when columns fail outside List", async () => {
+		workspace.loadError = true;
+		try {
+			await renderBoard();
+			expect(screen.queryByRole("button", { name: "Filters" })).toBeNull();
+		} finally {
+			workspace.loadError = false;
+		}
+	});
+
+	it("lets users clear a List filter after Board columns fail", async () => {
+		workspace.viewMode = "list";
+		const { rerender } = await renderBoard();
+		chooseLabel("Docs");
+		expect(screen.getByText("No cards match these filters.")).toBeTruthy();
+		workspace.loadError = true;
+		try {
+			rerender(view());
+			fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+			expect(screen.getByText("Write docs")).toBeTruthy();
+		} finally {
+			workspace.loadError = false;
+		}
+	});
+
 	it("renders unified items even when Board columns fail", async () => {
 		workspace.viewMode = "list";
 		workspace.loadError = true;

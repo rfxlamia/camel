@@ -90,6 +90,8 @@ export function BoardPageSurface({
 		[columns, cardFilter],
 	);
 	const hasColumns = !loadError && Boolean(columns?.length);
+	const showFilters =
+		hasColumns || (boardViewMode === "list" && activeWorkspaceId !== null);
 	const hasBoardColumns = boardViewMode === "board" && hasColumns;
 	const showToast = useShowToast();
 	const navigate = useNavigate();
@@ -154,7 +156,7 @@ export function BoardPageSurface({
 								: undefined
 						}
 						filters={
-							hasColumns && (
+							showFilters && (
 								<BoardFilterControls
 									filters={filters}
 									onChange={setFilters}
@@ -164,7 +166,7 @@ export function BoardPageSurface({
 						}
 					/>
 				)}
-				{hasColumns && (
+				{showFilters && (
 					<BoardActiveFilters
 						filters={filters}
 						onChange={setFilters}
