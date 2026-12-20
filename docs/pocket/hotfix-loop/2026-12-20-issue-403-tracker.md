@@ -34,6 +34,12 @@
 
 ## Reviews and evidence
 
+### H12 — PR #428 CI and base update
+
+Merged main at e1948246 and retained the verification notes from both sides. Plan approved: update only the retired Board dialog checks, keep Tracker checks until retirement and wait for exact focus targets after React effects.
+
+Red CI jobs 156230616385 and 156230687696: obsolete Column dialog timeout and premature focus comparisons. Green: 32 focused tests, Node 22 full client 2947 passed, make check and make typecheck passed. Isolated npm run test:e2e passed 42 plus 1 serial, one empty notification fixture skip. Independent flakes under parallel load passed on replay and are tracked in #437 and #438.
+
 ### H11 — deterministic project and phase removal tests
 
 AC5 verification at a4b72fd7: independent audit PASS. Fresh UTC DB integration run with no test cache: 110 files passed, 759 tests passed and 1 skipped. make test-gate exited 0 with 1902 server and 2944 client tests passed.
