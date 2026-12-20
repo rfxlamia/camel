@@ -292,7 +292,7 @@ export async function createTrackerItemHandler(req: Request, res: Response) {
 		.json(
 			legacyTrackerItemResponse(
 				result.item,
-				Boolean(req.canonicalWorkItemsRoute),
+				Boolean(req.canonicalWorkItemsRoute && !req.legacyTrackerPath),
 			),
 		);
 }
