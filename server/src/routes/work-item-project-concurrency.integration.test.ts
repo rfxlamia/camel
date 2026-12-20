@@ -119,7 +119,12 @@ async function cleanupAll(): Promise<void> {
 }
 
 type BoardFixtures = { columnId: number; projectId: number; phaseId: number };
-type TrackerFixtures = { statusId: number; projectId: number; phaseId: number };
+type TrackerFixtures = {
+	columnId: number;
+	statusId: number;
+	projectId: number;
+	phaseId: number;
+};
 
 async function setupBoardWorkspace(): Promise<BoardFixtures> {
 	await cleanupWorkspace(BOARD_WORKSPACE_ID);
@@ -165,8 +170,12 @@ async function setupTrackerWorkspace(): Promise<TrackerFixtures> {
 		"INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, 'owner')",
 		[TRACKER_WORKSPACE_ID, mockCurrentUser.id],
 	);
+	const columnId = await idFor(
+		"INSERT INTO columns (workspace_id,title,position,status_role) VALUES ($1,'Backlog',1024,'backlog') RETURNING id",
+		[TRACKER_WORKSPACE_ID],
+	);
 	const statusId = await idFor(
-		"INSERT INTO tracker_vocabularies (workspace_id, kind, name, position, colour) VALUES ($1, 'status', 'Backlog', 1, 'blue') RETURNING id",
+		"INSERT INTO tracker_vocabularies (workspace_id, kind, name, position, colour, slot) VALUES ($1, 'status', 'Backlog', 1, 'blue','backlog') RETURNING id",
 		[TRACKER_WORKSPACE_ID],
 	);
 	const projectId = await idFor(
@@ -177,7 +186,7 @@ async function setupTrackerWorkspace(): Promise<TrackerFixtures> {
 		"INSERT INTO tracker_phases (project_id, name, position) VALUES ($1, 'Build', 1024) RETURNING id",
 		[projectId],
 	);
-	return { statusId, projectId, phaseId };
+	return { columnId, statusId, projectId, phaseId };
 }
 
 // Project/phase removal events carry a NULL card_id, so only card-bound events
@@ -189,23 +198,6 @@ async function assertNoBoardArtifacts(workspaceId: number): Promise<void> {
 	expect(
 		await query(
 			"SELECT id FROM card_events WHERE workspace_id = $1 AND card_id IS NOT NULL",
-			[workspaceId],
-		),
-	).toHaveLength(0);
-}
-
-async function assertNoTrackerItemArtifacts(
-	workspaceId: number,
-): Promise<void> {
-	expect(
-		await query(
-			"SELECT id FROM cards WHERE workspace_id = $1 AND column_id IS NULL",
-			[workspaceId],
-		),
-	).toHaveLength(0);
-	expect(
-		await query(
-			"SELECT ce.id FROM card_events AS ce JOIN cards AS c ON c.id = ce.card_id WHERE c.workspace_id = $1 AND c.column_id IS NULL",
 			[workspaceId],
 		),
 	).toHaveLength(0);
@@ -236,29 +228,6 @@ async function assertCompleteBoardOutcome(workspaceId: number): Promise<void> {
 	}
 }
 
-async function assertCompleteTrackerOutcome(
-	workspaceId: number,
-): Promise<void> {
-	const items = await query<{ id: number; project_id: number | null }>(
-		"SELECT id, project_id FROM cards WHERE workspace_id = $1 AND column_id IS NULL",
-		[workspaceId],
-	);
-	expect(items).toHaveLength(1);
-	const item = items[0]!;
-	const events = await query<{ event_type: string }>(
-		"SELECT event_type FROM card_events WHERE card_id = $1 ORDER BY id",
-		[item.id],
-	);
-	expect(events.map((e) => e.event_type)).toEqual(["tracker_item_created"]);
-	if (item.project_id != null) {
-		const project = await query(
-			"SELECT id FROM tracker_projects WHERE id = $1 AND deleted_at IS NULL",
-			[item.project_id],
-		);
-		expect(project).toHaveLength(1);
-	}
-}
-
 async function waitForPeerWaitingOnWorkspaceLock(
 	holderPid: number,
 	timeoutMs = 5000,
@@ -270,7 +239,7 @@ async function waitForPeerWaitingOnWorkspaceLock(
        FROM pg_stat_activity AS a
        JOIN pg_locks AS l ON l.pid = a.pid AND NOT l.granted
        WHERE a.datname = current_database()
-         AND a.pid <> $1
+         AND $1 = ANY(pg_blocking_pids(a.pid))
          AND a.wait_event_type = 'Lock'`,
 			[holderPid],
 		);
@@ -351,7 +320,10 @@ integration("project removal concurrency", () => {
 		}
 	}, 30000);
 
-	it("serializes Tracker create against project removal", async () => {
+	it.each([
+		"create",
+		"remove",
+	] as const)("serializes work item creation against project removal (%s first)", async (first) => {
 		const tracker = await setupTrackerWorkspace();
 		const holder = await holdWorkspaceRow(TRACKER_WORKSPACE_ID);
 		const removeProject = request(app).delete(
@@ -365,29 +337,58 @@ integration("project removal concurrency", () => {
 				projectId: tracker.projectId,
 				phaseId: tracker.phaseId,
 			});
-		void removeProject.then(() => {});
-		void createItem.then(() => {});
+		const [leading, trailing] =
+			first === "create"
+				? [createItem, removeProject]
+				: [removeProject, createItem];
+		const firstResult = leading.then((response) => response);
+		let secondResult: typeof firstResult;
 		try {
 			await waitForPeerWaitingOnWorkspaceLock(holder.pid);
+			secondResult = trailing.then((response) => response);
 			await holder.client.query("COMMIT");
+		} catch (error) {
+			await holder.client.query("ROLLBACK");
+			throw error;
 		} finally {
 			holder.client.release();
 		}
-
-		const [removeResponse, createResponse] = await Promise.all([
-			removeProject,
-			createItem,
-		]);
+		const [createResponse, removeResponse] = await Promise.all(
+			first === "create"
+				? [firstResult, secondResult]
+				: [secondResult, firstResult],
+		);
 		expect(removeResponse.status).toBe(204);
-		expect([201, 400]).toContain(createResponse.status);
-		if (createResponse.status === 400) {
+		if (first === "remove") {
+			expect(createResponse.status).toBe(400);
 			expect(
 				createResponse.body.fieldErrors?.projectId ??
 					createResponse.body.fieldErrors?.phaseId,
 			).toEqual(expect.any(String));
-			await assertNoTrackerItemArtifacts(TRACKER_WORKSPACE_ID);
-		} else {
-			await assertCompleteTrackerOutcome(TRACKER_WORKSPACE_ID);
+			await assertNoBoardArtifacts(TRACKER_WORKSPACE_ID);
+			return;
 		}
+		expect(createResponse.status).toBe(201);
+		const cards = await query(
+			"SELECT id,column_id,project_id,phase_id,version FROM cards WHERE workspace_id=$1",
+			[TRACKER_WORKSPACE_ID],
+		);
+		expect(cards).toEqual([
+			{
+				id: createResponse.body.id,
+				column_id: tracker.columnId,
+				project_id: null,
+				phase_id: null,
+				version: 2,
+			},
+		]);
+		const events = await query<{ event_type: string }>(
+			"SELECT event_type FROM card_events WHERE card_id=$1 ORDER BY id",
+			[createResponse.body.id],
+		);
+		expect(events.map((event) => event.event_type)).toEqual([
+			"create",
+			"update",
+		]);
 	}, 30000);
 });
