@@ -148,7 +148,7 @@ describe("TrackerCreateModal", () => {
 
 	it("keeps the tab trap when a chip picker is open", async () => {
 		renderModal();
-		fireEvent.click(await screen.findByRole("button", { name: "Backlog" }));
+		fireEvent.click(await screen.findByText("Priority"));
 		expect(screen.getByRole("listbox")).toBeTruthy();
 
 		const dialog = screen.getByRole("dialog");
@@ -169,21 +169,25 @@ describe("TrackerCreateModal", () => {
 		expect(document.activeElement).toBe(last);
 	});
 
-	it("defaults the status chip to Backlog", async () => {
+	it("shows automatic Backlog without status controls", () => {
 		renderModal();
+		expect(screen.getByText("Backlog")).toBeTruthy();
 		expect(
-			await screen.findByRole("button", { name: "Status: Backlog" }),
-		).toBeTruthy();
+			screen.queryByRole("button", { name: /status|backlog/i }),
+		).toBeNull();
 	});
-
-	it("picks a status from the popover and shows it on the chip", async () => {
+	it.each([
+		"No Backlog column is configured",
+		"WIP limit reached for Backlog",
+	])("keeps the draft on %s", async (message) => {
+		createWorkItem.mockRejectedValueOnce(new ApiError(message, 409));
 		renderModal();
-		fireEvent.click(await screen.findByRole("button", { name: "Backlog" }));
-		fireEvent.click(await screen.findByRole("option", { name: /In Progress/ }));
-		await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
-		expect(screen.getByRole("button", { name: "In Progress" })).toBeTruthy();
+		fireEvent.change(getTitleInput(), { target: { value: "Saved draft" } });
+		fireEvent.click(screen.getByRole("button", { name: "Create item" }));
+		expect(await screen.findByText(message)).toBeTruthy();
+		expect(getTitleInput().value).toBe("Saved draft");
+		expect(createWorkItem.mock.calls[0][1]).not.toHaveProperty("statusId");
 	});
-
 	it("keeps the popover open while toggling labels", async () => {
 		renderModal();
 		fireEvent.click(await screen.findByText("Labels"));
@@ -203,7 +207,6 @@ describe("TrackerCreateModal", () => {
 		await waitFor(() => expect(createWorkItem).toHaveBeenCalled());
 		expect(createWorkItem).toHaveBeenCalledWith(7, {
 			title: "Fix login redirect",
-			statusId: 1,
 			priorityId: 10,
 		});
 		await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -229,7 +232,6 @@ describe("TrackerCreateModal", () => {
 		await waitFor(() => expect(createWorkItem).toHaveBeenCalledTimes(2));
 		expect(createWorkItem).toHaveBeenLastCalledWith(7, {
 			title: "Third item",
-			statusId: 1,
 			priorityId: null,
 		});
 	});
@@ -302,7 +304,7 @@ describe("TrackerCreateModal", () => {
 
 	it("closes the picker on a backdrop press before closing the modal", async () => {
 		const { onClose } = renderModal();
-		fireEvent.click(await screen.findByRole("button", { name: "Backlog" }));
+		fireEvent.click(await screen.findByText("Priority"));
 		const backdrop = screen.getByTestId("tracker-create-backdrop");
 		fireEvent.mouseDown(backdrop);
 		fireEvent.click(backdrop);
@@ -315,8 +317,8 @@ describe("TrackerCreateModal", () => {
 
 	it("closes the picker on Escape before closing the modal", async () => {
 		const { onClose } = renderModal();
-		fireEvent.click(await screen.findByRole("button", { name: "Backlog" }));
-		const search = screen.getByRole("combobox", { name: "Change status…" });
+		fireEvent.click(await screen.findByText("Priority"));
+		const search = screen.getByRole("combobox", { name: "Set priority to…" });
 		fireEvent.keyDown(search, { key: "Escape" });
 		expect(screen.queryByRole("listbox")).toBeNull();
 		expect(onClose).not.toHaveBeenCalled();
@@ -340,7 +342,6 @@ describe("TrackerCreateModal project assignment", () => {
 		await waitFor(() =>
 			expect(createWorkItem).toHaveBeenCalledWith(7, {
 				title: "Ship the release",
-				statusId: 1,
 				priorityId: null,
 				projectId: 1,
 				phaseId: 9,
@@ -414,7 +415,7 @@ describe("TrackerCreateModal project assignment", () => {
 	it("hides project pickers when the workspace has no projects", async () => {
 		listTrackerProjects.mockResolvedValueOnce([]);
 		renderModal();
-		await screen.findByRole("button", { name: "Backlog" });
+		await screen.findByText("Priority");
 		expect(screen.queryByText("Project")).toBeNull();
 		expect(screen.queryByText("Phase")).toBeNull();
 	});
@@ -490,7 +491,7 @@ describe("TrackerCreateModal tag integration", () => {
 				onCreated={vi.fn()}
 			/>,
 		);
-		await screen.findByRole("button", { name: "Backlog" });
+		await screen.findByText("Priority");
 		const title = getTitleInput();
 		fireEvent.change(title, { target: { value: "Stale lock task" } });
 		fireEvent.click(screen.getByRole("button", { name: "Create item" }));
@@ -512,9 +513,6 @@ describe("TrackerCreateModal tag integration", () => {
 		fireEvent.change(screen.getByLabelText("Description"), {
 			target: { value: "Draft body" },
 		});
-
-		fireEvent.click(await screen.findByRole("button", { name: "Backlog" }));
-		fireEvent.click(await screen.findByRole("option", { name: /In Progress/ }));
 
 		fireEvent.click(await screen.findByText("Project"));
 		fireEvent.click(await screen.findByRole("option", { name: /Web/ }));
@@ -545,7 +543,7 @@ describe("TrackerCreateModal tag integration", () => {
 		expect(
 			(screen.getByLabelText("Description") as HTMLTextAreaElement).value,
 		).toBe("");
-		expect(screen.getByRole("button", { name: "In Progress" })).toBeTruthy();
+		expect(screen.getByText("Backlog")).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Web" })).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Build" })).toBeTruthy();
 		expect(screen.queryByText("High")).toBeNull();
@@ -563,8 +561,6 @@ describe("TrackerCreateModal tag integration", () => {
 			target: { value: "Details" },
 		});
 
-		fireEvent.click(await screen.findByRole("button", { name: "Backlog" }));
-		fireEvent.click(await screen.findByRole("option", { name: /In Progress/ }));
 		fireEvent.click(await screen.findByText("Priority"));
 		fireEvent.click(await screen.findByRole("option", { name: /High/ }));
 		fireEvent.click(await screen.findByText("Assignee"));
@@ -591,7 +587,6 @@ describe("TrackerCreateModal tag integration", () => {
 		expect(createWorkItem).toHaveBeenCalledWith(7, {
 			title: "Full payload",
 			description: "Details",
-			statusId: 3,
 			priorityId: 10,
 			assigneeIds: [5],
 			labelIds: [20],
@@ -704,7 +699,6 @@ describe("TrackerCreateModal tag integration", () => {
 		await waitFor(() => expect(onClose).toHaveBeenCalled());
 		expect(createWorkItem).toHaveBeenLastCalledWith(7, {
 			title: "Retry payload",
-			statusId: 1,
 			priorityId: 10,
 		});
 		expect(onClose).toHaveBeenCalled();
@@ -731,7 +725,7 @@ describe("TrackerCreateModal locked project assignment", () => {
 
 	it("hides project and phase pickers when defaultProjectId is set", async () => {
 		renderLockedModal();
-		await screen.findByRole("button", { name: "Backlog" });
+		await screen.findByText("Priority");
 		expect(screen.queryByText("Project")).toBeNull();
 		expect(screen.queryByText("Phase")).toBeNull();
 	});
@@ -745,7 +739,6 @@ describe("TrackerCreateModal locked project assignment", () => {
 		await waitFor(() =>
 			expect(createWorkItem).toHaveBeenCalledWith(7, {
 				title: "In-phase task",
-				statusId: 1,
 				priorityId: null,
 				projectId: 1,
 				phaseId: 9,
@@ -762,7 +755,6 @@ describe("TrackerCreateModal locked project assignment", () => {
 		await waitFor(() =>
 			expect(createWorkItem).toHaveBeenCalledWith(7, {
 				title: "No-phase task",
-				statusId: 1,
 				priorityId: null,
 				projectId: 1,
 			}),
@@ -790,7 +782,6 @@ describe("TrackerCreateModal locked project assignment", () => {
 		await waitFor(() => expect(createWorkItem).toHaveBeenCalledTimes(2));
 		expect(createWorkItem).toHaveBeenLastCalledWith(7, {
 			title: "Second",
-			statusId: 1,
 			priorityId: null,
 			projectId: 1,
 			phaseId: 9,

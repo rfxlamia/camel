@@ -19,18 +19,14 @@ import {
 	selectTaskMetadataPayload,
 	taskMetadataReducer,
 } from "../../shared/taskMetadataDraft";
-import { sortStatusesByPosition } from "../../shared/trackerUtils";
+
 import type {
 	TrackerProject,
 	TrackerVocabulary,
 	WorkspaceMember,
 } from "../../types";
 import type { TrackerCreatePickerName } from "./TrackerCreateMetadataFields";
-import {
-	isValidLockContext,
-	resolveInitialStatusId,
-	toMetadataProjects,
-} from "./trackerCreateLock";
+import { isValidLockContext, toMetadataProjects } from "./trackerCreateLock";
 
 export interface TrackerCreateModalProps {
 	workspaceId: number;
@@ -52,7 +48,6 @@ export function useTrackerCreateModal({
 	onCreated,
 	statuses,
 	priorities,
-	defaultStatusId,
 	defaultProjectId,
 	defaultPhaseId,
 }: TrackerCreateModalProps) {
@@ -72,10 +67,6 @@ export function useTrackerCreateModal({
 	const [titleValid, setTitleValid] = useState(false);
 	const titleEditorRef = useRef<TaskTitleEditorHandle>(null);
 
-	const orderedStatuses = useMemo(
-		() => sortStatusesByPosition(statuses),
-		[statuses],
-	);
 	const metadataProjects = useMemo(
 		() => toMetadataProjects(projects),
 		[projects],
@@ -98,7 +89,6 @@ export function useTrackerCreateModal({
 		undefined,
 		() =>
 			createInitialTaskMetadataDraft({
-				statusId: resolveInitialStatusId(statuses, defaultStatusId),
 				projectId: defaultProjectId ?? null,
 				phaseId: defaultPhaseId !== undefined ? defaultPhaseId : null,
 			}),
@@ -131,21 +121,12 @@ export function useTrackerCreateModal({
 		};
 	}, [labels, members, priorities, projects, statuses]);
 	const commandFields = useMemo(
-		() => getTrackerTaskFieldDefinitions(catalogs, lockContext),
+		() =>
+			getTrackerTaskFieldDefinitions(catalogs, lockContext).filter(
+				(f) => f.id !== "statusId",
+			),
 		[catalogs, lockContext],
 	);
-
-	useEffect(() => {
-		if (metadataDraft.statusId !== null || orderedStatuses.length === 0) return;
-		const backlog = orderedStatuses.find(
-			(s) => s.name.toLowerCase() === "backlog",
-		);
-		dispatchMetadata({
-			type: "setField",
-			field: "statusId",
-			value: (backlog ?? orderedStatuses[0]).id,
-		});
-	}, [metadataDraft.statusId, orderedStatuses]);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -196,7 +177,7 @@ export function useTrackerCreateModal({
 	const resetDraft = () => {
 		dispatchMetadata({
 			type: "reset",
-			preserve: ["statusId", "projectId", "phaseId"],
+			preserve: ["projectId", "phaseId"],
 		});
 		setDescription("");
 		setFieldErrors({});
@@ -227,7 +208,9 @@ export function useTrackerCreateModal({
 			if (createMore) resetDraft();
 			else onClose();
 		} catch (err) {
-			if (err instanceof ApiError && err.status === 400) {
+			if (err instanceof ApiError && err.status === 409) {
+				setError(err.message);
+			} else if (err instanceof ApiError && err.status === 400) {
 				setError(err.message);
 				if (err.fieldErrors) {
 					setFieldErrors(err.fieldErrors);
@@ -250,7 +233,6 @@ export function useTrackerCreateModal({
 
 	return {
 		onClose,
-		statuses,
 		priorities,
 		description,
 		setDescription,

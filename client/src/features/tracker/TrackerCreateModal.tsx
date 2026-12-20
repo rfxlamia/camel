@@ -19,7 +19,6 @@ function getDialogFocusableElements(panel: HTMLElement): HTMLElement[] {
 export default function TrackerCreateModal(props: TrackerCreateModalProps) {
 	const {
 		onClose,
-		statuses,
 		priorities,
 		description,
 		setDescription,
@@ -104,7 +103,7 @@ export default function TrackerCreateModal(props: TrackerCreateModalProps) {
 					<div className="flex min-w-0 items-center gap-2">
 						<span className="inline-flex items-center gap-1.5 rounded-md bg-neutral-100 px-2 py-1 font-medium text-neutral-700 text-xs">
 							<ListTodo size={13} aria-hidden />
-							Tracker
+							Backlog
 						</span>
 						<span className="text-neutral-400" aria-hidden>
 							›
@@ -179,7 +178,7 @@ export default function TrackerCreateModal(props: TrackerCreateModalProps) {
 							dispatch={dispatchMetadata}
 							openPicker={openPicker}
 							onOpenPickerChange={setOpenPicker}
-							statuses={statuses}
+							statuses={[]}
 							priorities={priorities}
 							labels={labels}
 							members={members}
