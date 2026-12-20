@@ -41,7 +41,12 @@ vi.mock("../../auth.js", async (importOriginal) => {
 	};
 });
 
+import { allocateWorkItemKey } from "../../core/allocate-work-item-key.js";
+import { POSITION_GAP } from "../../core/position.js";
+import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
+import { addCardAssignee } from "../../lib/card-assignees.js";
+import { recordActivity } from "../../lib/helpers.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
 
@@ -110,6 +115,58 @@ async function setupFixtures() {
 	}
 }
 
+async function seedLegacyTask(
+	title: string,
+	tags?: { label: number; user: number },
+) {
+	return db.transaction().execute(async (trx) => {
+		const { keyNumber } = await allocateWorkItemKey(trx, {
+			workspaceId: WORKSPACE_ID,
+		});
+		const status = await trx
+			.selectFrom("tracker_vocabularies")
+			.select("id")
+			.where("workspace_id", "=", WORKSPACE_ID)
+			.where("kind", "=", "status")
+			.where("slot", "=", "backlog")
+			.executeTakeFirstOrThrow();
+		const { id } = await trx
+			.insertInto("cards")
+			.values({
+				workspace_id: WORKSPACE_ID,
+				title,
+				column_id: null,
+				key_number: keyNumber,
+				status_id: status.id,
+				position: 0,
+				plan_position: keyNumber * POSITION_GAP,
+				updated_at: new Date(),
+			})
+			.returning("id")
+			.executeTakeFirstOrThrow();
+		if (tags) {
+			await trx
+				.insertInto("card_labels")
+				.values({ card_id: id, vocabulary_id: tags.label })
+				.execute();
+			await addCardAssignee(trx, id, tags.user);
+		}
+		await recordActivity(
+			trx,
+			{
+				...mockCurrentUser,
+				email: null,
+				emailVerified: true,
+				needsUsername: false,
+			},
+			WORKSPACE_ID,
+			"tracker_item_created",
+			{ cardId: id, payload: { title, key: `CA-${keyNumber}` } },
+		);
+		return id;
+	});
+}
+
 async function cardRows() {
 	const { rows } = await pool.query(
 		"SELECT * FROM cards WHERE workspace_id = $1 ORDER BY id",
@@ -146,7 +203,7 @@ afterAll(async () => {
 describe.skipIf(!process.env.RUN_INTEGRATION)(
 	"tracker writes on the merged table",
 	() => {
-		it("creates and updates an item as a column-less cards row", async () => {
+		it("creates through both item endpoints", async () => {
 			const first = await request(app)
 				.post(`${BASE}/tracker/items`)
 				.send({ title: "First" });
@@ -168,7 +225,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				expect(row.updated_at).not.toBeNull();
 			}
 			expect(await eventTypes(first.body.id)).toEqual(["tracker_item_created"]);
-
+		});
+		it("edits a legacy columnless row and rejects stale versions", async () => {
+			const id = await seedLegacyTask("First");
 			const patched = await request(app)
 				.patch(`${BASE}/tracker/items/CA-1`)
 				.send({ title: "First v2", version: 1 });
@@ -180,7 +239,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				version: 2,
 				column_id: null,
 			});
-			expect(await eventTypes(first.body.id)).toEqual([
+			expect(await eventTypes(id)).toEqual([
 				"tracker_item_created",
 				"tracker_item_updated",
 			]);
@@ -194,18 +253,14 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				title: "First v2",
 				version: 2,
 			});
-			expect(await eventTypes(first.body.id)).toHaveLength(2);
+			expect(await eventTypes(id)).toHaveLength(2);
 		});
 
 		describe("soft-delete and reorder", () => {
 			async function createThree() {
 				const ids: number[] = [];
 				for (const title of ["A", "B", "C"]) {
-					const res = await request(app)
-						.post(`${BASE}/tracker/items`)
-						.send({ title });
-					expect(res.status).toBe(201);
-					ids.push(res.body.id);
+					ids.push(await seedLegacyTask(title));
 				}
 				return ids;
 			}
@@ -309,12 +364,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			}
 
 			it("follows the tracker status rules and never assigns a column", async () => {
-				const created = await request(app)
-					.post(`${BASE}/tracker/items`)
-					.send({ title: "Status item" });
-				expect(created.body.status.name).toBe("Backlog");
-				const id = created.body.id;
-
+				const id = await seedLegacyTask("Status item");
 				const started = await request(app)
 					.patch(`${BASE}/tracker/items/CA-1`)
 					.send({ statusId: await statusId("In Progress"), version: 1 });
@@ -360,7 +410,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			});
 
 			it("returns 409 on a stale version and 400 on an unknown status", async () => {
-				await request(app).post(`${BASE}/tracker/items`).send({ title: "S" });
+				await seedLegacyTask("S");
 				const stale = await request(app)
 					.patch(`${BASE}/tracker/items/CA-1`)
 					.send({ statusId: await statusId("Done"), version: 7 });
@@ -416,7 +466,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				);
 			});
 
-			it("adds then removes labels and assignees on card_labels / card_assignees", async () => {
+			it("creates with labels and assignees", async () => {
 				const bug = await labelId("Bug");
 				const created = await request(app)
 					.post(`${BASE}/tracker/items`)
@@ -431,7 +481,13 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					labels: [bug],
 					assignees: [ASSIGNEE_ID],
 				});
-
+			});
+			it("edits labels and assignees on a legacy task", async () => {
+				const bug = await labelId("Bug");
+				const id = await seedLegacyTask("Tagged", {
+					label: bug,
+					user: ASSIGNEE_ID,
+				});
 				const feature = await labelId("Feature");
 				const swapped = await request(app)
 					.patch(`${BASE}/tracker/items/CA-1`)
@@ -469,9 +525,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 		describe("promotion through PATCH", () => {
 			it("rejects column_id with 400 {error, fieldErrors} and leaves the row unchanged", async () => {
-				await request(app)
-					.post(`${BASE}/tracker/items`)
-					.send({ title: "Fixed" });
+				await seedLegacyTask("Fixed");
 				const { rows: cols } = await pool.query(
 					"SELECT id FROM columns ORDER BY id LIMIT 1",
 				);
