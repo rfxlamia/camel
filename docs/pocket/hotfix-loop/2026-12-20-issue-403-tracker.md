@@ -436,3 +436,10 @@ Round 1 APPROVED. Wait for the destination URL and reset the Board mode after Li
 
 H6 addendum: Board New task no longer opens a Column dialog. Verify the inline Task title, focus, Backlog notice and absence of Column in every theme. Round 1 REVISE: Escape only closes editor layers. Round 2 APPROVED: use Cancel and wait for Task title to detach.
 H6 implemented @ be76db1b. TrackerIndexRedirect 4 passed, make check passed. Browser verification follows.
+
+### H7 plan — keyboard access at 320×350
+
+Red isolated npm run test:e2e: 40 passed. Group by top 367 before focus, WebKit binary missing. From Search tasks press Tab, check focus and bounds, press End for priority and keep the properties and Labels checks. Run workspace-a11y then full E2E with WebKit, focused redirect tests, make check and full gate.
+
+Round 1 APPROVED. Check keyboard focus and position before End.
+H7 implemented @ 1b47c4b4. Native End did not select Priority on macOS. Keyboard typeahead pri passed, including Tab focus, bounds, picker and Escape checks. workspace-a11y 6 passed, one notification fixture skip. TrackerIndexRedirect 4 passed. make check passed.
