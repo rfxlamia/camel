@@ -25,9 +25,9 @@
 | C1 | Original mobile parity | — | — | SPLIT (superseded by A1) | — |
 | C1a | Shared destination | — | AC5 | DONE | 2342e03f |
 | C1b | Board API | — | AC5 | DONE | 0ec04fbf |
-| C1c | Work item and Tracker APIs | — | AC5 | IN_PROGRESS | — |
+| C1c | Work item and Tracker APIs | — | AC5 | SPLIT | — |
 | C1d | GitHub issues | — | AC5 | TODO | — |
-| C1e | Board, List and Project forms | — | AC3, AC5 | TODO | — |
+| C1e | Board, List and Project forms | — | AC3, AC5 | SPLIT | — |
 | C1f | My Work and mobile parity | AC3, AC5 | — | TODO | — |
 | C2 | Index and compatibility | AC1, AC2 | AC4 | TODO | — |
 | C3 | Menu retirement | AC4 | — | TODO | — |
@@ -149,3 +149,20 @@ Verification @ 0ec04fbf, make test-focused WORKSPACE=server FILE=src/modules/boa
     Feature module check passed.
     > @camel/server@0.1.0 typecheck
     > @camel/client@0.1.0 typecheck
+
+### Scope review after C1b
+
+Paused before C1c implementation. The original eight-chunk estimate grouped independent changes. Ten hotfix-sized slices are now identified. C1a and C1b are committed. The remaining slices are:
+
+| Chunk | Verification | Advances | Completes |
+|---|---|---|---|
+| C1c1 | Legacy columnless fixtures retain reorder, delete, edit and old-key coverage without using the changed create endpoints | AC1, AC5 | — |
+| C1c2 | Both work-item POST routes create Board rows with Backlog identity, Board position, plan position, metadata, activity and live events | AC5 | — |
+| C1d | GitHub opening or recovering an unlinked issue uses Backlog only and logs missing/full skips | AC5 | — |
+| C1e1 | Board toolbar and inline add use automatic Backlog and show destination errors | AC3, AC5 | — |
+| C1e2 | Shared List and Project form omits the status picker and retains project and phase | AC3, AC5 | — |
+| C1f | My Work removes remembered Tracker fallback and destination selectors. Repeat mobile parity | — | AC3, AC5 |
+| C2 | Index and compatibility, including pre-upgrade Focus | AC4 | AC1, AC2 |
+| C3 | Menu retirement | — | AC4 |
+
+Evidence: tracker-writes.merged.integration.test.ts:151–249 relies on POST producing columnless rows for unrelated legacy operations. tracker-item-create-queries.ts filters plan positions to null columns. BoardToolbar and BoardPageSurface manage column selection separately from TrackerCreateModal and My Work. The branch already changes ten files including this ledger. Separate PRs are needed to keep each at or below twenty files. No PR or push yet. Baseline full suite predates the code changes. Integration tests have not run against the shared database.
