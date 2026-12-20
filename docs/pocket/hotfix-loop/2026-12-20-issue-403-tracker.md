@@ -166,3 +166,8 @@ Paused before C1c implementation. The original eight-chunk estimate grouped inde
 | C3 | Menu retirement | — | AC4 |
 
 Evidence: tracker-writes.merged.integration.test.ts:151–249 relies on POST producing columnless rows for unrelated legacy operations. tracker-item-create-queries.ts filters plan positions to null columns. BoardToolbar and BoardPageSurface manage column selection separately from TrackerCreateModal and My Work. The branch already changes ten files including this ledger. Separate PRs are needed to keep each at or below twenty files. No PR or push yet. Baseline full suite predates the code changes. Integration tests have not run against the shared database.
+
+## Stacked delivery
+
+User override: “lanjut hotfix-in-loop saja. pecah jadi beberapa PR stacked”
+Batch resumed beyond eight chunks. Each intermediate PR references #403, retains the remaining AC list and targets its predecessor. Only the final PR may claim completion. First layer: C1a and C1b, Board creation only.
