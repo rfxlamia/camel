@@ -67,3 +67,11 @@
 - Proactive hunt notes: connection and Board refresh each trigger a snapshot reload by design; latest-request wins. Tracker rows without a dueDate do not match the existing due-date filter. The old ListView remains for legacy test coverage. No evidence was found for toast spam in the exercised flows.
 
 - C5 DONE 9f96e62e. `make test-focused WORKSPACE=client FILE=src/features/board/BoardPageSurface.filters.test.tsx` → `Tests  15 passed (15)`. `make check` → `Feature module check passed.` `make typecheck` exited 0.
+
+## Final verification
+
+- Code HEAD: 9f96e62e. Verified on f086988d.
+- `make test-gate` retry exited 0: 163 guard tests, 1894 server tests passed (91 skipped), and 2933 client tests passed.
+- The first run hit an intermittent server validation test. The isolated rerun passed all 50 cases. Tracked separately in #416.
+- `make check`, `make typecheck`, and `make build` exited 0.
+- Independent closing re-audit: AC1 MET, AC2 MET, AC3 MET. The auditor independently reran both List suites, 15/15 and 3/3, and found no closing keywords in the commit messages.
