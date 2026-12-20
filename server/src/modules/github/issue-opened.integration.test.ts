@@ -1,6 +1,6 @@
 // Requires PostgreSQL with the schema applied. Gated behind RUN_INTEGRATION=1.
 // Run: RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/github/issue-opened.integration.test.ts
-// #269: an `issues` `opened` webhook creates one card in the first open column.
+// #269: an `issues` `opened` webhook creates one card in the first Backlog column.
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import {
@@ -32,6 +32,7 @@ vi.mock("../../realtime.js", () => ({
 
 import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
+import { logger } from "../../lib/logger.js";
 import { publishEvent } from "../../realtime.js";
 import {
 	cleanupIssueFixture,
@@ -61,7 +62,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			await pool.end();
 		});
 
-		it("creates one card in the first open column with the issue link, activity and a realtime event", async () => {
+		it("creates one card in the first Backlog column with the issue link, activity and a realtime event", async () => {
 			await connectRepo(fx);
 			const res = await deliver(issueBody(fx, 7));
 
@@ -134,18 +135,42 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(publishEvent).toHaveBeenCalledTimes(1);
 		});
 
-		it("still creates cards when the open column is at its WIP limit", async () => {
+		it.each([
+			"missing",
+			"full",
+		])("acknowledges and logs a %s Backlog without fallback", async (reason) => {
 			await connectRepo(fx);
-			await deliver(issueBody(fx, 7));
-			await deliver(issueBody(fx, 8));
-
-			const rows = await cards();
-			expect(rows.map((row) => row.column_id)).toEqual([
-				fx.todoColumnId,
-				fx.todoColumnId,
-			]);
+			if (reason === "full") await deliver(issueBody(fx, 7));
+			else
+				await pool.query(
+					"UPDATE columns SET status_role='todo' WHERE workspace_id=$1",
+					[WORKSPACE_ID],
+				);
+			const before = await cards();
+			const warn = vi.spyOn(logger, "warn");
+			try {
+				vi.mocked(publishEvent).mockClear();
+				const res = await deliver(issueBody(fx, 8));
+				expect(res.status).toBe(200);
+				expect(await cards()).toEqual(before);
+				expect(publishEvent).not.toHaveBeenCalled();
+				expect(warn).toHaveBeenCalledWith(
+					expect.objectContaining({
+						workspaceId: WORKSPACE_ID,
+						issue: 8,
+						reason,
+					}),
+					expect.any(String),
+				);
+				const links = await pool.query(
+					"SELECT 1 FROM github_issue_cards i JOIN github_repo_connections c ON c.id=i.connection_id WHERE c.workspace_id=$1 AND i.issue_number=8",
+					[WORKSPACE_ID],
+				);
+				expect(links.rows).toHaveLength(0);
+			} finally {
+				warn.mockRestore();
+			}
 		});
-
 		it("does nothing for a repo that is not connected", async () => {
 			const res = await deliver(issueBody(fx, 7));
 

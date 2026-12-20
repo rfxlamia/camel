@@ -161,6 +161,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("creates the card in Done when the close arrives before its opened delivery", async () => {
+			await pool.query("UPDATE columns SET wip_limit=2 WHERE id=$1", [
+				fx.todoColumnId,
+			]);
 			const res = await deliver(issueBody(fx, 99, "closed"));
 			await openIssue(99);
 
@@ -184,6 +187,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("waits for an opened delivery still in flight before moving its card", async () => {
+			await pool.query("UPDATE columns SET wip_limit=2 WHERE id=$1", [
+				fx.todoColumnId,
+			]);
 			let entered!: () => void;
 			let release!: () => void;
 			const inside = new Promise<void>((r) => {
