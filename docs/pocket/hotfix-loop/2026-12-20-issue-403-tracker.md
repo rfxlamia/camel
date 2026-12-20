@@ -34,6 +34,8 @@
 
 ## Reviews and evidence
 
+H13 DONE at 5cf6d9e2. Independent audit PASS for AC3, AC5 and #438. make test-gate passed (1902 server, 2944 client, 163 and 192 additional checks). 46 focused tests passed. 17 files against main.
+
 ### H13 — PR #432 UI checks
 
 The failed run 156270884306 looked for the obsolete Board Column dialog. Merged main at f042c180 to take the reviewed Board test from #428 while retaining the My Work changes. All 22 screenshots were captured without warnings and the Board test passed.
