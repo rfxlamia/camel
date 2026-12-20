@@ -96,3 +96,10 @@ Independent review approved and requested production-shaped event identities and
 - `make check` and `make typecheck` passed.
 - PR demo on `7ecaab0f`: Board creation returned HTTP 201. Status edit into the full Done column returned HTTP 409 and the row stayed in To do with Backlog status. After restoring the column limit, the same edit returned HTTP 200 and moved the card to Done. Columnless status edit returned HTTP 200 and left the row under Tanpa kolom.
 - In the observing tab, each successful edit fetched only `/work-items/<key>` for the List and sidebar. Deleting both temporary tasks removed both rows, with zero work-items requests. The List reconnect regression makes one full fetch and does not resurrect deleted rows.
+
+### Final acceptance audit
+
+- `make test-gate` exited 0 on code commit `7ecaab0f`: server `1894 passed | 91 skipped`, client `2943 passed`, and the final 192 checks passed.
+- `make build` exited 0. `git diff --check origin/main...HEAD` exited 0.
+- Independent audit: **PASS**. AC1 through AC4 are MET, and all branch commits reference the issue without closing keywords.
+- Sidebar workspace-switch concern dismissed: `SidebarProjectsDisclosure` already uses `key={workspaceId}`, so its list subscription, state and timers remount on workspace changes.
