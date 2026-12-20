@@ -36,6 +36,8 @@
 
 ### H11 — deterministic project and phase removal tests
 
+AC5 verification at a4b72fd7: independent audit PASS. Fresh UTC DB integration run with no test cache: 110 files passed, 759 tests passed and 1 skipped. make test-gate exited 0 with 1902 server and 2944 client tests passed.
+
 CI run 50637001373: both work-items races sometimes returned 409 before exercising reference deletion. Plan approved: queue each operation first in turn, check pg_blocking_pids against the holder, release safely, seed Backlog with a status slot and verify the committed state.
 
 Both create-first tests failed with 409 before the fixture change. Afterward the 4 phase and 3 project tests passed. Removal first requires 400 without artifacts. Creation first requires a version 2 Backlog card with the deleted references cleared and create/update events. make check and make typecheck passed.
