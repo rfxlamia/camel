@@ -15,7 +15,7 @@
 | AC1 | Keep /tracker/:key detail and title, /tracker/p/:projectId project with view and hash, /tracker?tab=projects directory, TrackerDetailPage, LegacyProjectRedirect and tracker items API. Compare wrong-workspace behavior for all three with baseline. | MET | C2 |
 | AC2 | Start Focus on a columnless task before upgrade and return to the same key and detail afterward. Verify global search result and cold bookmark. | MET | C2 |
 | AC3 (amended A1) | At 390×844 search, create automatically in Backlog and edit after reload. Compare status, priority, phase, assignee, label, date and project. Hold retirement for other essential gaps. | MET | C1a–f |
-| AC4 | After #400–402 pass and AC3 clears, redirect only /tracker to Workspace List except tab=projects to Projects. Test against prefix redirects. Remove desktop and mobile Tracker navigation including NAV_ITEMS and KANBAN_NAV. | FAILING | — |
+| AC4 | After #400–402 pass and AC3 clears, redirect only /tracker to Workspace List except tab=projects to Projects. Test against prefix redirects. Remove desktop and mobile Tracker navigation including NAV_ITEMS and KANBAN_NAV. | MET | C2, C3 |
 | AC5 (A1) | New workspace tasks start in the first effective Backlog by position and ID without a status or column picker. Preserve metadata and legacy edits. No fallback when missing or WIP-full. Exclude agent output cards. | MET | C1a–f |
 
 ## Chunks
@@ -30,7 +30,7 @@
 | C1e | Board, List and Project forms | — | AC3, AC5 | SPLIT | — |
 | C1f | My Work and mobile parity | AC3, AC5 | — | DONE | 7886feed |
 | C2 | Index and compatibility | AC1, AC2 | AC4 | DONE | c056f795 |
-| C3 | Menu retirement | AC4 | — | TODO | — |
+| C3 | Menu retirement | AC4 | — | DONE | 9c330eea |
 
 ## Reviews and evidence
 
@@ -385,3 +385,14 @@ C1f mobile proof on :5353, 390×844. Searched PD-5 in List, created and edited P
 - Run make test-focused for those suites and routes, make check, make typecheck and Ardia 390x844 + desktop.
 
 Round 1 APPROVED. Use /tracker/CA-1 as the initial detail location and explicitly check both menus.
+
+C3 DONE @ 9c330eea. Red before production edits: 9 failures across four suites. Green via make test-focused WORKSPACE=client FILE=src/layout/... and route replay:
+
+    navItems 14 passed, Sidebar 37 passed, myWorkNavigation 7 passed, AppLayout 47 passed
+    TrackerIndexRedirect 4 passed, LegacyProjectRedirect 2 passed, TrackerDetailPage 23 passed, FocusPage 26 passed
+    make check && make typecheck exited 0
+
+Ardia on :5363. Desktop and opened mobile menu at 390×844, after /tracker resolved to /board List:
+
+    ["/my-work", "/focus", "/board", "/projects", "/messages", "/dashboard"]
+    /tracker/PD-5  Review welcome draft  Header: Tracker  Nav links to /tracker: 0
