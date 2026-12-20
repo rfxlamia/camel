@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
+
 import { TrackerPropertyPicker } from "../../shared/TrackerPropertyPicker";
 import {
 	type TrackerItemChanges,
@@ -32,6 +34,9 @@ export function UnifiedListMetadata({
 			{item.status && statuses.length > 0 && (
 				<TrackerPropertyPicker
 					placeholder="Status"
+					icon={
+						<StatusGlyph spec={statusGlyphSpec(statuses, item.status.id)} />
+					}
 					searchPlaceholder="Change status…"
 					value={item.status.name}
 					triggerLabel={`Status for ${item.key}: ${item.status.name}`}
@@ -76,4 +81,10 @@ export function UnifiedListMetadata({
 			)}
 		</>
 	);
+}
+
+export function itemDetailPath(item: WorkItem) {
+	return item.source === "board"
+		? `/board/card/${item.id}`
+		: `/tracker/${encodeURIComponent(item.key)}`;
 }

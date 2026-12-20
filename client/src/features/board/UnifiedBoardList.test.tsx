@@ -66,15 +66,19 @@ it("refreshes from both event families and drops older responses", async () => {
 	try {
 		renderList(<UnifiedBoardList workspaceId={7} board={board} />);
 		await screen.findByText("Initial");
-		const emitCard = cards.mock.calls[0] as unknown as [() => void];
-		const emitTracker = tracker.mock.calls[0] as unknown as [() => void];
+		const emitCard = cards.mock.calls[0] as unknown as [
+			(event: { type: string }) => void,
+		];
+		const emitTracker = tracker.mock.calls[0] as unknown as [
+			(event: { type: string }) => void,
+		];
 		act(() => {
-			emitCard[0]();
-			emitTracker[0]();
+			emitCard[0]({ type: "card.created" });
+			emitTracker[0]({ type: "tracker.created" });
 		});
+		await act(async () => older.resolve([row(1, "Intermediate")]));
 		await act(async () => newer.resolve([row(2, "Current"), row(3, "Other")]));
-		await act(async () => older.resolve([row(1, "Stale")]));
-		await act(async () => emitCard[0]());
+		await act(async () => emitCard[0]({ type: "card.created" }));
 		expect(screen.getAllByText("Current")).toHaveLength(1);
 		expect(screen.getAllByText("Other")).toHaveLength(1);
 		expect(screen.queryByText("Stale")).toBeNull();
@@ -342,10 +346,13 @@ it("keeps a saved priority when an older snapshot arrives after settlement", asy
 		priority: high,
 		version: 8,
 	});
-	let refresh: (() => void) | undefined;
+	type CardSubscription = React.ComponentProps<
+		typeof UnifiedBoardList
+	>["board"]["subscribeCardEvents"];
+	let refresh: Parameters<CardSubscription>[0] | undefined;
 	const board = {
 		connectionRevision: 0,
-		subscribeCardEvents: (callback: () => void) => {
+		subscribeCardEvents: (callback: Parameters<CardSubscription>[0]) => {
 			refresh = callback;
 			return () => {};
 		},
@@ -362,7 +369,11 @@ it("keeps a saved priority when an older snapshot arrives after settlement", asy
 		fireEvent.click(
 			await screen.findByRole("button", { name: "More properties for W-1" }),
 		);
-		act(() => refresh?.());
+		act(() =>
+			refresh?.({ type: "card.created" } as Parameters<
+				NonNullable<typeof refresh>
+			>[0]),
+		);
 		fireEvent.click(screen.getByRole("button", { name: "Priority: Low" }));
 		fireEvent.click(screen.getByRole("option", { name: "High" }));
 		await screen.findByRole("button", { name: "Priority: High" });
@@ -460,5 +471,78 @@ it.each([
 	} finally {
 		request.mockRestore();
 		update.mockRestore();
+	}
+});
+
+it("patches edits and removes deleted rows through both event streams", async () => {
+	const card = {
+		...row(1, "Board before"),
+		source: "board",
+		version: 1,
+	} as WorkItem;
+	const task = {
+		...row(2, "Tracker before"),
+		source: "tracker",
+		version: 1,
+	} as WorkItem;
+	const request = vi
+		.spyOn(api, "listWorkItems")
+		.mockResolvedValue([card, task]);
+	const one = vi
+		.spyOn(api, "getWorkItem")
+		.mockResolvedValueOnce({ ...card, title: "Board after", version: 2 })
+		.mockResolvedValueOnce({ ...task, title: "Tracker after", version: 2 });
+	const cards = vi.fn(() => () => {});
+	const tracker = vi.fn(() => () => {});
+	const board = {
+		connectionRevision: 0,
+		refreshTick: 0,
+		listRefreshTick: 0,
+		subscribeCardEvents: cards,
+		subscribeTrackerEvents: tracker,
+	};
+	try {
+		const view = renderList(<UnifiedBoardList workspaceId={7} board={board} />);
+		await screen.findByText("Board before");
+		type Dispatch = (event: {
+			type: string;
+			payload?: unknown;
+			trackerItemId?: number;
+		}) => void;
+		const [emitCard] = cards.mock.calls[0] as unknown as [Dispatch];
+		const [emitTracker] = tracker.mock.calls[0] as unknown as [Dispatch];
+		act(() => {
+			emitCard({ type: "card.updated", payload: { key: card.key } });
+			emitTracker({ type: "tracker.updated", trackerItemId: task.id });
+		});
+		await screen.findByText("Board after");
+		await screen.findByText("Tracker after");
+		act(() => {
+			emitCard({ type: "card.deleted", payload: { key: card.key } });
+			emitTracker({ type: "tracker.deleted", trackerItemId: task.id });
+		});
+		expect(screen.queryByText("Board after")).toBeNull();
+		expect(screen.queryByText("Tracker after")).toBeNull();
+		view.rerender(
+			<UnifiedBoardList workspaceId={7} board={{ ...board, refreshTick: 1 }} />,
+		);
+		expect(request).toHaveBeenCalledTimes(1);
+		expect(one.mock.calls).toEqual([
+			[7, card.key],
+			[7, task.key],
+		]);
+		view.rerender(
+			<UnifiedBoardList
+				workspaceId={7}
+				board={{ ...board, connectionRevision: 1 }}
+			/>,
+		);
+		expect(request).toHaveBeenCalledTimes(2);
+		await act(async () => {});
+		expect(screen.queryByText("Board before")).toBeNull();
+		expect(screen.queryByText("Tracker before")).toBeNull();
+	} finally {
+		request.mockRestore();
+		one.mockRestore();
 	}
 });

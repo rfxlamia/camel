@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
@@ -9,11 +9,13 @@ import {
 	TrackerCreateModal,
 	type TrackerProject,
 	type TrackerVocabulary,
+	useLiveItemSubscription,
 	type WorkItem,
 } from "../tracker";
 import type { useBoard } from "./BoardContext";
 import { ListColumnPicker } from "./ListColumnPicker";
 import {
+	itemDetailPath,
 	type UnifiedListCatalogs,
 	UnifiedListMetadata,
 } from "./UnifiedListMetadata";
@@ -24,13 +26,7 @@ type LiveBoard = Pick<
 	ReturnType<typeof useBoard>,
 	"subscribeCardEvents" | "subscribeTrackerEvents" | "connectionRevision"
 > &
-	Partial<Pick<ReturnType<typeof useBoard>, "refreshTick">>;
-
-function itemDetailPath(item: WorkItem) {
-	return item.source === "board"
-		? `/board/card/${item.id}`
-		: `/tracker/${encodeURIComponent(item.key)}`;
-}
+	Partial<Pick<ReturnType<typeof useBoard>, "refreshTick" | "listRefreshTick">>;
 
 export function WorkspaceBoardList(
 	props: Omit<
@@ -83,24 +79,37 @@ export function UnifiedBoardList({
 	const hasAcceptedRows = useRef(false);
 	const showToast = useShowToast();
 	const catalogs = { projects: [...projects], priorities, labels, members };
-	const { items, pendingKeys, acceptRows, changes } = useUnifiedListMetadata(
+	const reloadList = useCallback(
+		() => retryRef.current?.() ?? Promise.resolve(false),
+		[],
+	);
+	const {
+		items,
+		pendingKeys,
+		acceptRows,
+		changes,
+		itemsRef,
+		updateItems,
+		deletedKeysRef,
+		hasPending,
+	} = useUnifiedListMetadata(
 		workspaceId,
 		catalogs,
 		statuses,
 		showToast,
-		() => retryRef.current?.() ?? Promise.resolve(false),
+		reloadList,
 	);
 	const {
 		subscribeCardEvents,
 		subscribeTrackerEvents,
 		connectionRevision,
 		refreshTick,
+		listRefreshTick = refreshTick,
 	} = board;
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: A reconnected event stream needs a fresh snapshot.
 	useEffect(() => {
-		// The caller keys the List by workspace. Each effect and request also
-		// has its own lifetime, including reconnects within one workspace.
+		// Ignore responses from superseded loads and workspaces.
 		let latestRequest = 0;
 		let active = true;
 		const reload = async () => {
@@ -122,33 +131,32 @@ export function UnifiedBoardList({
 				return false;
 			}
 		};
-		const unsubscribeCards = subscribeCardEvents(() => void reload());
-		const unsubscribeTracker = subscribeTrackerEvents(() => void reload());
 		retryRef.current = reload;
 		void reload();
 		return () => {
 			active = false;
 			retryRef.current = null;
 			latestRequest++;
-			unsubscribeCards();
-			unsubscribeTracker();
 		};
-	}, [
+	}, [workspaceId, acceptRows, pendingKeys, connectionRevision, showToast]);
+
+	useLiveItemSubscription({
 		workspaceId,
-		acceptRows,
-		pendingKeys,
 		subscribeCardEvents,
 		subscribeTrackerEvents,
-		connectionRevision,
-		showToast,
-	]);
+		itemsRef,
+		updateItems,
+		deletedKeysRef,
+		hasPending,
+		loadData: reloadList,
+	});
 
-	const previousRefreshTick = useRef(refreshTick);
+	const previousRefreshTick = useRef(listRefreshTick);
 	useEffect(() => {
-		if (previousRefreshTick.current === refreshTick) return;
-		previousRefreshTick.current = refreshTick;
+		if (previousRefreshTick.current === listRefreshTick) return;
+		previousRefreshTick.current = listRefreshTick;
 		retryRef.current?.();
-	}, [refreshTick]);
+	}, [listRefreshTick]);
 
 	if (!items) {
 		return failed ? (

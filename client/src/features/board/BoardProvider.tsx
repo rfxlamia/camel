@@ -47,6 +47,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 	const [activity, setActivity] = useState<ActivityEvent[]>([]);
 	const [loadError, setLoadError] = useState(false);
 	const [refreshTick, setRefreshTick] = useState(0);
+	const [listRefreshTick, setListRefreshTick] = useState(0);
 	const [connectionRevision, setConnectionRevision] = useState(0);
 	const [agentEvents, setAgentEvents] = useState<AgentEvent[]>([]);
 	const [ticketIntakeEvents, setTicketIntakeEvents] = useState<
@@ -133,31 +134,35 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 		[],
 	);
 
-	const refresh = useCallback(async () => {
-		const workspaceId = activeWorkspaceId;
-		if (workspaceId === null) return;
-		try {
-			const [board, m, a] = await Promise.all([
-				api.getBoard(workspaceId),
-				api.getMetrics(workspaceId),
-				api.getActivity(workspaceId),
-			]);
-			// Drop responses that belong to a workspace we already left.
-			if (activeWorkspaceIdRef.current !== workspaceId) return;
-			setColumns(board.columns);
-			setMetrics(m);
-			setActivity(a.events);
-			setLoadError(false);
-			setRefreshTick((t) => t + 1);
-		} catch (err) {
-			if (activeWorkspaceIdRef.current !== workspaceId) return;
-			if (err instanceof ApiError && err.status === 401) {
-				signOutLocally();
-				return;
+	const refresh = useCallback(
+		async (fromEvent = false) => {
+			const workspaceId = activeWorkspaceId;
+			if (workspaceId === null) return;
+			try {
+				const [board, m, a] = await Promise.all([
+					api.getBoard(workspaceId),
+					api.getMetrics(workspaceId),
+					api.getActivity(workspaceId),
+				]);
+				// Drop responses that belong to a workspace we already left.
+				if (activeWorkspaceIdRef.current !== workspaceId) return;
+				setColumns(board.columns);
+				setMetrics(m);
+				setActivity(a.events);
+				setLoadError(false);
+				setRefreshTick((t) => t + 1);
+				if (fromEvent !== true) setListRefreshTick((t) => t + 1);
+			} catch (err) {
+				if (activeWorkspaceIdRef.current !== workspaceId) return;
+				if (err instanceof ApiError && err.status === 401) {
+					signOutLocally();
+					return;
+				}
+				setLoadError(true);
 			}
-			setLoadError(true);
-		}
-	}, [activeWorkspaceId, signOutLocally]);
+		},
+		[activeWorkspaceId, signOutLocally],
+	);
 
 	// Stable ref so the debounced callback always calls the latest refresh.
 	const refreshRef = useRef(refresh);
@@ -169,7 +174,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 		if (refreshTimer.current) clearTimeout(refreshTimer.current);
 		refreshTimer.current = setTimeout(() => {
 			refreshTimer.current = null;
-			void refreshRef.current();
+			void refreshRef.current(true);
 		}, REFRESH_DEBOUNCE_MS);
 	}, []);
 
@@ -273,6 +278,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 				activity,
 				loadError,
 				refreshTick,
+				listRefreshTick,
 				refresh,
 				cancelScheduledRefresh,
 				saveCard,

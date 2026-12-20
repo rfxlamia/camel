@@ -94,6 +94,7 @@ export type {
 	WorkItem,
 	WorkItemSource,
 } from "./trackerTypes";
+export { useLiveItemSubscription } from "./useLiveItemSubscription";
 export {
 	type TrackerDetailData,
 	useTrackerDetailData,

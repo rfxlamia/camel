@@ -19,6 +19,7 @@ export function useUnifiedListMetadata(
 	const [items, setItems] = useState<WorkItem[]>();
 	const itemsRef = useRef<WorkItem[]>([]);
 	const [queue] = useState(createItemMutationQueue);
+	const deletedKeysRef = useRef(new Set<string>());
 	const recoveryBlockedItemKeysRef = useRef(new Set<string>());
 
 	const updateItems = useCallback(
@@ -41,7 +42,12 @@ export function useUnifiedListMetadata(
 	const acceptRows = useCallback(
 		(rows: WorkItem[], pending: ReadonlySet<string>) => {
 			updateItems((current) =>
-				mergeIncomingItems(current, rows, pending, queue.hasPending),
+				mergeIncomingItems(
+					current,
+					rows.filter((row) => !deletedKeysRef.current.has(row.key)),
+					pending,
+					queue.hasPending,
+				),
 			);
 			for (const row of rows)
 				recoveryBlockedItemKeysRef.current.delete(row.key);
@@ -64,5 +70,14 @@ export function useUnifiedListMetadata(
 		editBoardDates: true,
 	});
 
-	return { items, pendingKeys, acceptRows, changes };
+	return {
+		items,
+		pendingKeys,
+		acceptRows,
+		changes,
+		itemsRef,
+		updateItems,
+		deletedKeysRef,
+		hasPending: queue.hasPending,
+	};
 }
