@@ -1,12 +1,13 @@
 import type { Transaction } from "kysely";
 import { sql } from "kysely";
 import { allocateCardIdentity } from "../../core/allocate-card-identity.js";
-import { firstColumnForSlot } from "../../core/column-status-map.js";
 import { POSITION_GAP } from "../../core/position.js";
 import { derivePrefix, formatKey } from "../../core/tracker-key.js";
 import type { DB } from "../../db/types.js";
-import { getHumanColumns, recordActivity } from "../../lib/helpers.js";
+import { recordActivity } from "../../lib/helpers.js";
 import { logger } from "../../lib/logger.js";
+import { lockTaskBacklog } from "../../lib/task-create-backlog.js";
+import { lockWorkspaceMutation } from "../../lib/workspace-mutation-lock.js";
 import { publishEvent } from "../../realtime.js";
 import type { Connection } from "./issue-connections.js";
 import { buildIssueCardText, type GithubIssue } from "./issue-payload.js";
@@ -42,19 +43,16 @@ export async function createIssueCard(
 		.where("issue_number", "=", issue.number)
 		.executeTakeFirst();
 	if (linked) return;
-	// New issues enter the first backlog-role column, else the earliest open role.
-	const columns = await getHumanColumns(trx, workspaceId);
-	const columnId =
-		firstColumnForSlot(columns, "backlog") ??
-		firstColumnForSlot(columns, "todo") ??
-		firstColumnForSlot(columns, "in_progress");
-	if (columnId === undefined) {
+	await lockWorkspaceMutation(trx, workspaceId);
+	const destination = await lockTaskBacklog(trx, workspaceId);
+	if (destination.kind !== "ready") {
 		logger.warn(
-			{ workspaceId, issue: issue.number },
-			"github issue skipped: no open column",
+			{ workspaceId, issue: issue.number, reason: destination.kind },
+			"github issue skipped: Backlog unavailable",
 		);
 		return;
 	}
+	const columnId = destination.column.id;
 	const text = buildIssueCardText(issue);
 	const identity = await allocateCardIdentity(trx, { workspaceId, columnId });
 	const { id: cardId } = await trx
