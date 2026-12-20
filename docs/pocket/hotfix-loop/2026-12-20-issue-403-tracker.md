@@ -242,3 +242,21 @@ H1 DONE @ c5de145d
     Feature module check passed.
     > @camel/server@0.1.0 typecheck
     > @camel/client@0.1.0 typecheck
+
+### C1e1 IN_PROGRESS wt/403-forms based on 67e4ac3f
+
+- Write failing `BoardPage` and `BoardFormControls` tests for direct Backlog creation from every view, plus on another column, full or missing Backlog and draft preservation.
+- Select the first non-Done Backlog by position and ID in a shared Board helper using unfiltered columns. Use it in `BoardToolbar` and `BoardPageSurface` to open the existing composer directly.
+- Pass the destination through `ColumnView` to `AddCard` for submission and capacity. Explain the Backlog destination and disabled states while retaining draft and focus behavior.
+- Verify focused tests, `make check`, typecheck and Ardia before/after views.
+
+APPROVED round 1. Test full first Backlog without fallback and guard submit/retry after capacity changes.
+C1e1 DONE @ b5866b5a. Focused tests, make check and typecheck:
+    -BoardPage:      Tests  23 passed (23)
+    -BoardFormControls:      Tests  12 passed (12)
+    -ColumnView:      Tests  32 passed (32)
+    formcheck:Work item mutation routing check passed.
+    formcheck:Event write routing check passed.
+    formcheck:Feature module check passed.
+    formcheck:> @camel/server@0.1.0 typecheck
+    formcheck:> @camel/client@0.1.0 typecheck
