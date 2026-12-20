@@ -6,15 +6,40 @@ import {
 	statusGlyphSpec,
 } from "../../shared/TrackerGlyphs";
 import type { TrackerGroup } from "../../shared/trackerUtils";
-import { ListEditorContext, type ListEditors, ListRow } from "./ListRow";
+import type {
+	TrackerProject,
+	TrackerVocabulary,
+	WorkItem,
+	WorkspaceMember,
+} from "../../types";
+import TrackerRow from "./TrackerRow";
+import type { TrackerAuxiliaryLoadState } from "./trackerAuxiliaryState";
 
-interface Props extends ListEditors {
+interface Props {
 	group: TrackerGroup;
+	statuses: TrackerVocabulary[];
+	priorities: TrackerVocabulary[];
 	collapsed: boolean;
 	onToggle: () => void;
 	/** Omitted when the grouping has nothing to preselect on create. */
 	onCreate?: () => void;
+	onStatusChange: (item: WorkItem, statusId: number) => void;
+	onDateChange: (
+		item: WorkItem,
+		dates: { startDate: string | null; endDate: string | null },
+	) => void;
+	onPriorityChange?: (item: WorkItem, priorityId: number | null) => void;
+	onProjectChange?: (item: WorkItem, projectId: number) => void;
+	onPhaseChange?: (item: WorkItem, phaseId: number) => void;
+	projects: TrackerProject[];
+	members: WorkspaceMember[];
+	labels: TrackerVocabulary[];
+	labelsLoadState: TrackerAuxiliaryLoadState;
+	membersLoadState: TrackerAuxiliaryLoadState;
+	onAssigneeToggle: (item: WorkItem, toggledId: number) => void;
+	onLabelToggle: (item: WorkItem, toggledId: number) => void;
 }
+
 export function TrackerGroupGlyph({
 	group,
 	statuses,
@@ -76,7 +101,18 @@ export default function TrackerSection({
 	collapsed,
 	onToggle,
 	onCreate,
-	...editors
+	onStatusChange,
+	onDateChange,
+	onPriorityChange,
+	onProjectChange,
+	onPhaseChange,
+	projects,
+	members,
+	labels,
+	labelsLoadState,
+	membersLoadState,
+	onAssigneeToggle,
+	onLabelToggle,
 }: Props) {
 	return (
 		<section className={`rounded-lg ${groupSurface(group)}`}>
@@ -122,17 +158,46 @@ export default function TrackerSection({
 			</div>
 			{!collapsed && group.items.length > 0 && (
 				<div className="grid grid-cols-1 gap-1 px-1.5 pb-1.5">
-					<ListEditorContext.Provider
-						value={{ statuses, priorities, ...editors }}
-					>
-						{group.items.map((item) => (
-							<ListRow
-								key={item.key}
-								item={item}
-								showStatusLabel={group.status == null}
-							/>
-						))}
-					</ListEditorContext.Provider>
+					{group.items.map((item) => (
+						<TrackerRow
+							key={item.key}
+							item={item}
+							statuses={statuses}
+							priorities={priorities}
+							showStatusLabel={group.status == null}
+							projects={projects}
+							onStatusChange={(statusId) => onStatusChange(item, statusId)}
+							{...(item.source !== "board"
+								? { onDateChange: (dates) => onDateChange(item, dates) }
+								: {})}
+							{...(onPriorityChange
+								? {
+										onPriorityChange: (priorityId: number | null) =>
+											onPriorityChange(item, priorityId),
+									}
+								: {})}
+							{...(onProjectChange
+								? {
+										onProjectChange: (projectId: number) =>
+											onProjectChange(item, projectId),
+									}
+								: {})}
+							{...(onPhaseChange
+								? {
+										onPhaseChange: (phaseId: number) =>
+											onPhaseChange(item, phaseId),
+									}
+								: {})}
+							members={members}
+							labels={labels}
+							labelsLoadState={labelsLoadState}
+							membersLoadState={membersLoadState}
+							onAssigneeToggle={(toggledId) =>
+								onAssigneeToggle(item, toggledId)
+							}
+							onLabelToggle={(toggledId) => onLabelToggle(item, toggledId)}
+						/>
+					))}
 				</div>
 			)}
 		</section>

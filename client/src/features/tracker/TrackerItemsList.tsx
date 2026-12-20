@@ -51,6 +51,7 @@ export default function TrackerItemsList({
 			visibleGroups={visibleGroups}
 			itemCount={itemCount}
 			searchQuery={searchQuery}
+			columns={<TrackerListColumns />}
 			groupLabel={TRACKER_GROUP_BY_LABELS[groupBy].toLowerCase()}
 			icon={(group) => (
 				<TrackerGroupGlyph
@@ -85,6 +86,7 @@ export function GroupedList<
 	visibleGroups,
 	itemCount,
 	searchQuery,
+	columns,
 	groupLabel,
 	icon,
 	renderGroup,
@@ -92,6 +94,7 @@ export function GroupedList<
 	visibleGroups: G[];
 	itemCount: number;
 	searchQuery?: string;
+	columns?: ReactNode;
 	groupLabel: string;
 	icon: (group: G) => ReactNode;
 	renderGroup: (group: G) => ReactNode;
@@ -140,7 +143,7 @@ export function GroupedList<
 			</div>
 
 			<div id={listId} className="grid min-w-0 grid-cols-1 gap-3">
-				{itemCount > 0 && <TrackerListColumns />}
+				{itemCount > 0 && columns}
 				{itemCount === 0 && searchQuery && (
 					<p className="px-4 py-12 text-center text-neutral-600 text-sm wrap-anywhere">
 						No items match “{searchQuery}”.

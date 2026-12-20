@@ -17,8 +17,8 @@ export function useProjectEditors(
 	ctx: ItemPatchContext,
 	queue: TrackerItemChangeDeps["queue"],
 	statuses: ListEditors["statuses"],
-	priorities: ListEditors["priorities"],
-	projects: ListEditors["projects"],
+	priorities: ListEditors["catalogs"]["priorities"],
+	projects: ListEditors["catalogs"]["projects"],
 ): ListEditors {
 	const { workspaceId } = ctx;
 	const [options, setOptions] =
@@ -38,6 +38,7 @@ export function useProjectEditors(
 	const members = options?.memberResult.data ?? [];
 	const changes = createTrackerItemChanges({
 		...ctx,
+		editBoardDates: true,
 		queue,
 		statusesRef: useLatest(statuses),
 		prioritiesRef: useLatest(priorities),
@@ -46,18 +47,14 @@ export function useProjectEditors(
 	});
 	return {
 		statuses,
-		priorities,
-		projects,
-		labels,
-		members,
-		labelsLoadState: options?.labelResult.state ?? "loading",
-		membersLoadState: options?.memberResult.state ?? "loading",
-		onStatusChange: changes.changeStatus,
-		onPriorityChange: changes.changePriority,
-		onPhaseChange: changes.changePhase,
-		onProjectChange: changes.changeProject,
-		onDateChange: changes.changeDate,
-		onAssigneeToggle: changes.changeAssignee,
-		onLabelToggle: changes.changeLabel,
+		changes,
+		catalogs: {
+			priorities,
+			projects,
+			labels,
+			members,
+			labelsLoadState: options?.labelResult.state ?? "loading",
+			membersLoadState: options?.memberResult.state ?? "loading",
+		},
 	};
 }

@@ -60,6 +60,7 @@ export {
 	WORKSPACE_TEMPLATES,
 	type WorkspaceTemplate,
 } from "./templates";
+export { UnifiedBoardList } from "./UnifiedBoardList";
 export { default as ViewSwitcher } from "./ViewSwitcher";
 export {
 	type CardAttachmentUploadResponse,

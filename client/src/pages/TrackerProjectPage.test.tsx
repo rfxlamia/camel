@@ -31,7 +31,8 @@ vi.mock("../api", async () =>
 	(await import("../shared/apiMock.test-support")).apiModuleMock(),
 );
 
-vi.mock("../features/board", () => ({
+vi.mock("../features/board", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../features/board")>()),
 	useBoard: () => mockUseBoard(),
 }));
 
@@ -53,6 +54,7 @@ vi.mock("react-router", async (importOriginal) => {
 });
 
 import { ApiError } from "../api";
+import { UnifiedBoardList } from "../features/board";
 import { apiMock } from "../shared/apiMock.test-support";
 import {
 	makePhase,
@@ -293,17 +295,25 @@ describe("TrackerProjectPage", () => {
 		mockListTrackerVocabularies.mockImplementation(async (_, kind) =>
 			kind === "priority" ? [high, low] : [],
 		);
-		const item = projectItem({ id: 1, priority: high });
-		mockListWorkItems.mockResolvedValueOnce([item]);
+		let saved = projectItem({ id: 1, priority: high });
+		mockListWorkItems.mockImplementation(async () => [saved]);
 		mockUpdateWorkItem
-			.mockResolvedValueOnce({ ...item, version: 2, priority: low })
+			.mockImplementationOnce(async (_, key, patch) => {
+				if (key !== saved.key) throw new Error("Wrong item");
+				saved = {
+					...saved,
+					version: saved.version + 1,
+					priority: [high, low].find((p) => p.id === patch.priorityId) ?? null,
+				};
+				return saved;
+			})
 			.mockRejectedValueOnce(new Error("offline"));
-		render(<TrackerProjectPage />);
-		const row = within(
-			(await screen.findByTestId("tracker-row-CA-1")).parentElement!,
+		const view = render(<TrackerProjectPage />);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "More properties for CA-1" }),
 		);
 		fireEvent.click(
-			row.getByRole("button", { name: "Priority: High", hidden: true }),
+			screen.getByRole("button", { name: "Priority: High", hidden: true }),
 		);
 		fireEvent.click(screen.getByRole("option", { name: "Low" }));
 		await waitFor(() =>
@@ -313,7 +323,7 @@ describe("TrackerProjectPage", () => {
 			}),
 		);
 		fireEvent.click(
-			row.getByRole("button", { name: "Priority: Low", hidden: true }),
+			screen.getByRole("button", { name: "Priority: Low", hidden: true }),
 		);
 		fireEvent.click(screen.getByRole("option", { name: "High" }));
 		await waitFor(() =>
@@ -326,10 +336,29 @@ describe("TrackerProjectPage", () => {
 			expect(mockShowToast).toHaveBeenCalledWith(expect.any(String), "error"),
 		);
 		expect(
-			row.getByRole("button", { name: "Priority: Low", hidden: true }),
+			screen.getByRole("button", { name: "Priority: Low", hidden: true }),
 		).toBeTruthy();
+		view.unmount();
+		const subscribe = () => () => {};
+		render(
+			<UnifiedBoardList
+				workspaceId={7}
+				priorities={[high, low]}
+				board={{
+					connectionRevision: 0,
+					subscribeCardEvents: subscribe,
+					subscribeTrackerEvents: subscribe,
+				}}
+			/>,
+		);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "More properties for CA-1" }),
+		);
+		expect(screen.getByRole("button", { name: "Priority: Low" })).toBeTruthy();
+		expect(
+			screen.getByRole("link", { name: /CA-1/ }).getAttribute("href"),
+		).toBe("/tracker/CA-1");
 	});
-
 	it('shows a "No phase" section when phase-less tasks exist for this project', async () => {
 		mockListWorkItems.mockResolvedValueOnce([
 			projectItem({ id: 1, key: "CA-1", phaseId: null }),
@@ -404,7 +433,7 @@ describe("TrackerProjectPage", () => {
 	it("renders a Done task with the done status glyph, not the pending glyph", async () => {
 		render(<TrackerProjectPage />);
 		await waitFor(() => screen.getByTestId("tracker-row-CA-1"));
-		const trigger = screen.getByLabelText("Done, CA-1");
+		const trigger = screen.getByLabelText("Status for CA-1: Done");
 		expect(
 			trigger.querySelector("circle[stroke-dasharray='1.6 2.2']"),
 		).toBeNull();
@@ -639,7 +668,7 @@ describe("TrackerProjectPage", () => {
 		);
 		render(<TrackerProjectPage />);
 		await waitFor(() => screen.getByTestId("tracker-row-CA-2"));
-		fireEvent.click(screen.getByLabelText("In Progress, CA-2"));
+		fireEvent.click(screen.getByLabelText("Status for CA-2: In Progress"));
 		fireEvent.click(screen.getByRole("option", { name: /Backlog/ }));
 
 		await waitFor(() =>
@@ -650,7 +679,7 @@ describe("TrackerProjectPage", () => {
 		);
 		expect(mockNavigate).not.toHaveBeenCalled();
 		await waitFor(() =>
-			expect(screen.getByLabelText("Backlog, CA-2")).toBeTruthy(),
+			expect(screen.getByLabelText("Status for CA-2: Backlog")).toBeTruthy(),
 		);
 	});
 
