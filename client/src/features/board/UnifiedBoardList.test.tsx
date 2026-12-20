@@ -374,3 +374,91 @@ it("keeps a saved priority when an older snapshot arrives after settlement", asy
 		save.mockRestore();
 	}
 });
+
+it.each([
+	"move",
+	"wip",
+	"columnless",
+] as const)("uses the server result for status: %s", async (scenario) => {
+	const backlog = {
+		id: 1,
+		kind: "status",
+		name: "Backlog",
+		position: 1,
+		colour: "",
+	} as const;
+	const done = { ...backlog, id: 2, name: "Done" };
+	const item: WorkItem = {
+		...row(1, "Status task"),
+		...(scenario === "columnless" ? {} : { columnId: 7, columnName: "To do" }),
+		source: scenario === "columnless" ? "tracker" : "board",
+		status: backlog,
+		version: 7,
+	};
+	const request = vi.spyOn(api, "listWorkItems").mockResolvedValue([item]);
+	const update = vi.spyOn(api, "updateWorkItem");
+	if (scenario === "wip") {
+		update.mockRejectedValue(
+			new ApiError("WIP limit reached for this column", 409),
+		);
+	} else {
+		update.mockResolvedValue({
+			...item,
+			...(scenario === "move" ? { columnId: 8, columnName: "Finished" } : {}),
+			status: done,
+			version: 8,
+		});
+	}
+	const subscribe = () => () => {};
+	const moveColumn = vi.fn();
+	try {
+		renderList(
+			<UnifiedBoardList
+				workspaceId={7}
+				statuses={[backlog, done]}
+				onColumnChange={moveColumn}
+				columns={
+					scenario === "columnless"
+						? []
+						: ([
+								{
+									id: 7,
+									title: "To do",
+									cards: [{ id: 1, title: item.title, version: 7 }],
+								},
+							] as unknown as React.ComponentProps<
+								typeof UnifiedBoardList
+							>["columns"])
+				}
+				board={{
+					connectionRevision: 0,
+					subscribeCardEvents: subscribe,
+					subscribeTrackerEvents: subscribe,
+				}}
+			/>,
+		);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Status for W-1: Backlog" }),
+		);
+		fireEvent.click(screen.getByRole("option", { name: "Done" }));
+		if (scenario === "wip") {
+			await screen.findByText("WIP limit reached for this column");
+			expect(screen.getByRole("heading", { name: "To do" })).toBeTruthy();
+			expect(
+				screen.getByRole("button", { name: "Status for W-1: Backlog" }),
+			).toBeTruthy();
+		} else {
+			await screen.findByRole("heading", {
+				name: scenario === "move" ? "Finished" : "Tanpa kolom",
+			});
+			expect(
+				screen.getByRole("button", { name: "Status for W-1: Done" }),
+			).toBeTruthy();
+		}
+		expect(update).toHaveBeenCalledWith(7, "W-1", { statusId: 2, version: 7 });
+		expect(moveColumn).not.toHaveBeenCalled();
+	} finally {
+		request.mockRestore();
+		update.mockRestore();
+	}
+});

@@ -141,7 +141,14 @@ export async function applyItemPatch(
 				ctx.recoveryBlockedItemKeysRef.current.delete(itemKey);
 			}
 		} else {
-			ctx.showToast(errorMessage, "error");
+			ctx.showToast(
+				isStatusOnlyRequest(request) &&
+					err instanceof ApiError &&
+					err.status === 409
+					? err.message
+					: errorMessage,
+				"error",
+			);
 		}
 	}
 }

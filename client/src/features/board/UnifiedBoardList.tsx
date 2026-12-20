@@ -176,7 +176,7 @@ export function UnifiedBoardList({
 		.map((item) => {
 			const placement =
 				item.source === "board" ? placements.get(item.id) : undefined;
-			return placement
+			return placement && placement.card.version >= item.version
 				? {
 						...item,
 						columnId: placement.column.id,
@@ -249,16 +249,18 @@ export function UnifiedBoardList({
 								item.source === "board" ? placements.get(item.id) : undefined;
 							return (
 								<li key={item.id} className="flex items-center gap-2">
-									{placement && onColumnChange && (
-										<div className="pl-3">
-											<ListColumnPicker
-												card={placement.card}
-												currentColumn={placement.column}
-												columns={columns}
-												onColumnChange={onColumnChange}
-											/>
-										</div>
-									)}
+									{placement &&
+										placement.card.version >= item.version &&
+										onColumnChange && (
+											<div className="pl-3">
+												<ListColumnPicker
+													card={placement.card}
+													currentColumn={placement.column}
+													columns={columns}
+													onColumnChange={onColumnChange}
+												/>
+											</div>
+										)}
 									<Link
 										to={itemDetailPath(item)}
 										className="flex grow gap-3 px-4 py-3 text-sm hover:bg-subtle focus-visible:outline-focus"
@@ -269,6 +271,7 @@ export function UnifiedBoardList({
 									<UnifiedListMetadata
 										item={item}
 										catalogs={catalogs}
+										statuses={statuses}
 										changes={changes}
 									/>
 								</li>

@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
+import { TrackerPropertyPicker } from "../../shared/TrackerPropertyPicker";
 import {
 	type TrackerItemChanges,
 	TrackerRowKebabMenu,
 	type TrackerRowKebabMenuProps,
+	type TrackerVocabulary,
 	type WorkItem,
 } from "../tracker";
 
@@ -15,15 +17,34 @@ export function UnifiedListMetadata({
 	item,
 	catalogs,
 	changes,
+	statuses,
 }: {
 	item: WorkItem;
 	catalogs: UnifiedListCatalogs;
 	changes: TrackerItemChanges;
+	statuses: TrackerVocabulary[];
 }) {
 	const anchorRef = useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = useState(false);
+	const [statusOpen, setStatusOpen] = useState(false);
 	return (
 		<>
+			{item.status && statuses.length > 0 && (
+				<TrackerPropertyPicker
+					placeholder="Status"
+					searchPlaceholder="Change status…"
+					value={item.status.name}
+					triggerLabel={`Status for ${item.key}: ${item.status.name}`}
+					options={statuses.map((status) => ({
+						id: String(status.id),
+						label: status.name,
+						selected: status.id === item.status.id,
+					}))}
+					open={statusOpen}
+					onOpenChange={setStatusOpen}
+					onSelect={(id) => changes.changeStatus(item, Number(id))}
+				/>
+			)}
 			<button
 				type="button"
 				ref={anchorRef}
