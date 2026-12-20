@@ -36,6 +36,10 @@
 
 ### H8 — DB integration follow-up for #422
 
+**Verification**
+
+AC5 layer audit PASS at ff2a3d21. make test-gate passed (1902 server and 2944 client). With TZ=UTC on a fresh isolated PostgreSQL and Redis, npm run test:integration:routes --workspace=server -- --no-cache $(node scripts/list-integration-tests.mjs) passed all 110 files, 749 tests passed and 1 skipped. Cached suite ordering separately reproduced users_pkey collisions tracked in #396. No application or agent changes.
+
 Plan: reproduce the selected CI tests, verify first Backlog for all hints, set up other roles through versioned moves and test auto-assignment on the first Backlog. Round 1 REVISE for started_at on entry into Todo. Round 2 and role fixture addendum APPROVED. Preserve the Todo timestamp through a WIP rejection and Review move.
 
 Red: eight obsolete creation assumptions across four suites. Green: 19 unified, 9 identity, 5 notification, 2 role and 5 merged read tests passed with TZ=UTC. Local date expectations differed in Asia/Jakarta. make check and make typecheck passed.
