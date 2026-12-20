@@ -7,7 +7,10 @@ import {
 import { db } from "../../db/kysely.js";
 import { logger } from "../../lib/logger.js";
 import { getWorkItemEvents } from "../../lib/work-item-events.js";
-import { listMergedWorkItems } from "../../lib/work-item-response.js";
+import {
+	legacyTrackerItemResponse,
+	listMergedWorkItems,
+} from "../../lib/work-item-response.js";
 import { sendValidationError } from "../../validators/http.js";
 import {
 	resolveWorkItemByKey,
@@ -28,7 +31,15 @@ export async function listTrackerItemsHandler(req: Request, res: Response) {
 	if (ms > WORK_ITEMS_LIST_THRESHOLD_MS) {
 		logger.warn({ ms, workspaceId }, "work_items_list_slow");
 	}
-	res.json(items);
+	res.json(
+		!req.legacyTrackerPath
+			? items
+			: items.map((item) =>
+					item.source === "board"
+						? legacyTrackerItemResponse(item, false)
+						: item,
+				),
+	);
 }
 
 export async function getTrackerItemHandler(req: Request, res: Response) {
@@ -53,7 +64,11 @@ export async function getTrackerItemHandler(req: Request, res: Response) {
 		redirectFrom,
 	);
 	if (!item) return res.status(404).json({ error: "Not found" });
-	res.json(item);
+	res.json(
+		item.source === "board"
+			? legacyTrackerItemResponse(item, !req.legacyTrackerPath)
+			: item,
+	);
 }
 
 export async function getTrackerItemEventsHandler(req: Request, res: Response) {
