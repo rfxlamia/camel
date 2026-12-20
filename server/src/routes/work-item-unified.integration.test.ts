@@ -241,12 +241,26 @@ async function resetWorkspaceMultiColumn(): Promise<{
 	};
 }
 
-async function createBoardCard(columnId: number, title: string) {
+async function createBoardCard(
+	columnId: number,
+	title: string,
+	destination = columnId,
+) {
 	const createRes = await request(app)
 		.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
 		.send({ columnId, title });
 	expect(createRes.status).toBe(201);
-	return createRes.body as {
+	expect(createRes.body.columnId).toBe(columnId);
+	const { id, version } = createRes.body;
+	const result =
+		destination === columnId
+			? createRes
+			: await request(app)
+					.post(`/api/workspaces/${WORKSPACE_ID}/cards/${id}/move`)
+					.send({ toColumnId: destination, index: 0, version })
+					.expect(200);
+	expect(result.body.columnId).toBe(destination);
+	return result.body as {
 		key: string;
 		version: number;
 		columnId: number;
@@ -563,8 +577,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 		it("keeps card in in_progress column when already there", async () => {
 			const card = await createBoardCard(
-				columns.inProgressId,
+				columns.backlogId,
 				"already active",
+				columns.inProgressId,
 			);
 			const patchRes = await patchBoardStatus(
 				card.key,
@@ -576,7 +591,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("rejects move when WIP limit is reached", async () => {
-			await createBoardCard(columns.inProgressId, "active card");
+			await createBoardCard(
+				columns.backlogId,
+				"active card",
+				columns.inProgressId,
+			);
 			const card = await createBoardCard(columns.backlogId, "needs slot");
 			const patchRes = await patchBoardStatus(
 				card.key,
@@ -626,7 +645,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("keeps a card already in a matching column", async () => {
-			const card = await createBoardCard(columns.reviewId, "in review");
+			const card = await createBoardCard(
+				columns.backlogId,
+				"in review",
+				columns.reviewId,
+			);
 			const patchRes = await patchBoardStatus(
 				card.key,
 				statuses.inProgressId,
@@ -642,7 +665,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			await setRole(columns.todoId, "backlog");
 			await setRole(columns.inProgressId, "todo");
 
-			const waiting = await createBoardCard(columns.todoId, "second backlog");
+			const waiting = await createBoardCard(
+				columns.backlogId,
+				"second backlog",
+				columns.todoId,
+			);
 			const stay = await patchBoardStatus(
 				waiting.key,
 				statuses.backlogId,

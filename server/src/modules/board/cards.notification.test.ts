@@ -132,8 +132,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			const signableColumn = await db
 				.insertInto("columns")
 				.values({
-					title: "Done",
-					position: 2000,
+					title: "Assigned backlog",
+					status_role: "backlog",
+					position: 500,
 					workspace_id: workspaceId,
 					is_signable: true,
 					signable_assignee_id: assigneeId,
@@ -196,9 +197,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 			const res = await request(app)
 				.post(`/workspaces/${workspaceId}/cards`)
-				.send({ columnId: signableColumnId, title: "Fix bug" });
+				.send({ columnId, title: "Fix bug" });
 
 			expect(res.status).toBe(201);
+			expect(res.body.columnId).toBe(signableColumnId);
 			expect(received).toHaveLength(1);
 			expect(
 				(received[0] as { payload: { assigneeId: number } }).payload.assigneeId,
