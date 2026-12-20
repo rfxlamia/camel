@@ -409,3 +409,12 @@ H4 DONE @ 502cd466. MyWorkPage.newTask.test.tsx: 5 passed (5). make check passed
 ### Layer 3 closing audit
 
 AC5 forms MET @ 58c44cca, audit PASS. make test-gate on 1afc860f: 1902 server passed, 91 skipped, 2947 client passed, 163 and 192 additional checks passed. Earlier workspace-id.strict failure passed all 60 on focused replay and did not recur on this gate. Bug hunt: no Medium or higher. Confirmed loading-state status in BoardPageSurface:152–159 and BoardToolbar:71–89 (#425), stale 409 toast in useBoardPageActions:30–31 (#426), and obsolete group label in TrackerSection:151 (#427, entry retired by C2).
+
+### H5 plan — navigation order regression
+
+- Red make test-gate: TrackerPage.test.tsx expected Tracker at 4, received -1. Other 2947 client tests passed.
+- Update only the test. Keep the Board presence check, assert adjacent Board, Projects and Messages and reject /tracker.
+- Run make test-focused WORKSPACE=client FILE=src/pages/TrackerPage.test.tsx, make check, make test-gate.
+
+Round 1 APPROVED. Rename the test for the new order.
+H5 DONE @ 1e4b816e. Tests 71 passed (71). make check passed.
