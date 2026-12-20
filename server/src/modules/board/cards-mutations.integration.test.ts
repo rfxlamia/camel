@@ -152,8 +152,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 	() => {
 		it("rejects concurrent creates beyond the WIP limit", async () => {
 			const col = await pool.query(
-				`INSERT INTO columns (title, position, wip_limit, is_done, workspace_id)
-         VALUES ('Doing', 1000, 1, false, $1) RETURNING id`,
+				`INSERT INTO columns (title, position, wip_limit, is_done, workspace_id, status_role)
+         VALUES ('Doing', 1000, 1, false, $1, 'backlog') RETURNING id`,
 				[WORKSPACE_ID],
 			);
 			const colId = col.rows[0].id;
@@ -179,15 +179,24 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(rows.rows[0].n).toBe(1);
 		});
 
-		it("rejects a missing columnId with a clean 400, not a leaked DB error", async () => {
+		it("chooses Backlog without a column hint", async () => {
+			const col = await pool.query(
+				"INSERT INTO columns (title, position, workspace_id, status_role) VALUES ('Inbox', 1, $1, 'backlog') RETURNING id",
+				[WORKSPACE_ID],
+			);
 			const res = await request(app)
 				.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
 				.send({ title: "no column" });
-
-			expect(res.status).toBe(400);
-			expect(res.body.error).toBe("columnId must be an integer");
+			expect(res.status).toBe(201);
+			expect(res.body.columnId).toBe(col.rows[0].id);
 		});
-
+		it("reports a missing Backlog", async () => {
+			const res = await request(app)
+				.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
+				.send({ title: "no backlog" });
+			expect(res.status).toBe(409);
+			expect(res.body.error).toMatch(/Backlog/);
+		});
 		it("rejects a non-integer columnId with a clean 400, not a leaked DB error", async () => {
 			const res = await request(app)
 				.post(`/api/workspaces/${WORKSPACE_ID}/cards`)

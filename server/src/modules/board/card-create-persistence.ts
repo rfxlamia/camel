@@ -69,19 +69,19 @@ async function insertCreatedCard(
 ): Promise<number> {
 	const identity = await allocateCardIdentity(trx, {
 		workspaceId: input.workspaceId,
-		columnId: input.columnId,
+		columnId: prepared.column.id,
 	});
 	const inserted = await trx
 		.insertInto("cards")
 		.values({
-			column_id: input.columnId,
+			column_id: prepared.column.id,
 			title: input.title,
 			description: input.description,
 			due_date: prepared.dueDate,
 			priority_id: prepared.metadata.priorityId ?? null,
 			project_id: prepared.metadata.projectId ?? null,
 			phase_id: prepared.metadata.phaseId ?? null,
-			position: sql<number>`COALESCE((SELECT MAX(position) FROM cards WHERE column_id = ${input.columnId} AND workspace_id = ${input.workspaceId} AND deleted_at IS NULL), 0) + ${POSITION_GAP}`,
+			position: sql<number>`COALESCE((SELECT MAX(position) FROM cards WHERE column_id = ${prepared.column.id} AND workspace_id = ${input.workspaceId} AND deleted_at IS NULL), 0) + ${POSITION_GAP}`,
 			workspace_id: input.workspaceId,
 			key_number: identity.keyNumber,
 			status_id: identity.statusId,
@@ -122,7 +122,7 @@ async function recordCreatedCardActivity(
 ): Promise<void> {
 	await recordActivity(trx, input.actor, input.workspaceId, "create", {
 		cardId,
-		toColumnId: input.columnId,
+		toColumnId: prepared.column.id,
 		payload: {
 			cardTitle: input.title,
 			...(prepared.dueDate === null ? {} : { dueDate: prepared.dueDate }),

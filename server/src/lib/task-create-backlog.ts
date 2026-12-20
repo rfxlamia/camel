@@ -1,0 +1,41 @@
+import { sql } from "kysely";
+import { firstColumnForSlot } from "../core/column-status-map.js";
+import { checkWipLimit } from "../core/wip.js";
+import type { DBExecutor } from "../db/kysely.js";
+import { getHumanColumns } from "./helpers.js";
+
+/** Call after workspace and metadata locks, in the transaction that inserts the task. */
+export async function lockTaskBacklog(trx: DBExecutor, workspaceId: number) {
+	const columns = await getHumanColumns(trx, workspaceId);
+	const id = firstColumnForSlot(columns, "backlog");
+	if (id === undefined) return { kind: "missing" } as const;
+	const column = await trx
+		.selectFrom("columns")
+		.select(["id", "wip_limit", "is_signable", "signable_assignee_id"])
+		.where("workspace_id", "=", workspaceId)
+		.where("board_id", "is", null)
+		.where("id", "=", id)
+		.where("is_done", "=", false)
+		.where("status_role", "=", "backlog")
+		.forUpdate()
+		.executeTakeFirst();
+	if (!column) return { kind: "missing" } as const;
+	if (column.wip_limit !== null) {
+		const { n } = await trx
+			.selectFrom("cards")
+			.select(sql<number>`count(*)::int`.as("n"))
+			.where("workspace_id", "=", workspaceId)
+			.where("column_id", "=", id)
+			.where("deleted_at", "is", null)
+			.executeTakeFirstOrThrow();
+		if (
+			!checkWipLimit({
+				currentCount: n,
+				wipLimit: column.wip_limit,
+				isSameColumn: false,
+			}).allowed
+		)
+			return { kind: "full" } as const;
+	}
+	return { kind: "ready", column } as const;
+}

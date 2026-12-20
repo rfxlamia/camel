@@ -1,0 +1,183 @@
+# Hotfix Loop — #403 Retire Tracker navigation
+
+- Issue: https://github.com/rfxlamia/camel/issues/403
+- Branch: wt/403-tracker
+- Baseline SHA: 7e3a3185
+- Education: implement-by-agent
+- Sync: off
+- Pacing: batch authorized by AGENTS.md
+- advisor approval: wording-only amendments to AC1–AC4 (testable procedure, tab=projects carve-out on index redirect, AC3 hold as valid outcome)
+
+## Acceptance Criteria (frozen 2026-12-20)
+
+| AC | Statement | Status | Evidence |
+|---|---|---|---|
+| AC1 | Keep /tracker/:key detail and title, /tracker/p/:projectId project with view and hash, /tracker?tab=projects directory, TrackerDetailPage, LegacyProjectRedirect and tracker items API. Compare wrong-workspace behavior for all three with baseline. | FAILING | — |
+| AC2 | Start Focus on a columnless task before upgrade and return to the same key and detail afterward. Verify global search result and cold bookmark. | FAILING | — |
+| AC3 (amended A1) | At 390×844 search, create automatically in Backlog and edit after reload. Compare status, priority, phase, assignee, label, date and project. Hold retirement for other essential gaps. | FAILING | — |
+| AC4 | After #400–402 pass and AC3 clears, redirect only /tracker to Workspace List except tab=projects to Projects. Test against prefix redirects. Remove desktop and mobile Tracker navigation including NAV_ITEMS and KANBAN_NAV. | FAILING | — |
+| AC5 (A1) | New workspace tasks start in the first effective Backlog by position and ID without a status or column picker. Preserve metadata and legacy edits. No fallback when missing or WIP-full. Exclude agent output cards. | FAILING | — |
+
+## Chunks
+
+| # | Scope | Completes | Advances | Status | Commit |
+|---|---|---|---|---|---|
+| C1 | Original mobile parity | — | — | SPLIT (superseded by A1) | — |
+| C1a | Shared destination | — | AC5 | DONE | 2342e03f |
+| C1b | Board API | — | AC5 | DONE | 0ec04fbf |
+| C1c | Work item and Tracker APIs | — | AC5 | SPLIT | — |
+| C1d | GitHub issues | — | AC5 | TODO | — |
+| C1e | Board, List and Project forms | — | AC3, AC5 | SPLIT | — |
+| C1f | My Work and mobile parity | AC3, AC5 | — | TODO | — |
+| C2 | Index and compatibility | AC1, AC2 | AC4 | TODO | — |
+| C3 | Menu retirement | AC4 | — | TODO | — |
+
+## Reviews and evidence
+
+### H8 — DB integration follow-up for #422
+
+**Verification**
+
+AC5 layer audit PASS at ff2a3d21. make test-gate passed (1902 server and 2944 client). With TZ=UTC on a fresh isolated PostgreSQL and Redis, npm run test:integration:routes --workspace=server -- --no-cache $(node scripts/list-integration-tests.mjs) passed all 110 files, 749 tests passed and 1 skipped. Cached suite ordering separately reproduced users_pkey collisions tracked in #396. No application or agent changes.
+
+Plan: reproduce the selected CI tests, verify first Backlog for all hints, set up other roles through versioned moves and test auto-assignment on the first Backlog. Round 1 REVISE for started_at on entry into Todo. Round 2 and role fixture addendum APPROVED. Preserve the Todo timestamp through a WIP rejection and Review move.
+
+Red: eight obsolete creation assumptions across four suites. Green: 19 unified, 9 identity, 5 notification, 2 role and 5 merged read tests passed with TZ=UTC. Local date expectations differed in Asia/Jakarta. make check and make typecheck passed.
+
+### C1 APPROVED round 1
+- Check mobile Workspace List against Tracker in PR demo at 390×844.
+- Search, create a columnless task, edit and reload it. Compare status, priority, phase, assignee, label, date and project controls.
+- Record results in the ledger and hold retirement on an essential gap. Run UnifiedBoardList tests and make check.
+
+Warning accepted: check empty search, missing groups and alternate creation paths.
+
+C1 BLOCKED at 7e3a3185. No implementation draft. Product decision required for direct creation without a column or project. Hold both retirement steps to keep Tracker reachable. #400–402 closed. No issue sync.
+
+Ardia PR demo, 390×844 same-origin iframe (viewport command rejected the profile tab). Search PD-1, create from its project group, search Review welcome, change Backlog to Todo, reload and reopen List. Output excerpts:
+
+    Tanpa kolom
+    PD-5
+    Review welcome draft
+    Todo
+    Properties
+    Close
+    Set date
+    Set project
+    Set phase
+    Priority
+    Assignees
+    Labels
+
+Search PD-2 under Project grouping:
+
+    No project
+    PD-2
+    Ship the welcome copy
+
+No group creation button. Empty search result and toolbar:
+
+    No tasks match your search.
+    New task
+    Column
+    Select a column
+    To do
+    Done
+
+BoardToolbar.tsx:117 requires a column. UnifiedBoardList.tsx:241 requires a named project group and useTrackerCreateModal.ts:84 locks the project. TrackerPage.tsx:142 opens without defaults. Mobile Tracker New item shows:
+
+    Project
+    Phase
+    Create more
+    Cancel
+    Create item
+
+make test-focused WORKSPACE=client FILE=src/features/board/UnifiedBoardList.test.tsx && make check (exit 0)
+
+    Test Files  1 passed (1)
+    Tests  12 passed (12)
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+
+## Amendments
+
+A1, 2026-12-20. Original AC3: At 390×844 search, create and edit. Compare status, priority, phase, assignee, label, date and project. Hold retirement for essential gaps and ask user on borderline actions. List can ship separately.
+
+User approval (later clarification supersedes the earlier column and status selectors):
+> sekalian di #403. semua jalur pembuatan tugas wajib memilih kolom.
+> bukan kolom. lebih tepatnya status. karena dari status itu, menentukan tugas masuk ke kolom mana
+> selalu masuk ke kolom dengan status backlog saja. jauh lebih sederhana
+> iya betul. pipeline agent itu bukan tugas jadi jangan disamakan
+
+AC3 (amended A1, FAILING): repeat the mobile flow with automatic Backlog creation and edit after reload. Retiring columnless creation is intentional. Retain the hold for other essential gaps.
+
+AC5 (A1, FAILING): New workspace tasks start in Backlog without a status or column picker, including Board quick add, List, Project and My Work. Resolve the first effective human Backlog by position and ID. Never create a columnless task or silently fall back to another role. Preserve existing task edits. Agent pipeline output cards are outside scope.
+
+Resume at 00483251: clean branch, no draft, no DONE chunks. Issue comments unchanged. Baseline make test-gate exited 0:
+
+    Test Files  189 passed | 11 skipped (200)
+    Tests  1894 passed | 91 skipped (1985)
+    Test Files  301 passed (301)
+    Tests  2944 passed (2944)
+
+### C1a
+
+Round 1 REVISE: test first and verify scope and effective role after locking. Round 2 plan:
+
+- Write `task-create-backlog.test.ts` first and run `make test-focused WORKSPACE=server FILE=src/lib/task-create-backlog.test.ts` to confirm failure. Cover ordering, Done exclusion, missing, changed role, full first of two Backlogs and live counts.
+- Add `server/src/lib/task-create-backlog.ts` for callers holding workspace and metadata locks in the insert transaction. Use `getHumanColumns` and `firstColumnForSlot`.
+- Lock the selected ID with workspace, null board, non-Done and Backlog filters. Apply `checkWipLimit` to live cards. Return ready, missing or full without fallback.
+- Rerun focused tests and `make check`.
+Round 2 APPROVED, 0 CRITICAL, 0 WARNING.
+
+Verification @ 2342e03f, focused suite then make check (exit 0):
+
+     Test Files  1 passed (1)
+          Tests  4 passed (4)
+    Checked 1668 files in 775ms. No fixes applied.
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+
+### C1b APPROVED round 1
+
+- Add failing Board validation tests for omitted and legacy column IDs, automatic Backlog selection, missing and full responses.
+- In `card-create-validation.ts` and `card-create-types.ts` accept optional integer column hints, discard them, preserve status rejection and lock metadata before `lockTaskBacklog`.
+- Use the locked column for identity, position, insert and activity in `card-create-persistence.ts`. Return 409 for missing or full Backlog in `card-create.ts`. Preserve attachments, signable checks and metadata.
+- Run focused Board tests, typecheck and `make check`.
+
+Warning accepted: make integration Backlog fixtures explicit and update omitted-column expectations. Keep malformed ID rejection.
+GitHub decision (user): “Lewati pembuatan kartu dan catat alasannya. Jangan pindah ke status lain.”
+
+Verification @ 0ec04fbf, make test-focused WORKSPACE=server FILE=src/modules/board/card-create-validation.test.ts, make check and make typecheck (exit 0). Integration tests pending isolated database.
+
+     Test Files  1 passed (1)
+          Tests  17 passed (17)
+    Checked 1668 files in 834ms. No fixes applied.
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
+
+### Scope review after C1b
+
+Paused before C1c implementation. The original eight-chunk estimate grouped independent changes. Ten hotfix-sized slices are now identified. C1a and C1b are committed. The remaining slices are:
+
+| Chunk | Verification | Advances | Completes |
+|---|---|---|---|
+| C1c1 | Legacy columnless fixtures retain reorder, delete, edit and old-key coverage without using the changed create endpoints | AC1, AC5 | — |
+| C1c2 | Both work-item POST routes create Board rows with Backlog identity, Board position, plan position, metadata, activity and live events | AC5 | — |
+| C1d | GitHub opening or recovering an unlinked issue uses Backlog only and logs missing/full skips | AC5 | — |
+| C1e1 | Board toolbar and inline add use automatic Backlog and show destination errors | AC3, AC5 | — |
+| C1e2 | Shared List and Project form omits the status picker and retains project and phase | AC3, AC5 | — |
+| C1f | My Work removes remembered Tracker fallback and destination selectors. Repeat mobile parity | — | AC3, AC5 |
+| C2 | Index and compatibility, including pre-upgrade Focus | AC4 | AC1, AC2 |
+| C3 | Menu retirement | — | AC4 |
+
+Evidence: tracker-writes.merged.integration.test.ts:151–249 relies on POST producing columnless rows for unrelated legacy operations. tracker-item-create-queries.ts filters plan positions to null columns. BoardToolbar and BoardPageSurface manage column selection separately from TrackerCreateModal and My Work. The branch already changes ten files including this ledger. Separate PRs are needed to keep each at or below twenty files. No PR or push yet. Baseline full suite predates the code changes. Integration tests have not run against the shared database.
+
+## Stacked delivery
+
+User override: “lanjut hotfix-in-loop saja. pecah jadi beberapa PR stacked”
+Batch resumed beyond eight chunks. Each intermediate PR references #403, retains the remaining AC list and targets its predecessor. Only the final PR may claim completion. First layer: C1a and C1b, Board creation only.

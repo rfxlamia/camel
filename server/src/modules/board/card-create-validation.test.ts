@@ -136,3 +136,55 @@ describe("prepareCreateRequest checklist", () => {
 		expect(mockValidateAttachmentPairs).not.toHaveBeenCalled();
 	});
 });
+
+vi.mock("../../lib/task-create-backlog.js", () => ({
+	lockTaskBacklog: vi.fn(),
+}));
+vi.mock("../../lib/work-item-create-metadata.js", () => ({
+	validateTaskCreateMetadata: vi.fn(async () => ({
+		valid: true,
+		metadata: {},
+		fieldErrors: {},
+	})),
+}));
+
+import { lockTaskBacklog } from "../../lib/task-create-backlog.js";
+import { prepareCreate } from "./card-create-validation.js";
+
+describe("automatic Backlog", () => {
+	it.each([
+		{},
+		{ columnId: 99 },
+	])("selects the locked destination for %o", async (hint) => {
+		const req = await prepareCreateRequest(
+			jsonReq({ ...hint, title: "Inbox" }),
+			7,
+		);
+		if (req.kind !== "ready") throw Error(req.error);
+		const column = {
+			id: 2,
+			is_signable: false,
+			signable_assignee_id: null,
+			wip_limit: null,
+		};
+		vi.mocked(lockTaskBacklog).mockResolvedValue({ kind: "ready", column });
+		expect(await prepareCreate({} as never, req.input)).toMatchObject({
+			kind: "ready",
+			column,
+		});
+	});
+	it.each([
+		["missing", "missing_backlog"],
+		["full", "wip"],
+	] as const)("reports %s", async (kind, expected) => {
+		const req = await prepareCreateRequest(
+			jsonReq({ title: "Inbox", columnId: 99 }),
+			7,
+		);
+		if (req.kind !== "ready") throw Error(req.error);
+		vi.mocked(lockTaskBacklog).mockResolvedValue({ kind });
+		expect(await prepareCreate({} as never, req.input)).toEqual({
+			kind: expected,
+		});
+	});
+});

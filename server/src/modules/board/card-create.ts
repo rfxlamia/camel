@@ -19,11 +19,11 @@ function respondToCreateFailure(
 	res: Response,
 	result: Exclude<CreateResult, { kind: "ok" }>,
 ): Response {
-	if (result.kind === "not_found_column") {
-		return res.status(404).json({ error: "column not found" });
+	if (result.kind === "missing_backlog") {
+		return res.status(409).json({ error: "No Backlog column is configured" });
 	}
 	if (result.kind === "wip") {
-		return res.status(409).json({ error: "WIP limit reached for this column" });
+		return res.status(409).json({ error: "WIP limit reached for Backlog" });
 	}
 	return sendValidationError(res, {
 		error: "Some card fields are invalid",

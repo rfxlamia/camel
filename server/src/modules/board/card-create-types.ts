@@ -20,7 +20,7 @@ export type HydratedCard = Awaited<
 	ReturnType<typeof hydrateCardResponses>
 >[number];
 export type CreateResult =
-	| { kind: "not_found_column" }
+	| { kind: "missing_backlog" }
 	| { kind: "wip" }
 	| { kind: "bad_request"; fieldErrors: Record<string, string> }
 	| {
@@ -30,7 +30,7 @@ export type CreateResult =
 			attachments: Array<{ id: number; mimeType: string; createdAt: string }>;
 	  };
 export type PreparedCreate =
-	| { kind: "not_found_column" }
+	| { kind: "missing_backlog" }
 	| { kind: "wip" }
 	| { kind: "bad_request"; fieldErrors: Record<string, string> }
 	| {
@@ -42,7 +42,6 @@ export type PreparedCreate =
 
 export type CreateInput = {
 	workspaceId: number;
-	columnId: number;
 	body: CreateBody;
 	actor: AuthUser;
 	title: string;
