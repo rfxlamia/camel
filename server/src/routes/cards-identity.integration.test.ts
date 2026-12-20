@@ -132,7 +132,7 @@ afterAll(async () => {
 describe.skipIf(!process.env.RUN_INTEGRATION)(
 	"card identity allocation",
 	() => {
-		it("allocates In Review status/key and returns the shared T3 response shape", async () => {
+		it("ignores the Review hint, allocates Backlog status/key and returns the shared T3 response shape", async () => {
 			const backlog = await addColumn("Inbox", 1024);
 			await addColumn("Ready", 2048);
 			await addColumn("In Progress", 3072);
@@ -145,10 +145,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 			expect(response.status).toBe(201);
 			expect(response.body.key).toBe("IT-1");
-			expect(response.body.status.slot).toBe("in_progress");
+			expect(response.body.status.slot).toBe("backlog");
 			expect(response.body.status.kind).toBe("status");
-			expect(response.body.columnId).toBe(review);
-			expect(backlog).toBeDefined();
+			expect(response.body.columnId).toBe(backlog);
 		});
 
 		it("rejects statusId on POST and PATCH before changing the database", async () => {
@@ -258,15 +257,25 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
 				.send({ columnId: todo, title: "Move me" });
 			expect(created.status).toBe(201);
-			expect(created.body.status.slot).toBe("todo");
+			expect(created.body.status.slot).toBe("backlog");
 			const cardId = created.body.id as number;
-			const initialVersion = created.body.version as number;
+			const placed = await request(app)
+				.post(`/api/workspaces/${WORKSPACE_ID}/cards/${cardId}/move`)
+				.send({ toColumnId: todo, index: 0, version: created.body.version })
+				.expect(200);
+			expect(placed.body.status.slot).toBe("todo");
+			expect(placed.body.startedAt).not.toBeNull();
+			const initialVersion = placed.body.version as number;
 			expect(created.body.startedAt).toBeNull();
 
 			const blocker = await request(app)
 				.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
 				.send({ columnId: review, title: "WIP blocker" });
 			expect(blocker.status).toBe(201);
+			await request(app)
+				.post(`/api/workspaces/${WORKSPACE_ID}/cards/${blocker.body.id}/move`)
+				.send({ toColumnId: review, index: 0, version: blocker.body.version })
+				.expect(200);
 
 			const wipBlocked = await request(app)
 				.post(`/api/workspaces/${WORKSPACE_ID}/cards/${cardId}/move`)
@@ -308,7 +317,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			).rows[0]!;
 			expect(beforeMove.status_id).toBe(todoStatusId);
 			expect(beforeMove.column_id).toBe(todo);
-			expect(beforeMove.started_at).toBeNull();
+			expect(beforeMove.started_at?.toISOString()).toBe(placed.body.startedAt);
 
 			const move = await request(app)
 				.post(`/api/workspaces/${WORKSPACE_ID}/cards/${cardId}/move`)
@@ -317,7 +326,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(move.body.columnId).toBe(review);
 			expect(move.body.status.slot).toBe("in_progress");
 			expect(move.body.version).toBe(initialVersion + 1);
-			expect(move.body.startedAt).not.toBeNull();
+			expect(move.body.startedAt).toBe(placed.body.startedAt);
 
 			const afterMove = (
 				await pool.query<{ status_id: number; column_id: number }>(
