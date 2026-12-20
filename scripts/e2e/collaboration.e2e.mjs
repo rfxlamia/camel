@@ -141,8 +141,17 @@ test("a card takes a checklist item and a comment", async () => {
 	await comments
 		.getByRole("textbox", { name: "Write a comment" })
 		.fill("Looks good to me");
+	const commentUrl = wsApi(`/cards/${cardId}/comments`);
+	const posted = page.waitForResponse(
+		(response) =>
+			response.request().method() === "POST" && response.url() === commentUrl,
+	);
 	await comments.getByRole("button", { name: "Comment", exact: true }).click();
-	await comments.getByText("Looks good to me").first().waitFor();
+	assert.equal((await posted).status(), 201);
+	await comments
+		.getByRole("listitem")
+		.getByText("Looks good to me", { exact: true })
+		.waitFor();
 
 	const items = await page.request.get(wsApi(`/cards/${cardId}/checklist`));
 	assert.equal(items.status(), 200);
@@ -150,7 +159,7 @@ test("a card takes a checklist item and a comment", async () => {
 		(await items.json()).items.map((item) => item.title),
 		["Write tests"],
 	);
-	const saved = await page.request.get(wsApi(`/cards/${cardId}/comments`));
+	const saved = await page.request.get(commentUrl);
 	assert.equal(saved.status(), 200);
 	assert.deepEqual(
 		(await saved.json()).comments.map((comment) => comment.body),
