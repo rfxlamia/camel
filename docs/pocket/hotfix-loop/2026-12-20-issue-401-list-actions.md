@@ -24,8 +24,8 @@ Source: issue #401 acceptance criteria and scope.
 |---|-------|-----------|----------|--------|--------|
 | C1 | Project group creation | AC1 | — | DONE | 23d16a98 |
 | C2 | Inline metadata editing and rollback | AC2 | — | DONE | 54e83faf |
-| C3 | Status editing through the existing server mapping and WIP enforcement | AC3 | — | TODO | — |
-| C4 | Live row patching and reconnect refresh | AC4 | — | TODO | — |
+| C3 | Status editing through the existing server mapping and WIP enforcement | AC3 | — | IN_PROGRESS | 3f779f87 |
+| C4 | Live row patching and reconnect refresh | AC4 | — | IN_PROGRESS | — |
 
 ## Log
 
@@ -68,3 +68,21 @@ The reviewer approved the plan and requested coverage for refetches completing a
 - `make check`: `Work item mutation routing check passed.` and `Feature module check passed.`
 - `make typecheck`: server and client compilation exited 0.
 - Ardia PR demo: `PATCH /api/workspaces/113/cards/662 → 200` and `PATCH /api/workspaces/113/work-items/PD-3 → 200`. A no-cache list read returned PD-1 with priority Medium and `dueDate: "2026-12-28"`, and PD-3 with priority Low and `endDate: "2026-12-27"`.
+
+### C3 plan and verification
+
+- Write and run failing List tests for status selection, server-selected destination, columnless status, and WIP rejection before implementation.
+- Add the existing TrackerPropertyPicker to UnifiedListMetadata and call the shared versioned status mutation.
+- Use newer server placement over the Board cache and preserve existing placement when versions tie.
+- Run List and server status tests plus make check, then verify the demo flows.
+
+Independent review approved. At `3f779f87`, the List suite progressed from `3 failed | 8 passed` to `11 passed`. The server write suite reported `20 passed`, the patch suite `2 passed`, and mutation and feature module checks passed. The List test asserts the mapped destination, original placement after WIP rejection, and continued absence of a column for Tracker rows. Live server WIP verification remains pending.
+
+### C4 plan approved
+
+- Write and run failing subscription regressions for both item kinds, explicit reconnect reload and protection from stale snapshots.
+- Reuse useLiveItemSubscription with stable List state, queue, tombstones, and reload callback.
+- Filter tombstones from snapshots and retain fallback for reconnect and relevant events that require a full load.
+- Run List and live handler tests, make check, and verify in demo tabs.
+
+Independent review approved and requested production-shaped event identities and late-response protection.
