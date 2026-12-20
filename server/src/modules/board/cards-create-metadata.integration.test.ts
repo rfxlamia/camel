@@ -121,7 +121,7 @@ async function setup(): Promise<Fixtures> {
 	);
 	await seedTrackerVocabulary(db, WORKSPACE_ID);
 	const columns = await query<{ id: number }>(
-		"INSERT INTO columns (workspace_id, title, position, is_signable, signable_assignee_id) VALUES ($1, 'To do', 1024, false, NULL), ($1, 'Done', 2048, true, 2) RETURNING id",
+		"INSERT INTO columns (workspace_id, title, position, is_signable, signable_assignee_id, status_role) VALUES ($1, 'To do', 1024, false, NULL, 'backlog'), ($1, 'Assigned', 2048, true, 2, 'backlog') RETURNING id",
 		[WORKSPACE_ID],
 	);
 	const vocabularies = await query<{ id: number; kind: string }>(
@@ -219,6 +219,9 @@ integration("POST /cards — atomic metadata create", () => {
 	});
 
 	it("Deduplicate the same automatic and explicit assignee", async () => {
+		await pool.query("UPDATE columns SET position = 1 WHERE id = $1", [
+			fixtures.signableColumnId,
+		]);
 		const assigned: unknown[] = [];
 		domainBus.on(EVENTS.CARD_ASSIGNED, (event) => assigned.push(event));
 		const response = await request(app)
@@ -319,6 +322,9 @@ integration("POST /cards — atomic metadata create", () => {
 	});
 
 	it("Merge explicit and signable-column assignees", async () => {
+		await pool.query("UPDATE columns SET position = 1 WHERE id = $1", [
+			fixtures.signableColumnId,
+		]);
 		const response = await request(app)
 			.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
 			.send({
@@ -333,6 +339,9 @@ integration("POST /cards — atomic metadata create", () => {
 	});
 
 	it("Reject a stale signable-column assignee", async () => {
+		await pool.query("UPDATE columns SET position = 1 WHERE id = $1", [
+			fixtures.signableColumnId,
+		]);
 		await pool.query(
 			"DELETE FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
 			[WORKSPACE_ID, RAFI_ID],
@@ -479,6 +488,9 @@ integration("POST /cards — atomic metadata create", () => {
 	});
 
 	it("keeps Board success when assignment notification fails", async () => {
+		await pool.query("UPDATE columns SET position = 1 WHERE id = $1", [
+			fixtures.signableColumnId,
+		]);
 		let publications = 0;
 		domainBus.on(EVENTS.CARD_ASSIGNED, () => {
 			publications += 1;
