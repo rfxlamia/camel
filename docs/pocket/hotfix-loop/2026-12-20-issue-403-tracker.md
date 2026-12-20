@@ -293,3 +293,23 @@ H2 DONE @ 58c44cca
     Feature module check passed.
     > @camel/server@0.1.0 typecheck
     > @camel/client@0.1.0 typecheck
+### C1f IN_PROGRESS wt/403-mywork based on 4c1fce6d
+
+- First test old remembered Tracker targets, Backlog-only selection, unavailable Backlog, workspace changes and retained drafts in My Work.
+- Reuse the Board Backlog resolver via the feature export. Keep workspace selection, remove column and destination choices, and always submit through `createCard` with creator assignment.
+- Remove obsolete creation status controls and commands, preserve edit controls, and show actionable missing or full messages without losing focus or draft.
+- Run focused My Work and shared creation suites, `make check`, typecheck and Ardia.
+
+APPROVED round 1. Show 409 without the removed column control and retain only supported metadata.
+C1f implementation DONE @ 7886feed. Focused tests, make check and typecheck:
+    -MyWorkNewTaskDialog.test.tsx:      Tests  22 passed (22)
+    -myWorkNewTaskDefaults.test.ts:      Tests  14 passed (14)
+    -useMyWorkNewTask.test.ts:      Tests  27 passed (27)
+    mshared:      Tests  32 passed (32)
+    -MyWorkFormControls:      Tests  7 passed (7)
+    -TrackerCreateMetadataFields:      Tests  3 passed (3)
+    mycheck:Work item mutation routing check passed.
+    mycheck:Event write routing check passed.
+    mycheck:Feature module check passed.
+    mycheck:> @camel/server@0.1.0 typecheck
+    mycheck:> @camel/client@0.1.0 typecheck
