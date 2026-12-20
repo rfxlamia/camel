@@ -2,8 +2,10 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const deleteColumn = vi.fn();
+const createCard = vi.fn();
 vi.mock("../../api", () => ({
 	api: {
+		createCard: (...args: unknown[]) => createCard(...args),
 		deleteColumn: (...args: unknown[]) => deleteColumn(...args),
 	},
 	ApiError: class ApiError extends Error {
@@ -15,6 +17,7 @@ vi.mock("../../api", () => ({
 	},
 }));
 
+import { ApiError } from "../../api";
 import { useBoardPageActions } from "./useBoardPageActions";
 
 const cancelScheduledRefresh = vi.fn();
@@ -95,5 +98,45 @@ describe("useBoardPageActions onDeleteColumn contract", () => {
 		);
 		// One background retry refresh was scheduled.
 		expect(refresh).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe("useBoardPageActions onAddCard 409 feedback (#426)", () => {
+	async function addCardFailingWith(error: unknown) {
+		createCard.mockRejectedValue(error);
+		const { result } = renderActions();
+		let caught: unknown;
+		await act(async () => {
+			caught = await result.current
+				.onAddCard({ columnId: 4, title: "Stale" } as never)
+				.catch((e) => e);
+		});
+		return caught;
+	}
+
+	it("shows the missing Backlog response instead of a WIP warning", async () => {
+		const failure = new ApiError("No Backlog column is configured", 409);
+		const caught = await addCardFailingWith(failure);
+
+		expect(caught).toBe(failure);
+		expect(showToast).toHaveBeenCalledTimes(1);
+		expect(showToast).toHaveBeenCalledWith(
+			"No Backlog column is configured",
+			"warning",
+		);
+		expect(refresh).not.toHaveBeenCalled();
+	});
+
+	it("keeps the WIP warning for a WIP 409", async () => {
+		const failure = new ApiError("WIP limit reached for Backlog", 409);
+		const caught = await addCardFailingWith(failure);
+
+		expect(caught).toBe(failure);
+		expect(showToast).toHaveBeenCalledTimes(1);
+		expect(showToast).toHaveBeenCalledWith(
+			"WIP limit reached — finish something first.",
+			"warning",
+		);
+		expect(refresh).not.toHaveBeenCalled();
 	});
 });

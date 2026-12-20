@@ -77,7 +77,7 @@ function column(
 	};
 }
 
-function Fixture({ initial }: { initial: Column[] }) {
+function Fixture({ initial }: { initial: Column[] | null }) {
 	const [columns, setColumns] = useState<Column[] | null>(initial);
 	return (
 		<BoardPageSurface
@@ -118,7 +118,7 @@ const board = [
 	column(2, "Doing", [card(3, "Polish header")]),
 ];
 
-function view(initial: Column[] = board) {
+function view(initial: Column[] | null = board) {
 	return (
 		<MemoryRouter>
 			<ToastProvider>
@@ -128,7 +128,7 @@ function view(initial: Column[] = board) {
 	);
 }
 
-async function renderBoard(initial: Column[] = board) {
+async function renderBoard(initial: Column[] | null = board) {
 	let result: ReturnType<typeof render> | undefined;
 	await act(async () => {
 		result = render(view(initial));
@@ -409,5 +409,15 @@ describe("BoardPageSurface filters", () => {
 		expect(screen.getByText("Fix login")).toBeTruthy();
 		expect(screen.queryByText("Write docs")).toBeNull();
 		expect(screen.queryByText("Polish header")).toBeNull();
+	});
+});
+
+describe("New task while the board loads (#425)", () => {
+	it("keeps New task pending and announces no missing Backlog before columns arrive", async () => {
+		await renderBoard(null);
+		const newTask = screen.getByRole("button", { name: "New task" });
+		expect((newTask as HTMLButtonElement).disabled).toBe(true);
+		expect(newTask.getAttribute("aria-busy")).toBe("true");
+		expect(screen.queryByText("No Backlog column is configured")).toBeNull();
 	});
 });

@@ -818,3 +818,72 @@ test("shared fields use 16px text on touch screens (#362)", async () => {
 		await cdp.detach().catch(() => undefined);
 	}
 });
+
+// #425 and #426: the Board's New task feedback. Both cases are client-side,
+// so the network is faked with page.route instead of changing the shared demo
+// workspace's Backlog, which other e2e files use at the same time. Kept in
+// this file so it reuses its login (the e2e run is near the CI login budget).
+test("New task stays pending while the board loads, with no missing Backlog notice (#425)", async () => {
+	let release;
+	const held = new Promise((resolve) => {
+		release = resolve;
+	});
+	const boardRoute = "**/api/workspaces/*/board";
+	await page.route(boardRoute, async (route) => {
+		if (route.request().method() === "GET") await held;
+		await route.fallback();
+	});
+	try {
+		await page.goto(`${BASE_URL}/board`);
+		const newTask = page.getByRole("button", { name: "New task", exact: true });
+		await newTask.waitFor();
+		assert.equal(await newTask.isDisabled(), true, "New task while loading");
+		assert.equal(await newTask.getAttribute("aria-busy"), "true");
+		assert.equal(
+			await page.getByText("No Backlog column is configured").count(),
+			0,
+			"no missing Backlog notice while the board loads",
+		);
+		release();
+		await shown(LABELED_TITLE);
+		assert.equal(await newTask.isEnabled(), true, "New task once loaded");
+		assert.equal(await newTask.getAttribute("aria-busy"), null);
+	} finally {
+		release();
+		await page.unroute(boardRoute);
+	}
+});
+
+test("a stale New task that hits the missing Backlog 409 says so, not WIP (#426)", async () => {
+	const cardsRoute = "**/api/workspaces/*/cards";
+	await page.route(cardsRoute, (route) =>
+		route.request().method() === "POST"
+			? route.fulfill({
+					status: 409,
+					contentType: "application/json",
+					body: JSON.stringify({ error: "No Backlog column is configured" }),
+				})
+			: route.fallback(),
+	);
+	try {
+		await page.getByRole("button", { name: "New task", exact: true }).click();
+		const editor = page.getByRole("combobox", {
+			name: "Task title",
+			exact: true,
+		});
+		await editor.waitFor();
+		await editor.fill(`E2E stale backlog ${STAMP}`);
+		await page
+			.getByRole("button", { name: "Add to board", exact: true })
+			.click();
+		await page
+			.getByRole("status")
+			.filter({ hasText: "No Backlog column is configured" })
+			.waitFor();
+		assert.equal(await page.getByText("WIP limit reached").count(), 0);
+		await page.getByRole("button", { name: "Cancel", exact: true }).click();
+		await editor.waitFor({ state: "detached" });
+	} finally {
+		await page.unroute(cardsRoute);
+	}
+});
