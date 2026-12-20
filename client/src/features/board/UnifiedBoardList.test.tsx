@@ -8,7 +8,7 @@ import {
 import type { PropsWithChildren, ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
-import { api } from "../../api";
+import { ApiError, api } from "../../api";
 import { ToastProvider, useToastState } from "../../shared/ToastContext";
 import type { WorkItem } from "../tracker";
 import { UnifiedBoardList } from "./UnifiedBoardList";
@@ -207,5 +207,170 @@ it("offers task creation in a named project group", async () => {
 		expect(screen.getByRole("button", { name: "New task" })).toBeTruthy();
 	} finally {
 		request.mockRestore();
+	}
+});
+
+it("opens the existing metadata controls without changing the detail link", async () => {
+	const request = vi
+		.spyOn(api, "listWorkItems")
+		.mockResolvedValue([
+			{ ...row(1, "Board task"), source: "board", labels: [], assignees: [] },
+		]);
+	const subscribe = () => () => {};
+	try {
+		renderList(
+			<UnifiedBoardList
+				workspaceId={7}
+				board={{
+					connectionRevision: 0,
+					subscribeCardEvents: subscribe,
+					subscribeTrackerEvents: subscribe,
+				}}
+			/>,
+		);
+		await screen.findByText("Board task");
+		fireEvent.click(
+			screen.getByRole("button", { name: "More properties for W-1" }),
+		);
+		expect(
+			screen.getByRole("dialog", { name: "More properties for W-1" }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole("link", { name: /Board task/ }).getAttribute("href"),
+		).toBe("/board/card/1");
+	} finally {
+		request.mockRestore();
+	}
+});
+
+it.each([
+	"board",
+	"tracker",
+] as const)("rolls back rejected priority edits on %s rows", async (source) => {
+	const low = {
+		id: 1,
+		kind: "priority",
+		name: "Low",
+		position: 1,
+		colour: "",
+	} as const;
+	const high = { ...low, id: 2, name: "High", position: 2 };
+	const item = {
+		...row(1, "Task to edit"),
+		source,
+		version: 7,
+		priority: low,
+		labels: [],
+		assignees: [],
+	};
+	const request = vi.spyOn(api, "listWorkItems").mockResolvedValue([item]);
+	const error =
+		source === "board"
+			? new ApiError("Stale version", 409, "version_conflict")
+			: new Error("Offline");
+	const saveCard = vi.spyOn(api, "updateCard").mockRejectedValue(error);
+	const saveItem = vi.spyOn(api, "updateWorkItem").mockRejectedValue(error);
+	const subscribe = () => () => {};
+	try {
+		renderList(
+			<UnifiedBoardList
+				workspaceId={7}
+				priorities={[low, high]}
+				board={{
+					connectionRevision: 0,
+					subscribeCardEvents: subscribe,
+					subscribeTrackerEvents: subscribe,
+				}}
+			/>,
+		);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "More properties for W-1" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Priority: Low" }));
+		fireEvent.click(screen.getByRole("option", { name: "High" }));
+		await screen.findByText(
+			source === "board"
+				? "Someone else updated this item first — refreshed."
+				: "Couldn't change the priority. Check your connection and try again.",
+		);
+		expect(screen.getByRole("button", { name: "Priority: Low" })).toBeTruthy();
+		if (source === "board") {
+			expect(saveCard).toHaveBeenCalledWith(7, 1, {
+				priorityId: 2,
+				version: 7,
+			});
+			expect(saveItem).not.toHaveBeenCalled();
+			expect(request).toHaveBeenCalledTimes(2);
+		} else {
+			expect(saveItem).toHaveBeenCalledWith(7, "W-1", {
+				priorityId: 2,
+				version: 7,
+			});
+			expect(saveCard).not.toHaveBeenCalled();
+		}
+	} finally {
+		request.mockRestore();
+		saveCard.mockRestore();
+		saveItem.mockRestore();
+	}
+});
+
+it("keeps a saved priority when an older snapshot arrives after settlement", async () => {
+	const low = {
+		id: 1,
+		kind: "priority",
+		name: "Low",
+		position: 1,
+		colour: "",
+	} as const;
+	const high = { ...low, id: 2, name: "High" };
+	const item = {
+		...row(1, "Task"),
+		source: "tracker" as const,
+		version: 7,
+		priority: low,
+		assignees: [],
+		labels: [],
+	};
+	const stale = deferredRows();
+	const request = vi
+		.spyOn(api, "listWorkItems")
+		.mockResolvedValueOnce([item])
+		.mockReturnValueOnce(stale.promise);
+	const save = vi.spyOn(api, "updateWorkItem").mockResolvedValue({
+		...item,
+		priority: high,
+		version: 8,
+	});
+	let refresh: (() => void) | undefined;
+	const board = {
+		connectionRevision: 0,
+		subscribeCardEvents: (callback: () => void) => {
+			refresh = callback;
+			return () => {};
+		},
+		subscribeTrackerEvents: () => () => {},
+	};
+	try {
+		renderList(
+			<UnifiedBoardList
+				workspaceId={7}
+				board={board}
+				priorities={[low, high]}
+			/>,
+		);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "More properties for W-1" }),
+		);
+		act(() => refresh?.());
+		fireEvent.click(screen.getByRole("button", { name: "Priority: Low" }));
+		fireEvent.click(screen.getByRole("option", { name: "High" }));
+		await screen.findByRole("button", { name: "Priority: High" });
+		await act(async () => stale.resolve([item]));
+		expect(screen.getByRole("button", { name: "Priority: High" })).toBeTruthy();
+		expect(save).toHaveBeenCalledWith(7, "W-1", { priorityId: 2, version: 7 });
+	} finally {
+		request.mockRestore();
+		save.mockRestore();
 	}
 });

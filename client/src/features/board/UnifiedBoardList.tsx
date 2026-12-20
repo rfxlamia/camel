@@ -13,7 +13,12 @@ import {
 } from "../tracker";
 import type { useBoard } from "./BoardContext";
 import { ListColumnPicker } from "./ListColumnPicker";
+import {
+	type UnifiedListCatalogs,
+	UnifiedListMetadata,
+} from "./UnifiedListMetadata";
 import { groupUnifiedList, type UnifiedListGroupBy } from "./unifiedListGroups";
+import { useUnifiedListMetadata } from "./useUnifiedListMetadata";
 
 type LiveBoard = Pick<
 	ReturnType<typeof useBoard>,
@@ -30,16 +35,19 @@ function itemDetailPath(item: WorkItem) {
 export function WorkspaceBoardList(
 	props: Omit<
 		Parameters<typeof UnifiedBoardList>[0],
-		"projects" | "statuses" | "priorities"
+		"projects" | "statuses" | "priorities" | "labels" | "members"
 	>,
 ) {
-	const { project, status, priority } = useTaskMetadataCatalogs();
+	const { project, status, priority, label, assignee } =
+		useTaskMetadataCatalogs();
 	return (
 		<UnifiedBoardList
 			{...props}
 			projects={project.status === "ready" ? project.items : []}
 			statuses={status.status === "ready" ? status.items : []}
 			priorities={priority.status === "ready" ? priority.items : []}
+			labels={label.status === "ready" ? label.items : []}
+			members={assignee.status === "ready" ? assignee.items : []}
 		/>
 	);
 }
@@ -53,6 +61,8 @@ export function UnifiedBoardList({
 	projects = [],
 	statuses = [],
 	priorities = [],
+	labels,
+	members,
 }: {
 	workspaceId: number;
 	board: LiveBoard;
@@ -60,17 +70,26 @@ export function UnifiedBoardList({
 	projects?: readonly TrackerProject[];
 	statuses?: TrackerVocabulary[];
 	priorities?: TrackerVocabulary[];
+	labels?: UnifiedListCatalogs["labels"];
+	members?: UnifiedListCatalogs["members"];
 	onColumnChange?: (card: Card, columnId: number) => void;
 	filter?: (item: WorkItem) => boolean;
 }) {
-	const [items, setItems] = useState<WorkItem[]>();
 	const [createProjectId, setCreateProjectId] = useState<number>();
 	const [query, setQuery] = useState("");
 	const [groupBy, setGroupBy] = useState<UnifiedListGroupBy>("column");
 	const [failed, setFailed] = useState(false);
-	const retryRef = useRef<(() => void) | null>(null);
+	const retryRef = useRef<(() => Promise<boolean>) | null>(null);
 	const hasAcceptedRows = useRef(false);
 	const showToast = useShowToast();
+	const catalogs = { projects: [...projects], priorities, labels, members };
+	const { items, pendingKeys, acceptRows, changes } = useUnifiedListMetadata(
+		workspaceId,
+		catalogs,
+		statuses,
+		showToast,
+		() => retryRef.current?.() ?? Promise.resolve(false),
+	);
 	const {
 		subscribeCardEvents,
 		subscribeTrackerEvents,
@@ -85,24 +104,27 @@ export function UnifiedBoardList({
 		let latestRequest = 0;
 		let active = true;
 		const reload = async () => {
-			if (!active) return;
+			if (!active) return false;
 			const request = ++latestRequest;
+			const pending = pendingKeys();
 			setFailed(false);
 			try {
 				const rows = await api.listWorkItems(workspaceId);
-				if (request !== latestRequest) return;
+				if (request !== latestRequest) return false;
 				hasAcceptedRows.current = true;
-				setItems(rows);
+				acceptRows(rows, pending);
+				return true;
 			} catch {
-				if (request !== latestRequest) return;
+				if (request !== latestRequest) return false;
 				if (hasAcceptedRows.current)
 					showToast("Couldn't refresh tasks.", "error");
 				else setFailed(true);
+				return false;
 			}
 		};
 		const unsubscribeCards = subscribeCardEvents(() => void reload());
 		const unsubscribeTracker = subscribeTrackerEvents(() => void reload());
-		retryRef.current = () => void reload();
+		retryRef.current = reload;
 		void reload();
 		return () => {
 			active = false;
@@ -113,6 +135,8 @@ export function UnifiedBoardList({
 		};
 	}, [
 		workspaceId,
+		acceptRows,
+		pendingKeys,
 		subscribeCardEvents,
 		subscribeTrackerEvents,
 		connectionRevision,
@@ -242,6 +266,11 @@ export function UnifiedBoardList({
 										<span className="text-muted">{item.key}</span>
 										<span>{item.title}</span>
 									</Link>
+									<UnifiedListMetadata
+										item={item}
+										catalogs={catalogs}
+										changes={changes}
+									/>
 								</li>
 							);
 						})}

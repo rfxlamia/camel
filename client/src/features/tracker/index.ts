@@ -61,6 +61,11 @@ export {
 } from "./trackerAuxiliaryState";
 export type { RevealTrackerGroup } from "./trackerItemChanges";
 export {
+	createTrackerItemChanges,
+	type TrackerItemChanges,
+} from "./trackerItemChanges";
+export { mergeIncomingItems } from "./trackerItemPatch";
+export {
 	readCollapsedPhases,
 	writeCollapsedPhases,
 } from "./trackerProjectOrdering";
