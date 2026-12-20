@@ -424,3 +424,15 @@ H5 DONE @ 1e4b816e. Tests 71 passed (71). make check passed.
 AC3 and AC5 My Work MET. Audit PASS on a16cdd23, last code 502cd466. make test-gate: 1902 server passed, 91 skipped, 2944 client passed, 163 and 192 other checks passed. Ardia 390×844: searched PD-5, created PD-6 in Backlog, edited to Done, reloaded and searched PD-6. Properties included date, project, phase, priority, assignees and labels.
 
 No Medium or higher findings. Confirmed stale capacity after Create another (#429), existing guarded Open dismissal (#430) and unused defaults plus obsolete 404 fixture (#431). The possible screen-reader ambiguity of the static Backlog text was not established by a screen-reader reproduction. The text itself is visible and present in the DOM.
+
+### H6 plan — keep browser regression checks on the live List
+
+- Red static check: rg 'Search tracker items|name: "Tracker"' scripts/e2e scripts/ui-screenshots.mjs found eight references. Only the unrouted TrackerPage supplies this search label. Both scripts run in ui-screenshots.yml.
+- Test /tracker → /board at 320×350, List search, native grouping keyboard behavior and the accessible properties button. Keep the Labels picker and Escape checks.
+- Use List and Board tabs for themed and touch regression checks and screenshot capture, including a grouped List shot.
+- Verify isolated npm run test:e2e, focused redirect tests, make check and make test-gate.
+
+Round 1 APPROVED. Wait for the destination URL and reset the Board mode after List.
+
+H6 addendum: Board New task no longer opens a Column dialog. Verify the inline Task title, focus, Backlog notice and absence of Column in every theme. Round 1 REVISE: Escape only closes editor layers. Round 2 APPROVED: use Cancel and wait for Task title to detach.
+H6 implemented @ be76db1b. TrackerIndexRedirect 4 passed, make check passed. Browser verification follows.
