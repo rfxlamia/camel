@@ -580,7 +580,7 @@ test("Settings Profile and My Work controls share shapes in every theme (#362)",
 	await gotoBoard();
 });
 
-// #362 wave 3: Board column settings, the Board New task dialog and the card
+// #362 wave 3: Board column settings, the Board composer and the card
 // panel use the shared controls. Client-side only, like the wave 2 test.
 async function openCardPanel(title) {
 	const openDetails = page
@@ -628,18 +628,22 @@ test("Board column settings, New task and card panel controls share shapes in ev
 		await columnName.waitFor({ state: "detached" });
 
 		await page.getByRole("button", { name: "New task", exact: true }).click();
-		const newTask = page.getByRole("dialog", { name: "New task" });
-		const select = await shape(
-			newTask.getByRole("combobox", { name: "Column", exact: true }),
+		const editor = page.getByRole("combobox", {
+			name: "Task title",
+			exact: true,
+		});
+		await editor.waitFor();
+		await page.getByText("Creates in Backlog", { exact: true }).waitFor();
+		assert.ok(
+			await editor.evaluate((el) => el === document.activeElement),
+			`${label}: task title focused`,
 		);
 		assert.equal(
-			select.radius,
-			expected.field,
-			`${label}: New task Column radius`,
+			await page.getByRole("combobox", { name: "Column", exact: true }).count(),
+			0,
 		);
-		assert.equal(select.height, 40, `${label}: New task Column height`);
-		await newTask.getByRole("button", { name: "Cancel", exact: true }).click();
-		await newTask.waitFor({ state: "hidden" });
+		await page.getByRole("button", { name: "Cancel", exact: true }).click();
+		await editor.waitFor({ state: "detached" });
 
 		const panel = await openCardPanel(LABELED_TITLE);
 		const title = await shape(

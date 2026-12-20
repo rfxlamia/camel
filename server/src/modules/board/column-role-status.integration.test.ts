@@ -26,14 +26,14 @@ async function createCard(columnId: number, title: string) {
 async function moveCard(cardId: number, toColumnId: number) {
 	const response = await request(app)
 		.post(`/api/workspaces/${WORKSPACE_ID}/cards/${cardId}/move`)
-		.send({ toColumnId, index: 0 });
+		.send({ toColumnId, index: 0, version: (await readCard(cardId)).version });
 	expect(response.status).toBe(200);
 }
 
 describe.skipIf(!process.env.RUN_INTEGRATION)(
 	"column roles drive Board card status",
 	() => {
-		it("creates and moves cards by the destination column's role", async () => {
+		it("creates in Backlog and moves cards by the destination role", async () => {
 			// Display order disagrees with the roles on purpose.
 			const [doing, inbox, ready, finished] = await insertColumns([
 				{
@@ -65,9 +65,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			];
 			for (const [columnId, slot] of expectations) {
 				const cardId = await createCard(columnId, `Created ${slot}`);
-				expect((await readCard(cardId)).status_id, slot).toBe(
-					await statusId(slot),
-				);
+				expect(await readCard(cardId), slot).toMatchObject({
+					column_id: inbox,
+					status_id: await statusId("backlog"),
+				});
 			}
 
 			const mover = await createCard(inbox, "Mover");
@@ -105,6 +106,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				await createCard(ready, "B"),
 				await createCard(doing, "C"),
 			];
+			await moveCard(cards[1], ready);
+			await moveCard(cards[2], doing);
 			const before = await Promise.all(cards.map(readCard));
 
 			// Reverse the display order; no route exposes this yet.
@@ -123,6 +126,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			);
 
 			const created = await createCard(doing, "After reorder");
+			expect((await readCard(created)).column_id).toBe(inbox);
+			await moveCard(created, doing);
 			expect((await readCard(created)).status_id).toBe(
 				await statusId("in_progress"),
 			);

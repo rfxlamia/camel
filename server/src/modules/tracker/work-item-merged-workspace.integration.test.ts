@@ -74,7 +74,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			await pool.end();
 		});
 
-		it("creates a workspace, a first Tracker item and a first card with one key sequence", async () => {
+		it("shares Backlog and one key sequence across Tracker and Board creation", async () => {
 			const ws = await createWorkspaceThroughRoutes(app, "Fresh Workspace");
 			const base = `/api/workspaces/${ws.id}`;
 			const [label] = await rows(
@@ -108,15 +108,16 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(list.status).toBe(200);
 			expect(
 				(list.body as { source: string }[]).map((i) => i.source).sort(),
-			).toEqual(["board", "tracker"]);
-			const [newRows] = await rows(
+			).toEqual(["board", "board"]);
+			const created = await rows(
 				s,
-				`SELECT count(*) FILTER (WHERE column_id IS NULL)::int AS tracker_rows,
-				        count(*) FILTER (WHERE column_id IS NOT NULL)::int AS board_rows
-				 FROM cards WHERE workspace_id = $1`,
+				`SELECT c.column_id, v.slot FROM cards c
+				 LEFT JOIN tracker_vocabularies v ON v.id=c.status_id
+				 WHERE c.workspace_id=$1 ORDER BY c.key_number`,
 				[ws.id],
 			);
-			expect(newRows).toEqual({ tracker_rows: 1, board_rows: 1 });
+			const expected = { column_id: ws.columns[0].id, slot: "backlog" };
+			expect(created).toEqual([expected, expected]);
 		});
 	},
 );

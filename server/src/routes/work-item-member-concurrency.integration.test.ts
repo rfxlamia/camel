@@ -128,7 +128,7 @@ async function cleanupAll(): Promise<void> {
 }
 
 type BoardFixtures = { columnId: number };
-type TrackerFixtures = { statusId: number };
+type TrackerFixtures = { statusId: number; columnId: number };
 
 async function setupBoardWorkspace(): Promise<BoardFixtures> {
 	await cleanupWorkspace(BOARD_WORKSPACE_ID);
@@ -167,10 +167,14 @@ async function setupTrackerWorkspace(): Promise<TrackerFixtures> {
 		[TRACKER_WORKSPACE_ID, mockCurrentUser.id, ASSIGNEE_ID],
 	);
 	const statusId = await idFor(
-		"INSERT INTO tracker_vocabularies (workspace_id, kind, name, position, colour) VALUES ($1, 'status', 'Backlog', 1, 'blue') RETURNING id",
+		"INSERT INTO tracker_vocabularies (workspace_id, kind, name, position, colour, slot) VALUES ($1, 'status', 'Backlog', 1, 'blue','backlog') RETURNING id",
 		[TRACKER_WORKSPACE_ID],
 	);
-	return { statusId };
+	const columnId = await idFor(
+		"INSERT INTO columns (workspace_id,title,position,status_role) VALUES ($1,'Backlog',1024,'backlog') RETURNING id",
+		[TRACKER_WORKSPACE_ID],
+	);
+	return { statusId, columnId };
 }
 
 async function setupLockWorkspace(): Promise<void> {
@@ -196,7 +200,7 @@ async function removeAssignee(workspaceId: number): Promise<void> {
 	expect(response.status).toBe(204);
 }
 
-async function assertNoBoardArtifacts(workspaceId: number): Promise<void> {
+async function assertNoTaskArtifacts(workspaceId: number): Promise<void> {
 	expect(
 		await query("SELECT id FROM cards WHERE workspace_id = $1", [workspaceId]),
 	).toHaveLength(0);
@@ -213,62 +217,33 @@ async function assertNoBoardArtifacts(workspaceId: number): Promise<void> {
 	).toHaveLength(0);
 }
 
-async function assertNoTrackerArtifacts(workspaceId: number): Promise<void> {
-	expect(
-		await query(
-			"SELECT id FROM cards WHERE workspace_id = $1 AND column_id IS NULL",
-			[workspaceId],
-		),
-	).toHaveLength(0);
-	expect(
-		await query(
-			"SELECT ca.* FROM card_assignees AS ca JOIN cards AS c ON c.id = ca.card_id WHERE c.workspace_id = $1 AND c.column_id IS NULL",
-			[workspaceId],
-		),
-	).toHaveLength(0);
-	expect(
-		await query("SELECT id FROM card_events WHERE workspace_id = $1", [
-			workspaceId,
-		]),
-	).toHaveLength(0);
-}
-
-async function assertCompleteBoardOutcome(workspaceId: number): Promise<void> {
-	const cards = await query<{ id: number }>(
-		"SELECT id FROM cards WHERE workspace_id = $1",
-		[workspaceId],
-	);
-	if (cards.length === 0) {
-		await assertNoBoardArtifacts(workspaceId);
-		return;
-	}
-	expect(cards).toHaveLength(1);
-	const cardId = cards[0]!.id;
-	const events = await query("SELECT id FROM card_events WHERE card_id = $1", [
-		cardId,
-	]);
-	expect(events).toHaveLength(1);
-}
-
-async function assertCompleteTrackerOutcome(
+async function assertCreateOutcome(
 	workspaceId: number,
+	columnId: number,
 	createStatus: number,
-): Promise<void> {
-	if (createStatus !== 201) {
-		await assertNoTrackerArtifacts(workspaceId);
+) {
+	expect([201, 400]).toContain(createStatus);
+	if (createStatus === 400) {
+		await assertNoTaskArtifacts(workspaceId);
 		return;
 	}
-	const items = await query<{ id: number }>(
-		"SELECT id FROM cards WHERE workspace_id = $1 AND column_id IS NULL",
+	const cards = await query<{ id: number; column_id: number }>(
+		"SELECT id,column_id FROM cards WHERE workspace_id=$1",
 		[workspaceId],
 	);
-	expect(items).toHaveLength(1);
-	const item = items[0]!;
-	const events = await query<{ event_type: string }>(
-		"SELECT event_type FROM card_events WHERE card_id = $1 ORDER BY id",
-		[item.id],
-	);
-	expect(events.map((e) => e.event_type)).toEqual(["tracker_item_created"]);
+	expect(cards).toEqual([{ id: expect.any(Number), column_id: columnId }]);
+	const cardId = cards[0]!.id;
+	expect(
+		await query("SELECT event_type FROM card_events WHERE card_id=$1", [
+			cardId,
+		]),
+	).toEqual([{ event_type: "create" }]);
+	expect(
+		await query(
+			"SELECT user_id FROM card_assignees WHERE card_id=$1 AND user_id=$2",
+			[cardId, ASSIGNEE_ID],
+		),
+	).toHaveLength(0);
 }
 
 async function waitForPeerWaitingOnWorkspaceLock(
@@ -359,7 +334,7 @@ integration("member removal concurrency", () => {
 		expect(boardResponse.body.fieldErrors.assigneeIds).toEqual(
 			expect.any(String),
 		);
-		await assertNoBoardArtifacts(BOARD_WORKSPACE_ID);
+		await assertNoTaskArtifacts(BOARD_WORKSPACE_ID);
 
 		const tracker = await setupTrackerWorkspace();
 		await removeAssignee(TRACKER_WORKSPACE_ID);
@@ -375,7 +350,7 @@ integration("member removal concurrency", () => {
 		expect(trackerResponse.body.fieldErrors.assigneeIds).toEqual(
 			expect.any(String),
 		);
-		await assertNoTrackerArtifacts(TRACKER_WORKSPACE_ID);
+		await assertNoTaskArtifacts(TRACKER_WORKSPACE_ID);
 	});
 
 	it("Resolve a concurrent reference deletion atomically", async () => {
@@ -405,8 +380,11 @@ integration("member removal concurrency", () => {
 			boardCreate,
 		]);
 		expect(removeResponse.status).toBe(204);
-		expect([201, 400]).toContain(createResponse.status);
-		await assertCompleteBoardOutcome(BOARD_WORKSPACE_ID);
+		await assertCreateOutcome(
+			BOARD_WORKSPACE_ID,
+			board.columnId,
+			createResponse.status,
+		);
 
 		const tracker = await setupTrackerWorkspace();
 		const trackerHolder = await holdWorkspaceRow(TRACKER_WORKSPACE_ID);
@@ -434,9 +412,9 @@ integration("member removal concurrency", () => {
 			trackerCreate,
 		]);
 		expect(trackerRemoveResponse.status).toBe(204);
-		expect([201, 400]).toContain(trackerCreateResponse.status);
-		await assertCompleteTrackerOutcome(
+		await assertCreateOutcome(
 			TRACKER_WORKSPACE_ID,
+			tracker.columnId,
 			trackerCreateResponse.status,
 		);
 	}, 30000);

@@ -34,6 +34,48 @@
 
 ## Reviews and evidence
 
+H12 DONE at f8dc2534. AC5 forms MET, independent audit PASS. Final make test-gate exited 0 with 1902 server and 2947 client tests passed, plus 163 and 192 checks. 16 changed files against main.
+
+### H12 — PR #428 CI and base update
+
+Merged main at e1948246 and retained the verification notes from both sides. Plan approved: update only the retired Board dialog checks, keep Tracker checks until retirement and wait for exact focus targets after React effects.
+
+Red CI jobs 156230616385 and 156230687696: obsolete Column dialog timeout and premature focus comparisons. Green: 32 focused tests, Node 22 full client 2947 passed, make check and make typecheck passed. Isolated npm run test:e2e passed 42 plus 1 serial, one empty notification fixture skip. Independent flakes under parallel load passed on replay and are tracked in #437 and #438.
+
+### H11 — deterministic project and phase removal tests
+
+AC5 verification at a4b72fd7: independent audit PASS. Fresh UTC DB integration run with no test cache: 110 files passed, 759 tests passed and 1 skipped. make test-gate exited 0 with 1902 server and 2944 client tests passed.
+
+CI run 50637001373: both work-items races sometimes returned 409 before exercising reference deletion. Plan approved: queue each operation first in turn, check pg_blocking_pids against the holder, release safely, seed Backlog with a status slot and verify the committed state.
+
+Both create-first tests failed with 409 before the fixture change. Afterward the 4 phase and 3 project tests passed. Removal first requires 400 without artifacts. Creation first requires a version 2 Backlog card with the deleted references cleared and create/update events. make check and make typecheck passed.
+
+### DB re-audit for #424
+
+AC5 layer audit PASS at 5caba78b. make test-gate passed (1902 server and 2944 client). With TZ=UTC on a fresh isolated PostgreSQL and Redis, npm run test:integration:routes --workspace=server -- --no-cache $(node scripts/list-integration-tests.mjs) passed all 110 files, 757 tests passed and 1 skipped. Cached suite ordering separately reproduced users_pkey collisions tracked in #396. No application or agent changes.
+
+### H9 — DB integration follow-up for #424
+
+Plan approved including the fresh workspace addendum. Model a real Backlog and slot for the membership race. Require 400 with no artifacts or 201 with exactly one Backlog row, one create event and no removed assignee. Verify both create endpoints share the same Backlog column, status and key sequence.
+
+Red: unexpected 409 and stale board/tracker source expectation. Green: 3 concurrency and 1 fresh workspace checks passed. Settings (39) and workload (2) passed on isolated replay after a serial collision (#396) and timeout. make check and make typecheck passed.
+
+### H10 — Board validation placement
+
+AC5 verification at f3472508: independent audit PASS. Fresh UTC DB integration run with no test cache: 110 files passed, 749 tests passed and 1 skipped. make test-gate exited 0 with 1902 server and 2944 client tests passed.
+
+Approved plan: move the existing signable-assignee helper extraction and its mock from layer two into the Board layer to keep the amended layer within 20 files. No cumulative production change. Focused validation 17 passed, Backlog 4 passed. make check and make typecheck passed.
+
+### H8 — DB integration follow-up for #422
+
+**Verification**
+
+AC5 layer audit PASS at ff2a3d21. make test-gate passed (1902 server and 2944 client). With TZ=UTC on a fresh isolated PostgreSQL and Redis, npm run test:integration:routes --workspace=server -- --no-cache $(node scripts/list-integration-tests.mjs) passed all 110 files, 749 tests passed and 1 skipped. Cached suite ordering separately reproduced users_pkey collisions tracked in #396. No application or agent changes.
+
+Plan: reproduce the selected CI tests, verify first Backlog for all hints, set up other roles through versioned moves and test auto-assignment on the first Backlog. Round 1 REVISE for started_at on entry into Todo. Round 2 and role fixture addendum APPROVED. Preserve the Todo timestamp through a WIP rejection and Review move.
+
+Red: eight obsolete creation assumptions across four suites. Green: 19 unified, 9 identity, 5 notification, 2 role and 5 merged read tests passed with TZ=UTC. Local date expectations differed in Asia/Jakarta. make check and make typecheck passed.
+
 ### C1 APPROVED round 1
 - Check mobile Workspace List against Tracker in PR demo at 390×844.
 - Search, create a columnless task, edit and reload it. Compare status, priority, phase, assignee, label, date and project controls.

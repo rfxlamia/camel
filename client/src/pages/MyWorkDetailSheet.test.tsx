@@ -1154,7 +1154,7 @@ describe("MyWorkDetailSheet", () => {
 		await waitFor(() =>
 			expect(screen.queryByRole("dialog", { name: /AT-17/i })).toBeNull(),
 		);
-		expect(document.activeElement).toBe(trigger);
+		await waitFor(() => expect(document.activeElement).toBe(trigger));
 	});
 
 	it("shows mobile-closed confirmation and completes guarded source navigation", async () => {
