@@ -34,6 +34,8 @@
 
 ## Reviews and evidence
 
+H12 DONE at f8dc2534. AC5 forms MET, independent audit PASS. Final make test-gate exited 0 with 1902 server and 2947 client tests passed, plus 163 and 192 checks. 16 changed files against main.
+
 ### H12 — PR #428 CI and base update
 
 Merged main at e1948246 and retained the verification notes from both sides. Plan approved: update only the retired Board dialog checks, keep Tracker checks until retirement and wait for exact focus targets after React effects.
