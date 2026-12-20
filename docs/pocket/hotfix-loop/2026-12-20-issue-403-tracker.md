@@ -12,11 +12,11 @@
 
 | AC | Statement | Status | Evidence |
 |---|---|---|---|
-| AC1 | Keep /tracker/:key detail and title, /tracker/p/:projectId project with view and hash, /tracker?tab=projects directory, TrackerDetailPage, LegacyProjectRedirect and tracker items API. Compare wrong-workspace behavior for all three with baseline. | FAILING | — |
-| AC2 | Start Focus on a columnless task before upgrade and return to the same key and detail afterward. Verify global search result and cold bookmark. | FAILING | — |
-| AC3 (amended A1) | At 390×844 search, create automatically in Backlog and edit after reload. Compare status, priority, phase, assignee, label, date and project. Hold retirement for other essential gaps. | FAILING | — |
+| AC1 | Keep /tracker/:key detail and title, /tracker/p/:projectId project with view and hash, /tracker?tab=projects directory, TrackerDetailPage, LegacyProjectRedirect and tracker items API. Compare wrong-workspace behavior for all three with baseline. | MET | C2 |
+| AC2 | Start Focus on a columnless task before upgrade and return to the same key and detail afterward. Verify global search result and cold bookmark. | MET | C2 |
+| AC3 (amended A1) | At 390×844 search, create automatically in Backlog and edit after reload. Compare status, priority, phase, assignee, label, date and project. Hold retirement for other essential gaps. | MET | C1a–f |
 | AC4 | After #400–402 pass and AC3 clears, redirect only /tracker to Workspace List except tab=projects to Projects. Test against prefix redirects. Remove desktop and mobile Tracker navigation including NAV_ITEMS and KANBAN_NAV. | FAILING | — |
-| AC5 (A1) | New workspace tasks start in the first effective Backlog by position and ID without a status or column picker. Preserve metadata and legacy edits. No fallback when missing or WIP-full. Exclude agent output cards. | FAILING | — |
+| AC5 (A1) | New workspace tasks start in the first effective Backlog by position and ID without a status or column picker. Preserve metadata and legacy edits. No fallback when missing or WIP-full. Exclude agent output cards. | MET | C1a–f |
 
 ## Chunks
 
@@ -26,10 +26,10 @@
 | C1a | Shared destination | — | AC5 | DONE | 2342e03f |
 | C1b | Board API | — | AC5 | DONE | 0ec04fbf |
 | C1c | Work item and Tracker APIs | — | AC5 | SPLIT | — |
-| C1d | GitHub issues | — | AC5 | TODO | — |
+| C1d | GitHub issues | — | AC5 | DONE | 1af07ab5 |
 | C1e | Board, List and Project forms | — | AC3, AC5 | SPLIT | — |
-| C1f | My Work and mobile parity | AC3, AC5 | — | TODO | — |
-| C2 | Index and compatibility | AC1, AC2 | AC4 | TODO | — |
+| C1f | My Work and mobile parity | AC3, AC5 | — | DONE | 7886feed |
+| C2 | Index and compatibility | AC1, AC2 | AC4 | DONE | c056f795 |
 | C3 | Menu retirement | AC4 | — | TODO | — |
 
 ## Reviews and evidence
@@ -350,3 +350,38 @@ C1f implementation DONE @ 7886feed. Focused tests, make check and typecheck:
     mycheck:Feature module check passed.
     mycheck:> @camel/server@0.1.0 typecheck
     mycheck:> @camel/client@0.1.0 typecheck
+
+### C2 IN_PROGRESS wt/403-retire based on f65fa9a9
+
+- Test the exact Tracker index in a memory router with task and project siblings, the Projects tab, delayed workspace readiness, replacement history and persisted Board mode.
+- In `App.tsx` replace only the index component with a Tracker feature export. For `tab=projects`, replace to `/projects`. Otherwise select List in workspace context before replacing to `/board`, without writing to a missing workspace.
+- Keep detail, project, access and Focus handlers intact. Verify focused routes and Focus tests, isolated access checks, `make check`, typecheck and Ardia legacy links.
+
+Round 1 APPROVED. Verify real App wiring in Ardia. Exercise delayed workspace selection with a Timeline preference.
+
+C2 DONE @ c056f795. Focused client suites via make test-focused (TrackerIndexRedirect 4, LegacyProjectRedirect 2, TrackerDetailPage 23, FocusPage 26), make check and make typecheck passed. Browser evidence from Ardia, demo workspace only:
+
+    :5343 /tracker/PD-5 → Focus → :5363 /focus → Finish focus
+    /tracker/PD-5  Review welcome draft
+    Cold bookmark and global search "Review welcome draft Task" → /tracker/PD-5  Review welcome draft
+    /tracker/p/190?view=timeline#phase-2 → /projects/190?view=timeline#phase-2
+    /tracker?tab=projects → /projects
+    /tracker → /board  Filters  New task  Column  Status  Project
+    GET /api/workspaces/2147483646/tracker/{items/PD-5,projects/190,projects}
+    origin/main and C2 each returned 404, 404, 404 (JSON)
+    Isolated tracker-items.integration.test.ts TEST_NAME=wrong.workspace on both
+    ✓ returns 404 for item in wrong workspace context
+
+C1f mobile proof on :5353, 390×844. Searched PD-5 in List, created and edited PD-6 then reloaded and searched again.
+
+    List rollout demo  New task  PD-6  Proofread launch notes  Backlog
+    Done  PD-6  Proofread launch notes  Done  ⋯  Properties  Close
+    Set date  List rollout demo  Set phase  Priority  Assignees  Labels
+
+### C3 plan
+
+- Tests first remove Tracker from expected desktop/mobile nav in navItems, Sidebar, myWorkNavigation and remove AppLayout mock Tracker to prove old /tracker/:key header identity preserved.
+- Move descriptor to AppHeader header-only fallback for tracker children, remove NAV_ITEMS and KANBAN_NAV tracker.
+- Run make test-focused for those suites and routes, make check, make typecheck and Ardia 390x844 + desktop.
+
+Round 1 APPROVED. Use /tracker/CA-1 as the initial detail location and explicitly check both menus.
