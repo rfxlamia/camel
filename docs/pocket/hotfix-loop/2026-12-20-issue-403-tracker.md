@@ -363,3 +363,9 @@ H4 DONE @ 502cd466. MyWorkPage.newTask.test.tsx: 5 passed (5). make check passed
 ### Layer 3 closing audit
 
 AC5 forms MET @ 58c44cca, audit PASS. make test-gate on 1afc860f: 1902 server passed, 91 skipped, 2947 client passed, 163 and 192 additional checks passed. Earlier workspace-id.strict failure passed all 60 on focused replay and did not recur on this gate. Bug hunt: no Medium or higher. Confirmed loading-state status in BoardPageSurface:152–159 and BoardToolbar:71–89 (#425), stale 409 toast in useBoardPageActions:30–31 (#426), and obsolete group label in TrackerSection:151 (#427, entry retired by C2).
+
+### Layer 4 closing audit
+
+AC3 and AC5 My Work MET. Audit PASS on a16cdd23, last code 502cd466. make test-gate: 1902 server passed, 91 skipped, 2944 client passed, 163 and 192 other checks passed. Ardia 390×844: searched PD-5, created PD-6 in Backlog, edited to Done, reloaded and searched PD-6. Properties included date, project, phase, priority, assignees and labels.
+
+No Medium or higher findings. Confirmed stale capacity after Create another (#429), existing guarded Open dismissal (#430) and unused defaults plus obsolete 404 fixture (#431). The possible screen-reader ambiguity of the static Backlog text was not established by a screen-reader reproduction. The text itself is visible and present in the DOM.
