@@ -200,3 +200,22 @@ C1c1 DONE @ 091b03da. Isolated focused merged suite, make check and make typeche
     Feature module check passed.
     > @camel/server@0.1.0 typecheck
     > @camel/client@0.1.0 typecheck
+
+### C1c2 IN_PROGRESS, APPROVED round 1
+
+- Start with failing tests for both POST routes, Backlog placement, WIP and missing errors, valid non-Backlog hints, metadata, and live events.
+- After existing validation and locks, use `lockTaskBacklog` and `allocateCardIdentity` in `tracker-item-create.ts`. Preserve metadata and dates, merge signable assignments, and reject stale automatic assignees. Return 409 if missing or full.
+- Insert at the Board tail with a project/phase plan position across sources. Record one `create` activity and publish `card.created` after commit. Preserve response adapters and legacy edit behavior.
+- Verify focused write tests, isolated merged and metadata suites, `make check` and typecheck.
+
+Warnings: share signable validation, preserve legacy position semantics, test mixed ordering and automatic assignees.
+C1c2 DONE @ b726991a. Board dates use due_date for Tracker endDate. Focused suites, make check and make typecheck:
+    tracker-item-create-metadata.integration:      Tests  13 passed (13)
+    tracker-items.write:      Tests  20 passed (20)
+    tracker-validation:      Tests  48 passed (48)
+    tracker-writes.merged.integration:      Tests  13 passed (13)
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
