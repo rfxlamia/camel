@@ -32,7 +32,7 @@ import ColumnView from "./ColumnView";
 import TemplatePicker from "./TemplatePicker";
 import TrashZone from "./TrashZone";
 import { WORKSPACE_TEMPLATES } from "./templates";
-import { UnifiedBoardList } from "./UnifiedBoardList";
+import { WorkspaceBoardList } from "./UnifiedBoardList";
 import { useBoardDragInteractions } from "./useBoardDragInteractions";
 import { useBoardPageActions } from "./useBoardPageActions";
 import { useWorkspaceToday } from "./useWorkspaceToday";
@@ -253,10 +253,11 @@ export function BoardPageSurface({
 						</DndContext>
 					)}
 					{activeWorkspaceId !== null && boardViewMode === "list" && (
-						<UnifiedBoardList
+						<WorkspaceBoardList
 							key={activeWorkspaceId}
 							workspaceId={activeWorkspaceId}
 							board={board}
+							columns={columns ?? []}
 							filter={cardFilter}
 						/>
 					)}

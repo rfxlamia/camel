@@ -1,8 +1,16 @@
-import { act, render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import { api } from "../../api";
 import type { WorkItem } from "../tracker";
 import { UnifiedBoardList } from "./UnifiedBoardList";
+
+afterEach(cleanup);
 
 function deferredRows() {
 	let resolve!: (rows: WorkItem[]) => void;
@@ -48,6 +56,67 @@ it("refreshes from both event families and drops older responses", async () => {
 		expect(screen.getAllByText("Other")).toHaveLength(1);
 		expect(screen.queryByText("Stale")).toBeNull();
 		expect(request.mock.calls).toEqual([[7], [7], [7], [7]]);
+	} finally {
+		request.mockRestore();
+	}
+});
+
+it("searches titles and keys and groups physical columns separately from status", async () => {
+	const status = { id: 1, name: "Started", position: 1 };
+	const request = vi.spyOn(api, "listWorkItems").mockResolvedValue([
+		{
+			...row(1, "Review board"),
+			status,
+			source: "board",
+			columnId: 1,
+			columnName: "Doing",
+			projectId: 5,
+		},
+		{
+			...row(2, "Review other"),
+			status,
+			source: "board",
+			columnId: 2,
+			columnName: "Doing",
+			projectId: 5,
+		},
+		{
+			...row(3, "Review tracker"),
+			status,
+			source: "tracker",
+			description: "secret needle",
+		},
+	] as WorkItem[]);
+	const unsubscribe = () => () => {};
+	try {
+		render(
+			<UnifiedBoardList
+				workspaceId={7}
+				board={{
+					connectionRevision: 0,
+					subscribeCardEvents: unsubscribe,
+					subscribeTrackerEvents: unsubscribe,
+				}}
+			/>,
+		);
+		await screen.findByText("Review tracker");
+		expect(screen.getAllByRole("heading", { name: "Doing" })).toHaveLength(2);
+		expect(screen.getByRole("heading", { name: "Tanpa kolom" })).toBeTruthy();
+		const select = screen.getByRole("combobox", { name: "Group by" });
+		fireEvent.change(select, { target: { value: "status" } });
+		expect(screen.getAllByRole("heading", { name: "Started" })).toHaveLength(1);
+		fireEvent.change(select, { target: { value: "project" } });
+		expect(screen.getByRole("heading", { name: "Project #5" })).toBeTruthy();
+		fireEvent.change(select, { target: { value: "priority" } });
+		expect(screen.getByRole("heading", { name: "No priority" })).toBeTruthy();
+		const search = screen.getByRole("searchbox", { name: "Search tasks" });
+		fireEvent.change(search, { target: { value: " review " } });
+		expect(screen.getAllByText(/^Review /)).toHaveLength(3);
+		fireEvent.change(search, { target: { value: "W-" } });
+		expect(screen.getAllByText(/^Review /)).toHaveLength(3);
+		fireEvent.change(search, { target: { value: "secret needle" } });
+		expect(screen.queryByText("Review tracker")).toBeNull();
+		expect(request).toHaveBeenCalledExactlyOnceWith(7);
 	} finally {
 		request.mockRestore();
 	}
