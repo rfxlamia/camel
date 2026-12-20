@@ -34,6 +34,12 @@
 
 ## Reviews and evidence
 
+### H11 — deterministic project and phase removal tests
+
+CI run 50637001373: both work-items races sometimes returned 409 before exercising reference deletion. Plan approved: queue each operation first in turn, check pg_blocking_pids against the holder, release safely, seed Backlog with a status slot and verify the committed state.
+
+Both create-first tests failed with 409 before the fixture change. Afterward the 4 phase and 3 project tests passed. Removal first requires 400 without artifacts. Creation first requires a version 2 Backlog card with the deleted references cleared and create/update events. make check and make typecheck passed.
+
 ### DB re-audit for #424
 
 AC5 layer audit PASS at 5caba78b. make test-gate passed (1902 server and 2944 client). With TZ=UTC on a fresh isolated PostgreSQL and Redis, npm run test:integration:routes --workspace=server -- --no-cache $(node scripts/list-integration-tests.mjs) passed all 110 files, 757 tests passed and 1 skipped. Cached suite ordering separately reproduced users_pkey collisions tracked in #396. No application or agent changes.
@@ -43,6 +49,12 @@ AC5 layer audit PASS at 5caba78b. make test-gate passed (1902 server and 2944 cl
 Plan approved including the fresh workspace addendum. Model a real Backlog and slot for the membership race. Require 400 with no artifacts or 201 with exactly one Backlog row, one create event and no removed assignee. Verify both create endpoints share the same Backlog column, status and key sequence.
 
 Red: unexpected 409 and stale board/tracker source expectation. Green: 3 concurrency and 1 fresh workspace checks passed. Settings (39) and workload (2) passed on isolated replay after a serial collision (#396) and timeout. make check and make typecheck passed.
+
+### H10 — Board validation placement
+
+AC5 verification at f3472508: independent audit PASS. Fresh UTC DB integration run with no test cache: 110 files passed, 749 tests passed and 1 skipped. make test-gate exited 0 with 1902 server and 2944 client tests passed.
+
+Approved plan: move the existing signable-assignee helper extraction and its mock from layer two into the Board layer to keep the amended layer within 20 files. No cumulative production change. Focused validation 17 passed, Backlog 4 passed. make check and make typecheck passed.
 
 ### H8 — DB integration follow-up for #422
 
