@@ -1,0 +1,53 @@
+# Hotfix Loop — #401: List creation, inline edits, and live updates
+
+- Issue: https://github.com/rfxlamia/camel/issues/401
+- Branch: feat/401-list-actions
+- Baseline SHA: bca7bc5e
+- Education: implement-by-agent (education guard skipped)
+- Sync: off
+- Pacing: batch through C4 (authorized by AGENTS.md)
+
+## Acceptance Criteria (frozen 2026-12-20)
+
+Source: issue #401 acceptance criteria and scope.
+
+| AC | Statement | Status | Evidence |
+|----|-----------|--------|----------|
+| AC1 | Creating from a Project group defaults to that project and the task remains columnless after refetch. Creating a card from Board still works. | PASS | Focused suites and demo server refetch @ 23d16a98 |
+| AC2 | Editing project, phase, priority, assignee, labels, or dates from List persists after refetch for Board cards and columnless tasks. Failed saves restore the previous value and display an error. | FAILING | — |
+| AC3 | Changing a Board card's status moves it to the server-mapped destination column. A full destination rejects the edit and leaves the card in its original column. Status edits leave columnless tasks columnless. | FAILING | — |
+| AC4 | Editing and deleting each item kind in one tab updates the related row in another tab without a full list fetch for normal single-row events. Reconnecting retains the full refresh fallback. | FAILING | — |
+
+## Chunks
+
+| # | Scope | Completes | Advances | Status | Commit |
+|---|-------|-----------|----------|--------|--------|
+| C1 | Project group creation | AC1 | — | DONE | 23d16a98 |
+| C2 | Inline metadata editing and rollback | AC2 | — | TODO | — |
+| C3 | Status editing through the existing server mapping and WIP enforcement | AC3 | — | TODO | — |
+| C4 | Live row patching and reconnect refresh | AC4 | — | TODO | — |
+
+## Log
+
+- 2026-12-20 advisor approval: independent Sonnet reviewer approved all four criteria and the chunk order. Verification will cover the Project default and null column after refetch, Board creation, dates for both item kinds, visible rollback including stale-version errors, WIP rejection, and both event streams plus reconnect.
+- C1 plan submitted for independent review.
+
+## Amendments
+
+None.
+
+### C1 plan approved in round 2
+
+- Write the UnifiedBoardList Project group regression and run it before adding the action to demonstrate the failure.
+- Add a New task action to Project groups with a project ID.
+- Reuse TrackerCreateModal with defaultProjectId and the existing status and priority catalogs. Invoke retryRef after a successful save.
+- Rerun the List, Tracker modal, and AddCard tests. Refetch in the demo environment to verify the project and absent column.
+
+### C1 verification
+
+- `make test-focused WORKSPACE=client FILE=src/features/board/UnifiedBoardList.test.tsx` before implementation: `Tests 1 failed | 3 passed (4)`.
+- Same command after implementation: `Tests 4 passed (4)`.
+- `make test-focused WORKSPACE=client FILE=src/features/tracker/TrackerCreateModal.test.tsx`: `Tests 31 passed (31)`.
+- `make test-focused WORKSPACE=client FILE=src/features/board/AddCard.test.tsx`: `Tests 26 passed (26)`.
+- `make check`: `Checked 1660 files in 811ms. No fixes applied.` and `Feature module check passed.`
+- Ardia PR demo: `POST http://localhost:5293/api/workspaces/113/work-items → 201`. Reload and fetch List rows: `{"key":"PD-3","projectId":190,"source":"tracker"}`. The API omits the column ID on tracker rows.
