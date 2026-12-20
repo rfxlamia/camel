@@ -8,6 +8,12 @@ export type InviteJoinState =
 	| { kind: "error" }
 	| { kind: "invalid" }
 	| { kind: "member"; workspace: { id: number; name: string } }
+	| {
+			// Focus blocked the switch; joined says whether they just joined.
+			kind: "blocked";
+			workspace: { id: number; name: string };
+			joined: boolean;
+	  }
 	| { kind: "valid"; workspace: { id: number; name: string } };
 
 /** Previews an invite link and joins on request. Opening the page never joins. */
@@ -47,10 +53,10 @@ export function useInviteJoin(token: string, onDone: () => void) {
 	const retry = load;
 
 	const enter = useCallback(
-		async (workspaceId: number) => {
+		async (workspace: { id: number; name: string }, joined: boolean) => {
 			await reloadWorkspaces();
-			attemptSwitchWorkspace(workspaceId);
-			onDone();
+			if (attemptSwitchWorkspace(workspace.id)) return onDone();
+			setState({ kind: "blocked", workspace, joined });
 		},
 		[reloadWorkspaces, attemptSwitchWorkspace, onDone],
 	);
@@ -61,7 +67,7 @@ export function useInviteJoin(token: string, onDone: () => void) {
 		setJoining(true);
 		try {
 			const ws = await api.joinInviteLink(token);
-			await enter(ws.id);
+			await enter({ id: ws.id, name: state.workspace.name }, true);
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 404) {
 				setState({ kind: "invalid" });
@@ -77,7 +83,8 @@ export function useInviteJoin(token: string, onDone: () => void) {
 	}, [enter, showToast, state, token]);
 
 	const open = useCallback(() => {
-		if (state.kind === "member") void enter(state.workspace.id);
+		if (state.kind === "member") void enter(state.workspace, false);
+		if (state.kind === "blocked") void enter(state.workspace, state.joined);
 	}, [enter, state]);
 
 	return { state, joining, join, open, retry };

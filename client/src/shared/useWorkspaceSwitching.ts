@@ -84,8 +84,9 @@ export function useWorkspaceSwitching({
 		hasActiveFocusRef,
 	]);
 
+	/** Returns false when Focus blocks the switch, true otherwise. */
 	const attemptSwitchWorkspace = useCallback(
-		(workspaceId: number) => {
+		(workspaceId: number): boolean => {
 			const state = getSwitchAttemptState({
 				activeWorkspaceId,
 				targetWorkspaceId: workspaceId,
@@ -93,23 +94,24 @@ export function useWorkspaceSwitching({
 				hasActiveFocusSession: hasActiveFocusRef.current,
 				focusSessionHydrated: focusSessionHydratedRef.current,
 			});
-			if (state.status === "noop") return;
+			if (state.status === "noop") return true;
 			if (state.status === "focus-loading") {
 				showToast(FOCUS_LOADING_TOAST, "warning");
-				return;
+				return false;
 			}
 			if (state.status === "focus-blocked") {
 				showToast(FOCUS_BLOCKED_TOAST, "warning");
-				return;
+				return false;
 			}
 			if (state.status === "confirm-required") {
 				setSwitchConfirm({
 					open: true,
 					pendingWorkspaceId: state.pendingWorkspaceId,
 				});
-				return;
+				return true;
 			}
 			switchWorkspace(state.workspaceId);
+			return true;
 		},
 		[
 			activeWorkspaceId,

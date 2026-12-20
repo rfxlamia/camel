@@ -48,14 +48,18 @@ export function InviteJoinPage() {
 		);
 	}
 
+	const alreadyMember =
+		state.kind === "member" || (state.kind === "blocked" && !state.joined);
 	const heading =
 		state.kind === "valid"
 			? `You've been invited to ${state.workspace.name}`
-			: state.kind === "member"
+			: alreadyMember
 				? `You already belong to ${state.workspace.name}`
-				: state.kind === "error"
-					? "Couldn't check this invite"
-					: "This invite link is no longer valid";
+				: state.kind === "blocked"
+					? `You joined ${state.workspace.name}`
+					: state.kind === "error"
+						? "Couldn't check this invite"
+						: "This invite link is no longer valid";
 
 	return (
 		<Shell>
@@ -73,6 +77,12 @@ export function InviteJoinPage() {
 				{state.kind === "member" && (
 					<p>
 						You're already part of this workspace, so there's nothing to join.
+					</p>
+				)}
+				{state.kind === "blocked" && (
+					<p>
+						Your focus session keeps you in your current workspace for now. Open
+						this one when the session ends or has finished loading.
 					</p>
 				)}
 				{state.kind === "invalid" && (
@@ -95,7 +105,7 @@ export function InviteJoinPage() {
 						{joining ? "Joining…" : "Join Workspace"}
 					</button>
 				)}
-				{state.kind === "member" && (
+				{(state.kind === "member" || state.kind === "blocked") && (
 					<button type="button" onClick={open} className={buttonPrimaryClass}>
 						Open workspace
 					</button>

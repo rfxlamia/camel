@@ -20,7 +20,8 @@ export interface WorkspaceContextValue {
 	hasUnsavedCardEdits: boolean;
 	setHasUnsavedCardEdits: (dirty: boolean) => void;
 	switchConfirm: SwitchConfirmState;
-	attemptSwitchWorkspace: (workspaceId: number) => void;
+	/** False when Focus blocks the switch (active or still loading). */
+	attemptSwitchWorkspace: (workspaceId: number) => boolean;
 	confirmPendingSwitch: () => void;
 	cancelPendingSwitch: () => void;
 	switchWorkspace: (workspaceId: number) => void;

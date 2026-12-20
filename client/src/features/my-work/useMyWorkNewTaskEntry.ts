@@ -40,8 +40,8 @@ export function useMyWorkNewTaskEntry(onListRefresh: () => void) {
 		[onListRefresh],
 	);
 	const handleOpen = useCallback(() => {
-		handleSourceNavigation();
-		setOpen(false);
+		// Focus can block the switch; keep the dialog so Open stays available.
+		if (handleSourceNavigation()) setOpen(false);
 	}, [handleSourceNavigation]);
 	return { open, openDialog, closeDialog, handleCreated, handleOpen };
 }
