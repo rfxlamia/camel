@@ -13,7 +13,7 @@
 | AC | Statement | Status | Evidence |
 |---|---|---|---|
 | AC1 | Board → List uses one listWorkItems request per load as its sole row source. Mixed workspaces render each key exactly once, including after refresh through either card or Tracker events. With zero Board columns or failed column loading, a successful unified request still renders. Verify through BoardPageSurface. | PASS | Focused client suites and make check |
-| AC2 | Client-side title and key search and Status, Project, and Priority grouping work for both sources. Column grouping uses occupied physical column IDs, including distinct groups for equal names, puts known groups in Board order and remaining groups in name then ID order, and shows null column IDs in Tanpa kolom (localized where applicable). A populated ID without a name uses an unnamed-column label. Fixtures distinguish status from column and match both sources in search. Legacy Tracker options and preferences are preserved. | FAILING | — |
+| AC2 | Client-side title and key search and Status, Project, and Priority grouping work for both sources. Column grouping uses occupied physical column IDs, including distinct groups for equal names, puts known groups in Board order and remaining groups in name then ID order, and shows null column IDs in Tanpa kolom (localized where applicable). A populated ID without a name uses an unnamed-column label. Fixtures distinguish status from column and match both sources in search. Legacy Tracker options and preferences are preserved. | PASS | Focused client suites and make check |
 | AC3 | Row navigation uses source to open the existing Board or Tracker detail. The first committed render after workspace switch shows no previous rows. Test both response orders and A→B→A without cached A or late B rows. Show distinct initial and post-switch loading, failure with retry, empty workspace, and no search results. Retry loads only unified items. Same-workspace refresh failure retains accepted rows and surfaces a toast. Test List failure while Board columns load successfully. | FAILING | — |
 
 ## Chunks
@@ -21,7 +21,7 @@
 | Chunk | Scope | Completes | Advances | Status | Commit |
 |---|---|---|---|---|---|
 | C1 | Unified source, exact rows, and workspace isolation | AC1 | AC3 | DONE | 27ec8472 |
-| C2 | Search and grouping | AC2 | — | TODO | — |
+| C2 | Search and grouping | AC2 | — | DONE | d25bad8c |
 | C3 | Detail and load states | AC3 | — | TODO | — |
 
 ## Log
@@ -34,3 +34,11 @@
   - Run focused client tests and make check. Detailed navigation, grouping and final loading/error presentation are covered by later chunks.
 
 - C1 DONE 27ec8472. `make test-focused WORKSPACE=client FILE=src/features/board/BoardPageSurface.filters.test.tsx` → `Tests  11 passed (11)`. `make test-focused WORKSPACE=client FILE=src/features/board/UnifiedBoardList.test.tsx` → `Tests  1 passed (1)`. `make check` → `Feature module check passed.` Mutation and event routing and inline-400 guards exited 0. `make typecheck` exited 0.
+
+- C2 plan approved with no critical findings.
+  - Write focused fixtures for titles and keys across both sources and the four grouping axes, including distinct same-name columns and columnless items.
+  - Add a Board-local projection using embedded status and priority, catalog project titles when ready, and deterministic fallback labels. Sort known columns by Board order followed by unknown names and IDs. Render occupied groups and order rows by position and ID.
+  - Add shared styled controls with List-local state, retaining existing Board filters and Tracker preferences. Use the literal issue label Tanpa kolom.
+  - Run focused client tests and make check.
+
+- C2 DONE d25bad8c. `make test-focused WORKSPACE=client FILE=src/features/board/UnifiedBoardList.test.tsx` → `Tests  2 passed (2)`; `make test-focused WORKSPACE=client FILE=src/features/board/BoardPageSurface.filters.test.tsx` → `Tests  11 passed (11)`. `make check` → `Feature module check passed.` `make typecheck` exited 0.
