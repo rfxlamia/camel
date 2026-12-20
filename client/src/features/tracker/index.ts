@@ -61,6 +61,11 @@ export {
 } from "./trackerAuxiliaryState";
 export type { RevealTrackerGroup } from "./trackerItemChanges";
 export {
+	createTrackerItemChanges,
+	type TrackerItemChanges,
+} from "./trackerItemChanges";
+export { mergeIncomingItems } from "./trackerItemPatch";
+export {
 	readCollapsedPhases,
 	writeCollapsedPhases,
 } from "./trackerProjectOrdering";
@@ -89,6 +94,7 @@ export type {
 	WorkItem,
 	WorkItemSource,
 } from "./trackerTypes";
+export { useLiveItemSubscription } from "./useLiveItemSubscription";
 export {
 	type TrackerDetailData,
 	useTrackerDetailData,

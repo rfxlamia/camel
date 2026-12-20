@@ -71,6 +71,8 @@ export interface BoardContextValue {
 	activity: ActivityEvent[];
 	loadError: boolean;
 	refreshTick: number;
+	/** A completed explicit Board refresh, excluding event-driven cache refreshes. */
+	listRefreshTick?: number;
 	refresh: () => Promise<void>;
 	/** Cancel a pending debounced SSE refresh. Call before mutations to prevent
 	 *  the debounced refresh from overwriting the mutation's own refresh. */

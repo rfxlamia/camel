@@ -30,7 +30,8 @@ export interface TrackerItemChangeDeps extends ItemPatchContext {
 	prioritiesRef: MutableRefObject<TrackerVocabulary[]>;
 	labelsRef: MutableRefObject<TrackerVocabulary[]>;
 	membersRef: MutableRefObject<WorkspaceMember[]>;
-	revealGroup: RevealTrackerGroup;
+	revealGroup?: RevealTrackerGroup;
+	editBoardDates?: boolean;
 }
 
 export interface TrackerItemChanges {
@@ -62,7 +63,8 @@ export function createTrackerItemChanges(
 
 	return {
 		changeDate(item, dates) {
-			if (item.source === "board") return;
+			const board = item.source === "board";
+			if (board && !deps.editBoardDates) return;
 			const nextStart = dates.startDate;
 			const nextEnd = dates.endDate;
 			enqueue(item, () =>
@@ -71,25 +73,27 @@ export function createTrackerItemChanges(
 					(current) => {
 						if (
 							(current.startDate ?? null) === nextStart &&
-							(current.endDate ?? null) === nextEnd
+							((board ? current.dueDate : current.endDate) ?? null) === nextEnd
 						) {
 							return null;
 						}
 						return {
 							request: {
 								startDate: nextStart,
-								endDate: nextEnd,
+								...(board ? { dueDate: nextEnd } : { endDate: nextEnd }),
 								version: current.version,
 							},
 							optimistic: {
 								...current,
 								startDate: nextStart,
-								endDate: nextEnd,
+								...(board ? { dueDate: nextEnd } : { endDate: nextEnd }),
 							},
 							rollback: (l) => ({
 								...l,
 								startDate: current.startDate,
-								endDate: current.endDate,
+								...(board
+									? { dueDate: current.dueDate }
+									: { endDate: current.endDate }),
 							}),
 						};
 					},
@@ -106,7 +110,7 @@ export function createTrackerItemChanges(
 					(s) => s.id === statusId,
 				);
 				if (!nextStatus) return;
-				deps.revealGroup(statusGroupKey(statusId));
+				deps.revealGroup?.(statusGroupKey(statusId));
 				await patch(
 					item.key,
 					(c) => ({
@@ -123,7 +127,7 @@ export function createTrackerItemChanges(
 			enqueue(item, async () => {
 				const current = latest(item.key);
 				if (!current || current.projectId === projectId) return;
-				deps.revealGroup(projectGroupKey(projectId), "project");
+				deps.revealGroup?.(projectGroupKey(projectId), "project");
 				await patch(
 					item.key,
 					(c) => ({
@@ -144,7 +148,7 @@ export function createTrackerItemChanges(
 			enqueue(item, async () => {
 				const current = latest(item.key);
 				if (!current) return;
-				deps.revealGroup(priorityGroupKey(priorityId), "priority");
+				deps.revealGroup?.(priorityGroupKey(priorityId), "priority");
 				await patch(
 					item.key,
 					(c) => {
