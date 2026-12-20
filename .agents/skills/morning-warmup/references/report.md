@@ -26,6 +26,11 @@ Checked, no change: #347, #321
 Priority changes proposed (not applied): #362 P2 → P1, because ...
 Pending triage (over the 15-issue limit): #301, #298
 
+## Issue splits
+- #410 → created #421 (ready), reused #399, created #422 (blocked by #421)
+- #411 → pending approval, no changes
+- #412 → partial, #423 created but linking failed. Resume with #423.
+
 ## 1. Quick wins
 - #370 <title> — S, ready. <why it is quick>
 
@@ -51,7 +56,11 @@ Pending triage (over the 15-issue limit): #301, #298
 
 ## Buckets and precedence
 
-Every open issue lands in exactly one bucket. Check the buckets in this order and stop at the first that matches:
+Omit the split section when empty. Separate proposed titles from confirmed issue numbers. Show remaining scope and failed operations for incomplete splits.
+
+Keep tracking parents and pending split proposals out of execution buckets and today's implementation plan, even for P1 or bug labels. Surface unresolved questions in bucket 4. Rank verified children individually, excluding blocked or untriaged work from the plan.
+
+For each remaining open issue, use at most one bucket. Check the buckets in this order and stop at the first that matches:
 
 | Order | Bucket | Matches |
 |---|---|---|
