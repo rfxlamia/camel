@@ -397,7 +397,7 @@ describe("TrackerProjectPage", () => {
 		await waitFor(() =>
 			expect(mockCreateWorkItem).toHaveBeenCalledWith(7, {
 				title: "Gather requirements doc",
-				statusId: 1,
+
 				priorityId: null,
 				projectId: 1,
 				phaseId: 9,

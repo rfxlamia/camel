@@ -34,6 +34,14 @@
 
 ## Reviews and evidence
 
+H12 DONE at f8dc2534. AC5 forms MET, independent audit PASS. Final make test-gate exited 0 with 1902 server and 2947 client tests passed, plus 163 and 192 checks. 16 changed files against main.
+
+### H12 — PR #428 CI and base update
+
+Merged main at e1948246 and retained the verification notes from both sides. Plan approved: update only the retired Board dialog checks, keep Tracker checks until retirement and wait for exact focus targets after React effects.
+
+Red CI jobs 156230616385 and 156230687696: obsolete Column dialog timeout and premature focus comparisons. Green: 32 focused tests, Node 22 full client 2947 passed, make check and make typecheck passed. Isolated npm run test:e2e passed 42 plus 1 serial, one empty notification fixture skip. Independent flakes under parallel load passed on replay and are tracked in #437 and #438.
+
 ### H11 — deterministic project and phase removal tests
 
 AC5 verification at a4b72fd7: independent audit PASS. Fresh UTC DB integration run with no test cache: 110 files passed, 759 tests passed and 1 skipped. make test-gate exited 0 with 1902 server and 2944 client tests passed.
@@ -312,3 +320,59 @@ H3 DONE @ 17b96adc. Isolated integration and write suites, make check, make type
     xtype:> @camel/client@0.1.0 typecheck
 
 Hunt disposition: M1 reproduced and addressed. M2 reproduced as board_item_use_card_api; this is the required source-specific mutation contract. Legacy POST now exposes Board identity and a date alias (L1), with coverage for GET, list and 409. L2 assignment notifications are tracked by #106, confirmed by the absence of CARD_ASSIGNED in the Tracker create path. L3 dismissed: a future independent event may recover an unlinked issue only if Backlog accepts it. The skipped delivery never retries or falls back. L4 tracked in #423.
+
+
+### C1e1 IN_PROGRESS wt/403-forms based on 67e4ac3f
+
+- Write failing `BoardPage` and `BoardFormControls` tests for direct Backlog creation from every view, plus on another column, full or missing Backlog and draft preservation.
+- Select the first non-Done Backlog by position and ID in a shared Board helper using unfiltered columns. Use it in `BoardToolbar` and `BoardPageSurface` to open the existing composer directly.
+- Pass the destination through `ColumnView` to `AddCard` for submission and capacity. Explain the Backlog destination and disabled states while retaining draft and focus behavior.
+- Verify focused tests, `make check`, typecheck and Ardia before/after views.
+
+APPROVED round 1. Test full first Backlog without fallback and guard submit/retry after capacity changes.
+C1e1 DONE @ b5866b5a. Focused tests, make check and typecheck:
+    -BoardPage:      Tests  23 passed (23)
+    -BoardFormControls:      Tests  12 passed (12)
+    -ColumnView:      Tests  32 passed (32)
+    formcheck:Work item mutation routing check passed.
+    formcheck:Event write routing check passed.
+    formcheck:Feature module check passed.
+    formcheck:> @camel/server@0.1.0 typecheck
+    formcheck:> @camel/client@0.1.0 typecheck
+
+### C1e2 IN_PROGRESS
+
+Round 1 REVISE: shared picker still used by My Work. Round 2 APPROVED:
+
+- Test automatic Backlog, no status controls or payload, locked project and phase, and preserved drafts for both 409 responses first.
+- In `TrackerCreateModal` pass empty statuses, label Backlog and leave the shared picker intact for My Work. In `useTrackerCreateModal` remove initial status, filter status commands, and surface 409 messages.
+- Run Tracker and My Work dialog suites, `make check`, typecheck and Ardia.
+C1e2 DONE @ a4362be7. Focused tests, make check and typecheck:
+    modal:      Tests  32 passed (32)
+    mydialog:      Tests  23 passed (23)
+    mcheck:Work item mutation routing check passed.
+    mcheck:Event write routing check passed.
+    mcheck:Feature module check passed.
+    mcheck:> @camel/server@0.1.0 typecheck
+    mcheck:> @camel/client@0.1.0 typecheck
+
+### H2 IN_PROGRESS — advances — completes — APPROVED round 1
+
+- Reproduce the failing Tracker and Project page tests first.
+- In `TrackerPage.test.tsx` and `TrackerProjectPage.test.tsx`, assert no create-time status payload or picker. Keep priority, assignee, label and project/phase checks and leave edit assertions intact.
+- Rerun both suites, `make check`, typecheck and `make test-gate`.
+
+    Tests  2 failed | 69 passed (71)
+    Tests  1 failed | 57 passed (58)
+H2 DONE @ 58c44cca
+          Tests  71 passed (71)
+          Tests  58 passed (58)
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
+
+### Layer 3 closing audit
+
+AC5 forms MET @ 58c44cca, audit PASS. make test-gate on 1afc860f: 1902 server passed, 91 skipped, 2947 client passed, 163 and 192 additional checks passed. Earlier workspace-id.strict failure passed all 60 on focused replay and did not recur on this gate. Bug hunt: no Medium or higher. Confirmed loading-state status in BoardPageSurface:152–159 and BoardToolbar:71–89 (#425), stale 409 toast in useBoardPageActions:30–31 (#426), and obsolete group label in TrackerSection:151 (#427, entry retired by C2).

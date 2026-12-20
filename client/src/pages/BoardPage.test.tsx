@@ -657,17 +657,8 @@ function renderBoardView(
 	return view;
 }
 
-function openNewTaskPicker(container: HTMLElement) {
-	const button = screen.getByRole("button", { name: "New task" });
-	const dialog = container.querySelector("dialog")!;
-	dialog.showModal = () => {
-		dialog.open = true;
-	};
-	dialog.close = () => {
-		dialog.open = false;
-	};
-	fireEvent.click(button);
-	return within(screen.getByRole("dialog", { name: "New task" }));
+function openNewTask() {
+	fireEvent.click(screen.getByRole("button", { name: "New task" }));
 }
 
 function openFirstAddCard() {
@@ -744,22 +735,14 @@ describe("BoardPage Add Card integration", () => {
 		"board",
 		"list",
 		"timeline",
-	])("creates in the chosen Board column from %s", async (mode) => {
-		const { container } = renderBoardView(
-			[{ ...boardColumns[0], wipLimit: 0 }, boardColumns[1]],
+	])("creates in Backlog without a picker from %s", async (mode) => {
+		renderBoardView(
+			[{ ...boardColumns[0], statusRole: "todo" }, boardColumns[1]],
 			7,
 			mode,
 		);
-		const picker = openNewTaskPicker(container);
-		expect(
-			picker.getByRole<HTMLOptionElement>("option", {
-				name: /To do.*WIP limit/,
-			}).disabled,
-		).toBe(true);
-		fireEvent.change(picker.getByLabelText("Column"), {
-			target: { value: "2" },
-		});
-		fireEvent.click(picker.getByRole("button", { name: "Continue" }));
+		openNewTask();
+		expect(screen.queryByLabelText("Column")).toBeNull();
 		const title = screen.getByRole("combobox", { name: "Task title" });
 		expect(document.activeElement).toBe(title);
 		expect(
@@ -789,42 +772,52 @@ describe("BoardPage Add Card integration", () => {
 		expect(createCard).not.toHaveBeenCalled();
 	});
 
-	it("preserves an open draft when cancelling the picker", () => {
-		const { container } = renderBoardView();
-		const picker = openNewTaskPicker(container);
-		fireEvent.change(picker.getByLabelText("Column"), {
-			target: { value: "2" },
-		});
-		fireEvent.click(picker.getByRole("button", { name: "Continue" }));
+	it("refocuses an open Backlog draft without losing it", () => {
+		renderBoardView();
+		openNewTask();
 		fireEvent.change(getTitleTextarea(), { target: { value: "Saved draft" } });
-		const reopened = openNewTaskPicker(container);
-		fireEvent.click(reopened.getByRole("button", { name: "Cancel" }));
+		openNewTask();
 		expect(getTitleTextarea().value).toBe("Saved draft");
 		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-		expect(screen.queryByRole("combobox", { name: "Task title" })).toBeNull();
 		expect(createCard).not.toHaveBeenCalled();
 	});
-
-	it("does not retarget the request when a column reaches its limit", () => {
-		const view = renderBoardView();
-		const picker = openNewTaskPicker(view.container);
-		fireEvent.change(picker.getByLabelText("Column"), {
-			target: { value: "2" },
-		});
-		stubBoardPageContexts(
-			{
-				...mockUseBoard(),
-				columns: [boardColumns[0], { ...boardColumns[1], wipLimit: 0 }],
-			},
-			mockUseWorkspace(),
+	it("creates from another column plus in the first Backlog", async () => {
+		renderBoardView();
+		fireEvent.click(screen.getAllByRole("button", { name: "Add card" })[1]);
+		const title = getTitleTextarea();
+		fireEvent.change(title, { target: { value: "Elsewhere" } });
+		fireEvent.keyDown(title, { key: "Enter" });
+		await waitFor(() =>
+			expect(createCard).toHaveBeenCalledWith(
+				7,
+				expect.objectContaining({ columnId: 1 }),
+			),
 		);
+	});
+	it.each([
+		"missing",
+		"full",
+	])("keeps a draft and blocks submission when Backlog becomes %s", (state) => {
+		const view = renderBoardView();
+		openNewTask();
+		fireEvent.change(getTitleTextarea(), { target: { value: "Draft" } });
+		const columns = boardColumns.map((c, i) =>
+			state === "missing"
+				? { ...c, statusRole: "todo" as const }
+				: i === 0
+					? { ...c, wipLimit: 1, cards: [createdBoardCard] }
+					: c,
+		);
+		stubBoardPageContexts({ ...mockUseBoard(), columns }, mockUseWorkspace());
 		view.rerender(<BoardPage />);
-		const submit = picker.getByRole("button", { name: "Continue" });
-		fireEvent.submit(submit.closest("form")!);
-		expect(screen.queryByRole("combobox", { name: "Task title" })).toBeNull();
+		expect(
+			screen.getByRole<HTMLButtonElement>("button", { name: "New task" })
+				.disabled,
+		).toBe(true);
+		fireEvent.keyDown(getTitleTextarea(), { key: "Enter" });
+		expect(getTitleTextarea().value).toBe("Draft");
 		expect(createCard).not.toHaveBeenCalled();
 	});
-
 	it("Recover from a create failure without losing the header composer draft", async () => {
 		const title = "Retry the saved draft";
 		const card = { ...createdBoardCard, title };

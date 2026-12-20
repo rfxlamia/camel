@@ -23,12 +23,14 @@ import {
 import type { Column } from "../../types";
 import { AddCardForm } from "./AddCardForm";
 import { focusTitle } from "./addCardFocus";
+import { backlogError } from "./taskBacklog";
 import { useAddCardDetailCommands } from "./useAddCardDetailCommands";
 import { useAddCardDetails } from "./useAddCardDetails";
 import { useAddCardImageStaging } from "./useAddCardImageStaging";
 import { useAddCardSubmit } from "./useAddCardSubmit";
 
 interface Props {
+	backlog?: Column | null;
 	column: Column;
 	onAddCard: (payload: BoardCreatePayload) => Promise<void>;
 	onOpenRequested?: () => void;
@@ -40,6 +42,7 @@ interface Props {
 
 export default function AddCard({
 	column,
+	backlog = column,
 	onAddCard,
 	onOpenRequested,
 	headerActions,
@@ -72,8 +75,8 @@ export default function AddCard({
 	const wasOpen = useRef(false);
 	const revealOnOpen = useRef(false);
 	const menuRef = headerActions?.menuRef;
-	const atLimit =
-		column.wipLimit !== null && column.cards.length >= column.wipLimit;
+	const reason = backlogError(backlog);
+	const atLimit = reason !== null;
 
 	useLayoutEffect(() => {
 		if (!onOpenRequested) return;
@@ -124,7 +127,7 @@ export default function AddCard({
 	}, [resetDetails, resetStagedImages]);
 
 	const { submitting, fieldErrors, submit } = useAddCardSubmit({
-		columnId: column.id,
+		columnId: backlog?.id ?? column.id,
 		draft,
 		details,
 		stagedImages,
@@ -157,7 +160,7 @@ export default function AddCard({
 				aria-label="Add card"
 				onClick={() => setOpen(true)}
 				disabled={atLimit}
-				title={atLimit ? "WIP limit reached" : "Add card"}
+				title={reason ?? "Add card to Backlog"}
 				className={`flex items-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed ${
 					headerActions
 						? "size-7 justify-center rounded-md text-neutral-700 hover:bg-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-500"
@@ -176,9 +179,10 @@ export default function AddCard({
 
 	return (
 		<>
+			<p className="text-sm text-muted">{reason ?? "Creates in Backlog"}</p>
 			<AddCardForm
 				submitting={submitting}
-				hasUnreadyStaged={hasUnreadyStaged}
+				hasUnreadyStaged={hasUnreadyStaged || atLimit}
 				stagedImages={stagedImages}
 				stageCapMessage={stageCapMessage}
 				fields={fields}
@@ -190,12 +194,12 @@ export default function AddCard({
 				editorRef={editorRef}
 				editorShellRef={editorShellRef}
 				onSubmit={() => {
-					void submit();
+					if (!atLimit) void submit();
 				}}
 				onCancel={close}
 				onRemoveImage={removeStagedImage}
 				onRetryUpload={() => {
-					void submit();
+					if (!atLimit) void submit();
 				}}
 			/>
 			{popovers}

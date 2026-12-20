@@ -22,6 +22,7 @@ import {
 } from "./doneCompletionFilter";
 
 interface Props {
+	backlog?: Column | null;
 	column: Column;
 	onOpenCard: (card: Card) => void;
 	onSaveCard?: CardSaveHandler;
@@ -76,6 +77,7 @@ function WipBadge({
 export default memo(ColumnView);
 
 function ColumnView({
+	backlog,
 	column,
 	onOpenCard,
 	onSaveCard,
@@ -250,6 +252,7 @@ function ColumnView({
 				</SortableContext>
 
 				<AddCard
+					backlog={backlog}
 					column={column}
 					onAddCard={onAddCard}
 					onOpenRequested={onOpenRequested}
