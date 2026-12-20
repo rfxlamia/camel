@@ -418,3 +418,9 @@ AC5 forms MET @ 58c44cca, audit PASS. make test-gate on 1afc860f: 1902 server pa
 
 Round 1 APPROVED. Rename the test for the new order.
 H5 DONE @ 1e4b816e. Tests 71 passed (71). make check passed.
+
+### Layer 4 closing audit
+
+AC3 and AC5 My Work MET. Audit PASS on a16cdd23, last code 502cd466. make test-gate: 1902 server passed, 91 skipped, 2944 client passed, 163 and 192 other checks passed. Ardia 390×844: searched PD-5, created PD-6 in Backlog, edited to Done, reloaded and searched PD-6. Properties included date, project, phase, priority, assignees and labels.
+
+No Medium or higher findings. Confirmed stale capacity after Create another (#429), existing guarded Open dismissal (#430) and unused defaults plus obsolete 404 fixture (#431). The possible screen-reader ambiguity of the static Backlog text was not established by a screen-reader reproduction. The text itself is visible and present in the DOM.
