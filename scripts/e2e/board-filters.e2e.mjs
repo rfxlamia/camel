@@ -683,6 +683,43 @@ test("List search and grouping share toolbar shapes in every theme (#362)", asyn
 	}
 });
 
+// #433: the React migration smoke script now reaches the List through the
+// Board view tabs, so the chosen tab must stick when you leave the Board and
+// come back. Client-side navigation only (auth rate limit, see above).
+test("Board view tabs keep the chosen List or Board view across navigation (#433)", async () => {
+	const viewTab = (name) => page.getByRole("tab", { name, exact: true });
+	const selected = async (name) =>
+		(await viewTab(name).getAttribute("aria-selected")) === "true";
+	const openBoard = async (expected) => {
+		await mainNav().getByRole("link", { name: "Board", exact: true }).click();
+		await page.waitForFunction(
+			(name) =>
+				[...document.querySelectorAll('[role="tab"]')].some(
+					(tab) =>
+						tab.textContent?.trim() === name &&
+						tab.getAttribute("aria-selected") === "true",
+				),
+			expected,
+		);
+	};
+
+	await gotoBoard();
+	await viewTab("List").click();
+	await page.getByRole("searchbox", { name: "Search tasks" }).waitFor();
+	assert.ok(await selected("List"), "List tab selected after click");
+
+	await gotoMyWork();
+	await openBoard("List");
+	assert.ok(await selected("List"), "List tab kept after navigation");
+	assert.equal(await selected("Board"), false);
+
+	await viewTab("Board").click();
+	await page.getByRole("button", { name: /^Filters/ }).waitFor();
+	await gotoMyWork();
+	await openBoard("Board");
+	assert.ok(await selected("Board"), "Board tab kept after navigation");
+});
+
 // #362 wave 5: the global search (Cmd K) field and the Focus page task search
 // use the shared field. Client-side navigation only, like the earlier #362
 // tests. The Focus page needs focus mode on (set in the CI screenshots job).

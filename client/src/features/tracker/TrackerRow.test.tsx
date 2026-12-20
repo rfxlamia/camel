@@ -15,10 +15,8 @@ import {
 	makeWorkItem,
 	releaseProject,
 } from "../../shared/trackerFixtures.test-support";
-import type { TrackerGroup } from "../../shared/trackerUtils";
 import type { TrackerVocabulary, WorkItem, WorkspaceMember } from "../../types";
 import TrackerRow from "./TrackerRow";
-import TrackerSection from "./TrackerSection";
 
 const { mockNavigate } = vi.hoisted(() => ({
 	mockNavigate: vi.fn(),
@@ -206,37 +204,6 @@ describe("TrackerRow", () => {
 
 		expect(screen.queryByTestId("row-inline-project-CA-1")).toBeNull();
 		expect(screen.queryByTestId("row-inline-phase-CA-1")).toBeNull();
-	});
-
-	it("preserves omitted optional section capabilities", () => {
-		const group: TrackerGroup = {
-			key: "status:1",
-			label: "Backlog",
-			items: [defaultItem],
-			status: statuses[0],
-		};
-		render(
-			<TrackerSection
-				group={group}
-				statuses={statuses}
-				priorities={priorities}
-				collapsed={false}
-				onToggle={vi.fn()}
-				onStatusChange={vi.fn()}
-				onDateChange={vi.fn()}
-				projects={[releaseProject]}
-				members={members}
-				labels={labels}
-				labelsLoadState="ready"
-				membersLoadState="ready"
-				onAssigneeToggle={vi.fn()}
-				onLabelToggle={vi.fn()}
-			/>,
-		);
-
-		expect(screen.queryByTestId("row-inline-project-CA-1")).toBeNull();
-		expect(screen.queryByTestId("row-inline-phase-CA-1")).toBeNull();
-		expect(screen.queryByTestId("row-inline-priority-CA-1")).toBeNull();
 	});
 
 	it("keeps inline editors behind the large-screen breakpoint", () => {
@@ -716,58 +683,6 @@ describe("TrackerRow", () => {
 			renderRow({ item: makeRowItem({ source: "tracker" }) });
 
 			expect(screen.queryByTestId("row-board-badge-CA-1")).toBeNull();
-			expect(
-				screen.getByRole("button", { name: "Date: Set date" }),
-			).toBeTruthy();
-		});
-	});
-
-	describe("TrackerSection board wiring", () => {
-		function renderSection(items: WorkItem[]) {
-			const onDateChange = vi.fn();
-			const group: TrackerGroup = {
-				key: "status:1",
-				label: "Backlog",
-				items,
-				status: statuses[0],
-			};
-			render(
-				<TrackerSection
-					group={group}
-					statuses={statuses}
-					priorities={priorities}
-					collapsed={false}
-					onToggle={vi.fn()}
-					onStatusChange={vi.fn()}
-					onDateChange={onDateChange}
-					projects={[releaseProject]}
-					members={members}
-					labels={labels}
-					labelsLoadState="ready"
-					membersLoadState="ready"
-					onAssigneeToggle={vi.fn()}
-					onLabelToggle={vi.fn()}
-				/>,
-			);
-			return { onDateChange };
-		}
-
-		it("omits onDateChange for board items", () => {
-			renderSection([
-				makeRowItem({
-					key: "TE-9",
-					source: "board",
-					columnName: "In Progress",
-				}),
-			]);
-
-			expect(screen.queryByRole("button", { name: /Date:/ })).toBeNull();
-			expect(screen.getByTestId("row-board-badge-TE-9")).toBeTruthy();
-		});
-
-		it("passes onDateChange for tracker items", () => {
-			renderSection([makeRowItem({ source: "tracker" })]);
-
 			expect(
 				screen.getByRole("button", { name: "Date: Set date" }),
 			).toBeTruthy();

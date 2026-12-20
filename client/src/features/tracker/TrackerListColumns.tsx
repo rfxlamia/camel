@@ -6,21 +6,3 @@ export const trackerColumns = {
 	assignees: "w-16",
 	dates: "w-36",
 };
-
-export function TrackerListColumns() {
-	return (
-		<div
-			data-testid="tracker-list-columns"
-			className="hidden items-center gap-2.5 px-7.5 py-1 font-medium text-neutral-600 text-xs xl:flex"
-		>
-			<span className={`${trackerColumns.action} text-center`}>Priority</span>
-			<span className={`${trackerColumns.action} text-center`}>Status</span>
-			<span className="min-w-0 flex-1">Item</span>
-			<span className={trackerColumns.project}>Project</span>
-			<span className={trackerColumns.phase}>Phase</span>
-			<span className={trackerColumns.labels}>Labels</span>
-			<span className={trackerColumns.assignees}>Assignees</span>
-			<span className={`${trackerColumns.dates} text-right`}>Dates</span>
-		</div>
-	);
-}

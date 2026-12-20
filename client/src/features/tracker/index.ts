@@ -18,7 +18,6 @@ export { default as TrackerDetailDraftBar } from "./TrackerDetailDraftBar";
 export { default as TrackerDetailHeader } from "./TrackerDetailHeader";
 export { default as TrackerDetailRail } from "./TrackerDetailRail";
 export { default as TrackerIndexRedirect } from "./TrackerIndexRedirect";
-export { default as TrackerItemsList } from "./TrackerItemsList";
 export { default as TrackerListToolbar } from "./TrackerListToolbar";
 export type { PhaseEditorValues } from "./TrackerPhaseEditor";
 export { default as TrackerPhaseEditor } from "./TrackerPhaseEditor";
@@ -53,7 +52,6 @@ export {
 } from "./TrackerRowKebabTrigger";
 export { TrackerRowMemberLabelFields } from "./TrackerRowMemberLabel";
 export { default as TrackerRowShell } from "./TrackerRowShell";
-export { default as TrackerSection } from "./TrackerSection";
 export { TrackerTimeline } from "./TrackerTimeline";
 export { TrackerTimelinePanel } from "./TrackerTimelinePanel";
 export {

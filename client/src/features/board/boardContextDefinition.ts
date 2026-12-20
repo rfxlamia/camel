@@ -103,7 +103,7 @@ export interface BoardContextValue {
 	subscribeFocusEvents: (handler: FocusEventHandler) => () => void;
 	subscribeCardEvents: (handler: CardEventHandler) => () => void;
 	subscribeMembershipEvents: (handler: MembershipEventHandler) => () => void;
-	/** Reload the tracker list page (registered by TrackerPage). */
+	/** Reload the tracker list (registered through useTrackerListData). */
 	refreshTrackerList: () => void;
 	registerRefreshTrackerList: (fn: (() => void) | null) => void;
 }
