@@ -6,6 +6,7 @@ declare global {
 	namespace Express {
 		interface Request {
 			canonicalWorkItemsRoute?: boolean;
+			legacyTrackerPath?: boolean;
 		}
 	}
 }
@@ -17,6 +18,8 @@ declare global {
 export const workItemsRouter = Router({ mergeParams: true });
 
 workItemsRouter.use((req, _res, next) => {
+	req.legacyTrackerPath =
+		req.path === "/tracker/items" || req.path.startsWith("/tracker/items/");
 	req.canonicalWorkItemsRoute = true;
 	req.url = req.url.replace(/^\/work-items/, "/tracker/items");
 	next();

@@ -1,3 +1,4 @@
+import { insertLegacyTask } from "./legacy-task.test-support.js";
 // server/src/modules/tracker/tracker-writes.merged.integration.test.ts
 // Requires PostgreSQL. Gated: RUN_INTEGRATION=1
 // Run: RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/tracker/tracker-writes.merged.integration.test.ts
@@ -41,12 +42,8 @@ vi.mock("../../auth.js", async (importOriginal) => {
 	};
 });
 
-import { allocateWorkItemKey } from "../../core/allocate-work-item-key.js";
 import { POSITION_GAP } from "../../core/position.js";
-import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
-import { addCardAssignee } from "../../lib/card-assignees.js";
-import { recordActivity } from "../../lib/helpers.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
 
@@ -126,57 +123,11 @@ async function addBacklog(limit: number | null = null) {
 	return rows[0].id;
 }
 
-async function seedLegacyTask(
-	title: string,
-	tags?: { label: number; user: number },
-) {
-	return db.transaction().execute(async (trx) => {
-		const { keyNumber } = await allocateWorkItemKey(trx, {
-			workspaceId: WORKSPACE_ID,
-		});
-		const status = await trx
-			.selectFrom("tracker_vocabularies")
-			.select("id")
-			.where("workspace_id", "=", WORKSPACE_ID)
-			.where("kind", "=", "status")
-			.where("slot", "=", "backlog")
-			.executeTakeFirstOrThrow();
-		const { id } = await trx
-			.insertInto("cards")
-			.values({
-				workspace_id: WORKSPACE_ID,
-				title,
-				column_id: null,
-				key_number: keyNumber,
-				status_id: status.id,
-				position: 0,
-				plan_position: keyNumber * POSITION_GAP,
-				updated_at: new Date(),
-			})
-			.returning("id")
-			.executeTakeFirstOrThrow();
-		if (tags) {
-			await trx
-				.insertInto("card_labels")
-				.values({ card_id: id, vocabulary_id: tags.label })
-				.execute();
-			await addCardAssignee(trx, id, tags.user);
-		}
-		await recordActivity(
-			trx,
-			{
-				...mockCurrentUser,
-				email: null,
-				emailVerified: true,
-				needsUsername: false,
-			},
-			WORKSPACE_ID,
-			"tracker_item_created",
-			{ cardId: id, payload: { title, key: `CA-${keyNumber}` } },
-		);
-		return id;
-	});
-}
+const seedLegacyTask = insertLegacyTask.bind(
+	null,
+	WORKSPACE_ID,
+	mockCurrentUser,
+);
 
 async function cardRows() {
 	const { rows } = await pool.query(
