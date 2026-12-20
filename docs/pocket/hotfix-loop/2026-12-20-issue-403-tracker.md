@@ -396,3 +396,16 @@ Ardia on :5363. Desktop and opened mobile menu at 390×844, after /tracker resol
 
     ["/my-work", "/focus", "/board", "/projects", "/messages", "/dashboard"]
     /tracker/PD-5  Review welcome draft  Header: Tracker  Nav links to /tracker: 0
+
+### H4 plan — page-level creation regression
+
+- Red repro: make test-gate failed four MyWorkPage.newTask tests waiting for Column.
+- Give the Todo fixture the Backlog role with WIP null. Assert no Column, visible Backlog and submitted columnId 11 for workspace 2. Keep guarded navigation and filters.
+- Run make test-focused WORKSPACE=client FILE=src/features/my-work/MyWorkPage.newTask.test.tsx then make check and full gate.
+
+Round 1 APPROVED. Keep Todo as the display title to distinguish role from title.
+H4 DONE @ 502cd466. MyWorkPage.newTask.test.tsx: 5 passed (5). make check passed.
+
+### Layer 3 closing audit
+
+AC5 forms MET @ 58c44cca, audit PASS. make test-gate on 1afc860f: 1902 server passed, 91 skipped, 2947 client passed, 163 and 192 additional checks passed. Earlier workspace-id.strict failure passed all 60 on focused replay and did not recur on this gate. Bug hunt: no Medium or higher. Confirmed loading-state status in BoardPageSurface:152–159 and BoardToolbar:71–89 (#425), stale 409 toast in useBoardPageActions:30–31 (#426), and obsolete group label in TrackerSection:151 (#427, entry retired by C2).
