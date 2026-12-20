@@ -36,6 +36,8 @@
 
 ### H10 — Board validation placement
 
+AC5 verification at f3472508: independent audit PASS. Fresh UTC DB integration run with no test cache: 110 files passed, 749 tests passed and 1 skipped. make test-gate exited 0 with 1902 server and 2944 client tests passed.
+
 Approved plan: move the existing signable-assignee helper extraction and its mock from layer two into the Board layer to keep the amended layer within 20 files. No cumulative production change. Focused validation 17 passed, Backlog 4 passed. make check and make typecheck passed.
 
 ### H8 — DB integration follow-up for #422
