@@ -276,3 +276,20 @@ C1e2 DONE @ a4362be7. Focused tests, make check and typecheck:
     mcheck:Feature module check passed.
     mcheck:> @camel/server@0.1.0 typecheck
     mcheck:> @camel/client@0.1.0 typecheck
+
+### H2 IN_PROGRESS — advances — completes — APPROVED round 1
+
+- Reproduce the failing Tracker and Project page tests first.
+- In `TrackerPage.test.tsx` and `TrackerProjectPage.test.tsx`, assert no create-time status payload or picker. Keep priority, assignee, label and project/phase checks and leave edit assertions intact.
+- Rerun both suites, `make check`, typecheck and `make test-gate`.
+
+    Tests  2 failed | 69 passed (71)
+    Tests  1 failed | 57 passed (58)
+H2 DONE @ 58c44cca
+          Tests  71 passed (71)
+          Tests  58 passed (58)
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
