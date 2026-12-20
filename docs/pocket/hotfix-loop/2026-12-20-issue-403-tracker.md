@@ -226,3 +226,19 @@ C1d DONE @ 1af07ab5. Isolated webhook suites, make check and make typecheck:
     Feature module check passed.
     > @camel/server@0.1.0 typecheck
     > @camel/client@0.1.0 typecheck
+
+### H1 IN_PROGRESS — advances — completes — APPROVED round 1
+
+- Reproduce the two failures with the focused Board validation suite.
+- Partially mock `task-create-backlog` in `card-create-validation.test.ts` so the real signable validator runs and only the destination lookup is mocked.
+- Rerun the focused suite, `make check` and the full gate.
+
+    Tests  2 failed | 15 passed (17)
+H1 DONE @ c5de145d
+     Test Files  1 passed (1)
+          Tests  17 passed (17)
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
