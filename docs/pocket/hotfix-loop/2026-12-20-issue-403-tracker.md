@@ -350,3 +350,12 @@ C1f implementation DONE @ 7886feed. Focused tests, make check and typecheck:
     mycheck:Feature module check passed.
     mycheck:> @camel/server@0.1.0 typecheck
     mycheck:> @camel/client@0.1.0 typecheck
+
+### H4 plan — page-level creation regression
+
+- Red repro: make test-gate failed four MyWorkPage.newTask tests waiting for Column.
+- Give the Todo fixture the Backlog role with WIP null. Assert no Column, visible Backlog and submitted columnId 11 for workspace 2. Keep guarded navigation and filters.
+- Run make test-focused WORKSPACE=client FILE=src/features/my-work/MyWorkPage.newTask.test.tsx then make check and full gate.
+
+Round 1 APPROVED. Keep Todo as the display title to distinguish role from title.
+H4 DONE @ 502cd466. MyWorkPage.newTask.test.tsx: 5 passed (5). make check passed.
