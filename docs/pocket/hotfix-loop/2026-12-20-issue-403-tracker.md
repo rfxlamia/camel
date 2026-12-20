@@ -171,3 +171,22 @@ Evidence: tracker-writes.merged.integration.test.ts:151–249 relies on POST pro
 
 User override: “lanjut hotfix-in-loop saja. pecah jadi beberapa PR stacked”
 Batch resumed beyond eight chunks. Each intermediate PR references #403, retains the remaining AC list and targets its predecessor. Only the final PR may claim completion. First layer: C1a and C1b, Board creation only.
+
+### C1c1 IN_PROGRESS, wt/403-work-items based on 0fd4fae8
+
+- Run the existing merged Tracker integration suite on the isolated database and add a failing test for a directly seeded legacy task before implementing the fixture.
+- In `tracker-writes.merged.integration.test.ts`, create legacy rows with stable keys, Backlog status and plan positions, and use `recordActivity` for historical creation events.
+- Keep both POST contracts separately covered. Use fixtures for legacy edits, stale writes, reorder, delete and status changes. Verify with the isolated focused suite and `make check`.
+
+Round 1 APPROVED. Use allocateWorkItemKey and recordActivity in one transaction. Preserve POST metadata checks and use fixtures for all legacy-only tests.
+
+    Tests  8 passed (8)
+C1c1 DONE @ 091b03da. Isolated focused merged suite, make check and make typecheck:
+     Test Files  1 passed (1)
+          Tests  10 passed (10)
+    Checked 1668 files in 898ms. No fixes applied.
+    Work item mutation routing check passed.
+    Event write routing check passed.
+    Feature module check passed.
+    > @camel/server@0.1.0 typecheck
+    > @camel/client@0.1.0 typecheck
