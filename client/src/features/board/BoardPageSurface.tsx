@@ -31,6 +31,7 @@ import { CardBody, type CardSaveHandler } from "./CardView";
 import ColumnView from "./ColumnView";
 import TemplatePicker from "./TemplatePicker";
 import TrashZone from "./TrashZone";
+import { taskBacklog } from "./taskBacklog";
 import { WORKSPACE_TEMPLATES } from "./templates";
 import { WorkspaceBoardList } from "./UnifiedBoardList";
 import { useBoardDragInteractions } from "./useBoardDragInteractions";
@@ -89,6 +90,7 @@ export function BoardPageSurface({
 		() => (columns ? filterColumnCards(columns, cardFilter) : columns),
 		[columns, cardFilter],
 	);
+	const backlog = taskBacklog(columns ?? []);
 	const hasColumns = !loadError && Boolean(columns?.length);
 	const showFilters =
 		hasColumns || (boardViewMode === "list" && activeWorkspaceId !== null);
@@ -226,6 +228,7 @@ export function BoardPageSurface({
 											style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
 										>
 											<ColumnView
+												backlog={backlog}
 												column={column}
 												onOpenCard={onOpenCard}
 												onSaveCard={onSaveCard}

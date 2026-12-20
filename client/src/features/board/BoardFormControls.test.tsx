@@ -227,26 +227,24 @@ describe("Card fields (C14)", () => {
 });
 
 describe("New task and assignee controls (C15)", () => {
-	it("uses the shared Select for the New task column", () => {
+	it("opens the first effective Backlog with no column selection", () => {
+		const onNewTask = vi.fn();
 		render(
 			<BoardToolbar
 				columns={[
-					{ ...column, id: 1, title: "Todo" },
-					{ ...column, id: 2, title: "Doing" },
+					{ ...column, id: 1, isDone: true, statusRole: "backlog" },
+					{ ...column, id: 3, statusRole: "backlog" },
+					{ ...column, id: 2, statusRole: "backlog" },
 				]}
 				boardViewMode="board"
 				setBoardViewMode={vi.fn()}
-				onNewTask={vi.fn()}
+				onNewTask={onNewTask}
 			/>,
 		);
 		fireEvent.click(screen.getByRole("button", { name: "New task" }));
-		const select = screen.getByLabelText("Column");
-		expect(select.tagName).toBe("SELECT");
-		expect((select as HTMLSelectElement).required).toBe(true);
-		expectClasses(select, "rounded-field", "h-10");
-		expectChevron(select);
+		expect(onNewTask).toHaveBeenCalledWith(2);
+		expect(screen.queryByLabelText("Column")).toBeNull();
 	});
-
 	it("draws the assignee field with the shared field shell", () => {
 		render(
 			<AssigneePicker
