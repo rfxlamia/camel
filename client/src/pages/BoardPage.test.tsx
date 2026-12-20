@@ -33,7 +33,8 @@ vi.mock("../shared/ToastContext", () => ({
 	useShowToast: () => showToast,
 }));
 
-vi.mock("react-router", () => ({
+vi.mock("react-router", async (importOriginal) => ({
+	...(await importOriginal<typeof import("react-router")>()),
 	useMatch: () => null,
 	useNavigate: () => navigate,
 	Outlet: () => null,
@@ -51,6 +52,7 @@ vi.mock("../shared/SuccessAnimation", () => ({
 }));
 
 import type { SetStateAction } from "react";
+import { MemoryRouter } from "react-router";
 import { ApiError } from "../api";
 import type { BoardViewMode } from "../features/board";
 import { apiMock } from "../shared/apiMock.test-support";
@@ -59,6 +61,7 @@ import type {
 	Column,
 	TrackerProject,
 	TrackerVocabulary,
+	WorkItem,
 	WorkspaceMember,
 } from "../types";
 import BoardPage from "./BoardPage";
@@ -101,16 +104,25 @@ function makeWorkspaceValue(
 	};
 }
 
+const subscribeEvents = () => () => {};
+
 function stubBoardPageContexts(
 	board: Record<string, unknown>,
 	workspace: Record<string, unknown> = makeWorkspaceValue(),
 ) {
-	mockUseBoard.mockReturnValue(board);
+	mockUseBoard.mockReturnValue({
+		connectionRevision: 0,
+		refreshTick: 0,
+		subscribeCardEvents: subscribeEvents,
+		subscribeTrackerEvents: subscribeEvents,
+		...board,
+	});
 	mockUseWorkspace.mockReturnValue(workspace);
 }
 
 function renderListBoard(initialColumns: Column[]) {
 	let currentColumns = structuredClone(initialColumns);
+	mockUnifiedRows(initialColumns);
 	let rerenderBoard = () => {};
 	const setColumns = vi.fn((updater: SetStateAction<Column[] | null>) => {
 		currentColumns =
@@ -121,7 +133,7 @@ function renderListBoard(initialColumns: Column[]) {
 		rerenderBoard();
 	});
 	stubBoardPageContexts(makeListBoardValue(currentColumns, setColumns));
-	const view = render(<BoardPage />);
+	const view = render(<BoardPage />, { wrapper: MemoryRouter });
 	rerenderBoard = () => view.rerender(<BoardPage />);
 	return { ...view, setColumns };
 }
@@ -141,7 +153,34 @@ const createdBoardCard: Card = {
 	assignees: [],
 };
 
+function mockUnifiedRows(columns: Column[]) {
+	apiMock.listWorkItems.mockResolvedValue(
+		columns.flatMap((column) =>
+			column.cards.map(
+				(card) =>
+					({
+						...card,
+						key: card.key ?? `W-${card.id}`,
+						source: "board",
+						columnName: column.title,
+						status: {
+							id: 1,
+							name: "Todo",
+							position: 0,
+							kind: "status",
+							colour: "",
+						},
+						labels: card.labels ?? [],
+						priority: null,
+					}) as WorkItem,
+			),
+		),
+	);
+}
+
 beforeEach(() => {
+	apiMock.listWorkItems.mockReset();
+	mockUnifiedRows(listColumns);
 	applyTemplate.mockReset();
 	refresh.mockReset().mockResolvedValue(undefined);
 	showToast.mockReset();
@@ -216,14 +255,14 @@ afterEach(() => {
 
 describe("BoardPage empty-board template picker", () => {
 	it("renders the TemplatePicker on an empty board (not the bare AddColumn empty state)", () => {
-		render(<BoardPage />);
+		render(<BoardPage />, { wrapper: MemoryRouter });
 		expect(screen.getByText("Software Dev")).toBeTruthy();
 		expect(screen.queryByRole("button", { name: /^add column$/i })).toBeNull();
 	});
 
 	it("on a 409 apply, silently refetches and shows no error toast", async () => {
 		applyTemplate.mockRejectedValueOnce(new ApiError("conflict", 409));
-		render(<BoardPage />);
+		render(<BoardPage />, { wrapper: MemoryRouter });
 		fireEvent.click(
 			screen.getAllByRole("button", { name: /use this template/i })[0],
 		);
@@ -233,7 +272,7 @@ describe("BoardPage empty-board template picker", () => {
 
 	it("on a non-409 apply error, shows an error toast and keeps the picker", async () => {
 		applyTemplate.mockRejectedValueOnce(new ApiError("server boom", 500));
-		render(<BoardPage />);
+		render(<BoardPage />, { wrapper: MemoryRouter });
 		fireEvent.click(
 			screen.getAllByRole("button", { name: /use this template/i })[0],
 		);
@@ -244,7 +283,7 @@ describe("BoardPage empty-board template picker", () => {
 	});
 
 	it("on 'Start blank instead', shows the manual AddColumn state and never applies", () => {
-		render(<BoardPage />);
+		render(<BoardPage />, { wrapper: MemoryRouter });
 		fireEvent.click(
 			screen.getByRole("button", { name: /start blank instead/i }),
 		);
@@ -316,8 +355,8 @@ describe("BoardPage list view column change", () => {
 				setBoardViewMode: vi.fn(),
 			},
 		);
-		render(<BoardPage />);
-		fireEvent.click(screen.getByLabelText("To Do, Ship feature"));
+		render(<BoardPage />, { wrapper: MemoryRouter });
+		fireEvent.click(await screen.findByLabelText("To Do, Ship feature"));
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 
 		await waitFor(() =>
@@ -349,8 +388,8 @@ describe("BoardPage list view column change", () => {
 				setBoardViewMode: vi.fn(),
 			},
 		);
-		render(<BoardPage />);
-		fireEvent.click(screen.getByLabelText("To Do, Ship feature"));
+		render(<BoardPage />, { wrapper: MemoryRouter });
+		fireEvent.click(await screen.findByLabelText("To Do, Ship feature"));
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 
 		await waitFor(() => expect(showToast).toHaveBeenCalled());
@@ -365,7 +404,7 @@ describe("BoardPage list view column change", () => {
 		renderListBoard(listColumns);
 		await waitFor(() => screen.getByLabelText("To Do, Ship feature"));
 
-		fireEvent.click(screen.getByLabelText("To Do, Ship feature"));
+		fireEvent.click(await screen.findByLabelText("To Do, Ship feature"));
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 		await waitFor(() =>
 			expect(screen.getByLabelText("In Progress, Ship feature")).toBeTruthy(),
@@ -418,7 +457,7 @@ describe("BoardPage list view column change", () => {
 		renderListBoard(columnsWithDone);
 		await waitFor(() => screen.getByLabelText("To Do, Ship feature"));
 
-		fireEvent.click(screen.getByLabelText("To Do, Ship feature"));
+		fireEvent.click(await screen.findByLabelText("To Do, Ship feature"));
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 		await waitFor(() =>
 			expect(screen.getByLabelText("In Progress, Ship feature")).toBeTruthy(),
@@ -481,7 +520,7 @@ describe("BoardPage list view column change", () => {
 		renderListBoard(twoCardColumns);
 		await waitFor(() => screen.getByLabelText("To Do, Ship feature"));
 
-		fireEvent.click(screen.getByLabelText("To Do, Ship feature"));
+		fireEvent.click(await screen.findByLabelText("To Do, Ship feature"));
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 
 		fireEvent.click(screen.getByLabelText("To Do, Other task"));
@@ -522,7 +561,7 @@ describe("BoardPage list view column change", () => {
 		renderListBoard(listColumns);
 		await waitFor(() => screen.getByLabelText("To Do, Ship feature"));
 
-		fireEvent.click(screen.getByLabelText("To Do, Ship feature"));
+		fireEvent.click(await screen.findByLabelText("To Do, Ship feature"));
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 		await waitFor(() =>
 			expect(screen.getByLabelText("In Progress, Ship feature")).toBeTruthy(),
@@ -613,7 +652,7 @@ function renderBoardView(
 		},
 		workspace,
 	);
-	const view = render(<BoardPage />);
+	const view = render(<BoardPage />, { wrapper: MemoryRouter });
 	rerenderBoard = () => view.rerender(<BoardPage />);
 	return view;
 }

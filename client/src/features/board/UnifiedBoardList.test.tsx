@@ -5,7 +5,7 @@ import {
 	render,
 	screen,
 } from "@testing-library/react";
-import type { ReactElement } from "react";
+import type { PropsWithChildren, ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { api } from "../../api";
@@ -20,15 +20,19 @@ function ToastProbe() {
 	return toast && <div role="status">{toast.message}</div>;
 }
 
-function renderList(element: ReactElement) {
-	return render(
+function ListProviders({ children }: PropsWithChildren) {
+	return (
 		<MemoryRouter>
 			<ToastProvider>
-				{element}
+				{children}
 				<ToastProbe />
 			</ToastProvider>
-		</MemoryRouter>,
+		</MemoryRouter>
 	);
+}
+
+function renderList(element: ReactElement) {
+	return render(element, { wrapper: ListProviders });
 }
 
 function deferredRows() {
@@ -146,6 +150,34 @@ it("searches titles and keys and groups physical columns separately from status"
 		expect(screen.queryByText("Review tracker")).toBeNull();
 		expect(screen.getByText("No tasks match your search.")).toBeTruthy();
 		expect(request).toHaveBeenCalledExactlyOnceWith(7);
+	} finally {
+		request.mockRestore();
+	}
+});
+
+it("reloads once when the Board refresh settles", async () => {
+	const request = vi
+		.spyOn(api, "listWorkItems")
+		.mockResolvedValueOnce([row(1, "Before move")])
+		.mockResolvedValueOnce([row(1, "After move")]);
+	const subscribe = () => () => {};
+	const board = {
+		refreshTick: 0,
+		connectionRevision: 0,
+		subscribeCardEvents: subscribe,
+		subscribeTrackerEvents: subscribe,
+	};
+	try {
+		const { rerender } = renderList(
+			<UnifiedBoardList workspaceId={7} board={board} />,
+		);
+		await screen.findByText("Before move");
+		expect(request).toHaveBeenCalledExactlyOnceWith(7);
+		rerender(
+			<UnifiedBoardList workspaceId={7} board={{ ...board, refreshTick: 1 }} />,
+		);
+		await screen.findByText("After move");
+		expect(request.mock.calls).toEqual([[7], [7]]);
 	} finally {
 		request.mockRestore();
 	}

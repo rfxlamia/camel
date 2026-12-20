@@ -110,6 +110,7 @@ export function BoardPageSurface({
 	);
 	const {
 		activeCard,
+		changeColumn,
 		onDragEnd,
 		onDragOver,
 		onDragStart,
@@ -259,6 +260,7 @@ export function BoardPageSurface({
 							board={board}
 							columns={columns ?? []}
 							filter={cardFilter}
+							onColumnChange={changeColumn}
 						/>
 					)}
 					{!loadError && viewColumns && boardViewMode === "timeline" && (
