@@ -6,7 +6,6 @@ import {
 import type { TaskTitleEditorHandle } from "../../shared/TaskTitleEditor";
 import {
 	getBoardTaskFieldDefinitions,
-	getTrackerTaskFieldDefinitions,
 	type TaskFieldCommandDefinition,
 } from "../../shared/taskFieldDefinitions";
 import type { TrackerCreatePickerName, TrackerVocabulary } from "../tracker";
@@ -23,19 +22,11 @@ export function itemsOf<T>(entry: { status: string; items?: T[] }): T[] {
 
 function titleFields(
 	catalogs: TaskMetadataCatalogs,
-	destination: Form["destination"],
 ): TaskFieldCommandDefinition[] {
-	const all =
-		destination === "board"
-			? getBoardTaskFieldDefinitions(catalogs)
-			: getTrackerTaskFieldDefinitions(catalogs);
-	return all.filter(
-		(f) =>
-			!DATE_FIELD_IDS.has(f.id) &&
-			!(destination === "board" && f.id === "statusId"),
+	return getBoardTaskFieldDefinitions(catalogs).filter(
+		(f) => !DATE_FIELD_IDS.has(f.id) && f.id !== "statusId",
 	);
 }
-
 /** Mirrors the server status grouping that the Active scope excludes (2, 3). */
 export function isDoneStatus(status: TrackerVocabulary | undefined): boolean {
 	if (!status) return false;
@@ -101,25 +92,16 @@ export function useMyWorkNewTaskBody(
 		openPicker,
 		setOpenPicker,
 	);
-	const fields = useMemo(
-		() => titleFields(catalogs, form.destination),
-		[catalogs, form.destination],
-	);
+	const fields = useMemo(() => titleFields(catalogs), [catalogs]);
 
 	const submit = async (e?: { preventDefault: () => void }) => {
 		e?.preventDefault();
 		const candidate = editorRef.current?.getSubmitCandidate();
 		if (!candidate?.valid) return;
 		const text = description.trim();
-		const statusIsDone =
-			form.destination === "tracker" &&
-			isDoneStatus(
-				itemsOf(catalogs.status).find((s) => s.id === form.draft.statusId),
-			);
 		await form.submit({
 			title: candidate.title,
 			...(text ? { description: text } : {}),
-			statusIsDone,
 		});
 	};
 

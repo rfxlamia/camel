@@ -178,7 +178,6 @@ export default function TrackerCreateModal(props: TrackerCreateModalProps) {
 							dispatch={dispatchMetadata}
 							openPicker={openPicker}
 							onOpenPickerChange={setOpenPicker}
-							statuses={[]}
 							priorities={priorities}
 							labels={labels}
 							members={members}

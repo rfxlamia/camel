@@ -28,16 +28,12 @@ export function MyWorkNewTaskDialogBody({
 				<MyWorkNewTaskTargetFields
 					workspaces={workspaces}
 					target={form.target}
-					destination={form.destination}
 					columns={form.columns}
-					columnId={form.columnId}
-					statusUnset={form.draft.statusId === null}
-					boardAvailable={form.boardAvailable}
+					unavailable={form.unavailable}
 					pending={form.pending}
 					columnError={form.fieldErrors.columnId}
 					onRetryColumns={form.reloadColumns}
 					onTargetChange={form.setTarget}
-					onColumnChange={form.setColumnId}
 				/>
 				<TitleBlock
 					editorRef={body.editorRef}
@@ -54,9 +50,6 @@ export function MyWorkNewTaskDialogBody({
 					dispatch={form.dispatchMetadata}
 					openPicker={body.openPicker}
 					onOpenPickerChange={body.setOpenPicker}
-					statuses={
-						form.destination === "tracker" ? itemsOf(catalogs.status) : []
-					}
 					priorities={itemsOf(catalogs.priority)}
 					labels={itemsOf(catalogs.label)}
 					members={itemsOf(catalogs.assignee)}

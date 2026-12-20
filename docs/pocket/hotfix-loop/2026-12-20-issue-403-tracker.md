@@ -34,6 +34,14 @@
 
 ## Reviews and evidence
 
+H13 DONE at 5cf6d9e2. Independent audit PASS for AC3, AC5 and #438. make test-gate passed (1902 server, 2944 client, 163 and 192 additional checks). 46 focused tests passed. 17 files against main.
+
+### H13 — PR #432 UI checks
+
+The failed run 156270884306 looked for the obsolete Board Column dialog. Merged main at f042c180 to take the reviewed Board test from #428 while retaining the My Work changes. All 22 screenshots were captured without warnings and the Board test passed.
+
+The same job reproduced #438 locally at collaboration.e2e.mjs:155 (GET returned [] before the comment was saved). Approved plan: await the card-specific POST, require 201 and exact rendered list text, and retain the GET assertions. Isolated verification passed 44 main browser tests, 4 Focus tests and 2 invite tests after supplying the isolated DATABASE_URL to the invite runner. Focused comment and My Work tests, make check and make typecheck passed.
+
 H12 DONE at f8dc2534. AC5 forms MET, independent audit PASS. Final make test-gate exited 0 with 1902 server and 2947 client tests passed, plus 163 and 192 checks. 16 changed files against main.
 
 ### H12 — PR #428 CI and base update
@@ -372,7 +380,42 @@ H2 DONE @ 58c44cca
     Feature module check passed.
     > @camel/server@0.1.0 typecheck
     > @camel/client@0.1.0 typecheck
+### C1f IN_PROGRESS wt/403-mywork based on 4c1fce6d
+
+- First test old remembered Tracker targets, Backlog-only selection, unavailable Backlog, workspace changes and retained drafts in My Work.
+- Reuse the Board Backlog resolver via the feature export. Keep workspace selection, remove column and destination choices, and always submit through `createCard` with creator assignment.
+- Remove obsolete creation status controls and commands, preserve edit controls, and show actionable missing or full messages without losing focus or draft.
+- Run focused My Work and shared creation suites, `make check`, typecheck and Ardia.
+
+APPROVED round 1. Show 409 without the removed column control and retain only supported metadata.
+C1f implementation DONE @ 7886feed. Focused tests, make check and typecheck:
+    -MyWorkNewTaskDialog.test.tsx:      Tests  22 passed (22)
+    -myWorkNewTaskDefaults.test.ts:      Tests  14 passed (14)
+    -useMyWorkNewTask.test.ts:      Tests  27 passed (27)
+    mshared:      Tests  32 passed (32)
+    -MyWorkFormControls:      Tests  7 passed (7)
+    -TrackerCreateMetadataFields:      Tests  3 passed (3)
+    mycheck:Work item mutation routing check passed.
+    mycheck:Event write routing check passed.
+    mycheck:Feature module check passed.
+    mycheck:> @camel/server@0.1.0 typecheck
+    mycheck:> @camel/client@0.1.0 typecheck
+
+### H4 plan — page-level creation regression
+
+- Red repro: make test-gate failed four MyWorkPage.newTask tests waiting for Column.
+- Give the Todo fixture the Backlog role with WIP null. Assert no Column, visible Backlog and submitted columnId 11 for workspace 2. Keep guarded navigation and filters.
+- Run make test-focused WORKSPACE=client FILE=src/features/my-work/MyWorkPage.newTask.test.tsx then make check and full gate.
+
+Round 1 APPROVED. Keep Todo as the display title to distinguish role from title.
+H4 DONE @ 502cd466. MyWorkPage.newTask.test.tsx: 5 passed (5). make check passed.
 
 ### Layer 3 closing audit
 
 AC5 forms MET @ 58c44cca, audit PASS. make test-gate on 1afc860f: 1902 server passed, 91 skipped, 2947 client passed, 163 and 192 additional checks passed. Earlier workspace-id.strict failure passed all 60 on focused replay and did not recur on this gate. Bug hunt: no Medium or higher. Confirmed loading-state status in BoardPageSurface:152–159 and BoardToolbar:71–89 (#425), stale 409 toast in useBoardPageActions:30–31 (#426), and obsolete group label in TrackerSection:151 (#427, entry retired by C2).
+
+### Layer 4 closing audit
+
+AC3 and AC5 My Work MET. Audit PASS on a16cdd23, last code 502cd466. make test-gate: 1902 server passed, 91 skipped, 2944 client passed, 163 and 192 other checks passed. Ardia 390×844: searched PD-5, created PD-6 in Backlog, edited to Done, reloaded and searched PD-6. Properties included date, project, phase, priority, assignees and labels.
+
+No Medium or higher findings. Confirmed stale capacity after Create another (#429), existing guarded Open dismissal (#430) and unused defaults plus obsolete 404 fixture (#431). The possible screen-reader ambiguity of the static Backlog text was not established by a screen-reader reproduction. The text itself is visible and present in the DOM.

@@ -183,6 +183,7 @@ function column(id: number, title: string) {
 		id,
 		title,
 		position: id,
+		statusRole: "backlog",
 		wipLimit: null,
 		policy: "",
 		isDone: false,
@@ -228,16 +229,18 @@ async function createInBeta() {
 		},
 	);
 	await waitFor(() => expect(mockGetBoard).toHaveBeenCalledWith(2));
-	const column = await within(dialog).findByRole("combobox", {
-		name: "Column",
-	});
-	await waitFor(() => expect((column as HTMLSelectElement).value).toBe("11"));
+	expect(within(dialog).queryByRole("combobox", { name: "Column" })).toBeNull();
+	await within(dialog).findByText("Backlog");
 	fireEvent.change(
 		within(dialog).getByRole("combobox", { name: /task title/i }),
 		{ target: { value: "Fix login" } },
 	);
 	fireEvent.click(within(dialog).getByRole("button", { name: "Create task" }));
 	await waitFor(() => expect(mockCreateCard).toHaveBeenCalledTimes(1));
+	expect(mockCreateCard.mock.calls[0].slice(0, 2)).toEqual([
+		2,
+		expect.objectContaining({ columnId: 11 }),
+	]);
 	return dialog;
 }
 

@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { createInitialTaskMetadataDraft } from "../../shared/taskMetadataDraft";
 import { useWorkspace } from "../../shared/WorkspaceContext";
+import { backlogError, taskBacklog } from "../board";
 import {
-	defaultBoardColumnId,
-	type NewTaskDestination,
 	type NewTaskTarget,
 	readRememberedNewTaskTarget,
 	resolveNewTaskDefaults,
@@ -31,13 +30,13 @@ export interface UseMyWorkNewTaskOptions {
 /**
  * State and submit logic for the My Work New-task dialog.
  *
- * Returns: `target` / `setTarget`, `destination`, `draft` / `dispatchMetadata`
+ * Returns: `target` / `setTarget`, `draft` / `dispatchMetadata`
  * (workspace-scoped metadata), `columns` {status, items} / `reloadColumns`,
- * `columnId` / `setColumnId`, `boardAvailable`, `canSubmit`, `pending`,
+ * `columnId`, `boardAvailable`, `canSubmit`, `pending`,
  * `fieldErrors`, `error`, and `submit({ title, description })`, which resolves
  * to the created task (also passed to `onCreated`) or null on failure. The
  * title is owned by the caller. This hook never switches the active workspace
- * and only calls getBoard / createCard / createWorkItem.
+ * and only calls getBoard / createCard.
  */
 export function useMyWorkNewTask({
 	onCreated,
@@ -57,7 +56,6 @@ export function useMyWorkNewTask({
 		undefined,
 		createInitialTaskMetadataDraft,
 	);
-	const [chosenColumnId, setChosenColumnId] = useState<number | null>(null);
 	const [pending, setPending] = useState(false);
 	const pendingRef = useRef(false);
 	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -66,27 +64,17 @@ export function useMyWorkNewTask({
 	const { columns, reload: reloadColumns } = useMyWorkNewTaskColumns(
 		target?.workspaceId ?? null,
 	);
-	const defaultColumnId =
-		columns.status === "ready" ? defaultBoardColumnId(columns.items) : null;
-	const columnId =
-		chosenColumnId !== null &&
-		columns.items.some((c) => c.id === chosenColumnId)
-			? chosenColumnId
-			: defaultColumnId;
-	const boardAvailable = columns.status === "ready" && defaultColumnId !== null;
-	const destination: NewTaskDestination =
-		target?.destination === "board" &&
-		columns.status === "ready" &&
-		!boardAvailable
-			? "tracker"
-			: (target?.destination ?? "board");
-
+	const backlog =
+		columns.status === "ready" ? taskBacklog(columns.items) : null;
+	const columnId = backlog?.id ?? null;
+	const unavailable = columns.status === "ready" ? backlogError(backlog) : null;
+	const boardAvailable = backlog !== null && !unavailable;
 	const setTarget = useCallback(
 		(next: NewTaskTarget) => {
 			if (pendingRef.current) return;
 			if (target && next.workspaceId !== target.workspaceId) {
 				dispatchMetadata({ type: RESET_ALL });
-				setChosenColumnId(null);
+
 				setFieldErrors({});
 				setError(null);
 			}
@@ -94,15 +82,6 @@ export function useMyWorkNewTask({
 		},
 		[target],
 	);
-
-	const setColumnId = useCallback((next: number | null) => {
-		setChosenColumnId(next);
-		setFieldErrors((prev) => {
-			if (!("columnId" in prev)) return prev;
-			const { columnId: _dropped, ...rest } = prev;
-			return rest;
-		});
-	}, []);
 
 	// The target workspace can vanish from the list while the dialog is open
 	// (e.g. another flow reloads workspaces after access is lost). Re-resolve
@@ -112,7 +91,7 @@ export function useMyWorkNewTask({
 		if (pendingRef.current || !target) return;
 		if (workspaces.some((w) => w.id === target.workspaceId)) return;
 		dispatchMetadata({ type: RESET_ALL });
-		setChosenColumnId(null);
+
 		setTargetState(
 			resolveNewTaskDefaults(
 				workspaces,
@@ -122,15 +101,12 @@ export function useMyWorkNewTask({
 		);
 	}, [target, workspaces, user.id, activeWorkspaceId]);
 
-	const canSubmit =
-		target !== null &&
-		!pending &&
-		(destination === "tracker" || (boardAvailable && columnId !== null));
+	const canSubmit = target !== null && !pending && boardAvailable;
 
 	const submit = useCallback(
 		async (input: SubmitInput): Promise<CreatedTask | null> => {
 			if (!target || pendingRef.current) return null;
-			if (destination === "board" && (!boardAvailable || columnId === null)) {
+			if (!boardAvailable || columnId === null) {
 				return null;
 			}
 			pendingRef.current = true;
@@ -141,10 +117,7 @@ export function useMyWorkNewTask({
 			try {
 				created = await createTask({
 					target,
-					destination,
 					columnId,
-					columnIsDone:
-						columns.items.find((c) => c.id === columnId)?.isDone ?? false,
 					draft,
 					creatorId: user.id,
 					input,
@@ -160,12 +133,11 @@ export function useMyWorkNewTask({
 				setFieldErrors(outcome.fieldErrors);
 				setError(outcome.error);
 				if (outcome.reloadColumns) {
-					setChosenColumnId(null);
 					reloadColumns();
 				}
 				if (outcome.retarget) {
 					dispatchMetadata({ type: RESET_ALL });
-					setChosenColumnId(null);
+
 					setTargetState(outcome.retarget.target);
 				}
 				return null;
@@ -178,7 +150,7 @@ export function useMyWorkNewTask({
 			try {
 				writeRememberedNewTaskTarget(user.id, {
 					workspaceId: target.workspaceId,
-					destination,
+					destination: "board",
 				});
 				onCreated(created);
 			} catch (e) {
@@ -188,11 +160,9 @@ export function useMyWorkNewTask({
 		},
 		[
 			target,
-			destination,
 			boardAvailable,
 			columnId,
 			draft,
-			columns.items,
 			user.id,
 			onCreated,
 			catalogRetry,
@@ -205,13 +175,16 @@ export function useMyWorkNewTask({
 	return {
 		target,
 		setTarget,
-		destination,
+		unavailable,
 		draft,
 		dispatchMetadata,
 		columns,
-		reloadColumns,
+		reloadColumns: () => {
+			setFieldErrors(({ columnId: _error, ...rest }) => rest);
+			reloadColumns();
+		},
 		columnId,
-		setColumnId,
+
 		boardAvailable,
 		canSubmit,
 		pending,
