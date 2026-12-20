@@ -37,7 +37,7 @@ const PAGES = [
 	{ name: "board", path: "/board", title: "Board" },
 	{ name: "my-work", path: "/my-work", title: "My work" },
 	{ name: "dashboard", path: "/dashboard", title: "Dashboard" },
-	{ name: "tracker", path: "/tracker", title: "Tracker" },
+	{ name: "workspace-list", path: "/tracker", title: "Workspace List" },
 	{ name: "messages", path: "/messages", title: "Messages" },
 	{
 		name: "settings-avatar",
@@ -67,7 +67,7 @@ async function settle(page) {
 /**
  * Shared form controls (#362): Members in Apple dark, then Members and the
  * Board filters on a 375px phone, then the My Work toolbar, the Board column
- * settings, a card panel, the Tracker list and its Group by picker in Apple
+ * settings, a card panel, Workspace List grouped by status in Apple
  * dark (reached through the sidebar, so no extra page load). Restores the
  * viewport and Pastel after.
  */
@@ -164,31 +164,20 @@ async function shootFormControls(page, errors) {
 		await panel.getByRole("button", { name: "Close panel" }).click();
 		await panel.waitFor({ state: "detached" });
 
-		// #362 wave 4: the Tracker list and its Group by picker, still Apple dark.
-		await page
-			.getByRole("navigation", { name: "Main" })
-			.first()
-			.getByRole("link", { name: "Tracker", exact: true })
-			.click();
-		await page
-			.getByRole("searchbox", { name: "Search tracker items" })
-			.waitFor();
-		await page.waitForTimeout(500);
-		await capture(page, "tracker-list-apple-dark", "Tracker list: Apple dark");
-		await page.getByRole("button", { name: /^Group by: / }).click();
-		const groupBySearch = page.getByRole("combobox", {
-			name: "Group by…",
-			exact: true,
-		});
-		await groupBySearch.waitFor();
-		await page.waitForTimeout(500);
+		// #362 wave 4: Workspace List and its native grouping control.
+		await page.getByRole("tab", { name: "List", exact: true }).click();
+		const grouping = page.getByRole("combobox", { name: "Group by" });
+		await grouping.waitFor();
+		await settle(page);
 		await capture(
 			page,
-			"tracker-picker-apple-dark",
-			"Tracker Group by picker: Apple dark",
+			"workspace-list-apple-dark",
+			"Workspace List: Apple dark",
 		);
-		await groupBySearch.press("Escape");
-		await groupBySearch.waitFor({ state: "detached" });
+		await grouping.selectOption("status");
+		await settle(page);
+		await capture(page, "list-status-apple-dark", "List by status: Apple dark");
+		await page.getByRole("tab", { name: "Board", exact: true }).click();
 
 		// #362 wave 5: the global search (Cmd K) field, still Apple dark.
 		await page
@@ -292,7 +281,13 @@ async function main() {
 						.scrollIntoViewIfNeeded();
 					await page.waitForTimeout(500);
 				}
+				if (target.name === "workspace-list") {
+					await page.getByRole("combobox", { name: "Group by" }).waitFor();
+				}
 				await capture(page, target.name, target.title);
+				if (target.name === "workspace-list") {
+					await page.getByRole("tab", { name: "Board", exact: true }).click();
+				}
 			} catch (error) {
 				errors.push({
 					name: target.name,

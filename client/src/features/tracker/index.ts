@@ -17,6 +17,7 @@ export { default as TrackerDetailBoardInfo } from "./TrackerDetailBoardInfo";
 export { default as TrackerDetailDraftBar } from "./TrackerDetailDraftBar";
 export { default as TrackerDetailHeader } from "./TrackerDetailHeader";
 export { default as TrackerDetailRail } from "./TrackerDetailRail";
+export { default as TrackerIndexRedirect } from "./TrackerIndexRedirect";
 export { default as TrackerItemsList } from "./TrackerItemsList";
 export { default as TrackerListToolbar } from "./TrackerListToolbar";
 export type { PhaseEditorValues } from "./TrackerPhaseEditor";

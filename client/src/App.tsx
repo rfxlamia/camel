@@ -104,7 +104,7 @@ const router = createBrowserRouter([
 			{
 				path: "tracker",
 				lazy: async () => ({
-					Component: (await import("./pages/TrackerPage")).default,
+					Component: (await import("./features/tracker")).TrackerIndexRedirect,
 				}),
 			},
 			{

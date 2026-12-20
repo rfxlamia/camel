@@ -343,9 +343,7 @@ describe("sidebar project rows", () => {
 		expect(screen.queryByRole("heading", { name: "Projects" })).toBeNull();
 		const list = screen.getByRole("list", { name: "Projects" });
 		expect(within(list).getByRole("link", { name: /Alpha/ })).toBeTruthy();
-		expect(
-			screen.getByRole("link", { name: "Tracker" }).getAttribute("href"),
-		).toBe("/tracker");
+		expect(screen.queryByRole("link", { name: "Tracker" })).toBeNull();
 		expect(screen.queryByRole("searchbox")).toBeNull();
 
 		for (const name of ["Empty", "Canceled"]) {

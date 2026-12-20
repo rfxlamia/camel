@@ -12,11 +12,11 @@
 
 | AC | Statement | Status | Evidence |
 |---|---|---|---|
-| AC1 | Keep /tracker/:key detail and title, /tracker/p/:projectId project with view and hash, /tracker?tab=projects directory, TrackerDetailPage, LegacyProjectRedirect and tracker items API. Compare wrong-workspace behavior for all three with baseline. | FAILING | — |
-| AC2 | Start Focus on a columnless task before upgrade and return to the same key and detail afterward. Verify global search result and cold bookmark. | FAILING | — |
-| AC3 (amended A1) | At 390×844 search, create automatically in Backlog and edit after reload. Compare status, priority, phase, assignee, label, date and project. Hold retirement for other essential gaps. | FAILING | — |
-| AC4 | After #400–402 pass and AC3 clears, redirect only /tracker to Workspace List except tab=projects to Projects. Test against prefix redirects. Remove desktop and mobile Tracker navigation including NAV_ITEMS and KANBAN_NAV. | FAILING | — |
-| AC5 (A1) | New workspace tasks start in the first effective Backlog by position and ID without a status or column picker. Preserve metadata and legacy edits. No fallback when missing or WIP-full. Exclude agent output cards. | FAILING | — |
+| AC1 | Keep /tracker/:key detail and title, /tracker/p/:projectId project with view and hash, /tracker?tab=projects directory, TrackerDetailPage, LegacyProjectRedirect and tracker items API. Compare wrong-workspace behavior for all three with baseline. | MET | C2 |
+| AC2 | Start Focus on a columnless task before upgrade and return to the same key and detail afterward. Verify global search result and cold bookmark. | MET | C2 |
+| AC3 (amended A1) | At 390×844 search, create automatically in Backlog and edit after reload. Compare status, priority, phase, assignee, label, date and project. Hold retirement for other essential gaps. | MET | C1a–f |
+| AC4 | After #400–402 pass and AC3 clears, redirect only /tracker to Workspace List except tab=projects to Projects. Test against prefix redirects. Remove desktop and mobile Tracker navigation including NAV_ITEMS and KANBAN_NAV. | MET | C2, C3 |
+| AC5 (A1) | New workspace tasks start in the first effective Backlog by position and ID without a status or column picker. Preserve metadata and legacy edits. No fallback when missing or WIP-full. Exclude agent output cards. | MET | C1a–f |
 
 ## Chunks
 
@@ -26,11 +26,11 @@
 | C1a | Shared destination | — | AC5 | DONE | 2342e03f |
 | C1b | Board API | — | AC5 | DONE | 0ec04fbf |
 | C1c | Work item and Tracker APIs | — | AC5 | SPLIT | — |
-| C1d | GitHub issues | — | AC5 | TODO | — |
+| C1d | GitHub issues | — | AC5 | DONE | 1af07ab5 |
 | C1e | Board, List and Project forms | — | AC3, AC5 | SPLIT | — |
-| C1f | My Work and mobile parity | AC3, AC5 | — | TODO | — |
-| C2 | Index and compatibility | AC1, AC2 | AC4 | TODO | — |
-| C3 | Menu retirement | AC4 | — | TODO | — |
+| C1f | My Work and mobile parity | AC3, AC5 | — | DONE | 7886feed |
+| C2 | Index and compatibility | AC1, AC2 | AC4 | DONE | c056f795 |
+| C3 | Menu retirement | AC4 | — | DONE | 9c330eea |
 
 ## Reviews and evidence
 
@@ -401,6 +401,52 @@ C1f implementation DONE @ 7886feed. Focused tests, make check and typecheck:
     mycheck:> @camel/server@0.1.0 typecheck
     mycheck:> @camel/client@0.1.0 typecheck
 
+### C2 IN_PROGRESS wt/403-retire based on f65fa9a9
+
+- Test the exact Tracker index in a memory router with task and project siblings, the Projects tab, delayed workspace readiness, replacement history and persisted Board mode.
+- In `App.tsx` replace only the index component with a Tracker feature export. For `tab=projects`, replace to `/projects`. Otherwise select List in workspace context before replacing to `/board`, without writing to a missing workspace.
+- Keep detail, project, access and Focus handlers intact. Verify focused routes and Focus tests, isolated access checks, `make check`, typecheck and Ardia legacy links.
+
+Round 1 APPROVED. Verify real App wiring in Ardia. Exercise delayed workspace selection with a Timeline preference.
+
+C2 DONE @ c056f795. Focused client suites via make test-focused (TrackerIndexRedirect 4, LegacyProjectRedirect 2, TrackerDetailPage 23, FocusPage 26), make check and make typecheck passed. Browser evidence from Ardia, demo workspace only:
+
+    :5343 /tracker/PD-5 → Focus → :5363 /focus → Finish focus
+    /tracker/PD-5  Review welcome draft
+    Cold bookmark and global search "Review welcome draft Task" → /tracker/PD-5  Review welcome draft
+    /tracker/p/190?view=timeline#phase-2 → /projects/190?view=timeline#phase-2
+    /tracker?tab=projects → /projects
+    /tracker → /board  Filters  New task  Column  Status  Project
+    GET /api/workspaces/2147483646/tracker/{items/PD-5,projects/190,projects}
+    origin/main and C2 each returned 404, 404, 404 (JSON)
+    Isolated tracker-items.integration.test.ts TEST_NAME=wrong.workspace on both
+    ✓ returns 404 for item in wrong workspace context
+
+C1f mobile proof on :5353, 390×844. Searched PD-5 in List, created and edited PD-6 then reloaded and searched again.
+
+    List rollout demo  New task  PD-6  Proofread launch notes  Backlog
+    Done  PD-6  Proofread launch notes  Done  ⋯  Properties  Close
+    Set date  List rollout demo  Set phase  Priority  Assignees  Labels
+
+### C3 plan
+
+- Tests first remove Tracker from expected desktop/mobile nav in navItems, Sidebar, myWorkNavigation and remove AppLayout mock Tracker to prove old /tracker/:key header identity preserved.
+- Move descriptor to AppHeader header-only fallback for tracker children, remove NAV_ITEMS and KANBAN_NAV tracker.
+- Run make test-focused for those suites and routes, make check, make typecheck and Ardia 390x844 + desktop.
+
+Round 1 APPROVED. Use /tracker/CA-1 as the initial detail location and explicitly check both menus.
+
+C3 DONE @ 9c330eea. Red before production edits: 9 failures across four suites. Green via make test-focused WORKSPACE=client FILE=src/layout/... and route replay:
+
+    navItems 14 passed, Sidebar 37 passed, myWorkNavigation 7 passed, AppLayout 47 passed
+    TrackerIndexRedirect 4 passed, LegacyProjectRedirect 2 passed, TrackerDetailPage 23 passed, FocusPage 26 passed
+    make check && make typecheck exited 0
+
+Ardia on :5363. Desktop and opened mobile menu at 390×844, after /tracker resolved to /board List:
+
+    ["/my-work", "/focus", "/board", "/projects", "/messages", "/dashboard"]
+    /tracker/PD-5  Review welcome draft  Header: Tracker  Nav links to /tracker: 0
+
 ### H4 plan — page-level creation regression
 
 - Red repro: make test-gate failed four MyWorkPage.newTask tests waiting for Column.
@@ -414,8 +460,47 @@ H4 DONE @ 502cd466. MyWorkPage.newTask.test.tsx: 5 passed (5). make check passed
 
 AC5 forms MET @ 58c44cca, audit PASS. make test-gate on 1afc860f: 1902 server passed, 91 skipped, 2947 client passed, 163 and 192 additional checks passed. Earlier workspace-id.strict failure passed all 60 on focused replay and did not recur on this gate. Bug hunt: no Medium or higher. Confirmed loading-state status in BoardPageSurface:152–159 and BoardToolbar:71–89 (#425), stale 409 toast in useBoardPageActions:30–31 (#426), and obsolete group label in TrackerSection:151 (#427, entry retired by C2).
 
+### H5 plan — navigation order regression
+
+- Red make test-gate: TrackerPage.test.tsx expected Tracker at 4, received -1. Other 2947 client tests passed.
+- Update only the test. Keep the Board presence check, assert adjacent Board, Projects and Messages and reject /tracker.
+- Run make test-focused WORKSPACE=client FILE=src/pages/TrackerPage.test.tsx, make check, make test-gate.
+
+Round 1 APPROVED. Rename the test for the new order.
+H5 DONE @ 1e4b816e. Tests 71 passed (71). make check passed.
+
 ### Layer 4 closing audit
 
 AC3 and AC5 My Work MET. Audit PASS on a16cdd23, last code 502cd466. make test-gate: 1902 server passed, 91 skipped, 2944 client passed, 163 and 192 other checks passed. Ardia 390×844: searched PD-5, created PD-6 in Backlog, edited to Done, reloaded and searched PD-6. Properties included date, project, phase, priority, assignees and labels.
 
 No Medium or higher findings. Confirmed stale capacity after Create another (#429), existing guarded Open dismissal (#430) and unused defaults plus obsolete 404 fixture (#431). The possible screen-reader ambiguity of the static Backlog text was not established by a screen-reader reproduction. The text itself is visible and present in the DOM.
+
+### H6 plan — keep browser regression checks on the live List
+
+- Red static check: rg 'Search tracker items|name: "Tracker"' scripts/e2e scripts/ui-screenshots.mjs found eight references. Only the unrouted TrackerPage supplies this search label. Both scripts run in ui-screenshots.yml.
+- Test /tracker → /board at 320×350, List search, native grouping keyboard behavior and the accessible properties button. Keep the Labels picker and Escape checks.
+- Use List and Board tabs for themed and touch regression checks and screenshot capture, including a grouped List shot.
+- Verify isolated npm run test:e2e, focused redirect tests, make check and make test-gate.
+
+Round 1 APPROVED. Wait for the destination URL and reset the Board mode after List.
+
+H6 addendum: Board New task no longer opens a Column dialog. Verify the inline Task title, focus, Backlog notice and absence of Column in every theme. Round 1 REVISE: Escape only closes editor layers. Round 2 APPROVED: use Cancel and wait for Task title to detach.
+H6 implemented @ be76db1b. TrackerIndexRedirect 4 passed, make check passed. Browser verification follows.
+
+### H7 plan — keyboard access at 320×350
+
+Red isolated npm run test:e2e: 40 passed. Group by top 367 before focus, WebKit binary missing. From Search tasks press Tab, check focus and bounds, press End for priority and keep the properties and Labels checks. Run workspace-a11y then full E2E with WebKit, focused redirect tests, make check and full gate.
+
+Round 1 APPROVED. Check keyboard focus and position before End.
+H7 implemented @ 1b47c4b4. Native End did not select Priority on macOS. Keyboard typeahead pri passed, including Tab focus, bounds, picker and Escape checks. workspace-a11y 6 passed, one notification fixture skip. TrackerIndexRedirect 4 passed. make check passed.
+
+### Final audit — layer 5
+
+AC1, AC2, AC3, AC4 and AC5 MET. Independent audit PASS on e3e6e7ae. Last code change 1b47c4b4. No issue-closing keyword in commit history. 15 changed files against wt/403-mywork.
+
+- H6 and H7 DONE. Confirmed Medium obsolete browser locators, including theme and screenshot callers. Replaced them with the live List and inline Backlog composer.
+- make test-gate exited 0. Server 1902 passed, 91 skipped. Client 2948 passed. Other checks 163 and 192 passed.
+- npm run test:e2e on a clean isolated CI fixture: 43 passed plus 1 serial pass, zero failed or skipped. Chromium and WebKit, including keyboard grouping at 320×350, all toolbar themes and GitHub opened delivery deduplication.
+- node scripts/ui-screenshots.mjs produced 22 captures without warnings. Earlier reused fixtures hit the auth budget and duplicate project and mention data. The clean run followed CI order with isolated Redis.
+- Back and delete send users to the same List as any Tracker index visit. Persisting List follows AC4. The former Tracker page is unreachable and cleanup is covered by #427. Manual smoke anchor navigation tracked in #433. The route budget landmark is still in the work-items fixture. No missing-workspace regression, view preference race or broken sibling route found.
+- Audit history: no Critical or High findings. No outstanding Medium findings. Merge order #422, #424, #428, #432 and the final navigation PR.
