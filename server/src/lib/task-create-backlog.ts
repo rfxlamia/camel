@@ -39,3 +39,22 @@ export async function lockTaskBacklog(trx: DBExecutor, workspaceId: number) {
 	}
 	return { kind: "ready", column } as const;
 }
+
+export async function validateSignableAssignee(
+	trx: DBExecutor,
+	workspaceId: number,
+	column: { is_signable: boolean; signable_assignee_id: number | null },
+	fieldErrors: Record<string, string>,
+): Promise<void> {
+	if (!column.is_signable || column.signable_assignee_id == null) return;
+	const member = await trx
+		.selectFrom("workspace_members")
+		.select("user_id")
+		.where("workspace_id", "=", workspaceId)
+		.where("user_id", "=", column.signable_assignee_id)
+		.executeTakeFirst();
+	if (!member) {
+		fieldErrors.columnId =
+			"column signable assignee must be a member of this workspace";
+	}
+}

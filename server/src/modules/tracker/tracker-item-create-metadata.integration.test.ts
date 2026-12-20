@@ -121,8 +121,12 @@ async function setup(): Promise<Fixtures> {
 		"INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $3, 'owner'), ($1, $4, 'member'), ($2, $3, 'owner')",
 		[WORKSPACE_ID, OTHER_WORKSPACE_ID, mockCurrentUser.id, ASSIGNEE_ID],
 	);
+	await pool.query(
+		"INSERT INTO columns (workspace_id,title,position,status_role) VALUES ($1,'Inbox',1,'backlog')",
+		[WORKSPACE_ID],
+	);
 	const statusId = await idFor(
-		"INSERT INTO tracker_vocabularies (workspace_id, kind, name, position, colour) VALUES ($1, 'status', 'Backlog', 1, 'blue') RETURNING id",
+		"INSERT INTO tracker_vocabularies (workspace_id, kind, name, position, colour, slot) VALUES ($1, 'status', 'Backlog', 1, 'blue','backlog') RETURNING id",
 		[WORKSPACE_ID],
 	);
 	const priorityId = await idFor(
@@ -167,7 +171,7 @@ async function setup(): Promise<Fixtures> {
 
 async function trackerCount(): Promise<number> {
 	const result = await pool.query<{ count: string }>(
-		"SELECT count(*)::text AS count FROM cards WHERE workspace_id = $1 AND column_id IS NULL",
+		"SELECT count(*)::text AS count FROM cards WHERE workspace_id = $1",
 		[WORKSPACE_ID],
 	);
 	return Number(result.rows[0]!.count);
@@ -248,21 +252,22 @@ integration("strict Tracker item creation", () => {
 		expect(res.status).toBe(201);
 		expect(res.body).toMatchObject({
 			title: "Ship onboarding",
-			source: "tracker",
+			source: "board",
+			dueDate: "2026-09-30",
 			projectId: fixtures.projectId,
 			phaseId: fixtures.phaseId,
 		});
 		const item = await pool.query<{
 			id: number;
 			start_date: string;
-			end_date: string;
+			due_date: string;
 		}>(
-			"SELECT id, start_date::text, end_date::text FROM cards WHERE workspace_id = $1 AND column_id IS NULL",
+			"SELECT id, start_date::text, due_date::text FROM cards WHERE workspace_id = $1",
 			[WORKSPACE_ID],
 		);
 		expect(item.rows[0]).toMatchObject({
 			start_date: "2026-09-21",
-			end_date: "2026-09-30",
+			due_date: "2026-09-30",
 		});
 		expect(item.rows).toHaveLength(1);
 		const labels = await pool.query(
@@ -284,9 +289,36 @@ integration("strict Tracker item creation", () => {
 			"SELECT id FROM cards WHERE workspace_id = $1 AND column_id IS NOT NULL",
 			[WORKSPACE_ID],
 		);
-		expect(cards.rows).toHaveLength(0);
+		expect(cards.rows).toHaveLength(1);
+		expect(mockPublishEvent).toHaveBeenCalledWith(
+			WORKSPACE_ID,
+			expect.objectContaining({
+				type: "card.created",
+				cardId: res.body.id,
+				payload: { key: res.body.key },
+			}),
+		);
 	});
 
+	it("deduplicates the signable assignee and rejects stale membership", async () => {
+		await setup();
+		await pool.query(
+			"UPDATE columns SET is_signable=true, signable_assignee_id=$2 WHERE workspace_id=$1",
+			[WORKSPACE_ID, ASSIGNEE_ID],
+		);
+		const post = (assigneeIds: number[]) =>
+			request(app)
+				.post(`/api/workspaces/${WORKSPACE_ID}/work-items`)
+				.send({ title: "Sign", assigneeIds });
+		expect((await post([ASSIGNEE_ID])).body.assignees).toHaveLength(1);
+		expect((await post([])).body.assignees).toHaveLength(1);
+		await pool.query(
+			"DELETE FROM workspace_members WHERE workspace_id=$1 AND user_id=$2",
+			[WORKSPACE_ID, ASSIGNEE_ID],
+		);
+		expect((await post([])).status).toBe(400);
+		expect(await trackerCount()).toBe(2);
+	});
 	it("rejects invalid Tracker metadata atomically", async () => {
 		const fixtures = await setup();
 		await pool.query(

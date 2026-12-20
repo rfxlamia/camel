@@ -31,6 +31,16 @@ function chainable(result: unknown) {
 	return b;
 }
 
+vi.mock("../../lib/task-create-backlog.js", () => ({
+	lockTaskBacklog: vi.fn(async () => ({
+		kind: "ready",
+		column: { id: 7, is_signable: false },
+	})),
+	validateSignableAssignee: vi.fn(),
+}));
+vi.mock("../../core/allocate-card-identity.js", () => ({
+	allocateCardIdentity: vi.fn(async () => ({ statusId: 9, keyNumber: 1 })),
+}));
 const insertedValues: any[] = [];
 const updatedSets: any[] = [];
 let bucketMaxPosition: number | null = null;
@@ -190,8 +200,7 @@ describe("POST /tracker/items — assignment, dates, completion", () => {
 		expect(created.plan_position).not.toBeNull();
 		expect(created.plan_position).not.toBeUndefined();
 		expect(created.plan_position).toBe(POSITION_GAP);
-		// Board position is a never-read placeholder for column-less rows.
-		expect(created.position).toBe(0);
+		expect(created.column_id).toBe(7);
 	});
 
 	it("persists projectId, phaseId, startDate and endDate on create", async () => {
@@ -212,7 +221,7 @@ describe("POST /tracker/items — assignment, dates, completion", () => {
 		expect(created.project_id).toBe(5);
 		expect(created.phase_id).toBe(9);
 		expect(created.start_date).toBe("2026-09-21");
-		expect(created.end_date).toBe("2026-09-30");
+		expect(created.due_date).toBe("2026-09-30");
 	});
 
 	it("returns 400 for an inverted date range and creates nothing", async () => {
@@ -244,7 +253,7 @@ describe("POST /tracker/items — assignment, dates, completion", () => {
 		expect(res.body).not.toHaveProperty("source");
 	});
 
-	it("stamps completed_at when the initial status category is completed", async () => {
+	it("uses Backlog even with a completed status hint", async () => {
 		mockSelectFrom.mockImplementation((table: string) => {
 			if (table === "workspaces") return chainable({ name: "Camel Team" });
 			if (table === "tracker_vocabularies") {
@@ -257,8 +266,8 @@ describe("POST /tracker/items — assignment, dates, completion", () => {
 			.send({ title: "Done task", statusId: 4 });
 		expect(res.status).toBe(201);
 		const created = insertedValues.find((v) => "title" in v);
-		expect(created.completed_at).toBeDefined();
-		expect(created.completed_at).not.toBeNull();
+		expect(created.status_id).toBe(9);
+		expect(created.completed_at).toBeUndefined();
 	});
 });
 
