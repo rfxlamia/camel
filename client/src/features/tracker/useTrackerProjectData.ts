@@ -1,13 +1,10 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, api } from "../../api";
+import { api } from "../../api";
 import type { DragMode } from "../../shared/gantt/ganttDates";
 import type { ShowToast } from "../../shared/ToastContext";
 import { sortStatusesByPosition } from "../../shared/trackerUtils";
-import {
-	reorderWorkItem,
-	updateWorkItemStatus,
-} from "../../shared/workItemMutations";
+import { reorderWorkItem } from "../../shared/workItemMutations";
 import { rescheduleItem as reschedule } from "./timelineReschedule";
 import {
 	optimisticReorderPosition,
@@ -29,6 +26,7 @@ import {
 	type SubscribeLiveEvents,
 	useLiveItemSubscription,
 } from "./useLiveItemSubscription";
+import { useProjectEditors } from "./useProjectEditors";
 import { useTrackerProjectItems } from "./useTrackerProjectItems";
 
 export interface UseTrackerProjectDataOptions {
@@ -65,6 +63,7 @@ export function useTrackerProjectData({
 		itemsRef,
 		updateItems,
 		beginItemsLoad,
+		queue,
 		enqueue,
 		hasPending,
 		trackWrite,
@@ -148,51 +147,20 @@ export function useTrackerProjectData({
 		return map;
 	}, [projectItems]);
 
-	const changeStatus = async (item: WorkItem, statusId: number) => {
-		if (workspaceId === null || statusId === item.status.id) return;
-		const nextStatus = statuses.find((s) => s.id === statusId);
-		if (!nextStatus) return;
-
-		const priorStatus = item.status;
-		const release = trackWrite(item.key);
-		updateItems((prev) =>
-			prev.map((it) =>
-				it.key === item.key ? { ...it, status: nextStatus } : it,
-			),
-		);
-		try {
-			const updated = await updateWorkItemStatus(
-				workspaceId,
-				item,
-				statusId,
-				item.version,
-			);
-			updateItems((prev) =>
-				prev.map((it) => (it.key === updated.key ? updated : it)),
-			);
-		} catch (err) {
-			updateItems((prev) =>
-				prev.map((it) =>
-					it.key === item.key ? { ...it, status: priorStatus } : it,
-				),
-			);
-			if (err instanceof ApiError && err.code === "version_conflict") {
-				showToast(
-					"Someone else updated this item first — refreshed.",
-					"warning",
-				);
-				await loadData();
-			} else {
-				showToast(
-					"Couldn't change the status. Check your connection and try again.",
-					"error",
-				);
-			}
-		} finally {
-			release();
-		}
-	};
-
+	const editors = useProjectEditors(
+		{
+			workspaceId,
+			itemsRef,
+			recoveryBlockedItemKeysRef,
+			updateItems,
+			showToast,
+			loadData,
+		},
+		queue,
+		statuses,
+		priorities,
+		projects,
+	);
 	const reorderPhaseItems = async (
 		phaseId: number | null,
 		oldIndex: number,
@@ -274,7 +242,7 @@ export function useTrackerProjectData({
 		projectItems,
 		itemsByPhase,
 		loadData,
-		changeStatus,
+		editors,
 		reorderPhaseItems,
 		rescheduleItem,
 		updateProjectInState,

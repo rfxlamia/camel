@@ -1,18 +1,21 @@
 import { useRef, useState } from "react";
+import { Link } from "react-router";
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
-
 import { TrackerPropertyPicker } from "../../shared/TrackerPropertyPicker";
 import {
-	type TrackerItemChanges,
 	TrackerRowKebabMenu,
 	type TrackerRowKebabMenuProps,
-	type TrackerVocabulary,
-	type WorkItem,
-} from "../tracker";
-
+} from "./TrackerRowKebabMenu";
+import type { TrackerItemChanges } from "./trackerItemChanges";
+import type { TrackerVocabulary, WorkItem } from "./trackerTypes";
 export type UnifiedListCatalogs = Pick<
 	TrackerRowKebabMenuProps,
-	"projects" | "priorities" | "labels" | "members"
+	| "projects"
+	| "priorities"
+	| "labels"
+	| "members"
+	| "labelsLoadState"
+	| "membersLoadState"
 >;
 
 export function UnifiedListMetadata({
@@ -87,4 +90,25 @@ export function itemDetailPath(item: WorkItem) {
 	return item.source === "board"
 		? `/board/card/${item.id}`
 		: `/tracker/${encodeURIComponent(item.key)}`;
+}
+
+export function UnifiedListRow({
+	item,
+	...props
+}: Parameters<typeof UnifiedListMetadata>[0]) {
+	return (
+		<div
+			data-testid={`tracker-row-${item.key}`}
+			className="flex min-w-0 flex-1 items-center gap-2"
+		>
+			<Link
+				to={itemDetailPath(item)}
+				className="flex min-w-0 grow wrap-anywhere gap-3 px-4 py-3 text-sm hover:bg-subtle focus-visible:outline-focus"
+			>
+				<span className="text-muted">{item.key}</span>
+				<span>{item.title}</span>
+			</Link>
+			<UnifiedListMetadata item={item} {...props} />
+		</div>
+	);
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+
 import { api } from "../../api";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
 import { useShowToast } from "../../shared/ToastContext";
@@ -9,16 +9,13 @@ import {
 	TrackerCreateModal,
 	type TrackerProject,
 	type TrackerVocabulary,
+	type UnifiedListCatalogs,
+	UnifiedListRow,
 	useLiveItemSubscription,
 	type WorkItem,
 } from "../tracker";
 import type { useBoard } from "./BoardContext";
 import { ListColumnPicker } from "./ListColumnPicker";
-import {
-	itemDetailPath,
-	type UnifiedListCatalogs,
-	UnifiedListMetadata,
-} from "./UnifiedListMetadata";
 import { groupUnifiedList, type UnifiedListGroupBy } from "./unifiedListGroups";
 import { useUnifiedListMetadata } from "./useUnifiedListMetadata";
 
@@ -269,14 +266,7 @@ export function UnifiedBoardList({
 												/>
 											</div>
 										)}
-									<Link
-										to={itemDetailPath(item)}
-										className="flex grow gap-3 px-4 py-3 text-sm hover:bg-subtle focus-visible:outline-focus"
-									>
-										<span className="text-muted">{item.key}</span>
-										<span>{item.title}</span>
-									</Link>
-									<UnifiedListMetadata
+									<UnifiedListRow
 										item={item}
 										catalogs={catalogs}
 										statuses={statuses}

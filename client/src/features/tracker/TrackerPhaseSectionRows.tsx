@@ -1,20 +1,10 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
-import type { TrackerVocabulary, WorkItem } from "../../types";
-import TrackerRow from "./TrackerRow";
+import type { WorkItem } from "../../types";
+import { ListRow } from "./ListRow";
 
-export function SortableTrackerRow({
-	item,
-	statuses,
-	priorities,
-	onStatusChange,
-}: {
-	item: WorkItem;
-	statuses: TrackerVocabulary[];
-	priorities: TrackerVocabulary[];
-	onStatusChange?: (item: WorkItem, statusId: number) => void;
-}) {
+export function SortableTrackerRow({ item }: { item: WorkItem }) {
 	const {
 		attributes,
 		listeners,
@@ -48,39 +38,19 @@ export function SortableTrackerRow({
 					<GripVertical size={14} aria-hidden />
 				</button>
 				<div className="min-w-0 flex-1">
-					<TrackerRow
-						item={item}
-						statuses={statuses}
-						priorities={priorities}
-						onStatusChange={(statusId) => onStatusChange?.(item, statusId)}
-					/>
+					<ListRow item={item} />
 				</div>
 			</div>
 		</div>
 	);
 }
 
-export function StaticTrackerRow({
-	item,
-	statuses,
-	priorities,
-	onStatusChange,
-}: {
-	item: WorkItem;
-	statuses: TrackerVocabulary[];
-	priorities: TrackerVocabulary[];
-	onStatusChange?: (item: WorkItem, statusId: number) => void;
-}) {
+export function StaticTrackerRow({ item }: { item: WorkItem }) {
 	return (
 		<div className="group/row flex items-stretch">
 			<div className="w-7 shrink-0" aria-hidden />
 			<div className="min-w-0 flex-1">
-				<TrackerRow
-					item={item}
-					statuses={statuses}
-					priorities={priorities}
-					onStatusChange={(statusId) => onStatusChange?.(item, statusId)}
-				/>
+				<ListRow item={item} />
 			</div>
 		</div>
 	);

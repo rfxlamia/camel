@@ -31,7 +31,8 @@ vi.mock("../api", async () =>
 	(await import("../shared/apiMock.test-support")).apiModuleMock(),
 );
 
-vi.mock("../features/board", () => ({
+vi.mock("../features/board", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../features/board")>()),
 	useBoard: () => mockUseBoard(),
 }));
 
@@ -53,6 +54,7 @@ vi.mock("react-router", async (importOriginal) => {
 });
 
 import { ApiError } from "../api";
+import { UnifiedBoardList } from "../features/board";
 import { apiMock } from "../shared/apiMock.test-support";
 import {
 	makePhase,
@@ -270,7 +272,7 @@ describe("TrackerProjectPage", () => {
 			}),
 		]);
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Persiapan"));
+		await waitFor(() => screen.getByTestId("phase-Persiapan"));
 		const section = screen.getByTestId("phase-Persiapan");
 		const progress = within(section).getByRole("progressbar");
 		expect(section.classList.contains("rounded-lg")).toBe(true);
@@ -282,41 +284,112 @@ describe("TrackerProjectPage", () => {
 		expect(within(section).getByText(/Sep 5.*Sep 25/)).toBeTruthy();
 	});
 
-	it("keeps WBS task rows free of item property editors", async () => {
-		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByTestId("tracker-row-CA-1"));
-
-		const row = screen.getByTestId("tracker-row-CA-1").parentElement!;
+	it("edits the same item using its key and latest version", async () => {
+		const high = {
+			...backlog,
+			kind: "priority" as const,
+			id: 10,
+			name: "High",
+		};
+		const low = { ...high, id: 11, name: "Low" };
+		mockListTrackerVocabularies.mockImplementation(async (_, kind) =>
+			kind === "priority" ? [high, low] : [],
+		);
+		let saved = projectItem({ id: 1, priority: high });
+		mockListWorkItems.mockImplementation(async () => [saved]);
+		mockUpdateWorkItem
+			.mockImplementationOnce(async (_, key, patch) => {
+				if (key !== saved.key) throw new Error("Wrong item");
+				saved = {
+					...saved,
+					version: saved.version + 1,
+					priority: [high, low].find((p) => p.id === patch.priorityId) ?? null,
+				};
+				return saved;
+			})
+			.mockRejectedValueOnce(new Error("offline"));
+		const view = render(<TrackerProjectPage />);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "More properties for CA-1" }),
+		);
+		fireEvent.click(
+			screen.getByRole("button", { name: "Priority: High", hidden: true }),
+		);
+		fireEvent.click(screen.getByRole("option", { name: "Low" }));
+		await waitFor(() =>
+			expect(mockUpdateWorkItem).toHaveBeenCalledWith(7, "CA-1", {
+				priorityId: 11,
+				version: 1,
+			}),
+		);
+		fireEvent.click(
+			screen.getByRole("button", { name: "Priority: Low", hidden: true }),
+		);
+		fireEvent.click(screen.getByRole("option", { name: "High" }));
+		await waitFor(() =>
+			expect(mockUpdateWorkItem).toHaveBeenCalledWith(7, "CA-1", {
+				priorityId: 10,
+				version: 2,
+			}),
+		);
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(expect.any(String), "error"),
+		);
 		expect(
-			within(row).queryByRole("button", { name: "More properties" }),
-		).toBeNull();
-		expect(within(row).queryByRole("button", { name: /^Project:/ })).toBeNull();
-		expect(within(row).queryByRole("button", { name: /^Date:/ })).toBeNull();
+			screen.getByRole("button", { name: "Priority: Low", hidden: true }),
+		).toBeTruthy();
+		view.unmount();
+		const subscribe = () => () => {};
+		render(
+			<UnifiedBoardList
+				workspaceId={7}
+				priorities={[high, low]}
+				board={{
+					connectionRevision: 0,
+					subscribeCardEvents: subscribe,
+					subscribeTrackerEvents: subscribe,
+				}}
+			/>,
+		);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "More properties for CA-1" }),
+		);
+		expect(screen.getByRole("button", { name: "Priority: Low" })).toBeTruthy();
+		expect(
+			screen.getByRole("link", { name: /CA-1/ }).getAttribute("href"),
+		).toBe("/tracker/CA-1");
 	});
-
 	it('shows a "No phase" section when phase-less tasks exist for this project', async () => {
 		mockListWorkItems.mockResolvedValueOnce([
 			projectItem({ id: 1, key: "CA-1", phaseId: null }),
+			projectItem({ id: 99, key: "CA-99", projectId: 2, phaseId: null }),
 		]);
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("No phase"));
+		await waitFor(() => screen.getByTestId("phase-No phase"));
+		expect(screen.queryByTestId("tracker-row-CA-99")).toBeNull();
 		expect(screen.getByTestId("tracker-row-CA-1")).toBeTruthy();
 	});
 
-	it('omits the "No phase" section when every task has a phase', async () => {
+	it('filters to an empty "No phase" section when every task has a phase', async () => {
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Persiapan"));
-		expect(screen.queryByText("No phase")).toBeNull();
+		await waitFor(() => screen.getByTestId("phase-Persiapan"));
+		fireEvent.click(screen.getByRole("button", { name: "No phase, 0 items" }));
+		expect(screen.queryByTestId("phase-Persiapan")).toBeNull();
+		expect(screen.getByTestId("phase-No phase")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: /^All items,/ }));
+		expect(screen.getByTestId("phase-Persiapan")).toBeTruthy();
 	});
 
 	it("opens the create modal from a phase and submits with locked project and phase ids", async () => {
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Persiapan"));
+		await waitFor(() => screen.getByTestId("phase-Persiapan"));
 		fireEvent.click(
 			screen.getByRole("button", { name: "Add task to Persiapan" }),
 		);
 		expect(screen.getByRole("dialog")).toBeTruthy();
-		expect(screen.queryByText("Project")).toBeNull();
+		expect(
+			within(screen.getByRole("dialog")).queryByText("Project"),
+		).toBeNull();
 		fireEvent.change(screen.getByLabelText("Item title"), {
 			target: { value: "Gather requirements doc" },
 		});
@@ -360,7 +433,7 @@ describe("TrackerProjectPage", () => {
 	it("renders a Done task with the done status glyph, not the pending glyph", async () => {
 		render(<TrackerProjectPage />);
 		await waitFor(() => screen.getByTestId("tracker-row-CA-1"));
-		const trigger = screen.getByLabelText("Done, CA-1");
+		const trigger = screen.getByLabelText("Status for CA-1: Done");
 		expect(
 			trigger.querySelector("circle[stroke-dasharray='1.6 2.2']"),
 		).toBeNull();
@@ -382,7 +455,7 @@ describe("TrackerProjectPage", () => {
 		unmount();
 
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Persiapan"));
+		await waitFor(() => screen.getByTestId("phase-Persiapan"));
 		expect(screen.queryByTestId("tracker-row-CA-1")).toBeNull();
 	});
 
@@ -419,7 +492,7 @@ describe("TrackerProjectPage", () => {
 			},
 		});
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Persiapan"));
+		await waitFor(() => screen.getByTestId("phase-Persiapan"));
 
 		mockListTrackerProjects.mockResolvedValueOnce([]);
 		sseHandler?.({ type: "tracker.project.deleted" });
@@ -468,7 +541,7 @@ describe("TrackerProjectPage", () => {
 			},
 		});
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Persiapan"));
+		await waitFor(() => screen.getByTestId("phase-Persiapan"));
 
 		const eventTypes = [
 			"tracker.project.created",
@@ -573,8 +646,9 @@ describe("TrackerProjectPage", () => {
 			},
 		});
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Persiapan"));
+		await waitFor(() => screen.getByTestId("phase-Persiapan"));
 
+		fireEvent.click(screen.getByRole("button", { name: /^Persiapan,/ }));
 		mockListTrackerProjects.mockResolvedValueOnce([
 			{ ...project, phases: [pengembangan] },
 		]);
@@ -584,7 +658,7 @@ describe("TrackerProjectPage", () => {
 		]);
 		sseHandler?.({ type: "tracker.phase.deleted" });
 		await waitFor(() => expect(screen.queryByText("Persiapan")).toBeNull());
-		expect(screen.getByText("No phase")).toBeTruthy();
+		expect(screen.getByTestId("phase-No phase")).toBeTruthy();
 		expect(screen.getByTestId("tracker-row-CA-1")).toBeTruthy();
 	});
 
@@ -594,7 +668,7 @@ describe("TrackerProjectPage", () => {
 		);
 		render(<TrackerProjectPage />);
 		await waitFor(() => screen.getByTestId("tracker-row-CA-2"));
-		fireEvent.click(screen.getByLabelText("In Progress, CA-2"));
+		fireEvent.click(screen.getByLabelText("Status for CA-2: In Progress"));
 		fireEvent.click(screen.getByRole("option", { name: /Backlog/ }));
 
 		await waitFor(() =>
@@ -605,7 +679,7 @@ describe("TrackerProjectPage", () => {
 		);
 		expect(mockNavigate).not.toHaveBeenCalled();
 		await waitFor(() =>
-			expect(screen.getByLabelText("Backlog, CA-2")).toBeTruthy(),
+			expect(screen.getByLabelText("Status for CA-2: Backlog")).toBeTruthy(),
 		);
 	});
 
@@ -623,7 +697,7 @@ describe("TrackerProjectPage", () => {
 			}),
 		]);
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Persiapan"));
+		await waitFor(() => screen.getByTestId("phase-Persiapan"));
 		const section = within(screen.getByTestId("phase-Persiapan"));
 		expect(
 			section.getByText("Overdue").classList.contains("bg-error-100"),
@@ -745,7 +819,7 @@ describe("TrackerProjectPage project and phase management", () => {
 			position: 3072,
 		});
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Pengembangan"));
+		await waitFor(() => screen.getByTestId("phase-Pengembangan"));
 		fireEvent.click(screen.getByRole("button", { name: /add phase/i }));
 		fireEvent.change(screen.getByLabelText(/phase name/i), {
 			target: { value: "Peluncuran" },
@@ -759,6 +833,7 @@ describe("TrackerProjectPage project and phase management", () => {
 			"phase-Persiapan",
 			"phase-Pengembangan",
 			"phase-Peluncuran",
+			"phase-No phase",
 		]);
 	});
 
@@ -769,7 +844,7 @@ describe("TrackerProjectPage project and phase management", () => {
 			version: 2,
 		});
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Persiapan"));
+		await waitFor(() => screen.getByTestId("phase-Persiapan"));
 		fireEvent.click(
 			screen.getByRole("button", { name: /rename phase persiapan/i }),
 		);
@@ -783,7 +858,7 @@ describe("TrackerProjectPage project and phase management", () => {
 				version: 1,
 			}),
 		);
-		expect(await screen.findByText("Persiapan awal")).toBeTruthy();
+		expect(await screen.findByTestId("phase-Persiapan awal")).toBeTruthy();
 
 		mockUpdateTrackerPhase.mockRejectedValueOnce(
 			new ApiError("conflict", 409, "version_conflict"),
@@ -806,7 +881,7 @@ describe("TrackerProjectPage project and phase management", () => {
 	it('deletes a phase on confirmation and moves its tasks into "No phase" without a manual refresh', async () => {
 		mockDeleteTrackerPhase.mockResolvedValue(undefined);
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Persiapan"));
+		await waitFor(() => screen.getByTestId("phase-Persiapan"));
 
 		mockListTrackerProjects.mockResolvedValueOnce([
 			{ ...project, phases: [pengembangan] },
@@ -822,13 +897,15 @@ describe("TrackerProjectPage project and phase management", () => {
 		await waitFor(() =>
 			expect(mockDeleteTrackerPhase).toHaveBeenCalledWith(7, 9),
 		);
-		await waitFor(() => expect(screen.getByText("No phase")).toBeTruthy());
+		await waitFor(() =>
+			expect(screen.getByTestId("phase-No phase")).toBeTruthy(),
+		);
 		expect(screen.getByTestId("tracker-row-CA-1")).toBeTruthy();
 	});
 
 	it("sets explicit phase dates and surfaces the server's 400 for an inverted range inline", async () => {
 		render(<TrackerProjectPage />);
-		await waitFor(() => screen.getByText("Persiapan"));
+		await waitFor(() => screen.getByTestId("phase-Persiapan"));
 		fireEvent.click(
 			screen.getByRole("button", { name: /rename phase persiapan/i }),
 		);
@@ -930,6 +1007,39 @@ describe("TrackerProjectPage drag reorder", () => {
 
 	afterEach(() => {
 		vi.restoreAllMocks();
+	});
+
+	it("reloads saved phase order while Board rows stay static", async () => {
+		const rows = [1, 2, 3, 4, 5].map((id) => ({
+			...projectItem({ id, phaseId: id <= 3 ? 9 : 10, position: id * 1024 }),
+			source: id === 2 ? "board" : "tracker",
+		}));
+		mockListWorkItems.mockImplementation(async () =>
+			rows.map((row) => ({ ...row })),
+		);
+		mockReorderWorkItem.mockImplementationOnce(async (_, key, body) => {
+			const moved = rows.find((row) => row.key === key)!;
+			const neighbor = rows.find((row) => row.key === body.beforeKey)!;
+			moved.position = neighbor.position! + 512;
+			return { ...moved };
+		});
+		const view = render(<TrackerProjectPage />);
+		expect(
+			(await screen.findByRole("link", { name: /CA-2/ })).getAttribute("href"),
+		).toBe("/board/card/2");
+		expect(screen.queryByRole("button", { name: "Reorder CA-2" })).toBeNull();
+		await pressReorder(/reorder ca-1/i, "ArrowDown");
+		await waitFor(() =>
+			expect(mockReorderWorkItem).toHaveBeenCalledWith(7, "CA-1", {
+				beforeKey: "CA-3",
+			}),
+		);
+		view.unmount();
+		render(<TrackerProjectPage />);
+		await screen.findByTestId("tracker-row-CA-1");
+		expect(
+			screen.getAllByTestId(/^tracker-row-CA-/).map((el) => el.dataset.testid),
+		).toEqual([2, 3, 1, 4, 5].map((id) => `tracker-row-CA-${id}`));
 	});
 
 	it("calls reorderTrackerItem with the drop target when a task moves within its phase", async () => {
@@ -1384,7 +1494,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 
 	it("switches between list and timeline", async () => {
 		render(<TrackerProjectPage />);
-		await screen.findByText("Persiapan");
+		await screen.findByTestId("phase-Persiapan");
 		const view = screen.getByRole("group", { name: "View" });
 		expect(
 			within(view)

@@ -1,13 +1,13 @@
 import { useCallback, useRef, useState } from "react";
 import type { ShowToast } from "../../shared/ToastContext";
 import { createItemMutationQueue } from "../../shared/trackerItemMutationQueue";
+import type { UnifiedListCatalogs } from "../tracker";
 import {
 	createTrackerItemChanges,
 	mergeIncomingItems,
 	type TrackerVocabulary,
 	type WorkItem,
 } from "../tracker";
-import type { UnifiedListCatalogs } from "./UnifiedListMetadata";
 
 export function useUnifiedListMetadata(
 	workspaceId: number,

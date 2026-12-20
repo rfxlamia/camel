@@ -74,6 +74,7 @@ export function useTrackerProjectItems() {
 	);
 
 	return {
+		queue: queueRef.current,
 		items,
 		itemsRef,
 		updateItems,

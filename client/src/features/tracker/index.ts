@@ -94,6 +94,10 @@ export type {
 	WorkItem,
 	WorkItemSource,
 } from "./trackerTypes";
+export {
+	type UnifiedListCatalogs,
+	UnifiedListRow,
+} from "./UnifiedListMetadata";
 export { useLiveItemSubscription } from "./useLiveItemSubscription";
 export {
 	type TrackerDetailData,

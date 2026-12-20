@@ -7,6 +7,7 @@ import {
 } from "../../shared/trackerUtils";
 import { TrackerListColumns } from "./TrackerListColumns";
 import TrackerSection, { TrackerGroupGlyph } from "./TrackerSection";
+import type { WorkItem } from "./trackerTypes";
 
 type GroupCreateDefaults = { statusId?: number; projectId?: number };
 
@@ -36,9 +37,6 @@ export default function TrackerItemsList({
 	onCreateInGroup,
 	...sectionProps
 }: Props) {
-	const listId = useId();
-	const [selectedKey, setSelectedKey] = useState<string | null>(null);
-
 	// Keep newly created groups reachable, and hide empty groups during search.
 	const visibleGroups = groups.filter(
 		(group) =>
@@ -48,6 +46,62 @@ export default function TrackerItemsList({
 					(group.status != null &&
 						sessionCreatedStatusIds.has(group.status.id)))),
 	);
+	return (
+		<GroupedList
+			visibleGroups={visibleGroups}
+			itemCount={itemCount}
+			searchQuery={searchQuery}
+			columns={<TrackerListColumns />}
+			groupLabel={TRACKER_GROUP_BY_LABELS[groupBy].toLowerCase()}
+			icon={(group) => (
+				<TrackerGroupGlyph
+					group={group}
+					statuses={sectionProps.statuses}
+					priorities={sectionProps.priorities}
+				/>
+			)}
+			renderGroup={(group) => {
+				const defaults = group.status
+					? { statusId: group.status.id }
+					: group.projectId != null
+						? { projectId: group.projectId }
+						: null;
+				return (
+					<TrackerSection
+						key={group.key}
+						{...sectionProps}
+						group={group}
+						collapsed={collapsedKeys.has(group.key)}
+						onToggle={() => onToggle(group.key)}
+						onCreate={defaults ? () => onCreateInGroup(defaults) : undefined}
+					/>
+				);
+			}}
+		/>
+	);
+}
+export function GroupedList<
+	G extends { key: string; label: string; items: WorkItem[] },
+>({
+	visibleGroups,
+	itemCount,
+	searchQuery,
+	columns,
+	groupLabel,
+	icon,
+	renderGroup,
+}: {
+	visibleGroups: G[];
+	itemCount: number;
+	searchQuery?: string;
+	columns?: ReactNode;
+	groupLabel: string;
+	icon: (group: G) => ReactNode;
+	renderGroup: (group: G) => ReactNode;
+}) {
+	const listId = useId();
+	const [selectedKey, setSelectedKey] = useState<string | null>(null);
+
 	const selectedGroup = visibleGroups.find(
 		(group) => group.key === selectedKey,
 	);
@@ -58,7 +112,7 @@ export default function TrackerItemsList({
 		<div className="grid min-w-0 items-start gap-4 px-4 py-4 md:px-6 lg:grid-cols-[11rem_minmax(0,1fr)]">
 			<div
 				role="group"
-				aria-label={`Filter items by ${TRACKER_GROUP_BY_LABELS[groupBy].toLowerCase()}`}
+				aria-label={`Filter items by ${groupLabel}`}
 				className="grid min-w-0 grid-cols-2 gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 p-1.5 lg:grid-cols-1"
 			>
 				<GroupFilter
@@ -82,47 +136,24 @@ export default function TrackerItemsList({
 						count={group.items.length}
 						active={selectedGroup?.key === group.key}
 						listId={listId}
-						icon={
-							<TrackerGroupGlyph
-								group={group}
-								statuses={sectionProps.statuses}
-								priorities={sectionProps.priorities}
-							/>
-						}
+						icon={icon(group)}
 						onClick={() => setSelectedKey(group.key)}
 					/>
 				))}
 			</div>
 
 			<div id={listId} className="grid min-w-0 grid-cols-1 gap-3">
-				{itemCount > 0 && <TrackerListColumns />}
+				{itemCount > 0 && columns}
 				{itemCount === 0 && searchQuery && (
 					<p className="px-4 py-12 text-center text-neutral-600 text-sm wrap-anywhere">
 						No items match “{searchQuery}”.
 					</p>
 				)}
-				{displayedGroups.map((group) => {
-					const defaults = group.status
-						? { statusId: group.status.id }
-						: group.projectId != null
-							? { projectId: group.projectId }
-							: null;
-					return (
-						<TrackerSection
-							key={group.key}
-							{...sectionProps}
-							group={group}
-							collapsed={collapsedKeys.has(group.key)}
-							onToggle={() => onToggle(group.key)}
-							onCreate={defaults ? () => onCreateInGroup(defaults) : undefined}
-						/>
-					);
-				})}
+				{displayedGroups.map(renderGroup)}
 			</div>
 		</div>
 	);
 }
-
 function GroupFilter({
 	label,
 	count,
