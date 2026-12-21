@@ -76,6 +76,9 @@ test.each([
 		"Operating system",
 	)) as HTMLSelectElement;
 	expect(select.value).toBe("macOS");
+	expect(
+		screen.getByRole("heading", { level: 4, name: "Connect Codex CLI" }),
+	).toBeTruthy();
 	fireEvent.change(select, { target: { value: os } });
 	fireEvent.click(screen.getByText("Copy setup instructions"));
 	await screen.findByText("Instructions copied.");

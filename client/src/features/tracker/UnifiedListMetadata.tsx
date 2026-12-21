@@ -151,7 +151,10 @@ export function UnifiedListRow({
 					</span>
 				)}
 			</div>
-			<time className="order-last w-16 shrink-0 text-xs text-muted empty:hidden @max-2xl:mb-2 @2xl:order-none @2xl:empty:block">
+			<time
+				dateTime={date ?? undefined}
+				className="order-last w-16 shrink-0 text-xs text-muted empty:hidden @max-2xl:mb-2 @2xl:order-none @2xl:empty:block"
+			>
 				{date && formatDateRange(null, date)}
 			</time>
 			<div className="hidden w-6 shrink-0 @2xl:block">

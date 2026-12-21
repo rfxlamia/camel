@@ -15,6 +15,9 @@ it("saves a selected zone", async () => {
 	fireEvent.change(select, { target: { value: "Asia/Jakarta" } });
 	fireEvent.click(screen.getByText("Save timezone"));
 	await screen.findByText("Timezone saved.");
+	expect(
+		screen.getByRole("heading", { level: 4, name: "Workspace timezone" }),
+	).toBeTruthy();
 	expect(api.setTimezone).toHaveBeenCalledWith(7, "Asia/Jakarta");
 });
 it("shows the stored zone read-only and separates errors from UTC", async () => {

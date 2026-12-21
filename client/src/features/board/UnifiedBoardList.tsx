@@ -216,7 +216,7 @@ export function UnifiedBoardList({
 		>
 			{toolbar ? createPortal(grouping, toolbar) : grouping}
 			{groups.length === 0 && (
-				<p>
+				<p className="px-3 py-3">
 					{items.length ? "No cards match these filters." : "No tasks yet."}
 				</p>
 			)}

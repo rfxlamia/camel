@@ -156,6 +156,58 @@ it("groups physical columns separately from status", async () => {
 	}
 });
 
+it("exposes group counts and row due dates to assistive technology (#444)", async () => {
+	const status = { id: 1, name: "Started", position: 1 };
+	const request = vi.spyOn(api, "listWorkItems").mockResolvedValue([
+		{
+			...row(1, "Dated card"),
+			status,
+			source: "board",
+			columnId: 1,
+			columnName: "Doing",
+			dueDate: "2026-08-06",
+		},
+		{
+			...row(2, "Undated card"),
+			status,
+			source: "board",
+			columnId: 1,
+			columnName: "Doing",
+			dueDate: null,
+		},
+		{ ...row(3, "Loose tracker"), status, source: "tracker", endDate: null },
+	] as WorkItem[]);
+	const unsubscribe = () => () => {};
+	try {
+		renderList(
+			<UnifiedBoardList
+				workspaceId={7}
+				board={{
+					connectionRevision: 0,
+					subscribeCardEvents: unsubscribe,
+					subscribeTrackerEvents: unsubscribe,
+				}}
+			/>,
+		);
+		await screen.findByText("Loose tracker");
+		expect(
+			screen.getByRole("button", { name: "Doing", description: "2 tasks" }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole("button", {
+				name: "Tanpa kolom",
+				description: "1 task",
+			}),
+		).toBeTruthy();
+		const dated = screen.getByTestId("tracker-row-W-1").querySelector("time");
+		expect(dated?.getAttribute("datetime")).toBe("2026-08-06");
+		const undated = screen.getByTestId("tracker-row-W-2").querySelector("time");
+		expect(undated?.hasAttribute("datetime")).toBe(false);
+	} finally {
+		request.mockRestore();
+	}
+});
+
 it("reloads once when the Board refresh settles", async () => {
 	const request = vi
 		.spyOn(api, "listWorkItems")

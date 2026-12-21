@@ -719,6 +719,30 @@ test("Board view tabs keep the chosen List or Board view across navigation (#433
 	assert.ok(await selected("Board"), "Board tab kept after navigation");
 });
 
+// #444: each List group's toggle keeps the group name as its accessible name
+// and carries its task count as the accessible description. Client-side
+// navigation only, like the tests above.
+test("List group toggles describe their task count (#444)", async () => {
+	await gotoBoard();
+	await page.getByRole("tab", { name: "List", exact: true }).click();
+	const toggles = page
+		.getByTestId("list-view")
+		.locator("h2 > button[aria-expanded]");
+	await toggles.first().waitFor();
+	const described = await toggles.evaluateAll((buttons) =>
+		buttons.map((button) => {
+			const ids = (button.getAttribute("aria-describedby") ?? "").split(" ");
+			return ids
+				.map((id) => document.getElementById(id)?.textContent ?? "")
+				.join(" ")
+				.trim();
+		}),
+	);
+	assert.ok(described.length > 0, "List shows at least one group");
+	for (const text of described) assert.match(text, /^\d+ tasks?$/);
+	await page.getByRole("tab", { name: "Board", exact: true }).click();
+});
+
 // #362 wave 5: the global search (Cmd K) field and the Focus page task search
 // use the shared field. Client-side navigation only, like the earlier #362
 // tests. The Focus page needs focus mode on (set in the CI screenshots job).

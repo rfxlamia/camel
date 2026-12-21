@@ -142,7 +142,7 @@ export function DeviceSetup({
 		);
 	return (
 		<section className="space-y-3 rounded-field bg-subtle p-4">
-			<h3 className="font-semibold">Connect Codex CLI</h3>
+			<h4 className="font-semibold">Connect Codex CLI</h4>
 			{state === "waiting" && (
 				<>
 					<p>
