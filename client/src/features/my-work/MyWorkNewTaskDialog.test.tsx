@@ -302,6 +302,33 @@ describe("MyWorkNewTaskDialog success panel", () => {
 	});
 });
 
+describe("MyWorkNewTaskDialog Create another (#429)", () => {
+	it("re-reads Backlog capacity, so a full Backlog blocks the next task", async () => {
+		const backlog = column(11, "Todo", { wipLimit: 1 });
+		mockGetBoard
+			.mockResolvedValueOnce({ columns: [backlog] })
+			.mockResolvedValue({
+				columns: [{ ...backlog, cards: [{ id: 55, title: "Fill it" }] }],
+			});
+		renderDialog();
+		await screen.findByText("Backlog");
+		await typeTitle("Fill it");
+		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Create another" }),
+		);
+		await typeTitle("One too many");
+		expect(
+			await screen.findByText("Backlog has reached its WIP limit"),
+		).toBeTruthy();
+		expect(mockGetBoard).toHaveBeenCalledTimes(2);
+		expect(
+			(screen.getByRole("button", { name: "Create task" }) as HTMLButtonElement)
+				.disabled,
+		).toBe(true);
+	});
+});
+
 describe("MyWorkNewTaskDialog catalog composition", () => {
 	const bug = vocab(1, "label", "bug");
 	const ui = vocab(2, "label", "ui");

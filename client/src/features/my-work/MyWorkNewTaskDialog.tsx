@@ -136,6 +136,8 @@ function DialogInner({
 					onOpen={() => onOpen(created)}
 					onCreateAnother={() => {
 						form.dispatchMetadata({ type: "reset" });
+						// The task just created may have filled the Backlog (#429).
+						form.reloadColumns();
 						setCreated(null);
 					}}
 					onClose={onClose}

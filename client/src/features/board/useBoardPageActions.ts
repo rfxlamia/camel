@@ -48,6 +48,9 @@ export function useBoardPageActions({
 							: "WIP limit reached — finish something first.",
 						"warning",
 					);
+					// Submit cancelled any scheduled refresh; run one so the
+					// composer and New task show the current Backlog (#440).
+					void refresh();
 				} else {
 					showToast(
 						"Couldn't add the card. Check your connection and try again.",

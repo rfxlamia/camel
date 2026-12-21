@@ -122,6 +122,7 @@ describe("useBoardPageActions onAddCard 409 feedback (#426)", () => {
 		});
 		expect(await addCardFailingWith(failure)).toBe(failure);
 		expect(showToast).not.toHaveBeenCalled();
+		expect(refresh).not.toHaveBeenCalled();
 	});
 
 	it("shows the missing Backlog response instead of a WIP warning", async () => {
@@ -134,7 +135,8 @@ describe("useBoardPageActions onAddCard 409 feedback (#426)", () => {
 			"No Backlog column is configured",
 			"warning",
 		);
-		expect(refresh).not.toHaveBeenCalled();
+		// Submit cancelled any scheduled refresh, so the 409 runs one (#440).
+		expect(refresh).toHaveBeenCalledTimes(1);
 	});
 
 	it("keeps the WIP warning for a WIP 409", async () => {
@@ -147,6 +149,6 @@ describe("useBoardPageActions onAddCard 409 feedback (#426)", () => {
 			"WIP limit reached — finish something first.",
 			"warning",
 		);
-		expect(refresh).not.toHaveBeenCalled();
+		expect(refresh).toHaveBeenCalledTimes(1);
 	});
 });
