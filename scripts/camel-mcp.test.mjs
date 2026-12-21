@@ -97,3 +97,39 @@ test("HTTP failures keep a bounded reason and reload only on version conflict", 
 	assert.equal(validation.includes("camel_"), false);
 	assert.equal(describeHttpFailure(500, null), "Camel HTTP 500");
 });
+
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdtempSync, rmdirSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+test("standalone download and local CLI initialize over stdio", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "camel setup "));
+	const download = join(dir, "camel-mcp.mjs");
+	copyFileSync(
+		new URL("../client/public/downloads/camel-mcp.mjs", import.meta.url),
+		download,
+	);
+	t.after(() => {
+		unlinkSync(download);
+		rmdirSync(dir);
+	});
+	for (const file of [
+		download,
+		fileURLToPath(new URL("./camel-mcp.mjs", import.meta.url)),
+	]) {
+		const result = spawnSync(process.execPath, [file], {
+			input: JSON.stringify({ id: 1, method: "initialize" }) + "\n",
+			encoding: "utf8",
+			env: {
+				...process.env,
+				CAMEL_URL: "https://example.org",
+				CAMEL_WORKSPACE: "1",
+				CAMEL_TOKEN: "camel_" + "a".repeat(64),
+			},
+		});
+		assert.equal(result.status, 0, result.stderr);
+		assert.equal(JSON.parse(result.stdout).result.serverInfo.name, "camel");
+	}
+});
