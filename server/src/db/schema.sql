@@ -1264,6 +1264,24 @@ BEGIN
     tracker_items;
   DROP FUNCTION IF EXISTS work_item_merge_block_tracker_insert();
 END $work_item_contract$;
+CREATE TABLE IF NOT EXISTS ai_setups (
+ id SERIAL PRIMARY KEY,
+ workspace_id INTEGER NOT NULL,
+ user_id INTEGER NOT NULL,
+ name TEXT NOT NULL,
+ days INTEGER NOT NULL CHECK (days BETWEEN 1 AND 90),
+ scopes TEXT[] NOT NULL,
+ digest TEXT NOT NULL UNIQUE,
+ device_digest TEXT,
+ match_code TEXT,
+ approved BOOLEAN NOT NULL DEFAULT false,
+ redeemed BOOLEAN NOT NULL DEFAULT false,
+ expires_at TIMESTAMPTZ NOT NULL DEFAULT now() + interval '5 minutes',
+ FOREIGN KEY(workspace_id,user_id) REFERENCES workspace_members(workspace_id,user_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ai_setups_member ON ai_setups(workspace_id,user_id);
+CREATE INDEX IF NOT EXISTS ai_setups_expiry ON ai_setups(expires_at);
+
 CREATE TABLE IF NOT EXISTS ai_tokens (
  id SERIAL PRIMARY KEY,
  workspace_id INTEGER NOT NULL,

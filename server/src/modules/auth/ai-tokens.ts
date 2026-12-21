@@ -22,6 +22,18 @@ tokens.get("/", async (req, res) => {
 	);
 	res.json(result.rows);
 });
+tokens.post("/setup", async (req, res) => {
+	const input = parseGrant(req.body);
+	if (!input.ok) return sendValidationError(res, input.body);
+	const { name, days, scopes } = input.data;
+	const code = "setup_" + randomBytes(32).toString("hex");
+	await pool.query("DELETE FROM ai_setups WHERE expires_at<=now()");
+	const { rows } = await pool.query(
+		"INSERT INTO ai_setups(user_id,workspace_id,name,days,scopes,digest) VALUES($1,$2,$3,$4,$5,$6) RETURNING id, expires_at",
+		[req.user!.id, req.workspace!.workspaceId, name, days, scopes, hash(code)],
+	);
+	res.status(201).json({ ...rows[0], code });
+});
 tokens.post("/", async (req, res) => {
 	const input = parseGrant(req.body);
 	if (!input.ok) return sendValidationError(res, input.body);
