@@ -15,7 +15,7 @@
 | AC1 | A workspace member generates a single-use setup code valid for five minutes with selected name, scopes and lifetime. Existing active tokens remain usable and revocable. | PASS | C1 verification @ 98f2c344 |
 | AC2 | The local installer claims the code once. Only the issuing member can approve a matching device in Camel. Only that client can redeem once after approval. Test expiry, denial, loss of membership and concurrent requests. | PASS | C2 verification @ cecff269 |
 | AC3 | Serve a self-contained MCP script from the deployed Camel origin. Setup instructions use the current origin and workspace, including local development via the web proxy. | PASS | C5 verification @ 567a4cf6 |
-| AC4 | Support Windows, macOS and Linux. The installer keeps the long-lived token out of chat, command arguments, Codex configuration and output, uses local OS credential storage, preserves existing registrations and checks read access without mutating tasks. | FAILING | Reopened after board response probe |
+| AC4 | Support Windows, macOS and Linux. The installer keeps the long-lived token out of chat, command arguments, Codex configuration and output, uses local OS credential storage, preserves existing registrations and checks read access without mutating tasks. | PASS | C4 and C6 verification @ df03c0e6 |
 | AC5 | After generation show one copy action with an auto-detected, changeable OS, manual fallback and matching device confirmation, cancellation and completion states. Preserve revocation and document setup. | PASS | C5 verification @ 567a4cf6 |
 
 ## Chunks
@@ -216,3 +216,45 @@ $ make check
 Feature module check passed.
 > node scripts/check-inline-400.mjs
 ~~~
+
+### Final verification on 462c6763
+
+~~~text
+$ make test-gate
+ℹ pass 174
+      Tests  1902 passed | 91 skipped (1993)
+      Tests  2864 passed (2864)
+ℹ pass 192
+$ RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/auth/ai-setup.integration.test.ts
+$ make test-focused WORKSPACE=client FILE=src/features/settings/AiTokens.test.tsx
+$ node --test scripts/camel-mcp*.test.mjs
+$ make check && make build && bash /private/tmp/450codex.sh
+$ curl -fsS http://localhost:5413/downloads/camel-mcp.mjs | cmp - client/public/downloads/camel-mcp.mjs && npm run build --workspace=client >/private/tmp/450build 2>&1 && cmp client/dist/downloads/camel-mcp.mjs client/public/downloads/camel-mcp.mjs && echo Both downloads match
+      Tests  5 passed (5)
+      Tests  7 passed (7)
+ℹ pass 16
+Feature module check passed.
+✓ built in 2.63s
+Added global MCP server 'camel'.
+Added global MCP server 'camel-123456789012345678901234'.
+  args: original.mjs
+Both downloads match
+~~~
+
+~~~text
+$ node /private/tmp/450-smoke.mjs
+POST /auth/login 200
+GET /workspaces 200
+POST /workspaces/1/ai-tokens/setup 201
+POST /workspaces/1/ai-tokens/setup/29 200
+Board read verified.
+GET /workspaces/1/ai-tokens 200
+DELETE /workspaces/1/ai-tokens/13 204
+$ node /private/tmp/450hunt/check.mjs
+valid true true
+html false false
+wrong-json false false
+status false false
+~~~
+
+Audit round 2 at 462c6763: PASS. AC1–AC5 MET. No closing keywords. Updated the reopened AC4 row to match the C6 evidence. The last code revision is df03c0e6.
