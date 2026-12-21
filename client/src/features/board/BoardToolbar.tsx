@@ -102,6 +102,7 @@ export function BoardToolbar({
 	setBoardViewMode,
 	onNewTask,
 	filters,
+	listTools,
 }: {
 	/** null while the board is still loading. */
 	columns: Column[] | null;
@@ -110,6 +111,7 @@ export function BoardToolbar({
 	onNewTask?: (columnId: number) => void;
 	/** Card filter controls, shared by every Board view (#283). */
 	filters?: ReactNode;
+	listTools?: ReactNode;
 }) {
 	const hasColumns = !!columns?.length;
 	const over = (columns ?? []).filter(
@@ -137,6 +139,7 @@ export function BoardToolbar({
 						WIP over in {over} column{over === 1 ? "" : "s"}
 					</span>
 				)}
+				{listTools}
 				{onNewTask && <NewTaskButton columns={columns} onNewTask={onNewTask} />}
 			</div>
 		</div>

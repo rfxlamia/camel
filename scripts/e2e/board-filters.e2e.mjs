@@ -660,20 +660,19 @@ test("Board column settings, New task and card panel controls share shapes in ev
 });
 
 // #362 wave 4: both List controls use the shared toolbar variant.
-test("List search and grouping share toolbar shapes in every theme (#362)", async () => {
+test("List uses one grouping control without local search in every theme (#362)", async () => {
 	for (const expected of THEMES) {
 		const label = `${expected.theme}/${expected.mode}`;
 		await pickTheme(expected);
 
 		await gotoBoard();
 		await page.getByRole("tab", { name: "List", exact: true }).click();
-		const search = page.getByRole("searchbox", {
-			name: "Search tasks",
-		});
-		await search.waitFor();
-		const s = await shape(search);
-		assert.equal(s.radius, expected.toolbar, `${label}: List search radius`);
-		assert.equal(s.height, 36, `${label}: List search height`);
+		assert.equal(
+			await page
+				.getByRole("searchbox", { name: "Search tasks", exact: true })
+				.count(),
+			0,
+		);
 
 		const group = page.getByRole("combobox", { name: "Group by" });
 		const trigger = await shape(group);
@@ -705,7 +704,7 @@ test("Board view tabs keep the chosen List or Board view across navigation (#433
 
 	await gotoBoard();
 	await viewTab("List").click();
-	await page.getByRole("searchbox", { name: "Search tasks" }).waitFor();
+	await page.getByTestId("list-view").waitFor();
 	assert.ok(await selected("List"), "List tab selected after click");
 
 	await gotoMyWork();
@@ -821,16 +820,7 @@ test("shared fields use 16px text on touch screens (#362)", async () => {
 
 		await gotoBoard();
 		await page.getByRole("tab", { name: "List", exact: true }).click();
-		const search = page.getByRole("searchbox", {
-			name: "Search tasks",
-		});
-		await search.waitFor();
-		assert.equal(await fontSize(search), "16px", "List search text on touch");
-		assert.equal(
-			(await shape(search)).height,
-			44,
-			"List search height on touch",
-		);
+		await page.getByRole("combobox", { name: "Group by" }).waitFor();
 
 		await page.getByRole("tab", { name: "Board", exact: true }).click();
 		const panel = await openCardPanel(LABELED_TITLE);

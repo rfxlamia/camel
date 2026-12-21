@@ -11,6 +11,12 @@ import type { TrackerAuxiliaryLoadState } from "./trackerAuxiliaryState";
 import { useTrackerRowKebabMenuChrome } from "./trackerRowKebabMenuChrome";
 
 export interface TrackerRowKebabMenuProps {
+	columnPicker?:
+		| false
+		| ((
+				open: boolean,
+				onOpenChange: (open: boolean) => void,
+		  ) => React.ReactNode);
 	anchorRef: RefObject<HTMLElement | null>;
 	idPrefix: string;
 	item: TrackerItem;
@@ -34,6 +40,7 @@ export interface TrackerRowKebabMenuProps {
 }
 
 export function TrackerRowKebabMenu({
+	columnPicker,
 	anchorRef,
 	idPrefix,
 	item,
@@ -115,6 +122,10 @@ export function TrackerRowKebabMenu({
 				</button>
 			</div>
 
+			{columnPicker &&
+				columnPicker(activeField === "column", (next) =>
+					requestField(next ? "column" : null),
+				)}
 			<TrackerRowKebabMenuFields
 				idPrefix={idPrefix}
 				item={item}

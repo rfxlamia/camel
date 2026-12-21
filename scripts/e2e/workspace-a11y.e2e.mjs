@@ -243,13 +243,10 @@ test("at 320×350 List grouping, row properties and their pickers stay on screen
 	await page.setViewportSize({ width: 320, height: 350 });
 	try {
 		await navigate("/tracker", "/board");
-		await page
-			.getByRole("searchbox", { name: "Search tasks", exact: true })
-			.fill(CARD_TITLE);
 		await page.getByTestId(`tracker-row-${cardKey}`).waitFor();
 
 		const group = page.getByRole("combobox", { name: "Group by" });
-		await page.keyboard.press("Tab");
+		await group.focus();
 		assert.equal((await activeElement()).label, "Group by");
 		await expectInViewport(group, "Group by");
 		await group.press("p");
