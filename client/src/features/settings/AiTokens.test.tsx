@@ -8,187 +8,142 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AiTokens } from "./AiTokens";
 
-const created = {
-	token: "fake-test-value",
-	item: {
-		id: 9,
-		name: "Laptop",
-		expires_at: "2030-01-01",
-		scopes: ["tasks:read"],
-	},
-};
 const request = vi.hoisted(() => vi.fn());
-vi.mock("../../shared/apiRequest", () => ({
-	createApiRequest: () => request,
-}));
-
+vi.mock("../../shared/apiRequest", () => ({ createApiRequest: () => request }));
+const path = "/workspaces/42/ai-tokens";
+const item = {
+	id: 5,
+	name: "Laptop",
+	scopes: ["tasks:read"],
+	expires_at: "2030-01-01",
+};
+const setup = {
+	id: 12,
+	code: "setup_" + "1".repeat(64),
+	expires_at: new Date(Date.now() + 300000).toISOString(),
+};
+let state: string;
+const writeText = vi.fn();
 beforeEach(() => {
-	request.mockReset();
-	request.mockImplementation(async (_path: string, init?: RequestInit) =>
-		init?.method === "POST" ? created : [],
-	);
+	state = "waiting";
+	writeText.mockReset();
+	vi.stubGlobal("navigator", {
+		userAgent: "Macintosh",
+		clipboard: { writeText },
+	});
+	request.mockReset().mockImplementation(async (url, init) => {
+		if (url === path) return state === "redeemed" ? [item] : [];
+		if (url === path + "/setup") return setup;
+		if (init?.method === "POST") {
+			if (JSON.parse(init.body).match !== "012345") throw Error("wrong");
+			state = "approved";
+		}
+		return { state };
+	});
 });
 afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
+	vi.useRealTimers();
 });
-test("only read enabled by default", async () => {
-	render(<AiTokens workspaceId={1} />);
-	expect(screen.getByText(/does not revoke these tokens/)).toBeTruthy();
-	expect(
-		((await screen.findByLabelText("Read board")) as HTMLInputElement).checked,
-	).toBe(true);
-	expect(
-		(screen.getByLabelText("Delete tasks") as HTMLInputElement).checked,
-	).toBe(false);
-});
-
+async function generate() {
+	render(<AiTokens workspaceId={42} />);
+	expect(screen.queryByText("Copy setup instructions")).toBeNull();
+	fireEvent.change(screen.getByLabelText("Token name"), {
+		target: { value: "Laptop" },
+	});
+	const button = screen.getByText("Generate token") as HTMLButtonElement;
+	await waitFor(() => expect(button.disabled).toBe(false));
+	fireEvent.click(button);
+	await waitFor(() =>
+		expect(request.mock.calls.some(([url]) => url === path + "/setup")).toBe(
+			true,
+		),
+	);
+	expect(JSON.parse(request.mock.calls[1][1].body)).toEqual({
+		name: "Laptop",
+		days: 30,
+		scopes: ["tasks:read"],
+	});
+}
 test.each([
-	true,
-	false,
-])("copy token with clipboard allowed=%s", async (allowed) => {
-	const writeText = vi.fn(async () => {
-		if (!allowed) throw new Error("denied");
-	});
-	const previous = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-	Object.defineProperty(navigator, "clipboard", {
-		configurable: true,
-		value: { writeText },
-	});
-	try {
-		render(<AiTokens workspaceId={1} />);
-		const days = screen.getByRole("combobox", {
-			name: "Expires in",
-		}) as HTMLSelectElement;
-		expect(days.value).toBe("30");
-		fireEvent.change(days, { target: { value: "90" } });
-		const input = screen.getByLabelText("Token name");
-		fireEvent.change(input, { target: { value: "Laptop" } });
-		const generate = screen.getByRole("button", { name: "Generate token" });
-		await waitFor(() =>
-			expect((generate as HTMLButtonElement).disabled).toBe(false),
-		);
-		fireEvent.click(generate);
-		const post = request.mock.calls.find(([, init]) => init?.method === "POST");
-		expect(JSON.parse(post?.[1].body)).toMatchObject({ days: 90 });
-		const secret = (await screen.findByLabelText(
-			"New token",
-		)) as HTMLInputElement;
-		expect(writeText).not.toHaveBeenCalled();
-		fireEvent.click(screen.getByRole("button", { name: "Copy token" }));
-		await screen.findByText(
-			allowed ? "Copied" : "Copy the selected token manually.",
-		);
-		expect(writeText).toHaveBeenCalledWith("fake-test-value");
-		if (!allowed) expect(secret.selectionEnd).toBe(secret.value.length);
-		fireEvent.click(screen.getByText("I saved it"));
-		expect(screen.queryByLabelText("New token")).toBeNull();
-	} finally {
-		if (previous) Object.defineProperty(navigator, "clipboard", previous);
-		else Reflect.deleteProperty(navigator, "clipboard");
-	}
+	"Windows",
+	"macOS",
+	"Linux",
+])("copy only setup information for %s", async (os) => {
+	await generate();
+	const select = (await screen.findByLabelText(
+		"Operating system",
+	)) as HTMLSelectElement;
+	expect(select.value).toBe("macOS");
+	fireEvent.change(select, { target: { value: os } });
+	fireEvent.click(screen.getByText("Copy setup instructions"));
+	await screen.findByText("Instructions copied.");
+	const prompt = writeText.mock.calls[0][0];
+	for (const text of [
+		os,
+		setup.code,
+		location.origin + "/downloads/camel-mcp.mjs",
+		"--setup " + location.origin + " 42",
+		"stdin",
+	])
+		expect(prompt).toContain(text);
+	expect(prompt).not.toContain("camel_");
 });
-
-test("keeps the list warning when a later reload fails", async () => {
-	request.mockImplementation(async (_path: string, init?: RequestInit) => {
-		if (init?.method === "POST") return created;
-		throw new Error("offline");
-	});
-	render(<AiTokens workspaceId={1} />);
+test("manual copy and cancel", async () => {
+	writeText.mockRejectedValue(Error());
+	await generate();
+	fireEvent.click(await screen.findByText("Copy setup instructions"));
+	expect(
+		(
+			(await screen.findByLabelText(
+				"Setup instructions",
+			)) as HTMLTextAreaElement
+		).value,
+	).toContain(setup.code);
+	fireEvent.click(screen.getByText("Cancel setup"));
+	await screen.findByText("Generate token");
+	expect(
+		request.mock.calls.some(
+			([url, init]) => url === path + "/setup/12" && init?.method === "DELETE",
+		),
+	).toBe(true);
+});
+test("match with leading zero, retry, refresh and revoke", async () => {
+	state = "claimed";
+	await generate();
+	const input = await screen.findByLabelText("Device code");
+	expect(screen.queryByText("Copy setup instructions")).toBeNull();
+	for (const value of ["111111", "012345"]) {
+		fireEvent.change(input, { target: { value } });
+		fireEvent.click(screen.getByText("Approve device"));
+		if (value === "111111") await screen.findByText(/Check the device code/);
+	}
+	await screen.findByText(/Waiting for the installer/);
+	state = "redeemed";
+	await screen.findByText(/Token issued/, {}, { timeout: 4500 });
+	vi.stubGlobal("confirm", () => true);
+	fireEvent.click(await screen.findByText("Revoke"));
+	await waitFor(() =>
+		expect(
+			request.mock.calls.some(
+				([url, init]) => url === path + "/5" && init?.method === "DELETE",
+			),
+		).toBe(true),
+	);
+});
+test("expired setup stops offering copy", async () => {
+	request
+		.mockResolvedValueOnce([])
+		.mockResolvedValueOnce({ ...setup, expires_at: "2020-01-01" });
+	await generate();
+	await screen.findByText(/Setup expired/);
+	expect(screen.queryByText("Copy setup instructions")).toBeNull();
+});
+test("shows a list error", async () => {
+	request.mockRejectedValueOnce(Error());
+	render(<AiTokens workspaceId={42} />);
 	expect((await screen.findByRole("alert")).textContent).toContain(
 		"Could not load tokens",
 	);
-	fireEvent.change(screen.getByLabelText("Token name"), {
-		target: { value: "Laptop" },
-	});
-	fireEvent.click(screen.getByRole("button", { name: "Generate token" }));
-	expect(
-		((await screen.findByLabelText("New token")) as HTMLInputElement).value,
-	).toBe("fake-test-value");
-	expect(screen.getByRole("alert").textContent).toContain(
-		"Could not load tokens",
-	);
-	expect(screen.queryByText("No active tokens in this workspace.")).toBeNull();
-});
-
-test("clears the list warning after the reload succeeds", async () => {
-	let loads = 0;
-	request.mockImplementation(async (_path: string, init?: RequestInit) => {
-		if (init?.method === "POST") return created;
-		loads += 1;
-		if (loads === 1) throw new Error("offline");
-		return [
-			created.item,
-			{
-				id: 2,
-				name: "Desk",
-				expires_at: "2030-01-01",
-				scopes: ["tasks:read"],
-			},
-		];
-	});
-	render(<AiTokens workspaceId={1} />);
-	await screen.findByRole("alert");
-	fireEvent.change(screen.getByLabelText("Token name"), {
-		target: { value: "Laptop" },
-	});
-	fireEvent.click(screen.getByRole("button", { name: "Generate token" }));
-	expect(await screen.findByText("Desk")).toBeTruthy();
-	expect(
-		screen.queryByText("Could not load tokens. Reopen settings to retry."),
-	).toBeNull();
-});
-
-test("revoking another token keeps the new secret", async () => {
-	let items = [
-		{
-			id: 2,
-			name: "Desk",
-			expires_at: "2030-01-01",
-			scopes: ["tasks:read"],
-		},
-	];
-	request.mockImplementation(async (path: string, init?: RequestInit) => {
-		if (init?.method === "POST") return created;
-		if (init?.method === "DELETE") {
-			items = items.filter((item) => !path.endsWith("/" + item.id));
-			return undefined;
-		}
-		return items;
-	});
-	vi.stubGlobal("confirm", () => true);
-	render(<AiTokens workspaceId={1} />);
-	await screen.findByText("Desk");
-	fireEvent.change(screen.getByLabelText("Token name"), {
-		target: { value: "Laptop" },
-	});
-	fireEvent.click(screen.getByRole("button", { name: "Generate token" }));
-	expect(
-		((await screen.findByLabelText("New token")) as HTMLInputElement).value,
-	).toBe("fake-test-value");
-	await waitFor(() =>
-		expect(screen.getAllByRole("button", { name: "Revoke" })).toHaveLength(1),
-	);
-	fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
-	await waitFor(() => expect(screen.queryByText("Desk")).toBeNull());
-	expect((screen.getByLabelText("New token") as HTMLInputElement).value).toBe(
-		"fake-test-value",
-	);
-});
-
-test("revoking the new token clears its secret", async () => {
-	request.mockImplementation(async (_path: string, init?: RequestInit) => {
-		if (init?.method === "POST") return created;
-		return [created.item];
-	});
-	vi.stubGlobal("confirm", () => true);
-	render(<AiTokens workspaceId={1} />);
-	await screen.findByText("Laptop");
-	fireEvent.change(screen.getByLabelText("Token name"), {
-		target: { value: "Laptop" },
-	});
-	fireEvent.click(screen.getByRole("button", { name: "Generate token" }));
-	await screen.findByLabelText("New token");
-	fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
-	await waitFor(() => expect(screen.queryByLabelText("New token")).toBeNull());
 });

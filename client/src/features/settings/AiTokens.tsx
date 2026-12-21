@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createApiRequest } from "../../shared/apiRequest";
 import {
 	buttonPrimaryClass,
@@ -6,6 +6,8 @@ import {
 } from "../../shared/atomClasses";
 import { Input, Select } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
+
+import { DeviceSetup, type Setup } from "./DeviceSetup";
 
 const permissions = {
 	"tasks:read": "Read board",
@@ -35,18 +37,22 @@ export function AiPanel() {
 export function AiTokens({ workspaceId }: { workspaceId: number }) {
 	const path = "/workspaces/" + workspaceId + "/ai-tokens";
 	const [items, setItems] = useState<Item[]>([]);
-	const [secret, setSecret] = useState<{ id: number; value: string } | null>(
-		null,
-	);
+	const [setup, setSetup] = useState<Setup | null>(null);
+	const [issued, setIssued] = useState(false);
 	const [busy, setBusy] = useState(true);
 	const [loadError, setLoadError] = useState("");
 	const [error, setError] = useState("");
 	useEffect(() => {
+		if (setup) return;
+		setBusy(true);
 		let live = true;
 		request<Item[]>(path)
 			.then(
 				(data) => {
-					if (live) setItems(data);
+					if (live) {
+						setItems(data);
+						setLoadError("");
+					}
 				},
 				() => {
 					if (live)
@@ -59,7 +65,7 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 		return () => {
 			live = false;
 		};
-	}, [path]);
+	}, [path, setup]);
 	async function change(data: FormData | number) {
 		setBusy(true);
 		setError("");
@@ -71,10 +77,9 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 					{ userInitiated: true, userAction: "submit" },
 				);
 				setItems((old) => old.filter((item) => item.id !== data));
-				setSecret((current) => (current?.id === data ? null : current));
 			} else {
-				const result = await request<{ token: string; item: Item }>(
-					path,
+				const result = await request<Setup>(
+					path + "/setup",
 					{
 						method: "POST",
 						body: JSON.stringify({
@@ -85,11 +90,9 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 					},
 					{ userInitiated: true, userAction: "submit" },
 				);
-				setSecret({ id: result.item.id, value: result.token });
-				setItems((old) => [
-					result.item,
-					...old.filter((item) => item.id !== result.item.id),
-				]);
+				setIssued(false);
+				setSetup(result);
+				return;
 			}
 			try {
 				setItems(await request<Item[]>(path));
@@ -105,8 +108,15 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 	}
 	return (
 		<div className="space-y-5 text-sm">
-			{secret ? (
-				<NewToken secret={secret.value} onDone={() => setSecret(null)} />
+			{setup ? (
+				<DeviceSetup
+					setup={setup}
+					workspaceId={workspaceId}
+					onDone={(ok) => {
+						setSetup(null);
+						setIssued(ok);
+					}}
+				/>
 			) : (
 				<form
 					className="space-y-4"
@@ -115,6 +125,16 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 						void change(new FormData(e.currentTarget));
 					}}
 				>
+					{issued && (
+						<p role="status">
+							Token issued. Check your terminal to finish installing. If
+							installation failed, revoke the token below.
+						</p>
+					)}
+					<p>
+						Connect Codex CLI to this workspace. Choose permissions, then copy
+						the setup instructions and approve your device within five minutes.
+					</p>
 					<label className="flex flex-col gap-2">
 						Token name
 						<Input
@@ -183,46 +203,6 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 					<p className="break-words text-xs">{item.scopes.join(", ")}</p>
 				</div>
 			))}
-		</div>
-	);
-}
-
-function NewToken({ secret, onDone }: { secret: string; onDone: () => void }) {
-	const field = useRef<HTMLInputElement>(null);
-	const [status, setStatus] = useState<"ready" | "copied" | "manual">("ready");
-	async function copy() {
-		try {
-			await navigator.clipboard.writeText(secret);
-			setStatus("copied");
-		} catch {
-			field.current?.focus();
-			field.current?.select();
-			setStatus("manual");
-		}
-	}
-	return (
-		<div className="space-y-3">
-			<p>Save this token now. You won’t see it again.</p>
-			<Input
-				ref={field}
-				aria-label="New token"
-				readOnly
-				value={secret}
-				onFocus={(e) => e.target.select()}
-			/>
-			<div className="flex flex-wrap gap-2">
-				<button type="button" className={buttonPrimaryClass} onClick={copy}>
-					<span aria-live="polite">
-						{status === "copied" ? "Copied" : "Copy token"}
-					</span>
-				</button>
-				<button type="button" className={buttonSecondaryClass} onClick={onDone}>
-					I saved it
-				</button>
-			</div>
-			{status === "manual" && (
-				<p role="status">Copy the selected token manually.</p>
-			)}
 		</div>
 	);
 }

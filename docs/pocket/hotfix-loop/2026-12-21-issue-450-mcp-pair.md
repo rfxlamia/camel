@@ -26,7 +26,7 @@
 | C2 | Device approval and redemption | AC2 | AC4, AC5 | DONE | cecff269 |
 | C3 | Download script | — | AC3, AC4 | DONE | 2e6eef37 |
 | C4 | Install and verify | AC4 | AC5 | DONE | 65ba29d5 |
-| C5 | Settings and guides | AC3, AC5 | — | TODO | — |
+| C5 | Settings and guides | AC3, AC5 | — | IN_PROGRESS | — |
 
 ## Amendments
 
@@ -119,3 +119,13 @@ $ make check
 Feature module check passed.
 > node scripts/check-inline-400.mjs
 ~~~
+
+### 2026-12-21 C5 APPROVED round 1
+
+- Perbarui tes `AiTokens` lebih dulu untuk alur baru, tiga OS, origin aktif, fallback clipboard, persetujuan, pembatalan, kedaluwarsa, dan pencabutan.
+- Ganti tampilan token mentah dengan komponen setup setelah Generate, pilihan OS otomatis yang bisa diubah, dan satu tombol salin berikon.
+- Susun instruksi yang memakai origin aktif, URL unduhan, ID workspace, dan kode sementara. Minta agen menunggu konfirmasi perangkat serta menjaga registrasi lama.
+- Pantau status dengan polling terbatas, minta kode terminal saat ada klaim, tawarkan pembatalan, dan muat ulang daftar token setelah penukaran.
+- Pindahkan dan perbarui kedua panduan serta rujukan skill, lalu cek tes terfokus, `make check`, typecheck, dan Ardia.
+
+Keep leading zeros and retries. Stop polling after terminal states, guard stale responses and distinguish issuance from local success.
