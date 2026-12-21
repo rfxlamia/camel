@@ -938,3 +938,104 @@ test("a stale New task that hits the missing Backlog 409 says so, not WIP (#426)
 		await page.unroute(cardsRoute);
 	}
 });
+
+// #440: a 409 on create runs the board refresh that submit cancelled, so the
+// open composer shows the current Backlog. Faked like #426; the refreshed
+// board is served with no Backlog role. Kept near the end of the file because
+// the page's board state stays fake until its next real refresh.
+test("a 409 on New task refreshes the board, so the composer drops Creates in Backlog (#440)", async () => {
+	let stale = false;
+	const cardsRoute = "**/api/workspaces/*/cards";
+	const boardRoute = "**/api/workspaces/*/board";
+	await page.route(cardsRoute, (route) => {
+		if (route.request().method() !== "POST") return route.fallback();
+		stale = true;
+		return route.fulfill({
+			status: 409,
+			contentType: "application/json",
+			body: JSON.stringify({ error: "No Backlog column is configured" }),
+		});
+	});
+	await page.route(boardRoute, async (route) => {
+		if (!stale || route.request().method() !== "GET") return route.fallback();
+		const response = await route.fetch();
+		const board = await response.json();
+		for (const c of board.columns) c.statusRole = null;
+		await route.fulfill({ response, json: board });
+	});
+	try {
+		await page.getByRole("button", { name: "New task", exact: true }).click();
+		const editor = page.getByRole("combobox", {
+			name: "Task title",
+			exact: true,
+		});
+		await editor.waitFor();
+		await page.getByText("Creates in Backlog", { exact: true }).waitFor();
+		await editor.fill(`E2E refresh after 409 ${STAMP}`);
+		await page
+			.getByRole("button", { name: "Add to board", exact: true })
+			.click();
+		// The composer's line is a <p>; the toast with the same words is not.
+		await page
+			.locator("p", { hasText: /^No Backlog column is configured$/ })
+			.waitFor();
+		assert.equal(
+			await page.getByText("Creates in Backlog", { exact: true }).count(),
+			0,
+			"the composer should no longer promise Backlog",
+		);
+	} finally {
+		await page.unroute(cardsRoute);
+		await page.unroute(boardRoute);
+	}
+	await page.keyboard.press("Escape");
+	const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+	if (await cancel.count()) await cancel.click();
+});
+
+// #429: after Create another, My Work re-reads Backlog capacity. The task is
+// real; once it exists, every board read pins the Backlog WIP limit to its
+// card count (the shared demo Backlog itself is left alone).
+test("My Work Create another re-reads Backlog capacity (#429)", async () => {
+	let full = false;
+	const boardRoute = "**/api/workspaces/*/board";
+	await page.route(boardRoute, async (route) => {
+		if (!full || route.request().method() !== "GET") return route.fallback();
+		const response = await route.fetch();
+		const board = await response.json();
+		const backlog = board.columns
+			.filter((c) => !c.isDone && c.statusRole === "backlog")
+			.sort((a, b) => a.position - b.position || a.id - b.id)[0];
+		if (backlog) backlog.wipLimit = backlog.cards.length;
+		await route.fulfill({ response, json: board });
+	});
+	try {
+		await gotoMyWork();
+		await page.getByRole("button", { name: "New task", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "New task" });
+		await dialog.getByText("Backlog", { exact: true }).waitFor();
+		const title = dialog.getByRole("combobox", { name: /task title/i });
+		await title.fill(`E2E create another ${STAMP}`);
+		const created = page.waitForResponse(
+			(res) =>
+				/\/api\/workspaces\/\d+\/cards$/.test(new URL(res.url()).pathname) &&
+				res.request().method() === "POST",
+		);
+		await dialog.getByRole("button", { name: "Create task" }).click();
+		const res = await created;
+		assert.equal(res.status(), 201, "the first task should be created");
+		cardIds.push((await res.json()).id);
+		full = true;
+		await dialog.getByRole("button", { name: "Create another" }).click();
+		await title.fill(`E2E one too many ${STAMP}`);
+		await dialog.getByText("Backlog has reached its WIP limit").waitFor();
+		assert.equal(
+			await dialog.getByRole("button", { name: "Create task" }).isDisabled(),
+			true,
+			"a full Backlog should block the next task",
+		);
+	} finally {
+		await page.unroute(boardRoute);
+	}
+	await page.getByRole("button", { name: "Close dialog" }).click();
+});
