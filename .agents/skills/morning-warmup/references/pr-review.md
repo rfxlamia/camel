@@ -2,7 +2,7 @@
 
 ## Reviewer subagent brief
 
-Dispatch one subagent per PR with `model: sonnet`. Fill in the placeholders and send the brief as the prompt.
+Dispatch one independent reviewer per PR, as AGENTS.md defines it (`sonnet` in Claude Code, the main session's model in Codex, the steering-mapped reviewer elsewhere). Fill in the placeholders and send the brief as the prompt.
 
 ```text
 Review pull request #<N> in rfxlamia/camel at head <headRefOid>.
