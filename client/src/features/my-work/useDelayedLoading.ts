@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 /** Wait this long before showing a loading surface, so fast fetches never flash. */
 export const SKELETON_SHOW_DELAY_MS = 200;
@@ -24,7 +24,7 @@ export function useDelayedLoading(loading: boolean): boolean {
 	const delayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const hide = () => {
 			shownAtRef.current = null;
 			visibleRef.current = false;
