@@ -38,7 +38,7 @@ export function SecurityPanel() {
 		<>
 			<PasswordSettings />
 			<section className="space-y-3 text-sm text-content">
-				<h3 className="text-md font-semibold">Active sessions</h3>
+				<h4 className="text-base font-semibold">Active sessions</h4>
 				{error && <p role="alert">{error}</p>}
 				{!sessions && !error && <p role="status">Loading sessions…</p>}
 				{sessions?.map((row) => (

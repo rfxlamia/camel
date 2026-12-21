@@ -23,6 +23,14 @@ vi.mock("./ProfileDetails", () => ({
 	ProfileDetails: stub("profile-details"),
 }));
 vi.mock("./AvatarSection", () => ({ AvatarSection: stub("avatar") }));
+vi.mock("./InviteLinkSection", () => ({
+	InviteLinkSection: stub("invite-link"),
+}));
+vi.mock("./AiTokens", () => ({ AiPanel: stub("ai") }));
+vi.mock("./SecurityPanel", () => ({ SecurityPanel: stub("security") }));
+vi.mock("./ConnectedAccounts", () => ({
+	ConnectedAccounts: stub("connections"),
+}));
 vi.mock("./PasswordSettings", () => ({ PasswordSettings: stub("password") }));
 vi.mock("./InviteMemberSection", () => ({
 	InviteMemberSection: ({ focusUsername }: { focusUsername?: boolean }) => (
@@ -151,6 +159,20 @@ afterEach(() => {
 });
 
 describe("SettingsModal", () => {
+	it("uses the selected navigation label as the panel heading", () => {
+		const { dialog } = open();
+		const nav = within(dialog).getByRole("navigation");
+		for (const button of within(nav).getAllByRole("button")) {
+			fireEvent.click(button);
+			expect(
+				within(dialog).getByRole("heading", {
+					level: 3,
+					name: button.textContent ?? "",
+				}),
+			).toBeTruthy();
+		}
+	});
+
 	it("opens on Profile with only personal controls, focus inside", () => {
 		const { dialog } = open();
 		expect(dialog.classList.contains("bg-elevated")).toBe(true);

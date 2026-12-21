@@ -50,7 +50,6 @@ export function ConnectedAccounts() {
 	}, [failed]);
 	return (
 		<section className="space-y-4 text-sm text-content">
-			<h3 className="text-md font-semibold">Connected accounts</h3>
 			<p className="text-muted">
 				These accounts let you sign in to Camel. Manage GitHub issue sync in
 				your workspace.
