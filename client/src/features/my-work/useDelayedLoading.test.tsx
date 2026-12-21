@@ -1,4 +1,5 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	SKELETON_MIN_VISIBLE_MS,
@@ -30,6 +31,27 @@ describe("useDelayedLoading", () => {
 			vi.advanceTimersByTime(SKELETON_SHOW_DELAY_MS + SKELETON_MIN_VISIBLE_MS),
 		);
 		expect(result.current).toBe(false);
+	});
+
+	it("stays hidden when the show timer comes due in the commit that ends loading", () => {
+		// The timer can come due after the loaded list has rendered but before
+		// any later effect runs (#437); the list must not be swapped for the skeleton.
+		const seen: boolean[] = [];
+		function Probe({ loading }: { loading: boolean }) {
+			seen.push(useDelayedLoading(loading));
+			useLayoutEffect(() => {
+				if (!loading) vi.advanceTimersByTime(1);
+			}, [loading]);
+			return null;
+		}
+		const { rerender } = render(<Probe loading />);
+		act(() => vi.advanceTimersByTime(SKELETON_SHOW_DELAY_MS - 1));
+
+		rerender(<Probe loading={false} />);
+		act(() =>
+			vi.advanceTimersByTime(SKELETON_SHOW_DELAY_MS + SKELETON_MIN_VISIBLE_MS),
+		);
+		expect(seen).not.toContain(true);
 	});
 
 	it("becomes visible after the show delay while still loading", () => {

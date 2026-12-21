@@ -144,6 +144,34 @@ test("choosing In Progress moves the card and shows Tracker's progress glyph", a
 	assert.equal((await cardStatus()).slot, "in_progress");
 });
 
+// #437: once the rows are on screen, the loading skeleton must not replace
+// them. A list that lands just under the skeleton's 200ms show delay used to
+// let the skeleton cover a loaded list for 300ms. Real browsers rarely hit
+// that window, so this guards the behaviour rather than proving the fix.
+test("the list stays on screen once its rows appear", async () => {
+	const isActiveList = (url) =>
+		url.pathname === "/api/my-work" &&
+		url.searchParams.get("scope") === "active";
+	const delayList = async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 180));
+		await route.continue();
+	};
+	await page.route(isActiveList, delayList);
+	try {
+		await page.reload();
+		await row().waitFor({ timeout: 30_000 });
+		const skeleton = page.getByTestId("my-work-loading");
+		const deadline = Date.now() + 600;
+		while (Date.now() < deadline) {
+			assert.equal(await skeleton.count(), 0, "the skeleton came back");
+			assert.ok(await row().isVisible(), "the row left the list");
+			await page.waitForTimeout(50);
+		}
+	} finally {
+		await page.unroute(isActiveList, delayList);
+	}
+});
+
 test("the picker marks In Progress as current, and Done takes the row off Active", async () => {
 	await circle().click();
 	assert.equal(

@@ -327,9 +327,8 @@ async function openDetailWhilePending(item: MyWorkItem) {
 	mockListActive.mockResolvedValueOnce(response([item]));
 	mockGetDetail.mockReturnValueOnce(pending);
 	renderWithBoard("/my-work");
-	await waitFor(() => expect(screen.getByText(item.key)).toBeTruthy());
 	fireEvent.click(
-		screen.getByRole("button", {
+		await screen.findByRole("button", {
 			name: new RegExp(`open ${item.key}`, "i"),
 		}),
 	);
@@ -343,9 +342,8 @@ async function openReadyDetail(item: MyWorkItem, initialEntry = "/my-work") {
 	mockListActive.mockResolvedValueOnce(response([item]));
 	mockGetDetail.mockResolvedValueOnce(item);
 	renderWithBoard(initialEntry);
-	await waitFor(() => expect(screen.getByText(item.key)).toBeTruthy());
 	fireEvent.click(
-		screen.getByRole("button", {
+		await screen.findByRole("button", {
 			name: new RegExp(`open ${item.key} ${item.title}`, "i"),
 		}),
 	);
@@ -374,9 +372,8 @@ async function openShellDetail({
 	await waitFor(() =>
 		expect(screen.getByTestId("active-workspace").textContent).toBe("999"),
 	);
-	await waitFor(() => expect(screen.getByText(item.key)).toBeTruthy());
 	fireEvent.click(
-		screen.getByRole("button", {
+		await screen.findByRole("button", {
 			name: new RegExp(`open ${item.key}`, "i"),
 		}),
 	);
