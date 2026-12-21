@@ -14,9 +14,9 @@
 |---|---|---|---|
 | AC1 | A workspace member generates a single-use setup code valid for five minutes with selected name, scopes and lifetime. Existing active tokens remain usable and revocable. | PASS | C1 verification @ 98f2c344 |
 | AC2 | The local installer claims the code once. Only the issuing member can approve a matching device in Camel. Only that client can redeem once after approval. Test expiry, denial, loss of membership and concurrent requests. | PASS | C2 verification @ cecff269 |
-| AC3 | Serve a self-contained MCP script from the deployed Camel origin. Setup instructions use the current origin and workspace, including local development via the web proxy. | FAILING | — |
+| AC3 | Serve a self-contained MCP script from the deployed Camel origin. Setup instructions use the current origin and workspace, including local development via the web proxy. | PASS | C5 verification @ 567a4cf6 |
 | AC4 | Support Windows, macOS and Linux. The installer keeps the long-lived token out of chat, command arguments, Codex configuration and output, uses local OS credential storage, preserves existing registrations and checks read access without mutating tasks. | PASS | C4 verification @ 65ba29d5 |
-| AC5 | After generation show one copy action with an auto-detected, changeable OS, manual fallback and matching device confirmation, cancellation and completion states. Preserve revocation and document setup. | FAILING | — |
+| AC5 | After generation show one copy action with an auto-detected, changeable OS, manual fallback and matching device confirmation, cancellation and completion states. Preserve revocation and document setup. | PASS | C5 verification @ 567a4cf6 |
 
 ## Chunks
 
@@ -26,7 +26,7 @@
 | C2 | Device approval and redemption | AC2 | AC4, AC5 | DONE | cecff269 |
 | C3 | Download script | — | AC3, AC4 | DONE | 2e6eef37 |
 | C4 | Install and verify | AC4 | AC5 | DONE | 65ba29d5 |
-| C5 | Settings and guides | AC3, AC5 | — | IN_PROGRESS | — |
+| C5 | Settings and guides | AC3, AC5 | — | DONE | 567a4cf6 |
 
 ## Amendments
 
@@ -129,3 +129,19 @@ Feature module check passed.
 - Pindahkan dan perbarui kedua panduan serta rujukan skill, lalu cek tes terfokus, `make check`, typecheck, dan Ardia.
 
 Keep leading zeros and retries. Stop polling after terminal states, guard stale responses and distinguish issuance from local success.
+
+C5 DONE @ 567a4cf6
+
+~~~text
+$ make test-focused WORKSPACE=client FILE=src/features/settings/AiTokens.test.tsx
+Tests  7 passed (7)
+$ ardia browse snapshot -i
++ combobox "Operating system" [expanded=false, ref=e360]: macOS
++ button "Copy setup instructions" [ref=e364]
+POST http://localhost:5413/api/workspaces/1/ai-tokens/setup → 201
+DELETE http://localhost:5413/api/workspaces/1/ai-tokens/setup/17 → 204
+Download comparison in C4. Ran pre-commit with forced restaging of already staged ignored documentation.
+$ make check
+Feature module check passed.
+> node scripts/check-inline-400.mjs
+~~~
