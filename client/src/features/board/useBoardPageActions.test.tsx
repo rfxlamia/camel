@@ -139,6 +139,19 @@ describe("useBoardPageActions onAddCard 409 feedback (#426)", () => {
 		expect(refresh).toHaveBeenCalledTimes(1);
 	});
 
+	it("asks to retry when the Backlog changed during create (#420)", async () => {
+		const failure = new ApiError("The Backlog column changed. Try again.", 409);
+		const caught = await addCardFailingWith(failure);
+
+		expect(caught).toBe(failure);
+		expect(showToast).toHaveBeenCalledTimes(1);
+		expect(showToast).toHaveBeenCalledWith(
+			"The Backlog column changed. Try again.",
+			"warning",
+		);
+		expect(refresh).toHaveBeenCalledTimes(1);
+	});
+
 	it("keeps the WIP warning for a WIP 409", async () => {
 		const failure = new ApiError("WIP limit reached for Backlog", 409);
 		const caught = await addCardFailingWith(failure);

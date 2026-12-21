@@ -985,8 +985,9 @@ test("a 409 on New task refreshes the board, so the composer drops Creates in Ba
 			"the composer should no longer promise Backlog",
 		);
 	} finally {
-		await page.unroute(cardsRoute);
-		await page.unroute(boardRoute);
+		// Wait for a board fetch still in its handler, so it can't fulfill
+		// after the unroute and fail a later test.
+		await page.unrouteAll({ behavior: "wait" });
 	}
 	await page.keyboard.press("Escape");
 	const cancel = page.getByRole("button", { name: "Cancel", exact: true });
@@ -1035,7 +1036,54 @@ test("My Work Create another re-reads Backlog capacity (#429)", async () => {
 			"a full Backlog should block the next task",
 		);
 	} finally {
-		await page.unroute(boardRoute);
+		await page.unrouteAll({ behavior: "wait" });
 	}
 	await page.getByRole("button", { name: "Close dialog" }).click();
+});
+
+// #421: creating a task in a full Backlog still names the invalid fields.
+// API-only, in a throwaway workspace, so it reuses this file's sign-in.
+test("a full Backlog still reports invalid task fields (#421)", async () => {
+	const created = await page.request.post(`${BASE_URL}/api/workspaces`, {
+		headers: await csrfHeaders(),
+		data: { name: `E2E full Backlog ${STAMP}` },
+	});
+	assert.equal(created.status(), 201, "creating the workspace should work");
+	const { id } = await created.json();
+	const api = (path) => `${BASE_URL}/api/workspaces/${id}${path}`;
+	try {
+		const column = await page.request.post(api("/columns"), {
+			headers: await csrfHeaders(),
+			data: { title: "Inbox", statusRole: "backlog" },
+		});
+		assert.equal(column.status(), 201, "creating the Backlog should work");
+		const columnId = (await column.json()).id;
+		const limited = await page.request.patch(api(`/columns/${columnId}`), {
+			headers: await csrfHeaders(),
+			data: { wipLimit: 1 },
+		});
+		assert.equal(limited.status(), 200, "setting the WIP limit should work");
+
+		const post = async (data) =>
+			page.request.post(api("/cards"), {
+				headers: await csrfHeaders(),
+				data,
+			});
+		assert.equal((await post({ title: "fills the Backlog" })).status(), 201);
+
+		const invalid = await post({ title: "bad priority", priorityId: "high" });
+		assert.equal(invalid.status(), 400, "invalid fields come before WIP");
+		const body = await invalid.json();
+		assert.match(body.fieldErrors?.priorityId ?? "", /integer/);
+
+		const full = await post({ title: "over the limit" });
+		assert.equal(full.status(), 409);
+		assert.equal((await full.json()).error, "WIP limit reached for Backlog");
+	} finally {
+		await page.request
+			.delete(`${BASE_URL}/api/workspaces/${id}`, {
+				headers: await csrfHeaders(),
+			})
+			.catch(() => undefined);
+	}
 });

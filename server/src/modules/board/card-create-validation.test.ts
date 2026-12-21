@@ -150,6 +150,7 @@ vi.mock("../../lib/work-item-create-metadata.js", () => ({
 }));
 
 import { lockTaskBacklog } from "../../lib/task-create-backlog.js";
+import { validateTaskCreateMetadata } from "../../lib/work-item-create-metadata.js";
 import { prepareCreate } from "./card-create-validation.js";
 
 describe("automatic Backlog", () => {
@@ -176,6 +177,7 @@ describe("automatic Backlog", () => {
 	});
 	it.each([
 		["missing", "missing_backlog"],
+		["changed", "backlog_changed"],
 		["full", "wip"],
 	] as const)("reports %s", async (kind, expected) => {
 		const req = await prepareCreateRequest(
@@ -187,5 +189,42 @@ describe("automatic Backlog", () => {
 		expect(await prepareCreate({} as never, req.input)).toEqual({
 			kind: expected,
 		});
+	});
+	// #421: invalid fields are reported even when the Backlog is full, so
+	// validation runs before the Backlog lock and its capacity check.
+	it("reports invalid metadata before checking Backlog capacity", async () => {
+		const req = await prepareCreateRequest(
+			jsonReq({ title: "Inbox", priorityId: "high" }),
+			7,
+		);
+		if (req.kind !== "ready") throw Error(req.error);
+		vi.mocked(lockTaskBacklog).mockClear();
+		vi.mocked(lockTaskBacklog).mockResolvedValue({ kind: "full" });
+		const priorityId = "priorityId must be an integer or null";
+		vi.mocked(validateTaskCreateMetadata).mockResolvedValueOnce({
+			valid: false,
+			metadata: {},
+			fieldErrors: { priorityId },
+		} as never);
+		expect(await prepareCreate({} as never, req.input)).toEqual({
+			kind: "bad_request",
+			fieldErrors: { priorityId },
+		});
+		expect(lockTaskBacklog).not.toHaveBeenCalled();
+	});
+	it("reports an invalid due date before checking Backlog capacity", async () => {
+		const req = await prepareCreateRequest(
+			jsonReq({ title: "Inbox", dueDate: "not a date" }),
+			7,
+		);
+		if (req.kind !== "ready") throw Error(req.error);
+		vi.mocked(lockTaskBacklog).mockClear();
+		vi.mocked(lockTaskBacklog).mockResolvedValue({ kind: "full" });
+		const result = await prepareCreate({} as never, req.input);
+		expect(result).toMatchObject({
+			kind: "bad_request",
+			fieldErrors: { dueDate: expect.any(String) },
+		});
+		expect(lockTaskBacklog).not.toHaveBeenCalled();
 	});
 });

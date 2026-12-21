@@ -9,6 +9,7 @@ import { recordActivity } from "../../lib/helpers.js";
 import { extractIntegerIds } from "../../lib/integer-ids.js";
 import { logger } from "../../lib/logger.js";
 import {
+	backlogConflictMessage,
 	lockTaskBacklog,
 	validateSignableAssignee,
 } from "../../lib/task-create-backlog.js";
@@ -218,10 +219,7 @@ async function createInTransaction(
 		if (destination.kind !== "ready")
 			return {
 				kind: "conflict",
-				error:
-					destination.kind === "full"
-						? "WIP limit reached for Backlog"
-						: "No Backlog column is configured",
+				error: backlogConflictMessage(destination.kind),
 			};
 		const { column } = destination;
 		const fieldErrors: Record<string, string> = {};

@@ -1,6 +1,12 @@
 import { expect, it, vi } from "vitest";
 import { getHumanColumns } from "./helpers.js";
-import { lockTaskBacklog } from "./task-create-backlog.js";
+import {
+	BACKLOG_CHANGED_MESSAGE,
+	backlogConflictMessage,
+	lockTaskBacklog,
+	NO_BACKLOG_MESSAGE,
+	WIP_FULL_MESSAGE,
+} from "./task-create-backlog.js";
 
 vi.mock("./helpers.js", () => ({ getHumanColumns: vi.fn() }));
 
@@ -56,9 +62,9 @@ it("does not fall through to another Backlog when full", async () => {
 	expect(await run()).toEqual({ kind: "full" });
 	expect(query.forUpdate).toHaveBeenCalledOnce();
 });
-it("returns missing when the selected column changed role before the lock", async () => {
+it("reports a changed selection, not a missing Backlog, when the column changed role before the lock (#420)", async () => {
 	const { run, query } = setup(0, true);
-	expect(await run()).toEqual({ kind: "missing" });
+	expect(await run()).toEqual({ kind: "changed" });
 	expect(query.executeTakeFirstOrThrow).not.toHaveBeenCalled();
 });
 it("does not create a task without a Backlog", async () => {
@@ -66,4 +72,16 @@ it("does not create a task without a Backlog", async () => {
 	vi.mocked(getHumanColumns).mockResolvedValue([]);
 	expect(await run()).toEqual({ kind: "missing" });
 	expect(trx.selectFrom).not.toHaveBeenCalled();
+});
+it.each([
+	["missing", NO_BACKLOG_MESSAGE],
+	["changed", BACKLOG_CHANGED_MESSAGE],
+	["full", WIP_FULL_MESSAGE],
+] as const)("explains a %s Backlog conflict", (kind, message) => {
+	expect(backlogConflictMessage(kind)).toBe(message);
+});
+it("tells callers a changed Backlog is worth retrying", () => {
+	expect(BACKLOG_CHANGED_MESSAGE).toMatch(/try again/i);
+	expect(BACKLOG_CHANGED_MESSAGE).not.toBe(NO_BACKLOG_MESSAGE);
+	expect(NO_BACKLOG_MESSAGE).toBe("No Backlog column is configured");
 });

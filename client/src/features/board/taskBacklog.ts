@@ -1,6 +1,8 @@
 import type { Column } from "../../types";
 
+// Match the server's messages in server/src/lib/task-create-backlog.ts.
 export const NO_BACKLOG_MESSAGE = "No Backlog column is configured";
+export const BACKLOG_CHANGED_MESSAGE = "The Backlog column changed. Try again.";
 
 export function taskBacklog(columns: readonly Column[]): Column | null {
 	return (

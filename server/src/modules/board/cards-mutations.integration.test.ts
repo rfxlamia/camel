@@ -179,6 +179,32 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(rows.rows[0].n).toBe(1);
 		});
 
+		// #421: a full Backlog must not hide invalid fields behind a 409.
+		it("reports invalid fields even when the Backlog is full", async () => {
+			await pool.query(
+				`INSERT INTO columns (title, position, wip_limit, is_done, workspace_id, status_role)
+         VALUES ('Inbox', 1000, 1, false, $1, 'backlog')`,
+				[WORKSPACE_ID],
+			);
+			const first = await request(app)
+				.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
+				.send({ title: "fills the Backlog" });
+			expect(first.status).toBe(201);
+
+			const invalid = await request(app)
+				.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
+				.send({ title: "bad priority", priorityId: "high" });
+			expect(invalid.status).toBe(400);
+			expect(invalid.body.error).toBe("Some card fields are invalid");
+			expect(invalid.body.fieldErrors.priorityId).toMatch(/integer/);
+
+			const valid = await request(app)
+				.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
+				.send({ title: "over the limit" });
+			expect(valid.status).toBe(409);
+			expect(valid.body.error).toBe("WIP limit reached for Backlog");
+		});
+
 		it("chooses Backlog without a column hint", async () => {
 			const col = await pool.query(
 				"INSERT INTO columns (title, position, workspace_id, status_role) VALUES ('Inbox', 1, $1, 'backlog') RETURNING id",

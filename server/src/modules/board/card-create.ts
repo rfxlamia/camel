@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { db } from "../../db/kysely.js";
 import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { logger } from "../../lib/logger.js";
+import { backlogConflictMessage } from "../../lib/task-create-backlog.js";
 import { sendValidationError } from "../../validators/http.js";
 import {
 	persistCreatedCard,
@@ -20,10 +21,13 @@ function respondToCreateFailure(
 	result: Exclude<CreateResult, { kind: "ok" }>,
 ): Response {
 	if (result.kind === "missing_backlog") {
-		return res.status(409).json({ error: "No Backlog column is configured" });
+		return res.status(409).json({ error: backlogConflictMessage("missing") });
+	}
+	if (result.kind === "backlog_changed") {
+		return res.status(409).json({ error: backlogConflictMessage("changed") });
 	}
 	if (result.kind === "wip") {
-		return res.status(409).json({ error: "WIP limit reached for Backlog" });
+		return res.status(409).json({ error: backlogConflictMessage("full") });
 	}
 	return sendValidationError(res, {
 		error: "Some card fields are invalid",
