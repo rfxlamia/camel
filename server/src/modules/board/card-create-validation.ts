@@ -72,22 +72,28 @@ export async function prepareCreate(
 		...metadataReferences(input.body),
 		actorId: input.actor.id,
 	});
-	const destination = await lockTaskBacklog(trx, input.workspaceId);
-	if (destination.kind === "missing") return { kind: "missing_backlog" };
-	if (destination.kind === "full") return { kind: "wip" };
-	const { column } = destination;
-
-	const fieldErrors: Record<string, string> = {};
-	await validateSignableAssignee(trx, input.workspaceId, column, fieldErrors);
+	// Fields first, so a full Backlog never hides invalid input (#421).
 	const metadata = await validateTaskCreateMetadata(
 		trx,
 		input.workspaceId,
 		input.body,
 	);
-	Object.assign(fieldErrors, metadata.fieldErrors);
+	const fieldErrors: Record<string, string> = { ...metadata.fieldErrors };
 	const dueDate = parseCreateDueDate(input.body);
 	if (dueDate.error) fieldErrors.dueDate = dueDate.error;
 	if (Object.keys(fieldErrors).length > 0 || !metadata.valid) {
+		return { kind: "bad_request", fieldErrors };
+	}
+
+	const destination = await lockTaskBacklog(trx, input.workspaceId);
+	if (destination.kind === "missing") return { kind: "missing_backlog" };
+	if (destination.kind === "changed") return { kind: "backlog_changed" };
+	if (destination.kind === "full") return { kind: "wip" };
+	const { column } = destination;
+
+	// The automatic assignee belongs to the locked column, so it is checked last.
+	await validateSignableAssignee(trx, input.workspaceId, column, fieldErrors);
+	if (Object.keys(fieldErrors).length > 0) {
 		return { kind: "bad_request", fieldErrors };
 	}
 

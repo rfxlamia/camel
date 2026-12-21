@@ -4,6 +4,18 @@ import { checkWipLimit } from "../core/wip.js";
 import type { DBExecutor } from "../db/kysely.js";
 import { getHumanColumns } from "./helpers.js";
 
+export const NO_BACKLOG_MESSAGE = "No Backlog column is configured";
+/** The selected Backlog changed role while waiting for its lock (#420). */
+export const BACKLOG_CHANGED_MESSAGE = "The Backlog column changed. Try again.";
+export const WIP_FULL_MESSAGE = "WIP limit reached for Backlog";
+
+export function backlogConflictMessage(
+	kind: "missing" | "changed" | "full",
+): string {
+	if (kind === "changed") return BACKLOG_CHANGED_MESSAGE;
+	return kind === "full" ? WIP_FULL_MESSAGE : NO_BACKLOG_MESSAGE;
+}
+
 /** Call after workspace and metadata locks, in the transaction that inserts the task. */
 export async function lockTaskBacklog(trx: DBExecutor, workspaceId: number) {
 	const columns = await getHumanColumns(trx, workspaceId);
@@ -19,7 +31,7 @@ export async function lockTaskBacklog(trx: DBExecutor, workspaceId: number) {
 		.where("status_role", "=", "backlog")
 		.forUpdate()
 		.executeTakeFirst();
-	if (!column) return { kind: "missing" } as const;
+	if (!column) return { kind: "changed" } as const;
 	if (column.wip_limit !== null) {
 		const { n } = await trx
 			.selectFrom("cards")

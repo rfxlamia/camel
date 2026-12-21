@@ -7,7 +7,7 @@ import {
 } from "../../shared/taskCreateContracts";
 import type { useBoard } from "./BoardContext";
 import type { ColumnPatch } from "./boardTypes";
-import { NO_BACKLOG_MESSAGE } from "./taskBacklog";
+import { BACKLOG_CHANGED_MESSAGE, NO_BACKLOG_MESSAGE } from "./taskBacklog";
 import type { WorkspaceTemplate } from "./templates";
 
 export function useBoardPageActions({
@@ -38,14 +38,14 @@ export function useBoardPageActions({
 				)
 					throw err;
 				if (err instanceof ApiError && err.status === 409) {
-					// The Backlog role changed under a stale composer (#426).
-					const noBacklog =
-						err.message.trim().toLowerCase() ===
-						NO_BACKLOG_MESSAGE.toLowerCase();
+					// The Backlog role changed under a stale composer (#426), or
+					// while the server waited for its lock (#420).
+					const message = err.message.trim().toLowerCase();
+					const known = [NO_BACKLOG_MESSAGE, BACKLOG_CHANGED_MESSAGE].find(
+						(m) => m.toLowerCase() === message,
+					);
 					showToast(
-						noBacklog
-							? NO_BACKLOG_MESSAGE
-							: "WIP limit reached — finish something first.",
+						known ?? "WIP limit reached — finish something first.",
 						"warning",
 					);
 					// Submit cancelled any scheduled refresh; run one so the

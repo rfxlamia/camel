@@ -21,6 +21,7 @@ export type HydratedCard = Awaited<
 >[number];
 export type CreateResult =
 	| { kind: "missing_backlog" }
+	| { kind: "backlog_changed" }
 	| { kind: "wip" }
 	| { kind: "bad_request"; fieldErrors: Record<string, string> }
 	| {
@@ -31,6 +32,7 @@ export type CreateResult =
 	  };
 export type PreparedCreate =
 	| { kind: "missing_backlog" }
+	| { kind: "backlog_changed" }
 	| { kind: "wip" }
 	| { kind: "bad_request"; fieldErrors: Record<string, string> }
 	| {
