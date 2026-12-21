@@ -19,12 +19,12 @@ export function SettingsSection({
 			<button
 				type="button"
 				onClick={() => setIsOpen(!isOpen)}
-				className="flex w-full items-center justify-between px-4 py-3 text-base font-semibold text-left hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+				className="flex w-full items-center justify-between px-4 py-3 text-base font-semibold text-left hover:bg-neutral-50 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary-600"
 				aria-expanded={isOpen}
 			>
 				<span className={titleClassName}>{title}</span>
 				<svg
-					className={`h-4 w-4 text-neutral-600 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+					className={`h-4 w-4 text-neutral-600 motion-safe:transition-transform motion-safe:duration-200 ${isOpen ? "rotate-180" : ""}`}
 					fill="none"
 					viewBox="0 0 24 24"
 					stroke="currentColor"

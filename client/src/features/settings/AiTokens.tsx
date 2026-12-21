@@ -23,7 +23,6 @@ export function AiPanel() {
 	const { activeWorkspaceId, activeWorkspace } = useWorkspace();
 	return activeWorkspaceId ? (
 		<>
-			<h2 className="text-lg font-semibold">AI Integrations</h2>
 			<p className="mb-4 text-sm">
 				Access is limited to {activeWorkspace?.name} · Workspace ID{" "}
 				{activeWorkspaceId}
@@ -175,7 +174,7 @@ export function AiTokens({ workspaceId }: { workspaceId: number }) {
 			)}
 			{loadError && <p role="alert">{loadError}</p>}
 			{error && <p role="alert">{error}</p>}
-			<h3 className="font-semibold">Your active tokens</h3>
+			<h4 className="font-semibold">Your active tokens</h4>
 			<p>
 				A password change does not revoke these tokens. Use Revoke on a token to
 				disconnect it.

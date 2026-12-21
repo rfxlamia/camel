@@ -114,7 +114,9 @@ export function AvatarSection() {
 					</button>
 				</div>
 			) : counts === null ? (
-				<p className="text-sm text-neutral-600">Loading…</p>
+				<p role="status" className="text-sm text-neutral-600">
+					Loading avatar options…
+				</p>
 			) : (
 				<>
 					<div className="flex flex-col gap-6 sm:flex-row">

@@ -38,6 +38,7 @@ const GROUPS = [
 	},
 ] as const;
 
+const sections = GROUPS.flatMap((group) => [...group.items]);
 const navBase =
 	"flex shrink-0 whitespace-nowrap items-center justify-center md:justify-start md:flex-none md:w-full rounded-md px-1 md:px-2.5 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 const navActive = `${navBase} bg-selected font-medium text-selected-text`;
@@ -159,7 +160,7 @@ export function SettingsModal({
 						type="button"
 						onClick={onClose}
 						aria-label="Close settings"
-						className="inline-flex size-9 items-center justify-center rounded-pill text-muted hover:bg-body/5 hover:text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+						className="inline-flex size-11 items-center justify-center rounded-pill text-muted hover:bg-body/5 hover:text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
 					>
 						<X size={18} aria-hidden />
 					</button>
@@ -190,7 +191,13 @@ export function SettingsModal({
 							</fieldset>
 						))}
 					</nav>
-					<div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+					<div
+						key={section}
+						className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6"
+					>
+						<h3 className="mb-4 text-md font-semibold text-content">
+							{sections.find((item) => item.id === section)?.label}
+						</h3>
 						{section === "security" ? (
 							<SecurityPanel />
 						) : section === "ai" ? (

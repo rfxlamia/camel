@@ -71,6 +71,9 @@ afterEach(() => {
 describe("AvatarSection", () => {
 	it("starts from the starter look and saves it", async () => {
 		render(<AvatarSection />);
+		expect(screen.getByRole("status").textContent).toBe(
+			"Loading avatar options…",
+		);
 		await screen.findByText(/No avatar yet/);
 		expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
 

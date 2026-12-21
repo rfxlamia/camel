@@ -29,7 +29,6 @@ export function ProfileDetails() {
 			}}
 		>
 			<div className="space-y-1">
-				<h3 className="text-md font-semibold text-content">Profile</h3>
 				<p className="text-sm text-muted">@{user.username}</p>
 				<div className="flex flex-wrap gap-2 text-sm text-content">
 					<span className="break-all">{user.email || "No email added"}</span>
