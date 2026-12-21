@@ -4,6 +4,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { isSideEffectFreeFeatureModule } from "./feature-side-effects.mjs";
 
+const require = createRequire(import.meta.url);
+
 // Ports are env-overridable so parallel git worktrees can each run their own
 // dev stack (see scripts/worktree.sh). Defaults keep the main checkout on
 // 5173 -> 3001. strictPort makes a collision fail loudly instead of silently
@@ -17,7 +19,11 @@ export default defineConfig({
     // The browser UMD entry wraps the component in a second default export.
     alias: [{
       find: /^lottie-react$/,
-      replacement: createRequire(import.meta.url).resolve("lottie-react/build/index.es.js"),
+      replacement: require.resolve("lottie-react/build/index.es.js"),
+    }, {
+      // Both bundled animations use SVG shapes without expressions.
+      find: /^lottie-web$/,
+      replacement: require.resolve("lottie-web/build/player/lottie_light.js"),
     }],
   },
   build: {
@@ -28,6 +34,17 @@ export default defineConfig({
     // colors (hex plus display-p3/lab fallbacks) for the same browsers.
     target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
     rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Claim shared helpers and React first so chat stays lazy.
+          groups: [
+            { name: "helpers", test: /@oxc-project/, priority: 3 },
+            { name: "react-dom", test: /node_modules\/(react|react-dom)\//, priority: 2 },
+            { name: "assistant-transport", test: /node_modules\/assistant-(cloud|stream)\//, priority: 1 },
+            { name: "assistant-core", test: /node_modules\/@assistant-ui\/core\// },
+          ],
+        },
+      },
       // Lets unused feature UI drop out of the entry chunk. The contract and
       // its guard live in feature-side-effects.mjs.
       treeshake: {
