@@ -4,12 +4,14 @@ import {
 	buttonPrimaryClass,
 	buttonSecondaryClass,
 } from "../../shared/atomClasses";
+import { ToastHost } from "../../shared/Toast";
 import { clearPendingInvite } from "./pendingInvite";
 import { useInviteJoin } from "./useInviteJoin";
 
 function Shell({ children }: { children: React.ReactNode }) {
 	return (
 		<div className="flex min-h-screen items-center justify-center bg-neutral-100 p-4">
+			<ToastHost />
 			<div className="w-full max-w-sm">
 				<div className="mb-6 flex items-baseline justify-center gap-2">
 					<img src="/logo.png" alt="" className="inline-block h-6 w-6" />

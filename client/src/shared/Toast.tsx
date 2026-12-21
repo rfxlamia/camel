@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
-import type { ToastType } from "./ToastContext";
+import { type ToastType, useToastState } from "./ToastContext";
 
 interface Props {
 	message: string;
@@ -38,4 +38,10 @@ export default function Toast({ message, type = "info" }: Props) {
 			{message}
 		</div>
 	);
+}
+
+export function ToastHost() {
+	const toast = useToastState();
+	if (!toast) return null;
+	return <Toast message={toast.message} type={toast.type} />;
 }

@@ -54,11 +54,22 @@ export function useInviteJoin(token: string, onDone: () => void) {
 
 	const enter = useCallback(
 		async (workspace: { id: number; name: string }, joined: boolean) => {
-			await reloadWorkspaces();
+			try {
+				await reloadWorkspaces();
+			} catch {
+				if (state.kind === "valid") setState({ kind: "member", workspace });
+				showToast(
+					joined
+						? `You joined ${workspace.name}, but we couldn't refresh the workspace list. Try opening it again.`
+						: "Couldn't refresh the workspace list. Try again.",
+					"error",
+				);
+				return;
+			}
 			if (attemptSwitchWorkspace(workspace.id)) return onDone();
 			setState({ kind: "blocked", workspace, joined });
 		},
-		[reloadWorkspaces, attemptSwitchWorkspace, onDone],
+		[reloadWorkspaces, attemptSwitchWorkspace, onDone, showToast, state.kind],
 	);
 
 	const join = useCallback(async () => {

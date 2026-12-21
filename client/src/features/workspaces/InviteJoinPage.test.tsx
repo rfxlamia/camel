@@ -12,7 +12,7 @@ const previewInviteLink = vi.fn();
 const joinInviteLink = vi.fn();
 const reloadWorkspaces = vi.fn();
 const attemptSwitchWorkspace = vi.fn();
-const showToast = vi.fn();
+
 const order: string[] = [];
 
 vi.mock("../../api", () => ({
@@ -31,11 +31,9 @@ vi.mock("../../api", () => ({
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({ reloadWorkspaces, attemptSwitchWorkspace }),
 }));
-vi.mock("../../shared/ToastContext", () => ({
-	useShowToast: () => showToast,
-}));
 
 import { ApiError } from "../../api";
+import { ToastProvider } from "../../shared/ToastContext";
 import { InviteJoinPage } from "./InviteJoinPage";
 import { peekPendingInvite, savePendingInvite } from "./pendingInvite";
 
@@ -47,12 +45,14 @@ function Where() {
 
 function renderPage() {
 	return render(
-		<MemoryRouter initialEntries={[`/invite/${TOKEN}`]}>
-			<Routes>
-				<Route path="/invite/:token" element={<InviteJoinPage />} />
-				<Route path="*" element={<Where />} />
-			</Routes>
-		</MemoryRouter>,
+		<ToastProvider>
+			<MemoryRouter initialEntries={[`/invite/${TOKEN}`]}>
+				<Routes>
+					<Route path="/invite/:token" element={<InviteJoinPage />} />
+					<Route path="*" element={<Where />} />
+				</Routes>
+			</MemoryRouter>
+		</ToastProvider>,
 	);
 }
 
@@ -167,7 +167,7 @@ describe("InviteJoinPage", () => {
 		fireEvent.click(
 			await screen.findByRole("button", { name: "Join Workspace" }),
 		);
-		await waitFor(() => expect(showToast).toHaveBeenCalled());
+		await screen.findByRole("status");
 		expect(
 			(
 				screen.getByRole("button", {
@@ -198,6 +198,12 @@ describe("InviteJoinPage", () => {
 		await screen.findByRole("heading", { name: "You joined Acme" });
 		expect(screen.getByText(/focus session/i)).toBeTruthy();
 		expect(screen.queryByTestId("where")).toBeNull();
+
+		// A failed refresh must preserve the Focus explanation.
+		reloadWorkspaces.mockRejectedValueOnce(new Error("offline"));
+		fireEvent.click(screen.getByRole("button", { name: "Open workspace" }));
+		await screen.findByRole("status");
+		expect(screen.getByText(/focus session/i)).toBeTruthy();
 
 		// Still blocked: the page keeps saying they joined.
 		fireEvent.click(screen.getByRole("button", { name: "Open workspace" }));
@@ -230,5 +236,33 @@ describe("InviteJoinPage", () => {
 			screen.getByRole("heading", { name: /already belong to Acme/ }),
 		).toBeTruthy();
 		expect(screen.queryByTestId("where")).toBeNull();
+	});
+
+	it.each([
+		true,
+		false,
+	])("retries a failed workspace refresh without joining again (alreadyMember=%s)", async (alreadyMember) => {
+		previewInviteLink.mockResolvedValue({ ...valid, alreadyMember });
+		joinInviteLink.mockResolvedValue(valid.workspace);
+		reloadWorkspaces.mockRejectedValueOnce(new Error("offline"));
+		renderPage();
+		fireEvent.click(
+			await screen.findByRole("button", {
+				name: alreadyMember ? "Open workspace" : "Join Workspace",
+			}),
+		);
+		const toast = await screen.findByRole("status");
+		expect(toast.getAttribute("aria-live")).toBe("assertive");
+		expect(toast.textContent).toBe(
+			alreadyMember
+				? "Couldn't refresh the workspace list. Try again."
+				: "You joined Acme, but we couldn't refresh the workspace list. Try opening it again.",
+		);
+		expect(attemptSwitchWorkspace).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole("button", { name: "Open workspace" }));
+		await waitFor(() =>
+			expect(screen.getByTestId("where").textContent).toBe("/board"),
+		);
+		expect(joinInviteLink).toHaveBeenCalledTimes(alreadyMember ? 0 : 1);
 	});
 });
