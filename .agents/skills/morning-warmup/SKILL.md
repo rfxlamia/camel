@@ -63,7 +63,7 @@ For each open PR:
 
 1. **Skip drafts** and list them as "draft, not reviewed".
 2. **Skip if reviewed at this head.** When one of `$ME`'s markers names the current `headRefOid`, list it as "reviewed, no new commits". Only a new `headRefOid` triggers a new review; body edits or CI results alone do not.
-3. **Dispatch one reviewer subagent per PR**, in parallel, `model: sonnet`, with the brief in [`references/pr-review.md`](references/pr-review.md). Pass the `headRefOid` from Step 1; the review, the verification and the marker all use that SHA.
+3. **Dispatch one independent reviewer per PR**, as AGENTS.md defines it (`sonnet` in Claude Code, the main session's model in Codex, the steering-mapped reviewer elsewhere), in parallel, with the brief in [`references/pr-review.md`](references/pr-review.md). Pass the `headRefOid` from Step 1; the review, the verification and the marker all use that SHA. If no reviewer starts after one retry, or it stops without a result, post nothing on that PR and list it as "not reviewed: no reviewer"; never review it yourself.
 4. **Verify every finding yourself** at that SHA (`git show <sha>:<path>`). Drop any finding you cannot confirm; never post a guess or an "unverified" finding.
 5. **Withhold security findings.** Never post them. Tell the user in the session and mark the PR "security finding withheld" in the report.
 6. **Post one comment** with `gh pr comment N --body-file <scratchpad file>`, in the format from `references/pr-review.md`. First re-read `headRefOid`; if it moved during the review, post nothing and list the PR as "moved during review". A PR with no confirmed findings still gets the short "no blocking findings" comment so the marker records the review.
