@@ -24,7 +24,7 @@
 |---|---|---|---|---|---|
 | C1 | Issue pending codes | AC1 | AC2 | DONE | 98f2c344 |
 | C2 | Device approval and redemption | AC2 | AC4, AC5 | DONE | cecff269 |
-| C3 | Download script | — | AC3, AC4 | TODO | — |
+| C3 | Download script | — | AC3, AC4 | DONE | 2e6eef37 |
 | C4 | Install and verify | AC4 | AC5 | TODO | — |
 | C5 | Settings and guides | AC3, AC5 | — | TODO | — |
 
@@ -69,6 +69,26 @@ C2 DONE @ cecff269
 ~~~text
 $ RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/auth/ai-setup.integration.test.ts
 Tests  5 passed (5)
+$ make check
+Feature module check passed.
+> node scripts/check-inline-400.mjs
+~~~
+
+### 2026-12-21 C3 APPROVED round 1
+
+- Tambahkan tes yang menjalankan file unduhan secara mandiri dan memeriksa kompatibilitas perintah lama.
+- Jadikan `client/public/downloads/camel-mcp.mjs` sumber script tunggal dan pertahankan `scripts/camel-mcp.mjs` sebagai pemanggil lokal.
+- Bandingkan file dari server lokal dan build produksi dengan sumber, lalu jalankan tes MCP dan `make check`.
+
+Keep named exports and entry guards. Update guide links in C5.
+
+C3 DONE @ 2e6eef37
+
+~~~text
+$ node --test scripts/camel-mcp.test.mjs
+ℹ pass 6
+$ curl -fsS http://localhost:5413/downloads/camel-mcp.mjs | cmp - client/public/downloads/camel-mcp.mjs && npm run build --workspace=client >/private/tmp/450build 2>&1 && cmp client/dist/downloads/camel-mcp.mjs client/public/downloads/camel-mcp.mjs && echo 'Both downloads match'
+Both downloads match
 $ make check
 Feature module check passed.
 > node scripts/check-inline-400.mjs
