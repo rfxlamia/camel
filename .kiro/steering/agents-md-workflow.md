@@ -14,8 +14,8 @@ inclusion: always
 
 ## Subagents and the advisor
 
-- "Dispatch a `sonnet` reviewer subagent" means `invoke_sub_agent`. Use `semantic_reviewer` for diff review. Use `general-task-execution` for bug-hunt and other tasks. Put the full task and constraints in the prompt, because the subagent shares no context.
-- "Ask the advisor" has no Kiro equivalent. Where AGENTS.md says "the advisor (or a `sonnet` reviewer subagent when no advisor exists)", use the reviewer subagent.
+- An independent reviewer in AGENTS.md is `invoke_sub_agent`. Use `semantic_reviewer` for diff review. Use `general-task-execution` for bug-hunt and other tasks. Put the full task and constraints in the prompt, because the subagent shares no context.
+- "Ask the advisor" has no Kiro equivalent. Where AGENTS.md says "the advisor (or an independent reviewer when no advisor exists)", use the reviewer subagent.
 - Subagent prompts that must be read-only (proactive bug hunt) must say so explicitly: no edits to tracked files, no integration tests, migrations or seeds on the shared database.
 
 ## Unchanged rules
