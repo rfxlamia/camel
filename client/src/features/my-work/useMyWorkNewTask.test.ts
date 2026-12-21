@@ -415,24 +415,20 @@ describe("useMyWorkNewTask create failures", () => {
 		expect(catalogRetry).not.toHaveBeenCalled();
 	});
 
-	it("reloads columns and resets a chosen column to the default when it no longer exists", async () => {
-		mockGetBoard.mockReset();
-		mockGetBoard.mockResolvedValueOnce({
-			columns: [column(11, { statusRole: "todo" }), column(12)],
-		});
-		mockGetBoard.mockResolvedValueOnce({ columns: [column(11)] });
+	it("treats a 404 create as not found without reloading columns", async () => {
 		mockCreateCard.mockRejectedValue(new ApiError("column not found", 404));
 		const { result } = setup();
 		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
+		const boardReads = mockGetBoard.mock.calls.length;
 
-		expect(result.current.columnId).toBe(12);
 		await act(async () => {
 			await result.current.submit({ title: "T" });
 		});
-		expect(result.current.error?.message).toBe("That column no longer exists");
-		expect(mockGetBoard).toHaveBeenCalledTimes(2);
-		await waitFor(() => expect(result.current.columns.status).toBe("ready"));
-		expect(result.current.columnId).toBe(11);
+		expect(result.current.error?.message).toBe(
+			"Could not create — the target was not found",
+		);
+		expect(reloadWorkspaces).toHaveBeenCalled();
+		expect(mockGetBoard).toHaveBeenCalledTimes(boardReads);
 	});
 
 	it("marks network errors retryable", async () => {

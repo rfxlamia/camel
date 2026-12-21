@@ -4,7 +4,6 @@ export type NewTaskError =
 	| { kind: "wip"; field: "columnId"; message: string }
 	| { kind: "fields"; fieldErrors: Record<string, string> }
 	| { kind: "validation"; message: string }
-	| { kind: "columnMissing"; message: string }
 	| { kind: "notFound"; message: string }
 	| { kind: "network"; retryable: true; message: string }
 	| { kind: "server"; message: string }
@@ -52,9 +51,6 @@ export function classifyNewTaskError(error: unknown): NewTaskError {
 		return { kind: "validation", message };
 	}
 	if (status === 404) {
-		if (message.trim().toLowerCase() === "column not found") {
-			return { kind: "columnMissing", message };
-		}
 		return { kind: "notFound", message };
 	}
 	if (status !== undefined && status >= 500) {

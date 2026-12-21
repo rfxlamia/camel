@@ -56,10 +56,10 @@ describe("classifyNewTaskError", () => {
 		).toEqual({ kind: "fields", fieldErrors });
 	});
 
-	it("maps 404 column not found to columnMissing", () => {
+	it("maps every 404, even 'column not found', to notFound (create never targets a column)", () => {
 		expect(
 			classifyNewTaskError(new ApiError("column not found", 404)),
-		).toMatchObject({ kind: "columnMissing" });
+		).toMatchObject({ kind: "notFound" });
 	});
 
 	it("maps 404 Not found to notFound, never an access-lost kind", () => {

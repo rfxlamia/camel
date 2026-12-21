@@ -8,7 +8,7 @@ import {
 	getBoardTaskFieldDefinitions,
 	type TaskFieldCommandDefinition,
 } from "../../shared/taskFieldDefinitions";
-import type { TrackerCreatePickerName, TrackerVocabulary } from "../tracker";
+import type { TrackerCreatePickerName } from "../tracker";
 import type { CatalogRetryKey, useMyWorkNewTask } from "./useMyWorkNewTask";
 import { useMyWorkNewTaskPruning } from "./useMyWorkNewTaskPruning";
 
@@ -27,15 +27,6 @@ function titleFields(
 		(f) => !DATE_FIELD_IDS.has(f.id) && f.id !== "statusId",
 	);
 }
-/** Mirrors the server status grouping that the Active scope excludes (2, 3). */
-export function isDoneStatus(status: TrackerVocabulary | undefined): boolean {
-	if (!status) return false;
-	if (status.category) {
-		return status.category === "completed" || status.category === "canceled";
-	}
-	return status.slot === "done" || status.slot === "canceled";
-}
-
 type EditorRef = { current: TaskTitleEditorHandle | null };
 
 function useBodyBridges(

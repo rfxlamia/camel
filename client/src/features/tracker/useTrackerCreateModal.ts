@@ -34,8 +34,6 @@ export interface TrackerCreateModalProps {
 	onCreated: () => void;
 	statuses: TrackerVocabulary[];
 	priorities: TrackerVocabulary[];
-	/** Preselected status — set when opening from a status group's + button. */
-	defaultStatusId?: number;
 	/** Locked project — set when opening from a project WBS page. */
 	defaultProjectId?: number;
 	/** Locked phase — omit for project-only; pass null for the No phase bucket. */

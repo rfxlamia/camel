@@ -1,7 +1,6 @@
 import type { TrackerFieldLockContext } from "../../shared/taskFieldDefinitions";
 import type { TaskMetadataProject } from "../../shared/taskMetadataDraft";
-import { sortStatusesByPosition } from "../../shared/trackerUtils";
-import type { TrackerProject, TrackerVocabulary } from "../../types";
+import type { TrackerProject } from "../../types";
 
 export function toMetadataProjects(
 	projects: TrackerProject[],
@@ -13,17 +12,6 @@ export function toMetadataProjects(
 			projectId: project.id,
 		})),
 	}));
-}
-
-export function resolveInitialStatusId(
-	statuses: TrackerVocabulary[],
-	defaultStatusId?: number,
-): number | null {
-	if (defaultStatusId !== undefined) return defaultStatusId;
-	const ordered = sortStatusesByPosition(statuses);
-	if (ordered.length === 0) return null;
-	const backlog = ordered.find((s) => s.name.toLowerCase() === "backlog");
-	return (backlog ?? ordered[0]).id;
 }
 
 export function isValidLockContext(

@@ -152,7 +152,6 @@ describe("Cycle Map — map data (unit)", () => {
 		for (const name of [
 			"trackerRollup.ts",
 			"trackerSearch.ts",
-			"trackerViewPrefs.ts",
 			"trackerItemMutationQueue.ts",
 		]) {
 			assert.ok(
@@ -318,7 +317,6 @@ describe("Cycle Map — map data (unit)", () => {
 			"TrackerRowKebabTrigger.tsx",
 			"useTrackerRowOpenPicker.ts",
 			"TrackerRow.tsx",
-			"TrackerSection.tsx",
 			"TrackerPhaseSection.tsx",
 			"TrackerPhaseSectionRows.tsx",
 			"TrackerCreateModal.tsx",
@@ -1384,8 +1382,8 @@ describe("Cycle Map — map data (unit)", () => {
 
 		// Tracker stubs remain thin re-exports of the tracker feature.
 		const stubs = listFiles("client/src/components");
-		// 24 since #264 deleted the TrackerTabs stub.
-		assert.equal(stubs.length, 24, "expected the 24 documented tracker stubs");
+		// 23 since #427 deleted the TrackerSection stub (#264 deleted TrackerTabs).
+		assert.equal(stubs.length, 23, "expected the 23 documented tracker stubs");
 		for (const stub of stubs) {
 			assert.ok(
 				stub.startsWith("client/src/components/tracker/"),

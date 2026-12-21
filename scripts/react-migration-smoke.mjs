@@ -110,6 +110,7 @@ await page.addInitScript(() => {
 	};
 });
 const text = (value) => page.getByText(value, { exact: true }).first();
+const tab = (name) => page.getByRole("tab", { name, exact: true });
 const go = async (path) => {
 	await page
 		.locator('a[href="' + path + '"]')
@@ -145,16 +146,17 @@ try {
 	await (await response).finished();
 	assert.equal(moves, 1);
 	console.log("Optimistic drag passed");
-	await go("/tracker");
+	await tab("List").click();
+	await page.getByRole("searchbox", { name: "Search tasks" }).waitFor();
 	await text("Tracker review").waitFor();
-	await go("/board");
+	await tab("Board").click();
 	await dest.getByText(card.title).waitFor();
 	const before = reads;
 	card.title = "Updated remotely";
 	assert.equal(await page.evaluate(() => window.notifyBoard()), 1);
 	await text(card.title).waitFor();
 	assert.ok(reads > before);
-	console.log("Tracker, navigation and realtime refresh passed");
+	console.log("List and Board tabs and realtime refresh passed");
 	await go("/dashboard");
 	const chart = page
 		.locator("section")

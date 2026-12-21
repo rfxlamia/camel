@@ -30,13 +30,7 @@ export interface CreatedTask extends CreatedTaskInfo {
 }
 
 export interface NewTaskFormError {
-	kind:
-		| "validation"
-		| "session"
-		| "network"
-		| "server"
-		| "columnMissing"
-		| "notFound";
+	kind: "validation" | "session" | "network" | "server" | "notFound";
 	message: string;
 	retryable: boolean;
 }
@@ -46,7 +40,6 @@ export interface SubmitInput {
 	description?: string;
 }
 
-const COLUMN_MISSING_MESSAGE = "That column no longer exists";
 const ACCESS_LOST_MESSAGE = "You no longer have access to this workspace";
 const NOT_FOUND_MESSAGE = "Could not create — the target was not found";
 
@@ -126,8 +119,6 @@ export async function createTask(req: CreateTaskRequest): Promise<CreatedTask> {
 export interface FailureOutcome {
 	fieldErrors: Record<string, string>;
 	error: NewTaskFormError | null;
-	/** True when the selected column must be dropped and columns reloaded. */
-	reloadColumns: boolean;
 	/** Set when access was lost: the workspace-scoped form must be reset. */
 	retarget?: { target: NewTaskTarget | null };
 }
@@ -146,7 +137,7 @@ export async function resolveCreateFailure(
 	ctx: FailureContext,
 ): Promise<FailureOutcome> {
 	const outcome = classifyNewTaskError(failure);
-	const none = { fieldErrors: {}, error: null, reloadColumns: false };
+	const none = { fieldErrors: {}, error: null };
 	switch (outcome.kind) {
 		case "wip":
 			return { ...none, fieldErrors: { [outcome.field]: outcome.message } };
@@ -159,16 +150,6 @@ export async function resolveCreateFailure(
 			for (const key of keys) ctx.catalogRetry(key);
 			return { ...none, fieldErrors: outcome.fieldErrors };
 		}
-		case "columnMissing":
-			return {
-				...none,
-				reloadColumns: true,
-				error: {
-					kind: "columnMissing",
-					message: COLUMN_MISSING_MESSAGE,
-					retryable: false,
-				},
-			};
 		case "notFound":
 			return resolveNotFound(ctx);
 		default:
@@ -188,7 +169,7 @@ async function resolveNotFound(ctx: FailureContext): Promise<FailureOutcome> {
 	// stale `workspaces` captured by the caller's closure.
 	const fresh = await ctx.reloadWorkspaces().catch(() => null);
 	const lost = fresh !== null && !fresh.some((w) => w.id === ctx.workspaceId);
-	const base = { fieldErrors: {}, reloadColumns: false };
+	const base = { fieldErrors: {} };
 	const error = (message: string): NewTaskFormError => ({
 		kind: "notFound",
 		message,

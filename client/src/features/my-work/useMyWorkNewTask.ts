@@ -132,9 +132,6 @@ export function useMyWorkNewTask({
 				});
 				setFieldErrors(outcome.fieldErrors);
 				setError(outcome.error);
-				if (outcome.reloadColumns) {
-					reloadColumns();
-				}
 				if (outcome.retarget) {
 					dispatchMetadata({ type: RESET_ALL });
 
@@ -166,7 +163,6 @@ export function useMyWorkNewTask({
 			user.id,
 			onCreated,
 			catalogRetry,
-			reloadColumns,
 			reloadWorkspaces,
 			activeWorkspaceId,
 		],

@@ -1,4 +1,4 @@
-// Shared tracker fixtures for TrackerPage, TrackerProjectPage, TrackerRow and
+// Shared tracker fixtures for TrackerProjectPage, TrackerRow and
 // TrackerCreateModal tests. Lives in shared/ so page tests can import it
 // without a deep import into features/tracker (FM-RULE-4).
 import type {

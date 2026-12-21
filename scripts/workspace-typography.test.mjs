@@ -25,7 +25,6 @@ const FILES = [
 	"pages/DashboardPage.tsx",
 	"pages/TrackerDetailPage.tsx",
 	"pages/TrackerProjectPage.tsx",
-	"pages/TrackerPage.tsx",
 	"shared/atomClasses.ts",
 	"shared/TrackerGlyphs.tsx",
 	"shared/TaskFieldCommandPopover.tsx",
