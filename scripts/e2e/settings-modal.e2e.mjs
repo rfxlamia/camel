@@ -71,9 +71,10 @@ test("Settings opens over the board and closes back to the same view", async () 
 	);
 });
 
-// #454: subsections sit one level below their Settings panel title.
+// #454: subsections sit one level below their Settings panel title. Starts
+// from the board the previous test left open: a page load would spend two
+// requests of the run's shared /api/auth budget (see workspace-a11y.e2e.mjs).
 test("General panel nests Workspace timezone below its h3 title", async () => {
-	await page.goto(`${BASE_URL}/board`);
 	await page
 		.getByRole("button", { name: "Settings", exact: true })
 		.first()
