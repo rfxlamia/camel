@@ -186,19 +186,185 @@ export function describeHttpFailure(status, payload) {
 	return "Camel HTTP " + status + (detail ? " " + detail : "") + reload;
 }
 
-export async function start() {
-	const { CAMEL_URL, CAMEL_WORKSPACE, CAMEL_TOKEN } = process.env;
-	const url = new URL(CAMEL_URL);
+import { spawnSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+const validToken = (value) => /^camel_[a-f0-9]{64}$/.test(value);
+const service = (origin, workspace, id) =>
+	createHash("sha256")
+		.update(JSON.stringify([origin, workspace, id]))
+		.digest("hex");
+function check(origin, workspace) {
+	const url = new URL(origin);
 	if (
-		(url.protocol !== "https:" &&
-			!(
-				url.protocol === "http:" &&
-				["localhost", "127.0.0.1"].includes(url.hostname)
-			)) ||
-		!/^\d+$/.test(CAMEL_WORKSPACE) ||
-		!/^camel_[a-f0-9]{64}$/.test(CAMEL_TOKEN)
+		url.origin !== origin ||
+		!(
+			url.protocol === "https:" ||
+			(url.protocol === "http:" &&
+				["localhost", "127.0.0.1"].includes(url.hostname))
+		) ||
+		!/^[1-9]\d*$/.test(workspace)
 	)
-		throw Error("Invalid Camel configuration");
+		throw Error("Invalid server");
+}
+const programs = {
+	darwin: "/usr/bin/security",
+	win32: "powershell.exe",
+	linux: "secret-tool",
+};
+export function vault(
+	key,
+	value,
+	platform = process.platform,
+	run = spawnSync,
+) {
+	if (
+		!/^[a-f0-9]{64}$/.test(key) ||
+		(value !== undefined && !validToken(value))
+	)
+		throw Error("Invalid credential");
+	const name = "camel-" + key;
+	let args,
+		input = value;
+	if (platform === "darwin") {
+		args = value
+			? ["-i"]
+			: ["find-generic-password", "-a", name, "-s", "CamelMCP", "-w"];
+		if (value)
+			input =
+				"add-generic-password -a " + name + " -s CamelMCP -w " + value + "\n";
+	} else if (platform === "linux") {
+		args = [
+			...(value ? ["store", "--label=Camel MCP"] : ["lookup"]),
+			"camel-installation",
+			name,
+		];
+	} else if (platform === "win32") {
+		const script =
+			`$ErrorActionPreference='Stop'
+ $dir=Join-Path $env:LOCALAPPDATA 'CamelMCP'
+ $file=Join-Path $dir '${name}.dpapi'
+ ` +
+			(value
+				? "New-Item -Type Directory -Force -Path $dir | Out-Null; [Console]::In.ReadToEnd() | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath $file"
+				: "$k=Get-Content -LiteralPath $file | ConvertTo-SecureString; [Console]::Write([Net.NetworkCredential]::new('', $k).Password)");
+		args = ["-NoProfile", "-NonInteractive", "-Command", script];
+	} else throw Error("Unsupported OS");
+	const result = run(programs[platform], args, {
+		input,
+		encoding: "utf8",
+		timeout: 30000,
+		windowsHide: true,
+	});
+	if (result.status !== 0) throw Error("Credential store unavailable");
+	if (!value) return result.stdout.trim();
+}
+
+export async function install({
+	origin,
+	workspace,
+	code,
+	write = console.log,
+	send = fetch,
+	store = vault,
+	pause = delay,
+}) {
+	check(origin, workspace);
+	if (!/^setup_[a-f0-9]{64}$/.test(code)) throw Error("Invalid code");
+	const base = origin + "/api/ai/" + workspace;
+	const post = (path, data) =>
+		send(base + "/setup/" + path, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(data),
+			redirect: "error",
+			signal: AbortSignal.timeout(10000),
+		});
+	const claim = await post("claim", { code });
+	if (!claim.ok) throw Error("Claim failed");
+	const { match, device } = await claim.json();
+	if (!/^\d{6}$/.test(match) || !/^device_[a-f0-9]{64}$/.test(device))
+		throw Error("Invalid response");
+	write("Enter this device code in Camel: " + match);
+	const end = Date.now() + 300000;
+	while (Date.now() < end) {
+		await pause(2000);
+		const response = await post("redeem", { device });
+		if (response.status === 202) continue;
+		if (response.status !== 200) throw Error("Setup unavailable");
+		const { token } = await response.json();
+		if (!validToken(token)) throw Error("Invalid token");
+		const id = randomBytes(12).toString("hex");
+		const key = service(origin, workspace, id);
+		store(key, token);
+		if (store(key) !== token) throw Error("Credential not saved");
+		const get = async (path) => {
+			const result = await send(base + path, {
+				method: "GET",
+				headers: { Authorization: "Bearer " + token },
+				redirect: "error",
+				signal: AbortSignal.timeout(15000),
+			});
+			if (!result.ok) throw Error("Verification failed");
+			return result;
+		};
+		const { scopes } = await (await get("/grants")).json();
+		if (scopes.includes("tasks:read")) {
+			await (await get("/board")).arrayBuffer();
+			write("Board read verified.");
+		} else write("Connected without board read permission.");
+		const quote = (s) =>
+			"'" +
+			s.replaceAll("'", process.platform === "win32" ? "''" : "'\\''") +
+			"'";
+		write(
+			"codex mcp add camel-" +
+				id +
+				" -- node " +
+				quote(fileURLToPath(import.meta.url)) +
+				" --stored " +
+				quote(origin) +
+				" " +
+				workspace +
+				" " +
+				id,
+		);
+		return;
+	}
+	throw Error("Expired");
+}
+async function setup(origin, workspace) {
+	const probe = spawnSync(
+		programs[process.platform],
+		process.platform === "win32"
+			? ["-NoProfile", "-NonInteractive", "-Command", "exit 0"]
+			: ["--help"],
+		{ timeout: 5000 },
+	);
+	if (probe.error) throw Error("Missing credentials tool");
+	const lines = createInterface({ input: process.stdin });
+	for await (const line of lines) {
+		lines.close();
+		process.stdin.pause();
+		return install({ origin, workspace, code: line.trim() });
+	}
+	throw Error("No setup code");
+}
+
+export async function start() {
+	const [mode, origin, workspace, id] = process.argv.slice(2);
+	if (mode === "--setup") return setup(origin, workspace);
+	const stored = mode === "--stored";
+	const CAMEL_WORKSPACE = stored ? workspace : process.env.CAMEL_WORKSPACE;
+	const url = new URL(stored ? origin : process.env.CAMEL_URL);
+	check(stored ? origin : url.origin, CAMEL_WORKSPACE);
+	if (stored && !/^[a-f0-9]{24}$/.test(id)) throw Error("Invalid installation");
+	const CAMEL_TOKEN = stored
+		? vault(service(origin, workspace, id))
+		: process.env.CAMEL_TOKEN;
+	if (!validToken(CAMEL_TOKEN)) throw Error("Invalid token");
 	async function call(path, method, body) {
 		const response = await fetch(
 			url.origin + "/api/ai/" + CAMEL_WORKSPACE + path,
@@ -250,6 +416,8 @@ if (
 	import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
 )
 	start().catch(() => {
-		console.error("Check CAMEL_URL, CAMEL_WORKSPACE and CAMEL_TOKEN");
+		console.error(
+			"Camel connection failed. Check the server, code and OS credential store. Revoke any newly issued token in Camel before retrying.",
+		);
 		process.exitCode = 1;
 	});
