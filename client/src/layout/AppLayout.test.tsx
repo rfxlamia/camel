@@ -36,9 +36,6 @@ vi.mock("../shared/FloatingChatButton", () => ({
 		</button>
 	),
 }));
-vi.mock("../shared/Toast", () => ({
-	default: () => null,
-}));
 vi.mock("../shared/WorkspaceContext", () => ({
 	useWorkspace: () => mockUseWorkspace(),
 }));

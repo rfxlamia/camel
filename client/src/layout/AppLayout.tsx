@@ -6,8 +6,8 @@ import { GlobalSearch } from "../features/search";
 import { SettingsModalProvider, useSettingsModal } from "../features/settings";
 import { AutoErrorListener } from "../shared/AutoErrorListener";
 import { FloatingChatButton } from "../shared/FloatingChatButton";
-import Toast from "../shared/Toast";
-import { useToastState } from "../shared/ToastContext";
+import { ToastHost } from "../shared/Toast";
+
 import { formatTitle, getFaviconLink } from "../shared/title";
 import { useWorkspace } from "../shared/WorkspaceContext";
 import AppHeader from "./AppHeader";
@@ -23,12 +23,6 @@ const MAIN_ID = "main-content";
 function skipToMain(event: MouseEvent<HTMLAnchorElement>) {
 	event.preventDefault();
 	document.getElementById(MAIN_ID)?.focus();
-}
-
-function ToastHost() {
-	const toast = useToastState();
-	if (!toast) return null;
-	return <Toast message={toast.message} type={toast.type} />;
 }
 
 export default function AppLayout() {
