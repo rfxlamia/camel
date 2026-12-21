@@ -6,7 +6,12 @@ const code = "setup_" + "1".repeat(64),
 	device = "device_" + "2".repeat(64),
 	token = "camel_" + "3".repeat(64);
 const origin = "https://example.org";
-function mock({ read = true, deny = false, fail = false } = {}) {
+function mock({
+	board = JSON.stringify({ columns: [] }),
+	read = true,
+	deny = false,
+	fail = false,
+} = {}) {
 	const log = [],
 		paths = [];
 	let saved,
@@ -40,6 +45,7 @@ function mock({ read = true, deny = false, fail = false } = {}) {
 			}
 			assert.equal(init.headers.Authorization, "Bearer " + token);
 			assert.equal(init.method, "GET");
+			if (path === "board") return new Response(board);
 			return Response.json({
 				scopes: read ? ["tasks:read"] : ["tasks:create"],
 			});
@@ -84,3 +90,11 @@ for (const platform of ["linux", "win32", "darwin"])
 			assert.ok(args.join("").includes(key) || platform === "darwin");
 		}
 	});
+for (const board of ["<html>Not a board</html>", "{}", '{"columns":{}}']) {
+	test("rejects invalid board response: " + board, async () => {
+		const { opts, log } = mock({ board });
+		await assert.rejects(install(opts));
+		assert.ok(!log.includes("Board read verified."));
+		assert.ok(!log.some((line) => line.startsWith("codex mcp add")));
+	});
+}

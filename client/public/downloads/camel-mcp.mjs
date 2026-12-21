@@ -312,7 +312,8 @@ export async function install({
 		};
 		const { scopes } = await (await get("/grants")).json();
 		if (scopes.includes("tasks:read")) {
-			await (await get("/board")).arrayBuffer();
+			const board = await (await get("/board")).json();
+			if (!Array.isArray(board?.columns)) throw Error("Invalid board response");
 			write("Board read verified.");
 		} else write("Connected without board read permission.");
 		const quote = (s) =>
