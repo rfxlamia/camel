@@ -985,8 +985,9 @@ test("a 409 on New task refreshes the board, so the composer drops Creates in Ba
 			"the composer should no longer promise Backlog",
 		);
 	} finally {
-		await page.unroute(cardsRoute);
-		await page.unroute(boardRoute);
+		// Wait for a board fetch still in its handler, so it can't fulfill
+		// after the unroute and fail a later test.
+		await page.unrouteAll({ behavior: "wait" });
 	}
 	await page.keyboard.press("Escape");
 	const cancel = page.getByRole("button", { name: "Cancel", exact: true });
@@ -1035,7 +1036,7 @@ test("My Work Create another re-reads Backlog capacity (#429)", async () => {
 			"a full Backlog should block the next task",
 		);
 	} finally {
-		await page.unroute(boardRoute);
+		await page.unrouteAll({ behavior: "wait" });
 	}
 	await page.getByRole("button", { name: "Close dialog" }).click();
 });
