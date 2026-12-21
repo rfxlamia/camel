@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import { toUser } from "../../auth.js";
 import { config } from "../../config.js";
@@ -8,13 +8,14 @@ import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { sendValidationError } from "../../validators/http.js";
 import { parseGrant, permission } from "./ai-policy.js";
 
-const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+import { deviceSetup, hash, ownerSetup } from "./ai-setup.js";
 export const tokens = Router({ mergeParams: true });
 tokens.use(requireWorkspaceMember);
 tokens.use((_req, res, next) => {
 	res.set("Cache-Control", "no-store");
 	next();
 });
+tokens.use("/setup", ownerSetup);
 tokens.get("/", async (req, res) => {
 	const result = await pool.query(
 		"SELECT id,name,scopes,expires_at FROM ai_tokens WHERE user_id=$1 AND workspace_id=$2 AND expires_at>now() ORDER BY id DESC",
@@ -53,6 +54,7 @@ tokens.delete("/:id", async (req, res) => {
 	res.status(result.rowCount ? 204 : 404).end();
 });
 export const aiAccess = Router({ mergeParams: true });
+aiAccess.use("/setup", deviceSetup);
 aiAccess.use(async (req, res, next) => {
 	res.set("Cache-Control", "no-store");
 	const secret = /^Bearer (camel_[a-f0-9]{64})$/.exec(

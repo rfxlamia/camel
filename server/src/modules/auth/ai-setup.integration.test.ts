@@ -78,4 +78,77 @@ describe.skipIf(process.env.RUN_INTEGRATION !== "1")("Camel setup", () => {
 			.expect(204);
 		await check(old.token).expect(401);
 	});
+	const claim = (code: string, w = workspace) =>
+		request(app)
+			.post("/ai/" + w + "/setup/claim")
+			.send({ code });
+	const redeem = (device: string) =>
+		request(app)
+			.post("/ai/" + workspace + "/setup/redeem")
+			.send({ device });
+	const path = (id: number) => "/" + workspace + "/tokens/setup/" + id;
+	const approve = (id: number, match: string) =>
+		request(app).post(path(id)).send({ match });
+	it("binds a single device and exchanges only after matching approval", async () => {
+		const { id, code } = (await issue()).body;
+		await claim(code, workspace + 1).expect(404);
+		const pair = await Promise.all([claim(code), claim(code)]);
+		expect(pair.map((r) => r.status).sort()).toEqual([200, 404]);
+		const { device, match } = pair.find((r) => r.status === 200)!.body;
+		await redeem(device).expect(202);
+		await approve(id, match === "000000" ? "111111" : "000000").expect(404);
+		expect((await request(app).get(path(id))).body).toEqual({
+			state: "claimed",
+		});
+		const owner = user;
+		const other = (
+			await pool.query(
+				"insert into users(username,display_name,password_hash) values($1,'Other','-') returning id",
+				[randomUUID()],
+			)
+		).rows[0].id;
+		try {
+			await pool.query(
+				"insert into workspace_members(workspace_id,user_id,role) values($1,$2,'member')",
+				[workspace, other],
+			);
+			user = other;
+			await approve(id, match).expect(404);
+		} finally {
+			user = owner;
+			await pool.query("delete from users where id=$1", [other]);
+		}
+		await approve(id, match).expect(200);
+		await redeem("device_" + "a".repeat(64)).expect(404);
+		await redeem(code).expect(400);
+		const results = await Promise.all([redeem(device), redeem(device)]);
+		expect(results.map((r) => r.status).sort()).toEqual([200, 404]);
+		const key = results.find((r) => r.status === 200)?.body.token;
+		const grants = await request(app)
+			.get("/ai/" + workspace + "/grants")
+			.set("Authorization", "Bearer " + key)
+			.expect(200);
+		expect(grants.body.scopes).toEqual(grant.scopes);
+		await request(app).delete(path(id)).expect(404);
+		expect((await request(app).get(path(id))).body.state).toBe("redeemed");
+	});
+	it.each([
+		"cancel",
+		"expire",
+		"leave",
+	])("prevents exchange after %s", async (action) => {
+		const { id, code } = (await issue()).body;
+		const { device, match } = (await claim(code).expect(200)).body;
+		await approve(id, match).expect(200);
+		if (action === "cancel") await request(app).delete(path(id)).expect(204);
+		if (action === "expire")
+			await pool.query("update ai_setups set expires_at=now() where id=$1", [
+				id,
+			]);
+		if (action === "leave")
+			await pool.query("delete from workspace_members where workspace_id=$1", [
+				workspace,
+			]);
+		await redeem(device).expect(404);
+	});
 });
