@@ -71,6 +71,33 @@ test("Settings opens over the board and closes back to the same view", async () 
 	);
 });
 
+// #454: subsections sit one level below their Settings panel title. Starts
+// from the board the previous test left open: a page load would spend two
+// requests of the run's shared /api/auth budget (see workspace-a11y.e2e.mjs).
+test("General panel nests Workspace timezone below its h3 title", async () => {
+	await page
+		.getByRole("button", { name: "Settings", exact: true })
+		.first()
+		.click();
+	const dialog = page.getByRole("dialog", { name: "Settings" });
+	await dialog.waitFor();
+	await dialog.getByRole("button", { name: "General", exact: true }).click();
+	await dialog
+		.getByRole("heading", { level: 3, name: "General", exact: true })
+		.waitFor();
+	await dialog
+		.getByRole("heading", { level: 4, name: "Workspace timezone" })
+		.waitFor();
+	assert.equal(
+		await dialog
+			.getByRole("heading", { level: 3, name: "Workspace timezone" })
+			.count(),
+		0,
+	);
+	await page.keyboard.press("Escape");
+	await dialog.waitFor({ state: "detached" });
+});
+
 test("/settings deep link opens Settings on Profile over the board", async () => {
 	await page.goto(`${BASE_URL}/settings`);
 	const dialog = page.getByRole("dialog", { name: "Settings" });

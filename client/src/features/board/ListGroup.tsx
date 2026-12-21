@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import type { Column } from "../../types";
 import { columnTimelineTone } from "./columnTimelineTone";
@@ -20,6 +20,7 @@ export function ListGroup({
 	children: ReactNode;
 }) {
 	const [expanded, setExpanded] = useState(true);
+	const countId = useId();
 	const tone = column && columnTimelineTone(column);
 	const palette = getTrackerPalette(id);
 	return (
@@ -32,6 +33,7 @@ export function ListGroup({
 					<button
 						type="button"
 						aria-expanded={expanded}
+						aria-describedby={countId}
 						onClick={() => setExpanded(!expanded)}
 						className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold focus-visible:outline-focus focus-visible:-outline-offset-2"
 					>
@@ -54,6 +56,9 @@ export function ListGroup({
 						</span>
 					</button>
 				</h2>
+				<span id={countId} hidden>
+					{count === 1 ? "1 task" : `${count} tasks`}
+				</span>
 				{action}
 			</div>
 			{expanded && children}

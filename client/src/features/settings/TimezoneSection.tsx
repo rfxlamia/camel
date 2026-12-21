@@ -46,7 +46,7 @@ export function TimezoneSection({
 	}
 	return (
 		<section className="mb-6 space-y-3 text-sm text-content">
-			<h3 className="text-md font-semibold">Workspace timezone</h3>
+			<h4 className="text-md font-semibold">Workspace timezone</h4>
 			<p className="text-muted">
 				Sets the start of each day for My Work and due date reminders.
 			</p>
