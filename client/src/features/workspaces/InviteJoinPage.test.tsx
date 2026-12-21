@@ -199,6 +199,12 @@ describe("InviteJoinPage", () => {
 		expect(screen.getByText(/focus session/i)).toBeTruthy();
 		expect(screen.queryByTestId("where")).toBeNull();
 
+		// A failed refresh must preserve the Focus explanation.
+		reloadWorkspaces.mockRejectedValueOnce(new Error("offline"));
+		fireEvent.click(screen.getByRole("button", { name: "Open workspace" }));
+		await waitFor(() => expect(showToast).toHaveBeenCalled());
+		expect(screen.getByText(/focus session/i)).toBeTruthy();
+
 		// Still blocked: the page keeps saying they joined.
 		fireEvent.click(screen.getByRole("button", { name: "Open workspace" }));
 		await waitFor(() =>
@@ -230,5 +236,34 @@ describe("InviteJoinPage", () => {
 			screen.getByRole("heading", { name: /already belong to Acme/ }),
 		).toBeTruthy();
 		expect(screen.queryByTestId("where")).toBeNull();
+	});
+
+	it.each([
+		true,
+		false,
+	])("retries a failed workspace refresh without joining again (alreadyMember=%s)", async (alreadyMember) => {
+		previewInviteLink.mockResolvedValue({ ...valid, alreadyMember });
+		joinInviteLink.mockResolvedValue(valid.workspace);
+		reloadWorkspaces.mockRejectedValueOnce(new Error("offline"));
+		renderPage();
+		fireEvent.click(
+			await screen.findByRole("button", {
+				name: alreadyMember ? "Open workspace" : "Join Workspace",
+			}),
+		);
+		await waitFor(() =>
+			expect(showToast).toHaveBeenCalledWith(
+				alreadyMember
+					? "Couldn't refresh the workspace list. Try again."
+					: "You joined Acme, but we couldn't refresh the workspace list. Try opening it again.",
+				"error",
+			),
+		);
+		expect(attemptSwitchWorkspace).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole("button", { name: "Open workspace" }));
+		await waitFor(() =>
+			expect(screen.getByTestId("where").textContent).toBe("/board"),
+		);
+		expect(joinInviteLink).toHaveBeenCalledTimes(alreadyMember ? 0 : 1);
 	});
 });
