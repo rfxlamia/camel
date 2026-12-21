@@ -15,7 +15,7 @@
 | AC1 | A workspace member generates a single-use setup code valid for five minutes with selected name, scopes and lifetime. Existing active tokens remain usable and revocable. | PASS | C1 verification @ 98f2c344 |
 | AC2 | The local installer claims the code once. Only the issuing member can approve a matching device in Camel. Only that client can redeem once after approval. Test expiry, denial, loss of membership and concurrent requests. | PASS | C2 verification @ cecff269 |
 | AC3 | Serve a self-contained MCP script from the deployed Camel origin. Setup instructions use the current origin and workspace, including local development via the web proxy. | FAILING | — |
-| AC4 | Support Windows, macOS and Linux. The installer keeps the long-lived token out of chat, command arguments, Codex configuration and output, uses local OS credential storage, preserves existing registrations and checks read access without mutating tasks. | FAILING | — |
+| AC4 | Support Windows, macOS and Linux. The installer keeps the long-lived token out of chat, command arguments, Codex configuration and output, uses local OS credential storage, preserves existing registrations and checks read access without mutating tasks. | PASS | C4 verification @ 65ba29d5 |
 | AC5 | After generation show one copy action with an auto-detected, changeable OS, manual fallback and matching device confirmation, cancellation and completion states. Preserve revocation and document setup. | FAILING | — |
 
 ## Chunks
@@ -25,7 +25,7 @@
 | C1 | Issue pending codes | AC1 | AC2 | DONE | 98f2c344 |
 | C2 | Device approval and redemption | AC2 | AC4, AC5 | DONE | cecff269 |
 | C3 | Download script | — | AC3, AC4 | DONE | 2e6eef37 |
-| C4 | Install and verify | AC4 | AC5 | TODO | — |
+| C4 | Install and verify | AC4 | AC5 | DONE | 65ba29d5 |
 | C5 | Settings and guides | AC3, AC5 | — | TODO | — |
 
 ## Amendments
@@ -87,6 +87,32 @@ C3 DONE @ 2e6eef37
 ~~~text
 $ node --test scripts/camel-mcp.test.mjs
 ℹ pass 6
+$ curl -fsS http://localhost:5413/downloads/camel-mcp.mjs | cmp - client/public/downloads/camel-mcp.mjs && npm run build --workspace=client >/private/tmp/450build 2>&1 && cmp client/dist/downloads/camel-mcp.mjs client/public/downloads/camel-mcp.mjs && echo 'Both downloads match'
+Both downloads match
+$ make check
+Feature module check passed.
+> node scripts/check-inline-400.mjs
+~~~
+
+### 2026-12-21 C4 APPROVED round 1
+
+- Tulis tes instalasi dengan API dan penyimpanan simulasi untuk ketiga OS, termasuk penolakan, kegagalan penyimpanan, dan izin tanpa baca.
+- Tambahkan mode `--setup` di script mandiri yang menerima kode lewat stdin, menampilkan kode pembanding, dan menunggu persetujuan dengan batas waktu.
+- Gunakan Keychain, Secret Service, atau DPAPI dengan identitas unik per instalasi yang terikat ke origin dan workspace. Jangan tampilkan token atau masukkan ke argumen proses.
+- Keluarkan perintah registrasi Codex bernama unik, pertahankan mode lama, dan verifikasi akses baca hanya jika diizinkan.
+- Jalankan tes MCP, cek registrasi di konfigurasi Codex sementara, verifikasi unduhan, dan jalankan `make check`.
+
+Preflight native tools. Use stdin, reject redirects, verify storage readback and explain revocation on failure.
+
+C4 DONE @ 65ba29d5
+
+~~~text
+$ node --test scripts/camel-mcp*.test.mjs
+ℹ pass 13
+$ bash /private/tmp/450codex.sh
+Added global MCP server 'camel'.
+Added global MCP server 'camel-123456789012345678901234'.
+  args: original.mjs
 $ curl -fsS http://localhost:5413/downloads/camel-mcp.mjs | cmp - client/public/downloads/camel-mcp.mjs && npm run build --workspace=client >/private/tmp/450build 2>&1 && cmp client/dist/downloads/camel-mcp.mjs client/public/downloads/camel-mcp.mjs && echo 'Both downloads match'
 Both downloads match
 $ make check
