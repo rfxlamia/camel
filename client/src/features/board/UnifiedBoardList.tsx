@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-
+import { createPortal } from "react-dom";
 import { api } from "../../api";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
 import { useShowToast } from "../../shared/ToastContext";
-import { Input, Select } from "../../shared/ui";
+import { Select } from "../../shared/ui";
 import type { Card, Column } from "../../types";
 import {
 	TrackerCreateModal,
@@ -16,6 +16,7 @@ import {
 } from "../tracker";
 import type { useBoard } from "./BoardContext";
 import { ListColumnPicker } from "./ListColumnPicker";
+import { ListGroup } from "./ListGroup";
 import { groupUnifiedList, type UnifiedListGroupBy } from "./unifiedListGroups";
 import { useUnifiedListMetadata } from "./useUnifiedListMetadata";
 
@@ -47,6 +48,7 @@ export function WorkspaceBoardList(
 
 export function UnifiedBoardList({
 	workspaceId,
+	toolbar,
 	board,
 	filter,
 	onColumnChange,
@@ -58,6 +60,7 @@ export function UnifiedBoardList({
 	members,
 }: {
 	workspaceId: number;
+	toolbar?: HTMLElement | null;
 	board: LiveBoard;
 	columns?: readonly Column[];
 	projects?: readonly TrackerProject[];
@@ -69,7 +72,7 @@ export function UnifiedBoardList({
 	filter?: (item: WorkItem) => boolean;
 }) {
 	const [createProjectId, setCreateProjectId] = useState<number>();
-	const [query, setQuery] = useState("");
+
 	const [groupBy, setGroupBy] = useState<UnifiedListGroupBy>("column");
 	const [failed, setFailed] = useState(false);
 	const retryRef = useRef<(() => Promise<boolean>) | null>(null);
@@ -171,7 +174,7 @@ export function UnifiedBoardList({
 			<p role="status">Loading tasks…</p>
 		);
 	}
-	const search = query.trim().toLowerCase();
+
 	const placements = new Map(
 		columns.flatMap((column) =>
 			column.cards.map((card) => [card.id, { card, column }] as const),
@@ -189,56 +192,48 @@ export function UnifiedBoardList({
 					}
 				: item;
 		})
-		.filter(
-			(item) =>
-				(!filter || filter(item)) &&
-				(!search ||
-					item.title.toLowerCase().includes(search) ||
-					item.key.toLowerCase().includes(search)),
-		);
+		.filter((item) => !filter || filter(item));
 	const groups = groupUnifiedList(visibleItems, groupBy, columns, projects);
+	const grouping = (
+		<Select
+			variant="toolbar"
+			aria-label="Group by"
+			value={groupBy}
+			onChange={(event) =>
+				setGroupBy(event.currentTarget.value as UnifiedListGroupBy)
+			}
+		>
+			<option value="column">Column</option>
+			<option value="status">Status</option>
+			<option value="project">Project</option>
+			<option value="priority">Priority</option>
+		</Select>
+	);
 	return (
-		<div data-testid="list-view" className="space-y-4">
-			<div className="flex flex-wrap gap-2">
-				<Input
-					variant="toolbar"
-					type="search"
-					aria-label="Search tasks"
-					placeholder="Search tasks…"
-					value={query}
-					onChange={(event) => setQuery(event.currentTarget.value)}
-				/>
-				<Select
-					variant="toolbar"
-					aria-label="Group by"
-					value={groupBy}
-					onChange={(event) =>
-						setGroupBy(event.currentTarget.value as UnifiedListGroupBy)
-					}
-				>
-					<option value="column">Column</option>
-					<option value="status">Status</option>
-					<option value="project">Project</option>
-					<option value="priority">Priority</option>
-				</Select>
-			</div>
+		<div
+			data-testid="list-view"
+			className="@container rounded-xl border border-line bg-white shadow-sm [&>section:first-of-type>div]:rounded-t-xl"
+		>
+			{toolbar ? createPortal(grouping, toolbar) : grouping}
 			{groups.length === 0 && (
 				<p>
-					{search
-						? "No tasks match your search."
-						: items.length
-							? "No cards match these filters."
-							: "No tasks yet."}
+					{items.length ? "No cards match these filters." : "No tasks yet."}
 				</p>
 			)}
 			{groups.map((group) => (
-				<section
-					key={group.id ?? "unassigned"}
-					className="rounded-lg border border-line bg-surface"
-				>
-					<div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-						<h2 className="text-sm font-semibold">{group.name}</h2>
-						{groupBy === "project" && group.id !== null && (
+				<ListGroup
+					key={groupBy + ":" + group.id}
+					id={group.id}
+					name={group.name}
+					count={group.items.length}
+					column={
+						groupBy === "column"
+							? columns.find((c) => c.id === group.id)
+							: undefined
+					}
+					action={
+						groupBy === "project" &&
+						group.id !== null && (
 							<button
 								type="button"
 								className="rounded-field px-2 py-1 text-sm hover:bg-subtle focus-visible:outline-focus"
@@ -246,27 +241,34 @@ export function UnifiedBoardList({
 							>
 								New task
 							</button>
-						)}
-					</div>
+						)
+					}
+				>
 					<ul className="divide-y divide-line">
 						{group.items.map((item) => {
 							const placement =
 								item.source === "board" ? placements.get(item.id) : undefined;
 							return (
 								<li key={item.id} className="flex items-center gap-2">
-									{placement &&
-										placement.card.version >= item.version &&
-										onColumnChange && (
-											<div className="pl-3">
+									<UnifiedListRow
+										columnPicker={
+											placement &&
+											placement.card.version >= item.version &&
+											onColumnChange &&
+											((
+												open: boolean,
+												onOpenChange: (open: boolean) => void,
+											) => (
 												<ListColumnPicker
 													card={placement.card}
 													currentColumn={placement.column}
 													columns={columns}
 													onColumnChange={onColumnChange}
+													open={open}
+													onOpenChange={onOpenChange}
 												/>
-											</div>
-										)}
-									<UnifiedListRow
+											))
+										}
 										item={item}
 										catalogs={catalogs}
 										statuses={statuses}
@@ -276,7 +278,7 @@ export function UnifiedBoardList({
 							);
 						})}
 					</ul>
-				</section>
+				</ListGroup>
 			))}
 			{createProjectId !== undefined && (
 				<TrackerCreateModal

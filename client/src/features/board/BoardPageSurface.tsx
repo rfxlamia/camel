@@ -59,6 +59,7 @@ export function BoardPageSurface({
 		setBoardViewMode,
 	} = useWorkspace();
 	// Filter ids belong to one workspace, so another workspace starts unfiltered.
+	const [listTools, setListTools] = useState<HTMLDivElement | null>(null);
 	const [filterState, setFilterState] = useState({
 		workspaceId: activeWorkspaceId,
 		filters: EMPTY_BOARD_FILTERS,
@@ -149,6 +150,9 @@ export function BoardPageSurface({
 			<TaskMetadataCatalogProvider workspaceId={activeWorkspaceId}>
 				{activeWorkspaceId !== null && (
 					<BoardToolbar
+						listTools={
+							boardViewMode === "list" ? <div ref={setListTools} /> : null
+						}
 						columns={columns}
 						boardViewMode={boardViewMode}
 						setBoardViewMode={setBoardViewMode}
@@ -260,6 +264,7 @@ export function BoardPageSurface({
 					)}
 					{activeWorkspaceId !== null && boardViewMode === "list" && (
 						<WorkspaceBoardList
+							toolbar={listTools}
 							key={activeWorkspaceId}
 							workspaceId={activeWorkspaceId}
 							board={board}

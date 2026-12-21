@@ -28,13 +28,19 @@ export function ListColumnPicker({
 	columns,
 	currentColumn,
 	onColumnChange,
+	open,
+	onOpenChange,
 }: {
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 	card: Card;
 	columns: readonly Column[];
 	currentColumn: Column;
 	onColumnChange: (card: Card, toColumnId: number) => void;
 }) {
-	const [menuOpen, setMenuOpen] = useState(false);
+	const [local, setLocal] = useState(false);
+	const menuOpen = open ?? local;
+	const setMenuOpen = onOpenChange ?? setLocal;
 	useCardEditingLease(card.id, menuOpen);
 	const columnOptions: PickerOption[] = useMemo(
 		() =>
@@ -51,8 +57,17 @@ export function ListColumnPicker({
 
 	return (
 		<TrackerPropertyPicker
-			variant="inline"
-			triggerLabel={`${currentColumn.title}, ${card.title}`}
+			variant={onOpenChange ? "chip" : "inline"}
+			inFlow={!!onOpenChange}
+			size="row"
+			value={
+				onOpenChange ? "Move to column · " + currentColumn.title : undefined
+			}
+			triggerLabel={
+				onOpenChange
+					? "Change column for " + card.title
+					: `${currentColumn.title}, ${card.title}`
+			}
 			placeholder="Column"
 			searchPlaceholder="Change column…"
 			icon={<ColumnDot color={currentColumn.color} size={12} />}

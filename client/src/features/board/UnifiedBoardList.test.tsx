@@ -91,7 +91,7 @@ it("refreshes from both event families and drops older responses", async () => {
 	}
 });
 
-it("searches titles and keys and groups physical columns separately from status", async () => {
+it("groups physical columns separately from status", async () => {
 	const status = { id: 1, name: "Started", position: 1 };
 	const request = vi.spyOn(api, "listWorkItems").mockResolvedValue([
 		{
@@ -145,14 +145,11 @@ it("searches titles and keys and groups physical columns separately from status"
 		expect(screen.getByRole("heading", { name: "Project #5" })).toBeTruthy();
 		fireEvent.change(select, { target: { value: "priority" } });
 		expect(screen.getByRole("heading", { name: "No priority" })).toBeTruthy();
-		const search = screen.getByRole("searchbox", { name: "Search tasks" });
-		fireEvent.change(search, { target: { value: " review " } });
-		expect(screen.getAllByText(/^Review /)).toHaveLength(3);
-		fireEvent.change(search, { target: { value: "W-" } });
-		expect(screen.getAllByText(/^Review /)).toHaveLength(3);
-		fireEvent.change(search, { target: { value: "secret needle" } });
-		expect(screen.queryByText("Review tracker")).toBeNull();
-		expect(screen.getByText("No tasks match your search.")).toBeTruthy();
+		expect(screen.queryByRole("searchbox")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "No priority" }));
+		expect(screen.queryByRole("link", { name: /Review tracker/ })).toBeNull();
+		fireEvent.change(select, { target: { value: "column" } });
+		expect(screen.getByRole("link", { name: /Review tracker/ })).toBeTruthy();
 		expect(request).toHaveBeenCalledExactlyOnceWith(7);
 	} finally {
 		request.mockRestore();
@@ -401,6 +398,9 @@ it.each([
 	const done = { ...backlog, id: 2, name: "Done" };
 	const item: WorkItem = {
 		...row(1, "Status task"),
+		labels: [],
+		assignees: [],
+		priority: null,
 		...(scenario === "columnless" ? {} : { columnId: 7, columnName: "To do" }),
 		source: scenario === "columnless" ? "tracker" : "board",
 		status: backlog,
@@ -448,6 +448,28 @@ it.each([
 				}}
 			/>,
 		);
+		const statusButton = await screen.findByRole("button", {
+			name: "Status for W-1: Backlog",
+		});
+		expect(statusButton.textContent).not.toContain("Backlog");
+		expect(
+			screen.queryByRole("button", { name: /Change column for/ }),
+		).toBeNull();
+		if (scenario !== "columnless") {
+			fireEvent.click(
+				screen.getByRole("button", { name: "More properties for W-1" }),
+			);
+			fireEvent.click(
+				screen.getByRole("button", { name: /Change column for/ }),
+			);
+			fireEvent.keyDown(
+				screen.getByRole("combobox", { name: "Change column…" }),
+				{ key: "Escape" },
+			);
+			fireEvent.click(
+				screen.getByRole("button", { name: "Close properties panel" }),
+			);
+		}
 		fireEvent.click(
 			await screen.findByRole("button", { name: "Status for W-1: Backlog" }),
 		);

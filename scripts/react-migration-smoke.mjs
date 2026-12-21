@@ -147,7 +147,7 @@ try {
 	assert.equal(moves, 1);
 	console.log("Optimistic drag passed");
 	await tab("List").click();
-	await page.getByRole("searchbox", { name: "Search tasks" }).waitFor();
+	await page.getByRole("combobox", { name: "Group by" }).waitFor();
 	await text("Tracker review").waitFor();
 	await tab("Board").click();
 	await dest.getByText(card.title).waitFor();

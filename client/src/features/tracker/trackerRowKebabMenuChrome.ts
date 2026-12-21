@@ -14,6 +14,7 @@ export const KEBAB_PANEL_WIDTH = 288;
 const KEBAB_PANEL_FALLBACK_HEIGHT = 400;
 
 export type KebabActiveField =
+	| "column"
 	| "date"
 	| "project"
 	| "phase"

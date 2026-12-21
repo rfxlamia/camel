@@ -103,7 +103,7 @@ describe("BoardPage view mode routing", () => {
 		stubContexts("list");
 		render(<BoardPage />);
 		expect(
-			await screen.findByRole("searchbox", { name: "Search tasks" }),
+			await screen.findByRole("combobox", { name: "Group by" }),
 		).toBeTruthy();
 	});
 
