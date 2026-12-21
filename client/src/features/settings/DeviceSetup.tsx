@@ -8,7 +8,13 @@ import {
 import { Input, Select, Textarea } from "../../shared/ui";
 
 export type Setup = { id: number; code: string; expires_at: string };
-type State = "waiting" | "claimed" | "approved" | "redeemed" | "expired";
+type State =
+	| "waiting"
+	| "claimed"
+	| "approved"
+	| "redeemed"
+	| "expired"
+	| "unknown";
 const request = createApiRequest();
 const platforms = ["Windows", "macOS", "Linux"];
 function detect() {
@@ -45,22 +51,21 @@ export function DeviceSetup({
 		"ready",
 	);
 	const [state, setState] = useState<State>("waiting");
+	const [pollUntil] = useState(() => performance.now() + 300000);
 	const [match, setMatch] = useState("");
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
 	const prompt = instructions(os, workspaceId, setup.code);
 	useEffect(() => {
-		if (state === "expired" || state === "redeemed" || busy) return;
+		if (
+			state === "expired" ||
+			state === "unknown" ||
+			state === "redeemed" ||
+			busy
+		)
+			return;
 		let live = true;
 		let timer: ReturnType<typeof setTimeout>;
-		const remaining = Date.parse(setup.expires_at) - Date.now();
-		if (remaining <= 0) {
-			setState("expired");
-			return;
-		}
-		const expiry = setTimeout(() => {
-			if (live) setState("expired");
-		}, remaining);
 		async function poll() {
 			try {
 				const result = await request<{ state: State }>(path);
@@ -68,8 +73,9 @@ export function DeviceSetup({
 				setState(result.state);
 			} catch (e) {
 				if (!live) return;
-				if ((e as { status?: number })?.status === 404) {
-					setState("expired");
+				const missing = (e as { status?: number })?.status === 404;
+				if (missing || performance.now() >= pollUntil) {
+					setState(missing && state !== "approved" ? "expired" : "unknown");
 					return;
 				}
 			}
@@ -79,9 +85,8 @@ export function DeviceSetup({
 		return () => {
 			live = false;
 			clearTimeout(timer);
-			clearTimeout(expiry);
 		};
-	}, [path, setup.expires_at, busy, state]);
+	}, [path, pollUntil, busy, state]);
 	useEffect(() => {
 		if (state === "redeemed") onDone(true);
 	}, [state, onDone]);
@@ -117,12 +122,14 @@ export function DeviceSetup({
 			setCopy("manual");
 		}
 	}
-	if (state === "expired")
+	if (state === "expired" || state === "unknown")
 		return (
 			<div className="space-y-3">
 				<p role="status">
-					Setup expired or cancelled. Check your active tokens before trying
-					again.
+					{state === "unknown"
+						? "Could not confirm whether a token was issued."
+						: "Setup expired or cancelled."}{" "}
+					Check your active tokens before trying again.
 				</p>
 				<button
 					type="button"
@@ -140,8 +147,8 @@ export function DeviceSetup({
 				<>
 					<p>
 						Paste these instructions into your trusted local agent. Keep this
-						window open and approve your device by{" "}
-						{new Date(setup.expires_at).toLocaleTimeString()}.
+						window open. Approve your device within five minutes of generating
+						the code.
 					</p>
 					<label className="flex flex-col gap-2">
 						Operating system

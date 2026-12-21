@@ -132,10 +132,23 @@ test("match with leading zero, retry, refresh and revoke", async () => {
 		).toBe(true),
 	);
 });
-test("expired setup stops offering copy", async () => {
+test("a fast local clock cannot expire a pending setup", async () => {
 	request
 		.mockResolvedValueOnce([])
 		.mockResolvedValueOnce({ ...setup, expires_at: "2020-01-01" });
+	await generate();
+	await waitFor(() =>
+		expect(request.mock.calls.some(([url]) => url === path + "/setup/12")).toBe(
+			true,
+		),
+	);
+	expect(screen.getByText("Copy setup instructions")).toBeTruthy();
+});
+test("server expiry stops offering copy", async () => {
+	request
+		.mockResolvedValueOnce([])
+		.mockResolvedValueOnce(setup)
+		.mockRejectedValueOnce({ status: 404 });
 	await generate();
 	await screen.findByText(/Setup expired/);
 	expect(screen.queryByText("Copy setup instructions")).toBeNull();
@@ -146,4 +159,15 @@ test("shows a list error", async () => {
 	expect((await screen.findByRole("alert")).textContent).toContain(
 		"Could not load tokens",
 	);
+});
+
+test("a missing status after approval does not imply failure", async () => {
+	request
+		.mockResolvedValueOnce([])
+		.mockResolvedValueOnce(setup)
+		.mockResolvedValueOnce({ state: "approved" })
+		.mockRejectedValueOnce({ status: 404 });
+	await generate();
+	await screen.findByText(/Could not confirm whether a token was issued/);
+	expect(screen.queryByText(/Setup expired/)).toBeNull();
 });

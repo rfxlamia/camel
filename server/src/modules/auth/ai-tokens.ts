@@ -28,7 +28,10 @@ tokens.post("/setup", async (req, res) => {
 	if (!input.ok) return sendValidationError(res, input.body);
 	const { name, days, scopes } = input.data;
 	const code = "setup_" + randomBytes(32).toString("hex");
-	await pool.query("DELETE FROM ai_setups WHERE expires_at<=now()");
+	// Keep completed rows briefly so the final owner poll can observe redemption.
+	await pool.query(
+		"DELETE FROM ai_setups WHERE expires_at<=now() AND (NOT redeemed OR expires_at<=now()-interval '1 minute')",
+	);
 	const { rows } = await pool.query(
 		"INSERT INTO ai_setups(user_id,workspace_id,name,days,scopes,digest) VALUES($1,$2,$3,$4,$5,$6) RETURNING id, expires_at",
 		[req.user!.id, req.workspace!.workspaceId, name, days, scopes, hash(code)],

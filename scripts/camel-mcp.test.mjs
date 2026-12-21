@@ -133,3 +133,31 @@ test("standalone download and local CLI initialize over stdio", (t) => {
 		assert.equal(JSON.parse(result.stdout).result.serverInfo.name, "camel");
 	}
 });
+
+test("both launchers report safe mode-specific errors without setup advice", () => {
+	for (const args of [
+		[],
+		["--stored", "https://example.org", "1", "bad"],
+		["--setup", "https://example.org", "1"],
+	]) {
+		const messages = [
+			"./camel-mcp.mjs",
+			"../client/public/downloads/camel-mcp.mjs",
+		].map((path) => {
+			const result = spawnSync(
+				process.execPath,
+				[fileURLToPath(new URL(path, import.meta.url)), ...args],
+				{
+					encoding: "utf8",
+					input: "private-input\n",
+					env: { ...process.env, CAMEL_URL: "private-input" },
+				},
+			);
+			assert.equal(result.status, 1);
+			assert.doesNotMatch(result.stderr, /revoke|private-input/i);
+			assert.match(result.stderr, /Camel connection failed/);
+			return result.stderr;
+		});
+		assert.equal(messages[0], messages[1]);
+	}
+});

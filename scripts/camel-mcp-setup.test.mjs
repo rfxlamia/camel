@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { install, vault } from "../client/public/downloads/camel-mcp.mjs";
+import {
+	install,
+	quote,
+	vault,
+} from "../client/public/downloads/camel-mcp.mjs";
 
 const code = "setup_" + "1".repeat(64),
 	device = "device_" + "2".repeat(64),
@@ -98,3 +102,81 @@ for (const board of ["<html>Not a board</html>", "{}", '{"columns":{}}']) {
 		assert.ok(!log.some((line) => line.startsWith("codex mcp add")));
 	});
 }
+
+test("registration preserves apostrophes in script paths", () => {
+	for (const mark of "'‘’‚‛") {
+		const path = "C:\\Users\\O" + mark + "Brien\\camel.mjs";
+		assert.equal(
+			quote(path, "win32"),
+			"'" + path.replace(mark, mark + mark) + "'",
+		);
+	}
+	assert.equal(quote("O'Brien", "linux"), "'O'\\''Brien'");
+});
+
+test("failed board verification leaves no local entry", async () => {
+	const { opts } = mock({ board: "{}" });
+	opts.store = () => assert.fail("must verify before saving");
+	await assert.rejects(install(opts), /Invalid board response/);
+});
+test("failed readback removes only the new credential", async () => {
+	const { opts } = mock();
+	const calls = [];
+	opts.store = (key, value) => {
+		calls.push([key, value]);
+	};
+	await assert.rejects(install(opts), /Credential not saved/);
+	assert.deepEqual(
+		calls.map(([key]) => key),
+		Array(3).fill(calls[0][0]),
+	);
+	assert.equal(calls.at(-1)[1], null);
+});
+for (const [os, operation] of [
+	["darwin", "delete-generic-password"],
+	["linux", "clear"],
+	["win32", "Remove-Item"],
+]) {
+	test("targeted credential cleanup on " + os, () => {
+		const key = "a".repeat(64);
+		vault(key, null, os, (_cmd, args, { input }) => {
+			assert.equal(input, undefined);
+			assert.ok(args.join(" ").includes(operation));
+			assert.ok(args.join(" ").includes("camel-" + key));
+			return { status: 0 };
+		});
+	});
+}
+
+test("transient redemption failures back off without repeating the claim", async () => {
+	const { opts, paths } = mock();
+	const send = opts.send,
+		delays = [];
+	const failures = [null, 429, 503];
+	opts.pause = async (ms) => delays.push(ms);
+	opts.send = async (url, init) => {
+		if (url.endsWith("/redeem") && failures.length) {
+			const status = failures.shift();
+			if (!status) throw new TypeError("offline");
+			return new Response(null, { status });
+		}
+		return send(url, init);
+	};
+	await install(opts);
+	assert.deepEqual(delays, [2000, 4000, 8000, 10000, 2000]);
+	assert.equal(paths.filter((p) => p === "claim").length, 1);
+});
+test("lost redemption response warns on terminal 404", async () => {
+	const { opts, log } = mock({ deny: true });
+	const send = opts.send;
+	let lost = true;
+	opts.send = async (url, init) => {
+		if (lost && url.endsWith("/redeem")) {
+			lost = false;
+			throw new DOMException("timeout", "TimeoutError");
+		}
+		return send(url, init);
+	};
+	await assert.rejects(install(opts), /Setup unavailable/);
+	assert.match(log.join(" "), /revoke the new token/);
+});

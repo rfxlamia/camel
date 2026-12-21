@@ -65,19 +65,20 @@ ownerSetup.route("/:id").all(async (req, res) => {
 	const id = parseWith(z.string().regex(/^[1-9]\d*$/), req.params.id);
 	if (!id.ok) return sendValidationError(res, id.body);
 	const keys = [req.workspace!.workspaceId, req.user!.id, id.data];
-	const own =
-		"workspace_id=$1 AND user_id=$2 AND id::text=$3 AND expires_at>clock_timestamp()";
+	const own = "workspace_id=$1 AND user_id=$2 AND id::text=$3";
 	if (req.method === "GET") {
 		const { rows } = await pool.query(
-			`SELECT CASE WHEN redeemed THEN 'redeemed' WHEN approved THEN 'approved' WHEN device_digest IS NULL THEN 'waiting' ELSE 'claimed' END AS state FROM ai_setups WHERE ${own}`,
+			`SELECT CASE WHEN redeemed THEN 'redeemed' WHEN approved THEN 'approved' WHEN device_digest IS NULL THEN 'waiting' ELSE 'claimed' END AS state FROM ai_setups WHERE ${own}
+ AND (expires_at>clock_timestamp() OR redeemed)`,
 			keys,
 		);
 		if (!rows.length) return res.sendStatus(404);
 		return res.json(rows[0]);
 	}
+	const active = own + " AND expires_at>clock_timestamp()";
 	if (req.method === "DELETE") {
 		const result = await pool.query(
-			"DELETE FROM ai_setups WHERE " + own + " AND NOT redeemed",
+			"DELETE FROM ai_setups WHERE " + active + " AND NOT redeemed",
 			keys,
 		);
 		return res.sendStatus(result.rowCount ? 204 : 404);
@@ -90,7 +91,7 @@ ownerSetup.route("/:id").all(async (req, res) => {
 	if (!input.ok) return sendValidationError(res, input.body);
 	const result = await pool.query(
 		"UPDATE ai_setups SET approved=true WHERE " +
-			own +
+			active +
 			" AND NOT approved AND match_code=$4",
 		[...keys, input.data.match],
 	);

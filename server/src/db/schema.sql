@@ -1280,6 +1280,7 @@ CREATE TABLE IF NOT EXISTS ai_setups (
  FOREIGN KEY(workspace_id,user_id) REFERENCES workspace_members(workspace_id,user_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS ai_setups_member ON ai_setups(workspace_id,user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ai_setups_device ON ai_setups(device_digest) WHERE device_digest IS NOT NULL;
 CREATE INDEX IF NOT EXISTS ai_setups_expiry ON ai_setups(expires_at);
 
 CREATE TABLE IF NOT EXISTS ai_tokens (

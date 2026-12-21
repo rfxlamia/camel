@@ -131,6 +131,14 @@ describe.skipIf(process.env.RUN_INTEGRATION !== "1")("Camel setup", () => {
 		expect(grants.body.scopes).toEqual(grant.scopes);
 		await request(app).delete(path(id)).expect(404);
 		expect((await request(app).get(path(id))).body.state).toBe("redeemed");
+		await pool.query(
+			"UPDATE ai_setups SET expires_at=now()-interval '2 seconds' WHERE id=$1",
+			[id],
+		);
+		await issue();
+		expect((await request(app).get(path(id))).body.state).toBe("redeemed");
+		await redeem(device).expect(404);
+		await approve(id, match).expect(404);
 	});
 	it.each([
 		"cancel",

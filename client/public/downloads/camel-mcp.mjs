@@ -220,24 +220,31 @@ export function vault(
 	platform = process.platform,
 	run = spawnSync,
 ) {
-	if (
-		!/^[a-f0-9]{64}$/.test(key) ||
-		(value !== undefined && !validToken(value))
-	)
+	if (!/^[a-f0-9]{64}$/.test(key) || (value != null && !validToken(value)))
 		throw Error("Invalid credential");
 	const name = "camel-" + key;
+	const remove = value === null;
 	let args,
-		input = value;
+		input = value ?? undefined;
 	if (platform === "darwin") {
 		args = value
 			? ["-i"]
-			: ["find-generic-password", "-a", name, "-s", "CamelMCP", "-w"];
+			: [
+					remove ? "delete-generic-password" : "find-generic-password",
+					"-a",
+					name,
+					"-s",
+					"CamelMCP",
+					...(remove ? [] : ["-w"]),
+				];
 		if (value)
 			input =
 				"add-generic-password -a " + name + " -s CamelMCP -w " + value + "\n";
 	} else if (platform === "linux") {
 		args = [
-			...(value ? ["store", "--label=Camel MCP"] : ["lookup"]),
+			...(value
+				? ["store", "--label=Camel MCP"]
+				: [remove ? "clear" : "lookup"]),
 			"camel-installation",
 			name,
 		];
@@ -249,7 +256,9 @@ export function vault(
  ` +
 			(value
 				? "New-Item -Type Directory -Force -Path $dir | Out-Null; [Console]::In.ReadToEnd() | ConvertTo-SecureString -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath $file"
-				: "$k=Get-Content -LiteralPath $file | ConvertTo-SecureString; [Console]::Write([Net.NetworkCredential]::new('', $k).Password)");
+				: remove
+					? "Remove-Item -LiteralPath $file"
+					: "$k=Get-Content -LiteralPath $file | ConvertTo-SecureString; [Console]::Write([Net.NetworkCredential]::new('', $k).Password)");
 		args = ["-NoProfile", "-NonInteractive", "-Command", script];
 	} else throw Error("Unsupported OS");
 	const result = run(programs[platform], args, {
@@ -259,7 +268,15 @@ export function vault(
 		windowsHide: true,
 	});
 	if (result.status !== 0) throw Error("Credential store unavailable");
-	if (!value) return result.stdout.trim();
+	if (value === undefined) return result.stdout.trim();
+}
+
+export function quote(value, platform = process.platform) {
+	const escaped =
+		platform === "win32"
+			? value.replace(/['\u2018-\u201b]/g, "$&$&")
+			: value.replaceAll("'", "'\\''");
+	return "'" + escaped + "'";
 }
 
 export async function install({
@@ -274,13 +291,13 @@ export async function install({
 	check(origin, workspace);
 	if (!/^setup_[a-f0-9]{64}$/.test(code)) throw Error("Invalid code");
 	const base = origin + "/api/ai/" + workspace;
-	const post = (path, data) =>
+	const post = (path, data, timeout = 10000) =>
 		send(base + "/setup/" + path, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(data),
 			redirect: "error",
-			signal: AbortSignal.timeout(10000),
+			signal: AbortSignal.timeout(timeout),
 		});
 	const claim = await post("claim", { code });
 	if (!claim.ok) throw Error("Claim failed");
@@ -289,52 +306,96 @@ export async function install({
 		throw Error("Invalid response");
 	write("Enter this device code in Camel: " + match);
 	const end = Date.now() + 300000;
-	while (Date.now() < end) {
-		await pause(2000);
-		const response = await post("redeem", { device });
-		if (response.status === 202) continue;
-		if (response.status !== 200) throw Error("Setup unavailable");
-		const { token } = await response.json();
-		if (!validToken(token)) throw Error("Invalid token");
-		const id = randomBytes(12).toString("hex");
-		const key = service(origin, workspace, id);
-		store(key, token);
-		if (store(key) !== token) throw Error("Credential not saved");
-		const get = async (path) => {
-			const result = await send(base + path, {
-				method: "GET",
-				headers: { Authorization: "Bearer " + token },
-				redirect: "error",
-				signal: AbortSignal.timeout(15000),
+	let backoff = 2000;
+	let uncertain = false;
+	try {
+		while (Date.now() < end) {
+			await pause(Math.min(backoff, end - Date.now()));
+			const remaining = end - Date.now();
+			if (remaining <= 0) break;
+			const response = await post(
+				"redeem",
+				{ device },
+				Math.min(10000, remaining),
+			).catch((error) => {
+				if (
+					error instanceof TypeError ||
+					error.name === "TimeoutError" ||
+					error.name === "AbortError"
+				)
+					return null;
+				throw error;
 			});
-			if (!result.ok) throw Error("Verification failed");
-			return result;
-		};
-		const { scopes } = await (await get("/grants")).json();
-		if (scopes.includes("tasks:read")) {
-			const board = await (await get("/board")).json();
-			if (!Array.isArray(board?.columns)) throw Error("Invalid board response");
-			write("Board read verified.");
-		} else write("Connected without board read permission.");
-		const quote = (s) =>
-			"'" +
-			s.replaceAll("'", process.platform === "win32" ? "''" : "'\\''") +
-			"'";
-		write(
-			"codex mcp add camel-" +
-				id +
-				" -- node " +
-				quote(fileURLToPath(import.meta.url)) +
-				" --stored " +
-				quote(origin) +
-				" " +
-				workspace +
-				" " +
-				id,
-		);
-		return;
+			if (!response || response.status === 429 || response.status >= 500) {
+				uncertain = true;
+				backoff = Math.min(backoff * 2, 10000);
+				continue;
+			}
+			if (response.status === 202) {
+				backoff = 2000;
+				uncertain = false;
+				continue;
+			}
+			if (response.status !== 200) throw Error("Setup unavailable");
+			uncertain = true;
+			const { token } = await response.json();
+			if (!validToken(token)) throw Error("Invalid token");
+			const id = randomBytes(12).toString("hex");
+			const key = service(origin, workspace, id);
+			const get = async (path) => {
+				const result = await send(base + path, {
+					method: "GET",
+					headers: { Authorization: "Bearer " + token },
+					redirect: "error",
+					signal: AbortSignal.timeout(15000),
+				});
+				if (!result.ok) throw Error("Verification failed");
+				return result;
+			};
+			const { scopes } = await (await get("/grants")).json();
+			if (scopes.includes("tasks:read")) {
+				const board = await (await get("/board")).json();
+				if (!Array.isArray(board?.columns))
+					throw Error("Invalid board response");
+				write("Board read verified.");
+			} else write("Connected without board read permission.");
+			try {
+				store(key, token);
+				if (store(key) !== token) throw Error("Credential not saved");
+			} catch (error) {
+				try {
+					store(key, null);
+				} catch {
+					write(
+						"Check the local credential store for camel-" +
+							key +
+							" and remove that entry if present.",
+					);
+				}
+				throw error;
+			}
+			write(
+				"codex mcp add camel-" +
+					id +
+					" -- node " +
+					quote(fileURLToPath(import.meta.url)) +
+					" --stored " +
+					quote(origin) +
+					" " +
+					workspace +
+					" " +
+					id,
+			);
+			return;
+		}
+		throw Error("Expired");
+	} catch (error) {
+		if (uncertain)
+			write(
+				"A token may have been issued. Check active tokens in Camel and revoke the new token before retrying.",
+			);
+		throw error;
 	}
-	throw Error("Expired");
 }
 async function setup(origin, workspace) {
 	const probe = spawnSync(
@@ -412,13 +473,40 @@ export async function start() {
 		}
 	}
 }
+export async function main() {
+	try {
+		await start();
+	} catch (error) {
+		const mode = process.argv[2];
+		const known = [
+			"Invalid server",
+			"Invalid installation",
+			"Missing credentials tool",
+			"Credential store unavailable",
+			"Invalid token",
+			"Claim failed",
+			"Invalid code",
+			"No setup code",
+			"Credential not saved",
+			"Setup unavailable",
+			"Expired",
+			"Verification failed",
+			"Invalid board response",
+		];
+		const hint = known.includes(error?.message)
+			? error.message
+			: mode === "--setup"
+				? "Check the server, network and setup code"
+				: mode === "--stored"
+					? "Check the stored registration"
+					: "Check CAMEL_URL, CAMEL_WORKSPACE and CAMEL_TOKEN";
+		console.error("Camel connection failed. " + hint + ".");
+		process.exitCode = 1;
+	}
+}
+
 if (
 	process.argv[1] &&
 	import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
 )
-	start().catch(() => {
-		console.error(
-			"Camel connection failed. Check the server, code and OS credential store. Revoke any newly issued token in Camel before retrying.",
-		);
-		process.exitCode = 1;
-	});
+	void main();
