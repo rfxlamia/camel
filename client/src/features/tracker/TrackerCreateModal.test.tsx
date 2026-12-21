@@ -597,6 +597,28 @@ describe("TrackerCreateModal tag integration", () => {
 		});
 	});
 
+	it("keeps the draft for a stale Backlog assignee and clears the alert on retry", async () => {
+		createWorkItem
+			.mockRejectedValueOnce(
+				new ApiError("Invalid fields", 400, undefined, undefined, {
+					columnId:
+						"column signable assignee must be a member of this workspace",
+				}),
+			)
+			.mockRejectedValueOnce(new ApiError("Full", 409));
+		renderModal();
+		fireEvent.change(getTitleInput(), { target: { value: "Release notes" } });
+		const submit = screen.getByRole("button", { name: "Create item" });
+		fireEvent.click(submit);
+		expect((await screen.findByRole("alert")).textContent).toContain(
+			"Choose a new automatic assignee for Backlog",
+		);
+		expect(getTitleInput().value).toBe("Release notes");
+		fireEvent.click(submit);
+		expect(await screen.findByText("Full")).toBeTruthy();
+		expect(screen.queryByText(/Choose a new automatic assignee/)).toBeNull();
+	});
+
 	it("preserves Tracker draft for every submit failure class", async () => {
 		createWorkItem
 			.mockRejectedValueOnce(

@@ -28,6 +28,7 @@ export type TrackerCreatePayload = {
 
 export type TaskCreateFieldErrors = Partial<
 	Record<
+		| "columnId"
 		| "title"
 		| "description"
 		| "checklist"
@@ -43,3 +44,10 @@ export type TaskCreateFieldErrors = Partial<
 		string
 	>
 >;
+
+export function backlogAssignmentError(errors?: TaskCreateFieldErrors) {
+	return errors?.columnId ===
+		"column signable assignee must be a member of this workspace"
+		? "Choose a new automatic assignee for Backlog, then try again."
+		: null;
+}

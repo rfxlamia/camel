@@ -112,7 +112,10 @@ export function useAddCardSubmit({
 	]);
 
 	useLayoutEffect(() => {
-		if (!open) return;
+		if (!open) {
+			if (fieldErrors.columnId) setFieldErrors({});
+			return;
+		}
 		const shell = editorShellRef.current;
 		if (!shell) return;
 		const selectedFieldIds = new Set(

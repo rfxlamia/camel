@@ -114,6 +114,16 @@ describe("useBoardPageActions onAddCard 409 feedback (#426)", () => {
 		return caught;
 	}
 
+	it("passes stale Backlog assignment to the composer without a network toast", async () => {
+		const failure = Object.assign(new ApiError("Invalid fields", 400), {
+			fieldErrors: {
+				columnId: "column signable assignee must be a member of this workspace",
+			},
+		});
+		expect(await addCardFailingWith(failure)).toBe(failure);
+		expect(showToast).not.toHaveBeenCalled();
+	});
+
 	it("shows the missing Backlog response instead of a WIP warning", async () => {
 		const failure = new ApiError("No Backlog column is configured", 409);
 		const caught = await addCardFailingWith(failure);
