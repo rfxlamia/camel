@@ -1,5 +1,5 @@
 import { act, render, renderHook } from "@testing-library/react";
-import { useLayoutEffect } from "react";
+import { createElement, useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	SKELETON_MIN_VISIBLE_MS,
@@ -44,10 +44,10 @@ describe("useDelayedLoading", () => {
 			}, [loading]);
 			return null;
 		}
-		const { rerender } = render(<Probe loading />);
+		const { rerender } = render(createElement(Probe, { loading: true }));
 		act(() => vi.advanceTimersByTime(SKELETON_SHOW_DELAY_MS - 1));
 
-		rerender(<Probe loading={false} />);
+		rerender(createElement(Probe, { loading: false }));
 		act(() =>
 			vi.advanceTimersByTime(SKELETON_SHOW_DELAY_MS + SKELETON_MIN_VISIBLE_MS),
 		);
