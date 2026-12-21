@@ -9,7 +9,10 @@ import {
 import { ApiError, api } from "../../api";
 import type { TaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
 import type { TaskTitleEditorHandle } from "../../shared/TaskTitleEditor";
-import type { TaskCreateFieldErrors } from "../../shared/taskCreateContracts";
+import {
+	backlogAssignmentError,
+	type TaskCreateFieldErrors,
+} from "../../shared/taskCreateContracts";
 import {
 	getTrackerTaskFieldDefinitions,
 	type TrackerFieldLockContext,
@@ -209,7 +212,7 @@ export function useTrackerCreateModal({
 			if (err instanceof ApiError && err.status === 409) {
 				setError(err.message);
 			} else if (err instanceof ApiError && err.status === 400) {
-				setError(err.message);
+				setError(backlogAssignmentError(err.fieldErrors) ?? err.message);
 				if (err.fieldErrors) {
 					setFieldErrors(err.fieldErrors);
 					if (

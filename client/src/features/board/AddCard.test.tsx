@@ -6,6 +6,7 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api";
 import { IMAGE_VALIDATION_MESSAGES } from "../../shared/imageAttachments";
 import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogProvider";
 import type {
@@ -575,6 +576,29 @@ describe("AddCard", () => {
 		expect(onAddCard).toHaveBeenCalledWith(
 			expect.objectContaining({ columnId: 42, title: "Ship it" }),
 		);
+	});
+
+	it("keeps the draft for a stale Backlog assignee and clears the alert on cancel", async () => {
+		renderAddCard(
+			vi.fn().mockRejectedValueOnce(
+				new ApiError("Invalid fields", 400, undefined, undefined, {
+					columnId:
+						"column signable assignee must be a member of this workspace",
+				}),
+			),
+		);
+		openAddCard();
+		fireEvent.change(getTitleTextarea(), {
+			target: { value: "Release notes" },
+		});
+		fireEvent.keyDown(getTitleTextarea(), { key: "Enter" });
+		expect((await screen.findByRole("alert")).textContent).toContain(
+			"Choose a new automatic assignee for Backlog",
+		);
+		expect(getTitleTextarea().value).toBe("Release notes");
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		openAddCard();
+		expect(screen.queryByRole("alert")).toBeNull();
 	});
 
 	it("Submit Board with Enter outside a popover", async () => {

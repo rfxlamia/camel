@@ -1,7 +1,10 @@
 import { useCallback, useState } from "react";
 import { ApiError, api } from "../../api";
 import type { useShowToast } from "../../shared/ToastContext";
-import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
+import {
+	type BoardCreatePayload,
+	backlogAssignmentError,
+} from "../../shared/taskCreateContracts";
 import type { useBoard } from "./BoardContext";
 import type { ColumnPatch } from "./boardTypes";
 import { NO_BACKLOG_MESSAGE } from "./taskBacklog";
@@ -28,6 +31,12 @@ export function useBoardPageActions({
 				cancelScheduledRefresh();
 				await api.createCard(activeWorkspaceId, payload);
 			} catch (err) {
+				if (
+					err instanceof ApiError &&
+					err.status === 400 &&
+					backlogAssignmentError(err.fieldErrors)
+				)
+					throw err;
 				if (err instanceof ApiError && err.status === 409) {
 					// The Backlog role changed under a stale composer (#426).
 					const noBacklog =

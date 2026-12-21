@@ -14,7 +14,10 @@ import type {
 	TaskFileCommandDefinition,
 	TaskTitleEditorHandle,
 } from "../../shared/TaskTitleEditor";
-import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
+import {
+	type BoardCreatePayload,
+	backlogAssignmentError,
+} from "../../shared/taskCreateContracts";
 import { getBoardTaskFieldDefinitions } from "../../shared/taskFieldDefinitions";
 import {
 	createInitialTaskMetadataDraft,
@@ -177,9 +180,15 @@ export default function AddCard({
 			: null;
 	}
 
+	const assignmentError = backlogAssignmentError(fieldErrors);
 	return (
 		<>
 			<p className="text-sm text-muted">{reason ?? "Creates in Backlog"}</p>
+			{assignmentError && (
+				<p role="alert" className="text-sm text-error-900">
+					{assignmentError}
+				</p>
+			)}
 			<AddCardForm
 				submitting={submitting}
 				hasUnreadyStaged={hasUnreadyStaged || atLimit}
