@@ -337,7 +337,22 @@ const listColumns = [
 ];
 
 describe("BoardPage list view column change", () => {
-	it("moves a card via the list status picker", async () => {
+	function rowInColumn(title: string, column: string) {
+		const section = screen.getByText(title).closest("section");
+		if (!section || !within(section).queryByRole("heading", { name: column }))
+			throw new Error(title + " is not in " + column);
+		return section;
+	}
+	async function openColumnPicker(title: string) {
+		const row = (await screen.findByText(title)).closest("li")!;
+		fireEvent.click(
+			within(row).getByRole("button", { name: /More properties/ }),
+		);
+		fireEvent.click(
+			screen.getByRole("button", { name: "Change column for " + title }),
+		);
+	}
+	it("moves a card via the list properties menu", async () => {
 		const setColumns = vi.fn();
 		stubBoardPageContexts(
 			{
@@ -356,7 +371,7 @@ describe("BoardPage list view column change", () => {
 			},
 		);
 		render(<BoardPage />, { wrapper: MemoryRouter });
-		fireEvent.click(await screen.findByLabelText("To Do, Ship feature"));
+		await openColumnPicker("Ship feature");
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 
 		await waitFor(() =>
@@ -389,7 +404,7 @@ describe("BoardPage list view column change", () => {
 			},
 		);
 		render(<BoardPage />, { wrapper: MemoryRouter });
-		fireEvent.click(await screen.findByLabelText("To Do, Ship feature"));
+		await openColumnPicker("Ship feature");
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 
 		await waitFor(() => expect(showToast).toHaveBeenCalled());
@@ -402,17 +417,17 @@ describe("BoardPage list view column change", () => {
 			new ApiError("conflict", 409, "version_conflict"),
 		);
 		renderListBoard(listColumns);
-		await waitFor(() => screen.getByLabelText("To Do, Ship feature"));
+		await waitFor(() => rowInColumn("Ship feature", "To Do"));
 
-		fireEvent.click(await screen.findByLabelText("To Do, Ship feature"));
+		await openColumnPicker("Ship feature");
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 		await waitFor(() =>
-			expect(screen.getByLabelText("In Progress, Ship feature")).toBeTruthy(),
+			expect(rowInColumn("Ship feature", "In Progress")).toBeTruthy(),
 		);
 
 		await waitFor(() => expect(refresh).toHaveBeenCalled());
 		expect(showToast.mock.calls[0]?.[1]).toBe("warning");
-		expect(screen.getByLabelText("To Do, Ship feature")).toBeTruthy();
+		expect(rowInColumn("Ship feature", "To Do")).toBeTruthy();
 	});
 
 	it("defers a second column pick until the first request settles", async () => {
@@ -455,15 +470,15 @@ describe("BoardPage list view column change", () => {
 				assignees: [],
 			});
 		renderListBoard(columnsWithDone);
-		await waitFor(() => screen.getByLabelText("To Do, Ship feature"));
+		await waitFor(() => rowInColumn("Ship feature", "To Do"));
 
-		fireEvent.click(await screen.findByLabelText("To Do, Ship feature"));
+		await openColumnPicker("Ship feature");
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 		await waitFor(() =>
-			expect(screen.getByLabelText("In Progress, Ship feature")).toBeTruthy(),
+			expect(rowInColumn("Ship feature", "In Progress")).toBeTruthy(),
 		);
 
-		fireEvent.click(screen.getByLabelText("In Progress, Ship feature"));
+		await openColumnPicker("Ship feature");
 		fireEvent.click(screen.getByRole("option", { name: /^Done$/ }));
 		expect(moveCard).toHaveBeenCalledTimes(1);
 
@@ -475,7 +490,7 @@ describe("BoardPage list view column change", () => {
 			version: 1,
 		});
 		await waitFor(() =>
-			expect(screen.getByLabelText("Done, Ship feature")).toBeTruthy(),
+			expect(rowInColumn("Ship feature", "Done")).toBeTruthy(),
 		);
 	});
 
@@ -518,21 +533,21 @@ describe("BoardPage list view column change", () => {
 				assignees: [],
 			});
 		renderListBoard(twoCardColumns);
-		await waitFor(() => screen.getByLabelText("To Do, Ship feature"));
+		await waitFor(() => rowInColumn("Ship feature", "To Do"));
 
-		fireEvent.click(await screen.findByLabelText("To Do, Ship feature"));
+		await openColumnPicker("Ship feature");
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 
-		fireEvent.click(screen.getByLabelText("To Do, Other task"));
+		await openColumnPicker("Other task");
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 		await waitFor(() =>
-			expect(screen.getByLabelText("In Progress, Other task")).toBeTruthy(),
+			expect(rowInColumn("Other task", "In Progress")).toBeTruthy(),
 		);
 
 		rejectFirst?.(new Error("network down"));
 		await waitFor(() => expect(showToast).toHaveBeenCalled());
-		expect(screen.getByLabelText("To Do, Ship feature")).toBeTruthy();
-		expect(screen.getByLabelText("In Progress, Other task")).toBeTruthy();
+		expect(rowInColumn("Ship feature", "To Do")).toBeTruthy();
+		expect(rowInColumn("Other task", "In Progress")).toBeTruthy();
 	});
 
 	it("completes a queued A→B→A move using refreshed card state", async () => {
@@ -559,15 +574,15 @@ describe("BoardPage list view column change", () => {
 				assignees: [],
 			});
 		renderListBoard(listColumns);
-		await waitFor(() => screen.getByLabelText("To Do, Ship feature"));
+		await waitFor(() => rowInColumn("Ship feature", "To Do"));
 
-		fireEvent.click(await screen.findByLabelText("To Do, Ship feature"));
+		await openColumnPicker("Ship feature");
 		fireEvent.click(screen.getByRole("option", { name: /In Progress/ }));
 		await waitFor(() =>
-			expect(screen.getByLabelText("In Progress, Ship feature")).toBeTruthy(),
+			expect(rowInColumn("Ship feature", "In Progress")).toBeTruthy(),
 		);
 
-		fireEvent.click(screen.getByLabelText("In Progress, Ship feature"));
+		await openColumnPicker("Ship feature");
 		fireEvent.click(screen.getByRole("option", { name: /To Do/ }));
 		expect(moveCard).toHaveBeenCalledTimes(1);
 
@@ -592,7 +607,7 @@ describe("BoardPage list view column change", () => {
 			version: 2,
 		});
 		await waitFor(() =>
-			expect(screen.getByLabelText("To Do, Ship feature")).toBeTruthy(),
+			expect(rowInColumn("Ship feature", "To Do")).toBeTruthy(),
 		);
 	});
 });
