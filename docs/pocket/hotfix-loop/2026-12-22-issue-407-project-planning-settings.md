@@ -17,7 +17,7 @@
 | AC3 | (issue 2, ADR "Identity, ownership and access") Through the API and the project page, Owners and Admins can appoint several workspace members as Project Managers of one project and remove them. The person who creates a project becomes its Project Manager. Project Managers and members get 403 when they try to appoint or remove. Appointing someone outside the workspace gets 404. A person who leaves the workspace stops being a Project Manager. | PASS | same integration file ("project managers", "appointing and removing managers") and page tests ("managers") @ 8808c30 |
 | AC4 | (issue 3: "Persist settings across reloads with project isolation") A saved setting comes back from a fresh load. Changing project A changes neither the settings, managers nor version of project B in the same workspace. A settings change with a stale version gets 409 and changes nothing. Appointing or removing a manager neither needs nor changes the project version. | PASS | same integration file (GET after PATCH, sibling project, stale version) and page tests (fresh mount, 409, late reloads) @ 8808c30 |
 | AC5 | (issue 4: "Preserve tasks and history when switching settings") Turning each setting on and off leaves every work item of the project with the same ID, key, status, column, phase, dates, position and version, and leaves every earlier activity event unchanged. The change itself is recorded as activity. | PASS | same integration file ("leaves cards and earlier events untouched") @ 8808c30 |
-| AC6 | (issue Verification, plus the owner's rule "at least one e2e") Two projects are configured differently: A has both settings off, B has time estimates on, and each has a task. In the browser, sprint planning is turned on for A. After a page load A shows sprint planning on and time estimates off, B still has only time estimates on, and both tasks keep their IDs and keys. | FAILING | — |
+| AC6 | (issue Verification, plus the owner's rule "at least one e2e") Two projects are configured differently: A has both settings off, B has time estimates on, and each has a task. In the browser, sprint planning is turned on for A. After a page load A shows sprint planning on and time estimates off, B still has only time estimates on, and both tasks keep their IDs and keys. | PASS | CI `ui-screenshots` job on PR #465: "sprint planning can be turned on for one of two projects" and "project settings survive the page load and stay per project" passed on d5271c8 (code as of 8808c30) |
 
 Assumed defaults:
 
@@ -126,6 +126,7 @@ File budget: 20 at most, in one PR. (Actual: 24 with this ledger. A required hea
 
 - 2026-12-23 C7 DONE 8808c30. Red first: 5 of 6 new tests failed (the sixth guards against over-blocking). Green: page 83 passed.
 - 2026-12-23 Closing gate round 2 on 8808c30: `make test-gate` exit 0 (guards 182, server 1910, client 2898, feature modules 192), `make build` and `make check` exit 0, settings integration 34 passed; no server file changed since the full integration run. AC re-audit: PASS, AC6 pending CI.
+- 2026-12-23 PR #465 opened. First CI run green, including both new e2e tests, so AC6 is PASS and all six criteria are met.
 
 ## Amendments
 
