@@ -9,6 +9,7 @@ import { deleteProjectTransaction } from "./tracker-project-delete.js";
 import {
 	appointManager,
 	loadProjectAccess,
+	trackerProjectManagersRouter,
 } from "./tracker-project-managers.js";
 import {
 	loadPhasesForProjects,
@@ -27,6 +28,7 @@ import {
 
 export const trackerProjectsRouter = Router({ mergeParams: true });
 trackerProjectsRouter.use(trackerProjectSettingsRouter);
+trackerProjectsRouter.use(trackerProjectManagersRouter);
 
 trackerProjectsRouter.get(
 	"/tracker/projects",

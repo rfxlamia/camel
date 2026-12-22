@@ -59,7 +59,12 @@ const MEMBER = {
 	username: "plan-member",
 	displayName: "Plan Member",
 };
-const USERS = [OWNER, ADMIN, MEMBER];
+const OUTSIDER = {
+	id: 74074,
+	username: "plan-outsider",
+	displayName: "Plan Outsider",
+};
+const USERS = [OWNER, ADMIN, MEMBER, OUTSIDER];
 const PROJECTS = `/api/workspaces/${WORKSPACE_ID}/tracker/projects`;
 
 const app = express();
@@ -466,6 +471,139 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project settings", () => {
 				"DELETE FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
 				[WORKSPACE_ID, MEMBER.id],
 			);
+			expect((await listed(id)).managers).toEqual([]);
+		});
+	});
+
+	describe("appointing and removing managers", () => {
+		const managerPath = (projectId: number, userId: number | string) =>
+			`${PROJECTS}/${projectId}/managers/${userId}`;
+		const put = (projectId: number, user: { id: number | string }) =>
+			request(app).put(managerPath(projectId, user.id));
+		const remove = (projectId: number, user: { id: number | string }) =>
+			request(app).delete(managerPath(projectId, user.id));
+		const ids = (managers: { userId: number }[]) =>
+			managers.map((m) => m.userId);
+
+		it.each([
+			["owner", OWNER],
+			["admin", ADMIN],
+		])("lets an %s appoint several people and remove one", async (_r, user) => {
+			actAs(user);
+			const release = await insertProject("Release");
+			const support = await insertProject("Support");
+			expect((await put(support, OWNER)).status).toBe(200);
+
+			expect((await put(release, MEMBER)).status).toBe(200);
+			const second = await put(release, ADMIN);
+			expect(second.status).toBe(200);
+			expect(ids(second.body.managers)).toEqual([MEMBER.id, ADMIN.id]);
+			expect(ids((await listed(release)).managers)).toEqual([
+				MEMBER.id,
+				ADMIN.id,
+			]);
+
+			const removed = await remove(release, MEMBER);
+			expect(removed.status).toBe(200);
+			expect(ids(removed.body.managers)).toEqual([ADMIN.id]);
+			const after = await listed(release);
+			expect(ids(after.managers)).toEqual([ADMIN.id]);
+			expect(after.version).toBe(1);
+			expect(ids((await listed(support)).managers)).toEqual([OWNER.id]);
+
+			const who = (u: typeof OWNER) => ({
+				userId: u.id,
+				displayName: u.displayName,
+			});
+			expect((await events()).slice(1).map((e) => e.payload)).toEqual([
+				{ projectId: release, name: "Release", managerAdded: who(MEMBER) },
+				{ projectId: release, name: "Release", managerAdded: who(ADMIN) },
+				{ projectId: release, name: "Release", managerRemoved: who(MEMBER) },
+			]);
+		});
+
+		it("does nothing when the person is already in the wanted state", async () => {
+			const id = await insertProject("Release");
+			await put(id, MEMBER);
+			const before = await events();
+			mockPublishEvent.mockClear();
+			const again = await put(id, MEMBER);
+			expect(again.status).toBe(200);
+			expect(ids(again.body.managers)).toEqual([MEMBER.id]);
+			const absent = await remove(id, ADMIN);
+			expect(absent.status).toBe(200);
+			expect(ids(absent.body.managers)).toEqual([MEMBER.id]);
+			expect(await events()).toEqual(before);
+			expect(mockPublishEvent).not.toHaveBeenCalled();
+		});
+
+		it("refuses members and project managers", async () => {
+			const release = await insertProject("Release");
+			const support = await insertProject("Support");
+			await put(release, MEMBER);
+			await put(support, ADMIN);
+			actAs(MEMBER);
+			for (const res of [
+				await put(release, ADMIN),
+				await remove(release, MEMBER),
+				await put(support, MEMBER),
+				await remove(support, ADMIN),
+			]) {
+				expect(res.status).toBe(403);
+			}
+			expect(ids((await listed(release)).managers)).toEqual([MEMBER.id]);
+			expect(ids((await listed(support)).managers)).toEqual([ADMIN.id]);
+		});
+
+		it("answers 404 outside the workspace and 400 for a bad user id", async () => {
+			const id = await insertProject("Release");
+			expect((await put(id, OUTSIDER)).status).toBe(404);
+			expect((await put(id, { id: "me" })).status).toBe(400);
+			expect((await listed(id)).managers).toEqual([]);
+
+			const deleted = await insertProject("Gone");
+			await q("UPDATE tracker_projects SET deleted_at = now() WHERE id = $1", [
+				deleted,
+			]);
+			const foreign = await insertProject("Foreign", OTHER_WORKSPACE_ID);
+			for (const projectId of [deleted, foreign]) {
+				expect((await put(projectId, MEMBER)).status).toBe(404);
+				expect((await remove(projectId, MEMBER)).status).toBe(404);
+			}
+		});
+
+		it("drops a manager removed from the workspace, also after they rejoin", async () => {
+			const id = await insertProject("Release");
+			expect((await put(id, MEMBER)).status).toBe(200);
+			const res = await request(app).delete(
+				`/api/workspaces/${WORKSPACE_ID}/members/${MEMBER.id}`,
+			);
+			expect(res.status).toBeLessThan(300);
+			expect((await listed(id)).managers).toEqual([]);
+			await q(
+				"INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, 'member')",
+				[WORKSPACE_ID, MEMBER.id],
+			);
+			expect((await listed(id)).managers).toEqual([]);
+		});
+
+		it("answers 404 when the membership ends while the appointment waits", async () => {
+			const id = await insertProject("Release");
+			let pending: Promise<request.Response> | undefined;
+			await whileHolding(
+				"SELECT id FROM workspaces WHERE id = $1 FOR UPDATE",
+				WORKSPACE_ID,
+				async (holder, pid) => {
+					pending = put(id, MEMBER).then((res) => res);
+					await waitUntilBlockedBy(pid);
+					await holder.query(
+						"DELETE FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
+						[WORKSPACE_ID, MEMBER.id],
+					);
+					await holder.query("COMMIT");
+				},
+			);
+			expect((await pending)?.status).toBe(404);
 			expect((await listed(id)).managers).toEqual([]);
 		});
 	});

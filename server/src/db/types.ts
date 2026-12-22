@@ -16,12 +16,7 @@ import type {
 } from "./types-agent-chat.js";
 import type { CollabTables } from "./types-collab.js";
 import type { GithubTables } from "./types-github.js";
-import type {
-	TrackerPhases,
-	TrackerProjectManagers,
-	TrackerProjects,
-	TrackerVocabularies,
-} from "./types-tracker.js";
+import type { TrackerTables } from "./types-tracker.js";
 
 export * from "./types-agent-chat.js";
 export * from "./types-collab.js";
@@ -267,7 +262,7 @@ export interface WorkspaceSettings {
 	workspace_id: number;
 }
 
-export interface DB extends CollabTables, GithubTables {
+export interface DB extends CollabTables, GithubTables, TrackerTables {
 	agent_artifacts: AgentArtifacts;
 	agent_boards: AgentBoards;
 	agent_card_outputs: AgentCardOutputs;
@@ -290,10 +285,6 @@ export interface DB extends CollabTables, GithubTables {
 	notifications: Notifications;
 	sessions: Sessions;
 	settings: Settings;
-	tracker_phases: TrackerPhases;
-	tracker_project_managers: TrackerProjectManagers;
-	tracker_projects: TrackerProjects;
-	tracker_vocabularies: TrackerVocabularies;
 	users: Users;
 	workspace_invite_links: WorkspaceInviteLinks;
 	workspace_invites: WorkspaceInvites;

@@ -48,3 +48,10 @@ export interface TrackerVocabularies {
 	slot: "backlog" | "todo" | "in_progress" | "done" | "canceled" | null;
 	workspace_id: number;
 }
+
+export interface TrackerTables {
+	tracker_phases: TrackerPhases;
+	tracker_project_managers: TrackerProjectManagers;
+	tracker_projects: TrackerProjects;
+	tracker_vocabularies: TrackerVocabularies;
+}
