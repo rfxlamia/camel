@@ -86,17 +86,20 @@ export default function TrackerProjectSettingsDialog({
 			await action();
 			return true;
 		} catch (err) {
-			// Refused or outdated: what is on screen is wrong, so load it again.
-			if (err instanceof ApiError && [403, 404, 409].includes(err.status)) {
-				setError(
-					err.status === 409
-						? "Someone else updated this project first. These are the latest settings."
-						: err.message,
-				);
-				await onReload();
-			} else {
+			const status = err instanceof ApiError ? err.status : 0;
+			if (status === 0) {
 				setError(`${failure} Check your connection and try again.`);
+			} else if (status >= 500) {
+				setError(`${failure} Try again.`);
+			} else {
+				setError(
+					status === 409
+						? "Someone else updated this project first. These are the latest settings."
+						: (err as ApiError).message,
+				);
 			}
+			// Refused or outdated: what is on screen is wrong, so load it again.
+			if ([403, 404, 409].includes(status)) await onReload();
 			return false;
 		} finally {
 			savingRef.current = false;

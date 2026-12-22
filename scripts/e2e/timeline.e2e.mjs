@@ -131,6 +131,11 @@ async function expectSettings(dialog, { sprints, estimates }) {
 }
 
 async function closeSettings(dialog) {
+	// Escape is ignored while a save finishes.
+	await page.waitForFunction(
+		(el) => el?.getAttribute("aria-busy") === "false",
+		await dialog.elementHandle(),
+	);
 	await page.keyboard.press("Escape");
 	await dialog.waitFor({ state: "detached" });
 	await page.waitForFunction(

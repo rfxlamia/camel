@@ -1839,6 +1839,123 @@ describe("TrackerProjectPage project settings", () => {
 		expect(mockListTrackerProjects).toHaveBeenCalledTimes(2);
 	});
 
+	it.each([
+		[429, "Too many requests", "Too many requests"],
+		[500, "internal server error", "Couldn't save this setting. Try again."],
+	])("does not blame the connection for a %i", async (status, text, shown) => {
+		mockUpdateSettings.mockRejectedValueOnce(new ApiError(text, status));
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		fireEvent.click(box(dialog, "Sprint planning"));
+		expect((await dialog.findByRole("alert")).textContent).toBe(shown);
+	});
+
+	describe("with live reloads", () => {
+		let emit: (event: unknown) => void;
+
+		beforeEach(() => {
+			mockUseBoard.mockReturnValue({
+				subscribeTrackerEvents: (handler: typeof emit) => {
+					emit = handler;
+					return () => {};
+				},
+			});
+		});
+
+		/** Starts a live reload whose project list is `loaded`; finish it later. */
+		function slowReload(loaded: unknown[]) {
+			const items = deferred<unknown[]>();
+			mockListTrackerProjects.mockResolvedValueOnce(loaded);
+			mockListWorkItems.mockReturnValueOnce(items.promise);
+			act(() => emit({ type: "tracker.phase.updated" }));
+			return () => act(async () => items.resolve([]));
+		}
+
+		it("keeps a saved setting when an older reload answers late", async () => {
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			const finish = slowReload([managed]);
+			mockUpdateSettings.mockResolvedValueOnce({
+				...managed,
+				version: 2,
+				sprintsEnabled: true,
+			});
+			fireEvent.click(box(dialog, "Sprint planning"));
+			await waitFor(() =>
+				expect(box(dialog, "Sprint planning").checked).toBe(true),
+			);
+			await finish();
+			expect(box(dialog, "Sprint planning").checked).toBe(true);
+
+			mockUpdateSettings.mockResolvedValueOnce({ ...managed, version: 3 });
+			fireEvent.click(box(dialog, "Sprint planning"));
+			await waitFor(() =>
+				expect(mockUpdateSettings).toHaveBeenLastCalledWith(7, 1, {
+					version: 2,
+					sprintsEnabled: false,
+				}),
+			);
+			await waitFor(() =>
+				expect(box(dialog, "Sprint planning").checked).toBe(false),
+			);
+		});
+
+		it("keeps a newer project when a save answers after its reload", async () => {
+			const save = deferred<unknown>();
+			mockUpdateSettings.mockReturnValueOnce(save.promise);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			fireEvent.click(box(dialog, "Sprint planning"));
+			await slowReload([
+				{
+					...managed,
+					version: 3,
+					sprintsEnabled: true,
+					timeEstimatesEnabled: true,
+				},
+			])();
+			await act(async () =>
+				save.resolve({ ...managed, version: 2, sprintsEnabled: true }),
+			);
+			expect(box(dialog, "Time estimates").checked).toBe(true);
+		});
+
+		it("keeps a new manager when an older reload answers late", async () => {
+			const ana = { userId: 11, username: "ana", displayName: "Ana" };
+			const base = { ...managed, canAppoint: true, managers: [] };
+			mockGetWorkspaceMembers.mockResolvedValue({
+				members: [{ ...ana, role: "member" }],
+			});
+			mockAddManager.mockReset().mockResolvedValue({ managers: [ana] });
+			mockListTrackerProjects.mockResolvedValue([base]);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			const finish = slowReload([base]);
+			mockListTrackerProjects.mockResolvedValue([{ ...base, managers: [ana] }]);
+			fireEvent.change(dialog.getByLabelText("Add a manager"), {
+				target: { value: "11" },
+			});
+			fireEvent.click(dialog.getByRole("button", { name: "Add" }));
+			await dialog.findByText("Ana (@ana) is now a manager.");
+			await finish();
+			expect(dialog.getByRole("button", { name: /^Remove Ana/ })).toBeTruthy();
+		});
+
+		it("still shows other people's changes at the same version", async () => {
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			await slowReload([
+				{
+					...managed,
+					phases: [persiapan, makePhase({ id: 12, name: "Uji coba" })],
+					managers: [{ userId: 12, username: "budi", displayName: "Budi" }],
+				},
+			])();
+			expect(dialog.getByText("Budi")).toBeTruthy();
+			expect(screen.getByTestId("phase-Uji coba")).toBeTruthy();
+		});
+	});
+
 	it("keeps the old value and says so when the save fails", async () => {
 		mockUpdateSettings.mockRejectedValueOnce(new Error("offline"));
 		render(<TrackerProjectPage />);
