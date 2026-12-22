@@ -9,6 +9,7 @@ import {
 	TrackerProjectIconDialog,
 	TrackerProjectNotice,
 	TrackerProjectPhaseList,
+	TrackerProjectSettingsDialog,
 	TrackerTimelinePanel,
 	useTrackerProjectActions,
 	useTrackerProjectData,
@@ -45,6 +46,9 @@ export default function TrackerProjectPage() {
 	const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
 	const [createOpen, setCreateOpen] = useState(false);
 	const [createPhaseId, setCreatePhaseId] = useState<number | null>(null);
+	const [settingsProjectId, setSettingsProjectId] = useState<number | null>(
+		null,
+	);
 	const collapsedKeysRef = useRef(collapsedKeys);
 	collapsedKeysRef.current = collapsedKeys;
 
@@ -52,6 +56,7 @@ export default function TrackerProjectPage() {
 	const projectIdValid = Number.isInteger(projectId) && projectId > 0;
 
 	useEffect(() => {
+		setSettingsProjectId(null);
 		if (!projectIdValid) return;
 		setCollapsedKeys(readCollapsedPhases(projectId));
 	}, [projectId, projectIdValid]);
@@ -64,6 +69,10 @@ export default function TrackerProjectPage() {
 		subscribeCardEvents,
 	});
 	const { project, projectItems, statuses, priorities, loadData } = data;
+
+	useEffect(() => {
+		if (data.loadError) setSettingsProjectId(null);
+	}, [data.loadError]);
 
 	const actions = useTrackerProjectActions({
 		workspaceId: activeWorkspaceId,
@@ -157,6 +166,7 @@ export default function TrackerProjectPage() {
 				onMenuOpenChange={actions.setProjectMenuOpen}
 				onOpenDelete={() => actions.setProjectDeleteOpen(true)}
 				onOpenIcon={iconActions.openIconDialog}
+				onOpenSettings={() => setSettingsProjectId(project.id)}
 			/>
 
 			<div className="@container/project">
@@ -222,6 +232,16 @@ export default function TrackerProjectPage() {
 					saving={iconActions.savingIcon}
 					onSave={iconActions.saveIcon}
 					onClose={iconActions.closeIconDialog}
+				/>
+			)}
+
+			{settingsProjectId === project.id && (
+				<TrackerProjectSettingsDialog
+					workspaceId={activeWorkspaceId}
+					project={project}
+					onUpdated={data.updateProjectInState}
+					onReload={loadData}
+					onClose={() => setSettingsProjectId(null)}
 				/>
 			)}
 

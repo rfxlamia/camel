@@ -126,6 +126,7 @@ describe("api compatibility surface", () => {
 				"updateTrackerItem",
 				"updateTrackerPhase",
 				"updateTrackerProject",
+				"updateTrackerProjectSettings",
 				"updateWorkItem",
 				"updateWorkspace",
 				"updateWorkspaceMemberRole",
@@ -241,6 +242,26 @@ describe("shared request boundary", () => {
 			["/api/avatars/me", "DELETE"],
 		]);
 		expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual(config);
+	});
+
+	it("updateTrackerProjectSettings patches only the settings it is given", async () => {
+		mockFetch.mockClear();
+		mockFetch.mockResolvedValueOnce({
+			ok: true,
+			status: 200,
+			json: () => Promise.resolve({ id: 3 }),
+		});
+		const { api } = await import("./api");
+		await api.updateTrackerProjectSettings(7, 3, {
+			version: 4,
+			sprintsEnabled: true,
+		});
+		const [url, init] = mockFetch.mock.calls[0];
+		expect([url, init.method]).toEqual([
+			"/api/workspaces/7/tracker/projects/3/settings",
+			"PATCH",
+		]);
+		expect(JSON.parse(init.body)).toEqual({ version: 4, sprintsEnabled: true });
 	});
 
 	it("changePassword posts current and new password to /auth/change-password", async () => {

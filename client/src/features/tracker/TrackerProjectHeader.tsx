@@ -20,6 +20,7 @@ interface Props {
 	onMenuOpenChange: (open: boolean) => void;
 	onOpenDelete: () => void;
 	onOpenIcon: () => void;
+	onOpenSettings: () => void;
 }
 
 export default function TrackerProjectHeader({
@@ -35,8 +36,10 @@ export default function TrackerProjectHeader({
 	onMenuOpenChange,
 	onOpenDelete,
 	onOpenIcon,
+	onOpenSettings,
 }: Props) {
 	const menuRef = useRef<HTMLDivElement>(null);
+	const menuButtonRef = useRef<HTMLButtonElement>(null);
 
 	useEffect(() => {
 		if (!menuOpen) return;
@@ -117,6 +120,7 @@ export default function TrackerProjectHeader({
 					</button>
 					<div ref={menuRef} className="relative">
 						<button
+							ref={menuButtonRef}
 							type="button"
 							aria-label="Project menu"
 							aria-haspopup="menu"
@@ -141,6 +145,20 @@ export default function TrackerProjectHeader({
 									className="w-full px-3 py-1.5 text-left text-neutral-700 text-sm hover:bg-neutral-100"
 								>
 									Change icon
+								</button>
+								<button
+									type="button"
+									role="menuitem"
+									onClick={() => {
+										// The menu item is about to unmount; the dialog hands
+										// focus back to whatever has it when it opens.
+										menuButtonRef.current?.focus();
+										onMenuOpenChange(false);
+										onOpenSettings();
+									}}
+									className="w-full px-3 py-1.5 text-left text-neutral-700 text-sm hover:bg-neutral-100"
+								>
+									Project settings
 								</button>
 								<button
 									type="button"

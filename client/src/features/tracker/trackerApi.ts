@@ -144,6 +144,23 @@ export function createTrackerApi(request: ApiRequest) {
 				},
 			),
 
+		updateTrackerProjectSettings: (
+			workspaceId: number,
+			id: number,
+			patch: {
+				version: number;
+				sprintsEnabled?: boolean;
+				timeEstimatesEnabled?: boolean;
+			},
+		) =>
+			request<TrackerProject>(
+				`/workspaces/${workspaceId}/tracker/projects/${id}/settings`,
+				{
+					method: "PATCH",
+					body: JSON.stringify(patch),
+				},
+			),
+
 		deleteTrackerProject: (workspaceId: number, id: number) =>
 			request<void>(`/workspaces/${workspaceId}/tracker/projects/${id}`, {
 				method: "DELETE",

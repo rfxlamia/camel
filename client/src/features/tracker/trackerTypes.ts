@@ -91,6 +91,11 @@ export interface TrackerProject {
 	endDate: string | null;
 	position: number;
 	version: number;
+	/** Optional planning settings; absent means off. */
+	sprintsEnabled?: boolean;
+	timeEstimatesEnabled?: boolean;
+	/** Whether the signed-in person may change this project's settings. */
+	canManage?: boolean;
 	phases: TrackerPhase[];
 	createdAt?: string;
 	updatedAt?: string;

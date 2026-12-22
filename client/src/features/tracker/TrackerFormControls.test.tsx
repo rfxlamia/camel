@@ -68,6 +68,7 @@ describe("Tracker form fields (C17)", () => {
 					onMenuOpenChange={vi.fn()}
 					onOpenDelete={vi.fn()}
 					onOpenIcon={vi.fn()}
+					onOpenSettings={vi.fn()}
 				/>
 			</MemoryRouter>,
 		);
