@@ -1,0 +1,461 @@
+// server/src/modules/tracker/tracker-project-settings.integration.test.ts
+// Requires PostgreSQL. Gated: RUN_INTEGRATION=1
+// Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-project-settings.integration.test.ts
+// Planning settings per project (#407): who may change them, isolation between
+// projects, version locking, and no effect on work items or history.
+import "dotenv/config";
+import cookieParser from "cookie-parser";
+import express from "express";
+import type { PoolClient } from "pg";
+import request from "supertest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { currentUser, mockPublishEvent } = vi.hoisted(() => ({
+	currentUser: { id: 0, username: "", displayName: "" },
+	mockPublishEvent: vi.fn(),
+}));
+
+vi.mock("../../db/redis.js", () => ({
+	getRedisClient: vi.fn(),
+	connectRedis: vi.fn(),
+}));
+
+vi.mock("../../realtime.js", () => ({
+	publishEvent: mockPublishEvent,
+	clearPresence: vi.fn().mockResolvedValue(undefined),
+	heartbeat: vi.fn(),
+	onlineUsers: vi.fn().mockResolvedValue([]),
+	sseHandler: vi.fn(),
+	createRealtimeHub: vi.fn(),
+	initRealtime: vi.fn(),
+	workspaceEventChannel: vi.fn(),
+	workspacePresenceKey: vi.fn(),
+	workspacePresencePattern: vi.fn(),
+}));
+
+vi.mock("../../auth.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../auth.js")>();
+	return {
+		...actual,
+		requireAuth: (req: any, _res: any, next: any) => {
+			req.user = { ...currentUser };
+			next();
+		},
+	};
+});
+
+import { seedTrackerVocabulary } from "../../core/tracker-vocabulary-seed.js";
+import { db } from "../../db/kysely.js";
+import { pool } from "../../db/pool.js";
+import { createErrorHandler } from "../../middleware/error-handler.js";
+import { api } from "../../routes.js";
+
+const WORKSPACE_ID = 74070; // Isolated from every other integration test.
+const OTHER_WORKSPACE_ID = 74079;
+const OWNER = { id: 74071, username: "plan-owner", displayName: "Plan Owner" };
+const ADMIN = { id: 74072, username: "plan-admin", displayName: "Plan Admin" };
+const MEMBER = {
+	id: 74073,
+	username: "plan-member",
+	displayName: "Plan Member",
+};
+const USERS = [OWNER, ADMIN, MEMBER];
+const PROJECTS = `/api/workspaces/${WORKSPACE_ID}/tracker/projects`;
+
+const app = express();
+app.use(express.json());
+app.use(cookieParser());
+app.use("/api", api);
+app.use(createErrorHandler());
+
+async function q<T = any>(text: string, params: unknown[] = []): Promise<T[]> {
+	return (await pool.query(text, params)).rows as T[];
+}
+
+function actAs(user: typeof OWNER) {
+	Object.assign(currentUser, user);
+}
+
+async function cleanup() {
+	const ids = [WORKSPACE_ID, OTHER_WORKSPACE_ID];
+	await q("DELETE FROM card_events WHERE workspace_id = ANY($1)", [ids]);
+	await q("DELETE FROM cards WHERE workspace_id = ANY($1)", [ids]);
+	await q("DELETE FROM tracker_projects WHERE workspace_id = ANY($1)", [ids]);
+	await q("DELETE FROM columns WHERE workspace_id = ANY($1)", [ids]);
+	await q("DELETE FROM tracker_vocabularies WHERE workspace_id = ANY($1)", [
+		ids,
+	]);
+	await q("DELETE FROM workspaces WHERE id = ANY($1)", [ids]);
+	await q("DELETE FROM users WHERE id = ANY($1)", [USERS.map((u) => u.id)]);
+}
+
+async function setup() {
+	await cleanup();
+	for (const user of USERS) {
+		await q(
+			`INSERT INTO users (id, username, display_name, password_hash)
+			 VALUES ($1, $2, $3, 'hashed')`,
+			[user.id, user.username, user.displayName],
+		);
+	}
+	for (const id of [WORKSPACE_ID, OTHER_WORKSPACE_ID]) {
+		await q(
+			`INSERT INTO workspaces (id, name, owner_user_id, is_personal)
+			 VALUES ($1, 'Planning', $2, false)`,
+			[id, OWNER.id],
+		);
+	}
+	for (const [user, role] of [
+		[OWNER, "owner"],
+		[ADMIN, "admin"],
+		[MEMBER, "member"],
+	] as const) {
+		await q(
+			"INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, $3)",
+			[WORKSPACE_ID, user.id, role],
+		);
+	}
+	mockPublishEvent.mockReset();
+	mockPublishEvent.mockResolvedValue(undefined);
+	actAs(OWNER);
+}
+
+/** A project row as it was before this feature: no creator, all defaults. */
+async function insertProject(name: string, workspaceId = WORKSPACE_ID) {
+	const [row] = await q<{ id: number }>(
+		"INSERT INTO tracker_projects (workspace_id, name, position) VALUES ($1, $2, 1024) RETURNING id",
+		[workspaceId, name],
+	);
+	return row!.id;
+}
+
+const settingsPath = (id: number) => `${PROJECTS}/${id}/settings`;
+
+function patchSettings(id: number, body: object) {
+	return request(app).patch(settingsPath(id)).send(body);
+}
+
+async function listed(id: number) {
+	const res = await request(app).get(PROJECTS);
+	expect(res.status).toBe(200);
+	const project = res.body.find((p: { id: number }) => p.id === id);
+	expect(project).toBeDefined();
+	return project;
+}
+
+const projectRow = async (id: number) =>
+	(await q("SELECT * FROM tracker_projects WHERE id = $1", [id]))[0];
+
+const events = () =>
+	q("SELECT * FROM card_events WHERE workspace_id = $1 ORDER BY id", [
+		WORKSPACE_ID,
+	]);
+
+/** Runs `work` while another connection holds `lockSql`, then releases it. */
+async function whileHolding(
+	lockSql: string,
+	id: number,
+	work: (holder: PoolClient, pid: number) => Promise<void>,
+) {
+	const holder = await pool.connect();
+	try {
+		await holder.query("BEGIN");
+		const pid = (await holder.query("SELECT pg_backend_pid() AS pid")).rows[0]
+			.pid as number;
+		await holder.query(lockSql, [id]);
+		await work(holder, pid);
+	} finally {
+		await holder.query("ROLLBACK");
+		holder.release();
+	}
+}
+
+async function waitUntilBlockedBy(pid: number) {
+	await vi.waitFor(
+		async () => {
+			const [row] = await q<{ n: number }>(
+				"SELECT count(*)::int AS n FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
+				[pid],
+			);
+			expect(row!.n).toBeGreaterThan(0);
+		},
+		{ timeout: 5000, interval: 25 },
+	);
+}
+
+describe.skipIf(!process.env.RUN_INTEGRATION)("project settings", () => {
+	beforeEach(setup);
+
+	afterAll(async () => {
+		await cleanup();
+		await pool.end();
+	});
+
+	describe("defaults", () => {
+		it("keeps both settings off for existing and new projects", async () => {
+			const existing = await insertProject("Existing");
+			const created = await request(app).post(PROJECTS).send({ name: "New" });
+			expect(created.status).toBe(201);
+			const off = { sprintsEnabled: false, timeEstimatesEnabled: false };
+			expect(created.body).toMatchObject(off);
+			expect(await listed(existing)).toMatchObject({ ...off, version: 1 });
+			expect(await listed(created.body.id)).toMatchObject(off);
+		});
+	});
+
+	describe("changing settings", () => {
+		it.each([
+			["owner", OWNER],
+			["admin", ADMIN],
+		])("lets an %s change each setting on its own", async (_role, user) => {
+			actAs(user);
+			const id = await insertProject("Release");
+
+			const sprints = await patchSettings(id, {
+				version: 1,
+				sprintsEnabled: true,
+			});
+			expect(sprints.status).toBe(200);
+			expect(sprints.body).toMatchObject({
+				id,
+				version: 2,
+				sprintsEnabled: true,
+				timeEstimatesEnabled: false,
+			});
+
+			const estimates = await patchSettings(id, {
+				version: 2,
+				timeEstimatesEnabled: true,
+			});
+			expect(estimates.status).toBe(200);
+			expect(await listed(id)).toMatchObject({
+				version: 3,
+				sprintsEnabled: true,
+				timeEstimatesEnabled: true,
+			});
+
+			await patchSettings(id, { version: 3, sprintsEnabled: false });
+			expect(await listed(id)).toMatchObject({
+				sprintsEnabled: false,
+				timeEstimatesEnabled: true,
+			});
+		});
+
+		it("changes both settings in one request and answers with the phases", async () => {
+			const id = await insertProject("Release");
+			await q(
+				"INSERT INTO tracker_phases (project_id, name, position) VALUES ($1, 'Build', 1024)",
+				[id],
+			);
+			const res = await patchSettings(id, {
+				version: 1,
+				sprintsEnabled: true,
+				timeEstimatesEnabled: true,
+			});
+			expect(res.status).toBe(200);
+			expect(res.body).toMatchObject({
+				version: 2,
+				sprintsEnabled: true,
+				timeEstimatesEnabled: true,
+				phases: [{ name: "Build" }],
+			});
+			expect(mockPublishEvent).toHaveBeenCalledWith(
+				WORKSPACE_ID,
+				expect.objectContaining({ type: "tracker.project.updated" }),
+			);
+		});
+
+		it("refuses a member with 403 and changes nothing", async () => {
+			const id = await insertProject("Release");
+			const before = await projectRow(id);
+			actAs(MEMBER);
+			const res = await patchSettings(id, { version: 1, sprintsEnabled: true });
+			expect(res.status).toBe(403);
+			expect(await projectRow(id)).toEqual(before);
+			expect(await events()).toEqual([]);
+			expect(mockPublishEvent).not.toHaveBeenCalled();
+		});
+
+		it("leaves the other project in the workspace alone", async () => {
+			const release = await insertProject("Release");
+			const support = await insertProject("Support");
+			await patchSettings(support, { version: 1, timeEstimatesEnabled: true });
+			const before = await projectRow(support);
+			const res = await patchSettings(release, {
+				version: 1,
+				sprintsEnabled: true,
+			});
+			expect(res.status).toBe(200);
+			expect(await projectRow(support)).toEqual(before);
+			expect(await listed(release)).toMatchObject({
+				sprintsEnabled: true,
+				timeEstimatesEnabled: false,
+			});
+		});
+
+		it.each([
+			["a new value", true],
+			["the value it already has", false],
+		])("answers 409 for a stale version sent with %s", async (_name, value) => {
+			const id = await insertProject("Release");
+			await q("UPDATE tracker_projects SET version = 5 WHERE id = $1", [id]);
+			const before = await projectRow(id);
+			const res = await patchSettings(id, {
+				version: 4,
+				sprintsEnabled: value,
+			});
+			expect(res.status).toBe(409);
+			expect(res.body.code).toBe("version_conflict");
+			expect(await projectRow(id)).toEqual(before);
+		});
+
+		it("does nothing when the value is already set", async () => {
+			const id = await insertProject("Release");
+			const before = await projectRow(id);
+			const res = await patchSettings(id, {
+				version: 1,
+				sprintsEnabled: false,
+			});
+			expect(res.status).toBe(200);
+			expect(res.body.version).toBe(1);
+			expect(await projectRow(id)).toEqual(before);
+			expect(await events()).toEqual([]);
+			expect(mockPublishEvent).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			["no setting", { version: 1 }],
+			["only unknown keys", { version: 1, points: true }],
+			["a null setting", { version: 1, sprintsEnabled: null }],
+			["a text setting", { version: 1, timeEstimatesEnabled: "yes" }],
+			["no version", { sprintsEnabled: true }],
+		])("answers 400 for %s", async (_name, body) => {
+			const id = await insertProject("Release");
+			const res = await patchSettings(id, body);
+			expect(res.status).toBe(400);
+			expect(typeof res.body.error).toBe("string");
+			expect((await projectRow(id)).version).toBe(1);
+		});
+
+		it("answers 404 for a deleted project and for another workspace's project", async () => {
+			const deleted = await insertProject("Gone");
+			await q("UPDATE tracker_projects SET deleted_at = now() WHERE id = $1", [
+				deleted,
+			]);
+			const foreign = await insertProject("Foreign", OTHER_WORKSPACE_ID);
+			for (const id of [deleted, foreign]) {
+				const res = await patchSettings(id, {
+					version: 1,
+					sprintsEnabled: true,
+				});
+				expect(res.status).toBe(404);
+				expect((await projectRow(id)).sprints_enabled).toBe(false);
+			}
+		});
+	});
+
+	describe("work items and history", () => {
+		it("leaves cards and earlier events untouched and records each change", async () => {
+			await seedTrackerVocabulary(db, WORKSPACE_ID);
+			const [column] = await q<{ id: number }>(
+				"INSERT INTO columns (workspace_id, title, position, status_role) VALUES ($1, 'Backlog', 1024, 'backlog') RETURNING id",
+				[WORKSPACE_ID],
+			);
+			const id = await insertProject("Release");
+			const [phase] = await q<{ id: number }>(
+				"INSERT INTO tracker_phases (project_id, name, position) VALUES ($1, 'Build', 1024) RETURNING id",
+				[id],
+			);
+			const cards = `/api/workspaces/${WORKSPACE_ID}/cards`;
+			for (const title of ["On the board", "Without a column"]) {
+				const res = await request(app).post(cards).send({
+					columnId: column!.id,
+					title,
+					projectId: id,
+					phaseId: phase!.id,
+					dueDate: "2027-01-15",
+				});
+				expect(res.status).toBe(201);
+			}
+			// A legacy tracker item has no column.
+			await q("UPDATE cards SET column_id = NULL WHERE title = $1", [
+				"Without a column",
+			]);
+			const cardRows = () =>
+				q("SELECT * FROM cards WHERE project_id = $1 ORDER BY id", [id]);
+			const cardsBefore = await cardRows();
+			expect(cardsBefore).toHaveLength(2);
+			const eventsBefore = await events();
+			expect(eventsBefore.length).toBeGreaterThan(0);
+
+			let version = 1;
+			for (const setting of ["sprintsEnabled", "timeEstimatesEnabled"]) {
+				for (const value of [true, false]) {
+					const res = await patchSettings(id, { version, [setting]: value });
+					expect(res.status).toBe(200);
+					version = res.body.version;
+				}
+			}
+
+			expect(await cardRows()).toEqual(cardsBefore);
+			const eventsAfter = await events();
+			expect(eventsAfter.slice(0, eventsBefore.length)).toEqual(eventsBefore);
+			expect(
+				eventsAfter
+					.slice(eventsBefore.length)
+					.map((e) => [e.event_type, e.actor_id, e.payload]),
+			).toEqual(
+				[
+					{ sprintsEnabled: { from: false, to: true } },
+					{ sprintsEnabled: { from: true, to: false } },
+					{ timeEstimatesEnabled: { from: false, to: true } },
+					{ timeEstimatesEnabled: { from: true, to: false } },
+				].map((settings) => [
+					"tracker_project_updated",
+					OWNER.id,
+					{ projectId: id, name: "Release", settings },
+				]),
+			);
+		});
+	});
+
+	describe("locking", () => {
+		it("waits for the workspace row before it locks the project", async () => {
+			const id = await insertProject("Release");
+			let pending: Promise<request.Response> | undefined;
+			await whileHolding(
+				"SELECT id FROM workspaces WHERE id = $1 FOR UPDATE",
+				WORKSPACE_ID,
+				async (holder, pid) => {
+					pending = patchSettings(id, {
+						version: 1,
+						sprintsEnabled: true,
+					}).then((res) => res);
+					await waitUntilBlockedBy(pid);
+					await holder.query(
+						"SELECT id FROM tracker_projects WHERE id = $1 FOR NO KEY UPDATE NOWAIT",
+						[id],
+					);
+				},
+			);
+			expect((await pending)?.status).toBe(200);
+		});
+
+		it("does not wait for foreign-key locks on the project", async () => {
+			const id = await insertProject("Release");
+			await whileHolding(
+				"SELECT id FROM tracker_projects WHERE id = $1 FOR KEY SHARE",
+				id,
+				async () => {
+					const res = await Promise.race([
+						patchSettings(id, { version: 1, sprintsEnabled: true }),
+						new Promise<never>((_, reject) =>
+							setTimeout(() => reject(new Error("PATCH was blocked")), 3000),
+						),
+					]);
+					expect(res.status).toBe(200);
+				},
+			);
+		});
+	});
+});

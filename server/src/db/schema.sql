@@ -476,6 +476,10 @@ ALTER TABLE tracker_vocabularies ADD COLUMN IF NOT EXISTS category TEXT;
 -- Optional Lucide icon name (kebab-case) per project (#280).
 ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS icon TEXT;
 
+-- Optional planning capabilities per project (#407). Off unless a project opts in.
+ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS sprints_enabled BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS time_estimates_enabled BOOLEAN NOT NULL DEFAULT false;
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tracker_projects_workspace_name
   ON tracker_projects (workspace_id, lower(name))
   WHERE deleted_at IS NULL;

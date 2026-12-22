@@ -99,6 +99,11 @@ describe("project, phase and item scheduling columns", () => {
 		expect(schemaSql).toMatch(
 			/ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS icon TEXT;/,
 		);
+		for (const column of ["sprints_enabled", "time_estimates_enabled"]) {
+			expect(schemaSql).toContain(
+				`ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS ${column} BOOLEAN NOT NULL DEFAULT false;`,
+			);
+		}
 	});
 
 	it("adds a nullable category column to tracker_vocabularies", () => {

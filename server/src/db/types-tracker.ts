@@ -22,7 +22,9 @@ export interface TrackerProjects {
 	id: Generated<number>;
 	name: string;
 	position: number;
+	sprints_enabled: Generated<boolean>;
 	start_date: Timestamp | null;
+	time_estimates_enabled: Generated<boolean>;
 	updated_at: Generated<Timestamp>;
 	version: Generated<number>;
 	workspace_id: number;

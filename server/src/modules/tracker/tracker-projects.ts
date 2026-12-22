@@ -9,9 +9,11 @@ import { deleteProjectTransaction } from "./tracker-project-delete.js";
 import {
 	loadPhasesForProjects,
 	PROJECT_COLUMNS,
+	PROJECT_VERSION_CONFLICT,
 	recordProjectActivity,
 	serializeProject,
 } from "./tracker-project-serialize.js";
+import { trackerProjectSettingsRouter } from "./tracker-project-settings.js";
 import {
 	nameField,
 	projectIconField,
@@ -20,6 +22,7 @@ import {
 } from "./tracker-schemas.js";
 
 export const trackerProjectsRouter = Router({ mergeParams: true });
+trackerProjectsRouter.use(trackerProjectSettingsRouter);
 
 trackerProjectsRouter.get(
 	"/tracker/projects",
@@ -166,10 +169,7 @@ trackerProjectsRouter.patch(
 			if (!current) {
 				return res.status(404).json({ error: "Not found" });
 			}
-			return res.status(409).json({
-				error: "Someone else updated this project first.",
-				code: "version_conflict",
-			});
+			return res.status(409).json(PROJECT_VERSION_CONFLICT);
 		}
 
 		await recordProjectActivity(
