@@ -17,6 +17,7 @@ describe("api compatibility surface", () => {
 			[
 				"acceptInvite",
 				"addChecklistItem",
+				"addTrackerProjectManager",
 				"addWorkspaceMember",
 				"agentArtifactDownloadUrl",
 				"applyTemplate",
@@ -103,6 +104,7 @@ describe("api compatibility surface", () => {
 				"register",
 				"removeAvatar",
 				"removeChecklistItem",
+				"removeTrackerProjectManager",
 				"removeWorkspaceMember",
 				"reorderTrackerItem",
 				"reorderWorkItem",
@@ -262,6 +264,25 @@ describe("shared request boundary", () => {
 			"PATCH",
 		]);
 		expect(JSON.parse(init.body)).toEqual({ version: 4, sprintsEnabled: true });
+	});
+
+	it("adds and removes a project manager by user id", async () => {
+		mockFetch.mockClear();
+		mockFetch.mockResolvedValue({
+			ok: true,
+			status: 200,
+			json: () => Promise.resolve({ managers: [] }),
+		});
+		const { api } = await import("./api");
+		await api.addTrackerProjectManager(7, 3, 42);
+		await api.removeTrackerProjectManager(7, 3, 42);
+		expect(
+			mockFetch.mock.calls.map(([url, init]) => [url, init.method]),
+		).toEqual([
+			["/api/workspaces/7/tracker/projects/3/managers/42", "PUT"],
+			["/api/workspaces/7/tracker/projects/3/managers/42", "DELETE"],
+		]);
+		mockFetch.mockReset();
 	});
 
 	it("changePassword posts current and new password to /auth/change-password", async () => {

@@ -11,12 +11,19 @@ import { projectIdParam } from "./tracker-schemas.js";
 
 export const trackerProjectManagersRouter = Router({ mergeParams: true });
 
-export type ProjectManager = { userId: number; displayName: string };
+export type ProjectManager = {
+	userId: number;
+	/** Null until a person who signed up with a provider picks one. */
+	username: string | null;
+	displayName: string;
+};
 
 export type ProjectAccess = {
 	managers: ProjectManager[];
 	/** Whether the viewer may change this project's shared settings. */
 	canManage: boolean;
+	/** Whether the viewer may appoint and remove managers. */
+	canAppoint: boolean;
 };
 
 /** Looks up each project's managers and whether this viewer may manage it. */
@@ -32,20 +39,30 @@ export async function loadProjectAccess(
 			: await dbExec
 					.selectFrom("tracker_project_managers as pm")
 					.innerJoin("users as u", "u.id", "pm.user_id")
-					.select(["pm.project_id", "pm.user_id", "u.display_name"])
+					.select([
+						"pm.project_id",
+						"pm.user_id",
+						"u.username",
+						"u.display_name",
+					])
 					.where("pm.project_id", "in", projectIds)
 					.orderBy("pm.created_at", "asc")
 					.orderBy("pm.user_id", "asc")
 					.execute();
-	const managesAll = checkCanEditSettings(viewerRole).allowed;
+	const canAppoint = checkCanEditSettings(viewerRole).allowed;
 
 	return (projectId) => {
 		const managers = rows
 			.filter((row) => row.project_id === projectId)
-			.map((row) => ({ userId: row.user_id, displayName: row.display_name }));
+			.map((row) => ({
+				userId: row.user_id,
+				username: row.username,
+				displayName: row.display_name,
+			}));
 		return {
 			managers,
-			canManage: managesAll || managers.some((m) => m.userId === viewerId),
+			canManage: canAppoint || managers.some((m) => m.userId === viewerId),
+			canAppoint,
 		};
 	};
 }

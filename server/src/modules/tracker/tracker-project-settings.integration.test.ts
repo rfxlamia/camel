@@ -125,6 +125,13 @@ async function setup() {
 	actAs(OWNER);
 }
 
+/** A user as project responses and activity name them. */
+const person = ({ id, username, displayName }: typeof OWNER) => ({
+	userId: id,
+	username,
+	displayName,
+});
+
 /** A project row as it was before this feature: no creator, all defaults. */
 async function insertProject(name: string, workspaceId = WORKSPACE_ID) {
 	const [row] = await q<{ id: number }>(
@@ -360,11 +367,6 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project settings", () => {
 	});
 
 	describe("project managers", () => {
-		const person = (user: typeof OWNER) => ({
-			userId: user.id,
-			displayName: user.displayName,
-		});
-
 		async function appoint(projectId: number, user: typeof OWNER, at: string) {
 			await q(
 				"INSERT INTO tracker_project_managers (project_id, workspace_id, user_id, created_at) VALUES ($1, $2, $3, $4)",
@@ -429,12 +431,13 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project settings", () => {
 			const release = await insertProject("Release");
 			const support = await insertProject("Support");
 			await appoint(release, MEMBER, "2026-12-01");
-			for (const [user, onRelease, onSupport] of [
-				[OWNER, true, true],
-				[ADMIN, true, true],
-				[MEMBER, true, false],
+			for (const [user, onRelease, onSupport, canAppoint] of [
+				[OWNER, true, true, true],
+				[ADMIN, true, true, true],
+				[MEMBER, true, false, false],
 			] as const) {
 				actAs(user);
+				expect((await listed(release)).canAppoint).toBe(canAppoint);
 				expect((await listed(release)).canManage).toBe(onRelease);
 				expect((await listed(support)).canManage).toBe(onSupport);
 			}
@@ -511,14 +514,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project settings", () => {
 			expect(after.version).toBe(1);
 			expect(ids((await listed(support)).managers)).toEqual([OWNER.id]);
 
-			const who = (u: typeof OWNER) => ({
-				userId: u.id,
-				displayName: u.displayName,
-			});
 			expect((await events()).slice(1).map((e) => e.payload)).toEqual([
-				{ projectId: release, name: "Release", managerAdded: who(MEMBER) },
-				{ projectId: release, name: "Release", managerAdded: who(ADMIN) },
-				{ projectId: release, name: "Release", managerRemoved: who(MEMBER) },
+				{ projectId: release, name: "Release", managerAdded: person(MEMBER) },
+				{ projectId: release, name: "Release", managerAdded: person(ADMIN) },
+				{ projectId: release, name: "Release", managerRemoved: person(MEMBER) },
 			]);
 		});
 

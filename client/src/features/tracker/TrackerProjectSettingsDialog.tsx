@@ -1,11 +1,16 @@
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
+import type { WorkspaceMember } from "../../types";
+import { TrackerProjectManagersSection } from "./TrackerProjectManagersSection";
+import type { TrackerAuxiliaryLoadState } from "./trackerAuxiliaryState";
 import type { TrackerProject } from "./trackerTypes";
 
 interface Props {
 	workspaceId: number;
 	project: TrackerProject;
+	members?: WorkspaceMember[];
+	membersLoadState?: TrackerAuxiliaryLoadState;
 	onUpdated: (project: TrackerProject) => void;
 	onReload: () => Promise<unknown>;
 	onClose: () => void;
@@ -29,6 +34,8 @@ type SettingName = (typeof SETTINGS)[number]["name"];
 export default function TrackerProjectSettingsDialog({
 	workspaceId,
 	project,
+	members,
+	membersLoadState,
 	onUpdated,
 	onReload,
 	onClose,
@@ -40,6 +47,7 @@ export default function TrackerProjectSettingsDialog({
 	const [saving, setSaving] = useState(false);
 	// Shown in here, not as a toast: the page behind a modal dialog is inert.
 	const [error, setError] = useState<string | null>(null);
+	const [status, setStatus] = useState("");
 	const canManage = project.canManage ?? false;
 
 	useEffect(() => {
@@ -58,27 +66,25 @@ export default function TrackerProjectSettingsDialog({
 		};
 	}, []);
 
-	// Losing the right to manage removes the control that had focus.
+	// A save or a live update can remove the control that had focus.
 	useEffect(() => {
-		if (!canManage) closeRef.current?.focus();
-	}, [canManage]);
+		if (document.activeElement === document.body) closeRef.current?.focus();
+	});
 
 	const close = () => {
 		if (!savingRef.current) onClose();
 	};
 
-	const save = async (name: SettingName, value: boolean) => {
-		if (savingRef.current) return;
+	/** Runs one change at a time; true when it was saved. */
+	const run = async (action: () => Promise<void>, failure: string) => {
+		if (savingRef.current) return false;
 		savingRef.current = true;
 		setSaving(true);
 		setError(null);
+		setStatus("");
 		try {
-			onUpdated(
-				await api.updateTrackerProjectSettings(workspaceId, project.id, {
-					version: project.version,
-					[name]: value,
-				}),
-			);
+			await action();
+			return true;
 		} catch (err) {
 			// Refused or outdated: what is on screen is wrong, so load it again.
 			if (err instanceof ApiError && [403, 404, 409].includes(err.status)) {
@@ -89,15 +95,34 @@ export default function TrackerProjectSettingsDialog({
 				);
 				await onReload();
 			} else {
-				setError(
-					"Couldn't save this setting. Check your connection and try again.",
-				);
+				setError(`${failure} Check your connection and try again.`);
 			}
+			return false;
 		} finally {
 			savingRef.current = false;
 			setSaving(false);
 		}
 	};
+
+	const saveSetting = (name: SettingName, value: boolean) =>
+		run(async () => {
+			onUpdated(
+				await api.updateTrackerProjectSettings(workspaceId, project.id, {
+					version: project.version,
+					[name]: value,
+				}),
+			);
+		}, "Couldn't save this setting.");
+
+	const setManager = (userId: number, wanted: boolean) =>
+		run(async () => {
+			await (wanted
+				? api.addTrackerProjectManager(workspaceId, project.id, userId)
+				: api.removeTrackerProjectManager(workspaceId, project.id, userId));
+			// Reload instead of merging the answer into a project that a live
+			// update may have replaced meanwhile.
+			await onReload();
+		}, "Couldn't change the managers.");
 
 	return (
 		<dialog
@@ -165,7 +190,9 @@ export default function TrackerProjectSettingsDialog({
 									checked={on}
 									aria-describedby={helpId}
 									aria-disabled={saving}
-									onChange={(event) => void save(name, event.target.checked)}
+									onChange={(event) =>
+										void saveSetting(name, event.target.checked)
+									}
 									className="size-5 shrink-0 accent-primary-600 focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
 								/>
 							) : (
@@ -180,6 +207,20 @@ export default function TrackerProjectSettingsDialog({
 					Only Owners, Admins and this project's managers can change these.
 				</p>
 			)}
+
+			<TrackerProjectManagersSection
+				managers={project.managers ?? []}
+				canAppoint={project.canAppoint ?? false}
+				members={members}
+				membersLoadState={membersLoadState}
+				saving={saving}
+				onSetManager={setManager}
+				onDone={setStatus}
+			/>
+
+			<p role="status" className="mt-3 text-muted text-sm empty:mt-0">
+				{status}
+			</p>
 			{error && (
 				<p role="alert" className="mt-3 font-medium text-error-900 text-sm">
 					{error}

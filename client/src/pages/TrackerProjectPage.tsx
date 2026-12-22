@@ -239,6 +239,8 @@ export default function TrackerProjectPage() {
 				<TrackerProjectSettingsDialog
 					workspaceId={activeWorkspaceId}
 					project={project}
+					members={data.editors.catalogs.members}
+					membersLoadState={data.editors.catalogs.membersLoadState}
 					onUpdated={data.updateProjectInState}
 					onReload={loadData}
 					onClose={() => setSettingsProjectId(null)}

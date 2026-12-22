@@ -69,6 +69,8 @@ const {
 	listTrackerVocabularies: mockListTrackerVocabularies,
 	updateTrackerProject: mockUpdateTrackerProject,
 	updateTrackerProjectSettings: mockUpdateSettings,
+	addTrackerProjectManager: mockAddManager,
+	removeTrackerProjectManager: mockRemoveManager,
 	deleteTrackerProject: mockDeleteTrackerProject,
 	createTrackerPhase: mockCreateTrackerPhase,
 	updateTrackerPhase: mockUpdateTrackerPhase,
@@ -1900,5 +1902,208 @@ describe("TrackerProjectPage project settings", () => {
 		rerender(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
 		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	describe("managers", () => {
+		const people = [
+			{ userId: 11, username: "ana", displayName: "Ana" },
+			{ userId: 12, username: "budi", displayName: "Budi" },
+			// Two people can share a display name.
+			{ userId: 13, username: "budi.k", displayName: "Budi" },
+		];
+		const [ana, budi, otherBudi] = people;
+		const appointable = { ...managed, canAppoint: true, managers: [ana] };
+
+		beforeEach(() => {
+			mockAddManager.mockReset().mockResolvedValue({ managers: [] });
+			mockRemoveManager.mockReset().mockResolvedValue({ managers: [] });
+			mockListTrackerProjects.mockResolvedValue([appointable]);
+			mockGetWorkspaceMembers.mockResolvedValue({
+				members: people.map((person) => ({ ...person, role: "member" })),
+			});
+		});
+
+		type Dialog = ReturnType<typeof within>;
+		const picker = (dialog: Dialog) =>
+			dialog.getByLabelText("Add a manager") as HTMLSelectElement;
+		const options = (dialog: Dialog) =>
+			Array.from(picker(dialog).options).map((option) => option.textContent);
+		const click = (dialog: Dialog, name: string) =>
+			fireEvent.click(dialog.getByRole("button", { name }));
+
+		it("lists managers without controls to people who cannot appoint", async () => {
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...appointable, canAppoint: false },
+			]);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			expect(dialog.getByText("Ana")).toBeTruthy();
+			expect(dialog.getByText("@ana")).toBeTruthy();
+			expect(dialog.queryByLabelText("Add a manager")).toBeNull();
+			expect(dialog.queryByRole("button", { name: /^Remove/ })).toBeNull();
+			expect(box(dialog, "Sprint planning")).toBeTruthy();
+		});
+
+		it("names a manager who has no username yet", async () => {
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...appointable, managers: [{ ...ana, username: null }] },
+			]);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			expect(dialog.getByRole("button", { name: "Remove Ana" })).toBeTruthy();
+			expect(dialog.queryByText(/^@/)).toBeNull();
+		});
+
+		it("says when a project has no manager", async () => {
+			mockListTrackerProjects.mockResolvedValue([{ ...managed, managers: [] }]);
+			render(<TrackerProjectPage />);
+			expect((await openSettings()).getByText("No managers yet.")).toBeTruthy();
+		});
+
+		it("adds a member and shows the reloaded project", async () => {
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			expect(options(dialog)).toEqual([
+				"Choose a person",
+				"Budi (@budi)",
+				"Budi (@budi.k)",
+			]);
+			click(dialog, "Add");
+			expect(mockAddManager).not.toHaveBeenCalled();
+
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...appointable, version: 9, managers: [ana, otherBudi] },
+			]);
+			fireEvent.change(picker(dialog), { target: { value: "13" } });
+			click(dialog, "Add");
+			await waitFor(() =>
+				expect(dialog.getByRole("status").textContent).toBe(
+					"Budi (@budi.k) is now a manager.",
+				),
+			);
+			expect(mockAddManager).toHaveBeenCalledWith(7, 1, 13);
+			expect(
+				dialog.getByRole("button", { name: "Remove Budi (@budi.k)" }),
+			).toBeTruthy();
+			expect(options(dialog)).toEqual(["Choose a person", "Budi (@budi)"]);
+			expect(picker(dialog).value).toBe("");
+			expect(document.activeElement).toBe(picker(dialog));
+
+			// The next save uses the version the reload brought.
+			mockUpdateSettings.mockResolvedValue({ ...appointable, version: 10 });
+			fireEvent.click(box(dialog, "Sprint planning"));
+			expect(mockUpdateSettings).toHaveBeenCalledWith(7, 1, {
+				version: 9,
+				sprintsEnabled: true,
+			});
+			expect(dialog.getByRole("status").textContent).toBe("");
+			await waitFor(() =>
+				expect(
+					screen
+						.getByRole("dialog", { name: "Project settings" })
+						.getAttribute("aria-busy"),
+				).toBe("false"),
+			);
+		});
+
+		it("removes the right person when two share a name", async () => {
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...appointable, managers: [budi, otherBudi] },
+			]);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...appointable, managers: [budi] },
+			]);
+			const remove = dialog.getByRole("button", {
+				name: "Remove Budi (@budi.k)",
+			});
+			remove.focus();
+			fireEvent.click(remove);
+			await waitFor(() =>
+				expect(dialog.getByRole("status").textContent).toBe(
+					"Budi (@budi.k) is no longer a manager.",
+				),
+			);
+			expect(mockRemoveManager).toHaveBeenCalledWith(7, 1, 13);
+			expect(options(dialog)).toContain("Budi (@budi.k)");
+			expect(document.activeElement).toBe(
+				dialog.getByRole("button", { name: "Close" }),
+			);
+		});
+
+		it("blocks every change while one is saving", async () => {
+			const adding = deferred<unknown>();
+			mockAddManager.mockReturnValueOnce(adding.promise);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			fireEvent.change(picker(dialog), { target: { value: "12" } });
+			click(dialog, "Add");
+			click(dialog, "Add");
+			click(dialog, "Remove Ana (@ana)");
+			fireEvent.click(box(dialog, "Sprint planning"));
+			expect(mockAddManager).toHaveBeenCalledTimes(1);
+			expect(mockRemoveManager).not.toHaveBeenCalled();
+			expect(mockUpdateSettings).not.toHaveBeenCalled();
+			await act(async () => adding.resolve({ managers: [] }));
+		});
+
+		it("drops the controls when the server no longer allows appointing", async () => {
+			mockAddManager.mockRejectedValueOnce(
+				new ApiError("Only Owners and Admins can change this.", 403),
+			);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...appointable, canAppoint: false },
+			]);
+			fireEvent.change(picker(dialog), { target: { value: "12" } });
+			dialog.getByRole("button", { name: "Add" }).focus();
+			click(dialog, "Add");
+			expect((await dialog.findByRole("alert")).textContent).toBe(
+				"Only Owners and Admins can change this.",
+			);
+			await waitFor(() =>
+				expect(dialog.queryByLabelText("Add a manager")).toBeNull(),
+			);
+			expect(document.activeElement).toBe(
+				dialog.getByRole("button", { name: "Close" }),
+			);
+		});
+
+		it("keeps the choice when adding fails", async () => {
+			mockAddManager.mockRejectedValueOnce(new Error("offline"));
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			fireEvent.change(picker(dialog), { target: { value: "12" } });
+			click(dialog, "Add");
+			expect((await dialog.findByRole("alert")).textContent).toBe(
+				"Couldn't change the managers. Check your connection and try again.",
+			);
+			expect(picker(dialog).value).toBe("12");
+		});
+
+		it("explains a member list that is loading or failed", async () => {
+			const loading = deferred<never>();
+			mockGetWorkspaceMembers.mockReturnValue(loading.promise);
+			const first = render(<TrackerProjectPage />);
+			expect(
+				(await openSettings()).getByText("Loading workspace members…"),
+			).toBeTruthy();
+			first.unmount();
+
+			mockGetWorkspaceMembers.mockRejectedValue(new Error("offline"));
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			expect(
+				await dialog.findByText(
+					"Couldn't load workspace members. Reload the page to add someone.",
+				),
+			).toBeTruthy();
+			click(dialog, "Remove Ana (@ana)");
+			await waitFor(() =>
+				expect(mockRemoveManager).toHaveBeenCalledWith(7, 1, 11),
+			);
+		});
 	});
 });
