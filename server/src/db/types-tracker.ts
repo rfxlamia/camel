@@ -14,6 +14,13 @@ export interface TrackerPhases {
 	version: Generated<number>;
 }
 
+export interface TrackerProjectManagers {
+	created_at: Generated<Timestamp>;
+	project_id: number;
+	user_id: number;
+	workspace_id: number;
+}
+
 export interface TrackerProjects {
 	created_at: Generated<Timestamp>;
 	deleted_at: Timestamp | null;

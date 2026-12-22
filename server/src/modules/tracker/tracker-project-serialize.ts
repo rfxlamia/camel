@@ -8,6 +8,7 @@ import {
 	type PhaseRow,
 	serializePhase,
 } from "./tracker-phase-serialize.js";
+import type { ProjectAccess } from "./tracker-project-managers.js";
 
 export const PROJECT_COLUMNS = [
 	"id",
@@ -47,6 +48,7 @@ type ProjectActivityEvent =
 export function serializeProject(
 	row: Partial<ProjectRow> & Pick<ProjectRow, "id" | "name" | "version">,
 	phases: PhaseRow[] = [],
+	access?: ProjectAccess,
 ) {
 	return {
 		id: row.id,
@@ -59,6 +61,7 @@ export function serializeProject(
 		sprintsEnabled: row.sprints_enabled ?? false,
 		timeEstimatesEnabled: row.time_estimates_enabled ?? false,
 		phases: phases.map(serializePhase),
+		...access,
 		...(row.created_at != null
 			? { createdAt: formatTimestamp(row.created_at) }
 			: {}),

@@ -7,7 +7,7 @@ import { lockWorkspaceMutation } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
-import { checkCanEditSettings } from "../settings/index.js";
+import { loadProjectAccess } from "./tracker-project-managers.js";
 import {
 	loadPhasesForProjects,
 	PROJECT_COLUMNS,
@@ -66,9 +66,10 @@ async function updateSettings(
 			.forNoKeyUpdate()
 			.executeTakeFirst();
 		if (!project) return { kind: "not_found" } as const;
-		if (!checkCanEditSettings(role).allowed) {
-			return { kind: "forbidden" } as const;
-		}
+		const access = (await loadProjectAccess(trx, actor.id, role, [projectId]))(
+			projectId,
+		);
+		if (!access.canManage) return { kind: "forbidden" } as const;
 		if (project.version !== version) return { kind: "conflict" } as const;
 
 		const changed = SETTING_NAMES.filter(
@@ -76,7 +77,9 @@ async function updateSettings(
 				wanted[name] !== undefined &&
 				wanted[name] !== project[SETTING_COLUMNS[name]],
 		);
-		if (changed.length === 0) return { kind: "unchanged", project } as const;
+		if (changed.length === 0) {
+			return { kind: "unchanged", project, access } as const;
+		}
 
 		const updated = await trx
 			.updateTable("tracker_projects")
@@ -109,7 +112,7 @@ async function updateSettings(
 				},
 			},
 		);
-		return { kind: "updated", project: updated } as const;
+		return { kind: "updated", project: updated, access } as const;
 	});
 }
 
@@ -137,7 +140,8 @@ trackerProjectSettingsRouter.patch(
 		}
 		if (result.kind === "forbidden") {
 			return res.status(403).json({
-				error: "Only Owners and Admins can change project settings.",
+				error:
+					"Only Owners, Admins and this project's managers can change project settings.",
 			});
 		}
 		if (result.kind === "conflict") {
@@ -151,6 +155,12 @@ trackerProjectSettingsRouter.patch(
 		}
 
 		const phases = await loadPhasesForProjects(db, [projectId.data]);
-		res.json(serializeProject(result.project, phases.get(projectId.data)));
+		res.json(
+			serializeProject(
+				result.project,
+				phases.get(projectId.data),
+				result.access,
+			),
+		);
 	},
 );

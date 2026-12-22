@@ -354,6 +354,122 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project settings", () => {
 		});
 	});
 
+	describe("project managers", () => {
+		const person = (user: typeof OWNER) => ({
+			userId: user.id,
+			displayName: user.displayName,
+		});
+
+		async function appoint(projectId: number, user: typeof OWNER, at: string) {
+			await q(
+				"INSERT INTO tracker_project_managers (project_id, workspace_id, user_id, created_at) VALUES ($1, $2, $3, $4)",
+				[projectId, WORKSPACE_ID, user.id, at],
+			);
+		}
+
+		it("lists no manager for an existing project", async () => {
+			const id = await insertProject("Existing");
+			expect((await listed(id)).managers).toEqual([]);
+		});
+
+		it.each([
+			["owner", OWNER],
+			["admin", ADMIN],
+			["member", MEMBER],
+		])("makes the creating %s the project's manager", async (_role, user) => {
+			actAs(user);
+			const created = await request(app).post(PROJECTS).send({ name: "Mine" });
+			expect(created.status).toBe(201);
+			const access = { managers: [person(user)], canManage: true };
+			expect(created.body).toMatchObject(access);
+			expect(await listed(created.body.id)).toMatchObject(access);
+		});
+
+		it("lets a manager change the settings of their own project only", async () => {
+			const release = await insertProject("Release");
+			const support = await insertProject("Support");
+			await appoint(release, MEMBER, "2026-12-01");
+			const supportBefore = await listed(support);
+			actAs(MEMBER);
+
+			for (const [version, setting] of [
+				[1, "sprintsEnabled"],
+				[2, "timeEstimatesEnabled"],
+			] as const) {
+				const res = await patchSettings(release, { version, [setting]: true });
+				expect(res.status).toBe(200);
+				expect(res.body).toMatchObject({
+					[setting]: true,
+					managers: [person(MEMBER)],
+					canManage: true,
+				});
+			}
+			const same = await patchSettings(release, {
+				version: 3,
+				sprintsEnabled: true,
+			});
+			expect(same.body).toMatchObject({ version: 3, canManage: true });
+
+			const denied = await patchSettings(support, {
+				version: 1,
+				sprintsEnabled: true,
+			});
+			expect(denied.status).toBe(403);
+			expect(denied.body.error).toContain("managers");
+			actAs(OWNER);
+			expect(await listed(support)).toEqual(supportBefore);
+		});
+
+		it("tells each viewer whether they can manage", async () => {
+			const release = await insertProject("Release");
+			const support = await insertProject("Support");
+			await appoint(release, MEMBER, "2026-12-01");
+			for (const [user, onRelease, onSupport] of [
+				[OWNER, true, true],
+				[ADMIN, true, true],
+				[MEMBER, true, false],
+			] as const) {
+				actAs(user);
+				expect((await listed(release)).canManage).toBe(onRelease);
+				expect((await listed(support)).canManage).toBe(onSupport);
+			}
+		});
+
+		it("lists several managers in the order they were appointed", async () => {
+			const id = await insertProject("Release");
+			await appoint(id, MEMBER, "2026-12-01");
+			await appoint(id, ADMIN, "2026-12-02");
+			expect((await listed(id)).managers).toEqual([
+				person(MEMBER),
+				person(ADMIN),
+			]);
+		});
+
+		it("keeps managers in the answer to a rename", async () => {
+			const id = await insertProject("Release");
+			await appoint(id, MEMBER, "2026-12-01");
+			actAs(MEMBER);
+			const res = await request(app)
+				.patch(`${PROJECTS}/${id}`)
+				.send({ name: "Release 2", version: 1 });
+			expect(res.status).toBe(200);
+			expect(res.body).toMatchObject({
+				managers: [person(MEMBER)],
+				canManage: true,
+			});
+		});
+
+		it("drops a manager whose membership ends", async () => {
+			const id = await insertProject("Release");
+			await appoint(id, MEMBER, "2026-12-01");
+			await q(
+				"DELETE FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
+				[WORKSPACE_ID, MEMBER.id],
+			);
+			expect((await listed(id)).managers).toEqual([]);
+		});
+	});
+
 	describe("work items and history", () => {
 		it("leaves cards and earlier events untouched and records each change", async () => {
 			await seedTrackerVocabulary(db, WORKSPACE_ID);

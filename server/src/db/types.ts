@@ -18,6 +18,7 @@ import type { CollabTables } from "./types-collab.js";
 import type { GithubTables } from "./types-github.js";
 import type {
 	TrackerPhases,
+	TrackerProjectManagers,
 	TrackerProjects,
 	TrackerVocabularies,
 } from "./types-tracker.js";
@@ -290,6 +291,7 @@ export interface DB extends CollabTables, GithubTables {
 	sessions: Sessions;
 	settings: Settings;
 	tracker_phases: TrackerPhases;
+	tracker_project_managers: TrackerProjectManagers;
 	tracker_projects: TrackerProjects;
 	tracker_vocabularies: TrackerVocabularies;
 	users: Users;
