@@ -1,10 +1,7 @@
 import { useCallback, useState } from "react";
 import { ApiError, api } from "../../api";
 import type { useShowToast } from "../../shared/ToastContext";
-import {
-	type BoardCreatePayload,
-	backlogAssignmentError,
-} from "../../shared/taskCreateContracts";
+import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import type { useBoard } from "./BoardContext";
 import type { ColumnPatch } from "./boardTypes";
 import { BACKLOG_CHANGED_MESSAGE, NO_BACKLOG_MESSAGE } from "./taskBacklog";
@@ -31,10 +28,15 @@ export function useBoardPageActions({
 				cancelScheduledRefresh();
 				await api.createCard(activeWorkspaceId, payload);
 			} catch (err) {
+				// Field errors the composer can show stay inline, with no
+				// connection toast (#461). dueDate is the exception: date
+				// fields have options: [], so TaskTitleEditor builds no chip
+				// and nothing is marked invalid. A dueDate-only 400 still toasts.
 				if (
 					err instanceof ApiError &&
 					err.status === 400 &&
-					backlogAssignmentError(err.fieldErrors)
+					err.fieldErrors &&
+					Object.keys(err.fieldErrors).some((key) => key !== "dueDate")
 				)
 					throw err;
 				if (err instanceof ApiError && err.status === 409) {
