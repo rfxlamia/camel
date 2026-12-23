@@ -18,6 +18,7 @@ function chainable(result: unknown) {
 		"orderBy",
 		"select",
 		"$if",
+		"innerJoin",
 		"forUpdate",
 	]) {
 		b[m] = vi.fn(() => b);
@@ -140,6 +141,7 @@ beforeEach(() => {
 	phaseRows = [];
 	cardRows = [];
 	mockSelectFrom.mockReset();
+	mockSelectFrom.mockImplementation(() => chainable([]));
 	mockUpdateTable.mockReset();
 	mockTransaction.mockReset();
 	vi.mocked(publishEvent).mockReset();

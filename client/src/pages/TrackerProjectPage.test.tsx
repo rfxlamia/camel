@@ -68,6 +68,9 @@ const {
 	listWorkItems: mockListWorkItems,
 	listTrackerVocabularies: mockListTrackerVocabularies,
 	updateTrackerProject: mockUpdateTrackerProject,
+	updateTrackerProjectSettings: mockUpdateSettings,
+	addTrackerProjectManager: mockAddManager,
+	removeTrackerProjectManager: mockRemoveManager,
 	deleteTrackerProject: mockDeleteTrackerProject,
 	createTrackerPhase: mockCreateTrackerPhase,
 	updateTrackerPhase: mockUpdateTrackerPhase,
@@ -231,8 +234,29 @@ describe("TrackerProjectPage", () => {
 		).toBeTruthy();
 	});
 
+	it("shows no health or progress chips while the project has no tasks", async () => {
+		mockListWorkItems.mockResolvedValueOnce([]);
+		render(<TrackerProjectPage />);
+
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		for (const text of ["On track", "No tasks", "0%"]) {
+			expect(headerContent().queryByText(text)).toBeNull();
+		}
+	});
+
+	it("still flags an overdue phase when the project has no tasks", async () => {
+		mockListTrackerProjects.mockResolvedValueOnce([
+			{ ...project, phases: [{ ...persiapan, endDate: "2000-01-01" }] },
+		]);
+		mockListWorkItems.mockResolvedValueOnce([]);
+		render(<TrackerProjectPage />);
+
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		expect(headerContent().getByText("Overdue")).toBeTruthy();
+		expect(headerContent().queryByText("No tasks")).toBeNull();
+	});
+
 	it.each([
-		{ label: "No tasks", items: [] },
 		{
 			label: "No active work",
 			items: [
@@ -250,6 +274,17 @@ describe("TrackerProjectPage", () => {
 		await screen.findByRole("heading", { name: "Rilis v2" });
 		expect(headerContent().getByText(label)).toBeTruthy();
 		if (label !== "0%") expect(headerContent().queryByText("0%")).toBeNull();
+		// Like the project card: no "On track" without active work to judge.
+		expect(Boolean(headerContent().queryByText("On track"))).toBe(
+			label === "0%",
+		);
+	});
+
+	it("shows no On track on a phase without tasks", async () => {
+		mockListWorkItems.mockResolvedValueOnce([]);
+		render(<TrackerProjectPage />);
+		const phase = await screen.findByTestId("phase-Persiapan");
+		expect(within(phase).queryByText("On track")).toBeNull();
 	});
 
 	it("renders phases with a rollup percentage and a derived date range", async () => {
@@ -413,8 +448,31 @@ describe("TrackerProjectPage", () => {
 		mockUseParams.mockReturnValue({ projectId: "5" });
 		render(<TrackerProjectPage />);
 		expect(
-			await screen.findByRole("button", { name: /create.*phase/i }),
+			await screen.findByRole("heading", { name: "Clean slate" }),
 		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "New task" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Add phase" })).toBeTruthy();
+	});
+
+	it("creates a task without a phase from the empty project's New task", async () => {
+		mockListTrackerProjects.mockResolvedValueOnce([
+			{ ...project, id: 5, name: "Rilis v3", phases: [] },
+		]);
+		mockListWorkItems.mockResolvedValueOnce([]);
+		mockUseParams.mockReturnValue({ projectId: "5" });
+		render(<TrackerProjectPage />);
+		fireEvent.click(await screen.findByRole("button", { name: "New task" }));
+		fireEvent.change(screen.getByLabelText("Item title"), {
+			target: { value: "Write the brief" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create item" }));
+		await waitFor(() =>
+			expect(mockCreateWorkItem).toHaveBeenCalledWith(7, {
+				title: "Write the brief",
+				priorityId: null,
+				projectId: 5,
+			}),
+		);
 	});
 
 	it("renders the 404 state for an unknown project id", async () => {
@@ -766,8 +824,7 @@ describe("TrackerProjectPage project and phase management", () => {
 		);
 		render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
-		fireEvent.click(screen.getByRole("button", { name: /project menu/i }));
-		fireEvent.click(screen.getByRole("menuitem", { name: /delete project/i }));
+		fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
 		expect(
 			await screen.findByText(
 				/18 tasks will be released to the unassigned list/i,
@@ -779,8 +836,7 @@ describe("TrackerProjectPage project and phase management", () => {
 		mockDeleteTrackerProject.mockResolvedValue(undefined);
 		render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
-		fireEvent.click(screen.getByRole("button", { name: /project menu/i }));
-		fireEvent.click(screen.getByRole("menuitem", { name: /delete project/i }));
+		fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
 		await screen.findByText(/will be released to the unassigned list/i);
 		fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
 		await waitFor(() =>
@@ -797,9 +853,7 @@ describe("TrackerProjectPage project and phase management", () => {
 		mockUseParams.mockReturnValue({ projectId: "5" });
 		mockCreateTrackerPhase.mockResolvedValue(persiapan);
 		render(<TrackerProjectPage />);
-		fireEvent.click(
-			await screen.findByRole("button", { name: /create.*phase/i }),
-		);
+		fireEvent.click(await screen.findByRole("button", { name: "Add phase" }));
 		fireEvent.change(screen.getByLabelText(/phase name/i), {
 			target: { value: "Persiapan" },
 		});
@@ -1550,12 +1604,54 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 describe("TrackerProjectPage project icon", () => {
 	async function openIconDialog() {
 		await screen.findByRole("heading", { name: "Rilis v2" });
-		fireEvent.click(screen.getByRole("button", { name: "Project menu" }));
-		fireEvent.click(screen.getByRole("menuitem", { name: "Change icon" }));
-		const dialog = await screen.findByRole("dialog", { name: "Project icon" });
-		expect(screen.queryByRole("menu")).toBeNull();
-		return dialog;
+		fireEvent.click(screen.getByRole("button", { name: "Change icon" }));
+		return screen.findByRole("dialog", { name: "Project icon" });
 	}
+
+	it("returns focus to the icon tile each time the dialog closes", async () => {
+		render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		const tile = screen.getByRole("button", { name: "Change icon" });
+		for (let i = 0; i < 2; i++) {
+			const dialog = await openIconDialog();
+			// The picker autofocuses its search field once its chunk is cached.
+			await within(dialog).findByRole("button", { name: "rocket" });
+			fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			expect(document.activeElement).toBe(tile);
+		}
+	});
+
+	it("shows rename, settings and delete as icon buttons with tooltips", async () => {
+		render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		for (const name of [
+			"Rename project",
+			"Project settings",
+			"Delete project",
+		]) {
+			const button = screen.getByRole("button", { name });
+			expect(button.textContent).toBe("");
+			expect(button.getAttribute("title")).toBe(name);
+		}
+	});
+
+	it("deletes from a visible danger icon and returns focus on Cancel", async () => {
+		render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		expect(screen.queryByRole("button", { name: "Project menu" })).toBeNull();
+		const remove = screen.getByRole("button", { name: "Delete project" });
+		expect(remove.className).toContain("hover:bg-error-100");
+		expect(remove.className).not.toContain("hover:bg-subtle");
+		// No manual focus: the button must focus itself (Safari does not).
+		fireEvent.click(remove);
+		const dialog = screen.getByRole("dialog", {
+			name: "Confirm delete project",
+		});
+		fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(document.activeElement).toBe(remove);
+	});
 
 	it("sets an icon with the current version and keeps the phases on screen", async () => {
 		mockUpdateTrackerProject.mockResolvedValue({
@@ -1679,5 +1775,543 @@ describe("TrackerProjectPage project icon", () => {
 		});
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		expect(mockUpdateTrackerProject).not.toHaveBeenCalled();
+	});
+});
+
+describe("TrackerProjectPage project settings", () => {
+	const managed = { ...project, canManage: true };
+
+	function deferred<T>() {
+		let resolve!: (value: T) => void;
+		const promise = new Promise<T>((r) => {
+			resolve = r;
+		});
+		return { promise, resolve };
+	}
+
+	async function openSettings() {
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		fireEvent.click(screen.getByRole("button", { name: "Project settings" }));
+		const dialog = await screen.findByRole("dialog", {
+			name: "Project settings",
+		});
+		return within(dialog);
+	}
+
+	const box = (dialog: ReturnType<typeof within>, name: string) =>
+		dialog.getByRole("checkbox", { name }) as HTMLInputElement;
+
+	beforeEach(() => {
+		mockListTrackerProjects.mockResolvedValue([managed]);
+		mockUpdateSettings.mockReset();
+	});
+
+	it("turns sprint planning on and off with the current version", async () => {
+		mockUpdateSettings
+			.mockResolvedValueOnce({ ...managed, version: 2, sprintsEnabled: true })
+			.mockResolvedValueOnce({ ...managed, version: 3, sprintsEnabled: false });
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		const sprints = box(dialog, "Sprint planning");
+		expect(sprints.checked).toBe(false);
+		expect(box(dialog, "Time estimates").checked).toBe(false);
+
+		fireEvent.click(sprints);
+		await waitFor(() => expect(sprints.checked).toBe(true));
+		expect(mockUpdateSettings).toHaveBeenLastCalledWith(7, 1, {
+			version: 1,
+			sprintsEnabled: true,
+		});
+		expect(box(dialog, "Time estimates").checked).toBe(false);
+		expect(screen.getByTestId("phase-Persiapan")).toBeTruthy();
+
+		fireEvent.click(sprints);
+		await waitFor(() => expect(sprints.checked).toBe(false));
+		expect(mockUpdateSettings).toHaveBeenLastCalledWith(7, 1, {
+			version: 2,
+			sprintsEnabled: false,
+		});
+	});
+
+	it("changes time estimates without touching sprint planning", async () => {
+		mockListTrackerProjects.mockResolvedValue([
+			{ ...managed, sprintsEnabled: true },
+		]);
+		mockUpdateSettings.mockResolvedValue({
+			...managed,
+			version: 2,
+			sprintsEnabled: true,
+			timeEstimatesEnabled: true,
+		});
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		expect(box(dialog, "Sprint planning").checked).toBe(true);
+		fireEvent.click(box(dialog, "Time estimates"));
+		await waitFor(() =>
+			expect(box(dialog, "Time estimates").checked).toBe(true),
+		);
+		expect(mockUpdateSettings).toHaveBeenCalledWith(7, 1, {
+			version: 1,
+			timeEstimatesEnabled: true,
+		});
+		expect(box(dialog, "Sprint planning").checked).toBe(true);
+	});
+
+	it("shows the settings without controls to people who cannot manage", async () => {
+		mockListTrackerProjects.mockResolvedValue([
+			{ ...project, canManage: false, sprintsEnabled: true },
+		]);
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		expect(dialog.queryByRole("checkbox")).toBeNull();
+		const rows = dialog.getAllByRole("listitem").map((row) => row.textContent);
+		expect(rows[0]).toMatch(/^Sprint planning.*On$/);
+		expect(rows[1]).toMatch(/^Time estimates.*Off$/);
+	});
+
+	it("reloads after a version conflict and blocks saves until it finishes", async () => {
+		mockUpdateSettings.mockRejectedValueOnce(
+			new ApiError("conflict", 409, "version_conflict"),
+		);
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		const reload = deferred<unknown[]>();
+		mockListTrackerProjects.mockReturnValueOnce(reload.promise);
+		fireEvent.click(box(dialog, "Sprint planning"));
+		expect((await dialog.findByRole("alert")).textContent).toContain(
+			"Someone else updated this project first",
+		);
+		fireEvent.click(box(dialog, "Time estimates"));
+		expect(mockUpdateSettings).toHaveBeenCalledTimes(1);
+
+		await act(async () =>
+			reload.resolve([{ ...managed, version: 5, sprintsEnabled: true }]),
+		);
+		await waitFor(() =>
+			expect(box(dialog, "Sprint planning").checked).toBe(true),
+		);
+
+		mockUpdateSettings.mockResolvedValueOnce({ ...managed, version: 6 });
+		fireEvent.click(box(dialog, "Sprint planning"));
+		await waitFor(() => expect(dialog.queryByRole("alert")).toBeNull());
+		expect(mockUpdateSettings).toHaveBeenLastCalledWith(7, 1, {
+			version: 5,
+			sprintsEnabled: false,
+		});
+		expect(mockShowToast).not.toHaveBeenCalled();
+	});
+
+	it("shows the server's reason and drops the controls after a 403", async () => {
+		mockUpdateSettings.mockRejectedValueOnce(
+			new ApiError("Only managers can change this.", 403),
+		);
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		mockListTrackerProjects.mockResolvedValue([
+			{ ...project, canManage: false },
+		]);
+		fireEvent.click(box(dialog, "Sprint planning"));
+		expect((await dialog.findByRole("alert")).textContent).toBe(
+			"Only managers can change this.",
+		);
+		await waitFor(() => expect(dialog.queryByRole("checkbox")).toBeNull());
+		expect(document.activeElement).toBe(
+			dialog.getByRole("button", { name: "Close" }),
+		);
+	});
+
+	it("shows the page's not-found state when the project is gone", async () => {
+		mockUpdateSettings.mockRejectedValueOnce(new ApiError("Not found", 404));
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		mockListTrackerProjects.mockResolvedValue([]);
+		fireEvent.click(box(dialog, "Sprint planning"));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(mockListTrackerProjects).toHaveBeenCalledTimes(2);
+	});
+
+	it.each([
+		[429, "Too many requests", "Too many requests"],
+		[500, "internal server error", "Couldn't save this setting. Try again."],
+	])("does not blame the connection for a %i", async (status, text, shown) => {
+		mockUpdateSettings.mockRejectedValueOnce(new ApiError(text, status));
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		fireEvent.click(box(dialog, "Sprint planning"));
+		expect((await dialog.findByRole("alert")).textContent).toBe(shown);
+	});
+
+	describe("with live reloads", () => {
+		let emit: (event: unknown) => void;
+
+		beforeEach(() => {
+			mockUseBoard.mockReturnValue({
+				subscribeTrackerEvents: (handler: typeof emit) => {
+					emit = handler;
+					return () => {};
+				},
+			});
+		});
+
+		/** Starts a live reload whose project list is `loaded`; finish it later. */
+		function slowReload(loaded: unknown[]) {
+			const items = deferred<unknown[]>();
+			mockListTrackerProjects.mockResolvedValueOnce(loaded);
+			mockListWorkItems.mockReturnValueOnce(items.promise);
+			act(() => emit({ type: "tracker.phase.updated" }));
+			return () => act(async () => items.resolve([]));
+		}
+
+		it("keeps a saved setting when an older reload answers late", async () => {
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			const finish = slowReload([managed]);
+			mockUpdateSettings.mockResolvedValueOnce({
+				...managed,
+				version: 2,
+				sprintsEnabled: true,
+			});
+			fireEvent.click(box(dialog, "Sprint planning"));
+			await waitFor(() =>
+				expect(box(dialog, "Sprint planning").checked).toBe(true),
+			);
+			await finish();
+			expect(box(dialog, "Sprint planning").checked).toBe(true);
+
+			mockUpdateSettings.mockResolvedValueOnce({ ...managed, version: 3 });
+			fireEvent.click(box(dialog, "Sprint planning"));
+			await waitFor(() =>
+				expect(mockUpdateSettings).toHaveBeenLastCalledWith(7, 1, {
+					version: 2,
+					sprintsEnabled: false,
+				}),
+			);
+			await waitFor(() =>
+				expect(box(dialog, "Sprint planning").checked).toBe(false),
+			);
+		});
+
+		it("keeps a newer project when a save answers after its reload", async () => {
+			const save = deferred<unknown>();
+			mockUpdateSettings.mockReturnValueOnce(save.promise);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			fireEvent.click(box(dialog, "Sprint planning"));
+			await slowReload([
+				{
+					...managed,
+					version: 3,
+					sprintsEnabled: true,
+					timeEstimatesEnabled: true,
+				},
+			])();
+			await act(async () =>
+				save.resolve({ ...managed, version: 2, sprintsEnabled: true }),
+			);
+			expect(box(dialog, "Time estimates").checked).toBe(true);
+		});
+
+		it("keeps a new manager when an older reload answers late", async () => {
+			const ana = { userId: 11, username: "ana", displayName: "Ana" };
+			const base = { ...managed, canAppoint: true, managers: [] };
+			mockGetWorkspaceMembers.mockResolvedValue({
+				members: [{ ...ana, role: "member" }],
+			});
+			mockAddManager.mockReset().mockResolvedValue({ managers: [ana] });
+			mockListTrackerProjects.mockResolvedValue([base]);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			const finish = slowReload([base]);
+			mockListTrackerProjects.mockResolvedValue([{ ...base, managers: [ana] }]);
+			fireEvent.change(dialog.getByLabelText("Add a manager"), {
+				target: { value: "11" },
+			});
+			fireEvent.click(dialog.getByRole("button", { name: "Add" }));
+			await dialog.findByText("Ana (@ana) is now a manager.");
+			await finish();
+			expect(dialog.getByRole("button", { name: /^Remove Ana/ })).toBeTruthy();
+		});
+
+		it("still shows other people's changes at the same version", async () => {
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			await slowReload([
+				{
+					...managed,
+					phases: [persiapan, makePhase({ id: 12, name: "Uji coba" })],
+					managers: [{ userId: 12, username: "budi", displayName: "Budi" }],
+				},
+			])();
+			expect(dialog.getByText("Budi")).toBeTruthy();
+			expect(screen.getByTestId("phase-Uji coba")).toBeTruthy();
+		});
+	});
+
+	it("keeps the old value and says so when the save fails", async () => {
+		mockUpdateSettings.mockRejectedValueOnce(new Error("offline"));
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		fireEvent.click(box(dialog, "Sprint planning"));
+		expect((await dialog.findByRole("alert")).textContent).toContain(
+			"Couldn't save",
+		);
+		expect(box(dialog, "Sprint planning").checked).toBe(false);
+		expect(mockListTrackerProjects).toHaveBeenCalledTimes(1);
+	});
+
+	it("ignores clicks, Close and Escape while a save runs", async () => {
+		const save = deferred<unknown>();
+		mockUpdateSettings.mockReturnValueOnce(save.promise);
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		fireEvent.click(box(dialog, "Sprint planning"));
+		fireEvent.click(box(dialog, "Time estimates"));
+		fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+		fireEvent.keyDown(box(dialog, "Sprint planning"), { key: "Escape" });
+		expect(
+			screen.getByRole("dialog", { name: "Project settings" }),
+		).toBeTruthy();
+		expect(mockUpdateSettings).toHaveBeenCalledTimes(1);
+		await act(async () =>
+			save.resolve({ ...managed, version: 2, sprintsEnabled: true }),
+		);
+		expect(box(dialog, "Sprint planning").checked).toBe(true);
+	});
+
+	it("closes on Close and Escape and returns focus to the Settings button", async () => {
+		render(<TrackerProjectPage />);
+		const settingsButton = await screen.findByRole("button", {
+			name: "Project settings",
+		});
+		for (const close of [
+			(dialog: ReturnType<typeof within>) =>
+				fireEvent.click(dialog.getByRole("button", { name: "Close" })),
+			(dialog: ReturnType<typeof within>) =>
+				fireEvent.keyDown(box(dialog, "Sprint planning"), { key: "Escape" }),
+		]) {
+			close(await openSettings());
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			expect(document.activeElement).toBe(settingsButton);
+		}
+	});
+
+	it("closes when the page moves to another project", async () => {
+		mockListTrackerProjects.mockResolvedValue([
+			managed,
+			makeProject({ id: 2, name: "Support", canManage: true }),
+		]);
+		const { rerender } = render(<TrackerProjectPage />);
+		await openSettings();
+		mockUseParams.mockReturnValue({ projectId: "2" });
+		rerender(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Support" });
+		expect(screen.queryByRole("dialog")).toBeNull();
+		mockUseParams.mockReturnValue({ projectId: "1" });
+		rerender(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	describe("managers", () => {
+		const people = [
+			{ userId: 11, username: "ana", displayName: "Ana" },
+			{ userId: 12, username: "budi", displayName: "Budi" },
+			// Two people can share a display name.
+			{ userId: 13, username: "budi.k", displayName: "Budi" },
+		];
+		const [ana, budi, otherBudi] = people;
+		const appointable = { ...managed, canAppoint: true, managers: [ana] };
+
+		beforeEach(() => {
+			mockAddManager.mockReset().mockResolvedValue({ managers: [] });
+			mockRemoveManager.mockReset().mockResolvedValue({ managers: [] });
+			mockListTrackerProjects.mockResolvedValue([appointable]);
+			mockGetWorkspaceMembers.mockResolvedValue({
+				members: people.map((person) => ({ ...person, role: "member" })),
+			});
+		});
+
+		type Dialog = ReturnType<typeof within>;
+		const picker = (dialog: Dialog) =>
+			dialog.getByLabelText("Add a manager") as HTMLSelectElement;
+		const options = (dialog: Dialog) =>
+			Array.from(picker(dialog).options).map((option) => option.textContent);
+		const click = (dialog: Dialog, name: string) =>
+			fireEvent.click(dialog.getByRole("button", { name }));
+
+		it("lists managers without controls to people who cannot appoint", async () => {
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...appointable, canAppoint: false },
+			]);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			expect(dialog.getByText("Ana")).toBeTruthy();
+			expect(dialog.getByText("@ana")).toBeTruthy();
+			expect(dialog.queryByLabelText("Add a manager")).toBeNull();
+			expect(dialog.queryByRole("button", { name: /^Remove/ })).toBeNull();
+			expect(box(dialog, "Sprint planning")).toBeTruthy();
+		});
+
+		it("names a manager who has no username yet", async () => {
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...appointable, managers: [{ ...ana, username: null }] },
+			]);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			expect(dialog.getByRole("button", { name: "Remove Ana" })).toBeTruthy();
+			expect(dialog.queryByText(/^@/)).toBeNull();
+		});
+
+		it("says when a project has no manager", async () => {
+			mockListTrackerProjects.mockResolvedValue([{ ...managed, managers: [] }]);
+			render(<TrackerProjectPage />);
+			expect((await openSettings()).getByText("No managers yet.")).toBeTruthy();
+		});
+
+		it("adds a member and shows the reloaded project", async () => {
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			expect(options(dialog)).toEqual([
+				"Choose a person",
+				"Budi (@budi)",
+				"Budi (@budi.k)",
+			]);
+			click(dialog, "Add");
+			expect(mockAddManager).not.toHaveBeenCalled();
+
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...appointable, version: 9, managers: [ana, otherBudi] },
+			]);
+			fireEvent.change(picker(dialog), { target: { value: "13" } });
+			click(dialog, "Add");
+			await waitFor(() =>
+				expect(dialog.getByRole("status").textContent).toBe(
+					"Budi (@budi.k) is now a manager.",
+				),
+			);
+			expect(mockAddManager).toHaveBeenCalledWith(7, 1, 13);
+			expect(
+				dialog.getByRole("button", { name: "Remove Budi (@budi.k)" }),
+			).toBeTruthy();
+			expect(options(dialog)).toEqual(["Choose a person", "Budi (@budi)"]);
+			expect(picker(dialog).value).toBe("");
+			expect(document.activeElement).toBe(picker(dialog));
+
+			// The next save uses the version the reload brought.
+			mockUpdateSettings.mockResolvedValue({ ...appointable, version: 10 });
+			fireEvent.click(box(dialog, "Sprint planning"));
+			expect(mockUpdateSettings).toHaveBeenCalledWith(7, 1, {
+				version: 9,
+				sprintsEnabled: true,
+			});
+			expect(dialog.getByRole("status").textContent).toBe("");
+			await waitFor(() =>
+				expect(
+					screen
+						.getByRole("dialog", { name: "Project settings" })
+						.getAttribute("aria-busy"),
+				).toBe("false"),
+			);
+		});
+
+		it("removes the right person when two share a name", async () => {
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...appointable, managers: [budi, otherBudi] },
+			]);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...appointable, managers: [budi] },
+			]);
+			const remove = dialog.getByRole("button", {
+				name: "Remove Budi (@budi.k)",
+			});
+			remove.focus();
+			fireEvent.click(remove);
+			await waitFor(() =>
+				expect(dialog.getByRole("status").textContent).toBe(
+					"Budi (@budi.k) is no longer a manager.",
+				),
+			);
+			expect(mockRemoveManager).toHaveBeenCalledWith(7, 1, 13);
+			expect(options(dialog)).toContain("Budi (@budi.k)");
+			expect(document.activeElement).toBe(
+				dialog.getByRole("button", { name: "Close" }),
+			);
+		});
+
+		it("blocks every change while one is saving", async () => {
+			const adding = deferred<unknown>();
+			mockAddManager.mockReturnValueOnce(adding.promise);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			fireEvent.change(picker(dialog), { target: { value: "12" } });
+			click(dialog, "Add");
+			click(dialog, "Add");
+			click(dialog, "Remove Ana (@ana)");
+			fireEvent.click(box(dialog, "Sprint planning"));
+			expect(mockAddManager).toHaveBeenCalledTimes(1);
+			expect(mockRemoveManager).not.toHaveBeenCalled();
+			expect(mockUpdateSettings).not.toHaveBeenCalled();
+			await act(async () => adding.resolve({ managers: [] }));
+		});
+
+		it("drops the controls when the server no longer allows appointing", async () => {
+			mockAddManager.mockRejectedValueOnce(
+				new ApiError("Only Owners and Admins can change this.", 403),
+			);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...appointable, canAppoint: false },
+			]);
+			fireEvent.change(picker(dialog), { target: { value: "12" } });
+			dialog.getByRole("button", { name: "Add" }).focus();
+			click(dialog, "Add");
+			expect((await dialog.findByRole("alert")).textContent).toBe(
+				"Only Owners and Admins can change this.",
+			);
+			await waitFor(() =>
+				expect(dialog.queryByLabelText("Add a manager")).toBeNull(),
+			);
+			expect(document.activeElement).toBe(
+				dialog.getByRole("button", { name: "Close" }),
+			);
+		});
+
+		it("keeps the choice when adding fails", async () => {
+			mockAddManager.mockRejectedValueOnce(new Error("offline"));
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			fireEvent.change(picker(dialog), { target: { value: "12" } });
+			click(dialog, "Add");
+			expect((await dialog.findByRole("alert")).textContent).toBe(
+				"Couldn't change the managers. Check your connection and try again.",
+			);
+			expect(picker(dialog).value).toBe("12");
+		});
+
+		it("explains a member list that is loading or failed", async () => {
+			const loading = deferred<never>();
+			mockGetWorkspaceMembers.mockReturnValue(loading.promise);
+			const first = render(<TrackerProjectPage />);
+			expect(
+				(await openSettings()).getByText("Loading workspace members…"),
+			).toBeTruthy();
+			first.unmount();
+
+			mockGetWorkspaceMembers.mockRejectedValue(new Error("offline"));
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			expect(
+				await dialog.findByText(
+					"Couldn't load workspace members. Reload the page to add someone.",
+				),
+			).toBeTruthy();
+			click(dialog, "Remove Ana (@ana)");
+			await waitFor(() =>
+				expect(mockRemoveManager).toHaveBeenCalledWith(7, 1, 11),
+			);
+		});
 	});
 });

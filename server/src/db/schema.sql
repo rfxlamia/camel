@@ -476,6 +476,24 @@ ALTER TABLE tracker_vocabularies ADD COLUMN IF NOT EXISTS category TEXT;
 -- Optional Lucide icon name (kebab-case) per project (#280).
 ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS icon TEXT;
 
+-- Optional planning capabilities per project (#407). Off unless a project opts in.
+ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS sprints_enabled BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS time_estimates_enabled BOOLEAN NOT NULL DEFAULT false;
+
+-- Project Managers (#407). The membership reference drops a manager who leaves
+-- the workspace. Existing projects start without one.
+CREATE TABLE IF NOT EXISTS tracker_project_managers (
+  project_id   INTEGER NOT NULL REFERENCES tracker_projects(id) ON DELETE CASCADE,
+  workspace_id INTEGER NOT NULL,
+  user_id      INTEGER NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (project_id, user_id),
+  FOREIGN KEY (workspace_id, user_id)
+    REFERENCES workspace_members (workspace_id, user_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_tracker_project_managers_member
+  ON tracker_project_managers (workspace_id, user_id);
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tracker_projects_workspace_name
   ON tracker_projects (workspace_id, lower(name))
   WHERE deleted_at IS NULL;

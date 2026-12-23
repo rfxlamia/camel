@@ -1,7 +1,13 @@
 // End-to-end check of the #266 project timeline: a signed-in person gives a
 // card a start date from its detail, sees it as a multi-day bar on the
 // project's timeline, drags the bar two days later and sees the new dates
-// stay after a reload.
+// stay after a reload. Also checks #407: a planning setting switched on for one
+// of two differently configured projects survives a page load, and the other
+// project and both tasks stay as they were.
+//
+// The settings tests run around the milestone test on purpose. Page loads and
+// sign-ins share a tight /api/auth budget in CI (see workspace-a11y.e2e.mjs),
+// so they use that test's page load instead of adding one.
 //
 // Needs a running Camel (client + server) with the seeded demo account able to
 // sign in, as the UI screenshots workflow sets up.
@@ -18,6 +24,7 @@ const PASSWORD = process.env.DEMO_PASSWORD ?? "password";
 const stamp = Date.now();
 const CARD_TITLE = `E2E timeline card ${stamp}`;
 const PROJECT_NAME = `E2E timeline ${stamp}`;
+const OTHER_PROJECT_NAME = `E2E settings ${stamp}`;
 
 // Dates are the browser's own today and later; the timeline opens on this
 // week's Monday for 14 days, so today through today + 4 is always in view.
@@ -58,6 +65,9 @@ let workspaceId;
 let cardId;
 let cardKey;
 let projectId;
+// The second, differently configured project of the settings tests.
+let otherCard;
+let otherProjectId;
 
 async function csrfHeaders() {
 	const cookies = await context.cookies(BASE_URL);
@@ -91,6 +101,47 @@ const isCardSave = (res) =>
 // The bar's name reads "KEY Title: Dec 8 to Dec 10, N% done".
 const barName = (start, due) =>
 	new RegExp(`^${cardKey} ${CARD_TITLE}: ${short(start)} to ${short(due)},`);
+
+/** Moves to a project inside the app, without a page load. */
+async function showProject(id, name) {
+	await page.evaluate((to) => {
+		history.pushState({}, "", to);
+		dispatchEvent(new PopStateEvent("popstate"));
+	}, `/projects/${id}`);
+	await page.getByRole("heading", { level: 1, name, exact: true }).waitFor();
+}
+
+async function openProjectSettings() {
+	await page.getByRole("button", { name: "Project settings" }).click();
+	const dialog = page.getByRole("dialog", { name: "Project settings" });
+	await dialog.waitFor();
+	return dialog;
+}
+
+// The boxes follow the saved project, so wait for a state instead of reading
+// it once.
+async function expectSettings(dialog, { sprints, estimates }) {
+	for (const [name, checked] of [
+		["Sprint planning", sprints],
+		["Time estimates", estimates],
+	]) {
+		await dialog.getByRole("checkbox", { name, checked }).waitFor();
+	}
+}
+
+async function closeSettings(dialog) {
+	// Escape is ignored while a save finishes.
+	await page.waitForFunction(
+		(el) => el?.getAttribute("aria-busy") === "false",
+		await dialog.elementHandle(),
+	);
+	await page.keyboard.press("Escape");
+	await dialog.waitFor({ state: "detached" });
+	await page.waitForFunction(
+		() =>
+			document.activeElement?.getAttribute("aria-label") === "Project settings",
+	);
+}
 
 before(async () => {
 	browser = await chromium.launch();
@@ -132,6 +183,20 @@ before(async () => {
 });
 
 after(async () => {
+	if (otherCard) {
+		await page.request
+			.delete(wsApi(`/cards/${otherCard.id}`), {
+				headers: await csrfHeaders(),
+			})
+			.catch(ignore);
+	}
+	if (otherProjectId) {
+		await page.request
+			.delete(wsApi(`/tracker/projects/${otherProjectId}`), {
+				headers: await csrfHeaders(),
+			})
+			.catch(ignore);
+	}
 	if (cardId) {
 		await page.request
 			.delete(wsApi(`/cards/${cardId}`), {
@@ -194,6 +259,56 @@ test("a start date makes a multi-day bar that can be dragged to new dates", asyn
 	assert.equal(dates.dueDate, newDue, "the new due date is saved");
 });
 
+test("sprint planning can be turned on for one of two projects", async () => {
+	const headers = await csrfHeaders();
+	const other = await page.request.post(wsApi("/tracker/projects"), {
+		headers,
+		data: { name: OTHER_PROJECT_NAME },
+	});
+	assert.equal(other.status(), 201, "creating the other project succeeds");
+	const { id, version } = await other.json();
+	otherProjectId = id;
+	const configured = await page.request.patch(
+		wsApi(`/tracker/projects/${otherProjectId}/settings`),
+		{ headers, data: { version, timeEstimatesEnabled: true } },
+	);
+	assert.equal(configured.status(), 200, "configuring it succeeds");
+	const board = await (await page.request.get(wsApi("/board"))).json();
+	const card = await page.request.post(wsApi("/cards"), {
+		headers,
+		data: {
+			columnId: board.columns.find((c) => !c.isDone).id,
+			title: `E2E settings card ${stamp}`,
+			projectId: otherProjectId,
+		},
+	});
+	assert.equal(card.status(), 201, "creating its card succeeds");
+	otherCard = await card.json();
+
+	await showProject(projectId, PROJECT_NAME);
+	// Gone after a real page load; the last test checks that.
+	await page.evaluate(() => {
+		window.e2eBeforePageLoad = true;
+	});
+	const dialog = await openProjectSettings();
+	await expectSettings(dialog, { sprints: false, estimates: false });
+	await dialog
+		.getByRole("button", { name: new RegExp(`^Remove .*@${USERNAME}\\)$`) })
+		.waitFor();
+
+	const saved = page.waitForResponse(
+		(res) =>
+			res.request().method() === "PATCH" &&
+			new URL(res.url()).pathname.endsWith(
+				`/tracker/projects/${projectId}/settings`,
+			),
+	);
+	await dialog.getByRole("checkbox", { name: "Sprint planning" }).click();
+	assert.equal((await saved).status(), 200, "saving the setting succeeds");
+	await expectSettings(dialog, { sprints: true, estimates: false });
+	await closeSettings(dialog);
+});
+
 test("saving a milestone outside the calendar range brings it into view", async () => {
 	await page.goto(`${BASE_URL}/projects/${projectId}?view=timeline`);
 	const date = addDays(today, 35);
@@ -241,4 +356,35 @@ test("saving a milestone outside the calendar range brings it into view", async 
 	await marker.click();
 	assert.equal((await deleted).status(), 204);
 	await marker.waitFor({ state: "hidden" });
+});
+
+test("project settings survive the page load and stay per project", async () => {
+	assert.equal(
+		await page.evaluate(() => window.e2eBeforePageLoad),
+		undefined,
+		"the page should have been loaded again since the setting was saved",
+	);
+	await showProject(projectId, PROJECT_NAME);
+	let dialog = await openProjectSettings();
+	await expectSettings(dialog, { sprints: true, estimates: false });
+	await closeSettings(dialog);
+
+	await showProject(otherProjectId, OTHER_PROJECT_NAME);
+	dialog = await openProjectSettings();
+	await expectSettings(dialog, { sprints: false, estimates: true });
+	await closeSettings(dialog);
+
+	for (const [before, project] of [
+		[{ id: cardId, key: cardKey }, projectId],
+		[otherCard, otherProjectId],
+	]) {
+		const res = await page.request.get(wsApi(`/tracker/items/${before.key}`));
+		assert.equal(res.status(), 200);
+		const item = await res.json();
+		assert.deepEqual(
+			{ id: item.id, key: item.key, projectId: item.projectId },
+			{ id: before.id, key: before.key, projectId: project },
+			"the task keeps its ID, key and project",
+		);
+	}
 });

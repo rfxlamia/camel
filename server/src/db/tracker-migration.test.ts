@@ -99,6 +99,24 @@ describe("project, phase and item scheduling columns", () => {
 		expect(schemaSql).toMatch(
 			/ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS icon TEXT;/,
 		);
+		for (const column of ["sprints_enabled", "time_estimates_enabled"]) {
+			expect(schemaSql).toContain(
+				`ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS ${column} BOOLEAN NOT NULL DEFAULT false;`,
+			);
+		}
+	});
+
+	it("declares project managers after the tables they reference", () => {
+		const managers = schemaSql.indexOf(
+			"CREATE TABLE IF NOT EXISTS tracker_project_managers",
+		);
+		for (const table of ["workspace_members", "tracker_projects"]) {
+			const referenced = schemaSql.indexOf(
+				`CREATE TABLE IF NOT EXISTS ${table}`,
+			);
+			expect(referenced).toBeGreaterThan(-1);
+			expect(managers).toBeGreaterThan(referenced);
+		}
 	});
 
 	it("adds a nullable category column to tracker_vocabularies", () => {

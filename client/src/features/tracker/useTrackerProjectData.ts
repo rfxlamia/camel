@@ -13,6 +13,7 @@ import {
 } from "./trackerProjectOrdering";
 import {
 	appendPhase,
+	installProjects,
 	replacePhase,
 	replaceProject,
 } from "./trackerProjectState";
@@ -56,6 +57,7 @@ export function useTrackerProjectData({
 	const [loading, setLoading] = useState(true);
 	const [loadError, setLoadError] = useState(false);
 	const [loadSucceeded, setLoadSucceeded] = useState(false);
+	const loadSeqRef = useRef({ started: 0, installed: 0 });
 	const reorderSeqMapRef = useRef<Map<string, number>>(new Map());
 
 	const {
@@ -76,6 +78,7 @@ export function useTrackerProjectData({
 		setLoading(true);
 		setLoadError(false);
 		const installItems = beginItemsLoad();
+		const seq = ++loadSeqRef.current.started;
 		try {
 			const [projectList, itemList, statusList, priorityList] =
 				await Promise.all([
@@ -84,7 +87,11 @@ export function useTrackerProjectData({
 					api.listTrackerVocabularies(workspaceId, "status"),
 					api.listTrackerVocabularies(workspaceId, "priority"),
 				]);
-			setProjects(projectList);
+			// Loads can answer out of order; an older list must not win.
+			if (seq > loadSeqRef.current.installed) {
+				loadSeqRef.current.installed = seq;
+				setProjects((prev) => installProjects(prev, projectList));
+			}
 			installItems(itemList);
 			setStatuses(sortStatusesByPosition(statusList));
 			setPriorities(priorityList);

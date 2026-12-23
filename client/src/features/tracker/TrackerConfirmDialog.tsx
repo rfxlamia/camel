@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface Props {
 	ariaLabel: string;
@@ -21,10 +21,21 @@ export default function TrackerConfirmDialog({
 }: Props) {
 	const panelRef = useRef<HTMLDivElement>(null);
 	const cancelRef = useRef<HTMLButtonElement>(null);
+	// Read during render, before the Cancel button takes focus.
+	const [opener] = useState(() => document.activeElement);
 
 	useEffect(() => {
+		const panel = panelRef.current;
 		cancelRef.current?.focus();
-	}, []);
+		return () => {
+			const active = document.activeElement;
+			const restore =
+				active === document.body || active === null || panel?.contains(active);
+			if (restore && opener instanceof HTMLElement && opener.isConnected) {
+				opener.focus();
+			}
+		};
+	}, [opener]);
 
 	useEffect(() => {
 		const panel = panelRef.current;

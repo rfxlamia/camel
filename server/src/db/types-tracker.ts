@@ -14,6 +14,13 @@ export interface TrackerPhases {
 	version: Generated<number>;
 }
 
+export interface TrackerProjectManagers {
+	created_at: Generated<Timestamp>;
+	project_id: number;
+	user_id: number;
+	workspace_id: number;
+}
+
 export interface TrackerProjects {
 	created_at: Generated<Timestamp>;
 	deleted_at: Timestamp | null;
@@ -22,7 +29,9 @@ export interface TrackerProjects {
 	id: Generated<number>;
 	name: string;
 	position: number;
+	sprints_enabled: Generated<boolean>;
 	start_date: Timestamp | null;
+	time_estimates_enabled: Generated<boolean>;
 	updated_at: Generated<Timestamp>;
 	version: Generated<number>;
 	workspace_id: number;
@@ -38,4 +47,11 @@ export interface TrackerVocabularies {
 	position: number;
 	slot: "backlog" | "todo" | "in_progress" | "done" | "canceled" | null;
 	workspace_id: number;
+}
+
+export interface TrackerTables {
+	tracker_phases: TrackerPhases;
+	tracker_project_managers: TrackerProjectManagers;
+	tracker_projects: TrackerProjects;
+	tracker_vocabularies: TrackerVocabularies;
 }

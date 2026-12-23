@@ -8,6 +8,7 @@ import {
 	type PhaseRow,
 	serializePhase,
 } from "./tracker-phase-serialize.js";
+import type { ProjectAccess } from "./tracker-project-managers.js";
 
 export const PROJECT_COLUMNS = [
 	"id",
@@ -18,6 +19,8 @@ export const PROJECT_COLUMNS = [
 	"end_date",
 	"position",
 	"version",
+	"sprints_enabled",
+	"time_estimates_enabled",
 	"created_at",
 	"updated_at",
 ] as const;
@@ -31,6 +34,8 @@ export type ProjectRow = {
 	end_date: Date | string | null;
 	position: number;
 	version: number;
+	sprints_enabled: boolean;
+	time_estimates_enabled: boolean;
 	created_at: Date | string;
 	updated_at: Date | string;
 };
@@ -43,6 +48,7 @@ type ProjectActivityEvent =
 export function serializeProject(
 	row: Partial<ProjectRow> & Pick<ProjectRow, "id" | "name" | "version">,
 	phases: PhaseRow[] = [],
+	access?: ProjectAccess,
 ) {
 	return {
 		id: row.id,
@@ -52,7 +58,10 @@ export function serializeProject(
 		endDate: formatDate(row.end_date ?? null),
 		position: row.position ?? 0,
 		version: row.version,
+		sprintsEnabled: row.sprints_enabled ?? false,
+		timeEstimatesEnabled: row.time_estimates_enabled ?? false,
 		phases: phases.map(serializePhase),
+		...access,
 		...(row.created_at != null
 			? { createdAt: formatTimestamp(row.created_at) }
 			: {}),
@@ -61,6 +70,12 @@ export function serializeProject(
 			: {}),
 	};
 }
+
+/** 409 body for a write that carries an outdated project version. */
+export const PROJECT_VERSION_CONFLICT = {
+	error: "Someone else updated this project first.",
+	code: "version_conflict",
+};
 
 export async function recordProjectActivity(
 	dbExec: DBExecutor,

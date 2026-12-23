@@ -7,11 +7,18 @@ import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { deleteProjectTransaction } from "./tracker-project-delete.js";
 import {
+	appointManager,
+	loadProjectAccess,
+	trackerProjectManagersRouter,
+} from "./tracker-project-managers.js";
+import {
 	loadPhasesForProjects,
 	PROJECT_COLUMNS,
+	PROJECT_VERSION_CONFLICT,
 	recordProjectActivity,
 	serializeProject,
 } from "./tracker-project-serialize.js";
+import { trackerProjectSettingsRouter } from "./tracker-project-settings.js";
 import {
 	nameField,
 	projectIconField,
@@ -20,6 +27,8 @@ import {
 } from "./tracker-schemas.js";
 
 export const trackerProjectsRouter = Router({ mergeParams: true });
+trackerProjectsRouter.use(trackerProjectSettingsRouter);
+trackerProjectsRouter.use(trackerProjectManagersRouter);
 
 trackerProjectsRouter.get(
 	"/tracker/projects",
@@ -35,14 +44,19 @@ trackerProjectsRouter.get(
 			.orderBy("position", "asc")
 			.execute();
 
-		const phasesByProject = await loadPhasesForProjects(
-			db,
-			projects.map((p) => p.id),
-		);
+		const projectIds = projects.map((p) => p.id);
+		const [phasesByProject, accessTo] = await Promise.all([
+			loadPhasesForProjects(db, projectIds),
+			loadProjectAccess(db, req.user!.id, req.workspace!.role, projectIds),
+		]);
 
 		res.json(
 			projects.map((project) =>
-				serializeProject(project, phasesByProject.get(project.id) ?? []),
+				serializeProject(
+					project,
+					phasesByProject.get(project.id) ?? [],
+					accessTo(project.id),
+				),
 			),
 		);
 	},
@@ -52,7 +66,7 @@ trackerProjectsRouter.post(
 	"/tracker/projects",
 	requireWorkspaceMember,
 	async (req, res) => {
-		const { workspaceId } = req.workspace!;
+		const { workspaceId, role } = req.workspace!;
 		const actor = req.user!;
 
 		const parsedName = parseWith(nameField, req.body?.name);
@@ -63,7 +77,7 @@ trackerProjectsRouter.post(
 		if (!parsedIcon.ok) return sendValidationError(res, parsedIcon.body);
 		const icon = parsedIcon.data ?? null;
 
-		const created = await db.transaction().execute(async (trx) => {
+		const { created, access } = await db.transaction().execute(async (trx) => {
 			await trx
 				.selectFrom("workspaces")
 				.select("id")
@@ -103,14 +117,16 @@ trackerProjectsRouter.post(
 				},
 			);
 
-			return row;
+			await appointManager(trx, workspaceId, row.id, actor.id);
+			const accessTo = await loadProjectAccess(trx, actor.id, role, [row.id]);
+			return { created: row, access: accessTo(row.id) };
 		});
 
 		await publishEvent(workspaceId, {
 			type: "tracker.project.created",
 			actor,
 		});
-		res.status(201).json(serializeProject(created));
+		res.status(201).json(serializeProject(created, [], access));
 	},
 );
 
@@ -118,7 +134,7 @@ trackerProjectsRouter.patch(
 	"/tracker/projects/:id",
 	requireWorkspaceMember,
 	async (req, res) => {
-		const { workspaceId } = req.workspace!;
+		const { workspaceId, role } = req.workspace!;
 		const actor = req.user!;
 
 		const parsedProjectId = parseWith(projectIdParam, req.params.id);
@@ -166,10 +182,7 @@ trackerProjectsRouter.patch(
 			if (!current) {
 				return res.status(404).json({ error: "Not found" });
 			}
-			return res.status(409).json({
-				error: "Someone else updated this project first.",
-				code: "version_conflict",
-			});
+			return res.status(409).json(PROJECT_VERSION_CONFLICT);
 		}
 
 		await recordProjectActivity(
@@ -191,7 +204,8 @@ trackerProjectsRouter.patch(
 			actor,
 		});
 
-		res.json(serializeProject(updated, []));
+		const accessTo = await loadProjectAccess(db, actor.id, role, [projectId]);
+		res.json(serializeProject(updated, [], accessTo(projectId)));
 	},
 );
 

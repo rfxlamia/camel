@@ -41,7 +41,7 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 	const { activeWorkspace, activeWorkspaceId, user } = useWorkspace();
 	const { presence } = usePresence();
 	const { pathname } = useLocation();
-	const { claimed, setSlot } = usePageHeaderSlot();
+	const { claimed, leadingClaimed, setSlot } = usePageHeaderSlot();
 	const activeItem = pathname.startsWith("/tracker/")
 		? TRACKER_DETAIL
 		: NAV_ITEMS.find((item) => matchesRoute(pathname, item.to));
@@ -62,7 +62,7 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 				>
 					<Menu size={20} aria-hidden />
 				</button>
-				{activeItem && PageIcon && (
+				{activeItem && PageIcon && !leadingClaimed && (
 					<span
 						data-testid="page-icon-tile"
 						className={`grid size-12 shrink-0 place-items-center rounded-md md:size-13 ${activeItem.tint ?? NEUTRAL_TINT}`}

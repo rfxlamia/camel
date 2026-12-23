@@ -29,6 +29,7 @@ export { default as TrackerProjectHeader } from "./TrackerProjectHeader";
 export { default as TrackerProjectIconDialog } from "./TrackerProjectIconDialog";
 export { default as TrackerProjectNotice } from "./TrackerProjectNotice";
 export { default as TrackerProjectPhaseList } from "./TrackerProjectPhaseList";
+export { default as TrackerProjectSettingsDialog } from "./TrackerProjectSettingsDialog";
 export { default as TrackerProjectsTab } from "./TrackerProjectsTab";
 export type { PropertyPatch } from "./TrackerProperties";
 export { default as TrackerProperties } from "./TrackerProperties";

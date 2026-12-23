@@ -82,6 +82,13 @@ export interface TrackerPhase {
 	updatedAt: string;
 }
 
+export interface ProjectManager {
+	userId: number;
+	/** Null until a person who signed up with a provider picks one. */
+	username: string | null;
+	displayName: string;
+}
+
 export interface TrackerProject {
 	id: number;
 	name: string;
@@ -91,6 +98,14 @@ export interface TrackerProject {
 	endDate: string | null;
 	position: number;
 	version: number;
+	/** Optional planning settings; absent means off. */
+	sprintsEnabled?: boolean;
+	timeEstimatesEnabled?: boolean;
+	/** Whether the signed-in person may change this project's settings. */
+	canManage?: boolean;
+	/** Whether the signed-in person may add and remove project managers. */
+	canAppoint?: boolean;
+	managers?: ProjectManager[];
 	phases: TrackerPhase[];
 	createdAt?: string;
 	updatedAt?: string;
