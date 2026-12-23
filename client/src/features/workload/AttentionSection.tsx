@@ -1,0 +1,173 @@
+import { ChevronDown } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
+import { WorkloadItemRow } from "./WorkloadMemberItems";
+import { workloadApi } from "./workloadApi";
+import type { WorkAttention, WorkloadItem } from "./workloadTypes";
+
+interface Props {
+	/** Mount one instance per workspace (key it), so counts never carry over. */
+	workspaceId: number;
+	/** Refetches when this changes; the current counts stay up meanwhile. */
+	refreshKey: number;
+}
+
+/** Dashboard section: counts of late work that open the items behind them (#405). */
+export function AttentionSection({ workspaceId, refreshKey }: Props) {
+	const [data, setData] = useState<WorkAttention | null>(null);
+	const [failed, setFailed] = useState(false);
+	const [loading, setLoading] = useState(true);
+	const [retryCount, setRetryCount] = useState(0);
+	const [expanded, setExpanded] = useState(false);
+	const sectionRef = useRef<HTMLElement>(null);
+	const hadFocus = useRef(false);
+	const panelId = useId();
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey and retryCount rerun this request on demand.
+	useEffect(() => {
+		let ignore = false;
+		const settle = (next: WorkAttention | null) => {
+			if (ignore) return;
+			hadFocus.current =
+				sectionRef.current?.contains(document.activeElement) ?? false;
+			setData(next);
+			setFailed(next === null);
+			setLoading(false);
+			if (!next?.overdue.length) setExpanded(false);
+		};
+		setLoading(true);
+		workloadApi.getAttention(workspaceId).then(settle, () => settle(null));
+		return () => {
+			ignore = true;
+		};
+	}, [workspaceId, refreshKey, retryCount]);
+
+	// New results can remove the focused control: keep focus in the section.
+	useEffect(() => {
+		if (loading || !hadFocus.current) return;
+		hadFocus.current = false;
+		if (document.activeElement === document.body) sectionRef.current?.focus();
+	}, [loading]);
+
+	return (
+		<section
+			ref={sectionRef}
+			tabIndex={-1}
+			aria-labelledby={`${panelId}-title`}
+		>
+			<h2
+				id={`${panelId}-title`}
+				className="mb-3 font-semibold text-sm text-strong"
+			>
+				Needs attention
+			</h2>
+			{failed && (
+				<div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-error-500 bg-error-100 px-4 py-3 text-sm text-error-900">
+					<p role="alert">
+						Couldn't load late work. Check your connection and try again.
+					</p>
+					<button
+						type="button"
+						className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11 aria-disabled:cursor-wait`}
+						aria-disabled={loading}
+						onClick={() => {
+							if (!loading) setRetryCount((count) => count + 1);
+						}}
+					>
+						{loading ? "Retrying…" : "Retry"}
+					</button>
+				</div>
+			)}
+			{!failed && data === null && (
+				<p role="status" className="text-sm text-muted">
+					Loading late work...
+				</p>
+			)}
+			{data && (
+				<div className="overflow-hidden rounded-lg border border-line bg-surface shadow-md">
+					<AttentionCount
+						label="Overdue"
+						hint="Past the due date and not finished"
+						count={data.overdue.length}
+						expanded={expanded}
+						panelId={panelId}
+						onToggle={() => setExpanded((open) => !open)}
+					/>
+					{expanded && (
+						<AttentionItems
+							id={panelId}
+							label="Overdue items"
+							items={data.overdue}
+						/>
+					)}
+				</div>
+			)}
+		</section>
+	);
+}
+
+function AttentionCount({
+	label,
+	hint,
+	count,
+	expanded,
+	panelId,
+	onToggle,
+}: {
+	label: string;
+	hint: string;
+	count: number;
+	expanded: boolean;
+	panelId: string;
+	onToggle: () => void;
+}) {
+	const body = (
+		<>
+			<span className="min-w-0 flex-1">
+				<span className="block font-medium text-content text-sm">{label}</span>
+				<span className="block text-muted text-xs">{hint}</span>
+			</span>
+			<span className="font-bold text-[1.5625rem] text-content tabular-nums leading-[1.3]">
+				{count}
+			</span>
+		</>
+	);
+	const layout = "flex w-full items-center gap-3 px-5 py-4 text-left";
+	if (count === 0) return <div className={layout}>{body}</div>;
+	return (
+		<button
+			type="button"
+			aria-expanded={expanded}
+			aria-controls={expanded ? panelId : undefined}
+			onClick={onToggle}
+			className={`${layout} transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`}
+		>
+			{body}
+			<ChevronDown
+				size={16}
+				aria-hidden
+				className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`}
+			/>
+		</button>
+	);
+}
+
+function AttentionItems({
+	id,
+	label,
+	items,
+}: {
+	id: string;
+	label: string;
+	items: WorkloadItem[];
+}) {
+	return (
+		<div id={id} className="border-line border-t px-5 py-2">
+			<ul aria-label={label} className="divide-y divide-line">
+				{items.map((item) => (
+					<WorkloadItemRow key={item.id} item={item} />
+				))}
+			</ul>
+		</div>
+	);
+}

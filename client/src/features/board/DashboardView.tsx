@@ -11,7 +11,7 @@ import EmptyState from "../../shared/EmptyState";
 import { formatDuration, formatRelativeTime } from "../../shared/formatting";
 import PageHeader from "../../shared/PageHeader";
 import { useWorkspace } from "../../shared/WorkspaceContext";
-import { WorkloadSection } from "../workload";
+import { AttentionSection, WorkloadSection } from "../workload";
 import { useBoard } from "./BoardContext";
 import type { MetricsHistoryBucket } from "./boardTypes";
 import DashboardKpiCard from "./DashboardKpiCard";
@@ -45,7 +45,7 @@ export default function DashboardView() {
 }
 
 function WorkspaceDashboard({ workspaceId }: { workspaceId: number | null }) {
-	const { metrics, activity } = useBoard();
+	const { metrics, activity, refreshTick } = useBoard();
 	const [history, setHistory] = useState<MetricsHistoryBucket[] | null>(null);
 	const [historyError, setHistoryError] = useState(false);
 	const [loading, setLoading] = useState(false);
@@ -183,6 +183,10 @@ function WorkspaceDashboard({ workspaceId }: { workspaceId: number | null }) {
 					/>
 				</div>
 			</section>
+
+			{workspaceId !== null && (
+				<AttentionSection workspaceId={workspaceId} refreshKey={refreshTick} />
+			)}
 
 			{!historyError && (
 				<section>

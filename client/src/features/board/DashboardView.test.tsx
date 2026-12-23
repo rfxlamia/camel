@@ -44,6 +44,13 @@ vi.mock("./BoardContext", async (importOriginal) => ({
 }));
 
 vi.mock("../workload", () => ({
+	AttentionSection: (props: { workspaceId: number; refreshKey: number }) => (
+		<section
+			data-testid="attention-section"
+			data-workspace={props.workspaceId}
+			data-refresh={props.refreshKey}
+		/>
+	),
 	WorkloadSection: ({ workspaceId }: { workspaceId: number }) => (
 		<section data-testid="workload-section" data-workspace={workspaceId} />
 	),
@@ -162,6 +169,27 @@ describe("DashboardView", () => {
 		const wip = tile("Work in progress");
 		expect(within(wip).getByText("6")).toBeTruthy();
 		expect(within(wip).getByText("+2 vs last week")).toBeTruthy();
+	});
+
+	it("shows work needing attention next to the four flow tiles, even when trends fail", async () => {
+		mockUseBoard.mockReturnValue({
+			metrics: null,
+			activity: [],
+			refreshTick: 3,
+		});
+		mockGetMetricsHistory.mockRejectedValue(new Error("down"));
+		renderPage();
+		const section = await screen.findByTestId("attention-section");
+		expect(section.dataset.workspace).toBe("1");
+		expect(section.dataset.refresh).toBe("3");
+		for (const label of [
+			"Throughput",
+			"Lead time",
+			"Cycle time",
+			"Work in progress",
+		]) {
+			expect(tile(label)).toBeTruthy();
+		}
 	});
 
 	it("falls back to history for the WIP value and delta without live metrics", async () => {

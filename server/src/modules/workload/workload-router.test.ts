@@ -11,10 +11,11 @@ vi.mock("./workload-query.js", () => ({
 }));
 vi.mock("./workload-items.js", () => ({
 	listMemberOpenItems: vi.fn(),
+	listOverdueItems: vi.fn(),
 }));
 
 import { lookupMembership } from "../../lib/helpers.js";
-import { listMemberOpenItems } from "./workload-items.js";
+import { listMemberOpenItems, listOverdueItems } from "./workload-items.js";
 import { getWorkspaceWorkload } from "./workload-query.js";
 import { workloadRouter } from "./workload-router.js";
 
@@ -110,5 +111,36 @@ describe("GET /workspaces/:workspaceId/workload/members/:userId/items", () => {
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({ items: [] });
 		expect(listMemberOpenItems).toHaveBeenCalledWith({}, 7, 2);
+	});
+});
+
+describe("GET /workspaces/:workspaceId/workload/attention", () => {
+	beforeEach(() => {
+		vi.mocked(lookupMembership).mockReset();
+		vi.mocked(listOverdueItems).mockReset();
+	});
+
+	it("rejects an invalid workspace id with the shared 400 body", async () => {
+		const res = await request(app()).get("/workspaces/abc/workload/attention");
+		expect(res.status).toBe(400);
+		expect(res.body.fieldErrors).toEqual({
+			workspaceId: "workspaceId must be an integer",
+		});
+	});
+
+	it("hides the workspace from a non-member", async () => {
+		vi.mocked(lookupMembership).mockResolvedValue(null);
+		const res = await request(app()).get("/workspaces/7/workload/attention");
+		expect(res.status).toBe(404);
+		expect(listOverdueItems).not.toHaveBeenCalled();
+	});
+
+	it("returns the overdue items for a member", async () => {
+		vi.mocked(lookupMembership).mockResolvedValue("member");
+		vi.mocked(listOverdueItems).mockResolvedValue([]);
+		const res = await request(app()).get("/workspaces/7/workload/attention");
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({ overdue: [] });
+		expect(listOverdueItems).toHaveBeenCalledWith({}, 7);
 	});
 });

@@ -111,7 +111,7 @@ function listMembers(executor: DBExecutor, workspaceId: number) {
  * Open, keyed, live items in the workspace. "Open" is My Work's active rule,
  * so Board and Tracker items share one definition of done. Select list empty.
  */
-function openRows(executor: DBExecutor, workspaceId: number) {
+export function openRows(executor: DBExecutor, workspaceId: number) {
 	return selectWorkItemRows(executor)
 		.clearSelect()
 		.where("c.workspace_id", "=", workspaceId)
