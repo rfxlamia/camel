@@ -27,6 +27,7 @@ export function makePhase(
 	};
 }
 
+/** A project as an Owner or Admin sees it, so every control shows. */
 export function makeProject(
 	overrides: Partial<TrackerProject> & { id: number },
 ): TrackerProject {
@@ -36,6 +37,8 @@ export function makeProject(
 		endDate: null,
 		position: 1024,
 		version: 1,
+		canManage: true,
+		canAppoint: true,
 		phases: [],
 		createdAt: FIXTURE_TIMESTAMP,
 		updatedAt: FIXTURE_TIMESTAMP,

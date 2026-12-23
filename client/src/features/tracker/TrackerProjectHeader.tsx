@@ -16,6 +16,8 @@ const iconButtonBase =
 // stylesheet order, not class order.
 const iconButtonClass = `${iconButtonBase} hover:bg-subtle hover:text-content`;
 const dangerIconButtonClass = `${iconButtonBase} hover:bg-error-100 hover:text-error-900`;
+const iconTileClass =
+	"grid size-12 shrink-0 place-items-center rounded-md md:size-13";
 
 interface Props {
 	project: TrackerProject;
@@ -45,6 +47,14 @@ export default function TrackerProjectHeader({
 	onOpenSettings,
 }: Props) {
 	const palette = getTrackerPalette(project.id);
+	const canManage = project.canManage ?? false;
+	const icon = (
+		<ProjectIcon
+			name={project.icon}
+			size={24}
+			fallback={<Folder size={24} aria-hidden />}
+		/>
+	);
 	const overdue = isProjectOverdue(project, items);
 	const progress = rollup(items);
 	// As on the project card: "On track" only with active work to judge;
@@ -66,30 +76,32 @@ export default function TrackerProjectHeader({
 			crumbs={[{ label: "Projects", to: "/projects" }]}
 			title={project.name}
 			leading={
-				<button
-					type="button"
-					aria-label="Change icon"
-					title="Change icon"
-					onClick={(e) => {
-						// Safari does not focus a clicked button; the dialog returns
-						// focus to whatever had it when it opened.
-						e.currentTarget.focus();
-						onOpenIcon();
-					}}
-					className={`group/tile relative grid size-12 shrink-0 place-items-center rounded-md transition-[box-shadow,translate] hover:-translate-y-px hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none motion-reduce:hover:translate-y-0 md:size-13 ${palette.surface} ${palette.ink}`}
-				>
-					<ProjectIcon
-						name={project.icon}
-						size={24}
-						fallback={<Folder size={24} aria-hidden />}
-					/>
-					<span
-						aria-hidden
-						className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-pill border border-line bg-surface text-label shadow-sm transition-colors group-hover/tile:text-content"
+				canManage ? (
+					<button
+						type="button"
+						aria-label="Change icon"
+						title="Change icon"
+						onClick={(e) => {
+							// Safari does not focus a clicked button; the dialog returns
+							// focus to whatever had it when it opened.
+							e.currentTarget.focus();
+							onOpenIcon();
+						}}
+						className={`${iconTileClass} ${palette.surface} ${palette.ink} group/tile relative transition-[box-shadow,translate] hover:-translate-y-px hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none motion-reduce:hover:translate-y-0`}
 					>
-						<Pencil size={10} />
-					</span>
-				</button>
+						{icon}
+						<span
+							aria-hidden
+							className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-pill border border-line bg-surface text-label shadow-sm transition-colors group-hover/tile:text-content"
+						>
+							<Pencil size={10} />
+						</span>
+					</button>
+				) : (
+					<div className={`${iconTileClass} ${palette.surface} ${palette.ink}`}>
+						{icon}
+					</div>
+				)
 			}
 			editor={
 				renaming ? (
@@ -137,15 +149,17 @@ export default function TrackerProjectHeader({
 			}
 			actions={
 				<>
-					<button
-						type="button"
-						aria-label="Rename project"
-						title="Rename project"
-						onClick={onStartRename}
-						className={iconButtonClass}
-					>
-						<Pencil size={16} aria-hidden />
-					</button>
+					{canManage && (
+						<button
+							type="button"
+							aria-label="Rename project"
+							title="Rename project"
+							onClick={onStartRename}
+							className={iconButtonClass}
+						>
+							<Pencil size={16} aria-hidden />
+						</button>
+					)}
 					<button
 						type="button"
 						aria-label="Project settings"
@@ -159,19 +173,21 @@ export default function TrackerProjectHeader({
 					>
 						<Settings size={16} aria-hidden />
 					</button>
-					<button
-						type="button"
-						aria-label="Delete project"
-						title="Delete project"
-						onClick={(e) => {
-							// The confirm dialog hands focus back here on Cancel.
-							e.currentTarget.focus();
-							onOpenDelete();
-						}}
-						className={dangerIconButtonClass}
-					>
-						<Trash2 size={16} aria-hidden />
-					</button>
+					{project.canAppoint && (
+						<button
+							type="button"
+							aria-label="Delete project"
+							title="Delete project"
+							onClick={(e) => {
+								// The confirm dialog hands focus back here on Cancel.
+								e.currentTarget.focus();
+								onOpenDelete();
+							}}
+							className={dangerIconButtonClass}
+						>
+							<Trash2 size={16} aria-hidden />
+						</button>
+					)}
 				</>
 			}
 		/>

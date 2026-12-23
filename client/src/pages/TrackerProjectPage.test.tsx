@@ -106,6 +106,10 @@ const project = makeProject({
 	phases: [persiapan, pengembangan],
 });
 
+/** The same project for the project's manager and for a plain member. */
+const manager = { ...project, canManage: true, canAppoint: false };
+const member = { ...project, canManage: false, canAppoint: false };
+
 function render(view: ReactElement, initialEntries?: InitialEntry[]) {
 	return renderView(view, {
 		wrapper: initialEntries
@@ -1035,6 +1039,35 @@ async function pressReorder(
 	});
 }
 
+describe("TrackerProjectPage access (#473)", () => {
+	const button = (name: string) => screen.queryByRole("button", { name });
+
+	it.each([
+		["an Owner or Admin", project, [true, true]],
+		["the project's manager", manager, [true, false]],
+		["a member", member, [false, false]],
+		// Absent flags must not open anything.
+		[
+			"a response without flags",
+			{ ...project, canManage: undefined, canAppoint: undefined },
+			[false, false],
+		],
+	])("shows %s only the header controls they can use", async (_who, shown, [
+		manages,
+		appoints,
+	]) => {
+		mockListTrackerProjects.mockResolvedValue([shown]);
+		render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		expect(button("Rename project") !== null).toBe(manages);
+		expect(button("Change icon") !== null).toBe(manages);
+		expect(button("Delete project") !== null).toBe(appoints);
+		expect(button("Project settings")).not.toBeNull();
+		const header = screen.getByTestId("page-header-inline");
+		expect(header.querySelector("svg.lucide-folder")).not.toBeNull();
+	});
+});
+
 describe("TrackerProjectPage drag reorder", () => {
 	beforeEach(() => {
 		mockListWorkItems.mockResolvedValue([
@@ -1919,7 +1952,7 @@ describe("TrackerProjectPage project icon", () => {
 });
 
 describe("TrackerProjectPage project settings", () => {
-	const managed = { ...project, canManage: true };
+	const managed = manager;
 
 	function deferred<T>() {
 		let resolve!: (value: T) => void;
@@ -2018,7 +2051,7 @@ describe("TrackerProjectPage project settings", () => {
 
 	it("shows the settings without controls to people who cannot manage", async () => {
 		mockListTrackerProjects.mockResolvedValue([
-			{ ...project, canManage: false, sprintsEnabled: true },
+			{ ...member, sprintsEnabled: true },
 		]);
 		render(<TrackerProjectPage />);
 		const dialog = await openSettings();
@@ -2066,9 +2099,7 @@ describe("TrackerProjectPage project settings", () => {
 		);
 		render(<TrackerProjectPage />);
 		const dialog = await openSettings();
-		mockListTrackerProjects.mockResolvedValue([
-			{ ...project, canManage: false },
-		]);
+		mockListTrackerProjects.mockResolvedValue([member]);
 		fireEvent.click(box(dialog, "Sprint planning"));
 		expect((await dialog.findByRole("alert")).textContent).toBe(
 			"Only managers can change this.",

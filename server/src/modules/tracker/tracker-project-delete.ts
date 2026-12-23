@@ -3,6 +3,7 @@ import type { AuthUser } from "../../auth.js";
 import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { lockWorkspaceMutation } from "../../lib/workspace-mutation-lock.js";
+import { checkCanEditSettings } from "../settings/index.js";
 import { recordProjectActivity } from "./tracker-project-serialize.js";
 
 /**
@@ -129,6 +130,7 @@ async function releaseBoardCards(
 export async function deleteProjectTransaction(
 	workspaceId: number,
 	actor: AuthUser,
+	role: string,
 	projectId: number,
 ) {
 	return db.transaction().execute(async (trx) => {
@@ -137,6 +139,9 @@ export async function deleteProjectTransaction(
 		const project = await lockLiveProject(trx, workspaceId, projectId);
 		if (!project) {
 			return { kind: "not_found" as const };
+		}
+		if (!checkCanEditSettings(role).allowed) {
+			return { kind: "forbidden" as const };
 		}
 
 		const { cards, releasedTriples } = await loadProjectCards(

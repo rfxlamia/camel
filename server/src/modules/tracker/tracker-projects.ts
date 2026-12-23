@@ -9,7 +9,9 @@ import { parseWith, sendValidationError } from "../../validators/http.js";
 import { deleteProjectTransaction } from "./tracker-project-delete.js";
 import {
 	appointManager,
+	checkProjectManager,
 	loadProjectAccess,
+	manageRefusal,
 	trackerProjectManagersRouter,
 } from "./tracker-project-managers.js";
 import {
@@ -156,8 +158,16 @@ trackerProjectsRouter.patch(
 		if (!parsedIcon.ok) return sendValidationError(res, parsedIcon.body);
 		const icon = parsedIcon.data;
 
-		const updated = await db.transaction().execute(async (trx) => {
+		const result = await db.transaction().execute(async (trx) => {
 			await shareWorkspaceLock(trx, workspaceId);
+			const access = await checkProjectManager(
+				trx,
+				workspaceId,
+				actor.id,
+				role,
+				projectId,
+			);
+			if (access !== "ok") return access;
 			const project = await trx
 				.updateTable("tracker_projects")
 				.set({
@@ -172,7 +182,7 @@ trackerProjectsRouter.patch(
 				.where("version", "=", version)
 				.returning(PROJECT_COLUMNS)
 				.executeTakeFirst();
-			if (!project) return undefined;
+			if (!project) return "conflict";
 			await recordProjectActivity(
 				trx,
 				actor,
@@ -189,18 +199,15 @@ trackerProjectsRouter.patch(
 			return project;
 		});
 
-		if (!updated) {
-			const current = await db
-				.selectFrom("tracker_projects")
-				.select(["id", "version"])
-				.where("id", "=", projectId)
-				.where("workspace_id", "=", workspaceId)
-				.where("deleted_at", "is", null)
-				.executeTakeFirst();
-
-			if (!current) {
-				return res.status(404).json({ error: "Not found" });
-			}
+		if (result === "not_found") {
+			return res.status(404).json({ error: "Not found" });
+		}
+		if (result === "forbidden") {
+			return res
+				.status(403)
+				.json(manageRefusal("rename this project or change its icon"));
+		}
+		if (result === "conflict") {
 			return res.status(409).json(PROJECT_VERSION_CONFLICT);
 		}
 
@@ -215,7 +222,7 @@ trackerProjectsRouter.patch(
 		]);
 		res.json(
 			serializeProject(
-				updated,
+				result,
 				phasesByProject.get(projectId) ?? [],
 				accessTo(projectId),
 			),
@@ -227,7 +234,7 @@ trackerProjectsRouter.delete(
 	"/tracker/projects/:id",
 	requireWorkspaceMember,
 	async (req, res) => {
-		const { workspaceId } = req.workspace!;
+		const { workspaceId, role } = req.workspace!;
 		const actor = req.user!;
 
 		const parsedProjectId = parseWith(projectIdParam, req.params.id);
@@ -239,11 +246,17 @@ trackerProjectsRouter.delete(
 		const released = await deleteProjectTransaction(
 			workspaceId,
 			actor,
+			role,
 			projectId,
 		);
 
 		if (released.kind === "not_found") {
 			return res.status(404).json({ error: "Not found" });
+		}
+		if (released.kind === "forbidden") {
+			return res
+				.status(403)
+				.json({ error: "Only Owners and Admins can delete a project." });
 		}
 
 		await publishEvent(workspaceId, {
