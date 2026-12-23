@@ -4,7 +4,7 @@ import type { AuthUser } from "../../auth.js";
 import { allocateCardIdentity } from "../../core/allocate-card-identity.js";
 import { POSITION_GAP } from "../../core/position.js";
 import { formatKey } from "../../core/tracker-key.js";
-import { type DBExecutor, db } from "../../db/kysely.js";
+import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { extractIntegerIds } from "../../lib/integer-ids.js";
 import { logger } from "../../lib/logger.js";
@@ -171,7 +171,7 @@ async function insertTrackerItem(
 }
 
 async function hydrateCreatedItem(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	input: CreateInput,
 	metadata: NormalizedTaskCreateMetadata,
 	created: { id: number; keyNumber: number },

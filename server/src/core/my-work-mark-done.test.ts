@@ -377,6 +377,25 @@ beforeEach(() => {
 });
 
 describe("My Work Mark done command", () => {
+	it("refuses an executor that cannot open a transaction", async () => {
+		const { trx } = makeDb();
+		const command = createMyWorkMarkDoneService({
+			executor: trx as unknown as DBExecutor,
+			boardStatusChange: mockBoardStatusChange,
+		});
+
+		await expect(
+			command.markDone({
+				userId: 42,
+				actor,
+				workspaceId: 7,
+				source: "board",
+				keyNumber: 3,
+			}),
+		).rejects.toThrow();
+		expect(mockBoardStatusChange).not.toHaveBeenCalled();
+	});
+
 	it("delegates an authorized Board item to the Board primitive and records one card activity", async () => {
 		const { db, trx } = makeDb();
 		const command = createMyWorkMarkDoneService({

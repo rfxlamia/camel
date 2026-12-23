@@ -1,6 +1,4 @@
-import type { Transaction } from "kysely";
-import type { DBExecutor } from "../db/kysely.js";
-import type { DB } from "../db/types.js";
+import type { DBExecutor, DBTransaction } from "../db/kysely.js";
 
 export type TaskCreateLockReferences = {
 	actorId?: number;
@@ -89,7 +87,7 @@ export async function lockWorkspaceMutation(
  * shared because card moves lock their column before they reach the workspace.
  */
 export async function shareWorkspaceLock(
-	trx: Transaction<DB>,
+	trx: DBTransaction,
 	workspaceId: number,
 ): Promise<void> {
 	await trx

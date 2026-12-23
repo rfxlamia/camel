@@ -4,7 +4,7 @@ import {
 	completedAtForTrackerCategory,
 	getTrackerStatusCategory,
 } from "../../core/tracker-item-status-change.js";
-import type { DBExecutor } from "../../db/kysely.js";
+import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
 import { syncTrackerItemAssignees } from "../../lib/tracker-assignees.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
 import { endOfBucketPosition } from "./tracker-item-create-queries.js";
@@ -86,7 +86,7 @@ async function derivedFields(
  * advance), then junction sync and a single `tracker_item_updated` event.
  */
 export async function writeTrackerUpdate(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	input: TrackerUpdateWriteInput,
 ): Promise<TrackerUpdateWriteResult> {
 	const { existing, parsed, workspaceId, version } = input;

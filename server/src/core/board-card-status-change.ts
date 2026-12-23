@@ -1,6 +1,6 @@
 import { sql } from "kysely";
 import type { AuthUser } from "../auth.js";
-import type { DBExecutor } from "../db/kysely.js";
+import type { DBTransaction } from "../db/kysely.js";
 import { addCardAssignee } from "../lib/card-assignees.js";
 import { recordActivity } from "../lib/helpers.js";
 import {
@@ -28,7 +28,7 @@ export type BoardCardStatusChangeResult =
 	  };
 
 export async function applyBoardCardStatusChange(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	params: {
 		workspaceId: number;
 		actor: AuthUser;

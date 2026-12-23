@@ -1,7 +1,7 @@
 import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { positionBetween } from "../../core/position.js";
-import { type DBExecutor, db } from "../../db/kysely.js";
+import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { lockWorkspaceMutation } from "../../lib/workspace-mutation-lock.js";
 
@@ -11,7 +11,7 @@ type PhaseActivityEvent =
 	| "tracker_phase_deleted";
 
 export async function recordPhaseActivity(
-	dbExec: DBExecutor,
+	dbExec: DBTransaction,
 	actor: AuthUser,
 	workspaceId: number,
 	eventType: PhaseActivityEvent,

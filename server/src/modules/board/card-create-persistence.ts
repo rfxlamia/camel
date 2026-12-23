@@ -1,7 +1,7 @@
 import { sql } from "kysely";
 import { allocateCardIdentity } from "../../core/allocate-card-identity.js";
 import { POSITION_GAP } from "../../core/position.js";
-import type { DBExecutor } from "../../db/kysely.js";
+import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
 import type { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { addCardAssignee } from "../../lib/card-assignees.js";
 import { hydrateCardResponses } from "../../lib/card-response.js";
@@ -114,7 +114,7 @@ async function insertCreatedAttachments(
 }
 
 async function recordCreatedCardActivity(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	input: CreateInput,
 	prepared: Extract<PreparedCreate, { kind: "ready" }>,
 	cardId: number,
@@ -148,7 +148,7 @@ async function recordCreatedCardActivity(
 }
 
 async function insertCreatedChecklist(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	input: CreateInput,
 	cardId: number,
 ): Promise<void> {
@@ -171,7 +171,7 @@ async function insertCreatedChecklist(
 }
 
 export async function persistCreatedCard(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	input: CreateInput,
 	prepared: Extract<PreparedCreate, { kind: "ready" }>,
 	attachments: WrittenAttachment[],

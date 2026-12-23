@@ -1,8 +1,6 @@
-import type { Transaction } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { applyAction, type FocusAction } from "../../core/focus-session.js";
-import { db } from "../../db/kysely.js";
-import type { DB } from "../../db/types.js";
+import { type DBTransaction, db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import type { publishEvent } from "../../realtime.js";
@@ -141,7 +139,7 @@ export async function autoFinishMissingTask(
 	};
 }
 
-function focusActivityRecorder(trx: Transaction<DB>): RecordFocusActivity {
+function focusActivityRecorder(trx: DBTransaction): RecordFocusActivity {
 	return ({ actor, workspaceId, sessionId, action }) =>
 		recordActivity(trx, actor, workspaceId, "focus_session", {
 			cardId: null,

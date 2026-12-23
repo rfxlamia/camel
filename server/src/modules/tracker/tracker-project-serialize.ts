@@ -1,5 +1,5 @@
 import type { AuthUser } from "../../auth.js";
-import { type DBExecutor } from "../../db/kysely.js";
+import { type DBExecutor, type DBTransaction } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
 import {
 	formatDate,
@@ -78,7 +78,7 @@ export const PROJECT_VERSION_CONFLICT = {
 };
 
 export async function recordProjectActivity(
-	dbExec: DBExecutor,
+	dbExec: DBTransaction,
 	actor: AuthUser,
 	workspaceId: number,
 	eventType: ProjectActivityEvent,

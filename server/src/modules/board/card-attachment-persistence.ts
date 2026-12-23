@@ -1,6 +1,6 @@
 import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
-import { type DBExecutor, db } from "../../db/kysely.js";
+import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
 import {
 	type AttachmentPair,
 	getAttachmentStorage,
@@ -108,7 +108,7 @@ function throwIfAtCapacity(availableSlots: number): void {
 }
 
 async function persistOneExistingAttachment(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	input: {
 		workspaceId: number;
 		card: LockedCard;
@@ -152,7 +152,7 @@ async function persistOneExistingAttachment(
 }
 
 async function persistAcceptedExistingAttachments(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	input: {
 		workspaceId: number;
 		card: LockedCard;
@@ -173,7 +173,7 @@ async function persistAcceptedExistingAttachments(
 }
 
 async function persistExistingCardAttachments(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	input: {
 		workspaceId: number;
 		cardId: number;

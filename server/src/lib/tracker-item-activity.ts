@@ -1,5 +1,5 @@
 import type { AuthUser } from "../auth.js";
-import type { DBExecutor } from "../db/kysely.js";
+import type { DBTransaction } from "../db/kysely.js";
 import { recordActivity } from "./helpers.js";
 
 export type TrackerItemEventType =
@@ -14,7 +14,7 @@ export type TrackerItemEventType =
  * helpers.ts is over the 300-line budget (300-on-touch).
  */
 export async function recordTrackerItemActivity(
-	dbExec: DBExecutor,
+	dbExec: DBTransaction,
 	actor: AuthUser,
 	workspaceId: number,
 	eventType: TrackerItemEventType,

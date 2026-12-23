@@ -2,7 +2,7 @@ import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { columnStartsWork } from "../../core/column-status-map.js";
 import { buildRemapPlan } from "../../core/remap-card-statuses.js";
-import type { DBExecutor } from "../../db/kysely.js";
+import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
 import { getHumanColumns, recordActivity } from "../../lib/helpers.js";
 
 export type RemapCardEvent = {
@@ -50,7 +50,7 @@ type Remap = RemapData["plan"][number];
 type UpdatedCard = Awaited<ReturnType<typeof updateRemappedCard>>;
 
 export async function applyCardRemaps(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	input: { workspaceId: number; actor: AuthUser },
 	remapData: RemapData,
 ) {
@@ -107,7 +107,7 @@ async function updateRemappedCard(
 }
 
 async function recordCardRemapActivity(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	actor: AuthUser,
 	workspaceId: number,
 	card: UpdatedCard,

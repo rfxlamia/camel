@@ -1,6 +1,6 @@
 import type { Selectable } from "kysely";
 import type { AuthUser } from "../auth.js";
-import { type DBExecutor, db } from "../db/kysely.js";
+import { type DBExecutor, type DBTransaction, db } from "../db/kysely.js";
 import type { Cards } from "../db/types.js";
 import type { MyWorkSource } from "../modules/my-work/index.js";
 import { applyBoardCardStatusChange } from "./board-card-status-change.js";
@@ -40,7 +40,6 @@ type TrackerMarkDoneRow = Pick<
 	Selectable<Cards>,
 	"id" | "status_id" | "title" | "version"
 >;
-type Transaction = <T>(callback: (trx: DBExecutor) => Promise<T>) => Promise<T>;
 
 type BoardStatusChange = typeof applyBoardCardStatusChange;
 type TrackerStatusChange = typeof applyTrackerItemStatusChange;
@@ -51,7 +50,6 @@ type DoneTargetInputs = Parameters<typeof resolveMyWorkDoneTarget>[1];
 
 export type MyWorkMarkDoneDeps = {
 	executor?: DBExecutor;
-	transaction?: Transaction;
 	boardStatusChange?: BoardStatusChange;
 	trackerStatusChange?: TrackerStatusChange;
 };
@@ -196,7 +194,7 @@ function unchangedResult(item: AuthorizedMarkDoneItem): MyWorkMarkDoneResult {
 }
 
 async function markSourceDone(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	context: DoneCommandContext,
 ): Promise<MyWorkMarkDoneResult> {
 	const { input } = context;
@@ -250,7 +248,7 @@ async function markSourceDone(
 }
 
 async function markDoneInTransaction(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	context: DoneCommandContext,
 ): Promise<MyWorkMarkDoneResult> {
 	if (!(await membershipExists(trx, context.input))) {
@@ -259,32 +257,18 @@ async function markDoneInTransaction(
 	return markSourceDone(trx, context);
 }
 
-function createTransactionRunner(
-	executor: DBExecutor,
-	transaction?: Transaction,
-): Transaction {
-	if (transaction) return transaction;
-	const candidate = executor as {
-		transaction?: () => { execute: Transaction };
-	};
-	if (candidate.transaction) {
-		return <T>(callback: (trx: DBExecutor) => Promise<T>) =>
-			candidate.transaction!().execute(callback);
-	}
-	return <T>(callback: (trx: DBExecutor) => Promise<T>) => callback(executor);
-}
-
 /** Creates the authenticated, source-aware Mark done command. */
 export function createMyWorkMarkDoneService(deps: MyWorkMarkDoneDeps = {}) {
 	const executor = deps.executor ?? db;
-	const runTransaction = createTransactionRunner(executor, deps.transaction);
 	const context = {
 		boardStatusChange: deps.boardStatusChange ?? applyBoardCardStatusChange,
 		trackerStatusChange:
 			deps.trackerStatusChange ?? applyTrackerItemStatusChange,
 	};
-	const markDone = (input: MyWorkMarkDoneInput) =>
-		runTransaction((trx) => markDoneInTransaction(trx, { ...context, input }));
+	const markDone = async (input: MyWorkMarkDoneInput) =>
+		executor
+			.transaction()
+			.execute((trx) => markDoneInTransaction(trx, { ...context, input }));
 	return { markDone, markMyWorkDone: markDone };
 }
 

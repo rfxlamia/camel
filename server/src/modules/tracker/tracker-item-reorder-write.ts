@@ -5,7 +5,7 @@ import {
 	positionBetween,
 	rebalance,
 } from "../../core/position.js";
-import { type DBExecutor } from "../../db/kysely.js";
+import { type DBExecutor, type DBTransaction } from "../../db/kysely.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
 
 type Sibling = { id: number; key_number: number; position: number };
@@ -109,7 +109,7 @@ async function positionAt(
 
 /** Move one column-less item between two bucket neighbors (plan_position only). */
 export async function reorderInTransaction(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	input: ReorderWriteInput,
 ): Promise<ReorderWriteResult> {
 	const { workspaceId, cardId } = input;
