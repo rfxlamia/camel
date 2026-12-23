@@ -58,7 +58,7 @@ export default function TrackerProjectPhaseList({
 
 	if (project.phases.length === 0 && projectItemCount === 0) {
 		return (
-			<div className="flex grow flex-col justify-center px-4 py-6 text-center md:px-6">
+			<div className="flex grow flex-col justify-center px-4 py-16 text-center md:px-6">
 				{actions.phaseCreateOpen ? (
 					<div className="mx-auto w-full max-w-md text-left">
 						{createEditor}

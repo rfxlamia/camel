@@ -247,3 +247,35 @@ test("an empty project centres its empty state below the toolbar (#468)", async 
 		await page.setViewportSize({ width: 1280, height: 800 });
 	}
 });
+
+test("the floating button leaves Create reachable in an empty project (#468)", async () => {
+	const config = /\/api\/.*intake.*config/i;
+	// The button only renders where ticket intake is configured.
+	await page.route(config, (route) =>
+		route.fulfill({ json: { enabled: true } }),
+	);
+	try {
+		await page.setViewportSize({ width: 390, height: 664 });
+		await page.goto(`${BASE_URL}/projects/${projectId}`);
+		await page.getByRole("button", { name: "Report issue" }).waitFor();
+		await page.getByRole("button", { name: "Add phase", exact: true }).click();
+		const create = page.getByRole("button", { name: "Create", exact: true });
+		await create.waitFor();
+		const onTop = await create.evaluate((button) => {
+			const main = document.querySelector("main");
+			main.scrollTop = main.scrollHeight;
+			const box = button.getBoundingClientRect();
+			const hit = document.elementFromPoint(
+				(box.left + box.right) / 2,
+				(box.top + box.bottom) / 2,
+			);
+			return button.contains(hit)
+				? "Create"
+				: (hit?.closest("button")?.getAttribute("aria-label") ?? hit?.tagName);
+		});
+		assert.equal(onTop, "Create", "a tap on Create should reach it");
+	} finally {
+		await page.unroute(config);
+		await page.setViewportSize({ width: 1280, height: 800 });
+	}
+});
