@@ -27,8 +27,8 @@ Limit: the type rejects `db`, but cannot detect a transaction that wraps only th
 | C2 | Tracker project and phase PATCH write their activity in the same transaction | AC2 | AC5 | DONE | e2c13aaa |
 | C3a | Focus transaction seam, used by POST focus and switch | — | AC3, AC5 | DONE | bca352f3 |
 | C3b | Focus PATCH and GET auto-finish use the seam | AC3 | AC5 | DONE | 737426c0 |
-| C4a | The `my-work-mark-done.ts` runner always yields a transaction | — | AC4 | IN_PROGRESS | — |
-| C4b | Narrow `recordActivity` and its forwarders to `Transaction<DB>`, adapt ticket submit | AC4, AC5 | — | TODO | — |
+| C4a | The `my-work-mark-done.ts` runner always yields a transaction | — | AC4 | DONE | 17c812da |
+| C4b | Narrow `recordActivity` and its forwarders to `Transaction<DB>`, adapt ticket submit | AC4, AC5 | — | IN_PROGRESS | — |
 
 ## Log
 
@@ -65,6 +65,8 @@ Limit: the type rejects `db`, but cannot detect a transaction that wraps only th
 - 2026-12-24 C4a plan review round 1: APPROVED (0 CRITICAL; 2 warnings applied: `markDone` is async so the failure rejects, the gated my-work files are named). Reviewed plan:
   - Test first: an executor without `transaction()` makes `markDone` reject and no status change runs.
   - `my-work-mark-done.ts`: delete `createTransactionRunner`, its cast and the unused `transaction` dep; `markDone` always calls `executor.transaction().execute(...)`.
+- 2026-12-24 C4a DONE 17c812da. Verify: the new test resolved "ok" on a bare executor before and rejects now. Passed: my-work-mark-done 18, column-less-guards 6, every my-work test file with RUN_INTEGRATION=1. `make check` and `make typecheck` exit 0. No existing test changed.
+- 2026-12-24 C4b plan review round 1: BLOCKED (1 CRITICAL: `routes.test.ts` and `routes.integration.test.ts` of ticket-intake reach `submit` without a `db` mock and would open a real connection). Also applied: the AGENTS.md sentence claims only what the type enforces, the guard is a type-level assertion, the forwarder check passes `db` to `recordTrackerItemActivity`.
 
 ## Amendments
 
