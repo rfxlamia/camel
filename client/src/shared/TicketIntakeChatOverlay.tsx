@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { useEffect } from "react";
 import { ChatPanel } from "./TicketIntakeChatPanel";
 import type { useTicketIntakeChat } from "./useTicketIntakeChat";
 
@@ -15,7 +16,22 @@ export function TicketIntakeChatOverlay({
 	onClose,
 	ariaLabel = "Report issue chat",
 }: TicketIntakeChatOverlayProps) {
-	if (!chat.panelOpen) return null;
+	const { panelOpen } = chat;
+
+	useEffect(() => {
+		if (!panelOpen) return;
+		// On document: opening the chat leaves focus on the button behind it.
+		// preventDefault keeps the card panel under the chat open.
+		const onEscape = (e: KeyboardEvent) => {
+			if (e.key !== "Escape" || e.defaultPrevented) return;
+			e.preventDefault();
+			onClose();
+		};
+		document.addEventListener("keydown", onEscape);
+		return () => document.removeEventListener("keydown", onEscape);
+	}, [panelOpen, onClose]);
+
+	if (!panelOpen) return null;
 
 	return (
 		<div

@@ -1,5 +1,12 @@
 import { X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+	type FocusEvent,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { fieldShellClass } from "../../shared/ui";
 import type { WorkspaceMember } from "../../types";
@@ -39,13 +46,28 @@ export function AssigneePicker({ members, value, onChange }: Props) {
 
 	useEffect(() => {
 		if (!open) return;
-		const onPointerDown = (e: MouseEvent) => {
-			if (rootRef.current?.contains(e.target as Node)) return;
+		const close = () => {
 			setOpen(false);
 			setQuery("");
 		};
+		const onPointerDown = (e: MouseEvent) => {
+			if (rootRef.current?.contains(e.target as Node)) return;
+			close();
+		};
+		// On document, not the input: focus can sit on a member or, after a chip
+		// is removed, on the body. preventDefault keeps the card panel open.
+		const onEscape = (e: KeyboardEvent) => {
+			if (e.key !== "Escape" || e.defaultPrevented) return;
+			e.preventDefault();
+			close();
+			inputRef.current?.blur();
+		};
 		document.addEventListener("mousedown", onPointerDown);
-		return () => document.removeEventListener("mousedown", onPointerDown);
+		document.addEventListener("keydown", onEscape);
+		return () => {
+			document.removeEventListener("mousedown", onPointerDown);
+			document.removeEventListener("keydown", onEscape);
+		};
 	}, [open]);
 
 	const addMember = (userId: number) => {
@@ -59,12 +81,20 @@ export function AssigneePicker({ members, value, onChange }: Props) {
 		onChange(value.filter((id) => id !== userId));
 	};
 
+	// Tabbing out closes; a null target (a removed chip, window blur) does not.
+	const onBlur = (e: FocusEvent<HTMLDivElement>) => {
+		const next = e.relatedTarget;
+		if (!(next instanceof Node) || e.currentTarget.contains(next)) return;
+		setOpen(false);
+		setQuery("");
+	};
+
 	if (members.length === 0) {
 		return <p className="mt-1 text-sm text-neutral-500">No members</p>;
 	}
 
 	return (
-		<div ref={rootRef} className="relative mt-1">
+		<div ref={rootRef} className="relative mt-1" onBlur={onBlur}>
 			<div
 				className={`${fieldShellClass()} flex cursor-text flex-wrap items-center gap-1`}
 				onClick={() => {
@@ -108,11 +138,6 @@ export function AssigneePicker({ members, value, onChange }: Props) {
 					}}
 					onFocus={() => setOpen(true)}
 					onKeyDown={(e) => {
-						if (e.key === "Escape") {
-							setOpen(false);
-							setQuery("");
-							inputRef.current?.blur();
-						}
 						if (e.key === "Backspace" && query === "" && value.length > 0) {
 							removeMember(value[value.length - 1]);
 						}

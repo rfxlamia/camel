@@ -128,15 +128,27 @@ vi.mock("../../api", async (importOriginal) => ({
 }));
 
 const mockOpen = vi.fn();
-const mockClose = vi.fn();
-vi.mock("../../shared/useTicketIntakeChat", () => ({
-	useTicketIntakeChat: () => ({
-		open: mockOpen,
-		close: mockClose,
-		panelOpen: false,
-		activeVariant: "card",
-	}),
-}));
+vi.mock("../../shared/useTicketIntakeChat", async () => {
+	const { useState } = await import("react");
+	return {
+		useTicketIntakeChat: () => {
+			const [panelOpen, setPanelOpen] = useState(false);
+			return {
+				open: (config: unknown) => {
+					mockOpen(config);
+					setPanelOpen(true);
+				},
+				close: () => setPanelOpen(false),
+				panelOpen,
+				activeVariant: "card",
+				messages: [],
+				sendMessage: vi.fn(),
+				previewReady: false,
+				draft: null,
+			};
+		},
+	};
+});
 
 const mockUseFocusSession = vi.fn();
 vi.mock("../focus/FocusSessionContext", () => ({
@@ -313,6 +325,110 @@ describe("ContextPanel Escape (#486)", () => {
 		fireEvent.keyDown(search, { key: "Escape" });
 		expect(screen.queryByRole("combobox", { name: /priority/i })).toBeNull();
 		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+});
+
+describe("ContextPanel Escape in Assignees and Report issue (#505, #506)", () => {
+	async function renderEditedCard() {
+		getWorkspaceMembers.mockResolvedValue({
+			members: [
+				{ userId: 1, username: "ana", displayName: "Ana", role: "member" },
+				{ userId: 2, username: "budi", displayName: "Budi", role: "member" },
+			],
+		});
+		setBoard(
+			makeCard({ assignees: [{ id: 1, username: "ana", displayName: "Ana" }] }),
+		);
+		render(<ContextPanel />);
+		const assignees = await screen.findByPlaceholderText("Add…");
+		fireEvent.change(titleInput(), { target: { value: "Unsaved title" } });
+		return assignees;
+	}
+
+	const memberList = () =>
+		screen.queryByRole("listbox", { name: "Workspace members" });
+	const chat = () =>
+		screen.queryByRole("dialog", { name: "Report issue from card" });
+
+	/** Escape where the browser sends it: the focused element, or the body. */
+	const pressEscape = () =>
+		fireEvent.keyDown(document.activeElement ?? document.body, {
+			key: "Escape",
+		});
+
+	function expectPanelKeptThenClosed() {
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(titleInput().value).toBe("Unsaved title");
+		pressEscape();
+		expect(mockNavigate).toHaveBeenCalledWith("/board");
+	}
+
+	async function openChat() {
+		const report = screen.getByRole("button", { name: "Report issue" });
+		act(() => report.focus());
+		// act, so the chat's Escape listener is attached before the key (#467).
+		await act(async () => {
+			fireEvent.click(report);
+		});
+		expect(chat()).toBeTruthy();
+	}
+
+	it("closes only the member list from the search field", async () => {
+		const assignees = await renderEditedCard();
+		act(() => assignees.focus());
+		expect(memberList()).toBeTruthy();
+		pressEscape();
+		expect(memberList()).toBeNull();
+		expectPanelKeptThenClosed();
+	});
+
+	it("closes only the member list from a member in it", async () => {
+		const assignees = await renderEditedCard();
+		act(() => assignees.focus());
+		act(() => screen.getByRole("option", { name: /Budi/ }).focus());
+		pressEscape();
+		expect(memberList()).toBeNull();
+		expectPanelKeptThenClosed();
+	});
+
+	it("closes only the member list after removing a chip drops focus", async () => {
+		const assignees = await renderEditedCard();
+		act(() => assignees.focus());
+		const remove = screen.getByRole("button", { name: "Remove Ana" });
+		act(() => remove.focus());
+		fireEvent.click(remove);
+		expect(document.activeElement).toBe(document.body);
+		expect(memberList()).toBeTruthy();
+		pressEscape();
+		expect(memberList()).toBeNull();
+		expectPanelKeptThenClosed();
+	});
+
+	it("closes only the chat while focus is still on Report issue", async () => {
+		await renderEditedCard();
+		await openChat();
+		pressEscape();
+		expect(chat()).toBeNull();
+		expectPanelKeptThenClosed();
+	});
+
+	it("closes only the chat from its message field", async () => {
+		await renderEditedCard();
+		await openChat();
+		act(() => screen.getByLabelText("Your message").focus());
+		pressEscape();
+		expect(chat()).toBeNull();
+		expectPanelKeptThenClosed();
+	});
+
+	it("closes the chat on the first Escape when keyboard focus came from the member list", async () => {
+		const assignees = await renderEditedCard();
+		act(() => assignees.focus());
+		await openChat();
+		expect(memberList()).toBeNull();
+		pressEscape();
+		expect(chat()).toBeNull();
+		expectPanelKeptThenClosed();
 	});
 });
 
