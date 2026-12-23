@@ -1,0 +1,176 @@
+import {
+	type CollisionDetection,
+	DndContext,
+	DragOverlay,
+} from "@dnd-kit/core";
+import { Columns3 } from "lucide-react";
+import { useCallback } from "react";
+import { buttonPrimaryClass } from "../../shared/atomClasses";
+import EmptyState from "../../shared/EmptyState";
+import type { Card, Column, WorkItem } from "../../types";
+import { AddColumn } from "./AddColumn";
+import { BoardUnplacedGroup } from "./BoardUnplacedGroup";
+import { boardCollisionDetection } from "./boardCollisionDetection";
+import { cardIdFrom, findColumnOfCard } from "./boardPageUtils";
+import { CardBody, type CardSaveHandler } from "./CardView";
+import ColumnView from "./ColumnView";
+import TemplatePicker from "./TemplatePicker";
+import TrashZone from "./TrashZone";
+import { taskBacklog } from "./taskBacklog";
+import { WORKSPACE_TEMPLATES } from "./templates";
+import type { useBoardDragInteractions } from "./useBoardDragInteractions";
+import type { useBoardPageActions } from "./useBoardPageActions";
+
+/** The Board view: draggable columns of cards, or the first-run setup. */
+export function BoardKanban({
+	columns,
+	drag,
+	actions,
+	scope,
+	cardFilter,
+	unplaced = [],
+	onOpenCard,
+	onSaveCard,
+	createColumnId,
+	onCreateOpened,
+	onSetUpColumns,
+}: {
+	/** The whole Board; dragging needs the hidden cards to place one. */
+	columns: Column[];
+	drag: ReturnType<typeof useBoardDragInteractions>;
+	actions: ReturnType<typeof useBoardPageActions>;
+	/** Keeps one project's cards (#480); omit on workspace Tasks. */
+	scope?: (card: Card) => boolean;
+	cardFilter?: (card: Card) => boolean;
+	/** A project's tasks without a column (#480), already filtered. */
+	unplaced?: readonly WorkItem[];
+	onOpenCard: (card: Card) => void;
+	onSaveCard: CardSaveHandler;
+	/** The column whose composer New task asked to open. */
+	createColumnId?: number;
+	onCreateOpened: () => void;
+	/**
+	 * Set on a project Board (#480): its columns belong to the whole workspace,
+	 * so it offers no column controls, only this way to where they are set up.
+	 */
+	onSetUpColumns?: () => void;
+}) {
+	const {
+		activeCard,
+		onDragEnd,
+		onDragOver,
+		onDragStart,
+		revert,
+		sensors,
+		setActiveCard,
+	} = drag;
+	const {
+		onAddCard,
+		onAddColumn,
+		onApplyTemplate,
+		onDeleteColumn,
+		onStartBlank,
+		onUpdateColumn,
+		pickerState,
+		startBlank,
+	} = actions;
+	const backlog = taskBacklog(columns);
+	// The card's column comes from board state: its own droppable can be
+	// missing, e.g. while it sits hidden in a collapsed Done stack (#287).
+	const collisionDetection = useCallback<CollisionDetection>(
+		(args) =>
+			boardCollisionDetection(
+				args,
+				findColumnOfCard(columns, cardIdFrom(args.active.id) ?? -1)?.id,
+			),
+		[columns],
+	);
+
+	return (
+		<DndContext
+			sensors={sensors}
+			collisionDetection={collisionDetection}
+			onDragStart={onDragStart}
+			onDragOver={onDragOver}
+			onDragEnd={onDragEnd}
+			onDragCancel={() => {
+				setActiveCard(null);
+				revert();
+			}}
+		>
+			{columns.length === 0 && onSetUpColumns ? (
+				<div className="flex min-h-full flex-col gap-5 sm:h-full sm:flex-row sm:items-start">
+					<BoardUnplacedGroup items={unplaced} />
+					<EmptyState
+						className="m-auto"
+						icon={Columns3}
+						title="No columns yet"
+						description="Every project uses the workspace's columns. Set them up once in Tasks."
+						action={
+							<button
+								type="button"
+								onClick={onSetUpColumns}
+								className={`${buttonPrimaryClass} h-9`}
+							>
+								Set up columns in Tasks
+							</button>
+						}
+					/>
+				</div>
+			) : columns.length === 0 ? (
+				<div className="flex h-full items-center justify-center">
+					{startBlank ? (
+						<EmptyState
+							icon={Columns3}
+							title="Start your board"
+							description="Use columns for stages like To do, In progress, and Done. Add a column to get started."
+							action={<AddColumn onAddColumn={onAddColumn} />}
+						/>
+					) : (
+						<TemplatePicker
+							templates={WORKSPACE_TEMPLATES}
+							state={pickerState}
+							onApply={onApplyTemplate}
+							onStartBlank={onStartBlank}
+						/>
+					)}
+				</div>
+			) : (
+				<div className="flex h-full items-start gap-5 pb-2">
+					<BoardUnplacedGroup items={unplaced} />
+					{columns.map((column, i) => (
+						<div
+							key={column.id}
+							className="flex max-h-full animate-rise-in shrink-0 flex-col"
+							style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
+						>
+							<ColumnView
+								backlog={backlog}
+								column={column}
+								onOpenCard={onOpenCard}
+								onSaveCard={onSaveCard}
+								onAddCard={onAddCard}
+								scope={scope}
+								cardFilter={cardFilter}
+								onOpenRequested={
+									createColumnId === column.id ? onCreateOpened : undefined
+								}
+								onUpdateColumn={onSetUpColumns ? undefined : onUpdateColumn}
+								onDeleteColumn={onSetUpColumns ? undefined : onDeleteColumn}
+							/>
+						</div>
+					))}
+					{!onSetUpColumns && <AddColumn onAddColumn={onAddColumn} />}
+				</div>
+			)}
+			<DragOverlay>
+				{activeCard && (
+					<div className="rotate-2 cursor-grabbing rounded-lg border border-neutral-200 bg-white py-2.5 pr-3 pl-3.5 shadow-md ring-1 ring-primary-600/10">
+						<CardBody card={activeCard} />
+					</div>
+				)}
+			</DragOverlay>
+			<TrashZone visible={activeCard !== null} />
+		</DndContext>
+	);
+}

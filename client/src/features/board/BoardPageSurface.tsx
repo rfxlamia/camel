@@ -1,20 +1,13 @@
-import {
-	type CollisionDetection,
-	DndContext,
-	DragOverlay,
-} from "@dnd-kit/core";
-import { Columns3 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Outlet, useMatch, useNavigate } from "react-router";
-import EmptyState from "../../shared/EmptyState";
 import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogProvider";
 import { useShowToast } from "../../shared/ToastContext";
 import { useWorkspace } from "../../shared/WorkspaceContext";
-import type { Card } from "../../types";
-import { AddColumn } from "./AddColumn";
+import type { Card, WorkItem } from "../../types";
 import { BoardActiveFilters } from "./BoardActiveFilters";
 import type { useBoard } from "./BoardContext";
 import { BoardFilterControls } from "./BoardFilterControls";
+import { BoardKanban } from "./BoardKanban";
 import BoardTimelinePanel from "./BoardTimelinePanel";
 import { BoardToolbar } from "./BoardToolbar";
 import {
@@ -25,23 +18,25 @@ import {
 	filterColumnCards,
 	hasActiveBoardFilters,
 } from "./boardCardFilters";
-import { boardCollisionDetection } from "./boardCollisionDetection";
-import { cardIdFrom, findColumnOfCard } from "./boardPageUtils";
-import { CardBody, type CardSaveHandler } from "./CardView";
-import ColumnView from "./ColumnView";
-import TemplatePicker from "./TemplatePicker";
-import TrashZone from "./TrashZone";
-import { taskBacklog } from "./taskBacklog";
-import { WORKSPACE_TEMPLATES } from "./templates";
+import type { CardSaveHandler } from "./CardView";
 import { WorkspaceBoardList } from "./UnifiedBoardList";
 import { useBoardDragInteractions } from "./useBoardDragInteractions";
 import { useBoardPageActions } from "./useBoardPageActions";
 import { useWorkspaceToday } from "./useWorkspaceToday";
 
+const NO_ITEMS: readonly WorkItem[] = [];
+
 export function BoardPageSurface({
 	board,
+	project,
 }: {
 	board: ReturnType<typeof useBoard>;
+	/** Limits the page to one project's Board (#480); omit for workspace Tasks. */
+	project?: {
+		id: number;
+		/** The project's tasks that have no column. */
+		unplaced: readonly WorkItem[];
+	};
 }) {
 	const { columns, loadError, saveCard } = board;
 	// saveCard's identity follows `columns`; a stable wrapper keeps memoized
@@ -55,9 +50,20 @@ export function BoardPageSurface({
 	const {
 		activeWorkspaceId,
 		activeWorkspace,
-		boardViewMode,
+		boardViewMode: workspaceViewMode,
 		setBoardViewMode,
 	} = useWorkspace();
+	// The project page has its own view switch, so its Board neither reads nor
+	// changes the view remembered for workspace Tasks.
+	const boardViewMode = project ? "board" : workspaceViewMode;
+	const projectId = project?.id;
+	const scope = useMemo(
+		() =>
+			projectId === undefined
+				? undefined
+				: (card: Card) => card.projectId === projectId,
+		[projectId],
+	);
 	// Filter ids belong to one workspace, so another workspace starts unfiltered.
 	const [listTools, setListTools] = useState<HTMLDivElement | null>(null);
 	const [filterState, setFilterState] = useState({
@@ -79,22 +85,33 @@ export function BoardPageSurface({
 		return (card: Parameters<typeof cardMatchesBoardFilters>[0]) =>
 			cardMatchesBoardFilters(card, filters, week);
 	}, [filters, timezone, today]);
+	const unplaced = project?.unplaced ?? NO_ITEMS;
+	// A task without a column keeps its due date in `endDate`.
+	const visibleUnplaced = cardFilter
+		? unplaced.filter((item) => cardFilter({ ...item, dueDate: item.endDate }))
+		: unplaced;
 	// An empty Board is not a "no match": it needs at least one card.
 	const noMatches = useMemo(() => {
 		if (!cardFilter || !columns) return false;
-		const cards = columns.flatMap((column) => column.cards);
-		return cards.length > 0 && !cards.some(cardFilter);
-	}, [columns, cardFilter]);
+		const all = columns.flatMap((column) => column.cards);
+		const cards = scope ? all.filter(scope) : all;
+		return (
+			cards.length + unplaced.length > 0 &&
+			!cards.some(cardFilter) &&
+			visibleUnplaced.length === 0
+		);
+	}, [columns, cardFilter, scope, unplaced, visibleUnplaced]);
 	const filterTriggerRef = useRef<HTMLButtonElement>(null);
 	// Filters apply to every view; Kanban filters in ColumnView to keep DnD whole.
 	const viewColumns = useMemo(
 		() => (columns ? filterColumnCards(columns, cardFilter) : columns),
 		[columns, cardFilter],
 	);
-	const backlog = taskBacklog(columns ?? []);
 	const hasColumns = !loadError && Boolean(columns?.length);
 	const showFilters =
-		hasColumns || (boardViewMode === "list" && activeWorkspaceId !== null);
+		hasColumns ||
+		(!loadError && unplaced.length > 0) ||
+		(boardViewMode === "list" && activeWorkspaceId !== null);
 	const hasBoardColumns = boardViewMode === "board" && hasColumns;
 	const showToast = useShowToast();
 	const navigate = useNavigate();
@@ -110,41 +127,29 @@ export function BoardPageSurface({
 		if (boardViewMode !== "board") setBoardViewMode("board");
 	};
 	const onOpenCard = useCallback(
-		(card: Card) => navigate(`/board/card/${card.id}`),
-		[navigate],
-	);
-	const {
-		activeCard,
-		changeColumn,
-		onDragEnd,
-		onDragOver,
-		onDragStart,
-		revert,
-		sensors,
-		setActiveCard,
-	} = useBoardDragInteractions({ activeWorkspaceId, board, showToast });
-	// The card's column comes from board state: its own droppable can be
-	// missing, e.g. while it sits hidden in a collapsed Done stack (#287).
-	const collisionDetection = useCallback<CollisionDetection>(
-		(args) =>
-			boardCollisionDetection(
-				args,
-				columns
-					? findColumnOfCard(columns, cardIdFrom(args.active.id) ?? -1)?.id
-					: undefined,
+		(card: Card) =>
+			navigate(
+				projectId !== undefined && card.key
+					? `/tracker/${encodeURIComponent(card.key)}`
+					: `/board/card/${card.id}`,
 			),
-		[columns],
+		[navigate, projectId],
 	);
-	const {
-		onAddCard,
-		onAddColumn,
-		onApplyTemplate,
-		onDeleteColumn,
-		onStartBlank,
-		onUpdateColumn,
-		pickerState,
-		startBlank,
-	} = useBoardPageActions({ activeWorkspaceId, board, showToast });
+	const drag = useBoardDragInteractions({
+		activeWorkspaceId,
+		board,
+		showToast,
+	});
+	const actions = useBoardPageActions({
+		activeWorkspaceId,
+		board,
+		showToast,
+		projectId,
+	});
+	const onSetUpColumns = () => {
+		setBoardViewMode("board");
+		navigate("/board");
+	};
 	return (
 		<div className="flex h-full flex-col">
 			<TaskMetadataCatalogProvider workspaceId={activeWorkspaceId}>
@@ -155,7 +160,7 @@ export function BoardPageSurface({
 						}
 						columns={columns}
 						boardViewMode={boardViewMode}
-						setBoardViewMode={setBoardViewMode}
+						setBoardViewMode={project ? undefined : setBoardViewMode}
 						onNewTask={
 							activeWorkspaceId !== null && !cardDetailOpen && !loadError
 								? onNewTask
@@ -167,6 +172,7 @@ export function BoardPageSurface({
 									filters={filters}
 									onChange={setFilters}
 									triggerRef={filterTriggerRef}
+									hideProject={project !== undefined}
 								/>
 							)
 						}
@@ -194,73 +200,23 @@ export function BoardPageSurface({
 						<p className="text-sm text-neutral-500">Loading board...</p>
 					)}
 					{!loadError && columns && boardViewMode === "board" && (
-						<DndContext
-							sensors={sensors}
-							collisionDetection={collisionDetection}
-							onDragStart={onDragStart}
-							onDragOver={onDragOver}
-							onDragEnd={onDragEnd}
-							onDragCancel={() => {
-								setActiveCard(null);
-								revert();
-							}}
-						>
-							{columns.length === 0 ? (
-								<div className="flex h-full items-center justify-center">
-									{startBlank ? (
-										<EmptyState
-											icon={Columns3}
-											title="Start your board"
-											description="Use columns for stages like To do, In progress, and Done. Add a column to get started."
-											action={<AddColumn onAddColumn={onAddColumn} />}
-										/>
-									) : (
-										<TemplatePicker
-											templates={WORKSPACE_TEMPLATES}
-											state={pickerState}
-											onApply={onApplyTemplate}
-											onStartBlank={onStartBlank}
-										/>
-									)}
-								</div>
-							) : (
-								<div className="flex h-full items-start gap-5 pb-2">
-									{columns.map((column, i) => (
-										<div
-											key={column.id}
-											className="flex max-h-full animate-rise-in shrink-0 flex-col"
-											style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
-										>
-											<ColumnView
-												backlog={backlog}
-												column={column}
-												onOpenCard={onOpenCard}
-												onSaveCard={onSaveCard}
-												onAddCard={onAddCard}
-												cardFilter={cardFilter}
-												onOpenRequested={
-													createTarget?.workspaceId === activeWorkspaceId &&
-													createTarget?.columnId === column.id
-														? consumeCreateTarget
-														: undefined
-												}
-												onUpdateColumn={onUpdateColumn}
-												onDeleteColumn={onDeleteColumn}
-											/>
-										</div>
-									))}
-									<AddColumn onAddColumn={onAddColumn} />
-								</div>
-							)}
-							<DragOverlay>
-								{activeCard && (
-									<div className="rotate-2 cursor-grabbing rounded-lg border border-neutral-200 bg-white py-2.5 pr-3 pl-3.5 shadow-md ring-1 ring-primary-600/10">
-										<CardBody card={activeCard} />
-									</div>
-								)}
-							</DragOverlay>
-							<TrashZone visible={activeCard !== null} />
-						</DndContext>
+						<BoardKanban
+							columns={columns}
+							drag={drag}
+							actions={actions}
+							scope={scope}
+							cardFilter={cardFilter}
+							unplaced={visibleUnplaced}
+							onOpenCard={onOpenCard}
+							onSaveCard={onSaveCard}
+							createColumnId={
+								createTarget?.workspaceId === activeWorkspaceId
+									? createTarget?.columnId
+									: undefined
+							}
+							onCreateOpened={consumeCreateTarget}
+							onSetUpColumns={project ? onSetUpColumns : undefined}
+						/>
 					)}
 					{activeWorkspaceId !== null && boardViewMode === "list" && (
 						<WorkspaceBoardList
@@ -270,7 +226,7 @@ export function BoardPageSurface({
 							board={board}
 							columns={columns ?? []}
 							filter={cardFilter}
-							onColumnChange={changeColumn}
+							onColumnChange={drag.changeColumn}
 						/>
 					)}
 					{!loadError && viewColumns && boardViewMode === "timeline" && (

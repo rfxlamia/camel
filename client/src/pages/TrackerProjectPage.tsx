@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import { useBoard } from "../features/board";
+import { BoardPageSurface, useBoard } from "../features/board";
 import {
 	readCollapsedPhases,
 	TrackerConfirmDialog,
@@ -20,6 +20,12 @@ import { SegmentedControl } from "../shared/SegmentedControl";
 import { useShowToast } from "../shared/ToastContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
 
+type ProjectView = "board" | "list" | "timeline";
+
+function projectView(param: string | null): ProjectView {
+	return param === "board" || param === "timeline" ? param : "list";
+}
+
 function releasedTaskMessage(count: number): string {
 	const noun = count === 1 ? "task" : "tasks";
 	return `${count} ${noun} will be released to the unassigned list`;
@@ -30,18 +36,19 @@ export default function TrackerProjectPage() {
 	const navigate = useNavigate();
 	const { activeWorkspaceId } = useWorkspace();
 	const [searchParams, setSearchParams] = useSearchParams();
-	const view = searchParams.get("view") === "timeline" ? "timeline" : "list";
-	const setView = (next: "list" | "timeline") =>
+	const view = projectView(searchParams.get("view"));
+	const setView = (next: ProjectView) =>
 		setSearchParams(
 			(prev) => {
 				const params = new URLSearchParams(prev);
-				if (next === "timeline") params.set("view", "timeline");
-				else params.delete("view");
+				if (next === "list") params.delete("view");
+				else params.set("view", next);
 				return params;
 			},
 			{ replace: true },
 		);
-	const { subscribeTrackerEvents, subscribeCardEvents } = useBoard();
+	const board = useBoard();
+	const { subscribeTrackerEvents, subscribeCardEvents } = board;
 	const showToast = useShowToast();
 	const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
 	const [createOpen, setCreateOpen] = useState(false);
@@ -152,7 +159,9 @@ export default function TrackerProjectPage() {
 		: undefined;
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div
+			className={`flex flex-col ${view === "board" ? "h-full" : "min-h-full"}`}
+		>
 			<TrackerProjectHeader
 				project={project}
 				items={projectItems}
@@ -167,7 +176,10 @@ export default function TrackerProjectPage() {
 				onOpenSettings={() => setSettingsProjectId(project.id)}
 			/>
 
-			<div className="@container/project flex grow flex-col">
+			{/* On the Board view the Board below takes the free height. */}
+			<div
+				className={`@container/project flex flex-col ${view === "board" ? "" : "grow"}`}
+			>
 				<div
 					className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" ? "grow grid-rows-[auto_1fr]" : ""}`}
 				>
@@ -175,6 +187,7 @@ export default function TrackerProjectPage() {
 						<SegmentedControl
 							label="View"
 							options={[
+								{ value: "board", label: "Board" },
 								{ value: "list", label: "List" },
 								{ value: "timeline", label: "Timeline" },
 							]}
@@ -183,7 +196,7 @@ export default function TrackerProjectPage() {
 						/>
 					</div>
 
-					{view === "timeline" ? (
+					{view === "timeline" && (
 						<TrackerTimelinePanel
 							workspaceId={activeWorkspaceId}
 							project={project}
@@ -191,7 +204,8 @@ export default function TrackerProjectPage() {
 							onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
 							onReschedule={data.rescheduleItem}
 						/>
-					) : (
+					)}
+					{view === "list" && (
 						<div className="col-span-full flex min-w-0 flex-col self-stretch">
 							<TrackerProjectPhaseList
 								project={project}
@@ -215,6 +229,19 @@ export default function TrackerProjectPage() {
 					)}
 				</div>
 			</div>
+
+			{view === "board" && (
+				<div className="min-h-96 flex-1">
+					<BoardPageSurface
+						key={project.id}
+						board={board}
+						project={{
+							id: project.id,
+							unplaced: projectItems.filter((i) => i.source === "tracker"),
+						}}
+					/>
+				</div>
+			)}
 
 			{actions.projectDeleteOpen && (
 				<TrackerConfirmDialog

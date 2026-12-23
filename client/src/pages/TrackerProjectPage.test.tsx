@@ -9,7 +9,7 @@ import {
 	within,
 } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackerItem } from "../types";
 
@@ -1598,6 +1598,132 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 		expect(navigation.getByText("Dec 7 to Jan 3")).toBeTruthy();
 		fireEvent.click(navigation.getByRole("button", { name: "Next" }));
 		expect(navigation.getByText("Jan 4 to Jan 31")).toBeTruthy();
+	});
+});
+
+describe("TrackerProjectPage Board view (#480)", () => {
+	const boardCard = {
+		id: 41,
+		key: "CA-41",
+		columnId: 1,
+		title: "Survey",
+		description: "",
+		position: 1,
+		version: 1,
+		createdAt: "2026-08-01T00:00:00Z",
+		updatedAt: "2026-08-01T00:00:00Z",
+		startedAt: null,
+		doneAt: null,
+		dueDate: null,
+		assignees: [],
+		projectId: 1,
+	};
+	beforeEach(() => {
+		mockUseBoard.mockReturnValue({
+			setColumns: vi.fn(),
+			loadError: false,
+			refresh: vi.fn(async () => {}),
+			cancelScheduledRefresh: vi.fn(),
+			saveCard: vi.fn(async () => "saved"),
+			deleteCard: vi.fn(async () => {}),
+			subscribeTrackerEvents: vi.fn(() => () => {}),
+			subscribeCardEvents: vi.fn(() => () => {}),
+			columns: [
+				{
+					id: 1,
+					title: "Ready",
+					position: 1,
+					wipLimit: null,
+					policy: "",
+					isDone: false,
+					statusRole: "backlog",
+					isSignable: false,
+					signableAssigneeId: null,
+					color: null,
+					cards: [boardCard, { ...boardCard, id: 42, projectId: 2 }],
+				},
+			],
+		});
+	});
+	const viewButtons = () =>
+		within(screen.getByRole("group", { name: "View" })).getAllByRole("button");
+	const pressed = () =>
+		viewButtons()
+			.filter((button) => button.getAttribute("aria-pressed") === "true")
+			.map((button) => button.textContent);
+
+	it("offers Board, List and Timeline, and an old link still opens List", async () => {
+		render(<TrackerProjectPage />, ["/projects/1"]);
+		await screen.findByTestId("phase-Persiapan");
+		expect(viewButtons().map((button) => button.textContent)).toEqual([
+			"Board",
+			"List",
+			"Timeline",
+		]);
+		expect(pressed()).toEqual(["List"]);
+		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
+	});
+
+	it("opens this project's Board from ?view=board, without the phase list", async () => {
+		render(<TrackerProjectPage />, ["/projects/1?view=board"]);
+		const column = await screen.findByRole("region", { name: "Ready" });
+		expect(within(column).getAllByText("Survey")).toHaveLength(1);
+		expect(pressed()).toEqual(["Board"]);
+		expect(screen.queryByTestId("phase-Persiapan")).toBeNull();
+	});
+
+	it("puts only this project's tasks without a column in Unplaced", async () => {
+		const item = (id: number, overrides: object) => ({
+			...projectItem({ id, title: `Task ${id}` }),
+			source: "tracker",
+			...overrides,
+		});
+		mockListWorkItems.mockResolvedValue([
+			item(51, {}),
+			item(52, { projectId: 2 }),
+			item(53, { projectId: null }),
+			item(41, { source: "board", columnId: 1 }),
+		]);
+		render(<TrackerProjectPage />, ["/projects/1?view=board"]);
+		const group = await screen.findByRole("region", { name: "Unplaced" });
+		expect(
+			within(group)
+				.getAllByRole("link")
+				.map((link) => link.getAttribute("href")),
+		).toEqual(["/tracker/CA-51"]);
+	});
+
+	it("falls back to List for a view it does not know", async () => {
+		render(<TrackerProjectPage />, ["/projects/1?view=sprint"]);
+		await screen.findByTestId("phase-Persiapan");
+		expect(pressed()).toEqual(["List"]);
+	});
+
+	it("keeps the view in the URL and the focus on the clicked button", async () => {
+		const search = () => screen.getByTestId("search").textContent;
+		function Search() {
+			return <output data-testid="search">{useLocation().search}</output>;
+		}
+		render(
+			<>
+				<TrackerProjectPage />
+				<Search />
+			</>,
+			["/projects/1"],
+		);
+		await screen.findByTestId("phase-Persiapan");
+		const [board, list, timeline] = viewButtons();
+		board.focus();
+		fireEvent.click(board);
+		expect(await screen.findByRole("region", { name: "Ready" })).toBeTruthy();
+		expect(search()).toBe("?view=board");
+		expect(document.activeElement).toBe(board);
+		fireEvent.click(timeline);
+		expect(search()).toBe("?view=timeline");
+		fireEvent.click(list);
+		expect(search()).toBe("");
+		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
+		expect(await screen.findByTestId("phase-Persiapan")).toBeTruthy();
 	});
 });
 

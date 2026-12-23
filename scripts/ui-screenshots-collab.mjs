@@ -240,5 +240,23 @@ export async function shootCollaboration({
 			await page.getByRole("list", { name: "Milestones" }).waitFor();
 			await settle(page);
 		});
+		// The project's own Board (#480), on the same page load.
+		const viewport = page.viewportSize();
+		const boardShot = (name, title, size) =>
+			shoot(name, title, async () => {
+				if (size) await page.setViewportSize(size);
+				await page
+					.getByRole("group", { name: "View", exact: true })
+					.getByRole("button", { name: "Board", exact: true })
+					.click();
+				await page.locator("main section h2").first().waitFor();
+				await settle(page);
+			});
+		await boardShot("project-board", "Project: Board");
+		await boardShot("project-board-375", "Project: Board, 375px", {
+			width: 375,
+			height: 800,
+		});
+		if (viewport) await page.setViewportSize(viewport);
 	}
 }

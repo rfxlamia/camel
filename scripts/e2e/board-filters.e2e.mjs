@@ -4,13 +4,17 @@
 // matches the Board says so until Clear all brings every card back.
 // Also checks #479: the workspace entry is called Tasks, an old card link
 // opens it, and a project filter holds across Board, List and Timeline.
+// And #480: a project's own Board shares the workspace's columns and moves.
 //
 // Needs a running Camel (client + server) with the seeded demo account able to
-// sign in, as the UI screenshots workflow sets up.
-// Usage: BASE_URL=http://127.0.0.1:5173 npm run test:e2e
+// sign in, as the UI screenshots workflow sets up, and DATABASE_URL for that
+// stack's own database: only old tasks have no column, so the #480 test takes
+// it from its own task directly.
+// Usage: BASE_URL=http://127.0.0.1:5173 DATABASE_URL=... npm run test:e2e
 
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import pg from "pg";
 import { chromium } from "playwright";
 
 const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:5173";
@@ -28,6 +32,9 @@ let context;
 let page;
 let workspaceId;
 let projectId;
+let timezone;
+/** The open column the test cards start in. */
+let columnId;
 /** Sign-in field shapes, read on the login page before signing in (#362). */
 let signInFields;
 const cardIds = [];
@@ -143,10 +150,11 @@ before(async () => {
 	await page.getByRole("navigation", { name: "Main" }).first().waitFor();
 	const workspace = await pickWorkspace();
 	workspaceId = workspace.id;
+	timezone = workspace.timezone;
 
 	const board = await page.request.get(wsApi("/board"));
 	assert.equal(board.status(), 200);
-	const columnId = (await board.json()).columns.find((c) => !c.isDone)?.id;
+	columnId = (await board.json()).columns.find((c) => !c.isDone)?.id;
 	assert.ok(Number.isInteger(columnId), "the board should have an open column");
 
 	const label = await page.request.post(wsApi("/tracker/vocabularies"), {
@@ -172,7 +180,7 @@ before(async () => {
 	await createCard({
 		columnId,
 		title: DUE_TITLE,
-		dueDate: todayIn(workspace.timezone),
+		dueDate: todayIn(timezone),
 	});
 
 	// A fresh load of an old card link; the first test takes it from here.
@@ -818,6 +826,292 @@ test("a project filter holds across Board, List and Timeline (#479)", async () =
 	}
 	await shown(DUE_TITLE);
 	await shown(LABELED_TITLE);
+});
+
+// #480: a project's Board is the workspace Board limited to that project. Same
+// columns, same moves, and nothing but a move ever places a task. Inside-the-app
+// navigation only, like the tests above.
+test("a project Board shares columns and moves with Tasks, and places nothing by itself (#480)", async () => {
+	const SECOND_TITLE = `E2E second project card ${STAMP}`;
+	const UNPLACED_TITLE = `E2E unplaced task ${STAMP}`;
+	const region = (name) => page.getByRole("region", { name, exact: true });
+	const inColumn = (column, title) =>
+		region(column).getByText(title, { exact: true });
+	const viewButton = (name) =>
+		page
+			.getByRole("group", { name: "View", exact: true })
+			.getByRole("button", { name, exact: true });
+	const pressed = (name) =>
+		page.waitForFunction(
+			(label) =>
+				[
+					...document.querySelectorAll(
+						'[role="group"][aria-label="View"] button',
+					),
+				].some(
+					(button) =>
+						button.textContent === label &&
+						button.getAttribute("aria-pressed") === "true",
+				),
+			name,
+		);
+	const goInApp = (path) =>
+		page.evaluate((to) => {
+			history.pushState({}, "", to);
+			dispatchEvent(new PopStateEvent("popstate"));
+		}, path);
+	const at = (path) =>
+		page.waitForURL((url) => url.pathname + url.search === path);
+	const projectBoard = `/projects/${projectId}?view=board`;
+	const json = async (path) => {
+		const res = await page.request.get(wsApi(path));
+		assert.equal(res.status(), 200, `GET ${path} should succeed`);
+		return res.json();
+	};
+	const projectRows = async () =>
+		(await json("/work-items"))
+			.filter((item) => item.projectId === projectId)
+			.map(({ key, columnId, position, version, status }) => ({
+				key,
+				columnId: columnId ?? null,
+				position,
+				version,
+				status: status.name,
+			}));
+	const places = (rows) =>
+		rows.map(({ key, columnId, position }) => ({ key, columnId, position }));
+
+	/** Drags a card by its title into a column; both must be on screen. */
+	async function dragCard(cardId, title, from, to) {
+		// Another test file's event refreshes the board, which would reset a
+		// card in mid-air. Hold the browser's board reads until the drop saved.
+		let release;
+		const held = new Promise((resolve) => {
+			release = resolve;
+		});
+		const boardRoute = "**/api/workspaces/*/board";
+		await page.route(boardRoute, async (route) => {
+			await held;
+			await route.continue();
+		});
+		// Let a read that started before the hold land first.
+		await page.waitForTimeout(500);
+		try {
+			const handle = inColumn(from, title);
+			await handle.hover();
+			const start = await handle.boundingBox();
+			const target = await region(to).boundingBox();
+			assert.ok(start && target, `${from} and ${to} should be on screen`);
+			const y = start.y + start.height / 2;
+			await page.mouse.move(start.x + 10, y);
+			await page.mouse.down();
+			await page.mouse.move(start.x + 24, y, { steps: 3 });
+			await page.mouse.move(target.x + target.width / 2, y, { steps: 10 });
+			await inColumn(to, title).waitFor();
+			const moved = page.waitForResponse(
+				(res) =>
+					res.request().method() === "POST" &&
+					new URL(res.url()).pathname.endsWith(`/cards/${cardId}/move`),
+			);
+			await page.mouse.up();
+			assert.equal((await moved).status(), 200, "saving the move succeeds");
+		} finally {
+			release();
+			await page.unrouteAll({ behavior: "wait" });
+		}
+		await inColumn(to, title).waitFor();
+	}
+
+	assert.ok(process.env.DATABASE_URL, "this test needs DATABASE_URL");
+	const writes = [];
+	const logWrites = (request) => {
+		const { pathname } = new URL(request.url());
+		if (
+			request.method() !== "GET" &&
+			/\/(cards|work-items|tracker\/items)(\/|$)/.test(pathname)
+		)
+			writes.push(`${request.method()} ${pathname}`);
+	};
+	const [cardId] = cardIds;
+	let unplacedKey;
+	try {
+		await createCard({ columnId, title: UNPLACED_TITLE, projectId });
+		// Not a card any more once its column is gone, so not in cardIds.
+		const unplacedId = cardIds.pop();
+		unplacedKey = (await json("/work-items")).find(
+			(item) => item.title === UNPLACED_TITLE,
+		).key;
+		const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+		await db.connect();
+		try {
+			const { rowCount } = await db.query(
+				"UPDATE cards SET column_id = NULL WHERE id = $1 AND title = $2",
+				[unplacedId, UNPLACED_TITLE],
+			);
+			assert.equal(rowCount, 1, "one task should lose its column");
+		} finally {
+			await db.end();
+		}
+		// Its event also makes the open board forget the task above.
+		await createCard({ columnId, title: SECOND_TITLE, projectId });
+
+		const { columns } = await json("/board");
+		const titles = columns.map((column) => column.title);
+		const fromIndex = columns.findIndex((column) => column.id === columnId);
+		const from = titles[fromIndex];
+		const to = titles[fromIndex + 1];
+		const toId = columns[fromIndex + 1].id;
+		const before = await projectRows();
+		const cardKey = (await json("/work-items")).find(
+			(item) => item.title === LABELED_TITLE,
+		).key;
+		const row = (rows) => rows.find(({ key }) => key === cardKey);
+		page.on("request", logWrites);
+
+		// Old and new links, and the view switch.
+		await goInApp(`/tracker/p/${projectId}?view=board`);
+		await at(projectBoard);
+		await pressed("Board");
+		await goInApp(`/projects/${projectId}`);
+		await pressed("List");
+		await viewButton("Board").click();
+		await at(projectBoard);
+
+		// The workspace's columns in order, only this project's cards.
+		await inColumn("Unplaced", UNPLACED_TITLE).waitFor();
+		await inColumn(from, LABELED_TITLE).waitFor();
+		await inColumn(from, SECOND_TITLE).waitFor();
+		await hidden(DUE_TITLE);
+		assert.deepEqual(await page.locator("main section h2").allTextContents(), [
+			"Unplaced",
+			...titles,
+		]);
+		// The Board, not the box around the view switch, takes the free height.
+		const viewSwitch = await viewButton("Board").boundingBox();
+		const boardTools = await filterTrigger().boundingBox();
+		const gap = boardTools.y - (viewSwitch.y + viewSwitch.height);
+		assert.ok(
+			gap >= 0 && gap < 64,
+			`the Board should start right below the view switch, not ${gap}px under it`,
+		);
+		assert.equal(
+			await region("Unplaced")
+				.locator('[aria-roledescription="sortable"]')
+				.count(),
+			0,
+			"an unplaced task should not be draggable",
+		);
+
+		// Filtering and switching views place nothing and save nothing.
+		await (await labelChip()).click();
+		await hidden(SECOND_TITLE);
+		await hidden(UNPLACED_TITLE);
+		await inColumn(from, LABELED_TITLE).waitFor();
+		await page.keyboard.press("Escape");
+		await labelBadge().click();
+		await inColumn("Unplaced", UNPLACED_TITLE).waitFor();
+		for (const [view, content] of [
+			[
+				"Timeline",
+				page.getByRole("group", { name: "Calendar navigation", exact: true }),
+			],
+			["List", page.getByTestId(`tracker-row-${cardKey}`)],
+			["Board", inColumn(from, LABELED_TITLE)],
+		]) {
+			await viewButton(view).click();
+			await pressed(view);
+			await content.waitFor();
+		}
+		await inColumn("Unplaced", UNPLACED_TITLE).waitFor();
+		assert.deepEqual(writes, [], "looking around should save nothing");
+		assert.deepEqual(await projectRows(), before);
+
+		// Tasks open by key, and Back returns to the project Board.
+		await inColumn(from, LABELED_TITLE).click();
+		await region(from)
+			.getByRole("button", {
+				name: `Open details for ${LABELED_TITLE}`,
+				exact: true,
+			})
+			.click();
+		await at(`/tracker/${cardKey}`);
+		await page.goBack();
+		await at(projectBoard);
+		await pressed("Board");
+		await inColumn("Unplaced", UNPLACED_TITLE).click();
+		await at(`/tracker/${unplacedKey}`);
+		await page.goBack();
+		await at(projectBoard);
+
+		// A move on the project Board shows everywhere, with one key.
+		await inColumn(from, LABELED_TITLE).waitFor();
+		await dragCard(cardId, LABELED_TITLE, from, to);
+		assert.deepEqual(
+			writes,
+			[`POST /api/workspaces/${workspaceId}/cards/${cardId}/move`],
+			"the move is the only write",
+		);
+		await region(to).getByText(cardKey, { exact: true }).waitFor();
+		const moved = row(await projectRows());
+		assert.equal(moved.columnId, toId, "the move is saved under the same key");
+		assert.notEqual(moved.status, row(before).status);
+		await viewButton("List").click();
+		await page
+			.getByRole("button", {
+				name: `Status for ${cardKey}: ${moved.status}`,
+				exact: true,
+			})
+			.waitFor();
+
+		// The workspace Board has it there too, and a move back shows here.
+		await gotoBoard();
+		await (await labelChip()).click();
+		await page.keyboard.press("Escape");
+		await inColumn(to, LABELED_TITLE).waitFor();
+		await region(to).getByText(cardKey, { exact: true }).waitFor();
+		await dragCard(cardId, LABELED_TITLE, to, from);
+		await goInApp(projectBoard);
+		await inColumn(from, LABELED_TITLE).waitFor();
+		const returned = await projectRows();
+		assert.equal(row(returned).columnId, columnId);
+		assert.equal(row(returned).status, row(before).status);
+
+		// Planning places nothing: turn sprints on, date the unplaced task.
+		const project = (await json("/tracker/projects")).find(
+			({ id }) => id === projectId,
+		);
+		const headers = await csrfHeaders();
+		const settings = await page.request.patch(
+			wsApi(`/tracker/projects/${projectId}/settings`),
+			{ headers, data: { version: project.version, sprintsEnabled: true } },
+		);
+		assert.equal(settings.status(), 200, "turning sprints on should succeed");
+		const dated = await page.request.patch(
+			wsApi(`/work-items/${unplacedKey}`),
+			{ headers, data: { version: 1, endDate: todayIn(timezone) } },
+		);
+		assert.equal(dated.status(), 200, "dating the task should succeed");
+		await (await filters())
+			.getByRole("button", { name: "Due this week" })
+			.click();
+		await hidden(LABELED_TITLE);
+		await inColumn("Unplaced", UNPLACED_TITLE).waitFor();
+		assert.deepEqual(places(await projectRows()), places(returned));
+	} finally {
+		page.off("request", logWrites);
+		if (unplacedKey)
+			await page.request
+				.delete(wsApi(`/work-items/${unplacedKey}`), {
+					headers: await csrfHeaders(),
+					data: {},
+				})
+				.catch(() => undefined);
+		// Leave Tasks as the next test expects it: Board view, no filter.
+		await page.keyboard.press("Escape");
+		await gotoBoard();
+		const clear = page.getByRole("button", { name: "Clear all", exact: true });
+		if (await clear.isVisible()) await clear.click();
+	}
 });
 
 // #444: each List group's toggle keeps the group name as its accessible name

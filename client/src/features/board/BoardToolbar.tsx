@@ -107,7 +107,8 @@ export function BoardToolbar({
 	/** null while the board is still loading. */
 	columns: Column[] | null;
 	boardViewMode: BoardViewMode;
-	setBoardViewMode: (mode: BoardViewMode) => void;
+	/** Omit where the page switches views itself, as a project does (#480). */
+	setBoardViewMode?: (mode: BoardViewMode) => void;
 	onNewTask?: (columnId: number) => void;
 	/** Card filter controls, shared by every Board view (#283). */
 	filters?: ReactNode;
@@ -120,11 +121,15 @@ export function BoardToolbar({
 
 	return (
 		<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-white px-4 py-2.5 md:px-6">
-			<ViewSwitcher value={boardViewMode} onChange={setBoardViewMode} />
+			{setBoardViewMode && (
+				<ViewSwitcher value={boardViewMode} onChange={setBoardViewMode} />
+			)}
 			{filters && (
 				// One unit, so the divider never wraps away from the trigger.
 				<div className="flex items-center gap-2">
-					<span aria-hidden className="h-5 w-px bg-neutral-200" />
+					{setBoardViewMode && (
+						<span aria-hidden className="h-5 w-px bg-neutral-200" />
+					)}
 					{filters}
 				</div>
 			)}

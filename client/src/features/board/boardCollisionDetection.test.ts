@@ -227,3 +227,40 @@ describe("boardCollisionDetection (#287)", () => {
 		expect(boardCollisionDetection(a, 1)).toEqual(closestCorners(a));
 	});
 });
+
+// #480: a project Board's Unplaced group lists tasks without a column, left of
+// the first one. Nothing can be moved into it.
+describe("the Unplaced group on a project Board", () => {
+	const layout: Layout = {
+		columns: [["card-1"], ["card-99"], []],
+		heights: { "card-1": 60, "card-99": 60 },
+	};
+	const extra: [string, ClientRect][] = [
+		["unplaced", rect(-274, TOP, LIST_WIDTH, 200)],
+	];
+
+	it("gives a card dropped over it no target, so the card stays where it was", () => {
+		// Over it, below it, and past its left edge on the page or the sidebar.
+		for (const x of [-100, -300, -600])
+			for (const y of [TOP + 40, TOP + 600])
+				expect(
+					boardCollisionDetection(args(layout, { x, y }, { extra }), 2),
+				).toEqual([]);
+	});
+
+	it("leaves the columns next to it alone", () => {
+		const over = boardCollisionDetection(
+			args(layout, { x: LIST_LEFT[0] + 20, y: TOP + 40 }, { extra }),
+			2,
+		);
+		expect(columnOf(layout, over[0]?.id)).toBe(1);
+	});
+
+	it("is never a keyboard drag's target", () => {
+		const over = boardCollisionDetection(
+			{ ...args(layout, null, { extra }), collisionRect: extra[0][1] },
+			2,
+		);
+		expect(over.map(({ id }) => id)).not.toContain("unplaced");
+	});
+});

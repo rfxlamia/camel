@@ -48,11 +48,14 @@ export function BoardFilterControls({
 	filters,
 	onChange,
 	triggerRef,
+	hideProject,
 }: {
 	filters: BoardCardFilters;
 	onChange: (filters: BoardCardFilters) => void;
 	/** The trigger; focus lands here after the active filters are cleared. */
 	triggerRef: RefObject<HTMLButtonElement | null>;
+	/** A project's own Board already shows one project (#480). */
+	hideProject?: boolean;
 }) {
 	const options = useBoardFilterOptions();
 	const [open, setOpen] = useState(false);
@@ -156,14 +159,16 @@ export function BoardFilterControls({
 						value={filters.assigneeId}
 						onChange={set("assigneeId")}
 					/>
-					<FilterChipGroup
-						heading="Project"
-						emptyText="No projects yet."
-						kind="project"
-						options={options.project}
-						value={filters.projectId}
-						onChange={set("projectId")}
-					/>
+					{!hideProject && (
+						<FilterChipGroup
+							heading="Project"
+							emptyText="No projects yet."
+							kind="project"
+							options={options.project}
+							value={filters.projectId}
+							onChange={set("projectId")}
+						/>
+					)}
 				</div>
 			)}
 		</div>
