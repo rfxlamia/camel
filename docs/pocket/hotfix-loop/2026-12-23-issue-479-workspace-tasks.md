@@ -68,6 +68,12 @@ Goal: prove #479 AC3-AC6 (project filter in Board, List and Timeline; view switc
 - 2026-12-23 C1 DONE 11f7783c. Expected red first: 16 failures across the six test files, all on the old name. After the change all pass, plus `ViewSwitcher.test.tsx`, client typecheck and `make check`.
 - 2026-12-23 C2 DONE bb50bf20. No product change was needed: the filter already covered all three views. `BoardPageSurface.filters.test.tsx` 17 passed. The new test goes red with the `projectId` check removed, with Timeline given unfiltered columns, and with List given no filter. `node --check` and `make check` pass. The e2e runs in CI only.
 - 2026-12-23 `make test-gate` on bb50bf20 (Node 26): guards 182 passed (1 skipped), server 1910 passed (91 skipped, env-gated), client 2911 passed, feature modules 192 passed, 0 failed.
+- 2026-12-23 Independent audit on 0b0b1d44 (code as of bb50bf20): AUDIT PASS. AC1 and AC2 MET. AC3 to AC6 MET, PENDING CI: the e2e was judged by reading and must pass in the `ui-screenshots` job.
+- 2026-12-23 Bug hunt on the same HEAD: nothing Critical, High or Medium comes from this branch. Findings, reproduced with probe tests:
+  - Medium, predates: the project filter does not notice a project renamed or deleted elsewhere until the page is opened again. The badge keeps the old name, and after a delete every card is hidden. `TaskMetadataCatalogProvider.tsx:178-190` loads the catalogs only on mount or workspace change. Not fixed here, reported to the owner. No existing issue found.
+  - Low, dismissed: typing "task" lists the Tasks page above a task with that word. Search has always put pages first, as with "board" before.
+  - Low, predates, dismissed: a filter comes back after switching to another workspace and back. The state is kept per workspace on purpose.
+  - Low, dismissed: a starred workspace board is listed under the workspace name, beside a button named "Unstar Tasks". The row title comes from the server and is unchanged.
 
 ## Amendments
 
