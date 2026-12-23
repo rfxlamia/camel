@@ -16,6 +16,7 @@ function chainable(result: unknown, table?: string) {
 		"select",
 		"innerJoin",
 		"$if",
+		"forKeyShare",
 	]) {
 		b[m] = vi.fn(() => b);
 	}
@@ -172,6 +173,17 @@ function useTransactionalTrx() {
 	}));
 }
 
+/** Runs PATCH transactions on the same update mock the assertions read. */
+function useUpdatingTrx() {
+	mockTransaction.mockImplementation(() => ({
+		execute: (cb: (trx: unknown) => unknown) =>
+			cb({
+				selectFrom: vi.fn(() => chainable([])),
+				updateTable: (...args: unknown[]) => mockUpdateTable(...args),
+			}),
+	}));
+}
+
 beforeEach(() => {
 	insertedValues.length = 0;
 	updatedSets.length = 0;
@@ -248,6 +260,8 @@ describe("POST /tracker/projects/:projectId/phases", () => {
 });
 
 describe("PATCH /tracker/phases/:id", () => {
+	beforeEach(() => useUpdatingTrx());
+
 	it("renames the phase when the version matches", async () => {
 		mockUpdateTable.mockImplementation((table: string) => ({
 			set: vi.fn((values: unknown) => {

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { sql } from "kysely";
 import { positionBetween } from "../../core/position.js";
 import { db } from "../../db/kysely.js";
+import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -155,20 +156,38 @@ trackerProjectsRouter.patch(
 		if (!parsedIcon.ok) return sendValidationError(res, parsedIcon.body);
 		const icon = parsedIcon.data;
 
-		const updated = await db
-			.updateTable("tracker_projects")
-			.set({
-				name: trimmedName,
-				...(icon !== undefined ? { icon } : {}),
-				version: sql`version + 1`,
-				updated_at: sql`now()`,
-			})
-			.where("id", "=", projectId)
-			.where("workspace_id", "=", workspaceId)
-			.where("deleted_at", "is", null)
-			.where("version", "=", version)
-			.returning(PROJECT_COLUMNS)
-			.executeTakeFirst();
+		const updated = await db.transaction().execute(async (trx) => {
+			await shareWorkspaceLock(trx, workspaceId);
+			const project = await trx
+				.updateTable("tracker_projects")
+				.set({
+					name: trimmedName,
+					...(icon !== undefined ? { icon } : {}),
+					version: sql`version + 1`,
+					updated_at: sql`now()`,
+				})
+				.where("id", "=", projectId)
+				.where("workspace_id", "=", workspaceId)
+				.where("deleted_at", "is", null)
+				.where("version", "=", version)
+				.returning(PROJECT_COLUMNS)
+				.executeTakeFirst();
+			if (!project) return undefined;
+			await recordProjectActivity(
+				trx,
+				actor,
+				workspaceId,
+				"tracker_project_updated",
+				{
+					payload: {
+						projectId,
+						name: trimmedName,
+						...(icon !== undefined ? { icon } : {}),
+					},
+				},
+			);
+			return project;
+		});
 
 		if (!updated) {
 			const current = await db
@@ -184,20 +203,6 @@ trackerProjectsRouter.patch(
 			}
 			return res.status(409).json(PROJECT_VERSION_CONFLICT);
 		}
-
-		await recordProjectActivity(
-			db,
-			actor,
-			workspaceId,
-			"tracker_project_updated",
-			{
-				payload: {
-					projectId,
-					name: trimmedName,
-					...(icon !== undefined ? { icon } : {}),
-				},
-			},
-		);
 
 		await publishEvent(workspaceId, {
 			type: "tracker.project.updated",

@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import { positionBetween } from "../../core/position.js";
 import { db } from "../../db/kysely.js";
 import { parseDateRange } from "../../lib/tracker-item-parsers.js";
+import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -154,14 +155,28 @@ trackerPhasesRouter.patch(
 			if ("endDate" in req.body) setFields.end_date = parsed.endDate;
 		}
 
-		const updated = await db
-			.updateTable("tracker_phases")
-			.set(setFields)
-			.where("id", "=", phaseId)
-			.where("deleted_at", "is", null)
-			.where("version", "=", version)
-			.returning(PHASE_COLUMNS)
-			.executeTakeFirst();
+		const updated = await db.transaction().execute(async (trx) => {
+			await shareWorkspaceLock(trx, workspaceId);
+			const row = await trx
+				.updateTable("tracker_phases")
+				.set(setFields)
+				.where("id", "=", phaseId)
+				.where("deleted_at", "is", null)
+				.where("version", "=", version)
+				.returning(PHASE_COLUMNS)
+				.executeTakeFirst();
+			if (!row) return undefined;
+			await recordPhaseActivity(
+				trx,
+				actor,
+				workspaceId,
+				"tracker_phase_updated",
+				{
+					payload: { phaseId, projectId: phase.project_id, name: trimmedName },
+				},
+			);
+			return row;
+		});
 
 		if (!updated) {
 			const current = await db
@@ -182,10 +197,6 @@ trackerPhasesRouter.patch(
 				code: "version_conflict",
 			});
 		}
-
-		await recordPhaseActivity(db, actor, workspaceId, "tracker_phase_updated", {
-			payload: { phaseId, projectId: phase.project_id, name: trimmedName },
-		});
 
 		await publishEvent(workspaceId, {
 			type: "tracker.phase.updated",
