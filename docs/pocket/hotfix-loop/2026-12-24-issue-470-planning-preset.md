@@ -52,6 +52,7 @@ Assumed defaults:
 | C4 | Driver.js tour on the project page, started from Project settings: steps, keyboard, focus | — | AC6 | DONE | f5022dec |
 | C5 | Offer the tour with the first steps; opening the new project starts it | AC6 | — | DONE | 3480122b |
 | C6 | Browser test: Scrum, skipped and existing project after a page load, tour by keyboard | AC7 | — | DONE | 1e247649 |
+| C7 | Hardening: the CI guard expects the serial e2e files to run one at a time | — | — | DONE | d10e6c81 |
 
 ## Log
 
@@ -112,5 +113,12 @@ Assumed defaults:
   4. Test "the settings survive a page load": a real page load of the Scrum project's page (a window marker proves it), no tour or question appears; Project settings shows sprint planning on and time estimates off; the skipped project shows both off; the existing project shows sprint planning off and time estimates on. The API returns the same three, and the existing project's version equals the recorded one.
   5. Verify: run `npm run test:e2e:serial` (both files) against the worktree stack with the `prdemo` account (local, made-up data) twice in a row, prove it can fail by breaking one expectation on purpose without committing it, then `make lint` and `make check`. The CI run on the PR is the evidence for the demo account.
 - 2026-12-24 C6 DONE 1e247649. Green: `npm run test:e2e:serial` 3 passed; the new file passed 6 runs in a row and uses 5 auth requests per run. A copy with one wrong expectation failed at that expectation. Two earlier local runs failed: one at sign-in, with the shared auth budget measured at 107 of 100 and `/api/auth/me` answering 429; one at the page load just before it, most likely for the same reason, but its error output was not kept. CI resets that budget before the serial step. `make lint` and `make check` exit 0 on the commit.
+- 2026-12-24 Close-out step 1 on dad196f8: `make test-gate` failed in the script guards (183 of 184 passed): `scripts/ci-workflow.test.mjs` pins the serial e2e command that C6 changed. New hardening chunk C7.
+- 2026-12-24 C7 plan review round 1: APPROVED (0 CRITICAL, 0 WARNING). Plan verbatim:
+
+  1. `make test-gate` on dad196f8 fails in one test: `scripts/ci-workflow.test.mjs:340` pins the exact `test:e2e:serial` script, which C6 changed on purpose to `node --test --test-concurrency=1 "scripts/e2e/serial/*.e2e.mjs"`. The failing test is the red state.
+  2. Update the expected string in that assertion to the new command, with a one-line comment saying why the files run one at a time (board-drag gives the demo account a second workspace while it runs). The pin then guards the flag: removing it fails the test. Nothing else changes; package.json keeps the flag.
+  3. Verify: `node --test scripts/ci-workflow.test.mjs` passes, and fails again when the flag is taken out of package.json (checked, not committed); `make check`; then `make test-gate` from the start.
+- 2026-12-24 C7 DONE d10e6c81. The guard passes, and fails when the flag is taken out of package.json. `make check` exit 0 on the commit.
 
 ## Amendments
