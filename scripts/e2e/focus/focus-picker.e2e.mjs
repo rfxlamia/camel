@@ -3,6 +3,8 @@
 // workspace). Picking a task opens focus in the ready state, and the timer
 // starts only on Start. During a session the Focus link shows it is active,
 // and "Choose another task" switches through the "Switch focus?" dialog.
+// Opened from a Board card, that dialog keeps the card panel on Escape (#486)
+// and still works when the live session ended in another tab (#487).
 //
 // Needs a running Camel (client + server) started with FOCUS_MODE_ENABLED=true
 // and the seeded demo account able to sign in, as the UI screenshots workflow
@@ -203,4 +205,52 @@ test("Choose another task finds any task and switches through Switch focus?", as
 		"confirming should move the session to the searched task",
 	);
 	await page.getByText(UNASSIGNED_TITLE).first().waitFor({ timeout: 30_000 });
+});
+
+/** "Switch focus?" over the assigned card, with its Escape listener attached. */
+async function openSwitchDialogFromCard() {
+	await page
+		.getByRole("button", { name: "Focus on this task", exact: true })
+		.click();
+	const dialog = page.getByRole("dialog", { name: "Switch focus" });
+	const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
+	await cancel.waitFor({ timeout: 15_000 });
+	// Focus lands on Cancel in the same commit that attaches the listener.
+	await page.waitForFunction(
+		(button) => document.activeElement === button,
+		await cancel.elementHandle(),
+	);
+	return dialog;
+}
+
+test("Escape on Switch focus? leaves the card panel open", async () => {
+	await page.goto(`${BASE_URL}/board/card/${assignedId}`);
+	const panel = page.getByRole("dialog", {
+		name: `Card details: ${ASSIGNED_TITLE}`,
+	});
+	await panel.waitFor({ timeout: 30_000 });
+	const dialog = await openSwitchDialogFromCard();
+	await page.keyboard.press("Escape");
+	await dialog.waitFor({ state: "detached" });
+	assert.equal(await panel.count(), 1, "the card panel stays open");
+	assert.equal(new URL(page.url()).pathname, `/board/card/${assignedId}`);
+	assert.equal((await currentSession())?.taskId, unassignedId);
+});
+
+test("Switch focus works when the live session ended in another tab", async () => {
+	const dialog = await openSwitchDialogFromCard();
+	// The API call stands in for the other tab; this page hears it live.
+	await finishSession();
+	assert.equal(await currentSession(), null, "the session should be finished");
+	await mainNav()
+		.getByRole("link", { name: "Focus", exact: true })
+		.waitFor({ timeout: 15_000 });
+	await dialog
+		.getByRole("button", { name: "Switch focus", exact: true })
+		.click();
+	await page.waitForURL((url) => url.pathname === "/focus");
+	await waitForSession(
+		(s) => s.taskId === assignedId,
+		"confirming should focus the card's task",
+	);
 });
