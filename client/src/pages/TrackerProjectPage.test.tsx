@@ -9,7 +9,7 @@ import {
 	within,
 } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { MemoryRouter, useLocation } from "react-router";
+import { type InitialEntry, MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackerItem } from "../types";
 
@@ -19,13 +19,26 @@ const {
 	mockUseBoard,
 	mockUseWorkspace,
 	mockShowToast,
+	failTour,
 } = vi.hoisted(() => ({
 	mockNavigate: vi.fn(),
 	mockUseParams: vi.fn(),
 	mockUseBoard: vi.fn(),
 	mockUseWorkspace: vi.fn(),
 	mockShowToast: vi.fn(),
+	failTour: { now: false },
 }));
+
+vi.mock("driver.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("driver.js")>();
+	return {
+		...actual,
+		driver: (...args: Parameters<typeof actual.driver>) => {
+			if (failTour.now) throw new Error("no tour");
+			return actual.driver(...args);
+		},
+	};
+});
 
 vi.mock("../api", async () =>
 	(await import("../shared/apiMock.test-support")).apiModuleMock(),
@@ -93,7 +106,7 @@ const project = makeProject({
 	phases: [persiapan, pengembangan],
 });
 
-function render(view: ReactElement, initialEntries?: string[]) {
+function render(view: ReactElement, initialEntries?: InitialEntry[]) {
 	return renderView(view, {
 		wrapper: initialEntries
 			? ({ children }) => (
@@ -1933,6 +1946,25 @@ describe("TrackerProjectPage project settings", () => {
 		mockUpdateSettings.mockReset();
 	});
 
+	it.each([
+		false,
+		true,
+	])("keeps every view and setting available with sprint planning %s", async (sprintsEnabled) => {
+		mockListTrackerProjects.mockResolvedValue([{ ...managed, sprintsEnabled }]);
+		render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		const views = within(screen.getByRole("group", { name: "View" }));
+		for (const name of ["Board", "List", "Timeline"]) {
+			expect(
+				(views.getByRole("button", { name }) as HTMLButtonElement).disabled,
+			).toBe(false);
+		}
+		const dialog = await openSettings();
+		expect(box(dialog, "Sprint planning").checked).toBe(sprintsEnabled);
+		expect(box(dialog, "Sprint planning").disabled).toBe(false);
+		expect(box(dialog, "Time estimates").disabled).toBe(false);
+	});
+
 	it("turns sprint planning on and off with the current version", async () => {
 		mockUpdateSettings
 			.mockResolvedValueOnce({ ...managed, version: 2, sprintsEnabled: true })
@@ -2237,6 +2269,189 @@ describe("TrackerProjectPage project settings", () => {
 		rerender(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
 		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	describe("tour", () => {
+		const FIRST = "Three views of the same tasks";
+		const popover = () => document.querySelector(".driver-popover");
+		const settle = () => act(() => new Promise((done) => setTimeout(done, 30)));
+		const press = (key: string) => {
+			const target = document.activeElement ?? document.body;
+			fireEvent.keyDown(target, { key });
+			fireEvent.keyUp(target, { key });
+		};
+		const settingsDialog = () =>
+			screen.queryByRole("dialog", { name: "Project settings" });
+
+		async function takeTour() {
+			const dialog = await openSettings();
+			fireEvent.click(dialog.getByRole("button", { name: "Take the tour" }));
+			expect(settingsDialog()).toBeNull();
+		}
+		async function runTour() {
+			await takeTour();
+			await screen.findByRole("dialog", { name: FIRST });
+		}
+		async function expectNothingOpen() {
+			await settle();
+			expect(popover()).toBeNull();
+			expect(settingsDialog()).toBeNull();
+		}
+
+		// Without motion a step is ready for the next key at once.
+		beforeEach(() => {
+			vi.spyOn(window, "matchMedia").mockImplementation((query) =>
+				Object.assign(new EventTarget(), {
+					matches: query.includes("reduced-motion"),
+					media: query,
+					onchange: null,
+					addListener: () => {},
+					removeListener: () => {},
+				}),
+			);
+		});
+
+		afterEach(() => {
+			vi.mocked(window.matchMedia).mockRestore();
+			failTour.now = false;
+		});
+
+		it("does not start by itself", async () => {
+			render(<TrackerProjectPage />);
+			await screen.findByRole("heading", { name: "Rilis v2" });
+			await expectNothingOpen();
+		});
+
+		it.each([
+			true,
+			false,
+		])("runs from Project settings and writes nothing (can manage: %s)", async (canManage) => {
+			mockListTrackerProjects.mockResolvedValue([{ ...managed, canManage }]);
+			render(<TrackerProjectPage />);
+			await runTour();
+			press("ArrowRight");
+			await screen.findByRole("dialog", { name: "Phases and milestones" });
+			press("ArrowRight");
+			await waitFor(() =>
+				expect(popover()?.textContent).toContain("Step 3 of 3"),
+			);
+			press("Escape");
+			await waitFor(() => expect(popover()).toBeNull());
+			expect(document.activeElement).toBe(
+				screen.getByRole("button", { name: "Project settings" }),
+			);
+			for (const write of [
+				mockUpdateSettings,
+				mockUpdateTrackerProject,
+				mockAddManager,
+				mockRemoveManager,
+				mockDeleteTrackerProject,
+				mockCreateTrackerPhase,
+				mockUpdateTrackerPhase,
+				mockDeleteTrackerPhase,
+				mockReorderWorkItem,
+				mockUpdateWorkItem,
+				mockCreateWorkItem,
+			]) {
+				expect(write).not.toHaveBeenCalled();
+			}
+
+			// It can be taken again.
+			await runTour();
+		});
+
+		it("starts when the first steps asked for it", async () => {
+			render(<TrackerProjectPage />, [
+				{ pathname: "/projects/1", state: { tour: true } },
+			]);
+			await screen.findByRole("dialog", { name: FIRST });
+			press("Escape");
+			await waitFor(() => expect(popover()).toBeNull());
+			await expectNothingOpen();
+			expect(mockUpdateSettings).not.toHaveBeenCalled();
+			expect(mockUpdateTrackerProject).not.toHaveBeenCalled();
+		});
+
+		it("waits for a running save", async () => {
+			const save = deferred<unknown>();
+			mockUpdateSettings.mockReturnValue(save.promise);
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			fireEvent.click(box(dialog, "Sprint planning"));
+			fireEvent.click(dialog.getByRole("button", { name: "Take the tour" }));
+			await settle();
+			expect(settingsDialog()).toBeTruthy();
+			expect(popover()).toBeNull();
+			await act(async () => save.resolve({ ...managed, version: 2 }));
+		});
+
+		it("says when it cannot open and can be tried again", async () => {
+			failTour.now = true;
+			render(<TrackerProjectPage />);
+			await takeTour();
+			await waitFor(() =>
+				expect(mockShowToast).toHaveBeenCalledWith(
+					"Couldn't open the tour. Reload the page and try again.",
+					"error",
+				),
+			);
+			failTour.now = false;
+			await runTour();
+		});
+
+		it("gives way to Project settings while it loads", async () => {
+			render(<TrackerProjectPage />);
+			await takeTour();
+			fireEvent.click(screen.getByRole("button", { name: "Project settings" }));
+			await settle();
+			expect(settingsDialog()).toBeTruthy();
+			expect(popover()).toBeNull();
+		});
+
+		it("stays closed after moving to another project and back", async () => {
+			mockListTrackerProjects.mockResolvedValue([
+				managed,
+				makeProject({ id: 2, name: "Support" }),
+			]);
+			const { rerender } = render(<TrackerProjectPage />);
+			await runTour();
+			mockUseParams.mockReturnValue({ projectId: "2" });
+			rerender(<TrackerProjectPage />);
+			await screen.findByRole("heading", { name: "Support" });
+			await expectNothingOpen();
+			mockUseParams.mockReturnValue({ projectId: "1" });
+			rerender(<TrackerProjectPage />);
+			await screen.findByRole("heading", { name: "Rilis v2" });
+			await expectNothingOpen();
+		});
+
+		it.each([
+			["a failed reload", () => Promise.reject(new Error("offline"))],
+			["the project disappearing", () => Promise.resolve([])],
+		])("stays closed after %s", async (_, answer) => {
+			let live!: (event: { type: string }) => void;
+			mockUseBoard.mockReturnValue({
+				...mockUseBoard(),
+				subscribeTrackerEvents: (cb: typeof live) => {
+					live = cb;
+					return () => {};
+				},
+			});
+			render(<TrackerProjectPage />);
+			await runTour();
+			mockListTrackerProjects.mockImplementationOnce(answer);
+			await act(async () => live({ type: "tracker.project.updated" }));
+			await waitFor(() =>
+				expect(screen.queryByRole("heading", { name: "Rilis v2" })).toBeNull(),
+			);
+			await expectNothingOpen();
+
+			const retry = screen.queryByRole("button", { name: /try again|retry/i });
+			if (retry) fireEvent.click(retry);
+			else await act(async () => live({ type: "tracker.project.updated" }));
+			await screen.findByRole("heading", { name: "Rilis v2" });
+			await expectNothingOpen();
+		});
 	});
 
 	describe("managers", () => {

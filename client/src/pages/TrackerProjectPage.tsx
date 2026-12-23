@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { BoardPageSurface, useBoard } from "../features/board";
 import {
 	readCollapsedPhases,
@@ -10,7 +10,10 @@ import {
 	TrackerProjectNotice,
 	TrackerProjectPhaseList,
 	TrackerProjectSettingsDialog,
+	TrackerProjectTour,
 	TrackerTimelinePanel,
+	useProjectPanel,
+	useProjectView,
 	useTrackerProjectActions,
 	useTrackerProjectData,
 	useTrackerProjectIcon,
@@ -19,12 +22,6 @@ import {
 import { SegmentedControl } from "../shared/SegmentedControl";
 import { useShowToast } from "../shared/ToastContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
-
-type ProjectView = "board" | "list" | "timeline";
-
-function projectView(param: string | null): ProjectView {
-	return param === "board" || param === "timeline" ? param : "list";
-}
 
 function releasedTaskMessage(count: number): string {
 	const noun = count === 1 ? "task" : "tasks";
@@ -35,27 +32,13 @@ export default function TrackerProjectPage() {
 	const { projectId: projectIdParam } = useParams<{ projectId: string }>();
 	const navigate = useNavigate();
 	const { activeWorkspaceId } = useWorkspace();
-	const [searchParams, setSearchParams] = useSearchParams();
-	const view = projectView(searchParams.get("view"));
-	const setView = (next: ProjectView) =>
-		setSearchParams(
-			(prev) => {
-				const params = new URLSearchParams(prev);
-				if (next === "list") params.delete("view");
-				else params.set("view", next);
-				return params;
-			},
-			{ replace: true },
-		);
+	const [view, setView] = useProjectView();
 	const board = useBoard();
 	const { subscribeTrackerEvents, subscribeCardEvents } = board;
 	const showToast = useShowToast();
 	const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
 	const [createOpen, setCreateOpen] = useState(false);
 	const [createPhaseId, setCreatePhaseId] = useState<number | null>(null);
-	const [settingsProjectId, setSettingsProjectId] = useState<number | null>(
-		null,
-	);
 	const collapsedKeysRef = useRef(collapsedKeys);
 	collapsedKeysRef.current = collapsedKeys;
 
@@ -63,7 +46,6 @@ export default function TrackerProjectPage() {
 	const projectIdValid = Number.isInteger(projectId) && projectId > 0;
 
 	useEffect(() => {
-		setSettingsProjectId(null);
 		if (!projectIdValid) return;
 		setCollapsedKeys(readCollapsedPhases(projectId));
 	}, [projectId, projectIdValid]);
@@ -77,9 +59,10 @@ export default function TrackerProjectPage() {
 	});
 	const { project, projectItems, statuses, priorities, loadData } = data;
 
-	useEffect(() => {
-		if (data.loadError) setSettingsProjectId(null);
-	}, [data.loadError]);
+	const { panel, showPanel } = useProjectPanel(
+		projectId,
+		project !== undefined && !data.loadError,
+	);
 
 	const actions = useTrackerProjectActions({
 		workspaceId: activeWorkspaceId,
@@ -173,7 +156,7 @@ export default function TrackerProjectPage() {
 				onNameDraftChange={actions.setProjectNameDraft}
 				onOpenDelete={() => actions.setProjectDeleteOpen(true)}
 				onOpenIcon={iconActions.openIconDialog}
-				onOpenSettings={() => setSettingsProjectId(project.id)}
+				onOpenSettings={() => showPanel("settings")}
 			/>
 
 			{/* On the Board view the Board below takes the free height. */}
@@ -184,16 +167,18 @@ export default function TrackerProjectPage() {
 					className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" ? "grow grid-rows-[auto_1fr]" : ""}`}
 				>
 					<div className="px-4 py-3 md:px-6 any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11">
-						<SegmentedControl
-							label="View"
-							options={[
-								{ value: "board", label: "Board" },
-								{ value: "list", label: "List" },
-								{ value: "timeline", label: "Timeline" },
-							]}
-							value={view}
-							onChange={setView}
-						/>
+						<div data-tour="views" className="w-fit">
+							<SegmentedControl
+								label="View"
+								options={[
+									{ value: "board", label: "Board" },
+									{ value: "list", label: "List" },
+									{ value: "timeline", label: "Timeline" },
+								]}
+								value={view}
+								onChange={setView}
+							/>
+						</div>
 					</div>
 
 					{view === "timeline" && (
@@ -262,7 +247,7 @@ export default function TrackerProjectPage() {
 				/>
 			)}
 
-			{settingsProjectId === project.id && (
+			{panel === "settings" && (
 				<TrackerProjectSettingsDialog
 					workspaceId={activeWorkspaceId}
 					project={project}
@@ -270,7 +255,21 @@ export default function TrackerProjectPage() {
 					membersLoadState={data.editors.catalogs.membersLoadState}
 					onUpdated={data.updateProjectInState}
 					onReload={loadData}
-					onClose={() => setSettingsProjectId(null)}
+					onStartTour={() => showPanel("tour")}
+					onClose={() => showPanel(null)}
+				/>
+			)}
+
+			{panel === "tour" && (
+				<TrackerProjectTour
+					onEnd={() => showPanel(null)}
+					onFailed={() => {
+						showPanel(null);
+						showToast(
+							"Couldn't open the tour. Reload the page and try again.",
+							"error",
+						);
+					}}
 				/>
 			)}
 

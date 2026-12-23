@@ -91,3 +91,49 @@ describe("TrackerProjectCreateModal icon", () => {
 		expect(createTrackerProject).not.toHaveBeenCalled();
 	});
 });
+
+describe("TrackerProjectCreateModal submit", () => {
+	const submit = () => {
+		fireEvent.change(screen.getByLabelText("Project name"), {
+			target: { value: "Launch" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+	};
+	const dismissals = [
+		() => fireEvent.click(screen.getByRole("button", { name: "Cancel" })),
+		() => fireEvent.click(screen.getByRole("button", { name: "Close" })),
+		() => fireEvent.keyDown(document, { key: "Escape" }),
+		() =>
+			fireEvent.mouseDown(
+				screen.getByTestId("tracker-project-create-backdrop"),
+			),
+	];
+
+	it("cannot be dismissed while creating, then hands over the project", async () => {
+		let finish!: (project: { id: number }) => void;
+		createTrackerProject.mockReturnValueOnce(
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+		);
+		const props = renderModal();
+		submit();
+		for (const dismiss of dismissals) dismiss();
+		expect(props.onClose).not.toHaveBeenCalled();
+
+		finish({ id: 9 });
+		await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
+		expect(props.onCreated).toHaveBeenCalledWith({ id: 9 });
+		expect(createTrackerProject).toHaveBeenCalledTimes(1);
+	});
+
+	it("can be dismissed again after a failure", async () => {
+		createTrackerProject.mockRejectedValueOnce(new Error("offline"));
+		const props = renderModal();
+		submit();
+		await screen.findByRole("alert");
+		expect(props.onCreated).not.toHaveBeenCalled();
+		for (const dismiss of dismissals) dismiss();
+		expect(props.onClose).toHaveBeenCalledTimes(4);
+	});
+});

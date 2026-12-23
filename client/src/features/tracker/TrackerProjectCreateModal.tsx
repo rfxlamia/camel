@@ -1,13 +1,20 @@
 import { FolderKanban, X } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import {
+	type FormEvent,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { ApiError, api } from "../../api";
 import { Input } from "../../shared/ui";
 import ProjectIconField from "./ProjectIconField";
+import type { TrackerProject } from "./trackerTypes";
 
 interface Props {
 	workspaceId: number;
 	onClose: () => void;
-	onCreated: () => void;
+	onCreated: (project: TrackerProject) => void;
 }
 
 export default function TrackerProjectCreateModal({
@@ -17,31 +24,38 @@ export default function TrackerProjectCreateModal({
 }: Props) {
 	const [name, setName] = useState("");
 	const [icon, setIcon] = useState<string | null>(null);
+	const submittingRef = useRef(false);
 	const [submitting, setSubmitting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+
+	// The project may already exist, so a pending create cannot be called off.
+	const dismiss = useCallback(() => {
+		if (!submittingRef.current) onClose();
+	}, [onClose]);
 
 	useEffect(() => {
 		const onKeyDown = (e: KeyboardEvent) => {
 			// The icon picker handles its own Escape and marks it prevented.
 			if (e.key !== "Escape" || e.defaultPrevented) return;
-			onClose();
+			dismiss();
 		};
 		document.addEventListener("keydown", onKeyDown);
 		return () => document.removeEventListener("keydown", onKeyDown);
-	}, [onClose]);
+	}, [dismiss]);
 
 	const handleSubmit = async (e?: FormEvent) => {
 		e?.preventDefault();
-		if (submitting) return;
+		if (submittingRef.current) return;
+		submittingRef.current = true;
 		setSubmitting(true);
 		setError(null);
 		try {
 			const trimmed = name.trim();
-			await api.createTrackerProject(
+			const project = await api.createTrackerProject(
 				workspaceId,
 				icon ? { name: trimmed, icon } : { name: trimmed },
 			);
-			onCreated();
+			onCreated(project);
 			onClose();
 		} catch (err) {
 			if (
@@ -53,6 +67,7 @@ export default function TrackerProjectCreateModal({
 				setError("Could not create the project. Try again.");
 			}
 		} finally {
+			submittingRef.current = false;
 			setSubmitting(false);
 		}
 	};
@@ -62,7 +77,7 @@ export default function TrackerProjectCreateModal({
 			<div
 				className="absolute inset-0"
 				data-testid="tracker-project-create-backdrop"
-				onMouseDown={onClose}
+				onMouseDown={dismiss}
 				aria-hidden
 			/>
 			<div
@@ -89,9 +104,10 @@ export default function TrackerProjectCreateModal({
 					</div>
 					<button
 						type="button"
-						onClick={onClose}
+						onClick={dismiss}
+						aria-disabled={submitting}
 						aria-label="Close"
-						className="rounded-md p-1 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className="rounded-md p-1 aria-disabled:opacity-50 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						<X size={16} aria-hidden />
 					</button>
@@ -131,8 +147,9 @@ export default function TrackerProjectCreateModal({
 						)}
 						<button
 							type="button"
-							onClick={onClose}
-							className="rounded-full px-3 py-1.5 text-neutral-600 text-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							onClick={dismiss}
+							aria-disabled={submitting}
+							className="rounded-full px-3 py-1.5 aria-disabled:opacity-50 text-neutral-600 text-sm transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 						>
 							Cancel
 						</button>

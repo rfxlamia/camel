@@ -32,6 +32,7 @@ export { default as TrackerProjectNotice } from "./TrackerProjectNotice";
 export { default as TrackerProjectPhaseList } from "./TrackerProjectPhaseList";
 export { default as TrackerProjectSettingsDialog } from "./TrackerProjectSettingsDialog";
 export { default as TrackerProjectsTab } from "./TrackerProjectsTab";
+export { TrackerProjectTour } from "./TrackerProjectTour";
 export type { PropertyPatch } from "./TrackerProperties";
 export { default as TrackerProperties } from "./TrackerProperties";
 export { default as TrackerRow } from "./TrackerRow";
@@ -100,6 +101,8 @@ export {
 	UnifiedListRow,
 } from "./UnifiedListMetadata";
 export { useLiveItemSubscription } from "./useLiveItemSubscription";
+export { useProjectPanel } from "./useProjectPanel";
+export { useProjectView } from "./useProjectView";
 export {
 	type TrackerDetailData,
 	useTrackerDetailData,

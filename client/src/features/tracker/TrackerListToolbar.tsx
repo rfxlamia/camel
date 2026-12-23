@@ -1,5 +1,5 @@
 import { Plus, Rows3, Search } from "lucide-react";
-import { useState } from "react";
+import { type RefObject, useState } from "react";
 import {
 	type PickerOption,
 	TrackerPropertyPicker,
@@ -32,6 +32,7 @@ interface TrackerListToolbarProps {
 	groupBy?: GroupByControl;
 	createLabel: string;
 	onCreate: () => void;
+	createButtonRef?: RefObject<HTMLButtonElement | null>;
 }
 
 /** Sticky list header shared by Tracker and Projects: search, group, create. */
@@ -44,6 +45,7 @@ export default function TrackerListToolbar({
 	groupBy,
 	createLabel,
 	onCreate,
+	createButtonRef,
 }: TrackerListToolbarProps) {
 	const [groupByOpen, setGroupByOpen] = useState(false);
 	const groupByOptions: PickerOption[] = groupBy
@@ -83,6 +85,7 @@ export default function TrackerListToolbar({
 					/>
 				)}
 				<button
+					ref={createButtonRef}
 					type="button"
 					onClick={onCreate}
 					className={CREATE_BUTTON_CLASS}

@@ -150,6 +150,7 @@ export default function TrackerProjectHeader({
 						type="button"
 						aria-label="Project settings"
 						title="Project settings"
+						data-tour="settings"
 						onClick={(e) => {
 							e.currentTarget.focus();
 							onOpenSettings();

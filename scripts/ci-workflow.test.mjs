@@ -348,13 +348,12 @@ test("the UI job runs the serial card-drag e2e after the main e2e and its own lo
 	const pkg = JSON.parse(
 		readFileSync(new URL("../package.json", import.meta.url), "utf8"),
 	);
-	assert.equal(
-		pkg.scripts["test:e2e"],
-		'node --test "scripts/e2e/*.e2e.mjs"',
-	);
+	assert.equal(pkg.scripts["test:e2e"], 'node --test "scripts/e2e/*.e2e.mjs"');
+	// One file at a time: board-drag gives the demo account a second workspace
+	// while it runs, and a sign-in then has no workspace chosen.
 	assert.equal(
 		pkg.scripts["test:e2e:serial"],
-		'node --test "scripts/e2e/serial/*.e2e.mjs"',
+		'node --test --test-concurrency=1 "scripts/e2e/serial/*.e2e.mjs"',
 	);
 	// A recursive glob such as scripts/e2e/** would put card-drag back on the
 	// shared login budget. The exact string above is the guard; this is the

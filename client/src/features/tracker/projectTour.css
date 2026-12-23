@@ -1,0 +1,105 @@
+/* Driver.js popover in the app's theme. Unlayered on purpose: driver.css is
+   unlayered too and would win over anything in a Tailwind layer. */
+.driver-popover.project-tour {
+	min-width: min(18rem, calc(100vw - 2rem));
+	max-width: min(22rem, calc(100vw - 2rem));
+	padding: 1rem;
+	border: 1px solid var(--ui-line);
+	border-radius: var(--radius-lg);
+	background-color: var(--ui-elevated);
+	color: var(--ui-content);
+	font-family: inherit;
+	box-shadow: var(--shadow-lg);
+}
+
+.project-tour .driver-popover-title {
+	padding-inline-end: 2rem;
+	font-size: var(--text-base);
+	font-weight: var(--font-weight-semibold);
+}
+
+.project-tour .driver-popover-description {
+	color: var(--ui-body);
+	font-size: var(--text-sm);
+}
+
+.project-tour .driver-popover-progress-text {
+	color: var(--ui-muted);
+	font-size: var(--text-sm);
+}
+
+.project-tour .driver-popover-close-btn {
+	top: 0.5rem;
+	right: 0.5rem;
+	width: 2rem;
+	height: 2rem;
+	border-radius: var(--radius-sm);
+	color: var(--ui-muted);
+}
+
+.project-tour .driver-popover-close-btn:hover {
+	background-color: var(--ui-subtle);
+	color: var(--ui-content);
+}
+
+.project-tour .driver-popover-navigation-btns {
+	gap: 0.5rem;
+}
+
+.project-tour .driver-popover-navigation-btns button + button {
+	margin-inline-start: 0;
+}
+
+.project-tour .driver-popover-footer-btn {
+	padding: 0.5rem 1rem;
+	border: 1px solid var(--ui-line);
+	border-radius: 9999px;
+	background-color: var(--ui-secondary);
+	color: var(--ui-content);
+	font-size: var(--text-sm);
+	font-weight: var(--font-weight-semibold);
+}
+
+.project-tour .driver-popover-footer-btn:hover,
+.project-tour .driver-popover-footer-btn:focus-visible {
+	background-color: var(--ui-subtle);
+}
+
+.project-tour .driver-popover-next-btn {
+	border-color: transparent;
+	background-color: var(--ui-action);
+	color: var(--ui-on-action);
+}
+
+.project-tour .driver-popover-next-btn:hover,
+.project-tour .driver-popover-next-btn:focus-visible {
+	background-color: var(--ui-action-hover);
+}
+
+.project-tour button:focus-visible {
+	outline: 2px solid var(--ui-focus);
+	outline-offset: 2px;
+}
+
+.project-tour .driver-popover-arrow-side-left {
+	border-left-color: var(--ui-elevated);
+}
+.project-tour .driver-popover-arrow-side-right {
+	border-right-color: var(--ui-elevated);
+}
+.project-tour .driver-popover-arrow-side-top {
+	border-top-color: var(--ui-elevated);
+}
+.project-tour .driver-popover-arrow-side-bottom {
+	border-bottom-color: var(--ui-elevated);
+}
+
+@media (any-pointer: coarse) {
+	.project-tour .driver-popover-footer-btn {
+		min-height: 2.75rem;
+	}
+	.project-tour .driver-popover-close-btn {
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+}

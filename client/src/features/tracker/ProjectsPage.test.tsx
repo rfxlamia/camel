@@ -19,6 +19,7 @@ const {
 	mockListWorkItems,
 	mockListTrackerProjects,
 	mockCreateTrackerProject,
+	mockUpdateSettings,
 	mockListTrackerVocabularies,
 	mockGetWorkspaceMembers,
 	mockShowToast,
@@ -28,6 +29,7 @@ const {
 	mockListWorkItems: vi.fn(),
 	mockListTrackerProjects: vi.fn(),
 	mockCreateTrackerProject: vi.fn(),
+	mockUpdateSettings: vi.fn(),
 	mockListTrackerVocabularies: vi.fn(),
 	mockGetWorkspaceMembers: vi.fn(),
 	mockShowToast: vi.fn(),
@@ -40,6 +42,7 @@ vi.mock("../../api", () => ({
 		listWorkItems: (...a: unknown[]) => mockListWorkItems(...a),
 		listTrackerProjects: (...a: unknown[]) => mockListTrackerProjects(...a),
 		createTrackerProject: (...a: unknown[]) => mockCreateTrackerProject(...a),
+		updateTrackerProjectSettings: (...a: unknown[]) => mockUpdateSettings(...a),
 		listTrackerVocabularies: (...a: unknown[]) =>
 			mockListTrackerVocabularies(...a),
 		getWorkspaceMembers: (...a: unknown[]) => mockGetWorkspaceMembers(...a),
@@ -173,8 +176,12 @@ function inProjectItem(
 let sseHandler: ((e: { type: string }) => void) | undefined;
 
 function Location() {
-	const { pathname } = useLocation();
-	return <p data-testid="location">{pathname}</p>;
+	const { pathname, state } = useLocation();
+	return (
+		<p data-testid="location" data-state={JSON.stringify(state)}>
+			{pathname}
+		</p>
+	);
 }
 
 function renderPage() {
@@ -266,6 +273,100 @@ describe("ProjectsPage", () => {
 		fireEvent.click(modal.getByRole("button", { name: /create project/i }));
 		expect(await modal.findByText("Name is required")).toBeTruthy();
 		expect(screen.getByRole("dialog")).toBeTruthy();
+	});
+
+	const question = () =>
+		screen.findByRole("dialog", { name: "How does your team work?" });
+
+	async function createProject() {
+		renderPage();
+		await screen.findByText(/no projects yet/i);
+		fireEvent.click(screen.getByRole("button", { name: /^new project$/i }));
+		fireEvent.change(screen.getByLabelText(/project name/i), {
+			target: { value: "Rilis v2" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: /create project/i }));
+	}
+
+	it("asks how the team works once the project exists, without waiting for the list", async () => {
+		mockListTrackerProjects
+			.mockResolvedValueOnce([])
+			.mockReturnValueOnce(new Promise(() => {}));
+		mockCreateTrackerProject.mockResolvedValue(releaseProject);
+		await createProject();
+		await question();
+		expect(screen.getAllByRole("dialog")).toHaveLength(1);
+		expect(mockListTrackerProjects).toHaveBeenCalledTimes(2);
+		expect(mockUpdateSettings).not.toHaveBeenCalled();
+	});
+
+	it("still asks when the list reload fails", async () => {
+		mockListTrackerProjects
+			.mockResolvedValueOnce([])
+			.mockRejectedValueOnce(new Error("offline"));
+		mockCreateTrackerProject.mockResolvedValue(releaseProject);
+		await createProject();
+		await question();
+	});
+
+	it("skipping saves nothing and returns focus to New project", async () => {
+		mockListTrackerProjects
+			.mockResolvedValueOnce([])
+			.mockResolvedValueOnce([releaseProject]);
+		mockCreateTrackerProject.mockResolvedValue(releaseProject);
+		await createProject();
+		await question();
+		fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(mockUpdateSettings).not.toHaveBeenCalled();
+		expect(document.activeElement).toBe(
+			screen.getByRole("button", { name: /^new project$/i }),
+		);
+	});
+
+	it("reloads the list after a preset is saved", async () => {
+		mockListTrackerProjects.mockResolvedValue([]);
+		mockCreateTrackerProject.mockResolvedValue(releaseProject);
+		mockUpdateSettings.mockResolvedValue(releaseProject);
+		await createProject();
+		await question();
+		fireEvent.click(screen.getByRole("radio", { name: /short cycles/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Use Scrum" }));
+		await waitFor(() =>
+			expect(mockListTrackerProjects).toHaveBeenCalledTimes(3),
+		);
+		expect(mockUpdateSettings).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		["Open project", "/projects/1", "null"],
+		["Take the tour", "/projects/1", '{"tour":true}'],
+		["Done", "/projects", ""],
+	])("%s leaves the first steps", async (name, path, state) => {
+		mockCreateTrackerProject.mockResolvedValue(releaseProject);
+		mockUpdateSettings.mockResolvedValue(releaseProject);
+		await createProject();
+		await question();
+		fireEvent.click(screen.getByRole("radio", { name: /schedule phases/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Use Waterfall" }));
+		fireEvent.click(await screen.findByRole("button", { name }));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		if (path === "/projects") {
+			expect(document.activeElement).toBe(
+				screen.getByRole("button", { name: /^new project$/i }),
+			);
+		} else {
+			const location = screen.getByTestId("location");
+			expect(location.textContent).toBe(path);
+			expect(location.dataset.state).toBe(state);
+		}
+	});
+
+	it("does not ask when creating fails", async () => {
+		mockCreateTrackerProject.mockRejectedValueOnce(new Error("offline"));
+		await createProject();
+		await screen.findByRole("alert");
+		expect(screen.queryByText("How does your team work?")).toBeNull();
 	});
 
 	it("shows the project card palette and derives progress without canceled tasks", async () => {

@@ -1,13 +1,16 @@
 import { CloudOff } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { useShowToast } from "../../shared/ToastContext";
 import { partitionTrackerSearch } from "../../shared/trackerSearch";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { useBoard } from "../board";
 import TrackerListToolbar from "./TrackerListToolbar";
 import TrackerProjectCreateModal from "./TrackerProjectCreateModal";
+import TrackerProjectPresetDialog from "./TrackerProjectPresetDialog";
 import TrackerProjectsTab from "./TrackerProjectsTab";
 import type { RevealTrackerGroup } from "./trackerItemChanges";
+import type { TrackerProject } from "./trackerTypes";
 import { useTrackerListData } from "./useTrackerListData";
 
 /** Projects has no collapsible groups, so there is nothing to reveal. */
@@ -33,8 +36,11 @@ function ProjectsPageContent() {
 		registerRefreshTrackerList,
 	} = useBoard();
 	const showToast = useShowToast();
+	const navigate = useNavigate();
 	const [search, setSearch] = useState("");
 	const [createOpen, setCreateOpen] = useState(false);
+	const [newProject, setNewProject] = useState<TrackerProject | null>(null);
+	const createButtonRef = useRef<HTMLButtonElement>(null);
 
 	const { items, projects, loading, loadFailed, loadData } = useTrackerListData(
 		{
@@ -52,6 +58,9 @@ function ProjectsPageContent() {
 		[items, projects, search],
 	);
 
+	const openProject = (state?: { tour: true }) =>
+		navigate(`/projects/${newProject?.id}`, { state });
+
 	if (activeWorkspaceId === null) return null;
 
 	const nothingLoaded = items.length === 0 && projects.length === 0;
@@ -66,6 +75,7 @@ function ProjectsPageContent() {
 				onSearchChange={setSearch}
 				createLabel="New project"
 				onCreate={() => setCreateOpen(true)}
+				createButtonRef={createButtonRef}
 			/>
 
 			{loadFailed && nothingLoaded ? (
@@ -104,7 +114,23 @@ function ProjectsPageContent() {
 				<TrackerProjectCreateModal
 					workspaceId={activeWorkspaceId}
 					onClose={() => setCreateOpen(false)}
-					onCreated={() => void loadData()}
+					onCreated={(project) => {
+						void loadData();
+						setNewProject(project);
+					}}
+				/>
+			)}
+
+			{newProject && (
+				<TrackerProjectPresetDialog
+					key={newProject.id}
+					workspaceId={activeWorkspaceId}
+					project={newProject}
+					returnFocusRef={createButtonRef}
+					onSaved={() => void loadData()}
+					onOpen={() => openProject()}
+					onTour={() => openProject({ tour: true })}
+					onClose={() => setNewProject(null)}
 				/>
 			)}
 		</div>

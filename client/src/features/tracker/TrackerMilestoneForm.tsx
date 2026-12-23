@@ -85,6 +85,7 @@ export function TrackerMilestoneForm({
 			<button
 				ref={triggerRef}
 				type="button"
+				data-tour="add-milestone"
 				className={buttonSecondaryClass}
 				aria-expanded={open}
 				onClick={() => {

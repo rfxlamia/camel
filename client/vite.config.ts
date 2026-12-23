@@ -26,6 +26,11 @@ export default defineConfig({
       replacement: require.resolve("lottie-web/build/player/lottie_light.js"),
     }],
   },
+  optimizeDeps: {
+    // Loaded only when a tour starts. Found that late, the dev server would
+    // bundle it and reload the page instead of showing the tour.
+    include: ["driver.js"],
+  },
   build: {
     // Vite 7 raised the default to Baseline Widely Available (Safari 16,
     // Chrome 107). Keep the Vite 6 'modules' targets so the upgrade does not

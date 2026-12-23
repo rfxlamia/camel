@@ -1,9 +1,15 @@
-import { X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
-import { ApiError, api } from "../../api";
+import { useRef, useState } from "react";
+import { api } from "../../api";
 import type { WorkspaceMember } from "../../types";
+import { failureStatus, projectSaveError } from "./projectSaveError";
+import { TrackerModalDialog } from "./TrackerModalDialog";
+import {
+	type PlanningSettingName,
+	TrackerPlanningSettings,
+} from "./TrackerPlanningSettings";
 import { TrackerProjectManagersSection } from "./TrackerProjectManagersSection";
 import type { TrackerAuxiliaryLoadState } from "./trackerAuxiliaryState";
+import { secondaryButtonClass } from "./trackerDialogButtons";
 import type { TrackerProject } from "./trackerTypes";
 
 interface Props {
@@ -13,22 +19,9 @@ interface Props {
 	membersLoadState?: TrackerAuxiliaryLoadState;
 	onUpdated: (project: TrackerProject) => void;
 	onReload: () => Promise<unknown>;
+	onStartTour: () => void;
 	onClose: () => void;
 }
-
-const SETTINGS = [
-	{
-		name: "sprintsEnabled",
-		label: "Sprint planning",
-		help: "Plan this project's tasks in short cycles.",
-	},
-	{
-		name: "timeEstimatesEnabled",
-		label: "Time estimates",
-		help: "Estimate tasks in hours and minutes.",
-	},
-] as const;
-type SettingName = (typeof SETTINGS)[number]["name"];
 
 /** Planning settings of one project; read-only for people who cannot manage. */
 export default function TrackerProjectSettingsDialog({
@@ -38,42 +31,15 @@ export default function TrackerProjectSettingsDialog({
 	membersLoadState,
 	onUpdated,
 	onReload,
+	onStartTour,
 	onClose,
 }: Props) {
-	const id = useId();
-	const dialogRef = useRef<HTMLDialogElement>(null);
-	const closeRef = useRef<HTMLButtonElement>(null);
 	const savingRef = useRef(false);
 	const [saving, setSaving] = useState(false);
 	// Shown in here, not as a toast: the page behind a modal dialog is inert.
 	const [error, setError] = useState<string | null>(null);
 	const [status, setStatus] = useState("");
 	const canManage = project.canManage ?? false;
-
-	useEffect(() => {
-		const dialog = dialogRef.current;
-		if (!dialog) return;
-		const opener = document.activeElement;
-		dialog.showModal();
-		closeRef.current?.focus();
-		return () => {
-			const active = document.activeElement;
-			const restoreFocus = active === document.body || dialog.contains(active);
-			dialog.close();
-			if (restoreFocus && opener instanceof HTMLElement && opener.isConnected) {
-				opener.focus();
-			}
-		};
-	}, []);
-
-	// A save or a live update can remove the control that had focus.
-	useEffect(() => {
-		if (document.activeElement === document.body) closeRef.current?.focus();
-	});
-
-	const close = () => {
-		if (!savingRef.current) onClose();
-	};
 
 	/** Runs one change at a time; true when it was saved. */
 	const run = async (action: () => Promise<void>, failure: string) => {
@@ -86,20 +52,15 @@ export default function TrackerProjectSettingsDialog({
 			await action();
 			return true;
 		} catch (err) {
-			const status = err instanceof ApiError ? err.status : 0;
-			if (status === 0) {
-				setError(`${failure} Check your connection and try again.`);
-			} else if (status >= 500) {
-				setError(`${failure} Try again.`);
-			} else {
-				setError(
-					status === 409
-						? "Someone else updated this project first. These are the latest settings."
-						: (err as ApiError).message,
-				);
-			}
+			setError(
+				projectSaveError(
+					err,
+					failure,
+					"Someone else updated this project first. These are the latest settings.",
+				),
+			);
 			// Refused or outdated: what is on screen is wrong, so load it again.
-			if ([403, 404, 409].includes(status)) await onReload();
+			if ([403, 404, 409].includes(failureStatus(err))) await onReload();
 			return false;
 		} finally {
 			savingRef.current = false;
@@ -107,7 +68,7 @@ export default function TrackerProjectSettingsDialog({
 		}
 	};
 
-	const saveSetting = (name: SettingName, value: boolean) =>
+	const saveSetting = (name: PlanningSettingName, value: boolean) =>
 		run(async () => {
 			onUpdated(
 				await api.updateTrackerProjectSettings(workspaceId, project.id, {
@@ -128,83 +89,22 @@ export default function TrackerProjectSettingsDialog({
 		}, "Couldn't change the managers.");
 
 	return (
-		<dialog
-			ref={dialogRef}
-			aria-modal="true"
-			aria-labelledby={`${id}-title`}
-			aria-busy={saving}
-			onCancel={(event) => {
-				event.preventDefault();
-				close();
-			}}
-			onKeyDown={(event) => {
-				if (event.key !== "Escape") return;
-				event.preventDefault();
-				event.stopPropagation();
-				close();
-			}}
-			onClose={(event) => {
-				// Browsers can force a modal shut, for example with the back gesture.
-				if (!event.currentTarget.open) onClose();
-			}}
-			className="m-auto w-11/12 max-w-md rounded-xl border border-line bg-elevated p-4 text-content shadow-lg backdrop:bg-body/40"
+		<TrackerModalDialog
+			title="Project settings"
+			busy={saving}
+			onClose={onClose}
 		>
-			<div className="flex items-center justify-between gap-3">
-				<h2 id={`${id}-title`} className="font-semibold text-base">
-					Project settings
-				</h2>
-				<button
-					ref={closeRef}
-					type="button"
-					onClick={close}
-					aria-label="Close"
-					className="rounded-md p-1.5 text-muted transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
-				>
-					<X size={18} aria-hidden />
-				</button>
-			</div>
-
 			<h3 className="mt-3 font-semibold text-sm">Planning</h3>
 			<p className="mt-1 text-muted text-sm">
 				Sprints and estimates are still being built. For now this only saves
 				your team's choice, and tasks stay as they are.
 			</p>
-			<ul className="mt-2 divide-y divide-line">
-				{SETTINGS.map(({ name, label, help }) => {
-					const on = project[name] ?? false;
-					const helpId = `${id}-${name}`;
-					return (
-						<li key={name} className="flex min-h-11 items-center gap-3 py-2">
-							<div className="min-w-0 flex-1">
-								<label
-									htmlFor={canManage ? `${helpId}-box` : undefined}
-									className="block font-medium text-sm"
-								>
-									{label}
-								</label>
-								<p id={helpId} className="text-muted text-sm">
-									{help}
-								</p>
-							</div>
-							{canManage ? (
-								<input
-									id={`${helpId}-box`}
-									type="checkbox"
-									checked={on}
-									aria-describedby={helpId}
-									aria-disabled={saving}
-									onChange={(event) =>
-										void saveSetting(name, event.target.checked)
-									}
-									className="size-5 shrink-0 accent-primary-600 focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
-								/>
-							) : (
-								<span className="font-medium text-sm">{on ? "On" : "Off"}</span>
-							)}
-						</li>
-					);
-				})}
-			</ul>
+			<TrackerPlanningSettings
+				values={project}
+				readOnly={!canManage}
+				busy={saving}
+				onChange={(name, value) => void saveSetting(name, value)}
+			/>
 			{!canManage && (
 				<p className="mt-2 text-muted text-sm">
 					Only Owners, Admins and this project's managers can change these.
@@ -229,6 +129,18 @@ export default function TrackerProjectSettingsDialog({
 					{error}
 				</p>
 			)}
-		</dialog>
+			<div className="mt-4 border-line border-t pt-4">
+				<button
+					type="button"
+					aria-disabled={saving}
+					onClick={() => {
+						if (!savingRef.current) onStartTour();
+					}}
+					className={secondaryButtonClass}
+				>
+					Take the tour
+				</button>
+			</div>
+		</TrackerModalDialog>
 	);
 }
