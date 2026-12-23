@@ -35,3 +35,11 @@ export interface WorkloadItem {
 	/** YYYY-MM-DD: board due date or tracker end date. */
 	dueDate: string | null;
 }
+
+/** Mirrors `GET .../workload/attention`; each count is its list's length. */
+export interface WorkAttention {
+	/** Unfinished board cards started more than 7 days ago. */
+	aging: WorkloadItem[];
+	/** Unfinished items due before today in the workspace timezone. */
+	overdue: WorkloadItem[];
+}

@@ -66,7 +66,7 @@ export function WorkloadMemberItems({ id, workspaceId, userId }: Props) {
 	);
 }
 
-function WorkloadItemRow({ item }: { item: WorkloadItem }) {
+export function WorkloadItemRow({ item }: { item: WorkloadItem }) {
 	return (
 		<li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-sm">
 			<span className="shrink-0 text-xs tabular-nums text-neutral-600">
