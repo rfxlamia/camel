@@ -1,4 +1,6 @@
+import type { Transaction } from "kysely";
 import type { DBExecutor } from "../db/kysely.js";
+import type { DB } from "../db/types.js";
 
 export type TaskCreateLockReferences = {
 	actorId?: number;
@@ -78,6 +80,24 @@ export async function lockWorkspaceMutation(
 		.where("id", "=", workspaceId)
 		.forUpdate()
 		.executeTakeFirst();
+}
+
+/**
+ * Call before locking a child row in a transaction that also records activity.
+ * The activity insert takes this same lock through its foreign key, so taking it
+ * first keeps the workspace-then-child order of `lockWorkspaceMutation`. It is
+ * shared because card moves lock their column before they reach the workspace.
+ */
+export async function shareWorkspaceLock(
+	trx: Transaction<DB>,
+	workspaceId: number,
+): Promise<void> {
+	await trx
+		.selectFrom("workspaces")
+		.select("id")
+		.where("id", "=", workspaceId)
+		.forKeyShare()
+		.execute();
 }
 
 async function lockMembers(

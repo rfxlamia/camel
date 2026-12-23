@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import { POSITION_GAP } from "../../core/position.js";
 import { db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
+import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { type BoardEvent, publishEvent } from "../../realtime.js";
 import {
@@ -41,22 +42,25 @@ columnsRouter.post("/columns", requireWorkspaceMember, async (req, res) => {
 		if (!parsedRole.ok) return sendValidationError(res, parsedRole.body);
 		statusRole = parsedRole.data;
 	}
-	const created = await db
-		.insertInto("columns")
-		.values({
-			title: titleValidation.trimmed as string,
-			workspace_id: workspaceId,
-			position: sql<number>`COALESCE((SELECT MAX(position) FROM columns WHERE workspace_id = ${workspaceId}), 0) + ${POSITION_GAP}`,
-			status_role: statusRole,
-		})
-		.returning(RETURNING_COLUMNS)
-		.executeTakeFirstOrThrow();
+	const created = await db.transaction().execute(async (trx) => {
+		const column = await trx
+			.insertInto("columns")
+			.values({
+				title: titleValidation.trimmed as string,
+				workspace_id: workspaceId,
+				position: sql<number>`COALESCE((SELECT MAX(position) FROM columns WHERE workspace_id = ${workspaceId}), 0) + ${POSITION_GAP}`,
+				status_role: statusRole,
+			})
+			.returning(RETURNING_COLUMNS)
+			.executeTakeFirstOrThrow();
+		await recordActivity(trx, req.user!, workspaceId, "create", {
+			payload: { columnTitle: column.title, statusRole: column.status_role },
+		});
+		return column;
+	});
 	await publishEvent(workspaceId, {
 		type: "column.created",
 		actor: req.user!,
-	});
-	await recordActivity(db, req.user!, workspaceId, "create", {
-		payload: { columnTitle: created.title, statusRole: created.status_role },
 	});
 	res.status(201).json(created);
 });
@@ -111,13 +115,28 @@ columnsRouter.patch(
 			return;
 		}
 
-		const updated = await db
-			.updateTable("columns")
-			.set(patchFields)
-			.where("id", "=", id)
-			.where("workspace_id", "=", workspaceId)
-			.returning(RETURNING_COLUMNS)
-			.executeTakeFirst();
+		const updated = await db.transaction().execute(async (trx) => {
+			await shareWorkspaceLock(trx, workspaceId);
+			const column = await trx
+				.updateTable("columns")
+				.set(patchFields)
+				.where("id", "=", id)
+				.where("workspace_id", "=", workspaceId)
+				.returning(RETURNING_COLUMNS)
+				.executeTakeFirst();
+			if (!column) return undefined;
+			await recordActivity(trx, req.user!, workspaceId, "update", {
+				payload: {
+					columnId: id,
+					columnTitle: column.title,
+					...(isDone !== undefined && { isDone }),
+					isSignable: column.is_signable,
+					signableAssigneeId: column.signable_assignee_id,
+					color: column.color,
+				},
+			});
+			return column;
+		});
 		if (!updated) return res.status(404).json({ error: "column not found" });
 		await publishEvent(workspaceId, {
 			type: "column.updated",
@@ -130,16 +149,6 @@ columnsRouter.patch(
 				color: updated.color,
 			},
 		} as BoardEvent);
-		await recordActivity(db, req.user!, workspaceId, "update", {
-			payload: {
-				columnId: id,
-				columnTitle: updated.title,
-				...(isDone !== undefined && { isDone }),
-				isSignable: updated.is_signable,
-				signableAssigneeId: updated.signable_assignee_id,
-				color: updated.color,
-			},
-		});
 		res.json(updated);
 	},
 );
