@@ -209,3 +209,38 @@ describe("TrackerPropertyPicker shared shapes (#362)", () => {
 		expect(cls).not.toContain("rounded-chip");
 	});
 });
+
+describe("TrackerPropertyPicker number shortcuts", () => {
+	function press2(props: { numberKeys?: boolean }) {
+		const onSelect = vi.fn();
+		render(
+			<TrackerPropertyPicker
+				placeholder="Group by"
+				icon={null}
+				searchPlaceholder="Group by…"
+				options={options}
+				open
+				onOpenChange={vi.fn()}
+				onSelect={onSelect}
+				{...props}
+			/>,
+		);
+		const texts = screen.getAllByRole("option").map((o) => o.textContent);
+		const typed = fireEvent.keyDown(screen.getByRole("combobox"), { key: "2" });
+		return { onSelect, texts, typed };
+	}
+
+	it("picks an option by its shown number in an empty search", () => {
+		const { onSelect, texts, typed } = press2({});
+		expect(texts).toEqual(["Status1", "Project2", "Priority3"]);
+		expect(onSelect).toHaveBeenCalledWith("project");
+		expect(typed).toBe(false);
+	});
+
+	it("leaves digits to the search when turned off", () => {
+		const { onSelect, texts, typed } = press2({ numberKeys: false });
+		expect(texts).toEqual(["Status", "Project", "Priority"]);
+		expect(onSelect).not.toHaveBeenCalled();
+		expect(typed).toBe(true);
+	});
+});

@@ -77,8 +77,7 @@ export function TrackerDependencyGroup({
 									aria-label={`Remove ${task.key} ${task.title} from ${name}`}
 									aria-disabled={saving}
 									onClick={() => {
-										if (saving) return;
-										removingId.current = task.id;
+										if (!saving) removingId.current = task.id;
 										onRemove(task.id);
 									}}
 									className={`${buttonSecondaryClass} shrink-0 any-pointer-coarse:min-h-11`}
@@ -107,6 +106,7 @@ export function TrackerDependencyGroup({
 					icon={<Plus size={14} aria-hidden />}
 					searchPlaceholder="Search tasks…"
 					inFlow
+					numberKeys={false}
 					options={candidates.map((task) => ({
 						id: String(task.id),
 						label: task.title,

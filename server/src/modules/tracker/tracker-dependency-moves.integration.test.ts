@@ -138,7 +138,11 @@ const eventCount = async () =>
 		)
 	)[0].n as number;
 const links = () =>
-	q("SELECT predecessor_id, successor_id FROM tracker_dependencies");
+	q(
+		`SELECT d.predecessor_id, d.successor_id FROM tracker_dependencies d
+		 JOIN cards c ON c.id = d.predecessor_id WHERE c.workspace_id = $1`,
+		[fx.workspaceId],
+	);
 
 /** Waits until `count` other connections wait for a row lock. */
 async function untilBlocked(holder: PoolClient, count = 1) {

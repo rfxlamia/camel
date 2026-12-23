@@ -29,6 +29,8 @@ interface Props {
 
 type Side = "blockedBy" | "blocks";
 
+const BUSY = "Still saving the last change. Try again in a moment.";
+
 /** The tasks this one waits for, and the tasks that wait for it. */
 export function TrackerDependencies({ item, ...props }: Props) {
 	if (item.projectId == null)
@@ -163,7 +165,10 @@ function ProjectDependencies({
 			: { predecessorId: item.id, successorId: other };
 
 	const change = async (send: () => Promise<void>) => {
-		if (savingRef.current) return;
+		if (savingRef.current) {
+			setMessage(BUSY);
+			return;
+		}
 		savingRef.current = true;
 		setSaving(true);
 		setMessage(null);
@@ -175,6 +180,7 @@ function ProjectDependencies({
 		} finally {
 			savingRef.current = false;
 			setSaving(false);
+			setMessage((shown) => (shown === BUSY ? null : shown));
 		}
 	};
 

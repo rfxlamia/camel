@@ -210,18 +210,45 @@ describe("TrackerDependencies", () => {
 		);
 	});
 
-	it("sends one change at a time", async () => {
+	it.each([
+		["goes when the save ends", null],
+		["gives way to a refusal", "This would make a loop."],
+	])("sends one change at a time; the notice %s", async (_name, refusal) => {
+		links = [{ predecessorId: 4, successorId: 2 }];
 		await show();
 		let finish = () => {};
 		apiMock.createTrackerDependency.mockImplementationOnce(
-			() => new Promise<void>((resolve) => (finish = resolve)),
+			() =>
+				new Promise<void>((resolve, reject) => {
+					finish = () =>
+						refusal ? reject(new ApiError(refusal, 409)) : resolve();
+				}),
 		);
-		for (const title of [/Design/, /Ship/]) {
-			fireEvent.click(addButton("Blocked by"));
-			fireEvent.click(screen.getByRole("option", { name: title }));
-		}
+		fireEvent.click(addButton("Blocked by"));
+		fireEvent.click(screen.getByRole("option", { name: /Design/ }));
+		expect(screen.queryByRole("alert")).toBeNull();
+		fireEvent.click(addButton("Blocked by"));
+		fireEvent.click(screen.getByRole("option", { name: /Ship/ }));
+		fireEvent.click(screen.getByRole("button", { name: /^Remove CA-4/ }));
 		expect(apiMock.createTrackerDependency).toHaveBeenCalledTimes(1);
+		expect(apiMock.deleteTrackerDependency).not.toHaveBeenCalled();
+		expect(screen.getByRole("alert").textContent).toBe(
+			"Still saving the last change. Try again in a moment.",
+		);
 		await act(async () => finish());
+		expect(screen.queryByRole("alert")?.textContent ?? null).toBe(refusal);
+	});
+
+	it("searches for a typed digit instead of picking by number", async () => {
+		await show();
+		fireEvent.click(addButton("Blocked by"));
+		const input = screen.getByRole("combobox");
+		expect(fireEvent.keyDown(input, { key: "1" })).toBe(true);
+		expect(apiMock.createTrackerDependency).not.toHaveBeenCalled();
+		expect(screen.getByRole("combobox")).toBe(input);
+		expect(
+			screen.getAllByRole("option").map((option) => option.textContent),
+		).toEqual(["DesignCA-1", "ShipCA-3", "ReviewCA-4"]);
 	});
 
 	it("offers only this project's other, not yet linked tasks", async () => {
