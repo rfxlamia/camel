@@ -419,9 +419,13 @@ test("runStep measures CPU and peak RSS through the real time wrapper", {
 	await withTempDirAsync(async (dir) => {
 		const timeFile = join(dir, "step.time");
 		const { wrap, parse } = platformTiming(timeFile);
+		// Burn 400 ms of user CPU, not wall time: a busy machine can deschedule
+		// the child for most of a wall-time window.
 		const script =
 			"const b = Buffer.alloc(100 * 2 ** 20); b.fill(1);" +
-			"const end = Date.now() + 400; let x = 0; while (Date.now() < end) x++;";
+			"const start = process.cpuUsage().user; let x = 0;" +
+			"while (process.cpuUsage().user - start < 400_000)" +
+			" for (let i = 0; i < 1e6; i++) x++;";
 		const step = await runStep({
 			argv: [process.execPath, "-e", script],
 			cwd: repoRoot,
