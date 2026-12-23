@@ -20,6 +20,10 @@ const {
 	mockUseWorkspace,
 	mockShowToast,
 	mockUpdateCard,
+	mockListWorkItems,
+	mockListDependencies,
+	mockCreateDependency,
+	route,
 } = vi.hoisted(() => ({
 	mockGetTrackerItem: vi.fn(),
 	mockUpdateTrackerItem: vi.fn(),
@@ -32,10 +36,17 @@ const {
 	mockUseWorkspace: vi.fn(),
 	mockShowToast: vi.fn(),
 	mockUpdateCard: vi.fn(),
+	mockListWorkItems: vi.fn(),
+	mockListDependencies: vi.fn(),
+	mockCreateDependency: vi.fn(),
+	route: { key: "CA-42" },
 }));
 
 vi.mock("../api", () => ({
 	api: {
+		listWorkItems: (...a: unknown[]) => mockListWorkItems(...a),
+		listTrackerDependencies: (...a: unknown[]) => mockListDependencies(...a),
+		createTrackerDependency: (...a: unknown[]) => mockCreateDependency(...a),
 		getWorkItem: (...a: unknown[]) => mockGetTrackerItem(...a),
 		getTrackerItem: (...a: unknown[]) => mockGetTrackerItem(...a),
 		updateWorkItem: (...a: unknown[]) => mockUpdateTrackerItem(...a),
@@ -72,10 +83,11 @@ vi.mock("../shared/ToastContext", () => ({
 
 vi.mock("react-router", () => ({
 	useNavigate: () => mockNavigate,
-	useParams: () => ({ key: "CA-42" }),
+	useParams: () => ({ ...route }),
 }));
 
 import { ApiError } from "../api";
+import { CardEditingContext } from "../shared/cardEditingContext";
 import type { TrackerPhase, TrackerProject, WorkItem } from "../types";
 import TrackerDetailPage from "./TrackerDetailPage";
 
@@ -161,6 +173,9 @@ const item = {
 };
 
 beforeEach(() => {
+	route.key = "CA-42";
+	mockListWorkItems.mockResolvedValue([]);
+	mockListDependencies.mockResolvedValue({ dependencies: [] });
 	mockGetTrackerItem.mockReset();
 	mockUpdateTrackerItem.mockReset();
 	mockListTrackerProjects.mockResolvedValue([projectA, projectB]);
@@ -212,6 +227,7 @@ beforeEach(() => {
 	mockUseBoard.mockReturnValue({
 		refreshTrackerList: vi.fn(),
 		subscribeTrackerEvents: vi.fn(() => () => {}),
+		subscribeCardEvents: vi.fn(() => () => {}),
 	});
 });
 
@@ -890,5 +906,91 @@ describe("TrackerDetailPage board card schedule (#266)", () => {
 			"Couldn't save the tracker item. Check your connection and try again.",
 			"error",
 		);
+	});
+});
+
+describe("TrackerDetailPage linked tasks (#406)", () => {
+	const linked = { ...item, projectId: 1, phaseId: null };
+	const next = { ...linked, id: 43, key: "CA-43", title: "Next task" };
+
+	beforeEach(() => {
+		mockGetTrackerItem.mockImplementation(async (_ws: number, key: string) =>
+			key === "CA-43" ? next : { ...linked, key: "CA-42" },
+		);
+		mockListWorkItems.mockResolvedValue([{ ...linked, key: "CA-42" }, next]);
+	});
+
+	it("opens a linked task with none of the previous task's draft or links", async () => {
+		mockListDependencies.mockResolvedValue({
+			dependencies: [{ predecessorId: 42, successorId: 43 }],
+		});
+		const { rerender } = render(<TrackerDetailPage />);
+		const row = await screen.findByRole("button", { name: "CA-43 Next task" });
+		fireEvent.change(screen.getByDisplayValue("Workspace Rename"), {
+			target: { value: "Unsaved words" },
+		});
+		fireEvent.click(row);
+		expect(mockNavigate).toHaveBeenCalledWith("/tracker/CA-43");
+
+		route.key = "CA-43";
+		rerender(<TrackerDetailPage />);
+		expect(
+			screen.queryByRole("button", { name: "CA-43 Next task" }),
+		).toBeNull();
+		await screen.findByDisplayValue("Next task");
+		expect(screen.queryByDisplayValue("Unsaved words")).toBeNull();
+		expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
+	});
+
+	it("refreshes the activity after a change without taking the card editing lease", async () => {
+		const write = vi.fn(async () => {});
+		mockGetTrackerItem.mockResolvedValue({
+			...linked,
+			key: "CA-42",
+			source: "board",
+		});
+		mockCreateDependency.mockResolvedValue({});
+		render(
+			<CardEditingContext.Provider
+				value={{ scope: "7", workspaceId: 7, selfId: 1, editors: [], write }}
+			>
+				<TrackerDetailPage />
+			</CardEditingContext.Provider>,
+		);
+		await waitFor(() =>
+			expect(screen.getAllByText("No tasks linked.")).toHaveLength(2),
+		);
+		const loads = mockGetTrackerChangelog.mock.calls.length;
+		const add = screen.getByRole("button", { name: /^Add task that blocks/ });
+		act(() => add.focus());
+		fireEvent.click(add);
+		fireEvent.input(screen.getByRole("combobox"), {
+			target: { value: "Next" },
+		});
+		fireEvent.click(screen.getByRole("option", { name: /Next task/ }));
+		await waitFor(() =>
+			expect(mockGetTrackerChangelog.mock.calls.length).toBeGreaterThan(loads),
+		);
+		expect(write).not.toHaveBeenCalled();
+
+		act(() => screen.getByLabelText("Title").focus());
+		await waitFor(() => expect(write).toHaveBeenCalled());
+	});
+
+	it("describes added and removed links in the activity", async () => {
+		mockGetTrackerChangelog.mockResolvedValue({
+			events: ["added", "removed"].map((what, id) => ({
+				id,
+				eventType: `tracker_dependency_${what}`,
+				trackerItemId: 42,
+				title: null,
+				actor: { username: "alice", displayName: "Alice" },
+				payload: { predecessorId: 1, predecessorTitle: "Design" },
+				createdAt: "2026-12-05T00:00:00Z",
+			})),
+		});
+		render(<TrackerDetailPage />);
+		await screen.findByText("made this task wait for “Design”");
+		screen.getByText("stopped this task waiting for “Design”");
 	});
 });

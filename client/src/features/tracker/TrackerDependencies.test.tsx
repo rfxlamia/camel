@@ -1,0 +1,321 @@
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { apiMock } = vi.hoisted(() => ({
+	apiMock: {
+		listWorkItems: vi.fn(),
+		getWorkItem: vi.fn(),
+		listTrackerDependencies: vi.fn(),
+		createTrackerDependency: vi.fn(),
+		deleteTrackerDependency: vi.fn(),
+	},
+}));
+vi.mock("../../api", () => ({ api: apiMock }));
+
+import { ApiError } from "../../shared/apiRequest";
+import { TrackerDependencies } from "./TrackerDependencies";
+import type { LiveItemEvent } from "./trackerLiveItemEvent";
+import type { WorkItem } from "./trackerTypes";
+
+const task = (id: number, title: string, extra: Partial<WorkItem> = {}) =>
+	({
+		id,
+		key: `CA-${id}`,
+		title,
+		description: "",
+		source: "tracker",
+		projectId: 1,
+		phaseId: null,
+		status: { id: 1, name: "Backlog", category: "backlog" },
+		priority: null,
+		labels: [],
+		assignees: [],
+		startDate: null,
+		endDate: null,
+		version: 1,
+		createdAt: "2026-12-01T00:00:00Z",
+		updatedAt: "2026-12-01T00:00:00Z",
+		...extra,
+	}) as unknown as WorkItem;
+
+const design = task(1, "Design");
+const build = task(2, "Build");
+const ship = task(3, "Ship");
+const review = task(4, "Review", { source: "board" });
+const elsewhere = task(5, "Elsewhere", { projectId: 2 });
+
+let links: { predecessorId: number; successorId: number }[];
+let trackerEvent: (event: LiveItemEvent) => void;
+let cardEvent: (event: LiveItemEvent) => void;
+const subscribeTrackerEvents = (h: typeof trackerEvent) => {
+	trackerEvent = h;
+	return () => {};
+};
+const subscribeCardEvents = (h: typeof cardEvent) => {
+	cardEvent = h;
+	return () => {};
+};
+const onOpenItem = vi.fn();
+const onChanged = vi.fn();
+
+const view = (item: WorkItem) => (
+	<TrackerDependencies
+		workspaceId={7}
+		item={item}
+		subscribeTrackerEvents={subscribeTrackerEvents}
+		subscribeCardEvents={subscribeCardEvents}
+		onOpenItem={onOpenItem}
+		onChanged={onChanged}
+	/>
+);
+const group = (name: "Blocked by" | "Blocks") =>
+	within(screen.getByRole("group", { name }));
+const addButton = (name: "Blocked by" | "Blocks") =>
+	group(name).getByRole("button", { name: /^Add task/ });
+const settled = () =>
+	waitFor(() => expect(screen.queryByText("Loading linked tasks…")).toBeNull());
+async function show(item = build) {
+	const result = render(view(item));
+	await settled();
+	return result;
+}
+
+beforeEach(() => {
+	links = [];
+	apiMock.listWorkItems.mockResolvedValue([
+		design,
+		build,
+		ship,
+		review,
+		elsewhere,
+	]);
+	apiMock.listTrackerDependencies.mockImplementation(async () => ({
+		dependencies: [...links],
+	}));
+	apiMock.createTrackerDependency.mockImplementation(
+		async (_ws: number, _p: number, link: (typeof links)[number]) => {
+			links.push(link);
+			return link;
+		},
+	);
+	apiMock.deleteTrackerDependency.mockImplementation(
+		async (_ws: number, _p: number, link: (typeof links)[number]) => {
+			links = links.filter(
+				(l) =>
+					l.predecessorId !== link.predecessorId ||
+					l.successorId !== link.successorId,
+			);
+		},
+	);
+});
+afterEach(() => {
+	cleanup();
+	vi.resetAllMocks();
+});
+
+describe("TrackerDependencies", () => {
+	it("lists several tasks on each side and opens one", async () => {
+		links = [
+			{ predecessorId: 1, successorId: 2 },
+			{ predecessorId: 4, successorId: 2 },
+			{ predecessorId: 2, successorId: 3 },
+			{ predecessorId: 1, successorId: 3 },
+		];
+		await show();
+		expect(group("Blocked by").getAllByRole("listitem")).toHaveLength(2);
+		expect(group("Blocks").getAllByRole("listitem")).toHaveLength(1);
+		fireEvent.click(group("Blocks").getByRole("button", { name: "CA-3 Ship" }));
+		expect(onOpenItem).toHaveBeenCalledWith("CA-3");
+	});
+
+	it.each([
+		["Blocked by", { predecessorId: 1, successorId: 2 }],
+		["Blocks", { predecessorId: 2, successorId: 1 }],
+	] as const)("adds from %s in the right direction", async (name, link) => {
+		await show();
+		fireEvent.click(addButton(name));
+		fireEvent.click(screen.getByRole("option", { name: /Design/ }));
+		await group(name).findByRole("button", { name: "CA-1 Design" });
+		expect(apiMock.createTrackerDependency).toHaveBeenCalledWith(7, 1, link);
+		expect(onChanged).toHaveBeenCalledTimes(1);
+	});
+
+	it("removes a link and moves focus to that group's add button", async () => {
+		links = [{ predecessorId: 1, successorId: 2 }];
+		await show();
+		fireEvent.click(
+			screen.getByRole("button", {
+				name: "Remove CA-1 Design from Blocked by",
+			}),
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: "CA-1 Design" })).toBeNull(),
+		);
+		expect(apiMock.deleteTrackerDependency).toHaveBeenCalledWith(7, 1, {
+			predecessorId: 1,
+			successorId: 2,
+		});
+		expect(document.activeElement).toBe(addButton("Blocked by"));
+		expect(onChanged).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([400, 409])("shows the server's reason for a %i", async (status) => {
+		await show();
+		apiMock.createTrackerDependency.mockRejectedValueOnce(
+			new ApiError("This would make a loop.", status),
+		);
+		fireEvent.click(addButton("Blocked by"));
+		fireEvent.click(screen.getByRole("option", { name: /Design/ }));
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"This would make a loop.",
+		);
+		expect(screen.queryByRole("button", { name: "CA-1 Design" })).toBeNull();
+		expect(onChanged).not.toHaveBeenCalled();
+	});
+
+	it("drops a row someone else removed, keeps the reason and the focus", async () => {
+		links = [{ predecessorId: 1, successorId: 2 }];
+		await show();
+		apiMock.deleteTrackerDependency.mockImplementationOnce(async () => {
+			links = [];
+			throw new ApiError("Dependency not found", 404);
+		});
+		fireEvent.click(
+			screen.getByRole("button", {
+				name: "Remove CA-1 Design from Blocked by",
+			}),
+		);
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: "CA-1 Design" })).toBeNull(),
+		);
+		expect(screen.getByRole("alert").textContent).toBe("Dependency not found");
+		expect(document.activeElement).toBe(addButton("Blocked by"));
+	});
+
+	it("shows a general message when the server gave no reason", async () => {
+		await show();
+		apiMock.createTrackerDependency.mockRejectedValueOnce(new TypeError("x"));
+		fireEvent.click(addButton("Blocks"));
+		fireEvent.click(screen.getByRole("option", { name: /Design/ }));
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"Couldn't save the link. Check your connection and try again.",
+		);
+	});
+
+	it("sends one change at a time", async () => {
+		await show();
+		let finish = () => {};
+		apiMock.createTrackerDependency.mockImplementationOnce(
+			() => new Promise<void>((resolve) => (finish = resolve)),
+		);
+		for (const title of [/Design/, /Ship/]) {
+			fireEvent.click(addButton("Blocked by"));
+			fireEvent.click(screen.getByRole("option", { name: title }));
+		}
+		expect(apiMock.createTrackerDependency).toHaveBeenCalledTimes(1);
+		await act(async () => finish());
+	});
+
+	it("offers only this project's other, not yet linked tasks", async () => {
+		links = [{ predecessorId: 1, successorId: 2 }];
+		await show();
+		fireEvent.click(addButton("Blocked by"));
+		expect(
+			screen.getAllByRole("option").map((option) => option.textContent),
+		).toEqual([
+			expect.stringContaining("Ship"),
+			expect.stringContaining("Review"),
+		]);
+	});
+
+	it("adds with the keyboard, finding the task by key", async () => {
+		await show();
+		fireEvent.click(addButton("Blocked by"));
+		const input = screen.getByRole("combobox");
+		fireEvent.change(input, { target: { value: "CA-3" } });
+		fireEvent.keyDown(input, { key: "Enter" });
+		await group("Blocked by").findByRole("button", { name: "CA-3 Ship" });
+		expect(document.activeElement).toBe(addButton("Blocked by"));
+	});
+
+	it("follows links changed elsewhere", async () => {
+		await show();
+		links = [{ predecessorId: 1, successorId: 2 }];
+		act(() => trackerEvent({ type: "tracker.project.updated" }));
+		await group("Blocked by").findByRole("button", { name: "CA-1 Design" });
+	});
+
+	it("follows a linked board card's rename and delete", async () => {
+		links = [{ predecessorId: 4, successorId: 2 }];
+		await show();
+		apiMock.getWorkItem.mockResolvedValue({
+			...review,
+			title: "Final review",
+			version: 2,
+		});
+		act(() => cardEvent({ type: "card.updated", payload: { key: "CA-4" } }));
+		await screen.findByRole("button", { name: "CA-4 Final review" });
+		act(() => cardEvent({ type: "card.deleted", payload: { key: "CA-4" } }));
+		expect(
+			screen.queryByRole("button", { name: "CA-4 Final review" }),
+		).toBeNull();
+	});
+
+	it("shows no empty text until both loads finish", async () => {
+		let finish: (items: WorkItem[]) => void = () => {};
+		apiMock.listWorkItems.mockImplementation(
+			() => new Promise((resolve) => (finish = resolve)),
+		);
+		render(view(build));
+		await act(async () => {});
+		expect(screen.queryByText("No tasks linked.")).toBeNull();
+		expect(screen.getByText("Loading linked tasks…")).toBeTruthy();
+		await act(async () => finish([design, build]));
+		await settled();
+		expect(screen.getAllByText("No tasks linked.")).toHaveLength(2);
+	});
+
+	it.each([
+		"listWorkItems",
+		"listTrackerDependencies",
+	] as const)("says so when %s fails", async (method) => {
+		apiMock[method].mockRejectedValue(new Error("down"));
+		render(view(build));
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"Couldn't load linked tasks. Reload the page to try again.",
+		);
+		expect(screen.queryByText("No tasks linked.")).toBeNull();
+	});
+
+	it("explains that a task needs a project first", () => {
+		render(view({ ...build, projectId: null } as WorkItem));
+		expect(
+			screen.getByText("Add this task to a project to link it to other tasks."),
+		).toBeTruthy();
+		expect(screen.queryByRole("button")).toBeNull();
+		expect(apiMock.listTrackerDependencies).not.toHaveBeenCalled();
+	});
+
+	it("ignores the old project's answers after a project change", async () => {
+		const { rerender } = await show();
+		let finish = () => {};
+		apiMock.createTrackerDependency.mockImplementationOnce(
+			() => new Promise<void>((resolve) => (finish = resolve)),
+		);
+		fireEvent.click(addButton("Blocked by"));
+		fireEvent.click(screen.getByRole("option", { name: /Design/ }));
+		rerender(view({ ...build, projectId: 2, version: 2 } as WorkItem));
+		await settled();
+		links = [{ predecessorId: 1, successorId: 2 }];
+		await act(async () => finish());
+		expect(screen.queryByRole("button", { name: "CA-1 Design" })).toBeNull();
+	});
+});

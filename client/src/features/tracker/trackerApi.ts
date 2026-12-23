@@ -8,7 +8,11 @@ import type {
 	TrackerVocabularyKind,
 	WorkItem,
 } from "../../types";
-import type { ProjectManager, TrackerMilestone } from "./trackerTypes";
+import type {
+	ProjectManager,
+	TrackerDependency,
+	TrackerMilestone,
+} from "./trackerTypes";
 
 export function createTrackerApi(request: ApiRequest) {
 	return {
@@ -240,5 +244,27 @@ export function createTrackerApi(request: ApiRequest) {
 			request<void>(`/workspaces/${workspaceId}/tracker/milestones/${id}`, {
 				method: "DELETE",
 			}),
+		listTrackerDependencies: (workspaceId: number, projectId: number) =>
+			request<{ dependencies: TrackerDependency[] }>(
+				`/workspaces/${workspaceId}/tracker/projects/${projectId}/dependencies`,
+			),
+		createTrackerDependency: (
+			workspaceId: number,
+			projectId: number,
+			link: TrackerDependency,
+		) =>
+			request<TrackerDependency>(
+				`/workspaces/${workspaceId}/tracker/projects/${projectId}/dependencies`,
+				{ method: "POST", body: JSON.stringify(link) },
+			),
+		deleteTrackerDependency: (
+			workspaceId: number,
+			projectId: number,
+			{ predecessorId, successorId }: TrackerDependency,
+		) =>
+			request<void>(
+				`/workspaces/${workspaceId}/tracker/projects/${projectId}/dependencies/${predecessorId}/${successorId}`,
+				{ method: "DELETE" },
+			),
 	};
 }

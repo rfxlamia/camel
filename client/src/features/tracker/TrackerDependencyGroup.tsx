@@ -1,0 +1,111 @@
+import { Plus } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
+import { buttonSecondaryClass, linkClass } from "../../shared/atomClasses";
+import { TrackerPropertyPicker } from "../../shared/TrackerPropertyPicker";
+import type { WorkItem } from "./trackerTypes";
+
+interface Props {
+	name: string;
+	/** Accessible name of the add button; starts with its visible "Add task". */
+	addLabel: string;
+	tasks: WorkItem[];
+	candidates: WorkItem[];
+	saving: boolean;
+	pickerOpen: boolean;
+	onPickerOpenChange: (open: boolean) => void;
+	onOpenItem: (key: string) => void;
+	onAdd: (id: number) => void;
+	onRemove: (id: number) => void;
+}
+
+/** One direction of a task's links, with its own add and remove controls. */
+export function TrackerDependencyGroup({
+	name,
+	addLabel,
+	tasks,
+	candidates,
+	saving,
+	pickerOpen,
+	onPickerOpenChange,
+	onOpenItem,
+	onAdd,
+	onRemove,
+}: Props) {
+	const headingId = useId();
+	const adderRef = useRef<HTMLDivElement>(null);
+	/** The row being removed; its button takes the focus with it when it goes. */
+	const removingId = useRef<number | null>(null);
+
+	useEffect(() => {
+		const id = removingId.current;
+		if (id === null || tasks.some((task) => task.id === id)) return;
+		removingId.current = null;
+		if (document.activeElement && document.activeElement !== document.body)
+			return;
+		adderRef.current
+			?.querySelector<HTMLElement>('button[aria-haspopup="listbox"]')
+			?.focus();
+	}, [tasks]);
+
+	return (
+		<div role="group" aria-labelledby={headingId}>
+			<h3 id={headingId} className="font-semibold text-content text-sm">
+				{name}
+			</h3>
+			{tasks.length === 0 ? (
+				<p className="mt-1 text-muted text-sm">No tasks linked.</p>
+			) : (
+				<ul className="mt-1 divide-y divide-line">
+					{tasks.map((task) => (
+						<li
+							key={task.id}
+							className="flex min-h-11 items-center gap-3 py-1.5"
+						>
+							<button
+								type="button"
+								onClick={() => onOpenItem(task.key)}
+								className={`${linkClass} min-w-0 flex-1 truncate text-left text-sm any-pointer-coarse:min-h-11`}
+							>
+								<span className="font-normal text-muted tabular-nums">
+									{task.key}
+								</span>{" "}
+								{task.title}
+							</button>
+							<button
+								type="button"
+								aria-label={`Remove ${task.key} ${task.title} from ${name}`}
+								aria-disabled={saving}
+								onClick={() => {
+									if (saving) return;
+									removingId.current = task.id;
+									onRemove(task.id);
+								}}
+								className={`${buttonSecondaryClass} shrink-0 any-pointer-coarse:min-h-11`}
+							>
+								Remove
+							</button>
+						</li>
+					))}
+				</ul>
+			)}
+			<div ref={adderRef} className="mt-2">
+				<TrackerPropertyPicker
+					placeholder="Add task"
+					triggerLabel={addLabel}
+					icon={<Plus size={14} aria-hidden />}
+					searchPlaceholder="Search tasks…"
+					inFlow
+					options={candidates.map((task) => ({
+						id: String(task.id),
+						label: task.title,
+						hint: task.key,
+						selected: false,
+					}))}
+					open={pickerOpen}
+					onOpenChange={onPickerOpenChange}
+					onSelect={(id) => onAdd(Number(id))}
+				/>
+			</div>
+		</div>
+	);
+}

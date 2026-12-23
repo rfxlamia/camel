@@ -6,6 +6,7 @@ import FocusEntryButton from "../features/focus";
 import { StarButton } from "../features/starred";
 import {
 	TrackerChangelog,
+	TrackerDependencies,
 	TrackerDetailBoardInfo,
 	TrackerDetailDraftBar,
 	TrackerDetailHeader,
@@ -27,11 +28,22 @@ function autoGrow(el: HTMLTextAreaElement | null) {
 	el.style.height = `${el.scrollHeight}px`;
 }
 
+/** Keyed by task, so another task never inherits this one's draft or links. */
 export default function TrackerDetailPage() {
-	const { key: routeKey } = useParams<{ key: string }>();
+	const { key } = useParams<{ key: string }>();
+	return <TrackerDetail key={key} routeKey={key} />;
+}
+
+/** The linked tasks save on their own; using them does not edit this task. */
+function outsideCardLease(target: EventTarget): boolean {
+	return target instanceof Element && !!target.closest("[data-no-card-lease]");
+}
+
+function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 	const navigate = useNavigate();
 	const { activeWorkspaceId } = useWorkspace();
-	const { refreshTrackerList, subscribeTrackerEvents } = useBoard();
+	const { refreshTrackerList, subscribeTrackerEvents, subscribeCardEvents } =
+		useBoard();
 	const showToast = useShowToast();
 
 	const data = useTrackerDetailData({
@@ -122,10 +134,16 @@ export default function TrackerDetailPage() {
 
 			<div
 				onFocusCapture={(event) => {
-					if (isCardEditingField(event.target)) lease.focus();
+					if (
+						isCardEditingField(event.target) &&
+						!outsideCardLease(event.target)
+					)
+						lease.focus();
 					else lease.blur();
 				}}
-				onInputCapture={lease.begin}
+				onInputCapture={(event) => {
+					if (!outsideCardLease(event.target)) lease.begin();
+				}}
 				onBlurCapture={lease.blur}
 				className="flex flex-col lg:flex-row lg:items-stretch"
 			>
@@ -181,6 +199,17 @@ export default function TrackerDetailPage() {
 								onOpenBoard={() => navigate("/board")}
 							/>
 						)}
+
+						<div data-no-card-lease>
+							<TrackerDependencies
+								workspaceId={activeWorkspaceId}
+								item={item}
+								subscribeTrackerEvents={subscribeTrackerEvents}
+								subscribeCardEvents={subscribeCardEvents}
+								onOpenItem={(key) => navigate(`/tracker/${key}`)}
+								onChanged={() => void data.refreshChangelog(item.key)}
+							/>
+						</div>
 
 						<section className="mt-10 border-neutral-200 border-t pt-6">
 							<h2 className="mb-4 font-medium text-xs text-neutral-500 uppercase tracking-[0.08em]">
