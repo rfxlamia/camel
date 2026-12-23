@@ -214,6 +214,59 @@ describe("TrackerProjectTour", () => {
 		expect(onFailed).not.toHaveBeenCalled();
 	});
 
+	describe("with another dialog", () => {
+		/** Stands in for the search palette, which a shortcut opens anywhere. */
+		function openPalette() {
+			const palette = document.createElement("dialog");
+			const input = document.createElement("input");
+			palette.append(input);
+			document.body.append(palette);
+			palette.showModal();
+			input.focus();
+			return input;
+		}
+		afterEach(() => {
+			for (const dialog of document.querySelectorAll("body > dialog"))
+				dialog.remove();
+		});
+
+		it("ends when one opens over it and leaves the focus there", async () => {
+			const { onEnd } = renderTour();
+			await atStep(1);
+			press("ArrowRight");
+			await atStep(2);
+			const input = openPalette();
+			await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+			expectNoTour();
+			press("ArrowRight");
+			await settle();
+			expectNoTour();
+			expect(document.activeElement).toBe(input);
+			expect(onEnd).toHaveBeenCalledTimes(1);
+		});
+
+		it("does not start over one that opened while it loaded", async () => {
+			const { onEnd, onFailed } = renderTour();
+			const input = openPalette();
+			await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+			await settle();
+			expectNoTour();
+			expect(document.activeElement).toBe(input);
+			expect(onEnd).toHaveBeenCalledTimes(1);
+			expect(onFailed).not.toHaveBeenCalled();
+		});
+
+		it("goes on when focus moves outside any dialog", async () => {
+			const { onEnd } = renderTour();
+			await atStep(1);
+			press("Tab");
+			document.getElementById("main-content")?.focus();
+			await settle();
+			await atStep(1);
+			expect(onEnd).not.toHaveBeenCalled();
+		});
+	});
+
 	it("runs once under StrictMode", async () => {
 		const onEnd = vi.fn();
 		render(

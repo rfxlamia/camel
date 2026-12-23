@@ -214,6 +214,19 @@ test("a preset sets up only the new project, and the tour runs by keyboard", asy
 	await page.keyboard.press("Escape");
 	await page.locator(".driver-popover").waitFor({ state: "detached" });
 	await waitForFocus("Project settings");
+
+	// The search shortcut works everywhere: the tour ends and search is usable.
+	await page.keyboard.press("Enter");
+	await page.getByRole("button", { name: "Take the tour" }).click();
+	await expectTourStep("Three views of the same tasks");
+	await page.keyboard.press("Control+K");
+	const search = page.getByRole("combobox", { name: /^Search tasks/ });
+	await page.locator(".driver-popover").waitFor({ state: "detached" });
+	await search.click();
+	await page.keyboard.type("road");
+	assert.equal(await search.inputValue(), "road");
+	await page.keyboard.press("Escape");
+	await search.waitFor({ state: "detached" });
 	assert.deepEqual(writes, before, "the tour writes nothing");
 
 	await navigate("/projects");
