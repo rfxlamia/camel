@@ -112,8 +112,7 @@ async function showProject(id, name) {
 }
 
 async function openProjectSettings() {
-	await page.getByRole("button", { name: "Project menu" }).click();
-	await page.getByRole("menuitem", { name: "Project settings" }).click();
+	await page.getByRole("button", { name: "Project settings" }).click();
 	const dialog = page.getByRole("dialog", { name: "Project settings" });
 	await dialog.waitFor();
 	return dialog;
@@ -139,7 +138,8 @@ async function closeSettings(dialog) {
 	await page.keyboard.press("Escape");
 	await dialog.waitFor({ state: "detached" });
 	await page.waitForFunction(
-		() => document.activeElement?.getAttribute("aria-label") === "Project menu",
+		() =>
+			document.activeElement?.getAttribute("aria-label") === "Project settings",
 	);
 }
 

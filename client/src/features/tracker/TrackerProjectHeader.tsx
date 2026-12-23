@@ -1,6 +1,8 @@
-import { MoreHorizontal, Pencil } from "lucide-react";
+import { Folder, MoreHorizontal, Pencil, Settings2 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef } from "react";
 import { PageHeaderPortal } from "../../layout/pageHeaderSlot";
+import { ProjectIcon } from "../../shared/ProjectIcon";
+import { getTrackerPalette } from "../../shared/trackerPalette";
 import { isProjectOverdue, rollup } from "../../shared/trackerRollup";
 import { Input } from "../../shared/ui";
 import type { TrackerItem, TrackerProject } from "../../types";
@@ -39,7 +41,7 @@ export default function TrackerProjectHeader({
 	onOpenSettings,
 }: Props) {
 	const menuRef = useRef<HTMLDivElement>(null);
-	const menuButtonRef = useRef<HTMLButtonElement>(null);
+	const palette = getTrackerPalette(project.id);
 
 	useEffect(() => {
 		if (!menuOpen) return;
@@ -66,6 +68,32 @@ export default function TrackerProjectHeader({
 		<PageHeaderPortal
 			crumbs={[{ label: "Projects", to: "/projects" }]}
 			title={project.name}
+			leading={
+				<button
+					type="button"
+					aria-label="Change icon"
+					title="Change icon"
+					onClick={(e) => {
+						// Safari does not focus a clicked button; the dialog returns
+						// focus to whatever had it when it opened.
+						e.currentTarget.focus();
+						onOpenIcon();
+					}}
+					className={`group/tile relative grid size-12 shrink-0 place-items-center rounded-md transition-[box-shadow,translate] hover:-translate-y-px hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none motion-reduce:hover:translate-y-0 md:size-13 ${palette.surface} ${palette.ink}`}
+				>
+					<ProjectIcon
+						name={project.icon}
+						size={24}
+						fallback={<Folder size={24} aria-hidden />}
+					/>
+					<span
+						aria-hidden
+						className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-pill border border-line bg-surface text-label shadow-sm transition-colors group-hover/tile:text-content"
+					>
+						<Pencil size={10} />
+					</span>
+				</button>
+			}
 			editor={
 				renaming ? (
 					<form onSubmit={handleRenameSubmit} className="space-y-2">
@@ -118,9 +146,20 @@ export default function TrackerProjectHeader({
 					>
 						<Pencil size={14} aria-hidden />
 					</button>
+					<button
+						type="button"
+						aria-label="Project settings"
+						onClick={(e) => {
+							e.currentTarget.focus();
+							onOpenSettings();
+						}}
+						className="flex h-8 items-center gap-1.5 rounded-pill border border-line bg-surface px-3 font-semibold text-content text-sm shadow-sm transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus any-pointer-coarse:h-11"
+					>
+						<Settings2 size={14} aria-hidden />
+						Settings
+					</button>
 					<div ref={menuRef} className="relative">
 						<button
-							ref={menuButtonRef}
 							type="button"
 							aria-label="Project menu"
 							aria-haspopup="menu"
@@ -135,31 +174,6 @@ export default function TrackerProjectHeader({
 								role="menu"
 								className="absolute top-full right-0 z-30 mt-1 min-w-[10rem] rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
 							>
-								<button
-									type="button"
-									role="menuitem"
-									onClick={() => {
-										onMenuOpenChange(false);
-										onOpenIcon();
-									}}
-									className="w-full px-3 py-1.5 text-left text-neutral-700 text-sm hover:bg-neutral-100"
-								>
-									Change icon
-								</button>
-								<button
-									type="button"
-									role="menuitem"
-									onClick={() => {
-										// The menu item is about to unmount; the dialog hands
-										// focus back to whatever has it when it opens.
-										menuButtonRef.current?.focus();
-										onMenuOpenChange(false);
-										onOpenSettings();
-									}}
-									className="w-full px-3 py-1.5 text-left text-neutral-700 text-sm hover:bg-neutral-100"
-								>
-									Project settings
-								</button>
 								<button
 									type="button"
 									role="menuitem"

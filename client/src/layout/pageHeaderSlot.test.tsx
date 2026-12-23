@@ -27,6 +27,26 @@ describe("PageHeaderPortal", () => {
 		expect(screen.queryByRole("banner")).toBeNull();
 	});
 
+	it("renders a leading element before the identity when inline", () => {
+		render(
+			<MemoryRouter>
+				<PageHeaderPortal
+					crumbs={[]}
+					title="Project A1"
+					leading={<button type="button">Change icon</button>}
+				/>
+			</MemoryRouter>,
+		);
+		const inline = screen.getByTestId("page-header-inline");
+		const tile = screen.getByRole("button", { name: "Change icon" });
+		expect(inline.contains(tile)).toBe(true);
+		expect(
+			tile.compareDocumentPosition(
+				screen.getByRole("heading", { level: 1, name: "Project A1" }),
+			) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+
 	it("keeps an h1 for assistive tech while an editor replaces the title", () => {
 		render(
 			<MemoryRouter>

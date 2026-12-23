@@ -1,5 +1,5 @@
 import { Folder, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ProjectIcon } from "../../shared/ProjectIcon";
 import { LazyProjectIconPicker } from "./LazyProjectIconPicker";
 import { iconLabel } from "./projectIconSearch";
@@ -24,12 +24,24 @@ export default function TrackerProjectIconDialog({
 	const panelRef = useRef<HTMLDivElement>(null);
 	const closeRef = useRef<HTMLButtonElement>(null);
 	const value = icon ?? null;
+	// Read during render: a cached picker autofocuses its search field in the
+	// commit, before effects run, so an effect would record that field instead.
+	const [opener] = useState(() => document.activeElement);
 
 	useEffect(() => {
-		if (!panelRef.current?.contains(document.activeElement)) {
+		const panel = panelRef.current;
+		if (!panel?.contains(document.activeElement)) {
 			closeRef.current?.focus();
 		}
-	}, []);
+		return () => {
+			const active = document.activeElement;
+			const restore =
+				active === document.body || active === null || panel?.contains(active);
+			if (restore && opener instanceof HTMLElement && opener.isConnected) {
+				opener.focus();
+			}
+		};
+	}, [opener]);
 
 	useEffect(() => {
 		const panel = panelRef.current;

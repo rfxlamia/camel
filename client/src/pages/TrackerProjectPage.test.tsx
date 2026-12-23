@@ -1553,12 +1553,31 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 describe("TrackerProjectPage project icon", () => {
 	async function openIconDialog() {
 		await screen.findByRole("heading", { name: "Rilis v2" });
-		fireEvent.click(screen.getByRole("button", { name: "Project menu" }));
-		fireEvent.click(screen.getByRole("menuitem", { name: "Change icon" }));
-		const dialog = await screen.findByRole("dialog", { name: "Project icon" });
-		expect(screen.queryByRole("menu")).toBeNull();
-		return dialog;
+		fireEvent.click(screen.getByRole("button", { name: "Change icon" }));
+		return screen.findByRole("dialog", { name: "Project icon" });
 	}
+
+	it("returns focus to the icon tile each time the dialog closes", async () => {
+		render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		const tile = screen.getByRole("button", { name: "Change icon" });
+		for (let i = 0; i < 2; i++) {
+			const dialog = await openIconDialog();
+			// The picker autofocuses its search field once its chunk is cached.
+			await within(dialog).findByRole("button", { name: "rocket" });
+			fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			expect(document.activeElement).toBe(tile);
+		}
+	});
+
+	it("keeps only Delete project in the project menu", async () => {
+		render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		fireEvent.click(screen.getByRole("button", { name: "Project menu" }));
+		const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
+		expect(items.map((item) => item.textContent)).toEqual(["Delete project"]);
+	});
 
 	it("sets an icon with the current version and keeps the phases on screen", async () => {
 		mockUpdateTrackerProject.mockResolvedValue({
@@ -1698,12 +1717,10 @@ describe("TrackerProjectPage project settings", () => {
 
 	async function openSettings() {
 		await screen.findByRole("heading", { name: "Rilis v2" });
-		fireEvent.click(screen.getByRole("button", { name: "Project menu" }));
-		fireEvent.click(screen.getByRole("menuitem", { name: "Project settings" }));
+		fireEvent.click(screen.getByRole("button", { name: "Project settings" }));
 		const dialog = await screen.findByRole("dialog", {
 			name: "Project settings",
 		});
-		expect(screen.queryByRole("menu")).toBeNull();
 		return within(dialog);
 	}
 
@@ -1987,10 +2004,10 @@ describe("TrackerProjectPage project settings", () => {
 		expect(box(dialog, "Sprint planning").checked).toBe(true);
 	});
 
-	it("closes on Close and Escape and returns focus to the menu button", async () => {
+	it("closes on Close and Escape and returns focus to the Settings button", async () => {
 		render(<TrackerProjectPage />);
-		const menuButton = await screen.findByRole("button", {
-			name: "Project menu",
+		const settingsButton = await screen.findByRole("button", {
+			name: "Project settings",
 		});
 		for (const close of [
 			(dialog: ReturnType<typeof within>) =>
@@ -2000,7 +2017,7 @@ describe("TrackerProjectPage project settings", () => {
 		]) {
 			close(await openSettings());
 			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-			expect(document.activeElement).toBe(menuButton);
+			expect(document.activeElement).toBe(settingsButton);
 		}
 	});
 

@@ -7,7 +7,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 import { useSettingsModal } from "../features/settings";
@@ -159,6 +159,16 @@ function layoutTree(initialEntry: string) {
 								crumbs={[{ label: "Tracker", to: "/tracker" }]}
 								title="Project A1"
 								meta={<span>On track</span>}
+							/>
+						}
+					/>
+					<Route
+						path="/tracker/p2"
+						element={
+							<PageHeaderPortal
+								crumbs={[{ label: "Tracker", to: "/tracker" }]}
+								title="Project A2"
+								leading={<Link to="/my-work">Project A2 icon</Link>}
 							/>
 						}
 					/>
@@ -680,6 +690,19 @@ describe("AppLayout shared page header", () => {
 		expect(banner.getByText("On track")).toBeTruthy();
 		expect(banner.getByTestId("page-icon-tile").className).toContain(
 			"bg-cat-mint-200",
+		);
+	});
+
+	it("swaps the route tile for a page's own leading tile until it leaves", () => {
+		renderLayout("/tracker/p2");
+		const banner = within(screen.getByRole("banner"));
+		expect(banner.queryByTestId("page-icon-tile")).toBeNull();
+		fireEvent.click(banner.getByRole("link", { name: "Project A2 icon" }));
+		expect(
+			banner.getByRole("heading", { level: 1, name: "My Work" }),
+		).toBeTruthy();
+		expect(banner.getByTestId("page-icon-tile").className).toContain(
+			"bg-cat-lavender-200",
 		);
 	});
 });
