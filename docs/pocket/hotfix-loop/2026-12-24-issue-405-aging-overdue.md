@@ -49,5 +49,10 @@
   - Verify: integration files run with `RUN_INTEGRATION=1` on the throwaway database with passed counts recorded; existing metrics tests unchanged; `make check`, `make typecheck`, browser with keyboard and at 375 px.
 - 2026-12-24 C2 red run: `listAgingItems is not a function` (1 failed), router body without `aging` (1 failed), component (5 failed).
 - 2026-12-24 C2 DONE bf0ff44f. Integration on the throwaway database: attention 3, workload 2, column-less-scope 3 passed, 0 skipped. Router 10, core/metrics 17, board/metrics 21, AttentionSection 9, WorkloadMemberItems 4, WorkloadSection 13, DashboardView 12 passed. `make check` and `make typecheck` exit 0. For the browser check, two made-up `PR demo` cards had `started_at` set back 9 days by SQL.
+- 2026-12-24 Close-out step 1 on bf0ff44f (HEAD afd00512, ledger only): `make test-gate` exit 0, server 1914 passed and 91 skipped, client 2960 passed. `make lint` and `make build` exit 0. Every criterion re-verified: attention integration 3, workload 2, column-less-scope 3 (throwaway database, none skipped), router 10, core/metrics 17, board/metrics 21, AttentionSection 9, DashboardView 12 passed.
+- 2026-12-24 Step 2: independent AC auditor returned MET for AC1 to AC6 and found no closing keyword. AUDIT: PASS.
+- 2026-12-24 Step 3 and 4: independent bug hunt found no defect introduced by the branch. One Medium finding predates it (`WorkloadItemRow` from #274 cuts long titles on narrow screens; measured 75 px shown of 180 px) and is filed as #503. Noted, not filed: both lists are uncapped and refetch on each board refresh, as planned.
 
 ## Amendments
+
+None.
