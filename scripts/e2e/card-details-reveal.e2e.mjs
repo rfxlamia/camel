@@ -144,8 +144,11 @@ test("a drag that drops in place keeps the row shut", async () => {
 /** The test card's panel, opened from the loaded board, with an unsaved title. */
 async function openPanelWithEdit(editedTitle) {
 	const { card, openDetails, revealed } = findCard();
-	await card.getByText(CARD_TITLE, { exact: true }).click();
-	await revealed.waitFor({ state: "attached" });
+	// The row stays open after an earlier test used it, and a click would shut it.
+	if ((await revealed.count()) === 0) {
+		await card.getByText(CARD_TITLE, { exact: true }).click();
+		await revealed.waitFor({ state: "attached" });
+	}
 	await openDetails.click();
 	const panel = page.getByRole("dialog", {
 		name: `Card details: ${CARD_TITLE}`,
