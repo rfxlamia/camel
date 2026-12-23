@@ -38,21 +38,21 @@ function renderActions() {
 			showToast,
 		}),
 	);
-	}
+}
 
-	async function addCardFailingWith(error: unknown) {
-		createCard.mockRejectedValue(error);
-		const { result } = renderActions();
-		let caught: unknown;
-		await act(async () => {
-			caught = await result.current
-				.onAddCard({ columnId: 4, title: "Stale" } as never)
-				.catch((e) => e);
-		});
-		return caught;
-	}
+async function addCardFailingWith(error: unknown) {
+	createCard.mockRejectedValue(error);
+	const { result } = renderActions();
+	let caught: unknown;
+	await act(async () => {
+		caught = await result.current
+			.onAddCard({ columnId: 4, title: "Stale" } as never)
+			.catch((e) => e);
+	});
+	return caught;
+}
 
-	describe("useBoardPageActions onDeleteColumn contract", () => {
+describe("useBoardPageActions onDeleteColumn contract", () => {
 	it("resolves and shows the success toast when the deletion succeeds", async () => {
 		deleteColumn.mockResolvedValue(undefined);
 		const { result } = renderActions();
@@ -113,7 +113,7 @@ function renderActions() {
 	});
 });
 
-	describe("useBoardPageActions onAddCard 409 feedback (#426)", () => {
+describe("useBoardPageActions onAddCard 409 feedback (#426)", () => {
 	it("passes stale Backlog assignment to the composer without a network toast", async () => {
 		const failure = Object.assign(new ApiError("Invalid fields", 400), {
 			fieldErrors: {
@@ -183,6 +183,21 @@ describe("useBoardPageActions onAddCard field errors (#461)", () => {
 		);
 		expect(await addCardFailingWith(failure)).toBe(failure);
 		expect(showToast).not.toHaveBeenCalled();
+		expect(refresh).not.toHaveBeenCalled();
+	});
+
+	it("connection-toasts a due date the composer cannot show", async () => {
+		const failure = Object.assign(
+			new ApiError("Some card fields are invalid", 400),
+			{
+				fieldErrors: {
+					dueDate: "due date is not a valid calendar date",
+				},
+			},
+		);
+		expect(await addCardFailingWith(failure)).toBe(failure);
+		expect(showToast).toHaveBeenCalledTimes(1);
+		expect(showToast).toHaveBeenCalledWith(...connectionToast);
 		expect(refresh).not.toHaveBeenCalled();
 	});
 

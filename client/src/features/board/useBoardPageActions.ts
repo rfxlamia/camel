@@ -28,12 +28,15 @@ export function useBoardPageActions({
 				cancelScheduledRefresh();
 				await api.createCard(activeWorkspaceId, payload);
 			} catch (err) {
-				// Field errors render inline in the composer. A connection
-				// toast would blame the network for a validation problem (#461).
+				// Field errors the composer can show stay inline, with no
+				// connection toast (#461). dueDate is the exception: date
+				// fields have options: [], so TaskTitleEditor builds no chip
+				// and nothing is marked invalid. A dueDate-only 400 still toasts.
 				if (
 					err instanceof ApiError &&
 					err.status === 400 &&
-					err.fieldErrors
+					err.fieldErrors &&
+					Object.keys(err.fieldErrors).some((key) => key !== "dueDate")
 				)
 					throw err;
 				if (err instanceof ApiError && err.status === 409) {
