@@ -15,7 +15,7 @@
 | AC1 | (issue 1, "Check Board, List and Timeline, old project links") A project page offers Board, List and Timeline. `?view=board` opens Board, `/projects/:id` still opens List, `?view=timeline` still opens Timeline, and the older `/tracker/p/:id` still redirects with its query. Switching keeps the view in the URL. | FAILING | — |
 | AC2 | (issue 1, "column order and isolation") The project Board shows the workspace's columns in the workspace's order, and only this project's cards in them, in the same relative order as on the workspace Board. A drop on the project Board sends its place in the whole column, so both Boards keep one order. `assumed`: a column without a WIP limit counts only this project's cards. A column with a limit keeps the workspace-wide count, because the limit is shared and the server enforces it that way. | FAILING | — |
 | AC3 | (issue 2, "Move one card and verify key and status in both views"; #469 "A move in either place shows in both") After a move on the project Board, the project Board and the workspace Board show the card with the same key in the new column, and the project List and the API show that key with the status mapped from the new column. A move on the workspace Board shows on the project Board the same way. | FAILING | — |
-| AC4 | (#469 verification, "open the same card") Opening a card on the project Board opens the task by its key, the same page the project's List and Timeline open, and browser Back returns to the project Board. | FAILING | — |
+| AC4 | (#469 verification, "open the same card") Opening a card on the project Board opens the task by its key, the same page the project's Timeline opens, and browser Back returns to the project Board. (amended A1) | FAILING | — |
 | AC5 | (issue 2, "Show Unplaced only when populated") The project's tasks without a column, whatever their status, appear in an "Unplaced" group on the project Board. The group is absent when there are none (`assumed`: also when the active filters hide them all). Its tasks open like any card and cannot be dragged. | FAILING | — |
 | AC6 | (issue 2, "Compare rows before and after opening, filtering and planning") Opening the project Board, filtering it and switching views send no request that creates or changes a work item, and each item's column, position, status and version are unchanged. Planning (turning on the project's sprint planning, dating an unplaced task) leaves every item's column and position unchanged and the unplaced task in Unplaced. | FAILING | — |
 | AC7 | (`assumed`, ADR "New Tasks enter the first Backlog column in the effective workflow regardless of entry point") A task added from the project Board is created in the workspace's first Backlog column and in this project, so it appears there. | FAILING | — |
@@ -37,8 +37,8 @@ Out of scope: tasks without a column on the workspace Board and Timeline (#490),
 |---|-------|-----------|----------|--------|--------|
 | C1 | Board view on the project page: same columns, only this project's cards, open and move | AC1, AC2 | AC3, AC4, AC6 | DONE | 158844c3 |
 | C2 | Shared-column rules on the project Board: filters, new task in the project, no column controls | AC7, AC8 | — | DONE | d05516d2 |
-| C3 | Unplaced group | AC5 | AC6 | IN_PROGRESS | — |
-| C4 | Browser test on one sign-in | AC3, AC4, AC6, AC9 | — | TODO | — |
+| C3 | Unplaced group | AC5 | AC6 | DONE | b21f1b3c |
+| C4 | Browser test on one sign-in | AC3, AC4, AC6, AC9 | — | IN_PROGRESS | — |
 
 ## Log
 
@@ -75,6 +75,39 @@ Not in this chunk: Unplaced (C3), browser test (C4).
 
 - 2026-12-23 C2 DONE d05516d2. Red first: all new tests failed. After: project 17, TrackerProjectPage 93, filters 17, AddCard 27, ColumnView 32, BoardFilterControls 11, useBoardPageActions 11, drag 5 passed, typecheck and `make check` pass. The project is filled in by `useBoardPageActions`, which also shows the message for a refused one.
 
+- 2026-12-23 C3 plan review round 1: APPROVED (0 CRITICAL, 5 warnings, all applied: the group scrolls on its own, a card dropped over it goes back, status shown as text from the catalog, done and canceled tasks tested, filters offered without columns). Plan verbatim:
+
+C3 plan — goal: a project's tasks without a column show in an "Unplaced" group on its Board, only when there are any (#480 AC5; advances AC6).
+
+1. Tests first (red). `BoardPageSurface.project.test.tsx`, with `project={{ id: 5, unplaced }}`: a region "Unplaced" before the first column with its count, each task's title, key and status; no region with an empty list; opening one lands on `/tracker/<key>`; it is no drag handle (no `aria-roledescription="sortable"`) and mounting sends no `moveCard`; a label filter keeps only matching ones, drops the region when none match, and "No cards match these filters." counts unplaced tasks as cards; Due this week matches a task by its end date (tasks without a column store their due date there); with zero columns the group still shows beside "No columns yet". `TrackerProjectPage.test.tsx`: from `listWorkItems`, only this project's `source: "tracker"` items reach the group, a placed (`source: "board"`) one and another project's do not.
+2. New `client/src/features/board/BoardUnplacedGroup.tsx`: a `w-72` section styled as a neutral dashed column, heading "Unplaced" with a count, a one-line hint "Not on the Board yet.", and a list of `Link`s to `/tracker/<key>` with key, title and the shared status glyph. Read-only: no drag, no menu.
+3. `BoardPageSurface`: `project` gains `unplaced: readonly WorkItem[]`. Visible ones are filtered with the same `cardFilter`, reading `dueDate ?? endDate` as the due date, and `noMatches` counts them. `BoardKanban` gets them as `unplaced` and renders the group first in the row, also when there are no columns.
+4. `TrackerProjectPage`: passes `data.projectItems.filter((item) => item.source === "tracker")`; it stays under 300 lines. The page's live events already keep `projectItems` fresh.
+5. Verify: `make test-focused` on both files plus filters, drag and BoardPage tests; `make check`; client typecheck.
+Not in this chunk: placing an unplaced task from the Board (the server's move route rejects a card without a column), the workspace Board and Timeline (#490), browser test (C4).
+
+- 2026-12-23 C3 DONE b21f1b3c. Red first: 9 new tests failed. After: project 24, boardCollisionDetection 13, TrackerProjectPage 94, filters 17, drag 5, BoardPage 23 passed, typecheck passes.
+- 2026-12-23 C4 plan review round 1: BLOCKED (2 CRITICAL: the project List has no "Board: <column>" badge, and AC4 wrongly said List opens the same page). Revised, with amendment A1.
+- 2026-12-23 C4 plan review round 2: APPROVED (0 CRITICAL). Warnings applied: held reads never reach the server early, both drags use one helper, the date is the workspace's today, filters are cleared at the end. `TrackerProjectPage.tsx` `onOpenItem` shows Timeline opens `/tracker/<key>`. Plan verbatim:
+
+C4 plan (revision 2) — goal: one browser test proves #480 AC1 to AC6 on an existing sign-in (AC9), and the PR gets project Board screenshots.
+
+1. `scripts/e2e/board-filters.e2e.mjs`, new test after "a project filter holds across ..." (#479). It uses the file's sign-in, project and labelled card, and moves only inside the app (`history.pushState` + `popstate`, as `timeline.e2e.mjs` does), so it adds no page load to the auth budget.
+2. Setup in the test: a card in the project through the API, then `UPDATE cards SET column_id = NULL WHERE id = $1 AND title = $2` with `pg` on `DATABASE_URL` (asserted to be set, `rowCount` asserted to be 1), as `invite-link.e2e.mjs` already does, because every API that creates tasks now gives them a column. Then a second project card, whose event refreshes the board. `finally` deletes the unplaced task through `/work-items/<key>`, releases routes and the request log, and returns to Tasks → Board.
+3. Flow:
+   a. In-app `/tracker/p/:id?view=board` lands on `/projects/:id?view=board` with Board pressed; `/projects/:id` has List pressed; click Board → URL has `view=board`.
+   b. Headings are "Unplaced" plus the workspace's column titles in `/board` order; both project cards shown in the first column's region, the due card (no project) absent, the unplaced task inside Unplaced and without a sortable role.
+   c. Filter by label (second card and Unplaced go), clear it, go through Timeline, List and Board.
+   d. No POST/PATCH/PUT/DELETE to `/cards`, `/work-items` or `/tracker/items` so far, and `{key, columnId, position, version, status}` of the project's rows from `GET /work-items` equal the snapshot from before opening. The log is proven to record by (f).
+   e. Reveal and click "Open details" of the labelled card: path `/tracker/<key>`; `page.goBack()` returns to `?view=board` with Board pressed. The unplaced task's link also opens `/tracker/<key>`; back again.
+   f. Drag the labelled card by its title (hover first, so the entry animation has settled; Filters popover closed) to the next column. While dragging, browser GETs of `/board` are held with `page.route`, so another file's event cannot reset the drag; the mouse is released once the card is inside the target region, `/cards/:id/move` answers 200, then the route is released. The card with its key is in that region, the request log now has the move, the API has the same key, the new column and a different status name, and the project List shows the row's `Status for <key>: <that status>` button.
+   g. Workspace Tasks shows it with the same key in the same column. With the label filter on, drag it back there; the project Board then shows it in the first column.
+   h. Planning: turn sprint planning on for the project and date the unplaced task today through the API. With Due this week on, the project Board keeps it in Unplaced while the undated cards go; every project row keeps its column and position.
+4. `scripts/ui-screenshots-collab.mjs`: after the project timeline shot, click Board on the same page and shoot "Project: Board" at the desktop size and at 375px, restoring the viewport in `finally`.
+5. Verify: `node --check`, `make lint`, the scripts' own unit tests, and the API half (create, NULL, work-items, move, settings, dates, delete) against a local server with its own Postgres and Redis. The browser half runs only in the PR's `ui-screenshots` job, so AC3, AC4, AC6 and AC9 stay FAILING until that job's e2e step is green.
+
+Proposed amendment A1 to AC4 (wording): "opens the task by its key, the same page the project's List and Timeline open" → "opens the task by its key, the same page the project's Timeline opens". Reason: a List row of a card with a column opens `/board/card/<id>` (workspace Tasks), today and unchanged. The project Board already behaves as the amended text says.
+
 ## Amendments
 
-None.
+- A1 2026-12-23 AC4 wording. Original: "opens the task by its key, the same page the project's List and Timeline open". New: "opens the task by its key, the same page the project's Timeline opens". A List row of a card with a column opens `/board/card/<id>` today and still does. advisor approval: wording only, it removes a false comparison and changes no behaviour or scope.
