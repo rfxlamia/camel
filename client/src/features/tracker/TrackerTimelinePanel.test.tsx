@@ -29,7 +29,11 @@ vi.mock("../../api", () => ({
 	},
 }));
 
-const project = { id: 3, phases: [] } as unknown as TrackerProject;
+const project = {
+	id: 3,
+	canManage: true,
+	phases: [],
+} as unknown as TrackerProject;
 const ms = (
 	id: number,
 	name: string,
@@ -214,6 +218,36 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 			expect(screen.queryByRole("list", { name: "Milestones" })).toBe(null),
 		);
 		expect(deleteTrackerMilestone).toHaveBeenCalledWith(7, 1);
+	});
+
+	it("shows a member the milestones without a way to change them", async () => {
+		listTrackerMilestones.mockResolvedValue({
+			milestones: [ms(1, "Beta", "2026-12-10")],
+		});
+		renderPanel({ ...project, canManage: false });
+		await waitFor(() => expect(milestoneList().textContent).toContain("Beta"));
+		expect(screen.queryByRole("button", { name: /milestone/i })).toBeNull();
+	});
+
+	it("keeps an open form and its text when the role is lost", async () => {
+		listTrackerMilestones.mockResolvedValue({ milestones: [] });
+		const view = renderPanel();
+		fireEvent.click(screen.getByRole("button", { name: "Add milestone" }));
+		const name = screen.getByLabelText("Name") as HTMLInputElement;
+		fireEvent.change(name, { target: { value: "GA" } });
+		view.rerender(
+			<TrackerTimelinePanel
+				workspaceId={7}
+				project={{ ...project, canManage: false }}
+				itemsByPhase={new Map()}
+			/>,
+		);
+		expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(
+			"GA",
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByRole("button", { name: "Add milestone" })).toBeNull();
+		await act(async () => {});
 	});
 
 	it("shows only the newest list when loads finish out of order", async () => {

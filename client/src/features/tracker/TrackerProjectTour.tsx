@@ -2,6 +2,8 @@ import type { Driver } from "driver.js";
 import { useEffect, useRef } from "react";
 
 interface Props {
+	/** Whether the viewer may add phases and milestones. */
+	canManage: boolean;
 	/** The person finished or closed the tour. */
 	onEnd: () => void;
 	/** The tour could not be loaded or shown. */
@@ -55,7 +57,7 @@ export function TrackerProjectTour(props: Props) {
 						if (!dialogTookOver) focusPage();
 						handlers.current.onEnd();
 					});
-				});
+				}, handlers.current.canManage);
 				document.addEventListener("focusin", giveWay);
 			})
 			.catch(() => {

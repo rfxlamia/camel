@@ -57,7 +57,7 @@ function Host({
 					</button>
 				)}
 			</main>
-			{running && <TrackerProjectTour {...props} />}
+			{running && <TrackerProjectTour canManage {...props} />}
 		</>
 	);
 }

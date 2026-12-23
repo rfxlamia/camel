@@ -6,8 +6,12 @@ import "./projectTour.css";
  * Shows the tour of a project page. Loaded on demand (see TrackerProjectTour).
  * A step whose target is not on the current view is shown centred, so its text
  * says where to look. `onEnd` also runs when the caller destroys the tour.
+ * `canManage` says whether the viewer may add phases and milestones.
  */
-export function startProjectTour(onEnd: () => void): Driver {
+export function startProjectTour(
+	onEnd: () => void,
+	canManage: boolean,
+): Driver {
 	const tour = driver({
 		popoverClass: "project-tour",
 		overlayColor: "var(--ui-scrim)",
@@ -38,8 +42,9 @@ export function startProjectTour(onEnd: () => void): Driver {
 				element: '[data-tour="add-phase"], [data-tour="add-milestone"]',
 				popover: {
 					title: "Phases and milestones",
-					description:
-						"Add phases in the List and milestones on the Timeline when the work needs a schedule.",
+					description: `${
+						canManage ? "Add" : "Owners, Admins and this project's managers add"
+					} phases in the List and milestones on the Timeline when the work needs a schedule.`,
 				},
 			},
 			{

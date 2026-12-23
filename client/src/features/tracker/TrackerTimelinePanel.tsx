@@ -32,6 +32,7 @@ export function TrackerTimelinePanel({
 		controls;
 	const milestones = useTrackerMilestones(workspaceId, project.id, project);
 	const dependencies = useProjectDependencies(workspaceId, project.id, project);
+	const canManage = project.canManage ?? false;
 	const errors = [
 		milestones.error,
 		dependencies.error && "Couldn't load task links.",
@@ -42,6 +43,7 @@ export function TrackerTimelinePanel({
 			<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 @min-[48rem]/project:justify-end @min-[48rem]/project:py-3 @min-[48rem]/project:pl-0 md:px-6 any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11 any-pointer-coarse:[&_input]:min-h-11">
 				<GanttWindowControls controls={controls} />
 				<TrackerMilestoneForm
+					canAdd={canManage}
 					defaultDate={
 						today >= windowStart && today <= windowEnd ? today : windowStart
 					}
@@ -69,7 +71,7 @@ export function TrackerTimelinePanel({
 					today={today}
 					milestones={milestones.milestones}
 					links={dependencies.links}
-					onRemoveMilestone={milestones.remove}
+					onRemoveMilestone={canManage ? milestones.remove : undefined}
 					onOpenItem={onOpenItem}
 					onReschedule={onReschedule}
 				/>

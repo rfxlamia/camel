@@ -2431,6 +2431,12 @@ describe("TrackerProjectPage project settings", () => {
 			await runTour();
 			press("ArrowRight");
 			await screen.findByRole("dialog", { name: "Phases and milestones" });
+			// It tells only people who can add them to do so.
+			expect(popover()?.textContent).toContain(
+				canManage
+					? "Add phases in the List"
+					: "Owners, Admins and this project's managers add phases in the List",
+			);
 			press("ArrowRight");
 			await waitFor(() =>
 				expect(popover()?.textContent).toContain("Step 3 of 3"),
@@ -2602,6 +2608,16 @@ describe("TrackerProjectPage project settings", () => {
 			const dialog = await openSettings();
 			expect(dialog.getByRole("button", { name: "Remove Ana" })).toBeTruthy();
 			expect(dialog.queryByText(/^@/)).toBeNull();
+		});
+
+		it("says what managers can do", async () => {
+			render(<TrackerProjectPage />);
+			const dialog = await openSettings();
+			expect(
+				dialog.getByText(
+					"Managers can rename this project and change its icon, planning settings, phases and milestones.",
+				),
+			).toBeTruthy();
 		});
 
 		it("says when a project has no manager", async () => {

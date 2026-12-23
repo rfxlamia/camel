@@ -413,6 +413,73 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project governance", () => {
 		});
 	});
 
+	describe("milestones", () => {
+		const refusal =
+			"Only Owners, Admins and this project's managers can change this project's milestones.";
+		let milestoneId: number;
+		const path = (id = projectId) => `${PROJECTS}/${id}/milestones`;
+		const add = (id = projectId) =>
+			request(app)
+				.post(path(id))
+				.send({ name: "GA", startDate: "2026-12-18", endDate: "2026-12-18" });
+		const remove = (id = milestoneId) =>
+			request(app).delete(`${BASE}/tracker/milestones/${id}`);
+		const names = async () =>
+			(
+				await q(
+					"SELECT name FROM tracker_milestones WHERE project_id = $1 ORDER BY name",
+					[projectId],
+				)
+			).map((row) => row.name);
+
+		beforeEach(async () => {
+			milestoneId = await insertedId(
+				`INSERT INTO tracker_milestones (workspace_id, project_id, name, start_date, end_date)
+				 VALUES ($1, $2, 'Beta', '2026-12-10', '2026-12-10')`,
+				[WORKSPACE_ID, projectId],
+			);
+		});
+
+		it.each(MANAGERS)("can be added and removed by the %s", async (who) => {
+			actAs(who);
+			expect((await add()).status).toBe(201);
+			expect((await remove()).status).toBe(204);
+			expect(await names()).toEqual(["GA"]);
+		});
+
+		it.each(
+			except(MANAGERS),
+		)("refuse changes by the %s, who can see them", async (who) => {
+			actAs(who);
+			await expectRefused(() => add(), refusal);
+			await expectRefused(() => remove(), refusal);
+			const res = await request(app).get(path());
+			expect(res.status).toBe(200);
+			expect(res.body.milestones).toHaveLength(1);
+		});
+
+		it("answer 404 to a member when the milestone or project is gone", async () => {
+			actAs("member");
+			const gone = 2147483000;
+			expect((await add(gone)).status).toBe(404);
+			expect((await remove(gone)).status).toBe(404);
+			await q("UPDATE tracker_projects SET deleted_at = now() WHERE id = $1", [
+				projectId,
+			]);
+			expect((await add()).status).toBe(404);
+			expect((await remove()).status).toBe(404);
+		});
+
+		it.each([
+			["added", () => add()],
+			["removed", () => remove()],
+		])("cannot be %s by a manager who was removed just before", async (_what, send) => {
+			const res = await whileManagerIsRemoved(send);
+			expect(res.status).toBe(403);
+			expect(await names()).toEqual(["Beta"]);
+		});
+	});
+
 	describe("tasks of a project the member does not manage", () => {
 		let build: number;
 		let launch: number;

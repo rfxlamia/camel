@@ -95,7 +95,9 @@ describe("Tracker form fields (C17)", () => {
 	});
 
 	it("uses default shared fields in the milestone form and keeps them required", () => {
-		render(<TrackerMilestoneForm defaultDate="2026-12-19" onAdd={vi.fn()} />);
+		render(
+			<TrackerMilestoneForm canAdd defaultDate="2026-12-19" onAdd={vi.fn()} />,
+		);
 		fireEvent.click(screen.getByRole("button", { name: "Add milestone" }));
 		for (const name of ["Name", "Start date", "End date"]) {
 			const field = screen.getByLabelText(name) as HTMLInputElement;

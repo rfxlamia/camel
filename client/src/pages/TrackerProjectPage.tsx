@@ -262,6 +262,7 @@ export default function TrackerProjectPage() {
 
 			{panel === "tour" && (
 				<TrackerProjectTour
+					canManage={project.canManage ?? false}
 					onEnd={() => showPanel(null)}
 					onFailed={() => {
 						showPanel(null);
