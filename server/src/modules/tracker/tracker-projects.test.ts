@@ -198,7 +198,17 @@ describe("POST /tracker/projects", () => {
 });
 
 describe("PATCH /tracker/projects/:id", () => {
-	it("renames the project when the version matches", async () => {
+	it("renames the project and returns its phases when the version matches", async () => {
+		mockSelectFrom.mockImplementation((table: string) =>
+			chainable(
+				table === "tracker_phases"
+					? [
+							{ id: 9, project_id: 3, name: "Planning", position: 1024 },
+							{ id: 7, project_id: 3, name: "Delivery", position: 2048 },
+						]
+					: [],
+			),
+		);
 		mockUpdateTable.mockImplementation((table: string) => ({
 			set: vi.fn((values: unknown) => {
 				updatedSets.push({ table, values });
@@ -210,6 +220,10 @@ describe("PATCH /tracker/projects/:id", () => {
 			.send({ name: "Rilis v3", version: 1 });
 		expect(res.status).toBe(200);
 		expect(res.body.name).toBe("Rilis v3");
+		expect(res.body.phases).toEqual([
+			expect.objectContaining({ id: 9, name: "Planning" }),
+			expect.objectContaining({ id: 7, name: "Delivery" }),
+		]);
 	});
 
 	it("returns 409 for a stale version on rename", async () => {
