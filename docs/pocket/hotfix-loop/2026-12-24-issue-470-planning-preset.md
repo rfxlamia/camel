@@ -134,5 +134,8 @@ Assumed defaults:
   4. Nothing changes in `GlobalSearch`: it already falls back to the main region when the element it was opened from is gone.
   5. Verify: focused tour and page tests, `make typecheck`, `make check`, the serial e2e, and the same palette walk in the browser; then `make test-gate` and all criteria again.
 - 2026-12-24 C8 DONE 3fc26f9e. Red first (2 component tests and the browser test), then green: TrackerProjectTour 17, TrackerProjectPage 106, useProjectPanel 7, `npm run test:e2e:serial` 3 passed; `make typecheck` exit 0 before the commit, `make check` exit 0 on it. Walked again in the browser.
+- 2026-12-24 Close-out restarted on f87027e9. The first `make test-gate` failed in 2 of 1914 server tests (`auth/connections.test.ts`, `ticket-intake/routes.test.ts`), both with a 404 from an in-process app. This branch has no diff in `server/`, both files passed 3 of 3 runs alone, and #321 already lists this kind of flake, so nothing was filed. The full rerun on the same commit: exit 0 (guards 184, server 1914 passed and 91 skipped, client 3043, feature modules 192).
+- 2026-12-24 All criteria re-verified on f87027e9 (code as of 3fc26f9e): TrackerProjectPresetDialog 33, ProjectsPage 21, TrackerProjectCreateModal 6, TrackerProjectTour 17, useProjectPanel 7, TrackerProjectPage 106; settings integration test 34 on a throwaway database; `npm run test:e2e:serial` 3 passed; `make typecheck` and `make check` exit 0.
+- 2026-12-24 Audit round 2 on f87027e9 (fresh auditor): PASS, all seven criteria MET, no closing keyword in the commits. The bug hunt runs once per PR and was not repeated.
 
 ## Amendments
