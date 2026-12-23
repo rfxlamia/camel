@@ -136,8 +136,12 @@ describe("useFocusTaskChoice (#363)", () => {
 		fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
 		expect(screen.queryByRole("dialog")).toBeNull();
 
-		fireEvent.click(screen.getByRole("button", { name: "Pick" }));
-		await screen.findByRole("dialog");
+		// act, not findByRole: the dialog attaches its Escape listener in an effect,
+		// which can run after the dialog is already in the DOM (#467).
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Pick" }));
+		});
+		expect(screen.getByRole("dialog")).toBeTruthy();
 		fireEvent.keyDown(document, { key: "Escape" });
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(switchTo).not.toHaveBeenCalled();
