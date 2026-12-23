@@ -1,6 +1,6 @@
 import { type RawBuilder, sql } from "kysely";
 import type { AuthUser } from "../auth.js";
-import type { DBExecutor } from "../db/kysely.js";
+import type { DBExecutor, DBTransaction } from "../db/kysely.js";
 import { recordTrackerItemActivity } from "../lib/tracker-item-activity.js";
 import { classifyColumnlessWriteFailure } from "./classify-columnless-write-failure.js";
 
@@ -137,7 +137,7 @@ async function updateTrackerStatus(
 }
 
 async function recordTrackerStatusActivity(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	params: TrackerItemStatusChangeParams,
 	item: TrackerStatusChangeItem,
 ): Promise<void> {
@@ -161,7 +161,7 @@ async function recordTrackerStatusActivity(
  * cards cannot leak into the Tracker mutation path.
  */
 export async function applyTrackerItemStatusChange(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	params: TrackerItemStatusChangeParams,
 ): Promise<TrackerItemStatusChangeResult> {
 	const item = await loadTrackerStatusChangeItem(trx, params);

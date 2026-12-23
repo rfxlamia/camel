@@ -1,6 +1,6 @@
 import type { Selectable } from "kysely";
 import type { AuthUser } from "../auth.js";
-import { type DBExecutor, db } from "../db/kysely.js";
+import { type DBExecutor, type DBTransaction, db } from "../db/kysely.js";
 import type { Cards } from "../db/types.js";
 import type { MyWorkSource } from "../modules/my-work/index.js";
 import { applyBoardCardStatusChange } from "./board-card-status-change.js";
@@ -194,7 +194,7 @@ function unchangedResult(item: AuthorizedMarkDoneItem): MyWorkMarkDoneResult {
 }
 
 async function markSourceDone(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	context: DoneCommandContext,
 ): Promise<MyWorkMarkDoneResult> {
 	const { input } = context;
@@ -248,7 +248,7 @@ async function markSourceDone(
 }
 
 async function markDoneInTransaction(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	context: DoneCommandContext,
 ): Promise<MyWorkMarkDoneResult> {
 	if (!(await membershipExists(trx, context.input))) {
