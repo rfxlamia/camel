@@ -176,8 +176,12 @@ function inProjectItem(
 let sseHandler: ((e: { type: string }) => void) | undefined;
 
 function Location() {
-	const { pathname } = useLocation();
-	return <p data-testid="location">{pathname}</p>;
+	const { pathname, state } = useLocation();
+	return (
+		<p data-testid="location" data-state={JSON.stringify(state)}>
+			{pathname}
+		</p>
+	);
 }
 
 function renderPage() {
@@ -335,9 +339,10 @@ describe("ProjectsPage", () => {
 	});
 
 	it.each([
-		["Open project", "/projects/1"],
-		["Done", "/projects"],
-	])("%s leaves the first steps", async (name, path) => {
+		["Open project", "/projects/1", "null"],
+		["Take the tour", "/projects/1", '{"tour":true}'],
+		["Done", "/projects", ""],
+	])("%s leaves the first steps", async (name, path, state) => {
 		mockCreateTrackerProject.mockResolvedValue(releaseProject);
 		mockUpdateSettings.mockResolvedValue(releaseProject);
 		await createProject();
@@ -351,7 +356,9 @@ describe("ProjectsPage", () => {
 				screen.getByRole("button", { name: /^new project$/i }),
 			);
 		} else {
-			expect(screen.getByTestId("location").textContent).toBe(path);
+			const location = screen.getByTestId("location");
+			expect(location.textContent).toBe(path);
+			expect(location.dataset.state).toBe(state);
 		}
 	});
 

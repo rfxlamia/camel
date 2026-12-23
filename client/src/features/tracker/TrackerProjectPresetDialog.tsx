@@ -1,4 +1,10 @@
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import {
+	type RefObject,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { api } from "../../api";
 import { failureStatus, projectSaveError } from "./projectSaveError";
 import { TrackerModalDialog } from "./TrackerModalDialog";
@@ -20,6 +26,8 @@ interface Props {
 	onSaved: () => void;
 	/** The person wants to go to the new project. */
 	onOpen: () => void;
+	/** As onOpen, and start the project's tour there. */
+	onTour: () => void;
 	onClose: () => void;
 }
 
@@ -45,6 +53,7 @@ export default function TrackerProjectPresetDialog({
 	returnFocusRef,
 	onSaved,
 	onOpen,
+	onTour,
 	onClose,
 }: Props) {
 	const radioName = useId();
@@ -58,8 +67,9 @@ export default function TrackerProjectPresetDialog({
 	const versionRef = useRef(project.version);
 	const [error, setError] = useState<string | null>(null);
 
-	// Runs after the shell's own effect, which moves lost focus to Close.
-	useEffect(() => {
+	// The button that had focus is gone. Before paint, so that focus is never
+	// lost and the shell's own effect has nothing to repair.
+	useLayoutEffect(() => {
 		if (saved) openRef.current?.focus();
 	}, [saved]);
 
@@ -118,6 +128,7 @@ export default function TrackerProjectPresetDialog({
 					preset={preset}
 					openRef={openRef}
 					onOpen={onOpen}
+					onTour={onTour}
 					onDone={onClose}
 				/>
 			</TrackerModalDialog>
@@ -166,7 +177,7 @@ export default function TrackerProjectPresetDialog({
 
 			<p aria-live="polite" className="mt-3 text-sm">
 				{preset
-					? `We recommend ${preset.name}. It ${preset.sprintsEnabled ? "turns sprint planning on" : "leaves sprint planning off"} and time estimates off. You can change both below.`
+					? `We recommend ${preset.name}. It ${preset.sprintsEnabled ? "turns sprint planning on" : "leaves sprint planning off"} and leaves time estimates off. You can change both below.`
 					: "Pick an answer to see our recommendation."}
 			</p>
 			{preset && (

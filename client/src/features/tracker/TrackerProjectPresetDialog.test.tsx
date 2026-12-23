@@ -33,7 +33,12 @@ const project: TrackerProject = {
 };
 
 function renderDialog() {
-	const props = { onSaved: vi.fn(), onOpen: vi.fn(), onClose: vi.fn() };
+	const props = {
+		onSaved: vi.fn(),
+		onOpen: vi.fn(),
+		onTour: vi.fn(),
+		onClose: vi.fn(),
+	};
 	render(
 		<TrackerProjectPresetDialog
 			workspaceId={7}
@@ -102,7 +107,7 @@ describe("TrackerProjectPresetDialog", () => {
 		expect(
 			screen.getByText(
 				new RegExp(
-					`We recommend ${name}\\. .*${sprints ? "turns sprint planning on" : "leaves sprint planning off"}`,
+					`We recommend ${name}\\. .*${sprints ? "turns sprint planning on" : "leaves sprint planning off"} and leaves time estimates off`,
 				),
 			),
 		).toBeTruthy();
@@ -423,6 +428,19 @@ describe("TrackerProjectPresetDialog first steps", () => {
 		leave();
 		expect(props.onClose).toHaveBeenCalledTimes(1);
 		expect(props.onOpen).not.toHaveBeenCalled();
+	});
+
+	it("offers the tour only here, and only as a choice", async () => {
+		const props = renderDialog();
+		fireEvent.click(radio("We schedule phases"));
+		expect(screen.queryByRole("button", { name: /tour/ })).toBeNull();
+		fireEvent.click(button("Use Waterfall"));
+		await savedStep(props);
+		expect(props.onTour).not.toHaveBeenCalled();
+		fireEvent.click(button("Take the tour"));
+		expect(props.onTour).toHaveBeenCalledTimes(1);
+		expect(props.onOpen).not.toHaveBeenCalled();
+		expect(updateTrackerProjectSettings).toHaveBeenCalledTimes(1);
 	});
 
 	it("opens the project", async () => {

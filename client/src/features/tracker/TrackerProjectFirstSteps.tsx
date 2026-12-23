@@ -9,6 +9,8 @@ interface Props {
 	preset: ProjectPreset;
 	openRef: RefObject<HTMLButtonElement | null>;
 	onOpen: () => void;
+	/** Opens the project and starts its tour. */
+	onTour: () => void;
 	onDone: () => void;
 }
 
@@ -17,6 +19,7 @@ export function TrackerProjectFirstSteps({
 	preset,
 	openRef,
 	onOpen,
+	onTour,
 	onDone,
 }: Props) {
 	const stepsId = useId();
@@ -36,6 +39,9 @@ export function TrackerProjectFirstSteps({
 			<div className="mt-4 flex flex-wrap justify-end gap-2">
 				<button type="button" onClick={onDone} className={secondaryButtonClass}>
 					Done
+				</button>
+				<button type="button" onClick={onTour} className={secondaryButtonClass}>
+					Take the tour
 				</button>
 				<button
 					ref={openRef}

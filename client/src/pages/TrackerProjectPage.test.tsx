@@ -9,7 +9,7 @@ import {
 	within,
 } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { MemoryRouter, useLocation } from "react-router";
+import { type InitialEntry, MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackerItem } from "../types";
 
@@ -106,7 +106,7 @@ const project = makeProject({
 	phases: [persiapan, pengembangan],
 });
 
-function render(view: ReactElement, initialEntries?: string[]) {
+function render(view: ReactElement, initialEntries?: InitialEntry[]) {
 	return renderView(view, {
 		wrapper: initialEntries
 			? ({ children }) => (
@@ -2357,6 +2357,18 @@ describe("TrackerProjectPage project settings", () => {
 
 			// It can be taken again.
 			await runTour();
+		});
+
+		it("starts when the first steps asked for it", async () => {
+			render(<TrackerProjectPage />, [
+				{ pathname: "/projects/1", state: { tour: true } },
+			]);
+			await screen.findByRole("dialog", { name: FIRST });
+			press("Escape");
+			await waitFor(() => expect(popover()).toBeNull());
+			await expectNothingOpen();
+			expect(mockUpdateSettings).not.toHaveBeenCalled();
+			expect(mockUpdateTrackerProject).not.toHaveBeenCalled();
 		});
 
 		it("waits for a running save", async () => {

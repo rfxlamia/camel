@@ -58,6 +58,9 @@ function ProjectsPageContent() {
 		[items, projects, search],
 	);
 
+	const openProject = (state?: { tour: true }) =>
+		navigate(`/projects/${newProject?.id}`, { state });
+
 	if (activeWorkspaceId === null) return null;
 
 	const nothingLoaded = items.length === 0 && projects.length === 0;
@@ -125,7 +128,8 @@ function ProjectsPageContent() {
 					project={newProject}
 					returnFocusRef={createButtonRef}
 					onSaved={() => void loadData()}
-					onOpen={() => navigate(`/projects/${newProject.id}`)}
+					onOpen={() => openProject()}
+					onTour={() => openProject({ tour: true })}
 					onClose={() => setNewProject(null)}
 				/>
 			)}
