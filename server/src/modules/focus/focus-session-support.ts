@@ -1,6 +1,8 @@
+import type { Transaction } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { applyAction, type FocusAction } from "../../core/focus-session.js";
-import { type DBExecutor, db } from "../../db/kysely.js";
+import { db } from "../../db/kysely.js";
+import type { DB } from "../../db/types.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import type { publishEvent } from "../../realtime.js";
@@ -30,7 +32,6 @@ export type FocusHandlerDeps = {
 	transact: FocusTransaction;
 	now: () => Date;
 	publish: typeof publishEvent;
-	recordFocusActivity: RecordFocusActivity;
 };
 
 export function buildLifecyclePatch(
@@ -81,13 +82,12 @@ export async function insertFocusSession(
 }
 
 export async function autoFinishMissingTask(
-	repo: FocusSessionRepo,
+	transact: FocusTransaction,
 	session: FocusSessionRow,
 	actor: AuthUser,
 	workspaceId: number,
 	now: Date,
 	publish: typeof publishEvent,
-	recordFocusActivity: RecordFocusActivity,
 ): Promise<{
 	autoFinished: { reason: "task_missing"; taskKey: string | null };
 } | null> {
@@ -101,16 +101,26 @@ export async function autoFinishMissingTask(
 		now,
 	);
 
-	const updated = await repo.update(
-		session.id,
-		{
-			state: "finished",
-			accumulated_seconds: finished.accumulatedSeconds,
-			running_since: null,
-			finished_at: now,
-		},
-		session.version,
-	);
+	const updated = await transact(workspaceId, async (tx) => {
+		const changed = await tx.repo.update(
+			session.id,
+			{
+				state: "finished",
+				accumulated_seconds: finished.accumulatedSeconds,
+				running_since: null,
+				finished_at: now,
+			},
+			session.version,
+		);
+		if (!changed) return null;
+		await tx.recordFocusActivity({
+			actor,
+			workspaceId,
+			sessionId: session.id,
+			action: "auto_finish",
+		});
+		return changed;
+	});
 
 	if (!updated) {
 		return null;
@@ -123,13 +133,6 @@ export async function autoFinishMissingTask(
 		payload: { session: null },
 	});
 
-	await recordFocusActivity({
-		actor,
-		workspaceId,
-		sessionId: session.id,
-		action: "auto_finish",
-	});
-
 	return {
 		autoFinished: {
 			reason: "task_missing",
@@ -138,9 +141,9 @@ export async function autoFinishMissingTask(
 	};
 }
 
-function focusActivityRecorder(executor: DBExecutor): RecordFocusActivity {
+function focusActivityRecorder(trx: Transaction<DB>): RecordFocusActivity {
 	return ({ actor, workspaceId, sessionId, action }) =>
-		recordActivity(executor, actor, workspaceId, "focus_session", {
+		recordActivity(trx, actor, workspaceId, "focus_session", {
 			cardId: null,
 			payload: {
 				kind: "focus_session",
@@ -151,8 +154,6 @@ function focusActivityRecorder(executor: DBExecutor): RecordFocusActivity {
 			},
 		});
 }
-
-export const defaultRecordFocusActivity = focusActivityRecorder(db);
 
 export const focusTransaction: FocusTransaction = (workspaceId, run) =>
 	db.transaction().execute(async (trx) => {

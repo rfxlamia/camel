@@ -124,7 +124,6 @@ function createApp(deps: RouterDeps) {
 			run({ repo: deps.repo, recordFocusActivity }),
 		now: deps.now ?? (() => FIXED_DATE),
 		publish,
-		recordFocusActivity,
 	});
 
 	const app = express();

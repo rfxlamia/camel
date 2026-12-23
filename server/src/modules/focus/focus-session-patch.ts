@@ -12,7 +12,7 @@ import {
 } from "./focus-session-support.js";
 
 export function createFocusPatchHandler(deps: FocusHandlerDeps) {
-	const { repo, now, publish, recordFocusActivity } = deps;
+	const { repo, transact, now, publish } = deps;
 	return async (req: Request, res: Response) => {
 		const actor = req.user!;
 		const workspaceId = req.workspace!.workspaceId;
@@ -59,11 +59,21 @@ export function createFocusPatchHandler(deps: FocusHandlerDeps) {
 			throw error;
 		}
 
-		const updated = await repo.update(
-			sessionId,
-			buildLifecyclePatch(action, nextSnapshot, actionAt),
-			expectedVersion,
-		);
+		const updated = await transact(workspaceId, async (tx) => {
+			const changed = await tx.repo.update(
+				sessionId,
+				buildLifecyclePatch(action, nextSnapshot, actionAt),
+				expectedVersion,
+			);
+			if (!changed) return null;
+			await tx.recordFocusActivity({
+				actor,
+				workspaceId,
+				sessionId: changed.id,
+				action,
+			});
+			return changed;
+		});
 
 		if (!updated) {
 			const current = await repo.findActive(actor.id, workspaceId);
@@ -82,13 +92,6 @@ export function createFocusPatchHandler(deps: FocusHandlerDeps) {
 			payload: {
 				session: action === "finish" ? null : session,
 			},
-		});
-
-		await recordFocusActivity({
-			actor,
-			workspaceId,
-			sessionId: updated.id,
-			action,
 		});
 
 		return res.json({ session });

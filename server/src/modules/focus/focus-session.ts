@@ -14,13 +14,9 @@ import {
 	createFocusSessionRepo,
 	type FocusSessionRepo,
 } from "./focus-session-repo.js";
-import {
-	type RecordFocusActivity,
-	serializeFocusSession,
-} from "./focus-session-serialize.js";
+import { serializeFocusSession } from "./focus-session-serialize.js";
 import {
 	autoFinishMissingTask,
-	defaultRecordFocusActivity,
 	type FocusTransaction,
 	focusTransaction,
 } from "./focus-session-support.js";
@@ -49,19 +45,15 @@ export function createFocusSessionRouter(deps: {
 	transact: FocusTransaction;
 	now?: () => Date;
 	publish?: typeof publishEvent;
-	recordFocusActivity?: RecordFocusActivity;
 }) {
-	const repo = deps.repo;
+	const { repo, transact } = deps;
 	const now = deps.now ?? (() => new Date());
 	const publish = deps.publish ?? publishEvent;
-	const recordFocusActivity =
-		deps.recordFocusActivity ?? defaultRecordFocusActivity;
 	const handlerDeps = {
 		repo,
-		transact: deps.transact,
+		transact,
 		now,
 		publish,
-		recordFocusActivity,
 	};
 
 	const router = Router({ mergeParams: true });
@@ -83,13 +75,12 @@ export function createFocusSessionRouter(deps: {
 		);
 		if (!task) {
 			const autoFinish = await autoFinishMissingTask(
-				repo,
+				transact,
 				session,
 				actor,
 				workspaceId,
 				now(),
 				publish,
-				recordFocusActivity,
 			);
 			if (autoFinish) {
 				return res.json({ session: null, ...autoFinish });

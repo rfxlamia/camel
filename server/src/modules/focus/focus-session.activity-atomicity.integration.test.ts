@@ -376,3 +376,154 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 	},
 );
+
+const lifecycle = [
+	{ action: "start", from: "ready", to: "running" },
+	{ action: "pause", from: "running", to: "paused" },
+	{ action: "resume", from: "paused", to: "running" },
+	{ action: "finish", from: "running", to: "finished" },
+];
+
+async function insertSessionIn(state: string): Promise<number> {
+	const id = await insertSession(taskA);
+	await pool.query(
+		`UPDATE focus_sessions
+     SET state = $2, running_since = CASE WHEN $2 = 'running' THEN now() END
+     WHERE id = $1`,
+		[id, state],
+	);
+	return id;
+}
+
+async function insertOrphanedSession(): Promise<number> {
+	const id = await insertSessionIn("running");
+	await pool.query("UPDATE cards SET deleted_at = now() WHERE id = $1", [
+		taskA,
+	]);
+	return id;
+}
+
+function patch(action: string, sessionId: number, version = 1) {
+	return request(app).patch(sessionUrl).send({ action, sessionId, version });
+}
+
+describe.skipIf(!process.env.RUN_INTEGRATION)(
+	"changing and auto-finishing focus is atomic with its activity (#494)",
+	() => {
+		it.each(
+			lifecycle,
+		)("keeps the session when the activity write of $action fails", async ({
+			action,
+			from,
+		}) => {
+			const id = await insertSessionIn(from);
+			await expectRollback(() => patch(action, id));
+		});
+
+		it("keeps the session when the activity write of an auto-finish fails", async () => {
+			await insertOrphanedSession();
+			await expectRollback(() => request(app).get(sessionUrl));
+		});
+
+		it.each(
+			lifecycle,
+		)("publishes $action after its activity is committed", async ({
+			action,
+			from,
+			to,
+		}) => {
+			const id = await insertSessionIn(from);
+			const seen = captureActivitiesAtPublish();
+
+			const res = await patch(action, id);
+
+			expect(res.status).toBe(200);
+			expect(res.body.session).toMatchObject({ id, state: to, version: 2 });
+			expect(await sessions()).toMatchObject([{ id, state: to, version: 2 }]);
+			await expectRecordedThenPublished(
+				seen,
+				action,
+				id,
+				action === "finish" ? null : res.body.session,
+			);
+		});
+
+		it("publishes an auto-finish after its activity is committed", async () => {
+			const id = await insertOrphanedSession();
+			const seen = captureActivitiesAtPublish();
+
+			const res = await request(app).get(sessionUrl);
+
+			expect(res.status).toBe(200);
+			expect(res.body).toEqual({
+				session: null,
+				autoFinished: { reason: "task_missing", taskKey: null },
+			});
+			expect(await sessions()).toMatchObject([{ id, state: "finished" }]);
+			await expectRecordedThenPublished(seen, "auto_finish", id, null);
+		});
+
+		it("answers 409 for a stale change and records nothing", async () => {
+			const id = await insertSessionIn("ready");
+
+			const res = await patch("start", id, 9);
+
+			expect(res.status).toBe(409);
+			expect(res.body).toMatchObject({
+				code: "version_conflict",
+				session: { id, state: "ready" },
+			});
+			expect(await activities()).toEqual([]);
+			expect(mockPublishEvent).not.toHaveBeenCalled();
+		});
+
+		// Member removal locks the workspace, then the session.
+		it.each([
+			{
+				name: "a change",
+				insert: () => insertSessionIn("ready"),
+				send: (id: number) => patch("start", id),
+				status: 409,
+			},
+			{
+				name: "an auto-finish",
+				insert: insertOrphanedSession,
+				send: () => request(app).get(sessionUrl),
+				status: 200,
+			},
+		])("waits for the workspace lock without holding the session in $name", async ({
+			insert,
+			send,
+			status,
+		}) => {
+			const id = await insert();
+			const holder = await pool.connect();
+			let pending: Promise<request.Response> | undefined;
+			try {
+				const { rows } = await holder.query("SELECT pg_backend_pid() AS pid");
+				await holder.query("BEGIN");
+				await holder.query("SET LOCAL lock_timeout = '300ms'");
+				await holder.query(
+					"SELECT id FROM workspaces WHERE id = $1 FOR UPDATE",
+					[WORKSPACE_ID],
+				);
+				pending = send(id).then((res) => res);
+				await waitUntilBlockedBy(rows[0].pid);
+				await holder.query(
+					"UPDATE focus_sessions SET version = version + 1 WHERE id = $1",
+					[id],
+				);
+				await holder.query("COMMIT");
+				const res = await pending;
+				expect(res.status).toBe(status);
+				if (status === 200) expect(res.body).toEqual({ session: null });
+			} finally {
+				await holder.query("ROLLBACK");
+				holder.release();
+				await pending;
+			}
+			expect(await activities()).toEqual([]);
+			expect(mockPublishEvent).not.toHaveBeenCalled();
+		});
+	},
+);
