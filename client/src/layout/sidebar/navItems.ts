@@ -20,6 +20,8 @@ export interface NavItem {
 	icon: LucideIcon;
 	/** Literal pastel tile classes for the page header (Tailwind needs literals). */
 	tint?: string;
+	/** Lowercase words that also find the page in search, such as an old name. */
+	searchTerms?: string;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -32,7 +34,8 @@ export const NAV_ITEMS: NavItem[] = [
 	{ to: "/focus", label: "Focus", icon: Timer },
 	{
 		to: "/board",
-		label: "Board",
+		label: "Tasks",
+		searchTerms: "board",
 		icon: SquareKanban,
 		tint: "bg-cat-peach-200 text-cat-peach-700",
 	},

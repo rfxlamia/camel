@@ -86,7 +86,11 @@ export function GlobalSearch() {
 	const { openSettings } = useSettingsModal();
 	const term = query.trim().toLowerCase();
 	const pages = visibleNav(NAV_ITEMS, focusModeEnabled, hasActiveFocusSession)
-		.filter((page) => page.label.toLowerCase().includes(term))
+		.filter(
+			(page) =>
+				page.label.toLowerCase().includes(term) ||
+				page.searchTerms?.includes(term),
+		)
 		.map((page) => ({ title: page.label, href: page.to, kind: "page" }));
 	const rows: Row[] = [...pages, ...remote.rows];
 	const active = Math.min(selected, Math.max(0, rows.length - 1));

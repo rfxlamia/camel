@@ -492,7 +492,7 @@ async function gotoMyWork() {
 }
 
 async function gotoBoard() {
-	await mainNav().getByRole("link", { name: "Board", exact: true }).click();
+	await mainNav().getByRole("link", { name: "Tasks", exact: true }).click();
 	await page.getByRole("button", { name: /^Filters/ }).waitFor();
 }
 
@@ -690,7 +690,7 @@ test("Board view tabs keep the chosen List or Board view across navigation (#433
 	const selected = async (name) =>
 		(await viewTab(name).getAttribute("aria-selected")) === "true";
 	const openBoard = async (expected) => {
-		await mainNav().getByRole("link", { name: "Board", exact: true }).click();
+		await mainNav().getByRole("link", { name: "Tasks", exact: true }).click();
 		await page.waitForFunction(
 			(name) =>
 				[...document.querySelectorAll('[role="tab"]')].some(

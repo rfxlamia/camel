@@ -84,7 +84,7 @@ vi.mock("../features/starred", async (importOriginal) => {
 		),
 	};
 });
-vi.mock("./sidebar", () => ({
+vi.mock("./sidebar", async () => ({
 	default: () => <div data-testid="sidebar" />,
 	MobileNav: () => null,
 	NAV_ITEMS: [
@@ -94,12 +94,12 @@ vi.mock("./sidebar", () => ({
 			icon: () => null,
 			tint: "bg-cat-lavender-200 text-cat-lavender-700",
 		},
-		{
-			to: "/board",
-			label: "Board",
-			icon: () => null,
-			tint: "bg-cat-peach-200 text-cat-peach-700",
-		},
+		// The real entry, so the header is checked against the name people see.
+		(
+			await vi.importActual<typeof import("./sidebar/navItems")>(
+				"./sidebar/navItems",
+			)
+		).NAV_ITEMS.find((item) => item.to === "/board"),
 		{
 			to: "/inbox",
 			label: "Inbox",
@@ -267,7 +267,7 @@ describe("AppLayout My Work detail overlay", () => {
 		"/board",
 		"/board/",
 		"/board/card/42",
-	])("shows the workspace and Board heading on %s", (pathname) => {
+	])("shows the workspace and Tasks heading on %s", (pathname) => {
 		mockUseWorkspace.mockReturnValue({
 			user: null,
 			activeWorkspace: { name: "Design Workspace" },
@@ -276,16 +276,16 @@ describe("AppLayout My Work detail overlay", () => {
 		renderLayout(pathname);
 
 		expect(
-			screen.getByRole("heading", { name: "Board", level: 1 }),
+			screen.getByRole("heading", { name: "Tasks", level: 1 }),
 		).toBeTruthy();
 		expect(screen.getByText("Design Workspace")).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Open menu" })).toBeTruthy();
 	});
 
-	it("keeps the Board title when no workspace is active", () => {
+	it("keeps the Tasks title when no workspace is active", () => {
 		renderLayout("/board");
 		expect(
-			screen.getByRole("heading", { name: "Board", level: 1 }),
+			screen.getByRole("heading", { name: "Tasks", level: 1 }),
 		).toBeTruthy();
 	});
 
@@ -341,9 +341,9 @@ describe("AppLayout My Work detail overlay", () => {
 		).toBeNull();
 	});
 
-	it("does not show Board identity on a similarly named route", () => {
+	it("does not show Tasks identity on a similarly named route", () => {
 		renderLayout("/boardwalk");
-		expect(screen.queryByRole("heading", { name: "Board" })).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Tasks" })).toBeNull();
 	});
 
 	it("keeps the bell on the current page and shows the compact badge", () => {
@@ -646,10 +646,10 @@ describe("AppLayout shared page header", () => {
 		expect(create).toHaveBeenCalledWith(7, { ifMissing: true });
 	});
 
-	it("puts the board star with the header actions for the active workspace", () => {
+	it("puts the Tasks star with the header actions for the active workspace", () => {
 		renderLayout("/board");
 		const banner = within(screen.getByRole("banner"));
-		const star = banner.getByRole("button", { name: "Star board" });
+		const star = banner.getByRole("button", { name: "Star Tasks" });
 		expect(star.parentElement).toBe(
 			banner.getByRole("button", { name: "Notifikasi" }).parentElement,
 		);
@@ -657,9 +657,9 @@ describe("AppLayout shared page header", () => {
 		expect(star.dataset.targetId).toBe("7");
 	});
 
-	it("keeps the board star off other pages", () => {
+	it("keeps the Tasks star off other pages", () => {
 		renderLayout("/inbox");
-		expect(screen.queryByRole("button", { name: "Star board" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Star Tasks" })).toBeNull();
 	});
 
 	it("shows only the menu on a route outside the navigation", () => {

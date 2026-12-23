@@ -5,6 +5,7 @@ import {
 	AGENT_PATHS,
 	getModeFromPath,
 	KANBAN_NAV,
+	NAV_ITEMS,
 	visibleNav,
 } from "./navItems";
 
@@ -54,6 +55,13 @@ describe("mode nav order", () => {
 			"/chat",
 			"/history",
 		]);
+	});
+});
+
+describe("workspace Tasks entry (#479)", () => {
+	it("names /board Tasks and leaves no entry called Board", () => {
+		expect(NAV_ITEMS.find((i) => i.to === "/board")?.label).toBe("Tasks");
+		expect(NAV_ITEMS.map((i) => i.label)).not.toContain("Board");
 	});
 });
 
