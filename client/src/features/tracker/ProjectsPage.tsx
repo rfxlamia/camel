@@ -1,5 +1,6 @@
 import { CloudOff } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { useShowToast } from "../../shared/ToastContext";
 import { partitionTrackerSearch } from "../../shared/trackerSearch";
 import { useWorkspace } from "../../shared/WorkspaceContext";
@@ -35,6 +36,7 @@ function ProjectsPageContent() {
 		registerRefreshTrackerList,
 	} = useBoard();
 	const showToast = useShowToast();
+	const navigate = useNavigate();
 	const [search, setSearch] = useState("");
 	const [createOpen, setCreateOpen] = useState(false);
 	const [newProject, setNewProject] = useState<TrackerProject | null>(null);
@@ -123,6 +125,7 @@ function ProjectsPageContent() {
 					project={newProject}
 					returnFocusRef={createButtonRef}
 					onSaved={() => void loadData()}
+					onOpen={() => navigate(`/projects/${newProject.id}`)}
 					onClose={() => setNewProject(null)}
 				/>
 			)}

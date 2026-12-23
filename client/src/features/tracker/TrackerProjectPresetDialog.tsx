@@ -1,8 +1,13 @@
-import { type RefObject, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { api } from "../../api";
 import { failureStatus, projectSaveError } from "./projectSaveError";
 import { TrackerModalDialog } from "./TrackerModalDialog";
 import { TrackerPlanningSettings } from "./TrackerPlanningSettings";
+import { TrackerProjectFirstSteps } from "./TrackerProjectFirstSteps";
+import {
+	primaryButtonClass,
+	secondaryButtonClass,
+} from "./trackerDialogButtons";
 import { PROJECT_PRESETS, type ProjectPreset } from "./trackerProjectPresets";
 import type { TrackerProject } from "./trackerTypes";
 
@@ -11,7 +16,10 @@ interface Props {
 	/** The project that was just created. */
 	project: TrackerProject;
 	returnFocusRef: RefObject<HTMLElement | null>;
+	/** The settings are saved; the first steps are still open. */
 	onSaved: () => void;
+	/** The person wants to go to the new project. */
+	onOpen: () => void;
 	onClose: () => void;
 }
 
@@ -27,15 +35,16 @@ const presetSettings = ({ sprintsEnabled }: ProjectPreset) => ({
 	sprintsEnabled,
 });
 
-const buttonBase =
-	"rounded-full px-4 py-2 font-semibold text-sm shadow-sm focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 disabled:bg-subtle disabled:text-disabled disabled:shadow-none any-pointer-coarse:min-h-11";
-
-/** Optional question after a project is created; skipping changes nothing. */
+/**
+ * Optional question after a project is created; skipping changes nothing. Once
+ * the settings are saved it shows first steps instead of closing.
+ */
 export default function TrackerProjectPresetDialog({
 	workspaceId,
 	project,
 	returnFocusRef,
 	onSaved,
+	onOpen,
 	onClose,
 }: Props) {
 	const radioName = useId();
@@ -44,8 +53,15 @@ export default function TrackerProjectPresetDialog({
 	const [saving, setSaving] = useState(false);
 	const [preset, setPreset] = useState<ProjectPreset | null>(null);
 	const [settings, setSettings] = useState(ALL_OFF);
+	const [saved, setSaved] = useState(false);
+	const openRef = useRef<HTMLButtonElement>(null);
 	const versionRef = useRef(project.version);
 	const [error, setError] = useState<string | null>(null);
+
+	// Runs after the shell's own effect, which moves lost focus to Close.
+	useEffect(() => {
+		if (saved) openRef.current?.focus();
+	}, [saved]);
 
 	const customized =
 		preset !== null &&
@@ -79,8 +95,8 @@ export default function TrackerProjectPresetDialog({
 				version: versionRef.current,
 				...settings,
 			});
+			setSaved(true);
 			onSaved();
-			onClose();
 		} catch (err) {
 			setError(await explain(err));
 		} finally {
@@ -88,6 +104,25 @@ export default function TrackerProjectPresetDialog({
 			setSaving(false);
 		}
 	};
+
+	if (preset && saved) {
+		return (
+			<TrackerModalDialog
+				title="Your project is set up"
+				busy={false}
+				onClose={onClose}
+				initialFocusRef={firstAnswerRef}
+				returnFocusRef={returnFocusRef}
+			>
+				<TrackerProjectFirstSteps
+					preset={preset}
+					openRef={openRef}
+					onOpen={onOpen}
+					onDone={onClose}
+				/>
+			</TrackerModalDialog>
+		);
+	}
 
 	return (
 		<TrackerModalDialog
@@ -161,7 +196,7 @@ export default function TrackerProjectPresetDialog({
 					onClick={() => {
 						if (!savingRef.current) onClose();
 					}}
-					className={`${buttonBase} border border-line bg-secondary text-content hover:bg-subtle`}
+					className={secondaryButtonClass}
 				>
 					Skip
 				</button>
@@ -170,7 +205,7 @@ export default function TrackerProjectPresetDialog({
 					disabled={!preset}
 					aria-disabled={saving}
 					onClick={() => void save()}
-					className={`${buttonBase} bg-action text-on-action hover:bg-action-hover aria-disabled:cursor-not-allowed`}
+					className={primaryButtonClass}
 				>
 					{customized ? "Save settings" : `Use ${preset?.name ?? "preset"}`}
 				</button>

@@ -33,7 +33,7 @@ const project: TrackerProject = {
 };
 
 function renderDialog() {
-	const props = { onSaved: vi.fn(), onClose: vi.fn() };
+	const props = { onSaved: vi.fn(), onOpen: vi.fn(), onClose: vi.fn() };
 	render(
 		<TrackerProjectPresetDialog
 			workspaceId={7}
@@ -48,6 +48,16 @@ function renderDialog() {
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const radio = (name: string | RegExp) =>
 	screen.getByRole<HTMLInputElement>("radio", { name });
+
+/** Waits for the first steps, which replace the question after a save. */
+async function savedStep(props: ReturnType<typeof renderDialog>) {
+	const dialog = await screen.findByRole("dialog", {
+		name: "Your project is set up",
+	});
+	expect(props.onSaved).toHaveBeenCalledTimes(1);
+	expect(props.onClose).not.toHaveBeenCalled();
+	return dialog;
+}
 
 /** A save that stays open until the test settles it. */
 function deferSave() {
@@ -100,7 +110,7 @@ describe("TrackerProjectPresetDialog", () => {
 		const save = button(`Use ${name}`);
 		fireEvent.click(save);
 		fireEvent.click(save);
-		await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
+		await savedStep(props);
 		expect(props.onSaved).toHaveBeenCalledTimes(1);
 		expect(updateTrackerProjectSettings.mock.calls).toEqual([
 			[
@@ -143,7 +153,7 @@ describe("TrackerProjectPresetDialog", () => {
 		expect((button("Use Scrum") as HTMLButtonElement).disabled).toBe(false);
 
 		finish();
-		await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
+		await savedStep(props);
 	});
 
 	it("reports a failed save, keeps the answer and allows a retry", async () => {
@@ -158,7 +168,7 @@ describe("TrackerProjectPresetDialog", () => {
 		expect(radio("We combine phases and cycles").checked).toBe(true);
 
 		fireEvent.click(button("Use Hybrid"));
-		await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
+		await savedStep(props);
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 });
@@ -187,7 +197,7 @@ describe("TrackerProjectPresetDialog settings", () => {
 		fireEvent.click(radio(answer));
 		fireEvent.click(box(name));
 		fireEvent.click(button("Save settings"));
-		await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
+		await savedStep(props);
 		expect(updateTrackerProjectSettings.mock.calls).toEqual([
 			[7, 42, { version: 3, sprintsEnabled, timeEstimatesEnabled }],
 		]);
@@ -227,7 +237,7 @@ describe("TrackerProjectPresetDialog settings", () => {
 		fireEvent.click(box(SPRINTS));
 		expect(box(SPRINTS).checked).toBe(true);
 		finish();
-		await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+		await savedStep(props);
 	});
 });
 
@@ -308,7 +318,7 @@ describe("TrackerProjectPresetDialog refused saves", () => {
 		expect(versions()).toEqual([3]);
 
 		fireEvent.click(button("Save settings"));
-		await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
+		await savedStep(props);
 		expect(updateTrackerProjectSettings.mock.calls[1]).toEqual([
 			7,
 			42,
@@ -328,7 +338,96 @@ describe("TrackerProjectPresetDialog refused saves", () => {
 		listTrackerProjects.mockRejectedValueOnce(new Error("offline"));
 		const { props } = await refuse(new ApiError("stale", 409));
 		fireEvent.click(button("Save settings"));
-		await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
+		await savedStep(props);
 		expect(versions()).toEqual([3, 3]);
+	});
+});
+
+describe("TrackerProjectPresetDialog first steps", () => {
+	async function save(answer: string, customize?: string) {
+		const props = renderDialog();
+		fireEvent.click(radio(answer));
+		if (customize) fireEvent.click(box(customize));
+		fireEvent.click(button(/^(Use|Save)/));
+		await savedStep(props);
+		return props;
+	}
+	const steps = () =>
+		screen.getAllByRole("listitem").map((item) => item.textContent);
+	const SCRUM_STEPS = [
+		"Add your tasks to the Board and put the most important ones at the top.",
+		"Give the tasks for this cycle an assignee and a due date.",
+	];
+
+	it.each([
+		[
+			"Work arrives continuously",
+			"Kanban",
+			[
+				"Add tasks to the Board and pull the next one when you have room.",
+				"Review the WIP limits on your columns.",
+			],
+		],
+		["We plan in short cycles", "Scrum", SCRUM_STEPS],
+		[
+			"We schedule phases",
+			"Waterfall",
+			[
+				"Add your phases in the List and give them dates.",
+				"Add milestones on the Timeline and check the schedule.",
+			],
+		],
+		[
+			"We combine phases and cycles",
+			"Hybrid",
+			[
+				"Add your phases in the List and check them on the Timeline.",
+				"Move the tasks for this cycle forward on the Board.",
+			],
+		],
+	])("suggests first steps for “%s”", async (answer, name, expected) => {
+		await save(answer);
+		expect(steps()).toEqual(expected);
+		// Tools that do not exist yet.
+		expect(steps().join(" ")).not.toMatch(/sprint|estimate|backlog|dependenc/i);
+		expect(screen.queryByRole("radio")).toBeNull();
+		expect(screen.queryByRole("checkbox")).toBeNull();
+		expect(screen.queryByText(/still being built/)).toBeNull();
+
+		// The focused button describes what changed for screen readers.
+		const open = button("Open project");
+		expect(document.activeElement).toBe(open);
+		const described = document.getElementById(
+			open.getAttribute("aria-describedby") ?? "",
+		);
+		expect(described?.textContent).toContain(name);
+		for (const step of expected) {
+			expect(described?.textContent).toContain(step);
+		}
+	});
+
+	it("follows the chosen answer when the settings were customized", async () => {
+		await save("We plan in short cycles", SPRINTS);
+		expect(steps()).toEqual(SCRUM_STEPS);
+	});
+
+	it.each([
+		["Done", () => fireEvent.click(button("Done"))],
+		["Close", () => fireEvent.click(button("Close"))],
+		[
+			"Escape",
+			() => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }),
+		],
+	])("%s closes the first steps", async (_, leave) => {
+		const props = await save("We schedule phases");
+		leave();
+		expect(props.onClose).toHaveBeenCalledTimes(1);
+		expect(props.onOpen).not.toHaveBeenCalled();
+	});
+
+	it("opens the project", async () => {
+		const props = await save("We schedule phases");
+		fireEvent.click(button("Open project"));
+		expect(props.onOpen).toHaveBeenCalledTimes(1);
 	});
 });

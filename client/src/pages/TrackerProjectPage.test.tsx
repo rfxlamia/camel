@@ -1932,6 +1932,25 @@ describe("TrackerProjectPage project settings", () => {
 		mockUpdateSettings.mockReset();
 	});
 
+	it.each([
+		false,
+		true,
+	])("keeps every view and setting available with sprint planning %s", async (sprintsEnabled) => {
+		mockListTrackerProjects.mockResolvedValue([{ ...managed, sprintsEnabled }]);
+		render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		const views = within(screen.getByRole("group", { name: "View" }));
+		for (const name of ["Board", "List", "Timeline"]) {
+			expect(
+				(views.getByRole("button", { name }) as HTMLButtonElement).disabled,
+			).toBe(false);
+		}
+		const dialog = await openSettings();
+		expect(box(dialog, "Sprint planning").checked).toBe(sprintsEnabled);
+		expect(box(dialog, "Sprint planning").disabled).toBe(false);
+		expect(box(dialog, "Time estimates").disabled).toBe(false);
+	});
+
 	it("turns sprint planning on and off with the current version", async () => {
 		mockUpdateSettings
 			.mockResolvedValueOnce({ ...managed, version: 2, sprintsEnabled: true })

@@ -334,6 +334,27 @@ describe("ProjectsPage", () => {
 		expect(mockUpdateSettings).toHaveBeenCalledTimes(1);
 	});
 
+	it.each([
+		["Open project", "/projects/1"],
+		["Done", "/projects"],
+	])("%s leaves the first steps", async (name, path) => {
+		mockCreateTrackerProject.mockResolvedValue(releaseProject);
+		mockUpdateSettings.mockResolvedValue(releaseProject);
+		await createProject();
+		await question();
+		fireEvent.click(screen.getByRole("radio", { name: /schedule phases/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Use Waterfall" }));
+		fireEvent.click(await screen.findByRole("button", { name }));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		if (path === "/projects") {
+			expect(document.activeElement).toBe(
+				screen.getByRole("button", { name: /^new project$/i }),
+			);
+		} else {
+			expect(screen.getByTestId("location").textContent).toBe(path);
+		}
+	});
+
 	it("does not ask when creating fails", async () => {
 		mockCreateTrackerProject.mockRejectedValueOnce(new Error("offline"));
 		await createProject();
