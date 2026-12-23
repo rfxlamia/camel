@@ -1,4 +1,4 @@
-import { Folder, MoreHorizontal, Pencil, Settings2 } from "lucide-react";
+import { Folder, MoreHorizontal, Pencil, Settings } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef } from "react";
 import { PageHeaderPortal } from "../../layout/pageHeaderSlot";
 import { ProjectIcon } from "../../shared/ProjectIcon";
@@ -77,6 +77,7 @@ export default function TrackerProjectHeader({
 						// Safari does not focus a clicked button; the dialog returns
 						// focus to whatever had it when it opened.
 						e.currentTarget.focus();
+						onMenuOpenChange(false);
 						onOpenIcon();
 					}}
 					className={`group/tile relative grid size-12 shrink-0 place-items-center rounded-md transition-[box-shadow,translate] hover:-translate-y-px hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none motion-reduce:hover:translate-y-0 md:size-13 ${palette.surface} ${palette.ink}`}
@@ -151,11 +152,12 @@ export default function TrackerProjectHeader({
 						aria-label="Project settings"
 						onClick={(e) => {
 							e.currentTarget.focus();
+							onMenuOpenChange(false);
 							onOpenSettings();
 						}}
 						className="flex h-8 items-center gap-1.5 rounded-pill border border-line bg-surface px-3 font-semibold text-content text-sm shadow-sm transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus any-pointer-coarse:h-11"
 					>
-						<Settings2 size={14} aria-hidden />
+						<Settings size={14} aria-hidden />
 						Settings
 					</button>
 					<div ref={menuRef} className="relative">
