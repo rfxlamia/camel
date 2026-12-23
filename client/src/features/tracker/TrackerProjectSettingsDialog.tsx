@@ -9,6 +9,7 @@ import {
 } from "./TrackerPlanningSettings";
 import { TrackerProjectManagersSection } from "./TrackerProjectManagersSection";
 import type { TrackerAuxiliaryLoadState } from "./trackerAuxiliaryState";
+import { secondaryButtonClass } from "./trackerDialogButtons";
 import type { TrackerProject } from "./trackerTypes";
 
 interface Props {
@@ -18,6 +19,7 @@ interface Props {
 	membersLoadState?: TrackerAuxiliaryLoadState;
 	onUpdated: (project: TrackerProject) => void;
 	onReload: () => Promise<unknown>;
+	onStartTour: () => void;
 	onClose: () => void;
 }
 
@@ -29,6 +31,7 @@ export default function TrackerProjectSettingsDialog({
 	membersLoadState,
 	onUpdated,
 	onReload,
+	onStartTour,
 	onClose,
 }: Props) {
 	const savingRef = useRef(false);
@@ -126,6 +129,18 @@ export default function TrackerProjectSettingsDialog({
 					{error}
 				</p>
 			)}
+			<div className="mt-4 border-line border-t pt-4">
+				<button
+					type="button"
+					aria-disabled={saving}
+					onClick={() => {
+						if (!savingRef.current) onStartTour();
+					}}
+					className={secondaryButtonClass}
+				>
+					Take the tour
+				</button>
+			</div>
 		</TrackerModalDialog>
 	);
 }

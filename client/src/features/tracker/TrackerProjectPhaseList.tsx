@@ -80,6 +80,7 @@ export default function TrackerProjectPhaseList({
 								</button>
 								<button
 									type="button"
+									data-tour="add-phase"
 									onClick={actions.openPhaseCreate}
 									className={`${buttonSecondaryClass} h-9`}
 								>
@@ -157,6 +158,7 @@ export default function TrackerProjectPhaseList({
 					<button
 						type="button"
 						aria-label="Add phase"
+						data-tour="add-phase"
 						onClick={actions.openPhaseCreate}
 						className="inline-flex h-8 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 text-neutral-700 text-sm transition hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
