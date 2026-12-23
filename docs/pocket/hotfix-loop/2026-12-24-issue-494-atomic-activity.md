@@ -25,8 +25,8 @@ Limit: the type rejects `db`, but cannot detect a transaction that wraps only th
 |---|-------|-----------|----------|--------|--------|
 | C1 | Column create and cosmetic patch write their activity in the same transaction | AC1 | AC5 | DONE | 5358fbdd |
 | C2 | Tracker project and phase PATCH write their activity in the same transaction | AC2 | AC5 | DONE | e2c13aaa |
-| C3a | Focus transaction seam, used by POST focus and switch | — | AC3, AC5 | IN_PROGRESS | — |
-| C3b | Focus PATCH and GET auto-finish use the seam | AC3 | AC5 | TODO | — |
+| C3a | Focus transaction seam, used by POST focus and switch | — | AC3, AC5 | DONE | bca352f3 |
+| C3b | Focus PATCH and GET auto-finish use the seam | AC3 | AC5 | IN_PROGRESS | — |
 | C4a | The `my-work-mark-done.ts` runner always yields a transaction | — | AC4 | TODO | — |
 | C4b | Narrow `recordActivity` and its forwarders to `Transaction<DB>`, adapt ticket submit | AC4, AC5 | — | TODO | — |
 
@@ -55,6 +55,8 @@ Limit: the type rejects `db`, but cannot detect a transaction that wraps only th
   - `focus-session-post.ts` and `insertFocusSession`: write and record inside the seam, publish after it. The 23505 catch stays outside.
   - `switchSession` reuses its executor when that is already a transaction.
   - Fake-repo unit tests pass a pass-through `transact`, setup only.
+- 2026-12-24 C3a DONE bca352f3. Verify: new file 10 passed, 7 of them failed before. The lock-order test failed on the old code too: a switch could already deadlock with member removal, and the seam closes that. Passed: every focus test file, members.focus-session 2, workspaceAccess 21, column-less-guards 6, my-work.merged 8. `make check` and `make typecheck` exit 0. No existing assertion changed.
+- 2026-12-24 The date bug found in C2 was confirmed by an independent reviewer and filed as #495, out of scope here.
 
 ## Amendments
 
