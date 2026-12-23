@@ -1066,6 +1066,75 @@ describe("TrackerProjectPage access (#473)", () => {
 		const header = screen.getByTestId("page-header-inline");
 		expect(header.querySelector("svg.lucide-folder")).not.toBeNull();
 	});
+
+	it.each([
+		["an Owner or Admin", project, true],
+		["the project's manager", manager, true],
+		["a member", member, false],
+	])("shows %s the phase controls they can use, and always the task controls", async (_who, shown, manages) => {
+		mockListTrackerProjects.mockResolvedValue([shown]);
+		render(<TrackerProjectPage />);
+		await screen.findByTestId("phase-Persiapan");
+		for (const name of [
+			"Rename phase Persiapan",
+			"Delete phase Persiapan",
+			"Add phase",
+		]) {
+			expect(button(name) !== null).toBe(manages);
+		}
+		expect(button("Add task to Persiapan")).not.toBeNull();
+		expect(button("Add task to No phase")).not.toBeNull();
+	});
+
+	it("invites a member to an empty project only to add a task", async () => {
+		mockListTrackerProjects.mockResolvedValue([{ ...member, phases: [] }]);
+		mockListWorkItems.mockResolvedValue([]);
+		render(<TrackerProjectPage />);
+		await screen.findByRole("button", { name: "New task" });
+		expect(button("Add phase")).toBeNull();
+		expect(screen.queryByText(/phases/)).toBeNull();
+	});
+
+	/** Lets a live event reload the project after the role was lost. */
+	async function loseRole(emit: () => void, shown = member) {
+		mockListTrackerProjects.mockResolvedValue([shown]);
+		await act(async () => emit());
+		await waitFor(() => expect(button("Rename project")).toBeNull());
+	}
+
+	function captureTrackerEvents() {
+		let handler: (event: unknown) => void = () => {};
+		mockUseBoard.mockReturnValue({
+			subscribeTrackerEvents: (next: typeof handler) => {
+				handler = next;
+				return () => {};
+			},
+		});
+		return () => handler({ type: "tracker.project.updated" });
+	}
+
+	it.each([
+		["Add phase", project, member],
+		["Add phase", { ...project, phases: [] }, { ...member, phases: [] }],
+		["Rename phase Persiapan", project, member],
+	])("keeps an open form from %s and its text when the role is lost", async (opener, before, after) => {
+		const emit = captureTrackerEvents();
+		mockListTrackerProjects.mockResolvedValue([before]);
+		if (before.phases.length === 0) mockListWorkItems.mockResolvedValue([]);
+		render(<TrackerProjectPage />);
+		fireEvent.click(await screen.findByRole("button", { name: opener }));
+		fireEvent.change(screen.getByRole("textbox", { name: "Phase name" }), {
+			target: { value: "Peluncuran" },
+		});
+		await loseRole(emit, after);
+		expect(
+			(
+				screen.getByRole("textbox", {
+					name: "Phase name",
+				}) as HTMLInputElement
+			).value,
+		).toBe("Peluncuran");
+	});
 });
 
 describe("TrackerProjectPage drag reorder", () => {

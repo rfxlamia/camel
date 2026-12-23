@@ -59,6 +59,7 @@ const project = (
 	endDate: null,
 	position,
 	version: 1,
+	canManage: true,
 	phases,
 });
 
@@ -448,12 +449,34 @@ describe("CardPhaseChip", () => {
 			/>,
 		);
 		fireEvent.click(screen.getByRole("button", { name: "Phase: none" }));
-		fireEvent.change(
-			screen.getByRole("combobox", { name: "Set phase or create new" }),
-			{
-				target: { value: "Launch" },
-			},
-		);
+		fireEvent.change(screen.getByRole("combobox", { name: "Set phase" }), {
+			target: { value: "Launch" },
+		});
 		expect(screen.queryByRole("option", { name: /Create phase/ })).toBeNull();
+	});
+
+	it("offers a member the existing phases but no phase create", async () => {
+		setCatalog({
+			status: "ready",
+			items: [{ ...APOLLO, canManage: false }, ZEUS],
+		});
+		const onChange = vi.fn().mockResolvedValue(undefined);
+		render(
+			<CardPhaseChip
+				projectId={12}
+				phaseId={null}
+				phaseName={null}
+				onChange={onChange}
+			/>,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Phase: none" }));
+		const search = screen.getByRole("combobox", { name: "Set phase" });
+		fireEvent.change(search, { target: { value: "Launch" } });
+		expect(screen.queryByRole("option", { name: /Create phase/ })).toBeNull();
+		fireEvent.change(search, { target: { value: "Design" } });
+		await act(async () => {
+			fireEvent.click(screen.getByRole("option", { name: /Design/ }));
+		});
+		expect(onChange).toHaveBeenCalledWith(17);
 	});
 });

@@ -4,6 +4,7 @@ import { positionBetween } from "../../core/position.js";
 import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { lockWorkspaceMutation } from "../../lib/workspace-mutation-lock.js";
+import { loadProjectAccess } from "./tracker-project-managers.js";
 
 type PhaseActivityEvent =
 	| "tracker_phase_created"
@@ -94,6 +95,7 @@ async function releasePhaseItemsToNoPhase(
 export async function deletePhaseTransaction(
 	workspaceId: number,
 	actor: AuthUser,
+	role: string,
 	phaseId: number,
 ) {
 	return db.transaction().execute(async (trx) => {
@@ -133,6 +135,11 @@ export async function deletePhaseTransaction(
 
 		if (!phase) {
 			return { kind: "not_found" as const };
+		}
+
+		const accessTo = await loadProjectAccess(trx, actor.id, role, [project.id]);
+		if (!accessTo(project.id).canManage) {
+			return { kind: "forbidden" as const };
 		}
 
 		const cards = await trx

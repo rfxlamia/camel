@@ -48,6 +48,7 @@ import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
+import { insertLegacyTask } from "./legacy-task.test-support.js";
 
 const WORKSPACE_ID = 74730; // Isolated from every other integration test.
 const user = (id: number, name: string) => ({
@@ -295,6 +296,194 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project governance", () => {
 				[projectId],
 			);
 			expect(row).toEqual({ name: "Release", version: 1 });
+		});
+	});
+
+	const PHASE_REFUSAL =
+		"Only Owners, Admins and this project's managers can change this project's phases.";
+
+	const insertPhase = (name: string) =>
+		insertedId(
+			"INSERT INTO tracker_phases (project_id, name, position) VALUES ($1, $2, 1024)",
+			[projectId, name],
+		);
+
+	const insertColumn = () =>
+		insertedId(
+			"INSERT INTO columns (workspace_id, title, position, status_role) VALUES ($1, 'Backlog', 1024, 'backlog')",
+			[WORKSPACE_ID],
+		);
+
+	const insertBoardCard = (columnId: number, phaseId: number | null) =>
+		insertedId(
+			`INSERT INTO cards (workspace_id, column_id, title, position, project_id, phase_id, status_id)
+			 VALUES ($1, $2, 'Board card', 1024, $3, $4,
+				(SELECT id FROM tracker_vocabularies WHERE workspace_id = $1 AND kind = 'status' ORDER BY position LIMIT 1))`,
+			[WORKSPACE_ID, columnId, phaseId === null ? null : projectId, phaseId],
+		);
+
+	describe("phases", () => {
+		let phaseId: number;
+		const create = (id = projectId) =>
+			request(app).post(`${PROJECTS}/${id}/phases`).send({ name: "Launch" });
+		const edit = (body: object = {}, id = phaseId) =>
+			request(app)
+				.patch(`${BASE}/tracker/phases/${id}`)
+				.send({
+					name: "Built",
+					startDate: "2026-12-01",
+					endDate: "2026-12-05",
+					version: 1,
+					...body,
+				});
+		const remove = (id = phaseId) =>
+			request(app).delete(`${BASE}/tracker/phases/${id}`);
+
+		beforeEach(async () => {
+			phaseId = await insertPhase("Build");
+			await insertBoardCard(await insertColumn(), phaseId);
+			actAs("owner");
+			const item = await request(app)
+				.post(`${BASE}/work-items`)
+				.send({ title: "Task", projectId, phaseId });
+			expect(item.status).toBe(201);
+			mockPublishEvent.mockClear();
+		});
+
+		it.each(
+			MANAGERS,
+		)("can be added, edited and deleted by the %s", async (who) => {
+			actAs(who);
+			expect((await create()).status).toBe(201);
+			const edited = await edit();
+			expect(edited.status).toBe(200);
+			expect(edited.body.name).toBe("Built");
+			expect(
+				await q(
+					"SELECT start_date::text, end_date::text FROM tracker_phases WHERE id = $1",
+					[phaseId],
+				),
+			).toEqual([{ start_date: "2026-12-01", end_date: "2026-12-05" }]);
+			expect((await remove()).status).toBe(204);
+			const names = await q(
+				"SELECT name FROM tracker_phases WHERE project_id = $1 AND deleted_at IS NULL",
+				[projectId],
+			);
+			expect(names).toEqual([{ name: "Launch" }]);
+		});
+
+		it.each(except(MANAGERS))("refuse every change by the %s", async (who) => {
+			actAs(who);
+			await expectRefused(() => create(), PHASE_REFUSAL);
+			await expectRefused(() => edit(), PHASE_REFUSAL);
+			await expectRefused(() => edit({ version: 9 }), PHASE_REFUSAL);
+			await expectRefused(() => remove(), PHASE_REFUSAL);
+		});
+
+		it("answer 409 to a manager with an old version", async () => {
+			actAs("manager");
+			expect((await edit({ version: 9 })).status).toBe(409);
+		});
+
+		it("answer 404 to a member when the phase or project is gone", async () => {
+			actAs("member");
+			const gone = 2147483000;
+			expect((await create(gone)).status).toBe(404);
+			expect((await edit({}, gone)).status).toBe(404);
+			expect((await remove(gone)).status).toBe(404);
+			await q("UPDATE tracker_projects SET deleted_at = now() WHERE id = $1", [
+				projectId,
+			]);
+			expect((await create()).status).toBe(404);
+			expect((await edit()).status).toBe(404);
+			expect((await remove()).status).toBe(404);
+		});
+
+		it.each([
+			["added", () => create()],
+			["edited", () => edit()],
+			["deleted", () => remove()],
+		])("cannot be %s by a manager who was removed just before", async (_what, send) => {
+			const phases = () =>
+				q("SELECT * FROM tracker_phases WHERE project_id = $1", [projectId]);
+			const before = await phases();
+			const res = await whileManagerIsRemoved(send);
+			expect(res.status).toBe(403);
+			expect(await phases()).toEqual(before);
+		});
+	});
+
+	describe("tasks of a project the member does not manage", () => {
+		let build: number;
+		let launch: number;
+		beforeEach(async () => {
+			build = await insertPhase("Build");
+			launch = await insertPhase("Launch");
+			actAs("member");
+		});
+
+		/** Edits one task over and over, each time with its latest version. */
+		const editor = (path: string, version: number) => async (body: object) => {
+			const res = await request(app)
+				.patch(path)
+				.send({ ...body, version });
+			expect(res.body).toMatchObject(body);
+			expect(res.status).toBe(200);
+			version = res.body.version;
+		};
+
+		it("can be created in a phase, edited, rescheduled and moved", async () => {
+			await insertColumn();
+			const doing = await insertedId(
+				"INSERT INTO columns (workspace_id, title, position) VALUES ($1, 'Doing', 2048)",
+				[WORKSPACE_ID],
+			);
+			const created = await request(app)
+				.post(`${BASE}/work-items`)
+				.send({ title: "Task", projectId, phaseId: build });
+			expect(created.status).toBe(201);
+			const card = `${BASE}/cards/${created.body.id}`;
+			const edit = editor(card, created.body.version);
+			await edit({ title: "Renamed" });
+			await edit({ dueDate: "2026-12-05" });
+			await edit({ phaseId: launch });
+			await edit({ phaseId: null });
+			const moved = await request(app)
+				.post(`${card}/move`)
+				.send({ toColumnId: doing, index: 0 });
+			expect(moved.status).toBe(200);
+			expect(moved.body.columnId).toBe(doing);
+		});
+
+		it("can be put in the project and a phase when they had none", async () => {
+			const id = await insertBoardCard(await insertColumn(), null);
+			const [{ version }] = await q("SELECT version FROM cards WHERE id = $1", [
+				id,
+			]);
+			await editor(
+				`${BASE}/cards/${id}`,
+				version,
+			)({ projectId, phaseId: build });
+		});
+
+		it("can be changed and reordered while they are in no column", async () => {
+			const tasks: { key: string; version: number }[] = [];
+			for (const title of ["First", "Second"]) {
+				await insertLegacyTask(WORKSPACE_ID, USERS.member, title);
+			}
+			const listed = await request(app).get(`${BASE}/work-items`);
+			tasks.push(...listed.body);
+			expect(tasks).toHaveLength(2);
+			for (const task of tasks) {
+				const edit = editor(`${BASE}/work-items/${task.key}`, task.version);
+				await edit({ title: "Renamed", projectId, phaseId: launch });
+				await edit({ phaseId: build });
+				await edit({ startDate: "2026-12-01", endDate: "2026-12-05" });
+			}
+			const moved = await request(app)
+				.patch(`${BASE}/work-items/${tasks[1]!.key}/position`)
+				.send({ beforeKey: tasks[0]!.key });
+			expect(moved.status).toBe(200);
 		});
 	});
 });

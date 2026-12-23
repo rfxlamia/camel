@@ -46,6 +46,7 @@ export default function TrackerProjectPhaseList({
 	onAddTask,
 	actions,
 }: TrackerProjectPhaseListProps) {
+	const canManage = project.canManage ?? false;
 	const createEditor = (
 		<TrackerPhaseEditor
 			mode="create"
@@ -67,7 +68,11 @@ export default function TrackerProjectPhaseList({
 					<EmptyState
 						icon={ListTodo}
 						title="Clean slate"
-						description="Add your first task and get rolling, or plan the work in phases first."
+						description={
+							canManage
+								? "Add your first task and get rolling, or plan the work in phases first."
+								: "Add your first task and get rolling."
+						}
 						action={
 							<div className="flex flex-wrap justify-center gap-2">
 								<button
@@ -78,15 +83,17 @@ export default function TrackerProjectPhaseList({
 									<Plus size={15} aria-hidden />
 									New task
 								</button>
-								<button
-									type="button"
-									data-tour="add-phase"
-									onClick={actions.openPhaseCreate}
-									className={`${buttonSecondaryClass} h-9`}
-								>
-									<Layers size={15} aria-hidden />
-									Add phase
-								</button>
+								{canManage && (
+									<button
+										type="button"
+										data-tour="add-phase"
+										onClick={actions.openPhaseCreate}
+										className={`${buttonSecondaryClass} h-9`}
+									>
+										<Layers size={15} aria-hidden />
+										Add phase
+									</button>
+								)}
 							</div>
 						}
 					/>
@@ -123,10 +130,14 @@ export default function TrackerProjectPhaseList({
 									onReorder(phase?.id ?? null, oldIndex, newIndex, itemKey)
 								}
 								onRename={
-									phase ? () => actions.startEditPhase(phase.id) : undefined
+									phase && canManage
+										? () => actions.startEditPhase(phase.id)
+										: undefined
 								}
 								onDelete={
-									phase ? () => actions.setDeletingPhaseId(phase.id) : undefined
+									phase && canManage
+										? () => actions.setDeletingPhaseId(phase.id)
+										: undefined
 								}
 								onAddTask={() => onAddTask(phase?.id ?? null)}
 							>
@@ -151,9 +162,8 @@ export default function TrackerProjectPhaseList({
 					}}
 				/>
 			</ListEditorContext.Provider>
-			{actions.phaseCreateOpen ? (
-				createEditor
-			) : (
+			{actions.phaseCreateOpen && createEditor}
+			{!actions.phaseCreateOpen && canManage && (
 				<div className="px-4 py-3 md:px-6">
 					<button
 						type="button"

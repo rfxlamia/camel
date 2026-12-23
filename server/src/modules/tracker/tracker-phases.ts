@@ -14,6 +14,10 @@ import {
 } from "./tracker-phase-queries.js";
 import { PHASE_COLUMNS, serializePhase } from "./tracker-phase-serialize.js";
 import {
+	checkProjectManager,
+	manageRefusal,
+} from "./tracker-project-managers.js";
+import {
 	nameField,
 	phaseIdParam,
 	projectIdParam,
@@ -22,11 +26,13 @@ import {
 
 export const trackerPhasesRouter = Router({ mergeParams: true });
 
+const PHASES_REFUSAL = manageRefusal("change this project's phases");
+
 trackerPhasesRouter.post(
 	"/tracker/projects/:projectId/phases",
 	requireWorkspaceMember,
 	async (req, res) => {
-		const { workspaceId } = req.workspace!;
+		const { workspaceId, role } = req.workspace!;
 		const actor = req.user!;
 
 		const parsedProjectId = parseWith(projectIdParam, req.params.projectId);
@@ -55,17 +61,15 @@ trackerPhasesRouter.post(
 			typeof req.body?.subtitle === "string" ? req.body.subtitle : "";
 
 		const created = await db.transaction().execute(async (trx) => {
-			const project = await trx
-				.selectFrom("tracker_projects")
-				.select("id")
-				.where("id", "=", projectId)
-				.where("workspace_id", "=", workspaceId)
-				.where("deleted_at", "is", null)
-				.executeTakeFirst();
-
-			if (!project) {
-				return { kind: "not_found" as const };
-			}
+			await shareWorkspaceLock(trx, workspaceId);
+			const access = await checkProjectManager(
+				trx,
+				workspaceId,
+				actor.id,
+				role,
+				projectId,
+			);
+			if (access !== "ok") return access;
 
 			const positionRow = await trx
 				.selectFrom("tracker_phases")
@@ -99,11 +103,14 @@ trackerPhasesRouter.post(
 				},
 			);
 
-			return { kind: "ok" as const, row };
+			return row;
 		});
 
-		if (created.kind === "not_found") {
+		if (created === "not_found") {
 			return res.status(404).json({ error: "Not found" });
+		}
+		if (created === "forbidden") {
+			return res.status(403).json(PHASES_REFUSAL);
 		}
 
 		await publishEvent(workspaceId, {
@@ -111,7 +118,7 @@ trackerPhasesRouter.post(
 			actor,
 		});
 
-		res.status(201).json(serializePhase(created.row));
+		res.status(201).json(serializePhase(created));
 	},
 );
 
@@ -119,7 +126,7 @@ trackerPhasesRouter.patch(
 	"/tracker/phases/:id",
 	requireWorkspaceMember,
 	async (req, res) => {
-		const { workspaceId } = req.workspace!;
+		const { workspaceId, role } = req.workspace!;
 		const actor = req.user!;
 
 		const parsedPhaseId = parseWith(phaseIdParam, req.params.id);
@@ -155,8 +162,16 @@ trackerPhasesRouter.patch(
 			if ("endDate" in req.body) setFields.end_date = parsed.endDate;
 		}
 
-		const updated = await db.transaction().execute(async (trx) => {
+		const result = await db.transaction().execute(async (trx) => {
 			await shareWorkspaceLock(trx, workspaceId);
+			const access = await checkProjectManager(
+				trx,
+				workspaceId,
+				actor.id,
+				role,
+				phase.project_id,
+			);
+			if (access !== "ok") return access;
 			const row = await trx
 				.updateTable("tracker_phases")
 				.set(setFields)
@@ -178,7 +193,13 @@ trackerPhasesRouter.patch(
 			return row;
 		});
 
-		if (!updated) {
+		if (result === "not_found") {
+			return res.status(404).json({ error: "Not found" });
+		}
+		if (result === "forbidden") {
+			return res.status(403).json(PHASES_REFUSAL);
+		}
+		if (!result) {
 			const current = await db
 				.selectFrom("tracker_phases as tp")
 				.innerJoin("tracker_projects as tpr", "tpr.id", "tp.project_id")
@@ -203,7 +224,7 @@ trackerPhasesRouter.patch(
 			actor,
 		});
 
-		res.json(serializePhase(updated));
+		res.json(serializePhase(result));
 	},
 );
 
@@ -211,17 +232,25 @@ trackerPhasesRouter.delete(
 	"/tracker/phases/:id",
 	requireWorkspaceMember,
 	async (req, res) => {
-		const { workspaceId } = req.workspace!;
+		const { workspaceId, role } = req.workspace!;
 		const actor = req.user!;
 
 		const parsedPhaseId = parseWith(phaseIdParam, req.params.id);
 		if (!parsedPhaseId.ok) return sendValidationError(res, parsedPhaseId.body);
 		const phaseId = parsedPhaseId.data;
 
-		const result = await deletePhaseTransaction(workspaceId, actor, phaseId);
+		const result = await deletePhaseTransaction(
+			workspaceId,
+			actor,
+			role,
+			phaseId,
+		);
 
 		if (result.kind === "not_found") {
 			return res.status(404).json({ error: "Not found" });
+		}
+		if (result.kind === "forbidden") {
+			return res.status(403).json(PHASES_REFUSAL);
 		}
 
 		for (const cardId of result.releasedCardIds) {
