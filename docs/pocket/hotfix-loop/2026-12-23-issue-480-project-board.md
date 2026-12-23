@@ -12,14 +12,14 @@
 
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
-| AC1 | (issue 1, "Check Board, List and Timeline, old project links") A project page offers Board, List and Timeline. `?view=board` opens Board, `/projects/:id` still opens List, `?view=timeline` still opens Timeline, and the older `/tracker/p/:id` still redirects with its query. Switching keeps the view in the URL. | FAILING | — |
-| AC2 | (issue 1, "column order and isolation") The project Board shows the workspace's columns in the workspace's order, and only this project's cards in them, in the same relative order as on the workspace Board. A drop on the project Board sends its place in the whole column, so both Boards keep one order. `assumed`: a column without a WIP limit counts only this project's cards. A column with a limit keeps the workspace-wide count, because the limit is shared and the server enforces it that way. | FAILING | — |
+| AC1 | (issue 1, "Check Board, List and Timeline, old project links") A project page offers Board, List and Timeline. `?view=board` opens Board, `/projects/:id` still opens List, `?view=timeline` still opens Timeline, and the older `/tracker/p/:id` still redirects with its query. Switching keeps the view in the URL. | PASS | `TrackerProjectPage.test.tsx` 94 passed @ 5ca32fb9, `LegacyProjectRedirect.test.tsx` keeps the query |
+| AC2 | (issue 1, "column order and isolation") The project Board shows the workspace's columns in the workspace's order, and only this project's cards in them, in the same relative order as on the workspace Board. A drop on the project Board sends its place in the whole column, so both Boards keep one order. `assumed`: a column without a WIP limit counts only this project's cards. A column with a limit keeps the workspace-wide count, because the limit is shared and the server enforces it that way. | PASS | `BoardPageSurface.project.test.tsx` 24 passed @ 5ca32fb9: order, isolation, counts, whole-column index past hidden cards |
 | AC3 | (issue 2, "Move one card and verify key and status in both views"; #469 "A move in either place shows in both") After a move on the project Board, the project Board and the workspace Board show the card with the same key in the new column, and the project List and the API show that key with the status mapped from the new column. A move on the workspace Board shows on the project Board the same way. | FAILING | — |
 | AC4 | (#469 verification, "open the same card") Opening a card on the project Board opens the task by its key, the same page the project's Timeline opens, and browser Back returns to the project Board. (amended A1) | FAILING | — |
-| AC5 | (issue 2, "Show Unplaced only when populated") The project's tasks without a column, whatever their status, appear in an "Unplaced" group on the project Board. The group is absent when there are none (`assumed`: also when the active filters hide them all). Its tasks open like any card and cannot be dragged. | FAILING | — |
+| AC5 | (issue 2, "Show Unplaced only when populated") The project's tasks without a column, whatever their status, appear in an "Unplaced" group on the project Board. The group is absent when there are none (`assumed`: also when the active filters hide them all). Its tasks open like any card and cannot be dragged. | PASS | `BoardPageSurface.project.test.tsx` 24 passed @ 5ca32fb9, `boardCollisionDetection.test.ts` 13 passed |
 | AC6 | (issue 2, "Compare rows before and after opening, filtering and planning") Opening the project Board, filtering it and switching views send no request that creates or changes a work item, and each item's column, position, status and version are unchanged. Planning (turning on the project's sprint planning, dating an unplaced task) leaves every item's column and position unchanged and the unplaced task in Unplaced. | FAILING | — |
-| AC7 | (`assumed`, ADR "New Tasks enter the first Backlog column in the effective workflow regardless of entry point") A task added from the project Board is created in the workspace's first Backlog column and in this project, so it appears there. | FAILING | — |
-| AC8 | (issue 2, "Exclude custom columns, sprint and Epic filters") The project Board offers the Label, Assignee and Due this week filters and no Project, sprint or Epic filter. `assumed`: it has no controls that add, edit or delete columns, because those change every project's Board (per-project columns are #472), and with no workspace columns it points to Tasks to set them up. | FAILING | — |
+| AC7 | (`assumed`, ADR "New Tasks enter the first Backlog column in the effective workflow regardless of entry point") A task added from the project Board is created in the workspace's first Backlog column and in this project, so it appears there. | PASS | `BoardPageSurface.project.test.tsx` 24 passed @ 5ca32fb9, `useBoardPageActions.test.tsx` 14 passed |
+| AC8 | (issue 2, "Exclude custom columns, sprint and Epic filters") The project Board offers the Label, Assignee and Due this week filters and no Project, sprint or Epic filter. `assumed`: it has no controls that add, edit or delete columns, because those change every project's Board (per-project columns are #472), and with no workspace columns it points to Tasks to set them up. | PASS | `BoardPageSurface.project.test.tsx` 24 passed @ 5ca32fb9 |
 | AC9 | (owner's rule "at least one e2e") A browser test in `scripts/e2e/` covers AC1 to AC6 and reuses an existing sign-in, so the CI auth budget does not grow. | FAILING | — |
 
 Assumed defaults:
@@ -38,7 +38,8 @@ Out of scope: tasks without a column on the workspace Board and Timeline (#490),
 | C1 | Board view on the project page: same columns, only this project's cards, open and move | AC1, AC2 | AC3, AC4, AC6 | DONE | 158844c3 |
 | C2 | Shared-column rules on the project Board: filters, new task in the project, no column controls | AC7, AC8 | — | DONE | d05516d2 |
 | C3 | Unplaced group | AC5 | AC6 | DONE | b21f1b3c |
-| C4 | Browser test on one sign-in | AC3, AC4, AC6, AC9 | — | IN_PROGRESS | — |
+| C4 | Browser test on one sign-in | AC3, AC4, AC6, AC9 | — | DONE | 52f374cc |
+| C5 | Hardening from the bug hunt: a drop left of Unplaced, the phone layout without columns | — | — | DONE | 5ca32fb9 |
 
 ## Log
 
@@ -107,6 +108,27 @@ C4 plan (revision 2) — goal: one browser test proves #480 AC1 to AC6 on an exi
 5. Verify: `node --check`, `make lint`, the scripts' own unit tests, and the API half (create, NULL, work-items, move, settings, dates, delete) against a local server with its own Postgres and Redis. The browser half runs only in the PR's `ui-screenshots` job, so AC3, AC4, AC6 and AC9 stay FAILING until that job's e2e step is green.
 
 Proposed amendment A1 to AC4 (wording): "opens the task by its key, the same page the project's List and Timeline open" → "opens the task by its key, the same page the project's Timeline opens". Reason: a List row of a card with a column opens `/board/card/<id>` (workspace Tasks), today and unchanged. The project Board already behaves as the amended text says.
+
+- 2026-12-23 C4 DONE 52f374cc. `node --check`, biome and the scripts' unit tests pass. The API half ran against a local server: a card in the project lost its column, the move answered 200 (Backlog to Todo), moving the task without a column answered 404, sprint settings and dates left every place unchanged. The browser half runs in CI only.
+- 2026-12-23 `make test-gate` on cf097273 (Node 26): guards 182, server 1910 (91 skipped, env-gated), client 2947, feature modules 192, 0 failed.
+- 2026-12-23 Independent audit of cf097273: AUDIT PASS (AC3, AC4, AC6 and AC9 pending the browser test in CI).
+- 2026-12-23 Bug hunt on the same HEAD, no Critical or High. The hunter drove the client in a headless Chromium it installed in its scratch folder, with a mocked API.
+  - Medium, from this branch, fixed in C5: a drop left of the Unplaced group moved the card into the first column.
+  - Low, from this branch, fixed in C5: with no columns, Unplaced was cut off on a phone.
+  - Medium, predates, not fixed: a cancelled drag puts back the board from before the drag and drops live updates that arrived during it (`useBoardDragInteractions.ts` `revert`). Also on workspace Tasks with Escape. Reported to the owner.
+  - Low, not fixed: switching workspace on a project Board shows the new workspace's columns under the old project until the load ends (the server refuses a task sent then); changing a card's project from its chip drops keyboard focus when the card leaves the Board; switching view during a keyboard drag shows an unsaved move until the next refresh; a failed background reload replaces the project page with the load error.
+- 2026-12-23 C5 plan review round 1: APPROVED (0 CRITICAL). Warnings applied: the groups stack on a phone, the comment is updated. Known limit: with the Board scrolled right, a drop on the sidebar still goes to the nearest column, as on workspace Tasks. Plan verbatim:
+
+C5 plan (hardening, from the bug hunt) — goal: fix the two findings that come from this branch, and add the one test C2 promised and lacks.
+
+1. Tests first: `boardCollisionDetection.test.ts`: a pointer left of the Unplaced group (page padding, sidebar) hits nothing, like a pointer over it (red today: it hits column 1, proven by the hunt with a real `/move`). `BoardPageSurface.project.test.tsx`: a project picked in the composer wins over the Board's own project (expected green, the code already does it).
+2. `boardCollisionDetection.ts`: Unplaced is always the first group, so cancel for any pointer up to its right edge: `x <= unplaced.right`, dropping the left bound. Trash stays checked first.
+3. `BoardKanban.tsx`, zero columns on a project Board: today one centred flex row holds Unplaced and the empty state, which overflows to the unreachable left on a phone. Split the project case out: `flex h-full items-start gap-5` with Unplaced, then the empty state in `m-auto w-72 shrink-0`, so a narrow screen scrolls sideways to it and a wide one still centres it. The workspace first-run branch goes back to exactly its markup on main.
+4. Verify: `make test-focused` on both files plus drag and filters tests, `make check`, client typecheck, then the full gate again.
+Not fixed here, reported: a cancelled drag drops live updates that arrived during it (predates, also on Tasks), and the Low findings.
+
+- 2026-12-23 C5 DONE 5ca32fb9. Red first: the collision test failed. After: collision 13, project 24, useBoardPageActions 14, drag 5 passed, `make check` and typecheck pass.
+- 2026-12-23 Second audit, of 5ca32fb9: AUDIT PASS, same criteria pending CI.
 
 ## Amendments
 
