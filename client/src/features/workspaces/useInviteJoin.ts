@@ -7,10 +7,10 @@ export type InviteJoinState =
 	| { kind: "loading" }
 	| { kind: "error" }
 	| { kind: "invalid" }
-	| { kind: "member"; workspace: { id: number; name: string } }
 	| {
-			// Focus blocked the switch; joined says whether they just joined.
-			kind: "blocked";
+			// member: ready to open. blocked: Focus blocked the switch.
+			// joined says whether they just joined from this page.
+			kind: "member" | "blocked";
 			workspace: { id: number; name: string };
 			joined: boolean;
 	  }
@@ -33,10 +33,11 @@ export function useInviteJoin(token: string, onDone: () => void) {
 			.then((res) => {
 				if (id !== latest.current) return;
 				if (res.status !== "valid") return setState({ kind: "invalid" });
-				setState({
-					kind: res.alreadyMember ? "member" : "valid",
-					workspace: res.workspace,
-				});
+				setState(
+					res.alreadyMember
+						? { kind: "member", workspace: res.workspace, joined: false }
+						: { kind: "valid", workspace: res.workspace },
+				);
 			})
 			.catch(() => {
 				if (id === latest.current) setState({ kind: "error" });
@@ -57,7 +58,8 @@ export function useInviteJoin(token: string, onDone: () => void) {
 			try {
 				await reloadWorkspaces();
 			} catch {
-				if (state.kind === "valid") setState({ kind: "member", workspace });
+				if (state.kind === "valid")
+					setState({ kind: "member", workspace, joined });
 				showToast(
 					joined
 						? `You joined ${workspace.name}, but we couldn't refresh the workspace list. Try opening it again.`
@@ -83,7 +85,11 @@ export function useInviteJoin(token: string, onDone: () => void) {
 			if (err instanceof ApiError && err.status === 404) {
 				setState({ kind: "invalid" });
 			} else if (err instanceof ApiError && err.status === 409) {
-				setState({ kind: "member", workspace: state.workspace });
+				setState({
+					kind: "member",
+					workspace: state.workspace,
+					joined: false,
+				});
 			} else {
 				showToast("Couldn't join the workspace. Try again.", "error");
 			}
@@ -94,8 +100,8 @@ export function useInviteJoin(token: string, onDone: () => void) {
 	}, [enter, showToast, state, token]);
 
 	const open = useCallback(() => {
-		if (state.kind === "member") void enter(state.workspace, false);
-		if (state.kind === "blocked") void enter(state.workspace, state.joined);
+		if (state.kind === "member" || state.kind === "blocked")
+			void enter(state.workspace, state.joined);
 	}, [enter, state]);
 
 	return { state, joining, join, open, retry };
