@@ -240,10 +240,12 @@ describe("the Unplaced group on a project Board", () => {
 	];
 
 	it("gives a card dropped over it no target, so the card stays where it was", () => {
-		for (const y of [TOP + 40, TOP + 600])
-			expect(
-				boardCollisionDetection(args(layout, { x: -100, y }, { extra }), 2),
-			).toEqual([]);
+		// Over it, below it, and past its left edge on the page or the sidebar.
+		for (const x of [-100, -300, -600])
+			for (const y of [TOP + 40, TOP + 600])
+				expect(
+					boardCollisionDetection(args(layout, { x, y }, { extra }), 2),
+				).toEqual([]);
 	});
 
 	it("leaves the columns next to it alone", () => {

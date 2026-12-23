@@ -22,8 +22,9 @@ type Args = Parameters<CollisionDetection>[0];
  * reflow, so the choice can't flip back. With the pointer in the gap next to
  * the card's column the card stays there; outside every column it goes to the
  * nearest one. Inside the chosen column, `closestCorners` picks the card as
- * before. Over a project Board's Unplaced group (#480) nothing is hit, so the
- * card goes back: a task cannot lose its column by dragging. Keyboard drags (no pointer) keep plain `closestCorners`.
+ * before. Over a project Board's Unplaced group (#480), which comes first, or
+ * anywhere left of it, nothing is hit, so the card goes back: a task cannot
+ * lose its column by dragging. Keyboard drags (no pointer) keep plain `closestCorners`.
  */
 export function boardCollisionDetection(
 	args: Args,
@@ -54,7 +55,7 @@ export function boardCollisionDetection(
 
 	const x = pointerCoordinates.x;
 	const unplaced = droppableRects.get(UNPLACED_DROP_ID);
-	if (unplaced && x >= unplaced.left && x <= unplaced.right) return [];
+	if (unplaced && x <= unplaced.right) return [];
 
 	const distance = (rect: ClientRect) =>
 		x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;

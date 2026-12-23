@@ -30,12 +30,13 @@ afterEach(() => {
 	refresh.mockResolvedValue(undefined);
 });
 
-function renderActions() {
+function renderActions(projectId?: number) {
 	return renderHook(() =>
 		useBoardPageActions({
 			activeWorkspaceId: 7,
 			board: { cancelScheduledRefresh, refresh } as never,
 			showToast,
+			projectId,
 		}),
 	);
 }
@@ -215,5 +216,36 @@ describe("useBoardPageActions onAddCard field errors (#461)", () => {
 		expect(showToast).toHaveBeenCalledTimes(1);
 		expect(showToast).toHaveBeenCalledWith(...connectionToast);
 		expect(refresh).not.toHaveBeenCalled();
+	});
+});
+
+describe("useBoardPageActions on a project Board (#480)", () => {
+	async function sentProject(projectId?: number, picked?: number) {
+		createCard.mockResolvedValue({ id: 1 });
+		const { result } = renderActions(projectId);
+		await act(async () => {
+			await result.current.onAddCard({
+				columnId: 4,
+				title: "New",
+				...(picked === undefined ? {} : { projectId: picked }),
+			});
+		});
+		return createCard.mock.calls[0]?.[1];
+	}
+
+	it("puts a new task in the Board's project", async () => {
+		expect(await sentProject(5)).toEqual({
+			columnId: 4,
+			title: "New",
+			projectId: 5,
+		});
+	});
+
+	it("keeps a project picked in the composer", async () => {
+		expect(await sentProject(5, 6)).toMatchObject({ projectId: 6 });
+	});
+
+	it("adds no project on workspace Tasks", async () => {
+		expect(await sentProject()).toEqual({ columnId: 4, title: "New" });
 	});
 });

@@ -98,25 +98,28 @@ export function BoardKanban({
 				revert();
 			}}
 		>
-			{columns.length === 0 ? (
-				<div className="flex h-full items-center justify-center gap-5">
+			{columns.length === 0 && onSetUpColumns ? (
+				<div className="flex min-h-full flex-col gap-5 sm:h-full sm:flex-row sm:items-start">
 					<BoardUnplacedGroup items={unplaced} />
-					{onSetUpColumns ? (
-						<EmptyState
-							icon={Columns3}
-							title="No columns yet"
-							description="Every project uses the workspace's columns. Set them up once in Tasks."
-							action={
-								<button
-									type="button"
-									onClick={onSetUpColumns}
-									className={`${buttonPrimaryClass} h-9`}
-								>
-									Set up columns in Tasks
-								</button>
-							}
-						/>
-					) : startBlank ? (
+					<EmptyState
+						className="m-auto"
+						icon={Columns3}
+						title="No columns yet"
+						description="Every project uses the workspace's columns. Set them up once in Tasks."
+						action={
+							<button
+								type="button"
+								onClick={onSetUpColumns}
+								className={`${buttonPrimaryClass} h-9`}
+							>
+								Set up columns in Tasks
+							</button>
+						}
+					/>
+				</div>
+			) : columns.length === 0 ? (
+				<div className="flex h-full items-center justify-center">
+					{startBlank ? (
 						<EmptyState
 							icon={Columns3}
 							title="Start your board"
