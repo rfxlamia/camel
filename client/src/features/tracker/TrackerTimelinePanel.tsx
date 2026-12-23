@@ -4,6 +4,7 @@ import { dayDiff } from "../../shared/gantt/ganttDates";
 import { TrackerMilestoneForm } from "./TrackerMilestoneForm";
 import { TrackerTimeline } from "./TrackerTimeline";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
+import { useProjectDependencies } from "./useProjectDependencies";
 import { useTrackerMilestones } from "./useTrackerMilestones";
 
 /**
@@ -30,6 +31,11 @@ export function TrackerTimelinePanel({
 	const { days, today, firstMonday, windowStart, windowEnd, setOffset } =
 		controls;
 	const milestones = useTrackerMilestones(workspaceId, project.id, project);
+	const dependencies = useProjectDependencies(workspaceId, project.id, project);
+	const errors = [
+		milestones.error,
+		dependencies.error && "Couldn't load task links.",
+	].filter((error) => typeof error === "string");
 
 	return (
 		<>
@@ -45,14 +51,15 @@ export function TrackerTimelinePanel({
 					}}
 				/>
 			</div>
-			{milestones.error && (
+			{errors.map((error) => (
 				<p
+					key={error}
 					role="alert"
 					className="col-span-full px-4 text-error-700 text-sm md:px-6"
 				>
-					{milestones.error}
+					{error}
 				</p>
-			)}
+			))}
 			<div className="col-span-full min-w-0">
 				<TrackerTimeline
 					project={project}
@@ -61,6 +68,7 @@ export function TrackerTimelinePanel({
 					days={days}
 					today={today}
 					milestones={milestones.milestones}
+					links={dependencies.links}
 					onRemoveMilestone={milestones.remove}
 					onOpenItem={onOpenItem}
 					onReschedule={onReschedule}

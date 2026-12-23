@@ -1,13 +1,11 @@
 import { useId } from "react";
 import { formatDueDate, formatDueRange } from "../../shared/boardViewUtils";
 import {
-	GanttBarContent,
 	GanttColumns,
+	GanttConnectors,
 	GanttDragArea,
-	GanttFeatureItem,
 	GanttFeatureList,
 	GanttFeatureListGroup,
-	GanttFeatureRow,
 	GanttHeader,
 	GanttMarker,
 	GanttProvider,
@@ -18,17 +16,20 @@ import {
 	ganttMilestoneLaneClass,
 } from "../../shared/gantt";
 import { getTrackerPalette } from "../../shared/trackerPalette";
+import { TrackerConnectorList } from "./TrackerConnectorList";
 import { TrackerProgressChip } from "./TrackerProgressBar";
 import { TrackerRoadmapItem } from "./TrackerRoadmapItem";
+import { TrackerTimelineRow } from "./TrackerTimelineRow";
 import "./trackerRoadmap.css";
 import type { DragMode } from "../../shared/gantt/ganttDates";
+import { placeConnectors } from "./trackerConnectors";
 import {
 	buildTimeline,
 	layoutMilestoneLabels,
 	placeMilestones,
-	type TimelineRow,
 } from "./trackerTimelineModel";
 import type {
+	TrackerDependency,
 	TrackerMilestone,
 	TrackerProject,
 	WorkItem,
@@ -44,72 +45,13 @@ interface TrackerTimelineProps {
 	/** Today (`YYYY-MM-DD`); a line marks it when it is in the window. */
 	today: string;
 	milestones?: TrackerMilestone[];
+	/** The project's finish-to-start links, drawn as connectors. */
+	links?: TrackerDependency[];
 	onRemoveMilestone?: (milestone: TrackerMilestone) => void;
 	/** Opens an item's detail from its bar or title. */
 	onOpenItem?: (item: WorkItem) => void;
 	/** Saves a dragged bar; `days` is whole days moved. */
 	onReschedule?: (item: WorkItem, mode: DragMode, days: number) => void;
-}
-
-function barLabel(row: TimelineRow): string {
-	const { item, dates, percent, bar } = row;
-	const parts = [
-		`${item.key} ${item.title}: ${formatDueDate(dates!.start)} to ${formatDueDate(dates!.end)}, ${percent}% done`,
-	];
-	if (bar?.clippedStart) parts.push("starts before this view");
-	if (bar?.clippedEnd) parts.push("ends after this view");
-	return parts.join(", ");
-}
-
-/** What a bar shows; the first assignee's avatar, or none. */
-function barContent(row: TimelineRow) {
-	const first = row.item.assignees[0];
-	return {
-		start: row.dates!.start,
-		end: row.dates!.end,
-		percent: row.percent,
-		completed: row.item.status.category === "completed",
-		assignee: first
-			? { id: first.id, name: first.displayName || first.username }
-			: null,
-	};
-}
-
-type Palette = ReturnType<typeof getTrackerPalette>;
-
-/** One item's timeline row: its bar, or why it has none here. */
-function ItemRow({
-	row,
-	palette,
-	onOpen,
-}: {
-	row: TimelineRow;
-	palette: Palette;
-	onOpen?: () => void;
-}) {
-	if (!row.dates || !row.bar) {
-		return (
-			<GanttFeatureRow>
-				<span className="sticky left-2 px-2 text-neutral-500 text-xs">
-					{row.dates ? "Outside this view" : "No dates"}
-				</span>
-			</GanttFeatureRow>
-		);
-	}
-	return (
-		<GanttFeatureRow>
-			<GanttFeatureItem
-				id={row.item.key}
-				start={row.dates.start}
-				end={row.dates.end}
-				label={barLabel(row)}
-				onOpen={onOpen}
-				className={`tracker-roadmap-bar ${palette.ink} ${palette.roadmap}`}
-			>
-				<GanttBarContent {...barContent(row)} />
-			</GanttFeatureItem>
-		</GanttFeatureRow>
-	);
 }
 
 /**
@@ -123,6 +65,7 @@ export function TrackerTimeline({
 	days,
 	today,
 	milestones = [],
+	links = [],
 	onRemoveMilestone,
 	onOpenItem,
 	onReschedule,
@@ -139,9 +82,14 @@ export function TrackerTimeline({
 		palette: getTrackerPalette(g.phaseId),
 		all: [...g.rows, ...g.unscheduled],
 	}));
+	const connectors = placeConnectors(
+		groups.map((g) => g.all),
+		links,
+	);
 	const open = onOpenItem && ((item: WorkItem) => () => onOpenItem(item));
 	const rows = (
 		<GanttFeatureList>
+			<GanttConnectors connectors={connectors} />
 			{groups.map((g) => (
 				<GanttFeatureListGroup
 					key={g.key}
@@ -149,7 +97,7 @@ export function TrackerTimeline({
 					bandClassName={g.palette.surface}
 				>
 					{g.all.map((row) => (
-						<ItemRow
+						<TrackerTimelineRow
 							key={row.item.key}
 							row={row}
 							palette={g.palette}
@@ -247,6 +195,7 @@ export function TrackerTimeline({
 					<GanttToday today={today} />
 				</GanttTimeline>
 			</GanttProvider>
+			<TrackerConnectorList connectors={connectors} />
 		</div>
 	);
 }

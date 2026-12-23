@@ -3,7 +3,8 @@
 // project's timeline, drags the bar two days later and sees the new dates
 // stay after a reload. Also checks #407: a planning setting switched on for one
 // of two differently configured projects survives a page load, and the other
-// project and both tasks stay as they were.
+// project and both tasks stay as they were. And #406: linked tasks get a
+// connector that never blocks the bars it crosses.
 //
 // The settings tests run around the milestone test on purpose. Page loads and
 // sign-ins share a tight /api/auth budget in CI (see workspace-a11y.e2e.mjs),
@@ -68,6 +69,8 @@ let projectId;
 // The second, differently configured project of the settings tests.
 let otherCard;
 let otherProjectId;
+// The linked cards of the #406 tests.
+const linkCards = [];
 
 async function csrfHeaders() {
 	const cookies = await context.cookies(BASE_URL);
@@ -183,6 +186,11 @@ before(async () => {
 });
 
 after(async () => {
+	for (const { id } of linkCards) {
+		await page.request
+			.delete(wsApi(`/cards/${id}`), { headers: await csrfHeaders() })
+			.catch(ignore);
+	}
 	if (otherCard) {
 		await page.request
 			.delete(wsApi(`/cards/${otherCard.id}`), {
@@ -356,6 +364,144 @@ test("saving a milestone outside the calendar range brings it into view", async 
 	await marker.click();
 	assert.equal((await deleted).status(), 204);
 	await marker.waitFor({ state: "hidden" });
+});
+
+async function addLinkCard(name, startDate, dueDate) {
+	const headers = await csrfHeaders();
+	const board = await (await page.request.get(wsApi("/board"))).json();
+	const created = await page.request.post(wsApi("/cards"), {
+		headers,
+		data: {
+			columnId: board.columns.find((c) => !c.isDone).id,
+			title: `E2E ${name} ${stamp}`,
+			projectId,
+			dueDate,
+		},
+	});
+	assert.equal(created.status(), 201, `creating ${name} succeeds`);
+	const card = await created.json();
+	linkCards.push(card);
+	const dated = await page.request.patch(wsApi(`/cards/${card.id}`), {
+		headers,
+		data: { version: card.version, startDate },
+	});
+	assert.equal(dated.status(), 200, `dating ${name} succeeds`);
+	return card;
+}
+
+/** The dates the server holds for a card. */
+async function savedDates({ key }) {
+	const res = await page.request.get(wsApi(`/tracker/items/${key}`));
+	assert.equal(res.status(), 200);
+	const { startDate, dueDate } = await res.json();
+	return [startDate, dueDate];
+}
+
+const linkBar = ({ key }) =>
+	page.getByRole("button", { name: new RegExp(`^${key} .*: `) });
+
+/** Drags from a point by whole days and waits for the card's save. */
+async function dragDays(card, point, dayCount) {
+	const column = await page.getByTestId("gantt-column").first().boundingBox();
+	const saved = page.waitForResponse(
+		(res) =>
+			res.request().method() === "PATCH" &&
+			new URL(res.url()).pathname.endsWith(`/cards/${card.id}`),
+	);
+	await page.mouse.move(point.x, point.y);
+	await page.mouse.down();
+	await page.mouse.move(point.x + column.width * dayCount, point.y, {
+		steps: 10,
+	});
+	await page.mouse.up();
+	assert.equal((await saved).status(), 200, "saving the drag succeeds");
+}
+
+test("connectors cross bars without blocking them and follow link changes", async () => {
+	const first = await addLinkCard("first", today, today);
+	const middle = await addLinkCard("middle", today, addDays(today, 3));
+	const last = await addLinkCard("last", addDays(today, 2), addDays(today, 3));
+	const links = wsApi(`/tracker/projects/${projectId}/dependencies`);
+	const added = await page.request.post(links, {
+		headers: await csrfHeaders(),
+		data: { predecessorId: first.id, successorId: last.id },
+	});
+	assert.equal(added.status(), 201, "linking the tasks succeeds");
+
+	// The previous test left this page on a later month.
+	await page.evaluate(() => {
+		window.e2eLinksPage = true;
+	});
+	await page.getByRole("button", { name: "Today", exact: true }).click();
+	const connector = page.getByTestId("gantt-connector");
+	await connector.waitFor({ state: "attached" });
+	assert.equal(await connector.count(), 1);
+
+	// A point on the curve that lies inside the middle task's bar.
+	await linkBar(middle).scrollIntoViewIfNeeded();
+	const crossing = async () => {
+		const box = await linkBar(middle).boundingBox();
+		const point = await connector.locator("path").evaluate((path, bar) => {
+			const toScreen = path.getScreenCTM();
+			const length = path.getTotalLength();
+			for (let i = 0; i <= 200; i++) {
+				const { x, y } = path
+					.getPointAtLength((length * i) / 200)
+					.matrixTransform(toScreen);
+				const inside =
+					x > bar.x + 15 &&
+					x < bar.x + bar.width - 15 &&
+					y > bar.y + 5 &&
+					y < bar.y + bar.height - 5;
+				if (inside) return { x, y };
+			}
+			return null;
+		}, box);
+		assert.ok(point, "the connector should cross the middle bar");
+		return point;
+	};
+
+	// Drag, then resize at the edge where the connector starts, then click.
+	await dragDays(middle, await crossing(), 1);
+	assert.deepEqual(await savedDates(middle), [
+		addDays(today, 1),
+		addDays(today, 4),
+	]);
+	await dragDays(middle, await crossing(), -1);
+	const edge = await linkBar(first).boundingBox();
+	await dragDays(
+		first,
+		{ x: edge.x + edge.width - 3, y: edge.y + edge.height / 2 },
+		1,
+	);
+	assert.deepEqual(await savedDates(first), [today, addDays(today, 1)]);
+	assert.deepEqual(
+		await savedDates(last),
+		[addDays(today, 2), addDays(today, 3)],
+		"the linked task keeps its dates",
+	);
+
+	const removed = await page.request.delete(`${links}/${first.id}/${last.id}`, {
+		headers: await csrfHeaders(),
+	});
+	assert.equal(removed.status(), 204, "removing the link succeeds");
+	await connector.waitFor({ state: "detached" });
+
+	const relinked = await page.request.post(links, {
+		headers: await csrfHeaders(),
+		data: { predecessorId: first.id, successorId: last.id },
+	});
+	assert.equal(relinked.status(), 201);
+	await connector.waitFor({ state: "attached" });
+	assert.equal(
+		await page.evaluate(() => window.e2eLinksPage),
+		true,
+		"the connector changed without a page load",
+	);
+
+	const { x, y } = await crossing();
+	await page.mouse.click(x, y);
+	await page.waitForURL((url) => url.pathname === `/tracker/${middle.key}`);
 });
 
 test("project settings survive the page load and stay per project", async () => {

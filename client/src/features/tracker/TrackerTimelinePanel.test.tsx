@@ -10,13 +10,19 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../shared/apiRequest";
 import { TrackerTimelinePanel } from "./TrackerTimelinePanel";
-import type { TrackerMilestone, TrackerProject } from "./trackerTypes";
+import type {
+	TrackerMilestone,
+	TrackerProject,
+	WorkItem,
+} from "./trackerTypes";
 
 const listTrackerMilestones = vi.fn();
 const createTrackerMilestone = vi.fn();
 const deleteTrackerMilestone = vi.fn();
+const listTrackerDependencies = vi.fn();
 vi.mock("../../api", () => ({
 	api: {
+		listTrackerDependencies: (...a: unknown[]) => listTrackerDependencies(...a),
 		listTrackerMilestones: (...a: unknown[]) => listTrackerMilestones(...a),
 		createTrackerMilestone: (...a: unknown[]) => createTrackerMilestone(...a),
 		deleteTrackerMilestone: (...a: unknown[]) => deleteTrackerMilestone(...a),
@@ -53,6 +59,7 @@ const milestoneList = () => screen.getByRole("list", { name: "Milestones" });
 beforeEach(() => {
 	vi.setSystemTime(new Date("2026-12-09T12:00:00"));
 	vi.clearAllMocks();
+	listTrackerDependencies.mockResolvedValue({ dependencies: [] });
 });
 afterEach(() => {
 	cleanup();
@@ -240,5 +247,55 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		expect((await screen.findByRole("alert")).textContent).toBe(
 			"Couldn't load milestones.",
 		);
+	});
+});
+
+describe("TrackerTimelinePanel task links (#406)", () => {
+	const task = (id: number, startDate: string) =>
+		({
+			id,
+			key: `T-${id}`,
+			title: `Item ${id}`,
+			phaseId: null,
+			startDate,
+			endDate: startDate,
+			assignees: [],
+			status: { name: "Todo", category: "backlog" },
+		}) as unknown as WorkItem;
+	const panel = (p: TrackerProject) => (
+		<TrackerTimelinePanel
+			workspaceId={7}
+			project={p}
+			itemsByPhase={
+				new Map([[null, [task(1, "2026-12-08"), task(2, "2026-12-10")]]])
+			}
+		/>
+	);
+	const list = () => screen.queryByRole("list", { name: "Task links" });
+
+	beforeEach(() => {
+		listTrackerMilestones.mockResolvedValue({ milestones: [] });
+	});
+
+	it("loads the project's links and follows a project update", async () => {
+		listTrackerDependencies.mockResolvedValue({
+			dependencies: [{ predecessorId: 1, successorId: 2 }],
+		});
+		const { rerender } = render(panel(project));
+		await waitFor(() => expect(list()).toBeTruthy());
+		expect(listTrackerDependencies).toHaveBeenCalledWith(7, 3);
+
+		listTrackerDependencies.mockResolvedValue({ dependencies: [] });
+		rerender(panel({ ...project }));
+		await waitFor(() => expect(list()).toBeNull());
+	});
+
+	it("says when links can't load and keeps the timeline", async () => {
+		listTrackerDependencies.mockRejectedValue(new Error("down"));
+		render(panel(project));
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"Couldn't load task links.",
+		);
+		expect(screen.getByRole("img", { name: /T-1 Item 1/ })).toBeTruthy();
 	});
 });

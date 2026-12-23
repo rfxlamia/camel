@@ -164,6 +164,7 @@ function projectItem(
 
 beforeEach(() => {
 	apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] });
+	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
 	mockUseParams.mockReturnValue({ projectId: "1" });
 	mockListTrackerProjects.mockResolvedValue([project]);
 	mockListWorkItems.mockResolvedValue([
