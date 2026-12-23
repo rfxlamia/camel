@@ -50,18 +50,16 @@ export function InviteJoinPage() {
 		);
 	}
 
-	const alreadyMember =
-		state.kind === "member" || (state.kind === "blocked" && !state.joined);
 	const heading =
 		state.kind === "valid"
 			? `You've been invited to ${state.workspace.name}`
-			: alreadyMember
-				? `You already belong to ${state.workspace.name}`
-				: state.kind === "blocked"
+			: state.kind === "member" || state.kind === "blocked"
+				? state.joined
 					? `You joined ${state.workspace.name}`
-					: state.kind === "error"
-						? "Couldn't check this invite"
-						: "This invite link is no longer valid";
+					: `You already belong to ${state.workspace.name}`
+				: state.kind === "error"
+					? "Couldn't check this invite"
+					: "This invite link is no longer valid";
 
 	return (
 		<Shell>
@@ -76,7 +74,7 @@ export function InviteJoinPage() {
 				{state.kind === "valid" && (
 					<p>You'll join as a Member. Nothing changes until you choose Join.</p>
 				)}
-				{state.kind === "member" && (
+				{state.kind === "member" && !state.joined && (
 					<p>
 						You're already part of this workspace, so there's nothing to join.
 					</p>

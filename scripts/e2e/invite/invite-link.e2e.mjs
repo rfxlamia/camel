@@ -249,5 +249,41 @@ test("a person in a focus session joins and is told they joined, staying on the 
 		.waitFor({ timeout: 10_000 });
 	assert.equal(new URL(page.url()).pathname, `/invite/${freshToken}`);
 	assert.equal(await isMember(ctx, workspaceId), true, "member after Join");
+
+	// #446: same person, but now the workspace list fails to refresh right
+	// after they join, and Focus blocks the switch only on the next try.
+	const membersUrl = `${BASE_URL}/api/workspaces/${workspaceId}/members`;
+	const { members } = await (await owner.ctx.request.get(membersUrl)).json();
+	const focuserId = members.find((m) => m.username === FOCUSER).userId;
+	const removed = await owner.ctx.request.delete(`${membersUrl}/${focuserId}`, {
+		headers: await csrf(owner.ctx),
+	});
+	assert.equal(removed.status(), 204, "removing them to join again");
+
+	const focusReloaded = page.waitForResponse(
+		(r) =>
+			r.url().includes(`/api/workspaces/${homeId}/focus-session`) &&
+			r.request().method() === "GET",
+		{ timeout: 30_000 },
+	);
+	await page.goto(`${BASE_URL}/invite/${freshToken}`);
+	await focusReloaded;
+	const joinAgain = page.getByRole("button", { name: "Join Workspace" });
+	await joinAgain.waitFor();
+	// Only now: the page needs its first workspace list to load.
+	const workspaceList = "**/api/workspaces";
+	await page.route(workspaceList, (route) => route.abort());
+	await joinAgain.click();
+	const open = page.getByRole("button", { name: "Open workspace" });
+	await open.waitFor({ timeout: 10_000 });
+	await page.unroute(workspaceList);
+	await open.click();
+	await page
+		.getByText("Your focus session keeps you")
+		.waitFor({ timeout: 10_000 });
+	await page
+		.getByRole("heading", { name: /^You joined / })
+		.waitFor({ timeout: 10_000 });
+	assert.equal(new URL(page.url()).pathname, `/invite/${freshToken}`);
 	await ctx.close();
 });
