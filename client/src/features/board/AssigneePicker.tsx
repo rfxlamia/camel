@@ -81,10 +81,14 @@ export function AssigneePicker({ members, value, onChange }: Props) {
 		onChange(value.filter((id) => id !== userId));
 	};
 
-	// Tabbing out closes; a null target (a removed chip, window blur) does not.
+	// Tabbing out closes. A null target (a removed chip, window blur) does not,
+	// nor does an ancestor: a press on something the browser won't focus (plain
+	// text, a button in Safari) moves focus to the page's <main> before the click.
 	const onBlur = (e: FocusEvent<HTMLDivElement>) => {
 		const next = e.relatedTarget;
-		if (!(next instanceof Node) || e.currentTarget.contains(next)) return;
+		if (!(next instanceof Node)) return;
+		if (e.currentTarget.contains(next) || next.contains(e.currentTarget))
+			return;
 		setOpen(false);
 		setQuery("");
 	};

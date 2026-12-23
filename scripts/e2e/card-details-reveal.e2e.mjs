@@ -169,11 +169,15 @@ async function assertPanelKeptThenClosed({ panel, title }, editedTitle) {
 test("Escape in the Assignees list keeps the card panel and its edit (#505)", async () => {
 	const edited = `${CARD_TITLE} edited 505`;
 	const opened = await openPanelWithEdit(edited);
-	await opened.panel.getByPlaceholder("Search members…").click();
+	const search = opened.panel.getByPlaceholder("Search members…");
+	await search.fill("nobody-has-this-name");
 	const members = opened.panel.getByRole("listbox", {
 		name: "Workspace members",
 	});
-	await members.waitFor();
+	// A press on plain text moves focus to <main>; the list has to survive it.
+	await members.getByText("No matching members").click();
+	assert.equal(await members.count(), 1, "a press inside keeps the list open");
+	assert.equal(await search.inputValue(), "nobody-has-this-name");
 	await page.keyboard.press("Escape");
 	await members.waitFor({ state: "detached" });
 	await assertPanelKeptThenClosed(opened, edited);

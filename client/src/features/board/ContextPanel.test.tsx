@@ -339,7 +339,12 @@ describe("ContextPanel Escape in Assignees and Report issue (#505, #506)", () =>
 		setBoard(
 			makeCard({ assignees: [{ id: 1, username: "ana", displayName: "Ana" }] }),
 		);
-		render(<ContextPanel />);
+		// The app shell wraps every page in this focusable <main>.
+		render(
+			<main tabIndex={-1}>
+				<ContextPanel />
+			</main>,
+		);
 		const assignees = await screen.findByPlaceholderText("Add…");
 		fireEvent.change(titleInput(), { target: { value: "Unsaved title" } });
 		return assignees;
@@ -402,6 +407,19 @@ describe("ContextPanel Escape in Assignees and Report issue (#505, #506)", () =>
 		pressEscape();
 		expect(memberList()).toBeNull();
 		expectPanelKeptThenClosed();
+	});
+
+	// Safari doesn't focus a pressed button, and no browser focuses plain text or
+	// a scrollbar: focus falls back to <main> between the press and the click.
+	it("keeps the member list and its search when a press in it moves focus to <main>", async () => {
+		const assignees = await renderEditedCard();
+		act(() => assignees.focus());
+		fireEvent.change(assignees, { target: { value: "bud" } });
+		act(() => screen.getByRole("main").focus());
+		expect(memberList()).toBeTruthy();
+		expect((assignees as HTMLInputElement).value).toBe("bud");
+		fireEvent.click(screen.getByRole("option", { name: /Budi/ }));
+		expect(screen.getByRole("button", { name: "Remove Budi" })).toBeTruthy();
 	});
 
 	it("closes only the chat while focus is still on Report issue", async () => {
