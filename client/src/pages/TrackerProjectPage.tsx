@@ -4,6 +4,7 @@ import { BoardPageSurface, useBoard } from "../features/board";
 import {
 	readCollapsedPhases,
 	TrackerCreateModal,
+	TrackerNoManagerHint,
 	TrackerProjectConfirmDialogs,
 	TrackerProjectHeader,
 	TrackerProjectIconDialog,
@@ -149,6 +150,11 @@ export default function TrackerProjectPage() {
 				onOpenDelete={() => actions.setProjectDeleteOpen(true)}
 				onOpenIcon={iconActions.openIconDialog}
 				onOpenSettings={() => showPanel("settings")}
+			/>
+
+			<TrackerNoManagerHint
+				project={project}
+				onAppoint={() => showPanel("settings")}
 			/>
 
 			{/* On the Board view the Board below takes the free height. */}

@@ -1136,6 +1136,87 @@ describe("TrackerProjectPage access (#473)", () => {
 		).toBe("Peluncuran");
 	});
 
+	describe("without a manager", () => {
+		const unmanaged = { ...project, managers: [] };
+		const ana = { userId: 5, username: "ana", displayName: "Ana" };
+		const HINT =
+			"This project has no manager, so only Owners and Admins can change its phases.";
+		const hint = () => screen.queryByText(HINT, { exact: false });
+
+		async function openFromHint() {
+			fireEvent.click(
+				await screen.findByRole("button", { name: "Appoint a manager" }),
+			);
+			return within(
+				await screen.findByRole("dialog", { name: "Project settings" }),
+			);
+		}
+		const closeDialog = async (dialog: ReturnType<typeof within>) => {
+			fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		};
+
+		it.each([
+			"list",
+			"timeline",
+		])("tells who can appoint one on the %s", async (view) => {
+			mockListTrackerProjects.mockResolvedValue([unmanaged]);
+			render(<TrackerProjectPage />, [`/tracker/p/1?view=${view}`]);
+			const dialog = await openFromHint();
+			expect(dialog.getByText("No managers yet.")).toBeTruthy();
+			await closeDialog(dialog);
+			expect(hint()).not.toBeNull();
+			expect(document.activeElement).toBe(button("Project settings"));
+		});
+
+		it("goes away once a manager is appointed", async () => {
+			mockListTrackerProjects.mockResolvedValue([unmanaged]);
+			mockGetWorkspaceMembers.mockResolvedValue({
+				members: [{ ...ana, role: "member" }],
+			});
+			mockAddManager.mockResolvedValue({ managers: [ana] });
+			render(<TrackerProjectPage />);
+			const dialog = await openFromHint();
+			mockListTrackerProjects.mockResolvedValue([
+				{ ...unmanaged, managers: [ana] },
+			]);
+			fireEvent.change(await dialog.findByRole("combobox"), {
+				target: { value: "5" },
+			});
+			fireEvent.click(dialog.getByRole("button", { name: "Add" }));
+			await waitFor(() => expect(hint()).toBeNull());
+			await closeDialog(dialog);
+			expect(document.activeElement).toBe(button("Project settings"));
+		});
+
+		it("leaves focus on the page when the header is being renamed", async () => {
+			mockListTrackerProjects.mockResolvedValue([unmanaged]);
+			render(
+				<main id="main-content" tabIndex={-1}>
+					<TrackerProjectPage />
+				</main>,
+			);
+			fireEvent.click(
+				await screen.findByRole("button", { name: "Rename project" }),
+			);
+			await closeDialog(await openFromHint());
+			expect(document.activeElement).toBe(screen.getByRole("main"));
+		});
+
+		it.each([
+			["a member", { ...member, managers: [] }],
+			["an Owner when there is a manager", { ...project, managers: [ana] }],
+			["the manager", { ...manager, managers: [ana] }],
+			["an Owner when managers are not in the response", project],
+		])("says nothing to %s", async (_who, shown) => {
+			mockListTrackerProjects.mockResolvedValue([shown]);
+			render(<TrackerProjectPage />);
+			await screen.findByTestId("phase-Persiapan");
+			expect(hint()).toBeNull();
+			expect(button("Appoint a manager")).toBeNull();
+		});
+	});
+
 	describe("when the role was lost while the page is open", () => {
 		const REASON = "Only the people named here can do this.";
 		const press = (name: string) =>

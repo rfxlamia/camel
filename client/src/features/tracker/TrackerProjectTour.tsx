@@ -1,5 +1,6 @@
 import type { Driver } from "driver.js";
 import { useEffect, useRef } from "react";
+import { focusPage } from "./focusPage";
 
 interface Props {
 	/** Whether the viewer may add phases and milestones. */
@@ -11,14 +12,6 @@ interface Props {
 }
 
 const OPEN_MODAL = 'dialog[open], [aria-modal="true"]';
-
-/** Where focus belongs before and after the tour. */
-function focusPage() {
-	const target =
-		document.querySelector<HTMLElement>('[data-tour="settings"]') ??
-		document.getElementById("main-content");
-	target?.focus();
-}
 
 /**
  * Runs the project page tour for as long as it is mounted. Driver.js locks the
