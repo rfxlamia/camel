@@ -46,6 +46,7 @@ The ADR's #407 row and access rules go further than the issue's four criteria. T
 | C5 | Client: Project Managers list in the dialog, add/remove for Owners and Admins | AC3 | — | DONE | 519ddad |
 | C6 | e2e in `scripts/e2e/timeline.e2e.mjs`, reusing its sign-in and page loads (runs only in CI) | AC6 | — | DONE | 8f416f0 |
 | C7 | Hardening from the bug hunt: late project reloads never replace a newer saved change; server errors are not shown as connection problems | — | — | DONE | 8808c30 |
+| C8 | Follow-up UI from the owner (2026-12-23): the header tile shows the project's own icon and opens Change icon, an always-visible settings icon opens Project settings, ⋯ keeps only Delete project; the icon dialog returns focus to its opener | — | AC2 | DONE | 998d535, 12dc8c3, eb38739 |
 
 File budget: 20 at most, in one PR. (Actual: 24 with this ledger. A required header prop also touches `TrackerFormControls.test.tsx`, and the managers list needed its own file under the 300-line cap; the hardening chunk touched two more.)
 
@@ -127,6 +128,8 @@ File budget: 20 at most, in one PR. (Actual: 24 with this ledger. A required hea
 - 2026-12-23 C7 DONE 8808c30. Red first: 5 of 6 new tests failed (the sixth guards against over-blocking). Green: page 83 passed.
 - 2026-12-23 Closing gate round 2 on 8808c30: `make test-gate` exit 0 (guards 182, server 1910, client 2898, feature modules 192), `make build` and `make check` exit 0, settings integration 34 passed; no server file changed since the full integration run. AC re-audit: PASS, AC6 pending CI.
 - 2026-12-23 PR #465 opened. First CI run green, including both new e2e tests, so AC6 is PASS and all six criteria are met.
+- 2026-12-23 C8 requested by the owner after PR #465 opened: settings were hidden behind ⋯. Owner chose "Settings + icon visible". Plan review round 1: BLOCKED (focus does not return on click without an explicit focus); round 2: BLOCKED (cached picker autofocuses before effects, so capture the opener during render); both applied. Red first: slot 1, layout 1, page 12 tests failed. Green: slot 3, layout 48, page 85. Diff audit: PASS, one warning (slider icon instead of gear) and one info (menu stays open behind a dialog) fixed in 12dc8c3. Bug hunt not rerun: step 3 runs once per PR.
+- 2026-12-23 C8 follow-up: the owner found the labelled Settings pill out of place ("ngga nyambung nih header nya. kayanya mending icon aja deh?"). Settings became an icon button; rename, settings and ⋯ share one style with tooltips. Plan review: APPROVED (warnings applied: tooltips on all three, this ledger note). Red first: 1 failed. Green: page 86. eb38739.
 
 ## Amendments
 
