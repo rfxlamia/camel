@@ -1,12 +1,14 @@
 import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
+import { formatKey } from "../../core/tracker-key.js";
 import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { lockWorkspaceMutation } from "../../lib/workspace-mutation-lock.js";
+import { workspacePrefix } from "./tracker-item-create-queries.js";
 import { recordProjectActivity } from "./tracker-project-serialize.js";
 
 /**
- * Live `cards` rows in the project. Column-less rows are Tracker items and feed
+ * Live Tasks in the project. Column-less rows are Tracker items and feed
  * the released triples; rows with a column are board cards.
  */
 async function loadProjectCards(
@@ -19,6 +21,7 @@ async function loadProjectCards(
 		.select(["id", "title", "column_id", "project_id", "phase_id"])
 		.where("workspace_id", "=", workspaceId)
 		.where("project_id", "=", projectId)
+		.where("item_type", "=", "task")
 		.where("deleted_at", "is", null)
 		.orderBy("id")
 		.execute();
@@ -72,6 +75,50 @@ async function softDeleteProjectAndPhases(
 		.execute();
 }
 
+/**
+ * An Epic cannot outlive its project. Its Tasks let go of it first, already
+ * deleted ones too, so none keeps pointing at another project's Epic.
+ */
+async function deleteProjectEpics(
+	trx: DBTransaction,
+	actor: AuthUser,
+	workspaceId: number,
+	projectId: number,
+): Promise<void> {
+	await trx
+		.updateTable("cards")
+		.set({ epic_id: null })
+		.where("workspace_id", "=", workspaceId)
+		.where("project_id", "=", projectId)
+		.where("epic_id", "is not", null)
+		.execute();
+	const epics = await trx
+		.updateTable("cards")
+		.set({
+			deleted_at: sql`now()`,
+			updated_at: sql`now()`,
+			version: sql`version + 1`,
+		})
+		.where("workspace_id", "=", workspaceId)
+		.where("project_id", "=", projectId)
+		.where("item_type", "=", "epic")
+		.where("deleted_at", "is", null)
+		.returning(["id", "title", "key_number"])
+		.execute();
+	if (epics.length === 0) return;
+	const prefix = (await workspacePrefix(trx, workspaceId))!;
+	for (const epic of epics) {
+		await recordActivity(trx, actor, workspaceId, "tracker_epic_deleted", {
+			cardId: epic.id,
+			payload: {
+				title: epic.title,
+				key: formatKey(prefix, epic.key_number!),
+				projectId,
+			},
+		});
+	}
+}
+
 /** Column-less Tracker items: cleared without a version bump. */
 async function releaseColumnLessRows(
 	trx: DBExecutor,
@@ -83,6 +130,7 @@ async function releaseColumnLessRows(
 		.set({ project_id: null, phase_id: null })
 		.where("workspace_id", "=", workspaceId)
 		.where("column_id", "is", null)
+		.where("item_type", "=", "task")
 		.where("project_id", "=", projectId)
 		.execute();
 }
@@ -151,6 +199,7 @@ export async function deleteProjectTransaction(
 			.deleteFrom("tracker_dependencies")
 			.where("project_id", "=", projectId)
 			.execute();
+		await deleteProjectEpics(trx, actor, workspaceId, projectId);
 		await releaseColumnLessRows(trx, workspaceId, projectId);
 		const releasedCardIds = await releaseBoardCards(
 			trx,

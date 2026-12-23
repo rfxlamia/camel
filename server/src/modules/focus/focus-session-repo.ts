@@ -268,6 +268,7 @@ export function createFocusSessionRepo(
 				.where("cards.workspace_id", "=", workspaceId)
 				.where("cards.deleted_at", "is", null)
 				.where("cards.column_id", "is", null)
+				.where("cards.item_type", "=", "task")
 				.executeTakeFirst();
 			if (!row) return null;
 			return {

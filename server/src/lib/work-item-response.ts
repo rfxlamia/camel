@@ -64,7 +64,8 @@ export function selectBoardWorkItemRows(dbExec: DBExecutor) {
 }
 
 /**
- * One row per live work item, board cards and column-less Tracker items alike.
+ * One row per live Task, board cards and column-less Tracker items alike.
+ * Epics have their own routes and never count as work items here.
  * Cards on non-default boards (agent boards) stay excluded: the predicate is
  * "no column, or a column that belongs to no board".
  */
@@ -109,6 +110,7 @@ export function selectWorkItemRows(dbExec: DBExecutor) {
 			checklistDoneCount,
 			checklistTotalCount,
 		])
+		.where("c.item_type", "=", "task")
 		.where((eb) =>
 			eb.or([eb("c.column_id", "is", null), eb("col.board_id", "is", null)]),
 		);
