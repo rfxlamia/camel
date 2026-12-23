@@ -1643,7 +1643,7 @@ describe("TrackerProjectPage project icon", () => {
 		const remove = screen.getByRole("button", { name: "Delete project" });
 		expect(remove.className).toContain("hover:bg-error-100");
 		expect(remove.className).not.toContain("hover:bg-subtle");
-		remove.focus();
+		// No manual focus: the button must focus itself (Safari does not).
 		fireEvent.click(remove);
 		const dialog = screen.getByRole("dialog", {
 			name: "Confirm delete project",
