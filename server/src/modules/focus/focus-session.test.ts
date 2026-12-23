@@ -98,9 +98,10 @@ function createApp(deps: RouterDeps) {
 	const recordFocusActivity = deps.recordFocusActivity ?? vi.fn();
 	const router = createFocusSessionRouter({
 		repo: deps.repo,
+		transact: (_workspaceId, run) =>
+			run({ repo: deps.repo, recordFocusActivity }),
 		now: deps.now ?? (() => FIXED_DATE),
 		publish,
-		recordFocusActivity,
 	});
 
 	const app = express();

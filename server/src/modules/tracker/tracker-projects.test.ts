@@ -20,6 +20,7 @@ function chainable(result: unknown) {
 		"$if",
 		"innerJoin",
 		"forUpdate",
+		"forKeyShare",
 	]) {
 		b[m] = vi.fn(() => b);
 	}
@@ -132,6 +133,17 @@ function useTransactionalTrx() {
 	}));
 }
 
+/** Runs PATCH transactions on the same update mock the assertions read. */
+function useUpdatingTrx() {
+	mockTransaction.mockImplementation(() => ({
+		execute: (cb: (trx: unknown) => unknown) =>
+			cb({
+				selectFrom: vi.fn(() => chainable([])),
+				updateTable: (...args: unknown[]) => mockUpdateTable(...args),
+			}),
+	}));
+}
+
 beforeEach(() => {
 	insertedValues.length = 0;
 	updatedSets.length = 0;
@@ -199,6 +211,7 @@ describe("POST /tracker/projects", () => {
 
 describe("PATCH /tracker/projects/:id", () => {
 	it("renames the project and returns its phases when the version matches", async () => {
+		useUpdatingTrx();
 		mockSelectFrom.mockImplementation((table: string) =>
 			chainable(
 				table === "tracker_phases"
@@ -227,6 +240,7 @@ describe("PATCH /tracker/projects/:id", () => {
 	});
 
 	it("returns 409 for a stale version on rename", async () => {
+		useUpdatingTrx();
 		mockUpdateTable.mockImplementation((table: string) => ({
 			set: vi.fn((values: unknown) => {
 				updatedSets.push({ table, values });
@@ -247,6 +261,7 @@ describe("PATCH /tracker/projects/:id", () => {
 
 describe("project icon", () => {
 	function captureProjectUpdate() {
+		useUpdatingTrx();
 		mockUpdateTable.mockImplementation((table: string) => ({
 			set: vi.fn((values: any) => {
 				updatedSets.push({ table, values });

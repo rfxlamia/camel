@@ -14,13 +14,11 @@ import {
 	createFocusSessionRepo,
 	type FocusSessionRepo,
 } from "./focus-session-repo.js";
-import {
-	type RecordFocusActivity,
-	serializeFocusSession,
-} from "./focus-session-serialize.js";
+import { serializeFocusSession } from "./focus-session-serialize.js";
 import {
 	autoFinishMissingTask,
-	defaultRecordFocusActivity,
+	type FocusTransaction,
+	focusTransaction,
 } from "./focus-session-support.js";
 
 export {
@@ -43,16 +41,20 @@ function requireFocusModeEnabled(
 
 export function createFocusSessionRouter(deps: {
 	repo: FocusSessionRepo;
+	/** Required, so a test with a fake repo can never write to the real one. */
+	transact: FocusTransaction;
 	now?: () => Date;
 	publish?: typeof publishEvent;
-	recordFocusActivity?: RecordFocusActivity;
 }) {
-	const repo = deps.repo;
+	const { repo, transact } = deps;
 	const now = deps.now ?? (() => new Date());
 	const publish = deps.publish ?? publishEvent;
-	const recordFocusActivity =
-		deps.recordFocusActivity ?? defaultRecordFocusActivity;
-	const handlerDeps = { repo, now, publish, recordFocusActivity };
+	const handlerDeps = {
+		repo,
+		transact,
+		now,
+		publish,
+	};
 
 	const router = Router({ mergeParams: true });
 	router.use(requireWorkspaceMember);
@@ -73,13 +75,12 @@ export function createFocusSessionRouter(deps: {
 		);
 		if (!task) {
 			const autoFinish = await autoFinishMissingTask(
-				repo,
+				transact,
 				session,
 				actor,
 				workspaceId,
 				now(),
 				publish,
-				recordFocusActivity,
 			);
 			if (autoFinish) {
 				return res.json({ session: null, ...autoFinish });
@@ -104,4 +105,5 @@ export function createFocusSessionRouter(deps: {
 const defaultRepo = createFocusSessionRepo(db);
 export const focusSessionRouter = createFocusSessionRouter({
 	repo: defaultRepo,
+	transact: focusTransaction,
 });

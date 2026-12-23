@@ -1,5 +1,5 @@
 import { sql } from "kysely";
-import { db } from "../../db/kysely.js";
+import { type DBExecutor, db } from "../../db/kysely.js";
 
 export type FocusSessionRow = {
 	id: number;
@@ -119,7 +119,9 @@ function mapRow(row: Record<string, unknown>): FocusSessionRow {
 	};
 }
 
-export function createFocusSessionRepo(executor = db): FocusSessionRepo {
+export function createFocusSessionRepo(
+	executor: DBExecutor = db,
+): FocusSessionRepo {
 	return {
 		async findActive(userId, workspaceId) {
 			const row = await executor
@@ -182,7 +184,7 @@ export function createFocusSessionRepo(executor = db): FocusSessionRepo {
 		},
 
 		async switchSession(finish, create) {
-			return executor.transaction().execute(async (trx) => {
+			const run = async (trx: DBExecutor) => {
 				const finished = await trx
 					.updateTable("focus_sessions")
 					.set({
@@ -220,7 +222,11 @@ export function createFocusSessionRepo(executor = db): FocusSessionRepo {
 					finished: mapRow(finished),
 					created: mapRow(created),
 				};
-			});
+			};
+			// Kysely cannot nest transactions, so join the caller's when there is one.
+			return executor.isTransaction
+				? run(executor)
+				: executor.transaction().execute(run);
 		},
 
 		async findTask(source, taskId, workspaceId) {
