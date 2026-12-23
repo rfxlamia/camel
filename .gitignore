@@ -38,21 +38,6 @@ coverage/
 # Per-worktree port slot + dev logs (scripts/worktree.sh)
 /.wt.env
 /.wt/
-**/.agents/*
-!/.agents/skills/
-/.agents/skills/*
-!/.agents/skills/test-runner/
-/.agents/skills/test-runner/*
-!/.agents/skills/test-runner/SKILL.md
-!/.agents/skills/test-runner/references/
-!/.agents/skills/issue-triage/
-/.agents/skills/issue-triage/*
-!/.agents/skills/issue-triage/SKILL.md
-!/.agents/skills/issue-triage/references/
-!/.agents/skills/morning-warmup/
-/.agents/skills/morning-warmup/*
-!/.agents/skills/morning-warmup/SKILL.md
-!/.agents/skills/morning-warmup/references/
 .bob/
 .codex/
 .claude.globals/
