@@ -48,7 +48,7 @@ The ADR's #407 row and access rules go further than the issue's four criteria. T
 | C7 | Hardening from the bug hunt: late project reloads never replace a newer saved change; server errors are not shown as connection problems | — | — | DONE | 8808c30 |
 | C8 | Follow-up UI from the owner (2026-12-23): the header tile shows the project's own icon and opens Change icon, an always-visible settings icon opens Project settings, ⋯ keeps only Delete project; the icon dialog returns focus to its opener | — | AC2 | DONE | 998d535, 12dc8c3, 69f3cd2, 27b98da, eb38739 |
 
-File budget: 20 at most, in one PR. (Actual: 27 with this ledger, after C8. A required header prop also touches `TrackerFormControls.test.tsx`, and the managers list needed its own file under the 300-line cap; the hardening chunk touched two more.)
+File budget: 20 at most, in one PR. (Actual: 31 with this ledger, after C8. A required header prop also touches `TrackerFormControls.test.tsx`, and the managers list needed its own file under the 300-line cap; the hardening chunk touched two more.)
 
 ## Log
 
