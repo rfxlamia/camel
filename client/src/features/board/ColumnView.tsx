@@ -28,6 +28,8 @@ interface Props {
 	onSaveCard?: CardSaveHandler;
 	onAddCard: (payload: BoardCreatePayload) => Promise<void>;
 	onOpenRequested?: () => void;
+	/** A project Board (#480) treats other projects' cards as absent. Only a WIP limit still counts them, because the limit is shared. */
+	scope?: (card: Card) => boolean;
 	/** Board filter (#283) hides cards but leaves the badge and WIP color on the full column. A Done completion filter (#381) also changes the badge. */
 	cardFilter?: (card: Card) => boolean;
 	onUpdateColumn: (id: number, patch: ColumnPatch) => Promise<void>;
@@ -83,6 +85,7 @@ function ColumnView({
 	onSaveCard,
 	onAddCard,
 	onOpenRequested,
+	scope,
 	cardFilter,
 	onUpdateColumn,
 	onDeleteColumn,
@@ -97,9 +100,9 @@ function ColumnView({
 	const completionWindowNow = isDone
 		? completionWindow(completion, new Date())
 		: null;
-	const boardCards = cardFilter
-		? column.cards.filter(cardFilter)
-		: column.cards;
+	const scopedCards = scope ? column.cards.filter(scope) : column.cards;
+	const countedCards = column.wipLimit === null ? scopedCards : column.cards;
+	const boardCards = cardFilter ? scopedCards.filter(cardFilter) : scopedCards;
 	const shownCards =
 		completionWindowNow && completionWindowNow.kind !== "open"
 			? boardCards.filter((card) =>
@@ -108,8 +111,8 @@ function ColumnView({
 			: boardCards;
 	const headerCount =
 		!completionWindowNow || completionWindowNow.kind === "open"
-			? column.cards.length
-			: column.cards.filter(
+			? countedCards.length
+			: countedCards.filter(
 					(card) =>
 						(!cardFilter || cardFilter(card)) &&
 						doneAtInWindow(card.doneAt, completionWindowNow),
@@ -227,7 +230,7 @@ function ColumnView({
 					>
 						{shownCards.length === 0 && (
 							<p className="rounded-lg border border-dashed border-neutral-300 bg-white/60 px-3 py-6 text-center text-xs text-neutral-700">
-								{column.cards.length === 0
+								{scopedCards.length === 0
 									? "Nothing here yet."
 									: "No matching cards"}
 							</p>
