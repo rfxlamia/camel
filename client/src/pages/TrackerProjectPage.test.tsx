@@ -824,8 +824,7 @@ describe("TrackerProjectPage project and phase management", () => {
 		);
 		render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
-		fireEvent.click(screen.getByRole("button", { name: /project menu/i }));
-		fireEvent.click(screen.getByRole("menuitem", { name: /delete project/i }));
+		fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
 		expect(
 			await screen.findByText(
 				/18 tasks will be released to the unassigned list/i,
@@ -837,8 +836,7 @@ describe("TrackerProjectPage project and phase management", () => {
 		mockDeleteTrackerProject.mockResolvedValue(undefined);
 		render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
-		fireEvent.click(screen.getByRole("button", { name: /project menu/i }));
-		fireEvent.click(screen.getByRole("menuitem", { name: /delete project/i }));
+		fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
 		await screen.findByText(/will be released to the unassigned list/i);
 		fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
 		await waitFor(() =>
@@ -1624,22 +1622,35 @@ describe("TrackerProjectPage project icon", () => {
 		}
 	});
 
-	it("shows rename, settings and the menu as icon buttons with tooltips", async () => {
+	it("shows rename, settings and delete as icon buttons with tooltips", async () => {
 		render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
-		for (const name of ["Rename project", "Project settings", "Project menu"]) {
+		for (const name of [
+			"Rename project",
+			"Project settings",
+			"Delete project",
+		]) {
 			const button = screen.getByRole("button", { name });
 			expect(button.textContent).toBe("");
 			expect(button.getAttribute("title")).toBe(name);
 		}
 	});
 
-	it("keeps only Delete project in the project menu", async () => {
+	it("deletes from a visible danger icon and returns focus on Cancel", async () => {
 		render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
-		fireEvent.click(screen.getByRole("button", { name: "Project menu" }));
-		const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
-		expect(items.map((item) => item.textContent)).toEqual(["Delete project"]);
+		expect(screen.queryByRole("button", { name: "Project menu" })).toBeNull();
+		const remove = screen.getByRole("button", { name: "Delete project" });
+		expect(remove.className).toContain("hover:bg-error-100");
+		expect(remove.className).not.toContain("hover:bg-subtle");
+		remove.focus();
+		fireEvent.click(remove);
+		const dialog = screen.getByRole("dialog", {
+			name: "Confirm delete project",
+		});
+		fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(document.activeElement).toBe(remove);
 	});
 
 	it("sets an icon with the current version and keeps the phases on screen", async () => {

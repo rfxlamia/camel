@@ -60,12 +60,10 @@ describe("Tracker form fields (C17)", () => {
 					items={[]}
 					renaming
 					nameDraft="Onboarding"
-					menuOpen={false}
 					onStartRename={vi.fn()}
 					onCancelRename={vi.fn()}
 					onSaveRename={vi.fn()}
 					onNameDraftChange={vi.fn()}
-					onMenuOpenChange={vi.fn()}
 					onOpenDelete={vi.fn()}
 					onOpenIcon={vi.fn()}
 					onOpenSettings={vi.fn()}

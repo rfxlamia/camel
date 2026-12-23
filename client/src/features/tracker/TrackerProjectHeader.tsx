@@ -1,5 +1,5 @@
-import { Folder, MoreHorizontal, Pencil, Settings } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, useEffect, useRef } from "react";
+import { Folder, Pencil, Settings, Trash2 } from "lucide-react";
+import type { FormEvent, KeyboardEvent } from "react";
 import { PageHeaderPortal } from "../../layout/pageHeaderSlot";
 import { ProjectIcon } from "../../shared/ProjectIcon";
 import { getTrackerPalette } from "../../shared/trackerPalette";
@@ -9,21 +9,23 @@ import type { TrackerItem, TrackerProject } from "../../types";
 import { TrackerHealthPill } from "./TrackerHealthPill";
 import { TrackerProgressChip } from "./TrackerProgressBar";
 
-/** Rename, settings and the menu share one quiet icon-button look. */
-const iconButtonClass =
-	"grid size-8 shrink-0 place-items-center rounded-md text-label transition-[background-color,color,scale] duration-150 ease-out hover:bg-subtle hover:text-content active:scale-[.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus any-pointer-coarse:size-11";
+/** Rename, settings and delete share one quiet icon-button shape. */
+const iconButtonBase =
+	"grid size-8 shrink-0 place-items-center rounded-md text-label transition-[background-color,color,scale] duration-150 ease-out active:scale-[.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus any-pointer-coarse:size-11";
+// Hover colours live apart: two hover:bg-* classes on one element resolve by
+// stylesheet order, not class order.
+const iconButtonClass = `${iconButtonBase} hover:bg-subtle hover:text-content`;
+const dangerIconButtonClass = `${iconButtonBase} hover:bg-error-100 hover:text-error-900`;
 
 interface Props {
 	project: TrackerProject;
 	items: TrackerItem[];
 	renaming: boolean;
 	nameDraft: string;
-	menuOpen: boolean;
 	onStartRename: () => void;
 	onCancelRename: () => void;
 	onSaveRename: () => void | Promise<void>;
 	onNameDraftChange: (value: string) => void;
-	onMenuOpenChange: (open: boolean) => void;
 	onOpenDelete: () => void;
 	onOpenIcon: () => void;
 	onOpenSettings: () => void;
@@ -34,34 +36,20 @@ export default function TrackerProjectHeader({
 	items,
 	renaming,
 	nameDraft,
-	menuOpen,
 	onStartRename,
 	onCancelRename,
 	onSaveRename,
 	onNameDraftChange,
-	onMenuOpenChange,
 	onOpenDelete,
 	onOpenIcon,
 	onOpenSettings,
 }: Props) {
-	const menuRef = useRef<HTMLDivElement>(null);
 	const palette = getTrackerPalette(project.id);
 	const overdue = isProjectOverdue(project, items);
 	const progress = rollup(items);
 	// As on the project card: "On track" only with active work to judge;
 	// an overdue phase shows even when the project has no tasks.
 	const showHealth = progress.kind === "percent" || overdue;
-
-	useEffect(() => {
-		if (!menuOpen) return;
-		const handlePointerDown = (e: MouseEvent) => {
-			if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-				onMenuOpenChange(false);
-			}
-		};
-		document.addEventListener("mousedown", handlePointerDown);
-		return () => document.removeEventListener("mousedown", handlePointerDown);
-	}, [menuOpen, onMenuOpenChange]);
 
 	const handleRenameSubmit = (e: FormEvent) => {
 		e.preventDefault();
@@ -86,7 +74,6 @@ export default function TrackerProjectHeader({
 						// Safari does not focus a clicked button; the dialog returns
 						// focus to whatever had it when it opened.
 						e.currentTarget.focus();
-						onMenuOpenChange(false);
 						onOpenIcon();
 					}}
 					className={`group/tile relative grid size-12 shrink-0 place-items-center rounded-md transition-[box-shadow,translate] hover:-translate-y-px hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none motion-reduce:hover:translate-y-0 md:size-13 ${palette.surface} ${palette.ink}`}
@@ -165,44 +152,25 @@ export default function TrackerProjectHeader({
 						title="Project settings"
 						onClick={(e) => {
 							e.currentTarget.focus();
-							onMenuOpenChange(false);
 							onOpenSettings();
 						}}
 						className={iconButtonClass}
 					>
 						<Settings size={16} aria-hidden />
 					</button>
-					<div ref={menuRef} className="relative">
-						<button
-							type="button"
-							aria-label="Project menu"
-							title="Project menu"
-							aria-haspopup="menu"
-							aria-expanded={menuOpen}
-							onClick={() => onMenuOpenChange(!menuOpen)}
-							className={iconButtonClass}
-						>
-							<MoreHorizontal size={16} aria-hidden />
-						</button>
-						{menuOpen && (
-							<div
-								role="menu"
-								className="absolute top-full right-0 z-30 mt-1 min-w-[10rem] rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
-							>
-								<button
-									type="button"
-									role="menuitem"
-									onClick={() => {
-										onMenuOpenChange(false);
-										onOpenDelete();
-									}}
-									className="w-full px-3 py-1.5 text-left text-error-900 text-sm hover:bg-neutral-100"
-								>
-									Delete project
-								</button>
-							</div>
-						)}
-					</div>
+					<button
+						type="button"
+						aria-label="Delete project"
+						title="Delete project"
+						onClick={(e) => {
+							// The confirm dialog hands focus back here on Cancel.
+							e.currentTarget.focus();
+							onOpenDelete();
+						}}
+						className={dangerIconButtonClass}
+					>
+						<Trash2 size={16} aria-hidden />
+					</button>
 				</>
 			}
 		/>

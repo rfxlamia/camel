@@ -29,7 +29,6 @@ export function useTrackerProjectActions({
 }: UseTrackerProjectActionsOptions) {
 	const [renamingProject, setRenamingProject] = useState(false);
 	const [projectNameDraft, setProjectNameDraft] = useState("");
-	const [projectMenuOpen, setProjectMenuOpen] = useState(false);
 	const [projectDeleteOpen, setProjectDeleteOpen] = useState(false);
 	const [phaseCreateOpen, setPhaseCreateOpen] = useState(false);
 	const [editingPhaseId, setEditingPhaseId] = useState<number | null>(null);
@@ -41,7 +40,6 @@ export function useTrackerProjectActions({
 		if (!project) return;
 		setProjectNameDraft(project.name);
 		setRenamingProject(true);
-		setProjectMenuOpen(false);
 	};
 
 	const saveProjectRename = async () => {
@@ -204,8 +202,6 @@ export function useTrackerProjectActions({
 		setRenamingProject,
 		projectNameDraft,
 		setProjectNameDraft,
-		projectMenuOpen,
-		setProjectMenuOpen,
 		projectDeleteOpen,
 		setProjectDeleteOpen,
 		phaseCreateOpen,

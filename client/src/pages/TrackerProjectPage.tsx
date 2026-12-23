@@ -158,12 +158,10 @@ export default function TrackerProjectPage() {
 				items={projectItems}
 				renaming={actions.renamingProject}
 				nameDraft={actions.projectNameDraft}
-				menuOpen={actions.projectMenuOpen}
 				onStartRename={actions.startRenameProject}
 				onCancelRename={() => actions.setRenamingProject(false)}
 				onSaveRename={actions.saveProjectRename}
 				onNameDraftChange={actions.setProjectNameDraft}
-				onMenuOpenChange={actions.setProjectMenuOpen}
 				onOpenDelete={() => actions.setProjectDeleteOpen(true)}
 				onOpenIcon={iconActions.openIconDialog}
 				onOpenSettings={() => setSettingsProjectId(project.id)}
