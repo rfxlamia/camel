@@ -52,6 +52,14 @@ vi.mock("../../../lib/helpers.js", async (importOriginal) => {
 	};
 });
 
+vi.mock("../../../db/kysely.js", () => ({
+	db: {
+		transaction: () => ({
+			execute: (run: (trx: unknown) => unknown) => run({}),
+		}),
+	},
+}));
+
 vi.mock("./history.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("./history.js")>();
 	return {

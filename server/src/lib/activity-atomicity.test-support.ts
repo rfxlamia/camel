@@ -1,6 +1,16 @@
 import { vi } from "vitest";
+import type { db } from "../db/kysely.js";
 import { pool } from "../db/pool.js";
 import * as routeHelpers from "./helpers.js";
+
+type Assert<T extends true> = T;
+
+/** Fails `make typecheck` when `recordActivity` accepts `db` again. */
+export type RecordActivityRejectsDb = Assert<
+	typeof db extends Parameters<typeof routeHelpers.recordActivity>[0]
+		? false
+		: true
+>;
 
 /** Writes the activity row for real, then fails, so only a rollback removes it. */
 export function failAfterActivity() {

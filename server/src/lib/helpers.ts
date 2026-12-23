@@ -1,5 +1,5 @@
 import type { AuthUser } from "../auth.js";
-import type { DBExecutor } from "../db/kysely.js";
+import type { DBExecutor, DBTransaction } from "../db/kysely.js";
 import {
 	buildDefaultWorkspaceAccessDeps,
 	buildRemoveMemberDep,
@@ -170,7 +170,7 @@ export async function getHumanColumns(
 }
 
 export async function recordActivity(
-	dbExec: DBExecutor,
+	trx: DBTransaction,
 	actor: AuthUser,
 	workspaceId: number,
 	eventType:
@@ -207,7 +207,7 @@ export async function recordActivity(
 		payload?: Record<string, unknown>;
 	},
 ): Promise<void> {
-	await dbExec
+	await trx
 		.insertInto("card_events")
 		.values({
 			card_id: opts.cardId ?? null,
