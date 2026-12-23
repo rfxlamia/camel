@@ -44,9 +44,9 @@ The ADR's #406 row goes further than the issue's four criteria. Left out to keep
 | C1 | Server: dependencies table and API to list, add and remove links in a project; refuses self-links, cycles and tasks outside the project | — | AC1, AC3 | DONE | 70e505ea |
 | C2 | Server and client: a linked task cannot change project, the reason is shown; deleting a project drops its links | — | AC3 | DONE | d6032885 |
 | C3 | Client: "Blocked by" and "Blocks" in the task detail, add and remove, server reasons shown | AC1, AC3 | — | DONE | 50ffbefe |
-| C4 | Client: connectors on the project timeline, with a browser e2e of bar click and drag under connectors | AC2 | — | IN_PROGRESS | — |
-| C5 | Client: schedule conflicts on the timeline and in the task detail | AC4 | — | TODO | — |
-| C6 | Extend the e2e with the issue's verification walkthrough | AC5 | — | TODO | — |
+| C4 | Client: connectors on the project timeline, with a browser e2e of bar click and drag under connectors | AC2 | — | DONE | 8186fdc8 |
+| C5 | Client: schedule conflicts on the timeline and in the task detail | AC4 | — | DONE | 11cb9966 |
+| C6 | Extend the e2e with the issue's verification walkthrough | AC5 | — | IN_PROGRESS | — |
 
 C1 touches more than 4 source files (schema, types, queries, route, mount, activity type). They form one thin API slice, so it stays one chunk.
 
@@ -100,5 +100,8 @@ C1 touches more than 4 source files (schema, types, queries, route, mount, activ
   3. Timeline: `TrackerTimeline` computes conflicts over all project items, not only visible bars, and passes them to `placeConnectors`' output (`conflict: true`), `TrackerRoadmapItem` (icon `TriangleAlert`, error-500, with text for assistive technology and a `title`) and the bar label. `GanttConnectors` takes a `tone: "default" | "conflict"`; conflict is error-500 and dashed, so it does not rely on colour alone.
   4. Detail: `TrackerDependencies` shows the message under the conflicting row in error-900 text, using the page's saved item for this task and the live list for the other.
   5. Verify: focused client tests, client typecheck, `make check`, both e2e files, and a look in the browser. Dates change only through the existing single-item writes.
+
+- 2026-12-24 C4 DONE 8186fdc8. Red first: both new pure test files could not load, 4 timeline and 2 panel tests failed. Green: client tests of `shared/gantt`, `features/tracker`, `features/board` and `pages` 1338 passed; `timeline.e2e.mjs` 5 passed (a bar clicked and dragged at a point on the curve, a bar resized at the connector's start, a link removed and added while the timeline is open); client typecheck and `make check` exit 0.
+- 2026-12-24 C5 DONE 11cb9966. Red first: the rule's test file could not load, 4 timeline and 3 detail tests failed. Green: client tests of `shared`, `features/tracker`, `features/board` and `pages` 1756 passed; client typecheck and `make check` exit 0. Browser: conflict shown on the timeline and on the task page. One unrelated test (`MyWorkDetailSheet.test.tsx`, "traps focus inside detail") failed once under load, then passed 3 of 3 alone and in the full rerun.
 
 ## Amendments
