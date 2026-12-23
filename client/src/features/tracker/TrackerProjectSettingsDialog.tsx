@@ -1,7 +1,12 @@
-import { useId, useRef, useState } from "react";
-import { ApiError, api } from "../../api";
+import { useRef, useState } from "react";
+import { api } from "../../api";
 import type { WorkspaceMember } from "../../types";
+import { failureStatus, projectSaveError } from "./projectSaveError";
 import { TrackerModalDialog } from "./TrackerModalDialog";
+import {
+	type PlanningSettingName,
+	TrackerPlanningSettings,
+} from "./TrackerPlanningSettings";
 import { TrackerProjectManagersSection } from "./TrackerProjectManagersSection";
 import type { TrackerAuxiliaryLoadState } from "./trackerAuxiliaryState";
 import type { TrackerProject } from "./trackerTypes";
@@ -16,20 +21,6 @@ interface Props {
 	onClose: () => void;
 }
 
-const SETTINGS = [
-	{
-		name: "sprintsEnabled",
-		label: "Sprint planning",
-		help: "Plan this project's tasks in short cycles.",
-	},
-	{
-		name: "timeEstimatesEnabled",
-		label: "Time estimates",
-		help: "Estimate tasks in hours and minutes.",
-	},
-] as const;
-type SettingName = (typeof SETTINGS)[number]["name"];
-
 /** Planning settings of one project; read-only for people who cannot manage. */
 export default function TrackerProjectSettingsDialog({
 	workspaceId,
@@ -40,7 +31,6 @@ export default function TrackerProjectSettingsDialog({
 	onReload,
 	onClose,
 }: Props) {
-	const id = useId();
 	const savingRef = useRef(false);
 	const [saving, setSaving] = useState(false);
 	// Shown in here, not as a toast: the page behind a modal dialog is inert.
@@ -59,20 +49,15 @@ export default function TrackerProjectSettingsDialog({
 			await action();
 			return true;
 		} catch (err) {
-			const status = err instanceof ApiError ? err.status : 0;
-			if (status === 0) {
-				setError(`${failure} Check your connection and try again.`);
-			} else if (status >= 500) {
-				setError(`${failure} Try again.`);
-			} else {
-				setError(
-					status === 409
-						? "Someone else updated this project first. These are the latest settings."
-						: (err as ApiError).message,
-				);
-			}
+			setError(
+				projectSaveError(
+					err,
+					failure,
+					"Someone else updated this project first. These are the latest settings.",
+				),
+			);
 			// Refused or outdated: what is on screen is wrong, so load it again.
-			if ([403, 404, 409].includes(status)) await onReload();
+			if ([403, 404, 409].includes(failureStatus(err))) await onReload();
 			return false;
 		} finally {
 			savingRef.current = false;
@@ -80,7 +65,7 @@ export default function TrackerProjectSettingsDialog({
 		}
 	};
 
-	const saveSetting = (name: SettingName, value: boolean) =>
+	const saveSetting = (name: PlanningSettingName, value: boolean) =>
 		run(async () => {
 			onUpdated(
 				await api.updateTrackerProjectSettings(workspaceId, project.id, {
@@ -111,42 +96,12 @@ export default function TrackerProjectSettingsDialog({
 				Sprints and estimates are still being built. For now this only saves
 				your team's choice, and tasks stay as they are.
 			</p>
-			<ul className="mt-2 divide-y divide-line">
-				{SETTINGS.map(({ name, label, help }) => {
-					const on = project[name] ?? false;
-					const helpId = `${id}-${name}`;
-					return (
-						<li key={name} className="flex min-h-11 items-center gap-3 py-2">
-							<div className="min-w-0 flex-1">
-								<label
-									htmlFor={canManage ? `${helpId}-box` : undefined}
-									className="block font-medium text-sm"
-								>
-									{label}
-								</label>
-								<p id={helpId} className="text-muted text-sm">
-									{help}
-								</p>
-							</div>
-							{canManage ? (
-								<input
-									id={`${helpId}-box`}
-									type="checkbox"
-									checked={on}
-									aria-describedby={helpId}
-									aria-disabled={saving}
-									onChange={(event) =>
-										void saveSetting(name, event.target.checked)
-									}
-									className="size-5 shrink-0 accent-primary-600 focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
-								/>
-							) : (
-								<span className="font-medium text-sm">{on ? "On" : "Off"}</span>
-							)}
-						</li>
-					);
-				})}
-			</ul>
+			<TrackerPlanningSettings
+				values={project}
+				readOnly={!canManage}
+				busy={saving}
+				onChange={(name, value) => void saveSetting(name, value)}
+			/>
 			{!canManage && (
 				<p className="mt-2 text-muted text-sm">
 					Only Owners, Admins and this project's managers can change these.

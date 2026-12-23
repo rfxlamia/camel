@@ -1,6 +1,8 @@
 import { type RefObject, useId, useRef, useState } from "react";
 import { api } from "../../api";
+import { failureStatus, projectSaveError } from "./projectSaveError";
 import { TrackerModalDialog } from "./TrackerModalDialog";
+import { TrackerPlanningSettings } from "./TrackerPlanningSettings";
 import { PROJECT_PRESETS, type ProjectPreset } from "./trackerProjectPresets";
 import type { TrackerProject } from "./trackerTypes";
 
@@ -12,6 +14,18 @@ interface Props {
 	onSaved: () => void;
 	onClose: () => void;
 }
+
+const FAILURE = "Couldn't save these settings.";
+const GONE = "This project no longer exists.";
+const CONFLICT =
+	"Someone else updated this project first. Saving again applies the settings shown here.";
+
+const ALL_OFF = { sprintsEnabled: false, timeEstimatesEnabled: false };
+/** A preset never starts with time estimates on. */
+const presetSettings = ({ sprintsEnabled }: ProjectPreset) => ({
+	...ALL_OFF,
+	sprintsEnabled,
+});
 
 const buttonBase =
 	"rounded-full px-4 py-2 font-semibold text-sm shadow-sm focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 disabled:bg-subtle disabled:text-disabled disabled:shadow-none any-pointer-coarse:min-h-11";
@@ -29,7 +43,31 @@ export default function TrackerProjectPresetDialog({
 	const savingRef = useRef(false);
 	const [saving, setSaving] = useState(false);
 	const [preset, setPreset] = useState<ProjectPreset | null>(null);
+	const [settings, setSettings] = useState(ALL_OFF);
+	const versionRef = useRef(project.version);
 	const [error, setError] = useState<string | null>(null);
+
+	const customized =
+		preset !== null &&
+		(settings.sprintsEnabled !== preset.sprintsEnabled ||
+			settings.timeEstimatesEnabled);
+
+	/** Explains a refused save; after a conflict the next try uses the latest version. */
+	const explain = async (err: unknown): Promise<string> => {
+		const status = failureStatus(err);
+		if (status === 404) return GONE;
+		if (status === 409) {
+			try {
+				const projects = await api.listTrackerProjects(workspaceId);
+				const latest = projects.find((p) => p.id === project.id);
+				if (!latest) return GONE;
+				versionRef.current = latest.version;
+			} catch {
+				// Still stale: the next try is refused again and reloads again.
+			}
+		}
+		return projectSaveError(err, FAILURE, CONFLICT);
+	};
 
 	const save = async () => {
 		if (!preset || savingRef.current) return;
@@ -38,14 +76,13 @@ export default function TrackerProjectPresetDialog({
 		setError(null);
 		try {
 			await api.updateTrackerProjectSettings(workspaceId, project.id, {
-				version: project.version,
-				sprintsEnabled: preset.sprintsEnabled,
-				timeEstimatesEnabled: false,
+				version: versionRef.current,
+				...settings,
 			});
 			onSaved();
 			onClose();
-		} catch {
-			setError("Couldn't save these settings. Try again.");
+		} catch (err) {
+			setError(await explain(err));
 		} finally {
 			savingRef.current = false;
 			setSaving(false);
@@ -80,7 +117,9 @@ export default function TrackerProjectPresetDialog({
 								checked={preset?.id === option.id}
 								aria-disabled={saving}
 								onChange={() => {
-									if (!savingRef.current) setPreset(option);
+									if (savingRef.current) return;
+									setPreset(option);
+									setSettings(presetSettings(option));
 								}}
 								className="size-4 shrink-0 accent-action"
 							/>
@@ -92,9 +131,19 @@ export default function TrackerProjectPresetDialog({
 
 			<p aria-live="polite" className="mt-3 text-sm">
 				{preset
-					? `We recommend ${preset.name}. It ${preset.sprintsEnabled ? "turns sprint planning on" : "leaves sprint planning off"} and time estimates off.`
+					? `We recommend ${preset.name}. It ${preset.sprintsEnabled ? "turns sprint planning on" : "leaves sprint planning off"} and time estimates off. You can change both below.`
 					: "Pick an answer to see our recommendation."}
 			</p>
+			{preset && (
+				<TrackerPlanningSettings
+					values={settings}
+					busy={saving}
+					onChange={(name, value) => {
+						if (savingRef.current) return;
+						setSettings((prev) => ({ ...prev, [name]: value }));
+					}}
+				/>
+			)}
 			<p className="mt-1 text-muted text-sm">
 				Sprints and estimates are still being built, so this only saves your
 				team's choice. You can change it in Project settings.
@@ -123,7 +172,7 @@ export default function TrackerProjectPresetDialog({
 					onClick={() => void save()}
 					className={`${buttonBase} bg-action text-on-action hover:bg-action-hover aria-disabled:cursor-not-allowed`}
 				>
-					Use {preset?.name ?? "preset"}
+					{customized ? "Save settings" : `Use ${preset?.name ?? "preset"}`}
 				</button>
 			</div>
 		</TrackerModalDialog>

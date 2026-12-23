@@ -12,11 +12,12 @@ vi.mock("../../api", async () =>
 	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
 );
 
+import { ApiError } from "../../api";
 import { apiMock } from "../../shared/apiMock.test-support";
 import type { TrackerProject } from "../../types";
 import TrackerProjectPresetDialog from "./TrackerProjectPresetDialog";
 
-const { updateTrackerProjectSettings } = apiMock;
+const { listTrackerProjects, updateTrackerProjectSettings } = apiMock;
 
 const project: TrackerProject = {
 	id: 42,
@@ -60,6 +61,7 @@ function deferSave() {
 }
 
 beforeEach(() => {
+	listTrackerProjects.mockReset();
 	updateTrackerProjectSettings.mockReset();
 	updateTrackerProjectSettings.mockResolvedValue({ ...project, version: 4 });
 });
@@ -158,5 +160,175 @@ describe("TrackerProjectPresetDialog", () => {
 		fireEvent.click(button("Use Hybrid"));
 		await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
 		expect(screen.queryByRole("alert")).toBeNull();
+	});
+});
+
+const box = (name: string) =>
+	screen.getByRole<HTMLInputElement>("checkbox", { name });
+const SPRINTS = "Sprint planning";
+const ESTIMATES = "Time estimates";
+
+describe("TrackerProjectPresetDialog settings", () => {
+	it("shows the settings at the preset's values once an answer is chosen", () => {
+		renderDialog();
+		expect(screen.queryByRole("checkbox")).toBeNull();
+		fireEvent.click(radio("We plan in short cycles"));
+		expect([box(SPRINTS).checked, box(ESTIMATES).checked]).toEqual([
+			true,
+			false,
+		]);
+	});
+
+	it.each([
+		["We plan in short cycles", SPRINTS, false, false],
+		["Work arrives continuously", ESTIMATES, false, true],
+	])("saves a customized “%s” as shown", async (answer, name, sprintsEnabled, timeEstimatesEnabled) => {
+		const props = renderDialog();
+		fireEvent.click(radio(answer));
+		fireEvent.click(box(name));
+		fireEvent.click(button("Save settings"));
+		await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
+		expect(updateTrackerProjectSettings.mock.calls).toEqual([
+			[7, 42, { version: 3, sprintsEnabled, timeEstimatesEnabled }],
+		]);
+	});
+
+	it("offers the preset again when the settings match it, and resets on another answer", () => {
+		renderDialog();
+		fireEvent.click(radio("We plan in short cycles"));
+		fireEvent.click(box(ESTIMATES));
+		expect(button("Save settings")).toBeTruthy();
+		fireEvent.click(box(ESTIMATES));
+		expect(button("Use Scrum")).toBeTruthy();
+
+		fireEvent.click(box(ESTIMATES));
+		fireEvent.click(radio("We schedule phases"));
+		expect([box(SPRINTS).checked, box(ESTIMATES).checked]).toEqual([
+			false,
+			false,
+		]);
+		expect(button("Use Waterfall")).toBeTruthy();
+	});
+
+	it("skips after customizing without saving", () => {
+		const props = renderDialog();
+		fireEvent.click(radio("We schedule phases"));
+		fireEvent.click(box(SPRINTS));
+		fireEvent.click(button("Skip"));
+		expect(props.onClose).toHaveBeenCalledTimes(1);
+		expect(updateTrackerProjectSettings).not.toHaveBeenCalled();
+	});
+
+	it("ignores the settings while a save runs", async () => {
+		const finish = deferSave();
+		const props = renderDialog();
+		fireEvent.click(radio("We plan in short cycles"));
+		fireEvent.click(button("Use Scrum"));
+		fireEvent.click(box(SPRINTS));
+		expect(box(SPRINTS).checked).toBe(true);
+		finish();
+		await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+	});
+});
+
+describe("TrackerProjectPresetDialog refused saves", () => {
+	/** Scrum plus time estimates, saved once and refused with `error`. */
+	async function refuse(error: Error) {
+		updateTrackerProjectSettings.mockRejectedValueOnce(error);
+		const props = renderDialog();
+		fireEvent.click(radio("We plan in short cycles"));
+		fireEvent.click(box(ESTIMATES));
+		fireEvent.click(button("Save settings"));
+		const alert = await screen.findByRole("alert");
+		return { props, alert };
+	}
+	const versions = () =>
+		updateTrackerProjectSettings.mock.calls.map((call) => call[2].version);
+
+	it.each([
+		[
+			"a refusal",
+			new ApiError("Only managers can.", 403),
+			/^Only managers can\.$/,
+		],
+		["a deleted project", new ApiError("Not found", 404), /no longer exists/],
+		[
+			"a server error",
+			new ApiError("boom", 500),
+			/^Couldn't save these settings\. Try again\.$/,
+		],
+		[
+			"a lost connection",
+			new TypeError("fetch failed"),
+			/Check your connection/,
+		],
+	])("shows %s, keeps the settings and lets the person skip", async (_, error, text) => {
+		const { props, alert } = await refuse(error);
+		expect(alert.textContent).toMatch(text);
+		expect([box(SPRINTS).checked, box(ESTIMATES).checked]).toEqual([
+			true,
+			true,
+		]);
+		expect(props.onSaved).not.toHaveBeenCalled();
+		expect(updateTrackerProjectSettings).toHaveBeenCalledTimes(1);
+		expect(listTrackerProjects).not.toHaveBeenCalled();
+		fireEvent.click(button("Skip"));
+		expect(props.onClose).toHaveBeenCalledTimes(1);
+		expect(updateTrackerProjectSettings).toHaveBeenCalledTimes(1);
+	});
+
+	it("retries a stale save with the project's latest version", async () => {
+		let answer!: (projects: TrackerProject[]) => void;
+		listTrackerProjects.mockReturnValueOnce(
+			new Promise((resolve) => {
+				answer = resolve;
+			}),
+		);
+		updateTrackerProjectSettings.mockRejectedValueOnce(
+			new ApiError("stale", 409),
+		);
+		const props = renderDialog();
+		fireEvent.click(radio("We plan in short cycles"));
+		fireEvent.click(box(ESTIMATES));
+		fireEvent.click(button("Save settings"));
+		await waitFor(() => expect(listTrackerProjects).toHaveBeenCalledWith(7));
+
+		fireEvent.click(button("Skip"));
+		fireEvent.click(box(SPRINTS));
+		expect(props.onClose).not.toHaveBeenCalled();
+		expect(box(SPRINTS).checked).toBe(true);
+
+		answer([
+			{ ...project, id: 41, version: 90 },
+			{ ...project, version: 8 },
+		]);
+		expect((await screen.findByRole("alert")).textContent).toMatch(
+			/Someone else updated this project first/,
+		);
+		expect(versions()).toEqual([3]);
+
+		fireEvent.click(button("Save settings"));
+		await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
+		expect(updateTrackerProjectSettings.mock.calls[1]).toEqual([
+			7,
+			42,
+			{ version: 8, sprintsEnabled: true, timeEstimatesEnabled: true },
+		]);
+	});
+
+	it("says so when the project is gone after a stale save", async () => {
+		listTrackerProjects.mockResolvedValueOnce([
+			{ ...project, id: 41, version: 90 },
+		]);
+		const { alert } = await refuse(new ApiError("stale", 409));
+		expect(alert.textContent).toMatch(/no longer exists/);
+	});
+
+	it("can still be retried when loading the latest version fails", async () => {
+		listTrackerProjects.mockRejectedValueOnce(new Error("offline"));
+		const { props } = await refuse(new ApiError("stale", 409));
+		fireEvent.click(button("Save settings"));
+		await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
+		expect(versions()).toEqual([3, 3]);
 	});
 });
