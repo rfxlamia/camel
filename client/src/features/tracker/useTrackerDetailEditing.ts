@@ -89,7 +89,12 @@ export function useTrackerDetailEditing({
 					await reloadAfterConflict();
 					return;
 				}
-				showToast(SAVE_FAILED_MESSAGE, "error");
+				showToast(
+					err instanceof ApiError && err.status === 400
+						? err.message
+						: SAVE_FAILED_MESSAGE,
+					"error",
+				);
 			}
 		});
 	};

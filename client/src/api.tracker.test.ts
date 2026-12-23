@@ -544,4 +544,35 @@ describe("tracker milestone API methods (#237)", () => {
 			expect.objectContaining({ method: "DELETE" }),
 		);
 	});
+
+	it("reads, adds and removes a project's task links", async () => {
+		const link = { predecessorId: 1, successorId: 2 };
+		const url = "/api/workspaces/7/tracker/projects/3/dependencies";
+		mockFetch
+			.mockResolvedValueOnce({
+				ok: true,
+				status: 200,
+				json: () => Promise.resolve({ dependencies: [link] }),
+			})
+			.mockResolvedValueOnce({
+				ok: true,
+				status: 201,
+				json: () => Promise.resolve(link),
+			})
+			.mockResolvedValueOnce({ ok: true, status: 204 });
+		const { api } = await import("./api");
+		expect(await api.listTrackerDependencies(7, 3)).toEqual({
+			dependencies: [link],
+		});
+		await api.createTrackerDependency(7, 3, link);
+		await api.deleteTrackerDependency(7, 3, link);
+		expect(mockFetch.mock.calls.map(([to, init]) => [to, init.method])).toEqual(
+			[
+				[url, undefined],
+				[url, "POST"],
+				[`${url}/1/2`, "DELETE"],
+			],
+		);
+		expect(JSON.parse(mockFetch.mock.calls[1][1].body as string)).toEqual(link);
+	});
 });

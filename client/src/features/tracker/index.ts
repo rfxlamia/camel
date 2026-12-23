@@ -13,6 +13,7 @@ export {
 } from "./TrackerCreateMetadataFields";
 export { default as TrackerCreateModal } from "./TrackerCreateModal";
 export { default as TrackerDateFields } from "./TrackerDateFields";
+export { TrackerDependencies } from "./TrackerDependencies";
 export { default as TrackerDetailBoardInfo } from "./TrackerDetailBoardInfo";
 export { default as TrackerDetailDraftBar } from "./TrackerDetailDraftBar";
 export { default as TrackerDetailHeader } from "./TrackerDetailHeader";

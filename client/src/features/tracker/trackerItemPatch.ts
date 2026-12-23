@@ -141,14 +141,13 @@ export async function applyItemPatch(
 				ctx.recoveryBlockedItemKeysRef.current.delete(itemKey);
 			}
 		} else {
-			ctx.showToast(
-				isStatusOnlyRequest(request) &&
-					err instanceof ApiError &&
-					err.status === 409
-					? err.message
-					: errorMessage,
-				"error",
-			);
+			// A 400 carries the server's reason, e.g. a task with dependencies
+			// that may not change project.
+			const explained =
+				err instanceof ApiError &&
+				(err.status === 400 ||
+					(err.status === 409 && isStatusOnlyRequest(request)));
+			ctx.showToast(explained ? err.message : errorMessage, "error");
 		}
 	}
 }

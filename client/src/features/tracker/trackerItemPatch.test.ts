@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../shared/apiRequest";
 import type { WorkItem } from "./trackerTypes";
 
 const { mockUpdateWorkItem } = vi.hoisted(() => ({
@@ -53,5 +54,34 @@ describe("applyItemPatch", () => {
 		});
 		await applyItemPatch(ctx, "CA-1", build, "failed");
 		expect(ctx.itemsRef.current[0]).toEqual(item(3, "someone else"));
+	});
+
+	it("shows why the server refused a change and restores the item", async () => {
+		const ctx = context([item(1, "old")]);
+		mockUpdateWorkItem.mockRejectedValue(
+			new ApiError("Remove this task's dependencies first.", 400),
+		);
+		await applyItemPatch(
+			ctx,
+			"CA-1",
+			(current) => ({
+				...build(current),
+				rollback: (latest) => ({ ...latest, title: current.title }),
+			}),
+			"failed",
+		);
+		expect(ctx.showToast).toHaveBeenCalledWith(
+			"Remove this task's dependencies first.",
+			"error",
+		);
+		expect(ctx.itemsRef.current[0]).toEqual(item(1, "old"));
+		expect(ctx.loadData).not.toHaveBeenCalled();
+	});
+
+	it("keeps the general message when the server gives no reason", async () => {
+		const ctx = context([item(1, "old")]);
+		mockUpdateWorkItem.mockRejectedValue(new ApiError("Internal", 500));
+		await applyItemPatch(ctx, "CA-1", build, "failed");
+		expect(ctx.showToast).toHaveBeenCalledWith("failed", "error");
 	});
 });

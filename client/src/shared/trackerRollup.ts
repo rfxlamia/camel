@@ -6,11 +6,11 @@ export type RollupResult =
 	| { kind: "no-active-work" }
 	| { kind: "no-tasks" };
 
-function isCompleted(item: TrackerItem): boolean {
+export function isCompleted(item: TrackerItem): boolean {
 	return item.status.category === "completed";
 }
 
-function isCanceled(item: TrackerItem): boolean {
+export function isCanceled(item: TrackerItem): boolean {
 	return item.status.category === "canceled";
 }
 

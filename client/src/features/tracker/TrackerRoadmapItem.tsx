@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react";
 import { GanttSidebarItem } from "../../shared/gantt";
 import { StatusGlyph, type StatusGlyphSpec } from "../../shared/TrackerGlyphs";
 import { UserAvatar } from "../../shared/UserAvatar";
@@ -20,10 +21,13 @@ function statusFor(row: TimelineRow): StatusGlyphSpec {
 
 export function TrackerRoadmapItem({
 	row,
+	conflict,
 	toneClass,
 	onOpen,
 }: {
 	row: TimelineRow;
+	/** Why the task's start conflicts with a task it waits for. */
+	conflict?: string;
 	toneClass: string;
 	onOpen?: () => void;
 }) {
@@ -34,6 +38,12 @@ export function TrackerRoadmapItem({
 			<span className="min-w-0 flex-1 truncate font-medium text-neutral-900 text-sm">
 				{row.item.title}
 			</span>
+			{conflict && (
+				<span title={conflict} className="shrink-0 text-error-500">
+					<TriangleAlert size={14} aria-hidden />
+					<span className="sr-only">{conflict}</span>
+				</span>
+			)}
 			{!row.bar && (
 				<span className="text-neutral-600 text-xs tabular-nums">
 					{row.percent}%

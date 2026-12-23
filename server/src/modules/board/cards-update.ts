@@ -12,7 +12,6 @@ import {
 	loadCardLabelsForCards,
 } from "../../lib/card-response.js";
 import { recordActivity } from "../../lib/helpers.js";
-import { parseCardProjectPhase } from "../../lib/tracker-item-parsers.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
@@ -28,6 +27,7 @@ import {
 	cardDateOrderError,
 	parseCardUpdateBody,
 } from "./card-update-parse.js";
+import { resolveCardPlacement } from "./card-update-project.js";
 import { requireBoardCard } from "./require-board-card.js";
 
 export const cardsUpdateRouter = Router({ mergeParams: true });
@@ -91,20 +91,17 @@ cardsUpdateRouter.patch(
 
 			const trxSetFields = { ...setFields };
 			if (hasProjectPhase) {
-				const parsed = await parseCardProjectPhase(
+				const placement = await resolveCardPlacement(
+					trx,
 					body,
 					workspaceId,
-					lockedRow.project_id,
+					lockedRow,
+					version,
 				);
-				if ("error" in parsed) {
-					return { kind: "bad_request", error: parsed.error };
+				if ("error" in placement) {
+					return { kind: "bad_request", error: placement.error };
 				}
-				if (parsed.projectId !== undefined) {
-					trxSetFields.project_id = parsed.projectId;
-				}
-				if (parsed.phaseId !== undefined) {
-					trxSetFields.phase_id = parsed.phaseId;
-				}
+				Object.assign(trxSetFields, placement.fields);
 			}
 
 			let updated: CardResponseRow;

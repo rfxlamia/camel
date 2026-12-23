@@ -119,6 +119,17 @@ describe("project, phase and item scheduling columns", () => {
 		}
 	});
 
+	it("declares task dependencies after the tables they reference", () => {
+		const dependencies = schemaSql.indexOf(
+			"CREATE TABLE IF NOT EXISTS tracker_dependencies",
+		);
+		for (const table of ["cards", "tracker_projects"]) {
+			expect(dependencies).toBeGreaterThan(
+				schemaSql.indexOf(`CREATE TABLE IF NOT EXISTS ${table}`),
+			);
+		}
+	});
+
 	it("adds a nullable category column to tracker_vocabularies", () => {
 		expect(schemaSql).toMatch(
 			/ALTER TABLE tracker_vocabularies ADD COLUMN IF NOT EXISTS category TEXT/,

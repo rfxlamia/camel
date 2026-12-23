@@ -21,6 +21,8 @@ function chainable(result: unknown) {
 		"innerJoin",
 		"leftJoin",
 		"forUpdate",
+		"forNoKeyUpdate",
+		"limit",
 	]) {
 		b[m] = vi.fn(() => b);
 	}

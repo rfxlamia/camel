@@ -12,6 +12,8 @@ interface Props {
 	listboxId: string;
 	options: PickerOption[];
 	multiple: boolean;
+	/** Shows each option's 1-9 shortcut. */
+	numberKeys?: boolean;
 	active: number;
 	onActiveChange: (index: number) => void;
 	onChoose: (id: string) => void;
@@ -28,6 +30,7 @@ export function TrackerPropertyPickerPanel({
 	listboxId,
 	options,
 	multiple,
+	numberKeys = true,
 	active,
 	onActiveChange,
 	onChoose,
@@ -97,7 +100,7 @@ export function TrackerPropertyPickerPanel({
 										aria-hidden
 									/>
 								)}
-								{i < 9 && (
+								{numberKeys && i < 9 && (
 									<span
 										aria-hidden
 										className="w-3 shrink-0 text-right text-neutral-600 text-xs tabular-nums"

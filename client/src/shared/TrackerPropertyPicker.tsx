@@ -48,11 +48,11 @@ interface Props {
 	align?: "left" | "right";
 	/**
 	 * "compact" matches label chips in the detail rail. "row" is the quiet,
-	 * borderless trigger for a tracker list row — placeholder text with no
-	 * pill, chosen values as a tinted pill, per the creative brief's
-	 * borderless Badge/Tag atom.
+	 * borderless list-row trigger (the brief's borderless Badge/Tag atom).
 	 */
 	size?: "default" | "compact" | "row";
+	/** False leaves 1-9 to the search, for options found by number. */
+	numberKeys?: boolean;
 	/**
 	 * Suppresses the value/placeholder text on a "chip" trigger, leaving only
 	 * the icon — the same visual idea as "inline", without switching variant
@@ -88,6 +88,7 @@ export function TrackerPropertyPicker({
 	triggerLabel,
 	align = "left",
 	size = "default",
+	numberKeys = true,
 	iconOnly = false,
 	fitViewport = false,
 	inFlow = false,
@@ -179,7 +180,7 @@ export function TrackerPropertyPicker({
 			if (option) choose(option.id);
 			return;
 		}
-		if (/^[1-9]$/.test(e.key) && query === "") {
+		if (numberKeys && /^[1-9]$/.test(e.key) && query === "") {
 			const option = filtered[Number(e.key) - 1];
 			if (option) {
 				e.preventDefault();
@@ -209,6 +210,7 @@ export function TrackerPropertyPicker({
 			listboxId={listboxId}
 			options={filtered}
 			multiple={multiple}
+			numberKeys={numberKeys}
 			active={active}
 			onActiveChange={setActive}
 			onChoose={choose}

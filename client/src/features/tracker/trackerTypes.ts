@@ -58,6 +58,12 @@ export interface WorkItem extends TrackerItem {
 }
 
 /** A named date span on a project's timeline (#237). */
+/** A finish-to-start link: the successor waits for the predecessor. */
+export interface TrackerDependency {
+	predecessorId: number;
+	successorId: number;
+}
+
 export interface TrackerMilestone {
 	id: number;
 	projectId: number;

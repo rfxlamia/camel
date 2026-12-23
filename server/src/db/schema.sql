@@ -1110,6 +1110,22 @@ DROP INDEX IF EXISTS idx_tracker_milestones_project_date;
 CREATE INDEX IF NOT EXISTS idx_tracker_milestones_project_span
   ON tracker_milestones (project_id, start_date, end_date, id);
 
+-- #406: finish-to-start links between tasks of one project. The API keeps
+-- them acyclic and inside the project.
+CREATE TABLE IF NOT EXISTS tracker_dependencies (
+  predecessor_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  successor_id   INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  project_id     INTEGER NOT NULL REFERENCES tracker_projects(id) ON DELETE CASCADE,
+  created_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (predecessor_id, successor_id),
+  CONSTRAINT tracker_dependencies_not_self CHECK (predecessor_id <> successor_id)
+);
+CREATE INDEX IF NOT EXISTS idx_tracker_dependencies_successor
+  ON tracker_dependencies (successor_id);
+CREATE INDEX IF NOT EXISTS idx_tracker_dependencies_project
+  ON tracker_dependencies (project_id);
+
 -- GitHub issue sync (#269): one repository per workspace, issue -> card links,
 -- and processed webhook deliveries (dedup for GitHub redelivery).
 CREATE TABLE IF NOT EXISTS github_repo_connections (

@@ -1,6 +1,6 @@
+import { Avatar } from "../../shared/TrackerGlyphs";
 import type { TrackerEvent } from "../../types";
 import { formatRelativeTime } from "../../types";
-import { Avatar } from "../../shared/TrackerGlyphs";
 
 /**
  * Server-side field names as they arrive in `payload.changed`, phrased for a
@@ -53,6 +53,10 @@ function describeTrackerEvent(event: TrackerEvent): string {
 				? `changed ${listPhrase(changed)}`
 				: "updated this item";
 		}
+		case "tracker_dependency_added":
+			return `made this task wait for “${payload?.predecessorTitle ?? "another task"}”`;
+		case "tracker_dependency_removed":
+			return `stopped this task waiting for “${payload?.predecessorTitle ?? "another task"}”`;
 		default:
 			return event.eventType.replace(/_/g, " ");
 	}

@@ -146,6 +146,11 @@ export async function deleteProjectTransaction(
 		);
 
 		await softDeleteProjectAndPhases(trx, workspaceId, projectId);
+		// Its tasks may next join different projects, so no link may survive.
+		await trx
+			.deleteFrom("tracker_dependencies")
+			.where("project_id", "=", projectId)
+			.execute();
 		await releaseColumnLessRows(trx, workspaceId, projectId);
 		const releasedCardIds = await releaseBoardCards(
 			trx,
