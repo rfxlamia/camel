@@ -123,7 +123,16 @@ export function BoardPageSurface({
 		board,
 		showToast,
 	});
-	const actions = useBoardPageActions({ activeWorkspaceId, board, showToast });
+	const actions = useBoardPageActions({
+		activeWorkspaceId,
+		board,
+		showToast,
+		projectId,
+	});
+	const onSetUpColumns = () => {
+		setBoardViewMode("board");
+		navigate("/board");
+	};
 	return (
 		<div className="flex h-full flex-col">
 			<TaskMetadataCatalogProvider workspaceId={activeWorkspaceId}>
@@ -146,6 +155,7 @@ export function BoardPageSurface({
 									filters={filters}
 									onChange={setFilters}
 									triggerRef={filterTriggerRef}
+									hideProject={project !== undefined}
 								/>
 							)
 						}
@@ -187,6 +197,7 @@ export function BoardPageSurface({
 									: undefined
 							}
 							onCreateOpened={consumeCreateTarget}
+							onSetUpColumns={project ? onSetUpColumns : undefined}
 						/>
 					)}
 					{activeWorkspaceId !== null && boardViewMode === "list" && (

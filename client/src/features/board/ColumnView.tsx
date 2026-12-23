@@ -32,8 +32,9 @@ interface Props {
 	scope?: (card: Card) => boolean;
 	/** Board filter (#283) hides cards but leaves the badge and WIP color on the full column. A Done completion filter (#381) also changes the badge. */
 	cardFilter?: (card: Card) => boolean;
-	onUpdateColumn: (id: number, patch: ColumnPatch) => Promise<void>;
-	onDeleteColumn: (id: number) => Promise<void>;
+	/** Omit both where the column can't be changed, as on a project Board. */
+	onUpdateColumn?: (id: number, patch: ColumnPatch) => Promise<void>;
+	onDeleteColumn?: (id: number) => Promise<void>;
 }
 
 const WIP_BADGE = {
@@ -124,6 +125,8 @@ function ColumnView({
 		useState<HTMLDivElement | null>(null);
 	const columnRef = useRef<HTMLElement>(null);
 	const columnMenuRef = useRef<HTMLButtonElement>(null);
+	const headingRef = useRef<HTMLHeadingElement>(null);
+	const editable = Boolean(onUpdateColumn && onDeleteColumn);
 	const { setNodeRef, isOver } = useDroppable({
 		id: `col-${column.id}`,
 		data: { type: "column", columnId: column.id },
@@ -168,7 +171,9 @@ function ColumnView({
 							<StatusIcon size={15} aria-hidden />
 						</span>
 						<h2
+							ref={headingRef}
 							id={headingId}
+							tabIndex={editable ? undefined : -1}
 							className="truncate text-[15px] font-bold text-ink"
 						>
 							{column.title}
@@ -180,24 +185,26 @@ function ColumnView({
 						{isDone && (
 							<DoneColumnFilter value={completion} onChange={setCompletion} />
 						)}
-						<button
-							ref={columnMenuRef}
-							type="button"
-							onClick={() => {
-								if (!editing && columnRef.current)
-									columnRef.current.scrollTop = 0;
-								setEditing(!editing);
-							}}
-							aria-label={`Edit ${column.title} column`}
-							aria-expanded={editing}
-							className={`flex size-7 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
-								editing
-									? "bg-neutral-200 text-neutral-700"
-									: "text-neutral-600 hover:bg-neutral-200 hover:text-neutral-700"
-							}`}
-						>
-							<Settings2 size={15} aria-hidden />
-						</button>
+						{editable && (
+							<button
+								ref={columnMenuRef}
+								type="button"
+								onClick={() => {
+									if (!editing && columnRef.current)
+										columnRef.current.scrollTop = 0;
+									setEditing(!editing);
+								}}
+								aria-label={`Edit ${column.title} column`}
+								aria-expanded={editing}
+								className={`flex size-7 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+									editing
+										? "bg-neutral-200 text-neutral-700"
+										: "text-neutral-600 hover:bg-neutral-200 hover:text-neutral-700"
+								}`}
+							>
+								<Settings2 size={15} aria-hidden />
+							</button>
+						)}
 					</div>
 				</div>
 			</header>
@@ -207,7 +214,7 @@ function ColumnView({
 						{column.policy}
 					</p>
 				)}
-				{editing && (
+				{editing && onUpdateColumn && onDeleteColumn && (
 					<div className="px-1">
 						<ColumnSettings
 							column={column}
@@ -261,7 +268,7 @@ function ColumnView({
 					onOpenRequested={onOpenRequested}
 					headerActions={{
 						triggerSlot: addCardTriggerSlot,
-						menuRef: columnMenuRef,
+						menuRef: editable ? columnMenuRef : headingRef,
 					}}
 				/>
 			</div>

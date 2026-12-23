@@ -11,10 +11,13 @@ export function useBoardPageActions({
 	activeWorkspaceId,
 	board,
 	showToast,
+	projectId,
 }: {
 	activeWorkspaceId: number | null;
 	board: ReturnType<typeof useBoard>;
 	showToast: ReturnType<typeof useShowToast>;
+	/** A project Board's project (#480): new tasks join it unless one is picked. */
+	projectId?: number;
 }) {
 	const { cancelScheduledRefresh, refresh } = board;
 	const [pickerState, setPickerState] = useState<
@@ -24,10 +27,26 @@ export function useBoardPageActions({
 	const onAddCard = useCallback(
 		async (payload: BoardCreatePayload) => {
 			if (activeWorkspaceId === null) return;
+			const joinsProject = projectId !== undefined && payload.projectId == null;
 			try {
 				cancelScheduledRefresh();
-				await api.createCard(activeWorkspaceId, payload);
+				await api.createCard(
+					activeWorkspaceId,
+					joinsProject ? { ...payload, projectId } : payload,
+				);
 			} catch (err) {
+				// The composer has no chip for a project it did not pick.
+				if (
+					joinsProject &&
+					err instanceof ApiError &&
+					err.fieldErrors?.projectId
+				) {
+					showToast(
+						"Couldn't add the card to this project. Reload the page and try again.",
+						"error",
+					);
+					throw err;
+				}
 				// Field errors the composer can show stay inline, with no
 				// connection toast (#461). dueDate is the exception: date
 				// fields have options: [], so TaskTitleEditor builds no chip
@@ -71,7 +90,7 @@ export function useBoardPageActions({
 				void refresh();
 			}
 		},
-		[activeWorkspaceId, cancelScheduledRefresh, refresh, showToast],
+		[activeWorkspaceId, cancelScheduledRefresh, projectId, refresh, showToast],
 	);
 
 	const onUpdateColumn = useCallback(

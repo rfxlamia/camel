@@ -5,6 +5,7 @@ import {
 } from "@dnd-kit/core";
 import { Columns3 } from "lucide-react";
 import { useCallback } from "react";
+import { buttonPrimaryClass } from "../../shared/atomClasses";
 import EmptyState from "../../shared/EmptyState";
 import type { Card, Column } from "../../types";
 import { AddColumn } from "./AddColumn";
@@ -30,6 +31,7 @@ export function BoardKanban({
 	onSaveCard,
 	createColumnId,
 	onCreateOpened,
+	onSetUpColumns,
 }: {
 	/** The whole Board; dragging needs the hidden cards to place one. */
 	columns: Column[];
@@ -43,6 +45,11 @@ export function BoardKanban({
 	/** The column whose composer New task asked to open. */
 	createColumnId?: number;
 	onCreateOpened: () => void;
+	/**
+	 * Set on a project Board (#480): its columns belong to the whole workspace,
+	 * so it offers no column controls, only this way to where they are set up.
+	 */
+	onSetUpColumns?: () => void;
 }) {
 	const {
 		activeCard,
@@ -89,7 +96,22 @@ export function BoardKanban({
 		>
 			{columns.length === 0 ? (
 				<div className="flex h-full items-center justify-center">
-					{startBlank ? (
+					{onSetUpColumns ? (
+						<EmptyState
+							icon={Columns3}
+							title="No columns yet"
+							description="Every project uses the workspace's columns. Set them up once in Tasks."
+							action={
+								<button
+									type="button"
+									onClick={onSetUpColumns}
+									className={`${buttonPrimaryClass} h-9`}
+								>
+									Set up columns in Tasks
+								</button>
+							}
+						/>
+					) : startBlank ? (
 						<EmptyState
 							icon={Columns3}
 							title="Start your board"
@@ -124,12 +146,12 @@ export function BoardKanban({
 								onOpenRequested={
 									createColumnId === column.id ? onCreateOpened : undefined
 								}
-								onUpdateColumn={onUpdateColumn}
-								onDeleteColumn={onDeleteColumn}
+								onUpdateColumn={onSetUpColumns ? undefined : onUpdateColumn}
+								onDeleteColumn={onSetUpColumns ? undefined : onDeleteColumn}
 							/>
 						</div>
 					))}
-					<AddColumn onAddColumn={onAddColumn} />
+					{!onSetUpColumns && <AddColumn onAddColumn={onAddColumn} />}
 				</div>
 			)}
 			<DragOverlay>

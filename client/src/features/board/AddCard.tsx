@@ -39,7 +39,8 @@ interface Props {
 	onOpenRequested?: () => void;
 	headerActions?: {
 		triggerSlot: HTMLDivElement | null;
-		menuRef: RefObject<HTMLButtonElement | null>;
+		/** Takes focus when the trigger is gone or disabled. */
+		menuRef: RefObject<HTMLElement | null>;
 	};
 }
 

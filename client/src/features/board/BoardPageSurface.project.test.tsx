@@ -14,8 +14,9 @@ import {
 import { type ReactNode, useState } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "../../api";
-import { ToastProvider } from "../../shared/ToastContext";
+import { ApiError, api } from "../../api";
+import Toast from "../../shared/Toast";
+import { ToastProvider, useToastState } from "../../shared/ToastContext";
 import type { Card, Column } from "../../types";
 import { BoardPageSurface } from "./BoardPageSurface";
 
@@ -115,8 +116,25 @@ const board = [
 	]),
 ];
 
-function Fixture({ initial }: { initial: Column[] | null }) {
+type FillFirst = (fill: () => void) => void;
+
+function Fixture({
+	initial,
+	onReady,
+}: {
+	initial: Column[] | null;
+	onReady?: FillFirst;
+}) {
 	const [columns, setColumns] = useState<Column[] | null>(initial);
+	// Lets a test fill the first column, as a refresh after a create would.
+	onReady?.(() =>
+		setColumns(
+			(cols) =>
+				cols?.map((col, i) =>
+					i === 0 ? { ...col, wipLimit: col.cards.length } : col,
+				) ?? null,
+		),
+	);
 	return (
 		<BoardPageSurface
 			project={{ id: PROJECT }}
@@ -147,6 +165,11 @@ function Fixture({ initial }: { initial: Column[] | null }) {
 	);
 }
 
+function ToastHost() {
+	const toast = useToastState();
+	return toast ? <Toast {...toast} /> : null;
+}
+
 function Location() {
 	const { pathname, search } = useLocation();
 	const navigate = useNavigate();
@@ -160,13 +183,17 @@ function Location() {
 	);
 }
 
-async function renderBoard(initial: Column[] | null = board) {
+async function renderBoard(
+	initial: Column[] | null = board,
+	onReady?: FillFirst,
+) {
 	await act(async () => {
 		render(
 			<MemoryRouter initialEntries={[`/projects/${PROJECT}?view=board`]}>
 				<ToastProvider>
-					<Fixture initial={initial} />
+					<Fixture initial={initial} onReady={onReady} />
 					<Location />
+					<ToastHost />
 				</ToastProvider>
 			</MemoryRouter>,
 		);
@@ -369,5 +396,119 @@ describe("moving a card on the project Board (#480)", () => {
 			version: 3,
 		});
 		expect(titles("Hidden")).toEqual(["First of mine"]);
+	});
+});
+
+describe("shared columns on the project Board (#480)", () => {
+	function openFilters() {
+		fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+		return within(screen.getByRole("group", { name: "Filter cards" }));
+	}
+	/** Types a title into the open composer and sends it. */
+	async function submitTask(title: string) {
+		fireEvent.change(screen.getByRole("combobox", { name: "Task title" }), {
+			target: { value: title },
+		});
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Add to board" }));
+		});
+	}
+	const spyCreate = () =>
+		vi.spyOn(api, "createCard").mockResolvedValue(card(99, "New", mine));
+
+	it("offers no Project filter", async () => {
+		await renderBoard();
+		const panel = openFilters();
+
+		expect(panel.getByRole("button", { name: "Due this week" })).toBeTruthy();
+		expect(panel.getByRole("group", { name: "Label" })).toBeTruthy();
+		expect(panel.getByText("Assignee")).toBeTruthy();
+		expect(panel.queryByText(/project/i)).toBeNull();
+	});
+
+	it("has no controls that change the shared columns", async () => {
+		await renderBoard();
+
+		expect(screen.queryByRole("button", { name: /^Edit .+ column$/ })).toBe(
+			null,
+		);
+		expect(screen.queryByRole("button", { name: /add column/i })).toBeNull();
+	});
+
+	it("points to Tasks when the workspace has no columns", async () => {
+		await renderBoard([]);
+		expect(screen.getByText("No columns yet")).toBeTruthy();
+		expect(screen.queryByText("Start your board")).toBeNull();
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Set up columns in Tasks" }),
+		);
+
+		expect(workspace.setViewMode).toHaveBeenCalledWith("board");
+		expect(screen.getByTestId("location").textContent).toBe("/board");
+	});
+
+	it("puts a new task in the first Backlog column and in this project", async () => {
+		const create = spyCreate();
+		await renderBoard();
+
+		fireEvent.click(region("Review").getByRole("button", { name: "Add card" }));
+		await submitTask("From a column");
+		fireEvent.click(screen.getByRole("button", { name: "New task" }));
+		await submitTask("From the toolbar");
+
+		expect(create.mock.calls.map(([, payload]) => payload)).toEqual([
+			{ columnId: 1, title: "From a column", projectId: PROJECT },
+			{ columnId: 1, title: "From the toolbar", projectId: PROJECT },
+		]);
+	});
+
+	it("still names the project when the project list failed to load", async () => {
+		vi.spyOn(api, "listTrackerProjects").mockRejectedValue(
+			new Error("offline"),
+		);
+		const create = spyCreate();
+		await renderBoard();
+
+		fireEvent.click(screen.getByRole("button", { name: "New task" }));
+		await submitTask("Offline list");
+
+		expect(create.mock.calls[0]?.[1]).toMatchObject({ projectId: PROJECT });
+	});
+
+	it("says so when the server refuses the project", async () => {
+		vi.spyOn(api, "createCard").mockRejectedValue(
+			new ApiError("Invalid task", 400, undefined, undefined, {
+				projectId: "Project not found",
+			}),
+		);
+		await renderBoard();
+
+		fireEvent.click(screen.getByRole("button", { name: "New task" }));
+		await submitTask("Too late");
+
+		expect(
+			screen.getByText(
+				"Couldn't add the card to this project. Reload the page and try again.",
+			),
+		).toBeTruthy();
+	});
+
+	it("moves focus to the column heading when Add card is no longer available", async () => {
+		const full = [column(1, "Ready", [card(2, "First of mine", mine)])];
+		let release: () => void = () => {};
+		vi.spyOn(api, "createCard").mockImplementation(async () => {
+			release();
+			return card(99, "New", mine);
+		});
+		await renderBoard(full, (setLimit) => {
+			release = setLimit;
+		});
+		fireEvent.click(region("Ready").getByRole("button", { name: "Add card" }));
+		await submitTask("Last one that fits");
+
+		expect(document.activeElement).toBe(
+			screen.getByRole("heading", { name: "Ready" }),
+		);
 	});
 });
