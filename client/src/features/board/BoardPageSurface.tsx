@@ -3,7 +3,7 @@ import { Outlet, useMatch, useNavigate } from "react-router";
 import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogProvider";
 import { useShowToast } from "../../shared/ToastContext";
 import { useWorkspace } from "../../shared/WorkspaceContext";
-import type { Card } from "../../types";
+import type { Card, WorkItem } from "../../types";
 import { BoardActiveFilters } from "./BoardActiveFilters";
 import type { useBoard } from "./BoardContext";
 import { BoardFilterControls } from "./BoardFilterControls";
@@ -24,13 +24,19 @@ import { useBoardDragInteractions } from "./useBoardDragInteractions";
 import { useBoardPageActions } from "./useBoardPageActions";
 import { useWorkspaceToday } from "./useWorkspaceToday";
 
+const NO_ITEMS: readonly WorkItem[] = [];
+
 export function BoardPageSurface({
 	board,
 	project,
 }: {
 	board: ReturnType<typeof useBoard>;
 	/** Limits the page to one project's Board (#480); omit for workspace Tasks. */
-	project?: { id: number };
+	project?: {
+		id: number;
+		/** The project's tasks that have no column. */
+		unplaced: readonly WorkItem[];
+	};
 }) {
 	const { columns, loadError, saveCard } = board;
 	// saveCard's identity follows `columns`; a stable wrapper keeps memoized
@@ -79,13 +85,22 @@ export function BoardPageSurface({
 		return (card: Parameters<typeof cardMatchesBoardFilters>[0]) =>
 			cardMatchesBoardFilters(card, filters, week);
 	}, [filters, timezone, today]);
+	const unplaced = project?.unplaced ?? NO_ITEMS;
+	// A task without a column keeps its due date in `endDate`.
+	const visibleUnplaced = cardFilter
+		? unplaced.filter((item) => cardFilter({ ...item, dueDate: item.endDate }))
+		: unplaced;
 	// An empty Board is not a "no match": it needs at least one card.
 	const noMatches = useMemo(() => {
 		if (!cardFilter || !columns) return false;
 		const all = columns.flatMap((column) => column.cards);
 		const cards = scope ? all.filter(scope) : all;
-		return cards.length > 0 && !cards.some(cardFilter);
-	}, [columns, cardFilter, scope]);
+		return (
+			cards.length + unplaced.length > 0 &&
+			!cards.some(cardFilter) &&
+			visibleUnplaced.length === 0
+		);
+	}, [columns, cardFilter, scope, unplaced, visibleUnplaced]);
 	const filterTriggerRef = useRef<HTMLButtonElement>(null);
 	// Filters apply to every view; Kanban filters in ColumnView to keep DnD whole.
 	const viewColumns = useMemo(
@@ -94,7 +109,9 @@ export function BoardPageSurface({
 	);
 	const hasColumns = !loadError && Boolean(columns?.length);
 	const showFilters =
-		hasColumns || (boardViewMode === "list" && activeWorkspaceId !== null);
+		hasColumns ||
+		(!loadError && unplaced.length > 0) ||
+		(boardViewMode === "list" && activeWorkspaceId !== null);
 	const hasBoardColumns = boardViewMode === "board" && hasColumns;
 	const showToast = useShowToast();
 	const navigate = useNavigate();
@@ -189,6 +206,7 @@ export function BoardPageSurface({
 							actions={actions}
 							scope={scope}
 							cardFilter={cardFilter}
+							unplaced={visibleUnplaced}
 							onOpenCard={onOpenCard}
 							onSaveCard={onSaveCard}
 							createColumnId={

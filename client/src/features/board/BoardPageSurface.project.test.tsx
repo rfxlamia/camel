@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../../api";
 import Toast from "../../shared/Toast";
 import { ToastProvider, useToastState } from "../../shared/ToastContext";
-import type { Card, Column } from "../../types";
+import type { Card, Column, WorkItem } from "../../types";
 import { BoardPageSurface } from "./BoardPageSurface";
 
 const workspace = vi.hoisted(() => ({
@@ -116,14 +116,54 @@ const board = [
 	]),
 ];
 
+const status = {
+	id: 1,
+	kind: "status" as const,
+	name: "Backlog",
+	position: 1,
+	colour: "",
+	category: "backlog" as const,
+};
+const STATUSES = [
+	status,
+	{ ...status, id: 2, name: "Done", position: 2, category: "completed" },
+	{ ...status, id: 3, name: "Canceled", position: 3, category: "canceled" },
+] as (typeof status)[];
+
+/** A task with no column, as `GET /work-items` returns it. */
+function loose(
+	id: number,
+	title: string,
+	overrides: Partial<WorkItem> = {},
+): WorkItem {
+	return {
+		id,
+		key: `CAM-${id}`,
+		source: "tracker",
+		title,
+		description: "",
+		projectId: PROJECT,
+		status,
+		priority: null,
+		labels: [],
+		assignees: [],
+		version: 1,
+		createdAt: "2026-12-01T00:00:00Z",
+		updatedAt: "2026-12-01T00:00:00Z",
+		...overrides,
+	};
+}
+
 type FillFirst = (fill: () => void) => void;
 
 function Fixture({
 	initial,
 	onReady,
+	unplaced = [],
 }: {
 	initial: Column[] | null;
 	onReady?: FillFirst;
+	unplaced?: WorkItem[];
 }) {
 	const [columns, setColumns] = useState<Column[] | null>(initial);
 	// Lets a test fill the first column, as a refresh after a create would.
@@ -137,7 +177,7 @@ function Fixture({
 	);
 	return (
 		<BoardPageSurface
-			project={{ id: PROJECT }}
+			project={{ id: PROJECT, unplaced }}
 			board={{
 				columns,
 				setColumns,
@@ -186,12 +226,13 @@ function Location() {
 async function renderBoard(
 	initial: Column[] | null = board,
 	onReady?: FillFirst,
+	unplaced?: WorkItem[],
 ) {
 	await act(async () => {
 		render(
 			<MemoryRouter initialEntries={[`/projects/${PROJECT}?view=board`]}>
 				<ToastProvider>
-					<Fixture initial={initial} onReady={onReady} />
+					<Fixture initial={initial} onReady={onReady} unplaced={unplaced} />
 					<Location />
 					<ToastHost />
 				</ToastProvider>
@@ -224,7 +265,11 @@ beforeEach(() => {
 	vi.spyOn(api, "getWorkspaceMembers").mockResolvedValue({ members: [] });
 	vi.spyOn(api, "listTrackerVocabularies").mockImplementation(
 		async (_workspaceId, kind) =>
-			kind === "label" ? [BUG, { ...BUG, id: 21, name: "Docs" }] : [],
+			kind === "label"
+				? [BUG, { ...BUG, id: 21, name: "Docs" }]
+				: kind === "status"
+					? STATUSES
+					: [],
 	);
 	vi.spyOn(api, "listTrackerProjects").mockResolvedValue([]);
 });
@@ -510,5 +555,96 @@ describe("shared columns on the project Board (#480)", () => {
 		expect(document.activeElement).toBe(
 			screen.getByRole("heading", { name: "Ready" }),
 		);
+	});
+});
+
+describe("Unplaced on the project Board (#480)", () => {
+	const items = [
+		loose(31, "Old idea", { labels: [BUG] }),
+		loose(32, "Finished before", { status: STATUSES[1] }),
+		loose(33, "Dropped plan", { status: STATUSES[2] }),
+	];
+	const renderUnplaced = (unplaced: WorkItem[], columns = board) =>
+		renderBoard(columns, undefined, unplaced);
+	const group = () => screen.queryByRole("region", { name: "Unplaced" });
+
+	it("is absent when every task has a column", async () => {
+		await renderUnplaced([]);
+		expect(group()).toBeNull();
+	});
+
+	it("comes first and lists tasks without a column, whatever their status", async () => {
+		await renderUnplaced(items);
+
+		expect(
+			screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+		).toEqual(["Unplaced", "Ready", "Review", "Hidden"]);
+		expect(region("Unplaced").getByText("3")).toBeTruthy();
+		expect(
+			region("Unplaced")
+				.getAllByRole("link")
+				.map((link) => link.textContent),
+		).toEqual([
+			"CAM-31Old ideaBacklog",
+			"CAM-32Finished beforeDone",
+			"CAM-33Dropped planCanceled",
+		]);
+	});
+
+	it("opens a task by its key and cannot be dragged", async () => {
+		const move = vi.spyOn(api, "moveCard");
+		await renderUnplaced(items);
+		const link = region("Unplaced").getByRole("link", { name: /Old idea/ });
+		expect(link.getAttribute("draggable")).toBe("false");
+		expect(link.closest('[aria-roledescription="sortable"]')).toBeNull();
+
+		fireEvent.click(link);
+
+		expect(screen.getByTestId("location").textContent).toBe("/tracker/CAM-31");
+		expect(move).not.toHaveBeenCalled();
+	});
+
+	it("follows the filters and goes away when none match", async () => {
+		await renderUnplaced(items);
+		chooseFilter("Label", "Bug");
+		expect(region("Unplaced").getAllByRole("link")).toHaveLength(1);
+		expect(region("Unplaced").getByText("1")).toBeTruthy();
+
+		chooseFilter("Label", "Bug");
+		chooseFilter("Label", "Docs");
+		expect(group()).toBeNull();
+		expect(screen.getByText("No cards match these filters.")).toBeTruthy();
+	});
+
+	it("counts a matching unplaced task as a match", async () => {
+		await renderUnplaced(
+			[items[0]],
+			[column(1, "Ready", [card(2, "First of mine", mine)])],
+		);
+		chooseFilter("Label", "Bug");
+		expect(screen.queryByText("No cards match these filters.")).toBeNull();
+	});
+
+	it("finds a task due this week by its end date", async () => {
+		const today = new Date().toISOString().slice(0, 10);
+		await renderUnplaced([
+			loose(34, "Due now", { endDate: today }),
+			loose(35, "Undated"),
+		]);
+		fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Due this week" }));
+
+		expect(
+			region("Unplaced")
+				.getAllByRole("link")
+				.map((link) => link.textContent),
+		).toEqual(["CAM-34Due nowBacklog"]);
+	});
+
+	it("still shows, with its filters, when the workspace has no columns", async () => {
+		await renderUnplaced(items, []);
+		expect(screen.getByText("No columns yet")).toBeTruthy();
+		expect(region("Unplaced").getAllByRole("link")).toHaveLength(3);
+		expect(screen.getByRole("button", { name: /^Filters/ })).toBeTruthy();
 	});
 });

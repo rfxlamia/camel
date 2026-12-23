@@ -1672,6 +1672,27 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		expect(screen.queryByTestId("phase-Persiapan")).toBeNull();
 	});
 
+	it("puts only this project's tasks without a column in Unplaced", async () => {
+		const item = (id: number, overrides: object) => ({
+			...projectItem({ id, title: `Task ${id}` }),
+			source: "tracker",
+			...overrides,
+		});
+		mockListWorkItems.mockResolvedValue([
+			item(51, {}),
+			item(52, { projectId: 2 }),
+			item(53, { projectId: null }),
+			item(41, { source: "board", columnId: 1 }),
+		]);
+		render(<TrackerProjectPage />, ["/projects/1?view=board"]);
+		const group = await screen.findByRole("region", { name: "Unplaced" });
+		expect(
+			within(group)
+				.getAllByRole("link")
+				.map((link) => link.getAttribute("href")),
+		).toEqual(["/tracker/CA-51"]);
+	});
+
 	it("falls back to List for a view it does not know", async () => {
 		render(<TrackerProjectPage />, ["/projects/1?view=sprint"]);
 		await screen.findByTestId("phase-Persiapan");

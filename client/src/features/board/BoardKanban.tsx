@@ -7,8 +7,9 @@ import { Columns3 } from "lucide-react";
 import { useCallback } from "react";
 import { buttonPrimaryClass } from "../../shared/atomClasses";
 import EmptyState from "../../shared/EmptyState";
-import type { Card, Column } from "../../types";
+import type { Card, Column, WorkItem } from "../../types";
 import { AddColumn } from "./AddColumn";
+import { BoardUnplacedGroup } from "./BoardUnplacedGroup";
 import { boardCollisionDetection } from "./boardCollisionDetection";
 import { cardIdFrom, findColumnOfCard } from "./boardPageUtils";
 import { CardBody, type CardSaveHandler } from "./CardView";
@@ -27,6 +28,7 @@ export function BoardKanban({
 	actions,
 	scope,
 	cardFilter,
+	unplaced = [],
 	onOpenCard,
 	onSaveCard,
 	createColumnId,
@@ -40,6 +42,8 @@ export function BoardKanban({
 	/** Keeps one project's cards (#480); omit on workspace Tasks. */
 	scope?: (card: Card) => boolean;
 	cardFilter?: (card: Card) => boolean;
+	/** A project's tasks without a column (#480), already filtered. */
+	unplaced?: readonly WorkItem[];
 	onOpenCard: (card: Card) => void;
 	onSaveCard: CardSaveHandler;
 	/** The column whose composer New task asked to open. */
@@ -95,7 +99,8 @@ export function BoardKanban({
 			}}
 		>
 			{columns.length === 0 ? (
-				<div className="flex h-full items-center justify-center">
+				<div className="flex h-full items-center justify-center gap-5">
+					<BoardUnplacedGroup items={unplaced} />
 					{onSetUpColumns ? (
 						<EmptyState
 							icon={Columns3}
@@ -129,6 +134,7 @@ export function BoardKanban({
 				</div>
 			) : (
 				<div className="flex h-full items-start gap-5 pb-2">
+					<BoardUnplacedGroup items={unplaced} />
 					{columns.map((column, i) => (
 						<div
 							key={column.id}

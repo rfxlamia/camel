@@ -228,7 +228,10 @@ export default function TrackerProjectPage() {
 					<BoardPageSurface
 						key={project.id}
 						board={board}
-						project={{ id: project.id }}
+						project={{
+							id: project.id,
+							unplaced: projectItems.filter((i) => i.source === "tracker"),
+						}}
 					/>
 				</div>
 			)}
