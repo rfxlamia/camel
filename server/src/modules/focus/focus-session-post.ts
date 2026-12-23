@@ -16,7 +16,7 @@ import {
 } from "./focus-session-support.js";
 
 export function createFocusPostHandler(deps: FocusHandlerDeps) {
-	const { repo, now, publish, recordFocusActivity } = deps;
+	const { repo, transact, now, publish } = deps;
 	return async (req: Request, res: Response) => {
 		const actor = req.user!;
 		const workspaceId = req.workspace!.workspaceId;
@@ -41,8 +41,8 @@ export function createFocusPostHandler(deps: FocusHandlerDeps) {
 				}
 
 				const result = await insertFocusSession(
-					repo,
-					actor.id,
+					deps,
+					actor,
 					workspaceId,
 					buildReadySessionInput({
 						userId: actor.id,
@@ -80,21 +80,15 @@ export function createFocusPostHandler(deps: FocusHandlerDeps) {
 					payload: { session },
 				});
 
-				await recordFocusActivity({
-					actor,
-					workspaceId,
-					sessionId: inserted.id,
-					action: "focus",
-				});
-
 				return res.status(201).json({ session });
 			}
 
-			if (parsed.version === undefined || parsed.sessionId === undefined) {
+			const { version, sessionId } = parsed;
+			if (version === undefined || sessionId === undefined) {
 				return sendValidationError(res, { error: FOCUS_INVALID_BODY });
 			}
 
-			if (active.id !== parsed.sessionId) {
+			if (active.id !== sessionId) {
 				return res.status(409).json({
 					code: "version_conflict",
 					session: serializeFocusSession(active),
@@ -117,25 +111,35 @@ export function createFocusPostHandler(deps: FocusHandlerDeps) {
 				finishedAt,
 			);
 
-			const switched = await repo.switchSession(
-				{
-					id: parsed.sessionId,
-					patch: {
-						state: "finished",
-						accumulated_seconds: finishedSnapshot.accumulatedSeconds,
-						running_since: null,
-						finished_at: finishedAt,
+			const switched = await transact(workspaceId, async (tx) => {
+				const result = await tx.repo.switchSession(
+					{
+						id: sessionId,
+						patch: {
+							state: "finished",
+							accumulated_seconds: finishedSnapshot.accumulatedSeconds,
+							running_since: null,
+							finished_at: finishedAt,
+						},
+						expectedVersion: version,
 					},
-					expectedVersion: parsed.version,
-				},
-				buildReadySessionInput({
-					userId: actor.id,
+					buildReadySessionInput({
+						userId: actor.id,
+						workspaceId,
+						source,
+						taskId,
+						task,
+					}),
+				);
+				if (!result) return null;
+				await tx.recordFocusActivity({
+					actor,
 					workspaceId,
-					source,
-					taskId,
-					task,
-				}),
-			);
+					sessionId: result.created.id,
+					action: "switch",
+				});
+				return result;
+			});
 
 			if (!switched) {
 				const current = await repo.findActive(actor.id, workspaceId);
@@ -152,13 +156,6 @@ export function createFocusPostHandler(deps: FocusHandlerDeps) {
 				userId: actor.id,
 				workspaceId,
 				payload: { session },
-			});
-
-			await recordFocusActivity({
-				actor,
-				workspaceId,
-				sessionId: switched.created.id,
-				action: "switch",
 			});
 
 			return res.status(201).json({ session });
@@ -181,8 +178,8 @@ export function createFocusPostHandler(deps: FocusHandlerDeps) {
 		}
 
 		const result = await insertFocusSession(
-			repo,
-			actor.id,
+			deps,
+			actor,
 			workspaceId,
 			buildReadySessionInput({
 				userId: actor.id,
@@ -213,13 +210,6 @@ export function createFocusPostHandler(deps: FocusHandlerDeps) {
 			userId: actor.id,
 			workspaceId,
 			payload: { session },
-		});
-
-		await recordFocusActivity({
-			actor,
-			workspaceId,
-			sessionId: inserted.id,
-			action: "focus",
 		});
 
 		return res.status(201).json({ session });
