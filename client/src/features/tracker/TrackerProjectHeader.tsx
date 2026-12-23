@@ -47,6 +47,10 @@ export default function TrackerProjectHeader({
 	const menuRef = useRef<HTMLDivElement>(null);
 	const palette = getTrackerPalette(project.id);
 	const overdue = isProjectOverdue(project, items);
+	const progress = rollup(items);
+	// As on the project card: "On track" only with active work to judge;
+	// an overdue phase shows even when the project has no tasks.
+	const showHealth = progress.kind === "percent" || overdue;
 
 	useEffect(() => {
 		if (!menuOpen) return;
@@ -137,15 +141,11 @@ export default function TrackerProjectHeader({
 				) : undefined
 			}
 			meta={
-				// With no tasks there is nothing to be on track with: only an
-				// overdue phase is worth a chip.
-				items.length > 0 ? (
+				showHealth || items.length > 0 ? (
 					<>
-						<TrackerHealthPill overdue={overdue} />
-						<TrackerProgressChip rollup={rollup(items)} />
+						{showHealth && <TrackerHealthPill overdue={overdue} />}
+						{items.length > 0 && <TrackerProgressChip rollup={progress} />}
 					</>
-				) : overdue ? (
-					<TrackerHealthPill overdue />
 				) : undefined
 			}
 			actions={

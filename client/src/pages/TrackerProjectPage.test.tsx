@@ -274,6 +274,17 @@ describe("TrackerProjectPage", () => {
 		await screen.findByRole("heading", { name: "Rilis v2" });
 		expect(headerContent().getByText(label)).toBeTruthy();
 		if (label !== "0%") expect(headerContent().queryByText("0%")).toBeNull();
+		// Like the project card: no "On track" without active work to judge.
+		expect(Boolean(headerContent().queryByText("On track"))).toBe(
+			label === "0%",
+		);
+	});
+
+	it("shows no On track on a phase without tasks", async () => {
+		mockListWorkItems.mockResolvedValueOnce([]);
+		render(<TrackerProjectPage />);
+		const phase = await screen.findByTestId("phase-Persiapan");
+		expect(within(phase).queryByText("On track")).toBeNull();
 	});
 
 	it("renders phases with a rollup percentage and a derived date range", async () => {

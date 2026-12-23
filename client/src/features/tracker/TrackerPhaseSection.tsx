@@ -127,7 +127,9 @@ export default function TrackerPhaseSection({
 							<span className="truncate font-bold text-ink text-sm">
 								{label}
 							</span>
-							<TrackerHealthPill overdue={overdue} />
+							{(rollupResult.kind === "percent" || overdue) && (
+								<TrackerHealthPill overdue={overdue} />
+							)}
 						</div>
 						{subtitle && (
 							<p className="truncate text-neutral-700 text-sm">{subtitle}</p>
