@@ -80,6 +80,7 @@ function makeTrx() {
 			return chainable({ id: 42, phases: [], ...(values as object) });
 		}),
 	}));
+	trx.deleteFrom = vi.fn(() => chainable([]));
 	trx.updateTable = vi.fn((table: string) => ({
 		set: vi.fn((values: unknown) => {
 			updatedSets.push({ table, values });
@@ -543,6 +544,7 @@ describe("DELETE /tracker/projects/:id", () => {
 				}
 				return chainable([]);
 			});
+			trx.deleteFrom = vi.fn(() => chainable([]));
 			trx.updateTable = vi.fn((table: string) => ({
 				set: vi.fn((values: unknown) => {
 					orchestrationLog.push(`update:${table}`);

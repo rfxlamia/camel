@@ -638,6 +638,26 @@ describe("TrackerDetailPage dates and project/phase pickers", () => {
 		);
 	});
 
+	it("shows why a move to another project was refused", async () => {
+		mockGetTrackerItem.mockResolvedValue({ ...item, projectId: 1 });
+		mockUpdateTrackerItem.mockRejectedValue(
+			new ApiError(
+				"Remove this task's dependencies before moving it to another project.",
+				400,
+			),
+		);
+		render(<TrackerDetailPage />);
+		fireEvent.click(await screen.findByRole("button", { name: /rilis v2/i }));
+		fireEvent.click(screen.getByRole("option", { name: /rilis v3/i }));
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(
+				"Remove this task's dependencies before moving it to another project.",
+				"error",
+			),
+		);
+		expect(screen.getByRole("button", { name: /rilis v2/i })).toBeTruthy();
+	});
+
 	it("surfaces inverted date range validation inline instead of a connection toast", async () => {
 		mockUpdateTrackerItem.mockRejectedValue(
 			new ApiError("end date must not precede start date", 400),

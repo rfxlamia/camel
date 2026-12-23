@@ -7,6 +7,7 @@ import {
 import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
 import { syncTrackerItemAssignees } from "../../lib/tracker-assignees.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
+import { leavesLinkedTasks } from "../../lib/work-item-dependencies.js";
 import { endOfBucketPosition } from "./tracker-item-create-queries.js";
 import { syncTrackerItemLabels } from "./tracker-item-labels.js";
 import { classifyWriteFailure } from "./tracker-item-merged-queries.js";
@@ -15,6 +16,7 @@ import type { ParsedTrackerUpdate } from "./tracker-item-update-parse.js";
 export type TrackerUpdateWriteResult =
 	| { kind: "not_found" }
 	| { kind: "conflict" }
+	| { kind: "linked" }
 	| { kind: "ok" };
 
 export type TrackerUpdateWriteInput = {
@@ -82,6 +84,32 @@ async function derivedFields(
 }
 
 /**
+ * Whether the update would part the item from a linked task. A stale or
+ * missing row is left for the guarded UPDATE to classify.
+ */
+async function partsLinkedTasks(
+	trx: DBTransaction,
+	input: TrackerUpdateWriteInput,
+): Promise<boolean> {
+	const projectId = input.parsed.projectPhase?.projectId;
+	if (projectId === undefined) return false;
+	const locked = await trx
+		.selectFrom("cards")
+		.select("version")
+		.where("id", "=", input.existing.id)
+		.where("workspace_id", "=", input.workspaceId)
+		.where("column_id", "is", null)
+		.where("deleted_at", "is", null)
+		.forNoKeyUpdate()
+		.executeTakeFirst();
+	if (!locked) return false;
+	if (input.version !== undefined && input.version !== locked.version) {
+		return false;
+	}
+	return leavesLinkedTasks(trx, input.existing.id, projectId);
+}
+
+/**
  * One guarded UPDATE on the column-less cards row (version + updated_at always
  * advance), then junction sync and a single `tracker_item_updated` event.
  */
@@ -90,6 +118,7 @@ export async function writeTrackerUpdate(
 	input: TrackerUpdateWriteInput,
 ): Promise<TrackerUpdateWriteResult> {
 	const { existing, parsed, workspaceId, version } = input;
+	if (await partsLinkedTasks(trx, input)) return { kind: "linked" };
 	const set = { ...parsed.setFields, ...(await derivedFields(trx, input)) };
 	const updated = await trx
 		.updateTable("cards")
