@@ -53,6 +53,7 @@ Assumed defaults:
 | C5 | Offer the tour with the first steps; opening the new project starts it | AC6 | — | DONE | 3480122b |
 | C6 | Browser test: Scrum, skipped and existing project after a page load, tour by keyboard | AC7 | — | DONE | 1e247649 |
 | C7 | Hardening: the CI guard expects the serial e2e files to run one at a time | — | — | DONE | d10e6c81 |
+| C8 | Hardening: the tour gives way to a dialog that opens over it | — | — | DONE | 3fc26f9e |
 
 ## Log
 
@@ -120,5 +121,18 @@ Assumed defaults:
   2. Update the expected string in that assertion to the new command, with a one-line comment saying why the files run one at a time (board-drag gives the demo account a second workspace while it runs). The pin then guards the flag: removing it fails the test. Nothing else changes; package.json keeps the flag.
   3. Verify: `node --test scripts/ci-workflow.test.mjs` passes, and fails again when the flag is taken out of package.json (checked, not committed); `make check`; then `make test-gate` from the start.
 - 2026-12-24 C7 DONE d10e6c81. The guard passes, and fails when the flag is taken out of package.json. `make check` exit 0 on the commit.
+- 2026-12-24 Close-out step 1 on 07db7a73: `make test-gate` exit 0 (guards 184, server 1914 passed and 91 skipped, client 3040, feature modules 192).
+- 2026-12-24 Close-out step 2, audit round 1 on 07db7a73: PASS, all seven criteria MET. Noted, not blocking: no automated test presses the tour's own buttons with the keyboard; done by hand in C4.
+- 2026-12-24 Close-out step 3, bug hunt: two findings, none dismissed. Medium: search opened with Cmd/Ctrl+K during the tour could not be used; proven in the browser (`pointer-events: none` on its input, ArrowRight moved the tour). Low: a tour that loads slowly could start over an open dialog; proven with a failing test. Both have one cause and are fixed in the new hardening chunk C8.
+- 2026-12-24 C8 plan review round 1: APPROVED (0 CRITICAL). Warnings applied: only focus inside an open dialog ends the tour, not any focus outside the popover; one selector for both checks; the end runs through the existing callback once. Plan verbatim:
+
+  Proven in a real browser: Cmd/Ctrl+K during the tour opens the search palette above it, but Driver.js still rules the page: the palette's input has `pointer-events: none`, Tab does nothing, and ArrowRight in the search box moves the hidden tour from step 1 to 2. By code reading, a tour whose module loads slowly also starts on top of a dialog opened meanwhile.
+  
+  1. Tests first in `TrackerProjectTour.test.tsx`: (a) with the tour running, focus moving to a control outside the popover (a native dialog opened with showModal and its input focused) ends the tour: no popover, no `driver-active` class, onEnd called once, arrow keys do nothing, focus stays in the dialog; (b) moving between steps and tabbing inside the popover do not end it; (c) when a dialog is open by the time the module has loaded, no tour starts, onEnd is called once and focus stays put. In `planning-preset.e2e.mjs`, after the tour steps: start the tour again from Project settings, press Control+K, see no popover, type in the search box, read the text back, close it with Escape.
+  2. `TrackerProjectTour.tsx`: once the tour runs, a document `focusin` listener ends it when focus lands outside `.driver-popover`. The Driver.js page lock makes that impossible by mouse or Tab, so it only happens when something else takes over, today the palette shortcut. This way of ending skips `focusPage()`, so focus is not taken from what opened. The listener is removed when the tour ends or unmounts.
+  3. Same file, before starting: if an open modal (`dialog[open], [aria-modal="true"]`) is there, call onEnd and do not start.
+  4. Nothing changes in `GlobalSearch`: it already falls back to the main region when the element it was opened from is gone.
+  5. Verify: focused tour and page tests, `make typecheck`, `make check`, the serial e2e, and the same palette walk in the browser; then `make test-gate` and all criteria again.
+- 2026-12-24 C8 DONE 3fc26f9e. Red first (2 component tests and the browser test), then green: TrackerProjectTour 17, TrackerProjectPage 106, useProjectPanel 7, `npm run test:e2e:serial` 3 passed; `make typecheck` exit 0 before the commit, `make check` exit 0 on it. Walked again in the browser.
 
 ## Amendments
