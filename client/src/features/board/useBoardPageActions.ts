@@ -1,10 +1,7 @@
 import { useCallback, useState } from "react";
 import { ApiError, api } from "../../api";
 import type { useShowToast } from "../../shared/ToastContext";
-import {
-	type BoardCreatePayload,
-	backlogAssignmentError,
-} from "../../shared/taskCreateContracts";
+import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import type { useBoard } from "./BoardContext";
 import type { ColumnPatch } from "./boardTypes";
 import { BACKLOG_CHANGED_MESSAGE, NO_BACKLOG_MESSAGE } from "./taskBacklog";
@@ -31,10 +28,12 @@ export function useBoardPageActions({
 				cancelScheduledRefresh();
 				await api.createCard(activeWorkspaceId, payload);
 			} catch (err) {
+				// Field errors render inline in the composer. A connection
+				// toast would blame the network for a validation problem (#461).
 				if (
 					err instanceof ApiError &&
 					err.status === 400 &&
-					backlogAssignmentError(err.fieldErrors)
+					err.fieldErrors
 				)
 					throw err;
 				if (err instanceof ApiError && err.status === 409) {

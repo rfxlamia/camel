@@ -38,9 +38,21 @@ function renderActions() {
 			showToast,
 		}),
 	);
-}
+	}
 
-describe("useBoardPageActions onDeleteColumn contract", () => {
+	async function addCardFailingWith(error: unknown) {
+		createCard.mockRejectedValue(error);
+		const { result } = renderActions();
+		let caught: unknown;
+		await act(async () => {
+			caught = await result.current
+				.onAddCard({ columnId: 4, title: "Stale" } as never)
+				.catch((e) => e);
+		});
+		return caught;
+	}
+
+	describe("useBoardPageActions onDeleteColumn contract", () => {
 	it("resolves and shows the success toast when the deletion succeeds", async () => {
 		deleteColumn.mockResolvedValue(undefined);
 		const { result } = renderActions();
@@ -101,19 +113,7 @@ describe("useBoardPageActions onDeleteColumn contract", () => {
 	});
 });
 
-describe("useBoardPageActions onAddCard 409 feedback (#426)", () => {
-	async function addCardFailingWith(error: unknown) {
-		createCard.mockRejectedValue(error);
-		const { result } = renderActions();
-		let caught: unknown;
-		await act(async () => {
-			caught = await result.current
-				.onAddCard({ columnId: 4, title: "Stale" } as never)
-				.catch((e) => e);
-		});
-		return caught;
-	}
-
+	describe("useBoardPageActions onAddCard 409 feedback (#426)", () => {
 	it("passes stale Backlog assignment to the composer without a network toast", async () => {
 		const failure = Object.assign(new ApiError("Invalid fields", 400), {
 			fieldErrors: {
@@ -163,5 +163,42 @@ describe("useBoardPageActions onAddCard 409 feedback (#426)", () => {
 			"warning",
 		);
 		expect(refresh).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("useBoardPageActions onAddCard field errors (#461)", () => {
+	const connectionToast = [
+		"Couldn't add the card. Check your connection and try again.",
+		"error",
+	] as const;
+
+	it("passes a priority field error to the composer without a network toast", async () => {
+		const failure = Object.assign(
+			new ApiError("Some card fields are invalid", 400),
+			{
+				fieldErrors: {
+					priorityId: "priority must belong to this workspace",
+				},
+			},
+		);
+		expect(await addCardFailingWith(failure)).toBe(failure);
+		expect(showToast).not.toHaveBeenCalled();
+		expect(refresh).not.toHaveBeenCalled();
+	});
+
+	it("connection-toasts a 400 that has no field errors", async () => {
+		const failure = new ApiError("Some card fields are invalid", 400);
+		expect(await addCardFailingWith(failure)).toBe(failure);
+		expect(showToast).toHaveBeenCalledTimes(1);
+		expect(showToast).toHaveBeenCalledWith(...connectionToast);
+		expect(refresh).not.toHaveBeenCalled();
+	});
+
+	it("connection-toasts a network failure and does not refresh", async () => {
+		const failure = new Error("Failed to fetch");
+		expect(await addCardFailingWith(failure)).toBe(failure);
+		expect(showToast).toHaveBeenCalledTimes(1);
+		expect(showToast).toHaveBeenCalledWith(...connectionToast);
+		expect(refresh).not.toHaveBeenCalled();
 	});
 });
