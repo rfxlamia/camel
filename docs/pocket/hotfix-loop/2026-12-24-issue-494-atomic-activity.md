@@ -12,7 +12,7 @@
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
 | AC1 | Given the `card_events` insert fails, when `POST /columns` or `PATCH /columns/:id` (without `isDone`/`statusRole`) runs, then the response is 500, no column is created or changed, and no realtime event is published. Verify: integration tests on an isolated database. | PASS | `RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/board/columns.activity-atomicity.integration.test.ts`: 4 failed before, 6 passed @ 5358fbdd |
-| AC2 | Given the `card_events` insert fails, when `PATCH /tracker/projects/:id` or `PATCH /tracker/phases/:id` runs, then the response is 500, the project name/icon/version or phase name/dates/version is unchanged, and no realtime event is published. Verify: integration tests on an isolated database. | FAILING | — |
+| AC2 | Given the `card_events` insert fails, when `PATCH /tracker/projects/:id` or `PATCH /tracker/phases/:id` runs, then the response is 500, the project name/icon/version or phase name/dates/version is unchanged, and no realtime event is published. Verify: integration tests on an isolated database. | PASS | `RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-activity-atomicity.integration.test.ts`: 4 failed before, 8 passed @ e2c13aaa |
 | AC3 | Given the `card_events` insert fails, when `POST /focus-session` (focus or switch), `PATCH /focus-session`, or `GET /focus-session` auto-finishing a missing task runs, then the response is 500, every session row is unchanged (a failed switch leaves the old session active and creates none), and no realtime event is published. Verify: integration tests on an isolated database. | FAILING | — |
 | AC4 | `recordActivity` and every function that forwards an executor to it accept only `Transaction<DB>`, and the transaction runners that supply that executor yield only `Transaction<DB>` to their callbacks. Passing `db` fails `make typecheck`, and production code casts no executor to get around it. Verify: typecheck passes on HEAD, and fails when one direct caller and one forwarder or runner in production files are temporarily changed to pass `db`. | FAILING | — |
 | AC5 | On the success path, the status codes, response bodies, activity event types and payloads, and realtime events of these routes are unchanged, including 404/409 and the focus conflict path. A failed activity write after a Linear ticket was created still reports submit success. Verify: existing tests plus the new ones. | FAILING | — |
@@ -24,8 +24,8 @@ Limit: the type rejects `db`, but cannot detect a transaction that wraps only th
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C1 | Column create and cosmetic patch write their activity in the same transaction | AC1 | AC5 | DONE | 5358fbdd |
-| C2 | Tracker project and phase PATCH write their activity in the same transaction | AC2 | AC5 | IN_PROGRESS | — |
-| C3a | Focus transaction seam, used by POST focus and switch | — | AC3, AC5 | TODO | — |
+| C2 | Tracker project and phase PATCH write their activity in the same transaction | AC2 | AC5 | DONE | e2c13aaa |
+| C3a | Focus transaction seam, used by POST focus and switch | — | AC3, AC5 | IN_PROGRESS | — |
 | C3b | Focus PATCH and GET auto-finish use the seam | AC3 | AC5 | TODO | — |
 | C4a | The `my-work-mark-done.ts` runner always yields a transaction | — | AC4 | TODO | — |
 | C4b | Narrow `recordActivity` and its forwarders to `Transaction<DB>`, adapt ticket submit | AC4, AC5 | — | TODO | — |
@@ -43,6 +43,18 @@ Limit: the type rejects `db`, but cannot detect a transaction that wraps only th
   - `columns.ts`: POST and the cosmetic PATCH each run in one transaction and publish after commit. Only PATCH needs the helper.
   - Verify: the new file, the other column integration files, `routes.integration.test.ts`, `board-validation.test.ts`, `make check`, `make typecheck`.
 - 2026-12-24 C1 DONE 5358fbdd. Verify: new file 6 passed; the lock-order test failed with "canceling statement due to lock timeout" on the transaction without `shareWorkspaceLock`. Passed: columns.patch 5, columns.batch 8, columns-role-patch 9, columns-is-done-remap 13, columns-delete-remap 2, column-role-status 2, board-validation 50, routes.integration 22. `make check` and `make typecheck` exit 0.
+- 2026-12-24 C2 plan review round 1: APPROVED (0 CRITICAL; applied: the lock-order holder always bumps the version and expects 409). Its one warning, an assertion on `mockUpdateTable` that would pass vacuously, does not arise: the transaction mock forwards to that same mock. Reviewed plan:
+  - Test first: `tracker-activity-atomicity.integration.test.ts` with workspace 4942, for the project and phase PATCH: rollback, success, 404, 409 and lock order.
+  - `tracker-projects.ts` and `tracker-phases.ts` PATCH: `shareWorkspaceLock`, the versioned update and the activity in one transaction. The 404/409 lookup, publish and response loads stay after it.
+  - Unit tests: move the PATCH mocks to the transaction, setup only.
+- 2026-12-24 C2 DONE e2c13aaa. Verify: new file 8 passed; both lock-order tests failed with "canceling statement due to lock timeout" without `shareWorkspaceLock`. Passed: tracker-projects 27, tracker-phases 15, project-icon 5, project-settings 34, structure.merged 4, phase-concurrency 4, project-concurrency 3, columns atomicity 6. `make check` and `make typecheck` exit 0. No existing assertion changed. Beyond the plan, test code only: the two helpers C1 and C2 share moved to `server/src/lib/activity-atomicity.test-support.ts`.
+- 2026-12-24 Found outside scope: outside UTC, phase dates in API responses are one day early (`formatDate` in `tracker-phase-serialize.ts` converts a local-midnight `DATE` to UTC). Second opinion requested.
+- 2026-12-24 C3a plan review round 1: APPROVED (0 CRITICAL; 3 warnings applied: `transact` is a required dependency, all three success paths and the stale switch are pinned, the member-removal focus test is run). Reviewed plan:
+  - Test first: `focus-session.activity-atomicity.integration.test.ts` with workspace and user 4943, real router, mocked `publishEvent`: rollback for focus, switch without and with an active session, success, concurrent-insert conflict, stale switch, lock order.
+  - `focus-session-support.ts`: a `FocusTransaction` seam that opens a transaction, takes `shareWorkspaceLock` first and hands over a repo and a recorder bound to it.
+  - `focus-session-post.ts` and `insertFocusSession`: write and record inside the seam, publish after it. The 23505 catch stays outside.
+  - `switchSession` reuses its executor when that is already a transaction.
+  - Fake-repo unit tests pass a pass-through `transact`, setup only.
 
 ## Amendments
 
