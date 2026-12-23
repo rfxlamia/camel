@@ -204,8 +204,17 @@ trackerProjectsRouter.patch(
 			actor,
 		});
 
-		const accessTo = await loadProjectAccess(db, actor.id, role, [projectId]);
-		res.json(serializeProject(updated, [], accessTo(projectId)));
+		const [phasesByProject, accessTo] = await Promise.all([
+			loadPhasesForProjects(db, [projectId]),
+			loadProjectAccess(db, actor.id, role, [projectId]),
+		]);
+		res.json(
+			serializeProject(
+				updated,
+				phasesByProject.get(projectId) ?? [],
+				accessTo(projectId),
+			),
+		);
 	},
 );
 
