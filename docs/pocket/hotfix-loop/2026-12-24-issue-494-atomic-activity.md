@@ -13,7 +13,7 @@
 |----|-----------|--------|----------|
 | AC1 | Given the `card_events` insert fails, when `POST /columns` or `PATCH /columns/:id` (without `isDone`/`statusRole`) runs, then the response is 500, no column is created or changed, and no realtime event is published. Verify: integration tests on an isolated database. | PASS | `RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/board/columns.activity-atomicity.integration.test.ts`: 4 failed before, 6 passed @ 5358fbdd |
 | AC2 | Given the `card_events` insert fails, when `PATCH /tracker/projects/:id` or `PATCH /tracker/phases/:id` runs, then the response is 500, the project name/icon/version or phase name/dates/version is unchanged, and no realtime event is published. Verify: integration tests on an isolated database. | PASS | `RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-activity-atomicity.integration.test.ts`: 4 failed before, 8 passed @ e2c13aaa |
-| AC3 | Given the `card_events` insert fails, when `POST /focus-session` (focus or switch), `PATCH /focus-session`, or `GET /focus-session` auto-finishing a missing task runs, then the response is 500, every session row is unchanged (a failed switch leaves the old session active and creates none), and no realtime event is published. Verify: integration tests on an isolated database. | FAILING | — |
+| AC3 | Given the `card_events` insert fails, when `POST /focus-session` (focus or switch), `PATCH /focus-session`, or `GET /focus-session` auto-finishing a missing task runs, then the response is 500, every session row is unchanged (a failed switch leaves the old session active and creates none), and no realtime event is published. Verify: integration tests on an isolated database. | PASS | `RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/focus/focus-session.activity-atomicity.integration.test.ts`: 7 (C3a) and 12 (C3b) failed before, 23 passed @ 737426c0 |
 | AC4 | `recordActivity` and every function that forwards an executor to it accept only `Transaction<DB>`, and the transaction runners that supply that executor yield only `Transaction<DB>` to their callbacks. Passing `db` fails `make typecheck`, and production code casts no executor to get around it. Verify: typecheck passes on HEAD, and fails when one direct caller and one forwarder or runner in production files are temporarily changed to pass `db`. | FAILING | — |
 | AC5 | On the success path, the status codes, response bodies, activity event types and payloads, and realtime events of these routes are unchanged, including 404/409 and the focus conflict path. A failed activity write after a Linear ticket was created still reports submit success. Verify: existing tests plus the new ones. | FAILING | — |
 
@@ -26,8 +26,8 @@ Limit: the type rejects `db`, but cannot detect a transaction that wraps only th
 | C1 | Column create and cosmetic patch write their activity in the same transaction | AC1 | AC5 | DONE | 5358fbdd |
 | C2 | Tracker project and phase PATCH write their activity in the same transaction | AC2 | AC5 | DONE | e2c13aaa |
 | C3a | Focus transaction seam, used by POST focus and switch | — | AC3, AC5 | DONE | bca352f3 |
-| C3b | Focus PATCH and GET auto-finish use the seam | AC3 | AC5 | IN_PROGRESS | — |
-| C4a | The `my-work-mark-done.ts` runner always yields a transaction | — | AC4 | TODO | — |
+| C3b | Focus PATCH and GET auto-finish use the seam | AC3 | AC5 | DONE | 737426c0 |
+| C4a | The `my-work-mark-done.ts` runner always yields a transaction | — | AC4 | IN_PROGRESS | — |
 | C4b | Narrow `recordActivity` and its forwarders to `Transaction<DB>`, adapt ticket submit | AC4, AC5 | — | TODO | — |
 
 ## Log
@@ -57,6 +57,14 @@ Limit: the type rejects `db`, but cannot detect a transaction that wraps only th
   - Fake-repo unit tests pass a pass-through `transact`, setup only.
 - 2026-12-24 C3a DONE bca352f3. Verify: new file 10 passed, 7 of them failed before. The lock-order test failed on the old code too: a switch could already deadlock with member removal, and the seam closes that. Passed: every focus test file, members.focus-session 2, workspaceAccess 21, column-less-guards 6, my-work.merged 8. `make check` and `make typecheck` exit 0. No existing assertion changed.
 - 2026-12-24 The date bug found in C2 was confirmed by an independent reviewer and filed as #495, out of scope here.
+- 2026-12-24 C3b plan review round 1: APPROVED (0 CRITICAL; 1 warning applied: my-work.merged is run). Reviewed plan:
+  - Test first: extend the focus atomicity file with PATCH start, pause, resume, finish and GET auto-finish: rollback, success, stale version, lock order.
+  - `focus-session-patch.ts` and `autoFinishMissingTask`: update and record inside `transact`, null when the version did not match, publish after it.
+  - Remove `defaultRecordFocusActivity` and the `recordFocusActivity` router dep; unit tests change setup only.
+- 2026-12-24 C3b DONE 737426c0. Verify: 12 failed before, 23 passed after. Passed: every focus test file, my-work.merged 8, members.focus-session 2, workspaceAccess 21. `make check` and `make typecheck` exit 0. No existing assertion changed.
+- 2026-12-24 C4a plan review round 1: APPROVED (0 CRITICAL; 2 warnings applied: `markDone` is async so the failure rejects, the gated my-work files are named). Reviewed plan:
+  - Test first: an executor without `transaction()` makes `markDone` reject and no status change runs.
+  - `my-work-mark-done.ts`: delete `createTransactionRunner`, its cast and the unused `transaction` dep; `markDone` always calls `executor.transaction().execute(...)`.
 
 ## Amendments
 
