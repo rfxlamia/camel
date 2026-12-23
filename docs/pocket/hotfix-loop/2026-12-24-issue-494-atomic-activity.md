@@ -75,7 +75,8 @@ Limit: the type rejects `db`, but cannot detect a transaction that wraps only th
   - AGENTS.md: "`recordActivity` accepts only a transaction; run the mutation in that same transaction."
 - 2026-12-24 C4b split after its review into C4b and C4c, same plan, so each stacked PR stays at 20 files or fewer. PR 1 is C1 to C3b, PR 2 is C4a and C4b, PR 3 is C4c.
 - 2026-12-24 C4b DONE 097fa37a, C4c DONE 29d89ac2. Verify: the guard failed typecheck before the narrowing; 20 signatures narrowed; the C4b commit typechecks alone. All ticket-intake files passed with RUN_INTEGRATION=1, and submit 9, routes 19, routes.integration 2 also with an unreachable DATABASE_URL. The three atomicity files 6, 8, 23. `make check` and `make typecheck` exit 0. No existing assertion changed.
-- 2026-12-24 `make test-gate` on 29d89ac2: the first run failed one test, `activity.unified.test.ts` "caps limit query param at 200" (the handler was never called; the test does not assert the status). The file and its route are not in this diff. It passed 5 of 5 alone and the gate then passed twice. Cause not established.
+- 2026-12-24 `make test-gate` on 29d89ac2: the first run failed one test, `activity.unified.test.ts` "caps limit query param at 200" (the handler was never called; the test does not assert the status). The file and its route are not in this diff. It passed 5 of 5 alone and the gate then passed twice. Cause not established; #321 tracks the same kind of supertest flake.
+- 2026-12-24 `make test-integration` on 29d89ac2: 2574 passed, 2 files failed, both outside this diff. `work-items.merged.integration.test.ts` compares dates and fails under WIB but passes with TZ=UTC. `invites.notification.test.ts` hit `users_pkey` because the id sequence of a fresh database reached a low fixed id left by another suite; it passes alone.
 
 ## Amendments
 
