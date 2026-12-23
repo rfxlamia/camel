@@ -1571,6 +1571,16 @@ describe("TrackerProjectPage project icon", () => {
 		}
 	});
 
+	it("shows rename, settings and the menu as icon buttons with tooltips", async () => {
+		render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		for (const name of ["Rename project", "Project settings", "Project menu"]) {
+			const button = screen.getByRole("button", { name });
+			expect(button.textContent).toBe("");
+			expect(button.getAttribute("title")).toBe(name);
+		}
+	});
+
 	it("keeps only Delete project in the project menu", async () => {
 		render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });

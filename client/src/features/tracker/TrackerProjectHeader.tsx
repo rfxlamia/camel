@@ -9,6 +9,10 @@ import type { TrackerItem, TrackerProject } from "../../types";
 import { TrackerHealthPill } from "./TrackerHealthPill";
 import { TrackerProgressChip } from "./TrackerProgressBar";
 
+/** Rename, settings and the menu share one quiet icon-button look. */
+const iconButtonClass =
+	"grid size-8 shrink-0 place-items-center rounded-md text-label transition-[background-color,color,scale] duration-150 ease-out hover:bg-subtle hover:text-content active:scale-[.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus any-pointer-coarse:size-11";
+
 interface Props {
 	project: TrackerProject;
 	items: TrackerItem[];
@@ -142,32 +146,34 @@ export default function TrackerProjectHeader({
 					<button
 						type="button"
 						aria-label="Rename project"
+						title="Rename project"
 						onClick={onStartRename}
-						className="flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						className={iconButtonClass}
 					>
-						<Pencil size={14} aria-hidden />
+						<Pencil size={16} aria-hidden />
 					</button>
 					<button
 						type="button"
 						aria-label="Project settings"
+						title="Project settings"
 						onClick={(e) => {
 							e.currentTarget.focus();
 							onMenuOpenChange(false);
 							onOpenSettings();
 						}}
-						className="flex h-8 items-center gap-1.5 rounded-pill border border-line bg-surface px-3 font-semibold text-content text-sm shadow-sm transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus any-pointer-coarse:h-11"
+						className={iconButtonClass}
 					>
-						<Settings size={14} aria-hidden />
-						Settings
+						<Settings size={16} aria-hidden />
 					</button>
 					<div ref={menuRef} className="relative">
 						<button
 							type="button"
 							aria-label="Project menu"
+							title="Project menu"
 							aria-haspopup="menu"
 							aria-expanded={menuOpen}
 							onClick={() => onMenuOpenChange(!menuOpen)}
-							className="flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+							className={iconButtonClass}
 						>
 							<MoreHorizontal size={16} aria-hidden />
 						</button>
