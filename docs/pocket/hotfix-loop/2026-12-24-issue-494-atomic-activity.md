@@ -14,8 +14,8 @@
 | AC1 | Given the `card_events` insert fails, when `POST /columns` or `PATCH /columns/:id` (without `isDone`/`statusRole`) runs, then the response is 500, no column is created or changed, and no realtime event is published. Verify: integration tests on an isolated database. | PASS | `RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/board/columns.activity-atomicity.integration.test.ts`: 4 failed before, 6 passed @ 5358fbdd |
 | AC2 | Given the `card_events` insert fails, when `PATCH /tracker/projects/:id` or `PATCH /tracker/phases/:id` runs, then the response is 500, the project name/icon/version or phase name/dates/version is unchanged, and no realtime event is published. Verify: integration tests on an isolated database. | PASS | `RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-activity-atomicity.integration.test.ts`: 4 failed before, 8 passed @ e2c13aaa |
 | AC3 | Given the `card_events` insert fails, when `POST /focus-session` (focus or switch), `PATCH /focus-session`, or `GET /focus-session` auto-finishing a missing task runs, then the response is 500, every session row is unchanged (a failed switch leaves the old session active and creates none), and no realtime event is published. Verify: integration tests on an isolated database. | PASS | `RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/focus/focus-session.activity-atomicity.integration.test.ts`: 7 (C3a) and 12 (C3b) failed before, 23 passed @ 737426c0 |
-| AC4 | `recordActivity` and every function that forwards an executor to it accept only `Transaction<DB>`, and the transaction runners that supply that executor yield only `Transaction<DB>` to their callbacks. Passing `db` fails `make typecheck`, and production code casts no executor to get around it. Verify: typecheck passes on HEAD, and fails when one direct caller and one forwarder or runner in production files are temporarily changed to pass `db`. | FAILING | — |
-| AC5 | On the success path, the status codes, response bodies, activity event types and payloads, and realtime events of these routes are unchanged, including 404/409 and the focus conflict path. A failed activity write after a Linear ticket was created still reports submit success. Verify: existing tests plus the new ones. | FAILING | — |
+| AC4 | `recordActivity` and every function that forwards an executor to it accept only `Transaction<DB>`, and the transaction runners that supply that executor yield only `Transaction<DB>` to their callbacks. Passing `db` fails `make typecheck`, and production code casts no executor to get around it. Verify: typecheck passes on HEAD, and fails when one direct caller and one forwarder or runner in production files are temporarily changed to pass `db`. | PASS | `make typecheck` exit 0 @ 29d89ac2; with `db` passed in `columns.ts` (direct) TS2345 at 56,24, in `tracker-item-reorder-write.ts` (forwarder) TS2345 at 147,34; the diff adds no cast |
+| AC5 | On the success path, the status codes, response bodies, activity event types and payloads, and realtime events of these routes are unchanged, including 404/409 and the focus conflict path. A failed activity write after a Linear ticket was created still reports submit success. Verify: existing tests plus the new ones. | PASS | `make test-gate`: server 1911 passed, client 2950 passed; `submit.test.ts` 9 passed, incl. a rejected `recordActivity` @ 29d89ac2 |
 
 Limit: the type rejects `db`, but cannot detect a transaction that wraps only the audit insert. The rollback tests cover that.
 
@@ -28,7 +28,8 @@ Limit: the type rejects `db`, but cannot detect a transaction that wraps only th
 | C3a | Focus transaction seam, used by POST focus and switch | — | AC3, AC5 | DONE | bca352f3 |
 | C3b | Focus PATCH and GET auto-finish use the seam | AC3 | AC5 | DONE | 737426c0 |
 | C4a | The `my-work-mark-done.ts` runner always yields a transaction | — | AC4 | DONE | 17c812da |
-| C4b | Narrow `recordActivity` and its forwarders to `Transaction<DB>`, adapt ticket submit | AC4, AC5 | — | IN_PROGRESS | — |
+| C4b | Type the forwarders of `recordActivity` as `Transaction<DB>` | — | AC4 | DONE | 097fa37a |
+| C4c | Narrow `recordActivity`, add the type guard, adapt ticket submit | AC4, AC5 | — | DONE | 29d89ac2 |
 
 ## Log
 
@@ -67,6 +68,14 @@ Limit: the type rejects `db`, but cannot detect a transaction that wraps only th
   - `my-work-mark-done.ts`: delete `createTransactionRunner`, its cast and the unused `transaction` dep; `markDone` always calls `executor.transaction().execute(...)`.
 - 2026-12-24 C4a DONE 17c812da. Verify: the new test resolved "ok" on a bare executor before and rejects now. Passed: my-work-mark-done 18, column-less-guards 6, every my-work test file with RUN_INTEGRATION=1. `make check` and `make typecheck` exit 0. No existing test changed.
 - 2026-12-24 C4b plan review round 1: BLOCKED (1 CRITICAL: `routes.test.ts` and `routes.integration.test.ts` of ticket-intake reach `submit` without a `db` mock and would open a real connection). Also applied: the AGENTS.md sentence claims only what the type enforces, the guard is a type-level assertion, the forwarder check passes `db` to `recordTrackerItemActivity`.
+- 2026-12-24 C4b plan review round 2: APPROVED (0 CRITICAL, 0 warnings). Reviewed plan:
+  - Guard first: `DBTransaction` alias; a type-level assertion in `activity-atomicity.test-support.ts` that `recordActivity` rejects `db`.
+  - `recordActivity` takes `DBTransaction`; narrow its forwarders only where the compiler asks, annotations only, no cast.
+  - `submit.ts`: `db.transaction()` inside its existing try/catch; three ticket-intake suites get a pass-through `db.transaction` mock, `history.test.ts` a real transaction.
+  - AGENTS.md: "`recordActivity` accepts only a transaction; run the mutation in that same transaction."
+- 2026-12-24 C4b split after its review into C4b and C4c, same plan, so each stacked PR stays at 20 files or fewer. PR 1 is C1 to C3b, PR 2 is C4a and C4b, PR 3 is C4c.
+- 2026-12-24 C4b DONE 097fa37a, C4c DONE 29d89ac2. Verify: the guard failed typecheck before the narrowing; 20 signatures narrowed; the C4b commit typechecks alone. All ticket-intake files passed with RUN_INTEGRATION=1, and submit 9, routes 19, routes.integration 2 also with an unreachable DATABASE_URL. The three atomicity files 6, 8, 23. `make check` and `make typecheck` exit 0. No existing assertion changed.
+- 2026-12-24 `make test-gate` on 29d89ac2: the first run failed one test, `activity.unified.test.ts` "caps limit query param at 200" (the handler was never called; the test does not assert the status). The file and its route are not in this diff. It passed 5 of 5 alone and the gate then passed twice. Cause not established.
 
 ## Amendments
 
