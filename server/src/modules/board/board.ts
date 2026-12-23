@@ -122,6 +122,7 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			"c.project_id",
 			"tpr.name as project_name",
 			"c.phase_id",
+			"c.epic_id",
 			"tph.name as phase_name",
 			sql<number>`(SELECT count(*)::int FROM card_comments cc WHERE cc.card_id = c.id)`.as(
 				"comment_count",

@@ -37,6 +37,7 @@ export type TrackerItemRow = {
 	priority_colour: string | null;
 	project_id: number | null;
 	phase_id: number | null;
+	epic_id: number | null;
 	start_date: Date | string | null;
 	end_date: Date | string | null;
 	completed_at: Date | null;
@@ -72,6 +73,7 @@ export type BoardWorkItemRow = {
 	priority_colour: string | null;
 	project_id: number | null;
 	phase_id: number | null;
+	epic_id: number | null;
 } & ChecklistCountsRow;
 
 /**
@@ -151,6 +153,7 @@ export function serializeTrackerWorkItem(
 		description: row.description,
 		projectId: row.project_id,
 		phaseId: row.phase_id,
+		epicId: row.epic_id,
 		startDate: formatDateOnly(row.start_date),
 		endDate: formatDateOnly(row.end_date),
 		completedAt: row.completed_at?.toISOString() ?? null,
@@ -202,6 +205,7 @@ export function serializeBoardWorkItem(
 		description: row.description,
 		projectId: row.project_id,
 		phaseId: row.phase_id,
+		epicId: row.epic_id,
 		startDate: formatDateOnly(row.start_date ?? null),
 		endDate: null,
 		completedAt: null,

@@ -57,6 +57,7 @@ export function selectBoardWorkItemRows(dbExec: DBExecutor) {
 			"pr.colour as priority_colour",
 			"c.project_id",
 			"c.phase_id",
+			"c.epic_id",
 			checklistDoneCount,
 			checklistTotalCount,
 		])
@@ -107,6 +108,7 @@ export function selectWorkItemRows(dbExec: DBExecutor) {
 			"pr.colour as priority_colour",
 			"c.project_id",
 			"c.phase_id",
+			"c.epic_id",
 			checklistDoneCount,
 			checklistTotalCount,
 		])

@@ -1,7 +1,6 @@
 import type { Request, Response } from "express";
 import { formatKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
-import { LINKED_MOVE_MESSAGE } from "../../lib/work-item-dependencies.js";
 import { findBoardCardByKeyNumber } from "../../lib/work-item-response.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -88,8 +87,8 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 	if (result.kind === "not_found") {
 		return res.status(404).json({ error: "Not found" });
 	}
-	if (result.kind === "linked") {
-		return sendValidationError(res, { error: LINKED_MOVE_MESSAGE });
+	if (result.kind === "refused") {
+		return sendValidationError(res, { error: result.error });
 	}
 	if (result.kind === "conflict") {
 		return res.status(409).json({

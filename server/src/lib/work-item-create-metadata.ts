@@ -1,10 +1,12 @@
 import type { DBExecutor } from "../db/kysely.js";
+import { parseWith } from "../validators/http.js";
 import {
 	parseAssigneeIds,
 	parseLabelIds,
 	parsePriorityId,
 	parseProjectPhase,
 } from "./tracker-item-parsers.js";
+import { epicIdField, taskEpicError } from "./work-item-epic.js";
 
 export type TaskCreateField =
 	| "statusId"
@@ -12,7 +14,8 @@ export type TaskCreateField =
 	| "priorityId"
 	| "labelIds"
 	| "projectId"
-	| "phaseId";
+	| "phaseId"
+	| "epicId";
 
 export type TaskCreateFieldErrors = Partial<Record<TaskCreateField, string>>;
 
@@ -25,6 +28,7 @@ export type NormalizedTaskCreateMetadata = {
 	assigneeIds?: number[];
 	projectId?: number | null;
 	phaseId?: number | null;
+	epicId?: number | null;
 };
 
 export type TaskCreateMetadataValidation = {
@@ -163,6 +167,31 @@ async function applyProjectPhaseMetadata(
 	}
 }
 
+/** Runs last: the Epic must match the project the other fields resolved to. */
+async function applyEpicMetadata(
+	body: TaskCreateMetadataInput,
+	workspaceId: number,
+	dbExec: DBExecutor,
+	fieldErrors: TaskCreateFieldErrors,
+	metadata: NormalizedTaskCreateMetadata,
+): Promise<void> {
+	if (body.epicId === undefined) return;
+	const parsed = parseWith(epicIdField, body.epicId);
+	if (!parsed.ok) {
+		addError(fieldErrors, "epicId", parsed.body.error);
+		return;
+	}
+	if (fieldErrors.projectId || fieldErrors.phaseId) return;
+	const error = await taskEpicError(
+		dbExec,
+		workspaceId,
+		{ epic_id: null, project_id: null },
+		{ epicId: parsed.data, projectId: metadata.projectId },
+	);
+	if (error) addError(fieldErrors, "epicId", error);
+	else metadata.epicId = parsed.data;
+}
+
 /**
  * Validate task metadata using the executor supplied by the caller.
  *
@@ -203,6 +232,7 @@ export async function validateTaskCreateMetadata(
 		fieldErrors,
 		metadata,
 	);
+	await applyEpicMetadata(body, workspaceId, dbExec, fieldErrors, metadata);
 
 	const valid = Object.keys(fieldErrors).length === 0;
 	return {

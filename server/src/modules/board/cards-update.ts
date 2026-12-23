@@ -12,6 +12,7 @@ import {
 	loadCardLabelsForCards,
 } from "../../lib/card-response.js";
 import { recordActivity } from "../../lib/helpers.js";
+import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
@@ -25,6 +26,7 @@ import { syncCardLabels } from "./card-labels.js";
 import { loadCardResponse, selectFullCard } from "./card-read.js";
 import {
 	cardDateOrderError,
+	changedCardFields,
 	parseCardUpdateBody,
 } from "./card-update-parse.js";
 import { resolveCardPlacement } from "./card-update-project.js";
@@ -48,14 +50,11 @@ cardsUpdateRouter.patch(
 		}
 		const { version, setFields, assigneeIds, labelIds, flags } = parsedBody;
 		const {
-			hasTitle,
-			hasDescription,
 			hasAssigneeIds,
 			hasDueDate,
-			hasStartDate,
-			hasPriorityId,
 			hasLabelIds,
 			hasProjectPhase,
+			hasEpicId,
 			hasSets,
 		} = flags;
 
@@ -76,6 +75,9 @@ cardsUpdateRouter.patch(
 			  };
 
 		const result: TxResult = await db.transaction().execute(async (trx) => {
+			const changesPlacement = hasProjectPhase || hasEpicId;
+			// Project deletion locks the workspace before its cards.
+			if (changesPlacement) await shareWorkspaceLock(trx, workspaceId);
 			const lockedRow = await requireBoardCard(trx, workspaceId, id, {
 				lock: true,
 			});
@@ -90,13 +92,13 @@ cardsUpdateRouter.patch(
 			const prevAssigneeIds = await getCardAssigneeIds(trx, id);
 
 			const trxSetFields = { ...setFields };
-			if (hasProjectPhase) {
+			if (changesPlacement) {
 				const placement = await resolveCardPlacement(
 					trx,
 					body,
 					workspaceId,
 					lockedRow,
-					version,
+					{ version, epicId: setFields.epic_id },
 				);
 				if ("error" in placement) {
 					return { kind: "bad_request", error: placement.error };
@@ -192,17 +194,7 @@ cardsUpdateRouter.patch(
 				cardId: id,
 				payload: {
 					cardTitle: updated.title,
-					changed: [
-						hasTitle && "title",
-						hasDescription && "description",
-						hasAssigneeIds && "assignees",
-						hasDueDate && "dueDate",
-						hasStartDate && "startDate",
-						hasPriorityId && "priority",
-						hasLabelIds && "labels",
-						hasProjectPhase && "project",
-						hasProjectPhase && "phase",
-					].filter(Boolean),
+					changed: changedCardFields(flags),
 				},
 			});
 

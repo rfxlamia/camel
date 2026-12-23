@@ -22,6 +22,7 @@ function chainable(result: unknown) {
 		"leftJoin",
 		"forUpdate",
 		"forNoKeyUpdate",
+		"forKeyShare",
 		"limit",
 	]) {
 		b[m] = vi.fn(() => b);
@@ -69,7 +70,7 @@ function makeTrx() {
 	}));
 	trx.selectFrom = vi.fn((table: string) => {
 		if (table === "cards") {
-			return chainable({ max_position: bucketMaxPosition });
+			return chainable({ max_position: bucketMaxPosition, epic_id: null });
 		}
 		if (table === "cards as c") {
 			return chainable(existingItemRow);
