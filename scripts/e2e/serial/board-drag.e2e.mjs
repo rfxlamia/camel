@@ -3,13 +3,14 @@
 // dropped clearly inside the next column lands there.
 //
 // It uses its own throwaway workspace (two columns, cards of uneven height),
-// so it lives in scripts/e2e/serial/ and runs after the other e2e files: they
-// expect the demo user to have one workspace.
+// so it lives in scripts/e2e/serial/ and is not part of `npm run test:e2e`.
+// The other e2e files expect the demo user to have one workspace, so run
+// `npm run test:e2e` first, then this script.
 //
 // Needs a running Camel (client + server) with the seeded demo account able to
 // sign in, as the UI screenshots workflow sets up. Browsers come from
 // E2E_BROWSERS (comma separated, default chromium; webkit is closest to Safari).
-// Usage: BASE_URL=http://127.0.0.1:5173 E2E_BROWSERS=chromium,webkit npm run test:e2e
+// Usage: BASE_URL=http://127.0.0.1:5173 E2E_BROWSERS=chromium,webkit npm run test:e2e:serial
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

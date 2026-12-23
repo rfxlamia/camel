@@ -178,8 +178,28 @@ jobs:
           E2E_BROWSERS: chromium,webkit
         run: npm run test:e2e
 
-      # The main e2e run uses about 95 of the 100 logins allowed per 15 minutes,
-      # so the focus e2e (#363) gets its own reset and runs even if that failed.
+      # The card-drag e2e (#496) signs in once per browser. It used to run at
+      # the end of the main step, which already sits near the 100 logins
+      # allowed per 15 minutes, and both browsers timed out on sign-in.
+      # It also creates a second workspace, so it still runs after
+      # scripts/e2e/*.e2e.mjs, which expect the demo user to have one.
+      - name: Reset the auth rate limit for the serial e2e (CI Redis only)
+        if: ${{ !cancelled() }}
+        run: |
+          deleted=$(docker exec "${{ job.services.redis.id }}" sh -c \
+            "redis-cli --scan --pattern 'ratelimit:auth:ip:*' | xargs -r redis-cli del")
+          echo "Deleted auth rate-limit keys: ${deleted:-0}"
+
+      - name: Run serial e2e tests
+        if: ${{ !cancelled() }}
+        env:
+          BASE_URL: http://127.0.0.1:5173
+          E2E_BROWSERS: chromium,webkit
+        run: npm run test:e2e:serial
+
+      # The main e2e glob, without the serial drag tests (#496), still sits
+      # near the 100 logins allowed per 15 minutes, so the focus e2e (#363)
+      # keeps its own reset and runs even if an earlier step failed.
       - name: Reset the auth rate limit again (CI Redis only)
         if: ${{ !cancelled() }}
         run: |
