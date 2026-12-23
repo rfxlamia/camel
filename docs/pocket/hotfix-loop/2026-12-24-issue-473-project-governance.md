@@ -38,8 +38,8 @@ Assumed defaults:
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C1 | Delete, rename and icon: server rule and page header | AC1, AC6 | AC4 | DONE | 0de009a1 |
-| C2 | Phases: server rule, List view controls and the card picker; members' task writes proven | AC3 | AC2, AC4 | IN_PROGRESS | — |
-| C3 | Milestones: server rule, Timeline controls, tour and managers text | AC2, AC4 | — | TODO | — |
+| C2 | Phases: server rule, List view controls and the card picker; members' task writes proven | AC3 | AC2, AC4 | DONE | 058eb139 |
+| C3 | Milestones: server rule, Timeline controls, tour and managers text | AC2, AC4 | — | IN_PROGRESS | — |
 | C4 | A refused write shows the reason and reloads | AC5 | — | TODO | — |
 | C5 | One-line hint to appoint a manager | AC7 | — | TODO | — |
 
@@ -71,3 +71,12 @@ Browser checks for AC3, AC4 and AC7 run on the final HEAD before the audit.
   > 4. Card picker, `CardPhaseChip`: `create` only when the catalog's project has `canManage`; the search label is then "Set phase" instead of "Set phase or create new". Choosing an existing phase is unchanged. Test fixtures in `CardPlacementChips.test.tsx` give the project canManage true, plus new cases for a member.
   > 5. Client tests in `TrackerProjectPage.test.tsx` for owner/manager/member: phase controls, Add task still there, empty project text and button; a phase form that is open when a live reload takes canManage away stays open with its text.
   > Out of scope: milestones, tour and managers text (C3); 403 messages (C4).
+- 2026-12-24 C2 DONE 058eb139. Red first: the refused and race cases answered 201/200/204. Green: governance 27, structure 4, phase concurrency 4, tracker writes 13, activity atomicity 8, dependency moves 15 (integration), `tracker-phases.test.ts` 15, `TrackerProjectPage.test.tsx` 117, `CardPlacementChips.test.tsx` 20 passed; `make typecheck` and `make check` clean. AC3 waits for its browser check.
+- 2026-12-24 C3 plan reviewed (APPROVED round 1; 3 WARNING applied: two more test files pass the new props, tour text asserted by its opening words, the page stays within 300 lines). Plan:
+
+  > C3 plan (#473, completes AC2 and AC4). Milestones: server rule, Timeline controls, tour and managers text.
+  > 1. Tests first, in `tracker-project-governance.integration.test.ts`: POST and DELETE milestone allowed for owner/admin/manager, refused for another project's manager and a plain member (`expectRefused`), 404 for a member on a missing or deleted project or milestone, both refused when the manager was removed just before (`whileManagerIsRemoved`). A member can still GET the list.
+  > 2. Server, `tracker-milestones.ts`: POST runs `shareWorkspaceLock` then `checkProjectManager` in its transaction instead of `liveProject` (404 text "project not found" kept). DELETE runs `shareWorkspaceLock` first, reads the milestone as now, then `checkProjectManager` for its project. Refusal text for both: `manageRefusal("change this project's milestones")`. Both transactions return a plain "not_found" | "forbidden" string or the row, as phases do. `liveProject` stays (GET and dependencies use it).
+  > 3. `TrackerTimelinePanel`: `onRemoveMilestone` is passed only when `project.canManage` (the prop is optional and hides the control; GanttMarker then shows the milestone without a Remove button). `TrackerMilestoneForm` gets a `canAdd` prop: it renders nothing when `!canAdd && !open`, so a form that is open when the role is lost stays with its text. When it is open and `!canAdd`, closing it unmounts trigger and form.
+  > 4. Text. Tour step "Phases and milestones" (`projectTour.ts`) depends on the viewer: `startProjectTour(onEnd, canManage)`; managers keep today's text, others read "Owners, Admins and this project's managers add phases in the List and milestones on the Timeline when the work needs a schedule."; `TrackerProjectTour` takes `canManage` from the page. `TrackerProjectManagersSection`: "Managers can rename this project and change its icon, planning settings, phases and milestones."
+  > 5. Client tests: `TrackerTimelinePanel.test.tsx` (member sees the milestone, no Add, no Remove; open form survives losing the role; its project fixture gets canManage true) and `TrackerProjectPage.test.tsx` (tour text per viewer, managers text). No new failure handling: that is C4.
