@@ -25,6 +25,7 @@ export { default as TrackerPhaseEditor } from "./TrackerPhaseEditor";
 export { default as TrackerPhaseSection } from "./TrackerPhaseSection";
 export { default as TrackerProgressBar } from "./TrackerProgressBar";
 export { default as TrackerProjectCard } from "./TrackerProjectCard";
+export { TrackerProjectConfirmDialogs } from "./TrackerProjectConfirmDialogs";
 export { default as TrackerProjectCreateModal } from "./TrackerProjectCreateModal";
 export { default as TrackerProjectHeader } from "./TrackerProjectHeader";
 export { default as TrackerProjectIconDialog } from "./TrackerProjectIconDialog";

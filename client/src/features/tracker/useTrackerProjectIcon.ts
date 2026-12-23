@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { ApiError, api } from "../../api";
 import type { ShowToast } from "../../shared/ToastContext";
+import { refusalReason } from "./projectSaveError";
 import type { TrackerProject } from "./trackerTypes";
 import type { TrackerProjectData } from "./useTrackerProjectData";
 
@@ -9,6 +10,7 @@ export interface UseTrackerProjectIconOptions {
 	project: TrackerProject | undefined;
 	showToast: ShowToast;
 	loadData: () => Promise<unknown>;
+	showRefusal: TrackerProjectData["showRefusal"];
 	updateProjectInState: TrackerProjectData["updateProjectInState"];
 }
 
@@ -18,6 +20,7 @@ export function useTrackerProjectIcon({
 	project,
 	showToast,
 	loadData,
+	showRefusal,
 	updateProjectInState,
 }: UseTrackerProjectIconOptions) {
 	const [iconDialogOpen, setIconDialogOpen] = useState(false);
@@ -51,6 +54,9 @@ export function useTrackerProjectIcon({
 				);
 				setIconDialogOpen(false);
 				await loadData();
+			} else if (refusalReason(err) !== null) {
+				setIconDialogOpen(false);
+				await showRefusal(err);
 			} else {
 				showToast(
 					"Couldn't update the project icon. Check your connection and try again.",

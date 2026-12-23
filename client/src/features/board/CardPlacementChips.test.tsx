@@ -6,6 +6,7 @@ import {
 	screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api";
 import type { TaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
 import type { TrackerPhase, TrackerProject } from "../../types";
 import { CardPhaseChip } from "./CardPhaseChip";
@@ -478,5 +479,43 @@ describe("CardPhaseChip", () => {
 			fireEvent.click(screen.getByRole("option", { name: /Design/ }));
 		});
 		expect(onChange).toHaveBeenCalledWith(17);
+	});
+
+	it("says why a phase create was refused and reloads the projects", async () => {
+		const reason = "Only managers can change this project's phases.";
+		apiMocks.createTrackerPhase.mockRejectedValue(new ApiError(reason, 403));
+		// The reloaded catalog no longer lets this person add phases.
+		const retry = vi.fn(() =>
+			setCatalog({
+				status: "ready",
+				items: [{ ...APOLLO, canManage: false }, ZEUS],
+			}),
+		);
+		catalogState.current.retry = retry;
+		const chip = () => (
+			<CardPhaseChip
+				projectId={12}
+				phaseId={null}
+				phaseName={null}
+				onChange={vi.fn()}
+			/>
+		);
+		const view = render(chip());
+		fireEvent.click(screen.getByRole("button", { name: "Phase: none" }));
+		fireEvent.change(
+			screen.getByRole("combobox", { name: "Set phase or create new" }),
+			{ target: { value: "Launch" } },
+		);
+		await act(async () => {
+			fireEvent.click(
+				screen.getByRole("option", { name: 'Create phase "Launch"' }),
+			);
+		});
+		expect(retry).toHaveBeenCalledExactlyOnceWith("project", { silent: true });
+		view.rerender(chip());
+		expect(screen.getByRole("alert").textContent).toBe(reason);
+		const search = screen.getByRole("combobox", { name: "Set phase" });
+		expect((search as HTMLInputElement).value).toBe("Launch");
+		expect(screen.queryByRole("option", { name: /Create phase/ })).toBeNull();
 	});
 });

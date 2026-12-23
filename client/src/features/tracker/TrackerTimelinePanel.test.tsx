@@ -20,7 +20,8 @@ const listTrackerMilestones = vi.fn();
 const createTrackerMilestone = vi.fn();
 const deleteTrackerMilestone = vi.fn();
 const listTrackerDependencies = vi.fn();
-vi.mock("../../api", () => ({
+vi.mock("../../api", async () => ({
+	ApiError: (await import("../../shared/apiRequest")).ApiError,
 	api: {
 		listTrackerDependencies: (...a: unknown[]) => listTrackerDependencies(...a),
 		listTrackerMilestones: (...a: unknown[]) => listTrackerMilestones(...a),
@@ -54,6 +55,8 @@ function renderPanel(p = project) {
 			workspaceId={7}
 			project={p}
 			itemsByPhase={new Map()}
+			onRefused={vi.fn()}
+			onReload={vi.fn()}
 		/>,
 	);
 }
@@ -240,6 +243,8 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 				workspaceId={7}
 				project={{ ...project, canManage: false }}
 				itemsByPhase={new Map()}
+				onRefused={vi.fn()}
+				onReload={vi.fn()}
 			/>,
 		);
 		expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(
@@ -266,6 +271,8 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 				workspaceId={7}
 				project={{ ...project } as TrackerProject}
 				itemsByPhase={new Map()}
+				onRefused={vi.fn()}
+				onReload={vi.fn()}
 			/>,
 		);
 		await waitFor(() => expect(milestoneList().textContent).toContain("New"));
@@ -303,6 +310,8 @@ describe("TrackerTimelinePanel task links (#406)", () => {
 			itemsByPhase={
 				new Map([[null, [task(1, "2026-12-08"), task(2, "2026-12-10")]]])
 			}
+			onRefused={vi.fn()}
+			onReload={vi.fn()}
 		/>
 	);
 	const list = () => screen.queryByRole("list", { name: "Task links" });

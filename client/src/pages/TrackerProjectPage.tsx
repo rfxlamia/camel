@@ -3,8 +3,8 @@ import { useNavigate, useParams } from "react-router";
 import { BoardPageSurface, useBoard } from "../features/board";
 import {
 	readCollapsedPhases,
-	TrackerConfirmDialog,
 	TrackerCreateModal,
+	TrackerProjectConfirmDialogs,
 	TrackerProjectHeader,
 	TrackerProjectIconDialog,
 	TrackerProjectNotice,
@@ -22,11 +22,6 @@ import {
 import { SegmentedControl } from "../shared/SegmentedControl";
 import { useShowToast } from "../shared/ToastContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
-
-function releasedTaskMessage(count: number): string {
-	const noun = count === 1 ? "task" : "tasks";
-	return `${count} ${noun} will be released to the unassigned list`;
-}
 
 export default function TrackerProjectPage() {
 	const { projectId: projectIdParam } = useParams<{ projectId: string }>();
@@ -70,6 +65,7 @@ export default function TrackerProjectPage() {
 		showToast,
 		navigate,
 		loadData,
+		showRefusal: data.showRefusal,
 		updateProjectInState: data.updateProjectInState,
 		updatePhaseInState: data.updatePhaseInState,
 		appendPhaseInState: data.appendPhaseInState,
@@ -80,6 +76,7 @@ export default function TrackerProjectPage() {
 		project,
 		showToast,
 		loadData,
+		showRefusal: data.showRefusal,
 		updateProjectInState: data.updateProjectInState,
 	});
 
@@ -136,11 +133,6 @@ export default function TrackerProjectPage() {
 
 	if (!project) return null;
 
-	const { deletingPhaseId } = actions;
-	const deletingPhase = deletingPhaseId
-		? project.phases.find((phase) => phase.id === deletingPhaseId)
-		: undefined;
-
 	return (
 		<div
 			className={`flex flex-col ${view === "board" ? "h-full" : "min-h-full"}`}
@@ -188,6 +180,8 @@ export default function TrackerProjectPage() {
 							itemsByPhase={data.itemsByPhase}
 							onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
 							onReschedule={data.rescheduleItem}
+							onRefused={data.showRefusal}
+							onReload={loadData}
 						/>
 					)}
 					{view === "list" && (
@@ -228,15 +222,11 @@ export default function TrackerProjectPage() {
 				</div>
 			)}
 
-			{actions.projectDeleteOpen && (
-				<TrackerConfirmDialog
-					ariaLabel="Confirm delete project"
-					title="Delete this project?"
-					description={releasedTaskMessage(projectItems.length)}
-					onCancel={() => actions.setProjectDeleteOpen(false)}
-					onConfirm={actions.confirmDeleteProject}
-				/>
-			)}
+			<TrackerProjectConfirmDialogs
+				project={project}
+				taskCount={projectItems.length}
+				actions={actions}
+			/>
 
 			{iconActions.iconDialogOpen && (
 				<TrackerProjectIconDialog
@@ -271,16 +261,6 @@ export default function TrackerProjectPage() {
 							"error",
 						);
 					}}
-				/>
-			)}
-
-			{deletingPhaseId !== null && (
-				<TrackerConfirmDialog
-					ariaLabel="Confirm delete phase"
-					title={`Delete phase “${deletingPhase?.name ?? ""}”?`}
-					description="Tasks in this phase will move to No phase."
-					onCancel={() => actions.setDeletingPhaseId(null)}
-					onConfirm={actions.confirmDeletePhase}
 				/>
 			)}
 

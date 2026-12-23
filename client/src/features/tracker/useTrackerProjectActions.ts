@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError, api } from "../../api";
 import type { ShowToast } from "../../shared/ToastContext";
+import { refusalReason } from "./projectSaveError";
 import type { PhaseEditorValues } from "./TrackerPhaseEditor";
 import type { TrackerPhase, TrackerProject } from "./trackerTypes";
 import type { TrackerProjectData } from "./useTrackerProjectData";
@@ -11,6 +12,7 @@ export interface UseTrackerProjectActionsOptions {
 	showToast: ShowToast;
 	navigate: (to: string) => void;
 	loadData: () => Promise<unknown>;
+	showRefusal: TrackerProjectData["showRefusal"];
 	updateProjectInState: TrackerProjectData["updateProjectInState"];
 	updatePhaseInState: TrackerProjectData["updatePhaseInState"];
 	appendPhaseInState: TrackerProjectData["appendPhaseInState"];
@@ -23,6 +25,7 @@ export function useTrackerProjectActions({
 	showToast,
 	navigate,
 	loadData,
+	showRefusal,
 	updateProjectInState,
 	updatePhaseInState,
 	appendPhaseInState,
@@ -59,6 +62,9 @@ export function useTrackerProjectActions({
 				);
 				await loadData();
 				setRenamingProject(false);
+			} else if (refusalReason(err) !== null) {
+				setRenamingProject(false);
+				await showRefusal(err);
 			} else {
 				showToast(
 					"Couldn't rename the project. Check your connection and try again.",
@@ -73,7 +79,12 @@ export function useTrackerProjectActions({
 		try {
 			await api.deleteTrackerProject(workspaceId, project.id);
 			navigate("/projects");
-		} catch {
+		} catch (err) {
+			if (refusalReason(err) !== null) {
+				setProjectDeleteOpen(false);
+				await showRefusal(err);
+				return;
+			}
 			showToast(
 				"Couldn't delete the project. Check your connection and try again.",
 				"error",
@@ -99,6 +110,15 @@ export function useTrackerProjectActions({
 		setPhaseEditorError(null);
 	};
 
+	/** Shows a refused save in the form, which keeps what was typed. */
+	const showPhaseRefusal = async (err: unknown) => {
+		const reason = refusalReason(err);
+		if (reason === null) return false;
+		setPhaseEditorError(reason);
+		await loadData();
+		return true;
+	};
+
 	const submitPhaseCreate = async (values: PhaseEditorValues) => {
 		if (workspaceId === null || !project) return;
 		setPhaseEditorSubmitting(true);
@@ -121,6 +141,7 @@ export function useTrackerProjectActions({
 			appendPhaseInState(created);
 			closePhaseEditor();
 		} catch (err) {
+			if (await showPhaseRefusal(err)) return;
 			if (
 				err instanceof ApiError &&
 				(err.status === 400 || err.status === 409)
@@ -166,6 +187,7 @@ export function useTrackerProjectActions({
 			}
 			closePhaseEditor();
 		} catch (err) {
+			if (await showPhaseRefusal(err)) return;
 			if (err instanceof ApiError && err.code === "version_conflict") {
 				showToast(
 					"Someone else updated this phase first — refreshed.",
@@ -189,7 +211,12 @@ export function useTrackerProjectActions({
 			await api.deleteTrackerPhase(workspaceId, deletingPhaseId);
 			setDeletingPhaseId(null);
 			await loadData();
-		} catch {
+		} catch (err) {
+			if (refusalReason(err) !== null) {
+				setDeletingPhaseId(null);
+				await showRefusal(err);
+				return;
+			}
 			showToast(
 				"Couldn't delete the phase. Check your connection and try again.",
 				"error",

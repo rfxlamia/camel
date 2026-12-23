@@ -1135,6 +1135,153 @@ describe("TrackerProjectPage access (#473)", () => {
 			).value,
 		).toBe("Peluncuran");
 	});
+
+	describe("when the role was lost while the page is open", () => {
+		const REASON = "Only the people named here can do this.";
+		const press = (name: string) =>
+			fireEvent.click(screen.getByRole("button", { name }));
+
+		/** The page loaded with every right; the next load has none. */
+		async function open(path = "/tracker/p/1") {
+			render(<TrackerProjectPage />, [path]);
+			await screen.findByRole("button", { name: "Rename project" });
+			mockListTrackerProjects.mockResolvedValue([member]);
+		}
+		const refuse = (mock: ReturnType<typeof vi.fn>) =>
+			mock.mockRejectedValueOnce(new ApiError(REASON, 403));
+		async function expectControlsGone() {
+			await waitFor(() => expect(button("Rename project")).toBeNull());
+			for (const name of [
+				"Delete project",
+				"Change icon",
+				"Add phase",
+				"Add milestone",
+				"Rename phase Persiapan",
+			]) {
+				expect(button(name)).toBeNull();
+			}
+			expect(mockListTrackerProjects).toHaveBeenCalledTimes(2);
+		}
+		const expectToast = () =>
+			expect(mockShowToast.mock.calls).toEqual([[REASON, "error"]]);
+
+		it("says why a rename was refused", async () => {
+			refuse(mockUpdateTrackerProject);
+			await open();
+			press("Rename project");
+			fireEvent.change(screen.getByRole("textbox", { name: "Project name" }), {
+				target: { value: "Rilis v3" },
+			});
+			press("Save");
+			await expectControlsGone();
+			expectToast();
+			expect(
+				screen.queryByRole("textbox", { name: "Project name" }),
+			).toBeNull();
+		});
+
+		it("says why an icon change was refused", async () => {
+			refuse(mockUpdateTrackerProject);
+			await open();
+			press("Change icon");
+			const dialog = await screen.findByRole("dialog");
+			fireEvent.click(
+				await within(dialog).findByRole("button", { name: "rocket" }),
+			);
+			await expectControlsGone();
+			expectToast();
+			expect(screen.queryByRole("dialog")).toBeNull();
+		});
+
+		it.each([
+			["project", "Delete project", mockDeleteTrackerProject],
+			["phase", "Delete phase Persiapan", mockDeleteTrackerPhase],
+		])("says why deleting the %s was refused", async (what, opener, mock) => {
+			refuse(mock);
+			await open();
+			press(opener);
+			const dialog = screen.getByRole("dialog", {
+				name: `Confirm delete ${what}`,
+			});
+			fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+			await expectControlsGone();
+			expectToast();
+			expect(screen.queryByRole("dialog")).toBeNull();
+			expect(mockNavigate).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			["a new phase", "Add phase", "Create", mockCreateTrackerPhase],
+			[
+				"a changed phase",
+				"Rename phase Persiapan",
+				"Save",
+				mockUpdateTrackerPhase,
+			],
+		])("keeps the form of %s and says why it was refused", async (_what, opener, save, mock) => {
+			refuse(mock);
+			await open();
+			press(opener);
+			const name = () =>
+				screen.getByRole("textbox", { name: "Phase name" }) as HTMLInputElement;
+			const start = () => screen.getByLabelText(/start/i) as HTMLInputElement;
+			fireEvent.change(name(), { target: { value: "Peluncuran" } });
+			fireEvent.change(start(), { target: { value: "2026-12-01" } });
+			press(save);
+			await expectControlsGone();
+			expect(screen.getByRole("alert").textContent).toBe(REASON);
+			expect(name().value).toBe("Peluncuran");
+			expect(start().value).toBe("2026-12-01");
+			expect(mockShowToast).not.toHaveBeenCalled();
+		});
+
+		describe("on the Timeline", () => {
+			beforeEach(() => {
+				apiMock.listTrackerMilestones.mockResolvedValue({
+					milestones: [
+						{
+							id: 5,
+							projectId: 1,
+							name: "Beta",
+							startDate: "2026-12-10",
+							endDate: "2026-12-10",
+							createdAt: "",
+						},
+					],
+				});
+				vi.setSystemTime(new Date("2026-12-09T12:00:00"));
+			});
+			afterEach(() => vi.useRealTimers());
+
+			it("says why removing a milestone was refused", async () => {
+				refuse(apiMock.deleteTrackerMilestone);
+				await open("/tracker/p/1?view=timeline");
+				fireEvent.click(
+					await screen.findByRole("button", { name: "Remove milestone Beta" }),
+				);
+				await expectControlsGone();
+				expectToast();
+				expect(button("Remove milestone Beta")).toBeNull();
+				expect(screen.getByText("Beta")).toBeTruthy();
+			});
+
+			it("keeps the milestone form and says why it was refused", async () => {
+				refuse(apiMock.createTrackerMilestone);
+				await open("/tracker/p/1?view=timeline");
+				press("Add milestone");
+				const name = () => screen.getByLabelText("Name") as HTMLInputElement;
+				fireEvent.change(name(), { target: { value: "GA" } });
+				press("Add");
+				expect((await screen.findByRole("alert")).textContent).toBe(REASON);
+				await waitFor(() => expect(button("Rename project")).toBeNull());
+				expect(mockListTrackerProjects).toHaveBeenCalledTimes(2);
+				expect(name().value).toBe("GA");
+				expect(screen.getByRole("alert").textContent).toBe(REASON);
+				press("Cancel");
+				expect(button("Add milestone")).toBeNull();
+			});
+		});
+	});
 });
 
 describe("TrackerProjectPage drag reorder", () => {
