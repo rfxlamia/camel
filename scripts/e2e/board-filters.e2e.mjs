@@ -986,6 +986,14 @@ test("a project Board shares columns and moves with Tasks, and places nothing by
 			"Unplaced",
 			...titles,
 		]);
+		// The Board, not the box around the view switch, takes the free height.
+		const viewSwitch = await viewButton("Board").boundingBox();
+		const boardTools = await filterTrigger().boundingBox();
+		const gap = boardTools.y - (viewSwitch.y + viewSwitch.height);
+		assert.ok(
+			gap >= 0 && gap < 64,
+			`the Board should start right below the view switch, not ${gap}px under it`,
+		);
 		assert.equal(
 			await region("Unplaced")
 				.locator('[aria-roledescription="sortable"]')

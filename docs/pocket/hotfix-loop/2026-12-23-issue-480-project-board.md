@@ -130,6 +130,7 @@ Not fixed here, reported: a cancelled drag drops live updates that arrived durin
 - 2026-12-23 C5 DONE 5ca32fb9. Red first: the collision test failed. After: collision 13, project 24, useBoardPageActions 14, drag 5 passed, `make check` and typecheck pass.
 - 2026-12-23 Second audit, of 5ca32fb9: AUDIT PASS, same criteria pending CI.
 - 2026-12-23 PR #493 opened. All checks green on 099419f9, including the e2e step of `ui-screenshots` (57, 2, 4 and 3 tests passed, 0 failed), so AC3, AC4, AC6 and AC9 are PASS. The project Board screenshots at 1280px and 375px show columns scrolling inside the page.
+- 2026-12-23 Merged main with PR #492 (#468) into the branch. Conflict in `TrackerProjectPage.tsx` only: the List keeps #468's centring as merged, and in the Board view the box around the view switch does not grow, so the Board keeps the free height. The project Board browser test now checks that the Board starts right below the switch. Local gate on Node 26: guards 182, server 1910 passed; client 2949 of 2950 on the first run and 2950 on the second. The one failure is the `MyWorkDetailSheet` focus test that also failed on main in run 51306602038; alone it passed 8 of 8.
 
 ## Amendments
 
