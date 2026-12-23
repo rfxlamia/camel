@@ -195,3 +195,55 @@ test("a project timeline takes and drops a milestone", async () => {
 		.click();
 	await milestones.waitFor({ state: "detached" });
 });
+
+// Distance from the middle of the free space below the toolbar to the middle
+// of the empty state (positive = too low), and how far the page scrolls.
+async function emptyStateLayout() {
+	const heading = page.getByRole("heading", { name: "Clean slate" });
+	await heading.waitFor();
+	return heading.evaluate(async (node) => {
+		const state = node.parentElement;
+		// The rise-in animation shifts the box until it finishes.
+		await Promise.all(state.getAnimations().map((a) => a.finished));
+		const main = document.querySelector("main");
+		const toolbar = document.querySelector(
+			'[role="group"][aria-label="View"]',
+		).parentElement;
+		const top = toolbar.getBoundingClientRect().bottom;
+		const bottom = main.getBoundingClientRect().bottom;
+		const box = state.getBoundingClientRect();
+		return {
+			offset: (box.top + box.bottom) / 2 - (top + bottom) / 2,
+			gapAbove: box.top - top,
+			scroll: main.scrollHeight - main.clientHeight,
+		};
+	});
+}
+
+test("an empty project centres its empty state below the toolbar (#468)", async () => {
+	try {
+		for (const viewport of [
+			{ width: 1280, height: 800 },
+			{ width: 390, height: 844 },
+		]) {
+			await page.setViewportSize(viewport);
+			await page.goto(`${BASE_URL}/projects/${projectId}`);
+			const { offset, scroll } = await emptyStateLayout();
+			const size = `${viewport.width}x${viewport.height}`;
+			assert.ok(
+				Math.abs(offset) <= 24,
+				`${size}: the empty state is ${offset}px off centre`,
+			);
+			assert.equal(scroll, 0, `${size}: the page should not scroll`);
+		}
+
+		// Too short to fit: the page scrolls and nothing hides under the toolbar.
+		await page.setViewportSize({ width: 390, height: 400 });
+		await page.goto(`${BASE_URL}/projects/${projectId}`);
+		const { gapAbove, scroll } = await emptyStateLayout();
+		assert.ok(scroll > 0, "a short page should scroll");
+		assert.ok(gapAbove >= 0, "the empty state should start below the toolbar");
+	} finally {
+		await page.setViewportSize({ width: 1280, height: 800 });
+	}
+});

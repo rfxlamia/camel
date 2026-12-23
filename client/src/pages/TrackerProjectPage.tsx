@@ -152,7 +152,7 @@ export default function TrackerProjectPage() {
 		: undefined;
 
 	return (
-		<div className="min-h-full">
+		<div className="flex min-h-full flex-col">
 			<TrackerProjectHeader
 				project={project}
 				items={projectItems}
@@ -167,8 +167,10 @@ export default function TrackerProjectPage() {
 				onOpenSettings={() => setSettingsProjectId(project.id)}
 			/>
 
-			<div className="@container/project">
-				<div className="grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)]">
+			<div className="@container/project flex grow flex-col">
+				<div
+					className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" ? "grow grid-rows-[auto_1fr]" : ""}`}
+				>
 					<div className="px-4 py-3 md:px-6 any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11">
 						<SegmentedControl
 							label="View"
@@ -190,7 +192,7 @@ export default function TrackerProjectPage() {
 							onReschedule={data.rescheduleItem}
 						/>
 					) : (
-						<div className="col-span-full min-w-0">
+						<div className="col-span-full flex min-w-0 flex-col self-stretch">
 							<TrackerProjectPhaseList
 								project={project}
 								projectItemCount={projectItems.length}
