@@ -47,6 +47,7 @@ The ADR's #406 row goes further than the issue's four criteria. Left out to keep
 | C4 | Client: connectors on the project timeline, with a browser e2e of bar click and drag under connectors | AC2 | — | DONE | 8186fdc8 |
 | C5 | Client: schedule conflicts on the timeline and in the task detail | AC4 | — | DONE | 11cb9966 |
 | C6 | Extend the e2e with the issue's verification walkthrough | AC5 | — | DONE | 93090e9f |
+| C7 | Hardening from the bug hunt: digits search the linked tasks, a busy notice, isolated move tests | — | — | DONE | e11fac4b |
 
 C1 touches more than 4 source files (schema, types, queries, route, mount, activity type). They form one thin API slice, so it stays one chunk.
 
@@ -113,6 +114,23 @@ C1 touches more than 4 source files (schema, types, queries, route, mount, activ
   5. To show that the test can fail, run it once with `findConflicts` returning nothing and once with the cycle check removed, then restore both. Verify: the whole file against this worktree's stack three times in a row, and `make check`.
 
 - 2026-12-24 C6 DONE 93090e9f. `timeline.e2e.mjs` 6 passed, then 3 of 3 more runs. It fails when `findConflicts` returns nothing and when the server's cycle check is off (both restored). `make check` exit 0.
+
+- 2026-12-24 Close-out, first pass on 10f65c48 (last code commit 93090e9f). `make test-gate` exit 0: server 1922 passed and 91 skipped, client 3029 passed, script suites 184 and 192 passed. AC audit by an independent reviewer: AC1 to AC5 MET, no closing keyword in the commits, AUDIT: PASS. Bug hunt by another reviewer: no Critical or High, one Medium, two Low.
+  - Medium, proven (failing test): a digit typed in the empty linked-task search adds a link. Fixed in C7.
+  - Low: a second pick while a link is saving is dropped silently. Fixed in C7.
+  - Low, dismissed: opening a linked task drops unsaved text. Leaving the page already does that today; stated in the PR.
+  - Known and accepted: the arrowhead is hidden when the successor starts in the first visible column, where its bar touches the edge. The curve and its text remain.
+  - Predates the branch, proven in SQL, filed as an issue: #508 (a card save and a project delete can deadlock).
+- 2026-12-24 C7 plan: round 1 BLOCKED (CRITICAL: the picker's 1-9 shortcut had no test, so a wrong default would pass unseen). Round 2, by another reviewer, APPROVED (0 CRITICAL). Applied: exact option texts; Remove during a save also shows the notice. Plan verbatim (round 2):
+
+  Hardening chunk from the bug hunt (completes and advances no AC; AC1 to AC5 are re-verified after it). ROUND 2.
+  1. Finding (Medium, proven by a failing test: typing "4" in the empty linked-task search calls `onAdd(4)`): the property picker's 1-9 shortcuts pick an option while someone starts typing a task key such as "405". Tests first. `TrackerPropertyPicker.test.tsx`: by default, keyDown "2" on the empty search calls `onSelect` with the second option and hints 1 and 2 are shown (today's behaviour, which has no test yet); with `numberKeys={false}` neither happens and `fireEvent.keyDown` returns true. `TrackerDependencies.test.tsx`: keyDown "1" in "Blocked by" (3 candidates in the fixture) sends no request, leaves the search open and the options' exact text has no hint. The last two must be red first.
+  2. Fix: new prop `numberKeys?: boolean`, default true in both `TrackerPropertyPicker` and `TrackerPropertyPickerPanel` (`CardOptionList.tsx` also renders the panel and keeps its shortcuts); `TrackerDependencyGroup` passes `false`. `TrackerPropertyPicker.tsx` is at 298 lines, so shorten the `size` doc comment to stay at or below 300.
+  3. Finding (Low, in this branch): picking a second task while a link is still saving is dropped silently. `TrackerDependencies.change()` then shows a constant `BUSY` text, "Still saving the last change. Try again in a moment.", in the section's alert. When the running save ends, `setMessage((m) => (m === BUSY ? null : m))`, so a refusal's reason stays. Extend "sends one change at a time": the alert appears, then goes on success; and a second case where the first save is refused ends with the server's reason.
+  4. Test isolation: `links()` in `tracker-dependency-moves.integration.test.ts` reads every link in the table, so 3 tests failed next to demo data. Join the predecessor's card and filter by `fx.workspaceId`. Prove it on this worktree's own database by running the file with an unrelated link present (the e2e demo project), red before and green after.
+  5. Verify: focused client and integration tests, client typecheck, `make check`; then the whole close-out restarts at `make test-gate`, with the e2e file.
+
+- 2026-12-24 C7 DONE e11fac4b. Red first: 1 picker test and 3 section tests; 3 move tests with an unrelated link in the table. Green: client tests of `shared`, `features/tracker`, `features/board` and `TrackerDetailPage` 1505 passed; move tests 15 passed with that link present; both typechecks exit 0.
 
 ## Amendments
 
