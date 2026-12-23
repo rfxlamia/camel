@@ -1,7 +1,7 @@
-import { X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
 import type { WorkspaceMember } from "../../types";
+import { TrackerModalDialog } from "./TrackerModalDialog";
 import { TrackerProjectManagersSection } from "./TrackerProjectManagersSection";
 import type { TrackerAuxiliaryLoadState } from "./trackerAuxiliaryState";
 import type { TrackerProject } from "./trackerTypes";
@@ -41,39 +41,12 @@ export default function TrackerProjectSettingsDialog({
 	onClose,
 }: Props) {
 	const id = useId();
-	const dialogRef = useRef<HTMLDialogElement>(null);
-	const closeRef = useRef<HTMLButtonElement>(null);
 	const savingRef = useRef(false);
 	const [saving, setSaving] = useState(false);
 	// Shown in here, not as a toast: the page behind a modal dialog is inert.
 	const [error, setError] = useState<string | null>(null);
 	const [status, setStatus] = useState("");
 	const canManage = project.canManage ?? false;
-
-	useEffect(() => {
-		const dialog = dialogRef.current;
-		if (!dialog) return;
-		const opener = document.activeElement;
-		dialog.showModal();
-		closeRef.current?.focus();
-		return () => {
-			const active = document.activeElement;
-			const restoreFocus = active === document.body || dialog.contains(active);
-			dialog.close();
-			if (restoreFocus && opener instanceof HTMLElement && opener.isConnected) {
-				opener.focus();
-			}
-		};
-	}, []);
-
-	// A save or a live update can remove the control that had focus.
-	useEffect(() => {
-		if (document.activeElement === document.body) closeRef.current?.focus();
-	});
-
-	const close = () => {
-		if (!savingRef.current) onClose();
-	};
 
 	/** Runs one change at a time; true when it was saved. */
 	const run = async (action: () => Promise<void>, failure: string) => {
@@ -128,42 +101,11 @@ export default function TrackerProjectSettingsDialog({
 		}, "Couldn't change the managers.");
 
 	return (
-		<dialog
-			ref={dialogRef}
-			aria-modal="true"
-			aria-labelledby={`${id}-title`}
-			aria-busy={saving}
-			onCancel={(event) => {
-				event.preventDefault();
-				close();
-			}}
-			onKeyDown={(event) => {
-				if (event.key !== "Escape") return;
-				event.preventDefault();
-				event.stopPropagation();
-				close();
-			}}
-			onClose={(event) => {
-				// Browsers can force a modal shut, for example with the back gesture.
-				if (!event.currentTarget.open) onClose();
-			}}
-			className="m-auto w-11/12 max-w-md rounded-xl border border-line bg-elevated p-4 text-content shadow-lg backdrop:bg-body/40"
+		<TrackerModalDialog
+			title="Project settings"
+			busy={saving}
+			onClose={onClose}
 		>
-			<div className="flex items-center justify-between gap-3">
-				<h2 id={`${id}-title`} className="font-semibold text-base">
-					Project settings
-				</h2>
-				<button
-					ref={closeRef}
-					type="button"
-					onClick={close}
-					aria-label="Close"
-					className="rounded-md p-1.5 text-muted transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
-				>
-					<X size={18} aria-hidden />
-				</button>
-			</div>
-
 			<h3 className="mt-3 font-semibold text-sm">Planning</h3>
 			<p className="mt-1 text-muted text-sm">
 				Sprints and estimates are still being built. For now this only saves
@@ -229,6 +171,6 @@ export default function TrackerProjectSettingsDialog({
 					{error}
 				</p>
 			)}
-		</dialog>
+		</TrackerModalDialog>
 	);
 }
