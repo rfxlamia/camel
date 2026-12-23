@@ -4,6 +4,7 @@ import {
 	fireEvent,
 	render,
 	screen,
+	waitFor,
 	within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -33,9 +34,10 @@ function item(id: number, overrides: Partial<WorkloadItem> = {}): WorkloadItem {
 }
 
 const TWO: WorkAttention = {
+	aging: [],
 	overdue: [item(1), item(2, { source: "tracker" })],
 };
-const NONE: WorkAttention = { overdue: [] };
+const NONE: WorkAttention = { aging: [], overdue: [] };
 
 function ui(refreshKey = 0) {
 	return (
@@ -45,6 +47,8 @@ function ui(refreshKey = 0) {
 	);
 }
 
+const waitForZeros = () =>
+	waitFor(() => expect(screen.getAllByText("0")).toHaveLength(2));
 const overdueButton = () => screen.findByRole("button", { name: /Overdue/ });
 
 describe("AttentionSection", () => {
@@ -76,11 +80,49 @@ describe("AttentionSection", () => {
 		expect(screen.queryByRole("list")).toBeNull();
 	});
 
-	it("shows a zero count with nothing to open", async () => {
+	it("opens each count's own items independently", async () => {
+		mocks.getAttention.mockResolvedValue({
+			aging: [item(7), item(8), item(9)],
+			overdue: [item(1), item(9)],
+		});
+		render(ui());
+		const overdue = await overdueButton();
+		const aging = screen.getByRole("button", { name: /Aging/ });
+		expect(aging.textContent).toContain("3");
+		fireEvent.click(aging);
+		expect(overdue.getAttribute("aria-expanded")).toBe("false");
+		fireEvent.click(overdue);
+		const titles = (name: string) =>
+			within(screen.getByRole("list", { name }))
+				.getAllByRole("link")
+				.map((link) => link.textContent);
+		expect(titles("Aging items")).toEqual(["Task 7", "Task 8", "Task 9"]);
+		expect(titles("Overdue items")).toEqual(["Task 1", "Task 9"]);
+		expect(aging.getAttribute("aria-controls")).not.toBe(
+			overdue.getAttribute("aria-controls"),
+		);
+	});
+
+	it("keeps focus and the other list when one count drops to 0", async () => {
+		mocks.getAttention.mockResolvedValueOnce({ ...TWO, aging: [item(7)] });
+		const view = render(ui());
+		fireEvent.click(await overdueButton());
+		screen.getByRole("button", { name: /Aging/ }).focus();
+		mocks.getAttention.mockResolvedValueOnce(TWO);
+		view.rerender(ui(1));
+		await screen.findByText("0");
+		expect(screen.queryByRole("button", { name: /Aging/ })).toBeNull();
+		expect(screen.getByRole("list", { name: "Overdue items" })).toBeTruthy();
+		expect(document.activeElement).toBe(
+			screen.getByRole("region", { name: "Needs attention" }),
+		);
+	});
+
+	it("shows zero counts with nothing to open", async () => {
 		mocks.getAttention.mockResolvedValue(NONE);
 		render(ui());
 		expect(await screen.findByText("Overdue")).toBeTruthy();
-		expect(screen.getByText("0")).toBeTruthy();
+		expect(screen.getAllByText("0")).toHaveLength(2);
 		expect(screen.queryByRole("button")).toBeNull();
 	});
 
@@ -116,7 +158,7 @@ describe("AttentionSection", () => {
 		);
 		view.rerender(ui(1));
 		expect(screen.getAllByRole("listitem")).toHaveLength(2);
-		await act(async () => resolve({ overdue: [item(3)] }));
+		await act(async () => resolve({ aging: [], overdue: [item(3)] }));
 		expect(screen.getAllByRole("listitem")).toHaveLength(1);
 		expect((await overdueButton()).textContent).toContain("1");
 	});
@@ -139,7 +181,7 @@ describe("AttentionSection", () => {
 		fireEvent.click(button);
 		mocks.getAttention.mockResolvedValueOnce(NONE);
 		view.rerender(ui(1));
-		await screen.findByText("0");
+		await waitForZeros();
 		expect(screen.queryByRole("list")).toBeNull();
 		expect(document.activeElement).toBe(
 			screen.getByRole("region", { name: "Needs attention" }),
@@ -159,9 +201,9 @@ describe("AttentionSection", () => {
 		const view = render(ui());
 		mocks.getAttention.mockResolvedValueOnce(NONE);
 		view.rerender(ui(1));
-		await screen.findByText("0");
+		await waitForZeros();
 		await act(async () => resolveOld(TWO));
-		expect(screen.getByText("0")).toBeTruthy();
+		expect(screen.getAllByText("0")).toHaveLength(2);
 		expect(screen.queryByRole("button")).toBeNull();
 	});
 });

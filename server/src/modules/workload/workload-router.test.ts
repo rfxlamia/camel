@@ -11,11 +11,16 @@ vi.mock("./workload-query.js", () => ({
 }));
 vi.mock("./workload-items.js", () => ({
 	listMemberOpenItems: vi.fn(),
+	listAgingItems: vi.fn(),
 	listOverdueItems: vi.fn(),
 }));
 
 import { lookupMembership } from "../../lib/helpers.js";
-import { listMemberOpenItems, listOverdueItems } from "./workload-items.js";
+import {
+	listAgingItems,
+	listMemberOpenItems,
+	listOverdueItems,
+} from "./workload-items.js";
 import { getWorkspaceWorkload } from "./workload-query.js";
 import { workloadRouter } from "./workload-router.js";
 
@@ -117,6 +122,7 @@ describe("GET /workspaces/:workspaceId/workload/members/:userId/items", () => {
 describe("GET /workspaces/:workspaceId/workload/attention", () => {
 	beforeEach(() => {
 		vi.mocked(lookupMembership).mockReset();
+		vi.mocked(listAgingItems).mockReset();
 		vi.mocked(listOverdueItems).mockReset();
 	});
 
@@ -135,12 +141,16 @@ describe("GET /workspaces/:workspaceId/workload/attention", () => {
 		expect(listOverdueItems).not.toHaveBeenCalled();
 	});
 
-	it("returns the overdue items for a member", async () => {
+	it("returns the aging and overdue items as of one instant", async () => {
 		vi.mocked(lookupMembership).mockResolvedValue("member");
+		vi.mocked(listAgingItems).mockResolvedValue([]);
 		vi.mocked(listOverdueItems).mockResolvedValue([]);
 		const res = await request(app()).get("/workspaces/7/workload/attention");
 		expect(res.status).toBe(200);
-		expect(res.body).toEqual({ overdue: [] });
-		expect(listOverdueItems).toHaveBeenCalledWith({}, 7);
+		expect(res.body).toEqual({ aging: [], overdue: [] });
+		expect(listAgingItems).toHaveBeenCalledWith({}, 7, expect.any(Date));
+		const now = vi.mocked(listAgingItems).mock.calls[0]?.[2];
+		expect(listOverdueItems).toHaveBeenCalledWith({}, 7, now);
+		expect(vi.mocked(listOverdueItems).mock.calls[0]?.[2]).toBe(now);
 	});
 });

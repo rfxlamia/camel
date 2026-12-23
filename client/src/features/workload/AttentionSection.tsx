@@ -12,16 +12,15 @@ interface Props {
 	refreshKey: number;
 }
 
-/** Dashboard section: counts of late work that open the items behind them (#405). */
+/** Dashboard section: counts of stalled and late work that open the items behind them (#405). */
 export function AttentionSection({ workspaceId, refreshKey }: Props) {
 	const [data, setData] = useState<WorkAttention | null>(null);
 	const [failed, setFailed] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [retryCount, setRetryCount] = useState(0);
-	const [expanded, setExpanded] = useState(false);
 	const sectionRef = useRef<HTMLElement>(null);
 	const hadFocus = useRef(false);
-	const panelId = useId();
+	const headingId = useId();
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey and retryCount rerun this request on demand.
 	useEffect(() => {
@@ -33,7 +32,6 @@ export function AttentionSection({ workspaceId, refreshKey }: Props) {
 			setData(next);
 			setFailed(next === null);
 			setLoading(false);
-			if (!next?.overdue.length) setExpanded(false);
 		};
 		setLoading(true);
 		workloadApi.getAttention(workspaceId).then(settle, () => settle(null));
@@ -50,21 +48,15 @@ export function AttentionSection({ workspaceId, refreshKey }: Props) {
 	}, [loading]);
 
 	return (
-		<section
-			ref={sectionRef}
-			tabIndex={-1}
-			aria-labelledby={`${panelId}-title`}
-		>
-			<h2
-				id={`${panelId}-title`}
-				className="mb-3 font-semibold text-sm text-strong"
-			>
+		<section ref={sectionRef} tabIndex={-1} aria-labelledby={headingId}>
+			<h2 id={headingId} className="mb-3 font-semibold text-sm text-strong">
 				Needs attention
 			</h2>
 			{failed && (
 				<div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-error-500 bg-error-100 px-4 py-3 text-sm text-error-900">
 					<p role="alert">
-						Couldn't load late work. Check your connection and try again.
+						Couldn't load aging and overdue work. Check your connection and try
+						again.
 					</p>
 					<button
 						type="button"
@@ -80,94 +72,90 @@ export function AttentionSection({ workspaceId, refreshKey }: Props) {
 			)}
 			{!failed && data === null && (
 				<p role="status" className="text-sm text-muted">
-					Loading late work...
+					Loading aging and overdue work...
 				</p>
 			)}
 			{data && (
-				<div className="overflow-hidden rounded-lg border border-line bg-surface shadow-md">
-					<AttentionCount
+				<div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-md">
+					<AttentionRow
+						label="Aging"
+						hint="Started more than 7 days ago and not finished"
+						items={data.aging}
+					/>
+					<AttentionRow
 						label="Overdue"
 						hint="Past the due date and not finished"
-						count={data.overdue.length}
-						expanded={expanded}
-						panelId={panelId}
-						onToggle={() => setExpanded((open) => !open)}
+						items={data.overdue}
 					/>
-					{expanded && (
-						<AttentionItems
-							id={panelId}
-							label="Overdue items"
-							items={data.overdue}
-						/>
-					)}
 				</div>
 			)}
 		</section>
 	);
 }
 
-function AttentionCount({
-	label,
-	hint,
-	count,
-	expanded,
-	panelId,
-	onToggle,
-}: {
+interface RowProps {
 	label: string;
 	hint: string;
-	count: number;
-	expanded: boolean;
-	panelId: string;
-	onToggle: () => void;
-}) {
-	const body = (
+	items: WorkloadItem[];
+}
+
+const rowClass = "flex w-full items-center gap-3 px-5 py-4 text-left";
+
+function AttentionRow(props: RowProps) {
+	// Unmounting at 0 also resets the open state.
+	if (props.items.length > 0) return <AttentionDisclosure {...props} />;
+	return (
+		<div className={rowClass}>
+			<AttentionCount {...props} />
+		</div>
+	);
+}
+
+function AttentionCount({ label, hint, items }: RowProps) {
+	return (
 		<>
 			<span className="min-w-0 flex-1">
 				<span className="block font-medium text-content text-sm">{label}</span>
 				<span className="block text-muted text-xs">{hint}</span>
 			</span>
 			<span className="font-bold text-[1.5625rem] text-content tabular-nums leading-[1.3]">
-				{count}
+				{items.length}
 			</span>
 		</>
 	);
-	const layout = "flex w-full items-center gap-3 px-5 py-4 text-left";
-	if (count === 0) return <div className={layout}>{body}</div>;
-	return (
-		<button
-			type="button"
-			aria-expanded={expanded}
-			aria-controls={expanded ? panelId : undefined}
-			onClick={onToggle}
-			className={`${layout} transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`}
-		>
-			{body}
-			<ChevronDown
-				size={16}
-				aria-hidden
-				className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`}
-			/>
-		</button>
-	);
 }
 
-function AttentionItems({
-	id,
-	label,
-	items,
-}: {
-	id: string;
-	label: string;
-	items: WorkloadItem[];
-}) {
+function AttentionDisclosure(props: RowProps) {
+	const [expanded, setExpanded] = useState(false);
+	const panelId = useId();
 	return (
-		<div id={id} className="border-line border-t px-5 py-2">
-			<ul aria-label={label} className="divide-y divide-line">
-				{items.map((item) => (
-					<WorkloadItemRow key={item.id} item={item} />
-				))}
-			</ul>
+		<div>
+			<button
+				type="button"
+				aria-expanded={expanded}
+				aria-controls={expanded ? panelId : undefined}
+				onClick={() => setExpanded((open) => !open)}
+				className={`${rowClass} transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`}
+			>
+				<AttentionCount {...props} />
+				<ChevronDown
+					size={16}
+					aria-hidden
+					className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`}
+				/>
+			</button>
+			{expanded && (
+				<div id={panelId} className="border-line border-t px-5 py-2">
+					<ul
+						aria-label={`${props.label} items`}
+						className="divide-y divide-line"
+					>
+						{props.items.map((item) => (
+							<WorkloadItemRow key={item.id} item={item} />
+						))}
+					</ul>
+				</div>
+			)}
 		</div>
 	);
 }

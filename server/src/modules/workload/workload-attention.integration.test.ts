@@ -10,10 +10,14 @@ import {
 	type ScratchSchema,
 } from "../../db/scratch-schema-test-support.js";
 import type { DB } from "../../db/types.js";
-import { listOverdueItems } from "./workload-items.js";
+import { listAgingItems, listOverdueItems } from "./workload-items.js";
 
 /** 23:30 on 10 Dec in UTC, already 06:30 on 11 Dec in Jakarta. */
 const NOW = new Date("2026-12-10T23:30:00Z");
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+/** A started_at that is `ms` past the 7-day limit at NOW. */
+const pastLimit = (ms: number) => new Date(NOW.getTime() - WEEK_MS - ms);
 
 interface CardOptions {
 	workspace?: number;
@@ -22,6 +26,7 @@ interface CardOptions {
 	project?: number | null;
 	due?: string | null;
 	end?: string | null;
+	started?: Date | null;
 	done?: string | null;
 	deleted?: boolean;
 	unkeyed?: boolean;
@@ -93,6 +98,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("work needing attention", () => {
 			0.1,
 		);
 		const column = await addColumn(utcWs, null);
+		const jakartaColumn = await addColumn(jakartaWs, null);
 		const agentBoard = await one(
 			`INSERT INTO agent_boards(workspace_id,user_id,original_intent)
        VALUES ($1,$2,'Research') RETURNING id`,
@@ -108,8 +114,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("work needing attention", () => {
 		const add = (title: string, o: CardOptions) =>
 			scratch.client.query(
 				`INSERT INTO cards(workspace_id,column_id,status_id,project_id,key_number,title,position,
-                            due_date,end_date,done_at,deleted_at)
-         VALUES ($1,$2,$3,$4,$5,$6,random(),$7,$8,$9,CASE WHEN $10 THEN now() END)`,
+                            due_date,end_date,done_at,deleted_at,started_at)
+         VALUES ($1,$2,$3,$4,$5,$6,random(),$7,$8,$9,CASE WHEN $10 THEN now() END,$11)`,
 				[
 					o.workspace ?? utcWs,
 					o.column === undefined ? column : o.column,
@@ -121,10 +127,12 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("work needing attention", () => {
 					o.end ?? null,
 					o.done ?? null,
 					o.deleted ?? false,
+					o.started ?? null,
 				],
 			);
 
-		await add("Board late", { due: "2026-12-09" });
+		// Overdue and aging at once.
+		await add("Board late", { due: "2026-12-09", started: pastLimit(5000) });
 		await add("Tracker late", { column: null, end: "2026-12-08" });
 		await add("Tied late", { due: "2026-12-09" });
 		await add("Late in deleted project", {
@@ -144,6 +152,24 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("work needing attention", () => {
 		await add("Deleted", { due: "2026-12-01", deleted: true });
 		await add("Unkeyed", { due: "2026-12-01", unkeyed: true });
 		await add("Agent board", { due: "2026-12-01", column: agentColumn });
+		// Aging, with two cards started at the same instant.
+		await add("Just over 7 days", { started: pastLimit(1) });
+		await add("Tied aging", { started: pastLimit(5000) });
+		// Not aging. "No date" above has no started_at.
+		const old = pastLimit(1_000_000);
+		await add("Exactly 7 days", { started: pastLimit(0) });
+		await add("Aged but done", { started: old, done: "2026-12-10" });
+		await add("Aged, done status, no done_at", { started: old, status: done });
+		await add("Aged but canceled", { started: old, status: canceled });
+		await add("Aged but deleted", { started: old, deleted: true });
+		await add("Aged agent board", { started: old, column: agentColumn });
+		await add("Aged Tracker item", { started: old, column: null });
+		await add("Aged elsewhere", {
+			started: old,
+			workspace: jakartaWs,
+			column: jakartaColumn,
+			status: jakartaDoing,
+		});
 		// The same due date as "Due today", in a workspace already on 11 Dec.
 		await add("Jakarta late", {
 			workspace: jakartaWs,
@@ -174,6 +200,18 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("work needing attention", () => {
 			dueDate: "2026-12-07",
 		});
 		expect(items[2]).toMatchObject({ source: "board", dueDate: "2026-12-09" });
+	});
+
+	it("lists only unfinished board cards started over 7 days ago, oldest first", async () => {
+		const items = await listAgingItems(executor, utcWs, NOW);
+		expect(items.map((i) => i.title)).toEqual([
+			"Board late",
+			"Tied aging",
+			"Just over 7 days",
+		]);
+		expect(items.every((i) => i.source === "board")).toBe(true);
+		const elsewhere = await listAgingItems(executor, jakartaWs, NOW);
+		expect(elsewhere.map((i) => i.title)).toEqual(["Aged elsewhere"]);
 	});
 
 	it("uses each workspace's own calendar day at the same instant", async () => {

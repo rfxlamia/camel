@@ -4,6 +4,9 @@ import type { DBExecutor } from "../../db/kysely.js";
 import { statusGroupExpression } from "../my-work/index.js";
 import { openAssignedRows, openRows } from "./workload-query.js";
 
+const AGING_AFTER_DAYS = 7;
+const AGING_AFTER_MS = AGING_AFTER_DAYS * 24 * 60 * 60 * 1000;
+
 /** One open item in a member's drill-down list. */
 export interface WorkloadItem {
 	id: number;
@@ -89,6 +92,41 @@ export async function listMemberOpenItems(
 	return rows.map(toWorkloadItem);
 }
 
+/** Every open item in the workspace, ready for `toWorkloadItem`. */
+function openItemRows(executor: DBExecutor, workspaceId: number) {
+	return openRows(executor, workspaceId)
+		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
+		.leftJoin("tracker_projects as tp", (join) =>
+			join.onRef("tp.id", "=", "c.project_id").on("tp.deleted_at", "is", null),
+		)
+		.select([
+			...itemColumns,
+			sql<boolean>`${statusGroupExpression()} = 1`.as("in_progress"),
+			dueDate.as("due_date"),
+		]);
+}
+
+/**
+ * Open board cards started more than 7 x 24 hours ago, oldest start first.
+ * Tracker items have no column and are left out, as in the WIP metric. Not
+ * capped: the Dashboard count is this list's length.
+ */
+export async function listAgingItems(
+	executor: DBExecutor,
+	workspaceId: number,
+	now: Date = new Date(),
+): Promise<WorkloadItem[]> {
+	const startedBefore = new Date(now.getTime() - AGING_AFTER_MS);
+	const rows = await openItemRows(executor, workspaceId)
+		.where("c.column_id", "is not", null)
+		.where("c.done_at", "is", null)
+		.where("c.started_at", "<", startedBefore)
+		.orderBy("c.started_at")
+		.orderBy("c.key_number")
+		.execute();
+	return rows.map(toWorkloadItem);
+}
+
 /**
  * Open items in the whole workspace due before today in its timezone, oldest
  * due date first. Not capped: the Dashboard count is this list's length.
@@ -99,18 +137,9 @@ export async function listOverdueItems(
 	now: Date = new Date(),
 ): Promise<WorkloadItem[]> {
 	const today = sql`(${now}::timestamptz AT TIME ZONE COALESCE(ws.timezone, 'UTC'))::date`;
-	const rows = await openRows(executor, workspaceId)
-		.leftJoin("tracker_projects as tp", (join) =>
-			join.onRef("tp.id", "=", "c.project_id").on("tp.deleted_at", "is", null),
-		)
-		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
+	const rows = await openItemRows(executor, workspaceId)
 		.leftJoin("workspace_settings as ws", "ws.workspace_id", "c.workspace_id")
 		.where(sql<boolean>`${dueDate}::date < ${today}`)
-		.select([
-			...itemColumns,
-			sql<boolean>`${statusGroupExpression()} = 1`.as("in_progress"),
-			dueDate.as("due_date"),
-		])
 		.orderBy(dueDate)
 		.orderBy("c.key_number")
 		.execute();

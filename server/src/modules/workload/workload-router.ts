@@ -5,7 +5,11 @@ import { lookupMembership } from "../../lib/helpers.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { positiveIdParam, workspaceIdParam } from "../../validators/schemas.js";
-import { listMemberOpenItems, listOverdueItems } from "./workload-items.js";
+import {
+	listAgingItems,
+	listMemberOpenItems,
+	listOverdueItems,
+} from "./workload-items.js";
 import { getWorkspaceWorkload } from "./workload-query.js";
 
 const workloadParams = z.object({ workspaceId: workspaceIdParam });
@@ -41,7 +45,12 @@ workloadRouter.get(
 	requireWorkspaceMember,
 	async (req, res) => {
 		const { workspaceId } = req.workspace!;
-		res.json({ overdue: await listOverdueItems(db, workspaceId) });
+		const now = new Date();
+		const [aging, overdue] = await Promise.all([
+			listAgingItems(db, workspaceId, now),
+			listOverdueItems(db, workspaceId, now),
+		]);
+		res.json({ aging, overdue });
 	},
 );
 
