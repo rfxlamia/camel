@@ -26,13 +26,15 @@ export function StarButton({
 }) {
 	const stars = useStarred();
 	if (!stars) return null;
+	// A board star pins the page the navigation calls Tasks (#479).
+	const name = label ?? (kind === "board" ? "Tasks" : kind);
 	const selected = stars.items.some(
 		(r) => r.kind === kind && r.targetId === targetId,
 	);
 	return (
 		<button
 			type="button"
-			aria-label={`${selected ? "Unstar" : "Star"} ${label ?? kind}`}
+			aria-label={`${selected ? "Unstar" : "Star"} ${name}`}
 			aria-pressed={selected}
 			disabled={stars.busy}
 			onClick={() => void stars.toggle(kind, targetId)}
@@ -90,7 +92,7 @@ export function StarredSidebar({ onNavigate }: { onNavigate?: () => void }) {
 				stars.loaded &&
 				!stars.error && (
 					<p className="px-2.5 py-1 text-xs text-muted">
-						Star a board, project, or task to pin it here.
+						Star Tasks, a project, or a task to pin it here.
 					</p>
 				)
 			)}

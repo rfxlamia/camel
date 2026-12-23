@@ -133,9 +133,32 @@ describe("global command palette", () => {
 		mocks.search.mockRejectedValue(new Error("Not found"));
 		fireEvent.change(input, { target: { value: "board" } });
 		await screen.findByRole("alert");
-		const page = screen.getByRole("option", { name: /Board/ });
+		const page = screen.getByRole("option", { name: /^Tasks/ });
 		expect(page.getAttribute("href")).toBe("/board");
 		fireEvent.click(page);
+		await waitFor(() =>
+			expect(screen.getByTestId("location").textContent).toBe("/board"),
+		);
+	});
+	it("finds the Tasks page by its name and by its old name (#479)", async () => {
+		mocks.search.mockResolvedValue([]);
+		render(<App />);
+		fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+		const input = await screen.findByRole("combobox");
+
+		fireEvent.change(input, { target: { value: "Tasks" } });
+		const [tasks, ...others] = screen.getAllByRole("option");
+		expect(tasks.textContent).toBe("Taskspage");
+		expect(tasks.getAttribute("href")).toBe("/board");
+		expect(others).toHaveLength(0);
+
+		// "board" is also part of "Dashboard", which stays below it.
+		fireEvent.change(input, { target: { value: "Board" } });
+		const [first] = screen.getAllByRole("option");
+		expect(first.textContent).toBe("Taskspage");
+		expect(first.getAttribute("aria-selected")).toBe("true");
+		expect(screen.queryByRole("option", { name: /^Board/ })).toBeNull();
+		fireEvent.keyDown(input, { key: "Enter" });
 		await waitFor(() =>
 			expect(screen.getByTestId("location").textContent).toBe("/board"),
 		);

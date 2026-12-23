@@ -2,6 +2,8 @@
 // hides the other cards, Due this week keeps cards due from today through
 // Sunday, the active filters show as removable badges, and when nothing
 // matches the Board says so until Clear all brings every card back.
+// Also checks #479: the workspace entry is called Tasks, an old card link
+// opens it, and a project filter holds across Board, List and Timeline.
 //
 // Needs a running Camel (client + server) with the seeded demo account able to
 // sign in, as the UI screenshots workflow sets up.
@@ -19,11 +21,13 @@ const STAMP = Date.now();
 const LABEL_NAME = `E2E filter ${STAMP}`;
 const LABELED_TITLE = `E2E labeled card ${STAMP}`;
 const DUE_TITLE = `E2E due today card ${STAMP}`;
+const PROJECT_NAME = `E2E filter project ${STAMP}`;
 
 let browser;
 let context;
 let page;
 let workspaceId;
+let projectId;
 /** Sign-in field shapes, read on the login page before signing in (#362). */
 let signInFields;
 const cardIds = [];
@@ -84,6 +88,16 @@ const labelBadge = () =>
 	activeFilters().getByRole("button", {
 		name: `Remove filter Label: ${LABEL_NAME}`,
 	});
+const projectChip = async () =>
+	(await filters())
+		.getByRole("group", { name: "Project", exact: true })
+		.getByRole("button", { name: PROJECT_NAME, exact: true });
+const projectBadge = () =>
+	activeFilters().getByRole("button", {
+		name: `Remove filter Project: ${PROJECT_NAME}`,
+	});
+const tasksHeading = () =>
+	page.getByRole("heading", { level: 1, name: "Tasks", exact: true });
 const cardTitle = (title) => page.getByText(title, { exact: true });
 const shown = (title) => cardTitle(title).waitFor({ timeout: 15_000 });
 const hidden = (title) =>
@@ -142,14 +156,27 @@ before(async () => {
 	assert.equal(label.status(), 201, "creating the test label should succeed");
 	const labelId = (await label.json()).id;
 
-	await createCard({ columnId, title: LABELED_TITLE, labelIds: [labelId] });
+	const project = await page.request.post(wsApi("/tracker/projects"), {
+		headers: await csrfHeaders(),
+		data: { name: PROJECT_NAME },
+	});
+	assert.equal(project.status(), 201, "creating the project should succeed");
+	projectId = (await project.json()).id;
+
+	await createCard({
+		columnId,
+		title: LABELED_TITLE,
+		labelIds: [labelId],
+		projectId,
+	});
 	await createCard({
 		columnId,
 		title: DUE_TITLE,
 		dueDate: todayIn(workspace.timezone),
 	});
 
-	await page.goto(`${BASE_URL}/board`);
+	// A fresh load of an old card link; the first test takes it from here.
+	await page.goto(`${BASE_URL}/board/card/${cardIds[0]}`);
 	await shown(LABELED_TITLE);
 	await shown(DUE_TITLE);
 });
@@ -160,7 +187,43 @@ after(async () => {
 			.delete(wsApi(`/cards/${id}`), { headers: await csrfHeaders() })
 			.catch(() => undefined);
 	}
+	if (projectId) {
+		await page.request
+			.delete(wsApi(`/tracker/projects/${projectId}`), {
+				headers: await csrfHeaders(),
+			})
+			.catch(() => undefined);
+	}
 	await browser?.close();
+});
+
+test("an old card link opens Tasks with the card, and closing it lands on Tasks (#479)", async () => {
+	const panel = page.getByRole("dialog", {
+		name: `Card details: ${LABELED_TITLE}`,
+		exact: true,
+	});
+	const closePanel = () =>
+		panel.getByRole("button", { name: "Close panel" }).click();
+	try {
+		await panel.waitFor();
+		await tasksHeading().waitFor();
+		const nav = page.getByRole("navigation", { name: "Main" }).first();
+		await nav.getByRole("link", { name: "Tasks", exact: true }).waitFor();
+		assert.equal(
+			await nav.getByRole("link", { name: "Board", exact: true }).count(),
+			0,
+			"no sidebar entry is called Board",
+		);
+		await closePanel();
+		await panel.waitFor({ state: "detached" });
+		assert.equal(new URL(page.url()).pathname, "/board");
+		await tasksHeading().waitFor();
+		await shown(LABELED_TITLE);
+		await shown(DUE_TITLE);
+	} finally {
+		// An open panel covers the page, which would fail every later test.
+		if (await panel.isVisible()) await closePanel();
+	}
 });
 
 test("a label filter shows only that label's cards and a removable badge", async () => {
@@ -492,7 +555,7 @@ async function gotoMyWork() {
 }
 
 async function gotoBoard() {
-	await mainNav().getByRole("link", { name: "Board", exact: true }).click();
+	await mainNav().getByRole("link", { name: "Tasks", exact: true }).click();
 	await page.getByRole("button", { name: /^Filters/ }).waitFor();
 }
 
@@ -690,7 +753,7 @@ test("Board view tabs keep the chosen List or Board view across navigation (#433
 	const selected = async (name) =>
 		(await viewTab(name).getAttribute("aria-selected")) === "true";
 	const openBoard = async (expected) => {
-		await mainNav().getByRole("link", { name: "Board", exact: true }).click();
+		await mainNav().getByRole("link", { name: "Tasks", exact: true }).click();
 		await page.waitForFunction(
 			(name) =>
 				[...document.querySelectorAll('[role="tab"]')].some(
@@ -712,11 +775,49 @@ test("Board view tabs keep the chosen List or Board view across navigation (#433
 	assert.ok(await selected("List"), "List tab kept after navigation");
 	assert.equal(await selected("Board"), false);
 
+	await viewTab("Timeline").click();
+	await page.getByTestId("board-timeline").waitFor();
+	await gotoMyWork();
+	await openBoard("Timeline");
+	assert.ok(await selected("Timeline"), "Timeline tab kept after navigation");
+
 	await viewTab("Board").click();
 	await page.getByRole("button", { name: /^Filters/ }).waitFor();
 	await gotoMyWork();
 	await openBoard("Board");
 	assert.ok(await selected("Board"), "Board tab kept after navigation");
+});
+
+// #479: the labelled card is in the project, the due card is in none.
+// Client-side navigation only, like the tests above.
+test("a project filter holds across Board, List and Timeline (#479)", async () => {
+	const viewTab = (name) => page.getByRole("tab", { name, exact: true });
+	await gotoBoard();
+	await shown(LABELED_TITLE);
+	await shown(DUE_TITLE);
+	try {
+		await (await projectChip()).click();
+		await projectBadge().waitFor();
+		await page.keyboard.press("Escape");
+		for (const [name, content] of [
+			["Board", page.getByRole("button", { name: /^Edit .+ column$/ }).first()],
+			["List", page.getByTestId("list-view")],
+			["Timeline", page.getByTestId("board-timeline")],
+		]) {
+			await viewTab(name).click();
+			await content.waitFor();
+			// The project's card first: List is empty until its rows arrive.
+			await shown(LABELED_TITLE);
+			await hidden(DUE_TITLE);
+			await projectBadge().waitFor();
+			await tasksHeading().waitFor();
+		}
+	} finally {
+		await viewTab("Board").click();
+		if (await projectBadge().isVisible()) await projectBadge().click();
+	}
+	await shown(DUE_TITLE);
+	await shown(LABELED_TITLE);
 });
 
 // #444: each List group's toggle keeps the group name as its accessible name
@@ -888,6 +989,8 @@ test("New task stays pending while the board loads, with no missing Backlog noti
 		await page.goto(`${BASE_URL}/board`);
 		const newTask = page.getByRole("button", { name: "New task", exact: true });
 		await newTask.waitFor();
+		// This is also the run's fresh load of the old /board link (#479).
+		await tasksHeading().waitFor();
 		assert.equal(await newTask.isDisabled(), true, "New task while loading");
 		assert.equal(await newTask.getAttribute("aria-busy"), "true");
 		assert.equal(

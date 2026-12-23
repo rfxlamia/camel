@@ -412,6 +412,71 @@ describe("BoardPageSurface filters", () => {
 	});
 });
 
+describe("workspace Tasks filtered by project (#479)", () => {
+	const project = (id: number, name: string) => ({
+		id,
+		name,
+		phases: [],
+		managers: [],
+	});
+	const today = new Date().toISOString().slice(0, 10);
+	const projectBoard = [
+		column(1, "Ready", [
+			card(1, "Launch page", { projectId: 31, dueDate: today }),
+			card(2, "Water plants"),
+		]),
+		column(2, "Doing", [
+			card(3, "Support queue", { projectId: 32, dueDate: today }),
+		]),
+	];
+	const unplaced = (id: number, title: string, projectId: number) => ({
+		...card(id, title, { projectId }),
+		source: "tracker",
+		columnId: null,
+	});
+
+	it("shows only the picked project's tasks in Board, List and Timeline", async () => {
+		vi.mocked(api.listTrackerProjects).mockResolvedValue([
+			project(31, "Launch"),
+			project(32, "Support"),
+		] as unknown as Awaited<ReturnType<typeof api.listTrackerProjects>>);
+		vi.mocked(api.listWorkItems).mockResolvedValue([
+			...projectBoard.flatMap(({ id, cards }) =>
+				cards.map((row) => ({ ...row, source: "board", columnId: id })),
+			),
+			unplaced(4, "Launch idea", 31),
+			unplaced(5, "Support idea", 32),
+		] as unknown as WorkItem[]);
+		const { rerender } = await renderBoard(projectBoard);
+		fireEvent.click(
+			within(
+				within(filterPanel()).getByRole("group", { name: "Project" }),
+			).getByRole("button", { name: "Launch" }),
+		);
+
+		for (const mode of ["board", "list", "timeline", "board"] as const) {
+			workspace.viewMode = mode;
+			await act(async () => {
+				rerender(view(projectBoard));
+			});
+			// Timeline names a dated card twice: in its sidebar and on its bar.
+			expect(screen.getAllByText("Launch page").length, mode).toBeGreaterThan(
+				0,
+			);
+			expect(screen.queryByText("Water plants"), mode).toBeNull();
+			expect(screen.queryByText("Support queue"), mode).toBeNull();
+			expect(
+				screen.getByRole("button", { name: "Filters, 1 active" }),
+			).toBeTruthy();
+			// Items without a column exist in List only, and follow the filter.
+			expect(screen.queryAllByText("Launch idea"), mode).toHaveLength(
+				mode === "list" ? 1 : 0,
+			);
+			expect(screen.queryByText("Support idea"), mode).toBeNull();
+		}
+	});
+});
+
 describe("New task while the board loads (#425)", () => {
 	it("keeps New task pending and announces no missing Backlog before columns arrive", async () => {
 		await renderBoard(null);

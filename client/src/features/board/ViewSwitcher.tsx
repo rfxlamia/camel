@@ -18,7 +18,7 @@ export default function ViewSwitcher({
 		<div
 			className="inline-flex items-center gap-1"
 			role="tablist"
-			aria-label="Board view"
+			aria-label="Tasks view"
 		>
 			{VIEWS.map(({ mode, label, icon: Icon }) => {
 				const active = value === mode;

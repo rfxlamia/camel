@@ -89,7 +89,7 @@ describe("Starred", () => {
 		expect(onClose).toHaveBeenCalledOnce();
 		expect(screen.getByTestId("location").textContent).toBe("/board");
 		expect(
-			screen.getAllByRole("button", { name: "Unstar board" }),
+			screen.getAllByRole("button", { name: "Unstar Tasks" }),
 		).toHaveLength(1);
 	});
 	it("keeps the new workspace list when an old toggle finishes", async () => {
@@ -103,7 +103,7 @@ describe("Starred", () => {
 		);
 		const view = render(<App />);
 		await screen.findByText("Board one");
-		fireEvent.click(screen.getAllByRole("button", { name: "Unstar board" })[0]);
+		fireEvent.click(screen.getAllByRole("button", { name: "Unstar Tasks" })[0]);
 		state.list.mockReturnValueOnce(
 			new Promise((resolve) => {
 				finishList = resolve;
@@ -128,7 +128,7 @@ describe("Starred", () => {
 		).toBe("/board");
 		expect(screen.getByLabelText("1 starred items").textContent).toBe("1");
 		state.list.mockResolvedValue([]);
-		fireEvent.click(screen.getAllByRole("button", { name: "Unstar board" })[0]);
+		fireEvent.click(screen.getAllByRole("button", { name: "Unstar Tasks" })[0]);
 		await waitFor(() =>
 			expect(state.set).toHaveBeenCalledWith(1, "board", 1, false),
 		);
@@ -148,7 +148,7 @@ describe("Starred", () => {
 				</StarredProvider>
 			</MemoryRouter>,
 		);
-		const hint = "Star a board, project, or task to pin it here.";
+		const hint = "Star Tasks, a project, or a task to pin it here.";
 		expect(screen.queryByText(hint)).toBeNull();
 		await act(async () => resolve([]));
 		expect(screen.getByText(hint).className).toContain("text-muted");
@@ -180,7 +180,7 @@ describe("Starred", () => {
 			"Couldn't load starred items",
 		);
 		expect(
-			screen.queryByText("Star a board, project, or task to pin it here."),
+			screen.queryByText("Star Tasks, a project, or a task to pin it here."),
 		).toBeNull();
 	});
 	it("matches the header icon buttons at header size", async () => {
@@ -188,11 +188,11 @@ describe("Starred", () => {
 		render(
 			<MemoryRouter>
 				<StarredProvider>
-					<StarButton kind="board" targetId={1} label="board" size="header" />
+					<StarButton kind="board" targetId={1} size="header" />
 				</StarredProvider>
 			</MemoryRouter>,
 		);
-		const button = await screen.findByRole("button", { name: "Star board" });
+		const button = await screen.findByRole("button", { name: "Star Tasks" });
 		expect(button.className).toContain("size-9");
 		expect(button.className).not.toContain("p-1.5");
 		expect(button.querySelector("svg")?.getAttribute("width")).toBe("18");
@@ -203,7 +203,7 @@ describe("Starred", () => {
 		const link = await screen.findByRole("link", { name: "Board one" });
 		for (const el of [
 			link,
-			...screen.getAllByRole("button", { name: "Unstar board" }),
+			...screen.getAllByRole("button", { name: "Unstar Tasks" }),
 		]) {
 			expect(el.className).toContain("hover:bg-body/5");
 			expect(el.className).not.toContain("hover:bg-subtle");

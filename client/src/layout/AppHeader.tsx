@@ -22,7 +22,7 @@ const TRACKER_DETAIL = {
 
 const NEUTRAL_TINT = "bg-subtle text-label";
 
-/** Exact-or-child match, so `/boardwalk` does not resolve to Board. */
+/** Exact-or-child match, so `/boardwalk` does not resolve to Tasks. */
 function matchesRoute(pathname: string, to: string) {
 	return pathname === to || pathname.startsWith(`${to}/`);
 }
@@ -85,7 +85,7 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 					<StarButton
 						kind="board"
 						targetId={activeWorkspaceId}
-						label="board"
+						label={activeItem.label}
 						size="header"
 					/>
 				)}

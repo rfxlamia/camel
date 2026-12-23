@@ -34,7 +34,7 @@ const SETTLE_MS = Number(process.env.SETTLE_MS ?? 2000);
 
 /** Pages shown after signing in, in comment order. */
 const PAGES = [
-	{ name: "board", path: "/board", title: "Board" },
+	{ name: "board", path: "/board", title: "Tasks: Board" },
 	{ name: "my-work", path: "/my-work", title: "My work" },
 	{ name: "dashboard", path: "/dashboard", title: "Dashboard" },
 	{ name: "workspace-list", path: "/tracker", title: "Workspace List" },
@@ -120,7 +120,7 @@ async function shootFormControls(page, errors) {
 		await page
 			.getByRole("navigation", { name: "Main" })
 			.first()
-			.getByRole("link", { name: "Board", exact: true })
+			.getByRole("link", { name: "Tasks", exact: true })
 			.click();
 		await page.getByRole("button", { name: /^Filters/ }).waitFor();
 		const editColumn = page

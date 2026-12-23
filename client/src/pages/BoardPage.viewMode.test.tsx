@@ -145,7 +145,7 @@ describe("BoardPage view mode routing", () => {
 	it("renders ViewSwitcher in the toolbar, not in the board canvas", () => {
 		stubContexts("board");
 		const { container } = render(<BoardPage />);
-		const tablist = screen.getByRole("tablist", { name: "Board view" });
+		const tablist = screen.getByRole("tablist", { name: "Tasks view" });
 		expect(tablist.closest(".board-canvas")).toBeNull();
 		expect(container.querySelector(".board-canvas .mb-4")).toBeNull();
 	});

@@ -209,7 +209,7 @@ The client is a multi-page SPA (React Router, client-side routing) with a collap
 
 | Page | Route | What's there |
 |------|-------|--------------|
-| Board | `/board` | Full-width kanban board with drag-and-drop |
+| Tasks | `/board` | All workspace tasks as a kanban board with drag-and-drop, a list, or a timeline |
 | Dashboard | `/dashboard` | Weekly KPI cards and 8-week trend charts (throughput, lead time, cycle time, WIP) |
 | Agent | `/agent` | LLM agent interaction — create boards, stream execution, follow-up conversations |
 | Activity | `/activity` | Full team activity feed |

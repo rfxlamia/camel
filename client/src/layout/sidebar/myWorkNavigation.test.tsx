@@ -157,9 +157,9 @@ describe("My Work navigation", () => {
 		expect(myWorkLink.getAttribute("aria-label")).toBe("My Work");
 		expect(
 			within(main)
-				.getByRole("link", { name: "Board" })
+				.getByRole("link", { name: "Tasks" })
 				.getAttribute("aria-label"),
-		).toBe("Board");
+		).toBe("Tasks");
 
 		fireEvent.click(myWorkLink);
 		expect(screen.getByTestId("pathname").textContent).toBe("/my-work");
@@ -170,7 +170,7 @@ describe("My Work navigation", () => {
 
 		const main = expectMyWorkInMainNav();
 		expect(within(main).getByRole("link", { name: "Chat" })).toBeTruthy();
-		expect(within(main).queryByRole("link", { name: "Board" })).toBeNull();
+		expect(within(main).queryByRole("link", { name: "Tasks" })).toBeNull();
 	});
 
 	it("keeps My Work in main nav and closes the open mobile menu", () => {
@@ -190,6 +190,6 @@ describe("My Work navigation", () => {
 
 		const main = expectMyWorkInMainNav();
 		expect(within(main).getByRole("link", { name: "Chat" })).toBeTruthy();
-		expect(within(main).queryByRole("link", { name: "Board" })).toBeNull();
+		expect(within(main).queryByRole("link", { name: "Tasks" })).toBeNull();
 	});
 });
