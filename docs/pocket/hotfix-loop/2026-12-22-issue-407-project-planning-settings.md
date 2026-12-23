@@ -46,7 +46,7 @@ The ADR's #407 row and access rules go further than the issue's four criteria. T
 | C5 | Client: Project Managers list in the dialog, add/remove for Owners and Admins | AC3 | — | DONE | 519ddad |
 | C6 | e2e in `scripts/e2e/timeline.e2e.mjs`, reusing its sign-in and page loads (runs only in CI) | AC6 | — | DONE | 8f416f0 |
 | C7 | Hardening from the bug hunt: late project reloads never replace a newer saved change; server errors are not shown as connection problems | — | — | DONE | 8808c30 |
-| C8 | Follow-up UI from the owner (2026-12-23): the header tile shows the project's own icon and opens Change icon, an always-visible settings icon opens Project settings, ⋯ keeps only Delete project; the icon dialog returns focus to its opener | — | AC2 | DONE | 998d535, 12dc8c3, 69f3cd2, 27b98da, eb38739 |
+| C8 | Follow-up UI from the owner (2026-12-23): the header tile shows the project's own icon and opens Change icon, an always-visible settings icon opens Project settings, ⋯ keeps only Delete project; the icon dialog returns focus to its opener | — | AC2 | DONE | 998d535, 12dc8c3, fa8e9af, 69f3cd2, 27b98da, eb38739 |
 
 File budget: 20 at most, in one PR. (Actual: 31 with this ledger, after C8. A required header prop also touches `TrackerFormControls.test.tsx`, and the managers list needed its own file under the 300-line cap; the hardening chunk touched two more.)
 
@@ -134,6 +134,7 @@ File budget: 20 at most, in one PR. (Actual: 31 with this ledger, after C8. A re
 - 2026-12-23 First `make test-gate` on 5496681 failed in `scripts/bench.test.mjs` "runStep measures CPU and peak RSS through the real time wrapper" (`userS 0.08`, needs > 0.1) probably from CPU contention (it spins 400ms of wall time but asserts CPU time); the test passed 3 of 3 reruns alone. Not caused by this branch.
 - 2026-12-23 C8 follow-up 3 (advisor): the phase sections and the "No active work" header still said On track. The header and phase sections now use the project card's rule (health chip only with active work or when overdue). Red first: 2 failed. Green: page 89. 69f3cd2. AC6 is pending again until CI passes on the new head, because the e2e and the header changed after d5271c8.
 - 2026-12-23 AC re-audit on de6fd40: PASS (AC1–AC5 MET, AC6 MET pending CI). Bench flake filed as #466.
+- 2026-12-23 C8 follow-up 4: the owner found a menu with only Delete odd ("mungkin jadi icon yg visible aja"). Delete project is a visible trash icon with an error hover; the ⋯ menu and its state are gone; TrackerConfirmDialog returns focus to its opener. Plan review: one CRITICAL (two hover:bg-* classes resolve by stylesheet order) fixed with separate class constants. Red first: 4 failed. Green: page 89, form controls 11. fa8e9af. Owner asked to verify the final HEAD through PR CI instead of a local `make test-gate`, because the machine is busy and #466 flakes under load.
 
 ## Amendments
 
