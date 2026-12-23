@@ -46,7 +46,7 @@ The ADR's #407 row and access rules go further than the issue's four criteria. T
 | C5 | Client: Project Managers list in the dialog, add/remove for Owners and Admins | AC3 | — | DONE | 519ddad |
 | C6 | e2e in `scripts/e2e/timeline.e2e.mjs`, reusing its sign-in and page loads (runs only in CI) | AC6 | — | DONE | 8f416f0 |
 | C7 | Hardening from the bug hunt: late project reloads never replace a newer saved change; server errors are not shown as connection problems | — | — | DONE | 8808c30 |
-| C8 | Follow-up UI from the owner (2026-12-23): the header tile shows the project's own icon and opens Change icon, an always-visible settings icon opens Project settings, ⋯ keeps only Delete project; the icon dialog returns focus to its opener | — | AC2 | DONE | 998d535, 12dc8c3, eb38739 |
+| C8 | Follow-up UI from the owner (2026-12-23): the header tile shows the project's own icon and opens Change icon, an always-visible settings icon opens Project settings, ⋯ keeps only Delete project; the icon dialog returns focus to its opener | — | AC2 | DONE | 998d535, 12dc8c3, 27b98da, eb38739 |
 
 File budget: 20 at most, in one PR. (Actual: 24 with this ledger. A required header prop also touches `TrackerFormControls.test.tsx`, and the managers list needed its own file under the 300-line cap; the hardening chunk touched two more.)
 
@@ -130,6 +130,8 @@ File budget: 20 at most, in one PR. (Actual: 24 with this ledger. A required hea
 - 2026-12-23 PR #465 opened. First CI run green, including both new e2e tests, so AC6 is PASS and all six criteria are met.
 - 2026-12-23 C8 requested by the owner after PR #465 opened: settings were hidden behind ⋯. Owner chose "Settings + icon visible". Plan review round 1: BLOCKED (focus does not return on click without an explicit focus); round 2: BLOCKED (cached picker autofocuses before effects, so capture the opener during render); both applied. Red first: slot 1, layout 1, page 12 tests failed. Green: slot 3, layout 48, page 85. Diff audit: PASS, one warning (slider icon instead of gear) and one info (menu stays open behind a dialog) fixed in 12dc8c3. Bug hunt not rerun: step 3 runs once per PR.
 - 2026-12-23 C8 follow-up: the owner found the labelled Settings pill out of place ("ngga nyambung nih header nya. kayanya mending icon aja deh?"). Settings became an icon button; rename, settings and ⋯ share one style with tooltips. Plan review: APPROVED (warnings applied: tooltips on all three, this ledger note). Red first: 1 failed. Green: page 86. eb38739.
+- 2026-12-23 C8 follow-up 2: the owner found "On track" and "No tasks" meaningless on a project without tasks, and the empty state poor. With no tasks the header shows only an Overdue chip when a phase is overdue; the empty project uses the shared EmptyState ("Clean slate") with New task and Add phase. Plan review: APPROVED (warnings applied: second empty-state test updated, actions wrapped in one node, create dialog asserted by submit). Red first: 5 failed. Green: page 88, ProjectsPage 13. 27b98da.
+- 2026-12-23 First `make test-gate` on 5496681 failed in `scripts/bench.test.mjs` "runStep measures CPU and peak RSS through the real time wrapper" (`userS 0.08`, needs > 0.1) while other worktrees loaded the CPU; the test passed 3 of 3 reruns alone. Not caused by this branch.
 
 ## Amendments
 
