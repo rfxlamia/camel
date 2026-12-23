@@ -46,6 +46,7 @@ export default function TrackerProjectHeader({
 }: Props) {
 	const menuRef = useRef<HTMLDivElement>(null);
 	const palette = getTrackerPalette(project.id);
+	const overdue = isProjectOverdue(project, items);
 
 	useEffect(() => {
 		if (!menuOpen) return;
@@ -136,10 +137,16 @@ export default function TrackerProjectHeader({
 				) : undefined
 			}
 			meta={
-				<>
-					<TrackerHealthPill overdue={isProjectOverdue(project, items)} />
-					<TrackerProgressChip rollup={rollup(items)} />
-				</>
+				// With no tasks there is nothing to be on track with: only an
+				// overdue phase is worth a chip.
+				items.length > 0 ? (
+					<>
+						<TrackerHealthPill overdue={overdue} />
+						<TrackerProgressChip rollup={rollup(items)} />
+					</>
+				) : overdue ? (
+					<TrackerHealthPill overdue />
+				) : undefined
 			}
 			actions={
 				<>

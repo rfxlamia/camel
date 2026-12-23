@@ -1,4 +1,9 @@
-import { Layers, Plus } from "lucide-react";
+import { Layers, ListTodo, Plus } from "lucide-react";
+import {
+	buttonPrimaryClass,
+	buttonSecondaryClass,
+} from "../../shared/atomClasses";
+import EmptyState from "../../shared/EmptyState";
 import { ListEditorContext, type ListEditors } from "./ListRow";
 import { GroupedList } from "./TrackerItemsList";
 import TrackerPhaseEditor from "./TrackerPhaseEditor";
@@ -57,20 +62,31 @@ export default function TrackerProjectPhaseList({
 				{actions.phaseCreateOpen ? (
 					<div className="mx-auto max-w-md text-left">{createEditor}</div>
 				) : (
-					<>
-						<p className="text-neutral-600 text-sm">
-							Nothing here yet — add your first phase.
-						</p>
-						<button
-							type="button"
-							aria-label="Create first phase"
-							onClick={actions.openPhaseCreate}
-							className="mt-4 inline-flex h-8 items-center gap-1.5 bg-ink px-3 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-						>
-							<Plus size={15} aria-hidden />
-							Create phase
-						</button>
-					</>
+					<EmptyState
+						icon={ListTodo}
+						title="Clean slate"
+						description="Add your first task and get rolling, or plan the work in phases first."
+						action={
+							<div className="flex flex-wrap justify-center gap-2">
+								<button
+									type="button"
+									onClick={() => onAddTask(null)}
+									className={`${buttonPrimaryClass} h-9`}
+								>
+									<Plus size={15} aria-hidden />
+									New task
+								</button>
+								<button
+									type="button"
+									onClick={actions.openPhaseCreate}
+									className={`${buttonSecondaryClass} h-9`}
+								>
+									<Layers size={15} aria-hidden />
+									Add phase
+								</button>
+							</div>
+						}
+					/>
 				)}
 			</div>
 		);

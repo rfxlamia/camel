@@ -234,8 +234,29 @@ describe("TrackerProjectPage", () => {
 		).toBeTruthy();
 	});
 
+	it("shows no health or progress chips while the project has no tasks", async () => {
+		mockListWorkItems.mockResolvedValueOnce([]);
+		render(<TrackerProjectPage />);
+
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		for (const text of ["On track", "No tasks", "0%"]) {
+			expect(headerContent().queryByText(text)).toBeNull();
+		}
+	});
+
+	it("still flags an overdue phase when the project has no tasks", async () => {
+		mockListTrackerProjects.mockResolvedValueOnce([
+			{ ...project, phases: [{ ...persiapan, endDate: "2000-01-01" }] },
+		]);
+		mockListWorkItems.mockResolvedValueOnce([]);
+		render(<TrackerProjectPage />);
+
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		expect(headerContent().getByText("Overdue")).toBeTruthy();
+		expect(headerContent().queryByText("No tasks")).toBeNull();
+	});
+
 	it.each([
-		{ label: "No tasks", items: [] },
 		{
 			label: "No active work",
 			items: [
@@ -416,8 +437,31 @@ describe("TrackerProjectPage", () => {
 		mockUseParams.mockReturnValue({ projectId: "5" });
 		render(<TrackerProjectPage />);
 		expect(
-			await screen.findByRole("button", { name: /create.*phase/i }),
+			await screen.findByRole("heading", { name: "Clean slate" }),
 		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "New task" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Add phase" })).toBeTruthy();
+	});
+
+	it("creates a task without a phase from the empty project's New task", async () => {
+		mockListTrackerProjects.mockResolvedValueOnce([
+			{ ...project, id: 5, name: "Rilis v3", phases: [] },
+		]);
+		mockListWorkItems.mockResolvedValueOnce([]);
+		mockUseParams.mockReturnValue({ projectId: "5" });
+		render(<TrackerProjectPage />);
+		fireEvent.click(await screen.findByRole("button", { name: "New task" }));
+		fireEvent.change(screen.getByLabelText("Item title"), {
+			target: { value: "Write the brief" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create item" }));
+		await waitFor(() =>
+			expect(mockCreateWorkItem).toHaveBeenCalledWith(7, {
+				title: "Write the brief",
+				priorityId: null,
+				projectId: 5,
+			}),
+		);
 	});
 
 	it("renders the 404 state for an unknown project id", async () => {
@@ -800,9 +844,7 @@ describe("TrackerProjectPage project and phase management", () => {
 		mockUseParams.mockReturnValue({ projectId: "5" });
 		mockCreateTrackerPhase.mockResolvedValue(persiapan);
 		render(<TrackerProjectPage />);
-		fireEvent.click(
-			await screen.findByRole("button", { name: /create.*phase/i }),
-		);
+		fireEvent.click(await screen.findByRole("button", { name: "Add phase" }));
 		fireEvent.change(screen.getByLabelText(/phase name/i), {
 			target: { value: "Persiapan" },
 		});
