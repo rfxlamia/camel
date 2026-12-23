@@ -70,7 +70,9 @@ export function ContextPanelSurface({
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") close();
+			// A layer above the panel (a dialog or picker) already took this Escape.
+			if (e.key !== "Escape" || e.defaultPrevented) return;
+			close();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);

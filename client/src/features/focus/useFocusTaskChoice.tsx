@@ -22,14 +22,19 @@ export function useFocusTaskChoice({ onOpened }: { onOpened: () => void }): {
 	const [switchTarget, setSwitchTarget] = useState<Target | null>(null);
 
 	const confirmSwitch = useCallback(async () => {
-		if (session === null || switchTarget === null) return;
+		if (switchTarget === null) return;
 		setPending(true);
 		try {
-			await switchTo({
-				...switchTarget,
-				version: session.version,
-				sessionId: session.id,
-			});
+			if (session === null) {
+				// The live session ended while the dialog was open (another tab).
+				await focus(switchTarget);
+			} else {
+				await switchTo({
+					...switchTarget,
+					version: session.version,
+					sessionId: session.id,
+				});
+			}
 			setSwitchTarget(null);
 			onOpened();
 		} catch {
@@ -37,7 +42,7 @@ export function useFocusTaskChoice({ onOpened }: { onOpened: () => void }): {
 		} finally {
 			setPending(false);
 		}
-	}, [onOpened, session, showToast, switchTarget, switchTo]);
+	}, [focus, onOpened, session, showToast, switchTarget, switchTo]);
 
 	const choose = useCallback(
 		async (source: WorkItemSource, taskId: number) => {

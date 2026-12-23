@@ -8,6 +8,7 @@
 // useBoard (context), react-router, and api are mocked so the test exercises
 // only this component's sync logic.
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -99,9 +100,10 @@ vi.mock("../../shared/ToastContext", () => ({
 vi.mock("../../shared/LoadingCamel", () => ({ default: () => null }));
 vi.mock("../../shared/SuccessAnimation", () => ({ default: () => null }));
 
+const mockNavigate = vi.fn();
 vi.mock("react-router", () => ({
 	useParams: () => ({ cardId: "1" }),
-	useNavigate: () => vi.fn(),
+	useNavigate: () => mockNavigate,
 }));
 
 const getWorkspaceMembers = vi.fn();
@@ -109,7 +111,8 @@ const getCardActivity = vi.fn();
 const mockGetHistory = vi.fn();
 const listTrackerVocabularies = vi.fn();
 const listTrackerProjects = vi.fn();
-vi.mock("../../api", () => ({
+vi.mock("../../api", async (importOriginal) => ({
+	ApiError: (await importOriginal<typeof import("../../api")>()).ApiError,
 	api: {
 		listCardComments: () => Promise.resolve({ comments: [] }),
 		listChecklistItems: () => Promise.resolve({ items: [] }),
@@ -135,6 +138,13 @@ vi.mock("../../shared/useTicketIntakeChat", () => ({
 	}),
 }));
 
+const mockUseFocusSession = vi.fn();
+vi.mock("../focus/FocusSessionContext", () => ({
+	useFocusSession: () => mockUseFocusSession(),
+}));
+
+import { ApiError } from "../../api";
+import { makeFocusSession } from "../../shared/focusFixtures.test-support";
 import ContextPanel from "./ContextPanel";
 
 function makeCard(over: Partial<Card>): Card {
@@ -202,6 +212,7 @@ function titleInput(): HTMLInputElement {
 
 beforeEach(() => {
 	mockUseBoard.mockReset();
+	mockNavigate.mockReset();
 	mockOpen.mockReset();
 	getWorkspaceMembers.mockReset().mockResolvedValue({ members: [] });
 	getCardActivity.mockReset().mockResolvedValue({ events: [] });
@@ -248,6 +259,60 @@ describe("ContextPanel server→form sync", () => {
 
 		await waitFor(() => expect(getCardActivity).toHaveBeenCalled());
 		expect(titleInput().value).toBe("My local edit");
+	});
+});
+
+describe("ContextPanel Escape (#486)", () => {
+	it("closes only the Switch focus? dialog, then the panel on the next Escape", async () => {
+		const live = makeFocusSession({ source: "board", taskId: 99 });
+		mockUseFocusSession.mockReturnValue({
+			session: live,
+			focus: vi
+				.fn()
+				.mockRejectedValue(
+					new ApiError(
+						"Session active",
+						409,
+						"session_active",
+						undefined,
+						undefined,
+						live,
+					),
+				),
+			switchTo: vi.fn(),
+		});
+		setBoard(makeCard({}));
+		mockUseWorkspace.mockReturnValue({
+			...mockUseWorkspace(),
+			focusModeEnabled: true,
+		});
+		render(<ContextPanel />);
+		const entry = await screen.findByRole("button", {
+			name: "Focus on this task",
+		});
+		// act, so the dialog's Escape listener is attached before the key (#467).
+		await act(async () => {
+			fireEvent.click(entry);
+		});
+
+		fireEvent.keyDown(screen.getByRole("dialog", { name: "Switch focus" }), {
+			key: "Escape",
+		});
+		expect(screen.queryByRole("dialog", { name: "Switch focus" })).toBeNull();
+		expect(mockNavigate).not.toHaveBeenCalled();
+
+		fireEvent.keyDown(document.body, { key: "Escape" });
+		expect(mockNavigate).toHaveBeenCalledWith("/board");
+	});
+
+	it("closes only an open property picker", async () => {
+		setBoard(makeCard({}));
+		render(<ContextPanel />);
+		fireEvent.click(await screen.findByRole("button", { name: /priority/i }));
+		const search = await screen.findByRole("combobox", { name: /priority/i });
+		fireEvent.keyDown(search, { key: "Escape" });
+		expect(screen.queryByRole("combobox", { name: /priority/i })).toBeNull();
+		expect(mockNavigate).not.toHaveBeenCalled();
 	});
 });
 
