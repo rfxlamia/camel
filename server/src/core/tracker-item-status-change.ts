@@ -92,14 +92,18 @@ async function loadTargetTrackerStatus(
 	trx: DBExecutor,
 	params: TrackerItemStatusChangeParams,
 ): Promise<TrackerTargetStatus | undefined> {
-	return trx
-		.selectFrom("tracker_vocabularies")
-		.select(["id", "category", "slot"])
-		.where("id", "=", params.targetStatusId)
-		.where("workspace_id", "=", params.workspaceId)
-		.where("kind", "=", "status")
-		.forUpdate()
-		.executeTakeFirst();
+	return (
+		trx
+			.selectFrom("tracker_vocabularies")
+			.select(["id", "category", "slot"])
+			.where("id", "=", params.targetStatusId)
+			.where("workspace_id", "=", params.workspaceId)
+			.where("kind", "=", "status")
+			// Shared: an Epic's state change holds the Epic this item waits for, and
+			// needs a key-share lock on this same status row (#475).
+			.forShare()
+			.executeTakeFirst()
+	);
 }
 
 async function updateTrackerStatus(

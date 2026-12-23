@@ -18,6 +18,7 @@ function chainable(result: unknown) {
 		"select",
 		"orderBy",
 		"forUpdate",
+		"forShare",
 		"returning",
 		"innerJoin",
 		"leftJoin",

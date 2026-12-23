@@ -9,11 +9,16 @@ import {
 	lockWorkspaceMutation,
 	shareWorkspaceLock,
 } from "../../lib/workspace-mutation-lock.js";
+import {
+	type CompletionRefusal,
+	completionRefusal,
+	type EpicState,
+	epicState,
+	statusIdForEpicState,
+} from "./tracker-epic-state.js";
 import { workspacePrefix } from "./tracker-item-create-queries.js";
 import { liveProject } from "./tracker-milestones.js";
 import { formatTimestamp } from "./tracker-phase-serialize.js";
-
-export type EpicState = "planned" | "in_progress" | "done" | "canceled";
 
 type EpicRow = {
 	id: number;
@@ -28,12 +33,6 @@ type EpicRow = {
 };
 
 export type Epic = ReturnType<typeof serializeEpic>;
-
-function epicState(slot: string | null): EpicState {
-	return slot === "in_progress" || slot === "done" || slot === "canceled"
-		? slot
-		: "planned";
-}
 
 function serializeEpic(row: EpicRow, prefix: string) {
 	return {
@@ -97,7 +96,7 @@ async function recordEpicActivity(
 	workspaceId: number,
 	eventType: "tracker_epic_created" | "tracker_epic_updated",
 	epic: Epic,
-	changed?: string[],
+	details: Record<string, unknown> = {},
 ): Promise<void> {
 	await recordActivity(trx, actor, workspaceId, eventType, {
 		cardId: epic.id,
@@ -105,7 +104,7 @@ async function recordEpicActivity(
 			title: epic.title,
 			key: epic.key,
 			projectId: epic.projectId,
-			...(changed ? { changed } : {}),
+			...details,
 		},
 	});
 }
@@ -124,13 +123,6 @@ export async function createEpic(input: {
 		if (!(await liveProject(trx, workspaceId, projectId, { lock: true }))) {
 			return null;
 		}
-		const planned = await trx
-			.selectFrom("tracker_vocabularies")
-			.select("id")
-			.where("workspace_id", "=", workspaceId)
-			.where("kind", "=", "status")
-			.where("slot", "=", "backlog")
-			.executeTakeFirstOrThrow();
 		const { keyNumber } = await allocateWorkItemKey(trx, { workspaceId });
 		const { id } = await trx
 			.insertInto("cards")
@@ -141,7 +133,7 @@ export async function createEpic(input: {
 				key_number: keyNumber,
 				title,
 				description,
-				status_id: planned.id,
+				status_id: await statusIdForEpicState(trx, workspaceId, "planned"),
 				// Required by the table; only cards in a column are ordered by it.
 				position: 0,
 				updated_at: sql`now()`,
@@ -162,6 +154,7 @@ export async function createEpic(input: {
 
 export type EpicUpdateResult =
 	| { kind: "not_found" | "conflict" }
+	| { kind: "refused"; refusal: CompletionRefusal }
 	| { kind: "ok"; epic: Epic; changed: boolean };
 
 export async function updateEpic(input: {
@@ -171,6 +164,7 @@ export async function updateEpic(input: {
 	version: number;
 	title?: string;
 	description?: string;
+	state?: EpicState;
 }): Promise<EpicUpdateResult> {
 	const { actor, workspaceId, epicId } = input;
 	return db.transaction().execute(async (trx) => {
@@ -192,9 +186,16 @@ export async function updateEpic(input: {
 		const changed: string[] = [];
 		if (title !== current.title) changed.push("title");
 		if (description !== current.description) changed.push("description");
+		const before = await readEpic(trx, workspaceId, epicId);
+		const state = input.state ?? before.state;
+		if (state !== before.state) changed.push("state");
 		if (changed.length === 0) {
-			const epic = await readEpic(trx, workspaceId, epicId);
-			return { kind: "ok", epic, changed: false };
+			return { kind: "ok", epic: before, changed: false };
+		}
+		const moved = state !== before.state;
+		if (moved && state === "done") {
+			const refusal = await completionRefusal(trx, epicId);
+			if (refusal) return { kind: "refused", refusal };
 		}
 
 		await trx
@@ -202,6 +203,9 @@ export async function updateEpic(input: {
 			.set({
 				title,
 				description,
+				...(moved && {
+					status_id: await statusIdForEpicState(trx, workspaceId, state),
+				}),
 				version: sql`version + 1`,
 				updated_at: sql`now()`,
 			})
@@ -214,7 +218,7 @@ export async function updateEpic(input: {
 			workspaceId,
 			"tracker_epic_updated",
 			epic,
-			changed,
+			{ changed, ...(moved && { from: before.state, to: state }) },
 		);
 		return { kind: "ok", epic, changed: true };
 	});

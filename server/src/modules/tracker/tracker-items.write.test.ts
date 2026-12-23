@@ -21,6 +21,7 @@ function chainable(result: unknown) {
 		"innerJoin",
 		"leftJoin",
 		"forUpdate",
+		"forShare",
 		"forNoKeyUpdate",
 		"forKeyShare",
 		"limit",

@@ -187,6 +187,7 @@ async function applyEpicMetadata(
 		workspaceId,
 		{ epic_id: null, project_id: null },
 		{ epicId: parsed.data, projectId: metadata.projectId },
+		{ isNew: true },
 	);
 	if (error) addError(fieldErrors, "epicId", error);
 	else metadata.epicId = parsed.data;

@@ -160,6 +160,43 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(await moveEvents()).toHaveLength(0);
 		});
 
+		it("leaves a card in place on reopen while its Epic is Done", async () => {
+			await deliver(issueBody(fx, 7, "closed"));
+			await pool.query(
+				`WITH project AS (
+					INSERT INTO tracker_projects (workspace_id, name, position)
+					VALUES ($1::int, 'Launch', 1000) RETURNING id
+				)
+				INSERT INTO cards (title, position, workspace_id, item_type, project_id, status_id)
+				SELECT 'Epic', 0, $1::int, 'epic', project.id, st.id
+				FROM project, tracker_vocabularies st
+				WHERE st.workspace_id = $1::int AND st.kind = 'status' AND st.slot = 'done'`,
+				[WORKSPACE_ID],
+			);
+			await pool.query(
+				`UPDATE cards t SET project_id = e.project_id, epic_id = e.id
+				 FROM cards e WHERE e.item_type = 'epic' AND e.workspace_id = $1
+				 AND t.workspace_id = $1 AND t.item_type = 'task'`,
+				[WORKSPACE_ID],
+			);
+			const before = await pool.query(
+				"SELECT * FROM cards WHERE workspace_id = $1 ORDER BY id",
+				[WORKSPACE_ID],
+			);
+			const events = await moveEvents();
+			vi.mocked(publishEvent).mockClear();
+
+			const res = await deliver(issueBody(fx, 7, "reopened"));
+			expect(res.status).toBe(200);
+			const after = await pool.query(
+				"SELECT * FROM cards WHERE workspace_id = $1 ORDER BY id",
+				[WORKSPACE_ID],
+			);
+			expect(after.rows).toEqual(before.rows);
+			expect(await moveEvents()).toEqual(events);
+			expect(publishEvent).not.toHaveBeenCalled();
+		});
+
 		it("creates the card in Done when the close arrives before its opened delivery", async () => {
 			await pool.query("UPDATE columns SET wip_limit=2 WHERE id=$1", [
 				fx.todoColumnId,

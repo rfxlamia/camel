@@ -10,6 +10,7 @@ import {
 	validateCardTitle,
 } from "../../validators/input-length.js";
 import { positiveIdParam, requiredVersion } from "../../validators/schemas.js";
+import { EPIC_STATES } from "./tracker-epic-state.js";
 import { createEpic, listEpics, updateEpic } from "./tracker-epic-store.js";
 
 export const trackerEpicsRouter = Router({ mergeParams: true });
@@ -38,6 +39,11 @@ const createBody = z.strictObject({
 });
 const updateBody = z.strictObject({
 	version: requiredVersion,
+	state: z
+		.enum(EPIC_STATES, {
+			error: `state must be one of ${EPIC_STATES.join(", ")}`,
+		})
+		.optional(),
 	title: title.optional(),
 	description: description.optional(),
 });
@@ -99,6 +105,8 @@ trackerEpicsRouter.patch(
 					error: "Someone else updated this Epic first.",
 					code: "version_conflict",
 				});
+			case "refused":
+				return res.status(409).json(result.refusal);
 			case "ok":
 				if (result.changed) await announce(req);
 				return res.json(result.epic);
