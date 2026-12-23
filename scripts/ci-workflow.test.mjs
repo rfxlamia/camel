@@ -336,3 +336,54 @@ test("the UI job runs the invite link e2e after the focus e2e and its own login-
 		assert.equal(step.if, "${{ !cancelled() }}");
 	}
 });
+
+test("the UI job runs the serial card-drag e2e after the main e2e and its own login-limit reset (#496)", () => {
+	const uiWorkflow = yaml.load(
+		readFileSync(
+			new URL("../.github/workflows/ui-screenshots.yml", import.meta.url),
+			"utf8",
+		),
+	);
+	const job = uiWorkflow.jobs.screenshots;
+	const pkg = JSON.parse(
+		readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+	);
+	assert.equal(
+		pkg.scripts["test:e2e"],
+		'node --test "scripts/e2e/*.e2e.mjs"',
+	);
+	assert.equal(
+		pkg.scripts["test:e2e:serial"],
+		'node --test "scripts/e2e/serial/*.e2e.mjs"',
+	);
+	// A recursive glob such as scripts/e2e/** would put card-drag back on the
+	// shared login budget. The exact string above is the guard; this is the
+	// same shape as the invite check.
+	assert.doesNotMatch(pkg.scripts["test:e2e"], /e2e\/serial/);
+
+	const names = job.steps.map((step) => step.name);
+	const mainE2e = names.indexOf("Run e2e tests");
+	const reset = names.indexOf(
+		"Reset the auth rate limit for the serial e2e (CI Redis only)",
+	);
+	const serial = names.indexOf("Run serial e2e tests");
+	const focusReset = names.indexOf(
+		"Reset the auth rate limit again (CI Redis only)",
+	);
+	assert.ok(mainE2e >= 0 && reset > mainE2e, "a reset follows the main e2e");
+	assert.ok(serial > reset, "the serial e2e runs after that reset");
+	assert.ok(
+		focusReset > serial,
+		"the focus reset still follows the serial e2e",
+	);
+
+	const resetStep = job.steps[reset];
+	const serialStep = job.steps[serial];
+	assert.match(resetStep.run, /ratelimit:auth:ip:\*/);
+	assert.match(serialStep.run, /npm run test:e2e:serial/);
+	assert.equal(serialStep.env.BASE_URL, "http://127.0.0.1:5173");
+	assert.equal(serialStep.env.E2E_BROWSERS, "chromium,webkit");
+	for (const step of [resetStep, serialStep]) {
+		assert.equal(step.if, "${{ !cancelled() }}");
+	}
+});
