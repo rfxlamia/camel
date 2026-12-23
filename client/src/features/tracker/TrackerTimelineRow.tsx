@@ -5,15 +5,17 @@ import {
 	GanttFeatureRow,
 } from "../../shared/gantt";
 import type { getTrackerPalette } from "../../shared/trackerPalette";
+import { lowerFirst } from "./trackerDependencyConflicts";
 import type { TimelineRow } from "./trackerTimelineModel";
 
-function barLabel(row: TimelineRow): string {
+function barLabel(row: TimelineRow, conflict?: string): string {
 	const { item, dates, percent, bar } = row;
 	const parts = [
 		`${item.key} ${item.title}: ${formatDueDate(dates!.start)} to ${formatDueDate(dates!.end)}, ${percent}% done`,
 	];
 	if (bar?.clippedStart) parts.push("starts before this view");
 	if (bar?.clippedEnd) parts.push("ends after this view");
+	if (conflict) parts.push(`dates conflict: ${lowerFirst(conflict)}`);
 	return parts.join(", ");
 }
 
@@ -36,10 +38,13 @@ type Palette = ReturnType<typeof getTrackerPalette>;
 /** One item's timeline row: its bar, or why it has none here. */
 export function TrackerTimelineRow({
 	row,
+	conflict,
 	palette,
 	onOpen,
 }: {
 	row: TimelineRow;
+	/** Why the task's start conflicts with a task it waits for. */
+	conflict?: string;
 	palette: Palette;
 	onOpen?: () => void;
 }) {
@@ -58,7 +63,7 @@ export function TrackerTimelineRow({
 				id={row.item.key}
 				start={row.dates.start}
 				end={row.dates.end}
-				label={barLabel(row)}
+				label={barLabel(row, conflict)}
 				onOpen={onOpen}
 				className={`tracker-roadmap-bar ${palette.ink} ${palette.roadmap}`}
 			>

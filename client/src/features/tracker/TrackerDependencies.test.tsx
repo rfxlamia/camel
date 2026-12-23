@@ -318,4 +318,72 @@ describe("TrackerDependencies", () => {
 		await act(async () => finish());
 		expect(screen.queryByRole("button", { name: "CA-1 Design" })).toBeNull();
 	});
+
+	describe("schedule conflicts", () => {
+		const dated = (item: WorkItem, startDate: string, endDate: string) => ({
+			...item,
+			startDate,
+			endDate,
+		});
+		const early = dated(design, "2026-12-08", "2026-12-10");
+		const text = "Dates conflict: CA-2 starts Dec 10, CA-1 ends Dec 10.";
+
+		beforeEach(() => {
+			links = [{ predecessorId: 1, successorId: 2 }];
+			apiMock.listWorkItems.mockResolvedValue([
+				early,
+				dated(build, "2026-12-10", "2026-12-12"),
+			]);
+		});
+
+		it("names the conflict on the successor's page until the dates change", async () => {
+			const { rerender } = await show(dated(build, "2026-12-10", "2026-12-12"));
+			expect(group("Blocked by").getByText(text)).toBeTruthy();
+			rerender(
+				view({ ...dated(build, "2026-12-11", "2026-12-12"), version: 2 }),
+			);
+			expect(screen.queryByText(/Dates conflict/)).toBeNull();
+		});
+
+		it("names it on the predecessor's page too", async () => {
+			await show(early);
+			expect(group("Blocks").getByText(text)).toBeTruthy();
+		});
+
+		it("does not mark a successor that starts later", async () => {
+			apiMock.listWorkItems.mockResolvedValue([
+				early,
+				dated(build, "2026-12-11", "2026-12-12"),
+			]);
+			await show(early);
+			expect(screen.queryByText(/Dates conflict/)).toBeNull();
+		});
+
+		it("follows someone else's date change to either task", async () => {
+			const card = (item: WorkItem) =>
+				({ ...item, source: "board" }) as WorkItem;
+			const here = card(dated(build, "2026-12-11", "2026-12-12"));
+			apiMock.listWorkItems.mockResolvedValue([card(early), here]);
+			await show(here);
+			expect(screen.queryByText(/Dates conflict/)).toBeNull();
+
+			apiMock.getWorkItem.mockResolvedValue({
+				...here,
+				startDate: "2026-12-10",
+				version: 2,
+			});
+			act(() => cardEvent({ type: "card.updated", payload: { key: "CA-2" } }));
+			await screen.findByText(text);
+
+			apiMock.getWorkItem.mockResolvedValue({
+				...card(early),
+				endDate: "2026-12-09",
+				version: 2,
+			});
+			act(() => cardEvent({ type: "card.updated", payload: { key: "CA-1" } }));
+			await waitFor(() =>
+				expect(screen.queryByText(/Dates conflict/)).toBeNull(),
+			);
+		});
+	});
 });

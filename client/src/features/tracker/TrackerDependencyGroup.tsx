@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { buttonSecondaryClass, linkClass } from "../../shared/atomClasses";
 import { TrackerPropertyPicker } from "../../shared/TrackerPropertyPicker";
@@ -9,6 +9,8 @@ interface Props {
 	/** Accessible name of the add button; starts with its visible "Add task". */
 	addLabel: string;
 	tasks: WorkItem[];
+	/** Text below a task whose dates conflict with the link, by task id. */
+	conflicts: Map<number, string>;
 	candidates: WorkItem[];
 	saving: boolean;
 	pickerOpen: boolean;
@@ -23,6 +25,7 @@ export function TrackerDependencyGroup({
 	name,
 	addLabel,
 	tasks,
+	conflicts,
 	candidates,
 	saving,
 	pickerOpen,
@@ -57,33 +60,42 @@ export function TrackerDependencyGroup({
 			) : (
 				<ul className="mt-1 divide-y divide-line">
 					{tasks.map((task) => (
-						<li
-							key={task.id}
-							className="flex min-h-11 items-center gap-3 py-1.5"
-						>
-							<button
-								type="button"
-								onClick={() => onOpenItem(task.key)}
-								className={`${linkClass} min-w-0 flex-1 truncate text-left text-sm any-pointer-coarse:min-h-11`}
-							>
-								<span className="font-normal text-muted tabular-nums">
-									{task.key}
-								</span>{" "}
-								{task.title}
-							</button>
-							<button
-								type="button"
-								aria-label={`Remove ${task.key} ${task.title} from ${name}`}
-								aria-disabled={saving}
-								onClick={() => {
-									if (saving) return;
-									removingId.current = task.id;
-									onRemove(task.id);
-								}}
-								className={`${buttonSecondaryClass} shrink-0 any-pointer-coarse:min-h-11`}
-							>
-								Remove
-							</button>
+						<li key={task.id} className="py-1.5">
+							<div className="flex min-h-8 items-center gap-3">
+								<button
+									type="button"
+									onClick={() => onOpenItem(task.key)}
+									className={`${linkClass} min-w-0 flex-1 truncate text-left text-sm any-pointer-coarse:min-h-11`}
+								>
+									<span className="font-normal text-muted tabular-nums">
+										{task.key}
+									</span>{" "}
+									{task.title}
+								</button>
+								<button
+									type="button"
+									aria-label={`Remove ${task.key} ${task.title} from ${name}`}
+									aria-disabled={saving}
+									onClick={() => {
+										if (saving) return;
+										removingId.current = task.id;
+										onRemove(task.id);
+									}}
+									className={`${buttonSecondaryClass} shrink-0 any-pointer-coarse:min-h-11`}
+								>
+									Remove
+								</button>
+							</div>
+							{conflicts.has(task.id) && (
+								<p className="mt-0.5 flex items-start gap-1.5 text-error-900 text-sm">
+									<TriangleAlert
+										size={14}
+										aria-hidden
+										className="mt-1 shrink-0 text-error-500"
+									/>
+									<span>{conflicts.get(task.id)}</span>
+								</p>
+							)}
 						</li>
 					))}
 				</ul>

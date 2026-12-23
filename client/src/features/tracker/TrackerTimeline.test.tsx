@@ -647,3 +647,99 @@ describe("task links on the timeline (#406)", () => {
 		expect(path()).toBe(idle);
 	});
 });
+
+describe("schedule conflicts on the timeline (#406)", () => {
+	const design = item({
+		id: 1,
+		title: "Design",
+		startDate: "2026-12-08",
+		endDate: "2026-12-10",
+	});
+	const spec = item({ id: 3, title: "Spec", startDate: "2027-02-01" });
+	const build = (startDate: string, endDate = startDate) =>
+		item({ id: 2, title: "Build", startDate, endDate });
+	const links = [
+		{ predecessorId: 1, successorId: 2 },
+		{ predecessorId: 3, successorId: 2 },
+	];
+	const view = (
+		items: WorkItem[],
+		props: Partial<Parameters<typeof TrackerTimeline>[0]> = {},
+	) => (
+		<TrackerTimeline
+			project={project}
+			itemsByPhase={new Map([[10, items]])}
+			windowStart="2026-12-07"
+			days={14}
+			today="2026-12-09"
+			links={links.slice(0, 1)}
+			onOpenItem={vi.fn()}
+			{...props}
+		/>
+	);
+	const one = "Starts on or before the day T-1 Design ends";
+	const title = (name: RegExp) =>
+		within(phaseGroups("Design").sidebar).getByRole("button", { name });
+	const curve = () =>
+		screen.getByTestId("gantt-connector").querySelector("path");
+
+	it("marks the connector, the successor's row and its bar in words", () => {
+		render(view([design, build("2026-12-10")]));
+		const connector = screen.getByTestId("gantt-connector");
+		expect(connector.classList.contains("text-error-500")).toBe(true);
+		expect(curve()?.getAttribute("stroke-dasharray")).toBeTruthy();
+		expect(screen.getByRole("list", { name: "Task links" }).textContent).toBe(
+			"Dates conflict: T-2 Build starts on or before the day T-1 Design ends",
+		);
+		expect(title(/^Build/).textContent).toContain(one);
+		expect(
+			title(/^Build/).querySelector("svg.lucide-triangle-alert"),
+		).toBeTruthy();
+		expect(title(/^Design/).textContent).not.toContain("Starts on");
+		screen.getByRole("button", {
+			name: `T-2 Build: Dec 10 to Dec 10, 0% done, dates conflict: starts on or before the day T-1 Design ends`,
+		});
+	});
+
+	it("comes and goes with the dates and the link", () => {
+		const { rerender } = render(view([design, build("2026-12-11")]));
+		expect(title(/^Build/).textContent).not.toContain(one);
+		expect(curve()?.getAttribute("stroke-dasharray")).toBeNull();
+		rerender(view([design, build("2026-12-09")]));
+		expect(title(/^Build/).textContent).toContain(one);
+		rerender(view([design, build("2026-12-09")], { links: [] }));
+		expect(title(/^Build/).textContent).not.toContain(one);
+	});
+
+	it("names every predecessor, also one outside the window", () => {
+		render(view([design, build("2026-12-09"), spec], { links }));
+		expect(title(/^Build/).textContent).toContain(
+			"Starts on or before the day T-1 Design and T-3 Spec end",
+		);
+	});
+
+	it("marks a successor that has no bar here in its row", () => {
+		render(view([design, build("2026-11-01")]));
+		expect(screen.queryByTestId("gantt-connector")).toBeNull();
+		expect(title(/^Build/).textContent).toContain(one);
+	});
+
+	it("reschedules only the dragged task", async () => {
+		const onReschedule = vi.fn();
+		render(view([design, build("2026-12-11")], { onReschedule }));
+		const bar = screen.getByRole("button", { name: /T-1 Design: / });
+		await act(async () => {
+			fireEvent.mouseDown(bar, { button: 0, clientX: 100, clientY: 10 });
+		});
+		await act(async () => {
+			fireEvent.mouseMove(document, { clientX: 110, clientY: 10 });
+		});
+		await act(async () => {
+			fireEvent.mouseMove(document, { clientX: 148, clientY: 10 });
+		});
+		await act(async () => {
+			fireEvent.mouseUp(document);
+		});
+		expect(onReschedule.mock.calls).toEqual([[design, "move", 1]]);
+	});
+});

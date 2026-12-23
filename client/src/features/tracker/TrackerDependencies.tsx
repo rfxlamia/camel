@@ -8,6 +8,7 @@ import {
 } from "react";
 import { api } from "../../api";
 import { TrackerDependencyGroup } from "./TrackerDependencyGroup";
+import { findConflicts, linkConflictText } from "./trackerDependencyConflicts";
 import type { TrackerDependency, WorkItem } from "./trackerTypes";
 import {
 	type SubscribeLiveEvents,
@@ -141,6 +142,21 @@ function ProjectDependencies({
 		};
 	}, [items, links, item.id]);
 
+	// The page's item can be behind a live change, and the list behind a save.
+	const conflicts = useMemo(() => {
+		const known = new Map(items.map((task) => [task.id, task]));
+		const listed = known.get(item.id);
+		if (!listed || listed.version < item.version) known.set(item.id, item);
+		return new Map(
+			findConflicts(known.values(), links)
+				.filter((c) => [c.predecessor.id, c.successor.id].includes(item.id))
+				.map(({ predecessor, successor }) => [
+					predecessor.id === item.id ? successor.id : predecessor.id,
+					linkConflictText(predecessor, successor),
+				]),
+		);
+	}, [items, links, item]);
+
 	const linkTo = (side: Side, other: number): TrackerDependency =>
 		side === "blockedBy"
 			? { predecessorId: other, successorId: item.id }
@@ -173,6 +189,7 @@ function ProjectDependencies({
 			name={name}
 			addLabel={addLabel}
 			tasks={sides[side]}
+			conflicts={conflicts}
 			candidates={items.filter(
 				(task) =>
 					task.projectId === projectId &&

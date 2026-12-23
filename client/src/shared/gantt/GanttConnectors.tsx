@@ -32,9 +32,9 @@ export function GanttConnectors({
 	return (
 		<div
 			aria-hidden
-			className="pointer-events-none absolute inset-0 overflow-hidden text-neutral-600"
+			className="pointer-events-none absolute inset-0 overflow-hidden"
 		>
-			{connectors.map(({ id, from, to }) => {
+			{connectors.map(({ id, from, to, conflict }) => {
 				const columns = connectorColumns(
 					shown(from),
 					shown(to),
@@ -53,7 +53,7 @@ export function GanttConnectors({
 					<div
 						key={id}
 						data-testid="gantt-connector"
-						className="absolute"
+						className={`absolute ${conflict ? "text-error-500" : "text-neutral-600"}`}
 						style={{
 							left,
 							width,
@@ -72,6 +72,7 @@ export function GanttConnectors({
 								fill="none"
 								stroke="currentColor"
 								strokeWidth={1.5}
+								strokeDasharray={conflict ? "5 3" : undefined}
 								vectorEffect="non-scaling-stroke"
 							/>
 						</svg>

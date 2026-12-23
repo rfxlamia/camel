@@ -14,6 +14,8 @@ export interface GanttConnector {
 	id: string;
 	from: ConnectorEnd;
 	to: ConnectorEnd;
+	/** Drawn dashed and red instead of plain. */
+	conflict?: boolean;
 }
 
 /** The bars' visible facing edges in day columns; null when either is out of view. */

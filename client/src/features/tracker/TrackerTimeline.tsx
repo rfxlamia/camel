@@ -24,6 +24,10 @@ import "./trackerRoadmap.css";
 import type { DragMode } from "../../shared/gantt/ganttDates";
 import { placeConnectors } from "./trackerConnectors";
 import {
+	conflictTextBySuccessor,
+	findConflicts,
+} from "./trackerDependencyConflicts";
+import {
 	buildTimeline,
 	layoutMilestoneLabels,
 	placeMilestones,
@@ -82,9 +86,13 @@ export function TrackerTimeline({
 		palette: getTrackerPalette(g.phaseId),
 		all: [...g.rows, ...g.unscheduled],
 	}));
+	// All items, not only those with a row or a bar here.
+	const conflicts = findConflicts([...itemsByPhase.values()].flat(), links);
+	const conflictTexts = conflictTextBySuccessor(conflicts);
 	const connectors = placeConnectors(
 		groups.map((g) => g.all),
 		links,
+		conflicts,
 	);
 	const open = onOpenItem && ((item: WorkItem) => () => onOpenItem(item));
 	const rows = (
@@ -100,6 +108,7 @@ export function TrackerTimeline({
 						<TrackerTimelineRow
 							key={row.item.key}
 							row={row}
+							conflict={conflictTexts.get(row.item.id)}
 							palette={g.palette}
 							onOpen={open?.(row.item)}
 						/>
@@ -138,6 +147,7 @@ export function TrackerTimeline({
 								<TrackerRoadmapItem
 									key={row.item.key}
 									row={row}
+									conflict={conflictTexts.get(row.item.id)}
 									toneClass={g.palette.ink}
 									onOpen={open?.(row.item)}
 								/>
