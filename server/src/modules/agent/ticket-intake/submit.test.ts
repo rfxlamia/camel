@@ -8,7 +8,13 @@ const mockGetLabelId = vi.fn();
 vi.mock("../../../realtime.js", () => ({
 	publishEvent: (...args: unknown[]) => mockPublishEvent(...args),
 }));
-vi.mock("../../../db/kysely.js", () => ({ db: {} }));
+vi.mock("../../../db/kysely.js", () => ({
+	db: {
+		transaction: () => ({
+			execute: (run: (trx: unknown) => unknown) => run({}),
+		}),
+	},
+}));
 const mockRecordActivity = vi.fn();
 const mockRecordSubmitSuccess = vi.fn();
 vi.mock("../../../lib/helpers.js", () => ({

@@ -113,14 +113,16 @@ export async function runSubmitInBackground(
 			logger.error({ err }, "ticket intake: recordSubmitSuccess failed");
 		}
 		try {
-			await recordActivity(db, user, workspaceId, "linear_ticket_created", {
-				cardId: body.cardId ?? null,
-				payload: {
-					issueUrl: result.issueUrl,
-					issueIdentifier: result.issueIdentifier,
-					title: body.title,
-				},
-			});
+			await db.transaction().execute((trx) =>
+				recordActivity(trx, user, workspaceId, "linear_ticket_created", {
+					cardId: body.cardId ?? null,
+					payload: {
+						issueUrl: result.issueUrl,
+						issueIdentifier: result.issueIdentifier,
+						title: body.title,
+					},
+				}),
+			);
 		} catch (err) {
 			logger.error({ err }, "ticket intake: recordActivity failed");
 		}

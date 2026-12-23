@@ -11,6 +11,13 @@ vi.mock("../../../lib/helpers.js", () => ({
 	lookupMembership: (...args: unknown[]) => mockLookupMembership(...args),
 	recordActivity: (...args: unknown[]) => mockRecordActivity(...args),
 }));
+vi.mock("../../../db/kysely.js", () => ({
+	db: {
+		transaction: () => ({
+			execute: (run: (trx: unknown) => unknown) => run({}),
+		}),
+	},
+}));
 vi.mock("../../../auth.js", () => ({
 	requireAuth: (_req: unknown, _res: unknown, next: () => void) => next(),
 }));

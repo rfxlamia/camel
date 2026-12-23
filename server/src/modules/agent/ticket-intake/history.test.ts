@@ -84,20 +84,24 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("getTicketHistory", () => {
 	it("returns 2 entries most-recent first for 2 events", async () => {
 		const { workspaceId, cardId, actor } = await makeFixtures();
 
-		await recordActivity(db, actor, workspaceId, "linear_ticket_created", {
-			cardId,
-			payload: {
-				title: "Old ticket",
-				issueUrl: "https://linear.app/issue/old",
-			},
-		});
-		await recordActivity(db, actor, workspaceId, "linear_ticket_created", {
-			cardId,
-			payload: {
-				title: "New ticket",
-				issueUrl: "https://linear.app/issue/new",
-			},
-		});
+		await db.transaction().execute((trx) =>
+			recordActivity(trx, actor, workspaceId, "linear_ticket_created", {
+				cardId,
+				payload: {
+					title: "Old ticket",
+					issueUrl: "https://linear.app/issue/old",
+				},
+			}),
+		);
+		await db.transaction().execute((trx) =>
+			recordActivity(trx, actor, workspaceId, "linear_ticket_created", {
+				cardId,
+				payload: {
+					title: "New ticket",
+					issueUrl: "https://linear.app/issue/new",
+				},
+			}),
+		);
 
 		const result = await getTicketHistory(db, workspaceId, cardId);
 
