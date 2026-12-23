@@ -198,6 +198,8 @@ export async function recordActivity(
 		| "checklist_item_removed"
 		| "tracker_milestone_created"
 		| "tracker_milestone_deleted"
+		| "tracker_dependency_added"
+		| "tracker_dependency_removed"
 		| "github_repo_connected"
 		| "github_repo_disconnected",
 	opts: {

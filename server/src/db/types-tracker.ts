@@ -1,5 +1,13 @@
 import type { Generated, Json, Timestamp } from "./types.js";
 
+export interface TrackerDependencies {
+	created_at: Generated<Timestamp>;
+	created_by: number | null;
+	predecessor_id: number;
+	project_id: number;
+	successor_id: number;
+}
+
 export interface TrackerPhases {
 	created_at: Generated<Timestamp>;
 	deleted_at: Timestamp | null;
@@ -50,6 +58,7 @@ export interface TrackerVocabularies {
 }
 
 export interface TrackerTables {
+	tracker_dependencies: TrackerDependencies;
 	tracker_phases: TrackerPhases;
 	tracker_project_managers: TrackerProjectManagers;
 	tracker_projects: TrackerProjects;

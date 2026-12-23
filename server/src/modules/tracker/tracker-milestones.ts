@@ -45,10 +45,12 @@ function serializeMilestone(row: MilestoneRow) {
 	};
 }
 
-async function liveProject(
+/** `lock: true` keeps the row FOR NO KEY UPDATE, which foreign keys allow. */
+export async function liveProject(
 	dbExec: DBExecutor,
 	workspaceId: number,
 	id: number,
+	opts: { lock?: boolean } = {},
 ) {
 	return dbExec
 		.selectFrom("tracker_projects")
@@ -56,6 +58,7 @@ async function liveProject(
 		.where("id", "=", id)
 		.where("workspace_id", "=", workspaceId)
 		.where("deleted_at", "is", null)
+		.$if(opts.lock === true, (qb) => qb.forNoKeyUpdate())
 		.executeTakeFirst();
 }
 
