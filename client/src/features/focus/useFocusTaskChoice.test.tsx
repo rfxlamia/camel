@@ -187,4 +187,44 @@ describe("useFocusTaskChoice (#363)", () => {
 		);
 		expect(onOpened).not.toHaveBeenCalled();
 	});
+
+	async function openDialogThenEndSession() {
+		withSession(live);
+		focus.mockRejectedValueOnce(sessionActive());
+		const { rerender } = render(<Harness onOpened={onOpened} />);
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Pick" }));
+		});
+		focus.mockClear();
+		// The live session is finished in another tab.
+		withSession(null);
+		rerender(<Harness onOpened={onOpened} />);
+		expect(screen.getByRole("dialog", { name: "Switch focus" })).toBeTruthy();
+	}
+
+	it("focuses the picked task when the session ended while asking (#487)", async () => {
+		await openDialogThenEndSession();
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Switch focus" }));
+		});
+		expect(focus).toHaveBeenCalledTimes(1);
+		expect(focus).toHaveBeenCalledWith({ source: "tracker", taskId: 77 });
+		expect(switchTo).not.toHaveBeenCalled();
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(onOpened).toHaveBeenCalledTimes(1);
+	});
+
+	it("toasts and keeps asking when that focus fails (#487)", async () => {
+		await openDialogThenEndSession();
+		focus.mockRejectedValueOnce(new ApiError("boom", 500));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Switch focus" }));
+		});
+		expect(mockShowToast).toHaveBeenCalledWith(
+			"Couldn't switch focus. Try again.",
+			"error",
+		);
+		expect(screen.getByRole("dialog", { name: "Switch focus" })).toBeTruthy();
+		expect(onOpened).not.toHaveBeenCalled();
+	});
 });
