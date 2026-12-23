@@ -1,4 +1,5 @@
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -222,6 +223,44 @@ describe("InviteJoinPage", () => {
 			expect(screen.getByTestId("where").textContent).toBe("/board"),
 		);
 		expect(joinInviteLink).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps saying they joined when the refresh fails first and Focus then blocks the switch (#446)", async () => {
+		previewInviteLink.mockResolvedValue(valid);
+		joinInviteLink.mockResolvedValue({ id: 9, name: "Acme" });
+		reloadWorkspaces.mockRejectedValueOnce(new Error("offline"));
+		attemptSwitchWorkspace.mockReturnValue(false);
+		renderPage();
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Join Workspace" }),
+		);
+		await screen.findByRole("heading", { name: "You joined Acme" });
+		expect(screen.queryByText(/nothing to join/)).toBeNull();
+
+		// The refresh works now, but Focus blocks the switch.
+		fireEvent.click(screen.getByRole("button", { name: "Open workspace" }));
+		await screen.findByText(/focus session/i);
+		expect(
+			screen.getByRole("heading", { name: "You joined Acme" }),
+		).toBeTruthy();
+		expect(joinInviteLink).toHaveBeenCalledTimes(1);
+	});
+
+	it("repeats that they joined when the refresh fails again (#446)", async () => {
+		previewInviteLink.mockResolvedValue(valid);
+		joinInviteLink.mockResolvedValue({ id: 9, name: "Acme" });
+		reloadWorkspaces.mockRejectedValue(new Error("offline"));
+		renderPage();
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Join Workspace" }),
+		);
+		const open = await screen.findByRole("button", { name: "Open workspace" });
+		// Flush the second failure, so the toast read below is the new one.
+		await act(async () => {
+			fireEvent.click(open);
+		});
+		expect(reloadWorkspaces).toHaveBeenCalledTimes(2);
+		expect(screen.getByRole("status").textContent).toMatch(/^You joined Acme/);
 	});
 
 	it("keeps an existing member on the page with the Focus message when the switch is blocked", async () => {
