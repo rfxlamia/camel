@@ -38,3 +38,12 @@ it("skips an Escape that a layer above already handled", () => {
 	document.body.removeEventListener("keydown", take);
 	expect(onClose).not.toHaveBeenCalled();
 });
+
+it("closes the chat on top first when a second one opens over it", () => {
+	// An automatic error chat mounts after, and paints over, an open chat.
+	const under = renderOverlay(true);
+	const top = renderOverlay(true);
+	fireEvent.keyDown(document.body, { key: "Escape" });
+	expect(top).toHaveBeenCalledOnce();
+	expect(under).not.toHaveBeenCalled();
+});

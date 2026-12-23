@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { ChatPanel } from "./TicketIntakeChatPanel";
 import type { useTicketIntakeChat } from "./useTicketIntakeChat";
 
@@ -17,6 +17,7 @@ export function TicketIntakeChatOverlay({
 	ariaLabel = "Report issue chat",
 }: TicketIntakeChatOverlayProps) {
 	const { panelOpen } = chat;
+	const overlayRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		if (!panelOpen) return;
@@ -24,6 +25,10 @@ export function TicketIntakeChatOverlay({
 		// preventDefault keeps the card panel under the chat open.
 		const onEscape = (e: KeyboardEvent) => {
 			if (e.key !== "Escape" || e.defaultPrevented) return;
+			// An automatic error chat can open over this one. The last overlay in
+			// the DOM is the one on top; leave the key to it.
+			const overlays = document.querySelectorAll("[data-ticket-intake-chat]");
+			if (overlays[overlays.length - 1] !== overlayRef.current) return;
 			e.preventDefault();
 			onClose();
 		};
@@ -35,6 +40,8 @@ export function TicketIntakeChatOverlay({
 
 	return (
 		<div
+			ref={overlayRef}
+			data-ticket-intake-chat
 			className="fixed inset-0 z-[9999] flex items-end justify-end p-4 sm:items-center sm:justify-center sm:p-6"
 			role="dialog"
 			aria-label={ariaLabel}
