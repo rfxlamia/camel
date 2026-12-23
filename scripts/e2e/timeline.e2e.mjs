@@ -4,7 +4,8 @@
 // stay after a reload. Also checks #407: a planning setting switched on for one
 // of two differently configured projects survives a page load, and the other
 // project and both tasks stay as they were. And #406: linked tasks get a
-// connector that never blocks the bars it crosses.
+// connector that never blocks the bars it crosses, a loop is refused, and a
+// date moved into conflict is marked without moving any other task.
 //
 // The settings tests run around the milestone test on purpose. Page loads and
 // sign-ins share a tight /api/auth budget in CI (see workspace-a11y.e2e.mjs),
@@ -502,6 +503,126 @@ test("connectors cross bars without blocking them and follow link changes", asyn
 	const { x, y } = await crossing();
 	await page.mouse.click(x, y);
 	await page.waitForURL((url) => url.pathname === `/tracker/${middle.key}`);
+});
+
+/** Moves inside the app, without a page load. */
+const goInApp = (to) =>
+	page.evaluate((path) => {
+		history.pushState({}, "", path);
+		dispatchEvent(new PopStateEvent("popstate"));
+	}, to);
+
+/** Picks a task in one of the current task page's link groups. */
+async function pickLink(addLabel, card, status) {
+	const answered = page.waitForResponse(
+		(res) =>
+			res.request().method() === "POST" &&
+			new URL(res.url()).pathname.endsWith("/dependencies"),
+	);
+	await page.getByRole("button", { name: addLabel }).click();
+	await page.getByRole("option", { name: card.title }).click();
+	assert.equal((await answered).status(), status);
+}
+
+test("linking A to B to C refuses C to A and shows a date conflict", async () => {
+	const a = await addLinkCard("A", today, addDays(today, 1));
+	const b = await addLinkCard("B", addDays(today, 2), addDays(today, 3));
+	const c = await addLinkCard("C", addDays(today, 4), addDays(today, 4));
+	const named = ({ key, title }) => `${key} ${title}`;
+	const showTask = async (card) => {
+		await goInApp(`/tracker/${card.key}`);
+		await page.waitForFunction(
+			(title) => document.querySelector("#tracker-title")?.value === title,
+			card.title,
+		);
+	};
+	const group = (name) => page.getByRole("group", { name, exact: true });
+	const row = (name, card) =>
+		group(name).getByRole("button", { name: named(card), exact: true });
+
+	// A to B and B to C, both from B's page.
+	await showTask(b);
+	await pickLink("Add task that blocks this one", a, 201);
+	await row("Blocked by", a).waitFor();
+	await pickLink("Add task this one blocks", c, 201);
+	await row("Blocks", c).waitFor();
+
+	// C to A would close the loop.
+	await showTask(c);
+	await pickLink("Add task this one blocks", a, 409);
+	await page
+		.getByRole("alert")
+		.getByText(
+			"This link would create a loop: the second task already leads to the first.",
+			{ exact: true },
+		)
+		.waitFor();
+	assert.equal(await group("Blocks").getByRole("listitem").count(), 0);
+
+	// The timeline draws both links; the earlier test's link is the third.
+	await goInApp(`/projects/${projectId}?view=timeline`);
+	const list = page.getByRole("list", { name: "Task links" });
+	const entry = (text) => list.getByText(text, { exact: true });
+	const aToB = `${named(a)} finishes before ${named(b)} starts`;
+	const clash = `Dates conflict: ${named(b)} starts on or before the day ${named(a)} ends`;
+	const reason = `Starts on or before the day ${named(a)} ends`;
+	await entry(aToB).waitFor();
+	await entry(`${named(b)} finishes before ${named(c)} starts`).waitFor();
+	const ours = (await list.getByRole("listitem").allTextContents()).filter(
+		(text) => [a, b, c].some((card) => text.includes(card.title)),
+	);
+	assert.equal(ours.length, 2);
+	assert.equal(await page.getByTestId("gantt-connector").count(), 3);
+	const dashed = page.locator(
+		'[data-testid="gantt-connector"] path[stroke-dasharray]',
+	);
+	const dashedBefore = await dashed.count();
+
+	// Move A's end onto B's first day.
+	const writes = [];
+	const record = (request) => {
+		const { pathname } = new URL(request.url());
+		if (
+			request.method() !== "GET" &&
+			/\/(cards|work-items|tracker\/items)(\/|$)/.test(pathname)
+		)
+			writes.push(`${request.method()} ${pathname}`);
+	};
+	const dragEnd = async (dayCount) => {
+		await linkBar(a).scrollIntoViewIfNeeded();
+		const box = await linkBar(a).boundingBox();
+		await dragDays(
+			a,
+			{ x: box.x + box.width - 3, y: box.y + box.height / 2 },
+			dayCount,
+		);
+	};
+	page.on("request", record);
+	await dragEnd(1);
+	await entry(clash).waitFor();
+	const why = page.getByRole("button", { name: `${b.title} ${reason}` });
+	await why.waitFor();
+	assert.equal(await dashed.count(), dashedBefore + 1);
+	assert.deepEqual(await savedDates(a), [today, addDays(today, 2)]);
+	assert.deepEqual(
+		[await savedDates(b), await savedDates(c)],
+		[
+			[addDays(today, 2), addDays(today, 3)],
+			[addDays(today, 4), addDays(today, 4)],
+		],
+		"B and C keep their dates",
+	);
+	page.off("request", record);
+	assert.deepEqual(writes, [
+		`PATCH /api/workspaces/${workspaceId}/cards/${a.id}`,
+	]);
+
+	// Moving it back ends the conflict.
+	await dragEnd(-1);
+	await entry(aToB).waitFor();
+	await why.waitFor({ state: "detached" });
+	assert.equal(await dashed.count(), dashedBefore);
+	assert.deepEqual(await savedDates(a), [today, addDays(today, 1)]);
 });
 
 test("project settings survive the page load and stay per project", async () => {
