@@ -163,7 +163,9 @@ describe("TrackerDependencies", () => {
 			predecessorId: 1,
 			successorId: 2,
 		});
-		expect(document.activeElement).toBe(addButton("Blocked by"));
+		await waitFor(() =>
+			expect(document.activeElement).toBe(addButton("Blocked by")),
+		);
 		expect(onChanged).toHaveBeenCalledTimes(1);
 	});
 
@@ -197,7 +199,9 @@ describe("TrackerDependencies", () => {
 			expect(screen.queryByRole("button", { name: "CA-1 Design" })).toBeNull(),
 		);
 		expect(screen.getByRole("alert").textContent).toBe("Dependency not found");
-		expect(document.activeElement).toBe(addButton("Blocked by"));
+		await waitFor(() =>
+			expect(document.activeElement).toBe(addButton("Blocked by")),
+		);
 	});
 
 	it("shows a general message when the server gave no reason", async () => {
