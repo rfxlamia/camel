@@ -1323,6 +1323,18 @@ BEGIN
       RAISE EXCEPTION 'card % cannot change its parent', OLD.id
         USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_parent_fixed';
     END IF;
+    -- Nor does the Task leave its Subtasks: also not deleted ones, which can
+    -- come back.
+    IF NEW.item_type = 'task'
+       AND (NEW.workspace_id <> OLD.workspace_id
+            OR (NEW.column_id IS DISTINCT FROM OLD.column_id AND EXISTS (
+              SELECT 1 FROM columns AS col
+              WHERE col.id = NEW.column_id AND col.board_id IS NOT NULL
+            )))
+       AND EXISTS (SELECT 1 FROM cards AS sub WHERE sub.parent_id = NEW.id) THEN
+      RAISE EXCEPTION 'task % cannot leave the board of its subtasks', NEW.id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_parent_fixed';
+    END IF;
     -- This row is locked by now, so a Subtask being added is seen here or
     -- finds its Task deleted.
     IF NEW.item_type = 'task' AND OLD.deleted_at IS NULL
@@ -1413,7 +1425,8 @@ BEGIN
 END $cards_check_subtask$;
 DROP TRIGGER IF EXISTS cards_check_subtask ON cards;
 CREATE TRIGGER cards_check_subtask
-  BEFORE INSERT OR UPDATE OF parent_id, workspace_id, deleted_at, status_id
+  BEFORE INSERT OR UPDATE OF
+    parent_id, workspace_id, column_id, deleted_at, status_id
   ON cards FOR EACH ROW EXECUTE FUNCTION cards_check_subtask();
 
 -- Abort loudly (and roll the whole migration back) if duplicate keys exist,

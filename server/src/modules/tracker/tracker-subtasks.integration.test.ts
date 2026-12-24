@@ -397,6 +397,41 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtasks", () => {
 			});
 		});
 
+		it("keeps its workspace and Board, also below a deleted Subtask", async () => {
+			const parent = await h.task();
+			const child = await h.subtask(parent.key);
+			const agent = await agentBoardTask();
+			const [{ column_id: agentColumn }] = await q(
+				"SELECT column_id FROM cards WHERE id = $1",
+				[agent.id],
+			);
+			// No key number, because the other workspace may use it already.
+			const leave = (id: number) =>
+				q(
+					"UPDATE cards SET workspace_id = $2, key_number = NULL WHERE id = $1",
+					[id, h.fx.foreignWorkspaceId],
+				);
+			const toAgentBoard = (id: number) =>
+				q("UPDATE cards SET column_id = $2 WHERE id = $1", [id, agentColumn]);
+			for (const deletedAt of [null, "2026-01-01"]) {
+				await q("UPDATE cards SET deleted_at = $2 WHERE id = $1", [
+					child.id,
+					deletedAt,
+				]);
+				await expect(leave(parent.id)).rejects.toEqual(
+					violation("cards_parent_fixed"),
+				);
+				await expect(toAgentBoard(parent.id)).rejects.toEqual(
+					violation("cards_parent_fixed"),
+				);
+			}
+			const alone = await h.task("Alone");
+			await toAgentBoard(alone.id);
+			await leave(alone.id);
+			await q("DELETE FROM cards WHERE id = $1", [alone.id]);
+			await q("DELETE FROM agent_boards WHERE id = $1", [agent.boardId]);
+		});
+
 		it("must be live before a deleted Subtask comes back", async () => {
 			const parent = await h.task();
 			const child = await h.subtask(parent.key);
