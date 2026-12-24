@@ -40,8 +40,10 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C3 | SPLIT into C3a and C3b | — | — | SPLIT | — |
 | C3a | Server: a Task's sprint and order in the database, reads for Tasks and Subtasks, leaving a project, a deletion or an agent board clears it, deleting a sprint releases its Tasks (S1.6) | — | AC1, AC4, AC10, AC12 | DONE | bc223132 |
 | C3b | Server: one endpoint to assign, order and take out a Task; agent-board cards are refused | — | AC2, AC4, AC10, AC12 | DONE | 7c310395 |
-| C4 | Server: create a Task in a sprint | — | AC2, AC4, AC10, AC12 | IN_PROGRESS | — |
-| C5 | Client: "No sprint", ordering and assigning by drag and by menu, adding a Task in a sprint | AC2 | AC12 | TODO | — |
+| C4 | Server: create a Task in a sprint | — | AC2, AC4, AC10, AC12 | DONE | 81298590 |
+| C5 | SPLIT into C5a and C5b | — | — | SPLIT | — |
+| C5a | Client: each sprint's Tasks and "No sprint" on Planning, moving and ordering through a menu | — | AC2, AC12 | IN_PROGRESS | — |
+| C5b | Client: dragging Tasks, and adding a Task in a sprint | AC2 | AC12 | TODO | — |
 | C6a | Server: start a sprint, one running per project, rules for a running sprint, refusals for turning off and deleting the project | — | AC1, AC3, AC10, AC12 | TODO | — |
 | C6b | Server: the append-only sprint log and its triggers, with the actor and a test per write path, also for a Task created in a running sprint; start writes the original scope with key and title | — | AC4 | TODO | — |
 | C7 | Server: end a sprint with carry-over, safe against concurrent changes | — | AC1, AC5, AC10, AC12 | TODO | — |
@@ -119,6 +121,22 @@ C1 creates the whole `tracker_sprints` table. Tests of C3 to C5 insert a running
 
 - 2026-12-24 C3b DONE 7c310395. With `RUN_INTEGRATION=1`: `tracker-task-sprints.integration.test.ts` 17 passed, three runs in a row. The run before those had one failure, a 404 on creating a Task in the test's setup. It did not come back; the cause was not proven, and it looks like the known loopback port clash (#321). `tracker-sprint-membership` 9, `tracker-sprints` 15, `tracker-epic-links` 17, `tracker-writes.merged` 13. Unit: `tracker-items.reorder.test.ts` 15. `make check` and the server type check → exit 0.
 - Added to the plan: the live event carries the Task's `key`, as the other item events do, so lists patch one row instead of reloading. No AC completed.
+
+- 2026-12-24 C4 plan review round 1: APPROVED, 0 CRITICAL, 3 WARNING (order of refusals, the project a phase names, a deterministic deletion test), all applied to the plan below. Note for C6b and C11: a Task inserted into a running sprint fires no update trigger, so `resolveCreateSprint` and the create path must write its log entry.
+
+### C4 reviewed plan
+
+Scope: S2.8, and S2.4 to S2.6 for a new Task. Only `POST /work-items` (and its `/tracker/items` alias), which Planning will use. `POST /cards` and the Subtask route stay as they are.
+
+- **Body.** `POST /work-items` accepts an optional `sprintId` (id or null). Null or absent creates the Task as today, unordered in "No sprint". `sprintIdField` is exported from `tracker-sprint-schemas.ts` and shared with the move endpoint's body.
+- **Check, in the create transaction.** After the other metadata is valid, for the project the metadata resolved to (a phase alone also names one), in this order, as the move endpoint does: null or absent skips it; no project, a 400 field error on `sprintId`; planning off, 409; a sprint that is missing, deleted, in another workspace or in another project, a 400 field error; ended, 409. The 409 answers carry the same `code` and text as the move endpoint. The conflict result gains an optional `code`; existing conflicts keep their body.
+- **Locks.** Creation already holds the workspace row exclusively, which every project and sprint write needs too. The sprint row is then locked `FOR NO KEY UPDATE`, before the Backlog column and the card. Every sprint write first takes the workspace row in shared mode, so none can hold a sprint while it waits for the creation.
+- **Write.** The insert sets `sprint_id` and `sprint_position` = last in that sprint (highest position of its live Tasks + gap). The create activity's payload gains the sprint id and name. A missing, ambiguous or full Backlog column, or any other refusal, rolls everything back, so no Task, activity or event exists. The code goes to a new `tracker-item-create-sprint.ts` so that `tracker-item-create-write.ts` (243 lines) stays below 300.
+- **Tests first.** `tracker-item-create-sprint.integration.test.ts`, as a non-manager: a Task created in a planned and in a running sprint is last in it, in the first Backlog column, reported in the response with its sprint, with one `card.created` event and the payload; null and absent; each refusal above leaves cards, activity and events unchanged; a missing and a full Backlog column create nothing; two creations at once get different positions; a creation that waits for a transaction deleting the sprint is refused; planning off with a foreign sprint gives 409 and with null 201; a phase alone with a sprint works; an ended sprint leaves a confirmed Done Epic Done. Then the existing create, Epic link and metadata suites, `make check` and `make typecheck`.
+
+### C4 result
+
+- 2026-12-24 C4 DONE 81298590. With `RUN_INTEGRATION=1`: `tracker-item-create-sprint.integration.test.ts` 9 passed; the existing `tracker-item-create-metadata`, `work-item-create-metadata`, `tracker-task-sprints`, `tracker-epic-links` and `tracker-writes.merged` suites pass. `make check` and `make typecheck` → exit 0. No AC completed.
 
 ## Amendments
 
