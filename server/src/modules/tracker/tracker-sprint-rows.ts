@@ -120,6 +120,26 @@ export async function listSprints(
 	return rows.map(serializeSprint);
 }
 
+/**
+ * Running and planned sprints of the workspace's live projects that plan in
+ * sprints, with the project's name, to filter Tasks by.
+ */
+export const listOpenSprints = (workspaceId: number) =>
+	db
+		.selectFrom("tracker_sprints as s")
+		.innerJoin("tracker_projects as p", "p.id", "s.project_id")
+		.select(["s.id", "s.name", "p.name as projectName"])
+		.where("p.workspace_id", "=", workspaceId)
+		.where("p.deleted_at", "is", null)
+		.where("p.sprints_enabled", "=", true)
+		.where("s.deleted_at", "is", null)
+		.where("s.ended_at", "is", null)
+		.orderBy("p.name")
+		.orderBy("p.id")
+		.orderBy(sql`s.started_at IS NULL`)
+		.orderBy("s.number")
+		.execute();
+
 /** The caller holds the project row, so the answer stays true until commit. */
 export async function hasRunningSprint(
 	trx: DBTransaction,

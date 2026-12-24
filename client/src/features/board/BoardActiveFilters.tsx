@@ -3,6 +3,7 @@ import { type RefObject, useLayoutEffect, useRef } from "react";
 import { linkClass, tagClass } from "../../shared/atomClasses";
 import { type BoardCardFilters, EMPTY_BOARD_FILTERS } from "./boardCardFilters";
 import {
+	type BoardFilterOption,
 	boardFilterOptionName,
 	useBoardFilterOptions,
 } from "./useBoardFilterOptions";
@@ -21,12 +22,14 @@ export function BoardActiveFilters({
 	onChange,
 	noMatches,
 	focusAfterClearRef,
+	sprints = [],
 }: {
 	filters: BoardCardFilters;
 	onChange: (filters: BoardCardFilters) => void;
 	/** True when filters are active and no card on the Board matches them. */
 	noMatches: boolean;
 	focusAfterClearRef?: RefObject<HTMLElement | null>;
+	sprints?: BoardFilterOption[];
 }) {
 	const options = useBoardFilterOptions();
 	const rowRef = useRef<HTMLDivElement>(null);
@@ -47,6 +50,11 @@ export function BoardActiveFilters({
 		active.push({
 			text: `Project: ${boardFilterOptionName(options.project, filters.projectId)}`,
 			clear: { projectId: null },
+		});
+	if (filters.sprintId !== null)
+		active.push({
+			text: `Sprint: ${boardFilterOptionName(sprints, filters.sprintId)}`,
+			clear: { sprintId: null },
 		});
 	if (filters.dueThisWeek)
 		active.push({ text: "Due this week", clear: { dueThisWeek: false } });

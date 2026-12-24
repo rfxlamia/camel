@@ -56,6 +56,19 @@ describe("hasActiveBoardFilters", () => {
 });
 
 describe("cardMatchesBoardFilters", () => {
+	it("matches cards of the chosen sprint only (#409)", () => {
+		const inSprint = filters({ sprintId: 61 });
+		expect(hasActiveBoardFilters(inSprint)).toBe(true);
+		const matches = (sprintId?: number | null) =>
+			cardMatchesBoardFilters(card({ sprintId }), inSprint, null);
+		expect([61, 62, null, undefined].map(matches)).toEqual([
+			true,
+			false,
+			false,
+			false,
+		]);
+	});
+
 	it("matches every card when no filter is set", () => {
 		expect(cardMatchesBoardFilters(card(), EMPTY_BOARD_FILTERS, null)).toBe(
 			true,

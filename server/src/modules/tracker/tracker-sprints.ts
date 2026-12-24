@@ -9,6 +9,7 @@ import { trackerIdParam } from "./tracker-schemas.js";
 import { endSprint } from "./tracker-sprint-end.js";
 import { sprintHistory } from "./tracker-sprint-history.js";
 import {
+	listOpenSprints,
 	listSprints,
 	type SprintActor,
 	type SprintRefusal,
@@ -76,6 +77,14 @@ const announce = (req: Request) =>
 		type: "tracker.project.updated",
 		actor: req.user!,
 	});
+
+trackerSprintsRouter.get(
+	"/tracker/sprints",
+	requireWorkspaceMember,
+	async (req, res) => {
+		res.json({ sprints: await listOpenSprints(req.workspace!.workspaceId) });
+	},
+);
 
 trackerSprintsRouter.get(
 	sprintsPath,

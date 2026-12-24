@@ -17,20 +17,14 @@ import { BoardKanban } from "./BoardKanban";
 import { BoardProjectCatalogSync } from "./BoardProjectCatalogSync";
 import BoardTimelinePanel from "./BoardTimelinePanel";
 import { BoardToolbar } from "./BoardToolbar";
-import {
-	type BoardCardFilters,
-	cardMatchesBoardFilters,
-	dueThisWeekWindow,
-	EMPTY_BOARD_FILTERS,
-	filterColumnCards,
-	hasActiveBoardFilters,
-} from "./boardCardFilters";
+import { filterColumnCards } from "./boardCardFilters";
 import type { CardSaveHandler } from "./CardView";
 import { columnsOfTasks, columnTasks } from "./columnTasks";
 import { WorkspaceBoardList } from "./UnifiedBoardList";
 import { useBoardDragInteractions } from "./useBoardDragInteractions";
+import { useBoardFilterState } from "./useBoardFilterState";
 import { useBoardPageActions } from "./useBoardPageActions";
-import { useWorkspaceToday } from "./useWorkspaceToday";
+import { useWorkspaceSprints } from "./useWorkspaceSprints";
 
 const NO_ITEMS: readonly WorkItem[] = [];
 
@@ -81,27 +75,16 @@ export function BoardPageSurface({
 						matchesSprint(card, sprint),
 		[projectId, epic, sprint],
 	);
-	// Filter ids belong to one workspace, so another workspace starts unfiltered.
 	const [listTools, setListTools] = useState<HTMLDivElement | null>(null);
-	const [filterState, setFilterState] = useState({
-		workspaceId: activeWorkspaceId,
-		filters: EMPTY_BOARD_FILTERS,
-	});
-	const filters =
-		filterState.workspaceId === activeWorkspaceId
-			? filterState.filters
-			: EMPTY_BOARD_FILTERS;
-	const setFilters = (next: BoardCardFilters) =>
-		setFilterState({ workspaceId: activeWorkspaceId, filters: next });
-	const timezone = activeWorkspace?.timezone;
-	const today = useWorkspaceToday(timezone, filters.dueThisWeek);
-	const cardFilter = useMemo(() => {
-		if (!hasActiveBoardFilters(filters)) return undefined;
-		const week =
-			today === null ? null : dueThisWeekWindow(new Date(), timezone);
-		return (card: Parameters<typeof cardMatchesBoardFilters>[0]) =>
-			cardMatchesBoardFilters(card, filters, week);
-	}, [filters, timezone, today]);
+	const { filters, setFilters, cardFilter } = useBoardFilterState(
+		activeWorkspaceId,
+		activeWorkspace?.timezone,
+	);
+	// A project's own Board gets its sprint from the page's filter.
+	const sprints = useWorkspaceSprints(
+		project ? null : activeWorkspaceId,
+		board,
+	);
 	const unplaced = project?.unplaced ?? NO_ITEMS;
 	// A task without a column keeps its due date in `endDate`.
 	const visibleUnplaced = cardFilter
@@ -180,6 +163,7 @@ export function BoardPageSurface({
 				<BoardProjectCatalogSync
 					board={board}
 					filters={filters}
+					sprints={sprints}
 					onChange={setFilters}
 					focusAfterDropRef={filterTriggerRef}
 				/>
@@ -208,6 +192,7 @@ export function BoardPageSurface({
 									onChange={setFilters}
 									triggerRef={filterTriggerRef}
 									hideProject={project !== undefined}
+									sprints={sprints.options}
 								/>
 							)
 						}
@@ -219,6 +204,7 @@ export function BoardPageSurface({
 						onChange={setFilters}
 						noMatches={boardViewMode !== "list" && noMatches}
 						focusAfterClearRef={filterTriggerRef}
+						sprints={sprints.options}
 					/>
 				)}
 

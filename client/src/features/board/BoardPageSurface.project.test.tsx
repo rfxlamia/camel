@@ -472,7 +472,8 @@ describe("shared columns on the project Board (#480)", () => {
 	const spyCreate = () =>
 		vi.spyOn(api, "createCard").mockResolvedValue(card(99, "New", mine));
 
-	it("offers no Project filter", async () => {
+	it("offers no Project or Sprint filter", async () => {
+		const sprints = vi.spyOn(api, "listWorkspaceSprints");
 		await renderBoard();
 		const panel = openFilters();
 
@@ -480,6 +481,8 @@ describe("shared columns on the project Board (#480)", () => {
 		expect(panel.getByRole("group", { name: "Label" })).toBeTruthy();
 		expect(panel.getByText("Assignee")).toBeTruthy();
 		expect(panel.queryByText(/project/i)).toBeNull();
+		expect(panel.queryByText(/sprint/i)).toBeNull();
+		expect(sprints).not.toHaveBeenCalled();
 	});
 
 	it("has no controls that change the shared columns", async () => {

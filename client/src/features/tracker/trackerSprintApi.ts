@@ -57,6 +57,12 @@ export function createTrackerSprintApi(request: ApiRequest) {
 				`/workspaces/${workspaceId}/tracker/projects/${projectId}/sprints`,
 			),
 
+		/** Running and planned sprints of every project that plans in sprints. */
+		listWorkspaceSprints: (workspaceId: number) =>
+			request<{
+				sprints: { id: number; name: string; projectName: string }[];
+			}>(`/workspaces/${workspaceId}/tracker/sprints`),
+
 		createTrackerSprint: (
 			workspaceId: number,
 			projectId: number,

@@ -437,6 +437,46 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project sprints API", () => {
 		]);
 	});
 
+	it("lists the workspace's running and planned sprints by project (S7.2)", async () => {
+		const list = async (ws = BASE) =>
+			request(app).get(`/api/workspaces/${ws}/tracker/sprints`);
+		const [alpha, off, gone, foreign] = [
+			await insertProject("Alpha"),
+			await insertProject("Off", { enabled: false }),
+			await insertProject("Gone", { deleted: true }),
+			await insertProject("Foreign", { ws: BASE + 1 }),
+		];
+		await pool.query(
+			"UPDATE tracker_projects SET name = 'Beta' WHERE id = $1",
+			[projectId],
+		);
+		const day = "2026-12-01T00:00:00Z";
+		const [planned, running] = [
+			await insertSprint(1),
+			await insertSprint(2, day),
+		];
+		await insertSprint(3, day, day);
+		await pool.query(
+			"UPDATE tracker_sprints SET deleted_at = now() WHERE id = $1",
+			[await insertSprint(4)],
+		);
+		const first = await insertSprint(9, null, null, alpha);
+		for (const project of [off, gone, foreign])
+			await insertSprint(1, null, null, project);
+
+		const res = await list();
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({
+			sprints: [
+				{ id: first, name: "Sprint 9", projectName: "Alpha" },
+				{ id: running, name: "Sprint 2", projectName: "Beta" },
+				{ id: planned, name: "Sprint 1", projectName: "Beta" },
+			],
+		});
+		// Someone who is not a member does not learn that the workspace exists.
+		expect((await list(BASE + 1)).status).toBe(404);
+	});
+
 	it("keeps impossible sprints out of the database", async () => {
 		await insertSprint(1, "2026-12-01T08:00:00Z");
 		await expect(insertSprint(2, "2026-12-02T08:00:00Z")).rejects.toMatchObject(
