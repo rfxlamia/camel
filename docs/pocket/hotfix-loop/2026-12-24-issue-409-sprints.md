@@ -16,13 +16,13 @@ Scenario numbers point to the spec. An AC holds only when every scenario it name
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
 | AC1 | Plan sprints: S1.1 to S1.9. Check: server integration tests for every rule and refusal, including 403 for create, edit, delete, start and end by a non-manager; client tests for the forms and that a non-manager sees none of those five actions. | PASS | See "C10a result" (6c92263d) |
-| AC2 | Plan Tasks: S2.1 to S2.9. Every drag on Planning has an equal menu action for keyboard and touch. Check: server integration tests, as a member who is not a manager, for every rule and refusal (S2.5, S2.6, Subtask and Epic 400; stale version 409; a missing or full Backlog column creates nothing), comparing status, column, Board position and List position before and after each change; client tests for drag, the menu action, adding a Task, and which groups and Tasks show. | PASS | See "C5b result" (186ec655) |
+| AC2 | Plan Tasks: S2.1 to S2.9. Every drag on Planning has an equal menu action for keyboard and touch. Check: server integration tests, as a member who is not a manager, for every rule and refusal (S2.5, S2.6, Subtask and Epic 400; stale version 409; a missing or full Backlog column creates nothing), comparing status, column, Board position and List position before and after each change; client tests for drag, the menu action, adding a Task, and which groups and Tasks show. | PASS | See "C5b result" (186ec655), "C17 result" (4375c405) |
 | AC3 | Start and run: S3.1 to S3.6. Check: server integration tests, S3.3 with two concurrent requests; client test for starting and the overdue mark. | PASS | See "C9 result" (b5c3502f) |
-| AC4 | Change a running sprint: S3.7, S3.7b, S3.8, S3.9. Check: server integration tests: adding and taking out by a member who is not a manager records actor, time and direction, also for a Task created in the running sprint; taking out a completed Task with a stale version gets 409; completing, reopening and canceling record their time and the Task stays; one test per write path (Board PATCH, move and delete; Tracker PATCH and delete; My Work; column change and column deletion; GitHub; project deletion for planned sprints; reopening a completed Task by creating or reopening a Subtask under it); deleting a workspace that has a running sprint with Tasks succeeds; every departure path (Board PATCH and delete, Tracker PATCH and delete, column deletion, project deletion) clears the sprint of a Task in a planned sprint, and each path a member can trigger on a running sprint records that member as actor. Client tests on Planning: taking out a completed Task asks, canceling the question changes nothing, and a canceled Task does not ask. | PASS | See "C9 result" (b5c3502f) |
+| AC4 | Change a running sprint: S3.7, S3.7b, S3.8, S3.9. Check: server integration tests: adding and taking out by a member who is not a manager records actor, time and direction, also for a Task created in the running sprint; taking out a completed Task with a stale version gets 409; completing, reopening and canceling record their time and the Task stays; one test per write path (Board PATCH, move and delete; Tracker PATCH and delete; My Work; column change and column deletion; GitHub; project deletion for planned sprints; reopening a completed Task by creating or reopening a Subtask under it); deleting a workspace that has a running sprint with Tasks succeeds; every departure path (Board PATCH and delete, Tracker PATCH and delete, column deletion, project deletion) clears the sprint of a Task in a planned sprint, and each path a member can trigger on a running sprint records that member as actor. Client tests on Planning: taking out a completed Task asks, canceling the question changes nothing, and a canceled Task does not ask. | PASS | See "C9 result" (b5c3502f), "C17 result" (4375c405) |
 | AC5 | End: S4.1 to S4.9. Starting an ended sprint is refused with 409 and changes nothing. Check: server integration tests; S4.3 with a forced failure after the new sprint is created that leaves no change; S4.7 with repeated concurrent completes, adds and moves, asserting after each run no 500, no open Task left in the ended sprint, and a history that matches what each response reported; client test for the summary and choices. | PASS | See "C10a result" (6c92263d) |
 | AC6 | History: S5.1, S5.2. Check: server integration test that reads the history, applies every change S5.2 names and reads the same again; client test. | PASS | See "C10b result" (5efc19fa) |
 | AC7 | Notify managers: S6.1 to S6.5. Check: server integration tests, S6.2 also with concurrent changes, S6.5 with one test per departure path (Board PATCH and delete, Tracker PATCH and delete, column deletion), each also showing that the actor is not notified; client test for the text and the link. | PASS | See "C11 result" (1d5ccc35) |
-| AC8 | Reminders: S6.6. Check: server integration tests with a workspace time zone other than UTC: start-day and end-day reminders, none for a sprint already started on its start day, recipients per S6.4, and one reminder when two runs happen at once; client test that a reminder opens the project's Planning. | PASS | See "C12 result" (4a4c99f0) |
+| AC8 | Reminders: S6.6. Check: server integration tests with a workspace time zone other than UTC: start-day and end-day reminders, none for a sprint already started on its start day, recipients per S6.4, and one reminder when two runs happen at once; client test that a reminder opens the project's Planning. | PASS | See "C12 result" (4a4c99f0), "C17 result" (4375c405) |
 | AC9 | Filter by sprint: S7.1 to S7.3. Check: client tests for the project and workspace views. | PASS | See "C13b result" (66dde6f3) |
 | AC10 | Turn off and on, and project deletion: S1.10, S8.1 to S8.4 with S8.1b, S9.1, S9.2. Check: server integration tests, S1.10 with one refusal each for create, edit, delete, start, end, assign, order and take out, S8.1b with concurrent requests; client tests, also that the settings and preset dialogs no longer say sprints are still being built. | PASS | See "C14b result" (76452f21) |
 | AC11 | Task page: a Task of a project with sprint planning on has a Sprint field that shows its sprint and changes it under the same rules as Planning, including the question before taking out a completed Task. A Subtask shows its Task's sprint read-only. Check: client tests for changing, the question and the read-only Subtask. | PASS | See "C14a result" (e219bb17) |
@@ -62,7 +62,7 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C15a | A column deletion announces each card it removes | — | AC12 | DONE | 13117601 |
 | C15b | Proof of the live updates, and the browser walkthrough | AC12, AC13 | — | DONE | 893710e4 |
 | C16 | Hardening: the API surface test lists the sprint methods | — | — | DONE | b3739a90 |
-| C17 | Hardening: tests for the gaps of the first audit | — | AC2, AC4, AC8 | IN_PROGRESS | — |
+| C17 | Hardening: tests for the gaps of the first audit | — | AC2, AC4, AC8 | DONE | 4375c405 |
 
 C1 creates the whole `tracker_sprints` table. Tests of C3 to C5 insert a running sprint directly. Every server chunk publishes the live event of the writes it adds. Start is not offered in the client before C9, and C10a follows it in the same pull request, so no released version can start a sprint it cannot end.
 
@@ -480,6 +480,23 @@ Found by `make test-gate` at close-out: `client/src/api.test.ts` lists every met
 ### C16 result
 
 - 2026-12-24 C16 DONE b3739a90. The gate had failed on this test alone (server 1930 passed; client 1 failed, 3539 passed). Now `api.test.ts`: 67 passed.
+
+- 2026-12-24 Close-out round 1. `make test-gate` at 825c9e11: exit 0, server 1930 passed, client 3540 passed. `make test-integration` on the own database: 3003 passed, 4 failed; three of the four pass alone twice (loopback port clash, #321), and `work-items.merged` passes with `TZ=UTC`.
+- 2026-12-24 AC audit round 1: FAIL. AC2, AC4 and AC8 NOT_MET because tests were missing; the auditor found the behaviour right. The other ten were MET, with no closing keyword in the commits.
+- 2026-12-24 C17 plan review round 1: APPROVED with 3 WARNINGs and 4 NOTEs, all applied, the two optional ones too.
+
+### C17 reviewed plan
+
+The first audit found the behaviour right but these parts of the "Check:" clauses unproved. Only tests change; a test that finds a defect leads to a chunk of its own.
+
+1. AC2, `tracker-task-sprints.integration.test.ts`: the Subtask, Epic, no-project and other-project refusals of the sprint endpoint run as the plain member; the create path refuses a sprint on a Subtask and on an Epic for that member too, wherever a request can name one.
+2. AC4, `tracker-sprint-log.integration.test.ts`: finishing, reopening and canceling record the member as actor and a time between the start and the end of the request; so does reopening a finished Task by creating or reopening a Subtask.
+3. AC8, client: in `NotificationBellPopover.test.tsx` a `sprint_reminder` opens the project's Planning, like `sprint_changed`.
+4. AC8, server: a test that the notification scheduler's tick calls the sprint reminders, and fails without that call.
+
+### C17 result
+
+- 2026-12-24 C17 DONE 4375c405. `tracker-task-sprints` 17 passed, `tracker-item-create-sprint` 9, `tracker-sprint-log` 28 (1 new), `scheduler-tick` 1 (new; it fails without the call), `NotificationBellPopover` 34 (1 new). No product code changed. `make check`, `make typecheck` → exit 0.
 
 ## Amendments
 
