@@ -379,6 +379,16 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("ending a sprint", () => {
 		await refuses(() => end({ version: 3 }), 409, "sprint_ended");
 	});
 
+	it("is refused while planning is off (S1.10)", async () => {
+		await start();
+		// The settings refuse this while a sprint runs, so store it directly.
+		await q(
+			"UPDATE tracker_projects SET sprints_enabled = false WHERE id = $1",
+			[h.project],
+		);
+		await refuses(() => end(), 409, "sprints_off");
+	});
+
 	it("is for managers of a live project (S1.7, S1.9)", async () => {
 		await start();
 		Object.assign(currentUser, PLAIN);

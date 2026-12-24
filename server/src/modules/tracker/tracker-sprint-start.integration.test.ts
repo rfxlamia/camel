@@ -359,6 +359,40 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("while a sprint runs", () => {
 		}
 	});
 
+	it("keeps planned sprints and their Tasks while off (S8.3)", async () => {
+		const ids = [await plan(), await plan()];
+		const [a, b, c] = [
+			await taskIn(ids[0], "A"),
+			await taskIn(ids[0], "B"),
+			await taskIn(ids[1], "C"),
+		];
+		const { version } = await h.item(b.key);
+		await h.patch(`/work-items/${b.key}/sprint`, {
+			version,
+			sprintId: ids[0],
+			afterKey: a.key,
+		});
+		const read = async () => ({
+			sprints: (await h.get(`/tracker/projects/${h.project}/sprints`)).body
+				.sprints,
+			tasks: await Promise.all(
+				[a, b, c].map(async ({ key }) => {
+					const { sprintId, sprintPosition } = await h.item(key);
+					return { sprintId, sprintPosition };
+				}),
+			),
+		});
+		const before = await read();
+		expect(before.sprints.map(({ id }: { id: number }) => id)).toEqual(ids);
+		expect(before.tasks[1].sprintPosition).toBeLessThan(
+			before.tasks[0].sprintPosition as number,
+		);
+		expect((await settings({ sprintsEnabled: false })).status).toBe(200);
+		expect((await read()).sprints).toEqual([]);
+		expect((await settings({ sprintsEnabled: true })).status).toBe(200);
+		expect(await read()).toEqual(before);
+	});
+
 	it("starts or turns off, never both (S8.1b)", async () => {
 		for (let round = 0; round < 6; round++) {
 			const id = await plan();

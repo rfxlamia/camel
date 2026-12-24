@@ -2772,6 +2772,45 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 		expect(screen.queryByLabelText("Filter by sprint")).toBeNull();
 	});
 
+	it("goes with sprint planning, and comes back with its sprints (S8.2, S8.3)", async () => {
+		const parked = { ...next, startDate: "2026-12-28" };
+		const store = (sprintsEnabled: boolean) => {
+			mockListTrackerProjects.mockImplementation(async () => [
+				{ ...planned, sprintsEnabled },
+			]);
+			apiMock.listTrackerSprints.mockResolvedValue({
+				sprints: sprintsEnabled ? [parked, ended] : [ended],
+			});
+		};
+		const group = (name: string) => screen.queryByRole("region", { name });
+		const history = () => screen.queryByRole("button", { name: /Sprint 0/ });
+		store(true);
+		open("/projects/1?view=planning");
+		expect(
+			await screen.findByRole("region", { name: "Sprint 2" }),
+		).toBeTruthy();
+		expect(within(group("Sprint 2")!).getByText("Refund")).toBeTruthy();
+		expect(group("No sprint")).toBeTruthy();
+		expect(history()).toBeTruthy();
+
+		store(false);
+		act(() => emit({ type: "tracker.project.updated" }));
+		await waitFor(() => expect(group("Sprint 2")).toBeNull());
+		expect(group("No sprint")).toBeNull();
+		expect(history()).toBeTruthy();
+		view("List");
+		expect(shownTasks()).toEqual(ALL);
+		expect(screen.queryByLabelText("Filter by sprint")).toBeNull();
+
+		store(true);
+		act(() => emit({ type: "tracker.project.updated" }));
+		await field();
+		view("Planning");
+		await waitFor(() =>
+			expect(within(group("Sprint 2")!).getByText("Refund")).toBeTruthy(),
+		);
+	});
+
 	it("still filters when the sprints cannot be loaded", async () => {
 		apiMock.listTrackerSprints.mockRejectedValue(new Error("offline"));
 		open("/projects/1?sprint=61");
@@ -3036,6 +3075,32 @@ describe("TrackerProjectPage project settings", () => {
 		expect(box(dialog, "Sprint planning").checked).toBe(sprintsEnabled);
 		expect(box(dialog, "Sprint planning").disabled).toBe(false);
 		expect(box(dialog, "Time estimates").disabled).toBe(false);
+	});
+
+	it("explains sprint planning and says that only estimates are missing", async () => {
+		render(<TrackerProjectPage />);
+		await openSettings();
+		const text = screen.getByRole("dialog").textContent;
+		expect(text).toContain(
+			"Turning sprint planning off hides planned sprints and keeps them.",
+		);
+		expect(text).toContain("Estimates are still being built");
+		expect(text).not.toMatch(/sprints[^.]*still being built/i);
+	});
+
+	it("keeps sprint planning on while a sprint runs, and says why (S8.1)", async () => {
+		const reason = "End the running sprint first.";
+		mockListTrackerProjects.mockImplementation(async () => [
+			{ ...managed, sprintsEnabled: true },
+		]);
+		mockUpdateSettings.mockRejectedValueOnce(
+			new ApiError(reason, 409, "sprint_running"),
+		);
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		fireEvent.click(box(dialog, "Sprint planning"));
+		expect(await dialog.findByText(reason)).toBeTruthy();
+		expect(box(dialog, "Sprint planning").checked).toBe(true);
 	});
 
 	it("turns sprint planning on and off with the current version", async () => {

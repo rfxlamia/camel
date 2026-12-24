@@ -220,9 +220,16 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("a Task's sprint", () => {
 		expect(res.status).toBeLessThan(300);
 		expect(await sprintOf(placed.id)).toEqual(OUT);
 		expect(await sprintOf(unplaced.id)).toEqual(OUT);
-		expect((await h.get(`/tracker/projects/${h.project}/sprints`)).status).toBe(
-			404,
-		);
+		const path = `/tracker/sprints/${sprint}`;
+		for (const answer of [
+			h.get(`/tracker/projects/${h.project}/sprints`),
+			h.get(`${path}/history`),
+			h.patch(path, { version: 1, goal: "Late" }),
+			h.post(`${path}/start`, { version: 1 }),
+			h.post(`${path}/end`, { version: 1, moveTo: null }),
+			remove(path, { version: 1 }),
+		])
+			expect((await answer).status).toBe(404);
 	});
 
 	it("ends when the sprint is deleted, and nothing else changes (S1.6)", async () => {

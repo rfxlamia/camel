@@ -126,6 +126,7 @@ export default function TrackerProjectPresetDialog({
 			>
 				<TrackerProjectFirstSteps
 					preset={preset}
+					sprintsEnabled={settings.sprintsEnabled}
 					openRef={openRef}
 					onOpen={onOpen}
 					onTour={onTour}
@@ -191,8 +192,8 @@ export default function TrackerProjectPresetDialog({
 				/>
 			)}
 			<p className="mt-1 text-muted text-sm">
-				Sprints and estimates are still being built, so this only saves your
-				team's choice. You can change it in Project settings.
+				Estimates are still being built, so the Time estimates setting only
+				saves your team's choice. You can change both in Project settings.
 			</p>
 
 			{error && (

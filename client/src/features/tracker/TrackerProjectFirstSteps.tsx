@@ -7,6 +7,8 @@ import type { ProjectPreset } from "./trackerProjectPresets";
 
 interface Props {
 	preset: ProjectPreset;
+	/** Whether the project was saved with sprint planning on. */
+	sprintsEnabled: boolean;
 	openRef: RefObject<HTMLButtonElement | null>;
 	onOpen: () => void;
 	/** Opens the project and starts its tour. */
@@ -17,18 +19,20 @@ interface Props {
 /** What to do first in a project that starts from `preset`. */
 export function TrackerProjectFirstSteps({
 	preset,
+	sprintsEnabled,
 	openRef,
 	onOpen,
 	onTour,
 	onDone,
 }: Props) {
 	const stepsId = useId();
+	const steps = (sprintsEnabled && preset.sprintSteps) || preset.steps;
 	return (
 		<>
 			<div id={stepsId} className="mt-1 text-sm">
 				<p>Good first steps for {preset.name}:</p>
 				<ol className="mt-2 list-decimal space-y-2 pl-5">
-					{preset.steps.map((step) => (
+					{steps.map((step) => (
 						<li key={step}>{step}</li>
 					))}
 				</ol>
