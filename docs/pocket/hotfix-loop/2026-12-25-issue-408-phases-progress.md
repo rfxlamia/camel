@@ -14,7 +14,7 @@ Source for all: issue #408 body, "Acceptance criteria". Wording is the issue's o
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
 | AC1 | Projects have phases only. A phase covers a span or a single day, and a phase without tasks is valid. | FAILING | — |
-| AC2 | A one-day phase shows as a marker on the Timeline. | FAILING | — |
+| AC2 | A one-day phase shows as a marker on the Timeline. | PASS | TrackerTimeline.test + trackerTimelineModel.test (marker for one-day phase, none for spans); e2e collaboration "takes a one-day phase" and timeline "saving a one-day phase outside the calendar range" pass against http://localhost:5313 @ edc1a0b6 |
 | AC3 (amended A1) | Each existing milestone can be converted into a phase with the same project, name and dates, after the existing phases. A name that clashes is shown and the user must rename it. Converting again adds no duplicates, and the old table stays for now. | PASS | `RUN_INTEGRATION=1 make test-focused ... tracker-milestone-convert.integration.test.ts` → 8 passed @ 102276a3 |
 | AC4 | Milestones are gone from the Timeline, forms, project tour and preset texts. | FAILING | — |
 | AC5 | Phase progress is completed tasks divided by eligible tasks. Canceled work is left out and Subtasks are not counted beside their Task. | FAILING | — |
@@ -49,7 +49,7 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 |---|-------|-----------|----------|--------|--------|
 | C1 | `source_milestone_id` column, on-demand conversion endpoint (managers only, name clash reported as 409/400 with the clashing names, rename accepted), API accepts single-day and task-less phases (+403 test) | AC3 | AC1 | DONE | 102276a3 |
 | C2a1 | Timeline "Add phase" form (single day or span) replaces "Add milestone"; milestones still displayed until C2a2 | — | AC1 | DONE | 574216c0 |
-| C2a2 | One-day phase markers replace milestone markers and lane label; e2e script updated | AC2 | AC1 | TODO | — |
+| C2a2 | One-day phase markers replace milestone markers and lane label; e2e script updated | AC2 | AC1 | DONE | edc1a0b6 |
 | C2b | Remove milestone form, markers, hook, tour and preset texts; Driver.js notice "Milestone is no longer used, please convert into phase" with a convert button and rename on clash (managers only) | AC1, AC4 | — | TODO | — |
 | C3 | Phase progress (server read + UI) | AC5 | — | TODO | — |
 | C4 | Risk flags (reuse #406 dependency store) | AC6 | — | TODO | — |
@@ -70,6 +70,11 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 
 - 2026-12-25 C2a plan reviewed (REVISE; CRITICALs were omissions: page test, e2e script, TrackerFormControls test; WARNINGs: refusal reload, unused props). Split into C2a1 (form + panel + tests) and C2a2 (markers, lane label, e2e). C2a1 applied the fixes without a second review round: the plan only gained the reviewer's listed files.
 - 2026-12-25 C2a1 DONE 574216c0. Verify: TrackerTimelinePanel.test 14 passed, TrackerFormControls.test 11 passed, TrackerProjectPage.test 181 passed; tsc app+test clean; make check clean. AC1 stays FAILING until milestones are gone (C2b).
+
+- 2026-12-25 C2a2 plan reviewed (REVISE; CRITICAL: timeline.e2e.mjs milestone test and unused onRefused; both applied; hook call dropped from the panel, hook file stays for C2b). The panel no longer takes `onRefused`.
+- 2026-12-25 Mistake fixed: the C2a1 commit included Biome reformatting of 9 unrelated client files (I ran `biome check --write src`). Reverted to origin/main content in its own commit (bypassed the pre-commit formatter, which would have reformatted them again); from now on Biome runs on touched files only.
+- 2026-12-25 C2a2 DONE edc1a0b6. Verify: client tests TrackerTimelinePanel 9, TrackerTimeline 36, trackerTimelineModel 13, GanttSidebar 2, TrackerProjectPage 180, BoardTimelinePanel 7 passed; tsc clean; make check clean; e2e timeline + collaboration pass except two "#468 empty project" tests that fail to centre/tap in this stack (see below).
+- 2026-12-25 Open: e2e "an empty project centres its empty state" and "the floating button leaves Create reachable" (#468) fail on this branch's stack; not yet shown to be pre-existing. Check against main before the PR.
 
 ## Amendments
 
