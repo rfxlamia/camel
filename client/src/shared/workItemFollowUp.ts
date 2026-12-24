@@ -18,8 +18,11 @@ export type FollowedItem = {
 type CompleteTask = (task: WorkItem, statusId: number) => Promise<unknown>;
 
 const completionListeners = new Set<() => void>();
-/** Tasks with an offer on screen or on its way. */
-const offered = new Set<string>();
+/**
+ * Tasks with an offer on screen or on its way. `again` is set when another
+ * Subtask closed since the Task was asked for, so that answer may be too old.
+ */
+const offered = new Map<string, { again: boolean }>();
 
 /** For pages that do not follow live events. */
 export function subscribeToOfferedCompletions(
@@ -121,11 +124,20 @@ async function offerToComplete(
 	complete: CompleteTask,
 ): Promise<boolean> {
 	const id = `${workspaceId}:${key}`;
-	if (offered.has(id)) return false;
-	offered.add(id);
+	const running = offered.get(id);
+	if (running) {
+		running.again = true;
+		return false;
+	}
+	const offer = { again: false };
+	offered.set(id, offer);
 	try {
-		// Without the Task there is no offer; the write itself went through.
-		const task = await readyTask(workspaceId, key).catch(() => null);
+		let task: WorkItem | null;
+		do {
+			offer.again = false;
+			// Without the Task there is no offer; the write itself went through.
+			task = await readyTask(workspaceId, key).catch(() => null);
+		} while (!task && offer.again);
 		if (!task) return false;
 		const yes = await askWorkItemPrompt({
 			kind: "complete",

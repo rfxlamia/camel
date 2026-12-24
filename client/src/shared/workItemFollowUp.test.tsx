@@ -175,6 +175,21 @@ describe("after the last open Subtask closes", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
+	it("offers when the last Subtask closes while an older read is on its way", async () => {
+		const stillOpen = task({ subtasks: { done: 0, total: 1, canceled: 0 } });
+		const calls = serve([stillOpen, task()], stored);
+		renderPromptHost();
+		await act(async () => {
+			followUpWorkItem(7, open, done);
+			for (const key of ["CA-9", "CA-10"])
+				followUpWorkItem(7, { ...open, key }, { ...done, key });
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		});
+		expect(calls).toHaveLength(2);
+		await press("Not now");
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
 	it("warns about the Task's own checklist after the yes", async () => {
 		serve([task()], () => ({
 			body: task({
