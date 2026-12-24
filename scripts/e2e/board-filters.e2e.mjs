@@ -88,7 +88,7 @@ async function json(path) {
 
 /**
  * Creates a task and takes its column away. That sends no event, so an open
- * board shows it in its column until the next change. Returns its key.
+ * page still has it in its column. Returns its key.
  */
 async function createUnplaced(data) {
 	await createCard({ columnId, ...data });
@@ -940,12 +940,14 @@ test("tasks without a column show in Board, List and Timeline, and looking place
 			await createUnplaced({ title: DATED, projectId, labelIds: [label.id] }),
 		);
 		keys.push(await createUnplaced({ title: PLAIN }));
-		// Its event also makes the open board forget both cards.
 		const dated = await page.request.patch(wsApi(`/work-items/${keys[0]}`), {
 			headers: await csrfHeaders(),
 			data: { version: 1, endDate: todayIn(timezone) },
 		});
 		assert.equal(dated.status(), 200, "dating the task should succeed");
+		// Losing a column sent no event, so come back to a Tasks that loads anew.
+		await gotoMyWork();
+		await gotoBoard();
 		const before = await rows();
 		assert.deepEqual(
 			before.map((row) => row.columnId),

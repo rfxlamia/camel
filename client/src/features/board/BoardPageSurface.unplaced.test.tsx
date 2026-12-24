@@ -36,6 +36,33 @@ vi.mock("@dnd-kit/core", async (importOriginal) => {
 	};
 });
 
+/** The board's live stream, which a test drives with `send`. */
+const live = vi.hoisted(() => {
+	type Event = {
+		type: string;
+		payload?: { key: string };
+		trackerItemId?: number;
+	};
+	const registry = () => {
+		const handlers = new Set<(event: never) => void>();
+		const subscribe = (handler: (event: never) => void) => {
+			handlers.add(handler);
+			return () => void handlers.delete(handler);
+		};
+		return { handlers, subscribe };
+	};
+	const card = registry();
+	const tracker = registry();
+	return {
+		card,
+		tracker,
+		dispatch: (event: Event) => {
+			const { handlers } = event.type.startsWith("card.") ? card : tracker;
+			for (const handler of [...handlers]) handler(event as never);
+		},
+	};
+});
+
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({
 		activeWorkspaceId: workspace.id,
@@ -127,12 +154,15 @@ const placed = board.flatMap(({ id, cards }) =>
 
 function Page({
 	columns,
-	tick = 1,
+	connection = 1,
+	loaded = 1,
 	project,
 }: {
 	columns: Column[] | null;
+	/** Goes up when the live stream connects again. */
+	connection?: number;
 	/** Goes up with every loaded board. */
-	tick?: number;
+	loaded?: number;
 	project?: Parameters<typeof BoardPageSurface>[0]["project"];
 }) {
 	const toast = useToastState();
@@ -148,19 +178,19 @@ function Page({
 					metrics: null,
 					activity: [],
 					loadError: false,
-					refreshTick: tick,
+					refreshTick: loaded,
 					refresh: async () => {},
 					cancelScheduledRefresh: () => {},
 					saveCard: async () => "saved",
 					deleteCard: async () => {},
 					agentEvents: [],
-					connectionRevision: 0,
+					connectionRevision: connection,
 					clearAgentEvents: () => {},
 					clearFollowUpAgentEvents: () => {},
 					ticketIntakeEvents: [],
-					subscribeTrackerEvents: () => () => {},
+					subscribeTrackerEvents: live.tracker.subscribe,
 					subscribeFocusEvents: () => () => {},
-					subscribeCardEvents: () => () => {},
+					subscribeCardEvents: live.card.subscribe,
 					subscribeMembershipEvents: () => () => {},
 					refreshTrackerList: () => {},
 					registerRefreshTrackerList: () => {},
@@ -189,6 +219,8 @@ async function open(props: PageProps = { columns: board }) {
 	return (next: PageProps) => act(async () => result?.rerender(view(next)));
 }
 
+const send = (event: Parameters<typeof live.dispatch>[0]) =>
+	act(async () => live.dispatch(event));
 const list = () => vi.mocked(api.listWorkItems);
 const group = () => screen.queryByRole("region", { name: "Unplaced" });
 const tasks = () =>
@@ -204,6 +236,7 @@ beforeEach(() => {
 		loose(31, "Old idea"),
 		loose(32, "Older idea"),
 	]);
+	vi.spyOn(api, "getWorkItem");
 	vi.spyOn(api, "getWorkspaceMembers").mockResolvedValue({ members: [] });
 	vi.spyOn(api, "listTrackerVocabularies").mockResolvedValue([]);
 	vi.spyOn(api, "listTrackerProjects").mockResolvedValue([]);
@@ -250,36 +283,75 @@ describe("Unplaced on the workspace Board (#490)", () => {
 		expect(screen.getByRole("button", { name: /^Filters/ })).toBeTruthy();
 	});
 
-	it("lets go of a task that got a column elsewhere, and never shows it twice", async () => {
+	it("follows one task by its events, without loading the list again", async () => {
 		const update = await open();
-		const withIdea = [
-			column(1, "Ready", [...board[0].cards, card(31, "Old idea")]),
-			board[1],
-		];
-		// The board arrives before the list does.
-		list().mockReturnValue(new Promise(() => {}));
-		await update({ columns: withIdea, tick: 2 });
+		vi.mocked(api.getWorkItem).mockResolvedValueOnce(
+			loose(32, "Older idea, renamed", { version: 2 }),
+		);
+		await send({ type: "tracker.updated", trackerItemId: 32 });
+		expect(within(group()!).getByText("Older idea, renamed")).toBeTruthy();
+
+		// It gets a column elsewhere. The board shows it first, and only once.
+		await update({
+			columns: [
+				column(1, "Ready", [...board[0].cards, card(31, "Old idea")]),
+				board[1],
+			],
+		});
+		expect(tasks()).toEqual(["/tracker/CAM-32"]);
+		vi.mocked(api.getWorkItem).mockResolvedValueOnce({
+			...loose(31, "Old idea", { version: 2 }),
+			source: "board",
+			columnId: 1,
+		});
+		await send({ type: "card.moved", payload: { key: "CAM-31" } });
+		await update({ columns: board });
 		expect(tasks()).toEqual(["/tracker/CAM-32"]);
 
-		list().mockResolvedValue([...placed, loose(32, "Older idea, renamed")]);
-		await update({ columns: withIdea, tick: 3 });
-		expect(within(group()!).getByText("Older idea, renamed")).toBeTruthy();
-		expect(screen.getAllByText("Old idea")).toHaveLength(1);
+		await send({ type: "tracker.deleted", trackerItemId: 32 });
+		expect(group()).toBeNull();
+		expect(list()).toHaveBeenCalledOnce();
 	});
 
-	it("ignores an answer that a newer one overtook", async () => {
+	it("does not load the list again when a card moves", async () => {
+		const update = await open();
+		vi.mocked(api.getWorkItem).mockResolvedValueOnce({
+			...placed[0],
+			version: 2,
+		});
+		await send({ type: "card.moved", payload: { key: "CAM-1" } });
+		await update({ columns: [...board], loaded: 2 });
+		expect(list()).toHaveBeenCalledOnce();
+	});
+
+	it("loads again after a reconnect, and ignores an older answer", async () => {
 		const replies: ((rows: WorkItem[]) => void)[] = [];
 		list().mockImplementation(
 			() => new Promise((resolve) => void replies.push(resolve)),
 		);
 		const update = await open();
-		await update({ columns: board, tick: 2 });
+		await update({ columns: board, connection: 2 });
 		await act(async () => replies[1]([loose(32, "Newer")]));
 		await act(async () => replies[0]([loose(31, "Older")]));
 		expect(tasks()).toEqual(["/tracker/CAM-32"]);
 	});
 
-	it("never shows another workspace's tasks", async () => {
+	it("does not bring back a task deleted while the list loads", async () => {
+		const update = await open();
+		let reply: (rows: WorkItem[]) => void = () => {};
+		list().mockReturnValue(
+			new Promise((resolve) => {
+				reply = resolve;
+			}),
+		);
+		await update({ columns: board, connection: 2 });
+		await send({ type: "tracker.deleted", trackerItemId: 31 });
+		await act(async () => reply([loose(31, "Old idea"), loose(32, "Older")]));
+		expect(tasks()).toEqual(["/tracker/CAM-32"]);
+	});
+
+	it("never shows another workspace's tasks, not even under the same key", async () => {
+		list().mockResolvedValue([loose(31, "Ours", { version: 9 })]);
 		const update = await open();
 		let reply: (rows: WorkItem[]) => void = () => {};
 		list().mockReturnValue(
@@ -288,11 +360,12 @@ describe("Unplaced on the workspace Board (#490)", () => {
 			}),
 		);
 		workspace.id = 8;
-		await update({ columns: null, tick: 1 });
-		await update({ columns: [column(9, "Other", [])], tick: 2 });
+		await update({ columns: null });
+		await update({ columns: [column(9, "Other", [])] });
 		expect(group()).toBeNull();
-		await act(async () => reply([loose(81, "Theirs")]));
-		expect(tasks()).toEqual(["/tracker/CAM-81"]);
+		await act(async () => reply([loose(81, "Theirs", { key: "CAM-31" })]));
+		expect(within(group()!).getByText("Theirs")).toBeTruthy();
+		expect(screen.queryByText("Ours")).toBeNull();
 	});
 
 	it("says once that they could not load, then shows them when they do", async () => {
@@ -302,21 +375,21 @@ describe("Unplaced on the workspace Board (#490)", () => {
 		const message = "Couldn't load tasks without a column.";
 		expect(screen.getByText(message)).toBeTruthy();
 		await act(async () => vi.advanceTimersByTime(60_000));
-		await update({ columns: board, tick: 2 });
+		await update({ columns: board, connection: 2 });
 		expect(screen.queryByText(message)).toBeNull();
 
 		list().mockResolvedValue([loose(31, "Old idea")]);
-		await update({ columns: board, tick: 3 });
+		await update({ columns: board, connection: 3 });
 		expect(tasks()).toEqual(["/tracker/CAM-31"]);
 
 		list().mockRejectedValue(new Error("Offline"));
-		await update({ columns: board, tick: 4 });
+		await update({ columns: board, connection: 4 });
 		expect(tasks()).toEqual(["/tracker/CAM-31"]);
 		expect(screen.queryByText(message)).toBeNull();
 	});
 
 	it("asks for nothing on a project Board or before the columns are there", async () => {
-		const update = await open({ columns: null, tick: 0 });
+		const update = await open({ columns: null });
 		await update({
 			columns: board,
 			project: { id: 5, unplaced: [loose(33, "Mine")] },
@@ -344,7 +417,7 @@ describe("Unplaced while a card is dragged (#490)", () => {
 		const update = await open();
 		await start();
 		list().mockResolvedValue([...placed, loose(31, "Old idea")]);
-		await update({ columns: board, tick: 2 });
+		await update({ columns: board, connection: 2 });
 		expect(group()).toBeNull();
 		await act(async () =>
 			dragContext.current?.onDragEnd?.({ ...drag, ...over }),
@@ -356,7 +429,7 @@ describe("Unplaced while a card is dragged (#490)", () => {
 		const update = await open();
 		await start();
 		list().mockResolvedValue(placed);
-		await update({ columns: board, tick: 2 });
+		await update({ columns: board, connection: 2 });
 		expect(group()).toBeTruthy();
 		await act(async () =>
 			dragContext.current?.onDragCancel?.({ ...drag, ...over }),

@@ -11,8 +11,14 @@ interface Props {
 	columns: Column[] | null;
 }
 
+const stream = {
+	connectionRevision: 1,
+	subscribeTrackerEvents: () => () => {},
+	subscribeCardEvents: () => () => {},
+};
+
 function Hook({ workspaceId, columns }: Props) {
-	useUnplacedTasks(workspaceId, { columns, refreshTick: 1 });
+	useUnplacedTasks(workspaceId, { ...stream, columns });
 	return null;
 }
 
