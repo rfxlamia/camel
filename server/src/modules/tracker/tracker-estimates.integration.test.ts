@@ -183,6 +183,24 @@ describe.runIf(process.env.RUN_INTEGRATION)("time estimates", () => {
 	describe("who may save it", () => {
 		const body = { minutes: 60, from: null };
 
+		it("records a member's own part, and nothing for a refused one", async () => {
+			expect((await h.put(task, budi, body)).status).toBe(200);
+			const [last] = (await h.events(task.id)).slice(-1);
+			expect(last.actor_id).toBe(budi.id);
+			expect(last.payload.estimate).toEqual({
+				userId: budi.id,
+				name: "Budi",
+				from: null,
+				to: 60,
+			});
+			const count = (await h.events(task.id)).length;
+			await refuses(task, citra, body, 403);
+			await refuses(task, adi, body, 403);
+			h.as(maya);
+			await refuses(task, adi, body, 400);
+			expect(await h.events(task.id)).toHaveLength(count);
+		});
+
 		it("refuses a member for someone else, and allows managers", async () => {
 			await refuses(task, citra, body, 403, {
 				error:

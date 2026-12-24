@@ -1,6 +1,7 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { saveEstimatePart } from "../../shared/workItemMutations";
+import { EstimateManage } from "./EstimateManage";
 import { EstimatePartRow, type RefusedPart } from "./EstimatePartRow";
 import { formatEstimate, formatMinutes } from "./estimateTime";
 import type { EstimatePerson, TrackerProject, WorkItem } from "./trackerTypes";
@@ -11,6 +12,8 @@ interface Props {
 	item: WorkItem;
 	/** The signed-in person, who may always change their own time. */
 	userId: number | undefined;
+	/** The estimate loads again when this changes. */
+	revision: number;
 	/** Called after an estimate was changed here. */
 	onChanged: () => void;
 }
@@ -24,11 +27,28 @@ export function TaskEstimate({
 	return project?.timeEstimatesEnabled ? <ItemEstimate {...props} /> : null;
 }
 
-function ItemEstimate({ workspaceId, item, userId, onChanged }: Props) {
+function ItemEstimate({
+	workspaceId,
+	item,
+	userId,
+	revision,
+	onChanged,
+}: Props) {
 	const headingId = useId();
-	const { loaded, reload, applyWritten } = useItemEstimate(workspaceId, item);
+	const { loaded, reload, applyWritten } = useItemEstimate(
+		workspaceId,
+		item,
+		revision,
+	);
 	/** Why a save was refused whose row is no longer here. */
 	const [notice, setNotice] = useState<string | null>(null);
+	const headingRef = useRef<HTMLHeadingElement>(null);
+	const [closed, setClosed] = useState(0);
+	// The button that opened a dialog may be gone with what it did.
+	useEffect(() => {
+		if (closed > 0 && document.activeElement === document.body)
+			headingRef.current?.focus();
+	}, [closed]);
 	if (!loaded || loaded.kind === "none") return null;
 
 	const save = async (
@@ -74,13 +94,14 @@ function ItemEstimate({ workspaceId, item, userId, onChanged }: Props) {
 
 	return (
 		<section
-			data-no-card-lease
 			aria-labelledby={headingId}
 			className="mt-10 border-neutral-200 border-t pt-6"
 		>
 			<div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
 				<h2
 					id={headingId}
+					ref={headingRef}
+					tabIndex={-1}
 					className="font-medium text-neutral-500 text-xs uppercase tracking-[0.08em]"
 				>
 					Estimate
@@ -124,6 +145,21 @@ function ItemEstimate({ workspaceId, item, userId, onChanged }: Props) {
 						/>
 					))}
 				</ul>
+			)}
+			{loaded.kind === "ready" && loaded.estimate.canManage && (
+				<EstimateManage
+					workspaceId={workspaceId}
+					item={item}
+					estimate={loaded.estimate}
+					reload={reload}
+					onSaved={(saved) => {
+						setNotice(null);
+						applyWritten(saved);
+						onChanged();
+					}}
+					onImpossible={setNotice}
+					onClosed={() => setClosed((count) => count + 1)}
+				/>
 			)}
 		</section>
 	);

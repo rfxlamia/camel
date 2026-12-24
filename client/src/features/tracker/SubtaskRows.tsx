@@ -13,7 +13,7 @@ export function SubtaskRows({
 	failed,
 	reload,
 	statuses,
-}: Omit<ReturnType<typeof useSubtasks>, "subtasks"> & {
+}: Omit<ReturnType<typeof useSubtasks>, "subtasks" | "loads"> & {
 	subtasks: readonly WorkItem[] | null;
 	/** Gives a started status its share of the flow; optional. */
 	statuses?: TrackerVocabulary[];

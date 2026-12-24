@@ -1823,12 +1823,38 @@ describe("Estimate (#410)", () => {
 			},
 			createdAt: "2026-07-04T00:00:00Z",
 		});
+		const whole = (id: number, estimate: object) => ({
+			...event(id, null, null),
+			payload: { changed: ["estimate"], estimate },
+		});
+		const parts = { minutes: 90, missing: 2 };
+		const subtasks = { minutes: 40, missing: 0 };
 		mockGetTrackerChangelog.mockResolvedValue({
-			events: [event(1, null, 150), event(2, 150, 0), event(3, 0, null)],
+			events: [
+				event(1, null, 150),
+				event(2, 150, 0),
+				event(3, 0, null),
+				whole(4, {
+					divided: 120,
+					parts: [
+						{ userId: 5, name: "Budi", from: 90, to: 40 },
+						{ userId: 6, name: "Maya", from: null, to: 40 },
+					],
+				}),
+				whole(5, { source: "subtasks", from: parts, to: subtasks }),
+				whole(6, { source: "assignees", from: subtasks, to: parts }),
+			],
 		});
 		render(<TrackerDetailPage />);
 		await screen.findByText("set Budi's estimate to 2h 30m");
 		screen.getByText("changed Budi's estimate from 2h 30m to 0m");
 		screen.getByText("cleared Budi's estimate of 0m");
+		screen.getByText("divided 2h equally: Budi from 1h 30m to 40m, Maya 40m");
+		screen.getByText(
+			"switched the estimate from its assignees (1h 30m so far, 2 not estimated) to its Subtasks (40m)",
+		);
+		screen.getByText(
+			"switched the estimate from its Subtasks (40m) to its assignees (1h 30m so far, 2 not estimated)",
+		);
 	});
 });

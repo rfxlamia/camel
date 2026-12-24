@@ -283,12 +283,14 @@ export async function putCardInSprint(
 	});
 }
 
-/** Saves or clears one person's time for a Task or Subtask (#410). */
-export function saveEstimatePart(
-	...args: Parameters<typeof api.saveEstimatePart>
-) {
-	return api.saveEstimatePart(...args);
-}
+/** Time estimates of a Task or Subtask (#410). */
+export const saveEstimatePart: typeof api.saveEstimatePart = (...args) =>
+	api.saveEstimatePart(...args);
+export const divideItemEstimate: typeof api.divideItemEstimate = (...args) =>
+	api.divideItemEstimate(...args);
+export const switchEstimateSource: typeof api.switchEstimateSource = (
+	...args
+) => api.switchEstimateSource(...args);
 
 export function isBoardWorkItem(
 	item: TrackerItem | WorkItem,

@@ -1,10 +1,7 @@
-/** Known minutes, and how many parts have none; null when no part is known. */
-export interface Estimate {
-	minutes: number | null;
-	missing: number;
-}
+import type { EstimateFigures } from "./trackerTypes";
 
 const MAX_HOURS = 9999;
+export const MAX_MINUTES = MAX_HOURS * 60 + 59;
 
 /** "0m", "45m", "2h" or "2h 30m". */
 export function formatMinutes(minutes: number): string {
@@ -15,7 +12,7 @@ export function formatMinutes(minutes: number): string {
 }
 
 /** An estimate in words that never hides what is unknown. */
-export function formatEstimate({ minutes, missing }: Estimate): string {
+export function formatEstimate({ minutes, missing }: EstimateFigures): string {
 	if (minutes === null) return "Not estimated";
 	if (missing === 0) return formatMinutes(minutes);
 	return `${formatMinutes(minutes)} so far, ${missing} not estimated`;
@@ -33,4 +30,12 @@ export function readTime(
 	if (!/^\d*$/.test(m) || Number(m) > 59)
 		return { error: "Enter whole minutes from 0 to 59." };
 	return { minutes: Number(h) * 60 + Number(m) };
+}
+
+/** Equal parts; minutes left over go one each to the first, as on the server. */
+export function divideEqually(total: number, count: number): number[] {
+	const each = Math.floor(total / count);
+	return Array.from({ length: count }, (_, i) =>
+		i < total % count ? each + 1 : each,
+	);
 }

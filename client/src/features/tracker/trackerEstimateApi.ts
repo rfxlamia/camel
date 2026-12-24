@@ -1,5 +1,5 @@
 import type { ApiRequest } from "../../shared/apiRequest";
-import type { ItemEstimate } from "./trackerTypes";
+import type { ItemEstimate, TimeSource } from "./trackerTypes";
 
 /** One person's new time, and the time they saw before; null is unknown. */
 export type EstimatePartChange = {
@@ -24,6 +24,27 @@ export function createTrackerEstimateApi(request: ApiRequest) {
 			request<ItemEstimate>(`${path(workspaceId, key)}/people/${userId}`, {
 				method: "PUT",
 				body: JSON.stringify(change),
+			}),
+
+		/** `token` is the one of the estimate the preview was made from. */
+		divideItemEstimate: (
+			workspaceId: number,
+			key: string,
+			body: { minutes: number; token: string },
+		) =>
+			request<ItemEstimate>(`${path(workspaceId, key)}/divide`, {
+				method: "POST",
+				body: JSON.stringify(body),
+			}),
+
+		switchEstimateSource: (
+			workspaceId: number,
+			key: string,
+			body: { source: TimeSource; token: string },
+		) =>
+			request<ItemEstimate>(`${path(workspaceId, key)}/source`, {
+				method: "PUT",
+				body: JSON.stringify(body),
 			}),
 	};
 }

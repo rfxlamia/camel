@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { formatEstimate, formatMinutes, readTime } from "./estimateTime";
+import {
+	divideEqually,
+	formatEstimate,
+	formatMinutes,
+	readTime,
+} from "./estimateTime";
 
 describe("formatMinutes", () => {
 	it.each([
@@ -48,5 +53,16 @@ describe("readTime", () => {
 		["1e2", ""],
 	])("refuses %j h %j min", (hours, minutes) => {
 		expect(readTime(hours, minutes)).toHaveProperty("error");
+	});
+});
+
+describe("divideEqually", () => {
+	it.each([
+		[600, 3, [200, 200, 200]],
+		[101, 3, [34, 34, 33]],
+		[1, 2, [1, 0]],
+		[0, 2, [0, 0]],
+	])("divides %i by %i", (total, count, parts) => {
+		expect(divideEqually(total, count)).toEqual(parts);
 	});
 });

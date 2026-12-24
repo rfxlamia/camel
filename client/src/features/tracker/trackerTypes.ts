@@ -88,20 +88,27 @@ export interface EstimatePerson {
 }
 
 /** What a Subtask adds to a Task that adds up its Subtasks. */
-export interface EstimateSubtask {
+export interface EstimateSubtask extends EstimateFigures {
 	id: number;
 	key: string;
 	title: string;
+}
+
+export type TimeSource = "assignees" | "subtasks";
+
+/** Known time, null when there is none, and how many parts have none. */
+export interface EstimateFigures {
 	minutes: number | null;
 	missing: number;
 }
 
 /** The estimate of a Task or Subtask, with the parts it could count (#410). */
-export interface ItemEstimate {
-	source: "assignees" | "subtasks";
-	minutes: number | null;
-	/** How many of the counted parts have no time. */
-	missing: number;
+export interface ItemEstimate extends EstimateFigures {
+	source: TimeSource;
+	/** What it would count from each source. */
+	sources: Record<TimeSource, EstimateFigures>;
+	/** Stands for all of this; a write of an outdated one is refused. */
+	token: string;
 	/** Whether the signed-in person may change everyone's part. */
 	canManage: boolean;
 	people: EstimatePerson[];

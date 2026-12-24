@@ -42,6 +42,7 @@ export function useSubtasks(
 	const owner = `${workspaceId}:${taskId}`;
 	const [loaded, setLoaded] = useState<{ owner: string; rows: WorkItem[] }>();
 	const [failed, setFailed] = useState(false);
+	const [loads, setLoads] = useState(0);
 	const reloadRef = useRef<(() => void) | null>(null);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a reconnected event stream needs a fresh list
@@ -72,6 +73,7 @@ export function useSubtasks(
 				setFailed(true);
 			}
 			loading = false;
+			setLoads((count) => count + 1);
 			if (queued) {
 				queued = false;
 				void reload();
@@ -106,6 +108,8 @@ export function useSubtasks(
 	return {
 		subtasks: loaded?.owner === owner ? loaded.rows : null,
 		failed,
+		/** Finished loads, failed ones too: each may follow a change. */
+		loads,
 		reload,
 	};
 }

@@ -21,9 +21,14 @@ type Loaded =
 
 /**
  * One item's estimate. It loads again whenever the page replaces `item`, which
- * it does for every live event about the item and after a reconnect.
+ * it does for every live event about the item and after a reconnect, and when
+ * `revision` changes.
  */
-export function useItemEstimate(workspaceId: number, item: WorkItem) {
+export function useItemEstimate(
+	workspaceId: number,
+	item: WorkItem,
+	revision: number,
+) {
 	const { key } = item;
 	const owner = `${workspaceId}:${item.id}`;
 	const [state, setState] = useState<{ owner: string; loaded: Loaded }>();
@@ -63,7 +68,7 @@ export function useItemEstimate(workspaceId: number, item: WorkItem) {
 		return () => {
 			newest.current++;
 		};
-	}, [reload, item]);
+	}, [reload, item, revision]);
 
 	/**
 	 * Shows a write's reply at once. Two writes can be answered in the wrong

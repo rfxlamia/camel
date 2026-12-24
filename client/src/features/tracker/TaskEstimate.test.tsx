@@ -28,10 +28,15 @@ const estimate = (
 	more: Partial<ItemEstimate> = {},
 ): ItemEstimate => {
 	const known = [budi, citra].filter((part) => part !== null);
-	return {
-		source: "assignees",
+	const figures = {
 		minutes: known.length ? known.reduce((a, b) => a + b, 0) : null,
 		missing: 2 - known.length,
+	};
+	return {
+		source: "assignees",
+		...figures,
+		sources: { assignees: figures, subtasks: { minutes: null, missing: 1 } },
+		token: "t",
 		canManage: true,
 		people: [
 			{ id: 1, username: "budi", displayName: "Budi", minutes: budi },
@@ -50,6 +55,7 @@ const view = (item = task()) => (
 		item={item}
 		projects={[project]}
 		userId={1}
+		revision={0}
 		onChanged={onChanged}
 	/>
 );
@@ -154,10 +160,16 @@ describe("TaskEstimate", () => {
 
 	it("offers a member only their own time", async () => {
 		apiMock.getItemEstimate.mockResolvedValue(
-			estimate(0, 60, { canManage: false }),
+			estimate(0, 60, {
+				canManage: false,
+				subtasks: [
+					{ id: 11, key: "CA-11", title: "Copy", minutes: 5, missing: 0 },
+				],
+			}),
 		);
 		render(view());
 		await screen.findByRole("button", { name: "Change Budi's estimate" });
+		// Neither other people's fields, nor dividing, nor switching (E3.4).
 		expect(screen.getAllByRole("button")).toHaveLength(1);
 	});
 
@@ -172,7 +184,12 @@ describe("TaskEstimate", () => {
 
 	it("has no fields for a Task that adds up its Subtasks", async () => {
 		apiMock.getItemEstimate.mockResolvedValue(
-			estimate(60, 60, { source: "subtasks", minutes: 30, missing: 0 }),
+			estimate(60, 60, {
+				source: "subtasks",
+				minutes: 30,
+				missing: 0,
+				canManage: false,
+			}),
 		);
 		render(view());
 		await screen.findByText("Adds up its Subtasks.");
