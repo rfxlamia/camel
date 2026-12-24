@@ -1,4 +1,5 @@
 import type { AuthUser } from "../../auth.js";
+import { formatCardKey } from "../../core/tracker-key.js";
 import { type DBExecutor, db } from "../../db/kysely.js";
 import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { getHumanColumns, recordActivity } from "../../lib/helpers.js";
@@ -46,13 +47,20 @@ export type IsDoneRemapResult =
 			cardEvents: RemapCardEvent[];
 	  };
 
+/** A card that its column took along. */
+type DeletedCardEvent = {
+	type: "card.deleted";
+	cardId: number;
+	payload: { key?: string };
+};
+
 export type DeleteColumnRemapResult =
 	| { kind: "not_found" }
 	| { kind: "has_parent_tasks" }
 	| {
 			kind: "ok";
 			deletedTitle: string;
-			cardEvents: RemapCardEvent[];
+			cardEvents: (DeletedCardEvent | RemapCardEvent)[];
 	  };
 
 /**
@@ -138,6 +146,7 @@ export async function deleteColumnWithStatusRemap(input: {
 			input.workspaceId,
 			input.columnId,
 		);
+		const deletedCards = await loadDeletedCardEvents(trx, input);
 		const deleted = await trx
 			.deleteFrom("columns")
 			.where("id", "=", input.columnId)
@@ -160,7 +169,7 @@ export async function deleteColumnWithStatusRemap(input: {
 		return {
 			kind: "ok" as const,
 			deletedTitle: deleted.title,
-			cardEvents,
+			cardEvents: [...deletedCards, ...cardEvents],
 			attachmentPairs,
 		};
 	});
@@ -172,6 +181,33 @@ export async function deleteColumnWithStatusRemap(input: {
 	);
 	const { attachmentPairs: _attachmentPairs, ...publicResult } = result;
 	return publicResult;
+}
+
+/**
+ * One event for each live card of the column, read before they are gone, so
+ * that open lists, Planning and Task pages hear of them (#409).
+ */
+async function loadDeletedCardEvents(
+	trx: DBExecutor,
+	input: { workspaceId: number; columnId: number },
+): Promise<DeletedCardEvent[]> {
+	const cards = await trx
+		.selectFrom("cards as c")
+		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
+		.select(["c.id", "c.key_number", "w.name"])
+		.where("c.workspace_id", "=", input.workspaceId)
+		.where("c.column_id", "=", input.columnId)
+		.where("c.deleted_at", "is", null)
+		.orderBy("c.id")
+		.execute();
+	return cards.map((card) => {
+		const key = formatCardKey(card.name, card.key_number);
+		return {
+			type: "card.deleted",
+			cardId: card.id,
+			payload: key === null ? {} : { key },
+		};
+	});
 }
 
 /** Deleting the column would also delete these Tasks' Subtasks elsewhere (#476). */
