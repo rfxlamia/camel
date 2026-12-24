@@ -622,6 +622,8 @@ async function gotoMyWork() {
 
 async function gotoBoard() {
 	await mainNav().getByRole("link", { name: "Tasks", exact: true }).click();
+	// A project page has Filters too, so wait until it is really gone.
+	await tasksHeading().waitFor();
 	await page.getByRole("button", { name: /^Filters/ }).waitFor();
 }
 
