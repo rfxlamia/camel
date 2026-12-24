@@ -170,6 +170,13 @@ Completes AC9. Builds on C4–C6. No product code changes unless the run finds a
 4. **Clean-up** (`after`, best effort, also after a partial failure): delete each created Task by `DELETE /cards/:id`, because deleting a project releases board Tasks into the workspace, then the project, which deletes the Epics.
 5. **Run**: against this worktree's own-database stack with `BASE_URL=http://localhost:5233`, twice in a row (no leftovers), then `planning-preset.e2e.mjs`, whose tour title changed in C4. `make check`.
 
+## Closing gate
+
+- 2026-12-24 On 5d0f4c34 (last code commit a45836bf): `make test-gate` exit 0 (server 1925 passed, client 3169 passed).
+- 2026-12-24 `TZ=UTC make test-integration` on the worktree's own database: 2695 passed, 3 failed. The failures are `users_pkey` collisions in `agent/retry.integration.test.ts` and `chat/tools/createChatFile.test.ts`, which this branch does not touch; they are intermittent and known as #396. Epic suites alone: `tracker-epics` 23, `tracker-epic-links` 17, `tracker-epic-state` 18, `tracker-epic-exclusion` 15, `github/issue-state` 11, all pass.
+- 2026-12-24 Independent audit: AC1 to AC9 MET, no closing keyword in the commits, AUDIT: PASS. Noted: no test checks that a row from before the migration becomes a Task; `item_type NOT NULL DEFAULT 'task'` gives that by construction.
+- 2026-12-24 Proactive bug hunt: no Critical, High or Medium finding. One Low, proven with a failing page test and filed as #516: "New task" does nothing on an empty List filtered to a Done Epic. Dismissed: a Done Epic left without a completed Task when that Task is unlinked during completion, because the same end state is allowed one step after the other.
+
 ## Amendments
 
 - 2026-12-24 AC9, wording only: the check file is `scripts/e2e/serial/planning-epics.e2e.mjs`, because the main e2e step sits near its auth budget. advisor approval: the independent reviewer of the C7 plan found that it only corrects where the file lives; the walkthrough and scope are unchanged.
