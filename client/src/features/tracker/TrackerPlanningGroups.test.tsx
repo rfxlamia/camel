@@ -215,7 +215,6 @@ describe("Tasks in sprints on Planning", () => {
 		expect(
 			screen.queryByRole("button", { name: /^(Move|Reorder) CA/ }),
 		).toBeNull();
-		expect(apiMock.listTrackerSprints).not.toHaveBeenCalled();
 	});
 
 	it("moves a Task through its menu, keeps focus and says so (S2.2)", async () => {
@@ -603,6 +602,8 @@ describe("dragging Tasks on Planning", () => {
 		await drag("CA-1", header(2));
 		expect(question()).toBeTruthy();
 		expect(sent()).toEqual([]);
+		// dnd-kit swallows clicks for 50ms after a drag.
+		await act(() => new Promise((resolve) => setTimeout(resolve, 80)));
 		await answer("Take out");
 		expect(sent()).toEqual([
 			["CA-1", expect.objectContaining({ sprintId: null, fromSprintId: 61 })],

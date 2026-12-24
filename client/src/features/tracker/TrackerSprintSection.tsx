@@ -21,7 +21,7 @@ interface Props {
 }
 
 /** The planned dates in words; a single date says which one it is. */
-function plannedDates({ startDate, endDate }: TrackerSprint): string {
+export function plannedDates({ startDate, endDate }: TrackerSprint): string {
 	const range = formatDateRange(startDate, endDate);
 	if (!range) return "No dates yet";
 	if (!endDate) return `Starts ${range}`;

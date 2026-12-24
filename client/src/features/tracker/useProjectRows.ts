@@ -21,41 +21,38 @@ const NO_ROWS: never[] = [];
  * The live rows of one kind that belong to a project. Loads again when
  * `project` is replaced, which every reload of the page does, and after each
  * change, also a refused one. Only the newest load's answer is kept, and only
- * for the project it is about. While not `enabled` there are no rows and no
- * requests. `fetchRows` must keep its identity between renders.
+ * for the project and the `scope` it is about: the server answers with other
+ * rows in another scope. `fetchRows` must keep its identity between renders.
  */
 export function useProjectRows<T extends ProjectRow>(
 	workspaceId: number | null,
 	project: TrackerProject | undefined,
 	fetchRows: (workspaceId: number, projectId: number) => Promise<T[]>,
-	enabled = true,
+	scope = "all",
 ) {
 	const projectId = project?.id;
-	const [list, setList] = useState<{ projectId: number; rows: T[] } | null>(
-		null,
-	);
+	const [list, setList] = useState<{
+		projectId: number;
+		scope: string;
+		rows: T[];
+	} | null>(null);
 	const [failedId, setFailedId] = useState<number | null>(null);
 	const seq = useRef(0);
 
 	const load = useCallback(async () => {
 		if (workspaceId === null || projectId === undefined) return;
 		const mine = ++seq.current;
-		if (!enabled) {
-			setList(null);
-			setFailedId(null);
-			return;
-		}
 		try {
 			const rows = await fetchRows(workspaceId, projectId);
 			if (mine !== seq.current) return;
-			setList({ projectId, rows });
+			setList({ projectId, scope, rows });
 			setFailedId(null);
 		} catch {
 			if (mine === seq.current) setFailedId(projectId);
 		}
-	}, [workspaceId, projectId, fetchRows, enabled]);
+	}, [workspaceId, projectId, fetchRows, scope]);
 
-	// A change that ends after the project or `enabled` did loads what is shown now.
+	// A change that ends after the project or `scope` changed loads what is shown now.
 	const loadRef = useRef(load);
 	useEffect(() => {
 		loadRef.current = load;
@@ -97,11 +94,11 @@ export function useProjectRows<T extends ProjectRow>(
 		}
 	}, []);
 
-	const loaded = enabled && list !== null && list.projectId === projectId;
+	const loaded = list?.projectId === projectId && list?.scope === scope;
 	return {
 		rows: loaded ? list.rows : (NO_ROWS as T[]),
 		loaded,
-		failed: enabled && failedId !== null && failedId === projectId,
+		failed: failedId !== null && failedId === projectId,
 		reload: load,
 		change,
 		remove,

@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TrackerSprint, WorkItem } from "../../types";
+import type { TrackerProject, TrackerSprint, WorkItem } from "../../types";
 
 vi.mock("../../api", async () =>
 	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
@@ -27,6 +27,7 @@ import {
 	makeWorkItem,
 } from "../../shared/trackerFixtures.test-support";
 import { TrackerSprintsPanel } from "./TrackerSprintsPanel";
+import { useProjectSprints } from "./useProjectSprints";
 
 const status = (category: "backlog" | "completed" | "canceled") => ({
 	id: 1,
@@ -63,12 +64,12 @@ const ended = () => {
 	return stored[0];
 };
 
-/** Opens the dialog; `reload` is what a live event does to the page. */
-async function open() {
-	const panel = () => (
+function Panel({ project }: { project: TrackerProject }) {
+	return (
 		<TrackerSprintsPanel
 			workspaceId={7}
-			project={{ ...project }}
+			project={project}
+			projectSprints={useProjectSprints(7, project)}
 			items={items}
 			statuses={[]}
 			onMoveTask={vi.fn()}
@@ -76,6 +77,11 @@ async function open() {
 			onAddTask={vi.fn()}
 		/>
 	);
+}
+
+/** Opens the dialog; `reload` is what a live event does to the page. */
+async function open() {
+	const panel = () => <Panel project={{ ...project }} />;
 	const view = render(panel(), { wrapper: MemoryRouter });
 	const button = await screen.findByRole("button", {
 		name: "End sprint: Sprint 1",

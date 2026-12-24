@@ -38,6 +38,18 @@ export type EndedSprint = {
 	moved: number;
 };
 
+/** One Task of an ended sprint, as it was then. */
+export type SprintHistoryTask = {
+	id: number;
+	key: string | null;
+	title: string;
+	/** In the sprint when it started, and not added later. */
+	fromStart: boolean;
+	outcome: "completed" | "canceled" | "removed" | "moved_on";
+	/** The sprint it moved on to; null for "No sprint". */
+	destination: string | null;
+};
+
 export function createTrackerSprintApi(request: ApiRequest) {
 	return {
 		listTrackerSprints: (workspaceId: number, projectId: number) =>
@@ -81,6 +93,11 @@ export function createTrackerSprintApi(request: ApiRequest) {
 			request<EndedSprint>(
 				`/workspaces/${workspaceId}/tracker/sprints/${id}/end`,
 				{ method: "POST", body: JSON.stringify(body) },
+			),
+
+		getSprintHistory: (workspaceId: number, id: number) =>
+			request<{ tasks: SprintHistoryTask[] }>(
+				`/workspaces/${workspaceId}/tracker/sprints/${id}/history`,
 			),
 
 		moveTaskInSprint: (

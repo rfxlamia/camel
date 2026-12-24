@@ -25,13 +25,15 @@ import type {
 	TrackerVocabulary,
 	WorkItem,
 } from "./trackerTypes";
-import { useProjectSprints } from "./useProjectSprints";
+import type { useProjectSprints } from "./useProjectSprints";
 import { SPRINT_CHANGED, SPRINT_GONE, useStartSprint } from "./useStartSprint";
 import type { MoveTask } from "./useTaskPlanning";
 
 interface Props {
 	workspaceId: number;
 	project: TrackerProject;
+	/** The project's sprints; only ended ones while planning is off. */
+	projectSprints: ReturnType<typeof useProjectSprints>;
 	/** All Tasks of the project. */
 	items: WorkItem[];
 	statuses: TrackerVocabulary[];
@@ -45,6 +47,7 @@ interface Props {
 export function TrackerSprintsPanel({
 	workspaceId,
 	project,
+	projectSprints: { sprints, loaded, failed, reload, change, remove },
 	items,
 	statuses,
 	onMoveTask,
@@ -53,10 +56,6 @@ export function TrackerSprintsPanel({
 }: Props) {
 	const showToast = useShowToast();
 	const headingId = useId();
-	const { sprints, loaded, failed, reload, change, remove } = useProjectSprints(
-		workspaceId,
-		project,
-	);
 	const [creating, setCreating] = useState(false);
 	const [editingId, setEditingId] = useState<number | null>(null);
 	const [endingId, setEndingId] = useState<number | null>(null);
@@ -68,7 +67,10 @@ export function TrackerSprintsPanel({
 
 	const enabled = project.sprintsEnabled ?? false;
 	const canManage = project.canManage ?? false;
-	const open = sprints.filter((sprint) => sprint.state !== "ended");
+	// Those on screen may be from before planning was turned off.
+	const open = enabled
+		? sprints.filter((sprint) => sprint.state !== "ended")
+		: [];
 	const running = open.some((sprint) => sprint.state === "running");
 	/** Also once it has ended: its dialog tells. */
 	const ending = sprints.find((sprint) => sprint.id === endingId);

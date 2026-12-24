@@ -5,7 +5,7 @@ import { useProjectRows } from "./useProjectRows";
 const fetchSprints = async (workspaceId: number, projectId: number) =>
 	(await api.listTrackerSprints(workspaceId, projectId)).sprints;
 
-/** The sprints of one project, ended ones too; none while planning is off. */
+/** The sprints of one project; only ended ones while planning is off. */
 export function useProjectSprints(
 	workspaceId: number | null,
 	project: TrackerProject | undefined,
@@ -14,7 +14,7 @@ export function useProjectSprints(
 		workspaceId,
 		project,
 		fetchSprints,
-		project?.sprintsEnabled ?? false,
+		project?.sprintsEnabled ? "all" : "ended",
 	);
 	return { sprints: rows, ...rest };
 }

@@ -8,6 +8,7 @@ import {
 import EmptyState from "../../shared/EmptyState";
 import { useShowToast } from "../../shared/ToastContext";
 import { versionedSaveError } from "./projectSaveError";
+import { TrackerEndedSprints } from "./TrackerEndedSprints";
 import { type EpicDraft, TrackerEpicDialog } from "./TrackerEpicDialog";
 import { TrackerEpicSection } from "./TrackerEpicSection";
 import { TrackerSprintsPanel } from "./TrackerSprintsPanel";
@@ -20,6 +21,7 @@ import type {
 	WorkItem,
 } from "./trackerTypes";
 import type { ProjectEpics } from "./useProjectEpics";
+import { useProjectSprints } from "./useProjectSprints";
 import type { MoveTask } from "./useTaskPlanning";
 
 interface Props {
@@ -37,7 +39,7 @@ interface Props {
 	onReload: () => Promise<unknown>;
 }
 
-/** The project's sprints, if it uses them, and its Epics. Render it under a `key` of the project id. */
+/** The project's sprints, if it uses them, its Epics, and its ended sprints. Render it under a `key` of the project id. */
 export function TrackerPlanningPanel({
 	workspaceId,
 	project,
@@ -51,6 +53,7 @@ export function TrackerPlanningPanel({
 	onReload,
 }: Props) {
 	const showToast = useShowToast();
+	const projectSprints = useProjectSprints(workspaceId, project);
 	const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
 	const [dialog, setDialog] = useState<"create" | number | null>(null);
 	const newEpicRef = useRef<HTMLButtonElement>(null);
@@ -176,6 +179,7 @@ export function TrackerPlanningPanel({
 			<TrackerSprintsPanel
 				workspaceId={workspaceId}
 				project={project}
+				projectSprints={projectSprints}
 				items={items}
 				statuses={statuses}
 				onMoveTask={onMoveTask}
@@ -198,6 +202,10 @@ export function TrackerPlanningPanel({
 			) : (
 				content
 			)}
+			<TrackerEndedSprints
+				workspaceId={workspaceId}
+				sprints={projectSprints.sprints}
+			/>
 			{dialog === "create" && (
 				<TrackerEpicDialog
 					onSave={create}

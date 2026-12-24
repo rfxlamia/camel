@@ -235,6 +235,17 @@ describe("sprints on Planning", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
+	it("closes an edit when planning is turned off, before the list answers", async () => {
+		const { reload } = await open();
+		fireEvent.click(button("Edit Sprint 1"));
+		apiMock.listTrackerSprints.mockReturnValue(new Promise(() => {}));
+		await reload({ sprintsEnabled: false });
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(showToast.mock.calls).toEqual([
+			["Sprint planning is off for this project.", "error"],
+		]);
+	});
+
 	it("closes the form when planning is turned off", async () => {
 		const { reload } = await open();
 		fireEvent.click(button("New sprint"));

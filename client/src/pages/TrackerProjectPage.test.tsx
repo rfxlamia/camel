@@ -2222,8 +2222,7 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 		});
 		render(<TrackerProjectPage />, PLANNING);
 		await screen.findByText("Clean slate");
-		expect(apiMock.listTrackerSprints).not.toHaveBeenCalled();
-		expect(screen.queryByRole("heading", { name: "Sprints" })).toBeNull();
+		expect(screen.queryByRole("heading", { name: /sprints/i })).toBeNull();
 		expect(screen.queryByRole("heading", { name: "Epics" })).toBeNull();
 
 		sprintsEnabled = true;
