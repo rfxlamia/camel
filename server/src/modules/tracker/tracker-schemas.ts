@@ -57,6 +57,13 @@ export const reorderNeighborKeys = z
 		},
 	);
 
+/** The largest id PostgreSQL can hold in an INTEGER column. */
+const MAX_ID = 2_147_483_647;
+
+/** An id route param that is refused instead of overflowing the column. */
+export const trackerIdParam = (message: string) =>
+	positiveIdParam(message).refine((id) => id <= MAX_ID, { error: message });
+
 export const projectIdParam = positiveIdParam("invalid project id");
 export const phaseIdParam = positiveIdParam("invalid phase id");
 export const nameField = trimmedRequired("name is required");

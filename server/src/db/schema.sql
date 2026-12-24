@@ -1126,6 +1126,36 @@ CREATE INDEX IF NOT EXISTS idx_tracker_dependencies_successor
 CREATE INDEX IF NOT EXISTS idx_tracker_dependencies_project
   ON tracker_dependencies (project_id);
 
+-- Sprints of a project (#409): planned until started, running until ended.
+-- A deleted sprint keeps its row, so its number is never used again.
+CREATE TABLE IF NOT EXISTS tracker_sprints (
+  id          SERIAL PRIMARY KEY,
+  project_id  INTEGER NOT NULL REFERENCES tracker_projects(id) ON DELETE CASCADE,
+  number      INTEGER NOT NULL,
+  name        TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 200),
+  goal        TEXT NOT NULL DEFAULT '' CHECK (char_length(goal) <= 1000),
+  start_date  DATE,
+  end_date    DATE,
+  started_at  TIMESTAMPTZ,
+  ended_at    TIMESTAMPTZ,
+  version     INTEGER NOT NULL DEFAULT 1,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  deleted_at  TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT tracker_sprints_number UNIQUE (project_id, number),
+  CONSTRAINT tracker_sprints_span CHECK (end_date >= start_date),
+  CONSTRAINT tracker_sprints_lifecycle CHECK (
+    (ended_at IS NULL OR started_at IS NOT NULL)
+    AND (started_at IS NULL
+         OR (start_date IS NOT NULL AND end_date IS NOT NULL
+             AND deleted_at IS NULL))
+  )
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tracker_sprints_running
+  ON tracker_sprints (project_id)
+  WHERE started_at IS NOT NULL AND ended_at IS NULL;
+
 -- GitHub issue sync (#269): one repository per workspace, issue -> card links,
 -- and processed webhook deliveries (dedup for GitHub redelivery).
 CREATE TABLE IF NOT EXISTS github_repo_connections (

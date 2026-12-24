@@ -45,6 +45,23 @@ export interface TrackerProjects {
 	workspace_id: number;
 }
 
+export interface TrackerSprints {
+	created_at: Generated<Timestamp>;
+	created_by: number | null;
+	deleted_at: Timestamp | null;
+	end_date: Timestamp | null;
+	ended_at: Timestamp | null;
+	goal: Generated<string>;
+	id: Generated<number>;
+	name: string;
+	number: number;
+	project_id: number;
+	start_date: Timestamp | null;
+	started_at: Timestamp | null;
+	updated_at: Generated<Timestamp>;
+	version: Generated<number>;
+}
+
 export interface TrackerVocabularies {
 	category: string | null;
 	colour: string;
@@ -62,5 +79,6 @@ export interface TrackerTables {
 	tracker_phases: TrackerPhases;
 	tracker_project_managers: TrackerProjectManagers;
 	tracker_projects: TrackerProjects;
+	tracker_sprints: TrackerSprints;
 	tracker_vocabularies: TrackerVocabularies;
 }

@@ -1,0 +1,129 @@
+// #409: sprints of a project that plans in short cycles.
+import { type Request, type Response, Router } from "express";
+import { requireWorkspaceMember } from "../../middleware/workspace.js";
+import { publishEvent } from "../../realtime.js";
+import { parseWith, sendValidationError } from "../../validators/http.js";
+import { manageRefusal } from "./tracker-project-managers.js";
+import { trackerIdParam } from "./tracker-schemas.js";
+import {
+	listSprints,
+	type SprintActor,
+	type SprintRefusal,
+	type SprintRefusalCode,
+} from "./tracker-sprint-rows.js";
+import {
+	sprintCreateBody,
+	sprintDeleteBody,
+	sprintIdParam,
+	sprintUpdateBody,
+} from "./tracker-sprint-schemas.js";
+import {
+	createSprint,
+	deleteSprint,
+	updateSprint,
+} from "./tracker-sprint-store.js";
+
+export const trackerSprintsRouter = Router({ mergeParams: true });
+
+const projectParam = trackerIdParam("invalid project id");
+const sprintsPath = "/tracker/projects/:projectId/sprints";
+const sprintPath = "/tracker/sprints/:id";
+
+const REFUSALS: Record<SprintRefusalCode, string> = {
+	sprints_off: "Sprint planning is off for this project.",
+	sprint_ended: "This sprint has ended and cannot change.",
+	sprint_running: "A running sprint cannot be deleted. End it instead.",
+	version_conflict: "Someone else updated this sprint first.",
+};
+
+function sendRefusal(res: Response, refusal: SprintRefusal) {
+	switch (refusal.kind) {
+		case "not_found":
+			return res.status(404).json({ error: "Not found" });
+		case "forbidden":
+			return res
+				.status(403)
+				.json(manageRefusal("change this project's sprints"));
+		case "refused":
+			return res
+				.status(409)
+				.json({ error: REFUSALS[refusal.code], code: refusal.code });
+		case "invalid":
+			return sendValidationError(res, {
+				error: refusal.error,
+				fieldErrors: { [refusal.field]: refusal.error },
+			});
+	}
+}
+
+const actorOf = (req: Request): SprintActor => ({
+	user: req.user!,
+	role: req.workspace!.role,
+	workspaceId: req.workspace!.workspaceId,
+});
+
+const announce = (req: Request) =>
+	publishEvent(req.workspace!.workspaceId, {
+		type: "tracker.project.updated",
+		actor: req.user!,
+	});
+
+trackerSprintsRouter.get(
+	sprintsPath,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const projectId = parseWith(projectParam, req.params.projectId);
+		if (!projectId.ok) return sendValidationError(res, projectId.body);
+		const sprints = await listSprints(
+			req.workspace!.workspaceId,
+			projectId.data,
+		);
+		if (!sprints) return sendRefusal(res, { kind: "not_found" });
+		res.json({ sprints });
+	},
+);
+
+trackerSprintsRouter.post(
+	sprintsPath,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const projectId = parseWith(projectParam, req.params.projectId);
+		if (!projectId.ok) return sendValidationError(res, projectId.body);
+		const body = parseWith(sprintCreateBody, req.body, { fieldErrors: true });
+		if (!body.ok) return sendValidationError(res, body.body);
+		const result = await createSprint(actorOf(req), projectId.data, body.data);
+		if (result.kind !== "ok") return sendRefusal(res, result);
+		await announce(req);
+		res.status(201).json(result.sprint);
+	},
+);
+
+trackerSprintsRouter.patch(
+	sprintPath,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const id = parseWith(sprintIdParam, req.params.id);
+		if (!id.ok) return sendValidationError(res, id.body);
+		const body = parseWith(sprintUpdateBody, req.body, { fieldErrors: true });
+		if (!body.ok) return sendValidationError(res, body.body);
+		const result = await updateSprint(actorOf(req), id.data, body.data);
+		if (result.kind !== "ok") return sendRefusal(res, result);
+		if (result.changed) await announce(req);
+		res.json(result.sprint);
+	},
+);
+
+trackerSprintsRouter.delete(
+	sprintPath,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const id = parseWith(sprintIdParam, req.params.id);
+		if (!id.ok) return sendValidationError(res, id.body);
+		const body = parseWith(sprintDeleteBody, req.body);
+		if (!body.ok) return sendValidationError(res, body.body);
+		const result = await deleteSprint(actorOf(req), id.data, body.data.version);
+		if (result.kind !== "ok") return sendRefusal(res, result);
+		await announce(req);
+		res.status(204).end();
+	},
+);

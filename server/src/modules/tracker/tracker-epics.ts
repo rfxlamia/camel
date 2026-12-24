@@ -5,18 +5,18 @@ import { EPIC_STATES } from "../../lib/epic-state.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
-import { positiveIdParam, requiredVersion } from "../../validators/schemas.js";
+import { requiredVersion } from "../../validators/schemas.js";
 import { createEpic, listEpics, updateEpic } from "./tracker-epic-store.js";
-import { cardDescriptionField, cardTitleField } from "./tracker-schemas.js";
+import {
+	cardDescriptionField,
+	cardTitleField,
+	trackerIdParam,
+} from "./tracker-schemas.js";
 
 export const trackerEpicsRouter = Router({ mergeParams: true });
 
-const MAX_ID = 2_147_483_647;
-
-const idParam = (message: string) =>
-	positiveIdParam(message).refine((id) => id <= MAX_ID, { error: message });
-const projectParam = idParam("invalid project id");
-const epicParam = idParam("invalid epic id");
+const projectParam = trackerIdParam("invalid project id");
+const epicParam = trackerIdParam("invalid epic id");
 
 const createBody = z.strictObject({
 	title: cardTitleField,
