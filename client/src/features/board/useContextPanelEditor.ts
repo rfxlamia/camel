@@ -49,6 +49,7 @@ export function useContextPanelEditor({
 	const baselineRef = useRef({ ...initial, version: card.version });
 	const forceSyncRef = useRef(false);
 	const savingRef = useRef(false);
+	const [saving, setSaving] = useState(false);
 	const [_syncNonce, setSyncNonce] = useState(0);
 	const ticketIntakeChat = useTicketIntakeChat({
 		workspaceId: activeWorkspaceId,
@@ -195,6 +196,7 @@ export function useContextPanelEditor({
 		// A save can wait for the member's answer (#478); do not ask twice.
 		if (trimmed === "" || savingRef.current) return;
 		savingRef.current = true;
+		setSaving(true);
 		const base = baselineRef.current;
 		const current = {
 			title,
@@ -214,6 +216,7 @@ export function useContextPanelEditor({
 			...draftPatch(current, base),
 		}).finally(() => {
 			savingRef.current = false;
+			setSaving(false);
 		});
 		if (result === "saved") {
 			baselineRef.current = {
@@ -221,7 +224,8 @@ export function useContextPanelEditor({
 				...current,
 				title: trimmed,
 			};
-			setTitle(trimmed);
+			// Not when the member typed on during the save.
+			setTitle((now) => (now === title ? trimmed : now));
 		} else if (result === "conflict") {
 			forceSyncRef.current = true;
 			setSyncNonce((n) => n + 1);
@@ -258,6 +262,7 @@ export function useContextPanelEditor({
 		projectId,
 		renderFocusEntryButton,
 		save,
+		saving,
 		setAssigneeIds,
 		setDescription,
 		setDueDate,

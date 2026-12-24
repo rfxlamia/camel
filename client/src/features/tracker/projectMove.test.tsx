@@ -51,10 +51,19 @@ const answer = async (name: string) =>
 	act(async () => fireEvent.click(await screen.findByRole("button", { name })));
 const question = () =>
 	screen.findByRole("dialog", { name: "Move CA-8 to Release?" });
-const serve = () =>
-	serveWorkItems(({ body }) =>
-		body.confirmMove ? { body: moved } : moveAnswer(),
+/** `now` is what a read of the Task answers; without it the read fails. */
+const serve = (now?: WorkItem) =>
+	serveWorkItems(({ method, body }) =>
+		method === "GET"
+			? now
+				? { body: now }
+				: { status: 500, body: {} }
+			: body.confirmMove
+				? { body: moved }
+				: moveAnswer(),
 	);
+const patches = (calls: ReturnType<typeof serve>) =>
+	calls.filter(({ method }) => method === "PATCH");
 
 /** The row menu over the changes that both Lists use. */
 function listRow(start: WorkItem) {
@@ -117,15 +126,44 @@ describe("the project in the List row menu", () => {
 		await answer("Cancel");
 		expect(row.itemsRef.current).toEqual([start]);
 		expect(row.showToast).toHaveBeenCalledWith("Nothing was changed.", "error");
-		expect(calls).toHaveLength(1);
+		expect(patches(calls)).toHaveLength(1);
+		expect(row.showToast).toHaveBeenCalledOnce();
 		expect(menu()).toBeNull();
 		expect(document.activeElement).toBe(
 			screen.getByRole("button", { name: "More properties for CA-8" }),
 		);
 	});
 
+	it.each([
+		["a no", "Cancel", moveAnswer()],
+		[
+			"a yes that is refused",
+			"Move task",
+			{ status: 409, body: { error: "Try again.", code: "tasks_busy" } },
+		],
+	])("shows what the server has after %s, at the same version too", async (_name, button, refusal) => {
+		// A new Subtask and an ended sprint do not raise the Task's version, and
+		// a list load that brings them meanwhile leaves a pending row alone.
+		const now = item({
+			subtasks: { done: 0, total: 1, canceled: 0 },
+			sprintId: null,
+		});
+		serveWorkItems(({ method, body }) =>
+			method === "GET"
+				? { body: now }
+				: body.confirmMove
+					? refusal
+					: moveAnswer(),
+		);
+		const row = listRow(item({ sprintId: 5 }));
+		await row.pickRelease();
+		await question();
+		await answer(button);
+		await waitFor(() => expect(row.itemsRef.current).toEqual([now]));
+	});
+
 	it("keeps a newer row that arrives while the member is asked", async () => {
-		serve();
+		serve(item());
 		const row = listRow(item());
 		await row.pickRelease();
 		await question();

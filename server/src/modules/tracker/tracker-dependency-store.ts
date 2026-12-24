@@ -120,11 +120,13 @@ export async function removeDependency(
 			.where("d.successor_id", "=", successorId)
 			.executeTakeFirst();
 		if (!link) return { kind: "not_found" };
-		await trx
+		const { numDeletedRows } = await trx
 			.deleteFrom("tracker_dependencies")
 			.where("predecessor_id", "=", predecessorId)
 			.where("successor_id", "=", successorId)
-			.execute();
+			.executeTakeFirstOrThrow();
+		// A move out of the project took it first, and recorded that (#478).
+		if (Number(numDeletedRows) === 0) return { kind: "not_found" };
 		await recordDependencyChange(
 			trx,
 			"tracker_dependency_removed",

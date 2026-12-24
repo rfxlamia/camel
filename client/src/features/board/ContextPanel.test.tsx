@@ -368,20 +368,35 @@ describe("ContextPanel while a move is asked (#478)", () => {
 		expect(titleInput().value).toBe("Edited");
 	});
 
-	it("sends one save for two quick clicks, and another after it settled", async () => {
+	it("says that it saves, sends one save, and keeps what is typed meanwhile", async () => {
 		let settle: (result: string) => void = () => {};
 		const saveCard = vi.fn(
-			() => new Promise<string>((resolve) => (settle = resolve)),
+			(_id: number, _patch: object) =>
+				new Promise<string>((resolve) => (settle = resolve)),
 		);
 		setBoard(makeCard({ title: "Original" }), saveCard);
 		render(<ContextPanel />);
-		fireEvent.change(titleInput(), { target: { value: "Edited" } });
+		const description = screen.getByPlaceholderText("Add details...");
+		fireEvent.change(titleInput(), { target: { value: " Edited " } });
+		const button = screen.getByRole("button", { name: "Save changes" });
 		save();
-		save();
+		expect(button.textContent).toBe("Saving…");
+		expect(button.getAttribute("aria-disabled")).toBe("true");
+		fireEvent.change(titleInput(), { target: { value: "Edited twice" } });
+		fireEvent.change(description, { target: { value: "More" } });
+		fireEvent.click(button);
 		expect(saveCard).toHaveBeenCalledTimes(1);
+		await act(async () => settle("saved"));
+		expect(titleInput().value).toBe("Edited twice");
+		expect(button.getAttribute("aria-disabled")).toBeNull();
+		save();
+		expect(saveCard.mock.calls.map(([, patch]) => patch)).toEqual([
+			expect.objectContaining({ title: "Edited" }),
+			expect.objectContaining({ title: "Edited twice", description: "More" }),
+		]);
 		await act(async () => settle("error"));
 		save();
-		expect(saveCard).toHaveBeenCalledTimes(2);
+		expect(saveCard).toHaveBeenCalledTimes(3);
 	});
 });
 

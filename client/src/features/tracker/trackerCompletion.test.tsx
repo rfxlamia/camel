@@ -209,16 +209,17 @@ describe("linking an open Task to a Done Epic", () => {
 });
 
 it("puts a List row back when the member does not reopen its Task", async () => {
-	serveWorkItems(() => previewOf(doneTask, doneEpic));
+	const now = subtask({ status: completed, title: "Renamed meanwhile" });
+	serveWorkItems(({ method }) =>
+		method === "GET" ? { body: now } : previewOf(doneTask, doneEpic),
+	);
 	renderPromptHost();
 	const row = listRow(subtask({ status: completed }));
 	await act(async () => {
 		void row.setStatus(started);
 	});
 	await answer("Cancel");
-	await waitFor(() =>
-		expect(row.itemsRef.current[0].status).toEqual(completed),
-	);
+	await waitFor(() => expect(row.itemsRef.current).toEqual([now]));
 });
 
 it("keeps a new Subtask's title until the Done Task may reopen", async () => {

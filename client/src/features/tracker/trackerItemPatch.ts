@@ -1,5 +1,5 @@
 import type { MutableRefObject } from "react";
-import { ApiError } from "../../api";
+import { ApiError, api } from "../../api";
 import { refusalMessage } from "../../shared/apiRequest";
 import type { ShowToast } from "../../shared/ToastContext";
 import {
@@ -110,6 +110,28 @@ function isStatusOnlyRequest(request: ItemPatchRequest): boolean {
 }
 
 /**
+ * Shows the server's copy after a refusal. The change may have waited for the
+ * member's answer (#476, #478), and until it settles a list load leaves the row
+ * alone, also when only a Subtask or a sprint changed, which keeps the version.
+ */
+async function showStored(
+	ctx: ItemPatchContext,
+	workspaceId: number,
+	itemKey: string,
+): Promise<void> {
+	try {
+		const stored = await api.getWorkItem(workspaceId, itemKey);
+		ctx.updateItems((prev) =>
+			prev.map((it) =>
+				it.key === itemKey && it.version <= stored.version ? stored : it,
+			),
+		);
+	} catch {
+		// The next list load brings it.
+	}
+}
+
+/**
  * Optimistically applies one item patch, routes it through the work-item
  * mutation layer, and rolls back the touched fields on failure. A version
  * conflict blocks further patches on the item until a reload succeeds.
@@ -173,6 +195,8 @@ export async function applyItemPatch(
 				refusalMessage(err) ?? (explained ? err.message : errorMessage),
 				"error",
 			);
+			if (err instanceof ApiError && err.status < 500)
+				await showStored(ctx, workspaceId, itemKey);
 		}
 	}
 }

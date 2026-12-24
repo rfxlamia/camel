@@ -365,6 +365,15 @@ describe.skipIf(!process.env.RUN_INTEGRATION).each(KINDS)(
 				const fresh = await asks(() =>
 					patch(kind, g.item, { projectId: other, confirmMove: token }),
 				);
+				// A current version does not vouch for an old preview.
+				const { version } = await stored(g.item.id);
+				await asks(() =>
+					patch(kind, g.item, {
+						projectId: other,
+						version,
+						confirmMove: token,
+					}),
+				);
 				expect([name, fresh.body.move.token === token]).toEqual([name, false]);
 			}
 			// Nor does the yes for one target count for another.
@@ -530,8 +539,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			const child = await h.subtask((await h.task()).key);
 			await set(child.id, "column_id", null);
 			const there = await phase("Ship", other);
+			const confirmMove = "0".repeat(64);
 			for (const body of [
 				{ projectId: other },
+				{ projectId: other, confirmMove },
 				{ projectId: null },
 				{ phaseId: there },
 				{ epicId: (await h.epic()).id },

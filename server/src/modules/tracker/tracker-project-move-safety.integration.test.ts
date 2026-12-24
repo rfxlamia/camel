@@ -1,6 +1,7 @@
 // #478: what a confirmed move keeps, who may make one, what is refused, and that
 // a failure or refusal changes nothing.
 // Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-project-move-safety.integration.test.ts
+import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { currentUser, mockPublishEvent } = vi.hoisted(() => ({
@@ -47,6 +48,7 @@ import {
 } from "./project-move-harness.test-support.js";
 import {
 	createSubtaskHarness,
+	during,
 	type Item,
 	q,
 } from "./subtask-harness.test-support.js";
@@ -54,7 +56,7 @@ import {
 const BASE = 2790; // Unused by the other collab-fixture suites.
 const h = createSubtaskHarness(BASE, currentUser);
 const m = createProjectMoveHarness(h, mockPublishEvent);
-const { keeps, patch, phase, set, stored } = m;
+const { details, keeps, link, patch, phase, set, stored } = m;
 /** Neither Owner, Admin nor a manager of a project. */
 const PLAIN = { id: BASE * 10 + 5, username: "mover", displayName: "Pia" };
 
@@ -293,6 +295,22 @@ describe.skipIf(!process.env.RUN_INTEGRATION).each(KINDS)(
 		});
 	},
 );
+
+describe.skipIf(!process.env.RUN_INTEGRATION)("a link", () => {
+	it("is recorded as removed once when a move takes it first", async () => {
+		const [first, next] = [await h.task("Copy"), await h.task("Launch page")];
+		await link(first, next);
+		const path = `/tracker/projects/${h.project}/dependencies/${first.id}/${next.id}`;
+		const before = await details();
+		// The move has deleted the link and is about to commit.
+		const res = await during(
+			[["DELETE FROM tracker_dependencies WHERE successor_id = $1", [next.id]]],
+			async () => request(h.app).delete(h.at(path)),
+		);
+		expect(res.status).toBe(404);
+		expect(await details()).toEqual(before);
+	});
+});
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("what never moves alone", () => {
 	it("a Subtask", async () => {
