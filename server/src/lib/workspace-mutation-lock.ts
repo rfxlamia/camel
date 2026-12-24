@@ -84,7 +84,8 @@ export async function lockWorkspaceMutation(
  * Call before locking a child row in a transaction that also records activity.
  * The activity insert takes this same lock through its foreign key, so taking it
  * first keeps the workspace-then-child order of `lockWorkspaceMutation`. It is
- * shared because card moves lock their column before they reach the workspace.
+ * shared so that writes to different cards of a workspace do not wait for each
+ * other.
  */
 export async function shareWorkspaceLock(
 	trx: DBTransaction,

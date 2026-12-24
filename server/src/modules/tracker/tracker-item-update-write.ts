@@ -13,7 +13,6 @@ import {
 	leavesLinkedTasks,
 } from "../../lib/work-item-dependencies.js";
 import { taskEpicError } from "../../lib/work-item-epic.js";
-import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { endOfBucketPosition } from "./tracker-item-create-queries.js";
 import { syncTrackerItemLabels } from "./tracker-item-labels.js";
 import { classifyWriteFailure } from "./tracker-item-merged-queries.js";
@@ -101,8 +100,6 @@ async function placementRefusal(
 	const { parsed, workspaceId, existing } = input;
 	const epicId = parsed.setFields.epic_id as number | null | undefined;
 	if (!parsed.hasProjectPhase && epicId === undefined) return null;
-	// Project deletion locks the workspace before its cards.
-	await shareWorkspaceLock(trx, workspaceId);
 	const locked = await trx
 		.selectFrom("cards")
 		.select(["version", "project_id", "epic_id"])
@@ -129,6 +126,7 @@ async function placementRefusal(
 /**
  * One guarded UPDATE on the column-less cards row (version + updated_at always
  * advance), then junction sync and a single `tracker_item_updated` event.
+ * `runWithAncestors` has already locked the workspace.
  */
 export async function writeTrackerUpdate(
 	trx: DBTransaction,
