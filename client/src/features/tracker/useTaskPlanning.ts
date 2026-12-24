@@ -39,14 +39,15 @@ function targetIndex(
 	return over !== -1 && from !== -1 && over >= from ? over + 1 : over;
 }
 
-const CONFLICT =
+export const TASK_CHANGED =
 	"Someone else changed this task first. This is the latest version.";
 
-function moveError(err: unknown): string {
+/** What to tell the person when a Task could not go to a sprint. */
+export function moveError(err: unknown): string {
 	if (failureStatus(err) === 404) {
 		return "That sprint or task is no longer available.";
 	}
-	return versionedSaveError(err, "Couldn't move the task.", CONFLICT);
+	return versionedSaveError(err, "Couldn't move the task.", TASK_CHANGED);
 }
 
 /** Moves Tasks between sprints and orders them, in each Task's write queue. */
@@ -94,7 +95,7 @@ export function useTaskPlanning(
 				item.sprintId != null &&
 				isCompleted(item) !== seenCompleted
 			) {
-				showToast(CONFLICT, "error");
+				showToast(TASK_CHANGED, "error");
 				return null;
 			}
 			const group = planningItems(itemsRef.current, item.projectId, sprintId);

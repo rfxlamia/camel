@@ -30,10 +30,11 @@ import type {
 	TrackerVocabulary,
 	WorkItem,
 } from "./trackerTypes";
-import type { MoveTask, TaskPlacement } from "./useTaskPlanning";
-
-const CHANGED =
-	"Someone else changed this task first. This is the latest version.";
+import {
+	type MoveTask,
+	TASK_CHANGED,
+	type TaskPlacement,
+} from "./useTaskPlanning";
 
 interface Props {
 	project: TrackerProject;
@@ -144,7 +145,7 @@ export function TrackerPlanningGroups({
 	useEffect(() => {
 		if (!lostQuestion) return;
 		setAsking(null);
-		showToast(CHANGED, "error");
+		showToast(TASK_CHANGED, "error");
 	}, [lostQuestion, showToast]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only when the question goes, after its dialog gave the focus back.
 	useEffect(() => {
