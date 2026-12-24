@@ -8,7 +8,11 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TrackerTimeline } from "./TrackerTimeline";
-import type { TrackerProject, WorkItem } from "./trackerTypes";
+import type {
+	TrackerDependency,
+	TrackerProject,
+	WorkItem,
+} from "./trackerTypes";
 
 afterEach(cleanup);
 
@@ -426,6 +430,81 @@ describe("timeline header and grid (AC4)", () => {
 		expect(screen.getByTestId("timeline-today").style.top).toBe(
 			"var(--gantt-header-height)",
 		);
+	});
+});
+
+describe("timeline risk flags (#408)", () => {
+	const dated = {
+		id: 1,
+		phases: [phase(10, "Design", 1, "2026-12-08", "2026-12-12")],
+	} as unknown as TrackerProject;
+	function renderDated(items: WorkItem[], links = [] as TrackerDependency[]) {
+		render(
+			<TrackerTimeline
+				project={dated}
+				itemsByPhase={new Map([[10, items]])}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+				links={links}
+			/>,
+		);
+		return phaseGroups("Design");
+	}
+
+	it("flags a task outside its phase dates", () => {
+		const { sidebar } = renderDated([
+			item({ id: 1, startDate: "2026-12-10", endDate: "2026-12-16" }),
+		]);
+		expect(sidebar.textContent).toContain("Ends after the phase (Dec 12)");
+	});
+
+	it("flags a task held up by an unfinished predecessor, and not once it is done", () => {
+		const links = [{ predecessorId: 1, successorId: 2 }];
+		const items = (predecessor: Partial<WorkItem>) => [
+			item({
+				id: 1,
+				startDate: "2026-12-08",
+				endDate: "2026-12-08",
+				...predecessor,
+			}),
+			item({ id: 2, startDate: "2026-12-10", endDate: "2026-12-11" }),
+		];
+		const open = renderDated(items({}), links);
+		expect(open.sidebar.textContent).toContain("Waiting for T-1 Item 1");
+		cleanup();
+		const closed = renderDated(items({ status: done }), links);
+		expect(closed.sidebar.textContent).not.toContain("Waiting for");
+	});
+
+	it("flags a phase with incomplete dates and not a complete one", () => {
+		const { sidebar } = renderDated([]);
+		expect(sidebar.textContent).not.toContain("Dates incomplete");
+		cleanup();
+		render(
+			<TrackerTimeline
+				project={project}
+				itemsByPhase={new Map([[10, []]])}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+			/>,
+		);
+		expect(phaseGroups("Design").sidebar.textContent).toContain(
+			"Dates incomplete",
+		);
+	});
+
+	it("does not flag closed work", () => {
+		const { sidebar } = renderDated([
+			item({
+				id: 1,
+				status: done,
+				startDate: "2026-12-10",
+				endDate: "2026-12-16",
+			}),
+		]);
+		expect(sidebar.textContent).not.toContain("after the phase");
 	});
 });
 

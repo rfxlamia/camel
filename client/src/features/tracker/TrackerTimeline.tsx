@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react";
 import { useId } from "react";
 import { formatDueDate } from "../../shared/boardViewUtils";
 import {
@@ -28,6 +29,7 @@ import {
 	conflictTextBySuccessor,
 	findConflicts,
 } from "./trackerDependencyConflicts";
+import { phaseDatesIncomplete, taskRisks } from "./trackerPhaseRisk";
 import {
 	buildTimeline,
 	layoutMarkerLabels,
@@ -85,10 +87,25 @@ export function TrackerTimeline({
 		palette: getTrackerPalette(g.phaseId),
 		all: [...g.rows, ...g.unscheduled],
 		rollup: rollup(allItemsByPhase.get(g.phaseId) ?? []),
+		datesIncomplete: (() => {
+			const phase = project.phases.find((p) => p.id === g.phaseId);
+			return phase ? phaseDatesIncomplete(phase) : null;
+		})(),
 	}));
 	// All items, not only those with a row or a bar here.
 	const conflicts = findConflicts([...allItemsByPhase.values()].flat(), links);
 	const conflictTexts = conflictTextBySuccessor(conflicts);
+	const itemsById = new Map(
+		[...allItemsByPhase.values()].flat().map((item) => [item.id, item]),
+	);
+	const risksOf = (item: WorkItem, phaseId: number | null) =>
+		taskRisks(
+			item,
+			project.phases.find((phase) => phase.id === phaseId),
+			itemsById,
+			links,
+			conflictTexts.has(item.id),
+		);
 	const connectors = placeConnectors(
 		groups.map((g) => g.all),
 		links,
@@ -109,6 +126,7 @@ export function TrackerTimeline({
 							key={row.item.key}
 							row={row}
 							conflict={conflictTexts.get(row.item.id)}
+							risks={risksOf(row.item, g.phaseId)}
 							palette={g.palette}
 							onOpen={open?.(row.item)}
 						/>
@@ -141,13 +159,27 @@ export function TrackerTimeline({
 							count={g.all.length}
 							dotClassName={g.palette.dot}
 							bandClassName={g.palette.surface}
-							aside={<TrackerProgressChip rollup={g.rollup} />}
+							aside={
+								<>
+									{g.datesIncomplete && (
+										<span
+											title={g.datesIncomplete}
+											className="mr-1.5 inline-flex items-center gap-1 text-error-600 text-xs"
+										>
+											<TriangleAlert size={12} aria-hidden />
+											Dates incomplete
+										</span>
+									)}
+									<TrackerProgressChip rollup={g.rollup} />
+								</>
+							}
 						>
 							{g.all.map((row) => (
 								<TrackerRoadmapItem
 									key={row.item.key}
 									row={row}
 									conflict={conflictTexts.get(row.item.id)}
+									risks={risksOf(row.item, g.phaseId)}
 									toneClass={g.palette.ink}
 									onOpen={open?.(row.item)}
 								/>
