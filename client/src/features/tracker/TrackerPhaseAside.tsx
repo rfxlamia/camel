@@ -2,7 +2,7 @@ import { TriangleAlert } from "lucide-react";
 import { formatDueDate, formatDueRange } from "../../shared/boardViewUtils";
 import type { RollupResult } from "../../shared/trackerRollup";
 import { TrackerProgressChip } from "./TrackerProgressBar";
-import type { PhaseSchedule } from "./trackerPhaseSchedule";
+import { lateDays, lateText, type PhaseSchedule } from "./trackerPhaseSchedule";
 import type { TrackerPhase } from "./trackerTypes";
 
 const chip = "inline-flex items-center gap-1 text-xs";
@@ -27,6 +27,15 @@ export function TrackerPhaseAside({
 	const provisional = schedule?.provisional ?? null;
 	return (
 		<>
+			{phase?.completedOn != null && (
+				<span
+					data-testid="phase-completed"
+					className={`${chip} mr-1.5 text-neutral-700`}
+				>
+					Completed {formatDueDate(phase.completedOn)}
+					{lateDays(phase) > 0 ? ` (${lateText(lateDays(phase))})` : ""}
+				</span>
+			)}
 			{schedule?.overdue && (
 				<span
 					data-testid="phase-overdue"

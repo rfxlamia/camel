@@ -208,6 +208,24 @@ export function createTrackerApi(request: ApiRequest) {
 				},
 			),
 
+		completeTrackerPhase: (
+			workspaceId: number,
+			phaseId: number,
+			body: { version: number; completedOn?: string; reason?: string },
+		) =>
+			request<TrackerPhase>(
+				`/workspaces/${workspaceId}/tracker/phases/${phaseId}/complete`,
+				{ method: "POST", body: JSON.stringify(body) },
+			),
+		reopenTrackerPhase: (
+			workspaceId: number,
+			phaseId: number,
+			body: { version: number },
+		) =>
+			request<TrackerPhase>(
+				`/workspaces/${workspaceId}/tracker/phases/${phaseId}/reopen`,
+				{ method: "POST", body: JSON.stringify(body) },
+			),
 		updateTrackerPhase: (
 			workspaceId: number,
 			id: number,

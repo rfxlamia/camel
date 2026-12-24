@@ -4,6 +4,7 @@ import type { ShowToast } from "../../shared/ToastContext";
 import { refusalReason } from "./projectSaveError";
 import type { PhaseEditorValues } from "./TrackerPhaseEditor";
 import type { TrackerPhase, TrackerProject } from "./trackerTypes";
+import { useTrackerPhaseCompletion } from "./useTrackerPhaseCompletion";
 import type { TrackerProjectData } from "./useTrackerProjectData";
 
 export interface UseTrackerProjectActionsOptions {
@@ -30,6 +31,11 @@ export function useTrackerProjectActions({
 	updatePhaseInState,
 	appendPhaseInState,
 }: UseTrackerProjectActionsOptions) {
+	const completion = useTrackerPhaseCompletion({
+		workspaceId,
+		updatePhaseInState,
+		loadData,
+	});
 	const [renamingProject, setRenamingProject] = useState(false);
 	const [projectNameDraft, setProjectNameDraft] = useState("");
 	const [projectDeleteOpen, setProjectDeleteOpen] = useState(false);
@@ -246,6 +252,7 @@ export function useTrackerProjectActions({
 		submitPhaseCreate,
 		submitPhaseUpdate,
 		confirmDeletePhase,
+		...completion,
 	};
 }
 

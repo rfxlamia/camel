@@ -12,7 +12,7 @@ import {
 	sortableKeyboardCoordinates,
 	verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, CircleCheck, Pencil, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatDueRange } from "../../shared/boardViewUtils";
 import { getTrackerPalette } from "../../shared/trackerPalette";
@@ -48,6 +48,8 @@ interface Props {
 
 	onRename?: () => void;
 	onDelete?: () => void;
+	/** Completes the phase early; the strip below offers it once work is done. */
+	onComplete?: () => void;
 	onAddTask?: () => void;
 	/** Rows can be dragged only with it. */
 	onReorder?: (oldIndex: number, newIndex: number, itemKey: string) => void;
@@ -69,6 +71,7 @@ export default function TrackerPhaseSection({
 
 	onRename,
 	onDelete,
+	onComplete,
 	onAddTask,
 	onReorder,
 	children,
@@ -167,6 +170,16 @@ export default function TrackerPhaseSection({
 						className={phaseActionClass}
 					>
 						<Pencil size={13} aria-hidden />
+					</button>
+				)}
+				{phase && onComplete && (
+					<button
+						type="button"
+						aria-label={`Complete phase ${label}`}
+						onClick={onComplete}
+						className={phaseActionClass}
+					>
+						<CircleCheck size={13} aria-hidden />
 					</button>
 				)}
 				{phase && onDelete && (

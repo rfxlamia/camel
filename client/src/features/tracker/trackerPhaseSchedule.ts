@@ -1,3 +1,4 @@
+import { dayDiff } from "../../shared/gantt/ganttDates";
 import {
 	deriveBounds,
 	isCanceled,
@@ -54,3 +55,12 @@ export function phaseSchedule(
 		overdue,
 	};
 }
+
+/** Whole days a completed phase finished after its planned end; 0 if on time. */
+export function lateDays(phase: TrackerPhase): number {
+	if (phase.completedOn == null || phase.endDate === null) return 0;
+	return Math.max(0, dayDiff(phase.endDate, phase.completedOn));
+}
+
+export const lateText = (days: number) =>
+	`${days} ${days === 1 ? "day" : "days"} late`;

@@ -510,6 +510,34 @@ describe("tracker milestone API methods (#237)", () => {
 		);
 	});
 
+	it("completes and reopens a phase with its version", async () => {
+		mockFetch.mockResolvedValue({
+			ok: true,
+			status: 200,
+			json: () => Promise.resolve({ id: 4 }),
+		});
+		const { api } = await import("./api");
+		await api.completeTrackerPhase(7, 4, {
+			version: 2,
+			completedOn: "2026-12-14",
+			reason: "Moved on",
+		});
+		expect(mockFetch).toHaveBeenCalledWith(
+			"/api/workspaces/7/tracker/phases/4/complete",
+			expect.objectContaining({ method: "POST" }),
+		);
+		expect(JSON.parse(mockFetch.mock.calls[0][1].body as string)).toEqual({
+			version: 2,
+			completedOn: "2026-12-14",
+			reason: "Moved on",
+		});
+		await api.reopenTrackerPhase(7, 4, { version: 3 });
+		expect(mockFetch).toHaveBeenLastCalledWith(
+			"/api/workspaces/7/tracker/phases/4/reopen",
+			expect.objectContaining({ method: "POST" }),
+		);
+	});
+
 	it("convertTrackerMilestones POSTs the chosen names", async () => {
 		mockFetch.mockResolvedValueOnce({
 			ok: true,

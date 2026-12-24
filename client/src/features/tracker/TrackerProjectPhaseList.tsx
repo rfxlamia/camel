@@ -6,6 +6,11 @@ import {
 import EmptyState from "../../shared/EmptyState";
 import { ListEditorContext, type ListEditors } from "./ListRow";
 import { GroupedList } from "./TrackerItemsList";
+import { TrackerPhaseCompleteDialog } from "./TrackerPhaseCompleteDialog";
+import {
+	openTaskCount,
+	TrackerPhaseCompletion,
+} from "./TrackerPhaseCompletion";
 import TrackerPhaseEditor from "./TrackerPhaseEditor";
 import TrackerPhaseSection from "./TrackerPhaseSection";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
@@ -107,6 +112,9 @@ export default function TrackerProjectPhaseList({
 		);
 	}
 
+	const completing = project.phases.find(
+		(phase) => phase.id === actions.completingPhaseId,
+	);
 	const groups = [...project.phases, null].map((phase) => ({
 		phase,
 		key: phase ? String(phase.id) : NO_PHASE_KEY,
@@ -148,8 +156,29 @@ export default function TrackerProjectPhaseList({
 										? () => actions.setDeletingPhaseId(phase.id)
 										: undefined
 								}
+								onComplete={
+									phase && canManage && phase.completedOn == null
+										? () => actions.setCompletingPhaseId(phase.id)
+										: undefined
+								}
 								onAddTask={onAddTask && (() => onAddTask(phase?.id ?? null))}
 							>
+								{phase && actions.editingPhaseId !== phase.id && (
+									<TrackerPhaseCompletion
+										phase={phase}
+										allItems={allItems}
+										canManage={canManage}
+										onComplete={() => actions.setCompletingPhaseId(phase.id)}
+										onReopen={async () => {
+											await actions.reopenPhase(phase);
+											document
+												.querySelector<HTMLElement>(
+													`[data-testid="toggle-phase-${phase.id}"]`,
+												)
+												?.focus();
+										}}
+									/>
+								)}
 								{phase && actions.editingPhaseId === phase.id && (
 									<TrackerPhaseEditor
 										mode="edit"
@@ -171,6 +200,14 @@ export default function TrackerProjectPhaseList({
 					}}
 				/>
 			</ListEditorContext.Provider>
+			{completing && (
+				<TrackerPhaseCompleteDialog
+					phase={completing}
+					openTasks={openTaskCount(allItemsByPhase.get(completing.id) ?? [])}
+					onConfirm={(reason) => actions.completePhase(completing, reason)}
+					onClose={() => actions.setCompletingPhaseId(null)}
+				/>
+			)}
 			{actions.phaseCreateOpen && createEditor}
 			{!actions.phaseCreateOpen && canManage && (
 				<div className="px-4 py-3 md:px-6">
