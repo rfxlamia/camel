@@ -7,6 +7,8 @@ export const PHASE_COLUMNS = [
 	"end_date",
 	"position",
 	"version",
+	"completed_on",
+	"completion_reason",
 	"created_at",
 	"updated_at",
 ] as const;
@@ -20,6 +22,8 @@ export type PhaseRow = {
 	end_date: Date | string | null;
 	position: number;
 	version: number;
+	completed_on?: Date | string | null;
+	completion_reason?: string | null;
 	created_at: Date | string;
 	updated_at: Date | string;
 };
@@ -48,6 +52,8 @@ export function serializePhase(row: PhaseRow) {
 		endDate: formatDate(row.end_date),
 		position: row.position,
 		version: row.version,
+		completedOn: formatDate(row.completed_on ?? null),
+		completionReason: row.completion_reason ?? null,
 		createdAt: formatTimestamp(row.created_at),
 		updatedAt: formatTimestamp(row.updated_at),
 	};

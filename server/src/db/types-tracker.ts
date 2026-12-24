@@ -9,6 +9,8 @@ export interface TrackerDependencies {
 }
 
 export interface TrackerPhases {
+	completed_on: Timestamp | null;
+	completion_reason: string | null;
 	created_at: Generated<Timestamp>;
 	deleted_at: Timestamp | null;
 	end_date: Timestamp | null;

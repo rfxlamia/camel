@@ -9,7 +9,9 @@ import { loadProjectAccess } from "./tracker-project-managers.js";
 type PhaseActivityEvent =
 	| "tracker_phase_created"
 	| "tracker_phase_updated"
-	| "tracker_phase_deleted";
+	| "tracker_phase_deleted"
+	| "tracker_phase_completed"
+	| "tracker_phase_reopened";
 
 export async function recordPhaseActivity(
 	dbExec: DBTransaction,

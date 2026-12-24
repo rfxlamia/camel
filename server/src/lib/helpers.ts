@@ -189,6 +189,8 @@ export async function recordActivity(
 		| "tracker_phase_created"
 		| "tracker_phase_updated"
 		| "tracker_phase_deleted"
+		| "tracker_phase_completed"
+		| "tracker_phase_reopened"
 		| "tracker_vocabulary_created"
 		| "comment_added"
 		| "checklist_item_added"

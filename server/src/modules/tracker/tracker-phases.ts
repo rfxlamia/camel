@@ -7,6 +7,7 @@ import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
+import { trackerPhaseCompletionRouter } from "./tracker-phase-completion.js";
 import {
 	deletePhaseTransaction,
 	lookupPhaseInWorkspace,
@@ -25,6 +26,7 @@ import {
 } from "./tracker-schemas.js";
 
 export const trackerPhasesRouter = Router({ mergeParams: true });
+trackerPhasesRouter.use(trackerPhaseCompletionRouter);
 
 const PHASES_REFUSAL = manageRefusal("change this project's phases");
 
