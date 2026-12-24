@@ -2,8 +2,9 @@ import { ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import { api } from "../../api";
 import { buttonSecondaryClass, tagClass } from "../../shared/atomClasses";
+import { describeEndedEstimate, describeEndedTotal } from "./estimateTime";
 import { plannedDates } from "./TrackerSprintSection";
-import type { SprintHistoryTask } from "./trackerSprintApi";
+import type { SprintHistory, SprintHistoryTask } from "./trackerSprintApi";
 import type { TrackerSprint } from "./trackerTypes";
 
 const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
@@ -32,13 +33,14 @@ function EndedSprint({
 	const bodyId = useId();
 	const [open, setOpen] = useState(false);
 	/** Kept once it is there: an ended sprint never changes. */
-	const [tasks, setTasks] = useState<SprintHistoryTask[] | null>(null);
+	const [history, setHistory] = useState<SprintHistory | null>(null);
+	const { tasks, estimate } = history ?? {};
 	const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
 
 	const load = async () => {
 		setState("loading");
 		try {
-			setTasks((await api.getSprintHistory(workspaceId, sprint.id)).tasks);
+			setHistory(await api.getSprintHistory(workspaceId, sprint.id));
 			setState("idle");
 		} catch {
 			setState("failed");
@@ -84,6 +86,14 @@ function EndedSprint({
 						<dd>{format(sprint.startedAt, minute)}</dd>
 						<dt>Ended</dt>
 						<dd>{format(sprint.endedAt, minute)}</dd>
+						{estimate && (
+							<>
+								<dt>Estimate at the start</dt>
+								<dd>{describeEndedTotal(estimate.start)}</dd>
+								<dt>Estimate at the end</dt>
+								<dd>{describeEndedTotal(estimate.end)}</dd>
+							</>
+						)}
 					</dl>
 					{state === "loading" && (
 						<p className="mt-3 text-muted text-sm">Loading…</p>
@@ -136,6 +146,14 @@ function EndedSprint({
 											</span>
 										)}
 									</span>
+									{task.estimate && (
+										<span className="text-muted text-xs tabular-nums">
+											{describeEndedEstimate(
+												task.estimate.from,
+												task.estimate.to,
+											)}
+										</span>
+									)}
 									<span className="text-muted text-xs wrap-anywhere">
 										{outcome(task)}
 									</span>

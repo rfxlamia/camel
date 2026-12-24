@@ -286,6 +286,21 @@ describe.runIf(process.env.RUN_INTEGRATION)(
 			).toEqual([["estimated", null, 1, null]]);
 		});
 
+		it("follows a Subtask that goes with its column", async () => {
+			const column = await h.insertColumn("Doing");
+			const child = await h.subtask(task.key);
+			await h.assign(child, budi);
+			await h.part(child, budi, 60);
+			await h.setSource(task, "subtasks");
+			await ok(
+				h.post(`/cards/${child.id}/move`, { toColumnId: column, index: 0 }),
+			);
+			await start();
+			expect(await added(() => remove(`/columns/${column}`, adi))).toEqual([
+				["estimated", null, 1, adi.id],
+			]);
+		});
+
 		it("writes nothing when the estimate stays, or the sprint does not run", async () => {
 			const child = await h.subtask(task.key);
 			await h.assign(child, budi);

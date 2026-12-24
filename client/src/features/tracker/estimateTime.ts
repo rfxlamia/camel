@@ -52,7 +52,34 @@ export function describeTotal(items: readonly WorkItem[]): string {
 		.map((item) => itemEstimate(item));
 	const known = estimates.flatMap(({ minutes }) => minutes ?? []);
 	if (known.length === 0) return "Nothing estimated";
-	const total = formatMinutes(known.reduce((sum, minutes) => sum + minutes, 0));
-	const lacking = estimates.filter(({ missing }) => missing > 0).length;
+	return formatTotal(
+		known.reduce((sum, minutes) => sum + minutes, 0),
+		estimates.filter(({ missing }) => missing > 0).length,
+	);
+}
+
+function formatTotal(minutes: number, lacking: number): string {
+	const total = formatMinutes(minutes);
 	return lacking > 0 ? `${total}, ${lacking} not fully estimated` : total;
+}
+
+/** A total of an ended sprint; `missing` counts the Tasks that lack some. */
+export function describeEndedTotal({
+	minutes,
+	missing,
+}: EstimateFigures): string {
+	if (minutes !== null) return formatTotal(minutes, missing);
+	if (missing === 0) return "Nothing estimated";
+	return `Nothing estimated in ${missing} ${missing === 1 ? "task" : "tasks"}`;
+}
+
+/** A Task's estimate in an ended sprint, and what it became there. */
+export function describeEndedEstimate(
+	from: EstimateFigures,
+	to: EstimateFigures,
+): string {
+	const [first, last] = [formatEstimate(from), formatEstimate(to)];
+	const start = from.minutes === null ? first : `Estimate ${first}`;
+	if (first === last) return start;
+	return `${start}; later ${to.minutes === null ? "not estimated" : last}`;
 }
