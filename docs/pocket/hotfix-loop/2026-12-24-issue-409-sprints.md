@@ -58,7 +58,9 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C13b | Sprint filter in workspace Tasks, with the server list of running and planned sprints it needs | AC9 | AC10 | DONE | 66dde6f3 |
 | C14a | Client: Sprint field on the Task page | AC11 | AC10 | DONE | e219bb17 |
 | C14b | Client: everything hidden when off, history kept; settings and preset texts | AC10 | — | DONE | 76452f21 |
-| C15 | Browser walkthrough | AC12, AC13 | — | IN_PROGRESS | — |
+| C15 | SPLIT into C15a and C15b | — | — | SPLIT | — |
+| C15a | A column deletion announces each card it removes | — | AC12 | DONE | 13117601 |
+| C15b | Proof of the live updates, and the browser walkthrough | AC12, AC13 | — | IN_PROGRESS | — |
 
 C1 creates the whole `tracker_sprints` table. Tests of C3 to C5 insert a running sprint directly. Every server chunk publishes the live event of the writes it adds. Start is not offered in the client before C9, and C10a follows it in the same pull request, so no released version can start a sprint it cannot end.
 
@@ -425,6 +427,22 @@ Behaviour is in place since C2 to C14a; this chunk corrects texts that are now f
 
 - 2026-12-24 C14b DONE 76452f21. Server `tracker-sprint-end.integration` 14 passed (1 new), `tracker-sprint-start.integration` 18 (1 new), `tracker-sprint-membership.integration` 9. Client `TrackerProjectPage` 170 (3 new), `TrackerProjectPresetDialog` 36 (3 new). `make check`, `make typecheck` → exit 0. Settings dialog checked in the browser.
 - AC10 evidence by scenario: S1.10 `tracker-sprints` (create, edit, delete), `tracker-sprint-start` (start), `tracker-sprint-end` (end), `tracker-task-sprints` (assign, order, take out); S8.1, S8.1b, S8.3, S9.1 `tracker-sprint-start`; S8.2 `tracker-sprint-history`, `tracker-sprint-reminders`, `TrackerProjectPage`, `TrackerDetailPage`, `BoardPageSurface.filters`; S8.4 the same client suites; S9.2 `tracker-sprint-membership`.
+
+- 2026-12-24 C15 plan review round 1: BLOCKED with 1 CRITICAL that is a real defect: deleting a column removes its Tasks and Planning never hears of it. C15 was SPLIT: C15a fixes that, C15b holds the tests and the walkthrough.
+- 2026-12-24 C15a plan review round 1: APPROVED, notes only, all applied. Its first run stopped at a usage limit without a verdict and was continued.
+- 2026-12-24 C15b plan review round 1: BLOCKED with 1 CRITICAL (the third sprint would hold no Task when planning comes back) and 4 WARNINGs; the plan was changed for all of them.
+
+### C15a reviewed plan
+
+Found by the plan review of C15. Deleting a column deletes its Tasks through the foreign key, and only `column.deleted` is published, which Planning, the project List and an open Task page ignore.
+
+1. `deleteColumnWithStatusRemap` reads the live cards of the column (id and key) in its transaction, before the delete and under the locks it already holds, and returns one `card.deleted` per card with `cardId` and `payload.key`, in id order, next to the `card.updated` events of the status change.
+2. `columns.ts` publishes them after the commit, before `column.deleted`, in its existing loop. No client change: `card.deleted` with a key already takes the Task off Planning and the List, reloads the counts of a Subtask's Task, and leaves an open Task page.
+3. Tests first: in `columns-delete-remap.integration.test.ts`, one event per live card, none for a soft-deleted card or a card of another column, `column.deleted` last, and the rows are already gone for another connection when the event is sent; none after a refusal (409, 404). The client side of `card.deleted` is covered by C15b.
+
+### C15a result
+
+- 2026-12-24 C15a DONE 13117601. The new test failed first with `column.deleted` as the only event. After the fix: `columns-delete-remap` 3 passed (1 new), `columns-is-done-remap` 13, `columns.activity-atomicity` 6, `tracker-subtask-writes` 13, `tracker-sprint-log` 27. `make check`, `make typecheck` → exit 0.
 
 ## Amendments
 
