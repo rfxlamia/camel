@@ -1,4 +1,4 @@
-.tracker-milestone-popover {
+.tracker-phase-popover {
 	transform-origin: top right;
 	transition:
 		opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
@@ -6,14 +6,14 @@
 }
 
 @starting-style {
-	.tracker-milestone-popover {
+	.tracker-phase-popover {
 		opacity: 0;
 		transform: scale(0.96);
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.tracker-milestone-popover {
+	.tracker-phase-popover {
 		transform: none;
 		transition: opacity 120ms linear;
 	}

@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { focusPage } from "./focusPage";
 
 interface Props {
-	/** Whether the viewer may add phases and milestones. */
+	/** Whether the viewer may add phases. */
 	canManage: boolean;
 	/** The person finished or closed the tour. */
 	onEnd: () => void;

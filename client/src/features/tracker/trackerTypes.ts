@@ -180,6 +180,8 @@ export interface TrackerMilestone {
 	/** Inclusive last day, `YYYY-MM-DD`. */
 	endDate: string;
 	createdAt: string;
+	/** A phase already stands in for it (#408). */
+	converted?: boolean;
 }
 
 export interface TrackerPhase {

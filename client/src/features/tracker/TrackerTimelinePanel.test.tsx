@@ -50,7 +50,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-describe("TrackerTimelinePanel add phase and milestones (#237, #408)", () => {
+describe("TrackerTimelinePanel add phase (#408)", () => {
 	it("paints Today as an ink button", () => {
 		renderPanel();
 		const today = screen.getByRole("button", { name: "Today" });
@@ -153,7 +153,7 @@ describe("TrackerTimelinePanel add phase and milestones (#237, #408)", () => {
 		const spy = vi
 			.spyOn(HTMLElement.prototype, "getBoundingClientRect")
 			.mockImplementation(function (this: HTMLElement) {
-				return this.classList.contains("tracker-milestone-popover")
+				return this.classList.contains("tracker-phase-popover")
 					? rect(2000)
 					: rect(800);
 			});
@@ -161,7 +161,7 @@ describe("TrackerTimelinePanel add phase and milestones (#237, #408)", () => {
 			fireEvent.click(screen.getByRole("button", { name: "Add phase" }));
 			const popover = screen
 				.getByRole("form", { name: "Add phase" })
-				.closest(".tracker-milestone-popover");
+				.closest(".tracker-phase-popover");
 			expect(popover?.classList.contains("right-0")).toBe(true);
 			expect(popover?.classList.contains("left-0")).toBe(false);
 		} finally {

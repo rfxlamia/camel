@@ -111,7 +111,7 @@ export function TrackerPhaseForm({
 			{open && (
 				<div
 					ref={popoverRef}
-					className={`tracker-milestone-popover absolute top-[calc(100%+0.5rem)] z-40 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border border-neutral-200 bg-white p-4 text-ink shadow-lg @min-[48rem]/project:right-0 @min-[48rem]/project:left-auto ${alignRight ? "right-0 left-auto" : "left-0"}`}
+					className={`tracker-phase-popover absolute top-[calc(100%+0.5rem)] z-40 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border border-neutral-200 bg-white p-4 text-ink shadow-lg @min-[48rem]/project:right-0 @min-[48rem]/project:left-auto ${alignRight ? "right-0 left-auto" : "left-0"}`}
 				>
 					<h2 id={`${id}-heading`} className="font-semibold text-base">
 						Add phase

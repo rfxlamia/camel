@@ -510,41 +510,6 @@ describe("tracker milestone API methods (#237)", () => {
 		);
 	});
 
-	it("createTrackerMilestone POSTs name and dates", async () => {
-		mockFetch.mockResolvedValueOnce({
-			ok: true,
-			status: 201,
-			json: () => Promise.resolve(beta),
-		});
-		const { api } = await import("./api");
-		expect(
-			await api.createTrackerMilestone(7, 3, {
-				name: "Beta",
-				startDate: "2026-12-10",
-				endDate: "2026-12-18",
-			}),
-		).toEqual(beta);
-		expect(mockFetch).toHaveBeenCalledWith(
-			"/api/workspaces/7/tracker/projects/3/milestones",
-			expect.objectContaining({ method: "POST" }),
-		);
-		expect(JSON.parse(mockFetch.mock.calls[0][1].body as string)).toEqual({
-			name: "Beta",
-			startDate: "2026-12-10",
-			endDate: "2026-12-18",
-		});
-	});
-
-	it("deleteTrackerMilestone DELETEs /tracker/milestones/:id", async () => {
-		mockFetch.mockResolvedValueOnce({ ok: true, status: 204 });
-		const { api } = await import("./api");
-		await api.deleteTrackerMilestone(7, 5);
-		expect(mockFetch).toHaveBeenCalledWith(
-			"/api/workspaces/7/tracker/milestones/5",
-			expect.objectContaining({ method: "DELETE" }),
-		);
-	});
-
 	it("reads, adds and removes a project's task links", async () => {
 		const link = { predecessorId: 1, successorId: 2 };
 		const url = "/api/workspaces/7/tracker/projects/3/dependencies";

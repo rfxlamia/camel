@@ -59,7 +59,7 @@ export function TrackerProjectManagersSection({
 			<h3 className="font-semibold text-sm">Project Managers</h3>
 			<p className="mt-1 text-muted text-sm">
 				Managers can rename this project and change its icon, planning settings,
-				phases and milestones.
+				phases.
 			</p>
 			{managers.length === 0 ? (
 				<p className="mt-2 text-sm">No managers yet.</p>

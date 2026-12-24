@@ -231,19 +231,6 @@ export function createTrackerApi(request: ApiRequest) {
 			request<{ milestones: TrackerMilestone[] }>(
 				`/workspaces/${workspaceId}/tracker/projects/${projectId}/milestones`,
 			),
-		createTrackerMilestone: (
-			workspaceId: number,
-			projectId: number,
-			body: { name: string; startDate: string; endDate: string },
-		) =>
-			request<TrackerMilestone>(
-				`/workspaces/${workspaceId}/tracker/projects/${projectId}/milestones`,
-				{ method: "POST", body: JSON.stringify(body) },
-			),
-		deleteTrackerMilestone: (workspaceId: number, id: number) =>
-			request<void>(`/workspaces/${workspaceId}/tracker/milestones/${id}`, {
-				method: "DELETE",
-			}),
 		listTrackerDependencies: (workspaceId: number, projectId: number) =>
 			request<{ dependencies: TrackerDependency[] }>(
 				`/workspaces/${workspaceId}/tracker/projects/${projectId}/dependencies`,

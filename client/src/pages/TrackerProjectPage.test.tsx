@@ -3800,7 +3800,7 @@ describe("TrackerProjectPage project settings", () => {
 			render(<TrackerProjectPage />);
 			await runTour();
 			press("ArrowRight");
-			await screen.findByRole("dialog", { name: "Phases and milestones" });
+			await screen.findByRole("dialog", { name: "Phases" });
 			// It tells only people who can add them to do so.
 			expect(popover()?.textContent).toContain(
 				canManage
@@ -3985,7 +3985,7 @@ describe("TrackerProjectPage project settings", () => {
 			const dialog = await openSettings();
 			expect(
 				dialog.getByText(
-					"Managers can rename this project and change its icon, planning settings, phases and milestones.",
+					"Managers can rename this project and change its icon, planning settings, phases.",
 				),
 			).toBeTruthy();
 		});

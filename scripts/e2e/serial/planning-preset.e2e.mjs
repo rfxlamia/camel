@@ -206,11 +206,11 @@ test("a preset sets up only the new project, and the tour runs by keyboard", asy
 	await page.waitForURL(`${BASE_URL}/projects/${scrum.id}`);
 	await expectTourStep("Four views of one project");
 	await page.keyboard.press("ArrowRight");
-	await expectTourStep("Phases and milestones");
+	await expectTourStep("Phases");
 	await page.keyboard.press("ArrowRight");
 	await expectTourStep("Project settings");
 	await page.keyboard.press("ArrowLeft");
-	await expectTourStep("Phases and milestones");
+	await expectTourStep("Phases");
 	await page.keyboard.press("Escape");
 	await page.locator(".driver-popover").waitFor({ state: "detached" });
 	await waitForFocus("Project settings");

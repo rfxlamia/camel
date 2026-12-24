@@ -16,23 +16,23 @@ for (const today of [
 	"2026-12-31", // year end
 ]) {
 	test(`collabDates keeps every date in the visible window when today is ${today}`, () => {
-		const { monday, items, milestones } = collabDates(today);
+		const { monday, items, phases } = collabDates(today);
 		assert.equal(new Date(toUtc(monday)).getUTCDay(), 1, "monday is a Monday");
 		const first = toUtc(monday);
 		const last = first + 13 * DAY_MS;
 		assert.ok(toUtc(today) >= first && toUtc(today) <= last);
 		const inWindow = (d) => toUtc(d) >= first && toUtc(d) <= last;
 		assert.ok(items.length >= 3);
-		assert.ok(milestones.length >= 2);
+		assert.ok(phases.length >= 2);
 		for (const item of items) {
 			assert.ok(inWindow(item.startDate), item.startDate);
 			assert.ok(inWindow(item.endDate), item.endDate);
 			assert.ok(item.startDate <= item.endDate);
 		}
-		for (const milestone of milestones) {
-			assert.ok(inWindow(milestone.startDate), milestone.startDate);
-			assert.ok(inWindow(milestone.endDate), milestone.endDate);
-			assert.ok(milestone.startDate <= milestone.endDate);
+		for (const phase of phases) {
+			assert.ok(inWindow(phase.startDate), phase.startDate);
+			assert.ok(inWindow(phase.endDate), phase.endDate);
+			assert.ok(phase.startDate <= phase.endDate);
 		}
 	});
 }
