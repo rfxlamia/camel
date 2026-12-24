@@ -19,8 +19,8 @@ Source for all: issue #408 body, "Acceptance criteria". Wording is the issue's o
 | AC4 | Milestones are gone from the Timeline, forms, project tour and preset texts. | FAILING | — |
 | AC5 | Phase progress is completed tasks divided by eligible tasks. Canceled work is left out and Subtasks are not counted beside their Task. | PASS | trackerRollup.test (Task + Subtasks counts once, canceled left out) 21 passed; TrackerTimeline.test chip 50% @ 5d5be4fd |
 | AC6 | The Timeline flags tasks outside their phase dates, tasks held up by an unfinished predecessor, and phases with incomplete dates. | PASS | trackerPhaseRisk.test 10 passed; TrackerTimeline.test 41 passed (outside phase, held up, dates incomplete, closed work not flagged) @ 873499b7 |
-| AC7 | The Timeline shows a forecast end from scheduled tasks. A phase without planned dates shows the span of its tasks as provisional. | FAILING | — |
-| AC8 | A phase is overdue once its end date has passed and it is not completed. | FAILING | — |
+| AC7 | The Timeline shows a forecast end from scheduled tasks. A phase without planned dates shows the span of its tasks as provisional. | PASS | trackerPhaseSchedule.test 7 + TrackerTimeline.test 45 (forecast later than planned, provisional span, none when equal) @ 63c4eccf |
+| AC8 | A phase is overdue once its end date has passed and it is not completed. | PASS | trackerRollup.test isPhaseOverdue (past end overdue even with all tasks done; completed or end-today not overdue) + TrackerTimeline.test phase-overdue chip @ 63c4eccf |
 | AC9 | Offer to complete a phase when its eligible work is finished, and never complete it silently. With open tasks it warns and asks for a reason. | FAILING | — |
 | AC10 | The actual completion date is stored apart from the planned dates, and late completion is flagged. A completed phase can be reopened. | FAILING | — |
 | AC11 | Phase order and editing keep working. Owners, Admins and the project's managers manage phases, and others get 403 from the server. | FAILING | — |
@@ -54,7 +54,7 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 | C3 | Phase progress (server read + UI) | AC5 | — | DONE | 5d5be4fd |
 | C4 | Risk flags (reuse #406 dependency store) | AC6 | — | DONE | 873499b7 |
 | C6a | `actual_completed_at`, complete (reason rule) and reopen endpoints, 403 tests | — | AC9, AC10 | DONE | 8cf0dadb |
-| C5 | Forecast end, provisional span, overdue | AC7, AC8 | — | TODO | — |
+| C5 | Forecast end, provisional span, overdue | AC7, AC8 | — | DONE | 63c4eccf |
 | C6b | UI: completion offer, open-task warning with reason, late flag, reopen | AC9, AC10 | — | TODO | — |
 | C8 | Phase dates must not shift with the server time zone (serializePhase/formatDate) | — | AC1, AC2, AC3 | DONE | see log |
 | C7 | Order, edit and permission regression across all phase endpoints | AC11 | — | TODO | — |
@@ -88,6 +88,8 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 
 - 2026-12-25 C6a plan reviewed (REVISE; CRITICALs: stale-vs-completed order and in-transaction reason check; WARNINGs: Subtask/Epic scope, serializer reach, tests). Applied: phase row locked FOR UPDATE, version checked before completed state, reason check returns a result kind and the handler sends the 400. Open work = live Tasks with the phase (Subtasks and Epics carry no phase by DB constraint). Decisions: completing or reopening touches no cards; tasks added to a completed phase and deleting one are out of scope (C6b shows only a warning if at all); PATCH on a completed phase keeps the completion.
 - 2026-12-25 C6a DONE 8cf0dadb. Verify: tracker-phase-completion.integration 9 passed under TZ=Asia/Jakarta, UTC, America/New_York; tracker-milestone-convert.integration 8; tracker-phase-serialize 3; tracker-phases.test 15; make check and make typecheck clean.
+
+- 2026-12-25 C5 plan reviewed (REVISE, no CRITICAL; WARNINGs applied: AC8 behaviour change recorded, `today` parameter, forecast includes finished Tasks and excludes canceled/Subtasks/unscheduled, no completed-phase forecast, chip only when it adds information, aside extracted to TrackerPhaseAside). C5 DONE 63c4eccf. Decision: isPhaseOverdue keeps the old signal that a late open task makes an open phase overdue, and drops the old exception "all tasks done means not overdue" (AC8). Two page tests encoded the old exception ("keeps what a phase and the project say about all their tasks") and were updated. "Known conflicts" in the ADR forecast sentence are not modelled.
 
 ## Amendments
 
