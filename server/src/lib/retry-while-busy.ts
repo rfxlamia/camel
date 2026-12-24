@@ -7,11 +7,13 @@ export const TASKS_BUSY = {
 };
 
 const MAX_ATTEMPTS = 20;
-const LOCK_NOT_AVAILABLE = "55P03";
+/** `lock_not_available` and `deadlock_detected`; both rolled everything back. */
+const RETRYABLE = ["55P03", "40P01"];
 
 /**
- * Runs a transaction that takes a task row with NOWAIT, again while another
- * transaction holds it; `{ kind: "busy" }` when it stays held.
+ * Runs a transaction again while another one holds a task row that it takes
+ * with NOWAIT, or after a deadlock; `{ kind: "busy" }` when that goes on. The
+ * attempt must only touch the database.
  */
 export async function retryWhileBusy<T>(
 	attempt: () => Promise<T>,
@@ -20,7 +22,8 @@ export async function retryWhileBusy<T>(
 		try {
 			return await attempt();
 		} catch (error) {
-			if ((error as { code?: string }).code !== LOCK_NOT_AVAILABLE) throw error;
+			const { code } = (error ?? {}) as { code?: string };
+			if (!code || !RETRYABLE.includes(code)) throw error;
 			if (count === MAX_ATTEMPTS) return { kind: "busy" };
 			await busyRetryDelay();
 		}

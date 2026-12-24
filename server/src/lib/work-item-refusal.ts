@@ -21,6 +21,12 @@ const SUBTASK_REFUSALS: Record<string, (count: number) => WorkItemRefusal> = {
 	}),
 };
 
+/** The change opens work under a Done Task or Epic (#476). */
+export function refusedByCompletedAncestor(error: unknown): boolean {
+	const code = workItemRefusal(error)?.code;
+	return code === "epic_done" || code === "task_done";
+}
+
 /** Answer it with 409; `null` for every other error. */
 export function workItemRefusal(error: unknown): WorkItemRefusal | null {
 	if (isEpicDoneError(error)) {

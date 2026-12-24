@@ -1304,6 +1304,7 @@ DECLARE
   new_category TEXT;
   open_count INTEGER;
   parent RECORD;
+  epic_status_id INTEGER;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF NEW.parent_id IS DISTINCT FROM OLD.parent_id
@@ -1364,7 +1365,8 @@ BEGIN
 
   -- The share lock keeps the parent live, and open when it is, until this
   -- transaction ends. Read the row alone: a join would test the old status.
-  SELECT p.item_type, p.deleted_at, p.workspace_id, p.column_id, p.status_id
+  SELECT p.item_type, p.deleted_at, p.workspace_id, p.column_id, p.status_id,
+         p.epic_id
   INTO parent FROM cards AS p WHERE p.id = NEW.parent_id FOR SHARE;
   IF appears AND (
     parent.item_type IS DISTINCT FROM 'task'
@@ -1384,6 +1386,18 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'task % is done and cannot hold an open subtask', NEW.parent_id
       USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_done_task';
+  END IF;
+  -- Only below a canceled Task: an open one cannot be in a Done Epic.
+  IF opens AND parent.epic_id IS NOT NULL THEN
+    SELECT e.status_id INTO epic_status_id
+    FROM cards AS e WHERE e.id = parent.epic_id FOR SHARE;
+    IF EXISTS (
+      SELECT 1 FROM tracker_vocabularies AS st
+      WHERE st.id = epic_status_id AND st.slot = 'done'
+    ) THEN
+      RAISE EXCEPTION 'epic % is done and cannot hold an open subtask', parent.epic_id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_done_epic';
+    END IF;
   END IF;
   RETURN NEW;
 END $cards_check_subtask$;

@@ -1,6 +1,11 @@
 import type { Request, Response } from "express";
 import { formatKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
+import {
+	reopenAncestorsField,
+	runWithAncestors,
+} from "../../lib/ancestor-reopening.js";
+import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
 import { findBoardCardByKeyNumber } from "../../lib/work-item-response.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -30,6 +35,9 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 	const parsedVersion = parseWith(optionalVersion, body.version);
 	if (!parsedVersion.ok) return sendValidationError(res, parsedVersion.body);
 	const version = parsedVersion.data;
+	const parsedReopen = parseWith(reopenAncestorsField, body.reopenAncestors);
+	if (!parsedReopen.ok) return sendValidationError(res, parsedReopen.body);
+	const reopenAncestors = parsedReopen.data;
 
 	const prefix = await workspacePrefix(db, workspaceId);
 	if (!prefix) return res.status(404).json({ error: "Not found" });
@@ -49,6 +57,7 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 			boardCard,
 			body,
 			version,
+			reopenAncestors,
 			prefix,
 			keyNumber: parsed.keyNumber,
 		});
@@ -64,6 +73,7 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 			trackerItemId: existing.id,
 			statusId: body.statusId,
 			version,
+			reopenAncestors,
 			prefix,
 			key: parsed,
 		});
@@ -73,16 +83,24 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 	if ("error" in parsedBody) {
 		return sendValidationError(res, { error: parsedBody.error });
 	}
-	const result = await db.transaction().execute((trx) =>
-		writeTrackerUpdate(trx, {
-			workspaceId,
-			actor,
-			existing,
-			parsed: parsedBody,
-			statusId: typeof body.statusId === "number" ? body.statusId : undefined,
-			version,
-		}),
-	);
+	const outcome = await runWithAncestors({
+		workspaceId,
+		actor,
+		subject: { cardId: existing.id },
+		confirmed: reopenAncestors,
+		work: (trx) =>
+			writeTrackerUpdate(trx, {
+				workspaceId,
+				actor,
+				existing,
+				parsed: parsedBody,
+				statusId: typeof body.statusId === "number" ? body.statusId : undefined,
+				version,
+			}),
+		succeeded: (written) => written.kind === "ok",
+	});
+	if (!outcome.ok) return res.status(409).json(outcome.body);
+	const { result, reopened } = outcome;
 
 	if (result.kind === "not_found") {
 		return res.status(404).json({ error: "Not found" });
@@ -108,6 +126,7 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 				: undefined,
 	});
 	if (!item) return res.status(404).json({ error: "Not found" });
+	await publishReopenedAncestors(workspaceId, actor, reopened);
 	await publishEvent(workspaceId, {
 		type: "tracker.updated",
 		actor,

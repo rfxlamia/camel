@@ -10,6 +10,7 @@ import {
 	setupCollabFixture,
 } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
+import { waitUntilBlockedBy } from "../../lib/activity-atomicity.test-support.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
 
@@ -45,6 +46,29 @@ export const q = async (text: string, params: unknown[] = []) =>
 	(await pool.query(text, params)).rows;
 
 export const keyNumber = (key: string) => Number(key.split("-").at(-1));
+
+/** Runs `sql` in a transaction, `start` until it waits, then commits. */
+export async function during(
+	sql: [string, unknown[]][],
+	start: () => Promise<request.Response>,
+	{ after = [] as [string, unknown[]][], waits = true } = {},
+) {
+	const client = await pool.connect();
+	try {
+		await client.query("BEGIN");
+		const { rows } = await client.query("SELECT pg_backend_pid() AS pid");
+		for (const [text, params] of sql) await client.query(text, params);
+		const pending = start();
+		if (waits) await waitUntilBlockedBy(rows[0].pid);
+		else await new Promise((resolve) => setTimeout(resolve, 150));
+		for (const [text, params] of after) await client.query(text, params);
+		await client.query("COMMIT");
+		return await pending;
+	} finally {
+		await client.query("ROLLBACK").catch(() => undefined);
+		client.release();
+	}
+}
 
 export function createSubtaskHarness(
 	base: number,
@@ -169,6 +193,21 @@ export function createSubtaskHarness(
 		async stored(id: number): Promise<StoredCard> {
 			return (await q("SELECT * FROM cards WHERE id = $1", [id]))[0];
 		},
+		/** Everything stored in the workspace that a refused change must keep. */
+		snapshot: async () => ({
+			cards: await q(
+				"SELECT * FROM cards WHERE workspace_id = $1 ORDER BY id",
+				[h.fx.workspaceId],
+			),
+			columns: await q(
+				"SELECT * FROM columns WHERE workspace_id = $1 ORDER BY id",
+				[h.fx.workspaceId],
+			),
+			events: await q(
+				"SELECT id FROM card_events WHERE workspace_id = $1 ORDER BY id",
+				[h.fx.workspaceId],
+			),
+		}),
 		events: (id: number) =>
 			q(
 				`SELECT event_type, actor_id, payload FROM card_events

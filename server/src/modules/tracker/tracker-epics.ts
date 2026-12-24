@@ -1,11 +1,11 @@
 // #475: Epics group the Tasks of one project across its phases.
 import { type Request, Router } from "express";
 import { z } from "zod";
+import { EPIC_STATES } from "../../lib/epic-state.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { positiveIdParam, requiredVersion } from "../../validators/schemas.js";
-import { EPIC_STATES } from "./tracker-epic-state.js";
 import { createEpic, listEpics, updateEpic } from "./tracker-epic-store.js";
 import { cardDescriptionField, cardTitleField } from "./tracker-schemas.js";
 

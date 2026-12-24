@@ -2,6 +2,7 @@ import type { Selectable } from "kysely";
 import type { AuthUser } from "../auth.js";
 import { type DBExecutor, type DBTransaction, db } from "../db/kysely.js";
 import type { Cards } from "../db/types.js";
+import { retryWhileBusy } from "../lib/retry-while-busy.js";
 import type { MyWorkSource } from "../modules/my-work/index.js";
 import { applyBoardCardStatusChange } from "./board-card-status-change.js";
 import { resolveMyWorkDoneTarget } from "./my-work-done-target.js";
@@ -18,6 +19,7 @@ export type MyWorkMarkDoneInput = {
 
 export type MyWorkMarkDoneResult =
 	| { kind: "not_found" }
+	| { kind: "busy" }
 	| { kind: "conflict" }
 	| { kind: "unmappable" }
 	| { kind: "invalid_status" }
@@ -267,9 +269,11 @@ export function createMyWorkMarkDoneService(deps: MyWorkMarkDoneDeps = {}) {
 			deps.trackerStatusChange ?? applyTrackerItemStatusChange,
 	};
 	const markDone = async (input: MyWorkMarkDoneInput) =>
-		executor
-			.transaction()
-			.execute((trx) => markDoneInTransaction(trx, { ...context, input }));
+		retryWhileBusy(() =>
+			executor
+				.transaction()
+				.execute((trx) => markDoneInTransaction(trx, { ...context, input })),
+		);
 	return { markDone, markMyWorkDone: markDone };
 }
 

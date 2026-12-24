@@ -1,7 +1,8 @@
 // #476: a Task's Subtasks. `/work-items/:key/subtasks` reaches these routes too.
 import { type Response, Router } from "express";
 import { z } from "zod";
-import { TASKS_BUSY } from "../../lib/retry-while-busy.js";
+import { reopenAncestorsField } from "../../lib/ancestor-reopening.js";
+import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -11,7 +12,10 @@ import { createSubtask, listSubtasks } from "./tracker-subtask-store.js";
 export const trackerSubtasksRouter = Router({ mergeParams: true });
 
 const subtasksPath = "/tracker/items/:key/subtasks";
-const createBody = z.strictObject({ title: cardTitleField });
+const createBody = z.strictObject({
+	title: cardTitleField,
+	reopenAncestors: reopenAncestorsField,
+});
 
 function sendParentRefusal(res: Response, kind: "not_found" | "is_subtask") {
 	return kind === "not_found"
@@ -47,12 +51,16 @@ trackerSubtasksRouter.post(
 		const { workspaceId } = req.workspace!;
 		const actor = req.user!;
 
-		const result = await createSubtask({
+		const outcome = await createSubtask({
 			actor,
 			workspaceId,
 			parentKeyNumber: key.data.keyNumber,
 			title: body.data.title,
+			reopenAncestors: body.data.reopenAncestors,
 		});
+		if ("kind" in outcome) return sendParentRefusal(res, outcome.kind);
+		if (!outcome.ok) return res.status(409).json(outcome.body);
+		const { result, reopened } = outcome;
 		switch (result.kind) {
 			case "not_found":
 			case "is_subtask":
@@ -61,9 +69,8 @@ trackerSubtasksRouter.post(
 				return sendValidationError(res, { error: result.error });
 			case "conflict":
 				return res.status(409).json({ error: result.error });
-			case "busy":
-				return res.status(409).json(TASKS_BUSY);
 			case "ok":
+				await publishReopenedAncestors(workspaceId, actor, reopened);
 				await publishEvent(workspaceId, {
 					type: "card.created",
 					actor,

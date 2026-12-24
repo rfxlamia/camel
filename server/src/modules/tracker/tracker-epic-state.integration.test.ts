@@ -304,11 +304,22 @@ describe.runIf(process.env.RUN_INTEGRATION)("an Epic's state", () => {
 					fx.workspaceId,
 				]),
 			]);
-		async function expectRefused(send: () => Promise<request.Response>) {
+		/** `epicId`: the change may be confirmed (#476), so the Epic is listed. */
+		async function expectRefused(
+			send: () => Promise<request.Response>,
+			epicId?: number,
+		) {
 			const before = await everything();
 			mockPublishEvent.mockClear();
 			const res = await send();
-			expect(res.body).toEqual({ error: REOPEN, code: "epic_done" });
+			if (epicId === undefined) {
+				expect(res.body).toEqual({ error: REOPEN, code: "epic_done" });
+			} else {
+				expect(res.body).toMatchObject({
+					code: "completed_ancestors",
+					ancestors: [{ id: epicId, type: "epic", version: 2 }],
+				});
+			}
 			expect(res.status).toBe(409);
 			expect(await everything()).toEqual(before);
 			expect(mockPublishEvent).not.toHaveBeenCalled();
@@ -341,25 +352,28 @@ describe.runIf(process.env.RUN_INTEGRATION)("an Epic's state", () => {
 		});
 
 		it("refuses to reopen a board card by move or status", async () => {
-			const { taskId } = await doneEpic();
-			await expectRefused(async () =>
-				request(app)
-					.post(at(`/cards/${taskId}/move`))
-					.send({ toColumnId: fx.columnId, index: 0 }),
+			const { id, taskId } = await doneEpic();
+			await expectRefused(
+				async () =>
+					request(app)
+						.post(at(`/cards/${taskId}/move`))
+						.send({ toColumnId: fx.columnId, index: 0 }),
+				id,
 			);
 			const backlog = await statusId("backlog");
 			const url = await itemUrl(taskId);
-			await expectRefused(async () =>
-				request(app).patch(url).send({ statusId: backlog }),
+			await expectRefused(
+				async () => request(app).patch(url).send({ statusId: backlog }),
+				id,
 			);
 		});
 
 		it("refuses to reopen an unplaced Task alone or with other fields", async () => {
-			const { taskId } = await doneEpic({ placed: false });
+			const { id, taskId } = await doneEpic({ placed: false });
 			const url = await itemUrl(taskId);
 			const todo = await statusId("todo");
 			for (const body of [{ statusId: todo }, { statusId: todo, title: "x" }]) {
-				await expectRefused(async () => request(app).patch(url).send(body));
+				await expectRefused(async () => request(app).patch(url).send(body), id);
 			}
 		});
 
@@ -457,7 +471,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("an Epic's state", () => {
 					.then((res) => [res.status, res.body.code]);
 				await blocked();
 				await sql("COMMIT");
-				expect(await move).toEqual([409, "epic_done"]);
+				expect(await move).toEqual([409, "completed_ancestors"]);
 			});
 		});
 

@@ -5,9 +5,13 @@ import { allocateCardIdentity } from "../../core/allocate-card-identity.js";
 import { POSITION_GAP } from "../../core/position.js";
 import { formatKey } from "../../core/tracker-key.js";
 import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
+import {
+	type AncestorOutcome,
+	type ConfirmedAncestors,
+	runWithAncestors,
+} from "../../lib/ancestor-reopening.js";
 import { addCardAssignee } from "../../lib/card-assignees.js";
 import { recordActivity } from "../../lib/helpers.js";
-import { retryWhileBusy } from "../../lib/retry-while-busy.js";
 import {
 	backlogConflictMessage,
 	lockTaskBacklog,
@@ -144,8 +148,18 @@ async function createInTransaction(
 	return { kind: "ok", id, parentId: parent.id, item };
 }
 
-export function createSubtask(input: CreateInput) {
-	return retryWhileBusy(() =>
-		db.transaction().execute((trx) => createInTransaction(trx, input)),
-	);
+export async function createSubtask(
+	input: CreateInput & { reopenAncestors: ConfirmedAncestors },
+): Promise<ParentRefusal | AncestorOutcome<CreateSubtaskResult>> {
+	const { workspaceId, actor, parentKeyNumber, reopenAncestors } = input;
+	const parent = await findParent(db, workspaceId, parentKeyNumber);
+	if (parent.kind !== "ok") return parent;
+	return runWithAncestors({
+		workspaceId,
+		actor,
+		subject: { parentId: parent.id },
+		confirmed: reopenAncestors,
+		work: (trx) => createInTransaction(trx, input),
+		succeeded: (created) => created.kind === "ok",
+	});
 }

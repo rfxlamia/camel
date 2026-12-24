@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { domainBus, EVENTS } from "../../events.js";
+import { TASKS_BUSY } from "../../lib/retry-while-busy.js";
 import { workItemRefusal } from "../../lib/work-item-refusal.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -45,6 +46,7 @@ export function createMarkDoneHandler(methods: MyWorkServiceMethods) {
 			if (result.kind === "not_found") {
 				return res.status(404).json({ error: "Not found" });
 			}
+			if (result.kind === "busy") return res.status(409).json(TASKS_BUSY);
 			if (result.kind === "conflict") {
 				return res.status(409).json({
 					error: "Someone else updated this item first.",

@@ -1,36 +1,6 @@
-// #475: an Epic's state. Only a member changes it, and Done must be earned.
+// #475: when an Epic may be Done.
 import { sql } from "kysely";
 import type { DBExecutor } from "../../db/kysely.js";
-
-export const EPIC_STATES = [
-	"planned",
-	"in_progress",
-	"done",
-	"canceled",
-] as const;
-export type EpicState = (typeof EPIC_STATES)[number];
-
-/** Epics use the workspace's status slots; both slots before work are Planned. */
-export function epicState(slot: string | null): EpicState {
-	return slot === "in_progress" || slot === "done" || slot === "canceled"
-		? slot
-		: "planned";
-}
-
-export async function statusIdForEpicState(
-	trx: DBExecutor,
-	workspaceId: number,
-	state: EpicState,
-): Promise<number> {
-	const status = await trx
-		.selectFrom("tracker_vocabularies")
-		.select("id")
-		.where("workspace_id", "=", workspaceId)
-		.where("kind", "=", "status")
-		.where("slot", "=", state === "planned" ? "backlog" : state)
-		.executeTakeFirstOrThrow();
-	return status.id;
-}
 
 export type CompletionRefusal = { error: string; code: string };
 

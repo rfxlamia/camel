@@ -42,9 +42,9 @@ vi.mock("../../auth.js", async (importOriginal) => {
 
 import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
-import { waitUntilBlockedBy } from "../../lib/activity-atomicity.test-support.js";
 import {
 	createSubtaskHarness,
+	during,
 	type Item,
 	q,
 } from "./subtask-harness.test-support.js";
@@ -58,10 +58,25 @@ const openSubtasks = (n: number) => ({
 			: `${n} Subtasks are still open. Complete or cancel them first.`,
 	code: "open_subtasks",
 });
+/** A column change cannot be confirmed. */
 const TASK_DONE = {
 	error: "This Subtask's task is Done. Reopen the task first.",
 	code: "task_done",
 };
+/** The answer while a Done parent would reopen (#476, ancestor reopening). */
+const asksForParent = async () => ({
+	error: "This change also reopens completed work. Confirm it first.",
+	code: "completed_ancestors",
+	ancestors: [
+		{
+			id: parent.id,
+			key: parent.key,
+			title: parent.title,
+			type: "task",
+			version: (await h.stored(parent.id)).version,
+		},
+	],
+});
 
 let doing: number;
 let done: number;
@@ -76,56 +91,18 @@ const setStatus = async (item: { key: string; id: number }, slot: string) =>
 const move = (item: { id: number }, toColumnId: number) =>
 	h.post(`/cards/${item.id}/move`, { toColumnId, index: 0 });
 const slotOf = async (item: Item) => (await h.item(item.key)).status.slot;
-/** Everything stored about the parent and its Subtasks. */
-const snapshot = async () => ({
-	cards: await q("SELECT * FROM cards WHERE workspace_id = $1 ORDER BY id", [
-		h.fx.workspaceId,
-	]),
-	columns: await q(
-		"SELECT * FROM columns WHERE workspace_id = $1 ORDER BY id",
-		[h.fx.workspaceId],
-	),
-	events: await q(
-		"SELECT id FROM card_events WHERE workspace_id = $1 ORDER BY id",
-		[h.fx.workspaceId],
-	),
-});
-
 /** Runs `write` and expects this refusal, with nothing stored or published. */
 async function refused(
 	write: () => Promise<request.Response>,
-	body: { error: string; code: string },
+	body: { error: string; code: string; ancestors?: object[] },
 ) {
-	const before = await snapshot();
+	const before = await h.snapshot();
 	mockPublishEvent.mockClear();
 	const res = await write();
 	expect(res.body).toEqual(body);
 	expect(res.status).toBe(409);
-	expect(await snapshot()).toEqual(before);
+	expect(await h.snapshot()).toEqual(before);
 	expect(mockPublishEvent).not.toHaveBeenCalled();
-}
-
-/** Runs `first` in a transaction, `second` once it waits, then commits. */
-async function during(
-	sql: [string, unknown[]][],
-	start: () => Promise<request.Response>,
-	{ after = [] as [string, unknown[]][], waits = true } = {},
-) {
-	const client = await pool.connect();
-	try {
-		await client.query("BEGIN");
-		const { rows } = await client.query("SELECT pg_backend_pid() AS pid");
-		for (const [text, params] of sql) await client.query(text, params);
-		const pending = start();
-		if (waits) await waitUntilBlockedBy(rows[0].pid);
-		else await new Promise((resolve) => setTimeout(resolve, 150));
-		for (const [text, params] of after) await client.query(text, params);
-		await client.query("COMMIT");
-		return await pending;
-	} finally {
-		await client.query("ROLLBACK").catch(() => undefined);
-		client.release();
-	}
 }
 
 describe.runIf(process.env.RUN_INTEGRATION)("completing with Subtasks", () => {
@@ -271,11 +248,12 @@ describe.runIf(process.env.RUN_INTEGRATION)("completing with Subtasks", () => {
 		});
 
 		it("takes no new or reopened Subtask", async () => {
-			await refused(() => h.createSubtask(parent.key), TASK_DONE);
-			await refused(() => setStatus(child, "backlog"), TASK_DONE);
-			await refused(() => setStatus(child, "in_progress"), TASK_DONE);
-			await refused(() => move(child, doing), TASK_DONE);
-			await refused(() => move(child, h.fx.columnId), TASK_DONE);
+			const asks = await asksForParent();
+			await refused(() => h.createSubtask(parent.key), asks);
+			await refused(() => setStatus(child, "backlog"), asks);
+			await refused(() => setStatus(child, "in_progress"), asks);
+			await refused(() => move(child, doing), asks);
+			await refused(() => move(child, h.fx.columnId), asks);
 		});
 
 		it("lets a finished Subtask change between finished states", async () => {
@@ -306,14 +284,14 @@ describe.runIf(process.env.RUN_INTEGRATION)("completing with Subtasks", () => {
 				() => h.createSubtask(parent.key),
 				{ waits: false },
 			);
-			expect(created.body).toEqual(TASK_DONE);
+			expect(created.body).toEqual(await asksForParent());
 			await h.setSlot(parent.id, "backlog");
 			const reopened = await during(
 				[[COMPLETE, [parent.id]]],
 				() => move(child, doing),
 				{ waits: false },
 			);
-			expect(reopened.body).toEqual(TASK_DONE);
+			expect(reopened.body).toEqual(await asksForParent());
 			expect(await slotOf(child)).toBe("done");
 		});
 
