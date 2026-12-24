@@ -104,6 +104,12 @@ export interface EstimateFigures {
 	missing: number;
 }
 
+/** The deadline, and what the person thinks so far; nobody else sees that. */
+export interface OwnEstimateRequest {
+	dueDate: string | null;
+	draft: number | null;
+}
+
 /** The estimate of a Task or Subtask, with the parts it could count (#410). */
 export interface ItemEstimate extends EstimateFigures {
 	source: TimeSource;
@@ -115,6 +121,8 @@ export interface ItemEstimate extends EstimateFigures {
 	canManage: boolean;
 	/** Whether they can ask somebody for a time that is missing here. */
 	canAsk: boolean;
+	/** What they are asked for here themselves, with their own draft. */
+	request: OwnEstimateRequest | null;
 	people: EstimatePerson[];
 	subtasks: EstimateSubtask[];
 }

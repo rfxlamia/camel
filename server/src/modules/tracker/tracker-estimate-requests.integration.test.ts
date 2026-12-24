@@ -535,6 +535,35 @@ describe.runIf(process.env.RUN_INTEGRATION)("requests for estimates", () => {
 		expect(await own(budi, other)).toEqual([]);
 	});
 
+	it("never holds up a sprint or a Task (E5.8, E7.3)", async () => {
+		await h.insertColumn("Done", { role: "todo", isDone: true });
+		const sprint = await makeSprint(1);
+		const item = await h.task("Asked", {
+			projectId: h.project,
+			sprintId: sprint,
+		});
+		await h.assign(item, budi);
+		await asked(sprintPath(sprint), [budi]);
+		h.as(maya);
+		const started = await h.post(`/tracker/sprints/${sprint}/start`, {
+			version: 1,
+		});
+		expect(started.status).toBe(200);
+		const completed = await h.patch(`/work-items/${item.key}`, {
+			version: (await h.stored(item.id)).version,
+			statusId: await h.statusId("done"),
+		});
+		expect(completed.body.error).toBeUndefined();
+		expect(completed.status).toBe(200);
+		const ended = await h.post(`/tracker/sprints/${sprint}/end`, {
+			version: started.body.version,
+			moveTo: null,
+			tasks: [],
+		});
+		expect(ended.status).toBe(200);
+		expect(await h.estimate(item)).toMatchObject({ minutes: null, missing: 1 });
+	});
+
 	it("does not ask for a part that is saved at the same moment", async () => {
 		// The part is stored, but not its answer: that needs the request to exist.
 		const res = await during(

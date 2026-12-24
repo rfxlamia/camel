@@ -10,7 +10,11 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { apiMock } = vi.hoisted(() => ({
-	apiMock: { getItemEstimate: vi.fn(), saveEstimatePart: vi.fn() },
+	apiMock: {
+		getItemEstimate: vi.fn(),
+		saveEstimatePart: vi.fn(),
+		saveEstimateDraft: vi.fn(),
+	},
 }));
 vi.mock("../../api", () => ({ api: apiMock }));
 
@@ -40,6 +44,7 @@ const estimate = (
 		token: "t",
 		canManage: true,
 		canAsk: false,
+		request: null,
 		people: [
 			{ id: 1, username: "budi", displayName: "Budi", minutes: budi },
 			{ id: 2, username: "citra", displayName: "Citra", minutes: citra },
@@ -314,5 +319,80 @@ describe("TaskEstimate", () => {
 		await screen.findByText("Couldn't load the estimate.");
 		press("Try again");
 		await screen.findByText("Budi");
+	});
+});
+
+describe("your own request (E5.5)", () => {
+	const asked = (draft: number | null, dueDate: string | null = null) =>
+		estimate(null, null, { request: { dueDate, draft } });
+	const loads = (next: ItemEstimate) =>
+		apiMock.getItemEstimate.mockResolvedValue(next);
+	const form = async () => {
+		const found = await screen.findByRole("form", {
+			name: "Your estimate for CA-10",
+		});
+		const { getByLabelText, getByRole } = within(found);
+		const hours = getByLabelText<HTMLInputElement>("Hours");
+		return {
+			hours,
+			type: (value: string) => fireEvent.change(hours, { target: { value } }),
+			send: async (name: string) => {
+				const target = getByRole("button", { name });
+				target.focus();
+				await act(async () => fireEvent.click(target));
+			},
+		};
+	};
+
+	it("shows the deadline and keeps a draft", async () => {
+		loads(asked(60, "2026-12-28"));
+		render(view());
+		const answer = await form();
+		screen.getByText("You were asked for your estimate, by 28 Dec.");
+		expect(answer.hours.value).toBe("1");
+		answer.type("3");
+		apiMock.saveEstimateDraft.mockResolvedValue({
+			request: { dueDate: "2026-12-28", draft: 180 },
+		});
+		loads(asked(180, "2026-12-28"));
+		await answer.send("Save draft");
+		expect(apiMock.saveEstimateDraft).toHaveBeenCalledWith(7, "CA-10", 180);
+		expect(answer.hours.value).toBe("3");
+		screen.getByText("Not estimated", { selector: "p" });
+		expect(onChanged).not.toHaveBeenCalled();
+	});
+
+	it("submits the part and leaves the focus in the section", async () => {
+		loads(asked(60));
+		render(view());
+		const answer = await form();
+		screen.getByText("You were asked for your estimate.");
+		apiMock.saveEstimatePart.mockResolvedValue(estimate(60, null));
+		loads(estimate(60, null));
+		await answer.send("Submit");
+		expect(apiMock.saveEstimatePart).toHaveBeenCalledWith(7, "CA-10", 1, {
+			minutes: 60,
+			from: null,
+		});
+		expect(screen.queryByRole("form")).toBeNull();
+		expect(onChanged).toHaveBeenCalledTimes(1);
+		expect(document.activeElement).toBe(
+			screen.getByRole("heading", { name: "Estimate" }),
+		);
+	});
+
+	it("tells when someone else answered it", async () => {
+		loads(asked(60));
+		render(view());
+		const answer = await form();
+		apiMock.saveEstimatePart.mockRejectedValue(
+			new ApiError("Someone else changed this.", 409, "estimate_changed"),
+		);
+		loads(estimate(30, null));
+		await answer.send("Submit");
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"Someone else changed this.",
+		);
+		expect(screen.queryByRole("form")).toBeNull();
 	});
 });

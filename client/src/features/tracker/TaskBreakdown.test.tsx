@@ -28,6 +28,7 @@ const estimate = (minutes: number) => ({
 	},
 	token: String(minutes),
 	canAsk: false,
+	request: null,
 	canManage: false,
 	people: [],
 	subtasks: [],

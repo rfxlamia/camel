@@ -13,6 +13,7 @@ import {
 	isVersionConflict,
 	versionedSaveError,
 } from "./projectSaveError";
+import { SprintStartDialog } from "./SprintStartDialog";
 import { planningItems } from "./sprintPlanning";
 import TrackerConfirmDialog from "./TrackerConfirmDialog";
 import { TrackerPlanningGroups } from "./TrackerPlanningGroups";
@@ -62,7 +63,13 @@ export function TrackerSprintsPanel({
 	const [endingId, setEndingId] = useState<number | null>(null);
 	/** As it was then: when it is gone or has ended, the server says so. */
 	const [asking, setAsking] = useState<TrackerSprint | null>(null);
-	const { starting, start } = useStartSprint(workspaceId, change, onReload);
+	const starter = useStartSprint(
+		workspaceId,
+		change,
+		onReload,
+		project.timeEstimatesEnabled ?? false,
+	);
+	const { release } = starter;
 	const [deleting, setDeleting] = useState<TrackerSprint | null>(null);
 	/** Why the server refused the last save, in case the sprint is gone now. */
 	const refusalRef = useRef<string | null>(null);
@@ -113,7 +120,8 @@ export function TrackerSprintsPanel({
 		setAsking(null);
 		setDeleting(null);
 		setEndingId(null);
-	}, [enabled]);
+		release();
+	}, [enabled, release]);
 
 	if (!enabled) return null;
 
@@ -222,10 +230,10 @@ export function TrackerSprintsPanel({
 							showEstimates={project.timeEstimatesEnabled ?? false}
 							onStart={
 								sprint.state === "planned" && !running
-									? (button) => void start(sprint, button)
+									? (button) => void starter.start(sprint, button)
 									: undefined
 							}
-							starting={starting}
+							starting={starter.starting}
 							onAsk={() => setAsking(sprint)}
 							onEnd={() => setEndingId(sprint.id)}
 							onEdit={() => {
@@ -257,6 +265,7 @@ export function TrackerSprintsPanel({
 					onClose={() => setEditingId(null)}
 				/>
 			)}
+			{starter.dialog && <SprintStartDialog {...starter.dialog} />}
 			{asking && (
 				<EstimateAskDialog
 					workspaceId={workspaceId}

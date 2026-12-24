@@ -1,5 +1,9 @@
 import type { ApiRequest } from "../../shared/apiRequest";
-import type { ItemEstimate, TimeSource } from "./trackerTypes";
+import type {
+	ItemEstimate,
+	OwnEstimateRequest,
+	TimeSource,
+} from "./trackerTypes";
 
 /** One person's new time, and the time they saw before; null is unknown. */
 export type EstimatePartChange = {
@@ -19,6 +23,16 @@ export type AskablePerson = {
 	/** For how many of these they were asked already, and the first deadline. */
 	asked: number;
 	dueDate: string | null;
+};
+
+/** A Task or Subtask that the signed-in person is asked to estimate. */
+export type EstimateRequest = OwnEstimateRequest & {
+	id: number;
+	key: string;
+	title: string;
+	/** The Task of a Subtask. */
+	task: { key: string; title: string } | null;
+	askedBy: string | null;
 };
 
 export function createTrackerEstimateApi(request: ApiRequest) {
@@ -58,6 +72,22 @@ export function createTrackerEstimateApi(request: ApiRequest) {
 				method: "PUT",
 				body: JSON.stringify(change),
 			}),
+
+		listEstimateRequests: (workspaceId: number, projectId: number) =>
+			request<{ requests: EstimateRequest[] }>(
+				`/workspaces/${workspaceId}/tracker/projects/${projectId}/estimate-requests`,
+			),
+
+		/** Only for who was asked; null forgets the draft. */
+		saveEstimateDraft: (
+			workspaceId: number,
+			key: string,
+			minutes: number | null,
+		) =>
+			request<{ request: OwnEstimateRequest }>(
+				`${path(workspaceId, key)}/draft`,
+				{ method: "PUT", body: JSON.stringify({ minutes }) },
+			),
 
 		/** `token` is the one of the estimate the preview was made from. */
 		divideItemEstimate: (

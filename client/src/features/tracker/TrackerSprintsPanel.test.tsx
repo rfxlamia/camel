@@ -490,3 +490,78 @@ describe("asking for estimates (#410)", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 });
+
+describe("starting while estimates are asked for (#410)", () => {
+	const estimating = { ...managed, timeEstimatesEnabled: true };
+	const people = (...list: [string, number][]) =>
+		apiMock.listAskablePeople.mockResolvedValue({
+			people: list.map(([displayName, asked], id) => ({
+				id,
+				displayName,
+				missing: 2,
+				asked,
+			})),
+		});
+	const start = async () => {
+		const opener = button("Start Sprint 1");
+		opener.focus();
+		await act(async () => {
+			fireEvent.click(opener);
+			fireEvent.click(opener);
+		});
+	};
+
+	it("says whose answers are missing, and starts anyway (E5.8)", async () => {
+		people(["Budi", 1], ["Citra", 0], ["Maya", 2]);
+		await open(estimating);
+		await start();
+		expect(apiMock.listAskablePeople.mock.calls).toEqual([
+			[7, { sprintId: 61 }],
+		]);
+		dialog("Start Sprint 1?").getByText(/^Budi and Maya were asked/);
+		expect(apiMock.startTrackerSprint).not.toHaveBeenCalled();
+		fireEvent.click(button("Cancel"));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(document.activeElement).toBe(button("Start Sprint 1"));
+
+		await start();
+		await act(async () => fireEvent.click(button("Start anyway")));
+		expect(apiMock.startTrackerSprint).toHaveBeenCalledTimes(1);
+		await waitFor(() =>
+			expect(document.activeElement).toBe(
+				screen.getByRole("heading", { name: "Sprint 1" }),
+			),
+		);
+	});
+
+	it.each<[string, () => void]>([
+		["nobody was asked", () => people(["Budi", 0])],
+		[
+			"the check fails",
+			() => apiMock.listAskablePeople.mockRejectedValue(new TypeError("x")),
+		],
+	])("starts at once when %s", async (_what, prepare) => {
+		prepare();
+		await open(estimating);
+		await start();
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(apiMock.startTrackerSprint).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not check without estimates, and forgets with planning", async () => {
+		await open(managed);
+		await start();
+		expect(apiMock.listAskablePeople).not.toHaveBeenCalled();
+		cleanup();
+		stored = [makeSprint({ id: 61, number: 1 })];
+		people(["Budi", 1]);
+		const { reload } = await open(estimating);
+		await start();
+		await reload({ sprintsEnabled: false });
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await reload({ sprintsEnabled: true });
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await start();
+		dialog("Start Sprint 1?");
+	});
+});

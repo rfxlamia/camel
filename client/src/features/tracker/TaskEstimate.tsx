@@ -1,10 +1,18 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { api } from "../../api";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
+import { formatDateRange } from "../../shared/trackerUtils";
 import { saveEstimatePart } from "../../shared/workItemMutations";
+import { EstimateAnswerForm } from "./EstimateAnswerForm";
 import { EstimateManage } from "./EstimateManage";
 import { EstimatePartRow, type RefusedPart } from "./EstimatePartRow";
 import { formatEstimate, formatMinutes } from "./estimateTime";
-import type { EstimatePerson, TrackerProject, WorkItem } from "./trackerTypes";
+import type {
+	EstimatePerson,
+	ItemEstimate as ItemEstimateData,
+	TrackerProject,
+	WorkItem,
+} from "./trackerTypes";
 import { refusalOf, useItemEstimate } from "./useItemEstimate";
 
 interface Props {
@@ -40,11 +48,11 @@ function ItemEstimate({
 		item,
 		revision,
 	);
-	/** Why a save was refused whose row is no longer here. */
+	/** Why a save was refused whose fields are no longer here. */
 	const [notice, setNotice] = useState<string | null>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const [closed, setClosed] = useState(0);
-	// The button that opened a dialog may be gone with what it did.
+	// The control that was used may be gone with what it did.
 	useEffect(() => {
 		if (closed > 0 && document.activeElement === document.body)
 			headingRef.current?.focus();
@@ -92,6 +100,25 @@ function ItemEstimate({
 		}
 	};
 
+	const request = loaded.kind === "ready" ? loaded.estimate.request : null;
+	/** Runs one of the two answers to the request. */
+	const answer = async (send: () => Promise<ItemEstimateData>) => {
+		setNotice(null);
+		try {
+			applyWritten(await send());
+			setClosed((count) => count + 1);
+			return null;
+		} catch (err) {
+			const refusal = refusalOf(err);
+			if (!refusal)
+				return "Couldn't save the estimate. Check your connection and try again.";
+			await reload();
+			setNotice(refusal.message);
+			setClosed((count) => count + 1);
+			return null;
+		}
+	};
+
 	return (
 		<section
 			aria-labelledby={headingId}
@@ -116,6 +143,43 @@ function ItemEstimate({
 				<p role="alert" className="mb-2 text-error-900 text-sm">
 					{notice}
 				</p>
+			)}
+			{loaded.kind === "ready" && request && userId !== undefined && (
+				<div className="mb-3 rounded-lg border border-line px-3 py-2.5">
+					<p className="mb-2 text-content text-sm">
+						You were asked for your estimate
+						{request.dueDate &&
+							`, by ${formatDateRange(null, request.dueDate)}`}
+						.
+					</p>
+					<EstimateAnswerForm
+						key={item.id}
+						itemKey={item.key}
+						draft={request.draft}
+						onSaveDraft={(minutes) =>
+							answer(async () => ({
+								...loaded.estimate,
+								...(await api.saveEstimateDraft(
+									workspaceId,
+									item.key,
+									minutes,
+								)),
+							}))
+						}
+						onSubmit={(minutes) =>
+							answer(async () => {
+								const saved = await saveEstimatePart(
+									workspaceId,
+									item.key,
+									userId,
+									{ minutes, from: null },
+								);
+								onChanged();
+								return saved;
+							})
+						}
+					/>
+				</div>
 			)}
 			{loaded.kind === "failed" ? (
 				<div className="flex flex-wrap items-center gap-3">

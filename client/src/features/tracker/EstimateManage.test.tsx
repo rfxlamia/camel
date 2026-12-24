@@ -39,6 +39,7 @@ const estimate = (more: Partial<ItemEstimate> = {}): ItemEstimate => ({
 	token: "first",
 	canManage: true,
 	canAsk: false,
+	request: null,
 	people: [
 		{ id: 1, username: "budi", displayName: "Budi", minutes: 90 },
 		{ id: 2, username: "citra", displayName: "Citra", minutes: null },
