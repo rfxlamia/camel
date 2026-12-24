@@ -53,10 +53,10 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 | C2b | Remove milestone form, markers, hook, tour and preset texts; Driver.js notice "Milestone is no longer used, please convert into phase" with a convert button and rename on clash (managers only) | AC1, AC4 | — | TODO | — |
 | C3 | Phase progress (server read + UI) | AC5 | — | DONE | 5d5be4fd |
 | C4 | Risk flags (reuse #406 dependency store) | AC6 | — | DONE | 873499b7 |
-| C6a | `actual_completed_at`, complete (reason rule) and reopen endpoints, 403 tests | — | AC9, AC10 | TODO | — |
+| C6a | `actual_completed_at`, complete (reason rule) and reopen endpoints, 403 tests | — | AC9, AC10 | DONE | 8cf0dadb |
 | C5 | Forecast end, provisional span, overdue | AC7, AC8 | — | TODO | — |
 | C6b | UI: completion offer, open-task warning with reason, late flag, reopen | AC9, AC10 | — | TODO | — |
-| C8 | Phase dates must not shift with the server time zone (serializePhase/formatDate) | — | AC1, AC2, AC3 | TODO | — |
+| C8 | Phase dates must not shift with the server time zone (serializePhase/formatDate) | — | AC1, AC2, AC3 | DONE | see log |
 | C7 | Order, edit and permission regression across all phase endpoints | AC11 | — | TODO | — |
 
 ## Log
@@ -85,6 +85,9 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 - 2026-12-25 C8 DONE (commit "fix(tracker): keep phase dates when the server zone is not UTC"). Plan reviewed APPROVE with changes. Verify: tracker-phase-serialize.test 3 passed and tracker-milestone-convert.integration 8 passed under TZ=Asia/Jakarta, UTC and America/New_York. Filed #534 (same pattern in work-item serializers, raw due_date, global DATE parser).
 - 2026-12-25 C3 plan reviewed (REVISE: CRITICAL structural parameter type instead of importing the feature type into shared/; applied). C3 DONE 5d5be4fd. rollup() skips items with a parent for every caller; Epic rows are not in these lists (items are cards).
 - 2026-12-25 C4 plan reviewed APPROVE with changes (Subtasks and closed work not flagged, held-up yields to the date conflict, one-day phase counts as complete, predecessor lookup over unfiltered items). C4 DONE 873499b7. Early start confirmed (#406) is not modelled.
+
+- 2026-12-25 C6a plan reviewed (REVISE; CRITICALs: stale-vs-completed order and in-transaction reason check; WARNINGs: Subtask/Epic scope, serializer reach, tests). Applied: phase row locked FOR UPDATE, version checked before completed state, reason check returns a result kind and the handler sends the 400. Open work = live Tasks with the phase (Subtasks and Epics carry no phase by DB constraint). Decisions: completing or reopening touches no cards; tasks added to a completed phase and deleting one are out of scope (C6b shows only a warning if at all); PATCH on a completed phase keeps the completion.
+- 2026-12-25 C6a DONE 8cf0dadb. Verify: tracker-phase-completion.integration 9 passed under TZ=Asia/Jakarta, UTC, America/New_York; tracker-milestone-convert.integration 8; tracker-phase-serialize 3; tracker-phases.test 15; make check and make typecheck clean.
 
 ## Amendments
 
