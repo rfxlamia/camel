@@ -146,6 +146,13 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtask writes", () => {
 				expect(res.status).toBe(400);
 				expect((await h.stored(item.id)).column_id).toBe(h.fx.columnId);
 			}
+			// A deleted Subtask can come back, so its Task stays too.
+			await q("UPDATE cards SET deleted_at = now() WHERE id = $1", [child.id]);
+			const emptied = await h.post(`/cards/${parent.id}/move`, {
+				toColumnId: column,
+				index: 0,
+			});
+			expect(emptied.status).toBe(400);
 			const alone = await h.task("Alone");
 			const res = await h.post(`/cards/${alone.id}/move`, {
 				toColumnId: column,

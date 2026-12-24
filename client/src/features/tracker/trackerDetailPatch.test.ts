@@ -2,8 +2,10 @@
 import { describe, expect, it } from "vitest";
 import {
 	buildDraftPatch,
+	overtakeDraft,
 	resolvePropertyPatch,
 	scheduleEnd,
+	stillOvertaken,
 	trackerEventKey,
 } from "./trackerDetailPatch";
 import type { WorkItem } from "./trackerTypes";
@@ -132,5 +134,53 @@ describe("buildDraftPatch for a board card (#266)", () => {
 				card,
 			),
 		).toEqual({ title: "T", description: "", version: 3, dueDate: null });
+	});
+});
+
+describe("overtakeDraft", () => {
+	const base = { ...item, title: "A", description: "old" } as WorkItem;
+	const clean = {
+		title: "A",
+		description: "old",
+		startDate: "2026-01-01",
+		endDate: "",
+	};
+	const mine = { ...clean, description: "mine" };
+	const theirs = { ...base, version: 4, description: "theirs" } as WorkItem;
+
+	it("keeps the version before the first change of a drafted field", () => {
+		const first = overtakeDraft(null, mine, base, theirs);
+		expect(first).toEqual({ version: 3, fields: ["description"] });
+		const later = { ...theirs, version: 5, title: "B" } as WorkItem;
+		expect(overtakeDraft(first, mine, theirs, later)?.version).toBe(3);
+	});
+
+	it("ignores clean fields, other fields and the same text", () => {
+		expect(overtakeDraft(null, clean, base, theirs)).toBeNull();
+		expect(
+			overtakeDraft(null, { ...clean, title: "Mine" }, base, theirs),
+		).toBeNull();
+		expect(
+			overtakeDraft(null, { ...clean, description: "theirs" }, base, theirs),
+		).toBeNull();
+	});
+
+	it("compares a board card's due date with the end field", () => {
+		const card = { ...base, source: "board", dueDate: null } as WorkItem;
+		const due = { ...card, version: 4, dueDate: "2026-02-02" } as WorkItem;
+		const draft = { ...clean, endDate: "2026-03-03" };
+		expect(overtakeDraft(null, draft, card, due)?.fields).toEqual(["endDate"]);
+	});
+
+	it("ends when the member takes the item's value", () => {
+		const overtaken = overtakeDraft(null, mine, base, theirs);
+		expect(stillOvertaken(overtaken, mine, theirs)).toBe(overtaken);
+		expect(
+			stillOvertaken(
+				overtaken,
+				{ ...clean, title: "Mine", description: "theirs" },
+				theirs,
+			),
+		).toBeNull();
 	});
 });

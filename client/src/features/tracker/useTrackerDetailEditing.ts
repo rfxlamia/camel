@@ -58,6 +58,8 @@ export function useTrackerDetailEditing({
 		} catch {
 			// Refresh failure must not break the mutation queue.
 		}
+		// Last, because the reload itself can overtake the draft.
+		data.acceptOvertaken();
 	};
 
 	// Properties commit on pick, matching the list row. The returned item moves
@@ -122,7 +124,7 @@ export function useTrackerDetailEditing({
 				if (!latest) return;
 				const updated = await writeWithCardVersion(
 					latest.id,
-					latest.version,
+					data.draftVersion(snapshot, latest),
 					(version = latest.version) =>
 						updateWorkItem(workspaceId, latest, {
 							...buildDraftPatch(snapshot, latest),

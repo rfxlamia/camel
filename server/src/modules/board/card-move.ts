@@ -7,10 +7,7 @@ import { checkWipLimit } from "../../core/wip.js";
 import type { DBTransaction } from "../../db/kysely.js";
 import { addCardAssignee } from "../../lib/card-assignees.js";
 import { recordActivity } from "../../lib/helpers.js";
-import {
-	hasLiveSubtasks,
-	lockParentToOpen,
-} from "../../lib/work-item-subtasks.js";
+import { hasSubtasks, lockParentToOpen } from "../../lib/work-item-subtasks.js";
 import { placeMovedCard } from "./card-move-position.js";
 import { resolveMoveStatus } from "./card-move-status.js";
 import { requireBoardCard } from "./require-board-card.js";
@@ -74,7 +71,7 @@ export async function moveCard(
 	// Subtasks and their Tasks stay on the workspace Board (#476).
 	if (
 		target.board_id !== null &&
-		(card.item_type === "subtask" || (await hasLiveSubtasks(trx, cardId)))
+		(card.item_type === "subtask" || (await hasSubtasks(trx, cardId)))
 	) {
 		return { kind: "agent_board" };
 	}

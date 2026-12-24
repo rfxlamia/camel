@@ -2,8 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import type { WorkspaceMember } from "../../types";
 import {
+	type DetailDraft,
 	isParentEvent,
+	type OvertakenDraft,
+	overtakeDraft,
 	scheduleEnd,
+	stillOvertaken,
 	trackerEventKey,
 } from "./trackerDetailPatch";
 import type { LiveItemEvent } from "./trackerLiveItemEvent";
@@ -14,13 +18,6 @@ import type {
 	WorkItem,
 } from "./trackerTypes";
 import type { SubscribeLiveEvents } from "./useLiveItemSubscription";
-
-type DraftFields = {
-	title: string;
-	description: string;
-	startDate: string;
-	endDate: string;
-};
 
 export interface UseTrackerDetailDataOptions {
 	workspaceId: number | null;
@@ -61,9 +58,25 @@ export function useTrackerDetailData({
 	// draft — see applyItem.
 	const itemRef = useRef<WorkItem | null>(null);
 	const loadSeqRef = useRef(0);
+	const draftRef = useRef<DetailDraft>({
+		title,
+		description,
+		startDate,
+		endDate,
+	});
+	draftRef.current = { title, description, startDate, endDate };
+	const overtakenRef = useRef<OvertakenDraft | null>(null);
 
 	const applyItem = useCallback((next: WorkItem) => {
 		const prev = itemRef.current;
+		if (prev) {
+			overtakenRef.current = overtakeDraft(
+				overtakenRef.current,
+				draftRef.current,
+				prev,
+				next,
+			);
+		}
 		itemRef.current = next;
 		setItem(next);
 		// An unsaved draft survives a refresh; a clean field follows the server.
@@ -83,8 +96,23 @@ export function useTrackerDetailData({
 		);
 	}, []);
 
+	/**
+	 * The version to save `draft` with. A refresh that overtook a drafted field
+	 * leaves the older one, so the server refuses and the member hears of it.
+	 */
+	const draftVersion = (draft: DetailDraft, latest: WorkItem) => {
+		overtakenRef.current = stillOvertaken(overtakenRef.current, draft, latest);
+		return overtakenRef.current?.version ?? latest.version;
+	};
+
+	/** The member was told that the item changed; the next save is on purpose. */
+	const acceptOvertaken = () => {
+		overtakenRef.current = null;
+	};
+
 	/** Replaces the baseline and resets every draft field to it. */
 	const resetToItem = (next: WorkItem) => {
+		acceptOvertaken();
 		itemRef.current = next;
 		setItem(next);
 		setTitle(next.title);
@@ -107,7 +135,8 @@ export function useTrackerDetailData({
 	};
 
 	/** Rebases on a saved item, keeping drafts edited after the save started. */
-	const rebaseAfterSave = (next: WorkItem, sent: DraftFields) => {
+	const rebaseAfterSave = (next: WorkItem, sent: DetailDraft) => {
+		acceptOvertaken();
 		itemRef.current = next;
 		setItem(next);
 		setTitle((d) => (d === sent.title ? next.title : d));
@@ -251,6 +280,8 @@ export function useTrackerDetailData({
 		setStartDate,
 		setEndDate,
 		applyItem,
+		draftVersion,
+		acceptOvertaken,
 		resetToItem,
 		rebaseAfterSave,
 		writeStart,

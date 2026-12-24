@@ -406,6 +406,80 @@ describe("TrackerDetailPage", () => {
 		expect(screen.getByDisplayValue("Half-typed draft")).toBeTruthy();
 	});
 
+	it("does not overwrite a teammate's change of the drafted field unseen", async () => {
+		let onCard: ((e: { type: string; cardId: number }) => void) | undefined;
+		mockUseBoard.mockReturnValue({
+			refreshTrackerList: vi.fn(),
+			subscribeTrackerEvents: () => () => {},
+			subscribeCardEvents: (cb: typeof onCard) => {
+				onCard = cb;
+				return () => {};
+			},
+		});
+		const board = { ...item, source: "board" as const };
+		mockGetTrackerItem.mockResolvedValue(board);
+		render(<TrackerDetailPage />);
+		const draft = await screen.findByDisplayValue("details");
+		fireEvent.change(draft, { target: { value: "my text" } });
+		const reload = async (next: object) => {
+			const loads = mockGetTrackerItem.mock.calls.length;
+			mockGetTrackerItem.mockResolvedValue({ ...board, ...next });
+			await act(async () => onCard?.({ type: "card.updated", cardId: 42 }));
+			await waitFor(() =>
+				expect(mockGetTrackerItem.mock.calls.length).toBeGreaterThan(loads),
+			);
+		};
+		// Another field: the draft can still be saved on top of it.
+		await reload({ version: 2, status: inProgress });
+		// The drafted field, and then another field again.
+		await reload({ version: 3, status: inProgress, description: "theirs" });
+		await reload({ version: 4, status: backlog, description: "theirs" });
+
+		mockUpdateCard.mockRejectedValueOnce(
+			new ApiError("stale", 409, "version_conflict"),
+		);
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		await waitFor(() => expect(mockShowToast).toHaveBeenCalled());
+		expect(mockUpdateCard.mock.calls[0][2]).toMatchObject({ version: 2 });
+		expect(screen.getByDisplayValue("my text")).toBeTruthy();
+
+		// Told about it, the member can save on purpose.
+		mockUpdateCard.mockResolvedValueOnce({ ...board, version: 5 });
+		fireEvent.click(await screen.findByRole("button", { name: /save/i }));
+		await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2));
+		expect(mockUpdateCard.mock.calls[1][2]).toMatchObject({
+			description: "my text",
+			version: 4,
+		});
+	});
+
+	it("reports a conflict once when only the reload shows the change", async () => {
+		const board = { ...item, source: "board" as const };
+		mockGetTrackerItem.mockResolvedValue(board);
+		render(<TrackerDetailPage />);
+		fireEvent.change(await screen.findByDisplayValue("details"), {
+			target: { value: "my text" },
+		});
+		mockGetTrackerItem.mockResolvedValue({
+			...board,
+			version: 2,
+			description: "theirs",
+		});
+		mockUpdateCard.mockRejectedValueOnce(
+			new ApiError("stale", 409, "version_conflict"),
+		);
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		await waitFor(() => expect(mockShowToast).toHaveBeenCalled());
+		await act(async () => {});
+		mockUpdateCard.mockResolvedValueOnce({ ...board, version: 3 });
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2));
+		expect(mockUpdateCard.mock.calls[1][2]).toMatchObject({
+			description: "my text",
+			version: 2,
+		});
+	});
+
 	it("redirects to canonical key when API returns stale prefix", async () => {
 		mockGetTrackerItem.mockResolvedValueOnce({
 			...item,

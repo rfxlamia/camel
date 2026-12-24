@@ -45,8 +45,11 @@ export async function lockParentToOpen(
 		.execute();
 }
 
-/** Lock the Task's row first, so no Subtask is added after the answer. */
-export async function hasLiveSubtasks(
+/**
+ * Counts deleted Subtasks too, because they can come back. Lock the Task's row
+ * first, so no Subtask is added after the answer.
+ */
+export async function hasSubtasks(
 	trx: DBExecutor,
 	taskId: number,
 ): Promise<boolean> {
@@ -54,7 +57,6 @@ export async function hasLiveSubtasks(
 		.selectFrom("cards")
 		.select("id")
 		.where("parent_id", "=", taskId)
-		.where("deleted_at", "is", null)
 		.limit(1)
 		.executeTakeFirst();
 	return row !== undefined;
