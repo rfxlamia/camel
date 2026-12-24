@@ -41,6 +41,7 @@ Scenario numbers point to the spec. An AC holds only when every scenario it name
 | C10 | Client: "Estimates asked of you", drafts and submitting; the warning at the start of a sprint | AC8 | AC6 | DONE | ee2520be |
 | C11 | Reminders on the deadline | AC6, AC1 | — | DONE | 456daac2 |
 | C12 | The browser walkthrough | AC9 | — | DONE | 87dd3087 |
+| C13 | Hardening: two client tests that `make test-gate` found behind the new code | — | — | DONE | 4a918dda |
 
 ## Log
 
@@ -152,6 +153,13 @@ Scenario numbers point to the spec. An AC holds only when every scenario it name
   - The sprint ends. Its history shows "Estimate 3h; later 5h" for Design and different totals at the start and at the end. Fields and buttons are found inside their named form, dialog or region, with exact names. Runs alone, then with all serial suites. A bug that it finds becomes its own chunk.
 - 2026-12-25 C12 plan review: round 1 REJECTED (2 CRITICAL: the only open request was gone before the start, so nothing would warn; every change came before the start, so the history would show no difference). Round 2 APPROVED (1 WARNING: the Planning check of the project without estimates needs a Task's row; applied).
 - 2026-12-25 C12 DONE 87dd3087. Verify, on the own-database stack: `estimates.e2e.mjs` alone → 9 passed, five runs in a row; `npm run test:e2e:serial` → 33 passed, 0 failed (7 tests in 6 files); `make check` → passed.
+- 2026-12-24 C13 reviewed plan, verbatim:
+  - `client/src/api.test.ts` lists every API method by name: add the four that C8 to C10 brought (`askForEstimates`, `listAskablePeople`, `listEstimateRequests`, `saveEstimateDraft`).
+  - `client/src/shared/StarredTaskControls.test.tsx` mocks `useTrackerDetailData` without `projects`, which the Task page now reads. The real hook always returns an array, so the mock gets `projects: []` and the page needs no guard.
+  - No product code changes. Verify: both files, the client's `tsc -b`, `make check`, then the whole gate again.
+- 2026-12-25 Close-out step 1 on 87dd3087: `make test-gate` failed with 2 client tests (`api.test.ts`, `StarredTaskControls.test.tsx`); server and tooling passed. C13 follows.
+- 2026-12-25 C13 plan review: round 1 APPROVED (INFO only).
+- 2026-12-25 C13 DONE 4a918dda. Verify: `api.test.ts` and `StarredTaskControls.test.tsx` pass; client `tsc -b` → no output; `make check` → passed.
 
 ## Amendments
 
