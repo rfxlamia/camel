@@ -54,8 +54,8 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C11 | Notifications to managers, server and inbox | AC7 | — | DONE | 1d5ccc35 |
 | C12 | Reminders on the planned start and end day | AC8 | AC10 | DONE | 4a4c99f0 |
 | C13 | SPLIT into C13a and C13b | — | — | SPLIT | — |
-| C13a | Sprint filter in a project's Board, List and Timeline; the board loads again when sprints change | — | AC9, AC10 | IN_PROGRESS | — |
-| C13b | Sprint filter in workspace Tasks, with the server list of running and planned sprints it needs | AC9 | AC10 | TODO | — |
+| C13a | Sprint filter in a project's Board, List and Timeline; the board loads again when sprints change | — | AC9, AC10 | DONE | d3404fb3 |
+| C13b | Sprint filter in workspace Tasks, with the server list of running and planned sprints it needs | AC9 | AC10 | IN_PROGRESS | — |
 | C14a | Client: Sprint field on the Task page | AC11 | AC10 | TODO | — |
 | C14b | Client: everything hidden when off, history kept; settings and preset texts | AC10 | — | TODO | — |
 | C15 | Browser walkthrough | AC12, AC13 | — | TODO | — |
@@ -354,6 +354,25 @@ Files: `schema.sql`, `sprint-reminders.ts` (new), `sprint-recipients.ts`, `sprin
 - AC8: start day, end day, once per day also with two runs at once, other days, no managers, planning off, ended and deleted sprints.
 
 - 2026-12-24 C13 plan review round 1: BLOCKED, 1 CRITICAL (cards keep an old sprint after a sprint ends or is deleted, because the board is not loaded again), 5 WARNING. The plan was corrected and split into C13a (project views) and C13b (workspace Tasks).
+
+- 2026-12-24 C13a plan review round 1: BLOCKED with 1 CRITICAL (Subtask rows in the List would keep an old sprint). The main agent did not overrule it: it sent the reviewer the query `listMergedWorkItems`, which returns Tasks only. The reviewer checked it, withdrew the finding as wrong and answered APPROVED. Its notes were applied: a narrow parameter type for the new card, and a test of the refusal from the List.
+- 2026-12-24 C13a accepted: every project event now loads the board once more in each open client (debounced), also for Epic, manager and date changes.
+
+### C13a reviewed plan
+
+1. **Fresh cards**: ending or deleting a sprint and turning planning on or off send only `tracker.project.updated`, and `useBoardEventStream` returns on it without loading the board again, so cards keep an old `sprintId`. The stream then also schedules its debounced refresh for that event, as it does for `tracker.updated` and `tracker.deleted`.
+2. **The filter** is in the URL as `?sprint=<id>|none`, next to `?epic`. A new hook `useProjectSprintFilter` narrows the Tasks first and feeds `useProjectEpicFilter`, which List and Timeline and the unplaced Tasks of the Board use. The Board's columns come from the board data, so `BoardPageSurface` gets `project.sprint` and applies it in `scope` beside the Epic, "none" included. An id that is no running or planned sprint filters nothing once the sprints are loaded (S7.3); until then, or when the load fails, the id is trusted and named "Selected sprint". With planning off there is no filter. The page loads the sprints; `useProjectSprints` moves up from `TrackerPlanningPanel`, which gets them as a prop.
+3. **Toolbar and List**: a "Filter by sprint" select (All sprints, No sprint, the running and planned ones), only with planning on and not on Planning. `TrackerProjectList` and the toolbar take the sprint filter too, for "nothing matches", dragging off and adding. Nothing matches: "No tasks match these filters." when a sprint is chosen, else the Epic text as today; "Show all tasks" removes both from the URL in one change, because two in a row would lose one.
+4. **New Tasks** from the List and the toolbar start in the sprint shown, as with the Epic. Planning hides the filter, so its own "Add task" does not take it. A card added on the filtered project Board is created and then put into the sprint through `workItemMutations.moveTaskInSprint`, only when the card is of this project (the test `joinsEpic` uses). If that is refused, for example in a Done column, the card stays, nothing is thrown (the composer would keep its draft and make a second card) and a message says "Card created, but not in Sprint 4." with the server's reason.
+5. **Size**: `TrackerProjectPage` (274 lines) and `BoardPageSurface` (270) stay under 300; if one would not, its filter wiring moves to a hook.
+
+Tests: event stream (project event refreshes the board); page tests: Board with a column and unplaced, List, Timeline, a Subtask with its Task, "No sprint", view change and reload, with an Epic filter, ended, deleted, planning off, failed load, nothing matches, reordering off, new Task from the List and from Planning; card creation (in the project, another project, refused).
+
+Out of this chunk: the workspace Tasks filter and its server list (C13b).
+
+### C13a result
+
+- 2026-12-24 C13a DONE d3404fb3. `TrackerProjectPage` 167 passed (8 new), `BoardPageSurface.project` 27 (3 new), `useBoardEventStream` 8 (3 new). Neighbours: `TrackerPlanningGroups` 27, `TrackerSprintsPanel` 21, `TrackerPlanningPanel` 15, `TrackerEndedSprints` 7, `BoardPageSurface.filters` 29, `useBoardPageActions` 19, `BoardPage` 23, `TrackerTimelinePanel` 13. `make check`, `make typecheck` → exit 0. The browser check of both filters follows in C13b.
 
 ## Amendments
 
