@@ -1230,6 +1230,7 @@ LANGUAGE plpgsql AS $cards_check_epic$
 DECLARE
   check_link BOOLEAN;
   check_open BOOLEAN;
+  new_category TEXT;
   epic RECORD;
 BEGIN
   IF TG_OP = 'INSERT' THEN
@@ -1253,10 +1254,19 @@ BEGIN
       OR NEW.status_id IS DISTINCT FROM OLD.status_id
       OR (NEW.deleted_at IS NULL AND OLD.deleted_at IS NOT NULL);
   END IF;
-  -- Finished work may stay in, join or leave a Done epic.
-  check_open := check_open AND NEW.deleted_at IS NULL AND NOT EXISTS (
-    SELECT 1 FROM tracker_vocabularies AS st
-    WHERE st.id = NEW.status_id AND st.category IN ('completed', 'canceled')
+  -- Finished work may stay in, join or leave a Done epic. A canceled Task that
+  -- joins still brings its open Subtasks; its row lock keeps others out.
+  SELECT st.category INTO new_category
+  FROM tracker_vocabularies AS st WHERE st.id = NEW.status_id;
+  check_open := NEW.deleted_at IS NULL AND (
+    (check_open AND COALESCE(new_category NOT IN ('completed', 'canceled'), true))
+    OR (check_link AND new_category = 'canceled' AND EXISTS (
+      SELECT 1 FROM cards AS sub
+      WHERE sub.parent_id = NEW.id AND sub.deleted_at IS NULL AND NOT EXISTS (
+        SELECT 1 FROM tracker_vocabularies AS st
+        WHERE st.id = sub.status_id AND st.category IN ('completed', 'canceled')
+      )
+    ))
   );
   IF NEW.epic_id IS NULL OR NOT (check_link OR check_open) THEN
     RETURN NEW;

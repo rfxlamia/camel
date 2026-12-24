@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import type { DBExecutor } from "../../db/kysely.js";
+import { reopenAncestorsField } from "../../lib/ancestor-reopening.js";
 import { validateAttachmentPairs } from "../../lib/attachment-validation.js";
 import { createCardChecklistSchema } from "../../lib/checklist-items.js";
 import { extractIntegerIds } from "../../lib/integer-ids.js";
@@ -9,6 +10,7 @@ import {
 } from "../../lib/task-create-backlog.js";
 import { validateTaskCreateMetadata } from "../../lib/work-item-create-metadata.js";
 import { lockTaskCreateReferences } from "../../lib/workspace-mutation-lock.js";
+import { parseWith } from "../../validators/http.js";
 import {
 	validateCardDescription,
 	validateCardTitle,
@@ -203,6 +205,10 @@ export async function prepareCreateRequest(
 			fieldErrors: { checklist: checklist.error },
 		};
 	}
+	const reopenAncestors = parseWith(reopenAncestorsField, body.reopenAncestors);
+	if (!reopenAncestors.ok) {
+		return { kind: "bad_request", error: reopenAncestors.body.error };
+	}
 	// Last: inspects file contents, so run it only once the cheap body checks pass.
 	const attachmentValidationError = await validateAttachmentPairs(attachments);
 	if (attachmentValidationError) {
@@ -217,6 +223,7 @@ export async function prepareCreateRequest(
 			title: title.trimmed as string,
 			description: description.trimmed ?? "",
 			checklist: checklist.checklist,
+			reopenAncestors: reopenAncestors.data,
 		},
 		attachments,
 	};

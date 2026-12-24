@@ -24,21 +24,25 @@ export const epicIdField = intField(EPIC_ID_MESSAGE)
 	.max(2_147_483_647, { error: EPIC_ID_MESSAGE })
 	.nullable();
 
+/** The Epic a create body names; an invalid one is a field error later. */
+export function requestedEpicId(epicId: unknown): number | null {
+	return epicIdField.safeParse(epicId).data ?? null;
+}
+
 type EpicPlacement = { epic_id: number | null; project_id: number | null };
 
 /**
  * Why the Task may not end up with this Epic and project, or `null` when it
  * may. `change` holds only what the request sets. Take the workspace lock and
  * the Task's row lock first; the Epic then stays share-locked until commit, so
- * the `cards_check_epic` trigger agrees with this answer. A new Task is open,
- * so a Done Epic refuses it here; for a stored Task the trigger decides.
+ * the `cards_check_epic` trigger agrees with this answer. Whether a Done Epic
+ * takes the Task is left to that trigger, because a member may confirm it.
  */
 export async function taskEpicError(
 	trx: DBExecutor,
 	workspaceId: number,
 	task: EpicPlacement,
 	change: { epicId?: number | null; projectId?: number | null },
-	{ isNew = false } = {},
 ): Promise<string | null> {
 	const epicId = change.epicId === undefined ? task.epic_id : change.epicId;
 	const projectId =
@@ -50,7 +54,7 @@ export async function taskEpicError(
 	if (projectId === null) return EPIC_PROJECT_MESSAGE;
 	const epic = await trx
 		.selectFrom("cards")
-		.select("status_id")
+		.select("id")
 		.where("id", "=", epicId)
 		.where("item_type", "=", "epic")
 		.where("workspace_id", "=", workspaceId)
@@ -58,14 +62,5 @@ export async function taskEpicError(
 		.where("deleted_at", "is", null)
 		.forShare()
 		.executeTakeFirst();
-	if (!epic) return EPIC_CHOICE_MESSAGE;
-	if (!isNew) return null;
-	// Read after the lock, so a state change that just committed counts.
-	const done = await trx
-		.selectFrom("tracker_vocabularies")
-		.select("id")
-		.where("id", "=", epic.status_id)
-		.where("slot", "=", "done")
-		.executeTakeFirst();
-	return done ? EPIC_DONE_MESSAGE : null;
+	return epic ? null : EPIC_CHOICE_MESSAGE;
 }

@@ -86,7 +86,10 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 	const outcome = await runWithAncestors({
 		workspaceId,
 		actor,
-		subject: { cardId: existing.id },
+		subject:
+			typeof parsedBody.setFields.epic_id === "number"
+				? { epicId: parsedBody.setFields.epic_id }
+				: { cardId: existing.id },
 		confirmed: reopenAncestors,
 		work: (trx) =>
 			writeTrackerUpdate(trx, {

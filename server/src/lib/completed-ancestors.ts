@@ -2,8 +2,14 @@
 import { derivePrefix, formatKey } from "../core/tracker-key.js";
 import type { DBExecutor } from "../db/kysely.js";
 
-/** What the ancestors belong to: a stored card, or a Subtask to be created. */
-export type AncestorSubject = { cardId: number } | { parentId: number };
+/**
+ * What opens: a stored card, a Subtask to be created under `parentId`, or a
+ * Task that joins `epicId`.
+ */
+export type AncestorSubject =
+	| { cardId: number }
+	| { parentId: number }
+	| { epicId: number | null };
 
 export type CompletedAncestor = {
 	id: number;
@@ -29,6 +35,7 @@ async function readRow(
 	dbExec: DBExecutor,
 	workspaceId: number,
 	id: number | null | undefined,
+	type: "task" | "epic",
 	lock: boolean,
 ): Promise<AncestorRow | undefined> {
 	if (id == null) return undefined;
@@ -46,6 +53,7 @@ async function readRow(
 		])
 		.where("id", "=", id)
 		.where("workspace_id", "=", workspaceId)
+		.where("item_type", "=", type)
 		.where("deleted_at", "is", null)
 		.$if(lock, (qb) => qb.forUpdate())
 		.executeTakeFirst();
@@ -70,10 +78,18 @@ export async function readCompletedAncestors(
 					.where("id", "=", subject.cardId)
 					.where("workspace_id", "=", workspaceId)
 					.executeTakeFirst()
-			: { parent_id: subject.parentId, epic_id: null };
-	const task = await readRow(dbExec, workspaceId, card?.parent_id, lock);
+			: "parentId" in subject
+				? { parent_id: subject.parentId, epic_id: null }
+				: { parent_id: null, epic_id: subject.epicId };
+	const task = await readRow(
+		dbExec,
+		workspaceId,
+		card?.parent_id,
+		"task",
+		lock,
+	);
 	const epicId = task ? task.epic_id : card?.epic_id;
-	const epic = await readRow(dbExec, workspaceId, epicId, lock);
+	const epic = await readRow(dbExec, workspaceId, epicId, "epic", lock);
 
 	const statusIds = [task?.status_id, epic?.status_id].filter(
 		(id): id is number => id != null,

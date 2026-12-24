@@ -332,8 +332,9 @@ describe.runIf(process.env.RUN_INTEGRATION)("an Epic's state", () => {
 			const { id } = await doneEpic();
 			const open = await addTask("todo", { placed });
 			const url = placed ? at(`/cards/${open}`) : await itemUrl(open);
-			await expectRefused(async () =>
-				request(app).patch(url).send({ epicId: id }),
+			await expectRefused(
+				async () => request(app).patch(url).send({ epicId: id }),
+				id,
 			);
 		});
 
@@ -342,13 +343,13 @@ describe.runIf(process.env.RUN_INTEGRATION)("an Epic's state", () => {
 			"/work-items",
 		])("refuses to create a Task in it through POST %s", async (url) => {
 			const { id } = await doneEpic();
-			const before = await everything();
-			const res = await request(app)
-				.post(at(url))
-				.send({ title: "Late", projectId: project, epicId: id });
-			expect(res.status).toBe(400);
-			expect(res.body.fieldErrors).toEqual({ epicId: REOPEN });
-			expect(await everything()).toEqual(before);
+			await expectRefused(
+				async () =>
+					request(app)
+						.post(at(url))
+						.send({ title: "Late", projectId: project, epicId: id }),
+				id,
+			);
 		});
 
 		it("refuses to reopen a board card by move or status", async () => {

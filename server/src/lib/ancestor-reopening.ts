@@ -18,7 +18,10 @@ import {
 } from "./epic-state.js";
 import { retryWhileBusy, TASKS_BUSY } from "./retry-while-busy.js";
 import { refusedByCompletedAncestor } from "./work-item-refusal.js";
-import { shareWorkspaceLock } from "./workspace-mutation-lock.js";
+import {
+	lockWorkspaceMutation,
+	shareWorkspaceLock,
+} from "./workspace-mutation-lock.js";
 
 const REOPEN_MESSAGE =
 	"reopenAncestors must list one or two items as { id, version }";
@@ -65,6 +68,8 @@ type Input<T> = {
 	actor: AuthUser;
 	subject: AncestorSubject;
 	confirmed: ConfirmedAncestors;
+	/** `exclusive` for work that locks the workspace with `lockWorkspaceMutation`. */
+	workspaceLock?: "shared" | "exclusive";
 	/** Must only touch the database, because it may run more than once. */
 	work: (trx: DBTransaction) => Promise<T>;
 	/** Other results roll the reopening back. */
@@ -190,7 +195,11 @@ async function reopenAndRun<T>(
 	confirmed: NonNullable<ConfirmedAncestors>,
 ): Promise<AncestorOutcome<T> | null> {
 	const { workspaceId, subject, work } = input;
-	await shareWorkspaceLock(trx, workspaceId);
+	if (input.workspaceLock === "exclusive") {
+		await lockWorkspaceMutation(trx, workspaceId);
+	} else {
+		await shareWorkspaceLock(trx, workspaceId);
+	}
 	const current = await readCompletedAncestors(trx, workspaceId, subject, {
 		lock: true,
 	});

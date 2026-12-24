@@ -1,4 +1,5 @@
 import type { AuthUser } from "../../auth.js";
+import type { ConfirmedAncestors } from "../../lib/ancestor-reopening.js";
 import type { AttachmentPair } from "../../lib/attachment-storage.js";
 import type { hydrateCardResponses } from "../../lib/card-response.js";
 import type { NormalizedTaskCreateMetadata } from "../../lib/work-item-create-metadata.js";
@@ -50,6 +51,7 @@ export type CreateInput = {
 	description: string;
 	/** Trimmed checklist item titles, in display order. */
 	checklist: string[];
+	reopenAncestors: ConfirmedAncestors;
 };
 
 export type WrittenAttachment = {

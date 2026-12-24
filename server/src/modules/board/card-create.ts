@@ -1,8 +1,13 @@
 import type { Request, Response } from "express";
-import { db } from "../../db/kysely.js";
+import {
+	type AncestorOutcome,
+	runWithAncestors,
+} from "../../lib/ancestor-reopening.js";
+import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
 import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { logger } from "../../lib/logger.js";
 import { backlogConflictMessage } from "../../lib/task-create-backlog.js";
+import { requestedEpicId } from "../../lib/work-item-epic.js";
 import { sendValidationError } from "../../validators/http.js";
 import {
 	persistCreatedCard,
@@ -60,23 +65,37 @@ export async function createCard(req: Request, res: Response) {
 		return res.status(500).json({ error: "Unable to store card attachments" });
 	}
 
-	let result: CreateResult;
+	let outcome: AncestorOutcome<CreateResult>;
 	try {
-		result = await db.transaction().execute(async (trx) => {
-			const prepared = await prepareCreate(trx, input);
-			if (prepared.kind !== "ready") return prepared;
-			return persistCreatedCard(trx, input, prepared, writtenAttachments);
+		outcome = await runWithAncestors<CreateResult>({
+			workspaceId,
+			actor: input.actor,
+			subject: { epicId: requestedEpicId(input.body.epicId) },
+			confirmed: input.reopenAncestors,
+			workspaceLock: "exclusive",
+			work: async (trx) => {
+				const prepared = await prepareCreate(trx, input);
+				if (prepared.kind !== "ready") return prepared;
+				return persistCreatedCard(trx, input, prepared, writtenAttachments);
+			},
+			succeeded: (created) => created.kind === "ok",
 		});
 	} catch (error) {
 		await removeWrittenAttachments(attachmentStorage, writtenAttachments);
 		logger.error({ err: error }, "Failed to create card with attachments");
 		return res.status(500).json({ error: "Unable to create card" });
 	}
+	if (!outcome.ok) {
+		await removeWrittenAttachments(attachmentStorage, writtenAttachments);
+		return res.status(409).json(outcome.body);
+	}
+	const { result, reopened } = outcome;
 	if (result.kind !== "ok") {
 		await removeWrittenAttachments(attachmentStorage, writtenAttachments);
 		return respondToCreateFailure(res, result);
 	}
 
+	await publishReopenedAncestors(workspaceId, input.actor, reopened);
 	await publishCreatedResult(workspaceId, input.actor, result);
 	return res.status(201).json(result.card);
 }

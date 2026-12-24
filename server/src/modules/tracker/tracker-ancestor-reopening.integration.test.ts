@@ -44,6 +44,7 @@ import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
 import { runWithAncestors } from "../../lib/ancestor-reopening.js";
 import {
+	createReopeningChecks,
 	createSubtaskHarness,
 	during,
 	type Item,
@@ -52,8 +53,11 @@ import {
 
 const BASE = 2570; // Unused by the other collab-fixture suites.
 const h = createSubtaskHarness(BASE, currentUser);
+const { asks, keeps, refs, slotOf, versionOf } = createReopeningChecks(
+	h,
+	mockPublishEvent,
+);
 
-type Ref = { id: number; version: number };
 type Epic = { id: number; key: string; version: number };
 
 let doing: number;
@@ -62,11 +66,6 @@ let epic: Epic;
 let parent: Item;
 let child: Item;
 
-const versionOf = async (id: number) => (await h.stored(id)).version;
-const refs = async (...items: { id: number }[]): Promise<Ref[]> =>
-	Promise.all(
-		items.map(async ({ id }) => ({ id, version: await versionOf(id) })),
-	);
 const setStatus = async (
 	item: { key: string },
 	slot: string,
@@ -78,54 +77,11 @@ const setStatus = async (
 	});
 const move = (item: { id: number }, toColumnId: number, extra: object = {}) =>
 	h.post(`/cards/${item.id}/move`, { toColumnId, index: 0, ...extra });
-const slotOf = async (id: number) =>
-	(
-		await q(
-			`SELECT st.slot FROM cards AS c
-			 JOIN tracker_vocabularies AS st ON st.id = c.status_id WHERE c.id = $1`,
-			[id],
-		)
-	)[0].slot as string;
 const published = () =>
 	mockPublishEvent.mock.calls.map(([, event]) => [
 		event.type,
 		event.cardId ?? event.trackerItemId,
 	]);
-
-/** Expects the list of ancestors, with nothing stored or published. */
-async function asks(
-	send: () => Promise<request.Response>,
-	expected: { id: number; key: string; title: string; type: string }[],
-) {
-	const before = await h.snapshot();
-	mockPublishEvent.mockClear();
-	const res = await send();
-	expect(res.body).toEqual({
-		error: "This change also reopens completed work. Confirm it first.",
-		code: "completed_ancestors",
-		ancestors: await Promise.all(
-			expected.map(async (a) => ({ ...a, version: await versionOf(a.id) })),
-		),
-	});
-	expect(res.status).toBe(409);
-	expect(await h.snapshot()).toEqual(before);
-	expect(mockPublishEvent).not.toHaveBeenCalled();
-}
-
-/** Expects this answer, with nothing stored or published. */
-async function keeps(
-	send: () => Promise<request.Response>,
-	status: number,
-	body: object,
-) {
-	const before = await h.snapshot();
-	mockPublishEvent.mockClear();
-	const res = await send();
-	expect(res.body).toMatchObject(body);
-	expect(res.status).toBe(status);
-	expect(await h.snapshot()).toEqual(before);
-	expect(mockPublishEvent).not.toHaveBeenCalled();
-}
 
 const theTask = () => ({
 	id: parent.id,
@@ -559,7 +515,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("ancestor reopening", () => {
 			await move(mover, doing);
 			const reopenAncestors = await refs(parent, epic);
 			const res = await during(
-				[["SELECT id FROM columns WHERE id = $1 FOR UPDATE", [doing]]],
+				[
+					// The request must be the one PostgreSQL picks.
+					["SET LOCAL deadlock_timeout = '30s'", []],
+					["SELECT id FROM columns WHERE id = $1 FOR UPDATE", [doing]],
+				],
 				() => setStatus(child, "backlog", { reopenAncestors }),
 				{
 					after: [

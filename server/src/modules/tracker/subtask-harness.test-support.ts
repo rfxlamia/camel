@@ -3,7 +3,7 @@
 import cookieParser from "cookie-parser";
 import express from "express";
 import request from "supertest";
-import { expect } from "vitest";
+import { expect, type Mock } from "vitest";
 import {
 	type CollabFixture,
 	insertCard,
@@ -216,4 +216,63 @@ export function createSubtaskHarness(
 			),
 	};
 	return h;
+}
+
+type AncestorRef = { id: number; key: string; title: string; type: string };
+
+/** Checks of the suites that reopen completed ancestors. */
+export function createReopeningChecks(
+	h: ReturnType<typeof createSubtaskHarness>,
+	mockPublishEvent: Mock,
+) {
+	const versionOf = async (id: number) => (await h.stored(id)).version;
+	const refs = async (
+		...items: { id: number }[]
+	): Promise<{ id: number; version: number }[]> =>
+		Promise.all(
+			items.map(async ({ id }) => ({ id, version: await versionOf(id) })),
+		);
+	const slotOf = async (id: number) =>
+		(
+			await q(
+				`SELECT st.slot FROM cards AS c
+			 JOIN tracker_vocabularies AS st ON st.id = c.status_id WHERE c.id = $1`,
+				[id],
+			)
+		)[0].slot as string;
+	/** Expects the list of ancestors, with nothing stored or published. */
+	async function asks(
+		send: () => Promise<request.Response>,
+		expected: AncestorRef[],
+	) {
+		const before = await h.snapshot();
+		mockPublishEvent.mockClear();
+		const res = await send();
+		expect(res.body).toEqual({
+			error: "This change also reopens completed work. Confirm it first.",
+			code: "completed_ancestors",
+			ancestors: await Promise.all(
+				expected.map(async (a) => ({ ...a, version: await versionOf(a.id) })),
+			),
+		});
+		expect(res.status).toBe(409);
+		expect(await h.snapshot()).toEqual(before);
+		expect(mockPublishEvent).not.toHaveBeenCalled();
+	}
+
+	/** Expects this answer, with nothing stored or published. */
+	async function keeps(
+		send: () => Promise<request.Response>,
+		status: number,
+		body: object,
+	) {
+		const before = await h.snapshot();
+		mockPublishEvent.mockClear();
+		const res = await send();
+		expect(res.body).toMatchObject(body);
+		expect(res.status).toBe(status);
+		expect(await h.snapshot()).toEqual(before);
+		expect(mockPublishEvent).not.toHaveBeenCalled();
+	}
+	return { asks, keeps, refs, slotOf, versionOf };
 }
