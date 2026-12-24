@@ -10,6 +10,7 @@ import {
 import { type DBTransaction, db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { retryWhileBusy } from "../../lib/retry-while-busy.js";
+import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { targetIndex } from "./tracker-item-reorder-write.js";
@@ -258,6 +259,7 @@ async function moveInTransaction(
 		if (typeof index === "string") return { kind: "invalid", reason: index };
 		place = await positionAt(trx, group, siblings, index);
 	}
+	await setSprintLogActor(trx, input.actor);
 	await trx
 		.updateTable("cards")
 		.set({

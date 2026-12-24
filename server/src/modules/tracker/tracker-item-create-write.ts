@@ -7,6 +7,7 @@ import { formatKey } from "../../core/tracker-key.js";
 import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { extractIntegerIds } from "../../lib/integer-ids.js";
+import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import {
 	backlogConflictMessage,
 	lockTaskBacklog,
@@ -128,7 +129,7 @@ async function validateCreate(
 }
 
 async function insertTrackerItem(
-	trx: DBExecutor,
+	trx: DBTransaction,
 	input: CreateInput,
 	metadata: NormalizedTaskCreateMetadata,
 	columnId: number,
@@ -171,6 +172,7 @@ async function insertTrackerItem(
 		values.due_date = parsedDateValue(input.dates, "endDate");
 	}
 
+	if (sprint) await setSprintLogActor(trx, input.actor);
 	const inserted = await trx
 		.insertInto("cards")
 		.values(values as never)

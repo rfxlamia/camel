@@ -5,6 +5,7 @@ import {
 	getTrackerStatusCategory,
 } from "../../core/tracker-item-status-change.js";
 import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
+import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { syncTrackerItemAssignees } from "../../lib/tracker-assignees.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
 import {
@@ -134,6 +135,7 @@ export async function writeTrackerUpdate(
 	input: TrackerUpdateWriteInput,
 ): Promise<TrackerUpdateWriteResult> {
 	const { existing, parsed, workspaceId, version } = input;
+	await setSprintLogActor(trx, input.actor);
 	const refusal = await placementRefusal(trx, input);
 	if (refusal) return { kind: "refused", error: refusal };
 	const set = { ...parsed.setFields, ...(await derivedFields(trx, input)) };

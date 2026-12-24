@@ -7,6 +7,7 @@ import { checkWipLimit } from "../../core/wip.js";
 import type { DBTransaction } from "../../db/kysely.js";
 import { addCardAssignee } from "../../lib/card-assignees.js";
 import { recordActivity } from "../../lib/helpers.js";
+import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { hasSubtasks, lockParentToOpen } from "../../lib/work-item-subtasks.js";
 import { placeMovedCard } from "./card-move-position.js";
 import { resolveMoveStatus } from "./card-move-status.js";
@@ -42,6 +43,7 @@ export async function moveCard(
 ): Promise<MoveResult> {
 	const { workspaceId, cardId, toColumnId, index, version, withSubtasks } =
 		input;
+	await setSprintLogActor(trx, input.actor);
 	const card = await requireBoardCard(trx, workspaceId, cardId, {
 		lock: true,
 	});

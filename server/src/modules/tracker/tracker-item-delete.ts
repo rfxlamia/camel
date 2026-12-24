@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { sql } from "kysely";
 import { db } from "../../db/kysely.js";
+import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
 import { findBoardCardByKeyNumber } from "../../lib/work-item-response.js";
 import { publishEvent } from "../../realtime.js";
@@ -45,6 +46,7 @@ export async function deleteTrackerItemHandler(req: Request, res: Response) {
 		| { kind: "ok" };
 
 	const result: DeleteResult = await db.transaction().execute(async (trx) => {
+		await setSprintLogActor(trx, actor);
 		const row = await trx
 			.updateTable("cards")
 			.set({ deleted_at: sql`now()`, updated_at: sql`now()` })

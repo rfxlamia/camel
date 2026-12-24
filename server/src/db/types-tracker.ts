@@ -68,6 +68,28 @@ export interface TrackerSprints {
 	version: Generated<number>;
 }
 
+/** What happened to the Tasks of a running sprint; rows are only added. */
+export interface TrackerSprintEvents {
+	actor_id: number | null;
+	card_id: number;
+	created_at: Generated<Timestamp>;
+	destination_name: string | null;
+	id: Generated<number>;
+	key_number: number | null;
+	kind:
+		| "in_scope"
+		| "added"
+		| "removed"
+		| "completed"
+		| "reopened"
+		| "canceled"
+		| "moved_on"
+		| "closed";
+	sprint_id: number;
+	title: string;
+	workspace_name: string;
+}
+
 export interface TrackerVocabularies {
 	category: string | null;
 	colour: string;
@@ -85,6 +107,7 @@ export interface TrackerTables {
 	tracker_phases: TrackerPhases;
 	tracker_project_managers: TrackerProjectManagers;
 	tracker_projects: TrackerProjects;
+	tracker_sprint_events: TrackerSprintEvents;
 	tracker_sprints: TrackerSprints;
 	tracker_vocabularies: TrackerVocabularies;
 }

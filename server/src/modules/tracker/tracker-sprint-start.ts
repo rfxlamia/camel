@@ -16,6 +16,39 @@ import {
 	releaseTasks,
 } from "./tracker-sprint-store.js";
 
+/** Its Tasks, as its original scope. `releaseTasks` locked them. */
+async function logScope(trx: DBTransaction, actor: SprintActor, id: number) {
+	await trx
+		.insertInto("tracker_sprint_events")
+		.columns([
+			"sprint_id",
+			"card_id",
+			"key_number",
+			"workspace_name",
+			"title",
+			"kind",
+			"actor_id",
+		])
+		.expression((eb) =>
+			eb
+				.selectFrom("cards as c")
+				.innerJoin("workspaces as w", "w.id", "c.workspace_id")
+				.select([
+					"c.sprint_id",
+					"c.id",
+					"c.key_number",
+					"w.name",
+					"c.title",
+					sql.lit("in_scope").as("kind"),
+					sql<number>`${actor.user.id}::integer`.as("actor_id"),
+				])
+				.where("c.sprint_id", "=", id)
+				.orderBy("c.sprint_position")
+				.orderBy("c.id"),
+		)
+		.execute();
+}
+
 /** A sprint starts with both dates, and not after its last day. */
 function startDateError(
 	{ startDate, endDate }: Sprint,
@@ -80,6 +113,7 @@ async function startInTransaction(
 		})
 		.where("id", "=", sprintId)
 		.execute();
+	await logScope(trx, actor, sprintId);
 	const sprint = await readSprint(trx, sprintId);
 	await recordSprint(trx, actor, "tracker_sprint_started", sprint, {
 		released,

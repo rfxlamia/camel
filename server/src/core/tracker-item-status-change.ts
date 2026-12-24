@@ -1,6 +1,7 @@
 import { type RawBuilder, sql } from "kysely";
 import type { AuthUser } from "../auth.js";
 import type { DBExecutor, DBTransaction } from "../db/kysely.js";
+import { setSprintLogActor } from "../lib/sprint-log-actor.js";
 import { recordTrackerItemActivity } from "../lib/tracker-item-activity.js";
 import { classifyColumnlessWriteFailure } from "./classify-columnless-write-failure.js";
 
@@ -168,6 +169,7 @@ export async function applyTrackerItemStatusChange(
 	trx: DBTransaction,
 	params: TrackerItemStatusChangeParams,
 ): Promise<TrackerItemStatusChangeResult> {
+	await setSprintLogActor(trx, params.actor);
 	const item = await loadTrackerStatusChangeItem(trx, params);
 	if (!item) return { kind: "not_found" };
 	if (hasTrackerVersionConflict(item, params.version)) {

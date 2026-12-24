@@ -24,6 +24,7 @@ function chainable(result: unknown) {
 const mockRecordActivity = vi.fn();
 const mockAddCardAssignee = vi.fn();
 
+vi.mock("../lib/sprint-log-actor.js", () => ({ setSprintLogActor: vi.fn() }));
 vi.mock("../lib/helpers.js", () => ({
 	recordActivity: (...args: unknown[]) => mockRecordActivity(...args),
 }));

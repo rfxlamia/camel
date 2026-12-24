@@ -2,6 +2,7 @@ import type { AuthUser } from "../../auth.js";
 import { type DBExecutor, db } from "../../db/kysely.js";
 import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { getHumanColumns, recordActivity } from "../../lib/helpers.js";
+import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import {
 	loadAttachmentPairsForColumn,
 	removeAttachmentPairsBestEffort,
@@ -73,6 +74,7 @@ export function updateColumnWithStatusRemap(input: {
 			.forUpdate()
 			.executeTakeFirstOrThrow();
 
+		await setSprintLogActor(trx, input.actor);
 		const beforeColumns = await getHumanColumns(trx, input.workspaceId);
 		if (!beforeColumns.some((column) => column.id === input.columnId)) {
 			return { kind: "not_found" };
@@ -114,6 +116,7 @@ export async function deleteColumnWithStatusRemap(input: {
 			.forUpdate()
 			.executeTakeFirstOrThrow();
 
+		await setSprintLogActor(trx, input.actor);
 		const beforeColumns = await getHumanColumns(trx, input.workspaceId);
 		if (!beforeColumns.some((column) => column.id === input.columnId)) {
 			return { kind: "not_found" as const };
