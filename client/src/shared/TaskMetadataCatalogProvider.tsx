@@ -122,6 +122,7 @@ export function TaskMetadataCatalogProvider({
 		{},
 	);
 	const floorRef = useRef(0);
+	const currentWorkspaceRef = useRef(workspaceId);
 
 	const loadCatalog = useCallback(
 		async (
@@ -166,13 +167,16 @@ export function TaskMetadataCatalogProvider({
 
 	const retry = useCallback(
 		(key: TaskMetadataCatalogKey, options?: { silent?: boolean }) => {
-			if (workspaceId === null) return;
+			// A caller may still hold the previous workspace's `retry`.
+			if (workspaceId === null || workspaceId !== currentWorkspaceRef.current)
+				return;
 			void loadCatalog(key, workspaceId, options?.silent ?? false);
 		},
 		[loadCatalog, workspaceId],
 	);
 
 	useEffect(() => {
+		currentWorkspaceRef.current = workspaceId;
 		floorRef.current = requestRef.current;
 		setState({ workspaceId, entries: loadingCatalogs() });
 		if (workspaceId === null) return;

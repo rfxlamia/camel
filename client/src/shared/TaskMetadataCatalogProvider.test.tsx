@@ -454,6 +454,16 @@ describe("TaskMetadataCatalogProvider", () => {
 			expect(shown()).toBe("After");
 		});
 
+		it("ignores a refresh asked for by the previous workspace", async () => {
+			const switchTo = await mount();
+			const { retry } = latest;
+			await switchTo(8);
+			await act(async () => retry("project", { silent: true }));
+			expect(pending).toHaveLength(2);
+			await resolve(1, "Eight");
+			expect(shown()).toBe("Eight");
+		});
+
 		it("never shows one workspace's list in another, even for one render", async () => {
 			const switchTo = await mount();
 			await resolve(0, "Seven");
