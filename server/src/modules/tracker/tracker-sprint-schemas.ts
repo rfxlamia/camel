@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { intField } from "../../validators/schemas.js";
 import {
 	calendarDate,
 	MILESTONE_NAME_MAX,
 } from "./tracker-milestone-schemas.js";
-import { requiredVersion, trackerIdParam } from "./tracker-schemas.js";
+import { MAX_ID, requiredVersion, trackerIdParam } from "./tracker-schemas.js";
 
 const NAME_MAX = MILESTONE_NAME_MAX;
 const GOAL_MAX = 1000;
@@ -47,5 +48,18 @@ export const sprintDeleteBody = z.strictObject(
 	{ version: requiredVersion },
 	{ error: "version must be an integer" },
 );
+
+const SPRINT_ID_MESSAGE = "sprintId must be a sprint id or null";
+
+/** Where a Task goes: a sprint or none, and next to which Tasks. */
+export const taskSprintBody = z.strictObject({
+	version: requiredVersion,
+	sprintId: intField(SPRINT_ID_MESSAGE)
+		.positive({ error: SPRINT_ID_MESSAGE })
+		.max(MAX_ID, { error: SPRINT_ID_MESSAGE })
+		.nullable(),
+	beforeKey: z.string({ error: "beforeKey must be a string" }).optional(),
+	afterKey: z.string({ error: "afterKey must be a string" }).optional(),
+});
 
 export type SprintFields = z.output<typeof sprintCreateBody>;

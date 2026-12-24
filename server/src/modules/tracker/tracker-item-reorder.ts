@@ -12,7 +12,10 @@ import { reorderInTransaction } from "./tracker-item-reorder-write.js";
 import { workspacePrefix } from "./tracker-item-route-helpers.js";
 import { parseTrackerKey, reorderNeighborKeys } from "./tracker-schemas.js";
 
-function resolveNeighborKeyNumber(key: string, prefix: string): number | null {
+export function resolveNeighborKeyNumber(
+	key: string,
+	prefix: string,
+): number | null {
 	const parsed = parseKeyFromUrl(key);
 	if (!parsed || parsed.prefix !== prefix) return null;
 	return parsed.keyNumber;

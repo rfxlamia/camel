@@ -58,7 +58,7 @@ export const reorderNeighborKeys = z
 	);
 
 /** The largest id PostgreSQL can hold in an INTEGER column. */
-const MAX_ID = 2_147_483_647;
+export const MAX_ID = 2_147_483_647;
 
 /** An id route param that is refused instead of overflowing the column. */
 export const trackerIdParam = (message: string) =>

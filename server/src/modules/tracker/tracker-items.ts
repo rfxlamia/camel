@@ -9,6 +9,7 @@ import {
 } from "./tracker-item-read.js";
 import { reorderTrackerItemHandler } from "./tracker-item-reorder.js";
 import { updateTrackerItemHandler } from "./tracker-item-update.js";
+import { moveTaskInSprintHandler } from "./tracker-task-sprint.js";
 
 export const trackerItemsRouter = Router({ mergeParams: true });
 
@@ -34,6 +35,12 @@ trackerItemsRouter.patch(
 	"/tracker/items/:key/position",
 	requireWorkspaceMember,
 	reorderTrackerItemHandler,
+);
+
+trackerItemsRouter.patch(
+	"/tracker/items/:key/sprint",
+	requireWorkspaceMember,
+	moveTaskInSprintHandler,
 );
 
 trackerItemsRouter.patch(

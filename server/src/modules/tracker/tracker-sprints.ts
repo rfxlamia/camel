@@ -30,7 +30,7 @@ const projectParam = trackerIdParam("invalid project id");
 const sprintsPath = "/tracker/projects/:projectId/sprints";
 const sprintPath = "/tracker/sprints/:id";
 
-const REFUSALS: Record<SprintRefusalCode, string> = {
+export const SPRINT_REFUSALS: Record<SprintRefusalCode, string> = {
 	sprints_off: "Sprint planning is off for this project.",
 	sprint_ended: "This sprint has ended and cannot change.",
 	sprint_running: "A running sprint cannot be deleted. End it instead.",
@@ -48,7 +48,7 @@ function sendRefusal(res: Response, refusal: SprintRefusal) {
 		case "refused":
 			return res
 				.status(409)
-				.json({ error: REFUSALS[refusal.code], code: refusal.code });
+				.json({ error: SPRINT_REFUSALS[refusal.code], code: refusal.code });
 		case "invalid":
 			return sendValidationError(res, {
 				error: refusal.error,
