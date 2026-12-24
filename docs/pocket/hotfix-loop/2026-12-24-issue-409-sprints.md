@@ -44,8 +44,8 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C5 | SPLIT into C5a and C5b | — | — | SPLIT | — |
 | C5a | Client: each sprint's Tasks and "No sprint" on Planning, moving and ordering through a menu | — | AC2, AC12 | DONE | 8facff18 |
 | C5b | Client: dragging Tasks, and adding a Task in a sprint | AC2 | AC12 | DONE | 186ec655 |
-| C6a | Server: start a sprint, one running per project, rules for a running sprint, refusals for turning off and deleting the project | — | AC1, AC3, AC10, AC12 | IN_PROGRESS | — |
-| C6b | Server: the append-only sprint log and its triggers, with the actor and a test per write path, also for a Task created in a running sprint; start writes the original scope with key and title | — | AC4 | TODO | — |
+| C6a | Server: start a sprint, one running per project, rules for a running sprint, refusals for turning off and deleting the project | — | AC1, AC3, AC10, AC12 | DONE | e5d1f058 |
+| C6b | Server: the append-only sprint log and its triggers, with the actor and a test per write path, also for a Task created in a running sprint; start writes the original scope with key and title | — | AC4 | IN_PROGRESS | — |
 | C7 | Server: end a sprint with carry-over, safe against concurrent changes | — | AC1, AC5, AC10, AC12 | TODO | — |
 | C8 | Server: history of ended sprints | — | AC6, AC10 | TODO | — |
 | C9 | Client: start, overdue, the question before taking out a completed Task | AC3, AC4 | AC1, AC12 | TODO | — |
@@ -170,6 +170,24 @@ Scope: S2.8, and S2.4 to S2.6 for a new Task. Only `POST /work-items` (and its `
 - 2026-12-24 C5b DONE 186ec655, completes AC2. Client: `TrackerPlanningGroups.test.tsx` 19 passed (drag by pointer and keyboard, menu, which Tasks show, live reload), `TrackerCreateModal.test.tsx` 42, `useTaskPlanning.test.ts` 19, `sprintPlanning.test.ts` 1, `TrackerSprintsPanel.test.tsx` 13, `TrackerPlanningPanel.test.tsx` 15, `TrackerProjectPage.test.tsx` 158. Server with `RUN_INTEGRATION=1`: `tracker-item-create-sprint` 9, `tracker-sprint-membership` 9, `tracker-sprints` 15, `tracker-task-sprints` 17. `make check` and `make typecheck` → exit 0.
 - In the browser on the own-database stack: a mouse drag from No sprint to a place in Sprint 1, a keyboard drag to Sprint 2, and "Add task" in Sprint 2 (201, the Task shows there). The place is marked with a line and an outline. At 390px nothing overflows.
 - With three copies of the app open in one browser, the sprint and Epic lists stayed on "Loading…" until one tab closed. That fits the browser's limit of six connections per host, which the live-event streams use up; not proven, and not caused by this branch.
+
+- 2026-12-24 C6a plan review round 1: APPROVED, 0 CRITICAL, 2 WARNING. Applied: the time zone is read by a subquery, because the locked select cannot hold an outer join; both new refusals carry the code `sprint_running`. Moved to C9: the client must show these two 409 texts instead of the version conflict and connection texts (`projectSaveError.ts`, `useTrackerProjectActions.ts`).
+
+### C6a reviewed plan
+
+The sprint log (original scope with key and title, triggers, actors) is C6b, ending is C7. The client does not offer Start before C9.
+
+1. **Sprint rows** (`tracker-sprint-rows.ts`): the shared select also reads `past_end`: `end_date` before today in the workspace time zone (`workspace_settings.timezone`, else UTC). Every sprint response gains `overdue`: running and past its end date (S3.6).
+2. **`POST /tracker/sprints/:id/start`** with body `{ version }`, in a new `tracker-sprint-start.ts`, run by `retryWhileBusy`. `lockSprint` gives workspace share, project row, manager check (403), planning on (409 `sprints_off`), 404, and the sprint row. Then, in this order: ended → 409 `sprint_ended`; already running → 409 `already_started` "This sprint has already started."; stale version → 409; another running sprint in the project → 409 `another_running` "Another sprint is running. End it first."; a missing start or end date, or `past_end` → 400 with `fieldErrors` that says what to fix.
+3. **The change**: lock the sprint's cards in id order (`FOR NO KEY UPDATE NOWAIT`); with a second statement, so that it sees statuses committed before the lock, take completed and canceled Tasks out (S3.4) the way deleting a sprint does: no version bump, nothing else of them changes; set `started_at = now()` and bump the sprint's version. A sprint without Tasks starts (S3.5). Record `tracker_sprint_started` with the number of released Tasks in the same transaction, and publish `tracker.project.updated` after commit. The project lock makes two starts, a start and an assignment, or a start and an edit run one after the other; `uq_tracker_sprints_running` stays as the last guard.
+4. **Refusals elsewhere**, both under the exclusive workspace lock those paths already hold, after their permission and version checks: turning sprint planning off with a running sprint → 409 `sprint_running` "End the running sprint first." (S8.1, S8.1b); deleting the project with one → 409 "End the running sprint before deleting this project." (S9.1). Nothing changes in either case. Editing the other setting, or saving `sprintsEnabled: true`, still works.
+5. **Tests** in a new `tracker-sprint-start.integration.test.ts` (BASE 2640): S3.1 (started_at apart from dates, Tasks and their status, column and positions unchanged, one activity row, one event), S3.2 with each missing date and a workspace zone other than UTC on both sides of the date line, S3.3 with two sprints started at once repeatedly, S3.4, S3.5, S3.6 overdue in the list, ended (AC5) / running / stale version / 403 / 404 of another workspace / planning off, start against turning off at once (exactly one wins, the other 409) and against a status change that holds a Task (it waits, then decides on the new status), S8.1 also for the unaffected settings, S9.1, a member adding and taking out a Task of a running sprint (S3.7 without the log). Each refusal proves that sprints, cards, activity and events are unchanged.
+
+Files: `tracker-sprint-rows.ts`, `tracker-sprint-start.ts` (new), `tracker-sprint-store.ts` (export its helpers), `tracker-sprints.ts`, `tracker-project-settings.ts`, `tracker-project-delete.ts`, `tracker-projects.ts`, `lib/helpers.ts` (event type), tests.
+
+### C6a result
+
+- 2026-12-24 C6a DONE e5d1f058. With `RUN_INTEGRATION=1`: `tracker-sprint-start` 17 passed, `tracker-sprints` 15, `tracker-sprint-membership` 9, `tracker-project-settings` 34, `tracker-project-governance` 35; `tracker-projects.test.ts` 28. `make check` and the server type check → exit 0. No AC completed.
 
 ## Amendments
 
