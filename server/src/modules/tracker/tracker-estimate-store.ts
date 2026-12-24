@@ -5,10 +5,11 @@ import type { AuthUser } from "../../auth.js";
 import { formatKey } from "../../core/tracker-key.js";
 import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
 import { loadCardAssigneesForCards } from "../../lib/card-assignees.js";
+import { missingParts } from "../../lib/missing-estimates.js";
 import type { EstimateFigures } from "../../lib/work-item-estimates.js";
 import { findWorkItemByKeyNumber } from "../../lib/work-item-response.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
-import { hasMissingParts, missingParts } from "./tracker-estimate-missing.js";
+import { hasMissingParts } from "./tracker-estimate-missing.js";
 import { workspacePrefix } from "./tracker-item-route-helpers.js";
 import { loadProjectAccess } from "./tracker-project-managers.js";
 

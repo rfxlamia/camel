@@ -52,3 +52,12 @@ it("opens the Task of a request, or the sprint's project (#410)", () => {
 	expect(to({ type: "welcome" })).toBe("/board");
 	expect(to({ projectId: null })).toBeUndefined();
 });
+
+it.each([
+	["Your estimate is due today", "Estimasimu ditunggu hari ini"],
+	["3 estimates are due today", "3 estimasimu ditunggu hari ini"],
+])("reminds of estimates: %s (#410)", (title, text) => {
+	expect(
+		inboxTitle({ type: "estimate_reminder", title } as AppNotification),
+	).toBe(text);
+});

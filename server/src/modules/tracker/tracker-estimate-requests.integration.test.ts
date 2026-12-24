@@ -514,9 +514,10 @@ describe.runIf(process.env.RUN_INTEGRATION)("requests for estimates", () => {
 			await refused(draft(task, 5, budi), 409, { code: "not_asked" });
 			await back();
 		}
+		await draft(task, 25, budi);
 		await h.setEnabled(false);
 		await h.setEnabled(true);
-		expect(await keys(budi)).toEqual([task.key]);
+		expect(await own(budi)).toMatchObject([{ key: task.key, draft: 25 }]);
 
 		expect(await keys(citra)).toEqual([]);
 		await h.setSource(task, "subtasks");

@@ -74,6 +74,10 @@ const systemTitles: Partial<Record<AppNotificationType, [RegExp, string][]>> = {
 			"$1 memintamu mengestimasi $2 task",
 		],
 	],
+	estimate_reminder: [
+		[/^Your estimate is due today$/, "Estimasimu ditunggu hari ini"],
+		[/^(\d+) estimates are due today$/, "$1 estimasimu ditunggu hari ini"],
+	],
 	replied: [[/^(.+?) replied on '(.+)'$/s, "$1 membalas di “$2”"]],
 };
 

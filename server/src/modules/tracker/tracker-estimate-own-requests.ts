@@ -2,7 +2,7 @@
 import { sql } from "kysely";
 import { formatKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
-import { missingParts } from "./tracker-estimate-missing.js";
+import { missingParts } from "../../lib/missing-estimates.js";
 import {
 	type EstimateActor,
 	findEstimateItem,

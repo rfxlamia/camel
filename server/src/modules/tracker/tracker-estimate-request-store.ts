@@ -1,9 +1,10 @@
 // #410: asking people for the parts that are missing, and what they are asked.
 import { type RawBuilder, sql } from "kysely";
 import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
+import { missingParts } from "../../lib/missing-estimates.js";
 import { retryWhileBusy } from "../../lib/retry-while-busy.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
-import { missingParts, partsOfItem } from "./tracker-estimate-missing.js";
+import { partsOfItem } from "./tracker-estimate-missing.js";
 import type { EstimateReplyRefusal } from "./tracker-estimate-replies.js";
 import {
 	type EstimateActor,

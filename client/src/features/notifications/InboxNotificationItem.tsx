@@ -5,6 +5,7 @@ import {
 	Clock,
 	Flag,
 	Hand,
+	Hourglass,
 	Inbox,
 	type LucideIcon,
 	MessageSquare,
@@ -82,6 +83,11 @@ const TYPE_META: Record<AppNotificationType, TypeMeta> = {
 		icon: Clock,
 		chip: "bg-primary-100 text-primary-700",
 		label: "Permintaan estimasi",
+	},
+	estimate_reminder: {
+		icon: Hourglass,
+		chip: "bg-warning-100 text-warning-900",
+		label: "Pengingat estimasi",
 	},
 };
 

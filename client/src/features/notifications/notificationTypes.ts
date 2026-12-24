@@ -10,7 +10,8 @@ export type AppNotificationType =
 	| "replied"
 	| "sprint_changed"
 	| "sprint_reminder"
-	| "estimate_request";
+	| "estimate_request"
+	| "estimate_reminder";
 
 export interface AppNotification {
 	id: number;

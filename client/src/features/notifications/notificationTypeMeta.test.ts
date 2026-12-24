@@ -19,13 +19,19 @@ describe("notificationTypeMeta (#237)", () => {
 
 	it("tells the planning notifications apart (#409, #410)", () => {
 		const metas = (
-			["sprint_changed", "sprint_reminder", "estimate_request"] as const
+			[
+				"sprint_changed",
+				"sprint_reminder",
+				"estimate_request",
+				"estimate_reminder",
+			] as const
 		).map(notificationTypeMeta);
 		expect(metas.map((m) => m.label)).toEqual([
 			"Perubahan sprint",
 			"Pengingat sprint",
 			"Permintaan estimasi",
+			"Pengingat estimasi",
 		]);
-		expect(new Set(metas.map((m) => m.icon)).size).toBe(3);
+		expect(new Set(metas.map((m) => m.icon)).size).toBe(4);
 	});
 });
