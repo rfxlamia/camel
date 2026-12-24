@@ -16,6 +16,7 @@ vi.mock("../../api", async () =>
 import { ApiError } from "../../api";
 import { apiMock } from "../../shared/apiMock.test-support";
 import {
+	makeEpic,
 	makePhase,
 	makeProject,
 	releaseProject,
@@ -96,6 +97,9 @@ beforeEach(() => {
 	});
 	listTrackerProjects.mockResolvedValue([projectA, projectB, projectWeb]);
 	createWorkItem.mockResolvedValue({ id: 99, key: "CAM-1" });
+	apiMock.listTrackerEpics.mockImplementation(async (_ws, projectId) => ({
+		epics: projectId === 1 ? [makeEpic({ id: 40, title: "Checkout" })] : [],
+	}));
 });
 
 afterEach(() => {
@@ -808,5 +812,87 @@ describe("TrackerCreateModal locked project assignment", () => {
 			projectId: 1,
 			phaseId: 9,
 		});
+	});
+});
+
+describe("TrackerCreateModal Epic (#475)", () => {
+	function renderInProject(defaultEpicId?: number) {
+		const onClose = vi.fn();
+		render(
+			<TrackerCreateModal
+				workspaceId={7}
+				statuses={statuses}
+				priorities={priorities}
+				defaultProjectId={1}
+				defaultPhaseId={null}
+				defaultEpicId={defaultEpicId}
+				onClose={onClose}
+				onCreated={vi.fn()}
+			/>,
+		);
+		return onClose;
+	}
+	const chip = (name: string) => screen.findByRole("button", { name });
+	const pick = async (trigger: string, option: RegExp) => {
+		fireEvent.click(await chip(trigger));
+		fireEvent.click(await screen.findByRole("option", { name: option }));
+	};
+	const submit = (title = "Task") => {
+		fireEvent.change(getTitleInput(), { target: { value: title } });
+		fireEvent.click(screen.getByRole("button", { name: "Create item" }));
+	};
+	const sent = () => createWorkItem.mock.lastCall?.[1];
+
+	it("creates the task in the picked Epic, also in a locked project", async () => {
+		renderInProject();
+		await pick("Epic", /CA-40 Checkout/);
+		await chip("Epic: Checkout");
+		submit();
+		await waitFor(() => expect(createWorkItem).toHaveBeenCalled());
+		expect(sent()).toMatchObject({ projectId: 1, epicId: 40 });
+	});
+
+	it("starts in the given Epic and keeps it with Create more", async () => {
+		renderInProject(40);
+		await chip("Epic: Checkout");
+		fireEvent.click(screen.getByRole("switch", { name: "Create more" }));
+		submit("One");
+		await waitFor(() => expect(getTitleInput().value).toBe(""));
+		submit("Two");
+		await waitFor(() => expect(createWorkItem).toHaveBeenCalledTimes(2));
+		expect(sent()).toMatchObject({ title: "Two", epicId: 40 });
+	});
+
+	it("drops the Epic when another project is picked", async () => {
+		renderModal();
+		await pick("Project", /Rilis v2/);
+		await pick("Epic", /CA-40 Checkout/);
+		await pick("Rilis v2", /Rilis v3/);
+		submit();
+		await waitFor(() => expect(createWorkItem).toHaveBeenCalled());
+		expect(sent()).toMatchObject({ projectId: 2 });
+		expect(sent()).not.toHaveProperty("epicId");
+	});
+
+	it("closes the open Epic list before the dialog on Escape", async () => {
+		const onClose = renderInProject();
+		fireEvent.click(await chip("Epic"));
+		await screen.findByRole("option", { name: /No Epic/ });
+		fireEvent.keyDown(document, { key: "Escape" });
+		expect(screen.queryByRole("option", { name: /No Epic/ })).toBeNull();
+		expect(onClose).not.toHaveBeenCalled();
+	});
+
+	it("shows why the server refused the Epic", async () => {
+		const reason = "This task's Epic is Done. Reopen the Epic first.";
+		createWorkItem.mockRejectedValue(
+			new ApiError("Some task fields are invalid", 400, undefined, undefined, {
+				epicId: reason,
+			}),
+		);
+		renderInProject(40);
+		await chip("Epic: Checkout");
+		submit();
+		expect((await screen.findByRole("alert")).textContent).toBe(reason);
 	});
 });

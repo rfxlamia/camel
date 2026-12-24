@@ -4,6 +4,7 @@ import {
 	parseLabelIds,
 	parseProjectPhase,
 } from "../../lib/tracker-item-parsers.js";
+import { epicIdField } from "../../lib/work-item-epic.js";
 import { parseWith } from "../../validators/http.js";
 import { intOrNullField } from "../../validators/schemas.js";
 import { statusIdField, titleField } from "./tracker-schemas.js";
@@ -63,6 +64,12 @@ export async function parseTrackerUpdateBody(
 		if (parsedPhase.phaseId !== undefined) {
 			setFields.phase_id = parsedPhase.phaseId;
 		}
+	}
+
+	if (body.epicId !== undefined) {
+		const epicId = parseWith(epicIdField, body.epicId);
+		if (!epicId.ok) return { error: epicId.body.error };
+		setFields.epic_id = epicId.data;
 	}
 
 	if ("startDate" in body || "endDate" in body) {

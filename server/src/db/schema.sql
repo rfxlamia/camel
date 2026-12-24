@@ -1165,6 +1165,109 @@ ALTER TABLE cards ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS plan_position DOUBLE PRECISION;
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;
 
+-- Epics (#475): an Epic is a `cards` row that groups Tasks of one project
+-- through their epic_id. It never has a column or a phase.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS item_type TEXT NOT NULL DEFAULT 'task';
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS epic_id INTEGER REFERENCES cards(id);
+CREATE INDEX IF NOT EXISTS idx_cards_epic ON cards (epic_id)
+  WHERE epic_id IS NOT NULL;
+DO $cards_epic_checks$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_item_type_check'
+  ) THEN
+    ALTER TABLE cards
+      ADD CONSTRAINT cards_item_type_check CHECK (item_type IN ('task', 'epic'));
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_epic_shape'
+  ) THEN
+    ALTER TABLE cards ADD CONSTRAINT cards_epic_shape CHECK (
+      item_type <> 'epic'
+      OR (project_id IS NOT NULL AND column_id IS NULL
+          AND phase_id IS NULL AND epic_id IS NULL)
+    );
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_epic_link_shape'
+  ) THEN
+    ALTER TABLE cards ADD CONSTRAINT cards_epic_link_shape
+      CHECK (epic_id IS NULL OR project_id IS NOT NULL);
+  END IF;
+END $cards_epic_checks$;
+
+-- The rules that need the other row. A composite foreign key would need a
+-- unique index on project_id, which turns every project change into a key
+-- update and blocks concurrent comment and event inserts on that card.
+CREATE OR REPLACE FUNCTION cards_check_epic() RETURNS trigger
+LANGUAGE plpgsql AS $cards_check_epic$
+DECLARE
+  check_link BOOLEAN;
+  check_open BOOLEAN;
+  epic RECORD;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    check_link := true;
+    check_open := true;
+  ELSE
+    IF NEW.item_type <> OLD.item_type THEN
+      RAISE EXCEPTION 'card % cannot change its type', OLD.id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_item_type_fixed';
+    END IF;
+    IF OLD.item_type = 'epic'
+       AND (NEW.project_id IS DISTINCT FROM OLD.project_id
+            OR NEW.workspace_id <> OLD.workspace_id) THEN
+      RAISE EXCEPTION 'epic % cannot leave its project', OLD.id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_epic_project_fixed';
+    END IF;
+    check_link := NEW.epic_id IS DISTINCT FROM OLD.epic_id
+      OR NEW.project_id IS DISTINCT FROM OLD.project_id
+      OR NEW.workspace_id <> OLD.workspace_id;
+    check_open := check_link
+      OR NEW.status_id IS DISTINCT FROM OLD.status_id
+      OR (NEW.deleted_at IS NULL AND OLD.deleted_at IS NOT NULL);
+  END IF;
+  -- Finished work may stay in, join or leave a Done epic.
+  check_open := check_open AND NEW.deleted_at IS NULL AND NOT EXISTS (
+    SELECT 1 FROM tracker_vocabularies AS st
+    WHERE st.id = NEW.status_id AND st.category IN ('completed', 'canceled')
+  );
+  IF NEW.epic_id IS NULL OR NOT (check_link OR check_open) THEN
+    RETURN NEW;
+  END IF;
+
+  -- The share lock keeps the epic live and its status fixed until this
+  -- transaction ends. Read the row alone: after a wait, a join or a filter on
+  -- the status would test the old one.
+  SELECT e.item_type, e.deleted_at, e.workspace_id, e.project_id, e.status_id
+  INTO epic FROM cards AS e WHERE e.id = NEW.epic_id FOR SHARE;
+  IF check_link AND (
+    epic.item_type IS DISTINCT FROM 'epic'
+    OR epic.deleted_at IS NOT NULL
+    OR epic.workspace_id <> NEW.workspace_id
+    OR epic.project_id IS DISTINCT FROM NEW.project_id
+  ) THEN
+    RAISE EXCEPTION 'epic % is not a live epic of the card''s project', NEW.epic_id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_epic_link';
+  END IF;
+  IF check_open AND EXISTS (
+    SELECT 1 FROM tracker_vocabularies AS st
+    WHERE st.id = epic.status_id AND st.slot = 'done'
+  ) THEN
+    RAISE EXCEPTION 'epic % is done and cannot hold an open card', NEW.epic_id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_done_epic';
+  END IF;
+  RETURN NEW;
+END $cards_check_epic$;
+DROP TRIGGER IF EXISTS cards_check_epic ON cards;
+CREATE TRIGGER cards_check_epic
+  BEFORE INSERT OR UPDATE OF
+    item_type, epic_id, project_id, workspace_id, status_id, deleted_at
+  ON cards FOR EACH ROW EXECUTE FUNCTION cards_check_epic();
+
 -- Abort loudly (and roll the whole migration back) if duplicate keys exist,
 -- instead of failing with a generic unique-index error.
 DO $work_item_merge_dupe_check$

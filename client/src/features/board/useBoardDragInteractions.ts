@@ -10,6 +10,7 @@ import {
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useCallback, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
+import { epicDoneReason } from "../../shared/apiRequest";
 import type { useShowToast } from "../../shared/ToastContext";
 import type { Card, Column } from "../../types";
 import type { useBoard } from "./BoardContext";
@@ -102,7 +103,11 @@ export function useBoardDragInteractions({
 				} else {
 					applyColumns((cols) => revertCardMove(cols, card.id, restore));
 					if (err instanceof ApiError && err.status === 409) {
-						showToast("WIP limit reached — finish something first.", "warning");
+						showToast(
+							epicDoneReason(err) ??
+								"WIP limit reached — finish something first.",
+							"warning",
+						);
 					} else {
 						showToast(
 							"Couldn't move the card. Check your connection and try again.",
@@ -269,7 +274,10 @@ export function useBoardDragInteractions({
 				);
 				await refresh();
 			} else if (err instanceof ApiError && err.status === 409) {
-				showToast("WIP limit reached — finish something first.", "warning");
+				showToast(
+					epicDoneReason(err) ?? "WIP limit reached — finish something first.",
+					"warning",
+				);
 			} else {
 				showToast(
 					"Couldn't move the card. Check your connection and try again.",

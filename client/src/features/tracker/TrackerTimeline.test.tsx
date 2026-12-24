@@ -701,6 +701,22 @@ describe("schedule conflicts on the timeline (#406)", () => {
 		});
 	});
 
+	it("still warns, and reports the whole phase, while a filter hides the predecessor (#475)", () => {
+		const finished = item({ id: 9, title: "Finished", status: done });
+		const late = build("2026-12-10");
+		const { rerender } = render(
+			view([late], {
+				allItemsByPhase: new Map([[10, [design, finished, late]]]),
+			}),
+		);
+		expect(title(/^Build/).textContent).toContain(one);
+		expect(screen.queryByTestId("gantt-connector")).toBeNull();
+		expect(phaseGroups("Design").sidebar.textContent).toContain("33%");
+		rerender(view([late]));
+		expect(title(/^Build/).textContent).not.toContain(one);
+		expect(phaseGroups("Design").sidebar.textContent).toContain("0%");
+	});
+
 	it("comes and goes with the dates and the link", () => {
 		const { rerender } = render(view([design, build("2026-12-11")]));
 		expect(title(/^Build/).textContent).not.toContain(one);

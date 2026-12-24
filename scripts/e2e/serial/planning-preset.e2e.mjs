@@ -204,7 +204,7 @@ test("a preset sets up only the new project, and the tour runs by keyboard", asy
 	await waitForFocus("Take the tour");
 	await page.keyboard.press("Enter");
 	await page.waitForURL(`${BASE_URL}/projects/${scrum.id}`);
-	await expectTourStep("Three views of the same tasks");
+	await expectTourStep("Four views of one project");
 	await page.keyboard.press("ArrowRight");
 	await expectTourStep("Phases and milestones");
 	await page.keyboard.press("ArrowRight");
@@ -218,7 +218,7 @@ test("a preset sets up only the new project, and the tour runs by keyboard", asy
 	// The search shortcut works everywhere: the tour ends and search is usable.
 	await page.keyboard.press("Enter");
 	await page.getByRole("button", { name: "Take the tour" }).click();
-	await expectTourStep("Three views of the same tasks");
+	await expectTourStep("Four views of one project");
 	await page.keyboard.press("Control+K");
 	const search = page.getByRole("combobox", { name: /^Search tasks/ });
 	await page.locator(".driver-popover").waitFor({ state: "detached" });

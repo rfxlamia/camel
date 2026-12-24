@@ -150,6 +150,7 @@ async function insertTrackerItem(
 		priority_id: metadata.priorityId ?? null,
 		project_id: projectId,
 		phase_id: phaseId,
+		epic_id: metadata.epicId ?? null,
 		column_id: columnId,
 		position: sql<number>`COALESCE((SELECT MAX(position) FROM cards WHERE column_id = ${columnId} AND workspace_id = ${input.workspaceId} AND deleted_at IS NULL),0) + ${POSITION_GAP}`,
 		plan_position: position,

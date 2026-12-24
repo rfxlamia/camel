@@ -164,6 +164,7 @@ export async function updateWorkItem(
 		if (patch.labelIds !== undefined) cardPatch.labelIds = patch.labelIds;
 		if (patch.projectId !== undefined) cardPatch.projectId = patch.projectId;
 		if (patch.phaseId !== undefined) cardPatch.phaseId = patch.phaseId;
+		if (patch.epicId !== undefined) cardPatch.epicId = patch.epicId;
 		if (patch.assigneeIds !== undefined) {
 			cardPatch.assigneeIds = patch.assigneeIds;
 		}
@@ -180,6 +181,7 @@ export async function updateWorkItem(
 			labels: updated.labels ?? [],
 			projectId: updated.projectId ?? null,
 			phaseId: updated.phaseId ?? null,
+			epicId: updated.epicId ?? null,
 			assignees: updated.assignees,
 			version: updated.version,
 			startDate: updated.startDate ?? null,

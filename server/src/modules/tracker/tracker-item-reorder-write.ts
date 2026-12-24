@@ -43,6 +43,7 @@ async function loadBucketSiblings(
 		])
 		.where("workspace_id", "=", workspaceId)
 		.where("column_id", "is", null)
+		.where("item_type", "=", "task")
 		.where("deleted_at", "is", null)
 		.where("id", "<>", excludeId)
 		.orderBy(sql`COALESCE(plan_position, 1e15)`)
@@ -119,6 +120,7 @@ export async function reorderInTransaction(
 		.where("id", "=", cardId)
 		.where("workspace_id", "=", workspaceId)
 		.where("column_id", "is", null)
+		.where("item_type", "=", "task")
 		.where("deleted_at", "is", null)
 		.forUpdate()
 		.executeTakeFirst();

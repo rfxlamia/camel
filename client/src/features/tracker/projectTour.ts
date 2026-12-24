@@ -29,9 +29,9 @@ export function startProjectTour(onEnd: () => void): Driver {
 			{
 				element: '[data-tour="views"]',
 				popover: {
-					title: "Three views of the same tasks",
+					title: "Four views of one project",
 					description:
-						"Use the Board to move work, the List to group it by phase and the Timeline to see the dates.",
+						"Use the Board to move work, the List to group it by phase, the Timeline to see the dates and Planning to group tasks under Epics.",
 				},
 			},
 			{

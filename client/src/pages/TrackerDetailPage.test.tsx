@@ -23,6 +23,7 @@ const {
 	mockListWorkItems,
 	mockListDependencies,
 	mockCreateDependency,
+	mockListEpics,
 	route,
 } = vi.hoisted(() => ({
 	mockGetTrackerItem: vi.fn(),
@@ -39,6 +40,7 @@ const {
 	mockListWorkItems: vi.fn(),
 	mockListDependencies: vi.fn(),
 	mockCreateDependency: vi.fn(),
+	mockListEpics: vi.fn(),
 	route: { key: "CA-42" },
 }));
 
@@ -47,6 +49,7 @@ vi.mock("../api", () => ({
 		listWorkItems: (...a: unknown[]) => mockListWorkItems(...a),
 		listTrackerDependencies: (...a: unknown[]) => mockListDependencies(...a),
 		createTrackerDependency: (...a: unknown[]) => mockCreateDependency(...a),
+		listTrackerEpics: (...a: unknown[]) => mockListEpics(...a),
 		getWorkItem: (...a: unknown[]) => mockGetTrackerItem(...a),
 		getTrackerItem: (...a: unknown[]) => mockGetTrackerItem(...a),
 		updateWorkItem: (...a: unknown[]) => mockUpdateTrackerItem(...a),
@@ -88,6 +91,7 @@ vi.mock("react-router", () => ({
 
 import { ApiError } from "../api";
 import { CardEditingContext } from "../shared/cardEditingContext";
+import { makeEpic } from "../shared/trackerFixtures.test-support";
 import type { TrackerPhase, TrackerProject, WorkItem } from "../types";
 import TrackerDetailPage from "./TrackerDetailPage";
 
@@ -176,6 +180,7 @@ beforeEach(() => {
 	route.key = "CA-42";
 	mockListWorkItems.mockResolvedValue([]);
 	mockListDependencies.mockResolvedValue({ dependencies: [] });
+	mockListEpics.mockResolvedValue({ epics: [] });
 	mockGetTrackerItem.mockReset();
 	mockUpdateTrackerItem.mockReset();
 	mockListTrackerProjects.mockResolvedValue([projectA, projectB]);
@@ -775,6 +780,97 @@ describe("TrackerDetailPage write races (PR #242 review)", () => {
 		await act(async () => resolveStale(item));
 		expect(screen.getByRole("button", { name: /in progress/i })).toBeTruthy();
 		expect(screen.queryByRole("button", { name: /backlog/i })).toBeNull();
+	});
+});
+
+describe("TrackerDetailPage Epic (#475)", () => {
+	const epics = [
+		makeEpic({ id: 40, title: "Checkout" }),
+		makeEpic({ id: 41, title: "Dark theme", state: "done" }),
+	];
+	const inProject = { ...item, projectId: 1, phaseId: 9, epicId: null };
+
+	beforeEach(() => {
+		mockListEpics.mockResolvedValue({ epics });
+	});
+
+	const chip = (name: string | RegExp) => screen.findByRole("button", { name });
+	async function pick(from: string | RegExp, option: RegExp) {
+		fireEvent.click(await chip(from));
+		fireEvent.click(await screen.findByRole("option", { name: option }));
+	}
+
+	it.each([
+		["tracker item", { ...inProject }, mockUpdateTrackerItem, "CK-42"],
+		[
+			"board card",
+			{ ...inProject, source: "board", columnId: 3 },
+			mockUpdateCard,
+			42,
+		],
+	])("sets, changes and clears the Epic of a %s", async (_kind, start, update, target) => {
+		mockGetTrackerItem.mockResolvedValue(start);
+		let version = 1;
+		update.mockImplementation(async (_ws, _target, patch) => ({
+			...start,
+			...patch,
+			version: ++version,
+		}));
+		render(<TrackerDetailPage />);
+		await pick("Epic", /CA-40 Checkout/);
+		await chip("Epic: Checkout");
+		expect(update).toHaveBeenLastCalledWith(7, target, {
+			epicId: 40,
+			version: 1,
+		});
+		await pick("Epic: Checkout", /CA-41 Dark theme/);
+		await chip("Epic: Dark theme");
+		await pick("Epic: Dark theme", /No Epic/);
+		await chip("Epic");
+		expect(update).toHaveBeenLastCalledWith(7, target, {
+			epicId: null,
+			version: 3,
+		});
+		expect(update).toHaveBeenCalledTimes(3);
+	});
+
+	it("shows why an open task cannot join a Done Epic", async () => {
+		const reason = "This task's Epic is Done. Reopen the Epic first.";
+		mockGetTrackerItem.mockResolvedValue(inProject);
+		mockUpdateTrackerItem.mockRejectedValue(
+			new ApiError(reason, 409, "epic_done"),
+		);
+		render(<TrackerDetailPage />);
+		await pick("Epic", /CA-41 Dark theme/);
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(reason, "error"),
+		);
+		await chip("Epic");
+	});
+
+	it("offers no Epic to a task without a project", async () => {
+		render(<TrackerDetailPage />);
+		await chip("Project");
+		expect(screen.queryByRole("button", { name: /Epic/ })).toBeNull();
+		expect(mockListEpics).not.toHaveBeenCalled();
+	});
+
+	it("names the Epic in the activity", async () => {
+		mockGetTrackerChangelog.mockResolvedValue({
+			events: [
+				{
+					id: 1,
+					eventType: "tracker_item_updated",
+					trackerItemId: 42,
+					title: null,
+					actor: { username: "alice", displayName: "Alice" },
+					payload: { changed: ["epic"] },
+					createdAt: "2026-07-05T00:00:00Z",
+				},
+			],
+		});
+		render(<TrackerDetailPage />);
+		await screen.findByText("changed the Epic");
 	});
 });
 

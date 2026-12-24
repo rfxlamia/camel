@@ -51,6 +51,8 @@ export type {
 } from "./features/notifications";
 export type { Setting, SettingsMap } from "./features/settings";
 export type {
+	EpicState,
+	TrackerEpic,
 	TrackerEvent,
 	TrackerItem,
 	TrackerItemAssignee,

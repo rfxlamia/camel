@@ -1,5 +1,5 @@
 import { Folder, Signpost, Tag, UserRound } from "lucide-react";
-import { useMemo } from "react";
+import { type ComponentProps, useMemo } from "react";
 import {
 	Avatar,
 	LabelDot,
@@ -17,6 +17,7 @@ import type {
 	TrackerVocabulary,
 	WorkspaceMember,
 } from "../../types";
+import { TrackerEpicPicker } from "./TrackerEpicPicker";
 import { toMetadataProjects } from "./trackerCreateLock";
 import {
 	buildCreateAssigneeOptions,
@@ -32,7 +33,8 @@ export type TrackerCreatePickerName =
 	| "assignees"
 	| "labels"
 	| "project"
-	| "phase";
+	| "phase"
+	| "epic";
 
 interface Props {
 	draft: TaskMetadataDraft;
@@ -40,6 +42,11 @@ interface Props {
 	openPicker: TrackerCreatePickerName | null;
 	onOpenPickerChange: (picker: TrackerCreatePickerName | null) => void;
 
+	/** The chosen Epic; leave out where a task cannot start in one. */
+	epic?: Pick<
+		ComponentProps<typeof TrackerEpicPicker>,
+		"workspaceId" | "epicId" | "onChange"
+	>;
 	priorities: TrackerVocabulary[];
 	labels: TrackerVocabulary[];
 	members: WorkspaceMember[];
@@ -53,6 +60,7 @@ export function TrackerCreateMetadataFields({
 	dispatch,
 	openPicker,
 	onOpenPickerChange,
+	epic,
 	priorities,
 	labels,
 	members,
@@ -240,6 +248,17 @@ export function TrackerCreateMetadataFields({
 						/>
 					</span>
 				</>
+			)}
+
+			{epic && selectedProject && (
+				<span {...pickerErrorProps("epicId")}>
+					<TrackerEpicPicker
+						{...epic}
+						project={selectedProject}
+						open={openPicker === "epic"}
+						onOpenChange={(open) => onOpenPickerChange(open ? "epic" : null)}
+					/>
+				</span>
 			)}
 		</div>
 	);

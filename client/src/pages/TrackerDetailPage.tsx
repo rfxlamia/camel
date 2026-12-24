@@ -221,6 +221,7 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 				</div>
 
 				<TrackerDetailRail
+					workspaceId={activeWorkspaceId}
 					item={item}
 					startDate={draft.startDate}
 					endDate={draft.endDate}

@@ -17,6 +17,7 @@ export function TrackerTimelinePanel({
 	workspaceId,
 	project,
 	itemsByPhase,
+	allItemsByPhase,
 	onOpenItem,
 	onReschedule,
 }: {
@@ -25,7 +26,7 @@ export function TrackerTimelinePanel({
 	itemsByPhase: Map<number | null, WorkItem[]>;
 } & Pick<
 	ComponentProps<typeof TrackerTimeline>,
-	"onOpenItem" | "onReschedule"
+	"allItemsByPhase" | "onOpenItem" | "onReschedule"
 >) {
 	const controls = useGanttWindow();
 	const { days, today, firstMonday, windowStart, windowEnd, setOffset } =
@@ -64,6 +65,7 @@ export function TrackerTimelinePanel({
 				<TrackerTimeline
 					project={project}
 					itemsByPhase={itemsByPhase}
+					allItemsByPhase={allItemsByPhase}
 					windowStart={windowStart}
 					days={days}
 					today={today}

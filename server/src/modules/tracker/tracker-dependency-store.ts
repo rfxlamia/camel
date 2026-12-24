@@ -100,6 +100,7 @@ async function addInTransaction(
 		.where("id", "in", [predecessorId, successorId])
 		.where("workspace_id", "=", workspaceId)
 		.where("project_id", "=", projectId)
+		.where("item_type", "=", "task")
 		.where("deleted_at", "is", null)
 		.orderBy("id")
 		.forShare()

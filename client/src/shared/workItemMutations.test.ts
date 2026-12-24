@@ -100,6 +100,22 @@ describe("workItemMutations", () => {
 		expect(updated.updatedAt).toBe("2026-09-01T00:00:00.000Z");
 	});
 
+	it("sends the Epic of a board card and of an unplaced task (#475)", async () => {
+		const answer = { ...boardItem, epicId: 40, version: 2 };
+		vi.mocked(api.updateCard).mockResolvedValue(answer as never);
+		vi.mocked(api.updateWorkItem).mockResolvedValue(answer);
+		const patch = { epicId: 40, version: 1 };
+
+		const card = await updateWorkItem(1, boardItem, patch);
+		expect(api.updateCard).toHaveBeenLastCalledWith(1, 7, patch);
+		expect(card).toMatchObject({ epicId: 40, source: "board", columnId: 3 });
+
+		const unplaced: WorkItem = { ...boardItem, source: "tracker" };
+		const item = await updateWorkItem(1, unplaced, patch);
+		expect(api.updateWorkItem).toHaveBeenLastCalledWith(1, "TE-9", patch);
+		expect(item).toMatchObject({ epicId: 40, source: "tracker" });
+	});
+
 	it("forwards a board card's start and due dates to updateCard (#266)", async () => {
 		vi.mocked(api.updateCard).mockResolvedValue({
 			...boardItem,

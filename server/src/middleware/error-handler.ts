@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { pathForLog } from "../lib/log-path.js";
 import { logger } from "../lib/logger.js";
+import { EPIC_DONE_MESSAGE, isEpicDoneError } from "../lib/work-item-epic.js";
 
 const SENSITIVE_PATTERNS = [
 	/\b(relation|table|column|constraint|index)\s+"[^"]+"\s+(does not exist|already exists)\b/i,
@@ -74,7 +75,10 @@ export function createErrorHandler() {
 			return;
 		}
 
-		const sanitized = sanitizeError(err);
+		const epicDone = isEpicDoneError(err);
+		const sanitized = epicDone
+			? { message: EPIC_DONE_MESSAGE, statusCode: 409, code: "epic_done" }
+			: sanitizeError(err);
 
 		// pino serializes `err` (message + stack) as JSON, so newlines in the
 		// message cannot forge log lines; request fields are still sanitized.
@@ -92,7 +96,9 @@ export function createErrorHandler() {
 
 		res.status(sanitized.statusCode).json({
 			error: sanitized.message,
-			...(process.env.NODE_ENV === "development" && { code: sanitized.code }),
+			...((epicDone || process.env.NODE_ENV === "development") && {
+				code: sanitized.code,
+			}),
 		});
 	};
 }

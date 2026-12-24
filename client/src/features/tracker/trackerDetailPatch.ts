@@ -5,6 +5,7 @@ import type { WorkItem } from "./trackerTypes";
 export type ItemPropertyPatch = PropertyPatch & {
 	projectId?: number;
 	phaseId?: number | null;
+	epicId?: number | null;
 };
 
 export interface DetailDraft {

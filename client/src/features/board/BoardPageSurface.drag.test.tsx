@@ -365,4 +365,24 @@ describe("BoardPageSurface drag", () => {
 		expect(review.getByText("Existing review")).toBeTruthy();
 		expect(moveCard).toHaveBeenCalledTimes(1);
 	});
+
+	it("says that the Epic is Done, not that the column is full (#475)", async () => {
+		const reason = "This task's Epic is Done. Reopen the Epic first.";
+		vi.spyOn(api, "moveCard").mockRejectedValue(
+			new ApiError(reason, 409, "epic_done"),
+		);
+		await renderBoard([
+			makeColumn(1, "Ready", [movingCard]),
+			makeColumn(2, "Review", []),
+		]);
+		act(() => dragContext.current?.onDragStart?.(dragStart));
+		act(() => dragContext.current?.onDragOver?.(dragOver));
+		await act(async () => {
+			await dragContext.current?.onDragEnd?.(dragOver);
+		});
+		expect(screen.getByText(reason).getAttribute("role")).toBe("status");
+		expect(screen.queryByText(/finish something first/i)).toBeNull();
+		const ready = within(screen.getByRole("region", { name: "Ready" }));
+		expect(ready.getByText("Prepare design review")).toBeTruthy();
+	});
 });

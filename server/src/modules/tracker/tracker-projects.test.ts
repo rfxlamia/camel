@@ -84,12 +84,15 @@ function makeTrx() {
 	trx.updateTable = vi.fn((table: string) => ({
 		set: vi.fn((values: unknown) => {
 			updatedSets.push({ table, values });
+			const isEpicDelete = "deleted_at" in (values as object);
 			const rows =
-				table === "cards"
+				table === "cards" && !isEpicDelete
 					? cardRows
 							.filter((card) => card.column_id !== null)
 							.map((card) => ({ id: card.id }))
-					: undefined;
+					: isEpicDelete && table === "cards"
+						? []
+						: undefined;
 			return chainable(rows);
 		}),
 	}));
@@ -396,10 +399,11 @@ describe("DELETE /tracker/projects/:id", () => {
 		},
 	];
 	// A column-less release never bumps the version; a board release does.
+	const releases = () =>
+		updatedSets.filter((u) => u.table === "cards" && "project_id" in u.values);
 	const columnLessRelease = () =>
-		updatedSets.find((u) => u.table === "cards" && !("version" in u.values));
-	const boardRelease = () =>
-		updatedSets.find((u) => u.table === "cards" && "version" in u.values);
+		releases().find((u) => !("version" in u.values));
+	const boardRelease = () => releases().find((u) => "version" in u.values);
 
 	beforeEach(() => {
 		cardRows = [...releasedItems, ...releasedCards];
@@ -460,6 +464,19 @@ describe("DELETE /tracker/projects/:id", () => {
 			actor: expect.objectContaining({ id: 1 }),
 			cardId: 202,
 		});
+	});
+
+	it("clears Epics from tasks before it deletes the Epics and releases tasks", async () => {
+		await request(app).delete("/workspaces/7/tracker/projects/3").send({});
+		const writes = updatedSets
+			.filter((u) => u.table === "cards")
+			.map((u) => Object.keys(u.values)[0]);
+		expect(writes).toEqual([
+			"epic_id",
+			"deleted_at",
+			"project_id",
+			"project_id",
+		]);
 	});
 
 	it("leaves version and updated_at unchanged on released tasks", async () => {
@@ -550,11 +567,11 @@ describe("DELETE /tracker/projects/:id", () => {
 					orchestrationLog.push(`update:${table}`);
 					updatedSets.push({ table, values });
 					const rows =
-						table === "cards"
+						table === "cards" && !("deleted_at" in (values as object))
 							? cardRows
 									.filter((card) => card.column_id !== null)
 									.map((card) => ({ id: card.id }))
-							: undefined;
+							: [];
 					return chainable(rows);
 				}),
 			}));
