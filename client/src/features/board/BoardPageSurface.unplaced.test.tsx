@@ -356,3 +356,54 @@ describe("Tasks without a column on the workspace Timeline (#490)", () => {
 		expect(group()).toEqual([]);
 	});
 });
+
+describe("Filters on tasks without a column (#490)", () => {
+	const BUG = { ...BACKLOG, id: 20, kind: "label" as const, name: "Bug" };
+	const ANA = { id: 4, username: "ana", displayName: "Ana" };
+	const today = new Date().toISOString().slice(0, 10);
+
+	beforeEach(() => {
+		vi.mocked(api.listTrackerVocabularies).mockImplementation(
+			async (_workspaceId, kind) => (kind === "label" ? [BUG] : []),
+		);
+		vi.mocked(api.getWorkspaceMembers).mockResolvedValue({
+			members: [{ userId: ANA.id, ...ANA, role: "member" }],
+		} as unknown as Awaited<ReturnType<typeof api.getWorkspaceMembers>>);
+		vi.mocked(api.listTrackerProjects).mockResolvedValue([
+			{ id: 5, name: "Launch", phases: [], managers: [] },
+		] as unknown as Awaited<ReturnType<typeof api.listTrackerProjects>>);
+		list().mockResolvedValue([
+			...placed,
+			loose(31, "Old idea", {
+				labels: [BUG],
+				assignees: [ANA],
+				projectId: 5,
+				endDate: today,
+			}),
+			loose(32, "Older idea", { endDate: "2020-01-01" }),
+		]);
+	});
+
+	describe.each(["board", "list", "timeline"] as const)("in %s", (view) => {
+		it.each([
+			"Bug",
+			"Ana",
+			"Launch",
+			"Due this week",
+		])("%s keeps the matching one and hides the other", async (filter) => {
+			workspace.viewMode = view;
+			await open();
+			expect(screen.queryAllByText("Older idea")).not.toHaveLength(0);
+			fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+			fireEvent.click(
+				within(screen.getByRole("group", { name: "Filter cards" })).getByRole(
+					"button",
+					{ name: filter },
+				),
+			);
+			expect(screen.queryAllByText("Old idea")).not.toHaveLength(0);
+			expect(screen.queryAllByText("Older idea")).toHaveLength(0);
+			expect(screen.queryByText("No cards match these filters.")).toBeNull();
+		});
+	});
+});

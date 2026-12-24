@@ -91,10 +91,7 @@ export function BoardPageSurface({
 		board,
 	);
 	const unplaced = project?.unplaced ?? workspaceUnplaced;
-	// A task without a column keeps its due date in `endDate`.
-	const visibleUnplaced = cardFilter
-		? unplaced.filter((item) => cardFilter({ ...item, dueDate: item.endDate }))
-		: unplaced;
+	const visibleUnplaced = cardFilter ? unplaced.filter(cardFilter) : unplaced;
 	// An empty Board is not a "no match": it needs at least one card.
 	const noMatches = useMemo(() => {
 		if (!cardFilter || !columns) return false;
