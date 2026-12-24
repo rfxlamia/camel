@@ -25,7 +25,7 @@ Scenario numbers point to the spec. An AC holds only when every scenario it name
 | AC8 | Reminders: S6.6. Check: server integration tests with a workspace time zone other than UTC: start-day and end-day reminders, none for a sprint already started on its start day, recipients per S6.4, and one reminder when two runs happen at once; client test that a reminder opens the project's Planning. | PASS | See "C12 result" (4a4c99f0) |
 | AC9 | Filter by sprint: S7.1 to S7.3. Check: client tests for the project and workspace views. | PASS | See "C13b result" (66dde6f3) |
 | AC10 | Turn off and on, and project deletion: S1.10, S8.1 to S8.4 with S8.1b, S9.1, S9.2. Check: server integration tests, S1.10 with one refusal each for create, edit, delete, start, end, assign, order and take out, S8.1b with concurrent requests; client tests, also that the settings and preset dialogs no longer say sprints are still being built. | FAILING | — |
-| AC11 | Task page: a Task of a project with sprint planning on has a Sprint field that shows its sprint and changes it under the same rules as Planning, including the question before taking out a completed Task. A Subtask shows its Task's sprint read-only. Check: client tests for changing, the question and the read-only Subtask. | FAILING | — |
+| AC11 | Task page: a Task of a project with sprint planning on has a Sprint field that shows its sprint and changes it under the same rules as Planning, including the question before taking out a completed Task. A Subtask shows its Task's sprint read-only. Check: client tests for changing, the question and the read-only Subtask. | PASS | See "C14a result" (e219bb17) |
 | AC12 | Live updates: S10.1 for every change to a sprint (create, edit, delete, start, end) and to the Tasks Planning shows (create in a sprint, assign, order, take out, complete, cancel, reopen, rename, move out of the project, delete). Check: server integration tests that each sprint endpoint and Task-in-sprint write publishes its event after commit; client test that Planning reloads on each; two browser sessions in the walkthrough. | FAILING | — |
 | AC13 | Walkthrough in the browser on an own-database stack: plan two sprints, start one, change its scope, finish a Task, end it with carry-over, read the history, end the second early, edit and delete finished Tasks and check that both histories are unchanged, then turn sprint planning off and on; a second browser session sees the changes without a reload; a project without sprint planning looks unchanged. Check: `scripts/e2e/serial/sprints.e2e.mjs`, run by `npm run test:e2e:serial`. | FAILING | — |
 
@@ -56,8 +56,8 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C13 | SPLIT into C13a and C13b | — | — | SPLIT | — |
 | C13a | Sprint filter in a project's Board, List and Timeline; the board loads again when sprints change | — | AC9, AC10 | DONE | d3404fb3 |
 | C13b | Sprint filter in workspace Tasks, with the server list of running and planned sprints it needs | AC9 | AC10 | DONE | 66dde6f3 |
-| C14a | Client: Sprint field on the Task page | AC11 | AC10 | IN_PROGRESS | — |
-| C14b | Client: everything hidden when off, history kept; settings and preset texts | AC10 | — | TODO | — |
+| C14a | Client: Sprint field on the Task page | AC11 | AC10 | DONE | e219bb17 |
+| C14b | Client: everything hidden when off, history kept; settings and preset texts | AC10 | — | IN_PROGRESS | — |
 | C15 | Browser walkthrough | AC12, AC13 | — | TODO | — |
 
 C1 creates the whole `tracker_sprints` table. Tests of C3 to C5 insert a running sprint directly. Every server chunk publishes the live event of the writes it adds. Start is not offered in the client before C9, and C10a follows it in the same pull request, so no released version can start a sprint it cannot end.
@@ -392,6 +392,23 @@ Tests: server integration (order, states, planning off, deleted project, other w
 
 - 2026-12-24 C13b DONE 66dde6f3. Server `tracker-sprints.integration` 16 passed (1 new). Client `BoardPageSurface.filters` 38 (9 new, three runs), `BoardPageSurface.project` 27, `.drag` 6, `.subtasks` 13, `boardCardFilters` 15 (1 new), `BoardFilterControls` 11, `BoardActiveFilters` 5, `BoardPage` 23, `BoardPage.viewMode` 4, `TrackerProjectPage` 167. `make check`, `make typecheck` → exit 0.
 - Browser check on the worktree stack: the project List with `?sprint=58` shows only the three Tasks of Sprint 2; workspace Tasks offers "Sprint 2 · Release 2.0" and shows the same three. At 390 px both pages have no sideways scroll and the filter panel fits.
+
+- 2026-12-24 C14a plan review round 1: BLOCKED with 1 CRITICAL ("No sprint" could be picked before the sprints were loaded, which skipped the question of S3.7b) and 4 WARNINGs. The plan was changed for all of them.
+- 2026-12-24 C14a plan review round 2, another reviewer: APPROVED, 2 WARNINGs applied: digits search instead of picking, and the Subtask text also depends on planning being on. Notes applied: a failed reload is caught; after a version conflict the draft counts as seen.
+
+### C14a reviewed plan
+
+1. **Field**: new `TrackerSprintField` in the rail, below Epic, only when the Task's project has sprint planning on; without it the rail stays as it is and no sprint request is sent (S8.2, S8.4). It uses `TrackerPropertyPicker` and `useProjectSprints`, and offers "No sprint" and the running and planned sprints. It offers nothing, "No sprint" included, until the sprints are loaded and the Task's own sprint is among them, because only then it knows whether to ask; opening the picker loads them again. Picking the current value does nothing. Choosing a sprint for a completed or canceled Task sends nothing and says "Reopen this task before adding it to a sprint.", as a drag on Planning does. A Subtask shows its Task's sprint as text ("No sprint" without one, nothing while the name is unknown), and the note then reads "Project, phase, Epic and sprint follow the parent task."
+2. **Question (S3.7b)**: taking a completed Task out of the running sprint opens the existing `TrackerTakeOutDialog`. Cancel sends nothing; a canceled Task and a planned sprint do not ask. When a live change answers the question (reopened, moved, sprint ended), the dialog closes with the same message as on Planning.
+3. **Write**: `useTrackerDetailEditing` gets `moveToSprint(sprintId, seenCompleted)` in the page's one write queue, through `moveTaskInSprint` in `workItemMutations.ts`, with the Task's version (`writeWithCardVersion`) and `fromSprintId`; the page ends its editing lease after it, as for other properties. When the Task was completed or reopened while the write waited, "No sprint" is refused as on Planning. Only the success step is shared with `changeProperty`. A failure says what Planning says (`moveError`, exported from `useTaskPlanning`), and after any 4xx the Task and the catalogs load again. An unsaved title or description stays.
+4. **Live**: ending or deleting a sprint and turning planning off change a Task without an event of its own; they send `tracker.project.*`. The Task page then loads the Task and the project list again, which also reloads the sprints; it does the same after a reconnect. The catalog loading moves out of `useTrackerDetailData` (294 lines) into `useTrackerDetailCatalogs`: the newest answer wins, an answer for another workspace is dropped, and a failed reload keeps the last lists.
+
+Tests in `TrackerDetailPage.test.tsx`: set, change and clear for an unplaced Task and a board card with the exact request; the current value sends nothing; the question: Cancel, confirm, not for a canceled Task or a planned sprint, closed by a live change; nothing to pick while the sprints are pending or failed, and a retry on open; a closed Task cannot join; completed while the write waited; refusal text (409 `sprint_ended`, 404, conflict) and reload with a kept draft; read-only on a Subtask, also after its Task moved and before the name is known; no field and no request with planning off or without a project; planning turned off, a sprint ended and a renamed sprint seen live and after a reconnect; an older catalog answer does not win. Browser check at desktop and phone width.
+
+### C14a result
+
+- 2026-12-24 C14a DONE e219bb17. `TrackerDetailPage` 68 passed (23 new), `TrackerProjectPage` 167, `TrackerPlanningGroups` 27, `TrackerPlanningPanel` 15. `make check`, `make typecheck` → exit 0.
+- Browser check on the worktree stack: a Task left Sprint 2 and joined it again, both stored; a completed Task asked first, Cancel changed nothing and gave the focus back to the field. At 390 px there is no sideways scroll and the picker fits.
 
 ## Amendments
 
