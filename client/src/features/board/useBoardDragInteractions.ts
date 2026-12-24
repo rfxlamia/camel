@@ -10,17 +10,19 @@ import {
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useCallback, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
-import { epicDoneReason } from "../../shared/apiRequest";
 import type { useShowToast } from "../../shared/ToastContext";
+import { followUpWorkItem } from "../../shared/workItemMutations";
 import type { Card, Column } from "../../types";
 import type { useBoard } from "./BoardContext";
 import { moveCardToColumn, revertCardMove } from "./boardColumnMoves";
+import { deleteRefusal, moveErrorToast } from "./boardErrors";
 import {
 	cardIdFrom,
 	cardKeyboardDragCodes,
 	columnIdFrom,
 	findColumnOfCard,
 } from "./boardPageUtils";
+import { hasSubtaskCards } from "./columnTasks";
 export function useBoardDragInteractions({
 	activeWorkspaceId,
 	board,
@@ -83,7 +85,9 @@ export function useBoardDragInteractions({
 					toColumnId,
 					index: insertAt,
 					version: card.version,
+					...(hasSubtaskCards(currentColumns) && { withSubtasks: true }),
 				});
+				followUpWorkItem(activeWorkspaceId, card, updated);
 				applyColumns((cols) =>
 					cols.map((col) => ({
 						...col,
@@ -92,29 +96,12 @@ export function useBoardDragInteractions({
 				);
 				await refresh();
 			} catch (err) {
-				if (err instanceof ApiError && err.code === "version_conflict") {
-					applyColumns((cols) => revertCardMove(cols, card.id, restore));
-					showToast(
-						"Someone else moved this card first — board refreshed.",
-						"warning",
-					);
+				applyColumns((cols) => revertCardMove(cols, card.id, restore));
+				showToast(...moveErrorToast(err));
+				if (err instanceof ApiError && err.code === "version_conflict")
 					queuedColumnRef.current.delete(card.id);
-					await refresh();
-				} else {
-					applyColumns((cols) => revertCardMove(cols, card.id, restore));
-					if (err instanceof ApiError && err.status === 409) {
-						showToast(
-							epicDoneReason(err) ??
-								"WIP limit reached — finish something first.",
-							"warning",
-						);
-					} else {
-						showToast(
-							"Couldn't move the card. Check your connection and try again.",
-							"error",
-						);
-					}
-				}
+				// The reverted cards can predate a change of the Subtask setting.
+				await refresh();
 			} finally {
 				inFlightColumnRef.current.delete(card.id);
 				const queued = queuedColumnRef.current.get(card.id);
@@ -203,12 +190,15 @@ export function useBoardDragInteractions({
 				cancelScheduledRefresh();
 				await deleteCard(cardId);
 				snapshotRef.current = null;
-			} catch {
+			} catch (err) {
 				revert();
+				const refusal = deleteRefusal(err);
 				showToast(
-					"Couldn't delete the card. Check your connection and try again.",
-					"error",
+					refusal ??
+						"Couldn't delete the card. Check your connection and try again.",
+					refusal ? "warning" : "error",
 				);
+				await refresh();
 			}
 			return;
 		}
@@ -248,42 +238,28 @@ export function useBoardDragInteractions({
 			snapshotRef.current = null;
 			return;
 		}
-		const version = before
-			? findColumnOfCard(before, cardId)?.cards.find((c) => c.id === cardId)
-					?.version
-			: undefined;
+		const cardBefore = before
+			?.flatMap((c) => c.cards)
+			.find((c) => c.id === cardId);
 		if (activeWorkspaceId === null) {
 			revert();
 			return;
 		}
 		try {
 			cancelScheduledRefresh();
-			await api.moveCard(activeWorkspaceId, cardId, {
+			const moved = await api.moveCard(activeWorkspaceId, cardId, {
 				toColumnId: col.id,
 				index,
-				version,
+				version: cardBefore?.version,
+				...(hasSubtaskCards(columns) && { withSubtasks: true }),
 			});
+			followUpWorkItem(activeWorkspaceId, cardBefore, moved);
 			snapshotRef.current = null;
 			await refresh();
 		} catch (err) {
 			revert();
-			if (err instanceof ApiError && err.code === "version_conflict") {
-				showToast(
-					"Someone else moved this card first — board refreshed.",
-					"warning",
-				);
-				await refresh();
-			} else if (err instanceof ApiError && err.status === 409) {
-				showToast(
-					epicDoneReason(err) ?? "WIP limit reached — finish something first.",
-					"warning",
-				);
-			} else {
-				showToast(
-					"Couldn't move the card. Check your connection and try again.",
-					"error",
-				);
-			}
+			showToast(...moveErrorToast(err));
+			await refresh();
 		}
 	};
 	return {

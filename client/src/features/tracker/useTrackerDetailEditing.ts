@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { ApiError } from "../../api";
-import { epicDoneReason } from "../../shared/apiRequest";
+import { refusalMessage } from "../../shared/apiRequest";
+import { writeWithCardVersion } from "../../shared/cardVersionRegistry";
 import type { ShowToast } from "../../shared/ToastContext";
 import {
 	updateWorkItem,
@@ -29,6 +30,7 @@ const SAVE_FAILED_MESSAGE =
 /**
  * Property picks and draft saves for the detail page. They share one queue:
  * each PATCH carries a version, so two in flight would make the second conflict.
+ * That version also counts this client's own checklist writes to the item.
  */
 export function useTrackerDetailEditing({
 	workspaceId,
@@ -56,6 +58,8 @@ export function useTrackerDetailEditing({
 		} catch {
 			// Refresh failure must not break the mutation queue.
 		}
+		// Last, because the reload itself can overtake the draft.
+		data.acceptOvertaken();
 	};
 
 	// Properties commit on pick, matching the list row. The returned item moves
@@ -69,18 +73,17 @@ export function useTrackerDetailEditing({
 			try {
 				const resolved = resolvePropertyPatch(patch, current);
 				const { statusId, ...rest } = resolved;
-				const updated =
-					statusId !== undefined && typeof statusId === "number"
-						? await updateWorkItemStatus(
-								workspaceId,
-								current,
-								statusId,
-								current.version,
-							)
-						: await updateWorkItem(workspaceId, current, {
-								...rest,
-								version: current.version,
-							} as Parameters<typeof updateWorkItem>[2]);
+				const updated = await writeWithCardVersion(
+					current.id,
+					current.version,
+					(version = current.version) =>
+						statusId !== undefined && typeof statusId === "number"
+							? updateWorkItemStatus(workspaceId, current, statusId, version)
+							: updateWorkItem(workspaceId, current, {
+									...rest,
+									version,
+								} as Parameters<typeof updateWorkItem>[2]),
+				);
 				data.applyItem(updated);
 				data.supersedeLoadsSince(loadGen);
 				await data.refreshChangelog(updated.key);
@@ -91,7 +94,7 @@ export function useTrackerDetailEditing({
 					return;
 				}
 				showToast(
-					epicDoneReason(err) ??
+					refusalMessage(err) ??
 						(err instanceof ApiError && err.status === 400
 							? err.message
 							: SAVE_FAILED_MESSAGE),
@@ -119,10 +122,14 @@ export function useTrackerDetailEditing({
 			try {
 				const latest = itemRef.current;
 				if (!latest) return;
-				const updated = await updateWorkItem(
-					workspaceId,
-					latest,
-					buildDraftPatch(snapshot, latest),
+				const updated = await writeWithCardVersion(
+					latest.id,
+					data.draftVersion(snapshot, latest),
+					(version = latest.version) =>
+						updateWorkItem(workspaceId, latest, {
+							...buildDraftPatch(snapshot, latest),
+							version,
+						}),
 				);
 				data.rebaseAfterSave(updated, snapshot);
 				data.supersedeLoadsSince(loadGen);

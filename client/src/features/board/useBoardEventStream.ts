@@ -182,7 +182,12 @@ export function useBoardEventStream({
 					trackerEventRegistry.current.dispatch((handler) => {
 						handler(event);
 					});
-					return;
+					// A Board card edited on its own page sends only these (#476).
+					if (
+						data.type !== "tracker.updated" &&
+						data.type !== "tracker.deleted"
+					)
+						return;
 				}
 			} catch {
 				// non-JSON keep-alive comment

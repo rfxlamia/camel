@@ -108,12 +108,13 @@ function listMembers(executor: DBExecutor, workspaceId: number) {
 }
 
 /**
- * Open, keyed, live items in the workspace. "Open" is My Work's active rule,
+ * Open, keyed, live Tasks in the workspace (Subtasks never count, #476). "Open" is My Work's active rule,
  * so Board and Tracker items share one definition of done. Select list empty.
  */
 export function openRows(executor: DBExecutor, workspaceId: number) {
 	return selectWorkItemRows(executor)
 		.clearSelect()
+		.where("c.item_type", "=", "task")
 		.where("c.workspace_id", "=", workspaceId)
 		.where("c.deleted_at", "is", null)
 		.where("c.key_number", "is not", null)

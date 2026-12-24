@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { api } from "../../api";
+import { ModalDialog } from "../../shared/ModalDialog";
 import type { WorkspaceMember } from "../../types";
 import { failureStatus, projectSaveError } from "./projectSaveError";
-import { TrackerModalDialog } from "./TrackerModalDialog";
 import {
 	type PlanningSettingName,
 	TrackerPlanningSettings,
@@ -89,11 +89,7 @@ export default function TrackerProjectSettingsDialog({
 		}, "Couldn't change the managers.");
 
 	return (
-		<TrackerModalDialog
-			title="Project settings"
-			busy={saving}
-			onClose={onClose}
-		>
+		<ModalDialog title="Project settings" busy={saving} onClose={onClose}>
 			<h3 className="mt-3 font-semibold text-sm">Planning</h3>
 			<p className="mt-1 text-muted text-sm">
 				Sprints and estimates are still being built. For now this only saves
@@ -141,6 +137,6 @@ export default function TrackerProjectSettingsDialog({
 					Take the tour
 				</button>
 			</div>
-		</TrackerModalDialog>
+		</ModalDialog>
 	);
 }

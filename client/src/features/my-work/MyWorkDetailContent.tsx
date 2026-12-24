@@ -1,5 +1,6 @@
 import { AlertTriangle, ArrowUpRight, LoaderCircle } from "lucide-react";
 import type { MyWorkItem } from "../../shared/myWorkTypes";
+import { subtaskOfText } from "../../shared/SubtaskProgress";
 import MyWorkDoneAction from "./MyWorkDoneAction";
 import { dueValueOf, formatDueDate } from "./myWorkDueDate";
 import {
@@ -130,6 +131,11 @@ function DetailContent({ item }: { item: MyWorkItem }) {
 				<h3 className="font-semibold text-neutral-900 text-lg leading-snug">
 					{item.title}
 				</h3>
+				{item.parent ? (
+					<p className="mt-1 break-words text-neutral-600 text-sm">
+						{subtaskOfText(item.parent)}
+					</p>
+				) : null}
 				{due ? (
 					<p className="mt-2 text-neutral-600 text-sm tabular-nums">{due}</p>
 				) : null}
@@ -170,7 +176,9 @@ function DetailSheetActions({
 				disabled={pending}
 				className={SOURCE_BUTTON}
 			>
-				Open in {item.source === "board" ? "Board" : "Tracker"}
+				{item.parent
+					? "Open subtask"
+					: `Open in ${item.source === "board" ? "Board" : "Tracker"}`}
 				<ArrowUpRight size={14} aria-hidden />
 			</button>
 		</footer>

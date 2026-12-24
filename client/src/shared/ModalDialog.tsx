@@ -19,8 +19,8 @@ interface Props {
 	children: ReactNode;
 }
 
-/** Native modal shell of the project dialogs: title, Close and focus. */
-export function TrackerModalDialog({
+/** Native modal shell: title, Close and focus. Its keys never reach a dialog below. */
+export function ModalDialog({
 	title,
 	busy,
 	onClose,
@@ -69,9 +69,10 @@ export function TrackerModalDialog({
 				close();
 			}}
 			onKeyDown={(event) => {
-				if (event.key !== "Escape") return;
-				event.preventDefault();
+				if (event.key !== "Escape" && event.key !== "Tab") return;
 				event.stopPropagation();
+				if (event.key === "Tab") return;
+				event.preventDefault();
 				close();
 			}}
 			onClose={(event) => {

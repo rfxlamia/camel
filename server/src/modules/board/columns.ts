@@ -170,6 +170,13 @@ columnsRouter.delete(
 		if (result.kind === "not_found") {
 			return res.status(404).json({ error: "column not found" });
 		}
+		if (result.kind === "has_parent_tasks") {
+			return res.status(409).json({
+				error:
+					"This column has tasks with Subtasks. Move those tasks to another column first.",
+				code: "column_has_parent_tasks",
+			});
+		}
 		for (const event of result.cardEvents) {
 			await publishEvent(workspaceId, { ...event, actor: req.user! });
 		}

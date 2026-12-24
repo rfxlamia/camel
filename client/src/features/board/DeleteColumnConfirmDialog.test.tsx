@@ -34,6 +34,8 @@ function renderDialog(onConfirm: () => Promise<void>) {
 	render(
 		<DeleteColumnConfirmDialog
 			columnTitle="In progress"
+			taskCount={1}
+			subtaskCount={0}
 			onConfirm={onConfirm}
 			onClose={onClose}
 		/>,
@@ -78,6 +80,8 @@ function RealParentHarness({
 	return (
 		<DeleteColumnConfirmDialog
 			columnTitle="In progress"
+			taskCount={1}
+			subtaskCount={0}
 			onConfirm={() => onDeleteColumn(12)}
 			onClose={() => {
 				onClose();
@@ -107,6 +111,23 @@ afterEach(() => {
 });
 
 describe("DeleteColumnConfirmDialog", () => {
+	it.each([
+		[0, 0, "This column has no cards. This cannot be undone."],
+		[1, 0, "This also permanently deletes 1 task in this column"],
+		[0, 2, "This also permanently deletes 2 subtasks in this column"],
+	])("says what goes with the column: %i and %i", (tasks, subtasks, text) => {
+		render(
+			<DeleteColumnConfirmDialog
+				columnTitle="Doing"
+				taskCount={tasks}
+				subtaskCount={subtasks}
+				onConfirm={vi.fn()}
+				onClose={onClose}
+			/>,
+		);
+		expect(screen.getByRole("dialog").textContent).toContain(text);
+	});
+
 	it("calls onConfirm and closes after the delete button resolves", async () => {
 		const onConfirm = vi.fn().mockResolvedValue(undefined);
 		renderDialog(onConfirm);

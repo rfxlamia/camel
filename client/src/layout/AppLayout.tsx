@@ -9,6 +9,7 @@ import { FloatingChatButton } from "../shared/FloatingChatButton";
 import { ToastHost } from "../shared/Toast";
 
 import { formatTitle, getFaviconLink } from "../shared/title";
+import { WorkItemPromptHost } from "../shared/WorkItemPromptHost";
 import { useWorkspace } from "../shared/WorkspaceContext";
 import AppHeader from "./AppHeader";
 import { PageHeaderSlotProvider } from "./pageHeaderSlot";
@@ -100,6 +101,7 @@ function AppLayoutInner() {
 					<WorkspaceOverlays />
 					<GlobalSearch />
 					<Outlet />
+					<WorkItemPromptHost />
 					<ToastHost />
 					<AutoErrorListener />
 				</div>
@@ -146,6 +148,7 @@ function AppLayoutInner() {
 					</PageHeaderSlotProvider>
 				</div>
 
+				<WorkItemPromptHost />
 				<ToastHost />
 				{!onChat && !onMessageThread && !myWorkDetailOpen && !settingsOpen && (
 					<FloatingChatButton />

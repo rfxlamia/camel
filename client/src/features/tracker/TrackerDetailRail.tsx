@@ -98,7 +98,24 @@ export default function TrackerDetailRail({
 						</p>
 					)}
 				</div>
-				{projects.length > 0 && (
+				{item.parent && (
+					<div className="mt-4 text-sm">
+						{selectedProject && (
+							<p className="flex items-center gap-1.5 text-content">
+								<Folder
+									size={14}
+									className="shrink-0 text-neutral-500"
+									aria-hidden
+								/>
+								{selectedProject.name}
+							</p>
+						)}
+						<p className="mt-1 text-muted">
+							Project, phase and Epic follow the parent task.
+						</p>
+					</div>
+				)}
+				{!item.parent && projects.length > 0 && (
 					<div className="mt-4 flex flex-col gap-1.5">
 						<TrackerPropertyPicker
 							placeholder="Project"

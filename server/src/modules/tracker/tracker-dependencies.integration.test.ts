@@ -41,7 +41,9 @@ vi.mock("../../realtime.js", () => ({
 	workspacePresencePattern: vi.fn(),
 }));
 
-vi.mock("./tracker-busy-retry.js", () => ({ busyRetryDelay: retryDelay }));
+vi.mock("../../lib/busy-retry-delay.js", () => ({
+	busyRetryDelay: retryDelay,
+}));
 
 vi.mock("../../auth.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../../auth.js")>();

@@ -2,6 +2,11 @@ import { z } from "zod";
 import { parseKeyFromUrl } from "../../core/tracker-key.js";
 import { parseWith } from "../../validators/http.js";
 import {
+	type ValidationResult,
+	validateCardDescription,
+	validateCardTitle,
+} from "../../validators/input-length.js";
+import {
 	intField,
 	positiveIdParam,
 	requiredVersion,
@@ -71,6 +76,16 @@ export const projectIconField = z
 	.optional();
 export { requiredVersion };
 export const titleField = trimmedRequired("title is required");
+/** A card's own rules and messages, for the strict Epic and Subtask bodies. */
+const cardText = (check: (value: string) => ValidationResult) =>
+	z.unknown().transform((raw, ctx) => {
+		const result = check(raw as string);
+		if (result.valid) return result.trimmed ?? "";
+		ctx.issues.push({ code: "custom", message: result.error, input: raw });
+		return z.NEVER;
+	});
+export const cardTitleField = cardText(validateCardTitle);
+export const cardDescriptionField = cardText(validateCardDescription);
 export const statusIdField = intField("statusId must be an integer");
 
 const COLUMN_LOCKED_MESSAGE = "column_id cannot be set on a Tracker item";

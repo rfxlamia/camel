@@ -1,30 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import type { WorkspaceMember } from "../../types";
-import { scheduleEnd, trackerEventKey } from "./trackerDetailPatch";
+import {
+	type DetailDraft,
+	isParentEvent,
+	type OvertakenDraft,
+	overtakeDraft,
+	scheduleEnd,
+	stillOvertaken,
+	trackerEventKey,
+} from "./trackerDetailPatch";
+import type { LiveItemEvent } from "./trackerLiveItemEvent";
 import type {
 	TrackerEvent,
 	TrackerProject,
 	TrackerVocabulary,
 	WorkItem,
 } from "./trackerTypes";
-
-type DetailEvent = { type: string; payload?: unknown; trackerItemId?: number };
-type DraftFields = {
-	title: string;
-	description: string;
-	startDate: string;
-	endDate: string;
-};
+import type { SubscribeLiveEvents } from "./useLiveItemSubscription";
 
 export interface UseTrackerDetailDataOptions {
 	workspaceId: number | null;
 	routeKey: string | undefined;
 	navigate: (to: string, options?: { replace?: boolean }) => void;
 	refreshTrackerList: () => void;
-	subscribeTrackerEvents?: (
-		handler: (event: DetailEvent) => void,
-	) => () => void;
+	subscribeTrackerEvents?: SubscribeLiveEvents;
+	/** `card.*` events, which arrive on their own registry. */
+	subscribeCardEvents?: SubscribeLiveEvents;
 }
 
 /**
@@ -37,6 +39,7 @@ export function useTrackerDetailData({
 	navigate,
 	refreshTrackerList,
 	subscribeTrackerEvents,
+	subscribeCardEvents,
 }: UseTrackerDetailDataOptions) {
 	const [item, setItem] = useState<WorkItem | null>(null);
 	const [events, setEvents] = useState<TrackerEvent[]>([]);
@@ -55,9 +58,25 @@ export function useTrackerDetailData({
 	// draft — see applyItem.
 	const itemRef = useRef<WorkItem | null>(null);
 	const loadSeqRef = useRef(0);
+	const draftRef = useRef<DetailDraft>({
+		title,
+		description,
+		startDate,
+		endDate,
+	});
+	draftRef.current = { title, description, startDate, endDate };
+	const overtakenRef = useRef<OvertakenDraft | null>(null);
 
 	const applyItem = useCallback((next: WorkItem) => {
 		const prev = itemRef.current;
+		if (prev) {
+			overtakenRef.current = overtakeDraft(
+				overtakenRef.current,
+				draftRef.current,
+				prev,
+				next,
+			);
+		}
 		itemRef.current = next;
 		setItem(next);
 		// An unsaved draft survives a refresh; a clean field follows the server.
@@ -77,8 +96,23 @@ export function useTrackerDetailData({
 		);
 	}, []);
 
+	/**
+	 * The version to save `draft` with. A refresh that overtook a drafted field
+	 * leaves the older one, so the server refuses and the member hears of it.
+	 */
+	const draftVersion = (draft: DetailDraft, latest: WorkItem) => {
+		overtakenRef.current = stillOvertaken(overtakenRef.current, draft, latest);
+		return overtakenRef.current?.version ?? latest.version;
+	};
+
+	/** The member was told that the item changed; the next save is on purpose. */
+	const acceptOvertaken = () => {
+		overtakenRef.current = null;
+	};
+
 	/** Replaces the baseline and resets every draft field to it. */
 	const resetToItem = (next: WorkItem) => {
+		acceptOvertaken();
 		itemRef.current = next;
 		setItem(next);
 		setTitle(next.title);
@@ -101,7 +135,8 @@ export function useTrackerDetailData({
 	};
 
 	/** Rebases on a saved item, keeping drafts edited after the save started. */
-	const rebaseAfterSave = (next: WorkItem, sent: DraftFields) => {
+	const rebaseAfterSave = (next: WorkItem, sent: DetailDraft) => {
+		acceptOvertaken();
 		itemRef.current = next;
 		setItem(next);
 		setTitle((d) => (d === sent.title ? next.title : d));
@@ -174,8 +209,12 @@ export function useTrackerDetailData({
 	}, [workspaceId]);
 
 	useEffect(() => {
-		if (!subscribeTrackerEvents || !item) return;
-		return subscribeTrackerEvents((event) => {
+		if (!item) return;
+		const onEvent = (event: LiveItemEvent) => {
+			if (isParentEvent(event, item.parent)) {
+				void loadItem();
+				return;
+			}
 			if (!trackerEventKey(event, item.key, item.id, item.source)) return;
 
 			if (event.type === "tracker.deleted") {
@@ -197,8 +236,21 @@ export function useTrackerDetailData({
 				refreshTrackerList();
 				navigate("/tracker", { replace: true });
 			}
-		});
-	}, [subscribeTrackerEvents, item, navigate, refreshTrackerList, loadItem]);
+		};
+		const unsubscribers = [subscribeTrackerEvents, subscribeCardEvents].map(
+			(subscribe) => subscribe?.(onEvent),
+		);
+		return () => {
+			for (const unsubscribe of unsubscribers) unsubscribe?.();
+		};
+	}, [
+		subscribeTrackerEvents,
+		subscribeCardEvents,
+		item,
+		navigate,
+		refreshTrackerList,
+		loadItem,
+	]);
 
 	// Deliberately swallows its own failure: the write it follows already
 	// succeeded, so a stale feed must not be reported as a failed save.
@@ -228,6 +280,8 @@ export function useTrackerDetailData({
 		setStartDate,
 		setEndDate,
 		applyItem,
+		draftVersion,
+		acceptOvertaken,
 		resetToItem,
 		rebaseAfterSave,
 		writeStart,

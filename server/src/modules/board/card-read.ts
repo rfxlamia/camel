@@ -10,6 +10,10 @@ import {
 	checklistDoneCount,
 	checklistTotalCount,
 } from "../../lib/checklist-counts.js";
+import {
+	effectiveProjectId,
+	subtaskSelection,
+} from "../../lib/work-item-subtasks.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
 
 export function selectFullCard(dbExec: DBExecutor) {
@@ -22,9 +26,10 @@ export function selectFullCard(dbExec: DBExecutor) {
 		.leftJoin("tracker_vocabularies as pr", (join) =>
 			join.onRef("pr.id", "=", "c.priority_id").on("pr.kind", "=", "priority"),
 		)
+		.leftJoin("cards as par", "par.id", "c.parent_id")
 		.leftJoin("tracker_projects as tpr", (join) =>
 			join
-				.onRef("tpr.id", "=", "c.project_id")
+				.on("tpr.id", "=", effectiveProjectId)
 				.on("tpr.deleted_at", "is", null),
 		)
 		.leftJoin("tracker_phases as tph", (join) =>
@@ -57,10 +62,9 @@ export function selectFullCard(dbExec: DBExecutor) {
 			"pr.name as priority_name",
 			"pr.position as priority_position",
 			"pr.colour as priority_colour",
-			"c.project_id",
 			"tpr.name as project_name",
 			"c.phase_id",
-			"c.epic_id",
+			...subtaskSelection,
 			"tph.name as phase_name",
 			sql<number>`(SELECT count(*)::int FROM card_comments cc WHERE cc.card_id = c.id)`.as(
 				"comment_count",

@@ -145,8 +145,9 @@ export interface Cards {
 	end_date: Timestamp | null;
 	epic_id: number | null;
 	id: Generated<number>;
-	item_type: Generated<"task" | "epic">;
+	item_type: Generated<"task" | "epic" | "subtask">;
 	key_number: number | null;
+	parent_id: number | null;
 	plan_position: number | null;
 	position: number;
 	priority_id: number | null;

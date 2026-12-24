@@ -1171,14 +1171,27 @@ ALTER TABLE cards ADD COLUMN IF NOT EXISTS item_type TEXT NOT NULL DEFAULT 'task
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS epic_id INTEGER REFERENCES cards(id);
 CREATE INDEX IF NOT EXISTS idx_cards_epic ON cards (epic_id)
   WHERE epic_id IS NOT NULL;
+-- Subtasks (#476): a `cards` row under exactly one Task. Its project and Epic
+-- are read from that Task, so they are never stored twice.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS parent_id INTEGER
+  REFERENCES cards(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_cards_parent ON cards (parent_id)
+  WHERE parent_id IS NOT NULL;
 DO $cards_epic_checks$
 BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_item_type_check'
+      AND pg_get_constraintdef(oid) NOT LIKE '%subtask%'
+  ) THEN
+    ALTER TABLE cards DROP CONSTRAINT cards_item_type_check;
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'cards'::regclass AND conname = 'cards_item_type_check'
   ) THEN
     ALTER TABLE cards
-      ADD CONSTRAINT cards_item_type_check CHECK (item_type IN ('task', 'epic'));
+      ADD CONSTRAINT cards_item_type_check CHECK (item_type IN ('task', 'epic', 'subtask'));
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -1197,6 +1210,16 @@ BEGIN
     ALTER TABLE cards ADD CONSTRAINT cards_epic_link_shape
       CHECK (epic_id IS NULL OR project_id IS NOT NULL);
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_subtask_shape'
+  ) THEN
+    ALTER TABLE cards ADD CONSTRAINT cards_subtask_shape CHECK (
+      (item_type = 'subtask') = (parent_id IS NOT NULL)
+      AND (item_type <> 'subtask'
+           OR (project_id IS NULL AND phase_id IS NULL AND epic_id IS NULL))
+    );
+  END IF;
 END $cards_epic_checks$;
 
 -- The rules that need the other row. A composite foreign key would need a
@@ -1207,6 +1230,7 @@ LANGUAGE plpgsql AS $cards_check_epic$
 DECLARE
   check_link BOOLEAN;
   check_open BOOLEAN;
+  new_category TEXT;
   epic RECORD;
 BEGIN
   IF TG_OP = 'INSERT' THEN
@@ -1230,10 +1254,19 @@ BEGIN
       OR NEW.status_id IS DISTINCT FROM OLD.status_id
       OR (NEW.deleted_at IS NULL AND OLD.deleted_at IS NOT NULL);
   END IF;
-  -- Finished work may stay in, join or leave a Done epic.
-  check_open := check_open AND NEW.deleted_at IS NULL AND NOT EXISTS (
-    SELECT 1 FROM tracker_vocabularies AS st
-    WHERE st.id = NEW.status_id AND st.category IN ('completed', 'canceled')
+  -- Finished work may stay in, join or leave a Done epic. A canceled Task that
+  -- joins still brings its open Subtasks; its row lock keeps others out.
+  SELECT st.category INTO new_category
+  FROM tracker_vocabularies AS st WHERE st.id = NEW.status_id;
+  check_open := NEW.deleted_at IS NULL AND (
+    (check_open AND COALESCE(new_category NOT IN ('completed', 'canceled'), true))
+    OR (check_link AND new_category = 'canceled' AND EXISTS (
+      SELECT 1 FROM cards AS sub
+      WHERE sub.parent_id = NEW.id AND sub.deleted_at IS NULL AND NOT EXISTS (
+        SELECT 1 FROM tracker_vocabularies AS st
+        WHERE st.id = sub.status_id AND st.category IN ('completed', 'canceled')
+      )
+    ))
   );
   IF NEW.epic_id IS NULL OR NOT (check_link OR check_open) THEN
     RETURN NEW;
@@ -1267,6 +1300,134 @@ CREATE TRIGGER cards_check_epic
   BEFORE INSERT OR UPDATE OF
     item_type, epic_id, project_id, workspace_id, status_id, deleted_at
   ON cards FOR EACH ROW EXECUTE FUNCTION cards_check_epic();
+
+-- A Subtask's parent is a live Task of its workspace, on the workspace Board
+-- or without a column, and stays the same. With a parent that is always a
+-- Task, and Tasks without a parent, no cycle or deeper level can exist.
+CREATE OR REPLACE FUNCTION cards_check_subtask() RETURNS trigger
+LANGUAGE plpgsql AS $cards_check_subtask$
+DECLARE
+  -- The row starts to count as live: it is inserted or undeleted.
+  appears BOOLEAN := true;
+  opens BOOLEAN;
+  old_category TEXT;
+  new_category TEXT;
+  open_count INTEGER;
+  parent RECORD;
+  epic_status_id INTEGER;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.parent_id IS DISTINCT FROM OLD.parent_id
+       OR (NEW.parent_id IS NOT NULL
+           AND NEW.workspace_id <> OLD.workspace_id) THEN
+      RAISE EXCEPTION 'card % cannot change its parent', OLD.id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_parent_fixed';
+    END IF;
+    -- Nor does the Task leave its Subtasks: also not deleted ones, which can
+    -- come back.
+    IF NEW.item_type = 'task'
+       AND (NEW.workspace_id <> OLD.workspace_id
+            OR (NEW.column_id IS DISTINCT FROM OLD.column_id AND EXISTS (
+              SELECT 1 FROM columns AS col
+              WHERE col.id = NEW.column_id AND col.board_id IS NOT NULL
+            )))
+       AND EXISTS (SELECT 1 FROM cards AS sub WHERE sub.parent_id = NEW.id) THEN
+      RAISE EXCEPTION 'task % cannot leave the board of its subtasks', NEW.id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_parent_fixed';
+    END IF;
+    -- This row is locked by now, so a Subtask being added is seen here or
+    -- finds its Task deleted.
+    IF NEW.item_type = 'task' AND OLD.deleted_at IS NULL
+       AND NEW.deleted_at IS NOT NULL AND EXISTS (
+         SELECT 1 FROM cards AS sub
+         WHERE sub.parent_id = NEW.id AND sub.deleted_at IS NULL
+       ) THEN
+      RAISE EXCEPTION 'task % has live subtasks', NEW.id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_live_subtasks';
+    END IF;
+    appears := OLD.deleted_at IS NOT NULL;
+    IF NEW.deleted_at IS NOT NULL
+       OR NOT (appears OR NEW.status_id IS DISTINCT FROM OLD.status_id) THEN
+      RETURN NEW;
+    END IF;
+    IF NOT appears THEN
+      SELECT st.category INTO old_category
+      FROM tracker_vocabularies AS st WHERE st.id = OLD.status_id;
+    END IF;
+  END IF;
+  SELECT st.category INTO new_category
+  FROM tracker_vocabularies AS st WHERE st.id = NEW.status_id;
+
+  -- Completing a Task. As above, a Subtask being opened is seen here or finds
+  -- its Task completed.
+  IF NEW.item_type = 'task' AND new_category = 'completed'
+     AND old_category IS DISTINCT FROM 'completed' THEN
+    SELECT count(*) INTO open_count FROM cards AS sub
+    WHERE sub.parent_id = NEW.id AND sub.deleted_at IS NULL AND NOT EXISTS (
+      SELECT 1 FROM tracker_vocabularies AS st
+      WHERE st.id = sub.status_id AND st.category IN ('completed', 'canceled')
+    );
+    IF open_count > 0 THEN
+      RAISE EXCEPTION 'task % has open subtasks', NEW.id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_open_subtasks',
+              DETAIL = open_count::text;
+    END IF;
+  END IF;
+
+  -- A parent on another type of row is left to cards_subtask_shape.
+  IF NEW.parent_id IS NULL OR NEW.item_type <> 'subtask' THEN
+    RETURN NEW;
+  END IF;
+  opens := NEW.deleted_at IS NULL
+    AND COALESCE(new_category NOT IN ('completed', 'canceled'), true)
+    AND (appears OR COALESCE(old_category IN ('completed', 'canceled'), false));
+  IF NOT (appears OR opens) THEN
+    RETURN NEW;
+  END IF;
+
+  -- The share lock keeps the parent live, and open when it is, until this
+  -- transaction ends. Read the row alone: a join would test the old status.
+  SELECT p.item_type, p.deleted_at, p.workspace_id, p.column_id, p.status_id,
+         p.epic_id
+  INTO parent FROM cards AS p WHERE p.id = NEW.parent_id FOR SHARE;
+  IF appears AND (
+    parent.item_type IS DISTINCT FROM 'task'
+    OR parent.deleted_at IS NOT NULL
+    OR parent.workspace_id IS DISTINCT FROM NEW.workspace_id
+    OR EXISTS (
+      SELECT 1 FROM columns AS col
+      WHERE col.id = parent.column_id AND col.board_id IS NOT NULL
+    )
+  ) THEN
+    RAISE EXCEPTION 'card % is not a live task of this workspace', NEW.parent_id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_subtask_parent';
+  END IF;
+  IF opens AND EXISTS (
+    SELECT 1 FROM tracker_vocabularies AS st
+    WHERE st.id = parent.status_id AND st.category = 'completed'
+  ) THEN
+    RAISE EXCEPTION 'task % is done and cannot hold an open subtask', NEW.parent_id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_done_task';
+  END IF;
+  -- Only below a canceled Task: an open one cannot be in a Done Epic.
+  IF opens AND parent.epic_id IS NOT NULL THEN
+    SELECT e.status_id INTO epic_status_id
+    FROM cards AS e WHERE e.id = parent.epic_id FOR SHARE;
+    IF EXISTS (
+      SELECT 1 FROM tracker_vocabularies AS st
+      WHERE st.id = epic_status_id AND st.slot = 'done'
+    ) THEN
+      RAISE EXCEPTION 'epic % is done and cannot hold an open subtask', parent.epic_id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_done_epic';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $cards_check_subtask$;
+DROP TRIGGER IF EXISTS cards_check_subtask ON cards;
+CREATE TRIGGER cards_check_subtask
+  BEFORE INSERT OR UPDATE OF
+    parent_id, workspace_id, column_id, deleted_at, status_id
+  ON cards FOR EACH ROW EXECUTE FUNCTION cards_check_subtask();
 
 -- Abort loudly (and roll the whole migration back) if duplicate keys exist,
 -- instead of failing with a generic unique-index error.

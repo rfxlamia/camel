@@ -10,13 +10,12 @@ import {
 	type TrackerProject,
 	type TrackerVocabulary,
 	type UnifiedListCatalogs,
-	UnifiedListRow,
 	useLiveItemSubscription,
 	type WorkItem,
 } from "../tracker";
 import type { useBoard } from "./BoardContext";
-import { ListColumnPicker } from "./ListColumnPicker";
 import { ListGroup } from "./ListGroup";
+import { UnifiedBoardListRow } from "./UnifiedBoardListRow";
 import { groupUnifiedList, type UnifiedListGroupBy } from "./unifiedListGroups";
 import { useUnifiedListMetadata } from "./useUnifiedListMetadata";
 
@@ -245,38 +244,26 @@ export function UnifiedBoardList({
 					}
 				>
 					<ul className="divide-y divide-line">
-						{group.items.map((item) => {
-							const placement =
-								item.source === "board" ? placements.get(item.id) : undefined;
-							return (
-								<li key={item.id} className="flex items-center gap-2">
-									<UnifiedListRow
-										columnPicker={
-											placement &&
-											placement.card.version >= item.version &&
-											onColumnChange &&
-											((
-												open: boolean,
-												onOpenChange: (open: boolean) => void,
-											) => (
-												<ListColumnPicker
-													card={placement.card}
-													currentColumn={placement.column}
-													columns={columns}
-													onColumnChange={onColumnChange}
-													open={open}
-													onOpenChange={onOpenChange}
-												/>
-											))
-										}
-										item={item}
-										catalogs={catalogs}
-										statuses={statuses}
-										changes={changes}
-									/>
-								</li>
-							);
-						})}
+						{group.items.map((item) => (
+							<UnifiedBoardListRow
+								key={item.id}
+								placement={
+									item.source === "board" ? placements.get(item.id) : undefined
+								}
+								columns={columns}
+								onColumnChange={onColumnChange}
+								item={item}
+								catalogs={catalogs}
+								statuses={statuses}
+								changes={changes}
+								subtaskSource={{
+									workspaceId,
+									subscribeTrackerEvents,
+									subscribeCardEvents,
+									connectionRevision,
+								}}
+							/>
+						))}
 					</ul>
 				</ListGroup>
 			))}

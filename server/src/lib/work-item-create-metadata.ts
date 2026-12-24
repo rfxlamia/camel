@@ -15,7 +15,8 @@ export type TaskCreateField =
 	| "labelIds"
 	| "projectId"
 	| "phaseId"
-	| "epicId";
+	| "epicId"
+	| "parentId";
 
 export type TaskCreateFieldErrors = Partial<Record<TaskCreateField, string>>;
 
@@ -187,7 +188,6 @@ async function applyEpicMetadata(
 		workspaceId,
 		{ epic_id: null, project_id: null },
 		{ epicId: parsed.data, projectId: metadata.projectId },
-		{ isNew: true },
 	);
 	if (error) addError(fieldErrors, "epicId", error);
 	else metadata.epicId = parsed.data;
@@ -221,6 +221,9 @@ export async function validateTaskCreateMetadata(
 		: (first as TaskCreateMetadataInput);
 	const fieldErrors: TaskCreateFieldErrors = {};
 	const metadata: NormalizedTaskCreateMetadata = {};
+	if (body.parentId != null) {
+		addError(fieldErrors, "parentId", "Add a Subtask from its parent task.");
+	}
 
 	await applyStatusMetadata(body, workspaceId, dbExec, fieldErrors, metadata);
 	await applyPriorityMetadata(body, workspaceId, dbExec, fieldErrors, metadata);

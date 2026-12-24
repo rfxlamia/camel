@@ -10,6 +10,10 @@ import {
 	serializeVocabulary,
 	type VocabularyRow,
 } from "./vocabulary-response.js";
+import {
+	type SubtaskFieldsRow,
+	serializeSubtaskFields,
+} from "./work-item-subtasks.js";
 
 export type WorkItemSource = "board" | "tracker";
 
@@ -42,7 +46,8 @@ export type TrackerItemRow = {
 	end_date: Date | string | null;
 	completed_at: Date | null;
 	position: number | null;
-} & ChecklistCountsRow;
+} & ChecklistCountsRow &
+	SubtaskFieldsRow;
 
 export type BoardWorkItemRow = {
 	id: number;
@@ -74,7 +79,8 @@ export type BoardWorkItemRow = {
 	project_id: number | null;
 	phase_id: number | null;
 	epic_id: number | null;
-} & ChecklistCountsRow;
+} & ChecklistCountsRow &
+	SubtaskFieldsRow;
 
 /**
  * Stored `updated_at` wins. NULL means "use the computed value" (the board
@@ -166,6 +172,7 @@ export function serializeTrackerWorkItem(
 		createdAt: row.created_at.toISOString(),
 		updatedAt: serializeUpdatedAt(row),
 		checklist: checklistCounts(row),
+		...serializeSubtaskFields(row, prefix),
 	};
 	if (opts?.redirectFrom) {
 		body.canonicalKey = key;
@@ -218,6 +225,7 @@ export function serializeBoardWorkItem(
 		createdAt: row.created_at.toISOString(),
 		updatedAt: serializeUpdatedAt(row),
 		checklist: checklistCounts(row),
+		...serializeSubtaskFields(row, prefix),
 		columnId: row.column_id,
 		columnName: row.column_name,
 		dueDate: row.due_date,

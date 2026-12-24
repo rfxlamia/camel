@@ -21,6 +21,7 @@ const {
 	mockShowToast,
 	mockUpdateCard,
 	mockListWorkItems,
+	mockListSubtasks,
 	mockListDependencies,
 	mockCreateDependency,
 	mockListEpics,
@@ -38,6 +39,7 @@ const {
 	mockShowToast: vi.fn(),
 	mockUpdateCard: vi.fn(),
 	mockListWorkItems: vi.fn(),
+	mockListSubtasks: vi.fn(),
 	mockListDependencies: vi.fn(),
 	mockCreateDependency: vi.fn(),
 	mockListEpics: vi.fn(),
@@ -47,6 +49,7 @@ const {
 vi.mock("../api", () => ({
 	api: {
 		listWorkItems: (...a: unknown[]) => mockListWorkItems(...a),
+		listSubtasks: (...a: unknown[]) => mockListSubtasks(...a),
 		listTrackerDependencies: (...a: unknown[]) => mockListDependencies(...a),
 		createTrackerDependency: (...a: unknown[]) => mockCreateDependency(...a),
 		listTrackerEpics: (...a: unknown[]) => mockListEpics(...a),
@@ -73,7 +76,19 @@ vi.mock("../api", () => ({
 }));
 
 vi.mock("../features/board", () => ({
+	SubtaskCardSections: (props: { workspaceId: number; cardId: number }) => (
+		<label>
+			{`Sections of ${props.workspaceId}/${props.cardId}`}
+			<input />
+		</label>
+	),
 	useBoard: () => mockUseBoard(),
+}));
+
+vi.mock("../features/starred", () => ({
+	StarButton: ({ label }: { label: string }) => (
+		<button type="button">Star {label}</button>
+	),
 }));
 
 vi.mock("../shared/WorkspaceContext", () => ({
@@ -85,12 +100,18 @@ vi.mock("../shared/ToastContext", () => ({
 }));
 
 vi.mock("react-router", () => ({
+	Link: ({ to, ...rest }: { to: string }) => <a href={to} {...rest} />,
 	useNavigate: () => mockNavigate,
 	useParams: () => ({ ...route }),
 }));
 
 import { ApiError } from "../api";
 import { CardEditingContext } from "../shared/cardEditingContext";
+import {
+	isOwnCardVersion,
+	noteCardWrite,
+	resetCardVersions,
+} from "../shared/cardVersionRegistry";
 import { makeEpic } from "../shared/trackerFixtures.test-support";
 import type { TrackerPhase, TrackerProject, WorkItem } from "../types";
 import TrackerDetailPage from "./TrackerDetailPage";
@@ -179,6 +200,7 @@ const item = {
 beforeEach(() => {
 	route.key = "CA-42";
 	mockListWorkItems.mockResolvedValue([]);
+	mockListSubtasks.mockResolvedValue([]);
 	mockListDependencies.mockResolvedValue({ dependencies: [] });
 	mockListEpics.mockResolvedValue({ epics: [] });
 	mockGetTrackerItem.mockReset();
@@ -238,6 +260,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	resetCardVersions();
 	vi.clearAllMocks();
 });
 
@@ -290,6 +313,74 @@ describe("TrackerDetailPage", () => {
 		);
 	});
 
+	it("shows a Subtask's checklist, images and comments, and no star (#476)", async () => {
+		const write = vi.fn().mockResolvedValue(undefined);
+		const page = (
+			<CardEditingContext.Provider
+				value={{ scope: "7", workspaceId: 7, selfId: 1, editors: [], write }}
+			>
+				<TrackerDetailPage />
+			</CardEditingContext.Provider>
+		);
+		mockGetTrackerItem.mockResolvedValue({
+			...item,
+			source: "board",
+			parent: { id: 2, key: "CA-2", title: "Dark mode" },
+		});
+		render(page);
+		const field = await screen.findByLabelText("Sections of 7/42");
+		expect(screen.queryByRole("button", { name: /star/i })).toBeNull();
+		act(() => field.focus());
+		fireEvent.input(field, { target: { value: "Mobile" } });
+		await act(async () => {});
+		expect(write).not.toHaveBeenCalled();
+		cleanup();
+
+		mockGetTrackerItem.mockResolvedValue({ ...item, source: "board" });
+		render(page);
+		expect(await screen.findByRole("button", { name: /star/i })).toBeTruthy();
+		expect(screen.queryByLabelText(/^Sections of/)).toBeNull();
+	});
+
+	it.each([
+		{ by: "this member", sent: 1, sends: 2 },
+		{ by: "this member after a teammate's change", sent: 2, sends: 1 },
+	])("saves after a checklist write by $by", async ({ sent, sends }) => {
+		mockUpdateTrackerItem.mockImplementation((_ws, _key, patch) =>
+			Promise.resolve({ ...item, ...patch, version: patch.version + 1 }),
+		);
+		render(<TrackerDetailPage />);
+		await screen.findByDisplayValue("Workspace Rename");
+		noteCardWrite(item.id, sent, sent + 1);
+		fireEvent.click(await screen.findByRole("button", { name: /backlog/i }));
+		fireEvent.click(screen.getByRole("option", { name: /in progress/i }));
+		await waitFor(() =>
+			expect(mockUpdateTrackerItem).toHaveBeenLastCalledWith(7, "CK-42", {
+				statusId: 2,
+				version: sends,
+			}),
+		);
+		cleanup();
+
+		resetCardVersions();
+		render(<TrackerDetailPage />);
+		const title = await screen.findByDisplayValue("Workspace Rename");
+		noteCardWrite(item.id, sent, sent + 1);
+		fireEvent.change(title, { target: { value: "Renamed" } });
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		await waitFor(() =>
+			expect(mockUpdateTrackerItem).toHaveBeenLastCalledWith(
+				7,
+				"CK-42",
+				expect.objectContaining({ title: "Renamed", version: sends }),
+			),
+		);
+		// The checklist finds the page's own write, so it does not conflict.
+		await waitFor(() =>
+			expect(isOwnCardVersion(item.id, sends + 1)).toBe(true),
+		);
+	});
+
 	it("keeps an unsaved title through a background refresh", async () => {
 		let sseHandler:
 			| ((e: { type: string; trackerItemId?: number }) => void)
@@ -313,6 +404,80 @@ describe("TrackerDetailPage", () => {
 		sseHandler?.({ type: "tracker.updated", trackerItemId: 42 });
 		await waitFor(() => expect(mockGetTrackerItem).toHaveBeenCalledTimes(2));
 		expect(screen.getByDisplayValue("Half-typed draft")).toBeTruthy();
+	});
+
+	it("does not overwrite a teammate's change of the drafted field unseen", async () => {
+		let onCard: ((e: { type: string; cardId: number }) => void) | undefined;
+		mockUseBoard.mockReturnValue({
+			refreshTrackerList: vi.fn(),
+			subscribeTrackerEvents: () => () => {},
+			subscribeCardEvents: (cb: typeof onCard) => {
+				onCard = cb;
+				return () => {};
+			},
+		});
+		const board = { ...item, source: "board" as const };
+		mockGetTrackerItem.mockResolvedValue(board);
+		render(<TrackerDetailPage />);
+		const draft = await screen.findByDisplayValue("details");
+		fireEvent.change(draft, { target: { value: "my text" } });
+		const reload = async (next: object) => {
+			const loads = mockGetTrackerItem.mock.calls.length;
+			mockGetTrackerItem.mockResolvedValue({ ...board, ...next });
+			await act(async () => onCard?.({ type: "card.updated", cardId: 42 }));
+			await waitFor(() =>
+				expect(mockGetTrackerItem.mock.calls.length).toBeGreaterThan(loads),
+			);
+		};
+		// Another field: the draft can still be saved on top of it.
+		await reload({ version: 2, status: inProgress });
+		// The drafted field, and then another field again.
+		await reload({ version: 3, status: inProgress, description: "theirs" });
+		await reload({ version: 4, status: backlog, description: "theirs" });
+
+		mockUpdateCard.mockRejectedValueOnce(
+			new ApiError("stale", 409, "version_conflict"),
+		);
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		await waitFor(() => expect(mockShowToast).toHaveBeenCalled());
+		expect(mockUpdateCard.mock.calls[0][2]).toMatchObject({ version: 2 });
+		expect(screen.getByDisplayValue("my text")).toBeTruthy();
+
+		// Told about it, the member can save on purpose.
+		mockUpdateCard.mockResolvedValueOnce({ ...board, version: 5 });
+		fireEvent.click(await screen.findByRole("button", { name: /save/i }));
+		await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2));
+		expect(mockUpdateCard.mock.calls[1][2]).toMatchObject({
+			description: "my text",
+			version: 4,
+		});
+	});
+
+	it("reports a conflict once when only the reload shows the change", async () => {
+		const board = { ...item, source: "board" as const };
+		mockGetTrackerItem.mockResolvedValue(board);
+		render(<TrackerDetailPage />);
+		fireEvent.change(await screen.findByDisplayValue("details"), {
+			target: { value: "my text" },
+		});
+		mockGetTrackerItem.mockResolvedValue({
+			...board,
+			version: 2,
+			description: "theirs",
+		});
+		mockUpdateCard.mockRejectedValueOnce(
+			new ApiError("stale", 409, "version_conflict"),
+		);
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		await waitFor(() => expect(mockShowToast).toHaveBeenCalled());
+		await act(async () => {});
+		mockUpdateCard.mockResolvedValueOnce({ ...board, version: 3 });
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2));
+		expect(mockUpdateCard.mock.calls[1][2]).toMatchObject({
+			description: "my text",
+			version: 2,
+		});
 	});
 
 	it("redirects to canonical key when API returns stale prefix", async () => {
@@ -1088,5 +1253,107 @@ describe("TrackerDetailPage linked tasks (#406)", () => {
 		render(<TrackerDetailPage />);
 		await screen.findByText("made this task wait for “Design”");
 		screen.getByText("stopped this task waiting for “Design”");
+	});
+});
+
+describe("TrackerDetailPage for a Subtask (#476)", () => {
+	const parent = { id: 7, key: "CK-7", title: "Launch" };
+	const subtask = { ...item, source: "board" as const, projectId: 1, parent };
+	type Emit = (event: Record<string, unknown>) => void;
+	let emitTracker: Emit;
+	let emitCard: Emit;
+
+	async function showSubtask() {
+		mockGetTrackerItem.mockResolvedValue(subtask);
+		mockUseBoard.mockReturnValue({
+			refreshTrackerList: vi.fn(),
+			subscribeTrackerEvents: (handler: Emit) => {
+				emitTracker = handler;
+				return () => {};
+			},
+			subscribeCardEvents: (handler: Emit) => {
+				emitCard = handler;
+				return () => {};
+			},
+		});
+		render(<TrackerDetailPage />);
+		await screen.findByDisplayValue("Workspace Rename");
+		await screen.findByText("Rilis v2");
+	}
+
+	it("links to its parent and leaves out what only a Task has", async () => {
+		await showSubtask();
+		expect(
+			screen.getByRole("link", { name: "CK-7 Launch" }).getAttribute("href"),
+		).toBe("/tracker/CK-7");
+		expect(screen.queryByRole("heading", { name: "Subtasks" })).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Linked tasks" })).toBeNull();
+		expect(
+			screen.getByText("Project, phase and Epic follow the parent task."),
+		).toBeTruthy();
+		for (const name of [/rilis v2/i, /^phase/i, /^epic/i])
+			expect(screen.queryByRole("button", { name })).toBeNull();
+	});
+
+	it.each([
+		[
+			"a card event by key",
+			() => emitCard,
+			{ type: "card.updated", cardId: 7, payload: { key: "CK-7" } },
+		],
+		[
+			"a card event by id only",
+			() => emitCard,
+			{ type: "card.updated", cardId: 7 },
+		],
+		[
+			"an unplaced parent's event",
+			() => emitTracker,
+			{ type: "tracker.updated", trackerItemId: 7 },
+		],
+		[
+			"the parent's deletion",
+			() => emitCard,
+			{ type: "card.deleted", cardId: 7, payload: { key: "CK-7" } },
+		],
+		[
+			"its own event by id only",
+			() => emitCard,
+			{ type: "card.updated", cardId: 42 },
+		],
+	])("reloads and stays open on %s", async (_name, emit, event) => {
+		await showSubtask();
+		mockGetTrackerItem.mockResolvedValue({
+			...subtask,
+			parent: { ...parent, title: "Launch day" },
+		});
+		act(() => emit()(event));
+		expect(
+			await screen.findByRole("link", { name: "CK-7 Launch day" }),
+		).toBeTruthy();
+		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+
+	it("ignores other cards and leaves when it is deleted itself", async () => {
+		await showSubtask();
+		const loads = mockGetTrackerItem.mock.calls.length;
+		act(() => emitCard({ type: "card.updated", cardId: 8 }));
+		expect(mockGetTrackerItem).toHaveBeenCalledTimes(loads);
+		act(() =>
+			emitCard({ type: "card.deleted", cardId: 42, payload: { key: "CK-42" } }),
+		);
+		expect(mockNavigate).toHaveBeenCalledWith("/tracker", { replace: true });
+	});
+
+	it("lists a Task's Subtasks without claiming to edit the Task", async () => {
+		mockListSubtasks.mockResolvedValue([{ ...subtask, id: 43, key: "CK-43" }]);
+		render(<TrackerDetailPage />);
+		const link = await screen.findByRole("link", { name: /CK-43/ });
+		expect(link.getAttribute("href")).toBe("/tracker/CK-43");
+		expect(
+			screen
+				.getByRole("textbox", { name: "Add a Subtask" })
+				.closest("[data-no-card-lease]"),
+		).toBeTruthy();
 	});
 });

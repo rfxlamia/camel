@@ -5,6 +5,7 @@ import {
 	leavesLinkedTasks,
 } from "../../lib/work-item-dependencies.js";
 import { taskEpicError } from "../../lib/work-item-epic.js";
+import { SUBTASK_PLACEMENT_MESSAGE } from "../../lib/work-item-subtasks.js";
 
 type PlacementFields = { project_id?: number | null; phase_id?: number | null };
 
@@ -19,12 +20,19 @@ export async function resolveCardPlacement(
 	workspaceId: number,
 	card: {
 		id: number;
+		item_type: string;
 		version: number;
 		project_id: number | null;
 		epic_id: number | null;
 	},
 	change: { version: number | undefined; epicId: number | null | undefined },
 ): Promise<{ fields: PlacementFields } | { error: string }> {
+	if (
+		card.item_type === "subtask" &&
+		("projectId" in body || "phaseId" in body || "epicId" in body)
+	) {
+		return { error: SUBTASK_PLACEMENT_MESSAGE };
+	}
 	const parsed =
 		"projectId" in body || "phaseId" in body
 			? await parseCardProjectPhase(body, workspaceId, card.project_id, trx)

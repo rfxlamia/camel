@@ -4,7 +4,12 @@ import type { AuthUser } from "../../auth.js";
 import { allocateWorkItemKey } from "../../core/allocate-work-item-key.js";
 import { formatKey } from "../../core/tracker-key.js";
 import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
-import { recordActivity } from "../../lib/helpers.js";
+import {
+	type EpicState,
+	epicState,
+	recordEpicActivity,
+	statusIdForEpicState,
+} from "../../lib/epic-state.js";
 import {
 	lockWorkspaceMutation,
 	shareWorkspaceLock,
@@ -12,9 +17,6 @@ import {
 import {
 	type CompletionRefusal,
 	completionRefusal,
-	type EpicState,
-	epicState,
-	statusIdForEpicState,
 } from "./tracker-epic-state.js";
 import { workspacePrefix } from "./tracker-item-create-queries.js";
 import { liveProject } from "./tracker-milestones.js";
@@ -88,25 +90,6 @@ export async function listEpics(
 		.execute();
 	const prefix = (await workspacePrefix(db, workspaceId))!;
 	return rows.map((row) => serializeEpic(row, prefix));
-}
-
-async function recordEpicActivity(
-	trx: DBTransaction,
-	actor: AuthUser,
-	workspaceId: number,
-	eventType: "tracker_epic_created" | "tracker_epic_updated",
-	epic: Epic,
-	details: Record<string, unknown> = {},
-): Promise<void> {
-	await recordActivity(trx, actor, workspaceId, eventType, {
-		cardId: epic.id,
-		payload: {
-			title: epic.title,
-			key: epic.key,
-			projectId: epic.projectId,
-			...details,
-		},
-	});
 }
 
 /** `null` when the project is not live. */

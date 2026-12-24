@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { pathForLog } from "../lib/log-path.js";
 import { logger } from "../lib/logger.js";
-import { EPIC_DONE_MESSAGE, isEpicDoneError } from "../lib/work-item-epic.js";
+import { workItemRefusal } from "../lib/work-item-refusal.js";
 
 const SENSITIVE_PATTERNS = [
 	/\b(relation|table|column|constraint|index)\s+"[^"]+"\s+(does not exist|already exists)\b/i,
@@ -75,9 +75,9 @@ export function createErrorHandler() {
 			return;
 		}
 
-		const epicDone = isEpicDoneError(err);
-		const sanitized = epicDone
-			? { message: EPIC_DONE_MESSAGE, statusCode: 409, code: "epic_done" }
+		const refusal = workItemRefusal(err);
+		const sanitized = refusal
+			? { ...refusal, statusCode: 409 }
 			: sanitizeError(err);
 
 		// pino serializes `err` (message + stack) as JSON, so newlines in the
@@ -96,7 +96,7 @@ export function createErrorHandler() {
 
 		res.status(sanitized.statusCode).json({
 			error: sanitized.message,
-			...((epicDone || process.env.NODE_ENV === "development") && {
+			...((refusal || process.env.NODE_ENV === "development") && {
 				code: sanitized.code,
 			}),
 		});

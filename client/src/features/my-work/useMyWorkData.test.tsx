@@ -6,7 +6,20 @@ import { item } from "./myWorkTestSupport";
 import type { MyWorkViewState } from "./myWorkUtils";
 import { classifyLoadError, useMyWorkData } from "./useMyWorkData";
 
-const { mockLoad } = vi.hoisted(() => ({ mockLoad: vi.fn() }));
+const { mockLoad, offeredCompletion } = vi.hoisted(() => ({
+	mockLoad: vi.fn(),
+	offeredCompletion: { listener: null as (() => void) | null },
+}));
+
+vi.mock("../../shared/workItemFollowUp", () => ({
+	subscribeToOfferedCompletions: (listener: () => void) => {
+		offeredCompletion.listener = listener;
+		return () => {
+			offeredCompletion.listener = null;
+		};
+	},
+	followUpWrite: vi.fn(),
+}));
 
 vi.mock("../../api", () => ({ api: {} }));
 vi.mock("./myWorkDataLoader", async (importOriginal) => ({
@@ -313,5 +326,20 @@ describe("useMyWorkData", () => {
 		await settle(refresh, prepared([item(1, "started")], { active: true }));
 
 		expect(result.current.detailRefreshToken).toBe(0);
+	});
+
+	it("reloads after an offered Task was completed, which may be a row here", async () => {
+		const first = nextLoad();
+		const { unmount } = render(view());
+		await settle(first, prepared([item(1, "started")], { active: true }));
+
+		const refresh = nextLoad();
+		act(() => offeredCompletion.listener?.());
+		expect(mockLoad).toHaveBeenLastCalledWith(
+			expect.objectContaining({ fresh: true }),
+		);
+		await settle(refresh, prepared([], { active: true }));
+		unmount();
+		expect(offeredCompletion.listener).toBeNull();
 	});
 });

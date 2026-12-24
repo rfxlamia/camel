@@ -39,6 +39,7 @@ export interface UseTrackerProjectDataOptions {
 	subscribeTrackerEvents?: SubscribeLiveEvents;
 	/** Board `card.*` events, which arrive on their own registry. */
 	subscribeCardEvents?: SubscribeLiveEvents;
+	connectionRevision?: number;
 }
 
 /**
@@ -51,6 +52,7 @@ export function useTrackerProjectData({
 	showToast,
 	subscribeTrackerEvents,
 	subscribeCardEvents,
+	connectionRevision,
 }: UseTrackerProjectDataOptions) {
 	const [projects, setProjects] = useState<TrackerProject[]>([]);
 	const [statuses, setStatuses] = useState<TrackerVocabulary[]>([]);
@@ -180,6 +182,7 @@ export function useTrackerProjectData({
 		statuses,
 		priorities,
 		projects,
+		{ subscribeTrackerEvents, subscribeCardEvents, connectionRevision },
 	);
 	const reorderPhaseItems = async (
 		phaseId: number | null,

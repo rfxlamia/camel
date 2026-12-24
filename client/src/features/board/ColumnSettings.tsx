@@ -13,6 +13,7 @@ import {
 	formatSelectedColorLabel,
 	generateSwatchCandidates,
 } from "./columnColorUtils";
+import { columnTasks } from "./columnTasks";
 import DeleteColumnConfirmDialog from "./DeleteColumnConfirmDialog";
 
 export interface ColumnSettingsProps {
@@ -275,6 +276,8 @@ export default function ColumnSettings({
 			{confirmDelete && (
 				<DeleteColumnConfirmDialog
 					columnTitle={column.title}
+					taskCount={columnTasks(column).length}
+					subtaskCount={column.subtaskCount ?? 0}
 					onConfirm={() => onDeleteColumn(column.id)}
 					onClose={() => setConfirmDelete(false)}
 				/>

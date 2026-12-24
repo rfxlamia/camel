@@ -87,7 +87,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			await db.deleteFrom("users").where("id", "=", userId).execute();
 		});
 
-		it("pins inner-join behavior: only the board card gets a reminder, planned (column-less) items get none by design", async () => {
+		it("pins inner-join behavior: only cards in a column get a reminder, Subtasks included, planned (column-less) items get none by design", async () => {
 			const { zone, today } = await localMidnightZone();
 			await db
 				.insertInto("workspace_settings")
@@ -134,11 +134,24 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				})
 				.returning("id")
 				.executeTakeFirstOrThrow();
+			const subtask = await db
+				.insertInto("cards")
+				.values({
+					...base,
+					title: "Subtask",
+					column_id: column.id,
+					key_number: 3,
+					item_type: "subtask",
+					parent_id: plannedItem.id,
+				})
+				.returning("id")
+				.executeTakeFirstOrThrow();
 			await db
 				.insertInto("card_assignees")
 				.values([
 					{ card_id: boardCard.id, user_id: userId },
 					{ card_id: plannedItem.id, user_id: userId },
+					{ card_id: subtask.id, user_id: userId },
 				])
 				.execute();
 
@@ -149,8 +162,12 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				.select("card_id")
 				.where("workspace_id", "=", workspaceId)
 				.where("type", "=", "due_date_reminder")
+				.orderBy("card_id")
 				.execute();
-			expect(reminders.map((r) => r.card_id)).toEqual([boardCard.id]);
+			expect(reminders.map((r) => r.card_id)).toEqual([
+				boardCard.id,
+				subtask.id,
+			]);
 			await cleanupRows();
 		});
 	},

@@ -37,6 +37,7 @@ async function defaultFetchCardTimestamps(
 		.where("workspace_id", "=", workspaceId)
 		.where("deleted_at", "is", null)
 		.where("column_id", "is not", null)
+		.where("item_type", "=", "task")
 		.execute();
 	return rows.map((r) => ({
 		createdAt: r.created_at,

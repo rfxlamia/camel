@@ -1,7 +1,7 @@
 import { type RefObject, useId, useRef, useState } from "react";
+import { ModalDialog } from "../../shared/ModalDialog";
 import { FormField, Input, Textarea } from "../../shared/ui";
 import { epicSaveError, isVersionConflict } from "./epicState";
-import { TrackerModalDialog } from "./TrackerModalDialog";
 import {
 	primaryButtonClass,
 	secondaryButtonClass,
@@ -84,7 +84,7 @@ export function TrackerEpicDialog({
 	};
 
 	return (
-		<TrackerModalDialog
+		<ModalDialog
 			title={epic ? `Edit ${epic.key}` : "New epic"}
 			busy={saving}
 			onClose={onClose}
@@ -148,6 +148,6 @@ export function TrackerEpicDialog({
 					</button>
 				</div>
 			</form>
-		</TrackerModalDialog>
+		</ModalDialog>
 	);
 }

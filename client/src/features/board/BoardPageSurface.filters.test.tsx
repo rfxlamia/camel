@@ -97,6 +97,8 @@ function Fixture({ initial }: { initial: Column[] | null }) {
 			board={{
 				columns,
 				setColumns,
+				showSubtasks: false,
+				setShowSubtasks: vi.fn(),
 				metrics: null,
 				activity: [],
 				loadError: workspace.loadError,

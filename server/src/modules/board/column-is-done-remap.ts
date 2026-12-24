@@ -47,6 +47,7 @@ export type IsDoneRemapResult =
 
 export type DeleteColumnRemapResult =
 	| { kind: "not_found" }
+	| { kind: "has_parent_tasks" }
 	| {
 			kind: "ok";
 			deletedTitle: string;
@@ -118,6 +119,17 @@ export async function deleteColumnWithStatusRemap(input: {
 			return { kind: "not_found" as const };
 		}
 
+		// The lock keeps cards from moving in; creating one waits for the workspace.
+		await trx
+			.selectFrom("columns")
+			.select("id")
+			.where("id", "=", input.columnId)
+			.forUpdate()
+			.execute();
+		if (await columnHoldsParentTask(trx, input.columnId)) {
+			return { kind: "has_parent_tasks" as const };
+		}
+
 		const attachmentPairs = await loadAttachmentPairsForColumn(
 			trx,
 			input.workspaceId,
@@ -157,6 +169,19 @@ export async function deleteColumnWithStatusRemap(input: {
 	);
 	const { attachmentPairs: _attachmentPairs, ...publicResult } = result;
 	return publicResult;
+}
+
+/** Deleting the column would also delete these Tasks' Subtasks elsewhere (#476). */
+async function columnHoldsParentTask(trx: DBExecutor, columnId: number) {
+	const row = await trx
+		.selectFrom("cards as sub")
+		.innerJoin("cards as task", "task.id", "sub.parent_id")
+		.select("sub.id")
+		.where("task.column_id", "=", columnId)
+		.where("sub.deleted_at", "is", null)
+		.limit(1)
+		.executeTakeFirst();
+	return row !== undefined;
 }
 
 async function clearPreviousDoneColumn(

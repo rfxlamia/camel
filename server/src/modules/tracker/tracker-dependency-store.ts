@@ -2,16 +2,13 @@
 import type { AuthUser } from "../../auth.js";
 import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
+import { retryWhileBusy } from "../../lib/retry-while-busy.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
-import { busyRetryDelay } from "./tracker-busy-retry.js";
 import {
 	type DependencyLink,
 	wouldCreateCycle,
 } from "./tracker-dependency-graph.js";
 import { liveProject } from "./tracker-milestones.js";
-
-const MAX_ATTEMPTS = 20;
-const LOCK_NOT_AVAILABLE = "55P03";
 
 export type LinkChange = DependencyLink & {
 	actor: AuthUser;
@@ -139,18 +136,10 @@ async function addInTransaction(
 	return { kind: "added" };
 }
 
-export async function addDependency(change: LinkChange): Promise<AddResult> {
-	for (let attempt = 1; ; attempt++) {
-		try {
-			return await db
-				.transaction()
-				.execute((trx) => addInTransaction(trx, change));
-		} catch (error) {
-			if ((error as { code?: string }).code !== LOCK_NOT_AVAILABLE) throw error;
-			if (attempt === MAX_ATTEMPTS) return { kind: "busy" };
-			await busyRetryDelay();
-		}
-	}
+export function addDependency(change: LinkChange): Promise<AddResult> {
+	return retryWhileBusy(() =>
+		db.transaction().execute((trx) => addInTransaction(trx, change)),
+	);
 }
 
 export async function removeDependency(

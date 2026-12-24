@@ -1,36 +1,6 @@
-// #475: an Epic's state. Only a member changes it, and Done must be earned.
+// #475: when an Epic may be Done.
 import { sql } from "kysely";
 import type { DBExecutor } from "../../db/kysely.js";
-
-export const EPIC_STATES = [
-	"planned",
-	"in_progress",
-	"done",
-	"canceled",
-] as const;
-export type EpicState = (typeof EPIC_STATES)[number];
-
-/** Epics use the workspace's status slots; both slots before work are Planned. */
-export function epicState(slot: string | null): EpicState {
-	return slot === "in_progress" || slot === "done" || slot === "canceled"
-		? slot
-		: "planned";
-}
-
-export async function statusIdForEpicState(
-	trx: DBExecutor,
-	workspaceId: number,
-	state: EpicState,
-): Promise<number> {
-	const status = await trx
-		.selectFrom("tracker_vocabularies")
-		.select("id")
-		.where("workspace_id", "=", workspaceId)
-		.where("kind", "=", "status")
-		.where("slot", "=", state === "planned" ? "backlog" : state)
-		.executeTakeFirstOrThrow();
-	return status.id;
-}
 
 export type CompletionRefusal = { error: string; code: string };
 
@@ -43,7 +13,7 @@ export async function completionRefusal(
 	trx: DBExecutor,
 	epicId: number,
 ): Promise<CompletionRefusal | null> {
-	const { open, completed } = await trx
+	const { open, completed, open_subtasks } = await trx
 		.selectFrom("cards as c")
 		.leftJoin("tracker_vocabularies as st", "st.id", "c.status_id")
 		.select([
@@ -53,6 +23,15 @@ export async function completionRefusal(
 			sql<number>`(count(*) FILTER (WHERE st.category = 'completed'))::int`.as(
 				"completed",
 			),
+			// Read with the Tasks, so a Task canceled meanwhile counts one way.
+			sql<number>`(
+				SELECT count(*) FROM cards AS sub
+				JOIN cards AS task ON task.id = sub.parent_id
+				LEFT JOIN tracker_vocabularies AS sub_st ON sub_st.id = sub.status_id
+				WHERE task.epic_id = ${epicId} AND task.deleted_at IS NULL
+				  AND sub.deleted_at IS NULL
+				  AND COALESCE(sub_st.category, '') NOT IN ('completed', 'canceled')
+			)::int`.as("open_subtasks"),
 		])
 		.where("c.epic_id", "=", epicId)
 		.where("c.deleted_at", "is", null)
@@ -62,6 +41,15 @@ export async function completionRefusal(
 		return {
 			error: `Finish or cancel this Epic's ${tasks} first.`,
 			code: "epic_has_open_tasks",
+		};
+	}
+	// Only a canceled Task can still have them here (#476).
+	if (open_subtasks > 0) {
+		const subtasks =
+			open_subtasks === 1 ? "1 open Subtask" : `${open_subtasks} open Subtasks`;
+		return {
+			error: `Finish or cancel the ${subtasks} under this Epic's canceled tasks first.`,
+			code: "epic_has_open_subtasks",
 		};
 	}
 	if (completed === 0) {

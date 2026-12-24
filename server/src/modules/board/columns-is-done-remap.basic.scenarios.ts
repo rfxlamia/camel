@@ -72,18 +72,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 			const published = mockPublishEvent.mock.calls.map((call) => call[1]);
 			expect(published.slice(0, 2)).toEqual([
-				{
-					type: "card.updated",
-					actor: mockTestUser,
-					cardId: doingCard,
-					payload: {
-						columnId: doing,
-						statusId: doneId,
-						version: 2,
-						startedAt: doingAfter.started_at?.toISOString(),
-						doneAt: doingAfter.done_at?.toISOString(),
-					},
-				},
+				// Reopened cards come first (#476).
 				{
 					type: "card.updated",
 					actor: mockTestUser,
@@ -94,6 +83,18 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 						version: 2,
 						startedAt: finishedAfter.started_at?.toISOString(),
 						doneAt: null,
+					},
+				},
+				{
+					type: "card.updated",
+					actor: mockTestUser,
+					cardId: doingCard,
+					payload: {
+						columnId: doing,
+						statusId: doneId,
+						version: 2,
+						startedAt: doingAfter.started_at?.toISOString(),
+						doneAt: doingAfter.done_at?.toISOString(),
 					},
 				},
 			]);
@@ -116,14 +117,14 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			]);
 			expect(await cardActivities([doingCard, finishedCard])).toEqual([
 				{
-					card_id: doingCard,
-					event_type: "update",
-					payload: { changed: ["status"], statusId: doneId },
-				},
-				{
 					card_id: finishedCard,
 					event_type: "update",
 					payload: { changed: ["status"], statusId: todoId },
+				},
+				{
+					card_id: doingCard,
+					event_type: "update",
+					payload: { changed: ["status"], statusId: doneId },
 				},
 			]);
 			expect(await trackerEventCount()).toBe(0);

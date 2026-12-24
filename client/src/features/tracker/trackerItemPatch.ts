@@ -1,5 +1,6 @@
 import type { MutableRefObject } from "react";
 import { ApiError } from "../../api";
+import { refusalMessage } from "../../shared/apiRequest";
 import type { ShowToast } from "../../shared/ToastContext";
 import {
 	updateWorkItem,
@@ -147,7 +148,10 @@ export async function applyItemPatch(
 				err instanceof ApiError &&
 				(err.status === 400 ||
 					(err.status === 409 && isStatusOnlyRequest(request)));
-			ctx.showToast(explained ? err.message : errorMessage, "error");
+			ctx.showToast(
+				refusalMessage(err) ?? (explained ? err.message : errorMessage),
+				"error",
+			);
 		}
 	}
 }

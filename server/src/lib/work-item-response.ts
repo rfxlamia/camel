@@ -11,6 +11,7 @@ import {
 	serializeBoardWorkItem,
 	serializeMergedWorkItem,
 } from "./work-item-serializers.js";
+import { subtaskSelection } from "./work-item-subtasks.js";
 
 export {
 	type BoardWorkItemRow,
@@ -29,6 +30,7 @@ export function selectBoardWorkItemRows(dbExec: DBExecutor) {
 		.innerJoin("tracker_vocabularies as st", "st.id", "c.status_id")
 		.innerJoin("columns as col", "col.id", "c.column_id")
 		.leftJoin("tracker_vocabularies as pr", "pr.id", "c.priority_id")
+		.leftJoin("cards as par", "par.id", "c.parent_id")
 		.select([
 			"c.id",
 			"c.key_number",
@@ -55,9 +57,8 @@ export function selectBoardWorkItemRows(dbExec: DBExecutor) {
 			"pr.kind as priority_kind",
 			"pr.position as priority_position",
 			"pr.colour as priority_colour",
-			"c.project_id",
 			"c.phase_id",
-			"c.epic_id",
+			...subtaskSelection,
 			checklistDoneCount,
 			checklistTotalCount,
 		])
@@ -65,7 +66,7 @@ export function selectBoardWorkItemRows(dbExec: DBExecutor) {
 }
 
 /**
- * One row per live Task, board cards and column-less Tracker items alike.
+ * One row per Task or Subtask, board cards and column-less Tracker items alike.
  * Epics have their own routes and never count as work items here.
  * Cards on non-default boards (agent boards) stay excluded: the predicate is
  * "no column, or a column that belongs to no board".
@@ -76,6 +77,7 @@ export function selectWorkItemRows(dbExec: DBExecutor) {
 		.innerJoin("tracker_vocabularies as st", "st.id", "c.status_id")
 		.leftJoin("columns as col", "col.id", "c.column_id")
 		.leftJoin("tracker_vocabularies as pr", "pr.id", "c.priority_id")
+		.leftJoin("cards as par", "par.id", "c.parent_id")
 		.select([
 			"c.id",
 			"c.key_number",
@@ -106,13 +108,12 @@ export function selectWorkItemRows(dbExec: DBExecutor) {
 			"pr.kind as priority_kind",
 			"pr.position as priority_position",
 			"pr.colour as priority_colour",
-			"c.project_id",
 			"c.phase_id",
-			"c.epic_id",
+			...subtaskSelection,
 			checklistDoneCount,
 			checklistTotalCount,
 		])
-		.where("c.item_type", "=", "task")
+		.where("c.item_type", "<>", "epic")
 		.where((eb) =>
 			eb.or([eb("c.column_id", "is", null), eb("col.board_id", "is", null)]),
 		);
@@ -189,6 +190,7 @@ export async function listMergedWorkItems(
 	q: string,
 ) {
 	let query = selectWorkItemRows(dbExec)
+		.where("c.item_type", "=", "task")
 		.where("c.workspace_id", "=", workspaceId)
 		.where("c.deleted_at", "is", null)
 		.where("c.key_number", "is not", null);

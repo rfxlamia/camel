@@ -181,6 +181,8 @@ function Fixture({
 			board={{
 				columns,
 				setColumns,
+				showSubtasks: false,
+				setShowSubtasks: vi.fn(),
 				metrics: null,
 				activity: [],
 				loadError: false,

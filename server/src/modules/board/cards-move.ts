@@ -1,31 +1,16 @@
 import { Router } from "express";
-import { sql } from "kysely";
 import {
-	columnStartsWork,
-	mapColumnSlots,
-	statusIdForSlot,
-} from "../../core/column-status-map.js";
-import {
-	doneAtOnMove,
-	sourceIsDoneForMove,
-} from "../../core/done-at-on-move.js";
-import {
-	neighborsAt,
-	positionBetween,
-	rebalance,
-} from "../../core/position.js";
-import { checkWipLimit } from "../../core/wip.js";
-import { db } from "../../db/kysely.js";
-import { addCardAssignee } from "../../lib/card-assignees.js";
-import { recordActivity } from "../../lib/helpers.js";
+	reopenAncestorsField,
+	runWithAncestors,
+} from "../../lib/ancestor-reopening.js";
+import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { optionalVersion } from "../../validators/schemas.js";
 import { cardIdParam } from "./board-schemas.js";
 import { emitCardAssigned, publishCardWorkspaceEvent } from "./card-events.js";
-import { batchUpdateCardPositions } from "./card-positions.js";
+import { moveCard } from "./card-move.js";
 import { hydrateCard } from "./card-read.js";
-import { requireBoardCard } from "./require-board-card.js";
 
 export const cardsMoveRouter = Router({ mergeParams: true });
 
@@ -40,7 +25,12 @@ cardsMoveRouter.post(
 		const parsedId = parseWith(cardIdParam, req.params.id);
 		if (!parsedId.ok) return sendValidationError(res, parsedId.body);
 		const cardId = parsedId.data;
-		const { toColumnId, index, statusId } = req.body ?? {};
+		const {
+			toColumnId,
+			index,
+			statusId,
+			withSubtasks = false,
+		} = req.body ?? {};
 		if (statusId !== undefined) {
 			return sendValidationError(res, {
 				error: "statusId is not accepted for card moves",
@@ -55,202 +45,41 @@ cardsMoveRouter.post(
 				error: "toColumnId and index are required",
 			});
 		}
+		if (typeof withSubtasks !== "boolean") {
+			return sendValidationError(res, {
+				error: "withSubtasks must be a boolean",
+			});
+		}
 		const parsedVersion = parseWith(optionalVersion, req.body?.version);
 		if (!parsedVersion.ok) return sendValidationError(res, parsedVersion.body);
 		const version = parsedVersion.data;
+		const reopenAncestors = parseWith(
+			reopenAncestorsField,
+			req.body?.reopenAncestors,
+		);
+		if (!reopenAncestors.ok) {
+			return sendValidationError(res, reopenAncestors.body);
+		}
 
-		type MoveResult =
-			| { kind: "not_found_card" }
-			| { kind: "conflict" }
-			| { kind: "not_found_column" }
-			| { kind: "wip"; reason?: string }
-			| {
-					kind: "ok";
-					isSameColumn: boolean;
-					/** Sibling positions in the target column were respaced. */
-					rebalanced: boolean;
-					cardTitle: string;
-					addedSignableAssignee: number | null;
-			  };
-
-		const result: MoveResult = await db.transaction().execute(async (trx) => {
-			const card = await requireBoardCard(trx, workspaceId, cardId, {
-				lock: true,
-			});
-			if (!card) return { kind: "not_found_card" };
-
-			if (version !== undefined && card.version !== version) {
-				return { kind: "conflict" };
-			}
-
-			const target = await trx
-				.selectFrom("columns")
-				.select([
-					"id",
-					"board_id",
-					"wip_limit",
-					"is_done",
-					"is_signable",
-					"signable_assignee_id",
-					"status_role",
-				])
-				.where("id", "=", toColumnId)
-				.where("workspace_id", "=", workspaceId)
-				.forUpdate()
-				.executeTakeFirst();
-			if (!target) return { kind: "not_found_column" };
-
-			const isSameColumn = card.column_id === toColumnId;
-
-			let destinationStatusId: number | undefined;
-			const siblingColumns = isSameColumn
-				? []
-				: await trx
-						.selectFrom("columns")
-						.select(["id", "position", "is_done", "status_role"])
-						.where("workspace_id", "=", workspaceId)
-						.where(
-							sql<boolean>`board_id IS NOT DISTINCT FROM ${target.board_id}`,
-						)
-						.orderBy("position")
-						.orderBy("id")
-						.execute();
-			let sourceIsDone = sourceIsDoneForMove({
-				isSameColumn,
-				targetIsDone: target.is_done,
-				sourceColumnId: card.column_id,
-				siblingColumns,
-			});
-			if (sourceIsDone === "missing") {
-				const sourceColumn = await trx
-					.selectFrom("columns")
-					.select("is_done")
-					.where("id", "=", card.column_id)
-					.where("workspace_id", "=", workspaceId)
-					.executeTakeFirst();
-				if (!sourceColumn) {
-					throw new Error(
-						"Source column is not in the workspace board geometry",
-					);
-				}
-				sourceIsDone = sourceColumn.is_done;
-			}
-			if (!isSameColumn) {
-				const slot = mapColumnSlots(siblingColumns).get(toColumnId);
-				if (!slot) {
-					throw new Error(
-						"Destination column is not in the workspace board geometry",
-					);
-				}
-
-				const statusRows = await trx
-					.selectFrom("tracker_vocabularies")
-					.select(["id", "kind", "slot"])
-					.where("workspace_id", "=", workspaceId)
-					.where("kind", "=", "status")
-					.execute();
-				const resolvedStatusId = statusIdForSlot(statusRows, slot);
-				if (resolvedStatusId === null) {
-					throw new Error(`Status vocabulary missing for slot: ${slot}`);
-				}
-				destinationStatusId = resolvedStatusId;
-			}
-
-			const siblings = await trx
-				.selectFrom("cards")
-				.select(["id", "position"])
-				.where("column_id", "=", toColumnId)
-				.where("workspace_id", "=", workspaceId)
-				.where("id", "<>", cardId)
-				.where("deleted_at", "is", null)
-				.orderBy("position")
-				.orderBy("id")
-				.forUpdate()
-				.execute();
-
-			const wip = checkWipLimit({
-				currentCount: siblings.length,
-				wipLimit: target.wip_limit,
-				isSameColumn,
-			});
-			if (!wip.allowed) return { kind: "wip", reason: wip.reason };
-
-			let position: number;
-			let rebalanced = false;
-			try {
-				const { before, after } = neighborsAt(
-					siblings.map((s) => Number(s.position)),
-					index,
-				);
-				position = positionBetween(before, after);
-			} catch {
-				rebalanced = true;
-				const fresh = rebalance(siblings.length);
-				await batchUpdateCardPositions(
-					trx,
+		const outcome = await runWithAncestors({
+			workspaceId,
+			actor: req.user!,
+			subject: { cardId },
+			confirmed: reopenAncestors.data,
+			work: (trx) =>
+				moveCard(trx, {
 					workspaceId,
-					toColumnId,
-					siblings.map((sibling, i) => ({
-						id: sibling.id,
-						position: fresh[i],
-					})),
-				);
-				const { before, after } = neighborsAt(fresh, index);
-				position = positionBetween(before, after);
-			}
-
-			await trx
-				.updateTable("cards")
-				.set({
-					column_id: toColumnId,
-					position,
-					version: sql`version + 1`,
-					...(destinationStatusId !== undefined
-						? { status_id: destinationStatusId }
-						: {}),
-					started_at: sql`CASE WHEN started_at IS NULL AND ${columnStartsWork(target)} THEN now() ELSE started_at END`,
-					done_at: doneAtOnMove(target.is_done, sourceIsDone),
-				})
-				.where("id", "=", cardId)
-				.execute();
-
-			let addedSignableAssignee: number | null = null;
-			if (
-				target.is_signable &&
-				target.signable_assignee_id != null &&
-				!isSameColumn
-			) {
-				const added = await addCardAssignee(
-					trx,
+					actor: req.user!,
 					cardId,
-					target.signable_assignee_id,
-				);
-				if (added) {
-					addedSignableAssignee = target.signable_assignee_id;
-				}
-			}
-
-			await recordActivity(
-				trx,
-				req.user!,
-				workspaceId,
-				isSameColumn ? "reorder" : "move",
-				{
-					cardId,
-					fromColumnId: card.column_id,
 					toColumnId,
-					payload: { cardTitle: card.title },
-				},
-			);
-
-			return {
-				kind: "ok",
-				isSameColumn,
-				rebalanced,
-				cardTitle: card.title,
-				addedSignableAssignee,
-			};
+					index,
+					version,
+					withSubtasks,
+				}),
+			succeeded: (moved) => moved.kind === "ok",
 		});
+		if (!outcome.ok) return res.status(409).json(outcome.body);
+		const { result, reopened } = outcome;
 
 		if (result.kind === "not_found_card") {
 			return res.status(404).json({ error: "card not found" });
@@ -264,6 +93,12 @@ cardsMoveRouter.post(
 		if (result.kind === "not_found_column") {
 			return res.status(404).json({ error: "column not found" });
 		}
+		if (result.kind === "agent_board") {
+			return sendValidationError(res, {
+				error:
+					"A Subtask, or a task with Subtasks, cannot move to an agent board.",
+			});
+		}
 		if (result.kind === "wip") {
 			return res.status(409).json({
 				error: "WIP limit reached for this column",
@@ -271,6 +106,7 @@ cardsMoveRouter.post(
 			});
 		}
 
+		await publishReopenedAncestors(workspaceId, req.user!, reopened);
 		await publishCardWorkspaceEvent(workspaceId, {
 			type: result.isSameColumn ? "card.reordered" : "card.moved",
 			actor: req.user!,

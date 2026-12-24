@@ -3,6 +3,11 @@ import { applyBoardCardStatusChange } from "../../core/board-card-status-change.
 import { formatKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
 import { domainBus, EVENTS } from "../../events.js";
+import {
+	type ConfirmedAncestors,
+	runWithAncestors,
+} from "../../lib/ancestor-reopening.js";
+import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { resolveWorkItemByKey } from "./tracker-item-route-helpers.js";
@@ -12,6 +17,7 @@ type BoardCardUpdateContext = {
 	boardCard: { id: number };
 	body: Record<string, unknown>;
 	version: number | undefined;
+	reopenAncestors: ConfirmedAncestors;
 	prefix: string;
 	keyNumber: number;
 };
@@ -20,11 +26,18 @@ type BoardCardUpdateContext = {
 export async function updateBoardCardViaTracker(
 	req: Request,
 	res: Response,
-	{ boardCard, body, version, prefix, keyNumber }: BoardCardUpdateContext,
+	{
+		boardCard,
+		body,
+		version,
+		reopenAncestors,
+		prefix,
+		keyNumber,
+	}: BoardCardUpdateContext,
 ) {
 	const { workspaceId } = req.workspace!;
 	const actor = req.user!;
-	const allowedKeys = new Set(["version", "statusId"]);
+	const allowedKeys = new Set(["version", "statusId", "reopenAncestors"]);
 	const bodyKeys = Object.keys(body).filter((key) => body[key] !== undefined);
 	const hasOnlyStatus =
 		bodyKeys.length > 0 &&
@@ -39,15 +52,23 @@ export async function updateBoardCardViaTracker(
 	const parsedStatusId = parseWith(statusIdField, body.statusId);
 	if (!parsedStatusId.ok) return sendValidationError(res, parsedStatusId.body);
 
-	const result = await db.transaction().execute(async (trx) =>
-		applyBoardCardStatusChange(trx, {
-			workspaceId,
-			actor,
-			cardId: boardCard.id,
-			targetStatusId: parsedStatusId.data,
-			version: version as number | undefined,
-		}),
-	);
+	const outcome = await runWithAncestors({
+		workspaceId,
+		actor,
+		subject: { cardId: boardCard.id },
+		confirmed: reopenAncestors,
+		work: (trx) =>
+			applyBoardCardStatusChange(trx, {
+				workspaceId,
+				actor,
+				cardId: boardCard.id,
+				targetStatusId: parsedStatusId.data,
+				version,
+			}),
+		succeeded: (changed) => changed.kind === "ok",
+	});
+	if (!outcome.ok) return res.status(409).json(outcome.body);
+	const { result, reopened } = outcome;
 
 	if (result.kind === "not_found") {
 		return res.status(404).json({ error: "Not found" });
@@ -74,6 +95,7 @@ export async function updateBoardCardViaTracker(
 		});
 	}
 
+	await publishReopenedAncestors(workspaceId, actor, reopened);
 	const key = formatKey(prefix, keyNumber);
 	await publishEvent(workspaceId, {
 		type: result.moved ? "card.moved" : "card.updated",

@@ -13,6 +13,10 @@ import {
 } from "../../lib/checklist-counts.js";
 import { getHumanColumns, type HumanColumn } from "../../lib/helpers.js";
 import type { VocabularyRow } from "../../lib/vocabulary-response.js";
+import {
+	effectiveProjectId,
+	subtaskSelection,
+} from "../../lib/work-item-subtasks.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import type { CardAttachmentResponse } from "./attachment-response.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
@@ -34,6 +38,7 @@ export function buildBoardResponse(
 	attachmentsByCard: Map<number, CardAttachmentResponse[]> = new Map(),
 	/** Each card's newest comments; omitted from the cards when not given. */
 	recentCommentsByCard?: Map<number, CommentPreview[]>,
+	subtaskCounts: ReadonlyMap<number, number> = new Map(),
 ) {
 	const cardsByColumn = new Map<number, CardRow[]>();
 	for (const c of cards) {
@@ -55,6 +60,8 @@ export function buildBoardResponse(
 			signableAssigneeId: col.signable_assignee_id,
 			color: col.color,
 			statusRole: col.status_role,
+			/** Live Subtasks in the column, whether or not `cards` has them. */
+			subtaskCount: subtaskCounts.get(col.id) ?? 0,
 			cards: (cardsByColumn.get(col.id) ?? []).map((c) => ({
 				...buildCardResponse(c, {
 					assignees: assigneesByCard.get(c.id) ?? [],
@@ -73,6 +80,7 @@ export const boardRouter = Router({ mergeParams: true });
 
 boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 	const { workspaceId } = req.workspace!;
+	const withSubtasks = req.query.subtasks === "1";
 
 	const columns = await getHumanColumns(db, workspaceId);
 	const cardRows = await db
@@ -84,9 +92,10 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 		.leftJoin("tracker_vocabularies as pr", (join) =>
 			join.onRef("pr.id", "=", "c.priority_id").on("pr.kind", "=", "priority"),
 		)
+		.leftJoin("cards as par", "par.id", "c.parent_id")
 		.leftJoin("tracker_projects as tpr", (join) =>
 			join
-				.onRef("tpr.id", "=", "c.project_id")
+				.on("tpr.id", "=", effectiveProjectId)
 				.on("tpr.deleted_at", "is", null),
 		)
 		.leftJoin("tracker_phases as tph", (join) =>
@@ -96,6 +105,7 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			"c.id",
 			"c.workspace_id",
 			"c.column_id",
+			"c.item_type",
 			"c.title",
 			"c.description",
 			"c.position",
@@ -119,10 +129,9 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			"pr.name as priority_name",
 			"pr.position as priority_position",
 			"pr.colour as priority_colour",
-			"c.project_id",
 			"tpr.name as project_name",
 			"c.phase_id",
-			"c.epic_id",
+			...subtaskSelection,
 			"tph.name as phase_name",
 			sql<number>`(SELECT count(*)::int FROM card_comments cc WHERE cc.card_id = c.id)`.as(
 				"comment_count",
@@ -133,9 +142,18 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 		.where("c.workspace_id", "=", workspaceId)
 		.where("c.deleted_at", "is", null)
 		.where("c.column_id", "is not", null)
+		.where("c.item_type", "<>", "epic")
 		.orderBy("c.position")
 		.execute();
-	const cards = cardRows.map((c) => ({
+	const subtaskCounts = new Map<number, number>();
+	for (const { item_type, column_id } of cardRows) {
+		if (item_type !== "subtask" || column_id === null) continue;
+		subtaskCounts.set(column_id, (subtaskCounts.get(column_id) ?? 0) + 1);
+	}
+	const shown = withSubtasks
+		? cardRows
+		: cardRows.filter((c) => c.item_type === "task");
+	const cards = shown.map((c) => ({
 		...c,
 		created_at: c.created_at.toISOString(),
 		started_at: c.started_at?.toISOString() ?? null,
@@ -157,6 +175,7 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			labelsByCard,
 			attachmentsByCard,
 			recentComments,
+			subtaskCounts,
 		),
 	);
 });

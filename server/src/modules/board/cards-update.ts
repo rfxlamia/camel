@@ -1,18 +1,15 @@
 import { Router } from "express";
-import { sql } from "kysely";
 import { db } from "../../db/kysely.js";
 import {
-	getCardAssigneeIds,
-	loadCardAssigneesForCards,
-	syncCardAssignees,
-} from "../../lib/card-assignees.js";
+	reopenAncestorsField,
+	runWithAncestors,
+} from "../../lib/ancestor-reopening.js";
+import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
+import { loadCardAssigneesForCards } from "../../lib/card-assignees.js";
 import {
 	buildCardResponse,
-	type CardResponseRow,
 	loadCardLabelsForCards,
 } from "../../lib/card-response.js";
-import { recordActivity } from "../../lib/helpers.js";
-import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
@@ -22,15 +19,9 @@ import {
 	emitDueDateChange,
 	publishCardWorkspaceEvent,
 } from "./card-events.js";
-import { syncCardLabels } from "./card-labels.js";
-import { loadCardResponse, selectFullCard } from "./card-read.js";
-import {
-	cardDateOrderError,
-	changedCardFields,
-	parseCardUpdateBody,
-} from "./card-update-parse.js";
-import { resolveCardPlacement } from "./card-update-project.js";
-import { requireBoardCard } from "./require-board-card.js";
+import { selectFullCard } from "./card-read.js";
+import { parseCardUpdateBody } from "./card-update-parse.js";
+import { writeCardUpdate } from "./card-update-write.js";
 
 export const cardsUpdateRouter = Router({ mergeParams: true });
 
@@ -44,168 +35,40 @@ cardsUpdateRouter.patch(
 		const parsedId = parseWith(cardIdParam, req.params.id);
 		if (!parsedId.ok) return sendValidationError(res, parsedId.body);
 		const id = parsedId.data;
+		const reopenAncestors = parseWith(
+			reopenAncestorsField,
+			body.reopenAncestors,
+		);
+		if (!reopenAncestors.ok) {
+			return sendValidationError(res, reopenAncestors.body);
+		}
 		const parsedBody = await parseCardUpdateBody(body, workspaceId);
 		if ("error" in parsedBody) {
 			return sendValidationError(res, { error: parsedBody.error });
 		}
-		const { version, setFields, assigneeIds, labelIds, flags } = parsedBody;
-		const {
-			hasAssigneeIds,
-			hasDueDate,
-			hasLabelIds,
-			hasProjectPhase,
-			hasEpicId,
-			hasSets,
-		} = flags;
+		const { setFields } = parsedBody;
+		const { hasDueDate } = parsedBody.flags;
 
-		type TxResult =
-			| { kind: "not_found" }
-			| {
-					kind: "bad_request";
-					error: string;
-					fieldErrors?: Record<string, string>;
-			  }
-			| { kind: "conflict"; card: ReturnType<typeof buildCardResponse> | null }
-			| {
-					kind: "ok";
-					updated: CardResponseRow;
-					prevDueDate: string | null | undefined;
-					prevAssigneeIds: number[];
-					assigneeSync?: { added: number[] };
-			  };
-
-		const result: TxResult = await db.transaction().execute(async (trx) => {
-			const changesPlacement = hasProjectPhase || hasEpicId;
-			// Project deletion locks the workspace before its cards.
-			if (changesPlacement) await shareWorkspaceLock(trx, workspaceId);
-			const lockedRow = await requireBoardCard(trx, workspaceId, id, {
-				lock: true,
-			});
-			if (!lockedRow) {
-				return { kind: "not_found" };
-			}
-			const prevDueDate = lockedRow.due_date;
-			if (version === undefined || version === lockedRow.version) {
-				const orderErr = cardDateOrderError(setFields, flags, lockedRow);
-				if (orderErr) return { kind: "bad_request", ...orderErr };
-			}
-			const prevAssigneeIds = await getCardAssigneeIds(trx, id);
-
-			const trxSetFields = { ...setFields };
-			if (changesPlacement) {
-				const placement = await resolveCardPlacement(
-					trx,
-					body,
+		const outcome = await runWithAncestors({
+			workspaceId,
+			actor: req.user!,
+			subject:
+				typeof setFields.epic_id === "number"
+					? { epicId: setFields.epic_id }
+					: { cardId: id },
+			confirmed: reopenAncestors.data,
+			work: (trx) =>
+				writeCardUpdate(trx, {
 					workspaceId,
-					lockedRow,
-					{ version, epicId: setFields.epic_id },
-				);
-				if ("error" in placement) {
-					return { kind: "bad_request", error: placement.error };
-				}
-				Object.assign(trxSetFields, placement.fields);
-			}
-
-			let updated: CardResponseRow;
-			if (hasSets) {
-				const updatedRow = await trx
-					.updateTable("cards")
-					.set({ ...trxSetFields, version: sql`version + 1` })
-					.where("id", "=", id)
-					.where("workspace_id", "=", workspaceId)
-					.where("deleted_at", "is", null)
-					.$if(version !== undefined, (qb) =>
-						qb.where("version", "=", version as number),
-					)
-					.returning([
-						"id",
-						"column_id",
-						"title",
-						"description",
-						"position",
-						"version",
-						"created_at",
-						"started_at",
-						"done_at",
-						sql<string | null>`due_date::text`.as("due_date"),
-						sql<string | null>`start_date::text`.as("start_date"),
-					])
-					.executeTakeFirst();
-
-				if (!updatedRow) {
-					const current = await selectFullCard(trx)
-						.where("c.id", "=", id)
-						.where("c.workspace_id", "=", workspaceId)
-						.where("c.deleted_at", "is", null)
-						.executeTakeFirst();
-					if (!current) return { kind: "not_found" };
-					return {
-						kind: "conflict",
-						card: await loadCardResponse(trx, workspaceId, current),
-					};
-				}
-				updated = {
-					id: updatedRow.id,
-					column_id: updatedRow.column_id,
-					title: updatedRow.title,
-					description: updatedRow.description,
-					position: updatedRow.position,
-					version: updatedRow.version,
-					created_at: updatedRow.created_at.toISOString(),
-					started_at: updatedRow.started_at?.toISOString() ?? null,
-					done_at: updatedRow.done_at?.toISOString() ?? null,
-					due_date: updatedRow.due_date,
-					start_date: updatedRow.start_date,
-				};
-			} else {
-				const current = await selectFullCard(trx)
-					.where("c.id", "=", id)
-					.where("c.workspace_id", "=", workspaceId)
-					.where("c.deleted_at", "is", null)
-					.executeTakeFirst();
-				if (!current) return { kind: "not_found" };
-				updated = { ...current };
-
-				const bump = await trx
-					.updateTable("cards")
-					.set({ version: sql`version + 1` })
-					.where("id", "=", id)
-					.where("workspace_id", "=", workspaceId)
-					.where("deleted_at", "is", null)
-					.$if(version !== undefined, (qb) =>
-						qb.where("version", "=", version as number),
-					)
-					.returning("version")
-					.executeTakeFirst();
-				if (!bump) return { kind: "conflict", card: null };
-				updated.version = bump.version;
-			}
-
-			let assigneeSync: { added: number[] } | undefined;
-			if (hasAssigneeIds && assigneeIds !== undefined) {
-				assigneeSync = await syncCardAssignees(trx, id, assigneeIds);
-			}
-
-			if (hasLabelIds && labelIds !== undefined) {
-				await syncCardLabels(trx, id, labelIds);
-			}
-
-			await recordActivity(trx, req.user!, workspaceId, "update", {
-				cardId: id,
-				payload: {
-					cardTitle: updated.title,
-					changed: changedCardFields(flags),
-				},
-			});
-
-			return {
-				kind: "ok",
-				updated,
-				prevDueDate,
-				prevAssigneeIds,
-				assigneeSync,
-			};
+					actor: req.user!,
+					id,
+					body,
+					parsed: parsedBody,
+				}),
+			succeeded: (written) => written.kind === "ok",
 		});
+		if (!outcome.ok) return res.status(409).json(outcome.body);
+		const { result, reopened } = outcome;
 
 		if (result.kind === "not_found") {
 			return res.status(404).json({ error: "card not found" });
@@ -232,6 +95,7 @@ cardsUpdateRouter.patch(
 
 		const { updated, prevDueDate, prevAssigneeIds, assigneeSync } = result;
 
+		await publishReopenedAncestors(workspaceId, req.user!, reopened);
 		await publishCardWorkspaceEvent(workspaceId, {
 			type: "card.updated",
 			actor: req.user!,

@@ -52,6 +52,7 @@ export type {
 export type { Setting, SettingsMap } from "./features/settings";
 export type {
 	EpicState,
+	SubtaskCounts,
 	TrackerEpic,
 	TrackerEvent,
 	TrackerItem,

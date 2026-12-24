@@ -12,7 +12,7 @@ import {
 /** The identity fields source navigation needs; a full MyWorkItem satisfies it. */
 export type MyWorkNavigationTarget = Pick<
 	MyWorkItem,
-	"id" | "key" | "source" | "workspaceId"
+	"id" | "key" | "source" | "workspaceId" | "parent"
 >;
 
 export interface MyWorkSourceNavigation {
@@ -34,7 +34,7 @@ export function planMyWorkSourceNavigation(
 }
 
 export function getMyWorkSourcePath(
-	item: Pick<MyWorkItem, "id" | "key" | "source">,
+	item: Omit<MyWorkNavigationTarget, "workspaceId">,
 ): string {
 	return workItemSourcePath(item);
 }

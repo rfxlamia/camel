@@ -1,10 +1,12 @@
 import { useCallback, useState } from "react";
 import { ApiError, api } from "../../api";
-import { epicDoneReason } from "../../shared/apiRequest";
+import { refusalMessage } from "../../shared/apiRequest";
 import type { useShowToast } from "../../shared/ToastContext";
 import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import type { useBoard } from "./BoardContext";
+import { deleteRefusal } from "./boardErrors";
 import type { ColumnPatch } from "./boardTypes";
+import { watchColumnCards } from "./columnFollowUp";
 import { BACKLOG_CHANGED_MESSAGE, NO_BACKLOG_MESSAGE } from "./taskBacklog";
 import type { WorkspaceTemplate } from "./templates";
 
@@ -23,7 +25,7 @@ export function useBoardPageActions({
 	/** The Epic that Board is filtered to: new tasks of the project join it. */
 	epicId?: number;
 }) {
-	const { cancelScheduledRefresh, refresh } = board;
+	const { cancelScheduledRefresh, columns, refresh } = board;
 	const [pickerState, setPickerState] = useState<
 		"idle" | "loading" | "success"
 	>("idle");
@@ -56,7 +58,7 @@ export function useBoardPageActions({
 					);
 					throw err;
 				}
-				// Nor one for the Epic, for example when it is Done.
+				// Nor one for the Epic, for example when it was deleted.
 				if (err instanceof ApiError && err.fieldErrors?.epicId) {
 					showToast(err.fieldErrors.epicId, "error");
 					throw err;
@@ -80,7 +82,9 @@ export function useBoardPageActions({
 						(m) => m.toLowerCase() === message,
 					);
 					showToast(
-						known ?? "WIP limit reached — finish something first.",
+						known ??
+							refusalMessage(err) ??
+							"WIP limit reached — finish something first.",
 						"warning",
 					);
 					// Submit cancelled any scheduled refresh; run one so the
@@ -117,29 +121,41 @@ export function useBoardPageActions({
 	const onUpdateColumn = useCallback(
 		async (id: number, patch: ColumnPatch) => {
 			if (activeWorkspaceId === null) return;
+			cancelScheduledRefresh();
+			const column = columns?.find((col) => col.id === id);
+			// The settings form sends `isDone` with every save.
+			const followUp =
+				patch.isDone && !column?.isDone
+					? await watchColumnCards(activeWorkspaceId, column, "done")
+					: undefined;
 			try {
-				cancelScheduledRefresh();
 				await api.updateColumn(activeWorkspaceId, id, patch);
+				followUp?.();
 				await refresh();
 			} catch (err) {
 				showToast(
-					epicDoneReason(err) ?? "Couldn't update the column. Try again.",
+					refusalMessage(err) ?? "Couldn't update the column. Try again.",
 					"error",
 				);
 			}
 		},
-		[activeWorkspaceId, cancelScheduledRefresh, refresh, showToast],
+		[activeWorkspaceId, cancelScheduledRefresh, columns, refresh, showToast],
 	);
 
 	const onDeleteColumn = useCallback(
 		async (id: number) => {
 			if (activeWorkspaceId === null) return;
+			cancelScheduledRefresh();
+			const followUp = await watchColumnCards(
+				activeWorkspaceId,
+				columns?.find((col) => col.id === id),
+				"deleted",
+			);
 			try {
-				cancelScheduledRefresh();
 				await api.deleteColumn(activeWorkspaceId, id);
 			} catch (err) {
 				showToast(
-					epicDoneReason(err) ?? "Couldn't delete the column. Try again.",
+					deleteRefusal(err) ?? "Couldn't delete the column. Try again.",
 					"error",
 				);
 				// Rethrow so the confirm dialog can distinguish a failed deletion
@@ -147,6 +163,7 @@ export function useBoardPageActions({
 				throw err;
 			}
 			showToast("Column deleted", "success");
+			followUp();
 			try {
 				await refresh();
 			} catch {
@@ -159,7 +176,7 @@ export function useBoardPageActions({
 				void refresh();
 			}
 		},
-		[activeWorkspaceId, cancelScheduledRefresh, refresh, showToast],
+		[activeWorkspaceId, cancelScheduledRefresh, columns, refresh, showToast],
 	);
 
 	const onAddColumn = useCallback(

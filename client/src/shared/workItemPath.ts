@@ -3,8 +3,10 @@ export function workItemSourcePath(item: {
 	id: number;
 	key: string;
 	source: "board" | "tracker";
+	/** A Subtask has no card panel; it opens its own page (#476). */
+	parent?: { key: string } | null;
 }): string {
-	return item.source === "board"
+	return item.source === "board" && !item.parent
 		? `/board/card/${item.id}`
 		: `/tracker/${encodeURIComponent(item.key)}`;
 }
