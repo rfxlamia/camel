@@ -128,6 +128,46 @@ describe("rollup", () => {
 	});
 });
 
+describe("rollup with Subtasks (#408)", () => {
+	const subtask = (category: TrackerStatusCategory) =>
+		({
+			...taskItem(category),
+			parent: { id: 1, key: "CA-1", title: "Task" },
+		}) as TrackerItem;
+
+	it("counts a Task once, not again for its Subtasks", () => {
+		const items = [
+			taskItem("completed"),
+			subtask("completed"),
+			subtask("completed"),
+			taskItem("started"),
+			subtask("started"),
+		];
+		expect(rollup(items)).toEqual({
+			kind: "percent",
+			completed: 1,
+			total: 2,
+			ratio: 0.5,
+		});
+	});
+
+	it("shows no tasks when only Subtasks are in view", () => {
+		expect(rollup([subtask("completed")])).toEqual({ kind: "no-tasks" });
+	});
+
+	it("still leaves canceled Tasks out", () => {
+		const items = [
+			taskItem("canceled"),
+			taskItem("completed"),
+			subtask("started"),
+		];
+		expect(rollup(items)).toMatchObject({ completed: 1, total: 1 });
+		expect(rollup([taskItem("canceled"), subtask("completed")])).toEqual({
+			kind: "no-active-work",
+		});
+	});
+});
+
 describe("isTaskOverdue", () => {
 	afterEach(() => vi.useRealTimers());
 

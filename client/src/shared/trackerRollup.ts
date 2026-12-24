@@ -6,15 +6,23 @@ export type RollupResult =
 	| { kind: "no-active-work" }
 	| { kind: "no-tasks" };
 
-export function isCompleted(item: TrackerItem): boolean {
+export function isCompleted(item: Pick<TrackerItem, "status">): boolean {
 	return item.status.category === "completed";
 }
 
-export function isCanceled(item: TrackerItem): boolean {
+export function isCanceled(item: Pick<TrackerItem, "status">): boolean {
 	return item.status.category === "canceled";
 }
 
-export function rollup(items: TrackerItem[]): RollupResult {
+/** Anything with a status; a Subtask also names its parent Task. */
+type Countable = Pick<TrackerItem, "status"> & { parent?: unknown };
+
+/**
+ * Completed Tasks over Tasks that are not canceled. A Subtask never counts
+ * beside its Task (#408).
+ */
+export function rollup(allItems: Countable[]): RollupResult {
+	const items = allItems.filter((item) => !item.parent);
 	if (items.length === 0) {
 		return { kind: "no-tasks" };
 	}

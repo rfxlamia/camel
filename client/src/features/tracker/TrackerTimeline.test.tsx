@@ -429,6 +429,20 @@ describe("timeline header and grid (AC4)", () => {
 	});
 });
 
+describe("timeline phase progress (#408)", () => {
+	it("counts a Task once and leaves its Subtasks out", () => {
+		const parent = { id: 1, key: "T-1", title: "Item 1" };
+		renderTimeline([
+			item({ id: 1, status: done }),
+			item({ id: 2, parent }),
+			item({ id: 3, parent }),
+			item({ id: 4 }),
+		]);
+		const { sidebar } = phaseGroups("Design");
+		expect(within(sidebar).getByText("50%")).toBeTruthy();
+	});
+});
+
 describe("timeline phase markers (#408)", () => {
 	function renderMarked(dates: string[]) {
 		const marked = {
