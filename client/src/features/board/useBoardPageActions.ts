@@ -13,12 +13,15 @@ export function useBoardPageActions({
 	board,
 	showToast,
 	projectId,
+	epicId,
 }: {
 	activeWorkspaceId: number | null;
 	board: ReturnType<typeof useBoard>;
 	showToast: ReturnType<typeof useShowToast>;
 	/** A project Board's project (#480): new tasks join it unless one is picked. */
 	projectId?: number;
+	/** The Epic that Board is filtered to: new tasks of the project join it. */
+	epicId?: number;
 }) {
 	const { cancelScheduledRefresh, refresh } = board;
 	const [pickerState, setPickerState] = useState<
@@ -29,12 +32,17 @@ export function useBoardPageActions({
 		async (payload: BoardCreatePayload) => {
 			if (activeWorkspaceId === null) return;
 			const joinsProject = projectId !== undefined && payload.projectId == null;
+			// Otherwise the new card would be hidden at once.
+			const joinsEpic =
+				epicId !== undefined &&
+				(joinsProject || payload.projectId === projectId);
 			try {
 				cancelScheduledRefresh();
-				await api.createCard(
-					activeWorkspaceId,
-					joinsProject ? { ...payload, projectId } : payload,
-				);
+				await api.createCard(activeWorkspaceId, {
+					...payload,
+					...(joinsProject && { projectId }),
+					...(joinsEpic && { epicId }),
+				});
 			} catch (err) {
 				// The composer has no chip for a project it did not pick.
 				if (
@@ -46,6 +54,11 @@ export function useBoardPageActions({
 						"Couldn't add the card to this project. Reload the page and try again.",
 						"error",
 					);
+					throw err;
+				}
+				// Nor one for the Epic, for example when it is Done.
+				if (err instanceof ApiError && err.fieldErrors?.epicId) {
+					showToast(err.fieldErrors.epicId, "error");
 					throw err;
 				}
 				// Field errors the composer can show stay inline, with no
@@ -91,7 +104,14 @@ export function useBoardPageActions({
 				void refresh();
 			}
 		},
-		[activeWorkspaceId, cancelScheduledRefresh, projectId, refresh, showToast],
+		[
+			activeWorkspaceId,
+			cancelScheduledRefresh,
+			projectId,
+			epicId,
+			refresh,
+			showToast,
+		],
 	);
 
 	const onUpdateColumn = useCallback(

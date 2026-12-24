@@ -7,6 +7,7 @@ export type BoardCreatePayload = {
 	labelIds?: number[];
 	projectId?: number | null;
 	phaseId?: number | null;
+	epicId?: number | null;
 	dueDate?: string | null;
 	/** Checklist item titles created with the card, in order. */
 	checklist?: string[];

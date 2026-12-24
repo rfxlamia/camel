@@ -61,6 +61,7 @@ function serializeBoardCreateMetadata(body: BoardCreatePayload): string {
 		labelIds: body.labelIds,
 		projectId: body.projectId,
 		phaseId: body.phaseId,
+		epicId: body.epicId,
 		dueDate: body.dueDate,
 		checklist: body.checklist,
 	});
@@ -110,18 +111,7 @@ export function createBoardApi(request: ApiRequest) {
 				`/workspaces/${workspaceId}/cards`,
 				{
 					method: "POST",
-					body: JSON.stringify({
-						columnId: body.columnId,
-						title: body.title,
-						description: body.description ?? "",
-						assigneeIds: body.assigneeIds,
-						priorityId: body.priorityId,
-						labelIds: body.labelIds,
-						projectId: body.projectId,
-						phaseId: body.phaseId,
-						dueDate: body.dueDate,
-						checklist: body.checklist,
-					}),
+					body: serializeBoardCreateMetadata(body),
 				},
 				{ userInitiated: true, userAction: "submit" },
 			);

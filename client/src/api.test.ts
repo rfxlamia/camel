@@ -1419,6 +1419,7 @@ describe("card attachment API methods", () => {
 			columnId: 1,
 			title: "With image",
 			assigneeIds: [2],
+			epicId: 40,
 			attachments: [{ thumbnail, original }],
 		});
 
@@ -1440,6 +1441,7 @@ describe("card attachment API methods", () => {
 			title: "With image",
 			description: "",
 			assigneeIds: [2],
+			epicId: 40,
 		});
 		expect(formData.getAll("thumbnail")).toHaveLength(1);
 		expect(formData.getAll("original")).toHaveLength(1);
@@ -1453,13 +1455,14 @@ describe("card attachment API methods", () => {
 		});
 
 		const { api } = await import("./api");
-		await api.createCard(7, { columnId: 1, title: "Plain card" });
+		await api.createCard(7, { columnId: 1, title: "Plain card", epicId: 40 });
 
 		const init = mockFetch.mock.calls[0]![1] as RequestInit;
 		expect(init.body).not.toBeInstanceOf(FormData);
 		expect(JSON.parse(init.body as string)).toMatchObject({
 			columnId: 1,
 			title: "Plain card",
+			epicId: 40,
 		});
 		const headers = init.headers as Headers;
 		expect(headers.get("Content-Type")).toBe("application/json");

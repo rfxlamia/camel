@@ -7,9 +7,11 @@ import {
 	TrackerPlanningPanel,
 	TrackerProjectDialogs,
 	TrackerProjectHeader,
+	TrackerProjectList,
 	TrackerProjectNotice,
-	TrackerProjectPhaseList,
+	TrackerProjectToolbar,
 	TrackerTimelinePanel,
+	useProjectEpicFilter,
 	useProjectEpics,
 	useProjectPanel,
 	useProjectView,
@@ -18,7 +20,6 @@ import {
 	useTrackerProjectIcon,
 	writeCollapsedPhases,
 } from "../features/tracker";
-import { SegmentedControl } from "../shared/SegmentedControl";
 import { useShowToast } from "../shared/ToastContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
 
@@ -57,6 +58,11 @@ export default function TrackerProjectPage() {
 	const { project, projectItems, statuses, priorities, loadData } = data;
 
 	const epics = useProjectEpics(activeWorkspaceId, project);
+	const epicFilter = useProjectEpicFilter(
+		epics,
+		projectItems,
+		data.itemsByPhase,
+	);
 
 	const { panel, showPanel } = useProjectPanel(
 		projectId,
@@ -91,7 +97,8 @@ export default function TrackerProjectPage() {
 		setCollapsedKeys(next);
 	};
 
-	const openCreateTask = (phaseId: number | null) => setCreateIn({ phaseId });
+	const openCreateTask = (phaseId: number | null, epicId?: number) =>
+		setCreateIn({ phaseId, epicId });
 
 	if (activeWorkspaceId === null) return null;
 
@@ -157,27 +164,21 @@ export default function TrackerProjectPage() {
 				<div
 					className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" || view === "planning" ? "grow grid-rows-[auto_1fr]" : ""}`}
 				>
-					<div className="px-4 py-3 md:px-6 any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11">
-						<div data-tour="views" className="w-fit">
-							<SegmentedControl
-								label="View"
-								options={[
-									{ value: "board", label: "Board" },
-									{ value: "list", label: "List" },
-									{ value: "timeline", label: "Timeline" },
-									{ value: "planning", label: "Planning" },
-								]}
-								value={view}
-								onChange={setView}
-							/>
-						</div>
-					</div>
+					<TrackerProjectToolbar
+						view={view}
+						onViewChange={setView}
+						epics={epics}
+						epicFilter={epicFilter}
+						hasTasks={projectItems.length > 0}
+						onAddTask={() => openCreateTask(null, epicFilter.epic?.id)}
+					/>
 
 					{view === "timeline" && (
 						<TrackerTimelinePanel
 							workspaceId={activeWorkspaceId}
 							project={project}
-							itemsByPhase={data.itemsByPhase}
+							itemsByPhase={epicFilter.itemsByPhase}
+							allItemsByPhase={data.itemsByPhase}
 							onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
 							onReschedule={data.rescheduleItem}
 						/>
@@ -190,28 +191,20 @@ export default function TrackerProjectPage() {
 							itemsByPhase={data.itemsByPhase}
 							statuses={statuses}
 							epics={epics}
-							onAddTask={(epicId) => setCreateIn({ phaseId: null, epicId })}
+							onAddTask={(epicId) => openCreateTask(null, epicId)}
 						/>
 					)}
 					{view === "list" && (
 						<div className="col-span-full flex min-w-0 flex-col self-stretch">
-							<TrackerProjectPhaseList
+							<TrackerProjectList
 								project={project}
-								projectItemCount={projectItems.length}
-								itemsByPhase={data.itemsByPhase}
-								editors={data.editors}
-								collapsedKeys={collapsedKeys}
-								onTogglePhase={togglePhase}
-								onReorder={(phaseId, oldIndex, newIndex, itemKey) =>
-									void data.reorderPhaseItems(
-										phaseId,
-										oldIndex,
-										newIndex,
-										itemKey,
-									)
-								}
-								onAddTask={openCreateTask}
+								data={data}
+								epics={epics}
+								epicFilter={epicFilter}
 								actions={actions}
+								collapsedKeys={collapsedKeys}
+								onToggleGroup={togglePhase}
+								onAddTask={openCreateTask}
 							/>
 						</div>
 					)}
@@ -225,7 +218,8 @@ export default function TrackerProjectPage() {
 						board={board}
 						project={{
 							id: project.id,
-							unplaced: projectItems.filter((i) => i.source === "tracker"),
+							epic: epicFilter.filter,
+							unplaced: epicFilter.items.filter((i) => i.source === "tracker"),
 						}}
 					/>
 				</div>

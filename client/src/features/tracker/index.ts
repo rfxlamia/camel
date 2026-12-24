@@ -30,10 +30,12 @@ export { default as TrackerProjectCreateModal } from "./TrackerProjectCreateModa
 export { TrackerProjectDialogs } from "./TrackerProjectDialogs";
 export { default as TrackerProjectHeader } from "./TrackerProjectHeader";
 export { default as TrackerProjectIconDialog } from "./TrackerProjectIconDialog";
+export { TrackerProjectList } from "./TrackerProjectList";
 export { default as TrackerProjectNotice } from "./TrackerProjectNotice";
 export { default as TrackerProjectPhaseList } from "./TrackerProjectPhaseList";
 export { default as TrackerProjectSettingsDialog } from "./TrackerProjectSettingsDialog";
 export { default as TrackerProjectsTab } from "./TrackerProjectsTab";
+export { TrackerProjectToolbar } from "./TrackerProjectToolbar";
 export { TrackerProjectTour } from "./TrackerProjectTour";
 export type { PropertyPatch } from "./TrackerProperties";
 export { default as TrackerProperties } from "./TrackerProperties";
@@ -105,6 +107,11 @@ export {
 	UnifiedListRow,
 } from "./UnifiedListMetadata";
 export { useLiveItemSubscription } from "./useLiveItemSubscription";
+export {
+	type EpicFilter,
+	matchesEpic,
+	useProjectEpicFilter,
+} from "./useProjectEpicFilter";
 export { type ProjectEpics, useProjectEpics } from "./useProjectEpics";
 export { useProjectPanel } from "./useProjectPanel";
 export { useProjectView } from "./useProjectView";

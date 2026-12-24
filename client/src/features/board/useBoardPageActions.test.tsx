@@ -32,13 +32,14 @@ afterEach(() => {
 	refresh.mockResolvedValue(undefined);
 });
 
-function renderActions(projectId?: number) {
+function renderActions(projectId?: number, epicId?: number) {
 	return renderHook(() =>
 		useBoardPageActions({
 			activeWorkspaceId: 7,
 			board: { cancelScheduledRefresh, refresh } as never,
 			showToast,
 			projectId,
+			epicId,
 		}),
 	);
 }
@@ -267,5 +268,47 @@ describe("useBoardPageActions on a project Board (#480)", () => {
 
 	it("adds no project on workspace Tasks", async () => {
 		expect(await sentProject()).toEqual({ columnId: 4, title: "New" });
+	});
+
+	describe("filtered by an Epic (#475)", () => {
+		async function sentEpic(picked?: number) {
+			createCard.mockResolvedValue({ id: 1 });
+			const { result } = renderActions(5, 40);
+			await act(async () => {
+				await result.current.onAddCard({
+					columnId: 4,
+					title: "New",
+					...(picked === undefined ? {} : { projectId: picked }),
+				});
+			});
+			return createCard.mock.calls[0]?.[1];
+		}
+
+		it("puts a new task in the Epic", async () => {
+			expect(await sentEpic()).toMatchObject({ projectId: 5, epicId: 40 });
+		});
+
+		it("also when the composer picks the Board's own project", async () => {
+			expect(await sentEpic(5)).toMatchObject({ projectId: 5, epicId: 40 });
+		});
+
+		it("not when the composer picks another project", async () => {
+			expect(await sentEpic(6)).not.toHaveProperty("epicId");
+		});
+
+		it("says why the server refuses the Epic", async () => {
+			createCard.mockRejectedValue(
+				Object.assign(new ApiError("Validation failed", 400), {
+					fieldErrors: { epicId: "This Epic is Done." },
+				}),
+			);
+			const { result } = renderActions(5, 40);
+			await act(async () => {
+				await result.current
+					.onAddCard({ columnId: 4, title: "New" })
+					.catch(() => {});
+			});
+			expect(showToast).toHaveBeenCalledWith("This Epic is Done.", "error");
+		});
 	});
 });

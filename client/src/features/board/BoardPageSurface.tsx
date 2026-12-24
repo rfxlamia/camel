@@ -4,6 +4,7 @@ import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogPro
 import { useShowToast } from "../../shared/ToastContext";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { Card, WorkItem } from "../../types";
+import { type EpicFilter, matchesEpic } from "../tracker";
 import { BoardActiveFilters } from "./BoardActiveFilters";
 import type { useBoard } from "./BoardContext";
 import { BoardFilterControls } from "./BoardFilterControls";
@@ -34,6 +35,8 @@ export function BoardPageSurface({
 	/** Limits the page to one project's Board (#480); omit for workspace Tasks. */
 	project?: {
 		id: number;
+		/** Shows only this Epic's tasks, or those without one (#475). */
+		epic?: EpicFilter | null;
 		/** The project's tasks that have no column. */
 		unplaced: readonly WorkItem[];
 	};
@@ -57,12 +60,14 @@ export function BoardPageSurface({
 	// changes the view remembered for workspace Tasks.
 	const boardViewMode = project ? "board" : workspaceViewMode;
 	const projectId = project?.id;
+	const epic = project?.epic;
 	const scope = useMemo(
 		() =>
 			projectId === undefined
 				? undefined
-				: (card: Card) => card.projectId === projectId,
-		[projectId],
+				: (card: Card) =>
+						card.projectId === projectId && matchesEpic(card, epic),
+		[projectId, epic],
 	);
 	// Filter ids belong to one workspace, so another workspace starts unfiltered.
 	const [listTools, setListTools] = useState<HTMLDivElement | null>(null);
@@ -145,6 +150,7 @@ export function BoardPageSurface({
 		board,
 		showToast,
 		projectId,
+		epicId: typeof epic === "number" ? epic : undefined,
 	});
 	const onSetUpColumns = () => {
 		setBoardViewMode("board");
