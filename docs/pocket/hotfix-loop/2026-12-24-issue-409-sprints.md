@@ -64,6 +64,7 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C16 | Hardening: the API surface test lists the sprint methods | — | — | DONE | b3739a90 |
 | C17 | Hardening: tests for the gaps of the first audit | — | AC2, AC4, AC8 | DONE | 4375c405 |
 | C18 | Subtasks follow their Task under a sprint filter; one missing refusal test | — | AC9, AC10 | DONE | c60dc9c7 |
+| C19 | Hardening: a sprint filter test waits for its rows | — | — | DONE | efeae524 |
 
 C1 creates the whole `tracker_sprints` table. Tests of C3 to C5 insert a running sprint directly. Every server chunk publishes the live event of the writes it adds. Start is not offered in the client before C9, and C10a follows it in the same pull request, so no released version can start a sprint it cannot end.
 
@@ -518,6 +519,22 @@ The same staleness for a Task's Epic and project predates the branch and gets it
 ### C18 result
 
 - 2026-12-24 C18 DONE c60dc9c7. The three new client tests failed first, each with the Subtask left behind. After the fix: `TrackerProjectPage` 181 passed, `BoardPageSurface.filters` 39, `UnifiedBoardList` 15, `followTaskSprints` 2, `tracker-task-sprints` 17. `make check`, `make typecheck` → exit 0.
+
+- 2026-12-24 Close-out round 3 at d69b9120: `make test-gate` exit 0 (server 1931, client 3546 passed); `make test-integration` 3006 passed, 3 failed that pass alone (#321); serial browser tests 24 passed.
+- 2026-12-24 AC audit round 3: PASS, 13 of 13 MET, no closing keyword in the commits.
+- 2026-12-24 Proactive bug hunt: no Critical, High or Medium finding. One Low, proven by calling `describeEvent`: the activity feed says "changed a card" for sprint events, as for projects, phases and Epics; filed as #526. Not proven, and so not filed: a `notification.updated` sent during a reconnect is lost until the next load; a New task dialog keeps a sprint that ends while it is open, and the server then refuses the save; when the ended sprints fail to load while planning is off, nothing says so.
+- 2026-12-24 C19 plan review round 1: APPROVED with 1 WARNING (repeats alone prove little, so the race is forced once) and 3 NOTEs.
+
+### C19 reviewed plan
+
+`TrackerProjectPage.test.tsx`, "goes with sprint planning, and comes back with its sprints (S8.2, S8.3)", failed 2 of 14 runs at line 2800. When planning goes off, `useProjectRows` drops the rows of the old scope and loads the ended sprints; until that answer the page shows no ended sprint, as designed (rows of another scope are never shown). The test expects the ended sprint at once.
+
+1. The test waits for the ended sprint's button (`findByRole`) after planning goes off. No product change.
+2. Run the file 15 times.
+
+### C19 result
+
+- 2026-12-24 C19 DONE efeae524. With the answer held back for 40 ms the old test fails each time and the new one passes; the delay was only for this check. `make check` → exit 0.
 
 ## Amendments
 
