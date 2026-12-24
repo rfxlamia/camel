@@ -31,6 +31,7 @@ import { useProjectEpics } from "./useProjectEpics";
 
 const managed = makeProject({ id: 1, sprintsEnabled: true, canManage: true });
 let stored: TrackerSprint[];
+const onReload = vi.fn(async () => {});
 
 function Panel({ project }: { project: TrackerProject }) {
 	const epics = useProjectEpics(7, project);
@@ -41,6 +42,7 @@ function Panel({ project }: { project: TrackerProject }) {
 			items={[]}
 			onAddSprintTask={vi.fn()}
 			onMoveTask={vi.fn()}
+			onReload={onReload}
 			itemsByPhase={new Map()}
 			statuses={[]}
 			epics={epics}
@@ -95,6 +97,12 @@ beforeEach(() => {
 			return stored.find((s) => s.id === id);
 		},
 	);
+	apiMock.startTrackerSprint.mockImplementation(async (_ws, id, version) => {
+		stored = stored.map((s) =>
+			s.id === id ? { ...s, state: "running", version: version + 1 } : s,
+		);
+		return stored.find((s) => s.id === id);
+	});
 	apiMock.deleteTrackerSprint.mockImplementation(async (_ws, id) => {
 		stored = stored.filter((s) => s.id !== id);
 	});
@@ -103,6 +111,7 @@ afterEach(() => {
 	cleanup();
 	resetApiMock();
 	showToast.mockReset();
+	onReload.mockClear();
 });
 
 describe("sprints on Planning", () => {
@@ -255,6 +264,68 @@ describe("sprints on Planning", () => {
 		expect(apiMock.updateTrackerSprint).not.toHaveBeenCalled();
 	});
 
+	it("starts a sprint at once, says so and loads its Tasks again (S3.1)", async () => {
+		await open();
+		const start = button("Start Sprint 1");
+		start.focus();
+		fireEvent.click(start);
+		fireEvent.click(start);
+		await screen.findByText("Running");
+		expect(apiMock.startTrackerSprint.mock.calls).toEqual([[7, 61, 1]]);
+		expect(showToast.mock.calls).toEqual([["Sprint 1 started.", "success"]]);
+		expect(onReload).toHaveBeenCalledTimes(1);
+		expect(document.activeElement?.textContent).toBe("Sprint 1");
+		// One at a time.
+		expect(screen.queryByRole("button", { name: /^Start/ })).toBeNull();
+	});
+
+	it.each([
+		[
+			"without dates",
+			refusal(400, "Set a start and an end date first."),
+			"Set a start and an end date first.",
+		],
+		[
+			"while another one runs",
+			refusal(409, "Another sprint is running.", "another_running"),
+			"Another sprint is running.",
+		],
+		[
+			"after someone changed it",
+			refusal(409, "x", "version_conflict"),
+			"Someone else changed this sprint first. This is the latest version.",
+		],
+		[
+			"that is gone",
+			refusal(404, "Not found"),
+			"This sprint is no longer available.",
+		],
+		[
+			"without a connection",
+			new TypeError("failed"),
+			"Couldn't start the sprint. Check your connection and try again.",
+		],
+	])("says why it cannot start a sprint %s", async (_name, error, text) => {
+		apiMock.startTrackerSprint.mockRejectedValueOnce(error);
+		await open();
+		button("Start Sprint 1").focus();
+		await act(async () => void fireEvent.click(button("Start Sprint 1")));
+		expect(showToast.mock.calls).toEqual([[text, "error"]]);
+		expect(onReload).not.toHaveBeenCalled();
+		const again = button("Start Sprint 1");
+		expect(document.activeElement).toBe(again);
+		expect(again.getAttribute("aria-disabled")).toBe("false");
+	});
+
+	it("names a running sprint past its end as overdue (S9.1)", async () => {
+		stored[0] = { ...stored[0], state: "running", overdue: true };
+		await open();
+		const running = within(screen.getByRole("region", { name: "Sprint 1" }));
+		expect(running.getByText("Running")).toBeTruthy();
+		expect(running.getByText("Overdue")).toBeTruthy();
+		expect(screen.getAllByText(/^(Running|Overdue)$/)).toHaveLength(2);
+	});
+
 	it("deletes the only sprint once, even when the reload fails", async () => {
 		stored = [makeSprint({ id: 61 })];
 		const { reload } = await open();
@@ -300,7 +371,12 @@ describe("sprints on Planning", () => {
 	it("shows other members the sprints without the actions", async () => {
 		await open({ ...managed, canManage: false });
 		expect(screen.getByRole("region", { name: "Sprint 1" })).toBeTruthy();
-		for (const name of [/New sprint/, /Edit Sprint/, /Delete Sprint/]) {
+		for (const name of [
+			/New sprint/,
+			/Start Sprint/,
+			/Edit Sprint/,
+			/Delete Sprint/,
+		]) {
 			expect(screen.queryByRole("button", { name })).toBeNull();
 		}
 	});

@@ -37,7 +37,7 @@ import { useTrackerProjectData } from "./useTrackerProjectData";
 const status = (
 	id: number,
 	name: string,
-	category: "backlog" | "completed",
+	category: "backlog" | "completed" | "canceled",
 ) => ({
 	id,
 	kind: "status" as const,
@@ -163,6 +163,7 @@ function Planning() {
 			onAddTask={() => {}}
 			onAddSprintTask={onAddSprintTask}
 			onMoveTask={data.moveTask}
+			onReload={data.loadData}
 		/>
 	);
 }
@@ -291,6 +292,19 @@ describe("Tasks in sprints on Planning", () => {
 		).toBe("CA-1 moved to No sprint.");
 	});
 
+	it("drops completed Tasks from a sprint that starts, without a live event", async () => {
+		sprints[0] = makeSprint({ id: 61, number: 1 });
+		items[0] = { ...items[0], status: done };
+		apiMock.startTrackerSprint.mockImplementation(async () => {
+			items[0] = { ...items[0], sprintId: null, sprintPosition: null };
+			sprints[0] = { ...sprints[0], state: "running", version: 2 };
+			return sprints[0];
+		});
+		await open();
+		fireEvent.click(screen.getByRole("button", { name: "Start Sprint 1" }));
+		await waitFor(() => expect(tasksIn("Sprint 1")).toEqual(["CA-2"]));
+	});
+
 	it("puts a refused Task back, with focus and the reason (S2.7)", async () => {
 		await open();
 		apiMock.moveTaskInSprint.mockRejectedValueOnce(
@@ -350,6 +364,105 @@ describe("Tasks in sprints on Planning", () => {
 		expect(screen.queryByRole("region", { name: "Sprint 1" })).toBeNull();
 		expect(screen.queryByRole("menu")).toBeNull();
 		await waitFor(() => expect(document.activeElement).toBe(mover("CA-1")));
+	});
+});
+
+const takeOut = "Take CA-1 out of Sprint 1?";
+const question = () => screen.queryByRole("dialog", { name: takeOut });
+const answer = (name: string) =>
+	act(async () => {
+		fireEvent.click(
+			within(screen.getByRole("dialog", { name: takeOut })).getByRole(
+				"button",
+				{ name },
+			),
+		);
+	});
+const runWithResult = () => {
+	sprints[0] = { ...sprints[0], state: "running" };
+	items[0] = { ...items[0], status: done };
+};
+
+describe("taking a completed Task out of a running sprint (S3.7b)", () => {
+	beforeEach(runWithResult);
+
+	it("asks first, and a cancel changes nothing", async () => {
+		await open();
+		await choose("CA-1", "Move to No sprint");
+		expect(document.activeElement?.textContent).toBe("Cancel");
+		const described = document.activeElement?.getAttribute("aria-describedby");
+		expect(document.getElementById(described ?? "")?.textContent).toMatch(
+			/no longer count as a result .* reopen it first/,
+		);
+		await answer("Cancel");
+		expect(question()).toBeNull();
+		expect(apiMock.moveTaskInSprint).not.toHaveBeenCalled();
+		expect(tasksIn("Sprint 1")).toEqual(["CA-1", "CA-2"]);
+		expect(document.activeElement).toBe(mover("CA-1"));
+	});
+
+	it("takes it out once that is confirmed", async () => {
+		await open();
+		await choose("CA-1", "Move to No sprint");
+		await answer("Take out");
+		expect(question()).toBeNull();
+		expect(apiMock.moveTaskInSprint.mock.calls).toEqual([
+			[
+				7,
+				"CA-1",
+				{ version: 1, sprintId: null, fromSprintId: 61, beforeKey: "CA-3" },
+			],
+		]);
+		expect(tasksIn("Sprint 1")).toEqual(["CA-2"]);
+		expect(document.activeElement?.textContent).toBe("No sprint");
+	});
+
+	it("asks nothing for an open or a canceled Task, or a new order", async () => {
+		items.push(
+			task(4, {
+				sprintId: 61,
+				sprintPosition: 4096,
+				status: status(4, "Canceled", "canceled"),
+			}),
+		);
+		await open();
+		await choose("CA-1", "Move down");
+		for (const key of ["CA-2", "CA-4"]) {
+			await choose(key, "Move to No sprint");
+			expect(screen.queryByRole("dialog")).toBeNull();
+		}
+		await waitFor(() =>
+			expect(apiMock.moveTaskInSprint).toHaveBeenCalledTimes(3),
+		);
+	});
+
+	it("drops the question for good when the Task is reopened meanwhile", async () => {
+		await open();
+		await choose("CA-1", "Move to No sprint");
+		items[0] = { ...items[0], status: backlog, version: 2 };
+		await live("tracker", "tracker.project.updated");
+		await waitFor(() => expect(question()).toBeNull());
+		expect(mockShowToast.mock.calls).toEqual([
+			[
+				"Someone else changed this task first. This is the latest version.",
+				"error",
+			],
+		]);
+		expect(document.activeElement).toBe(mover("CA-1"));
+		items[0] = { ...items[0], status: done, version: 3 };
+		await live("tracker", "tracker.project.updated");
+		expect(question()).toBeNull();
+		expect(apiMock.moveTaskInSprint).not.toHaveBeenCalled();
+	});
+
+	it("drops the question when the sprint ends meanwhile", async () => {
+		await open();
+		await choose("CA-1", "Move to No sprint");
+		sprints = [{ ...sprints[0], state: "ended" }, sprints[1]];
+		items[0] = { ...items[0], sprintId: null, sprintPosition: null };
+		await live("tracker", "tracker.project.updated");
+		await waitFor(() => expect(question()).toBeNull());
+		expect(apiMock.moveTaskInSprint).not.toHaveBeenCalled();
 	});
 });
 
@@ -478,13 +591,40 @@ describe("dragging Tasks on Planning", () => {
 		]);
 	});
 
+	const press = (el: Element, code: string) =>
+		act(async () => {
+			fireEvent.keyDown(el, { key: code, code });
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		});
+
+	it("asks before a completed Task is dragged out of a running sprint", async () => {
+		runWithResult();
+		await open();
+		await drag("CA-1", header(2));
+		expect(question()).toBeTruthy();
+		expect(sent()).toEqual([]);
+		await answer("Take out");
+		expect(sent()).toEqual([
+			["CA-1", expect.objectContaining({ sprintId: null, fromSprintId: 61 })],
+		]);
+	});
+
+	it("keeps the focus in the question after a keyboard drag", async () => {
+		runWithResult();
+		sprints.pop();
+		items = [items[0], items[2]];
+		await open();
+		handle("CA-1").focus();
+		await press(handle("CA-1"), "Space");
+		await press(handle("CA-1"), "ArrowDown");
+		await press(handle("CA-1"), "Space");
+		expect(question()?.contains(document.activeElement)).toBe(true);
+		await answer("Cancel");
+		expect(document.activeElement).toBe(handle("CA-1"));
+	});
+
 	it("moves with the keyboard and says where it is", async () => {
 		await open();
-		const press = (el: Element, code: string) =>
-			act(async () => {
-				fireEvent.keyDown(el, { key: code, code });
-				await new Promise((resolve) => setTimeout(resolve, 20));
-			});
 		await press(handle("CA-1"), "Space");
 		await press(handle("CA-1"), "ArrowDown");
 		expect(screen.getByText("CA-1 is over Sprint 1, place 2.")).toBeTruthy();

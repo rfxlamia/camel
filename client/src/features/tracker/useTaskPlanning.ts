@@ -1,6 +1,7 @@
 import { type MutableRefObject, useRef } from "react";
 import { api } from "../../api";
 import type { createItemMutationQueue } from "../../shared/trackerItemMutationQueue";
+import { isCompleted } from "../../shared/trackerRollup";
 import { moveTaskInSprint } from "../../shared/workItemMutations";
 import { failureStatus, versionedSaveError } from "./projectSaveError";
 import { planningItems } from "./sprintPlanning";
@@ -20,6 +21,8 @@ export type MoveTask = (
 	key: string,
 	sprintId: number | null,
 	placement: TaskPlacement,
+	/** Whether the person saw it as completed: what they agreed to. */
+	seenCompleted: boolean,
 ) => Promise<{ place: number; of: number } | null>;
 
 function targetIndex(
@@ -36,15 +39,14 @@ function targetIndex(
 	return over !== -1 && from !== -1 && over >= from ? over + 1 : over;
 }
 
+const CONFLICT =
+	"Someone else changed this task first. This is the latest version.";
+
 function moveError(err: unknown): string {
 	if (failureStatus(err) === 404) {
 		return "That sprint or task is no longer available.";
 	}
-	return versionedSaveError(
-		err,
-		"Couldn't move the task.",
-		"Someone else changed this task first. This is the latest version.",
-	);
+	return versionedSaveError(err, "Couldn't move the task.", CONFLICT);
 }
 
 /** Moves Tasks between sprints and orders them, in each Task's write queue. */
@@ -73,7 +75,7 @@ export function useTaskPlanning(
 		}
 	};
 
-	return (key, sprintId, placement) => {
+	return (key, sprintId, placement, seenCompleted) => {
 		const refusedBefore = refusals.current.get(key);
 		return queue.enqueue(key, async () => {
 			const item = itemsRef.current.find((it) => it.key === key);
@@ -83,6 +85,16 @@ export function useTaskPlanning(
 				ctx.recoveryBlockedItemKeysRef.current.has(key) ||
 				refusals.current.get(key) !== refusedBefore
 			) {
+				return null;
+			}
+			// Leaving a sprint means something else for a completed Task, and it may
+			// have been completed or reopened while this move waited.
+			if (
+				sprintId === null &&
+				item.sprintId != null &&
+				isCompleted(item) !== seenCompleted
+			) {
+				showToast(CONFLICT, "error");
 				return null;
 			}
 			const group = planningItems(itemsRef.current, item.projectId, sprintId);

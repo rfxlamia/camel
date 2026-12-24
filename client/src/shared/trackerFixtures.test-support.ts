@@ -78,6 +78,7 @@ export function makeSprint(
 		startedAt: null,
 		endedAt: null,
 		state: "planned",
+		overdue: false,
 		version: 1,
 		...overrides,
 	};

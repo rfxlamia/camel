@@ -77,6 +77,7 @@ function Harness({ items }: { items: WorkItem[] }) {
 			items={items}
 			onAddSprintTask={vi.fn()}
 			onMoveTask={vi.fn()}
+			onReload={vi.fn()}
 			itemsByPhase={
 				new Map(
 					[null, 9].map((id) => [id, items.filter((i) => i.phaseId === id)]),

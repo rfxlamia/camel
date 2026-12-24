@@ -27,6 +27,8 @@ import { useProjectSprints } from "./useProjectSprints";
 import type { MoveTask } from "./useTaskPlanning";
 
 const GONE = "This sprint is no longer available.";
+const CHANGED =
+	"Someone else changed this sprint first. This is the latest version.";
 
 interface Props {
 	workspaceId: number;
@@ -35,6 +37,8 @@ interface Props {
 	items: WorkItem[];
 	statuses: TrackerVocabulary[];
 	onMoveTask: MoveTask;
+	/** Loads the project and its Tasks again. */
+	onReload: () => Promise<unknown>;
 	onAddTask: (sprint: TrackerSprint | null) => void;
 }
 
@@ -45,6 +49,7 @@ export function TrackerSprintsPanel({
 	items,
 	statuses,
 	onMoveTask,
+	onReload,
 	onAddTask,
 }: Props) {
 	const showToast = useShowToast();
@@ -55,6 +60,8 @@ export function TrackerSprintsPanel({
 	);
 	const [creating, setCreating] = useState(false);
 	const [editingId, setEditingId] = useState<number | null>(null);
+	const [starting, setStarting] = useState(false);
+	const startingRef = useRef(false);
 	const [deleting, setDeleting] = useState<TrackerSprint | null>(null);
 	/** Why the server refused the last save, in case the sprint is gone now. */
 	const refusalRef = useRef<string | null>(null);
@@ -63,6 +70,7 @@ export function TrackerSprintsPanel({
 	const enabled = project.sprintsEnabled ?? false;
 	const canManage = project.canManage ?? false;
 	const open = sprints.filter((sprint) => sprint.state !== "ended");
+	const running = open.some((sprint) => sprint.state === "running");
 	const editing = open.find((sprint) => sprint.id === editingId);
 	const lostForm =
 		(editingId !== null && !editing && (loaded || !enabled)) ||
@@ -109,6 +117,38 @@ export function TrackerSprintsPanel({
 		}
 	};
 
+	const start = async (sprint: TrackerSprint, button: HTMLButtonElement) => {
+		if (startingRef.current) return;
+		startingRef.current = true;
+		setStarting(true);
+		const heading = button
+			.closest("section")
+			?.querySelector<HTMLElement>("[data-planning-group]");
+		try {
+			await change(() =>
+				api.startTrackerSprint(workspaceId, sprint.id, sprint.version),
+			);
+			// The button goes away.
+			const { activeElement } = document;
+			if (activeElement === button || activeElement === document.body) {
+				heading?.focus();
+			}
+			showToast(`${sprint.name} started.`, "success");
+			// The start took completed and canceled Tasks out of the sprint.
+			void onReload();
+		} catch (err) {
+			showToast(
+				failureStatus(err) === 404
+					? GONE
+					: versionedSaveError(err, "Couldn't start the sprint.", CHANGED),
+				"error",
+			);
+		} finally {
+			startingRef.current = false;
+			setStarting(false);
+		}
+	};
+
 	const confirmDelete = async ({ id, version }: TrackerSprint) => {
 		setDeleting(null);
 		try {
@@ -117,11 +157,7 @@ export function TrackerSprintsPanel({
 		} catch (err) {
 			if (failureStatus(err) === 404) return showToast(GONE, "error");
 			showToast(
-				versionedSaveError(
-					err,
-					"Couldn't delete the sprint.",
-					"Someone else changed this sprint first. This is the latest version.",
-				),
+				versionedSaveError(err, "Couldn't delete the sprint.", CHANGED),
 				"error",
 			);
 		}
@@ -186,6 +222,12 @@ export function TrackerSprintsPanel({
 							sprint={sprint}
 							canManage={canManage}
 							taskCount={taskCount}
+							onStart={
+								sprint.state === "planned" && !running
+									? (button) => void start(sprint, button)
+									: undefined
+							}
+							starting={starting}
 							onEdit={() => {
 								refusalRef.current = null;
 								setEditingId(sprint.id);

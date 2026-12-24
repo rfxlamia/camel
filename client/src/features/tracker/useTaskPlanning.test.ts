@@ -60,8 +60,12 @@ function setup(items: WorkItem[]) {
 	act(() => store.updateItems(() => items));
 	return {
 		store,
-		move: (key: string, sprintId: number | null, placement: TaskPlacement) =>
-			result.current.move(key, sprintId, placement),
+		move: (
+			key: string,
+			sprintId: number | null,
+			placement: TaskPlacement,
+			seenCompleted = false,
+		) => result.current.move(key, sprintId, placement, seenCompleted),
 		order: (sprintId: number | null) =>
 			planningItems(store.itemsRef.current, 1, sprintId).map((it) => it.id),
 		item: (id: number) => store.itemsRef.current.find((it) => it.id === id),
@@ -194,6 +198,41 @@ describe("moving a Task on Planning", () => {
 			],
 		]);
 		expect(order(61)).toEqual([3, 1, 2]);
+	});
+
+	it.each([
+		["completed", false],
+		["reopened", true],
+	])("does not take a Task out that was %s while the move waited", async (_name, seen) => {
+		const completed = {
+			...status,
+			id: 3,
+			name: "Done",
+			category: "completed" as const,
+		};
+		const { store, move, item } = setup(
+			group().map((it) => ({ ...it, status: seen ? completed : status })),
+		);
+		await act(async () => {
+			const first = move("CA-1", 61, "down", seen);
+			const out = move("CA-1", null, "end", seen);
+			apiMock.moveTaskInSprint.mockImplementation(async () => ({
+				...task(1, 61, 3072),
+				status: seen ? status : completed,
+				version: 2,
+			}));
+			await first;
+			expect(await out).toBeNull();
+		});
+		expect(store.itemsRef.current).toHaveLength(3);
+		expect(apiMock.moveTaskInSprint).toHaveBeenCalledTimes(1);
+		expect(item(1)?.sprintId).toBe(61);
+		expect(showToast.mock.calls).toEqual([
+			[
+				"Someone else changed this task first. This is the latest version.",
+				"error",
+			],
+		]);
 	});
 
 	it("numbers No sprint like the server when the Task before has no place", async () => {

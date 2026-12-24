@@ -209,6 +209,7 @@ export default function TrackerProjectPage() {
 								setCreateIn({ phaseId: null, sprint: sprint ?? undefined })
 							}
 							onMoveTask={data.moveTask}
+							onReload={loadData}
 							onAddTask={(epicId) => openCreateTask(null, epicId)}
 						/>
 					)}

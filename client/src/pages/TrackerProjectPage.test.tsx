@@ -1295,6 +1295,23 @@ describe("TrackerProjectPage access (#473)", () => {
 			expect(mockNavigate).not.toHaveBeenCalled();
 		});
 
+		it("says that a running sprint keeps the project from being deleted", async () => {
+			const reason = "End the running sprint before deleting this project.";
+			mockDeleteTrackerProject.mockRejectedValueOnce(
+				new ApiError(reason, 409, "sprint_running"),
+			);
+			await open();
+			press("Delete project");
+			fireEvent.click(
+				within(
+					screen.getByRole("dialog", { name: "Confirm delete project" }),
+				).getByRole("button", { name: "Delete" }),
+			);
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			expect(mockShowToast.mock.calls).toEqual([[reason, "error"]]);
+			expect(mockNavigate).not.toHaveBeenCalled();
+		});
+
 		it.each([
 			["a new phase", "Add phase", "Create", mockCreateTrackerPhase],
 			[

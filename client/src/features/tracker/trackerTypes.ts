@@ -117,6 +117,8 @@ export interface TrackerSprint {
 	startedAt: string | null;
 	endedAt: string | null;
 	state: SprintState;
+	/** Running past its planned end, by the workspace's calendar. */
+	overdue: boolean;
 	version: number;
 }
 

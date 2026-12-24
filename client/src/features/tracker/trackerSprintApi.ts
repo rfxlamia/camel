@@ -52,6 +52,12 @@ export function createTrackerSprintApi(request: ApiRequest) {
 				body: JSON.stringify({ version }),
 			}),
 
+		startTrackerSprint: (workspaceId: number, id: number, version: number) =>
+			request<TrackerSprint>(
+				`/workspaces/${workspaceId}/tracker/sprints/${id}/start`,
+				{ method: "POST", body: JSON.stringify({ version }) },
+			),
+
 		moveTaskInSprint: (
 			workspaceId: number,
 			key: string,

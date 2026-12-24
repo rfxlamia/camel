@@ -1,4 +1,4 @@
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Play, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { formatDateRange } from "../../shared/trackerUtils";
@@ -9,6 +9,10 @@ interface Props {
 	sprint: TrackerSprint;
 	canManage: boolean;
 	taskCount: number;
+	/** Not given while it cannot start. */
+	onStart?: (button: HTMLButtonElement) => void;
+	/** A start is being saved. */
+	starting: boolean;
 	onEdit: () => void;
 	onDelete: () => void;
 	/** Its Tasks. */
@@ -28,6 +32,8 @@ export function TrackerSprintSection({
 	sprint,
 	canManage,
 	taskCount,
+	onStart,
+	starting,
 	onEdit,
 	onDelete,
 	children,
@@ -50,7 +56,20 @@ export function TrackerSprintSection({
 					)}
 				</div>
 				{canManage && (
-					<div className="flex shrink-0 gap-2">
+					<div className="flex flex-wrap gap-2">
+						{onStart && (
+							<button
+								type="button"
+								aria-label={`Start ${sprint.name}`}
+								// Not `disabled`, which would drop the focus.
+								aria-disabled={starting}
+								onClick={(event) => onStart(event.currentTarget)}
+								className={`${buttonSecondaryClass} aria-disabled:cursor-wait any-pointer-coarse:min-h-11`}
+							>
+								<Play size={13} aria-hidden />
+								Start
+							</button>
+						)}
 						<button
 							type="button"
 							aria-label={`Edit ${sprint.name}`}

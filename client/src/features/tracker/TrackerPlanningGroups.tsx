@@ -1,7 +1,14 @@
 import { Plus } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { buttonGhostClass } from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
+import { isCompleted } from "../../shared/trackerRollup";
 import { focusPage } from "./focusPage";
 import {
 	groupName,
@@ -16,6 +23,7 @@ import {
 import { TrackerPlanningGroupHeading } from "./TrackerPlanningGroupHeading";
 import type { PlanningChoice } from "./TrackerPlanningMenu";
 import { TrackerPlanningRow } from "./TrackerPlanningRow";
+import { TrackerTakeOutDialog } from "./TrackerTakeOutDialog";
 import type {
 	TrackerProject,
 	TrackerSprint,
@@ -23,6 +31,9 @@ import type {
 	WorkItem,
 } from "./trackerTypes";
 import type { MoveTask, TaskPlacement } from "./useTaskPlanning";
+
+const CHANGED =
+	"Someone else changed this task first. This is the latest version.";
 
 interface Props {
 	project: TrackerProject;
@@ -56,6 +67,12 @@ export function TrackerPlanningGroups({
 	const movingRef = useRef<{ key: string; sprintId: number | null } | null>(
 		null,
 	);
+	/** The completed Task someone wants out of a running sprint. */
+	const [asking, setAsking] = useState<{
+		key: string;
+		sprintId: number;
+		placement: TaskPlacement;
+	} | null>(null);
 	const [said, setSaid] = useState({ text: "", count: 0 });
 	const groups = planningGroups(items, project.id, sprints);
 
@@ -86,7 +103,12 @@ export function TrackerPlanningGroups({
 	) => {
 		const sprintId = sprint?.id ?? null;
 		movingRef.current = { key: item.key, sprintId };
-		const moved = await onMoveTask(item.key, sprintId, placement);
+		const moved = await onMoveTask(
+			item.key,
+			sprintId,
+			placement,
+			isCompleted(item),
+		);
 		const shown = sprint !== null || !isClosedTask(item);
 		setSaid(({ count }) => ({
 			text: moved
@@ -95,6 +117,39 @@ export function TrackerPlanningGroups({
 			count: count + 1,
 		}));
 	};
+
+	/** Moves the Task, or first asks when a sprint would lose a result. */
+	const request = (
+		item: WorkItem,
+		sprint: TrackerSprint | null,
+		placement: TaskPlacement,
+	) => {
+		const from = sprints.find(({ id }) => id === item.sprintId);
+		if (!sprint && from?.state === "running" && isCompleted(item)) {
+			setAsking({ key: item.key, sprintId: from.id, placement });
+		} else void move(item, sprint, placement);
+	};
+
+	// Looked up again on each render: live changes can answer the question.
+	const askedSprint = sprints.find(
+		({ id, state }) => id === asking?.sprintId && state === "running",
+	);
+	const askedItem = items.find(
+		(item) =>
+			item.key === asking?.key &&
+			item.sprintId === asking.sprintId &&
+			isCompleted(item),
+	);
+	const lostQuestion = asking !== null && !(askedSprint && askedItem);
+	useEffect(() => {
+		if (!lostQuestion) return;
+		setAsking(null);
+		showToast(CHANGED, "error");
+	}, [lostQuestion, showToast]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only when the question goes, after its dialog gave the focus back.
+	useEffect(() => {
+		if (asking) return () => refocus(asking.key, asking.sprintId);
+	}, [asking]);
 
 	const choicesFor = (
 		item: WorkItem,
@@ -110,7 +165,7 @@ export function TrackerPlanningGroups({
 			choices.push({
 				id: placement === "end" ? `to-${sprint?.id ?? "none"}` : placement,
 				label,
-				onChoose: () => void move(item, sprint, placement),
+				onChoose: () => request(item, sprint, placement),
 			});
 		if (index > 0) offer("Move up", group.sprint, "up");
 		if (index < group.items.length - 1) {
@@ -134,7 +189,7 @@ export function TrackerPlanningGroups({
 			showToast("Reopen this task before adding it to a sprint.", "error");
 			return;
 		}
-		void move(item, sprint, over ? { over } : "end");
+		request(item, sprint, over ? { over } : "end");
 	};
 
 	const renderTasks = (group: PlanningGroup) => (
@@ -205,6 +260,17 @@ export function TrackerPlanningGroups({
 					</TrackerPlanningDropArea>
 				))}
 			</TrackerPlanningDrag>
+			{asking && askedSprint && askedItem && (
+				<TrackerTakeOutDialog
+					taskKey={askedItem.key}
+					sprintName={askedSprint.name}
+					onConfirm={() => {
+						setAsking(null);
+						void move(askedItem, null, asking.placement);
+					}}
+					onCancel={() => setAsking(null)}
+				/>
+			)}
 			<p role="status" className="sr-only">
 				{said.text}
 			</p>

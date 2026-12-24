@@ -33,6 +33,8 @@ interface Props {
 	onAddTask: (epicId: number) => void;
 	onAddSprintTask: (sprint: TrackerSprint | null) => void;
 	onMoveTask: MoveTask;
+	/** Loads the project and its Tasks again. */
+	onReload: () => Promise<unknown>;
 }
 
 /** The project's sprints, if it uses them, and its Epics. Render it under a `key` of the project id. */
@@ -46,6 +48,7 @@ export function TrackerPlanningPanel({
 	onAddTask,
 	onAddSprintTask,
 	onMoveTask,
+	onReload,
 }: Props) {
 	const showToast = useShowToast();
 	const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
@@ -176,6 +179,7 @@ export function TrackerPlanningPanel({
 				items={items}
 				statuses={statuses}
 				onMoveTask={onMoveTask}
+				onReload={onReload}
 				onAddTask={onAddSprintTask}
 			/>
 			{sprintsEnabled ? (
