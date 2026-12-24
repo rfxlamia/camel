@@ -6,6 +6,7 @@ import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import type { useBoard } from "./BoardContext";
 import { deleteRefusal } from "./boardErrors";
 import type { ColumnPatch } from "./boardTypes";
+import { watchColumnCards } from "./columnFollowUp";
 import { BACKLOG_CHANGED_MESSAGE, NO_BACKLOG_MESSAGE } from "./taskBacklog";
 import type { WorkspaceTemplate } from "./templates";
 
@@ -24,7 +25,7 @@ export function useBoardPageActions({
 	/** The Epic that Board is filtered to: new tasks of the project join it. */
 	epicId?: number;
 }) {
-	const { cancelScheduledRefresh, refresh } = board;
+	const { cancelScheduledRefresh, columns, refresh } = board;
 	const [pickerState, setPickerState] = useState<
 		"idle" | "loading" | "success"
 	>("idle");
@@ -120,9 +121,16 @@ export function useBoardPageActions({
 	const onUpdateColumn = useCallback(
 		async (id: number, patch: ColumnPatch) => {
 			if (activeWorkspaceId === null) return;
+			cancelScheduledRefresh();
+			const column = columns?.find((col) => col.id === id);
+			// The settings form sends `isDone` with every save.
+			const followUp =
+				patch.isDone && !column?.isDone
+					? await watchColumnCards(activeWorkspaceId, column, "done")
+					: undefined;
 			try {
-				cancelScheduledRefresh();
 				await api.updateColumn(activeWorkspaceId, id, patch);
+				followUp?.();
 				await refresh();
 			} catch (err) {
 				showToast(
@@ -131,14 +139,19 @@ export function useBoardPageActions({
 				);
 			}
 		},
-		[activeWorkspaceId, cancelScheduledRefresh, refresh, showToast],
+		[activeWorkspaceId, cancelScheduledRefresh, columns, refresh, showToast],
 	);
 
 	const onDeleteColumn = useCallback(
 		async (id: number) => {
 			if (activeWorkspaceId === null) return;
+			cancelScheduledRefresh();
+			const followUp = await watchColumnCards(
+				activeWorkspaceId,
+				columns?.find((col) => col.id === id),
+				"deleted",
+			);
 			try {
-				cancelScheduledRefresh();
 				await api.deleteColumn(activeWorkspaceId, id);
 			} catch (err) {
 				showToast(
@@ -150,6 +163,7 @@ export function useBoardPageActions({
 				throw err;
 			}
 			showToast("Column deleted", "success");
+			followUp();
 			try {
 				await refresh();
 			} catch {
@@ -162,7 +176,7 @@ export function useBoardPageActions({
 				void refresh();
 			}
 		},
-		[activeWorkspaceId, cancelScheduledRefresh, refresh, showToast],
+		[activeWorkspaceId, cancelScheduledRefresh, columns, refresh, showToast],
 	);
 
 	const onAddColumn = useCallback(

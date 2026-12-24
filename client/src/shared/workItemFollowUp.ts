@@ -33,21 +33,40 @@ function categoryOf(item: FollowedItem): string | null {
 	return item.status?.category ?? item.statusCategory ?? null;
 }
 
-function isOpen(item: FollowedItem): boolean {
+export function isOpenItem(item: FollowedItem): boolean {
 	const category = categoryOf(item);
 	return category !== "completed" && category !== "canceled";
+}
+
+/** One warning for the items that were just completed, or undefined. */
+export function checklistWarningText(
+	completed: readonly FollowedItem[],
+): string | undefined {
+	const withRest = completed.filter(
+		({ checklist }) => checklist && checklist.total > checklist.done,
+	);
+	const left = withRest.reduce(
+		(sum, { checklist }) =>
+			checklist ? sum + checklist.total - checklist.done : sum,
+		0,
+	);
+	if (left === 0) return undefined;
+	const subject =
+		withRest.length === 1
+			? `${withRest[0].key ?? "This task"} is`
+			: `${withRest.length} tasks are`;
+	return `${subject} done with ${left} unchecked checklist ${left === 1 ? "item" : "items"}.`;
 }
 
 function checklistWarning(
 	before: FollowedItem,
 	after: FollowedItem | null,
 ): string | undefined {
-	if (!after || categoryOf(after) !== "completed") return undefined;
-	if (categoryOf(before) === "completed") return undefined;
-	const { done, total } = after.checklist ?? { done: 0, total: 0 };
-	const left = total - done;
-	if (left <= 0) return undefined;
-	return `${after.key ?? "This task"} is done with ${left} unchecked checklist ${left === 1 ? "item" : "items"}.`;
+	const completed =
+		after &&
+		categoryOf(after) === "completed" &&
+		categoryOf(before) !== "completed";
+	return completed ? checklistWarningText([after]) : undefined;
 }
 
 /** The Task, when it is open and none of its Subtasks is. */
@@ -57,7 +76,7 @@ async function readyTask(
 ): Promise<WorkItem | null> {
 	const task = await api.getWorkItem(workspaceId, key);
 	const { done, total } = task.subtasks ?? { done: 0, total: 0 };
-	return isOpen(task) && done >= total ? task : null;
+	return isOpenItem(task) && done >= total ? task : null;
 }
 
 async function completeOffered(
@@ -129,7 +148,7 @@ export async function followUpWrite(
 ): Promise<void> {
 	const warning = checklistWarning(before, after);
 	const closedSubtask =
-		before.parent && isOpen(before) && (!after || !isOpen(after));
+		before.parent && isOpenItem(before) && (!after || !isOpenItem(after));
 	const asked =
 		closedSubtask && before.parent
 			? await offerToComplete(workspaceId, before.parent.key, warning, complete)
