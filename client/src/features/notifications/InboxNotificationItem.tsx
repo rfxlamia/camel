@@ -6,6 +6,7 @@ import {
 	Inbox,
 	type LucideIcon,
 	MessageSquare,
+	Repeat,
 	Reply,
 	TriangleAlert,
 	UserCheck,
@@ -64,6 +65,11 @@ const TYPE_META: Record<AppNotificationType, TypeMeta> = {
 		icon: Reply,
 		chip: "bg-accent-100 text-accent-700",
 		label: "Balasan",
+	},
+	sprint_changed: {
+		icon: Repeat,
+		chip: "bg-info-100 text-info-900",
+		label: "Perubahan sprint",
 	},
 };
 

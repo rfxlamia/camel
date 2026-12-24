@@ -73,6 +73,23 @@ export function pushNotificationToUser(
 	}
 }
 
+/**
+ * An unread notification got new content. Sent without an id: that would move
+ * a page's place in the stream back, and it would get newer ones again.
+ */
+export function pushNotificationUpdate(
+	userId: number,
+	workspaceId: number,
+	notification: Record<string, unknown>,
+): void {
+	const event = `event: notification.updated\ndata: ${JSON.stringify(notification)}\n\n`;
+	for (const client of clients) {
+		if (client.userId === userId && client.workspaceId === workspaceId) {
+			client.res.write(event);
+		}
+	}
+}
+
 export function pushReadEvent(
 	userId: number,
 	workspaceId: number,

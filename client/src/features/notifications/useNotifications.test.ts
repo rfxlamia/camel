@@ -107,6 +107,27 @@ describe("useNotifications", () => {
 		vi.clearAllMocks();
 	});
 
+	it("shows new content of an unread notification without counting it again (#409)", async () => {
+		const { useNotifications } = await import("./useNotifications");
+		const { result } = renderHook(() => useNotifications(3));
+		await waitFor(() => expect(result.current.notifications).toHaveLength(1));
+		act(() =>
+			MockEventSource.latest().emit("notification.updated", {
+				...sampleNotification,
+				title: "Budi changed Sprint 4: 2 tasks added",
+				project_id: 9,
+			}),
+		);
+		expect(result.current.notifications).toEqual([
+			expect.objectContaining({
+				id: 10,
+				title: "Budi changed Sprint 4: 2 tasks added",
+				projectId: 9,
+			}),
+		]);
+		expect(result.current.unreadCount).toBe(1);
+	});
+
 	it("notifies subscribers with normalized event data and isolates throwing listeners", async () => {
 		const { useNotifications } = await import("./useNotifications");
 		const { result } = renderHook(() => useNotifications(1));

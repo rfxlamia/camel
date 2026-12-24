@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { readNotification } from "./notificationSnapshot";
+import { readNotification, replaceNotification } from "./notificationSnapshot";
 import type {
 	AppNotification,
 	NotificationsResponse,
@@ -59,5 +59,25 @@ describe("readNotification (#379)", () => {
 			1,
 		);
 		expect(readNotification(1)(before)).toBe(before);
+	});
+});
+
+describe("replaceNotification (#409)", () => {
+	it("changes the shown row and leaves the unread number", () => {
+		const before = snapshot([row(1, false), row(2, false)], 2);
+		const after = replaceNotification({ ...row(2, false), title: "new" })(
+			before,
+		);
+		expect(after.notifications.map((n) => n.title)).toEqual(["t", "new"]);
+		expect(after.unreadCount).toBe(2);
+		expect(replaceNotification(row(9, false))(before)).toEqual(before);
+	});
+
+	it("does not make a row unread that was read meanwhile", () => {
+		const readAt = "2026-12-19T01:00:00.000Z";
+		const after = replaceNotification(row(1, false))(
+			snapshot([row(1, false, readAt)], 0),
+		);
+		expect(after.notifications[0].readAt).toBe(readAt);
 	});
 });

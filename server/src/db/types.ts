@@ -182,21 +182,6 @@ export interface Columns {
 	workspace_id: number;
 }
 
-export interface Notifications {
-	actor_id: number | null;
-	board_id: number | null;
-	body: string | null;
-	card_id: number | null;
-	created_at: Generated<Timestamp>;
-	id: Generated<number>;
-	read_at: Timestamp | null;
-	source_deleted: Generated<boolean>;
-	title: string;
-	type: string;
-	user_id: number;
-	workspace_id: number;
-}
-
 export interface Sessions {
 	created_at: Generated<Timestamp>;
 	expires_at: Timestamp;
@@ -285,7 +270,6 @@ export interface DB extends CollabTables, GithubTables, TrackerTables {
 	cards: Cards;
 	columns: Columns;
 	focus_sessions: FocusSessions;
-	notifications: Notifications;
 	sessions: Sessions;
 	settings: Settings;
 	users: Users;

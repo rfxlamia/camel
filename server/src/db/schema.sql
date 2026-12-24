@@ -1316,10 +1316,25 @@ CREATE TABLE IF NOT EXISTS tracker_sprint_events (
     'moved_on', 'closed')),
   destination_name TEXT,
   actor_id         INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+  -- When managers were told of an added or removed Task; the only later change.
+  noticed_at       TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS idx_tracker_sprint_events_sprint
   ON tracker_sprint_events (sprint_id, id);
+CREATE INDEX IF NOT EXISTS idx_tracker_sprint_events_unnoticed
+  ON tracker_sprint_events (sprint_id, actor_id)
+  WHERE noticed_at IS NULL AND kind IN ('added', 'removed')
+    AND actor_id IS NOT NULL;
+
+-- Notifications about a sprint open its project's Planning.
+ALTER TABLE notifications
+  ADD COLUMN IF NOT EXISTS sprint_id INTEGER
+    REFERENCES tracker_sprints(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS project_id INTEGER
+    REFERENCES tracker_projects(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_notifications_sprint
+  ON notifications (sprint_id, user_id) WHERE sprint_id IS NOT NULL;
 
 -- Writes the log above for every path that changes a Task of a running sprint.
 -- Ending a sprint sets ended_at before it moves the Tasks, so that writes none.

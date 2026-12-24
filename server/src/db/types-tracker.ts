@@ -85,6 +85,7 @@ export interface TrackerSprintEvents {
 		| "canceled"
 		| "moved_on"
 		| "closed";
+	noticed_at: Timestamp | null;
 	sprint_id: number;
 	title: string;
 	workspace_name: string;

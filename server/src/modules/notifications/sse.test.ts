@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "../../db/kysely.js";
 import {
 	pushNotificationToUser,
+	pushNotificationUpdate,
 	pushReadAllEvent,
 	sseNotificationHandler,
 } from "./sse.js";
@@ -17,6 +18,30 @@ describe("pushNotificationToUser — user-keyed isolation", () => {
 		closeHandlers.forEach((fn) => fn());
 		closeHandlers.length = 0;
 		vi.clearAllMocks();
+	});
+
+	it("sends an update without an id, which would rewind the stream (#409)", async () => {
+		const write = vi.fn();
+		let close = () => {};
+		const req = {
+			user: { id: 5 },
+			params: { workspaceId: "1" },
+			headers: {},
+			on: (_event: string, cb: () => void) => {
+				close = cb;
+			},
+		} as unknown as Request;
+		await sseNotificationHandler(req, {
+			writeHead: vi.fn(),
+			write,
+		} as unknown as Response);
+		closeHandlers.push(() => close());
+		write.mockClear();
+		pushNotificationUpdate(5, 1, { id: 42 });
+		pushNotificationUpdate(6, 1, { id: 43 });
+		expect(write.mock.calls).toEqual([
+			['event: notification.updated\ndata: {"id":42}\n\n'],
+		]);
 	});
 
 	it("delivers to matching userId only — other connected users are NOT notified", async () => {

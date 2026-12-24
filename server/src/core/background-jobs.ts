@@ -3,6 +3,7 @@ import { pruneWebhookDeliveries } from "../modules/github/index.js";
 import {
 	initNotificationService,
 	startDueDateScheduler,
+	startSprintChangeNotices,
 } from "../modules/notifications/index.js";
 import { initRealtime } from "../realtime.js";
 
@@ -10,6 +11,7 @@ const SESSION_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 let cleanupInterval: ReturnType<typeof setInterval> | undefined;
 let dueDateSchedulerInterval: ReturnType<typeof setInterval> | undefined;
+let sprintChangesInterval: ReturnType<typeof setInterval> | undefined;
 
 async function dailyCleanup(): Promise<void> {
 	await cleanupExpiredSessions();
@@ -27,6 +29,7 @@ export async function startBackgroundJobs(): Promise<void> {
 	await initRealtime();
 	initNotificationService();
 	dueDateSchedulerInterval = startDueDateScheduler();
+	sprintChangesInterval = startSprintChangeNotices();
 
 	// Clean up expired sessions and old GitHub delivery ids on startup, then
 	// every 24 hours. Neither throws.
@@ -38,6 +41,8 @@ export async function startBackgroundJobs(): Promise<void> {
 export function stopBackgroundJobs(): void {
 	if (cleanupInterval) clearInterval(cleanupInterval);
 	if (dueDateSchedulerInterval) clearInterval(dueDateSchedulerInterval);
+	if (sprintChangesInterval) clearInterval(sprintChangesInterval);
 	cleanupInterval = undefined;
 	dueDateSchedulerInterval = undefined;
+	sprintChangesInterval = undefined;
 }
