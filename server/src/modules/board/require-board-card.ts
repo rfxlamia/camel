@@ -1,20 +1,52 @@
 import { sql } from "kysely";
-import type { DBExecutor } from "../../db/kysely.js";
+import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
+import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 
 /**
  * Workspace-scoped lookup of a live board card. Column-less items (tracker-native
  * rows with `cards.column_id IS NULL`) are not board cards and resolve to `null`,
  * so every `/cards/*` route reports them with its existing 404 not-found shape.
- *
- * Pass `lock: true` inside a transaction to take `FOR UPDATE`.
  */
 export async function requireBoardCard(
 	dbExec: DBExecutor,
 	workspaceId: number,
 	cardId: number,
-	opts: { lock?: boolean } = {},
 ) {
-	let query = dbExec
+	return asBoardCard(
+		await boardCardQuery(dbExec, workspaceId, cardId).executeTakeFirst(),
+	);
+}
+
+/**
+ * The same lookup with the card locked `FOR UPDATE`. It locks the workspace
+ * first, as project deletion does, so the two cannot deadlock (#532).
+ */
+export async function lockBoardCard(
+	trx: DBTransaction,
+	workspaceId: number,
+	cardId: number,
+) {
+	await shareWorkspaceLock(trx, workspaceId);
+	return asBoardCard(
+		await boardCardQuery(trx, workspaceId, cardId)
+			.forUpdate()
+			.executeTakeFirst(),
+	);
+}
+
+function asBoardCard<T extends { column_id: number | null }>(
+	row: T | undefined,
+) {
+	if (!row || row.column_id === null) return null;
+	return { ...row, column_id: row.column_id };
+}
+
+function boardCardQuery(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	cardId: number,
+) {
+	return dbExec
 		.selectFrom("cards")
 		.select([
 			"id",
@@ -35,8 +67,4 @@ export async function requireBoardCard(
 		.where("workspace_id", "=", workspaceId)
 		.where("column_id", "is not", null)
 		.where("deleted_at", "is", null);
-	if (opts.lock) query = query.forUpdate();
-	const row = await query.executeTakeFirst();
-	if (!row || row.column_id === null) return null;
-	return { ...row, column_id: row.column_id };
 }

@@ -11,7 +11,7 @@ import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { hasSubtasks, lockParentToOpen } from "../../lib/work-item-subtasks.js";
 import { placeMovedCard } from "./card-move-position.js";
 import { resolveMoveStatus } from "./card-move-status.js";
-import { requireBoardCard } from "./require-board-card.js";
+import { lockBoardCard } from "./require-board-card.js";
 
 export type MoveResult =
 	| { kind: "not_found_card" }
@@ -44,9 +44,7 @@ export async function moveCard(
 	const { workspaceId, cardId, toColumnId, index, version, withSubtasks } =
 		input;
 	await setSprintLogActor(trx, input.actor);
-	const card = await requireBoardCard(trx, workspaceId, cardId, {
-		lock: true,
-	});
+	const card = await lockBoardCard(trx, workspaceId, cardId);
 	if (!card) return { kind: "not_found_card" };
 
 	if (version !== undefined && card.version !== version) {

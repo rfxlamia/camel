@@ -38,6 +38,7 @@ function chainable(result: unknown, onExecute?: () => void) {
 		"orderBy",
 		"forUpdate",
 		"forShare",
+		"forKeyShare",
 		"returning",
 		"innerJoin",
 		"leftJoin",

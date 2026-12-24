@@ -14,7 +14,7 @@ import {
 	existingCardMultipartMiddleware,
 	uploadExistingCardAttachments,
 } from "./card-attachment-upload.js";
-import { requireBoardCard } from "./require-board-card.js";
+import { lockBoardCard } from "./require-board-card.js";
 
 export {
 	attachmentOwnershipGuard,
@@ -70,9 +70,7 @@ async function deleteAttachment(req: Request, res: Response): Promise<void> {
 				originalPath: string;
 		  };
 	const result: DeleteResult = await db.transaction().execute(async (trx) => {
-		const card = await requireBoardCard(trx, workspaceId, cardId, {
-			lock: true,
-		});
+		const card = await lockBoardCard(trx, workspaceId, cardId);
 		if (!card) return { kind: "not_found" };
 
 		const attachment = await trx

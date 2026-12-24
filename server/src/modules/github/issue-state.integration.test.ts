@@ -29,10 +29,22 @@ vi.mock("../../realtime.js", () => ({
 	workspacePresencePattern: vi.fn(),
 }));
 
+vi.mock("../../auth.js", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../../auth.js")>()),
+	requireAuth: (req: any, _res: any, next: any) => {
+		req.user = { id: 72701, username: "owner", displayName: "Owner" };
+		next();
+	},
+}));
+
+import express from "express";
+import request from "supertest";
 import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
+import { raceAt } from "../../lib/lock-race.test-support.js";
 import { logger } from "../../lib/logger.js";
 import { publishEvent } from "../../realtime.js";
+import { api } from "../../routes.js";
 import { connectionsForRepo } from "./issue-connections.js";
 import { createIssueCard } from "./issue-opened.js";
 import { parseIssuesPayload } from "./issue-payload.js";
@@ -102,6 +114,30 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				cardId: card!.id,
 				payload: { key: expect.stringMatching(/-\d+$/) },
 			});
+		});
+
+		it("does not deadlock with deleting the card's project (#532)", async () => {
+			const { rows } = await pool.query(
+				`INSERT INTO tracker_projects (workspace_id, name, position)
+				 VALUES ($1, 'Release', 1000) RETURNING id`,
+				[WORKSPACE_ID],
+			);
+			await pool.query(
+				"UPDATE cards SET project_id = $2 WHERE workspace_id = $1",
+				[WORKSPACE_ID, rows[0].id],
+			);
+			const [closed, deleted] = await raceAt(
+				"card_events",
+				() => deliver(issueBody(fx, 7, "closed")),
+				() =>
+					request(express().use(express.json(), api))
+						.delete(
+							`/workspaces/${WORKSPACE_ID}/tracker/projects/${rows[0].id}`,
+						)
+						.send({}),
+			);
+			expect([closed.status, deleted.status]).toEqual([200, 204]);
+			expect((await cards())[0]!.column_id).toBe(fx.doneColumnId);
 		});
 
 		it("logs both in the running sprint of the card (#409)", async () => {
