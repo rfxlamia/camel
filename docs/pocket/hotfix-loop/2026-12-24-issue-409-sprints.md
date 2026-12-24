@@ -15,11 +15,11 @@ Scenario numbers point to the spec. An AC holds only when every scenario it name
 
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
-| AC1 | Plan sprints: S1.1 to S1.9. Check: server integration tests for every rule and refusal, including 403 for create, edit, delete, start and end by a non-manager; client tests for the forms and that a non-manager sees none of those five actions. | FAILING | — |
+| AC1 | Plan sprints: S1.1 to S1.9. Check: server integration tests for every rule and refusal, including 403 for create, edit, delete, start and end by a non-manager; client tests for the forms and that a non-manager sees none of those five actions. | PASS | See "C10a result" (6c92263d) |
 | AC2 | Plan Tasks: S2.1 to S2.9. Every drag on Planning has an equal menu action for keyboard and touch. Check: server integration tests, as a member who is not a manager, for every rule and refusal (S2.5, S2.6, Subtask and Epic 400; stale version 409; a missing or full Backlog column creates nothing), comparing status, column, Board position and List position before and after each change; client tests for drag, the menu action, adding a Task, and which groups and Tasks show. | PASS | See "C5b result" (186ec655) |
 | AC3 | Start and run: S3.1 to S3.6. Check: server integration tests, S3.3 with two concurrent requests; client test for starting and the overdue mark. | PASS | See "C9 result" (b5c3502f) |
 | AC4 | Change a running sprint: S3.7, S3.7b, S3.8, S3.9. Check: server integration tests: adding and taking out by a member who is not a manager records actor, time and direction, also for a Task created in the running sprint; taking out a completed Task with a stale version gets 409; completing, reopening and canceling record their time and the Task stays; one test per write path (Board PATCH, move and delete; Tracker PATCH and delete; My Work; column change and column deletion; GitHub; project deletion for planned sprints; reopening a completed Task by creating or reopening a Subtask under it); deleting a workspace that has a running sprint with Tasks succeeds; every departure path (Board PATCH and delete, Tracker PATCH and delete, column deletion, project deletion) clears the sprint of a Task in a planned sprint, and each path a member can trigger on a running sprint records that member as actor. Client tests on Planning: taking out a completed Task asks, canceling the question changes nothing, and a canceled Task does not ask. | PASS | See "C9 result" (b5c3502f) |
-| AC5 | End: S4.1 to S4.9. Starting an ended sprint is refused with 409 and changes nothing. Check: server integration tests; S4.3 with a forced failure after the new sprint is created that leaves no change; S4.7 with repeated concurrent completes, adds and moves, asserting after each run no 500, no open Task left in the ended sprint, and a history that matches what each response reported; client test for the summary and choices. | FAILING | — |
+| AC5 | End: S4.1 to S4.9. Starting an ended sprint is refused with 409 and changes nothing. Check: server integration tests; S4.3 with a forced failure after the new sprint is created that leaves no change; S4.7 with repeated concurrent completes, adds and moves, asserting after each run no 500, no open Task left in the ended sprint, and a history that matches what each response reported; client test for the summary and choices. | PASS | See "C10a result" (6c92263d) |
 | AC6 | History: S5.1, S5.2. Check: server integration test that reads the history, applies every change S5.2 names and reads the same again; client test. | FAILING | — |
 | AC7 | Notify managers: S6.1 to S6.5. Check: server integration tests, S6.2 also with concurrent changes, S6.5 with one test per departure path (Board PATCH and delete, Tracker PATCH and delete, column deletion), each also showing that the actor is not notified; client test for the text and the link. | FAILING | — |
 | AC8 | Reminders: S6.6. Check: server integration tests with a workspace time zone other than UTC: start-day and end-day reminders, none for a sprint already started on its start day, recipients per S6.4, and one reminder when two runs happen at once; client test that a reminder opens the project's Planning. | FAILING | — |
@@ -49,8 +49,8 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C7 | Server: end a sprint with carry-over, safe against concurrent changes | — | AC1, AC5, AC10, AC12 | DONE | f19cf770 |
 | C8 | Server: history of ended sprints | — | AC6, AC10 | DONE | 367139bb |
 | C9 | Client: start, overdue, the question before taking out a completed Task | AC3, AC4 | AC1, AC12 | DONE | b5c3502f |
-| C10a | Client: End sprint with summary and choices | AC1, AC5 | AC12 | IN_PROGRESS | — |
-| C10b | Client: history of ended sprints | AC6 | AC12 | TODO | — |
+| C10a | Client: End sprint with summary and choices | AC1, AC5 | AC12 | DONE | 6c92263d |
+| C10b | Client: history of ended sprints | AC6 | AC12 | IN_PROGRESS | — |
 | C11 | Notifications to managers, server and inbox | AC7 | — | TODO | — |
 | C12 | Reminders on the planned start and end day | AC8 | AC10 | TODO | — |
 | C13 | Sprint filter in the project and workspace views, with the server list of running and planned sprints it needs | AC9 | AC10 | TODO | — |
@@ -270,6 +270,26 @@ Files: `TrackerSprintSection.tsx`, `TrackerSprintsPanel.tsx`, `TrackerPlanningGr
 - 2026-12-24 C9 DONE b5c3502f. Client: `TrackerSprintsPanel.test.tsx` 20 passed, `TrackerPlanningGroups.test.tsx` 27, `useTaskPlanning.test.ts` 21, `projectSaveError.test.ts` 2, `TrackerPlanningPanel.test.tsx` 15, `TrackerProjectPresetDialog.test.tsx` 33, `TrackerProjectPage.test.tsx` 159. `make check`, `make typecheck` → exit 0.
 - Browser, made-up data: a start without dates was refused and kept the focus, a start with dates showed "Running" and moved the focus to the heading, an old end date showed "Overdue", the question opened with the focus on Cancel, and Escape gave it back to the Task's menu.
 - AC3: server part in "C6a result", client part here. AC4: server part in "C6b result", client part here. Both are checked again at the closing gate.
+
+- 2026-12-24 C10a plan review round 1: APPROVED, 0 CRITICAL, 5 WARNING, all applied: the dialog watches the sprint itself and stays while its own save runs, the focus target is set only once the sprint is gone, no destination is sent without open Tasks, `change` gets the sprint out of the answer, and 404 and conflicts have their own texts.
+
+### C10a reviewed plan
+
+1. **Button**: managers get "End sprint" on the running sprint, in the place of Start. It opens `TrackerSprintEndDialog` (new), on `ModalDialog`. Members see no such button.
+2. **Summary and choices (S4.1, S4.2)**: the dialog shows how many Tasks are completed, canceled and open, counted from the page's live Tasks. With open Tasks there is one select, "Move open tasks to", with "No sprint" (default), each planned sprint, and "New sprint"; below it each open Task (key, title) with its own select that starts at "Same as above". Without open Tasks it says that nothing needs to move and shows no selects. Texts say that ending cannot be undone.
+3. **Live and stale state (S4.4, S4.5)**: numbers and rows follow live changes while the dialog is open; choices are kept by Task id. Only choices of Tasks that are still listed are sent. A chosen sprint that is no longer planned stays chosen as "No longer available", so the server refuses it and its reason shows in the dialog; nothing is replaced silently.
+4. **Saving**: `endTrackerSprint(workspaceId, id, { version, moveTo, tasks })` with the sprint's current version, through `change`. While it runs the dialog is busy. A refusal or lost connection shows in the dialog, which stays open with its choices; the lists load again. Success closes it, says "Sprint 1 ended." as a toast, loads the project's Tasks again and moves the focus to "New sprint", because the section is gone. When someone else ended the sprint meanwhile, the existing `lostForm` effect closes the dialog with the reason; the own success must not trigger that message.
+5. **Size**: `TrackerSprintsPanel.tsx` has 271 lines, so starting moves to a hook, `useStartSprint.ts`, unchanged.
+
+Tests: new `TrackerSprintEndDialog.test.tsx` through the panel: numbers, default, all to a planned sprint, all to a new one, a single choice, no open Tasks, a Task completed or added while open, a choice of a Task that left, a destination that disappears, each refusal and a retry with the new version, ended by someone else, double click, focus. `TrackerSprintsPanel.test.tsx`: a member sees none of the five actions. Look at it in the browser, also at 390px.
+
+Files: `TrackerSprintEndDialog.tsx` (new), `useStartSprint.ts` (new), `TrackerSprintsPanel.tsx`, `TrackerSprintSection.tsx`, `trackerSprintApi.ts`, tests.
+
+### C10a result
+
+- 2026-12-24 C10a DONE 6c92263d. Client: `TrackerSprintEndDialog.test.tsx` 11 passed, `TrackerSprintsPanel.test.tsx` 20, `TrackerPlanningGroups.test.tsx` 27. `make check`, client type check → exit 0.
+- Browser, made-up data: the dialog showed the numbers and choices, Escape gave the focus back to "End sprint", ending moved the open Task to the end of Sprint 2 and the focus to "New sprint". At 390px with 33 open Tasks the dialog scrolled to its buttons without sideways scrolling.
+- AC1: server part in the C1 and C2 results, client part in C2, C9 and here. AC5: server part in "C7 result", client part here. Both are checked again at the closing gate.
 
 ## Amendments
 
