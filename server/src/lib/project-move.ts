@@ -161,6 +161,8 @@ async function readMove(
  * project answers `move` until `confirmed` is the token of what is stored now;
  * then its links are gone, and the caller writes the rest: `clearsEpic` says
  * that the Epic goes too, and the `cards_leave_sprint` trigger ends the sprint.
+ * After the commit of a move (`leftProject`), publish `tracker.project.updated`:
+ * the Epics and links of both projects changed, not only this Task.
  * Nothing is written before any other answer. Run the transaction in
  * `retryWhileBusy`.
  */
@@ -168,19 +170,22 @@ export async function settleTaskPlacement(
 	trx: DBTransaction,
 	input: Placement,
 ): Promise<
-	{ error: string } | { move: ProjectMove } | { clearsEpic: boolean }
+	| { error: string }
+	| { move: ProjectMove }
+	| { leftProject: boolean; clearsEpic: boolean }
 > {
 	const { workspaceId, actor, card, projectId } = input;
 	const from = card.project_id;
-	const leaves = from !== null && projectId !== undefined && projectId !== from;
+	const leftProject =
+		from !== null && projectId !== undefined && projectId !== from;
 	const clearsEpic =
-		leaves && input.epicId === undefined && card.epic_id !== null;
+		leftProject && input.epicId === undefined && card.epic_id !== null;
 	const error = await taskEpicError(trx, workspaceId, card, {
 		epicId: clearsEpic ? null : input.epicId,
 		projectId,
 	});
 	if (error) return { error };
-	if (!leaves) return { clearsEpic };
+	if (!leftProject) return { leftProject, clearsEpic };
 
 	const to =
 		projectId === null
@@ -197,5 +202,5 @@ export async function settleTaskPlacement(
 		{ actor, workspaceId, projectId: from, taskId: card.id },
 		links,
 	);
-	return { clearsEpic };
+	return { leftProject, clearsEpic };
 }

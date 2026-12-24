@@ -12,6 +12,7 @@ import {
 } from "../../lib/card-response.js";
 import { confirmMoveField, projectMoveAnswer } from "../../lib/project-move.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
+import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
 import { cardIdParam } from "./board-schemas.js";
@@ -108,6 +109,12 @@ cardsUpdateRouter.patch(
 			actor: req.user!,
 			cardId: id,
 		});
+		if (result.leftProject) {
+			await publishEvent(workspaceId, {
+				type: "tracker.project.updated",
+				actor: req.user!,
+			});
+		}
 
 		const assigneesByCard = await loadCardAssigneesForCards(db, [id]);
 		const currentAssigneeIds = (assigneesByCard.get(id) ?? []).map((a) => a.id);

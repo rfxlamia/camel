@@ -39,6 +39,8 @@ export type CardUpdateResult =
 			prevDueDate: string | null | undefined;
 			prevAssigneeIds: number[];
 			assigneeSync?: { added: number[] };
+			/** The Task moved out of a project (#478). */
+			leftProject: boolean;
 	  };
 
 export async function writeCardUpdate(
@@ -78,6 +80,7 @@ export async function writeCardUpdate(
 
 	const trxSetFields = { ...setFields };
 	const changed = { ...flags };
+	let leftProject = false;
 	if (changesPlacement) {
 		const placement = await resolveCardPlacement(
 			trx,
@@ -96,6 +99,7 @@ export async function writeCardUpdate(
 		}
 		if ("move" in placement) return { kind: "move", move: placement.move };
 		Object.assign(trxSetFields, placement.fields);
+		leftProject = placement.leftProject;
 		changed.hasEpicId ||= "epic_id" in placement.fields;
 	}
 
@@ -197,5 +201,6 @@ export async function writeCardUpdate(
 		prevDueDate,
 		prevAssigneeIds,
 		assigneeSync,
+		leftProject,
 	};
 }

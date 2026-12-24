@@ -142,5 +142,8 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 		actor,
 		trackerItemId: existing.id,
 	});
+	if (result.leftProject) {
+		await publishEvent(workspaceId, { type: "tracker.project.updated", actor });
+	}
 	res.json(item);
 }

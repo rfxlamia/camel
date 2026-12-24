@@ -25,7 +25,8 @@ export type TrackerUpdateWriteResult =
 	| { kind: "conflict" }
 	| { kind: "refused"; error: string }
 	| { kind: "move"; move: ProjectMove }
-	| { kind: "ok" };
+	/** `leftProject`: the Task moved out of a project (#478). */
+	| { kind: "ok"; leftProject: boolean };
 
 export type TrackerUpdateWriteInput = {
 	workspaceId: number;
@@ -98,9 +99,11 @@ async function derivedFields(
 type Placement =
 	/** `stored` is missing when the item is stale or gone: the guarded UPDATE
 	 * says which. */
-	| { stored?: Bucket; clearsEpic: boolean }
+	| { stored?: Bucket; leftProject: boolean; clearsEpic: boolean }
 	| { error: string }
 	| { move: ProjectMove };
+
+const UNSETTLED = { leftProject: false, clearsEpic: false };
 
 /**
  * Whether the item may take its new project, phase and Epic, or the move that
@@ -113,7 +116,7 @@ async function resolvePlacement(
 	const { parsed, workspaceId, existing } = input;
 	const epicId = parsed.setFields.epic_id as number | null | undefined;
 	if (!parsed.projectPhase && epicId === undefined) {
-		return { clearsEpic: false };
+		return UNSETTLED;
 	}
 	// Project deletion locks the workspace before its cards.
 	await shareWorkspaceLock(trx, workspaceId);
@@ -126,9 +129,9 @@ async function resolvePlacement(
 		.where("deleted_at", "is", null)
 		.forNoKeyUpdate()
 		.executeTakeFirst();
-	if (!locked) return { clearsEpic: false };
+	if (!locked) return UNSETTLED;
 	if (input.version !== undefined && input.version !== locked.version) {
-		return { clearsEpic: false };
+		return UNSETTLED;
 	}
 	if (locked.item_type === "subtask") {
 		return { error: SUBTASK_PLACEMENT_MESSAGE };
@@ -211,5 +214,5 @@ export async function writeTrackerUpdate(
 			},
 		},
 	);
-	return { kind: "ok" };
+	return { kind: "ok", leftProject: placement.leftProject };
 }

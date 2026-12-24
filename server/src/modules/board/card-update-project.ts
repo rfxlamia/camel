@@ -37,7 +37,9 @@ export async function resolveCardPlacement(
 		confirmMove: string | undefined;
 	},
 ): Promise<
-	{ fields: PlacementFields } | { error: string } | { move: ProjectMove }
+	| { fields: PlacementFields; leftProject: boolean }
+	| { error: string }
+	| { move: ProjectMove }
 > {
 	if (
 		card.item_type === "subtask" &&
@@ -51,9 +53,9 @@ export async function resolveCardPlacement(
 			: {};
 	if ("error" in parsed) return { error: parsed.error };
 	const { projectId, phaseId } = parsed;
-	let clearsEpic = false;
+	let settled = { leftProject: false, clearsEpic: false };
 	if (change.version === undefined || change.version === card.version) {
-		const settled = await settleTaskPlacement(trx, {
+		const answer = await settleTaskPlacement(trx, {
 			workspaceId,
 			actor: change.actor,
 			card,
@@ -61,14 +63,15 @@ export async function resolveCardPlacement(
 			epicId: change.epicId,
 			confirmed: change.confirmMove,
 		});
-		if (!("clearsEpic" in settled)) return settled;
-		clearsEpic = settled.clearsEpic;
+		if (!("clearsEpic" in answer)) return answer;
+		settled = answer;
 	}
 	return {
 		fields: {
 			...(projectId !== undefined && { project_id: projectId }),
 			...(phaseId !== undefined && { phase_id: phaseId }),
-			...(clearsEpic && { epic_id: null }),
+			...(settled.clearsEpic && { epic_id: null }),
 		},
+		leftProject: settled.leftProject,
 	};
 }
