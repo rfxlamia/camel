@@ -45,7 +45,7 @@ Left to other issues: conversion, changing a Subtask's parent, archive, guided d
 | C1 | Server: Subtask rows, see C1a and C1b | — | — | SPLIT | — |
 | C1a | Server: Subtask rows with database rules, create and list API, inherited project and Epic, parent key and progress counts in List, detail and Board payloads | AC1 | AC2, AC3, AC4, AC6 | DONE | 44bebbf7 |
 | C1b | Server: Subtasks kept out of Task reads, counts, WIP and metrics with a test per endpoint, unsupported writes and deletes refused, own metadata proven | AC2, AC3 | AC7 | DONE | 836a46b4 |
-| C2 | Server: My Work reads and completes Subtasks with parent context | — | AC5 | TODO | — |
+| C2 | Server: My Work reads and completes Subtasks with parent context | — | AC5 | DONE | dd8c7dc4 |
 | C3 | Server: a Task with open Subtasks cannot be completed, on every path | — | AC8 | TODO | — |
 | C4 | Server: confirmed atomic reopening of completed ancestors | — | AC9 | TODO | — |
 | C5 | Client: Subtasks on the detail page and expandable in both Lists | AC4 | AC7 | TODO | — |
@@ -83,5 +83,16 @@ Left to other issues: conversion, changing a Subtask's parent, archive, guided d
 - Board payload: `GET /board?subtasks=1` also returns Subtasks as cards; every column always carries `subtaskCount`, its live Subtasks, for the delete question of C6. Tests first, in new files that share the C1a harness: `tracker-subtask-exclusion.integration.test.ts` (work-item list and search, project, phase and milestone counts, Epic progress, workload and its item list, WIP at create, move and status change, metrics and history, chat and agent timestamps, star and search targets, dependency route) and `tracker-subtask-writes.integration.test.ts` (each refusal, deletes with a race, column delete rollback, project delete, moves with and without Subtasks including a rebalance, column role change, own title, description, status, priority, labels, assignees, dates, checklist, comments, attachments, activity and due reminder with the parent's row unchanged). Then the board, tracker, chat and agent suites, `make check` and typecheck.
 
 - 2026-12-24 C1b DONE 836a46b4. Verify: Subtask, chat tool, agent, notifications, board response and status change suites → 125 passed, 1 skipped; tracker, my-work and workload, then board, lib, chat, github, notifications and middleware integration files, run as three processes at once, showed failures of `tracker-dependency-moves` and `tracker-validation` (HTTP tests answered by another process's port) that pass 3 of 3 times alone; the other failures were expectations updated in this chunk. `make check` and typecheck pass. The agent, chat and reminder checks sit in those modules' own suites because the feature-module guard forbids deep imports.
+
+- 2026-12-24 C2 plan review round 1: APPROVED, 0 CRITICAL. Its 2 warnings are settled in the plan below.
+
+### C2 reviewed plan
+
+- C1a already puts assigned Subtasks, their parent and the inherited project and Epic into the My Work list, detail and count, because `selectWorkItemRows` and `selectBoardWorkItemRows` serve them. What is left: `core/my-work-mark-done.ts` finds only Tasks. Its filter becomes "not an Epic", so a Subtask can be marked done.
+- `modules/focus/focus-session-repo.ts` finds a Subtask in a column but not one without a column. No route makes a Subtask without a column, but both lookups should agree, so the second one also becomes "not an Epic".
+- Tests first, over HTTP with the shared Subtask harness, in `modules/tracker/tracker-subtask-my-work.integration.test.ts`: an assigned Subtask is one row in `/api/my-work` with its parent's key and title and the parent's project and Epic, also after the parent changes them; its parent, assigned to someone else, is not a row; the count is 1 and goes to 0 when it is done; detail opens by key; mark done moves it to the Done column, sets `done_at`, records one event and leaves the parent's row alone; a stale version answers 409; a former member and an unassigned member get 404; the Epic still answers 404 (existing Epic suite); a focus session starts on a Subtask. Red first are only mark done, in a column and on a Subtask stored without one, and the focus start on the one without a column; the rest pins what C1a did.
+- Then the my-work and focus suites, `make check` and typecheck.
+
+- 2026-12-24 C2 DONE dd8c7dc4. Verify: `tracker-subtask-my-work`, my-work, focus and `tracker-epic-exclusion` suites with RUN_INTEGRATION=1 → 215 passed (mark done failed with 404 before the change); `make check` and typecheck pass. AC5 stays FAILING until its client test in C6.
 
 ## Amendments
