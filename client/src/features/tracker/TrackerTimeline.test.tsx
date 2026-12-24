@@ -50,14 +50,20 @@ function item(patch: Partial<WorkItem> & { id: number }): WorkItem {
 	} as WorkItem;
 }
 
-function phase(id: number, name: string, position: number) {
+function phase(
+	id: number,
+	name: string,
+	position: number,
+	startDate: string | null = null,
+	endDate: string | null = startDate,
+) {
 	return {
 		id,
 		projectId: 1,
 		name,
 		subtitle: "",
-		startDate: null,
-		endDate: null,
+		startDate,
+		endDate,
 		position,
 		version: 1,
 		createdAt: "",
@@ -237,42 +243,39 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 		expect(screen.queryAllByTestId("timeline-today")).toHaveLength(0);
 	});
 
-	it("shows milestones in the window with a remove control", () => {
-		const onRemove = vi.fn();
-		const beta = {
+	it("marks a one-day phase in the window, even without tasks", () => {
+		const marked = {
 			id: 1,
-			projectId: 1,
-			name: "Beta",
-			startDate: "2026-12-10",
-			endDate: "2026-12-10",
-			createdAt: "",
-		};
-		renderTimeline([], "2026-12-09", {
-			milestones: [
-				beta,
-				{
-					...beta,
-					id: 2,
-					name: "GA",
-					startDate: "2027-01-20",
-					endDate: "2027-01-20",
-				},
+			phases: [
+				phase(10, "Design", 1),
+				phase(20, "Freeze", 2, "2026-12-10"),
+				phase(30, "Later", 3, "2027-01-20"),
+				phase(40, "Build", 4, "2026-12-08", "2026-12-12"),
 			],
-			onRemoveMilestone: onRemove,
-		});
-		const list = screen.getByRole("list", { name: "Milestones" });
-		expect(list.textContent).toContain("Beta");
-		expect(list.textContent).toContain("Dec 10");
-		expect(list.textContent).not.toContain("GA");
-		fireEvent.click(
-			within(list).getByRole("button", { name: "Remove milestone Beta" }),
+		} as unknown as TrackerProject;
+		render(
+			<TrackerTimeline
+				project={marked}
+				itemsByPhase={
+					new Map([[10, [item({ id: 1, startDate: "2026-12-08" })]]])
+				}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+			/>,
 		);
-		expect(onRemove).toHaveBeenCalledWith(beta);
+		const list = screen.getByRole("list", { name: "Phases" });
+		expect(list.textContent).toContain("Freeze");
+		expect(list.textContent).toContain("Dec 10");
+		expect(list.textContent).not.toContain("Later");
+		expect(list.textContent).not.toContain("Build");
+		// The task-less phase still has its group in the sidebar.
+		expect(screen.getAllByRole("group", { name: "Freeze" })).toHaveLength(2);
 	});
 
-	it("shows no milestone list when none is in view", () => {
+	it("shows no phase marker list when no one-day phase is in view", () => {
 		renderTimeline([]);
-		expect(screen.queryByRole("list", { name: "Milestones" })).toBe(null);
+		expect(screen.queryByRole("list", { name: "Phases" })).toBe(null);
 	});
 });
 
@@ -426,48 +429,47 @@ describe("timeline header and grid (AC4)", () => {
 	});
 });
 
-describe("timeline milestones (AC5)", () => {
-	it("draws a milestone as a diamond with its name and a dashed line", () => {
-		renderTimeline([item({ id: 1, startDate: "2026-12-08" })], "2026-12-09", {
-			milestones: [
-				{
-					id: 1,
-					projectId: 1,
-					name: "Beta",
-					startDate: "2026-12-10",
-					endDate: "2026-12-10",
-					createdAt: "",
-				},
+describe("timeline phase markers (#408)", () => {
+	function renderMarked(dates: string[]) {
+		const marked = {
+			id: 1,
+			phases: [
+				phase(10, "Design", 1),
+				...dates.map((date, i) => phase(20 + i, `Phase ${i}`, 2 + i, date)),
 			],
-		});
-		const list = screen.getByRole("list", { name: "Milestones" });
+		} as unknown as TrackerProject;
+		render(
+			<TrackerTimeline
+				project={marked}
+				itemsByPhase={
+					new Map([[10, [item({ id: 1, startDate: "2026-12-08" })]]])
+				}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-18"
+			/>,
+		);
+		return screen.getByRole("list", { name: "Phases" });
+	}
+
+	it("draws a one-day phase as a diamond with its name and a dashed line", () => {
+		const list = renderMarked(["2026-12-10"]);
 		const diamond = within(list).getByTestId("gantt-milestone-diamond");
 		expect(diamond.classList.contains("rotate-45")).toBe(true);
-		expect(diamond.parentElement?.textContent).toContain("Beta");
-		// The name sits in its own element, apart from its hidden date and the
-		// remove button, so a whole-text match on "Beta" finds it.
-		expect(
-			within(list).getByText((_, el) => el?.textContent === "Beta"),
-		).toBeTruthy();
+		expect(diamond.parentElement?.textContent).toContain("Phase 0");
 		const line = within(list).getByTestId("gantt-milestone-line");
 		expect(line.classList.contains("border-dashed")).toBe(true);
+		expect(within(list).queryByRole("button")).toBe(null);
 	});
 
-	it("stacks overlapping milestone labels in their own lane", () => {
-		renderTimeline([item({ id: 1, startDate: "2026-12-08" })], "2026-12-18", {
-			milestones: ["2026-12-17", "2026-12-18", "2026-12-18", "2026-12-20"].map(
-				(date, id) => ({
-					id,
-					projectId: 1,
-					name: `Milestone ${id}`,
-					startDate: date,
-					endDate: date,
-					createdAt: "",
-				}),
-			),
-		});
-		expect(screen.getByText("Milestones")).toBeTruthy();
-		const list = screen.getByRole("list", { name: "Milestones" });
+	it("stacks overlapping marker labels in their own lane", () => {
+		const list = renderMarked([
+			"2026-12-17",
+			"2026-12-18",
+			"2026-12-18",
+			"2026-12-20",
+		]);
+		expect(screen.getByText("Phases")).toBeTruthy();
 		const markers = within(list).getAllByRole("listitem");
 		expect(new Set(markers.map((marker) => marker.style.top)).size).toBe(4);
 	});

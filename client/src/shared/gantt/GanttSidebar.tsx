@@ -11,7 +11,7 @@ export function GanttSidebar({
 }: {
 	itemCount: number;
 	title?: string;
-	/** False leaves out the Milestones lane (and the timeline must too). */
+	/** False leaves out the Phases lane (and the timeline must too). */
 	showMilestones?: boolean;
 	children: ReactNode;
 }) {
@@ -37,7 +37,7 @@ export function GanttSidebar({
 						aria-hidden
 						className="size-2.5 shrink-0 rotate-45 rounded-[3px] border border-primary-500 bg-primary-100 shadow-[inset_0_1px_0_rgb(255_255_255/0.8)]"
 					/>
-					Milestones
+					Phases
 				</div>
 			)}
 			{children}

@@ -197,7 +197,6 @@ export default function TrackerProjectPage() {
 							allItemsByPhase={data.itemsByPhase}
 							onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
 							onReschedule={data.rescheduleItem}
-							onRefused={data.showRefusal}
 							onReload={loadData}
 						/>
 					)}

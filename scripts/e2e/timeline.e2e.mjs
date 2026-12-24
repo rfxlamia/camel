@@ -7,7 +7,7 @@
 // connector that never blocks the bars it crosses, a loop is refused, and a
 // date moved into conflict is marked without moving any other task.
 //
-// The settings tests run around the milestone test on purpose. Page loads and
+// The settings tests run around the phase test on purpose. Page loads and
 // sign-ins share a tight /api/auth budget in CI (see workspace-a11y.e2e.mjs),
 // so they use that test's page load instead of adding one.
 //
@@ -318,14 +318,14 @@ test("sprint planning can be turned on for one of two projects", async () => {
 	await closeSettings(dialog);
 });
 
-test("saving a milestone outside the calendar range brings it into view", async () => {
+test("saving a one-day phase outside the calendar range brings it into view", async () => {
 	await page.goto(`${BASE_URL}/projects/${projectId}?view=timeline`);
 	const date = addDays(today, 35);
 	const name = `Release review ${stamp}`;
-	const path = `/api/workspaces/${workspaceId}/tracker/projects/${projectId}/milestones`;
+	const path = `/api/workspaces/${workspaceId}/tracker/projects/${projectId}/phases`;
 
-	await page.getByRole("button", { name: "Add milestone" }).click();
-	const form = page.getByRole("form", { name: "Add milestone" });
+	await page.getByRole("button", { name: "Add phase" }).click();
+	const form = page.getByRole("form", { name: "Add phase" });
 	assert.equal(
 		await form
 			.getByLabel("Name")
@@ -344,27 +344,8 @@ test("saving a milestone outside the calendar range brings it into view", async 
 	const result = await saved;
 	assert.equal(result.status(), 201);
 
-	const marker = page.getByRole("button", { name: `Remove milestone ${name}` });
-	await marker.waitFor();
-	const list = await page.request.get(`${BASE_URL}${path}`);
-	assert.equal(list.status(), 200);
-	assert.ok(
-		(await list.json()).milestones.some(
-			(milestone) =>
-				milestone.name === name &&
-				milestone.startDate === date &&
-				milestone.endDate === date,
-		),
-	);
-
-	const deleted = page.waitForResponse(
-		(response) =>
-			response.request().method() === "DELETE" &&
-			new URL(response.url()).pathname.includes("/tracker/milestones/"),
-	);
-	await marker.click();
-	assert.equal((await deleted).status(), 204);
-	await marker.waitFor({ state: "hidden" });
+	const markers = page.getByRole("list", { name: "Phases" });
+	await markers.getByText(name, { exact: true }).waitFor();
 });
 
 async function addLinkCard(name, startDate, dueDate) {

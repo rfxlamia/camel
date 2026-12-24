@@ -8,16 +8,11 @@ import { TrackerPhaseForm } from "./TrackerPhaseForm";
 import { TrackerTimeline } from "./TrackerTimeline";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 import { useProjectDependencies } from "./useProjectDependencies";
-import {
-	type MilestoneRefusal,
-	useTrackerMilestones,
-} from "./useTrackerMilestones";
 
 /**
  * Timeline with its zoom and week navigation. The window starts on this
  * week's Monday; Previous / Next move by the window's length and Today (or a
- * zoom change) returns to the current week. Milestones load with the
- * project and can be added or removed here.
+ * zoom change) returns to the current week.
  */
 export function TrackerTimelinePanel({
 	workspaceId,
@@ -26,7 +21,6 @@ export function TrackerTimelinePanel({
 	allItemsByPhase,
 	onOpenItem,
 	onReschedule,
-	onRefused,
 	onReload,
 }: {
 	workspaceId: number;
@@ -34,23 +28,18 @@ export function TrackerTimelinePanel({
 	itemsByPhase: Map<number | null, WorkItem[]>;
 	/** Reloads the project so the new phase shows. */
 	onReload: () => Promise<unknown>;
-} & MilestoneRefusal &
-	Pick<
-		ComponentProps<typeof TrackerTimeline>,
-		"allItemsByPhase" | "onOpenItem" | "onReschedule"
-	>) {
+} & Pick<
+	ComponentProps<typeof TrackerTimeline>,
+	"allItemsByPhase" | "onOpenItem" | "onReschedule"
+>) {
 	const controls = useGanttWindow();
 	const { days, today, firstMonday, windowStart, windowEnd, setOffset } =
 		controls;
-	const milestones = useTrackerMilestones(workspaceId, project.id, project, {
-		onRefused,
-	});
 	const dependencies = useProjectDependencies(workspaceId, project.id, project);
 	const canManage = project.canManage ?? false;
-	const errors = [
-		milestones.error,
-		dependencies.error && "Couldn't load task links.",
-	].filter((error) => typeof error === "string");
+	const errors = [dependencies.error && "Couldn't load task links."].filter(
+		(error) => typeof error === "string",
+	);
 
 	return (
 		<>
@@ -99,9 +88,7 @@ export function TrackerTimelinePanel({
 					windowStart={windowStart}
 					days={days}
 					today={today}
-					milestones={milestones.milestones}
 					links={dependencies.links}
-					onRemoveMilestone={canManage ? milestones.remove : undefined}
 					onOpenItem={onOpenItem}
 					onReschedule={onReschedule}
 				/>

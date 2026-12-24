@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { formatDueDate, formatDueRange } from "../../shared/boardViewUtils";
+import { formatDueDate } from "../../shared/boardViewUtils";
 import {
 	GanttColumns,
 	GanttConnectors,
@@ -30,12 +30,11 @@ import {
 } from "./trackerDependencyConflicts";
 import {
 	buildTimeline,
-	layoutMilestoneLabels,
-	placeMilestones,
+	layoutMarkerLabels,
+	placePhaseMarkers,
 } from "./trackerTimelineModel";
 import type {
 	TrackerDependency,
-	TrackerMilestone,
 	TrackerProject,
 	WorkItem,
 } from "./trackerTypes";
@@ -51,10 +50,8 @@ interface TrackerTimelineProps {
 	days: number;
 	/** Today (`YYYY-MM-DD`); a line marks it when it is in the window. */
 	today: string;
-	milestones?: TrackerMilestone[];
 	/** The project's finish-to-start links, drawn as connectors. */
 	links?: TrackerDependency[];
-	onRemoveMilestone?: (milestone: TrackerMilestone) => void;
 	/** Opens an item's detail from its bar or title. */
 	onOpenItem?: (item: WorkItem) => void;
 	/** Saves a dragged bar; `days` is whole days moved. */
@@ -72,16 +69,14 @@ export function TrackerTimeline({
 	windowStart,
 	days,
 	today,
-	milestones = [],
 	links = [],
-	onRemoveMilestone,
 	onOpenItem,
 	onReschedule,
 }: TrackerTimelineProps) {
 	const idBase = useId();
 	const timeline = buildTimeline(project, itemsByPhase, windowStart, days);
-	const { markers, rowCount } = layoutMilestoneLabels(
-		placeMilestones(milestones, windowStart, days),
+	const { markers, rowCount } = layoutMarkerLabels(
+		placePhaseMarkers(project.phases, windowStart, days),
 		days,
 	);
 	const groups = timeline.groups.map((g) => ({
@@ -166,31 +161,18 @@ export function TrackerTimeline({
 					<div aria-hidden className={ganttMilestoneLaneClass} />
 					{rowCount > 0 && (
 						<ul
-							aria-label="Milestones"
+							aria-label="Phases"
 							className="pointer-events-none absolute inset-0"
 						>
-							{markers.map(({ milestone, col, row, labelBefore }, index) => (
+							{markers.map(({ phase, col, row, labelBefore }) => (
 								<GanttMarker
-									key={milestone.id}
+									key={phase.id}
 									col={col}
 									row={row}
 									labelBefore={labelBefore}
-									label={milestone.name}
-									detail={
-										milestone.startDate === milestone.endDate
-											? formatDueDate(milestone.startDate)
-											: (formatDueRange(
-													milestone.startDate,
-													milestone.endDate,
-												) ?? formatDueDate(milestone.startDate))
-									}
-									markClassName={getTrackerPalette(index).mark}
-									removeLabel={`Remove milestone ${milestone.name}`}
-									onRemove={
-										onRemoveMilestone
-											? () => onRemoveMilestone(milestone)
-											: undefined
-									}
+									label={phase.name}
+									detail={formatDueDate(phase.startDate as string)}
+									markClassName={getTrackerPalette(phase.id).mark}
 								/>
 							))}
 						</ul>

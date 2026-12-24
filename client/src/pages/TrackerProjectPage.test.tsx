@@ -1338,33 +1338,9 @@ describe("TrackerProjectPage access (#473)", () => {
 
 		describe("on the Timeline", () => {
 			beforeEach(() => {
-				apiMock.listTrackerMilestones.mockResolvedValue({
-					milestones: [
-						{
-							id: 5,
-							projectId: 1,
-							name: "Beta",
-							startDate: "2026-12-10",
-							endDate: "2026-12-10",
-							createdAt: "",
-						},
-					],
-				});
 				vi.setSystemTime(new Date("2026-12-09T12:00:00"));
 			});
 			afterEach(() => vi.useRealTimers());
-
-			it("says why removing a milestone was refused", async () => {
-				refuse(apiMock.deleteTrackerMilestone);
-				await open("/tracker/p/1?view=timeline");
-				fireEvent.click(
-					await screen.findByRole("button", { name: "Remove milestone Beta" }),
-				);
-				await expectControlsGone();
-				expectToast();
-				expect(button("Remove milestone Beta")).toBeNull();
-				expect(screen.getByText("Beta")).toBeTruthy();
-			});
 
 			it("keeps the phase form and says why it was refused", async () => {
 				refuse(mockCreateTrackerPhase);
