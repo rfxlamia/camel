@@ -32,7 +32,7 @@ Assumed defaults:
 - `assumed` A Subtask has no phase of its own and reports none; phases are Task planning.
 - `assumed` Only completed ancestors are reopened. Canceling a Task leaves its Subtasks as they are, and work under a canceled Task never blocks on or reopens that Task. A Done Epic above it is still reopened.
 - `assumed` The checklist warning is a notice after completion, not a question, because the ADR says entries "only warn".
-- `assumed` Marking an Epic Done looks at its Tasks only, as in #475, so it ignores open Subtasks of canceled Tasks.
+- `decided` An Epic cannot be marked Done while a Task in it, which can then only be a canceled one, has an open Subtask (changed after the PR review, see Amendments).
 - `assumed` A member can pick an assigned Subtask in the Focus Room picker, because it is assigned work.
 - `assumed` Workload keeps counting Tasks; capacity per contribution is #414.
 
@@ -59,6 +59,7 @@ Left to other issues: conversion, changing a Subtask's parent, archive, guided d
 | C11 | Hardening after audit round 3: a Subtask's page has its checklist, images and comments | — | — | DONE | 3f76c489 |
 | C12 | Hardening after the bug hunt: no silent save over a teammate's text; an agent-board move with deleted Subtasks answers 400 | — | — | DONE | f6e30836 |
 | C13 | Hardening after PR review: the completion offer is not lost when the last Subtasks close together | — | — | DONE | 91ca13ad |
+| C14 | Owner decision after PR review: an Epic is not Done over an open Subtask of a canceled Task | — | — | DONE | 91d68aed |
 
 ## Log
 
@@ -209,5 +210,14 @@ Left to other issues: conversion, changing a Subtask's parent, archive, guided d
   - Unchanged: one offer at a time, no new question after the answer, and the second read after a yes in `completeOffered`.
   - Tests: `workItemFollowUp.test.tsx` "offers when the last Subtask closes while an older read is on its way" (two reads, one offer); the existing "asks once when two Subtasks close together" stays. Then the client suite, `make check`, `make test-gate`, and an independent check of the diff.
 - 2026-12-24 C13 DONE 91ca13ad. Verify: the new test failed before (one read, no offer) and passes now; `make test-gate` → server 1929 and client 3368 passed; `make check` → exit 0.
+- 2026-12-24 C14 plan review round 1: APPROVED (0 CRITICAL, 0 WARNING, 4 NOTE). Applied: one statement with a scalar subquery, and a forced lock order in the race test. Not done: naming the canceled Task in the message. Reviewed plan:
+  - Owner: "ubah aturan epic" (change the Epic rule). It replaces the assumed default "Marking an Epic Done looks at its Tasks only, as in #475, so it ignores open Subtasks of canceled Tasks". No acceptance criterion changes.
+  - `completionRefusal` in `server/src/modules/tracker/tracker-epic-state.ts` also counts, in the same statement and so the same snapshot, the live open Subtasks (category neither completed nor canceled, NULL is open) of the Epic's live Tasks. Open Tasks are still reported first. When only Subtasks are open, which needs a canceled Task, it refuses with 409, `epic_has_open_subtasks`: "Finish or cancel the 1 open Subtask under this Epic's canceled tasks first."
+  - No schema or lock change: `updateEpic` holds the Epic's row `FOR NO KEY UPDATE` before counting, and opening, adding or restoring a Subtask below a canceled Task, or linking such a Task, already takes that row `FOR SHARE` in the triggers. So one waits for the other and never both succeed.
+  - Epics that are already Done over such a Subtask stay as they are. The client shows the server's reason for a refused state, by its text or code, and needs no new control.
+  - Tests first in `tracker-epic-reopening.integration.test.ts`: refused with one and two open Subtasks and nothing stored; allowed after they are finished, canceled or deleted; marking Done at the same time as opening the canceled Task's Subtask never ends with both. Then the tracker integration suites, `make check`, `make test-gate`, and an independent check of the diff.
+- 2026-12-24 C14 DONE 91d68aed. Verify: "is refused while a Subtask is open there" and "waits for a Subtask that is being opened" fail on the old code and pass now; the status is never NULL, so that case has no test.
 
 ## Amendments
+
+- Assumed default changed on 2026-12-24, no criterion touched. Original: "Marking an Epic Done looks at its Tasks only, as in #475, so it ignores open Subtasks of canceled Tasks." Owner, on finding 2 of the PR #523 review: "ubah aturan epic" (change the Epic rule).
