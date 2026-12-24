@@ -1,9 +1,11 @@
 import { useSearchParams } from "react-router";
 
-export type ProjectView = "board" | "list" | "timeline";
+export type ProjectView = "board" | "list" | "timeline" | "planning";
 
 function projectView(param: string | null): ProjectView {
-	return param === "board" || param === "timeline" ? param : "list";
+	return param === "board" || param === "timeline" || param === "planning"
+		? param
+		: "list";
 }
 
 /** The project page's view, kept in the URL; List is the default. */

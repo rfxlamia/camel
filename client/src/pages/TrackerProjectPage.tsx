@@ -3,15 +3,14 @@ import { useNavigate, useParams } from "react-router";
 import { BoardPageSurface, useBoard } from "../features/board";
 import {
 	readCollapsedPhases,
-	TrackerConfirmDialog,
 	TrackerCreateModal,
+	TrackerPlanningPanel,
+	TrackerProjectDialogs,
 	TrackerProjectHeader,
-	TrackerProjectIconDialog,
 	TrackerProjectNotice,
 	TrackerProjectPhaseList,
-	TrackerProjectSettingsDialog,
-	TrackerProjectTour,
 	TrackerTimelinePanel,
+	useProjectEpics,
 	useProjectPanel,
 	useProjectView,
 	useTrackerProjectActions,
@@ -22,11 +21,6 @@ import {
 import { SegmentedControl } from "../shared/SegmentedControl";
 import { useShowToast } from "../shared/ToastContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
-
-function releasedTaskMessage(count: number): string {
-	const noun = count === 1 ? "task" : "tasks";
-	return `${count} ${noun} will be released to the unassigned list`;
-}
 
 export default function TrackerProjectPage() {
 	const { projectId: projectIdParam } = useParams<{ projectId: string }>();
@@ -58,6 +52,8 @@ export default function TrackerProjectPage() {
 		subscribeCardEvents,
 	});
 	const { project, projectItems, statuses, priorities, loadData } = data;
+
+	const epics = useProjectEpics(activeWorkspaceId, project);
 
 	const { panel, showPanel } = useProjectPanel(
 		projectId,
@@ -136,11 +132,6 @@ export default function TrackerProjectPage() {
 
 	if (!project) return null;
 
-	const { deletingPhaseId } = actions;
-	const deletingPhase = deletingPhaseId
-		? project.phases.find((phase) => phase.id === deletingPhaseId)
-		: undefined;
-
 	return (
 		<div
 			className={`flex flex-col ${view === "board" ? "h-full" : "min-h-full"}`}
@@ -164,7 +155,7 @@ export default function TrackerProjectPage() {
 				className={`@container/project flex flex-col ${view === "board" ? "" : "grow"}`}
 			>
 				<div
-					className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" ? "grow grid-rows-[auto_1fr]" : ""}`}
+					className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" || view === "planning" ? "grow grid-rows-[auto_1fr]" : ""}`}
 				>
 					<div className="px-4 py-3 md:px-6 any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11">
 						<div data-tour="views" className="w-fit">
@@ -174,6 +165,7 @@ export default function TrackerProjectPage() {
 									{ value: "board", label: "Board" },
 									{ value: "list", label: "List" },
 									{ value: "timeline", label: "Timeline" },
+									{ value: "planning", label: "Planning" },
 								]}
 								value={view}
 								onChange={setView}
@@ -188,6 +180,16 @@ export default function TrackerProjectPage() {
 							itemsByPhase={data.itemsByPhase}
 							onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
 							onReschedule={data.rescheduleItem}
+						/>
+					)}
+					{view === "planning" && (
+						<TrackerPlanningPanel
+							key={project.id}
+							workspaceId={activeWorkspaceId}
+							project={project}
+							itemsByPhase={data.itemsByPhase}
+							statuses={statuses}
+							epics={epics}
 						/>
 					)}
 					{view === "list" && (
@@ -228,60 +230,16 @@ export default function TrackerProjectPage() {
 				</div>
 			)}
 
-			{actions.projectDeleteOpen && (
-				<TrackerConfirmDialog
-					ariaLabel="Confirm delete project"
-					title="Delete this project?"
-					description={releasedTaskMessage(projectItems.length)}
-					onCancel={() => actions.setProjectDeleteOpen(false)}
-					onConfirm={actions.confirmDeleteProject}
-				/>
-			)}
-
-			{iconActions.iconDialogOpen && (
-				<TrackerProjectIconDialog
-					icon={project.icon}
-					saving={iconActions.savingIcon}
-					onSave={iconActions.saveIcon}
-					onClose={iconActions.closeIconDialog}
-				/>
-			)}
-
-			{panel === "settings" && (
-				<TrackerProjectSettingsDialog
-					workspaceId={activeWorkspaceId}
-					project={project}
-					members={data.editors.catalogs.members}
-					membersLoadState={data.editors.catalogs.membersLoadState}
-					onUpdated={data.updateProjectInState}
-					onReload={loadData}
-					onStartTour={() => showPanel("tour")}
-					onClose={() => showPanel(null)}
-				/>
-			)}
-
-			{panel === "tour" && (
-				<TrackerProjectTour
-					onEnd={() => showPanel(null)}
-					onFailed={() => {
-						showPanel(null);
-						showToast(
-							"Couldn't open the tour. Reload the page and try again.",
-							"error",
-						);
-					}}
-				/>
-			)}
-
-			{deletingPhaseId !== null && (
-				<TrackerConfirmDialog
-					ariaLabel="Confirm delete phase"
-					title={`Delete phase “${deletingPhase?.name ?? ""}”?`}
-					description="Tasks in this phase will move to No phase."
-					onCancel={() => actions.setDeletingPhaseId(null)}
-					onConfirm={actions.confirmDeletePhase}
-				/>
-			)}
+			<TrackerProjectDialogs
+				workspaceId={activeWorkspaceId}
+				project={project}
+				taskCount={projectItems.length}
+				data={data}
+				actions={actions}
+				iconActions={iconActions}
+				panel={panel}
+				showPanel={showPanel}
+			/>
 
 			{createOpen && (
 				<TrackerCreateModal

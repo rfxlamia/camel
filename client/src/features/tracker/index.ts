@@ -23,9 +23,11 @@ export { default as TrackerListToolbar } from "./TrackerListToolbar";
 export type { PhaseEditorValues } from "./TrackerPhaseEditor";
 export { default as TrackerPhaseEditor } from "./TrackerPhaseEditor";
 export { default as TrackerPhaseSection } from "./TrackerPhaseSection";
+export { TrackerPlanningPanel } from "./TrackerPlanningPanel";
 export { default as TrackerProgressBar } from "./TrackerProgressBar";
 export { default as TrackerProjectCard } from "./TrackerProjectCard";
 export { default as TrackerProjectCreateModal } from "./TrackerProjectCreateModal";
+export { TrackerProjectDialogs } from "./TrackerProjectDialogs";
 export { default as TrackerProjectHeader } from "./TrackerProjectHeader";
 export { default as TrackerProjectIconDialog } from "./TrackerProjectIconDialog";
 export { default as TrackerProjectNotice } from "./TrackerProjectNotice";
@@ -85,6 +87,8 @@ export {
 	type TrackerRowPickerContext,
 } from "./trackerRowPickerOptions";
 export type {
+	EpicState,
+	TrackerEpic,
 	TrackerEvent,
 	TrackerItem,
 	TrackerItemAssignee,
@@ -101,6 +105,7 @@ export {
 	UnifiedListRow,
 } from "./UnifiedListMetadata";
 export { useLiveItemSubscription } from "./useLiveItemSubscription";
+export { type ProjectEpics, useProjectEpics } from "./useProjectEpics";
 export { useProjectPanel } from "./useProjectPanel";
 export { useProjectView } from "./useProjectView";
 export {

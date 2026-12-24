@@ -1,0 +1,172 @@
+import { Plus, Target } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { api } from "../../api";
+import {
+	buttonPrimaryClass,
+	buttonSecondaryClass,
+} from "../../shared/atomClasses";
+import EmptyState from "../../shared/EmptyState";
+import { useShowToast } from "../../shared/ToastContext";
+import { epicSaveError } from "./epicState";
+import { type EpicDraft, TrackerEpicDialog } from "./TrackerEpicDialog";
+import { TrackerEpicSection } from "./TrackerEpicSection";
+import type {
+	EpicState,
+	TrackerEpic,
+	TrackerProject,
+	TrackerVocabulary,
+	WorkItem,
+} from "./trackerTypes";
+import type { ProjectEpics } from "./useProjectEpics";
+
+interface Props {
+	workspaceId: number;
+	project: TrackerProject;
+	itemsByPhase: Map<number | null, WorkItem[]>;
+	statuses: TrackerVocabulary[];
+	epics: ProjectEpics;
+}
+
+/** The project's Epics. Render it under a `key` of the project id. */
+export function TrackerPlanningPanel({
+	workspaceId,
+	project,
+	itemsByPhase,
+	statuses,
+	epics: { epics, loaded, failed, reload, change },
+}: Props) {
+	const showToast = useShowToast();
+	const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
+	const [dialog, setDialog] = useState<"create" | number | null>(null);
+	const newEpicRef = useRef<HTMLButtonElement>(null);
+	const editing = epics.find((epic) => epic.id === dialog);
+
+	const itemsByEpic = useMemo(() => {
+		const groups = new Map<number, WorkItem[]>();
+		for (const phaseId of [...project.phases.map((p) => p.id), null]) {
+			for (const item of itemsByPhase.get(phaseId) ?? []) {
+				if (item.epicId == null) continue;
+				groups.set(item.epicId, [...(groups.get(item.epicId) ?? []), item]);
+			}
+		}
+		return groups;
+	}, [itemsByPhase, project.phases]);
+
+	const toggle = (id: number) =>
+		setOpenIds((prev) => {
+			const next = new Set(prev);
+			if (!next.delete(id)) next.add(id);
+			return next;
+		});
+
+	const create = async ({ title = "", description }: Partial<EpicDraft>) => {
+		const created = await change(() =>
+			api.createTrackerEpic(workspaceId, project.id, {
+				title,
+				...(description && { description }),
+			}),
+		);
+		setOpenIds((prev) => new Set(prev).add(created.id));
+	};
+
+	const changeState = async (epic: TrackerEpic, state: EpicState) => {
+		try {
+			await change(() =>
+				api.updateTrackerEpic(workspaceId, epic.id, {
+					version: epic.version,
+					state,
+				}),
+			);
+		} catch (err) {
+			showToast(
+				epicSaveError(
+					err,
+					"Couldn't change the state.",
+					"Someone else changed this Epic first. This is the latest version.",
+				),
+				"error",
+			);
+		}
+	};
+
+	const newEpicButton = (
+		<button
+			ref={newEpicRef}
+			type="button"
+			onClick={() => setDialog("create")}
+			className={`${epics.length === 0 ? buttonPrimaryClass : buttonSecondaryClass} any-pointer-coarse:min-h-11`}
+		>
+			<Plus size={15} aria-hidden />
+			New epic
+		</button>
+	);
+
+	return (
+		<div className="col-span-full flex min-w-0 flex-col gap-3 self-stretch px-4 pb-6 md:px-6">
+			{failed && (
+				<div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+					<p className="text-error-700">Couldn't load this project's Epics.</p>
+					<button
+						type="button"
+						onClick={() => void reload()}
+						className={buttonSecondaryClass}
+					>
+						Try again
+					</button>
+				</div>
+			)}
+			{!loaded && !failed && (
+				<p className="py-8 text-center text-muted text-sm">Loading…</p>
+			)}
+			{loaded && epics.length === 0 && (
+				<EmptyState
+					icon={Target}
+					title="Clean slate"
+					description="An Epic gathers the tasks behind one outcome, whatever phase they are in."
+					action={newEpicButton}
+					className="my-auto py-16"
+				/>
+			)}
+			{loaded && epics.length > 0 && (
+				<>
+					<div>{newEpicButton}</div>
+					{epics.map((epic) => (
+						<TrackerEpicSection
+							key={epic.id}
+							epic={epic}
+							items={itemsByEpic.get(epic.id) ?? []}
+							phases={project.phases}
+							statuses={statuses}
+							open={openIds.has(epic.id)}
+							onToggle={() => toggle(epic.id)}
+							onEdit={() => setDialog(epic.id)}
+							onStateChange={(state) => changeState(epic, state)}
+						/>
+					))}
+				</>
+			)}
+			{dialog === "create" && (
+				<TrackerEpicDialog
+					onSave={create}
+					onClose={() => setDialog(null)}
+					returnFocusRef={newEpicRef}
+				/>
+			)}
+			{editing && (
+				<TrackerEpicDialog
+					key={editing.id}
+					epic={editing}
+					onSave={(changes, version) =>
+						change(() =>
+							api.updateTrackerEpic(workspaceId, editing.id, {
+								version,
+								...changes,
+							}),
+						)
+					}
+					onClose={() => setDialog(null)}
+				/>
+			)}
+		</div>
+	);
+}

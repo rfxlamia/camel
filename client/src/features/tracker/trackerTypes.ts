@@ -30,6 +30,7 @@ export interface TrackerItem {
 	description: string;
 	projectId?: number | null;
 	phaseId?: number | null;
+	epicId?: number | null;
 	startDate?: string | null;
 	endDate?: string | null;
 	completedAt?: string | null;
@@ -57,13 +58,29 @@ export interface WorkItem extends TrackerItem {
 	checklist?: { done: number; total: number };
 }
 
-/** A named date span on a project's timeline (#237). */
 /** A finish-to-start link: the successor waits for the predecessor. */
 export interface TrackerDependency {
 	predecessorId: number;
 	successorId: number;
 }
 
+/** Planned covers both status slots before work starts. */
+export type EpicState = "planned" | "in_progress" | "done" | "canceled";
+
+/** An outcome that groups Tasks of one project, across its phases (#475). */
+export interface TrackerEpic {
+	id: number;
+	key: string;
+	projectId: number;
+	title: string;
+	description: string;
+	state: EpicState;
+	version: number;
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** A named date span on a project's timeline (#237). */
 export interface TrackerMilestone {
 	id: number;
 	projectId: number;

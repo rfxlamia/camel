@@ -70,6 +70,7 @@ import { ApiError } from "../api";
 import { UnifiedBoardList } from "../features/board";
 import { apiMock } from "../shared/apiMock.test-support";
 import {
+	makeEpic,
 	makePhase,
 	makeProject,
 	persiapan,
@@ -178,6 +179,7 @@ function projectItem(
 beforeEach(() => {
 	apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] });
 	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
+	apiMock.listTrackerEpics.mockResolvedValue({ epics: [] });
 	mockUseParams.mockReturnValue({ projectId: "1" });
 	mockListTrackerProjects.mockResolvedValue([project]);
 	mockListWorkItems.mockResolvedValue([
@@ -1666,13 +1668,14 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			.filter((button) => button.getAttribute("aria-pressed") === "true")
 			.map((button) => button.textContent);
 
-	it("offers Board, List and Timeline, and an old link still opens List", async () => {
+	it("offers Board, List, Timeline and Planning, and an old link still opens List", async () => {
 		render(<TrackerProjectPage />, ["/projects/1"]);
 		await screen.findByTestId("phase-Persiapan");
 		expect(viewButtons().map((button) => button.textContent)).toEqual([
 			"Board",
 			"List",
 			"Timeline",
+			"Planning",
 		]);
 		expect(pressed()).toEqual(["List"]);
 		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
@@ -1738,6 +1741,136 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		expect(search()).toBe("");
 		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
 		expect(await screen.findByTestId("phase-Persiapan")).toBeTruthy();
+	});
+});
+
+describe("TrackerProjectPage Planning view (#475)", () => {
+	const PLANNING = ["/projects/1?view=planning"];
+
+	it.each([
+		false,
+		true,
+	])("creates and edits an Epic with sprint planning %s", async (sprintsEnabled) => {
+		mockListTrackerProjects.mockResolvedValue([{ ...project, sprintsEnabled }]);
+		const stored: ReturnType<typeof makeEpic>[] = [];
+		apiMock.listTrackerEpics.mockImplementation(async () => ({
+			epics: [...stored],
+		}));
+		apiMock.createTrackerEpic.mockImplementation(
+			async (_ws, _project, body) => {
+				stored.push(makeEpic({ id: 40, ...body }));
+				return stored[0];
+			},
+		);
+		apiMock.updateTrackerEpic.mockImplementation(
+			async (_ws, _id, { version, ...changes }) => {
+				stored[0] = { ...stored[0], ...changes, version: version + 1 };
+				return stored[0];
+			},
+		);
+		const view = render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		fireEvent.click(screen.getByRole("button", { name: "Planning" }));
+		fireEvent.click(await screen.findByRole("button", { name: "New epic" }));
+		const create = within(
+			await screen.findByRole("dialog", { name: "New epic" }),
+		);
+		fireEvent.change(create.getByLabelText("Title"), {
+			target: { value: "Checkout" },
+		});
+		fireEvent.change(create.getByLabelText("Description"), {
+			target: { value: "Pay in one step" },
+		});
+		fireEvent.click(create.getByRole("button", { name: "Create epic" }));
+
+		const epic = await screen.findByRole("region", { name: "CA-40 Checkout" });
+		expect(within(epic).getByText("Pay in one step")).toBeTruthy();
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(apiMock.createTrackerEpic).toHaveBeenCalledWith(7, 1, {
+			title: "Checkout",
+			description: "Pay in one step",
+		});
+
+		fireEvent.click(within(epic).getByRole("button", { name: "Edit CA-40" }));
+		const edit = within(
+			await screen.findByRole("dialog", { name: "Edit CA-40" }),
+		);
+		fireEvent.change(edit.getByLabelText("Title"), {
+			target: { value: "Fast checkout" },
+		});
+		fireEvent.click(edit.getByRole("button", { name: "Save changes" }));
+		await screen.findByRole("region", { name: "CA-40 Fast checkout" });
+		expect(apiMock.updateTrackerEpic).toHaveBeenCalledWith(7, 40, {
+			version: 1,
+			title: "Fast checkout",
+		});
+
+		view.unmount();
+		render(<TrackerProjectPage />, PLANNING);
+		await screen.findByRole("region", { name: "CA-40 Fast checkout" });
+	});
+
+	it("shows the new progress when the last task finishes, and leaves the Epic alone", async () => {
+		const tasks = [
+			projectItem({ id: 1, epicId: 40, status: done }),
+			projectItem({ id: 2, epicId: 40, status: inProgress }),
+		];
+		mockListWorkItems.mockImplementation(async () => [...tasks]);
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40, state: "in_progress" })],
+		});
+		let emit: (event: { type: string }) => void = () => {};
+		mockUseBoard.mockReturnValue({
+			subscribeTrackerEvents: (handler: typeof emit) => {
+				emit = handler;
+				return () => {};
+			},
+		});
+		render(<TrackerProjectPage />, PLANNING);
+		const epic = within(
+			await screen.findByRole("region", { name: "CA-40 Epic" }),
+		);
+		expect(epic.getByText("50%")).toBeTruthy();
+		tasks[1] = { ...tasks[1], status: done, version: 2 };
+		act(() => emit({ type: "tracker.updated" }));
+		await epic.findByText("100%");
+		expect(
+			(epic.getByLabelText("State of CA-40") as HTMLSelectElement).value,
+		).toBe("in_progress");
+		expect(apiMock.updateTrackerEpic).not.toHaveBeenCalled();
+	});
+
+	it("shows what others changed after a project event", async () => {
+		apiMock.listTrackerEpics.mockResolvedValueOnce({ epics: [] });
+		mockListTrackerProjects.mockImplementation(async () => [{ ...project }]);
+		let emit: (event: { type: string }) => void = () => {};
+		mockUseBoard.mockReturnValue({
+			subscribeTrackerEvents: (handler: typeof emit) => {
+				emit = handler;
+				return () => {};
+			},
+		});
+		render(<TrackerProjectPage />, PLANNING);
+		await screen.findByText("Clean slate");
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40 })],
+		});
+		act(() => emit({ type: "tracker.project.updated" }));
+		await screen.findByRole("region", { name: "CA-40 Epic" });
+	});
+
+	it("closes an open dialog when the page moves to another project", async () => {
+		mockListTrackerProjects.mockResolvedValue([
+			project,
+			makeProject({ id: 2, name: "Support" }),
+		]);
+		const { rerender } = render(<TrackerProjectPage />, PLANNING);
+		fireEvent.click(await screen.findByRole("button", { name: "New epic" }));
+		await screen.findByRole("dialog", { name: "New epic" });
+		mockUseParams.mockReturnValue({ projectId: "2" });
+		rerender(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Support" });
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 });
 
@@ -1954,7 +2087,7 @@ describe("TrackerProjectPage project settings", () => {
 		render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
 		const views = within(screen.getByRole("group", { name: "View" }));
-		for (const name of ["Board", "List", "Timeline"]) {
+		for (const name of ["Board", "List", "Timeline", "Planning"]) {
 			expect(
 				(views.getByRole("button", { name }) as HTMLButtonElement).disabled,
 			).toBe(false);
@@ -2272,7 +2405,7 @@ describe("TrackerProjectPage project settings", () => {
 	});
 
 	describe("tour", () => {
-		const FIRST = "Three views of the same tasks";
+		const FIRST = "Four views of one project";
 		const popover = () => document.querySelector(".driver-popover");
 		const settle = () => act(() => new Promise((done) => setTimeout(done, 30)));
 		const press = (key: string) => {
