@@ -6,6 +6,7 @@ import {
 import { ToastHost } from "./Toast";
 import { ToastProvider } from "./ToastContext";
 import { WorkItemPromptHost } from "./WorkItemPromptHost";
+import type { ProjectMove } from "./workItemPrompts";
 
 type Call = { method: string; path: string; body: Record<string, unknown> };
 type Answer = { status?: number; body: unknown };
@@ -86,3 +87,26 @@ export function renderPromptHost(children?: React.ReactNode) {
 		</ToastProvider>,
 	);
 }
+
+/** What the server answers before CA-8 leaves "Launch" (#478). */
+export const moveOf = (over: Partial<ProjectMove> = {}): ProjectMove => ({
+	token: "t1",
+	task: { key: "CA-8", title: "Dark mode" },
+	from: { id: 1, name: "Launch" },
+	to: { id: 2, name: "Release" },
+	column: { id: 3, name: "In Progress" },
+	subtasks: [],
+	epic: null,
+	phase: null,
+	sprint: null,
+	dependencies: [],
+	...over,
+});
+export const moveAnswer = (over?: Partial<ProjectMove>): Answer => ({
+	status: 409,
+	body: {
+		error: "Moving this task out of its project needs a confirmation.",
+		code: "project_move",
+		move: moveOf(over),
+	},
+});

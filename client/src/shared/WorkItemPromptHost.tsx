@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { buttonPrimaryClass, buttonSecondaryClass } from "./atomClasses";
 import { ModalDialog } from "./ModalDialog";
+import { MoveTaskText, moveTitle } from "./MoveTaskText";
 import { useShowToast } from "./ToastContext";
 import {
 	hostWorkItemPrompts,
@@ -9,18 +10,20 @@ import {
 	type WorkItemPrompt,
 } from "./workItemPrompts";
 
+function ChangedNote() {
+	return (
+		<p role="alert" className="mt-3 text-sm text-warning-900">
+			This work changed in the meantime, so nothing was saved yet. Please check
+			again.
+		</p>
+	);
+}
+
 function ReopenText({
 	ancestors,
-	changed,
 }: Extract<WorkItemPrompt, { kind: "reopen" }>) {
 	return (
 		<>
-			{changed && (
-				<p role="alert" className="mt-3 text-sm text-warning-900">
-					This work changed in the meantime, so nothing was saved yet. Please
-					check again.
-				</p>
-			)}
 			<p className="mt-3 text-muted text-sm">
 				Your change needs this completed work to be open. It will be reopened
 				together with your change:
@@ -56,6 +59,22 @@ function CompleteText({
 	);
 }
 
+/** The title of a question and its two answers. */
+function wordsOf(prompt: WorkItemPrompt): [string, string, string] {
+	switch (prompt.kind) {
+		case "reopen":
+			return ["Reopen completed work?", "Cancel", "Reopen and continue"];
+		case "move":
+			return [
+				moveTitle(prompt.move),
+				"Cancel",
+				prompt.move.to ? "Move task" : "Take out",
+			];
+		case "complete":
+			return [`Complete ${prompt.task.key}?`, "Not now", "Complete task"];
+	}
+}
+
 function PromptDialog({
 	prompt,
 	onAnswer,
@@ -64,15 +83,18 @@ function PromptDialog({
 	onAnswer: (yes: boolean) => void;
 }) {
 	const noRef = useRef<HTMLButtonElement>(null);
-	const reopen = prompt.kind === "reopen";
+	const [title, no, yes] = wordsOf(prompt);
 	return (
 		<ModalDialog
-			title={reopen ? "Reopen completed work?" : `Complete ${prompt.task.key}?`}
+			title={title}
 			busy={false}
 			onClose={() => onAnswer(false)}
 			initialFocusRef={noRef}
 		>
-			{reopen ? <ReopenText {...prompt} /> : <CompleteText {...prompt} />}
+			{"changed" in prompt && prompt.changed && <ChangedNote />}
+			{prompt.kind === "reopen" && <ReopenText {...prompt} />}
+			{prompt.kind === "move" && <MoveTaskText move={prompt.move} />}
+			{prompt.kind === "complete" && <CompleteText {...prompt} />}
 			<div className="mt-4 flex justify-end gap-2">
 				<button
 					ref={noRef}
@@ -80,14 +102,14 @@ function PromptDialog({
 					onClick={() => onAnswer(false)}
 					className={buttonSecondaryClass}
 				>
-					{reopen ? "Cancel" : "Not now"}
+					{no}
 				</button>
 				<button
 					type="button"
 					onClick={() => onAnswer(true)}
 					className={buttonPrimaryClass}
 				>
-					{reopen ? "Reopen and continue" : "Complete task"}
+					{yes}
 				</button>
 			</div>
 		</ModalDialog>

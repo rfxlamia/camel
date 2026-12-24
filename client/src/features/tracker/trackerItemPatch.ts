@@ -164,8 +164,7 @@ export async function applyItemPatch(
 				ctx.recoveryBlockedItemKeysRef.current.delete(itemKey);
 			}
 		} else {
-			// A 400 carries the server's reason, e.g. a task with dependencies
-			// that may not change project.
+			// A 400 carries the server's reason, e.g. an Epic of another project.
 			const explained =
 				err instanceof ApiError &&
 				(err.status === 400 ||

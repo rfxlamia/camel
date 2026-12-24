@@ -21,6 +21,9 @@ import {
 	formatCompletionInstant,
 	formatRelativeTime,
 } from "../../shared/formatting";
+import { WorkItemPromptHost } from "../../shared/WorkItemPromptHost";
+import { askWorkItemPrompt } from "../../shared/workItemPrompts";
+import { moveOf } from "../../shared/workItemServer.test-support";
 import type {
 	Card,
 	Column,
@@ -328,6 +331,57 @@ describe("ContextPanel Escape (#486)", () => {
 		fireEvent.keyDown(search, { key: "Escape" });
 		expect(screen.queryByRole("combobox", { name: /priority/i })).toBeNull();
 		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+});
+
+describe("ContextPanel while a move is asked (#478)", () => {
+	const save = () =>
+		fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+	it("keeps the panel and its draft when Escape answers no", async () => {
+		const saveCard = vi.fn(async () =>
+			(await askWorkItemPrompt({
+				kind: "move",
+				move: moveOf(),
+				changed: false,
+			}))
+				? "saved"
+				: "error",
+		);
+		setBoard(makeCard({ title: "Original" }), saveCard);
+		render(
+			<>
+				<ContextPanel />
+				<WorkItemPromptHost />
+			</>,
+		);
+		fireEvent.change(titleInput(), { target: { value: "Edited" } });
+		save();
+		await screen.findByRole("dialog", { name: "Move CA-8 to Release?" });
+		await act(async () => {
+			fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+		});
+		expect(
+			screen.queryByRole("dialog", { name: "Move CA-8 to Release?" }),
+		).toBeNull();
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(titleInput().value).toBe("Edited");
+	});
+
+	it("sends one save for two quick clicks, and another after it settled", async () => {
+		let settle: (result: string) => void = () => {};
+		const saveCard = vi.fn(
+			() => new Promise<string>((resolve) => (settle = resolve)),
+		);
+		setBoard(makeCard({ title: "Original" }), saveCard);
+		render(<ContextPanel />);
+		fireEvent.change(titleInput(), { target: { value: "Edited" } });
+		save();
+		save();
+		expect(saveCard).toHaveBeenCalledTimes(1);
+		await act(async () => settle("error"));
+		save();
+		expect(saveCard).toHaveBeenCalledTimes(2);
 	});
 });
 

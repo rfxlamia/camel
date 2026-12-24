@@ -1,12 +1,18 @@
 import type { FocusSession } from "../types";
 import type { TaskCreateFieldErrors } from "./taskCreateContracts";
 import { publishAutoError } from "./ticketIntakeBus";
-import { askWorkItemPrompt, type CompletedAncestor } from "./workItemPrompts";
+import {
+	askWorkItemPrompt,
+	type CompletedAncestor,
+	type ProjectMove,
+} from "./workItemPrompts";
 
 export class ApiError extends Error {
 	session?: FocusSession | null;
 	/** With `completed_ancestors`: the completed work the change would reopen. */
 	ancestors?: CompletedAncestor[];
+	/** With `project_move`: what the change does beyond itself. */
+	move?: ProjectMove;
 
 	constructor(
 		message: string,
@@ -21,13 +27,14 @@ export class ApiError extends Error {
 	}
 }
 
-/** 409 codes whose message says what the member can do (#475, #476). */
+/** 409 codes whose message says what the member can do (#475, #476, #478). */
 const REFUSAL_CODES = new Set([
+	"change_declined",
 	"column_has_parent_tasks",
 	"completed_ancestors",
 	"epic_done",
 	"open_subtasks",
-	"reopen_declined",
+	"project_move",
 	"status_column_unmappable",
 	"task_done",
 	"task_has_subtasks",
@@ -106,6 +113,7 @@ async function throwRequestError(
 	let fieldErrors: TaskCreateFieldErrors | undefined;
 	let session: FocusSession | null | undefined;
 	let ancestors: CompletedAncestor[] | undefined;
+	let move: ProjectMove | undefined;
 	try {
 		const body = await res.json();
 		if (body.error) message = body.error;
@@ -114,6 +122,7 @@ async function throwRequestError(
 		if (typeof body.retryAfterMs === "number") retryAfterMs = body.retryAfterMs;
 		if (body.fieldErrors !== undefined) fieldErrors = body.fieldErrors;
 		if (Array.isArray(body.ancestors)) ancestors = body.ancestors;
+		if (body.move) move = body.move;
 		if ("session" in body) session = body.session as FocusSession | null;
 	} catch {
 		// Non-JSON error body.
@@ -136,17 +145,17 @@ async function throwRequestError(
 		session,
 	);
 	error.ancestors = ancestors;
+	error.move = move;
 	throw error;
 }
 
-/** The same request, with the member's yes to reopening `ancestors`. */
-function withReopening(
+/** The same request, with the member's answers so far. */
+function withAnswers(
 	init: RequestInit | undefined,
-	ancestors: CompletedAncestor[],
+	answers: object,
 ): RequestInit {
-	const reopenAncestors = ancestors.map(({ id, version }) => ({ id, version }));
 	const add = (json: unknown) =>
-		JSON.stringify({ ...JSON.parse(String(json)), reopenAncestors });
+		JSON.stringify({ ...JSON.parse(String(json)), ...answers });
 	if (!(init?.body instanceof FormData))
 		return { ...init, body: add(init?.body ?? "{}") };
 	// A multipart create keeps its fields in `metadata`.
@@ -154,32 +163,59 @@ function withReopening(
 	return init;
 }
 
+/** What a refusal asks the member, and the fields that say yes to it. */
+function questionIn({ code, ancestors, move }: ApiError) {
+	if (code === "completed_ancestors" && ancestors?.length) {
+		return {
+			prompt: { kind: "reopen" as const, ancestors },
+			yes: {
+				reopenAncestors: ancestors.map(({ id, version }) => ({ id, version })),
+			},
+		};
+	}
+	if (code === "project_move" && move) {
+		return {
+			prompt: { kind: "move" as const, move },
+			yes: { confirmMove: move.token },
+		};
+	}
+	return null;
+}
+
 /**
- * Sends a change. When it would open work under a Done Task or Epic, the member
- * sees them first and a yes sends it again (#476). A repeated answer means they
- * changed since, so the member is asked about the new ones.
+ * Sends a change. When it would open work under a Done Task or Epic (#476) or
+ * take a Task out of its project (#478), the member sees that first and a yes
+ * sends it again. A repeated question means that its subject changed since, so
+ * the member is asked about the new one.
  */
-async function sendAskingToReopen(
+async function sendAsking(
 	init: RequestInit | undefined,
 	send: (init?: RequestInit) => Promise<Response>,
 ): Promise<Response> {
+	const asked = new Set<string>();
+	let answers = {};
 	let next = init;
-	for (let changed = false; ; changed = true) {
+	for (;;) {
 		let refusal: ApiError;
 		try {
 			return await send(next);
 		} catch (err) {
-			if (!(err instanceof ApiError) || err.code !== "completed_ancestors")
-				throw err;
+			if (!(err instanceof ApiError)) throw err;
 			refusal = err;
 		}
-		const ancestors = refusal.ancestors ?? [];
-		if (ancestors.length === 0) throw refusal;
-		const yes = await askWorkItemPrompt({ kind: "reopen", ancestors, changed });
+		const question = questionIn(refusal);
+		if (!question) throw refusal;
+		const { kind } = question.prompt;
+		const yes = await askWorkItemPrompt({
+			...question.prompt,
+			changed: asked.has(kind),
+		});
 		if (yes === null) throw refusal;
 		if (!yes)
-			throw new ApiError("Nothing was changed.", 409, "reopen_declined");
-		next = withReopening(init, ancestors);
+			throw new ApiError("Nothing was changed.", 409, "change_declined");
+		asked.add(kind);
+		answers = { ...answers, ...question.yes };
+		next = withAnswers(init, answers);
 	}
 }
 
@@ -222,9 +258,7 @@ export function createApiRequest(): ApiRequest {
 		init?: RequestInit,
 		options?: RequestOptions,
 	): Promise<T> => {
-		const res = await sendAskingToReopen(init, (next) =>
-			execute(path, next, options),
-		);
+		const res = await sendAsking(init, (next) => execute(path, next, options));
 		if (res.status === 204) return undefined as T;
 		return res.json();
 	}) as ApiRequest;

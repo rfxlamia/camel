@@ -76,25 +76,28 @@ export function UnifiedListMetadata({
 			>
 				<span aria-hidden>⋯</span>
 			</button>
-			{open && (
-				<TrackerRowKebabMenu
-					columnPicker={columnPicker}
-					{...catalogs}
-					anchorRef={anchorRef}
-					idPrefix={`list-properties-${item.key}`}
-					item={
-						item.source === "board" ? { ...item, endDate: item.dueDate } : item
-					}
-					open={open}
-					onOpenChange={setOpen}
-					onDateChange={(dates) => changes.changeDate(item, dates)}
-					onPriorityChange={(id) => changes.changePriority(item, id)}
-					onProjectChange={(id) => changes.changeProject(item, id)}
-					onPhaseChange={(id) => changes.changePhase(item, id)}
-					onAssigneeToggle={(id) => changes.changeAssignee(item, id)}
-					onLabelToggle={(id) => changes.changeLabel(item, id)}
-				/>
-			)}
+			{/* Always rendered: on closing it gives the focus back to the button. */}
+			<TrackerRowKebabMenu
+				columnPicker={columnPicker}
+				{...catalogs}
+				anchorRef={anchorRef}
+				idPrefix={`list-properties-${item.key}`}
+				item={
+					item.source === "board" ? { ...item, endDate: item.dueDate } : item
+				}
+				open={open}
+				onOpenChange={setOpen}
+				onDateChange={(dates) => changes.changeDate(item, dates)}
+				onPriorityChange={(id) => changes.changePriority(item, id)}
+				onProjectChange={(id) => {
+					// Leaving a project asks first; that dialog replaces this menu.
+					if (item.projectId != null && item.projectId !== id) setOpen(false);
+					changes.changeProject(item, id);
+				}}
+				onPhaseChange={(id) => changes.changePhase(item, id)}
+				onAssigneeToggle={(id) => changes.changeAssignee(item, id)}
+				onLabelToggle={(id) => changes.changeLabel(item, id)}
+			/>
 		</>
 	);
 }

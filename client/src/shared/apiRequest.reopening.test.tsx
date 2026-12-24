@@ -86,7 +86,7 @@ describe("a change that would open work under completed ancestors", () => {
 			expect(await result).toEqual({
 				error: expect.objectContaining({
 					message: "Nothing was changed.",
-					code: "reopen_declined",
+					code: "change_declined",
 					status: 409,
 				}),
 			});
@@ -201,7 +201,7 @@ describe("a change that would open work under completed ancestors", () => {
 		expect((await dialog()).textContent).toContain("Theming");
 		unmount();
 		expect(await second).toEqual({
-			error: expect.objectContaining({ code: "reopen_declined" }),
+			error: expect.objectContaining({ code: "change_declined" }),
 		});
 	});
 

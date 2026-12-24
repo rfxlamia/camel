@@ -48,6 +48,7 @@ export function useContextPanelEditor({
 	const [members, setMembers] = useState<WorkspaceMember[]>([]);
 	const baselineRef = useRef({ ...initial, version: card.version });
 	const forceSyncRef = useRef(false);
+	const savingRef = useRef(false);
 	const [_syncNonce, setSyncNonce] = useState(0);
 	const ticketIntakeChat = useTicketIntakeChat({
 		workspaceId: activeWorkspaceId,
@@ -191,7 +192,9 @@ export function useContextPanelEditor({
 
 	const save = async () => {
 		const trimmed = title.trim();
-		if (trimmed === "") return;
+		// A save can wait for the member's answer (#478); do not ask twice.
+		if (trimmed === "" || savingRef.current) return;
+		savingRef.current = true;
 		const base = baselineRef.current;
 		const current = {
 			title,
@@ -209,6 +212,8 @@ export function useContextPanelEditor({
 			description,
 			version: base.version,
 			...draftPatch(current, base),
+		}).finally(() => {
+			savingRef.current = false;
 		});
 		if (result === "saved") {
 			baselineRef.current = {

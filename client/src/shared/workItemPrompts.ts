@@ -10,12 +10,37 @@ export type CompletedAncestor = {
 	version: number;
 };
 
+type Named = { id: number; name: string };
+type TaskRef = { id: number; key: string | null; title: string };
+
+/** What the server says a move out of a project does (#478). */
+export type ProjectMove = {
+	token: string;
+	task: { key: string | null; title: string };
+	from: Named;
+	/** `null` when the Task only leaves. */
+	to: Named | null;
+	/** Where the Task stays; `null` without a column. */
+	column: Named | null;
+	subtasks: TaskRef[];
+	epic: TaskRef | null;
+	phase: Named | null;
+	sprint: Named | null;
+	dependencies: (TaskRef & { direction: "blocks" | "blocked_by" })[];
+};
+
 export type WorkItemPrompt =
 	| {
 			kind: "reopen";
 			/** Nearest first. */
 			ancestors: CompletedAncestor[];
 			/** These replace the ones the member said yes to. */
+			changed: boolean;
+	  }
+	| {
+			kind: "move";
+			move: ProjectMove;
+			/** This replaces the preview the member said yes to. */
 			changed: boolean;
 	  }
 	| {

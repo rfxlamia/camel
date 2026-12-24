@@ -6,8 +6,14 @@ import {
 	screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../../api";
+import { ApiError, api } from "../../api";
 import type { TaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
+import {
+	moveAnswer,
+	renderPromptHost,
+	serveWorkItems,
+	stopServingWorkItems,
+} from "../../shared/workItemServer.test-support";
 import type { TrackerPhase, TrackerProject } from "../../types";
 import { CardPhaseChip } from "./CardPhaseChip";
 import { CardProjectChip } from "./CardProjectChip";
@@ -105,6 +111,33 @@ describe("CardProjectChip", () => {
 		render(<CardProjectChip projectId={12} projectName="Apollo" />);
 		expect(screen.getByTitle("Project: Apollo")).toBeTruthy();
 		expect(screen.queryByRole("button")).toBeNull();
+	});
+
+	it("keeps its stored project while a move is asked, and after a no (#478)", async () => {
+		const calls = serveWorkItems(() => moveAnswer());
+		renderPromptHost(
+			<CardProjectChip
+				projectId={12}
+				projectName="Apollo"
+				onChange={(projectId) =>
+					api.updateCard(7, 8, { projectId, version: 6 }).catch(() => "error")
+				}
+			/>,
+		);
+		const chip = screen.getByRole("button", { name: "Project: Apollo" });
+		fireEvent.click(chip);
+		fireEvent.click(screen.getByRole("option", { name: /^Zeus/ }));
+		await flushFrames();
+		await screen.findByRole("dialog", { name: "Move CA-8 to Release?" });
+		expect(chip.textContent).toContain("Apollo");
+		await act(async () =>
+			fireEvent.click(screen.getByRole("button", { name: "Cancel" })),
+		);
+		expect(calls).toHaveLength(1);
+		expect(chip.textContent).toContain("Apollo");
+		expect(chip.getAttribute("aria-disabled")).toBeNull();
+		expect(document.activeElement).toBe(chip);
+		stopServingWorkItems();
 	});
 
 	it("opens without reaching the card's handlers", () => {
