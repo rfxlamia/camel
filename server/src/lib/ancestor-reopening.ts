@@ -195,11 +195,6 @@ async function reopenAndRun<T>(
 	confirmed: NonNullable<ConfirmedAncestors>,
 ): Promise<AncestorOutcome<T> | null> {
 	const { workspaceId, subject, work } = input;
-	if (input.workspaceLock === "exclusive") {
-		await lockWorkspaceMutation(trx, workspaceId);
-	} else {
-		await shareWorkspaceLock(trx, workspaceId);
-	}
 	const current = await readCompletedAncestors(trx, workspaceId, subject, {
 		lock: true,
 	});
@@ -229,6 +224,9 @@ async function reopenAndRun<T>(
  * refuses that, so the change is tried as it is first. Then the member's
  * confirmation reopens exactly the listed ancestors in the same transaction,
  * and without a current one the answer is the list to confirm.
+ *
+ * Every attempt locks the workspace before any card, as project deletion does,
+ * so the two cannot deadlock (#508).
  */
 export async function runWithAncestors<T>(
 	input: Input<T>,
@@ -240,7 +238,16 @@ export async function runWithAncestors<T>(
 		run: (trx: DBTransaction) => Promise<AncestorOutcome<T> | null>,
 	): Promise<{ outcome: AncestorOutcome<T> | null } | { refusal: unknown }> {
 		try {
-			const outcome = await retryWhileBusy(() => db.transaction().execute(run));
+			const outcome = await retryWhileBusy(() =>
+				db.transaction().execute(async (trx) => {
+					if (input.workspaceLock === "exclusive") {
+						await lockWorkspaceMutation(trx, workspaceId);
+					} else {
+						await shareWorkspaceLock(trx, workspaceId);
+					}
+					return run(trx);
+				}),
+			);
 			return outcome && "kind" in outcome
 				? { outcome: { ok: false, body: TASKS_BUSY } }
 				: { outcome };
