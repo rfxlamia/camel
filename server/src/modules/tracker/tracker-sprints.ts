@@ -7,6 +7,7 @@ import { parseWith, sendValidationError } from "../../validators/http.js";
 import { manageRefusal } from "./tracker-project-managers.js";
 import { trackerIdParam } from "./tracker-schemas.js";
 import { endSprint } from "./tracker-sprint-end.js";
+import { sprintHistory } from "./tracker-sprint-history.js";
 import {
 	listSprints,
 	type SprintActor,
@@ -167,5 +168,18 @@ trackerSprintsRouter.post(
 		await announce(req);
 		const { kind: _kind, ...ended } = result;
 		res.json(ended);
+	},
+);
+
+/** Any member reads it, also while sprint planning is off. */
+trackerSprintsRouter.get(
+	`${sprintPath}/history`,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const id = parseWith(sprintIdParam, req.params.id);
+		if (!id.ok) return sendValidationError(res, id.body);
+		const tasks = await sprintHistory(req.workspace!.workspaceId, id.data);
+		if (!tasks) return sendRefusal(res, { kind: "not_found" });
+		res.json({ tasks });
 	},
 );
