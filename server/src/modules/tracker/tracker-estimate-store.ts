@@ -1,0 +1,176 @@
+// #410: reads the time estimate of a Task or Subtask, and locks it for a change.
+import { sql } from "kysely";
+import type { AuthUser } from "../../auth.js";
+import { formatKey } from "../../core/tracker-key.js";
+import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
+import { loadCardAssigneesForCards } from "../../lib/card-assignees.js";
+import { findWorkItemByKeyNumber } from "../../lib/work-item-response.js";
+import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
+import { workspacePrefix } from "./tracker-item-route-helpers.js";
+import { loadProjectAccess } from "./tracker-project-managers.js";
+
+export type EstimateActor = {
+	user: AuthUser;
+	role: string;
+	workspaceId: number;
+};
+
+/** `minutes` is null when nothing is known; `missing` counts what is unknown. */
+export type EstimateFigures = { minutes: number | null; missing: number };
+
+export type ItemEstimate = EstimateFigures & {
+	source: "assignees" | "subtasks";
+	/** Whether the viewer may change everybody's part. */
+	canManage: boolean;
+	/** The current assignees by name; null minutes are unknown. */
+	people: {
+		id: number;
+		username: string;
+		displayName: string;
+		minutes: number | null;
+	}[];
+	/** The Subtasks that count: neither deleted nor canceled. */
+	subtasks: (EstimateFigures & { id: number; key: string; title: string })[];
+};
+
+export type EstimateRefusal =
+	| { kind: "not_found" }
+	| { kind: "refused"; code: "estimates_off" };
+
+/** The item with what decides who may estimate it, and its Task if it has one. */
+export type EstimateItem = {
+	id: number;
+	title: string;
+	keyNumber: number;
+	column_id: number | null;
+	source: "assignees" | "subtasks";
+	canManage: boolean;
+	parent: { id: number; keyNumber: number; onBoard: boolean } | null;
+};
+
+/**
+ * An item whose project has estimates on. A Subtask takes the project of its
+ * Task. Epics and agent-board cards are not found.
+ */
+export async function findEstimateItem(
+	dbExec: DBExecutor,
+	actor: EstimateActor,
+	keyNumber: number,
+): Promise<{ kind: "ok"; item: EstimateItem } | EstimateRefusal> {
+	const { workspaceId, user, role } = actor;
+	const row = await findWorkItemByKeyNumber(dbExec, workspaceId, keyNumber);
+	if (!row) return { kind: "not_found" };
+	const projectId = row.project_id;
+	const project =
+		projectId === null
+			? undefined
+			: await dbExec
+					.selectFrom("tracker_projects")
+					.select("time_estimates_enabled")
+					.where("id", "=", projectId)
+					.where("deleted_at", "is", null)
+					.executeTakeFirst();
+	if (projectId === null || !project?.time_estimates_enabled) {
+		return { kind: "refused", code: "estimates_off" };
+	}
+	const { time_source } = await dbExec
+		.selectFrom("cards")
+		.select("time_source")
+		.where("id", "=", row.id)
+		.executeTakeFirstOrThrow();
+	const parent =
+		row.parent_id === null
+			? null
+			: await dbExec
+					.selectFrom("cards")
+					.select(["id", "key_number", "column_id"])
+					.where("id", "=", row.parent_id)
+					.executeTakeFirstOrThrow();
+	const accessTo = await loadProjectAccess(dbExec, user.id, role, [projectId]);
+	return {
+		kind: "ok",
+		item: {
+			id: row.id,
+			title: row.title,
+			keyNumber,
+			column_id: row.column_id,
+			source: time_source,
+			canManage: accessTo(projectId).canManage,
+			parent: parent && {
+				id: parent.id,
+				keyNumber: parent.key_number!,
+				onBoard: parent.column_id !== null,
+			},
+		},
+	};
+}
+
+/**
+ * Locks the item, after the Task of a Subtask, so that its project, source and
+ * assignees stay as read. The shared workspace lock keeps out changes of the
+ * settings, the managers and the members. Run it in `retryWhileBusy`: a change
+ * that reopens the Subtask takes both rows in the other order.
+ */
+export async function lockEstimateItem(
+	trx: DBTransaction,
+	actor: EstimateActor,
+	keyNumber: number,
+): Promise<{ kind: "ok"; item: EstimateItem } | EstimateRefusal> {
+	await shareWorkspaceLock(trx, actor.workspaceId);
+	const seen = await findWorkItemByKeyNumber(trx, actor.workspaceId, keyNumber);
+	if (!seen) return { kind: "not_found" };
+	for (const id of [seen.parent_id, seen.id]) {
+		if (id === null) continue;
+		await trx
+			.selectFrom("cards")
+			.select("id")
+			.where("id", "=", id)
+			.forNoKeyUpdate()
+			.execute();
+	}
+	return findEstimateItem(trx, actor, keyNumber);
+}
+
+/** Known parts of these people, assigned or not. */
+async function loadParts(dbExec: DBExecutor, cardId: number) {
+	const rows = await dbExec
+		.selectFrom("card_time_estimates")
+		.select(["user_id", "minutes"])
+		.where("card_id", "=", cardId)
+		.execute();
+	return new Map(rows.map((row) => [row.user_id, row.minutes]));
+}
+
+export async function loadEstimate(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	{ id, source, canManage }: EstimateItem,
+): Promise<ItemEstimate> {
+	const assignees = (await loadCardAssigneesForCards(dbExec, [id])).get(id);
+	const parts = await loadParts(dbExec, id);
+	const { rows: totals } = await sql<EstimateFigures>`
+		SELECT minutes, missing FROM card_estimate(${id})`.execute(dbExec);
+	const { rows: subtasks } = await sql<
+		EstimateFigures & { id: number; key_number: number; title: string }
+	>`SELECT sub.id, sub.key_number, sub.title, part.minutes, part.missing
+		FROM cards AS sub
+		LEFT JOIN tracker_vocabularies AS st ON st.id = sub.status_id
+		CROSS JOIN LATERAL card_parts_estimate(sub.id) AS part
+		WHERE sub.parent_id = ${id} AND sub.deleted_at IS NULL
+			AND st.category IS DISTINCT FROM 'canceled'
+		ORDER BY sub.key_number`.execute(dbExec);
+	const prefix = (await workspacePrefix(dbExec, workspaceId))!;
+	return {
+		source,
+		...totals[0],
+		canManage,
+		people: (assignees ?? []).map((person) => ({
+			...person,
+			minutes: parts.get(person.id) ?? null,
+		})),
+		subtasks: subtasks.map(({ key_number, ...subtask }) => ({
+			...subtask,
+			key: formatKey(prefix, key_number),
+		})),
+	};
+}

@@ -45,10 +45,19 @@ export interface TrackerProjects {
 	workspace_id: number;
 }
 
-/** A Task's current sprint and its order on Planning, on `cards` (#409). */
-export interface CardSprintFields {
+/** Planning fields of `cards`: the current sprint and its order there (#409). */
+export interface CardPlanningFields {
 	sprint_id: number | null;
 	sprint_position: number | null;
+	/** What the Task's estimate counts (#410). */
+	time_source: Generated<"assignees" | "subtasks">;
+}
+
+/** What one assignee estimates for one Task or Subtask (#410). */
+export interface CardTimeEstimates {
+	card_id: number;
+	minutes: number;
+	user_id: number;
 }
 
 export interface TrackerSprints {
@@ -104,6 +113,7 @@ export interface TrackerVocabularies {
 }
 
 export interface TrackerTables {
+	card_time_estimates: CardTimeEstimates;
 	tracker_dependencies: TrackerDependencies;
 	tracker_phases: TrackerPhases;
 	tracker_project_managers: TrackerProjectManagers;

@@ -1618,6 +1618,73 @@ CREATE TRIGGER cards_check_subtask
     parent_id, workspace_id, column_id, deleted_at, status_id
   ON cards FOR EACH ROW EXECUTE FUNCTION cards_check_subtask();
 
+-- Time estimates (#410). A row is what one assignee estimates for one Task or
+-- Subtask; no row means unknown, which is not 0. It counts only while the
+-- person is assigned, so a part returns with its person.
+CREATE TABLE IF NOT EXISTS card_time_estimates (
+  card_id  INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  minutes  INTEGER NOT NULL CHECK (minutes BETWEEN 0 AND 599999),
+  PRIMARY KEY (card_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_card_time_estimates_user
+  ON card_time_estimates (user_id);
+
+-- What a Task counts: its assignees' parts or its Subtasks, never both.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS time_source TEXT NOT NULL
+  DEFAULT 'assignees';
+DO $cards_time_source_check$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_time_source_check'
+  ) THEN
+    ALTER TABLE cards ADD CONSTRAINT cards_time_source_check CHECK (
+      time_source = 'assignees'
+      OR (time_source = 'subtasks' AND item_type = 'task')
+    );
+  END IF;
+END $cards_time_source_check$;
+
+-- The sum of the known parts of an item's assignees, NULL when none is known,
+-- and how many parts are unknown. Nobody assigned counts as one unknown.
+CREATE OR REPLACE FUNCTION card_parts_estimate(
+  item INTEGER, OUT minutes INTEGER, OUT missing INTEGER
+) LANGUAGE sql STABLE AS $card_parts_estimate$
+  SELECT sum(e.minutes)::int,
+         CASE WHEN count(*) = 0 THEN 1
+              ELSE (count(*) - count(e.minutes))::int END
+  FROM card_assignees AS a
+  LEFT JOIN card_time_estimates AS e
+    ON e.card_id = a.card_id AND e.user_id = a.user_id
+  WHERE a.card_id = item
+$card_parts_estimate$;
+
+-- The estimate of a Task or Subtask, by its time source. Subtasks that are
+-- deleted or canceled do not count; one that lacks anything is one unknown.
+CREATE OR REPLACE FUNCTION card_estimate(
+  item INTEGER, OUT minutes INTEGER, OUT missing INTEGER
+) LANGUAGE plpgsql STABLE AS $card_estimate$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM cards AS c WHERE c.id = item AND c.time_source = 'subtasks'
+  ) THEN
+    SELECT sum(part.minutes)::int,
+           CASE WHEN count(*) = 0 THEN 1
+                ELSE (count(*) FILTER (WHERE part.missing > 0))::int END
+    INTO card_estimate.minutes, card_estimate.missing
+    FROM cards AS sub
+    LEFT JOIN tracker_vocabularies AS st ON st.id = sub.status_id
+    CROSS JOIN LATERAL card_parts_estimate(sub.id) AS part
+    WHERE sub.parent_id = item AND sub.deleted_at IS NULL
+      AND st.category IS DISTINCT FROM 'canceled';
+  ELSE
+    SELECT part.minutes, part.missing
+    INTO card_estimate.minutes, card_estimate.missing
+    FROM card_parts_estimate(item) AS part;
+  END IF;
+END $card_estimate$;
+
 -- Abort loudly (and roll the whole migration back) if duplicate keys exist,
 -- instead of failing with a generic unique-index error.
 DO $work_item_merge_dupe_check$
