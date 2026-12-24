@@ -49,7 +49,7 @@ Left to other issues: conversion, changing a Subtask's parent, archive, guided d
 | C3 | Server: a Task with open Subtasks cannot be completed, on every path | — | AC8 | DONE | 85094c64 |
 | C4 | Server: confirmed atomic reopening of completed ancestors | — | AC9 | SPLIT | C4a, C4b |
 | C4a | Server: preview and confirmed reopening for status, move and new Subtasks | — | AC9 | DONE | c1654bdf |
-| C4b | Server: the same for creating a Task in and linking a Task to a Done Epic | — | AC9 | IN_PROGRESS | — |
+| C4b | Server: the same for creating a Task in and linking a Task to a Done Epic | — | AC9 | DONE | 1d2932bb |
 | C5 | Client: Subtasks on the detail page and expandable in both Lists | AC4 | AC7 | TODO | — |
 | C6 | Client: Board setting, progress on Task cards, parent context in My Work | AC5, AC6, AC7 | — | TODO | — |
 | C7 | Client: reopening preview, completion refusal and offer, checklist warning | AC8, AC9, AC10 | — | TODO | — |
@@ -131,5 +131,7 @@ Left to other issues: conversion, changing a Subtask's parent, archive, guided d
 - Tests first, in `tracker-epic-reopening.integration.test.ts`: preview and confirmation on the four routes and in a multipart create, whose files are kept on success; no file left and no key used after a preview, a stale confirmation and a full Backlog; finished Tasks still link without a question; a canceled Task with an open Subtask asks, one without does not, also by direct SQL; linking it races opening its Subtask; a combined unplaced edit that sets status and Epic; field errors before the preview; a confirmed create against a plain create in the same Epic, against another confirmed create and against project deletion, without a 500; the unlink and move rules of #475 unchanged. The #475 expectations for these routes change on purpose. Then the tracker, board and github suites, a second `make db-migrate` run, `make check` and typecheck.
 
 - 2026-12-24 C4b review round 1: BLOCKED (3 CRITICAL: no Epic subject in the wrapper, a wrong claim about multipart arrays, lock order without retry). Round 2: APPROVED (0 CRITICAL, 2 WARNING, 4 INFO). Folded in: the subject comes from `epicIdField.safeParse`, and the Epic read filters on type, workspace and liveness; a confirmed create into a full Backlog leaves the Epic as it was; a Task being completed does not count as open. Unlinking with an unneeded confirmation reopens nothing, because the change is tried first.
+
+- 2026-12-24 C4b DONE 1d2932bb. Verify: tracker, my-work, board, github, chat, agent, middleware, core and lib suites with RUN_INTEGRATION=1 → 1829 passed, 1 failed with ECONNRESET in `tracker-subtasks`, which passes alone (supertest port noise seen before). The two reopening suites passed three times in a row. `make check` and typecheck pass. AC9 stays FAILING until its client test in C7.
 
 ## Amendments
