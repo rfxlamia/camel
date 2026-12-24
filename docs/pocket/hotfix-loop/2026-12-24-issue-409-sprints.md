@@ -39,8 +39,8 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C2 | Client: Planning lists planned sprints; managers create, edit and delete them | — | AC1, AC12 | DONE | d2d58581 |
 | C3 | SPLIT into C3a and C3b | — | — | SPLIT | — |
 | C3a | Server: a Task's sprint and order in the database, reads for Tasks and Subtasks, leaving a project, a deletion or an agent board clears it, deleting a sprint releases its Tasks (S1.6) | — | AC1, AC4, AC10, AC12 | DONE | bc223132 |
-| C3b | Server: one endpoint to assign, order and take out a Task; agent-board cards are refused | — | AC2, AC4, AC10, AC12 | IN_PROGRESS | — |
-| C4 | Server: create a Task in a sprint | — | AC2, AC4, AC10, AC12 | TODO | — |
+| C3b | Server: one endpoint to assign, order and take out a Task; agent-board cards are refused | — | AC2, AC4, AC10, AC12 | DONE | 7c310395 |
+| C4 | Server: create a Task in a sprint | — | AC2, AC4, AC10, AC12 | IN_PROGRESS | — |
 | C5 | Client: "No sprint", ordering and assigning by drag and by menu, adding a Task in a sprint | AC2 | AC12 | TODO | — |
 | C6a | Server: start a sprint, one running per project, rules for a running sprint, refusals for turning off and deleting the project | — | AC1, AC3, AC10, AC12 | TODO | — |
 | C6b | Server: the append-only sprint log and its triggers, with the actor and a test per write path, also for a Task created in a running sprint; start writes the original scope with key and title | — | AC4 | TODO | — |
@@ -114,6 +114,11 @@ C1 creates the whole `tracker_sprints` table. Tests of C3 to C5 insert a running
 ### C3a result
 
 - 2026-12-24 C3a DONE bc223132. With `RUN_INTEGRATION=1`: `tracker-sprint-membership.integration.test.ts` 9 passed, `tracker-sprints` 15, `tracker-epic-links` 17, `tracker-subtasks` 27, `tracker-writes.merged` 13, `tracker-structure.merged` 4, `card-response` 1, `work-item-contract` 18; `work-items.merged` 5 under `TZ=UTC`. Without the zone one date in it shifts by a day on a machine east of UTC, in fields this chunk does not touch. Unit: `board.test.ts` 11, `tracker-projects.test.ts` 28. `make check` and `make typecheck` → exit 0. No AC completed.
+
+### C3b result
+
+- 2026-12-24 C3b DONE 7c310395. With `RUN_INTEGRATION=1`: `tracker-task-sprints.integration.test.ts` 17 passed, three runs in a row. The run before those had one failure, a 404 on creating a Task in the test's setup. It did not come back; the cause was not proven, and it looks like the known loopback port clash (#321). `tracker-sprint-membership` 9, `tracker-sprints` 15, `tracker-epic-links` 17, `tracker-writes.merged` 13. Unit: `tracker-items.reorder.test.ts` 15. `make check` and the server type check → exit 0.
+- Added to the plan: the live event carries the Task's `key`, as the other item events do, so lists patch one row instead of reloading. No AC completed.
 
 ## Amendments
 
