@@ -30,6 +30,7 @@ import type {
 } from "../../types";
 import type { TrackerCreatePickerName } from "./TrackerCreateMetadataFields";
 import { isValidLockContext, toMetadataProjects } from "./trackerCreateLock";
+import { useEpicChoice } from "./useEpicChoice";
 
 export interface TrackerCreateModalProps {
 	workspaceId: number;
@@ -41,6 +42,8 @@ export interface TrackerCreateModalProps {
 	defaultProjectId?: number;
 	/** Locked phase — omit for project-only; pass null for the No phase bucket. */
 	defaultPhaseId?: number | null;
+	/** Epic of the locked project the task starts in. */
+	defaultEpicId?: number | null;
 }
 
 export function useTrackerCreateModal({
@@ -51,6 +54,7 @@ export function useTrackerCreateModal({
 	priorities,
 	defaultProjectId,
 	defaultPhaseId,
+	defaultEpicId,
 }: TrackerCreateModalProps) {
 	const [description, setDescription] = useState("");
 	const [labels, setLabels] = useState<TrackerVocabulary[]>([]);
@@ -94,6 +98,11 @@ export function useTrackerCreateModal({
 				phaseId: defaultPhaseId !== undefined ? defaultPhaseId : null,
 			}),
 	);
+
+	const { epicId, setEpicId } = useEpicChoice(metadataDraft.projectId, {
+		projectId: defaultProjectId,
+		epicId: defaultEpicId,
+	});
 
 	const catalogs = useMemo((): TaskMetadataCatalogs => {
 		const noopRetry = () => undefined;
@@ -202,6 +211,7 @@ export function useTrackerCreateModal({
 				title: candidate.title,
 				priorityId: metadataDraft.priorityId,
 				...metadata,
+				...(epicId !== null && { epicId }),
 			};
 			if (trimmedDescription) body.description = trimmedDescription;
 			await api.createWorkItem(workspaceId, body);
@@ -212,7 +222,11 @@ export function useTrackerCreateModal({
 			if (err instanceof ApiError && err.status === 409) {
 				setError(err.message);
 			} else if (err instanceof ApiError && err.status === 400) {
-				setError(backlogAssignmentError(err.fieldErrors) ?? err.message);
+				setError(
+					backlogAssignmentError(err.fieldErrors) ??
+						err.fieldErrors?.epicId ??
+						err.message,
+				);
 				if (err.fieldErrors) {
 					setFieldErrors(err.fieldErrors);
 					if (
@@ -254,6 +268,8 @@ export function useTrackerCreateModal({
 		metadataDraft,
 		dispatchMetadata,
 		commandFields,
+		epicId,
+		setEpicId,
 		handleSubmit,
 		titleFilled: titleValid,
 	};

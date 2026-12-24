@@ -50,6 +50,7 @@ export type CardResponseRow = {
 	project_name?: string | null;
 	phase_id?: number | null;
 	phase_name?: string | null;
+	epic_id?: number | null;
 	comment_count?: number | null;
 } & ChecklistCountsRow;
 
@@ -122,6 +123,7 @@ export function buildCardResponse(
 		projectName: row.project_name ?? null,
 		phaseId: row.phase_id ?? null,
 		phaseName: row.phase_name ?? null,
+		epicId: row.epic_id ?? null,
 		assignees: hydration.assignees,
 		commentCount: row.comment_count ?? 0,
 		checklist: checklistCounts(row),

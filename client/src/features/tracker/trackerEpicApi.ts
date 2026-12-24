@@ -1,0 +1,36 @@
+import type { ApiRequest } from "../../shared/apiRequest";
+import type { EpicState, TrackerEpic } from "./trackerTypes";
+
+export function createTrackerEpicApi(request: ApiRequest) {
+	return {
+		listTrackerEpics: (workspaceId: number, projectId: number) =>
+			request<{ epics: TrackerEpic[] }>(
+				`/workspaces/${workspaceId}/tracker/projects/${projectId}/epics`,
+			),
+
+		createTrackerEpic: (
+			workspaceId: number,
+			projectId: number,
+			body: { title: string; description?: string },
+		) =>
+			request<TrackerEpic>(
+				`/workspaces/${workspaceId}/tracker/projects/${projectId}/epics`,
+				{ method: "POST", body: JSON.stringify(body) },
+			),
+
+		updateTrackerEpic: (
+			workspaceId: number,
+			id: number,
+			patch: {
+				version: number;
+				title?: string;
+				description?: string;
+				state?: EpicState;
+			},
+		) =>
+			request<TrackerEpic>(`/workspaces/${workspaceId}/tracker/epics/${id}`, {
+				method: "PATCH",
+				body: JSON.stringify(patch),
+			}),
+	};
+}

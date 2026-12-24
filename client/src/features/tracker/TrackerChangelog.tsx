@@ -13,6 +13,7 @@ const FIELD_LABELS: Record<string, string> = {
 	priority: "the priority",
 	assignees: "the assignees",
 	labels: "the labels",
+	epic: "the Epic",
 };
 
 function listPhrase(parts: string[]): string {

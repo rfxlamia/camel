@@ -33,7 +33,15 @@ import TrackerProgressBar from "./TrackerProgressBar";
 interface Props {
 	phase: TrackerPhase | null;
 	label: string;
+	/** The tasks shown as rows. */
 	items: WorkItem[];
+	/**
+	 * Every task of the group when a filter hides some: progress, dates and
+	 * overdue describe the group, not the filter.
+	 */
+	allItems?: WorkItem[];
+	/** Names the section where it is not a phase. */
+	sectionKey?: string;
 
 	collapsed: boolean;
 	onToggle: () => void;
@@ -41,6 +49,7 @@ interface Props {
 	onRename?: () => void;
 	onDelete?: () => void;
 	onAddTask?: () => void;
+	/** Rows can be dragged only with it. */
 	onReorder?: (oldIndex: number, newIndex: number, itemKey: string) => void;
 	children?: ReactNode;
 }
@@ -52,6 +61,8 @@ export default function TrackerPhaseSection({
 	phase,
 	label,
 	items,
+	allItems = items,
+	sectionKey = phase ? String(phase.id) : "no-phase",
 
 	collapsed,
 	onToggle,
@@ -69,14 +80,13 @@ export default function TrackerPhaseSection({
 		}),
 	);
 
-	const rollupResult = rollup(items);
+	const rollupResult = rollup(allItems);
 	const palette = getTrackerPalette(phase?.id ?? null);
-	const bounds = sectionBounds(phase, items);
-	const sectionKey = phase ? String(phase.id) : "no-phase";
+	const bounds = sectionBounds(phase, allItems);
 	const dateRange = formatDueRange(bounds.startDate, bounds.endDate);
 	const overdue = phase
-		? isPhaseOverdue(phase, items)
-		: items.some(isTaskOverdue);
+		? isPhaseOverdue(phase, allItems)
+		: allItems.some(isTaskOverdue);
 	const subtitle = phase?.subtitle?.trim() ?? "";
 	const sortableItems = items.filter((item) => item.source !== "board");
 	const sortableIds = sortableItems.map((item) => item.key);
@@ -193,7 +203,7 @@ export default function TrackerPhaseSection({
 					>
 						<div className="flex flex-col gap-1 px-1.5 pb-1.5">
 							{items.map((item) =>
-								item.source === "board" ? (
+								item.source === "board" || !onReorder ? (
 									<StaticTrackerRow key={item.key} item={item} />
 								) : (
 									<SortableTrackerRow key={item.key} item={item} />

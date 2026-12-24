@@ -7,6 +7,7 @@ import {
 import { isTaskOverdue } from "../../shared/trackerRollup";
 import type { WorkspaceMember } from "../../types";
 import TrackerDateFields from "./TrackerDateFields";
+import { TrackerEpicPicker } from "./TrackerEpicPicker";
 import TrackerProperties from "./TrackerProperties";
 import type { ItemPropertyPatch } from "./trackerDetailPatch";
 import { itemPercent } from "./trackerTimelineModel";
@@ -17,6 +18,7 @@ import type {
 } from "./trackerTypes";
 
 interface TrackerDetailRailProps {
+	workspaceId: number;
 	item: WorkItem;
 	startDate: string;
 	endDate: string;
@@ -32,6 +34,7 @@ interface TrackerDetailRailProps {
 
 /** Schedule, project/phase pickers, and the property list beside the item. */
 export default function TrackerDetailRail({
+	workspaceId,
 	item,
 	startDate,
 	endDate,
@@ -45,7 +48,7 @@ export default function TrackerDetailRail({
 	onChange,
 }: TrackerDetailRailProps) {
 	const [openRailPicker, setOpenRailPicker] = useState<
-		"project" | "phase" | null
+		"project" | "phase" | "epic" | null
 	>(null);
 	const selectedProject = projects.find((p) => p.id === item.projectId);
 	const selectedPhase = selectedProject?.phases.find(
@@ -135,6 +138,14 @@ export default function TrackerDetailRail({
 								if (item.projectId == null) return;
 								onChange({ projectId: item.projectId, phaseId: Number(id) });
 							}}
+						/>
+						<TrackerEpicPicker
+							workspaceId={workspaceId}
+							project={selectedProject}
+							epicId={item.epicId ?? null}
+							open={openRailPicker === "epic"}
+							onOpenChange={(open) => setOpenRailPicker(open ? "epic" : null)}
+							onChange={(epicId) => onChange({ epicId })}
 						/>
 					</div>
 				)}

@@ -25,7 +25,7 @@ vi.mock("driver.js", async (importOriginal) => {
 import { TrackerProjectTour } from "./TrackerProjectTour";
 
 const TITLES = [
-	"Three views of the same tasks",
+	"Four views of one project",
 	"Phases and milestones",
 	"Project settings",
 ];

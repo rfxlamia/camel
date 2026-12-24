@@ -13,7 +13,7 @@ export const NAVIGATION_TARGETS = `SELECT 'board'::text AS kind,w.id AS target_i
  UNION ALL SELECT 'task',c.id,c.workspace_id,c.title,'/board/card/' || c.id::text,CASE WHEN c.column_id IS NULL THEN 'tracker' ELSE 'board' END,c.key_number,w.name FROM cards c
  JOIN workspaces w ON w.id=c.workspace_id
  LEFT JOIN columns col ON col.id=c.column_id AND col.workspace_id=c.workspace_id
- WHERE c.deleted_at IS NULL
+ WHERE c.deleted_at IS NULL AND c.item_type='task'
  AND ((col.id IS NOT NULL AND col.board_id IS NULL) OR (c.column_id IS NULL AND c.key_number IS NOT NULL))`;
 export interface RawNavigationRow extends NavigationItem {
 	source: "tracker" | "board" | null;

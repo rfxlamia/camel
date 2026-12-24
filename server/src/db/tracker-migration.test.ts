@@ -78,7 +78,9 @@ describe("tracker migration schema", () => {
 		expect(schemaSql).toMatch(/slot\s+IN[\s\S]*'canceled'/);
 		const categoryBlock = schemaSql.slice(
 			schemaSql.indexOf("-- tracker: category backfill"),
+			schemaSql.indexOf("-- Commit Focus:"),
 		);
+		expect(categoryBlock).toContain("SET category = 'canceled'");
 		expect(categoryBlock).not.toMatch(/slot\s*=/);
 	});
 });

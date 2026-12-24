@@ -1,6 +1,7 @@
 import { sql, type Transaction } from "kysely";
 import type { DB } from "../../db/types.js";
 import { logger } from "../../lib/logger.js";
+import { isEpicDoneError } from "../../lib/work-item-epic.js";
 import { type Connection, connectionsForRepo } from "./issue-connections.js";
 import { createIssueCard } from "./issue-opened.js";
 import { parseIssuesPayload } from "./issue-payload.js";
@@ -44,6 +45,13 @@ async function forConnection(
 		const code = pgCode(err);
 		if (code && RETRYABLE.has(code)) throw err;
 		await sql`rollback to savepoint github_issue_connection`.execute(trx);
+		if (isEpicDoneError(err)) {
+			logger.warn(
+				{ workspaceId: connection.workspaceId, result: "epic_done" },
+				"github issue move skipped",
+			);
+			return;
+		}
 		logger.error(
 			{
 				err,

@@ -4,6 +4,7 @@ import {
 	parseOptionalDate,
 	parsePriorityId,
 } from "../../lib/tracker-item-parsers.js";
+import { epicIdField } from "../../lib/work-item-epic.js";
 import { parseWith } from "../../validators/http.js";
 import {
 	validateCardDescription,
@@ -20,6 +21,7 @@ export type CardSetFields = {
 	priority_id?: number | null;
 	project_id?: number | null;
 	phase_id?: number | null;
+	epic_id?: number | null;
 };
 
 /** Which keys the PATCH body carried. Presence (not null) decides whether a
@@ -34,6 +36,7 @@ export type CardUpdateFlags = {
 	hasPriorityId: boolean;
 	hasLabelIds: boolean;
 	hasProjectPhase: boolean;
+	hasEpicId: boolean;
 	hasSets: boolean;
 };
 
@@ -67,6 +70,7 @@ export async function parseCardUpdateBody(
 		hasPriorityId: "priorityId" in body,
 		hasLabelIds: "labelIds" in body,
 		hasProjectPhase: "projectId" in body || "phaseId" in body,
+		hasEpicId: "epicId" in body,
 		hasSets: false,
 	};
 
@@ -99,6 +103,12 @@ export async function parseCardUpdateBody(
 			return { error: parsed.error };
 		}
 		setFields.start_date = parsed;
+	}
+
+	if (flags.hasEpicId) {
+		const parsed = parseWith(epicIdField, body.epicId);
+		if (!parsed.ok) return { error: parsed.body.error };
+		setFields.epic_id = parsed.data;
 	}
 
 	let assigneeIds: number[] | undefined;
@@ -135,6 +145,22 @@ export async function parseCardUpdateBody(
 		assigneeIds,
 		labelIds,
 	};
+}
+
+/** The `changed` list of the card's activity event. */
+export function changedCardFields(flags: CardUpdateFlags): string[] {
+	return [
+		flags.hasTitle && "title",
+		flags.hasDescription && "description",
+		flags.hasAssigneeIds && "assignees",
+		flags.hasDueDate && "dueDate",
+		flags.hasStartDate && "startDate",
+		flags.hasPriorityId && "priority",
+		flags.hasLabelIds && "labels",
+		flags.hasProjectPhase && "project",
+		flags.hasProjectPhase && "phase",
+		flags.hasEpicId && "epic",
+	].filter((field): field is string => typeof field === "string");
 }
 
 const DATE_ORDER_ERROR = "start date must not be after due date";

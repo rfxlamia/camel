@@ -7,7 +7,12 @@ import {
 import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
 import { syncTrackerItemAssignees } from "../../lib/tracker-assignees.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
-import { leavesLinkedTasks } from "../../lib/work-item-dependencies.js";
+import {
+	LINKED_MOVE_MESSAGE,
+	leavesLinkedTasks,
+} from "../../lib/work-item-dependencies.js";
+import { taskEpicError } from "../../lib/work-item-epic.js";
+import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { endOfBucketPosition } from "./tracker-item-create-queries.js";
 import { syncTrackerItemLabels } from "./tracker-item-labels.js";
 import { classifyWriteFailure } from "./tracker-item-merged-queries.js";
@@ -16,7 +21,7 @@ import type { ParsedTrackerUpdate } from "./tracker-item-update-parse.js";
 export type TrackerUpdateWriteResult =
 	| { kind: "not_found" }
 	| { kind: "conflict" }
-	| { kind: "linked" }
+	| { kind: "refused"; error: string }
 	| { kind: "ok" };
 
 export type TrackerUpdateWriteInput = {
@@ -44,6 +49,7 @@ function changedFields(parsed: ParsedTrackerUpdate): string[] {
 		setFields.priority_id !== undefined && "priority",
 		setFields.project_id !== undefined && "project",
 		setFields.phase_id !== undefined && "phase",
+		setFields.epic_id !== undefined && "epic",
 		schedule && "schedule",
 		parsed.hasAssigneeIds && "assignees",
 		parsed.hasLabelIds && "labels",
@@ -84,29 +90,39 @@ async function derivedFields(
 }
 
 /**
- * Whether the update would part the item from a linked task. A stale or
- * missing row is left for the guarded UPDATE to classify.
+ * Why the item may not move to its new project or Epic. A stale or missing
+ * row is left for the guarded UPDATE to classify.
  */
-async function partsLinkedTasks(
+async function placementRefusal(
 	trx: DBTransaction,
 	input: TrackerUpdateWriteInput,
-): Promise<boolean> {
-	const projectId = input.parsed.projectPhase?.projectId;
-	if (projectId === undefined) return false;
+): Promise<string | null> {
+	const { parsed, workspaceId, existing } = input;
+	const epicId = parsed.setFields.epic_id as number | null | undefined;
+	if (!parsed.hasProjectPhase && epicId === undefined) return null;
+	// Project deletion locks the workspace before its cards.
+	await shareWorkspaceLock(trx, workspaceId);
 	const locked = await trx
 		.selectFrom("cards")
-		.select("version")
-		.where("id", "=", input.existing.id)
-		.where("workspace_id", "=", input.workspaceId)
+		.select(["version", "project_id", "epic_id"])
+		.where("id", "=", existing.id)
+		.where("workspace_id", "=", workspaceId)
 		.where("column_id", "is", null)
 		.where("deleted_at", "is", null)
 		.forNoKeyUpdate()
 		.executeTakeFirst();
-	if (!locked) return false;
+	if (!locked) return null;
 	if (input.version !== undefined && input.version !== locked.version) {
-		return false;
+		return null;
 	}
-	return leavesLinkedTasks(trx, input.existing.id, projectId);
+	const projectId = parsed.projectPhase?.projectId;
+	if (
+		projectId !== undefined &&
+		(await leavesLinkedTasks(trx, existing.id, projectId))
+	) {
+		return LINKED_MOVE_MESSAGE;
+	}
+	return taskEpicError(trx, workspaceId, locked, { epicId, projectId });
 }
 
 /**
@@ -118,7 +134,8 @@ export async function writeTrackerUpdate(
 	input: TrackerUpdateWriteInput,
 ): Promise<TrackerUpdateWriteResult> {
 	const { existing, parsed, workspaceId, version } = input;
-	if (await partsLinkedTasks(trx, input)) return { kind: "linked" };
+	const refusal = await placementRefusal(trx, input);
+	if (refusal) return { kind: "refused", error: refusal };
 	const set = { ...parsed.setFields, ...(await derivedFields(trx, input)) };
 	const updated = await trx
 		.updateTable("cards")

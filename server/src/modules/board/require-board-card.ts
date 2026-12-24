@@ -24,6 +24,7 @@ export async function requireBoardCard(
 			"started_at",
 			"done_at",
 			"project_id",
+			"epic_id",
 			sql<string | null>`due_date::text`.as("due_date"),
 			sql<string | null>`start_date::text`.as("start_date"),
 		])

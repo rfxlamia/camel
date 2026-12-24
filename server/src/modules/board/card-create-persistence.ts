@@ -81,6 +81,7 @@ async function insertCreatedCard(
 			priority_id: prepared.metadata.priorityId ?? null,
 			project_id: prepared.metadata.projectId ?? null,
 			phase_id: prepared.metadata.phaseId ?? null,
+			epic_id: prepared.metadata.epicId ?? null,
 			position: sql<number>`COALESCE((SELECT MAX(position) FROM cards WHERE column_id = ${prepared.column.id} AND workspace_id = ${input.workspaceId} AND deleted_at IS NULL), 0) + ${POSITION_GAP}`,
 			workspace_id: input.workspaceId,
 			key_number: identity.keyNumber,

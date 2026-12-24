@@ -16,19 +16,22 @@ export const NO_PHASE_KEY = "no-phase";
 interface TrackerProjectPhaseListProps {
 	editors: ListEditors;
 	project: TrackerProject;
+	/** All tasks of the project; `shownItemCount` is what a filter leaves. */
 	projectItemCount: number;
+	shownItemCount: number;
 	itemsByPhase: Map<number | null, WorkItem[]>;
+	allItemsByPhase: Map<number | null, WorkItem[]>;
 
 	collapsedKeys: Set<string>;
 	onTogglePhase: (key: string) => void;
-	onReorder: (
+	onReorder?: (
 		phaseId: number | null,
 		oldIndex: number,
 		newIndex: number,
 		itemKey: string,
 	) => void;
 
-	onAddTask: (phaseId: number | null) => void;
+	onAddTask?: (phaseId: number | null) => void;
 	actions: TrackerProjectActions;
 }
 
@@ -37,7 +40,9 @@ export default function TrackerProjectPhaseList({
 	editors,
 	project,
 	projectItemCount,
+	shownItemCount,
 	itemsByPhase,
+	allItemsByPhase,
 
 	collapsedKeys,
 	onTogglePhase,
@@ -77,7 +82,7 @@ export default function TrackerProjectPhaseList({
 							<div className="flex flex-wrap justify-center gap-2">
 								<button
 									type="button"
-									onClick={() => onAddTask(null)}
+									onClick={() => onAddTask?.(null)}
 									className={`${buttonPrimaryClass} h-9`}
 								>
 									<Plus size={15} aria-hidden />
@@ -107,6 +112,7 @@ export default function TrackerProjectPhaseList({
 		key: phase ? String(phase.id) : NO_PHASE_KEY,
 		label: phase?.name ?? "No phase",
 		items: itemsByPhase.get(phase?.id ?? null) ?? [],
+		allItems: allItemsByPhase.get(phase?.id ?? null) ?? [],
 	}));
 	return (
 		<div>
@@ -114,20 +120,23 @@ export default function TrackerProjectPhaseList({
 				<GroupedList
 					key={project.id}
 					visibleGroups={groups}
-					itemCount={projectItemCount}
+					itemCount={shownItemCount}
 					groupLabel="phase"
 					icon={() => <Layers size={14} />}
-					renderGroup={({ phase, key: phaseKey, items, label }) => {
+					renderGroup={({ phase, key: phaseKey, items, allItems, label }) => {
 						return (
 							<TrackerPhaseSection
 								key={phaseKey}
 								phase={phase}
 								label={label}
 								items={items}
+								allItems={allItems}
 								collapsed={collapsedKeys.has(phaseKey)}
 								onToggle={() => onTogglePhase(phaseKey)}
-								onReorder={(oldIndex, newIndex, itemKey) =>
-									onReorder(phase?.id ?? null, oldIndex, newIndex, itemKey)
+								onReorder={
+									onReorder &&
+									((oldIndex, newIndex, itemKey) =>
+										onReorder(phase?.id ?? null, oldIndex, newIndex, itemKey))
 								}
 								onRename={
 									phase && canManage
@@ -139,7 +148,7 @@ export default function TrackerProjectPhaseList({
 										? () => actions.setDeletingPhaseId(phase.id)
 										: undefined
 								}
-								onAddTask={() => onAddTask(phase?.id ?? null)}
+								onAddTask={onAddTask && (() => onAddTask(phase?.id ?? null))}
 							>
 								{phase && actions.editingPhaseId === phase.id && (
 									<TrackerPhaseEditor

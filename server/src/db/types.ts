@@ -143,7 +143,9 @@ export interface Cards {
 	done_at: Timestamp | null;
 	due_date: Timestamp | null;
 	end_date: Timestamp | null;
+	epic_id: number | null;
 	id: Generated<number>;
+	item_type: Generated<"task" | "epic">;
 	key_number: number | null;
 	plan_position: number | null;
 	position: number;

@@ -10,7 +10,11 @@ import { createMessagesApi } from "./features/messages/api";
 import { createMyWorkApi } from "./features/my-work/api";
 import { createNotificationsApi } from "./features/notifications/api";
 import { createSettingsApi } from "./features/settings/api";
-import { createTrackerApi, createWorkItemApi } from "./features/tracker/api";
+import {
+	createTrackerApi,
+	createTrackerEpicApi,
+	createWorkItemApi,
+} from "./features/tracker/api";
 import { createWorkspacesApi } from "./features/workspaces/api";
 import { createApiRequest } from "./shared/apiRequest";
 
@@ -46,6 +50,7 @@ export const api = {
 	...createWorkspacesApi(request),
 	...createWorkItemApi(request),
 	...createTrackerApi(request),
+	...createTrackerEpicApi(request),
 	...createAgentApi(request),
 	...createChatApi(request),
 	...createFocusApi(request),

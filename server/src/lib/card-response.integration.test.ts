@@ -239,6 +239,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					projectName: "Project A",
 					phaseId: phase.id,
 					phaseName: "Phase A",
+					epicId: null,
 					assignees: [
 						{
 							id: ALICE_ID,
@@ -277,6 +278,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					projectName: "Project B",
 					phaseId: phaseB.id,
 					phaseName: "Phase B",
+					epicId: null,
 					assignees: [
 						{
 							id: BOB_ID,
@@ -309,6 +311,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					projectName: null,
 					phaseId: null,
 					phaseName: null,
+					epicId: null,
 					assignees: [],
 					commentCount: 0,
 					checklist: { done: 0, total: 0 },

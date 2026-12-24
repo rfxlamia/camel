@@ -200,6 +200,9 @@ export async function recordActivity(
 		| "tracker_milestone_deleted"
 		| "tracker_dependency_added"
 		| "tracker_dependency_removed"
+		| "tracker_epic_created"
+		| "tracker_epic_updated"
+		| "tracker_epic_deleted"
 		| "github_repo_connected"
 		| "github_repo_disconnected",
 	opts: {

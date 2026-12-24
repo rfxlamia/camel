@@ -70,6 +70,7 @@ import { ApiError } from "../api";
 import { UnifiedBoardList } from "../features/board";
 import { apiMock } from "../shared/apiMock.test-support";
 import {
+	makeEpic,
 	makePhase,
 	makeProject,
 	persiapan,
@@ -182,6 +183,7 @@ function projectItem(
 beforeEach(() => {
 	apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] });
 	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
+	apiMock.listTrackerEpics.mockResolvedValue({ epics: [] });
 	mockUseParams.mockReturnValue({ projectId: "1" });
 	mockListTrackerProjects.mockResolvedValue([project]);
 	mockListWorkItems.mockResolvedValue([
@@ -1996,13 +1998,14 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			.filter((button) => button.getAttribute("aria-pressed") === "true")
 			.map((button) => button.textContent);
 
-	it("offers Board, List and Timeline, and an old link still opens List", async () => {
+	it("offers Board, List, Timeline and Planning, and an old link still opens List", async () => {
 		render(<TrackerProjectPage />, ["/projects/1"]);
 		await screen.findByTestId("phase-Persiapan");
 		expect(viewButtons().map((button) => button.textContent)).toEqual([
 			"Board",
 			"List",
 			"Timeline",
+			"Planning",
 		]);
 		expect(pressed()).toEqual(["List"]);
 		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
@@ -2068,6 +2071,466 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		expect(search()).toBe("");
 		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
 		expect(await screen.findByTestId("phase-Persiapan")).toBeTruthy();
+	});
+});
+
+describe("TrackerProjectPage Planning view (#475)", () => {
+	const PLANNING = ["/projects/1?view=planning"];
+
+	it.each([
+		false,
+		true,
+	])("creates and edits an Epic with sprint planning %s", async (sprintsEnabled) => {
+		mockListTrackerProjects.mockResolvedValue([{ ...project, sprintsEnabled }]);
+		const stored: ReturnType<typeof makeEpic>[] = [];
+		apiMock.listTrackerEpics.mockImplementation(async () => ({
+			epics: [...stored],
+		}));
+		apiMock.createTrackerEpic.mockImplementation(
+			async (_ws, _project, body) => {
+				stored.push(makeEpic({ id: 40, ...body }));
+				return stored[0];
+			},
+		);
+		apiMock.updateTrackerEpic.mockImplementation(
+			async (_ws, _id, { version, ...changes }) => {
+				stored[0] = { ...stored[0], ...changes, version: version + 1 };
+				return stored[0];
+			},
+		);
+		const view = render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		fireEvent.click(screen.getByRole("button", { name: "Planning" }));
+		fireEvent.click(await screen.findByRole("button", { name: "New epic" }));
+		const create = within(
+			await screen.findByRole("dialog", { name: "New epic" }),
+		);
+		fireEvent.change(create.getByLabelText("Title"), {
+			target: { value: "Checkout" },
+		});
+		fireEvent.change(create.getByLabelText("Description"), {
+			target: { value: "Pay in one step" },
+		});
+		fireEvent.click(create.getByRole("button", { name: "Create epic" }));
+
+		const epic = await screen.findByRole("region", { name: "CA-40 Checkout" });
+		expect(within(epic).getByText("Pay in one step")).toBeTruthy();
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(apiMock.createTrackerEpic).toHaveBeenCalledWith(7, 1, {
+			title: "Checkout",
+			description: "Pay in one step",
+		});
+
+		fireEvent.click(within(epic).getByRole("button", { name: "Edit CA-40" }));
+		const edit = within(
+			await screen.findByRole("dialog", { name: "Edit CA-40" }),
+		);
+		fireEvent.change(edit.getByLabelText("Title"), {
+			target: { value: "Fast checkout" },
+		});
+		fireEvent.click(edit.getByRole("button", { name: "Save changes" }));
+		await screen.findByRole("region", { name: "CA-40 Fast checkout" });
+		expect(apiMock.updateTrackerEpic).toHaveBeenCalledWith(7, 40, {
+			version: 1,
+			title: "Fast checkout",
+		});
+
+		view.unmount();
+		render(<TrackerProjectPage />, PLANNING);
+		await screen.findByRole("region", { name: "CA-40 Fast checkout" });
+	});
+
+	it("shows the new progress when the last task finishes, and leaves the Epic alone", async () => {
+		const tasks = [
+			projectItem({ id: 1, epicId: 40, status: done }),
+			projectItem({ id: 2, epicId: 40, status: inProgress }),
+		];
+		mockListWorkItems.mockImplementation(async () => [...tasks]);
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40, state: "in_progress" })],
+		});
+		let emit: (event: { type: string }) => void = () => {};
+		mockUseBoard.mockReturnValue({
+			subscribeTrackerEvents: (handler: typeof emit) => {
+				emit = handler;
+				return () => {};
+			},
+		});
+		render(<TrackerProjectPage />, PLANNING);
+		const epic = within(
+			await screen.findByRole("region", { name: "CA-40 Epic" }),
+		);
+		expect(epic.getByText("50%")).toBeTruthy();
+		tasks[1] = { ...tasks[1], status: done, version: 2 };
+		act(() => emit({ type: "tracker.updated" }));
+		await epic.findByText("100%");
+		expect(
+			(epic.getByLabelText("State of CA-40") as HTMLSelectElement).value,
+		).toBe("in_progress");
+		expect(apiMock.updateTrackerEpic).not.toHaveBeenCalled();
+	});
+
+	it("shows what others changed after a project event", async () => {
+		apiMock.listTrackerEpics.mockResolvedValueOnce({ epics: [] });
+		mockListTrackerProjects.mockImplementation(async () => [{ ...project }]);
+		let emit: (event: { type: string }) => void = () => {};
+		mockUseBoard.mockReturnValue({
+			subscribeTrackerEvents: (handler: typeof emit) => {
+				emit = handler;
+				return () => {};
+			},
+		});
+		render(<TrackerProjectPage />, PLANNING);
+		await screen.findByText("Clean slate");
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40 })],
+		});
+		act(() => emit({ type: "tracker.project.updated" }));
+		await screen.findByRole("region", { name: "CA-40 Epic" });
+	});
+
+	it("creates a task in the Epic it was added from", async () => {
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40, title: "Checkout" })],
+		});
+		render(<TrackerProjectPage />, PLANNING);
+		fireEvent.click(await screen.findByRole("button", { name: /^CA-40/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Add task to CA-40" }));
+		await screen.findByRole("button", { name: "Epic: Checkout" });
+		fireEvent.change(screen.getByRole("combobox", { name: "Item title" }), {
+			target: { value: "Pay" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create item" }));
+		await waitFor(() =>
+			expect(mockCreateWorkItem.mock.lastCall?.[1]).toMatchObject({
+				projectId: 1,
+				epicId: 40,
+			}),
+		);
+	});
+
+	it.each([
+		[0, "2 tasks will be released to the unassigned list"],
+		[
+			1,
+			"2 tasks will be released to the unassigned list. 1 Epic will be deleted.",
+		],
+		[
+			2,
+			"2 tasks will be released to the unassigned list. 2 Epics will be deleted.",
+		],
+		[
+			null,
+			"2 tasks will be released to the unassigned list. Its Epics will be deleted.",
+		],
+	])("says what deleting a project does to its Epics (%s)", async (count, text) => {
+		if (count === null)
+			apiMock.listTrackerEpics.mockRejectedValue(new Error("offline"));
+		else
+			apiMock.listTrackerEpics.mockResolvedValue({
+				epics: Array.from({ length: count }, (_, i) =>
+					makeEpic({ id: 40 + i }),
+				),
+			});
+		render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
+		await screen.findByText(text);
+	});
+
+	it("closes an open dialog when the page moves to another project", async () => {
+		mockListTrackerProjects.mockResolvedValue([
+			project,
+			makeProject({ id: 2, name: "Support" }),
+		]);
+		const { rerender } = render(<TrackerProjectPage />, PLANNING);
+		fireEvent.click(await screen.findByRole("button", { name: "New epic" }));
+		await screen.findByRole("dialog", { name: "New epic" });
+		mockUseParams.mockReturnValue({ projectId: "2" });
+		rerender(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Support" });
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+});
+
+describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
+	const board = {
+		id: 41,
+		key: "CA-1",
+		columnId: 1,
+		title: "Pay form",
+		description: "",
+		position: 1,
+		version: 1,
+		createdAt: "2026-08-01T00:00:00Z",
+		updatedAt: "2026-08-01T00:00:00Z",
+		startedAt: null,
+		doneAt: null,
+		dueDate: null,
+		assignees: [],
+		projectId: 1,
+		epicId: 40,
+	};
+	/** Two phases share Checkout; Loose has no Epic. */
+	const tasks = [
+		{ id: 1, title: "Pay form", phaseId: 9, epicId: 40, source: "board" },
+		{ id: 2, title: "Receipt", phaseId: 10, epicId: 40, source: "tracker" },
+		{ id: 3, title: "Night mode", phaseId: 9, epicId: 41, source: "tracker" },
+		{ id: 4, title: "Loose", phaseId: null, epicId: null, source: "tracker" },
+	];
+	const ALL = tasks.map((task) => task.title);
+	const shownTasks = () =>
+		ALL.filter((title) => screen.queryAllByText(title).length);
+
+	function Search() {
+		return <output data-testid="search">{useLocation().search}</output>;
+	}
+	const search = () => screen.getByTestId("search").textContent;
+	const open = (url: string) =>
+		render(
+			<>
+				<TrackerProjectPage />
+				<Search />
+			</>,
+			[url],
+		);
+	const filterField = () =>
+		screen.findByLabelText("Filter by Epic") as Promise<HTMLSelectElement>;
+	const filterBy = async (value: string) =>
+		fireEvent.change(await filterField(), { target: { value } });
+	const view = (name: string) =>
+		fireEvent.click(
+			within(screen.getByRole("group", { name: "View" })).getByRole("button", {
+				name,
+			}),
+		);
+
+	beforeEach(() => {
+		mockListWorkItems.mockResolvedValue(
+			tasks.map((task) =>
+				projectItem({ ...task, status: inProgress } as Parameters<
+					typeof projectItem
+				>[0]),
+			),
+		);
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [
+				makeEpic({ id: 40, key: "CA-90", title: "Checkout" }),
+				makeEpic({ id: 41, key: "CA-91", title: "Dark theme", state: "done" }),
+			],
+		});
+		mockUseBoard.mockReturnValue({
+			setColumns: vi.fn(),
+			loadError: false,
+			refresh: vi.fn(async () => {}),
+			cancelScheduledRefresh: vi.fn(),
+			saveCard: vi.fn(async () => "saved"),
+			deleteCard: vi.fn(async () => {}),
+			subscribeTrackerEvents: vi.fn(() => () => {}),
+			subscribeCardEvents: vi.fn(() => () => {}),
+			columns: [
+				{
+					id: 1,
+					title: "Ready",
+					position: 1,
+					wipLimit: null,
+					policy: "",
+					isDone: false,
+					statusRole: "backlog",
+					isSignable: false,
+					signableAssigneeId: null,
+					color: null,
+					cards: [board],
+				},
+			],
+		});
+	});
+
+	it("groups the List by phase or by Epic, with a group for tasks without one", async () => {
+		open("/projects/1");
+		await filterField();
+		expect(screen.getByTestId("phase-Persiapan")).toBeTruthy();
+		const grouping = within(screen.getByRole("group", { name: "Group by" }));
+		fireEvent.click(grouping.getByRole("button", { name: "By Epic" }));
+		expect(search()).toBe("?group=epic");
+		const group = (name: string) => within(screen.getByTestId(`phase-${name}`));
+		expect(group("CA-90 Checkout").getByText("Pay form")).toBeTruthy();
+		expect(group("CA-90 Checkout").getByText("Receipt")).toBeTruthy();
+		expect(group("CA-90 Checkout").queryByText("Night mode")).toBeNull();
+		expect(group("CA-91 Dark theme").getByText("Night mode")).toBeTruthy();
+		expect(group("No Epic").getByText("Loose")).toBeTruthy();
+		expect(screen.queryByTestId("phase-Persiapan")).toBeNull();
+		fireEvent.click(grouping.getByRole("button", { name: "By phase" }));
+		expect(search()).toBe("");
+		expect(screen.getByTestId("phase-Persiapan")).toBeTruthy();
+	});
+
+	it("filters Board, List and Timeline, and keeps the filter across views and a reload", async () => {
+		const first = open("/projects/1");
+		await filterBy("40");
+		expect(search()).toBe("?epic=40");
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+
+		view("Timeline");
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+		view("Board");
+		const column = await screen.findByRole("region", { name: "Ready" });
+		expect(within(column).getByText("Pay form")).toBeTruthy();
+		const unplaced = within(screen.getByRole("region", { name: "Unplaced" }));
+		expect(
+			unplaced.getAllByRole("link").map((link) => link.getAttribute("href")),
+		).toEqual(["/tracker/CA-2"]);
+		view("Planning");
+		expect(screen.queryByLabelText("Filter by Epic")).toBeNull();
+		view("Timeline");
+		const url = `/projects/1${search()}`;
+		expect(url).toContain("epic=40");
+
+		first.unmount();
+		open(url);
+		expect((await filterField()).value).toBe("40");
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+	});
+
+	it("shows the tasks without an Epic on Board, List and Timeline", async () => {
+		open("/projects/1?epic=none");
+		await filterField();
+		expect(shownTasks()).toEqual(["Loose"]);
+		view("Timeline");
+		expect(shownTasks()).toEqual(["Loose"]);
+		view("Board");
+		const unplaced = within(
+			await screen.findByRole("region", { name: "Unplaced" }),
+		);
+		expect(unplaced.getAllByRole("link")).toHaveLength(1);
+		expect(screen.queryByText("Pay form")).toBeNull();
+	});
+
+	it("shows only the filtered group when grouped by Epic", async () => {
+		open("/projects/1?group=epic&epic=40");
+		await screen.findByTestId("phase-CA-90 Checkout");
+		expect(screen.queryByTestId("phase-No Epic")).toBeNull();
+		expect(screen.queryByTestId("phase-CA-91 Dark theme")).toBeNull();
+	});
+
+	it("never shows an Epic as a task", async () => {
+		open("/projects/1");
+		await filterField();
+		const list = () =>
+			within(
+				screen.getByRole("group", { name: /Filter items by/ }).parentElement!,
+			);
+		expect(list().queryByText(/Checkout|CA-90/)).toBeNull();
+		expect(
+			list().getByRole("button", { name: /All items/ }).textContent,
+		).toContain("4");
+		view("Timeline");
+		expect(screen.queryAllByText(/^Checkout|^CA-90$/)).toEqual([]);
+		view("Board");
+		const region = await screen.findByRole("region", { name: "Unplaced" });
+		expect(within(region).getAllByRole("link")).toHaveLength(3);
+		expect(within(region).queryByText(/Checkout/)).toBeNull();
+	});
+
+	it("ignores an Epic that is gone, but waits for the list before it does", async () => {
+		open("/projects/1?epic=999");
+		await waitFor(async () => expect((await filterField()).value).toBe(""));
+		expect(shownTasks()).toEqual(ALL);
+	});
+
+	it("still filters, and says by what, when the Epics cannot be loaded", async () => {
+		apiMock.listTrackerEpics.mockRejectedValue(new Error("offline"));
+		open("/projects/1?epic=40&group=epic");
+		expect((await filterField()).selectedOptions[0].textContent).toBe(
+			"Selected Epic",
+		);
+		await screen.findByText("Couldn't load this project's Epics.");
+		fireEvent.click(screen.getByRole("button", { name: "By phase" }));
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+	});
+
+	it("offers neither control without Epics, but a way out of the grouping", async () => {
+		apiMock.listTrackerEpics.mockResolvedValue({ epics: [] });
+		const first = open("/projects/1");
+		await screen.findByTestId("phase-Persiapan");
+		expect(screen.queryByLabelText("Filter by Epic")).toBeNull();
+		expect(screen.queryByRole("group", { name: "Group by" })).toBeNull();
+		first.unmount();
+		open("/projects/1?group=epic");
+		fireEvent.click(await screen.findByRole("button", { name: "By phase" }));
+		expect(search()).toBe("");
+	});
+
+	it("says that nothing matches and offers a way out", async () => {
+		mockListWorkItems.mockResolvedValue([
+			projectItem({ id: 4, title: "Loose", epicId: null }),
+		]);
+		open("/projects/1?epic=40");
+		await screen.findByText("No tasks match this Epic filter.");
+		expect(screen.queryByText("Clean slate")).toBeNull();
+		expect(screen.getByRole("button", { name: "Add task" })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Show all tasks" }));
+		expect(search()).toBe("");
+		expect(shownTasks()).toEqual(["Loose"]);
+	});
+
+	it("allows reordering only in the full list by phase", async () => {
+		open("/projects/1");
+		await filterField();
+		const grips = () => screen.queryAllByRole("button", { name: /^Reorder/ });
+		expect(grips().length).toBe(3);
+		await filterBy("40");
+		expect(grips()).toEqual([]);
+		await filterBy("");
+		fireEvent.click(screen.getByRole("button", { name: "By Epic" }));
+		expect(grips()).toEqual([]);
+	});
+
+	it("starts a new task in the shown Epic, but not in a Done one", async () => {
+		open("/projects/1?group=epic");
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Add task to CA-90 Checkout" }),
+		);
+		await screen.findByRole("button", { name: "Epic: Checkout" });
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(
+			screen.queryByRole("button", { name: "Add task to CA-91 Dark theme" }),
+		).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "By phase" }));
+		await filterBy("41");
+		expect(
+			screen.queryByRole("button", { name: "Add task to Persiapan" }),
+		).toBeNull();
+		await filterBy("40");
+		fireEvent.click(
+			screen.getByRole("button", { name: "Add task to Persiapan" }),
+		);
+		await screen.findByRole("button", { name: "Epic: Checkout" });
+	});
+
+	it("keeps what a phase and the project say about all their tasks", async () => {
+		mockListTrackerProjects.mockResolvedValue([
+			{
+				...project,
+				phases: [
+					{ ...persiapan, endDate: "2000-01-01" },
+					{ ...pengembangan, endDate: "2000-01-01" },
+				],
+			},
+		]);
+		mockListWorkItems.mockResolvedValue([
+			projectItem({ id: 1, title: "Finished", phaseId: 9, status: done }),
+			projectItem({ id: 2, title: "Late", phaseId: 10, status: inProgress }),
+			projectItem({ id: 3, title: "Other", phaseId: null, epicId: 40 }),
+		]);
+		open("/projects/1?epic=40");
+		await filterField();
+		const phase = (name: string) => within(screen.getByTestId(`phase-${name}`));
+		expect(phase("Persiapan").queryByText("Finished")).toBeNull();
+		expect(phase("Persiapan").getByText("On track")).toBeTruthy();
+		expect(phase("Persiapan").getByText("100%")).toBeTruthy();
+		expect(phase("Pengembangan").getByText("Overdue")).toBeTruthy();
+		expect(headerContent().getByText("33%")).toBeTruthy();
 	});
 });
 
@@ -2284,7 +2747,7 @@ describe("TrackerProjectPage project settings", () => {
 		render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
 		const views = within(screen.getByRole("group", { name: "View" }));
-		for (const name of ["Board", "List", "Timeline"]) {
+		for (const name of ["Board", "List", "Timeline", "Planning"]) {
 			expect(
 				(views.getByRole("button", { name }) as HTMLButtonElement).disabled,
 			).toBe(false);
@@ -2600,7 +3063,7 @@ describe("TrackerProjectPage project settings", () => {
 	});
 
 	describe("tour", () => {
-		const FIRST = "Three views of the same tasks";
+		const FIRST = "Four views of one project";
 		const popover = () => document.querySelector(".driver-popover");
 		const settle = () => act(() => new Promise((done) => setTimeout(done, 30)));
 		const press = (key: string) => {

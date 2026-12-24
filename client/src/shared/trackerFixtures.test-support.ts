@@ -2,6 +2,7 @@
 // TrackerCreateModal tests. Lives in shared/ so page tests can import it
 // without a deep import into features/tracker (FM-RULE-4).
 import type {
+	TrackerEpic,
 	TrackerPhase,
 	TrackerProject,
 	TrackerVocabulary,
@@ -40,6 +41,22 @@ export function makeProject(
 		canManage: true,
 		canAppoint: true,
 		phases: [],
+		createdAt: FIXTURE_TIMESTAMP,
+		updatedAt: FIXTURE_TIMESTAMP,
+		...overrides,
+	};
+}
+
+export function makeEpic(
+	overrides: Partial<TrackerEpic> & { id: number },
+): TrackerEpic {
+	return {
+		key: `CA-${overrides.id}`,
+		projectId: 1,
+		title: "Epic",
+		description: "",
+		state: "planned",
+		version: 1,
 		createdAt: FIXTURE_TIMESTAMP,
 		updatedAt: FIXTURE_TIMESTAMP,
 		...overrides,

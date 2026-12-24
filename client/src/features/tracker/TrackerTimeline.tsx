@@ -16,6 +16,7 @@ import {
 	ganttMilestoneLaneClass,
 } from "../../shared/gantt";
 import { getTrackerPalette } from "../../shared/trackerPalette";
+import { rollup } from "../../shared/trackerRollup";
 import { TrackerConnectorList } from "./TrackerConnectorList";
 import { TrackerProgressChip } from "./TrackerProgressBar";
 import { TrackerRoadmapItem } from "./TrackerRoadmapItem";
@@ -42,6 +43,8 @@ import type {
 interface TrackerTimelineProps {
 	project: TrackerProject;
 	itemsByPhase: Map<number | null, WorkItem[]>;
+	/** Every task when a filter hides some, for progress and conflicts. */
+	allItemsByPhase?: Map<number | null, WorkItem[]>;
 	/** First day shown (`YYYY-MM-DD`). */
 	windowStart: string;
 	/** Days shown: 14 or 28. */
@@ -65,6 +68,7 @@ interface TrackerTimelineProps {
 export function TrackerTimeline({
 	project,
 	itemsByPhase,
+	allItemsByPhase = itemsByPhase,
 	windowStart,
 	days,
 	today,
@@ -85,9 +89,10 @@ export function TrackerTimeline({
 		labelId: `${idBase}-phase-${g.key}`,
 		palette: getTrackerPalette(g.phaseId),
 		all: [...g.rows, ...g.unscheduled],
+		rollup: rollup(allItemsByPhase.get(g.phaseId) ?? []),
 	}));
 	// All items, not only those with a row or a bar here.
-	const conflicts = findConflicts([...itemsByPhase.values()].flat(), links);
+	const conflicts = findConflicts([...allItemsByPhase.values()].flat(), links);
 	const conflictTexts = conflictTextBySuccessor(conflicts);
 	const connectors = placeConnectors(
 		groups.map((g) => g.all),

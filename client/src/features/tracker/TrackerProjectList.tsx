@@ -1,0 +1,78 @@
+import { TrackerProjectEpicList } from "./TrackerProjectEpicList";
+import TrackerProjectPhaseList from "./TrackerProjectPhaseList";
+import type { TrackerProject } from "./trackerTypes";
+import type { ProjectEpicFilter } from "./useProjectEpicFilter";
+import type { ProjectEpics } from "./useProjectEpics";
+import type { TrackerProjectActions } from "./useTrackerProjectActions";
+import type { TrackerProjectData } from "./useTrackerProjectData";
+
+interface Props {
+	project: TrackerProject;
+	data: TrackerProjectData;
+	epics: ProjectEpics;
+	epicFilter: ProjectEpicFilter;
+	actions: TrackerProjectActions;
+	collapsedKeys: Set<string>;
+	onToggleGroup: (key: string) => void;
+	onAddTask: (phaseId: number | null, epicId?: number) => void;
+}
+
+/** The List view: Tasks by phase or by Epic, as far as the Epic filter shows. */
+export function TrackerProjectList({
+	project,
+	data,
+	epics,
+	epicFilter,
+	actions,
+	collapsedKeys,
+	onToggleGroup,
+	onAddTask,
+}: Props) {
+	const { filter, epic, grouping, items, itemsByPhase } = epicFilter;
+	// The toolbar says that nothing matches and offers the way out.
+	if (filter !== null && items.length === 0 && data.projectItems.length > 0) {
+		return null;
+	}
+	if (grouping === "epic") {
+		return (
+			<TrackerProjectEpicList
+				key={project.id}
+				epics={epics}
+				epicFilter={epicFilter}
+				editors={data.editors}
+				collapsedKeys={collapsedKeys}
+				onToggleGroup={onToggleGroup}
+				onAddTask={(epicId) => onAddTask(null, epicId)}
+			/>
+		);
+	}
+	return (
+		<TrackerProjectPhaseList
+			project={project}
+			projectItemCount={data.projectItems.length}
+			shownItemCount={items.length}
+			itemsByPhase={itemsByPhase}
+			allItemsByPhase={data.itemsByPhase}
+			editors={data.editors}
+			collapsedKeys={collapsedKeys}
+			onTogglePhase={onToggleGroup}
+			// Positions count every task of a phase, so hidden ones rule it out.
+			onReorder={
+				filter === null
+					? (phaseId, oldIndex, newIndex, itemKey) =>
+							void data.reorderPhaseItems(phaseId, oldIndex, newIndex, itemKey)
+					: undefined
+			}
+			onAddTask={
+				epic?.state === "done"
+					? undefined
+					: (phaseId) =>
+							onAddTask(
+								phaseId,
+								typeof filter === "number" ? filter : undefined,
+							)
+			}
+			actions={actions}
+		/>
+	);
+}

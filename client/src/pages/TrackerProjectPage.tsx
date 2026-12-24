@@ -6,13 +6,15 @@ import {
 	TrackerCreateModal,
 	TrackerNoManagerHint,
 	TrackerProjectConfirmDialogs,
+	TrackerPlanningPanel,
+	TrackerProjectDialogs,
 	TrackerProjectHeader,
-	TrackerProjectIconDialog,
+	TrackerProjectList,
 	TrackerProjectNotice,
-	TrackerProjectPhaseList,
-	TrackerProjectSettingsDialog,
-	TrackerProjectTour,
+	TrackerProjectToolbar,
 	TrackerTimelinePanel,
+	useProjectEpicFilter,
+	useProjectEpics,
 	useProjectPanel,
 	useProjectView,
 	useTrackerProjectActions,
@@ -20,7 +22,6 @@ import {
 	useTrackerProjectIcon,
 	writeCollapsedPhases,
 } from "../features/tracker";
-import { SegmentedControl } from "../shared/SegmentedControl";
 import { useShowToast } from "../shared/ToastContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
 
@@ -33,8 +34,11 @@ export default function TrackerProjectPage() {
 	const { subscribeTrackerEvents, subscribeCardEvents } = board;
 	const showToast = useShowToast();
 	const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
-	const [createOpen, setCreateOpen] = useState(false);
-	const [createPhaseId, setCreatePhaseId] = useState<number | null>(null);
+	/** Where a new task starts; null while the dialog is closed. */
+	const [createIn, setCreateIn] = useState<{
+		phaseId: number | null;
+		epicId?: number;
+	} | null>(null);
 	const collapsedKeysRef = useRef(collapsedKeys);
 	collapsedKeysRef.current = collapsedKeys;
 
@@ -54,6 +58,13 @@ export default function TrackerProjectPage() {
 		subscribeCardEvents,
 	});
 	const { project, projectItems, statuses, priorities, loadData } = data;
+
+	const epics = useProjectEpics(activeWorkspaceId, project);
+	const epicFilter = useProjectEpicFilter(
+		epics,
+		projectItems,
+		data.itemsByPhase,
+	);
 
 	const { panel, showPanel } = useProjectPanel(
 		projectId,
@@ -90,10 +101,8 @@ export default function TrackerProjectPage() {
 		setCollapsedKeys(next);
 	};
 
-	const openCreateTask = (phaseId: number | null) => {
-		setCreatePhaseId(phaseId);
-		setCreateOpen(true);
-	};
+	const openCreateTask = (phaseId: number | null, epicId?: number) =>
+		setCreateIn({ phaseId, epicId });
 
 	if (activeWorkspaceId === null) return null;
 
@@ -162,53 +171,51 @@ export default function TrackerProjectPage() {
 				className={`@container/project flex flex-col ${view === "board" ? "" : "grow"}`}
 			>
 				<div
-					className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" ? "grow grid-rows-[auto_1fr]" : ""}`}
+					className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" || view === "planning" ? "grow grid-rows-[auto_1fr]" : ""}`}
 				>
-					<div className="px-4 py-3 md:px-6 any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11">
-						<div data-tour="views" className="w-fit">
-							<SegmentedControl
-								label="View"
-								options={[
-									{ value: "board", label: "Board" },
-									{ value: "list", label: "List" },
-									{ value: "timeline", label: "Timeline" },
-								]}
-								value={view}
-								onChange={setView}
-							/>
-						</div>
-					</div>
+					<TrackerProjectToolbar
+						view={view}
+						onViewChange={setView}
+						epics={epics}
+						epicFilter={epicFilter}
+						hasTasks={projectItems.length > 0}
+						onAddTask={() => openCreateTask(null, epicFilter.epic?.id)}
+					/>
 
 					{view === "timeline" && (
 						<TrackerTimelinePanel
 							workspaceId={activeWorkspaceId}
 							project={project}
-							itemsByPhase={data.itemsByPhase}
+							itemsByPhase={epicFilter.itemsByPhase}
+							allItemsByPhase={data.itemsByPhase}
 							onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
 							onReschedule={data.rescheduleItem}
 							onRefused={data.showRefusal}
 							onReload={loadData}
 						/>
 					)}
+					{view === "planning" && (
+						<TrackerPlanningPanel
+							key={project.id}
+							workspaceId={activeWorkspaceId}
+							project={project}
+							itemsByPhase={data.itemsByPhase}
+							statuses={statuses}
+							epics={epics}
+							onAddTask={(epicId) => openCreateTask(null, epicId)}
+						/>
+					)}
 					{view === "list" && (
 						<div className="col-span-full flex min-w-0 flex-col self-stretch">
-							<TrackerProjectPhaseList
+							<TrackerProjectList
 								project={project}
-								projectItemCount={projectItems.length}
-								itemsByPhase={data.itemsByPhase}
-								editors={data.editors}
-								collapsedKeys={collapsedKeys}
-								onTogglePhase={togglePhase}
-								onReorder={(phaseId, oldIndex, newIndex, itemKey) =>
-									void data.reorderPhaseItems(
-										phaseId,
-										oldIndex,
-										newIndex,
-										itemKey,
-									)
-								}
-								onAddTask={openCreateTask}
+								data={data}
+								epics={epics}
+								epicFilter={epicFilter}
 								actions={actions}
+								collapsedKeys={collapsedKeys}
+								onToggleGroup={togglePhase}
+								onAddTask={openCreateTask}
 							/>
 						</div>
 					)}
@@ -222,7 +229,8 @@ export default function TrackerProjectPage() {
 						board={board}
 						project={{
 							id: project.id,
-							unplaced: projectItems.filter((i) => i.source === "tracker"),
+							epic: epicFilter.filter,
+							unplaced: epicFilter.items.filter((i) => i.source === "tracker"),
 						}}
 					/>
 				</div>
@@ -271,13 +279,27 @@ export default function TrackerProjectPage() {
 			)}
 
 			{createOpen && (
+			<TrackerProjectDialogs
+				workspaceId={activeWorkspaceId}
+				project={project}
+				taskCount={projectItems.length}
+				epics={epics}
+				data={data}
+				actions={actions}
+				iconActions={iconActions}
+				panel={panel}
+				showPanel={showPanel}
+			/>
+
+			{createIn && (
 				<TrackerCreateModal
 					workspaceId={activeWorkspaceId}
 					statuses={statuses}
 					priorities={priorities}
 					defaultProjectId={project.id}
-					defaultPhaseId={createPhaseId}
-					onClose={() => setCreateOpen(false)}
+					defaultPhaseId={createIn.phaseId}
+					defaultEpicId={createIn.epicId}
+					onClose={() => setCreateIn(null)}
 					onCreated={() => void loadData()}
 				/>
 			)}
