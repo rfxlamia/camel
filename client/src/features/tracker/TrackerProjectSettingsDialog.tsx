@@ -93,8 +93,8 @@ export default function TrackerProjectSettingsDialog({
 			<h3 className="mt-3 font-semibold text-sm">Planning</h3>
 			<p className="mt-1 text-muted text-sm">
 				Turning sprint planning off hides planned sprints and keeps them. Ended
-				sprints stay on Planning. Estimates are still being built, so the Time
-				estimates setting only saves your team's choice.
+				sprints stay on Planning. Turning time estimates off hides them and
+				keeps them.
 			</p>
 			<TrackerPlanningSettings
 				values={project}

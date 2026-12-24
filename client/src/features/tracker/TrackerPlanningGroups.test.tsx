@@ -25,6 +25,7 @@ vi.mock("../../shared/ToastContext", () => ({
 import { ApiError } from "../../api";
 import { apiMock, resetApiMock } from "../../shared/apiMock.test-support";
 import {
+	makeEpic,
 	makePhase,
 	makeProject,
 	makeSprint,
@@ -65,6 +66,7 @@ const task = (id: number, overrides: Partial<WorkItem> = {}) =>
 let items: WorkItem[];
 let sprints: TrackerSprint[];
 let sprintsEnabled: boolean;
+let timeEstimatesEnabled: boolean;
 type Handler = (event: { type: string; payload?: object }) => void;
 let listeners: { tracker: Handler[]; card: Handler[] };
 
@@ -86,6 +88,7 @@ const live = (kind: "tracker" | "card", type: string, payload?: object) =>
 beforeEach(() => {
 	listeners = { tracker: [], card: [] };
 	sprintsEnabled = true;
+	timeEstimatesEnabled = false;
 	sprints = [
 		makeSprint({ id: 61, number: 1 }),
 		makeSprint({ id: 62, number: 2 }),
@@ -107,6 +110,7 @@ beforeEach(() => {
 			id: 1,
 			name: "Rilis",
 			sprintsEnabled,
+			timeEstimatesEnabled,
 			phases: [makePhase({ id: 9, name: "Build" })],
 		}),
 	]);
@@ -644,4 +648,72 @@ it("starts a new Task in a sprint or in none (S2.8)", async () => {
 		screen.getByRole("button", { name: "Add task to No sprint" }),
 	);
 	expect(onAddSprintTask.mock.calls).toEqual([[sprints[1]], [null]]);
+});
+
+describe("time estimates on Planning (#410)", () => {
+	const text = (name: string) =>
+		screen.getByRole("region", { name }).textContent ?? "";
+	const row = (key: string) =>
+		document.querySelector(`a[href="/tracker/${key}"]`)?.textContent ?? "";
+	beforeEach(() => {
+		timeEstimatesEnabled = true;
+		items = [
+			{ ...items[0], estimate: { minutes: 90, missing: 1 } },
+			{ ...items[1], estimate: { minutes: 0, missing: 0 } },
+			{ ...items[2], estimate: { minutes: null, missing: 1 } },
+		];
+	});
+
+	it("shows each Task's estimate and the total of each group", async () => {
+		await open();
+		expect(row("CA-1")).toContain("1h 30m so far, 1 not estimated");
+		expect(row("CA-2")).toContain("0m");
+		expect(row("CA-3")).toContain("Not estimated");
+		expect(text("Sprint 1")).toContain("1h 30m, 1 not fully estimated");
+		expect(text("Sprint 2")).toContain("Nothing estimated");
+		expect(text("No sprint")).toContain("Nothing estimated");
+	});
+
+	it("shows it on the Tasks of an Epic, also without sprints", async () => {
+		sprintsEnabled = false;
+		items[0] = { ...items[0], epicId: 5 };
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 5, title: "Checkout" })],
+		});
+		render(<Planning />, { wrapper: MemoryRouter });
+		fireEvent.click(await screen.findByRole("button", { name: /Checkout/ }));
+		expect(row("CA-1")).toContain("1h 30m so far, 1 not estimated");
+	});
+
+	it("shows nothing while the project has them off, and all when they go on", async () => {
+		timeEstimatesEnabled = false;
+		items = items.map((it) => ({ ...it, estimate: null }));
+		await open();
+		expect(document.body.textContent).not.toMatch(/estimated|1h 30m|0m/);
+		timeEstimatesEnabled = true;
+		items[0] = { ...items[0], estimate: { minutes: 90, missing: 0 } };
+		await live("tracker", "tracker.project.updated");
+		await waitFor(() => expect(text("Sprint 1")).toContain("1h 30m"));
+	});
+
+	it("follows a part, which raises no version", async () => {
+		await open();
+		items[0] = { ...items[0], estimate: { minutes: 120, missing: 0 } };
+		await live("tracker", "tracker.updated", { key: "CA-1" });
+		await waitFor(() => expect(row("CA-1")).toContain("2h"));
+		expect(text("Sprint 1")).toContain("2h");
+	});
+
+	it.each([
+		["a Subtask's part", "card", "card.updated", { key: "CA-9" }],
+		["a new Subtask", "card", "card.created", { key: "CA-9", parentId: 1 }],
+		["a deleted Board Subtask", "card", "card.deleted", { key: "CA-9" }],
+		["a deleted Subtask", "tracker", "tracker.deleted", { key: "CA-9" }],
+		["someone who left", "tracker", "membership.removed", undefined],
+	] as const)("follows %s", async (_name, kind, type, payload) => {
+		await open();
+		items[0] = { ...items[0], estimate: { minutes: 300, missing: 0 } };
+		await live(kind, type, payload);
+		await waitFor(() => expect(text("Sprint 1")).toContain("5h"));
+	});
 });

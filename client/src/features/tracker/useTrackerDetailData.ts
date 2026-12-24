@@ -193,7 +193,11 @@ export function useTrackerDetailData({
 	useEffect(() => {
 		if (!item) return;
 		const onEvent = (event: LiveItemEvent) => {
-			if (event.type.startsWith("tracker.project.")) {
+			if (
+				event.type.startsWith("tracker.project.") ||
+				// Whoever left the workspace is no longer assigned to anything.
+				event.type === "membership.removed"
+			) {
 				void reloadAll();
 				return;
 			}

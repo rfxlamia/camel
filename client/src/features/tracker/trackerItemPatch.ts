@@ -47,6 +47,8 @@ export function mergeIncomingItems(
 	incoming: readonly WorkItem[],
 	protectedItemKeys: ReadonlySet<string>,
 	hasPending: (key: string) => boolean,
+	/** Refuses a row that a later read already brought. */
+	mayInstall: (existing: WorkItem, next: WorkItem) => boolean = () => true,
 ): WorkItem[] {
 	const currentByKey = new Map(
 		current.map((item) => [item.key, item] as const),
@@ -54,6 +56,7 @@ export function mergeIncomingItems(
 	return incoming.map((next) => {
 		const existing = currentByKey.get(next.key);
 		if (!existing) return next;
+		if (!mayInstall(existing, next)) return existing;
 		return mergeIncomingItem(
 			existing,
 			next,
@@ -74,10 +77,29 @@ export function mergeIncomingItem(
 	hasPending: (key: string) => boolean,
 ): WorkItem {
 	if (existing.version > next.version) return existing;
-	if (wasProtected && existing.version >= next.version) return existing;
-	if (existing.version === next.version && hasPending(next.key))
-		return existing;
+	// A pending write keeps the row, but its estimate is only ever read (#410).
+	if (
+		existing.version === next.version &&
+		(wasProtected || hasPending(next.key))
+	)
+		return existing.estimate === next.estimate
+			? existing
+			: { ...existing, estimate: next.estimate };
 	return next;
+}
+
+/**
+ * The row after a write's reply, or null when the row is newer. The reply may
+ * carry an older estimate than a read that already showed the write.
+ */
+export function mergeWritten(
+	existing: WorkItem,
+	written: WorkItem,
+): WorkItem | null {
+	if (existing.version > written.version) return null;
+	return existing.version === written.version
+		? { ...written, estimate: existing.estimate }
+		: written;
 }
 
 function isStatusOnlyRequest(request: ItemPatchRequest): boolean {
@@ -124,7 +146,7 @@ export async function applyItemPatch(
 		// flight; never step an item back to an older one.
 		ctx.updateItems((prev) =>
 			prev.map((it) =>
-				it.key === updated.key && it.version <= updated.version ? updated : it,
+				it.key === updated.key ? (mergeWritten(it, updated) ?? it) : it,
 			),
 		);
 	} catch (err) {

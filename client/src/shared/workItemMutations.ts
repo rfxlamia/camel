@@ -283,6 +283,15 @@ export async function putCardInSprint(
 	});
 }
 
+/** Time estimates of a Task or Subtask (#410). */
+export const saveEstimatePart: typeof api.saveEstimatePart = (...args) =>
+	api.saveEstimatePart(...args);
+export const divideItemEstimate: typeof api.divideItemEstimate = (...args) =>
+	api.divideItemEstimate(...args);
+export const switchEstimateSource: typeof api.switchEstimateSource = (
+	...args
+) => api.switchEstimateSource(...args);
+
 export function isBoardWorkItem(
 	item: TrackerItem | WorkItem,
 ): item is WorkItem {

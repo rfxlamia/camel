@@ -67,6 +67,17 @@ const systemTitles: Partial<Record<AppNotificationType, [RegExp, string][]>> = {
 		[/^(.+) is planned to start today$/s, "$1 dijadwalkan mulai hari ini"],
 		[/^(.+) is planned to end today$/s, "$1 dijadwalkan berakhir hari ini"],
 	],
+	estimate_request: [
+		[/^(.+) asked for your estimate$/s, "$1 meminta estimasimu"],
+		[
+			/^(.+) asked you to estimate (\d+) tasks?$/s,
+			"$1 memintamu mengestimasi $2 task",
+		],
+	],
+	estimate_reminder: [
+		[/^Your estimate is due today$/, "Estimasimu ditunggu hari ini"],
+		[/^(\d+) estimates are due today$/, "$1 estimasimu ditunggu hari ini"],
+	],
 	replied: [[/^(.+?) replied on '(.+)'$/s, "$1 membalas di “$2”"]],
 };
 
@@ -75,6 +86,38 @@ export function inboxTitle({ type, title }: AppNotification): string {
 		if (pattern.test(title)) return title.replace(pattern, translation);
 	}
 	return title;
+}
+
+const day = new Intl.DateTimeFormat("id-ID", {
+	dateStyle: "medium",
+	timeZone: "UTC",
+});
+
+/** The text under the title; the deadline of a request is translated. */
+export function inboxBody({ type, body }: AppNotification): string | null {
+	if (type !== "estimate_request" || !body) return body;
+	return body.replace(/, by (\d{1,2} [A-Z][a-z]+ \d{4})$/, (all, date) => {
+		const time = Date.parse(`${date} UTC`);
+		return Number.isNaN(time) ? all : `, paling lambat ${day.format(time)}`;
+	});
+}
+
+/** The page that a notification opens, besides its card. */
+export function inboxLink({
+	type,
+	taskKey,
+	projectId,
+	sourceDeleted,
+}: AppNotification): { to: string; label: string } | null {
+	if (type === "welcome") return { to: "/board", label: "Buka board" };
+	if (taskKey && !sourceDeleted)
+		return { to: `/tracker/${taskKey}`, label: "Buka task" };
+	if (projectId != null)
+		return {
+			to: `/projects/${projectId}?view=planning`,
+			label: "Buka perencanaan",
+		};
+	return null;
 }
 
 export function isSimpleInboxNotice({ type }: AppNotification): boolean {

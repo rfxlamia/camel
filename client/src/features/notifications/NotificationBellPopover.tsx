@@ -18,6 +18,7 @@ import {
 	InboxFilterTabs,
 	inboxTabId,
 } from "./InboxFilterTabs";
+import { inboxLink } from "./inboxFormatting";
 import NotificationBellList from "./NotificationBellList";
 import { useNotificationsContext } from "./NotificationsContext";
 import type { AppNotification } from "./notificationTypes";
@@ -91,11 +92,7 @@ function BellDialog({
 	// Other anchors, such as comment attachments, leave the dialog open.
 	const closeOnOwnLink = ({ target }: MouseEvent) => {
 		const link = (target as Element).closest("a")?.getAttribute("href");
-		const own =
-			selected?.type === "welcome"
-				? "/board"
-				: `/projects/${selected?.projectId}?view=planning`;
-		if (link === own) onClose();
+		if (link && selected && link === inboxLink(selected)?.to) onClose();
 	};
 
 	useLayoutEffect(() => {

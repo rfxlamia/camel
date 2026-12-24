@@ -16,7 +16,7 @@ import type {
 } from "./types-agent-chat.js";
 import type { CollabTables } from "./types-collab.js";
 import type { GithubTables } from "./types-github.js";
-import type { CardSprintFields, TrackerTables } from "./types-tracker.js";
+import type { CardPlanningFields, TrackerTables } from "./types-tracker.js";
 
 export * from "./types-agent-chat.js";
 export * from "./types-collab.js";
@@ -134,7 +134,7 @@ export interface FocusSessions {
 	workspace_id: number;
 }
 
-export interface Cards extends CardSprintFields {
+export interface Cards extends CardPlanningFields {
 	column_id: number | null;
 	completed_at: Timestamp | null;
 	created_at: Generated<Timestamp>;

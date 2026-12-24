@@ -88,6 +88,15 @@ afterEach(() => {
 });
 
 describe("TaskSubtasks", () => {
+	it("shows no estimates outside the Task page (#410)", async () => {
+		apiMock.listSubtasks.mockResolvedValue([
+			{ ...subtask(11, "Copy"), estimate: { minutes: 45, missing: 0 } },
+		]);
+		render(view());
+		await screen.findByText("Copy");
+		expect(screen.queryByText(/45m|stimated/)).toBeNull();
+	});
+
 	it("shows key, title, status, assignees and progress without canceled ones", async () => {
 		apiMock.listSubtasks.mockResolvedValue([
 			subtask(11, "Copy", "completed"),

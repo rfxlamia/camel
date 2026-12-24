@@ -10,6 +10,7 @@ import {
 	countUnreadNotifications,
 	markCardCommentNotificationsRead,
 } from "./card-read-data.js";
+import { withTaskKeys } from "./estimate-notifications.js";
 import { registerPush } from "./service.js";
 import {
 	pushNotificationToUser,
@@ -70,7 +71,7 @@ notificationsRouter.get("/", async (req, res) => {
 
 	const unreadCount = await countUnreadNotifications(db, workspaceId, userId);
 
-	const notifications = rows.map((r) => ({
+	const notifications = (await withTaskKeys(rows)).map((r) => ({
 		id: r.id,
 		type: r.type,
 		title: r.title,
@@ -79,6 +80,7 @@ notificationsRouter.get("/", async (req, res) => {
 		boardId: r.board_id,
 		actorId: r.actor_id,
 		projectId: r.project_id,
+		taskKey: r.task_key,
 		readAt: r.read_at,
 		sourceDeleted: r.source_deleted,
 		createdAt: r.created_at,

@@ -104,6 +104,16 @@ async function updateSettings(
 			.where("id", "=", projectId)
 			.returning(PROJECT_COLUMNS)
 			.executeTakeFirstOrThrow();
+		if (updated.time_estimates_enabled) {
+			await trx
+				.updateTable("tracker_sprints")
+				.set({ estimates_used: true })
+				.where("project_id", "=", projectId)
+				.where("started_at", "is not", null)
+				.where("ended_at", "is", null)
+				.where("estimates_used", "=", false)
+				.execute();
+		}
 
 		await recordProjectActivity(
 			trx,

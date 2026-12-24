@@ -3,11 +3,10 @@
 import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { type DBTransaction, db } from "../../db/kysely.js";
-import { recordActivity } from "../../lib/helpers.js";
 import { retryWhileBusy } from "../../lib/retry-while-busy.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
-import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
+import { recordItemUpdate } from "./tracker-item-changed.js";
 import { targetIndex } from "./tracker-item-reorder-write.js";
 import { liveProject } from "./tracker-milestones.js";
 import {
@@ -197,20 +196,7 @@ async function moveInTransaction(
 		sprintId,
 		sprintName: sprints.name,
 	};
-	if (ok.onBoard) {
-		await recordActivity(trx, input.actor, workspaceId, "update", {
-			cardId: card.id,
-			payload: { cardTitle: card.title, ...payload },
-		});
-	} else {
-		await recordTrackerItemActivity(
-			trx,
-			input.actor,
-			workspaceId,
-			"tracker_item_updated",
-			{ cardId: card.id, payload: { title: card.title, ...payload } },
-		);
-	}
+	await recordItemUpdate(trx, input.actor, workspaceId, card, payload);
 	return { ...ok, changed: true, rebalanced: place.rebalanced };
 }
 

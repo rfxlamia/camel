@@ -100,6 +100,15 @@ export const featureLabel: TrackerVocabulary = {
 	colour: "oklch(0.7 0.1 260)",
 };
 
+export const backlogStatus: TrackerVocabulary = {
+	id: 1,
+	kind: "status",
+	name: "Backlog",
+	position: 1024,
+	colour: "oklch(0.7 0.1 200)",
+	category: "backlog",
+};
+
 export function makeWorkItem(
 	overrides: Partial<WorkItem> & { id: number; status: WorkItem["status"] },
 ): WorkItem {

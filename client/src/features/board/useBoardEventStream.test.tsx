@@ -221,4 +221,23 @@ describe("membership.removed handling", () => {
 		expect(mocks.switch).not.toHaveBeenCalled();
 		expect(mocks.reload).not.toHaveBeenCalled();
 	});
+
+	it.each([
+		["someone else who was removed", 2, "removed", 1],
+		["someone else who left", 2, "left", 1],
+		["the person themself", 1, "left", 0],
+	])("tells Task lists about %s (#410)", async (_name, userId, reason, times) => {
+		mocks.workspaces = [personalWorkspace];
+		const { result } = renderHook(useBoard, { wrapper });
+		const heard = vi.fn();
+		result.current.subscribeTrackerEvents(heard);
+		await act(async () => {
+			MockEventSource.instances[0].onmessage?.({
+				data: JSON.stringify({ ...JSON.parse(removalEvent(reason)), userId }),
+			});
+		});
+		expect(heard.mock.calls).toEqual(
+			Array(times).fill([{ type: "membership.removed" }]),
+		);
+	});
 });

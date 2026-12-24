@@ -8,6 +8,7 @@ import {
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
 import { rollup } from "../../shared/trackerRollup";
 import { Select } from "../../shared/ui";
+import { EstimateNote } from "./EstimateNote";
 import { canOfferDone, EPIC_STATES } from "./epicState";
 import TrackerProgressBar from "./TrackerProgressBar";
 import type {
@@ -24,6 +25,7 @@ interface Props {
 	items: WorkItem[];
 	phases: TrackerPhase[];
 	statuses: TrackerVocabulary[];
+	showEstimates: boolean;
 	open: boolean;
 	onToggle: () => void;
 	onEdit: () => void;
@@ -39,6 +41,7 @@ export function TrackerEpicSection({
 	items,
 	phases,
 	statuses,
+	showEstimates,
 	open,
 	onToggle,
 	onEdit,
@@ -142,6 +145,7 @@ export function TrackerEpicSection({
 										<span className="min-w-32 flex-1 text-content wrap-anywhere">
 											{item.title}
 										</span>
+										{showEstimates && <EstimateNote item={item} />}
 										<span className="text-muted text-xs">
 											{phaseName(item.phaseId)}
 										</span>

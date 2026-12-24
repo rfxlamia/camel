@@ -48,9 +48,30 @@ export function useTrackerProjectItems() {
 		[],
 	);
 
+	/** Reads started so far, and per row the newest one it took. */
+	const readsRef = useRef({ started: 0, taken: new Map<string, number>() });
+
+	/**
+	 * Call when any read starts. The answer says whether a row may take what it
+	 * brought: reads can end in another order than they began, and not every
+	 * change raises a version.
+	 */
+	const beginRead = useCallback(() => {
+		const reads = readsRef.current;
+		const read = ++reads.started;
+		return (existing: WorkItem, next: WorkItem) => {
+			if (existing.version > next.version) return false;
+			const newer = (reads.taken.get(next.key) ?? 0) > read;
+			if (newer && existing.version === next.version) return false;
+			reads.taken.set(next.key, read);
+			return true;
+		};
+	}, []);
+
 	/** Call when a list load starts; the returned function installs its result. */
 	const beginItemsLoad = useCallback(() => {
 		const seq = ++loadSeqRef.current;
+		const mayInstall = beginRead();
 		const protectedKeys = new Set(
 			itemsRef.current.filter((it) => hasPending(it.key)).map((it) => it.key),
 		);
@@ -62,10 +83,11 @@ export function useTrackerProjectItems() {
 					incoming.filter((it) => !deletedKeysRef.current.has(it.key)),
 					protectedKeys,
 					hasPending,
+					mayInstall,
 				),
 			);
 		};
-	}, [updateItems, hasPending]);
+	}, [updateItems, hasPending, beginRead]);
 
 	const enqueue = useCallback(
 		(itemKey: string, task: () => Promise<void>) =>
@@ -78,6 +100,7 @@ export function useTrackerProjectItems() {
 		items,
 		itemsRef,
 		updateItems,
+		beginRead,
 		beginItemsLoad,
 		enqueue,
 		hasPending,

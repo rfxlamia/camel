@@ -7,6 +7,7 @@ import {
 } from "../../shared/atomClasses";
 import EmptyState from "../../shared/EmptyState";
 import { useShowToast } from "../../shared/ToastContext";
+import { EstimatesAsked } from "./EstimatesAsked";
 import { versionedSaveError } from "./projectSaveError";
 import { TrackerEndedSprints } from "./TrackerEndedSprints";
 import { type EpicDraft, TrackerEpicDialog } from "./TrackerEpicDialog";
@@ -163,6 +164,7 @@ export function TrackerPlanningPanel({
 							items={itemsByEpic.get(epic.id) ?? []}
 							phases={project.phases}
 							statuses={statuses}
+							showEstimates={project.timeEstimatesEnabled ?? false}
 							open={openIds.has(epic.id)}
 							onToggle={() => toggle(epic.id)}
 							onAddTask={() => onAddTask(epic.id)}
@@ -177,6 +179,12 @@ export function TrackerPlanningPanel({
 
 	return (
 		<div className="col-span-full flex min-w-0 flex-col gap-3 self-stretch px-4 pb-6 md:px-6">
+			<EstimatesAsked
+				workspaceId={workspaceId}
+				project={project}
+				items={items}
+				onReload={onReload}
+			/>
 			<TrackerSprintsPanel
 				workspaceId={workspaceId}
 				project={project}

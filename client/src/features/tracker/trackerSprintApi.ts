@@ -1,5 +1,5 @@
 import type { ApiRequest } from "../../shared/apiRequest";
-import type { TrackerSprint, WorkItem } from "./trackerTypes";
+import type { EstimateFigures, TrackerSprint, WorkItem } from "./trackerTypes";
 
 /** Fields to save; a null date is cleared. */
 export type SprintChanges = {
@@ -48,6 +48,13 @@ export type SprintHistoryTask = {
 	outcome: "completed" | "canceled" | "removed" | "moved_on";
 	/** The sprint it moved on to; null for "No sprint". */
 	destination: string | null;
+	/** As it started or joined the sprint, and its last one there (#410). */
+	estimate: { from: EstimateFigures; to: EstimateFigures } | null;
+};
+export type SprintHistory = {
+	tasks: SprintHistoryTask[];
+	/** Null when the sprint has no estimates to show. */
+	estimate: { start: EstimateFigures; end: EstimateFigures } | null;
 };
 
 export function createTrackerSprintApi(request: ApiRequest) {
@@ -102,7 +109,7 @@ export function createTrackerSprintApi(request: ApiRequest) {
 			),
 
 		getSprintHistory: (workspaceId: number, id: number) =>
-			request<{ tasks: SprintHistoryTask[] }>(
+			request<SprintHistory>(
 				`/workspaces/${workspaceId}/tracker/sprints/${id}/history`,
 			),
 

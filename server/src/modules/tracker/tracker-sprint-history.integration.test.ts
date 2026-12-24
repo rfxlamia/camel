@@ -165,6 +165,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the history of a sprint", () => {
 			fromStart,
 			outcome,
 			destination: null,
+			estimate: null,
 			...more,
 		});
 		expect(res.body).toEqual({
@@ -181,6 +182,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the history of a sprint", () => {
 				row(at.Late, false, "completed"),
 				row(at.Brief, false, "removed"),
 			],
+			estimate: null,
 		});
 	});
 
@@ -241,7 +243,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the history of a sprint", () => {
 		await act(sprint, "start", { version: 1 });
 		expect(await status()).toBe(404);
 		await act(sprint, "end", { version: 2, moveTo: null });
-		expect((await history()).body).toEqual({ tasks: [] });
+		expect((await history()).body).toEqual({ tasks: [], estimate: null });
 		expect(await status(2_000_000_000)).toBe(404);
 		expect((await h.get("/tracker/sprints/x/history")).status).toBe(400);
 

@@ -2,8 +2,8 @@ import type { Request, Response } from "express";
 import { formatKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
 import { TASKS_BUSY } from "../../lib/retry-while-busy.js";
-import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
+import { publishItemUpdate } from "./tracker-item-changed.js";
 import { loadMutationResponse } from "./tracker-item-merged-queries.js";
 import { resolveNeighborKeyNumber } from "./tracker-item-reorder.js";
 import { workspacePrefix } from "./tracker-item-route-helpers.js";
@@ -69,17 +69,16 @@ export async function moveTaskInSprintHandler(req: Request, res: Response) {
 
 	const { cardId, onBoard, changed, rebalanced } = result;
 	if (changed) {
-		await publishEvent(workspaceId, {
-			...(onBoard
-				? { type: "card.updated", cardId }
-				: { type: "tracker.updated", trackerItemId: cardId }),
+		await publishItemUpdate(
+			workspaceId,
 			actor,
-			payload: {
+			{ id: cardId, onBoard },
+			{
 				key: formatKey(prefix, keyNumber),
 				// Respacing moved other Tasks too, so live lists must reload.
 				...(rebalanced && { rebalanced: true }),
 			},
-		});
+		);
 	}
 	const item = await loadMutationResponse(db, {
 		workspaceId,

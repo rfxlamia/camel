@@ -5,6 +5,7 @@ import type { DBExecutor } from "../db/kysely.js";
 import { loadCardAssigneesForCards } from "./card-assignees.js";
 import { loadCardLabelsForCards } from "./card-response.js";
 import { checklistDoneCount, checklistTotalCount } from "./checklist-counts.js";
+import { loadEstimatesForItems } from "./work-item-estimates.js";
 import {
 	type BoardWorkItemRow,
 	type MergedWorkItemRow,
@@ -125,17 +126,22 @@ export async function hydrateWorkItems(
 	prefix: string,
 ) {
 	const ids = rows.map((r) => r.id);
-	const [assigneesByCard, labelsByCard] = await Promise.all([
+	const [assigneesByCard, labelsByCard, estimates] = await Promise.all([
 		loadCardAssigneesForCards(dbExec, ids),
 		loadCardLabelsForCards(dbExec, ids),
+		loadEstimatesForItems(dbExec, ids),
 	]);
-	return rows.map((row) =>
-		serializeMergedWorkItem(
-			row,
-			prefix,
-			assigneesByCard.get(row.id) ?? [],
-			labelsByCard.get(row.id) ?? [],
-		),
+	return rows.map(
+		(row): Record<string, unknown> => ({
+			...serializeMergedWorkItem(
+				row,
+				prefix,
+				assigneesByCard.get(row.id) ?? [],
+				labelsByCard.get(row.id) ?? [],
+			),
+			/** Null while its project does not use estimates (#410). */
+			estimate: estimates.get(row.id) ?? null,
+		}),
 	);
 }
 

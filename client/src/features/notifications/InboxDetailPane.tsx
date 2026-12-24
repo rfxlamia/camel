@@ -11,6 +11,8 @@ import { CommentsSection } from "../comments";
 import { notificationTypeMeta } from "./InboxNotificationItem";
 import {
 	formatInboxTime,
+	inboxBody,
+	inboxLink,
 	inboxTitle,
 	isSimpleInboxNotice,
 } from "./inboxFormatting";
@@ -47,6 +49,8 @@ export default function InboxDetailPane({
 	const { icon: TypeIcon, chip, label } = notificationTypeMeta(n.type);
 	const { absolute, relative } = formatInboxTime(n.createdAt);
 	const simple = isSimpleInboxNotice(n);
+	const body = inboxBody(n);
+	const link = inboxLink(n);
 
 	return (
 		<section
@@ -105,9 +109,9 @@ export default function InboxDetailPane({
 				</div>
 			</div>
 
-			{n.body && (
+			{body && (
 				<p className="whitespace-pre-line text-base text-neutral-700 leading-relaxed">
-					{n.body}
+					{body}
 				</p>
 			)}
 
@@ -128,36 +132,29 @@ export default function InboxDetailPane({
 				</div>
 			)}
 
-			{n.cardId != null && !n.sourceDeleted && (
-				<div>
-					<button
-						type="button"
-						onClick={() => onOpenCard(n.cardId as number)}
-						className={buttonSecondaryClass}
-					>
-						Buka kartu
-						<ChevronRight size={14} aria-hidden />
-					</button>
-				</div>
-			)}
-			{n.projectId != null && (
-				<div>
-					<Link
-						to={`/projects/${n.projectId}?view=planning`}
-						className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
-					>
-						Buka perencanaan
-						<ChevronRight size={14} aria-hidden />
-					</Link>
-				</div>
-			)}
-			{n.type === "welcome" && (
+			{/* The Task of a request may be on no board. */}
+			{n.cardId != null &&
+				!n.sourceDeleted &&
+				n.type !== "estimate_request" && (
+					<div>
+						<button
+							type="button"
+							onClick={() => onOpenCard(n.cardId as number)}
+							className={buttonSecondaryClass}
+						>
+							Buka kartu
+							<ChevronRight size={14} aria-hidden />
+						</button>
+					</div>
+				)}
+			{link && (
 				<div>
 					<Link
-						to="/board"
+						to={link.to}
 						className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
 					>
-						Buka board
+						{link.label}
+						{n.type !== "welcome" && <ChevronRight size={14} aria-hidden />}
 					</Link>
 				</div>
 			)}

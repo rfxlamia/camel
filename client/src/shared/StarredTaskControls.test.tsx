@@ -40,6 +40,7 @@ vi.mock("../features/tracker", async (importOriginal) => ({
 		item: mocks.item,
 		draft: { title: "A task", description: "" },
 		events: [],
+		projects: [],
 	}),
 	useTrackerDetailEditing: () => ({ dirty: false }),
 	TrackerDetailRail: () => null,

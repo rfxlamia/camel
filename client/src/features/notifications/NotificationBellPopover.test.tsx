@@ -702,6 +702,39 @@ describe("NotificationBellPopover", () => {
 		expect(dialog()).toBeNull();
 	});
 
+	it("a request for an estimate opens its Task and closes the dialog (#410)", async () => {
+		mockList(
+			[
+				{
+					...notification(33),
+					type: "estimate_request",
+					title: "Maya asked for your estimate",
+					body: "Copy, by 28 Dec 2026",
+					taskKey: "CA-4",
+				},
+			],
+			1,
+		);
+		renderHeader("/my-work");
+		const panel = openPanel();
+		await loaded(1);
+		const row = panel.querySelector('[data-id="33"]') as HTMLElement;
+		expect(row.textContent).toContain("Copy, paling lambat 28 Des 2026");
+		fireEvent.click(row);
+		within(panel).getByText("Copy, paling lambat 28 Des 2026");
+		expect(within(panel).queryByRole("button", { name: /Buka kartu/ })).toBe(
+			null,
+		);
+		// Only the link closes the dialog.
+		fireEvent.click(within(panel).getByRole("heading", { level: 2 }));
+		expect(dialog()).not.toBeNull();
+		const link = within(panel).getByRole("link", { name: "Buka task" });
+		expect(link.getAttribute("href")).toBe("/tracker/CA-4");
+		fireEvent.click(link);
+		expect(pathname()).toBe("/tracker/CA-4");
+		expect(dialog()).toBeNull();
+	});
+
 	it("a sprint reminder opens the project's Planning too (#409)", async () => {
 		mockList(
 			[

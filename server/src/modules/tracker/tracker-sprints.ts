@@ -187,8 +187,8 @@ trackerSprintsRouter.get(
 	async (req, res) => {
 		const id = parseWith(sprintIdParam, req.params.id);
 		if (!id.ok) return sendValidationError(res, id.body);
-		const tasks = await sprintHistory(req.workspace!.workspaceId, id.data);
-		if (!tasks) return sendRefusal(res, { kind: "not_found" });
-		res.json({ tasks });
+		const history = await sprintHistory(req.workspace!.workspaceId, id.data);
+		if (!history) return sendRefusal(res, { kind: "not_found" });
+		res.json(history);
 	},
 );

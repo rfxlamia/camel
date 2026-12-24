@@ -5,7 +5,7 @@ import { isCompleted } from "../../shared/trackerRollup";
 import { moveTaskInSprint } from "../../shared/workItemMutations";
 import { failureStatus, versionedSaveError } from "./projectSaveError";
 import { planningItems } from "./sprintPlanning";
-import type { ItemPatchContext } from "./trackerItemPatch";
+import { type ItemPatchContext, mergeWritten } from "./trackerItemPatch";
 import {
 	optimisticReorderPosition,
 	POSITION_GAP,
@@ -148,7 +148,7 @@ export function useTaskPlanning(
 				});
 				updateItems((prev) =>
 					prev.map((it) =>
-						it.key === key && it.version <= updated.version ? updated : it,
+						it.key === key ? (mergeWritten(it, updated) ?? it) : it,
 					),
 				);
 				return { place: index + 1, of: order.length };

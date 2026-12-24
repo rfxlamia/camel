@@ -416,4 +416,72 @@ describe.skipIf(!runIntegration)("canonical full migration", () => {
 			await assertRerun(client, fixture, first, firstCounter);
 		}, existingQuotedSchema);
 	});
+
+	// Both on the schema that the first test migrated.
+	it("gives a sprint of before estimates its place in the log (#410)", async () => {
+		await withSchema(async (client) => {
+			const project = await row<{ id: number }>(
+				client,
+				`INSERT INTO tracker_projects
+				 (workspace_id, name, position, time_estimates_enabled)
+				 VALUES ($1, 'Launch', 1, true) RETURNING id`,
+				[fresh.workspaceId],
+			);
+			await client.query(
+				`INSERT INTO tracker_sprints
+				 (project_id, number, name, start_date, end_date, started_at, ended_at)
+				 SELECT $1, n, 'S' || n, '2026-01-01', '2026-01-02', now(),
+				        CASE n WHEN 1 THEN now() END
+				 FROM generate_series(1, 2) AS n`,
+				[project.id],
+			);
+			await client.query(
+				`ALTER TABLE tracker_sprint_events
+				   DROP COLUMN estimate_minutes, DROP COLUMN estimate_missing,
+				   DROP CONSTRAINT tracker_sprint_events_kind_check,
+				   ADD CONSTRAINT tracker_sprint_events_kind_check CHECK (kind IN (
+				     'in_scope', 'added', 'removed', 'closed'))`,
+			);
+			await client.query(
+				`INSERT INTO tracker_sprint_events
+				 (sprint_id, card_id, workspace_name, title, kind)
+				 SELECT s.id, 0, 'W', 'T', kind FROM tracker_sprints AS s,
+				        unnest(ARRAY['in_scope', 'added', 'closed']) AS kind
+				 WHERE s.project_id = $1 AND s.number = 1`,
+				[project.id],
+			);
+			await applyCanonicalMigration(client);
+			const { rows: events } = await client.query(
+				`SELECT kind, estimate_minutes, estimate_missing
+				 FROM tracker_sprint_events ORDER BY id`,
+			);
+			expect(events.map((event) => Object.values(event))).toEqual([
+				["in_scope", null, 1],
+				["added", null, 1],
+				["closed", null, null],
+			]);
+			await client.query(
+				"UPDATE tracker_sprint_events SET kind = 'estimated' WHERE kind = 'added'",
+			);
+			const { rows: sprints } = await client.query(
+				"SELECT estimates_used FROM tracker_sprints ORDER BY number",
+			);
+			expect(sprints.map((sprint) => sprint.estimates_used)).toEqual([
+				false,
+				true,
+			]);
+		});
+	});
+
+	it("runs after changes whose log still waits for the commit (#410)", async () => {
+		await withSchema(async (client) => {
+			await client.query("BEGIN");
+			await client.query(
+				`INSERT INTO card_assignees (card_id, user_id)
+				 SELECT c.id, u.id FROM cards AS c, users AS u LIMIT 1`,
+			);
+			await client.query(schemaSql);
+			await client.query("ROLLBACK");
+		});
+	});
 });

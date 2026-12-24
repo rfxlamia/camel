@@ -4,6 +4,7 @@ import { EllipsisVertical, GripVertical } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
+import { EstimateNote } from "./EstimateNote";
 import {
 	type PlanningChoice,
 	TrackerPlanningMenu,
@@ -14,6 +15,7 @@ interface Props {
 	item: WorkItem;
 	phaseName: string;
 	statuses: TrackerVocabulary[];
+	showEstimate: boolean;
 	choices: PlanningChoice[];
 	/** The row went away under its open menu, and focus with it. */
 	onMenuLost: () => void;
@@ -24,6 +26,7 @@ export function TrackerPlanningRow({
 	item,
 	phaseName,
 	statuses,
+	showEstimate,
 	choices,
 	onMenuLost,
 }: Props) {
@@ -76,6 +79,7 @@ export function TrackerPlanningRow({
 						{item.title}
 					</span>
 				</span>
+				{showEstimate && <EstimateNote item={item} />}
 				<span className="text-muted text-xs">{phaseName}</span>
 				<span className="inline-flex w-28 items-center gap-1.5 text-muted text-xs">
 					<StatusGlyph spec={statusGlyphSpec(statuses, item.status.id)} />

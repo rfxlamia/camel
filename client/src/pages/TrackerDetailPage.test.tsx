@@ -27,6 +27,8 @@ const {
 	mockListEpics,
 	mockListSprints,
 	mockMoveTask,
+	mockGetEstimate,
+	mockSavePart,
 	route,
 } = vi.hoisted(() => ({
 	mockGetTrackerItem: vi.fn(),
@@ -47,6 +49,8 @@ const {
 	mockListEpics: vi.fn(),
 	mockListSprints: vi.fn(),
 	mockMoveTask: vi.fn(),
+	mockGetEstimate: vi.fn(),
+	mockSavePart: vi.fn(),
 	route: { key: "CA-42" },
 }));
 
@@ -59,6 +63,8 @@ vi.mock("../api", () => ({
 		listTrackerEpics: (...a: unknown[]) => mockListEpics(...a),
 		listTrackerSprints: (...a: unknown[]) => mockListSprints(...a),
 		moveTaskInSprint: (...a: unknown[]) => mockMoveTask(...a),
+		getItemEstimate: (...a: unknown[]) => mockGetEstimate(...a),
+		saveEstimatePart: (...a: unknown[]) => mockSavePart(...a),
 		getWorkItem: (...a: unknown[]) => mockGetTrackerItem(...a),
 		getTrackerItem: (...a: unknown[]) => mockGetTrackerItem(...a),
 		updateWorkItem: (...a: unknown[]) => mockUpdateTrackerItem(...a),
@@ -1676,5 +1682,192 @@ describe("TrackerDetailPage for a Subtask (#476)", () => {
 				.getByRole("textbox", { name: "Add a Subtask" })
 				.closest("[data-no-card-lease]"),
 		).toBeTruthy();
+	});
+});
+
+describe("Estimate (#410)", () => {
+	type Emit = (event: Record<string, unknown>) => void;
+	// The page and its Subtasks both listen.
+	const card = new Set<Emit>();
+	const tracker = new Set<Emit>();
+	const listen = (to: Set<Emit>) => (cb: Emit) => {
+		to.add(cb);
+		return () => void to.delete(cb);
+	};
+	const onCard: Emit = (event) => {
+		for (const cb of [...card]) cb(event);
+	};
+	const onTracker: Emit = (event) => {
+		for (const cb of [...tracker]) cb(event);
+	};
+	const estimate = (minutes: number | null) => ({
+		source: "assignees",
+		minutes,
+		missing: minutes === null ? 1 : 0,
+		canManage: false,
+		people: [{ id: 5, username: "budi", displayName: "Budi", minutes }],
+		subtasks: [],
+	});
+	const project = (timeEstimatesEnabled: boolean) => [
+		{ ...projectA, timeEstimatesEnabled },
+	];
+	const section = () => screen.queryByRole("region", { name: "Estimate" });
+
+	beforeEach(() => {
+		mockUseWorkspace.mockReturnValue({
+			activeWorkspaceId: 7,
+			user: { id: 5 },
+		});
+		mockUseBoard.mockReturnValue({
+			refreshTrackerList: vi.fn(),
+			subscribeCardEvents: listen(card),
+			subscribeTrackerEvents: listen(tracker),
+		});
+		mockListTrackerProjects.mockResolvedValue(project(true));
+		mockGetTrackerItem.mockResolvedValue({ ...item, projectId: 1 });
+		mockGetEstimate.mockResolvedValue(estimate(90));
+	});
+
+	it.each([
+		["its project has estimates off", 1, false],
+		["it has no project", null, true],
+	])("shows and asks nothing when %s", async (_why, projectId, enabled) => {
+		mockListTrackerProjects.mockResolvedValue(project(enabled));
+		mockGetTrackerItem.mockResolvedValue({ ...item, projectId });
+		render(<TrackerDetailPage />);
+		await screen.findByDisplayValue("Workspace Rename");
+		await act(async () => {});
+		expect(section()).toBeNull();
+		expect(mockGetEstimate).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["tracker" as const, "tracker.updated", null],
+		["board" as const, "card.updated", null],
+		["tracker" as const, "tracker.updated", { id: 2, key: "CK-2", title: "T" }],
+		["board" as const, "card.updated", { id: 2, key: "CK-2", title: "T" }],
+	])("shows someone's change of a %s item on %s (parent %o)", async (source, type, parent) => {
+		mockGetTrackerItem.mockResolvedValue({
+			...item,
+			projectId: 1,
+			source,
+			parent,
+		});
+		render(<TrackerDetailPage />);
+		await waitFor(() => expect(section()?.textContent).toContain("1h 30m"));
+		mockGetEstimate.mockResolvedValue(estimate(0));
+		act(() =>
+			(source === "board" ? onCard : onTracker)({
+				type,
+				...(source === "board" ? { cardId: 42 } : { trackerItemId: 42 }),
+				payload: { key: "CK-42" },
+			}),
+		);
+		await waitFor(() => expect(section()?.textContent).toContain("0m"));
+	});
+
+	it("goes and comes back with the project's setting", async () => {
+		render(<TrackerDetailPage />);
+		await waitFor(() => expect(section()).toBeTruthy());
+		mockListTrackerProjects.mockResolvedValue(project(false));
+		await act(async () => onTracker({ type: "tracker.project.updated" }));
+		await waitFor(() => expect(section()).toBeNull());
+		mockListTrackerProjects.mockResolvedValue(project(true));
+		await act(async () => onTracker({ type: "tracker.project.updated" }));
+		await waitFor(() => expect(section()?.textContent).toContain("1h 30m"));
+	});
+
+	it("follows someone who left the workspace", async () => {
+		render(<TrackerDetailPage />);
+		await waitFor(() => expect(section()?.textContent).toContain("1h 30m"));
+		mockGetEstimate.mockResolvedValue(estimate(0));
+		await act(async () => onTracker({ type: "membership.removed" }));
+		await waitFor(() => expect(section()?.textContent).toContain("0m"));
+	});
+
+	it("saves without editing the card and refreshes the activity", async () => {
+		const write = vi.fn().mockResolvedValue(undefined);
+		mockGetTrackerItem.mockResolvedValue({
+			...item,
+			projectId: 1,
+			source: "board",
+		});
+		mockSavePart.mockResolvedValue(estimate(150));
+		render(
+			<CardEditingContext.Provider
+				value={{ scope: "7", workspaceId: 7, selfId: 5, editors: [], write }}
+			>
+				<TrackerDetailPage />
+			</CardEditingContext.Provider>,
+		);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Change Budi's estimate" }),
+		);
+		const hours = screen.getByLabelText("Hours");
+		act(() => hours.focus());
+		fireEvent.input(hours, { target: { value: "2" } });
+		await act(async () => {});
+		expect(write).not.toHaveBeenCalled();
+		mockGetTrackerChangelog.mockClear();
+		mockGetEstimate.mockResolvedValue(estimate(150));
+		fireEvent.submit(hours.closest("form")!);
+		await waitFor(() =>
+			expect(mockSavePart).toHaveBeenCalledWith(7, "CK-42", 5, {
+				minutes: 150,
+				from: 90,
+			}),
+		);
+		await waitFor(() => expect(mockGetTrackerChangelog).toHaveBeenCalled());
+	});
+
+	it.each([
+		"tracker_item_updated",
+		"update",
+	])("tells who changed whose estimate in the activity (%s)", async (eventType) => {
+		const event = (id: number, from: number | null, to: number | null) => ({
+			id,
+			eventType,
+			trackerItemId: 42,
+			title: "T",
+			actor: { username: "maya", displayName: "Maya" },
+			payload: {
+				changed: ["estimate"],
+				estimate: { userId: 5, name: "Budi", from, to },
+			},
+			createdAt: "2026-07-04T00:00:00Z",
+		});
+		const whole = (id: number, estimate: object) => ({
+			...event(id, null, null),
+			payload: { changed: ["estimate"], estimate },
+		});
+		const parts = { minutes: 90, missing: 2 };
+		const subtasks = { minutes: 40, missing: 0 };
+		mockGetTrackerChangelog.mockResolvedValue({
+			events: [
+				event(1, null, 150),
+				event(2, 150, 0),
+				event(3, 0, null),
+				whole(4, {
+					divided: 120,
+					parts: [
+						{ userId: 5, name: "Budi", from: 90, to: 40 },
+						{ userId: 6, name: "Maya", from: null, to: 40 },
+					],
+				}),
+				whole(5, { source: "subtasks", from: parts, to: subtasks }),
+				whole(6, { source: "assignees", from: subtasks, to: parts }),
+			],
+		});
+		render(<TrackerDetailPage />);
+		await screen.findByText("set Budi's estimate to 2h 30m");
+		screen.getByText("changed Budi's estimate from 2h 30m to 0m");
+		screen.getByText("cleared Budi's estimate of 0m");
+		screen.getByText("divided 2h equally: Budi from 1h 30m to 40m, Maya 40m");
+		screen.getByText(
+			"switched the estimate from its assignees (1h 30m so far, 2 not estimated) to its Subtasks (40m)",
+		);
+		screen.getByText(
+			"switched the estimate from its Subtasks (40m) to its assignees (1h 30m so far, 2 not estimated)",
+		);
 	});
 });

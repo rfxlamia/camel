@@ -29,7 +29,7 @@ const PATCH_EVENTS = new Set([
 	"tracker.updated",
 ]);
 
-/** Events that always reload: new rows and structural changes. */
+/** Events that always reload: new rows, structural changes, lost assignees. */
 const RELOAD_EVENTS = new Set([
 	"card.created",
 	"tracker.created",
@@ -39,6 +39,7 @@ const RELOAD_EVENTS = new Set([
 	"tracker.phase.created",
 	"tracker.phase.updated",
 	"tracker.phase.deleted",
+	"membership.removed",
 ]);
 
 /** True when the server respaced sibling positions along with this item. */
@@ -89,6 +90,9 @@ export function classifyLiveItemEvent(
 	return { kind: "reload" };
 }
 
+/** Puts reads of a list in order; see `useTrackerProjectItems`. */
+export type BeginRead = () => (existing: WorkItem, next: WorkItem) => boolean;
+
 export interface LiveItemContext {
 	itemsRef: MutableRefObject<WorkItem[]>;
 	updateItems: (updater: (prev: WorkItem[]) => WorkItem[]) => void;
@@ -98,6 +102,8 @@ export interface LiveItemContext {
 	hasPending: (key: string) => boolean;
 	loadData: () => Promise<boolean>;
 	fetchItem: (key: string) => Promise<WorkItem>;
+	/** Call when a read starts; the answer says whether a row may take it. */
+	beginRead?: BeginRead;
 }
 
 /**
@@ -137,6 +143,7 @@ export function createLiveItemHandler(ctx: LiveItemContext) {
 	/** Fetches one item; returns false when the caller must reload instead. */
 	const fetchOnce = async (key: string): Promise<boolean> => {
 		const wasProtected = ctx.hasPending(key);
+		const mayInstall = ctx.beginRead?.();
 		let next: WorkItem;
 		try {
 			next = await ctx.fetchItem(key);
@@ -145,12 +152,12 @@ export function createLiveItemHandler(ctx: LiveItemContext) {
 		}
 		if (disposed || ctx.deletedKeys.has(key)) return true;
 		if (next.redirectFrom || next.key !== key) return false;
+		const merge = (it: WorkItem) =>
+			mayInstall && !mayInstall(it, next)
+				? it
+				: mergeIncomingItem(it, next, wasProtected, ctx.hasPending);
 		ctx.updateItems((prev) =>
-			prev.map((it) =>
-				it.key === key
-					? mergeIncomingItem(it, next, wasProtected, ctx.hasPending)
-					: it,
-			),
+			prev.map((it) => (it.key === key ? merge(it) : it)),
 		);
 		return true;
 	};

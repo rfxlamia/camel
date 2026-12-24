@@ -142,6 +142,13 @@ export function useBoardEventStream({
 						return;
 					}
 				}
+				if (data.type === "membership.removed" && data.userId !== userId) {
+					// Someone else left: Tasks lose that assignee without an event.
+					const event = { type: data.type };
+					trackerEventRegistry.current.dispatch((handler) => {
+						handler(event);
+					});
+				}
 				if (data.type === "settings.updated") void refreshSettings();
 				if (typeof data.type === "string" && data.type.startsWith("agent.")) {
 					setAgentEvents((prev) => [...prev, data as AgentEvent]);

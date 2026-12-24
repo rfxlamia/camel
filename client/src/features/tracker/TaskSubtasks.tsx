@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { SubtaskProgress } from "../../shared/SubtaskProgress";
 import { Input } from "../../shared/ui";
@@ -28,14 +28,23 @@ export function TaskSubtasks({
 	task,
 	statuses,
 	className = "",
+	onLoads,
+	reloadKey,
+	showEstimates,
 }: {
 	source: SubtaskSource;
 	task: { id: number; key: string };
 	statuses?: TrackerVocabulary[];
 	className?: string;
+	/** Told how often the list was loaded, which each change repeats. */
+	onLoads?: (loads: number) => void;
+	/** The list loads again when this changes. */
+	reloadKey?: string;
+	showEstimates?: boolean;
 }) {
 	const headingId = useId();
-	const list = useSubtasks(source, task.id, task.key);
+	const { loads, ...list } = useSubtasks(source, task.id, task.key, reloadKey);
+	useEffect(() => onLoads?.(loads), [loads, onLoads]);
 	const [title, setTitle] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const savingRef = useRef(false);
@@ -81,7 +90,11 @@ export function TaskSubtasks({
 					<SubtaskProgress counts={countSubtasks(list.subtasks)} />
 				)}
 			</div>
-			<SubtaskRows {...list} statuses={statuses} />
+			<SubtaskRows
+				{...list}
+				statuses={statuses}
+				showEstimates={showEstimates}
+			/>
 			<form onSubmit={add} className="mt-2 flex items-center gap-2">
 				<Input
 					ref={inputRef}

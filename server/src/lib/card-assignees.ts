@@ -21,6 +21,7 @@ export async function loadCardAssigneesForCards(
 		.where("ca.card_id", "in", cardIds)
 		.orderBy("ca.card_id")
 		.orderBy("u.display_name")
+		.orderBy("u.id")
 		.execute();
 
 	for (const row of rows) {

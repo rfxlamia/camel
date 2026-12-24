@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { sql } from "kysely";
+import { formatKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
@@ -11,6 +12,7 @@ import {
 	classifyWriteFailure,
 	findColumnlessItem,
 } from "./tracker-item-merged-queries.js";
+import { workspacePrefix } from "./tracker-item-route-helpers.js";
 import { parseTrackerKey } from "./tracker-schemas.js";
 
 export async function deleteTrackerItemHandler(req: Request, res: Response) {
@@ -43,7 +45,7 @@ export async function deleteTrackerItemHandler(req: Request, res: Response) {
 	type DeleteResult =
 		| { kind: "not_found" }
 		| { kind: "conflict" }
-		| { kind: "ok" };
+		| { kind: "ok"; parentId: number | null };
 
 	const result: DeleteResult = await db.transaction().execute(async (trx) => {
 		await setSprintLogActor(trx, actor);
@@ -57,7 +59,7 @@ export async function deleteTrackerItemHandler(req: Request, res: Response) {
 			.$if(version !== undefined, (qb) =>
 				qb.where("version", "=", version as number),
 			)
-			.returning(["id", "title"])
+			.returning(["id", "title", "parent_id"])
 			.executeTakeFirst();
 
 		if (!row) {
@@ -77,7 +79,7 @@ export async function deleteTrackerItemHandler(req: Request, res: Response) {
 			},
 		);
 
-		return { kind: "ok" };
+		return { kind: "ok", parentId: row.parent_id };
 	});
 
 	if (result.kind === "not_found") {
@@ -90,10 +92,16 @@ export async function deleteTrackerItemHandler(req: Request, res: Response) {
 		});
 	}
 
+	const prefix = (await workspacePrefix(db, workspaceId))!;
 	await publishEvent(workspaceId, {
 		type: "tracker.deleted",
 		actor,
 		trackerItemId: existing.id,
+		// Lists do not hold a Subtask, but its Task's row counts it.
+		payload: {
+			key: formatKey(prefix, parsed.keyNumber),
+			parentId: result.parentId,
+		},
 	});
 	res.status(204).send();
 }

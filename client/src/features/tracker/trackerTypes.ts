@@ -77,6 +77,54 @@ export interface WorkItem extends TrackerItem {
 	/** Null on a Task; a Subtask follows this Task's project and Epic. */
 	parent?: SubtaskParent | null;
 	subtasks?: SubtaskCounts;
+	/** Null while its project does not use time estimates (#410). */
+	estimate?: EstimateFigures | null;
+}
+
+/** One assignee's time for an item; null is unknown, which is not 0. */
+export interface EstimatePerson {
+	id: number;
+	username: string | null;
+	displayName: string;
+	minutes: number | null;
+}
+
+/** What a Subtask adds to a Task that adds up its Subtasks. */
+export interface EstimateSubtask extends EstimateFigures {
+	id: number;
+	key: string;
+	title: string;
+}
+
+export type TimeSource = "assignees" | "subtasks";
+
+/** Known time, null when there is none, and how many parts have none. */
+export interface EstimateFigures {
+	minutes: number | null;
+	missing: number;
+}
+
+/** The deadline, and what the person thinks so far; nobody else sees that. */
+export interface OwnEstimateRequest {
+	dueDate: string | null;
+	draft: number | null;
+}
+
+/** The estimate of a Task or Subtask, with the parts it could count (#410). */
+export interface ItemEstimate extends EstimateFigures {
+	source: TimeSource;
+	/** What it would count from each source. */
+	sources: Record<TimeSource, EstimateFigures>;
+	/** Stands for all of this; a write of an outdated one is refused. */
+	token: string;
+	/** Whether the signed-in person may change everyone's part. */
+	canManage: boolean;
+	/** Whether they can ask somebody for a time that is missing here. */
+	canAsk: boolean;
+	/** What they are asked for here themselves, with their own draft. */
+	request: OwnEstimateRequest | null;
+	people: EstimatePerson[];
+	subtasks: EstimateSubtask[];
 }
 
 /** A finish-to-start link: the successor waits for the predecessor. */

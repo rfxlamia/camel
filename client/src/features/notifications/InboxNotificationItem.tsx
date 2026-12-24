@@ -2,8 +2,10 @@ import {
 	AlarmClock,
 	AtSign,
 	CalendarClock,
+	Clock,
 	Flag,
 	Hand,
+	Hourglass,
 	Inbox,
 	type LucideIcon,
 	MessageSquare,
@@ -15,7 +17,7 @@ import {
 } from "lucide-react";
 import { useId } from "react";
 import { UserAvatar } from "../../shared/UserAvatar";
-import { formatInboxTime, inboxTitle } from "./inboxFormatting";
+import { formatInboxTime, inboxBody, inboxTitle } from "./inboxFormatting";
 import type { AppNotification, AppNotificationType } from "./notificationTypes";
 
 type TypeMeta = { icon: LucideIcon; chip: string; label: string };
@@ -77,6 +79,16 @@ const TYPE_META: Record<AppNotificationType, TypeMeta> = {
 		chip: "bg-warning-100 text-warning-900",
 		label: "Pengingat sprint",
 	},
+	estimate_request: {
+		icon: Clock,
+		chip: "bg-primary-100 text-primary-700",
+		label: "Permintaan estimasi",
+	},
+	estimate_reminder: {
+		icon: Hourglass,
+		chip: "bg-warning-100 text-warning-900",
+		label: "Pengingat estimasi",
+	},
 };
 
 const FALLBACK_META: TypeMeta = {
@@ -106,6 +118,7 @@ export default function InboxNotificationItem({
 	const labelId = useId();
 	const statusId = useId();
 	const title = inboxTitle(n);
+	const body = inboxBody(n);
 
 	return (
 		<li>
@@ -189,13 +202,13 @@ export default function InboxNotificationItem({
 						{label}
 					</span>
 
-					{n.body && (
+					{body && (
 						<span
 							className={`mt-0.5 line-clamp-2 text-xs leading-relaxed ${
 								isUnread && !isDeleted ? "text-neutral-700" : "text-neutral-600"
 							}`}
 						>
-							{n.body}
+							{body}
 						</span>
 					)}
 

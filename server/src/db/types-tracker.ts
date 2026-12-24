@@ -45,10 +45,19 @@ export interface TrackerProjects {
 	workspace_id: number;
 }
 
-/** A Task's current sprint and its order on Planning, on `cards` (#409). */
-export interface CardSprintFields {
+/** Planning fields of `cards`: the current sprint and its order there (#409). */
+export interface CardPlanningFields {
 	sprint_id: number | null;
 	sprint_position: number | null;
+	/** What the Task's estimate counts (#410). */
+	time_source: Generated<"assignees" | "subtasks">;
+}
+
+/** What one assignee estimates for one Task or Subtask (#410). */
+export interface CardTimeEstimates {
+	card_id: number;
+	minutes: number;
+	user_id: number;
 }
 
 export interface TrackerSprints {
@@ -57,6 +66,8 @@ export interface TrackerSprints {
 	deleted_at: Timestamp | null;
 	end_date: Timestamp | null;
 	ended_at: Timestamp | null;
+	/** Its project had estimates on at some time while it ran (#410). */
+	estimates_used: Generated<boolean>;
 	goal: Generated<string>;
 	id: Generated<number>;
 	name: string;
@@ -74,6 +85,9 @@ export interface TrackerSprintEvents {
 	card_id: number;
 	created_at: Generated<Timestamp>;
 	destination_name: string | null;
+	/** On `in_scope`, `added` and `estimated` rows; the database fills both. */
+	estimate_minutes: Generated<number | null>;
+	estimate_missing: Generated<number | null>;
 	id: Generated<number>;
 	key_number: number | null;
 	kind:
@@ -84,7 +98,8 @@ export interface TrackerSprintEvents {
 		| "reopened"
 		| "canceled"
 		| "moved_on"
-		| "closed";
+		| "closed"
+		| "estimated";
 	noticed_at: Timestamp | null;
 	sprint_id: number;
 	title: string;
@@ -103,7 +118,22 @@ export interface TrackerVocabularies {
 	workspace_id: number;
 }
 
+/** One person asked for one missing part; see `card_estimate_requests`. */
+export interface CardEstimateRequests {
+	answered_at: Timestamp | null;
+	card_id: number;
+	draft_minutes: number | null;
+	due_date: Timestamp | null;
+	id: Generated<number>;
+	reminded_on: Timestamp | null;
+	requested_at: Generated<Timestamp>;
+	requested_by: number | null;
+	user_id: number;
+}
+
 export interface TrackerTables {
+	card_estimate_requests: CardEstimateRequests;
+	card_time_estimates: CardTimeEstimates;
 	tracker_dependencies: TrackerDependencies;
 	tracker_phases: TrackerPhases;
 	tracker_project_managers: TrackerProjectManagers;

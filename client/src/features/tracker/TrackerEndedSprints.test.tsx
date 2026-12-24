@@ -92,8 +92,10 @@ beforeEach(() => {
 		fromStart: true,
 		outcome: "completed",
 		destination: null,
+		estimate: null,
 	};
 	apiMock.getSprintHistory.mockImplementation(async (_ws, id) => ({
+		estimate: null,
 		tasks:
 			id === 61
 				? []
@@ -148,6 +150,57 @@ describe("ended sprints on Planning", () => {
 			"OldRemoved",
 			"CA-4RefundAdded laterMoved to Sprint 3",
 			"CA-5MailMoved to No sprint",
+		]);
+	});
+
+	it("shows what it was estimated at, also with estimates off (#410)", async () => {
+		const figures = (minutes: number | null, missing = 0) => ({
+			minutes,
+			missing,
+		});
+		const task = (id: number, from: object, to: object) => ({
+			id,
+			key: `CA-${id}`,
+			title: "Pay",
+			fromStart: true,
+			outcome: "completed" as const,
+			destination: null,
+			estimate: { from, to },
+		});
+		apiMock.getSprintHistory.mockResolvedValue({
+			tasks: [
+				task(1, figures(120), figures(210)),
+				task(2, figures(0), figures(0)),
+				task(3, figures(null, 1), figures(null, 2)),
+				task(4, figures(60, 1), figures(null, 2)),
+			],
+			estimate: { start: figures(180, 2), end: figures(null, 1) },
+		});
+		await open({ ...on, timeEstimatesEnabled: false });
+		await toggle(0);
+		const facts = within(section() as HTMLElement);
+		expect(facts.getAllByRole("term").map((el) => el.textContent)).toEqual([
+			"Planned",
+			"Started",
+			"Ended",
+			"Estimate at the start",
+			"Estimate at the end",
+		]);
+		expect(
+			facts
+				.getAllByRole("definition")
+				.slice(3)
+				.map((el) => el.textContent),
+		).toEqual(["3h, 2 not fully estimated", "Nothing estimated in 1 task"]);
+		expect(
+			within(facts.getByRole("list", { name: "Tasks of Sprint 2" }))
+				.getAllByRole("listitem")
+				.map((el) => el.textContent),
+		).toEqual([
+			"CA-1PayEstimate 2h; later 3h 30mCompleted",
+			"CA-2PayEstimate 0mCompleted",
+			"CA-3PayNot estimatedCompleted",
+			"CA-4PayEstimate 1h so far, 1 not estimated; later not estimatedCompleted",
 		]);
 	});
 
