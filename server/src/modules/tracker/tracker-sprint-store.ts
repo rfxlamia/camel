@@ -2,6 +2,7 @@
 import { sql } from "kysely";
 import { type DBTransaction, db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
+import { retryWhileBusy } from "../../lib/retry-while-busy.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import {
 	lockSprint,
@@ -53,7 +54,7 @@ const record = (
 		| "tracker_sprint_updated"
 		| "tracker_sprint_deleted",
 	sprint: Sprint,
-	extra: { changed?: string[] } = {},
+	extra: { changed?: string[]; released?: number } = {},
 ) =>
 	recordActivity(trx, actor.user, actor.workspaceId, eventType, {
 		payload: {
@@ -157,31 +158,57 @@ export async function updateSprint(
 	});
 }
 
+/** Moves the sprint's Tasks to "No sprint"; nothing else of them changes. */
+async function releaseTasks(trx: DBTransaction, sprintId: number) {
+	const tasks = await trx
+		.selectFrom("cards")
+		.select("id")
+		.where("sprint_id", "=", sprintId)
+		.orderBy("id")
+		// Another writer may hold one of them and want the next.
+		.forNoKeyUpdate()
+		.noWait()
+		.execute();
+	await trx
+		.updateTable("cards")
+		.set({ sprint_id: null, sprint_position: null })
+		.where("sprint_id", "=", sprintId)
+		.execute();
+	return tasks.length;
+}
+
 export async function deleteSprint(
 	actor: SprintActor,
 	sprintId: number,
 	version: number,
-): Promise<SprintRefusal | { kind: "ok" }> {
-	return db.transaction().execute(async (trx) => {
-		const locked = await lockSprint(trx, actor, sprintId);
-		if ("refusal" in locked) return locked.refusal;
-		const sprint = serializeSprint(locked.row);
-		if (sprint.state !== "planned") {
-			return { kind: "refused", code: `sprint_${sprint.state}` };
-		}
-		if (sprint.version !== version) {
-			return { kind: "refused", code: "version_conflict" };
-		}
-		await trx
-			.updateTable("tracker_sprints")
-			.set({
-				deleted_at: sql`now()`,
-				updated_at: sql`now()`,
-				version: sql`version + 1`,
-			})
-			.where("id", "=", sprintId)
-			.execute();
-		await record(trx, actor, "tracker_sprint_deleted", sprint);
-		return { kind: "ok" };
-	});
+): Promise<SprintRefusal | { kind: "ok" } | { kind: "busy" }> {
+	return retryWhileBusy(() =>
+		db
+			.transaction()
+			.execute(async (trx): Promise<SprintRefusal | { kind: "ok" }> => {
+				const locked = await lockSprint(trx, actor, sprintId);
+				if ("refusal" in locked) return locked.refusal;
+				const sprint = serializeSprint(locked.row);
+				if (sprint.state !== "planned") {
+					return { kind: "refused", code: `sprint_${sprint.state}` };
+				}
+				if (sprint.version !== version) {
+					return { kind: "refused", code: "version_conflict" };
+				}
+				await trx
+					.updateTable("tracker_sprints")
+					.set({
+						deleted_at: sql`now()`,
+						updated_at: sql`now()`,
+						version: sql`version + 1`,
+					})
+					.where("id", "=", sprintId)
+					.execute();
+				const released = await releaseTasks(trx, sprintId);
+				await record(trx, actor, "tracker_sprint_deleted", sprint, {
+					released,
+				});
+				return { kind: "ok" };
+			}),
+	);
 }

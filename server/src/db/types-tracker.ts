@@ -45,6 +45,12 @@ export interface TrackerProjects {
 	workspace_id: number;
 }
 
+/** A Task's current sprint and its order on Planning, on `cards` (#409). */
+export interface CardSprintFields {
+	sprint_id: number | null;
+	sprint_position: number | null;
+}
+
 export interface TrackerSprints {
 	created_at: Generated<Timestamp>;
 	created_by: number | null;

@@ -1,5 +1,5 @@
 // #476: what a Subtask takes from its parent Task, and a Task's Subtask counts.
-// A Subtask stores no project or Epic, so it always reports its parent's.
+// A Subtask stores no project, Epic or sprint, so it reports its parent's.
 // The fragments expect `cards as c` and `leftJoin("cards as par", ...)`.
 import { sql } from "kysely";
 import { formatKey } from "../core/tracker-key.js";
@@ -71,10 +71,21 @@ const liveSubtasks = (filter: ReturnType<typeof sql>) =>
 		LEFT JOIN tracker_vocabularies AS sub_st ON sub_st.id = sub.status_id
 		WHERE sub.parent_id = c.id AND sub.deleted_at IS NULL AND ${filter})`;
 
+/**
+ * The current sprint of the Task or of the Subtask's Task (#409). Planned
+ * sprints are hidden while the project has sprint planning off.
+ */
+const effectiveSprintId = sql<number | null>`(SELECT s.id
+	FROM tracker_sprints AS s JOIN tracker_projects AS sp ON sp.id = s.project_id
+	WHERE s.id = COALESCE(par.sprint_id, c.sprint_id)
+		AND s.ended_at IS NULL AND s.deleted_at IS NULL AND sp.sprints_enabled)`;
+
 /** Select list for the inherited fields, the parent and the counts. */
 export const subtaskSelection = [
 	effectiveProjectId.as("project_id"),
 	sql<number | null>`COALESCE(par.epic_id, c.epic_id)`.as("epic_id"),
+	effectiveSprintId.as("sprint_id"),
+	sql<number | null>`c.sprint_position`.as("sprint_position"),
 	sql<number | null>`c.parent_id`.as("parent_id"),
 	sql<number | null>`par.key_number`.as("parent_key_number"),
 	sql<string | null>`par.title`.as("parent_title"),
@@ -86,6 +97,8 @@ export const subtaskSelection = [
 ] as const;
 
 export type SubtaskFieldsRow = {
+	sprint_id?: number | null;
+	sprint_position?: number | null;
 	parent_id?: number | null;
 	parent_key_number?: number | null;
 	parent_title?: string | null;
@@ -97,6 +110,8 @@ export type SubtaskFieldsRow = {
 /** `total` leaves out canceled Subtasks; `parent` is null on a Task. */
 export function serializeSubtaskFields(row: SubtaskFieldsRow, prefix: string) {
 	return {
+		sprintId: row.sprint_id ?? null,
+		sprintPosition: row.sprint_position ?? null,
 		parent:
 			row.parent_id == null
 				? null

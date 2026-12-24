@@ -240,6 +240,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					phaseId: phase.id,
 					phaseName: "Phase A",
 					epicId: null,
+					sprintId: null,
+					sprintPosition: null,
 					parent: null,
 					subtasks: { done: 0, total: 0, canceled: 0 },
 					assignees: [
@@ -281,6 +283,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					phaseId: phaseB.id,
 					phaseName: "Phase B",
 					epicId: null,
+					sprintId: null,
+					sprintPosition: null,
 					parent: null,
 					subtasks: { done: 0, total: 0, canceled: 0 },
 					assignees: [
@@ -316,6 +320,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					phaseId: null,
 					phaseName: null,
 					epicId: null,
+					sprintId: null,
+					sprintPosition: null,
 					parent: null,
 					subtasks: { done: 0, total: 0, canceled: 0 },
 					assignees: [],

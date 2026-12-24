@@ -1,5 +1,6 @@
 // #409: sprints of a project that plans in short cycles.
 import { type Request, type Response, Router } from "express";
+import { TASKS_BUSY } from "../../lib/retry-while-busy.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -122,6 +123,7 @@ trackerSprintsRouter.delete(
 		const body = parseWith(sprintDeleteBody, req.body);
 		if (!body.ok) return sendValidationError(res, body.body);
 		const result = await deleteSprint(actorOf(req), id.data, body.data.version);
+		if (result.kind === "busy") return res.status(409).json(TASKS_BUSY);
 		if (result.kind !== "ok") return sendRefusal(res, result);
 		await announce(req);
 		res.status(204).end();

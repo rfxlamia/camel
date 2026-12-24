@@ -1252,6 +1252,50 @@ BEGIN
   END IF;
 END $cards_epic_checks$;
 
+-- Sprints (#409): a Task's current sprint, and its order on Planning in that
+-- sprint or, without one, in "No sprint". Subtasks read both from their Task.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS sprint_id INTEGER
+  REFERENCES tracker_sprints(id) ON DELETE SET NULL;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS sprint_position DOUBLE PRECISION;
+CREATE INDEX IF NOT EXISTS idx_cards_sprint ON cards (sprint_id)
+  WHERE sprint_id IS NOT NULL;
+DO $cards_sprint_checks$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_sprint_shape'
+  ) THEN
+    ALTER TABLE cards ADD CONSTRAINT cards_sprint_shape CHECK (
+      (sprint_id IS NULL OR sprint_position IS NOT NULL)
+      AND (sprint_position IS NULL
+           OR (item_type = 'task' AND project_id IS NOT NULL
+               AND deleted_at IS NULL))
+    );
+  END IF;
+END $cards_sprint_checks$;
+
+-- A Task leaves its sprint with its project, also when it is deleted or moves
+-- to an agent board. As a trigger this holds for every path that writes cards.
+CREATE OR REPLACE FUNCTION cards_leave_sprint() RETURNS trigger
+LANGUAGE plpgsql AS $cards_leave_sprint$
+BEGIN
+  IF NEW.deleted_at IS NOT NULL
+     OR NEW.project_id IS DISTINCT FROM OLD.project_id
+     OR (NEW.column_id IS DISTINCT FROM OLD.column_id AND EXISTS (
+       SELECT 1 FROM columns AS col
+       WHERE col.id = NEW.column_id AND col.board_id IS NOT NULL
+     )) THEN
+    NEW.sprint_id := NULL;
+    NEW.sprint_position := NULL;
+  END IF;
+  RETURN NEW;
+END $cards_leave_sprint$;
+DROP TRIGGER IF EXISTS cards_leave_sprint ON cards;
+CREATE TRIGGER cards_leave_sprint
+  BEFORE UPDATE OF project_id, deleted_at, column_id ON cards
+  FOR EACH ROW WHEN (OLD.sprint_position IS NOT NULL)
+  EXECUTE FUNCTION cards_leave_sprint();
+
 -- The rules that need the other row. A composite foreign key would need a
 -- unique index on project_id, which turns every project change into a key
 -- update and blocks concurrent comment and event inserts on that card.
