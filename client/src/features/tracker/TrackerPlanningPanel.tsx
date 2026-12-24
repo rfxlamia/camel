@@ -25,6 +25,7 @@ interface Props {
 	itemsByPhase: Map<number | null, WorkItem[]>;
 	statuses: TrackerVocabulary[];
 	epics: ProjectEpics;
+	onAddTask: (epicId: number) => void;
 }
 
 /** The project's Epics. Render it under a `key` of the project id. */
@@ -34,6 +35,7 @@ export function TrackerPlanningPanel({
 	itemsByPhase,
 	statuses,
 	epics: { epics, loaded, failed, reload, change },
+	onAddTask,
 }: Props) {
 	const showToast = useShowToast();
 	const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
@@ -139,6 +141,7 @@ export function TrackerPlanningPanel({
 							statuses={statuses}
 							open={openIds.has(epic.id)}
 							onToggle={() => toggle(epic.id)}
+							onAddTask={() => onAddTask(epic.id)}
 							onEdit={() => setDialog(epic.id)}
 							onStateChange={(state) => changeState(epic, state)}
 						/>

@@ -1859,6 +1859,55 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 		await screen.findByRole("region", { name: "CA-40 Epic" });
 	});
 
+	it("creates a task in the Epic it was added from", async () => {
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40, title: "Checkout" })],
+		});
+		render(<TrackerProjectPage />, PLANNING);
+		fireEvent.click(await screen.findByRole("button", { name: /^CA-40/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Add task to CA-40" }));
+		await screen.findByRole("button", { name: "Epic: Checkout" });
+		fireEvent.change(screen.getByRole("combobox", { name: "Item title" }), {
+			target: { value: "Pay" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create item" }));
+		await waitFor(() =>
+			expect(mockCreateWorkItem.mock.lastCall?.[1]).toMatchObject({
+				projectId: 1,
+				epicId: 40,
+			}),
+		);
+	});
+
+	it.each([
+		[0, "2 tasks will be released to the unassigned list"],
+		[
+			1,
+			"2 tasks will be released to the unassigned list. 1 Epic will be deleted.",
+		],
+		[
+			2,
+			"2 tasks will be released to the unassigned list. 2 Epics will be deleted.",
+		],
+		[
+			null,
+			"2 tasks will be released to the unassigned list. Its Epics will be deleted.",
+		],
+	])("says what deleting a project does to its Epics (%s)", async (count, text) => {
+		if (count === null)
+			apiMock.listTrackerEpics.mockRejectedValue(new Error("offline"));
+		else
+			apiMock.listTrackerEpics.mockResolvedValue({
+				epics: Array.from({ length: count }, (_, i) =>
+					makeEpic({ id: 40 + i }),
+				),
+			});
+		render(<TrackerProjectPage />);
+		await screen.findByRole("heading", { name: "Rilis v2" });
+		fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
+		await screen.findByText(text);
+	});
+
 	it("closes an open dialog when the page moves to another project", async () => {
 		mockListTrackerProjects.mockResolvedValue([
 			project,

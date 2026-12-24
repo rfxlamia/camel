@@ -18,6 +18,16 @@ export class ApiError extends Error {
 	}
 }
 
+/**
+ * The server's sentence when a Done Epic refuses open work (#475), else null.
+ * Check it before giving a 409 other words, such as the WIP limit's.
+ */
+export function epicDoneReason(err: unknown): string | null {
+	return err instanceof Error && "code" in err && err.code === "epic_done"
+		? err.message
+		: null;
+}
+
 export interface RequestOptions {
 	userInitiated?: boolean;
 	userAction?: string;

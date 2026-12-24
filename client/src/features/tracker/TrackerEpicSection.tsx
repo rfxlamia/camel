@@ -1,7 +1,10 @@
-import { ChevronRight, Pencil } from "lucide-react";
+import { ChevronRight, Pencil, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
-import { buttonSecondaryClass } from "../../shared/atomClasses";
+import {
+	buttonGhostClass,
+	buttonSecondaryClass,
+} from "../../shared/atomClasses";
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
 import { rollup } from "../../shared/trackerRollup";
 import { Select } from "../../shared/ui";
@@ -24,6 +27,8 @@ interface Props {
 	open: boolean;
 	onToggle: () => void;
 	onEdit: () => void;
+	/** Starts a new task in this Epic. */
+	onAddTask: () => void;
 	/** Resolves when the change was saved or its failure was told. */
 	onStateChange: (state: EpicState) => Promise<void>;
 }
@@ -37,6 +42,7 @@ export function TrackerEpicSection({
 	open,
 	onToggle,
 	onEdit,
+	onAddTask,
 	onStateChange,
 }: Props) {
 	const bodyId = useId();
@@ -151,8 +157,19 @@ export function TrackerEpicSection({
 						</ul>
 					) : (
 						<p className="mt-3 text-muted text-sm">
-							Nothing here yet. Open a task and choose this Epic to add it.
+							No tasks yet. Add one, or choose this Epic on an existing task.
 						</p>
+					)}
+					{epic.state !== "done" && (
+						<button
+							type="button"
+							aria-label={`Add task to ${epic.key}`}
+							onClick={onAddTask}
+							className={`${buttonGhostClass} mt-2 any-pointer-coarse:min-h-11`}
+						>
+							<Plus size={14} aria-hidden />
+							Add task
+						</button>
 					)}
 				</div>
 			)}

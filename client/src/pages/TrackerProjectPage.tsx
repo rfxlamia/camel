@@ -31,8 +31,11 @@ export default function TrackerProjectPage() {
 	const { subscribeTrackerEvents, subscribeCardEvents } = board;
 	const showToast = useShowToast();
 	const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
-	const [createOpen, setCreateOpen] = useState(false);
-	const [createPhaseId, setCreatePhaseId] = useState<number | null>(null);
+	/** Where a new task starts; null while the dialog is closed. */
+	const [createIn, setCreateIn] = useState<{
+		phaseId: number | null;
+		epicId?: number;
+	} | null>(null);
 	const collapsedKeysRef = useRef(collapsedKeys);
 	collapsedKeysRef.current = collapsedKeys;
 
@@ -88,10 +91,7 @@ export default function TrackerProjectPage() {
 		setCollapsedKeys(next);
 	};
 
-	const openCreateTask = (phaseId: number | null) => {
-		setCreatePhaseId(phaseId);
-		setCreateOpen(true);
-	};
+	const openCreateTask = (phaseId: number | null) => setCreateIn({ phaseId });
 
 	if (activeWorkspaceId === null) return null;
 
@@ -190,6 +190,7 @@ export default function TrackerProjectPage() {
 							itemsByPhase={data.itemsByPhase}
 							statuses={statuses}
 							epics={epics}
+							onAddTask={(epicId) => setCreateIn({ phaseId: null, epicId })}
 						/>
 					)}
 					{view === "list" && (
@@ -234,6 +235,7 @@ export default function TrackerProjectPage() {
 				workspaceId={activeWorkspaceId}
 				project={project}
 				taskCount={projectItems.length}
+				epics={epics}
 				data={data}
 				actions={actions}
 				iconActions={iconActions}
@@ -241,14 +243,15 @@ export default function TrackerProjectPage() {
 				showPanel={showPanel}
 			/>
 
-			{createOpen && (
+			{createIn && (
 				<TrackerCreateModal
 					workspaceId={activeWorkspaceId}
 					statuses={statuses}
 					priorities={priorities}
 					defaultProjectId={project.id}
-					defaultPhaseId={createPhaseId}
-					onClose={() => setCreateOpen(false)}
+					defaultPhaseId={createIn.phaseId}
+					defaultEpicId={createIn.epicId}
+					onClose={() => setCreateIn(null)}
 					onCreated={() => void loadData()}
 				/>
 			)}

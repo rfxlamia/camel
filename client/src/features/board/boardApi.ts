@@ -167,6 +167,7 @@ export function createBoardApi(request: ApiRequest) {
 				labelIds?: number[];
 				projectId?: number | null;
 				phaseId?: number | null;
+				epicId?: number | null;
 				version?: number;
 			},
 		) =>

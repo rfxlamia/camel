@@ -40,6 +40,7 @@ export interface Card {
 	projectName?: string | null;
 	phaseId?: number | null;
 	phaseName?: string | null;
+	epicId?: number | null;
 	assignees: CardAssignee[];
 	attachments?: CardAttachment[];
 	commentCount?: number;

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { ApiError, api } from "../../api";
+import { epicDoneReason } from "../../shared/apiRequest";
 import type { useShowToast } from "../../shared/ToastContext";
 import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import type { useBoard } from "./BoardContext";
@@ -100,8 +101,11 @@ export function useBoardPageActions({
 				cancelScheduledRefresh();
 				await api.updateColumn(activeWorkspaceId, id, patch);
 				await refresh();
-			} catch {
-				showToast("Couldn't update the column. Try again.", "error");
+			} catch (err) {
+				showToast(
+					epicDoneReason(err) ?? "Couldn't update the column. Try again.",
+					"error",
+				);
 			}
 		},
 		[activeWorkspaceId, cancelScheduledRefresh, refresh, showToast],
@@ -114,7 +118,10 @@ export function useBoardPageActions({
 				cancelScheduledRefresh();
 				await api.deleteColumn(activeWorkspaceId, id);
 			} catch (err) {
-				showToast("Couldn't delete the column. Try again.", "error");
+				showToast(
+					epicDoneReason(err) ?? "Couldn't delete the column. Try again.",
+					"error",
+				);
 				// Rethrow so the confirm dialog can distinguish a failed deletion
 				// from a successful one and stay open for a retry.
 				throw err;

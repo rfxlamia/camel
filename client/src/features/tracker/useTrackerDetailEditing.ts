@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { ApiError } from "../../api";
+import { epicDoneReason } from "../../shared/apiRequest";
 import type { ShowToast } from "../../shared/ToastContext";
 import {
 	updateWorkItem,
@@ -90,9 +91,10 @@ export function useTrackerDetailEditing({
 					return;
 				}
 				showToast(
-					err instanceof ApiError && err.status === 400
-						? err.message
-						: SAVE_FAILED_MESSAGE,
+					epicDoneReason(err) ??
+						(err instanceof ApiError && err.status === 400
+							? err.message
+							: SAVE_FAILED_MESSAGE),
 					"error",
 				);
 			}

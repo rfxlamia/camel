@@ -39,6 +39,8 @@ export default function TrackerCreateModal(props: TrackerCreateModalProps) {
 		metadataDraft,
 		dispatchMetadata,
 		commandFields,
+		epicId,
+		setEpicId,
 		handleSubmit,
 		titleFilled,
 	} = useTrackerCreateModal(props);
@@ -174,6 +176,11 @@ export default function TrackerCreateModal(props: TrackerCreateModalProps) {
 
 					<div className="px-4 pb-3">
 						<TrackerCreateMetadataFields
+							epic={{
+								workspaceId: props.workspaceId,
+								epicId,
+								onChange: setEpicId,
+							}}
 							draft={metadataDraft}
 							dispatch={dispatchMetadata}
 							openPicker={openPicker}

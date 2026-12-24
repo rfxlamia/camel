@@ -14,6 +14,7 @@ vi.mock("../../api", async () =>
 	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
 );
 const showToast = vi.fn();
+const onAddTask = vi.fn();
 vi.mock("../../shared/ToastContext", () => ({
 	useShowToast: () => showToast,
 }));
@@ -80,6 +81,7 @@ function Harness({ items }: { items: WorkItem[] }) {
 			}
 			statuses={statuses}
 			epics={epics}
+			onAddTask={onAddTask}
 		/>
 	);
 }
@@ -166,6 +168,18 @@ describe("TrackerPlanningPanel Epic", () => {
 		expect(rows[0].textContent).toContain("Done");
 		expect(rows[1].textContent).toContain("No phase");
 		expect(rows[1].textContent).toContain("Todo");
+	});
+
+	it("adds a task to an Epic, but not to a Done one", async () => {
+		stored = [makeEpic({ id: 40 }), makeEpic({ id: 41, state: "done" })];
+		await open();
+		for (const name of [/^CA-40/, /^CA-41/])
+			fireEvent.click(screen.getByRole("button", { name }));
+		fireEvent.click(screen.getByRole("button", { name: "Add task to CA-40" }));
+		expect(onAddTask).toHaveBeenCalledWith(40);
+		expect(
+			screen.queryByRole("button", { name: "Add task to CA-41" }),
+		).toBeNull();
 	});
 
 	it("says nothing is there only after the first answer", async () => {

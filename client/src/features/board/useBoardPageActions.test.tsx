@@ -3,9 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const deleteColumn = vi.fn();
 const createCard = vi.fn();
+const updateColumn = vi.fn();
 vi.mock("../../api", () => ({
 	api: {
 		createCard: (...args: unknown[]) => createCard(...args),
+		updateColumn: (...args: unknown[]) => updateColumn(...args),
 		deleteColumn: (...args: unknown[]) => deleteColumn(...args),
 	},
 	ApiError: class ApiError extends Error {
@@ -111,6 +113,24 @@ describe("useBoardPageActions onDeleteColumn contract", () => {
 		);
 		// One background retry refresh was scheduled.
 		expect(refresh).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe("useBoardPageActions with a Done Epic (#475)", () => {
+	const reason = "This task's Epic is Done. Reopen the Epic first.";
+	const refusal = () =>
+		Object.assign(new ApiError(reason, 409), { code: "epic_done" });
+
+	it("shows why a column cannot be changed or deleted", async () => {
+		updateColumn.mockRejectedValue(refusal());
+		deleteColumn.mockRejectedValue(refusal());
+		const { result } = renderActions();
+		await act(() => result.current.onUpdateColumn(12, { isDone: false }));
+		await act(() => result.current.onDeleteColumn(12).catch(() => {}));
+		expect(showToast.mock.calls).toEqual([
+			[reason, "error"],
+			[reason, "error"],
+		]);
 	});
 });
 
