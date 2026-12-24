@@ -9,6 +9,7 @@ import { BoardActiveFilters } from "./BoardActiveFilters";
 import type { useBoard } from "./BoardContext";
 import { BoardFilterControls } from "./BoardFilterControls";
 import { BoardKanban } from "./BoardKanban";
+import { BoardProjectCatalogSync } from "./BoardProjectCatalogSync";
 import BoardTimelinePanel from "./BoardTimelinePanel";
 import { BoardToolbar } from "./BoardToolbar";
 import {
@@ -159,6 +160,12 @@ export function BoardPageSurface({
 	return (
 		<div className="flex h-full flex-col">
 			<TaskMetadataCatalogProvider workspaceId={activeWorkspaceId}>
+				<BoardProjectCatalogSync
+					board={board}
+					filters={filters}
+					onChange={setFilters}
+					focusAfterDropRef={filterTriggerRef}
+				/>
 				{activeWorkspaceId !== null && (
 					<BoardToolbar
 						listTools={
