@@ -206,6 +206,8 @@ describe("buildBoardResponse", () => {
 			phaseId: null,
 			phaseName: null,
 			epicId: null,
+			parent: null,
+			subtasks: { done: 0, total: 0, canceled: 0 },
 			assignees: [],
 			commentCount: 0,
 			checklist: { done: 0, total: 0 },

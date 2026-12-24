@@ -75,6 +75,8 @@ const TRACKER_KEYS = [
 	"createdAt",
 	"updatedAt",
 	"checklist",
+	"parent",
+	"subtasks",
 ];
 const BOARD_KEYS = [
 	...TRACKER_KEYS,
@@ -283,6 +285,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 			projectId: null,
 			phaseId: null,
 			epicId: null,
+			parent: null,
+			subtasks: { done: 0, total: 0, canceled: 0 },
 			startDate: null,
 			endDate: null,
 			completedAt: null,
@@ -327,6 +331,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 			projectId: null,
 			phaseId: null,
 			epicId: null,
+			parent: null,
+			subtasks: { done: 0, total: 0, canceled: 0 },
 			startDate: dateOnly(2026, 3, 1),
 			endDate: dateOnly(2026, 3, 9),
 			completedAt: "2026-03-05T00:00:00.000Z",

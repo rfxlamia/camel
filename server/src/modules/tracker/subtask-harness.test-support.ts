@@ -1,0 +1,180 @@
+// Shared setup of the Subtask integration suites (#476). The suite mocks auth,
+// Redis and realtime itself, because vi.mock is hoisted per test file.
+import cookieParser from "cookie-parser";
+import express from "express";
+import request from "supertest";
+import { expect } from "vitest";
+import {
+	type CollabFixture,
+	insertCard,
+	setupCollabFixture,
+} from "../../db/collab-fixture.test-support.js";
+import { pool } from "../../db/pool.js";
+import { createErrorHandler } from "../../middleware/error-handler.js";
+import { api } from "../../routes.js";
+
+export type Item = {
+	id: number;
+	key: string;
+	title: string;
+	version: number;
+	columnId?: number | null;
+	projectId: number | null;
+	epicId: number | null;
+	phaseId: number | null;
+	parent: { id: number; key: string; title: string } | null;
+	subtasks: { done: number; total: number; canceled: number };
+	status: { id: number; slot: string };
+};
+
+export type StoredCard = {
+	item_type: string;
+	parent_id: number | null;
+	column_id: number | null;
+	project_id: number | null;
+	phase_id: number | null;
+	epic_id: number | null;
+	status_id: number;
+	position: number;
+	version: number;
+	deleted_at: Date | null;
+	done_at: Date | null;
+};
+
+export const q = async (text: string, params: unknown[] = []) =>
+	(await pool.query(text, params)).rows;
+
+export const keyNumber = (key: string) => Number(key.split("-").at(-1));
+
+export function createSubtaskHarness(
+	base: number,
+	currentUser: Record<string, unknown>,
+) {
+	const app = express();
+	app.use(express.json());
+	app.use(cookieParser());
+	app.use("/api", api);
+	app.use(createErrorHandler());
+
+	const h = {
+		app,
+		fx: undefined as unknown as CollabFixture,
+		project: 0,
+
+		async reset(): Promise<void> {
+			h.fx = await setupCollabFixture(base);
+			await q("DELETE FROM tracker_projects WHERE workspace_id = ANY($1)", [
+				[h.fx.workspaceId, h.fx.foreignWorkspaceId],
+			]);
+			Object.assign(currentUser, h.fx.member);
+			h.project = await h.insertProject("Launch");
+		},
+		at: (rest: string, ws?: number): string =>
+			`/api/workspaces/${ws ?? h.fx.workspaceId}${rest}`,
+		async insertProject(name: string, ws?: number): Promise<number> {
+			const [row] = await q(
+				`INSERT INTO tracker_projects (workspace_id, name, position)
+				 VALUES ($1, $2, 1000) RETURNING id`,
+				[ws ?? h.fx.workspaceId, name],
+			);
+			return row.id as number;
+		},
+		async insertColumn(
+			title: string,
+			{ role = "in_progress", isDone = false, position = 2000 } = {},
+		): Promise<number> {
+			const [row] = await q(
+				`INSERT INTO columns (title, position, is_done, status_role, workspace_id)
+				 VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+				[title, position, isDone, role, h.fx.workspaceId],
+			);
+			return row.id as number;
+		},
+		async post(path: string, body: object): Promise<request.Response> {
+			return request(app).post(h.at(path)).send(body);
+		},
+		async patch(path: string, body: object): Promise<request.Response> {
+			return request(app).patch(h.at(path)).send(body);
+		},
+		async get(path: string): Promise<request.Response> {
+			return request(app).get(h.at(path));
+		},
+		/** A Task made through the API, in the first Backlog column. */
+		async task(title = "Task", body?: object): Promise<Item> {
+			const res = await h.post("/work-items", {
+				title,
+				...(body ?? { projectId: h.project }),
+			});
+			expect(res.status).toBe(201);
+			return res.body as Item;
+		},
+		/** A keyed Task without a column. */
+		async unplacedTask(title = "Unplaced", keyNo = 9001): Promise<Item> {
+			const id = await insertCard(h.fx.workspaceId, null, title);
+			await q(
+				"UPDATE cards SET project_id = $2, key_number = $3 WHERE id = $1",
+				[id, h.project, keyNo],
+			);
+			return h.item(`CW-${keyNo}`);
+		},
+		async epic(
+			title = "Checkout",
+			projectId?: number,
+		): Promise<{ id: number; key: string; version: number }> {
+			const res = await h.post(
+				`/tracker/projects/${projectId ?? h.project}/epics`,
+				{
+					title,
+				},
+			);
+			expect(res.status).toBe(201);
+			return res.body as { id: number; key: string; version: number };
+		},
+		createSubtask: (
+			parentKey: string,
+			body: object = { title: "Subtask" },
+		): Promise<request.Response> =>
+			h.post(`/work-items/${parentKey}/subtasks`, body),
+		async subtask(parentKey: string, title = "Subtask"): Promise<Item> {
+			const res = await h.createSubtask(parentKey, { title });
+			expect(res.body).toMatchObject({ title });
+			expect(res.status).toBe(201);
+			return res.body as Item;
+		},
+		async listSubtasks(parentKey: string): Promise<Item[]> {
+			const res = await h.get(`/work-items/${parentKey}/subtasks`);
+			expect(res.status).toBe(200);
+			return res.body.subtasks as Item[];
+		},
+		async item(key: string): Promise<Item> {
+			const res = await h.get(`/work-items/${key}`);
+			expect(res.status).toBe(200);
+			return res.body as Item;
+		},
+		async statusId(slot: string): Promise<number> {
+			const [row] = await q(
+				`SELECT id FROM tracker_vocabularies
+				 WHERE workspace_id = $1 AND kind = 'status' AND slot = $2`,
+				[h.fx.workspaceId, slot],
+			);
+			return row.id as number;
+		},
+		/** Stores a status directly, without a route's rules. */
+		async setSlot(id: number, slot: string): Promise<void> {
+			await q("UPDATE cards SET status_id = $2 WHERE id = $1", [
+				id,
+				await h.statusId(slot),
+			]);
+		},
+		async stored(id: number): Promise<StoredCard> {
+			return (await q("SELECT * FROM cards WHERE id = $1", [id]))[0];
+		},
+		events: (id: number) =>
+			q(
+				`SELECT event_type, actor_id, payload FROM card_events
+				 WHERE card_id = $1 ORDER BY id`,
+				[id],
+			),
+	};
+	return h;
+}

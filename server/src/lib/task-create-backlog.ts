@@ -17,7 +17,11 @@ export function backlogConflictMessage(
 }
 
 /** Call after workspace and metadata locks, in the transaction that inserts the task. */
-export async function lockTaskBacklog(trx: DBExecutor, workspaceId: number) {
+export async function lockTaskBacklog(
+	trx: DBExecutor,
+	workspaceId: number,
+	{ enforceWip = true } = {},
+) {
 	const columns = await getHumanColumns(trx, workspaceId);
 	const id = firstColumnForSlot(columns, "backlog");
 	if (id === undefined) return { kind: "missing" } as const;
@@ -32,7 +36,7 @@ export async function lockTaskBacklog(trx: DBExecutor, workspaceId: number) {
 		.forUpdate()
 		.executeTakeFirst();
 	if (!column) return { kind: "changed" } as const;
-	if (column.wip_limit !== null) {
+	if (enforceWip && column.wip_limit !== null) {
 		const { n } = await trx
 			.selectFrom("cards")
 			.select(sql<number>`count(*)::int`.as("n"))

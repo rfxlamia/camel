@@ -4,14 +4,10 @@ import { z } from "zod";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
-import {
-	type ValidationResult,
-	validateCardDescription,
-	validateCardTitle,
-} from "../../validators/input-length.js";
 import { positiveIdParam, requiredVersion } from "../../validators/schemas.js";
 import { EPIC_STATES } from "./tracker-epic-state.js";
 import { createEpic, listEpics, updateEpic } from "./tracker-epic-store.js";
+import { cardDescriptionField, cardTitleField } from "./tracker-schemas.js";
 
 export const trackerEpicsRouter = Router({ mergeParams: true });
 
@@ -22,20 +18,9 @@ const idParam = (message: string) =>
 const projectParam = idParam("invalid project id");
 const epicParam = idParam("invalid epic id");
 
-/** The same rules and messages a Task's title and description follow. */
-const cardText = (check: (value: string) => ValidationResult) =>
-	z.unknown().transform((raw, ctx) => {
-		const result = check(raw as string);
-		if (result.valid) return result.trimmed ?? "";
-		ctx.issues.push({ code: "custom", message: result.error, input: raw });
-		return z.NEVER;
-	});
-const title = cardText(validateCardTitle);
-const description = cardText(validateCardDescription);
-
 const createBody = z.strictObject({
-	title,
-	description: description.optional(),
+	title: cardTitleField,
+	description: cardDescriptionField.optional(),
 });
 const updateBody = z.strictObject({
 	version: requiredVersion,
@@ -44,8 +29,8 @@ const updateBody = z.strictObject({
 			error: `state must be one of ${EPIC_STATES.join(", ")}`,
 		})
 		.optional(),
-	title: title.optional(),
-	description: description.optional(),
+	title: cardTitleField.optional(),
+	description: cardDescriptionField.optional(),
 });
 
 const epicsPath = "/tracker/projects/:projectId/epics";

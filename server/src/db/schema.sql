@@ -1171,14 +1171,27 @@ ALTER TABLE cards ADD COLUMN IF NOT EXISTS item_type TEXT NOT NULL DEFAULT 'task
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS epic_id INTEGER REFERENCES cards(id);
 CREATE INDEX IF NOT EXISTS idx_cards_epic ON cards (epic_id)
   WHERE epic_id IS NOT NULL;
+-- Subtasks (#476): a `cards` row under exactly one Task. Its project and Epic
+-- are read from that Task, so they are never stored twice.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS parent_id INTEGER
+  REFERENCES cards(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_cards_parent ON cards (parent_id)
+  WHERE parent_id IS NOT NULL;
 DO $cards_epic_checks$
 BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_item_type_check'
+      AND pg_get_constraintdef(oid) NOT LIKE '%subtask%'
+  ) THEN
+    ALTER TABLE cards DROP CONSTRAINT cards_item_type_check;
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'cards'::regclass AND conname = 'cards_item_type_check'
   ) THEN
     ALTER TABLE cards
-      ADD CONSTRAINT cards_item_type_check CHECK (item_type IN ('task', 'epic'));
+      ADD CONSTRAINT cards_item_type_check CHECK (item_type IN ('task', 'epic', 'subtask'));
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -1196,6 +1209,16 @@ BEGIN
   ) THEN
     ALTER TABLE cards ADD CONSTRAINT cards_epic_link_shape
       CHECK (epic_id IS NULL OR project_id IS NOT NULL);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_subtask_shape'
+  ) THEN
+    ALTER TABLE cards ADD CONSTRAINT cards_subtask_shape CHECK (
+      (item_type = 'subtask') = (parent_id IS NOT NULL)
+      AND (item_type <> 'subtask'
+           OR (project_id IS NULL AND phase_id IS NULL AND epic_id IS NULL))
+    );
   END IF;
 END $cards_epic_checks$;
 
@@ -1267,6 +1290,50 @@ CREATE TRIGGER cards_check_epic
   BEFORE INSERT OR UPDATE OF
     item_type, epic_id, project_id, workspace_id, status_id, deleted_at
   ON cards FOR EACH ROW EXECUTE FUNCTION cards_check_epic();
+
+-- A Subtask's parent is a live Task of its workspace, on the workspace Board
+-- or without a column, and stays the same. With a parent that is always a
+-- Task, and Tasks without a parent, no cycle or deeper level can exist.
+CREATE OR REPLACE FUNCTION cards_check_subtask() RETURNS trigger
+LANGUAGE plpgsql AS $cards_check_subtask$
+DECLARE
+  parent RECORD;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.parent_id IS DISTINCT FROM OLD.parent_id
+       OR (NEW.parent_id IS NOT NULL
+           AND NEW.workspace_id <> OLD.workspace_id) THEN
+      RAISE EXCEPTION 'card % cannot change its parent', OLD.id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_parent_fixed';
+    END IF;
+    IF NEW.deleted_at IS NOT NULL OR OLD.deleted_at IS NULL THEN
+      RETURN NEW;
+    END IF;
+  END IF;
+  -- A parent on another type of row is left to cards_subtask_shape.
+  IF NEW.parent_id IS NULL OR NEW.item_type <> 'subtask' THEN
+    RETURN NEW;
+  END IF;
+
+  -- The share lock keeps the parent live until this transaction ends.
+  SELECT p.item_type, p.deleted_at, p.workspace_id, p.column_id
+  INTO parent FROM cards AS p WHERE p.id = NEW.parent_id FOR SHARE;
+  IF parent.item_type IS DISTINCT FROM 'task'
+     OR parent.deleted_at IS NOT NULL
+     OR parent.workspace_id IS DISTINCT FROM NEW.workspace_id
+     OR EXISTS (
+       SELECT 1 FROM columns AS col
+       WHERE col.id = parent.column_id AND col.board_id IS NOT NULL
+     ) THEN
+    RAISE EXCEPTION 'card % is not a live task of this workspace', NEW.parent_id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_subtask_parent';
+  END IF;
+  RETURN NEW;
+END $cards_check_subtask$;
+DROP TRIGGER IF EXISTS cards_check_subtask ON cards;
+CREATE TRIGGER cards_check_subtask
+  BEFORE INSERT OR UPDATE OF parent_id, workspace_id, deleted_at
+  ON cards FOR EACH ROW EXECUTE FUNCTION cards_check_subtask();
 
 -- Abort loudly (and roll the whole migration back) if duplicate keys exist,
 -- instead of failing with a generic unique-index error.

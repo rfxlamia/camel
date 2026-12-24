@@ -13,6 +13,10 @@ import {
 } from "../../lib/checklist-counts.js";
 import { getHumanColumns, type HumanColumn } from "../../lib/helpers.js";
 import type { VocabularyRow } from "../../lib/vocabulary-response.js";
+import {
+	effectiveProjectId,
+	subtaskSelection,
+} from "../../lib/work-item-subtasks.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import type { CardAttachmentResponse } from "./attachment-response.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
@@ -84,9 +88,10 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 		.leftJoin("tracker_vocabularies as pr", (join) =>
 			join.onRef("pr.id", "=", "c.priority_id").on("pr.kind", "=", "priority"),
 		)
+		.leftJoin("cards as par", "par.id", "c.parent_id")
 		.leftJoin("tracker_projects as tpr", (join) =>
 			join
-				.onRef("tpr.id", "=", "c.project_id")
+				.on("tpr.id", "=", effectiveProjectId)
 				.on("tpr.deleted_at", "is", null),
 		)
 		.leftJoin("tracker_phases as tph", (join) =>
@@ -119,10 +124,9 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			"pr.name as priority_name",
 			"pr.position as priority_position",
 			"pr.colour as priority_colour",
-			"c.project_id",
 			"tpr.name as project_name",
 			"c.phase_id",
-			"c.epic_id",
+			...subtaskSelection,
 			"tph.name as phase_name",
 			sql<number>`(SELECT count(*)::int FROM card_comments cc WHERE cc.card_id = c.id)`.as(
 				"comment_count",
@@ -133,6 +137,7 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 		.where("c.workspace_id", "=", workspaceId)
 		.where("c.deleted_at", "is", null)
 		.where("c.column_id", "is not", null)
+		.where("c.item_type", "=", "task")
 		.orderBy("c.position")
 		.execute();
 	const cards = cardRows.map((c) => ({

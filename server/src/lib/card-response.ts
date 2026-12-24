@@ -1,4 +1,4 @@
-import { formatCardKey } from "../core/tracker-key.js";
+import { derivePrefix, formatCardKey } from "../core/tracker-key.js";
 import type { DBExecutor } from "../db/kysely.js";
 import {
 	type CardAttachmentResponse,
@@ -16,6 +16,10 @@ import {
 	serializeVocabulary,
 	type VocabularyRow,
 } from "./vocabulary-response.js";
+import {
+	type SubtaskFieldsRow,
+	serializeSubtaskFields,
+} from "./work-item-subtasks.js";
 
 export type CardResponseVocabulary = VocabularyRow;
 
@@ -52,7 +56,8 @@ export type CardResponseRow = {
 	phase_name?: string | null;
 	epic_id?: number | null;
 	comment_count?: number | null;
-} & ChecklistCountsRow;
+} & ChecklistCountsRow &
+	SubtaskFieldsRow;
 
 export type CardResponseHydration = {
 	assignees: CardAssignee[];
@@ -127,6 +132,7 @@ export function buildCardResponse(
 		assignees: hydration.assignees,
 		commentCount: row.comment_count ?? 0,
 		checklist: checklistCounts(row),
+		...serializeSubtaskFields(row, derivePrefix(row.workspace_name ?? "")),
 		...(row.workspace_id == null
 			? {}
 			: { attachments: hydration.attachments ?? [] }),
