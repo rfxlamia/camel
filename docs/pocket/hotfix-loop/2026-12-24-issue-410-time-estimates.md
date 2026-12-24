@@ -163,7 +163,7 @@ Scenario numbers point to the spec. An AC holds only when every scenario it name
 - 2026-12-25 Close-out on 9efcf29f (last code commit 4a918dda), after C13:
   1. Full suite: `make test-gate` → exit 0; tooling 184 and 192, server 1932 (92 skipped), client 3686 passed. `make check` → passed.
      Every AC again on this HEAD: the estimate, sprint, Subtask, item and notification integration suites, one file at a time; the client suites that the ACs name; `npm run test:e2e:serial` → 33 passed, 0 failed. One ECONNRESET and one 404 in the first run were loopback port clashes (#321): both files passed twice in full after it. One serial run failed at sign-in, because the integration suites had used up the shared limit of 100 sign-in requests; the next run passed.
-     The whole integration suite, in three shards on throwaway databases: 3075 passed, 3 tests and 2 suites failed at a seed with a fixed id (`users_pkey`, `workspaces_pkey`; #396). All five files passed alone.
+     The whole integration suite, in three shards on throwaway databases: 3075 passed, 4 tests and 2 suites failed at a seed with a fixed id (`users_pkey`, `workspaces_pkey`; #396). All five files passed alone.
   2. AC audit by an independent reviewer: AC1 to AC9 MET, no closing keyword in a commit, `AUDIT: PASS`. Its note: no test tells whether an estimate's live event is sent after the commit or inside the transaction; the code sends it after.
   3. Bug hunt by another reviewer: no Critical, High or Medium finding, one Low.
   4. The Low is proven with a test that was not kept (a refused answer drops the typed time while the request still applies) and filed as #528.
