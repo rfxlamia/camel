@@ -42,6 +42,7 @@ export async function lockTaskBacklog(
 			.select(sql<number>`count(*)::int`.as("n"))
 			.where("workspace_id", "=", workspaceId)
 			.where("column_id", "=", id)
+			.where("item_type", "=", "task")
 			.where("deleted_at", "is", null)
 			.executeTakeFirstOrThrow();
 		if (

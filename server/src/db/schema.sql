@@ -1306,6 +1306,16 @@ BEGIN
       RAISE EXCEPTION 'card % cannot change its parent', OLD.id
         USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_parent_fixed';
     END IF;
+    -- This row is locked by now, so a Subtask being added is seen here or
+    -- finds its Task deleted.
+    IF NEW.item_type = 'task' AND OLD.deleted_at IS NULL
+       AND NEW.deleted_at IS NOT NULL AND EXISTS (
+         SELECT 1 FROM cards AS sub
+         WHERE sub.parent_id = NEW.id AND sub.deleted_at IS NULL
+       ) THEN
+      RAISE EXCEPTION 'task % has live subtasks', NEW.id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_live_subtasks';
+    END IF;
     IF NEW.deleted_at IS NOT NULL OR OLD.deleted_at IS NULL THEN
       RETURN NEW;
     END IF;

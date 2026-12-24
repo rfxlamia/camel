@@ -2,6 +2,10 @@ import type { NextFunction, Request, Response } from "express";
 import { pathForLog } from "../lib/log-path.js";
 import { logger } from "../lib/logger.js";
 import { EPIC_DONE_MESSAGE, isEpicDoneError } from "../lib/work-item-epic.js";
+import {
+	isLiveSubtasksError,
+	TASK_HAS_SUBTASKS_MESSAGE,
+} from "../lib/work-item-subtasks.js";
 
 const SENSITIVE_PATTERNS = [
 	/\b(relation|table|column|constraint|index)\s+"[^"]+"\s+(does not exist|already exists)\b/i,
@@ -58,6 +62,21 @@ export function sanitizeError(
 	};
 }
 
+/** A work-item rule that a database trigger enforces, as a 409 with a reason. */
+function workItemRefusal(error: unknown): SanitizedError | null {
+	if (isEpicDoneError(error)) {
+		return { message: EPIC_DONE_MESSAGE, statusCode: 409, code: "epic_done" };
+	}
+	if (isLiveSubtasksError(error)) {
+		return {
+			message: TASK_HAS_SUBTASKS_MESSAGE,
+			statusCode: 409,
+			code: "task_has_subtasks",
+		};
+	}
+	return null;
+}
+
 export function createErrorHandler() {
 	// Sanitize CRLF characters to prevent log forging
 	const sanitizeForLog = (value: string | undefined): string =>
@@ -75,10 +94,8 @@ export function createErrorHandler() {
 			return;
 		}
 
-		const epicDone = isEpicDoneError(err);
-		const sanitized = epicDone
-			? { message: EPIC_DONE_MESSAGE, statusCode: 409, code: "epic_done" }
-			: sanitizeError(err);
+		const refusal = workItemRefusal(err);
+		const sanitized = refusal ?? sanitizeError(err);
 
 		// pino serializes `err` (message + stack) as JSON, so newlines in the
 		// message cannot forge log lines; request fields are still sanitized.
@@ -96,7 +113,7 @@ export function createErrorHandler() {
 
 		res.status(sanitized.statusCode).json({
 			error: sanitized.message,
-			...((epicDone || process.env.NODE_ENV === "development") && {
+			...((refusal || process.env.NODE_ENV === "development") && {
 				code: sanitized.code,
 			}),
 		});

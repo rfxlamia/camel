@@ -21,7 +21,7 @@ export async function loadRemapPlan(
 		.selectFrom("cards")
 		.select(["id", "column_id", "status_id", "deleted_at"])
 		.where("workspace_id", "=", workspaceId)
-		.where("item_type", "=", "task")
+		.where("item_type", "<>", "epic")
 		.where("deleted_at", "is", null)
 		.forUpdate()
 		.execute();

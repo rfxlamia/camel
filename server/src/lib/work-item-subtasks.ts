@@ -3,6 +3,33 @@
 // The fragments expect `cards as c` and `leftJoin("cards as par", ...)`.
 import { sql } from "kysely";
 import { formatKey } from "../core/tracker-key.js";
+import type { DBExecutor } from "../db/kysely.js";
+
+export const SUBTASK_PLACEMENT_MESSAGE =
+	"A Subtask follows its Task's project, phase and Epic.";
+export const TASK_HAS_SUBTASKS_MESSAGE =
+	"This task has Subtasks. Delete them first.";
+
+/** The `cards_check_subtask` trigger refused to delete a Task with Subtasks. */
+export function isLiveSubtasksError(error: unknown): boolean {
+	const { code, constraint } = (error ?? {}) as Record<string, unknown>;
+	return code === "23514" && constraint === "cards_live_subtasks";
+}
+
+/** Lock the Task's row first, so no Subtask is added after the answer. */
+export async function hasLiveSubtasks(
+	trx: DBExecutor,
+	taskId: number,
+): Promise<boolean> {
+	const row = await trx
+		.selectFrom("cards")
+		.select("id")
+		.where("parent_id", "=", taskId)
+		.where("deleted_at", "is", null)
+		.limit(1)
+		.executeTakeFirst();
+	return row !== undefined;
+}
 
 export const effectiveProjectId = sql<
 	number | null

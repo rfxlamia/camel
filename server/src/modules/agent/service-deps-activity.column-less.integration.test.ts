@@ -92,6 +92,13 @@ async function seed(): Promise<Seed> {
 		}),
 		await insertCard(s, null, 5, { created: "2 days", started: "1 day" }),
 	];
+	// A started and a finished Subtask on the Board, which never count (#476).
+	await pool.query(
+		`INSERT INTO cards (workspace_id, column_id, title, position, status_id, key_number, item_type, parent_id, started_at, done_at)
+		 VALUES ($1, $2, 'Sub', 1, $4, 11, 'subtask', $5, now(), NULL),
+		        ($1, $3, 'Sub', 1, $4, 12, 'subtask', $5, now(), now())`,
+		[WORKSPACE_ID, todoCol, doneCol, s, boardIds[0]],
+	);
 	return { boardIds, columnLessIds, statusId: s };
 }
 

@@ -41,7 +41,15 @@ export async function applyBoardCardStatusChange(
 ): Promise<BoardCardStatusChangeResult> {
 	const card = await trx
 		.selectFrom("cards")
-		.select(["id", "column_id", "title", "version", "started_at", "done_at"])
+		.select([
+			"id",
+			"column_id",
+			"title",
+			"version",
+			"started_at",
+			"done_at",
+			"item_type",
+		])
 		.where("id", "=", params.cardId)
 		.where("workspace_id", "=", params.workspaceId)
 		.where("deleted_at", "is", null)
@@ -157,7 +165,7 @@ export async function applyBoardCardStatusChange(
 
 	const siblings = await trx
 		.selectFrom("cards")
-		.select(["id", "position"])
+		.select(["id", "position", "item_type"])
 		.where("column_id", "=", toColumnId)
 		.where("workspace_id", "=", params.workspaceId)
 		.where("deleted_at", "is", null)
@@ -166,11 +174,16 @@ export async function applyBoardCardStatusChange(
 		.execute();
 
 	const wip = checkWipLimit({
-		currentCount: siblings.length,
+		currentCount: siblings.filter((s) => s.item_type === "task").length,
 		wipLimit: target.wip_limit,
 		isSameColumn: false,
 	});
-	if (params.enforceWip !== false && !wip.allowed) {
+	// WIP limits count Tasks and never hold back a Subtask (#476).
+	if (
+		params.enforceWip !== false &&
+		card.item_type === "task" &&
+		!wip.allowed
+	) {
 		return { kind: "wip", reason: wip.reason };
 	}
 

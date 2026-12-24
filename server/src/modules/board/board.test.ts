@@ -241,6 +241,7 @@ describe("buildBoardResponse", () => {
 			isSignable: false,
 			signableAssigneeId: null,
 			color: "powder-blue",
+			subtaskCount: 0,
 			cards: [],
 		});
 	});

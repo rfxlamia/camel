@@ -19,6 +19,7 @@ export async function requireBoardCard(
 		.select([
 			"id",
 			"title",
+			"item_type",
 			"column_id",
 			"version",
 			"started_at",

@@ -9,21 +9,17 @@ import {
 	doneAtOnMove,
 	sourceIsDoneForMove,
 } from "../../core/done-at-on-move.js";
-import {
-	neighborsAt,
-	positionBetween,
-	rebalance,
-} from "../../core/position.js";
 import { checkWipLimit } from "../../core/wip.js";
 import { db } from "../../db/kysely.js";
 import { addCardAssignee } from "../../lib/card-assignees.js";
 import { recordActivity } from "../../lib/helpers.js";
+import { hasLiveSubtasks } from "../../lib/work-item-subtasks.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { optionalVersion } from "../../validators/schemas.js";
 import { cardIdParam } from "./board-schemas.js";
 import { emitCardAssigned, publishCardWorkspaceEvent } from "./card-events.js";
-import { batchUpdateCardPositions } from "./card-positions.js";
+import { placeMovedCard } from "./card-move-position.js";
 import { hydrateCard } from "./card-read.js";
 import { requireBoardCard } from "./require-board-card.js";
 
@@ -40,7 +36,12 @@ cardsMoveRouter.post(
 		const parsedId = parseWith(cardIdParam, req.params.id);
 		if (!parsedId.ok) return sendValidationError(res, parsedId.body);
 		const cardId = parsedId.data;
-		const { toColumnId, index, statusId } = req.body ?? {};
+		const {
+			toColumnId,
+			index,
+			statusId,
+			withSubtasks = false,
+		} = req.body ?? {};
 		if (statusId !== undefined) {
 			return sendValidationError(res, {
 				error: "statusId is not accepted for card moves",
@@ -55,6 +56,11 @@ cardsMoveRouter.post(
 				error: "toColumnId and index are required",
 			});
 		}
+		if (typeof withSubtasks !== "boolean") {
+			return sendValidationError(res, {
+				error: "withSubtasks must be a boolean",
+			});
+		}
 		const parsedVersion = parseWith(optionalVersion, req.body?.version);
 		if (!parsedVersion.ok) return sendValidationError(res, parsedVersion.body);
 		const version = parsedVersion.data;
@@ -64,6 +70,7 @@ cardsMoveRouter.post(
 			| { kind: "conflict" }
 			| { kind: "not_found_column" }
 			| { kind: "wip"; reason?: string }
+			| { kind: "agent_board" }
 			| {
 					kind: "ok";
 					isSameColumn: boolean;
@@ -99,6 +106,14 @@ cardsMoveRouter.post(
 				.forUpdate()
 				.executeTakeFirst();
 			if (!target) return { kind: "not_found_column" };
+
+			// Subtasks and their Tasks stay on the workspace Board (#476).
+			if (
+				target.board_id !== null &&
+				(card.item_type === "subtask" || (await hasLiveSubtasks(trx, cardId)))
+			) {
+				return { kind: "agent_board" };
+			}
 
 			const isSameColumn = card.column_id === toColumnId;
 
@@ -158,7 +173,7 @@ cardsMoveRouter.post(
 
 			const siblings = await trx
 				.selectFrom("cards")
-				.select(["id", "position"])
+				.select(["id", "position", "item_type"])
 				.where("column_id", "=", toColumnId)
 				.where("workspace_id", "=", workspaceId)
 				.where("id", "<>", cardId)
@@ -169,35 +184,20 @@ cardsMoveRouter.post(
 				.execute();
 
 			const wip = checkWipLimit({
-				currentCount: siblings.length,
+				currentCount: siblings.filter((s) => s.item_type === "task").length,
 				wipLimit: target.wip_limit,
 				isSameColumn,
 			});
-			if (!wip.allowed) return { kind: "wip", reason: wip.reason };
+			if (card.item_type === "task" && !wip.allowed)
+				return { kind: "wip", reason: wip.reason };
 
-			let position: number;
-			let rebalanced = false;
-			try {
-				const { before, after } = neighborsAt(
-					siblings.map((s) => Number(s.position)),
-					index,
-				);
-				position = positionBetween(before, after);
-			} catch {
-				rebalanced = true;
-				const fresh = rebalance(siblings.length);
-				await batchUpdateCardPositions(
-					trx,
-					workspaceId,
-					toColumnId,
-					siblings.map((sibling, i) => ({
-						id: sibling.id,
-						position: fresh[i],
-					})),
-				);
-				const { before, after } = neighborsAt(fresh, index);
-				position = positionBetween(before, after);
-			}
+			const { position, rebalanced } = await placeMovedCard(trx, {
+				workspaceId,
+				columnId: toColumnId,
+				siblings,
+				index,
+				withSubtasks,
+			});
 
 			await trx
 				.updateTable("cards")
@@ -263,6 +263,12 @@ cardsMoveRouter.post(
 		}
 		if (result.kind === "not_found_column") {
 			return res.status(404).json({ error: "column not found" });
+		}
+		if (result.kind === "agent_board") {
+			return sendValidationError(res, {
+				error:
+					"A Subtask, or a task with Subtasks, cannot move to an agent board.",
+			});
 		}
 		if (result.kind === "wip") {
 			return res.status(409).json({
