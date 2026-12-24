@@ -35,6 +35,7 @@ interface Props {
 	items: WorkItem[];
 	statuses: TrackerVocabulary[];
 	onMoveTask: MoveTask;
+	onAddTask: (sprint: TrackerSprint | null) => void;
 }
 
 /** The project's open sprints and their Tasks; nothing while planning is off. */
@@ -44,6 +45,7 @@ export function TrackerSprintsPanel({
 	items,
 	statuses,
 	onMoveTask,
+	onAddTask,
 }: Props) {
 	const showToast = useShowToast();
 	const headingId = useId();
@@ -178,9 +180,9 @@ export function TrackerSprintsPanel({
 					items={items}
 					statuses={statuses}
 					onMoveTask={onMoveTask}
+					onAddTask={onAddTask}
 					renderSprint={(sprint, taskCount, rows) => (
 						<TrackerSprintSection
-							key={sprint.id}
 							sprint={sprint}
 							canManage={canManage}
 							taskCount={taskCount}

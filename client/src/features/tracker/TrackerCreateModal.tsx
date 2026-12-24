@@ -41,6 +41,7 @@ export default function TrackerCreateModal(props: TrackerCreateModalProps) {
 		commandFields,
 		epicId,
 		setEpicId,
+		sprintNote,
 		handleSubmit,
 		titleFilled,
 	} = useTrackerCreateModal(props);
@@ -136,6 +137,11 @@ export default function TrackerCreateModal(props: TrackerCreateModalProps) {
 						}
 					}}
 				>
+					{sprintNote && (
+						<p role="status" className="px-4 pt-1 text-muted text-sm">
+							{sprintNote}
+						</p>
+					)}
 					<div className="px-4 pt-2">
 						<div
 							className="w-full font-medium text-[1.25rem] text-neutral-900 leading-tight"

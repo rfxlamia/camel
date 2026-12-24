@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackerSprint, WorkItem } from "../../types";
 
 const mockShowToast = vi.hoisted(() => vi.fn());
+const onAddSprintTask = vi.fn();
 
 vi.mock("../../api", async () =>
 	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
@@ -137,6 +138,7 @@ afterEach(() => {
 	cleanup();
 	resetApiMock();
 	mockShowToast.mockReset();
+	onAddSprintTask.mockReset();
 });
 
 /** The Planning view as the project page wires it, with its load error. */
@@ -159,6 +161,7 @@ function Planning() {
 			statuses={data.statuses}
 			epics={epics}
 			onAddTask={() => {}}
+			onAddSprintTask={onAddSprintTask}
 			onMoveTask={data.moveTask}
 		/>
 	);
@@ -208,7 +211,9 @@ describe("Tasks in sprints on Planning", () => {
 		sprintsEnabled = false;
 		await open();
 		expect(screen.queryByRole("region", { name: "No sprint" })).toBeNull();
-		expect(screen.queryByRole("button", { name: /^Move CA/ })).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: /^(Move|Reorder) CA/ }),
+		).toBeNull();
 		expect(apiMock.listTrackerSprints).not.toHaveBeenCalled();
 	});
 
@@ -228,9 +233,10 @@ describe("Tasks in sprints on Planning", () => {
 			[7, "CA-3", { version: 1, sprintId: 61 }],
 		]);
 		expect(document.activeElement).toBe(mover("CA-3"));
-		expect(screen.getByRole("status").textContent).toBe(
-			"CA-3 moved to Sprint 1, place 3 of 3.",
-		);
+		expect(
+			screen.getByText(/^$|^CA-\d+ moved/, { selector: "p[role=status]" })
+				.textContent,
+		).toBe("CA-3 moved to Sprint 1, place 3 of 3.");
 		await choose("CA-3", "Move to No sprint");
 		await waitFor(() => expect(tasksIn("No sprint")).toEqual(["CA-3"]));
 	});
@@ -279,9 +285,10 @@ describe("Tasks in sprints on Planning", () => {
 		await waitFor(() => expect(tasksIn("Sprint 1")).toEqual(["CA-2"]));
 		expect(tasksIn("No sprint")).toEqual(["CA-3"]);
 		expect(document.activeElement?.textContent).toBe("No sprint");
-		expect(screen.getByRole("status").textContent).toBe(
-			"CA-1 moved to No sprint.",
-		);
+		expect(
+			screen.getByText(/^$|^CA-\d+ moved/, { selector: "p[role=status]" })
+				.textContent,
+		).toBe("CA-1 moved to No sprint.");
 	});
 
 	it("puts a refused Task back, with focus and the reason (S2.7)", async () => {
@@ -297,7 +304,10 @@ describe("Tasks in sprints on Planning", () => {
 			"error",
 		);
 		await waitFor(() => expect(document.activeElement).toBe(mover("CA-3")));
-		expect(screen.getByRole("status").textContent).toBe("");
+		expect(
+			screen.getByText(/^$|^CA-\d+ moved/, { selector: "p[role=status]" })
+				.textContent,
+		).toBe("");
 	});
 
 	it("stays on Planning when the connection is lost", async () => {
@@ -341,4 +351,141 @@ describe("Tasks in sprints on Planning", () => {
 		expect(screen.queryByRole("menu")).toBeNull();
 		await waitFor(() => expect(document.activeElement).toBe(mover("CA-1")));
 	});
+});
+
+describe("dragging Tasks on Planning", () => {
+	/** Groups lie 1000px apart; a header of 200px, then rows of 40px. */
+	const box = (el: Element) => {
+		const areas = [...document.querySelectorAll("[data-drop-area]")];
+		const area = el.closest("[data-drop-area]");
+		const row = el.closest("[data-sortable-key]");
+		if (!area) return { top: 0, height: 40 };
+		const top = areas.indexOf(area) * 1000;
+		if (!row) return { top, height: 900 };
+		const rows = [...area.querySelectorAll("[data-sortable-key]")];
+		return { top: top + 200 + rows.indexOf(row) * 40, height: 40 };
+	};
+	beforeEach(() => {
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+			function (this: Element) {
+				const { top, height } = box(this);
+				return DOMRect.fromRect({ x: 0, y: top, width: 400, height });
+			},
+		);
+	});
+	afterEach(() => vi.restoreAllMocks());
+
+	const handle = (key: string) =>
+		screen.getByRole("button", { name: `Reorder ${key}` });
+	const row = (key: string) => {
+		const { top, height } = box(handle(key));
+		return { x: 200, y: top + height / 2 };
+	};
+	/** A point in the header of the nth group. */
+	const header = (n: number) => ({ x: 200, y: n * 1000 + 100 });
+	const pointer = (el: Element | Document, type: string, at: object) =>
+		act(async () => {
+			const { x, y } = at as { x: number; y: number };
+			fireEvent(
+				el,
+				new PointerEvent(type, {
+					bubbles: true,
+					cancelable: true,
+					isPrimary: true,
+					button: 0,
+					clientX: x,
+					clientY: y,
+				}),
+			);
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		});
+	const drag = async (key: string, to: { x: number; y: number }) => {
+		await pointer(handle(key), "pointerdown", row(key));
+		await pointer(document, "pointermove", { x: to.x, y: to.y - 1 });
+		await pointer(document, "pointermove", to);
+		await pointer(document, "pointerup", to);
+	};
+	const sent = () =>
+		apiMock.moveTaskInSprint.mock.calls.map(([, key, body]) => [key, body]);
+
+	it("puts a Task at the place of the row it is dropped on", async () => {
+		await open();
+		await drag("CA-3", row("CA-2"));
+		expect(sent()).toEqual([
+			["CA-3", { version: 1, sprintId: 61, beforeKey: "CA-1" }],
+		]);
+		expect(tasksIn("Sprint 1")).toEqual(["CA-1", "CA-3", "CA-2"]);
+	});
+
+	it("orders inside a sprint, down and up", async () => {
+		await open();
+		await drag("CA-1", row("CA-2"));
+		expect(tasksIn("Sprint 1")).toEqual(["CA-2", "CA-1"]);
+		await drag("CA-1", row("CA-2"));
+		expect(tasksIn("Sprint 1")).toEqual(["CA-1", "CA-2"]);
+		expect(sent()).toEqual([
+			["CA-1", { version: 1, sprintId: 61, beforeKey: "CA-2" }],
+			["CA-1", { version: 2, sprintId: 61, afterKey: "CA-2" }],
+		]);
+	});
+
+	it("puts a Task last in a group, also in an empty one", async () => {
+		await open();
+		await drag("CA-1", header(1));
+		await drag("CA-3", header(0));
+		expect(sent()).toEqual([
+			["CA-1", { version: 1, sprintId: 62 }],
+			["CA-3", { version: 1, sprintId: 61 }],
+		]);
+		expect(tasksIn("Sprint 2")).toEqual(["CA-1"]);
+	});
+
+	it.each([
+		["on itself", () => row("CA-1")],
+		["on its own group", () => header(0)],
+		["outside every group", () => ({ x: 900, y: 5000 })],
+	])("changes nothing when dropped %s", async (_name, to) => {
+		await open();
+		await drag("CA-1", to());
+		expect(sent()).toEqual([]);
+		expect(tasksIn("Sprint 1")).toEqual(["CA-1", "CA-2"]);
+	});
+
+	it("explains why a completed Task cannot join another sprint", async () => {
+		items[0] = { ...items[0], status: done };
+		await open();
+		await drag("CA-1", header(1));
+		expect(sent()).toEqual([]);
+		expect(mockShowToast).toHaveBeenCalledWith(
+			"Reopen this task before adding it to a sprint.",
+			"error",
+		);
+		await drag("CA-1", header(2));
+		expect(sent()).toEqual([
+			["CA-1", { version: 1, sprintId: null, beforeKey: "CA-3" }],
+		]);
+	});
+
+	it("moves with the keyboard and says where it is", async () => {
+		await open();
+		const press = (el: Element, code: string) =>
+			act(async () => {
+				fireEvent.keyDown(el, { key: code, code });
+				await new Promise((resolve) => setTimeout(resolve, 20));
+			});
+		await press(handle("CA-1"), "Space");
+		await press(handle("CA-1"), "ArrowDown");
+		expect(screen.getByText("CA-1 is over Sprint 1, place 2.")).toBeTruthy();
+		await press(handle("CA-1"), "Space");
+		expect(tasksIn("Sprint 1")).toEqual(["CA-2", "CA-1"]);
+	});
+});
+
+it("starts a new Task in a sprint or in none (S2.8)", async () => {
+	await open();
+	fireEvent.click(screen.getByRole("button", { name: "Add task to Sprint 2" }));
+	fireEvent.click(
+		screen.getByRole("button", { name: "Add task to No sprint" }),
+	);
+	expect(onAddSprintTask.mock.calls).toEqual([[sprints[1]], [null]]);
 });

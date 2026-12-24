@@ -1,4 +1,7 @@
+import { Plus } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { buttonGhostClass } from "../../shared/atomClasses";
+import { useShowToast } from "../../shared/ToastContext";
 import { focusPage } from "./focusPage";
 import {
 	groupName,
@@ -6,6 +9,10 @@ import {
 	type PlanningGroup,
 	planningGroups,
 } from "./sprintPlanning";
+import {
+	TrackerPlanningDrag,
+	TrackerPlanningDropArea,
+} from "./TrackerPlanningDrag";
 import { TrackerPlanningGroupHeading } from "./TrackerPlanningGroupHeading";
 import type { PlanningChoice } from "./TrackerPlanningMenu";
 import { TrackerPlanningRow } from "./TrackerPlanningRow";
@@ -24,6 +31,8 @@ interface Props {
 	items: WorkItem[];
 	statuses: TrackerVocabulary[];
 	onMoveTask: MoveTask;
+	/** Starts a new Task in the sprint, or in none. */
+	onAddTask: (sprint: TrackerSprint | null) => void;
 	renderSprint: (
 		sprint: TrackerSprint,
 		taskCount: number,
@@ -38,8 +47,10 @@ export function TrackerPlanningGroups({
 	items,
 	statuses,
 	onMoveTask,
+	onAddTask,
 	renderSprint,
 }: Props) {
+	const showToast = useShowToast();
 	const rootRef = useRef<HTMLDivElement>(null);
 	/** The Task being moved: its row, and so its focus, may go away. */
 	const movingRef = useRef<{ key: string; sprintId: number | null } | null>(
@@ -113,6 +124,34 @@ export function TrackerPlanningGroups({
 		return choices;
 	};
 
+	const drop = (
+		item: WorkItem,
+		{ sprint }: PlanningGroup,
+		over: string | null,
+	) => {
+		const joins = (item.sprintId ?? null) !== (sprint?.id ?? null);
+		if (joins && sprint && isClosedTask(item)) {
+			showToast("Reopen this task before adding it to a sprint.", "error");
+			return;
+		}
+		void move(item, sprint, over ? { over } : "end");
+	};
+
+	const renderTasks = (group: PlanningGroup) => (
+		<>
+			{renderRows(group)}
+			<button
+				type="button"
+				aria-label={`Add task to ${groupName(group.sprint)}`}
+				onClick={() => onAddTask(group.sprint)}
+				className={`${buttonGhostClass} mt-2 any-pointer-coarse:min-h-11`}
+			>
+				<Plus size={14} aria-hidden />
+				Add task
+			</button>
+		</>
+	);
+
 	const renderRows = (group: PlanningGroup) =>
 		group.items.length > 0 ? (
 			<ul className="mt-2 flex flex-col">
@@ -143,23 +182,29 @@ export function TrackerPlanningGroups({
 
 	return (
 		<div ref={rootRef} className="flex flex-col gap-3">
-			{groups.map((group) =>
-				group.sprint ? (
-					renderSprint(group.sprint, group.items.length, renderRows(group))
-				) : (
-					<section
-						key="none"
-						aria-label={groupName(null)}
-						className="rounded-lg border border-line bg-surface px-3 py-2.5 shadow-sm md:px-4"
+			<TrackerPlanningDrag groups={groups} onDrop={drop}>
+				{groups.map((group) => (
+					<TrackerPlanningDropArea
+						key={group.sprint?.id ?? "none"}
+						group={group}
 					>
-						<TrackerPlanningGroupHeading
-							sprint={null}
-							taskCount={group.items.length}
-						/>
-						{renderRows(group)}
-					</section>
-				),
-			)}
+						{group.sprint ? (
+							renderSprint(group.sprint, group.items.length, renderTasks(group))
+						) : (
+							<section
+								aria-label={groupName(null)}
+								className="rounded-lg border border-line bg-surface px-3 py-2.5 shadow-sm md:px-4"
+							>
+								<TrackerPlanningGroupHeading
+									sprint={null}
+									taskCount={group.items.length}
+								/>
+								{renderTasks(group)}
+							</section>
+						)}
+					</TrackerPlanningDropArea>
+				))}
+			</TrackerPlanningDrag>
 			<p role="status" className="sr-only">
 				{said.text}
 			</p>

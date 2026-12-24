@@ -38,6 +38,7 @@ export default function TrackerProjectPage() {
 	const [createIn, setCreateIn] = useState<{
 		phaseId: number | null;
 		epicId?: number;
+		sprint?: { id: number; name: string };
 	} | null>(null);
 	const collapsedKeysRef = useRef(collapsedKeys);
 	collapsedKeysRef.current = collapsedKeys;
@@ -204,6 +205,9 @@ export default function TrackerProjectPage() {
 							itemsByPhase={data.itemsByPhase}
 							statuses={statuses}
 							epics={epics}
+							onAddSprintTask={(sprint) =>
+								setCreateIn({ phaseId: null, sprint: sprint ?? undefined })
+							}
 							onMoveTask={data.moveTask}
 							onAddTask={(epicId) => openCreateTask(null, epicId)}
 						/>
@@ -259,6 +263,7 @@ export default function TrackerProjectPage() {
 					defaultProjectId={project.id}
 					defaultPhaseId={createIn.phaseId}
 					defaultEpicId={createIn.epicId}
+					defaultSprint={createIn.sprint}
 					onClose={() => setCreateIn(null)}
 					onCreated={() => void loadData()}
 				/>

@@ -28,6 +28,7 @@ import type {
 	TrackerVocabulary,
 	WorkspaceMember,
 } from "../../types";
+import { type SprintChoice, sprintChoice } from "./sprintChoice";
 import type { TrackerCreatePickerName } from "./TrackerCreateMetadataFields";
 import { isValidLockContext, toMetadataProjects } from "./trackerCreateLock";
 import { useEpicChoice } from "./useEpicChoice";
@@ -44,6 +45,8 @@ export interface TrackerCreateModalProps {
 	defaultPhaseId?: number | null;
 	/** Epic of the locked project the task starts in. */
 	defaultEpicId?: number | null;
+	/** Sprint of the locked project the task starts in. */
+	defaultSprint?: SprintChoice;
 }
 
 export function useTrackerCreateModal({
@@ -55,6 +58,7 @@ export function useTrackerCreateModal({
 	defaultProjectId,
 	defaultPhaseId,
 	defaultEpicId,
+	defaultSprint,
 }: TrackerCreateModalProps) {
 	const [description, setDescription] = useState("");
 	const [labels, setLabels] = useState<TrackerVocabulary[]>([]);
@@ -102,6 +106,10 @@ export function useTrackerCreateModal({
 	const { epicId, setEpicId } = useEpicChoice(metadataDraft.projectId, {
 		projectId: defaultProjectId,
 		epicId: defaultEpicId,
+	});
+	const { sprintId, sprintNote } = sprintChoice(metadataDraft.projectId, {
+		projectId: defaultProjectId,
+		sprint: defaultSprint,
 	});
 
 	const catalogs = useMemo((): TaskMetadataCatalogs => {
@@ -212,6 +220,7 @@ export function useTrackerCreateModal({
 				priorityId: metadataDraft.priorityId,
 				...metadata,
 				...(epicId !== null && { epicId }),
+				...(sprintId !== null && { sprintId }),
 			};
 			if (trimmedDescription) body.description = trimmedDescription;
 			await api.createWorkItem(workspaceId, body);
@@ -225,6 +234,7 @@ export function useTrackerCreateModal({
 				setError(
 					backlogAssignmentError(err.fieldErrors) ??
 						err.fieldErrors?.epicId ??
+						err.fieldErrors?.sprintId ??
 						err.message,
 				);
 				if (err.fieldErrors) {
@@ -270,6 +280,7 @@ export function useTrackerCreateModal({
 		commandFields,
 		epicId,
 		setEpicId,
+		sprintNote,
 		handleSubmit,
 		titleFilled: titleValid,
 	};

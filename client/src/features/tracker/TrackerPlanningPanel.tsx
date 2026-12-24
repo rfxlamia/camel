@@ -15,6 +15,7 @@ import type {
 	EpicState,
 	TrackerEpic,
 	TrackerProject,
+	TrackerSprint,
 	TrackerVocabulary,
 	WorkItem,
 } from "./trackerTypes";
@@ -30,6 +31,7 @@ interface Props {
 	statuses: TrackerVocabulary[];
 	epics: ProjectEpics;
 	onAddTask: (epicId: number) => void;
+	onAddSprintTask: (sprint: TrackerSprint | null) => void;
 	onMoveTask: MoveTask;
 }
 
@@ -42,6 +44,7 @@ export function TrackerPlanningPanel({
 	statuses,
 	epics: { epics, loaded, failed, reload, change },
 	onAddTask,
+	onAddSprintTask,
 	onMoveTask,
 }: Props) {
 	const showToast = useShowToast();
@@ -173,6 +176,7 @@ export function TrackerPlanningPanel({
 				items={items}
 				statuses={statuses}
 				onMoveTask={onMoveTask}
+				onAddTask={onAddSprintTask}
 			/>
 			{sprintsEnabled ? (
 				<section

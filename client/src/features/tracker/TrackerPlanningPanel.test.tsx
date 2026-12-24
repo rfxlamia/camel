@@ -75,6 +75,7 @@ function Harness({ items }: { items: WorkItem[] }) {
 			workspaceId={7}
 			project={project}
 			items={items}
+			onAddSprintTask={vi.fn()}
 			onMoveTask={vi.fn()}
 			itemsByPhase={
 				new Map(

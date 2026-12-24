@@ -39,6 +39,7 @@ function Panel({ project }: { project: TrackerProject }) {
 			workspaceId={7}
 			project={project}
 			items={[]}
+			onAddSprintTask={vi.fn()}
 			onMoveTask={vi.fn()}
 			itemsByPhase={new Map()}
 			statuses={[]}
