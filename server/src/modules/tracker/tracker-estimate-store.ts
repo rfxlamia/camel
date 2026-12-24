@@ -5,6 +5,7 @@ import type { AuthUser } from "../../auth.js";
 import { formatKey } from "../../core/tracker-key.js";
 import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
 import { loadCardAssigneesForCards } from "../../lib/card-assignees.js";
+import type { EstimateFigures } from "../../lib/work-item-estimates.js";
 import { findWorkItemByKeyNumber } from "../../lib/work-item-response.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { workspacePrefix } from "./tracker-item-route-helpers.js";
@@ -17,9 +18,6 @@ export type EstimateActor = {
 };
 
 export type TimeSource = "assignees" | "subtasks";
-
-/** `minutes` is null when nothing is known; `missing` counts what is unknown. */
-export type EstimateFigures = { minutes: number | null; missing: number };
 
 export type ItemEstimate = EstimateFigures & {
 	source: TimeSource;

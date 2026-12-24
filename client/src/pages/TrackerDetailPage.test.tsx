@@ -1687,8 +1687,19 @@ describe("TrackerDetailPage for a Subtask (#476)", () => {
 
 describe("Estimate (#410)", () => {
 	type Emit = (event: Record<string, unknown>) => void;
-	let onCard: Emit;
-	let onTracker: Emit;
+	// The page and its Subtasks both listen.
+	const card = new Set<Emit>();
+	const tracker = new Set<Emit>();
+	const listen = (to: Set<Emit>) => (cb: Emit) => {
+		to.add(cb);
+		return () => void to.delete(cb);
+	};
+	const onCard: Emit = (event) => {
+		for (const cb of [...card]) cb(event);
+	};
+	const onTracker: Emit = (event) => {
+		for (const cb of [...tracker]) cb(event);
+	};
 	const estimate = (minutes: number | null) => ({
 		source: "assignees",
 		minutes,
@@ -1709,14 +1720,8 @@ describe("Estimate (#410)", () => {
 		});
 		mockUseBoard.mockReturnValue({
 			refreshTrackerList: vi.fn(),
-			subscribeCardEvents: (cb: Emit) => {
-				onCard = cb;
-				return () => {};
-			},
-			subscribeTrackerEvents: (cb: Emit) => {
-				onTracker = cb;
-				return () => {};
-			},
+			subscribeCardEvents: listen(card),
+			subscribeTrackerEvents: listen(tracker),
 		});
 		mockListTrackerProjects.mockResolvedValue(project(true));
 		mockGetTrackerItem.mockResolvedValue({ ...item, projectId: 1 });
@@ -1770,6 +1775,14 @@ describe("Estimate (#410)", () => {
 		mockListTrackerProjects.mockResolvedValue(project(true));
 		await act(async () => onTracker({ type: "tracker.project.updated" }));
 		await waitFor(() => expect(section()?.textContent).toContain("1h 30m"));
+	});
+
+	it("follows someone who left the workspace", async () => {
+		render(<TrackerDetailPage />);
+		await waitFor(() => expect(section()?.textContent).toContain("1h 30m"));
+		mockGetEstimate.mockResolvedValue(estimate(0));
+		await act(async () => onTracker({ type: "membership.removed" }));
+		await waitFor(() => expect(section()?.textContent).toContain("0m"));
 	});
 
 	it("saves without editing the card and refreshes the activity", async () => {

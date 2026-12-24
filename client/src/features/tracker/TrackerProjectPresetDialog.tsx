@@ -192,8 +192,7 @@ export default function TrackerProjectPresetDialog({
 				/>
 			)}
 			<p className="mt-1 text-muted text-sm">
-				Estimates are still being built, so the Time estimates setting only
-				saves your team's choice. You can change both in Project settings.
+				You can change both in Project settings.
 			</p>
 
 			{error && (

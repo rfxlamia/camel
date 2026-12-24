@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { EstimateNote } from "./EstimateNote";
 import type { TrackerVocabulary, WorkItem } from "./trackerTypes";
 import { type SubtaskSource, useSubtasks } from "./useSubtasks";
 
@@ -13,10 +14,13 @@ export function SubtaskRows({
 	failed,
 	reload,
 	statuses,
+	showEstimates = false,
 }: Omit<ReturnType<typeof useSubtasks>, "subtasks" | "loads"> & {
 	subtasks: readonly WorkItem[] | null;
 	/** Gives a started status its share of the flow; optional. */
 	statuses?: TrackerVocabulary[];
+	/** Adds the time each takes (#410). */
+	showEstimates?: boolean;
 }) {
 	return (
 		<>
@@ -44,7 +48,11 @@ export function SubtaskRows({
 				<ul className="divide-y divide-line">
 					{subtasks.map((subtask) => (
 						<li key={subtask.id}>
-							<SubtaskLink subtask={subtask} statuses={statuses} />
+							<SubtaskLink
+								subtask={subtask}
+								statuses={statuses}
+								showEstimate={showEstimates}
+							/>
 						</li>
 					))}
 				</ul>
@@ -56,9 +64,11 @@ export function SubtaskRows({
 function SubtaskLink({
 	subtask,
 	statuses,
+	showEstimate,
 }: {
 	subtask: WorkItem;
 	statuses?: TrackerVocabulary[];
+	showEstimate: boolean;
 }) {
 	const { key, title, status, assignees } = subtask;
 	const known = statuses?.some(({ id }) => id === status.id);
@@ -78,6 +88,7 @@ function SubtaskLink({
 			<span className="min-w-0 flex-1 truncate" title={title}>
 				{title}
 			</span>{" "}
+			{showEstimate && <EstimateNote item={subtask} />}{" "}
 			<span className="max-w-28 shrink-0 truncate text-muted text-xs">
 				{status.name}
 			</span>{" "}

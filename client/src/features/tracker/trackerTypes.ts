@@ -77,6 +77,8 @@ export interface WorkItem extends TrackerItem {
 	/** Null on a Task; a Subtask follows this Task's project and Epic. */
 	parent?: SubtaskParent | null;
 	subtasks?: SubtaskCounts;
+	/** Null while its project does not use time estimates (#410). */
+	estimate?: EstimateFigures | null;
 }
 
 /** One assignee's time for an item; null is unknown, which is not 0. */

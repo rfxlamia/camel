@@ -3434,15 +3434,17 @@ describe("TrackerProjectPage project settings", () => {
 		expect(box(dialog, "Time estimates").disabled).toBe(false);
 	});
 
-	it("explains sprint planning and says that only estimates are missing", async () => {
+	it("explains what turning each planning setting off does", async () => {
 		render(<TrackerProjectPage />);
 		await openSettings();
 		const text = screen.getByRole("dialog").textContent;
 		expect(text).toContain(
 			"Turning sprint planning off hides planned sprints and keeps them.",
 		);
-		expect(text).toContain("Estimates are still being built");
-		expect(text).not.toMatch(/sprints[^.]*still being built/i);
+		expect(text).toContain(
+			"Turning time estimates off hides them and keeps them.",
+		);
+		expect(text).not.toMatch(/still being built|only saves/i);
 	});
 
 	it("keeps sprint planning on while a sprint runs, and says why (S8.1)", async () => {

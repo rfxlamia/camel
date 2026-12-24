@@ -3,12 +3,14 @@ import type { ReactNode } from "react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { formatDateRange } from "../../shared/trackerUtils";
 import { TrackerPlanningGroupHeading } from "./TrackerPlanningGroupHeading";
-import type { TrackerSprint } from "./trackerTypes";
+import type { TrackerSprint, WorkItem } from "./trackerTypes";
 
 interface Props {
 	sprint: TrackerSprint;
 	canManage: boolean;
-	taskCount: number;
+	/** Its Tasks, and whether to show the time they take. */
+	items: readonly WorkItem[];
+	showEstimates: boolean;
 	/** Not given while it cannot start. */
 	onStart?: (button: HTMLButtonElement) => void;
 	/** A start is being saved. */
@@ -16,7 +18,7 @@ interface Props {
 	onEnd: () => void;
 	onEdit: () => void;
 	onDelete: () => void;
-	/** Its Tasks. */
+	/** The rows of its Tasks. */
 	children: ReactNode;
 }
 
@@ -32,7 +34,8 @@ export function plannedDates({ startDate, endDate }: TrackerSprint): string {
 export function TrackerSprintSection({
 	sprint,
 	canManage,
-	taskCount,
+	items,
+	showEstimates,
 	onStart,
 	starting,
 	onEnd,
@@ -47,7 +50,11 @@ export function TrackerSprintSection({
 		>
 			<div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
 				<div className="min-w-48 flex-1">
-					<TrackerPlanningGroupHeading sprint={sprint} taskCount={taskCount} />
+					<TrackerPlanningGroupHeading
+						sprint={sprint}
+						items={items}
+						showEstimates={showEstimates}
+					/>
 					<p className="text-muted text-xs tabular-nums">
 						{plannedDates(sprint)}
 					</p>

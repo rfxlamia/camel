@@ -56,6 +56,29 @@ describe("applyItemPatch", () => {
 		expect(ctx.itemsRef.current[0]).toEqual(item(3, "someone else"));
 	});
 
+	it("keeps the estimate of a read that came before the reply (#410)", async () => {
+		const estimated = (version: number, minutes: number) => ({
+			...item(version, "saved"),
+			estimate: { minutes, missing: 0 },
+		});
+		// A Board write's reply still carries the old estimate.
+		for (const [read, shown] of [
+			[estimated(2, 90), 90],
+			[estimated(1, 30), 30],
+		] as const) {
+			const ctx = context([estimated(1, 30)]);
+			mockUpdateWorkItem.mockImplementation(async () => {
+				ctx.itemsRef.current = [read];
+				return estimated(2, 30);
+			});
+			await applyItemPatch(ctx, "CA-1", build, "failed");
+			expect(ctx.itemsRef.current[0]).toMatchObject({
+				version: 2,
+				estimate: { minutes: shown },
+			});
+		}
+	});
+
 	it("shows why the server refused a change and restores the item", async () => {
 		const ctx = context([item(1, "old")]);
 		mockUpdateWorkItem.mockRejectedValue(

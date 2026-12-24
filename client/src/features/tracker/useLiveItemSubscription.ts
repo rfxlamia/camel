@@ -1,6 +1,7 @@
 import { type MutableRefObject, useEffect } from "react";
 import { api } from "../../api";
 import {
+	type BeginRead,
 	createLiveItemHandler,
 	type LiveItemEvent,
 } from "./trackerLiveItemEvent";
@@ -21,6 +22,7 @@ export interface LiveItemSubscriptionOptions {
 	deletedKeysRef: MutableRefObject<Set<string>>;
 	hasPending: (key: string) => boolean;
 	loadData: () => Promise<boolean>;
+	beginRead?: BeginRead;
 	/** Sees each event first; return true when it handled the event itself. */
 	intercept?: (event: LiveItemEvent) => boolean;
 }
@@ -40,6 +42,7 @@ export function useLiveItemSubscription({
 	deletedKeysRef,
 	hasPending,
 	loadData,
+	beginRead,
 	intercept,
 }: LiveItemSubscriptionOptions): void {
 	// Declared before the subscribe effect so a workspace switch clears the
@@ -59,6 +62,7 @@ export function useLiveItemSubscription({
 			deletedKeys: deletedKeysRef.current,
 			hasPending,
 			loadData,
+			beginRead,
 			fetchItem: (key) => api.getWorkItem(wsId, key),
 		});
 		const onEvent = (event: LiveItemEvent) => {
@@ -81,6 +85,7 @@ export function useLiveItemSubscription({
 		deletedKeysRef,
 		hasPending,
 		loadData,
+		beginRead,
 		intercept,
 	]);
 }

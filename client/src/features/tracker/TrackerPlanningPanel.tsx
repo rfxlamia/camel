@@ -163,6 +163,7 @@ export function TrackerPlanningPanel({
 							items={itemsByEpic.get(epic.id) ?? []}
 							phases={project.phases}
 							statuses={statuses}
+							showEstimates={project.timeEstimatesEnabled ?? false}
 							open={openIds.has(epic.id)}
 							onToggle={() => toggle(epic.id)}
 							onAddTask={() => onAddTask(epic.id)}

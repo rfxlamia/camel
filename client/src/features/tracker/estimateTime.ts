@@ -1,4 +1,5 @@
-import type { EstimateFigures } from "./trackerTypes";
+import { isCanceled } from "../../shared/trackerRollup";
+import type { EstimateFigures, WorkItem } from "./trackerTypes";
 
 const MAX_HOURS = 9999;
 export const MAX_MINUTES = MAX_HOURS * 60 + 59;
@@ -38,4 +39,20 @@ export function divideEqually(total: number, count: number): number[] {
 	return Array.from({ length: count }, (_, i) =>
 		i < total % count ? each + 1 : each,
 	);
+}
+
+/** An item's own estimate; one that has not been read yet is unknown. */
+export const itemEstimate = ({ estimate }: WorkItem): EstimateFigures =>
+	estimate ?? { minutes: null, missing: 1 };
+
+/** The known time of these Tasks, and how many lack some; no canceled ones. */
+export function describeTotal(items: readonly WorkItem[]): string {
+	const estimates = items
+		.filter((item) => !isCanceled(item))
+		.map((item) => itemEstimate(item));
+	const known = estimates.flatMap(({ minutes }) => minutes ?? []);
+	if (known.length === 0) return "Nothing estimated";
+	const total = formatMinutes(known.reduce((sum, minutes) => sum + minutes, 0));
+	const lacking = estimates.filter(({ missing }) => missing > 0).length;
+	return lacking > 0 ? `${total}, ${lacking} not fully estimated` : total;
 }

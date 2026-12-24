@@ -7,6 +7,7 @@ import { sortStatusesByPosition } from "../../shared/trackerUtils";
 import { reorderWorkItem } from "../../shared/workItemMutations";
 import { refusalReason } from "./projectSaveError";
 import { rescheduleItem as reschedule } from "./timelineReschedule";
+import { mergeWritten } from "./trackerItemPatch";
 import {
 	optimisticReorderPosition,
 	reorderNeighborBody,
@@ -68,6 +69,7 @@ export function useTrackerProjectData({
 		items,
 		itemsRef,
 		updateItems,
+		beginRead,
 		beginItemsLoad,
 		queue,
 		enqueue,
@@ -140,6 +142,7 @@ export function useTrackerProjectData({
 		deletedKeysRef,
 		hasPending,
 		loadData,
+		beginRead,
 	});
 
 	const project = useMemo(
@@ -219,7 +222,11 @@ export function useTrackerProjectData({
 			const updated = await reorderWorkItem(workspaceId, movedItem, neighbors);
 			if (seq === reorderSeqMapRef.current.get(itemKey)) {
 				updateItems((prev) =>
-					prev.map((item) => (item.key === updated.key ? updated : item)),
+					prev.map((item) =>
+						item.key === updated.key
+							? (mergeWritten(item, updated) ?? updated)
+							: item,
+					),
 				);
 			}
 		} catch {

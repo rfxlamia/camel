@@ -561,7 +561,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker realtime SSE", () => {
 
 		expect(mockPublishEvent).toHaveBeenCalledWith(
 			WORKSPACE_ID,
-			expect.objectContaining({ type: "tracker.deleted" }),
+			expect.objectContaining({
+				type: "tracker.deleted",
+				payload: { key: "CA-1", parentId: null },
+			}),
 		);
 	});
 

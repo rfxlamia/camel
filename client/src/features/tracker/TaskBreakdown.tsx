@@ -18,6 +18,8 @@ export function TaskBreakdown({
 	statuses: ComponentProps<typeof TaskSubtasks>["statuses"];
 } & Pick<EstimateProps, "workspaceId" | "projects" | "userId" | "onChanged">) {
 	const [loads, setLoads] = useState(0);
+	const project = estimate.projects.find(({ id }) => id === item.projectId);
+	const showEstimates = project?.timeEstimatesEnabled ?? false;
 	return (
 		<div data-no-card-lease>
 			{!item.parent && (
@@ -26,6 +28,9 @@ export function TaskBreakdown({
 					task={item}
 					statuses={statuses}
 					onLoads={setLoads}
+					// Estimates come and go with the project and its setting.
+					reloadKey={`${item.projectId}:${showEstimates}`}
+					showEstimates={showEstimates}
 					className="mt-10 border-neutral-200 border-t pt-6"
 				/>
 			)}

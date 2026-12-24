@@ -1,14 +1,18 @@
 import { tagClass } from "../../shared/atomClasses";
+import { describeTotal } from "./estimateTime";
 import { groupName } from "./sprintPlanning";
-import type { TrackerSprint } from "./trackerTypes";
+import type { TrackerSprint, WorkItem } from "./trackerTypes";
 
 /** Name, state and size of one group on Planning; takes focus when a row is gone. */
 export function TrackerPlanningGroupHeading({
 	sprint,
-	taskCount,
+	items,
+	showEstimates,
 }: {
 	sprint: TrackerSprint | null;
-	taskCount: number;
+	items: readonly WorkItem[];
+	/** Adds the time its Tasks take (#410). */
+	showEstimates: boolean;
 }) {
 	return (
 		<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -30,8 +34,13 @@ export function TrackerPlanningGroupHeading({
 				</span>
 			)}
 			<span className="text-muted text-xs tabular-nums">
-				{taskCount} {taskCount === 1 ? "task" : "tasks"}
+				{items.length} {items.length === 1 ? "task" : "tasks"}
 			</span>
+			{showEstimates && (
+				<span className="text-muted text-xs tabular-nums">
+					{describeTotal(items)}
+				</span>
+			)}
 		</div>
 	);
 }

@@ -47,7 +47,7 @@ interface Props {
 	onAddTask: (sprint: TrackerSprint | null) => void;
 	renderSprint: (
 		sprint: TrackerSprint,
-		taskCount: number,
+		tasks: WorkItem[],
 		rows: ReactNode,
 	) => ReactNode;
 }
@@ -75,6 +75,7 @@ export function TrackerPlanningGroups({
 		placement: TaskPlacement;
 	} | null>(null);
 	const [said, setSaid] = useState({ text: "", count: 0 });
+	const showEstimates = project.timeEstimatesEnabled ?? false;
 	const groups = planningGroups(items, project.id, sprints);
 
 	const refocus = (key: string, sprintId: number | null) => {
@@ -220,6 +221,7 @@ export function TrackerPlanningGroups({
 							"No phase"
 						}
 						statuses={statuses}
+						showEstimate={showEstimates}
 						choices={choicesFor(item, index, group)}
 						onMenuLost={() =>
 							// After React has taken the row and its menu out.
@@ -245,7 +247,7 @@ export function TrackerPlanningGroups({
 						group={group}
 					>
 						{group.sprint ? (
-							renderSprint(group.sprint, group.items.length, renderTasks(group))
+							renderSprint(group.sprint, group.items, renderTasks(group))
 						) : (
 							<section
 								aria-label={groupName(null)}
@@ -253,7 +255,8 @@ export function TrackerPlanningGroups({
 							>
 								<TrackerPlanningGroupHeading
 									sprint={null}
-									taskCount={group.items.length}
+									items={group.items}
+									showEstimates={showEstimates}
 								/>
 								{renderTasks(group)}
 							</section>

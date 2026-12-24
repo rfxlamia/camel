@@ -200,11 +200,12 @@ export function TrackerSprintsPanel({
 					statuses={statuses}
 					onMoveTask={onMoveTask}
 					onAddTask={onAddTask}
-					renderSprint={(sprint, taskCount, rows) => (
+					renderSprint={(sprint, tasks, rows) => (
 						<TrackerSprintSection
 							sprint={sprint}
 							canManage={canManage}
-							taskCount={taskCount}
+							items={tasks}
+							showEstimates={project.timeEstimatesEnabled ?? false}
 							onStart={
 								sprint.state === "planned" && !running
 									? (button) => void start(sprint, button)

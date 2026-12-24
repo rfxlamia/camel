@@ -427,11 +427,11 @@ describe("TrackerProjectPresetDialog first steps", () => {
 		expect(steps().join(" ")).not.toMatch(/sprint/i);
 	});
 
-	it("says that only estimates are still being built", () => {
+	it("says where to change both settings, and nothing about estimates to come", () => {
 		renderDialog();
 		const text = screen.getByRole("dialog").textContent;
-		expect(text).toContain("Estimates are still being built");
-		expect(text).not.toMatch(/sprints[^.]*still being built/i);
+		expect(text).toContain("You can change both in Project settings.");
+		expect(text).not.toMatch(/still being built|only saves/i);
 	});
 
 	it.each([

@@ -43,20 +43,20 @@ const source = {
 	connectionRevision: 0,
 };
 const projects = [makeProject({ id: 3, timeEstimatesEnabled: true })];
-const show = (item: WorkItem) =>
-	render(
-		<MemoryRouter>
-			<TaskBreakdown
-				source={source}
-				workspaceId={7}
-				item={item}
-				statuses={[]}
-				projects={projects}
-				userId={1}
-				onChanged={() => {}}
-			/>
-		</MemoryRouter>,
-	);
+const view = (item: WorkItem, projectList = projects) => (
+	<MemoryRouter>
+		<TaskBreakdown
+			source={source}
+			workspaceId={7}
+			item={item}
+			statuses={[]}
+			projects={projectList}
+			userId={1}
+			onChanged={() => {}}
+		/>
+	</MemoryRouter>
+);
+const show = (item: WorkItem) => render(view(item));
 const task = makeWorkItem({ id: 10, key: "CA-10", projectId: 3 });
 const canceled = makeWorkItem({
 	id: 11,
@@ -126,5 +126,36 @@ describe("TaskBreakdown", () => {
 		show({ ...task, parent: { id: 2, key: "CA-2", title: "Dark mode" } });
 		await screen.findByText("30m");
 		await waitFor(() => expect(apiMock.listSubtasks).not.toHaveBeenCalled());
+	});
+
+	it("shows each Subtask's estimate, and reads them again with the setting or project", async () => {
+		const row = () => screen.getByRole("link").textContent;
+		apiMock.listSubtasks.mockResolvedValue([{ ...canceled, estimate: null }]);
+		const off = [makeProject({ id: 3 }), projects[0], makeProject({ id: 4 })];
+		const { rerender } = render(view(task, [off[0]]));
+		await screen.findByText("Copy");
+		expect(row()).not.toContain("stimated");
+
+		apiMock.listSubtasks.mockResolvedValue([
+			{ ...canceled, estimate: { minutes: 0, missing: 0 } },
+		]);
+		rerender(view(task));
+		await waitFor(() => expect(row()).toContain("0m"));
+
+		rerender(view({ ...task, projectId: 4 }, [projects[0], off[2]]));
+		await waitFor(() => expect(row()).not.toContain("0m"));
+		apiMock.listSubtasks.mockResolvedValue([
+			{ ...canceled, estimate: { minutes: 45, missing: 0 } },
+		]);
+		rerender(view(task));
+		await waitFor(() => expect(row()).toContain("45m"));
+	});
+
+	it("reads them again when someone left the workspace", async () => {
+		show(task);
+		await screen.findByText("Copy");
+		apiMock.listSubtasks.mockResolvedValue([]);
+		act(() => emitTracker({ type: "membership.removed" }));
+		await waitFor(() => expect(screen.queryByText("Copy")).toBeNull());
 	});
 });
