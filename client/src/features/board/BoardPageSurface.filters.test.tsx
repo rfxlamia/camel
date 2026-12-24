@@ -20,6 +20,19 @@ const workspace = vi.hoisted(() => ({
 	viewMode: "board" as "board" | "list" | "timeline",
 }));
 
+/** The live stream a test drives: tracker events and SSE (re)connects. */
+const live = vi.hoisted(() => {
+	const handlers = new Set<(event: { type: string }) => void>();
+	return {
+		connectionRevision: 0,
+		handlers,
+		subscribe: (handler: (event: { type: string }) => void) => {
+			handlers.add(handler);
+			return () => void handlers.delete(handler);
+		},
+	};
+});
+
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({
 		activeWorkspaceId: workspace.id,
@@ -93,11 +106,11 @@ function Fixture({ initial }: { initial: Column[] | null }) {
 				saveCard: async () => "saved",
 				deleteCard: async () => {},
 				agentEvents: [],
-				connectionRevision: 0,
+				connectionRevision: live.connectionRevision,
 				clearAgentEvents: () => {},
 				clearFollowUpAgentEvents: () => {},
 				ticketIntakeEvents: [],
-				subscribeTrackerEvents: () => () => {},
+				subscribeTrackerEvents: live.subscribe,
 				subscribeFocusEvents: () => () => {},
 				subscribeCardEvents: () => () => {},
 				subscribeMembershipEvents: () => () => {},
@@ -154,6 +167,8 @@ function chooseLabel(name: string) {
 beforeEach(() => {
 	workspace.id = 7;
 	workspace.viewMode = "board";
+	live.connectionRevision = 0;
+	live.handlers.clear();
 	vi.spyOn(api, "listWorkItems").mockResolvedValue(
 		board.flatMap(({ id, cards }) =>
 			cards.map(
@@ -474,6 +489,184 @@ describe("workspace Tasks filtered by project (#479)", () => {
 			);
 			expect(screen.queryByText("Support idea"), mode).toBeNull();
 		}
+	});
+});
+
+describe("project filter while projects change elsewhere (#491)", () => {
+	type Projects = Awaited<ReturnType<typeof api.listTrackerProjects>>;
+	const projects = (...rows: Array<[number, string]>) =>
+		rows.map(([id, name]) => ({
+			id,
+			name,
+			phases: [],
+			managers: [],
+		})) as unknown as Projects;
+	const projectBoard = [
+		column(1, "Ready", [
+			card(1, "Launch page", { projectId: 31, labels: [BUG] }),
+			card(2, "Water plants", { labels: [BUG] }),
+			card(3, "Sweep floor"),
+		]),
+	];
+	const listProjects = () => vi.mocked(api.listTrackerProjects);
+	const send = (type: string) =>
+		act(async () => {
+			for (const handler of [...live.handlers]) handler({ type });
+		});
+	const projectChips = () =>
+		within(filterPanel()).getByRole("group", { name: "Project" });
+	const badge = (name: string) =>
+		screen.queryByRole("button", { name: `Remove filter Project: ${name}` });
+
+	async function renderFiltered() {
+		listProjects().mockResolvedValue(projects([31, "Launch"], [32, "Support"]));
+		const result = await renderBoard(projectBoard);
+		fireEvent.click(
+			within(projectChips()).getByRole("button", { name: "Launch" }),
+		);
+		expect(badge("Launch")).toBeTruthy();
+		expect(screen.queryByText("Water plants")).toBeNull();
+		return result;
+	}
+
+	it("follows a rename", async () => {
+		await renderFiltered();
+		listProjects().mockResolvedValue(
+			projects([31, "Liftoff"], [32, "Support"]),
+		);
+		await send("tracker.project.updated");
+
+		expect(badge("Liftoff")).toBeTruthy();
+		expect(badge("Launch")).toBeNull();
+		expect(screen.getByText("Launch page")).toBeTruthy();
+		expect(screen.queryByText("Water plants")).toBeNull();
+	});
+
+	it("drops a deleted project's filter and keeps the others", async () => {
+		await renderFiltered();
+		chooseLabel("Bug");
+		listProjects().mockResolvedValue(projects([32, "Support"]));
+		await send("tracker.project.deleted");
+
+		expect(
+			screen.queryByRole("button", { name: /^Remove filter Project:/ }),
+		).toBeNull();
+		expect(
+			screen.getByRole("button", { name: "Remove filter Label: Bug" }),
+		).toBeTruthy();
+		expect(screen.getByText("Launch page")).toBeTruthy();
+		expect(screen.getByText("Water plants")).toBeTruthy();
+		expect(screen.queryByText("Sweep floor")).toBeNull();
+	});
+
+	it.each([
+		"board",
+		"list",
+		"timeline",
+	] as const)("brings the tasks back after the last project is deleted (%s)", async (mode) => {
+		const dated = [
+			column(1, "Ready", [
+				card(1, "Launch page", { projectId: 31, dueDate: "2026-12-20" }),
+				card(2, "Water plants", { dueDate: "2026-12-21" }),
+			]),
+		];
+		workspace.viewMode = mode;
+		listProjects().mockResolvedValue(projects([31, "Launch"]));
+		vi.mocked(api.listWorkItems).mockResolvedValue(
+			dated[0]!.cards.map(
+				(row) => ({ ...row, source: "board", columnId: 1 }) as WorkItem,
+			),
+		);
+		await renderBoard(dated);
+		fireEvent.click(
+			within(projectChips()).getByRole("button", { name: "Launch" }),
+		);
+		expect(screen.queryByText("Water plants")).toBeNull();
+		listProjects().mockResolvedValue([]);
+		await send("tracker.project.deleted");
+
+		expect(
+			screen.queryByRole("button", { name: /^Remove filter Project:/ }),
+		).toBeNull();
+		expect(screen.getAllByText("Water plants").length).toBeGreaterThan(0);
+	});
+
+	it("offers a project created elsewhere", async () => {
+		await renderFiltered();
+		listProjects().mockResolvedValue(
+			projects([31, "Launch"], [32, "Support"], [33, "Garden"]),
+		);
+		await send("tracker.project.created");
+
+		expect(
+			within(projectChips()).getByRole("button", { name: "Garden" }),
+		).toBeTruthy();
+		expect(badge("Launch")).toBeTruthy();
+	});
+
+	it("keeps the filter when the reload fails", async () => {
+		await renderFiltered();
+		listProjects().mockRejectedValue(new Error("Offline"));
+		await send("tracker.project.updated");
+
+		expect(listProjects()).toHaveBeenCalledTimes(2);
+		expect(badge("Launch")).toBeTruthy();
+	});
+
+	it("ignores live events about other things", async () => {
+		await renderFiltered();
+		await send("tracker.updated");
+		expect(listProjects()).toHaveBeenCalledTimes(1);
+	});
+
+	it("catches up on a delete missed while disconnected", async () => {
+		const { rerender } = await renderFiltered();
+		listProjects().mockResolvedValue(projects([32, "Support"]));
+		live.connectionRevision = 1;
+		await act(async () => rerender(view(projectBoard)));
+
+		expect(
+			screen.queryByRole("button", { name: /^Remove filter Project:/ }),
+		).toBeNull();
+		expect(screen.getByText("Water plants")).toBeTruthy();
+	});
+
+	it("keeps the filter across a visit to another workspace", async () => {
+		const { rerender } = await renderFiltered();
+		const switchTo = async (id: number) => {
+			workspace.id = id;
+			await act(async () => rerender(view(projectBoard)));
+		};
+		listProjects().mockResolvedValue(projects([80, "Elsewhere"]));
+		await switchTo(8);
+		expect(badge("Launch")).toBeNull();
+		listProjects().mockResolvedValue(projects([31, "Launch"]));
+		await switchTo(7);
+
+		expect(badge("Launch")).toBeTruthy();
+	});
+
+	it("moves focus from the dropped badge to the Filters button", async () => {
+		await renderFiltered();
+		chooseLabel("Bug");
+		badge("Launch")?.focus();
+		listProjects().mockResolvedValue([]);
+		await send("tracker.project.deleted");
+
+		expect(document.activeElement).toBe(
+			screen.getByRole("button", { name: /^Filters/ }),
+		);
+	});
+
+	it("leaves focus alone when it is not on the dropped badge", async () => {
+		await renderFiltered();
+		const newTask = screen.getByRole("button", { name: "New task" });
+		newTask.focus();
+		listProjects().mockResolvedValue([]);
+		await send("tracker.project.deleted");
+
+		expect(badge("Launch")).toBeNull();
+		expect(document.activeElement).toBe(newTask);
 	});
 });
 

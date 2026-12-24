@@ -368,4 +368,108 @@ describe("TaskMetadataCatalogProvider", () => {
 			expect(screen.getByTestId("state-projectId").textContent).toBe("empty");
 		});
 	});
+
+	describe("overlapping project requests", () => {
+		type Pending = {
+			resolve: (rows: TrackerProject[]) => void;
+			reject: (error: Error) => void;
+		};
+		let pending: Pending[];
+		let latest: ReturnType<typeof useTaskMetadataCatalogs>;
+		/** The project entry's status on every render. */
+		const renders: string[] = [];
+
+		const named = (name: string) => [{ ...projects[0]!, name }];
+		const refresh = () =>
+			act(async () => latest.retry("project", { silent: true }));
+		const resolve = (index: number, name: string) =>
+			act(async () => pending[index]!.resolve(named(name)));
+		const reject = (index: number) =>
+			act(async () => pending[index]!.reject(new Error("Offline")));
+		const shown = () =>
+			latest.project.status === "ready"
+				? latest.project.items[0]?.name
+				: latest.project.status;
+		const ui = (workspaceId: number | null) => (
+			<TaskMetadataCatalogProvider workspaceId={workspaceId}>
+				<CatalogConsumer
+					onReady={(value) => {
+						latest = value;
+						renders.push(value.project.status);
+					}}
+				/>
+			</TaskMetadataCatalogProvider>
+		);
+		const mount = async () => {
+			let result!: ReturnType<typeof render>;
+			await act(async () => {
+				result = render(ui(7));
+			});
+			return (workspaceId: number | null) =>
+				act(async () => result.rerender(ui(workspaceId)));
+		};
+
+		beforeEach(() => {
+			pending = [];
+			mockListTrackerProjects.mockImplementation(
+				() =>
+					new Promise((resolve, reject) => pending.push({ resolve, reject })),
+			);
+		});
+
+		it("never lets an older response replace a newer one", async () => {
+			await mount();
+			await refresh();
+			await resolve(1, "New");
+			await resolve(0, "Old");
+			expect(shown()).toBe("New");
+		});
+
+		it("shows each response in turn while newer requests keep starting", async () => {
+			await mount();
+			await refresh();
+			await refresh();
+			await resolve(0, "First");
+			expect(shown()).toBe("First");
+			await resolve(1, "Second");
+			expect(shown()).toBe("Second");
+		});
+
+		it("reports a silent failure while nothing has loaded yet", async () => {
+			await mount();
+			await refresh();
+			await reject(1);
+			expect(shown()).toBe("failed");
+			await resolve(0, "First");
+			expect(shown()).toBe("First");
+		});
+
+		it("drops a response from before a workspace change", async () => {
+			const switchTo = await mount();
+			await switchTo(null);
+			await resolve(0, "Before");
+			expect(shown()).toBe("loading");
+			await switchTo(7);
+			await resolve(1, "After");
+			expect(shown()).toBe("After");
+		});
+
+		it("ignores a refresh asked for by the previous workspace", async () => {
+			const switchTo = await mount();
+			const { retry } = latest;
+			await switchTo(8);
+			await act(async () => retry("project", { silent: true }));
+			expect(pending).toHaveLength(2);
+			await resolve(1, "Eight");
+			expect(shown()).toBe("Eight");
+		});
+
+		it("never shows one workspace's list in another, even for one render", async () => {
+			const switchTo = await mount();
+			await resolve(0, "Seven");
+			renders.length = 0;
+			await switchTo(8);
+			expect(new Set(renders)).toEqual(new Set(["loading"]));
+		});
+	});
 });

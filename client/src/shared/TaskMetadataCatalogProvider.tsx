@@ -109,92 +109,91 @@ export function TaskMetadataCatalogProvider({
 	workspaceId: number | null;
 	children: ReactNode;
 }) {
-	const [catalogs, setCatalogs] =
-		useState<Omit<TaskMetadataCatalogs, "retry">>(loadingCatalogs);
-	const loadSeqRef = useRef(0);
-	const inFlightRef = useRef(
-		new Map<
-			string,
-			Promise<TaskMetadataCatalogEntry<TaskMetadataCatalogKey>>
-		>(),
+	// The entries belong to one workspace; another one reads as loading, even in
+	// the render before the effect below resets them.
+	const [state, setState] = useState(() => ({
+		workspaceId,
+		entries: loadingCatalogs(),
+	}));
+	// Requests are numbered so an older response never replaces a newer one, and
+	// none from before the last workspace change is shown.
+	const requestRef = useRef(0);
+	const appliedRef = useRef<Partial<Record<TaskMetadataCatalogKey, number>>>(
+		{},
 	);
+	const floorRef = useRef(0);
+	const currentWorkspaceRef = useRef(workspaceId);
 
 	const loadCatalog = useCallback(
 		async (
 			key: TaskMetadataCatalogKey,
 			activeWorkspaceId: number,
-			expectedSeq: number,
 			silent = false,
 		) => {
-			const isActive = () => expectedSeq === loadSeqRef.current;
-			const cacheKey = `${activeWorkspaceId}:${key}`;
-			const existing = inFlightRef.current.get(cacheKey);
-			if (existing) {
-				const entry = await existing;
-				if (!isActive()) return;
-				setCatalogs((prev) => ({ ...prev, [key]: entry }));
-				return;
-			}
+			const request = ++requestRef.current;
+			const update = (
+				next: (
+					current: TaskMetadataCatalogEntry<TaskMetadataCatalogKey>,
+				) => TaskMetadataCatalogEntry<TaskMetadataCatalogKey>,
+			) =>
+				setState((prev) =>
+					prev.workspaceId === activeWorkspaceId
+						? {
+								...prev,
+								entries: { ...prev.entries, [key]: next(prev.entries[key]) },
+							}
+						: prev,
+				);
+			if (!silent) update(() => ({ status: "loading" }));
 
-			if (!isActive()) return;
-			if (!silent) {
-				setCatalogs((prev) => ({ ...prev, [key]: { status: "loading" } }));
-			}
-
-			const request = LOADERS[key](activeWorkspaceId)
+			const entry = await LOADERS[key](activeWorkspaceId)
 				.then((items) => toCatalogEntry(key, items))
 				.catch((error) => ({
 					status: "failed" as const,
 					error: conciseCatalogError(key, error),
-				}))
-				.finally(() => {
-					inFlightRef.current.delete(cacheKey);
-				});
-
-			inFlightRef.current.set(cacheKey, request);
-			const entry = await request;
-			if (!isActive()) return;
-			if (silent && entry.status === "failed") return;
-			setCatalogs((prev) => ({ ...prev, [key]: entry }));
+				}));
+			const newest = Math.max(floorRef.current, appliedRef.current[key] ?? 0);
+			if (request <= newest) return;
+			if (silent && entry.status === "failed") {
+				// Not counted as applied: an older request may still succeed.
+				update((current) => (current.status === "loading" ? entry : current));
+				return;
+			}
+			appliedRef.current[key] = request;
+			update(() => entry);
 		},
 		[],
 	);
 
 	const retry = useCallback(
 		(key: TaskMetadataCatalogKey, options?: { silent?: boolean }) => {
-			if (workspaceId === null) return;
-			const cacheKey = `${workspaceId}:${key}`;
-			inFlightRef.current.delete(cacheKey);
-			void loadCatalog(
-				key,
-				workspaceId,
-				loadSeqRef.current,
-				options?.silent ?? false,
-			);
+			// A caller may still hold the previous workspace's `retry`.
+			if (workspaceId === null || workspaceId !== currentWorkspaceRef.current)
+				return;
+			void loadCatalog(key, workspaceId, options?.silent ?? false);
 		},
 		[loadCatalog, workspaceId],
 	);
 
 	useEffect(() => {
-		if (workspaceId === null) {
-			setCatalogs(loadingCatalogs());
-			return;
-		}
-
-		const seq = ++loadSeqRef.current;
-		setCatalogs(loadingCatalogs());
+		currentWorkspaceRef.current = workspaceId;
+		floorRef.current = requestRef.current;
+		setState({ workspaceId, entries: loadingCatalogs() });
+		if (workspaceId === null) return;
 		const keys = Object.keys(LOADERS) as TaskMetadataCatalogKey[];
 		for (const key of keys) {
-			void loadCatalog(key, workspaceId, seq);
+			void loadCatalog(key, workspaceId);
 		}
 	}, [loadCatalog, workspaceId]);
 
 	const value = useMemo<TaskMetadataCatalogs>(
 		() => ({
-			...catalogs,
+			...(state.workspaceId === workspaceId
+				? state.entries
+				: loadingCatalogs()),
 			retry,
 		}),
-		[catalogs, retry],
+		[state, workspaceId, retry],
 	);
 
 	return (
