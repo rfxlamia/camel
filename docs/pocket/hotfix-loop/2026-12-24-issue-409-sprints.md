@@ -53,7 +53,9 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C10b | Client: history of ended sprints | AC6 | AC12 | DONE | 5efc19fa |
 | C11 | Notifications to managers, server and inbox | AC7 | — | DONE | 1d5ccc35 |
 | C12 | Reminders on the planned start and end day | AC8 | AC10 | DONE | 4a4c99f0 |
-| C13 | Sprint filter in the project and workspace views, with the server list of running and planned sprints it needs | AC9 | AC10 | IN_PROGRESS | — |
+| C13 | SPLIT into C13a and C13b | — | — | SPLIT | — |
+| C13a | Sprint filter in a project's Board, List and Timeline; the board loads again when sprints change | — | AC9, AC10 | IN_PROGRESS | — |
+| C13b | Sprint filter in workspace Tasks, with the server list of running and planned sprints it needs | AC9 | AC10 | TODO | — |
 | C14a | Client: Sprint field on the Task page | AC11 | AC10 | TODO | — |
 | C14b | Client: everything hidden when off, history kept; settings and preset texts | AC10 | — | TODO | — |
 | C15 | Browser walkthrough | AC12, AC13 | — | TODO | — |
@@ -350,6 +352,8 @@ Files: `schema.sql`, `sprint-reminders.ts` (new), `sprint-recipients.ts`, `sprin
 
 - 2026-12-24 C12 DONE 4a4c99f0. `tracker-sprint-reminders.integration.test.ts` 12 passed, `tracker-sprint-notices` 12, `scheduler.test` 2 passed and 1 skipped (it needs the midnight hour, as before), `scheduler.column-less` 1, `background-jobs` 5. Client: `inboxFormatting` 5, `notificationTypeMeta` 2. `make check`, `make typecheck` → exit 0. The migration ran twice.
 - AC8: start day, end day, once per day also with two runs at once, other days, no managers, planning off, ended and deleted sprints.
+
+- 2026-12-24 C13 plan review round 1: BLOCKED, 1 CRITICAL (cards keep an old sprint after a sprint ends or is deleted, because the board is not loaded again), 5 WARNING. The plan was corrected and split into C13a (project views) and C13b (workspace Tasks).
 
 ## Amendments
 
