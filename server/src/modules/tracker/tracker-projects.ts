@@ -258,6 +258,12 @@ trackerProjectsRouter.delete(
 				.status(403)
 				.json({ error: "Only Owners and Admins can delete a project." });
 		}
+		if (released.kind === "sprint_running") {
+			return res.status(409).json({
+				error: "End the running sprint before deleting this project.",
+				code: "sprint_running",
+			});
+		}
 
 		await publishEvent(workspaceId, {
 			type: "tracker.project.deleted",

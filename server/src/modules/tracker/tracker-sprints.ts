@@ -14,10 +14,11 @@ import {
 } from "./tracker-sprint-rows.js";
 import {
 	sprintCreateBody,
-	sprintDeleteBody,
 	sprintIdParam,
 	sprintUpdateBody,
+	sprintVersionBody,
 } from "./tracker-sprint-schemas.js";
+import { startSprint } from "./tracker-sprint-start.js";
 import {
 	createSprint,
 	deleteSprint,
@@ -34,6 +35,8 @@ export const SPRINT_REFUSALS: Record<SprintRefusalCode, string> = {
 	sprints_off: "Sprint planning is off for this project.",
 	sprint_ended: "This sprint has ended and cannot change.",
 	sprint_running: "A running sprint cannot be deleted. End it instead.",
+	already_started: "This sprint has already started.",
+	another_running: "Another sprint is running. End it first.",
 	version_conflict: "Someone else updated this sprint first.",
 };
 
@@ -120,12 +123,28 @@ trackerSprintsRouter.delete(
 	async (req, res) => {
 		const id = parseWith(sprintIdParam, req.params.id);
 		if (!id.ok) return sendValidationError(res, id.body);
-		const body = parseWith(sprintDeleteBody, req.body);
+		const body = parseWith(sprintVersionBody, req.body);
 		if (!body.ok) return sendValidationError(res, body.body);
 		const result = await deleteSprint(actorOf(req), id.data, body.data.version);
 		if (result.kind === "busy") return res.status(409).json(TASKS_BUSY);
 		if (result.kind !== "ok") return sendRefusal(res, result);
 		await announce(req);
 		res.status(204).end();
+	},
+);
+
+trackerSprintsRouter.post(
+	`${sprintPath}/start`,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const id = parseWith(sprintIdParam, req.params.id);
+		if (!id.ok) return sendValidationError(res, id.body);
+		const body = parseWith(sprintVersionBody, req.body);
+		if (!body.ok) return sendValidationError(res, body.body);
+		const result = await startSprint(actorOf(req), id.data, body.data.version);
+		if (result.kind === "busy") return res.status(409).json(TASKS_BUSY);
+		if (result.kind !== "ok") return sendRefusal(res, result);
+		await announce(req);
+		res.json(result.sprint);
 	},
 );

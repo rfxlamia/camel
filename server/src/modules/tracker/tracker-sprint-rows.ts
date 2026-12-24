@@ -20,6 +20,8 @@ export type Sprint = {
 	startedAt: string | null;
 	endedAt: string | null;
 	state: SprintState;
+	/** Running past its end date, by the workspace's calendar. */
+	overdue: boolean;
 	version: number;
 };
 
@@ -31,6 +33,8 @@ export type SprintRefusalCode =
 	| "sprints_off"
 	| "sprint_ended"
 	| "sprint_running"
+	| "already_started"
+	| "another_running"
 	| "version_conflict";
 
 export type SprintActor = {
@@ -51,6 +55,11 @@ const SPRINT_SELECT = [
 	"s.started_at",
 	"s.ended_at",
 	"s.version",
+	// A subquery, because the rows may be locked and an outer join cannot be.
+	sql<boolean>`COALESCE(s.end_date < (now() AT TIME ZONE COALESCE((
+		SELECT ws.timezone FROM tracker_projects AS p
+		JOIN workspace_settings AS ws ON ws.workspace_id = p.workspace_id
+		WHERE p.id = s.project_id), 'UTC'))::date, false)`.as("past_end"),
 ] as const;
 
 export const selectSprints = (dbExec: DBExecutor) =>
@@ -64,6 +73,7 @@ type SprintRow = Awaited<
 >;
 
 export function serializeSprint(row: SprintRow): Sprint {
+	const state = row.ended_at ? "ended" : row.started_at ? "running" : "planned";
 	return {
 		id: row.id,
 		projectId: row.project_id,
@@ -74,7 +84,8 @@ export function serializeSprint(row: SprintRow): Sprint {
 		endDate: row.end_date,
 		startedAt: row.started_at && formatTimestamp(row.started_at),
 		endedAt: row.ended_at && formatTimestamp(row.ended_at),
-		state: row.ended_at ? "ended" : row.started_at ? "running" : "planned",
+		state,
+		overdue: state === "running" && row.past_end,
 		version: row.version,
 	};
 }
@@ -105,6 +116,21 @@ export async function listSprints(
 		.orderBy(sql`CASE WHEN s.ended_at IS NULL THEN s.number ELSE -s.number END`)
 		.execute();
 	return rows.map(serializeSprint);
+}
+
+/** The caller holds the project row, so the answer stays true until commit. */
+export async function hasRunningSprint(
+	trx: DBTransaction,
+	projectId: number,
+): Promise<boolean> {
+	const running = await trx
+		.selectFrom("tracker_sprints")
+		.select("id")
+		.where("project_id", "=", projectId)
+		.where("started_at", "is not", null)
+		.where("ended_at", "is", null)
+		.executeTakeFirst();
+	return running !== undefined;
 }
 
 /**

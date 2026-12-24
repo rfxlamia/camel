@@ -198,6 +198,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project sprints API", () => {
 			startedAt: null,
 			endedAt: null,
 			state: "planned",
+			overdue: false,
 			version: 1,
 		});
 		const list = await request(app).get(listPath()).expect(200);
@@ -315,6 +316,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project sprints API", () => {
 			name: "Hardening",
 			endDate: "2026-12-02",
 			state: "running",
+			overdue: true,
 		});
 		await expectRefused(() => remove(id, 2), 409, "sprint_running");
 	});

@@ -46,12 +46,13 @@ function dateError(
 	return null;
 }
 
-const record = (
+export const recordSprint = (
 	trx: DBTransaction,
 	actor: SprintActor,
 	eventType:
 		| "tracker_sprint_created"
 		| "tracker_sprint_updated"
+		| "tracker_sprint_started"
 		| "tracker_sprint_deleted",
 	sprint: Sprint,
 	extra: { changed?: string[]; released?: number } = {},
@@ -65,7 +66,7 @@ const record = (
 		},
 	});
 
-const readSprint = async (trx: DBTransaction, id: number) =>
+export const readSprint = async (trx: DBTransaction, id: number) =>
 	serializeSprint(
 		await selectSprints(trx).where("s.id", "=", id).executeTakeFirstOrThrow(),
 	);
@@ -102,7 +103,7 @@ export async function createSprint(
 			.returning("id")
 			.executeTakeFirstOrThrow();
 		const sprint = await readSprint(trx, id);
-		await record(trx, actor, "tracker_sprint_created", sprint);
+		await recordSprint(trx, actor, "tracker_sprint_created", sprint);
 		return { kind: "ok", sprint };
 	});
 }
@@ -153,14 +154,23 @@ export async function updateSprint(
 			.where("id", "=", sprintId)
 			.execute();
 		const sprint = await readSprint(trx, sprintId);
-		await record(trx, actor, "tracker_sprint_updated", sprint, { changed });
+		await recordSprint(trx, actor, "tracker_sprint_updated", sprint, {
+			changed,
+		});
 		return { kind: "ok", sprint, changed: true };
 	});
 }
 
-/** Moves the sprint's Tasks to "No sprint"; nothing else of them changes. */
-async function releaseTasks(trx: DBTransaction, sprintId: number) {
-	const tasks = await trx
+/**
+ * Moves the sprint's Tasks, or only its completed and canceled ones, to "No
+ * sprint"; nothing else of them changes.
+ */
+export async function releaseTasks(
+	trx: DBTransaction,
+	sprintId: number,
+	{ closedOnly = false } = {},
+): Promise<number> {
+	await trx
 		.selectFrom("cards")
 		.select("id")
 		.where("sprint_id", "=", sprintId)
@@ -169,12 +179,22 @@ async function releaseTasks(trx: DBTransaction, sprintId: number) {
 		.forNoKeyUpdate()
 		.noWait()
 		.execute();
-	await trx
+	// Reads the statuses again: one may have changed just before the lock.
+	const released = await trx
 		.updateTable("cards")
 		.set({ sprint_id: null, sprint_position: null })
 		.where("sprint_id", "=", sprintId)
+		.$if(closedOnly, (qb) =>
+			qb.where("status_id", "in", (eb) =>
+				eb
+					.selectFrom("tracker_vocabularies")
+					.select("id")
+					.where("category", "in", ["completed", "canceled"]),
+			),
+		)
+		.returning("id")
 		.execute();
-	return tasks.length;
+	return released.length;
 }
 
 export async function deleteSprint(
@@ -205,7 +225,7 @@ export async function deleteSprint(
 					.where("id", "=", sprintId)
 					.execute();
 				const released = await releaseTasks(trx, sprintId);
-				await record(trx, actor, "tracker_sprint_deleted", sprint, {
+				await recordSprint(trx, actor, "tracker_sprint_deleted", sprint, {
 					released,
 				});
 				return { kind: "ok" };

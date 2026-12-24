@@ -44,7 +44,8 @@ export const sprintUpdateBody = z
 		{ error: "name, goal, startDate or endDate is required" },
 	);
 
-export const sprintDeleteBody = z.strictObject(
+/** Body of a sprint action that changes no field: delete and start. */
+export const sprintVersionBody = z.strictObject(
 	{ version: requiredVersion },
 	{ error: "version must be an integer" },
 );
