@@ -7,6 +7,7 @@ import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
+import { trackerMilestoneConvertRouter } from "./tracker-milestone-convert.js";
 import {
 	milestoneBody,
 	milestoneIdParam,
@@ -19,6 +20,7 @@ import {
 import { projectIdParam } from "./tracker-schemas.js";
 
 export const trackerMilestonesRouter = Router({ mergeParams: true });
+trackerMilestonesRouter.use(trackerMilestoneConvertRouter);
 
 // Read the DATE as text so the API never shifts it with the server's zone.
 const MILESTONE_SELECT = [
@@ -86,14 +88,25 @@ trackerMilestonesRouter.get(
 		}
 		const rows = await db
 			.selectFrom("tracker_milestones")
-			.select(MILESTONE_SELECT)
+			.select([
+				...MILESTONE_SELECT,
+				sql<boolean>`EXISTS (
+					SELECT 1 FROM tracker_phases tp
+					WHERE tp.source_milestone_id = tracker_milestones.id
+				)`.as("converted"),
+			])
 			.where("project_id", "=", projectId)
 			.where("workspace_id", "=", workspaceId)
 			.orderBy("tracker_milestones.start_date")
 			.orderBy("tracker_milestones.end_date")
 			.orderBy("id")
 			.execute();
-		res.json({ milestones: rows.map(serializeMilestone) });
+		res.json({
+			milestones: rows.map((row) => ({
+				...serializeMilestone(row),
+				converted: row.converted,
+			})),
+		});
 	},
 );
 

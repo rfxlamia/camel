@@ -16,6 +16,7 @@ export interface TrackerPhases {
 	name: string;
 	position: number;
 	project_id: number;
+	source_milestone_id: number | null;
 	start_date: Timestamp | null;
 	subtitle: Generated<string>;
 	updated_at: Generated<Timestamp>;
