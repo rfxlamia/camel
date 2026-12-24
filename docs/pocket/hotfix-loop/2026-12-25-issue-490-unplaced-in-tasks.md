@@ -12,10 +12,10 @@
 
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
-| AC1 | Given a workspace with tasks without a column, workspace Tasks → Board shows them in an "Unplaced" group; with none, there is no such group. | FAILING | — |
-| AC2 | Given such tasks, workspace Tasks → Timeline draws each dated one as a bar on the timeline and lists each undated one under "Unscheduled". | FAILING | — |
-| AC3 | The project, label, assignee and due filters each keep a matching task without a column and hide a non-matching one, in Board, List and Timeline. | FAILING | — |
-| AC4 | Opening any of the three views, or filtering, sends no write and leaves the task without a column. Only an explicit move to a column places a task. | FAILING | — |
+| AC1 | Given a workspace with tasks without a column, workspace Tasks → Board shows them in an "Unplaced" group; with none, there is no such group. | PASS | `BoardPageSurface.unplaced.test.tsx` and the #490 e2e (group first, both tasks in it, gone after cleanup) pass @ f08992b |
+| AC2 | Given such tasks, workspace Tasks → Timeline draws each dated one as a bar on the timeline and lists each undated one under "Unscheduled". | PASS | the Timeline tests in `BoardPageSurface.unplaced` and `BoardTimelineView.test.tsx`, and the #490 e2e (bar in Unplaced, chip under Unscheduled) pass @ f08992b |
+| AC3 | The project, label, assignee and due filters each keep a matching task without a column and hide a non-matching one, in Board, List and Timeline. | PASS | four filters times three views in `BoardPageSurface.unplaced.test.tsx`, 12 pass @ f08992b; the e2e repeats label, project and due |
+| AC4 | Opening any of the three views, or filtering, sends no write and leaves the task without a column. Only an explicit move to a column places a task. | PASS | the #490 e2e: no write logged over views, filters and opening a task, stored rows equal before and after @ f08992b |
 
 Verification: component tests for AC1 to AC3 (AC3 over the four filters times the three views), plus the board-filters e2e for AC1, AC2 and AC4 (request log and stored rows before and after).
 
@@ -33,6 +33,7 @@ Source: the issue's four acceptance criteria, in order. `assumed` defaults:
 | C2 | Workspace Timeline: Unplaced group of dated ones, undated ones under Unscheduled | — | AC2, AC3, AC4 | DONE | fb020f2 |
 | C3 | Filters: due filter reads the end date of such a task in List too; every filter in every view | AC3 | — | DONE | abd0aa7 |
 | C4 | E2E on workspace Tasks: shown in all views, filtered, nothing written | AC1, AC2, AC4 | — | DONE | 3cf02c9 |
+| C5 | Hardening from the bug hunt: no column shift during a drag, no late error toast | — | — | DONE | da95d55 |
 
 ## Log
 
@@ -64,3 +65,16 @@ Source: the issue's four acceptance criteria, in order. `assumed` defaults:
   - Then: the logged writes to cards or work items are empty and the stored rows (key, column, position, version, status) of both tasks equal those from before; the dated task opens from Timeline at `/tracker/<key>` and Back returns to it. `finally` removes the tasks and filters and returns to Board; after that the Unplaced group is gone.
   - Verify: run the file against a local stack (own Postgres, Redis, headless Chromium outside the repo) on this branch (green) and on `origin/main`'s client (the new test red); then the CI ui-screenshots job on the PR.
 - 2026-12-25 C4 DONE 3cf02c9. Verify on a local stack (own Postgres 16 and Redis, headless Chromium outside the repo): the whole file 21 passed; with `origin/main`'s client the new test fails waiting for the Unplaced group on the Board.
+- 2026-12-25 Close-out, first pass on 3cf02c9: `make test-gate` exit 0 (server 1932, client 3718 passed; a first run failed only because the shell still had `AGENT_SPEND_KILL_SWITCH=true` from the e2e stack). Audit: AC1 to AC4 MET, AUDIT: PASS.
+- 2026-12-25 Bug hunt (independent reviewer): two findings, both on new code and both reproduced. Medium: a card dropped while the Unplaced group came or went was saved in the wrong column (pointer on Gamma, saved in Delta). Low: the load error could show after leaving the view. New chunk C5.
+- 2026-12-25 C5 plan review round 1: APPROVED (0 CRITICAL). Applied: the ref starts with the current list, the toast host outlives the page in the test, the browser repro waits a fixed time. Reviewed plan:
+  - Hardening after the bug hunt; two findings on new code. (1) Medium: when the Unplaced group appears or goes while a card is being dragged, every column shifts, dnd-kit keeps the old column rects, and the card is saved in the wrong column. (2) Low: "Couldn't load tasks without a column." can show after the person left the view, because the failed request does not know it is no longer wanted.
+  - Test first in `BoardPageSurface.unplaced.test.tsx` (capture the DndContext props as `BoardPageSurface.drag.test.tsx` does): with a drag running, a first such task arriving leaves the group out until the drop or cancel, and the last one going keeps the group until then; a load that fails after a switch to List, to another workspace or after unmount shows no toast.
+  - (1) `BoardKanban.tsx`: keep the `unplaced` list of the moment the drag started while `activeCard` is set (a ref updated only when there is no active card), for both the workspace and the project Board, since they share it. Rejected: `MeasuringStrategy.Always`, which re-measures every droppable on every render of every drag.
+  - (2) `useUnplacedTasks.ts`: run the load inside the effect with a `wanted` flag cleared by its cleanup; the catch checks the flag instead of the request number. Answers keep the request-order check, so an older answer still counts when the newer request fails.
+  - Verify: rerun the hunter's browser repro /tmp/hunt490/drag.mjs (mid Gamma, mid Delta, gone Gamma, gone Beta), focused tests, `make check`, `make typecheck`, then the close-out again from step 1.
+- 2026-12-25 C5 DONE da95d55. Verify: 5 tests failed before and pass after; the browser repro saves in the column under the pointer in all five cases (control, group arrives, group goes), and the group follows after the drop.
+- 2026-12-25 Second audit on da95d55: AUDIT: PASS, but the e2e log was red. One failure came from leftover screenshot tasks in the local database. The other was a race in the #480 test's cleanup that `main` has too: `gotoBoard` returned while the project page, which also has Filters and Clear all, was still there. f08992b makes `gotoBoard` wait for the Tasks heading; then five runs of the file in a row passed 21 of 21.
+- 2026-12-25 Close-out on f08992b: `make test-gate` on f08992b exit 0 (client 3724, server 1932 passed), `make check` and `make typecheck` exit 0. Third audit: AC1 to AC4 MET, no closing keyword in commits, AUDIT: PASS.
+- Dismissed: during a held keyboard drag a new filter leaves the Unplaced group as it was until the drop. That is what C5 is for.
+- Noticed, older than this branch, not filed (the user decides): List calls the group "Tanpa kolom" while Board and Timeline say "Unplaced". Suspected, not tried: a column that someone else adds or removes during a drag shifts the columns in the same way.
