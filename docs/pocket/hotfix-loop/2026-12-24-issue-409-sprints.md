@@ -23,8 +23,8 @@ Scenario numbers point to the spec. An AC holds only when every scenario it name
 | AC6 | History: S5.1, S5.2. Check: server integration test that reads the history, applies every change S5.2 names and reads the same again; client test. | PASS | See "C10b result" (5efc19fa) |
 | AC7 | Notify managers: S6.1 to S6.5. Check: server integration tests, S6.2 also with concurrent changes, S6.5 with one test per departure path (Board PATCH and delete, Tracker PATCH and delete, column deletion), each also showing that the actor is not notified; client test for the text and the link. | PASS | See "C11 result" (1d5ccc35) |
 | AC8 | Reminders: S6.6. Check: server integration tests with a workspace time zone other than UTC: start-day and end-day reminders, none for a sprint already started on its start day, recipients per S6.4, and one reminder when two runs happen at once; client test that a reminder opens the project's Planning. | PASS | See "C12 result" (4a4c99f0), "C17 result" (4375c405) |
-| AC9 | Filter by sprint: S7.1 to S7.3. Check: client tests for the project and workspace views. | PASS | See "C13b result" (66dde6f3) |
-| AC10 | Turn off and on, and project deletion: S1.10, S8.1 to S8.4 with S8.1b, S9.1, S9.2. Check: server integration tests, S1.10 with one refusal each for create, edit, delete, start, end, assign, order and take out, S8.1b with concurrent requests; client tests, also that the settings and preset dialogs no longer say sprints are still being built. | PASS | See "C14b result" (76452f21) |
+| AC9 | Filter by sprint: S7.1 to S7.3. Check: client tests for the project and workspace views. | PASS | See "C13b result" (66dde6f3), "C18 result" (c60dc9c7) |
+| AC10 | Turn off and on, and project deletion: S1.10, S8.1 to S8.4 with S8.1b, S9.1, S9.2. Check: server integration tests, S1.10 with one refusal each for create, edit, delete, start, end, assign, order and take out, S8.1b with concurrent requests; client tests, also that the settings and preset dialogs no longer say sprints are still being built. | PASS | See "C14b result" (76452f21), "C18 result" (c60dc9c7) |
 | AC11 | Task page: a Task of a project with sprint planning on has a Sprint field that shows its sprint and changes it under the same rules as Planning, including the question before taking out a completed Task. A Subtask shows its Task's sprint read-only. Check: client tests for changing, the question and the read-only Subtask. | PASS | See "C14a result" (e219bb17) |
 | AC12 | Live updates: S10.1 for every change to a sprint (create, edit, delete, start, end) and to the Tasks Planning shows (create in a sprint, assign, order, take out, complete, cancel, reopen, rename, move out of the project, delete). Check: server integration tests that each sprint endpoint and Task-in-sprint write publishes its event after commit; client test that Planning reloads on each; two browser sessions in the walkthrough. | PASS | See "C15b result" (893710e4) |
 | AC13 | Walkthrough in the browser on an own-database stack: plan two sprints, start one, change its scope, finish a Task, end it with carry-over, read the history, end the second early, edit and delete finished Tasks and check that both histories are unchanged, then turn sprint planning off and on; a second browser session sees the changes without a reload; a project without sprint planning looks unchanged. Check: `scripts/e2e/serial/sprints.e2e.mjs`, run by `npm run test:e2e:serial`. | PASS | See "C15b result" (893710e4) |
@@ -63,6 +63,7 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C15b | Proof of the live updates, and the browser walkthrough | AC12, AC13 | — | DONE | 893710e4 |
 | C16 | Hardening: the API surface test lists the sprint methods | — | — | DONE | b3739a90 |
 | C17 | Hardening: tests for the gaps of the first audit | — | AC2, AC4, AC8 | DONE | 4375c405 |
+| C18 | Subtasks follow their Task under a sprint filter; one missing refusal test | — | AC9, AC10 | DONE | c60dc9c7 |
 
 C1 creates the whole `tracker_sprints` table. Tests of C3 to C5 insert a running sprint directly. Every server chunk publishes the live event of the writes it adds. Start is not offered in the client before C9, and C10a follows it in the same pull request, so no released version can start a sprint it cannot end.
 
@@ -497,6 +498,26 @@ The first audit found the behaviour right but these parts of the "Check:" clause
 ### C17 result
 
 - 2026-12-24 C17 DONE 4375c405. `tracker-task-sprints` 17 passed, `tracker-item-create-sprint` 9, `tracker-sprint-log` 28 (1 new), `scheduler-tick` 1 (new; it fails without the call), `NotificationBellPopover` 34 (1 new). No product code changed. `make check`, `make typecheck` → exit 0.
+
+- 2026-12-24 Close-out round 2. `make test-gate` at b998eadd: exit 0, server 1931 passed, client 3541 passed.
+- 2026-12-24 AC audit round 2: FAIL. AC9 NOT_MET, a real defect: after a Task's move its Subtasks stayed under the old sprint in List and Timeline. AC10 NOT_MET: no test refused a pure reorder while planning is off; the behaviour was right. The other eleven were MET.
+- 2026-12-24 C18 plan review round 1: BLOCKED with 1 CRITICAL (the workspace Board's List has the same fault). Round 2: APPROVED with 1 WARNING (a Subtask is in another phase bucket than its Task) and 4 NOTEs, all applied.
+- 2026-12-24 The same staleness for a Task's Epic and project predates the branch; the reviewer agreed that it needs a fix, so it was filed as #525.
+
+### C18 reviewed plan
+
+The second audit found that a project's List and Timeline test each Subtask's own `sprintId`. A move on Planning, and the live event of someone else's move, update only the Task's row, so its Subtasks stay under the old sprint until a reload. The workspace Board's List (`UnifiedBoardList`) has the same fault.
+
+1. One pure helper in `features/tracker`, exported through `index.ts`: `followTaskSprints(items)` gives each Subtask the `sprintId` of its Task, found by `parent.id` among the items; a Subtask whose Task is not there keeps its own, and an item that does not change stays the same object. Unit test with those cases.
+2. `useProjectSprintFilter.ts` and `UnifiedBoardList.tsx` filter the items it returns, so no way of changing the Task's row can leave its Subtasks behind. Everything else on the project page (By Epic, Timeline, Unplaced) derives from that filter; Board cards are loaded again by the server's events; Planning leaves Subtasks out.
+3. Failing tests first. `TrackerProjectPage.test.tsx`: a Task with a Subtask in Sprint 1; (a) moved to Sprint 2 through the menu on Planning, List and Timeline filtered by Sprint 2 show both, by Sprint 1 neither; (b) with List filtered, a keyed `card.updated` for the Task alone takes both away. `BoardPageSurface.filters.test.tsx`: the same as (b) in the workspace List.
+4. AC10, `tracker-task-sprints.integration.test.ts`: while planning is off, a pure reorder (the current sprint, with `beforeKey` of another Task in it) is refused with `sprints_off` too.
+
+The same staleness for a Task's Epic and project predates the branch and gets its own issue.
+
+### C18 result
+
+- 2026-12-24 C18 DONE c60dc9c7. The three new client tests failed first, each with the Subtask left behind. After the fix: `TrackerProjectPage` 181 passed, `BoardPageSurface.filters` 39, `UnifiedBoardList` 15, `followTaskSprints` 2, `tracker-task-sprints` 17. `make check`, `make typecheck` → exit 0.
 
 ## Amendments
 
