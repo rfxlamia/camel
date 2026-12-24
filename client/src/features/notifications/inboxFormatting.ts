@@ -63,6 +63,10 @@ const systemTitles: Partial<Record<AppNotificationType, [RegExp, string][]>> = {
 			"$1 mengubah $2: $3 task dikeluarkan",
 		],
 	],
+	sprint_reminder: [
+		[/^(.+) is planned to start today$/s, "$1 dijadwalkan mulai hari ini"],
+		[/^(.+) is planned to end today$/s, "$1 dijadwalkan berakhir hari ini"],
+	],
 	replied: [[/^(.+?) replied on '(.+)'$/s, "$1 membalas di “$2”"]],
 };
 

@@ -1,6 +1,7 @@
 import { sql } from "kysely";
 import { db } from "../../db/kysely.js";
 import { logger } from "../../lib/logger.js";
+import { runSprintReminders } from "./sprint-reminders.js";
 
 export async function runDueDateReminders(): Promise<void> {
 	const rows = await db
@@ -45,5 +46,6 @@ export async function runDueDateReminders(): Promise<void> {
 export function startDueDateScheduler(): ReturnType<typeof setInterval> {
 	return setInterval(() => {
 		void runDueDateReminders();
+		void runSprintReminders();
 	}, 60_000);
 }

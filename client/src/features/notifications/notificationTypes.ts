@@ -8,7 +8,8 @@ export type AppNotificationType =
 	| "commented"
 	| "mentioned"
 	| "replied"
-	| "sprint_changed";
+	| "sprint_changed"
+	| "sprint_reminder";
 
 export interface AppNotification {
 	id: number;

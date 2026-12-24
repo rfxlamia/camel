@@ -6,3 +6,4 @@ export {
 	sendSprintChangeNotices,
 	startSprintChangeNotices,
 } from "./sprint-changes.js";
+export { runSprintReminders } from "./sprint-reminders.js";

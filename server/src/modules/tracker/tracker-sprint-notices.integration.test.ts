@@ -175,6 +175,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("notices to managers", () => {
 		expect(notifications).toEqual([
 			expect.objectContaining({
 				type: "sprint_changed",
+				body: "Launch",
 				projectId: h.project,
 				actorId: BUDI.id,
 				cardId: null,

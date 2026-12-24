@@ -29,7 +29,7 @@ async function notify(
 	trx: DBTransaction,
 	change: Change,
 	userId: number,
-	project: { id: number; workspaceId: number },
+	project: { id: number; workspaceId: number; name: string },
 	names: { actor: string; sprint: string },
 	/** When the changes were taken, as text: a Date has no microseconds. */
 	takenAt: string,
@@ -56,6 +56,7 @@ async function notify(
 				workspace_id: project.workspaceId,
 				type: TYPE,
 				title: "",
+				body: project.name,
 				sprint_id: change.sprint_id,
 				project_id: project.id,
 				actor_id: change.actor_id,
@@ -114,12 +115,22 @@ async function handle(trx: DBTransaction, change: Change): Promise<Notice[]> {
 		.selectFrom("tracker_sprints as s")
 		.innerJoin("tracker_projects as p", "p.id", "s.project_id")
 		.innerJoin("users as u", (join) => join.on("u.id", "=", change.actor_id))
-		.select(["s.name", "p.id", "p.workspace_id", "u.display_name"])
+		.select([
+			"s.name",
+			"p.name as project_name",
+			"p.id",
+			"p.workspace_id",
+			"u.display_name",
+		])
 		.where("s.id", "=", change.sprint_id)
 		.where("p.deleted_at", "is", null)
 		.executeTakeFirst();
 	if (!about) return [];
-	const project = { id: about.id, workspaceId: about.workspace_id };
+	const project = {
+		id: about.id,
+		workspaceId: about.workspace_id,
+		name: about.project_name,
+	};
 	const notices: Notice[] = [];
 	for (const userId of await sprintNoticeRecipients(trx, project)) {
 		if (userId === change.actor_id) continue;

@@ -13,3 +13,13 @@ it.each([
 		`Budi mengubah Sprint 4: launch: ${text}`,
 	);
 });
+
+it.each([
+	["start", "mulai"],
+	["end", "berakhir"],
+])("says that a sprint is planned to %s today (#409)", (what, text) => {
+	const title = `Sprint 4 is planned to ${what} today`;
+	expect(
+		inboxTitle({ type: "sprint_reminder", title } as AppNotification),
+	).toBe(`Sprint 4 dijadwalkan ${text} hari ini`);
+});

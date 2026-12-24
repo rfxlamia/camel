@@ -1335,6 +1335,9 @@ ALTER TABLE notifications
     REFERENCES tracker_projects(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_notifications_sprint
   ON notifications (sprint_id, user_id) WHERE sprint_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_notifications_sprint_reminder_daily
+  ON notifications (user_id, sprint_id, ((created_at AT TIME ZONE 'UTC')::date))
+  WHERE type = 'sprint_reminder';
 
 -- Writes the log above for every path that changes a Task of a running sprint.
 -- Ending a sprint sets ended_at before it moves the Tasks, so that writes none.

@@ -2,6 +2,7 @@ import {
 	AlarmClock,
 	AtSign,
 	CalendarClock,
+	Flag,
 	Hand,
 	Inbox,
 	type LucideIcon,
@@ -70,6 +71,11 @@ const TYPE_META: Record<AppNotificationType, TypeMeta> = {
 		icon: Repeat,
 		chip: "bg-info-100 text-info-900",
 		label: "Perubahan sprint",
+	},
+	sprint_reminder: {
+		icon: Flag,
+		chip: "bg-warning-100 text-warning-900",
+		label: "Pengingat sprint",
 	},
 };
 
