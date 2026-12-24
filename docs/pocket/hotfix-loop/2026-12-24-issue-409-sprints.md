@@ -24,7 +24,7 @@ Scenario numbers point to the spec. An AC holds only when every scenario it name
 | AC7 | Notify managers: S6.1 to S6.5. Check: server integration tests, S6.2 also with concurrent changes, S6.5 with one test per departure path (Board PATCH and delete, Tracker PATCH and delete, column deletion), each also showing that the actor is not notified; client test for the text and the link. | PASS | See "C11 result" (1d5ccc35) |
 | AC8 | Reminders: S6.6. Check: server integration tests with a workspace time zone other than UTC: start-day and end-day reminders, none for a sprint already started on its start day, recipients per S6.4, and one reminder when two runs happen at once; client test that a reminder opens the project's Planning. | PASS | See "C12 result" (4a4c99f0) |
 | AC9 | Filter by sprint: S7.1 to S7.3. Check: client tests for the project and workspace views. | PASS | See "C13b result" (66dde6f3) |
-| AC10 | Turn off and on, and project deletion: S1.10, S8.1 to S8.4 with S8.1b, S9.1, S9.2. Check: server integration tests, S1.10 with one refusal each for create, edit, delete, start, end, assign, order and take out, S8.1b with concurrent requests; client tests, also that the settings and preset dialogs no longer say sprints are still being built. | FAILING | — |
+| AC10 | Turn off and on, and project deletion: S1.10, S8.1 to S8.4 with S8.1b, S9.1, S9.2. Check: server integration tests, S1.10 with one refusal each for create, edit, delete, start, end, assign, order and take out, S8.1b with concurrent requests; client tests, also that the settings and preset dialogs no longer say sprints are still being built. | PASS | See "C14b result" (76452f21) |
 | AC11 | Task page: a Task of a project with sprint planning on has a Sprint field that shows its sprint and changes it under the same rules as Planning, including the question before taking out a completed Task. A Subtask shows its Task's sprint read-only. Check: client tests for changing, the question and the read-only Subtask. | PASS | See "C14a result" (e219bb17) |
 | AC12 | Live updates: S10.1 for every change to a sprint (create, edit, delete, start, end) and to the Tasks Planning shows (create in a sprint, assign, order, take out, complete, cancel, reopen, rename, move out of the project, delete). Check: server integration tests that each sprint endpoint and Task-in-sprint write publishes its event after commit; client test that Planning reloads on each; two browser sessions in the walkthrough. | FAILING | — |
 | AC13 | Walkthrough in the browser on an own-database stack: plan two sprints, start one, change its scope, finish a Task, end it with carry-over, read the history, end the second early, edit and delete finished Tasks and check that both histories are unchanged, then turn sprint planning off and on; a second browser session sees the changes without a reload; a project without sprint planning looks unchanged. Check: `scripts/e2e/serial/sprints.e2e.mjs`, run by `npm run test:e2e:serial`. | FAILING | — |
@@ -57,8 +57,8 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C13a | Sprint filter in a project's Board, List and Timeline; the board loads again when sprints change | — | AC9, AC10 | DONE | d3404fb3 |
 | C13b | Sprint filter in workspace Tasks, with the server list of running and planned sprints it needs | AC9 | AC10 | DONE | 66dde6f3 |
 | C14a | Client: Sprint field on the Task page | AC11 | AC10 | DONE | e219bb17 |
-| C14b | Client: everything hidden when off, history kept; settings and preset texts | AC10 | — | IN_PROGRESS | — |
-| C15 | Browser walkthrough | AC12, AC13 | — | TODO | — |
+| C14b | Client: everything hidden when off, history kept; settings and preset texts | AC10 | — | DONE | 76452f21 |
+| C15 | Browser walkthrough | AC12, AC13 | — | IN_PROGRESS | — |
 
 C1 creates the whole `tracker_sprints` table. Tests of C3 to C5 insert a running sprint directly. Every server chunk publishes the live event of the writes it adds. Start is not offered in the client before C9, and C10a follows it in the same pull request, so no released version can start a sprint it cannot end.
 
@@ -409,6 +409,22 @@ Tests in `TrackerDetailPage.test.tsx`: set, change and clear for an unplaced Tas
 
 - 2026-12-24 C14a DONE e219bb17. `TrackerDetailPage` 68 passed (23 new), `TrackerProjectPage` 167, `TrackerPlanningGroups` 27, `TrackerPlanningPanel` 15. `make check`, `make typecheck` → exit 0.
 - Browser check on the worktree stack: a Task left Sprint 2 and joined it again, both stored; a completed Task asked first, Cancel changed nothing and gave the focus back to the field. At 390 px there is no sideways scroll and the picker fits.
+
+- 2026-12-24 C14b plan review round 1: APPROVED, 3 WARNINGs applied: the settings text says that ended sprints stay, the first steps follow the saved setting and their test allows sprints, and the "still being built" tests are about sprints only. The note on deleting a sprint of a deleted project was applied too.
+
+### C14b reviewed plan
+
+Behaviour is in place since C2 to C14a; this chunk corrects texts that are now false and closes the test gaps of AC10.
+
+1. **Texts**: the settings dialog says "Estimates are still being built: that setting only saves your team's choice. Turning sprint planning off hides sprints and keeps them." The preset dialog says "Estimates are still being built, so that setting only saves your team's choice. You can change both in Project settings."
+2. **First steps**: the presets that turn sprint planning on (Scrum, Hybrid) name Planning for the cycle: "Create your first sprint on Planning and move tasks into it." in place of the step that works around missing sprints. When the person turned sprint planning off in the same dialog, the old step stays, because Planning then has no sprints.
+3. **Server tests**: end is refused with `sprints_off` (S1.10); off and on again gives back the planned sprints with the same Tasks in the same order (S8.3); after a project deletion each of its sprints answers 404 to edit, start, end and history (S9.2).
+4. **Client tests**: the two dialogs no longer say that sprints are being built; the refusal of S8.1 is shown in the settings dialog and the switch goes back; on one open project page, turning planning off takes sprints, "No sprint" and the filter away while ended sprints stay, and turning it on brings them back with their Tasks (S8.2, S8.3).
+
+### C14b result
+
+- 2026-12-24 C14b DONE 76452f21. Server `tracker-sprint-end.integration` 14 passed (1 new), `tracker-sprint-start.integration` 18 (1 new), `tracker-sprint-membership.integration` 9. Client `TrackerProjectPage` 170 (3 new), `TrackerProjectPresetDialog` 36 (3 new). `make check`, `make typecheck` → exit 0. Settings dialog checked in the browser.
+- AC10 evidence by scenario: S1.10 `tracker-sprints` (create, edit, delete), `tracker-sprint-start` (start), `tracker-sprint-end` (end), `tracker-task-sprints` (assign, order, take out); S8.1, S8.1b, S8.3, S9.1 `tracker-sprint-start`; S8.2 `tracker-sprint-history`, `tracker-sprint-reminders`, `TrackerProjectPage`, `TrackerDetailPage`, `BoardPageSurface.filters`; S8.4 the same client suites; S9.2 `tracker-sprint-membership`.
 
 ## Amendments
 
