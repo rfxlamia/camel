@@ -69,6 +69,8 @@ function CardPhasePicker({
 		entry.status === "ready"
 			? entry.items.find((p) => p.id === projectId)
 			: undefined;
+	// Only for people who manage the project; the server refuses anyone else.
+	const canCreate = project?.canManage ?? false;
 	const phases = [...(project?.phases ?? [])]
 		.sort((a, b) => a.position - b.position || a.id - b.id)
 		.map((ph) => ({ id: ph.id, name: ph.name }));
@@ -92,14 +94,13 @@ function CardPhasePicker({
 			onRetry={() => catalogs.retry("project")}
 			options={options}
 			onChoose={(id) => onPick(id === NO_PHASE ? null : Number(id))}
-			searchLabel="Set phase or create new"
+			searchLabel={canCreate ? "Set phase or create new" : "Set phase"}
 			listLabel="Phases"
 			loadingText="Loading phases…"
 			failedText="Couldn't load phases."
 			emptyText="No phases in this project yet."
 			create={
-				// Only under a project the catalog lists, so the new phase shows up.
-				project
+				canCreate
 					? {
 							label: (name) => `Create phase "${name}"`,
 							onCreate: async (name) => {

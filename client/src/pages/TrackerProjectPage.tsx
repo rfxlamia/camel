@@ -4,6 +4,7 @@ import { BoardPageSurface, useBoard } from "../features/board";
 import {
 	readCollapsedPhases,
 	TrackerCreateModal,
+	TrackerNoManagerHint,
 	TrackerPlanningPanel,
 	TrackerProjectDialogs,
 	TrackerProjectHeader,
@@ -75,6 +76,7 @@ export default function TrackerProjectPage() {
 		showToast,
 		navigate,
 		loadData,
+		showRefusal: data.showRefusal,
 		updateProjectInState: data.updateProjectInState,
 		updatePhaseInState: data.updatePhaseInState,
 		appendPhaseInState: data.appendPhaseInState,
@@ -85,6 +87,7 @@ export default function TrackerProjectPage() {
 		project,
 		showToast,
 		loadData,
+		showRefusal: data.showRefusal,
 		updateProjectInState: data.updateProjectInState,
 	});
 
@@ -157,6 +160,11 @@ export default function TrackerProjectPage() {
 				onOpenSettings={() => showPanel("settings")}
 			/>
 
+			<TrackerNoManagerHint
+				project={project}
+				onAppoint={() => showPanel("settings")}
+			/>
+
 			{/* On the Board view the Board below takes the free height. */}
 			<div
 				className={`@container/project flex flex-col ${view === "board" ? "" : "grow"}`}
@@ -181,6 +189,8 @@ export default function TrackerProjectPage() {
 							allItemsByPhase={data.itemsByPhase}
 							onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
 							onReschedule={data.rescheduleItem}
+							onRefused={data.showRefusal}
+							onReload={loadData}
 						/>
 					)}
 					{view === "planning" && (

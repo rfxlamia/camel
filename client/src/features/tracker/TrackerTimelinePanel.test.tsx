@@ -20,7 +20,8 @@ const listTrackerMilestones = vi.fn();
 const createTrackerMilestone = vi.fn();
 const deleteTrackerMilestone = vi.fn();
 const listTrackerDependencies = vi.fn();
-vi.mock("../../api", () => ({
+vi.mock("../../api", async () => ({
+	ApiError: (await import("../../shared/apiRequest")).ApiError,
 	api: {
 		listTrackerDependencies: (...a: unknown[]) => listTrackerDependencies(...a),
 		listTrackerMilestones: (...a: unknown[]) => listTrackerMilestones(...a),
@@ -29,7 +30,11 @@ vi.mock("../../api", () => ({
 	},
 }));
 
-const project = { id: 3, phases: [] } as unknown as TrackerProject;
+const project = {
+	id: 3,
+	canManage: true,
+	phases: [],
+} as unknown as TrackerProject;
 const ms = (
 	id: number,
 	name: string,
@@ -50,6 +55,8 @@ function renderPanel(p = project) {
 			workspaceId={7}
 			project={p}
 			itemsByPhase={new Map()}
+			onRefused={vi.fn()}
+			onReload={vi.fn()}
 		/>,
 	);
 }
@@ -216,6 +223,38 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 		expect(deleteTrackerMilestone).toHaveBeenCalledWith(7, 1);
 	});
 
+	it("shows a member the milestones without a way to change them", async () => {
+		listTrackerMilestones.mockResolvedValue({
+			milestones: [ms(1, "Beta", "2026-12-10")],
+		});
+		renderPanel({ ...project, canManage: false });
+		await waitFor(() => expect(milestoneList().textContent).toContain("Beta"));
+		expect(screen.queryByRole("button", { name: /milestone/i })).toBeNull();
+	});
+
+	it("keeps an open form and its text when the role is lost", async () => {
+		listTrackerMilestones.mockResolvedValue({ milestones: [] });
+		const view = renderPanel();
+		fireEvent.click(screen.getByRole("button", { name: "Add milestone" }));
+		const name = screen.getByLabelText("Name") as HTMLInputElement;
+		fireEvent.change(name, { target: { value: "GA" } });
+		view.rerender(
+			<TrackerTimelinePanel
+				workspaceId={7}
+				project={{ ...project, canManage: false }}
+				itemsByPhase={new Map()}
+				onRefused={vi.fn()}
+				onReload={vi.fn()}
+			/>,
+		);
+		expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(
+			"GA",
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.queryByRole("button", { name: "Add milestone" })).toBeNull();
+		await act(async () => {});
+	});
+
 	it("shows only the newest list when loads finish out of order", async () => {
 		let resolveFirst!: (v: unknown) => void;
 		listTrackerMilestones
@@ -232,6 +271,8 @@ describe("TrackerTimelinePanel milestones (#237)", () => {
 				workspaceId={7}
 				project={{ ...project } as TrackerProject}
 				itemsByPhase={new Map()}
+				onRefused={vi.fn()}
+				onReload={vi.fn()}
 			/>,
 		);
 		await waitFor(() => expect(milestoneList().textContent).toContain("New"));
@@ -269,6 +310,8 @@ describe("TrackerTimelinePanel task links (#406)", () => {
 			itemsByPhase={
 				new Map([[null, [task(1, "2026-12-08"), task(2, "2026-12-10")]]])
 			}
+			onRefused={vi.fn()}
+			onReload={vi.fn()}
 		/>
 	);
 	const list = () => screen.queryByRole("list", { name: "Task links" });

@@ -3,6 +3,7 @@ import { Router } from "express";
 import { sql } from "kysely";
 import { type DBExecutor, db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
+import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -11,6 +12,10 @@ import {
 	milestoneIdParam,
 } from "./tracker-milestone-schemas.js";
 import { formatTimestamp } from "./tracker-phase-serialize.js";
+import {
+	checkProjectManager,
+	manageRefusal,
+} from "./tracker-project-managers.js";
 import { projectIdParam } from "./tracker-schemas.js";
 
 export const trackerMilestonesRouter = Router({ mergeParams: true });
@@ -62,6 +67,8 @@ export async function liveProject(
 		.executeTakeFirst();
 }
 
+const MILESTONES_REFUSAL = manageRefusal("change this project's milestones");
+
 const milestonesPath = "/tracker/projects/:projectId/milestones";
 
 trackerMilestonesRouter.get(
@@ -94,7 +101,7 @@ trackerMilestonesRouter.post(
 	milestonesPath,
 	requireWorkspaceMember,
 	async (req, res) => {
-		const { workspaceId } = req.workspace!;
+		const { workspaceId, role } = req.workspace!;
 		const actor = req.user!;
 		const parsedProjectId = parseWith(projectIdParam, req.params.projectId);
 		if (!parsedProjectId.ok) {
@@ -108,9 +115,15 @@ trackerMilestonesRouter.post(
 		const { name, startDate, endDate } = parsedBody.data;
 
 		const created = await db.transaction().execute(async (trx) => {
-			if (!(await liveProject(trx, workspaceId, projectId))) {
-				return { kind: "not_found" as const };
-			}
+			await shareWorkspaceLock(trx, workspaceId);
+			const access = await checkProjectManager(
+				trx,
+				workspaceId,
+				actor.id,
+				role,
+				projectId,
+			);
+			if (access !== "ok") return access;
 			const row = await trx
 				.insertInto("tracker_milestones")
 				.values({
@@ -138,17 +151,20 @@ trackerMilestonesRouter.post(
 					},
 				},
 			);
-			return { kind: "ok" as const, row };
+			return row;
 		});
 
-		if (created.kind === "not_found") {
+		if (created === "not_found") {
 			return res.status(404).json({ error: "project not found" });
+		}
+		if (created === "forbidden") {
+			return res.status(403).json(MILESTONES_REFUSAL);
 		}
 		await publishEvent(workspaceId, {
 			type: "tracker.project.updated",
 			actor,
 		});
-		res.status(201).json(serializeMilestone(created.row));
+		res.status(201).json(serializeMilestone(created));
 	},
 );
 
@@ -156,13 +172,14 @@ trackerMilestonesRouter.delete(
 	"/tracker/milestones/:milestoneId",
 	requireWorkspaceMember,
 	async (req, res) => {
-		const { workspaceId } = req.workspace!;
+		const { workspaceId, role } = req.workspace!;
 		const actor = req.user!;
 		const parsedId = parseWith(milestoneIdParam, req.params.milestoneId);
 		if (!parsedId.ok) return sendValidationError(res, parsedId.body);
 		const milestoneId = parsedId.data;
 
 		const removed = await db.transaction().execute(async (trx) => {
+			await shareWorkspaceLock(trx, workspaceId);
 			const row = await trx
 				.selectFrom("tracker_milestones as m")
 				.innerJoin("tracker_projects as p", "p.id", "m.project_id")
@@ -172,7 +189,15 @@ trackerMilestonesRouter.delete(
 				.where("p.workspace_id", "=", workspaceId)
 				.where("p.deleted_at", "is", null)
 				.executeTakeFirst();
-			if (!row) return { kind: "not_found" as const };
+			if (!row) return "not_found";
+			const access = await checkProjectManager(
+				trx,
+				workspaceId,
+				actor.id,
+				role,
+				row.project_id,
+			);
+			if (access !== "ok") return access;
 			await trx
 				.deleteFrom("tracker_milestones")
 				.where("id", "=", row.id)
@@ -190,11 +215,14 @@ trackerMilestonesRouter.delete(
 					},
 				},
 			);
-			return { kind: "ok" as const };
+			return access;
 		});
 
-		if (removed.kind === "not_found") {
+		if (removed === "not_found") {
 			return res.status(404).json({ error: "milestone not found" });
+		}
+		if (removed === "forbidden") {
+			return res.status(403).json(MILESTONES_REFUSAL);
 		}
 		await publishEvent(workspaceId, {
 			type: "tracker.project.updated",

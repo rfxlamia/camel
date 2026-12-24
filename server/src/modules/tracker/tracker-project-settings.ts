@@ -7,7 +7,10 @@ import { lockWorkspaceMutation } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
-import { loadProjectAccess } from "./tracker-project-managers.js";
+import {
+	loadProjectAccess,
+	manageRefusal,
+} from "./tracker-project-managers.js";
 import {
 	loadPhasesForProjects,
 	PROJECT_COLUMNS,
@@ -139,10 +142,7 @@ trackerProjectSettingsRouter.patch(
 			return res.status(404).json({ error: "Not found" });
 		}
 		if (result.kind === "forbidden") {
-			return res.status(403).json({
-				error:
-					"Only Owners, Admins and this project's managers can change project settings.",
-			});
+			return res.status(403).json(manageRefusal("change project settings"));
 		}
 		if (result.kind === "conflict") {
 			return res.status(409).json(PROJECT_VERSION_CONFLICT);

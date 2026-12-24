@@ -1,7 +1,16 @@
 import {
-	sortStatusesByPosition,
+	Avatar,
+	LabelDot,
+	PriorityGlyph,
+	priorityBars,
+	StatusGlyph,
+	statusGlyphSpec,
+} from "../../shared/TrackerGlyphs";
+import type { PickerOption } from "../../shared/TrackerPropertyPicker";
+import {
 	formatDateRange,
 	NO_PRIORITY,
+	sortStatusesByPosition,
 } from "../../shared/trackerUtils";
 import type {
 	TrackerItem,
@@ -9,15 +18,6 @@ import type {
 	TrackerVocabulary,
 	WorkspaceMember,
 } from "../../types";
-import {
-	Avatar,
-	LabelDot,
-	PriorityGlyph,
-	StatusGlyph,
-	priorityBars,
-	statusGlyphSpec,
-} from "../../shared/TrackerGlyphs";
-import type { PickerOption } from "../../shared/TrackerPropertyPicker";
 
 export interface TrackerRowPickerContext {
 	item: TrackerItem;

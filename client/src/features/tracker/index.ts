@@ -20,6 +20,7 @@ export { default as TrackerDetailHeader } from "./TrackerDetailHeader";
 export { default as TrackerDetailRail } from "./TrackerDetailRail";
 export { default as TrackerIndexRedirect } from "./TrackerIndexRedirect";
 export { default as TrackerListToolbar } from "./TrackerListToolbar";
+export { TrackerNoManagerHint } from "./TrackerNoManagerHint";
 export type { PhaseEditorValues } from "./TrackerPhaseEditor";
 export { default as TrackerPhaseEditor } from "./TrackerPhaseEditor";
 export { default as TrackerPhaseSection } from "./TrackerPhaseSection";

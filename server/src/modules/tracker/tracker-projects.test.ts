@@ -112,7 +112,7 @@ vi.mock("../../db/kysely.js", () => ({
 }));
 vi.mock("../../middleware/workspace.js", () => ({
 	requireWorkspaceMember: (req: any, _res: any, next: any) => {
-		req.workspace = { workspaceId: 7, role: "member" };
+		req.workspace = { workspaceId: 7, role: "owner" };
 		next();
 	},
 }));
@@ -142,7 +142,9 @@ function useUpdatingTrx() {
 	mockTransaction.mockImplementation(() => ({
 		execute: (cb: (trx: unknown) => unknown) =>
 			cb({
-				selectFrom: vi.fn(() => chainable([])),
+				selectFrom: vi.fn((table: string) =>
+					chainable(table === "tracker_projects" ? { id: 3 } : []),
+				),
 				updateTable: (...args: unknown[]) => mockUpdateTable(...args),
 			}),
 	}));

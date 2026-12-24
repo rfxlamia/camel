@@ -19,9 +19,12 @@ function clipRight(el: HTMLElement): number {
 }
 
 export function TrackerMilestoneForm({
+	canAdd,
 	defaultDate,
 	onAdd,
 }: {
+	/** False hides the button; a form that is open stays until it is closed. */
+	canAdd: boolean;
 	defaultDate: string;
 	onAdd: (name: string, startDate: string, endDate: string) => Promise<void>;
 }) {
@@ -79,6 +82,7 @@ export function TrackerMilestoneForm({
 		};
 	}, [open]);
 
+	if (!canAdd && !open) return null;
 	const rangeInvalid = Boolean(startDate && endDate && endDate < startDate);
 	return (
 		<div ref={rootRef} className="relative">

@@ -10,12 +10,9 @@ import type {
 
 const POSITION_GAP = 1024;
 
-/** Keeps the server's 400/409 wording (e.g. a taken name); hides the rest. */
+/** Keeps the server's wording for a taken name or a refusal; hides the rest. */
 function friendlyError(error: unknown, what: string): Error {
-	if (
-		error instanceof ApiError &&
-		(error.status === 400 || error.status === 409)
-	) {
+	if (error instanceof ApiError && [400, 403, 409].includes(error.status)) {
 		return new Error(error.message);
 	}
 	return new Error(`Couldn't create the ${what}. Try again.`);
@@ -55,6 +52,10 @@ export function useCardCatalogCreate() {
 					name,
 				});
 			} catch (error) {
+				// The role was lost: load the project again, without the create row.
+				if (error instanceof ApiError && error.status === 403) {
+					retry("project", { silent: true });
+				}
 				throw friendlyError(error, "phase");
 			}
 			retry("project", { silent: true });

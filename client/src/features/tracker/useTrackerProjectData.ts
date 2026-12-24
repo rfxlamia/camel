@@ -5,6 +5,7 @@ import type { DragMode } from "../../shared/gantt/ganttDates";
 import type { ShowToast } from "../../shared/ToastContext";
 import { sortStatusesByPosition } from "../../shared/trackerUtils";
 import { reorderWorkItem } from "../../shared/workItemMutations";
+import { refusalReason } from "./projectSaveError";
 import { rescheduleItem as reschedule } from "./timelineReschedule";
 import {
 	optimisticReorderPosition,
@@ -114,6 +115,18 @@ export function useTrackerProjectData({
 	useEffect(() => {
 		void loadData();
 	}, [loadData]);
+
+	/**
+	 * For a write the server refused: says why and reloads, so controls the
+	 * person may no longer use disappear. False for any other failure.
+	 */
+	const showRefusal = async (err: unknown): Promise<boolean> => {
+		const reason = refusalReason(err);
+		if (reason === null) return false;
+		showToast(reason, "error");
+		await loadData();
+		return true;
+	};
 
 	useLiveItemSubscription({
 		workspaceId,
@@ -249,6 +262,7 @@ export function useTrackerProjectData({
 		projectItems,
 		itemsByPhase,
 		loadData,
+		showRefusal,
 		editors,
 		reorderPhaseItems,
 		rescheduleItem,
