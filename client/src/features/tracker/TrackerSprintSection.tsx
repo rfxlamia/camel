@@ -1,4 +1,4 @@
-import { Pencil, Play, Trash2 } from "lucide-react";
+import { Flag, Pencil, Play, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { formatDateRange } from "../../shared/trackerUtils";
@@ -13,6 +13,7 @@ interface Props {
 	onStart?: (button: HTMLButtonElement) => void;
 	/** A start is being saved. */
 	starting: boolean;
+	onEnd: () => void;
 	onEdit: () => void;
 	onDelete: () => void;
 	/** Its Tasks. */
@@ -34,6 +35,7 @@ export function TrackerSprintSection({
 	taskCount,
 	onStart,
 	starting,
+	onEnd,
 	onEdit,
 	onDelete,
 	children,
@@ -68,6 +70,17 @@ export function TrackerSprintSection({
 							>
 								<Play size={13} aria-hidden />
 								Start
+							</button>
+						)}
+						{sprint.state === "running" && (
+							<button
+								type="button"
+								aria-label={`End sprint: ${sprint.name}`}
+								onClick={onEnd}
+								className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
+							>
+								<Flag size={13} aria-hidden />
+								End sprint
 							</button>
 						)}
 						<button

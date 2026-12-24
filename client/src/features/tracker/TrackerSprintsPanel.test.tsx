@@ -368,17 +368,20 @@ describe("sprints on Planning", () => {
 		expect(screen.getByRole("region", { name: "Sprint 1" })).toBeTruthy();
 	});
 
-	it("shows other members the sprints without the actions", async () => {
+	it("shows other members the sprints without the five actions (S1.7)", async () => {
+		stored[0] = { ...stored[0], state: "running" };
 		await open({ ...managed, canManage: false });
 		expect(screen.getByRole("region", { name: "Sprint 1" })).toBeTruthy();
-		for (const name of [
-			/New sprint/,
-			/Start Sprint/,
-			/Edit Sprint/,
-			/Delete Sprint/,
-		]) {
-			expect(screen.queryByRole("button", { name })).toBeNull();
-		}
+		expect(
+			screen
+				.getAllByRole("button")
+				.map((el) => el.getAttribute("aria-label") ?? el.textContent)
+				.filter((name) => /new|edit|delete|start|end/i.test(name ?? "")),
+		).toEqual(["New epic"]);
+		cleanup();
+		stored[0] = { ...stored[0], state: "planned" };
+		await open({ ...managed, canManage: false });
+		expect(screen.queryByRole("button", { name: /^Start/ })).toBeNull();
 	});
 
 	it("keeps the Epics when the sprints fail to load, and tries again", async () => {

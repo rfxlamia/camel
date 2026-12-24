@@ -19,6 +19,25 @@ export type TaskSprintMove = {
 	afterKey?: string;
 };
 
+/** A planned sprint, a new one, or "No sprint". */
+export type SprintDestination = number | "new" | null;
+
+/** How to end a sprint: where its open Tasks go, and single ones among them. */
+export type SprintEnding = {
+	version: number;
+	moveTo: SprintDestination;
+	tasks: { id: number; moveTo: SprintDestination }[];
+};
+
+/** What ending did; `created` is the new sprint that Tasks moved to. */
+export type EndedSprint = {
+	sprint: TrackerSprint;
+	created: TrackerSprint | null;
+	completed: number;
+	canceled: number;
+	moved: number;
+};
+
 export function createTrackerSprintApi(request: ApiRequest) {
 	return {
 		listTrackerSprints: (workspaceId: number, projectId: number) =>
@@ -56,6 +75,12 @@ export function createTrackerSprintApi(request: ApiRequest) {
 			request<TrackerSprint>(
 				`/workspaces/${workspaceId}/tracker/sprints/${id}/start`,
 				{ method: "POST", body: JSON.stringify({ version }) },
+			),
+
+		endTrackerSprint: (workspaceId: number, id: number, body: SprintEnding) =>
+			request<EndedSprint>(
+				`/workspaces/${workspaceId}/tracker/sprints/${id}/end`,
+				{ method: "POST", body: JSON.stringify(body) },
 			),
 
 		moveTaskInSprint: (
