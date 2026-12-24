@@ -1,5 +1,6 @@
 import { useShowToast } from "../../shared/ToastContext";
 import TrackerConfirmDialog from "./TrackerConfirmDialog";
+import { TrackerMilestoneNotice } from "./TrackerMilestoneNotice";
 import TrackerProjectIconDialog from "./TrackerProjectIconDialog";
 import TrackerProjectSettingsDialog from "./TrackerProjectSettingsDialog";
 import { TrackerProjectTour } from "./TrackerProjectTour";
@@ -96,6 +97,13 @@ export function TrackerProjectDialogs({
 					}}
 				/>
 			)}
+
+			<TrackerMilestoneNotice
+				workspaceId={workspaceId}
+				project={project}
+				paused={panel !== null}
+				onConverted={data.loadData}
+			/>
 
 			{deletingPhaseId !== null && (
 				<TrackerConfirmDialog

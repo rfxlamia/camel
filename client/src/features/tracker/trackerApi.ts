@@ -231,6 +231,15 @@ export function createTrackerApi(request: ApiRequest) {
 			request<{ milestones: TrackerMilestone[] }>(
 				`/workspaces/${workspaceId}/tracker/projects/${projectId}/milestones`,
 			),
+		convertTrackerMilestones: (
+			workspaceId: number,
+			projectId: number,
+			milestones: Array<{ id: number; name: string }>,
+		) =>
+			request<{ phases: TrackerPhase[] }>(
+				`/workspaces/${workspaceId}/tracker/projects/${projectId}/milestones/convert`,
+				{ method: "POST", body: JSON.stringify({ milestones }) },
+			),
 		listTrackerDependencies: (workspaceId: number, projectId: number) =>
 			request<{ dependencies: TrackerDependency[] }>(
 				`/workspaces/${workspaceId}/tracker/projects/${projectId}/dependencies`,

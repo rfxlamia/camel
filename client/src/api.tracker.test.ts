@@ -510,6 +510,23 @@ describe("tracker milestone API methods (#237)", () => {
 		);
 	});
 
+	it("convertTrackerMilestones POSTs the chosen names", async () => {
+		mockFetch.mockResolvedValueOnce({
+			ok: true,
+			status: 201,
+			json: () => Promise.resolve({ phases: [] }),
+		});
+		const { api } = await import("./api");
+		await api.convertTrackerMilestones(7, 3, [{ id: 5, name: "Beta 2" }]);
+		expect(mockFetch).toHaveBeenCalledWith(
+			"/api/workspaces/7/tracker/projects/3/milestones/convert",
+			expect.objectContaining({ method: "POST" }),
+		);
+		expect(JSON.parse(mockFetch.mock.calls[0][1].body as string)).toEqual({
+			milestones: [{ id: 5, name: "Beta 2" }],
+		});
+	});
+
 	it("reads, adds and removes a project's task links", async () => {
 		const link = { predecessorId: 1, successorId: 2 };
 		const url = "/api/workspaces/7/tracker/projects/3/dependencies";

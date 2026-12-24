@@ -28,6 +28,7 @@ describe("api compatibility surface", () => {
 				"chat",
 				"connectAccount",
 				"connectGithubRepo",
+				"convertTrackerMilestones",
 				"createAgentBoard",
 				"createCard",
 				"createCardComment",

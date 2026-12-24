@@ -11,7 +11,7 @@ interface Props {
 	onFailed: () => void;
 }
 
-const OPEN_MODAL = 'dialog[open], [aria-modal="true"]';
+export const OPEN_MODAL = 'dialog[open], [aria-modal="true"]';
 
 /**
  * Runs the project page tour for as long as it is mounted. Driver.js locks the
