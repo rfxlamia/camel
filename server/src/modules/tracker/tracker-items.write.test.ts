@@ -74,7 +74,15 @@ function makeTrx() {
 	}));
 	trx.selectFrom = vi.fn((table: string) => {
 		if (table === "cards") {
-			return chainable({ max_position: bucketMaxPosition, epic_id: null });
+			return chainable({
+				max_position: bucketMaxPosition,
+				id: 1,
+				item_type: "task",
+				version: 3,
+				project_id: 5,
+				phase_id: 9,
+				epic_id: null,
+			});
 		}
 		if (table === "cards as c") {
 			return chainable(existingItemRow);
@@ -322,29 +330,15 @@ describe("PATCH /tracker/items/:key — assignment, dates, completion", () => {
 
 	it("nulls phase_id when projectId alone is supplied", async () => {
 		mockParseProjectPhase.mockResolvedValueOnce({
-			projectId: 2,
+			projectId: 5,
 			phaseId: null,
 		});
 		const res = await request(app)
 			.patch("/workspaces/7/tracker/items/CT-42")
-			.send({ projectId: 2, version: 3 });
+			.send({ projectId: 5, version: 3 });
 		expect(res.status).toBe(200);
 		const update = updatedSets.find((s) => "project_id" in s);
-		expect(update.project_id).toBe(2);
-		expect(update.phase_id).toBeNull();
-	});
-
-	it("clears both project_id and phase_id when {projectId: null} and no phaseId", async () => {
-		mockParseProjectPhase.mockResolvedValueOnce({
-			projectId: null,
-			phaseId: null,
-		});
-		const res = await request(app)
-			.patch("/workspaces/7/tracker/items/CT-42")
-			.send({ projectId: null, version: 3 });
-		expect(res.status).toBe(200);
-		const update = updatedSets.find((s) => "project_id" in s);
-		expect(update.project_id).toBeNull();
+		expect(update.project_id).toBe(5);
 		expect(update.phase_id).toBeNull();
 	});
 
@@ -393,13 +387,13 @@ describe("PATCH /tracker/items/:key — assignment, dates, completion", () => {
 
 	it("assigns a fresh end-of-bucket position when the bucket changes", async () => {
 		mockParseProjectPhase.mockResolvedValueOnce({
-			projectId: null,
+			projectId: 5,
 			phaseId: null,
 		});
 		bucketMaxPosition = 3072;
 		const res = await request(app)
 			.patch("/workspaces/7/tracker/items/CT-42")
-			.send({ projectId: null, version: 3 });
+			.send({ projectId: 5, version: 3 });
 		expect(res.status).toBe(200);
 		const update = updatedSets.find((s) => "project_id" in s);
 		expect(update.plan_position).toBe(3072 + POSITION_GAP);

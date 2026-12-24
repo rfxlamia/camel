@@ -2,8 +2,6 @@
 import type { DBExecutor } from "../db/kysely.js";
 import { intField } from "../validators/schemas.js";
 
-export const EPIC_MOVE_MESSAGE =
-	"Remove this task from its Epic before moving it to another project.";
 const EPIC_PROJECT_MESSAGE = "Choose a project before an Epic.";
 const EPIC_CHOICE_MESSAGE = "Choose an Epic from this task's project.";
 
@@ -48,10 +46,7 @@ export async function taskEpicError(
 	const projectId =
 		change.projectId === undefined ? task.project_id : change.projectId;
 	if (epicId === null) return null;
-	if (epicId === task.epic_id) {
-		if (projectId === task.project_id) return null;
-		if (change.epicId === undefined) return EPIC_MOVE_MESSAGE;
-	}
+	if (epicId === task.epic_id && projectId === task.project_id) return null;
 	if (projectId === null) return EPIC_PROJECT_MESSAGE;
 	const epic = await trx
 		.selectFrom("cards")

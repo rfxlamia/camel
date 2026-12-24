@@ -47,7 +47,7 @@ type Placement = {
 	actor: AuthUser;
 	/** The stored Task. Its row must be locked, after the workspace. */
 	card: { id: number; project_id: number | null; epic_id: number | null };
-	/** Only what the request sets. */
+	/** Only what the request sets, checked under those locks. */
 	projectId: number | null | undefined;
 	epicId: number | null | undefined;
 	confirmed: string | undefined;
@@ -182,18 +182,14 @@ export async function settleTaskPlacement(
 	if (error) return { error };
 	if (!leaves) return { clearsEpic };
 
-	let to: Named | null = null;
-	if (projectId !== null) {
-		const target = await trx
-			.selectFrom("tracker_projects")
-			.select(["id", "name"])
-			.where("id", "=", projectId)
-			.where("workspace_id", "=", workspaceId)
-			.where("deleted_at", "is", null)
-			.executeTakeFirst();
-		if (!target) return { error: "project must belong to this workspace" };
-		to = target;
-	}
+	const to =
+		projectId === null
+			? null
+			: await trx
+					.selectFrom("tracker_projects")
+					.select(["id", "name"])
+					.where("id", "=", projectId)
+					.executeTakeFirstOrThrow();
 	const { move, links } = await readMove(trx, input, from, to);
 	if (input.confirmed !== move.token) return { move };
 	await removeTaskLinks(

@@ -107,8 +107,8 @@ const putInSprint = (id: number, sprintId: number) =>
 		sprintId,
 	]);
 
-const KINDS = ["board"] as const;
-type Kind = (typeof KINDS)[number] | "tracker";
+const KINDS = ["board", "tracker"] as const;
+type Kind = (typeof KINDS)[number];
 
 /** A Task of the project with the route that edits its kind. */
 const task = (kind: Kind, title = "Dark mode") =>
@@ -543,6 +543,100 @@ describe.skipIf(!process.env.RUN_INTEGRATION).each(KINDS)(
 				400,
 				{ error: "confirmMove must be the token of a preview" },
 			);
+		});
+	},
+);
+
+describe.skipIf(!process.env.RUN_INTEGRATION)(
+	"moving a Task without a column",
+	() => {
+		it("asks when a phase alone takes it to another project", async () => {
+			const item = await h.unplacedTask();
+			const here = await phase("Build");
+			const there = await phase("Ship", other);
+			await asks(() => patch("tracker", item, { phaseId: there }), {
+				to: { id: other, name: "Release" },
+			});
+			for (const phaseId of [here, null])
+				expect((await patch("tracker", item, { phaseId })).status).toBe(200);
+			const moved = await h.confirmedPatch(`/work-items/${item.key}`, {
+				phaseId: there,
+			});
+			expect(moved.body).toMatchObject({ projectId: other, phaseId: there });
+			await set(item.id, "project_id", null);
+			await set(item.id, "phase_id", null);
+			const first = await patch("tracker", item, { phaseId: there });
+			expect(first.status).toBe(200);
+		});
+
+		it("completes it in the same change, and puts it last in its new phase", async () => {
+			const running = await sprint("Sprint 1", "running");
+			const last = await h.unplacedTask("Last there", 9002);
+			await set(last.id, "project_id", other);
+			await set(last.id, "plan_position", 5000);
+			const item = await h.unplacedTask();
+			await putInSprint(item.id, running);
+			await set(item.id, "epic_id", (await h.epic()).id);
+			const res = await h.confirmedPatch(`/work-items/${item.key}`, {
+				statusId: await h.statusId("done"),
+				projectId: other,
+			});
+			expect(res.status).toBe(200);
+			const row = await stored(item.id);
+			expect(row).toMatchObject({ project_id: other, epic_id: null });
+			expect(row.completed_at).not.toBeNull();
+			expect(Number(row.plan_position)).toBeGreaterThan(5000);
+			expect(
+				(
+					await q(
+						"SELECT kind FROM tracker_sprint_events WHERE sprint_id = $1 AND card_id = $2 AND kind <> 'added'",
+						[running, item.id],
+					)
+				).map(({ kind }) => kind),
+			).toEqual(["removed"]);
+		});
+
+		it("never places a Subtask", async () => {
+			const child = await h.subtask((await h.task()).key);
+			await set(child.id, "column_id", null);
+			const there = await phase("Ship", other);
+			for (const body of [
+				{ projectId: other },
+				{ projectId: null },
+				{ phaseId: there },
+				{ epicId: (await h.epic()).id },
+			])
+				await keeps(() => patch("tracker", child, body), 400, {
+					error: "A Subtask follows its Task's project, phase and Epic.",
+				});
+		});
+
+		it("refuses a project or phase that is deleted while it waits", async () => {
+			const item = await h.unplacedTask();
+			const there = await phase("Ship", other);
+			const lock: [string, unknown[]] = [
+				"SELECT 1 FROM workspaces WHERE id = $1 FOR UPDATE",
+				[h.fx.workspaceId],
+			];
+			const before = await stored(item.id);
+			for (const [table, id, error] of [
+				["tracker_phases", there, "phase must belong to this workspace"],
+				["tracker_projects", other, "project must belong to this workspace"],
+			] as const) {
+				const res = await during(
+					[
+						lock,
+						[`UPDATE ${table} SET deleted_at = now() WHERE id = $1`, [id]],
+					],
+					() =>
+						patch("tracker", item, {
+							projectId: other,
+							...(table === "tracker_phases" && { phaseId: there }),
+						}),
+				);
+				expect([res.status, res.body.error]).toEqual([400, error]);
+			}
+			expect(await stored(item.id)).toEqual(before);
 		});
 	},
 );

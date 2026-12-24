@@ -285,7 +285,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("notices to managers", () => {
 			"a Tracker edit",
 			async (task) =>
 				ok(
-					h.patch(`/work-items/${task.key}`, {
+					h.confirmedPatch(`/work-items/${task.key}`, {
 						version: (await h.stored(task.id)).version,
 						projectId: null,
 					}),

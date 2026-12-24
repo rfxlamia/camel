@@ -68,8 +68,6 @@ import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
 
 const BASE = 2470; // Unused by the other collab-fixture suites.
-const LINKED =
-	"Remove this task's dependencies before moving it to another project.";
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
@@ -206,70 +204,42 @@ describe.runIf(process.env.RUN_INTEGRATION)("moving linked tasks", () => {
 	});
 
 	describe.each(["board", "tracker"] as const)("a %s task", (kind) => {
-		it.runIf(kind === "board").each(["predecessor", "successor"])(
-			"names its link before it moves as a %s, then drops it",
-			async (role) => {
-				const phaseId = await insertPhase(other, "Beta");
-				for (const body of [
-					{ projectId: other },
-					{ projectId: other, phaseId },
-					{ projectId: null, title: "Renamed" },
-					// Only this route takes the project from a phase alone.
-					...(kind === "tracker" ? [{ phaseId }] : []),
-				]) {
-					const moving = await task(kind);
-					const partner = await task("board");
-					await (role === "predecessor"
-						? link(moving, partner)
-						: link(partner, moving));
-					const before = await row(moving.id);
-					const events = await eventCount();
-					const res = await patch(moving, body);
-					expect(res.status).toBe(409);
-					expect(res.body.move.dependencies).toEqual([
-						expect.objectContaining({
-							id: partner.id,
-							direction: role === "predecessor" ? "blocks" : "blocked_by",
-						}),
-					]);
-					expect(await row(moving.id)).toEqual(before);
-					expect(await eventCount()).toBe(events);
-					expect(await links()).toHaveLength(1);
-
-					const moved = await confirmMove((sent) => patch(moving, sent), body);
-					expect(moved.status).toBe(200);
-					expect(await links()).toEqual([]);
-				}
-			},
-		);
-
-		it.skipIf(kind === "board").each(["predecessor", "successor"])(
-			"is not moved while it is a %s",
-			async (role) => {
+		it.each([
+			"predecessor",
+			"successor",
+		])("names its link before it moves as a %s, then drops it", async (role) => {
+			const phaseId = await insertPhase(other, "Beta");
+			for (const body of [
+				{ projectId: other },
+				{ projectId: other, phaseId },
+				{ projectId: null, title: "Renamed" },
+				// Only this route takes the project from a phase alone.
+				...(kind === "tracker" ? [{ phaseId }] : []),
+			]) {
 				const moving = await task(kind);
 				const partner = await task("board");
 				await (role === "predecessor"
 					? link(moving, partner)
 					: link(partner, moving));
-				const phaseId = await insertPhase(other, "Beta");
 				const before = await row(moving.id);
 				const events = await eventCount();
-
-				for (const body of [
-					{ projectId: other },
-					{ projectId: other, phaseId },
-					{ projectId: null, title: "Renamed" },
-					// Only this route takes the project from a phase alone.
-					...(kind === "tracker" ? [{ phaseId }] : []),
-				]) {
-					const res = await patch(moving, body);
-					expect(res.status).toBe(400);
-					expect(res.body.error).toBe(LINKED);
-				}
+				const res = await patch(moving, body);
+				expect(res.status).toBe(409);
+				expect(res.body.move.dependencies).toEqual([
+					expect.objectContaining({
+						id: partner.id,
+						direction: role === "predecessor" ? "blocks" : "blocked_by",
+					}),
+				]);
 				expect(await row(moving.id)).toEqual(before);
 				expect(await eventCount()).toBe(events);
-			},
-		);
+				expect(await links()).toHaveLength(1);
+
+				const moved = await confirmMove((sent) => patch(moving, sent), body);
+				expect(moved.status).toBe(200);
+				expect(await links()).toEqual([]);
+			}
+		});
 
 		it("still saves changes that keep its project", async () => {
 			const a = await task(kind);
@@ -293,9 +263,9 @@ describe.runIf(process.env.RUN_INTEGRATION)("moving linked tasks", () => {
 			const b = await task("board");
 			await link(a, b);
 			await q("UPDATE cards SET deleted_at = now() WHERE id = $1", [b.id]);
-			const res = await (kind === "board"
-				? confirmMove((sent) => patch(a, sent), { projectId: other })
-				: patch(a, { projectId: other }));
+			const res = await confirmMove((sent) => patch(a, sent), {
+				projectId: other,
+			});
 			expect(res.status).toBe(200);
 			expect((await row(a.id)).project_id).toBe(other);
 		});
@@ -318,13 +288,8 @@ describe.runIf(process.env.RUN_INTEGRATION)("moving linked tasks", () => {
 				await holder.query("COMMIT");
 				return moving;
 			});
-			if (kind === "board") {
-				expect(res.status).toBe(409);
-				expect(res.body.move.dependencies).toMatchObject([{ id: b.id }]);
-			} else {
-				expect(res.status).toBe(400);
-				expect(res.body.error).toBe(LINKED);
-			}
+			expect(res.status).toBe(409);
+			expect(res.body.move.dependencies).toMatchObject([{ id: b.id }]);
 			expect((await row(a.id)).project_id).toBe(project);
 		});
 	});

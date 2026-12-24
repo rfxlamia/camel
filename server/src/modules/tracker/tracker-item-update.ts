@@ -6,6 +6,7 @@ import {
 	runWithAncestors,
 } from "../../lib/ancestor-reopening.js";
 import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
+import { confirmMoveField, projectMoveAnswer } from "../../lib/project-move.js";
 import { findBoardCardByKeyNumber } from "../../lib/work-item-response.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -38,6 +39,8 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 	const parsedReopen = parseWith(reopenAncestorsField, body.reopenAncestors);
 	if (!parsedReopen.ok) return sendValidationError(res, parsedReopen.body);
 	const reopenAncestors = parsedReopen.data;
+	const confirmMove = parseWith(confirmMoveField, body.confirmMove);
+	if (!confirmMove.ok) return sendValidationError(res, confirmMove.body);
 
 	const prefix = await workspacePrefix(db, workspaceId);
 	if (!prefix) return res.status(404).json({ error: "Not found" });
@@ -99,6 +102,7 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 				parsed: parsedBody,
 				statusId: typeof body.statusId === "number" ? body.statusId : undefined,
 				version,
+				confirmMove: confirmMove.data,
 			}),
 		succeeded: (written) => written.kind === "ok",
 	});
@@ -110,6 +114,9 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 	}
 	if (result.kind === "refused") {
 		return sendValidationError(res, { error: result.error });
+	}
+	if (result.kind === "move") {
+		return res.status(409).json(projectMoveAnswer(result.move));
 	}
 	if (result.kind === "conflict") {
 		return res.status(409).json({

@@ -409,12 +409,16 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the log of a sprint", () => {
 			[
 				"Tracker edit",
 				(id) => looseIn(id, "Task"),
-				(t) => h.patch(`/work-items/${t.key}`, { projectId: null }),
+				(t) => h.confirmedPatch(`/work-items/${t.key}`, { projectId: null }),
 			],
 			[
 				"Tracker edit that also completes it",
 				(id) => looseIn(id, "Task"),
-				(t) => setStatus(t.key, "done", { projectId: null }),
+				async (t) =>
+					h.confirmedPatch(`/work-items/${t.key}`, {
+						statusId: await h.statusId("done"),
+						projectId: null,
+					}),
 			],
 			[
 				"Tracker delete",
