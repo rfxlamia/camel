@@ -17,8 +17,8 @@ Source for all: issue #408 body, "Acceptance criteria". Wording is the issue's o
 | AC2 | A one-day phase shows as a marker on the Timeline. | PASS | TrackerTimeline.test + trackerTimelineModel.test (marker for one-day phase, none for spans); e2e collaboration "takes a one-day phase" and timeline "saving a one-day phase outside the calendar range" pass against http://localhost:5313 @ edc1a0b6 |
 | AC3 (amended A1) | Each existing milestone can be converted into a phase with the same project, name and dates, after the existing phases. A name that clashes is shown and the user must rename it. Converting again adds no duplicates, and the old table stays for now. | PASS | `RUN_INTEGRATION=1 make test-focused ... tracker-milestone-convert.integration.test.ts` → 8 passed @ 102276a3 |
 | AC4 | Milestones are gone from the Timeline, forms, project tour and preset texts. | FAILING | — |
-| AC5 | Phase progress is completed tasks divided by eligible tasks. Canceled work is left out and Subtasks are not counted beside their Task. | FAILING | — |
-| AC6 | The Timeline flags tasks outside their phase dates, tasks held up by an unfinished predecessor, and phases with incomplete dates. | FAILING | — |
+| AC5 | Phase progress is completed tasks divided by eligible tasks. Canceled work is left out and Subtasks are not counted beside their Task. | PASS | trackerRollup.test (Task + Subtasks counts once, canceled left out) 21 passed; TrackerTimeline.test chip 50% @ 5d5be4fd |
+| AC6 | The Timeline flags tasks outside their phase dates, tasks held up by an unfinished predecessor, and phases with incomplete dates. | PASS | trackerPhaseRisk.test 10 passed; TrackerTimeline.test 41 passed (outside phase, held up, dates incomplete, closed work not flagged) @ 873499b7 |
 | AC7 | The Timeline shows a forecast end from scheduled tasks. A phase without planned dates shows the span of its tasks as provisional. | FAILING | — |
 | AC8 | A phase is overdue once its end date has passed and it is not completed. | FAILING | — |
 | AC9 | Offer to complete a phase when its eligible work is finished, and never complete it silently. With open tasks it warns and asks for a reason. | FAILING | — |
@@ -51,8 +51,8 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 | C2a1 | Timeline "Add phase" form (single day or span) replaces "Add milestone"; milestones still displayed until C2a2 | — | AC1 | DONE | 574216c0 |
 | C2a2 | One-day phase markers replace milestone markers and lane label; e2e script updated | AC2 | AC1 | DONE | edc1a0b6 |
 | C2b | Remove milestone form, markers, hook, tour and preset texts; Driver.js notice "Milestone is no longer used, please convert into phase" with a convert button and rename on clash (managers only) | AC1, AC4 | — | TODO | — |
-| C3 | Phase progress (server read + UI) | AC5 | — | TODO | — |
-| C4 | Risk flags (reuse #406 dependency store) | AC6 | — | TODO | — |
+| C3 | Phase progress (server read + UI) | AC5 | — | DONE | 5d5be4fd |
+| C4 | Risk flags (reuse #406 dependency store) | AC6 | — | DONE | 873499b7 |
 | C6a | `actual_completed_at`, complete (reason rule) and reopen endpoints, 403 tests | — | AC9, AC10 | TODO | — |
 | C5 | Forecast end, provisional span, overdue | AC7, AC8 | — | TODO | — |
 | C6b | UI: completion offer, open-task warning with reason, late flag, reopen | AC9, AC10 | — | TODO | — |
@@ -81,6 +81,10 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 - 2026-12-25 C2b2 plan reviewed (REVISE; CRITICAL: Driver.js last-step button text is `doneBtnText`; WARNINGs: re-show race, modal give-way, effect deps, focus). All applied. C2b2 DONE 7af03c7e. Verify: ConvertDialog 4, Notice 7, milestoneNotice (real Driver.js) 2, nameClash 3, api 67+24, ProjectPage 180 passed; tsc clean; make check clean. Ardia on http://localhost:5313 (prdemo profile, demo account, own DB): notice popover shows for a manager, dialog shows the clash on "beta" vs phase "Beta" at once, renaming to "Beta launch" converted both milestones after existing phases (positions 2024, 3048, source ids set).
 - 2026-12-25 AC4 reading (flag from review, to be settled by an amendment A2 before the audit): the notice, dialog, list API call, hook and types keep the word "milestone" because A1 requires them; AC4 is read as "gone from the Timeline, forms, project tour and preset texts", with the conversion UI exempt.
 - 2026-12-25 Found while verifying: a phase's date shows one day early when the server zone is ahead of UTC (marker "Dec 24" for a phase dated 2026-12-25). Same root cause as the earlier serializePhase finding. It breaks AC1/AC2/AC3 "same dates" outside UTC, so it becomes hardening chunk C8.
+
+- 2026-12-25 C8 DONE (commit "fix(tracker): keep phase dates when the server zone is not UTC"). Plan reviewed APPROVE with changes. Verify: tracker-phase-serialize.test 3 passed and tracker-milestone-convert.integration 8 passed under TZ=Asia/Jakarta, UTC and America/New_York. Filed #534 (same pattern in work-item serializers, raw due_date, global DATE parser).
+- 2026-12-25 C3 plan reviewed (REVISE: CRITICAL structural parameter type instead of importing the feature type into shared/; applied). C3 DONE 5d5be4fd. rollup() skips items with a parent for every caller; Epic rows are not in these lists (items are cards).
+- 2026-12-25 C4 plan reviewed APPROVE with changes (Subtasks and closed work not flagged, held-up yields to the date conflict, one-day phase counts as complete, predecessor lookup over unfiltered items). C4 DONE 873499b7. Early start confirmed (#406) is not modelled.
 
 ## Amendments
 
