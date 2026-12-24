@@ -73,6 +73,7 @@ import {
 	makeEpic,
 	makePhase,
 	makeProject,
+	makeSprint,
 	persiapan,
 } from "../shared/trackerFixtures.test-support";
 import TrackerProjectPage from "./TrackerProjectPage";
@@ -184,6 +185,7 @@ beforeEach(() => {
 	apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] });
 	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
 	apiMock.listTrackerEpics.mockResolvedValue({ epics: [] });
+	apiMock.listTrackerSprints.mockResolvedValue({ sprints: [] });
 	mockUseParams.mockReturnValue({ projectId: "1" });
 	mockListTrackerProjects.mockResolvedValue([project]);
 	mockListWorkItems.mockResolvedValue([
@@ -2187,6 +2189,34 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 		});
 		act(() => emit({ type: "tracker.project.updated" }));
 		await screen.findByRole("region", { name: "CA-40 Epic" });
+	});
+
+	it("shows a sprint someone else created, and none while planning is off (#409)", async () => {
+		let sprintsEnabled = false;
+		mockListTrackerProjects.mockImplementation(async () => [
+			{ ...project, sprintsEnabled },
+		]);
+		let emit: (event: { type: string }) => void = () => {};
+		mockUseBoard.mockReturnValue({
+			subscribeTrackerEvents: (handler: typeof emit) => {
+				emit = handler;
+				return () => {};
+			},
+		});
+		render(<TrackerProjectPage />, PLANNING);
+		await screen.findByText("Clean slate");
+		expect(apiMock.listTrackerSprints).not.toHaveBeenCalled();
+		expect(screen.queryByRole("heading", { name: "Sprints" })).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Epics" })).toBeNull();
+
+		sprintsEnabled = true;
+		act(() => emit({ type: "tracker.project.updated" }));
+		await screen.findByText(/No sprints yet/);
+		apiMock.listTrackerSprints.mockResolvedValue({
+			sprints: [makeSprint({ id: 60 })],
+		});
+		act(() => emit({ type: "tracker.project.updated" }));
+		await screen.findByRole("region", { name: "Sprint 1" });
 	});
 
 	it("creates a task in the Epic it was added from", async () => {

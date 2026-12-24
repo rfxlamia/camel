@@ -1,7 +1,7 @@
 import { type RefObject, useId, useRef, useState } from "react";
 import { ModalDialog } from "../../shared/ModalDialog";
 import { FormField, Input, Textarea } from "../../shared/ui";
-import { epicSaveError, isVersionConflict } from "./epicState";
+import { isVersionConflict, versionedSaveError } from "./projectSaveError";
 import {
 	primaryButtonClass,
 	secondaryButtonClass,
@@ -71,7 +71,7 @@ export function TrackerEpicDialog({
 		} catch (err) {
 			if (isVersionConflict(err)) setConflicted(true);
 			setError(
-				epicSaveError(
+				versionedSaveError(
 					err,
 					"Couldn't save the Epic.",
 					"Someone else changed this Epic first. Check it, then save again.",

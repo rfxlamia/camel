@@ -21,3 +21,18 @@ export function projectSaveError(
 	if (status >= 500) return `${failure} Try again.`;
 	return status === 409 ? conflict : (err as ApiError).message;
 }
+
+export const isVersionConflict = (err: unknown) =>
+	err instanceof ApiError && err.code === "version_conflict";
+
+/** The server's reason for a refusal, or advice when there is none. */
+export function versionedSaveError(
+	err: unknown,
+	failure: string,
+	conflict: string,
+) {
+	if (isVersionConflict(err)) return conflict;
+	const status = failureStatus(err);
+	if (status === 0) return `${failure} Check your connection and try again.`;
+	return status >= 500 ? `${failure} Try again.` : (err as ApiError).message;
+}

@@ -97,6 +97,25 @@ export interface TrackerEpic {
 	updatedAt: string;
 }
 
+export type SprintState = "planned" | "running" | "ended";
+
+/** A short cycle of work in one project (#409). */
+export interface TrackerSprint {
+	id: number;
+	projectId: number;
+	number: number;
+	name: string;
+	goal: string;
+	/** Planned dates (YYYY-MM-DD). */
+	startDate: string | null;
+	endDate: string | null;
+	/** When it really started and ended. */
+	startedAt: string | null;
+	endedAt: string | null;
+	state: SprintState;
+	version: number;
+}
+
 /** A named date span on a project's timeline (#237). */
 export interface TrackerMilestone {
 	id: number;

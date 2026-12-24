@@ -100,6 +100,7 @@ export type {
 	TrackerItemAssignee,
 	TrackerPhase,
 	TrackerProject,
+	TrackerSprint,
 	TrackerStatusCategory,
 	TrackerVocabulary,
 	TrackerVocabularyKind,

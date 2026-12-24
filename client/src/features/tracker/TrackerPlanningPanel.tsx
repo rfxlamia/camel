@@ -1,5 +1,5 @@
 import { Plus, Target } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
 import {
 	buttonPrimaryClass,
@@ -7,9 +7,10 @@ import {
 } from "../../shared/atomClasses";
 import EmptyState from "../../shared/EmptyState";
 import { useShowToast } from "../../shared/ToastContext";
-import { epicSaveError } from "./epicState";
+import { versionedSaveError } from "./projectSaveError";
 import { type EpicDraft, TrackerEpicDialog } from "./TrackerEpicDialog";
 import { TrackerEpicSection } from "./TrackerEpicSection";
+import { TrackerSprintsPanel } from "./TrackerSprintsPanel";
 import type {
 	EpicState,
 	TrackerEpic,
@@ -28,7 +29,7 @@ interface Props {
 	onAddTask: (epicId: number) => void;
 }
 
-/** The project's Epics. Render it under a `key` of the project id. */
+/** The project's sprints, if it uses them, and its Epics. Render it under a `key` of the project id. */
 export function TrackerPlanningPanel({
 	workspaceId,
 	project,
@@ -41,6 +42,8 @@ export function TrackerPlanningPanel({
 	const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
 	const [dialog, setDialog] = useState<"create" | number | null>(null);
 	const newEpicRef = useRef<HTMLButtonElement>(null);
+	const headingId = useId();
+	const sprintsEnabled = project.sprintsEnabled ?? false;
 	const editing = epics.find((epic) => epic.id === dialog);
 
 	const itemsByEpic = useMemo(() => {
@@ -81,7 +84,7 @@ export function TrackerPlanningPanel({
 			);
 		} catch (err) {
 			showToast(
-				epicSaveError(
+				versionedSaveError(
 					err,
 					"Couldn't change the state.",
 					"Someone else changed this Epic first. This is the latest version.",
@@ -96,15 +99,15 @@ export function TrackerPlanningPanel({
 			ref={newEpicRef}
 			type="button"
 			onClick={() => setDialog("create")}
-			className={`${epics.length === 0 ? buttonPrimaryClass : buttonSecondaryClass} any-pointer-coarse:min-h-11`}
+			className={`${epics.length === 0 && !sprintsEnabled ? buttonPrimaryClass : buttonSecondaryClass} any-pointer-coarse:min-h-11`}
 		>
 			<Plus size={15} aria-hidden />
 			New epic
 		</button>
 	);
 
-	return (
-		<div className="col-span-full flex min-w-0 flex-col gap-3 self-stretch px-4 pb-6 md:px-6">
+	const content = (
+		<>
 			{failed && (
 				<div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
 					<p className="text-error-700">Couldn't load this project's Epics.</p>
@@ -120,7 +123,12 @@ export function TrackerPlanningPanel({
 			{!loaded && !failed && (
 				<p className="py-8 text-center text-muted text-sm">Loading…</p>
 			)}
-			{loaded && epics.length === 0 && (
+			{loaded && epics.length === 0 && sprintsEnabled && (
+				<p className="text-muted text-sm">
+					No Epics yet. An Epic gathers the tasks behind one outcome.
+				</p>
+			)}
+			{loaded && epics.length === 0 && !sprintsEnabled && (
 				<EmptyState
 					icon={Target}
 					title="Clean slate"
@@ -131,7 +139,7 @@ export function TrackerPlanningPanel({
 			)}
 			{loaded && epics.length > 0 && (
 				<>
-					<div>{newEpicButton}</div>
+					{!sprintsEnabled && <div>{newEpicButton}</div>}
 					{epics.map((epic) => (
 						<TrackerEpicSection
 							key={epic.id}
@@ -147,6 +155,28 @@ export function TrackerPlanningPanel({
 						/>
 					))}
 				</>
+			)}
+		</>
+	);
+
+	return (
+		<div className="col-span-full flex min-w-0 flex-col gap-3 self-stretch px-4 pb-6 md:px-6">
+			<TrackerSprintsPanel workspaceId={workspaceId} project={project} />
+			{sprintsEnabled ? (
+				<section
+					aria-labelledby={headingId}
+					className="mt-5 flex flex-col gap-3"
+				>
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<h2 id={headingId} className="font-bold text-content text-md">
+							Epics
+						</h2>
+						{loaded && newEpicButton}
+					</div>
+					{content}
+				</section>
+			) : (
+				content
 			)}
 			{dialog === "create" && (
 				<TrackerEpicDialog
