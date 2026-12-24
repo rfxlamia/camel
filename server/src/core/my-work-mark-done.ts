@@ -98,7 +98,7 @@ async function readAuthorizedItem(
 		.where("workspace_id", "=", input.workspaceId)
 		.where("key_number", "=", input.keyNumber)
 		.where("deleted_at", "is", null)
-		.where("item_type", "=", "task")
+		.where("item_type", "<>", "epic")
 		.where("column_id", input.source === "board" ? "is not" : "is", null)
 		.forUpdate()
 		.executeTakeFirst();
