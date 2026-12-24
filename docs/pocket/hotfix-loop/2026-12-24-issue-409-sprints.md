@@ -46,8 +46,8 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C5b | Client: dragging Tasks, and adding a Task in a sprint | AC2 | AC12 | DONE | 186ec655 |
 | C6a | Server: start a sprint, one running per project, rules for a running sprint, refusals for turning off and deleting the project | — | AC1, AC3, AC10, AC12 | DONE | e5d1f058 |
 | C6b | Server: the append-only sprint log and its triggers, with the actor and a test per write path, also for a Task created in a running sprint; start writes the original scope with key and title | — | AC4 | DONE | 9a6f91cb |
-| C7 | Server: end a sprint with carry-over, safe against concurrent changes | — | AC1, AC5, AC10, AC12 | IN_PROGRESS | — |
-| C8 | Server: history of ended sprints | — | AC6, AC10 | TODO | — |
+| C7 | Server: end a sprint with carry-over, safe against concurrent changes | — | AC1, AC5, AC10, AC12 | DONE | f19cf770 |
+| C8 | Server: history of ended sprints | — | AC6, AC10 | IN_PROGRESS | — |
 | C9 | Client: start, overdue, the question before taking out a completed Task | AC3, AC4 | AC1, AC12 | TODO | — |
 | C10a | Client: End sprint with summary and choices | AC1, AC5 | AC12 | TODO | — |
 | C10b | Client: history of ended sprints | AC6 | AC12 | TODO | — |
@@ -208,6 +208,30 @@ Files: `schema.sql`, `types-tracker.ts`, `lib/sprint-log-actor.ts` (new), the pa
 - 2026-12-24 C6b DONE 9a6f91cb. With `RUN_INTEGRATION=1`: `tracker-sprint-log` 27 passed, `issue-state` 13, `tracker-sprint-start` 17, `tracker-sprint-membership` 9, `tracker-task-sprints` 17, `tracker-item-create-sprint` 9, `tracker-subtasks` 27, `tracker-epic-links` 17, `tracker-ancestor-reopening` 29, `tracker-subtask-completion` 19, `tracker-writes.merged` 13, `cards-mutations` 9, `columns-delete-remap` 2, `columns-is-done-remap` 13, `my-work` 10 and 8. All server unit tests: 1929 passed. `make check`, `make typecheck` → exit 0; the migration ran twice.
 - Two deviations from the spec's design, same behaviour: the trigger also writes `added` and `removed` for the sprint endpoints, so one place covers every path; the key is stored as its number and the workspace name, and formatted when read, so SQL holds no copy of the prefix rules. A later change of `derivePrefix` itself would show in old histories.
 - Four unit suites with a fake transaction mock `setSprintLogActor`. No AC completed.
+
+- 2026-12-24 C7 plan review round 1: BLOCKED, 1 CRITICAL (card versions do not change when a sprint ends, so a member with an old view could take a Task out of the sprint it was carried to). Fixed with `fromSprintId`.
+- 2026-12-24 C7 plan review round 2: APPROVED, 0 CRITICAL, 1 WARNING (client tests that compare the whole body), applied. Destinations are read without a lock, because the project row already covers them.
+
+### C7 reviewed plan (round 2)
+
+Reading the history is C8, the dialog is C10a.
+
+1. **`POST /tracker/sprints/:id/end`**, body `{ version, moveTo, tasks? }`: `moveTo` is `null` (No sprint), a sprint id, or `"new"`, for all open Tasks; `tasks: [{ id, moveTo }]` holds single choices by card id. `moveTo` is required, ids are bounded by `MAX_ID`, and a card id may appear once (400). In a new `tracker-sprint-end.ts`, run by `retryWhileBusy`. `lockSprint` first (workspace share, project row, 403, 404, `sprints_off`, sprint row). Then: ended → 409 `sprint_ended` (S4.6, S1.5); planned → 409 `not_running` "This sprint is not running."; stale version → 409.
+2. **Tasks and destinations**: lock the sprint's cards in id order NOWAIT, then read their status with a second statement, so a status change that holds a card is waited for and decided on (S4.4). Completed and canceled Tasks stay as results. Each open Task follows its own choice, else `moveTo`; choices for Tasks that are not open Tasks of this sprint are ignored. A sprint id in `moveTo` is always checked, also when no Task is open; one in `tasks` only for an open Task of this sprint. Each must be a planned, live sprint of this project, else 409 `bad_destination` "That sprint can no longer take tasks. Choose another." and nothing changes (S4.5). All of them are checked before the first write, because a refusal returned from the transaction commits it. `"new"` creates one planned sprint with the next automatic name, once, and only when a Task goes there; `createSprint`'s insert and its activity row move into a shared function.
+3. **The change, in this order in one transaction** (S4.3): set `ended_at = clock_timestamp()` and bump the version, so the log trigger stays silent from here; write `closed` for each completed or canceled Task and `moved_on` with the destination's name for each open one, with their current title and key; then clear `sprint_id` of the closed ones and move the open ones behind the last Task of their destination, in their old order (S4.2); without a sprint they get no position, as when a member takes a Task out. Each card is updated once. No status, column, position or card version changes. Record `tracker_sprint_ended` with the counts and publish `tracker.project.updated` after commit. The answer holds the ended sprint, the created one or null, and the numbers completed, canceled and moved.
+4. **Stale Planning requests (S4.8)**: because card versions stay, a member who still sees a Task in the ended sprint could take it out of the sprint it was carried to. `PATCH /work-items/:key/sprint` gains the optional `fromSprintId`, the sprint the person saw the Task in, and `lockSprints` reads it with the other two. It answers 409 `sprint_ended` when that one has ended; a deleted one is no conflict, as today. Planning (`useTaskPlanning.ts`, `trackerSprintApi.ts`) always sends it. `tracker-task-sprint-write.ts` is at 299 lines, so its order helpers (`loadSiblings`, `respace`, `positionAt`) move to `tracker-task-sprint-place.ts`.
+5. **Shared code**: `tracker-sprint-events.ts` (new) writes log rows for given Tasks and a kind; starting uses it for `in_scope`.
+6. **Tests**, new `tracker-sprint-end.integration.test.ts` (BASE 2660): S4.1 numbers and default; S4.2 planned sprint with Tasks, new sprint, single choices, order; S4.3 a forced failure after the new sprint exists (a temporary trigger on `tracker_sprint_events`) leaves no change, and the next sprint does not start; S4.4 with a completion held open during the request, a Task added later, a choice for a Task that left; S4.5 deleted, ended, own and foreign destination, also with no open Task, for a single choice, and next to `"new"` (no sprint is left behind); duplicate ids and a missing `moveTo` get 400; S4.6 in sequence and at once; S4.7 many rounds with concurrent complete, add, take out, reorder and create beside the end: no 500, `tasks_busy` allowed, no open Task in the ended sprint, no row after `closed`/`moved_on`, and the log agrees with every answer; S4.8 assign, order and take out with a stale view (`fromSprintId`), edit, delete and start of an ended sprint get 409, and none of its Tasks still has it; S4.9 a reopened Task shows under No sprint and the log is unchanged; S1.7 403, S1.9 404, S1.10 off.
+
+Bullets 4 and 5 are the review's fix and a move of code; the chunk stays one endpoint.
+
+Files: `tracker-sprint-end.ts`, `tracker-sprint-events.ts` (new), `tracker-sprint-start.ts`, `tracker-sprint-store.ts`, `tracker-sprint-rows.ts` (codes), `tracker-sprint-schemas.ts`, `tracker-sprints.ts`, `lib/helpers.ts`, `tracker-task-sprint-write.ts`, `tracker-task-sprint-place.ts` (new), client `useTaskPlanning.ts` and `trackerSprintApi.ts`, tests.
+
+### C7 result
+
+- 2026-12-24 C7 DONE f19cf770. With `RUN_INTEGRATION=1`: `tracker-sprint-end` 13 passed, `tracker-sprints` 15, `tracker-sprint-start` 17, `tracker-sprint-log` 27, `tracker-task-sprints` 17, `tracker-item-create-sprint` 9, `tracker-sprint-membership` 9. Client: `useTaskPlanning.test.ts` 19, `TrackerPlanningGroups.test.tsx` 19. `make check`, `make typecheck` → exit 0.
+- S4.7 ran 12 rounds of an end beside a completion, an addition, a take-out, a reorder and a creation: no 500, no open Task left behind, and the log agreed with every answer. No deadlock surfaced; the spec's open claim rests on these rounds. No AC completed.
+- For C8: a `closed` row does not say completed or canceled; the last status row of that Task before it does.
 
 ## Amendments
 
