@@ -47,8 +47,8 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C6a | Server: start a sprint, one running per project, rules for a running sprint, refusals for turning off and deleting the project | — | AC1, AC3, AC10, AC12 | DONE | e5d1f058 |
 | C6b | Server: the append-only sprint log and its triggers, with the actor and a test per write path, also for a Task created in a running sprint; start writes the original scope with key and title | — | AC4 | DONE | 9a6f91cb |
 | C7 | Server: end a sprint with carry-over, safe against concurrent changes | — | AC1, AC5, AC10, AC12 | DONE | f19cf770 |
-| C8 | Server: history of ended sprints | — | AC6, AC10 | IN_PROGRESS | — |
-| C9 | Client: start, overdue, the question before taking out a completed Task | AC3, AC4 | AC1, AC12 | TODO | — |
+| C8 | Server: history of ended sprints | — | AC6, AC10 | DONE | 367139bb |
+| C9 | Client: start, overdue, the question before taking out a completed Task | AC3, AC4 | AC1, AC12 | IN_PROGRESS | — |
 | C10a | Client: End sprint with summary and choices | AC1, AC5 | AC12 | TODO | — |
 | C10b | Client: history of ended sprints | AC6 | AC12 | TODO | — |
 | C11 | Notifications to managers, server and inbox | AC7 | — | TODO | — |
@@ -232,6 +232,23 @@ Files: `tracker-sprint-end.ts`, `tracker-sprint-events.ts` (new), `tracker-sprin
 - 2026-12-24 C7 DONE f19cf770. With `RUN_INTEGRATION=1`: `tracker-sprint-end` 13 passed, `tracker-sprints` 15, `tracker-sprint-start` 17, `tracker-sprint-log` 27, `tracker-task-sprints` 17, `tracker-item-create-sprint` 9, `tracker-sprint-membership` 9. Client: `useTaskPlanning.test.ts` 19, `TrackerPlanningGroups.test.tsx` 19. `make check`, `make typecheck` → exit 0.
 - S4.7 ran 12 rounds of an end beside a completion, an addition, a take-out, a reorder and a creation: no 500, no open Task left behind, and the log agreed with every answer. No deadlock surfaced; the spec's open claim rests on these rounds. No AC completed.
 - For C8: a `closed` row does not say completed or canceled; the last status row of that Task before it does.
+
+- 2026-12-24 C8 plan review round 1: APPROVED, 0 CRITICAL, 0 WARNING. Its test and typing notes were applied. For C10b/C14b: the client must also load ended sprints while planning is off.
+
+### C8 reviewed plan
+
+The list endpoint already returns ended sprints, latest first, with name, goal, planned dates, actual start and end, also while sprint planning is off. Only the Tasks are missing. The client is C10b.
+
+1. **`GET /tracker/sprints/:id/history`** for any member of the workspace: `{ tasks: [{ id, key, title, fromStart, outcome, destination }] }`, in a new `tracker-sprint-history.ts`. 404 when the sprint is missing, not ended, or its project is deleted or in another workspace. It does not look at `sprints_enabled` (S1.10, S8.2).
+2. **One row per Task, from `tracker_sprint_events` only** (never `cards`, so no later change shows, S5.2). Rows are read in id order and folded by `card_id`: `fromStart` is true with an `in_scope` row; the last row gives title, key (`formatCardKey` of its workspace name and number) and outcome: `removed`; `moved_on` with `destination` (null is "No sprint"); `closed` becomes `completed` or `canceled`, by the Task's last status row before it. Added and later removed is `removed`; removed and added again follows its last row.
+3. **Order**: Tasks from the start first, in scope order, then added ones in the order they joined.
+4. **Tests**, new `tracker-sprint-history.integration.test.ts` (BASE 2670), through the API: all outcomes with both origins, a Task removed and added again, completed then canceled, renamed before the end and before leaving; S5.2: read, then rename, reopen, move to another project and delete Tasks, delete a column with a Task, rename the workspace, rename and delete the destination sprint, and read the same again; readable by a plain member and while planning is off; 404 for planned, running, missing, foreign and deleted-project sprints; a bad id is 400.
+
+Files: `tracker-sprint-history.ts` (new), `tracker-sprints.ts` (route), tests.
+
+### C8 result
+
+- 2026-12-24 C8 DONE 367139bb. With `RUN_INTEGRATION=1`: `tracker-sprint-history` 4 passed. `make check` and the server type check → exit 0. No AC completed; AC6 needs the client.
 
 ## Amendments
 
