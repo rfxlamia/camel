@@ -2548,7 +2548,8 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		await filterField();
 		const phase = (name: string) => within(screen.getByTestId(`phase-${name}`));
 		expect(phase("Persiapan").queryByText("Finished")).toBeNull();
-		expect(phase("Persiapan").getByText("On track")).toBeTruthy();
+		// Its end date has passed and it is not completed (#408).
+		expect(phase("Persiapan").getByText("Overdue")).toBeTruthy();
 		expect(phase("Persiapan").getByText("100%")).toBeTruthy();
 		expect(phase("Pengembangan").getByText("Overdue")).toBeTruthy();
 		expect(headerContent().getByText("33%")).toBeTruthy();

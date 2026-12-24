@@ -1,4 +1,3 @@
-import { TriangleAlert } from "lucide-react";
 import { useId } from "react";
 import { formatDueDate } from "../../shared/boardViewUtils";
 import {
@@ -19,7 +18,7 @@ import {
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import { rollup } from "../../shared/trackerRollup";
 import { TrackerConnectorList } from "./TrackerConnectorList";
-import { TrackerProgressChip } from "./TrackerProgressBar";
+import { TrackerPhaseAside } from "./TrackerPhaseAside";
 import { TrackerRoadmapItem } from "./TrackerRoadmapItem";
 import { TrackerTimelineRow } from "./TrackerTimelineRow";
 import "./trackerRoadmap.css";
@@ -30,6 +29,7 @@ import {
 	findConflicts,
 } from "./trackerDependencyConflicts";
 import { phaseDatesIncomplete, taskRisks } from "./trackerPhaseRisk";
+import { phaseSchedule } from "./trackerPhaseSchedule";
 import {
 	buildTimeline,
 	layoutMarkerLabels,
@@ -81,17 +81,20 @@ export function TrackerTimeline({
 		placePhaseMarkers(project.phases, windowStart, days),
 		days,
 	);
-	const groups = timeline.groups.map((g) => ({
-		...g,
-		labelId: `${idBase}-phase-${g.key}`,
-		palette: getTrackerPalette(g.phaseId),
-		all: [...g.rows, ...g.unscheduled],
-		rollup: rollup(allItemsByPhase.get(g.phaseId) ?? []),
-		datesIncomplete: (() => {
-			const phase = project.phases.find((p) => p.id === g.phaseId);
-			return phase ? phaseDatesIncomplete(phase) : null;
-		})(),
-	}));
+	const groups = timeline.groups.map((g) => {
+		const phase = project.phases.find((p) => p.id === g.phaseId);
+		const allOfPhase = allItemsByPhase.get(g.phaseId) ?? [];
+		return {
+			...g,
+			labelId: `${idBase}-phase-${g.key}`,
+			palette: getTrackerPalette(g.phaseId),
+			all: [...g.rows, ...g.unscheduled],
+			rollup: rollup(allOfPhase),
+			phase,
+			schedule: phase ? phaseSchedule(phase, allOfPhase, today) : null,
+			datesIncomplete: phase ? phaseDatesIncomplete(phase) : null,
+		};
+	});
 	// All items, not only those with a row or a bar here.
 	const conflicts = findConflicts([...allItemsByPhase.values()].flat(), links);
 	const conflictTexts = conflictTextBySuccessor(conflicts);
@@ -160,18 +163,12 @@ export function TrackerTimeline({
 							dotClassName={g.palette.dot}
 							bandClassName={g.palette.surface}
 							aside={
-								<>
-									{g.datesIncomplete && (
-										<span
-											title={g.datesIncomplete}
-											className="mr-1.5 inline-flex items-center gap-1 text-error-600 text-xs"
-										>
-											<TriangleAlert size={12} aria-hidden />
-											Dates incomplete
-										</span>
-									)}
-									<TrackerProgressChip rollup={g.rollup} />
-								</>
+								<TrackerPhaseAside
+									phase={g.phase}
+									schedule={g.schedule}
+									datesIncomplete={g.datesIncomplete}
+									rollup={g.rollup}
+								/>
 							}
 						>
 							{g.all.map((row) => (

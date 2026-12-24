@@ -42,10 +42,14 @@ export function rollup(allItems: Countable[]): RollupResult {
 	};
 }
 
-export function isTaskOverdue(item: TrackerItem): boolean {
+function lateOn(item: TrackerItem, today: string): boolean {
 	if (item.endDate == null) return false;
 	if (isCompleted(item) || isCanceled(item)) return false;
-	return item.endDate < todayISODate();
+	return item.endDate < today;
+}
+
+export function isTaskOverdue(item: TrackerItem): boolean {
+	return lateOn(item, todayISODate());
 }
 
 export function deriveBounds(items: TrackerItem[]): {
@@ -91,26 +95,19 @@ export function sectionBounds(
 	return phaseBounds(phase, items);
 }
 
-function allTasksDoneOrCanceled(items: TrackerItem[]): boolean {
-	return (
-		items.length > 0 &&
-		items.every((item) => isCompleted(item) || isCanceled(item))
-	);
-}
-
+/**
+ * A phase is overdue once its end date has passed and it is not completed,
+ * even when all its tasks are done (#408). A completed phase is never overdue;
+ * an open phase with a late task still is.
+ */
 export function isPhaseOverdue(
 	phase: TrackerPhase,
 	items: TrackerItem[],
+	today: string = todayISODate(),
 ): boolean {
-	if (items.some(isTaskOverdue)) return true;
-	if (
-		phase.endDate !== null &&
-		phase.endDate < todayISODate() &&
-		!allTasksDoneOrCanceled(items)
-	) {
-		return true;
-	}
-	return false;
+	if (phase.completedOn != null) return false;
+	if (phase.endDate !== null && phase.endDate < today) return true;
+	return items.some((item) => lateOn(item, today));
 }
 
 export function isProjectOverdue(

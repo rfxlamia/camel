@@ -508,6 +508,90 @@ describe("timeline risk flags (#408)", () => {
 	});
 });
 
+describe("timeline schedule chips (#408)", () => {
+	function renderPhase(
+		patch: Record<string, unknown>,
+		items: WorkItem[],
+		today = "2026-12-09",
+	) {
+		const p = {
+			id: 1,
+			phases: [{ ...phase(10, "Design", 1), ...patch }],
+		} as unknown as TrackerProject;
+		render(
+			<TrackerTimeline
+				project={p}
+				itemsByPhase={new Map([[10, items]])}
+				windowStart="2026-12-07"
+				days={14}
+				today={today}
+			/>,
+		);
+		return phaseGroups("Design").sidebar;
+	}
+
+	it("says a phase is overdue after its end date, even with all tasks done", () => {
+		const sidebar = renderPhase(
+			{ startDate: "2026-12-01", endDate: "2026-12-05" },
+			[
+				item({
+					id: 1,
+					status: done,
+					startDate: "2026-12-02",
+					endDate: "2026-12-04",
+				}),
+			],
+		);
+		expect(within(sidebar).getByTestId("phase-overdue").textContent).toBe(
+			"Overdue",
+		);
+	});
+
+	it("does not say overdue for a completed phase or one that ends today", () => {
+		const completed = renderPhase(
+			{
+				startDate: "2026-12-01",
+				endDate: "2026-12-05",
+				completedOn: "2026-12-06",
+			},
+			[],
+		);
+		expect(within(completed).queryByTestId("phase-overdue")).toBeNull();
+		cleanup();
+		const today = renderPhase(
+			{ startDate: "2026-12-01", endDate: "2026-12-09" },
+			[],
+		);
+		expect(within(today).queryByTestId("phase-overdue")).toBeNull();
+	});
+
+	it("shows a forecast end later than planned, and nothing when it equals the plan", () => {
+		const late = renderPhase(
+			{ startDate: "2026-12-01", endDate: "2026-12-10" },
+			[item({ id: 1, startDate: "2026-12-08", endDate: "2026-12-15" })],
+		);
+		expect(within(late).getByTestId("phase-forecast").textContent).toBe(
+			"Forecast end Dec 15 (later than planned)",
+		);
+		cleanup();
+		const same = renderPhase(
+			{ startDate: "2026-12-01", endDate: "2026-12-10" },
+			[item({ id: 1, startDate: "2026-12-08", endDate: "2026-12-10" })],
+		);
+		expect(within(same).queryByTestId("phase-forecast")).toBeNull();
+	});
+
+	it("shows the Tasks' span as provisional when the phase has no planned dates", () => {
+		const sidebar = renderPhase({}, [
+			item({ id: 1, startDate: "2026-12-08", endDate: "2026-12-12" }),
+		]);
+		expect(
+			within(sidebar).getByTestId("phase-provisional").textContent,
+		).toContain("Provisional Dec 8");
+		expect(within(sidebar).getByTestId("phase-dates-incomplete")).toBeTruthy();
+	});
+});
+
 describe("timeline phase progress (#408)", () => {
 	it("counts a Task once and leaves its Subtasks out", () => {
 		const parent = { id: 1, key: "T-1", title: "Item 1" };
