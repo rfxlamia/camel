@@ -56,6 +56,7 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 | C6a | `actual_completed_at`, complete (reason rule) and reopen endpoints, 403 tests | — | AC9, AC10 | TODO | — |
 | C5 | Forecast end, provisional span, overdue | AC7, AC8 | — | TODO | — |
 | C6b | UI: completion offer, open-task warning with reason, late flag, reopen | AC9, AC10 | — | TODO | — |
+| C8 | Phase dates must not shift with the server time zone (serializePhase/formatDate) | — | AC1, AC2, AC3 | TODO | — |
 | C7 | Order, edit and permission regression across all phase endpoints | AC11 | — | TODO | — |
 
 ## Log
@@ -75,6 +76,11 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 - 2026-12-25 Mistake fixed: the C2a1 commit included Biome reformatting of 9 unrelated client files (I ran `biome check --write src`). Reverted to origin/main content in its own commit (bypassed the pre-commit formatter, which would have reformatted them again); from now on Biome runs on touched files only.
 - 2026-12-25 C2a2 DONE edc1a0b6. Verify: client tests TrackerTimelinePanel 9, TrackerTimeline 36, trackerTimelineModel 13, GanttSidebar 2, TrackerProjectPage 180, BoardTimelinePanel 7 passed; tsc clean; make check clean; e2e timeline + collaboration pass except two "#468 empty project" tests that fail to centre/tap in this stack (see below).
 - 2026-12-25 Open: e2e "an empty project centres its empty state" and "the floating button leaves Create reachable" (#468) fail on this branch's stack; not yet shown to be pre-existing. Check against main before the PR.
+
+- 2026-12-25 C2b1 DONE (commit "refactor(tracker): drop milestone wording and client calls"). Plan review REVISE (CRITICAL: planning-preset e2e title; WARNING: ui-screenshots-collab seed, docs, hook callers) all applied. Verify: api 67+24, Tour 17, PresetDialog 36, TimelinePanel 9, FormControls 11, PlanningGroups 36, ProjectPage 180 passed; tsc clean; make check clean.
+- 2026-12-25 C2b2 plan reviewed (REVISE; CRITICAL: Driver.js last-step button text is `doneBtnText`; WARNINGs: re-show race, modal give-way, effect deps, focus). All applied. C2b2 DONE 7af03c7e. Verify: ConvertDialog 4, Notice 7, milestoneNotice (real Driver.js) 2, nameClash 3, api 67+24, ProjectPage 180 passed; tsc clean; make check clean. Ardia on http://localhost:5313 (prdemo profile, demo account, own DB): notice popover shows for a manager, dialog shows the clash on "beta" vs phase "Beta" at once, renaming to "Beta launch" converted both milestones after existing phases (positions 2024, 3048, source ids set).
+- 2026-12-25 AC4 reading (flag from review, to be settled by an amendment A2 before the audit): the notice, dialog, list API call, hook and types keep the word "milestone" because A1 requires them; AC4 is read as "gone from the Timeline, forms, project tour and preset texts", with the conversion UI exempt.
+- 2026-12-25 Found while verifying: a phase's date shows one day early when the server zone is ahead of UTC (marker "Dec 24" for a phase dated 2026-12-25). Same root cause as the earlier serializePhase finding. It breaks AC1/AC2/AC3 "same dates" outside UTC, so it becomes hardening chunk C8.
 
 ## Amendments
 
