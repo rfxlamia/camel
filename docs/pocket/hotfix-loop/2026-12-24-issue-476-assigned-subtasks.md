@@ -217,6 +217,8 @@ Left to other issues: conversion, changing a Subtask's parent, archive, guided d
   - Epics that are already Done over such a Subtask stay as they are. The client shows the server's reason for a refused state, by its text or code, and needs no new control.
   - Tests first in `tracker-epic-reopening.integration.test.ts`: refused with one and two open Subtasks and nothing stored; allowed after they are finished, canceled or deleted; marking Done at the same time as opening the canceled Task's Subtask never ends with both. Then the tracker integration suites, `make check`, `make test-gate`, and an independent check of the diff.
 - 2026-12-24 C14 DONE 91d68aed. Verify: "is refused while a Subtask is open there" and "waits for a Subtask that is being opened" fail on the old code and pass now; the status is never NULL, so that case has no test.
+- 2026-12-24 Final check of C14 by a new independent reviewer: PASS (0 CRITICAL, 0 WARNING). Evidence on 91d68aed: `make test-gate` → server 1929 and client 3368 passed; all server integration suites → 2857 passed, none failed; `subtasks` and `planning-epics` e2e → passed; `make check` → exit 0.
+- 2026-12-24 The random 404s are explained. Three of four gate runs on 91d68aed failed in one or two HTTP tests, in other files each time. A preload that only records ports showed why: a run without a clash passed, and a run where supertest got one port that another local program held on 127.0.0.1 had exactly one failure. This is the open cause in #321 and not this branch.
 
 ## Amendments
 
