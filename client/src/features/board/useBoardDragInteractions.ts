@@ -11,6 +11,7 @@ import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useCallback, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
 import type { useShowToast } from "../../shared/ToastContext";
+import { followUpWorkItem } from "../../shared/workItemMutations";
 import type { Card, Column } from "../../types";
 import type { useBoard } from "./BoardContext";
 import { moveCardToColumn, revertCardMove } from "./boardColumnMoves";
@@ -86,6 +87,7 @@ export function useBoardDragInteractions({
 					version: card.version,
 					...(hasSubtaskCards(currentColumns) && { withSubtasks: true }),
 				});
+				followUpWorkItem(activeWorkspaceId, card, updated);
 				applyColumns((cols) =>
 					cols.map((col) => ({
 						...col,
@@ -236,22 +238,22 @@ export function useBoardDragInteractions({
 			snapshotRef.current = null;
 			return;
 		}
-		const version = before
-			? findColumnOfCard(before, cardId)?.cards.find((c) => c.id === cardId)
-					?.version
-			: undefined;
+		const cardBefore = before
+			?.flatMap((c) => c.cards)
+			.find((c) => c.id === cardId);
 		if (activeWorkspaceId === null) {
 			revert();
 			return;
 		}
 		try {
 			cancelScheduledRefresh();
-			await api.moveCard(activeWorkspaceId, cardId, {
+			const moved = await api.moveCard(activeWorkspaceId, cardId, {
 				toColumnId: col.id,
 				index,
-				version,
+				version: cardBefore?.version,
 				...(hasSubtaskCards(columns) && { withSubtasks: true }),
 			});
+			followUpWorkItem(activeWorkspaceId, cardBefore, moved);
 			snapshotRef.current = null;
 			await refresh();
 		} catch (err) {

@@ -16,12 +16,13 @@ vi.stubGlobal("EventSource", MockEventSource);
 import { apiMock } from "../../shared/apiMock.test-support";
 import { PresenceProvider } from "../../shared/PresenceContext";
 import { ToastProvider } from "../../shared/ToastContext";
+import { WorkItemPromptHost } from "../../shared/WorkItemPromptHost";
 import { useWorkspace, WorkspaceProvider } from "../../shared/WorkspaceContext";
 import { BoardProvider, useBoard } from "./BoardContext";
 import { writeShowBoardSubtasks } from "./boardSubtaskPrefs";
 
 function Probe() {
-	const { columns, showSubtasks, setShowSubtasks } = useBoard();
+	const { columns, showSubtasks, setShowSubtasks, deleteCard } = useBoard();
 	const { switchWorkspace } = useWorkspace();
 	return (
 		<>
@@ -31,6 +32,9 @@ function Probe() {
 			</output>
 			<button type="button" onClick={() => setShowSubtasks(!showSubtasks)}>
 				Toggle
+			</button>
+			<button type="button" onClick={() => void deleteCard(8)}>
+				Delete
 			</button>
 			<button type="button" onClick={() => switchWorkspace(9)}>
 				Switch
@@ -47,6 +51,7 @@ async function renderProbe() {
 					<PresenceProvider>
 						<BoardProvider>
 							<Probe />
+							<WorkItemPromptHost />
 						</BoardProvider>
 					</PresenceProvider>
 				</WorkspaceProvider>
@@ -137,4 +142,29 @@ it("follows a card edited on its own page, which sends a tracker event", async (
 	} finally {
 		vi.useRealTimers();
 	}
+});
+
+it("offers to complete the Task whose last open Subtask was deleted", async () => {
+	const board = await apiMock.getBoard();
+	const status = { id: 3, name: "To do", category: "unstarted" };
+	const parent = { id: 2, key: "CA-2", title: "Dark mode" };
+	apiMock.getBoard.mockResolvedValue({
+		...board,
+		columns: [
+			{ id: 1, title: "To do", cards: [{ id: 8, version: 6, status, parent }] },
+		],
+	});
+	apiMock.getWorkItem.mockResolvedValue({
+		...parent,
+		status,
+		subtasks: { done: 0, total: 0, canceled: 0 },
+	});
+	apiMock.deleteCard.mockResolvedValue(undefined);
+	await renderProbe();
+	await press("Delete");
+	expect(apiMock.deleteCard).toHaveBeenCalledWith(7, 8, 6);
+	expect(
+		await screen.findByRole("dialog", { name: "Complete CA-2?" }),
+	).toBeTruthy();
+	expect(apiMock.updateWorkItem).not.toHaveBeenCalled();
 });

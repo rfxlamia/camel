@@ -4,6 +4,7 @@ import type {
 	MyWorkScope,
 	MyWorkWorkspace,
 } from "../../shared/myWorkTypes";
+import { subscribeToOfferedCompletions } from "../../shared/workItemFollowUp";
 import {
 	type AllPageCache,
 	activeLoadedPage,
@@ -218,6 +219,12 @@ export function useMyWorkData(view: MyWorkViewState) {
 		return () =>
 			document.removeEventListener("visibilitychange", onVisibilityChange);
 	}, [loadData]);
+
+	// The offer completes a Task that may have its own row here (#476).
+	useEffect(
+		() => subscribeToOfferedCompletions(() => void loadData({ fresh: true })),
+		[loadData],
+	);
 
 	useEffect(() => {
 		if (view.scope !== "active") return;

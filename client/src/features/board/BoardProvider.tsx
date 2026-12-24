@@ -10,6 +10,7 @@ import { writeWithCardVersion } from "../../shared/cardVersionRegistry";
 import { useShowToast } from "../../shared/ToastContext";
 import type { TicketIntakeResultEvent } from "../../shared/useTicketIntakeChat";
 import { useWorkspace } from "../../shared/WorkspaceContext";
+import { followUpWorkItem } from "../../shared/workItemMutations";
 import { shouldClearOnWorkspaceChange } from "../../shared/workspaceReset";
 import type {
 	ActivityEvent,
@@ -240,6 +241,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 				?.flatMap((col) => col.cards)
 				.find((c) => c.id === id);
 			await api.deleteCard(activeWorkspaceId, id, current?.version);
+			followUpWorkItem(activeWorkspaceId, current, null);
 			cancelScheduledRefresh();
 			await refresh();
 		},

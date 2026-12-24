@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { ApiError, api } from "../../api";
-import { epicDoneReason } from "../../shared/apiRequest";
+import { refusalMessage } from "../../shared/apiRequest";
 import type { useShowToast } from "../../shared/ToastContext";
 import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import type { useBoard } from "./BoardContext";
@@ -57,7 +57,7 @@ export function useBoardPageActions({
 					);
 					throw err;
 				}
-				// Nor one for the Epic, for example when it is Done.
+				// Nor one for the Epic, for example when it was deleted.
 				if (err instanceof ApiError && err.fieldErrors?.epicId) {
 					showToast(err.fieldErrors.epicId, "error");
 					throw err;
@@ -81,7 +81,9 @@ export function useBoardPageActions({
 						(m) => m.toLowerCase() === message,
 					);
 					showToast(
-						known ?? "WIP limit reached — finish something first.",
+						known ??
+							refusalMessage(err) ??
+							"WIP limit reached — finish something first.",
 						"warning",
 					);
 					// Submit cancelled any scheduled refresh; run one so the
@@ -124,7 +126,7 @@ export function useBoardPageActions({
 				await refresh();
 			} catch (err) {
 				showToast(
-					epicDoneReason(err) ?? "Couldn't update the column. Try again.",
+					refusalMessage(err) ?? "Couldn't update the column. Try again.",
 					"error",
 				);
 			}

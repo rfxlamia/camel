@@ -6,8 +6,8 @@ import {
 	useState,
 } from "react";
 import { api } from "../../api";
+import { ModalDialog } from "../../shared/ModalDialog";
 import { failureStatus, projectSaveError } from "./projectSaveError";
-import { TrackerModalDialog } from "./TrackerModalDialog";
 import { TrackerPlanningSettings } from "./TrackerPlanningSettings";
 import { TrackerProjectFirstSteps } from "./TrackerProjectFirstSteps";
 import {
@@ -117,7 +117,7 @@ export default function TrackerProjectPresetDialog({
 
 	if (preset && saved) {
 		return (
-			<TrackerModalDialog
+			<ModalDialog
 				title="Your project is set up"
 				busy={false}
 				onClose={onClose}
@@ -131,12 +131,12 @@ export default function TrackerProjectPresetDialog({
 					onTour={onTour}
 					onDone={onClose}
 				/>
-			</TrackerModalDialog>
+			</ModalDialog>
 		);
 	}
 
 	return (
-		<TrackerModalDialog
+		<ModalDialog
 			title="How does your team work?"
 			busy={saving}
 			onClose={onClose}
@@ -221,6 +221,6 @@ export default function TrackerProjectPresetDialog({
 					{customized ? "Save settings" : `Use ${preset?.name ?? "preset"}`}
 				</button>
 			</div>
-		</TrackerModalDialog>
+		</ModalDialog>
 	);
 }

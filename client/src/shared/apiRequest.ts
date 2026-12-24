@@ -1,9 +1,12 @@
 import type { FocusSession } from "../types";
 import type { TaskCreateFieldErrors } from "./taskCreateContracts";
 import { publishAutoError } from "./ticketIntakeBus";
+import { askWorkItemPrompt, type CompletedAncestor } from "./workItemPrompts";
 
 export class ApiError extends Error {
 	session?: FocusSession | null;
+	/** With `completed_ancestors`: the completed work the change would reopen. */
+	ancestors?: CompletedAncestor[];
 
 	constructor(
 		message: string,
@@ -18,12 +21,28 @@ export class ApiError extends Error {
 	}
 }
 
+/** 409 codes whose message says what the member can do (#475, #476). */
+const REFUSAL_CODES = new Set([
+	"column_has_parent_tasks",
+	"completed_ancestors",
+	"epic_done",
+	"open_subtasks",
+	"reopen_declined",
+	"status_column_unmappable",
+	"task_done",
+	"task_has_subtasks",
+	"tasks_busy",
+	"wip_limit_reached",
+]);
+
 /**
- * The server's sentence when a Done Epic refuses open work (#475), else null.
- * Check it before giving a 409 other words, such as the WIP limit's.
+ * The sentence for a refused change, else null. Check it before giving a 409
+ * other words, such as the WIP limit's.
  */
-export function epicDoneReason(err: unknown): string | null {
-	return err instanceof Error && "code" in err && err.code === "epic_done"
+export function refusalMessage(err: unknown): string | null {
+	return err instanceof Error &&
+		"code" in err &&
+		REFUSAL_CODES.has(String(err.code))
 		? err.message
 		: null;
 }
@@ -86,6 +105,7 @@ async function throwRequestError(
 	let retryAfterMs: number | undefined;
 	let fieldErrors: TaskCreateFieldErrors | undefined;
 	let session: FocusSession | null | undefined;
+	let ancestors: CompletedAncestor[] | undefined;
 	try {
 		const body = await res.json();
 		if (body.error) message = body.error;
@@ -93,6 +113,7 @@ async function throwRequestError(
 		if (body.code) code = body.code;
 		if (typeof body.retryAfterMs === "number") retryAfterMs = body.retryAfterMs;
 		if (body.fieldErrors !== undefined) fieldErrors = body.fieldErrors;
+		if (Array.isArray(body.ancestors)) ancestors = body.ancestors;
 		if ("session" in body) session = body.session as FocusSession | null;
 	} catch {
 		// Non-JSON error body.
@@ -106,7 +127,7 @@ async function throwRequestError(
 			userAction: options.userAction,
 		});
 	}
-	throw new ApiError(
+	const error = new ApiError(
 		message,
 		res.status,
 		code,
@@ -114,6 +135,52 @@ async function throwRequestError(
 		fieldErrors,
 		session,
 	);
+	error.ancestors = ancestors;
+	throw error;
+}
+
+/** The same request, with the member's yes to reopening `ancestors`. */
+function withReopening(
+	init: RequestInit | undefined,
+	ancestors: CompletedAncestor[],
+): RequestInit {
+	const reopenAncestors = ancestors.map(({ id, version }) => ({ id, version }));
+	const add = (json: unknown) =>
+		JSON.stringify({ ...JSON.parse(String(json)), reopenAncestors });
+	if (!(init?.body instanceof FormData))
+		return { ...init, body: add(init?.body ?? "{}") };
+	// A multipart create keeps its fields in `metadata`.
+	init.body.set("metadata", add(init.body.get("metadata") ?? "{}"));
+	return init;
+}
+
+/**
+ * Sends a change. When it would open work under a Done Task or Epic, the member
+ * sees them first and a yes sends it again (#476). A repeated answer means they
+ * changed since, so the member is asked about the new ones.
+ */
+async function sendAskingToReopen(
+	init: RequestInit | undefined,
+	send: (init?: RequestInit) => Promise<Response>,
+): Promise<Response> {
+	let next = init;
+	for (let changed = false; ; changed = true) {
+		let refusal: ApiError;
+		try {
+			return await send(next);
+		} catch (err) {
+			if (!(err instanceof ApiError) || err.code !== "completed_ancestors")
+				throw err;
+			refusal = err;
+		}
+		const ancestors = refusal.ancestors ?? [];
+		if (ancestors.length === 0) throw refusal;
+		const yes = await askWorkItemPrompt({ kind: "reopen", ancestors, changed });
+		if (yes === null) throw refusal;
+		if (!yes)
+			throw new ApiError("Nothing was changed.", 409, "reopen_declined");
+		next = withReopening(init, ancestors);
+	}
 }
 
 export function createApiRequest(): ApiRequest {
@@ -155,7 +222,9 @@ export function createApiRequest(): ApiRequest {
 		init?: RequestInit,
 		options?: RequestOptions,
 	): Promise<T> => {
-		const res = await execute(path, init, options);
+		const res = await sendAskingToReopen(init, (next) =>
+			execute(path, next, options),
+		);
 		if (res.status === 204) return undefined as T;
 		return res.json();
 	}) as ApiRequest;

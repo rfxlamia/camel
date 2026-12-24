@@ -2,6 +2,7 @@
 import { api } from "../api";
 import type { MyWorkItem } from "../shared/myWorkTypes";
 import type { TrackerItem, WorkItem } from "../types";
+import { type FollowedItem, followUpWrite } from "./workItemFollowUp";
 
 /** A board card's schedule ends on its due date, so the patch can carry one. */
 type TrackerItemPatch = Parameters<typeof api.updateWorkItem>[2] & {
@@ -146,7 +147,9 @@ export async function markWorkItemDone(
 		item.key,
 		version,
 	);
-	return mergeMyWorkMutationResult(item, updated);
+	const result = mergeMyWorkMutationResult(item, updated);
+	followUpWorkItem(workspaceId, item, result);
+	return result;
 }
 
 export async function updateWorkItem(
@@ -192,7 +195,9 @@ export async function updateWorkItem(
 
 	const { dueDate: _dueDate, ...trackerPatch } = patch;
 	const updated = await api.updateWorkItem(workspaceId, item.key, trackerPatch);
-	return { ...item, ...updated, source: "tracker" };
+	const result: WorkItem = { ...item, ...updated, source: "tracker" };
+	followUpWorkItem(workspaceId, item, result);
+	return result;
 }
 
 export async function updateWorkItemStatus(
@@ -201,19 +206,33 @@ export async function updateWorkItemStatus(
 	statusId: number,
 	version: number,
 ): Promise<WorkItem> {
-	if (item.source === "board") {
-		const updated = await api.updateWorkItem(workspaceId, item.key, {
-			statusId,
-			version,
-		});
-		return { ...item, ...updated, source: "board" };
-	}
-
 	const updated = await api.updateWorkItem(workspaceId, item.key, {
 		statusId,
 		version,
 	});
-	return { ...item, ...updated, source: "tracker" };
+	const result: WorkItem = {
+		...item,
+		...updated,
+		source: item.source === "board" ? "board" : "tracker",
+	};
+	followUpWorkItem(workspaceId, item, result);
+	return result;
+}
+
+/**
+ * What the member hears after a completion, cancel or deletion (`after` null)
+ * that is already stored: unchecked checklist items, and the offer to complete
+ * the Task whose last open Subtask this was (#476).
+ */
+export function followUpWorkItem(
+	workspaceId: number,
+	before: FollowedItem | undefined,
+	after: FollowedItem | null,
+): void {
+	if (!before) return;
+	void followUpWrite(workspaceId, before, after, (task, statusId) =>
+		updateWorkItemStatus(workspaceId, task, statusId, task.version),
+	);
 }
 
 /** Adds a Subtask to a Task (#476). It starts in the first Backlog column. */
