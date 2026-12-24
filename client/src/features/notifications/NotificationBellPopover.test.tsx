@@ -702,6 +702,30 @@ describe("NotificationBellPopover", () => {
 		expect(dialog()).toBeNull();
 	});
 
+	it("a sprint reminder opens the project's Planning too (#409)", async () => {
+		mockList(
+			[
+				{
+					...notification(32),
+					type: "sprint_reminder",
+					title: "Sprint 4 ends today",
+					cardId: null,
+					projectId: 9,
+				},
+			],
+			1,
+		);
+		renderHeader("/my-work");
+		const panel = openPanel();
+		await loaded(1);
+		fireEvent.click(panel.querySelector('[data-id="32"]') as HTMLElement);
+		const link = within(panel).getByRole("link", { name: "Buka perencanaan" });
+		expect(link.getAttribute("href")).toBe("/projects/9?view=planning");
+		fireEvent.click(link);
+		expect(pathname()).toBe("/projects/9");
+		expect(dialog()).toBeNull();
+	});
+
 	it("mention.escape closes the mention list first and the dialog second", async () => {
 		mockList([mention], 1);
 		mockThread(

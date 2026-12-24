@@ -268,7 +268,17 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("planning a Task", () => {
 	it("refuses anything that is not a Task of the sprint's project (S2.4, S2.5)", async () => {
 		Object.assign(currentUser, h.fx.member);
 		const epic = await h.epic();
-		const child = await h.subtask((await h.task("Parent")).key);
+		const parent = await h.task("Parent");
+		const child = await h.subtask(parent.key);
+		const other = await h.insertProject("Other");
+		await q(
+			"UPDATE tracker_projects SET sprints_enabled = true WHERE id = $1",
+			[other],
+		);
+		const loose = await h.task("Loose", {});
+		const elsewhere = await h.task("Elsewhere", { projectId: other });
+		// Everyone may plan Tasks, so the refusals are not about the role.
+		Object.assign(currentUser, PLAIN);
 		for (const item of [epic, child]) {
 			await keeps(
 				() => place(item as Item, { version: 1, sprintId: sprint }),
@@ -278,19 +288,19 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("planning a Task", () => {
 				},
 			);
 		}
-		const other = await h.insertProject("Other");
-		await q(
-			"UPDATE tracker_projects SET sprints_enabled = true WHERE id = $1",
-			[other],
-		);
-		const loose = await h.task("Loose", {});
-		const elsewhere = await h.task("Elsewhere", { projectId: other });
 		await keeps(() => place(loose, { version: 1, sprintId: sprint }), 400, {
 			error: "Add this task to a project before planning it.",
 		});
 		await keeps(() => place(elsewhere, { version: 1, sprintId: sprint }), 400, {
 			error: "Choose a sprint from this task's project.",
 		});
+		const created = { title: "New", sprintId: sprint };
+		await keeps(() => h.createSubtask(parent.key, created), 400, {});
+		await keeps(
+			() => h.post(`/tracker/projects/${h.project}/epics`, created),
+			400,
+			{},
+		);
 	});
 
 	it("refuses missing Tasks and sprints, and those of others", async () => {
@@ -361,6 +371,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("planning a Task", () => {
 		const task = await h.task("Task");
 		const { version } = await put(task, sprint);
 		const ended = await insertSprint(h.project, { started: true, ended: true });
+		const another = await insertSprint();
 		await keeps(() => place(task, { version, sprintId: ended }), 409, {
 			code: "sprint_ended",
 		});
@@ -370,6 +381,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("planning a Task", () => {
 		);
 		for (const body of [
 			{ sprintId: sprint },
+			{ sprintId: another },
 			{ sprintId: null },
 			{ sprintId: null, beforeKey: task.key },
 		]) {

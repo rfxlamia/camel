@@ -122,7 +122,16 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			const first = await create({ sprintId: target });
 			const plain = await create({});
 			mockPublishEvent.mockClear();
+			const others = () =>
+				q(
+					`SELECT id, status_id, column_id, position, plan_position,
+						sprint_position, version
+					 FROM cards WHERE id = ANY($1) ORDER BY id`,
+					[[first.body.id, plain.body.id]],
+				);
+			const before = await others();
 			const second = await create({ sprintId: target });
+			expect(await others()).toEqual(before);
 			expect([first.status, plain.status, second.status]).toEqual([
 				201, 201, 201,
 			]);

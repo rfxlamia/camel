@@ -270,6 +270,56 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the log of a sprint", () => {
 			expect(await sprintOf(task.id)).toBe(sprint);
 		});
 
+		it("holds who changed a Task's state, and when", async () => {
+			const task = await taskIn(sprint);
+			const child = await h.subtask(task.key);
+			await start();
+			Object.assign(currentUser, PLAIN);
+			const ancestors = async () => ({
+				reopenAncestors: [
+					{ id: task.id, version: (await h.stored(task.id)).version },
+				],
+			});
+			// The database's clock, as the log uses it.
+			const now = async () =>
+				(await q("SELECT clock_timestamp() AS now"))[0].now as Date;
+			const steps: [string, () => Promise<request.Response>][] = [
+				["canceled", () => setStatus(task.key, "canceled")],
+				["reopened", () => setStatus(task.key, "backlog")],
+				["completed", () => setStatus(task.key, "done")],
+				[
+					"reopened",
+					async () => setStatus(child.key, "backlog", await ancestors()),
+				],
+				["completed", () => setStatus(task.key, "done")],
+				[
+					"reopened",
+					async () =>
+						h.createSubtask(task.key, {
+							title: "Second",
+							...(await ancestors()),
+						}),
+				],
+			];
+			for (const [index, [kind, step]] of steps.entries()) {
+				if (kind === "completed") await setStatus(child.key, "done");
+				const from = await now();
+				const res = await step();
+				expect(res.body.error).toBeUndefined();
+				expect(res.status).toBeLessThan(300);
+				const to = await now();
+				const entries = (await log()).filter((e) => e.kind !== "in_scope");
+				expect(entries).toHaveLength(index + 1);
+				const last = entries[index];
+				expect(last).toMatchObject({ kind, actor_id: PLAIN.id });
+				expect(last.created_at.getTime()).toBeGreaterThanOrEqual(
+					from.getTime(),
+				);
+				expect(last.created_at.getTime()).toBeLessThanOrEqual(to.getTime());
+			}
+			expect(await sprintOf(task.id)).toBe(sprint);
+		});
+
 		it("logs My Work's Done, on the Board and unplaced", async () => {
 			const tasks = [await taskIn(sprint, "Board"), await looseIn(sprint)];
 			await start();
@@ -340,6 +390,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the log of a sprint", () => {
 				"completed",
 				"reopened",
 			]);
+			expect(await sprintOf(task.id)).toBe(sprint);
 		});
 	});
 
