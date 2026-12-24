@@ -20,7 +20,7 @@
 | AC6 | (issue 1: "exclude Epics from Unplaced"; issue 2: "Task-only progress") An Epic never appears or counts as a Task: not in Unplaced, Board, List, Timeline, project, phase and milestone counts, My Work, workload, reminders, search and starred targets, the focus picker, link pickers or agent and chat board tools. An Epic write never adds an Epic to an open Task list, and activity about an Epic never links to a Task page. Check: server integration test per endpoint, client page test. | PASS | `tracker-epics.integration.test.ts` (4c159fe7), `TrackerProjectPage.test.tsx` ("never shows an Epic as a task") at 1ee3b5a7 |
 | AC7 | (issue 2: "explicit completion") An Epic is Planned, In Progress, Done or Canceled and changes only when a member changes it, also when its last open Task finishes. A member may move it between any two states; only entering Done is guarded. An open Task is a live Task whose status category is neither completed nor canceled. The server refuses Done while the Epic has an open Task, and when it has no completed Task (empty or entirely canceled). While an Epic is Done, any write that would put an open Task in it is refused with a reason to reopen the Epic first, and changes nothing: linking, creating or reopening a Task by status or Board move, or a column settings change or column deletion that would reopen one, which rolls back entirely. A GitHub reopen leaves such a Task as it is, logs why, and answers 2xx. Completing an Epic at the same time as a Task in it reopens never ends with both. Each successful state change records exactly one activity event about the Epic. A stale version gets 409. Check: server integration tests, client test. | PASS | `tracker-epic-state.integration.test.ts`, `github/issue-state.integration.test.ts` (5cff2b1c), `TrackerPlanningPanel.test.tsx` at a0932a19 |
 | AC8 | (issue 2: "Task-only progress including empty and canceled scope") Epic progress is completed Tasks divided by its Tasks that are not canceled. The Epic itself and deleted Tasks never count. With no Tasks it says so, and with only canceled Tasks it says there is no active work; neither shows a percentage or offers completion. Check: client component test with completed, open and canceled Tasks. | PASS | `TrackerPlanningPanel.test.tsx` progress at a0932a19 |
-| AC9 | (issue Verification) In the browser against a stack with its own database, on `/projects/:id`: create an Epic with sprints off and one with sprints on, put Tasks of two phases in it, group and filter by it, reload with the filter on, see the Epic absent from the Board and its Unplaced group, see an empty and an entirely canceled Epic without a percentage, finish the Tasks, see the Epic still open, then mark it Done. Check: `scripts/e2e/planning-epics.e2e.mjs`. | FAILING | — |
+| AC9 | (issue Verification) In the browser against a stack with its own database, on `/projects/:id`: create an Epic with sprints off and one with sprints on, put Tasks of two phases in it, group and filter by it, reload with the filter on, see the Epic absent from the Board and its Unplaced group, see an empty and an entirely canceled Epic without a percentage, finish the Tasks, see the Epic still open, then mark it Done. Check: `scripts/e2e/serial/planning-epics.e2e.mjs`. | PASS | `scripts/e2e/serial/planning-epics.e2e.mjs` at a45836bf |
 
 Assumed defaults:
 
@@ -45,7 +45,7 @@ Left to other issues: Subtasks (#476), conversion, archive, deletion and Trash o
 | C4 | Client: Planning view with Epics: create, inspect, edit, state and progress | AC1, AC7, AC8 | — | DONE | a0932a19 |
 | C5 | Client: Epic on the Task detail page and in the create dialog, server reasons shown, Epic count in the project delete confirmation | AC3, AC4 | — | DONE | 6535372c |
 | C6 | Client: group List by Epic, filter Board, List and Timeline by Epic | AC5, AC6 | — | DONE | 1ee3b5a7 |
-| C7 | Browser e2e of the issue's walkthrough | AC9 | — | IN_PROGRESS | — |
+| C7 | Browser e2e of the issue's walkthrough | AC9 | — | DONE | a45836bf |
 
 ## Log
 
@@ -148,4 +148,28 @@ Builds on C4–C5. Completes AC5 and AC6 (server side of AC6 shipped in C1).
 8. **AC6 on the client**: Epics come from their own endpoint and are never merged into Tasks. Review round 1 verified that no client feed, history, search or starred list can show an Epic, so no wording is needed.
 9. **Test first** in `TrackerProjectPage.test.tsx`: groups by phase and Epic, tasks of two phases in one Epic group, "No Epic"; filter by one Epic and by none on Board (columns and Unplaced), List and Timeline; kept across a view change and a fresh mount from the same URL; unknown id ignored; no match text and "Show all tasks"; no grip when filtered or grouped; "Add task" starts in the Epic; header percentage unchanged; a past-end phase whose Tasks are all Done shows no Overdue under a filter that hides them, and an overdue phase keeps it; a composer that picks this project also joins the Epic; an Epic's key and title appear in no row, group count, Unplaced count or bar. `useBoardPageActions.test.tsx` (joins the Epic, refusal toast), `api.test.ts` for the JSON and multipart body. `make check`, typecheck, browser look at desktop and phone width.
 
+- 2026-12-24 C7 plan review round 1: 2 CRITICAL (tasks from `POST /work-items` are board cards, so linking goes through `PATCH /cards`; a canceled task keeps its column). Plan revised.
+- 2026-12-24 C7 plan review round 2: APPROVED. Its 2 warnings were applied: the last task is finished in the browser, and the Board check waits for the tasks and excludes the filter's options.
+- 2026-12-24 C7 DONE a45836bf. `BASE_URL=http://localhost:5233 node --test scripts/e2e/serial/planning-epics.e2e.mjs` passes twice in a row on the own-database stack; `planning-preset.e2e.mjs` passes too
+
+### C7 reviewed plan
+
+Completes AC9. Builds on C4–C6. No product code changes unless the run finds a defect.
+
+1. **File**: `scripts/e2e/serial/planning-epics.e2e.mjs`, beside `planning-preset.e2e.mjs` and with its shape (seeded demo account, `BASE_URL`, one sign-in, API helpers through `page.request` with the CSRF header, `navigate()` by `pushState` except where a page load is the point). The serial folder, because the main e2e step sits near its auth budget. Amendment, wording only: AC9's `scripts/e2e/planning-epics.e2e.mjs` becomes `scripts/e2e/serial/planning-epics.e2e.mjs`.
+2. **Set up by API**: one project `E2E epics <stamp>`, sprints off, phases Design and Build, and one Task in Design by `POST /work-items` (it lands in the Backlog column).
+3. **In the browser, on `/projects/:id`**:
+   - Planning, sprints off: "New epic", create "Checkout" with a description; it opens with "No tasks" and no `%`.
+   - Turn sprints on by `PATCH …/settings`, load the page: Checkout is still there; create "Dark theme" and "Offline" the same way.
+   - Tasks: put the first in Checkout with the Epic picker on its Task page and wait for the `PATCH /cards/:id` 200. Create the others by `POST /work-items` with their `epicId`: one in Build for Checkout, one in Dark theme, one without an Epic. Cancel the Dark theme one by `PATCH /work-items/:key` (`statusId`).
+   - Planning after a page load: Checkout "0%"; Dark theme "No active work"; Offline "No tasks"; the last two sections contain no `%`.
+   - List: "By Epic" shows Checkout's group with the Tasks of both phases and the "No Epic" group; filter by Checkout hides the other Tasks.
+   - `page.reload()` with `group=epic` and the filter on: both controls, the URL and the Tasks are the same.
+   - Board, filtered and then with "All tasks": the Tasks are in the columns (the canceled one stays in its column), no Epic key or title appears on the Board, and there is no "Unplaced" group. That is a real check: an Epic has no column, so an Epic that leaked in would be exactly what "Unplaced" shows. `GET /work-items` returns no Epic either.
+   - Finish Checkout's Tasks by API and load Planning: 100% while the state is still "Planned", and `GET …/epics` agrees on the state. Choose Done in the State field; the PATCH answers 200 and Done is still there after a reload.
+4. **Clean-up** (`after`, best effort, also after a partial failure): delete each created Task by `DELETE /cards/:id`, because deleting a project releases board Tasks into the workspace, then the project, which deletes the Epics.
+5. **Run**: against this worktree's own-database stack with `BASE_URL=http://localhost:5233`, twice in a row (no leftovers), then `planning-preset.e2e.mjs`, whose tour title changed in C4. `make check`.
+
 ## Amendments
+
+- 2026-12-24 AC9, wording only: the check file is `scripts/e2e/serial/planning-epics.e2e.mjs`, because the main e2e step sits near its auth budget. advisor approval: the independent reviewer of the C7 plan found that it only corrects where the file lives; the walkthrough and scope are unchanged.
