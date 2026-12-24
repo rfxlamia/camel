@@ -1,6 +1,8 @@
 // End-to-end check of #279: a click on a board card's body slides the
 // "Open details" row out at once (no one-second hover wait), the row's button
 // opens the detail panel, and a drag that drops in place leaves the row shut.
+// In that panel, Escape in the Assignees list (#505) or the Report issue chat
+// (#506) closes only that layer and keeps an unsaved title.
 //
 // Needs a running Camel (client + server) with the seeded demo account able to
 // sign in, as the UI screenshots workflow sets up.
@@ -50,6 +52,11 @@ before(async () => {
 		viewport: { width: 1280, height: 800 },
 	});
 	page = await context.newPage();
+	// Report issue only shows where ticket intake is configured. The app asks
+	// once, after sign-in, so faking it here costs no extra page load.
+	await page.route(/\/api\/.*intake.*config/i, (route) =>
+		route.fulfill({ json: { enabled: true } }),
+	);
 	await page.goto(`${BASE_URL}/login`);
 	await page.getByPlaceholder("Username").fill(USERNAME);
 	await page.getByPlaceholder("Password").fill(PASSWORD);
@@ -132,4 +139,62 @@ test("a drag that drops in place keeps the row shut", async () => {
 	// hover timer, so look before that could reveal the row.
 	await page.waitForTimeout(250);
 	assert.equal(await revealed.count(), 0, "dropping must not reveal the row");
+});
+
+/** The test card's panel, opened from the loaded board, with an unsaved title. */
+async function openPanelWithEdit(editedTitle) {
+	const { card, openDetails, revealed } = findCard();
+	// The row stays open after an earlier test used it, and a click would shut it.
+	if ((await revealed.count()) === 0) {
+		await card.getByText(CARD_TITLE, { exact: true }).click();
+		await revealed.waitFor({ state: "attached" });
+	}
+	await openDetails.click();
+	const panel = page.getByRole("dialog", {
+		name: `Card details: ${CARD_TITLE}`,
+	});
+	await panel.waitFor();
+	const title = panel.getByPlaceholder("Card title");
+	await title.fill(editedTitle);
+	return { panel, title };
+}
+
+/** Escape closed only the inner layer; the next Escape closes the panel. */
+async function assertPanelKeptThenClosed({ panel, title }, editedTitle) {
+	assert.equal(await panel.count(), 1, "the card panel stays open");
+	assert.equal(new URL(page.url()).pathname, `/board/card/${cardId}`);
+	assert.equal(await title.inputValue(), editedTitle, "the edit is kept");
+	await page.keyboard.press("Escape");
+	await panel.waitFor({ state: "detached" });
+	assert.equal(new URL(page.url()).pathname, "/board");
+}
+
+test("Escape in the Assignees list keeps the card panel and its edit (#505)", async () => {
+	const edited = `${CARD_TITLE} edited 505`;
+	const opened = await openPanelWithEdit(edited);
+	const search = opened.panel.getByPlaceholder("Search members…");
+	await search.fill("nobody-has-this-name");
+	const members = opened.panel.getByRole("listbox", {
+		name: "Workspace members",
+	});
+	// A press on plain text moves focus to <main>; the list has to survive it.
+	await members.getByText("No matching members").click();
+	assert.equal(await members.count(), 1, "a press inside keeps the list open");
+	assert.equal(await search.inputValue(), "nobody-has-this-name");
+	await page.keyboard.press("Escape");
+	await members.waitFor({ state: "detached" });
+	await assertPanelKeptThenClosed(opened, edited);
+});
+
+test("Escape in the Report issue chat keeps the card panel and its edit (#506)", async () => {
+	const edited = `${CARD_TITLE} edited 506`;
+	const opened = await openPanelWithEdit(edited);
+	// Scoped to the panel: the floating button has the same name.
+	await opened.panel.getByRole("button", { name: "Report issue" }).click();
+	const chat = page.getByRole("dialog", { name: "Report issue from card" });
+	await chat.waitFor();
+	await chat.getByLabel("Your message").fill("Half a message");
+	await page.keyboard.press("Escape");
+	await chat.waitFor({ state: "detached" });
+	await assertPanelKeptThenClosed(opened, edited);
 });
