@@ -11,6 +11,7 @@ import {
 import { useRef } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetCardVersions } from "../../shared/cardVersionRegistry";
 import { makeWorkItem } from "../../shared/trackerFixtures.test-support";
 import {
 	doneEpic,
@@ -30,6 +31,7 @@ import { useTrackerDetailEditing } from "./useTrackerDetailEditing";
 
 afterEach(() => {
 	cleanup();
+	resetCardVersions();
 	stopServingWorkItems();
 });
 

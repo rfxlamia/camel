@@ -76,7 +76,19 @@ vi.mock("../api", () => ({
 }));
 
 vi.mock("../features/board", () => ({
+	SubtaskCardSections: (props: { workspaceId: number; cardId: number }) => (
+		<label>
+			{`Sections of ${props.workspaceId}/${props.cardId}`}
+			<input />
+		</label>
+	),
 	useBoard: () => mockUseBoard(),
+}));
+
+vi.mock("../features/starred", () => ({
+	StarButton: ({ label }: { label: string }) => (
+		<button type="button">Star {label}</button>
+	),
 }));
 
 vi.mock("../shared/WorkspaceContext", () => ({
@@ -95,6 +107,11 @@ vi.mock("react-router", () => ({
 
 import { ApiError } from "../api";
 import { CardEditingContext } from "../shared/cardEditingContext";
+import {
+	isOwnCardVersion,
+	noteCardWrite,
+	resetCardVersions,
+} from "../shared/cardVersionRegistry";
 import { makeEpic } from "../shared/trackerFixtures.test-support";
 import type { TrackerPhase, TrackerProject, WorkItem } from "../types";
 import TrackerDetailPage from "./TrackerDetailPage";
@@ -243,6 +260,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	resetCardVersions();
 	vi.clearAllMocks();
 });
 
@@ -292,6 +310,74 @@ describe("TrackerDetailPage", () => {
 				description: "details",
 				version: 2,
 			}),
+		);
+	});
+
+	it("shows a Subtask's checklist, images and comments, and no star (#476)", async () => {
+		const write = vi.fn().mockResolvedValue(undefined);
+		const page = (
+			<CardEditingContext.Provider
+				value={{ scope: "7", workspaceId: 7, selfId: 1, editors: [], write }}
+			>
+				<TrackerDetailPage />
+			</CardEditingContext.Provider>
+		);
+		mockGetTrackerItem.mockResolvedValue({
+			...item,
+			source: "board",
+			parent: { id: 2, key: "CA-2", title: "Dark mode" },
+		});
+		render(page);
+		const field = await screen.findByLabelText("Sections of 7/42");
+		expect(screen.queryByRole("button", { name: /star/i })).toBeNull();
+		act(() => field.focus());
+		fireEvent.input(field, { target: { value: "Mobile" } });
+		await act(async () => {});
+		expect(write).not.toHaveBeenCalled();
+		cleanup();
+
+		mockGetTrackerItem.mockResolvedValue({ ...item, source: "board" });
+		render(page);
+		expect(await screen.findByRole("button", { name: /star/i })).toBeTruthy();
+		expect(screen.queryByLabelText(/^Sections of/)).toBeNull();
+	});
+
+	it.each([
+		{ by: "this member", sent: 1, sends: 2 },
+		{ by: "this member after a teammate's change", sent: 2, sends: 1 },
+	])("saves after a checklist write by $by", async ({ sent, sends }) => {
+		mockUpdateTrackerItem.mockImplementation((_ws, _key, patch) =>
+			Promise.resolve({ ...item, ...patch, version: patch.version + 1 }),
+		);
+		render(<TrackerDetailPage />);
+		await screen.findByDisplayValue("Workspace Rename");
+		noteCardWrite(item.id, sent, sent + 1);
+		fireEvent.click(await screen.findByRole("button", { name: /backlog/i }));
+		fireEvent.click(screen.getByRole("option", { name: /in progress/i }));
+		await waitFor(() =>
+			expect(mockUpdateTrackerItem).toHaveBeenLastCalledWith(7, "CK-42", {
+				statusId: 2,
+				version: sends,
+			}),
+		);
+		cleanup();
+
+		resetCardVersions();
+		render(<TrackerDetailPage />);
+		const title = await screen.findByDisplayValue("Workspace Rename");
+		noteCardWrite(item.id, sent, sent + 1);
+		fireEvent.change(title, { target: { value: "Renamed" } });
+		fireEvent.click(screen.getByRole("button", { name: /save/i }));
+		await waitFor(() =>
+			expect(mockUpdateTrackerItem).toHaveBeenLastCalledWith(
+				7,
+				"CK-42",
+				expect.objectContaining({ title: "Renamed", version: sends }),
+			),
+		);
+		// The checklist finds the page's own write, so it does not conflict.
+		await waitFor(() =>
+			expect(isOwnCardVersion(item.id, sends + 1)).toBe(true),
 		);
 	});
 

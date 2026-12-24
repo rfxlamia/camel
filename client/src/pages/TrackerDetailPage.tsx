@@ -1,7 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { useBoard } from "../features/board";
+import { SubtaskCardSections, useBoard } from "../features/board";
 import FocusEntryButton from "../features/focus";
 import { StarButton } from "../features/starred";
 import {
@@ -36,7 +36,7 @@ export default function TrackerDetailPage() {
 	return <TrackerDetail key={key} routeKey={key} />;
 }
 
-/** Subtasks and linked tasks save on their own, without editing this task. */
+/** Parts of the page that save on their own, without editing this task. */
 function outsideCardLease(target: EventTarget): boolean {
 	return target instanceof Element && !!target.closest("[data-no-card-lease]");
 }
@@ -125,11 +125,13 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 				onBack={() => navigate("/tracker")}
 				actions={
 					<>
-						<StarButton
-							kind="task"
-							targetId={item.id}
-							label={`task ${item.title}`}
-						/>
+						{!item.parent && (
+							<StarButton
+								kind="task"
+								targetId={item.id}
+								label={`task ${item.title}`}
+							/>
+						)}
 						<FocusEntryButton
 							source={item.source}
 							taskId={item.id}
@@ -238,6 +240,16 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 									subscribeCardEvents={subscribeCardEvents}
 									onOpenItem={(key) => navigate(`/tracker/${key}`)}
 									onChanged={() => void data.refreshChangelog(item.key)}
+								/>
+							</div>
+						)}
+
+						{item.parent && item.source === "board" && (
+							<div data-no-card-lease>
+								<SubtaskCardSections
+									key={item.id}
+									workspaceId={activeWorkspaceId}
+									cardId={item.id}
 								/>
 							</div>
 						)}

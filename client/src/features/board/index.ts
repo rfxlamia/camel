@@ -53,6 +53,7 @@ export {
 } from "./dashboardMetrics";
 export { describeEvent } from "./describeEvent";
 export { default as ListView } from "./ListView";
+export { SubtaskCardSections } from "./SubtaskCardSections";
 export { default as TemplatePicker } from "./TemplatePicker";
 export { default as TrashZone } from "./TrashZone";
 export { backlogError, taskBacklog } from "./taskBacklog";

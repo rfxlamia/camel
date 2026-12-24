@@ -98,6 +98,7 @@ export default function ImageUploadPopover({
 	const panel = (
 		<div
 			ref={popoverRef}
+			data-no-card-lease
 			role="dialog"
 			aria-label="Upload images"
 			className="max-h-[calc(100vh-1rem)] w-[min(20rem,calc(100vw-1rem))] overflow-y-auto rounded-lg border border-neutral-200 bg-white p-3 shadow-[0_8px_24px_rgba(23,42,62,0.14)] animate-popover-in motion-reduce:animate-none"
