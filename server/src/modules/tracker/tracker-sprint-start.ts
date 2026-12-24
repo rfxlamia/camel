@@ -76,6 +76,8 @@ async function startInTransaction(
 		.updateTable("tracker_sprints")
 		.set({
 			started_at: sql`now()`,
+			estimates_used: sql`(SELECT p.time_estimates_enabled
+				FROM tracker_projects AS p WHERE p.id = ${planned.projectId})`,
 			updated_at: sql`now()`,
 			version: sql`version + 1`,
 		})

@@ -7,6 +7,7 @@ import {
 } from "../modules/focus/index.js";
 import { clearPresence, publishEvent } from "../realtime.js";
 import type { recordActivity as RecordActivity } from "./helpers.js";
+import { setSprintLogActor } from "./sprint-log-actor.js";
 import type { WorkspaceAccessDeps } from "./workspace-access-service.js";
 import { lookupMembership } from "./workspace-membership.js";
 import { lockWorkspaceMutation } from "./workspace-mutation-lock.js";
@@ -85,6 +86,8 @@ export function buildRemoveMemberDep(
 				.where("signable_assignee_id", "=", userId)
 				.execute();
 
+			// Their estimates leave the running sprints, which name who did it.
+			await setSprintLogActor(trx, actor);
 			// `cards` holds board cards and column-less Tracker items alike.
 			await trx
 				.deleteFrom("card_assignees")

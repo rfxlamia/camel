@@ -26,6 +26,8 @@ const readLog = (sprintId: number) =>
 			"destination_name",
 		])
 		.where("sprint_id", "=", sprintId)
+		// An estimate can still change while the sprint ends; no outcome does.
+		.where("kind", "<>", "estimated")
 		.orderBy("id")
 		.execute();
 type LogRow = Awaited<ReturnType<typeof readLog>>[number];

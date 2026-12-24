@@ -99,7 +99,7 @@ A project can turn on time estimates in hours and minutes. Each assignee has the
 - One lock per workspace instead of one per Task, because a transaction that changes several Tasks would need an order. It is taken after all row locks and held only while committing. After it the trigger takes only key-share locks through its foreign keys, so it cannot wait for a row that a sprint endpoint holds.
 - `tracker_sprints.estimates_used` is set when a sprint starts in a project with estimates on, and when they are turned on while it runs. History shows estimates only then (E6.3).
 - A trigger does nothing when the card, Task, sprint or workspace is gone, as in cascades.
-- `recordActivity` names the actor for the transaction (`camel.actor_id`), so every user change that is recorded also names one in the log; a path without activity sets it itself, and removing a member sets it after its focus-session activity.
+- A trigger on `card_events`, which only `recordActivity` writes, names the actor for the transaction (`camel.actor_id`), so every user change that is recorded also names one in the log; a path without activity sets it itself, and removing a member sets it after its focus-session activity.
 - The history reads outcomes from the other kinds, and a Task's last estimate from the rows before its closing row (E6.4).
 - `card_estimate_requests (card_id, user_id, requested_by, due_date, draft_minutes, reminded_on, answered_at)` holds at most one unanswered request per item and person. Whether it still applies is decided when it is read (E5.7).
 - Revisions live in `card_events` through `recordActivity`, like every other change of a card (E2.4).

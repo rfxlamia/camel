@@ -66,6 +66,8 @@ export interface TrackerSprints {
 	deleted_at: Timestamp | null;
 	end_date: Timestamp | null;
 	ended_at: Timestamp | null;
+	/** Its project had estimates on at some time while it ran (#410). */
+	estimates_used: Generated<boolean>;
 	goal: Generated<string>;
 	id: Generated<number>;
 	name: string;
@@ -83,6 +85,9 @@ export interface TrackerSprintEvents {
 	card_id: number;
 	created_at: Generated<Timestamp>;
 	destination_name: string | null;
+	/** On `in_scope`, `added` and `estimated` rows; the database fills both. */
+	estimate_minutes: Generated<number | null>;
+	estimate_missing: Generated<number | null>;
 	id: Generated<number>;
 	key_number: number | null;
 	kind:
@@ -93,7 +98,8 @@ export interface TrackerSprintEvents {
 		| "reopened"
 		| "canceled"
 		| "moved_on"
-		| "closed";
+		| "closed"
+		| "estimated";
 	noticed_at: Timestamp | null;
 	sprint_id: number;
 	title: string;

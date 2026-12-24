@@ -1,5 +1,9 @@
 -- Camel Kanban schema
 
+-- Deferred triggers (see log_sprint_estimate) run at once here: an event that
+-- still waits would refuse a later ALTER TABLE.
+SET CONSTRAINTS ALL IMMEDIATE;
+
 CREATE TABLE IF NOT EXISTS columns (
   id          SERIAL PRIMARY KEY,
   title       TEXT NOT NULL,
@@ -1303,6 +1307,7 @@ CREATE TRIGGER cards_leave_sprint
 --   added, removed, completed, reopened, canceled   while it ran
 --   moved_on   open when it ended, with where it went (NULL: no sprint)
 --   closed     completed or canceled when it ended, with its last title
+--   estimated  its estimate changed while the sprint ran (#410)
 CREATE TABLE IF NOT EXISTS tracker_sprint_events (
   id               SERIAL PRIMARY KEY,
   sprint_id        INTEGER NOT NULL REFERENCES tracker_sprints(id) ON DELETE CASCADE,
@@ -1692,6 +1697,159 @@ BEGIN
     FROM card_parts_estimate(item) AS total;
   END IF;
 END $card_estimate$;
+
+-- The estimates of a running sprint's Tasks, in its log (#410): in_scope and
+-- added rows hold the estimate at that moment, estimated rows a new one. None
+-- existed before, so an older row counts as not estimated.
+ALTER TABLE tracker_sprint_events
+  ADD COLUMN IF NOT EXISTS estimate_minutes INTEGER,
+  ADD COLUMN IF NOT EXISTS estimate_missing INTEGER;
+UPDATE tracker_sprint_events SET estimate_missing = 1
+WHERE kind IN ('in_scope', 'added') AND estimate_missing IS NULL;
+CREATE INDEX IF NOT EXISTS idx_tracker_sprint_events_card
+  ON tracker_sprint_events (card_id, id);
+DO $sprint_event_kinds$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'tracker_sprint_events'::regclass
+      AND conname = 'tracker_sprint_events_kind_check'
+      AND pg_get_constraintdef(oid) LIKE '%estimated%'
+  ) THEN
+    ALTER TABLE tracker_sprint_events
+      DROP CONSTRAINT IF EXISTS tracker_sprint_events_kind_check;
+    ALTER TABLE tracker_sprint_events
+      ADD CONSTRAINT tracker_sprint_events_kind_check CHECK (kind IN (
+        'in_scope', 'added', 'removed', 'completed', 'reopened', 'canceled',
+        'moved_on', 'closed', 'estimated'));
+  END IF;
+END $sprint_event_kinds$;
+
+-- Whether the project had estimates on at any time while the sprint ran.
+ALTER TABLE tracker_sprints
+  ADD COLUMN IF NOT EXISTS estimates_used BOOLEAN NOT NULL DEFAULT false;
+UPDATE tracker_sprints AS s SET estimates_used = true
+FROM tracker_projects AS p
+WHERE p.id = s.project_id AND p.time_estimates_enabled
+  AND s.started_at IS NOT NULL AND s.ended_at IS NULL AND NOT s.estimates_used;
+
+-- Runs at commit, when all of the change is there. One lock per workspace, held
+-- until the commit is done, orders changes that are saved at the same moment:
+-- each later one reads what the earlier ones saved, in a statement of its own.
+CREATE OR REPLACE FUNCTION log_sprint_estimate(task INTEGER) RETURNS void
+LANGUAGE plpgsql AS $log_sprint_estimate$
+DECLARE
+  workspace INTEGER;
+  estimate RECORD;
+  running_sprint INTEGER;
+  logged RECORD;
+BEGIN
+  SELECT c.workspace_id INTO workspace FROM cards AS c WHERE c.id = task;
+  -- Gone for good, alone or with its workspace.
+  IF NOT FOUND THEN RETURN; END IF;
+  PERFORM pg_advisory_xact_lock(
+    hashtextextended('sprint-estimates:' || workspace::text, 0));
+  SELECT e.minutes, e.missing INTO estimate FROM card_estimate(task) AS e;
+  UPDATE tracker_sprint_events
+  SET estimate_minutes = estimate.minutes, estimate_missing = estimate.missing
+  WHERE card_id = task AND kind IN ('in_scope', 'added')
+    AND estimate_missing IS NULL;
+
+  SELECT s.id INTO running_sprint
+  FROM cards AS c JOIN tracker_sprints AS s ON s.id = c.sprint_id
+  WHERE c.id = task AND s.started_at IS NOT NULL AND s.ended_at IS NULL;
+  IF NOT FOUND THEN RETURN; END IF;
+  SELECT e.estimate_minutes AS minutes, e.estimate_missing AS missing
+  INTO logged FROM tracker_sprint_events AS e
+  WHERE e.card_id = task AND e.sprint_id = running_sprint
+    AND e.estimate_missing IS NOT NULL
+  ORDER BY e.id DESC LIMIT 1;
+  IF logged.minutes IS NOT DISTINCT FROM estimate.minutes
+     AND logged.missing IS NOT DISTINCT FROM estimate.missing THEN
+    RETURN;
+  END IF;
+  INSERT INTO tracker_sprint_events
+    (sprint_id, card_id, key_number, workspace_name, title, kind, actor_id,
+     estimate_minutes, estimate_missing)
+  SELECT running_sprint, c.id, c.key_number, w.name, c.title, 'estimated',
+         NULLIF(current_setting('camel.actor_id', true), '')::integer,
+         estimate.minutes, estimate.missing
+  FROM cards AS c JOIN workspaces AS w ON w.id = c.workspace_id
+  WHERE c.id = task;
+END $log_sprint_estimate$;
+
+-- A Subtask's change is one of its Task.
+CREATE OR REPLACE FUNCTION log_item_estimate() RETURNS trigger
+LANGUAGE plpgsql AS $log_item_estimate$
+BEGIN
+  PERFORM log_sprint_estimate(COALESCE(c.parent_id, c.id))
+  FROM cards AS c
+  WHERE c.id = CASE WHEN TG_OP = 'DELETE' THEN OLD.card_id ELSE NEW.card_id END;
+  RETURN NULL;
+END $log_item_estimate$;
+CREATE OR REPLACE FUNCTION log_card_estimate() RETURNS trigger
+LANGUAGE plpgsql AS $log_card_estimate$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    PERFORM log_sprint_estimate(OLD.parent_id);
+  ELSE
+    PERFORM log_sprint_estimate(COALESCE(NEW.parent_id, NEW.id));
+  END IF;
+  RETURN NULL;
+END $log_card_estimate$;
+
+DROP TRIGGER IF EXISTS card_time_estimates_log ON card_time_estimates;
+CREATE CONSTRAINT TRIGGER card_time_estimates_log
+  AFTER INSERT OR UPDATE OR DELETE ON card_time_estimates
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION log_item_estimate();
+DROP TRIGGER IF EXISTS card_assignees_log_estimate ON card_assignees;
+CREATE CONSTRAINT TRIGGER card_assignees_log_estimate
+  AFTER INSERT OR DELETE ON card_assignees
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW EXECUTE FUNCTION log_item_estimate();
+DROP TRIGGER IF EXISTS tracker_sprint_events_fill_estimate
+  ON tracker_sprint_events;
+CREATE CONSTRAINT TRIGGER tracker_sprint_events_fill_estimate
+  AFTER INSERT ON tracker_sprint_events
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (NEW.kind IN ('in_scope', 'added'))
+  EXECUTE FUNCTION log_item_estimate();
+DROP TRIGGER IF EXISTS cards_log_estimate_insert ON cards;
+CREATE CONSTRAINT TRIGGER cards_log_estimate_insert
+  AFTER INSERT ON cards
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (NEW.parent_id IS NOT NULL)
+  EXECUTE FUNCTION log_card_estimate();
+DROP TRIGGER IF EXISTS cards_log_estimate_update ON cards;
+CREATE CONSTRAINT TRIGGER cards_log_estimate_update
+  AFTER UPDATE ON cards
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (
+    NEW.time_source IS DISTINCT FROM OLD.time_source
+    OR (NEW.parent_id IS NOT NULL
+        AND (NEW.status_id IS DISTINCT FROM OLD.status_id
+             OR NEW.deleted_at IS DISTINCT FROM OLD.deleted_at)))
+  EXECUTE FUNCTION log_card_estimate();
+DROP TRIGGER IF EXISTS cards_log_estimate_delete ON cards;
+CREATE CONSTRAINT TRIGGER cards_log_estimate_delete
+  AFTER DELETE ON cards
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (OLD.parent_id IS NOT NULL)
+  EXECUTE FUNCTION log_card_estimate();
+
+-- Whoever a change is recorded for also made it in the sprint's log.
+CREATE OR REPLACE FUNCTION card_events_name_actor() RETURNS trigger
+LANGUAGE plpgsql AS $card_events_name_actor$
+BEGIN
+  PERFORM set_config('camel.actor_id', NEW.actor_id::text, true);
+  RETURN NULL;
+END $card_events_name_actor$;
+DROP TRIGGER IF EXISTS card_events_name_actor ON card_events;
+CREATE TRIGGER card_events_name_actor
+  AFTER INSERT ON card_events
+  FOR EACH ROW WHEN (NEW.actor_id IS NOT NULL)
+  EXECUTE FUNCTION card_events_name_actor();
 
 -- Abort loudly (and roll the whole migration back) if duplicate keys exist,
 -- instead of failing with a generic unique-index error.

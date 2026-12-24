@@ -76,6 +76,9 @@ vi.mock("../../middleware/workspace.js", () => ({
 vi.mock("../../lib/tracker-assignees.js", () => ({
 	syncTrackerItemAssignees: vi.fn(),
 }));
+vi.mock("../../lib/work-item-estimates.js", () => ({
+	loadEstimatesForItems: vi.fn().mockResolvedValue(new Map()),
+}));
 vi.mock("../../realtime.js", () => ({
 	publishEvent: vi.fn(),
 	clearPresence: vi.fn(),

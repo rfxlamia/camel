@@ -87,6 +87,7 @@ const BOARD_KEYS = [
 	"dueDate",
 	"startedAt",
 	"doneAt",
+	"estimate",
 ];
 
 const app = express();
@@ -285,6 +286,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 			title: "item-1",
 			description: "desc",
 			projectId: null,
+			estimate: null,
 			phaseId: null,
 			epicId: null,
 			sprintId: null,
@@ -325,7 +327,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 		});
 
 		const tracker = items[BOARD_COUNT];
-		expect(Object.keys(tracker)).toEqual(TRACKER_KEYS);
+		expect(Object.keys(tracker)).toEqual([...TRACKER_KEYS, "estimate"]);
 		expect(tracker).toEqual({
 			id: columnLessIds[0],
 			key: "TE-26",
@@ -333,6 +335,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 			title: "item-26",
 			description: "desc",
 			projectId: null,
+			estimate: null,
 			phaseId: null,
 			epicId: null,
 			sprintId: null,
