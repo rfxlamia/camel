@@ -1,0 +1,68 @@
+# Hotfix Loop — #408: Track phase progress and merge milestones into phases
+
+- Issue: https://github.com/rfxlamia/camel/issues/408
+- Branch: feat/408-phases (worktree `.worktree/phases-408`, own DB `camel_kanban_phases_408`, API 3141, client 5313)
+- Baseline SHA: c7b6fc543c081960e2fa49dea75d0780c83c8f3e
+- Education: not enabled (AGENTS.md has no Pocket Education heading); implement-by-agent
+- Sync: off
+- Pacing: batch run authorized by AGENTS.md (while the frozen AC list is unchanged)
+
+## Acceptance Criteria (frozen 2026-12-25; AC3 amended A1)
+
+Source for all: issue #408 body, "Acceptance criteria". Wording is the issue's own; `assumed` notes only name how it is verified.
+
+| AC | Statement | Status | Evidence |
+|----|-----------|--------|----------|
+| AC1 | Projects have phases only. A phase covers a span or a single day, and a phase without tasks is valid. | FAILING | — |
+| AC2 | A one-day phase shows as a marker on the Timeline. | FAILING | — |
+| AC3 (amended A1) | Each existing milestone can be converted into a phase with the same project, name and dates, after the existing phases. A name that clashes is shown and the user must rename it. Converting again adds no duplicates, and the old table stays for now. | FAILING | — |
+| AC4 | Milestones are gone from the Timeline, forms, project tour and preset texts. | FAILING | — |
+| AC5 | Phase progress is completed tasks divided by eligible tasks. Canceled work is left out and Subtasks are not counted beside their Task. | FAILING | — |
+| AC6 | The Timeline flags tasks outside their phase dates, tasks held up by an unfinished predecessor, and phases with incomplete dates. | FAILING | — |
+| AC7 | The Timeline shows a forecast end from scheduled tasks. A phase without planned dates shows the span of its tasks as provisional. | FAILING | — |
+| AC8 | A phase is overdue once its end date has passed and it is not completed. | FAILING | — |
+| AC9 | Offer to complete a phase when its eligible work is finished, and never complete it silently. With open tasks it warns and asks for a reason. | FAILING | — |
+| AC10 | The actual completion date is stored apart from the planned dates, and late completion is flagged. A completed phase can be reopened. | FAILING | — |
+| AC11 | Phase order and editing keep working. Owners, Admins and the project's managers manage phases, and others get 403 from the server. | FAILING | — |
+
+Verification notes (assumed): migration and DB-backed checks run on the own-DB worktree database; server behaviour through `*.integration.test.ts` with `RUN_INTEGRATION=1`; UI through client tests plus an Ardia check on http://localhost:5313.
+
+## Assumed definitions (ADR-derived, to confirm at freeze)
+
+- Eligible task: a Task in the phase that is not canceled. Subtasks never count. Used for progress and for the completion offer.
+- Incomplete dates: a phase missing its start or its end date (including both missing).
+- Late completion: actual completion date after the planned end date.
+- Reopen clears the actual completion date; the activity history keeps it and the reason.
+- A converted past-dated milestone is not completed, so it shows overdue (ADR rule).
+- Name collision on conversion: shown to the user, who must rename (A1). No automatic suffix.
+
+## Concrete checks
+- AC3: converted positions > the project's prior max, in milestone date order; rerun adds 0 rows (link column `source_milestone_id`, partial unique index, ON CONFLICT DO NOTHING).
+- AC4: `grep -ril milestone client/src` (excluding shared/gantt and tests) is empty.
+- AC9: server returns 400 without `reason` when eligible tasks are open; UI offers completion only when no eligible task is open.
+- AC11: 403 tests on every phase endpoint, including complete and reopen.
+- UI ACs: client test plus Ardia check on http://localhost:5313.
+
+## Chunks (order after review)
+
+| # | Scope | Completes | Advances | Status | Commit |
+|---|-------|-----------|----------|--------|--------|
+| C1 | `source_milestone_id` column, on-demand conversion endpoint (managers only, name clash reported as 409/400 with the clashing names, rename accepted), API accepts single-day and task-less phases (+403 test) | AC3 | AC1 | TODO | — |
+| C2a | Add-phase form and one-day phase marker on the Timeline | AC1, AC2 | — | TODO | — |
+| C2b | Remove milestone form, markers, hook, tour and preset texts; Driver.js notice "Milestone is no longer used, please convert into phase" with a convert button and rename on clash (managers only) | AC4 | — | TODO | — |
+| C3 | Phase progress (server read + UI) | AC5 | — | TODO | — |
+| C4 | Risk flags (reuse #406 dependency store) | AC6 | — | TODO | — |
+| C6a | `actual_completed_at`, complete (reason rule) and reopen endpoints, 403 tests | — | AC9, AC10 | TODO | — |
+| C5 | Forecast end, provisional span, overdue | AC7, AC8 | — | TODO | — |
+| C6b | UI: completion offer, open-task warning with reason, late flag, reopen | AC9, AC10 | — | TODO | — |
+| C7 | Order, edit and permission regression across all phase endpoints | AC11 | — | TODO | — |
+
+## Log
+
+- 2026-12-25 Reviewer returned the draft (RETURN): split C2 and C6, move AC1 to C2a, add link column, define terms. Applied above. Name collision needs a user decision.
+
+- 2026-12-25 Setup: worktree created with OWN_DB=1 (schema change). Ledger drafted.
+
+## Amendments
+
+- A1 2026-12-25 AC3 amended. Original: "Each existing milestone becomes a phase with the same project, name and dates, after the existing phases. Running the migration again adds no duplicates, and the old table stays for now." -> new text in the table. User: "ya" (to the proposed reading: Driver.js notice with a convert button for managers, clashes shown and renamed by the user, no automatic suffix). The issue and ADR text are not edited; the change is recorded here and in the PR.
