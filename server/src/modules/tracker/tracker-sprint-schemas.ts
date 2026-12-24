@@ -51,13 +51,16 @@ export const sprintDeleteBody = z.strictObject(
 
 const SPRINT_ID_MESSAGE = "sprintId must be a sprint id or null";
 
+/** Body field `sprintId`: a sprint, or null for "No sprint". */
+export const sprintIdField = intField(SPRINT_ID_MESSAGE)
+	.positive({ error: SPRINT_ID_MESSAGE })
+	.max(MAX_ID, { error: SPRINT_ID_MESSAGE })
+	.nullable();
+
 /** Where a Task goes: a sprint or none, and next to which Tasks. */
 export const taskSprintBody = z.strictObject({
 	version: requiredVersion,
-	sprintId: intField(SPRINT_ID_MESSAGE)
-		.positive({ error: SPRINT_ID_MESSAGE })
-		.max(MAX_ID, { error: SPRINT_ID_MESSAGE })
-		.nullable(),
+	sprintId: sprintIdField,
 	beforeKey: z.string({ error: "beforeKey must be a string" }).optional(),
 	afterKey: z.string({ error: "afterKey must be a string" }).optional(),
 });

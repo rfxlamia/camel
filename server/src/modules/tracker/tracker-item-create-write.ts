@@ -24,6 +24,10 @@ import {
 	endOfBucketPosition,
 	syncLabels,
 } from "./tracker-item-create-queries.js";
+import {
+	type CreateSprint,
+	resolveCreateSprint,
+} from "./tracker-item-create-sprint.js";
 import { resolveWorkItemByKey } from "./tracker-item-route-helpers.js";
 
 function lockReferences(body: Record<string, unknown>, actorId: number) {
@@ -87,15 +91,17 @@ type CreatedResult = {
 	item: Record<string, unknown>;
 };
 
-type InvalidResult = {
+export type InvalidResult = {
 	kind: "invalid";
 	fieldErrors: TaskCreateFieldErrors & Record<string, string>;
 };
 
+export type ConflictResult = { kind: "conflict"; error: string; code?: string };
+
 export type CreateTrackerItemResult =
 	| CreatedResult
 	| InvalidResult
-	| { kind: "conflict"; error: string };
+	| ConflictResult;
 
 async function validateCreate(
 	trx: DBExecutor,
@@ -126,6 +132,7 @@ async function insertTrackerItem(
 	input: CreateInput,
 	metadata: NormalizedTaskCreateMetadata,
 	columnId: number,
+	sprint: CreateSprint | null,
 ): Promise<{ id: number; keyNumber: number }> {
 	const projectId = metadata.projectId ?? null;
 	const phaseId = metadata.phaseId ?? null;
@@ -150,6 +157,8 @@ async function insertTrackerItem(
 		project_id: projectId,
 		phase_id: phaseId,
 		epic_id: metadata.epicId ?? null,
+		sprint_id: sprint?.id ?? null,
+		sprint_position: sprint?.position ?? null,
 		column_id: columnId,
 		position: sql<number>`COALESCE((SELECT MAX(position) FROM cards WHERE column_id = ${columnId} AND workspace_id = ${input.workspaceId} AND deleted_at IS NULL),0) + ${POSITION_GAP}`,
 		plan_position: position,
@@ -176,6 +185,7 @@ async function hydrateCreatedItem(
 	metadata: NormalizedTaskCreateMetadata,
 	created: { id: number; keyNumber: number },
 	columnId: number,
+	sprint: CreateSprint | null,
 ): Promise<Record<string, unknown>> {
 	if ((metadata.assigneeIds ?? []).length > 0) {
 		await syncTrackerItemAssignees(trx, created.id, metadata.assigneeIds!);
@@ -189,6 +199,7 @@ async function hydrateCreatedItem(
 		payload: {
 			cardTitle: input.title,
 			key: formatKey(input.prefix, created.keyNumber),
+			...(sprint && { sprintId: sprint.id, sprintName: sprint.name }),
 		},
 	});
 	const item = await resolveWorkItemByKey(
@@ -214,6 +225,12 @@ export async function createTrackerItem(
 ): Promise<CreateTrackerItemResult> {
 	const metadata = await validateCreate(trx, input);
 	if ("kind" in metadata) return metadata;
+	const sprint = await resolveCreateSprint(
+		trx,
+		input.body.sprintId,
+		metadata.projectId ?? null,
+	);
+	if (sprint && "kind" in sprint) return sprint;
 	const destination = await lockTaskBacklog(trx, input.workspaceId);
 	if (destination.kind !== "ready")
 		return {
@@ -231,13 +248,20 @@ export async function createTrackerItem(
 				column.signable_assignee_id,
 			]),
 		];
-	const created = await insertTrackerItem(trx, input, metadata, column.id);
+	const created = await insertTrackerItem(
+		trx,
+		input,
+		metadata,
+		column.id,
+		sprint,
+	);
 	const item = await hydrateCreatedItem(
 		trx,
 		input,
 		metadata,
 		created,
 		column.id,
+		sprint,
 	);
 	return { kind: "created", id: created.id, item };
 }
