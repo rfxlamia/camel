@@ -2853,6 +2853,285 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 	});
 });
 
+describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
+	type Event = {
+		type: string;
+		cardId?: number;
+		trackerItemId?: number;
+		payload?: { key?: string; rebalanced?: boolean };
+	};
+	type Sent = [registry: "card" | "tracker", event: Event];
+	const canceled = {
+		...done,
+		id: 4,
+		name: "Canceled",
+		category: "canceled" as const,
+	};
+	/** What the server has; tests change it before they send the event. */
+	let sprints: ReturnType<typeof makeSprint>[];
+	let tasks: Record<string, unknown>[];
+	let send: (registry: "card" | "tracker", event: Event) => void;
+
+	beforeEach(() => {
+		sprints = [
+			makeSprint({ id: 61, name: "Sprint 1", state: "running" }),
+			makeSprint({ id: 62, name: "Sprint 2" }),
+		];
+		tasks = [
+			{ id: 1, title: "Card", source: "board", sprintId: 61 },
+			{ id: 2, title: "Item", source: "tracker", sprintId: 61 },
+			{ id: 3, title: "Loose card", source: "board", sprintId: null },
+			{ id: 4, title: "Loose item", source: "tracker", sprintId: null },
+		].map((task) => ({
+			phaseId: 9,
+			status: inProgress,
+			sprintPosition: task.id * 1024,
+			...task,
+		}));
+		const read = (task: Record<string, unknown>) =>
+			projectItem({ ...task } as Parameters<typeof projectItem>[0]);
+		mockListTrackerProjects.mockImplementation(async () => [
+			{ ...project, sprintsEnabled: true },
+		]);
+		mockListWorkItems.mockImplementation(async () => tasks.map(read));
+		apiMock.getWorkItem.mockImplementation(async (_ws, key: string) => {
+			const task = tasks.find(({ id }) => `CA-${id}` === key);
+			if (!task) throw new ApiError("Not found", 404);
+			return read(task);
+		});
+		apiMock.listTrackerSprints.mockImplementation(async () => ({
+			sprints: [...sprints],
+		}));
+		// As the board stream does: two registries, each with all its listeners.
+		const handlers = {
+			card: new Set<(event: Event) => void>(),
+			tracker: new Set<(event: Event) => void>(),
+		};
+		const join =
+			(registry: "card" | "tracker") => (handler: (event: Event) => void) => {
+				handlers[registry].add(handler);
+				return () => handlers[registry].delete(handler);
+			};
+		const [subscribeCardEvents, subscribeTrackerEvents] = [
+			join("card"),
+			join("tracker"),
+		];
+		send = (registry, event) => {
+			for (const handler of [...handlers[registry]]) handler(event);
+		};
+		mockUseBoard.mockReturnValue({
+			subscribeCardEvents,
+			subscribeTrackerEvents,
+		});
+	});
+
+	/** The groups on Planning, each with the titles of its Tasks. */
+	const shown = () =>
+		Object.fromEntries(
+			["Sprint 1", "Payments", "Sprint 2", "Sprint 3", "No sprint"].flatMap(
+				(name) => {
+					const group = screen.queryByRole("region", { name });
+					if (!group) return [];
+					const titles = within(group)
+						.queryAllByRole("link")
+						.map(
+							(link) => link.querySelector("span > span + span")?.textContent,
+						);
+					return [[name, titles]];
+				},
+			),
+		);
+	const START = {
+		"Sprint 1": ["Card", "Item"],
+		"Sprint 2": [],
+		"No sprint": ["Loose card", "Loose item"],
+	};
+	async function open() {
+		render(<TrackerProjectPage />, ["/projects/1?view=planning"]);
+		await waitFor(() => expect(shown()).toEqual(START));
+	}
+	const edit = (id: number, changes: object) => {
+		tasks = tasks.map((task) =>
+			task.id === id ? { ...task, version: 2, ...changes } : task,
+		);
+	};
+	const change = (id: number, changes: object) => {
+		sprints = sprints.map((sprint) =>
+			sprint.id === id ? { ...sprint, version: 2, ...changes } : sprint,
+		);
+	};
+
+	it.each([
+		{
+			name: "created",
+			act: () => sprints.push(makeSprint({ id: 63, name: "Sprint 3" })),
+			after: { ...START, "Sprint 3": [] },
+		},
+		{
+			name: "edited",
+			act: () => change(62, { name: "Payments" }),
+			after: {
+				"Sprint 1": START["Sprint 1"],
+				Payments: [],
+				"No sprint": START["No sprint"],
+			},
+		},
+		{
+			name: "deleted",
+			act: () => sprints.pop(),
+			after: {
+				"Sprint 1": START["Sprint 1"],
+				"No sprint": START["No sprint"],
+			},
+		},
+		{
+			name: "ended",
+			act: () => {
+				change(61, { state: "ended", endedAt: "2026-12-24T09:00:00Z" });
+				edit(1, { sprintId: 62 });
+				edit(2, { sprintId: null });
+			},
+			after: {
+				"Sprint 2": ["Card"],
+				"No sprint": ["Item", "Loose card", "Loose item"],
+			},
+		},
+	])("shows a sprint that someone $name", async ({ act: write, after }) => {
+		await open();
+		write();
+		act(() => send("tracker", { type: "tracker.project.updated" }));
+		await waitFor(() => expect(shown()).toEqual(after));
+	});
+
+	it("shows a sprint that someone started", async () => {
+		change(61, { state: "planned" });
+		await open();
+		expect(screen.getByRole("button", { name: "Edit Sprint 1" })).toBeTruthy();
+		const running = () =>
+			within(screen.getByRole("region", { name: "Sprint 1" })).queryByText(
+				"Running",
+			);
+		expect(running()).toBeNull();
+		change(61, { state: "running" });
+		act(() => send("tracker", { type: "tracker.project.updated" }));
+		await waitFor(() => expect(running()).toBeTruthy());
+	});
+
+	/** How the server names a Board card and an unplaced Task. */
+	const card = (type: string, id: number): Sent => [
+		"card",
+		{ type, cardId: id, payload: { key: `CA-${id}` } },
+	];
+	const item = (type: string, id: number, key?: boolean): Sent => [
+		"tracker",
+		{
+			type,
+			trackerItemId: id,
+			...(key && { payload: { key: `CA-${id}` } }),
+		},
+	];
+	const [first, loose] = [START["Sprint 1"], START["No sprint"]];
+
+	it("shows a Task that someone made in a sprint", async () => {
+		await open();
+		tasks.push({
+			id: 5,
+			title: "New",
+			source: "board",
+			phaseId: 9,
+			status: inProgress,
+			sprintId: 62,
+			sprintPosition: 1,
+		});
+		act(() => send(...card("card.created", 5)));
+		await waitFor(() =>
+			expect(shown()).toEqual({ ...START, "Sprint 2": ["New"] }),
+		);
+	});
+
+	it.each([
+		{
+			kind: "Board card",
+			ids: { planned: 1, free: 3 },
+			// Assigning and ordering name the key, and so does every card event.
+			plan: (id: number) => card("card.updated", id),
+			field: (id: number) => card("card.updated", id),
+			status: (id: number) => card("card.moved", id),
+			gone: (id: number) => card("card.deleted", id),
+		},
+		{
+			kind: "unplaced Task",
+			ids: { planned: 2, free: 4 },
+			plan: (id: number) => item("tracker.updated", id, true),
+			field: (id: number) => item("tracker.updated", id),
+			status: (id: number) => item("tracker.updated", id),
+			gone: (id: number) => item("tracker.deleted", id),
+		},
+	])("follows what others do with a $kind", async ({
+		ids: { planned, free },
+		plan,
+		field,
+		status,
+		gone,
+	}) => {
+		const [mine, other] = planned === 1 ? ["Card", "Item"] : ["Item", "Card"];
+		const [joiner, stays] =
+			free === 3 ? ["Loose card", "Loose item"] : ["Loose item", "Loose card"];
+		await open();
+		const follow = async (event: Sent, after: Record<string, string[]>) => {
+			act(() => send(...event));
+			await waitFor(() =>
+				expect(shown()).toEqual({ "Sprint 2": [], ...after }),
+			);
+		};
+
+		edit(free, { sprintId: 61, sprintPosition: 9000 });
+		await follow(plan(free), {
+			"Sprint 1": [...first, joiner],
+			"No sprint": [stays],
+		});
+		edit(free, { sprintPosition: 1 });
+		await follow(plan(free), {
+			"Sprint 1": [joiner, ...first],
+			"No sprint": [stays],
+		});
+		edit(free, { sprintId: null, sprintPosition: free * 1024 });
+		await follow(plan(free), { "Sprint 1": first, "No sprint": loose });
+
+		const row = () =>
+			screen.getByText(mine, { exact: true }).closest("a")?.textContent;
+		for (const now of [done, inProgress, canceled, inProgress]) {
+			edit(planned, { status: now });
+			act(() => send(...status(planned)));
+			await waitFor(() => expect(row()).toContain(now.name));
+		}
+		// Finished without a sprint, it leaves "No sprint" until it is reopened.
+		edit(free, { status: done });
+		await follow(status(free), { "Sprint 1": first, "No sprint": [stays] });
+		edit(free, { status: inProgress });
+		await follow(status(free), { "Sprint 1": first, "No sprint": loose });
+
+		edit(free, { title: "Renamed" });
+		await follow(field(free), {
+			"Sprint 1": first,
+			"No sprint": loose.map((title) => (title === joiner ? "Renamed" : title)),
+		});
+		edit(free, { projectId: null, phaseId: null });
+		await follow(field(free), { "Sprint 1": first, "No sprint": [stays] });
+		tasks = tasks.filter(({ id }) => id !== planned);
+		await follow(gone(planned), { "Sprint 1": [other], "No sprint": [stays] });
+	});
+
+	it("reloads for a card event without a key, as a column's change sends", async () => {
+		await open();
+		edit(3, { status: done });
+		act(() => send("card", { type: "card.updated", cardId: 3 }));
+		await waitFor(() =>
+			expect(shown()).toEqual({ ...START, "No sprint": ["Loose item"] }),
+		);
+	});
+});
+
 describe("TrackerProjectPage project icon", () => {
 	async function openIconDialog() {
 		await screen.findByRole("heading", { name: "Rilis v2" });
