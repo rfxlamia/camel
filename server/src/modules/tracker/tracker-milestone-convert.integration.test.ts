@@ -256,11 +256,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("milestone conversion", () => {
 			.post(`${ws()}/tracker/projects/${p}/phases`)
 			.send({ name: "Freeze", startDate: "2026-12-10", endDate: "2026-12-10" });
 		expect(day.status).toBe(201);
-		const { rows: stored } = await pool.query(
-			"SELECT to_char(start_date,'YYYY-MM-DD') AS s, to_char(end_date,'YYYY-MM-DD') AS e FROM tracker_phases WHERE id = $1",
-			[day.body.id],
-		);
-		expect([stored[0].s, stored[0].e]).toEqual(["2026-12-10", "2026-12-10"]);
+		expect([day.body.startDate, day.body.endDate]).toEqual([
+			"2026-12-10",
+			"2026-12-10",
+		]);
 		const span = await request(app)
 			.post(`${ws()}/tracker/projects/${p}/phases`)
 			.send({ name: "Build", startDate: "2026-12-01", endDate: "2026-12-09" });

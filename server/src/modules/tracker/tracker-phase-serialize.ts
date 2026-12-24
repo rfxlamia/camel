@@ -27,7 +27,10 @@ export type PhaseRow = {
 export function formatDate(value: Date | string | null): string | null {
 	if (value == null) return null;
 	if (typeof value === "string") return value.slice(0, 10);
-	return value.toISOString().slice(0, 10);
+	// node-postgres reads a DATE as local midnight, so read it back locally;
+	// toISOString would move it a day back on a server ahead of UTC.
+	const pad = (n: number) => String(n).padStart(2, "0");
+	return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
 }
 
 export function formatTimestamp(value: Date | string): string {
