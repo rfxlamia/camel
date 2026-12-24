@@ -3,6 +3,7 @@ import { applyBoardCardStatusChange } from "../../core/board-card-status-change.
 import { formatKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
 import { domainBus, EVENTS } from "../../events.js";
+import { retryWhileBusy, TASKS_BUSY } from "../../lib/retry-while-busy.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { resolveWorkItemByKey } from "./tracker-item-route-helpers.js";
@@ -39,15 +40,19 @@ export async function updateBoardCardViaTracker(
 	const parsedStatusId = parseWith(statusIdField, body.statusId);
 	if (!parsedStatusId.ok) return sendValidationError(res, parsedStatusId.body);
 
-	const result = await db.transaction().execute(async (trx) =>
-		applyBoardCardStatusChange(trx, {
-			workspaceId,
-			actor,
-			cardId: boardCard.id,
-			targetStatusId: parsedStatusId.data,
-			version: version as number | undefined,
-		}),
+	const result = await retryWhileBusy(() =>
+		db.transaction().execute((trx) =>
+			applyBoardCardStatusChange(trx, {
+				workspaceId,
+				actor,
+				cardId: boardCard.id,
+				targetStatusId: parsedStatusId.data,
+				version: version as number | undefined,
+			}),
+		),
 	);
+
+	if (result.kind === "busy") return res.status(409).json(TASKS_BUSY);
 
 	if (result.kind === "not_found") {
 		return res.status(404).json({ error: "Not found" });

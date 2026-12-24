@@ -1,6 +1,7 @@
 // #476: a Task's Subtasks. `/work-items/:key/subtasks` reaches these routes too.
 import { type Response, Router } from "express";
 import { z } from "zod";
+import { TASKS_BUSY } from "../../lib/retry-while-busy.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -61,10 +62,7 @@ trackerSubtasksRouter.post(
 			case "conflict":
 				return res.status(409).json({ error: result.error });
 			case "busy":
-				return res.status(409).json({
-					error: "Someone else is changing this task. Try again.",
-					code: "tasks_busy",
-				});
+				return res.status(409).json(TASKS_BUSY);
 			case "ok":
 				await publishEvent(workspaceId, {
 					type: "card.created",

@@ -1,25 +1,23 @@
 import { Router } from "express";
 import { sql } from "kysely";
-import {
-	columnStartsWork,
-	mapColumnSlots,
-	statusIdForSlot,
-} from "../../core/column-status-map.js";
-import {
-	doneAtOnMove,
-	sourceIsDoneForMove,
-} from "../../core/done-at-on-move.js";
+import { columnStartsWork } from "../../core/column-status-map.js";
+import { doneAtOnMove } from "../../core/done-at-on-move.js";
 import { checkWipLimit } from "../../core/wip.js";
-import { db } from "../../db/kysely.js";
+import { type DBTransaction, db } from "../../db/kysely.js";
 import { addCardAssignee } from "../../lib/card-assignees.js";
 import { recordActivity } from "../../lib/helpers.js";
-import { hasLiveSubtasks } from "../../lib/work-item-subtasks.js";
+import { retryWhileBusy, TASKS_BUSY } from "../../lib/retry-while-busy.js";
+import {
+	hasLiveSubtasks,
+	lockParentToOpen,
+} from "../../lib/work-item-subtasks.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { optionalVersion } from "../../validators/schemas.js";
 import { cardIdParam } from "./board-schemas.js";
 import { emitCardAssigned, publishCardWorkspaceEvent } from "./card-events.js";
 import { placeMovedCard } from "./card-move-position.js";
+import { resolveMoveStatus } from "./card-move-status.js";
 import { hydrateCard } from "./card-read.js";
 import { requireBoardCard } from "./require-board-card.js";
 
@@ -80,7 +78,7 @@ cardsMoveRouter.post(
 					addedSignableAssignee: number | null;
 			  };
 
-		const result: MoveResult = await db.transaction().execute(async (trx) => {
+		const moveCard = async (trx: DBTransaction): Promise<MoveResult> => {
 			const card = await requireBoardCard(trx, workspaceId, cardId, {
 				lock: true,
 			});
@@ -117,58 +115,16 @@ cardsMoveRouter.post(
 
 			const isSameColumn = card.column_id === toColumnId;
 
-			let destinationStatusId: number | undefined;
-			const siblingColumns = isSameColumn
-				? []
-				: await trx
-						.selectFrom("columns")
-						.select(["id", "position", "is_done", "status_role"])
-						.where("workspace_id", "=", workspaceId)
-						.where(
-							sql<boolean>`board_id IS NOT DISTINCT FROM ${target.board_id}`,
-						)
-						.orderBy("position")
-						.orderBy("id")
-						.execute();
-			let sourceIsDone = sourceIsDoneForMove({
-				isSameColumn,
-				targetIsDone: target.is_done,
-				sourceColumnId: card.column_id,
-				siblingColumns,
-			});
-			if (sourceIsDone === "missing") {
-				const sourceColumn = await trx
-					.selectFrom("columns")
-					.select("is_done")
-					.where("id", "=", card.column_id)
-					.where("workspace_id", "=", workspaceId)
-					.executeTakeFirst();
-				if (!sourceColumn) {
-					throw new Error(
-						"Source column is not in the workspace board geometry",
-					);
-				}
-				sourceIsDone = sourceColumn.is_done;
-			}
-			if (!isSameColumn) {
-				const slot = mapColumnSlots(siblingColumns).get(toColumnId);
-				if (!slot) {
-					throw new Error(
-						"Destination column is not in the workspace board geometry",
-					);
-				}
-
-				const statusRows = await trx
-					.selectFrom("tracker_vocabularies")
-					.select(["id", "kind", "slot"])
-					.where("workspace_id", "=", workspaceId)
-					.where("kind", "=", "status")
-					.execute();
-				const resolvedStatusId = statusIdForSlot(statusRows, slot);
-				if (resolvedStatusId === null) {
-					throw new Error(`Status vocabulary missing for slot: ${slot}`);
-				}
-				destinationStatusId = resolvedStatusId;
+			const { statusId: destinationStatusId, sourceIsDone } =
+				await resolveMoveStatus(trx, {
+					workspaceId,
+					fromColumnId: card.column_id,
+					target,
+				});
+			if (destinationStatusId !== undefined) {
+				await lockParentToOpen(trx, card, destinationStatusId, {
+					inColumn: toColumnId,
+				});
 			}
 
 			const siblings = await trx
@@ -199,6 +155,9 @@ cardsMoveRouter.post(
 				withSubtasks,
 			});
 
+			if (destinationStatusId !== undefined) {
+				await lockParentToOpen(trx, card, destinationStatusId);
+			}
 			await trx
 				.updateTable("cards")
 				.set({
@@ -250,7 +209,12 @@ cardsMoveRouter.post(
 				cardTitle: card.title,
 				addedSignableAssignee,
 			};
-		});
+		};
+		const result = await retryWhileBusy(() =>
+			db.transaction().execute(moveCard),
+		);
+
+		if (result.kind === "busy") return res.status(409).json(TASKS_BUSY);
 
 		if (result.kind === "not_found_card") {
 			return res.status(404).json({ error: "card not found" });

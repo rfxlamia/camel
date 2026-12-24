@@ -1297,6 +1297,12 @@ CREATE TRIGGER cards_check_epic
 CREATE OR REPLACE FUNCTION cards_check_subtask() RETURNS trigger
 LANGUAGE plpgsql AS $cards_check_subtask$
 DECLARE
+  -- The row starts to count as live: it is inserted or undeleted.
+  appears BOOLEAN := true;
+  opens BOOLEAN;
+  old_category TEXT;
+  new_category TEXT;
+  open_count INTEGER;
   parent RECORD;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
@@ -1316,33 +1322,74 @@ BEGIN
       RAISE EXCEPTION 'task % has live subtasks', NEW.id
         USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_live_subtasks';
     END IF;
-    IF NEW.deleted_at IS NOT NULL OR OLD.deleted_at IS NULL THEN
+    appears := OLD.deleted_at IS NOT NULL;
+    IF NEW.deleted_at IS NOT NULL
+       OR NOT (appears OR NEW.status_id IS DISTINCT FROM OLD.status_id) THEN
       RETURN NEW;
     END IF;
+    IF NOT appears THEN
+      SELECT st.category INTO old_category
+      FROM tracker_vocabularies AS st WHERE st.id = OLD.status_id;
+    END IF;
   END IF;
+  SELECT st.category INTO new_category
+  FROM tracker_vocabularies AS st WHERE st.id = NEW.status_id;
+
+  -- Completing a Task. As above, a Subtask being opened is seen here or finds
+  -- its Task completed.
+  IF NEW.item_type = 'task' AND new_category = 'completed'
+     AND old_category IS DISTINCT FROM 'completed' THEN
+    SELECT count(*) INTO open_count FROM cards AS sub
+    WHERE sub.parent_id = NEW.id AND sub.deleted_at IS NULL AND NOT EXISTS (
+      SELECT 1 FROM tracker_vocabularies AS st
+      WHERE st.id = sub.status_id AND st.category IN ('completed', 'canceled')
+    );
+    IF open_count > 0 THEN
+      RAISE EXCEPTION 'task % has open subtasks', NEW.id
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_open_subtasks',
+              DETAIL = open_count::text;
+    END IF;
+  END IF;
+
   -- A parent on another type of row is left to cards_subtask_shape.
   IF NEW.parent_id IS NULL OR NEW.item_type <> 'subtask' THEN
     RETURN NEW;
   END IF;
+  opens := NEW.deleted_at IS NULL
+    AND COALESCE(new_category NOT IN ('completed', 'canceled'), true)
+    AND (appears OR COALESCE(old_category IN ('completed', 'canceled'), false));
+  IF NOT (appears OR opens) THEN
+    RETURN NEW;
+  END IF;
 
-  -- The share lock keeps the parent live until this transaction ends.
-  SELECT p.item_type, p.deleted_at, p.workspace_id, p.column_id
+  -- The share lock keeps the parent live, and open when it is, until this
+  -- transaction ends. Read the row alone: a join would test the old status.
+  SELECT p.item_type, p.deleted_at, p.workspace_id, p.column_id, p.status_id
   INTO parent FROM cards AS p WHERE p.id = NEW.parent_id FOR SHARE;
-  IF parent.item_type IS DISTINCT FROM 'task'
-     OR parent.deleted_at IS NOT NULL
-     OR parent.workspace_id IS DISTINCT FROM NEW.workspace_id
-     OR EXISTS (
-       SELECT 1 FROM columns AS col
-       WHERE col.id = parent.column_id AND col.board_id IS NOT NULL
-     ) THEN
+  IF appears AND (
+    parent.item_type IS DISTINCT FROM 'task'
+    OR parent.deleted_at IS NOT NULL
+    OR parent.workspace_id IS DISTINCT FROM NEW.workspace_id
+    OR EXISTS (
+      SELECT 1 FROM columns AS col
+      WHERE col.id = parent.column_id AND col.board_id IS NOT NULL
+    )
+  ) THEN
     RAISE EXCEPTION 'card % is not a live task of this workspace', NEW.parent_id
       USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_subtask_parent';
+  END IF;
+  IF opens AND EXISTS (
+    SELECT 1 FROM tracker_vocabularies AS st
+    WHERE st.id = parent.status_id AND st.category = 'completed'
+  ) THEN
+    RAISE EXCEPTION 'task % is done and cannot hold an open subtask', NEW.parent_id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_done_task';
   END IF;
   RETURN NEW;
 END $cards_check_subtask$;
 DROP TRIGGER IF EXISTS cards_check_subtask ON cards;
 CREATE TRIGGER cards_check_subtask
-  BEFORE INSERT OR UPDATE OF parent_id, workspace_id, deleted_at
+  BEFORE INSERT OR UPDATE OF parent_id, workspace_id, deleted_at, status_id
   ON cards FOR EACH ROW EXECUTE FUNCTION cards_check_subtask();
 
 -- Abort loudly (and roll the whole migration back) if duplicate keys exist,

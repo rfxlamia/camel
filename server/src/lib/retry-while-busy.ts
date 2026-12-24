@@ -1,4 +1,10 @@
-import { busyRetryDelay } from "./tracker-busy-retry.js";
+import { busyRetryDelay } from "./busy-retry-delay.js";
+
+/** The 409 body for `{ kind: "busy" }`. */
+export const TASKS_BUSY = {
+	error: "Someone else is changing this task. Try again.",
+	code: "tasks_busy",
+};
 
 const MAX_ATTEMPTS = 20;
 const LOCK_NOT_AVAILABLE = "55P03";

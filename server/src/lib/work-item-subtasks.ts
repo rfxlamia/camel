@@ -7,13 +7,42 @@ import type { DBExecutor } from "../db/kysely.js";
 
 export const SUBTASK_PLACEMENT_MESSAGE =
 	"A Subtask follows its Task's project, phase and Epic.";
-export const TASK_HAS_SUBTASKS_MESSAGE =
-	"This task has Subtasks. Delete them first.";
-
-/** The `cards_check_subtask` trigger refused to delete a Task with Subtasks. */
-export function isLiveSubtasksError(error: unknown): boolean {
-	const { code, constraint } = (error ?? {}) as Record<string, unknown>;
-	return code === "23514" && constraint === "cards_live_subtasks";
+/**
+ * Locks a Subtask's Task when writing this status opens the Subtask, so the
+ * `cards_check_subtask` trigger need not wait for it. A caller may hold a
+ * column that the Task's own move waits for, so a locked Task fails at once;
+ * run the transaction in `retryWhileBusy`. The Subtask must be locked.
+ * With `inColumn` it does this only for a Task in that column: call it before
+ * locking the column's cards, and again without it before the write.
+ */
+export async function lockParentToOpen(
+	trx: DBExecutor,
+	card: { parent_id: number | null; status_id: number | null },
+	statusId: number,
+	{ inColumn }: { inColumn?: number } = {},
+): Promise<void> {
+	const { parent_id: parentId, status_id: storedStatusId } = card;
+	if (parentId === null || storedStatusId === null) return;
+	const categories = await trx
+		.selectFrom("tracker_vocabularies")
+		.select(["id", "category"])
+		.where("id", "in", [storedStatusId, statusId])
+		.execute();
+	const isClosed = (id: number) =>
+		["completed", "canceled"].includes(
+			categories.find((row) => row.id === id)?.category ?? "",
+		);
+	if (!isClosed(storedStatusId) || isClosed(statusId)) return;
+	await trx
+		.selectFrom("cards")
+		.select("id")
+		.where("id", "=", parentId)
+		.$if(inColumn !== undefined, (qb) =>
+			qb.where("column_id", "=", inColumn as number),
+		)
+		.forNoKeyUpdate()
+		.noWait()
+		.execute();
 }
 
 /** Lock the Task's row first, so no Subtask is added after the answer. */

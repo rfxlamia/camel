@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { domainBus, EVENTS } from "../../events.js";
+import { workItemRefusal } from "../../lib/work-item-refusal.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { optionalVersion } from "../../validators/schemas.js";
@@ -105,7 +106,9 @@ export function createMarkDoneHandler(methods: MyWorkServiceMethods) {
 				}
 			}
 			return res.json(item);
-		} catch {
+		} catch (error) {
+			// Its Subtasks or Epic refuse it: the error handler says why.
+			if (workItemRefusal(error)) throw error;
 			sendUnavailable(res);
 		}
 	};

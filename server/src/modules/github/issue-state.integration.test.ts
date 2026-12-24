@@ -31,6 +31,7 @@ vi.mock("../../realtime.js", () => ({
 
 import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
+import { logger } from "../../lib/logger.js";
 import { publishEvent } from "../../realtime.js";
 import { connectionsForRepo } from "./issue-connections.js";
 import { createIssueCard } from "./issue-opened.js";
@@ -195,6 +196,35 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(after.rows).toEqual(before.rows);
 			expect(await moveEvents()).toEqual(events);
 			expect(publishEvent).not.toHaveBeenCalled();
+		});
+
+		it("leaves a card in place on close while a Subtask is open", async () => {
+			await pool.query(
+				`INSERT INTO cards (title, position, workspace_id, item_type, parent_id, status_id, column_id)
+				 SELECT 'Sub', 9, workspace_id, 'subtask', id, status_id, column_id
+				 FROM cards WHERE workspace_id = $1 AND item_type = 'task'`,
+				[WORKSPACE_ID],
+			);
+			const stored = () =>
+				pool
+					.query("SELECT * FROM cards WHERE workspace_id = $1 ORDER BY id", [
+						WORKSPACE_ID,
+					])
+					.then((result) => result.rows);
+			const before = await stored();
+			vi.mocked(publishEvent).mockClear();
+			const warn = vi.spyOn(logger, "warn");
+
+			const res = await deliver(issueBody(fx, 7, "closed"));
+			expect(res.status).toBe(200);
+			expect(await stored()).toEqual(before);
+			expect(await moveEvents()).toEqual([]);
+			expect(publishEvent).not.toHaveBeenCalled();
+			expect(warn).toHaveBeenCalledWith(
+				{ workspaceId: WORKSPACE_ID, result: "open_subtasks" },
+				"github issue move skipped",
+			);
+			warn.mockRestore();
 		});
 
 		it("creates the card in Done when the close arrives before its opened delivery", async () => {

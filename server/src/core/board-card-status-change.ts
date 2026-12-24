@@ -3,6 +3,7 @@ import type { AuthUser } from "../auth.js";
 import type { DBTransaction } from "../db/kysely.js";
 import { addCardAssignee } from "../lib/card-assignees.js";
 import { recordActivity } from "../lib/helpers.js";
+import { lockParentToOpen } from "../lib/work-item-subtasks.js";
 import {
 	columnStartsWork,
 	mapColumnSlots,
@@ -49,6 +50,8 @@ export async function applyBoardCardStatusChange(
 			"started_at",
 			"done_at",
 			"item_type",
+			"parent_id",
+			"status_id",
 		])
 		.where("id", "=", params.cardId)
 		.where("workspace_id", "=", params.workspaceId)
@@ -110,6 +113,7 @@ export async function applyBoardCardStatusChange(
 	}
 
 	if (resolvedColumn === null) {
+		await lockParentToOpen(trx, card, params.targetStatusId);
 		await trx
 			.updateTable("cards")
 			.set({
@@ -132,6 +136,7 @@ export async function applyBoardCardStatusChange(
 	if (effectiveStatusId === null) return { kind: "invalid_status" };
 
 	if (toColumnId === card.column_id) {
+		await lockParentToOpen(trx, card, effectiveStatusId);
 		await trx
 			.updateTable("cards")
 			.set({
@@ -163,6 +168,9 @@ export async function applyBoardCardStatusChange(
 		.executeTakeFirst();
 	if (!target) return { kind: "not_found" };
 
+	await lockParentToOpen(trx, card, effectiveStatusId, {
+		inColumn: toColumnId,
+	});
 	const siblings = await trx
 		.selectFrom("cards")
 		.select(["id", "position", "item_type"])
@@ -212,6 +220,7 @@ export async function applyBoardCardStatusChange(
 		sourceIsDone = sourceColumn.is_done;
 	}
 
+	await lockParentToOpen(trx, card, effectiveStatusId);
 	await trx
 		.updateTable("cards")
 		.set({

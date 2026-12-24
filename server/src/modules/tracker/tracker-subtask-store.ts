@@ -7,6 +7,7 @@ import { formatKey } from "../../core/tracker-key.js";
 import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
 import { addCardAssignee } from "../../lib/card-assignees.js";
 import { recordActivity } from "../../lib/helpers.js";
+import { retryWhileBusy } from "../../lib/retry-while-busy.js";
 import {
 	backlogConflictMessage,
 	lockTaskBacklog,
@@ -19,7 +20,6 @@ import {
 	selectWorkItemRows,
 } from "../../lib/work-item-response.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
-import { retryWhileBusy } from "./tracker-busy-transaction.js";
 import {
 	resolveWorkItemByKey,
 	workspacePrefix,

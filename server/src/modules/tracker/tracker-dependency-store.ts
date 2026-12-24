@@ -2,8 +2,8 @@
 import type { AuthUser } from "../../auth.js";
 import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
+import { retryWhileBusy } from "../../lib/retry-while-busy.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
-import { retryWhileBusy } from "./tracker-busy-transaction.js";
 import {
 	type DependencyLink,
 	wouldCreateCycle,

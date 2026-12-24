@@ -19,7 +19,7 @@ export async function loadRemapPlan(
 	const afterColumns = await getHumanColumns(trx, workspaceId);
 	const cards = await trx
 		.selectFrom("cards")
-		.select(["id", "column_id", "status_id", "deleted_at"])
+		.select(["id", "column_id", "status_id", "deleted_at", "item_type"])
 		.where("workspace_id", "=", workspaceId)
 		.where("item_type", "<>", "epic")
 		.where("deleted_at", "is", null)
@@ -34,15 +34,33 @@ export async function loadRemapPlan(
 	const columnCards = cards.flatMap((card) =>
 		card.column_id == null ? [] : [{ ...card, column_id: card.column_id }],
 	);
-	return {
-		plan: buildRemapPlan({
-			beforeColumns,
-			afterColumns,
-			cards: columnCards,
-			statuses,
-		}),
+	const plan = buildRemapPlan({
+		beforeColumns,
 		afterColumns,
+		cards: columnCards,
+		statuses,
+	});
+	return { plan: inFamilyOrder(plan, cards, afterColumns), afterColumns };
+}
+
+/**
+ * Tasks that open first and Tasks that complete last, so the database judges
+ * a Task and its Subtasks by the result of the whole change (#476).
+ */
+function inFamilyOrder(
+	plan: ReturnType<typeof buildRemapPlan>,
+	cards: readonly { id: number; item_type: string }[],
+	afterColumns: readonly { id: number; is_done: boolean }[],
+) {
+	const subtasks = new Set(
+		cards.filter((c) => c.item_type === "subtask").map((c) => c.id),
+	);
+	const done = new Set(afterColumns.filter((c) => c.is_done).map((c) => c.id));
+	const rank = (remap: (typeof plan)[number]) => {
+		if (subtasks.has(remap.cardId)) return 1;
+		return done.has(remap.columnId) ? 2 : 0;
 	};
+	return [...plan].sort((a, b) => rank(a) - rank(b));
 }
 
 export type RemapData = Awaited<ReturnType<typeof loadRemapPlan>>;
