@@ -60,6 +60,7 @@ import {
 import {
 	createReopeningChecks,
 	createSubtaskHarness,
+	during,
 	type Item,
 	q,
 } from "./subtask-harness.test-support.js";
@@ -324,6 +325,77 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("Done Epic reopening", () => {
 				}),
 			]);
 			expect([linked.status, opened.status].sort()).toEqual([200, 409]);
+		});
+	});
+
+	describe("marking the Epic Done above a canceled Task", () => {
+		let canceled: Item;
+		let sub: Item;
+		const markDone = async () =>
+			h.patch(`/tracker/epics/${epic.id}`, {
+				version: await versionOf(epic.id),
+				state: "done",
+			});
+		beforeEach(async () => {
+			await h.setSlot(epic.id, "in_progress");
+			const finished = await h.task("Finished");
+			await link(finished);
+			await h.setSlot(finished.id, "done");
+			canceled = await h.task("Canceled");
+			sub = await h.subtask(canceled.key);
+			await link(canceled);
+			await h.setSlot(canceled.id, "canceled");
+		});
+
+		it("is refused while a Subtask is open there", async () => {
+			const second = await h.subtask(canceled.key, "Second");
+			const version = await versionOf(epic.id);
+			const both = await markDone();
+			expect([both.status, both.body]).toEqual([
+				409,
+				{
+					error:
+						"Finish or cancel the 2 open Subtasks under this Epic's canceled tasks first.",
+					code: "epic_has_open_subtasks",
+				},
+			]);
+			await h.setSlot(second.id, "canceled");
+			const one = await markDone();
+			expect(one.body.error).toBe(
+				"Finish or cancel the 1 open Subtask under this Epic's canceled tasks first.",
+			);
+			expect(await slotOf(epic.id)).toBe("in_progress");
+			expect(await versionOf(epic.id)).toBe(version);
+		});
+
+		it.each([
+			"done",
+			"canceled",
+			"deleted",
+		])("works once that Subtask is %s", async (end) => {
+			if (end === "deleted")
+				await q("UPDATE cards SET deleted_at = now() WHERE id = $1", [sub.id]);
+			else await h.setSlot(sub.id, end);
+			expect((await markDone()).status).toBe(200);
+			expect(await slotOf(epic.id)).toBe("done");
+		});
+
+		it("waits for a Subtask that is being opened", async () => {
+			await h.setSlot(sub.id, "done");
+			const res = await during(
+				[
+					[
+						"UPDATE cards SET status_id = $2 WHERE id = $1",
+						[sub.id, await h.statusId("todo")],
+					],
+				],
+				markDone,
+			);
+			expect([res.status, res.body.code]).toEqual([
+				409,
+				"epic_has_open_subtasks",
+			]);
+			expect(await slotOf(epic.id)).toBe("in_progress");
 		});
 	});
 });
