@@ -1,7 +1,7 @@
 # Sprint planning and lifecycle
 
 **Date:** 2026-12-24
-**Status:** draft
+**Status:** approved
 **Issue:** [#409](https://github.com/rfxlamia/camel/issues/409), parent [#238](https://github.com/rfxlamia/camel/issues/238)
 **ADR:** [Project planning in Camel](../../adr/2026-12-project-planning.md), "Sprint planning and history"
 
