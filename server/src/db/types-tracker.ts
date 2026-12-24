@@ -45,6 +45,52 @@ export interface TrackerProjects {
 	workspace_id: number;
 }
 
+/** A Task's current sprint and its order on Planning, on `cards` (#409). */
+export interface CardSprintFields {
+	sprint_id: number | null;
+	sprint_position: number | null;
+}
+
+export interface TrackerSprints {
+	created_at: Generated<Timestamp>;
+	created_by: number | null;
+	deleted_at: Timestamp | null;
+	end_date: Timestamp | null;
+	ended_at: Timestamp | null;
+	goal: Generated<string>;
+	id: Generated<number>;
+	name: string;
+	number: number;
+	project_id: number;
+	start_date: Timestamp | null;
+	started_at: Timestamp | null;
+	updated_at: Generated<Timestamp>;
+	version: Generated<number>;
+}
+
+/** What happened to the Tasks of a running sprint; rows are only added. */
+export interface TrackerSprintEvents {
+	actor_id: number | null;
+	card_id: number;
+	created_at: Generated<Timestamp>;
+	destination_name: string | null;
+	id: Generated<number>;
+	key_number: number | null;
+	kind:
+		| "in_scope"
+		| "added"
+		| "removed"
+		| "completed"
+		| "reopened"
+		| "canceled"
+		| "moved_on"
+		| "closed";
+	noticed_at: Timestamp | null;
+	sprint_id: number;
+	title: string;
+	workspace_name: string;
+}
+
 export interface TrackerVocabularies {
 	category: string | null;
 	colour: string;
@@ -62,5 +108,7 @@ export interface TrackerTables {
 	tracker_phases: TrackerPhases;
 	tracker_project_managers: TrackerProjectManagers;
 	tracker_projects: TrackerProjects;
+	tracker_sprint_events: TrackerSprintEvents;
+	tracker_sprints: TrackerSprints;
 	tracker_vocabularies: TrackerVocabularies;
 }

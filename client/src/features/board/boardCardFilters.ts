@@ -9,6 +9,8 @@ export interface BoardCardFilters {
 	labelId: number | null;
 	assigneeId: number | null;
 	projectId: number | null;
+	/** A running or planned sprint (#409). */
+	sprintId: number | null;
 	dueThisWeek: boolean;
 }
 
@@ -16,6 +18,7 @@ export const EMPTY_BOARD_FILTERS: BoardCardFilters = {
 	labelId: null,
 	assigneeId: null,
 	projectId: null,
+	sprintId: null,
 	dueThisWeek: false,
 };
 
@@ -30,6 +33,7 @@ export function hasActiveBoardFilters(filters: BoardCardFilters): boolean {
 		filters.labelId !== null ||
 		filters.assigneeId !== null ||
 		filters.projectId !== null ||
+		filters.sprintId !== null ||
 		filters.dueThisWeek
 	);
 }
@@ -47,12 +51,13 @@ export function cardMatchesBoardFilters(
 		labels?: readonly { id: number }[];
 		assignees: readonly { id: number }[];
 		projectId?: number | null;
+		sprintId?: number | null;
 		dueDate?: string | null;
 	},
 	filters: BoardCardFilters,
 	week: DueWeekWindow | null,
 ): boolean {
-	const { labelId, assigneeId, projectId, dueThisWeek } = filters;
+	const { labelId, assigneeId, projectId, sprintId, dueThisWeek } = filters;
 	if (labelId !== null && !card.labels?.some((label) => label.id === labelId))
 		return false;
 	if (
@@ -61,6 +66,7 @@ export function cardMatchesBoardFilters(
 	)
 		return false;
 	if (projectId !== null && card.projectId !== projectId) return false;
+	if (sprintId !== null && card.sprintId !== sprintId) return false;
 	if (dueThisWeek) {
 		const due = card.dueDate;
 		if (!week || !due || due < week.today || due > week.weekEnd) return false;

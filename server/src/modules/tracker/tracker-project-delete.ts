@@ -7,6 +7,7 @@ import { lockWorkspaceMutation } from "../../lib/workspace-mutation-lock.js";
 import { checkCanEditSettings } from "../settings/index.js";
 import { workspacePrefix } from "./tracker-item-create-queries.js";
 import { recordProjectActivity } from "./tracker-project-serialize.js";
+import { hasRunningSprint } from "./tracker-sprint-rows.js";
 
 /**
  * Live Tasks in the project. Column-less rows are Tracker items and feed
@@ -190,6 +191,9 @@ export async function deleteProjectTransaction(
 		}
 		if (!checkCanEditSettings(role).allowed) {
 			return { kind: "forbidden" as const };
+		}
+		if (await hasRunningSprint(trx, projectId)) {
+			return { kind: "sprint_running" as const };
 		}
 
 		const { cards, releasedTriples } = await loadProjectCards(

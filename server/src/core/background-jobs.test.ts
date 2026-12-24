@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 	pruneWebhookDeliveries: vi.fn(async () => 0),
 	initNotificationService: vi.fn(),
 	startDueDateScheduler: vi.fn(),
+	startSprintChangeNotices: vi.fn(),
 	pSubscribe: vi.fn(async () => undefined),
 	duplicate: vi.fn(),
 	order: [] as string[],
@@ -22,6 +23,7 @@ vi.mock("../modules/github/index.js", () => ({
 vi.mock("../modules/notifications/index.js", () => ({
 	initNotificationService: mocks.initNotificationService,
 	startDueDateScheduler: mocks.startDueDateScheduler,
+	startSprintChangeNotices: mocks.startSprintChangeNotices,
 }));
 vi.mock("../db/redis.js", () => ({
 	connectRedis: vi.fn(),
@@ -43,6 +45,11 @@ describe("BACKGROUND_JOBS switch", () => {
 		mocks.pruneWebhookDeliveries.mockClear();
 		mocks.initNotificationService.mockReset();
 		mocks.startDueDateScheduler.mockReset();
+		mocks.startSprintChangeNotices.mockReset();
+		mocks.startSprintChangeNotices.mockImplementation(() => {
+			mocks.order.push("sprint changes");
+			return setInterval(() => undefined, 60_000);
+		});
 		mocks.pSubscribe.mockClear();
 		mocks.duplicate.mockReset();
 		mocks.duplicate.mockImplementation(() => ({
@@ -81,6 +88,7 @@ describe("BACKGROUND_JOBS switch", () => {
 
 		expect(vi.getTimerCount()).toBe(0);
 		expect(mocks.startDueDateScheduler).not.toHaveBeenCalled();
+		expect(mocks.startSprintChangeNotices).not.toHaveBeenCalled();
 		expect(mocks.initNotificationService).not.toHaveBeenCalled();
 		expect(mocks.cleanupExpiredSessions).not.toHaveBeenCalled();
 		expect(mocks.pruneWebhookDeliveries).not.toHaveBeenCalled();
@@ -101,11 +109,12 @@ describe("BACKGROUND_JOBS switch", () => {
 		expect(mocks.order).toEqual([
 			"notifications",
 			"scheduler",
+			"sprint changes",
 			"cleanup",
 			"prune",
 		]);
-		// scheduler + 24h cleanup (sessions, webhook ids)
-		expect(vi.getTimerCount()).toBe(2);
+		// scheduler + sprint changes + 24h cleanup (sessions, webhook ids)
+		expect(vi.getTimerCount()).toBe(3);
 		await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
 		expect(mocks.pruneWebhookDeliveries).toHaveBeenCalledTimes(2);
 	});

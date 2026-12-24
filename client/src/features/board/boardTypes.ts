@@ -45,6 +45,8 @@ export interface Card {
 	phaseId?: number | null;
 	phaseName?: string | null;
 	epicId?: number | null;
+	sprintId?: number | null;
+	sprintPosition?: number | null;
 	assignees: CardAssignee[];
 	attachments?: CardAttachment[];
 	commentCount?: number;

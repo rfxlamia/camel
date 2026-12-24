@@ -7,6 +7,7 @@ import {
 	getAttachmentStorage,
 } from "../../lib/attachment-storage.js";
 import { recordActivity } from "../../lib/helpers.js";
+import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { optionalVersion } from "../../validators/schemas.js";
@@ -41,6 +42,7 @@ cardsDeleteRouter.delete(
 			  };
 
 		const result: DeleteResult = await db.transaction().execute(async (trx) => {
+			await setSprintLogActor(trx, req.user!);
 			const lockedCard = await requireBoardCard(trx, workspaceId, id, {
 				lock: true,
 			});

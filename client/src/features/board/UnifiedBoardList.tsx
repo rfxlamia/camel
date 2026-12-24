@@ -6,6 +6,7 @@ import { useShowToast } from "../../shared/ToastContext";
 import { Select } from "../../shared/ui";
 import type { Card, Column } from "../../types";
 import {
+	followTaskSprints,
 	TrackerCreateModal,
 	type TrackerProject,
 	type TrackerVocabulary,
@@ -179,7 +180,7 @@ export function UnifiedBoardList({
 			column.cards.map((card) => [card.id, { card, column }] as const),
 		),
 	);
-	const visibleItems = items
+	const visibleItems = followTaskSprints(items)
 		.map((item) => {
 			const placement =
 				item.source === "board" ? placements.get(item.id) : undefined;

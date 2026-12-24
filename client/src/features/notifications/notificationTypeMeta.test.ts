@@ -16,4 +16,15 @@ describe("notificationTypeMeta (#237)", () => {
 			"Balasan",
 		]);
 	});
+
+	it("tells a sprint reminder from a sprint change (#409)", () => {
+		const metas = (["sprint_changed", "sprint_reminder"] as const).map(
+			notificationTypeMeta,
+		);
+		expect(metas.map((m) => m.label)).toEqual([
+			"Perubahan sprint",
+			"Pengingat sprint",
+		]);
+		expect(metas[0].icon).not.toBe(metas[1].icon);
+	});
 });

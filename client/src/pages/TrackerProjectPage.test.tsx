@@ -73,6 +73,7 @@ import {
 	makeEpic,
 	makePhase,
 	makeProject,
+	makeSprint,
 	persiapan,
 } from "../shared/trackerFixtures.test-support";
 import TrackerProjectPage from "./TrackerProjectPage";
@@ -184,6 +185,7 @@ beforeEach(() => {
 	apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] });
 	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
 	apiMock.listTrackerEpics.mockResolvedValue({ epics: [] });
+	apiMock.listTrackerSprints.mockResolvedValue({ sprints: [] });
 	mockUseParams.mockReturnValue({ projectId: "1" });
 	mockListTrackerProjects.mockResolvedValue([project]);
 	mockListWorkItems.mockResolvedValue([
@@ -1293,6 +1295,23 @@ describe("TrackerProjectPage access (#473)", () => {
 			expect(mockNavigate).not.toHaveBeenCalled();
 		});
 
+		it("says that a running sprint keeps the project from being deleted", async () => {
+			const reason = "End the running sprint before deleting this project.";
+			mockDeleteTrackerProject.mockRejectedValueOnce(
+				new ApiError(reason, 409, "sprint_running"),
+			);
+			await open();
+			press("Delete project");
+			fireEvent.click(
+				within(
+					screen.getByRole("dialog", { name: "Confirm delete project" }),
+				).getByRole("button", { name: "Delete" }),
+			);
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			expect(mockShowToast.mock.calls).toEqual([[reason, "error"]]);
+			expect(mockNavigate).not.toHaveBeenCalled();
+		});
+
 		it.each([
 			["a new phase", "Add phase", "Create", mockCreateTrackerPhase],
 			[
@@ -2189,6 +2208,33 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 		await screen.findByRole("region", { name: "CA-40 Epic" });
 	});
 
+	it("shows a sprint someone else created, and none while planning is off (#409)", async () => {
+		let sprintsEnabled = false;
+		mockListTrackerProjects.mockImplementation(async () => [
+			{ ...project, sprintsEnabled },
+		]);
+		let emit: (event: { type: string }) => void = () => {};
+		mockUseBoard.mockReturnValue({
+			subscribeTrackerEvents: (handler: typeof emit) => {
+				emit = handler;
+				return () => {};
+			},
+		});
+		render(<TrackerProjectPage />, PLANNING);
+		await screen.findByText("Clean slate");
+		expect(screen.queryByRole("heading", { name: /sprints/i })).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Epics" })).toBeNull();
+
+		sprintsEnabled = true;
+		act(() => emit({ type: "tracker.project.updated" }));
+		await screen.findByText(/No sprints yet/);
+		apiMock.listTrackerSprints.mockResolvedValue({
+			sprints: [makeSprint({ id: 60 })],
+		});
+		act(() => emit({ type: "tracker.project.updated" }));
+		await screen.findByRole("region", { name: "Sprint 1" });
+	});
+
 	it("creates a task in the Epic it was added from", async () => {
 		apiMock.listTrackerEpics.mockResolvedValue({
 			epics: [makeEpic({ id: 40, title: "Checkout" })],
@@ -2534,6 +2580,636 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 	});
 });
 
+describe("TrackerProjectPage sprint filter (#409)", () => {
+	const card = {
+		id: 41,
+		key: "CA-1",
+		columnId: 1,
+		title: "Pay form",
+		description: "",
+		position: 1,
+		version: 1,
+		createdAt: "2026-08-01T00:00:00Z",
+		updatedAt: "2026-08-01T00:00:00Z",
+		startedAt: null,
+		doneAt: null,
+		dueDate: null,
+		assignees: [],
+		projectId: 1,
+		epicId: 40,
+		sprintId: 61,
+	};
+	const tasks = [
+		{ id: 1, title: "Pay form", epicId: 40, sprintId: 61, source: "board" },
+		{ id: 2, title: "Receipt", epicId: null, sprintId: 61, source: "tracker" },
+		{ id: 3, title: "Refund", epicId: 40, sprintId: 62, source: "tracker" },
+		{ id: 4, title: "Loose", epicId: null, sprintId: null, source: "tracker" },
+	];
+	const ALL = tasks.map((task) => task.title);
+	const shownTasks = () =>
+		ALL.filter((title) => screen.queryAllByText(title).length);
+	const planned = { ...project, sprintsEnabled: true };
+	const running = makeSprint({ id: 61, name: "Sprint 1", state: "running" });
+	const next = makeSprint({ id: 62, name: "Sprint 2" });
+	const ended = makeSprint({ id: 60, name: "Sprint 0", state: "ended" });
+	let emit: (event: { type: string; payload?: { key: string } }) => void;
+
+	function Search() {
+		return <output data-testid="search">{useLocation().search}</output>;
+	}
+	const search = () => screen.getByTestId("search").textContent;
+	const open = (url: string) =>
+		render(
+			<>
+				<TrackerProjectPage />
+				<Search />
+			</>,
+			[url],
+		);
+	const field = () =>
+		screen.findByLabelText("Filter by sprint") as Promise<HTMLSelectElement>;
+	const filterBy = async (value: string) =>
+		fireEvent.change(await field(), { target: { value } });
+	const view = (name: string) =>
+		fireEvent.click(
+			within(screen.getByRole("group", { name: "View" })).getByRole("button", {
+				name,
+			}),
+		);
+
+	beforeEach(() => {
+		// Each answer is a new object, which is how the page sees a reload.
+		mockListTrackerProjects.mockImplementation(async () => [{ ...planned }]);
+		mockListWorkItems.mockResolvedValue(
+			tasks.map((task) =>
+				projectItem({
+					...task,
+					phaseId: 9,
+					status: inProgress,
+				} as Parameters<typeof projectItem>[0]),
+			),
+		);
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40, key: "CA-90", title: "Checkout" })],
+		});
+		apiMock.listTrackerSprints.mockResolvedValue({
+			sprints: [running, next, ended],
+		});
+		const handlers = new Set<(event: { type: string }) => void>();
+		emit = (event) => {
+			for (const handler of handlers) handler(event);
+		};
+		mockUseBoard.mockReturnValue({
+			setColumns: vi.fn(),
+			loadError: false,
+			refresh: vi.fn(async () => {}),
+			cancelScheduledRefresh: vi.fn(),
+			saveCard: vi.fn(async () => "saved"),
+			deleteCard: vi.fn(async () => {}),
+			subscribeTrackerEvents: (handler: (event: { type: string }) => void) => {
+				handlers.add(handler);
+				return () => handlers.delete(handler);
+			},
+			subscribeCardEvents: vi.fn(() => () => {}),
+			columns: [
+				{
+					id: 1,
+					title: "Ready",
+					position: 1,
+					wipLimit: null,
+					policy: "",
+					isDone: false,
+					statusRole: "backlog",
+					isSignable: false,
+					signableAssigneeId: null,
+					color: null,
+					cards: [
+						card,
+						{ ...card, id: 42, key: "CA-42", title: "Other", sprintId: 62 },
+						{ ...card, id: 43, key: "CA-43", title: "Free", sprintId: null },
+					],
+				},
+			],
+		});
+	});
+
+	it("filters List, Timeline and Board, across views and a reload (S7.1)", async () => {
+		const first = open("/projects/1");
+		await waitFor(async () =>
+			expect(
+				[...(await field()).options].map((option) => option.textContent),
+			).toEqual(["All sprints", "No sprint", "Sprint 1", "Sprint 2"]),
+		);
+		await filterBy("61");
+		expect(search()).toBe("?sprint=61");
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+		expect(screen.queryAllByRole("button", { name: /^Reorder/ })).toEqual([]);
+
+		view("Timeline");
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+		view("Board");
+		const column = within(await screen.findByRole("region", { name: "Ready" }));
+		expect(column.getByText("Pay form")).toBeTruthy();
+		expect(column.queryByText("Other")).toBeNull();
+		expect(column.queryByText("Free")).toBeNull();
+		const unplaced = within(screen.getByRole("region", { name: "Unplaced" }));
+		expect(
+			unplaced.getAllByRole("link").map((link) => link.getAttribute("href")),
+		).toEqual(["/tracker/CA-2"]);
+		view("Planning");
+		expect(screen.queryByLabelText("Filter by sprint")).toBeNull();
+		view("List");
+		const url = `/projects/1${search()}`;
+		first.unmount();
+		open(url);
+		await screen.findByText("Pay form");
+		expect((await field()).value).toBe("61");
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+	});
+
+	it("shows the Tasks without a sprint", async () => {
+		open("/projects/1?sprint=none");
+		await screen.findByText("Loose");
+		expect(shownTasks()).toEqual(["Loose"]);
+		view("Board");
+		const column = within(await screen.findByRole("region", { name: "Ready" }));
+		expect(column.getByText("Free")).toBeTruthy();
+		expect(column.queryByText("Pay form")).toBeNull();
+	});
+
+	it("combines with the Epic filter, and one button takes both off", async () => {
+		open("/projects/1?sprint=62&epic=40");
+		await screen.findByText("Refund");
+		expect(shownTasks()).toEqual(["Refund"]);
+		fireEvent.change(await screen.findByLabelText("Filter by Epic"), {
+			target: { value: "none" },
+		});
+		await screen.findByText("No tasks match these filters.");
+		expect(shownTasks()).toEqual([]);
+		fireEvent.click(screen.getByRole("button", { name: "Show all tasks" }));
+		expect(search()).toBe("");
+		expect(shownTasks()).toEqual(ALL);
+	});
+
+	it.each([
+		["ended", () => [next, { ...running, state: "ended" as const }]],
+		["was deleted", () => [next]],
+	])("drops the filter when its sprint %s (S7.3)", async (_name, sprints) => {
+		open("/projects/1?sprint=61");
+		await screen.findByText("Pay form");
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+		apiMock.listTrackerSprints.mockResolvedValue({ sprints: sprints() });
+		act(() => emit({ type: "tracker.project.updated" }));
+		await waitFor(() => expect(shownTasks()).toEqual(ALL));
+		expect((await field()).value).toBe("");
+	});
+
+	it("is not there while sprint planning is off (S8.2, S8.4)", async () => {
+		mockListTrackerProjects.mockResolvedValue([project]);
+		open("/projects/1?sprint=61");
+		await screen.findByText("Loose");
+		expect(shownTasks()).toEqual(ALL);
+		expect(screen.queryByLabelText("Filter by sprint")).toBeNull();
+	});
+
+	it("goes with sprint planning, and comes back with its sprints (S8.2, S8.3)", async () => {
+		const parked = { ...next, startDate: "2026-12-28" };
+		const store = (sprintsEnabled: boolean) => {
+			mockListTrackerProjects.mockImplementation(async () => [
+				{ ...planned, sprintsEnabled },
+			]);
+			apiMock.listTrackerSprints.mockResolvedValue({
+				sprints: sprintsEnabled ? [parked, ended] : [ended],
+			});
+		};
+		const group = (name: string) => screen.queryByRole("region", { name });
+		const history = () => screen.queryByRole("button", { name: /Sprint 0/ });
+		store(true);
+		open("/projects/1?view=planning");
+		expect(
+			await screen.findByRole("region", { name: "Sprint 2" }),
+		).toBeTruthy();
+		expect(within(group("Sprint 2")!).getByText("Refund")).toBeTruthy();
+		expect(group("No sprint")).toBeTruthy();
+		expect(history()).toBeTruthy();
+
+		store(false);
+		act(() => emit({ type: "tracker.project.updated" }));
+		await waitFor(() => expect(group("Sprint 2")).toBeNull());
+		expect(group("No sprint")).toBeNull();
+		// The ended sprints are loaded anew for a project without planning.
+		await waitFor(() => expect(history()).toBeTruthy());
+		view("List");
+		expect(shownTasks()).toEqual(ALL);
+		expect(screen.queryByLabelText("Filter by sprint")).toBeNull();
+
+		store(true);
+		act(() => emit({ type: "tracker.project.updated" }));
+		await field();
+		view("Planning");
+		await waitFor(() =>
+			expect(within(group("Sprint 2")!).getByText("Refund")).toBeTruthy(),
+		);
+	});
+
+	it("still filters when the sprints cannot be loaded", async () => {
+		apiMock.listTrackerSprints.mockRejectedValue(new Error("offline"));
+		open("/projects/1?sprint=61");
+		await screen.findByText("Pay form");
+		expect((await field()).selectedOptions[0].textContent).toBe(
+			"Selected sprint",
+		);
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+	});
+
+	it("starts a new Task in the sprint shown, but not from Planning", async () => {
+		open("/projects/1?sprint=61");
+		await screen.findByText("Pay form");
+		await waitFor(async () =>
+			expect((await field()).selectedOptions[0].textContent).toBe("Sprint 1"),
+		);
+		fireEvent.click(
+			screen.getByRole("button", { name: "Add task to Persiapan" }),
+		);
+		await screen.findByText("Starts in Sprint 1.");
+		mockCreateWorkItem.mockRejectedValueOnce(
+			new ApiError("No Backlog column is configured", 409),
+		);
+		fireEvent.change(screen.getByRole("combobox", { name: "Item title" }), {
+			target: { value: "Pay" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create item" }));
+		await screen.findByText("No Backlog column is configured");
+		expect(mockCreateWorkItem.mock.lastCall?.[1]).toMatchObject({
+			projectId: 1,
+			sprintId: 61,
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+		view("Planning");
+		fireEvent.click(await screen.findByRole("button", { name: /^CA-90/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Add task to CA-90" }));
+		await screen.findByRole("button", { name: "Epic: Checkout" });
+		expect(screen.queryByText(/^Starts in/)).toBeNull();
+	});
+
+	describe("with a Subtask (S7.1)", () => {
+		const read = (task: Record<string, unknown>) =>
+			projectItem({ status: inProgress, ...task } as Parameters<
+				typeof projectItem
+			>[0]);
+		const task = (sprintId: number | null, version = 1) =>
+			read({
+				id: 1,
+				title: "Pay form",
+				sprintId,
+				sprintPosition: 1024,
+				phaseId: 9,
+				source: "board",
+				version,
+			});
+		/** As the server sends it: without a phase, in its Task's sprint. */
+		const subtask = read({
+			id: 5,
+			title: "Validate the card",
+			sprintId: 61,
+			phaseId: null,
+			source: "board",
+			parent: { id: 1, key: "CA-1", title: "Pay form" },
+		});
+		const both = () =>
+			["Pay form", "Validate the card"].filter(
+				(title) => screen.queryAllByText(title).length,
+			);
+		/** The List shows Subtasks under their Task once it is opened. */
+		const unfold = () => {
+			const toggle = screen.queryByRole("button", {
+				name: /^Subtasks of CA-1/,
+				expanded: false,
+			});
+			if (toggle) fireEvent.click(toggle);
+		};
+
+		beforeEach(() => {
+			mockListWorkItems.mockResolvedValue([task(61), subtask]);
+		});
+
+		it("follows a Task that is moved on Planning", async () => {
+			apiMock.moveTaskInSprint.mockResolvedValue(task(62, 2));
+			open("/projects/1?view=planning");
+			fireEvent.click(await screen.findByRole("button", { name: "Move CA-1" }));
+			fireEvent.click(
+				await screen.findByRole("menuitem", { name: "Move to Sprint 2" }),
+			);
+			await waitFor(() =>
+				expect(
+					within(screen.getByRole("region", { name: "Sprint 2" })).getByText(
+						"Pay form",
+					),
+				).toBeTruthy(),
+			);
+			for (const name of ["List", "Timeline"]) {
+				view(name);
+				await filterBy("62");
+				unfold();
+				expect(both(), name).toEqual(["Pay form", "Validate the card"]);
+				await filterBy("61");
+				expect(both(), name).toEqual([]);
+			}
+		});
+
+		it("follows a Task that someone else moves", async () => {
+			apiMock.getWorkItem.mockResolvedValue(task(62, 2));
+			open("/projects/1?sprint=61");
+			await screen.findByText("Pay form");
+			unfold();
+			expect(both()).toEqual(["Pay form", "Validate the card"]);
+			act(() => emit({ type: "card.updated", payload: { key: "CA-1" } }));
+			await waitFor(() => expect(both()).toEqual([]));
+			expect(mockListWorkItems).toHaveBeenCalledTimes(1);
+		});
+	});
+});
+
+describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
+	type Event = {
+		type: string;
+		cardId?: number;
+		trackerItemId?: number;
+		payload?: { key?: string; rebalanced?: boolean };
+	};
+	type Sent = [registry: "card" | "tracker", event: Event];
+	const canceled = {
+		...done,
+		id: 4,
+		name: "Canceled",
+		category: "canceled" as const,
+	};
+	/** What the server has; tests change it before they send the event. */
+	let sprints: ReturnType<typeof makeSprint>[];
+	let tasks: Record<string, unknown>[];
+	let send: (registry: "card" | "tracker", event: Event) => void;
+
+	beforeEach(() => {
+		sprints = [
+			makeSprint({ id: 61, name: "Sprint 1", state: "running" }),
+			makeSprint({ id: 62, name: "Sprint 2" }),
+		];
+		tasks = [
+			{ id: 1, title: "Card", source: "board", sprintId: 61 },
+			{ id: 2, title: "Item", source: "tracker", sprintId: 61 },
+			{ id: 3, title: "Loose card", source: "board", sprintId: null },
+			{ id: 4, title: "Loose item", source: "tracker", sprintId: null },
+		].map((task) => ({
+			phaseId: 9,
+			status: inProgress,
+			sprintPosition: task.id * 1024,
+			...task,
+		}));
+		const read = (task: Record<string, unknown>) =>
+			projectItem({ ...task } as Parameters<typeof projectItem>[0]);
+		mockListTrackerProjects.mockImplementation(async () => [
+			{ ...project, sprintsEnabled: true },
+		]);
+		mockListWorkItems.mockImplementation(async () => tasks.map(read));
+		apiMock.getWorkItem.mockImplementation(async (_ws, key: string) => {
+			const task = tasks.find(({ id }) => `CA-${id}` === key);
+			if (!task) throw new ApiError("Not found", 404);
+			return read(task);
+		});
+		apiMock.listTrackerSprints.mockImplementation(async () => ({
+			sprints: [...sprints],
+		}));
+		// As the board stream does: two registries, each with all its listeners.
+		const handlers = {
+			card: new Set<(event: Event) => void>(),
+			tracker: new Set<(event: Event) => void>(),
+		};
+		const join =
+			(registry: "card" | "tracker") => (handler: (event: Event) => void) => {
+				handlers[registry].add(handler);
+				return () => handlers[registry].delete(handler);
+			};
+		const [subscribeCardEvents, subscribeTrackerEvents] = [
+			join("card"),
+			join("tracker"),
+		];
+		send = (registry, event) => {
+			for (const handler of [...handlers[registry]]) handler(event);
+		};
+		mockUseBoard.mockReturnValue({
+			subscribeCardEvents,
+			subscribeTrackerEvents,
+		});
+	});
+
+	/** The groups on Planning, each with the titles of its Tasks. */
+	const shown = () =>
+		Object.fromEntries(
+			["Sprint 1", "Payments", "Sprint 2", "Sprint 3", "No sprint"].flatMap(
+				(name) => {
+					const group = screen.queryByRole("region", { name });
+					if (!group) return [];
+					const titles = within(group)
+						.queryAllByRole("link")
+						.map(
+							(link) => link.querySelector("span > span + span")?.textContent,
+						);
+					return [[name, titles]];
+				},
+			),
+		);
+	const START = {
+		"Sprint 1": ["Card", "Item"],
+		"Sprint 2": [],
+		"No sprint": ["Loose card", "Loose item"],
+	};
+	async function open() {
+		render(<TrackerProjectPage />, ["/projects/1?view=planning"]);
+		await waitFor(() => expect(shown()).toEqual(START));
+	}
+	const edit = (id: number, changes: object) => {
+		tasks = tasks.map((task) =>
+			task.id === id ? { ...task, version: 2, ...changes } : task,
+		);
+	};
+	const change = (id: number, changes: object) => {
+		sprints = sprints.map((sprint) =>
+			sprint.id === id ? { ...sprint, version: 2, ...changes } : sprint,
+		);
+	};
+
+	it.each([
+		{
+			name: "created",
+			act: () => sprints.push(makeSprint({ id: 63, name: "Sprint 3" })),
+			after: { ...START, "Sprint 3": [] },
+		},
+		{
+			name: "edited",
+			act: () => change(62, { name: "Payments" }),
+			after: {
+				"Sprint 1": START["Sprint 1"],
+				Payments: [],
+				"No sprint": START["No sprint"],
+			},
+		},
+		{
+			name: "deleted",
+			act: () => sprints.pop(),
+			after: {
+				"Sprint 1": START["Sprint 1"],
+				"No sprint": START["No sprint"],
+			},
+		},
+		{
+			name: "ended",
+			act: () => {
+				change(61, { state: "ended", endedAt: "2026-12-24T09:00:00Z" });
+				edit(1, { sprintId: 62 });
+				edit(2, { sprintId: null });
+			},
+			after: {
+				"Sprint 2": ["Card"],
+				"No sprint": ["Item", "Loose card", "Loose item"],
+			},
+		},
+	])("shows a sprint that someone $name", async ({ act: write, after }) => {
+		await open();
+		write();
+		act(() => send("tracker", { type: "tracker.project.updated" }));
+		await waitFor(() => expect(shown()).toEqual(after));
+	});
+
+	it("shows a sprint that someone started", async () => {
+		change(61, { state: "planned" });
+		await open();
+		expect(screen.getByRole("button", { name: "Edit Sprint 1" })).toBeTruthy();
+		const running = () =>
+			within(screen.getByRole("region", { name: "Sprint 1" })).queryByText(
+				"Running",
+			);
+		expect(running()).toBeNull();
+		change(61, { state: "running" });
+		act(() => send("tracker", { type: "tracker.project.updated" }));
+		await waitFor(() => expect(running()).toBeTruthy());
+	});
+
+	/** How the server names a Board card and an unplaced Task. */
+	const card = (type: string, id: number): Sent => [
+		"card",
+		{ type, cardId: id, payload: { key: `CA-${id}` } },
+	];
+	const item = (type: string, id: number, key?: boolean): Sent => [
+		"tracker",
+		{
+			type,
+			trackerItemId: id,
+			...(key && { payload: { key: `CA-${id}` } }),
+		},
+	];
+	const [first, loose] = [START["Sprint 1"], START["No sprint"]];
+
+	it("shows a Task that someone made in a sprint", async () => {
+		await open();
+		tasks.push({
+			id: 5,
+			title: "New",
+			source: "board",
+			phaseId: 9,
+			status: inProgress,
+			sprintId: 62,
+			sprintPosition: 1,
+		});
+		act(() => send(...card("card.created", 5)));
+		await waitFor(() =>
+			expect(shown()).toEqual({ ...START, "Sprint 2": ["New"] }),
+		);
+	});
+
+	it.each([
+		{
+			kind: "Board card",
+			ids: { planned: 1, free: 3 },
+			// Assigning and ordering name the key, and so does every card event.
+			plan: (id: number) => card("card.updated", id),
+			field: (id: number) => card("card.updated", id),
+			status: (id: number) => card("card.moved", id),
+			gone: (id: number) => card("card.deleted", id),
+		},
+		{
+			kind: "unplaced Task",
+			ids: { planned: 2, free: 4 },
+			plan: (id: number) => item("tracker.updated", id, true),
+			field: (id: number) => item("tracker.updated", id),
+			status: (id: number) => item("tracker.updated", id),
+			gone: (id: number) => item("tracker.deleted", id),
+		},
+	])("follows what others do with a $kind", async ({
+		ids: { planned, free },
+		plan,
+		field,
+		status,
+		gone,
+	}) => {
+		const [mine, other] = planned === 1 ? ["Card", "Item"] : ["Item", "Card"];
+		const [joiner, stays] =
+			free === 3 ? ["Loose card", "Loose item"] : ["Loose item", "Loose card"];
+		await open();
+		const follow = async (event: Sent, after: Record<string, string[]>) => {
+			act(() => send(...event));
+			await waitFor(() =>
+				expect(shown()).toEqual({ "Sprint 2": [], ...after }),
+			);
+		};
+
+		edit(free, { sprintId: 61, sprintPosition: 9000 });
+		await follow(plan(free), {
+			"Sprint 1": [...first, joiner],
+			"No sprint": [stays],
+		});
+		edit(free, { sprintPosition: 1 });
+		await follow(plan(free), {
+			"Sprint 1": [joiner, ...first],
+			"No sprint": [stays],
+		});
+		edit(free, { sprintId: null, sprintPosition: free * 1024 });
+		await follow(plan(free), { "Sprint 1": first, "No sprint": loose });
+
+		const row = () =>
+			screen.getByText(mine, { exact: true }).closest("a")?.textContent;
+		for (const now of [done, inProgress, canceled, inProgress]) {
+			edit(planned, { status: now });
+			act(() => send(...status(planned)));
+			await waitFor(() => expect(row()).toContain(now.name));
+		}
+		// Finished without a sprint, it leaves "No sprint" until it is reopened.
+		edit(free, { status: done });
+		await follow(status(free), { "Sprint 1": first, "No sprint": [stays] });
+		edit(free, { status: inProgress });
+		await follow(status(free), { "Sprint 1": first, "No sprint": loose });
+
+		edit(free, { title: "Renamed" });
+		await follow(field(free), {
+			"Sprint 1": first,
+			"No sprint": loose.map((title) => (title === joiner ? "Renamed" : title)),
+		});
+		edit(free, { projectId: null, phaseId: null });
+		await follow(field(free), { "Sprint 1": first, "No sprint": [stays] });
+		tasks = tasks.filter(({ id }) => id !== planned);
+		await follow(gone(planned), { "Sprint 1": [other], "No sprint": [stays] });
+	});
+
+	it("reloads for a card event without a key, as a column's change sends", async () => {
+		await open();
+		edit(3, { status: done });
+		act(() => send("card", { type: "card.updated", cardId: 3 }));
+		await waitFor(() =>
+			expect(shown()).toEqual({ ...START, "No sprint": ["Loose item"] }),
+		);
+	});
+});
+
 describe("TrackerProjectPage project icon", () => {
 	async function openIconDialog() {
 		await screen.findByRole("heading", { name: "Rilis v2" });
@@ -2756,6 +3432,32 @@ describe("TrackerProjectPage project settings", () => {
 		expect(box(dialog, "Sprint planning").checked).toBe(sprintsEnabled);
 		expect(box(dialog, "Sprint planning").disabled).toBe(false);
 		expect(box(dialog, "Time estimates").disabled).toBe(false);
+	});
+
+	it("explains sprint planning and says that only estimates are missing", async () => {
+		render(<TrackerProjectPage />);
+		await openSettings();
+		const text = screen.getByRole("dialog").textContent;
+		expect(text).toContain(
+			"Turning sprint planning off hides planned sprints and keeps them.",
+		);
+		expect(text).toContain("Estimates are still being built");
+		expect(text).not.toMatch(/sprints[^.]*still being built/i);
+	});
+
+	it("keeps sprint planning on while a sprint runs, and says why (S8.1)", async () => {
+		const reason = "End the running sprint first.";
+		mockListTrackerProjects.mockImplementation(async () => [
+			{ ...managed, sprintsEnabled: true },
+		]);
+		mockUpdateSettings.mockRejectedValueOnce(
+			new ApiError(reason, 409, "sprint_running"),
+		);
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		fireEvent.click(box(dialog, "Sprint planning"));
+		expect(await dialog.findByText(reason)).toBeTruthy();
+		expect(box(dialog, "Sprint planning").checked).toBe(true);
 	});
 
 	it("turns sprint planning on and off with the current version", async () => {

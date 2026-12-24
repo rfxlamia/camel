@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
 import type { useBoard } from "./BoardContext";
 import type { BoardCardFilters } from "./boardCardFilters";
+import type { WorkspaceSprints } from "./useWorkspaceSprints";
 
 const PROJECT_EVENTS = new Set([
 	"tracker.project.created",
@@ -10,13 +11,14 @@ const PROJECT_EVENTS = new Set([
 ]);
 
 /**
- * Keeps the project catalog, and the filter that picks from it, in step with
- * projects changed in another tab or by a teammate (#491). Renders nothing; it
- * is a component because it must sit inside the catalog provider.
+ * Keeps the project catalog, and the filters by project and sprint, in step
+ * with what changed in another tab or by a teammate (#491, #409). Renders
+ * nothing; it is a component because it must sit inside the catalog provider.
  */
 export function BoardProjectCatalogSync({
 	board: { subscribeTrackerEvents, connectionRevision },
 	filters,
+	sprints,
 	onChange,
 	focusAfterDropRef,
 }: {
@@ -25,6 +27,7 @@ export function BoardProjectCatalogSync({
 		"subscribeTrackerEvents" | "connectionRevision"
 	>;
 	filters: BoardCardFilters;
+	sprints: WorkspaceSprints;
 	onChange: (filters: BoardCardFilters) => void;
 	/** Takes focus when the dropped filter's badge had it. */
 	focusAfterDropRef: RefObject<HTMLElement | null>;
@@ -48,25 +51,34 @@ export function BoardProjectCatalogSync({
 	}, [connectionRevision, retry]);
 
 	// A list that is loading or failed says nothing about whether it still exists.
-	const { projectId } = filters;
-	const gone =
+	const { projectId, sprintId } = filters;
+	const projectGone =
 		projectId !== null &&
 		(project.status === "empty" ||
 			(project.status === "ready" &&
 				!project.items.some((item) => item.id === projectId)));
+	const sprintGone =
+		sprintId !== null &&
+		sprints.loaded &&
+		!sprints.options.some(({ id }) => id === sprintId);
 
 	// Layout effects, so neither the dead badge nor lost focus is ever painted.
 	const focusedAtDrop = useRef<Element | null>(null);
 	useLayoutEffect(() => {
-		if (gone) {
+		if (projectGone || sprintGone) {
 			focusedAtDrop.current = document.activeElement;
-			onChange({ ...filters, projectId: null });
+			// In one change: a second one would bring the first filter back.
+			onChange({
+				...filters,
+				...(projectGone && { projectId: null }),
+				...(sprintGone && { sprintId: null }),
+			});
 			return;
 		}
 		const focused = focusedAtDrop.current;
 		focusedAtDrop.current = null;
 		if (focused && !focused.isConnected) focusAfterDropRef.current?.focus();
-	}, [gone, filters, onChange, focusAfterDropRef]);
+	}, [projectGone, sprintGone, filters, onChange, focusAfterDropRef]);
 
 	return null;
 }

@@ -185,7 +185,9 @@ export function useBoardEventStream({
 					// A Board card edited on its own page sends only these (#476).
 					if (
 						data.type !== "tracker.updated" &&
-						data.type !== "tracker.deleted"
+						data.type !== "tracker.deleted" &&
+						// Ending or deleting a sprint moves its cards (#409).
+						data.type !== "tracker.project.updated"
 					)
 						return;
 				}

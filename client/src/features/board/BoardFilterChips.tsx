@@ -1,4 +1,4 @@
-import { Folder } from "lucide-react";
+import { Flag, Folder } from "lucide-react";
 import {
 	type KeyboardEvent,
 	useEffect,
@@ -12,7 +12,7 @@ import { UserAvatar } from "../../shared/UserAvatar";
 import { Chip } from "../../shared/ui";
 import type { BoardFilterOption } from "./useBoardFilterOptions";
 
-export type FilterChipKind = "label" | "assignee" | "project";
+export type FilterChipKind = "label" | "assignee" | "project" | "sprint";
 
 function chipLeading(
 	kind: FilterChipKind,
@@ -26,6 +26,8 @@ function chipLeading(
 		return (
 			<Folder size={13} className="shrink-0 text-neutral-600" aria-hidden />
 		);
+	if (kind === "sprint")
+		return <Flag size={13} className="shrink-0 text-neutral-600" aria-hidden />;
 	return undefined;
 }
 

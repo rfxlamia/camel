@@ -183,6 +183,7 @@ beforeEach(() => {
 		async (_workspaceId, kind) => (kind === "label" ? [BUG, DOCS] : []),
 	);
 	vi.spyOn(api, "listTrackerProjects").mockResolvedValue([]);
+	vi.spyOn(api, "listWorkspaceSprints").mockResolvedValue({ sprints: [] });
 });
 
 afterEach(() => {
@@ -669,6 +670,210 @@ describe("project filter while projects change elsewhere (#491)", () => {
 
 		expect(badge("Launch")).toBeNull();
 		expect(document.activeElement).toBe(newTask);
+	});
+});
+
+describe("sprint filter (#409)", () => {
+	const S4 = { id: 61, name: "Sprint 4", projectName: "Launch" };
+	const S1 = { id: 62, name: "Sprint 1", projectName: "Support" };
+	const today = new Date().toISOString().slice(0, 10);
+	const cards = [
+		card(1, "Launch page", {
+			projectId: 31,
+			sprintId: 61,
+			dueDate: today,
+			labels: [BUG],
+		}),
+		card(2, "Launch docs", { projectId: 31, sprintId: 61, dueDate: today }),
+		card(3, "Support queue", { sprintId: 62, dueDate: today }),
+		card(4, "Water plants", { dueDate: today }),
+	];
+	const sprintBoard = [column(1, "Ready", cards)];
+	const answer = (...sprints: (typeof S4)[]) =>
+		vi.mocked(api.listWorkspaceSprints).mockResolvedValue({ sprints });
+	const send = (type = "tracker.project.updated", key?: string) =>
+		act(async () => {
+			for (const handler of [...live.handlers])
+				handler({ type, ...(key && { payload: { key } }) });
+		});
+	const chips = () =>
+		within(filterPanel()).queryByRole("group", { name: "Sprint" });
+	const chip = (name: string) =>
+		within(chips()!).getByRole("button", { name }) as HTMLButtonElement;
+	const badge = () =>
+		screen.queryByRole("button", { name: /^Remove filter Sprint: / });
+	const trigger = () => screen.getByRole("button", { name: /^Filters/ });
+	const isShown = (title: string) => screen.queryAllByText(title).length > 0;
+	const shown = () => cards.map(({ title }) => title).filter(isShown);
+	const LAUNCH = ["Launch page", "Launch docs"];
+	const ALL = cards.map(({ title }) => title);
+
+	async function open() {
+		answer(S4, S1);
+		vi.mocked(api.listWorkItems).mockResolvedValue(
+			cards.map(
+				(row) => ({ ...row, source: "board", columnId: 1 }) as WorkItem,
+			),
+		);
+		return renderBoard(sprintBoard);
+	}
+	async function filtered() {
+		const result = await open();
+		fireEvent.click(chip("Sprint 4 · Launch"));
+		expect(shown()).toEqual(LAUNCH);
+		return result;
+	}
+
+	it("offers each sprint with its project, and filters every view (S7.2)", async () => {
+		const { rerender } = await open();
+		expect(
+			within(chips()!)
+				.getAllByRole("button")
+				.map((button) => button.textContent),
+		).toEqual(["Sprint 4 · Launch", "Sprint 1 · Support"]);
+		fireEvent.click(chip("Sprint 4 · Launch"));
+		for (const mode of ["board", "list", "timeline"] as const) {
+			workspace.viewMode = mode;
+			await act(async () => rerender(view(sprintBoard)));
+			expect(shown(), mode).toEqual(LAUNCH);
+			expect(trigger().getAttribute("aria-label")).toBe("Filters, 1 active");
+			expect(badge()?.textContent).toBe("Sprint: Sprint 4 · Launch");
+		}
+	});
+
+	it("combines with other filters, and its badge takes it off", async () => {
+		await filtered();
+		chooseLabel("Bug");
+		expect(shown()).toEqual(["Launch page"]);
+		chooseLabel("Bug");
+		fireEvent.click(badge()!);
+		expect(shown()).toEqual(ALL);
+	});
+
+	it("takes a Subtask along when its Task leaves the sprint, in List (S7.2)", async () => {
+		const [task, , , plants] = cards.map(
+			(row) =>
+				({
+					...row,
+					key: `CA-${row.id}`,
+					source: "board",
+					columnId: 1,
+				}) as WorkItem,
+		);
+		const child = {
+			...plants,
+			sprintId: 61,
+			parent: { id: task.id, key: task.key, title: task.title },
+		} as WorkItem;
+		workspace.viewMode = "list";
+		answer(S4, S1);
+		const list = vi.mocked(api.listWorkItems).mockResolvedValue([task, child]);
+		await renderBoard(sprintBoard);
+		fireEvent.click(chip("Sprint 4 · Launch"));
+		expect(shown()).toEqual(["Launch page", "Water plants"]);
+		list.mockClear();
+		vi.spyOn(api, "getWorkItem").mockResolvedValue({
+			...task,
+			sprintId: 62,
+			version: task.version + 1,
+		});
+		await send("card.updated", task.key);
+		expect(shown()).toEqual([]);
+		expect(list).not.toHaveBeenCalled();
+	});
+
+	it("has no group without a sprint to offer (S8.4)", async () => {
+		await renderBoard();
+		expect(chips()).toBeNull();
+		answer(S1);
+		await send();
+		expect(chip("Sprint 1 · Support")).toBeTruthy();
+	});
+
+	it("drops a sprint that ended, was deleted or is off (S7.3)", async () => {
+		await filtered();
+		answer(S1);
+		await send();
+		expect(badge()).toBeNull();
+		expect(shown()).toEqual(ALL);
+	});
+
+	it("drops a deleted project's filter together with its sprint's", async () => {
+		const projects = (...rows: [number, string][]) =>
+			vi.mocked(api.listTrackerProjects).mockResolvedValue(
+				rows.map(([id, name]) => ({
+					id,
+					name,
+					phases: [],
+					managers: [],
+				})) as unknown as Awaited<ReturnType<typeof api.listTrackerProjects>>,
+			);
+		projects([31, "Launch"]);
+		await filtered();
+		fireEvent.click(
+			within(
+				within(filterPanel()).getByRole("group", { name: "Project" }),
+			).getByRole("button", { name: "Launch" }),
+		);
+		expect(trigger().getAttribute("aria-label")).toBe("Filters, 2 active");
+		projects();
+		answer();
+		await send("tracker.project.deleted");
+		expect(trigger().getAttribute("aria-label")).toBe("Filters");
+		expect(shown()).toEqual(ALL);
+	});
+
+	it("keeps focus when the only sprint ends under its chip", async () => {
+		answer(S4);
+		await renderBoard(sprintBoard);
+		fireEvent.click(chip("Sprint 4 · Launch"));
+		// The panel takes focus one frame after it opens.
+		await act(() => new Promise((next) => requestAnimationFrame(next)));
+		chip("Sprint 4 · Launch").focus();
+		answer();
+		await send();
+		expect(chips()).toBeNull();
+		expect(document.activeElement).toBe(trigger());
+	});
+
+	it("catches up after a reconnect, and keeps the filter when a load fails", async () => {
+		const { rerender } = await filtered();
+		vi.mocked(api.listWorkspaceSprints).mockRejectedValue(new Error("offline"));
+		await send();
+		expect(shown()).toEqual(LAUNCH);
+		answer(S1);
+		live.connectionRevision = 1;
+		await act(async () => rerender(view(sprintBoard)));
+		expect(shown()).toEqual(ALL);
+	});
+
+	it("ignores an older answer, but not because a newer request failed", async () => {
+		type Answer = Awaited<ReturnType<typeof api.listWorkspaceSprints>>;
+		const replies: ((value: Answer) => void)[] = [];
+		vi.mocked(api.listWorkspaceSprints).mockImplementation(
+			() => new Promise((resolve) => void replies.push(resolve)),
+		);
+		await renderBoard(sprintBoard);
+		await send();
+		await act(async () => replies[1]({ sprints: [S1] }));
+		await act(async () => replies[0]({ sprints: [S4] }));
+		expect(chip("Sprint 1 · Support")).toBeTruthy();
+		expect(within(chips()!).getAllByRole("button")).toHaveLength(1);
+
+		await send();
+		vi.mocked(api.listWorkspaceSprints).mockRejectedValue(new Error("offline"));
+		await send();
+		await act(async () => replies[2]({ sprints: [S4] }));
+		expect(chip("Sprint 4 · Launch")).toBeTruthy();
+	});
+
+	it("forgets the sprints of another workspace", async () => {
+		const { rerender } = await filtered();
+		answer();
+		workspace.id = 8;
+		await act(async () => rerender(view(sprintBoard)));
+		expect(badge()).toBeNull();
+		expect(chips()).toBeNull();
 	});
 });
 

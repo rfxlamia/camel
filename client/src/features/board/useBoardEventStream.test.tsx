@@ -153,6 +153,24 @@ describe("comment.created handling", () => {
 	});
 });
 
+describe("tracker events", () => {
+	it.each([
+		["tracker.project.updated", 1],
+		["tracker.updated", 1],
+		["tracker.phase.updated", 0],
+	])("loads the board again after %s: %i", async (type, loads) => {
+		renderHook(useBoard, { wrapper });
+		await waitFor(() => expect(mocks.getBoard).toHaveBeenCalledTimes(1));
+		await act(async () => {
+			MockEventSource.instances[0].onmessage?.({
+				data: JSON.stringify({ type }),
+			});
+			await new Promise((resolve) => setTimeout(resolve, 400));
+		});
+		expect(mocks.getBoard).toHaveBeenCalledTimes(1 + loads);
+	});
+});
+
 describe("membership.removed handling", () => {
 	const personalWorkspace = {
 		id: 1,

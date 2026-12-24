@@ -35,6 +35,9 @@ function chainable(result: unknown) {
 	return b;
 }
 
+vi.mock("../../lib/sprint-log-actor.js", () => ({
+	setSprintLogActor: vi.fn(),
+}));
 vi.mock("../../lib/task-create-backlog.js", () => ({
 	lockTaskBacklog: vi.fn(async () => ({
 		kind: "ready",

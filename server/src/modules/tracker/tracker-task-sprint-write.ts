@@ -1,0 +1,220 @@
+// #409: puts a Task into a sprint or "No sprint" and orders it there. Its
+// status, column, Board position and List position never change.
+import { sql } from "kysely";
+import type { AuthUser } from "../../auth.js";
+import { type DBTransaction, db } from "../../db/kysely.js";
+import { recordActivity } from "../../lib/helpers.js";
+import { retryWhileBusy } from "../../lib/retry-while-busy.js";
+import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
+import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
+import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
+import { targetIndex } from "./tracker-item-reorder-write.js";
+import { liveProject } from "./tracker-milestones.js";
+import {
+	isOpen,
+	loadSiblings,
+	positionAt,
+} from "./tracker-task-sprint-place.js";
+
+export const TASK_SPRINT_REFUSALS = {
+	only_tasks: "Only a Task can be in a sprint. A Subtask follows its Task.",
+	no_project: "Add this task to a project before planning it.",
+	other_project: "Choose a sprint from this task's project.",
+	closed_task: "Reopen this task before adding it to a sprint.",
+	bad_neighbors: "This list changed. Try the move again.",
+	non_adjacent_neighbors: "This list changed. Try the move again.",
+} as const;
+
+export type TaskSprintResult =
+	| { kind: "not_found" }
+	| { kind: "invalid"; reason: keyof typeof TASK_SPRINT_REFUSALS }
+	| {
+			kind: "refused";
+			code: "sprints_off" | "sprint_ended" | "version_conflict";
+	  }
+	| {
+			kind: "ok";
+			cardId: number;
+			onBoard: boolean;
+			changed: boolean;
+			/** Other Tasks of the sprint got new positions too. */
+			rebalanced: boolean;
+	  };
+
+export type TaskSprintInput = {
+	workspaceId: number;
+	actor: AuthUser;
+	keyNumber: number;
+	version: number;
+	sprintId: number | null;
+	/** The sprint the person saw the Task in, when they said so. */
+	fromSprintId: number | null | undefined;
+	/** Neighbor key numbers; without both the Task goes last. */
+	beforeKeyNumber: number | undefined;
+	afterKeyNumber: number | undefined;
+};
+
+/** A live card by key, of any type, unless it is on an agent board. */
+const selectCard = (trx: DBTransaction, input: TaskSprintInput) =>
+	trx
+		.selectFrom("cards as c")
+		.leftJoin("columns as col", "col.id", "c.column_id")
+		.where("c.workspace_id", "=", input.workspaceId)
+		.where("c.key_number", "=", input.keyNumber)
+		.where("c.deleted_at", "is", null)
+		.where("col.board_id", "is", null);
+
+/**
+ * Locks the current and the new sprint, and checks the new one. Ending a sprint
+ * moves its Tasks without a new version, so an old view is told by the sprint
+ * it shows.
+ */
+async function lockSprints(
+	trx: DBTransaction,
+	input: TaskSprintInput,
+	projectId: number,
+	currentId: number | null,
+): Promise<{ name: string | null } | { refusal: TaskSprintResult }> {
+	const ids = [currentId, input.sprintId, input.fromSprintId ?? null].filter(
+		(id) => id !== null,
+	);
+	const rows = ids.length
+		? await trx
+				.selectFrom("tracker_sprints as s")
+				.innerJoin("tracker_projects as p", "p.id", "s.project_id")
+				.select(["s.id", "s.project_id", "s.name", "s.ended_at"])
+				.where("s.id", "in", ids)
+				.where("s.deleted_at", "is", null)
+				.where("p.workspace_id", "=", input.workspaceId)
+				.where("p.deleted_at", "is", null)
+				.orderBy("s.id")
+				.forNoKeyUpdate("s")
+				.execute()
+		: [];
+	const target = rows.find((row) => row.id === input.sprintId);
+	if (input.sprintId !== null && !target) {
+		return { refusal: { kind: "not_found" } };
+	}
+	if (target && target.project_id !== projectId) {
+		return { refusal: { kind: "invalid", reason: "other_project" } };
+	}
+	if (rows.some((row) => row.ended_at !== null)) {
+		return { refusal: { kind: "refused", code: "sprint_ended" } };
+	}
+	return { name: target?.name ?? null };
+}
+
+async function moveInTransaction(
+	trx: DBTransaction,
+	input: TaskSprintInput,
+): Promise<TaskSprintResult> {
+	const { workspaceId, sprintId } = input;
+	await shareWorkspaceLock(trx, workspaceId);
+	const seen = await selectCard(trx, input)
+		.select(["c.id", "c.item_type", "c.project_id", "c.sprint_id"])
+		.executeTakeFirst();
+	if (!seen) return { kind: "not_found" };
+	if (seen.item_type !== "task") {
+		return { kind: "invalid", reason: "only_tasks" };
+	}
+	const projectId = seen.project_id;
+	// The project row serializes the order of "No sprint", which has no row.
+	if (
+		projectId === null ||
+		!(await liveProject(trx, workspaceId, projectId, { lock: true }))
+	) {
+		return { kind: "invalid", reason: "no_project" };
+	}
+	const { sprints_enabled } = await trx
+		.selectFrom("tracker_projects")
+		.select("sprints_enabled")
+		.where("id", "=", projectId)
+		.executeTakeFirstOrThrow();
+	if (!sprints_enabled) return { kind: "refused", code: "sprints_off" };
+	const sprints = await lockSprints(trx, input, projectId, seen.sprint_id);
+	if ("refusal" in sprints) return sprints.refusal;
+
+	const card = await selectCard(trx, input)
+		.select([
+			"c.id",
+			"c.title",
+			"c.version",
+			"c.project_id",
+			"c.sprint_id",
+			"c.column_id",
+			isOpen.as("open"),
+		])
+		.forNoKeyUpdate("c")
+		.executeTakeFirst();
+	if (!card) return { kind: "not_found" };
+	// A sprint that was deleted in between released the Task; that is no conflict.
+	if (
+		card.version !== input.version ||
+		card.project_id !== projectId ||
+		(card.sprint_id !== null && card.sprint_id !== seen.sprint_id)
+	) {
+		return { kind: "refused", code: "version_conflict" };
+	}
+	const joins = sprintId !== card.sprint_id;
+	if (joins && sprintId !== null && !card.open) {
+		return { kind: "invalid", reason: "closed_task" };
+	}
+	const ok = {
+		kind: "ok" as const,
+		cardId: card.id,
+		onBoard: card.column_id !== null,
+	};
+	const { beforeKeyNumber: before, afterKeyNumber: after } = input;
+	const hasNeighbor = before !== undefined || after !== undefined;
+	if (!joins && !hasNeighbor) {
+		return { ...ok, changed: false, rebalanced: false };
+	}
+
+	let place = { position: null as number | null, rebalanced: false };
+	if (sprintId !== null || hasNeighbor) {
+		const group = { projectId, sprintId };
+		const siblings = await loadSiblings(trx, group, card.id);
+		const index = hasNeighbor
+			? targetIndex(siblings, before, after)
+			: siblings.length;
+		if (typeof index === "string") return { kind: "invalid", reason: index };
+		place = await positionAt(trx, group, siblings, index);
+	}
+	await setSprintLogActor(trx, input.actor);
+	await trx
+		.updateTable("cards")
+		.set({
+			sprint_id: sprintId,
+			sprint_position: place.position,
+			version: sql`version + 1`,
+			// A board card computes its own; a stored one would never move again.
+			...(!ok.onBoard && { updated_at: sql`now()` }),
+		})
+		.where("id", "=", card.id)
+		.execute();
+	const payload = {
+		changed: [joins ? "sprint" : "sprint_position"],
+		sprintId,
+		sprintName: sprints.name,
+	};
+	if (ok.onBoard) {
+		await recordActivity(trx, input.actor, workspaceId, "update", {
+			cardId: card.id,
+			payload: { cardTitle: card.title, ...payload },
+		});
+	} else {
+		await recordTrackerItemActivity(
+			trx,
+			input.actor,
+			workspaceId,
+			"tracker_item_updated",
+			{ cardId: card.id, payload: { title: card.title, ...payload } },
+		);
+	}
+	return { ...ok, changed: true, rebalanced: place.rebalanced };
+}
+
+export const moveTaskInSprint = (input: TaskSprintInput) =>
+	retryWhileBusy(() =>
+		db.transaction().execute((trx) => moveInTransaction(trx, input)),
+	);

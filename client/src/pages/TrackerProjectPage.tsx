@@ -15,6 +15,8 @@ import {
 	useProjectEpicFilter,
 	useProjectEpics,
 	useProjectPanel,
+	useProjectSprintFilter,
+	useProjectSprints,
 	useProjectView,
 	useTrackerProjectActions,
 	useTrackerProjectData,
@@ -38,6 +40,7 @@ export default function TrackerProjectPage() {
 	const [createIn, setCreateIn] = useState<{
 		phaseId: number | null;
 		epicId?: number;
+		sprint?: { id: number; name: string };
 	} | null>(null);
 	const collapsedKeysRef = useRef(collapsedKeys);
 	collapsedKeysRef.current = collapsedKeys;
@@ -61,11 +64,12 @@ export default function TrackerProjectPage() {
 	const { project, projectItems, statuses, priorities, loadData } = data;
 
 	const epics = useProjectEpics(activeWorkspaceId, project);
-	const epicFilter = useProjectEpicFilter(
-		epics,
-		projectItems,
-		data.itemsByPhase,
-	);
+	const sprints = useProjectSprints(activeWorkspaceId, project);
+	const sprintFilter = useProjectSprintFilter(project, sprints, {
+		items: projectItems,
+		itemsByPhase: data.itemsByPhase,
+	});
+	const epicFilter = useProjectEpicFilter(epics, sprintFilter);
 
 	const { panel, showPanel } = useProjectPanel(
 		projectId,
@@ -102,8 +106,9 @@ export default function TrackerProjectPage() {
 		setCollapsedKeys(next);
 	};
 
+	/** From a filtered view, so that the new task shows in it. */
 	const openCreateTask = (phaseId: number | null, epicId?: number) =>
-		setCreateIn({ phaseId, epicId });
+		setCreateIn({ phaseId, epicId, sprint: sprintFilter.sprint });
 
 	if (activeWorkspaceId === null) return null;
 
@@ -179,6 +184,7 @@ export default function TrackerProjectPage() {
 						onViewChange={setView}
 						epics={epics}
 						epicFilter={epicFilter}
+						sprintFilter={sprintFilter}
 						hasTasks={projectItems.length > 0}
 						onAddTask={() => openCreateTask(null, epicFilter.epic?.id)}
 					/>
@@ -200,10 +206,17 @@ export default function TrackerProjectPage() {
 							key={project.id}
 							workspaceId={activeWorkspaceId}
 							project={project}
+							items={projectItems}
 							itemsByPhase={data.itemsByPhase}
 							statuses={statuses}
 							epics={epics}
-							onAddTask={(epicId) => openCreateTask(null, epicId)}
+							projectSprints={sprints}
+							onAddSprintTask={(sprint) =>
+								setCreateIn({ phaseId: null, sprint: sprint ?? undefined })
+							}
+							onMoveTask={data.moveTask}
+							onReload={loadData}
+							onAddTask={(epicId) => setCreateIn({ phaseId: null, epicId })}
 						/>
 					)}
 					{view === "list" && (
@@ -213,6 +226,7 @@ export default function TrackerProjectPage() {
 								data={data}
 								epics={epics}
 								epicFilter={epicFilter}
+								sprintFilter={sprintFilter}
 								actions={actions}
 								collapsedKeys={collapsedKeys}
 								onToggleGroup={togglePhase}
@@ -231,6 +245,7 @@ export default function TrackerProjectPage() {
 						project={{
 							id: project.id,
 							epic: epicFilter.filter,
+							sprint: sprintFilter.filter,
 							unplaced: epicFilter.items.filter((i) => i.source === "tracker"),
 						}}
 					/>
@@ -257,6 +272,7 @@ export default function TrackerProjectPage() {
 					defaultProjectId={project.id}
 					defaultPhaseId={createIn.phaseId}
 					defaultEpicId={createIn.epicId}
+					defaultSprint={createIn.sprint}
 					onClose={() => setCreateIn(null)}
 					onCreated={() => void loadData()}
 				/>

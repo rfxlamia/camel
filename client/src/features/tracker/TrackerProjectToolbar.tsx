@@ -2,30 +2,42 @@ import { Plus } from "lucide-react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { SegmentedControl } from "../../shared/SegmentedControl";
 import { Select } from "../../shared/ui";
-import type { EpicFilter, ProjectEpicFilter } from "./useProjectEpicFilter";
+import type { IdFilter } from "./projectFilter";
+import type { ProjectEpicFilter } from "./useProjectEpicFilter";
 import type { ProjectEpics } from "./useProjectEpics";
+import type { ProjectSprintFilter } from "./useProjectSprintFilter";
 import type { ProjectView } from "./useProjectView";
 
 interface Props {
 	view: ProjectView;
 	onViewChange: (view: ProjectView) => void;
 	epics: ProjectEpics;
+	/** Its Tasks have passed the sprint filter too. */
 	epicFilter: ProjectEpicFilter;
+	sprintFilter: ProjectSprintFilter;
 	/** The project has Tasks, so an empty view is the filter's doing. */
 	hasTasks: boolean;
 	onAddTask: () => void;
 }
 
-/** View switch of a project page, with the Epic filter and the List's grouping. */
+/** What a filter's select says: all Tasks, those without, or one id. */
+const toFilter = (value: string): IdFilter | null =>
+	value === "" || value === "none"
+		? ((value || null) as IdFilter | null)
+		: Number(value);
+
+/** View switch of a project page, with the sprint and Epic filters and the List's grouping. */
 export function TrackerProjectToolbar({
 	view,
 	onViewChange,
 	epics: { epics },
 	epicFilter: { filter, epic, setFilter, grouping, setGrouping, items },
+	sprintFilter,
 	hasTasks,
 	onAddTask,
 }: Props) {
 	const showsTasks = view !== "planning";
+	const filtered = filter !== null || sprintFilter.filter !== null;
 	const offersFilter = epics.length > 0 || filter !== null;
 
 	return (
@@ -49,13 +61,7 @@ export function TrackerProjectToolbar({
 						variant="toolbar"
 						aria-label="Filter by Epic"
 						value={filter ?? ""}
-						onChange={({ target: { value } }) =>
-							setFilter(
-								value === "" || value === "none"
-									? ((value || null) as EpicFilter | null)
-									: Number(value),
-							)
-						}
+						onChange={({ target: { value } }) => setFilter(toFilter(value))}
 						className="w-56 max-w-full"
 					>
 						<option value="">All tasks</option>
@@ -66,6 +72,29 @@ export function TrackerProjectToolbar({
 						{epics.map(({ id, key, title }) => (
 							<option key={id} value={id}>
 								{key} {title}
+							</option>
+						))}
+					</Select>
+				)}
+				{showsTasks && sprintFilter.enabled && (
+					<Select
+						variant="toolbar"
+						aria-label="Filter by sprint"
+						value={sprintFilter.filter ?? ""}
+						onChange={({ target: { value } }) =>
+							sprintFilter.setFilter(toFilter(value))
+						}
+						className="w-44 max-w-full"
+					>
+						<option value="">All sprints</option>
+						<option value="none">No sprint</option>
+						{typeof sprintFilter.filter === "number" &&
+							!sprintFilter.sprints.some(
+								({ id }) => id === sprintFilter.filter,
+							) && <option value={sprintFilter.filter}>Selected sprint</option>}
+						{sprintFilter.sprints.map(({ id, name }) => (
+							<option key={id} value={id}>
+								{name}
 							</option>
 						))}
 					</Select>
@@ -82,15 +111,17 @@ export function TrackerProjectToolbar({
 					/>
 				)}
 			</div>
-			{showsTasks && filter !== null && hasTasks && items.length === 0 && (
+			{showsTasks && filtered && hasTasks && items.length === 0 && (
 				<div
 					role="status"
 					className="flex flex-wrap items-center gap-x-3 gap-y-2 text-muted text-sm"
 				>
-					No tasks match this Epic filter.
+					{sprintFilter.filter === null
+						? "No tasks match this Epic filter."
+						: "No tasks match these filters."}
 					<button
 						type="button"
-						onClick={() => setFilter(null)}
+						onClick={sprintFilter.clearAll}
 						className={buttonSecondaryClass}
 					>
 						Show all tasks

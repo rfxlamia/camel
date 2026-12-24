@@ -1126,6 +1126,36 @@ CREATE INDEX IF NOT EXISTS idx_tracker_dependencies_successor
 CREATE INDEX IF NOT EXISTS idx_tracker_dependencies_project
   ON tracker_dependencies (project_id);
 
+-- Sprints of a project (#409): planned until started, running until ended.
+-- A deleted sprint keeps its row, so its number is never used again.
+CREATE TABLE IF NOT EXISTS tracker_sprints (
+  id          SERIAL PRIMARY KEY,
+  project_id  INTEGER NOT NULL REFERENCES tracker_projects(id) ON DELETE CASCADE,
+  number      INTEGER NOT NULL,
+  name        TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 200),
+  goal        TEXT NOT NULL DEFAULT '' CHECK (char_length(goal) <= 1000),
+  start_date  DATE,
+  end_date    DATE,
+  started_at  TIMESTAMPTZ,
+  ended_at    TIMESTAMPTZ,
+  version     INTEGER NOT NULL DEFAULT 1,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  deleted_at  TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT tracker_sprints_number UNIQUE (project_id, number),
+  CONSTRAINT tracker_sprints_span CHECK (end_date >= start_date),
+  CONSTRAINT tracker_sprints_lifecycle CHECK (
+    (ended_at IS NULL OR started_at IS NOT NULL)
+    AND (started_at IS NULL
+         OR (start_date IS NOT NULL AND end_date IS NOT NULL
+             AND deleted_at IS NULL))
+  )
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tracker_sprints_running
+  ON tracker_sprints (project_id)
+  WHERE started_at IS NOT NULL AND ended_at IS NULL;
+
 -- GitHub issue sync (#269): one repository per workspace, issue -> card links,
 -- and processed webhook deliveries (dedup for GitHub redelivery).
 CREATE TABLE IF NOT EXISTS github_repo_connections (
@@ -1221,6 +1251,165 @@ BEGIN
     );
   END IF;
 END $cards_epic_checks$;
+
+-- Sprints (#409): a Task's current sprint, and its order on Planning in that
+-- sprint or, without one, in "No sprint". Subtasks read both from their Task.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS sprint_id INTEGER
+  REFERENCES tracker_sprints(id) ON DELETE SET NULL;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS sprint_position DOUBLE PRECISION;
+CREATE INDEX IF NOT EXISTS idx_cards_sprint ON cards (sprint_id)
+  WHERE sprint_id IS NOT NULL;
+DO $cards_sprint_checks$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_sprint_shape'
+  ) THEN
+    ALTER TABLE cards ADD CONSTRAINT cards_sprint_shape CHECK (
+      (sprint_id IS NULL OR sprint_position IS NOT NULL)
+      AND (sprint_position IS NULL
+           OR (item_type = 'task' AND project_id IS NOT NULL
+               AND deleted_at IS NULL))
+    );
+  END IF;
+END $cards_sprint_checks$;
+
+-- A Task leaves its sprint with its project, also when it is deleted or moves
+-- to an agent board. As a trigger this holds for every path that writes cards.
+CREATE OR REPLACE FUNCTION cards_leave_sprint() RETURNS trigger
+LANGUAGE plpgsql AS $cards_leave_sprint$
+BEGIN
+  IF NEW.deleted_at IS NOT NULL
+     OR NEW.project_id IS DISTINCT FROM OLD.project_id
+     OR (NEW.column_id IS DISTINCT FROM OLD.column_id AND EXISTS (
+       SELECT 1 FROM columns AS col
+       WHERE col.id = NEW.column_id AND col.board_id IS NOT NULL
+     )) THEN
+    NEW.sprint_id := NULL;
+    NEW.sprint_position := NULL;
+  END IF;
+  RETURN NEW;
+END $cards_leave_sprint$;
+DROP TRIGGER IF EXISTS cards_leave_sprint ON cards;
+CREATE TRIGGER cards_leave_sprint
+  BEFORE UPDATE OF project_id, deleted_at, column_id ON cards
+  FOR EACH ROW WHEN (OLD.sprint_position IS NOT NULL)
+  EXECUTE FUNCTION cards_leave_sprint();
+
+-- What happened to the Tasks of a running sprint (#409). Rows are only ever
+-- added, and id gives their order. They keep the title and the two parts of the
+-- key, so no later change of a card or workspace can change a sprint's history.
+--   in_scope   there when the sprint started
+--   added, removed, completed, reopened, canceled   while it ran
+--   moved_on   open when it ended, with where it went (NULL: no sprint)
+--   closed     completed or canceled when it ended, with its last title
+CREATE TABLE IF NOT EXISTS tracker_sprint_events (
+  id               SERIAL PRIMARY KEY,
+  sprint_id        INTEGER NOT NULL REFERENCES tracker_sprints(id) ON DELETE CASCADE,
+  -- No foreign key: the card may be deleted for good.
+  card_id          INTEGER NOT NULL,
+  key_number       INTEGER,
+  workspace_name   TEXT NOT NULL,
+  title            TEXT NOT NULL,
+  kind             TEXT NOT NULL CHECK (kind IN (
+    'in_scope', 'added', 'removed', 'completed', 'reopened', 'canceled',
+    'moved_on', 'closed')),
+  destination_name TEXT,
+  actor_id         INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+  -- When managers were told of an added or removed Task; the only later change.
+  noticed_at       TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_tracker_sprint_events_sprint
+  ON tracker_sprint_events (sprint_id, id);
+CREATE INDEX IF NOT EXISTS idx_tracker_sprint_events_unnoticed
+  ON tracker_sprint_events (sprint_id, actor_id)
+  WHERE noticed_at IS NULL AND kind IN ('added', 'removed')
+    AND actor_id IS NOT NULL;
+
+-- Notifications about a sprint open its project's Planning.
+ALTER TABLE notifications
+  ADD COLUMN IF NOT EXISTS sprint_id INTEGER
+    REFERENCES tracker_sprints(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS project_id INTEGER
+    REFERENCES tracker_projects(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_notifications_sprint
+  ON notifications (sprint_id, user_id) WHERE sprint_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_notifications_sprint_reminder_daily
+  ON notifications (user_id, sprint_id, ((created_at AT TIME ZONE 'UTC')::date))
+  WHERE type = 'sprint_reminder';
+
+-- Writes the log above for every path that changes a Task of a running sprint.
+-- Ending a sprint sets ended_at before it moves the Tasks, so that writes none.
+CREATE OR REPLACE FUNCTION cards_log_sprint() RETURNS trigger
+LANGUAGE plpgsql AS $cards_log_sprint$
+DECLARE
+  old_sprint INTEGER := CASE WHEN TG_OP <> 'INSERT' THEN OLD.sprint_id END;
+  new_sprint INTEGER := CASE WHEN TG_OP <> 'DELETE' THEN NEW.sprint_id END;
+  -- Empty, not NULL, after an earlier transaction of the connection set it.
+  actor INTEGER := NULLIF(current_setting('camel.actor_id', true), '')::integer;
+  old_category TEXT;
+  new_category TEXT;
+  status_kind TEXT;
+BEGIN
+  IF old_sprint IS DISTINCT FROM new_sprint THEN
+    -- A row that is gone, as while its workspace is deleted, writes nothing.
+    IF old_sprint IS NOT NULL THEN
+      INSERT INTO tracker_sprint_events
+        (sprint_id, card_id, key_number, workspace_name, title, kind, actor_id)
+      SELECT s.id, OLD.id, OLD.key_number, w.name, OLD.title, 'removed', actor
+      FROM tracker_sprints AS s
+      JOIN workspaces AS w ON w.id = OLD.workspace_id
+      WHERE s.id = old_sprint
+        AND s.started_at IS NOT NULL AND s.ended_at IS NULL;
+    END IF;
+    IF new_sprint IS NOT NULL THEN
+      INSERT INTO tracker_sprint_events
+        (sprint_id, card_id, key_number, workspace_name, title, kind, actor_id)
+      SELECT s.id, NEW.id, NEW.key_number, w.name, NEW.title, 'added', actor
+      FROM tracker_sprints AS s
+      JOIN workspaces AS w ON w.id = NEW.workspace_id
+      WHERE s.id = new_sprint
+        AND s.started_at IS NOT NULL AND s.ended_at IS NULL;
+    END IF;
+  ELSIF TG_OP = 'UPDATE' AND NEW.status_id IS DISTINCT FROM OLD.status_id THEN
+    SELECT category INTO old_category
+    FROM tracker_vocabularies WHERE id = OLD.status_id;
+    SELECT category INTO new_category
+    FROM tracker_vocabularies WHERE id = NEW.status_id;
+    status_kind := CASE
+      WHEN new_category IS NOT DISTINCT FROM old_category THEN NULL
+      WHEN new_category IN ('completed', 'canceled') THEN new_category
+      WHEN old_category IN ('completed', 'canceled') THEN 'reopened'
+    END;
+    IF status_kind IS NOT NULL THEN
+      INSERT INTO tracker_sprint_events
+        (sprint_id, card_id, key_number, workspace_name, title, kind, actor_id)
+      SELECT s.id, NEW.id, NEW.key_number, w.name, NEW.title, status_kind, actor
+      FROM tracker_sprints AS s
+      JOIN workspaces AS w ON w.id = NEW.workspace_id
+      WHERE s.id = new_sprint
+        AND s.started_at IS NOT NULL AND s.ended_at IS NULL;
+    END IF;
+  END IF;
+  RETURN NULL;
+END $cards_log_sprint$;
+DROP TRIGGER IF EXISTS cards_log_sprint_insert ON cards;
+CREATE TRIGGER cards_log_sprint_insert
+  AFTER INSERT ON cards
+  FOR EACH ROW WHEN (NEW.sprint_id IS NOT NULL)
+  EXECUTE FUNCTION cards_log_sprint();
+-- cards_leave_sprint clears sprint_id when these other columns change.
+DROP TRIGGER IF EXISTS cards_log_sprint_update ON cards;
+CREATE TRIGGER cards_log_sprint_update
+  AFTER UPDATE OF sprint_id, status_id, project_id, deleted_at, column_id ON cards
+  FOR EACH ROW WHEN (OLD.sprint_id IS NOT NULL OR NEW.sprint_id IS NOT NULL)
+  EXECUTE FUNCTION cards_log_sprint();
+DROP TRIGGER IF EXISTS cards_log_sprint_delete ON cards;
+CREATE TRIGGER cards_log_sprint_delete
+  AFTER DELETE ON cards
+  FOR EACH ROW WHEN (OLD.sprint_id IS NOT NULL)
+  EXECUTE FUNCTION cards_log_sprint();
 
 -- The rules that need the other row. A composite foreign key would need a
 -- unique index on project_id, which turns every project change into a key

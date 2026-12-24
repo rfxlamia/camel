@@ -78,6 +78,7 @@ notificationsRouter.get("/", async (req, res) => {
 		cardId: r.card_id,
 		boardId: r.board_id,
 		actorId: r.actor_id,
+		projectId: r.project_id,
 		readAt: r.read_at,
 		sourceDeleted: r.source_deleted,
 		createdAt: r.created_at,

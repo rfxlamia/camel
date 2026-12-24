@@ -31,6 +31,10 @@ export interface TrackerItem {
 	projectId?: number | null;
 	phaseId?: number | null;
 	epicId?: number | null;
+	/** The sprint it is in now; a Subtask reports its Task's (#409). */
+	sprintId?: number | null;
+	/** Its place on Planning in that sprint, or in "No sprint". */
+	sprintPosition?: number | null;
 	startDate?: string | null;
 	endDate?: string | null;
 	completedAt?: string | null;
@@ -95,6 +99,27 @@ export interface TrackerEpic {
 	version: number;
 	createdAt: string;
 	updatedAt: string;
+}
+
+export type SprintState = "planned" | "running" | "ended";
+
+/** A short cycle of work in one project (#409). */
+export interface TrackerSprint {
+	id: number;
+	projectId: number;
+	number: number;
+	name: string;
+	goal: string;
+	/** Planned dates (YYYY-MM-DD). */
+	startDate: string | null;
+	endDate: string | null;
+	/** When it really started and ended. */
+	startedAt: string | null;
+	endedAt: string | null;
+	state: SprintState;
+	/** Running past its planned end, by the workspace's calendar. */
+	overdue: boolean;
+	version: number;
 }
 
 /** A named date span on a project's timeline (#237). */

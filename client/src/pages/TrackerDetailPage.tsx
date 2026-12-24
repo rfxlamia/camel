@@ -59,6 +59,7 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 		refreshTrackerList,
 		subscribeTrackerEvents,
 		subscribeCardEvents,
+		connectionRevision,
 	});
 	const editing = useTrackerDetailEditing({
 		workspaceId: activeWorkspaceId,
@@ -277,6 +278,10 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 					members={data.members}
 					onChange={(patch) => {
 						editing.changeProperty(patch);
+						lease.end();
+					}}
+					onMoveToSprint={(sprintId, seenCompleted) => {
+						editing.moveToSprint(sprintId, seenCompleted);
 						lease.end();
 					}}
 				/>

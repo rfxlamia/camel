@@ -8,6 +8,7 @@ import {
 	useRef,
 } from "react";
 import { createPortal } from "react-dom";
+import { moveMenuFocus } from "../../shared/menuKeyboard";
 import {
 	type AnchoredPopoverCloseReason,
 	useAnchoredPopover,
@@ -91,18 +92,7 @@ export function MyWorkStatusPicker({
 			onClose(false);
 			return;
 		}
-		const enabled = enabledItems(panelRef.current);
-		if (enabled.length === 0) return;
-		const index = enabled.indexOf(document.activeElement as HTMLButtonElement);
-		let next: number | null = null;
-		if (event.key === "ArrowDown") next = (index + 1) % enabled.length;
-		else if (event.key === "ArrowUp")
-			next = (index - 1 + enabled.length) % enabled.length;
-		else if (event.key === "Home") next = 0;
-		else if (event.key === "End") next = enabled.length - 1;
-		if (next === null) return;
-		event.preventDefault();
-		enabled[next]?.focus();
+		moveMenuFocus(event, enabledItems(panelRef.current));
 	};
 
 	return createPortal(

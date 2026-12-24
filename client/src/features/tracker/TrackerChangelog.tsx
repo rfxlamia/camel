@@ -14,6 +14,8 @@ const FIELD_LABELS: Record<string, string> = {
 	assignees: "the assignees",
 	labels: "the labels",
 	epic: "the Epic",
+	sprint: "the sprint",
+	sprint_position: "its place on Planning",
 };
 
 function listPhrase(parts: string[]): string {

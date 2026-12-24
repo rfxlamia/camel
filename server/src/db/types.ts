@@ -16,7 +16,7 @@ import type {
 } from "./types-agent-chat.js";
 import type { CollabTables } from "./types-collab.js";
 import type { GithubTables } from "./types-github.js";
-import type { TrackerTables } from "./types-tracker.js";
+import type { CardSprintFields, TrackerTables } from "./types-tracker.js";
 
 export * from "./types-agent-chat.js";
 export * from "./types-collab.js";
@@ -134,7 +134,7 @@ export interface FocusSessions {
 	workspace_id: number;
 }
 
-export interface Cards {
+export interface Cards extends CardSprintFields {
 	column_id: number | null;
 	completed_at: Timestamp | null;
 	created_at: Generated<Timestamp>;
@@ -179,21 +179,6 @@ export interface Columns {
 	tool_budget: number | null;
 	tools: Generated<string[]>;
 	wip_limit: number | null;
-	workspace_id: number;
-}
-
-export interface Notifications {
-	actor_id: number | null;
-	board_id: number | null;
-	body: string | null;
-	card_id: number | null;
-	created_at: Generated<Timestamp>;
-	id: Generated<number>;
-	read_at: Timestamp | null;
-	source_deleted: Generated<boolean>;
-	title: string;
-	type: string;
-	user_id: number;
 	workspace_id: number;
 }
 
@@ -285,7 +270,6 @@ export interface DB extends CollabTables, GithubTables, TrackerTables {
 	cards: Cards;
 	columns: Columns;
 	focus_sessions: FocusSessions;
-	notifications: Notifications;
 	sessions: Sessions;
 	settings: Settings;
 	users: Users;

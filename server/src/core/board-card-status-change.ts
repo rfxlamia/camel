@@ -3,6 +3,7 @@ import type { AuthUser } from "../auth.js";
 import type { DBTransaction } from "../db/kysely.js";
 import { addCardAssignee } from "../lib/card-assignees.js";
 import { recordActivity } from "../lib/helpers.js";
+import { setSprintLogActor } from "../lib/sprint-log-actor.js";
 import { lockParentToOpen } from "../lib/work-item-subtasks.js";
 import {
 	columnStartsWork,
@@ -40,6 +41,7 @@ export async function applyBoardCardStatusChange(
 		enforceWip?: boolean;
 	},
 ): Promise<BoardCardStatusChangeResult> {
+	await setSprintLogActor(trx, params.actor);
 	const card = await trx
 		.selectFrom("cards")
 		.select([

@@ -896,3 +896,73 @@ describe("TrackerCreateModal Epic (#475)", () => {
 		expect((await screen.findByRole("alert")).textContent).toBe(reason);
 	});
 });
+
+describe("TrackerCreateModal sprint (#409)", () => {
+	function renderInSprint() {
+		const onClose = vi.fn();
+		render(
+			<TrackerCreateModal
+				workspaceId={7}
+				statuses={statuses}
+				priorities={priorities}
+				defaultProjectId={1}
+				defaultPhaseId={null}
+				defaultSprint={{ id: 61, name: "Sprint 1" }}
+				onClose={onClose}
+				onCreated={vi.fn()}
+			/>,
+		);
+		return onClose;
+	}
+	const submit = (title: string) => {
+		fireEvent.change(getTitleInput(), { target: { value: title } });
+		fireEvent.click(screen.getByRole("button", { name: "Create item" }));
+	};
+	const sent = () => createWorkItem.mock.lastCall?.[1];
+
+	it("creates in the sprint it names, also with Create more", async () => {
+		renderInSprint();
+		expect(screen.getByText("Starts in Sprint 1.")).toBeTruthy();
+		fireEvent.click(screen.getByRole("switch", { name: "Create more" }));
+		submit("One");
+		await waitFor(() => expect(getTitleInput().value).toBe(""));
+		submit("Two");
+		await waitFor(() => expect(createWorkItem).toHaveBeenCalledTimes(2));
+		expect(sent()).toMatchObject({ title: "Two", projectId: 1, sprintId: 61 });
+	});
+
+	it("says so when the task lost its project and so its sprint", async () => {
+		createWorkItem.mockRejectedValueOnce(
+			new ApiError("Some task fields are invalid", 400, undefined, undefined, {
+				projectId: "project must belong to this workspace",
+			}),
+		);
+		renderInSprint();
+		submit("One");
+		await screen.findByText(
+			"Without its project, this task won't be in Sprint 1.",
+		);
+		submit("One");
+		await waitFor(() => expect(createWorkItem).toHaveBeenCalledTimes(2));
+		expect(sent()).not.toHaveProperty("sprintId");
+	});
+
+	it.each([
+		[
+			new ApiError("Some task fields are invalid", 400, undefined, undefined, {
+				sprintId: "Choose a sprint from this task's project.",
+			}),
+			"Choose a sprint from this task's project.",
+		],
+		[
+			new ApiError("This sprint has ended.", 409, "sprint_ended"),
+			"This sprint has ended.",
+		],
+	])("stays open and shows why the sprint was refused", async (err, reason) => {
+		createWorkItem.mockRejectedValue(err);
+		const onClose = renderInSprint();
+		submit("One");
+		expect((await screen.findByRole("alert")).textContent).toBe(reason);
+		expect(onClose).not.toHaveBeenCalled();
+	});
+});

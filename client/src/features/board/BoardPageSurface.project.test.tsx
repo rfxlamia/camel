@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../../api";
 import Toast from "../../shared/Toast";
 import { ToastProvider, useToastState } from "../../shared/ToastContext";
+import { makeProject } from "../../shared/trackerFixtures.test-support";
 import type { Card, Column, WorkItem } from "../../types";
 import { BoardPageSurface } from "./BoardPageSurface";
 
@@ -160,10 +161,12 @@ function Fixture({
 	initial,
 	onReady,
 	unplaced = [],
+	sprint,
 }: {
 	initial: Column[] | null;
 	onReady?: FillFirst;
 	unplaced?: WorkItem[];
+	sprint?: number;
 }) {
 	const [columns, setColumns] = useState<Column[] | null>(initial);
 	// Lets a test fill the first column, as a refresh after a create would.
@@ -177,7 +180,7 @@ function Fixture({
 	);
 	return (
 		<BoardPageSurface
-			project={{ id: PROJECT, unplaced }}
+			project={{ id: PROJECT, unplaced, sprint }}
 			board={{
 				columns,
 				setColumns,
@@ -229,12 +232,18 @@ async function renderBoard(
 	initial: Column[] | null = board,
 	onReady?: FillFirst,
 	unplaced?: WorkItem[],
+	sprint?: number,
 ) {
 	await act(async () => {
 		render(
 			<MemoryRouter initialEntries={[`/projects/${PROJECT}?view=board`]}>
 				<ToastProvider>
-					<Fixture initial={initial} onReady={onReady} unplaced={unplaced} />
+					<Fixture
+						initial={initial}
+						onReady={onReady}
+						unplaced={unplaced}
+						sprint={sprint}
+					/>
 					<Location />
 					<ToastHost />
 				</ToastProvider>
@@ -463,7 +472,8 @@ describe("shared columns on the project Board (#480)", () => {
 	const spyCreate = () =>
 		vi.spyOn(api, "createCard").mockResolvedValue(card(99, "New", mine));
 
-	it("offers no Project filter", async () => {
+	it("offers no Project or Sprint filter", async () => {
+		const sprints = vi.spyOn(api, "listWorkspaceSprints");
 		await renderBoard();
 		const panel = openFilters();
 
@@ -471,6 +481,8 @@ describe("shared columns on the project Board (#480)", () => {
 		expect(panel.getByRole("group", { name: "Label" })).toBeTruthy();
 		expect(panel.getByText("Assignee")).toBeTruthy();
 		expect(panel.queryByText(/project/i)).toBeNull();
+		expect(panel.queryByText(/sprint/i)).toBeNull();
+		expect(sprints).not.toHaveBeenCalled();
 	});
 
 	it("has no controls that change the shared columns", async () => {
@@ -539,6 +551,73 @@ describe("shared columns on the project Board (#480)", () => {
 				"Couldn't add the card to this project. Reload the page and try again.",
 			),
 		).toBeTruthy();
+	});
+
+	describe("filtered by a sprint (#409)", () => {
+		const inSprint = [
+			column(1, "Ready", [
+				card(2, "First of mine", { ...mine, sprintId: 61 }),
+				card(4, "Second of mine", mine),
+			]),
+		];
+		const add = async () => {
+			await renderBoard(inSprint, undefined, undefined, 61);
+			fireEvent.click(screen.getByRole("button", { name: "New task" }));
+			await submitTask("New");
+		};
+
+		it("puts a new card into that sprint", async () => {
+			spyCreate();
+			const move = vi
+				.spyOn(api, "moveTaskInSprint")
+				.mockResolvedValue({} as WorkItem);
+			await add();
+			expect(titles("Ready")).toEqual(["First of mine"]);
+			expect(move.mock.calls).toEqual([
+				[7, "CAM-99", { version: 3, sprintId: 61, fromSprintId: null }],
+			]);
+		});
+
+		it("keeps the card and says so when the sprint refuses it", async () => {
+			const create = spyCreate();
+			vi.spyOn(api, "moveTaskInSprint").mockRejectedValue(
+				new ApiError("Reopen this task before adding it to a sprint.", 400),
+			);
+			await add();
+			expect(
+				screen.getByText(
+					"Card created, but not in the sprint you filter by. Reopen this task before adding it to a sprint.",
+				),
+			).toBeTruthy();
+			expect(create).toHaveBeenCalledTimes(1);
+			expect(screen.queryByDisplayValue("New")).toBeNull();
+		});
+
+		it("leaves a card of another project alone", async () => {
+			vi.spyOn(api, "listTrackerProjects").mockResolvedValue([
+				makeProject({ id: 6, name: "Elsewhere" }),
+			]);
+			const create = spyCreate();
+			const move = vi.spyOn(api, "moveTaskInSprint");
+			await renderBoard(inSprint, undefined, undefined, 61);
+			fireEvent.click(screen.getByRole("button", { name: "New task" }));
+			const title = screen.getByRole("combobox", { name: "Task title" });
+			fireEvent.change(title, { target: { value: "New " } });
+			fireEvent.keyDown(title, { key: "@" });
+			const fields = await screen.findAllByRole("option");
+			const steps = fields.findIndex((f) => f.textContent?.includes("Project"));
+			for (let i = 0; i < steps; i++) {
+				fireEvent.keyDown(title, { key: "ArrowDown" });
+			}
+			fireEvent.keyDown(title, { key: "Enter" });
+			await screen.findByRole("listbox", { name: "Project options" });
+			fireEvent.keyDown(title, { key: "Enter" });
+			await act(async () => {
+				fireEvent.click(screen.getByRole("button", { name: "Add to board" }));
+			});
+			expect(create.mock.calls[0]?.[1]).toMatchObject({ projectId: 6 });
+			expect(move).not.toHaveBeenCalled();
+		});
 	});
 
 	it("moves focus to the column heading when Add card is no longer available", async () => {

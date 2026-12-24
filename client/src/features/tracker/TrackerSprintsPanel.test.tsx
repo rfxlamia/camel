@@ -1,0 +1,408 @@
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TrackerProject, TrackerSprint } from "../../types";
+
+vi.mock("../../api", async () =>
+	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
+);
+const showToast = vi.fn();
+vi.mock("../../shared/ToastContext", () => ({
+	useShowToast: () => showToast,
+}));
+
+import { ApiError } from "../../api";
+import { apiMock, resetApiMock } from "../../shared/apiMock.test-support";
+import {
+	makeEpic,
+	makeProject,
+	makeSprint,
+} from "../../shared/trackerFixtures.test-support";
+import { TrackerPlanningPanel } from "./TrackerPlanningPanel";
+import { useProjectEpics } from "./useProjectEpics";
+import { useProjectSprints } from "./useProjectSprints";
+
+const managed = makeProject({ id: 1, sprintsEnabled: true, canManage: true });
+let stored: TrackerSprint[];
+const onReload = vi.fn(async () => {});
+
+function Panel({ project }: { project: TrackerProject }) {
+	const epics = useProjectEpics(7, project);
+	const sprints = useProjectSprints(7, project);
+	return (
+		<TrackerPlanningPanel
+			workspaceId={7}
+			project={project}
+			items={[]}
+			onAddSprintTask={vi.fn()}
+			onMoveTask={vi.fn()}
+			onReload={onReload}
+			itemsByPhase={new Map()}
+			statuses={[]}
+			epics={epics}
+			projectSprints={sprints}
+			onAddTask={() => {}}
+		/>
+	);
+}
+
+async function open(project = managed) {
+	const view = render(<Panel project={project} />, { wrapper: MemoryRouter });
+	await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+	/** What a live event does: the page installs a fresh project object. */
+	const reload = async (changes: Partial<TrackerProject> = {}) =>
+		act(async () =>
+			view.rerender(<Panel project={{ ...project, ...changes }} />),
+		);
+	return { reload };
+}
+
+const button = (name: string) => screen.getByRole("button", { name });
+const dialog = (name: string) => within(screen.getByRole("dialog", { name }));
+const fill = (label: string, value: string) =>
+	fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const refusal = (status: number, message: string, code?: string) =>
+	new ApiError(message, status, code);
+
+beforeEach(() => {
+	stored = [
+		makeSprint({
+			id: 61,
+			number: 1,
+			goal: "Pay in one step",
+			startDate: "2026-12-28",
+			endDate: "2027-01-08",
+		}),
+		makeSprint({ id: 62, number: 2 }),
+	];
+	apiMock.listTrackerEpics.mockResolvedValue({ epics: [makeEpic({ id: 40 })] });
+	apiMock.listTrackerSprints.mockImplementation(async () => ({
+		sprints: [...stored],
+	}));
+	apiMock.createTrackerSprint.mockImplementation(async (_ws, _id, body) => {
+		const made = makeSprint({ id: 70, number: 3, ...body });
+		stored.push(made);
+		return made;
+	});
+	apiMock.updateTrackerSprint.mockImplementation(
+		async (_ws, id, { version, ...changes }) => {
+			stored = stored.map((s) =>
+				s.id === id ? { ...s, ...changes, version: version + 1 } : s,
+			);
+			return stored.find((s) => s.id === id);
+		},
+	);
+	apiMock.startTrackerSprint.mockImplementation(async (_ws, id, version) => {
+		stored = stored.map((s) =>
+			s.id === id ? { ...s, state: "running", version: version + 1 } : s,
+		);
+		return stored.find((s) => s.id === id);
+	});
+	apiMock.deleteTrackerSprint.mockImplementation(async (_ws, id) => {
+		stored = stored.filter((s) => s.id !== id);
+	});
+});
+afterEach(() => {
+	cleanup();
+	resetApiMock();
+	showToast.mockReset();
+	onReload.mockClear();
+});
+
+describe("sprints on Planning", () => {
+	it("lists sprints that have not ended, with dates and goal", async () => {
+		stored.push(
+			makeSprint({ id: 63, number: 3, startDate: "2027-01-11" }),
+			makeSprint({ id: 64, number: 4, endDate: "2027-01-22" }),
+			makeSprint({ id: 65, number: 5, state: "ended" }),
+		);
+		await open();
+		const list = within(screen.getByRole("region", { name: "Sprints" }));
+		expect(
+			list
+				.getAllByRole("heading", { level: 3 })
+				.map((heading) => heading.textContent),
+		).toEqual(["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4", "No sprint"]);
+		expect(list.getByText("Pay in one step")).toBeTruthy();
+		expect(list.getByText("No dates yet")).toBeTruthy();
+		expect(list.getByText(/^Starts .*11/)).toBeTruthy();
+		expect(list.getByText(/^Ends .*22/)).toBeTruthy();
+	});
+
+	it("creates a sprint without a name", async () => {
+		await open();
+		fireEvent.click(button("New sprint"));
+		fireEvent.click(button("Create sprint"));
+		await screen.findByRole("region", { name: "Sprint 3" });
+		expect(apiMock.createTrackerSprint).toHaveBeenCalledWith(7, 1, {});
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	});
+
+	it("refuses an end before the start, then creates with dates", async () => {
+		await open();
+		fireEvent.click(button("New sprint"));
+		fill("Name", " Launch ");
+		fill("Start date", "2027-01-11");
+		fill("End date", "2027-01-10");
+		fireEvent.click(button("Create sprint"));
+		expect(
+			screen.getByText("The end date must be on or after the start date."),
+		).toBeTruthy();
+		expect(document.activeElement).toBe(screen.getByLabelText("End date"));
+		expect(apiMock.createTrackerSprint).not.toHaveBeenCalled();
+		fill("End date", "2027-01-11");
+		fireEvent.click(button("Create sprint"));
+		await screen.findByRole("region", { name: "Launch" });
+		expect(apiMock.createTrackerSprint).toHaveBeenCalledWith(7, 1, {
+			name: "Launch",
+			startDate: "2027-01-11",
+			endDate: "2027-01-11",
+		});
+	});
+
+	it("saves only what changed and clears a date", async () => {
+		await open();
+		fireEvent.click(button("Edit Sprint 1"));
+		fill("Name", "  ");
+		fireEvent.click(button("Save changes"));
+		expect(screen.getByText("Enter a name for this sprint.")).toBeTruthy();
+		expect(document.activeElement).toBe(screen.getByLabelText("Name"));
+		expect(apiMock.updateTrackerSprint).not.toHaveBeenCalled();
+		fill("Name", "Sprint 1");
+		fill("End date", "");
+		fireEvent.click(button("Save changes"));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(apiMock.updateTrackerSprint).toHaveBeenCalledWith(7, 61, {
+			version: 1,
+			endDate: null,
+		});
+	});
+
+	it("keeps a draft after a conflict and saves on the latest version", async () => {
+		await open();
+		fireEvent.click(button("Edit Sprint 1"));
+		fill("Goal", "Mine");
+		stored[0] = { ...stored[0], name: "Theirs", version: 2 } as TrackerSprint;
+		apiMock.updateTrackerSprint.mockRejectedValueOnce(
+			refusal(409, "stale", "version_conflict"),
+		);
+		fireEvent.click(button("Save changes"));
+		await screen.findByText(/Someone else changed this sprint first/);
+		await waitFor(() =>
+			expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(
+				"Theirs",
+			),
+		);
+		fireEvent.click(button("Save changes"));
+		await waitFor(() =>
+			expect(apiMock.updateTrackerSprint).toHaveBeenLastCalledWith(7, 61, {
+				version: 2,
+				goal: "Mine",
+			}),
+		);
+	});
+
+	it("says why when a refused save finds the sprint ended", async () => {
+		await open();
+		fireEvent.click(button("Edit Sprint 1"));
+		fill("Goal", "Mine");
+		stored[0] = { ...stored[0], state: "ended" } as TrackerSprint;
+		apiMock.updateTrackerSprint.mockRejectedValueOnce(
+			refusal(409, "This sprint has ended.", "sprint_ended"),
+		);
+		fireEvent.click(button("Save changes"));
+		await waitFor(() =>
+			expect(showToast).toHaveBeenCalledWith("This sprint has ended.", "error"),
+		);
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(document.activeElement).toBe(button("New sprint"));
+	});
+
+	it("closes the form when someone else removes the sprint", async () => {
+		const { reload } = await open();
+		fireEvent.click(button("Edit Sprint 1"));
+		stored = [];
+		await reload();
+		expect(showToast).toHaveBeenCalledExactlyOnceWith(
+			"This sprint is no longer available.",
+			"error",
+		);
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("closes an edit when planning is turned off, before the list answers", async () => {
+		const { reload } = await open();
+		fireEvent.click(button("Edit Sprint 1"));
+		apiMock.listTrackerSprints.mockReturnValue(new Promise(() => {}));
+		await reload({ sprintsEnabled: false });
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(showToast.mock.calls).toEqual([
+			["Sprint planning is off for this project.", "error"],
+		]);
+	});
+
+	it("closes the form when planning is turned off", async () => {
+		const { reload } = await open();
+		fireEvent.click(button("New sprint"));
+		await reload({ sprintsEnabled: false });
+		expect(showToast).toHaveBeenCalledExactlyOnceWith(
+			"Sprint planning is off for this project.",
+			"error",
+		);
+		await reload({ sprintsEnabled: true });
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("locks the start date of a running sprint and offers no delete", async () => {
+		stored[0] = { ...stored[0], state: "running" } as TrackerSprint;
+		await open();
+		expect(
+			screen.queryByRole("button", { name: "Delete Sprint 1" }),
+		).toBeNull();
+		fireEvent.click(button("Edit Sprint 1"));
+		const start = screen.getByLabelText("Start date") as HTMLInputElement;
+		expect(start.readOnly).toBe(true);
+		fill("End date", "");
+		fireEvent.click(button("Save changes"));
+		expect(
+			screen.getByText("A running sprint needs an end date."),
+		).toBeTruthy();
+		expect(apiMock.updateTrackerSprint).not.toHaveBeenCalled();
+	});
+
+	it("starts a sprint at once, says so and loads its Tasks again (S3.1)", async () => {
+		await open();
+		const start = button("Start Sprint 1");
+		start.focus();
+		fireEvent.click(start);
+		fireEvent.click(start);
+		await screen.findByText("Running");
+		expect(apiMock.startTrackerSprint.mock.calls).toEqual([[7, 61, 1]]);
+		expect(showToast.mock.calls).toEqual([["Sprint 1 started.", "success"]]);
+		expect(onReload).toHaveBeenCalledTimes(1);
+		expect(document.activeElement?.textContent).toBe("Sprint 1");
+		// One at a time.
+		expect(screen.queryByRole("button", { name: /^Start/ })).toBeNull();
+	});
+
+	it.each([
+		[
+			"without dates",
+			refusal(400, "Set a start and an end date first."),
+			"Set a start and an end date first.",
+		],
+		[
+			"while another one runs",
+			refusal(409, "Another sprint is running.", "another_running"),
+			"Another sprint is running.",
+		],
+		[
+			"after someone changed it",
+			refusal(409, "x", "version_conflict"),
+			"Someone else changed this sprint first. This is the latest version.",
+		],
+		[
+			"that is gone",
+			refusal(404, "Not found"),
+			"This sprint is no longer available.",
+		],
+		[
+			"without a connection",
+			new TypeError("failed"),
+			"Couldn't start the sprint. Check your connection and try again.",
+		],
+	])("says why it cannot start a sprint %s", async (_name, error, text) => {
+		apiMock.startTrackerSprint.mockRejectedValueOnce(error);
+		await open();
+		button("Start Sprint 1").focus();
+		await act(async () => void fireEvent.click(button("Start Sprint 1")));
+		expect(showToast.mock.calls).toEqual([[text, "error"]]);
+		expect(onReload).not.toHaveBeenCalled();
+		const again = button("Start Sprint 1");
+		expect(document.activeElement).toBe(again);
+		expect(again.getAttribute("aria-disabled")).toBe("false");
+	});
+
+	it("names a running sprint past its end as overdue (S9.1)", async () => {
+		stored[0] = { ...stored[0], state: "running", overdue: true };
+		await open();
+		const running = within(screen.getByRole("region", { name: "Sprint 1" }));
+		expect(running.getByText("Running")).toBeTruthy();
+		expect(running.getByText("Overdue")).toBeTruthy();
+		expect(screen.getAllByText(/^(Running|Overdue)$/)).toHaveLength(2);
+	});
+
+	it("deletes the only sprint once, even when the reload fails", async () => {
+		stored = [makeSprint({ id: 61 })];
+		const { reload } = await open();
+		fireEvent.click(button("Delete Sprint 1"));
+		stored[0] = { ...stored[0], version: 2 } as TrackerSprint;
+		await reload();
+		const confirm = dialog("Delete Sprint 1").getByRole("button", {
+			name: "Delete",
+		});
+		apiMock.listTrackerSprints.mockRejectedValue(new Error("offline"));
+		fireEvent.click(confirm);
+		fireEvent.click(confirm);
+		await waitFor(() =>
+			expect(screen.queryByRole("region", { name: "Sprint 1" })).toBeNull(),
+		);
+		// The version from when the question opened, not the reloaded one.
+		expect(apiMock.deleteTrackerSprint).toHaveBeenCalledExactlyOnceWith(
+			7,
+			61,
+			1,
+		);
+		expect(document.activeElement).toBe(button("New sprint"));
+	});
+
+	it("tells why a delete was refused", async () => {
+		await open();
+		apiMock.deleteTrackerSprint.mockRejectedValueOnce(
+			refusal(409, "A running sprint cannot be deleted.", "sprint_running"),
+		);
+		fireEvent.click(button("Delete Sprint 1"));
+		fireEvent.click(
+			dialog("Delete Sprint 1").getByRole("button", { name: "Delete" }),
+		);
+		await waitFor(() =>
+			expect(showToast).toHaveBeenCalledWith(
+				"A running sprint cannot be deleted.",
+				"error",
+			),
+		);
+		expect(screen.getByRole("region", { name: "Sprint 1" })).toBeTruthy();
+	});
+
+	it("shows other members the sprints without the five actions (S1.7)", async () => {
+		stored[0] = { ...stored[0], state: "running" };
+		await open({ ...managed, canManage: false });
+		expect(screen.getByRole("region", { name: "Sprint 1" })).toBeTruthy();
+		expect(
+			screen
+				.getAllByRole("button")
+				.map((el) => el.getAttribute("aria-label") ?? el.textContent)
+				.filter((name) => /new|edit|delete|start|end/i.test(name ?? "")),
+		).toEqual(["New epic"]);
+		cleanup();
+		stored[0] = { ...stored[0], state: "planned" };
+		await open({ ...managed, canManage: false });
+		expect(screen.queryByRole("button", { name: /^Start/ })).toBeNull();
+	});
+
+	it("keeps the Epics when the sprints fail to load, and tries again", async () => {
+		apiMock.listTrackerSprints.mockRejectedValueOnce(new Error("offline"));
+		await open();
+		expect(screen.getByRole("region", { name: "CA-40 Epic" })).toBeTruthy();
+		fireEvent.click(button("Try again to load the sprints"));
+		await screen.findByRole("region", { name: "Sprint 1" });
+	});
+});

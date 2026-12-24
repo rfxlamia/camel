@@ -5,6 +5,7 @@ import type {
 	TrackerEpic,
 	TrackerPhase,
 	TrackerProject,
+	TrackerSprint,
 	TrackerVocabulary,
 	WorkItem,
 } from "../types";
@@ -59,6 +60,26 @@ export function makeEpic(
 		version: 1,
 		createdAt: FIXTURE_TIMESTAMP,
 		updatedAt: FIXTURE_TIMESTAMP,
+		...overrides,
+	};
+}
+
+export function makeSprint(
+	overrides: Partial<TrackerSprint> & { id: number },
+): TrackerSprint {
+	const number = overrides.number ?? 1;
+	return {
+		projectId: 1,
+		number,
+		name: `Sprint ${number}`,
+		goal: "",
+		startDate: null,
+		endDate: null,
+		startedAt: null,
+		endedAt: null,
+		state: "planned",
+		overdue: false,
+		version: 1,
 		...overrides,
 	};
 }

@@ -27,6 +27,16 @@ export function prependNotification(
 	};
 }
 
+/** New content for a notification in the list; one that was read stays read. */
+export function replaceNotification(next: AppNotification): NotificationUpdate {
+	return (snapshot) => ({
+		...snapshot,
+		notifications: snapshot.notifications.map((n) =>
+			n.id === next.id ? { ...next, readAt: n.readAt ?? next.readAt } : n,
+		),
+	});
+}
+
 export function readNotification(id: number): NotificationUpdate {
 	const readAt = new Date().toISOString();
 	return (snapshot) => {

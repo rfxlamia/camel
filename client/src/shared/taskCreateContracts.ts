@@ -24,6 +24,7 @@ export type TrackerCreatePayload = {
 	projectId?: number | null;
 	phaseId?: number | null;
 	epicId?: number | null;
+	sprintId?: number;
 	startDate?: string | null;
 	endDate?: string | null;
 };
@@ -41,6 +42,7 @@ export type TaskCreateFieldErrors = Partial<
 		| "projectId"
 		| "phaseId"
 		| "epicId"
+		| "sprintId"
 		| "dueDate"
 		| "startDate"
 		| "endDate",

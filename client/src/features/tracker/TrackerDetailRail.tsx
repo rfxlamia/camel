@@ -9,6 +9,7 @@ import type { WorkspaceMember } from "../../types";
 import TrackerDateFields from "./TrackerDateFields";
 import { TrackerEpicPicker } from "./TrackerEpicPicker";
 import TrackerProperties from "./TrackerProperties";
+import { TrackerSprintField, TrackerSubtaskSprint } from "./TrackerSprintField";
 import type { ItemPropertyPatch } from "./trackerDetailPatch";
 import { itemPercent } from "./trackerTimelineModel";
 import type {
@@ -30,6 +31,8 @@ interface TrackerDetailRailProps {
 	labels: TrackerVocabulary[];
 	members: WorkspaceMember[];
 	onChange: (patch: ItemPropertyPatch) => void;
+	/** `seenCompleted`: whether the person saw the Task as completed. */
+	onMoveToSprint: (sprintId: number | null, seenCompleted: boolean) => void;
 }
 
 /** Schedule, project/phase pickers, and the property list beside the item. */
@@ -46,14 +49,18 @@ export default function TrackerDetailRail({
 	labels,
 	members,
 	onChange,
+	onMoveToSprint,
 }: TrackerDetailRailProps) {
 	const [openRailPicker, setOpenRailPicker] = useState<
-		"project" | "phase" | "epic" | null
+		"project" | "phase" | "epic" | "sprint" | null
 	>(null);
 	const selectedProject = projects.find((p) => p.id === item.projectId);
 	const selectedPhase = selectedProject?.phases.find(
 		(p) => p.id === item.phaseId,
 	);
+	const sprintProject = selectedProject?.sprintsEnabled
+		? selectedProject
+		: undefined;
 	const projectOptions: PickerOption[] = projects.map((p) => ({
 		id: String(p.id),
 		label: p.name,
@@ -110,8 +117,17 @@ export default function TrackerDetailRail({
 								{selectedProject.name}
 							</p>
 						)}
+						{sprintProject && (
+							<TrackerSubtaskSprint
+								workspaceId={workspaceId}
+								project={sprintProject}
+								item={item}
+							/>
+						)}
 						<p className="mt-1 text-muted">
-							Project, phase and Epic follow the parent task.
+							{sprintProject
+								? "Project, phase, Epic and sprint follow the parent task."
+								: "Project, phase and Epic follow the parent task."}
 						</p>
 					</div>
 				)}
@@ -164,6 +180,18 @@ export default function TrackerDetailRail({
 							onOpenChange={(open) => setOpenRailPicker(open ? "epic" : null)}
 							onChange={(epicId) => onChange({ epicId })}
 						/>
+						{sprintProject && (
+							<TrackerSprintField
+								workspaceId={workspaceId}
+								project={sprintProject}
+								item={item}
+								open={openRailPicker === "sprint"}
+								onOpenChange={(open) =>
+									setOpenRailPicker(open ? "sprint" : null)
+								}
+								onMove={onMoveToSprint}
+							/>
+						)}
 					</div>
 				)}
 			</div>

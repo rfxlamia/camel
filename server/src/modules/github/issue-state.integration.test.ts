@@ -104,6 +104,46 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			});
 		});
 
+		it("logs both in the running sprint of the card (#409)", async () => {
+			const { rows } = await pool.query(
+				`WITH project AS (
+					INSERT INTO tracker_projects (workspace_id, name, position)
+					VALUES ($1, 'Release', 1000) RETURNING id
+				)
+				INSERT INTO tracker_sprints
+					(project_id, number, name, start_date, end_date, started_at)
+				SELECT id, 1, 'Sprint 1', '2026-01-01', '2099-01-01', now()
+				FROM project RETURNING id, project_id`,
+				[WORKSPACE_ID],
+			);
+			const [{ id, project_id }] = rows;
+			await pool.query(
+				"UPDATE cards SET project_id = $2 WHERE workspace_id = $1",
+				[WORKSPACE_ID, project_id],
+			);
+			await pool.query(
+				"UPDATE cards SET sprint_id = $2, sprint_position = 1 WHERE workspace_id = $1",
+				[WORKSPACE_ID, id],
+			);
+			await deliver(issueBody(fx, 7, "closed"));
+			await deliver(issueBody(fx, 7, "reopened"));
+			const log = await pool.query(
+				"SELECT kind, actor_id FROM tracker_sprint_events WHERE sprint_id = $1 ORDER BY id",
+				[id],
+			);
+			expect(log.rows).toEqual([
+				{ kind: "added", actor_id: null },
+				{ kind: "completed", actor_id: USER_ID },
+				{ kind: "reopened", actor_id: USER_ID },
+			]);
+			await pool.query("DELETE FROM cards WHERE workspace_id = $1", [
+				WORKSPACE_ID,
+			]);
+			await pool.query("DELETE FROM tracker_projects WHERE id = $1", [
+				project_id,
+			]);
+		});
+
 		it("moves the card back to the first open column when the issue reopens", async () => {
 			await deliver(issueBody(fx, 7, "closed"));
 			const res = await deliver(issueBody(fx, 7, "reopened"));

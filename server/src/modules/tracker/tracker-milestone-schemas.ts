@@ -6,7 +6,7 @@ export const MILESTONE_NAME_MAX = 200;
 
 export const milestoneIdParam = positiveIdParam("invalid milestone id");
 
-function calendarDate(field: string) {
+export function calendarDate(field: string) {
 	return z
 		.string({ error: `${field} must be YYYY-MM-DD` })
 		.trim()

@@ -2,4 +2,5 @@
 // Re-export only pure leaves; scripts/feature-modules/transport-entry.mjs checks it.
 export { createTrackerApi } from "./trackerApi";
 export { createTrackerEpicApi } from "./trackerEpicApi";
+export { createTrackerSprintApi } from "./trackerSprintApi";
 export { createWorkItemApi } from "./workItemApi";

@@ -1,7 +1,7 @@
 // Client mutation router for unified work items — see docs/pocket/adr/2026-09-board-tracker-dual-table.md (#103).
 import { api } from "../api";
 import type { MyWorkItem } from "../shared/myWorkTypes";
-import type { TrackerItem, WorkItem } from "../types";
+import type { Card, TrackerItem, WorkItem } from "../types";
 import { type FollowedItem, followUpWrite } from "./workItemFollowUp";
 
 /** A board card's schedule ends on its due date, so the patch can carry one. */
@@ -185,6 +185,8 @@ export async function updateWorkItem(
 			projectId: updated.projectId ?? null,
 			phaseId: updated.phaseId ?? null,
 			epicId: updated.epicId ?? null,
+			sprintId: updated.sprintId ?? null,
+			sprintPosition: updated.sprintPosition ?? null,
 			assignees: updated.assignees,
 			version: updated.version,
 			startDate: updated.startDate ?? null,
@@ -253,6 +255,32 @@ export async function reorderWorkItem(
 ): Promise<WorkItem> {
 	const updated = await api.reorderWorkItem(workspaceId, item.key, body);
 	return { ...item, ...updated, source: item.source };
+}
+
+type TaskSprintMove = Parameters<typeof api.moveTaskInSprint>[2];
+
+/** Puts a Task into a sprint or "No sprint", or orders it there (#409). */
+export async function moveTaskInSprint(
+	workspaceId: number,
+	item: WorkItem,
+	move: TaskSprintMove,
+): Promise<WorkItem> {
+	const updated = await api.moveTaskInSprint(workspaceId, item.key, move);
+	return { ...item, ...updated, source: item.source };
+}
+
+/** Puts a card that was just created into a sprint, after its last Task. */
+export async function putCardInSprint(
+	workspaceId: number,
+	{ key, version }: Pick<Card, "key" | "version">,
+	sprintId: number,
+): Promise<void> {
+	if (!key) return;
+	await api.moveTaskInSprint(workspaceId, key, {
+		version,
+		sprintId,
+		fromSprintId: null,
+	});
 }
 
 export function isBoardWorkItem(

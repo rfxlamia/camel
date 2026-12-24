@@ -359,9 +359,11 @@ describe("TrackerProjectPresetDialog first steps", () => {
 	}
 	const steps = () =>
 		screen.getAllByRole("listitem").map((item) => item.textContent);
+	const FIRST_SPRINT =
+		"Create your first sprint on Planning and move tasks into it.";
 	const SCRUM_STEPS = [
 		"Add your tasks to the Board and put the most important ones at the top.",
-		"Give the tasks for this cycle an assignee and a due date.",
+		FIRST_SPRINT,
 	];
 
 	it.each([
@@ -387,14 +389,14 @@ describe("TrackerProjectPresetDialog first steps", () => {
 			"Hybrid",
 			[
 				"Add your phases in the List and check them on the Timeline.",
-				"Move the tasks for this cycle forward on the Board.",
+				FIRST_SPRINT,
 			],
 		],
 	])("suggests first steps for “%s”", async (answer, name, expected) => {
 		await save(answer);
 		expect(steps()).toEqual(expected);
 		// Tools that do not exist yet.
-		expect(steps().join(" ")).not.toMatch(/sprint|estimate|backlog|dependenc/i);
+		expect(steps().join(" ")).not.toMatch(/estimate|backlog|dependenc/i);
 		expect(screen.queryByRole("radio")).toBeNull();
 		expect(screen.queryByRole("checkbox")).toBeNull();
 		expect(screen.queryByText(/still being built/)).toBeNull();
@@ -412,8 +414,24 @@ describe("TrackerProjectPresetDialog first steps", () => {
 	});
 
 	it("follows the chosen answer when the settings were customized", async () => {
-		await save("We plan in short cycles", SPRINTS);
+		await save("We plan in short cycles", ESTIMATES);
 		expect(steps()).toEqual(SCRUM_STEPS);
+	});
+
+	it.each([
+		["We plan in short cycles", "Give the tasks for this cycle"],
+		["We combine phases and cycles", "Move the tasks for this cycle"],
+	])("names no sprint for “%s” with sprint planning off", async (answer, step) => {
+		await save(answer, SPRINTS);
+		expect(steps()[1]).toContain(step);
+		expect(steps().join(" ")).not.toMatch(/sprint/i);
+	});
+
+	it("says that only estimates are still being built", () => {
+		renderDialog();
+		const text = screen.getByRole("dialog").textContent;
+		expect(text).toContain("Estimates are still being built");
+		expect(text).not.toMatch(/sprints[^.]*still being built/i);
 	});
 
 	it.each([

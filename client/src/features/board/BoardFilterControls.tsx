@@ -15,12 +15,15 @@ import {
 } from "../../shared/useAnchoredPopover";
 import { FilterChipGroup } from "./BoardFilterChips";
 import type { BoardCardFilters } from "./boardCardFilters";
-import { useBoardFilterOptions } from "./useBoardFilterOptions";
+import {
+	type BoardFilterOption,
+	useBoardFilterOptions,
+} from "./useBoardFilterOptions";
 
 const PANEL_WIDTH = 320;
 const PANEL_HEIGHT = 360;
 
-type IdKey = "labelId" | "assigneeId" | "projectId";
+type IdKey = "labelId" | "assigneeId" | "projectId" | "sprintId";
 
 /** How many filters are set, for the trigger's count. */
 function activeBoardFilterCount(filters: BoardCardFilters): number {
@@ -28,6 +31,7 @@ function activeBoardFilterCount(filters: BoardCardFilters): number {
 		(filters.labelId !== null ? 1 : 0) +
 		(filters.assigneeId !== null ? 1 : 0) +
 		(filters.projectId !== null ? 1 : 0) +
+		(filters.sprintId !== null ? 1 : 0) +
 		(filters.dueThisWeek ? 1 : 0)
 	);
 }
@@ -49,6 +53,7 @@ export function BoardFilterControls({
 	onChange,
 	triggerRef,
 	hideProject,
+	sprints = [],
 }: {
 	filters: BoardCardFilters;
 	onChange: (filters: BoardCardFilters) => void;
@@ -56,6 +61,8 @@ export function BoardFilterControls({
 	triggerRef: RefObject<HTMLButtonElement | null>;
 	/** A project's own Board already shows one project (#480). */
 	hideProject?: boolean;
+	/** The sprints to offer; without any there is no such group (#409). */
+	sprints?: BoardFilterOption[];
 }) {
 	const options = useBoardFilterOptions();
 	const [open, setOpen] = useState(false);
@@ -167,6 +174,18 @@ export function BoardFilterControls({
 							options={options.project}
 							value={filters.projectId}
 							onChange={set("projectId")}
+						/>
+					)}
+					{/* A chosen sprint that just ended stays until it is dropped, so
+					    that focus on its chip is not lost. */}
+					{(sprints.length > 0 || filters.sprintId !== null) && (
+						<FilterChipGroup
+							heading="Sprint"
+							emptyText=""
+							kind="sprint"
+							options={sprints}
+							value={filters.sprintId}
+							onChange={set("sprintId")}
 						/>
 					)}
 				</div>

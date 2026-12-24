@@ -12,6 +12,7 @@ import { createMyWorkMarkDoneService } from "./my-work-mark-done.js";
 
 const mockPublishEvent = vi.hoisted(() => vi.fn());
 const mockRecordCardActivity = vi.hoisted(() => vi.fn());
+vi.mock("../lib/sprint-log-actor.js", () => ({ setSprintLogActor: vi.fn() }));
 vi.mock("../realtime.js", () => ({
 	publishEvent: (...args: unknown[]) => mockPublishEvent(...args),
 	clearPresence: vi.fn(),

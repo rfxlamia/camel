@@ -87,11 +87,15 @@ function BellDialog({
 		return () => document.removeEventListener("mousedown", handler);
 	}, [anchorRef, onDismiss]);
 
-	// The pane's welcome link navigates on its own; only the close is added.
+	// The pane's own link navigates by itself; only the close is added.
 	// Other anchors, such as comment attachments, leave the dialog open.
-	const closeOnWelcomeLink = ({ target }: MouseEvent) => {
-		if (selected?.type !== "welcome") return;
-		if ((target as Element).closest('a[href="/board"]')) onClose();
+	const closeOnOwnLink = ({ target }: MouseEvent) => {
+		const link = (target as Element).closest("a")?.getAttribute("href");
+		const own =
+			selected?.type === "welcome"
+				? "/board"
+				: `/projects/${selected?.projectId}?view=planning`;
+		if (link === own) onClose();
 	};
 
 	useLayoutEffect(() => {
@@ -159,7 +163,7 @@ function BellDialog({
 		>
 			{/* A refetch or its failure takes over, as on the inbox page. */}
 			{selected && !loading && !loadError ? (
-				<div className="w-0 min-w-full" onClick={closeOnWelcomeLink}>
+				<div className="w-0 min-w-full" onClick={closeOnOwnLink}>
 					<InboxDetailPane
 						notification={selected}
 						headingRef={headingRef}

@@ -1,6 +1,4 @@
-import { ApiError } from "../../shared/apiRequest";
 import type { RollupResult } from "../../shared/trackerRollup";
-import { failureStatus } from "./projectSaveError";
 import type { EpicState, TrackerEpic } from "./trackerTypes";
 
 export const EPIC_STATES: Array<{ value: EpicState; label: string }> = [
@@ -19,15 +17,4 @@ export function canOfferDone(epic: TrackerEpic, progress: RollupResult) {
 		epic.state === "done" ||
 		(progress.kind === "percent" && progress.completed > 0)
 	);
-}
-
-export const isVersionConflict = (err: unknown) =>
-	err instanceof ApiError && err.code === "version_conflict";
-
-/** The server's reason for a refusal, or advice when there is none. */
-export function epicSaveError(err: unknown, failure: string, conflict: string) {
-	if (isVersionConflict(err)) return conflict;
-	const status = failureStatus(err);
-	if (status === 0) return `${failure} Check your connection and try again.`;
-	return status >= 500 ? `${failure} Try again.` : (err as ApiError).message;
 }

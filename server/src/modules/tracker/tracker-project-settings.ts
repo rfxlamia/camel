@@ -19,6 +19,7 @@ import {
 	serializeProject,
 } from "./tracker-project-serialize.js";
 import { projectIdParam, requiredVersion } from "./tracker-schemas.js";
+import { hasRunningSprint } from "./tracker-sprint-rows.js";
 
 export const trackerProjectSettingsRouter = Router({ mergeParams: true });
 
@@ -83,6 +84,13 @@ async function updateSettings(
 		if (changed.length === 0) {
 			return { kind: "unchanged", project, access } as const;
 		}
+		if (
+			changed.includes("sprintsEnabled") &&
+			!wanted.sprintsEnabled &&
+			(await hasRunningSprint(trx, projectId))
+		) {
+			return { kind: "sprint_running" } as const;
+		}
 
 		const updated = await trx
 			.updateTable("tracker_projects")
@@ -146,6 +154,12 @@ trackerProjectSettingsRouter.patch(
 		}
 		if (result.kind === "conflict") {
 			return res.status(409).json(PROJECT_VERSION_CONFLICT);
+		}
+		if (result.kind === "sprint_running") {
+			return res.status(409).json({
+				error: "End the running sprint first.",
+				code: "sprint_running",
+			});
 		}
 		if (result.kind === "updated") {
 			await publishEvent(workspaceId, {

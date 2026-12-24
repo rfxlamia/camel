@@ -28,7 +28,7 @@ interface InboxDetailPaneProps {
 const COMMENT_TYPES = new Set<string>(["commented", "mentioned", "replied"]);
 
 /**
- * Detail for one notification, linking back to the card. Comment, mention
+ * Detail for one notification, linking back to the card or the project. Comment, mention
  * and reply notifications for a card that still exists also show that card's
  * comment thread with a composer, so the user can answer from the inbox.
  * The thread refetches on board refreshes, so replies show up live.
@@ -138,6 +138,17 @@ export default function InboxDetailPane({
 						Buka kartu
 						<ChevronRight size={14} aria-hidden />
 					</button>
+				</div>
+			)}
+			{n.projectId != null && (
+				<div>
+					<Link
+						to={`/projects/${n.projectId}?view=planning`}
+						className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
+					>
+						Buka perencanaan
+						<ChevronRight size={14} aria-hidden />
+					</Link>
 				</div>
 			)}
 			{n.type === "welcome" && (

@@ -115,6 +115,7 @@ const targetInputs = {
 };
 
 const mockRecordActivity = vi.fn();
+vi.mock("../lib/sprint-log-actor.js", () => ({ setSprintLogActor: vi.fn() }));
 vi.mock("../lib/helpers.js", () => ({
 	recordActivity: (...args: unknown[]) => mockRecordActivity(...args),
 }));

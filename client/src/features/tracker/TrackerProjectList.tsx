@@ -3,6 +3,7 @@ import TrackerProjectPhaseList from "./TrackerProjectPhaseList";
 import type { TrackerProject } from "./trackerTypes";
 import type { ProjectEpicFilter } from "./useProjectEpicFilter";
 import type { ProjectEpics } from "./useProjectEpics";
+import type { ProjectSprintFilter } from "./useProjectSprintFilter";
 import type { TrackerProjectActions } from "./useTrackerProjectActions";
 import type { TrackerProjectData } from "./useTrackerProjectData";
 
@@ -10,27 +11,31 @@ interface Props {
 	project: TrackerProject;
 	data: TrackerProjectData;
 	epics: ProjectEpics;
+	/** Its Tasks have passed the sprint filter too. */
 	epicFilter: ProjectEpicFilter;
+	sprintFilter: ProjectSprintFilter;
 	actions: TrackerProjectActions;
 	collapsedKeys: Set<string>;
 	onToggleGroup: (key: string) => void;
 	onAddTask: (phaseId: number | null, epicId?: number) => void;
 }
 
-/** The List view: Tasks by phase or by Epic, as far as the Epic filter shows. */
+/** The List view: Tasks by phase or by Epic, as far as the filters show. */
 export function TrackerProjectList({
 	project,
 	data,
 	epics,
 	epicFilter,
+	sprintFilter,
 	actions,
 	collapsedKeys,
 	onToggleGroup,
 	onAddTask,
 }: Props) {
 	const { filter, epic, grouping, items, itemsByPhase } = epicFilter;
+	const filtered = filter !== null || sprintFilter.filter !== null;
 	// The toolbar says that nothing matches and offers the way out.
-	if (filter !== null && items.length === 0 && data.projectItems.length > 0) {
+	if (filtered && items.length === 0 && data.projectItems.length > 0) {
 		return null;
 	}
 	if (grouping === "epic") {
@@ -58,10 +63,10 @@ export function TrackerProjectList({
 			onTogglePhase={onToggleGroup}
 			// Positions count every task of a phase, so hidden ones rule it out.
 			onReorder={
-				filter === null
-					? (phaseId, oldIndex, newIndex, itemKey) =>
+				filtered
+					? undefined
+					: (phaseId, oldIndex, newIndex, itemKey) =>
 							void data.reorderPhaseItems(phaseId, oldIndex, newIndex, itemKey)
-					: undefined
 			}
 			onAddTask={
 				epic?.state === "done"

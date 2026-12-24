@@ -92,8 +92,9 @@ export default function TrackerProjectSettingsDialog({
 		<ModalDialog title="Project settings" busy={saving} onClose={onClose}>
 			<h3 className="mt-3 font-semibold text-sm">Planning</h3>
 			<p className="mt-1 text-muted text-sm">
-				Sprints and estimates are still being built. For now this only saves
-				your team's choice, and tasks stay as they are.
+				Turning sprint planning off hides planned sprints and keeps them. Ended
+				sprints stay on Planning. Estimates are still being built, so the Time
+				estimates setting only saves your team's choice.
 			</p>
 			<TrackerPlanningSettings
 				values={project}

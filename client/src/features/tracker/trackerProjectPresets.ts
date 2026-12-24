@@ -6,7 +6,12 @@ export interface ProjectPreset {
 	sprintsEnabled: boolean;
 	/** What to do first. Names only tools that exist. */
 	steps: readonly [string, string];
+	/** Instead of `steps` while sprint planning is on. */
+	sprintSteps?: readonly [string, string];
 }
+
+const FIRST_SPRINT =
+	"Create your first sprint on Planning and move tasks into it.";
 
 /**
  * Starting points for a new project. A preset only fills in settings and is
@@ -32,6 +37,10 @@ export const PROJECT_PRESETS: readonly ProjectPreset[] = [
 			"Add your tasks to the Board and put the most important ones at the top.",
 			"Give the tasks for this cycle an assignee and a due date.",
 		],
+		sprintSteps: [
+			"Add your tasks to the Board and put the most important ones at the top.",
+			FIRST_SPRINT,
+		],
 	},
 	{
 		id: "waterfall",
@@ -51,6 +60,10 @@ export const PROJECT_PRESETS: readonly ProjectPreset[] = [
 		steps: [
 			"Add your phases in the List and check them on the Timeline.",
 			"Move the tasks for this cycle forward on the Board.",
+		],
+		sprintSteps: [
+			"Add your phases in the List and check them on the Timeline.",
+			FIRST_SPRINT,
 		],
 	},
 ];

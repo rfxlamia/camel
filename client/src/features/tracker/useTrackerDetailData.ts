@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
-import type { WorkspaceMember } from "../../types";
 import {
 	type DetailDraft,
 	isParentEvent,
@@ -11,13 +10,9 @@ import {
 	trackerEventKey,
 } from "./trackerDetailPatch";
 import type { LiveItemEvent } from "./trackerLiveItemEvent";
-import type {
-	TrackerEvent,
-	TrackerProject,
-	TrackerVocabulary,
-	WorkItem,
-} from "./trackerTypes";
+import type { TrackerEvent, WorkItem } from "./trackerTypes";
 import type { SubscribeLiveEvents } from "./useLiveItemSubscription";
+import { useTrackerDetailCatalogs } from "./useTrackerDetailCatalogs";
 
 export interface UseTrackerDetailDataOptions {
 	workspaceId: number | null;
@@ -27,11 +22,13 @@ export interface UseTrackerDetailDataOptions {
 	subscribeTrackerEvents?: SubscribeLiveEvents;
 	/** `card.*` events, which arrive on their own registry. */
 	subscribeCardEvents?: SubscribeLiveEvents;
+	/** Changes when the live stream connects again. */
+	connectionRevision?: number;
 }
 
 /**
  * Owns the detail page's server copy, the editable draft built on it, the
- * changelog, and the rail catalogs. Live events reload or leave the page.
+ * changelog. The rail catalogs come along. Live events reload or leave the page.
  */
 export function useTrackerDetailData({
 	workspaceId,
@@ -40,14 +37,11 @@ export function useTrackerDetailData({
 	refreshTrackerList,
 	subscribeTrackerEvents,
 	subscribeCardEvents,
+	connectionRevision,
 }: UseTrackerDetailDataOptions) {
 	const [item, setItem] = useState<WorkItem | null>(null);
 	const [events, setEvents] = useState<TrackerEvent[]>([]);
-	const [statuses, setStatuses] = useState<TrackerVocabulary[]>([]);
-	const [priorities, setPriorities] = useState<TrackerVocabulary[]>([]);
-	const [labels, setLabels] = useState<TrackerVocabulary[]>([]);
-	const [members, setMembers] = useState<WorkspaceMember[]>([]);
-	const [projects, setProjects] = useState<TrackerProject[]>([]);
+	const { reloadCatalogs, ...catalogs } = useTrackerDetailCatalogs(workspaceId);
 	const [title, setTitle] = useState("");
 	const [description, setDescription] = useState("");
 	const [startDate, setStartDate] = useState("");
@@ -178,39 +172,31 @@ export function useTrackerDetailData({
 		void loadItem();
 	}, [loadItem]);
 
-	// Vocabularies and members feed the property rail only — a failure there
-	// hides the pickers rather than breaking the page.
+	// Ending or deleting a sprint, or turning sprint planning off, changes the
+	// Task without an event of its own, only one of its project (#409).
+	const reloadAll = useCallback(async () => {
+		try {
+			await Promise.all([loadItem(), reloadCatalogs()]);
+		} catch {
+			// The page keeps what it shows; the next event tries again.
+		}
+	}, [loadItem, reloadCatalogs]);
+
+	// Events sent while the stream was down are lost.
+	const seenRevision = useRef(connectionRevision);
 	useEffect(() => {
-		if (workspaceId === null) return;
-		let cancelled = false;
-		void (async () => {
-			try {
-				const [statusList, priorityList, labelList, memberList, projectList] =
-					await Promise.all([
-						api.listTrackerVocabularies(workspaceId, "status"),
-						api.listTrackerVocabularies(workspaceId, "priority"),
-						api.listTrackerVocabularies(workspaceId, "label"),
-						api.getWorkspaceMembers(workspaceId),
-						api.listTrackerProjects(workspaceId),
-					]);
-				if (cancelled) return;
-				setStatuses(statusList);
-				setPriorities(priorityList);
-				setLabels(labelList);
-				setMembers(memberList.members);
-				setProjects(projectList);
-			} catch {
-				// Rail degrades to read-only.
-			}
-		})();
-		return () => {
-			cancelled = true;
-		};
-	}, [workspaceId]);
+		if (seenRevision.current === connectionRevision) return;
+		seenRevision.current = connectionRevision;
+		void reloadAll();
+	}, [connectionRevision, reloadAll]);
 
 	useEffect(() => {
 		if (!item) return;
 		const onEvent = (event: LiveItemEvent) => {
+			if (event.type.startsWith("tracker.project.")) {
+				void reloadAll();
+				return;
+			}
 			if (isParentEvent(event, item.parent)) {
 				void loadItem();
 				return;
@@ -250,6 +236,7 @@ export function useTrackerDetailData({
 		navigate,
 		refreshTrackerList,
 		loadItem,
+		reloadAll,
 	]);
 
 	// Deliberately swallows its own failure: the write it follows already
@@ -268,11 +255,7 @@ export function useTrackerDetailData({
 		item,
 		itemRef,
 		events,
-		statuses,
-		priorities,
-		labels,
-		members,
-		projects,
+		...catalogs,
 		loading,
 		draft: { title, description, startDate, endDate },
 		setTitle,
@@ -287,6 +270,7 @@ export function useTrackerDetailData({
 		writeStart,
 		supersedeLoadsSince,
 		loadItem,
+		reloadAll,
 		refreshChangelog,
 	};
 }

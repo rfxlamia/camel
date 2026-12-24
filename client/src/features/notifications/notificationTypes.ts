@@ -7,7 +7,9 @@ export type AppNotificationType =
 	| "system_alert"
 	| "commented"
 	| "mentioned"
-	| "replied";
+	| "replied"
+	| "sprint_changed"
+	| "sprint_reminder";
 
 export interface AppNotification {
 	id: number;
@@ -17,6 +19,8 @@ export interface AppNotification {
 	cardId: number | null;
 	boardId?: number | null;
 	actorId: number | null;
+	/** Its Planning is what a notification about a sprint opens. */
+	projectId?: number | null;
 	readAt: string | null;
 	sourceDeleted: boolean;
 	createdAt: string;

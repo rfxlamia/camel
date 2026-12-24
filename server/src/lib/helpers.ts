@@ -203,6 +203,11 @@ export async function recordActivity(
 		| "tracker_epic_created"
 		| "tracker_epic_updated"
 		| "tracker_epic_deleted"
+		| "tracker_sprint_created"
+		| "tracker_sprint_updated"
+		| "tracker_sprint_deleted"
+		| "tracker_sprint_started"
+		| "tracker_sprint_ended"
 		| "github_repo_connected"
 		| "github_repo_disconnected",
 	opts: {

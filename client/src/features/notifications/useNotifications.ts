@@ -8,6 +8,7 @@ import {
 	prependNotification,
 	readAllNotifications,
 	readNotification,
+	replaceNotification,
 } from "./notificationSnapshot";
 
 const PAGE_SIZE = 50;
@@ -21,6 +22,7 @@ function normalizeNotification(raw: Record<string, unknown>): AppNotification {
 		cardId: (raw.cardId ?? raw.card_id ?? null) as number | null,
 		boardId: (raw.boardId ?? raw.board_id ?? null) as number | null,
 		actorId: (raw.actorId ?? raw.actor_id ?? null) as number | null,
+		projectId: (raw.projectId ?? raw.project_id ?? null) as number | null,
 		readAt: (raw.readAt ?? raw.read_at ?? null) as string | null,
 		sourceDeleted: Boolean(raw.sourceDeleted ?? raw.source_deleted ?? false),
 		createdAt: String(raw.createdAt ?? raw.created_at),
@@ -208,6 +210,14 @@ export function useNotifications(
 				// Ignore malformed SSE payloads.
 			}
 		};
+		const onUpdated = (event: MessageEvent) => {
+			try {
+				const raw = JSON.parse(event.data as string) as Record<string, unknown>;
+				applyUpdate(replaceNotification(normalizeNotification(raw)));
+			} catch {
+				// Ignore malformed SSE payloads.
+			}
+		};
 		const onRead = (event: MessageEvent) => {
 			try {
 				const { id } = JSON.parse(event.data as string) as { id: number };
@@ -219,12 +229,14 @@ export function useNotifications(
 		const onReadAll = () => applyUpdate(readAllNotifications());
 
 		stream.addEventListener("notification.created", onCreated);
+		stream.addEventListener("notification.updated", onUpdated);
 		stream.addEventListener("notification.read", onRead);
 		stream.addEventListener("notifications.read-all", onReadAll);
 		return () => {
 			workspaceRequest.current = null;
 			pageRequest.current = null;
 			stream.removeEventListener("notification.created", onCreated);
+			stream.removeEventListener("notification.updated", onUpdated);
 			stream.removeEventListener("notification.read", onRead);
 			stream.removeEventListener("notifications.read-all", onReadAll);
 			stream.close();

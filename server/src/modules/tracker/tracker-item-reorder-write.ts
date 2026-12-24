@@ -60,9 +60,12 @@ async function loadBucketSiblings(
 	return query.execute();
 }
 
-/** Target index among siblings, or the failure kind for unusable neighbors. */
-function targetIndex(
-	siblings: Sibling[],
+/**
+ * Target index among siblings, or the failure kind for unusable neighbors.
+ * Give it at least one neighbor.
+ */
+export function targetIndex(
+	siblings: Pick<Sibling, "key_number">[],
 	before: number | undefined,
 	after: number | undefined,
 ): number | "bad_neighbors" | "non_adjacent_neighbors" {

@@ -29,6 +29,7 @@ import {
 } from "../../shared/trackerFixtures.test-support";
 import { TrackerPlanningPanel } from "./TrackerPlanningPanel";
 import { useProjectEpics } from "./useProjectEpics";
+import { useProjectSprints } from "./useProjectSprints";
 
 const status = (
 	id: number,
@@ -70,10 +71,15 @@ const task = (
 
 function Harness({ items }: { items: WorkItem[] }) {
 	const epics = useProjectEpics(7, project);
+	const sprints = useProjectSprints(7, project);
 	return (
 		<TrackerPlanningPanel
 			workspaceId={7}
 			project={project}
+			items={items}
+			onAddSprintTask={vi.fn()}
+			onMoveTask={vi.fn()}
+			onReload={vi.fn()}
 			itemsByPhase={
 				new Map(
 					[null, 9].map((id) => [id, items.filter((i) => i.phaseId === id)]),
@@ -81,6 +87,7 @@ function Harness({ items }: { items: WorkItem[] }) {
 			}
 			statuses={statuses}
 			epics={epics}
+			projectSprints={sprints}
 			onAddTask={onAddTask}
 		/>
 	);

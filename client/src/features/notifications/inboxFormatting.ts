@@ -49,6 +49,24 @@ const systemTitles: Partial<Record<AppNotificationType, [RegExp, string][]>> = {
 	],
 	commented: [[/^(.+?) commented on '(.+)'$/s, "$1 mengomentari “$2”"]],
 	mentioned: [[/^(.+?) mentioned you on '(.+)'$/s, "$1 menyebutmu di “$2”"]],
+	sprint_changed: [
+		[
+			/^(.+?) changed (.+): (\d+) tasks? added, (\d+) removed$/s,
+			"$1 mengubah $2: $3 task ditambahkan, $4 dikeluarkan",
+		],
+		[
+			/^(.+?) changed (.+): (\d+) tasks? added$/s,
+			"$1 mengubah $2: $3 task ditambahkan",
+		],
+		[
+			/^(.+?) changed (.+): (\d+) tasks? removed$/s,
+			"$1 mengubah $2: $3 task dikeluarkan",
+		],
+	],
+	sprint_reminder: [
+		[/^(.+) is planned to start today$/s, "$1 dijadwalkan mulai hari ini"],
+		[/^(.+) is planned to end today$/s, "$1 dijadwalkan berakhir hari ini"],
+	],
 	replied: [[/^(.+?) replied on '(.+)'$/s, "$1 membalas di “$2”"]],
 };
 

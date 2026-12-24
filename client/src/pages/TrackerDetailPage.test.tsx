@@ -25,6 +25,8 @@ const {
 	mockListDependencies,
 	mockCreateDependency,
 	mockListEpics,
+	mockListSprints,
+	mockMoveTask,
 	route,
 } = vi.hoisted(() => ({
 	mockGetTrackerItem: vi.fn(),
@@ -43,6 +45,8 @@ const {
 	mockListDependencies: vi.fn(),
 	mockCreateDependency: vi.fn(),
 	mockListEpics: vi.fn(),
+	mockListSprints: vi.fn(),
+	mockMoveTask: vi.fn(),
 	route: { key: "CA-42" },
 }));
 
@@ -53,6 +57,8 @@ vi.mock("../api", () => ({
 		listTrackerDependencies: (...a: unknown[]) => mockListDependencies(...a),
 		createTrackerDependency: (...a: unknown[]) => mockCreateDependency(...a),
 		listTrackerEpics: (...a: unknown[]) => mockListEpics(...a),
+		listTrackerSprints: (...a: unknown[]) => mockListSprints(...a),
+		moveTaskInSprint: (...a: unknown[]) => mockMoveTask(...a),
 		getWorkItem: (...a: unknown[]) => mockGetTrackerItem(...a),
 		getTrackerItem: (...a: unknown[]) => mockGetTrackerItem(...a),
 		updateWorkItem: (...a: unknown[]) => mockUpdateTrackerItem(...a),
@@ -112,7 +118,7 @@ import {
 	noteCardWrite,
 	resetCardVersions,
 } from "../shared/cardVersionRegistry";
-import { makeEpic } from "../shared/trackerFixtures.test-support";
+import { makeEpic, makeSprint } from "../shared/trackerFixtures.test-support";
 import type { TrackerPhase, TrackerProject, WorkItem } from "../types";
 import TrackerDetailPage from "./TrackerDetailPage";
 
@@ -1036,6 +1042,321 @@ describe("TrackerDetailPage Epic (#475)", () => {
 		});
 		render(<TrackerDetailPage />);
 		await screen.findByText("changed the Epic");
+	});
+});
+
+describe("TrackerDetailPage sprint (#409)", () => {
+	type Emit = (event: Record<string, unknown>) => void;
+	const running = makeSprint({ id: 61, number: 4, state: "running" });
+	const planned = makeSprint({ id: 62, number: 5 });
+	const ended = makeSprint({ id: 60, number: 3, state: "ended" });
+	const planning = { ...projectA, sprintsEnabled: true };
+	const open = { ...item, projectId: 1, sprintId: null as number | null };
+	const status = (category: "completed" | "canceled") => ({
+		...backlog,
+		id: 5,
+		name: category,
+		category,
+	});
+	const done = { ...open, status: status("completed"), sprintId: 61 };
+	const REOPEN = "Reopen this task before adding it to a sprint.";
+	const CHANGED =
+		"Someone else changed this task first. This is the latest version.";
+	let emit: Emit;
+	let connectionRevision: number;
+
+	beforeEach(() => {
+		connectionRevision = 0;
+		mockMoveTask.mockReset();
+		mockListTrackerProjects.mockResolvedValue([planning, projectB]);
+		mockListSprints.mockResolvedValue({ sprints: [running, planned, ended] });
+		const subscribeTrackerEvents = (handler: Emit) => {
+			emit = handler;
+			return () => {};
+		};
+		const refreshTrackerList = vi.fn();
+		const subscribeCardEvents = () => () => {};
+		mockUseBoard.mockImplementation(() => ({
+			refreshTrackerList,
+			subscribeTrackerEvents,
+			subscribeCardEvents,
+			connectionRevision,
+		}));
+	});
+
+	const show = async (task: object) => {
+		mockGetTrackerItem.mockResolvedValue(task);
+		const view = render(<TrackerDetailPage />);
+		await screen.findByDisplayValue("Workspace Rename");
+		return view;
+	};
+	const field = (name: string | RegExp = /^Sprint/) =>
+		screen.findByRole("button", { name });
+	const options = () =>
+		screen
+			.queryAllByRole("option")
+			.map((option) => option.textContent?.replace("Running", ""));
+	async function pick(from: string, option: RegExp) {
+		fireEvent.click(await field(from));
+		fireEvent.click(await screen.findByRole("option", { name: option }));
+	}
+	const projectEvent = () =>
+		act(async () => emit({ type: "tracker.project.updated" }));
+	const dialog = () => screen.queryByRole("dialog");
+	const button = (name: string) => screen.getByRole("button", { name });
+	const answerMoves = (start: object) => {
+		let version = 1;
+		mockMoveTask.mockImplementation(async (_ws, _key, move) => ({
+			...start,
+			sprintId: move.sprintId,
+			version: ++version,
+		}));
+	};
+
+	it.each([
+		["an unplaced Task", open],
+		["a board card", { ...open, source: "board", columnId: 3 }],
+	])("sets, changes and clears the sprint of %s", async (_name, start) => {
+		answerMoves(start);
+		await show(start);
+		fireEvent.click(await field("Sprint"));
+		await screen.findByRole("option", { name: /Sprint 4/ });
+		expect(options()).toEqual(["No sprint", "Sprint 4", "Sprint 5"]);
+		fireEvent.click(screen.getByRole("option", { name: /Sprint 4/ }));
+		await pick("Sprint: Sprint 4", /Sprint 5/);
+		await pick("Sprint: Sprint 5", /No sprint/);
+		await field("Sprint");
+		expect(mockMoveTask.mock.calls).toEqual([
+			[7, "CK-42", { version: 1, sprintId: 61, fromSprintId: null }],
+			[7, "CK-42", { version: 2, sprintId: 62, fromSprintId: 61 }],
+			[7, "CK-42", { version: 3, sprintId: null, fromSprintId: 62 }],
+		]);
+		expect(dialog()).toBeNull();
+	});
+
+	it("does nothing when the current sprint is picked", async () => {
+		await show(done);
+		await pick("Sprint: Sprint 4", /Sprint 4/);
+		expect(mockMoveTask).not.toHaveBeenCalled();
+		expect(mockShowToast).not.toHaveBeenCalled();
+	});
+
+	it("asks before a completed Task leaves the running sprint (S3.7b)", async () => {
+		answerMoves(done);
+		await show(done);
+		await pick("Sprint: Sprint 4", /No sprint/);
+		expect(dialog()?.textContent).toContain("Take CK-42 out of Sprint 4?");
+		fireEvent.click(button("Cancel"));
+		expect(dialog()).toBeNull();
+		expect(mockMoveTask).not.toHaveBeenCalled();
+		expect(document.activeElement).toBe(await field("Sprint: Sprint 4"));
+
+		await pick("Sprint: Sprint 4", /No sprint/);
+		fireEvent.click(button("Take out"));
+		await field("Sprint");
+		expect(mockMoveTask).toHaveBeenCalledExactlyOnceWith(7, "CK-42", {
+			version: 1,
+			sprintId: null,
+			fromSprintId: 61,
+		});
+	});
+
+	it.each([
+		["a canceled Task", { ...done, status: status("canceled") }, 4],
+		["a completed Task of a planned sprint", { ...done, sprintId: 62 }, 5],
+	])("does not ask for %s", async (_name, task, number) => {
+		answerMoves(task);
+		await show(task);
+		await pick(`Sprint: Sprint ${number}`, /No sprint/);
+		await field("Sprint");
+		expect(dialog()).toBeNull();
+		expect(mockMoveTask).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		["the Task is reopened", { ...done, status: backlog, version: 2 }],
+		["the sprint ends", { ...done, sprintId: null }],
+	])("closes the question when %s", async (_name, next) => {
+		await show(done);
+		await pick("Sprint: Sprint 4", /No sprint/);
+		mockGetTrackerItem.mockResolvedValue(next);
+		await projectEvent();
+		await waitFor(() => expect(dialog()).toBeNull());
+		expect(mockShowToast).toHaveBeenCalledExactlyOnceWith(CHANGED, "error");
+		expect(mockMoveTask).not.toHaveBeenCalled();
+	});
+
+	it("offers nothing until it knows the sprint, and tries again on open", async () => {
+		mockListSprints.mockRejectedValue(new Error("offline"));
+		await show(done);
+		fireEvent.click(await field("Sprint"));
+		await act(async () => {});
+		expect(options()).toEqual([]);
+		fireEvent.click(await field("Sprint"));
+		// Loaded, but from before the Task's sprint was made.
+		mockListSprints.mockResolvedValue({ sprints: [planned] });
+		fireEvent.click(await field("Sprint"));
+		await act(async () => {});
+		expect(options()).toEqual([]);
+		fireEvent.click(await field("Sprint"));
+		mockListSprints.mockResolvedValue({ sprints: [running, planned] });
+		fireEvent.click(await field("Sprint"));
+		await screen.findByRole("option", { name: /No sprint/ });
+	});
+
+	it.each([
+		"completed",
+		"canceled",
+	] as const)("keeps a %s Task out of a sprint", async (category) => {
+		await show({ ...open, status: status(category) });
+		await pick("Sprint", /Sprint 5/);
+		expect(mockShowToast).toHaveBeenCalledExactlyOnceWith(REOPEN, "error");
+		expect(mockMoveTask).not.toHaveBeenCalled();
+	});
+
+	it("does not skip the question when the Task completes while the move waits", async () => {
+		const start = { ...open, sprintId: 61 };
+		await show(start);
+		let finish: (value: object) => void = () => {};
+		mockUpdateTrackerItem.mockReturnValue(
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+		);
+		fireEvent.click(await screen.findByRole("button", { name: /backlog/i }));
+		fireEvent.click(screen.getByRole("option", { name: /in progress/i }));
+		await pick("Sprint: Sprint 4", /No sprint/);
+		await act(async () => finish({ ...done, version: 2 }));
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(CHANGED, "error"),
+		);
+		expect(mockMoveTask).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["This sprint has ended.", 409, "sprint_ended", "This sprint has ended."],
+		["Not found", 404, "", "That sprint or task is no longer available."],
+		["Stale", 409, "version_conflict", CHANGED],
+	])("explains the refusal %s, reloads and keeps the draft", async (reason, code, name, text) => {
+		await show(open);
+		fireEvent.change(screen.getByDisplayValue("Workspace Rename"), {
+			target: { value: "My draft" },
+		});
+		mockMoveTask.mockRejectedValue(new ApiError(reason, code, name));
+		await field("Sprint");
+		fireEvent.click(await field("Sprint"));
+		await screen.findByRole("option", { name: /Sprint 4/ });
+		mockGetTrackerItem.mockResolvedValue({ ...open, sprintId: 62, version: 4 });
+		fireEvent.click(screen.getByRole("option", { name: /Sprint 4/ }));
+		await field("Sprint: Sprint 5");
+		expect(mockShowToast).toHaveBeenCalledExactlyOnceWith(text, "error");
+		expect(screen.getByDisplayValue("My draft")).toBeTruthy();
+	});
+
+	it("does not reload when no answer came", async () => {
+		await show(open);
+		mockMoveTask.mockRejectedValue(new Error("offline"));
+		await pick("Sprint", /Sprint 4/);
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(
+				"Couldn't move the task. Check your connection and try again.",
+				"error",
+			),
+		);
+		expect(mockGetTrackerItem).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		["planning is off", projectA, open, "Rilis v2"],
+		["it has no project", planning, { ...open, projectId: null }, "Project"],
+		[
+			"planning is off for its Subtask",
+			projectA,
+			{ ...open, parent: { id: 7, key: "CK-7", title: "Launch" } },
+			"Project, phase and Epic follow the parent task.",
+		],
+	])("is absent, and asks for nothing, when %s (S8.2, S8.4)", async (_name, project, task, shown) => {
+		mockListTrackerProjects.mockResolvedValue([project]);
+		await show(task);
+		await screen.findByText(shown);
+		expect(screen.queryByText(/sprint/i)).toBeNull();
+		expect(mockListSprints).not.toHaveBeenCalled();
+	});
+
+	it("shows a Subtask the sprint of its Task, read-only (S2.4)", async () => {
+		const subtask = {
+			...open,
+			sprintId: 61,
+			parent: { id: 7, key: "CK-7", title: "Launch" },
+		};
+		let answer: (value: object) => void = () => {};
+		mockListSprints.mockReturnValue(
+			new Promise((resolve) => {
+				answer = resolve;
+			}),
+		);
+		await show(subtask);
+		await screen.findByText(
+			"Project, phase, Epic and sprint follow the parent task.",
+		);
+		expect(screen.queryByText("No sprint")).toBeNull();
+		await act(async () => answer({ sprints: [running, planned] }));
+		expect(screen.getByText("Sprint 4")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: /sprint/i })).toBeNull();
+
+		for (const [sprintId, text] of [
+			[62, "Sprint 5"],
+			[null, "No sprint"],
+		] as const) {
+			mockGetTrackerItem.mockResolvedValue({ ...subtask, sprintId });
+			act(() => emit({ type: "tracker.updated", trackerItemId: 7 }));
+			await screen.findByText(text);
+		}
+	});
+
+	it("follows a renamed and an ended sprint, and planning turned off", async () => {
+		await show({ ...open, sprintId: 61 });
+		await field("Sprint: Sprint 4");
+		mockListTrackerProjects.mockImplementation(async () => [{ ...planning }]);
+		mockListSprints.mockResolvedValue({
+			sprints: [{ ...running, name: "Launch week", version: 2 }],
+		});
+		await projectEvent();
+		await field("Sprint: Launch week");
+		mockGetTrackerItem.mockResolvedValue(open);
+		await projectEvent();
+		await field("Sprint");
+		mockListTrackerProjects.mockResolvedValue([projectA]);
+		await projectEvent();
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: /^Sprint/ })).toBeNull(),
+		);
+	});
+
+	it("catches up after a reconnect", async () => {
+		const { rerender } = await show({ ...open, sprintId: 61 });
+		await field("Sprint: Sprint 4");
+		mockGetTrackerItem.mockResolvedValue({ ...open, sprintId: 62 });
+		connectionRevision = 1;
+		rerender(<TrackerDetailPage />);
+		await field("Sprint: Sprint 5");
+	});
+
+	it("keeps the newest project list, also when a later load fails", async () => {
+		await show(open);
+		await field();
+		const replies: ((value: TrackerProject[]) => void)[] = [];
+		mockListTrackerProjects.mockImplementation(
+			() => new Promise((resolve) => void replies.push(resolve)),
+		);
+		await projectEvent();
+		await projectEvent();
+		await act(async () => replies[1]([projectA]));
+		await act(async () => replies[0]([planning]));
+		expect(screen.queryByRole("button", { name: /^Sprint/ })).toBeNull();
+		mockListTrackerProjects.mockRejectedValue(new Error("offline"));
+		await projectEvent();
+		expect(button("Rilis v2")).toBeTruthy();
 	});
 });
 

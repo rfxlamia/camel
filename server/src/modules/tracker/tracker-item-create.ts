@@ -56,7 +56,9 @@ export async function createTrackerItemHandler(req: Request, res: Response) {
 	if (!outcome.ok) return res.status(409).json(outcome.body);
 	const { result, reopened } = outcome;
 	if (result.kind === "conflict")
-		return res.status(409).json({ error: result.error });
+		return res
+			.status(409)
+			.json({ error: result.error, ...(result.code && { code: result.code }) });
 	if (result.kind === "invalid") {
 		return sendValidationError(res, {
 			error: "Some task fields are invalid",

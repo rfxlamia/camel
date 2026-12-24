@@ -11,6 +11,7 @@ import type {
 	CardResponseRow,
 } from "../../lib/card-response.js";
 import { recordActivity } from "../../lib/helpers.js";
+import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { syncCardLabels } from "./card-labels.js";
 import { loadCardResponse, selectFullCard } from "./card-read.js";
@@ -56,6 +57,7 @@ export async function writeCardUpdate(
 	const { hasAssigneeIds, hasLabelIds, hasProjectPhase, hasEpicId, hasSets } =
 		flags;
 	const changesPlacement = hasProjectPhase || hasEpicId;
+	await setSprintLogActor(trx, input.actor);
 	// Project deletion locks the workspace before its cards.
 	if (changesPlacement) await shareWorkspaceLock(trx, workspaceId);
 	const lockedRow = await requireBoardCard(trx, workspaceId, id, {
