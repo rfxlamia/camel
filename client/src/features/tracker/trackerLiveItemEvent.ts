@@ -6,6 +6,7 @@ export type LiveItemEvent = {
 	type: string;
 	payload?: unknown;
 	trackerItemId?: number;
+	cardId?: number;
 };
 
 export type LiveItemAction =
@@ -195,6 +196,11 @@ export function createLiveItemHandler(ctx: LiveItemContext) {
 				return;
 			case "remove":
 				ctx.deletedKeys.add(action.key);
+				// An unlisted key can be a Subtask, which its Task's row counts.
+				if (!ctx.itemsRef.current.some((it) => it.key === action.key)) {
+					reload();
+					return;
+				}
 				ctx.updateItems((prev) => prev.filter((it) => it.key !== action.key));
 				return;
 			case "reload":

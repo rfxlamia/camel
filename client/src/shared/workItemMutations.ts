@@ -216,6 +216,15 @@ export async function updateWorkItemStatus(
 	return { ...item, ...updated, source: "tracker" };
 }
 
+/** Adds a Subtask to a Task (#476). It starts in the first Backlog column. */
+export function createSubtask(
+	workspaceId: number,
+	parentKey: string,
+	title: string,
+): Promise<WorkItem> {
+	return api.createSubtask(workspaceId, parentKey, { title });
+}
+
 type ReorderBody = Parameters<typeof api.reorderWorkItem>[2];
 
 export async function reorderWorkItem(

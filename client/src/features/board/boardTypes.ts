@@ -1,6 +1,10 @@
 import type { AttachmentActivityPayload } from "../activity";
 import type { User } from "../auth";
-import type { TrackerVocabulary } from "../tracker";
+import type {
+	SubtaskCounts,
+	SubtaskParent,
+	TrackerVocabulary,
+} from "../tracker";
 
 export interface CardAssignee {
 	id: number;
@@ -48,6 +52,9 @@ export interface Card {
 	recentComments?: CardCommentPreview[];
 	checklist?: { done: number; total: number };
 	workspaceId?: number;
+	/** Null on a Task (#476). */
+	parent?: SubtaskParent | null;
+	subtasks?: SubtaskCounts;
 }
 
 /** A comment as the board shows it on a card (see the server's previews). */

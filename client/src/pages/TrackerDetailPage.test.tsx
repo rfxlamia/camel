@@ -21,6 +21,7 @@ const {
 	mockShowToast,
 	mockUpdateCard,
 	mockListWorkItems,
+	mockListSubtasks,
 	mockListDependencies,
 	mockCreateDependency,
 	mockListEpics,
@@ -38,6 +39,7 @@ const {
 	mockShowToast: vi.fn(),
 	mockUpdateCard: vi.fn(),
 	mockListWorkItems: vi.fn(),
+	mockListSubtasks: vi.fn(),
 	mockListDependencies: vi.fn(),
 	mockCreateDependency: vi.fn(),
 	mockListEpics: vi.fn(),
@@ -47,6 +49,7 @@ const {
 vi.mock("../api", () => ({
 	api: {
 		listWorkItems: (...a: unknown[]) => mockListWorkItems(...a),
+		listSubtasks: (...a: unknown[]) => mockListSubtasks(...a),
 		listTrackerDependencies: (...a: unknown[]) => mockListDependencies(...a),
 		createTrackerDependency: (...a: unknown[]) => mockCreateDependency(...a),
 		listTrackerEpics: (...a: unknown[]) => mockListEpics(...a),
@@ -85,6 +88,7 @@ vi.mock("../shared/ToastContext", () => ({
 }));
 
 vi.mock("react-router", () => ({
+	Link: ({ to, ...rest }: { to: string }) => <a href={to} {...rest} />,
 	useNavigate: () => mockNavigate,
 	useParams: () => ({ ...route }),
 }));
@@ -179,6 +183,7 @@ const item = {
 beforeEach(() => {
 	route.key = "CA-42";
 	mockListWorkItems.mockResolvedValue([]);
+	mockListSubtasks.mockResolvedValue([]);
 	mockListDependencies.mockResolvedValue({ dependencies: [] });
 	mockListEpics.mockResolvedValue({ epics: [] });
 	mockGetTrackerItem.mockReset();
@@ -1088,5 +1093,107 @@ describe("TrackerDetailPage linked tasks (#406)", () => {
 		render(<TrackerDetailPage />);
 		await screen.findByText("made this task wait for “Design”");
 		screen.getByText("stopped this task waiting for “Design”");
+	});
+});
+
+describe("TrackerDetailPage for a Subtask (#476)", () => {
+	const parent = { id: 7, key: "CK-7", title: "Launch" };
+	const subtask = { ...item, source: "board" as const, projectId: 1, parent };
+	type Emit = (event: Record<string, unknown>) => void;
+	let emitTracker: Emit;
+	let emitCard: Emit;
+
+	async function showSubtask() {
+		mockGetTrackerItem.mockResolvedValue(subtask);
+		mockUseBoard.mockReturnValue({
+			refreshTrackerList: vi.fn(),
+			subscribeTrackerEvents: (handler: Emit) => {
+				emitTracker = handler;
+				return () => {};
+			},
+			subscribeCardEvents: (handler: Emit) => {
+				emitCard = handler;
+				return () => {};
+			},
+		});
+		render(<TrackerDetailPage />);
+		await screen.findByDisplayValue("Workspace Rename");
+		await screen.findByText("Rilis v2");
+	}
+
+	it("links to its parent and leaves out what only a Task has", async () => {
+		await showSubtask();
+		expect(
+			screen.getByRole("link", { name: "CK-7 Launch" }).getAttribute("href"),
+		).toBe("/tracker/CK-7");
+		expect(screen.queryByRole("heading", { name: "Subtasks" })).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Linked tasks" })).toBeNull();
+		expect(
+			screen.getByText("Project, phase and Epic follow the parent task."),
+		).toBeTruthy();
+		for (const name of [/rilis v2/i, /^phase/i, /^epic/i])
+			expect(screen.queryByRole("button", { name })).toBeNull();
+	});
+
+	it.each([
+		[
+			"a card event by key",
+			() => emitCard,
+			{ type: "card.updated", cardId: 7, payload: { key: "CK-7" } },
+		],
+		[
+			"a card event by id only",
+			() => emitCard,
+			{ type: "card.updated", cardId: 7 },
+		],
+		[
+			"an unplaced parent's event",
+			() => emitTracker,
+			{ type: "tracker.updated", trackerItemId: 7 },
+		],
+		[
+			"the parent's deletion",
+			() => emitCard,
+			{ type: "card.deleted", cardId: 7, payload: { key: "CK-7" } },
+		],
+		[
+			"its own event by id only",
+			() => emitCard,
+			{ type: "card.updated", cardId: 42 },
+		],
+	])("reloads and stays open on %s", async (_name, emit, event) => {
+		await showSubtask();
+		mockGetTrackerItem.mockResolvedValue({
+			...subtask,
+			parent: { ...parent, title: "Launch day" },
+		});
+		act(() => emit()(event));
+		expect(
+			await screen.findByRole("link", { name: "CK-7 Launch day" }),
+		).toBeTruthy();
+		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+
+	it("ignores other cards and leaves when it is deleted itself", async () => {
+		await showSubtask();
+		const loads = mockGetTrackerItem.mock.calls.length;
+		act(() => emitCard({ type: "card.updated", cardId: 8 }));
+		expect(mockGetTrackerItem).toHaveBeenCalledTimes(loads);
+		act(() =>
+			emitCard({ type: "card.deleted", cardId: 42, payload: { key: "CK-42" } }),
+		);
+		expect(mockNavigate).toHaveBeenCalledWith("/tracker", { replace: true });
+	});
+
+	it("lists a Task's Subtasks without claiming to edit the Task", async () => {
+		mockListSubtasks.mockResolvedValue([{ ...subtask, id: 43, key: "CK-43" }]);
+		render(<TrackerDetailPage />);
+		const link = await screen.findByRole("link", { name: /CK-43/ });
+		expect(link.getAttribute("href")).toBe("/tracker/CK-43");
+		expect(
+			screen
+				.getByRole("textbox", { name: "Add a Subtask" })
+				.closest("[data-no-card-lease]"),
+		).toBeTruthy();
 	});
 });

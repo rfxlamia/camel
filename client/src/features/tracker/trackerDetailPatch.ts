@@ -17,19 +17,21 @@ export interface DetailDraft {
 
 /** True when a live event concerns the item shown on the detail page. */
 export function trackerEventKey(
-	event: { type: string; payload?: unknown; trackerItemId?: number },
+	event: {
+		type: string;
+		payload?: unknown;
+		trackerItemId?: number;
+		cardId?: number;
+	},
 	itemKey: string,
 	itemId: number | null,
 	itemSource: WorkItem["source"] | null,
 ): boolean {
 	const payload = event.payload as { key?: string } | undefined;
 	if (payload?.key) return payload.key === itemKey;
-	if (
-		event.type.startsWith("card.") &&
-		payload?.key &&
-		payload.key === itemKey
-	) {
-		return true;
+	// A column remap and a project deletion name their cards by id only.
+	if (event.type.startsWith("card.") && event.cardId != null) {
+		return event.cardId === itemId;
 	}
 	if (
 		event.trackerItemId != null &&
@@ -39,6 +41,18 @@ export function trackerEventKey(
 		return event.trackerItemId === itemId;
 	}
 	return false;
+}
+
+/** True when a live event changes the Task a Subtask takes its project from. */
+export function isParentEvent(
+	event: Parameters<typeof trackerEventKey>[0],
+	parent: WorkItem["parent"],
+): boolean {
+	return (
+		!!parent &&
+		/^(card|tracker)\.(updated|moved|deleted)$/.test(event.type) &&
+		trackerEventKey(event, parent.key, parent.id, "tracker")
+	);
 }
 
 /** Turns assignee/label toggles into the full id lists the API expects. */

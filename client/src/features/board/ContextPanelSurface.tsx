@@ -2,9 +2,11 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useShowToast } from "../../shared/ToastContext";
+import { useWorkspace } from "../../shared/WorkspaceContext";
 import { ChecklistSection } from "../checklist";
 import { CommentsSection } from "../comments";
 import { StarButton } from "../starred";
+import { TaskSubtasks } from "../tracker";
 import type { useBoard } from "./BoardContext";
 import { ContextPanelEditor } from "./ContextPanelEditor";
 import {
@@ -36,6 +38,7 @@ export function ContextPanelSurface({
 	const navigate = useNavigate();
 	const { columns, saveCard, deleteCard } = board;
 	const showToast = useShowToast();
+	const { activeWorkspaceId } = useWorkspace();
 
 	const cardId = parseCardId(cardIdParam);
 	const card = findCardInColumns(columns, cardId);
@@ -148,6 +151,18 @@ export function ContextPanelSurface({
 					onClose={close}
 					renderFocusEntryButton={renderFocusEntryButton}
 				>
+					{!card.parent && card.key && (
+						<TaskSubtasks
+							source={{
+								workspaceId: activeWorkspaceId,
+								subscribeTrackerEvents: board.subscribeTrackerEvents,
+								subscribeCardEvents: board.subscribeCardEvents,
+								connectionRevision: board.connectionRevision,
+							}}
+							task={{ id: card.id, key: card.key }}
+							className="border-neutral-200 border-t px-4 py-4"
+						/>
+					)}
 					<ChecklistSection
 						cardId={card.id}
 						cardVersion={card.version}

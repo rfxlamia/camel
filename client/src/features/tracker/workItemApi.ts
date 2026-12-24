@@ -47,6 +47,23 @@ export function createWorkItemApi(request: ApiRequest) {
 				body: JSON.stringify(patch),
 			}),
 
+		listSubtasks: async (workspaceId: number, parentKey: string) =>
+			(
+				await request<{ subtasks: WorkItem[] }>(
+					`/workspaces/${workspaceId}/work-items/${parentKey}/subtasks`,
+				)
+			).subtasks,
+
+		createSubtask: (
+			workspaceId: number,
+			parentKey: string,
+			body: { title: string },
+		) =>
+			request<WorkItem>(
+				`/workspaces/${workspaceId}/work-items/${parentKey}/subtasks`,
+				{ method: "POST", body: JSON.stringify(body) },
+			),
+
 		reorderWorkItem: (
 			workspaceId: number,
 			key: string,

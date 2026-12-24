@@ -248,6 +248,13 @@ describe("createLiveItemHandler", () => {
 		expect(h.ctx.loadData).not.toHaveBeenCalled();
 	});
 
+	it("reloads after a delete of an unlisted key, e.g. a Subtask, and blocks it", () => {
+		const h = harness([item({ key: "CA-1" })], vi.fn());
+		h.handler.handle({ type: "card.deleted", payload: { key: "CA-9" } });
+		expect(h.ctx.loadData).toHaveBeenCalledTimes(1);
+		expect(h.ctx.deletedKeys.has("CA-9")).toBe(true);
+	});
+
 	it("drops a fetch that resolves after the row was deleted", async () => {
 		const d = deferred<WorkItem>();
 		const h = harness([item({ key: "CA-1" })], () => d.promise);

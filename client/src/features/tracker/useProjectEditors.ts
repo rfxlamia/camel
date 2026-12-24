@@ -19,6 +19,7 @@ export function useProjectEditors(
 	statuses: ListEditors["statuses"],
 	priorities: ListEditors["catalogs"]["priorities"],
 	projects: ListEditors["catalogs"]["projects"],
+	subtaskSource: Omit<ListEditors["subtaskSource"], "workspaceId">,
 ): ListEditors {
 	const { workspaceId } = ctx;
 	const [options, setOptions] =
@@ -48,6 +49,7 @@ export function useProjectEditors(
 	return {
 		statuses,
 		changes,
+		subtaskSource: { ...subtaskSource, workspaceId },
 		catalogs: {
 			priorities,
 			projects,

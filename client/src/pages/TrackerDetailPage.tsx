@@ -1,10 +1,11 @@
 import { ArrowLeft } from "lucide-react";
 import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { useBoard } from "../features/board";
 import FocusEntryButton from "../features/focus";
 import { StarButton } from "../features/starred";
 import {
+	TaskSubtasks,
 	TrackerChangelog,
 	TrackerDependencies,
 	TrackerDetailBoardInfo,
@@ -14,6 +15,7 @@ import {
 	useTrackerDetailData,
 	useTrackerDetailEditing,
 } from "../features/tracker";
+import { linkClass } from "../shared/atomClasses";
 import { useShowToast } from "../shared/ToastContext";
 import {
 	isCardEditingField,
@@ -34,7 +36,7 @@ export default function TrackerDetailPage() {
 	return <TrackerDetail key={key} routeKey={key} />;
 }
 
-/** The linked tasks save on their own; using them does not edit this task. */
+/** Subtasks and linked tasks save on their own, without editing this task. */
 function outsideCardLease(target: EventTarget): boolean {
 	return target instanceof Element && !!target.closest("[data-no-card-lease]");
 }
@@ -42,8 +44,12 @@ function outsideCardLease(target: EventTarget): boolean {
 function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 	const navigate = useNavigate();
 	const { activeWorkspaceId } = useWorkspace();
-	const { refreshTrackerList, subscribeTrackerEvents, subscribeCardEvents } =
-		useBoard();
+	const {
+		refreshTrackerList,
+		subscribeTrackerEvents,
+		subscribeCardEvents,
+		connectionRevision,
+	} = useBoard();
 	const showToast = useShowToast();
 
 	const data = useTrackerDetailData({
@@ -52,6 +58,7 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 		navigate,
 		refreshTrackerList,
 		subscribeTrackerEvents,
+		subscribeCardEvents,
 	});
 	const editing = useTrackerDetailEditing({
 		workspaceId: activeWorkspaceId,
@@ -149,6 +156,17 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 			>
 				<div className="min-w-0 flex-1">
 					<div className="mx-auto max-w-2xl px-4 py-8 md:px-6">
+						{item.parent && (
+							<p className="mb-2 truncate text-muted text-sm">
+								Subtask of{" "}
+								<Link
+									to={`/tracker/${encodeURIComponent(item.parent.key)}`}
+									className={linkClass}
+								>
+									{item.parent.key} {item.parent.title}
+								</Link>
+							</p>
+						)}
 						<label htmlFor="tracker-title" className="sr-only">
 							Title
 						</label>
@@ -200,16 +218,29 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 							/>
 						)}
 
-						<div data-no-card-lease>
-							<TrackerDependencies
-								workspaceId={activeWorkspaceId}
-								item={item}
-								subscribeTrackerEvents={subscribeTrackerEvents}
-								subscribeCardEvents={subscribeCardEvents}
-								onOpenItem={(key) => navigate(`/tracker/${key}`)}
-								onChanged={() => void data.refreshChangelog(item.key)}
-							/>
-						</div>
+						{!item.parent && (
+							<div data-no-card-lease>
+								<TaskSubtasks
+									source={{
+										workspaceId: activeWorkspaceId,
+										subscribeTrackerEvents,
+										subscribeCardEvents,
+										connectionRevision,
+									}}
+									task={item}
+									statuses={data.statuses}
+									className="mt-10 border-neutral-200 border-t pt-6"
+								/>
+								<TrackerDependencies
+									workspaceId={activeWorkspaceId}
+									item={item}
+									subscribeTrackerEvents={subscribeTrackerEvents}
+									subscribeCardEvents={subscribeCardEvents}
+									onOpenItem={(key) => navigate(`/tracker/${key}`)}
+									onChanged={() => void data.refreshChangelog(item.key)}
+								/>
+							</div>
+						)}
 
 						<section className="mt-10 border-neutral-200 border-t pt-6">
 							<h2 className="mb-4 font-medium text-xs text-neutral-500 uppercase tracking-[0.08em]">

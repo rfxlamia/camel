@@ -46,6 +46,20 @@ export interface TrackerItem {
 	redirectFrom?: string;
 }
 
+/** A Task's live Subtasks; `total` leaves the canceled ones out (#476). */
+export interface SubtaskCounts {
+	done: number;
+	total: number;
+	canceled: number;
+}
+
+/** The Task a Subtask belongs to. */
+export interface SubtaskParent {
+	id: number;
+	key: string;
+	title: string;
+}
+
 export type WorkItemSource = "board" | "tracker";
 
 export interface WorkItem extends TrackerItem {
@@ -56,6 +70,9 @@ export interface WorkItem extends TrackerItem {
 	startedAt?: string | null;
 	doneAt?: string | null;
 	checklist?: { done: number; total: number };
+	/** Null on a Task; a Subtask follows this Task's project and Epic. */
+	parent?: SubtaskParent | null;
+	subtasks?: SubtaskCounts;
 }
 
 /** A finish-to-start link: the successor waits for the predecessor. */

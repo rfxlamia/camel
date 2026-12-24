@@ -102,6 +102,7 @@ vi.mock("../../shared/SuccessAnimation", () => ({ default: () => null }));
 
 const mockNavigate = vi.fn();
 vi.mock("react-router", () => ({
+	Link: ({ to, ...rest }: { to: string }) => <a href={to} {...rest} />,
 	useParams: () => ({ cardId: "1" }),
 	useNavigate: () => mockNavigate,
 }));
@@ -109,6 +110,7 @@ vi.mock("react-router", () => ({
 const getWorkspaceMembers = vi.fn();
 const getCardActivity = vi.fn();
 const mockGetHistory = vi.fn();
+const listSubtasks = vi.fn();
 const listTrackerVocabularies = vi.fn();
 const listTrackerProjects = vi.fn();
 vi.mock("../../api", async (importOriginal) => ({
@@ -117,6 +119,7 @@ vi.mock("../../api", async (importOriginal) => ({
 		listCardComments: () => Promise.resolve({ comments: [] }),
 		listChecklistItems: () => Promise.resolve({ items: [] }),
 		createCardComment: () => Promise.reject(new Error("not used")),
+		listSubtasks: (...a: unknown[]) => listSubtasks(...a),
 		getWorkspaceMembers: (...a: unknown[]) => getWorkspaceMembers(...a),
 		getCardActivity: (...a: unknown[]) => getCardActivity(...a),
 		listTrackerVocabularies: (...a: unknown[]) => listTrackerVocabularies(...a),
@@ -847,4 +850,30 @@ it("edits a hidden empty label through details at High", async () => {
 	} finally {
 		localStorage.removeItem("camel:compact:42:1");
 	}
+});
+
+describe("ContextPanel Subtasks (#476)", () => {
+	const parent = { id: 9, key: "CA-9", title: "Launch" };
+
+	it("lists a Task's Subtasks and offers to add one", async () => {
+		listSubtasks.mockResolvedValue([
+			{
+				...makeCard({ id: 2, key: "CA-2", title: "Copy" }),
+				status: { id: 1, name: "Backlog", position: 1, category: "backlog" },
+			},
+		]);
+		setBoard(makeCard({ key: "CA-1" }));
+		render(<ContextPanel />);
+		const link = await screen.findByRole("link", { name: /CA-2 Copy/ });
+		expect(link.getAttribute("href")).toBe("/tracker/CA-2");
+		expect(listSubtasks).toHaveBeenCalledWith(1, "CA-1");
+		expect(screen.getByRole("textbox", { name: "Add a Subtask" })).toBeTruthy();
+	});
+
+	it("has no Subtasks section for a Subtask", async () => {
+		setBoard(makeCard({ key: "CA-2", parent }));
+		render(<ContextPanel />);
+		await screen.findByDisplayValue("Original");
+		expect(screen.queryByRole("heading", { name: "Subtasks" })).toBeNull();
+	});
 });

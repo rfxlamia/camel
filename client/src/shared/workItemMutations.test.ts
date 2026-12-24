@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { MyWorkItem } from "../shared/myWorkTypes";
 import type { WorkItem } from "../types";
 import {
+	createSubtask,
 	markWorkItemDone,
 	reorderWorkItem,
 	updateWorkItem,
@@ -13,6 +14,7 @@ import {
 vi.mock("../api", () => ({
 	api: {
 		updateCard: vi.fn(),
+		createSubtask: vi.fn(),
 		updateWorkItem: vi.fn(),
 		reorderWorkItem: vi.fn(),
 		markMyWorkDone: vi.fn(),
@@ -44,6 +46,14 @@ const boardItem: WorkItem = {
 };
 
 describe("workItemMutations", () => {
+	it("adds a Subtask through its parent task", async () => {
+		vi.mocked(api.createSubtask).mockResolvedValue(boardItem);
+		expect(await createSubtask(12, "TE-1", "Copy")).toBe(boardItem);
+		expect(api.createSubtask).toHaveBeenCalledWith(12, "TE-1", {
+			title: "Copy",
+		});
+	});
+
 	it.each([
 		"board",
 		"tracker",

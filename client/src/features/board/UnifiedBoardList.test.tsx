@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import type { PropsWithChildren, ReactElement } from "react";
 import { MemoryRouter } from "react-router";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../../api";
 import { ToastProvider, useToastState } from "../../shared/ToastContext";
 import type { WorkItem } from "../tracker";
@@ -619,4 +619,97 @@ it("patches edits and removes deleted rows through both event streams", async ()
 		request.mockRestore();
 		one.mockRestore();
 	}
+});
+
+describe("Subtasks (#476)", () => {
+	const status = {
+		id: 1,
+		kind: "status",
+		name: "Backlog",
+		position: 1,
+		category: "backlog",
+	};
+	const task = {
+		...row(1, "Launch"),
+		status,
+		source: "board",
+		version: 1,
+		subtasks: { done: 1, total: 2, canceled: 1 },
+	} as WorkItem;
+	const subtask = { ...row(2, "Copy"), status, assignees: [] } as unknown;
+	type Emit = (event: Record<string, unknown>) => void;
+	let emitCard: Emit;
+	const board = {
+		connectionRevision: 0,
+		subscribeCardEvents: (handler: Emit) => {
+			handlers.add(handler);
+			return () => handlers.delete(handler);
+		},
+		subscribeTrackerEvents: () => () => {},
+	};
+	const handlers = new Set<Emit>();
+	emitCard = (event) => {
+		for (const handler of [...handlers]) handler(event);
+	};
+	const list = () => (
+		<UnifiedBoardList workspaceId={7} board={board as never} />
+	);
+	const toggle = (name = "Subtasks of W-1: 1 of 2 done, 1 canceled") =>
+		screen.findByRole("button", { name });
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+		handlers.clear();
+	});
+
+	it("expands a Task into its Subtasks and collapses it again", async () => {
+		vi.spyOn(api, "listWorkItems").mockResolvedValue([task, row(3, "Plain")]);
+		const load = vi
+			.spyOn(api, "listSubtasks")
+			.mockResolvedValue([subtask as WorkItem]);
+		const { rerender } = renderList(list());
+		const button = await toggle();
+		expect(button.tagName).toBe("BUTTON");
+		expect(button.getAttribute("aria-expanded")).toBe("false");
+		expect(load).not.toHaveBeenCalled();
+		expect(
+			screen.queryByRole("button", { name: /Subtasks of W-3/ }),
+		).toBeNull();
+		fireEvent.click(button);
+		const link = await screen.findByRole("link", { name: /W-2 Copy/ });
+		expect(link.getAttribute("href")).toBe("/tracker/W-2");
+		expect(button.getAttribute("aria-expanded")).toBe("true");
+		expect(
+			document
+				.getElementById(button.getAttribute("aria-controls")!)
+				?.contains(link),
+		).toBe(true);
+		rerender(list());
+		expect(load).toHaveBeenCalledTimes(1);
+		fireEvent.click(button);
+		expect(screen.queryByRole("link", { name: /W-2 Copy/ })).toBeNull();
+	});
+
+	it("follows a Subtask's events without giving it a row", async () => {
+		const load = vi.spyOn(api, "listWorkItems").mockResolvedValue([task]);
+		renderList(list());
+		await toggle();
+		load.mockResolvedValue([
+			{ ...task, subtasks: { done: 1, total: 3, canceled: 1 } },
+		]);
+		act(() =>
+			emitCard({
+				type: "card.created",
+				cardId: 4,
+				payload: { key: "W-4", parentId: 1 },
+			}),
+		);
+		await toggle("Subtasks of W-1: 1 of 3 done, 1 canceled");
+		expect(screen.getAllByTestId(/^tracker-row-/)).toHaveLength(1);
+		load.mockResolvedValue([task]);
+		act(() =>
+			emitCard({ type: "card.deleted", cardId: 4, payload: { key: "W-4" } }),
+		);
+		await toggle();
+	});
 });

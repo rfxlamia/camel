@@ -5,6 +5,7 @@ export { addDays, mondayOf } from "../../shared/gantt/ganttDates";
 // Load transport factories before UI re-exports, which can import the facade.
 export { default as LegacyProjectRedirect } from "./LegacyProjectRedirect";
 export { default as ProjectsPage } from "./ProjectsPage";
+export { TaskSubtasks } from "./TaskSubtasks";
 export { default as TrackerChangelog } from "./TrackerChangelog";
 export { default as TrackerConfirmDialog } from "./TrackerConfirmDialog";
 export {
@@ -91,6 +92,8 @@ export {
 } from "./trackerRowPickerOptions";
 export type {
 	EpicState,
+	SubtaskCounts,
+	SubtaskParent,
 	TrackerEpic,
 	TrackerEvent,
 	TrackerItem,
@@ -103,10 +106,8 @@ export type {
 	WorkItem,
 	WorkItemSource,
 } from "./trackerTypes";
-export {
-	type UnifiedListCatalogs,
-	UnifiedListRow,
-} from "./UnifiedListMetadata";
+export type { UnifiedListCatalogs } from "./UnifiedListMetadata";
+export { UnifiedListRow } from "./UnifiedListRow";
 export { useLiveItemSubscription } from "./useLiveItemSubscription";
 export {
 	type EpicFilter,
@@ -116,6 +117,7 @@ export {
 export { type ProjectEpics, useProjectEpics } from "./useProjectEpics";
 export { useProjectPanel } from "./useProjectPanel";
 export { useProjectView } from "./useProjectView";
+export type { SubtaskSource } from "./useSubtasks";
 export {
 	type TrackerDetailData,
 	useTrackerDetailData,

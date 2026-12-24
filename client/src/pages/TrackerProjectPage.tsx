@@ -30,7 +30,8 @@ export default function TrackerProjectPage() {
 	const { activeWorkspaceId } = useWorkspace();
 	const [view, setView] = useProjectView();
 	const board = useBoard();
-	const { subscribeTrackerEvents, subscribeCardEvents } = board;
+	const { subscribeTrackerEvents, subscribeCardEvents, connectionRevision } =
+		board;
 	const showToast = useShowToast();
 	const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
 	/** Where a new task starts; null while the dialog is closed. */
@@ -55,6 +56,7 @@ export default function TrackerProjectPage() {
 		showToast,
 		subscribeTrackerEvents,
 		subscribeCardEvents,
+		connectionRevision,
 	});
 	const { project, projectItems, statuses, priorities, loadData } = data;
 

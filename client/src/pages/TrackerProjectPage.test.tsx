@@ -3464,3 +3464,31 @@ describe("TrackerProjectPage project settings", () => {
 		});
 	});
 });
+
+describe("Subtasks in a project's List (#476)", () => {
+	it("expands a Task into Subtasks that open their own page", async () => {
+		const task = {
+			...projectItem({ id: 1 }),
+			subtasks: { done: 0, total: 1, canceled: 0 },
+		};
+		mockListWorkItems.mockResolvedValue([task, projectItem({ id: 2 })]);
+		apiMock.listSubtasks.mockResolvedValue([
+			projectItem({ id: 5, title: "Copy" }),
+		]);
+		render(<TrackerProjectPage />);
+		const button = await screen.findByRole("button", {
+			name: "Subtasks of CA-1: 0 of 1 done",
+		});
+		fireEvent.click(button);
+		const link = await screen.findByRole("link", { name: /CA-5 Copy/ });
+		expect(link.getAttribute("href")).toBe("/tracker/CA-5");
+		expect(apiMock.listSubtasks).toHaveBeenCalledWith(7, "CA-1");
+		expect(screen.getAllByTestId(/^tracker-row-/)).toHaveLength(2);
+		// Sorting measures this node; the open Subtasks would make it too tall.
+		const measured = button.closest("[data-sortable-key]");
+		expect(measured).toBeTruthy();
+		expect(measured?.contains(link)).toBe(false);
+		fireEvent.click(button);
+		expect(screen.queryByRole("link", { name: /CA-5 Copy/ })).toBeNull();
+	});
+});
