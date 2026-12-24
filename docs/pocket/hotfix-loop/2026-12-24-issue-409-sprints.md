@@ -62,6 +62,7 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C15a | A column deletion announces each card it removes | — | AC12 | DONE | 13117601 |
 | C15b | Proof of the live updates, and the browser walkthrough | AC12, AC13 | — | DONE | 893710e4 |
 | C16 | Hardening: the API surface test lists the sprint methods | — | — | DONE | b3739a90 |
+| C17 | Hardening: tests for the gaps of the first audit | — | AC2, AC4, AC8 | IN_PROGRESS | — |
 
 C1 creates the whole `tracker_sprints` table. Tests of C3 to C5 insert a running sprint directly. Every server chunk publishes the live event of the writes it adds. Start is not offered in the client before C9, and C10a follows it in the same pull request, so no released version can start a sprint it cannot end.
 
