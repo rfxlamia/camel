@@ -61,6 +61,7 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C15 | SPLIT into C15a and C15b | — | — | SPLIT | — |
 | C15a | A column deletion announces each card it removes | — | AC12 | DONE | 13117601 |
 | C15b | Proof of the live updates, and the browser walkthrough | AC12, AC13 | — | DONE | 893710e4 |
+| C16 | Hardening: the API surface test lists the sprint methods | — | — | DONE | b3739a90 |
 
 C1 creates the whole `tracker_sprints` table. Tests of C3 to C5 insert a running sprint directly. Every server chunk publishes the live event of the writes it adds. Start is not offered in the client before C9, and C10a follows it in the same pull request, so no released version can start a sprint it cannot end.
 
@@ -465,6 +466,19 @@ Runs after C15a, which makes a column deletion publish `card.deleted` for each c
 
 - 2026-12-24 C15b DONE 893710e4. `tracker-sprint-live.integration.test.ts`: 9 passed. `TrackerProjectPage` client test: 179 passed (9 new). Walkthrough `sprints.e2e.mjs`: three runs passed, 8 steps each; all serial tests together: 24 passed, 0 failed, and no project or Task left behind. No product code changed. `make check`, `make typecheck` → exit 0.
 - The sign-in first failed because `card-response.integration.test.ts` had renamed user 1, the demo account, in this worktree's own database. The name was restored there; the code was not at fault.
+
+- 2026-12-24 C16 plan review round 1: APPROVED, notes only.
+
+### C16 reviewed plan
+
+Found by `make test-gate` at close-out: `client/src/api.test.ts` lists every method of `api` and lacks the ones #409 added. The test is a guard against losing a method by accident; the new ones are intended.
+
+1. Add exactly the missing method names to the sorted list in `client/src/api.test.ts`, each checked to have a caller in the client. No product code changes.
+2. Run that test, then the full gate again.
+
+### C16 result
+
+- 2026-12-24 C16 DONE b3739a90. The gate had failed on this test alone (server 1930 passed; client 1 failed, 3539 passed). Now `api.test.ts`: 67 passed.
 
 ## Amendments
 
