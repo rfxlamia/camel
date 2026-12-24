@@ -113,7 +113,7 @@ Because AC7 stays open, the PR says `Refs #478`, not `Closes`, and #478 stays op
   > 5. No schema change, no new file, no new abstraction.
 
   Taken over from round 2: the row is read again after every refusal below 500, not only after a no. The race of F2 is tested with a transaction that holds the deleted link.
-- Close-out round 2 on ea1cd33: `make test-gate` exit 0 (server 1931, client 3705). Integration run: 3 of the agent retry suite failed on a duplicate user id (`users_pkey`, fixed fixture ids against the table's own counter); that suite is not touched here and passes 20 of 20 three times on a fresh database, the other 149 files passed.
+- Close-out round 2 on ea1cd33: `make test-gate` exit 0 (server 1931, client 3705). Integration run: 3 of the agent retry suite failed on a duplicate user id (`users_pkey`, fixed fixture ids against the table's own counter); that suite is not touched here and passes 20 of 20 three times on a fresh database, the other 149 files passed. Independent audit by a third reviewer: AC1-AC5 MET, AC6 pending CI, no closing keyword (AUDIT: PASS).
 
 ## Amendments
 
