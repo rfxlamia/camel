@@ -56,13 +56,11 @@ export function createHarnessFetchRouter<TCard extends Card>({
 		boardAttachments: initialAttachments,
 	};
 
-	const fetchImpl = vi.fn(
-		async (input: RequestInfo | URL, init?: RequestInit) => {
-			const url = resolveFetchUrl(input);
-			const method = (init?.method ?? "GET").toUpperCase();
-			return routeHarnessFetch(state, url, method);
-		},
-	);
+	const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+		const url = resolveFetchUrl(input);
+		const method = (init?.method ?? "GET").toUpperCase();
+		return routeHarnessFetch(state, url, method);
+	});
 
 	return {
 		fetchImpl,
