@@ -130,6 +130,7 @@ export function useTaskPlanning(
 				const updated = await moveTaskInSprint(workspaceId, item, {
 					version: item.version,
 					sprintId,
+					fromSprintId: item.sprintId ?? null,
 					...neighbors,
 				});
 				updateItems((prev) =>

@@ -230,7 +230,7 @@ describe("Tasks in sprints on Planning", () => {
 		);
 		expect(tasksIn("No sprint")).toEqual([]);
 		expect(apiMock.moveTaskInSprint.mock.calls).toEqual([
-			[7, "CA-3", { version: 1, sprintId: 61 }],
+			[7, "CA-3", { version: 1, sprintId: 61, fromSprintId: null }],
 		]);
 		expect(document.activeElement).toBe(mover("CA-3"));
 		expect(
@@ -412,7 +412,10 @@ describe("dragging Tasks on Planning", () => {
 		await open();
 		await drag("CA-3", row("CA-2"));
 		expect(sent()).toEqual([
-			["CA-3", { version: 1, sprintId: 61, beforeKey: "CA-1" }],
+			[
+				"CA-3",
+				{ version: 1, sprintId: 61, fromSprintId: null, beforeKey: "CA-1" },
+			],
 		]);
 		expect(tasksIn("Sprint 1")).toEqual(["CA-1", "CA-3", "CA-2"]);
 	});
@@ -424,8 +427,14 @@ describe("dragging Tasks on Planning", () => {
 		await drag("CA-1", row("CA-2"));
 		expect(tasksIn("Sprint 1")).toEqual(["CA-1", "CA-2"]);
 		expect(sent()).toEqual([
-			["CA-1", { version: 1, sprintId: 61, beforeKey: "CA-2" }],
-			["CA-1", { version: 2, sprintId: 61, afterKey: "CA-2" }],
+			[
+				"CA-1",
+				{ version: 1, sprintId: 61, fromSprintId: 61, beforeKey: "CA-2" },
+			],
+			[
+				"CA-1",
+				{ version: 2, sprintId: 61, fromSprintId: 61, afterKey: "CA-2" },
+			],
 		]);
 	});
 
@@ -434,8 +443,8 @@ describe("dragging Tasks on Planning", () => {
 		await drag("CA-1", header(1));
 		await drag("CA-3", header(0));
 		expect(sent()).toEqual([
-			["CA-1", { version: 1, sprintId: 62 }],
-			["CA-3", { version: 1, sprintId: 61 }],
+			["CA-1", { version: 1, sprintId: 62, fromSprintId: 61 }],
+			["CA-3", { version: 1, sprintId: 61, fromSprintId: null }],
 		]);
 		expect(tasksIn("Sprint 2")).toEqual(["CA-1"]);
 	});
@@ -462,7 +471,10 @@ describe("dragging Tasks on Planning", () => {
 		);
 		await drag("CA-1", header(2));
 		expect(sent()).toEqual([
-			["CA-1", { version: 1, sprintId: null, beforeKey: "CA-3" }],
+			[
+				"CA-1",
+				{ version: 1, sprintId: null, fromSprintId: 61, beforeKey: "CA-3" },
+			],
 		]);
 	});
 

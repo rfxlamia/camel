@@ -141,7 +141,17 @@ describe("moving a Task on Planning", () => {
 		await act(async () => {
 			expect(await move(key, sprintId, placement)).not.toBeNull();
 		});
-		expect(bodies()).toEqual([[key, { version: 1, sprintId, ...neighbors }]]);
+		expect(bodies()).toEqual([
+			[
+				key,
+				{
+					version: 1,
+					sprintId,
+					fromSprintId: id === 4 ? null : 61,
+					...neighbors,
+				},
+			],
+		]);
 		expect(shown).toMatchObject({ sprintId, sprintPosition: at, version: 1 });
 		expect(item(id)).toMatchObject({ sprintId, version: 2 });
 	});
@@ -174,8 +184,14 @@ describe("moving a Task on Planning", () => {
 			await Promise.all([move("CA-3", 61, "up"), move("CA-3", 61, "up")]);
 		});
 		expect(bodies()).toEqual([
-			["CA-3", { version: 1, sprintId: 61, beforeKey: "CA-1" }],
-			["CA-3", { version: 2, sprintId: 61, afterKey: "CA-1" }],
+			[
+				"CA-3",
+				{ version: 1, sprintId: 61, fromSprintId: 61, beforeKey: "CA-1" },
+			],
+			[
+				"CA-3",
+				{ version: 2, sprintId: 61, fromSprintId: 61, afterKey: "CA-1" },
+			],
 		]);
 		expect(order(61)).toEqual([3, 1, 2]);
 	});
@@ -192,7 +208,10 @@ describe("moving a Task on Planning", () => {
 		});
 		await act(async () => void (await move("CA-1", null, "down")));
 		expect(bodies()).toEqual([
-			["CA-1", { version: 1, sprintId: null, beforeKey: "CA-2" }],
+			[
+				"CA-1",
+				{ version: 1, sprintId: null, fromSprintId: null, beforeKey: "CA-2" },
+			],
 		]);
 		expect(order(null)).toEqual([2, 1, 3]);
 		expect(item(3)?.sprintPosition).toBe(3072);
@@ -254,7 +273,10 @@ describe("a move that fails", () => {
 			],
 		]);
 		await act(async () => void (await move("CA-1", null, "end")));
-		expect(bodies().at(-1)).toEqual(["CA-1", { version: 5, sprintId: null }]);
+		expect(bodies().at(-1)).toEqual([
+			"CA-1",
+			{ version: 5, sprintId: null, fromSprintId: 62 },
+		]);
 	});
 
 	it("shows a Task whose sprint is gone without one, at the same version", async () => {

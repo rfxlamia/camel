@@ -53,9 +53,16 @@ export const recordSprint = (
 		| "tracker_sprint_created"
 		| "tracker_sprint_updated"
 		| "tracker_sprint_started"
+		| "tracker_sprint_ended"
 		| "tracker_sprint_deleted",
 	sprint: Sprint,
-	extra: { changed?: string[]; released?: number } = {},
+	extra: {
+		changed?: string[];
+		released?: number;
+		completed?: number;
+		canceled?: number;
+		moved?: number;
+	} = {},
 ) =>
 	recordActivity(trx, actor.user, actor.workspaceId, eventType, {
 		payload: {
@@ -71,40 +78,54 @@ export const readSprint = async (trx: DBTransaction, id: number) =>
 		await selectSprints(trx).where("s.id", "=", id).executeTakeFirstOrThrow(),
 	);
 
-export async function createSprint(
+/** Adds a planned sprint. The caller holds the project row. */
+export async function insertSprint(
+	trx: DBTransaction,
 	actor: SprintActor,
 	projectId: number,
 	{ name, goal = "", startDate = null, endDate = null }: SprintFields,
+): Promise<Sprint> {
+	// Deleted sprints count too: a number is never used twice.
+	const { last } = await trx
+		.selectFrom("tracker_sprints")
+		.select((eb) => eb.fn.max("number").as("last"))
+		.where("project_id", "=", projectId)
+		.executeTakeFirstOrThrow();
+	const number = (last ?? 0) + 1;
+	const { id } = await trx
+		.insertInto("tracker_sprints")
+		.values({
+			project_id: projectId,
+			number,
+			name: name || `Sprint ${number}`,
+			goal,
+			start_date: startDate,
+			end_date: endDate,
+			created_by: actor.user.id,
+		})
+		.returning("id")
+		.executeTakeFirstOrThrow();
+	const sprint = await readSprint(trx, id);
+	await recordSprint(trx, actor, "tracker_sprint_created", sprint);
+	return sprint;
+}
+
+export async function createSprint(
+	actor: SprintActor,
+	projectId: number,
+	fields: SprintFields,
 ): Promise<SprintRefusal | { kind: "ok"; sprint: Sprint }> {
+	const { startDate = null, endDate = null } = fields;
 	return db.transaction().execute(async (trx) => {
 		await shareWorkspaceLock(trx, actor.workspaceId);
 		const refusal =
 			(await lockSprintProject(trx, actor, projectId)) ??
 			dateError({ startDate, endDate });
 		if (refusal) return refusal;
-		// Deleted sprints count too: a number is never used twice.
-		const { last } = await trx
-			.selectFrom("tracker_sprints")
-			.select((eb) => eb.fn.max("number").as("last"))
-			.where("project_id", "=", projectId)
-			.executeTakeFirstOrThrow();
-		const number = (last ?? 0) + 1;
-		const { id } = await trx
-			.insertInto("tracker_sprints")
-			.values({
-				project_id: projectId,
-				number,
-				name: name || `Sprint ${number}`,
-				goal,
-				start_date: startDate,
-				end_date: endDate,
-				created_by: actor.user.id,
-			})
-			.returning("id")
-			.executeTakeFirstOrThrow();
-		const sprint = await readSprint(trx, id);
-		await recordSprint(trx, actor, "tracker_sprint_created", sprint);
-		return { kind: "ok", sprint };
+		return {
+			kind: "ok",
+			sprint: await insertSprint(trx, actor, projectId, fields),
+		};
 	});
 }
 
@@ -161,15 +182,11 @@ export async function updateSprint(
 	});
 }
 
-/**
- * Moves the sprint's Tasks, or only its completed and canceled ones, to "No
- * sprint"; nothing else of them changes.
- */
-export async function releaseTasks(
+/** Holds the sprint's Tasks until commit; fails when another writer has one. */
+export async function lockSprintTasks(
 	trx: DBTransaction,
 	sprintId: number,
-	{ closedOnly = false } = {},
-): Promise<number> {
+): Promise<void> {
 	await trx
 		.selectFrom("cards")
 		.select("id")
@@ -179,6 +196,18 @@ export async function releaseTasks(
 		.forNoKeyUpdate()
 		.noWait()
 		.execute();
+}
+
+/**
+ * Moves the sprint's Tasks, or only its completed and canceled ones, to "No
+ * sprint"; nothing else of them changes.
+ */
+export async function releaseTasks(
+	trx: DBTransaction,
+	sprintId: number,
+	{ closedOnly = false } = {},
+): Promise<number> {
+	await lockSprintTasks(trx, sprintId);
 	// Reads the statuses again: one may have changed just before the lock.
 	const released = await trx
 		.updateTable("cards")

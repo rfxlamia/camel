@@ -35,6 +35,8 @@ export type SprintRefusalCode =
 	| "sprint_running"
 	| "already_started"
 	| "another_running"
+	| "not_running"
+	| "bad_destination"
 	| "version_conflict";
 
 export type SprintActor = {

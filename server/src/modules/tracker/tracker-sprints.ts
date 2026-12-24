@@ -6,6 +6,7 @@ import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { manageRefusal } from "./tracker-project-managers.js";
 import { trackerIdParam } from "./tracker-schemas.js";
+import { endSprint } from "./tracker-sprint-end.js";
 import {
 	listSprints,
 	type SprintActor,
@@ -14,6 +15,7 @@ import {
 } from "./tracker-sprint-rows.js";
 import {
 	sprintCreateBody,
+	sprintEndBody,
 	sprintIdParam,
 	sprintUpdateBody,
 	sprintVersionBody,
@@ -36,6 +38,8 @@ export const SPRINT_REFUSALS: Record<SprintRefusalCode, string> = {
 	sprint_ended: "This sprint has ended and cannot change.",
 	sprint_running: "A running sprint cannot be deleted. End it instead.",
 	already_started: "This sprint has already started.",
+	not_running: "This sprint is not running.",
+	bad_destination: "That sprint can no longer take tasks. Choose another.",
 	another_running: "Another sprint is running. End it first.",
 	version_conflict: "Someone else updated this sprint first.",
 };
@@ -146,5 +150,22 @@ trackerSprintsRouter.post(
 		if (result.kind !== "ok") return sendRefusal(res, result);
 		await announce(req);
 		res.json(result.sprint);
+	},
+);
+
+trackerSprintsRouter.post(
+	`${sprintPath}/end`,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const id = parseWith(sprintIdParam, req.params.id);
+		if (!id.ok) return sendValidationError(res, id.body);
+		const body = parseWith(sprintEndBody, req.body);
+		if (!body.ok) return sendValidationError(res, body.body);
+		const result = await endSprint(actorOf(req), id.data, body.data);
+		if (result.kind === "busy") return res.status(409).json(TASKS_BUSY);
+		if (result.kind !== "ok") return sendRefusal(res, result);
+		await announce(req);
+		const { kind: _kind, ...ended } = result;
+		res.json(ended);
 	},
 );

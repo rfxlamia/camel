@@ -13,6 +13,8 @@ export type SprintChanges = {
 export type TaskSprintMove = {
 	version: number;
 	sprintId: number | null;
+	/** The sprint it was shown in, so that an old view is refused. */
+	fromSprintId: number | null;
 	beforeKey?: string;
 	afterKey?: string;
 };

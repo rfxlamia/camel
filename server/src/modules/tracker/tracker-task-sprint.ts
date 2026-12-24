@@ -24,7 +24,7 @@ export async function moveTaskInSprintHandler(req: Request, res: Response) {
 	const { keyNumber, prefix: usedPrefix } = key.data;
 	const body = parseWith(taskSprintBody, req.body, { fieldErrors: true });
 	if (!body.ok) return sendValidationError(res, body.body);
-	const { version, sprintId, beforeKey, afterKey } = body.data;
+	const { version, sprintId, fromSprintId, beforeKey, afterKey } = body.data;
 
 	const prefix = await workspacePrefix(db, workspaceId);
 	if (!prefix) return res.status(404).json({ error: "Not found" });
@@ -44,6 +44,7 @@ export async function moveTaskInSprintHandler(req: Request, res: Response) {
 		keyNumber,
 		version,
 		sprintId,
+		fromSprintId,
 		beforeKeyNumber,
 		afterKeyNumber,
 	});

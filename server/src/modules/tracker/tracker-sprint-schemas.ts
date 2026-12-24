@@ -62,8 +62,40 @@ export const sprintIdField = intField(SPRINT_ID_MESSAGE)
 export const taskSprintBody = z.strictObject({
 	version: requiredVersion,
 	sprintId: sprintIdField,
+	/** The sprint the person saw the Task in; its end refuses the move. */
+	fromSprintId: sprintIdField.optional(),
 	beforeKey: z.string({ error: "beforeKey must be a string" }).optional(),
 	afterKey: z.string({ error: "afterKey must be a string" }).optional(),
 });
+
+const DESTINATION_MESSAGE = 'moveTo must be a sprint id, "new" or null';
+/** Where open Tasks go: a planned sprint, a new one, or null for "No sprint". */
+const destination = z.union(
+	[z.literal("new"), z.int().positive().max(MAX_ID), z.null()],
+	{ error: DESTINATION_MESSAGE },
+);
+
+/** How a sprint ends: `moveTo` for its open Tasks, `tasks` for single ones. */
+export const sprintEndBody = z.strictObject({
+	version: requiredVersion,
+	moveTo: destination,
+	tasks: z
+		.array(
+			z.strictObject({
+				id: intField("tasks need the id of a task")
+					.positive({ error: "tasks need the id of a task" })
+					.max(MAX_ID, { error: "tasks need the id of a task" }),
+				moveTo: destination,
+			}),
+			{ error: "tasks must be a list" },
+		)
+		.refine(
+			(tasks) => new Set(tasks.map((task) => task.id)).size === tasks.length,
+			{ error: "a task can have one choice" },
+		)
+		.default([]),
+});
+export type SprintDestination = z.output<typeof destination>;
+export type SprintEnding = z.output<typeof sprintEndBody>;
 
 export type SprintFields = z.output<typeof sprintCreateBody>;
