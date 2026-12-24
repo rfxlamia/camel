@@ -15,7 +15,7 @@ Source for all: issue #408 body, "Acceptance criteria". Wording is the issue's o
 |----|-----------|--------|----------|
 | AC1 | Projects have phases only. A phase covers a span or a single day, and a phase without tasks is valid. | FAILING | — |
 | AC2 | A one-day phase shows as a marker on the Timeline. | FAILING | — |
-| AC3 (amended A1) | Each existing milestone can be converted into a phase with the same project, name and dates, after the existing phases. A name that clashes is shown and the user must rename it. Converting again adds no duplicates, and the old table stays for now. | FAILING | — |
+| AC3 (amended A1) | Each existing milestone can be converted into a phase with the same project, name and dates, after the existing phases. A name that clashes is shown and the user must rename it. Converting again adds no duplicates, and the old table stays for now. | PASS | `RUN_INTEGRATION=1 make test-focused ... tracker-milestone-convert.integration.test.ts` → 8 passed @ 102276a3 |
 | AC4 | Milestones are gone from the Timeline, forms, project tour and preset texts. | FAILING | — |
 | AC5 | Phase progress is completed tasks divided by eligible tasks. Canceled work is left out and Subtasks are not counted beside their Task. | FAILING | — |
 | AC6 | The Timeline flags tasks outside their phase dates, tasks held up by an unfinished predecessor, and phases with incomplete dates. | FAILING | — |
@@ -47,7 +47,7 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
-| C1 | `source_milestone_id` column, on-demand conversion endpoint (managers only, name clash reported as 409/400 with the clashing names, rename accepted), API accepts single-day and task-less phases (+403 test) | AC3 | AC1 | TODO | — |
+| C1 | `source_milestone_id` column, on-demand conversion endpoint (managers only, name clash reported as 409/400 with the clashing names, rename accepted), API accepts single-day and task-less phases (+403 test) | AC3 | AC1 | DONE | 102276a3 |
 | C2a | Add-phase form and one-day phase marker on the Timeline | AC1, AC2 | — | TODO | — |
 | C2b | Remove milestone form, markers, hook, tour and preset texts; Driver.js notice "Milestone is no longer used, please convert into phase" with a convert button and rename on clash (managers only) | AC4 | — | TODO | — |
 | C3 | Phase progress (server read + UI) | AC5 | — | TODO | — |
@@ -62,6 +62,10 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 - 2026-12-25 Reviewer returned the draft (RETURN): split C2 and C6, move AC1 to C2a, add link column, define terms. Applied above. Name collision needs a user decision.
 
 - 2026-12-25 Setup: worktree created with OWN_DB=1 (schema change). Ledger drafted.
+
+- 2026-12-25 C1 plan reviewed (REVISE, no CRITICAL; WARNINGs 1-4 applied: lock milestone rows FOR UPDATE, plain unique index with ON CONFLICT (source_milestone_id), SQL lower() clash check plus 23505 backstop, `converted` only in GET). Plan: (1) schema column + unique index + types; (2) POST .../milestones/convert, managers only, 409 name_conflict with conflicts list, atomic; (3) GET adds converted; (4) integration test; (5) test-focused, make check, typecheck.
+- 2026-12-25 C1 DONE 102276a3. Verify: tracker-milestone-convert.integration.test.ts → 8 passed; tracker-milestones.integration.test.ts → 5 passed; make check and make typecheck clean.
+- 2026-12-25 Finding outside scope: `serializePhase`/`formatDate` (tracker-phase-serialize.ts) uses toISOString on a DATE read as a local Date, so a phase date shifts one day back when the server zone is ahead of UTC (seen on WIB: 2026-12-10 returned as 2026-12-09). Pending second opinion before filing; may matter for AC2/AC7 display.
 
 ## Amendments
 
