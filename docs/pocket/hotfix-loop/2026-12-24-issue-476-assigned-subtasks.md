@@ -58,6 +58,7 @@ Left to other issues: conversion, changing a Subtask's parent, archive, guided d
 | C10 | Hardening after audit round 2: a Task cannot leave the workspace or Board of its Subtasks | — | — | DONE | cd567845 |
 | C11 | Hardening after audit round 3: a Subtask's page has its checklist, images and comments | — | — | DONE | 3f76c489 |
 | C12 | Hardening after the bug hunt: no silent save over a teammate's text; an agent-board move with deleted Subtasks answers 400 | — | — | DONE | f6e30836 |
+| C13 | Hardening after PR review: the completion offer is not lost when the last Subtasks close together | — | — | DONE | 91ca13ad |
 
 ## Log
 
@@ -201,5 +202,12 @@ Left to other issues: conversion, changing a Subtask's parent, archive, guided d
   - Tests (written, both fail now): `TrackerDetailPage.test.tsx` "does not overwrite a teammate's change of the drafted field unseen"; `tracker-subtask-writes.integration.test.ts` "refuses to move a Subtask or its Task to an agent board" with a deleted Subtask. Then the client suites, the tracker and board integration suites, `make check`, and close-out again from step 1.
 - 2026-12-24 C12 DONE f6e30836. Verify: both tests failed before (version 4 instead of 2; 500 instead of 400) and pass now; client pages and tracker suites → 798 passed; tracker and board integration suites → 790 of 791, and the one failure, a connection error in the WIP race test, did not come back in 20 runs.
 - 2026-12-24 Final audit, round 5, on 9e4b8044 (last code commit f6e30836) by a new auditor: AUDIT: PASS (AC1 to AC11 MET). Evidence: `make test-gate` → server 1929 and client 3367 passed; `make check` → exit 0; the Subtask e2e → passed; all server integration suites → 2851 passed, 1 failed (a 404 in `focus-session.activity-atomicity`, which passed in five more runs and looks like the port clash of #321). Notes: no test upgrades a database that still has the old type check, and none names phase progress, where a Subtask cannot have a phase.
+- 2026-12-24 PR #523 review, two findings. (1) Medium, valid: the completion offer can be lost when the last Subtasks close within one round trip, which the bug hunt had left unproven. Proven with a failing test; fixed in C13. (2) Low, not changed: an Epic can be marked Done over a canceled Task with an open Subtask. The facts are right, but it is the assumed default "Marking an Epic Done looks at its Tasks only" of the frozen list, so it is left to the owner.
+- 2026-12-24 C13 plan review round 1: APPROVED (0 CRITICAL, 0 WARNING, 5 NOTE). Known limit: a Subtask reopened and closed again while an accepted offer is being stored gives "changed in the meantime" and no new offer. Reviewed plan:
+  - Proven by a failing test: two last Subtasks close within one round trip. The first follow-up reads the Task before the second is stored, the second is dropped as a duplicate, and nobody offers to complete the Task (AC8).
+  - In `client/src/shared/workItemFollowUp.ts`, `offered` becomes a `Map` from the Task to `{ again: boolean }`. A follow-up that finds an entry sets `again` and leaves, as today. `offerToComplete` reads in a loop: clear `again`, read, and read once more only when the Task is not ready and `again` was set meanwhile.
+  - Unchanged: one offer at a time, no new question after the answer, and the second read after a yes in `completeOffered`.
+  - Tests: `workItemFollowUp.test.tsx` "offers when the last Subtask closes while an older read is on its way" (two reads, one offer); the existing "asks once when two Subtasks close together" stays. Then the client suite, `make check`, `make test-gate`, and an independent check of the diff.
+- 2026-12-24 C13 DONE 91ca13ad. Verify: the new test failed before (one read, no offer) and passes now; `make test-gate` → server 1929 and client 3368 passed; `make check` → exit 0.
 
 ## Amendments
