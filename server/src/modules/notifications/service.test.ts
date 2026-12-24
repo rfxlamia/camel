@@ -20,7 +20,7 @@ import {
 import { seedTrackerVocabulary } from "../../core/tracker-vocabulary-seed.js";
 import { db } from "../../db/kysely.js";
 import { domainBus, EVENTS } from "../../events.js";
-import { initNotificationService } from "./service.js";
+import { initNotificationService, registerPush } from "./service.js";
 
 let workspaceId: number;
 let actorId: number;
@@ -404,6 +404,41 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					.where("user_id", "in", [memberAId, memberBId])
 					.execute();
 			});
+		});
+
+		it("pushes a request for an estimate with the key that opens it", async () => {
+			const push = vi.fn();
+			registerPush(push);
+			await db
+				.updateTable("cards")
+				.set({ key_number: 7 })
+				.where("id", "=", cardId)
+				.execute();
+			domainBus.emit(EVENTS.ESTIMATES_ASKED, {
+				type: EVENTS.ESTIMATES_ASKED,
+				workspaceId,
+				actorId,
+				payload: {
+					userId: assigneeId,
+					actorDisplayName: "Actor",
+					tasks: 1,
+					about: { cardId, title: "Fix login bug" },
+					dueDate: null,
+				},
+			});
+			await vi.waitFor(() =>
+				expect(push).toHaveBeenCalledWith(
+					assigneeId,
+					workspaceId,
+					expect.objectContaining({
+						type: "estimate_request",
+						title: "Actor asked for your estimate",
+						body: "Fix login bug",
+						card_id: cardId,
+						task_key: expect.stringMatching(/^[A-Z]+-7$/),
+					}),
+				),
+			);
 		});
 	},
 );

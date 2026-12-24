@@ -17,4 +17,5 @@ export const EVENTS = {
 	SYSTEM_ALERT: "system:alert",
 	CARD_DELETED: "card:deleted",
 	COMMENT_CREATED: "comment:created",
+	ESTIMATES_ASKED: "estimates:asked",
 } as const;

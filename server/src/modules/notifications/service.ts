@@ -2,6 +2,7 @@ import { db } from "../../db/kysely.js";
 import { type DomainEvent, domainBus, EVENTS } from "../../events.js";
 import { logger } from "../../lib/logger.js";
 import { notifyCommentRecipients } from "./comment-notifications.js";
+import { notifyEstimatesAsked } from "./estimate-notifications.js";
 
 type PushFn = (
 	userId: number,
@@ -22,6 +23,8 @@ async function insertNotification(params: {
 	body?: string;
 	cardId?: number | null;
 	boardId?: number | null;
+	sprintId?: number;
+	projectId?: number;
 	actorId?: number | null;
 }): Promise<Record<string, unknown> | null> {
 	try {
@@ -35,6 +38,8 @@ async function insertNotification(params: {
 				body: params.body ?? null,
 				card_id: params.cardId ?? null,
 				board_id: params.boardId ?? null,
+				sprint_id: params.sprintId ?? null,
+				project_id: params.projectId ?? null,
 				actor_id: params.actorId ?? null,
 			})
 			.returningAll()
@@ -199,6 +204,15 @@ const onCommentCreated = (event: DomainEvent): void => {
 	});
 };
 
+const onEstimatesAsked = (event: DomainEvent): void => {
+	notifyEstimatesAsked(event, {
+		insert: insertNotification,
+		push: (userId, workspaceId, row) => pushFn(userId, workspaceId, row),
+	}).catch((err) => {
+		logger.error({ err }, "Failed to tell someone they were asked to estimate");
+	});
+};
+
 export function initNotificationService(): () => void {
 	domainBus.on(EVENTS.CARD_ASSIGNED, onCardAssigned);
 	domainBus.on(EVENTS.CARD_DUE_DATE_CHANGED, onCardDueDateChanged);
@@ -207,6 +221,7 @@ export function initNotificationService(): () => void {
 	domainBus.on(EVENTS.CARD_DELETED, onCardDeleted);
 	domainBus.on(EVENTS.SYSTEM_ALERT, onSystemAlertHandler);
 	domainBus.on(EVENTS.COMMENT_CREATED, onCommentCreated);
+	domainBus.on(EVENTS.ESTIMATES_ASKED, onEstimatesAsked);
 	return () => {
 		domainBus.off(EVENTS.CARD_ASSIGNED, onCardAssigned);
 		domainBus.off(EVENTS.CARD_DUE_DATE_CHANGED, onCardDueDateChanged);
@@ -215,5 +230,6 @@ export function initNotificationService(): () => void {
 		domainBus.off(EVENTS.CARD_DELETED, onCardDeleted);
 		domainBus.off(EVENTS.SYSTEM_ALERT, onSystemAlertHandler);
 		domainBus.off(EVENTS.COMMENT_CREATED, onCommentCreated);
+		domainBus.off(EVENTS.ESTIMATES_ASKED, onEstimatesAsked);
 	};
 }

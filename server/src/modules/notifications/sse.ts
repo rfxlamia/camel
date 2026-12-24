@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { db } from "../../db/kysely.js";
+import { withTaskKeys } from "./estimate-notifications.js";
 
 interface SseClient {
 	userId: number;
@@ -37,7 +38,7 @@ export async function sseNotificationHandler(
 			.where("id", ">", lastEventId)
 			.orderBy("id")
 			.execute();
-		for (const row of rows) {
+		for (const row of await withTaskKeys(rows)) {
 			res.write(
 				`id: ${row.id}\nevent: notification.created\ndata: ${JSON.stringify(row)}\n\n`,
 			);

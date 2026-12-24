@@ -1635,6 +1635,26 @@ CREATE TABLE IF NOT EXISTS card_time_estimates (
 CREATE INDEX IF NOT EXISTS idx_card_time_estimates_user
   ON card_time_estimates (user_id);
 
+-- Who was asked for a missing part (#410), once per item and person until it is
+-- answered: when the part becomes known, in whatever way. Whether a request
+-- still applies is decided when it is read. The draft is for its person alone.
+CREATE TABLE IF NOT EXISTS card_estimate_requests (
+  id             SERIAL PRIMARY KEY,
+  card_id        INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  requested_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  requested_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  due_date       DATE,
+  draft_minutes  INTEGER CHECK (draft_minutes BETWEEN 0 AND 599999),
+  -- The deadline day on which the person was reminded, or asked.
+  reminded_on    DATE,
+  answered_at    TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_card_estimate_requests_open
+  ON card_estimate_requests (card_id, user_id) WHERE answered_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_card_estimate_requests_user
+  ON card_estimate_requests (user_id) WHERE answered_at IS NULL;
+
 -- What a Task counts: its assignees' parts or its Subtasks, never both.
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS time_source TEXT NOT NULL
   DEFAULT 'assignees';

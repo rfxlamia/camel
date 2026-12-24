@@ -8,6 +8,7 @@ import { loadCardAssigneesForCards } from "../../lib/card-assignees.js";
 import type { EstimateFigures } from "../../lib/work-item-estimates.js";
 import { findWorkItemByKeyNumber } from "../../lib/work-item-response.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
+import { missingParts } from "./tracker-estimate-missing.js";
 import { workspacePrefix } from "./tracker-item-route-helpers.js";
 import { loadProjectAccess } from "./tracker-project-managers.js";
 
@@ -36,6 +37,8 @@ export type ItemEstimate = EstimateFigures & {
 	}[];
 	/** The Subtasks that count: neither deleted nor canceled. */
 	subtasks: (EstimateFigures & { id: number; key: string; title: string })[];
+	/** What the viewer is asked for here, with their own draft; else null. */
+	request: { dueDate: string | null; draft: number | null } | null;
 };
 
 export type EstimateRefusal =
@@ -50,6 +53,8 @@ export type EstimateItem = {
 	column_id: number | null;
 	source: TimeSource;
 	canManage: boolean;
+	/** Whom `canManage` and the estimate's `request` are about. */
+	viewerId: number;
 	parent: { id: number; keyNumber: number; onBoard: boolean } | null;
 };
 
@@ -101,6 +106,7 @@ export async function findEstimateItem(
 			column_id: row.column_id,
 			source: time_source,
 			canManage: accessTo(projectId).canManage,
+			viewerId: user.id,
 			parent: parent && {
 				id: parent.id,
 				keyNumber: parent.key_number!,
@@ -147,10 +153,27 @@ async function loadParts(dbExec: DBExecutor, cardId: number) {
 	return new Map(rows.map((row) => [row.user_id, row.minutes]));
 }
 
+/** The request that this person has for the item, while it applies. */
+export async function loadOwnRequest(
+	dbExec: DBExecutor,
+	cardId: number,
+	userId: number,
+): Promise<ItemEstimate["request"]> {
+	const { rows } = await sql<{ dueDate: string | null; draft: number | null }>`
+		SELECT to_char(r.due_date, 'YYYY-MM-DD') AS "dueDate",
+			r.draft_minutes AS draft
+		FROM card_estimate_requests AS r
+		JOIN ${missingParts} AS m
+			ON m.card_id = r.card_id AND m.user_id = r.user_id
+		WHERE r.card_id = ${cardId} AND r.user_id = ${userId}
+			AND r.answered_at IS NULL`.execute(dbExec);
+	return rows[0] ?? null;
+}
+
 export async function loadEstimate(
 	dbExec: DBExecutor,
 	workspaceId: number,
-	{ id, source, canManage }: EstimateItem,
+	{ id, source, canManage, viewerId }: EstimateItem,
 ): Promise<ItemEstimate> {
 	const assignees = (await loadCardAssigneesForCards(dbExec, [id])).get(id);
 	const parts = await loadParts(dbExec, id);
@@ -185,5 +208,7 @@ export async function loadEstimate(
 		})),
 	};
 	const token = createHash("sha256").update(JSON.stringify(shown));
-	return { ...shown, canManage, token: token.digest("hex") };
+	// The request is the viewer's own business, so no preview depends on it.
+	const request = await loadOwnRequest(dbExec, id, viewerId);
+	return { ...shown, canManage, request, token: token.digest("hex") };
 }

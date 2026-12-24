@@ -8,25 +8,24 @@ import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { divideEstimate, switchSource } from "./tracker-estimate-manage.js";
 import {
-	type EstimateActor,
-	findEstimateItem,
-	loadEstimate,
-} from "./tracker-estimate-store.js";
+	actorOf,
+	MAX_MINUTES,
+	sendRefusal,
+} from "./tracker-estimate-replies.js";
+import { trackerEstimateRequestsRouter } from "./tracker-estimate-requests.js";
+import { findEstimateItem, loadEstimate } from "./tracker-estimate-store.js";
 import {
-	type EstimateWriteRefusal,
 	type EstimateWriteResult,
 	savePart,
 } from "./tracker-estimate-write.js";
 import { publishItemUpdate } from "./tracker-item-changed.js";
 import { workspacePrefix } from "./tracker-item-route-helpers.js";
-import { manageRefusal } from "./tracker-project-managers.js";
 import { parseTrackerKey, trackerIdParam } from "./tracker-schemas.js";
 
 export const trackerEstimatesRouter = Router({ mergeParams: true });
+trackerEstimatesRouter.use(trackerEstimateRequestsRouter);
 
 const estimatePath = "/tracker/items/:key/estimate";
-/** 9,999 hours and 59 minutes. */
-const MAX_MINUTES = 599_999;
 
 const userIdParam = trackerIdParam("invalid user id");
 const wholeMinutes = (error: string) =>
@@ -58,37 +57,6 @@ const sourceBody = z.strictObject({
 		error: "source must be assignees or subtasks",
 	}),
 	token: tokenField,
-});
-
-const REFUSALS = {
-	estimates_off: "Time estimates are off for this task's project.",
-	adds_up_subtasks: "This task adds up its Subtasks. Estimate those instead.",
-	estimate_changed: "Someone else changed this estimate first.",
-} as const;
-
-function sendRefusal(
-	res: Response,
-	refusal: EstimateWriteRefusal,
-	action = "change other people's estimates",
-) {
-	switch (refusal.kind) {
-		case "not_found":
-			return res.status(404).json({ error: "Not found" });
-		case "forbidden":
-			return res.status(403).json(manageRefusal(action));
-		case "invalid":
-			return sendValidationError(res, { error: refusal.error });
-		case "refused":
-			return res
-				.status(409)
-				.json({ error: REFUSALS[refusal.code], code: refusal.code });
-	}
-}
-
-const actorOf = (req: Request): EstimateActor => ({
-	user: req.user!,
-	role: req.workspace!.role,
-	workspaceId: req.workspace!.workspaceId,
 });
 
 /** Sends the new estimate, after telling others about it. */

@@ -15,6 +15,7 @@ export type Estimate = Figures & {
 	canManage: boolean;
 	sources: Record<"assignees" | "subtasks", Figures>;
 	token: string;
+	request: { dueDate: string | null; draft: number | null } | null;
 	people: (Person & { minutes: number | null })[];
 	subtasks: (Figures & { id: number; key: string; title: string })[];
 };

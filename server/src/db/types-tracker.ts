@@ -118,7 +118,21 @@ export interface TrackerVocabularies {
 	workspace_id: number;
 }
 
+/** One person asked for one missing part; see `card_estimate_requests`. */
+export interface CardEstimateRequests {
+	answered_at: Timestamp | null;
+	card_id: number;
+	draft_minutes: number | null;
+	due_date: Timestamp | null;
+	id: Generated<number>;
+	reminded_on: Timestamp | null;
+	requested_at: Generated<Timestamp>;
+	requested_by: number | null;
+	user_id: number;
+}
+
 export interface TrackerTables {
+	card_estimate_requests: CardEstimateRequests;
 	card_time_estimates: CardTimeEstimates;
 	tracker_dependencies: TrackerDependencies;
 	tracker_phases: TrackerPhases;

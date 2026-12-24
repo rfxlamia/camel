@@ -1,5 +1,6 @@
 // #410: saves what one assignee estimates. The card keeps its version, so two
 // assignees who each save their own part never conflict.
+import { sql } from "kysely";
 import { type DBTransaction, db } from "../../db/kysely.js";
 import { retryWhileBusy } from "../../lib/retry-while-busy.js";
 import {
@@ -36,6 +37,7 @@ type PartInput = {
 	from: number | null;
 };
 
+/** Stores a part; one that becomes known answers the request for it. */
 export async function storePart(
 	trx: DBTransaction,
 	cardId: number,
@@ -56,6 +58,13 @@ export async function storePart(
 		.onConflict((oc) =>
 			oc.columns(["card_id", "user_id"]).doUpdateSet({ minutes }),
 		)
+		.execute();
+	await trx
+		.updateTable("card_estimate_requests")
+		.set({ answered_at: sql`now()` })
+		.where("card_id", "=", cardId)
+		.where("user_id", "=", userId)
+		.where("answered_at", "is", null)
 		.execute();
 }
 
