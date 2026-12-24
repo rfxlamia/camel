@@ -1,0 +1,310 @@
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../../api";
+import Toast from "../../shared/Toast";
+import { ToastProvider, useToastState } from "../../shared/ToastContext";
+import type { Card, Column, WorkItem } from "../../types";
+import { BoardPageSurface } from "./BoardPageSurface";
+
+const workspace = vi.hoisted(() => ({
+	id: 7,
+	viewMode: "board" as "board" | "list" | "timeline",
+}));
+
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({
+		activeWorkspaceId: workspace.id,
+		activeWorkspace: { id: workspace.id, timezone: "UTC" },
+		boardViewMode: workspace.viewMode,
+		setBoardViewMode: vi.fn(),
+	}),
+}));
+
+const BACKLOG = {
+	id: 1,
+	kind: "status" as const,
+	name: "Backlog",
+	position: 1,
+	colour: "",
+	category: "backlog" as const,
+};
+
+function card(id: number, title: string, overrides: Partial<Card> = {}): Card {
+	return {
+		id,
+		key: `CAM-${id}`,
+		columnId: 1,
+		title,
+		description: "",
+		position: id,
+		version: 1,
+		createdAt: "2026-12-01T00:00:00Z",
+		updatedAt: "2026-12-01T00:00:00Z",
+		startedAt: null,
+		doneAt: null,
+		dueDate: null,
+		assignees: [],
+		...overrides,
+	};
+}
+
+function column(id: number, title: string, cards: Card[]): Column {
+	return {
+		id,
+		title,
+		position: id,
+		wipLimit: null,
+		policy: "",
+		isDone: false,
+		statusRole: "backlog",
+		isSignable: false,
+		signableAssigneeId: null,
+		color: null,
+		cards,
+	};
+}
+
+/** A task without a column, as `GET /work-items` returns it. */
+function loose(
+	id: number,
+	title: string,
+	overrides: Partial<WorkItem> = {},
+): WorkItem {
+	return {
+		id,
+		key: `CAM-${id}`,
+		source: "tracker",
+		title,
+		description: "",
+		projectId: null,
+		status: BACKLOG,
+		priority: null,
+		labels: [],
+		assignees: [],
+		version: 1,
+		createdAt: "2026-12-01T00:00:00Z",
+		updatedAt: "2026-12-01T00:00:00Z",
+		...overrides,
+	};
+}
+
+const board = [
+	column(1, "Ready", [card(1, "Fix login")]),
+	column(2, "Doing", [card(2, "Polish header")]),
+];
+/** The same cards as List rows. */
+const placed = board.flatMap(({ id, cards }) =>
+	cards.map(
+		(row) =>
+			({ ...row, source: "board", columnId: id, status: BACKLOG }) as WorkItem,
+	),
+);
+
+function Page({
+	columns,
+	tick = 1,
+	project,
+}: {
+	columns: Column[] | null;
+	/** Goes up with every loaded board. */
+	tick?: number;
+	project?: Parameters<typeof BoardPageSurface>[0]["project"];
+}) {
+	const toast = useToastState();
+	return (
+		<>
+			<BoardPageSurface
+				project={project}
+				board={{
+					columns,
+					setColumns: vi.fn(),
+					showSubtasks: false,
+					setShowSubtasks: vi.fn(),
+					metrics: null,
+					activity: [],
+					loadError: false,
+					refreshTick: tick,
+					refresh: async () => {},
+					cancelScheduledRefresh: () => {},
+					saveCard: async () => "saved",
+					deleteCard: async () => {},
+					agentEvents: [],
+					connectionRevision: 0,
+					clearAgentEvents: () => {},
+					clearFollowUpAgentEvents: () => {},
+					ticketIntakeEvents: [],
+					subscribeTrackerEvents: () => () => {},
+					subscribeFocusEvents: () => () => {},
+					subscribeCardEvents: () => () => {},
+					subscribeMembershipEvents: () => () => {},
+					refreshTrackerList: () => {},
+					registerRefreshTrackerList: () => {},
+				}}
+			/>
+			<output data-testid="location">{useLocation().pathname}</output>
+			{toast && <Toast {...toast} />}
+		</>
+	);
+}
+
+type PageProps = Parameters<typeof Page>[0];
+
+async function open(props: PageProps = { columns: board }) {
+	const view = (next: PageProps) => (
+		<MemoryRouter>
+			<ToastProvider>
+				<Page {...next} />
+			</ToastProvider>
+		</MemoryRouter>
+	);
+	let result: ReturnType<typeof render> | undefined;
+	await act(async () => {
+		result = render(view(props));
+	});
+	return (next: PageProps) => act(async () => result?.rerender(view(next)));
+}
+
+const list = () => vi.mocked(api.listWorkItems);
+const group = () => screen.queryByRole("region", { name: "Unplaced" });
+const tasks = () =>
+	within(group()!)
+		.getAllByRole("link")
+		.map((link) => link.getAttribute("href"));
+
+beforeEach(() => {
+	workspace.id = 7;
+	workspace.viewMode = "board";
+	vi.spyOn(api, "listWorkItems").mockResolvedValue([
+		...placed,
+		loose(31, "Old idea"),
+		loose(32, "Older idea"),
+	]);
+	vi.spyOn(api, "getWorkspaceMembers").mockResolvedValue({ members: [] });
+	vi.spyOn(api, "listTrackerVocabularies").mockResolvedValue([]);
+	vi.spyOn(api, "listTrackerProjects").mockResolvedValue([]);
+	vi.spyOn(api, "listWorkspaceSprints").mockResolvedValue({ sprints: [] });
+});
+
+afterEach(() => {
+	cleanup();
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
+
+describe("Unplaced on the workspace Board (#490)", () => {
+	it("comes first and holds only the tasks without a column", async () => {
+		await open();
+		expect(
+			screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+		).toEqual(["Unplaced", "Ready", "Doing"]);
+		expect(tasks()).toEqual(["/tracker/CAM-31", "/tracker/CAM-32"]);
+		expect(screen.getAllByText("Fix login")).toHaveLength(1);
+	});
+
+	it("is absent when every task has a column", async () => {
+		list().mockResolvedValue(placed);
+		await open();
+		expect(list()).toHaveBeenCalled();
+		expect(group()).toBeNull();
+	});
+
+	it("opens a task by its key and offers no way to drag it", async () => {
+		await open();
+		const link = within(group()!).getByRole("link", { name: /Old idea/ });
+		expect(link.getAttribute("draggable")).toBe("false");
+		expect(link.closest('[aria-roledescription="sortable"]')).toBeNull();
+		fireEvent.click(link);
+		expect(screen.getByTestId("location").textContent).toBe("/tracker/CAM-31");
+	});
+
+	it("shows beside the templates when the workspace has no columns", async () => {
+		list().mockResolvedValue([loose(31, "Old idea")]);
+		await open({ columns: [] });
+		expect(tasks()).toEqual(["/tracker/CAM-31"]);
+		expect(screen.getByText("Start blank instead")).toBeTruthy();
+		expect(screen.getByRole("button", { name: /^Filters/ })).toBeTruthy();
+	});
+
+	it("lets go of a task that got a column elsewhere, and never shows it twice", async () => {
+		const update = await open();
+		const withIdea = [
+			column(1, "Ready", [...board[0].cards, card(31, "Old idea")]),
+			board[1],
+		];
+		// The board arrives before the list does.
+		list().mockReturnValue(new Promise(() => {}));
+		await update({ columns: withIdea, tick: 2 });
+		expect(tasks()).toEqual(["/tracker/CAM-32"]);
+
+		list().mockResolvedValue([...placed, loose(32, "Older idea, renamed")]);
+		await update({ columns: withIdea, tick: 3 });
+		expect(within(group()!).getByText("Older idea, renamed")).toBeTruthy();
+		expect(screen.getAllByText("Old idea")).toHaveLength(1);
+	});
+
+	it("ignores an answer that a newer one overtook", async () => {
+		const replies: ((rows: WorkItem[]) => void)[] = [];
+		list().mockImplementation(
+			() => new Promise((resolve) => void replies.push(resolve)),
+		);
+		const update = await open();
+		await update({ columns: board, tick: 2 });
+		await act(async () => replies[1]([loose(32, "Newer")]));
+		await act(async () => replies[0]([loose(31, "Older")]));
+		expect(tasks()).toEqual(["/tracker/CAM-32"]);
+	});
+
+	it("never shows another workspace's tasks", async () => {
+		const update = await open();
+		let reply: (rows: WorkItem[]) => void = () => {};
+		list().mockReturnValue(
+			new Promise((resolve) => {
+				reply = resolve;
+			}),
+		);
+		workspace.id = 8;
+		await update({ columns: null, tick: 1 });
+		await update({ columns: [column(9, "Other", [])], tick: 2 });
+		expect(group()).toBeNull();
+		await act(async () => reply([loose(81, "Theirs")]));
+		expect(tasks()).toEqual(["/tracker/CAM-81"]);
+	});
+
+	it("says once that they could not load, then shows them when they do", async () => {
+		vi.useFakeTimers();
+		list().mockRejectedValue(new Error("Offline"));
+		const update = await open();
+		const message = "Couldn't load tasks without a column.";
+		expect(screen.getByText(message)).toBeTruthy();
+		await act(async () => vi.advanceTimersByTime(60_000));
+		await update({ columns: board, tick: 2 });
+		expect(screen.queryByText(message)).toBeNull();
+
+		list().mockResolvedValue([loose(31, "Old idea")]);
+		await update({ columns: board, tick: 3 });
+		expect(tasks()).toEqual(["/tracker/CAM-31"]);
+
+		list().mockRejectedValue(new Error("Offline"));
+		await update({ columns: board, tick: 4 });
+		expect(tasks()).toEqual(["/tracker/CAM-31"]);
+		expect(screen.queryByText(message)).toBeNull();
+	});
+
+	it("asks for nothing on a project Board or before the columns are there", async () => {
+		const update = await open({ columns: null, tick: 0 });
+		await update({
+			columns: board,
+			project: { id: 5, unplaced: [loose(33, "Mine")] },
+		});
+		expect(tasks()).toEqual(["/tracker/CAM-33"]);
+		expect(list()).not.toHaveBeenCalled();
+	});
+});

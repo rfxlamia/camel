@@ -448,8 +448,9 @@ describe("workspace Tasks filtered by project (#479)", () => {
 		]),
 	];
 	const unplaced = (id: number, title: string, projectId: number) => ({
-		...card(id, title, { projectId }),
+		...card(id, title, { projectId, key: `W-${id}` }),
 		source: "tracker",
+		status: { ...BUG, id: 1, kind: "status", name: "Backlog" },
 		columnId: null,
 	});
 
@@ -486,9 +487,9 @@ describe("workspace Tasks filtered by project (#479)", () => {
 			expect(
 				screen.getByRole("button", { name: "Filters, 1 active" }),
 			).toBeTruthy();
-			// Items without a column exist in List only, and follow the filter.
+			// Tasks without a column follow the filter; Timeline has none yet.
 			expect(screen.queryAllByText("Launch idea"), mode).toHaveLength(
-				mode === "list" ? 1 : 0,
+				mode === "timeline" ? 0 : 1,
 			);
 			expect(screen.queryByText("Support idea"), mode).toBeNull();
 		}

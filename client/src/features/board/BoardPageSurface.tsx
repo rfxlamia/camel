@@ -24,9 +24,8 @@ import { WorkspaceBoardList } from "./UnifiedBoardList";
 import { useBoardDragInteractions } from "./useBoardDragInteractions";
 import { useBoardFilterState } from "./useBoardFilterState";
 import { useBoardPageActions } from "./useBoardPageActions";
+import { useUnplacedTasks } from "./useUnplacedTasks";
 import { useWorkspaceSprints } from "./useWorkspaceSprints";
-
-const NO_ITEMS: readonly WorkItem[] = [];
 
 export function BoardPageSurface({
 	board,
@@ -85,7 +84,12 @@ export function BoardPageSurface({
 		project ? null : activeWorkspaceId,
 		board,
 	);
-	const unplaced = project?.unplaced ?? NO_ITEMS;
+	// List loads its own rows, those without a column too.
+	const workspaceUnplaced = useUnplacedTasks(
+		project || boardViewMode === "list" ? null : activeWorkspaceId,
+		board,
+	);
+	const unplaced = project?.unplaced ?? workspaceUnplaced;
 	// A task without a column keeps its due date in `endDate`.
 	const visibleUnplaced = cardFilter
 		? unplaced.filter((item) => cardFilter({ ...item, dueDate: item.endDate }))

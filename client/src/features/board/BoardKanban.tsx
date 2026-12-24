@@ -42,7 +42,7 @@ export function BoardKanban({
 	/** Keeps one project's cards (#480); omit on workspace Tasks. */
 	scope?: (card: Card) => boolean;
 	cardFilter?: (card: Card) => boolean;
-	/** A project's tasks without a column (#480), already filtered. */
+	/** The tasks without a column (#480, #490), already filtered. */
 	unplaced?: readonly WorkItem[];
 	onOpenCard: (card: Card) => void;
 	onSaveCard: CardSaveHandler;
@@ -118,7 +118,14 @@ export function BoardKanban({
 					/>
 				</div>
 			) : columns.length === 0 ? (
-				<div className="flex h-full items-center justify-center">
+				<div
+					className={
+						unplaced.length > 0
+							? "flex min-h-full flex-col gap-5 sm:h-full sm:flex-row sm:items-start"
+							: "flex h-full items-center justify-center"
+					}
+				>
+					<BoardUnplacedGroup items={unplaced} />
 					{startBlank ? (
 						<EmptyState
 							icon={Columns3}
