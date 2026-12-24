@@ -21,7 +21,7 @@ Scenario numbers point to the spec. An AC holds only when every scenario it name
 | AC4 | Change a running sprint: S3.7, S3.7b, S3.8, S3.9. Check: server integration tests: adding and taking out by a member who is not a manager records actor, time and direction, also for a Task created in the running sprint; taking out a completed Task with a stale version gets 409; completing, reopening and canceling record their time and the Task stays; one test per write path (Board PATCH, move and delete; Tracker PATCH and delete; My Work; column change and column deletion; GitHub; project deletion for planned sprints; reopening a completed Task by creating or reopening a Subtask under it); deleting a workspace that has a running sprint with Tasks succeeds; every departure path (Board PATCH and delete, Tracker PATCH and delete, column deletion, project deletion) clears the sprint of a Task in a planned sprint, and each path a member can trigger on a running sprint records that member as actor. Client tests on Planning: taking out a completed Task asks, canceling the question changes nothing, and a canceled Task does not ask. | PASS | See "C9 result" (b5c3502f) |
 | AC5 | End: S4.1 to S4.9. Starting an ended sprint is refused with 409 and changes nothing. Check: server integration tests; S4.3 with a forced failure after the new sprint is created that leaves no change; S4.7 with repeated concurrent completes, adds and moves, asserting after each run no 500, no open Task left in the ended sprint, and a history that matches what each response reported; client test for the summary and choices. | PASS | See "C10a result" (6c92263d) |
 | AC6 | History: S5.1, S5.2. Check: server integration test that reads the history, applies every change S5.2 names and reads the same again; client test. | PASS | See "C10b result" (5efc19fa) |
-| AC7 | Notify managers: S6.1 to S6.5. Check: server integration tests, S6.2 also with concurrent changes, S6.5 with one test per departure path (Board PATCH and delete, Tracker PATCH and delete, column deletion), each also showing that the actor is not notified; client test for the text and the link. | FAILING | — |
+| AC7 | Notify managers: S6.1 to S6.5. Check: server integration tests, S6.2 also with concurrent changes, S6.5 with one test per departure path (Board PATCH and delete, Tracker PATCH and delete, column deletion), each also showing that the actor is not notified; client test for the text and the link. | PASS | See "C11 result" (1d5ccc35) |
 | AC8 | Reminders: S6.6. Check: server integration tests with a workspace time zone other than UTC: start-day and end-day reminders, none for a sprint already started on its start day, recipients per S6.4, and one reminder when two runs happen at once; client test that a reminder opens the project's Planning. | FAILING | — |
 | AC9 | Filter by sprint: S7.1 to S7.3. Check: client tests for the project and workspace views. | FAILING | — |
 | AC10 | Turn off and on, and project deletion: S1.10, S8.1 to S8.4 with S8.1b, S9.1, S9.2. Check: server integration tests, S1.10 with one refusal each for create, edit, delete, start, end, assign, order and take out, S8.1b with concurrent requests; client tests, also that the settings and preset dialogs no longer say sprints are still being built. | FAILING | — |
@@ -51,8 +51,8 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C9 | Client: start, overdue, the question before taking out a completed Task | AC3, AC4 | AC1, AC12 | DONE | b5c3502f |
 | C10a | Client: End sprint with summary and choices | AC1, AC5 | AC12 | DONE | 6c92263d |
 | C10b | Client: history of ended sprints | AC6 | AC12 | DONE | 5efc19fa |
-| C11 | Notifications to managers, server and inbox | AC7 | — | IN_PROGRESS | — |
-| C12 | Reminders on the planned start and end day | AC8 | AC10 | TODO | — |
+| C11 | Notifications to managers, server and inbox | AC7 | — | DONE | 1d5ccc35 |
+| C12 | Reminders on the planned start and end day | AC8 | AC10 | IN_PROGRESS | — |
 | C13 | Sprint filter in the project and workspace views, with the server list of running and planned sprints it needs | AC9 | AC10 | TODO | — |
 | C14a | Client: Sprint field on the Task page | AC11 | AC10 | TODO | — |
 | C14b | Client: everything hidden when off, history kept; settings and preset texts | AC10 | — | TODO | — |
@@ -310,6 +310,26 @@ Files: `TrackerEndedSprints.tsx` (new), `TrackerPlanningPanel.tsx`, `TrackerSpri
 - A drag test from C9 failed in about half of its runs: dnd-kit swallows clicks for 50ms after a drag, and the test clicked sooner. The test now waits; people are slower than that.
 - Browser, made-up data: Sprint 1 showed its goal, dates, a completed Task and one that moved to Sprint 2; no sideways scrolling at 390px.
 - AC6: server part in "C8 result", client part here. Checked again at the closing gate.
+
+- 2026-12-24 C11 plan review round 1: APPROVED, 0 CRITICAL, 3 WARNING, all applied: the time is taken after the lock, each sprint and actor gets a transaction of its own, and an update is sent without a stream id.
+- 2026-12-24 C11 accepted: a notice comes up to 5 seconds after the change. With several server processes, an open page gets it live only from the process that sent it, like the other scheduled notices; the list always has it. An update that a disconnected page misses shows after the next load.
+
+### C11 reviewed plan
+
+1. **From the log, not from the write paths.** The trigger already writes one `added` or `removed` row with its actor for every path (C6b), so nothing is added to those paths. `tracker_sprint_events` gains `noticed_at` (NULL until handled) with a partial index on unhandled `added`/`removed` rows that have an actor. `notifications` gains `sprint_id` and `project_id` (foreign keys, SET NULL) and an index for the lookup below.
+2. **`sendSprintChangeNotices()`**, new `modules/notifications/sprint-changes.ts`, started by `background-jobs.ts` every 5 seconds. One transaction: `pg_try_advisory_xact_lock`, so one process works at a time and the others skip; `lock_timeout` 500ms, so it gives way to a workspace deletion instead of deadlocking with it; mark the unhandled rows with `noticed_at = now()` and collect their (sprint, actor) pairs; skip deleted projects. After the commit it pushes to open pages. An error is logged and the rows wait for the next run.
+3. **Per pair, recipients** are the project's managers, or the workspace's Owners and Admins when it has none, and then without the actor (S6.3, S6.4). The list is a function of its own for the reminders (C12).
+4. **One unread row per recipient, sprint and actor (S6.2)**: update it when it is still unread, checked in the UPDATE itself, otherwise insert. Numbers are counted from the log: rows of that sprint and actor with `noticed_at >=` the notification's `created_at`; both are `now()` of the same transaction, so none is missed or counted twice. Type `sprint_changed`, title "Budi changed Sprint 4: 5 tasks added, 1 removed", or "... : 1 task removed".
+5. **Inbox**: the list and stream carry `projectId`. An update goes out as `notification.updated`, which replaces the shown row and leaves the unread number alone; a new row uses `notification.created` as today. The inbox shows the Indonesian text ("Budi mengubah Sprint 4: 5 task ditambahkan, 1 dikeluarkan"), an icon and label, and in the detail a link "Buka perencanaan" to `/projects/<id>?view=planning`, which also closes the bell dialog.
+
+Tests: new `sprint-changes.integration.test.ts` (BASE 2680), through the API and then calling the function: S6.1 to S6.4 with counts, read in between, two actors, two recipients with different read states; concurrent adds and three runs at once give one row with the full number; S6.5: nothing for a planned sprint, status changes, order, start and end; one per departure path (Board PATCH, Board delete, Tracker PATCH, Tracker delete, column deletion) with the actor, who is a manager, not told; deleted project; pushes. Client: `inboxFormatting`, snapshot, detail link, `useNotifications` update event.
+
+Files: `schema.sql`, db types, `sprint-changes.ts` (new), `notifications/{index,service,sse,router}.ts`, `background-jobs.ts`; client `features/notifications/*`; tests.
+
+### C11 result
+
+- 2026-12-24 C11 DONE 1d5ccc35. `tracker-sprint-notices.integration.test.ts` 12 passed (four runs), with an overlap of 12 changes and 4 runs that gave one notice with the full number. Neighbours: `tracker-sprint-log` 27, `tracker-sprint-end` 13, `tracker-sprint-start` 17, `tracker-sprint-history` 4, `comment-notifications` 2, `card-read-data` 2. Server unit suite 1930 passed. Client: `useNotifications` 17, `NotificationBellPopover` 33, `inboxSurface` 9, `notificationSnapshot` 6, `inboxFormatting` 3. `make check`, `make typecheck` → exit 0. The migration ran twice.
+- AC7: the integration suite covers S6.1 to S6.5, the client tests the text and the link.
 
 ## Amendments
 
