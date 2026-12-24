@@ -5,7 +5,6 @@ import {
 	readCollapsedPhases,
 	TrackerCreateModal,
 	TrackerNoManagerHint,
-	TrackerProjectConfirmDialogs,
 	TrackerPlanningPanel,
 	TrackerProjectDialogs,
 	TrackerProjectHeader,
@@ -236,49 +235,6 @@ export default function TrackerProjectPage() {
 				</div>
 			)}
 
-			<TrackerProjectConfirmDialogs
-				project={project}
-				taskCount={projectItems.length}
-				actions={actions}
-			/>
-
-			{iconActions.iconDialogOpen && (
-				<TrackerProjectIconDialog
-					icon={project.icon}
-					saving={iconActions.savingIcon}
-					onSave={iconActions.saveIcon}
-					onClose={iconActions.closeIconDialog}
-				/>
-			)}
-
-			{panel === "settings" && (
-				<TrackerProjectSettingsDialog
-					workspaceId={activeWorkspaceId}
-					project={project}
-					members={data.editors.catalogs.members}
-					membersLoadState={data.editors.catalogs.membersLoadState}
-					onUpdated={data.updateProjectInState}
-					onReload={loadData}
-					onStartTour={() => showPanel("tour")}
-					onClose={() => showPanel(null)}
-				/>
-			)}
-
-			{panel === "tour" && (
-				<TrackerProjectTour
-					canManage={project.canManage ?? false}
-					onEnd={() => showPanel(null)}
-					onFailed={() => {
-						showPanel(null);
-						showToast(
-							"Couldn't open the tour. Reload the page and try again.",
-							"error",
-						);
-					}}
-				/>
-			)}
-
-			{createOpen && (
 			<TrackerProjectDialogs
 				workspaceId={activeWorkspaceId}
 				project={project}

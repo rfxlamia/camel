@@ -30,11 +30,10 @@ export function TrackerTimelinePanel({
 	project: TrackerProject;
 	itemsByPhase: Map<number | null, WorkItem[]>;
 } & MilestoneRefusal &
-	Pick<ComponentProps<typeof TrackerTimeline>, "onOpenItem" | "onReschedule">) {
-} & Pick<
-	ComponentProps<typeof TrackerTimeline>,
-	"allItemsByPhase" | "onOpenItem" | "onReschedule"
->) {
+	Pick<
+		ComponentProps<typeof TrackerTimeline>,
+		"allItemsByPhase" | "onOpenItem" | "onReschedule"
+	>) {
 	const controls = useGanttWindow();
 	const { days, today, firstMonday, windowStart, windowEnd, setOffset } =
 		controls;
