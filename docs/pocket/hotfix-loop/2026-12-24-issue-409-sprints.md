@@ -23,7 +23,7 @@ Scenario numbers point to the spec. An AC holds only when every scenario it name
 | AC6 | History: S5.1, S5.2. Check: server integration test that reads the history, applies every change S5.2 names and reads the same again; client test. | PASS | See "C10b result" (5efc19fa) |
 | AC7 | Notify managers: S6.1 to S6.5. Check: server integration tests, S6.2 also with concurrent changes, S6.5 with one test per departure path (Board PATCH and delete, Tracker PATCH and delete, column deletion), each also showing that the actor is not notified; client test for the text and the link. | PASS | See "C11 result" (1d5ccc35) |
 | AC8 | Reminders: S6.6. Check: server integration tests with a workspace time zone other than UTC: start-day and end-day reminders, none for a sprint already started on its start day, recipients per S6.4, and one reminder when two runs happen at once; client test that a reminder opens the project's Planning. | PASS | See "C12 result" (4a4c99f0) |
-| AC9 | Filter by sprint: S7.1 to S7.3. Check: client tests for the project and workspace views. | FAILING | — |
+| AC9 | Filter by sprint: S7.1 to S7.3. Check: client tests for the project and workspace views. | PASS | See "C13b result" (66dde6f3) |
 | AC10 | Turn off and on, and project deletion: S1.10, S8.1 to S8.4 with S8.1b, S9.1, S9.2. Check: server integration tests, S1.10 with one refusal each for create, edit, delete, start, end, assign, order and take out, S8.1b with concurrent requests; client tests, also that the settings and preset dialogs no longer say sprints are still being built. | FAILING | — |
 | AC11 | Task page: a Task of a project with sprint planning on has a Sprint field that shows its sprint and changes it under the same rules as Planning, including the question before taking out a completed Task. A Subtask shows its Task's sprint read-only. Check: client tests for changing, the question and the read-only Subtask. | FAILING | — |
 | AC12 | Live updates: S10.1 for every change to a sprint (create, edit, delete, start, end) and to the Tasks Planning shows (create in a sprint, assign, order, take out, complete, cancel, reopen, rename, move out of the project, delete). Check: server integration tests that each sprint endpoint and Task-in-sprint write publishes its event after commit; client test that Planning reloads on each; two browser sessions in the walkthrough. | FAILING | — |
@@ -55,8 +55,8 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C12 | Reminders on the planned start and end day | AC8 | AC10 | DONE | 4a4c99f0 |
 | C13 | SPLIT into C13a and C13b | — | — | SPLIT | — |
 | C13a | Sprint filter in a project's Board, List and Timeline; the board loads again when sprints change | — | AC9, AC10 | DONE | d3404fb3 |
-| C13b | Sprint filter in workspace Tasks, with the server list of running and planned sprints it needs | AC9 | AC10 | IN_PROGRESS | — |
-| C14a | Client: Sprint field on the Task page | AC11 | AC10 | TODO | — |
+| C13b | Sprint filter in workspace Tasks, with the server list of running and planned sprints it needs | AC9 | AC10 | DONE | 66dde6f3 |
+| C14a | Client: Sprint field on the Task page | AC11 | AC10 | IN_PROGRESS | — |
 | C14b | Client: everything hidden when off, history kept; settings and preset texts | AC10 | — | TODO | — |
 | C15 | Browser walkthrough | AC12, AC13 | — | TODO | — |
 
@@ -373,6 +373,25 @@ Out of this chunk: the workspace Tasks filter and its server list (C13b).
 ### C13a result
 
 - 2026-12-24 C13a DONE d3404fb3. `TrackerProjectPage` 167 passed (8 new), `BoardPageSurface.project` 27 (3 new), `useBoardEventStream` 8 (3 new). Neighbours: `TrackerPlanningGroups` 27, `TrackerSprintsPanel` 21, `TrackerPlanningPanel` 15, `TrackerEndedSprints` 7, `BoardPageSurface.filters` 29, `useBoardPageActions` 19, `BoardPage` 23, `TrackerTimelinePanel` 13. `make check`, `make typecheck` → exit 0. The browser check of both filters follows in C13b.
+
+- 2026-12-24 C13b plan review round 1: APPROVED, 1 WARNING applied: the Sprint group stays while a chosen sprint is dropped, so that focus goes back to the Filters button instead of being lost. Notes applied: an answer is old only when a later one was already applied; the endpoint returns only `id`, `name` and `projectName`.
+
+### C13b reviewed plan
+
+Runs after C13a, which makes `useBoardEventStream` load the board again on `tracker.project.updated`.
+
+1. **Server**: `GET /workspaces/:id/tracker/sprints` answers the running and planned sprints of every live project of the workspace that has sprint planning on: `{ sprints: [{ id, name, state, projectId, projectName }] }`, by project name and id, the running one first, then by number. Members only, like the list per project.
+2. **Loading**: a hook `useWorkspaceSprints` in `features/board`, not a shared catalog, which My Work would load for nothing. It loads on the workspace page only (not on a project's own Board), again without a loading state on `tracker.project.*` events (every sprint change sends one) and after a reconnect, ignores an older answer and one of another workspace, and keeps its list when a reload fails.
+3. **Filter**: `BoardCardFilters` gets `sprintId: number | null`; ids only, because S7.2 offers running and planned sprints and no "No sprint". The Filters panel shows a "Sprint" group with chips like "Sprint 4 · Launch" when there is any such sprint; without one the panel looks as before (S8.4). It has a removable badge and combines with the other filters on Board, List and Timeline. The sprints reach the panel and the badges as a prop.
+4. **Dropped (S7.3)**: `BoardProjectCatalogSync` computes "project gone" and "sprint gone" together and makes one `onChange` for both, so neither undoes the other and the focus rule stays as it is. A sprint is gone only after a successful load that does not list it.
+5. **Size**: the filter state and its sync leave `BoardPageSurface` for a hook, so it stays under 300 lines.
+
+Tests: server integration (order, states, planning off, deleted project, other workspace, non-member); filter unit tests; surface tests: chips and labels, badge, combination, each view, no group without sprints and on a project's own Board, dropped on end, on turning planning off, on deleting the project together with its project filter, after a reconnect, not on a failed load, focus.
+
+### C13b result
+
+- 2026-12-24 C13b DONE 66dde6f3. Server `tracker-sprints.integration` 16 passed (1 new). Client `BoardPageSurface.filters` 38 (9 new, three runs), `BoardPageSurface.project` 27, `.drag` 6, `.subtasks` 13, `boardCardFilters` 15 (1 new), `BoardFilterControls` 11, `BoardActiveFilters` 5, `BoardPage` 23, `BoardPage.viewMode` 4, `TrackerProjectPage` 167. `make check`, `make typecheck` → exit 0.
+- Browser check on the worktree stack: the project List with `?sprint=58` shows only the three Tasks of Sprint 2; workspace Tasks offers "Sprint 2 · Release 2.0" and shows the same three. At 390 px both pages have no sideways scroll and the filter panel fits.
 
 ## Amendments
 
