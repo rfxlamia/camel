@@ -243,6 +243,25 @@ describe.runIf(process.env.RUN_INTEGRATION)("requests for estimates", () => {
 		expect(await rows(closed)).toEqual([]);
 	});
 
+	it("tells who may ask where somebody can be asked", async () => {
+		const canAsk = async (item: Item, as = maya) => {
+			h.as(as);
+			return (await h.estimate(item)).canAsk;
+		};
+		const child = await h.subtask(task.key);
+		await h.assign(child, adi);
+		expect(await canAsk(task)).toBe(true);
+		expect(await canAsk(task, adi)).toBe(true);
+		expect(await canAsk(task, budi)).toBe(false);
+		expect(await canAsk(child)).toBe(false);
+		await h.setSource(task, "subtasks");
+		expect(await canAsk(child)).toBe(true);
+		expect(await canAsk(task)).toBe(true);
+		await h.part(child, adi, 5);
+		expect(await canAsk(child)).toBe(false);
+		expect(await canAsk(task)).toBe(false);
+	});
+
 	it("asks for the open Tasks of a sprint, with one notification each (E5.2)", async () => {
 		const sprint = await makeSprint(1);
 		const make = async (title: string, ...people: Person[]) => {

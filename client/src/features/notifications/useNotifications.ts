@@ -23,6 +23,7 @@ function normalizeNotification(raw: Record<string, unknown>): AppNotification {
 		boardId: (raw.boardId ?? raw.board_id ?? null) as number | null,
 		actorId: (raw.actorId ?? raw.actor_id ?? null) as number | null,
 		projectId: (raw.projectId ?? raw.project_id ?? null) as number | null,
+		taskKey: (raw.taskKey ?? raw.task_key ?? null) as string | null,
 		readAt: (raw.readAt ?? raw.read_at ?? null) as string | null,
 		sourceDeleted: Boolean(raw.sourceDeleted ?? raw.source_deleted ?? false),
 		createdAt: String(raw.createdAt ?? raw.created_at),

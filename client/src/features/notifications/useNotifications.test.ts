@@ -116,6 +116,7 @@ describe("useNotifications", () => {
 				...sampleNotification,
 				title: "Budi changed Sprint 4: 2 tasks added",
 				project_id: 9,
+				task_key: "CA-4",
 			}),
 		);
 		expect(result.current.notifications).toEqual([
@@ -123,6 +124,7 @@ describe("useNotifications", () => {
 				id: 10,
 				title: "Budi changed Sprint 4: 2 tasks added",
 				projectId: 9,
+				taskKey: "CA-4",
 			}),
 		]);
 		expect(result.current.unreadCount).toBe(1);

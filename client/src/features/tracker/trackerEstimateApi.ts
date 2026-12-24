@@ -7,10 +7,43 @@ export type EstimatePartChange = {
 	from: number | null;
 };
 
+/** One Task or Subtask, or the Tasks of a sprint. */
+export type AskScope = { key: string } | { sprintId: number };
+
+/** Someone whose time is missing, for `missing` items of the scope. */
+export type AskablePerson = {
+	id: number;
+	username: string | null;
+	displayName: string;
+	missing: number;
+	/** For how many of these they were asked already, and the first deadline. */
+	asked: number;
+	dueDate: string | null;
+};
+
 export function createTrackerEstimateApi(request: ApiRequest) {
 	const path = (workspaceId: number, key: string) =>
 		`/workspaces/${workspaceId}/work-items/${key}/estimate`;
+	const requests = (workspaceId: number, scope: AskScope) =>
+		"key" in scope
+			? `${path(workspaceId, scope.key)}/requests`
+			: `/workspaces/${workspaceId}/tracker/sprints/${scope.sprintId}/estimate-requests`;
 	return {
+		/** Managers only: whom they can ask. */
+		listAskablePeople: (workspaceId: number, scope: AskScope) =>
+			request<{ people: AskablePerson[] }>(requests(workspaceId, scope)),
+
+		/** Asks again when they were asked already, with this deadline. */
+		askForEstimates: (
+			workspaceId: number,
+			scope: AskScope,
+			body: { userIds: number[]; dueDate: string | null },
+		) =>
+			request<{ people: AskablePerson[] }>(requests(workspaceId, scope), {
+				method: "POST",
+				body: JSON.stringify(body),
+			}),
+
 		/** 409 `estimates_off` when its project does not use estimates. */
 		getItemEstimate: (workspaceId: number, key: string) =>
 			request<ItemEstimate>(path(workspaceId, key)),

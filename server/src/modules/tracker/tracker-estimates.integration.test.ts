@@ -91,6 +91,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("time estimates", () => {
 				minutes: null,
 				missing: 2,
 				canManage: false,
+				canAsk: false,
 				sources: {
 					assignees: { minutes: null, missing: 2 },
 					subtasks: UNKNOWN,

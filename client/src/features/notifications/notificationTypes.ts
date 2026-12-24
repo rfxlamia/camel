@@ -9,7 +9,8 @@ export type AppNotificationType =
 	| "mentioned"
 	| "replied"
 	| "sprint_changed"
-	| "sprint_reminder";
+	| "sprint_reminder"
+	| "estimate_request";
 
 export interface AppNotification {
 	id: number;
@@ -21,6 +22,8 @@ export interface AppNotification {
 	actorId: number | null;
 	/** Its Planning is what a notification about a sprint opens. */
 	projectId?: number | null;
+	/** The Task or Subtask that a request for an estimate opens. */
+	taskKey?: string | null;
 	readAt: string | null;
 	sourceDeleted: boolean;
 	createdAt: string;

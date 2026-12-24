@@ -17,14 +17,15 @@ describe("notificationTypeMeta (#237)", () => {
 		]);
 	});
 
-	it("tells a sprint reminder from a sprint change (#409)", () => {
-		const metas = (["sprint_changed", "sprint_reminder"] as const).map(
-			notificationTypeMeta,
-		);
+	it("tells the planning notifications apart (#409, #410)", () => {
+		const metas = (
+			["sprint_changed", "sprint_reminder", "estimate_request"] as const
+		).map(notificationTypeMeta);
 		expect(metas.map((m) => m.label)).toEqual([
 			"Perubahan sprint",
 			"Pengingat sprint",
+			"Permintaan estimasi",
 		]);
-		expect(metas[0].icon).not.toBe(metas[1].icon);
+		expect(new Set(metas.map((m) => m.icon)).size).toBe(3);
 	});
 });

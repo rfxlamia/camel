@@ -13,6 +13,7 @@ export type Figures = { minutes: number | null; missing: number };
 export type Estimate = Figures & {
 	source: "assignees" | "subtasks";
 	canManage: boolean;
+	canAsk: boolean;
 	sources: Record<"assignees" | "subtasks", Figures>;
 	token: string;
 	request: { dueDate: string | null; draft: number | null } | null;

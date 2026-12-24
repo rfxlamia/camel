@@ -1,7 +1,9 @@
-import { Flag, Pencil, Play, Trash2 } from "lucide-react";
+import { Clock, Flag, Pencil, Play, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { formatDateRange } from "../../shared/trackerUtils";
+import { itemEstimate } from "./estimateTime";
+import { isClosedTask } from "./sprintPlanning";
 import { TrackerPlanningGroupHeading } from "./TrackerPlanningGroupHeading";
 import type { TrackerSprint, WorkItem } from "./trackerTypes";
 
@@ -15,6 +17,7 @@ interface Props {
 	onStart?: (button: HTMLButtonElement) => void;
 	/** A start is being saved. */
 	starting: boolean;
+	onAsk: () => void;
 	onEnd: () => void;
 	onEdit: () => void;
 	onDelete: () => void;
@@ -38,11 +41,15 @@ export function TrackerSprintSection({
 	showEstimates,
 	onStart,
 	starting,
+	onAsk,
 	onEnd,
 	onEdit,
 	onDelete,
 	children,
 }: Props) {
+	const canAsk =
+		showEstimates &&
+		items.some((item) => !isClosedTask(item) && itemEstimate(item).missing > 0);
 	return (
 		<section
 			aria-label={sprint.name}
@@ -77,6 +84,17 @@ export function TrackerSprintSection({
 							>
 								<Play size={13} aria-hidden />
 								Start
+							</button>
+						)}
+						{canAsk && (
+							<button
+								type="button"
+								aria-label={`Ask for estimates in ${sprint.name}`}
+								onClick={onAsk}
+								className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
+							>
+								<Clock size={13} aria-hidden />
+								Ask for estimates
 							</button>
 						)}
 						{sprint.state === "running" && (

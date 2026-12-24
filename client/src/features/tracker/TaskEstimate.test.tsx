@@ -16,6 +16,7 @@ vi.mock("../../api", () => ({ api: apiMock }));
 
 import { ApiError } from "../../shared/apiRequest";
 import {
+	backlogStatus,
 	makeProject,
 	makeWorkItem,
 } from "../../shared/trackerFixtures.test-support";
@@ -38,6 +39,7 @@ const estimate = (
 		sources: { assignees: figures, subtasks: { minutes: null, missing: 1 } },
 		token: "t",
 		canManage: true,
+		canAsk: false,
 		people: [
 			{ id: 1, username: "budi", displayName: "Budi", minutes: budi },
 			{ id: 2, username: "citra", displayName: "Citra", minutes: citra },
@@ -47,7 +49,8 @@ const estimate = (
 	};
 };
 const project = makeProject({ id: 3, timeEstimatesEnabled: true });
-const task = () => makeWorkItem({ id: 10, key: "CA-10", projectId: 3 });
+const task = () =>
+	makeWorkItem({ id: 10, status: backlogStatus, key: "CA-10", projectId: 3 });
 const onChanged = vi.fn();
 const view = (item = task()) => (
 	<TaskEstimate

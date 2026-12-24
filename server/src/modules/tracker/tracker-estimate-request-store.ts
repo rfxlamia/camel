@@ -3,7 +3,7 @@ import { type RawBuilder, sql } from "kysely";
 import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
 import { retryWhileBusy } from "../../lib/retry-while-busy.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
-import { missingParts } from "./tracker-estimate-missing.js";
+import { missingParts, partsOfItem } from "./tracker-estimate-missing.js";
 import type { EstimateReplyRefusal } from "./tracker-estimate-replies.js";
 import {
 	type EstimateActor,
@@ -50,11 +50,9 @@ async function itemScope(
 ): Promise<EstimateReplyRefusal | { kind: "ok"; scope: Scope }> {
 	const found = await findEstimateItem(dbExec, actor, keyNumber);
 	if (found.kind !== "ok") return found;
-	const { id, title, canManage, parent } = found.item;
+	const { id, title, canManage } = found.item;
 	if (!canManage) return { kind: "forbidden" };
-	const where = parent
-		? sql<boolean>`m.card_id = ${id}`
-		: sql<boolean>`m.task_id = ${id}`;
+	const where = partsOfItem(found.item);
 	return { kind: "ok", scope: { where, about: { cardId: id, title } } };
 }
 

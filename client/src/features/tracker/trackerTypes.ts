@@ -113,6 +113,8 @@ export interface ItemEstimate extends EstimateFigures {
 	token: string;
 	/** Whether the signed-in person may change everyone's part. */
 	canManage: boolean;
+	/** Whether they can ask somebody for a time that is missing here. */
+	canAsk: boolean;
 	people: EstimatePerson[];
 	subtasks: EstimateSubtask[];
 }

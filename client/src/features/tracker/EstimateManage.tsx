@@ -4,16 +4,17 @@ import {
 	divideItemEstimate,
 	switchEstimateSource,
 } from "../../shared/workItemMutations";
+import { EstimateAskDialog } from "./EstimateAskDialog";
 import { EstimateDivideDialog } from "./EstimateDivideDialog";
 import { EstimateSourceDialog } from "./EstimateSourceDialog";
 import type { ItemEstimate, WorkItem } from "./trackerTypes";
 import type { PreviewProps } from "./useEstimatePreview";
 
-type Action = "divide" | "switch";
+type Action = "divide" | "switch" | "ask";
 
 const buttonClass = `${buttonSecondaryClass} any-pointer-coarse:min-h-11`;
 
-/** What a manager can do with a whole estimate; each opens a preview. */
+/** What a manager can do with a whole estimate; each opens a dialog. */
 export function EstimateManage({
 	workspaceId,
 	item,
@@ -36,7 +37,7 @@ export function EstimateManage({
 		onClosed();
 	};
 	const start = (action: Action) => setOpen({ action, opened: estimate });
-	const { source, people, subtasks } = estimate;
+	const { source, people, subtasks, canAsk } = estimate;
 	const bySubtasks = source === "subtasks";
 	const canSwitch = !item.parent && (bySubtasks || subtasks.length > 0);
 	const canDivide = !bySubtasks && people.length > 1;
@@ -56,8 +57,17 @@ export function EstimateManage({
 
 	return (
 		<>
-			{(canDivide || canSwitch) && (
+			{(canAsk || canDivide || canSwitch) && (
 				<div className="mt-3 flex flex-wrap gap-2">
+					{canAsk && (
+						<button
+							type="button"
+							className={buttonClass}
+							onClick={() => start("ask")}
+						>
+							Ask for estimates
+						</button>
+					)}
 					{canDivide && (
 						<button
 							type="button"
@@ -79,6 +89,14 @@ export function EstimateManage({
 						</button>
 					)}
 				</div>
+			)}
+			{open?.action === "ask" && (
+				<EstimateAskDialog
+					workspaceId={workspaceId}
+					scope={{ key: item.key }}
+					onAsked={() => void preview.reload()}
+					onClose={close}
+				/>
 			)}
 			{dialog && open?.action === "divide" && (
 				<EstimateDivideDialog

@@ -8,6 +8,7 @@ const { apiMock } = vi.hoisted(() => ({
 vi.mock("../../api", () => ({ api: apiMock }));
 
 import {
+	backlogStatus,
 	makeProject,
 	makeWorkItem,
 } from "../../shared/trackerFixtures.test-support";
@@ -26,6 +27,7 @@ const estimate = (minutes: number) => ({
 		subtasks: { minutes, missing: 0 },
 	},
 	token: String(minutes),
+	canAsk: false,
 	canManage: false,
 	people: [],
 	subtasks: [],
@@ -57,7 +59,12 @@ const view = (item: WorkItem, projectList = projects) => (
 	</MemoryRouter>
 );
 const show = (item: WorkItem) => render(view(item));
-const task = makeWorkItem({ id: 10, key: "CA-10", projectId: 3 });
+const task = makeWorkItem({
+	id: 10,
+	status: backlogStatus,
+	key: "CA-10",
+	projectId: 3,
+});
 const canceled = makeWorkItem({
 	id: 11,
 	key: "CA-11",

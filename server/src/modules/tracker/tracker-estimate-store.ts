@@ -8,7 +8,7 @@ import { loadCardAssigneesForCards } from "../../lib/card-assignees.js";
 import type { EstimateFigures } from "../../lib/work-item-estimates.js";
 import { findWorkItemByKeyNumber } from "../../lib/work-item-response.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
-import { missingParts } from "./tracker-estimate-missing.js";
+import { hasMissingParts, missingParts } from "./tracker-estimate-missing.js";
 import { workspacePrefix } from "./tracker-item-route-helpers.js";
 import { loadProjectAccess } from "./tracker-project-managers.js";
 
@@ -28,6 +28,8 @@ export type ItemEstimate = EstimateFigures & {
 	token: string;
 	/** Whether the viewer may change everybody's part. */
 	canManage: boolean;
+	/** Whether the viewer can ask somebody for a part that is missing here. */
+	canAsk: boolean;
 	/** The current assignees by name; null minutes are unknown. */
 	people: {
 		id: number;
@@ -173,8 +175,9 @@ export async function loadOwnRequest(
 export async function loadEstimate(
 	dbExec: DBExecutor,
 	workspaceId: number,
-	{ id, source, canManage, viewerId }: EstimateItem,
+	item: EstimateItem,
 ): Promise<ItemEstimate> {
+	const { id, source, canManage, viewerId } = item;
 	const assignees = (await loadCardAssigneesForCards(dbExec, [id])).get(id);
 	const parts = await loadParts(dbExec, id);
 	const { rows: totals } = await sql<
@@ -208,7 +211,12 @@ export async function loadEstimate(
 		})),
 	};
 	const token = createHash("sha256").update(JSON.stringify(shown));
-	// The request is the viewer's own business, so no preview depends on it.
-	const request = await loadOwnRequest(dbExec, id, viewerId);
-	return { ...shown, canManage, request, token: token.digest("hex") };
+	return {
+		...shown,
+		token: token.digest("hex"),
+		// What follows is about the viewer, so no preview depends on it.
+		canManage,
+		canAsk: canManage && (await hasMissingParts(dbExec, item)),
+		request: await loadOwnRequest(dbExec, id, viewerId),
+	};
 }

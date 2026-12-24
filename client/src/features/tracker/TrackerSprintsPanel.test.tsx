@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TrackerProject, TrackerSprint } from "../../types";
+import type { TrackerProject, TrackerSprint, WorkItem } from "../../types";
 
 vi.mock("../../api", async () =>
 	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
@@ -22,9 +22,11 @@ vi.mock("../../shared/ToastContext", () => ({
 import { ApiError } from "../../api";
 import { apiMock, resetApiMock } from "../../shared/apiMock.test-support";
 import {
+	backlogStatus,
 	makeEpic,
 	makeProject,
 	makeSprint,
+	makeWorkItem,
 } from "../../shared/trackerFixtures.test-support";
 import { TrackerPlanningPanel } from "./TrackerPlanningPanel";
 import { useProjectEpics } from "./useProjectEpics";
@@ -32,6 +34,7 @@ import { useProjectSprints } from "./useProjectSprints";
 
 const managed = makeProject({ id: 1, sprintsEnabled: true, canManage: true });
 let stored: TrackerSprint[];
+let items: WorkItem[];
 const onReload = vi.fn(async () => {});
 
 function Panel({ project }: { project: TrackerProject }) {
@@ -41,7 +44,7 @@ function Panel({ project }: { project: TrackerProject }) {
 		<TrackerPlanningPanel
 			workspaceId={7}
 			project={project}
-			items={[]}
+			items={items}
 			onAddSprintTask={vi.fn()}
 			onMoveTask={vi.fn()}
 			onReload={onReload}
@@ -73,6 +76,7 @@ const refusal = (status: number, message: string, code?: string) =>
 	new ApiError(message, status, code);
 
 beforeEach(() => {
+	items = [];
 	stored = [
 		makeSprint({
 			id: 61,
@@ -404,5 +408,85 @@ describe("sprints on Planning", () => {
 		expect(screen.getByRole("region", { name: "CA-40 Epic" })).toBeTruthy();
 		fireEvent.click(button("Try again to load the sprints"));
 		await screen.findByRole("region", { name: "Sprint 1" });
+	});
+});
+
+describe("asking for estimates (#410)", () => {
+	const estimating = { ...managed, timeEstimatesEnabled: true };
+	const task = (id: number, more: Partial<WorkItem> = {}) =>
+		makeWorkItem({
+			id,
+			key: `CA-${id}`,
+			projectId: 1,
+			sprintId: 61,
+			status: backlogStatus,
+			estimate: { minutes: null, missing: 1 },
+			...more,
+		});
+	const name = "Ask for estimates in Sprint 1";
+	const offered = () => screen.queryByRole("button", { name }) !== null;
+
+	beforeEach(() => {
+		items = [task(1)];
+		apiMock.listAskablePeople.mockResolvedValue({
+			people: [{ id: 4, displayName: "Budi", missing: 1, asked: 0 }],
+		});
+	});
+
+	it("asks for the sprint, also when it ends meanwhile", async () => {
+		const { reload } = await open(estimating);
+		expect(
+			screen.queryByRole("button", { name: "Ask for estimates in Sprint 2" }),
+		).toBeNull();
+		button(name).focus();
+		fireEvent.click(button(name));
+		await screen.findByRole("checkbox", { name: "Budi" });
+		stored = stored.filter(({ id }) => id !== 61);
+		apiMock.askForEstimates.mockRejectedValue(refusal(404, "Not found"));
+		await reload({ version: 2 });
+		await waitFor(() => expect(offered()).toBe(false));
+		fireEvent.click(button("Ask"));
+		await screen.findByText("Not found");
+		expect(apiMock.askForEstimates).toHaveBeenCalledWith(
+			7,
+			{ sprintId: 61 },
+			{ userIds: [4], dueDate: null },
+		);
+		fireEvent.click(button("Cancel"));
+		await waitFor(() =>
+			expect(document.activeElement).toBe(button("New sprint")),
+		);
+	});
+
+	it.each<[string, Partial<TrackerProject>, () => WorkItem[]]>([
+		["members", { canManage: false }, () => [task(1)]],
+		[
+			"a project without estimates",
+			{ timeEstimatesEnabled: false },
+			() => [task(1)],
+		],
+		[
+			"a sprint that is estimated",
+			{},
+			() => [task(1, { estimate: { minutes: 0, missing: 0 } })],
+		],
+		[
+			"closed tasks",
+			{},
+			() => [task(1, { status: { ...backlogStatus, category: "completed" } })],
+		],
+	])("is not offered for %s", async (_what, project, make) => {
+		items = make();
+		await open({ ...estimating, ...project });
+		expect(offered()).toBe(false);
+	});
+
+	it("closes with sprint planning", async () => {
+		const { reload } = await open(estimating);
+		fireEvent.click(button(name));
+		await reload({ sprintsEnabled: false });
+		expect(screen.queryByRole("dialog")).toBeNull();
+		await reload({ sprintsEnabled: true });
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 });

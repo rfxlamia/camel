@@ -14,12 +14,16 @@ const { apiMock } = vi.hoisted(() => ({
 		getItemEstimate: vi.fn(),
 		divideItemEstimate: vi.fn(),
 		switchEstimateSource: vi.fn(),
+		listAskablePeople: vi.fn(),
+		askForEstimates: vi.fn(),
 	},
 }));
 vi.mock("../../api", () => ({ api: apiMock }));
+vi.mock("../../shared/ToastContext", () => ({ useShowToast: () => vi.fn() }));
 
 import { ApiError } from "../../shared/apiRequest";
 import {
+	backlogStatus,
 	makeProject,
 	makeWorkItem,
 } from "../../shared/trackerFixtures.test-support";
@@ -34,6 +38,7 @@ const estimate = (more: Partial<ItemEstimate> = {}): ItemEstimate => ({
 	sources: { assignees: PARTS, subtasks: SUBTASKS },
 	token: "first",
 	canManage: true,
+	canAsk: false,
 	people: [
 		{ id: 1, username: "budi", displayName: "Budi", minutes: 90 },
 		{ id: 2, username: "citra", displayName: "Citra", minutes: null },
@@ -47,7 +52,13 @@ const estimate = (more: Partial<ItemEstimate> = {}): ItemEstimate => ({
 });
 const onChanged = vi.fn();
 const task = (more: Partial<WorkItem> = {}) =>
-	makeWorkItem({ id: 10, key: "CA-10", projectId: 3, ...more });
+	makeWorkItem({
+		id: 10,
+		status: backlogStatus,
+		key: "CA-10",
+		projectId: 3,
+		...more,
+	});
 const view = (item = task(), revision = 1) => (
 	<TaskEstimate
 		workspaceId={7}
@@ -306,5 +317,42 @@ describe("Switching the source", () => {
 		render(view());
 		await screen.findByRole("button", { name: "Divide equally" });
 		expect(screen.queryByRole("button", { name: /^Count/ })).toBeNull();
+	});
+});
+
+describe("Ask for estimates", () => {
+	it("asks for this item and loads the estimate again", async () => {
+		// One assignee and no Subtasks: there is nothing else to manage.
+		const alone = { people: [estimate().people[1]], subtasks: [] };
+		apiMock.getItemEstimate.mockResolvedValue(
+			estimate({ ...alone, canAsk: true }),
+		);
+		apiMock.listAskablePeople.mockResolvedValue({
+			people: [{ id: 2, displayName: "Citra", missing: 1, asked: 0 }],
+		});
+		apiMock.askForEstimates.mockResolvedValue({ people: [] });
+		render(view());
+		const dialog = await open("Ask for estimates");
+		await dialog.findByRole("checkbox", { name: "Citra" });
+		const loads = apiMock.getItemEstimate.mock.calls.length;
+		press("Ask");
+		await dialogGone();
+		expect(apiMock.askForEstimates).toHaveBeenCalledWith(
+			7,
+			{ key: "CA-10" },
+			{ userIds: [2], dueDate: null },
+		);
+		await waitFor(() =>
+			expect(apiMock.getItemEstimate).toHaveBeenCalledTimes(loads + 1),
+		);
+		expect(document.activeElement).toBe(button("Ask for estimates"));
+	});
+
+	it("is not offered when nobody can be asked", async () => {
+		render(view());
+		await screen.findByRole("button", { name: "Divide equally" });
+		expect(
+			screen.queryByRole("button", { name: "Ask for estimates" }),
+		).toBeNull();
 	});
 });
