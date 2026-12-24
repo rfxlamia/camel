@@ -1240,7 +1240,6 @@ describe("TrackerProjectPage access (#473)", () => {
 				"Delete project",
 				"Change icon",
 				"Add phase",
-				"Add milestone",
 				"Rename phase Persiapan",
 			]) {
 				expect(button(name)).toBeNull();
@@ -1367,10 +1366,10 @@ describe("TrackerProjectPage access (#473)", () => {
 				expect(screen.getByText("Beta")).toBeTruthy();
 			});
 
-			it("keeps the milestone form and says why it was refused", async () => {
-				refuse(apiMock.createTrackerMilestone);
+			it("keeps the phase form and says why it was refused", async () => {
+				refuse(mockCreateTrackerPhase);
 				await open("/tracker/p/1?view=timeline");
-				press("Add milestone");
+				press("Add phase");
 				const name = () => screen.getByLabelText("Name") as HTMLInputElement;
 				fireEvent.change(name(), { target: { value: "GA" } });
 				press("Add");
@@ -1380,7 +1379,7 @@ describe("TrackerProjectPage access (#473)", () => {
 				expect(name().value).toBe("GA");
 				expect(screen.getByRole("alert").textContent).toBe(REASON);
 				press("Cancel");
-				expect(button("Add milestone")).toBeNull();
+				expect(button("Add phase")).toBeNull();
 			});
 		});
 	});

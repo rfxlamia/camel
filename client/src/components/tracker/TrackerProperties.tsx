@@ -1,4 +1,4 @@
 export {
-	TrackerProperties as default,
 	type PropertyPatch,
+	TrackerProperties as default,
 } from "../../features/tracker";

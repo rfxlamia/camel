@@ -334,13 +334,7 @@ export function useTicketIntakeChat(config: UseTicketIntakeChatConfig) {
 		if (autoErrorInitRef.current) return;
 		autoErrorInitRef.current = true;
 		void sendMessage(buildAutoErrorMessage(effectivePrefill));
-	}, [
-		effectiveVariant,
-		workspaceId,
-		effectivePrefill,
-		panelOpen,
-		sendMessage,
-	]);
+	}, [effectiveVariant, workspaceId, effectivePrefill, panelOpen, sendMessage]);
 
 	useEffect(() => {
 		if (variant !== "autoError" || activeSession !== null) return;
@@ -349,14 +343,7 @@ export function useTicketIntakeChat(config: UseTicketIntakeChatConfig) {
 		if (autoErrorInitRef.current) return;
 		autoErrorInitRef.current = true;
 		void sendMessage(buildAutoErrorMessage(prefill));
-	}, [
-		variant,
-		activeSession,
-		workspaceId,
-		prefill,
-		panelOpen,
-		sendMessage,
-	]);
+	}, [variant, activeSession, workspaceId, prefill, panelOpen, sendMessage]);
 
 	useEffect(() => {
 		if (submitState.status !== "submitting") return;
@@ -392,9 +379,10 @@ export function useTicketIntakeChat(config: UseTicketIntakeChatConfig) {
 	}, []);
 
 	const confirm = useCallback(
-		async (patch?: Partial<Pick<TicketIntakeDraft, "title" | "description">>) => {
-			const currentDraft =
-				patch && draft ? { ...draft, ...patch } : draft;
+		async (
+			patch?: Partial<Pick<TicketIntakeDraft, "title" | "description">>,
+		) => {
+			const currentDraft = patch && draft ? { ...draft, ...patch } : draft;
 			if (!workspaceId || !currentDraft || !currentDraft.title?.trim()) return;
 
 			setSubmitState({ status: "submitting" });
@@ -421,10 +409,7 @@ export function useTicketIntakeChat(config: UseTicketIntakeChatConfig) {
 
 		setSubmitState({ status: "submitting" });
 		try {
-			await api.ticketIntake.resubmit(
-				workspaceId,
-				submitBodyFromDraft(draft),
-			);
+			await api.ticketIntake.resubmit(workspaceId, submitBodyFromDraft(draft));
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 409) {
 				setSubmitState({ status: "rate_limited" });

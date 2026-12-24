@@ -1,4 +1,4 @@
 export {
-	TrackerPhaseEditor as default,
 	type PhaseEditorValues,
+	TrackerPhaseEditor as default,
 } from "../../features/tracker";

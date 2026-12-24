@@ -16,8 +16,8 @@ import ProjectIconField from "./ProjectIconField";
 import ProjectIconPicker from "./ProjectIconPicker";
 import TrackerDateFields from "./TrackerDateFields";
 import TrackerListToolbar from "./TrackerListToolbar";
-import { TrackerMilestoneForm } from "./TrackerMilestoneForm";
 import TrackerPhaseEditor from "./TrackerPhaseEditor";
+import { TrackerPhaseForm } from "./TrackerPhaseForm";
 import TrackerProjectCreateModal from "./TrackerProjectCreateModal";
 import TrackerProjectHeader from "./TrackerProjectHeader";
 
@@ -94,11 +94,11 @@ describe("Tracker form fields (C17)", () => {
 		}
 	});
 
-	it("uses default shared fields in the milestone form and keeps them required", () => {
+	it("uses default shared fields in the phase form and keeps them required", () => {
 		render(
-			<TrackerMilestoneForm canAdd defaultDate="2026-12-19" onAdd={vi.fn()} />,
+			<TrackerPhaseForm canAdd defaultDate="2026-12-19" onAdd={vi.fn()} />,
 		);
-		fireEvent.click(screen.getByRole("button", { name: "Add milestone" }));
+		fireEvent.click(screen.getByRole("button", { name: "Add phase" }));
 		for (const name of ["Name", "Start date", "End date"]) {
 			const field = screen.getByLabelText(name) as HTMLInputElement;
 			expectClasses(field, "rounded-field", "h-10");
@@ -133,7 +133,7 @@ describe("Tracker form fields (C17)", () => {
 			"TrackerPhaseEditor.tsx",
 			"TrackerProjectCreateModal.tsx",
 			"TrackerProjectHeader.tsx",
-			"TrackerMilestoneForm.tsx",
+			"TrackerPhaseForm.tsx",
 		]) {
 			const text = source(file);
 			expect(text, file).not.toMatch(/input(Base|Ok|Err)Class/);

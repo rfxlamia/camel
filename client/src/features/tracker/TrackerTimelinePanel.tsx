@@ -1,7 +1,10 @@
 import type { ComponentProps } from "react";
+import { api } from "../../api";
+import { ApiError } from "../../shared/apiRequest";
 import { GanttWindowControls, useGanttWindow } from "../../shared/gantt";
 import { dayDiff } from "../../shared/gantt/ganttDates";
-import { TrackerMilestoneForm } from "./TrackerMilestoneForm";
+import { refusalReason } from "./projectSaveError";
+import { TrackerPhaseForm } from "./TrackerPhaseForm";
 import { TrackerTimeline } from "./TrackerTimeline";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 import { useProjectDependencies } from "./useProjectDependencies";
@@ -29,6 +32,8 @@ export function TrackerTimelinePanel({
 	workspaceId: number;
 	project: TrackerProject;
 	itemsByPhase: Map<number | null, WorkItem[]>;
+	/** Reloads the project so the new phase shows. */
+	onReload: () => Promise<unknown>;
 } & MilestoneRefusal &
 	Pick<
 		ComponentProps<typeof TrackerTimeline>,
@@ -39,7 +44,6 @@ export function TrackerTimelinePanel({
 		controls;
 	const milestones = useTrackerMilestones(workspaceId, project.id, project, {
 		onRefused,
-		onReload,
 	});
 	const dependencies = useProjectDependencies(workspaceId, project.id, project);
 	const canManage = project.canManage ?? false;
@@ -52,13 +56,28 @@ export function TrackerTimelinePanel({
 		<>
 			<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 @min-[48rem]/project:justify-end @min-[48rem]/project:py-3 @min-[48rem]/project:pl-0 md:px-6 any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11 any-pointer-coarse:[&_input]:min-h-11">
 				<GanttWindowControls controls={controls} />
-				<TrackerMilestoneForm
+				<TrackerPhaseForm
 					canAdd={canManage}
 					defaultDate={
 						today >= windowStart && today <= windowEnd ? today : windowStart
 					}
 					onAdd={async (name, startDate, endDate) => {
-						await milestones.add(name, startDate, endDate);
+						try {
+							await api.createTrackerPhase(workspaceId, project.id, {
+								name,
+								startDate,
+								endDate,
+							});
+						} catch (err) {
+							if (refusalReason(err) !== null) void onReload();
+							throw new Error(
+								err instanceof ApiError
+									? err.message
+									: "Couldn't add the phase.",
+								{ cause: err },
+							);
+						}
+						await onReload();
 						setOffset(Math.floor(dayDiff(firstMonday, startDate) / days));
 					}}
 				/>

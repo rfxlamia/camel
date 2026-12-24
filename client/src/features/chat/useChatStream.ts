@@ -7,8 +7,8 @@ import {
 	settle,
 } from "../../shared/agentQueue";
 import type {
-	ChatAttachment,
 	ChatMessage as ApiChatMessage,
+	ChatAttachment,
 	ChatMessageRole,
 	ChatToolEvent,
 	StreamEvent,
@@ -229,10 +229,7 @@ export function useChatStream({ threadId, workspaceId }: UseChatStreamOptions) {
 			setCanRetry(true);
 
 			if (!isRetry && message && addUserMessage) {
-				setMessages((prev) => [
-					...prev,
-					{ role: "user", content: message },
-				]);
+				setMessages((prev) => [...prev, { role: "user", content: message }]);
 			}
 
 			setMessages((prev) => [
@@ -381,20 +378,17 @@ export function useChatStream({ threadId, workspaceId }: UseChatStreamOptions) {
 
 	executeTurnRef.current = executeTurn;
 
-	const send = useCallback(
-		async (message: string) => {
-			const trimmed = message.trim();
-			if (!trimmed) return;
+	const send = useCallback(async (message: string) => {
+		const trimmed = message.trim();
+		if (!trimmed) return;
 
-			const result = queueSubmit(queueStateRef.current, trimmed);
-			queueStateRef.current = result.state;
-			dispatch({ type: "submit", message: trimmed });
-			if (result.fire) {
-				void executeTurnRef.current({ message: result.fire });
-			}
-		},
-		[],
-	);
+		const result = queueSubmit(queueStateRef.current, trimmed);
+		queueStateRef.current = result.state;
+		dispatch({ type: "submit", message: trimmed });
+		if (result.fire) {
+			void executeTurnRef.current({ message: result.fire });
+		}
+	}, []);
 
 	const retry = useCallback(async (messageId: number) => {
 		setMessages((prev) => prev.filter((m) => m.role !== "error"));

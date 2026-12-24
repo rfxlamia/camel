@@ -1,13 +1,13 @@
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
-import type { Card, CardAttachment, Column } from "./types";
 import {
 	createHarnessFetchRouter,
 	getLatestHarnessEventSource,
+	type HarnessEventSource,
 	installHarnessEventSourceAdapter,
 	resetHarnessEventSourceInstances,
-	type HarnessEventSource,
 } from "./attachments-system.harness-adapters";
+import type { Card, CardAttachment, Column } from "./types";
 
 export type { HarnessEventSource };
 
