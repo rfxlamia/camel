@@ -26,8 +26,8 @@ Scenario numbers point to the spec. An AC holds only when every scenario it name
 | AC9 | Filter by sprint: S7.1 to S7.3. Check: client tests for the project and workspace views. | PASS | See "C13b result" (66dde6f3) |
 | AC10 | Turn off and on, and project deletion: S1.10, S8.1 to S8.4 with S8.1b, S9.1, S9.2. Check: server integration tests, S1.10 with one refusal each for create, edit, delete, start, end, assign, order and take out, S8.1b with concurrent requests; client tests, also that the settings and preset dialogs no longer say sprints are still being built. | PASS | See "C14b result" (76452f21) |
 | AC11 | Task page: a Task of a project with sprint planning on has a Sprint field that shows its sprint and changes it under the same rules as Planning, including the question before taking out a completed Task. A Subtask shows its Task's sprint read-only. Check: client tests for changing, the question and the read-only Subtask. | PASS | See "C14a result" (e219bb17) |
-| AC12 | Live updates: S10.1 for every change to a sprint (create, edit, delete, start, end) and to the Tasks Planning shows (create in a sprint, assign, order, take out, complete, cancel, reopen, rename, move out of the project, delete). Check: server integration tests that each sprint endpoint and Task-in-sprint write publishes its event after commit; client test that Planning reloads on each; two browser sessions in the walkthrough. | FAILING | — |
-| AC13 | Walkthrough in the browser on an own-database stack: plan two sprints, start one, change its scope, finish a Task, end it with carry-over, read the history, end the second early, edit and delete finished Tasks and check that both histories are unchanged, then turn sprint planning off and on; a second browser session sees the changes without a reload; a project without sprint planning looks unchanged. Check: `scripts/e2e/serial/sprints.e2e.mjs`, run by `npm run test:e2e:serial`. | FAILING | — |
+| AC12 | Live updates: S10.1 for every change to a sprint (create, edit, delete, start, end) and to the Tasks Planning shows (create in a sprint, assign, order, take out, complete, cancel, reopen, rename, move out of the project, delete). Check: server integration tests that each sprint endpoint and Task-in-sprint write publishes its event after commit; client test that Planning reloads on each; two browser sessions in the walkthrough. | PASS | See "C15b result" (893710e4) |
+| AC13 | Walkthrough in the browser on an own-database stack: plan two sprints, start one, change its scope, finish a Task, end it with carry-over, read the history, end the second early, edit and delete finished Tasks and check that both histories are unchanged, then turn sprint planning off and on; a second browser session sees the changes without a reload; a project without sprint planning looks unchanged. Check: `scripts/e2e/serial/sprints.e2e.mjs`, run by `npm run test:e2e:serial`. | PASS | See "C15b result" (893710e4) |
 
 Assumed defaults, from the spec's Assumptions: Owners and Admins are notified when a project has no manager; workspace Tasks filters by running and planned sprints; a sprint may start without Tasks; reminders go out in the first hour of the workspace's day.
 
@@ -60,7 +60,7 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C14b | Client: everything hidden when off, history kept; settings and preset texts | AC10 | — | DONE | 76452f21 |
 | C15 | SPLIT into C15a and C15b | — | — | SPLIT | — |
 | C15a | A column deletion announces each card it removes | — | AC12 | DONE | 13117601 |
-| C15b | Proof of the live updates, and the browser walkthrough | AC12, AC13 | — | IN_PROGRESS | — |
+| C15b | Proof of the live updates, and the browser walkthrough | AC12, AC13 | — | DONE | 893710e4 |
 
 C1 creates the whole `tracker_sprints` table. Tests of C3 to C5 insert a running sprint directly. Every server chunk publishes the live event of the writes it adds. Start is not offered in the client before C9, and C10a follows it in the same pull request, so no released version can start a sprint it cannot end.
 
@@ -443,6 +443,28 @@ Found by the plan review of C15. Deleting a column deletes its Tasks through the
 ### C15a result
 
 - 2026-12-24 C15a DONE 13117601. The new test failed first with `column.deleted` as the only event. After the fix: `columns-delete-remap` 3 passed (1 new), `columns-is-done-remap` 13, `columns.activity-atomicity` 6, `tracker-subtask-writes` 13, `tracker-sprint-log` 27. `make check`, `make typecheck` → exit 0.
+
+- 2026-12-24 C15b plan review round 2: APPROVED with 5 WARNINGs and 3 NOTEs, all applied. The rate limit needed no reset: four runs stayed inside it.
+
+### C15b reviewed plan
+
+Runs after C15a, which makes a column deletion publish `card.deleted` for each card it deletes. No product change is planned here. A bug that a test finds is fixed in a chunk of its own.
+
+1. **Server test** `tracker-sprint-live.integration.test.ts` (BASE 2700): the mocked `publishEvent` records each event together with the rows read through another connection at that moment; the assertions run after the response. For each write it expects an event that Planning acts on, with the key or id that this path really sends, and that the rows read then already had the final value, which proves that the event follows the commit. Writes: sprint create, edit, delete, start, end; Task create in a sprint, assign, order, take out, complete (Board move and status change), cancel, reopen, rename, move out of the project, delete, delete with its column, for a Board card; assign, order, take out, complete, cancel, reopen, rename, move out and delete for an unplaced Task; also finishing in My Work and through a column that becomes the done column.
+2. **Client test** in `TrackerProjectPage.test.tsx`, on Planning, with `card.*` sent through the card registry and `tracker.*` through the tracker registry (each keeps all its subscribers), in the shapes the server sends, so `tracker.updated` and `tracker.deleted` with only `trackerItemId`: after each event Planning shows the new state. `tracker.project.updated` for a created, edited, started, ended and deleted sprint; `card.created` for a new Task; `card.updated`, `card.moved` and `tracker.updated` for assign, order, take out, complete, cancel, reopen, rename and moving out of the project; `card.deleted` and `tracker.deleted`.
+3. **Walkthrough** `scripts/e2e/serial/sprints.e2e.mjs`, with two browser sessions of the demo account: one sign-in, the second context gets its `storageState`, which holds the session and CSRF cookies. The second session has Planning open, waits for its event stream, and is not reloaded or navigated until the end. The first acts in the UI:
+   - plan three sprints (from today for a week); order one Task; create, rename and delete a fourth sprint; put Tasks into the first two through the menu; start the first;
+   - add a Task to it and take one out; rename an open Task and delete another on Planning's sprint, both by API because the change itself is not under test here; finish two; end it, with its open Tasks to the second sprint; read its history;
+   - start the second, finish one Task, end it early with its open Tasks to the third; read its history;
+   - rename one finished Task of each sprint and delete the other one of the first; reload and read both histories, which must equal the earlier ones;
+   - on List, see the sprint filter; turn sprint planning off: no planned sprint and no "No sprint" on Planning, no filter on List, histories there; turn it on: the third sprint is back with its Tasks.
+   The second session must show each change that Planning displays: every sprint change, joining, leaving, renaming, deleting, finishing, carry-over, off and on. A second project that never had sprint planning shows no sprint and no "No sprint" on Planning, no sprint filter on List, Timeline and Board, and no Sprint field on its Task's page.
+4. **Clean-up**, also after a failure: end a running sprint, delete every work item of both projects as `GET /work-items` lists them, a Board card through `/cards/:id`, then delete the projects. The test runs three times on the worktree stack; the other serial tests run once too.
+
+### C15b result
+
+- 2026-12-24 C15b DONE 893710e4. `tracker-sprint-live.integration.test.ts`: 9 passed. `TrackerProjectPage` client test: 179 passed (9 new). Walkthrough `sprints.e2e.mjs`: three runs passed, 8 steps each; all serial tests together: 24 passed, 0 failed, and no project or Task left behind. No product code changed. `make check`, `make typecheck` → exit 0.
+- The sign-in first failed because `card-response.integration.test.ts` had renamed user 1, the demo account, in this worktree's own database. The name was restored there; the code was not at fault.
 
 ## Amendments
 
