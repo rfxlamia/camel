@@ -4,7 +4,7 @@ import {
 	DragOverlay,
 } from "@dnd-kit/core";
 import { Columns3 } from "lucide-react";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { buttonPrimaryClass } from "../../shared/atomClasses";
 import EmptyState from "../../shared/EmptyState";
 import type { Card, Column, WorkItem } from "../../types";
@@ -75,6 +75,11 @@ export function BoardKanban({
 		startBlank,
 	} = actions;
 	const backlog = taskBacklog(columns);
+	// When the Unplaced group comes or goes, every column shifts, and a card in
+	// the air would land in the wrong one. So that waits for the drop (#490).
+	const settledUnplaced = useRef(unplaced);
+	if (!activeCard) settledUnplaced.current = unplaced;
+	const shownUnplaced = settledUnplaced.current;
 	// The card's column comes from board state: its own droppable can be
 	// missing, e.g. while it sits hidden in a collapsed Done stack (#287).
 	const collisionDetection = useCallback<CollisionDetection>(
@@ -100,7 +105,7 @@ export function BoardKanban({
 		>
 			{columns.length === 0 && onSetUpColumns ? (
 				<div className="flex min-h-full flex-col gap-5 sm:h-full sm:flex-row sm:items-start">
-					<BoardUnplacedGroup items={unplaced} />
+					<BoardUnplacedGroup items={shownUnplaced} />
 					<EmptyState
 						className="m-auto"
 						icon={Columns3}
@@ -120,12 +125,12 @@ export function BoardKanban({
 			) : columns.length === 0 ? (
 				<div
 					className={
-						unplaced.length > 0
+						shownUnplaced.length > 0
 							? "flex min-h-full flex-col gap-5 sm:h-full sm:flex-row sm:items-start"
 							: "flex h-full items-center justify-center"
 					}
 				>
-					<BoardUnplacedGroup items={unplaced} />
+					<BoardUnplacedGroup items={shownUnplaced} />
 					{startBlank ? (
 						<EmptyState
 							icon={Columns3}
@@ -144,7 +149,7 @@ export function BoardKanban({
 				</div>
 			) : (
 				<div className="flex h-full items-start gap-5 pb-2">
-					<BoardUnplacedGroup items={unplaced} />
+					<BoardUnplacedGroup items={shownUnplaced} />
 					{columns.map((column, i) => (
 						<div
 							key={column.id}

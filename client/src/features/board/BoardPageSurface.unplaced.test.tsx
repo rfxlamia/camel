@@ -1,3 +1,4 @@
+import type { DndContextProps } from "@dnd-kit/core";
 import {
 	act,
 	cleanup,
@@ -6,6 +7,7 @@ import {
 	screen,
 	within,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api";
@@ -18,6 +20,21 @@ const workspace = vi.hoisted(() => ({
 	id: 7,
 	viewMode: "board" as "board" | "list" | "timeline",
 }));
+
+const dragContext = vi.hoisted(() => ({
+	current: null as DndContextProps | null,
+}));
+
+vi.mock("@dnd-kit/core", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@dnd-kit/core")>();
+	return {
+		...actual,
+		DndContext: (props: DndContextProps & { children?: ReactNode }) => {
+			dragContext.current = props;
+			return <actual.DndContext {...props} />;
+		},
+	};
+});
 
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({
@@ -306,6 +323,45 @@ describe("Unplaced on the workspace Board (#490)", () => {
 		});
 		expect(tasks()).toEqual(["/tracker/CAM-33"]);
 		expect(list()).not.toHaveBeenCalled();
+	});
+});
+
+describe("Unplaced while a card is dragged (#490)", () => {
+	const drag = {
+		active: {
+			id: "card-1",
+			data: { current: { type: "card", card: board[0].cards[0] } },
+			rect: { current: { initial: null, translated: null } },
+		},
+		activatorEvent: new Event("pointerdown"),
+	};
+	const over = { collisions: null, delta: { x: 0, y: 0 }, over: null };
+	const start = () => act(async () => dragContext.current?.onDragStart?.(drag));
+
+	// The columns would shift under the card, which then lands in the wrong one.
+	it("comes only after the drop", async () => {
+		list().mockResolvedValue(placed);
+		const update = await open();
+		await start();
+		list().mockResolvedValue([...placed, loose(31, "Old idea")]);
+		await update({ columns: board, tick: 2 });
+		expect(group()).toBeNull();
+		await act(async () =>
+			dragContext.current?.onDragEnd?.({ ...drag, ...over }),
+		);
+		expect(tasks()).toEqual(["/tracker/CAM-31"]);
+	});
+
+	it("goes only after a cancel", async () => {
+		const update = await open();
+		await start();
+		list().mockResolvedValue(placed);
+		await update({ columns: board, tick: 2 });
+		expect(group()).toBeTruthy();
+		await act(async () =>
+			dragContext.current?.onDragCancel?.({ ...drag, ...over }),
+		);
+		expect(group()).toBeNull();
 	});
 });
 

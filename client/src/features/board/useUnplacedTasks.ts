@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
 import { useShowToast } from "../../shared/ToastContext";
 import type { WorkItem } from "../../types";
@@ -30,30 +30,31 @@ export function useUnplacedTasks(
 	// The board first: its own error says enough when nothing can load.
 	const loadFor = columns === null ? null : workspaceId;
 
-	const load = useCallback(async () => {
-		if (loadFor === null) return;
-		const request = ++requested.current;
-		try {
-			const items = await api.listWorkItems(loadFor);
-			if (request < applied.current) return;
-			applied.current = request;
-			settledFor.current = loadFor;
-			setAnswer({
-				workspaceId: loadFor,
-				tasks: items.filter((item) => item.source === "tracker"),
-			});
-		} catch {
-			if (request !== requested.current || settledFor.current === loadFor)
-				return;
-			settledFor.current = loadFor;
-			showToast("Couldn't load tasks without a column.", "error");
-		}
-	}, [loadFor, showToast]);
-
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a newly loaded board means that a task may have changed.
 	useEffect(() => {
-		void load();
-	}, [load, refreshTick]);
+		if (loadFor === null) return;
+		let wanted = true;
+		const request = ++requested.current;
+		api.listWorkItems(loadFor).then(
+			(items) => {
+				if (request < applied.current) return;
+				applied.current = request;
+				settledFor.current = loadFor;
+				setAnswer({
+					workspaceId: loadFor,
+					tasks: items.filter((item) => item.source === "tracker"),
+				});
+			},
+			() => {
+				if (!wanted || settledFor.current === loadFor) return;
+				settledFor.current = loadFor;
+				showToast("Couldn't load tasks without a column.", "error");
+			},
+		);
+		return () => {
+			wanted = false;
+		};
+	}, [loadFor, refreshTick, showToast]);
 
 	const tasks = answer && answer.workspaceId === loadFor ? answer.tasks : NONE;
 	// The board can be ahead of this list: a task it already shows has a column.
