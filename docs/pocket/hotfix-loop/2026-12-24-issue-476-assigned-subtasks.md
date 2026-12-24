@@ -56,6 +56,7 @@ Left to other issues: conversion, changing a Subtask's parent, archive, guided d
 | C8 | Browser e2e of the walkthrough | AC11 | — | DONE | 4a34f3d7 |
 | C9 | Hardening after audit round 1: the offer and checklist warning after a column change | — | — | DONE | 5f34b91e |
 | C10 | Hardening after audit round 2: a Task cannot leave the workspace or Board of its Subtasks | — | — | DONE | cd567845 |
+| C11 | Hardening after audit round 3: a Subtask's page has its checklist, images and comments | — | — | DONE | 3f76c489 |
 
 ## Log
 
@@ -182,5 +183,13 @@ Left to other issues: conversion, changing a Subtask's parent, archive, guided d
   - Test first, in `tracker-subtasks.integration.test.ts` ("never changes…"): moving a Task with a live Subtask and with only a deleted one is refused; a Task without Subtasks may still move.
   - Run `make db-migrate` twice on this worktree's own database, then the tracker, db and workspace suites, `make check`, and close-out from step 1.
 - 2026-12-24 C10 DONE cd567845. Verify: the new test failed before the migration and passes after it; the migration ran twice; `tracker-subtasks` → 27 passed.
+- 2026-12-24 Audit round 3: AUDIT: PASS (AC1 to AC11 MET). Outside the criteria it found that a Subtask's own page, the only one it has since C6, lacked the checklist, images and comments, and showed a star that the server refuses. Added C11.
+- 2026-12-24 C11 plan review round 1: APPROVED (0 CRITICAL, 5 WARNING, 3 NOTE). The warnings are applied: the upload dialog is outside the editing lease; images do not raise the version, so only the checklist does (this corrects the third bullet); a failed reload is no failed upload; the sections line up with the page; both ways of saving are tested, also after a teammate's change. Not done (NOTE): a comment link opens the Subtask at the top, and new comments and images do not reload its Activity. Reviewed plan:
+  - Gap (audit round 3, outside the wording of the criteria): since C6 a Subtask never opens in the Board's card panel, and its own page has no checklist, images or comments. A member is warned about unchecked items they cannot check, and a link to a comment on a Subtask ends on a page without comments. The page also shows a star that the server refuses for a Subtask (starring is left to another issue).
+  - New `features/board/SubtaskCardSections.tsx`, exported from the board index and shown by `TrackerDetailPage` for a Subtask on the Board, above Activity and inside `data-no-card-lease`. It loads the card (`api.getCard`) on open and with the Board's `refreshTick`, and shows the existing `ChecklistSection`, `CardAttachments` (upload and delete as the panel does, then a reload) and `CommentsSection`, unchanged. A failed load says so and offers "Try again"; a later failed refresh keeps what is shown. An answer for another Subtask or an older request is dropped.
+  - Versions: the checklist and images raise the card's version, and the page's own saves send one. `useTrackerDetailEditing` sends the newest version this client made (`newestCardVersion`) and notes its own writes (`noteCardWrite`), as `BoardProvider.saveCard` does, so checking an item and then choosing Done does not end in "someone else updated this". A teammate's change still conflicts.
+  - `TrackerDetailPage` shows no star for a Subtask. A Task's page stays as it is.
+  - Tests first: the sections appear for a Subtask only, with its own card id; no star; checking an item and then choosing Done sends the new version, and the other way round; a teammate's newer version still conflicts; upload and delete call the API and reload; failed load and retry. Then the client suites, `make check`, the browser (check an item, comment, add an image, follow a comment link to the Subtask), and close-out again from step 1.
+- 2026-12-24 C11 DONE 3f76c489. Verify: client suite → 3361 passed; both save tests fail on the old code; in the browser on DW-8: add and check an item, then a status change without a conflict, a comment, an image upload.
 
 ## Amendments
