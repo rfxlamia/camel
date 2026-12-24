@@ -1660,8 +1660,22 @@ CREATE OR REPLACE FUNCTION card_parts_estimate(
   WHERE a.card_id = item
 $card_parts_estimate$;
 
--- The estimate of a Task or Subtask, by its time source. Subtasks that are
--- deleted or canceled do not count; one that lacks anything is one unknown.
+-- What a Task's Subtasks add up to. Those that are deleted or canceled do not
+-- count; one that lacks anything is one unknown, and so is having none.
+CREATE OR REPLACE FUNCTION card_subtasks_estimate(
+  item INTEGER, OUT minutes INTEGER, OUT missing INTEGER
+) LANGUAGE sql STABLE AS $card_subtasks_estimate$
+  SELECT sum(part.minutes)::int,
+         CASE WHEN count(*) = 0 THEN 1
+              ELSE (count(*) FILTER (WHERE part.missing > 0))::int END
+  FROM cards AS sub
+  LEFT JOIN tracker_vocabularies AS st ON st.id = sub.status_id
+  CROSS JOIN LATERAL card_parts_estimate(sub.id) AS part
+  WHERE sub.parent_id = item AND sub.deleted_at IS NULL
+    AND st.category IS DISTINCT FROM 'canceled'
+$card_subtasks_estimate$;
+
+-- The estimate of a Task or Subtask, by its time source.
 CREATE OR REPLACE FUNCTION card_estimate(
   item INTEGER, OUT minutes INTEGER, OUT missing INTEGER
 ) LANGUAGE plpgsql STABLE AS $card_estimate$
@@ -1669,19 +1683,13 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM cards AS c WHERE c.id = item AND c.time_source = 'subtasks'
   ) THEN
-    SELECT sum(part.minutes)::int,
-           CASE WHEN count(*) = 0 THEN 1
-                ELSE (count(*) FILTER (WHERE part.missing > 0))::int END
+    SELECT total.minutes, total.missing
     INTO card_estimate.minutes, card_estimate.missing
-    FROM cards AS sub
-    LEFT JOIN tracker_vocabularies AS st ON st.id = sub.status_id
-    CROSS JOIN LATERAL card_parts_estimate(sub.id) AS part
-    WHERE sub.parent_id = item AND sub.deleted_at IS NULL
-      AND st.category IS DISTINCT FROM 'canceled';
+    FROM card_subtasks_estimate(item) AS total;
   ELSE
-    SELECT part.minutes, part.missing
+    SELECT total.minutes, total.missing
     INTO card_estimate.minutes, card_estimate.missing
-    FROM card_parts_estimate(item) AS part;
+    FROM card_parts_estimate(item) AS total;
   END IF;
 END $card_estimate$;
 

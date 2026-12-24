@@ -6,6 +6,7 @@ import { db } from "../../db/kysely.js";
 import { TASKS_BUSY } from "../../lib/retry-while-busy.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
+import { divideEstimate, switchSource } from "./tracker-estimate-manage.js";
 import {
 	type EstimateActor,
 	findEstimateItem,
@@ -28,18 +29,35 @@ const estimatePath = "/tracker/items/:key/estimate";
 const MAX_MINUTES = 599_999;
 
 const userIdParam = trackerIdParam("invalid user id");
-const minutesField = (name: string) => {
-	const error = `${name} must be null or whole minutes from 0 to ${MAX_MINUTES}`;
-	return z
+const wholeMinutes = (error: string) =>
+	z
 		.number({ error })
 		.int({ error })
 		.min(0, { error })
-		.max(MAX_MINUTES, { error })
-		.nullable();
-};
+		.max(MAX_MINUTES, { error });
+const minutesField = (name: string) =>
+	wholeMinutes(
+		`${name} must be null or whole minutes from 0 to ${MAX_MINUTES}`,
+	).nullable();
 const partBody = z.strictObject({
 	minutes: minutesField("minutes"),
 	from: minutesField("from"),
+});
+
+const tokenField = z
+	.string({ error: "token is required" })
+	.min(1, { error: "token is required" });
+const divideBody = z.strictObject({
+	minutes: wholeMinutes(
+		`minutes must be whole minutes from 0 to ${MAX_MINUTES}`,
+	),
+	token: tokenField,
+});
+const sourceBody = z.strictObject({
+	source: z.enum(["assignees", "subtasks"], {
+		error: "source must be assignees or subtasks",
+	}),
+	token: tokenField,
 });
 
 const REFUSALS = {
@@ -48,14 +66,16 @@ const REFUSALS = {
 	estimate_changed: "Someone else changed this estimate first.",
 } as const;
 
-function sendRefusal(res: Response, refusal: EstimateWriteRefusal) {
+function sendRefusal(
+	res: Response,
+	refusal: EstimateWriteRefusal,
+	action = "change other people's estimates",
+) {
 	switch (refusal.kind) {
 		case "not_found":
 			return res.status(404).json({ error: "Not found" });
 		case "forbidden":
-			return res
-				.status(403)
-				.json(manageRefusal("change other people's estimates"));
+			return res.status(403).json(manageRefusal(action));
 		case "invalid":
 			return sendValidationError(res, { error: refusal.error });
 		case "refused":
@@ -76,9 +96,10 @@ async function sendWritten(
 	req: Request,
 	res: Response,
 	result: EstimateWriteResult | { kind: "busy" },
+	action?: string,
 ) {
 	if (result.kind === "busy") return res.status(409).json(TASKS_BUSY);
-	if (result.kind !== "ok") return sendRefusal(res, result);
+	if (result.kind !== "ok") return sendRefusal(res, result, action);
 	const { item, estimate, changed } = result;
 	if (changed) {
 		const { workspaceId } = req.workspace!;
@@ -127,5 +148,37 @@ trackerEstimatesRouter.put(
 			...body.data,
 		});
 		return sendWritten(req, res, result);
+	},
+);
+
+trackerEstimatesRouter.post(
+	`${estimatePath}/divide`,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const key = parseTrackerKey(req.params.key);
+		if (!key.ok) return sendValidationError(res, key.body);
+		const body = parseWith(divideBody, req.body);
+		if (!body.ok) return sendValidationError(res, body.body);
+		const result = await divideEstimate(actorOf(req), {
+			keyNumber: key.data.keyNumber,
+			...body.data,
+		});
+		return sendWritten(req, res, result, "divide an estimate");
+	},
+);
+
+trackerEstimatesRouter.put(
+	`${estimatePath}/source`,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const key = parseTrackerKey(req.params.key);
+		if (!key.ok) return sendValidationError(res, key.body);
+		const body = parseWith(sourceBody, req.body);
+		if (!body.ok) return sendValidationError(res, body.body);
+		const result = await switchSource(actorOf(req), {
+			keyNumber: key.data.keyNumber,
+			...body.data,
+		});
+		return sendWritten(req, res, result, "change what an estimate counts");
 	},
 );

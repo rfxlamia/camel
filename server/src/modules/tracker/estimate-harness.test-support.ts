@@ -13,6 +13,8 @@ export type Figures = { minutes: number | null; missing: number };
 export type Estimate = Figures & {
 	source: "assignees" | "subtasks";
 	canManage: boolean;
+	sources: Record<"assignees" | "subtasks", Figures>;
+	token: string;
 	people: (Person & { minutes: number | null })[];
 	subtasks: (Figures & { id: number; key: string; title: string })[];
 };
@@ -93,6 +95,14 @@ export function createEstimateHarness(
 		put: (item: { key: string }, user: Person, body: object) =>
 			request(h.app)
 				.put(h.at(`/work-items/${item.key}/estimate/people/${user.id}`))
+				.send(body),
+		divide: (item: { key: string }, body: object) =>
+			request(h.app)
+				.post(h.at(`/work-items/${item.key}/estimate/divide`))
+				.send(body),
+		putSource: (item: { key: string }, body: object) =>
+			request(h.app)
+				.put(h.at(`/work-items/${item.key}/estimate/source`))
 				.send(body),
 		/** Saves a part as this person and expects success. */
 		async part(

@@ -36,7 +36,7 @@ type PartInput = {
 	from: number | null;
 };
 
-async function storePart(
+export async function storePart(
 	trx: DBTransaction,
 	cardId: number,
 	userId: number,

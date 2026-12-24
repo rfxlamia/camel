@@ -1,4 +1,5 @@
 // #410: reads the time estimate of a Task or Subtask, and locks it for a change.
+import { createHash } from "node:crypto";
 import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { formatKey } from "../../core/tracker-key.js";
@@ -15,11 +16,17 @@ export type EstimateActor = {
 	workspaceId: number;
 };
 
+export type TimeSource = "assignees" | "subtasks";
+
 /** `minutes` is null when nothing is known; `missing` counts what is unknown. */
 export type EstimateFigures = { minutes: number | null; missing: number };
 
 export type ItemEstimate = EstimateFigures & {
-	source: "assignees" | "subtasks";
+	source: TimeSource;
+	/** What the item would count from each source. */
+	sources: Record<TimeSource, EstimateFigures>;
+	/** Changes with anything a preview of dividing or switching shows. */
+	token: string;
 	/** Whether the viewer may change everybody's part. */
 	canManage: boolean;
 	/** The current assignees by name; null minutes are unknown. */
@@ -43,7 +50,7 @@ export type EstimateItem = {
 	title: string;
 	keyNumber: number;
 	column_id: number | null;
-	source: "assignees" | "subtasks";
+	source: TimeSource;
 	canManage: boolean;
 	parent: { id: number; keyNumber: number; onBoard: boolean } | null;
 };
@@ -107,7 +114,8 @@ export async function findEstimateItem(
 
 /**
  * Locks the item, after the Task of a Subtask, so that its project, source and
- * assignees stay as read. The shared workspace lock keeps out changes of the
+ * assignees stay as read. The Subtasks of a Task may still change, which then
+ * counts as after this write. The shared workspace lock keeps out changes of the
  * settings, the managers and the members. Run it in `retryWhileBusy`: a change
  * that reopens the Subtask takes both rows in the other order.
  */
@@ -148,8 +156,14 @@ export async function loadEstimate(
 ): Promise<ItemEstimate> {
 	const assignees = (await loadCardAssigneesForCards(dbExec, [id])).get(id);
 	const parts = await loadParts(dbExec, id);
-	const { rows: totals } = await sql<EstimateFigures>`
-		SELECT minutes, missing FROM card_estimate(${id})`.execute(dbExec);
+	const { rows: totals } = await sql<
+		EstimateFigures & { sources: ItemEstimate["sources"] }
+	>`SELECT total.minutes, total.missing, jsonb_build_object(
+			'assignees', to_jsonb(assignees), 'subtasks', to_jsonb(subtasks)
+		) AS sources
+		FROM card_estimate(${id}) AS total,
+			card_parts_estimate(${id}) AS assignees,
+			card_subtasks_estimate(${id}) AS subtasks`.execute(dbExec);
 	const { rows: subtasks } = await sql<
 		EstimateFigures & { id: number; key_number: number; title: string }
 	>`SELECT sub.id, sub.key_number, sub.title, part.minutes, part.missing
@@ -160,10 +174,9 @@ export async function loadEstimate(
 			AND st.category IS DISTINCT FROM 'canceled'
 		ORDER BY sub.key_number`.execute(dbExec);
 	const prefix = (await workspacePrefix(dbExec, workspaceId))!;
-	return {
+	const shown = {
 		source,
 		...totals[0],
-		canManage,
 		people: (assignees ?? []).map((person) => ({
 			...person,
 			minutes: parts.get(person.id) ?? null,
@@ -173,4 +186,6 @@ export async function loadEstimate(
 			key: formatKey(prefix, key_number),
 		})),
 	};
+	const token = createHash("sha256").update(JSON.stringify(shown));
+	return { ...shown, canManage, token: token.digest("hex") };
 }

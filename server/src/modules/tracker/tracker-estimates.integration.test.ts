@@ -91,6 +91,11 @@ describe.runIf(process.env.RUN_INTEGRATION)("time estimates", () => {
 				minutes: null,
 				missing: 2,
 				canManage: false,
+				sources: {
+					assignees: { minutes: null, missing: 2 },
+					subtasks: UNKNOWN,
+				},
+				token: expect.stringMatching(/^[0-9a-f]{64}$/),
 				people: [
 					{ ...budi, minutes: null },
 					{ ...citra, minutes: null },
