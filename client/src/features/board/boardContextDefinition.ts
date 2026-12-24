@@ -67,6 +67,9 @@ export function createSubscriberRegistry<T>(): SubscriberRegistry<T> {
 export interface BoardContextValue {
 	columns: Column[] | null;
 	setColumns: Dispatch<SetStateAction<Column[] | null>>;
+	/** Whether `columns` should hold Subtask cards too (#476). */
+	showSubtasks: boolean;
+	setShowSubtasks: (show: boolean) => void;
 	metrics: FlowMetrics | null;
 	activity: ActivityEvent[];
 	loadError: boolean;

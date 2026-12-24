@@ -21,6 +21,7 @@ import {
 	hasActiveBoardFilters,
 } from "./boardCardFilters";
 import type { CardSaveHandler } from "./CardView";
+import { columnsOfTasks, columnTasks } from "./columnTasks";
 import { WorkspaceBoardList } from "./UnifiedBoardList";
 import { useBoardDragInteractions } from "./useBoardDragInteractions";
 import { useBoardPageActions } from "./useBoardPageActions";
@@ -42,7 +43,7 @@ export function BoardPageSurface({
 		unplaced: readonly WorkItem[];
 	};
 }) {
-	const { columns, loadError, saveCard } = board;
+	const { columns, loadError, saveCard, showSubtasks, setShowSubtasks } = board;
 	// saveCard's identity follows `columns`; a stable wrapper keeps memoized
 	// columns and cards from re-rendering on every board refresh.
 	const saveCardRef = useRef(saveCard);
@@ -99,18 +100,23 @@ export function BoardPageSurface({
 	// An empty Board is not a "no match": it needs at least one card.
 	const noMatches = useMemo(() => {
 		if (!cardFilter || !columns) return false;
-		const all = columns.flatMap((column) => column.cards);
+		const all = columns.flatMap((column) =>
+			boardViewMode === "board" ? column.cards : columnTasks(column),
+		);
 		const cards = scope ? all.filter(scope) : all;
 		return (
 			cards.length + unplaced.length > 0 &&
 			!cards.some(cardFilter) &&
 			visibleUnplaced.length === 0
 		);
-	}, [columns, cardFilter, scope, unplaced, visibleUnplaced]);
+	}, [columns, cardFilter, scope, unplaced, visibleUnplaced, boardViewMode]);
 	const filterTriggerRef = useRef<HTMLButtonElement>(null);
 	// Filters apply to every view; Kanban filters in ColumnView to keep DnD whole.
 	const viewColumns = useMemo(
-		() => (columns ? filterColumnCards(columns, cardFilter) : columns),
+		() =>
+			columns
+				? filterColumnCards(columnsOfTasks(columns), cardFilter)
+				: columns,
 		[columns, cardFilter],
 	);
 	const hasColumns = !loadError && Boolean(columns?.length);
@@ -135,7 +141,7 @@ export function BoardPageSurface({
 	const onOpenCard = useCallback(
 		(card: Card) =>
 			navigate(
-				projectId !== undefined && card.key
+				(projectId !== undefined || card.parent) && card.key
 					? `/tracker/${encodeURIComponent(card.key)}`
 					: `/board/card/${card.id}`,
 			),
@@ -177,6 +183,11 @@ export function BoardPageSurface({
 						onNewTask={
 							activeWorkspaceId !== null && !cardDetailOpen && !loadError
 								? onNewTask
+								: undefined
+						}
+						subtasks={
+							hasBoardColumns
+								? { show: showSubtasks, onChange: setShowSubtasks }
 								: undefined
 						}
 						filters={

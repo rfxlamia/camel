@@ -21,6 +21,14 @@ function withTags(overrides: Partial<MyWorkItem>): MyWorkItem {
 }
 
 describe("RowTags", () => {
+	it("names a Subtask's Task (#476)", () => {
+		const parent = { id: 2, key: "CAM-2", title: "Launch" };
+		render(<RowTags id="t" item={withTags({ parent })} />);
+		expect(document.getElementById("t")?.textContent).toContain(
+			"Subtask of CAM-2 Launch",
+		);
+	});
+
 	it("renders nothing without priority, labels or checklist", () => {
 		const { container } = render(
 			<RowTags id="t" item={withTags({ checklist: undefined })} />,

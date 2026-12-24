@@ -4,6 +4,7 @@ import { epicDoneReason } from "../../shared/apiRequest";
 import type { useShowToast } from "../../shared/ToastContext";
 import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import type { useBoard } from "./BoardContext";
+import { deleteRefusal } from "./boardErrors";
 import type { ColumnPatch } from "./boardTypes";
 import { BACKLOG_CHANGED_MESSAGE, NO_BACKLOG_MESSAGE } from "./taskBacklog";
 import type { WorkspaceTemplate } from "./templates";
@@ -139,7 +140,7 @@ export function useBoardPageActions({
 				await api.deleteColumn(activeWorkspaceId, id);
 			} catch (err) {
 				showToast(
-					epicDoneReason(err) ?? "Couldn't delete the column. Try again.",
+					deleteRefusal(err) ?? "Couldn't delete the column. Try again.",
 					"error",
 				);
 				// Rethrow so the confirm dialog can distinguish a failed deletion

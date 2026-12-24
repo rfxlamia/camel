@@ -1,8 +1,9 @@
-import { Plus } from "lucide-react";
+import { ListTree, Plus } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import { wipStatus } from "../../shared/formatting";
 import type { Column } from "../../types";
 import type { BoardViewMode } from "./boardViewPrefs";
+import { columnTasks } from "./columnTasks";
 import { backlogError, taskBacklog } from "./taskBacklog";
 import ViewSwitcher from "./ViewSwitcher";
 
@@ -12,8 +13,9 @@ export function BoardHeaderStats({ columns }: { columns: Column[] | null }) {
 		let active = 0;
 		let done = 0;
 		for (const col of columns ?? []) {
-			total += col.cards.length;
-			for (const c of col.cards) {
+			const tasks = columnTasks(col);
+			total += tasks.length;
+			for (const c of tasks) {
 				if (c.doneAt) done++;
 				else if (c.startedAt) active++;
 			}
@@ -96,12 +98,37 @@ function NewTaskButton({
 	);
 }
 
+function SubtaskToggle({
+	show,
+	onChange,
+}: {
+	show: boolean;
+	onChange: (show: boolean) => void;
+}) {
+	return (
+		<button
+			type="button"
+			aria-pressed={show}
+			onClick={() => onChange(!show)}
+			className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold transition-[scale,background-color,color] duration-150 ease-out hover:bg-neutral-900/5 focus-visible:outline-2 focus-visible:outline-primary-600 active:scale-[.97] motion-reduce:transition-none ${
+				show
+					? "bg-primary-100 text-primary-700"
+					: "text-neutral-600 hover:text-ink"
+			}`}
+		>
+			<ListTree size={14} aria-hidden />
+			Show subtasks
+		</button>
+	);
+}
+
 export function BoardToolbar({
 	columns,
 	boardViewMode,
 	setBoardViewMode,
 	onNewTask,
 	filters,
+	subtasks,
 	listTools,
 }: {
 	/** null while the board is still loading. */
@@ -112,11 +139,14 @@ export function BoardToolbar({
 	onNewTask?: (columnId: number) => void;
 	/** Card filter controls, shared by every Board view (#283). */
 	filters?: ReactNode;
+	/** The Board view's setting for Subtask cards (#476). */
+	subtasks?: { show: boolean; onChange: (show: boolean) => void };
 	listTools?: ReactNode;
 }) {
 	const hasColumns = !!columns?.length;
 	const over = (columns ?? []).filter(
-		(column) => wipStatus(column.cards.length, column.wipLimit) === "over",
+		(column) =>
+			wipStatus(columnTasks(column).length, column.wipLimit) === "over",
 	).length;
 
 	return (
@@ -133,6 +163,7 @@ export function BoardToolbar({
 					{filters}
 				</div>
 			)}
+			{subtasks && <SubtaskToggle {...subtasks} />}
 			<div className="ml-auto flex flex-wrap items-center gap-2">
 				{/* Only a problem earns a chip; a calm board shows nothing. */}
 				{hasColumns && over > 0 && (

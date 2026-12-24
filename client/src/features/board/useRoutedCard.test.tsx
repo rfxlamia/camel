@@ -1,0 +1,115 @@
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const navigate = vi.hoisted(() => vi.fn());
+const showToast = vi.hoisted(() => vi.fn());
+vi.mock("react-router", () => ({ useNavigate: () => navigate }));
+vi.mock("../../shared/ToastContext", () => ({
+	useShowToast: () => showToast,
+}));
+vi.mock("../../api", async () =>
+	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
+);
+
+import { apiMock, resetApiMock } from "../../shared/apiMock.test-support";
+import type { Card } from "../../types";
+import { useRoutedCard } from "./useRoutedCard";
+
+const task = { id: 1, key: "CAM-1", parent: null } as Card;
+const subtask = {
+	id: 2,
+	key: "CAM-2",
+	parent: { id: 1, key: "CAM-1", title: "Launch" },
+} as Card;
+
+type Props = Parameters<typeof useRoutedCard>[0];
+const on = (cardId: number | null, found: Card | null): Props => ({
+	workspaceId: 7,
+	cardId,
+	found,
+	boardLoaded: true,
+});
+const show = (initialProps: Props) =>
+	renderHook((props: Props) => useRoutedCard(props), { initialProps });
+const flush = () => act(async () => {});
+
+beforeEach(() => {
+	apiMock.getCard.mockResolvedValue(subtask);
+});
+afterEach(() => {
+	cleanup();
+	resetApiMock();
+	vi.clearAllMocks();
+});
+
+describe("useRoutedCard", () => {
+	it("sends a Subtask the Board does not show to its own page, once asked", async () => {
+		const { rerender } = show(on(2, null));
+		rerender(on(2, null));
+		await flush();
+		expect(apiMock.getCard).toHaveBeenCalledExactlyOnceWith(7, 2);
+		expect(navigate).toHaveBeenCalledExactlyOnceWith("/tracker/CAM-2", {
+			replace: true,
+		});
+		expect(showToast).not.toHaveBeenCalled();
+	});
+
+	it("does so from an open card too, without calling it deleted", async () => {
+		const { rerender } = show(on(1, task));
+		rerender(on(2, null));
+		await flush();
+		expect(navigate).toHaveBeenCalledExactlyOnceWith("/tracker/CAM-2", {
+			replace: true,
+		});
+		expect(showToast).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["is not a Subtask", () => apiMock.getCard.mockResolvedValue(task)],
+		["is gone", () => apiMock.getCard.mockRejectedValue(new Error("404"))],
+	])("closes when the card %s", async (_why, arrange) => {
+		arrange();
+		show(on(1, null));
+		await flush();
+		expect(navigate).toHaveBeenCalledExactlyOnceWith("/board", {
+			replace: true,
+		});
+	});
+
+	it("closes an invalid id without asking", async () => {
+		show(on(null, null));
+		expect(navigate).toHaveBeenCalledWith("/board", { replace: true });
+		expect(apiMock.getCard).not.toHaveBeenCalled();
+	});
+
+	it("ignores a late answer once the Board has the card or the panel moved on", async () => {
+		let answer: (card: Card) => void = () => {};
+		apiMock.getCard.mockImplementation(
+			() =>
+				new Promise<Card>((resolve) => {
+					answer = resolve;
+				}),
+		);
+		const { rerender, result } = show(on(1, null));
+		rerender(on(1, task));
+		await act(async () => answer(task));
+		expect(result.current.card).toBe(task);
+		expect(navigate).not.toHaveBeenCalled();
+	});
+
+	it("says a shown card was deleted, but not one the member deleted", () => {
+		const other = show(on(1, task));
+		other.rerender(on(1, null));
+		expect(showToast).toHaveBeenCalledExactlyOnceWith(
+			"This card was deleted.",
+			"info",
+		);
+		expect(apiMock.getCard).not.toHaveBeenCalled();
+		showToast.mockClear();
+
+		const own = show(on(1, task));
+		own.result.current.onSelfDelete();
+		own.rerender(on(1, null));
+		expect(showToast).not.toHaveBeenCalled();
+	});
+});

@@ -123,6 +123,8 @@ function BoardFixture({ initialColumns }: { initialColumns: Column[] }) {
 			board={{
 				columns,
 				setColumns,
+				showSubtasks: false,
+				setShowSubtasks: vi.fn(),
 				metrics: null,
 				activity: [],
 				loadError: false,

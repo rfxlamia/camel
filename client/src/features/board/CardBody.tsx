@@ -1,6 +1,7 @@
 import { Check, MessageSquare } from "lucide-react";
 import { isCardDone, isDueOverdue } from "../../shared/boardViewUtils";
 import { CardEditingIndicator } from "../../shared/CardEditingIndicator";
+import { hasSubtasks, SubtaskProgress } from "../../shared/SubtaskProgress";
 import type { Card } from "../../types";
 import { useCompactLevel } from "../settings";
 import { CardAssigneeChip } from "./CardAssigneeChip";
@@ -53,14 +54,17 @@ export function CardBody({
 	const showLabels = low || labels.length > 0;
 	const showChecklist = checklist.total > 0 || (low && checklistEditable);
 	const showPriority = reminders || !!card.priority;
-	const showProject = low || !!projectName;
+	const showProgress = hasSubtasks(card.subtasks);
+	const showProject = (low && !card.parent) || !!projectName;
 	const showPhase =
+		!card.parent &&
 		(low || !!phaseName) &&
 		(card.projectId != null || (!onProjectChange && !!phaseName));
 	const showDate = reminders || !!card.dueDate;
 	const showAssignees = reminders || card.assignees.length > 0;
 	const header = showLabels || !!card.key;
-	const properties = showChecklist || showPriority || showProject || showPhase;
+	const properties =
+		showChecklist || showProgress || showPriority || showProject || showPhase;
 	const footer = showDate || commentCount > 0 || showAssignees;
 	return (
 		<>
@@ -89,6 +93,15 @@ export function CardBody({
 					</span>
 				)}
 			</div>
+			{card.parent && (
+				<p
+					className="mb-0.5 truncate text-xs text-neutral-600"
+					title={`Subtask of ${card.parent.key} ${card.parent.title}`}
+				>
+					Subtask of{" "}
+					<span className="font-mono tabular-nums">{card.parent.key}</span>
+				</p>
+			)}
 			<div className="flex items-start gap-2">
 				<p
 					className={`min-w-0 flex-1 break-words text-md font-semibold ${
@@ -129,6 +142,7 @@ export function CardBody({
 						editable={checklistEditable}
 					/>
 				)}
+				{showProgress && <SubtaskProgress counts={card.subtasks} />}
 				{showPriority && (
 					<CardPriorityChip
 						priority={card.priority}
@@ -139,7 +153,7 @@ export function CardBody({
 					<CardProjectChip
 						projectId={card.projectId ?? null}
 						projectName={projectName || null}
-						onChange={onProjectChange}
+						onChange={card.parent ? undefined : onProjectChange}
 					/>
 				)}
 				{showPhase && (

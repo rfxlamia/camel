@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 
 export interface DeleteColumnConfirmDialogProps {
 	columnTitle: string;
+	taskCount: number;
+	/** Counted by the server, so hidden Subtasks are included (#476). */
+	subtaskCount: number;
 	/**
 	 * Performs the deletion. Must reject when the deletion itself fails so the
 	 * dialog can stay open for a retry; post-deletion refresh failures are
@@ -11,8 +14,25 @@ export interface DeleteColumnConfirmDialogProps {
 	onClose: () => void;
 }
 
+function plural(count: number, noun: string) {
+	return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** The server deletes a column together with its cards. */
+function deletionText(taskCount: number, subtaskCount: number) {
+	const cards = [
+		taskCount > 0 && plural(taskCount, "task"),
+		subtaskCount > 0 && plural(subtaskCount, "subtask"),
+	].filter(Boolean);
+	return cards.length === 0
+		? "This column has no cards. This cannot be undone."
+		: `This also permanently deletes ${cards.join(" and ")} in this column, with their attachments. This cannot be undone.`;
+}
+
 export default function DeleteColumnConfirmDialog({
 	columnTitle,
+	taskCount,
+	subtaskCount,
 	onConfirm,
 	onClose,
 }: DeleteColumnConfirmDialogProps) {
@@ -60,9 +80,7 @@ export default function DeleteColumnConfirmDialog({
 					Delete {columnTitle}?
 				</p>
 				<p className="mt-1 text-sm text-neutral-500">
-					Cards in this column move to your first remaining column
-					automatically, and attachments on those cards are permanently deleted.
-					This cannot be undone.
+					{deletionText(taskCount, subtaskCount)}
 				</p>
 				<div className="mt-4 flex gap-2">
 					<button

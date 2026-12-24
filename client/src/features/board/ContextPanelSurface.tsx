@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useShowToast } from "../../shared/ToastContext";
 import { useWorkspace } from "../../shared/WorkspaceContext";
@@ -8,18 +8,16 @@ import { CommentsSection } from "../comments";
 import { StarButton } from "../starred";
 import { TaskSubtasks } from "../tracker";
 import type { useBoard } from "./BoardContext";
+import { deleteRefusal } from "./boardErrors";
 import { ContextPanelEditor } from "./ContextPanelEditor";
 import {
 	ActivitySection,
 	DangerZone,
 	TicketHistorySection,
 } from "./ContextPanelSections";
-import {
-	findCardInColumns,
-	getMissingCardRedirect,
-	parseCardId,
-} from "./cardPanel";
+import { findCardInColumns, parseCardId } from "./cardPanel";
 import type { FocusEntryButtonRenderer } from "./contextPanelPrimitives";
+import { useRoutedCard } from "./useRoutedCard";
 
 /**
  * Route-driven card context panel (/board/card/:id). Slides in from the right
@@ -41,33 +39,13 @@ export function ContextPanelSurface({
 	const { activeWorkspaceId } = useWorkspace();
 
 	const cardId = parseCardId(cardIdParam);
-	const card = findCardInColumns(columns, cardId);
-	const hadCardRef = useRef(false);
-	const selfDeleteRef = useRef(false);
-
-	// Single close rule: once the board is loaded, a panel whose card is not in
-	// columns closes. Covers invalid ids (R1.3), teammate deletes (R4.3), and
-	// SSE-drop staleness. Toast only if the panel was actually showing the card.
-	useEffect(() => {
-		if (columns === null) return;
-		if (card) {
-			hadCardRef.current = true;
-			return;
-		}
-		if (hadCardRef.current && !selfDeleteRef.current) {
-			showToast("This card was deleted.", "info");
-			navigate("/board", { replace: true });
-			return;
-		}
-		const redirect = getMissingCardRedirect({
-			cardId,
-			boardLoaded: true,
-			cardFound: false,
-		});
-		if (redirect) {
-			navigate(redirect.to, { replace: redirect.replace });
-		}
-	}, [cardId, columns, card, navigate, showToast]);
+	const found = findCardInColumns(columns, cardId);
+	const { card, onSelfDelete } = useRoutedCard({
+		workspaceId: activeWorkspaceId,
+		cardId,
+		found,
+		boardLoaded: columns !== null,
+	});
 
 	const close = useCallback(() => navigate("/board"), [navigate]);
 
@@ -83,16 +61,19 @@ export function ContextPanelSurface({
 
 	const onDelete = useCallback(async () => {
 		if (cardId === null) return;
-		selfDeleteRef.current = true;
+		const undo = onSelfDelete();
 		try {
 			await deleteCard(cardId);
-			// The refresh inside deleteCard removed the card from columns; the
-			// effect above closes the panel silently.
-		} catch {
-			selfDeleteRef.current = false;
-			showToast("Couldn't delete the card. Try again.", "error");
+			// The refresh inside deleteCard removed the card from columns, which
+			// closes the panel silently.
+		} catch (err) {
+			undo();
+			showToast(
+				deleteRefusal(err) ?? "Couldn't delete the card. Try again.",
+				"error",
+			);
 		}
-	}, [cardId, deleteCard, showToast]);
+	}, [cardId, deleteCard, onSelfDelete, showToast]);
 
 	if (!card) return null;
 

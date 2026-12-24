@@ -13,6 +13,7 @@ import type { ColumnPatch } from "./boardTypes";
 import CardView, { type CardSaveHandler } from "./CardView";
 import ColumnSettings from "./ColumnSettings";
 import { resolveColumnAppearance } from "./columnStyleResolver";
+import { columnTasks } from "./columnTasks";
 import DoneColumnFilter from "./DoneColumnFilter";
 import DoneColumnStack from "./DoneColumnStack";
 import {
@@ -102,7 +103,9 @@ function ColumnView({
 		? completionWindow(completion, new Date())
 		: null;
 	const scopedCards = scope ? column.cards.filter(scope) : column.cards;
-	const countedCards = column.wipLimit === null ? scopedCards : column.cards;
+	const tasks = columnTasks(column);
+	const countedCards =
+		column.wipLimit === null && scope ? tasks.filter(scope) : tasks;
 	const boardCards = cardFilter ? scopedCards.filter(cardFilter) : scopedCards;
 	const shownCards =
 		completionWindowNow && completionWindowNow.kind !== "open"
@@ -131,7 +134,7 @@ function ColumnView({
 		id: `col-${column.id}`,
 		data: { type: "column", columnId: column.id },
 	});
-	const status = wipStatus(column.cards.length, column.wipLimit);
+	const status = wipStatus(tasks.length, column.wipLimit);
 	const over = status === "over";
 
 	const appearance = useMemo(

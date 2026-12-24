@@ -1,6 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import { useId } from "react";
 import { Link } from "react-router";
+import { SubtaskProgress } from "../../shared/SubtaskProgress";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
 import type { WorkItem } from "../../types";
@@ -58,6 +59,7 @@ export function BoardUnplacedGroup({ items }: { items: readonly WorkItem[] }) {
 										spec={statusGlyphSpec(statuses, item.status.id)}
 									/>
 									{item.status.name}
+									<SubtaskProgress counts={item.subtasks} />
 								</div>
 							</Link>
 						</li>

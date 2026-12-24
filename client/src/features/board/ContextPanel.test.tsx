@@ -870,10 +870,12 @@ describe("ContextPanel Subtasks (#476)", () => {
 		expect(screen.getByRole("textbox", { name: "Add a Subtask" })).toBeTruthy();
 	});
 
-	it("has no Subtasks section for a Subtask", async () => {
+	it("sends a Subtask to its own page instead of the panel", () => {
 		setBoard(makeCard({ key: "CA-2", parent }));
 		render(<ContextPanel />);
-		await screen.findByDisplayValue("Original");
-		expect(screen.queryByRole("heading", { name: "Subtasks" })).toBeNull();
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(mockNavigate).toHaveBeenCalledExactlyOnceWith("/tracker/CA-2", {
+			replace: true,
+		});
 	});
 });

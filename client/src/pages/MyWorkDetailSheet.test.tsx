@@ -605,6 +605,35 @@ describe("MyWorkDetailSheet", () => {
 		expect(document.activeElement).toBe(trigger);
 	});
 
+	it("opens a Subtask, naming its Task, and goes to its own page (#476)", async () => {
+		const subtask = makeItem({
+			id: 17,
+			key: "AT-17",
+			title: "Copy",
+			parent: { id: 2, key: "AT-2", title: "Launch" },
+		});
+		mockListActive.mockResolvedValue(response([subtask]));
+		mockGetDetail.mockResolvedValue(subtask);
+		renderWithBoard("/my-work?scope=active");
+		const row = await screen.findByRole("button", { name: "Open AT-17 Copy" });
+		expect(row.textContent).toContain("Subtask of AT-2 Launch");
+		fireEvent.click(row);
+
+		const detail = await screen.findByRole("dialog", { name: /AT-17/i });
+		const open = await within(detail).findByRole("button", {
+			name: "Open subtask",
+		});
+		expect(within(detail).getByText("Subtask of AT-2 Launch")).toBeTruthy();
+		expect(
+			within(detail).getByRole("button", { name: "Mark done" }),
+		).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Allow transition" }));
+		fireEvent.click(open);
+		await waitFor(() =>
+			expect(screen.getByTestId("location").textContent).toBe("/tracker/AT-17"),
+		);
+	});
+
 	it.each([
 		"button",
 		"escape",

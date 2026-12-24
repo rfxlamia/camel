@@ -2,6 +2,7 @@ import { Flag, ListChecks } from "lucide-react";
 import { tagClass } from "../../shared/atomClasses";
 import { labelColorClasses, labelToneClass } from "../../shared/labelColors";
 import type { MyWorkItem } from "../../shared/myWorkTypes";
+import { subtaskOfText } from "../../shared/SubtaskProgress";
 import { UserAvatar } from "../../shared/UserAvatar";
 
 const MAX_LABELS = 2;
@@ -10,6 +11,7 @@ const MAX_AVATARS = 3;
 /** True when the row has any tag RowTags would render. */
 export function hasRowTags(item: MyWorkItem): boolean {
 	return (
+		Boolean(item.parent) ||
 		item.priority !== null ||
 		item.labels.length > 0 ||
 		(item.checklist?.total ?? 0) > 0
@@ -57,6 +59,14 @@ export function RowTags({ id, item }: { id: string; item: MyWorkItem }) {
 	const checklist = item.checklist;
 	return (
 		<span id={id} className="contents">
+			{item.parent && (
+				<span
+					className="min-w-0 max-w-full truncate text-neutral-600"
+					title={subtaskOfText(item.parent)}
+				>
+					{subtaskOfText(item.parent)}
+				</span>
+			)}
 			{item.priority && (
 				<span
 					data-testid="my-work-priority"

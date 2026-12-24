@@ -17,16 +17,10 @@ import type {
 	Column,
 	FlowMetrics,
 } from "../../types";
-import {
-	BoardContext,
-	type CardEventHandler,
-	createSubscriberRegistry,
-	type FocusEventHandler,
-	type MembershipEventHandler,
-	type SaveCardResult,
-	type TrackerEventHandler,
-} from "./boardContextDefinition";
+import { BoardContext, type SaveCardResult } from "./boardContextDefinition";
 import { useBoardEventStream } from "./useBoardEventStream";
+import { useBoardSubscriptions } from "./useBoardSubscriptions";
+import { useBoardSubtaskSetting } from "./useBoardSubtaskSetting";
 
 const REFRESH_DEBOUNCE_MS = 150;
 
@@ -42,6 +36,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 		signOutLocally,
 	} = useWorkspace();
 
+	const { showSubtasks, showSubtasksRef, saveShowSubtasks } =
+		useBoardSubtaskSetting(activeWorkspaceId);
 	const [columns, setColumns] = useState<Column[] | null>(null);
 	const [metrics, setMetrics] = useState<FlowMetrics | null>(null);
 	const [activity, setActivity] = useState<ActivityEvent[]>([]);
@@ -54,19 +50,14 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 		TicketIntakeResultEvent[]
 	>([]);
 	const [boardWorkspaceId, setBoardWorkspaceId] = useState(activeWorkspaceId);
+	const {
+		trackerEventRegistry,
+		focusEventRegistry,
+		cardEventRegistry,
+		membershipEventRegistry,
+		...subscriptions
+	} = useBoardSubscriptions();
 	const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const trackerEventRegistry = useRef(
-		createSubscriberRegistry<TrackerEventHandler>(),
-	);
-	const focusEventRegistry = useRef(
-		createSubscriberRegistry<FocusEventHandler>(),
-	);
-	const cardEventRegistry = useRef(
-		createSubscriberRegistry<CardEventHandler>(),
-	);
-	const membershipEventRegistry = useRef(
-		createSubscriberRegistry<MembershipEventHandler>(),
-	);
 	const trackerListRefreshRef = useRef<(() => void) | null>(null);
 	const prevWorkspaceIdRef = useRef<number | null>(null);
 	const activeWorkspaceIdRef = useRef(activeWorkspaceId);
@@ -97,25 +88,6 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 		prevWorkspaceIdRef.current = activeWorkspaceId;
 	}, [activeWorkspaceId]);
 
-	const subscribeTrackerEvents = useCallback((handler: TrackerEventHandler) => {
-		return trackerEventRegistry.current.subscribe(handler);
-	}, []);
-
-	const subscribeFocusEvents = useCallback((handler: FocusEventHandler) => {
-		return focusEventRegistry.current.subscribe(handler);
-	}, []);
-
-	const subscribeCardEvents = useCallback((handler: CardEventHandler) => {
-		return cardEventRegistry.current.subscribe(handler);
-	}, []);
-
-	const subscribeMembershipEvents = useCallback(
-		(handler: MembershipEventHandler) => {
-			return membershipEventRegistry.current.subscribe(handler);
-		},
-		[],
-	);
-
 	const registerRefreshTrackerList = useCallback((fn: (() => void) | null) => {
 		trackerListRefreshRef.current = fn;
 	}, []);
@@ -138,14 +110,19 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 		async (fromEvent = false) => {
 			const workspaceId = activeWorkspaceId;
 			if (workspaceId === null) return;
+			const subtasks = showSubtasksRef.current;
+			// Drop an answer for a workspace we left, or for the other Subtask
+			// setting: changing either starts a refresh of its own.
+			const isStale = () =>
+				activeWorkspaceIdRef.current !== workspaceId ||
+				showSubtasksRef.current !== subtasks;
 			try {
 				const [board, m, a] = await Promise.all([
-					api.getBoard(workspaceId),
+					api.getBoard(workspaceId, { subtasks }),
 					api.getMetrics(workspaceId),
 					api.getActivity(workspaceId),
 				]);
-				// Drop responses that belong to a workspace we already left.
-				if (activeWorkspaceIdRef.current !== workspaceId) return;
+				if (isStale()) return;
 				setColumns(board.columns);
 				setMetrics(m);
 				setActivity(a.events);
@@ -153,7 +130,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 				setRefreshTick((t) => t + 1);
 				if (fromEvent !== true) setListRefreshTick((t) => t + 1);
 			} catch (err) {
-				if (activeWorkspaceIdRef.current !== workspaceId) return;
+				if (isStale()) return;
 				if (err instanceof ApiError && err.status === 401) {
 					signOutLocally();
 					return;
@@ -161,7 +138,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 				setLoadError(true);
 			}
 		},
-		[activeWorkspaceId, signOutLocally],
+		[activeWorkspaceId, showSubtasksRef, signOutLocally],
 	);
 
 	// Stable ref so the debounced callback always calls the latest refresh.
@@ -269,11 +246,22 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 		[activeWorkspaceId, columns, refresh, cancelScheduledRefresh],
 	);
 
+	const setShowSubtasks = useCallback(
+		(show: boolean) => {
+			saveShowSubtasks(show);
+			cancelScheduledRefresh();
+			void refresh();
+		},
+		[saveShowSubtasks, cancelScheduledRefresh, refresh],
+	);
+
 	return (
 		<BoardContext.Provider
 			value={{
 				columns,
 				setColumns,
+				showSubtasks,
+				setShowSubtasks,
 				metrics,
 				activity,
 				loadError,
@@ -288,10 +276,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 				clearAgentEvents,
 				clearFollowUpAgentEvents,
 				ticketIntakeEvents,
-				subscribeTrackerEvents,
-				subscribeFocusEvents,
-				subscribeCardEvents,
-				subscribeMembershipEvents,
+				...subscriptions,
 				refreshTrackerList,
 				registerRefreshTrackerList,
 			}}

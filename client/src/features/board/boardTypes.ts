@@ -143,6 +143,8 @@ export interface Column {
 	signableAssigneeId: number | null;
 	color: string | null;
 	statusRole: ColumnStatusRole;
+	/** Its Subtasks, also while the Board does not show them (#476). */
+	subtaskCount?: number;
 	cards: Card[];
 }
 
