@@ -2797,7 +2797,8 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 		act(() => emit({ type: "tracker.project.updated" }));
 		await waitFor(() => expect(group("Sprint 2")).toBeNull());
 		expect(group("No sprint")).toBeNull();
-		expect(history()).toBeTruthy();
+		// The ended sprints are loaded anew for a project without planning.
+		await waitFor(() => expect(history()).toBeTruthy());
 		view("List");
 		expect(shownTasks()).toEqual(ALL);
 		expect(screen.queryByLabelText("Filter by sprint")).toBeNull();
