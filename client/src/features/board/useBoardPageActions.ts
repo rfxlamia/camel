@@ -3,9 +3,10 @@ import { ApiError, api } from "../../api";
 import { refusalMessage } from "../../shared/apiRequest";
 import type { useShowToast } from "../../shared/ToastContext";
 import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
+import { putCardInSprint } from "../../shared/workItemMutations";
 import type { useBoard } from "./BoardContext";
 import { deleteRefusal } from "./boardErrors";
-import type { ColumnPatch } from "./boardTypes";
+import type { Card, ColumnPatch } from "./boardTypes";
 import { watchColumnCards } from "./columnFollowUp";
 import { BACKLOG_CHANGED_MESSAGE, NO_BACKLOG_MESSAGE } from "./taskBacklog";
 import type { WorkspaceTemplate } from "./templates";
@@ -16,6 +17,7 @@ export function useBoardPageActions({
 	showToast,
 	projectId,
 	epicId,
+	sprintId,
 }: {
 	activeWorkspaceId: number | null;
 	board: ReturnType<typeof useBoard>;
@@ -24,6 +26,8 @@ export function useBoardPageActions({
 	projectId?: number;
 	/** The Epic that Board is filtered to: new tasks of the project join it. */
 	epicId?: number;
+	/** The same for the sprint it is filtered to (#409). */
+	sprintId?: number;
 }) {
 	const { cancelScheduledRefresh, columns, refresh } = board;
 	const [pickerState, setPickerState] = useState<
@@ -35,12 +39,14 @@ export function useBoardPageActions({
 			if (activeWorkspaceId === null) return;
 			const joinsProject = projectId !== undefined && payload.projectId == null;
 			// Otherwise the new card would be hidden at once.
-			const joinsEpic =
-				epicId !== undefined &&
+			const inProject =
+				projectId !== undefined &&
 				(joinsProject || payload.projectId === projectId);
+			const joinsEpic = epicId !== undefined && inProject;
+			let created: Card;
 			try {
 				cancelScheduledRefresh();
-				await api.createCard(activeWorkspaceId, {
+				created = await api.createCard(activeWorkspaceId, {
 					...payload,
 					...(joinsProject && { projectId }),
 					...(joinsEpic && { epicId }),
@@ -98,6 +104,18 @@ export function useBoardPageActions({
 				}
 				throw err;
 			}
+			if (sprintId !== undefined && inProject) {
+				try {
+					await putCardInSprint(activeWorkspaceId, created, sprintId);
+				} catch (err) {
+					// The card exists, so the composer must not offer it again.
+					const reason = err instanceof ApiError ? ` ${err.message}` : "";
+					showToast(
+						`Card created, but not in the sprint you filter by.${reason}`,
+						"warning",
+					);
+				}
+			}
 			try {
 				await refresh();
 			} catch {
@@ -113,6 +131,7 @@ export function useBoardPageActions({
 			cancelScheduledRefresh,
 			projectId,
 			epicId,
+			sprintId,
 			refresh,
 			showToast,
 		],

@@ -117,6 +117,12 @@ export {
 } from "./useProjectEpicFilter";
 export { type ProjectEpics, useProjectEpics } from "./useProjectEpics";
 export { useProjectPanel } from "./useProjectPanel";
+export {
+	matchesSprint,
+	type SprintFilter,
+	useProjectSprintFilter,
+} from "./useProjectSprintFilter";
+export { useProjectSprints } from "./useProjectSprints";
 export { useProjectView } from "./useProjectView";
 export type { SubtaskSource } from "./useSubtasks";
 export {

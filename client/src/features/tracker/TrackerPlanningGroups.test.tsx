@@ -32,6 +32,7 @@ import {
 } from "../../shared/trackerFixtures.test-support";
 import { TrackerPlanningPanel } from "./TrackerPlanningPanel";
 import { useProjectEpics } from "./useProjectEpics";
+import { useProjectSprints } from "./useProjectSprints";
 import { useTrackerProjectData } from "./useTrackerProjectData";
 
 const status = (
@@ -150,6 +151,7 @@ function Planning() {
 		...board,
 	});
 	const epics = useProjectEpics(7, data.project);
+	const sprints = useProjectSprints(7, data.project);
 	if (data.loadError) return <p>Load error</p>;
 	if (!data.project) return null;
 	return (
@@ -160,6 +162,7 @@ function Planning() {
 			itemsByPhase={data.itemsByPhase}
 			statuses={data.statuses}
 			epics={epics}
+			projectSprints={sprints}
 			onAddTask={() => {}}
 			onAddSprintTask={onAddSprintTask}
 			onMoveTask={data.moveTask}

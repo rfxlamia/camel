@@ -2580,6 +2580,240 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 	});
 });
 
+describe("TrackerProjectPage sprint filter (#409)", () => {
+	const card = {
+		id: 41,
+		key: "CA-1",
+		columnId: 1,
+		title: "Pay form",
+		description: "",
+		position: 1,
+		version: 1,
+		createdAt: "2026-08-01T00:00:00Z",
+		updatedAt: "2026-08-01T00:00:00Z",
+		startedAt: null,
+		doneAt: null,
+		dueDate: null,
+		assignees: [],
+		projectId: 1,
+		epicId: 40,
+		sprintId: 61,
+	};
+	const tasks = [
+		{ id: 1, title: "Pay form", epicId: 40, sprintId: 61, source: "board" },
+		{ id: 2, title: "Receipt", epicId: null, sprintId: 61, source: "tracker" },
+		{ id: 3, title: "Refund", epicId: 40, sprintId: 62, source: "tracker" },
+		{ id: 4, title: "Loose", epicId: null, sprintId: null, source: "tracker" },
+	];
+	const ALL = tasks.map((task) => task.title);
+	const shownTasks = () =>
+		ALL.filter((title) => screen.queryAllByText(title).length);
+	const planned = { ...project, sprintsEnabled: true };
+	const running = makeSprint({ id: 61, name: "Sprint 1", state: "running" });
+	const next = makeSprint({ id: 62, name: "Sprint 2" });
+	const ended = makeSprint({ id: 60, name: "Sprint 0", state: "ended" });
+	let emit: (event: { type: string }) => void;
+
+	function Search() {
+		return <output data-testid="search">{useLocation().search}</output>;
+	}
+	const search = () => screen.getByTestId("search").textContent;
+	const open = (url: string) =>
+		render(
+			<>
+				<TrackerProjectPage />
+				<Search />
+			</>,
+			[url],
+		);
+	const field = () =>
+		screen.findByLabelText("Filter by sprint") as Promise<HTMLSelectElement>;
+	const filterBy = async (value: string) =>
+		fireEvent.change(await field(), { target: { value } });
+	const view = (name: string) =>
+		fireEvent.click(
+			within(screen.getByRole("group", { name: "View" })).getByRole("button", {
+				name,
+			}),
+		);
+
+	beforeEach(() => {
+		// Each answer is a new object, which is how the page sees a reload.
+		mockListTrackerProjects.mockImplementation(async () => [{ ...planned }]);
+		mockListWorkItems.mockResolvedValue(
+			tasks.map((task) =>
+				projectItem({
+					...task,
+					phaseId: 9,
+					status: inProgress,
+				} as Parameters<typeof projectItem>[0]),
+			),
+		);
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40, key: "CA-90", title: "Checkout" })],
+		});
+		apiMock.listTrackerSprints.mockResolvedValue({
+			sprints: [running, next, ended],
+		});
+		const handlers = new Set<(event: { type: string }) => void>();
+		emit = (event) => {
+			for (const handler of handlers) handler(event);
+		};
+		mockUseBoard.mockReturnValue({
+			setColumns: vi.fn(),
+			loadError: false,
+			refresh: vi.fn(async () => {}),
+			cancelScheduledRefresh: vi.fn(),
+			saveCard: vi.fn(async () => "saved"),
+			deleteCard: vi.fn(async () => {}),
+			subscribeTrackerEvents: (handler: (event: { type: string }) => void) => {
+				handlers.add(handler);
+				return () => handlers.delete(handler);
+			},
+			subscribeCardEvents: vi.fn(() => () => {}),
+			columns: [
+				{
+					id: 1,
+					title: "Ready",
+					position: 1,
+					wipLimit: null,
+					policy: "",
+					isDone: false,
+					statusRole: "backlog",
+					isSignable: false,
+					signableAssigneeId: null,
+					color: null,
+					cards: [
+						card,
+						{ ...card, id: 42, key: "CA-42", title: "Other", sprintId: 62 },
+						{ ...card, id: 43, key: "CA-43", title: "Free", sprintId: null },
+					],
+				},
+			],
+		});
+	});
+
+	it("filters List, Timeline and Board, across views and a reload (S7.1)", async () => {
+		const first = open("/projects/1");
+		await waitFor(async () =>
+			expect(
+				[...(await field()).options].map((option) => option.textContent),
+			).toEqual(["All sprints", "No sprint", "Sprint 1", "Sprint 2"]),
+		);
+		await filterBy("61");
+		expect(search()).toBe("?sprint=61");
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+		expect(screen.queryAllByRole("button", { name: /^Reorder/ })).toEqual([]);
+
+		view("Timeline");
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+		view("Board");
+		const column = within(await screen.findByRole("region", { name: "Ready" }));
+		expect(column.getByText("Pay form")).toBeTruthy();
+		expect(column.queryByText("Other")).toBeNull();
+		expect(column.queryByText("Free")).toBeNull();
+		const unplaced = within(screen.getByRole("region", { name: "Unplaced" }));
+		expect(
+			unplaced.getAllByRole("link").map((link) => link.getAttribute("href")),
+		).toEqual(["/tracker/CA-2"]);
+		view("Planning");
+		expect(screen.queryByLabelText("Filter by sprint")).toBeNull();
+		view("List");
+		const url = `/projects/1${search()}`;
+		first.unmount();
+		open(url);
+		await screen.findByText("Pay form");
+		expect((await field()).value).toBe("61");
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+	});
+
+	it("shows the Tasks without a sprint", async () => {
+		open("/projects/1?sprint=none");
+		await screen.findByText("Loose");
+		expect(shownTasks()).toEqual(["Loose"]);
+		view("Board");
+		const column = within(await screen.findByRole("region", { name: "Ready" }));
+		expect(column.getByText("Free")).toBeTruthy();
+		expect(column.queryByText("Pay form")).toBeNull();
+	});
+
+	it("combines with the Epic filter, and one button takes both off", async () => {
+		open("/projects/1?sprint=62&epic=40");
+		await screen.findByText("Refund");
+		expect(shownTasks()).toEqual(["Refund"]);
+		fireEvent.change(await screen.findByLabelText("Filter by Epic"), {
+			target: { value: "none" },
+		});
+		await screen.findByText("No tasks match these filters.");
+		expect(shownTasks()).toEqual([]);
+		fireEvent.click(screen.getByRole("button", { name: "Show all tasks" }));
+		expect(search()).toBe("");
+		expect(shownTasks()).toEqual(ALL);
+	});
+
+	it.each([
+		["ended", () => [next, { ...running, state: "ended" as const }]],
+		["was deleted", () => [next]],
+	])("drops the filter when its sprint %s (S7.3)", async (_name, sprints) => {
+		open("/projects/1?sprint=61");
+		await screen.findByText("Pay form");
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+		apiMock.listTrackerSprints.mockResolvedValue({ sprints: sprints() });
+		act(() => emit({ type: "tracker.project.updated" }));
+		await waitFor(() => expect(shownTasks()).toEqual(ALL));
+		expect((await field()).value).toBe("");
+	});
+
+	it("is not there while sprint planning is off (S8.2, S8.4)", async () => {
+		mockListTrackerProjects.mockResolvedValue([project]);
+		open("/projects/1?sprint=61");
+		await screen.findByText("Loose");
+		expect(shownTasks()).toEqual(ALL);
+		expect(screen.queryByLabelText("Filter by sprint")).toBeNull();
+	});
+
+	it("still filters when the sprints cannot be loaded", async () => {
+		apiMock.listTrackerSprints.mockRejectedValue(new Error("offline"));
+		open("/projects/1?sprint=61");
+		await screen.findByText("Pay form");
+		expect((await field()).selectedOptions[0].textContent).toBe(
+			"Selected sprint",
+		);
+		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
+	});
+
+	it("starts a new Task in the sprint shown, but not from Planning", async () => {
+		open("/projects/1?sprint=61");
+		await screen.findByText("Pay form");
+		await waitFor(async () =>
+			expect((await field()).selectedOptions[0].textContent).toBe("Sprint 1"),
+		);
+		fireEvent.click(
+			screen.getByRole("button", { name: "Add task to Persiapan" }),
+		);
+		await screen.findByText("Starts in Sprint 1.");
+		mockCreateWorkItem.mockRejectedValueOnce(
+			new ApiError("No Backlog column is configured", 409),
+		);
+		fireEvent.change(screen.getByRole("combobox", { name: "Item title" }), {
+			target: { value: "Pay" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Create item" }));
+		await screen.findByText("No Backlog column is configured");
+		expect(mockCreateWorkItem.mock.lastCall?.[1]).toMatchObject({
+			projectId: 1,
+			sprintId: 61,
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+		view("Planning");
+		fireEvent.click(await screen.findByRole("button", { name: /^CA-90/ }));
+		fireEvent.click(screen.getByRole("button", { name: "Add task to CA-90" }));
+		await screen.findByRole("button", { name: "Epic: Checkout" });
+		expect(screen.queryByText(/^Starts in/)).toBeNull();
+	});
+});
+
 describe("TrackerProjectPage project icon", () => {
 	async function openIconDialog() {
 		await screen.findByRole("heading", { name: "Rilis v2" });

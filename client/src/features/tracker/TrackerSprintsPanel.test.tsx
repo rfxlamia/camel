@@ -28,6 +28,7 @@ import {
 } from "../../shared/trackerFixtures.test-support";
 import { TrackerPlanningPanel } from "./TrackerPlanningPanel";
 import { useProjectEpics } from "./useProjectEpics";
+import { useProjectSprints } from "./useProjectSprints";
 
 const managed = makeProject({ id: 1, sprintsEnabled: true, canManage: true });
 let stored: TrackerSprint[];
@@ -35,6 +36,7 @@ const onReload = vi.fn(async () => {});
 
 function Panel({ project }: { project: TrackerProject }) {
 	const epics = useProjectEpics(7, project);
+	const sprints = useProjectSprints(7, project);
 	return (
 		<TrackerPlanningPanel
 			workspaceId={7}
@@ -46,6 +48,7 @@ function Panel({ project }: { project: TrackerProject }) {
 			itemsByPhase={new Map()}
 			statuses={[]}
 			epics={epics}
+			projectSprints={sprints}
 			onAddTask={() => {}}
 		/>
 	);

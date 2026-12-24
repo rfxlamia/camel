@@ -21,7 +21,7 @@ import type {
 	WorkItem,
 } from "./trackerTypes";
 import type { ProjectEpics } from "./useProjectEpics";
-import { useProjectSprints } from "./useProjectSprints";
+import type { useProjectSprints } from "./useProjectSprints";
 import type { MoveTask } from "./useTaskPlanning";
 
 interface Props {
@@ -32,6 +32,7 @@ interface Props {
 	itemsByPhase: Map<number | null, WorkItem[]>;
 	statuses: TrackerVocabulary[];
 	epics: ProjectEpics;
+	projectSprints: ReturnType<typeof useProjectSprints>;
 	onAddTask: (epicId: number) => void;
 	onAddSprintTask: (sprint: TrackerSprint | null) => void;
 	onMoveTask: MoveTask;
@@ -47,13 +48,13 @@ export function TrackerPlanningPanel({
 	itemsByPhase,
 	statuses,
 	epics: { epics, loaded, failed, reload, change },
+	projectSprints,
 	onAddTask,
 	onAddSprintTask,
 	onMoveTask,
 	onReload,
 }: Props) {
 	const showToast = useShowToast();
-	const projectSprints = useProjectSprints(workspaceId, project);
 	const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
 	const [dialog, setDialog] = useState<"create" | number | null>(null);
 	const newEpicRef = useRef<HTMLButtonElement>(null);
