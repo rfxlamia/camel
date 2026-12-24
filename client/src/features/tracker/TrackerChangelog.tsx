@@ -1,6 +1,7 @@
 import { Avatar } from "../../shared/TrackerGlyphs";
 import type { TrackerEvent } from "../../types";
 import { formatRelativeTime } from "../../types";
+import { describeEstimateChange } from "./estimateActivity";
 
 /**
  * Server-side field names as they arrive in `payload.changed`, phrased for a
@@ -16,6 +17,7 @@ const FIELD_LABELS: Record<string, string> = {
 	epic: "the Epic",
 	sprint: "the sprint",
 	sprint_position: "its place on Planning",
+	estimate: "the estimate",
 };
 
 function listPhrase(parts: string[]): string {
@@ -27,6 +29,8 @@ function listPhrase(parts: string[]): string {
 /** The sentence after the actor's name — "created this item", say. */
 function describeTrackerEvent(event: TrackerEvent): string {
 	const payload = event.payload;
+	const estimate = describeEstimateChange(payload);
+	if (estimate) return estimate;
 
 	// A from/to shape is richer than the changed[] list, so it wins when present.
 	if (

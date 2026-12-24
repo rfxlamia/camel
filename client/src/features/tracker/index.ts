@@ -6,6 +6,7 @@ export { addDays, mondayOf } from "../../shared/gantt/ganttDates";
 export { followTaskSprints } from "./followTaskSprints";
 export { default as LegacyProjectRedirect } from "./LegacyProjectRedirect";
 export { default as ProjectsPage } from "./ProjectsPage";
+export { TaskEstimate } from "./TaskEstimate";
 export { TaskSubtasks } from "./TaskSubtasks";
 export { default as TrackerChangelog } from "./TrackerChangelog";
 export { default as TrackerConfirmDialog } from "./TrackerConfirmDialog";

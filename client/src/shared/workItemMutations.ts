@@ -283,6 +283,13 @@ export async function putCardInSprint(
 	});
 }
 
+/** Saves or clears one person's time for a Task or Subtask (#410). */
+export function saveEstimatePart(
+	...args: Parameters<typeof api.saveEstimatePart>
+) {
+	return api.saveEstimatePart(...args);
+}
+
 export function isBoardWorkItem(
 	item: TrackerItem | WorkItem,
 ): item is WorkItem {

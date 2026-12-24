@@ -79,6 +79,35 @@ export interface WorkItem extends TrackerItem {
 	subtasks?: SubtaskCounts;
 }
 
+/** One assignee's time for an item; null is unknown, which is not 0. */
+export interface EstimatePerson {
+	id: number;
+	username: string | null;
+	displayName: string;
+	minutes: number | null;
+}
+
+/** What a Subtask adds to a Task that adds up its Subtasks. */
+export interface EstimateSubtask {
+	id: number;
+	key: string;
+	title: string;
+	minutes: number | null;
+	missing: number;
+}
+
+/** The estimate of a Task or Subtask, with the parts it could count (#410). */
+export interface ItemEstimate {
+	source: "assignees" | "subtasks";
+	minutes: number | null;
+	/** How many of the counted parts have no time. */
+	missing: number;
+	/** Whether the signed-in person may change everyone's part. */
+	canManage: boolean;
+	people: EstimatePerson[];
+	subtasks: EstimateSubtask[];
+}
+
 /** A finish-to-start link: the successor waits for the predecessor. */
 export interface TrackerDependency {
 	predecessorId: number;

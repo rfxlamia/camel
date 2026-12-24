@@ -5,6 +5,7 @@ import { SubtaskCardSections, useBoard } from "../features/board";
 import FocusEntryButton from "../features/focus";
 import { StarButton } from "../features/starred";
 import {
+	TaskEstimate,
 	TaskSubtasks,
 	TrackerChangelog,
 	TrackerDependencies,
@@ -43,7 +44,7 @@ function outsideCardLease(target: EventTarget): boolean {
 
 function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 	const navigate = useNavigate();
-	const { activeWorkspaceId } = useWorkspace();
+	const { activeWorkspaceId, user } = useWorkspace();
 	const {
 		refreshTrackerList,
 		subscribeTrackerEvents,
@@ -244,6 +245,14 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 								/>
 							</div>
 						)}
+
+						<TaskEstimate
+							workspaceId={activeWorkspaceId}
+							item={item}
+							projects={data.projects}
+							userId={user?.id}
+							onChanged={() => void data.refreshChangelog(item.key)}
+						/>
 
 						{item.parent && item.source === "board" && (
 							<div data-no-card-lease>

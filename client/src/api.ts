@@ -13,6 +13,7 @@ import { createSettingsApi } from "./features/settings/api";
 import {
 	createTrackerApi,
 	createTrackerEpicApi,
+	createTrackerEstimateApi,
 	createTrackerSprintApi,
 	createWorkItemApi,
 } from "./features/tracker/api";
@@ -52,6 +53,7 @@ export const api = {
 	...createWorkItemApi(request),
 	...createTrackerApi(request),
 	...createTrackerEpicApi(request),
+	...createTrackerEstimateApi(request),
 	...createTrackerSprintApi(request),
 	...createAgentApi(request),
 	...createChatApi(request),
