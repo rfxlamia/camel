@@ -2612,7 +2612,7 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 	const running = makeSprint({ id: 61, name: "Sprint 1", state: "running" });
 	const next = makeSprint({ id: 62, name: "Sprint 2" });
 	const ended = makeSprint({ id: 60, name: "Sprint 0", state: "ended" });
-	let emit: (event: { type: string }) => void;
+	let emit: (event: { type: string; payload?: { key: string } }) => void;
 
 	function Search() {
 		return <output data-testid="search">{useLocation().search}</output>;
@@ -2850,6 +2850,83 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Add task to CA-90" }));
 		await screen.findByRole("button", { name: "Epic: Checkout" });
 		expect(screen.queryByText(/^Starts in/)).toBeNull();
+	});
+
+	describe("with a Subtask (S7.1)", () => {
+		const read = (task: Record<string, unknown>) =>
+			projectItem({ status: inProgress, ...task } as Parameters<
+				typeof projectItem
+			>[0]);
+		const task = (sprintId: number | null, version = 1) =>
+			read({
+				id: 1,
+				title: "Pay form",
+				sprintId,
+				sprintPosition: 1024,
+				phaseId: 9,
+				source: "board",
+				version,
+			});
+		/** As the server sends it: without a phase, in its Task's sprint. */
+		const subtask = read({
+			id: 5,
+			title: "Validate the card",
+			sprintId: 61,
+			phaseId: null,
+			source: "board",
+			parent: { id: 1, key: "CA-1", title: "Pay form" },
+		});
+		const both = () =>
+			["Pay form", "Validate the card"].filter(
+				(title) => screen.queryAllByText(title).length,
+			);
+		/** The List shows Subtasks under their Task once it is opened. */
+		const unfold = () => {
+			const toggle = screen.queryByRole("button", {
+				name: /^Subtasks of CA-1/,
+				expanded: false,
+			});
+			if (toggle) fireEvent.click(toggle);
+		};
+
+		beforeEach(() => {
+			mockListWorkItems.mockResolvedValue([task(61), subtask]);
+		});
+
+		it("follows a Task that is moved on Planning", async () => {
+			apiMock.moveTaskInSprint.mockResolvedValue(task(62, 2));
+			open("/projects/1?view=planning");
+			fireEvent.click(await screen.findByRole("button", { name: "Move CA-1" }));
+			fireEvent.click(
+				await screen.findByRole("menuitem", { name: "Move to Sprint 2" }),
+			);
+			await waitFor(() =>
+				expect(
+					within(screen.getByRole("region", { name: "Sprint 2" })).getByText(
+						"Pay form",
+					),
+				).toBeTruthy(),
+			);
+			for (const name of ["List", "Timeline"]) {
+				view(name);
+				await filterBy("62");
+				unfold();
+				expect(both(), name).toEqual(["Pay form", "Validate the card"]);
+				await filterBy("61");
+				expect(both(), name).toEqual([]);
+			}
+		});
+
+		it("follows a Task that someone else moves", async () => {
+			apiMock.getWorkItem.mockResolvedValue(task(62, 2));
+			open("/projects/1?sprint=61");
+			await screen.findByText("Pay form");
+			unfold();
+			expect(both()).toEqual(["Pay form", "Validate the card"]);
+			act(() => emit({ type: "card.updated", payload: { key: "CA-1" } }));
+			await waitFor(() => expect(both()).toEqual([]));
+			expect(mockListWorkItems).toHaveBeenCalledTimes(1);
+		});
 	});
 });
 

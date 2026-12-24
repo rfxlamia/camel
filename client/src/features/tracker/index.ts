@@ -3,6 +3,7 @@ import { createWorkItemApi } from "./workItemApi";
 
 export { addDays, mondayOf } from "../../shared/gantt/ganttDates";
 // Load transport factories before UI re-exports, which can import the facade.
+export { followTaskSprints } from "./followTaskSprints";
 export { default as LegacyProjectRedirect } from "./LegacyProjectRedirect";
 export { default as ProjectsPage } from "./ProjectsPage";
 export { TaskSubtasks } from "./TaskSubtasks";

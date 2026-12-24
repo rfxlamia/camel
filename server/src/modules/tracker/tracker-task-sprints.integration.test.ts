@@ -370,6 +370,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("planning a Task", () => {
 	it("refuses while planning is off or the sprint has ended (S1.10, S4.8)", async () => {
 		const task = await h.task("Task");
 		const { version } = await put(task, sprint);
+		const neighbor = await h.task("Neighbor");
+		await put(neighbor, sprint);
 		const ended = await insertSprint(h.project, { started: true, ended: true });
 		const another = await insertSprint();
 		await keeps(() => place(task, { version, sprintId: ended }), 409, {
@@ -382,6 +384,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("planning a Task", () => {
 		for (const body of [
 			{ sprintId: sprint },
 			{ sprintId: another },
+			{ sprintId: sprint, beforeKey: neighbor.key },
 			{ sprintId: null },
 			{ sprintId: null, beforeKey: task.key },
 		]) {

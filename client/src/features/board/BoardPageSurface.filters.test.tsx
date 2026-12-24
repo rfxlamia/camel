@@ -691,9 +691,10 @@ describe("sprint filter (#409)", () => {
 	const sprintBoard = [column(1, "Ready", cards)];
 	const answer = (...sprints: (typeof S4)[]) =>
 		vi.mocked(api.listWorkspaceSprints).mockResolvedValue({ sprints });
-	const send = (type = "tracker.project.updated") =>
+	const send = (type = "tracker.project.updated", key?: string) =>
 		act(async () => {
-			for (const handler of [...live.handlers]) handler({ type });
+			for (const handler of [...live.handlers])
+				handler({ type, ...(key && { payload: { key } }) });
 		});
 	const chips = () =>
 		within(filterPanel()).queryByRole("group", { name: "Sprint" });
@@ -747,6 +748,38 @@ describe("sprint filter (#409)", () => {
 		chooseLabel("Bug");
 		fireEvent.click(badge()!);
 		expect(shown()).toEqual(ALL);
+	});
+
+	it("takes a Subtask along when its Task leaves the sprint, in List (S7.2)", async () => {
+		const [task, , , plants] = cards.map(
+			(row) =>
+				({
+					...row,
+					key: `CA-${row.id}`,
+					source: "board",
+					columnId: 1,
+				}) as WorkItem,
+		);
+		const child = {
+			...plants,
+			sprintId: 61,
+			parent: { id: task.id, key: task.key, title: task.title },
+		} as WorkItem;
+		workspace.viewMode = "list";
+		answer(S4, S1);
+		const list = vi.mocked(api.listWorkItems).mockResolvedValue([task, child]);
+		await renderBoard(sprintBoard);
+		fireEvent.click(chip("Sprint 4 · Launch"));
+		expect(shown()).toEqual(["Launch page", "Water plants"]);
+		list.mockClear();
+		vi.spyOn(api, "getWorkItem").mockResolvedValue({
+			...task,
+			sprintId: 62,
+			version: task.version + 1,
+		});
+		await send("card.updated", task.key);
+		expect(shown()).toEqual([]);
+		expect(list).not.toHaveBeenCalled();
 	});
 
 	it("has no group without a sprint to offer (S8.4)", async () => {

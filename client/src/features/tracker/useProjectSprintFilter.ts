@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { followTaskSprints } from "./followTaskSprints";
 import {
 	type IdFilter,
 	matchesId,
@@ -41,9 +42,14 @@ export function useProjectSprintFilter(
 
 	const shown = useMemo(() => {
 		const tasks = { items, itemsByPhase };
-		return filter === null
-			? tasks
-			: narrowTasks(tasks, (item) => matchesSprint(item, filter));
+		if (filter === null) return tasks;
+		// From all items: a Subtask and its Task can be in different phases.
+		const keep = new Set(
+			followTaskSprints(items)
+				.filter((item) => matchesSprint(item, filter))
+				.map(({ id }) => id),
+		);
+		return narrowTasks(tasks, ({ id }) => keep.has(id));
 	}, [filter, items, itemsByPhase]);
 
 	return {
