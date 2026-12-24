@@ -1,18 +1,26 @@
 import { GanttWindowControls, useGanttWindow } from "../../shared/gantt";
 import BoardTimelineView from "./BoardTimelineView";
 import BoardUnscheduledList from "./BoardUnscheduledList";
-import { cardRescheduleChange, unscheduledCards } from "./boardTimelineModel";
-import type { Card, Column } from "./boardTypes";
+import {
+	cardDates,
+	cardRescheduleChange,
+	type TimelineTask,
+	unscheduledCards,
+} from "./boardTimelineModel";
+import type { Column } from "./boardTypes";
 import type { CardSaveHandler } from "./CardView";
 
 /** The board's Timeline view: a Gantt of its cards over a two- or four-week window. */
 export default function BoardTimelinePanel({
 	columns,
+	unplaced = [],
 	onOpenCard,
 	saveCard,
 }: {
 	columns: Column[];
-	onOpenCard: (card: Card) => void;
+	/** The tasks without a column (#490), before the first column's cards. */
+	unplaced?: readonly TimelineTask[];
+	onOpenCard: (card: TimelineTask) => void;
 	/** The board save path; it reports conflicts and server errors itself. */
 	saveCard: CardSaveHandler;
 }) {
@@ -24,6 +32,7 @@ export default function BoardTimelinePanel({
 			</div>
 			<BoardTimelineView
 				columns={columns}
+				unplaced={unplaced}
 				windowStart={controls.windowStart}
 				days={controls.days}
 				today={controls.today}
@@ -35,7 +44,10 @@ export default function BoardTimelinePanel({
 				}}
 			/>
 			<BoardUnscheduledList
-				cards={unscheduledCards(columns)}
+				cards={[
+					...unplaced.filter((task) => cardDates(task) === null),
+					...unscheduledCards(columns),
+				]}
 				onOpenCard={onOpenCard}
 			/>
 		</div>

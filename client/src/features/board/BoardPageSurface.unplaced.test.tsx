@@ -308,3 +308,51 @@ describe("Unplaced on the workspace Board (#490)", () => {
 		expect(list()).not.toHaveBeenCalled();
 	});
 });
+
+describe("Tasks without a column on the workspace Timeline (#490)", () => {
+	const today = new Date().toISOString().slice(0, 10);
+	const group = () => screen.queryAllByRole("group", { name: "Unplaced" });
+	const path = () => screen.getByTestId("location").textContent;
+
+	beforeEach(() => {
+		workspace.viewMode = "timeline";
+		list().mockResolvedValue([
+			...placed,
+			loose(31, "Old idea", { endDate: today }),
+			loose(32, "Older idea"),
+		]);
+	});
+
+	it("draws the dated one on the timeline and opens it by its key", async () => {
+		await open();
+		const [sidebar, timeline] = group();
+		expect(within(sidebar).getByText("Old idea")).toBeTruthy();
+		expect(within(sidebar).queryByText("Older idea")).toBeNull();
+		fireEvent.click(
+			within(timeline).getByRole("button", { name: /^Old idea/ }),
+		);
+		expect(path()).toBe("/tracker/CAM-31");
+	});
+
+	it("lists the undated one under Unscheduled and opens it by its key", async () => {
+		await open();
+		const names = within(screen.getByRole("region", { name: "Unscheduled" }))
+			.getAllByRole("button")
+			.map((button) => button.textContent);
+		expect(names).toEqual(["Older idea", "Fix login", "Polish header"]);
+		fireEvent.click(screen.getByRole("button", { name: "Older idea" }));
+		expect(path()).toBe("/tracker/CAM-32");
+	});
+
+	it("still opens a card on the Board's own page", async () => {
+		await open();
+		fireEvent.click(screen.getByRole("button", { name: "Fix login" }));
+		expect(path()).toBe("/board/card/1");
+	});
+
+	it("has no Unplaced group when every task has a column", async () => {
+		list().mockResolvedValue(placed);
+		await open();
+		expect(group()).toEqual([]);
+	});
+});

@@ -18,6 +18,7 @@ import { BoardProjectCatalogSync } from "./BoardProjectCatalogSync";
 import BoardTimelinePanel from "./BoardTimelinePanel";
 import { BoardToolbar } from "./BoardToolbar";
 import { filterColumnCards } from "./boardCardFilters";
+import { type TimelineTask, unplacedTimelineTask } from "./boardTimelineModel";
 import type { CardSaveHandler } from "./CardView";
 import { columnsOfTasks, columnTasks } from "./columnTasks";
 import { WorkspaceBoardList } from "./UnifiedBoardList";
@@ -136,9 +137,13 @@ export function BoardPageSurface({
 		if (boardViewMode !== "board") setBoardViewMode("board");
 	};
 	const onOpenCard = useCallback(
-		(card: Card) =>
+		(card: TimelineTask) =>
 			navigate(
-				(projectId !== undefined || card.parent) && card.key
+				// The Board's own page is for cards, so not without a column (#490).
+				(projectId !== undefined ||
+					card.parent ||
+					card.columnId === undefined) &&
+					card.key
 					? `/tracker/${encodeURIComponent(card.key)}`
 					: `/board/card/${card.id}`,
 			),
@@ -257,6 +262,7 @@ export function BoardPageSurface({
 					{!loadError && viewColumns && boardViewMode === "timeline" && (
 						<BoardTimelinePanel
 							columns={viewColumns}
+							unplaced={visibleUnplaced.map(unplacedTimelineTask)}
 							onOpenCard={onOpenCard}
 							saveCard={onSaveCard}
 						/>

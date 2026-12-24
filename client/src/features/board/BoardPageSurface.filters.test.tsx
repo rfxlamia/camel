@@ -487,10 +487,8 @@ describe("workspace Tasks filtered by project (#479)", () => {
 			expect(
 				screen.getByRole("button", { name: "Filters, 1 active" }),
 			).toBeTruthy();
-			// Tasks without a column follow the filter; Timeline has none yet.
-			expect(screen.queryAllByText("Launch idea"), mode).toHaveLength(
-				mode === "timeline" ? 0 : 1,
-			);
+			// Tasks without a column are in every view too (#490).
+			expect(screen.queryAllByText("Launch idea"), mode).toHaveLength(1);
 			expect(screen.queryByText("Support idea"), mode).toBeNull();
 		}
 	});

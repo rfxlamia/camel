@@ -15,7 +15,7 @@ const MONTHS = [
 	"Dec",
 ];
 
-export function isCardDone(card: Card): boolean {
+export function isCardDone(card: Pick<Card, "doneAt">): boolean {
 	return card.doneAt !== null;
 }
 
