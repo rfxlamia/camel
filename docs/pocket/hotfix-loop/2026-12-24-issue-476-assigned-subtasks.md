@@ -191,5 +191,6 @@ Left to other issues: conversion, changing a Subtask's parent, archive, guided d
   - `TrackerDetailPage` shows no star for a Subtask. A Task's page stays as it is.
   - Tests first: the sections appear for a Subtask only, with its own card id; no star; checking an item and then choosing Done sends the new version, and the other way round; a teammate's newer version still conflicts; upload and delete call the API and reload; failed load and retry. Then the client suites, `make check`, the browser (check an item, comment, add an image, follow a comment link to the Subtask), and close-out again from step 1.
 - 2026-12-24 C11 DONE 3f76c489. Verify: client suite → 3361 passed; both save tests fail on the old code; in the browser on DW-8: add and check an item, then a status change without a conflict, a comment, an image upload.
+- 2026-12-24 Audit round 4, on f3c37a5e after C11, by a new auditor: AUDIT: PASS (AC1 to AC11 MET). Evidence: `make test-gate` → server 1929 and client 3361 passed on the second run; the first had one 404 in `chat/routes.test.ts`, which this branch does not touch and which looks like the port clash of #321. All server integration suites → 2852 passed. The Subtask e2e → passed. `make check` → exit 0.
 
 ## Amendments
