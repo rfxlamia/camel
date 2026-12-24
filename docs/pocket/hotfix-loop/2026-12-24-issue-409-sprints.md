@@ -45,8 +45,8 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C5a | Client: each sprint's Tasks and "No sprint" on Planning, moving and ordering through a menu | — | AC2, AC12 | DONE | 8facff18 |
 | C5b | Client: dragging Tasks, and adding a Task in a sprint | AC2 | AC12 | DONE | 186ec655 |
 | C6a | Server: start a sprint, one running per project, rules for a running sprint, refusals for turning off and deleting the project | — | AC1, AC3, AC10, AC12 | DONE | e5d1f058 |
-| C6b | Server: the append-only sprint log and its triggers, with the actor and a test per write path, also for a Task created in a running sprint; start writes the original scope with key and title | — | AC4 | IN_PROGRESS | — |
-| C7 | Server: end a sprint with carry-over, safe against concurrent changes | — | AC1, AC5, AC10, AC12 | TODO | — |
+| C6b | Server: the append-only sprint log and its triggers, with the actor and a test per write path, also for a Task created in a running sprint; start writes the original scope with key and title | — | AC4 | DONE | 9a6f91cb |
+| C7 | Server: end a sprint with carry-over, safe against concurrent changes | — | AC1, AC5, AC10, AC12 | IN_PROGRESS | — |
 | C8 | Server: history of ended sprints | — | AC6, AC10 | TODO | — |
 | C9 | Client: start, overdue, the question before taking out a completed Task | AC3, AC4 | AC1, AC12 | TODO | — |
 | C10a | Client: End sprint with summary and choices | AC1, AC5 | AC12 | TODO | — |
@@ -188,6 +188,26 @@ Files: `tracker-sprint-rows.ts`, `tracker-sprint-start.ts` (new), `tracker-sprin
 ### C6a result
 
 - 2026-12-24 C6a DONE e5d1f058. With `RUN_INTEGRATION=1`: `tracker-sprint-start` 17 passed, `tracker-sprints` 15, `tracker-sprint-membership` 9, `tracker-project-settings` 34, `tracker-project-governance` 35; `tracker-projects.test.ts` 28. `make check` and the server type check → exit 0. No AC completed.
+
+- 2026-12-24 C6b plan review round 1: APPROVED, 0 CRITICAL, 5 WARNING, all applied on top of the plan below. The trigger reads an empty actor as none and joins the sprint and workspace rows; a change that takes a Task out of its sprint logs only `removed`, also when it completes the Task; the actor is set inside the two shared status functions, so column settings, reopening, My Work and GitHub have one too; C7 must set `ended_at` before it moves Tasks. An index on `(sprint_id, id)` was added.
+
+### C6b reviewed plan
+
+Ending (C7) and reading history (C8) are later chunks; both only read or append to this log.
+
+1. **Table `tracker_sprint_events`** (idempotent, in `schema.sql` after the `cards.sprint_id` block, plus its type): id, `sprint_id` (FK, cascade), `card_id` (no FK), `key_number`, `workspace_name`, `title`, `kind` (`in_scope`, `added`, `removed`, `completed`, `reopened`, `canceled`, `moved_on`, `closed`), `destination_name`, `actor_id` (FK, set null), `created_at` default `clock_timestamp()`. Rows are only inserted; id gives their order. The key is stored as its two sources, so reading formats it with `formatCardKey` and SQL needs no copy of the prefix rules; renaming the workspace later changes nothing. `moved_on` (open Task at the end, with its destination) and `closed` (Task that stayed until the end, with its final title) are written by C7.
+2. **One trigger function on `cards`**, `AFTER INSERT`, `AFTER UPDATE OF status_id, sprint_id, project_id, deleted_at, column_id`, `AFTER DELETE`, only when the old or new row has a sprint. For a running sprint (started, not ended) it writes: status category changed into completed or canceled → that kind; out of those → `reopened`; the row left the sprint or was deleted → `removed` with its old title; it joined → `added`. The existing BEFORE trigger clears `sprint_id` on departures, so the AFTER trigger sees every departure as a change of `sprint_id`. This is simpler than the spec's split, where endpoints write adds and removals: one place covers every path, creation included, and nothing is written twice. A planned or ended sprint, or one already gone (workspace deletion), writes nothing.
+3. **Actor**: `setSprintLogActor(trx, userId)` in `lib/` runs `set_config('camel.actor_id', …, true)`, which ends with the transaction; the trigger reads it, and stores null without one. Called in the paths of a member: Board PATCH and delete, Tracker PATCH and delete, column deletion, moving a Task in a sprint, creating a Task in one, Board move, status changes from Tracker and My Work, and starting.
+4. **Start** writes one `in_scope` row per Task that stays, with key and title, in its transaction after `started_at` is set.
+5. **Tests**, new `tracker-sprint-log.integration.test.ts` (BASE 2650): original scope (S3.1); add and take out as a plain member with actor, time and direction, and through creation (S3.7); a completed Task taken out with a stale version gets 409, with the right one it is `removed` (S3.7b); complete, reopen, cancel on Board PATCH/move, Tracker PATCH, My Work, column settings change, column deletion's remap, GitHub, and a Subtask that reopens its Task, each keeping the Task in the sprint (S3.8); Board PATCH and delete, Tracker PATCH and delete, column deletion: `removed` with actor, and nothing logged for a planned sprint (S3.9); a rolled-back change leaves no row; the actor does not leak into the next transaction; deleting the workspace, the project row and the actor's account works; the migration runs twice.
+
+Files: `schema.sql`, `types-tracker.ts`, `lib/sprint-log-actor.ts` (new), the paths of point 3 (one line each), `tracker-sprint-start.ts`, tests.
+
+### C6b result
+
+- 2026-12-24 C6b DONE 9a6f91cb. With `RUN_INTEGRATION=1`: `tracker-sprint-log` 27 passed, `issue-state` 13, `tracker-sprint-start` 17, `tracker-sprint-membership` 9, `tracker-task-sprints` 17, `tracker-item-create-sprint` 9, `tracker-subtasks` 27, `tracker-epic-links` 17, `tracker-ancestor-reopening` 29, `tracker-subtask-completion` 19, `tracker-writes.merged` 13, `cards-mutations` 9, `columns-delete-remap` 2, `columns-is-done-remap` 13, `my-work` 10 and 8. All server unit tests: 1929 passed. `make check`, `make typecheck` → exit 0; the migration ran twice.
+- Two deviations from the spec's design, same behaviour: the trigger also writes `added` and `removed` for the sprint endpoints, so one place covers every path; the key is stored as its number and the workspace name, and formatted when read, so SQL holds no copy of the prefix rules. A later change of `derivePrefix` itself would show in old histories.
+- Four unit suites with a fake transaction mock `setSprintLogActor`. No AC completed.
 
 ## Amendments
 
