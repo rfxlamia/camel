@@ -539,3 +539,9 @@ The same staleness for a Task's Epic and project predates the branch and gets it
 ## Amendments
 
 None.
+
+### Close-out round 4
+
+- 2026-12-24 On 56d78dd7 (last code commit efeae524): `make test-gate` exit 0 (server 1931, client 3546 passed); serial browser tests 24 passed. The integration suite was not run again, because no server file changed after c60dc9c7.
+- 2026-12-24 AC audit round 4, by a new reviewer: PASS, 13 of 13 MET, no closing keyword in the commits.
+- 2026-12-24 Not filed: deleting a column does not mark its cards' notifications as `source_deleted`, as deleting one card does. It predates the branch. A reviewer found the effect cosmetic: the "no longer available" line is missing, and no link is dead.
