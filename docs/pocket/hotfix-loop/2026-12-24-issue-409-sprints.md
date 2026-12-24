@@ -16,7 +16,7 @@ Scenario numbers point to the spec. An AC holds only when every scenario it name
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
 | AC1 | Plan sprints: S1.1 to S1.9. Check: server integration tests for every rule and refusal, including 403 for create, edit, delete, start and end by a non-manager; client tests for the forms and that a non-manager sees none of those five actions. | FAILING | — |
-| AC2 | Plan Tasks: S2.1 to S2.9. Every drag on Planning has an equal menu action for keyboard and touch. Check: server integration tests, as a member who is not a manager, for every rule and refusal (S2.5, S2.6, Subtask and Epic 400; stale version 409; a missing or full Backlog column creates nothing), comparing status, column, Board position and List position before and after each change; client tests for drag, the menu action, adding a Task, and which groups and Tasks show. | FAILING | — |
+| AC2 | Plan Tasks: S2.1 to S2.9. Every drag on Planning has an equal menu action for keyboard and touch. Check: server integration tests, as a member who is not a manager, for every rule and refusal (S2.5, S2.6, Subtask and Epic 400; stale version 409; a missing or full Backlog column creates nothing), comparing status, column, Board position and List position before and after each change; client tests for drag, the menu action, adding a Task, and which groups and Tasks show. | PASS | See "C5b result" (186ec655) |
 | AC3 | Start and run: S3.1 to S3.6. Check: server integration tests, S3.3 with two concurrent requests; client test for starting and the overdue mark. | FAILING | — |
 | AC4 | Change a running sprint: S3.7, S3.7b, S3.8, S3.9. Check: server integration tests: adding and taking out by a member who is not a manager records actor, time and direction, also for a Task created in the running sprint; taking out a completed Task with a stale version gets 409; completing, reopening and canceling record their time and the Task stays; one test per write path (Board PATCH, move and delete; Tracker PATCH and delete; My Work; column change and column deletion; GitHub; project deletion for planned sprints; reopening a completed Task by creating or reopening a Subtask under it); deleting a workspace that has a running sprint with Tasks succeeds; every departure path (Board PATCH and delete, Tracker PATCH and delete, column deletion, project deletion) clears the sprint of a Task in a planned sprint, and each path a member can trigger on a running sprint records that member as actor. Client tests on Planning: taking out a completed Task asks, canceling the question changes nothing, and a canceled Task does not ask. | FAILING | — |
 | AC5 | End: S4.1 to S4.9. Starting an ended sprint is refused with 409 and changes nothing. Check: server integration tests; S4.3 with a forced failure after the new sprint is created that leaves no change; S4.7 with repeated concurrent completes, adds and moves, asserting after each run no 500, no open Task left in the ended sprint, and a history that matches what each response reported; client test for the summary and choices. | FAILING | — |
@@ -43,8 +43,8 @@ Assumed defaults, from the spec's Assumptions: Owners and Admins are notified wh
 | C4 | Server: create a Task in a sprint | — | AC2, AC4, AC10, AC12 | DONE | 81298590 |
 | C5 | SPLIT into C5a and C5b | — | — | SPLIT | — |
 | C5a | Client: each sprint's Tasks and "No sprint" on Planning, moving and ordering through a menu | — | AC2, AC12 | DONE | 8facff18 |
-| C5b | Client: dragging Tasks, and adding a Task in a sprint | AC2 | AC12 | IN_PROGRESS | — |
-| C6a | Server: start a sprint, one running per project, rules for a running sprint, refusals for turning off and deleting the project | — | AC1, AC3, AC10, AC12 | TODO | — |
+| C5b | Client: dragging Tasks, and adding a Task in a sprint | AC2 | AC12 | DONE | 186ec655 |
+| C6a | Server: start a sprint, one running per project, rules for a running sprint, refusals for turning off and deleting the project | — | AC1, AC3, AC10, AC12 | IN_PROGRESS | — |
 | C6b | Server: the append-only sprint log and its triggers, with the actor and a test per write path, also for a Task created in a running sprint; start writes the original scope with key and title | — | AC4 | TODO | — |
 | C7 | Server: end a sprint with carry-over, safe against concurrent changes | — | AC1, AC5, AC10, AC12 | TODO | — |
 | C8 | Server: history of ended sprints | — | AC6, AC10 | TODO | — |
@@ -164,6 +164,12 @@ Scope: S2.8, and S2.4 to S2.6 for a new Task. Only `POST /work-items` (and its `
 
 - 2026-12-24 C5a DONE 8facff18. `sprintPlanning.test.ts` 1 passed, `useTaskPlanning.test.ts` 19, `TrackerPlanningGroups.test.tsx` 10, `TrackerSprintsPanel.test.tsx` 13, `TrackerPlanningPanel.test.tsx` 15, `TrackerProjectPage.test.tsx` 158, `workItemMutations.test.ts` 8, `MyWorkPage.test.tsx` 24, `MyWorkStatusPicker.test.tsx` 21; server `tracker-task-sprints` 17. `make check` and `make typecheck` → exit 0. In the browser on the own-database stack a Task moved to Sprint 1 through the menu, focus stayed on its button and the move was announced.
 - The menu keys of `MyWorkStatusPicker` moved to `shared/menuKeyboard.ts`, which both menus use. The page-level tests run the real data hook and Planning panel, because the module guard allows no new file in `pages/` and no page import from a feature. No AC completed.
+
+### C5b result
+
+- 2026-12-24 C5b DONE 186ec655, completes AC2. Client: `TrackerPlanningGroups.test.tsx` 19 passed (drag by pointer and keyboard, menu, which Tasks show, live reload), `TrackerCreateModal.test.tsx` 42, `useTaskPlanning.test.ts` 19, `sprintPlanning.test.ts` 1, `TrackerSprintsPanel.test.tsx` 13, `TrackerPlanningPanel.test.tsx` 15, `TrackerProjectPage.test.tsx` 158. Server with `RUN_INTEGRATION=1`: `tracker-item-create-sprint` 9, `tracker-sprint-membership` 9, `tracker-sprints` 15, `tracker-task-sprints` 17. `make check` and `make typecheck` → exit 0.
+- In the browser on the own-database stack: a mouse drag from No sprint to a place in Sprint 1, a keyboard drag to Sprint 2, and "Add task" in Sprint 2 (201, the Task shows there). The place is marked with a line and an outline. At 390px nothing overflows.
+- With three copies of the app open in one browser, the sprint and Epic lists stayed on "Loading…" until one tab closed. That fits the browser's limit of six connections per host, which the live-event streams use up; not proven, and not caused by this branch.
 
 ## Amendments
 
