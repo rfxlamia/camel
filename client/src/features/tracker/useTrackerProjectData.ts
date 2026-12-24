@@ -29,6 +29,7 @@ import {
 	useLiveItemSubscription,
 } from "./useLiveItemSubscription";
 import { useProjectEditors } from "./useProjectEditors";
+import { useTaskPlanning } from "./useTaskPlanning";
 import { useTrackerProjectItems } from "./useTrackerProjectItems";
 
 export interface UseTrackerProjectDataOptions {
@@ -169,15 +170,17 @@ export function useTrackerProjectData({
 		return map;
 	}, [projectItems]);
 
+	const ctx = {
+		workspaceId,
+		itemsRef,
+		recoveryBlockedItemKeysRef,
+		updateItems,
+		showToast,
+		loadData,
+	};
+	const moveTask = useTaskPlanning(ctx, queue, deletedKeysRef);
 	const editors = useProjectEditors(
-		{
-			workspaceId,
-			itemsRef,
-			recoveryBlockedItemKeysRef,
-			updateItems,
-			showToast,
-			loadData,
-		},
+		ctx,
 		queue,
 		statuses,
 		priorities,
@@ -237,15 +240,7 @@ export function useTrackerProjectData({
 	};
 
 	const rescheduleItem = (item: WorkItem, mode: DragMode, days: number) => {
-		const ctx = {
-			workspaceId,
-			itemsRef,
-			recoveryBlockedItemKeysRef,
-			showToast,
-		};
-		enqueue(item.key, () =>
-			reschedule({ ...ctx, updateItems, loadData }, item, mode, days),
-		);
+		enqueue(item.key, () => reschedule(ctx, item, mode, days));
 	};
 
 	const updateProjectInState = (updated: TrackerProject) =>
@@ -268,6 +263,7 @@ export function useTrackerProjectData({
 		showRefusal,
 		editors,
 		reorderPhaseItems,
+		moveTask,
 		rescheduleItem,
 		updateProjectInState,
 		updatePhaseInState,

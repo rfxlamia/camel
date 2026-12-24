@@ -74,6 +74,8 @@ function Harness({ items }: { items: WorkItem[] }) {
 		<TrackerPlanningPanel
 			workspaceId={7}
 			project={project}
+			items={items}
+			onMoveTask={vi.fn()}
 			itemsByPhase={
 				new Map(
 					[null, 9].map((id) => [id, items.filter((i) => i.phaseId === id)]),

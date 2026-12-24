@@ -19,24 +19,30 @@ import type {
 	WorkItem,
 } from "./trackerTypes";
 import type { ProjectEpics } from "./useProjectEpics";
+import type { MoveTask } from "./useTaskPlanning";
 
 interface Props {
 	workspaceId: number;
 	project: TrackerProject;
+	/** All Tasks of the project, and the same by phase in list order. */
+	items: WorkItem[];
 	itemsByPhase: Map<number | null, WorkItem[]>;
 	statuses: TrackerVocabulary[];
 	epics: ProjectEpics;
 	onAddTask: (epicId: number) => void;
+	onMoveTask: MoveTask;
 }
 
 /** The project's sprints, if it uses them, and its Epics. Render it under a `key` of the project id. */
 export function TrackerPlanningPanel({
 	workspaceId,
 	project,
+	items,
 	itemsByPhase,
 	statuses,
 	epics: { epics, loaded, failed, reload, change },
 	onAddTask,
+	onMoveTask,
 }: Props) {
 	const showToast = useShowToast();
 	const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
@@ -161,7 +167,13 @@ export function TrackerPlanningPanel({
 
 	return (
 		<div className="col-span-full flex min-w-0 flex-col gap-3 self-stretch px-4 pb-6 md:px-6">
-			<TrackerSprintsPanel workspaceId={workspaceId} project={project} />
+			<TrackerSprintsPanel
+				workspaceId={workspaceId}
+				project={project}
+				items={items}
+				statuses={statuses}
+				onMoveTask={onMoveTask}
+			/>
 			{sprintsEnabled ? (
 				<section
 					aria-labelledby={headingId}

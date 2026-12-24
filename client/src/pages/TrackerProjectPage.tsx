@@ -200,9 +200,11 @@ export default function TrackerProjectPage() {
 							key={project.id}
 							workspaceId={activeWorkspaceId}
 							project={project}
+							items={projectItems}
 							itemsByPhase={data.itemsByPhase}
 							statuses={statuses}
 							epics={epics}
+							onMoveTask={data.moveTask}
 							onAddTask={(epicId) => openCreateTask(null, epicId)}
 						/>
 					)}

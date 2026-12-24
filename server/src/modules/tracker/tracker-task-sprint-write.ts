@@ -20,8 +20,8 @@ export const TASK_SPRINT_REFUSALS = {
 	no_project: "Add this task to a project before planning it.",
 	other_project: "Choose a sprint from this task's project.",
 	closed_task: "Reopen this task before adding it to a sprint.",
-	bad_neighbors: "neighbor not in the same sprint",
-	non_adjacent_neighbors: "neighbors must be adjacent",
+	bad_neighbors: "This list changed. Try the move again.",
+	non_adjacent_neighbors: "This list changed. Try the move again.",
 } as const;
 
 export type TaskSprintResult =

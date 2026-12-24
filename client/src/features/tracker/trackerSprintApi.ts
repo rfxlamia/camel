@@ -1,5 +1,5 @@
 import type { ApiRequest } from "../../shared/apiRequest";
-import type { TrackerSprint } from "./trackerTypes";
+import type { TrackerSprint, WorkItem } from "./trackerTypes";
 
 /** Fields to save; a null date is cleared. */
 export type SprintChanges = {
@@ -7,6 +7,14 @@ export type SprintChanges = {
 	goal?: string;
 	startDate?: string | null;
 	endDate?: string | null;
+};
+
+/** Where a Task goes: a sprint or none, after or before which Task. */
+export type TaskSprintMove = {
+	version: number;
+	sprintId: number | null;
+	beforeKey?: string;
+	afterKey?: string;
 };
 
 export function createTrackerSprintApi(request: ApiRequest) {
@@ -40,6 +48,16 @@ export function createTrackerSprintApi(request: ApiRequest) {
 			request<void>(`/workspaces/${workspaceId}/tracker/sprints/${id}`, {
 				method: "DELETE",
 				body: JSON.stringify({ version }),
+			}),
+
+		moveTaskInSprint: (
+			workspaceId: number,
+			key: string,
+			move: TaskSprintMove,
+		) =>
+			request<WorkItem>(`/workspaces/${workspaceId}/work-items/${key}/sprint`, {
+				method: "PATCH",
+				body: JSON.stringify(move),
 			}),
 	};
 }

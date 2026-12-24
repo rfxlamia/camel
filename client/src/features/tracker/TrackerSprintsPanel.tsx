@@ -13,21 +13,38 @@ import {
 	versionedSaveError,
 } from "./projectSaveError";
 import TrackerConfirmDialog from "./TrackerConfirmDialog";
+import { TrackerPlanningGroups } from "./TrackerPlanningGroups";
 import { TrackerSprintDialog } from "./TrackerSprintDialog";
 import { TrackerSprintSection } from "./TrackerSprintSection";
 import type { SprintChanges } from "./trackerSprintApi";
-import type { TrackerProject, TrackerSprint } from "./trackerTypes";
+import type {
+	TrackerProject,
+	TrackerSprint,
+	TrackerVocabulary,
+	WorkItem,
+} from "./trackerTypes";
 import { useProjectSprints } from "./useProjectSprints";
+import type { MoveTask } from "./useTaskPlanning";
 
 const GONE = "This sprint is no longer available.";
 
 interface Props {
 	workspaceId: number;
 	project: TrackerProject;
+	/** All Tasks of the project. */
+	items: WorkItem[];
+	statuses: TrackerVocabulary[];
+	onMoveTask: MoveTask;
 }
 
-/** The project's sprints that have not ended; nothing while planning is off. */
-export function TrackerSprintsPanel({ workspaceId, project }: Props) {
+/** The project's open sprints and their Tasks; nothing while planning is off. */
+export function TrackerSprintsPanel({
+	workspaceId,
+	project,
+	items,
+	statuses,
+	onMoveTask,
+}: Props) {
 	const showToast = useShowToast();
 	const headingId = useId();
 	const { sprints, loaded, failed, reload, change, remove } = useProjectSprints(
@@ -154,18 +171,30 @@ export function TrackerSprintsPanel({ workspaceId, project }: Props) {
 						: "A project manager can create one."}
 				</p>
 			)}
-			{open.map((sprint) => (
-				<TrackerSprintSection
-					key={sprint.id}
-					sprint={sprint}
-					canManage={canManage}
-					onEdit={() => {
-						refusalRef.current = null;
-						setEditingId(sprint.id);
-					}}
-					onDelete={() => setDeleting(sprint)}
+			{loaded && (
+				<TrackerPlanningGroups
+					project={project}
+					sprints={open}
+					items={items}
+					statuses={statuses}
+					onMoveTask={onMoveTask}
+					renderSprint={(sprint, taskCount, rows) => (
+						<TrackerSprintSection
+							key={sprint.id}
+							sprint={sprint}
+							canManage={canManage}
+							taskCount={taskCount}
+							onEdit={() => {
+								refusalRef.current = null;
+								setEditingId(sprint.id);
+							}}
+							onDelete={() => setDeleting(sprint)}
+						>
+							{rows}
+						</TrackerSprintSection>
+					)}
 				/>
-			))}
+			)}
 			{creating && (
 				<TrackerSprintDialog
 					onSave={(changes) =>

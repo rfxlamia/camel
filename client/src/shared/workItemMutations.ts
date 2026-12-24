@@ -185,6 +185,8 @@ export async function updateWorkItem(
 			projectId: updated.projectId ?? null,
 			phaseId: updated.phaseId ?? null,
 			epicId: updated.epicId ?? null,
+			sprintId: updated.sprintId ?? null,
+			sprintPosition: updated.sprintPosition ?? null,
 			assignees: updated.assignees,
 			version: updated.version,
 			startDate: updated.startDate ?? null,
@@ -252,6 +254,18 @@ export async function reorderWorkItem(
 	body: ReorderBody,
 ): Promise<WorkItem> {
 	const updated = await api.reorderWorkItem(workspaceId, item.key, body);
+	return { ...item, ...updated, source: item.source };
+}
+
+type TaskSprintMove = Parameters<typeof api.moveTaskInSprint>[2];
+
+/** Puts a Task into a sprint or "No sprint", or orders it there (#409). */
+export async function moveTaskInSprint(
+	workspaceId: number,
+	item: WorkItem,
+	move: TaskSprintMove,
+): Promise<WorkItem> {
+	const updated = await api.moveTaskInSprint(workspaceId, item.key, move);
 	return { ...item, ...updated, source: item.source };
 }
 

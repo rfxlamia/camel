@@ -38,6 +38,8 @@ function Panel({ project }: { project: TrackerProject }) {
 		<TrackerPlanningPanel
 			workspaceId={7}
 			project={project}
+			items={[]}
+			onMoveTask={vi.fn()}
 			itemsByPhase={new Map()}
 			statuses={[]}
 			epics={epics}
@@ -115,7 +117,7 @@ describe("sprints on Planning", () => {
 			list
 				.getAllByRole("heading", { level: 3 })
 				.map((heading) => heading.textContent),
-		).toEqual(["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4"]);
+		).toEqual(["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4", "No sprint"]);
 		expect(list.getByText("Pay in one step")).toBeTruthy();
 		expect(list.getByText("No dates yet")).toBeTruthy();
 		expect(list.getByText(/^Starts .*11/)).toBeTruthy();
