@@ -482,7 +482,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtasks", () => {
 			expect((await read())[2].projectName).toBe("Launch");
 
 			const second = await h.insertProject("Second");
-			const moved = await h.patch(`/cards/${parent.id}`, {
+			const moved = await h.confirmedPatch(`/cards/${parent.id}`, {
 				projectId: second,
 				epicId: null,
 				title: "Renamed",

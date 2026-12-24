@@ -48,6 +48,7 @@ vi.mock("../../auth.js", async (importOriginal) => {
 });
 
 import { pool } from "../../db/pool.js";
+import { confirmMove } from "../../lib/project-move.test-support.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
 
@@ -267,15 +268,19 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				[card.id, fixtures.bugLabelId],
 			);
 
-			const patchRes = await request(app)
-				.patch(`/api/workspaces/${WORKSPACE_ID}/cards/${card.id}`)
-				.send({
+			const patchRes = await confirmMove(
+				(body) =>
+					request(app)
+						.patch(`/api/workspaces/${WORKSPACE_ID}/cards/${card.id}`)
+						.send(body),
+				{
 					version: card.version,
 					priorityId: null,
 					labelIds: [],
 					projectId: null,
 					phaseId: null,
-				});
+				},
+			);
 			expect(patchRes.status).toBe(200);
 			expect(patchRes.body.priority).toBeNull();
 			expect(patchRes.body.labels).toEqual([]);

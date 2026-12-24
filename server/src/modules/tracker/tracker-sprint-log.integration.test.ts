@@ -403,7 +403,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the log of a sprint", () => {
 			[
 				"Board edit",
 				(id) => taskIn(id),
-				(t) => h.patch(`/cards/${t.id}`, { projectId: null }),
+				(t) => h.confirmedPatch(`/cards/${t.id}`, { projectId: null }),
 			],
 			["Board delete", (id) => taskIn(id), (t) => remove(`/cards/${t.id}`)],
 			[

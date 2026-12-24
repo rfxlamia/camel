@@ -50,6 +50,7 @@ import {
 	setupCollabFixture,
 } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
+import { confirmMove } from "../../lib/project-move.test-support.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
 
@@ -237,54 +238,111 @@ describe.runIf(process.env.RUN_INTEGRATION)("a Task's Epic", () => {
 			expect(await cardEvents(loose)).toEqual([]);
 		});
 
-		it("keeps a linked Task in its project unless the Epic goes too", async () => {
-			const second = await insertProject("Second");
-			const secondPhase = await phase("Ship", second);
-			const secondEpic = await epic("There", second);
-			const here = await epic();
-			const linked = async () => {
-				const id = await keyedTask(placed);
-				await q("UPDATE cards SET epic_id = $2 WHERE id = $1", [id, here]);
-				return id;
-			};
-			const id = await linked();
-			const before = await stored(id);
-			for (const body of [
-				{ projectId: second },
-				{ projectId: null },
-				{ projectId: second, phaseId: secondPhase },
-				{ projectId: second, epicId: here },
-				// Only this route takes the project from the phase.
-				...(placed ? [] : [{ phaseId: secondPhase }]),
-			]) {
-				const res = await patchTask(id, body);
-				expect([body, res.status, res.body.error]).toEqual([body, 400, MOVE]);
-			}
-			const wrong = await patchTask(id, {
-				projectId: second,
-				epicId: await epic("Also here"),
-			});
-			expect(wrong.body.error).toBe(CHOICE);
-			expect(await stored(id)).toEqual(before);
+		it.runIf(placed)(
+			"leaves its Epic behind with its project, once that is confirmed (#478)",
+			async () => {
+				const second = await insertProject("Second");
+				const secondPhase = await phase("Ship", second);
+				const secondEpic = await epic("There", second);
+				const here = await epic();
+				const linked = async () => {
+					const id = await keyedTask(placed);
+					await q("UPDATE cards SET epic_id = $2 WHERE id = $1", [id, here]);
+					return id;
+				};
+				const id = await linked();
+				const before = await stored(id);
+				for (const [body, error] of [
+					[{ projectId: second, epicId: here }, CHOICE],
+					[{ projectId: second, epicId: await epic("Also here") }, CHOICE],
+					[{ projectId: null, epicId: here }, NO_PROJECT],
+				] as const) {
+					const res = await patchTask(id, body);
+					expect([body, res.status, res.body.error]).toEqual([
+						body,
+						400,
+						error,
+					]);
+				}
+				expect(await stored(id)).toEqual(before);
 
-			for (const [body, project_id, epic_id] of [
-				[{ projectId: second, epicId: null }, second, null],
-				[{ projectId: null, epicId: null }, null, null],
-				[
-					{ projectId: second, phaseId: secondPhase, epicId: secondEpic },
-					second,
-					secondEpic,
-				],
-			] as const) {
-				const moved = await linked();
-				expect((await patchTask(moved, body)).status).toBe(200);
-				expect(await stored(moved)).toMatchObject({ project_id, epic_id });
-			}
-			// Same project and other fields stay free.
-			const stay = await patchTask(id, { projectId: project, title: "New" });
-			expect(stay.status).toBe(200);
-			expect((await stored(id)).epic_id).toBe(here);
-		});
+				for (const [body, project_id, epic_id] of [
+					[{ projectId: second }, second, null],
+					[{ projectId: null }, null, null],
+					[{ projectId: second, phaseId: secondPhase }, second, null],
+					[{ projectId: second, epicId: null }, second, null],
+					// Only this route takes the project from the phase.
+					...(placed
+						? []
+						: [[{ phaseId: secondPhase }, second, null] as const]),
+					[
+						{ projectId: second, phaseId: secondPhase, epicId: secondEpic },
+						second,
+						secondEpic,
+					],
+				] as const) {
+					const moved = await linked();
+					const res = await confirmMove((sent) => patchTask(moved, sent), body);
+					expect(res.status).toBe(200);
+					expect(await stored(moved)).toMatchObject({ project_id, epic_id });
+				}
+				// Same project and other fields stay free.
+				const stay = await patchTask(id, { projectId: project, title: "New" });
+				expect(stay.status).toBe(200);
+				expect((await stored(id)).epic_id).toBe(here);
+			},
+		);
+
+		it.skipIf(placed)(
+			"keeps a linked Task in its project unless the Epic goes too",
+			async () => {
+				const second = await insertProject("Second");
+				const secondPhase = await phase("Ship", second);
+				const secondEpic = await epic("There", second);
+				const here = await epic();
+				const linked = async () => {
+					const id = await keyedTask(placed);
+					await q("UPDATE cards SET epic_id = $2 WHERE id = $1", [id, here]);
+					return id;
+				};
+				const id = await linked();
+				const before = await stored(id);
+				for (const body of [
+					{ projectId: second },
+					{ projectId: null },
+					{ projectId: second, phaseId: secondPhase },
+					// Only this route takes the project from the phase.
+					...(placed ? [] : [{ phaseId: secondPhase }]),
+				]) {
+					const res = await patchTask(id, body);
+					expect([body, res.status, res.body.error]).toEqual([body, 400, MOVE]);
+				}
+				const wrong = await patchTask(id, {
+					projectId: second,
+					epicId: await epic("Also here"),
+				});
+				expect(wrong.body.error).toBe(CHOICE);
+				expect(await stored(id)).toEqual(before);
+
+				for (const [body, project_id, epic_id] of [
+					[{ projectId: second, epicId: null }, second, null],
+					[{ projectId: null, epicId: null }, null, null],
+					[
+						{ projectId: second, phaseId: secondPhase, epicId: secondEpic },
+						second,
+						secondEpic,
+					],
+				] as const) {
+					const moved = await linked();
+					expect((await patchTask(moved, body)).status).toBe(200);
+					expect(await stored(moved)).toMatchObject({ project_id, epic_id });
+				}
+				// Same project and other fields stay free.
+				const stay = await patchTask(id, { projectId: project, title: "New" });
+				expect(stay.status).toBe(200);
+				expect((await stored(id)).epic_id).toBe(here);
+			},
+		);
 
 		it("answers a stale version before any Epic error", async () => {
 			const id = await keyedTask(placed);

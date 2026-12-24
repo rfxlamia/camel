@@ -11,6 +11,7 @@ import type {
 	CardResponseRow,
 } from "../../lib/card-response.js";
 import { recordActivity } from "../../lib/helpers.js";
+import type { ProjectMove } from "../../lib/project-move.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { syncCardLabels } from "./card-labels.js";
@@ -30,6 +31,7 @@ export type CardUpdateResult =
 			error: string;
 			fieldErrors?: Record<string, string>;
 	  }
+	| { kind: "move"; move: ProjectMove }
 	| { kind: "conflict"; card: ReturnType<typeof buildCardResponse> | null }
 	| {
 			kind: "ok";
@@ -50,6 +52,7 @@ export async function writeCardUpdate(
 			Awaited<ReturnType<typeof parseCardUpdateBody>>,
 			{ error: string }
 		>;
+		confirmMove: string | undefined;
 	},
 ): Promise<CardUpdateResult> {
 	const { workspaceId, id, body } = input;
@@ -74,18 +77,26 @@ export async function writeCardUpdate(
 	const prevAssigneeIds = await getCardAssigneeIds(trx, id);
 
 	const trxSetFields = { ...setFields };
+	const changed = { ...flags };
 	if (changesPlacement) {
 		const placement = await resolveCardPlacement(
 			trx,
 			body,
 			workspaceId,
 			lockedRow,
-			{ version, epicId: setFields.epic_id },
+			{
+				actor: input.actor,
+				version,
+				epicId: setFields.epic_id,
+				confirmMove: input.confirmMove,
+			},
 		);
 		if ("error" in placement) {
 			return { kind: "bad_request", error: placement.error };
 		}
+		if ("move" in placement) return { kind: "move", move: placement.move };
 		Object.assign(trxSetFields, placement.fields);
+		changed.hasEpicId ||= "epic_id" in placement.fields;
 	}
 
 	let updated: CardResponseRow;
@@ -176,7 +187,7 @@ export async function writeCardUpdate(
 		cardId: id,
 		payload: {
 			cardTitle: updated.title,
-			changed: changedCardFields(flags),
+			changed: changedCardFields(changed),
 		},
 	});
 

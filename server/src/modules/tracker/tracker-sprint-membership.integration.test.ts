@@ -167,7 +167,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("a Task's sprint", () => {
 		});
 		expect(keep.status).toBe(200);
 		expect(await sprintOf(placed.id)).toEqual(IN_SPRINT());
-		const moved = await h.patch(`/cards/${placed.id}`, {
+		const moved = await h.confirmedPatch(`/cards/${placed.id}`, {
 			version: keep.body.version,
 			projectId: other,
 		});

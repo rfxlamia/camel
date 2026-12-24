@@ -1,8 +1,11 @@
 // #406: writes and reads of finish-to-start links between a project's tasks.
 import type { AuthUser } from "../../auth.js";
-import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
-import { recordActivity } from "../../lib/helpers.js";
+import { type DBTransaction, db } from "../../db/kysely.js";
 import { retryWhileBusy } from "../../lib/retry-while-busy.js";
+import {
+	recordDependencyChange,
+	selectLiveLinks,
+} from "../../lib/work-item-dependencies.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import {
 	type DependencyLink,
@@ -24,27 +27,6 @@ export type RemoveResult = {
 	kind: "removed" | "project_not_found" | "not_found";
 };
 
-/** Links whose two tasks are both live and still in the project. */
-export function selectLiveLinks(dbExec: DBExecutor, projectId: number) {
-	return dbExec
-		.selectFrom("tracker_dependencies as d")
-		.innerJoin("cards as p", "p.id", "d.predecessor_id")
-		.innerJoin("cards as s", "s.id", "d.successor_id")
-		.select([
-			"d.predecessor_id as predecessorId",
-			"d.successor_id as successorId",
-			"p.title as predecessorTitle",
-			"s.title as successorTitle",
-		])
-		.where("d.project_id", "=", projectId)
-		.where("p.project_id", "=", projectId)
-		.where("s.project_id", "=", projectId)
-		.where("p.deleted_at", "is", null)
-		.where("s.deleted_at", "is", null)
-		.orderBy("d.predecessor_id")
-		.orderBy("d.successor_id");
-}
-
 /**
  * Takes the workspace lock, then the project row, which serialises link
  * changes in one project. False when the project is not live.
@@ -59,25 +41,6 @@ async function lockProject(
 		lock: true,
 	});
 	return project !== undefined;
-}
-
-async function recordChange(
-	trx: DBTransaction,
-	eventType: "tracker_dependency_added" | "tracker_dependency_removed",
-	change: LinkChange,
-	titles: { predecessor: string; successor: string },
-): Promise<void> {
-	const { actor, workspaceId, projectId, predecessorId, successorId } = change;
-	await recordActivity(trx, actor, workspaceId, eventType, {
-		cardId: successorId,
-		payload: {
-			projectId,
-			predecessorId,
-			successorId,
-			cardTitle: titles.successor,
-			predecessorTitle: titles.predecessor,
-		},
-	});
 }
 
 async function addInTransaction(
@@ -129,9 +92,11 @@ async function addInTransaction(
 			created_by: change.actor.id,
 		})
 		.execute();
-	await recordChange(trx, "tracker_dependency_added", change, {
-		predecessor: predecessor.title,
-		successor: successor.title,
+	await recordDependencyChange(trx, "tracker_dependency_added", change, {
+		predecessorId,
+		successorId,
+		predecessorTitle: predecessor.title,
+		successorTitle: successor.title,
 	});
 	return { kind: "added" };
 }
@@ -160,10 +125,12 @@ export async function removeDependency(
 			.where("predecessor_id", "=", predecessorId)
 			.where("successor_id", "=", successorId)
 			.execute();
-		await recordChange(trx, "tracker_dependency_removed", change, {
-			predecessor: link.predecessorTitle,
-			successor: link.successorTitle,
-		});
+		await recordDependencyChange(
+			trx,
+			"tracker_dependency_removed",
+			change,
+			link,
+		);
 		return { kind: "removed" };
 	});
 }

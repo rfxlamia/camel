@@ -49,7 +49,8 @@ export async function taskEpicError(
 		change.projectId === undefined ? task.project_id : change.projectId;
 	if (epicId === null) return null;
 	if (epicId === task.epic_id) {
-		return projectId === task.project_id ? null : EPIC_MOVE_MESSAGE;
+		if (projectId === task.project_id) return null;
+		if (change.epicId === undefined) return EPIC_MOVE_MESSAGE;
 	}
 	if (projectId === null) return EPIC_PROJECT_MESSAGE;
 	const epic = await trx
