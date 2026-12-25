@@ -66,7 +66,32 @@ describe("weekly hours routes", () => {
 		const res = await request(app()).get("/workspaces/7/workload/capacity");
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual(report);
-		expect(getCapacityReport).toHaveBeenCalledWith({}, 7);
+		expect(getCapacityReport).toHaveBeenCalledWith({}, 7, { next: false });
+	});
+
+	it("reads this week by default and the next one on request", async () => {
+		membership("member");
+		for (const [query, next] of [
+			["?week=this", false],
+			["?week=next", true],
+		] as const) {
+			await request(app()).get(`/workspaces/7/workload/capacity${query}`);
+			expect(getCapacityReport).toHaveBeenLastCalledWith({}, 7, { next });
+		}
+	});
+
+	it.each([
+		"?week=",
+		"?week=last",
+		"?week=this&week=next",
+	])("rejects %s", async (query) => {
+		membership("member");
+		const res = await request(app()).get(
+			`/workspaces/7/workload/capacity${query}`,
+		);
+		expect(res.status).toBe(400);
+		expect(res.body.fieldErrors.week).toBe("week must be this or next");
+		expect(getCapacityReport).not.toHaveBeenCalled();
 	});
 
 	it("hides the workspace from a non-member", async () => {

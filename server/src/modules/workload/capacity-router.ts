@@ -51,6 +51,10 @@ const exceptionBody = z
 		path: ["endDate"],
 	});
 
+const weekQuery = z.object({
+	week: z.enum(["this", "next"], "week must be this or next").default("this"),
+});
+
 /** Availability is the member's own: nobody else writes it. */
 const ownOnly: RequestHandler = async (req, res, next) => {
 	const userId = Number(req.params.userId);
@@ -69,7 +73,13 @@ capacityRouter.get(
 	validateParams(workloadParams),
 	requireWorkspaceMember,
 	async (req, res) => {
-		res.json(await getCapacityReport(db, req.workspace!.workspaceId));
+		const query = parseWith(weekQuery, req.query, { fieldErrors: true });
+		if (!query.ok) return sendValidationError(res, query.body);
+		res.json(
+			await getCapacityReport(db, req.workspace!.workspaceId, {
+				next: query.data.week === "next",
+			}),
+		);
 	},
 );
 

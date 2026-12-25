@@ -1,16 +1,21 @@
 import type { DBExecutor } from "../../db/kysely.js";
-import { type Capacity, capacityFor, type Period, weekOf } from "./capacity.js";
+import { addDays, type IsoDate, type Period, weekOf } from "./capacity.js";
 import {
 	listAvailability,
 	listWeeklyHours,
 	type MemberException,
 } from "./capacity-store.js";
+import {
+	type CapacityInputs,
+	type MemberLoad,
+	summarizeCapacity,
+} from "./effort.js";
+import { loadEffortParts } from "./effort-query.js";
 import { workspaceToday } from "./workspace-today.js";
 
-export interface MemberCapacityReport extends Capacity {
-	userId: number;
+export interface MemberCapacityReport extends MemberLoad {
 	weeklyMinutes: number | null;
-	/** Those that end in this week or later. */
+	/** Those that end in the current week or later. */
 	exceptions: Omit<MemberException, "userId">[];
 }
 
@@ -19,28 +24,44 @@ export interface CapacityReport {
 	members: MemberCapacityReport[];
 }
 
-/** Every member's capacity in the current week of the workspace. */
+/**
+ * What `summarizeCapacity` needs, with the exceptions that end on or after
+ * `endingFrom` (the start of the period to summarize, or earlier).
+ */
+export async function loadCapacityInputs(
+	executor: DBExecutor,
+	workspaceId: number,
+	endingFrom: IsoDate,
+): Promise<
+	Omit<CapacityInputs, "exceptions"> & { exceptions: MemberException[] }
+> {
+	const [members, exceptions, parts] = await Promise.all([
+		listWeeklyHours(executor, workspaceId),
+		listAvailability(executor, workspaceId, endingFrom),
+		loadEffortParts(executor, workspaceId),
+	]);
+	return { members, exceptions, parts };
+}
+
+/** Every member's week: this one in the workspace's time zone, or the next. */
 export async function getCapacityReport(
 	executor: DBExecutor,
 	workspaceId: number,
-	now: Date = new Date(),
+	{ next = false, now = new Date() }: { next?: boolean; now?: Date } = {},
 ): Promise<CapacityReport> {
-	const week = weekOf(await workspaceToday(executor, workspaceId, now));
-	const [members, exceptions] = await Promise.all([
-		listWeeklyHours(executor, workspaceId),
-		listAvailability(executor, workspaceId, week.from),
-	]);
+	const today = await workspaceToday(executor, workspaceId, now);
+	const current = weekOf(today);
+	const week = next ? weekOf(addDays(current.from, 7)) : current;
+	const inputs = await loadCapacityInputs(executor, workspaceId, current.from);
+	const loads = summarizeCapacity(inputs, week, today);
 	return {
 		week,
-		members: members.map((member) => {
-			const own = exceptions
-				.filter((e) => e.userId === member.userId)
-				.map(({ userId: _, ...e }) => e);
-			return {
-				...member,
-				exceptions: own,
-				...capacityFor(member.weeklyMinutes, own, week),
-			};
-		}),
+		members: loads.map((load, i) => ({
+			...load,
+			weeklyMinutes: inputs.members[i].weeklyMinutes,
+			exceptions: inputs.exceptions
+				.filter((e) => e.userId === load.userId)
+				.map(({ userId: _, ...e }) => e),
+		})),
 	};
 }

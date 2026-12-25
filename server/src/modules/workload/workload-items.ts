@@ -2,7 +2,7 @@ import { sql } from "kysely";
 import { derivePrefix, formatKey } from "../../core/tracker-key.js";
 import type { DBExecutor } from "../../db/kysely.js";
 import { statusGroupExpression } from "../my-work/index.js";
-import { openAssignedRows, openRows } from "./workload-query.js";
+import { dueDate, openAssignedRows, openRows } from "./workload-query.js";
 
 const AGING_AFTER_DAYS = 7;
 const AGING_AFTER_MS = AGING_AFTER_DAYS * 24 * 60 * 60 * 1000;
@@ -20,11 +20,6 @@ export interface WorkloadItem {
 	/** YYYY-MM-DD: board due date, tracker end date (My Work's rule). */
 	dueDate: string | null;
 }
-
-/** Board cards are due on due_date, Tracker items on end_date (My Work's rule). */
-const dueDate = sql<
-	string | null
->`(CASE WHEN c.column_id IS NULL THEN c.end_date ELSE c.due_date END)::text`;
 
 /** Columns every drill-down row needs; `w` and `tp` must already be joined. */
 const itemColumns = [

@@ -96,18 +96,23 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("member capacity", () => {
 		);
 		// Sunday evening in UTC is already Monday 14 December in Jakarta.
 		const now = new Date("2026-12-13T20:00:00Z");
-		const report = await getCapacityReport(executor, ws, now);
+		const report = await getCapacityReport(executor, ws, { now });
 		expect(report.week).toEqual({ from: "2026-12-14", to: "2026-12-20" });
 		expect(report.members.find((m) => m.userId === bob)).toEqual({
 			userId: bob,
 			weeklyMinutes: 2400,
 			capacityMinutes: 1440,
 			unavailable: false,
+			plannedMinutes: 0,
+			unscheduledMinutes: 0,
+			overdueMinutes: 0,
+			unestimated: 0,
+			overloaded: false,
 			exceptions: [
 				{ id, startDate: "2026-12-14", endDate: "2026-12-15", dailyMinutes: 0 },
 			],
 		});
-		const utcWeek = await getCapacityReport(executor, otherWs, now);
+		const utcWeek = await getCapacityReport(executor, otherWs, { now });
 		expect(utcWeek.week.from).toBe("2026-12-07");
 
 		expect(await deleteAvailability(executor, ws, alice, id)).toBe(false);
