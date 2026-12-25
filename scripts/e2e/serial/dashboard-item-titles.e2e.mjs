@@ -31,7 +31,8 @@ const browserNames = (process.env.E2E_BROWSERS ?? "chromium")
 	.map((name) => name.trim())
 	.filter(Boolean);
 
-const PROJECT = "Spring campaign";
+/** Short, so the details fit beside the key and used to squeeze the title. */
+const PROJECT = "Website";
 /** Longer than a phone's row, so it has to wrap inside it. */
 const LONG_PROJECT = "Spring campaign with the Jakarta and Lampung partners";
 /** Too long for what is left beside the details, short enough for two lines. */
