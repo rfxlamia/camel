@@ -42,6 +42,7 @@ Verification cases from the issue:
 | C4 | Capacity against planned effort, reusing the workload module (endpoint and UI) | AC5 | — | DONE | 8ad2246b |
 | C5 | Health with evidence; browser walkthrough in `scripts/e2e/serial/sprints.e2e.mjs` | AC6 | — | DONE | c4e92c87 |
 | C6 | Hardening: list the new method in the api surface test (full suite failure) | — | AC1 | DONE | 38d41eaa |
+| C7 | Hardening: say when no working day is left; close review test gaps | — | AC5, AC1 | DONE | 3ecb4c25 |
 
 ## Log
 
@@ -102,5 +103,20 @@ Verification cases from the issue:
   passed, 92 skipped; client 3893 passed). Re-verified every AC on 38d41eaa: integration
   sprint-progress 5, sprint-capacity 7, sprint-history 4, estimate-history 6, sprint-live 9,
   sprints 16; `make check`; `scripts/e2e/serial/sprints.e2e.mjs` 9/9.
+
+- 2026-12-25 AC audit on 38d41eaa: AUDIT: PASS (AC1-AC6 MET, no closing keywords).
+- 2026-12-25 Code review on 38d41eaa: REVIEW: PASS, 5 NOTEs. Fixed here: foreign-workspace
+  assertion on `sprintReport`, panel test for running-sprint-only, unused `now`. Left: the
+  day-number helper repeats two lines of `capacity.ts`; `days()` repeats `count()`.
+- 2026-12-25 Bug hunt on 38d41eaa: (1) Medium, proven by repro and failing tests: with only a
+  weekend left, 0 planned of 0 although work is open. (2) Low: figures stale after midnight and
+  capacity changes, filed #568. (3) Low, older: no reload after SSE reconnect, filed #569.
+  (4) Low: one report load per item event, cost not measured; recorded in #568.
+- 2026-12-25 C7 plan reviewed (APPROVED round 1, 2 WARNING): `workingDays` in the capacity
+  answer and a note when it is 0; the calculation and health do not change; test gaps.
+  Warnings applied: health can go from At risk to On track on such a weekend, reported to
+  the product owner and in the PR; all criteria re-verified and audited again.
+- 2026-12-25 C7 DONE 3ecb4c25. Verify: the two new tests failed before the change and pass
+  after; focused suites green; `make check`, `make typecheck`.
 
 ## Amendments
