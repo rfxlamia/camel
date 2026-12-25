@@ -232,6 +232,12 @@ function nearestRankPercentile(samples: readonly number[], percentile: number) {
 integration("My Work real-DB performance boundary", () => {
 	beforeAll(async () => {
 		await setupPerformanceFixtures();
+		// Without this the plan depends on whether autovacuum has seen the rows
+		// yet. From statistics of empty tables, the planner expects one card and
+		// joins parents in a loop over all cards for each card (#573).
+		await pool.query(
+			"ANALYZE users, workspaces, workspace_members, tracker_vocabularies, cards, card_assignees",
+		);
 		resetMyWorkObservabilityForTests();
 	});
 
