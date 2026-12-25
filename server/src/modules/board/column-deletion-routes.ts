@@ -3,6 +3,7 @@ import { Router } from "express";
 import { z } from "zod";
 import type { AuthUser } from "../../auth.js";
 
+import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
 import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { type BoardEvent, publishEvent } from "../../realtime.js";
@@ -23,6 +24,12 @@ const confirmationSchema = z.strictObject({
 			error: "moveCardIds must not repeat a card",
 		}),
 	toColumnId: cardId.optional(),
+	reopenAncestors: z
+		.array(z.strictObject({ id: cardId, version: cardId }))
+		.refine((list) => new Set(list.map((a) => a.id)).size === list.length, {
+			error: "reopenAncestors must not repeat an item",
+		})
+		.optional(),
 });
 
 /** Call after the commit. */
@@ -31,6 +38,7 @@ async function announce(
 	actor: AuthUser,
 	result: AppliedDeletion,
 ) {
+	await publishReopenedAncestors(workspaceId, actor, result.reopened);
 	for (const card of result.moved) {
 		await publishCardWorkspaceEvent(workspaceId, {
 			type: "card.moved",

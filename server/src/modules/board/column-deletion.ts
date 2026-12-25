@@ -3,37 +3,30 @@ import type { AuthUser } from "../../auth.js";
 import { removedRequirement } from "../../core/required-columns.js";
 import { type DBTransaction, db } from "../../db/kysely.js";
 import { getHumanColumns } from "../../lib/helpers.js";
+import { ReopenRefused } from "../../lib/reopen-ancestor.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { workItemRefusal } from "../../lib/work-item-refusal.js";
 import { lockWorkspaceMutation } from "../../lib/workspace-mutation-lock.js";
 import {
 	type AppliedDeletion,
 	applyColumnDeletion,
+	type DeletionRefusal,
 	DeletionRefused,
 } from "./column-deletion-apply.js";
-import {
-	type ColumnDeletionPreview,
-	readDeletionPreview,
-} from "./column-deletion-preview.js";
+import { readDeletionPreview } from "./column-deletion-preview.js";
 
 export type DeletionConfirmation = {
 	token: string;
 	moveCardIds: number[];
 	toColumnId?: number;
+	reopenAncestors?: { id: number; version: number }[];
 };
 
 export type DeletionResult =
 	| ({ kind: "ok" } & AppliedDeletion)
 	| { kind: "not_found" }
 	| { kind: "invalid"; error: string }
-	| {
-			kind: "refused";
-			body: {
-				error: string;
-				code: string;
-				preview?: ColumnDeletionPreview;
-			};
-	  };
+	| { kind: "refused"; body: DeletionRefusal };
 
 /** The column and its siblings, or why it cannot be deleted at all. */
 async function findDeletable(
@@ -163,6 +156,7 @@ async function deleteUnderLocks(
 		preview,
 		moveCardIds,
 		destination: moveCardIds.size > 0 ? destination : undefined,
+		confirmedAncestors: confirmation?.reopenAncestors,
 	});
 	return { kind: "ok", ...applied };
 }
@@ -178,7 +172,7 @@ export async function deleteColumn(input: {
 			.transaction()
 			.execute((trx) => deleteUnderLocks(trx, input));
 	} catch (error) {
-		if (error instanceof DeletionRefused) {
+		if (error instanceof DeletionRefused || error instanceof ReopenRefused) {
 			return { kind: "refused", body: error.body };
 		}
 		const refusal = workItemRefusal(error);

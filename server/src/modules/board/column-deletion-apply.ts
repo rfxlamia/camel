@@ -5,15 +5,29 @@ import type { AuthUser } from "../../auth.js";
 import { mapColumnSlots } from "../../core/column-status-map.js";
 import type { DBTransaction } from "../../db/kysely.js";
 import type { AttachmentPair } from "../../lib/attachment-storage.js";
+import type { CompletedAncestor } from "../../lib/completed-ancestors.js";
 import type { HumanColumn } from "../../lib/helpers.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { moveCard } from "./card-move.js";
 import { softDeleteCard } from "./card-soft-delete.js";
+import {
+	readOpenedAncestors,
+	reopenAll,
+	sameAsConfirmed,
+} from "./column-deletion-ancestors.js";
 import type { ColumnDeletionPreview } from "./column-deletion-preview.js";
+
+export type DeletionRefusal = {
+	error: string;
+	code: string;
+	reason?: string;
+	preview?: ColumnDeletionPreview;
+	ancestors?: CompletedAncestor[];
+};
 
 /** Thrown to roll the whole deletion back; the answer is 409 with this body. */
 export class DeletionRefused extends Error {
-	constructor(readonly body: { error: string; code: string }) {
+	constructor(readonly body: DeletionRefusal) {
 		super(body.code);
 	}
 }
@@ -33,7 +47,80 @@ type Input = {
 	preview: ColumnDeletionPreview;
 	moveCardIds: ReadonlySet<number>;
 	destination: HumanColumn | undefined;
+	/** The member's answer to the list of completed ancestors. */
+	confirmedAncestors: { id: number; version: number }[] | undefined;
 };
+
+/** Another category changes the status; a canceled card keeps it (R0). */
+function keepsStatus(input: Input, destination: HumanColumn) {
+	const slots = mapColumnSlots(input.columns);
+	const same = slots.get(input.column.id) === slots.get(destination.id);
+	return (card: ColumnDeletionPreview["cards"][number]) =>
+		same || card.canceled;
+}
+
+/** Reopens what the moves open, if the member confirmed exactly that. */
+async function reopenOpened(trx: DBTransaction, input: Input) {
+	const { destination, preview, moveCardIds, workspaceId, actor } = input;
+	const keeps = destination && keepsStatus(input, destination);
+	const opening =
+		destination && keeps && !destination.is_done
+			? preview.cards.filter((card) => moveCardIds.has(card.id) && !keeps(card))
+			: [];
+	const found = await readOpenedAncestors(
+		trx,
+		workspaceId,
+		opening.map((card) => card.id),
+	);
+	const ancestors = found.map(({ ancestor }) => ancestor);
+	const confirmed = input.confirmedAncestors;
+	const asked = confirmed
+		? !sameAsConfirmed(ancestors, confirmed)
+		: ancestors.length > 0;
+	if (asked) {
+		throw new DeletionRefused({
+			error: "This change also reopens completed work. Confirm it first.",
+			code: "completed_ancestors",
+			ancestors,
+			preview,
+		});
+	}
+	return reopenAll(trx, { workspaceId, actor }, found);
+}
+
+/** A Task cannot complete over a Subtask that the deletion does not complete. */
+async function refuseOpenSubtasks(
+	trx: DBTransaction,
+	input: Input,
+	destination: HumanColumn,
+) {
+	const completing = input.preview.cards.filter(
+		(card) =>
+			card.type === "task" && !card.canceled && input.moveCardIds.has(card.id),
+	);
+	if (!destination.is_done || completing.length === 0) return;
+	const open = await trx
+		.selectFrom("cards as sub")
+		.leftJoin("tracker_vocabularies as st", "st.id", "sub.status_id")
+		.select("sub.parent_id")
+		.where(
+			"sub.parent_id",
+			"in",
+			completing.map((card) => card.id),
+		)
+		.where("sub.deleted_at", "is", null)
+		.where(
+			sql<boolean>`sub.column_id IS DISTINCT FROM ${input.column.id}
+				AND COALESCE(st.category NOT IN ('completed', 'canceled'), true)`,
+		)
+		.executeTakeFirst();
+	const task = completing.find((card) => card.id === open?.parent_id);
+	if (!task) return;
+	throw new DeletionRefused({
+		error: `${task.key ?? task.title} has open Subtasks. Complete or cancel them first.`,
+		code: "open_subtasks",
+	});
+}
 
 /**
  * Moves the checked cards to the end of the destination in the column's order.
@@ -45,8 +132,7 @@ async function moveChecked(
 	input: Input,
 	destination: HumanColumn,
 ): Promise<MovedCard[]> {
-	const slots = mapColumnSlots(input.columns);
-	const sameCategory = slots.get(input.column.id) === slots.get(destination.id);
+	const keeps = keepsStatus(input, destination);
 	const checked = input.preview.cards.filter((card) =>
 		input.moveCardIds.has(card.id),
 	);
@@ -78,7 +164,7 @@ async function moveChecked(
 					.length,
 			version: undefined,
 			withSubtasks: true,
-			keepStatus: sameCategory || card.canceled,
+			keepStatus: keeps(card),
 		});
 		if (result.kind === "wip") {
 			throw new DeletionRefused({
@@ -122,6 +208,10 @@ export async function applyColumnDeletion(trx: DBTransaction, input: Input) {
 		deleted.push({ cardId: card.id, key: card.key });
 	}
 
+	const reopened = await reopenOpened(trx, input);
+	if (input.destination) {
+		await refuseOpenSubtasks(trx, input, input.destination);
+	}
 	const moved = input.destination
 		? await moveChecked(trx, input, input.destination)
 		: [];
@@ -129,7 +219,7 @@ export async function applyColumnDeletion(trx: DBTransaction, input: Input) {
 	await recordActivity(trx, actor, workspaceId, "delete", {
 		payload: { columnTitle: column.title },
 	});
-	return { title: column.title, moved, deleted, attachmentPairs };
+	return { title: column.title, moved, deleted, reopened, attachmentPairs };
 }
 
 export type AppliedDeletion = Awaited<ReturnType<typeof applyColumnDeletion>>;
