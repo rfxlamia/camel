@@ -22,11 +22,11 @@ Option A. A completed Task always counts, also in the newest 7 days and in `GET 
 
 | AC | Statement | Verified by | Status | Evidence |
 |----|-----------|-------------|--------|----------|
-| AC1 | A Task that was completed counts in the week it was completed, also after it is deleted, converted to an Epic or Subtask, restored or purged. This includes the newest week and `GET /metrics`. A later reopen of the Task by a member drops the completion, as for a Task that was never deleted. | integration test comparing metrics and history before and after; a reopen after restore | PASS | `metrics-past.integration.test.ts` 14 passed (delete, restore, reopen, Subtask and Epic and back, column deletion, purge) @ 3bcb4854 |
-| AC2 | Work in progress at the end of a past week stays the same after such a change. The newest week's work in progress, `wipCount` and lists show live work only. A hard delete of an already deleted row keeps its original deletion time. | same; a column deletion over an already deleted card | PASS | same suite: restored-week, first-time Task and column-deletion cases; 14 passed @ 3bcb4854 |
-| AC3 | Nothing is counted twice, also after delete and restore, or conversion there and back. | same | PASS | same suite: delete and restore twice, conversion and back; `flow-records.test.ts` 7 passed @ 3bcb4854 |
-| AC4 | Closed sprint results stay the same. Activity entries stay the same after deletion, restore, conversion and purge of work items, and so does their source after deletion, restore and purge; the source of an entry after a later conversion is left to #556. No activity entry or ticket history returns a deleted card's title. | integration test comparing sprint history, both `/activity` feeds, the agent and chat activity readers | FAILING (owner question open: source after conversion) | title rule PASS @ cbdc98fd (feed, agent, chat, ticket history and sprint-history suites); not audited since; source after a later conversion is open, see "Open question (conversion and source)" |
-| AC5 | Tasks deleted before this change are treated the same way as far as their rows allow, and the migration does not rewrite stored rows. | integration test on rows deleted without any new record; migration run twice | PASS | same suite: rows deleted without a period; schema objects dropped, deleted rows seeded, `make db-migrate` twice: `cards` checksum unchanged and 0 periods @ 3bcb4854 |
+| AC1 | A Task that was completed counts in the week it was completed, also after it is deleted, converted to an Epic or Subtask, restored or purged. This includes the newest week and `GET /metrics`. A later reopen of the Task by a member drops the completion, as for a Task that was never deleted. | integration test comparing metrics and history before and after; a reopen after restore | PASS | independent audit MET on 6686faf9 (`metrics-past`, feed, agent, chat, ticket and sprint suites) |
+| AC2 | Work in progress at the end of a past week stays the same after such a change. The newest week's work in progress, `wipCount` and lists show live work only. A hard delete of an already deleted row keeps its original deletion time. | same; a column deletion over an already deleted card | PASS | independent audit MET on 6686faf9 (`metrics-past`, feed, agent, chat, ticket and sprint suites) |
+| AC3 | Nothing is counted twice, also after delete and restore, or conversion there and back. | same | PASS | independent audit MET on 6686faf9 (`metrics-past`, feed, agent, chat, ticket and sprint suites) |
+| AC4 | Closed sprint results stay the same. Activity entries stay the same after deletion, restore, conversion and purge of work items, and so does their source after deletion, restore and purge; the source of an entry after a later conversion is left to #556. No activity entry or ticket history returns a deleted card's title. | integration test comparing sprint history, both `/activity` feeds, the agent and chat activity readers | PASS | independent audit MET on 6686faf9 (`metrics-past`, feed, agent, chat, ticket and sprint suites) |
+| AC5 | Tasks deleted before this change are treated the same way as far as their rows allow, and the migration does not rewrite stored rows. | integration test on rows deleted without any new record; migration run twice | PASS | independent audit MET on 6686faf9 (`metrics-past`, feed, agent, chat, ticket and sprint suites) |
 
 Restore, conversion and purge do not exist yet, so they are proved with rows changed directly in the test database.
 
@@ -88,6 +88,7 @@ Is `card_flow_absences` with triggers the smallest design? Yes (independent plan
 | C5 | Hardening: audit finding (entry written as the card left the board); test files moved to stay at 20 files | — | AC4 | DONE | see log |
 | C7 | Hardening: no activity reader returns a deleted card's title, stored payload titles included | — | AC4 | DONE | cbdc98fd |
 | C8 | Follow-up to C7: the merged-suite expectation for a deleted card; a redundant `completionOf` use in `queryBoardData.ts` reverted to stay at 20 files | — | AC4 | DONE | ad36971c |
+| C9 | Hardening: the title rule scanned every card on each feed (Medium, independent check) | — | AC4 | DONE | 6686faf9 |
 
 ## Log
 
@@ -120,7 +121,9 @@ Is `card_flow_absences` with triggers the smallest design? Yes (independent plan
 - Not changed, outside activity: sprint history (`tracker_sprint_events.title`, AC4 keeps closed results), sprint baselines and stored notifications keep titles of deleted cards. Project entries carry no card title.
 - 2026-12-25 The gate on c91b8e59 passed; `work-items.merged` still expected the payload title of a deleted card. C8 plan reviewed (APPROVED). DONE ad36971c.
 - 2026-12-25 On ad36971c: `make test-gate` passed (server 2044 passed, 92 skipped; client 3925 passed). `TZ=UTC make test-integration`: 3398 passed, 3 failed, 10 skipped; the three (`tracker-epic-move-safety`, `tracker-items.write`, `tracker-projects`; 404 or `ECONNRESET`, #321) are files this branch does not change and passed alone (22, 19, 28).
-- Waiting for the owner's answer on the source question before the third audit round. Not pushed.
+- The owner answered the source question (see Amendments).
+- 2026-12-25 `origin/main` 59f14752 merged (b258ac3b); own database migrated twice; gate and ten integration files passed. Third AC audit on d7d614d9: AC1-AC5 MET. Independent check of the title chunk: no leak, no lost live title; one Medium (cost, proven with EXPLAIN on 250k cards in a scratch database) and one Low (placed Subtask, known limit above).
+- 2026-12-25 C9 plan reviewed (APPROVED). DONE 6686faf9: the unified feed is back to 0.2-0.7 ms, board feeds about 3 ms (from 20). On 6686faf9 the gate passed (server 2060, 92 skipped; client 3943), the ten integration files passed, and the audit is MET for AC1-AC5.
 
 ## For close-out
 
@@ -129,4 +132,4 @@ Is `card_flow_absences` with triggers the smallest design? Yes (independent plan
 - #557: restore clears `deleted_at` on the same row, never inserts a copy. Clearing `done_at` in a second statement after the restore counts as a reopen. A Subtask deleted before it ever was a Task, then converted while deleted and restored, would gain past weeks.
 - #559: keep the `cards` row. A hard delete keeps the figures but removes the card's `card_events`. Scrubbing must also cover titles in `card_events` payloads, and decide what a feed shows then.
 - Time zone failure of `work-items.merged.integration.test.ts`: filed as #574.
-- Not pushed. Remaining: the owner decision above, then the PR.
+- For #556: item history also reshapes old entries after a conversion, as on main; the criterion moved to #556 names the unified feed.
