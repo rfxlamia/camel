@@ -440,6 +440,161 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("Subtask to Task", () => {
 	});
 });
 
+describe.skipIf(!process.env.RUN_INTEGRATION)("what a conversion keeps", () => {
+	const current = async (id: number) => {
+		const row = await stored(id);
+		return { key: `CW-${row.key_number}`, version: row.version };
+	};
+
+	it("keeps attachments, comments, estimates and history through a chain", async () => {
+		await q(
+			`UPDATE tracker_projects SET time_estimates_enabled = true
+			 WHERE id = $1`,
+			[h.project],
+		);
+		const parent = await h.task("Parent");
+		const task = await h.task("Task");
+		const id = task.id;
+		await q(
+			"UPDATE cards SET started_at = '2026-01-05T00:00:00Z' WHERE id = $1",
+			[id],
+		);
+		await q(
+			`INSERT INTO attachments (card_id, mime_type, thumbnail_path,
+			 original_path, thumbnail_size_bytes, original_size_bytes)
+			 VALUES ($1, 'image/png', 't.png', 'o.png', 1, 1)`,
+			[id],
+		);
+		await q(
+			`INSERT INTO card_comments (card_id, workspace_id, author_id, body)
+			 SELECT id, workspace_id, $2, 'Hello' FROM cards WHERE id = $1`,
+			[id, currentUser.id],
+		);
+		await q("INSERT INTO card_assignees (card_id, user_id) VALUES ($1, $2)", [
+			id,
+			currentUser.id,
+		]);
+		await q(
+			`INSERT INTO card_time_estimates (card_id, user_id, minutes)
+			 VALUES ($1, $2, 60)`,
+			[id, currentUser.id],
+		);
+		const rowsOf = async () => ({
+			attachments: await q("SELECT * FROM attachments WHERE card_id = $1", [
+				id,
+			]),
+			comments: await q("SELECT * FROM card_comments WHERE card_id = $1", [id]),
+			estimates: await q(
+				"SELECT * FROM card_time_estimates WHERE card_id = $1",
+				[id],
+			),
+		});
+		const history = () =>
+			q("SELECT * FROM card_events WHERE card_id = $1 ORDER BY id", [id]);
+		const before = await rowsOf();
+		const { started_at, key_number } = await stored(id);
+
+		const steps: (() => object)[] = [
+			() => ({ to: "subtask", parentId: parent.id }),
+			() => ({ to: "task" }),
+			() => ({ to: "epic" }),
+			() => ({ to: "task" }),
+		];
+		for (const step of steps) {
+			const events = await history();
+			const preview = await convert(await current(id), step());
+			expect(rows(preview, "Estimates").join(" ")).toContain("1h");
+			expect(await rowsOf()).toEqual(before);
+			expect(await stored(id)).toMatchObject({ key_number, started_at });
+			expect((await history()).slice(0, events.length)).toEqual(events);
+		}
+	});
+
+	it("keeps done_at of a Done Task through Subtask and back", async () => {
+		await h.insertColumn("Done", {
+			isDone: true,
+			role: null as never,
+			position: 3000,
+		});
+		const parent = await h.task("Parent");
+		const task = await h.task("Task");
+		const res = await h.patch(`/work-items/${task.key}`, {
+			version: task.version,
+			statusId: await h.statusId("done"),
+		});
+		expect(res.status).toBe(200);
+		const { done_at } = await stored(task.id);
+		expect(done_at).not.toBeNull();
+
+		await convert(await current(task.id), {
+			to: "subtask",
+			parentId: parent.id,
+		});
+		expect((await stored(task.id)).done_at).toEqual(done_at);
+		await convert(await current(task.id), { to: "task" });
+		expect((await stored(task.id)).done_at).toEqual(done_at);
+	});
+
+	it("leaves an ended sprint behind and its history unchanged", async () => {
+		const parent = await h.task("Parent");
+		const sub = await h.subtask(parent.key);
+		const sprint = await m.sprint("Sprint 1", "running");
+		await m.putInSprint(parent.id, sprint);
+		await q("UPDATE tracker_sprints SET ended_at = now() WHERE id = $1", [
+			sprint,
+		]);
+		const log = () =>
+			q(
+				"SELECT * FROM tracker_sprint_events WHERE sprint_id = $1 ORDER BY id",
+				[sprint],
+			);
+		const before = await log();
+
+		await convert(await current(sub.id), { to: "task" });
+
+		expect((await stored(sub.id)).sprint_id).toBeNull();
+		expect(await log()).toEqual(before);
+	});
+
+	it("reopens a Done Epic when a Subtask becomes its Task", async () => {
+		const parent = await h.task("Parent");
+		const epic = await h.epic();
+		await q("UPDATE cards SET epic_id = $2 WHERE id = $1", [
+			parent.id,
+			epic.id,
+		]);
+		const sub = await h.subtask(parent.key);
+		await h.setSlot(parent.id, "canceled");
+		await h.setSlot(epic.id, "done");
+		const body = { to: "task" };
+		const item = await current(sub.id);
+		const preview = await ask(item, body);
+
+		const asked = await send(item, { ...body, confirm: preview.token });
+		expect(asked.body).toMatchObject({
+			code: "completed_ancestors",
+			ancestors: [{ id: epic.id }],
+		});
+		expect((await stored(sub.id)).item_type).toBe("subtask");
+
+		const res = await send(item, {
+			...body,
+			confirm: preview.token,
+			reopenAncestors: asked.body.ancestors.map(
+				({ id, version }: { id: number; version: number }) => ({ id, version }),
+			),
+		});
+		expect(res.status).toBe(200);
+		expect(await stored(sub.id)).toMatchObject({
+			item_type: "task",
+			epic_id: epic.id,
+		});
+		expect((await stored(epic.id)).status_id).not.toBe(
+			await h.statusId("done"),
+		);
+	});
+});
+
 describe.skipIf(!process.env.RUN_INTEGRATION)("the schema guard", () => {
 	const direct = async (statements: [string, unknown[]][]) => {
 		const client = await pool.connect();
