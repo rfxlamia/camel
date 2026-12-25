@@ -114,7 +114,7 @@ export function WorkloadRow({
 						</span>
 					</span>
 				</div>
-				<CapacitySummary capacity={capacity} week={week} />
+				<CapacitySummary capacity={capacity} when={`${week} week`} />
 				<FocusLine focus={capacity?.focus} />
 			</div>
 			{expanded && (

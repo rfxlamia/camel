@@ -21,8 +21,8 @@ function capacity(over: Partial<MemberCapacity> = {}): MemberCapacity {
 }
 
 const text = (over: Partial<MemberCapacity>, week: "this" | "next" = "this") =>
-	render(<CapacitySummary capacity={capacity(over)} week={week} />).container
-		.textContent ?? "";
+	render(<CapacitySummary capacity={capacity(over)} when={`${week} week`} />)
+		.container.textContent ?? "";
 
 const unconfigured = { weeklyMinutes: null, capacityMinutes: null };
 

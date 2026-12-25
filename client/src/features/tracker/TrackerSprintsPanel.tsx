@@ -8,17 +8,14 @@ import {
 import { useShowToast } from "../../shared/ToastContext";
 import { EstimateAskDialog } from "./EstimateAskDialog";
 import { focusPage } from "./focusPage";
-import {
-	failureStatus,
-	isVersionConflict,
-	versionedSaveError,
-} from "./projectSaveError";
+import { failureStatus, isVersionConflict } from "./projectSaveError";
 import { SprintStartDialog } from "./SprintStartDialog";
 import { planningItems } from "./sprintPlanning";
-import TrackerConfirmDialog from "./TrackerConfirmDialog";
 import { TrackerPlanningGroups } from "./TrackerPlanningGroups";
+import { TrackerSprintDeleteDialog } from "./TrackerSprintDeleteDialog";
 import { TrackerSprintDialog } from "./TrackerSprintDialog";
 import { TrackerSprintEndDialog } from "./TrackerSprintEndDialog";
+import { TrackerSprintReport } from "./TrackerSprintReport";
 import { TrackerSprintSection } from "./TrackerSprintSection";
 import type { SprintChanges, SprintEnding } from "./trackerSprintApi";
 import type {
@@ -28,7 +25,7 @@ import type {
 	WorkItem,
 } from "./trackerTypes";
 import type { useProjectSprints } from "./useProjectSprints";
-import { SPRINT_CHANGED, SPRINT_GONE, useStartSprint } from "./useStartSprint";
+import { SPRINT_GONE, useStartSprint } from "./useStartSprint";
 import type { MoveTask } from "./useTaskPlanning";
 
 interface Props {
@@ -154,20 +151,6 @@ export function TrackerSprintsPanel({
 		void onReload();
 	};
 
-	const confirmDelete = async ({ id, version }: TrackerSprint) => {
-		setDeleting(null);
-		try {
-			await remove(id, () => api.deleteTrackerSprint(workspaceId, id, version));
-			newSprintRef.current?.focus();
-		} catch (err) {
-			if (failureStatus(err) === 404) return showToast(SPRINT_GONE, "error");
-			showToast(
-				versionedSaveError(err, "Couldn't delete the sprint.", SPRINT_CHANGED),
-				"error",
-			);
-		}
-	};
-
 	return (
 		<section aria-labelledby={headingId} className="flex flex-col gap-3">
 			<div className="flex flex-wrap items-center justify-between gap-3">
@@ -241,6 +224,16 @@ export function TrackerSprintsPanel({
 								setEditingId(sprint.id);
 							}}
 							onDelete={() => setDeleting(sprint)}
+							report={
+								sprint.state === "running" && (
+									<TrackerSprintReport
+										key={sprint.id}
+										workspaceId={workspaceId}
+										sprintId={sprint.id}
+										signals={[sprint.version, project, items]}
+									/>
+								)
+							}
 						>
 							{rows}
 						</TrackerSprintSection>
@@ -285,12 +278,12 @@ export function TrackerSprintsPanel({
 				/>
 			)}
 			{deleting && (
-				<TrackerConfirmDialog
-					ariaLabel={`Delete ${deleting.name}`}
-					title={`Delete ${deleting.name}?`}
-					description={'Its tasks move to "No sprint".'}
-					onConfirm={() => confirmDelete(deleting)}
-					onCancel={() => setDeleting(null)}
+				<TrackerSprintDeleteDialog
+					workspaceId={workspaceId}
+					sprint={deleting}
+					remove={remove}
+					onClose={() => setDeleting(null)}
+					focusAfterRef={newSprintRef}
 				/>
 			)}
 		</section>

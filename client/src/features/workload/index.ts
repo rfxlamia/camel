@@ -1,4 +1,5 @@
 export { AttentionSection } from "./AttentionSection";
+export { CapacitySummary } from "./CapacitySummary";
 export {
 	useAssignmentMarks,
 	withFieldMarks,
