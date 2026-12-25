@@ -16,11 +16,11 @@ Option A. A completed Task always counts, also in the newest 7 days and in `GET 
 
 | AC | Statement | Verified by | Status | Evidence |
 |----|-----------|-------------|--------|----------|
-| AC1 | A Task that was completed counts in the week it was completed, also after it is deleted, converted to an Epic or Subtask, restored or purged. This includes the newest week and `GET /metrics`. A later reopen of the Task by a member drops the completion, as for a Task that was never deleted. | integration test comparing metrics and history before and after; a reopen after restore | FAILING | — |
-| AC2 | Work in progress at the end of a past week stays the same after such a change. The newest week's work in progress, `wipCount` and lists show live work only. A hard delete of an already deleted row keeps its original deletion time. | same; a column deletion over an already deleted card | FAILING | — |
-| AC3 | Nothing is counted twice, also after delete and restore, or conversion there and back. | same | FAILING | — |
+| AC1 | A Task that was completed counts in the week it was completed, also after it is deleted, converted to an Epic or Subtask, restored or purged. This includes the newest week and `GET /metrics`. A later reopen of the Task by a member drops the completion, as for a Task that was never deleted. | integration test comparing metrics and history before and after; a reopen after restore | PASS | `metrics-past.integration.test.ts` 14 passed (delete, restore, reopen, Subtask and Epic and back, column deletion, purge) @ 3bcb4854 |
+| AC2 | Work in progress at the end of a past week stays the same after such a change. The newest week's work in progress, `wipCount` and lists show live work only. A hard delete of an already deleted row keeps its original deletion time. | same; a column deletion over an already deleted card | PASS | same suite: restored-week, first-time Task and column-deletion cases; 14 passed @ 3bcb4854 |
+| AC3 | Nothing is counted twice, also after delete and restore, or conversion there and back. | same | PASS | same suite: delete and restore twice, conversion and back; `flow-records.test.ts` 7 passed @ 3bcb4854 |
 | AC4 | Closed sprint results and the activity feed stay the same. | integration test comparing sprint history, both `/activity` feeds and the agent activity reader | FAILING | — |
-| AC5 | Tasks deleted before this change are treated the same way as far as their rows allow, and the migration does not rewrite stored rows. | integration test on rows deleted without any new record; migration run twice | FAILING | — |
+| AC5 | Tasks deleted before this change are treated the same way as far as their rows allow, and the migration does not rewrite stored rows. | integration test on rows deleted without any new record; migration run twice | PASS | same suite: rows deleted without a period; schema objects dropped, deleted rows seeded, `make db-migrate` twice: `cards` checksum unchanged and 0 periods @ 3bcb4854 |
 
 Restore, conversion and purge do not exist yet, so they are proved with rows changed directly in the test database.
 
@@ -51,12 +51,20 @@ For the follow-ups:
 - #557: restore must clear `deleted_at` on the same row, never insert a copy.
 - #559: keep the `cards` row (content scrubbed) as the minimal record. A hard delete keeps the metrics but cascades `card_events` (`schema.sql:29`) and so removes feed entries. #559 also has to decide what feeds show for a scrubbed title.
 
+## Why a table and triggers (design question, 2026-12-25)
+
+Is `card_flow_absences` with triggers the smallest design? Yes (independent plan review).
+
+- A plain read of the remaining rows cannot meet AC2: column and agent-board deletion remove the row today, a restore that clears `deleted_at` erases the period in which work in progress was reported without the Task, and a converted row stops being a Task. #556 and #557 would have to store the same periods.
+- The same table written by each writer is not smaller: two writers exist today, and tests with directly changed rows would only prove the reader.
+- Without the `reopened` flag, a recorded completion comes back after a member reopens the Task; without the fallback, Task to Subtask, reopen and back loses it.
+
 ## Chunks
 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C1 | Past metrics include soft-deleted Tasks: shared timeline reader, metrics rules, three call sites | — | AC1, AC2, AC3, AC5 | DONE | 8c5746f7 |
-| C2 | Absence table and triggers: restore, conversion and hard delete keep past figures | AC1, AC2, AC3, AC5 | — | TODO | — |
+| C2 | Absence table and triggers: restore, conversion and hard delete keep past figures | AC1, AC2, AC3, AC5 | — | DONE | 3bcb4854 |
 | C3 | All feeds keep their entry set, titles and source for deleted and converted items; prove closed sprint results | AC4 | — | TODO | — |
 
 ## Log
@@ -70,3 +78,7 @@ For the follow-ups:
 - 2026-12-25 advisor approval (independent reviewer, APPROVED): the five criteria are faithful and testable under the owner decision, and both gaps are covered. Frozen. Its wording points are added to the counting rules.
 - 2026-12-25 C1 plan reviewed again under option A (APPROVED round 1, no CRITICAL). Plan: (1) `core/metrics.ts`: optional `absences: {from, to|null}[]`; completions count regardless of absences except a `done_at` inside one, through one helper also used by `hasData`; `wipCount` and the newest bucket exclude open absences without comparing `from` to now; past bucket end E excludes from <= E < to; unit cases first. (2) `lib/flow-timeline.ts` `readFlowTimeline`: board Tasks, soft-deleted included. (3) Use it in the three readers; update `metrics.test.ts`. (4) Gated integration suite, run with `RUN_INTEGRATION=1` on the own database, red before the change.
 - 2026-12-25 C1 DONE 8c5746f7. Verify: `RUN_INTEGRATION=1 make test-focused` on `metrics-past.integration.test.ts` 3 passed (3 failed with the old `deleted_at` filter put back); `metrics.test.ts` (core 25, board 21), chat `factory.test.ts` 3, agent `service-deps-activity.format.test.ts` 4, both column-less suites 3 each, all passed; `make check` and `make typecheck` clean. The full suite runs at close-out (`make test-gate`).
+- 2026-12-25 C2 plan reviewed (APPROVED round 1, no CRITICAL). Plan: (1) `schema.sql`: table `card_flow_absences`, function and `AFTER UPDATE OF item_type, column_id, deleted_at, done_at` / `AFTER DELETE` triggers on `cards`; (2) `lib/flow-timeline.ts` reads rows and periods in one statement and merges them per card; (3) `core/metrics.ts` judges past work in progress from the first period after that moment; (4) unit and gated integration tests first.
+- C2 review warnings applied: a reopen needs the card counted before and after; a placed Task that stops being one is recorded also when already deleted; the first-time period is written when the type becomes `task`, placed or not; that period stores no `started_at` or `done_at`.
+- 2026-12-25 C2 DONE 3bcb4854. Verify: integration suite 14 passed, `flow-records` 7, core `metrics` 25, board `metrics` 21, both column-less suites 3 each; `make check` and `make typecheck` clean. `make test-integration` on the worktree database: 3359 passed, 3 failed, 10 skipped. The three are not from this branch: `timezone.integration` (duplicate `users_pkey`) and `tracker-baselines` (`ECONNRESET`) passed when run alone; `work-items.merged` "Reference workspace reads identically" fails under the local time zone and passes with `TZ=UTC`, on files this branch does not change. That local-zone failure is a candidate issue; it has no second opinion yet and is not filed.
+- Test fixture: `cleanupCollabFixture` now also deletes the periods its own card cleanup records.
