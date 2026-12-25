@@ -44,6 +44,35 @@ export type TaskProgress = {
 	percent: number | null;
 };
 
+export type Commitment = {
+	/** Tasks in the sprint when it started. */
+	committed: number;
+	/** Of those, still in the sprint and in this state, or no longer in it. */
+	completed: number;
+	canceled: number;
+	removed: number;
+	/** In the sprint now without having been committed. */
+	added: number;
+};
+
+/** The current scope against what the sprint committed to at its start. */
+export function commitment(
+	committedIds: readonly number[],
+	tasks: readonly { id: number; category: string | null }[],
+): Commitment {
+	const committed = new Set(committedIds);
+	const kept = tasks.filter(({ id }) => committed.has(id));
+	const count = (wanted: string) =>
+		kept.filter(({ category }) => category === wanted).length;
+	return {
+		committed: committed.size,
+		completed: count("completed"),
+		canceled: count("canceled"),
+		removed: committed.size - kept.length,
+		added: tasks.length - kept.length,
+	};
+}
+
 /** Completed over not canceled, by status category as a sprint's history. */
 export function taskProgress(
 	tasks: readonly { category: string | null }[],

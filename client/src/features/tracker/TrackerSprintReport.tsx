@@ -28,6 +28,27 @@ function Progress({ progress }: { progress: SprintReport["progress"] }) {
 	);
 }
 
+/** Beside the progress, never part of it. */
+function Commitment({
+	commitment,
+}: {
+	commitment: SprintReport["commitment"];
+}) {
+	const { committed, completed, canceled, removed, added } = commitment;
+	const parts = [
+		`Committed at start: ${committed} ${committed === 1 ? "task" : "tasks"}`,
+		committed > 0 && `${completed} done`,
+		canceled > 0 && `${canceled} canceled`,
+		removed > 0 && `${removed} removed`,
+		added > 0 && `${added} added since`,
+	];
+	return (
+		<p className="text-muted text-xs tabular-nums">
+			{parts.filter(Boolean).join(" · ")}
+		</p>
+	);
+}
+
 /** How far the running sprint is (#411), under its heading on Planning. */
 export function TrackerSprintReport({
 	workspaceId,
@@ -71,6 +92,7 @@ export function TrackerSprintReport({
 					: `${days(remaining)} left`}
 			</p>
 			<Progress progress={report.progress} />
+			<Commitment commitment={report.commitment} />
 		</div>
 	);
 }

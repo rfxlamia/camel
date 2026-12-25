@@ -67,6 +67,14 @@ export type SprintReport = {
 	};
 	/** `percent` is null without eligible Tasks. */
 	progress: { eligible: number; completed: number; percent: number | null };
+	/** Against the Tasks in the sprint at its start. */
+	commitment: {
+		committed: number;
+		completed: number;
+		canceled: number;
+		removed: number;
+		added: number;
+	};
 };
 
 export function createTrackerSprintApi(request: ApiRequest) {

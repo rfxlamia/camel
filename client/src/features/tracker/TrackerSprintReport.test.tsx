@@ -22,9 +22,18 @@ const report = (
 		completed: 2,
 		percent: 66,
 	},
+	commitment: Partial<SprintReport["commitment"]> = {},
 ): SprintReport => ({
 	days: { total: 10, elapsed: 5, remaining: 5, overdueBy: 0, ...days },
 	progress,
+	commitment: {
+		committed: 3,
+		completed: 2,
+		canceled: 0,
+		removed: 0,
+		added: 0,
+		...commitment,
+	},
 });
 
 const view = (signal: unknown = 1) => (
@@ -49,6 +58,38 @@ describe("the report of a running sprint", () => {
 		expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(
 			"66",
 		);
+	});
+
+	it("compares the scope with the commitment", async () => {
+		apiMock.getSprintProgress.mockResolvedValue(
+			report({}, undefined, {
+				committed: 5,
+				completed: 0,
+				canceled: 1,
+				removed: 2,
+				added: 1,
+			}),
+		);
+		await open();
+		expect(
+			screen.getByText(
+				"Committed at start: 5 tasks · 0 done · 1 canceled · 2 removed · 1 added since",
+			),
+		).toBeTruthy();
+	});
+
+	it("still says what was added when nothing was committed", async () => {
+		apiMock.getSprintProgress.mockResolvedValue(
+			report(
+				{},
+				{ eligible: 0, completed: 0, percent: null },
+				{ committed: 0, completed: 0, added: 2 },
+			),
+		);
+		await open();
+		expect(
+			screen.getByText("Committed at start: 0 tasks · 2 added since"),
+		).toBeTruthy();
 	});
 
 	it("says by how much it is overdue", async () => {

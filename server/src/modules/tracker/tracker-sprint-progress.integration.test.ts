@@ -123,6 +123,55 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(res.body).toEqual({
 				days: { total: 10, elapsed: 2, remaining: 8, overdueBy: 0 },
 				progress: { eligible: 2, completed: 1, percent: 50 },
+				commitment: {
+					committed: 3,
+					completed: 1,
+					canceled: 1,
+					removed: 0,
+					added: 0,
+				},
+			});
+		});
+
+		it("compares the scope with what was committed at start", async () => {
+			const early = await taskIn("Done before start");
+			await move(early, done);
+			const [out, back, gone, stays] = [
+				await taskIn("Taken out"),
+				await taskIn("Put back"),
+				await taskIn("Deleted"),
+				await taskIn("Canceled"),
+			];
+			await start();
+			const place = async (item: Item, sprintId: number | null) =>
+				ok(
+					h.patch(`/work-items/${item.key}/sprint`, {
+						version: (await h.stored(item.id)).version,
+						sprintId,
+					}),
+				);
+			await place(out, null);
+			await place(back, null);
+			await place(back, sprint);
+			expect(
+				(await request(h.app).delete(h.at(`/cards/${gone.id}`))).status,
+			).toBe(204);
+			await move(stays, done);
+			await h.setSlot(stays.id, "canceled");
+			await taskIn("Added later");
+
+			const res = await report();
+			expect(res.body.commitment).toEqual({
+				committed: 4,
+				completed: 0,
+				canceled: 1,
+				removed: 2,
+				added: 1,
+			});
+			expect(res.body.progress).toEqual({
+				eligible: 2,
+				completed: 0,
+				percent: 0,
 			});
 		});
 

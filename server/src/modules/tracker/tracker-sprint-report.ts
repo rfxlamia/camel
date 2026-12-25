@@ -2,6 +2,8 @@
 import { db } from "../../db/kysely.js";
 import { workspaceToday } from "../workload/index.js";
 import {
+	type Commitment,
+	commitment,
 	type SprintDays,
 	sprintDays,
 	type TaskProgress,
@@ -12,6 +14,7 @@ import { selectSprints, serializeSprint } from "./tracker-sprint-rows.js";
 export type SprintReport = {
 	days: SprintDays;
 	progress: TaskProgress;
+	commitment: Commitment;
 };
 
 /** The running sprint of a live project of this workspace that plans in them. */
@@ -37,6 +40,17 @@ const sprintTasks = (sprintId: number) =>
 		.where("c.deleted_at", "is", null)
 		.execute();
 
+/** The Tasks the sprint log recorded at the start (#409). */
+const committedTasks = async (sprintId: number) =>
+	(
+		await db
+			.selectFrom("tracker_sprint_events")
+			.select("card_id")
+			.where("sprint_id", "=", sprintId)
+			.where("kind", "=", "in_scope")
+			.execute()
+	).map((row) => row.card_id);
+
 export async function sprintReport(
 	workspaceId: number,
 	sprintId: number,
@@ -44,14 +58,16 @@ export async function sprintReport(
 ): Promise<SprintReport | null> {
 	const sprint = await runningSprint(workspaceId, sprintId);
 	if (!sprint) return null;
-	const [today, tasks] = await Promise.all([
+	const [today, tasks, committed] = await Promise.all([
 		workspaceToday(db, workspaceId, now),
 		sprintTasks(sprint.id),
+		committedTasks(sprint.id),
 	]);
 	// A running sprint has both dates (tracker_sprints_lifecycle).
 	const { startDate, endDate } = sprint;
 	return {
 		days: sprintDays(startDate!, endDate!, today),
 		progress: taskProgress(tasks),
+		commitment: commitment(committed, tasks),
 	};
 }

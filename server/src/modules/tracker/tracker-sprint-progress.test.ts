@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { sprintDays, taskProgress } from "./tracker-sprint-progress.js";
+import {
+	commitment,
+	sprintDays,
+	taskProgress,
+} from "./tracker-sprint-progress.js";
 
 describe("sprintDays", () => {
 	const days = (today: string) => sprintDays("2026-03-02", "2026-03-11", today);
@@ -80,5 +84,33 @@ describe("taskProgress", () => {
 		const almost = [...Array(199).fill("completed"), "started"];
 		expect(taskProgress(tasks(...almost)).percent).toBe(99);
 		expect(taskProgress(tasks("completed", null)).percent).toBe(50);
+	});
+});
+
+describe("commitment", () => {
+	const task = (id: number, category: string | null = "started") => ({
+		id,
+		category,
+	});
+
+	it("splits the committed Tasks and counts the others as added", () => {
+		const now = [task(1, "completed"), task(2, "canceled"), task(3), task(9)];
+		expect(commitment([1, 2, 3, 4], now)).toEqual({
+			committed: 4,
+			completed: 1,
+			canceled: 1,
+			removed: 1,
+			added: 1,
+		});
+	});
+
+	it("does not count a completed Task that was added as committed work", () => {
+		expect(commitment([], [task(1, "completed")])).toEqual({
+			committed: 0,
+			completed: 0,
+			canceled: 0,
+			removed: 0,
+			added: 1,
+		});
 	});
 });
