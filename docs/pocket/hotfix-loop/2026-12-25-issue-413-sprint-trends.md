@@ -27,7 +27,7 @@
 |---|-------|-----------|----------|--------|--------|
 | C1 | Server burndown: pure replay, endpoint, time zone recorded at sprint end, spec | — | AC2, AC3, AC4, AC5, AC6, AC7 | DONE | eb3ee217 |
 | C2 | Burndown on Planning for running and ended sprints | AC3, AC4, AC5 | AC6 | DONE | 982753fc |
-| C3 | Server trends, sharing the history's outcome reading | — | AC1, AC2, AC6, AC7 | TODO | — |
+| C3 | Server trends, sharing the history's outcome reading | — | AC1, AC2, AC6, AC7 | DONE | 7a4aea65 |
 | C4 | Trends in "Ended sprints" | AC1, AC2 | AC6 | TODO | — |
 | C5 | Integration simulation: several sprints, scope changes, re-estimation, carry-over, one early end, then edits and deletion | AC6, AC7 | — | TODO | — |
 
@@ -79,5 +79,19 @@
   TrackerEndedSprints 8, TrackerSprintsPanel 32, TrackerSprintReport 10 passed;
   `make typecheck` and `make check` clean; browser check on the worktree stack
   (chart animation turned off so the line draws at once).
+- 2026-12-25 C3 plan reviewed (APPROVED round 1, 0 CRITICAL, 6 WARNING folded in):
+  - History exports `historyOf` and its log read (for a list of sprints), so
+    trends use the same outcomes and estimates.
+  - `tracker-sprint-trends.ts`: ended sprints oldest first, ended day in the
+    recorded zone, completed count and known completed time; time only while the
+    project has estimates on.
+  - `sprintAverages`: over sprints not ended early; every sprint that recorded
+    estimates is in the time mean with its known time, and the number not fully
+    estimated is shown beside it; nulls when there is nothing to average.
+  - `GET /tracker/projects/:projectId/sprint-trends`.
+  - Tests first: averages unit tests, own-database integration suite, `make check`.
+- 2026-12-25 C3 DONE 7a4aea65. Verify: averages 4, trends integration 5,
+  sprint history 4, estimate history 6, burndown integration 5 passed; server
+  `tsc` and `make check` clean.
 
 ## Amendments
