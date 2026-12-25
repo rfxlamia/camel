@@ -65,7 +65,7 @@ In this part a "workflow" is the workspace workflow (the live human columns of a
 |---|-------|-----------|----------|--------|--------|
 | C1 | `retired_at`, retire instead of delete; until C4 the column's live cards are soft-deleted, their attachments removed, and a Task with live Subtasks still refuses the delete; every read excludes retired columns | AC5, AC6 | — | DONE | 3c7124a2 |
 | C2 | Server guard for the last Backlog and Done | AC1, AC2 | — | DONE | 2baa8952 |
-| C3 | Client: disabled controls with the reason, gap warning | AC3, AC4 | — | TODO | — |
+| C3 | Client: disabled controls with the reason, gap warning | AC3, AC4 | — | DONE | e04ebc65 |
 | C4 | Server: deletion preview with token, move or delete, Subtask refusal, history and live events | AC9 | AC10, AC14, AC15 | TODO | — |
 | C5 | Server: WIP limit, automatic assignee, status change and canceled cards in the group move | AC11 | AC12 | TODO | — |
 | C6 | Server: completion refusal and reopening of all affected ancestors | AC15 | AC13, AC14 | TODO | — |
@@ -87,5 +87,12 @@ In this part a "workflow" is the workspace workflow (the live human columns of a
   3. columns.ts: both routes answer 409 {error, code:"required_column"}; nothing is written, no event published.
   4. Route integration tests (red first) in a new columns-required.integration.test.ts: each case of AC1 and AC2, including marking another column Done (ok), marking the only Backlog Done (409), a gapped workflow repair, and two concurrent deletes of the two Backlog columns (one 204, one 409). Adjust existing tests that delete the last Backlog or Done.
 - 2026-12-25 C2 DONE 2baa8952. Red first: 3 of 4 route tests failed before the change. Older tests that deleted or re-rolled the only Backlog or Done now add spare columns (`lib/spare-columns.test-support.ts`).
+- 2026-12-25 C3 plan reviewed (APPROVED with changes, round 1; 1 CRITICAL fixed before implementing: the old note that clearing the last Done column is allowed is removed with its tests). Also taken: the current status is never disabled, repair patches and eligibility as the server rule, constant lock objects for the memoized column, visible text that Mark as Done completes the cards, pending guard, warning above the scroll area. Plan as reviewed:
+  1. New pure client/src/features/board/columnLocks.ts: from the board's columns, per column the refusal reason for delete and for each status choice (backlog, todo, in_progress, done), mirroring server/src/core/required-columns.ts and the server's patched-columns rule; plus which requirement the workflow already lacks. Unit test first.
+  2. BoardKanban builds the locks with useMemo and passes a column's lock (undefined when unrestricted) through ColumnView to ColumnSettings. ColumnStatusRoleField disables refused options and shows the reason as visible text; the delete control moves into a new ColumnDeleteSection (ColumnSettings is near 300 lines) and is disabled with the reason, linked with aria-describedby.
+  3. New ColumnGapWarning, rendered by BoardPageSurface on the workspace Tasks Board view only (not the read-only project Board, not an empty board): names what is missing, offers a select of eligible columns and one button ("Set as Backlog" / "Mark as Done") that calls the existing onUpdateColumn; with no eligible column it says to add a column. Creative brief: warning-100/900 tint, secondary pill button, shared Select.
+  4. Add "required_column" to REFUSAL_CODES in shared/apiRequest.ts so a refused patch toasts the server's reason.
+  5. Tests (red first): columnLocks, ColumnSettings disabled states, ColumnGapWarning.
+- 2026-12-25 C3 DONE e04ebc65. Tests were written with the code, not seen failing first. Client: columnLocks 3, ColumnGapWarning 3, ColumnSettings 8, ColumnView 31, BoardPageSurface filters 40 and project 28, useBoardPageActions 19 pass; typecheck and check pass. AC3 and AC4 turn PASS with their screenshots.
 
 ## Amendments
