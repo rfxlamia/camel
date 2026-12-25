@@ -3,6 +3,7 @@
 import { formatCardKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
 import type { EstimateFigures } from "../../lib/work-item-estimates.js";
+import { outcomeOf, rowEstimate } from "./tracker-sprint-outcomes.js";
 import { totalEstimates } from "./tracker-sprint-progress.js";
 
 export type SprintHistoryTask = {
@@ -28,10 +29,12 @@ export type SprintHistory = {
 	estimate: { start: EstimateFigures; end: EstimateFigures } | null;
 };
 
-const readLog = (sprintId: number) =>
+/** The logs of these sprints, each in its order. */
+export const readLog = (sprintIds: number[]) =>
 	db
 		.selectFrom("tracker_sprint_events")
 		.select([
+			"sprint_id",
 			"card_id",
 			"kind",
 			"title",
@@ -41,19 +44,10 @@ const readLog = (sprintId: number) =>
 			"estimate_minutes",
 			"estimate_missing",
 		])
-		.where("sprint_id", "=", sprintId)
+		.where("sprint_id", "in", sprintIds)
 		.orderBy("id")
 		.execute();
-type LogRow = Awaited<ReturnType<typeof readLog>>[number];
-
-/** The last row of a Task decides; one that stayed ends as its last status. */
-function outcomeOf(rows: LogRow[]): SprintHistoryTask["outcome"] {
-	const last = rows[rows.length - 1].kind;
-	if (last === "removed" || last === "moved_on") return last;
-	const canceled = rows.map((row) => row.kind).lastIndexOf("canceled");
-	const completed = rows.map((row) => row.kind).lastIndexOf("completed");
-	return canceled > completed ? "canceled" : "completed";
-}
+export type LogRow = Awaited<ReturnType<typeof readLog>>[number];
 
 /** Its estimates in order, without one saved while the sprint already ended. */
 function estimatesOf(rows: LogRow[]): EstimateFigures[] {
@@ -61,11 +55,8 @@ function estimatesOf(rows: LogRow[]): EstimateFigures[] {
 		({ kind }) => kind === "closed" || kind === "moved_on",
 	);
 	return (end === -1 ? rows : rows.slice(0, end)).flatMap(
-		({ kind, estimate_minutes: minutes, estimate_missing: missing }) => {
-			if (missing !== null) return [{ minutes, missing }];
-			const joins = kind === "in_scope" || kind === "added";
-			return joins ? [{ minutes: null, missing: 1 }] : [];
-		},
+		({ kind, estimate_minutes: minutes, estimate_missing: missing }) =>
+			rowEstimate({ kind, minutes, missing }) ?? [],
 	);
 }
 
@@ -105,14 +96,22 @@ export async function sprintHistory(
 		.where("p.deleted_at", "is", null)
 		.executeTakeFirst();
 	if (!ended) return null;
+	return historyOf(await readLog([sprintId]), ended.estimates_used);
+}
+
+/** What one ended sprint's log says. */
+export function historyOf(
+	rows: readonly LogRow[],
+	estimatesUsed: boolean,
+): SprintHistory {
 	// A Map keeps the order in which its keys came first.
 	const byTask = new Map<number, LogRow[]>();
-	for (const row of await readLog(sprintId)) {
+	for (const row of rows) {
 		byTask.set(row.card_id, [...(byTask.get(row.card_id) ?? []), row]);
 	}
 	const logs = [...byTask.values()];
 	const estimated =
-		ended.estimates_used &&
+		estimatesUsed &&
 		logs.some((rows) =>
 			estimatesOf(rows).some(({ minutes }) => minutes !== null),
 		);

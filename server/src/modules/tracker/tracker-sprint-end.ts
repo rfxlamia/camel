@@ -136,6 +136,9 @@ async function endInTransaction(
 		.updateTable("tracker_sprints")
 		.set({
 			ended_at: sql`clock_timestamp()`,
+			// Its days stay as they were, whatever the setting becomes (#413).
+			time_zone: sql`COALESCE((SELECT ws.timezone FROM workspace_settings AS ws
+				WHERE ws.workspace_id = ${actor.workspaceId}), 'UTC')`,
 			updated_at: sql`now()`,
 			version: sql`version + 1`,
 		})

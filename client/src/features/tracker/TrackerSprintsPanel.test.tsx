@@ -28,6 +28,7 @@ import {
 	makeSprint,
 	makeWorkItem,
 } from "../../shared/trackerFixtures.test-support";
+import { taskBurndown } from "./sprintBurndown.test-support";
 import { TrackerPlanningPanel } from "./TrackerPlanningPanel";
 import { useProjectEpics } from "./useProjectEpics";
 import { useProjectSprints } from "./useProjectSprints";
@@ -578,7 +579,14 @@ describe("the report on Planning", () => {
 			}),
 			makeSprint({ id: 62, number: 2 }),
 		];
+		apiMock.getSprintBurndown.mockResolvedValue(taskBurndown);
 		await open();
 		expect(apiMock.getSprintProgress.mock.calls).toEqual([[7, 61]]);
+		expect(
+			screen.queryByRole("button", { name: "Burndown of Sprint 2" }),
+		).toBeNull();
+		await act(async () => void fireEvent.click(button("Burndown of Sprint 1")));
+		expect(apiMock.getSprintBurndown.mock.calls).toEqual([[7, 61]]);
+		expect(await screen.findByText(/today/)).toBeTruthy();
 	});
 });
