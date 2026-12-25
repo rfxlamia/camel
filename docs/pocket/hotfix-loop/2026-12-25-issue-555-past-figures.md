@@ -83,6 +83,7 @@ Is `card_flow_absences` with triggers the smallest design? Yes (independent plan
 | C4 | Hardening: a deleted card's title stays hidden in every feed reader, as on main | — | AC4 | DONE | d8ec5f03 |
 | C5 | Hardening: audit finding (entry written as the card left the board); test files moved to stay at 20 files | — | AC4 | DONE | see log |
 | C7 | Hardening: no activity reader returns a deleted card's title, stored payload titles included | — | AC4 | DONE | cbdc98fd |
+| C8 | Follow-up to C7: the merged-suite expectation for a deleted card; a redundant `completionOf` use in `queryBoardData.ts` reverted to stay at 20 files | — | AC4 | DONE | ad36971c |
 
 ## Log
 
@@ -113,6 +114,9 @@ Is `card_flow_absences` with triggers the smallest design? Yes (independent plan
 - 2026-12-25 C7 DONE cbdc98fd. Tests failed first. Payload fields removed for a deleted card: `cardTitle`, `title`, `previousTitle`, `issueUrl` (its slug carries the title), and `predecessorTitle` whenever the named predecessor is not a live card. The board deletion entry names no card (`modules/board/cards-delete.ts`), so it is matched by the time it shares with the deletion. The chat and agent wiring assertions moved into the integration files (20-file limit).
 - Known limit: the deletion entry of a placed Subtask has no period to match, so it stays without a title after a restore (#557).
 - Not changed, outside activity: sprint history (`tracker_sprint_events.title`, AC4 keeps closed results), sprint baselines and stored notifications keep titles of deleted cards. Project entries carry no card title.
+- 2026-12-25 The gate on c91b8e59 passed; `work-items.merged` still expected the payload title of a deleted card. C8 plan reviewed (APPROVED). DONE ad36971c.
+- 2026-12-25 On ad36971c: `make test-gate` passed (server 2044 passed, 92 skipped; client 3925 passed). `TZ=UTC make test-integration`: 3398 passed, 3 failed, 10 skipped; the three (`tracker-epic-move-safety`, `tracker-items.write`, `tracker-projects`; 404 or `ECONNRESET`, #321) are files this branch does not change and passed alone (22, 19, 28).
+- Waiting for the owner's answer on the source question before the third audit round. Not pushed.
 
 ## For close-out
 
