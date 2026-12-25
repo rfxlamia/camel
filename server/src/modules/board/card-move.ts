@@ -39,6 +39,8 @@ export async function moveCard(
 		index: number;
 		version: number | undefined;
 		withSubtasks: boolean;
+		/** The status and its timestamps stay, whatever the column says (#472). */
+		keepStatus?: boolean;
 	},
 ): Promise<MoveResult> {
 	const { workspaceId, cardId, toColumnId, index, version, withSubtasks } =
@@ -79,12 +81,13 @@ export async function moveCard(
 
 	const isSameColumn = card.column_id === toColumnId;
 
-	const { statusId: destinationStatusId, sourceIsDone } =
-		await resolveMoveStatus(trx, {
-			workspaceId,
-			fromColumnId: card.column_id,
-			target,
-		});
+	const { statusId: destinationStatusId, sourceIsDone } = input.keepStatus
+		? { statusId: undefined, sourceIsDone: target.is_done }
+		: await resolveMoveStatus(trx, {
+				workspaceId,
+				fromColumnId: card.column_id,
+				target,
+			});
 	if (destinationStatusId !== undefined) {
 		await lockParentToOpen(trx, card, destinationStatusId, {
 			inColumn: toColumnId,
@@ -131,8 +134,12 @@ export async function moveCard(
 			...(destinationStatusId !== undefined
 				? { status_id: destinationStatusId }
 				: {}),
-			started_at: sql`CASE WHEN started_at IS NULL AND ${columnStartsWork(target)} THEN now() ELSE started_at END`,
-			done_at: doneAtOnMove(target.is_done, sourceIsDone),
+			...(input.keepStatus
+				? {}
+				: {
+						started_at: sql`CASE WHEN started_at IS NULL AND ${columnStartsWork(target)} THEN now() ELSE started_at END`,
+						done_at: doneAtOnMove(target.is_done, sourceIsDone),
+					}),
 		})
 		.where("id", "=", cardId)
 		.execute();

@@ -1,7 +1,9 @@
 // #413: several sprints through their whole life, then edits and deletion.
 // Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-sprint-reports.integration.test.ts
+
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 
 const { currentUser, mockPublishEvent } = vi.hoisted(() => ({
 	currentUser: { id: 0, username: "", displayName: "" },
@@ -295,9 +297,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("sprint reports", () => {
 			204,
 		);
 		// Deleting the column deletes the Tasks still in it.
-		expect((await request(h.app).delete(h.at(`/columns/${done}`))).status).toBe(
-			204,
-		);
+		expect(
+			(await deleteColumnAndCards(h.app, h.at(`/columns/${done}`))).status,
+		).toBe(204);
 		expect(
 			await q("SELECT 1 FROM cards WHERE id = $1 AND deleted_at IS NULL", [
 				g.id,

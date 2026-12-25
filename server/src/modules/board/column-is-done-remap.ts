@@ -1,17 +1,13 @@
 import type { AuthUser } from "../../auth.js";
 import { removedRequirement } from "../../core/required-columns.js";
 import { type DBExecutor, db } from "../../db/kysely.js";
-import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { getHumanColumns, recordActivity } from "../../lib/helpers.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
-import { removeAttachmentPairsBestEffort } from "./card-attachment-cleanup.js";
-import { announceCardDeleted } from "./card-soft-delete.js";
 import {
 	applyCardRemaps,
 	loadRemapPlan,
 	type RemapCardEvent,
 } from "./column-remap-cards.js";
-import { type DeletedCardEvent, retireColumn } from "./column-retire.js";
 import { RETURNING_COLUMNS } from "./column-returning.js";
 
 export type ColumnPatchFields = {
@@ -48,16 +44,6 @@ export type IsDoneRemapResult =
 			kind: "ok";
 			updated: ColumnRow;
 			cardEvents: RemapCardEvent[];
-	  };
-
-export type DeleteColumnRemapResult =
-	| { kind: "not_found" }
-	| { kind: "has_parent_tasks" }
-	| RequiredColumnRefusal
-	| {
-			kind: "ok";
-			deletedTitle: string;
-			cardEvents: (DeletedCardEvent | RemapCardEvent)[];
 	  };
 
 /**
@@ -112,91 +98,6 @@ export function updateColumnWithStatusRemap(input: {
 
 		return { kind: "ok", updated, cardEvents };
 	});
-}
-
-export async function deleteColumnWithStatusRemap(input: {
-	workspaceId: number;
-	columnId: number;
-	actor: AuthUser;
-}): Promise<DeleteColumnRemapResult> {
-	const result = await db.transaction().execute(async (trx) => {
-		await trx
-			.selectFrom("workspaces")
-			.select("id")
-			.where("id", "=", input.workspaceId)
-			.forUpdate()
-			.executeTakeFirstOrThrow();
-
-		await setSprintLogActor(trx, input.actor);
-		const beforeColumns = await getHumanColumns(trx, input.workspaceId);
-		if (!beforeColumns.some((column) => column.id === input.columnId)) {
-			return { kind: "not_found" as const };
-		}
-		const refusal = removedRequirement(
-			beforeColumns,
-			beforeColumns.filter((column) => column.id !== input.columnId),
-			input.columnId,
-		);
-		if (refusal) {
-			return { kind: "required_column" as const, error: refusal };
-		}
-
-		// The lock keeps cards from moving in; creating one waits for the workspace.
-		await trx
-			.selectFrom("columns")
-			.select("id")
-			.where("id", "=", input.columnId)
-			.forUpdate()
-			.execute();
-		if (await columnHoldsParentTask(trx, input.columnId)) {
-			return { kind: "has_parent_tasks" as const };
-		}
-
-		const retired = await retireColumn(trx, input);
-
-		const remapData = await loadRemapPlan(
-			trx,
-			input.workspaceId,
-			beforeColumns,
-		);
-		const cardEvents = await applyCardRemaps(trx, input, remapData);
-
-		await recordActivity(trx, input.actor, input.workspaceId, "delete", {
-			payload: { columnTitle: retired.title },
-		});
-
-		return {
-			kind: "ok" as const,
-			deletedTitle: retired.title,
-			cardEvents: [...retired.cardEvents, ...cardEvents],
-			attachmentPairs: retired.attachmentPairs,
-		};
-	});
-
-	if (result.kind !== "ok") return result;
-	await removeAttachmentPairsBestEffort(
-		getAttachmentStorage(),
-		result.attachmentPairs,
-	);
-	for (const event of result.cardEvents) {
-		if (event.type !== "card.deleted") continue;
-		announceCardDeleted({ ...input, cardId: event.cardId });
-	}
-	const { attachmentPairs: _attachmentPairs, ...publicResult } = result;
-	return publicResult;
-}
-
-/** Deleting the column would also delete these Tasks' Subtasks elsewhere (#476). */
-async function columnHoldsParentTask(trx: DBExecutor, columnId: number) {
-	const row = await trx
-		.selectFrom("cards as sub")
-		.innerJoin("cards as task", "task.id", "sub.parent_id")
-		.select("sub.id")
-		.where("task.column_id", "=", columnId)
-		.where("sub.deleted_at", "is", null)
-		.limit(1)
-		.executeTakeFirst();
-	return row !== undefined;
 }
 
 /** The columns as the patch leaves them; only one of them is Done. */

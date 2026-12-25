@@ -1,7 +1,9 @@
 // #409: the history of an ended sprint, and that nothing later changes it.
 // Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-sprint-history.integration.test.ts
+
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 
 const { currentUser, mockPublishEvent } = vi.hoisted(() => ({
 	currentUser: { id: 0, username: "", displayName: "" },
@@ -142,7 +144,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the history of a sprint", () => {
 		await move(at.Late, done);
 		await remove(`/cards/${at.Deleted.id}`);
 		await move(at.Dropped, doing);
-		await remove(`/columns/${doing}`);
+		expect(
+			(await deleteColumnAndCards(h.app, h.at(`/columns/${doing}`))).status,
+		).toBe(204);
 		await ok(
 			h.confirmedPatch(`/cards/${at.Elsewhere.id}`, { projectId: null }),
 		);
@@ -217,7 +221,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the history of a sprint", () => {
 			}),
 		);
 		await remove(`/cards/${c.id}`);
-		await remove(`/columns/${doing}`);
+		expect(
+			(await deleteColumnAndCards(h.app, h.at(`/columns/${doing}`))).status,
+		).toBe(204);
 		await ok(
 			h.patch(`/tracker/sprints/${next}`, { version: 1, name: "Renamed" }),
 		);

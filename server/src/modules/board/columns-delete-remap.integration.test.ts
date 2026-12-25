@@ -1,4 +1,5 @@
 // Integration coverage for transactional column delete status remapping.
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 import "dotenv/config";
 import { describe, expect, it } from "vitest";
 import { derivePrefix, formatKey } from "../../core/tracker-key.js";
@@ -38,7 +39,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			const beforeBacklog = await readCard(backlogCard);
 			const beforeDoing = await readCard(doingCard);
 
-			const response = await request(app).delete(
+			const response = await deleteColumnAndCards(
+				app,
 				`/api/workspaces/${WORKSPACE_ID}/columns/${todo}`,
 			);
 			expect(response.status).toBe(204);
@@ -111,10 +113,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				);
 				left.push(cards.rows.length);
 			});
-			const response = await request(app)
-				.delete(`/api/workspaces/${WORKSPACE_ID}/columns/${todo}`)
-				.then((res) => res)
-				.finally(() => mockPublishEvent.mockResolvedValue(undefined));
+			const response = await deleteColumnAndCards(
+				app,
+				`/api/workspaces/${WORKSPACE_ID}/columns/${todo}`,
+			).finally(() => mockPublishEvent.mockResolvedValue(undefined));
 			expect(response.status).toBe(204);
 			const deleted = (cardId: number, keyNumber: number) => ({
 				type: "card.deleted",

@@ -1,8 +1,10 @@
 // #409, S10.1: every change to a sprint, or to a Task that Planning shows, is
 // announced after its commit, with an event that Planning acts on.
 // Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-sprint-live.integration.test.ts
+
 import request, { type Response } from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 
 const { currentUser, mockPublishEvent } = vi.hoisted(() => ({
 	currentUser: { id: 0, username: "", displayName: "" },
@@ -297,10 +299,13 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("live Task changes", () => {
 	it("announces a Task deleted with its column", async () => {
 		const task = await boardTask("Task");
 		const { column_id } = await h.stored(task.id);
-		await announces(() => remove(`/columns/${column_id}`), {
-			type: "card.deleted",
-			cardId: task.id,
-			payload: { key: task.key },
-		});
+		await announces(
+			() => deleteColumnAndCards(h.app, h.at(`/columns/${column_id}`)),
+			{
+				type: "card.deleted",
+				cardId: task.id,
+				payload: { key: task.key },
+			},
+		);
 	});
 });

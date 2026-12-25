@@ -3,6 +3,7 @@ import * as path from "node:path";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { db } from "../../db/kysely.js";
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import { createRealtimeHub, setRealtimeHubForTests } from "../../realtime.js";
 import {
@@ -253,7 +254,8 @@ integration("card attachment deletion", () => {
 			await insertSpareColumns(fixture.workspaceId);
 			const pair = fixture.pairs[0]!;
 
-			const response = await request(app).delete(
+			const response = await deleteColumnAndCards(
+				app,
 				`/api/workspaces/${fixture.workspaceId}/columns/${card.column_id}`,
 			);
 

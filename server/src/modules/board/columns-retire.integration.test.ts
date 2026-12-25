@@ -1,5 +1,6 @@
 // #472: deleting a column retires it, so no card history is lost and nothing
 // offers or chooses the column any more.
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
@@ -53,7 +54,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("retired columns", () => {
 		const deletedEvents = vi.fn();
 		domainBus.on(EVENTS.CARD_DELETED, deletedEvents);
 
-		await request(app).delete(`${base}/columns/${todo}`).expect(204);
+		expect(
+			(await deleteColumnAndCards(app, `${base}/columns/${todo}`)).status,
+		).toBe(204);
 		domainBus.off(EVENTS.CARD_DELETED, deletedEvents);
 
 		const column = await pool.query(
@@ -99,13 +102,15 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("retired columns", () => {
 		expect(JSON.stringify(feed.body)).toContain("Todo");
 		expect(
 			deletedEvents.mock.calls.map(([event]) => event.payload.cardId),
-		).toEqual([moved, canceled]);
+		).toEqual([canceled, moved]); // column order
 	});
 
 	it("is absent from the board and refused as a target of every write", async () => {
 		const [backlog, todo] = await board4();
 		const card = await addCard(backlog, "backlog");
-		await request(app).delete(`${base}/columns/${todo}`).expect(204);
+		expect(
+			(await deleteColumnAndCards(app, `${base}/columns/${todo}`)).status,
+		).toBe(204);
 
 		expect((await board()).map((column) => column.id)).not.toContain(todo);
 		await request(app)
@@ -128,7 +133,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("retired columns", () => {
 			{ title: "Inbox", position: 1000, isDone: false },
 			{ title: "Ideas", position: 2000, isDone: false, statusRole: "backlog" },
 		]);
-		await request(app).delete(`${base}/columns/${first}`).expect(204);
+		expect(
+			(await deleteColumnAndCards(app, `${base}/columns/${first}`)).status,
+		).toBe(204);
 
 		const created = await request(app)
 			.post(`${base}/cards`)
@@ -141,7 +148,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("retired columns", () => {
 		const [backlog, todo] = await board4();
 		const id = await addCard(backlog, "backlog");
 		await pool.query("UPDATE cards SET key_number = 1 WHERE id = $1", [id]);
-		await request(app).delete(`${base}/columns/${todo}`).expect(204);
+		expect(
+			(await deleteColumnAndCards(app, `${base}/columns/${todo}`)).status,
+		).toBe(204);
 		const workspace = await pool.query<{ name: string }>(
 			"SELECT name FROM workspaces WHERE id = $1",
 			[WORKSPACE_ID],
@@ -192,7 +201,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("retired columns", () => {
 
 	it("keeps retired columns when the schema is applied again", async () => {
 		const [backlog, todo] = await board4();
-		await request(app).delete(`${base}/columns/${todo}`).expect(204);
+		expect(
+			(await deleteColumnAndCards(app, `${base}/columns/${todo}`)).status,
+		).toBe(204);
 		const read = () =>
 			pool.query(
 				"SELECT id, retired_at, status_role FROM columns WHERE id = ANY($1::int[]) ORDER BY id",
