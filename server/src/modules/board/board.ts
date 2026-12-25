@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { sql } from "kysely";
+import { z } from "zod";
 import { db } from "../../db/kysely.js";
 import { loadCardAssigneesForCards } from "../../lib/card-assignees.js";
 import {
@@ -18,6 +19,8 @@ import {
 	subtaskSelection,
 } from "../../lib/work-item-subtasks.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
+import { parseWith, sendValidationError } from "../../validators/http.js";
+import { positiveIdParam } from "../../validators/schemas.js";
 import type { CardAttachmentResponse } from "./attachment-response.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
 import {
@@ -76,13 +79,20 @@ export function buildBoardResponse(
 	};
 }
 
+const boardQuery = z.object({
+	projectId: positiveIdParam("invalid project id").optional(),
+});
+
 export const boardRouter = Router({ mergeParams: true });
 
 boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 	const { workspaceId } = req.workspace!;
 	const withSubtasks = req.query.subtasks === "1";
+	const query = parseWith(boardQuery, req.query);
+	if (!query.ok) return sendValidationError(res, query.body);
 
-	const columns = await getHumanColumns(db, workspaceId);
+	// A project's Board has that project's effective columns (#472).
+	const columns = await getHumanColumns(db, workspaceId, query.data.projectId);
 	const cardRows = await db
 		.selectFrom("cards as c")
 		.innerJoin("workspaces as w", "w.id", "c.workspace_id")

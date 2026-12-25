@@ -87,7 +87,9 @@ export async function prepareCreate(
 		return { kind: "bad_request", fieldErrors };
 	}
 
-	const destination = await lockTaskBacklog(trx, input.workspaceId);
+	const destination = await lockTaskBacklog(trx, input.workspaceId, {
+		projectId: metadata.metadata.projectId,
+	});
 	if (destination.kind === "missing") return { kind: "missing_backlog" };
 	if (destination.kind === "changed") return { kind: "backlog_changed" };
 	if (destination.kind === "full") return { kind: "wip" };

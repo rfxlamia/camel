@@ -233,7 +233,9 @@ export async function createTrackerItem(
 		metadata.projectId ?? null,
 	);
 	if (sprint && "kind" in sprint) return sprint;
-	const destination = await lockTaskBacklog(trx, input.workspaceId);
+	const destination = await lockTaskBacklog(trx, input.workspaceId, {
+		projectId: metadata.projectId,
+	});
 	if (destination.kind !== "ready")
 		return {
 			kind: "conflict",

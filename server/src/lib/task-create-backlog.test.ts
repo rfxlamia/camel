@@ -43,7 +43,7 @@ function setup(count = 0, stale = false) {
 it("locks the first active human Backlog by position and id and counts live cards", async () => {
 	const { query, trx, run } = setup(1);
 	expect(await run()).toMatchObject({ kind: "ready", column: { id: 3 } });
-	expect(getHumanColumns).toHaveBeenCalledWith(trx, 7);
+	expect(getHumanColumns).toHaveBeenCalledWith(trx, 7, null);
 	expect(query.forUpdate).toHaveBeenCalledOnce();
 	expect(query.where.mock.calls).toEqual(
 		expect.arrayContaining([
