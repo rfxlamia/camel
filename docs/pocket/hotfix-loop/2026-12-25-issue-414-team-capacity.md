@@ -68,3 +68,4 @@
 - 2026-12-25 AC audit on a780d6d9 (after the hardening): AC1-AC8 all MET.
 - 2026-12-25 browser check (own database, made-up data) found assignment warnings squeezing member names to "May..." in both pickers. Plan review APPROVED; the tag now sits under the name. Verified in the browser; board, tracker and shared client suites 2115 passed.
 - 2026-12-25 final audit on 16c35660 (last code commit ee8c6620): AC1-AC8 all MET. make test-gate passed on that HEAD (server 2007 passed, 92 skipped; client 3870 passed); make check and make typecheck passed.
+- 2026-12-25 merged origin/main (#551, e1a175a6) as f4c59267, no conflict; make db-migrate twice on the own database. make test-gate passed (server 2007 passed, 92 skipped; client 3878 passed); make check and make typecheck passed; integration: workload 3+5+6+1+2+3, epic move 11, epic move safety 22, project move safety 17 passed. Fresh AC audit on f4c59267: AC1-AC8 all MET. PR #554 body updated to cite it.
