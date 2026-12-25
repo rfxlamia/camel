@@ -105,4 +105,10 @@ Stated assumption (E2): a deleted Task loses the Epic instead of moving, because
 
 - 2026-12-25 C4 DONE 0e138783. Verify: `node --test scripts/e2e/serial/subtasks.e2e.mjs` → 8 passed, "move an Epic with its Task and Subtasks (#478)" among them. No red run against the client before C3 was made; the picker it uses did not exist there.
 
+- 2026-12-25 Close-out on 37fcf4cc (last code commit 0e138783): `make test-gate` exit 0 (server 1934 passed, client 3809). `make test-integration`: 3209 passed, 2 failed and 1 suite failed in setup, all outside this change and passing alone: duplicate user id in `members.notification`, dates off by one under UTC+7 in `work-items.merged`, `ECONNRESET` in `work-item-unified` (#321).
+- 2026-12-25 Independent audit: E1-E5 MET, E6 MET pending CI, AC1-AC6 not regressed, no closing keyword in a commit (AUDIT: PASS).
+- 2026-12-25 Code review by another reviewer: REVIEW: PASS, no BLOCKING and no security finding. Notes are listed in the PR body.
+- 2026-12-25 Proactive bug hunt, once, by a third reviewer: nothing Critical, High or Medium. One Low (a busy Epic move says "this task"), filed as #550. The timing dependent test of #533 is filed as #549 (the code reviewer agreed it needs fixing).
+- 2026-12-25 PR screenshots not taken: Ardia was not running.
+
 ## Amendments
