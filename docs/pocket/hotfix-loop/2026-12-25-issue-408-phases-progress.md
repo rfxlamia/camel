@@ -57,7 +57,7 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 | C5 | Forecast end, provisional span, overdue | AC7, AC8 | — | DONE | 63c4eccf |
 | C6b | UI: completion offer, open-task warning with reason, late flag, reopen | AC9, AC10 | — | DONE | f6cbcef3 |
 | C8 | Phase dates must not shift with the server time zone (serializePhase/formatDate) | — | AC1, AC2, AC3 | DONE | see log |
-| C7 | Order, edit and permission regression across all phase endpoints | AC11 | — | TODO | — |
+| C7 | Order, edit and permission regression across all phase endpoints | AC11 | — | DONE | e72ac7e8 |
 
 ## Log
 
@@ -92,6 +92,8 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 - 2026-12-25 C5 plan reviewed (REVISE, no CRITICAL; WARNINGs applied: AC8 behaviour change recorded, `today` parameter, forecast includes finished Tasks and excludes canceled/Subtasks/unscheduled, no completed-phase forecast, chip only when it adds information, aside extracted to TrackerPhaseAside). C5 DONE 63c4eccf. Decision: isPhaseOverdue keeps the old signal that a late open task makes an open phase overdue, and drops the old exception "all tasks done means not overdue" (AC8). Two page tests encoded the old exception ("keeps what a phase and the project say about all their tasks") and were updated. "Known conflicts" in the ADR forecast sentence are not modelled.
 
 - 2026-12-25 C6b plan reviewed (REVISE, no CRITICAL; applied: unfiltered items for finished/open count, strip hidden while editing, focus to the strip after completing and to the phase toggle after reopening, early completion as a header icon button "Complete phase <name>", server 400 reveals the reason field, 409s refresh the project, local `todayISODate()` at confirm time). C6b DONE f6cbcef3. Found and fixed while testing: ModalDialog reopens when its focus ref changes, so the dialog keeps one fixed ref. Ardia (prdemo profile, own DB): completed Beta (end Dec 20) on Dec 25 shows "Completed Dec 25", "Completed 5 days late", Reopen; reopen cleared completed_on (version 4) and focus went to the phase toggle.
+
+- 2026-12-25 C7 plan reviewed APPROVE with fixes (delta over the existing governance phases block; assert unchanged rows, events and publish; 404 across workspaces for all six endpoints; order through the project list). C7 DONE e72ac7e8. Verify: tracker-project-governance.integration 42 passed (RUN_INTEGRATION=1, own DB); no production change was needed.
 
 ## Amendments
 
