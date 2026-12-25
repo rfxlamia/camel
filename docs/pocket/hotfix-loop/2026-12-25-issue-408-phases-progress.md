@@ -7,23 +7,23 @@
 - Sync: off
 - Pacing: batch run authorized by AGENTS.md (while the frozen AC list is unchanged)
 
-## Acceptance Criteria (frozen 2026-12-25; AC3 amended A1)
+## Acceptance Criteria (frozen 2026-12-25; AC3 amended A1, AC4 amended A2)
 
 Source for all: issue #408 body, "Acceptance criteria". Wording is the issue's own; `assumed` notes only name how it is verified.
 
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
-| AC1 | Projects have phases only. A phase covers a span or a single day, and a phase without tasks is valid. | FAILING | — |
+| AC1 | Projects have phases only. A phase covers a span or a single day, and a phase without tasks is valid. | PASS | phases API accepts span, one-day (start=end) and task-less phases (tracker-milestone-convert.integration "accepts a one-day phase and a phase with no tasks"); Timeline form adds both (TrackerTimelinePanel.test); task-less one-day phase keeps its marker and group (TrackerTimeline.test); milestones only reachable through the A1 conversion @ 9a835a9e |
 | AC2 | A one-day phase shows as a marker on the Timeline. | PASS | TrackerTimeline.test + trackerTimelineModel.test (marker for one-day phase, none for spans); e2e collaboration "takes a one-day phase" and timeline "saving a one-day phase outside the calendar range" pass against http://localhost:5313 @ edc1a0b6 |
 | AC3 (amended A1) | Each existing milestone can be converted into a phase with the same project, name and dates, after the existing phases. A name that clashes is shown and the user must rename it. Converting again adds no duplicates, and the old table stays for now. | PASS | `RUN_INTEGRATION=1 make test-focused ... tracker-milestone-convert.integration.test.ts` → 8 passed @ 102276a3 |
-| AC4 | Milestones are gone from the Timeline, forms, project tour and preset texts. | FAILING | — |
+| AC4 (amended A2) | Milestones are gone from the Timeline, forms, project tour and preset texts. | PASS | grep per A2: user-visible "milestone" only in milestoneNotice.ts and TrackerMilestoneConvertDialog.tsx; none in projectTour.ts, trackerProjectPresets.ts, TrackerPhaseForm.tsx, TrackerTimelinePanel.tsx; lane label "Phases" (GanttSidebar) @ 9a835a9e |
 | AC5 | Phase progress is completed tasks divided by eligible tasks. Canceled work is left out and Subtasks are not counted beside their Task. | PASS | trackerRollup.test (Task + Subtasks counts once, canceled left out) 21 passed; TrackerTimeline.test chip 50% @ 5d5be4fd |
 | AC6 | The Timeline flags tasks outside their phase dates, tasks held up by an unfinished predecessor, and phases with incomplete dates. | PASS | trackerPhaseRisk.test 10 passed; TrackerTimeline.test 41 passed (outside phase, held up, dates incomplete, closed work not flagged) @ 873499b7 |
 | AC7 | The Timeline shows a forecast end from scheduled tasks. A phase without planned dates shows the span of its tasks as provisional. | PASS | trackerPhaseSchedule.test 7 + TrackerTimeline.test 45 (forecast later than planned, provisional span, none when equal) @ 63c4eccf |
 | AC8 | A phase is overdue once its end date has passed and it is not completed. | PASS | trackerRollup.test isPhaseOverdue (past end overdue even with all tasks done; completed or end-today not overdue) + TrackerTimeline.test phase-overdue chip @ 63c4eccf |
 | AC9 | Offer to complete a phase when its eligible work is finished, and never complete it silently. With open tasks it warns and asks for a reason. | PASS | server: tracker-phase-completion.integration 9 (400 without reason when a Task is open); client: TrackerPhaseCompletion.test 11 (offer only when finished, dialog needed on both paths, reason required and trimmed); Ardia: dialog opens before any change @ f6cbcef3 |
 | AC10 | The actual completion date is stored apart from the planned dates, and late completion is flagged. A completed phase can be reopened. | PASS | completed_on stored apart from planned dates (integration), lateDays/strip "Completed 5 days late" (test + Ardia), reopen clears and returns focus (test + Ardia) @ f6cbcef3 |
-| AC11 | Phase order and editing keep working. Owners, Admins and the project's managers manage phases, and others get 403 from the server. | FAILING | — |
+| AC11 | Phase order and editing keep working. Owners, Admins and the project's managers manage phases, and others get 403 from the server. | PASS | tracker-project-governance.integration 42 passed (create/edit/delete/complete/reopen/convert: managers 2xx, member and other-project manager 403 with nothing changed; 404 across workspaces; order through create, edit, convert, delete) @ 9a835a9e |
 
 Verification notes (assumed): migration and DB-backed checks run on the own-DB worktree database; server behaviour through `*.integration.test.ts` with `RUN_INTEGRATION=1`; UI through client tests plus an Ardia check on http://localhost:5313.
 
@@ -38,7 +38,7 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 
 ## Concrete checks
 - AC3: converted positions > the project's prior max, in milestone date order; rerun adds 0 rows (link column `source_milestone_id`, partial unique index, ON CONFLICT DO NOTHING).
-- AC4: `grep -ril milestone client/src` (excluding shared/gantt and tests) is empty.
+- AC4 (per A2): `grep -rIil milestone client/src` outside tests lists only the A1 conversion UI (milestoneNotice.ts, TrackerMilestoneNotice.tsx, TrackerMilestoneConvertDialog.tsx, TrackerProjectDialogs.tsx mount, useTrackerMilestones.ts, trackerApi.ts, trackerTypes.ts) and internal gantt names (BoardTimelineView.tsx showMilestones, trackerTimelineModel.ts / TrackerTimeline.tsx MILESTONE_LABEL_DAYS and lane class); user-visible strings only in milestoneNotice.ts and TrackerMilestoneConvertDialog.tsx.
 - AC9: server returns 400 without `reason` when eligible tasks are open; UI offers completion only when no eligible task is open.
 - AC11: 403 tests on every phase endpoint, including complete and reopen.
 - UI ACs: client test plus Ardia check on http://localhost:5313.
@@ -50,13 +50,15 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 | C1 | `source_milestone_id` column, on-demand conversion endpoint (managers only, name clash reported as 409/400 with the clashing names, rename accepted), API accepts single-day and task-less phases (+403 test) | AC3 | AC1 | DONE | 102276a3 |
 | C2a1 | Timeline "Add phase" form (single day or span) replaces "Add milestone"; milestones still displayed until C2a2 | — | AC1 | DONE | 574216c0 |
 | C2a2 | One-day phase markers replace milestone markers and lane label; e2e script updated | AC2 | AC1 | DONE | edc1a0b6 |
-| C2b | Remove milestone form, markers, hook, tour and preset texts; Driver.js notice "Milestone is no longer used, please convert into phase" with a convert button and rename on clash (managers only) | AC1, AC4 | — | TODO | — |
+| C2b | SPLIT into C2b1, C2b2 | — | — | SPLIT | — |
+| C2b1 | Drop milestone wording (tour, presets, managers text), client create/delete calls, CSS class; e2e and screenshot scripts | — | AC4 | DONE | f5f8aad6 |
+| C2b2 | Driver.js notice and convert dialog with name clashes (managers only) | AC1, AC4 | AC3 | DONE | 7af03c7e |
 | C3 | Phase progress (server read + UI) | AC5 | — | DONE | 5d5be4fd |
 | C4 | Risk flags (reuse #406 dependency store) | AC6 | — | DONE | 873499b7 |
 | C6a | `actual_completed_at`, complete (reason rule) and reopen endpoints, 403 tests | — | AC9, AC10 | DONE | 8cf0dadb |
 | C5 | Forecast end, provisional span, overdue | AC7, AC8 | — | DONE | 63c4eccf |
 | C6b | UI: completion offer, open-task warning with reason, late flag, reopen | AC9, AC10 | — | DONE | f6cbcef3 |
-| C8 | Phase dates must not shift with the server time zone (serializePhase/formatDate) | — | AC1, AC2, AC3 | DONE | see log |
+| C8 | Phase dates must not shift with the server time zone (serializePhase/formatDate) | — | AC1, AC2, AC3 | DONE | 0a1247ba |
 | C7 | Order, edit and permission regression across all phase endpoints | AC11 | — | DONE | e72ac7e8 |
 
 ## Log
@@ -98,7 +100,10 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 - 2026-12-25 Resolved the open e2e item: the two "#468 empty project" tests failed because the C2a2 collaboration test now leaves a phase in the shared test project (the old milestone test removed its milestone). Alone they passed. Fixed by deleting the phase at the end of that test (hardening, no AC change). collaboration.e2e 4/4, timeline.e2e 6/6, serial planning-preset 2/2 against http://localhost:5313.
 - 2026-12-25 First `make test-gate` on 0d310506 passed (exit 0); rerun required after the e2e fix.
 
+- 2026-12-25 Closing gate re-verify on HEAD 258d7b1c (code at 9a835a9e): `make test-gate` exit 0 (client 1935 passed / 92 skipped; server 3739 passed; scripts 184 + 192 passed). Integration (RUN_INTEGRATION=1, own DB): milestone-convert 8, phase-completion 9 (also TZ=Asia/Jakarta 9), project-governance 42, milestones 5. Client focused: trackerRollup 23, trackerPhaseRisk 10, trackerPhaseSchedule 7, TrackerTimeline 45, trackerTimelineModel 13, TrackerPhaseCompletion 11, ConvertDialog 4, MilestoneNotice 7, milestoneNotice 2, TimelinePanel 9. e2e (http://localhost:5313): collaboration 4/4, timeline 6/6, serial planning-preset 2/2.
+- 2026-12-25 Gate noise: `ECONNREFUSED ::1:3000` lines come from src/shared/useTicketIntakeChat.integration.test.tsx, which passes and which this branch does not change; not a failure.
+
 ## Amendments
 
-- A2 2026-12-25 AC4 wording, pending reviewer classification: "Milestones are gone from the Timeline, forms, project tour and preset texts." is read as covering the Timeline, the forms, the project tour and the preset texts; the A1 conversion notice, its dialog and the milestone list call, hook and types they need keep the word "milestone" by design. Internal gantt names (`MILESTONE_LABEL_DAYS`, `ganttMilestoneLaneClass`, `showMilestones`, `--gantt-milestone*`, test ids) are not user-visible.
+- A2 2026-12-25 AC4 wording (advisor approval: independent reviewer classified it wording-only; A1 implies the carve-out; no user-visible "milestone" outside the A1 notice and dialog): "Milestones are gone from the Timeline, forms, project tour and preset texts." is read as covering the Timeline, the forms, the project tour and the preset texts; the A1 conversion notice, its dialog and the milestone list call, hook and types they need keep the word "milestone" by design. Internal gantt names (`MILESTONE_LABEL_DAYS`, `ganttMilestoneLaneClass`, `showMilestones`, `--gantt-milestone*`, test ids) are not user-visible.
 - A1 2026-12-25 AC3 amended. Original: "Each existing milestone becomes a phase with the same project, name and dates, after the existing phases. Running the migration again adds no duplicates, and the old table stays for now." -> new text in the table. User: "ya" (to the proposed reading: Driver.js notice with a convert button for managers, clashes shown and renamed by the user, no automatic suffix). The issue and ADR text are not edited; the change is recorded here and in the PR.
