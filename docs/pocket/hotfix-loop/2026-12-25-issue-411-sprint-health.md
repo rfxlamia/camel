@@ -13,8 +13,8 @@
 
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
-| AC1 | Given a running sprint of a live project with sprint planning on, When any member opens Planning, Then it shows the sprint goal (when set), the days remaining (from the later of today and the start date, to the end date) and the progress. A running sprint whose end date has passed shows as overdue, with the days past and no days remaining. Planned and ended sprints and projects with sprint planning off show no report. The report follows changes to the sprint, the project and its Tasks without a reload. | FAILING | — |
-| AC2 | Progress is completed Tasks divided by eligible Tasks of the sprint. Canceled Tasks are excluded, Subtasks and Epics are not counted, and a running sprint without eligible Tasks shows an empty state instead of a figure. | FAILING | — |
+| AC1 | Given a running sprint of a live project with sprint planning on, When any member opens Planning, Then it shows the sprint goal (when set), the days remaining (from the later of today and the start date, to the end date) and the progress. A running sprint whose end date has passed shows as overdue, with the days past and no days remaining. Planned and ended sprints and projects with sprint planning off show no report. The report follows changes to the sprint, the project and its Tasks without a reload. | PASS | progress unit 9, integration 3, TrackerSprintReport 5, sprint panel/planning suites green; `make check`, `make typecheck` @ d9dc67ec |
+| AC2 | Progress is completed Tasks divided by eligible Tasks of the sprint. Canceled Tasks are excluded, Subtasks and Epics are not counted, and a running sprint without eligible Tasks shows an empty state instead of a figure. | PASS | progress unit 9, integration 3, TrackerSprintReport 5, sprint panel/planning suites green; `make check`, `make typecheck` @ d9dc67ec |
 | AC3 | Given a running sprint, Then the current scope is compared with the original commitment (the Tasks recorded at start) separately from the progress figure: how many were committed; of those, how many are completed, canceled or removed; and how many Tasks in the sprint now were added since. | FAILING | — |
 | AC4 | Given time estimates are on, Then estimated effort completed is shown separately from the Task count, with how many eligible Tasks are not fully estimated. The percentage is left out when the estimated total is zero. With estimates off no estimated-effort-completed figure shows. | FAILING | — |
 | AC5 | Given a running sprint that is not overdue and people with an estimate part on its open Tasks or Subtasks, Then each one's capacity for the rest of the sprint shows against their planned effort in the workspace, with unscheduled effort, overdue effort and the number of items without estimate beside it, also with estimates off. Capacity that is not configured reads differently from zero availability. Overload warns and never blocks any action. An overdue sprint shows no capacity and counts no overload. | FAILING | — |
@@ -36,8 +36,8 @@ Verification cases from the issue:
 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
-| C1 | Spec; pure progress and days calculation; progress endpoint; report on the running sprint in Planning (server and UI) | AC1, AC2 | — | IN_PROGRESS | — |
-| C2 | Original commitment against current scope (endpoint and UI) | AC3 | — | TODO | — |
+| C1 | Spec; pure progress and days calculation; progress endpoint; report on the running sprint in Planning (server and UI) | AC1, AC2 | — | DONE | d9dc67ec |
+| C2 | Original commitment against current scope (endpoint and UI) | AC3 | — | IN_PROGRESS | — |
 | C3 | Estimated effort completed (endpoint and UI) | AC4 | — | TODO | — |
 | C4 | Capacity against planned effort, reusing the workload module (endpoint and UI) | AC5 | — | TODO | — |
 | C5 | Health with evidence; browser walkthrough in `scripts/e2e/serial/sprints.e2e.mjs` | AC6 | — | TODO | — |
@@ -54,5 +54,17 @@ Verification cases from the issue:
 
 - 2026-12-25 AC list round 2: advisor approval: an independent reviewer approved the AC
   list and chunks (two INFO notes: export `workspaceToday`; the issue label is outdated).
+
+- 2026-12-25 C1 plan reviewed (APPROVED round 1, 3 WARNING):
+  1. Pure `tracker-sprint-progress.ts` (`sprintDays`, `taskProgress`; rounded down, canceled excluded), unit tests first.
+  2. `tracker-sprint-report.ts` (running sprint of a live project with planning on, else null); `workspaceToday` exported from workload; `GET /tracker/sprints/:id/progress`; integration test.
+  3. `getSprintProgress`, hook that reloads on project, items and sprint version.
+  4. Report in the running sprint's section; component test first.
+  5. Focused tests, integration on the worktree database, `make check`, `make typecheck`.
+  Warnings applied: report lives in its own container component and the delete dialog moves
+  out of the panel (300-line ceiling); the bar gets the server's rounded-down percentage
+  (`floor(completed*100/eligible)`); the hook keys its answer by sprint and accepts no sprint.
+
+- 2026-12-25 C1 DONE d9dc67ec. Verify: progress unit 9, integration 3, TrackerSprintReport 5, sprint panel/planning suites green; `make check`, `make typecheck` @ d9dc67ec.
 
 ## Amendments
