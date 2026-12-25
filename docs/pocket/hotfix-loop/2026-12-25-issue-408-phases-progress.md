@@ -124,6 +124,8 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 
 - 2026-12-25 Re-audit after C9 (fresh auditor): AC1-AC11 MET, chips on the Timeline confirmed visible, no closing keyword in branch commits. AUDIT: PASS. Note: task-flag reasons are hover/screen-reader text; the flag icon is visible.
 
+- 2026-12-25 Shipped: pushed feat/408-phases and opened PR #543 with Closes #408, the AC evidence table and screenshots (prdemo profile, made-up data). Merge stays with the user.
+
 ## Amendments
 
 - A2 2026-12-25 AC4 wording (advisor approval: independent reviewer classified it wording-only; A1 implies the carve-out; no user-visible "milestone" outside the A1 notice and dialog): "Milestones are gone from the Timeline, forms, project tour and preset texts." is read as covering the Timeline, the forms, the project tour and the preset texts; the A1 conversion notice, its dialog and the milestone list call, hook and types they need keep the word "milestone" by design. Internal gantt names (`MILESTONE_LABEL_DAYS`, `ganttMilestoneLaneClass`, `showMilestones`, `--gantt-milestone*`, test ids) are not user-visible.
