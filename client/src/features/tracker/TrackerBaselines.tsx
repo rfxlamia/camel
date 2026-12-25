@@ -1,0 +1,113 @@
+import { useRef, useState } from "react";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
+import { Select } from "../../shared/ui";
+import { refusalReason } from "./projectSaveError";
+import { TrackerBaselineComparison } from "./TrackerBaselineComparison";
+import { TrackerBaselineDialog } from "./TrackerBaselineDialog";
+import type { TrackerProject, WorkItem } from "./trackerTypes";
+import { useProjectBaselines } from "./useProjectBaselines";
+
+/** The day a baseline was saved, in the reader's time zone. */
+export const savedOn = (createdAt: string) =>
+	new Date(createdAt).toLocaleDateString(undefined, {
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+	});
+
+/**
+ * The project's baselines above its Timeline: saving one, and picking one to
+ * compare with. Nothing is picked until the reader does (#412). Mount it under
+ * a `key` of the project id.
+ */
+export function TrackerBaselines({
+	workspaceId,
+	project,
+	itemsByPhase,
+	onReload,
+}: {
+	workspaceId: number;
+	project: TrackerProject;
+	/** Every Task of the project, whatever filter is on. */
+	itemsByPhase: Map<number | null, WorkItem[]>;
+	/** Reloads the project, after the server refused a save. */
+	onReload: () => Promise<unknown>;
+}) {
+	const { baselines, failed, save } = useProjectBaselines(workspaceId, project);
+	const [selected, setSelected] = useState<number | null>(null);
+	const [saving, setSaving] = useState(false);
+	const barRef = useRef<HTMLDivElement>(null);
+	const canManage = project.canManage ?? false;
+	const compared = baselines.find(({ id }) => id === selected);
+
+	return (
+		<div
+			ref={barRef}
+			tabIndex={-1}
+			className="col-span-full min-w-0 px-4 md:px-6 any-pointer-coarse:[&_button]:min-h-11"
+		>
+			{(canManage || baselines.length > 0) && (
+				<div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
+					{baselines.length > 0 && (
+						<label className="flex min-w-0 items-center gap-2 text-muted text-sm">
+							Compare with
+							<Select
+								variant="toolbar"
+								value={selected ?? ""}
+								onChange={({ target: { value } }) =>
+									setSelected(value === "" ? null : Number(value))
+								}
+								className="w-64 max-w-full"
+							>
+								<option value="">No comparison</option>
+								{baselines.map(({ id, name, createdAt }) => (
+									<option key={id} value={id}>
+										{name} (saved {savedOn(createdAt)})
+									</option>
+								))}
+							</Select>
+						</label>
+					)}
+					{canManage && (
+						<button
+							type="button"
+							className={buttonSecondaryClass}
+							onClick={() => setSaving(true)}
+						>
+							Save baseline
+						</button>
+					)}
+				</div>
+			)}
+			{failed && (
+				<p role="alert" className="pb-3 text-error-700 text-sm">
+					Couldn't load baselines.
+				</p>
+			)}
+			{compared && (
+				<TrackerBaselineComparison
+					workspaceId={workspaceId}
+					projectId={project.id}
+					baselineId={compared.id}
+					name={compared.name}
+					phases={project.phases}
+					items={[...itemsByPhase.values()].flat()}
+				/>
+			)}
+			{saving && (
+				<TrackerBaselineDialog
+					onClose={() => setSaving(false)}
+					returnFocusRef={barRef}
+					onSave={async (name) => {
+						try {
+							await save(name);
+						} catch (err) {
+							if (refusalReason(err) !== null) void onReload();
+							throw err;
+						}
+					}}
+				/>
+			)}
+		</div>
+	);
+}
