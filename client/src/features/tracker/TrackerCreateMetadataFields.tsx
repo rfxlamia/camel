@@ -17,6 +17,7 @@ import type {
 	TrackerVocabulary,
 	WorkspaceMember,
 } from "../../types";
+import { withMarks } from "../workload";
 import { TrackerEpicPicker } from "./TrackerEpicPicker";
 import { toMetadataProjects } from "./trackerCreateLock";
 import {
@@ -53,7 +54,11 @@ interface Props {
 	projects: TrackerProject[];
 	hideProjectPickers?: boolean;
 	fieldErrors?: Partial<Record<string, string>>;
+	/** Members with no room for the item being created. */
+	assigneeMarks?: ReadonlyMap<number, string>;
 }
+
+const NO_MARKS: ReadonlyMap<number, string> = new Map();
 
 export function TrackerCreateMetadataFields({
 	draft,
@@ -67,6 +72,7 @@ export function TrackerCreateMetadataFields({
 	projects,
 	hideProjectPickers = false,
 	fieldErrors = {},
+	assigneeMarks = NO_MARKS,
 }: Props) {
 	const orderedPriorities = useMemo(
 		() => sortStatusesByPosition(priorities),
@@ -90,7 +96,10 @@ export function TrackerCreateMetadataFields({
 	);
 	const priorityOptions = buildCreatePriorityOptions(orderedPriorities, draft);
 	const labelOptions = buildCreateLabelOptions(labels, draft);
-	const assigneeOptions = buildCreateAssigneeOptions(members, draft);
+	const assigneeOptions = withMarks(
+		buildCreateAssigneeOptions(members, draft),
+		assigneeMarks,
+	);
 	const projectOptions = buildCreateProjectOptions(projects, draft);
 	const phaseOptions = buildCreatePhaseOptions(selectedProject, draft);
 	const pickerErrorProps = (field: string) =>

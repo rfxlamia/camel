@@ -24,6 +24,7 @@ import {
 	taskMetadataReducer,
 } from "../../shared/taskMetadataDraft";
 import type { Column } from "../../types";
+import { useAssignmentMarks, withFieldMarks } from "../workload";
 import { AddCardForm } from "./AddCardForm";
 import { focusTitle } from "./addCardFocus";
 import { backlogError } from "./taskBacklog";
@@ -52,15 +53,19 @@ export default function AddCard({
 	headerActions,
 }: Props) {
 	const catalogs = useTaskMetadataCatalogs();
-	const fields = useMemo(
-		() => getBoardTaskFieldDefinitions(catalogs),
-		[catalogs],
-	);
 	const [open, setOpen] = useState(false);
 	const [draft, dispatch] = useReducer(
 		taskMetadataReducer,
 		undefined,
 		createInitialTaskMetadataDraft,
+	);
+	const assigneeMarks = useAssignmentMarks(
+		{ startDate: draft.startDate, dueDate: draft.dueDate },
+		open,
+	);
+	const fields = useMemo(
+		() => withFieldMarks(getBoardTaskFieldDefinitions(catalogs), assigneeMarks),
+		[catalogs, assigneeMarks],
 	);
 	const {
 		stagedImages,

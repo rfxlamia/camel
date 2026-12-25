@@ -107,18 +107,28 @@ function listMembers(executor: DBExecutor, workspaceId: number) {
 		.execute();
 }
 
+/** Board cards are due on due_date, Tracker items on end_date (My Work's rule). */
+export const dueDate = sql<
+	string | null
+>`(CASE WHEN c.column_id IS NULL THEN c.end_date ELSE c.due_date END)::text`;
+
 /**
- * Open, keyed, live Tasks in the workspace (Subtasks never count, #476). "Open" is My Work's active rule,
- * so Board and Tracker items share one definition of done. Select list empty.
+ * Open, keyed, live Tasks and Subtasks in the workspace. "Open" is My Work's
+ * active rule, so Board and Tracker items share one definition of done. Select
+ * list empty.
  */
-export function openRows(executor: DBExecutor, workspaceId: number) {
+export function openWorkRows(executor: DBExecutor, workspaceId: number) {
 	return selectWorkItemRows(executor)
 		.clearSelect()
-		.where("c.item_type", "=", "task")
-		.where("c.workspace_id", "=", workspaceId)
 		.where("c.deleted_at", "is", null)
+		.where("c.workspace_id", "=", workspaceId)
 		.where("c.key_number", "is not", null)
 		.where(sql<boolean>`${statusGroupExpression()} NOT IN (2, 3)`);
+}
+
+/** The open Tasks: Subtasks never count (#476). */
+export function openRows(executor: DBExecutor, workspaceId: number) {
+	return openWorkRows(executor, workspaceId).where("c.item_type", "=", "task");
 }
 
 /**

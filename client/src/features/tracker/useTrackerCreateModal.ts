@@ -28,6 +28,7 @@ import type {
 	TrackerVocabulary,
 	WorkspaceMember,
 } from "../../types";
+import { useAssignmentMarks, withFieldMarks } from "../workload";
 import { type SprintChoice, sprintChoice } from "./sprintChoice";
 import type { TrackerCreatePickerName } from "./TrackerCreateMetadataFields";
 import { isValidLockContext, toMetadataProjects } from "./trackerCreateLock";
@@ -138,13 +139,22 @@ export function useTrackerCreateModal({
 			retry: noopRetry,
 		};
 	}, [labels, members, priorities, projects, statuses]);
-	const commandFields = useMemo(
-		() =>
-			getTrackerTaskFieldDefinitions(catalogs, lockContext).filter(
-				(f) => f.id !== "statusId",
-			),
-		[catalogs, lockContext],
+	const assigneeMarks = useAssignmentMarks(
+		{
+			workspaceId,
+			startDate: metadataDraft.startDate,
+			dueDate: metadataDraft.endDate ?? metadataDraft.dueDate,
+			sprintId,
+		},
+		true,
 	);
+	const commandFields = useMemo(() => {
+		const fields = getTrackerTaskFieldDefinitions(catalogs, lockContext);
+		return withFieldMarks(
+			fields.filter((f) => f.id !== "statusId"),
+			assigneeMarks,
+		);
+	}, [catalogs, lockContext, assigneeMarks]);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -278,6 +288,7 @@ export function useTrackerCreateModal({
 		metadataDraft,
 		dispatchMetadata,
 		commandFields,
+		assigneeMarks,
 		epicId,
 		setEpicId,
 		sprintNote,

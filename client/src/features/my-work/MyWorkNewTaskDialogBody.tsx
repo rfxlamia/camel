@@ -55,6 +55,7 @@ export function MyWorkNewTaskDialogBody({
 					members={itemsOf(catalogs.assignee)}
 					projects={itemsOf(catalogs.project)}
 					fieldErrors={form.fieldErrors}
+					assigneeMarks={body.assigneeMarks}
 				/>
 				<FieldMessages fieldErrors={form.fieldErrors} />
 				<p className="text-neutral-600 text-xs">You (always assigned)</p>

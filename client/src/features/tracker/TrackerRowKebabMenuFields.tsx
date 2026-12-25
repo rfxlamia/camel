@@ -9,6 +9,7 @@ import type {
 	TrackerVocabulary,
 	WorkspaceMember,
 } from "../../types";
+import { useAssignmentMarks, withMarks } from "../workload";
 import {
 	TrackerRowDatePopover,
 	type TrackerRowDatePopoverHandle,
@@ -66,6 +67,10 @@ export function TrackerRowKebabMenuFields({
 		labelsLoadState ?? (labels === undefined ? "loading" : "ready");
 	const effectiveMembersLoadState =
 		membersLoadState ?? (members === undefined ? "loading" : "ready");
+	const marks = useAssignmentMarks(
+		{ cardId: item.id },
+		activeField === "assignee",
+	);
 	const {
 		selectedProject,
 		selectedPhase,
@@ -197,7 +202,7 @@ export function TrackerRowKebabMenuFields({
 								)
 							}
 							searchPlaceholder="Assign to…"
-							options={assigneeOptions}
+							options={withMarks(assigneeOptions, marks)}
 							open={activeField === "assignee"}
 							onOpenChange={(nextOpen) =>
 								requestField(nextOpen ? "assignee" : null)
