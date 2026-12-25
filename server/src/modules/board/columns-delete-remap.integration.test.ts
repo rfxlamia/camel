@@ -21,7 +21,7 @@ installDatabaseHooks();
 describe.skipIf(!process.env.RUN_INTEGRATION)(
 	"column delete — status remap and events",
 	() => {
-		it("keeps surviving card statuses, cascades deleted-column cards, and publishes events", async () => {
+		it("keeps surviving card statuses, soft-deletes deleted-column cards, and publishes events", async () => {
 			const [backlog, todo, doing, done] = await insertColumns([
 				{ title: "Backlog", position: 1000, isDone: false },
 				{ title: "Todo", position: 2000, isDone: false },
@@ -43,7 +43,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(response.status).toBe(204);
 
 			const deletedTodoCard = await pool.query(
-				"SELECT 1 FROM cards WHERE id = $1",
+				"SELECT 1 FROM cards WHERE id = $1 AND deleted_at IS NULL",
 				[todoCard],
 			);
 			expect(deletedTodoCard.rows).toHaveLength(0);
@@ -104,7 +104,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			const left: number[] = [];
 			mockPublishEvent.mockImplementation(async () => {
 				const cards = await pool.query(
-					"SELECT 1 FROM cards WHERE column_id = $1",
+					"SELECT 1 FROM cards WHERE column_id = $1 AND deleted_at IS NULL",
 					[todo],
 				);
 				left.push(cards.rows.length);

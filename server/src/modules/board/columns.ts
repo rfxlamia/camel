@@ -48,7 +48,7 @@ columnsRouter.post("/columns", requireWorkspaceMember, async (req, res) => {
 			.values({
 				title: titleValidation.trimmed as string,
 				workspace_id: workspaceId,
-				position: sql<number>`COALESCE((SELECT MAX(position) FROM columns WHERE workspace_id = ${workspaceId}), 0) + ${POSITION_GAP}`,
+				position: sql<number>`COALESCE((SELECT MAX(position) FROM columns WHERE workspace_id = ${workspaceId} AND retired_at IS NULL), 0) + ${POSITION_GAP}`,
 				status_role: statusRole,
 			})
 			.returning(RETURNING_COLUMNS)
@@ -122,6 +122,7 @@ columnsRouter.patch(
 				.set(patchFields)
 				.where("id", "=", id)
 				.where("workspace_id", "=", workspaceId)
+				.where("retired_at", "is", null)
 				.returning(RETURNING_COLUMNS)
 				.executeTakeFirst();
 			if (!column) return undefined;

@@ -175,6 +175,7 @@ export interface Columns {
 	signable_assignee_id: number | null;
 	slug: string | null;
 	status_role: Generated<"backlog" | "todo" | "in_progress">;
+	retired_at: Generated<Date | null>;
 	system_prompt: string | null;
 	title: string;
 	tool_budget: number | null;

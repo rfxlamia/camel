@@ -64,6 +64,7 @@ export async function moveCard(
 		])
 		.where("id", "=", toColumnId)
 		.where("workspace_id", "=", workspaceId)
+		.where("retired_at", "is", null)
 		.forUpdate()
 		.executeTakeFirst();
 	if (!target) return { kind: "not_found_column" };

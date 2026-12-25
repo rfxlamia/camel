@@ -114,8 +114,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				request(app).delete(at(`/columns/${columnId}`)),
 			);
 			const { rows } = await pool.query(
-				`SELECT id FROM cards WHERE id = ANY($1)
-				 UNION ALL SELECT id FROM columns WHERE id = $2`,
+				`SELECT id FROM cards WHERE id = ANY($1) AND deleted_at IS NULL
+				 UNION ALL SELECT id FROM columns
+				 WHERE id = $2 AND retired_at IS NULL`,
 				[[moved, sibling], doing],
 			);
 			expect(rows).toEqual([]);

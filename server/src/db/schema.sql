@@ -798,6 +798,9 @@ END $board_tracker_status_backfill$;
 -- `is_done ? 'done' : status_role`; `is_done` keeps its own meaning. Done
 -- columns store a fallback role used when Done is cleared.
 ALTER TABLE columns ADD COLUMN IF NOT EXISTS status_role TEXT;
+-- #472: a deleted column is retired and its row stays, because cards and their
+-- history refer to it.
+ALTER TABLE columns ADD COLUMN IF NOT EXISTS retired_at TIMESTAMPTZ;
 
 DO $column_status_role_check$
 BEGIN
@@ -887,6 +890,7 @@ BEGIN
       SELECT 1
       FROM columns AS sibling
       WHERE sibling.workspace_id = NEW.workspace_id
+        AND sibling.retired_at IS NULL
         AND NOT sibling.is_done
         AND sibling.status_role = candidate
         AND (to_jsonb(sibling) ->> 'board_id') IS NOT DISTINCT FROM new_board

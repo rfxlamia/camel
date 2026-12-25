@@ -1,18 +1,16 @@
 import type { AuthUser } from "../../auth.js";
-import { formatCardKey } from "../../core/tracker-key.js";
 import { type DBExecutor, db } from "../../db/kysely.js";
 import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { getHumanColumns, recordActivity } from "../../lib/helpers.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
-import {
-	loadAttachmentPairsForColumn,
-	removeAttachmentPairsBestEffort,
-} from "./card-attachment-cleanup.js";
+import { removeAttachmentPairsBestEffort } from "./card-attachment-cleanup.js";
+import { announceCardDeleted } from "./card-soft-delete.js";
 import {
 	applyCardRemaps,
 	loadRemapPlan,
 	type RemapCardEvent,
 } from "./column-remap-cards.js";
+import { type DeletedCardEvent, retireColumn } from "./column-retire.js";
 import { RETURNING_COLUMNS } from "./column-returning.js";
 
 export type ColumnPatchFields = {
@@ -46,13 +44,6 @@ export type IsDoneRemapResult =
 			updated: ColumnRow;
 			cardEvents: RemapCardEvent[];
 	  };
-
-/** A card that its column took along. */
-type DeletedCardEvent = {
-	type: "card.deleted";
-	cardId: number;
-	payload: { key?: string };
-};
 
 export type DeleteColumnRemapResult =
 	| { kind: "not_found" }
@@ -141,19 +132,7 @@ export async function deleteColumnWithStatusRemap(input: {
 			return { kind: "has_parent_tasks" as const };
 		}
 
-		const attachmentPairs = await loadAttachmentPairsForColumn(
-			trx,
-			input.workspaceId,
-			input.columnId,
-		);
-		const deletedCards = await loadDeletedCardEvents(trx, input);
-		const deleted = await trx
-			.deleteFrom("columns")
-			.where("id", "=", input.columnId)
-			.where("workspace_id", "=", input.workspaceId)
-			.where("board_id", "is", null)
-			.returning(["title"])
-			.executeTakeFirstOrThrow();
+		const retired = await retireColumn(trx, input);
 
 		const remapData = await loadRemapPlan(
 			trx,
@@ -163,14 +142,14 @@ export async function deleteColumnWithStatusRemap(input: {
 		const cardEvents = await applyCardRemaps(trx, input, remapData);
 
 		await recordActivity(trx, input.actor, input.workspaceId, "delete", {
-			payload: { columnTitle: deleted.title },
+			payload: { columnTitle: retired.title },
 		});
 
 		return {
 			kind: "ok" as const,
-			deletedTitle: deleted.title,
-			cardEvents: [...deletedCards, ...cardEvents],
-			attachmentPairs,
+			deletedTitle: retired.title,
+			cardEvents: [...retired.cardEvents, ...cardEvents],
+			attachmentPairs: retired.attachmentPairs,
 		};
 	});
 
@@ -179,35 +158,12 @@ export async function deleteColumnWithStatusRemap(input: {
 		getAttachmentStorage(),
 		result.attachmentPairs,
 	);
+	for (const event of result.cardEvents) {
+		if (event.type !== "card.deleted") continue;
+		announceCardDeleted({ ...input, cardId: event.cardId });
+	}
 	const { attachmentPairs: _attachmentPairs, ...publicResult } = result;
 	return publicResult;
-}
-
-/**
- * One event for each live card of the column, read before they are gone, so
- * that open lists, Planning and Task pages hear of them (#409).
- */
-async function loadDeletedCardEvents(
-	trx: DBExecutor,
-	input: { workspaceId: number; columnId: number },
-): Promise<DeletedCardEvent[]> {
-	const cards = await trx
-		.selectFrom("cards as c")
-		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
-		.select(["c.id", "c.key_number", "w.name"])
-		.where("c.workspace_id", "=", input.workspaceId)
-		.where("c.column_id", "=", input.columnId)
-		.where("c.deleted_at", "is", null)
-		.orderBy("c.id")
-		.execute();
-	return cards.map((card) => {
-		const key = formatCardKey(card.name, card.key_number);
-		return {
-			type: "card.deleted",
-			cardId: card.id,
-			payload: key === null ? {} : { key },
-		};
-	});
 }
 
 /** Deleting the column would also delete these Tasks' Subtasks elsewhere (#476). */
@@ -233,6 +189,7 @@ async function clearPreviousDoneColumn(
 		.set({ is_done: false })
 		.where("workspace_id", "=", input.workspaceId)
 		.where("board_id", "is", null)
+		.where("retired_at", "is", null)
 		.where("id", "!=", input.columnId)
 		.where("is_done", "=", true)
 		.execute();
@@ -253,6 +210,7 @@ async function updateDoneColumn(
 		.where("id", "=", input.columnId)
 		.where("workspace_id", "=", input.workspaceId)
 		.where("board_id", "is", null)
+		.where("retired_at", "is", null)
 		.returning(RETURNING_COLUMNS)
 		.executeTakeFirstOrThrow();
 }

@@ -221,7 +221,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtask writes", () => {
 			expect(mockPublishEvent).not.toHaveBeenCalled();
 			// The Subtask's own column goes, as it does for a Task.
 			expect((await remove(`/columns/${doing}`)).status).toBe(204);
-			expect(await h.stored(child.id)).toBeUndefined();
+			expect(await isLive(child.id)).toBe(false);
 			expect((await remove(`/columns/${h.fx.columnId}`)).status).toBe(204);
 		});
 
