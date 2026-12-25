@@ -2,15 +2,12 @@
 import { type Request, Router } from "express";
 import { z } from "zod";
 import { db } from "../../db/kysely.js";
+import { selectLiveLinks } from "../../lib/work-item-dependencies.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { positiveIdParam } from "../../validators/schemas.js";
-import {
-	addDependency,
-	removeDependency,
-	selectLiveLinks,
-} from "./tracker-dependency-store.js";
+import { addDependency, removeDependency } from "./tracker-dependency-store.js";
 import { liveProject } from "./tracker-milestones.js";
 
 export const trackerDependenciesRouter = Router({ mergeParams: true });

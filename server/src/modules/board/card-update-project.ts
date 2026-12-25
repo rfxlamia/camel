@@ -1,18 +1,23 @@
+import type { AuthUser } from "../../auth.js";
 import type { DBTransaction } from "../../db/kysely.js";
-import { parseCardProjectPhase } from "../../lib/tracker-item-parsers.js";
 import {
-	LINKED_MOVE_MESSAGE,
-	leavesLinkedTasks,
-} from "../../lib/work-item-dependencies.js";
-import { taskEpicError } from "../../lib/work-item-epic.js";
+	type ProjectMove,
+	settleTaskPlacement,
+} from "../../lib/project-move.js";
+import { parseCardProjectPhase } from "../../lib/tracker-item-parsers.js";
 import { SUBTASK_PLACEMENT_MESSAGE } from "../../lib/work-item-subtasks.js";
 
-type PlacementFields = { project_id?: number | null; phase_id?: number | null };
+type PlacementFields = {
+	project_id?: number | null;
+	phase_id?: number | null;
+	epic_id?: null;
+};
 
 /**
- * The project and phase columns a card PATCH sets, or why it may not. The
- * card row must be locked. A stale version skips the link and Epic checks, so
- * it is reported as a conflict by the write that follows.
+ * The project and phase columns a card PATCH sets, why it may not, or the move
+ * it still has to confirm (#478). The card row must be locked. A stale version
+ * skips the question and the Epic check, so it is reported as a conflict by the
+ * write that follows.
  */
 export async function resolveCardPlacement(
 	trx: DBTransaction,
@@ -25,8 +30,17 @@ export async function resolveCardPlacement(
 		project_id: number | null;
 		epic_id: number | null;
 	},
-	change: { version: number | undefined; epicId: number | null | undefined },
-): Promise<{ fields: PlacementFields } | { error: string }> {
+	change: {
+		actor: AuthUser;
+		version: number | undefined;
+		epicId: number | null | undefined;
+		confirmMove: string | undefined;
+	},
+): Promise<
+	| { fields: PlacementFields; leftProject: boolean }
+	| { error: string }
+	| { move: ProjectMove }
+> {
 	if (
 		card.item_type === "subtask" &&
 		("projectId" in body || "phaseId" in body || "epicId" in body)
@@ -39,23 +53,25 @@ export async function resolveCardPlacement(
 			: {};
 	if ("error" in parsed) return { error: parsed.error };
 	const { projectId, phaseId } = parsed;
+	let settled = { leftProject: false, clearsEpic: false };
 	if (change.version === undefined || change.version === card.version) {
-		if (
-			projectId !== undefined &&
-			(await leavesLinkedTasks(trx, card.id, projectId))
-		) {
-			return { error: LINKED_MOVE_MESSAGE };
-		}
-		const error = await taskEpicError(trx, workspaceId, card, {
-			epicId: change.epicId,
+		const answer = await settleTaskPlacement(trx, {
+			workspaceId,
+			actor: change.actor,
+			card,
 			projectId,
+			epicId: change.epicId,
+			confirmed: change.confirmMove,
 		});
-		if (error) return { error };
+		if (!("clearsEpic" in answer)) return answer;
+		settled = answer;
 	}
 	return {
 		fields: {
 			...(projectId !== undefined && { project_id: projectId }),
 			...(phaseId !== undefined && { phase_id: phaseId }),
+			...(settled.clearsEpic && { epic_id: null }),
 		},
+		leftProject: settled.leftProject,
 	};
 }

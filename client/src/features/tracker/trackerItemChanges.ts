@@ -128,16 +128,16 @@ export function createTrackerItemChanges(
 				const current = latest(item.key);
 				if (!current || current.projectId === projectId) return;
 				deps.revealGroup?.(projectGroupKey(projectId), "project");
+				// A Task leaves a project only after the member's yes (#478), so the
+				// row keeps what is stored until the answer to the request.
+				const asksFirst = current.projectId != null;
 				await patch(
 					item.key,
 					(c) => ({
 						request: { projectId, phaseId: null, version: c.version },
-						optimistic: { ...c, projectId, phaseId: null },
-						rollback: (l) => ({
-							...l,
-							projectId: current.projectId ?? null,
-							phaseId: current.phaseId ?? null,
-						}),
+						optimistic: asksFirst ? c : { ...c, projectId, phaseId: null },
+						rollback: (l) =>
+							asksFirst ? l : { ...l, projectId: null, phaseId: null },
 					}),
 					retry("change the project"),
 				);

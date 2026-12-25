@@ -11,6 +11,7 @@ import {
 } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
 import { waitUntilBlockedBy } from "../../lib/activity-atomicity.test-support.js";
+import { confirmMove } from "../../lib/project-move.test-support.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
 
@@ -120,6 +121,9 @@ export function createSubtaskHarness(
 		async patch(path: string, body: object): Promise<request.Response> {
 			return request(app).patch(h.at(path)).send(body);
 		},
+		/** A PATCH that takes a Task out of its project, asked and confirmed. */
+		confirmedPatch: (path: string, body: object): Promise<request.Response> =>
+			confirmMove((sent) => h.patch(path, sent), body),
 		async get(path: string): Promise<request.Response> {
 			return request(app).get(h.at(path));
 		},

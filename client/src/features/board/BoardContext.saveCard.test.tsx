@@ -117,6 +117,15 @@ describe("BoardContext saveCard errors (#266)", () => {
 		expect(screen.queryByText(/check your connection/i)).toBeNull();
 	});
 
+	it("says that nothing changed when the member declines a move (#478)", async () => {
+		const result = await saveWith(
+			new ApiError("Nothing was changed.", 409, "change_declined"),
+		);
+		expect(result).toBe("error");
+		expect(await screen.findByText("Nothing was changed.")).toBeTruthy();
+		expect(screen.queryByText(/check your connection/i)).toBeNull();
+	});
+
 	it("refreshes and says so when a teammate saved first (409)", async () => {
 		const result = await saveWith(
 			new ApiError("stale", 409, "version_conflict"),

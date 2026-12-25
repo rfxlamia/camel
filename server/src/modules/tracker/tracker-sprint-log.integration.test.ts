@@ -403,18 +403,22 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the log of a sprint", () => {
 			[
 				"Board edit",
 				(id) => taskIn(id),
-				(t) => h.patch(`/cards/${t.id}`, { projectId: null }),
+				(t) => h.confirmedPatch(`/cards/${t.id}`, { projectId: null }),
 			],
 			["Board delete", (id) => taskIn(id), (t) => remove(`/cards/${t.id}`)],
 			[
 				"Tracker edit",
 				(id) => looseIn(id, "Task"),
-				(t) => h.patch(`/work-items/${t.key}`, { projectId: null }),
+				(t) => h.confirmedPatch(`/work-items/${t.key}`, { projectId: null }),
 			],
 			[
 				"Tracker edit that also completes it",
 				(id) => looseIn(id, "Task"),
-				(t) => setStatus(t.key, "done", { projectId: null }),
+				async (t) =>
+					h.confirmedPatch(`/work-items/${t.key}`, {
+						statusId: await h.statusId("done"),
+						projectId: null,
+					}),
 			],
 			[
 				"Tracker delete",

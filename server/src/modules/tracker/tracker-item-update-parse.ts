@@ -13,7 +13,6 @@ const priorityIdField = intOrNullField("priorityId must be an integer or null");
 
 export type ParsedTrackerUpdate = {
 	setFields: Record<string, unknown>;
-	hasProjectPhase: boolean;
 	projectPhase:
 		| { projectId?: number | null; phaseId?: number | null }
 		| undefined;
@@ -52,9 +51,8 @@ export async function parseTrackerUpdateBody(
 		setFields.priority_id = priorityId.data;
 	}
 
-	const hasProjectPhase = "projectId" in body || "phaseId" in body;
 	let projectPhase: ParsedTrackerUpdate["projectPhase"];
-	if (hasProjectPhase) {
+	if ("projectId" in body || "phaseId" in body) {
 		const parsedPhase = await parseProjectPhase(body, workspaceId);
 		if ("error" in parsedPhase) return { error: parsedPhase.error };
 		projectPhase = parsedPhase;
@@ -101,7 +99,6 @@ export async function parseTrackerUpdateBody(
 
 	return {
 		setFields,
-		hasProjectPhase,
 		projectPhase,
 		hasAssigneeIds,
 		assigneeIds,

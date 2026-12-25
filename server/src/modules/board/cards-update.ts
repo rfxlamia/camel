@@ -10,7 +10,9 @@ import {
 	buildCardResponse,
 	loadCardLabelsForCards,
 } from "../../lib/card-response.js";
+import { confirmMoveField, projectMoveAnswer } from "../../lib/project-move.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
+import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
 import { cardIdParam } from "./board-schemas.js";
@@ -42,6 +44,8 @@ cardsUpdateRouter.patch(
 		if (!reopenAncestors.ok) {
 			return sendValidationError(res, reopenAncestors.body);
 		}
+		const confirmMove = parseWith(confirmMoveField, body.confirmMove);
+		if (!confirmMove.ok) return sendValidationError(res, confirmMove.body);
 		const parsedBody = await parseCardUpdateBody(body, workspaceId);
 		if ("error" in parsedBody) {
 			return sendValidationError(res, { error: parsedBody.error });
@@ -64,6 +68,7 @@ cardsUpdateRouter.patch(
 					id,
 					body,
 					parsed: parsedBody,
+					confirmMove: confirmMove.data,
 				}),
 			succeeded: (written) => written.kind === "ok",
 		});
@@ -78,6 +83,9 @@ cardsUpdateRouter.patch(
 				error: result.error,
 				fieldErrors: result.fieldErrors,
 			});
+		}
+		if (result.kind === "move") {
+			return res.status(409).json(projectMoveAnswer(result.move));
 		}
 		if (result.kind === "conflict") {
 			if (result.card) {
@@ -101,6 +109,12 @@ cardsUpdateRouter.patch(
 			actor: req.user!,
 			cardId: id,
 		});
+		if (result.leftProject) {
+			await publishEvent(workspaceId, {
+				type: "tracker.project.updated",
+				actor: req.user!,
+			});
+		}
 
 		const assigneesByCard = await loadCardAssigneesForCards(db, [id]);
 		const currentAssigneeIds = (assigneesByCard.get(id) ?? []).map((a) => a.id);

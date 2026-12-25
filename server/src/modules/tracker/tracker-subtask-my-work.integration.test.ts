@@ -113,7 +113,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtasks in My Work", () => {
 		expect((await myWork("/count")).body.count).toBe(1);
 
 		const second = await h.insertProject("Second");
-		await h.patch(`/cards/${parent.id}`, {
+		await h.confirmedPatch(`/cards/${parent.id}`, {
 			title: "Renamed",
 			projectId: second,
 			epicId: null,

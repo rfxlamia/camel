@@ -278,14 +278,14 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("notices to managers", () => {
 	it.each<[string, (task: Item) => Promise<unknown>]>([
 		[
 			"a Board edit",
-			(task) => ok(h.patch(`/cards/${task.id}`, { projectId: null })),
+			(task) => ok(h.confirmedPatch(`/cards/${task.id}`, { projectId: null })),
 		],
 		["a Board deletion", (task) => remove(`/cards/${task.id}`)],
 		[
 			"a Tracker edit",
 			async (task) =>
 				ok(
-					h.patch(`/work-items/${task.key}`, {
+					h.confirmedPatch(`/work-items/${task.key}`, {
 						version: (await h.stored(task.id)).version,
 						projectId: null,
 					}),

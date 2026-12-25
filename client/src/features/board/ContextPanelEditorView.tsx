@@ -33,6 +33,7 @@ export interface ContextPanelEditorViewProps {
 	projectId: number | null;
 	renderFocusEntryButton: FocusEntryButtonRenderer;
 	save: () => Promise<void>;
+	saving: boolean;
 	setAssigneeIds: Dispatch<SetStateAction<number[]>>;
 	setDescription: Dispatch<SetStateAction<string>>;
 	setDueDate: Dispatch<SetStateAction<string | null>>;
@@ -72,6 +73,7 @@ export function ContextPanelEditorView({
 	projectId,
 	renderFocusEntryButton,
 	save,
+	saving,
 	setAssigneeIds,
 	setDescription,
 	setDueDate,
@@ -225,10 +227,14 @@ export function ContextPanelEditorView({
 					Cancel
 				</button>
 				<button
-					onClick={() => void save()}
-					className="bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					onClick={() => {
+						if (!saving) void save();
+					}}
+					// Not `disabled`: a question about the save gives the focus back.
+					aria-disabled={saving || undefined}
+					className="bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 				>
-					Save changes
+					{saving ? "Saving…" : "Save changes"}
 				</button>
 			</div>
 		</>

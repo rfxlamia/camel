@@ -21,6 +21,9 @@ import {
 	formatCompletionInstant,
 	formatRelativeTime,
 } from "../../shared/formatting";
+import { WorkItemPromptHost } from "../../shared/WorkItemPromptHost";
+import { askWorkItemPrompt } from "../../shared/workItemPrompts";
+import { moveOf } from "../../shared/workItemServer.test-support";
 import type {
 	Card,
 	Column,
@@ -328,6 +331,72 @@ describe("ContextPanel Escape (#486)", () => {
 		fireEvent.keyDown(search, { key: "Escape" });
 		expect(screen.queryByRole("combobox", { name: /priority/i })).toBeNull();
 		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+});
+
+describe("ContextPanel while a move is asked (#478)", () => {
+	const save = () =>
+		fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+	it("keeps the panel and its draft when Escape answers no", async () => {
+		const saveCard = vi.fn(async () =>
+			(await askWorkItemPrompt({
+				kind: "move",
+				move: moveOf(),
+				changed: false,
+			}))
+				? "saved"
+				: "error",
+		);
+		setBoard(makeCard({ title: "Original" }), saveCard);
+		render(
+			<>
+				<ContextPanel />
+				<WorkItemPromptHost />
+			</>,
+		);
+		fireEvent.change(titleInput(), { target: { value: "Edited" } });
+		save();
+		await screen.findByRole("dialog", { name: "Move CA-8 to Release?" });
+		await act(async () => {
+			fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+		});
+		expect(
+			screen.queryByRole("dialog", { name: "Move CA-8 to Release?" }),
+		).toBeNull();
+		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(titleInput().value).toBe("Edited");
+	});
+
+	it("says that it saves, sends one save, and keeps what is typed meanwhile", async () => {
+		let settle: (result: string) => void = () => {};
+		const saveCard = vi.fn(
+			(_id: number, _patch: object) =>
+				new Promise<string>((resolve) => (settle = resolve)),
+		);
+		setBoard(makeCard({ title: "Original" }), saveCard);
+		render(<ContextPanel />);
+		const description = screen.getByPlaceholderText("Add details...");
+		fireEvent.change(titleInput(), { target: { value: " Edited " } });
+		const button = screen.getByRole("button", { name: "Save changes" });
+		save();
+		expect(button.textContent).toBe("Saving…");
+		expect(button.getAttribute("aria-disabled")).toBe("true");
+		fireEvent.change(titleInput(), { target: { value: "Edited twice" } });
+		fireEvent.change(description, { target: { value: "More" } });
+		fireEvent.click(button);
+		expect(saveCard).toHaveBeenCalledTimes(1);
+		await act(async () => settle("saved"));
+		expect(titleInput().value).toBe("Edited twice");
+		expect(button.getAttribute("aria-disabled")).toBeNull();
+		save();
+		expect(saveCard.mock.calls.map(([, patch]) => patch)).toEqual([
+			expect.objectContaining({ title: "Edited" }),
+			expect.objectContaining({ title: "Edited twice", description: "More" }),
+		]);
+		await act(async () => settle("error"));
+		save();
+		expect(saveCard).toHaveBeenCalledTimes(3);
 	});
 });
 

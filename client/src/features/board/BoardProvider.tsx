@@ -6,6 +6,7 @@ import {
 	useState,
 } from "react";
 import { ApiError, api } from "../../api";
+import { refusalMessage } from "../../shared/apiRequest";
 import { writeWithCardVersion } from "../../shared/cardVersionRegistry";
 import { useShowToast } from "../../shared/ToastContext";
 import type { TicketIntakeResultEvent } from "../../shared/useTicketIntakeChat";
@@ -223,9 +224,10 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 				}
 				// A 400 carries the server's reason, e.g. a due date before the start.
 				showToast(
-					err instanceof ApiError && err.status === 400
-						? err.message
-						: "Couldn't save the card. Check your connection and try again.",
+					refusalMessage(err) ??
+						(err instanceof ApiError && err.status === 400
+							? err.message
+							: "Couldn't save the card. Check your connection and try again."),
 					"error",
 				);
 				return "error";

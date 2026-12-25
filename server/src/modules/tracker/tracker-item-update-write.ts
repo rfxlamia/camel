@@ -5,14 +5,15 @@ import {
 	getTrackerStatusCategory,
 } from "../../core/tracker-item-status-change.js";
 import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
+import {
+	type ProjectMove,
+	settleTaskPlacement,
+} from "../../lib/project-move.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { syncTrackerItemAssignees } from "../../lib/tracker-assignees.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
-import {
-	LINKED_MOVE_MESSAGE,
-	leavesLinkedTasks,
-} from "../../lib/work-item-dependencies.js";
-import { taskEpicError } from "../../lib/work-item-epic.js";
+import { parseProjectPhase } from "../../lib/tracker-item-parsers.js";
+import { SUBTASK_PLACEMENT_MESSAGE } from "../../lib/work-item-subtasks.js";
 import { endOfBucketPosition } from "./tracker-item-create-queries.js";
 import { syncTrackerItemLabels } from "./tracker-item-labels.js";
 import { classifyWriteFailure } from "./tracker-item-merged-queries.js";
@@ -22,24 +23,26 @@ export type TrackerUpdateWriteResult =
 	| { kind: "not_found" }
 	| { kind: "conflict" }
 	| { kind: "refused"; error: string }
-	| { kind: "ok" };
+	| { kind: "move"; move: ProjectMove }
+	/** `leftProject`: the Task moved out of a project (#478). */
+	| { kind: "ok"; leftProject: boolean };
 
 export type TrackerUpdateWriteInput = {
 	workspaceId: number;
 	actor: AuthUser;
-	existing: {
-		id: number;
-		title: string;
-		project_id: number | null;
-		phase_id: number | null;
-	};
+	existing: { id: number; title: string };
 	parsed: ParsedTrackerUpdate;
 	statusId: number | undefined;
 	version: number | undefined;
+	confirmMove: string | undefined;
 };
 
-function changedFields(parsed: ParsedTrackerUpdate): string[] {
-	const { setFields } = parsed;
+type SetFields = ParsedTrackerUpdate["setFields"];
+
+function changedFields(
+	parsed: ParsedTrackerUpdate,
+	setFields: SetFields,
+): string[] {
 	const schedule =
 		setFields.start_date !== undefined || setFields.end_date !== undefined;
 	return [
@@ -56,21 +59,24 @@ function changedFields(parsed: ParsedTrackerUpdate): string[] {
 	].filter((field): field is string => typeof field === "string");
 }
 
+type Bucket = { project_id: number | null; phase_id: number | null };
+
 /** Derived columns: bucket move re-ranks at the end, status drives completed_at. */
 async function derivedFields(
 	trx: DBExecutor,
 	input: TrackerUpdateWriteInput,
-): Promise<Record<string, unknown>> {
-	const { existing, parsed, workspaceId } = input;
-	const derived: Record<string, unknown> = {};
-	const pp = parsed.projectPhase;
-	const projectId =
-		pp?.projectId !== undefined ? pp.projectId : existing.project_id;
-	const phaseId = pp?.phaseId !== undefined ? pp.phaseId : existing.phase_id;
-	const bucketChanged =
-		parsed.hasProjectPhase &&
-		(projectId !== existing.project_id || phaseId !== existing.phase_id);
-	if (bucketChanged) {
+	stored: Bucket | undefined,
+): Promise<SetFields> {
+	const { parsed, workspaceId } = input;
+	const derived: SetFields = {};
+	const { projectId = stored?.project_id, phaseId = stored?.phase_id } =
+		parsed.projectPhase ?? {};
+	if (
+		stored &&
+		projectId !== undefined &&
+		phaseId !== undefined &&
+		(projectId !== stored.project_id || phaseId !== stored.phase_id)
+	) {
 		derived.plan_position = await endOfBucketPosition(
 			trx,
 			workspaceId,
@@ -89,38 +95,62 @@ async function derivedFields(
 	return derived;
 }
 
+type Placement =
+	/** `stored` is missing when the item is stale or gone: the guarded UPDATE
+	 * says which. */
+	| { stored?: Bucket; leftProject: boolean; clearsEpic: boolean }
+	| { error: string }
+	| { move: ProjectMove };
+
+const UNSETTLED = { leftProject: false, clearsEpic: false };
+
 /**
- * Why the item may not move to its new project or Epic. A stale or missing
- * row is left for the guarded UPDATE to classify.
+ * Whether the item may take its new project, phase and Epic, or the move that
+ * still has to be confirmed (#478).
  */
-async function placementRefusal(
+async function resolvePlacement(
 	trx: DBTransaction,
 	input: TrackerUpdateWriteInput,
-): Promise<string | null> {
+): Promise<Placement> {
 	const { parsed, workspaceId, existing } = input;
 	const epicId = parsed.setFields.epic_id as number | null | undefined;
-	if (!parsed.hasProjectPhase && epicId === undefined) return null;
+	if (!parsed.projectPhase && epicId === undefined) {
+		return UNSETTLED;
+	}
 	const locked = await trx
 		.selectFrom("cards")
-		.select(["version", "project_id", "epic_id"])
+		.select(["id", "item_type", "version", "project_id", "phase_id", "epic_id"])
 		.where("id", "=", existing.id)
 		.where("workspace_id", "=", workspaceId)
 		.where("column_id", "is", null)
 		.where("deleted_at", "is", null)
 		.forNoKeyUpdate()
 		.executeTakeFirst();
-	if (!locked) return null;
+	if (!locked) return UNSETTLED;
 	if (input.version !== undefined && input.version !== locked.version) {
-		return null;
+		return UNSETTLED;
 	}
-	const projectId = parsed.projectPhase?.projectId;
-	if (
-		projectId !== undefined &&
-		(await leavesLinkedTasks(trx, existing.id, projectId))
-	) {
-		return LINKED_MOVE_MESSAGE;
+	if (locked.item_type === "subtask") {
+		return { error: SUBTASK_PLACEMENT_MESSAGE };
 	}
-	return taskEpicError(trx, workspaceId, locked, { epicId, projectId });
+	if (parsed.projectPhase) {
+		// The body was checked before the lock; its project or phase may be gone.
+		const target = await parseProjectPhase(
+			parsed.projectPhase,
+			workspaceId,
+			trx,
+		);
+		if ("error" in target) return target;
+	}
+	const settled = await settleTaskPlacement(trx, {
+		workspaceId,
+		actor: input.actor,
+		card: locked,
+		projectId: parsed.projectPhase?.projectId,
+		epicId,
+		confirmed: input.confirmMove,
+	});
+	return "clearsEpic" in settled ? { ...settled, stored: locked } : settled;
 }
 
 /**
@@ -134,9 +164,16 @@ export async function writeTrackerUpdate(
 ): Promise<TrackerUpdateWriteResult> {
 	const { existing, parsed, workspaceId, version } = input;
 	await setSprintLogActor(trx, input.actor);
-	const refusal = await placementRefusal(trx, input);
-	if (refusal) return { kind: "refused", error: refusal };
-	const set = { ...parsed.setFields, ...(await derivedFields(trx, input)) };
+	const placement = await resolvePlacement(trx, input);
+	if ("error" in placement) return { kind: "refused", error: placement.error };
+	if ("move" in placement) return { kind: "move", move: placement.move };
+	// `parsed` stays as it is, because a busy transaction runs again.
+	const setFields = {
+		...parsed.setFields,
+		...(placement.clearsEpic && { epic_id: null }),
+	};
+	const derived = await derivedFields(trx, input, placement.stored);
+	const set = { ...setFields, ...derived };
 	const updated = await trx
 		.updateTable("cards")
 		.set({ ...set, version: sql`version + 1`, updated_at: sql`now()` })
@@ -171,9 +208,9 @@ export async function writeTrackerUpdate(
 					typeof parsed.setFields.title === "string"
 						? parsed.setFields.title
 						: existing.title,
-				changed: changedFields(parsed),
+				changed: changedFields(parsed, setFields),
 			},
 		},
 	);
-	return { kind: "ok" };
+	return { kind: "ok", leftProject: placement.leftProject };
 }

@@ -143,7 +143,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the history of a sprint", () => {
 		await remove(`/cards/${at.Deleted.id}`);
 		await move(at.Dropped, doing);
 		await remove(`/columns/${doing}`);
-		await ok(h.patch(`/cards/${at.Elsewhere.id}`, { projectId: null }));
+		await ok(
+			h.confirmedPatch(`/cards/${at.Elsewhere.id}`, { projectId: null }),
+		);
 		await rename(at.Open, "Open, renamed");
 		await act(sprint, "end", {
 			version: 2,
@@ -210,7 +212,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the history of a sprint", () => {
 		for (const task of [a, b, c, d, e]) await rename(task, "Changed");
 		await move(a, doing);
 		await ok(
-			h.patch(`/cards/${b.id}`, { projectId: await h.insertProject("Other") }),
+			h.confirmedPatch(`/cards/${b.id}`, {
+				projectId: await h.insertProject("Other"),
+			}),
 		);
 		await remove(`/cards/${c.id}`);
 		await remove(`/columns/${doing}`);

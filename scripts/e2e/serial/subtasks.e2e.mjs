@@ -1,7 +1,8 @@
 // End-to-end check of #476: Subtasks of a Task are added, shown in List and on
 // the Board, finished in My Work and on their own page; the Task is refused
 // while one is open and offered after the last; reopening one asks about its
-// Done Task and Epic first.
+// Done Task and Epic first. And of #478: the Task moves to another project with
+// its Subtasks, without its Epic and dependency, only after a confirmed preview.
 //
 // It lives in scripts/e2e/serial/ for the auth budget, see
 // planning-preset.e2e.mjs.
@@ -24,6 +25,8 @@ const EPIC = `Look and feel ${stamp}`;
 const TASK = `Dark mode ${stamp}`;
 const PALETTE = `Pick the palette ${stamp}`;
 const CONTRAST = `Check contrast ${stamp}`;
+const TARGET = `E2E move target ${stamp}`;
+const BLOCKER = `Color tokens ${stamp}`;
 
 let browser;
 let context;
@@ -32,6 +35,9 @@ let workspaceId;
 let project;
 let epic;
 let task;
+/** Of the move at the end. */
+let target;
+let blocker;
 /** By title, once they exist. */
 const subtasks = {};
 
@@ -172,8 +178,9 @@ after(async () => {
 			await attempt(() => call("DELETE", `/cards/${id}`, 204));
 		await attempt(() => call("DELETE", `/cards/${task.id}`, 204));
 	}
-	if (project)
-		await attempt(() => call("DELETE", `/tracker/projects/${project.id}`, 204));
+	if (blocker) await attempt(() => call("DELETE", `/cards/${blocker.id}`, 204));
+	for (const { id } of [project, target].filter(Boolean))
+		await attempt(() => call("DELETE", `/tracker/projects/${id}`, 204));
 	await browser?.close();
 });
 
@@ -313,5 +320,95 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 		const answer = await reopened;
 		assert.equal(answer.status(), 200, await answer.text());
 		assert.deepEqual(await stored(), ["backlog", "started", "in_progress"]);
+	});
+
+	await t.test("move the Task with its Subtasks (#478)", async () => {
+		target = await call("POST", "/tracker/projects", 201, { name: TARGET });
+		// It starts in Backlog, like every new Task.
+		blocker = await call("POST", "/work-items", 201, {
+			title: BLOCKER,
+			projectId: project.id,
+		});
+		const links = `/tracker/projects/${project.id}/dependencies`;
+		const link = { predecessorId: blocker.id, successorId: task.id };
+		await call("POST", links, 201, link);
+		/** Where the Task, its Epic, its Subtasks and its link are stored. */
+		const stored = async () => {
+			const { id, projectId, epicId } = await call(
+				"GET",
+				`/work-items/${task.key}`,
+				200,
+			);
+			return {
+				id,
+				projectId,
+				epicId,
+				subtasks: (await listSubtasks()).map((item) => [
+					item.key,
+					item.projectId,
+				]),
+				links: (await call("GET", links, 200)).dependencies,
+			};
+		};
+		const keys = [subtasks[PALETTE].key, subtasks[CONTRAST].key];
+		const before = {
+			id: task.id,
+			projectId: project.id,
+			epicId: epic.id,
+			subtasks: keys.map((key) => [key, project.id]),
+			links: [link],
+		};
+		assert.deepEqual(await stored(), before);
+
+		await navigate(`/projects/${project.id}`);
+		await pickView("List");
+		const row = page.getByTestId(`tracker-row-${task.key}`);
+		const more = `More properties for ${task.key}`;
+		const question = dialog(`Move ${task.key} to ${TARGET}?`);
+		const ask = async () => {
+			await row.getByRole("button", { name: more, exact: true }).click();
+			await dialog(more)
+				.getByRole("button", { name: `Project: ${PROJECT}`, exact: true })
+				.click();
+			await page.getByRole("option", { name: TARGET, exact: true }).click();
+			await question.waitFor();
+			assert.deepEqual(await question.getByRole("listitem").allInnerTexts(), [
+				`${keys[0]} ${PALETTE}`,
+				`${keys[1]} ${CONTRAST}`,
+				`Epic: ${epic.key} ${EPIC}`,
+				`Blocked by: ${blocker.key} ${BLOCKER}`,
+			]);
+		};
+
+		await ask();
+		await question.getByRole("button", { name: "Cancel" }).click();
+		await question.waitFor({ state: "detached" });
+		await page.waitForFunction(
+			(name) => document.activeElement?.getAttribute("aria-label") === name,
+			more,
+		);
+		assert.equal(await row.count(), 1, "the row stays after a no");
+		assert.deepEqual(await stored(), before);
+
+		await ask();
+		const moved = answerTo("PATCH", `/cards/${task.id}`);
+		await question.getByRole("button", { name: "Move task" }).click();
+		const answer = await moved;
+		assert.equal(answer.status(), 200, await answer.text());
+		assert.deepEqual(await stored(), {
+			id: task.id,
+			projectId: target.id,
+			epicId: null,
+			subtasks: keys.map((key) => [key, target.id]),
+			links: [],
+		});
+		await row.waitFor({ state: "detached" });
+		await page.getByTestId(`tracker-row-${blocker.key}`).waitFor();
+
+		await navigate(`/projects/${target.id}`);
+		await pickView("List");
+		await row
+			.getByRole("button", { name: `Subtasks of ${task.key}: 1 of 2 done` })
+			.waitFor();
 	});
 });

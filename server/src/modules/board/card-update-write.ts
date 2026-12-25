@@ -12,6 +12,7 @@ import type {
 	CardResponseRow,
 } from "../../lib/card-response.js";
 import { recordActivity } from "../../lib/helpers.js";
+import type { ProjectMove } from "../../lib/project-move.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { syncCardLabels } from "./card-labels.js";
 import { loadCardResponse, selectFullCard } from "./card-read.js";
@@ -30,6 +31,7 @@ export type CardUpdateResult =
 			error: string;
 			fieldErrors?: Record<string, string>;
 	  }
+	| { kind: "move"; move: ProjectMove }
 	| { kind: "conflict"; card: ReturnType<typeof buildCardResponse> | null }
 	| {
 			kind: "ok";
@@ -37,6 +39,8 @@ export type CardUpdateResult =
 			prevDueDate: string | null | undefined;
 			prevAssigneeIds: number[];
 			assigneeSync?: { added: number[] };
+			/** The Task moved out of a project (#478). */
+			leftProject: boolean;
 	  };
 
 export async function writeCardUpdate(
@@ -50,6 +54,7 @@ export async function writeCardUpdate(
 			Awaited<ReturnType<typeof parseCardUpdateBody>>,
 			{ error: string }
 		>;
+		confirmMove: string | undefined;
 	},
 ): Promise<CardUpdateResult> {
 	const { workspaceId, id, body } = input;
@@ -70,18 +75,28 @@ export async function writeCardUpdate(
 	const prevAssigneeIds = await getCardAssigneeIds(trx, id);
 
 	const trxSetFields = { ...setFields };
+	const changed = { ...flags };
+	let leftProject = false;
 	if (changesPlacement) {
 		const placement = await resolveCardPlacement(
 			trx,
 			body,
 			workspaceId,
 			lockedRow,
-			{ version, epicId: setFields.epic_id },
+			{
+				actor: input.actor,
+				version,
+				epicId: setFields.epic_id,
+				confirmMove: input.confirmMove,
+			},
 		);
 		if ("error" in placement) {
 			return { kind: "bad_request", error: placement.error };
 		}
+		if ("move" in placement) return { kind: "move", move: placement.move };
 		Object.assign(trxSetFields, placement.fields);
+		leftProject = placement.leftProject;
+		changed.hasEpicId ||= "epic_id" in placement.fields;
 	}
 
 	let updated: CardResponseRow;
@@ -172,7 +187,7 @@ export async function writeCardUpdate(
 		cardId: id,
 		payload: {
 			cardTitle: updated.title,
-			changed: changedCardFields(flags),
+			changed: changedCardFields(changed),
 		},
 	});
 
@@ -182,5 +197,6 @@ export async function writeCardUpdate(
 		prevDueDate,
 		prevAssigneeIds,
 		assigneeSync,
+		leftProject,
 	};
 }

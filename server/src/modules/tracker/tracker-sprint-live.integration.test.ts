@@ -248,7 +248,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("live Task changes", () => {
 		);
 		await announces(
 			async () =>
-				h.patch(path(task), { version: await version(task), projectId: null }),
+				h.confirmedPatch(path(task), {
+					version: await version(task),
+					projectId: null,
+				}),
 			named("updated", task),
 		);
 		await announces(
