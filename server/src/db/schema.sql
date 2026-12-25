@@ -2101,3 +2101,36 @@ CREATE TABLE IF NOT EXISTS member_availability (
 );
 CREATE INDEX IF NOT EXISTS idx_member_availability_member
   ON member_availability (workspace_id, user_id);
+
+-- Project baselines (#412): named snapshots of a project's Timeline. The
+-- snapshot holds the phases and Tasks as they were, so no later change of a
+-- phase, card or workspace can change it. saved_by_name is a copy on purpose:
+-- a foreign key to users would have to change the row when the user goes.
+CREATE TABLE IF NOT EXISTS tracker_baselines (
+  id            SERIAL PRIMARY KEY,
+  project_id    INTEGER NOT NULL REFERENCES tracker_projects(id) ON DELETE CASCADE,
+  name          TEXT NOT NULL,
+  saved_by_name TEXT NOT NULL,
+  snapshot      JSONB NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tracker_baselines_project_name
+  ON tracker_baselines (project_id, lower(name));
+
+-- A baseline is never updated, and it goes only when its project row does,
+-- which is when a workspace is deleted.
+CREATE OR REPLACE FUNCTION tracker_baselines_keep() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' AND NOT EXISTS (
+    SELECT 1 FROM tracker_projects WHERE id = OLD.project_id
+  ) THEN
+    RETURN OLD;
+  END IF;
+  RAISE EXCEPTION 'baseline % cannot change', OLD.id
+    USING ERRCODE = 'restrict_violation';
+END $$;
+DROP TRIGGER IF EXISTS tracker_baselines_keep ON tracker_baselines;
+CREATE TRIGGER tracker_baselines_keep
+  BEFORE UPDATE OR DELETE ON tracker_baselines
+  FOR EACH ROW EXECUTE FUNCTION tracker_baselines_keep();
