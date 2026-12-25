@@ -11,7 +11,7 @@ import EmptyState from "../../shared/EmptyState";
 import { formatDuration, formatRelativeTime } from "../../shared/formatting";
 import PageHeader from "../../shared/PageHeader";
 import { useWorkspace } from "../../shared/WorkspaceContext";
-import { AttentionSection, WorkloadSection } from "../workload";
+import { AttentionSection } from "../workload";
 import { useBoard } from "./BoardContext";
 import type { MetricsHistoryBucket } from "./boardTypes";
 import DashboardKpiCard from "./DashboardKpiCard";
@@ -200,8 +200,6 @@ function WorkspaceDashboard({ workspaceId }: { workspaceId: number | null }) {
 					)}
 				</section>
 			)}
-
-			{workspaceId !== null && <WorkloadSection workspaceId={workspaceId} />}
 
 			{/* Drill-down: latest changes behind the numbers (secondary). */}
 			<section>
