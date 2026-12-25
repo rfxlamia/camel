@@ -100,4 +100,6 @@
 - Code review NOTEs, not fixed: the Task and Subtask suite asserts no `card_events`; the column task count and the end-of-sprint position repeat existing queries.
 - Low bug-hunt findings filed: #582 (no `card.deleted` when a board Task becomes an Epic, which the C2 plan had named), #583 (preview lists an Epic as lost that the parent gives back).
 - Dismissed: "a completed Subtask can enter a planned sprint through a conversion" (bug hunter, from reading only): D2 says a Subtask keeps the sprint it followed.
+- 2026-12-26 Merged `origin/main` d49d272c (#581, one test conflict, both intentions kept) and b4ecfd57 (#584, client only). Retired columns are left out of the preview's column names and WIP note and of the locked destination column; the agent-board check still reads them on purpose.
+- 2026-12-26 Bug-hunt Medium finding DISMISSED and its trigger removed: the #555 ledger decides that "a reopen while the item is a Subtask or Epic does not drop it", and `metrics-past` ("keeps figures through Task to Subtask, Epic and back") pins it. `cards_record_reopening` broke that test in the full integration run. H1 keeps the `CARD_ASSIGNED` and estimate-test fixes, so no new function or trigger holds an `UPDATE` or `DELETE`.
 
