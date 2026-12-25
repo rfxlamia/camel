@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { api } from "../../api";
 import { buttonSecondaryClass, tagClass } from "../../shared/atomClasses";
 import { describeEndedEstimate, describeEndedTotal } from "./estimateTime";
+import { TrackerBurndown } from "./TrackerBurndown";
 import { plannedDates } from "./TrackerSprintSection";
 import type { SprintHistory, SprintHistoryTask } from "./trackerSprintApi";
 import type { TrackerSprint } from "./trackerTypes";
@@ -95,6 +96,15 @@ function EndedSprint({
 							</>
 						)}
 					</dl>
+					<div className="mt-3">
+						<TrackerBurndown
+							workspaceId={workspaceId}
+							sprintId={sprint.id}
+							sprintName={sprint.name}
+							ended
+							signals={[]}
+						/>
+					</div>
 					{state === "loading" && (
 						<p className="mt-3 text-muted text-sm">Loading…</p>
 					)}

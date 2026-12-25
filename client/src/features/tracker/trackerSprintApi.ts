@@ -57,6 +57,40 @@ export type SprintHistory = {
 	estimate: { start: EstimateFigures; end: EstimateFigures } | null;
 };
 
+/** What changed on a day; `remaining` is what is open at its end. */
+export type BurndownMovements = {
+	remaining: number;
+	added: number;
+	removed: number;
+	completed: number;
+	reopened: number;
+	canceled: number;
+	reestimated: number;
+};
+export type BurndownDay = {
+	/** "YYYY-MM-DD" in the sprint's time zone. */
+	date: string;
+	tasks: BurndownMovements;
+	/** Known minutes and Tasks not fully estimated; null in Tasks. */
+	minutes: BurndownMovements | null;
+	unestimated: number | null;
+};
+
+/** A sprint day by day (#413), calculated by the server from its log. */
+export type SprintBurndown = {
+	unit: "tasks" | "time";
+	plannedEndDate: string;
+	endedEarly: boolean;
+	/** False for a sprint that ended before its zone was recorded: UTC. */
+	zoneRecorded: boolean;
+	start: {
+		remaining: number;
+		minutes: number | null;
+		unestimated: number | null;
+	};
+	days: BurndownDay[];
+};
+
 /** The figures of a running sprint (#411), calculated by the server. */
 export type SprintReport = {
 	days: {
@@ -173,6 +207,11 @@ export function createTrackerSprintApi(request: ApiRequest) {
 		getSprintProgress: (workspaceId: number, id: number) =>
 			request<SprintReport>(
 				`/workspaces/${workspaceId}/tracker/sprints/${id}/progress`,
+			),
+
+		getSprintBurndown: (workspaceId: number, id: number) =>
+			request<SprintBurndown>(
+				`/workspaces/${workspaceId}/tracker/sprints/${id}/burndown`,
 			),
 
 		moveTaskInSprint: (
