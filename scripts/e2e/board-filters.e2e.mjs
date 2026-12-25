@@ -6,6 +6,7 @@
 // opens it, and a project filter holds across Board, List and Timeline.
 // And #480: a project's own Board shares the workspace's columns and moves.
 // And #490: tasks without a column show in every view of workspace Tasks.
+// And #530, #521: the open Filters panel keeps itself and the focus.
 //
 // Needs a running Camel (client + server) with the seeded demo account able to
 // sign in, as the UI screenshots workflow sets up, and DATABASE_URL for that
@@ -886,6 +887,54 @@ test("a project filter holds across Board, List and Timeline (#479)", async () =
 	}
 	await shown(DUE_TITLE);
 	await shown(LABELED_TITLE);
+});
+
+// #530, #521: only a real browser moves focus for a press on plain text.
+test("the Filters panel survives a press on its text and a deleted project's focused chip (#530, #521)", async () => {
+	const name = `E2E deleted project ${STAMP}`;
+	const panel = page.getByRole("group", { name: "Filter cards" });
+	const focusInPanel = () =>
+		panel.evaluate((el) => el.contains(document.activeElement));
+	let doomedId;
+	const deleteDoomed = async () =>
+		page.request.delete(wsApi(`/tracker/projects/${doomedId}`), {
+			headers: await csrfHeaders(),
+		});
+	await gotoBoard();
+	try {
+		await filters();
+		await panel.getByText("Label", { exact: true }).first().click();
+		assert.ok(await panel.isVisible(), "a press on a heading keeps it open");
+		assert.ok(await focusInPanel(), "focus stays in the panel");
+		await panel.click({ position: { x: 4, y: 4 } });
+		assert.ok(await panel.isVisible(), "a press on padding keeps it open");
+
+		const created = await page.request.post(wsApi("/tracker/projects"), {
+			headers: await csrfHeaders(),
+			data: { name },
+		});
+		assert.equal(created.status(), 201, "creating the project should succeed");
+		doomedId = (await created.json()).id;
+		const chip = panel.getByRole("button", { name, exact: true });
+		await chip.waitFor({ timeout: 15_000 });
+		await chip.focus();
+		const deleted = await deleteDoomed();
+		assert.ok(deleted.ok(), "deleting the project should succeed");
+		doomedId = undefined;
+		await chip.waitFor({ state: "detached", timeout: 15_000 });
+		assert.ok(await panel.isVisible(), "the panel stays open");
+		assert.ok(
+			await filterTrigger().evaluate((el) => el === document.activeElement),
+			"focus moves to the Filters trigger",
+		);
+
+		// Tabbing out (backwards, from the trigger) still closes it.
+		await page.keyboard.press("Shift+Tab");
+		await panel.waitFor({ state: "detached" });
+	} finally {
+		if (doomedId) await deleteDoomed().catch(() => undefined);
+		if (await panel.isVisible()) await page.keyboard.press("Escape");
+	}
 });
 
 // #490: a task without a column shows in every view of workspace Tasks, follows

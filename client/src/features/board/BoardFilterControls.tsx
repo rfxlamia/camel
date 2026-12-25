@@ -5,6 +5,7 @@ import {
 	useCallback,
 	useEffect,
 	useId,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
@@ -100,11 +101,25 @@ export function BoardFilterControls({
 		return () => cancelAnimationFrame(frame);
 	}, [open, triggerRef]);
 
-	// Tabbing out closes; a null target (window blur, a click on padding) does not.
+	// A focused chip can leave with its option (deleted in another tab), which
+	// drops focus on <body> (#521). A row that kept focus itself ran first.
+	useLayoutEffect(() => {
+		if (open && document.activeElement === document.body)
+			triggerRef.current?.focus();
+	});
+
+	// Tabbing out closes. A null target (window blur) does not, nor does an
+	// ancestor: Safari doesn't focus a pressed button, so pressing the trigger
+	// moves focus to the page's <main> before the click (#530).
 	const onBlur = (event: FocusEvent<HTMLDivElement>) => {
 		const next = event.relatedTarget;
-		if (next instanceof Node && !event.currentTarget.contains(next))
-			setOpen(false);
+		if (!(next instanceof Node)) return;
+		if (
+			event.currentTarget.contains(next) ||
+			next.contains(event.currentTarget)
+		)
+			return;
+		setOpen(false);
 	};
 
 	return (
@@ -135,6 +150,8 @@ export function BoardFilterControls({
 					id={panelId}
 					role="group"
 					aria-label="Filter cards"
+					// A press on text or padding focuses the panel, not the page's <main>.
+					tabIndex={-1}
 					style={style}
 					className="flex max-h-[calc(100vh-16px)] w-80 flex-col gap-3 overflow-y-auto rounded-lg border border-neutral-200 bg-white p-3 shadow-lg transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:scale-[.97] starting:opacity-0 motion-reduce:transition-none"
 				>

@@ -17,9 +17,23 @@ const loaders = vi.hoisted(() => ({
 vi.mock("../../api", () => ({ api: loaders }));
 
 import { createRef, useState } from "react";
-import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogProvider";
+import {
+	TaskMetadataCatalogProvider,
+	useTaskMetadataCatalogs,
+} from "../../shared/TaskMetadataCatalogProvider";
 import { BoardFilterControls } from "./BoardFilterControls";
 import { type BoardCardFilters, EMPTY_BOARD_FILTERS } from "./boardCardFilters";
+import type { BoardFilterOption } from "./useBoardFilterOptions";
+
+const project = (id: number, name: string) => ({
+	id,
+	name,
+	startDate: null,
+	endDate: null,
+	position: id,
+	version: 1,
+	phases: [],
+});
 
 beforeEach(() => {
 	loaders.getWorkspaceMembers.mockResolvedValue({
@@ -35,37 +49,51 @@ beforeEach(() => {
 					: [],
 			),
 	);
-	loaders.listTrackerProjects.mockResolvedValue([
-		{
-			id: 9,
-			name: "Web",
-			startDate: null,
-			endDate: null,
-			position: 1,
-			version: 1,
-			phases: [],
-		},
-	]);
+	loaders.listTrackerProjects.mockResolvedValue([project(9, "Web")]);
 });
 
 afterEach(cleanup);
 
-async function renderControls(filters: BoardCardFilters = EMPTY_BOARD_FILTERS) {
+let retryCatalog: ReturnType<typeof useTaskMetadataCatalogs>["retry"];
+function CatalogRetry() {
+	retryCatalog = useTaskMetadataCatalogs().retry;
+	return null;
+}
+
+/** Inside a focusable <main>, as on the page: a press on text lands there. */
+async function renderControls(
+	filters: BoardCardFilters = EMPTY_BOARD_FILTERS,
+	sprints?: BoardFilterOption[],
+) {
 	const onChange = vi.fn();
 	const triggerRef = createRef<HTMLButtonElement>();
-	await act(async () => {
-		render(
+	const tree = (shownSprints?: BoardFilterOption[]) => (
+		<main tabIndex={-1}>
 			<TaskMetadataCatalogProvider workspaceId={7}>
+				<CatalogRetry />
 				<BoardFilterControls
 					filters={filters}
 					onChange={onChange}
 					triggerRef={triggerRef}
+					sprints={shownSprints}
 				/>
 				<button type="button">Outside</button>
-			</TaskMetadataCatalogProvider>,
-		);
-	});
-	return { onChange, triggerRef };
+			</TaskMetadataCatalogProvider>
+		</main>
+	);
+	const view = render(tree(sprints));
+	await act(async () => {});
+	return {
+		onChange,
+		triggerRef,
+		showSprints: (next: BoardFilterOption[]) => view.rerender(tree(next)),
+	};
+}
+
+/** The project list changed elsewhere and loads again, as a live event does. */
+async function reloadProjects(projects: ReturnType<typeof project>[]) {
+	loaders.listTrackerProjects.mockResolvedValue(projects);
+	await act(async () => retryCatalog("project", { silent: true }));
 }
 
 function Stateful({ initial }: { initial: BoardCardFilters }) {
@@ -156,24 +184,8 @@ describe("BoardFilterControls", () => {
 
 	it("moves between chips with the arrow keys", async () => {
 		loaders.listTrackerProjects.mockResolvedValue([
-			{
-				id: 9,
-				name: "Web",
-				startDate: null,
-				endDate: null,
-				position: 1,
-				version: 1,
-				phases: [],
-			},
-			{
-				id: 10,
-				name: "App",
-				startDate: null,
-				endDate: null,
-				position: 2,
-				version: 1,
-				phases: [],
-			},
+			project(9, "Web"),
+			project(10, "App"),
 		]);
 		await renderControls();
 		await openPanel();
@@ -282,5 +294,86 @@ describe("BoardFilterControls", () => {
 		await openPanel();
 		fireEvent.mouseDown(screen.getByRole("button", { name: "Outside" }));
 		expect(screen.queryByRole("group", { name: "Filter cards" })).toBeNull();
+	});
+
+	it("stays open when a press inside moves focus to the page's <main> (#530)", async () => {
+		const { onChange } = await renderControls();
+		await openPanel();
+		await nextFrame();
+
+		// What Safari does on a chip press: focus goes to <main>, then the click.
+		act(() => screen.getByRole("main").focus());
+		fireEvent.click(chip("Label", "Bug"));
+
+		expect(onChange).toHaveBeenLastCalledWith({
+			...EMPTY_BOARD_FILTERS,
+			labelId: 20,
+		});
+		expect(screen.getByRole("group", { name: "Filter cards" })).toBeTruthy();
+	});
+
+	it("takes the focus of a press on its text, and closes on the Tab out after it (#530)", async () => {
+		await renderControls();
+		const group = await openPanel();
+		await nextFrame();
+
+		// Without it a browser gives a press on plain text to <main> instead.
+		expect(group.getAttribute("tabindex")).toBe("-1");
+		act(() => group.focus());
+		expect(screen.getByRole("group", { name: "Filter cards" })).toBe(group);
+
+		act(() => screen.getByRole("button", { name: "Outside" }).focus());
+		expect(screen.queryByRole("group", { name: "Filter cards" })).toBeNull();
+	});
+
+	it.each([
+		{ left: "other projects", remaining: [project(9, "Web")] },
+		{ left: "no project", remaining: [] },
+	])("moves focus to the trigger when the focused chip's project is deleted, with $left left (#521)", async ({
+		remaining,
+	}) => {
+		await renderControls();
+		await reloadProjects([...remaining, project(10, "App")]);
+		await openPanel();
+		await nextFrame();
+		act(() => chip("Project", "App").focus());
+
+		await reloadProjects(remaining);
+
+		const panel = screen.getByRole("group", { name: "Filter cards" });
+		expect(within(panel).queryByRole("button", { name: "App" })).toBeNull();
+		expect(document.activeElement).toBe(
+			screen.getByRole("button", { name: "Filters" }),
+		);
+	});
+
+	it("moves focus to the trigger when the focused chip's whole row goes (#521)", async () => {
+		const { showSprints } = await renderControls(EMPTY_BOARD_FILTERS, [
+			{ id: 3, name: "Sprint 3" },
+		]);
+		await openPanel();
+		await nextFrame();
+		act(() => chip("Sprint", "Sprint 3").focus());
+
+		showSprints([]);
+
+		const panel = screen.getByRole("group", { name: "Filter cards" });
+		expect(within(panel).queryByRole("group", { name: "Sprint" })).toBeNull();
+		expect(document.activeElement).toBe(
+			screen.getByRole("button", { name: "Filters" }),
+		);
+	});
+
+	it("leaves focus alone when another chip's project is deleted (#521)", async () => {
+		await renderControls();
+		await reloadProjects([project(9, "Web"), project(10, "App")]);
+		await openPanel();
+		await nextFrame();
+		const web = chip("Project", "Web");
+		act(() => web.focus());
+
+		await reloadProjects([project(9, "Web")]);
+
+		expect(document.activeElement).toBe(web);
 	});
 });
