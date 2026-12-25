@@ -14,7 +14,7 @@ Closes #
 
 - [ ] `make check`
 - [ ] Focused tests: `make test-focused WORKSPACE=... FILE=...`
-- [ ] `make test-gate` (once before opening the PR)
+- [ ] `make test-gate` (once before opening the PR; not needed when only `*.md` files change)
 
 ## Checklist
 
