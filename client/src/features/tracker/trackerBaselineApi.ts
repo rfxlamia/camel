@@ -8,6 +8,29 @@ export type BaselineSummary = {
 	savedBy: string;
 };
 
+export type BaselinePhase = {
+	id: number;
+	name: string;
+	startDate: string | null;
+	endDate: string | null;
+};
+
+/** A Task as it was saved, with the dates the Timeline showed. */
+export type BaselineTask = {
+	id: number;
+	key: string;
+	title: string;
+	phaseId: number | null;
+	startDate: string | null;
+	endDate: string | null;
+	canceled: boolean;
+};
+
+export type BaselineDetail = BaselineSummary & {
+	phases: BaselinePhase[];
+	tasks: BaselineTask[];
+};
+
 export function createTrackerBaselineApi(request: ApiRequest) {
 	const path = (workspaceId: number, projectId: number) =>
 		`/workspaces/${workspaceId}/tracker/projects/${projectId}/baselines`;
@@ -15,6 +38,9 @@ export function createTrackerBaselineApi(request: ApiRequest) {
 	return {
 		listTrackerBaselines: (workspaceId: number, projectId: number) =>
 			request<{ baselines: BaselineSummary[] }>(path(workspaceId, projectId)),
+
+		getTrackerBaseline: (workspaceId: number, projectId: number, id: number) =>
+			request<BaselineDetail>(`${path(workspaceId, projectId)}/${id}`),
 
 		saveTrackerBaseline: (
 			workspaceId: number,

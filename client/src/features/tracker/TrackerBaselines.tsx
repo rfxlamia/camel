@@ -2,8 +2,9 @@ import { useRef, useState } from "react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { Select } from "../../shared/ui";
 import { refusalReason } from "./projectSaveError";
+import { TrackerBaselineComparison } from "./TrackerBaselineComparison";
 import { TrackerBaselineDialog } from "./TrackerBaselineDialog";
-import type { TrackerProject } from "./trackerTypes";
+import type { TrackerProject, WorkItem } from "./trackerTypes";
 import { useProjectBaselines } from "./useProjectBaselines";
 
 /** The day a baseline was saved, in the reader's time zone. */
@@ -22,10 +23,13 @@ export const savedOn = (createdAt: string) =>
 export function TrackerBaselines({
 	workspaceId,
 	project,
+	itemsByPhase,
 	onReload,
 }: {
 	workspaceId: number;
 	project: TrackerProject;
+	/** Every Task of the project, whatever filter is on. */
+	itemsByPhase: Map<number | null, WorkItem[]>;
 	/** Reloads the project, after the server refused a save. */
 	onReload: () => Promise<unknown>;
 }) {
@@ -34,6 +38,7 @@ export function TrackerBaselines({
 	const [saving, setSaving] = useState(false);
 	const barRef = useRef<HTMLDivElement>(null);
 	const canManage = project.canManage ?? false;
+	const compared = baselines.find(({ id }) => id === selected);
 
 	return (
 		<div
@@ -44,7 +49,7 @@ export function TrackerBaselines({
 			{(canManage || baselines.length > 0) && (
 				<div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
 					{baselines.length > 0 && (
-						<label className="flex min-w-0 items-center gap-2 text-neutral-700 text-sm">
+						<label className="flex min-w-0 items-center gap-2 text-muted text-sm">
 							Compare with
 							<Select
 								variant="toolbar"
@@ -78,6 +83,16 @@ export function TrackerBaselines({
 				<p role="alert" className="pb-3 text-error-700 text-sm">
 					Couldn't load baselines.
 				</p>
+			)}
+			{compared && (
+				<TrackerBaselineComparison
+					workspaceId={workspaceId}
+					projectId={project.id}
+					baselineId={compared.id}
+					name={compared.name}
+					phases={project.phases}
+					items={[...itemsByPhase.values()].flat()}
+				/>
 			)}
 			{saving && (
 				<TrackerBaselineDialog

@@ -92,6 +92,7 @@ export function TrackerTimelinePanel({
 				key={project.id}
 				workspaceId={workspaceId}
 				project={project}
+				itemsByPhase={allItemsByPhase ?? itemsByPhase}
 				onReload={onReload}
 			/>
 			<div className="col-span-full min-w-0">

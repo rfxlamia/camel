@@ -568,16 +568,23 @@ describe("tracker milestone API methods (#237)", () => {
 				ok: true,
 				status: 201,
 				json: () => Promise.resolve(baseline),
+			})
+			.mockResolvedValueOnce({
+				ok: true,
+				status: 200,
+				json: () => Promise.resolve(baseline),
 			});
 		const { api } = await import("./api");
 		expect(await api.listTrackerBaselines(7, 3)).toEqual({
 			baselines: [baseline],
 		});
 		await api.saveTrackerBaseline(7, 3, "Kickoff");
+		await api.getTrackerBaseline(7, 3, 4);
 		expect(mockFetch.mock.calls.map(([to, init]) => [to, init.method])).toEqual(
 			[
 				[url, undefined],
 				[url, "POST"],
+				[`${url}/4`, undefined],
 			],
 		);
 		expect(JSON.parse(mockFetch.mock.calls[1][1].body as string)).toEqual({

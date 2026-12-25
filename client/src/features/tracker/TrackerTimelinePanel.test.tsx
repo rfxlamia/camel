@@ -15,12 +15,14 @@ import type { TrackerProject, WorkItem } from "./trackerTypes";
 const createTrackerPhase = vi.fn();
 const listTrackerDependencies = vi.fn();
 const listTrackerBaselines = vi.fn();
+const getTrackerBaseline = vi.fn();
 vi.mock("../../api", async () => ({
 	ApiError: (await import("../../shared/apiRequest")).ApiError,
 	api: {
 		listTrackerDependencies: (...a: unknown[]) => listTrackerDependencies(...a),
 		createTrackerPhase: (...a: unknown[]) => createTrackerPhase(...a),
 		listTrackerBaselines: (...a: unknown[]) => listTrackerBaselines(...a),
+		getTrackerBaseline: (...a: unknown[]) => getTrackerBaseline(...a),
 	},
 }));
 
@@ -354,6 +356,56 @@ describe("TrackerTimelinePanel baselines (#412)", () => {
 		renderPanel();
 		expect(
 			await screen.findByRole("combobox", { name: "Compare with" }),
+		).toBeTruthy();
+	});
+
+	it("compares the whole project while a filter hides Tasks", async () => {
+		const summary = {
+			id: 1,
+			name: "Kickoff",
+			createdAt: "2026-12-01T10:00:00.000Z",
+			savedBy: "Jane",
+		};
+		listTrackerBaselines.mockResolvedValue({ baselines: [summary] });
+		getTrackerBaseline.mockResolvedValue({
+			...summary,
+			phases: [],
+			tasks: [
+				{
+					id: 4,
+					key: "BL-4",
+					title: "Hidden",
+					phaseId: null,
+					startDate: null,
+					endDate: null,
+					canceled: false,
+				},
+			],
+		});
+		const hidden = {
+			id: 4,
+			key: "BL-4",
+			title: "Hidden",
+			phaseId: null,
+			assignees: [],
+			status: { category: "started" },
+		} as unknown as WorkItem;
+		render(
+			<TrackerTimelinePanel
+				workspaceId={7}
+				project={project}
+				itemsByPhase={new Map()}
+				allItemsByPhase={new Map([[null, [hidden]]])}
+				onReload={onReload}
+				onAddTask={onAddTask}
+			/>,
+		);
+		fireEvent.change(
+			await screen.findByRole("combobox", { name: "Compare with" }),
+			{ target: { value: "1" } },
+		);
+		expect(
+			await screen.findByText("Nothing has changed since this baseline."),
 		).toBeTruthy();
 	});
 });
