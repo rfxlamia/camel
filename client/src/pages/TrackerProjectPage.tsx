@@ -223,7 +223,15 @@ export default function TrackerProjectPage() {
 					)}
 					{view === "overview" && (
 						<div className="col-span-full min-w-0">
-							<ProjectOverview project={project} items={projectItems} />
+							<ProjectOverview
+								project={project}
+								items={projectItems}
+								workspaceId={activeWorkspaceId}
+								onSaved={data.updateProjectInState}
+								onReload={loadData}
+								onRefusal={data.showRefusal}
+								showToast={showToast}
+							/>
 						</div>
 					)}
 					{view === "list" && (

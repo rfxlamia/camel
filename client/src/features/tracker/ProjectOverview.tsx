@@ -1,12 +1,22 @@
+import { useId, useRef, useState } from "react";
+import { ApiError, api } from "../../api";
 import { formatDueRange } from "../../shared/boardViewUtils";
+import type { ShowToast } from "../../shared/ToastContext";
 import { rollup } from "../../shared/trackerRollup";
+import { FormField, Textarea } from "../../shared/ui";
 import TrackerProgressBar from "./TrackerProgressBar";
+import { primaryButtonClass } from "./trackerDialogButtons";
 import type { TrackerItem, TrackerProject } from "./trackerTypes";
 
 interface Props {
 	project: TrackerProject;
 	/** Loaded project items from before the epic and sprint filters. */
 	items: TrackerItem[];
+	workspaceId?: number | null;
+	onSaved?: (updated: TrackerProject) => void;
+	onReload?: () => Promise<unknown> | void;
+	onRefusal?: (err: unknown) => Promise<boolean>;
+	showToast?: ShowToast;
 }
 
 /** One row per assignee id, in the order the items first name them. */
@@ -49,23 +59,112 @@ function Names({
 }
 
 /** Facts of one project: dates, people, description, and the existing rollup. */
-export function ProjectOverview({ project, items }: Props) {
-	const dates = formatDueRange(project.startDate, project.endDate);
+export function ProjectOverview({
+	project,
+	items,
+	workspaceId,
+	onSaved,
+	onReload,
+	onRefusal,
+	showToast,
+}: Props) {
 	const description = project.description ?? "";
+	const [draft, setDraft] = useState(description);
+	const draftRef = useRef(draft);
+	const baselineRef = useRef(description);
+	const lastPropRef = useRef(description);
+	const seenIdRef = useRef(project.id);
+	const renderedIdRef = useRef(project.id);
+	const savingRef = useRef(false);
+	const fieldId = useId();
+	draftRef.current = draft;
+	renderedIdRef.current = project.id;
+
+	if (seenIdRef.current !== project.id) {
+		seenIdRef.current = project.id;
+		lastPropRef.current = description;
+		baselineRef.current = description;
+		if (draft !== description) setDraft(description);
+	} else if (lastPropRef.current !== description) {
+		const previous = baselineRef.current;
+		lastPropRef.current = description;
+		baselineRef.current = description;
+		if (draft === previous) setDraft(description);
+	}
+
+	const dates = formatDueRange(project.startDate, project.endDate);
 	const managers = (project.managers ?? []).map((manager) => ({
 		id: manager.userId,
 		displayName: manager.displayName,
 	}));
 
+	const save = async () => {
+		if (workspaceId == null || savingRef.current) return;
+		const savedId = project.id;
+		const sent = draftRef.current;
+		savingRef.current = true;
+		try {
+			const updated = await api.updateTrackerProject(workspaceId, savedId, {
+				name: project.name,
+				version: project.version,
+				description: sent,
+			});
+			if (renderedIdRef.current === savedId) {
+				baselineRef.current = updated.description ?? "";
+				if (draftRef.current === sent) setDraft(updated.description ?? "");
+			}
+			onSaved?.(updated);
+		} catch (err) {
+			if (err instanceof ApiError && err.code === "version_conflict") {
+				showToast?.(
+					"Someone else updated this project first — refreshed.",
+					"warning",
+				);
+				await onReload?.();
+			} else if (!(await onRefusal?.(err))) {
+				const message =
+					err instanceof ApiError && err.status >= 400 && err.status < 500
+						? err.message
+						: "Couldn't save the description. Check your connection and try again.";
+				showToast?.(message, "error");
+			}
+		} finally {
+			savingRef.current = false;
+		}
+	};
+
 	return (
 		<div className="flex flex-col gap-6 px-4 py-4 md:px-6">
-			<section aria-label="Description">
-				<p
-					className={`max-w-prose whitespace-pre-wrap text-sm wrap-anywhere ${description ? "text-content" : "text-muted"}`}
-				>
-					{description || "No description yet."}
-				</p>
-			</section>
+			{project.canManage === true ? (
+				<div className="flex max-w-prose flex-col items-start gap-2">
+					<FormField id={fieldId} label="Description">
+						{(field) => (
+							<Textarea
+								{...field}
+								value={draft}
+								rows={4}
+								onChange={(event) => setDraft(event.target.value)}
+								className="w-full"
+							/>
+						)}
+					</FormField>
+					<button
+						type="button"
+						className={primaryButtonClass}
+						onClick={() => void save()}
+					>
+						Save description
+					</button>
+				</div>
+			) : (
+				<section aria-label="Description">
+					<p
+						className={`max-w-prose whitespace-pre-wrap text-sm wrap-anywhere ${description ? "text-content" : "text-muted"}`}
+					>
+						{description || "No description yet."}
+					</p>
+				</section>
+			)}
 			{dates !== null && (
 				<section aria-label="Dates">
 					<p className="text-content text-sm">{dates}</p>

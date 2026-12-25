@@ -2037,10 +2037,20 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			}),
 		]);
 		render(<TrackerProjectPage />, ["/projects/1?view=overview&epic=40"]);
-		expect(await screen.findByText("No description yet.")).toBeTruthy();
+		expect(
+			await screen.findByRole("textbox", { name: "Description" }),
+		).toBeTruthy();
+		expect(screen.queryByText("No description yet.")).toBeNull();
 		expect(screen.getByText("Kept")).toBeTruthy();
 		expect(screen.getByText("Ada")).toBeTruthy();
 		expect(screen.queryByTestId("phase-Persiapan")).toBeNull();
+	});
+
+	it("shows Overview for ?view=overview to a member without an editor", async () => {
+		mockListTrackerProjects.mockResolvedValue([member]);
+		render(<TrackerProjectPage />, ["/projects/1?view=overview"]);
+		expect(await screen.findByText("No description yet.")).toBeTruthy();
+		expect(screen.queryByRole("textbox", { name: "Description" })).toBeNull();
 	});
 
 	it("opens this project's Board from ?view=board, without the phase list", async () => {
