@@ -95,7 +95,10 @@ export function withMarks(
 	});
 }
 
-/** The same marks on the assignee choices of the title "@" menu. */
+/**
+ * The same marks on the assignee choices of the title "@" menu, whose popover
+ * shows an option's `hint`.
+ */
 export function withFieldMarks(
 	fields: TaskFieldCommandDefinition[],
 	marks: ReadonlyMap<number, string>,

@@ -89,8 +89,8 @@ describe("useAssignmentMarks", () => {
 			[field("assigneeIds"), field("labelIds")],
 			new Map([[2, "Unavailable"]]),
 		);
-		expect(assignee.options[0].hint).toBe("Unavailable");
-		expect(label.options[0].hint).toBeUndefined();
+		expect(assignee.options[0]).toMatchObject({ hint: "Unavailable" });
+		expect(label.options[0]).not.toHaveProperty("hint");
 	});
 
 	it("sets the mark on the member's option only", () => {

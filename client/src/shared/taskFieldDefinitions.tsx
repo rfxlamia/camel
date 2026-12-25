@@ -34,7 +34,6 @@ export type TaskFieldCatalogState =
 export interface TaskFieldOption {
 	id: string;
 	label: string;
-	hint?: string;
 	icon?: ReactNode;
 }
 
