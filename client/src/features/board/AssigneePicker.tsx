@@ -180,16 +180,18 @@ export function AssigneePicker({ cardId, members, value, onChange }: Props) {
 											name={m.displayName}
 											size={28}
 										/>
-										<span className="min-w-0 flex-1 truncate font-medium">
-											{m.displayName}
-										</span>
-										{marks.has(m.userId) && (
-											<span
-												className={`${tagClass} shrink-0 bg-warning-100 text-warning-900`}
-											>
-												{marks.get(m.userId)}
+										<span className="min-w-0 flex-1">
+											<span className="block truncate font-medium">
+												{m.displayName}
 											</span>
-										)}
+											{marks.has(m.userId) && (
+												<span
+													className={`${tagClass} whitespace-nowrap bg-warning-100 text-warning-900`}
+												>
+													{marks.get(m.userId)}
+												</span>
+											)}
+										</span>
 										<span className="shrink-0 text-xs text-neutral-500">
 											@{m.username}
 										</span>
