@@ -251,6 +251,7 @@ export function TrackerPlanningPanel({
 			<TrackerEndedSprints
 				workspaceId={workspaceId}
 				sprints={projectSprints.sprints}
+				estimatesOn={project.timeEstimatesEnabled ?? false}
 			/>
 			{dialog === "create" && (
 				<TrackerEpicDialog

@@ -91,6 +91,32 @@ export type SprintBurndown = {
 	days: BurndownDay[];
 };
 
+/** One ended sprint in the trends (#413). */
+export type TrendSprint = {
+	id: number;
+	name: string;
+	plannedEndDate: string;
+	/** "YYYY-MM-DD" in the sprint's recorded zone. */
+	endedDay: string;
+	endedEarly: boolean;
+	completed: number;
+	/** Null while estimates are off or none were recorded; see `minutes`. */
+	effort: EstimateFigures | null;
+};
+export type SprintTrends = {
+	timeEstimatesOn: boolean;
+	/** Oldest first. */
+	sprints: TrendSprint[];
+	/** Over the sprints not ended early. */
+	average: {
+		sprints: number;
+		tasks: number | null;
+		timeSprints: number;
+		minutes: number | null;
+		missing: number;
+	};
+};
+
 /** The figures of a running sprint (#411), calculated by the server. */
 export type SprintReport = {
 	days: {
@@ -212,6 +238,11 @@ export function createTrackerSprintApi(request: ApiRequest) {
 		getSprintBurndown: (workspaceId: number, id: number) =>
 			request<SprintBurndown>(
 				`/workspaces/${workspaceId}/tracker/sprints/${id}/burndown`,
+			),
+
+		getSprintTrends: (workspaceId: number, projectId: number) =>
+			request<SprintTrends>(
+				`/workspaces/${workspaceId}/tracker/projects/${projectId}/sprint-trends`,
 			),
 
 		moveTaskInSprint: (

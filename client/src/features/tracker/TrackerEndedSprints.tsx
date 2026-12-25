@@ -5,6 +5,7 @@ import { buttonSecondaryClass, tagClass } from "../../shared/atomClasses";
 import { describeEndedEstimate, describeEndedTotal } from "./estimateTime";
 import { TrackerBurndown } from "./TrackerBurndown";
 import { plannedDates } from "./TrackerSprintSection";
+import { TrackerSprintTrends } from "./TrackerSprintTrends";
 import type { SprintHistory, SprintHistoryTask } from "./trackerSprintApi";
 import type { TrackerSprint } from "./trackerTypes";
 
@@ -181,10 +182,12 @@ function EndedSprint({
 export function TrackerEndedSprints({
 	workspaceId,
 	sprints,
+	estimatesOn,
 }: {
 	workspaceId: number;
 	/** All sprints of the project, in the server's order. */
 	sprints: TrackerSprint[];
+	estimatesOn: boolean;
 }) {
 	const headingId = useId();
 	const ended = sprints.filter((sprint) => sprint.state === "ended");
@@ -194,6 +197,12 @@ export function TrackerEndedSprints({
 			<h2 id={headingId} className="font-bold text-content text-md">
 				Ended sprints
 			</h2>
+			<TrackerSprintTrends
+				workspaceId={workspaceId}
+				projectId={ended[0].projectId}
+				endedIds={ended.map(({ id }) => id).join(",")}
+				estimatesOn={estimatesOn}
+			/>
 			<ul className="flex flex-col gap-3">
 				{ended.map((sprint) => (
 					<EndedSprint

@@ -12,16 +12,13 @@ import {
 	YAxis,
 } from "recharts";
 import { type BurndownPoint, burndownPoints } from "./burndownModel";
+import {
+	CHART_COLORS as COLORS,
+	stripedSwatch,
+	stripes,
+	CHART_TICK as TICK,
+} from "./trackerChart";
 import type { SprintBurndown } from "./trackerSprintApi";
-
-const COLORS = {
-	remaining: "var(--chart-throughput)",
-	completed: "var(--chart-wip)",
-	added: "var(--chart-cycle-time)",
-	takenOut: "var(--chart-lead-time)",
-	grid: "var(--chart-grid)",
-};
-const TICK = { fill: "var(--chart-tick)", fontSize: "0.75rem" };
 
 function Legend({ unit }: { unit: string }) {
 	const swatch = "inline-block h-3 w-3 shrink-0";
@@ -46,10 +43,7 @@ function Legend({ unit }: { unit: string }) {
 				<span
 					aria-hidden="true"
 					className={swatch}
-					style={{
-						background: `repeating-linear-gradient(45deg, ${COLORS.added} 0 2px, transparent 2px 4px)`,
-						border: `1px solid ${COLORS.added}`,
-					}}
+					style={stripedSwatch(COLORS.added)}
 				/>
 				Work added, striped
 			</li>
@@ -93,7 +87,7 @@ export default function TrackerBurndownChart({
 	data: SprintBurndown;
 	sprintName: string;
 }) {
-	const stripes = useId();
+	const pattern = useId();
 	const unit = data.unit === "time" ? "hours" : "tasks";
 	return (
 		<>
@@ -104,17 +98,7 @@ export default function TrackerBurndownChart({
 						data={burndownPoints(data)}
 						margin={{ top: 5, right: 5, left: -20, bottom: 0 }}
 					>
-						<defs>
-							<pattern
-								id={stripes}
-								width={4}
-								height={4}
-								patternUnits="userSpaceOnUse"
-								patternTransform="rotate(45)"
-							>
-								<rect width={2} height={4} fill={COLORS.added} />
-							</pattern>
-						</defs>
+						{stripes(pattern, COLORS.added)}
 						<CartesianGrid stroke={COLORS.grid} vertical={false} />
 						<XAxis dataKey="label" tick={TICK} tickLine={false} />
 						<YAxis
@@ -138,7 +122,7 @@ export default function TrackerBurndownChart({
 						<Bar
 							dataKey="added"
 							isAnimationActive={false}
-							fill={`url(#${stripes})`}
+							fill={`url(#${pattern})`}
 							stroke={COLORS.added}
 						/>
 						<Bar
