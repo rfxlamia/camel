@@ -239,12 +239,17 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the history of a sprint", () => {
 		await q(
 			`BEGIN;
 			 ALTER TABLE cards DISABLE TRIGGER cards_check_subtask;
+			 ALTER TABLE cards DISABLE TRIGGER cards_check_epic;
 			 UPDATE cards SET item_type = 'subtask', parent_id = ${d.id}, project_id = NULL,
 			   epic_id = NULL, phase_id = NULL, sprint_id = NULL, sprint_position = NULL
 			 WHERE id = ${a.id};
+			 ALTER TABLE cards ENABLE TRIGGER cards_check_epic;
 			 ALTER TABLE cards ENABLE TRIGGER cards_check_subtask;
 			 COMMIT`,
 		);
+		expect(
+			await q("SELECT item_type FROM cards WHERE id = $1", [a.id]),
+		).toEqual([{ item_type: "subtask" }]);
 		await q("DELETE FROM cards WHERE id = $1", [c.id]);
 		expect((await history()).body).toEqual(before);
 		expect(await ended()).toEqual(sprints);

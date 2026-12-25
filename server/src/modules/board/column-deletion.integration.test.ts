@@ -165,6 +165,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("column deletion", () => {
 		const first = await addCard(review, "in_progress", 1);
 		const sub = await addSubtask(first, review, 150, "in_progress");
 		const last = await addCard(review, "in_progress", 2);
+		expect((await preview(review)).cards).toContainEqual(
+			expect.objectContaining({ id: sub, type: "subtask" }),
+		);
 
 		const res = await confirm(review, [first, sub, last], destination);
 
