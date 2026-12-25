@@ -5,11 +5,12 @@
 // Also checks #479: the workspace entry is called Tasks, an old card link
 // opens it, and a project filter holds across Board, List and Timeline.
 // And #480: a project's own Board shares the workspace's columns and moves.
+// And #490: tasks without a column show in every view of workspace Tasks.
 //
 // Needs a running Camel (client + server) with the seeded demo account able to
 // sign in, as the UI screenshots workflow sets up, and DATABASE_URL for that
-// stack's own database: only old tasks have no column, so the #480 test takes
-// it from its own task directly.
+// stack's own database: only old tasks have no column, so the #480 and #490
+// tests take it from their own tasks directly.
 // Usage: BASE_URL=http://127.0.0.1:5173 DATABASE_URL=... npm run test:e2e
 
 import assert from "node:assert/strict";
@@ -78,6 +79,63 @@ async function createCard(data) {
 	assert.equal(res.status(), 201, `creating "${data.title}" should succeed`);
 	cardIds.push((await res.json()).id);
 }
+
+async function json(path) {
+	const res = await page.request.get(wsApi(path));
+	assert.equal(res.status(), 200, `GET ${path} should succeed`);
+	return res.json();
+}
+
+/**
+ * Creates a task and takes its column away. That sends no event, so an open
+ * page still has it in its column. Returns its key.
+ */
+async function createUnplaced(data) {
+	await createCard({ columnId, ...data });
+	const id = cardIds.at(-1);
+	const { key } = (await json("/work-items")).find((item) => item.id === id);
+	const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+	await db.connect();
+	try {
+		const { rowCount } = await db.query(
+			"UPDATE cards SET column_id = NULL WHERE id = $1 AND title = $2",
+			[id, data.title],
+		);
+		assert.equal(rowCount, 1, "one task should lose its column");
+	} finally {
+		await db.end();
+	}
+	// Not a card any more: `deleteTask` removes it.
+	cardIds.pop();
+	return key;
+}
+
+const deleteTask = async (key) =>
+	page.request
+		.delete(wsApi(`/work-items/${key}`), {
+			headers: await csrfHeaders(),
+			data: {},
+		})
+		.catch(() => undefined);
+
+/** Collects the page's writes to tasks; `stop` ends it. */
+function logTaskWrites() {
+	const writes = [];
+	const log = (request) => {
+		const { pathname } = new URL(request.url());
+		if (
+			request.method() !== "GET" &&
+			/\/(cards|work-items|tracker\/items)(\/|$)/.test(pathname)
+		)
+			writes.push(`${request.method()} ${pathname}`);
+	};
+	page.on("request", log);
+	return { writes, stop: () => page.off("request", log) };
+}
+
+const region = (name) => page.getByRole("region", { name, exact: true });
+const inColumn = (column, title) =>
+	region(column).getByText(title, { exact: true });
 
 const filterTrigger = () => page.getByRole("button", { name: /^Filters/ });
 // The filters sit behind the toolbar's Filters trigger; open it when closed.
@@ -564,6 +622,8 @@ async function gotoMyWork() {
 
 async function gotoBoard() {
 	await mainNav().getByRole("link", { name: "Tasks", exact: true }).click();
+	// A project page has Filters too, so wait until it is really gone.
+	await tasksHeading().waitFor();
 	await page.getByRole("button", { name: /^Filters/ }).waitFor();
 }
 
@@ -828,15 +888,134 @@ test("a project filter holds across Board, List and Timeline (#479)", async () =
 	await shown(LABELED_TITLE);
 });
 
+// #490: a task without a column shows in every view of workspace Tasks, follows
+// the filters there, and stays without one. Inside-the-app navigation only.
+test("tasks without a column show in Board, List and Timeline, and looking places none (#490)", async () => {
+	const DATED = `E2E dated without column ${STAMP}`;
+	const PLAIN = `E2E plain without column ${STAMP}`;
+	const viewTab = (name) => page.getByRole("tab", { name, exact: true });
+	const list = page.getByTestId("list-view");
+	const timeline = page.getByTestId("board-timeline");
+	const bar = timeline
+		.getByRole("group", { name: "Unplaced", exact: true })
+		.getByRole("button", { name: new RegExp(`^${DATED}: `) });
+	/** Where each view shows the dated and the plain task. */
+	const places = {
+		Board: [inColumn("Unplaced", DATED), inColumn("Unplaced", PLAIN)],
+		Timeline: [
+			bar,
+			region("Unscheduled").getByRole("button", { name: PLAIN, exact: true }),
+		],
+		List: [
+			list.getByText(DATED, { exact: true }),
+			list.getByText(PLAIN, { exact: true }),
+		],
+	};
+	const closeFilters = async () => {
+		await page.keyboard.press("Escape");
+		await page
+			.getByRole("group", { name: "Filter cards" })
+			.waitFor({ state: "detached" });
+	};
+	const keys = [];
+	const rows = async () =>
+		(await json("/work-items"))
+			.filter(({ key }) => keys.includes(key))
+			.map(({ key, columnId, position, version, status }) => ({
+				key,
+				columnId: columnId ?? null,
+				position,
+				version,
+				status: status.name,
+			}));
+
+	assert.ok(process.env.DATABASE_URL, "this test needs DATABASE_URL");
+	await gotoBoard();
+	const label = (await json("/tracker/vocabularies?kind=label")).find(
+		({ name }) => name === LABEL_NAME,
+	);
+	let log;
+	try {
+		keys.push(
+			await createUnplaced({ title: DATED, projectId, labelIds: [label.id] }),
+		);
+		keys.push(await createUnplaced({ title: PLAIN }));
+		const dated = await page.request.patch(wsApi(`/work-items/${keys[0]}`), {
+			headers: await csrfHeaders(),
+			data: { version: 1, endDate: todayIn(timezone) },
+		});
+		assert.equal(dated.status(), 200, "dating the task should succeed");
+		// Losing a column sent no event, so come back to a Tasks that loads anew.
+		await gotoMyWork();
+		await gotoBoard();
+		const before = await rows();
+		assert.deepEqual(
+			before.map((row) => row.columnId),
+			[null, null],
+		);
+		log = logTaskWrites();
+
+		for (const [view, both] of Object.entries(places)) {
+			await viewTab(view).click();
+			for (const task of both) await task.waitFor();
+			if (view !== "Board") continue;
+			assert.equal(
+				await page.locator("main section h2").first().textContent(),
+				"Unplaced",
+			);
+			assert.equal(
+				await region("Unplaced")
+					.locator('[aria-roledescription="sortable"]')
+					.count(),
+				0,
+				"a task without a column should not be draggable",
+			);
+		}
+
+		for (const chip of [
+			labelChip,
+			projectChip,
+			async () =>
+				(await filters()).getByRole("button", { name: "Due this week" }),
+		]) {
+			await (await chip()).click();
+			await closeFilters();
+			for (const [view, [match, other]] of Object.entries(places)) {
+				await viewTab(view).click();
+				await match.waitFor();
+				await other.waitFor({ state: "detached" });
+			}
+			await activeFilters().getByRole("button", { name: "Clear all" }).click();
+		}
+
+		await viewTab("Timeline").click();
+		await bar.click();
+		await page.waitForURL((url) => url.pathname === `/tracker/${keys[0]}`);
+		await page.goBack();
+		await bar.waitFor();
+
+		assert.deepEqual(log.writes, [], "looking around should save nothing");
+		assert.deepEqual(await rows(), before);
+	} finally {
+		log?.stop();
+		for (const key of keys) await deleteTask(key);
+		// Leave Tasks as the next test expects it: Board view, no filter.
+		await page.keyboard.press("Escape");
+		await gotoBoard();
+		await viewTab("Board").click();
+		const clear = page.getByRole("button", { name: "Clear all", exact: true });
+		if (await clear.isVisible()) await clear.click();
+	}
+	await shown(LABELED_TITLE);
+	await region("Unplaced").waitFor({ state: "detached" });
+});
+
 // #480: a project's Board is the workspace Board limited to that project. Same
 // columns, same moves, and nothing but a move ever places a task. Inside-the-app
 // navigation only, like the tests above.
 test("a project Board shares columns and moves with Tasks, and places nothing by itself (#480)", async () => {
 	const SECOND_TITLE = `E2E second project card ${STAMP}`;
 	const UNPLACED_TITLE = `E2E unplaced task ${STAMP}`;
-	const region = (name) => page.getByRole("region", { name, exact: true });
-	const inColumn = (column, title) =>
-		region(column).getByText(title, { exact: true });
 	const viewButton = (name) =>
 		page
 			.getByRole("group", { name: "View", exact: true })
@@ -863,11 +1042,6 @@ test("a project Board shares columns and moves with Tasks, and places nothing by
 	const at = (path) =>
 		page.waitForURL((url) => url.pathname + url.search === path);
 	const projectBoard = `/projects/${projectId}?view=board`;
-	const json = async (path) => {
-		const res = await page.request.get(wsApi(path));
-		assert.equal(res.status(), 200, `GET ${path} should succeed`);
-		return res.json();
-	};
 	const projectRows = async () =>
 		(await json("/work-items"))
 			.filter((item) => item.projectId === projectId)
@@ -923,35 +1097,11 @@ test("a project Board shares columns and moves with Tasks, and places nothing by
 	}
 
 	assert.ok(process.env.DATABASE_URL, "this test needs DATABASE_URL");
-	const writes = [];
-	const logWrites = (request) => {
-		const { pathname } = new URL(request.url());
-		if (
-			request.method() !== "GET" &&
-			/\/(cards|work-items|tracker\/items)(\/|$)/.test(pathname)
-		)
-			writes.push(`${request.method()} ${pathname}`);
-	};
 	const [cardId] = cardIds;
 	let unplacedKey;
+	let log;
 	try {
-		await createCard({ columnId, title: UNPLACED_TITLE, projectId });
-		// Not a card any more once its column is gone, so not in cardIds.
-		const unplacedId = cardIds.pop();
-		unplacedKey = (await json("/work-items")).find(
-			(item) => item.title === UNPLACED_TITLE,
-		).key;
-		const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
-		await db.connect();
-		try {
-			const { rowCount } = await db.query(
-				"UPDATE cards SET column_id = NULL WHERE id = $1 AND title = $2",
-				[unplacedId, UNPLACED_TITLE],
-			);
-			assert.equal(rowCount, 1, "one task should lose its column");
-		} finally {
-			await db.end();
-		}
+		unplacedKey = await createUnplaced({ title: UNPLACED_TITLE, projectId });
 		// Its event also makes the open board forget the task above.
 		await createCard({ columnId, title: SECOND_TITLE, projectId });
 
@@ -966,7 +1116,8 @@ test("a project Board shares columns and moves with Tasks, and places nothing by
 			(item) => item.title === LABELED_TITLE,
 		).key;
 		const row = (rows) => rows.find(({ key }) => key === cardKey);
-		page.on("request", logWrites);
+		log = logTaskWrites();
+		const { writes } = log;
 
 		// Old and new links, and the view switch.
 		await goInApp(`/tracker/p/${projectId}?view=board`);
@@ -1098,14 +1249,8 @@ test("a project Board shares columns and moves with Tasks, and places nothing by
 		await inColumn("Unplaced", UNPLACED_TITLE).waitFor();
 		assert.deepEqual(places(await projectRows()), places(returned));
 	} finally {
-		page.off("request", logWrites);
-		if (unplacedKey)
-			await page.request
-				.delete(wsApi(`/work-items/${unplacedKey}`), {
-					headers: await csrfHeaders(),
-					data: {},
-				})
-				.catch(() => undefined);
+		log?.stop();
+		if (unplacedKey) await deleteTask(unplacedKey);
 		// Leave Tasks as the next test expects it: Board view, no filter.
 		await page.keyboard.press("Escape");
 		await gotoBoard();

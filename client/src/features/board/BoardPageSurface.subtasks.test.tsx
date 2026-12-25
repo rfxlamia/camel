@@ -209,6 +209,7 @@ async function drag(active: number, target: string) {
 
 beforeEach(() => {
 	workspace.viewMode = "board";
+	vi.spyOn(api, "listWorkItems").mockResolvedValue([]);
 	vi.spyOn(api, "getWorkspaceMembers").mockResolvedValue({ members: [] });
 	vi.spyOn(api, "listTrackerVocabularies").mockResolvedValue([]);
 	vi.spyOn(api, "listTrackerProjects").mockResolvedValue([]);

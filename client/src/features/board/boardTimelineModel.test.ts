@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import type { WorkItem } from "../tracker";
 import {
 	buildBoardTimeline,
 	cardDates,
 	cardPercent,
 	cardRescheduleChange,
+	unplacedTimelineTask,
 	unscheduledCards,
 } from "./boardTimelineModel";
 import type { Card, Column } from "./boardTypes";
@@ -181,6 +183,33 @@ describe("unscheduledCards", () => {
 			}),
 		]);
 		expect(cards.map((c) => c.id)).toEqual([1, 4, 5]);
+	});
+});
+
+describe("unplacedTimelineTask (#490)", () => {
+	const item = {
+		id: 9,
+		key: "CAM-9",
+		source: "tracker",
+		title: "Old idea",
+		assignees: [],
+	} as unknown as WorkItem;
+
+	it("reads the due date from its end date and done from its completion", () => {
+		const task = unplacedTimelineTask({
+			...item,
+			startDate: "2026-12-08",
+			endDate: "2026-12-10",
+			completedAt: "2026-12-10T08:00:00Z",
+		});
+		expect(cardDates(task)).toEqual({ start: "2026-12-08", end: "2026-12-10" });
+		expect(cardPercent(task)).toBe(100);
+	});
+
+	it("is undated and open when the item says nothing", () => {
+		const task = unplacedTimelineTask(item);
+		expect(cardDates(task)).toBeNull();
+		expect(cardPercent(task)).toBe(0);
 	});
 });
 

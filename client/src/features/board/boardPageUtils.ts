@@ -6,7 +6,7 @@ export const cardKeyboardDragCodes = {
 	cancel: ["Escape"],
 };
 
-/** The droppable of a project Board's Unplaced group (#480). */
+/** The droppable of the Board's Unplaced group (#480). */
 export const UNPLACED_DROP_ID = "unplaced";
 
 export function cardIdFrom(dndId: string | number): number | null {

@@ -22,7 +22,7 @@ type Args = Parameters<CollisionDetection>[0];
  * reflow, so the choice can't flip back. With the pointer in the gap next to
  * the card's column the card stays there; outside every column it goes to the
  * nearest one. Inside the chosen column, `closestCorners` picks the card as
- * before. Over a project Board's Unplaced group (#480), which comes first, or
+ * before. Over the Board's Unplaced group (#480), which comes first, or
  * anywhere left of it, nothing is hit, so the card goes back: a task cannot
  * lose its column by dragging. Keyboard drags (no pointer) keep plain `closestCorners`.
  */
