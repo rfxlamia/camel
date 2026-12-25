@@ -35,7 +35,7 @@ Run steps 2 and 3 first, so the user sees the full picture. Then give the PR lin
 
 The audited commit is the last commit that changed code. For that commit, confirm:
 
-- [ ] `make test-gate` passed.
+- [ ] `make test-gate` passed. Not needed when the branch changes only Markdown files.
 - [ ] The audit of close-out step 2 passed.
 - [ ] The bug hunt and the [code review](references/code-review.md) are done, and every blocking finding is fixed. They run once per PR, so the PR body may cite an earlier commit for these two. Not needed when the branch changes only Markdown files.
 - [ ] Every comment from a person is answered or handled.

@@ -69,4 +69,4 @@ Server tests can load `server/.env` through application imports. Inspect only th
 ANTHROPIC_THINKING_ENABLED=true make test-focused WORKSPACE=server FILE=src/modules/agent/llm.test.ts
 ```
 
-After the focused regression passes, run the default server, client, and repository guard suites once, at the closing gate before a PR, with `make test-gate` (the same suites as `make test` with a cross-worktree lock). Integration tests gated by environment variables are opt-in.
+After the focused regression passes, run the default server, client, and repository guard suites once, at the closing gate before a PR, with `make test-gate` (the same suites as `make test` with a cross-worktree lock). A branch that changes only Markdown files skips it. Integration tests gated by environment variables are opt-in.
