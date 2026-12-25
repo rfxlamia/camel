@@ -25,7 +25,7 @@ Option A. A completed Task always counts, also in the newest 7 days and in `GET 
 | AC1 | A Task that was completed counts in the week it was completed, also after it is deleted, converted to an Epic or Subtask, restored or purged. This includes the newest week and `GET /metrics`. A later reopen of the Task by a member drops the completion, as for a Task that was never deleted. | integration test comparing metrics and history before and after; a reopen after restore | PASS | `metrics-past.integration.test.ts` 14 passed (delete, restore, reopen, Subtask and Epic and back, column deletion, purge) @ 3bcb4854 |
 | AC2 | Work in progress at the end of a past week stays the same after such a change. The newest week's work in progress, `wipCount` and lists show live work only. A hard delete of an already deleted row keeps its original deletion time. | same; a column deletion over an already deleted card | PASS | same suite: restored-week, first-time Task and column-deletion cases; 14 passed @ 3bcb4854 |
 | AC3 | Nothing is counted twice, also after delete and restore, or conversion there and back. | same | PASS | same suite: delete and restore twice, conversion and back; `flow-records.test.ts` 7 passed @ 3bcb4854 |
-| AC4 | Closed sprint results stay the same. Activity entries and their source stay the same after deletion, restore, conversion and purge of work items; a deleted card's title is hidden. | integration test comparing sprint history, both `/activity` feeds, the agent and chat activity readers | PASS | feed, agent and chat suites and sprint-history suite pass @ d8ec5f03; column and agent-board deletion are #472 |
+| AC4 | Closed sprint results stay the same. Activity entries and their source stay the same after deletion, restore, conversion and purge of work items; a deleted card's title is hidden. | integration test comparing sprint history, both `/activity` feeds, the agent and chat activity readers | FAILING (owner question open: source after conversion) | second audit on fdb21e99: MET except the unified-feed source after a later conversion, see "Open question (conversion and source)" |
 | AC5 | Tasks deleted before this change are treated the same way as far as their rows allow, and the migration does not rewrite stored rows. | integration test on rows deleted without any new record; migration run twice | PASS | same suite: rows deleted without a period; schema objects dropped, deleted rows seeded, `make db-migrate` twice: `cards` checksum unchanged and 0 periods @ 3bcb4854 |
 
 Restore, conversion and purge do not exist yet, so they are proved with rows changed directly in the test database.
@@ -61,6 +61,10 @@ For the follow-ups:
 
 Deleting a board column or an agent board hard-deletes its cards, and `card_events` cascades (`schema.sql:29-31`), so those feed entries disappear. This predates the branch, #557 leaves column deletion out of scope, and #472 replaces it with retiring columns. Past figures are already kept for these deletions. Does the owner accept that AC4 covers delete, restore, conversion and purge of work items, and leaves column and agent-board deletion to #472 (recommended)? A fix here would change a foreign key, which is not additive.
 
+## Open question (conversion and source, AC4)
+
+The unified feed derives an entry's `source` from the card's current column, as on main. After a conversion that places or unplaces a card, earlier entries can change source: an Epic's entries read `board` once it becomes a placed Task. No product code converts items yet (#556), and no client reads `/activity/unified`. The periods cannot settle it, because a Subtask can be placed on a board. An exact fix stores the placement on each new `card_events` row (additive column and trigger). Recommended: amend AC4 to leave the source after a conversion to #556.
+
 ## Why a table and triggers (design question, 2026-12-25)
 
 Is `card_flow_absences` with triggers the smallest design? Yes (independent plan review).
@@ -77,6 +81,7 @@ Is `card_flow_absences` with triggers the smallest design? Yes (independent plan
 | C2 | Absence table and triggers: restore, conversion and hard delete keep past figures | AC1, AC2, AC3, AC5 | — | DONE | 3bcb4854 |
 | C3 | All feeds keep their entry set and source for deleted and converted items; prove closed sprint results | AC4 | — | DONE | ee09ff3d |
 | C4 | Hardening: a deleted card's title stays hidden in every feed reader, as on main | — | AC4 | DONE | d8ec5f03 |
+| C5 | Hardening: audit finding (entry written as the card left the board); test files moved to stay at 20 files | — | AC4 | DONE | see log |
 
 ## Log
 
@@ -99,6 +104,11 @@ Is `card_flow_absences` with triggers the smallest design? Yes (independent plan
 - 2026-12-25 C4 plan reviewed (APPROVED, no CRITICAL; two warnings applied: this amendment, exact titles per feed). Plan: restore main's live-title join in the board feed, agent and chat readers and the unified feed; keep the unified source rule; tests first.
 - 2026-12-25 C4 DONE d8ec5f03. Verify: the feed, agent and chat tests failed first; then `activity-feed-merged` 2, agent and chat column-less 4 each, `work-items.merged` 5 (`TZ=UTC`) passed; `make check` and `make typecheck` clean.
 - Already on main, not widened: earlier entries of a deleted card fall back to the title recorded in their payload, and the delete entries record it (`modules/board/cards-delete.ts:70`, `modules/tracker/tracker-item-delete.ts:85`, `modules/tracker/tracker-project-delete.ts:116`).
+- 2026-12-25 Close-out round 1 on a3780c56: `make test-gate` passed; five integration files passed; code review PASS (two notes); bug hunt: no findings; AC audit: AC4 NOT MET (`<` against `left_at`).
+- 2026-12-25 C5 plan reviewed (APPROVED). `<=` with a test that failed first; the `flow-records` cases moved into `core/metrics.test.ts` and `metrics-past.test-support.ts` into its suite (20 files). `origin/main` 4e764c18 merged: fdb21e99.
+- 2026-12-25 Close-out round 2 on fdb21e99: `make test-gate` passed (server 2046 passed, 92 skipped; client 3925 passed); integration files 3, 4, 14, 4, 4 passed; AC audit: AC1, AC2, AC3, AC5 MET; AC4 NOT MET for the source after a later conversion.
+- 2026-12-25 C6 plan (judge source from closed periods) RETURNED: a placed Subtask would be relabelled. Not implemented. Stopped for the owner.
+- 2026-12-25 Filed #574 (merged work-item test fails east of UTC), with a second opinion and no duplicate.
 
 ## For close-out
 
@@ -106,5 +116,5 @@ Is `card_flow_absences` with triggers the smallest design? Yes (independent plan
 - #556: nothing to write for figures. Keep `started_at` and `done_at` on the row where the type allows it. Item history (`GET` work item events) and unified-feed entries made before an item becomes a Task can be relabelled; no client reads `/activity/unified`.
 - #557: restore clears `deleted_at` on the same row, never inserts a copy. Clearing `done_at` in a second statement after the restore counts as a reopen. A Subtask deleted before it ever was a Task, then converted while deleted and restored, would gain past weeks.
 - #559: keep the `cards` row. A hard delete keeps the figures but removes the card's `card_events`. Scrubbing must also cover titles in `card_events` payloads, and decide what a feed shows then.
-- Unfiled: `work-items.merged.integration.test.ts` "Reference workspace reads identically after merge" fails in the WIB time zone and passes with `TZ=UTC`, also without this branch's changes. It needs a second opinion before filing.
-- Not run yet: `make test-gate`, AC audit, bug hunt, code review, merge of `origin/main`.
+- Time zone failure of `work-items.merged.integration.test.ts`: filed as #574.
+- Not pushed. Remaining: the owner decision above, then the PR.
