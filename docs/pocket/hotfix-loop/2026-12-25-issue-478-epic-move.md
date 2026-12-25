@@ -116,4 +116,6 @@ Stated assumption (E2): a deleted Task loses the Epic instead of moving, because
 - 2026-12-25 H1 plan, reviewed by another reviewer (APPROVED, round 1; 2 WARNINGs: redo close-out and refresh the screenshot, add `break-words`): add "From {from} to {to}." under the Epic title in `MoveEpicText`; test first with no Tasks and no links.
 - 2026-12-25 H1 DONE c6664f25. Red: 1 failed, 7 passed; green: 8 passed. `make check`, `make typecheck` exit 0. `make test-gate` on c6664f25 exit 0 (server 1934, client 3839). Fresh audit on c6664f25: AUDIT: PASS. Dialog screenshot retaken.
 
+- 2026-12-25 CI on c8891a90: the run that finished was green, but two runs cancelled by the push and body edits left a cancelled matrix check that the merge gate counts as failed. A new ledger commit gives the gate a clean head; code is unchanged since c6664f25.
+
 ## Amendments
