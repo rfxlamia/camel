@@ -19,6 +19,19 @@ export type SprintDays = {
 const dayNumber = (date: string) =>
 	Date.parse(`${date}T00:00:00Z`) / 86_400_000;
 
+/** Every calendar day from the first to the last, both included. */
+export function calendarDays(first: string, last: string): string[] {
+	const start = dayNumber(first);
+	return Array.from(
+		{ length: Math.max(0, dayNumber(last) - start + 1) },
+		(_, i) => new Date((start + i) * 86_400_000).toISOString().slice(0, 10),
+	);
+}
+
+/** Ended on a day before its planned end date (#413). */
+export const endedEarly = (endedDay: string, endDate: string) =>
+	endedDay < endDate;
+
 export function sprintDays(
 	startDate: string,
 	endDate: string,

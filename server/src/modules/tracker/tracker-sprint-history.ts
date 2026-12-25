@@ -3,6 +3,7 @@
 import { formatCardKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
 import type { EstimateFigures } from "../../lib/work-item-estimates.js";
+import { outcomeOf, rowEstimate } from "./tracker-sprint-outcomes.js";
 import { totalEstimates } from "./tracker-sprint-progress.js";
 
 export type SprintHistoryTask = {
@@ -46,26 +47,14 @@ const readLog = (sprintId: number) =>
 		.execute();
 type LogRow = Awaited<ReturnType<typeof readLog>>[number];
 
-/** The last row of a Task decides; one that stayed ends as its last status. */
-function outcomeOf(rows: LogRow[]): SprintHistoryTask["outcome"] {
-	const last = rows[rows.length - 1].kind;
-	if (last === "removed" || last === "moved_on") return last;
-	const canceled = rows.map((row) => row.kind).lastIndexOf("canceled");
-	const completed = rows.map((row) => row.kind).lastIndexOf("completed");
-	return canceled > completed ? "canceled" : "completed";
-}
-
 /** Its estimates in order, without one saved while the sprint already ended. */
 function estimatesOf(rows: LogRow[]): EstimateFigures[] {
 	const end = rows.findIndex(
 		({ kind }) => kind === "closed" || kind === "moved_on",
 	);
 	return (end === -1 ? rows : rows.slice(0, end)).flatMap(
-		({ kind, estimate_minutes: minutes, estimate_missing: missing }) => {
-			if (missing !== null) return [{ minutes, missing }];
-			const joins = kind === "in_scope" || kind === "added";
-			return joins ? [{ minutes: null, missing: 1 }] : [];
-		},
+		({ kind, estimate_minutes: minutes, estimate_missing: missing }) =>
+			rowEstimate({ kind, minutes, missing }) ?? [],
 	);
 }
 

@@ -1794,6 +1794,10 @@ FROM tracker_projects AS p
 WHERE p.id = s.project_id AND p.time_estimates_enabled
   AND s.started_at IS NOT NULL AND s.ended_at IS NULL AND NOT s.estimates_used;
 
+-- The workspace's time zone as the sprint ended (#413), so that a later change
+-- of the setting moves none of its burndown's days. Older sprints stay empty.
+ALTER TABLE tracker_sprints ADD COLUMN IF NOT EXISTS time_zone TEXT;
+
 -- Runs at commit, when all of the change is there. One lock per workspace, held
 -- until the commit is done, orders changes that are saved at the same moment:
 -- each later one reads what the earlier ones saved, in a statement of its own.

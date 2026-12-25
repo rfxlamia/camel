@@ -6,6 +6,7 @@ import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { manageRefusal } from "./tracker-project-managers.js";
 import { trackerIdParam } from "./tracker-schemas.js";
+import { sprintBurndown } from "./tracker-sprint-burndown-read.js";
 import { endSprint } from "./tracker-sprint-end.js";
 import { sprintHistory } from "./tracker-sprint-history.js";
 import { sprintReport } from "./tracker-sprint-report.js";
@@ -191,6 +192,19 @@ trackerSprintsRouter.get(
 		const history = await sprintHistory(req.workspace!.workspaceId, id.data);
 		if (!history) return sendRefusal(res, { kind: "not_found" });
 		res.json(history);
+	},
+);
+
+/** What remained day by day (#413), of a running or ended sprint. */
+trackerSprintsRouter.get(
+	`${sprintPath}/burndown`,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const id = parseWith(sprintIdParam, req.params.id);
+		if (!id.ok) return sendValidationError(res, id.body);
+		const burndown = await sprintBurndown(req.workspace!.workspaceId, id.data);
+		if (!burndown) return sendRefusal(res, { kind: "not_found" });
+		res.json(burndown);
 	},
 );
 
