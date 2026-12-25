@@ -51,4 +51,4 @@ If it refuses because of uncommitted files, report them. Never force it. The bra
 2. Green now: go on, and handle the flaky test under "File what you find" in `AGENTS.md`.
 3. Red again: **stop the loop.** Merge nothing, even if the next PR is unrelated and green, and start no new child.
 4. You may investigate read-only, or in a new worktree. Keep the merged PR's worktree.
-5. Report the failing test, the log excerpt, whether the merged PR caused it, and one proposal: a fix, or a revert with its command (`git revert -m 1 <merge-commit>`). The user chooses. A PR that repairs `main` needs the user's approval, because the gate's `main` line stays `FAIL` until it lands.
+5. Report the failing test, the log excerpt, whether the merged PR caused it, and one proposal: a fix, or a revert with its command (`git revert -m 1 <merge-commit>`). The user chooses. You may prepare the repair as a PR while you wait. Merging it needs the user's approval, because the gate's `main` line stays `FAIL` until it lands.

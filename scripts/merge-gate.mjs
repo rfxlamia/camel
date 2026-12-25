@@ -14,35 +14,59 @@ const exec = promisify(execFile);
 const EXIT = { PASS: 0, FAIL: 1, ASK: 3, WAIT: 8 };
 const REQUIRED_CHECK = "ci-ok";
 const LEDGER = /^docs\/pocket\/hotfix-loop\/[^/]+\.md$/;
-const SCHEMA_PATHS = [
-	":(glob)server/src/db/**/*.sql",
-	"server/src/db/migrate.ts",
-	"server/src/db/migrateHelpers.ts",
-];
+const SCHEMA_SQL = /^server\/src\/db\/.+\.sql$/;
+const MIGRATION_CODE = /^server\/src\/db\/migrate(?:Helpers)?\.ts$/;
 
-// Statements that lose or rewrite stored data. Reverting the PR does not bring
-// that data back. Deliberately strict: a match inside a trigger body also asks.
+// Statements that can lose or rewrite stored data. Reverting the PR does not
+// bring that data back. Deliberately strict: DROP asks unless it targets
+// something that holds no data, and a match inside a trigger body also asks.
 const DESTRUCTIVE = [
-	/\bDROP\s+(?:TABLE|COLUMN|SCHEMA|DATABASE|TYPE)\b/gi,
-	/\bTRUNCATE\b/gi,
-	/\bDELETE\s+FROM\b/gi,
-	/\bUPDATE\s+(?:ONLY\s+)?[\w."]+\s+(?:(?:AS\s+)?\w+\s+)?SET\b/gi,
-	/\bALTER\s+(?:COLUMN\s+)?[\w"]+\s+(?:SET\s+DATA\s+)?TYPE\b/gi,
-	/\bRENAME\s+(?:TO|COLUMN|CONSTRAINT|[\w"]+\s+TO)\b/gi,
+	/(?<!\bON COMMIT )\bDROP (?!(?:CONSTRAINT|DEFAULT|NOT NULL|EXPRESSION|IDENTITY|TRIGGER|INDEX|FUNCTION|PROCEDURE|VIEW|POLICY|RULE)\b)/i,
+	/\bTRUNCATE\b/i,
+	/\bDELETE FROM\b/i,
+	/\bTHEN DELETE\b/i,
+	/\bUPDATE SET\b/i,
+	/\bUPDATE (?:ONLY )?[\w."]+ (?:\* )?(?:(?:AS )?[\w"]+ )?SET\b/i,
+	/\bALTER (?:COLUMN )?[\w"]+ (?:SET DATA )?TYPE\b/i,
+	/\bRENAME\b/i,
 ];
 
-export function findDestructive(diff) {
-	const added = diff
-		.split("\n")
-		.filter((line) => line.startsWith("+") && !line.startsWith("+++ "))
-		.map((line) => line.slice(1).replace(/--.*$/, ""))
-		.join(" ")
-		.replace(/\s+/g, " ");
-	return DESTRUCTIVE.flatMap((pattern) =>
-		[...added.matchAll(pattern)].map((match) =>
-			added.slice(match.index, match.index + 80).trim(),
-		),
-	);
+// Splits SQL into whole top-level statements, without comments and with
+// whitespace collapsed. Quoted strings and dollar-quoted bodies stay intact.
+export function splitStatements(sql) {
+	const token =
+		/--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|\$(?:[A-Za-z_]\w*)?\$|;/g;
+	const statements = [];
+	let current = "";
+	let from = 0;
+	let body = null;
+	for (const match of sql.matchAll(token)) {
+		const [text] = match;
+		current += sql.slice(from, match.index);
+		from = match.index + text.length;
+		if (text.startsWith("--") || text.startsWith("/*")) current += " ";
+		else if (text === ";" && body === null) {
+			statements.push(current);
+			current = "";
+		} else {
+			current += text;
+			if (text.startsWith("$") && (body === null || body === text))
+				body = body === null ? text : null;
+		}
+	}
+	statements.push(current + sql.slice(from));
+	return statements.map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+}
+
+// Compares whole statements, so a changed WHERE clause on an old DELETE counts.
+export function findDestructive(before, after) {
+	const known = new Set(splitStatements(before));
+	return splitStatements(after)
+		.filter((statement) => !known.has(statement))
+		.flatMap((statement) => {
+			const hit = DESTRUCTIVE.map((p) => p.exec(statement)).find(Boolean);
+			return hit ? [statement.slice(hit.index, hit.index + 80)] : [];
+		});
 }
 
 function checkRuns(checks) {
@@ -87,11 +111,15 @@ function checkFresh({ containsMain, mainOnlyFiles }) {
 	return ["FAIL", "behind origin/main: merge it in and redo the close-out"];
 }
 
-function checkSchema(diff) {
-	if (diff.trim() === "") return ["PASS", "no schema change"];
-	const hits = findDestructive(diff);
+function checkSchema(files) {
+	if (files.length === 0) return ["PASS", "no schema change"];
+	const hits = files.flatMap(({ path, before, after }) =>
+		MIGRATION_CODE.test(path)
+			? [`${path} changed`]
+			: findDestructive(before, after),
+	);
 	if (hits.length > 0)
-		return ["ASK", `loses or rewrites data: ${hits.join(" | ")}`];
+		return ["ASK", `can lose or rewrite data: ${hits.join(" | ")}`];
 	return ["PASS", "additive only; run make db-migrate after pulling"];
 }
 
@@ -123,7 +151,7 @@ export function evaluate(facts) {
 			"no open review thread",
 			`${facts.openThreads} open thread(s), decision=${pr.reviewDecision || "none"}`,
 		),
-		schema: checkSchema(facts.schemaDiff),
+		schema: checkSchema(facts.schemaFiles),
 	};
 	const statuses = Object.values(results).map(([status]) => status);
 	const verdict =
@@ -184,7 +212,28 @@ async function readOpenThreads(repo, number) {
 	return threads.totalCount - resolved; // Unread pages count as open.
 }
 
-const lines = (text) => (text === "" ? [] : text.split("\n"));
+async function changedFiles(...range) {
+	const flags = ["--name-only", "--no-renames", "--no-relative"];
+	const text = await git("diff", ...flags, ...range);
+	return text === "" ? [] : text.split("\n");
+}
+
+async function readSchemaFiles(base, head) {
+	const paths = await changedFiles(`${base}...${head}`);
+	const show = async (commit, path) =>
+		(await git("ls-tree", "--full-tree", commit, "--", path)) === ""
+			? ""
+			: git("show", `${commit}:${path}`);
+	return Promise.all(
+		paths
+			.filter((path) => SCHEMA_SQL.test(path) || MIGRATION_CODE.test(path))
+			.map(async (path) => ({
+				path,
+				before: await show(base, path),
+				after: await show(head, path),
+			})),
+	);
+}
 
 async function collect({ number, sha }) {
 	const fields =
@@ -207,7 +256,7 @@ async function collect({ number, sha }) {
 		sinceAudit,
 		containsMain,
 		mainOnlyFiles,
-		schemaDiff,
+		schemaFiles,
 	] = await Promise.all([
 		readChecks(number),
 		readOpenThreads(repo, number),
@@ -216,10 +265,10 @@ async function collect({ number, sha }) {
 			`repos/${repo}/commits/${main}/check-runs?check_name=${REQUIRED_CHECK}`,
 		),
 		isAncestor(audited, head),
-		git("diff", "--no-renames", "--name-only", audited, head).then(lines),
+		changedFiles(audited, head),
 		isAncestor(main, head),
-		git("diff", "--no-renames", "--name-only", `${head}...${main}`).then(lines),
-		git("diff", "-U0", `${main}...${head}`, "--", ...SCHEMA_PATHS),
+		changedFiles(`${head}...${main}`),
+		readSchemaFiles(main, head),
 	]);
 	return {
 		pr,
@@ -231,7 +280,7 @@ async function collect({ number, sha }) {
 		sinceAudit,
 		containsMain,
 		mainOnlyFiles,
-		schemaDiff,
+		schemaFiles,
 	};
 }
 

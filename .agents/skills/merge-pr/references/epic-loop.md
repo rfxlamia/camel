@@ -34,7 +34,7 @@ Follow the order in the epic's Delivery section, including "in this order" group
 
 If the child you just merged is only partly done, its remaining criteria come first, unless they wait on the user.
 
-Skip a child that is not ready and record why. Never decide a `needs-decision` question yourself.
+Skip a child that is not ready and record why. Never decide a `needs-decision` question yourself. If the label looks outdated, show the user the text that answers it and ask.
 
 ## 4. Deliver it
 
