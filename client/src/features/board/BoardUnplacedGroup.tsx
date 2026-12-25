@@ -8,8 +8,8 @@ import type { WorkItem } from "../../types";
 import { UNPLACED_DROP_ID } from "./boardPageUtils";
 
 /**
- * A project's tasks that have no column (#480), before the first column. Read
- * only: each task opens, none can be dragged. It registers as a droppable so a
+ * The tasks that have no column, before the first column: a project's (#480) or
+ * the whole workspace's (#490). Read only: each task opens, none can be dragged. It registers as a droppable so a
  * card let go over it goes back instead of into the nearest column.
  */
 export function BoardUnplacedGroup({ items }: { items: readonly WorkItem[] }) {

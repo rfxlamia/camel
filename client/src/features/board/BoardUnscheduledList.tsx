@@ -1,13 +1,13 @@
 import { useId } from "react";
-import type { Card } from "./boardTypes";
+import type { TimelineTask } from "./boardTimelineModel";
 
 /** Cards with no dates, below the timeline; each opens its card. */
 export default function BoardUnscheduledList({
 	cards,
 	onOpenCard,
 }: {
-	cards: Card[];
-	onOpenCard: (card: Card) => void;
+	cards: readonly TimelineTask[];
+	onOpenCard: (card: TimelineTask) => void;
 }) {
 	const headingId = useId();
 	if (cards.length === 0) return null;

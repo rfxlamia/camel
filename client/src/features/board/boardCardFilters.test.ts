@@ -137,6 +137,16 @@ describe("cardMatchesBoardFilters", () => {
 		expect(at(null)).toBe(false);
 	});
 
+	it("reads the due date of a task without a column from its end date (#490)", () => {
+		const due = filters({ dueThisWeek: true });
+		const at = (dates: { dueDate?: string; endDate: string | null }) =>
+			cardMatchesBoardFilters({ assignees: [], ...dates }, due, week);
+		expect(at({ endDate: "2026-12-15" })).toBe(true);
+		expect(at({ endDate: "2026-12-21" })).toBe(false);
+		expect(at({ endDate: null })).toBe(false);
+		expect(at({ dueDate: "2026-12-21", endDate: "2026-12-15" })).toBe(false);
+	});
+
 	it("keeps done cards in Due this week (the issue doesn't exclude them)", () => {
 		const c = card({ dueDate: "2026-12-15", doneAt: "2026-12-14T01:00:00Z" });
 		expect(

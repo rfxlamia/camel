@@ -243,6 +243,7 @@ describe("BoardPageSurface drag", () => {
 	});
 
 	beforeEach(() => {
+		vi.spyOn(api, "listWorkItems").mockResolvedValue([]);
 		vi.spyOn(api, "getWorkspaceMembers").mockResolvedValue({ members: [] });
 		vi.spyOn(api, "listTrackerVocabularies").mockResolvedValue([]);
 		vi.spyOn(api, "listTrackerProjects").mockResolvedValue([]);

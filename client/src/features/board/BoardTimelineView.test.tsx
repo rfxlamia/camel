@@ -6,7 +6,7 @@ import {
 	screen,
 	within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BoardTimelineView from "./BoardTimelineView";
 import type { Card, Column } from "./boardTypes";
 
@@ -200,6 +200,76 @@ describe("BoardTimelineView", () => {
 			"end",
 			1,
 		);
+	});
+});
+
+describe("tasks without a column (#490)", () => {
+	// dnd-kit swallows clicks for 50 ms after a drop, so after another test's too.
+	beforeEach(() => new Promise((next) => setTimeout(next, 60)));
+
+	const dated = {
+		id: 31,
+		key: "CAM-31",
+		title: "Old idea",
+		startDate: "2026-12-08",
+		dueDate: "2026-12-10",
+		doneAt: null,
+		assignees: [],
+	};
+	const show = (unplaced: (typeof dated)[], cols = columns) => {
+		const onOpenCard = vi.fn();
+		const onReschedule = vi.fn();
+		render(
+			<BoardTimelineView
+				columns={cols}
+				unplaced={unplaced}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+				onOpenCard={onOpenCard}
+				onReschedule={onReschedule}
+			/>,
+		);
+		return { onOpenCard, onReschedule };
+	};
+	const names = () =>
+		screen.getAllByTestId("gantt-phase-header").map((h) => h.dataset.phase);
+
+	it("come first, each with a bar that opens it", () => {
+		const { onOpenCard } = show([dated]);
+		expect(names()).toEqual(["Unplaced", "To do", "Done"]);
+		const { sidebar, timeline } = columnGroups("Unplaced");
+		fireEvent.click(within(sidebar).getByRole("button", { name: "Old idea" }));
+		fireEvent.click(
+			within(timeline).getByRole("button", {
+				name: "Old idea: Dec 8 to Dec 10, 0% done",
+			}),
+		);
+		expect(onOpenCard.mock.calls).toEqual([[dated], [dated]]);
+	});
+
+	it("cannot be dragged, while cards still can", () => {
+		const { onReschedule } = show([dated]);
+		const bar = screen.getByRole("button", { name: /^Old idea: / });
+		expect(
+			within(bar.parentElement as HTMLElement).queryByTestId(
+				"gantt-bar-end-handle",
+			),
+		).toBeNull();
+		drag(bar, 96);
+		expect(onReschedule).not.toHaveBeenCalled();
+		drag(screen.getByRole("button", { name: /^Plan sprint: / }), 96);
+		expect(onReschedule).toHaveBeenCalledOnce();
+	});
+
+	it("have no group when none has a date", () => {
+		show([{ ...dated, startDate: null as never, dueDate: null as never }]);
+		expect(names()).toEqual(["To do", "Done"]);
+	});
+
+	it("show in a workspace without columns too", () => {
+		show([dated], []);
+		expect(names()).toEqual(["Unplaced"]);
 	});
 });
 

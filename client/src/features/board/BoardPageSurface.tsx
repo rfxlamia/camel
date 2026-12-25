@@ -18,15 +18,15 @@ import { BoardProjectCatalogSync } from "./BoardProjectCatalogSync";
 import BoardTimelinePanel from "./BoardTimelinePanel";
 import { BoardToolbar } from "./BoardToolbar";
 import { filterColumnCards } from "./boardCardFilters";
+import { type TimelineTask, unplacedTimelineTask } from "./boardTimelineModel";
 import type { CardSaveHandler } from "./CardView";
 import { columnsOfTasks, columnTasks } from "./columnTasks";
 import { WorkspaceBoardList } from "./UnifiedBoardList";
 import { useBoardDragInteractions } from "./useBoardDragInteractions";
 import { useBoardFilterState } from "./useBoardFilterState";
 import { useBoardPageActions } from "./useBoardPageActions";
+import { useUnplacedTasks } from "./useUnplacedTasks";
 import { useWorkspaceSprints } from "./useWorkspaceSprints";
-
-const NO_ITEMS: readonly WorkItem[] = [];
 
 export function BoardPageSurface({
 	board,
@@ -85,11 +85,13 @@ export function BoardPageSurface({
 		project ? null : activeWorkspaceId,
 		board,
 	);
-	const unplaced = project?.unplaced ?? NO_ITEMS;
-	// A task without a column keeps its due date in `endDate`.
-	const visibleUnplaced = cardFilter
-		? unplaced.filter((item) => cardFilter({ ...item, dueDate: item.endDate }))
-		: unplaced;
+	// List loads its own rows, those without a column too.
+	const workspaceUnplaced = useUnplacedTasks(
+		project || boardViewMode === "list" ? null : activeWorkspaceId,
+		board,
+	);
+	const unplaced = project?.unplaced ?? workspaceUnplaced;
+	const visibleUnplaced = cardFilter ? unplaced.filter(cardFilter) : unplaced;
 	// An empty Board is not a "no match": it needs at least one card.
 	const noMatches = useMemo(() => {
 		if (!cardFilter || !columns) return false;
@@ -132,9 +134,13 @@ export function BoardPageSurface({
 		if (boardViewMode !== "board") setBoardViewMode("board");
 	};
 	const onOpenCard = useCallback(
-		(card: Card) =>
+		(card: TimelineTask) =>
 			navigate(
-				(projectId !== undefined || card.parent) && card.key
+				// The Board's own page is for cards, so not without a column (#490).
+				(projectId !== undefined ||
+					card.parent ||
+					card.columnId === undefined) &&
+					card.key
 					? `/tracker/${encodeURIComponent(card.key)}`
 					: `/board/card/${card.id}`,
 			),
@@ -253,6 +259,7 @@ export function BoardPageSurface({
 					{!loadError && viewColumns && boardViewMode === "timeline" && (
 						<BoardTimelinePanel
 							columns={viewColumns}
+							unplaced={visibleUnplaced.map(unplacedTimelineTask)}
 							onOpenCard={onOpenCard}
 							saveCard={onSaveCard}
 						/>
