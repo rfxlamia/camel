@@ -50,6 +50,8 @@ export type Converted = {
 	number: number | null;
 	/** Set for a new Subtask: an open list of its Task takes it in. */
 	parentId: number | null;
+	/** Set when the column's assignee joined the card. */
+	assigned?: { assigneeId: number; cardTitle: string };
 };
 
 const columnAfter = ({ card, columnId }: Change) =>
@@ -175,10 +177,15 @@ export async function writeConversion(
 		trx,
 		changes.map(({ card }) => card.id),
 	);
+	const assigned = new Map<number, Converted["assigned"]>();
 	for (const change of changes) {
 		await writeCard(trx, workspaceId, change);
-		if (change.assigneeId != null) {
-			await addCardAssignee(trx, change.card.id, change.assigneeId);
+		const { card, assigneeId } = change;
+		if (
+			assigneeId != null &&
+			(await addCardAssignee(trx, card.id, assigneeId))
+		) {
+			assigned.set(card.id, { assigneeId, cardTitle: card.title });
 		}
 	}
 	await permit(trx, []);
@@ -191,5 +198,6 @@ export async function writeConversion(
 		joined: change.card.column_id === null && columnAfter(change) !== null,
 		number: change.card.key_number,
 		parentId: change.parentId,
+		assigned: assigned.get(change.card.id),
 	}));
 }

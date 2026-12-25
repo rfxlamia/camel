@@ -244,7 +244,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			await pool.query(
 				readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8"),
 			);
-			expect(await q("SELECT * FROM card_conversions")).toEqual([]);
+			expect(
+				await q("SELECT * FROM card_conversions WHERE card_id = $1", [task.id]),
+			).toEqual([]);
 			expect(await sources(ids)).toEqual(["board", "board"]);
 		});
 	},

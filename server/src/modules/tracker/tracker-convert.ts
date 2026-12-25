@@ -4,6 +4,7 @@ import { type Request, Router } from "express";
 import { z } from "zod";
 import type { AuthUser } from "../../auth.js";
 import { type DBTransaction, db } from "../../db/kysely.js";
+import { domainBus, EVENTS } from "../../events.js";
 import {
 	type ConfirmedAncestors,
 	reopenAncestorsField,
@@ -121,7 +122,7 @@ async function announce(req: Request, changed: Converted[], key: string) {
 	const { workspaceId } = req.workspace!;
 	const actor = req.user!;
 	const prefix = key.slice(0, key.lastIndexOf("-"));
-	for (const { id, placed, joined, number, parentId } of changed) {
+	for (const { id, placed, joined, number, parentId, assigned } of changed) {
 		const under = parentId === null ? {} : { parentId };
 		await publishEvent(
 			workspaceId,
@@ -140,6 +141,17 @@ async function announce(req: Request, changed: Converted[], key: string) {
 						payload: under,
 					},
 		);
+		if (!assigned) continue;
+		domainBus.emit(EVENTS.CARD_ASSIGNED, {
+			type: EVENTS.CARD_ASSIGNED,
+			workspaceId,
+			actorId: actor.id,
+			payload: {
+				cardId: id,
+				...assigned,
+				actorDisplayName: actor.displayName,
+			},
+		});
 	}
 	await publishEvent(workspaceId, { type: "tracker.project.updated", actor });
 }

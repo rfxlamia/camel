@@ -389,17 +389,147 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("Subtask to Task", () => {
 		]);
 		const sprint = await m.sprint("Sprint 1", "running");
 		await m.putInSprint(parent.id, sprint);
-		const before = await sprintLog(parent.id);
-		const preview = await convert(await h.item(sub.key), { to: "task" });
-		expect(rows(preview, "Estimates").join(" ")).toContain(parent.key);
-		const added = (await sprintLog(parent.id)).slice(before.length);
-		expect(added).toEqual([]);
-		const [last] = await q(
-			`SELECT estimate_missing FROM tracker_sprint_events
-			 WHERE card_id = $1 ORDER BY id DESC LIMIT 1`,
-			[parent.id],
+		await q("INSERT INTO card_assignees (card_id, user_id) VALUES ($1, $2)", [
+			sub.id,
+			currentUser.id,
+		]);
+		await q(
+			`INSERT INTO card_time_estimates (card_id, user_id, minutes)
+			 VALUES ($1, $2, 60)`,
+			[sub.id, currentUser.id],
 		);
-		expect(last.estimate_missing).toBe(1);
+		const logged = () =>
+			q(
+				`SELECT estimate_minutes, estimate_missing FROM tracker_sprint_events
+				 WHERE card_id = $1 AND estimate_missing IS NOT NULL ORDER BY id`,
+				[parent.id],
+			);
+		const before = await logged();
+		expect(before.at(-1)).toEqual({
+			estimate_minutes: 60,
+			estimate_missing: 0,
+		});
+
+		const preview = await convert(await h.item(sub.key), { to: "task" });
+
+		expect(rows(preview, "Estimates").join(" ")).toContain(parent.key);
+		expect((await logged()).slice(before.length)).toEqual([
+			{ estimate_minutes: null, estimate_missing: 1 },
+		]);
+	});
+});
+
+describe.skipIf(!process.env.RUN_INTEGRATION)("a reopened completion", () => {
+	const throughput = async () =>
+		(await h.get("/metrics")).body.throughput as number;
+	const setStatus = async (key: string, slot: string) => {
+		const { version } = await h.item(key);
+		const res = await h.patch(`/work-items/${key}`, {
+			version,
+			statusId: await h.statusId(slot),
+		});
+		expect(res.status).toBe(200);
+	};
+	const current = async (id: number) => {
+		const row = await stored(id);
+		return { key: `CW-${row.key_number}`, version: row.version };
+	};
+	const doneColumn = () =>
+		h.insertColumn("Done", {
+			isDone: true,
+			role: null as never,
+			position: 3000,
+		});
+
+	it("counts while it applies, and not after a Subtask is reopened", async () => {
+		await doneColumn();
+		const parent = await h.task("Parent");
+		const task = await h.task("Task");
+		await setStatus(task.key, "done");
+		await convert(await current(task.id), {
+			to: "subtask",
+			parentId: parent.id,
+		});
+		expect(await throughput()).toBe(1);
+
+		await setStatus(task.key, "backlog");
+		expect(await throughput()).toBe(0);
+		await convert(await current(task.id), { to: "task" });
+		expect(await throughput()).toBe(0);
+	});
+
+	it("does not count after a Done Epic is reopened", async () => {
+		await doneColumn();
+		const task = await h.task("Task");
+		const sub = await h.subtask(task.key);
+		await setStatus(sub.key, "done");
+		await setStatus(task.key, "done");
+		expect(await throughput()).toBe(1);
+		await convert(await current(task.id), { to: "epic" });
+		expect(await throughput()).toBe(1);
+
+		const res = await h.patch(`/tracker/epics/${task.id}`, {
+			version: (await current(task.id)).version,
+			state: "in_progress",
+		});
+		expect(res.status).toBe(200);
+		expect(await throughput()).toBe(0);
+		await convert(await current(task.id), {
+			to: "task",
+			children: "detach",
+		});
+		expect(await throughput()).toBe(0);
+	});
+});
+
+describe.skipIf(!process.env.RUN_INTEGRATION)("the reopening record", () => {
+	const epicState = async (id: number, state: string) => {
+		const { version } = await stored(id);
+		const res = await h.patch(`/tracker/epics/${id}`, { version, state });
+		expect(res.status).toBe(200);
+	};
+
+	/** A Done Epic made from a Task that was finished three days ago. */
+	async function doneEpic() {
+		await h.insertColumn("Done", {
+			isDone: true,
+			role: null as never,
+			position: 3000,
+		});
+		const task = await h.task("Task");
+		const sub = await h.subtask(task.key);
+		const done = await h.statusId("done");
+		for (const id of [sub.id, task.id]) {
+			await q(
+				`UPDATE cards SET status_id = $2,
+				 done_at = now() - interval '3 days' WHERE id = $1`,
+				[id, done],
+			);
+		}
+		const row = await stored(task.id);
+		await convert(
+			{ key: `CW-${row.key_number}`, version: row.version },
+			{ to: "epic" },
+		);
+		return task.id;
+	}
+
+	it("drops the old completion when a Done Epic is reopened", async () => {
+		const id = await doneEpic();
+		expect((await stored(id)).done_at).not.toBeNull();
+		await epicState(id, "in_progress");
+		expect(await stored(id)).toMatchObject({
+			done_at: null,
+			completed_at: null,
+		});
+	});
+
+	it("keeps it when the Epic is only canceled, until it opens", async () => {
+		const id = await doneEpic();
+		await epicState(id, "canceled");
+		expect((await stored(id)).done_at).not.toBeNull();
+		await epicState(id, "planned");
+		expect((await stored(id)).done_at).toBeNull();
 	});
 });
 

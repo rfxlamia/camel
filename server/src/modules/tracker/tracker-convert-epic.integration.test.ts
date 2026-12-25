@@ -38,6 +38,7 @@ vi.mock("../../auth.js", async (importOriginal) => {
 
 import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
+import { domainBus, EVENTS } from "../../events.js";
 import { createProjectMoveHarness } from "./project-move-harness.test-support.js";
 import {
 	createSubtaskHarness,
@@ -357,12 +358,20 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("Epic to Task", () => {
 			 signable_assignee_id = $2 WHERE id = $1`,
 			[h.fx.columnId, currentUser.id],
 		);
+		const assigned = vi.fn();
+		domainBus.on(EVENTS.CARD_ASSIGNED, assigned);
 		await convert(epic, { to: "task" });
+		domainBus.off(EVENTS.CARD_ASSIGNED, assigned);
 		expect(
 			await q("SELECT user_id FROM card_assignees WHERE card_id = $1", [
 				epic.id,
 			]),
 		).toEqual([{ user_id: currentUser.id }]);
+		expect(assigned).toHaveBeenCalledOnce();
+		expect(assigned.mock.calls[0][0].payload).toMatchObject({
+			cardId: epic.id,
+			assigneeId: currentUser.id,
+		});
 		const second = await h.epic("Second");
 		await q("UPDATE columns SET status_role = 'todo' WHERE workspace_id = $1", [
 			h.fx.workspaceId,

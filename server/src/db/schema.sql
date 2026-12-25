@@ -2066,6 +2066,42 @@ CREATE TRIGGER cards_record_flow_absence_delete
   FOR EACH ROW WHEN (OLD.item_type = 'task')
   EXECUTE FUNCTION cards_record_flow_absence();
 
+-- #556: a Subtask or Epic is not counted, so its reopening is not seen above.
+-- Without this, a completion the member took back would count again after a
+-- conversion. A closed status that turns open also drops the times on the row.
+-- A conversion changes the type and marks nothing.
+CREATE OR REPLACE FUNCTION cards_record_reopening() RETURNS trigger
+LANGUAGE plpgsql AS $cards_record_reopening$
+DECLARE
+  taken_back BOOLEAN := OLD.done_at IS NOT NULL AND NEW.done_at IS NULL;
+BEGIN
+  IF NEW.status_id IS DISTINCT FROM OLD.status_id AND EXISTS (
+    SELECT 1 FROM tracker_vocabularies AS was, tracker_vocabularies AS is_now
+    WHERE was.id = OLD.status_id AND is_now.id = NEW.status_id
+      AND was.category IN ('completed', 'canceled')
+      AND is_now.category IS DISTINCT FROM 'completed'
+      AND is_now.category IS DISTINCT FROM 'canceled'
+  ) THEN
+    taken_back := true;
+    NEW.done_at := NULL;
+    NEW.completed_at := NULL;
+  END IF;
+  IF taken_back THEN
+    UPDATE card_flow_absences SET reopened = true
+    WHERE card_id = OLD.id AND NOT reopened;
+  END IF;
+  RETURN NEW;
+END $cards_record_reopening$;
+DROP TRIGGER IF EXISTS cards_record_reopening ON cards;
+CREATE TRIGGER cards_record_reopening
+  BEFORE UPDATE OF status_id, done_at ON cards
+  FOR EACH ROW WHEN (
+    OLD.item_type = NEW.item_type AND OLD.item_type <> 'task'
+    AND (OLD.status_id IS DISTINCT FROM NEW.status_id
+         OR (OLD.done_at IS NOT NULL AND NEW.done_at IS NULL))
+  )
+  EXECUTE FUNCTION cards_record_reopening();
+
 -- #556: what a card was when its type changed, so that the entries written
 -- before keep their source and history shape. `last_event_id` separates them:
 -- ids order entries of one transaction, which share their time.
