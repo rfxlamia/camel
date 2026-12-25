@@ -9,13 +9,13 @@
 - Follow the [feature-module ADR](docs/pocket/adr/2026-09-16-feature-module-convention.md) and [module map](scripts/feature-modules/map.mjs). Put product code in `client/src/features/<name>/` or `server/src/modules/<name>/`. Import cross-module APIs through `index.ts` and respect the direction and kernel allowlist in the ADR. The api hub (`client/src/api.ts`) imports each feature's `features/<name>/api.ts` transport entry instead, which may re-export only pure same-feature leaves. New TypeScript files are capped at 300 lines. Extract code on non-trivial edits to oversized files. Tests and generated files are exempt.
 - All work items live in `cards`; tracker items use `column_id NULL`, and `uq_cards_workspace_key` keeps one key per workspace. The legacy tracker tables are dropped by a guarded block at the end of `server/src/db/schema.sql`; never write code against them. See the [single-table ADR](docs/pocket/adr/2026-12-work-items-single-table.md) (the `work_items` rename was skipped; the [dual-table ADR](docs/pocket/adr/2026-09-board-tracker-dual-table.md) is history only). Route tracker and unified edits through `client/src/shared/workItemMutations.ts`. `BoardContext.tsx` may use direct APIs for board-native edits. Board field edits use `PATCH /cards` and reverse status edits use `PATCH /work-items`. Verify mutation routing with `make check`.
 - Load the [creative brief](docs/pocket/rule/creative-brief.md) before making UI decisions.
-- Use the `db-migration` skill for schema changes. `make db-migrate` applies the base, agent, and chat schemas in one transaction through the [migration entry point](server/src/db/migrate.ts).
+- For schema changes, edit the idempotent SQL files in `server/src/db/` (`schema.sql`, `agent-schema.sql`, `chat-schema.sql`). `make db-migrate` applies the base, agent, and chat schemas in one transaction through the [migration entry point](server/src/db/migrate.ts).
 
 ## Investigation
 
 - Verify Graphify paths and historical guidance against this checkout. Ask before regenerating the graph.
 - For API failures, capture method, path, and status. Trace the client request through `server/src/index.ts` and `server/src/routes.ts`. Reproduce middleware and mount-order failures through the composed router.
-- Match the live deployment to the reported hostname. The `camel-server` skill covers `camel.web.id` and `api.camel.web.id`.
+- Match the live deployment to the reported hostname. `camel.web.id` and `api.camel.web.id` are retired: do not deploy to them or debug them as production. If the live target is unclear, ask the user.
 - Redis Pub/Sub backs SSE. If Redis is unreachable, real-time events fall back to in-process fan-out.
 
 ## Worktrees and verification
