@@ -4,15 +4,18 @@ import { buttonPrimaryClass } from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
 import { FormField, Input, Select } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
+import { notifyMembers } from "./memberSurfaceSync";
 import { SettingsSection } from "./SettingsSection";
 import { canEditWorkspaceSettings } from "./settingsValidation";
 
 export function InviteMemberSection({
 	focusUsername,
 	onInvited,
+	fieldId = "invite-member",
 }: {
 	focusUsername?: boolean;
 	onInvited?: () => void;
+	fieldId?: string;
 }) {
 	const { activeWorkspaceId, activeWorkspace, reloadWorkspaces } =
 		useWorkspace();
@@ -26,6 +29,7 @@ export function InviteMemberSection({
 	const [inviteError, setInviteError] = useState<string | null>(null);
 	const [isInviting, setIsInviting] = useState(false);
 	const usernameRef = useRef<HTMLInputElement>(null);
+	const surface = useRef({});
 
 	useEffect(() => {
 		if (focusUsername && canEdit) usernameRef.current?.focus();
@@ -47,6 +51,7 @@ export function InviteMemberSection({
 			});
 			showToast("Invite sent", "success");
 			setInviteUsername("");
+			notifyMembers(surface.current);
 			onInvited?.();
 			void reloadWorkspaces();
 		} catch (err: unknown) {
@@ -72,7 +77,7 @@ export function InviteMemberSection({
 			</p>
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-start">
 				<FormField
-					id="invite-member"
+					id={fieldId}
 					label="Username"
 					labelHidden
 					error={inviteError}

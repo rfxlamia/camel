@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
 import type { WorkspaceMember, WorkspaceRole } from "../../types";
 import type { ManageMembersSectionProps } from "./ManageMembersSection";
+import { notifyMembers, subscribeMembers } from "./memberSurfaceSync";
 import type { PendingInviteRow } from "./PendingInvitesSection";
 
 // State, loading and member actions for ManageMembersSection, split out of the
@@ -46,6 +47,7 @@ export function useManageMembers({
 	// Bumped when a transfer demotes the viewer. A members reload that started
 	// before that demotion must not clear the override with a stale "owner" row.
 	const viewerOverrideEpoch = useRef(0);
+	const surface = useRef({});
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the override must clear when the role prop catches up or the workspace changes
 	useEffect(() => {
@@ -104,6 +106,14 @@ export function useManageMembers({
 		void loadMembers();
 	}, [loadMembers, refreshKey]);
 
+	useEffect(
+		() =>
+			subscribeMembers(surface.current, () => {
+				void loadMembers();
+			}),
+		[loadMembers],
+	);
+
 	async function handleConfirmTransfer() {
 		if (!pendingTransfer) return;
 		const target = pendingTransfer;
@@ -134,6 +144,7 @@ export function useManageMembers({
 				// triggers (which may be delayed or fail entirely).
 				setViewerRoleOverride("admin");
 				viewerOverrideEpoch.current += 1;
+				notifyMembers(surface.current);
 			}
 			// The parent reloads workspace roles. That refresh stays valid after
 			// the viewer has switched away; the local role writes above do not.
@@ -200,6 +211,7 @@ export function useManageMembers({
 				prev.map((m) => (m.userId === updated.userId ? updated : m)),
 			);
 			showToast("Role updated", "success");
+			notifyMembers(surface.current);
 		} catch (err: unknown) {
 			if (
 				seq !== transferSeq.current ||
@@ -236,6 +248,7 @@ export function useManageMembers({
 				setMembers((prev) => prev.filter((m) => m.userId !== target.userId));
 				showToast("Member removed", "success");
 				onMembersChanged?.();
+				notifyMembers(surface.current);
 			}
 		} catch (err: unknown) {
 			const stillOrigin =
@@ -278,5 +291,6 @@ export function useManageMembers({
 		handleRoleChange,
 		handleConfirmTransfer,
 		handleConfirmRemove,
+		surfaceToken: surface.current,
 	};
 }

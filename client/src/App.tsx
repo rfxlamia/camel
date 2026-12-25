@@ -78,6 +78,12 @@ const router = createBrowserRouter([
 				}),
 			},
 			{
+				path: "team",
+				lazy: async () => ({
+					Component: (await import("./features/workload")).TeamPage,
+				}),
+			},
+			{
 				path: "inbox",
 				lazy: async () => ({
 					Component: (await import("./features/messages")).LegacyInboxRedirect,

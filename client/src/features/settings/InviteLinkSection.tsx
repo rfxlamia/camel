@@ -10,6 +10,7 @@ import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { InviteLink } from "../workspaces";
 import ConfirmActionDialog from "./ConfirmActionDialog";
 import { inviteLinkUrl } from "./inviteLink";
+import { notifyInviteLinks, subscribeInviteLinks } from "./memberSurfaceSync";
 import { SettingsSection } from "./SettingsSection";
 import { canEditWorkspaceSettings } from "./settingsValidation";
 
@@ -34,6 +35,7 @@ export function InviteLinkSection() {
 	const [busy, setBusy] = useState(false);
 	const [pending, setPending] = useState<PendingAction>(null);
 	const sectionRef = useRef<HTMLDivElement>(null);
+	const surface = useRef({});
 	// Results that arrive after a workspace switch must not touch this view.
 	const currentWorkspace = useRef(activeWorkspaceId);
 	currentWorkspace.current = activeWorkspaceId;
@@ -66,6 +68,27 @@ export function InviteLinkSection() {
 		};
 	}, [activeWorkspaceId, canEdit, fail]);
 
+	const applyPeerLink = useCallback(() => {
+		const workspaceId = activeWorkspaceId;
+		if (!canEdit || workspaceId === null) return;
+		api
+			.getInviteLink(workspaceId)
+			.then((res) => {
+				if (currentWorkspace.current !== workspaceId) return;
+				setLink(res.link);
+				setLoaded(true);
+			})
+			.catch((err: unknown) => {
+				if (currentWorkspace.current !== workspaceId) return;
+				fail(err, "Couldn't load the invite link.");
+			});
+	}, [activeWorkspaceId, canEdit, fail]);
+
+	useEffect(
+		() => subscribeInviteLinks(surface.current, applyPeerLink),
+		[applyPeerLink],
+	);
+
 	async function copy(url: string) {
 		try {
 			await navigator.clipboard.writeText(url);
@@ -86,6 +109,7 @@ export function InviteLinkSection() {
 			});
 			if (currentWorkspace.current !== workspaceId) return;
 			setLink(res.link);
+			notifyInviteLinks(surface.current);
 			if (copyAfter) await copy(inviteLinkUrl(res.link.token));
 			else showToast("New invite link created", "success");
 		} catch (err) {
@@ -104,6 +128,7 @@ export function InviteLinkSection() {
 			await api.revokeInviteLink(workspaceId);
 			if (currentWorkspace.current !== workspaceId) return;
 			setLink(null);
+			notifyInviteLinks(surface.current);
 			showToast("Invite link revoked", "success");
 		} catch (err) {
 			fail(err, "Couldn't revoke the invite link. Try again.");
