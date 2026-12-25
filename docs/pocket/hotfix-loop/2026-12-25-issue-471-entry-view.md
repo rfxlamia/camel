@@ -15,7 +15,7 @@ A "project view" is Board, List, Timeline or Planning, the four views of the pro
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
 | AC1 | Opening a project shows the first of: the view named by a valid `?view=`, the view remembered for this user, workspace and project, the project's shared default, Timeline. | PASS | `useProjectView.test.tsx` order cases, 19 passed @ 7939c213 |
-| AC2 | The view a person last had on screen in a project is remembered in local storage per user, workspace and project. It survives a reload, does not apply to another project or another user, and never changes the shared default. An explicit link wins over it and over the shared default. Verified by a browser test with two projects and two accounts. | FAILING | — |
+| AC2 | The view a person last had on screen in a project is remembered in local storage per user, workspace and project. It survives a reload, does not apply to another project or another user, and never changes the shared default. An explicit link wins over it and over the shared default. Verified by a browser test with two projects and two accounts. | PASS | `scripts/e2e/serial/entry-view.e2e.mjs` 2 passed @ 2aef84bd; it fails when the user id is dropped from the storage key |
 | AC3 | Owners, Admins and the project's managers can change the shared default (any of the four views) in Project settings. Other members see it read-only, and the server answers their change with 403. | PASS | project-settings integration 46 passed (403 and manager cases) @ 7becdcb8; page tests 183 passed @ fe7b17a7 |
 | AC4 | A remembered, shared or linked view that is not an available project view (unknown value, unreadable storage) falls through to the next choice. | PASS | `useProjectView.test.tsx` unknown-value and broken-storage cases @ 7939c213 |
 | AC5 | Every view has an explicit link: the view on screen is named in the URL (`?view=list` for List), also when it was picked by fallback, so a copied link opens the same view. | PASS | `useProjectView.test.tsx` URL naming and tour cases; page tests 180 passed @ 7939c213 |
@@ -30,7 +30,7 @@ A "project view" is Board, List, Timeline or Planning, the four views of the pro
 | C2 | Client view resolution, per-user memory, explicit URL; fix e2e links that relied on List | AC1, AC4, AC5, AC7 | AC2 | DONE | 7939c213 |
 | C3 | Shared default control in Project settings | AC3 | — | DONE | fe7b17a7 |
 | C4 | Empty Timeline offers a first Task or phase | AC6 | — | DONE | 36a795ac |
-| C5 | Browser test with two projects and two accounts | AC2 | — | IN_PROGRESS | — |
+| C5 | Browser test with two projects and two accounts | AC2 | — | DONE | 2aef84bd |
 
 ## Log
 
@@ -74,10 +74,11 @@ A "project view" is Board, List, Timeline or Planning, the four views of the pro
   4. Tests first in `TrackerTimelinePanel.test.tsx`: empty project shows "Add task" and one "Add phase"; a member gets "Add task" and no mention of phases; a phase, or a Task, or a Task hidden by a filter shows the gantt; "Add task" calls back; an open phase form keeps its text when a Task arrives. Page test: the button opens the create dialog. e2e `collaboration` and `planning-preset` run in C5.
   Accepted: after the first Task is created from the empty state its opener is gone, so focus falls to the page, as with the List empty state today.
 - 2026-12-25 C4 DONE 36a795ac. Red: 2 panel tests and 1 page test failed. Green: panel 15 passed, page 184 passed, `make check` exit 0, client `tsc -b` clean.
-- 2026-12-25 C5 plan (under review):
+- 2026-12-25 C5 plan reviewed (APPROVED, no CRITICAL; taken: sign in as `demo` again to delete the projects, assert the shared default after each browse, wait for `?view=` before checking a view):
   1. New `scripts/e2e/serial/entry-view.e2e.mjs` (serial step: fresh auth budget, and CI has added the teammate by then): `demo` creates two projects by API and removes them afterwards; one browser context for both accounts, so they share local storage.
   2. `demo`: project A opens on Timeline, switching to Board survives a reload at the bare URL; project B still opens on Timeline; `demo` sets B's shared default to Planning in the settings dialog.
   3. Sign out, sign in as the teammate (`TEAMMATE_USERNAME`, `DEMO_PASSWORD`, as `collaboration.e2e.mjs` does): A opens on Timeline, not on `demo`'s Board; B opens on Planning; the settings show the default view as text and a PATCH of it answers 403; `?view=list` wins over the memory and the shared default.
   4. Run it and the e2e files that C2 touched or that open a project (`collaboration`, `board-filters`, `timeline`, `serial/planning-preset`, `serial/planning-epics`, `serial/subtasks`) against this worktree's stack and own database, after adding the teammate there the way the CI workflow does.
+- 2026-12-25 C5 DONE 2aef84bd. Against this worktree's stack and own database (teammate added as the CI workflow does): entry-view 2 passed, collaboration 4, board-filters 21, timeline 6, planning-preset 2, planning-epics 6, subtasks 7. A first run hit the shared local auth rate limit (429); the stack was rerun on its own Redis database index, restored afterwards. `make check` exit 0.
 
 ## Amendments
