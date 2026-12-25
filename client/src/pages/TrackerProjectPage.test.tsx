@@ -2020,6 +2020,29 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
 	});
 
+	it("shows Overview for ?view=overview and keeps an assignee the epic filter would hide", async () => {
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40, title: "Checkout" })],
+		});
+		mockListWorkItems.mockResolvedValue([
+			projectItem({
+				id: 1,
+				epicId: 40,
+				assignees: [{ id: 1, username: "ada", displayName: "Ada" }],
+			}),
+			projectItem({
+				id: 2,
+				epicId: null,
+				assignees: [{ id: 2, username: "kept", displayName: "Kept" }],
+			}),
+		]);
+		render(<TrackerProjectPage />, ["/projects/1?view=overview&epic=40"]);
+		expect(await screen.findByText("No description yet.")).toBeTruthy();
+		expect(screen.getByText("Kept")).toBeTruthy();
+		expect(screen.getByText("Ada")).toBeTruthy();
+		expect(screen.queryByTestId("phase-Persiapan")).toBeNull();
+	});
+
 	it("opens this project's Board from ?view=board, without the phase list", async () => {
 		render(<TrackerProjectPage />, ["/projects/1?view=board"]);
 		const column = await screen.findByRole("region", { name: "Ready" });
