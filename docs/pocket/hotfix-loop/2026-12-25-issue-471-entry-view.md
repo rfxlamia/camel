@@ -16,7 +16,7 @@ A "project view" is Board, List, Timeline or Planning, the four views of the pro
 |----|-----------|--------|----------|
 | AC1 | Opening a project shows the first of: the view named by a valid `?view=`, the view remembered for this user, workspace and project, the project's shared default, Timeline. | PASS | `useProjectView.test.tsx` order cases, 19 passed @ 7939c213 |
 | AC2 | The view a person last had on screen in a project is remembered in local storage per user, workspace and project. It survives a reload, does not apply to another project or another user, and never changes the shared default. An explicit link wins over it and over the shared default. Verified by a browser test with two projects and two accounts. | FAILING | — |
-| AC3 | Owners, Admins and the project's managers can change the shared default (any of the four views) in Project settings. Other members see it read-only, and the server answers their change with 403. | FAILING | — |
+| AC3 | Owners, Admins and the project's managers can change the shared default (any of the four views) in Project settings. Other members see it read-only, and the server answers their change with 403. | PASS | project-settings integration 46 passed (403 and manager cases) @ 7becdcb8; page tests 183 passed @ fe7b17a7 |
 | AC4 | A remembered, shared or linked view that is not an available project view (unknown value, unreadable storage) falls through to the next choice. | PASS | `useProjectView.test.tsx` unknown-value and broken-storage cases @ 7939c213 |
 | AC5 | Every view has an explicit link: the view on screen is named in the URL (`?view=list` for List), also when it was picked by fallback, so a copied link opens the same view. | PASS | `useProjectView.test.tsx` URL naming and tour cases; page tests 180 passed @ 7939c213 |
 | AC6 | The Timeline of a project with no Tasks and no phases offers adding a first Task (every member) and a first phase (those who may manage the project). | FAILING | — |
@@ -28,8 +28,8 @@ A "project view" is Board, List, Timeline or Planning, the four views of the pro
 |---|-------|-----------|----------|--------|--------|
 | C1 | Schema column, creation, serialization and settings endpoint for the shared default | — | AC3, AC7 | DONE | 7becdcb8 |
 | C2 | Client view resolution, per-user memory, explicit URL; fix e2e links that relied on List | AC1, AC4, AC5, AC7 | AC2 | DONE | 7939c213 |
-| C3 | Shared default control in Project settings | AC3 | — | IN_PROGRESS | — |
-| C4 | Empty Timeline offers a first Task or phase | AC6 | — | TODO | — |
+| C3 | Shared default control in Project settings | AC3 | — | DONE | fe7b17a7 |
+| C4 | Empty Timeline offers a first Task or phase | AC6 | — | IN_PROGRESS | — |
 | C5 | Browser test with two projects and two accounts | AC2 | — | TODO | — |
 
 ## Log
@@ -56,10 +56,16 @@ A "project view" is Board, List, Timeline or Planning, the four views of the pro
   4. Tests first: unit tests for prefs and hook (order, per user/workspace/project keys, unknown values, broken storage, rewrite keeps params, hash and state, no write before load); a page test that opens a bare URL with `state: {tour: true}` and ends on the tour with `?view=` in the URL; existing page fixtures get `defaultView: "list"` and a `user`, storage cleared, List URL assertions updated.
   5. e2e: `?view=list` for the bare links in `collaboration.e2e.mjs`, `board-filters.e2e.mjs` and `timeline.e2e.mjs` where List is expected; `serial/planning-epics.e2e.mjs` expects `view=list` in the search; `serial/planning-preset.e2e.mjs` expects the URL with `?view=timeline` for a new project; check `serial/subtasks.e2e.mjs`.
 - 2026-12-25 C2 DONE 7939c213. Red: 16 hook tests failed before the hook. Green: hook 19 passed, page 180 passed; removing `key` from the effect dependencies fails the tour test. `make check` exit 0, client `tsc -b` clean. The e2e edits are run in C5.
-- 2026-12-25 C3 plan (under review):
+- 2026-12-25 C3 plan reviewed (APPROVED, no CRITICAL; taken: one `PROJECT_VIEW_OPTIONS` shared with the toolbar, shared `FormField`/`Select` with `aria-disabled`, clearer help line, assert the value returns after a refused save):
   1. New `client/src/features/tracker/TrackerDefaultViewSetting.tsx`: a labelled "Default view" select (Board, List, Timeline, Planning; absent value shows List) for those who can manage, plain text for everyone else, with a line saying it applies to people who have no view of their own yet.
   2. `TrackerProjectSettingsDialog.tsx` renders it under Planning and saves through the existing `run` helper with `updateTrackerProjectSettings({version, defaultView})`, so conflict, refusal and error text behave as for the other settings; the read-only sentence already covers who may change it.
   3. `trackerApi.ts`: the settings patch type accepts `defaultView?: ProjectView`.
   4. Tests first in `TrackerProjectPage.test.tsx`: a manager picks a view and the call carries it with the version; a member sees the value as text with no select; a refused save shows the reason. The server 403 is covered by C1's integration tests.
+- 2026-12-25 C3 DONE fe7b17a7. Red: 3 new page tests failed. Green: page tests 183 passed, `make check` exit 0, client `tsc -b` clean.
+- 2026-12-25 C4 plan (under review):
+  1. New `client/src/features/tracker/TrackerTimelineEmpty.tsx`: shared `EmptyState` with an "Add task" button for everyone and, for those who can manage, the existing `TrackerPhaseForm` as the second action; the description only mentions phases to managers.
+  2. `TrackerTimelinePanel.tsx`: when the project has no phases and no Tasks at all (`allItemsByPhase` is empty, so a filter never triggers it), render that instead of the gantt, and move the single phase form there instead of showing it in the toolbar row too; window controls stay.
+  3. `TrackerProjectPage.tsx` passes `onAddTask` to the panel (same call the toolbar uses).
+  4. Tests first in `TrackerTimelinePanel.test.tsx`: empty project offers both and one "Add phase" only; a member gets only "Add task"; a project with a phase or a Task shows the timeline; "Add task" calls back.
 
 ## Amendments
