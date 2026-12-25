@@ -85,6 +85,10 @@ describe("TeamPage", () => {
 			await screen.findByRole("img", { name: /^Mobile app:/ }),
 		).toBeTruthy();
 		expect(screen.getByRole("img", { name: /^Board:/ })).toBeTruthy();
+		expect(screen.getByRole("heading", { name: "Availability" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Capacity" })).toBeNull();
+		expect(mocks.getCapacity).toHaveBeenCalledTimes(1);
+		expect(mocks.getCapacity).toHaveBeenCalledWith(5, "this");
 		expect(mocks.get).toHaveBeenCalledWith(5);
 	});
 
