@@ -87,7 +87,8 @@ const reminders = async () =>
 	(
 		await q(
 			`SELECT user_id, title, body, project_id FROM notifications
-			 WHERE workspace_id = $1 AND type = 'estimate_reminder' ORDER BY id`,
+			 WHERE workspace_id = $1 AND type = 'estimate_reminder'
+			 ORDER BY user_id, id`,
 			[BASE],
 		)
 	).map((row) => Object.values(row));
@@ -124,7 +125,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("estimate reminders", () => {
 		await ask(task, [budi, citra]);
 		await Promise.all([START, START, START].map(runEstimateReminders));
 		expect(await after(START, NOON, END)).toEqual([one(budi), one(citra)]);
-		expect(push.mock.calls).toEqual(
+		expect([...push.mock.calls].sort((a, b) => a[0] - b[0])).toEqual(
 			[budi, citra].map(({ id }) => [
 				id,
 				BASE,
