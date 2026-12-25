@@ -44,7 +44,8 @@ export function ContextPanelSurface({
 		workspaceId: activeWorkspaceId,
 		cardId,
 		found,
-		boardLoaded: columns !== null,
+		// A project's own columns, left behind by its Board, are not this one.
+		boardLoaded: columns !== null && !columns[0]?.projectId,
 	});
 
 	const close = useCallback(() => navigate("/board"), [navigate]);

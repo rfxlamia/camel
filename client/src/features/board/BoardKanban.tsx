@@ -35,6 +35,7 @@ export function BoardKanban({
 	createColumnId,
 	onCreateOpened,
 	onSetUpColumns,
+	settingsReadOnly,
 }: {
 	/** The whole Board; dragging needs the hidden cards to place one. */
 	columns: Column[];
@@ -51,10 +52,12 @@ export function BoardKanban({
 	createColumnId?: number;
 	onCreateOpened: () => void;
 	/**
-	 * Set on a project Board (#480): its columns belong to the whole workspace,
-	 * so it offers no column controls, only this way to where they are set up.
+	 * Set on a project Board (#480): with no columns it offers only this way to
+	 * where the workspace's are set up.
 	 */
 	onSetUpColumns?: () => void;
+	/** Why the column settings can only be looked at (#472). */
+	settingsReadOnly?: string;
 }) {
 	const {
 		activeCard,
@@ -170,12 +173,13 @@ export function BoardKanban({
 								onOpenRequested={
 									createColumnId === column.id ? onCreateOpened : undefined
 								}
-								onUpdateColumn={onSetUpColumns ? undefined : onUpdateColumn}
-								onDeleteColumn={onSetUpColumns ? undefined : onDeleteColumn}
+								settingsReadOnly={settingsReadOnly}
+								onUpdateColumn={onUpdateColumn}
+								onDeleteColumn={onDeleteColumn}
 							/>
 						</div>
 					))}
-					{!onSetUpColumns && <AddColumn onAddColumn={onAddColumn} />}
+					{!settingsReadOnly && <AddColumn onAddColumn={onAddColumn} />}
 				</div>
 			)}
 			<DragOverlay>

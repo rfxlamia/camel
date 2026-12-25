@@ -96,6 +96,13 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("effective workflow", () => {
 		const own = await board(`?projectId=${f.support}&subtasks=1`);
 		expect(own.map((c) => c.id)).toEqual(f.own);
 		expect(own.flatMap((c) => c.cards).map((c) => c.title)).toEqual(["Own"]);
+		const { body } = await request(app)
+			.get(`${base}/board?projectId=${f.support}`)
+			.expect(200);
+		expect(body.ownWorkflowProjectIds).toEqual([f.support]);
+		expect(body.columns[0].projectId).toBe(f.support);
+		const shared = await request(app).get(`${base}/board`).expect(200);
+		expect(shared.body.columns[0].projectId).toBeNull();
 		await request(app).get(`${base}/board?projectId=x`).expect(400);
 		await request(app).get(`${base}/board?projectId=`).expect(400);
 	});

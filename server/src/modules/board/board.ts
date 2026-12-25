@@ -12,7 +12,8 @@ import {
 	checklistDoneCount,
 	checklistTotalCount,
 } from "../../lib/checklist-counts.js";
-import { getHumanColumns, type HumanColumn } from "../../lib/helpers.js";
+import { getBoardColumns } from "../../lib/effective-workflow.js";
+import type { HumanColumn } from "../../lib/helpers.js";
 import type { VocabularyRow } from "../../lib/vocabulary-response.js";
 import {
 	effectiveProjectId,
@@ -31,7 +32,7 @@ import {
 type CardRow = CardResponseRow;
 
 export function buildBoardResponse(
-	columns: HumanColumn[],
+	columns: (HumanColumn & { project_id?: number | null })[],
 	cards: CardRow[],
 	assigneesByCard: Map<
 		number,
@@ -63,6 +64,8 @@ export function buildBoardResponse(
 			signableAssigneeId: col.signable_assignee_id,
 			color: col.color,
 			statusRole: col.status_role,
+			/** The project whose own column this is (#472). */
+			projectId: col.project_id ?? null,
 			/** Live Subtasks in the column, whether or not `cards` has them. */
 			subtaskCount: subtaskCounts.get(col.id) ?? 0,
 			cards: (cardsByColumn.get(col.id) ?? []).map((c) => ({
@@ -92,7 +95,11 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 	if (!query.ok) return sendValidationError(res, query.body);
 
 	// A project's Board has that project's effective columns (#472).
-	const columns = await getHumanColumns(db, workspaceId, query.data.projectId);
+	const { columns, ownWorkflowProjectIds } = await getBoardColumns(
+		db,
+		workspaceId,
+		query.data.projectId,
+	);
 	const cardRows = await db
 		.selectFrom("cards as c")
 		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
@@ -177,8 +184,8 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			loadCardAttachmentsForCards(db, workspaceId, cardIds),
 			loadRecentCommentsForCards(db, workspaceId, cardIds),
 		]);
-	res.json(
-		buildBoardResponse(
+	res.json({
+		...buildBoardResponse(
 			columns,
 			cards,
 			assigneesByCard,
@@ -187,5 +194,6 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			recentComments,
 			subtaskCounts,
 		),
-	);
+		ownWorkflowProjectIds,
+	});
 });

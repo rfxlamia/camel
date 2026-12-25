@@ -32,6 +32,9 @@ const ONLY_DONE: ColumnLock = {
 	},
 };
 
+export const LAST_PROJECT_COLUMN_MESSAGE =
+	"A project's workflow needs at least one column";
+
 const isBacklog = (column: Column) =>
 	!column.isDone && column.statusRole === "backlog";
 
@@ -44,6 +47,14 @@ export function columnLocks(
 	const done = columns.filter((column) => column.isDone);
 	if (backlogs.length === 1) locks.set(backlogs[0].id, ONLY_BACKLOG);
 	if (done.length === 1) locks.set(done[0].id, ONLY_DONE);
+	// Without it the project would silently inherit again.
+	const [only] = columns;
+	if (columns.length === 1 && only.projectId) {
+		locks.set(only.id, {
+			slots: locks.get(only.id)?.slots ?? {},
+			delete: LAST_PROJECT_COLUMN_MESSAGE,
+		});
+	}
 	return locks;
 }
 

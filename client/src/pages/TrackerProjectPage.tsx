@@ -245,6 +245,7 @@ export default function TrackerProjectPage() {
 						board={board}
 						project={{
 							id: project.id,
+							canManage: project.canManage,
 							epic: epicFilter.filter,
 							sprint: sprintFilter.filter,
 							unplaced: epicFilter.items.filter((i) => i.source === "tracker"),

@@ -16,16 +16,8 @@ export type HumanColumn = {
 	status_role: "backlog" | "todo" | "in_progress";
 };
 
-/**
- * The live columns of one effective workflow, in position order. Without a
- * project, and for a project without columns of its own, the workspace's.
- */
-export async function getHumanColumns(
-	dbExec: DBExecutor,
-	workspaceId: number,
-	projectId: number | null = null,
-): Promise<HumanColumn[]> {
-	let query = dbExec
+const liveColumns = (dbExec: DBExecutor, workspaceId: number) =>
+	dbExec
 		.selectFrom("columns")
 		.select([
 			"id",
@@ -41,19 +33,57 @@ export async function getHumanColumns(
 		])
 		.where("workspace_id", "=", workspaceId)
 		.where("board_id", "is", null)
-		.where("retired_at", "is", null);
-	query =
-		projectId === null
-			? query.where("project_id", "is", null)
-			: // The project if it has columns of its own, else NULL.
-				query.where(
-					sql<boolean>`project_id IS NOT DISTINCT FROM (
-						SELECT own.project_id FROM columns AS own
-						WHERE own.workspace_id = ${workspaceId}
-							AND own.project_id = ${projectId} AND own.retired_at IS NULL
-						LIMIT 1)`,
-				);
-	return query.orderBy("position").execute();
+		.where("retired_at", "is", null)
+		.orderBy("position");
+
+/**
+ * The live columns of one effective workflow, in position order. Without a
+ * project, and for a project without columns of its own, the workspace's.
+ */
+export async function getHumanColumns(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	projectId: number | null = null,
+): Promise<HumanColumn[]> {
+	const query = liveColumns(dbExec, workspaceId);
+	if (projectId === null) {
+		return query.where("project_id", "is", null).execute();
+	}
+	// The project if it has columns of its own, else NULL.
+	return query
+		.where(
+			sql<boolean>`project_id IS NOT DISTINCT FROM (
+				SELECT own.project_id FROM columns AS own
+				WHERE own.workspace_id = ${workspaceId}
+					AND own.project_id = ${projectId} AND own.retired_at IS NULL
+				LIMIT 1)`,
+		)
+		.execute();
+}
+
+/**
+ * What a Board shows: the effective columns, each with its owner, and which
+ * projects have columns of their own. One query, as for the columns alone.
+ */
+export async function getBoardColumns(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	projectId: number | null = null,
+) {
+	const all = await liveColumns(dbExec, workspaceId)
+		.select("project_id")
+		.execute();
+	const ownWorkflowProjectIds = [
+		...new Set(all.flatMap((column) => column.project_id ?? [])),
+	];
+	const owner =
+		projectId !== null && ownWorkflowProjectIds.includes(projectId)
+			? projectId
+			: null;
+	return {
+		columns: all.filter((column) => column.project_id === owner),
+		ownWorkflowProjectIds,
+	};
 }
 
 /**
