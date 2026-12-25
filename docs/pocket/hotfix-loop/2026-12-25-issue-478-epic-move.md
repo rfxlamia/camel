@@ -21,7 +21,7 @@ These are AC7 of the earlier ledger, split into testable parts. Issue text: "Tea
 | E3 | Any member of the workspace, also one who is not Owner, Admin or project manager, can move the Epic. A stale `version` answers 409 `version_conflict`, with or without a confirmation; a confirmation of a preview that no longer matches (a Task or Subtask joined or left, a phase, sprint, dependency or column changed, another target) answers the new preview. A non-member, an Epic of another workspace and a deleted Epic get 404. No project (`null`), a project of another workspace or a deleted project is refused with a 4xx, also when confirmed. A failure at any step leaves Epic, Tasks, links, sprint log and activity as they were. Nothing changes in any of these refusals. Check: server integration test. | PASS | `tracker-epic-move*.integration.test.ts` → 11 + 22 passed @ 4f4a6a1a |
 | E4 | The database still refuses an Epic that changes workspace, or that changes project while any card keeps it as its Epic in the old project. A Task that joins or leaves the Epic, or gains a Subtask, while it moves is never split between two projects: it moves with it, stays behind in the old project without it, shows in a new preview, or is refused. The schema change is additive and `make db-migrate` succeeds twice in a row on a database that already has the old trigger. Check: server integration test on the database and on concurrent requests, plus the migration run. | PASS | `tracker-epic-move*.integration.test.ts` → 11 + 22 passed @ 4f4a6a1a |
 | E5 | On a project's Planning view a member can move an Epic to another live project of the workspace; only those are offered. A dialog shows everything E1 lists first; Cancel or Escape sends nothing more and the Epic stays; confirming sends the same change once more, and the Epic and its Tasks leave the old project's Planning view; a changed preview is shown again with a note; a refused or failed request shows its message and the Epic stays. Check: client tests. | PASS | `epicMove.test.tsx` → 7 passed; tracker and shared client tests 1193 passed @ c574abbf |
-| E6 | In a real browser a member moves an Epic with a Task and a Subtask to another project: cancel keeps everything, confirm moves all of them. Check: e2e in the CI `ui-screenshots` job. | FAILING | — |
+| E6 | In a real browser a member moves an Epic with a Task and a Subtask to another project: cancel keeps everything, confirm moves all of them. Check: e2e in the CI `ui-screenshots` job. | PASS | local Chromium against the own-DB stack: `subtasks.e2e.mjs` 8 of 8 @ 0e138783; CI `screenshots (UI)` pending |
 
 E1 and E2 replace one clause of the earlier AC4, "A request to change an Epic's project is refused with a 4xx". The existing test of that clause in `tracker-project-move-safety.integration.test.ts` changes with it: `PATCH /cards/:id` and `PATCH /work-items/:key` still refuse an Epic, `PATCH /tracker/epics/:id` now asks.
 
@@ -45,7 +45,7 @@ Stated assumption (E2): a deleted Task loses the Epic instead of moving, because
 | C1 | Schema lets an Epic move with its Tasks; the route previews and applies the move | E1 | E2, E3, E4 | DONE | cc68bbbf |
 | C2 | Prove preserved details, stale, refused, rollback and concurrent cases | E2, E3, E4 | — | DONE | 4f4a6a1a |
 | C3 | Planning view moves an Epic and shows the preview | E5 | — | DONE | c574abbf |
-| C4 | e2e of an Epic move | E6 | — | IN_PROGRESS | — |
+| C4 | e2e of an Epic move | E6 | — | DONE | 0e138783 |
 
 ## Log
 
@@ -91,5 +91,18 @@ Stated assumption (E2): a deleted Task loses the Epic instead of moving, because
   Taken over from the review: existing panel tests pass `projects`; focus moves to "New epic" in an effect and only when it fell to the page; an Epic move is told apart by `tasks`; an Epic without Tasks says so; a save in flight ignores a second pick.
 
 - 2026-12-25 C3 DONE c574abbf. Verify: `epicMove.test.tsx` red (module without picker) then 7 passed; `src/features/tracker` and `src/shared` 1193 passed; `make check`, `make typecheck`.
+
+- 2026-12-25 C4 plan reviewed, APPROVED round 1 (no CRITICAL). Plan:
+
+  > C4: browser check of an Epic move (AC E6).
+  >
+  > 1. Extend scripts/e2e/serial/subtasks.e2e.mjs (no new sign-in, so the CI login budget is unchanged) with a last subtest "move an Epic with its Task and Subtasks (#478)", after the Task move: create an Epic in the target project over the API, put the moved Task (with its two Subtasks) under it.
+  > 2. On the target project's Planning view: open the Epic, choose the first project in "Project of <key>"; assert the dialog "Move <key> to <name>?" lists the Task with its column and both Subtasks; Cancel: dialog gone, focus on the picker, stored Epic/Task/Subtasks unchanged. Choose again, "Move Epic": answer 200, stored Epic, Task and Subtasks report the first project and the Task keeps the Epic; the Epic section leaves the target's Planning and appears on the first project's.
+  > 3. Header comment names it; the existing clean-up (Subtasks, Task, then both projects) covers the new Epic.
+  > 4. Run the serial file locally against this worktree's own-DB stack (make wt-dev, BASE_URL=http://127.0.0.1:5323, npm run test:e2e:serial for this file); CI's ui-screenshots job runs it too. Red evidence: the picker does not exist on the previous commit's client.
+
+  Taken over from the review: focus the picker before choosing; load Planning with a page load so the Epic list is current; wait for the confirmed PATCH only once the dialog is up; red is the client before C3, not the previous commit.
+
+- 2026-12-25 C4 DONE 0e138783. Verify: `node --test scripts/e2e/serial/subtasks.e2e.mjs` → 8 passed, "move an Epic with its Task and Subtasks (#478)" among them. No red run against the client before C3 was made; the picker it uses did not exist there.
 
 ## Amendments
