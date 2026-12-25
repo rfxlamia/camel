@@ -66,3 +66,18 @@ export function optimisticReorderPosition(
 	if (afterPos === null) return beforePos + POSITION_GAP;
 	return (beforePos + afterPos) / 2;
 }
+
+/** The items of each phase in position order; `null` holds those without one. */
+export function groupByPhase(
+	items: WorkItem[],
+): Map<number | null, WorkItem[]> {
+	const map = new Map<number | null, WorkItem[]>();
+	for (const item of items) {
+		const key = item.phaseId ?? null;
+		const bucket = map.get(key);
+		if (bucket) bucket.push(item);
+		else map.set(key, [item]);
+	}
+	for (const [key, bucket] of map) map.set(key, sortByPosition(bucket));
+	return map;
+}
