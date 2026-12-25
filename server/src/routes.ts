@@ -42,6 +42,7 @@ import {
 	trackerProjectsRouter,
 	trackerSprintsRouter,
 	trackerSubtasksRouter,
+	trackerTrashRouter,
 	trackerVocabulariesRouter,
 } from "./modules/tracker/index.js";
 import {
@@ -134,6 +135,7 @@ api.use("/workspaces/:workspaceId", trackerSprintsRouter);
 api.use("/workspaces/:workspaceId", trackerSubtasksRouter);
 api.use("/workspaces/:workspaceId", trackerConvertRouter);
 api.use("/workspaces/:workspaceId", trackerDeleteRouter);
+api.use("/workspaces/:workspaceId", trackerTrashRouter);
 api.use("/workspaces/:workspaceId", trackerEstimatesRouter);
 api.use("/workspaces/:workspaceId", trackerVocabulariesRouter);
 api.use("/workspaces/:workspaceId", focusSessionRouter);

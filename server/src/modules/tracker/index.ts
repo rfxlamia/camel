@@ -10,4 +10,5 @@ export { trackerPhasesRouter } from "./tracker-phases.js";
 export { trackerProjectsRouter } from "./tracker-projects.js";
 export { trackerSprintsRouter } from "./tracker-sprints.js";
 export { trackerSubtasksRouter } from "./tracker-subtasks.js";
+export { trackerTrashRouter } from "./tracker-trash.js";
 export { trackerVocabulariesRouter } from "./tracker-vocabularies.js";
