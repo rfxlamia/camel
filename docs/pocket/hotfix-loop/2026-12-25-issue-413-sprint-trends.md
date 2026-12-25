@@ -18,8 +18,8 @@
 | AC3 | The running sprint and each ended sprint render a daily burndown of remaining Tasks, or of estimated hours on open Tasks when estimates apply (spec, "Time or Task counts"), with the number of open Tasks not fully estimated; unknown is never read as zero. Readable without colour and by keyboard and screen reader (chart plus table) | PASS | `make test-focused` TrackerBurndown 6 and burndownModel 3 passed; browser check on the worktree stack with made-up data (chart, table, both sprint states) @ 982753fc |
 | AC4 | The burndown shows completed work separately from added, removed and canceled work, reopened work and changed estimates, following the spec's transition table and replay rules, and each day's figures reconcile with what remains | PASS | burndown unit 10, property 2, integration 5 passed; UI table and tooltip list each movement @ 982753fc |
 | AC5 | A sprint ended early has a burndown that stops at its actual end day | PASS | burndown integration (ended sprint stops at its end day) and UI early-end test passed; browser check of an early sprint @ 982753fc |
-| AC6 | While time estimates are off, the trends and a running sprint work from Task counts; an ended sprint uses Task counts when it recorded no estimates | FAILING | — |
-| AC7 | Trends and burndown of ended sprints are unchanged after later Task edits, transfers, reopening, deletion, and changes of the workspace time zone or estimate setting, except that turning estimates off hides time in the trends and turning them on again shows the same values | FAILING | — |
+| AC6 | While time estimates are off, the trends and a running sprint work from Task counts; an ended sprint uses Task counts when it recorded no estimates | PASS | `tracker-sprint-reports.integration` 1 passed (sprint run with estimates off shows Tasks, also after they are on again), burndown and trends integration and UI tests passed @ afb3af50 |
+| AC7 | Trends and burndown of ended sprints are unchanged after later Task edits, transfers, reopening, deletion, and changes of the workspace time zone or estimate setting, except that turning estimates off hides time in the trends and turning them on again shows the same values | PASS | `tracker-sprint-reports.integration` 1 passed: identical after rename, reopen, re-estimate, transfer, soft and hard delete, zone change, workspace rename, estimates off and on @ afb3af50 |
 
 ## Chunks
 
@@ -29,7 +29,7 @@
 | C2 | Burndown on Planning for running and ended sprints | AC3, AC4, AC5 | AC6 | DONE | 982753fc |
 | C3 | Server trends, sharing the history's outcome reading | — | AC1, AC2, AC6, AC7 | DONE | 7a4aea65 |
 | C4 | Trends in "Ended sprints" | AC1, AC2 | AC6 | DONE | 84ebf64c |
-| C5 | Integration simulation: several sprints, scope changes, re-estimation, carry-over, one early end, then edits and deletion | AC6, AC7 | — | TODO | — |
+| C5 | Integration simulation: several sprints, scope changes, re-estimation, carry-over, one early end, then edits and deletion | AC6, AC7 | — | DONE | afb3af50 |
 
 ## Log
 
@@ -107,5 +107,12 @@
   TrackerEndedSprints 8, TrackerSprintsPanel 32, TrackerPlanningGroups 36,
   TrackerPlanningPanel 15, TrackerProjectPage 184, TrackerDetailPage 79 passed;
   `make typecheck` and `make check` clean; browser check on the worktree stack.
+- 2026-12-25 C5 plan reviewed (APPROVED round 1, 0 CRITICAL, 5 WARNING folded
+  in: literal expected figures, movements over several days, a zone change that
+  would move dates, a running sprint with estimates off, and a sprint whose Tasks
+  had estimates while they were off): new own-database simulation suite, test only.
+- 2026-12-25 C5 DONE afb3af50. Verify: simulation 1 passed on the worktree
+  database; `make check` and server `tsc` clean.
+- 2026-12-25 All chunks done. Close-out is handed to a fresh agent.
 
 ## Amendments
