@@ -1,6 +1,5 @@
 import {
 	type CardTimestamps,
-	completionOf,
 	computeFlowMetrics,
 	computeMetricsHistory,
 } from "../../../core/metrics.js";
@@ -144,9 +143,7 @@ export function makeQueryBoardData(ctx: QueryBoardDataCtx): Tool {
 						windowDays,
 						now,
 					});
-					const hasCompletedCards = cardList.some(
-						(c) => completionOf(c) !== null,
-					);
+					const hasCompletedCards = cardList.some((c) => c.doneAt !== null);
 					payload.metrics = {
 						...metrics,
 						completedCount: metrics.throughput,
