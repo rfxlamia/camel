@@ -80,6 +80,9 @@ function MoveEpicText({ move }: { move: EpicMove }) {
 	return (
 		<>
 			<p className="mt-3 break-words text-sm">{epic.title}</p>
+			<p className="mt-1 break-words text-muted text-sm">
+				{`From ${from.name} to ${move.to.name}.`}
+			</p>
 			<p className="mt-1 text-muted text-sm">
 				Columns, statuses and keys stay the same.
 			</p>

@@ -174,6 +174,16 @@ describe("moving an Epic to another project", () => {
 		]);
 	});
 
+	it("names both projects when nothing is lost", async () => {
+		const bare = preview();
+		const move = { ...bare.body.move, tasks: [], dependencies: [] };
+		open(() => ({ ...bare, body: { ...bare.body, move } }));
+		await pickRelease();
+		const dialog = await question();
+		expect(dialog.textContent).toContain("From Launch to Release.");
+		expect(dialog.textContent).toContain("It has no Tasks.");
+	});
+
 	it.each(["Cancel", "Escape"])("changes nothing on %s", async (way) => {
 		const { patches, onReload } = open(confirmable);
 		await pickRelease();
