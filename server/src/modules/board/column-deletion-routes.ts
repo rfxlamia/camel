@@ -4,12 +4,10 @@ import { z } from "zod";
 import type { AuthUser } from "../../auth.js";
 
 import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
-import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { type BoardEvent, publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { columnIdParam } from "./board-schemas.js";
-import { removeAttachmentPairsBestEffort } from "./card-attachment-cleanup.js";
 import { emitCardAssigned, publishCardWorkspaceEvent } from "./card-events.js";
 import { announceCardDeleted } from "./card-soft-delete.js";
 import { deleteColumn, previewColumnDeletion } from "./column-deletion.js";
@@ -121,10 +119,6 @@ columnDeletionRouter.delete(
 		if (result.kind === "refused") return res.status(409).json(result.body);
 
 		await announce(workspaceId, req.user!, result);
-		void removeAttachmentPairsBestEffort(
-			getAttachmentStorage(),
-			result.attachmentPairs,
-		);
 		res.status(204).end();
 	},
 );

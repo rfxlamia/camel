@@ -140,6 +140,9 @@ export interface Cards extends CardPlanningFields {
 	completed_at: Timestamp | null;
 	created_at: Generated<Timestamp>;
 	deleted_at: Timestamp | null;
+	/** Set by a trigger, see `cards_group_deletion` (#557). */
+	delete_group: Generated<string | null>;
+	old_deleted_at: Generated<Timestamp | null>;
 	description: Generated<string>;
 	done_at: Timestamp | null;
 	due_date: Timestamp | null;
