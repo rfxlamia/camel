@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { Link } from "react-router";
 import { ApiError, api } from "../../api";
 import { formatDueRange } from "../../shared/boardViewUtils";
 import type { ShowToast } from "../../shared/ToastContext";
@@ -6,12 +7,13 @@ import { rollup } from "../../shared/trackerRollup";
 import { FormField, Textarea } from "../../shared/ui";
 import TrackerProgressBar from "./TrackerProgressBar";
 import { primaryButtonClass } from "./trackerDialogButtons";
-import type { TrackerItem, TrackerProject } from "./trackerTypes";
+import type { TrackerEpic, TrackerItem, TrackerProject } from "./trackerTypes";
 
 interface Props {
 	project: TrackerProject;
 	/** Loaded project items from before the epic and sprint filters. */
 	items: TrackerItem[];
+	epics?: TrackerEpic[];
 	workspaceId?: number | null;
 	onSaved?: (updated: TrackerProject) => void;
 	onReload?: () => Promise<unknown> | void;
@@ -62,6 +64,7 @@ function Names({
 export function ProjectOverview({
 	project,
 	items,
+	epics = [],
 	workspaceId,
 	onSaved,
 	onReload,
@@ -183,6 +186,56 @@ export function ProjectOverview({
 			<section aria-label="Progress" className="max-w-sm">
 				<TrackerProgressBar rollup={rollup(items)} />
 			</section>
+			{epics.length > 0 && (
+				<section aria-label="Epics" className="flex flex-col gap-2">
+					<h2 className="font-medium text-content text-sm">Epics</h2>
+					<ul className="flex flex-col gap-3">
+						{epics.map((epic) => (
+							<li key={epic.id} className="flex max-w-sm flex-col gap-1">
+								<Link
+									to={`?view=list&epic=${epic.id}`}
+									className="rounded-sm text-content text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+								>
+									{epic.key} {epic.title}
+								</Link>
+								<TrackerProgressBar
+									rollup={rollup(
+										items.filter((item) => item.epicId === epic.id),
+									)}
+								/>
+							</li>
+						))}
+					</ul>
+				</section>
+			)}
+			{project.phases.length > 0 && (
+				<section aria-label="Phases" className="flex flex-col gap-2">
+					<h2 className="font-medium text-content text-sm">Phases</h2>
+					<ul className="flex flex-col gap-3">
+						{project.phases.map((phase) => {
+							const dates = formatDueRange(phase.startDate, phase.endDate);
+							return (
+								<li key={phase.id} className="flex max-w-sm flex-col gap-1">
+									<Link
+										to="?view=timeline"
+										className="rounded-sm text-content text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+									>
+										{phase.name}
+									</Link>
+									{dates !== null && (
+										<p className="text-content text-sm">{dates}</p>
+									)}
+									<TrackerProgressBar
+										rollup={rollup(
+											items.filter((item) => item.phaseId === phase.id),
+										)}
+									/>
+								</li>
+							);
+						})}
+					</ul>
+				</section>
+			)}
 		</div>
 	);
 }

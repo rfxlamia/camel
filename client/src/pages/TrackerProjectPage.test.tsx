@@ -2044,6 +2044,9 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		expect(screen.getByText("Kept")).toBeTruthy();
 		expect(screen.getByText("Ada")).toBeTruthy();
 		expect(screen.queryByTestId("phase-Persiapan")).toBeNull();
+		const epicLink = await screen.findByRole("link", { name: /Checkout/ });
+		expect(epicLink.getAttribute("href") ?? "").toMatch(/\?view=list&epic=40$/);
+		expect(screen.getByRole("region", { name: "Phases" })).toBeTruthy();
 	});
 
 	it("shows Overview for ?view=overview to a member without an editor", async () => {

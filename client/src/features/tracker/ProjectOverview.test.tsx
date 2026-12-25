@@ -5,17 +5,24 @@ import {
 	screen,
 	within,
 } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api";
 import { apiMock } from "../../shared/apiMock.test-support";
 import { formatDueRange } from "../../shared/boardViewUtils";
 import {
+	makeEpic,
+	makePhase,
 	makeProject,
 	makeWorkItem,
 } from "../../shared/trackerFixtures.test-support";
 import { rollup } from "../../shared/trackerRollup";
 import { ProjectOverview } from "./ProjectOverview";
-import type { TrackerItemAssignee, TrackerProject } from "./trackerTypes";
+import type {
+	TrackerEpic,
+	TrackerItemAssignee,
+	TrackerProject,
+} from "./trackerTypes";
 
 vi.mock("../../api", async () =>
 	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
@@ -59,17 +66,21 @@ function element(
 	overrides: Partial<TrackerProject> = {},
 	items = [item(1, "started")],
 	workspaceId: number | null = 7,
+	epics: TrackerEpic[] = [],
 ) {
 	return (
-		<ProjectOverview
-			project={project({ canManage: false, ...overrides })}
-			items={items}
-			workspaceId={workspaceId}
-			onSaved={callbacks.onSaved}
-			onReload={callbacks.onReload}
-			onRefusal={callbacks.onRefusal}
-			showToast={callbacks.showToast}
-		/>
+		<MemoryRouter initialEntries={["/projects/1"]}>
+			<ProjectOverview
+				project={project({ canManage: false, ...overrides })}
+				items={items}
+				epics={epics}
+				workspaceId={workspaceId}
+				onSaved={callbacks.onSaved}
+				onReload={callbacks.onReload}
+				onRefusal={callbacks.onRefusal}
+				showToast={callbacks.showToast}
+			/>
+		</MemoryRouter>
 	);
 }
 
@@ -77,8 +88,9 @@ function show(
 	overrides: Partial<TrackerProject> = {},
 	items = [item(1, "started")],
 	workspaceId: number | null = 7,
+	epics: TrackerEpic[] = [],
 ) {
-	return render(element(overrides, items, workspaceId));
+	return render(element(overrides, items, workspaceId, epics));
 }
 
 function descriptionBox() {
@@ -385,5 +397,108 @@ describe("ProjectOverview", () => {
 		const view = show({ canManage: true, description: "Hello" });
 		view.rerender(element({ canManage: true, description: "There" }));
 		expect(descriptionBox().value).toBe("There");
+	});
+
+	it("omits the epic group when there are none", () => {
+		show();
+		expect(screen.queryByRole("region", { name: "Epics" })).toBeNull();
+	});
+
+	it("summarizes an epic from its own items and links to the list", () => {
+		const own = { ...item(1, "completed"), epicId: 4 };
+		const other = { ...item(2, "started"), epicId: 9 };
+		show({}, [own, other], 7, [makeEpic({ id: 4, title: "Checkout" })]);
+		const region = screen.getByRole("region", { name: "Epics" });
+		const link = within(region).getByRole("link", { name: "CA-4 Checkout" });
+		expect(link.getAttribute("href") ?? "").toMatch(/\?view=list&epic=4$/);
+		const result = rollup([own]);
+		if (result.kind !== "percent") throw new Error("expected a percent");
+		expect(
+			within(link.closest("li")!)
+				.getByRole("progressbar")
+				.getAttribute("aria-valuenow"),
+		).toBe(String(Math.round(result.ratio * 100)));
+	});
+
+	it("says an empty epic has no tasks inside that group", () => {
+		const elsewhere = { ...item(1, "started"), epicId: 9 };
+		show({}, [elsewhere], 7, [makeEpic({ id: 4, title: "Checkout" })]);
+		const region = screen.getByRole("region", { name: "Epics" });
+		expect(within(region).getByText("No tasks")).toBeTruthy();
+		expect(
+			within(screen.getByRole("region", { name: "Progress" })).queryByText(
+				"No tasks",
+			),
+		).toBeNull();
+	});
+
+	it("omits the phase group when there are none", () => {
+		show();
+		expect(screen.queryByRole("region", { name: "Phases" })).toBeNull();
+	});
+
+	it("summarizes a phase from its own items and links to the timeline", () => {
+		const build = makePhase({
+			id: 3,
+			name: "Build",
+			startDate: "2026-12-08",
+			endDate: "2026-12-10",
+		});
+		const ship = makePhase({ id: 4, name: "Ship" });
+		const done = { ...item(1, "completed"), phaseId: 3 };
+		const started = { ...item(2, "started"), phaseId: 4 };
+		show({ phases: [build, ship] }, [done, started]);
+		const region = screen.getByRole("region", { name: "Phases" });
+		const link = within(region).getByRole("link", { name: "Build" });
+		expect(link.getAttribute("href") ?? "").toMatch(/\?view=timeline$/);
+		expect(link.closest("li")?.textContent).toContain(
+			formatDueRange("2026-12-08", "2026-12-10"),
+		);
+		const result = rollup([done]);
+		if (result.kind !== "percent") throw new Error("expected a percent");
+		expect(
+			within(link.closest("li")!)
+				.getByRole("progressbar")
+				.getAttribute("aria-valuenow"),
+		).toBe(String(Math.round(result.ratio * 100)));
+	});
+
+	it("shows a phase start without an empty end", () => {
+		show({
+			phases: [
+				makePhase({
+					id: 3,
+					name: "Build",
+					startDate: "2026-06-21",
+					endDate: null,
+				}),
+			],
+		});
+		const region = screen.getByRole("region", { name: "Phases" });
+		expect(region.textContent).toContain(formatDueRange("2026-06-21", null));
+		expect(region.textContent).not.toContain("–");
+	});
+
+	it("shows a phase end without an empty start", () => {
+		show({
+			phases: [
+				makePhase({
+					id: 3,
+					name: "Build",
+					startDate: null,
+					endDate: "2026-12-08",
+				}),
+			],
+		});
+		const region = screen.getByRole("region", { name: "Phases" });
+		expect(region.textContent).toContain(formatDueRange(null, "2026-12-08"));
+		expect(region.textContent).not.toContain("–");
+	});
+
+	it("shows a phase name without dates when both are null", () => {
+		show({ phases: [makePhase({ id: 3, name: "Build" })] });
+		const region = screen.getByRole("region", { name: "Phases" });
+		expect(within(region).getByRole("link", { name: "Build" })).toBeTruthy();
+		expect(region.textContent).not.toContain("–");
 	});
 });

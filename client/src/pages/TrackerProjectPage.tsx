@@ -226,6 +226,7 @@ export default function TrackerProjectPage() {
 							<ProjectOverview
 								project={project}
 								items={projectItems}
+								epics={epics.epics}
 								workspaceId={activeWorkspaceId}
 								onSaved={data.updateProjectInState}
 								onReload={loadData}
