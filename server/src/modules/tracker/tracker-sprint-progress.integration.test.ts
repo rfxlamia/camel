@@ -130,6 +130,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					removed: 0,
 					added: 0,
 				},
+				effort: null,
 			});
 		});
 
@@ -172,6 +173,53 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				eligible: 2,
 				completed: 0,
 				percent: 0,
+			});
+		});
+
+		it("shows estimated effort only with time estimates on", async () => {
+			const [a, b] = [await taskIn("Done"), await taskIn("Open")];
+			const c = await taskIn("Canceled");
+			await taskIn("Unestimated");
+			for (const task of [a, b, c]) {
+				await q(
+					"INSERT INTO card_assignees (card_id, user_id) VALUES ($1, $2)",
+					[task.id, PLAIN.id],
+				);
+			}
+			const estimate = (item: Item, minutes: number) =>
+				q(
+					`INSERT INTO card_time_estimates (card_id, user_id, minutes)
+				 VALUES ($1, $2, $3)
+				 ON CONFLICT (card_id, user_id) DO UPDATE SET minutes = $3`,
+					[item.id, PLAIN.id, minutes],
+				);
+			await estimate(a, 60);
+			await estimate(b, 120);
+			await estimate(c, 600);
+			await start();
+			await move(a, done);
+			await move(c, done);
+			await h.setSlot(c.id, "canceled");
+			expect((await report()).body.effort).toBeNull();
+
+			await q(
+				"UPDATE tracker_projects SET time_estimates_enabled = true WHERE id = $1",
+				[h.project],
+			);
+			expect((await report()).body.effort).toEqual({
+				doneMinutes: 60,
+				totalMinutes: 180,
+				missing: 1,
+				percent: 33,
+			});
+
+			await estimate(a, 0);
+			await estimate(b, 0);
+			expect((await report()).body.effort).toEqual({
+				doneMinutes: 0,
+				totalMinutes: 0,
+				missing: 1,
+				percent: null,
 			});
 		});
 

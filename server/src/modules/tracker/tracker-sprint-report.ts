@@ -1,9 +1,12 @@
 // #411: the figures of a running sprint. Nothing here is stored.
 import { db } from "../../db/kysely.js";
+import { loadEstimatesForItems } from "../../lib/work-item-estimates.js";
 import { workspaceToday } from "../workload/index.js";
 import {
 	type Commitment,
 	commitment,
+	type EffortProgress,
+	effortProgress,
 	type SprintDays,
 	sprintDays,
 	type TaskProgress,
@@ -15,6 +18,8 @@ export type SprintReport = {
 	days: SprintDays;
 	progress: TaskProgress;
 	commitment: Commitment;
+	/** Null while time estimates are off. */
+	effort: EffortProgress | null;
 };
 
 /** The running sprint of a live project of this workspace that plans in them. */
@@ -25,9 +30,12 @@ async function runningSprint(workspaceId: number, sprintId: number) {
 		.where("p.workspace_id", "=", workspaceId)
 		.where("p.deleted_at", "is", null)
 		.where("p.sprints_enabled", "=", true)
+		.select("p.time_estimates_enabled as estimatesOn")
 		.executeTakeFirst();
 	const sprint = row && serializeSprint(row);
-	return sprint?.state === "running" ? sprint : null;
+	return sprint?.state === "running"
+		? { sprint, estimatesOn: row!.estimatesOn }
+		: null;
 }
 
 /** The Tasks in the sprint now; only Tasks can be in one. */
@@ -56,18 +64,30 @@ export async function sprintReport(
 	sprintId: number,
 	now = new Date(),
 ): Promise<SprintReport | null> {
-	const sprint = await runningSprint(workspaceId, sprintId);
-	if (!sprint) return null;
+	const found = await runningSprint(workspaceId, sprintId);
+	if (!found) return null;
+	const { sprint, estimatesOn } = found;
 	const [today, tasks, committed] = await Promise.all([
 		workspaceToday(db, workspaceId, now),
 		sprintTasks(sprint.id),
 		committedTasks(sprint.id),
 	]);
+	const estimates = estimatesOn
+		? await loadEstimatesForItems(
+				db,
+				tasks.map(({ id }) => id),
+			)
+		: null;
 	// A running sprint has both dates (tracker_sprints_lifecycle).
 	const { startDate, endDate } = sprint;
 	return {
 		days: sprintDays(startDate!, endDate!, today),
 		progress: taskProgress(tasks),
 		commitment: commitment(committed, tasks),
+		effort:
+			estimates &&
+			effortProgress(
+				tasks.map((task) => ({ ...task, estimate: estimates.get(task.id) })),
+			),
 	};
 }

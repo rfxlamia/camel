@@ -23,6 +23,7 @@ const report = (
 		percent: 66,
 	},
 	commitment: Partial<SprintReport["commitment"]> = {},
+	effort: SprintReport["effort"] = null,
 ): SprintReport => ({
 	days: { total: 10, elapsed: 5, remaining: 5, overdueBy: 0, ...days },
 	progress,
@@ -34,6 +35,7 @@ const report = (
 		added: 0,
 		...commitment,
 	},
+	effort,
 });
 
 const view = (signal: unknown = 1) => (
@@ -90,6 +92,69 @@ describe("the report of a running sprint", () => {
 		expect(
 			screen.getByText("Committed at start: 0 tasks · 2 added since"),
 		).toBeTruthy();
+	});
+
+	it("shows estimated effort apart from the task count", async () => {
+		apiMock.getSprintProgress.mockResolvedValue(
+			report(
+				{},
+				undefined,
+				{},
+				{
+					doneMinutes: 120,
+					totalMinutes: 300,
+					missing: 1,
+					percent: 40,
+				},
+			),
+		);
+		await open();
+		expect(
+			screen.getByText("Estimated effort done: 2h of 5h (40%)"),
+		).toBeTruthy();
+		expect(screen.getByText("1 task not fully estimated")).toBeTruthy();
+	});
+
+	it("has no effort percentage for a total of zero", async () => {
+		apiMock.getSprintProgress.mockResolvedValue(
+			report(
+				{},
+				undefined,
+				{},
+				{
+					doneMinutes: 0,
+					totalMinutes: 0,
+					missing: 0,
+					percent: null,
+				},
+			),
+		);
+		await open();
+		expect(screen.getByText("Estimated effort done: 0m of 0m")).toBeTruthy();
+		expect(screen.queryByText(/not fully estimated/)).toBeNull();
+	});
+
+	it("says when nothing is estimated, and nothing with estimates off", async () => {
+		apiMock.getSprintProgress.mockResolvedValue(
+			report(
+				{},
+				undefined,
+				{},
+				{
+					doneMinutes: 0,
+					totalMinutes: null,
+					missing: 3,
+					percent: null,
+				},
+			),
+		);
+		await open();
+		expect(screen.getByText("Nothing estimated yet")).toBeTruthy();
+		expect(screen.getByText("3 tasks not fully estimated")).toBeTruthy();
+		cleanup();
+		apiMock.getSprintProgress.mockResolvedValue(report());
+		await open();
+		expect(screen.queryByText(/estimated/i)).toBeNull();
 	});
 
 	it("says by how much it is overdue", async () => {

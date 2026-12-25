@@ -1,4 +1,5 @@
 import { buttonSecondaryClass } from "../../shared/atomClasses";
+import { formatMinutes } from "./estimateTime";
 import TrackerProgressBar from "./TrackerProgressBar";
 import type { SprintReport } from "./trackerSprintApi";
 import { useSprintReport } from "./useSprintReport";
@@ -24,6 +25,25 @@ function Progress({ progress }: { progress: SprintReport["progress"] }) {
 					ratio: percent / 100,
 				}}
 			/>
+		</div>
+	);
+}
+
+/** Time, not a count of Tasks; what is unknown shows beside it. */
+function Effort({ effort }: { effort: NonNullable<SprintReport["effort"]> }) {
+	const { doneMinutes, totalMinutes, missing, percent } = effort;
+	return (
+		<div className="flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums">
+			<p className="text-content">
+				{totalMinutes === null
+					? "Nothing estimated yet"
+					: `Estimated effort done: ${formatMinutes(doneMinutes)} of ${formatMinutes(totalMinutes)}${percent === null ? "" : ` (${percent}%)`}`}
+			</p>
+			{missing > 0 && (
+				<p className="text-muted">
+					{missing} {missing === 1 ? "task" : "tasks"} not fully estimated
+				</p>
+			)}
 		</div>
 	);
 }
@@ -93,6 +113,9 @@ export function TrackerSprintReport({
 			</p>
 			<Progress progress={report.progress} />
 			<Commitment commitment={report.commitment} />
+			{report.effort && report.progress.eligible > 0 && (
+				<Effort effort={report.effort} />
+			)}
 		</div>
 	);
 }

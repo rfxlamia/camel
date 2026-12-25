@@ -3,6 +3,7 @@
 import { formatCardKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
 import type { EstimateFigures } from "../../lib/work-item-estimates.js";
+import { totalEstimates } from "./tracker-sprint-progress.js";
 
 export type SprintHistoryTask = {
 	id: number;
@@ -68,15 +69,6 @@ function estimatesOf(rows: LogRow[]): EstimateFigures[] {
 	);
 }
 
-/** The known time of these estimates, and how many lack some. */
-function total(estimates: EstimateFigures[]): EstimateFigures {
-	const known = estimates.flatMap(({ minutes }) => minutes ?? []);
-	return {
-		minutes: known.length > 0 ? known.reduce((a, b) => a + b, 0) : null,
-		missing: estimates.filter(({ missing }) => missing > 0).length,
-	};
-}
-
 function toTask(all: LogRow[], estimated: boolean): SprintHistoryTask {
 	// An estimate never decides how a Task ended (E6.4).
 	const rows = all.filter(({ kind }) => kind !== "estimated");
@@ -129,7 +121,7 @@ export async function sprintHistory(
 		which: "from" | "to",
 		counts: (t: SprintHistoryTask) => boolean,
 	) =>
-		total(
+		totalEstimates(
 			tasks.flatMap((task) =>
 				task.estimate && counts(task) ? [task.estimate[which]] : [],
 			),

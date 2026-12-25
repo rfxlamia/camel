@@ -75,6 +75,15 @@ export type SprintReport = {
 		removed: number;
 		added: number;
 	};
+	/** Null while time estimates are off. */
+	effort: {
+		doneMinutes: number;
+		/** Null when nothing is estimated. */
+		totalMinutes: number | null;
+		/** Eligible Tasks that are not fully estimated. */
+		missing: number;
+		percent: number | null;
+	} | null;
 };
 
 export function createTrackerSprintApi(request: ApiRequest) {

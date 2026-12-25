@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	commitment,
+	effortProgress,
 	sprintDays,
 	taskProgress,
 } from "./tracker-sprint-progress.js";
@@ -111,6 +112,46 @@ describe("commitment", () => {
 			canceled: 0,
 			removed: 0,
 			added: 1,
+		});
+	});
+});
+
+describe("effortProgress", () => {
+	const task = (
+		category: string,
+		minutes: number | null,
+		missing = minutes === null ? 1 : 0,
+	) => ({ category, estimate: { minutes, missing } });
+
+	it("sums the known time of eligible Tasks and rounds down", () => {
+		expect(
+			effortProgress([
+				task("completed", 60),
+				task("started", 120, 1),
+				task("canceled", 600),
+				task("started", null),
+			]),
+		).toEqual({ doneMinutes: 60, totalMinutes: 180, missing: 2, percent: 33 });
+	});
+
+	it("has nothing done when the completed Tasks are unestimated", () => {
+		expect(
+			effortProgress([task("completed", null), task("started", 30)]),
+		).toEqual({ doneMinutes: 0, totalMinutes: 30, missing: 1, percent: 0 });
+	});
+
+	it("has no percentage when the total is zero or unknown", () => {
+		expect(effortProgress([task("completed", 0)])).toEqual({
+			doneMinutes: 0,
+			totalMinutes: 0,
+			missing: 0,
+			percent: null,
+		});
+		expect(effortProgress([{ category: "completed" }])).toEqual({
+			doneMinutes: 0,
+			totalMinutes: null,
+			missing: 1,
+			percent: null,
 		});
 	});
 });
