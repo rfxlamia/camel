@@ -47,7 +47,7 @@
 | C1 | Conversion guard in the schema, lock order; Task to Subtask and Subtask to Task: preview, confirm, reopening | — | AC1-AC6 | DONE | e4672c91 |
 | C2 | Task to Epic and Epic to Task with their children | AC1, AC3, AC4, AC6 | AC2, AC5 | DONE 7c29a88a | — |
 | C3 | Entries written before a conversion keep source and history shape (`card_conversions`) | AC8 | — | DONE 62bb466f | — |
-| C4 | Refusals and concurrent writes, race tests | AC5 | — | TODO | — |
+| C4 | Refusals and concurrent writes, race tests | AC5 | — | DONE 13f1e60c | — |
 | C5 | Project page: convert actions, dialog, browser test | AC2, AC7 | — | TODO | — |
 
 ## Log
@@ -83,3 +83,6 @@
 - C3 known limit: the conversion's own entry of a board Task that becomes an Epic carries the time the card left the board, so the feed labels it `board` through the existing absence test. It is not an entry written before the conversion (AC8). An entry written without a lock while a conversion commits (`linear_ticket_created`) may be judged either way. Epics have no item history, so shape shows again once the card is a Task or Subtask.
 - 2026-12-25 C3 DONE 62bb466f. Verify: new suite 7/7 (red before the code); `TZ=UTC make test-integration` 3457 passed, 2 failed (`attachments-system`, `focus-session.activity-atomicity`, a 404: both files then passed 25/25 twice alone, the local port flake of #321); `make check` exit 0. `EXPLAIN (ANALYZE)` on the own database, rolled back, with 20,000 cards, 100,000 entries, 2,000 conversions: one `idx_card_conversions_card` probe per returned entry, `cards_pkey` for the card, no scan of all cards, 0.7 ms.
 - C3 also repaired a C1 effect found by the full run: three existing tests that change a type by disabling a guard now run `SET CONSTRAINTS ALL IMMEDIATE` before re-enabling it, as `metrics-past` already did, because the deferred check blocks `ALTER TABLE`. `work-items.merged` fails on this machine's time zone and passes with `TZ=UTC`, as known.
+- 2026-12-25 C4 plan: race and stale-preview tests only, product code only where they fail. Plan review round 1 REJECTED: three List writers (status PATCH, PATCH, DELETE) checked "not an Epic" only before their transaction, so a Task turned Epic meanwhile was still written; weak race assertions. Three new tests reproduced it (red), the three writers and the failure classifier now exclude Epics, assertions tightened. Round 2 APPROVED, no CRITICAL; applied: same filter at the placement lock, the waiting test asserts the refusal code.
+- C4 warnings not taken: the response of a PATCH is read after commit, so a conversion in that gap gives 404 and no event (the existing shape of these routes); a private estimate draft can be stored on a card that becomes an Epic, with no visible effect; some race tests assert how many requests succeeded, not the loser's code.
+- 2026-12-25 C4 DONE 13f1e60c (71735a7a plus one line). Verify: race suite 14/14; the four conversion suites passed; `tracker-item`, `tracker-status`, `work-item` suites 203/203; `make check` exit 0.
