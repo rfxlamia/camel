@@ -126,4 +126,15 @@ Verification cases from the issue:
 - 2026-12-25 Second AC audit on 3a07bb5a: AUDIT: PASS (AC1-AC6 MET; the weekend finding is
   resolved without a calculation change; no closing keywords). Step 3 is not repeated.
 
+- 2026-12-25 Merged origin/main 01a0efa9 (#412) as 61c059e2; one conflict in
+  `client/src/api.test.ts`, both names kept. Migrated the worktree database. `make test-gate`
+  exit 0 (server 2029 passed, 92 skipped; client 3925 passed). Integration sprint-progress 5,
+  sprint-capacity 8, sprint-history 4, sprint-live 9, sprints 16, baselines 17; `make check`;
+  sprints e2e 9/9. Audit of the merge: AUDIT: PASS.
+- 2026-12-25 Seen once and not reproduced, not filed: one test of
+  `tracker-estimate-history.integration.test.ts` ("stays the same after everything that can
+  follow") failed, then 6/6 three times; output not kept, the auditor found no path from this
+  branch. The first full suite after the merge failed once in `focus-session.switch.test.ts`
+  (empty 404, the port clash of #321) and passed on rerun.
+
 ## Amendments
