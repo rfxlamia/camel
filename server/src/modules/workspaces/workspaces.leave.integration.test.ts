@@ -10,14 +10,7 @@
 // Run:
 //   RUN_INTEGRATION=1 npx vitest run src/modules/workspaces/workspaces.leave.integration.test.ts
 import "dotenv/config";
-import {
-	afterAll,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	vi,
-} from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockPublishEvent, authUser } = vi.hoisted(() => ({
 	// Async implementations: finalizeRemoval calls `.catch()` on these.

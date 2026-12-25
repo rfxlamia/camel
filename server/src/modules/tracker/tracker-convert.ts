@@ -1,10 +1,9 @@
 // #556: `/tracker/items/:key/convert` changes a card's type after the member
 // saw a preview. `/work-items/:key/convert` reaches it too.
-import { type Request, Router } from "express";
+import { Router } from "express";
 import { z } from "zod";
 import type { AuthUser } from "../../auth.js";
 import { type DBTransaction, db } from "../../db/kysely.js";
-import { domainBus, EVENTS } from "../../events.js";
 import {
 	type ConfirmedAncestors,
 	reopenAncestorsField,
@@ -14,9 +13,9 @@ import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js
 import type { AncestorSubject } from "../../lib/completed-ancestors.js";
 import { previewToken } from "../../lib/project-move-read.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
-import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { intField, requiredVersion } from "../../validators/schemas.js";
+import { announceChanged } from "./tracker-announce.js";
 import {
 	type ConversionRequest,
 	planConversion,
@@ -117,45 +116,6 @@ async function subjectOf(input: Input): Promise<AncestorSubject> {
 	return { epicId: parent?.epic_id ?? null };
 }
 
-/** After the commit. A card without a column is a List item only. */
-async function announce(req: Request, changed: Converted[], key: string) {
-	const { workspaceId } = req.workspace!;
-	const actor = req.user!;
-	const prefix = key.slice(0, key.lastIndexOf("-"));
-	for (const { id, placed, joined, number, parentId, assigned } of changed) {
-		const under = parentId === null ? {} : { parentId };
-		await publishEvent(
-			workspaceId,
-			placed
-				? {
-						// The key lets a client that once dropped the card take it back.
-						type: joined ? "card.created" : "card.updated",
-						actor,
-						cardId: id,
-						payload: { key: `${prefix}-${number}`, ...under },
-					}
-				: {
-						type: "tracker.updated",
-						actor,
-						trackerItemId: id,
-						payload: under,
-					},
-		);
-		if (!assigned) continue;
-		domainBus.emit(EVENTS.CARD_ASSIGNED, {
-			type: EVENTS.CARD_ASSIGNED,
-			workspaceId,
-			actorId: actor.id,
-			payload: {
-				cardId: id,
-				...assigned,
-				actorDisplayName: actor.displayName,
-			},
-		});
-	}
-	await publishEvent(workspaceId, { type: "tracker.project.updated", actor });
-}
-
 async function run(input: Input, reopenAncestors: ConfirmedAncestors) {
 	return runWithAncestors({
 		workspaceId: input.workspaceId,
@@ -211,7 +171,12 @@ trackerConvertRouter.post(
 				});
 			case "ok":
 				await publishReopenedAncestors(workspaceId, req.user!, reopened);
-				await announce(req, result.changed, result.key);
+				await announceChanged(
+					workspaceId,
+					req.user!,
+					result.changed,
+					result.key,
+				);
 				return res.json({
 					converted: { id: result.id, key: result.key, type: request.to },
 				});

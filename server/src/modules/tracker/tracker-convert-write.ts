@@ -31,6 +31,8 @@ export type Change = {
 	assigneeId?: number | null;
 	/** The card's key, for the activity of an Epic. */
 	key?: string;
+	/** What the activity says changed, when neither the type nor the Epic. */
+	label?: "parent";
 };
 
 export type ConversionWrite = {
@@ -122,7 +124,7 @@ async function record(
 	const { card, type } = change;
 	const columnId = columnAfter(change);
 	const details = {
-		changed: [type === card.item_type ? "epic" : "type"],
+		changed: [change.label ?? (type === card.item_type ? "epic" : "type")],
 		...(type !== card.item_type && {
 			fromType: card.item_type,
 			toType: type,

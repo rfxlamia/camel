@@ -1,8 +1,8 @@
 import {
-	mapColumnSlots,
-	statusIdForSlot,
 	type ColumnStatusInput,
+	mapColumnSlots,
 	type StatusSlot,
+	statusIdForSlot,
 } from "./column-status-map.js";
 import { resolveColumnForStatusChange } from "./column-status-reverse.js";
 
