@@ -1,0 +1,58 @@
+# Hotfix Loop — #411: Show sprint progress, capacity and health
+
+- Issue: https://github.com/rfxlamia/camel/issues/411
+- Contract: [project planning ADR](../adr/2026-12-project-planning.md), "Sprint planning and history" and "Estimates, capacity and reporting"
+- Spec: [sprint health](../spec/2026-12-25-sprint-health/sprint-health.md)
+- Branch: feat/411-sprint-health
+- Baseline SHA: 6c45ddc3
+- Education: implement-by-agent
+- Sync: off
+- Pacing: batch through all chunks (authorized 2026-12-25)
+
+## Acceptance Criteria (frozen 2026-12-25)
+
+| AC | Statement | Status | Evidence |
+|----|-----------|--------|----------|
+| AC1 | Given a running sprint of a live project with sprint planning on, When any member opens Planning, Then it shows the sprint goal (when set), the days remaining (from the later of today and the start date, to the end date) and the progress. A running sprint whose end date has passed shows as overdue, with the days past and no days remaining. Planned and ended sprints and projects with sprint planning off show no report. The report follows changes to the sprint, the project and its Tasks without a reload. | FAILING | — |
+| AC2 | Progress is completed Tasks divided by eligible Tasks of the sprint. Canceled Tasks are excluded, Subtasks and Epics are not counted, and a running sprint without eligible Tasks shows an empty state instead of a figure. | FAILING | — |
+| AC3 | Given a running sprint, Then the current scope is compared with the original commitment (the Tasks recorded at start) separately from the progress figure: how many were committed; of those, how many are completed, canceled or removed; and how many Tasks in the sprint now were added since. | FAILING | — |
+| AC4 | Given time estimates are on, Then estimated effort completed is shown separately from the Task count, with how many eligible Tasks are not fully estimated. The percentage is left out when the estimated total is zero. With estimates off no estimated-effort-completed figure shows. | FAILING | — |
+| AC5 | Given a running sprint that is not overdue and people with an estimate part on its open Tasks or Subtasks, Then each one's capacity for the rest of the sprint shows against their planned effort in the workspace, with unscheduled effort, overdue effort and the number of items without estimate beside it, also with estimates off. Capacity that is not configured reads differently from zero availability. Overload warns and never blocks any action. An overdue sprint shows no capacity and counts no overload. | FAILING | — |
+| AC6 | Health is On Track, At Risk, Off Track or Insufficient Data, calculated by the server: gap (percentage of time passed minus percentage of eligible Tasks completed) up to 10 points On Track; over 10 and up to 25, or someone under capacity overloaded, At Risk; over 25, or overdue with open (eligible, not completed) Tasks, Off Track; no eligible Tasks Insufficient Data; the worst state wins. The evidence shows with it: time passed %, completed %, gap, days remaining or overdue, open Task count and who is overloaded. No field or endpoint sets health. | FAILING | — |
+
+Verification cases from the issue:
+
+| Case | AC |
+|---|---|
+| Empty sprint | AC2, AC6 |
+| Active sprint | AC1 |
+| Overdue sprint | AC1, AC6 |
+| Over capacity | AC5, AC6 |
+| Count-only sprint (no estimates): progress, commitment and health still show | AC2, AC3, AC6 |
+| Canceled work | AC2, AC3 |
+| Estimates that add up to zero | AC4 |
+
+## Chunks
+
+| # | Scope | Completes | Advances | Status | Commit |
+|---|-------|-----------|----------|--------|--------|
+| C1 | Spec; pure progress and days calculation; progress endpoint; report on the running sprint in Planning (server and UI) | AC1, AC2 | — | IN_PROGRESS | — |
+| C2 | Original commitment against current scope (endpoint and UI) | AC3 | — | TODO | — |
+| C3 | Estimated effort completed (endpoint and UI) | AC4 | — | TODO | — |
+| C4 | Capacity against planned effort, reusing the workload module (endpoint and UI) | AC5 | — | TODO | — |
+| C5 | Health with evidence; browser walkthrough in `scripts/e2e/serial/sprints.e2e.mjs` | AC6 | — | TODO | — |
+
+## Log
+
+- 2026-12-25 Intake: the `needs-decision` label is outdated; the product owner
+  decided the health thresholds on 2026-12-25 (copied into AC6 and the spec).
+
+- 2026-12-25 AC list round 1: RETURNED by the independent reviewer (AC4/AC5 conflict on
+  estimates off, unscheduled and overdue effort missing, early start, evidence not named).
+  All applied. Planned dates and calendar days come from the task text ("whole days in
+  the workspace's time zone, planned dates").
+
+- 2026-12-25 AC list round 2: advisor approval: an independent reviewer approved the AC
+  list and chunks (two INFO notes: export `workspaceToday`; the issue label is outdated).
+
+## Amendments
