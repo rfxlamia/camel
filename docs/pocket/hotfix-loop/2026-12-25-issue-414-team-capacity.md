@@ -1,0 +1,51 @@
+# Hotfix Loop — #414: Extend team workload with availability and capacity planning
+
+- Issue: https://github.com/rfxlamia/camel/issues/414
+- Contract: [project planning ADR](../adr/2026-12-project-planning.md), "Estimates, capacity and reporting" and "Identity, ownership and access"
+- Branch: feat/414-team-capacity
+- Baseline SHA: 4a719305
+- Education: implement-by-agent
+- Sync: off
+- Pacing: batch through the last chunk (user authorization, 2026-12-25)
+
+## Acceptance Criteria (frozen 2026-12-25)
+
+| AC | Statement | Status | Evidence |
+|----|-----------|--------|----------|
+| AC1 | In the Dashboard Workload section, an Owner or Admin can set and clear weekly hours for any member; a member gets 403 for that. Any member, whatever their role, can add and remove availability exceptions for themself only; writing another person's gets 403. The server enforces both, a non-member gets 404, and every member can read weekly hours and availability. These controls are reachable also when the workspace has one member or no open work. | FAILING | — |
+| AC2 | An availability exception (date range, available hours per working day, 0 = away) sets each covered working day's capacity to the lower of weekly hours / 5 and the exception hours; where exceptions overlap, the lowest wins. Capacity 0 (zero weekly hours, or away on every working day of the period, even without weekly hours) is reported and shown differently from capacity that is not configured. A member without weekly hours is otherwise not configured. | FAILING | — |
+| AC3 | Every member row keeps the #274 count view (open, in progress, per project, drill-down; Subtasks not counted) and the unassigned count stays. A member without weekly hours and not unavailable shows only that view for capacity and is never labelled overloaded. | FAILING | — |
+| AC4 | Planned effort covers open work assigned to the member in every project and without a project; counts cover open Tasks as in AC3. For a Task whose time source is its assignees, each assignee gets their own part and Subtask estimates are not counted. For a Task whose time source is Subtasks, each open Subtask's parts go to the Subtask's assignees (also one not assigned to the Task) and the Task's own parts are not counted. Completed, canceled and deleted Tasks and Subtasks add no effort to any period. | FAILING | — |
+| AC5 | A member's part is spread evenly over the Monday–Friday days from start date to due date (`due_date` for Board items, `end_date` for Tracker items). With only one date it is spread over the Monday–Friday days of that date's week. With neither it is spread over the sprint's Monday–Friday days when the Task has a sprint with dates. Otherwise it is unscheduled. A range with no Monday–Friday day, or with start after due, is treated as having only the due date. | FAILING | — |
+| AC6 | Unscheduled effort, overdue effort (the whole part of open work whose window ended before today, not added to any week) and the number of items without an estimate (per member: no known part for them) are each shown separately from planned effort; an unknown estimate is never counted as 0. | FAILING | — |
+| AC7 | The workload shows which members are overloaded (planned effort strictly above configured capacity in the shown week) and unavailable (capacity 0 in that week). In every picker that assigns a member to a Task or Subtask, a member is marked before being chosen when they are unavailable in the item's period, or when their planned effort in that period, plus their known part of this item if not already included, exceeds their capacity. The period is the item's AC5 window, or the current week when it has none or the window is past. The member can still be chosen. | FAILING | — |
+| AC8 | The workload shows which members have an active Focus session, as the app's `isActiveFocusSession` defines it, and on which item. No session duration is shown or used as effort. | FAILING | — |
+
+### Assumptions (approved with the list)
+
+- Working days are Monday–Friday and weeks run Monday–Sunday; the product has no working calendar. Weekly hours are split equally over the five days.
+- "Today" and the current week use the workspace time zone.
+- Only the member changes their own availability (the issue names no one else).
+- Tasks without a project, and Tasks of projects with time estimates off, have no live estimate, so they count as items without an estimate.
+- Effort of open work whose dates are already past is shown separately as overdue effort, not moved into the current week.
+- The team surface is the existing Dashboard Workload section, for this week or next week.
+- A Subtask uses its own dates; with neither, the sprint of its Task, not the Task's dates.
+- An unknown part adds no projected effort in a picker mark.
+
+## Chunks
+
+| # | Scope | Completes | Advances | Status | Commit |
+|---|-------|-----------|----------|--------|--------|
+| C1 | Weekly hours: table, Owner/Admin write, capacity read, editor in the Workload section, reachable with one member or no open work | — | AC1 | DONE | b02d2a1c |
+| C2 | Availability exceptions: table, self-service write, pure capacity calculation, editor, capacity shown per member row (0 differs from not configured) | AC1, AC2 | — | TODO | — |
+| C3 | Pure effort spreading, effort loader, weekly report endpoint, public export for #411 | AC4, AC5 | AC6 | TODO | — |
+| C4 | Workload rows: planned vs capacity, unscheduled, unestimated, overloaded, unavailable, count fallback, this week / next week switch | AC3, AC6 | AC7 | TODO | — |
+| C5 | Projected capacity marks in assignee pickers | AC7 | — | TODO | — |
+| C6 | Active Focus in the workload | AC8 | — | TODO | — |
+
+## Log
+
+- 2026-12-25 AC list review 1: RETURN (independent reviewer, sonnet). Wording for AC1-AC8, two assumptions and C1/C2 scope applied as proposed.
+- 2026-12-25 AC list review 2 (fresh reviewer, sonnet): APPROVE. advisor approval: AC1-AC8 cover the issue and the two ADR sections; assumptions included. Frozen.
+- 2026-12-25 C1 plan review 1: NEEDS_FIX (CRITICAL: `checkActorCanManage` answers 404, AC1 needs 403). Review 2: APPROVED. Plan: (1) additive `member_capacity` table (no row = not configured, 0 = zero), types in `db/types-capacity.ts`; (2) `capacity-router.ts` and `capacity-store.ts`, GET `/workload/capacity` returns every member, PUT `/workload/members/:userId/capacity` `{weeklyMinutes: 0..10080|null}` (not optional), order: params, membership 404, explicit 403, target 404, body 400, FK 23503 404; (3) `CapacityPanel` behind a "Capacity" button, keyed by workspace, outside the empty states, fetched on open, load and save errors shown, decimal text input (trimmed, comma accepted, invalid or >168 saves nothing); (4) tests first: router, scratch-schema integration, component.
+- 2026-12-25 C1 DONE b02d2a1c. Verify: capacity-router.test.ts 13 passed; workload-router.test.ts 10 passed; RUN_INTEGRATION capacity.integration.test.ts 2 passed (own DB); CapacityPanel.test.tsx 5 passed; WorkloadSection.test.tsx 14 passed; make check passed; make typecheck no errors.
