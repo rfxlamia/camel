@@ -3,6 +3,7 @@ export {
 	type AvailabilityException,
 	type Capacity,
 	capacityFor,
+	countWorkingDays,
 	type Period,
 } from "./capacity.js";
 export { loadCapacityInputs } from "./capacity-report.js";
@@ -19,3 +20,4 @@ export type {
 	WorkspaceWorkload,
 } from "./workload-query.js";
 export { workloadRouter } from "./workload-router.js";
+export { workspaceToday } from "./workspace-today.js";

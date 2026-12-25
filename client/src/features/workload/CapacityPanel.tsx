@@ -71,7 +71,10 @@ export function CapacityPanel({
 								{capacity && (
 									<>
 										<div className="order-last w-full">
-											<CapacitySummary capacity={capacity} week={reportWeek} />
+											<CapacitySummary
+												capacity={capacity}
+												when={`${reportWeek} week`}
+											/>
 										</div>
 										<WeeklyHoursField
 											name={member.displayName}

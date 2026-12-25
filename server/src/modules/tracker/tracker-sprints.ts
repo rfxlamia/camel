@@ -8,6 +8,7 @@ import { manageRefusal } from "./tracker-project-managers.js";
 import { trackerIdParam } from "./tracker-schemas.js";
 import { endSprint } from "./tracker-sprint-end.js";
 import { sprintHistory } from "./tracker-sprint-history.js";
+import { sprintReport } from "./tracker-sprint-report.js";
 import {
 	listOpenSprints,
 	listSprints,
@@ -190,5 +191,18 @@ trackerSprintsRouter.get(
 		const history = await sprintHistory(req.workspace!.workspaceId, id.data);
 		if (!history) return sendRefusal(res, { kind: "not_found" });
 		res.json(history);
+	},
+);
+
+/** The figures of a running sprint (#411). Any member reads them. */
+trackerSprintsRouter.get(
+	`${sprintPath}/progress`,
+	requireWorkspaceMember,
+	async (req, res) => {
+		const id = parseWith(sprintIdParam, req.params.id);
+		if (!id.ok) return sendValidationError(res, id.body);
+		const report = await sprintReport(req.workspace!.workspaceId, id.data);
+		if (!report) return sendRefusal(res, { kind: "not_found" });
+		res.json(report);
 	},
 );

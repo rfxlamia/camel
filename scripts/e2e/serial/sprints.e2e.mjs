@@ -401,6 +401,14 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 			[THREE]: [],
 			[NONE]: ["Search"],
 		});
+		// #411: the running sprint's report follows along.
+		for (const text of [
+			"On track",
+			"8 days left",
+			"0 of 3 tasks done",
+			"Committed at start: 3 tasks · 0 done",
+		])
+			await bothSay(ONE, text);
 	});
 
 	await t.test("finish two Tasks and end it with carry-over", async () => {
@@ -410,6 +418,8 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 			await group(session, ONE)
 				.getByRole("link", { name: /Invoice.*Done/ })
 				.waitFor();
+		await bothSay(ONE, "2 of 3 tasks done");
+		await bothSay(ONE, "Committed at start: 3 tasks · 2 done");
 		await endSprint(ONE, "2 completed, 0 canceled, 1 open.", TWO);
 		await bothShow({
 			[TWO]: ["Refund", "Export files"],
