@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { buttonPrimaryClass, buttonSecondaryClass } from "./atomClasses";
+import { ConversionText, conversionTitle } from "./ConversionText";
 import { ModalDialog } from "./ModalDialog";
 import { MoveTaskText, moveButton, moveTitle } from "./MoveTaskText";
 import { useShowToast } from "./ToastContext";
@@ -99,6 +100,8 @@ function wordsOf(prompt: WorkItemPrompt): [string, string, string] {
 			return ["Reopen completed work?", "Cancel", "Reopen and continue"];
 		case "move":
 			return [moveTitle(prompt.move), "Cancel", moveButton(prompt.move)];
+		case "convert":
+			return [conversionTitle(prompt.conversion), "Cancel", "Convert"];
 		case "complete":
 			return [`Complete ${prompt.task.key}?`, "Not now", "Complete task"];
 	}
@@ -129,6 +132,9 @@ function PromptDialog({
 			)}
 			{prompt.kind === "reopen" && <ReopenText {...prompt} />}
 			{prompt.kind === "move" && <MoveTaskText move={prompt.move} />}
+			{prompt.kind === "convert" && (
+				<ConversionText conversion={prompt.conversion} />
+			)}
 			{prompt.kind === "complete" && <CompleteText {...prompt} />}
 			<div className="mt-4 flex justify-end gap-2">
 				<button

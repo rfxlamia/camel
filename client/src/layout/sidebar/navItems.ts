@@ -11,6 +11,7 @@ import {
 	Settings,
 	SquareKanban,
 	Timer,
+	Users,
 } from "lucide-react";
 import type { Mode } from "./shared";
 
@@ -58,6 +59,12 @@ export const NAV_ITEMS: NavItem[] = [
 		tint: "bg-cat-butter-200 text-cat-butter-700",
 	},
 	{
+		to: "/team",
+		label: "Team",
+		icon: Users,
+		tint: "bg-cat-mint-200 text-cat-mint-700",
+	},
+	{
 		to: "/activity",
 		label: "Activity",
 		icon: Activity,
@@ -95,6 +102,7 @@ export const KANBAN_NAV = NAV_ITEMS.filter((i) =>
 		"/projects",
 		"/messages",
 		"/dashboard",
+		"/team",
 	].includes(i.to),
 );
 export const AGENT_NAV = NAV_ITEMS.filter((i) =>

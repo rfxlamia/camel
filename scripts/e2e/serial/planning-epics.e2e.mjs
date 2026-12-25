@@ -1,6 +1,7 @@
 // End-to-end check of #475: Epics gather a project's tasks across phases with
 // sprints off and on, the project page groups and filters by them, an Epic is
-// never shown as a task, and only a member completes one.
+// never shown as a task, and only a member completes one. Also checks #569: the
+// open project page catches up after its live connection was down.
 //
 // It lives in scripts/e2e/serial/ for the auth budget, see
 // planning-preset.e2e.mjs.
@@ -333,4 +334,69 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 		await section(checkout).waitFor();
 		assert.equal(await stateOf(checkout).inputValue(), "done");
 	});
+});
+
+test("the project page shows what changed while it was offline", {
+	timeout: 60_000,
+}, async () => {
+	const stream = (url) => url.pathname === wsPath("/events/stream");
+	const renamed = `${RECEIPT} renamed`;
+	// Until the page is ready every stream ends at once, so the browser keeps
+	// connecting again. Then the next attempt waits, as when the server is away.
+	let ready = false;
+	let release;
+	const released = new Promise((resolve) => {
+		release = resolve;
+	});
+	let held;
+	const down = new Promise((resolve) => {
+		held = resolve;
+	});
+	await page.route(stream, async (route) => {
+		if (!ready) {
+			return route.fulfill({
+				contentType: "text/event-stream",
+				body: "retry: 500\n\n",
+			});
+		}
+		held();
+		await released;
+		// A stream the page closed meanwhile cannot be continued.
+		return route.continue().catch(() => undefined);
+	});
+
+	const isListLoad = (request) =>
+		request.method() === "GET" &&
+		new URL(request.url()).pathname === wsPath("/work-items");
+	const loads = new Set();
+	const started = (request) => isListLoad(request) && loads.add(request);
+	const ended = (request) => loads.delete(request);
+	page.on("request", started);
+	page.on("requestfinished", ended);
+	page.on("requestfailed", ended);
+
+	try {
+		await load("view=list");
+		await task(RECEIPT).waitFor();
+		ready = true;
+		await down;
+		// A load of the last connection must not bring the new title.
+		while (loads.size > 0) await page.waitForTimeout(100);
+
+		const { id, version } = (await projectItems()).find(
+			({ title }) => title === RECEIPT,
+		);
+		await call("PATCH", `/cards/${id}`, 200, { version, title: renamed });
+		await page.waitForTimeout(1000);
+		await expectTasks([RECEIPT], [renamed]);
+
+		release();
+		await expectTasks([renamed], [RECEIPT]);
+	} finally {
+		release();
+		page.off("request", started);
+		page.off("requestfinished", ended);
+		page.off("requestfailed", ended);
+		await page.unroute(stream);
+	}
 });

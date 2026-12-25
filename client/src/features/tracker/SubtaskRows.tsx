@@ -1,7 +1,11 @@
 import { Link } from "react-router";
-import { buttonSecondaryClass } from "../../shared/atomClasses";
+import {
+	buttonGhostClass,
+	buttonSecondaryClass,
+} from "../../shared/atomClasses";
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { ConvertButton } from "./convertContext";
 import { EstimateNote } from "./EstimateNote";
 import type { TrackerVocabulary, WorkItem } from "./trackerTypes";
 import { type SubtaskSource, useSubtasks } from "./useSubtasks";
@@ -47,11 +51,19 @@ export function SubtaskRows({
 			{subtasks !== null && subtasks.length > 0 && (
 				<ul className="divide-y divide-line">
 					{subtasks.map((subtask) => (
-						<li key={subtask.id}>
-							<SubtaskLink
-								subtask={subtask}
-								statuses={statuses}
-								showEstimate={showEstimates}
+						<li key={subtask.id} className="flex items-center gap-1">
+							<div className="min-w-0 flex-1">
+								<SubtaskLink
+									subtask={subtask}
+									statuses={statuses}
+									showEstimate={showEstimates}
+								/>
+							</div>
+							<ConvertButton
+								compact
+								type="subtask"
+								item={subtask}
+								className={buttonGhostClass}
 							/>
 						</li>
 					))}

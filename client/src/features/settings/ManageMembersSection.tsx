@@ -3,6 +3,7 @@ import type { ToastType } from "../../shared/ToastContext";
 import type { WorkspaceRole } from "../../types";
 import ConfirmActionDialog from "./ConfirmActionDialog";
 import MemberRow from "./MemberRow";
+import { notifyMembers } from "./memberSurfaceSync";
 import PendingInvitesSection from "./PendingInvitesSection";
 import { useManageMembers } from "./useManageMembers";
 
@@ -45,6 +46,7 @@ export default function ManageMembersSection({
 		handleRoleChange,
 		handleConfirmTransfer,
 		handleConfirmRemove,
+		surfaceToken,
 	} = useManageMembers({
 		workspaceId,
 		currentUserId,
@@ -122,6 +124,7 @@ export default function ManageMembersSection({
 						invites={invites}
 						onCancelled={(inviteId) => {
 							setInvites((prev) => prev.filter((i) => i.id !== inviteId));
+							notifyMembers(surfaceToken);
 							onMembersChanged?.();
 						}}
 						showToast={showToast}

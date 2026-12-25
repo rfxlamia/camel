@@ -2,6 +2,7 @@ import { createTrackerApi } from "./trackerApi";
 import { createWorkItemApi } from "./workItemApi";
 
 export { addDays, mondayOf } from "../../shared/gantt/ganttDates";
+export { ConvertProvider } from "./convertContext";
 // Load transport factories before UI re-exports, which can import the facade.
 export { followTaskSprints } from "./followTaskSprints";
 export { default as LegacyProjectRedirect } from "./LegacyProjectRedirect";

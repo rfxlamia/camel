@@ -9,9 +9,9 @@ import { refusalReason } from "./projectSaveError";
 import { rescheduleItem as reschedule } from "./timelineReschedule";
 import { mergeWritten } from "./trackerItemPatch";
 import {
+	groupByPhase,
 	optimisticReorderPosition,
 	reorderNeighborBody,
-	sortByPosition,
 } from "./trackerProjectOrdering";
 import {
 	appendPhase,
@@ -30,6 +30,7 @@ import {
 	useLiveItemSubscription,
 } from "./useLiveItemSubscription";
 import { useProjectEditors } from "./useProjectEditors";
+import { useReconnect } from "./useReconnect";
 import { useTaskPlanning } from "./useTaskPlanning";
 import { useTrackerProjectItems } from "./useTrackerProjectItems";
 
@@ -79,47 +80,74 @@ export function useTrackerProjectData({
 	} = useTrackerProjectItems();
 	const recoveryBlockedItemKeysRef = useRef(new Set<string>());
 
-	const loadData = useCallback(async (): Promise<boolean> => {
-		if (workspaceId === null) return false;
-		setLoading(true);
-		setLoadError(false);
-		const installItems = beginItemsLoad();
-		const seq = ++loadSeqRef.current.started;
-		try {
-			const [projectList, itemList, statusList, priorityList] =
-				await Promise.all([
-					api.listTrackerProjects(workspaceId),
-					api.listWorkItems(workspaceId),
-					api.listTrackerVocabularies(workspaceId, "status"),
-					api.listTrackerVocabularies(workspaceId, "priority"),
-				]);
-			// Loads can answer out of order; an older list must not win.
-			if (seq > loadSeqRef.current.installed) {
-				loadSeqRef.current.installed = seq;
-				setProjects((prev) => installProjects(prev, projectList));
+	/** A background load leaves the page as it is when it fails or is overtaken. */
+	const load = useCallback(
+		async (background: boolean): Promise<boolean> => {
+			if (workspaceId === null) return false;
+			if (!background) {
+				setLoading(true);
+				setLoadError(false);
 			}
-			installItems(itemList);
-			setStatuses(sortStatusesByPosition(statusList));
-			setPriorities(priorityList);
-			setLoadSucceeded(true);
-			recoveryBlockedItemKeysRef.current.clear();
-			return true;
-		} catch {
-			setLoadError(true);
-			setLoadSucceeded(false);
-			showToast(
-				"Couldn't load the tracker. Check your connection and try again.",
-				"error",
-			);
-			return false;
-		} finally {
-			setLoading(false);
-		}
-	}, [workspaceId, showToast, beginItemsLoad]);
-
+			const installItems = beginItemsLoad();
+			const seq = ++loadSeqRef.current.started;
+			const skip = () => background && seq < loadSeqRef.current.started;
+			try {
+				const [projectList, itemList, statusList, priorityList] =
+					await Promise.all([
+						api.listTrackerProjects(workspaceId),
+						api.listWorkItems(workspaceId),
+						api.listTrackerVocabularies(workspaceId, "status"),
+						api.listTrackerVocabularies(workspaceId, "priority"),
+					]);
+				if (skip()) return false;
+				// Loads can answer out of order; an older list must not win.
+				if (seq > loadSeqRef.current.installed) {
+					loadSeqRef.current.installed = seq;
+					setProjects((prev) => installProjects(prev, projectList));
+				}
+				installItems(itemList);
+				setStatuses(sortStatusesByPosition(statusList));
+				setPriorities(priorityList);
+				if (background) setLoadError(false);
+				setLoadSucceeded(true);
+				recoveryBlockedItemKeysRef.current.clear();
+				return true;
+			} catch {
+				if (skip()) return false;
+				if (!background) {
+					setLoadError(true);
+					setLoadSucceeded(false);
+				}
+				showToast(
+					"Couldn't load the tracker. Check your connection and try again.",
+					"error",
+				);
+				return false;
+			} finally {
+				if (!background) setLoading(false);
+			}
+		},
+		[workspaceId, showToast, beginItemsLoad],
+	);
+	/** The newest load that is not a background one; null after unmount. */
+	const lastLoadRef = useRef<Promise<boolean> | null>(null);
+	const loadData = useCallback(() => {
+		lastLoadRef.current = load(false);
+		return lastLoadRef.current;
+	}, [load]);
 	useEffect(() => {
 		void loadData();
+		return () => {
+			lastLoadRef.current = null;
+		};
 	}, [loadData]);
+
+	// A running load would lose its list, so wait. A newer one brings everything.
+	useReconnect(connectionRevision, async () => {
+		const last = lastLoadRef.current;
+		await last;
+		if (last && last === lastLoadRef.current) await load(true);
+	});
 
 	/**
 	 * For a write the server refused: says why and reloads, so controls the
@@ -159,19 +187,10 @@ export function useTrackerProjectData({
 		[items, project],
 	);
 
-	const itemsByPhase = useMemo(() => {
-		const map = new Map<number | null, WorkItem[]>();
-		for (const item of projectItems) {
-			const key = item.phaseId ?? null;
-			const bucket = map.get(key) ?? [];
-			bucket.push(item);
-			map.set(key, bucket);
-		}
-		for (const [key, bucket] of map) {
-			map.set(key, sortByPosition(bucket));
-		}
-		return map;
-	}, [projectItems]);
+	const itemsByPhase = useMemo(
+		() => groupByPhase(projectItems),
+		[projectItems],
+	);
 
 	const ctx = {
 		workspaceId,
@@ -197,10 +216,9 @@ export function useTrackerProjectData({
 		itemKey: string,
 	) => {
 		if (workspaceId === null) return;
-		const phaseItems = sortByPosition(
-			projectItems.filter((item) => (item.phaseId ?? null) === phaseId),
+		const trackerItems = (itemsByPhase.get(phaseId) ?? []).filter(
+			(item) => item.source !== "board",
 		);
-		const trackerItems = phaseItems.filter((item) => item.source !== "board");
 		const movedItem = trackerItems[oldIndex];
 		if (!movedItem) return;
 

@@ -4,6 +4,7 @@ import type { TaskCreateFieldErrors } from "./taskCreateContracts";
 import type {
 	ColumnCandidate,
 	CompletedAncestor,
+	Conversion,
 	EpicMove,
 	ProjectMove,
 } from "./workItemPrompts";
@@ -16,6 +17,8 @@ export class ApiError extends Error {
 	move?: ProjectMove | EpicMove;
 	/** With `column_choice`: the columns that have the status (#472). */
 	columns?: ColumnCandidate[];
+	/** With `conversion`: what converting would do (#556). */
+	conversion?: Conversion;
 
 	constructor(
 		message: string,

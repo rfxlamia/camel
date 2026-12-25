@@ -239,6 +239,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					`BEGIN;
 					 ALTER TABLE cards DISABLE TRIGGER cards_check_epic;
 					 UPDATE cards SET ${set} WHERE id = ${id};
+					 SET CONSTRAINTS ALL IMMEDIATE;
 					 ALTER TABLE cards ENABLE TRIGGER cards_check_epic;
 					 COMMIT`,
 				);
@@ -319,6 +320,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				`BEGIN;
 				 ALTER TABLE cards DISABLE TRIGGER cards_check_epic;
 				 UPDATE cards SET item_type = 'epic', column_id = NULL, project_id = ${project} WHERE id = ${card};
+				 SET CONSTRAINTS ALL IMMEDIATE;
 				 ALTER TABLE cards ENABLE TRIGGER cards_check_epic;
 				 COMMIT`,
 			);

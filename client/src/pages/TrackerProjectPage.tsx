@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { BoardPageSurface, useBoard } from "../features/board";
 import {
+	ConvertProvider,
 	readCollapsedPhases,
 	TrackerCreateModal,
 	TrackerNoManagerHint,
@@ -150,135 +151,147 @@ export default function TrackerProjectPage() {
 	if (!project) return null;
 
 	return (
-		<div
-			className={`flex flex-col ${view === "board" ? "h-full" : "min-h-full"}`}
+		<ConvertProvider
+			key={project.id}
+			workspaceId={activeWorkspaceId}
+			tasks={projectItems}
+			onDone={() => {
+				void loadData();
+				void epics.reload();
+			}}
 		>
-			<TrackerProjectHeader
-				project={project}
-				items={projectItems}
-				renaming={actions.renamingProject}
-				nameDraft={actions.projectNameDraft}
-				onStartRename={actions.startRenameProject}
-				onCancelRename={() => actions.setRenamingProject(false)}
-				onSaveRename={actions.saveProjectRename}
-				onNameDraftChange={actions.setProjectNameDraft}
-				onOpenDelete={() => actions.setProjectDeleteOpen(true)}
-				onOpenIcon={iconActions.openIconDialog}
-				onOpenSettings={() => showPanel("settings")}
-			/>
-
-			<TrackerNoManagerHint
-				project={project}
-				onAppoint={() => showPanel("settings")}
-			/>
-
-			{/* On the Board view the Board below takes the free height. */}
 			<div
-				className={`@container/project flex flex-col ${view === "board" ? "" : "grow"}`}
+				className={`flex flex-col ${view === "board" ? "h-full" : "min-h-full"}`}
 			>
-				<div
-					className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" || view === "planning" ? "grow grid-rows-[auto_1fr]" : ""}`}
-				>
-					<TrackerProjectToolbar
-						view={view}
-						onViewChange={setView}
-						epics={epics}
-						epicFilter={epicFilter}
-						sprintFilter={sprintFilter}
-						hasTasks={projectItems.length > 0}
-						onAddTask={() => openCreateTask(null, epicFilter.epic?.id)}
-					/>
+				<TrackerProjectHeader
+					project={project}
+					items={projectItems}
+					renaming={actions.renamingProject}
+					nameDraft={actions.projectNameDraft}
+					onStartRename={actions.startRenameProject}
+					onCancelRename={() => actions.setRenamingProject(false)}
+					onSaveRename={actions.saveProjectRename}
+					onNameDraftChange={actions.setProjectNameDraft}
+					onOpenDelete={() => actions.setProjectDeleteOpen(true)}
+					onOpenIcon={iconActions.openIconDialog}
+					onOpenSettings={() => showPanel("settings")}
+				/>
 
-					{view === "timeline" && (
-						<TrackerTimelinePanel
-							workspaceId={activeWorkspaceId}
-							project={project}
-							itemsByPhase={epicFilter.itemsByPhase}
-							allItemsByPhase={data.itemsByPhase}
-							onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
-							onReschedule={data.rescheduleItem}
-							onReload={loadData}
+				<TrackerNoManagerHint
+					project={project}
+					onAppoint={() => showPanel("settings")}
+				/>
+
+				{/* On the Board view the Board below takes the free height. */}
+				<div
+					className={`@container/project flex flex-col ${view === "board" ? "" : "grow"}`}
+				>
+					<div
+						className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" || view === "planning" ? "grow grid-rows-[auto_1fr]" : ""}`}
+					>
+						<TrackerProjectToolbar
+							view={view}
+							onViewChange={setView}
+							epics={epics}
+							epicFilter={epicFilter}
+							sprintFilter={sprintFilter}
+							hasTasks={projectItems.length > 0}
 							onAddTask={() => openCreateTask(null, epicFilter.epic?.id)}
 						/>
-					)}
-					{view === "planning" && (
-						<TrackerPlanningPanel
-							key={project.id}
-							workspaceId={activeWorkspaceId}
-							project={project}
-							projects={data.projects}
-							items={projectItems}
-							itemsByPhase={data.itemsByPhase}
-							statuses={statuses}
-							epics={epics}
-							projectSprints={sprints}
-							onAddSprintTask={(sprint) =>
-								setCreateIn({ phaseId: null, sprint: sprint ?? undefined })
-							}
-							onMoveTask={data.moveTask}
-							onReload={loadData}
-							onAddTask={(epicId) => setCreateIn({ phaseId: null, epicId })}
-						/>
-					)}
-					{view === "list" && (
-						<div className="col-span-full flex min-w-0 flex-col self-stretch">
-							<TrackerProjectList
+
+						{view === "timeline" && (
+							<TrackerTimelinePanel
+								workspaceId={activeWorkspaceId}
 								project={project}
-								data={data}
-								epics={epics}
-								epicFilter={epicFilter}
-								sprintFilter={sprintFilter}
-								actions={actions}
-								collapsedKeys={collapsedKeys}
-								onToggleGroup={togglePhase}
-								onAddTask={openCreateTask}
+								itemsByPhase={epicFilter.itemsByPhase}
+								allItemsByPhase={data.itemsByPhase}
+								onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
+								onReschedule={data.rescheduleItem}
+								onReload={loadData}
+								onAddTask={() => openCreateTask(null, epicFilter.epic?.id)}
 							/>
-						</div>
-					)}
+						)}
+						{view === "planning" && (
+							<TrackerPlanningPanel
+								key={project.id}
+								workspaceId={activeWorkspaceId}
+								project={project}
+								projects={data.projects}
+								items={projectItems}
+								itemsByPhase={data.itemsByPhase}
+								statuses={statuses}
+								epics={epics}
+								projectSprints={sprints}
+								onAddSprintTask={(sprint) =>
+									setCreateIn({ phaseId: null, sprint: sprint ?? undefined })
+								}
+								onMoveTask={data.moveTask}
+								onReload={loadData}
+								onAddTask={(epicId) => setCreateIn({ phaseId: null, epicId })}
+							/>
+						)}
+						{view === "list" && (
+							<div className="col-span-full flex min-w-0 flex-col self-stretch">
+								<TrackerProjectList
+									project={project}
+									data={data}
+									epics={epics}
+									epicFilter={epicFilter}
+									sprintFilter={sprintFilter}
+									actions={actions}
+									collapsedKeys={collapsedKeys}
+									onToggleGroup={togglePhase}
+									onAddTask={openCreateTask}
+								/>
+							</div>
+						)}
+					</div>
 				</div>
-			</div>
 
-			{view === "board" && (
-				<div className="min-h-96 flex-1">
-					<BoardPageSurface
-						key={project.id}
-						board={board}
-						project={{
-							id: project.id,
-							canManage: project.canManage,
-							epic: epicFilter.filter,
-							sprint: sprintFilter.filter,
-							unplaced: epicFilter.items.filter((i) => i.source === "tracker"),
-						}}
-					/>
-				</div>
-			)}
+				{view === "board" && (
+					<div className="min-h-96 flex-1">
+						<BoardPageSurface
+							key={project.id}
+							board={board}
+							project={{
+								id: project.id,
+								canManage: project.canManage,
+								epic: epicFilter.filter,
+								sprint: sprintFilter.filter,
+								unplaced: epicFilter.items.filter(
+									(i) => i.source === "tracker",
+								),
+							}}
+						/>
+					</div>
+				)}
 
-			<TrackerProjectDialogs
-				workspaceId={activeWorkspaceId}
-				project={project}
-				taskCount={projectItems.length}
-				epics={epics}
-				data={data}
-				actions={actions}
-				iconActions={iconActions}
-				panel={panel}
-				showPanel={showPanel}
-			/>
-
-			{createIn && (
-				<TrackerCreateModal
+				<TrackerProjectDialogs
 					workspaceId={activeWorkspaceId}
-					statuses={statuses}
-					priorities={priorities}
-					defaultProjectId={project.id}
-					defaultPhaseId={createIn.phaseId}
-					defaultEpicId={createIn.epicId}
-					defaultSprint={createIn.sprint}
-					onClose={() => setCreateIn(null)}
-					onCreated={() => void loadData()}
+					project={project}
+					taskCount={projectItems.length}
+					epics={epics}
+					data={data}
+					actions={actions}
+					iconActions={iconActions}
+					panel={panel}
+					showPanel={showPanel}
 				/>
-			)}
-		</div>
+
+				{createIn && (
+					<TrackerCreateModal
+						workspaceId={activeWorkspaceId}
+						statuses={statuses}
+						priorities={priorities}
+						defaultProjectId={project.id}
+						defaultPhaseId={createIn.phaseId}
+						defaultEpicId={createIn.epicId}
+						defaultSprint={createIn.sprint}
+						onClose={() => setCreateIn(null)}
+						onCreated={() => void loadData()}
+					/>
+				)}
+			</div>
+		</ConvertProvider>
 	);
 }

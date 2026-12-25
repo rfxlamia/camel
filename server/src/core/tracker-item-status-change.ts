@@ -78,6 +78,7 @@ async function loadTrackerStatusChangeItem(
 		.where("c.workspace_id", "=", params.workspaceId)
 		.where("c.column_id", "is", null)
 		.where("c.deleted_at", "is", null)
+		.where("c.item_type", "<>", "epic")
 		.forUpdate()
 		.executeTakeFirst() as Promise<TrackerStatusChangeItem | undefined>;
 }
@@ -123,7 +124,8 @@ async function updateTrackerStatus(
 		.where("id", "=", params.trackerItemId)
 		.where("workspace_id", "=", params.workspaceId)
 		.where("column_id", "is", null)
-		.where("deleted_at", "is", null);
+		.where("deleted_at", "is", null)
+		.where("item_type", "<>", "epic");
 	if (params.version !== undefined) {
 		update = update.where("version", "=", params.version);
 	}

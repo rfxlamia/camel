@@ -51,6 +51,18 @@ export type EpicMove = {
 	}[];
 };
 
+/** What the server says a conversion does (#556). */
+export type Conversion = {
+	token: string;
+	item: {
+		key: string;
+		title: string;
+		from: "task" | "subtask" | "epic";
+		to: "task" | "subtask" | "epic";
+	};
+	groups: { title: string; rows: string[] }[];
+};
+
 export type WorkItemPrompt =
 	| {
 			kind: "column";
@@ -72,6 +84,12 @@ export type WorkItemPrompt =
 			changed: boolean;
 	  }
 	| {
+			kind: "convert";
+			conversion: Conversion;
+			/** This replaces the preview the member said yes to. */
+			changed: boolean;
+	  }
+	| {
 			kind: "complete";
 			task: { key: string; title: string };
 			/** Something else to say about the same write. */
@@ -84,6 +102,47 @@ export type PendingPrompt = {
 	/** A column question is answered with the column's id. */
 	answer: (yes: boolean | number) => void;
 };
+
+/** What a refusal asks the member, and the fields that say yes to it. */
+export function questionIn({
+	code,
+	ancestors,
+	move,
+	conversion,
+	columns,
+}: {
+	code?: string;
+	ancestors?: CompletedAncestor[];
+	move?: ProjectMove | EpicMove;
+	conversion?: Conversion;
+	columns?: ColumnCandidate[];
+}) {
+	// Here the answer itself is the field to send.
+	if (code === "column_choice" && columns?.length) {
+		return { prompt: { kind: "column" as const, columns }, yes: {} };
+	}
+	if (code === "conversion" && conversion) {
+		return {
+			prompt: { kind: "convert" as const, conversion },
+			yes: { confirm: conversion.token },
+		};
+	}
+	if (code === "completed_ancestors" && ancestors?.length) {
+		return {
+			prompt: { kind: "reopen" as const, ancestors },
+			yes: {
+				reopenAncestors: ancestors.map(({ id, version }) => ({ id, version })),
+			},
+		};
+	}
+	if (code === "project_move" && move) {
+		return {
+			prompt: { kind: "move" as const, move },
+			yes: { confirmMove: move.token },
+		};
+	}
+	return null;
+}
 
 let lastId = 0;
 let pending: readonly PendingPrompt[] = [];

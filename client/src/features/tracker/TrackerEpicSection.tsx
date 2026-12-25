@@ -8,6 +8,7 @@ import {
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
 import { rollup } from "../../shared/trackerRollup";
 import { Select } from "../../shared/ui";
+import { ConvertButton } from "./convertContext";
 import { EstimateNote } from "./EstimateNote";
 import { canOfferDone, EPIC_STATES } from "./epicState";
 import TrackerProgressBar from "./TrackerProgressBar";
@@ -136,15 +137,18 @@ export function TrackerEpicSection({
 						>
 							{epic.description || "No description yet."}
 						</p>
-						<button
-							type="button"
-							aria-label={`Edit ${epic.key}`}
-							onClick={onEdit}
-							className={`${buttonSecondaryClass} shrink-0 any-pointer-coarse:min-h-11`}
-						>
-							<Pencil size={13} aria-hidden />
-							Edit
-						</button>
+						<div className="flex shrink-0 gap-2">
+							<ConvertButton type="epic" item={epic} />
+							<button
+								type="button"
+								aria-label={`Edit ${epic.key}`}
+								onClick={onEdit}
+								className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
+							>
+								<Pencil size={13} aria-hidden />
+								Edit
+							</button>
+						</div>
 					</div>
 					{projects.some(({ id }) => id !== epic.projectId) && (
 						<div className="mt-3 flex items-center gap-2">

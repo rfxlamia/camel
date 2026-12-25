@@ -3,7 +3,11 @@ import { ApiError } from "./apiError";
 import { sendAsking } from "./askingRequest";
 import type { TaskCreateFieldErrors } from "./taskCreateContracts";
 import { publishAutoError } from "./ticketIntakeBus";
-import type { ColumnCandidate, CompletedAncestor } from "./workItemPrompts";
+import type {
+	ColumnCandidate,
+	CompletedAncestor,
+	Conversion,
+} from "./workItemPrompts";
 
 export { ApiError };
 
@@ -15,7 +19,9 @@ const REFUSAL_CODES = new Set([
 	"column_outside_workflow",
 	"column_status_mismatch",
 	"completed_ancestors",
+	"conversion",
 	"epic_done",
+	"epic_has_tasks",
 	"open_subtasks",
 	"project_move",
 	"required_column",
@@ -99,6 +105,7 @@ async function throwRequestError(
 	let ancestors: CompletedAncestor[] | undefined;
 	let move: ApiError["move"];
 	let columns: ColumnCandidate[] | undefined;
+	let conversion: Conversion | undefined;
 	try {
 		const body = await res.json();
 		if (body.error) message = body.error;
@@ -109,6 +116,7 @@ async function throwRequestError(
 		if (Array.isArray(body.ancestors)) ancestors = body.ancestors;
 		if (body.move) move = body.move;
 		if (Array.isArray(body.columns)) columns = body.columns;
+		if (body.conversion) conversion = body.conversion;
 		if ("session" in body) session = body.session as FocusSession | null;
 	} catch {
 		// Non-JSON error body.
@@ -133,6 +141,7 @@ async function throwRequestError(
 	error.ancestors = ancestors;
 	error.move = move;
 	error.columns = columns;
+	error.conversion = conversion;
 	throw error;
 }
 

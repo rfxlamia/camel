@@ -12,6 +12,7 @@ import {
 import type { LiveItemEvent } from "./trackerLiveItemEvent";
 import type { TrackerEvent, WorkItem } from "./trackerTypes";
 import type { SubscribeLiveEvents } from "./useLiveItemSubscription";
+import { useReconnect } from "./useReconnect";
 import { useTrackerDetailCatalogs } from "./useTrackerDetailCatalogs";
 
 export interface UseTrackerDetailDataOptions {
@@ -182,13 +183,7 @@ export function useTrackerDetailData({
 		}
 	}, [loadItem, reloadCatalogs]);
 
-	// Events sent while the stream was down are lost.
-	const seenRevision = useRef(connectionRevision);
-	useEffect(() => {
-		if (seenRevision.current === connectionRevision) return;
-		seenRevision.current = connectionRevision;
-		void reloadAll();
-	}, [connectionRevision, reloadAll]);
+	useReconnect(connectionRevision, reloadAll);
 
 	useEffect(() => {
 		if (!item) return;

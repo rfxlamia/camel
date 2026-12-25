@@ -33,6 +33,7 @@ describe("api compatibility surface", () => {
 				"createAgentBoard",
 				"createCard",
 				"createCardComment",
+				"convertWorkItem",
 				"createColumn",
 				"createInviteLink",
 				"createSubtask",
