@@ -168,7 +168,7 @@ export async function getUnifiedWorkspaceActivity(
 		SELECT
 			CASE WHEN (c.id IS NULL OR c.column_id IS NULL) AND NOT EXISTS (
 					SELECT 1 FROM card_flow_absences a
-					WHERE a.card_id = e.card_id AND e.created_at < a.left_at
+					WHERE a.card_id = e.card_id AND e.created_at <= a.left_at
 				)
 				THEN 'tracker' ELSE 'board' END AS source,
 			e.id,

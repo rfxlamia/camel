@@ -253,5 +253,43 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			await toEpic(other);
 			expect(await feeds()).toEqual(without(bothGone));
 		});
+
+		it("keeps the source of an entry written as the card left the board (#555)", async () => {
+			await seedMerged();
+			const card = await idFor(
+				"SELECT id FROM cards WHERE workspace_id = $1 AND key_number = 1",
+				[WORKSPACE_ID],
+			);
+			const project = await idFor(
+				"INSERT INTO tracker_projects (workspace_id, name, position) VALUES ($1, 'P', 1) RETURNING id",
+				[WORKSPACE_ID],
+			);
+			// One statement, so the entry and the deletion carry the same time.
+			await pool.query(
+				`WITH gone AS (
+					UPDATE cards SET deleted_at = now() WHERE id = $1 RETURNING id, workspace_id
+				)
+				INSERT INTO card_events (workspace_id, card_id, actor_id, event_type, payload)
+				SELECT workspace_id, id, $2, 'delete', '{}' FROM gone`,
+				[card, mockCurrentUser.id],
+			);
+			await pool.query(
+				`BEGIN;
+				 ALTER TABLE cards DISABLE TRIGGER cards_check_epic;
+				 UPDATE cards SET item_type = 'epic', column_id = NULL, project_id = ${project} WHERE id = ${card};
+				 ALTER TABLE cards ENABLE TRIGGER cards_check_epic;
+				 COMMIT`,
+			);
+
+			const res = await request(app).get(
+				`/workspaces/${WORKSPACE_ID}/activity/unified`,
+			);
+
+			const entry = res.body.events.find(
+				(e: { eventType: string; source: string }) =>
+					e.eventType === "tracker_item_deleted" && e.source !== "tracker",
+			);
+			expect(entry?.source).toBe("board");
+		});
 	},
 );
