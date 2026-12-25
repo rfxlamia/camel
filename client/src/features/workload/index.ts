@@ -1,5 +1,6 @@
 export { AttentionSection } from "./AttentionSection";
 export { CapacitySummary } from "./CapacitySummary";
+export { TeamPage } from "./TeamPage";
 export {
 	useAssignmentMarks,
 	withFieldMarks,

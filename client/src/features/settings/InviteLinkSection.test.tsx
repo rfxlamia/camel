@@ -4,6 +4,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -116,6 +117,35 @@ describe("InviteLinkSection", () => {
 		);
 		await screen.findByRole("button", { name: /create invite link/i });
 		expect(revokeInviteLink).toHaveBeenCalledWith(7);
+	});
+
+	it("updates the other invite link after revoke", async () => {
+		getInviteLink.mockResolvedValue({ link: LINK });
+		revokeInviteLink.mockImplementation(async () => {
+			getInviteLink.mockResolvedValue({ link: null });
+		});
+		render(
+			<>
+				<div role="region" aria-label="Header invite">
+					<InviteLinkSection />
+				</div>
+				<div role="region" aria-label="Team invite">
+					<InviteLinkSection />
+				</div>
+			</>,
+		);
+		const header = screen.getByRole("region", { name: "Header invite" });
+		const team = screen.getByRole("region", { name: "Team invite" });
+		await within(header).findByRole("button", { name: /^revoke$/i });
+		await within(team).findByRole("button", { name: /^revoke$/i });
+
+		fireEvent.click(within(header).getByRole("button", { name: /^revoke$/i }));
+		fireEvent.click(
+			within(header).getByRole("button", { name: /revoke link/i }),
+		);
+
+		await within(header).findByRole("button", { name: /create invite link/i });
+		await within(team).findByRole("button", { name: /create invite link/i });
 	});
 
 	it("reports a clipboard failure without losing the link", async () => {

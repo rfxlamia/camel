@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { buttonGhostClass } from "../../shared/atomClasses";
+import { useEffect, useRef, useState } from "react";
 import { SegmentedControl } from "../../shared/SegmentedControl";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { canEditWorkspaceSettings } from "../settings";
@@ -25,9 +24,18 @@ const WEEKS: { value: CapacityWeek; label: string }[] = [
 	{ value: "next", label: "Next week" },
 ];
 
-/** Dashboard section: open work per member, stacked by project (#274). */
-export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
+/** Open work per member, with the week's availability beside it (#563). */
+export function WorkloadSection({
+	workspaceId,
+	reloadKey = 0,
+}: {
+	workspaceId: number;
+	reloadKey?: number;
+}) {
 	const [state, setState] = useState<LoadState>({ status: "loading" });
+	// null until a response is applied, so the first load is never a quiet one.
+	const loadedWorkspaceId = useRef<number | null>(null);
+	const seenReloadKey = useRef(reloadKey);
 	const { settings, activeWorkspace, user } = useWorkspace();
 	// undefined until settings load: never fall back to a default limit here.
 	const inProgressLimit = settings.workloadInProgressLimit;
@@ -35,9 +43,6 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 	const canManage = activeWorkspace
 		? canEditWorkspaceSettings(activeWorkspace.role)
 		: false;
-	// Keyed by workspace, so switching closes the panel and drops its drafts.
-	const [capacityFor, setCapacityFor] = useState<number | null>(null);
-	const capacityOpen = capacityFor === workspaceId;
 	const [week, setWeek] = useState<CapacityWeek>("this");
 	const capacity = useCapacity(workspaceId, week);
 	const empty =
@@ -45,98 +50,107 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 
 	useEffect(() => {
 		let ignore = false;
-		setState({ status: "loading" });
+		// Read reloadKey so a member change refetches without a loading flash.
+		const quiet =
+			loadedWorkspaceId.current === workspaceId && Number.isFinite(reloadKey);
+		if (!quiet) setState({ status: "loading" });
 		workloadApi
 			.get(workspaceId)
 			.then((data) => {
-				if (!ignore) setState({ status: "ready", data });
+				if (ignore) return;
+				loadedWorkspaceId.current = workspaceId;
+				setState({ status: "ready", data });
 			})
 			.catch(() => {
-				if (!ignore) setState({ status: "error" });
+				if (ignore || quiet) return;
+				setState({ status: "error" });
 			});
 		return () => {
 			ignore = true;
 		};
-	}, [workspaceId]);
+	}, [workspaceId, reloadKey]);
+
+	useEffect(() => {
+		if (seenReloadKey.current === reloadKey) return;
+		seenReloadKey.current = reloadKey;
+		void capacity.reload();
+	}, [reloadKey, capacity.reload]);
 
 	return (
-		<section aria-labelledby="workload-heading">
-			<div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-				<h2
-					id="workload-heading"
-					className="font-semibold text-sm text-neutral-800"
-				>
-					Workload
-				</h2>
-				{state.status === "ready" && (
-					<div className="flex flex-wrap items-center gap-3">
+		<div className="space-y-8">
+			<section aria-labelledby="workload-heading">
+				<div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+					<h2
+						id="workload-heading"
+						className="font-semibold text-sm text-neutral-800"
+					>
+						Workload
+					</h2>
+					{state.status === "ready" && (
 						<p className="text-xs tabular-nums text-neutral-600">
 							{state.data.unassigned} unassigned
 						</p>
+					)}
+				</div>
+				<div className="rounded-lg border border-neutral-200 bg-white shadow-md">
+					{state.status === "loading" && (
+						<p role="status" className="px-4 py-6 text-sm text-neutral-600">
+							Loading workload...
+						</p>
+					)}
+					{state.status === "error" && (
+						<p role="alert" className="px-4 py-6 text-sm text-neutral-700">
+							Couldn't load workload. Refresh the page to try again.
+						</p>
+					)}
+					{empty && <WorkloadEmpty kind={empty} canInvite={canManage} />}
+					{empty === "solo" && (
+						// A team of one has no rows, but its focus still shows.
+						<div className="px-4 pb-3 text-center">
+							<FocusLine focus={capacity.report?.members[0]?.focus} />
+						</div>
+					)}
+					{state.status === "ready" && !empty && (
+						<WorkloadRows
+							workspaceId={workspaceId}
+							data={state.data}
+							inProgressLimit={inProgressLimit}
+							capacity={capacity.report}
+							week={capacity.reportWeek}
+						/>
+					)}
+				</div>
+			</section>
+			{state.status === "ready" && (
+				<section aria-labelledby="availability-heading">
+					<div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+						<h2
+							id="availability-heading"
+							className="font-semibold text-sm text-neutral-800"
+						>
+							Availability
+						</h2>
 						<SegmentedControl
 							label="Week"
 							options={WEEKS}
 							value={week}
 							onChange={setWeek}
 						/>
-						<button
-							type="button"
-							aria-expanded={capacityOpen}
-							onClick={() => setCapacityFor(capacityOpen ? null : workspaceId)}
-							className={buttonGhostClass}
-						>
-							Capacity
-						</button>
 					</div>
-				)}
-			</div>
-			{capacityOpen && state.status === "ready" && (
-				<CapacityPanel
-					key={workspaceId}
-					workspaceId={workspaceId}
-					members={state.data.members}
-					canEdit={canManage}
-					currentUserId={user.id}
-					report={capacity.report}
-					reportWeek={capacity.reportWeek}
-					error={capacity.error}
-					onChanged={capacity.reload}
-				/>
-			)}
-			{capacity.error && !capacityOpen && (
-				<p role="alert" className="mb-2 text-xs text-neutral-700">
-					Couldn't load capacity.
-				</p>
-			)}
-			<div className="rounded-lg border border-neutral-200 bg-white shadow-md">
-				{state.status === "loading" && (
-					<p role="status" className="px-4 py-6 text-sm text-neutral-600">
-						Loading workload...
-					</p>
-				)}
-				{state.status === "error" && (
-					<p role="alert" className="px-4 py-6 text-sm text-neutral-700">
-						Couldn't load workload. Refresh the page to try again.
-					</p>
-				)}
-				{empty && <WorkloadEmpty kind={empty} canInvite={canManage} />}
-				{empty === "solo" && (
-					// A team of one has no rows, but its focus still shows.
-					<div className="px-4 pb-3 text-center">
-						<FocusLine focus={capacity.report?.members[0]?.focus} />
-					</div>
-				)}
-				{state.status === "ready" && !empty && (
-					<WorkloadRows
+					<CapacityPanel
+						key={workspaceId}
 						workspaceId={workspaceId}
-						data={state.data}
-						inProgressLimit={inProgressLimit}
-						capacity={capacity.report}
-						week={capacity.reportWeek}
+						members={state.data.members}
+						canEdit={canManage}
+						currentUserId={user.id}
+						report={capacity.report}
+						reportWeek={capacity.reportWeek}
+						error={capacity.error}
+						onChanged={capacity.reload}
 					/>
-				)}
-			</div>
-		</section>
+				</section>
+			)}
+		</div>
 	);
 }
 

@@ -135,6 +135,51 @@ describe("ManageMembersSection permissions", () => {
 });
 
 describe("ManageMembersSection interactions", () => {
+	it("drops a removed member from the other members list", async () => {
+		removeWorkspaceMember.mockImplementation(async () => {
+			getWorkspaceMembers.mockResolvedValue({ members: [owner, admin] });
+		});
+		render(
+			<>
+				<div role="region" aria-label="Settings members">
+					<ManageMembersSection
+						workspaceId={7}
+						currentUserId={2}
+						currentUserRole="admin"
+						showToast={showToast}
+					/>
+				</div>
+				<div role="region" aria-label="Team members">
+					<ManageMembersSection
+						workspaceId={7}
+						currentUserId={2}
+						currentUserRole="admin"
+						showToast={showToast}
+					/>
+				</div>
+			</>,
+		);
+		const settings = screen.getByRole("region", { name: "Settings members" });
+		const team = screen.getByRole("region", { name: "Team members" });
+		expect(await within(settings).findByText("Member User")).toBeTruthy();
+		expect(await within(team).findByText("Member User")).toBeTruthy();
+
+		fireEvent.click(within(settings).getByRole("button", { name: "Remove" }));
+		const dialog = within(settings).getByRole("dialog", {
+			name: /Remove Member User\?/,
+		});
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: "Confirm remove" }),
+		);
+
+		await waitFor(() => {
+			expect(within(settings).queryByText("Member User")).toBeNull();
+		});
+		await waitFor(() => {
+			expect(within(team).queryByText("Member User")).toBeNull();
+		});
+	});
+
 	it("confirms remove and calls API", async () => {
 		renderSection("admin", 2);
 		await waitFor(() => {
