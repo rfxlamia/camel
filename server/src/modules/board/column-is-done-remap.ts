@@ -11,6 +11,7 @@ import {
 	type RemapCardEvent,
 } from "./column-remap-cards.js";
 import { RETURNING_COLUMNS } from "./column-returning.js";
+import { type ColumnRefusal, columnRefusal } from "./column-rights.js";
 
 export type ColumnPatchFields = {
 	title?: string;
@@ -40,7 +41,7 @@ type ColumnRow = {
 type RequiredColumnRefusal = { kind: "required_column"; error: string };
 
 export type IsDoneRemapResult =
-	| { kind: "not_found" }
+	| ColumnRefusal
 	| RequiredColumnRefusal
 	| {
 			kind: "ok";
@@ -58,6 +59,7 @@ export function updateColumnWithStatusRemap(input: {
 	isDone?: boolean;
 	patchFields: ColumnPatchFields;
 	actor: AuthUser;
+	role: string;
 }): Promise<IsDoneRemapResult> {
 	return db.transaction().execute(async (trx) => {
 		await trx
@@ -73,8 +75,15 @@ export function updateColumnWithStatusRemap(input: {
 			input.workspaceId,
 			input.columnId,
 		);
-		if (!workflow) return { kind: "not_found" };
+		if (!workflow) return { kind: "not_found", error: "column not found" };
 		const { owner, columns: beforeColumns } = workflow;
+		const denied = await columnRefusal(
+			trx,
+			input.workspaceId,
+			{ id: input.actor.id, role: input.role },
+			owner,
+		);
+		if (denied) return denied;
 		const refusal = removedRequirement(
 			beforeColumns,
 			patchedColumns(beforeColumns, input),
