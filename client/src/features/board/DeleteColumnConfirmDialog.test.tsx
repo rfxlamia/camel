@@ -4,11 +4,13 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const deleteColumn = vi.fn();
+const getColumnDeletion = vi.fn();
 const refresh = vi.fn().mockResolvedValue(undefined);
 const showToast = vi.fn();
 let refreshAttempts = 0;
@@ -16,10 +18,16 @@ vi.mock("../../api", async () => ({
 	ApiError: (await import("../../shared/apiRequest")).ApiError,
 	api: {
 		deleteColumn: (...args: unknown[]) => deleteColumn(...args),
+		getColumnDeletion: (...args: unknown[]) => getColumnDeletion(...args),
 	},
+}));
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ activeWorkspaceId: 7 }),
 }));
 
 import { ApiError } from "../../shared/apiRequest";
+import type { Column } from "../../types";
+import { ColumnDeleteSection } from "./ColumnDeleteSection";
 import type { ColumnDeletionPreview } from "./columnDeletion";
 import DeleteColumnConfirmDialog from "./DeleteColumnConfirmDialog";
 import { useBoardPageActions } from "./useBoardPageActions";
@@ -102,6 +110,21 @@ function RealParentHarness({ failure }: { failure?: Error }) {
 				onClose();
 				setOpen(false);
 			}}
+		/>
+	);
+}
+
+/** The column's delete control with the real hook behind it. */
+function RealSectionHarness() {
+	const { onDeleteColumn } = useBoardPageActions({
+		activeWorkspaceId: 7,
+		board: { cancelScheduledRefresh: () => {}, refresh } as never,
+		showToast,
+	});
+	return (
+		<ColumnDeleteSection
+			column={{ id: 12, title: "Review" } as Column}
+			onDeleteColumn={onDeleteColumn}
 		/>
 	);
 }
@@ -245,6 +268,31 @@ describe("DeleteColumnConfirmDialog", () => {
 	});
 
 	describe("wired to the real useBoardPageActions.onDeleteColumn", () => {
+		it("sends the member's choices from the column to the API", async () => {
+			getColumnDeletion.mockResolvedValue(previewOf([card(1)]));
+			deleteColumn.mockResolvedValue(undefined);
+			render(<RealSectionHarness />);
+
+			fireEvent.click(button("Delete column"));
+			await listed();
+			fireEvent.click(checkbox(/Card 1/));
+			chooseDone();
+			fireEvent.click(button("Continue"));
+			fireEvent.click(
+				within(screen.getByRole("dialog")).getByRole("button", {
+					name: "Delete column",
+				}),
+			);
+
+			await waitFor(() =>
+				expect(deleteColumn).toHaveBeenCalledWith(7, 12, {
+					token: "first",
+					moveCardIds: [1],
+					toColumnId: 13,
+				}),
+			);
+		});
+
 		it("closes after a successful deletion", async () => {
 			render(<RealParentHarness />);
 
