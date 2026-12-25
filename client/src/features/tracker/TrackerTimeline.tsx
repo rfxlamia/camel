@@ -123,6 +123,16 @@ export function TrackerTimeline({
 					key={g.key}
 					labelId={g.labelId}
 					bandClassName={g.palette.surface}
+					band={
+						<TrackerPhaseAside
+							phase={g.phase}
+							schedule={g.schedule}
+							datesIncomplete={g.datesIncomplete}
+							rollup={g.rollup}
+							progress={false}
+							testIdPrefix="phase-band"
+						/>
+					}
 				>
 					{g.all.map((row) => (
 						<TrackerTimelineRow

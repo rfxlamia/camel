@@ -13,11 +13,17 @@ export function TrackerPhaseAside({
 	schedule,
 	datesIncomplete,
 	rollup,
+	progress = true,
+	testIdPrefix = "phase",
 }: {
 	phase: TrackerPhase | undefined;
 	schedule: PhaseSchedule | null;
 	datesIncomplete: string | null;
 	rollup: RollupResult;
+	/** False leaves out the progress chip (the Timeline band shows only risks). */
+	progress?: boolean;
+	/** Tells the sidebar copy from the Timeline band copy in tests. */
+	testIdPrefix?: string;
 }) {
 	const forecast = schedule?.forecastEnd ?? null;
 	const showForecast =
@@ -29,7 +35,7 @@ export function TrackerPhaseAside({
 		<>
 			{phase?.completedOn != null && (
 				<span
-					data-testid="phase-completed"
+					data-testid={`${testIdPrefix}-completed`}
 					className={`${chip} mr-1.5 text-neutral-700`}
 				>
 					Completed {formatDueDate(phase.completedOn)}
@@ -38,8 +44,8 @@ export function TrackerPhaseAside({
 			)}
 			{schedule?.overdue && (
 				<span
-					data-testid="phase-overdue"
-					className={`${chip} mr-1.5 text-error-600`}
+					data-testid={`${testIdPrefix}-overdue`}
+					className={`${chip} mr-1.5 text-error-700`}
 				>
 					<TriangleAlert size={12} aria-hidden />
 					Overdue
@@ -48,8 +54,8 @@ export function TrackerPhaseAside({
 			{datesIncomplete && (
 				<span
 					title={datesIncomplete}
-					data-testid="phase-dates-incomplete"
-					className={`${chip} mr-1.5 text-error-600`}
+					data-testid={`${testIdPrefix}-dates-incomplete`}
+					className={`${chip} mr-1.5 text-error-700`}
 				>
 					<TriangleAlert size={12} aria-hidden />
 					Dates incomplete
@@ -57,8 +63,8 @@ export function TrackerPhaseAside({
 			)}
 			{provisional && (
 				<span
-					data-testid="phase-provisional"
-					className={`${chip} mr-1.5 text-neutral-600`}
+					data-testid={`${testIdPrefix}-provisional`}
+					className={`${chip} mr-1.5 text-neutral-700`}
 				>
 					Provisional{" "}
 					{formatDueRange(provisional.start, provisional.end) ??
@@ -67,14 +73,14 @@ export function TrackerPhaseAside({
 			)}
 			{showForecast && (
 				<span
-					data-testid="phase-forecast"
-					className={`${chip} mr-1.5 ${later ? "text-error-600" : "text-neutral-600"}`}
+					data-testid={`${testIdPrefix}-forecast`}
+					className={`${chip} mr-1.5 ${later ? "text-error-700" : "text-neutral-700"}`}
 				>
 					Forecast end {formatDueDate(forecast)}
 					{later ? " (later than planned)" : ""}
 				</span>
 			)}
-			<TrackerProgressChip rollup={rollup} />
+			{progress && <TrackerProgressChip rollup={rollup} />}
 		</>
 	);
 }

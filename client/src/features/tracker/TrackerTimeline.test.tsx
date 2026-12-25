@@ -592,6 +592,82 @@ describe("timeline schedule chips (#408)", () => {
 	});
 });
 
+describe("timeline phase chips on screen (#408)", () => {
+	it("shows the schedule chips in the timeline band, not only to screen readers", () => {
+		const p = {
+			id: 1,
+			phases: [{ ...phase(10, "Design", 1), startDate: null, endDate: null }],
+		} as unknown as TrackerProject;
+		render(
+			<TrackerTimeline
+				project={p}
+				itemsByPhase={
+					new Map([
+						[
+							10,
+							[item({ id: 1, startDate: "2026-12-08", endDate: "2026-12-12" })],
+						],
+					])
+				}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+			/>,
+		);
+		const { sidebar, timeline } = phaseGroups("Design");
+		const band = within(timeline).getByTestId("gantt-phase-separator");
+		expect(
+			within(band).getByTestId("phase-band-dates-incomplete").textContent,
+		).toBe("Dates incomplete");
+		expect(within(band).getByTestId("phase-band-provisional")).toBeTruthy();
+		expect(band.closest(".sr-only")).toBeNull();
+		expect(band.getAttribute("aria-hidden")).toBe("true");
+		// No progress chip in the band; screen readers keep the sidebar copy.
+		expect(band.textContent).not.toContain("%");
+		expect(
+			within(sidebar).getByTestId("phase-dates-incomplete").closest(".sr-only"),
+		).toBeTruthy();
+	});
+
+	it("shows overdue and a later forecast in the band", () => {
+		const p = {
+			id: 1,
+			phases: [
+				{
+					...phase(10, "Design", 1),
+					startDate: "2026-12-01",
+					endDate: "2026-12-05",
+				},
+			],
+		} as unknown as TrackerProject;
+		render(
+			<TrackerTimeline
+				project={p}
+				itemsByPhase={
+					new Map([
+						[
+							10,
+							[item({ id: 1, startDate: "2026-12-04", endDate: "2026-12-12" })],
+						],
+					])
+				}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+			/>,
+		);
+		const band = within(phaseGroups("Design").timeline).getByTestId(
+			"gantt-phase-separator",
+		);
+		expect(within(band).getByTestId("phase-band-overdue").textContent).toBe(
+			"Overdue",
+		);
+		expect(within(band).getByTestId("phase-band-forecast").textContent).toBe(
+			"Forecast end Dec 12 (later than planned)",
+		);
+	});
+});
+
 describe("timeline phase progress (#408)", () => {
 	it("counts a Task once and leaves its Subtasks out", () => {
 		const parent = { id: 1, key: "T-1", title: "Item 1" };
