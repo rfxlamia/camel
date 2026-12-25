@@ -19,7 +19,7 @@ A "project view" is Board, List, Timeline or Planning, the four views of the pro
 | AC3 | Owners, Admins and the project's managers can change the shared default (any of the four views) in Project settings. Other members see it read-only, and the server answers their change with 403. | PASS | project-settings integration 46 passed (403 and manager cases) @ 7becdcb8; page tests 183 passed @ fe7b17a7 |
 | AC4 | A remembered, shared or linked view that is not an available project view (unknown value, unreadable storage) falls through to the next choice. | PASS | `useProjectView.test.tsx` unknown-value and broken-storage cases @ 7939c213 |
 | AC5 | Every view has an explicit link: the view on screen is named in the URL (`?view=list` for List), also when it was picked by fallback, so a copied link opens the same view. | PASS | `useProjectView.test.tsx` URL naming and tour cases; page tests 180 passed @ 7939c213 |
-| AC6 | The Timeline of a project with no Tasks and no phases offers adding a first Task (every member) and a first phase (those who may manage the project). | FAILING | — |
+| AC6 | The Timeline of a project with no Tasks and no phases offers adding a first Task (every member) and a first phase (those who may manage the project). | PASS | `TrackerTimelinePanel.test.tsx` 15 passed; page tests 184 passed @ 36a795ac |
 | AC7 | After the migration, existing projects report List as their shared default with no stored row updated; projects created afterwards report Timeline and open on it; running the migration again on the populated database changes neither. | PASS | project-settings 46 passed, full-migration 5 passed (rerun case) @ 7becdcb8; client default in `useProjectView.test.tsx` @ 7939c213 |
 
 ## Chunks
@@ -29,8 +29,8 @@ A "project view" is Board, List, Timeline or Planning, the four views of the pro
 | C1 | Schema column, creation, serialization and settings endpoint for the shared default | — | AC3, AC7 | DONE | 7becdcb8 |
 | C2 | Client view resolution, per-user memory, explicit URL; fix e2e links that relied on List | AC1, AC4, AC5, AC7 | AC2 | DONE | 7939c213 |
 | C3 | Shared default control in Project settings | AC3 | — | DONE | fe7b17a7 |
-| C4 | Empty Timeline offers a first Task or phase | AC6 | — | IN_PROGRESS | — |
-| C5 | Browser test with two projects and two accounts | AC2 | — | TODO | — |
+| C4 | Empty Timeline offers a first Task or phase | AC6 | — | DONE | 36a795ac |
+| C5 | Browser test with two projects and two accounts | AC2 | — | IN_PROGRESS | — |
 
 ## Log
 
@@ -62,10 +62,22 @@ A "project view" is Board, List, Timeline or Planning, the four views of the pro
   3. `trackerApi.ts`: the settings patch type accepts `defaultView?: ProjectView`.
   4. Tests first in `TrackerProjectPage.test.tsx`: a manager picks a view and the call carries it with the version; a member sees the value as text with no select; a refused save shows the reason. The server 403 is covered by C1's integration tests.
 - 2026-12-25 C3 DONE fe7b17a7. Red: 3 new page tests failed. Green: page tests 183 passed, `make check` exit 0, client `tsc -b` clean.
-- 2026-12-25 C4 plan (under review):
+- 2026-12-25 C4 plan round 1 NEEDS_FIX (CRITICAL: moving the only phase form into the empty state loses its typed text and focus when the state goes away). Superseded plan:
   1. New `client/src/features/tracker/TrackerTimelineEmpty.tsx`: shared `EmptyState` with an "Add task" button for everyone and, for those who can manage, the existing `TrackerPhaseForm` as the second action; the description only mentions phases to managers.
   2. `TrackerTimelinePanel.tsx`: when the project has no phases and no Tasks at all (`allItemsByPhase` is empty, so a filter never triggers it), render that instead of the gantt, and move the single phase form there instead of showing it in the toolbar row too; window controls stay.
   3. `TrackerProjectPage.tsx` passes `onAddTask` to the panel (same call the toolbar uses).
   4. Tests first in `TrackerTimelinePanel.test.tsx`: empty project offers both and one "Add phase" only; a member gets only "Add task"; a project with a phase or a Task shows the timeline; "Add task" calls back.
+- 2026-12-25 C4 plan, round 2 reviewed (APPROVED, no CRITICAL; taken: 44px touch target and padding, primary button with a Plus icon, the new prop in every existing test render):
+  1. New `client/src/features/tracker/TrackerTimelineEmpty.tsx`: shared `EmptyState` with an "Add task" button for everyone; for those who can manage, the description also says to mark out the schedule with "Add phase" above. No second phase form.
+  2. `TrackerTimelinePanel.tsx`: render it instead of the gantt when `project.phases.length === 0 && (allItemsByPhase ?? itemsByPhase).size === 0`; the toolbar row with its single "Add phase" form stays where it is, so the form never remounts. New prop `onAddTask`.
+  3. `TrackerProjectPage.tsx` passes `onAddTask={() => openCreateTask(null, epicFilter.epic?.id)}`.
+  4. Tests first in `TrackerTimelinePanel.test.tsx`: empty project shows "Add task" and one "Add phase"; a member gets "Add task" and no mention of phases; a phase, or a Task, or a Task hidden by a filter shows the gantt; "Add task" calls back; an open phase form keeps its text when a Task arrives. Page test: the button opens the create dialog. e2e `collaboration` and `planning-preset` run in C5.
+  Accepted: after the first Task is created from the empty state its opener is gone, so focus falls to the page, as with the List empty state today.
+- 2026-12-25 C4 DONE 36a795ac. Red: 2 panel tests and 1 page test failed. Green: panel 15 passed, page 184 passed, `make check` exit 0, client `tsc -b` clean.
+- 2026-12-25 C5 plan (under review):
+  1. New `scripts/e2e/serial/entry-view.e2e.mjs` (serial step: fresh auth budget, and CI has added the teammate by then): `demo` creates two projects by API and removes them afterwards; one browser context for both accounts, so they share local storage.
+  2. `demo`: project A opens on Timeline, switching to Board survives a reload at the bare URL; project B still opens on Timeline; `demo` sets B's shared default to Planning in the settings dialog.
+  3. Sign out, sign in as the teammate (`TEAMMATE_USERNAME`, `DEMO_PASSWORD`, as `collaboration.e2e.mjs` does): A opens on Timeline, not on `demo`'s Board; B opens on Planning; the settings show the default view as text and a PATCH of it answers 403; `?view=list` wins over the memory and the shared default.
+  4. Run it and the e2e files that C2 touched or that open a project (`collaboration`, `board-filters`, `timeline`, `serial/planning-preset`, `serial/planning-epics`, `serial/subtasks`) against this worktree's stack and own database, after adding the teammate there the way the CI workflow does.
 
 ## Amendments
