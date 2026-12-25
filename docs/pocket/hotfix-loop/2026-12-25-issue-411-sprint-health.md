@@ -17,7 +17,7 @@
 | AC2 | Progress is completed Tasks divided by eligible Tasks of the sprint. Canceled Tasks are excluded, Subtasks and Epics are not counted, and a running sprint without eligible Tasks shows an empty state instead of a figure. | PASS | progress unit 9, integration 3, TrackerSprintReport 5, sprint panel/planning suites green; `make check`, `make typecheck` @ d9dc67ec |
 | AC3 | Given a running sprint, Then the current scope is compared with the original commitment (the Tasks recorded at start) separately from the progress figure: how many were committed; of those, how many are completed, canceled or removed; and how many Tasks in the sprint now were added since. | PASS | progress unit 11, integration 4, TrackerSprintReport 7, sprints panel 31; `make check`, `make typecheck` @ f860252d |
 | AC4 | Given time estimates are on, Then estimated effort completed is shown separately from the Task count, with how many eligible Tasks are not fully estimated. The percentage is left out when the estimated total is zero. With estimates off no estimated-effort-completed figure shows. | PASS | progress unit 14, integration 5, TrackerSprintReport 10, sprint history 4 and estimate history 6 integration; `make check`, `make typecheck` @ 40d4f9e5 |
-| AC5 | Given a running sprint that is not overdue and people with an estimate part on its open Tasks or Subtasks, Then each one's capacity for the rest of the sprint shows against their planned effort in the workspace, with unscheduled effort, overdue effort and the number of items without estimate beside it, also with estimates off. Capacity that is not configured reads differently from zero availability. Overload warns and never blocks any action. An overdue sprint shows no capacity and counts no overload. | FAILING | — |
+| AC5 | Given a running sprint that is not overdue and people with an estimate part on its open Tasks or Subtasks, Then each one's capacity for the rest of the sprint shows against their planned effort in the workspace, with unscheduled effort, overdue effort and the number of items without estimate beside it, also with estimates off. Capacity that is not configured reads differently from zero availability. Overload warns and never blocks any action. An overdue sprint shows no capacity and counts no overload. | PASS | capacity integration 6, TrackerSprintCapacity 2, CapacitySummary/CapacityPanel/WorkloadSection/TrackerProjectPage suites green; `make check`, `make typecheck` @ 8ad2246b |
 | AC6 | Health is On Track, At Risk, Off Track or Insufficient Data, calculated by the server: gap (percentage of time passed minus percentage of eligible Tasks completed) up to 10 points On Track; over 10 and up to 25, or someone under capacity overloaded, At Risk; over 25, or overdue with open (eligible, not completed) Tasks, Off Track; no eligible Tasks Insufficient Data; the worst state wins. The evidence shows with it: time passed %, completed %, gap, days remaining or overdue, open Task count and who is overloaded. No field or endpoint sets health. | FAILING | — |
 
 Verification cases from the issue:
@@ -39,8 +39,8 @@ Verification cases from the issue:
 | C1 | Spec; pure progress and days calculation; progress endpoint; report on the running sprint in Planning (server and UI) | AC1, AC2 | — | DONE | d9dc67ec |
 | C2 | Original commitment against current scope (endpoint and UI) | AC3 | — | DONE | f860252d |
 | C3 | Estimated effort completed (endpoint and UI) | AC4 | — | DONE | 40d4f9e5 |
-| C4 | Capacity against planned effort, reusing the workload module (endpoint and UI) | AC5 | — | IN_PROGRESS | — |
-| C5 | Health with evidence; browser walkthrough in `scripts/e2e/serial/sprints.e2e.mjs` | AC6 | — | TODO | — |
+| C4 | Capacity against planned effort, reusing the workload module (endpoint and UI) | AC5 | — | DONE | 8ad2246b |
+| C5 | Health with evidence; browser walkthrough in `scripts/e2e/serial/sprints.e2e.mjs` | AC6 | — | IN_PROGRESS | — |
 
 ## Log
 
@@ -78,5 +78,11 @@ Verification cases from the issue:
   Task count. Warnings applied: the history's `total()` moved to the pure module and is reused;
   an unread estimate counts as unknown.
 - 2026-12-25 C3 DONE 40d4f9e5. Verify: progress unit 14, integration 5, TrackerSprintReport 10, sprint history 4 and estimate history 6 integration; `make check`, `make typecheck` @ 40d4f9e5.
+
+- 2026-12-25 C4 plan reviewed (APPROVED round 1, 2 WARNING): `sprintCapacity()` on
+  `loadCapacityInputs`/`summarizeCapacity`; `CapacitySummary` reused with a `when` text;
+  integration and component tests. Warnings applied: no user query without members; tests
+  for unscheduled and overdue effort, early start, Subtask parts and finished work.
+- 2026-12-25 C4 DONE 8ad2246b. Verify: capacity integration 6, TrackerSprintCapacity 2, CapacitySummary/CapacityPanel/WorkloadSection/TrackerProjectPage suites green; `make check`, `make typecheck` @ 8ad2246b.
 
 ## Amendments
