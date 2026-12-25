@@ -15,9 +15,9 @@
 |----|-----------|--------|----------|
 | AC1 | On Planning, a project with ended sprints shows completed Tasks per past sprint; with time estimates on, completed estimated time is shown separately, with the number of Tasks not fully estimated. A Task average and a time average are shown over the ended sprints that were not ended early (time over those of them that recorded estimates), with an empty state when there is none | FAILING | — |
 | AC2 | A sprint ended before its planned end date, by the day in the sprint's recorded zone, is marked and left out of the averages; ending on the planned end date is not early. A carried-over Task counts only in the sprint that finished it | FAILING | — |
-| AC3 | The running sprint and each ended sprint render a daily burndown of remaining Tasks, or of estimated hours on open Tasks when estimates apply (spec, "Time or Task counts"), with the number of open Tasks not fully estimated; unknown is never read as zero. Readable without colour and by keyboard and screen reader (chart plus table) | FAILING | — |
-| AC4 | The burndown shows completed work separately from added, removed and canceled work, reopened work and changed estimates, following the spec's transition table and replay rules, and each day's figures reconcile with what remains | FAILING | — |
-| AC5 | A sprint ended early has a burndown that stops at its actual end day | FAILING | — |
+| AC3 | The running sprint and each ended sprint render a daily burndown of remaining Tasks, or of estimated hours on open Tasks when estimates apply (spec, "Time or Task counts"), with the number of open Tasks not fully estimated; unknown is never read as zero. Readable without colour and by keyboard and screen reader (chart plus table) | PASS | `make test-focused` TrackerBurndown 6 and burndownModel 3 passed; browser check on the worktree stack with made-up data (chart, table, both sprint states) @ 982753fc |
+| AC4 | The burndown shows completed work separately from added, removed and canceled work, reopened work and changed estimates, following the spec's transition table and replay rules, and each day's figures reconcile with what remains | PASS | burndown unit 10, property 2, integration 5 passed; UI table and tooltip list each movement @ 982753fc |
+| AC5 | A sprint ended early has a burndown that stops at its actual end day | PASS | burndown integration (ended sprint stops at its end day) and UI early-end test passed; browser check of an early sprint @ 982753fc |
 | AC6 | While time estimates are off, the trends and a running sprint work from Task counts; an ended sprint uses Task counts when it recorded no estimates | FAILING | — |
 | AC7 | Trends and burndown of ended sprints are unchanged after later Task edits, transfers, reopening, deletion, and changes of the workspace time zone or estimate setting, except that turning estimates off hides time in the trends and turning them on again shows the same values | FAILING | — |
 
@@ -26,7 +26,7 @@
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C1 | Server burndown: pure replay, endpoint, time zone recorded at sprint end, spec | — | AC2, AC3, AC4, AC5, AC6, AC7 | DONE | eb3ee217 |
-| C2 | Burndown on Planning for running and ended sprints | AC3, AC4, AC5 | AC6 | TODO | — |
+| C2 | Burndown on Planning for running and ended sprints | AC3, AC4, AC5 | AC6 | DONE | 982753fc |
 | C3 | Server trends, sharing the history's outcome reading | — | AC1, AC2, AC6, AC7 | TODO | — |
 | C4 | Trends in "Ended sprints" | AC1, AC2 | AC6 | TODO | — |
 | C5 | Integration simulation: several sprints, scope changes, re-estimation, carry-over, one early end, then edits and deletion | AC6, AC7 | — | TODO | — |
@@ -61,5 +61,23 @@
   burndown integration 5 passed on the worktree database; sprint history 4,
   estimate history 6, sprint end 14 and sprint progress 22 passed;
   `make db-migrate` twice, `make check` and server `tsc` clean.
+- 2026-12-25 C2 plan BLOCKED round 1 (missing "no estimates recorded" note),
+  APPROVED round 2 (0 CRITICAL):
+  - `getSprintBurndown` in `trackerSprintApi.ts`; the report hook becomes a
+    fetcher-parameterised `useSprintFigures(load, signals)` used by both.
+  - `TrackerBurndown.tsx`: "Burndown" disclosure that loads on open; summary with
+    not-estimated counts, early-end, UTC and no-estimates notes; "Show daily
+    figures" table with signed re-estimates.
+  - Lazy `TrackerBurndownChart.tsx`: remaining line, solid completed bars, hatched
+    work added and outlined work taken out (not netted), tooltip with every
+    movement, legend that differs by shape and pattern; series mapping is a pure,
+    tested function.
+  - A small wrapper mounts report and burndown for the running sprint; ended
+    sprints mount it in their opened body.
+  - Tests first; `make test-focused`, `make typecheck`, `make check`, browser look.
+- 2026-12-25 C2 DONE 982753fc. Verify: burndownModel 3, TrackerBurndown 6,
+  TrackerEndedSprints 8, TrackerSprintsPanel 32, TrackerSprintReport 10 passed;
+  `make typecheck` and `make check` clean; browser check on the worktree stack
+  (chart animation turned off so the line draws at once).
 
 ## Amendments
