@@ -1,9 +1,16 @@
 import { useId, useState } from "react";
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { CapacitySummary } from "./CapacitySummary";
+import { FocusLine } from "./FocusLine";
 import { WorkloadMemberItems } from "./WorkloadMemberItems";
 import { NO_PROJECT_LABEL } from "./workloadLabels";
-import type { WorkloadMember, WorkloadProjectBucket } from "./workloadTypes";
+import type {
+	CapacityWeek,
+	MemberCapacity,
+	WorkloadMember,
+	WorkloadProjectBucket,
+} from "./workloadTypes";
 
 function bucketName(bucket: WorkloadProjectBucket): string {
 	return bucket.name ?? NO_PROJECT_LABEL;
@@ -20,6 +27,9 @@ interface Props {
 	maxOpen: number;
 	/** Workspace in-progress limit; undefined while settings load. */
 	inProgressLimit?: number;
+	/** The chosen week's figures; undefined until they load. */
+	capacity?: MemberCapacity;
+	week: CapacityWeek;
 }
 
 export function WorkloadRow({
@@ -27,6 +37,8 @@ export function WorkloadRow({
 	member,
 	maxOpen,
 	inProgressLimit,
+	capacity,
+	week,
 }: Props) {
 	const [expanded, setExpanded] = useState(false);
 	const panelId = useId();
@@ -102,6 +114,8 @@ export function WorkloadRow({
 						</span>
 					</span>
 				</div>
+				<CapacitySummary capacity={capacity} week={week} />
+				<FocusLine focus={capacity?.focus} />
 			</div>
 			{expanded && (
 				<WorkloadMemberItems

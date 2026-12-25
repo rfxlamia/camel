@@ -13,6 +13,11 @@ vi.mock("../../api", async () =>
 	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
 );
 
+const preview = vi.hoisted(() => vi.fn());
+vi.mock("../workload/workloadApi", () => ({
+	workloadApi: { previewAssignment: preview },
+}));
+
 import { ApiError } from "../../api";
 import { apiMock } from "../../shared/apiMock.test-support";
 import {
@@ -82,6 +87,7 @@ function getTitleInput() {
 }
 
 beforeEach(() => {
+	preview.mockResolvedValue({ members: [{ userId: 5, mark: "unavailable" }] });
 	listTrackerVocabularies.mockResolvedValue([
 		{ id: 20, kind: "label", name: "Bug", position: 1024, colour: "#fdd" },
 	]);
@@ -108,6 +114,15 @@ afterEach(() => {
 });
 
 describe("TrackerCreateModal", () => {
+	it("marks a member without room in the assignee picker (#414)", async () => {
+		renderModal();
+		fireEvent.click(await screen.findByRole("button", { name: /Assignee/ }));
+		const option = await screen.findByRole("option", { name: /Rina/ });
+		await waitFor(() => expect(option.textContent).toContain("Unavailable"));
+		fireEvent.click(option);
+		expect(option.getAttribute("aria-selected")).toBe("true");
+	});
+
 	it("focuses the title field on open, traps tab, and restores the opener on close", () => {
 		const opener = document.createElement("button");
 		opener.type = "button";
@@ -964,5 +979,24 @@ describe("TrackerCreateModal sprint (#409)", () => {
 		submit("One");
 		expect((await screen.findByRole("alert")).textContent).toBe(reason);
 		expect(onClose).not.toHaveBeenCalled();
+	});
+});
+
+describe("TrackerCreateModal assignment preview (#414)", () => {
+	it("previews the new item over its sprint", async () => {
+		render(
+			<TrackerCreateModal
+				workspaceId={7}
+				statuses={statuses}
+				priorities={priorities}
+				defaultProjectId={1}
+				defaultSprint={{ id: 61, name: "Sprint 1" }}
+				onClose={vi.fn()}
+				onCreated={vi.fn()}
+			/>,
+		);
+		await waitFor(() =>
+			expect(preview).toHaveBeenCalledWith(7, { sprintId: 61 }),
+		);
 	});
 });

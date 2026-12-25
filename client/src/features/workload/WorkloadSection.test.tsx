@@ -8,11 +8,16 @@ import {
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsModalProvider } from "../settings";
-import type { WorkspaceWorkload } from "./workloadTypes";
+import type {
+	CapacityReport,
+	MemberCapacity,
+	WorkspaceWorkload,
+} from "./workloadTypes";
 
 const mocks = vi.hoisted(() => ({
 	get: vi.fn(),
 	listMemberItems: vi.fn(),
+	getCapacity: vi.fn(),
 	limit: undefined as number | undefined,
 	role: "owner" as string | null,
 }));
@@ -21,12 +26,17 @@ vi.mock("../settings/SettingsPanels", () => ({
 	WorkspaceSettingsPanel: () => <p>Workspace panel</p>,
 }));
 vi.mock("./workloadApi", () => ({
-	workloadApi: { get: mocks.get, listMemberItems: mocks.listMemberItems },
+	workloadApi: {
+		get: mocks.get,
+		listMemberItems: mocks.listMemberItems,
+		getCapacity: mocks.getCapacity,
+	},
 }));
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({
 		settings: { workloadInProgressLimit: mocks.limit },
 		activeWorkspace: mocks.role === null ? null : { role: mocks.role },
+		user: { id: 1 },
 	}),
 }));
 
@@ -56,6 +66,30 @@ const WORKLOAD: WorkspaceWorkload = {
 	unassigned: 2,
 };
 
+/** A week's report; members not named are not configured. */
+function capacityReport(
+	minutes: Record<number, number>,
+	load: Record<number, Partial<MemberCapacity>> = {},
+): CapacityReport {
+	return {
+		week: { from: "2026-12-07", to: "2026-12-13" },
+		members: [1, 2, 3].map((userId) => ({
+			userId,
+			weeklyMinutes: minutes[userId] ?? null,
+			exceptions: [],
+			capacityMinutes: minutes[userId] ?? null,
+			unavailable: minutes[userId] === 0,
+			plannedMinutes: 0,
+			unscheduledMinutes: 0,
+			overdueMinutes: 0,
+			unestimated: 0,
+			overloaded: false,
+			focus: null,
+			...load[userId],
+		})),
+	};
+}
+
 function rows() {
 	return screen.getAllByRole("listitem");
 }
@@ -66,6 +100,7 @@ describe("WorkloadSection", () => {
 		mocks.listMemberItems.mockReset();
 		mocks.limit = undefined;
 		mocks.role = "owner";
+		mocks.getCapacity.mockReset().mockResolvedValue(capacityReport({}));
 	});
 	afterEach(cleanup);
 
@@ -325,5 +360,150 @@ describe("WorkloadSection", () => {
 		resolveItems({ items: [] });
 		await Promise.resolve();
 		expect(screen.queryByText("No open items")).toBeNull();
+	});
+
+	it("opens capacity also when the workspace has a single member", async () => {
+		mocks.get.mockResolvedValue({
+			members: [WORKLOAD.members[1]],
+			unassigned: 0,
+		});
+		render(
+			<MemoryRouter>
+				<SettingsModalProvider>
+					<WorkloadSection workspaceId={1} />
+				</SettingsModalProvider>
+			</MemoryRouter>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Capacity" }));
+		expect(await screen.findByLabelText("Weekly hours for Bob")).toBeTruthy();
+	});
+
+	it("shows capacity in a row, with 0 apart from not configured", async () => {
+		mocks.get.mockResolvedValue(WORKLOAD);
+		mocks.getCapacity.mockResolvedValue(capacityReport({ 1: 1920, 2: 0 }));
+		render(
+			<MemoryRouter>
+				<SettingsModalProvider>
+					<WorkloadSection workspaceId={1} />
+				</SettingsModalProvider>
+			</MemoryRouter>,
+		);
+		expect(
+			await screen.findByText("0 h planned of 32 h this week"),
+		).toBeTruthy();
+		const [, bob, carol] = rows();
+		expect(within(bob).getByText("Unavailable this week")).toBeTruthy();
+		expect(carol.textContent).not.toMatch(/planned|Unavailable|Overloaded/);
+		expect(carol.textContent).toContain("0 open");
+	});
+
+	it("keeps the counts when capacity cannot load", async () => {
+		mocks.get.mockResolvedValue(WORKLOAD);
+		mocks.getCapacity.mockRejectedValue(new Error("down"));
+		render(
+			<MemoryRouter>
+				<SettingsModalProvider>
+					<WorkloadSection workspaceId={1} />
+				</SettingsModalProvider>
+			</MemoryRouter>,
+		);
+		expect(await screen.findByText("Couldn't load capacity.")).toBeTruthy();
+		expect(rows()).toHaveLength(3);
+	});
+
+	const renderSection = () =>
+		render(
+			<MemoryRouter>
+				<SettingsModalProvider>
+					<WorkloadSection workspaceId={1} />
+				</SettingsModalProvider>
+			</MemoryRouter>,
+		);
+
+	it("switches between this week and the next", async () => {
+		mocks.get.mockResolvedValue(WORKLOAD);
+		mocks.getCapacity.mockResolvedValue(capacityReport({ 1: 1920 }));
+		renderSection();
+		await screen.findByText("0 h planned of 32 h this week");
+		fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+		expect(
+			await screen.findByText("0 h planned of 32 h next week"),
+		).toBeTruthy();
+		expect(mocks.getCapacity).toHaveBeenLastCalledWith(1, "next");
+	});
+
+	it("shows rows, not the idle state, for unestimated work only", async () => {
+		mocks.get.mockResolvedValue({
+			members: WORKLOAD.members.map((m) => ({
+				...m,
+				open: 0,
+				inProgress: 0,
+				projects: [],
+			})),
+			unassigned: 0,
+		});
+		mocks.getCapacity.mockResolvedValue(
+			capacityReport({}, { 2: { unestimated: 2 } }),
+		);
+		renderSection();
+		expect(await screen.findByText("2 without estimate")).toBeTruthy();
+		expect(rows()).toHaveLength(3);
+	});
+
+	it("shows a solo member's week in the capacity panel", async () => {
+		mocks.get.mockResolvedValue({
+			members: [WORKLOAD.members[1]],
+			unassigned: 0,
+		});
+		mocks.getCapacity.mockResolvedValue(
+			capacityReport({}, { 2: { overdueMinutes: 240 } }),
+		);
+		renderSection();
+		fireEvent.click(await screen.findByRole("button", { name: "Capacity" }));
+		fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+		expect(await screen.findByText("4 h overdue")).toBeTruthy();
+		expect(mocks.getCapacity).toHaveBeenLastCalledWith(1, "next");
+	});
+
+	it("says what a member is focusing on, also in an otherwise idle team", async () => {
+		mocks.get.mockResolvedValue({
+			members: WORKLOAD.members.map((m) => ({
+				...m,
+				open: 0,
+				inProgress: 0,
+				projects: [],
+			})),
+			unassigned: 0,
+		});
+		mocks.getCapacity.mockResolvedValue(
+			capacityReport(
+				{},
+				{ 2: { focus: { key: "CAM-12", title: "Fix login" } } },
+			),
+		);
+		render(<WorkloadSection workspaceId={5} />, { wrapper: MemoryRouter });
+
+		const key = await screen.findByText("CAM-12");
+
+		expect(key.closest("li")?.textContent).toContain("Bob");
+		expect(key.closest("p")?.textContent).toBe("Focusing on CAM-12 Fix login");
+		expect(screen.getAllByText("CAM-12")).toHaveLength(1);
+	});
+
+	it("shows a solo member's focus beside the invite", async () => {
+		mocks.get.mockResolvedValue({
+			members: [WORKLOAD.members[1]],
+			unassigned: 0,
+		});
+		mocks.getCapacity.mockResolvedValue(
+			capacityReport(
+				{},
+				{ 1: { focus: { key: "CAM-3", title: "Write docs" } } },
+			),
+		);
+		render(<WorkloadSection workspaceId={5} />, { wrapper: MemoryRouter });
+
+		expect(await screen.findByText("CAM-3")).toBeTruthy();
+		expect(screen.getByRole("button", { name: /invite/i })).toBeTruthy();
 	});
 });

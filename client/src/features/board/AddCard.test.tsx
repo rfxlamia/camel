@@ -29,6 +29,15 @@ const {
 	mockPrepareImageAttachment: vi.fn(),
 }));
 
+const preview = vi.hoisted(() => vi.fn());
+vi.mock("../workload/workloadApi", () => ({
+	workloadApi: { previewAssignment: preview },
+}));
+vi.mock("../../shared/WorkspaceContext", async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	useWorkspace: () => ({ activeWorkspaceId: 7 }),
+}));
+
 vi.mock("../../shared/imageAttachments", async (importOriginal) => {
 	const actual =
 		await importOriginal<typeof import("../../shared/imageAttachments")>();
@@ -108,6 +117,9 @@ function makeColumn(overrides: Partial<Column> = {}): Column {
 }
 
 function mockReadyCatalogs() {
+	preview.mockResolvedValue({
+		members: [{ userId: 1, mark: "over_capacity" }],
+	});
 	mockGetWorkspaceMembers.mockResolvedValue({ members });
 	mockListTrackerVocabularies.mockImplementation(
 		(_workspaceId: number, kind: string) => {
@@ -616,6 +628,17 @@ describe("AddCard", () => {
 		expect(onAddCard).toHaveBeenCalledWith(
 			expect.objectContaining({ columnId: 42, title: "Ready to ship" }),
 		);
+	});
+
+	it("marks a member without room in the title menu (#414)", async () => {
+		renderAddCard();
+		openAddCard();
+		await waitFor(() => expect(preview).toHaveBeenCalledWith(7, {}));
+
+		// The mark is on Rafi's option, who can still be chosen.
+		await pickFieldValue("Assignee", "Over capacity");
+
+		expect(screen.getByRole("button", { name: "Assignee: Rafi" })).toBeTruthy();
 	});
 
 	it("Preserve the draft on any submit failure", async () => {

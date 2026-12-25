@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
-import type { PickerOption } from "./TrackerPropertyPicker";
+import { tagClass } from "./atomClasses";
+import type { PickerOption } from "./pickerOption";
 import { Input } from "./ui";
 
 interface Props {
@@ -87,7 +88,16 @@ export function TrackerPropertyPickerPanel({
 								}`}
 							>
 								{option.icon}
-								<span className="min-w-0 flex-1 truncate">{option.label}</span>
+								<span className="min-w-0 flex-1">
+									<span className="block truncate">{option.label}</span>
+									{option.warning && (
+										<span
+											className={`${tagClass} whitespace-nowrap bg-warning-100 text-warning-900`}
+										>
+											{option.warning}
+										</span>
+									)}
+								</span>
 								{option.hint && (
 									<span className="shrink-0 text-neutral-600 text-xs">
 										{option.hint}

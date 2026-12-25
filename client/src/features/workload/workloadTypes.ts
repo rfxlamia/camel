@@ -43,3 +43,49 @@ export interface WorkAttention {
 	/** Unfinished items due before today in the workspace timezone. */
 	overdue: WorkloadItem[];
 }
+
+/** Hours a member has per working day of a date range; 0 = away. */
+export interface AvailabilityException {
+	id: number;
+	/** YYYY-MM-DD, both ends included. */
+	startDate: string;
+	endDate: string;
+	dailyMinutes: number;
+}
+
+export interface MemberCapacity {
+	userId: number;
+	/** null = not configured, not 0. */
+	weeklyMinutes: number | null;
+	/** Those that end in the current week or later. */
+	exceptions: AvailabilityException[];
+	/** The item of an unfinished Focus session. */
+	focus: { key: string; title: string } | null;
+	/** In the report's week; null = not configured. */
+	capacityMinutes: number | null;
+	unavailable: boolean;
+	/** Share of the estimates that falls in the report's week. */
+	plannedMinutes: number;
+	/** Estimates without any date. */
+	unscheduledMinutes: number;
+	/** Whole estimates of open work whose dates are past. */
+	overdueMinutes: number;
+	/** Items without an estimate. */
+	unestimated: number;
+	overloaded: boolean;
+}
+
+export type CapacityWeek = "this" | "next";
+
+/** Mirrors `GET .../workload/capacity` (server capacity-report.ts). */
+export interface CapacityReport {
+	/** Monday to Sunday in the workspace time zone. */
+	week: { from: string; to: string };
+	members: MemberCapacity[];
+}
+
+/** Mirrors `GET .../workload/assignment-preview`: only the marked members. */
+export interface AssignmentMark {
+	userId: number;
+	mark: "unavailable" | "over_capacity";
+}
