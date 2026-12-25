@@ -153,6 +153,11 @@ describe("DashboardView", () => {
 	it("renders the four flow metrics with week-over-week deltas", async () => {
 		renderPage();
 		await screen.findByText("5 done");
+		expect(screen.queryByTestId("workload-section")).toBeNull();
+		expect(screen.getByRole("heading", { name: "8-week trends" })).toBeTruthy();
+		expect(
+			screen.getByRole("heading", { name: "Recent activity" }),
+		).toBeTruthy();
 		expect(mockGetMetricsHistory).toHaveBeenCalledWith(1, 8);
 
 		const throughput = tile("Throughput");
@@ -180,6 +185,7 @@ describe("DashboardView", () => {
 		mockGetMetricsHistory.mockRejectedValue(new Error("down"));
 		renderPage();
 		const section = await screen.findByTestId("attention-section");
+		expect(screen.queryByTestId("workload-section")).toBeNull();
 		expect(section.dataset.workspace).toBe("1");
 		expect(section.dataset.refresh).toBe("3");
 		for (const label of [
