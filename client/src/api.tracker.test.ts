@@ -510,39 +510,49 @@ describe("tracker milestone API methods (#237)", () => {
 		);
 	});
 
-	it("createTrackerMilestone POSTs name and dates", async () => {
-		mockFetch.mockResolvedValueOnce({
+	it("completes and reopens a phase with its version", async () => {
+		mockFetch.mockResolvedValue({
 			ok: true,
-			status: 201,
-			json: () => Promise.resolve(beta),
+			status: 200,
+			json: () => Promise.resolve({ id: 4 }),
 		});
 		const { api } = await import("./api");
-		expect(
-			await api.createTrackerMilestone(7, 3, {
-				name: "Beta",
-				startDate: "2026-12-10",
-				endDate: "2026-12-18",
-			}),
-		).toEqual(beta);
+		await api.completeTrackerPhase(7, 4, {
+			version: 2,
+			completedOn: "2026-12-14",
+			reason: "Moved on",
+		});
 		expect(mockFetch).toHaveBeenCalledWith(
-			"/api/workspaces/7/tracker/projects/3/milestones",
+			"/api/workspaces/7/tracker/phases/4/complete",
 			expect.objectContaining({ method: "POST" }),
 		);
 		expect(JSON.parse(mockFetch.mock.calls[0][1].body as string)).toEqual({
-			name: "Beta",
-			startDate: "2026-12-10",
-			endDate: "2026-12-18",
+			version: 2,
+			completedOn: "2026-12-14",
+			reason: "Moved on",
 		});
+		await api.reopenTrackerPhase(7, 4, { version: 3 });
+		expect(mockFetch).toHaveBeenLastCalledWith(
+			"/api/workspaces/7/tracker/phases/4/reopen",
+			expect.objectContaining({ method: "POST" }),
+		);
 	});
 
-	it("deleteTrackerMilestone DELETEs /tracker/milestones/:id", async () => {
-		mockFetch.mockResolvedValueOnce({ ok: true, status: 204 });
+	it("convertTrackerMilestones POSTs the chosen names", async () => {
+		mockFetch.mockResolvedValueOnce({
+			ok: true,
+			status: 201,
+			json: () => Promise.resolve({ phases: [] }),
+		});
 		const { api } = await import("./api");
-		await api.deleteTrackerMilestone(7, 5);
+		await api.convertTrackerMilestones(7, 3, [{ id: 5, name: "Beta 2" }]);
 		expect(mockFetch).toHaveBeenCalledWith(
-			"/api/workspaces/7/tracker/milestones/5",
-			expect.objectContaining({ method: "DELETE" }),
+			"/api/workspaces/7/tracker/projects/3/milestones/convert",
+			expect.objectContaining({ method: "POST" }),
 		);
+		expect(JSON.parse(mockFetch.mock.calls[0][1].body as string)).toEqual({
+			milestones: [{ id: 5, name: "Beta 2" }],
+		});
 	});
 
 	it("reads, adds and removes a project's task links", async () => {

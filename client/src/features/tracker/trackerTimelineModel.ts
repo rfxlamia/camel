@@ -7,11 +7,7 @@ import {
 	placeBar,
 } from "../../shared/gantt/ganttDates";
 import { type RollupResult, rollup } from "../../shared/trackerRollup";
-import type {
-	TrackerMilestone,
-	TrackerProject,
-	WorkItem,
-} from "./trackerTypes";
+import type { TrackerPhase, TrackerProject, WorkItem } from "./trackerTypes";
 
 /**
  * The item's span. A missing start or end falls back to the other date;
@@ -109,33 +105,40 @@ export function buildTimeline(
 	};
 }
 
-export interface MilestonePlacement {
-	milestone: TrackerMilestone;
+export interface PhaseMarkerPlacement {
+	phase: TrackerPhase;
 	/** 0-based day column inside the window. */
 	col: number;
 }
 
-/** Milestones inside the window with their day column, in date order. */
-export function placeMilestones(
-	milestones: TrackerMilestone[],
+/** A one-day phase: its start and end are the same date. */
+export function isOneDayPhase(phase: TrackerPhase): boolean {
+	return phase.startDate !== null && phase.startDate === phase.endDate;
+}
+
+/** One-day phases inside the window with their day column, in date order. */
+export function placePhaseMarkers(
+	phases: TrackerPhase[],
 	windowStart: string,
 	days: number,
-): MilestonePlacement[] {
-	return milestones
-		.flatMap((milestone) => {
-			const start = dayDiff(windowStart, milestone.startDate);
-			const end = dayDiff(windowStart, milestone.endDate);
-			const from = Math.min(start, end);
-			const to = Math.max(start, end);
-			if (to < 0 || from >= days) return [];
-			return [{ milestone, col: Math.min(Math.max(from, 0), days - 1) }];
+): PhaseMarkerPlacement[] {
+	return phases
+		.filter(isOneDayPhase)
+		.flatMap((phase) => {
+			const col = dayDiff(windowStart, phase.startDate as string);
+			return col < 0 || col >= days ? [] : [{ phase, col }];
 		})
-		.sort((a, b) => a.col - b.col || a.milestone.id - b.milestone.id);
+		.sort(
+			(a, b) =>
+				a.col - b.col ||
+				a.phase.position - b.phase.position ||
+				a.phase.id - b.phase.id,
+		);
 }
 
 /** Reserve a span beside each marker, stacking labels whose spans intersect. */
-export function layoutMilestoneLabels(
-	placed: MilestonePlacement[],
+export function layoutMarkerLabels(
+	placed: PhaseMarkerPlacement[],
 	days: number,
 ) {
 	const rows: Array<Array<{ start: number; end: number }>> = [];

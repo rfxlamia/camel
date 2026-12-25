@@ -12,7 +12,7 @@ import {
 	buildTimeline,
 	itemDates,
 	itemPercent,
-	placeMilestones,
+	placePhaseMarkers,
 } from "./trackerTimelineModel";
 import type { TrackerPhase, TrackerProject, WorkItem } from "./trackerTypes";
 
@@ -230,48 +230,55 @@ describe("buildTimeline", () => {
 	});
 });
 
-describe("placeMilestones", () => {
-	const m = (
+describe("placePhaseMarkers", () => {
+	const ph = (
 		id: number,
 		name: string,
-		startDate: string,
-		endDate = startDate,
-	) => ({
+		startDate: string | null,
+		endDate: string | null = startDate,
+		position = id,
+	): TrackerPhase => ({
 		id,
 		projectId: 1,
 		name,
+		subtitle: "",
 		startDate,
 		endDate,
+		position,
+		version: 1,
 		createdAt: "",
+		updatedAt: "",
 	});
-	it("keeps milestones in the window, 0-based, in date order", () => {
+	it("marks one-day phases in the window, 0-based, in date order", () => {
 		expect(
-			placeMilestones(
+			placePhaseMarkers(
 				[
-					m(1, "GA", "2026-12-20"),
-					m(2, "Before", "2026-12-06"),
-					m(3, "Beta", "2026-12-07"),
-					m(4, "After", "2026-12-21"),
+					ph(1, "GA", "2026-12-20"),
+					ph(2, "Before", "2026-12-06"),
+					ph(3, "Beta", "2026-12-07"),
+					ph(4, "After", "2026-12-21"),
+				],
+				"2026-12-07",
+				14,
+			).map(({ phase, col }) => [phase.name, col]),
+		).toEqual([
+			["Beta", 0],
+			["GA", 13],
+		]);
+	});
+
+	it("leaves out spans and phases without a full date", () => {
+		expect(
+			placePhaseMarkers(
+				[
+					ph(1, "Span", "2026-12-08", "2026-12-10"),
+					ph(2, "No dates", null),
+					ph(3, "Start only", "2026-12-08", null),
 				],
 				"2026-12-07",
 				14,
 			),
-		).toEqual([
-			{ milestone: m(3, "Beta", "2026-12-07"), col: 0 },
-			{ milestone: m(1, "GA", "2026-12-20"), col: 13 },
-		]);
-	});
-
-	it("keeps a span that overlaps the window on its first visible day", () => {
-		expect(
-			placeMilestones(
-				[m(1, "Beta", "2026-12-01", "2026-12-10")],
-				"2026-12-07",
-				14,
-			),
-		).toEqual([
-			{ milestone: m(1, "Beta", "2026-12-01", "2026-12-10"), col: 0 },
-		]);
+		).toEqual([]);
 	});
 });
 

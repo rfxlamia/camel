@@ -1114,6 +1114,18 @@ DROP INDEX IF EXISTS idx_tracker_milestones_project_date;
 CREATE INDEX IF NOT EXISTS idx_tracker_milestones_project_span
   ON tracker_milestones (project_id, start_date, end_date, id);
 
+-- #408: a milestone converts into one phase. The link keeps the conversion
+-- idempotent even if the phase is renamed or deleted afterwards.
+ALTER TABLE tracker_phases ADD COLUMN IF NOT EXISTS source_milestone_id INTEGER
+  REFERENCES tracker_milestones(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tracker_phases_source_milestone
+  ON tracker_phases (source_milestone_id);
+
+-- #408: when a phase was actually completed, kept apart from its planned dates.
+-- The reason is set when it was completed with open tasks.
+ALTER TABLE tracker_phases ADD COLUMN IF NOT EXISTS completed_on DATE;
+ALTER TABLE tracker_phases ADD COLUMN IF NOT EXISTS completion_reason TEXT;
+
 -- #406: finish-to-start links between tasks of one project. The API keeps
 -- them acyclic and inside the project.
 CREATE TABLE IF NOT EXISTS tracker_dependencies (

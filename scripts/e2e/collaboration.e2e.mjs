@@ -1,6 +1,6 @@
 // End-to-end check of the #237 collaboration features: a signed-in person adds
 // a checklist item and a comment on a card, then opens a project's timeline
-// and adds and removes a milestone there.
+// and adds and removes a one-day phase there.
 //
 // Needs a running Camel (client + server) with the seeded demo account able to
 // sign in, as the UI screenshots workflow sets up.
@@ -18,7 +18,7 @@ const stamp = Date.now();
 const CARD_TITLE = `E2E collab card ${stamp}`;
 const PROJECT_NAME = `E2E roadmap ${stamp}`;
 
-// The milestone goes on the browser's own today, which is always in view.
+// The phase goes on the browser's own today, which is always in view.
 const pad = (n) => String(n).padStart(2, "0");
 const now = new Date();
 const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -167,7 +167,7 @@ test("a card takes a checklist item and a comment", async () => {
 	);
 });
 
-test("a project timeline takes and drops a milestone", async () => {
+test("a project timeline takes a one-day phase", async () => {
 	await page.goto(`${BASE_URL}/projects/${projectId}?view=timeline`);
 	const view = page.getByRole("group", { name: "View" });
 	await view.waitFor();
@@ -178,22 +178,28 @@ test("a project timeline takes and drops a milestone", async () => {
 		"true",
 	);
 
-	await page
-		.getByRole("button", { name: "Add milestone", exact: true })
-		.click();
-	const form = page.getByRole("form", { name: "Add milestone" });
-	await form.getByLabel("Name", { exact: true }).fill("Beta");
+	await page.getByRole("button", { name: "Add phase", exact: true }).click();
+	const form = page.getByRole("form", { name: "Add phase" });
+	await form.getByLabel("Name", { exact: true }).fill("Freeze");
 	await form.getByLabel("Start date", { exact: true }).fill(today);
 	await form.getByLabel("End date", { exact: true }).fill(today);
 	await form.getByRole("button", { name: "Add", exact: true }).click();
 
-	const milestones = page.getByRole("list", { name: "Milestones" });
-	await milestones.getByText("Beta", { exact: true }).waitFor();
+	const markers = page.getByRole("list", { name: "Phases" });
+	await markers.getByText("Freeze", { exact: true }).waitFor();
 
-	await milestones
-		.getByRole("button", { name: "Remove milestone Beta", exact: true })
-		.click();
-	await milestones.waitFor({ state: "detached" });
+	// The empty-project tests below need this project without phases again.
+	const list = await (
+		await page.request.get(wsApi("/tracker/projects"))
+	).json();
+	const phase = list
+		.find((project) => project.id === projectId)
+		.phases.find((p) => p.name === "Freeze");
+	const removed = await page.request.delete(
+		wsApi(`/tracker/phases/${phase.id}`),
+		{ headers: await csrfHeaders() },
+	);
+	assert.equal(removed.status(), 204);
 });
 
 // Distance from the middle of the free space below the toolbar to the middle

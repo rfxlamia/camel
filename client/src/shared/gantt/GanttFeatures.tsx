@@ -15,6 +15,7 @@ export function GanttFeatureListGroup({
 	labelId,
 	bandClassName,
 	bandStyle,
+	band,
 	children,
 }: {
 	labelId: string;
@@ -22,6 +23,12 @@ export function GanttFeatureListGroup({
 	bandClassName: string;
 	/** Inline colour for a band with no class, such as a custom colour. */
 	bandStyle?: CSSProperties;
+	/**
+	 * What the band shows on screen, kept in view while the timeline scrolls.
+	 * Hidden from screen readers: give them the same text through the
+	 * sidebar's `aside`.
+	 */
+	band?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
@@ -29,9 +36,18 @@ export function GanttFeatureListGroup({
 			<div
 				aria-hidden
 				data-testid="gantt-phase-separator"
-				className={`${bandClassName} ${ganttPhaseClass}`}
+				className={`${bandClassName} ${ganttPhaseClass} ${band ? "flex items-center overflow-hidden whitespace-nowrap" : ""}`}
 				style={bandStyle}
-			/>
+			>
+				{band && (
+					<div
+						className={`pointer-events-none sticky left-2 z-20 flex min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 ${bandClassName}`}
+						style={bandStyle}
+					>
+						{band}
+					</div>
+				)}
+			</div>
 			{children}
 		</div>
 	);

@@ -128,6 +128,46 @@ describe("rollup", () => {
 	});
 });
 
+describe("rollup with Subtasks (#408)", () => {
+	const subtask = (category: TrackerStatusCategory) =>
+		({
+			...taskItem(category),
+			parent: { id: 1, key: "CA-1", title: "Task" },
+		}) as TrackerItem;
+
+	it("counts a Task once, not again for its Subtasks", () => {
+		const items = [
+			taskItem("completed"),
+			subtask("completed"),
+			subtask("completed"),
+			taskItem("started"),
+			subtask("started"),
+		];
+		expect(rollup(items)).toEqual({
+			kind: "percent",
+			completed: 1,
+			total: 2,
+			ratio: 0.5,
+		});
+	});
+
+	it("shows no tasks when only Subtasks are in view", () => {
+		expect(rollup([subtask("completed")])).toEqual({ kind: "no-tasks" });
+	});
+
+	it("still leaves canceled Tasks out", () => {
+		const items = [
+			taskItem("canceled"),
+			taskItem("completed"),
+			subtask("started"),
+		];
+		expect(rollup(items)).toMatchObject({ completed: 1, total: 1 });
+		expect(rollup([taskItem("canceled"), subtask("completed")])).toEqual({
+			kind: "no-active-work",
+		});
+	});
+});
+
 describe("isTaskOverdue", () => {
 	afterEach(() => vi.useRealTimers());
 
@@ -217,14 +257,42 @@ describe("sectionBounds", () => {
 describe("isPhaseOverdue", () => {
 	afterEach(() => vi.useRealTimers());
 
-	it("is false when a past explicit end has every task completed or canceled", () => {
+	it("is true when the end has passed, even with every task completed or canceled", () => {
 		vi.setSystemTime(new Date("2026-10-05T12:00:00"));
 		const ph = phase({ id: 9, endDate: "2026-09-20" });
 		const items = [
 			taskItem("completed", { phaseId: 9 }),
 			taskItem("canceled", { phaseId: 9 }),
 		];
-		expect(isPhaseOverdue(ph, items)).toBe(false);
+		expect(isPhaseOverdue(ph, items)).toBe(true);
+	});
+
+	it("is false once the phase is completed, and on its end day", () => {
+		vi.setSystemTime(new Date("2026-10-05T12:00:00"));
+		const done = phase({
+			id: 9,
+			endDate: "2026-09-20",
+			completedOn: "2026-10-01",
+		});
+		expect(isPhaseOverdue(done, [])).toBe(false);
+		expect(isPhaseOverdue(phase({ id: 9, endDate: "2026-10-05" }), [])).toBe(
+			false,
+		);
+	});
+
+	it("is false without an end date, and a late open task still makes an open phase overdue", () => {
+		vi.setSystemTime(new Date("2026-10-05T12:00:00"));
+		expect(isPhaseOverdue(phase({ id: 9, endDate: null }), [])).toBe(false);
+		const late = taskItem("started", { phaseId: 9, endDate: "2026-09-01" });
+		expect(
+			isPhaseOverdue(phase({ id: 9, endDate: "2026-12-01" }), [late]),
+		).toBe(true);
+		const completed = phase({
+			id: 9,
+			endDate: "2026-12-01",
+			completedOn: "2026-10-01",
+		});
+		expect(isPhaseOverdue(completed, [late])).toBe(false);
 	});
 
 	it("is true for a past explicit end with zero tasks", () => {

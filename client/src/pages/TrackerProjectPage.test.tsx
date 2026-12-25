@@ -1240,7 +1240,6 @@ describe("TrackerProjectPage access (#473)", () => {
 				"Delete project",
 				"Change icon",
 				"Add phase",
-				"Add milestone",
 				"Rename phase Persiapan",
 			]) {
 				expect(button(name)).toBeNull();
@@ -1339,38 +1338,14 @@ describe("TrackerProjectPage access (#473)", () => {
 
 		describe("on the Timeline", () => {
 			beforeEach(() => {
-				apiMock.listTrackerMilestones.mockResolvedValue({
-					milestones: [
-						{
-							id: 5,
-							projectId: 1,
-							name: "Beta",
-							startDate: "2026-12-10",
-							endDate: "2026-12-10",
-							createdAt: "",
-						},
-					],
-				});
 				vi.setSystemTime(new Date("2026-12-09T12:00:00"));
 			});
 			afterEach(() => vi.useRealTimers());
 
-			it("says why removing a milestone was refused", async () => {
-				refuse(apiMock.deleteTrackerMilestone);
+			it("keeps the phase form and says why it was refused", async () => {
+				refuse(mockCreateTrackerPhase);
 				await open("/tracker/p/1?view=timeline");
-				fireEvent.click(
-					await screen.findByRole("button", { name: "Remove milestone Beta" }),
-				);
-				await expectControlsGone();
-				expectToast();
-				expect(button("Remove milestone Beta")).toBeNull();
-				expect(screen.getByText("Beta")).toBeTruthy();
-			});
-
-			it("keeps the milestone form and says why it was refused", async () => {
-				refuse(apiMock.createTrackerMilestone);
-				await open("/tracker/p/1?view=timeline");
-				press("Add milestone");
+				press("Add phase");
 				const name = () => screen.getByLabelText("Name") as HTMLInputElement;
 				fireEvent.change(name(), { target: { value: "GA" } });
 				press("Add");
@@ -1380,7 +1355,7 @@ describe("TrackerProjectPage access (#473)", () => {
 				expect(name().value).toBe("GA");
 				expect(screen.getByRole("alert").textContent).toBe(REASON);
 				press("Cancel");
-				expect(button("Add milestone")).toBeNull();
+				expect(button("Add phase")).toBeNull();
 			});
 		});
 	});
@@ -2573,7 +2548,8 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		await filterField();
 		const phase = (name: string) => within(screen.getByTestId(`phase-${name}`));
 		expect(phase("Persiapan").queryByText("Finished")).toBeNull();
-		expect(phase("Persiapan").getByText("On track")).toBeTruthy();
+		// Its end date has passed and it is not completed (#408).
+		expect(phase("Persiapan").getByText("Overdue")).toBeTruthy();
 		expect(phase("Persiapan").getByText("100%")).toBeTruthy();
 		expect(phase("Pengembangan").getByText("Overdue")).toBeTruthy();
 		expect(headerContent().getByText("33%")).toBeTruthy();
@@ -3825,7 +3801,7 @@ describe("TrackerProjectPage project settings", () => {
 			render(<TrackerProjectPage />);
 			await runTour();
 			press("ArrowRight");
-			await screen.findByRole("dialog", { name: "Phases and milestones" });
+			await screen.findByRole("dialog", { name: "Phases" });
 			// It tells only people who can add them to do so.
 			expect(popover()?.textContent).toContain(
 				canManage
@@ -4010,7 +3986,7 @@ describe("TrackerProjectPage project settings", () => {
 			const dialog = await openSettings();
 			expect(
 				dialog.getByText(
-					"Managers can rename this project and change its icon, planning settings, phases and milestones.",
+					"Managers can rename this project and change its icon, planning settings, phases.",
 				),
 			).toBeTruthy();
 		});

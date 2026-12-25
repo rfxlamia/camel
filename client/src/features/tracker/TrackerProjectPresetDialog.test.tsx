@@ -381,7 +381,7 @@ describe("TrackerProjectPresetDialog first steps", () => {
 			"Waterfall",
 			[
 				"Add your phases in the List and give them dates.",
-				"Add milestones on the Timeline and check the schedule.",
+				"Add one-day phases on the Timeline for key dates and check the schedule.",
 			],
 		],
 		[

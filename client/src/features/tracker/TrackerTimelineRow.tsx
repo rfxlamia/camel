@@ -8,13 +8,18 @@ import type { getTrackerPalette } from "../../shared/trackerPalette";
 import { lowerFirst } from "./trackerDependencyConflicts";
 import type { TimelineRow } from "./trackerTimelineModel";
 
-function barLabel(row: TimelineRow, conflict?: string): string {
+function barLabel(
+	row: TimelineRow,
+	conflict?: string,
+	risks: string[] = [],
+): string {
 	const { item, dates, percent, bar } = row;
 	const parts = [
 		`${item.key} ${item.title}: ${formatDueDate(dates!.start)} to ${formatDueDate(dates!.end)}, ${percent}% done`,
 	];
 	if (bar?.clippedStart) parts.push("starts before this view");
 	if (bar?.clippedEnd) parts.push("ends after this view");
+	for (const risk of risks) parts.push(lowerFirst(risk));
 	if (conflict) parts.push(`dates conflict: ${lowerFirst(conflict)}`);
 	return parts.join(", ");
 }
@@ -39,12 +44,15 @@ type Palette = ReturnType<typeof getTrackerPalette>;
 export function TrackerTimelineRow({
 	row,
 	conflict,
+	risks,
 	palette,
 	onOpen,
 }: {
 	row: TimelineRow;
 	/** Why the task's start conflicts with a task it waits for. */
 	conflict?: string;
+	/** Other risks: outside its phase, held up by an unfinished task. */
+	risks?: string[];
 	palette: Palette;
 	onOpen?: () => void;
 }) {
@@ -63,7 +71,7 @@ export function TrackerTimelineRow({
 				id={row.item.key}
 				start={row.dates.start}
 				end={row.dates.end}
-				label={barLabel(row, conflict)}
+				label={barLabel(row, conflict, risks)}
 				onOpen={onOpen}
 				className={`tracker-roadmap-bar ${palette.ink} ${palette.roadmap}`}
 			>

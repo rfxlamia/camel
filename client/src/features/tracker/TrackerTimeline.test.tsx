@@ -8,7 +8,11 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TrackerTimeline } from "./TrackerTimeline";
-import type { TrackerProject, WorkItem } from "./trackerTypes";
+import type {
+	TrackerDependency,
+	TrackerProject,
+	WorkItem,
+} from "./trackerTypes";
 
 afterEach(cleanup);
 
@@ -50,14 +54,20 @@ function item(patch: Partial<WorkItem> & { id: number }): WorkItem {
 	} as WorkItem;
 }
 
-function phase(id: number, name: string, position: number) {
+function phase(
+	id: number,
+	name: string,
+	position: number,
+	startDate: string | null = null,
+	endDate: string | null = startDate,
+) {
 	return {
 		id,
 		projectId: 1,
 		name,
 		subtitle: "",
-		startDate: null,
-		endDate: null,
+		startDate,
+		endDate,
 		position,
 		version: 1,
 		createdAt: "",
@@ -237,42 +247,39 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 		expect(screen.queryAllByTestId("timeline-today")).toHaveLength(0);
 	});
 
-	it("shows milestones in the window with a remove control", () => {
-		const onRemove = vi.fn();
-		const beta = {
+	it("marks a one-day phase in the window, even without tasks", () => {
+		const marked = {
 			id: 1,
-			projectId: 1,
-			name: "Beta",
-			startDate: "2026-12-10",
-			endDate: "2026-12-10",
-			createdAt: "",
-		};
-		renderTimeline([], "2026-12-09", {
-			milestones: [
-				beta,
-				{
-					...beta,
-					id: 2,
-					name: "GA",
-					startDate: "2027-01-20",
-					endDate: "2027-01-20",
-				},
+			phases: [
+				phase(10, "Design", 1),
+				phase(20, "Freeze", 2, "2026-12-10"),
+				phase(30, "Later", 3, "2027-01-20"),
+				phase(40, "Build", 4, "2026-12-08", "2026-12-12"),
 			],
-			onRemoveMilestone: onRemove,
-		});
-		const list = screen.getByRole("list", { name: "Milestones" });
-		expect(list.textContent).toContain("Beta");
-		expect(list.textContent).toContain("Dec 10");
-		expect(list.textContent).not.toContain("GA");
-		fireEvent.click(
-			within(list).getByRole("button", { name: "Remove milestone Beta" }),
+		} as unknown as TrackerProject;
+		render(
+			<TrackerTimeline
+				project={marked}
+				itemsByPhase={
+					new Map([[10, [item({ id: 1, startDate: "2026-12-08" })]]])
+				}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+			/>,
 		);
-		expect(onRemove).toHaveBeenCalledWith(beta);
+		const list = screen.getByRole("list", { name: "Phases" });
+		expect(list.textContent).toContain("Freeze");
+		expect(list.textContent).toContain("Dec 10");
+		expect(list.textContent).not.toContain("Later");
+		expect(list.textContent).not.toContain("Build");
+		// The task-less phase still has its group in the sidebar.
+		expect(screen.getAllByRole("group", { name: "Freeze" })).toHaveLength(2);
 	});
 
-	it("shows no milestone list when none is in view", () => {
+	it("shows no phase marker list when no one-day phase is in view", () => {
 		renderTimeline([]);
-		expect(screen.queryByRole("list", { name: "Milestones" })).toBe(null);
+		expect(screen.queryByRole("list", { name: "Phases" })).toBe(null);
 	});
 });
 
@@ -426,48 +433,296 @@ describe("timeline header and grid (AC4)", () => {
 	});
 });
 
-describe("timeline milestones (AC5)", () => {
-	it("draws a milestone as a diamond with its name and a dashed line", () => {
-		renderTimeline([item({ id: 1, startDate: "2026-12-08" })], "2026-12-09", {
-			milestones: [
-				{
-					id: 1,
-					projectId: 1,
-					name: "Beta",
-					startDate: "2026-12-10",
-					endDate: "2026-12-10",
-					createdAt: "",
-				},
-			],
-		});
-		const list = screen.getByRole("list", { name: "Milestones" });
-		const diamond = within(list).getByTestId("gantt-milestone-diamond");
-		expect(diamond.classList.contains("rotate-45")).toBe(true);
-		expect(diamond.parentElement?.textContent).toContain("Beta");
-		// The name sits in its own element, apart from its hidden date and the
-		// remove button, so a whole-text match on "Beta" finds it.
-		expect(
-			within(list).getByText((_, el) => el?.textContent === "Beta"),
-		).toBeTruthy();
-		const line = within(list).getByTestId("gantt-milestone-line");
-		expect(line.classList.contains("border-dashed")).toBe(true);
+describe("timeline risk flags (#408)", () => {
+	const dated = {
+		id: 1,
+		phases: [phase(10, "Design", 1, "2026-12-08", "2026-12-12")],
+	} as unknown as TrackerProject;
+	function renderDated(items: WorkItem[], links = [] as TrackerDependency[]) {
+		render(
+			<TrackerTimeline
+				project={dated}
+				itemsByPhase={new Map([[10, items]])}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+				links={links}
+			/>,
+		);
+		return phaseGroups("Design");
+	}
+
+	it("flags a task outside its phase dates", () => {
+		const { sidebar } = renderDated([
+			item({ id: 1, startDate: "2026-12-10", endDate: "2026-12-16" }),
+		]);
+		expect(sidebar.textContent).toContain("Ends after the phase (Dec 12)");
 	});
 
-	it("stacks overlapping milestone labels in their own lane", () => {
-		renderTimeline([item({ id: 1, startDate: "2026-12-08" })], "2026-12-18", {
-			milestones: ["2026-12-17", "2026-12-18", "2026-12-18", "2026-12-20"].map(
-				(date, id) => ({
-					id,
-					projectId: 1,
-					name: `Milestone ${id}`,
-					startDate: date,
-					endDate: date,
-					createdAt: "",
+	it("flags a task held up by an unfinished predecessor, and not once it is done", () => {
+		const links = [{ predecessorId: 1, successorId: 2 }];
+		const items = (predecessor: Partial<WorkItem>) => [
+			item({
+				id: 1,
+				startDate: "2026-12-08",
+				endDate: "2026-12-08",
+				...predecessor,
+			}),
+			item({ id: 2, startDate: "2026-12-10", endDate: "2026-12-11" }),
+		];
+		const open = renderDated(items({}), links);
+		expect(open.sidebar.textContent).toContain("Waiting for T-1 Item 1");
+		cleanup();
+		const closed = renderDated(items({ status: done }), links);
+		expect(closed.sidebar.textContent).not.toContain("Waiting for");
+	});
+
+	it("flags a phase with incomplete dates and not a complete one", () => {
+		const { sidebar } = renderDated([]);
+		expect(sidebar.textContent).not.toContain("Dates incomplete");
+		cleanup();
+		render(
+			<TrackerTimeline
+				project={project}
+				itemsByPhase={new Map([[10, []]])}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+			/>,
+		);
+		expect(phaseGroups("Design").sidebar.textContent).toContain(
+			"Dates incomplete",
+		);
+	});
+
+	it("does not flag closed work", () => {
+		const { sidebar } = renderDated([
+			item({
+				id: 1,
+				status: done,
+				startDate: "2026-12-10",
+				endDate: "2026-12-16",
+			}),
+		]);
+		expect(sidebar.textContent).not.toContain("after the phase");
+	});
+});
+
+describe("timeline schedule chips (#408)", () => {
+	function renderPhase(
+		patch: Record<string, unknown>,
+		items: WorkItem[],
+		today = "2026-12-09",
+	) {
+		const p = {
+			id: 1,
+			phases: [{ ...phase(10, "Design", 1), ...patch }],
+		} as unknown as TrackerProject;
+		render(
+			<TrackerTimeline
+				project={p}
+				itemsByPhase={new Map([[10, items]])}
+				windowStart="2026-12-07"
+				days={14}
+				today={today}
+			/>,
+		);
+		return phaseGroups("Design").sidebar;
+	}
+
+	it("says a phase is overdue after its end date, even with all tasks done", () => {
+		const sidebar = renderPhase(
+			{ startDate: "2026-12-01", endDate: "2026-12-05" },
+			[
+				item({
+					id: 1,
+					status: done,
+					startDate: "2026-12-02",
+					endDate: "2026-12-04",
 				}),
-			),
-		});
-		expect(screen.getByText("Milestones")).toBeTruthy();
-		const list = screen.getByRole("list", { name: "Milestones" });
+			],
+		);
+		expect(within(sidebar).getByTestId("phase-overdue").textContent).toBe(
+			"Overdue",
+		);
+	});
+
+	it("does not say overdue for a completed phase or one that ends today", () => {
+		const completed = renderPhase(
+			{
+				startDate: "2026-12-01",
+				endDate: "2026-12-05",
+				completedOn: "2026-12-06",
+			},
+			[],
+		);
+		expect(within(completed).queryByTestId("phase-overdue")).toBeNull();
+		cleanup();
+		const today = renderPhase(
+			{ startDate: "2026-12-01", endDate: "2026-12-09" },
+			[],
+		);
+		expect(within(today).queryByTestId("phase-overdue")).toBeNull();
+	});
+
+	it("shows a forecast end later than planned, and nothing when it equals the plan", () => {
+		const late = renderPhase(
+			{ startDate: "2026-12-01", endDate: "2026-12-10" },
+			[item({ id: 1, startDate: "2026-12-08", endDate: "2026-12-15" })],
+		);
+		expect(within(late).getByTestId("phase-forecast").textContent).toBe(
+			"Forecast end Dec 15 (later than planned)",
+		);
+		cleanup();
+		const same = renderPhase(
+			{ startDate: "2026-12-01", endDate: "2026-12-10" },
+			[item({ id: 1, startDate: "2026-12-08", endDate: "2026-12-10" })],
+		);
+		expect(within(same).queryByTestId("phase-forecast")).toBeNull();
+	});
+
+	it("shows the Tasks' span as provisional when the phase has no planned dates", () => {
+		const sidebar = renderPhase({}, [
+			item({ id: 1, startDate: "2026-12-08", endDate: "2026-12-12" }),
+		]);
+		expect(
+			within(sidebar).getByTestId("phase-provisional").textContent,
+		).toContain("Provisional Dec 8");
+		expect(within(sidebar).getByTestId("phase-dates-incomplete")).toBeTruthy();
+	});
+});
+
+describe("timeline phase chips on screen (#408)", () => {
+	it("shows the schedule chips in the timeline band, not only to screen readers", () => {
+		const p = {
+			id: 1,
+			phases: [{ ...phase(10, "Design", 1), startDate: null, endDate: null }],
+		} as unknown as TrackerProject;
+		render(
+			<TrackerTimeline
+				project={p}
+				itemsByPhase={
+					new Map([
+						[
+							10,
+							[item({ id: 1, startDate: "2026-12-08", endDate: "2026-12-12" })],
+						],
+					])
+				}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+			/>,
+		);
+		const { sidebar, timeline } = phaseGroups("Design");
+		const band = within(timeline).getByTestId("gantt-phase-separator");
+		expect(
+			within(band).getByTestId("phase-band-dates-incomplete").textContent,
+		).toBe("Dates incomplete");
+		expect(within(band).getByTestId("phase-band-provisional")).toBeTruthy();
+		expect(band.closest(".sr-only")).toBeNull();
+		expect(band.getAttribute("aria-hidden")).toBe("true");
+		// No progress chip in the band; screen readers keep the sidebar copy.
+		expect(band.textContent).not.toContain("%");
+		expect(
+			within(sidebar).getByTestId("phase-dates-incomplete").closest(".sr-only"),
+		).toBeTruthy();
+	});
+
+	it("shows overdue and a later forecast in the band", () => {
+		const p = {
+			id: 1,
+			phases: [
+				{
+					...phase(10, "Design", 1),
+					startDate: "2026-12-01",
+					endDate: "2026-12-05",
+				},
+			],
+		} as unknown as TrackerProject;
+		render(
+			<TrackerTimeline
+				project={p}
+				itemsByPhase={
+					new Map([
+						[
+							10,
+							[item({ id: 1, startDate: "2026-12-04", endDate: "2026-12-12" })],
+						],
+					])
+				}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-09"
+			/>,
+		);
+		const band = within(phaseGroups("Design").timeline).getByTestId(
+			"gantt-phase-separator",
+		);
+		expect(within(band).getByTestId("phase-band-overdue").textContent).toBe(
+			"Overdue",
+		);
+		expect(within(band).getByTestId("phase-band-forecast").textContent).toBe(
+			"Forecast end Dec 12 (later than planned)",
+		);
+	});
+});
+
+describe("timeline phase progress (#408)", () => {
+	it("counts a Task once and leaves its Subtasks out", () => {
+		const parent = { id: 1, key: "T-1", title: "Item 1" };
+		renderTimeline([
+			item({ id: 1, status: done }),
+			item({ id: 2, parent }),
+			item({ id: 3, parent }),
+			item({ id: 4 }),
+		]);
+		const { sidebar } = phaseGroups("Design");
+		expect(within(sidebar).getByText("50%")).toBeTruthy();
+	});
+});
+
+describe("timeline phase markers (#408)", () => {
+	function renderMarked(dates: string[]) {
+		const marked = {
+			id: 1,
+			phases: [
+				phase(10, "Design", 1),
+				...dates.map((date, i) => phase(20 + i, `Phase ${i}`, 2 + i, date)),
+			],
+		} as unknown as TrackerProject;
+		render(
+			<TrackerTimeline
+				project={marked}
+				itemsByPhase={
+					new Map([[10, [item({ id: 1, startDate: "2026-12-08" })]]])
+				}
+				windowStart="2026-12-07"
+				days={14}
+				today="2026-12-18"
+			/>,
+		);
+		return screen.getByRole("list", { name: "Phases" });
+	}
+
+	it("draws a one-day phase as a diamond with its name and a dashed line", () => {
+		const list = renderMarked(["2026-12-10"]);
+		const diamond = within(list).getByTestId("gantt-milestone-diamond");
+		expect(diamond.classList.contains("rotate-45")).toBe(true);
+		expect(diamond.parentElement?.textContent).toContain("Phase 0");
+		const line = within(list).getByTestId("gantt-milestone-line");
+		expect(line.classList.contains("border-dashed")).toBe(true);
+		expect(within(list).queryByRole("button")).toBe(null);
+	});
+
+	it("stacks overlapping marker labels in their own lane", () => {
+		const list = renderMarked([
+			"2026-12-17",
+			"2026-12-18",
+			"2026-12-18",
+			"2026-12-20",
+		]);
+		expect(screen.getByText("Phases")).toBeTruthy();
 		const markers = within(list).getAllByRole("listitem");
 		expect(new Set(markers.map((marker) => marker.style.top)).size).toBe(4);
 	});

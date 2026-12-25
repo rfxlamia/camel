@@ -22,12 +22,15 @@ function statusFor(row: TimelineRow): StatusGlyphSpec {
 export function TrackerRoadmapItem({
 	row,
 	conflict,
+	risks = [],
 	toneClass,
 	onOpen,
 }: {
 	row: TimelineRow;
 	/** Why the task's start conflicts with a task it waits for. */
 	conflict?: string;
+	/** Other risks: outside its phase, held up by an unfinished task. */
+	risks?: string[];
 	toneClass: string;
 	onOpen?: () => void;
 }) {
@@ -38,10 +41,15 @@ export function TrackerRoadmapItem({
 			<span className="min-w-0 flex-1 truncate font-medium text-neutral-900 text-sm">
 				{row.item.title}
 			</span>
-			{conflict && (
-				<span title={conflict} className="shrink-0 text-error-500">
+			{[...risks, ...(conflict ? [conflict] : [])].length > 0 && (
+				<span
+					title={[...risks, ...(conflict ? [conflict] : [])].join("; ")}
+					className="shrink-0 text-error-500"
+				>
 					<TriangleAlert size={14} aria-hidden />
-					<span className="sr-only">{conflict}</span>
+					<span className="sr-only">
+						{[...risks, ...(conflict ? [conflict] : [])].join("; ")}
+					</span>
 				</span>
 			)}
 			{!row.bar && (

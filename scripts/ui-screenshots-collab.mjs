@@ -1,12 +1,12 @@
 // Screenshots of the #237 collaboration features for the UI screenshots
 // workflow: a card's checklist and comments, the inbox thread of a mention,
-// and a project timeline with milestones.
+// and a project timeline with phases.
 //
 // The CI database only has the seeded demo account, so this seeds through the
 // real API first: the demo user makes a card with a checklist and a comment,
 // a teammate (TEAMMATE_USERNAME, added to the demo workspace by the workflow
 // in its throwaway database) mentions @demo, and the demo user replies. Then
-// a project gets dated items and two milestones.
+// a project gets dated items and two phases.
 //
 // No Playwright import here, so test:guards can load collabDates without a
 // browser; the caller passes the browser in.
@@ -23,7 +23,7 @@ export function localToday(now = new Date()) {
 }
 
 /**
- * Item spans and milestone dates inside the timeline's default window: two
+ * Item spans and phase dates inside the timeline's default window: two
  * weeks from the Monday of `today` (TrackerTimelinePanel).
  */
 export function collabDates(today) {
@@ -37,7 +37,7 @@ export function collabDates(today) {
 			{ title: "Build the setup wizard", startDate: at(2), endDate: at(9) },
 			{ title: "Usability test", startDate: at(8), endDate: at(12) },
 		],
-		milestones: [
+		phases: [
 			{ name: "Beta", startDate: at(4), endDate: at(4) },
 			{ name: "Launch", startDate: at(10), endDate: at(12) },
 		],
@@ -129,12 +129,12 @@ async function seedTimeline({ page, baseUrl, workspaceId }) {
 	const project = await api("post", "/tracker/projects", {
 		name: "Onboarding revamp",
 	});
-	const { items, milestones } = collabDates(localToday());
+	const { items, phases } = collabDates(localToday());
 	for (const item of items) {
 		await api("post", "/tracker/items", { ...item, projectId: project.id });
 	}
-	for (const milestone of milestones) {
-		await api("post", `/tracker/projects/${project.id}/milestones`, milestone);
+	for (const phase of phases) {
+		await api("post", `/tracker/projects/${project.id}/phases`, phase);
 	}
 	return project.id;
 }
@@ -235,9 +235,9 @@ export async function shootCollaboration({
 		fail("timeline seed", error);
 	}
 	if (projectId !== null) {
-		await shoot("timeline", "Tracker: timeline with milestones", async () => {
+		await shoot("timeline", "Tracker: timeline with phases", async () => {
 			await page.goto(`${baseUrl}/projects/${projectId}?view=timeline`);
-			await page.getByRole("list", { name: "Milestones" }).waitFor();
+			await page.getByRole("list", { name: "Phases" }).waitFor();
 			await settle(page);
 		});
 		// The project's own Board (#480), on the same page load.

@@ -208,6 +208,24 @@ export function createTrackerApi(request: ApiRequest) {
 				},
 			),
 
+		completeTrackerPhase: (
+			workspaceId: number,
+			phaseId: number,
+			body: { version: number; completedOn?: string; reason?: string },
+		) =>
+			request<TrackerPhase>(
+				`/workspaces/${workspaceId}/tracker/phases/${phaseId}/complete`,
+				{ method: "POST", body: JSON.stringify(body) },
+			),
+		reopenTrackerPhase: (
+			workspaceId: number,
+			phaseId: number,
+			body: { version: number },
+		) =>
+			request<TrackerPhase>(
+				`/workspaces/${workspaceId}/tracker/phases/${phaseId}/reopen`,
+				{ method: "POST", body: JSON.stringify(body) },
+			),
 		updateTrackerPhase: (
 			workspaceId: number,
 			id: number,
@@ -231,19 +249,15 @@ export function createTrackerApi(request: ApiRequest) {
 			request<{ milestones: TrackerMilestone[] }>(
 				`/workspaces/${workspaceId}/tracker/projects/${projectId}/milestones`,
 			),
-		createTrackerMilestone: (
+		convertTrackerMilestones: (
 			workspaceId: number,
 			projectId: number,
-			body: { name: string; startDate: string; endDate: string },
+			milestones: Array<{ id: number; name: string }>,
 		) =>
-			request<TrackerMilestone>(
-				`/workspaces/${workspaceId}/tracker/projects/${projectId}/milestones`,
-				{ method: "POST", body: JSON.stringify(body) },
+			request<{ phases: TrackerPhase[] }>(
+				`/workspaces/${workspaceId}/tracker/projects/${projectId}/milestones/convert`,
+				{ method: "POST", body: JSON.stringify({ milestones }) },
 			),
-		deleteTrackerMilestone: (workspaceId: number, id: number) =>
-			request<void>(`/workspaces/${workspaceId}/tracker/milestones/${id}`, {
-				method: "DELETE",
-			}),
 		listTrackerDependencies: (workspaceId: number, projectId: number) =>
 			request<{ dependencies: TrackerDependency[] }>(
 				`/workspaces/${workspaceId}/tracker/projects/${projectId}/dependencies`,

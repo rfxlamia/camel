@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { formatDueDate, formatDueRange } from "../../shared/boardViewUtils";
+import { formatDueDate } from "../../shared/boardViewUtils";
 import {
 	GanttColumns,
 	GanttConnectors,
@@ -18,7 +18,7 @@ import {
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import { rollup } from "../../shared/trackerRollup";
 import { TrackerConnectorList } from "./TrackerConnectorList";
-import { TrackerProgressChip } from "./TrackerProgressBar";
+import { TrackerPhaseAside } from "./TrackerPhaseAside";
 import { TrackerRoadmapItem } from "./TrackerRoadmapItem";
 import { TrackerTimelineRow } from "./TrackerTimelineRow";
 import "./trackerRoadmap.css";
@@ -28,14 +28,15 @@ import {
 	conflictTextBySuccessor,
 	findConflicts,
 } from "./trackerDependencyConflicts";
+import { phaseDatesIncomplete, taskRisks } from "./trackerPhaseRisk";
+import { phaseSchedule } from "./trackerPhaseSchedule";
 import {
 	buildTimeline,
-	layoutMilestoneLabels,
-	placeMilestones,
+	layoutMarkerLabels,
+	placePhaseMarkers,
 } from "./trackerTimelineModel";
 import type {
 	TrackerDependency,
-	TrackerMilestone,
 	TrackerProject,
 	WorkItem,
 } from "./trackerTypes";
@@ -51,10 +52,8 @@ interface TrackerTimelineProps {
 	days: number;
 	/** Today (`YYYY-MM-DD`); a line marks it when it is in the window. */
 	today: string;
-	milestones?: TrackerMilestone[];
 	/** The project's finish-to-start links, drawn as connectors. */
 	links?: TrackerDependency[];
-	onRemoveMilestone?: (milestone: TrackerMilestone) => void;
 	/** Opens an item's detail from its bar or title. */
 	onOpenItem?: (item: WorkItem) => void;
 	/** Saves a dragged bar; `days` is whole days moved. */
@@ -72,28 +71,44 @@ export function TrackerTimeline({
 	windowStart,
 	days,
 	today,
-	milestones = [],
 	links = [],
-	onRemoveMilestone,
 	onOpenItem,
 	onReschedule,
 }: TrackerTimelineProps) {
 	const idBase = useId();
 	const timeline = buildTimeline(project, itemsByPhase, windowStart, days);
-	const { markers, rowCount } = layoutMilestoneLabels(
-		placeMilestones(milestones, windowStart, days),
+	const { markers, rowCount } = layoutMarkerLabels(
+		placePhaseMarkers(project.phases, windowStart, days),
 		days,
 	);
-	const groups = timeline.groups.map((g) => ({
-		...g,
-		labelId: `${idBase}-phase-${g.key}`,
-		palette: getTrackerPalette(g.phaseId),
-		all: [...g.rows, ...g.unscheduled],
-		rollup: rollup(allItemsByPhase.get(g.phaseId) ?? []),
-	}));
+	const groups = timeline.groups.map((g) => {
+		const phase = project.phases.find((p) => p.id === g.phaseId);
+		const allOfPhase = allItemsByPhase.get(g.phaseId) ?? [];
+		return {
+			...g,
+			labelId: `${idBase}-phase-${g.key}`,
+			palette: getTrackerPalette(g.phaseId),
+			all: [...g.rows, ...g.unscheduled],
+			rollup: rollup(allOfPhase),
+			phase,
+			schedule: phase ? phaseSchedule(phase, allOfPhase, today) : null,
+			datesIncomplete: phase ? phaseDatesIncomplete(phase) : null,
+		};
+	});
 	// All items, not only those with a row or a bar here.
 	const conflicts = findConflicts([...allItemsByPhase.values()].flat(), links);
 	const conflictTexts = conflictTextBySuccessor(conflicts);
+	const itemsById = new Map(
+		[...allItemsByPhase.values()].flat().map((item) => [item.id, item]),
+	);
+	const risksOf = (item: WorkItem, phaseId: number | null) =>
+		taskRisks(
+			item,
+			project.phases.find((phase) => phase.id === phaseId),
+			itemsById,
+			links,
+			conflictTexts.has(item.id),
+		);
 	const connectors = placeConnectors(
 		groups.map((g) => g.all),
 		links,
@@ -108,12 +123,23 @@ export function TrackerTimeline({
 					key={g.key}
 					labelId={g.labelId}
 					bandClassName={g.palette.surface}
+					band={
+						<TrackerPhaseAside
+							phase={g.phase}
+							schedule={g.schedule}
+							datesIncomplete={g.datesIncomplete}
+							rollup={g.rollup}
+							progress={false}
+							testIdPrefix="phase-band"
+						/>
+					}
 				>
 					{g.all.map((row) => (
 						<TrackerTimelineRow
 							key={row.item.key}
 							row={row}
 							conflict={conflictTexts.get(row.item.id)}
+							risks={risksOf(row.item, g.phaseId)}
 							palette={g.palette}
 							onOpen={open?.(row.item)}
 						/>
@@ -146,13 +172,21 @@ export function TrackerTimeline({
 							count={g.all.length}
 							dotClassName={g.palette.dot}
 							bandClassName={g.palette.surface}
-							aside={<TrackerProgressChip rollup={g.rollup} />}
+							aside={
+								<TrackerPhaseAside
+									phase={g.phase}
+									schedule={g.schedule}
+									datesIncomplete={g.datesIncomplete}
+									rollup={g.rollup}
+								/>
+							}
 						>
 							{g.all.map((row) => (
 								<TrackerRoadmapItem
 									key={row.item.key}
 									row={row}
 									conflict={conflictTexts.get(row.item.id)}
+									risks={risksOf(row.item, g.phaseId)}
 									toneClass={g.palette.ink}
 									onOpen={open?.(row.item)}
 								/>
@@ -166,31 +200,18 @@ export function TrackerTimeline({
 					<div aria-hidden className={ganttMilestoneLaneClass} />
 					{rowCount > 0 && (
 						<ul
-							aria-label="Milestones"
+							aria-label="Phases"
 							className="pointer-events-none absolute inset-0"
 						>
-							{markers.map(({ milestone, col, row, labelBefore }, index) => (
+							{markers.map(({ phase, col, row, labelBefore }) => (
 								<GanttMarker
-									key={milestone.id}
+									key={phase.id}
 									col={col}
 									row={row}
 									labelBefore={labelBefore}
-									label={milestone.name}
-									detail={
-										milestone.startDate === milestone.endDate
-											? formatDueDate(milestone.startDate)
-											: (formatDueRange(
-													milestone.startDate,
-													milestone.endDate,
-												) ?? formatDueDate(milestone.startDate))
-									}
-									markClassName={getTrackerPalette(index).mark}
-									removeLabel={`Remove milestone ${milestone.name}`}
-									onRemove={
-										onRemoveMilestone
-											? () => onRemoveMilestone(milestone)
-											: undefined
-									}
+									label={phase.name}
+									detail={formatDueDate(phase.startDate as string)}
+									markClassName={getTrackerPalette(phase.id).mark}
 								/>
 							))}
 						</ul>

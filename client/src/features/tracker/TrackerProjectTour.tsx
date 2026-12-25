@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { focusPage } from "./focusPage";
 
 interface Props {
-	/** Whether the viewer may add phases and milestones. */
+	/** Whether the viewer may add phases. */
 	canManage: boolean;
 	/** The person finished or closed the tour. */
 	onEnd: () => void;
@@ -11,7 +11,7 @@ interface Props {
 	onFailed: () => void;
 }
 
-const OPEN_MODAL = 'dialog[open], [aria-modal="true"]';
+export const OPEN_MODAL = 'dialog[open], [aria-modal="true"]';
 
 /**
  * Runs the project page tour for as long as it is mounted. Driver.js locks the

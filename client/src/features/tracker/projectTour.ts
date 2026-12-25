@@ -6,7 +6,7 @@ import "./projectTour.css";
  * Shows the tour of a project page. Loaded on demand (see TrackerProjectTour).
  * A step whose target is not on the current view is shown centred, so its text
  * says where to look. `onEnd` also runs when the caller destroys the tour.
- * `canManage` says whether the viewer may add phases and milestones.
+ * `canManage` says whether the viewer may add phases.
  */
 export function startProjectTour(
 	onEnd: () => void,
@@ -39,12 +39,12 @@ export function startProjectTour(
 				},
 			},
 			{
-				element: '[data-tour="add-phase"], [data-tour="add-milestone"]',
+				element: '[data-tour="add-phase"]',
 				popover: {
-					title: "Phases and milestones",
+					title: "Phases",
 					description: `${
 						canManage ? "Add" : "Owners, Admins and this project's managers add"
-					} phases in the List and milestones on the Timeline when the work needs a schedule.`,
+					} phases in the List, or on the Timeline for a key date as a one-day phase, when the work needs a schedule.`,
 				},
 			},
 			{

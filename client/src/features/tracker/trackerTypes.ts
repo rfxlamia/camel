@@ -180,6 +180,8 @@ export interface TrackerMilestone {
 	/** Inclusive last day, `YYYY-MM-DD`. */
 	endDate: string;
 	createdAt: string;
+	/** A phase already stands in for it (#408). */
+	converted?: boolean;
 }
 
 export interface TrackerPhase {
@@ -191,6 +193,10 @@ export interface TrackerPhase {
 	endDate: string | null;
 	position: number;
 	version: number;
+	/** The day it was actually completed, apart from the planned dates (#408). */
+	completedOn?: string | null;
+	/** Why it was completed with open tasks. */
+	completionReason?: string | null;
 	createdAt: string;
 	updatedAt: string;
 }

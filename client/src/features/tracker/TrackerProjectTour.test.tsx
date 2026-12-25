@@ -24,11 +24,7 @@ vi.mock("driver.js", async (importOriginal) => {
 
 import { TrackerProjectTour } from "./TrackerProjectTour";
 
-const TITLES = [
-	"Four views of one project",
-	"Phases and milestones",
-	"Project settings",
-];
+const TITLES = ["Four views of one project", "Phases", "Project settings"];
 
 function Host({
 	running = true,
@@ -127,7 +123,7 @@ describe("TrackerProjectTour", () => {
 		).toBe(true);
 		press("ArrowRight");
 		expect((await atStep(2)).textContent).toMatch(
-			/phases in the List and milestones on the Timeline/,
+			/phases in the List, or on the Timeline for a key date/,
 		);
 		press("ArrowRight");
 		await atStep(3);
