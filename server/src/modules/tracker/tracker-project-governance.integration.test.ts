@@ -413,6 +413,176 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project governance", () => {
 		});
 	});
 
+	describe("completing, reopening and converting phases, and their order (#408)", () => {
+		const completeRefusal =
+			"Only Owners, Admins and this project's managers can complete or reopen this project's phases.";
+		const convertRefusal =
+			"Only Owners, Admins and this project's managers can convert this project's milestones.";
+		const complete = (id: number, version = 1) =>
+			request(app)
+				.post(`${BASE}/tracker/phases/${id}/complete`)
+				.send({ version, reason: "Moved on", completedOn: "2026-12-14" });
+		const reopen = (id: number, version = 1) =>
+			request(app)
+				.post(`${BASE}/tracker/phases/${id}/reopen`)
+				.send({ version });
+		const convert = () =>
+			request(app).post(`${PROJECTS}/${projectId}/milestones/convert`).send({});
+		const insertPhase = (name: string, position = 1024) =>
+			insertedId(
+				"INSERT INTO tracker_phases (project_id, name, position) VALUES ($1, $2, $3)",
+				[projectId, name, position],
+			);
+		const insertMilestone = (name: string) =>
+			q(
+				"INSERT INTO tracker_milestones (workspace_id, project_id, name, start_date, end_date) VALUES ($1, $2, $3, '2026-12-20', '2026-12-20')",
+				[WORKSPACE_ID, projectId, name],
+			);
+		const order = async () =>
+			(
+				await q<{ name: string; position: number }>(
+					"SELECT name, position FROM tracker_phases WHERE project_id = $1 AND deleted_at IS NULL ORDER BY position",
+					[projectId],
+				)
+			).map((row) => row.name);
+
+		beforeEach(() => mockPublishEvent.mockClear());
+
+		it.each(
+			MANAGERS,
+		)("can be completed, reopened and converted by the %s", async (who) => {
+			const phaseId = await insertPhase("Build");
+			await insertMilestone("Beta");
+			actAs(who);
+			const done = await complete(phaseId);
+			expect(done.status).toBe(200);
+			expect(done.body.completedOn).toBe("2026-12-14");
+			expect((await reopen(phaseId, 2)).status).toBe(200);
+			const converted = await convert();
+			expect(converted.status).toBe(201);
+			expect(
+				converted.body.phases.map((phase: { name: string }) => phase.name),
+			).toEqual(["Beta"]);
+		});
+
+		it.each(
+			except(MANAGERS),
+		)("cannot be completed, reopened or converted by the %s", async (who) => {
+			const phaseId = await insertPhase("Build");
+			await insertMilestone("Beta");
+			actAs(who);
+			await expectRefused(() => complete(phaseId), completeRefusal);
+			await q(
+				"UPDATE tracker_phases SET completed_on = '2026-12-14', completion_reason = 'Moved on' WHERE id = $1",
+				[phaseId],
+			);
+			await expectRefused(() => reopen(phaseId), completeRefusal);
+			await expectRefused(() => convert(), convertRefusal);
+			const [row] = await q(
+				"SELECT to_char(completed_on, 'YYYY-MM-DD') AS completed_on, completion_reason FROM tracker_phases WHERE id = $1",
+				[phaseId],
+			);
+			expect(row).toEqual({
+				completed_on: "2026-12-14",
+				completion_reason: "Moved on",
+			});
+		});
+
+		it("answers 404 for a phase or project that is not in this workspace", async () => {
+			const foreign = WORKSPACE_ID + 10;
+			await q(
+				"INSERT INTO workspaces (id, name, owner_user_id, is_personal) VALUES ($1, 'Foreign', $2, false)",
+				[foreign, USERS.owner.id],
+			);
+			try {
+				const foreignProject = await insertedId(
+					"INSERT INTO tracker_projects (workspace_id, name, position) VALUES ($1, 'Theirs', 1024)",
+					[foreign],
+				);
+				const foreignPhase = await insertedId(
+					"INSERT INTO tracker_phases (project_id, name, position) VALUES ($1, 'Theirs', 1024)",
+					[foreignProject],
+				);
+				actAs("owner");
+				const phase = (suffix = "") =>
+					`${BASE}/tracker/phases/${foreignPhase}${suffix}`;
+				const results = await Promise.all([
+					request(app)
+						.post(`${PROJECTS}/${foreignProject}/phases`)
+						.send({ name: "X" }),
+					request(app).patch(phase()).send({ name: "X", version: 1 }),
+					request(app).delete(phase()),
+					request(app).post(phase("/complete")).send({ version: 1 }),
+					request(app).post(phase("/reopen")).send({ version: 1 }),
+					request(app)
+						.post(`${PROJECTS}/${foreignProject}/milestones/convert`)
+						.send({}),
+				]);
+				expect(results.map((res) => res.status)).toEqual([
+					404, 404, 404, 404, 404, 404,
+				]);
+			} finally {
+				await q("DELETE FROM tracker_projects WHERE workspace_id = $1", [
+					foreign,
+				]);
+				await q("DELETE FROM workspaces WHERE id = $1", [foreign]);
+			}
+		});
+
+		it("keeps phase order through create, edit, convert and delete", async () => {
+			actAs("manager");
+			const names = ["First", "Second", "Third"];
+			const ids: number[] = [];
+			for (const name of names) {
+				const res = await request(app)
+					.post(`${PROJECTS}/${projectId}/phases`)
+					.send({ name });
+				expect(res.status).toBe(201);
+				ids.push(res.body.id);
+			}
+			const positions = async () =>
+				await q<{ id: number; position: number; version: number }>(
+					"SELECT id, position, version FROM tracker_phases WHERE project_id = $1 AND deleted_at IS NULL ORDER BY id",
+					[projectId],
+				);
+			const before = await positions();
+			expect(before[1]!.position).toBeGreaterThan(before[0]!.position);
+			expect(before[2]!.position).toBeGreaterThan(before[1]!.position);
+
+			const edited = await request(app)
+				.patch(`${BASE}/tracker/phases/${ids[1]}`)
+				.send({
+					name: "Second b",
+					startDate: "2026-12-02",
+					endDate: "2026-12-04",
+					version: 1,
+				});
+			expect(edited.status).toBe(200);
+			const after = await positions();
+			expect(after[1]).toEqual({ ...before[1]!, version: 2 });
+			expect(await order()).toEqual(["First", "Second b", "Third"]);
+
+			await insertMilestone("Beta");
+			expect((await convert()).status).toBe(201);
+			expect(await order()).toEqual(["First", "Second b", "Third", "Beta"]);
+
+			expect(
+				(await request(app).delete(`${BASE}/tracker/phases/${ids[1]}`)).status,
+			).toBe(204);
+			expect(await order()).toEqual(["First", "Third", "Beta"]);
+
+			actAs("member");
+			const list = await request(app).get(PROJECTS);
+			expect(list.status).toBe(200);
+			const project = list.body.find((p: { id: number }) => p.id === projectId);
+			expect(project.phases.map((p: { name: string }) => p.name)).toEqual([
+				"First",
+				"Third",
+				"Beta",
+			]);
+		});
+	});
+
 	describe("milestones", () => {
 		const refusal =
 			"Only Owners, Admins and this project's managers can change this project's milestones.";
