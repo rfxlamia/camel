@@ -1,0 +1,68 @@
+# Hotfix Loop — #478: Move an Epic with its work to another project
+
+- Issue: https://github.com/rfxlamia/camel/issues/478 (Parent #464)
+- ADRs: [Project planning in Camel](../adr/2026-12-project-planning.md), "Transfer within a workspace" and "Hierarchy and lifecycle" · [Work items live in one table](../adr/2026-12-work-items-single-table.md)
+- Earlier loop: [transfer work](2026-12-25-issue-478-transfer-work.md) (PR #533). It met AC1-AC6 and deferred AC7 (Epic moves) because it could not change the schema.
+- Branch: feat/478-epic-move
+- Baseline SHA: 4a719305
+- Education: implement-by-agent (AGENTS.md has no `## Pocket Education` section; guard skipped)
+- Sync: off
+- Pacing: batch (AGENTS.md standing authorization)
+- Schema: the owner approved additive, idempotent changes on 2026-12-25.
+
+## Acceptance Criteria (frozen 2026-12-25)
+
+These are AC7 of the earlier ledger, split into testable parts. Issue text: "Teams can move related work together. Preview descendants, placement and incompatible Epic, phase, dependency and current sprint links. Require confirmation, preserve unplaced work, identity, metadata and closed history." and "Test valid Epic scope, standalone and grouped moves, cancellation, stale versions, authorization, cross-workspace rejection and transaction rollback."
+
+| AC | Statement | Status | Evidence |
+|----|-----------|--------|----------|
+| E1 | `PATCH /tracker/epics/:id` with a `projectId` of another project and no confirmation answers 409 `project_move` and changes nothing, also for an Epic without Tasks. The current `projectId` is not a move and needs none. The answer names the Epic, both projects, every live Task of the Epic (completed and canceled ones included) with its column (or that it has none) and its live Subtasks, and every link the move removes: each Task's phase and current sprint (running or planned), and each dependency between a moving Task and a Task that stays. Check: server integration test. | PASS | `tracker-epic-move.integration.test.ts` → 11 passed @ cc68bbbf |
+| E2 | The same request with the confirmation of that preview moves the Epic, with or without Tasks, together with its Tasks and Subtasks, in one transaction. All keep id, key, title, description, column and board position (or none; a Task without a column is re-ranked in the target's `plan_position`), status, comments, attachments, checklist, labels, assignees, estimates, dates and earlier activity; Tasks keep the Epic, Subtasks report the new project. The Epic keeps its state; a Done or Canceled Epic moves without being reopened. `title`, `description` and `state` in the same request are applied in the same transaction under the usual rules (Done is judged on all the Epic's Tasks), and a refusal leaves everything unchanged. The Epic and every moved Task get a new `version`. The named links are gone, a dependency on a deleted Task too; a dependency between two moving Tasks stays and counts in the new project. A running sprint logs the removal of each of its Tasks, a planned sprint just loses them, the history of an ended sprint is unchanged. The move is recorded as activity for the Epic and each Task. `tracker.project.updated` is published once after the commit, not for a preview or a refusal. A deleted Task of the Epic stays in its project and loses the Epic. Check: server integration test. | FAILING | — |
+| E3 | Any member of the workspace, also one who is not Owner, Admin or project manager, can move the Epic. A stale `version` answers 409 `version_conflict`, with or without a confirmation; a confirmation of a preview that no longer matches (a Task or Subtask joined or left, a phase, sprint, dependency or column changed, another target) answers the new preview. A non-member, an Epic of another workspace and a deleted Epic get 404. No project (`null`), a project of another workspace or a deleted project is refused with a 4xx, also when confirmed. A failure at any step leaves Epic, Tasks, links, sprint log and activity as they were. Nothing changes in any of these refusals. Check: server integration test. | FAILING | — |
+| E4 | The database still refuses an Epic that changes workspace, or that changes project while any card keeps it as its Epic in the old project. A Task that joins or leaves the Epic, or gains a Subtask, while it moves is never split between two projects: it moves with it, stays behind in the old project without it, shows in a new preview, or is refused. The schema change is additive and `make db-migrate` succeeds twice in a row on a database that already has the old trigger. Check: server integration test on the database and on concurrent requests, plus the migration run. | FAILING | — |
+| E5 | On a project's Planning view a member can move an Epic to another live project of the workspace; only those are offered. A dialog shows everything E1 lists first; Cancel or Escape sends nothing more and the Epic stays; confirming sends the same change once more, and the Epic and its Tasks leave the old project's Planning view; a changed preview is shown again with a note; a refused or failed request shows its message and the Epic stays. Check: client tests. | FAILING | — |
+| E6 | In a real browser a member moves an Epic with a Task and a Subtask to another project: cancel keeps everything, confirm moves all of them. Check: e2e in the CI `ui-screenshots` job. | FAILING | — |
+
+E1 and E2 replace one clause of the earlier AC4, "A request to change an Epic's project is refused with a 4xx". The existing test of that clause in `tracker-project-move-safety.integration.test.ts` changes with it: `PATCH /cards/:id` and `PATCH /work-items/:key` still refuse an Epic, `PATCH /tracker/epics/:id` now asks.
+
+Stated assumption (E2): a deleted Task loses the Epic instead of moving, because the preview never shows it and keeping the link would leave an Epic of another project on it. No route restores a Task today; a future Trash restore brings such a Task back without its Epic.
+
+## Coverage
+
+| AC | Advanced by | Completed by |
+|----|-------------|--------------|
+| E1 | — | C1 |
+| E2 | C1 | C2 |
+| E3 | C1 | C2 |
+| E4 | C1 | C2 |
+| E5 | — | C3 |
+| E6 | — | C4 |
+
+## Chunks
+
+| # | Scope | Completes | Advances | Status | Commit |
+|---|-------|-----------|----------|--------|--------|
+| C1 | Schema lets an Epic move with its Tasks; the route previews and applies the move | E1 | E2, E3, E4 | DONE | cc68bbbf |
+| C2 | Prove preserved details, stale, refused, rollback and concurrent cases | E2, E3, E4 | — | IN_PROGRESS | — |
+| C3 | Planning view moves an Epic and shows the preview | E5 | — | TODO | — |
+| C4 | e2e of an Epic move | E6 | — | TODO | — |
+
+## Log
+
+- 2026-12-25 AC list returned once by an independent reviewer (closed Epics, combined edits, version bumps, plain-member case, event name, migration check); all points taken over.
+
+- 2026-12-25 C1 plan reviewed, APPROVED round 1 (no CRITICAL). Plan:
+
+  > C1: the schema lets an Epic move with its Tasks; PATCH /tracker/epics/:id previews and applies the move (ACs E1, E2 complete; E3, E4 advanced).
+  >
+  > 1. Tests first (red): new server/src/modules/tracker/tracker-epic-move.integration.test.ts on subtask-harness + project-move-harness: 409 preview content with unchanged database (also an Epic without Tasks); confirmed move with a board Task, a column-less Task (re-ranked plan_position), completed/canceled Tasks, a Subtask, phase, running + planned sprint, an internal and a crossing dependency, a link to a deleted Task, a deleted Task of the Epic (stays, loses epic_id), Done Epic, combined title/description/state, version bumps, activity, one tracker.project.updated, ended sprint history unchanged; database refuses a partial move. The existing "an Epic" case in tracker-project-move-safety.integration.test.ts changes: /cards and /work-items still refuse, /tracker/epics/:id now asks.
+  > 2. schema.sql (additive, idempotent): cards_check_epic keeps refusing only a workspace change (constraint cards_epic_project_fixed); new function cards_check_epic_move + DROP TRIGGER IF EXISTS / CREATE CONSTRAINT TRIGGER cards_check_epic_move AFTER UPDATE OF project_id ON cards DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (an Epic's project changed): at commit raise cards_epic_project_fixed if any card (live or deleted) has epic_id = the Epic and a project_id different from the Epic's current one. So the Epic row is written first, then its Tasks, and cards_check_epic on each Task sees the new project (an open Task never sits under a Done Epic, so check_open cannot refuse).
+  > 3. lib/work-item-dependencies.ts: removeTaskLinks takes `taskIds` and removes only links with exactly one end in that set, links to deleted Tasks included; same NOWAIT partner locks, records the listed live ones. The single-Task caller in lib/project-move.ts behaves as before.
+  > 4. New modules/tracker/tracker-epic-move.ts (<300 lines), run inside updateEpic's transaction. Locks: updateEpic with a projectId takes lockWorkspaceMutation (exclusive, chosen before anything is locked, never upgraded) and the whole transaction runs in retryWhileBusy (busy -> 409 TASKS_BUSY); the Epic row, then its Task rows (read after the Epic lock, ordered by id) are locked FOR NO KEY UPDATE NOWAIT, so a writer that holds a row and then needs the workspace or the Epic loses no deadlock: we retry. Target must be a live project of the workspace (liveProject with lock). Preview = {token, epic, from, to, tasks:[{id,key,title,column,phase,sprint,subtasks}], dependencies:[{task, other, direction}]}, token = sha256 as in lib/project-move.ts; unless confirmed equals token return {move} with nothing written. Else: setSprintLogActor (before any write), set the Epic's project, clear epic_id of its deleted Tasks, removeTaskLinks, set tracker_dependencies.project_id of the links between moving Tasks, update each Task (project_id, phase_id null, plan_position via endOfBucketPosition for column-less ones one at a time in their current order, version+1, updated_at; sprint is cleared and logged by the existing triggers), recordActivity per Task ("update" for a board card, "tracker_item_updated" otherwise, changed ["project","phase"?,"sprint"?]).
+  > 5. tracker-epic-store.ts updateEpic + tracker-epics.ts: body accepts projectId (positive int, not nullable) and confirmMove (confirmMoveField); title/description/state in the same request go through the existing code in the same transaction (a refusal rolls back the move: decide state/completion before the move writes anything); the Epic's version is bumped and its activity names "project" in changed. A projectId equal to the current one is no move. Route answers 409 {error, code:"project_move", move}, 400 for a bad target, publishes tracker.project.updated once. Check: focused integration tests, make check, make typecheck, make db-migrate twice on a database that has the old trigger.
+
+  Taken over from the review: `updated_at` only on column-less Tasks; tests compare what is preserved, a refused `state: done` with a confirmed move, and an empty Epic; the Task and Epic previews share one read module; merged `plan_position` order is phase position, then `plan_position`, then id.
+
+- 2026-12-25 C1 DONE cc68bbbf. Verify: epic move suite 11 passed, epics 23, task move 28 + 17, `make check`, `make typecheck`; `make db-migrate` twice on the database that had the old trigger: "Schema applied." both times. E2's proof that comments, attachments, checklist, labels, assignees and estimates survive needs items that have them, so E2 is completed by C2.
+
+## Amendments
