@@ -799,6 +799,169 @@ describe("TrackerProjectPage", () => {
 	});
 });
 
+describe("TrackerProjectPage live reconnect (#569)", () => {
+	let connectionRevision: number;
+	const LOAD_ERROR =
+		"Couldn't load the tracker. Check your connection and try again.";
+
+	beforeEach(() => {
+		connectionRevision = 1;
+		const subscribeTrackerEvents = () => () => {};
+		mockUseBoard.mockImplementation(() => ({
+			subscribeTrackerEvents,
+			connectionRevision,
+		}));
+	});
+
+	/** The stream opens again, or opens for the first time. */
+	const connect = (view: ReturnType<typeof render>) => {
+		connectionRevision += 1;
+		view.rerender(<TrackerProjectPage />);
+	};
+
+	it("shows what changed while the connection was down", async () => {
+		mockListTrackerProjects.mockImplementation(async () => [{ ...project }]);
+		const view = render(<TrackerProjectPage />, [
+			"/projects/1?view=list&group=epic",
+		]);
+		await screen.findByTestId("tracker-row-CA-2");
+		mockListWorkItems.mockResolvedValue([
+			projectItem({ id: 1, title: "Renamed", version: 2, epicId: 40 }),
+			projectItem({ id: 3, title: "Added" }),
+		]);
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40 })],
+		});
+		connect(view);
+		await screen.findByText("Renamed");
+		expect(screen.getByText("Added")).toBeTruthy();
+		expect(screen.queryByTestId("tracker-row-CA-2")).toBeNull();
+		await screen.findByTestId("phase-CA-40 Epic");
+	});
+
+	it("loads once while the connection stays up", async () => {
+		const view = render(<TrackerProjectPage />);
+		await screen.findByTestId("tracker-row-CA-1");
+		await act(async () => view.rerender(<TrackerProjectPage />));
+		expect(mockListWorkItems).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps the page and an open draft when that reload fails", async () => {
+		const view = render(<TrackerProjectPage />);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Add task to Persiapan" }),
+		);
+		fireEvent.change(screen.getByLabelText("Item title"), {
+			target: { value: "Half a thought" },
+		});
+		mockListWorkItems.mockRejectedValue(new Error("offline"));
+		connect(view);
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(LOAD_ERROR, "error"),
+		);
+		expect(
+			(screen.getByLabelText("Item title") as HTMLInputElement).value,
+		).toBe("Half a thought");
+		expect(screen.getByTestId("tracker-row-CA-1")).toBeTruthy();
+	});
+
+	it("recovers a page that could not load", async () => {
+		mockListWorkItems.mockRejectedValueOnce(new Error("offline"));
+		const view = render(<TrackerProjectPage />);
+		await waitFor(() => expect(mockShowToast).toHaveBeenCalled());
+		expect(screen.queryByTestId("tracker-row-CA-1")).toBeNull();
+		connect(view);
+		await screen.findByTestId("tracker-row-CA-1");
+	});
+
+	describe("while another load is running", () => {
+		type Answer = {
+			resolve: (rows: TrackerItem[]) => void;
+			reject: () => void;
+		};
+		let answers: Answer[];
+		const rows = (title: string) => [projectItem({ id: 1, title })];
+
+		beforeEach(() => {
+			answers = [];
+			mockListWorkItems.mockImplementation(
+				() =>
+					new Promise((resolve, reject) =>
+						answers.push({ resolve, reject: () => reject(new Error("x")) }),
+					),
+			);
+		});
+		const settle = (index: number, how: (answer: Answer) => void) =>
+			act(async () => how(answers[index]));
+
+		it("shows the first load's tasks, then what changed meanwhile", async () => {
+			const view = render(<TrackerProjectPage />);
+			connect(view);
+			await settle(0, (a) => a.resolve(rows("First")));
+			expect(screen.getByText("First")).toBeTruthy();
+			await settle(1, (a) => a.resolve(rows("Second")));
+			expect(screen.getByText("Second")).toBeTruthy();
+			expect(answers).toHaveLength(2);
+		});
+
+		it("waits for a retry too", async () => {
+			const view = render(<TrackerProjectPage />);
+			await settle(0, (a) => a.reject());
+			fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+			connect(view);
+			await settle(1, (a) => a.resolve(rows("Retried")));
+			expect(screen.getByText("Retried")).toBeTruthy();
+			await settle(2, (a) => a.reject());
+			expect(screen.getByText("Retried")).toBeTruthy();
+		});
+
+		it("does not load the old workspace again after a switch", async () => {
+			const view = render(<TrackerProjectPage />);
+			connect(view);
+			mockUseWorkspace.mockReturnValue({
+				activeWorkspaceId: 8,
+				user: { id: 4 },
+			});
+			view.rerender(<TrackerProjectPage />);
+			await settle(0, (a) => a.resolve(rows("Old")));
+			await settle(1, (a) => a.resolve(rows("New")));
+			expect(mockListWorkItems.mock.calls.map(([id]) => id)).toEqual([7, 8]);
+		});
+
+		describe("that started later", () => {
+			let emit: (event: { type: string }) => void;
+
+			beforeEach(async () => {
+				const subscribeTrackerEvents = (handler: typeof emit) => {
+					emit = handler;
+					return () => {};
+				};
+				mockUseBoard.mockImplementation(() => ({
+					subscribeTrackerEvents,
+					connectionRevision,
+				}));
+				const view = render(<TrackerProjectPage />);
+				await settle(0, (a) => a.resolve(rows("First")));
+				await act(async () => connect(view));
+				act(() => emit({ type: "tracker.project.updated" }));
+			});
+
+			it("says nothing when it fails after the later one answered", async () => {
+				await settle(2, (a) => a.resolve(rows("Newest")));
+				await settle(1, (a) => a.reject());
+				expect(screen.getByText("Newest")).toBeTruthy();
+				expect(mockShowToast).not.toHaveBeenCalled();
+			});
+
+			it("does not hide that the later one failed", async () => {
+				await settle(2, (a) => a.reject());
+				await settle(1, (a) => a.resolve(rows("Stale")));
+				expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+			});
+		});
+	});
+});
+
 describe("TrackerProjectPage project and phase management", () => {
 	it("renames the project with the current version and updates the header", async () => {
 		mockUpdateTrackerProject.mockResolvedValue({

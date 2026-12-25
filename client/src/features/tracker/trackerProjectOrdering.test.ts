@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	groupByPhase,
 	optimisticReorderPosition,
 	POSITION_GAP,
 	readCollapsedPhases,
@@ -21,6 +22,22 @@ describe("sortByPosition", () => {
 			item(4, 5),
 		]);
 		expect(sorted.map((i) => i.id)).toEqual([4, 1, 2, 3]);
+	});
+});
+
+describe("groupByPhase", () => {
+	it("keeps the phases in list order and sorts inside each", () => {
+		const at = (id: number, phaseId: number | null, position: number) => ({
+			...item(id, position),
+			phaseId,
+		});
+		const groups = groupByPhase([at(1, 9, 5), at(2, null, 9), at(3, null, 1)]);
+		expect(
+			[...groups].map(([id, list]) => [id, list.map((i) => i.id)]),
+		).toEqual([
+			[9, [1]],
+			[null, [3, 2]],
+		]);
 	});
 });
 
