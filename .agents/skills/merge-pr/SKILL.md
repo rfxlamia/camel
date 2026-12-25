@@ -33,7 +33,7 @@ Run steps 2 and 3 first, so the user sees the full picture. Then give the PR lin
 
 ## Step 2: Confirm the evidence
 
-The audited commit is the last commit that changed code. After a light refresh it is the merge commit, and the first two checks may come from the commit before it (see [refresh](#refresh-after-main-moved)). For that commit, confirm:
+The audited commit is the last commit that changed code. After a light refresh it is the merge commit, and the first two checks may come from the last commit they ran on (see [refresh](#refresh-after-main-moved)). For that commit, confirm:
 
 - [ ] `make test-gate` passed. Not needed when the branch changes only Markdown files.
 - [ ] The audit of close-out step 2 passed.
@@ -70,19 +70,25 @@ After three failed rounds, mark the work `BLOCKED` and report.
 
 ### Refresh after `main` moved
 
-Merge `origin/main` into the branch. Never rebase or force-push. Then compare what `main` brought in with what the branch changes, both from the merge base before this merge:
+This is what the gate means by "redo the close-out". Record the old merge base first, because it cannot be found after the merge. Never rebase or force-push.
 
 ```bash
-git diff --name-only <old-base> origin/main     # main's side
-git diff --name-only origin/main...HEAD         # the branch's side
+git fetch origin main
+old_base=$(git merge-base HEAD origin/main)
+git merge origin/main
+git diff --no-renames --name-only "$old_base" origin/main   # main's side
+git diff --no-renames --name-only origin/main...HEAD        # the branch's side
 ```
+
+After several light refreshes in a row, use the merge base of the last commit that was tested and audited, so that the changes of `main` add up.
 
 The refresh is **light** when all of these hold:
 
 - Git merged without a conflict.
 - No file is on both lists.
-- `main` changed no feature or server module that the branch changes, and nothing that the branch's changed files import.
+- `main` changed nothing in a feature or server module that the branch changes or imports, no other file that the branch's changed files import, and no server route or response that they call.
 - `main` changed no `server/src/db/*.sql`, `package.json`, lockfile or build and test configuration.
+- Every file the branch changes, Markdown aside, matches a path filter in `.github/workflows/ci.yml`. Otherwise CI passes without running anything for it.
 
 | Refresh | Do |
 |---|---|
