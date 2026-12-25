@@ -1447,10 +1447,9 @@ BEGIN
       RAISE EXCEPTION 'card % cannot change its type', OLD.id
         USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_item_type_fixed';
     END IF;
-    IF OLD.item_type = 'epic'
-       AND (NEW.project_id IS DISTINCT FROM OLD.project_id
-            OR NEW.workspace_id <> OLD.workspace_id) THEN
-      RAISE EXCEPTION 'epic % cannot leave its project', OLD.id
+    -- A project change is checked at commit, by cards_check_epic_move.
+    IF OLD.item_type = 'epic' AND NEW.workspace_id <> OLD.workspace_id THEN
+      RAISE EXCEPTION 'epic % cannot leave its workspace', OLD.id
         USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_epic_project_fixed';
     END IF;
     check_link := NEW.epic_id IS DISTINCT FROM OLD.epic_id
@@ -1506,6 +1505,31 @@ CREATE TRIGGER cards_check_epic
   BEFORE INSERT OR UPDATE OF
     item_type, epic_id, project_id, workspace_id, status_id, deleted_at
   ON cards FOR EACH ROW EXECUTE FUNCTION cards_check_epic();
+
+-- An Epic moves to another project only together with its cards (#478). The
+-- Epic is written first, so that each card then finds it in the new project;
+-- this looks at what the whole transaction leaves behind.
+CREATE OR REPLACE FUNCTION cards_check_epic_move() RETURNS trigger
+LANGUAGE plpgsql AS $cards_check_epic_move$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM cards AS c
+    JOIN cards AS e ON e.id = c.epic_id
+    WHERE e.id = NEW.id AND c.project_id IS DISTINCT FROM e.project_id
+  ) THEN
+    RAISE EXCEPTION 'epic % cannot leave its project without its cards', NEW.id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_epic_project_fixed';
+  END IF;
+  RETURN NULL;
+END $cards_check_epic_move$;
+DROP TRIGGER IF EXISTS cards_check_epic_move ON cards;
+CREATE CONSTRAINT TRIGGER cards_check_epic_move
+  AFTER UPDATE OF project_id ON cards
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (
+    OLD.item_type = 'epic' AND NEW.project_id IS DISTINCT FROM OLD.project_id
+  )
+  EXECUTE FUNCTION cards_check_epic_move();
 
 -- A Subtask's parent is a live Task of its workspace, on the workspace Board
 -- or without a column, and stays the same. With a parent that is always a

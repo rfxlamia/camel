@@ -328,6 +328,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("what never moves alone", () => {
 		const body = { projectId: other, version: epic.version };
 		await keeps(() => h.patch(`/cards/${epic.id}`, body), 404, {});
 		await keeps(() => h.patch(`/work-items/${epic.key}`, body), 404, {});
-		await keeps(() => h.patch(`/tracker/epics/${epic.id}`, body), 400, {});
+		// Its own route asks first (tracker-epic-move suite).
+		await keeps(() => h.patch(`/tracker/epics/${epic.id}`, body), 409, {
+			code: "project_move",
+		});
 	});
 });

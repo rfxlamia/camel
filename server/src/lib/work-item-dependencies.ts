@@ -52,10 +52,11 @@ export async function recordDependencyChange(
 }
 
 /**
- * Removes every link of a Task that leaves the project, and records the ones
- * in `listed`; a link to a deleted Task goes unseen. The Task's row must be
- * locked. NOWAIT, because a card or column move may hold a linked Task while it
- * waits for this one: run the transaction in `retryWhileBusy`.
+ * Removes every link between a Task that leaves the project and one that does
+ * not, and records the ones in `listed`; a link to a deleted Task goes unseen.
+ * Links between two of the `taskIds` stay. Their rows must be locked. NOWAIT,
+ * because a card or column move may hold a linked Task while it waits for one
+ * of them: run the transaction in `retryWhileBusy`.
  */
 export async function removeTaskLinks(
 	trx: DBTransaction,
@@ -63,26 +64,31 @@ export async function removeTaskLinks(
 		actor: AuthUser;
 		workspaceId: number;
 		projectId: number;
-		taskId: number;
+		taskIds: number[];
 	},
 	listed: readonly LiveLink[],
 ): Promise<void> {
-	const { taskId } = change;
+	const { taskIds } = change;
+	if (taskIds.length === 0) return;
 	const locked = await trx
 		.selectFrom("tracker_dependencies")
 		.select(["predecessor_id", "successor_id"])
 		.where((eb) =>
 			eb.or([
-				eb("predecessor_id", "=", taskId),
-				eb("successor_id", "=", taskId),
+				eb("predecessor_id", "in", taskIds),
+				eb("successor_id", "in", taskIds),
 			]),
 		)
 		.forUpdate()
 		.noWait()
 		.execute();
-	if (locked.length === 0) return;
-	const partners = locked.map((row) =>
-		row.predecessor_id === taskId ? row.successor_id : row.predecessor_id,
+	const leaving = new Set(taskIds);
+	const broken = locked.filter(
+		(row) => leaving.has(row.predecessor_id) !== leaving.has(row.successor_id),
+	);
+	if (broken.length === 0) return;
+	const partners = broken.map((row) =>
+		leaving.has(row.predecessor_id) ? row.successor_id : row.predecessor_id,
 	);
 	await trx
 		.selectFrom("cards")
@@ -96,13 +102,19 @@ export async function removeTaskLinks(
 		.deleteFrom("tracker_dependencies")
 		.where((eb) =>
 			eb.or([
-				eb("predecessor_id", "=", taskId),
-				eb("successor_id", "=", taskId),
+				eb.and([
+					eb("predecessor_id", "in", taskIds),
+					eb("successor_id", "not in", taskIds),
+				]),
+				eb.and([
+					eb("successor_id", "in", taskIds),
+					eb("predecessor_id", "not in", taskIds),
+				]),
 			]),
 		)
 		.execute();
 	for (const link of listed) {
-		const removed = locked.some(
+		const removed = broken.some(
 			(row) =>
 				row.predecessor_id === link.predecessorId &&
 				row.successor_id === link.successorId,
