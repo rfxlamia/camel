@@ -191,6 +191,15 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
+describe("BoardPageSurface missing columns (#472)", () => {
+	it("warns on the workspace Board that has no Done column", async () => {
+		await renderBoard();
+		expect(
+			screen.getByRole("region", { name: "Missing columns" }),
+		).toBeTruthy();
+	});
+});
+
 describe("BoardPageSurface filters", () => {
 	it("hides non-matching cards while WIP warnings keep the full board", async () => {
 		await renderBoard();

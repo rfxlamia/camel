@@ -1,10 +1,11 @@
-import { Shuffle, Trash2, X } from "lucide-react";
+import { Shuffle, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { Input, Select, Textarea } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { Column, WorkspaceMember } from "../../types";
 import type { ColumnPatch } from "./boardTypes";
+import { ColumnDeleteSection } from "./ColumnDeleteSection";
 import ColumnStatusRoleField, {
 	type ColumnStatusSlot,
 } from "./ColumnStatusRoleField";
@@ -13,11 +14,12 @@ import {
 	formatSelectedColorLabel,
 	generateSwatchCandidates,
 } from "./columnColorUtils";
-import { columnTasks } from "./columnTasks";
-import DeleteColumnConfirmDialog from "./DeleteColumnConfirmDialog";
+import type { ColumnLock } from "./columnLocks";
 
 export interface ColumnSettingsProps {
 	column: Column;
+	/** Set on the last Backlog or Done column (#472). */
+	lock?: ColumnLock;
 	onUpdateColumn: (id: number, patch: ColumnPatch) => Promise<void>;
 	onDeleteColumn: (id: number) => Promise<void>;
 	onClose: () => void;
@@ -25,6 +27,7 @@ export interface ColumnSettingsProps {
 
 export default function ColumnSettings({
 	column,
+	lock,
 	onUpdateColumn,
 	onDeleteColumn,
 	onClose,
@@ -48,7 +51,6 @@ export default function ColumnSettings({
 	);
 	const [members, setMembers] = useState<WorkspaceMember[]>([]);
 	const [membersError, setMembersError] = useState(false);
-	const [confirmDelete, setConfirmDelete] = useState(false);
 
 	// Ref avoids a stale closure in useEffect while keeping signableAssigneeId out
 	// of deps (re-fetching members on every assignee change is unnecessary)
@@ -197,12 +199,11 @@ export default function ColumnSettings({
 						: "Default neutral"}
 				</p>
 			</div>
-			<ColumnStatusRoleField value={slot} onChange={setSlot} />
-			{column.isDone && slot !== "done" && (
-				<p className="-mt-1 text-xs text-neutral-500">
-					Clearing the last Done column is allowed; saving remains available.
-				</p>
-			)}
+			<ColumnStatusRoleField
+				value={slot}
+				onChange={setSlot}
+				refusals={lock?.slots}
+			/>
 			<label className="flex items-center gap-2">
 				<input
 					type="checkbox"
@@ -262,26 +263,11 @@ export default function ColumnSettings({
 				</button>
 			</div>
 
-			<div className="border-t border-neutral-200 pt-2">
-				<button
-					type="button"
-					onClick={() => setConfirmDelete(true)}
-					className="inline-flex items-center gap-1.5 rounded-full border border-error-500 px-2.5 py-1 text-xs font-medium text-error-900 hover:bg-error-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error-500"
-				>
-					<Trash2 size={13} aria-hidden />
-					Delete column
-				</button>
-			</div>
-
-			{confirmDelete && (
-				<DeleteColumnConfirmDialog
-					columnTitle={column.title}
-					taskCount={columnTasks(column).length}
-					subtaskCount={column.subtaskCount ?? 0}
-					onConfirm={() => onDeleteColumn(column.id)}
-					onClose={() => setConfirmDelete(false)}
-				/>
-			)}
+			<ColumnDeleteSection
+				column={column}
+				refusal={lock?.delete}
+				onDeleteColumn={onDeleteColumn}
+			/>
 		</div>
 	);
 }

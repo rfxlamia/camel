@@ -122,7 +122,6 @@ describe("ColumnSettings status role (#284)", () => {
 		expect(
 			screen.getByText("Cards moved here will be marked as completed"),
 		).toBeTruthy();
-		expect(screen.queryByText(/Clearing the last Done column/)).toBeNull();
 	});
 
 	it("saves a new role with isDone false", async () => {
@@ -154,10 +153,9 @@ describe("ColumnSettings status role (#284)", () => {
 		expect(patch).not.toHaveProperty("statusRole");
 	});
 
-	it("moves a Done column back to Backlog and notes the cleared Done", async () => {
+	it("moves a Done column back to Backlog", async () => {
 		renderSettings({ isDone: true, statusRole: "in_progress" });
 		fireEvent.change(statusSelect(), { target: { value: "backlog" } });
-		expect(screen.getByText(/Clearing the last Done column/)).toBeTruthy();
 		save();
 
 		await waitFor(() => {
@@ -166,5 +164,31 @@ describe("ColumnSettings status role (#284)", () => {
 				expect.objectContaining({ isDone: false, statusRole: "backlog" }),
 			);
 		});
+	});
+});
+
+describe("ColumnSettings of a required column (#472)", () => {
+	const reason = "A workflow needs at least one Backlog column";
+
+	it("disables the delete and the refused statuses with the reason", () => {
+		render(
+			<ColumnSettings
+				column={{ ...column, statusRole: "backlog" }}
+				lock={{ delete: reason, slots: { todo: reason, done: reason } }}
+				onUpdateColumn={onUpdateColumn}
+				onDeleteColumn={onDeleteColumn}
+				onClose={onClose}
+			/>,
+		);
+
+		expect(
+			screen.getByRole("button", { name: "Delete column" }),
+		).toHaveProperty("disabled", true);
+		const disabled = screen
+			.getAllByRole("option")
+			.filter((option) => (option as HTMLOptionElement).disabled)
+			.map((option) => option.textContent);
+		expect(disabled).toEqual(["Todo", "Done"]);
+		expect(screen.getAllByText(reason)).toHaveLength(2);
 	});
 });

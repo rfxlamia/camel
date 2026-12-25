@@ -12,6 +12,7 @@ import AddCard from "./AddCard";
 import type { ColumnPatch } from "./boardTypes";
 import CardView, { type CardSaveHandler } from "./CardView";
 import ColumnSettings from "./ColumnSettings";
+import type { ColumnLock } from "./columnLocks";
 import { resolveColumnAppearance } from "./columnStyleResolver";
 import { columnTasks } from "./columnTasks";
 import DoneColumnFilter from "./DoneColumnFilter";
@@ -36,6 +37,7 @@ interface Props {
 	/** Omit both where the column can't be changed, as on a project Board. */
 	onUpdateColumn?: (id: number, patch: ColumnPatch) => Promise<void>;
 	onDeleteColumn?: (id: number) => Promise<void>;
+	lock?: ColumnLock;
 }
 
 const WIP_BADGE = {
@@ -91,6 +93,7 @@ function ColumnView({
 	cardFilter,
 	onUpdateColumn,
 	onDeleteColumn,
+	lock,
 }: Props) {
 	const { id, isDone, color } = column;
 	const headingId = useId();
@@ -221,6 +224,7 @@ function ColumnView({
 					<div className="px-1">
 						<ColumnSettings
 							column={column}
+							lock={lock}
 							onUpdateColumn={onUpdateColumn}
 							onDeleteColumn={onDeleteColumn}
 							onClose={() => setEditing(false)}
