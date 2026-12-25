@@ -18,7 +18,7 @@
 | AC3 | Given a running sprint, Then the current scope is compared with the original commitment (the Tasks recorded at start) separately from the progress figure: how many were committed; of those, how many are completed, canceled or removed; and how many Tasks in the sprint now were added since. | PASS | progress unit 11, integration 4, TrackerSprintReport 7, sprints panel 31; `make check`, `make typecheck` @ f860252d |
 | AC4 | Given time estimates are on, Then estimated effort completed is shown separately from the Task count, with how many eligible Tasks are not fully estimated. The percentage is left out when the estimated total is zero. With estimates off no estimated-effort-completed figure shows. | PASS | progress unit 14, integration 5, TrackerSprintReport 10, sprint history 4 and estimate history 6 integration; `make check`, `make typecheck` @ 40d4f9e5 |
 | AC5 | Given a running sprint that is not overdue and people with an estimate part on its open Tasks or Subtasks, Then each one's capacity for the rest of the sprint shows against their planned effort in the workspace, with unscheduled effort, overdue effort and the number of items without estimate beside it, also with estimates off. Capacity that is not configured reads differently from zero availability. Overload warns and never blocks any action. An overdue sprint shows no capacity and counts no overload. | PASS | capacity integration 6, TrackerSprintCapacity 2, CapacitySummary/CapacityPanel/WorkloadSection/TrackerProjectPage suites green; `make check`, `make typecheck` @ 8ad2246b |
-| AC6 | Health is On Track, At Risk, Off Track or Insufficient Data, calculated by the server: gap (percentage of time passed minus percentage of eligible Tasks completed) up to 10 points On Track; over 10 and up to 25, or someone under capacity overloaded, At Risk; over 25, or overdue with open (eligible, not completed) Tasks, Off Track; no eligible Tasks Insufficient Data; the worst state wins. The evidence shows with it: time passed %, completed %, gap, days remaining or overdue, open Task count and who is overloaded. No field or endpoint sets health. | FAILING | — |
+| AC6 | Health is On Track, At Risk, Off Track or Insufficient Data, calculated by the server: gap (percentage of time passed minus percentage of eligible Tasks completed) up to 10 points On Track; over 10 and up to 25, or someone under capacity overloaded, At Risk; over 25, or overdue with open (eligible, not completed) Tasks, Off Track; no eligible Tasks Insufficient Data; the worst state wins. The evidence shows with it: time passed %, completed %, gap, days remaining or overdue, open Task count and who is overloaded. No field or endpoint sets health. | PASS | progress unit 22, progress integration 5, capacity integration 7, TrackerSprintHealth 3, report 10, panel 31; `make check`, `make typecheck`; `scripts/e2e/serial/sprints.e2e.mjs` 9/9 against the worktree stack; browser check of the running sprint @ c4e92c87 |
 
 Verification cases from the issue:
 
@@ -40,7 +40,7 @@ Verification cases from the issue:
 | C2 | Original commitment against current scope (endpoint and UI) | AC3 | — | DONE | f860252d |
 | C3 | Estimated effort completed (endpoint and UI) | AC4 | — | DONE | 40d4f9e5 |
 | C4 | Capacity against planned effort, reusing the workload module (endpoint and UI) | AC5 | — | DONE | 8ad2246b |
-| C5 | Health with evidence; browser walkthrough in `scripts/e2e/serial/sprints.e2e.mjs` | AC6 | — | IN_PROGRESS | — |
+| C5 | Health with evidence; browser walkthrough in `scripts/e2e/serial/sprints.e2e.mjs` | AC6 | — | DONE | c4e92c87 |
 
 ## Log
 
@@ -84,5 +84,11 @@ Verification cases from the issue:
   integration and component tests. Warnings applied: no user query without members; tests
   for unscheduled and overdue effort, early start, Subtask parts and finished work.
 - 2026-12-25 C4 DONE 8ad2246b. Verify: capacity integration 6, TrackerSprintCapacity 2, CapacitySummary/CapacityPanel/WorkloadSection/TrackerProjectPage suites green; `make check`, `make typecheck` @ 8ad2246b.
+
+- 2026-12-25 C5 plan reviewed (APPROVED round 1, 2 WARNING): pure `sprintHealth()` in the
+  product owner's order; `health` in the report with overload names from capacity; pill and
+  evidence line; unit, integration, component and e2e checks. Warnings applied: the gap reads
+  "behind", "ahead" or "On pace"; insufficient data keeps time passed and overload.
+- 2026-12-25 C5 DONE c4e92c87. Verify: progress unit 22, progress integration 5, capacity integration 7, TrackerSprintHealth 3, report 10, panel 31; `make check`, `make typecheck`; `scripts/e2e/serial/sprints.e2e.mjs` 9/9 against the worktree stack; browser check of the running sprint @ c4e92c87.
 
 ## Amendments
