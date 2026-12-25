@@ -1,10 +1,17 @@
 // #478: a Task leaves its project only after the member saw what goes along and
 // what is lost. Subtasks store no project, so they follow without a write.
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { AuthUser } from "../auth.js";
-import { formatCardKey } from "../core/tracker-key.js";
 import type { DBTransaction } from "../db/kysely.js";
+import {
+	type Named,
+	named,
+	previewToken,
+	selectPlacedCards,
+	selectSubtasks,
+	type TaskRef,
+	taskRef,
+} from "./project-move-read.js";
 import { removeTaskLinks, selectLiveLinks } from "./work-item-dependencies.js";
 import { taskEpicError } from "./work-item-epic.js";
 
@@ -14,9 +21,6 @@ export const confirmMoveField = z
 	.string({ error: TOKEN_MESSAGE })
 	.max(64, { error: TOKEN_MESSAGE })
 	.optional();
-
-type Named = { id: number; name: string };
-type TaskRef = { id: number; key: string | null; title: string };
 
 /** What a move does; `token` changes with anything the member can see here. */
 export type ProjectMove = {
@@ -35,9 +39,12 @@ export type ProjectMove = {
 	dependencies: (TaskRef & { direction: "blocks" | "blocked_by" })[];
 };
 
-/** The 409 body of a move that did not happen yet. */
-export const projectMoveAnswer = (move: ProjectMove) => ({
-	error: "Moving this task out of its project needs a confirmation.",
+/** The 409 body of a move that did not happen yet, of a Task or an Epic. */
+export const projectMoveAnswer = <T extends object>(move: T) => ({
+	error:
+		"tasks" in move
+			? "Moving this Epic to another project needs a confirmation."
+			: "Moving this task out of its project needs a confirmation.",
 	code: "project_move",
 	move,
 });
@@ -53,60 +60,24 @@ type Placement = {
 	confirmed: string | undefined;
 };
 
-const named = (id: number | null, name: string | null): Named | null =>
-	id === null || name === null ? null : { id, name };
-
 async function readMove(
 	trx: DBTransaction,
 	{ workspaceId, card }: Placement,
 	fromId: number,
 	to: Named | null,
 ) {
-	const row = await trx
-		.selectFrom("cards as c")
-		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
-		.innerJoin("tracker_projects as pr", "pr.id", "c.project_id")
-		.leftJoin("columns as col", "col.id", "c.column_id")
+	const row = await selectPlacedCards(trx, workspaceId)
 		.leftJoin("cards as e", "e.id", "c.epic_id")
-		.leftJoin("tracker_phases as ph", (join) =>
-			join.onRef("ph.id", "=", "c.phase_id").on("ph.deleted_at", "is", null),
-		)
-		.leftJoin("tracker_sprints as s", (join) =>
-			join
-				.onRef("s.id", "=", "c.sprint_id")
-				.on("s.ended_at", "is", null)
-				.on("s.deleted_at", "is", null),
-		)
 		.select([
-			"c.title",
-			"c.key_number",
-			"w.name as workspace_name",
-			"pr.name as project_name",
-			"col.id as column_id",
-			"col.title as column_name",
 			"e.id as epic_id",
 			"e.key_number as epic_key_number",
 			"e.title as epic_title",
-			"ph.id as phase_id",
-			"ph.name as phase_name",
-			"s.id as sprint_id",
-			"s.name as sprint_name",
 		])
 		.where("c.id", "=", card.id)
-		.where("c.workspace_id", "=", workspaceId)
 		.executeTakeFirstOrThrow();
-	const ref = (id: number, keyNumber: number | null, title: string) => ({
-		id,
-		key: formatCardKey(row.workspace_name, keyNumber),
-		title,
-	});
-	const subtasks = await trx
-		.selectFrom("cards")
-		.select(["id", "key_number", "title"])
-		.where("parent_id", "=", card.id)
-		.where("deleted_at", "is", null)
-		.orderBy("id")
-		.execute();
+	const ref = (id: number, keyNumber: number | null, title: string) =>
+		taskRef(row.workspace_name, id, keyNumber, title);
+	const subtasks = await selectSubtasks(trx, [card.id]);
 	const links = await selectLiveLinks(trx, fromId)
 		.where((eb) =>
 			eb.or([
@@ -149,10 +120,7 @@ async function readMove(
 			)
 			.sort((a, b) => a.id - b.id),
 	};
-	const token = createHash("sha256")
-		.update(JSON.stringify(preview))
-		.digest("hex");
-	const move: ProjectMove = { token, ...preview };
+	const move: ProjectMove = { token: previewToken(preview), ...preview };
 	return { move, links };
 }
 
@@ -199,7 +167,7 @@ export async function settleTaskPlacement(
 	if (input.confirmed !== move.token) return { move };
 	await removeTaskLinks(
 		trx,
-		{ actor, workspaceId, projectId: from, taskId: card.id },
+		{ actor, workspaceId, projectId: from, taskIds: [card.id] },
 		links,
 	);
 	return { leftProject, clearsEpic };

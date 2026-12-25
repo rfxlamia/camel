@@ -2,10 +2,12 @@
 import { type Request, Router } from "express";
 import { z } from "zod";
 import { EPIC_STATES } from "../../lib/epic-state.js";
+import { confirmMoveField, projectMoveAnswer } from "../../lib/project-move.js";
+import { TASKS_BUSY } from "../../lib/retry-while-busy.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
-import { requiredVersion } from "../../validators/schemas.js";
+import { intField, requiredVersion } from "../../validators/schemas.js";
 import { createEpic, listEpics, updateEpic } from "./tracker-epic-store.js";
 import {
 	cardDescriptionField,
@@ -18,6 +20,7 @@ export const trackerEpicsRouter = Router({ mergeParams: true });
 const projectParam = trackerIdParam("invalid project id");
 const epicParam = trackerIdParam("invalid epic id");
 
+const PROJECT_MESSAGE = "projectId must be a project id";
 const createBody = z.strictObject({
 	title: cardTitleField,
 	description: cardDescriptionField.optional(),
@@ -31,6 +34,12 @@ const updateBody = z.strictObject({
 		.optional(),
 	title: cardTitleField.optional(),
 	description: cardDescriptionField.optional(),
+	// Not nullable: an Epic always belongs to a project.
+	projectId: intField(PROJECT_MESSAGE)
+		.positive({ error: PROJECT_MESSAGE })
+		.max(2_147_483_647, { error: PROJECT_MESSAGE })
+		.optional(),
+	confirmMove: confirmMoveField,
 });
 
 const epicsPath = "/tracker/projects/:projectId/epics";
@@ -92,6 +101,12 @@ trackerEpicsRouter.patch(
 				});
 			case "refused":
 				return res.status(409).json(result.refusal);
+			case "move":
+				return res.status(409).json(projectMoveAnswer(result.move));
+			case "bad_project":
+				return sendValidationError(res, { error: "project not found" });
+			case "busy":
+				return res.status(409).json(TASKS_BUSY);
 			case "ok":
 				if (result.changed) await announce(req);
 				return res.json(result.epic);

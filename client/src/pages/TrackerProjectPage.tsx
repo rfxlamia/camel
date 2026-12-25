@@ -206,6 +206,7 @@ export default function TrackerProjectPage() {
 							key={project.id}
 							workspaceId={activeWorkspaceId}
 							project={project}
+							projects={data.projects}
 							items={projectItems}
 							itemsByPhase={data.itemsByPhase}
 							statuses={statuses}

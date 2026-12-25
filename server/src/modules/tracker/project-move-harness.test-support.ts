@@ -75,7 +75,12 @@ export function createProjectMoveHarness(
 	const everything = async () => ({
 		...(await h.snapshot()),
 		...(await details()),
-		links: await links(),
+		links: await q(
+			`SELECT d.* FROM tracker_dependencies AS d
+		 JOIN cards AS c ON c.id = d.predecessor_id
+		 WHERE c.workspace_id = $1 ORDER BY d.predecessor_id, d.successor_id`,
+			[h.fx.workspaceId],
+		),
 		sprintLog: await q(
 			`SELECT e.* FROM tracker_sprint_events AS e
 		 JOIN tracker_sprints AS s ON s.id = e.sprint_id
@@ -120,7 +125,133 @@ export function createProjectMoveHarness(
 	}
 	const asks = (send: () => Promise<Answer>, move: object = {}) =>
 		keeps(send, 409, { code: "project_move", move });
+	/** A further member of the workspace, with the plain member role. */
+	async function addMember(member: {
+		id: number;
+		username: string;
+		displayName: string;
+	}) {
+		await q(
+			`INSERT INTO users (id, username, display_name, password_hash)
+		 VALUES ($1, $2, $3, 'hashed') ON CONFLICT (id) DO NOTHING`,
+			[member.id, member.username, member.displayName],
+		);
+		await q(
+			`INSERT INTO workspace_members (workspace_id, user_id, role)
+		 VALUES ($1, $2, 'member') ON CONFLICT (workspace_id, user_id) DO NOTHING`,
+			[h.fx.workspaceId, member.id],
+		);
+	}
+	/** Runs `send` while the workspace cannot record an event of this type. */
+	async function failingEvent(eventType: string, send: () => Promise<unknown>) {
+		const name = `fail_${h.fx.workspaceId}`;
+		await q(`CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS
+		$f$ BEGIN RAISE EXCEPTION 'forced'; END $f$`);
+		await q(`CREATE TRIGGER ${name} BEFORE INSERT ON card_events
+		FOR EACH ROW WHEN (NEW.workspace_id = ${h.fx.workspaceId}
+			AND NEW.event_type = '${eventType}') EXECUTE FUNCTION ${name}()`);
+		try {
+			await send();
+		} finally {
+			await q(`DROP FUNCTION ${name} CASCADE`);
+		}
+	}
+	/** Fills every kind of detail an item can have. */
+	async function fill({ id }: Item) {
+		const [ws, me] = [h.fx.workspaceId, h.fx.member.id];
+		const label = (
+			await q(
+				`SELECT id FROM tracker_vocabularies
+				 WHERE workspace_id = $1 AND kind = 'label' ORDER BY id LIMIT 1`,
+				[ws],
+			)
+		)[0]?.id as number;
+		await q(
+			`UPDATE cards SET description = 'Why', start_date = '2026-01-02',
+				due_date = '2026-02-03', time_source = 'assignees', priority_id = (
+					SELECT id FROM tracker_vocabularies
+					WHERE workspace_id = $2 AND kind = 'priority' ORDER BY id LIMIT 1)
+			 WHERE id = $1`,
+			[id, ws],
+		);
+		for (const [sql, params] of [
+			[
+				"INSERT INTO card_labels (card_id, vocabulary_id) VALUES ($1, $2)",
+				[id, label],
+			],
+			[
+				"INSERT INTO card_assignees (card_id, user_id) VALUES ($1, $2)",
+				[id, me],
+			],
+			[
+				"INSERT INTO card_time_estimates (card_id, user_id, minutes) VALUES ($1, $2, 90)",
+				[id, me],
+			],
+			[
+				"INSERT INTO card_comments (card_id, workspace_id, author_id, body) VALUES ($1, $2, $3, 'Hi')",
+				[id, ws, me],
+			],
+			[
+				"INSERT INTO card_checklist_items (card_id, workspace_id, title, position) VALUES ($1, $2, 'Step', 1)",
+				[id, ws],
+			],
+			[
+				`INSERT INTO attachments (card_id, mime_type, thumbnail_path,
+					original_path, thumbnail_size_bytes, original_size_bytes)
+				 VALUES ($1, 'image/png', 't', 'o', 1, 1)`,
+				[id],
+			],
+		] as [string, unknown[]][])
+			await q(sql, params);
+		return label;
+	}
+	/**
+	 * An Epic with a Board Task (Subtask, phase, running sprint), a Task without a
+	 * column (planned sprint) and a finished one; a link inside the group, one to a
+	 * Task that stays, one to a deleted Task, and a deleted Task of the Epic.
+	 */
+	async function epicGroup() {
+		const epic = await h.epic();
+		const board = await h.task("Dark mode");
+		const loose = await h.unplacedTask("Palette");
+		const finished = await h.task("Research");
+		const stays = await h.task("Launch page");
+		const gone = await h.task("Old idea");
+		const trashed = await h.task("Dropped");
+		for (const { id } of [board, loose, finished, trashed])
+			await set(id, "epic_id", epic.id);
+		await h.setSlot(finished.id, "done");
+		const sub = await h.subtask(board.key, "Colours");
+		const design = await phase("Design");
+		await set(board.id, "phase_id", design);
+		const running = await sprint("Sprint 1", "running");
+		await putInSprint(board.id, running);
+		const planned = await sprint("Sprint 2");
+		await putInSprint(loose.id, planned);
+		await link(board, loose);
+		await link(stays, board);
+		await link(loose, gone);
+		for (const { id } of [gone, trashed])
+			await set(id, "deleted_at", new Date());
+		return {
+			epic,
+			board,
+			loose,
+			finished,
+			stays,
+			gone,
+			trashed,
+			sub,
+			design,
+			running,
+			planned,
+		};
+	}
 	return {
+		addMember,
+		epicGroup,
+		failingEvent,
+		fill,
 		asks,
 		details,
 		everything,

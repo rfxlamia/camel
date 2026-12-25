@@ -56,7 +56,7 @@ import {
 const BASE = 2790; // Unused by the other collab-fixture suites.
 const h = createSubtaskHarness(BASE, currentUser);
 const m = createProjectMoveHarness(h, mockPublishEvent);
-const { details, keeps, link, patch, phase, set, stored } = m;
+const { details, fill, keeps, link, patch, phase, set, stored } = m;
 /** Neither Owner, Admin nor a manager of a project. */
 const PLAIN = { id: BASE * 10 + 5, username: "mover", displayName: "Pia" };
 
@@ -66,16 +66,7 @@ beforeEach(async () => {
 	if (!process.env.RUN_INTEGRATION) return;
 	await h.reset();
 	other = await h.insertProject("Release");
-	await q(
-		`INSERT INTO users (id, username, display_name, password_hash)
-		 VALUES ($1, $2, $3, 'hashed') ON CONFLICT (id) DO NOTHING`,
-		[PLAIN.id, PLAIN.username, PLAIN.displayName],
-	);
-	await q(
-		`INSERT INTO workspace_members (workspace_id, user_id, role)
-		 VALUES ($1, $2, 'member') ON CONFLICT (workspace_id, user_id) DO NOTHING`,
-		[h.fx.workspaceId, PLAIN.id],
-	);
+	await m.addMember(PLAIN);
 	mockPublishEvent.mockReset().mockResolvedValue(undefined);
 });
 
@@ -84,53 +75,6 @@ afterAll(async () => {
 	await dropCollabWorkspaces(BASE);
 	await pool.end();
 });
-
-/** Fills every kind of detail an item can have. */
-async function fill({ id }: Item) {
-	const [ws, me] = [h.fx.workspaceId, h.fx.member.id];
-	const label = (
-		await q(
-			`SELECT id FROM tracker_vocabularies
-			 WHERE workspace_id = $1 AND kind = 'label' ORDER BY id LIMIT 1`,
-			[ws],
-		)
-	)[0]?.id as number;
-	await q(
-		`UPDATE cards SET description = 'Why', start_date = '2026-01-02',
-			due_date = '2026-02-03', time_source = 'assignees', priority_id = (
-				SELECT id FROM tracker_vocabularies
-				WHERE workspace_id = $2 AND kind = 'priority' ORDER BY id LIMIT 1)
-		 WHERE id = $1`,
-		[id, ws],
-	);
-	for (const [sql, params] of [
-		[
-			"INSERT INTO card_labels (card_id, vocabulary_id) VALUES ($1, $2)",
-			[id, label],
-		],
-		["INSERT INTO card_assignees (card_id, user_id) VALUES ($1, $2)", [id, me]],
-		[
-			"INSERT INTO card_time_estimates (card_id, user_id, minutes) VALUES ($1, $2, 90)",
-			[id, me],
-		],
-		[
-			"INSERT INTO card_comments (card_id, workspace_id, author_id, body) VALUES ($1, $2, $3, 'Hi')",
-			[id, ws, me],
-		],
-		[
-			"INSERT INTO card_checklist_items (card_id, workspace_id, title, position) VALUES ($1, $2, 'Step', 1)",
-			[id, ws],
-		],
-		[
-			`INSERT INTO attachments (card_id, mime_type, thumbnail_path,
-				original_path, thumbnail_size_bytes, original_size_bytes)
-			 VALUES ($1, 'image/png', 't', 'o', 1, 1)`,
-			[id],
-		],
-	] as [string, unknown[]][])
-		await q(sql, params);
-	return label;
-}
 
 /** A Task with a Subtask, an Epic, a link and a running sprint. */
 async function group(kind: Kind) {
@@ -279,16 +223,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION).each(KINDS)(
 				labelIds: [label],
 			};
 			const confirmMove = await tokenOf(kind, task, body);
-			await q(`CREATE FUNCTION fail_2790() RETURNS trigger LANGUAGE plpgsql AS
-			$f$ BEGIN RAISE EXCEPTION 'forced'; END $f$`);
-			await q(`CREATE TRIGGER fail_2790 BEFORE INSERT ON card_events
-			FOR EACH ROW WHEN (NEW.workspace_id = ${h.fx.workspaceId}
-				AND NEW.event_type = '${eventType}') EXECUTE FUNCTION fail_2790()`);
-			try {
-				await keeps(() => patch(kind, task, { ...body, confirmMove }), 500, {});
-			} finally {
-				await q("DROP FUNCTION fail_2790 CASCADE");
-			}
+			await m.failingEvent(eventType, () =>
+				keeps(() => patch(kind, task, { ...body, confirmMove }), 500, {}),
+			);
 			expect((await patch(kind, task, { ...body, confirmMove })).status).toBe(
 				200,
 			);
@@ -328,6 +265,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("what never moves alone", () => {
 		const body = { projectId: other, version: epic.version };
 		await keeps(() => h.patch(`/cards/${epic.id}`, body), 404, {});
 		await keeps(() => h.patch(`/work-items/${epic.key}`, body), 404, {});
-		await keeps(() => h.patch(`/tracker/epics/${epic.id}`, body), 400, {});
+		// Its own route asks first (tracker-epic-move suite).
+		await keeps(() => h.patch(`/tracker/epics/${epic.id}`, body), 409, {
+			code: "project_move",
+		});
 	});
 });
