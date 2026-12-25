@@ -6,7 +6,7 @@ import { logger } from "../../lib/logger.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
-import { requireBoardCard } from "../board/index.js";
+import { lockBoardCard, requireBoardCard } from "../board/index.js";
 import { createComment, listComments } from "./comments-data.js";
 import { commentCardIdParam, createCommentBody } from "./comments-schemas.js";
 
@@ -48,9 +48,7 @@ commentsRouter.post(
 		const actor = req.user!;
 
 		const saved = await db.transaction().execute(async (trx) => {
-			const card = await requireBoardCard(trx, workspaceId, cardId, {
-				lock: true,
-			});
+			const card = await lockBoardCard(trx, workspaceId, cardId);
 			if (!card) return null;
 			const created = await createComment(trx, {
 				workspaceId,

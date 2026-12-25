@@ -14,7 +14,7 @@ import { optionalVersion } from "../../validators/schemas.js";
 import { cardIdParam } from "./board-schemas.js";
 import { removeAttachmentPairsBestEffort } from "./card-attachment-cleanup.js";
 import { publishCardWorkspaceEvent } from "./card-events.js";
-import { requireBoardCard } from "./require-board-card.js";
+import { lockBoardCard } from "./require-board-card.js";
 
 export const cardsDeleteRouter = Router({ mergeParams: true });
 
@@ -43,9 +43,7 @@ cardsDeleteRouter.delete(
 
 		const result: DeleteResult = await db.transaction().execute(async (trx) => {
 			await setSprintLogActor(trx, req.user!);
-			const lockedCard = await requireBoardCard(trx, workspaceId, id, {
-				lock: true,
-			});
+			const lockedCard = await lockBoardCard(trx, workspaceId, id);
 			if (!lockedCard) return { kind: "not_found" };
 			if (version !== undefined && lockedCard.version !== version) {
 				return { kind: "conflict" };

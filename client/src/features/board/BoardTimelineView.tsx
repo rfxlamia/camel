@@ -17,16 +17,30 @@ import {
 	GanttToday,
 } from "../../shared/gantt";
 import type { DragMode } from "../../shared/gantt/ganttDates";
+import { getTrackerPalette } from "../../shared/trackerPalette";
 import { UserAvatar } from "../../shared/UserAvatar";
 import {
 	type BoardTimelineRow,
 	buildBoardTimeline,
+	type TimelineTask,
+	timelineRows,
 } from "./boardTimelineModel";
 import type { Card, Column } from "./boardTypes";
 import {
 	type ColumnTimelineTone,
 	columnTimelineTone,
+	paletteTimelineTone,
 } from "./columnTimelineTone";
+
+/** One sidebar band and its rows: a column, or the tasks without one. */
+interface TimelineGroup {
+	key: string;
+	name: string;
+	rows: BoardTimelineRow[];
+	tone: ColumnTimelineTone;
+	/** Its tasks open, but keep their dates (#490). */
+	locked?: boolean;
+}
 
 function barLabel({ card, dates, percent, bar }: BoardTimelineRow): string {
 	const parts = [
@@ -37,7 +51,7 @@ function barLabel({ card, dates, percent, bar }: BoardTimelineRow): string {
 	return parts.join(", ");
 }
 
-function assigneeOf(card: Card) {
+function assigneeOf(card: TimelineTask) {
 	const first = card.assignees[0];
 	return first
 		? { id: first.id, name: first.displayName || first.username }
@@ -45,7 +59,13 @@ function assigneeOf(card: Card) {
 }
 
 /** A card's row in the sidebar: its title, which opens it, and its owner. */
-function SidebarCard({ card, onOpen }: { card: Card; onOpen: () => void }) {
+function SidebarCard({
+	card,
+	onOpen,
+}: {
+	card: TimelineTask;
+	onOpen: () => void;
+}) {
 	const assignee = assigneeOf(card);
 	return (
 		<GanttSidebarItem>
@@ -78,10 +98,12 @@ function SidebarCard({ card, onOpen }: { card: Card; onOpen: () => void }) {
 function CardRow({
 	row,
 	tone,
+	locked,
 	onOpen,
 }: {
 	row: BoardTimelineRow;
 	tone: ColumnTimelineTone;
+	locked?: boolean;
 	onOpen: () => void;
 }) {
 	if (!row.bar) {
@@ -101,6 +123,7 @@ function CardRow({
 				end={row.dates.end}
 				label={barLabel(row)}
 				onOpen={onOpen}
+				locked={locked}
 				className={`tracker-roadmap-bar ${tone.barClassName}`}
 				style={tone.barStyle}
 			>
@@ -118,10 +141,12 @@ function CardRow({
 
 /**
  * The board as a Gantt: one group per column (board order) in the sidebar,
- * each dated card's bar from its start date to its due date beside it.
+ * each dated card's bar from its start date to its due date beside it. Dated
+ * tasks without a column come first, as on the Board (#490).
  */
 export default function BoardTimelineView({
 	columns,
+	unplaced = [],
 	windowStart,
 	days,
 	today,
@@ -129,32 +154,48 @@ export default function BoardTimelineView({
 	onReschedule,
 }: {
 	columns: Column[];
+	unplaced?: readonly TimelineTask[];
 	/** First day shown (`YYYY-MM-DD`). */
 	windowStart: string;
 	days: number;
 	/** Today (`YYYY-MM-DD`); a line marks it when it is in the window. */
 	today: string;
-	onOpenCard: (card: Card) => void;
+	onOpenCard: (card: TimelineTask) => void;
 	/** Saves a dragged bar; `days` is whole days moved. Without it, bars only open. */
 	onReschedule?: (card: Card, mode: DragMode, days: number) => void;
 }) {
 	const idBase = useId();
-	const groups = buildBoardTimeline(columns, windowStart, days).map((g) => ({
-		...g,
-		labelId: `${idBase}-column-${g.column.id}`,
-		tone: columnTimelineTone(g.column),
+	const unplacedRows = timelineRows(unplaced, windowStart, days);
+	const all: TimelineGroup[] = buildBoardTimeline(
+		columns,
+		windowStart,
+		days,
+	).map(({ column, rows }) => ({
+		key: `column-${column.id}`,
+		name: column.title,
+		rows,
+		tone: columnTimelineTone(column),
 	}));
+	if (unplacedRows.length > 0)
+		all.unshift({
+			key: "unplaced",
+			name: "Unplaced",
+			rows: unplacedRows,
+			tone: paletteTimelineTone(getTrackerPalette(null)),
+			locked: true,
+		});
+	const groups = all.map((g) => ({ ...g, labelId: `${idBase}-${g.key}` }));
 
 	const cardByKey = new Map(
-		groups.flatMap((g) =>
-			g.rows.map((row) => [`card-${row.card.id}`, row.card]),
+		columns.flatMap((column) =>
+			column.cards.map((card) => [`card-${card.id}`, card]),
 		),
 	);
 	const rows = (
 		<GanttFeatureList>
 			{groups.map((g) => (
 				<GanttFeatureListGroup
-					key={g.column.id}
+					key={g.key}
 					labelId={g.labelId}
 					bandClassName={g.tone.bandClassName}
 					bandStyle={g.tone.bandStyle}
@@ -164,6 +205,7 @@ export default function BoardTimelineView({
 							key={row.card.id}
 							row={row}
 							tone={g.tone}
+							locked={g.locked}
 							onOpen={() => onOpenCard(row.card)}
 						/>
 					))}
@@ -181,9 +223,9 @@ export default function BoardTimelineView({
 			>
 				{groups.map((g) => (
 					<GanttSidebarGroup
-						key={g.column.id}
+						key={g.key}
 						labelId={g.labelId}
-						name={g.column.title}
+						name={g.name}
 						count={g.rows.length}
 						dotClassName={g.tone.dotClassName}
 						bandClassName={g.tone.bandClassName}

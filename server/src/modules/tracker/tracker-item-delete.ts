@@ -5,6 +5,7 @@ import { db } from "../../db/kysely.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
 import { findBoardCardByKeyNumber } from "../../lib/work-item-response.js";
+import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { optionalVersion } from "../../validators/schemas.js";
@@ -49,6 +50,8 @@ export async function deleteTrackerItemHandler(req: Request, res: Response) {
 
 	const result: DeleteResult = await db.transaction().execute(async (trx) => {
 		await setSprintLogActor(trx, actor);
+		// Project deletion locks the workspace before its cards.
+		await shareWorkspaceLock(trx, workspaceId);
 		const row = await trx
 			.updateTable("cards")
 			.set({ deleted_at: sql`now()`, updated_at: sql`now()` })

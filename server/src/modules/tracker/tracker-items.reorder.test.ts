@@ -12,6 +12,7 @@ function chainable(result: unknown) {
 		"select",
 		"$if",
 		"forUpdate",
+		"forKeyShare",
 		"onConflict",
 		"innerJoin",
 		"leftJoin",
@@ -43,7 +44,8 @@ function makeTrx(
 ) {
 	const trx: any = {};
 	let selects = 0;
-	trx.selectFrom = vi.fn(() => {
+	trx.selectFrom = vi.fn((table: string) => {
+		if (table === "workspaces") return chainable({ id: 7 });
 		selects += 1;
 		return selects === 1 ? chainable(locked) : chainable(siblings);
 	});

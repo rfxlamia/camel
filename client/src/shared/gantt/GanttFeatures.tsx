@@ -63,6 +63,8 @@ export interface GanttFeatureItemProps {
 	style?: CSSProperties;
 	/** Makes the bar a button; inside a GanttDragArea it can also be dragged. */
 	onOpen?: () => void;
+	/** Keeps the bar in place, also inside a GanttDragArea; it still opens. */
+	locked?: boolean;
 	children?: ReactNode;
 }
 
@@ -75,11 +77,12 @@ export function GanttFeatureItem({
 	className = "",
 	style,
 	onOpen,
+	locked = false,
 	children,
 }: GanttFeatureItemProps) {
 	const { windowStart, days } = useGantt();
 	const preview = useDragPreview();
-	const canReschedule = preview !== undefined;
+	const canReschedule = preview !== undefined && !locked;
 	const span =
 		preview?.featureId === id
 			? shiftSpan({ start, end }, preview.mode, preview.days)

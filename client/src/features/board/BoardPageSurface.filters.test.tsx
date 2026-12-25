@@ -448,8 +448,9 @@ describe("workspace Tasks filtered by project (#479)", () => {
 		]),
 	];
 	const unplaced = (id: number, title: string, projectId: number) => ({
-		...card(id, title, { projectId }),
+		...card(id, title, { projectId, key: `W-${id}` }),
 		source: "tracker",
+		status: { ...BUG, id: 1, kind: "status", name: "Backlog" },
 		columnId: null,
 	});
 
@@ -486,10 +487,8 @@ describe("workspace Tasks filtered by project (#479)", () => {
 			expect(
 				screen.getByRole("button", { name: "Filters, 1 active" }),
 			).toBeTruthy();
-			// Items without a column exist in List only, and follow the filter.
-			expect(screen.queryAllByText("Launch idea"), mode).toHaveLength(
-				mode === "list" ? 1 : 0,
-			);
+			// Tasks without a column are in every view too (#490).
+			expect(screen.queryAllByText("Launch idea"), mode).toHaveLength(1);
 			expect(screen.queryByText("Support idea"), mode).toBeNull();
 		}
 	});

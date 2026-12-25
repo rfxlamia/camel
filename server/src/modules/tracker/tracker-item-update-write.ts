@@ -14,7 +14,6 @@ import { syncTrackerItemAssignees } from "../../lib/tracker-assignees.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
 import { parseProjectPhase } from "../../lib/tracker-item-parsers.js";
 import { SUBTASK_PLACEMENT_MESSAGE } from "../../lib/work-item-subtasks.js";
-import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { endOfBucketPosition } from "./tracker-item-create-queries.js";
 import { syncTrackerItemLabels } from "./tracker-item-labels.js";
 import { classifyWriteFailure } from "./tracker-item-merged-queries.js";
@@ -118,8 +117,6 @@ async function resolvePlacement(
 	if (!parsed.projectPhase && epicId === undefined) {
 		return UNSETTLED;
 	}
-	// Project deletion locks the workspace before its cards.
-	await shareWorkspaceLock(trx, workspaceId);
 	const locked = await trx
 		.selectFrom("cards")
 		.select(["id", "item_type", "version", "project_id", "phase_id", "epic_id"])
@@ -159,6 +156,7 @@ async function resolvePlacement(
 /**
  * One guarded UPDATE on the column-less cards row (version + updated_at always
  * advance), then junction sync and a single `tracker_item_updated` event.
+ * `runWithAncestors` has already locked the workspace.
  */
 export async function writeTrackerUpdate(
 	trx: DBTransaction,

@@ -53,6 +53,8 @@ export function cardMatchesBoardFilters(
 		projectId?: number | null;
 		sprintId?: number | null;
 		dueDate?: string | null;
+		/** The due date of a task without a column, which has no `dueDate`. */
+		endDate?: string | null;
 	},
 	filters: BoardCardFilters,
 	week: DueWeekWindow | null,
@@ -68,7 +70,7 @@ export function cardMatchesBoardFilters(
 	if (projectId !== null && card.projectId !== projectId) return false;
 	if (sprintId !== null && card.sprintId !== sprintId) return false;
 	if (dueThisWeek) {
-		const due = card.dueDate;
+		const due = card.dueDate ?? card.endDate;
 		if (!week || !due || due < week.today || due > week.weekEnd) return false;
 	}
 	return true;

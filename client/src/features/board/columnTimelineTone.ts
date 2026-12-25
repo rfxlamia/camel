@@ -1,5 +1,8 @@
 import type { CSSProperties } from "react";
-import { CATEGORY_PALETTES } from "../../shared/trackerPalette";
+import {
+	CATEGORY_PALETTES,
+	type getTrackerPalette,
+} from "../../shared/trackerPalette";
 import type { Column } from "./boardTypes";
 import {
 	deriveAccentColor,
@@ -43,10 +46,16 @@ export function columnTimelineTone(
 			} as CSSProperties,
 		};
 	}
-	const tone = CATEGORY_PALETTES[palette.hue];
+	return paletteTimelineTone(CATEGORY_PALETTES[palette.hue]);
+}
+
+/** The Timeline colours of a palette, such as the neutral one (#490). */
+export function paletteTimelineTone(
+	palette: ReturnType<typeof getTrackerPalette>,
+): ColumnTimelineTone {
 	return {
-		dotClassName: tone.dot,
-		bandClassName: tone.surface,
-		barClassName: `${tone.ink} ${tone.roadmap}`,
+		dotClassName: palette.dot,
+		bandClassName: palette.surface,
+		barClassName: `${palette.ink} ${palette.roadmap}`,
 	};
 }
