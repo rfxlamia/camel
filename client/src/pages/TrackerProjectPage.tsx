@@ -198,6 +198,7 @@ export default function TrackerProjectPage() {
 							onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
 							onReschedule={data.rescheduleItem}
 							onReload={loadData}
+							onAddTask={() => openCreateTask(null, epicFilter.epic?.id)}
 						/>
 					)}
 					{view === "planning" && (

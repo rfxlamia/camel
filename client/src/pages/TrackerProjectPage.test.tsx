@@ -2081,6 +2081,19 @@ describe("TrackerProjectPage Board view (#480)", () => {
 	});
 });
 
+describe("TrackerProjectPage empty Timeline (#471)", () => {
+	it("opens the new-task dialog from the empty state", async () => {
+		mockListTrackerProjects.mockResolvedValue([{ ...project, phases: [] }]);
+		mockListWorkItems.mockResolvedValue([]);
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		await screen.findByRole("heading", {
+			name: "Nothing on the timeline yet",
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Add task" }));
+		expect(await screen.findByRole("dialog")).toBeTruthy();
+	});
+});
+
 describe("TrackerProjectPage Planning view (#475)", () => {
 	const PLANNING = ["/projects/1?view=planning"];
 
