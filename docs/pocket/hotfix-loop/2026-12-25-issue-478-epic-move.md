@@ -109,6 +109,6 @@ Stated assumption (E2): a deleted Task loses the Epic instead of moving, because
 - 2026-12-25 Independent audit: E1-E5 MET, E6 MET pending CI, AC1-AC6 not regressed, no closing keyword in a commit (AUDIT: PASS).
 - 2026-12-25 Code review by another reviewer: REVIEW: PASS, no BLOCKING and no security finding. Notes are listed in the PR body.
 - 2026-12-25 Proactive bug hunt, once, by a third reviewer: nothing Critical, High or Medium. One Low (a busy Epic move says "this task"), filed as #550. The timing dependent test of #533 is filed as #549 (the code reviewer agreed it needs fixing).
-- 2026-12-25 PR screenshots not taken: Ardia was not running.
+- 2026-12-25 PR screenshots (before, after, dialog) added to #551 once Ardia was running.
 
 ## Amendments
