@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	type CardTimestamps,
+	completionOf,
 	computeFlowMetrics,
 	computeMetricsHistory,
 	formatDuration,
@@ -152,5 +153,68 @@ describe("formatDuration", () => {
 	it("formats days", () => {
 		expect(formatDuration(36 * 60 * 60 * 1000)).toBe("1.5d");
 		expect(formatDuration(9 * 24 * 60 * 60 * 1000)).toBe("9d");
+	});
+});
+
+describe("cards that stopped counting", () => {
+	const DAY = 24 * 60 * 60 * 1000;
+	const at = (daysAgo: number) => new Date(NOW.getTime() - daysAgo * DAY);
+	const gone = (value: CardTimestamps, fromDaysAgo: number) => ({
+		...value,
+		absences: [{ from: at(fromDaysAgo), to: null }],
+	});
+	const wipPerWeek = (cards: CardTimestamps[]) =>
+		computeMetricsHistory(cards, { weeks: 3, now: NOW }).map((b) => b.wipCount);
+
+	it("keeps the completion of a card deleted in the newest week", () => {
+		const cards = [gone(card(5, 4, 2), 1)];
+		expect(computeFlowMetrics(cards, { now: NOW }).throughput).toBe(1);
+		expect(
+			computeMetricsHistory(cards, { weeks: 2, now: NOW }).at(-1)?.throughput,
+		).toBe(1);
+	});
+
+	it("drops a deleted unfinished card from current WIP, not from past weeks", () => {
+		const cards = [gone(card(30, 20, null), 3)];
+		expect(computeFlowMetrics(cards, { now: NOW }).wipCount).toBe(0);
+		expect(wipPerWeek(cards)).toEqual([1, 1, 0]);
+	});
+
+	it("keeps a later completed card in an earlier week's WIP", () => {
+		const cards = [gone(card(30, 20, 2), 1)];
+		expect(wipPerWeek(cards)).toEqual([1, 1, 0]);
+	});
+
+	it("excludes an open absence that starts just after now", () => {
+		const cards = [gone(card(30, 20, null), -0.001)];
+		expect(computeFlowMetrics(cards, { now: NOW }).wipCount).toBe(0);
+		expect(wipPerWeek(cards).at(-1)).toBe(0);
+	});
+
+	it.each([
+		["starts at the week end", 7, null, 0],
+		["ends at the week end", 9, 7, 1],
+		["covers the week end", 9, 6, 0],
+	])("judges a past week whose absence %s", (_name, from, to, wip) => {
+		const cards = [
+			{
+				...card(30, 20, null),
+				absences: [{ from: at(from), to: to === null ? null : at(to) }],
+			},
+		];
+		expect(wipPerWeek(cards)[1]).toBe(wip);
+	});
+
+	it("does not count a completion made inside an absence", () => {
+		const cards = [
+			{ ...card(30, 20, 8), absences: [{ from: at(10), to: at(5) }] },
+		];
+		expect(computeFlowMetrics(cards, { now: NOW }).throughput).toBe(0);
+		expect(
+			computeMetricsHistory(cards, { weeks: 3, now: NOW }).map(
+				(b) => b.throughput,
+			),
+		).toEqual([0, 0, 0]);
+		expect(completionOf(cards[0])).toBeNull();
 	});
 });

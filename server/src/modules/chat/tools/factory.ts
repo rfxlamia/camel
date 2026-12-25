@@ -2,6 +2,7 @@ import type { CardTimestamps } from "../../../core/metrics.js";
 import { db } from "../../../db/kysely.js";
 import { excludeTrackerEvents } from "../../../lib/board-feed-filter.js";
 import { resolveEventTitle } from "../../../lib/event-title.js";
+import { readFlowTimeline } from "../../../lib/flow-timeline.js";
 import type { Tool } from "../../../lib/llm/tool-types.js";
 import {
 	type ActivityItem,
@@ -26,24 +27,6 @@ export interface ChatToolFactoryCtx {
 		workspaceId: number,
 		limit: number,
 	) => Promise<ActivityItem[]>;
-}
-
-async function defaultFetchCardTimestamps(
-	workspaceId: number,
-): Promise<CardTimestamps[]> {
-	const rows = await db
-		.selectFrom("cards")
-		.select(["created_at", "started_at", "done_at"])
-		.where("workspace_id", "=", workspaceId)
-		.where("deleted_at", "is", null)
-		.where("column_id", "is not", null)
-		.where("item_type", "=", "task")
-		.execute();
-	return rows.map((r) => ({
-		createdAt: r.created_at,
-		startedAt: r.started_at,
-		doneAt: r.done_at,
-	}));
 }
 
 type ActivityRow = {
@@ -88,7 +71,7 @@ async function defaultFetchActivityEvents(
 function makeChatQueryBoardData(ctx: ChatToolFactoryCtx): Tool {
 	const inner = makeQueryBoardData({
 		workspaceId: ctx.workspaceId ?? 0,
-		fetchCardTimestamps: ctx.fetchCardTimestamps ?? defaultFetchCardTimestamps,
+		fetchCardTimestamps: ctx.fetchCardTimestamps ?? readFlowTimeline,
 		fetchActivityEvents: ctx.fetchActivityEvents ?? defaultFetchActivityEvents,
 	});
 

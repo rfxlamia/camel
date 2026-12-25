@@ -4,7 +4,7 @@ import {
 	computeFlowMetrics,
 	computeMetricsHistory,
 } from "../../core/metrics.js";
-import { db } from "../../db/kysely.js";
+import { readFlowTimeline } from "../../lib/flow-timeline.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 
@@ -15,17 +15,6 @@ const windowDaysSchema = z
 	.regex(/^\d+$/)
 	.transform(Number)
 	.pipe(z.number().int().min(1).max(365));
-
-async function getCardTimeline(workspaceId: number) {
-	return db
-		.selectFrom("cards")
-		.select(["created_at", "started_at", "done_at"])
-		.where("workspace_id", "=", workspaceId)
-		.where("deleted_at", "is", null)
-		.where("column_id", "is not", null)
-		.where("item_type", "=", "task")
-		.execute();
-}
 
 export const metricsRouter = Router({ mergeParams: true });
 
@@ -41,15 +30,9 @@ metricsRouter.get("/metrics", requireWorkspaceMember, async (req, res) => {
 		if (!parsed.ok) return sendValidationError(res, parsed.body);
 		windowDays = parsed.data;
 	}
-	const rows = await getCardTimeline(workspaceId);
-	const metrics = computeFlowMetrics(
-		rows.map((r) => ({
-			createdAt: r.created_at,
-			startedAt: r.started_at,
-			doneAt: r.done_at,
-		})),
-		{ windowDays },
-	);
+	const metrics = computeFlowMetrics(await readFlowTimeline(workspaceId), {
+		windowDays,
+	});
 	res.json(metrics);
 });
 
@@ -68,15 +51,9 @@ metricsRouter.get(
 				error: "weeks must be an integer between 1 and 26",
 			});
 		}
-		const rows = await getCardTimeline(workspaceId);
-		const history = computeMetricsHistory(
-			rows.map((r) => ({
-				createdAt: r.created_at,
-				startedAt: r.started_at,
-				doneAt: r.done_at,
-			})),
-			{ weeks },
-		);
+		const history = computeMetricsHistory(await readFlowTimeline(workspaceId), {
+			weeks,
+		});
 		res.json({ weeks: history });
 	},
 );

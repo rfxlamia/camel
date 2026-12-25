@@ -1,6 +1,7 @@
 import { db } from "../../db/kysely.js";
 import { excludeTrackerEvents } from "../../lib/board-feed-filter.js";
 import { resolveEventTitle } from "../../lib/event-title.js";
+import { readFlowTimeline } from "../../lib/flow-timeline.js";
 import type { AgentBoardServiceDeps } from "./service.js";
 import type { ActivityItem } from "./tools/queryBoardData.js";
 
@@ -23,21 +24,7 @@ export const activityDeps: Pick<
 	AgentBoardServiceDeps,
 	"fetchCardTimestamps" | "fetchActivityEvents"
 > = {
-	fetchCardTimestamps: async (workspaceId) => {
-		const rows = await db
-			.selectFrom("cards")
-			.select(["created_at", "started_at", "done_at"])
-			.where("workspace_id", "=", workspaceId)
-			.where("deleted_at", "is", null)
-			.where("column_id", "is not", null)
-			.where("item_type", "=", "task")
-			.execute();
-		return rows.map((r) => ({
-			createdAt: r.created_at,
-			startedAt: r.started_at,
-			doneAt: r.done_at,
-		}));
-	},
+	fetchCardTimestamps: readFlowTimeline,
 
 	fetchActivityEvents: async (workspaceId, limit) => {
 		const rows = await db

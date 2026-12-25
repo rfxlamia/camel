@@ -30,13 +30,19 @@ import { metricsRouter } from "./metrics.js";
 const created = new Date("2026-11-01T00:00:00Z");
 const started = new Date("2026-11-02T00:00:00Z");
 const done = new Date("2026-11-05T00:00:00Z");
+const deleted = new Date("2026-11-06T00:00:00Z");
 const rows = [
-	{ created_at: created, started_at: started, done_at: done },
-	{ created_at: created, started_at: null, done_at: null },
+	{ created_at: created, started_at: started, done_at: done, deleted_at: null },
+	{ created_at: created, started_at: null, done_at: null, deleted_at: deleted },
 ];
 const timeline = [
-	{ createdAt: created, startedAt: started, doneAt: done },
-	{ createdAt: created, startedAt: null, doneAt: null },
+	{ createdAt: created, startedAt: started, doneAt: done, absences: [] },
+	{
+		createdAt: created,
+		startedAt: null,
+		doneAt: null,
+		absences: [{ from: deleted, to: null }],
+	},
 ];
 
 function createApp() {
@@ -57,9 +63,12 @@ function expectScopedTimelineQuery() {
 		"created_at",
 		"started_at",
 		"done_at",
+		"deleted_at",
 	]);
 	expect(builder.where).toHaveBeenCalledWith("workspace_id", "=", 7);
-	expect(builder.where).toHaveBeenCalledWith("deleted_at", "is", null);
+	// Deleted Tasks stay in past figures (#555).
+	expect(builder.where).not.toHaveBeenCalledWith("deleted_at", "is", null);
+	expect(builder.where).toHaveBeenCalledWith("item_type", "=", "task");
 	expect(builder.where).toHaveBeenCalledWith("column_id", "is not", null);
 }
 
@@ -73,7 +82,7 @@ beforeEach(() => {
 });
 
 describe("GET /metrics", () => {
-	it("computes flow metrics from the workspace's live board cards", async () => {
+	it("computes flow metrics from the workspace's board Tasks", async () => {
 		const res = await request(createApp()).get("/workspaces/7/metrics");
 
 		expect(res.status).toBe(200);
