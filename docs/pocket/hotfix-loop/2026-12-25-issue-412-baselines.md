@@ -39,6 +39,7 @@ Not in scope: no rename or delete of a baseline ("manage" = save; the ADR calls 
 | C1 | Server: `tracker_baselines` table with a JSONB snapshot, immutability triggers, create/list/read endpoints | AC2 | AC1, AC6 | DONE | 9a82eeb0 |
 | C2 | Client: save control and baseline list on the Timeline | AC1, AC6 | — | DONE | 519284c6 |
 | C3 | Client: compare with a selected baseline (none by default) | AC3, AC4, AC5 | — | DONE | fd9e90d6 |
+| H1 | Close-out code review notes: late-answer test that could not fail, duplicate `liveProject`, unreachable branch | — | — | DONE | 45ea78e3 |
 
 ## Log
 
@@ -71,5 +72,16 @@ Not in scope: no rename or delete of a baseline ("manage" = save; the ADR calls 
   Warnings folded in: dates are formatted from the string with the year (never `new Date(date)`); the loaded snapshot is tagged with its baseline id and a loading line shows until it matches; a phase move names the saved phase name on the planned side and the current name on the current side, "No phase" or "Unknown phase"; phases come first and are labelled, Tasks show key and title, keys and matching are per kind; the table region is focusable and named.
 
 - 2026-12-25 C3 red run: diff test file and 6 component cases failed before implementation. C3 DONE fd9e90d6. The browser check found the Work column pushing the other columns out of view; fixed in the same chunk commit (fixed-width aligned tables, theme tokens). Browser check on http://localhost:5343: Kickoff and Replan saved through the UI, both unchanged after the later edits.
+- 2026-12-25 Merged origin/main (#554) as e8ff7a62; one conflict in `schema.sql`, both blocks kept. `make db-migrate` applied, typecheck, check and the 17 server cases passed.
+- 2026-12-25 Close-out round 1 on e8ff7a62: `make test-gate` passed (server 2007 passed, 92 skipped; client 3908 passed). AC audit: AUDIT: PASS. Code review: REVIEW: PASS with four notes. Bug hunt: nothing Critical, High or Medium and no security finding; two Low candidates:
+  - A project id above int32 answers 500 (reproduced on the baseline list and on the phases route; `projectIdParam` predates the branch). Filed as #562, not fixed here.
+  - A NUL byte in a name: dismissed, the API answers 400 (checked on the baseline and phase routes).
+- 2026-12-25 H1 plan reviewed (APPROVED round 1, 0 critical, 0 warning). Plan verbatim:
+
+  - What (hardening chunk H1, from the close-out code review notes; no behaviour change): (1) the test "ignores a late answer for an earlier choice" in `client/src/features/tracker/TrackerBaselines.test.tsx` passes even without the stale-answer guard; (2) `tracker-baselines.ts` has its own `liveProject`, a copy of the exported `liveProject` in `tracker-milestones.ts`; (3) `useBaselineSnapshot` has an unreachable `baselineId === null` branch.
+  - Where and how: (1) replace the end of that test with `await act(async () => answerFirst(detail(1, "Kickoff", [])))` and then assert with `getByRole` that the "Changes since Replan" heading is there (a dropped guard leaves "Loading baseline…"); (2) import `liveProject` from `./tracker-milestones.js`, call `liveProject(db, workspaceId, projectId)`, delete the local one; (3) type `baselineId: number` and remove the branch.
+  - Test: temporarily remove the `wanted` guards and see the new assertion fail, restore them, see it pass; `make test-focused` for `TrackerBaselines.test.tsx`; `RUN_INTEGRATION=1` for `tracker-baselines.integration.test.ts` (404 cases cover `liveProject`); `make typecheck`, `make check`; then close-out restarts at the full suite.
+
+- 2026-12-25 H1 DONE 45ea78e3. With the guard removed the new assertion failed (1 failed, 15 passed); restored, 16 passed; server 17 passed; typecheck and check clean. Note kept: `savedBy` is stored and returned but not shown.
 
 ## Amendments
