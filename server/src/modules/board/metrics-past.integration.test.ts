@@ -32,6 +32,8 @@ import {
 	setupCollabFixture,
 } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { cardsDeleteRouter } from "./cards-delete.js";
 import { columnsRouter } from "./columns.js";
@@ -94,7 +96,10 @@ function createPastFiguresHarness(base: number) {
 			expect(res.status).toBe(204);
 		},
 		async removeColumn() {
-			const res = await request(app).delete(
+			// The fixture column is the only Backlog, which stays (#472).
+			await insertSpareColumns(base);
+			const res = await deleteColumnAndCards(
+				app,
 				`/workspaces/${base}/columns/${fixture.columnId}`,
 			);
 			expect(res.status).toBe(204);
@@ -362,7 +367,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("past figures (#555)", () => {
 		expect(await h.snapshot()).toEqual(before);
 	});
 
-	it("keeps figures when a column deletion destroys cards", async () => {
+	it("keeps figures when a column deletion deletes cards", async () => {
 		await h.task(30, 25, 10);
 		const gone = await h.task(30, 30, null);
 		await h.deletedEarlier(gone, 16);
@@ -370,6 +375,18 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("past figures (#555)", () => {
 		expect(before.wip).toEqual([2, 1, 0, 0]);
 
 		await h.removeColumn();
+
+		expect(await h.snapshot()).toEqual(before);
+	});
+
+	it("keeps figures when card rows are destroyed outright", async () => {
+		const done = await h.task(30, 25, 10);
+		const gone = await h.task(30, 30, null);
+		await h.deletedEarlier(gone, 16);
+		const before = await h.snapshot();
+
+		await run("DELETE FROM card_events WHERE card_id = ANY($1)", [done, gone]);
+		await run("DELETE FROM cards WHERE id = ANY($1)", [done, gone]);
 
 		expect(await h.snapshot()).toEqual(before);
 	});

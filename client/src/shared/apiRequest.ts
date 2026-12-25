@@ -42,6 +42,7 @@ const REFUSAL_CODES = new Set([
 	"epic_has_tasks",
 	"open_subtasks",
 	"project_move",
+	"required_column",
 	"status_column_unmappable",
 	"task_done",
 	"task_has_subtasks",

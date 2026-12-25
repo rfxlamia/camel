@@ -71,6 +71,7 @@ describe("api compatibility surface", () => {
 				"getBoard",
 				"getCard",
 				"getCardActivity",
+				"getColumnDeletion",
 				"getConnections",
 				"getGithubConnection",
 				"getInviteLink",

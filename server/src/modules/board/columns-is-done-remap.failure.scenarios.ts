@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import * as routeHelpers from "../../lib/helpers.js";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import {
 	addCard,
 	app,
@@ -23,6 +24,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 	"column is_done remapping — consistency and failure safety",
 	() => {
 		it("rejects a stale card patch after a remap", async () => {
+			await insertSpareColumns(WORKSPACE_ID);
 			const [inbox, done] = await insertColumns([
 				{ title: "Inbox", position: 1000, isDone: false },
 				{ title: "Done", position: 2000, isDone: true },
@@ -38,6 +40,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("rolls back card, activity, column, and publish state after mutation", async () => {
+			await insertSpareColumns(WORKSPACE_ID);
 			const [inbox, finished] = await insertColumns([
 				{ title: "Inbox", position: 1000, isDone: false },
 				{ title: "Finished", position: 2000, isDone: true },
@@ -70,6 +73,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("serializes human card creation with concurrent is_done remapping", async () => {
+			await insertSpareColumns(WORKSPACE_ID);
 			const [inbox, finished] = await insertColumns([
 				{ title: "Inbox", position: 1000, isDone: false },
 				{ title: "Finished", position: 2000, isDone: true },
@@ -138,6 +142,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			const [a, b] = await insertColumns([
 				{ title: "A", position: 1000, isDone: false },
 				{ title: "B", position: 2000, isDone: false },
+				// A is not the only Backlog, so it may become Done (#472).
+				{ title: "C", position: 3000, isDone: false, statusRole: "backlog" },
 			]);
 			const aCard = await addCard(a, "backlog");
 			const bCard = await addCard(b, "todo");

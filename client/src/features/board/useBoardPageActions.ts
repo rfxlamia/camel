@@ -5,8 +5,8 @@ import type { useShowToast } from "../../shared/ToastContext";
 import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import { putCardInSprint } from "../../shared/workItemMutations";
 import type { useBoard } from "./BoardContext";
-import { deleteRefusal } from "./boardErrors";
 import type { Card, ColumnPatch } from "./boardTypes";
+import type { DeletionConfirmation } from "./columnDeletion";
 import { watchColumnCards } from "./columnFollowUp";
 import { BACKLOG_CHANGED_MESSAGE, NO_BACKLOG_MESSAGE } from "./taskBacklog";
 import type { WorkspaceTemplate } from "./templates";
@@ -162,23 +162,24 @@ export function useBoardPageActions({
 	);
 
 	const onDeleteColumn = useCallback(
-		async (id: number) => {
+		async (id: number, confirmation?: DeletionConfirmation) => {
 			if (activeWorkspaceId === null) return;
 			cancelScheduledRefresh();
+			const intoDone = columns?.find(
+				(col) => col.id === confirmation?.toColumnId,
+			)?.isDone;
 			const followUp = await watchColumnCards(
 				activeWorkspaceId,
 				columns?.find((col) => col.id === id),
 				"deleted",
+				intoDone ? new Set(confirmation?.moveCardIds) : undefined,
 			);
 			try {
-				await api.deleteColumn(activeWorkspaceId, id);
+				await api.deleteColumn(activeWorkspaceId, id, confirmation);
 			} catch (err) {
-				showToast(
-					deleteRefusal(err) ?? "Couldn't delete the column. Try again.",
-					"error",
-				);
-				// Rethrow so the confirm dialog can distinguish a failed deletion
-				// from a successful one and stay open for a retry.
+				// The dialog says why and stays open. A refusal means that the board
+				// may have changed, and its refresh was cancelled above.
+				void Promise.resolve(refresh()).catch(() => undefined);
 				throw err;
 			}
 			showToast("Column deleted", "success");

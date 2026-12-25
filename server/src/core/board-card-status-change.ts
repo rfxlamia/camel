@@ -93,6 +93,7 @@ export async function applyBoardCardStatusChange(
 		.where(
 			sql<boolean>`board_id IS NOT DISTINCT FROM ${destinationColumn.board_id}`,
 		)
+		.where("retired_at", "is", null)
 		.orderBy("position")
 		.orderBy("id")
 		.execute();
@@ -166,6 +167,7 @@ export async function applyBoardCardStatusChange(
 		])
 		.where("id", "=", toColumnId)
 		.where("workspace_id", "=", params.workspaceId)
+		.where("retired_at", "is", null)
 		.forUpdate()
 		.executeTakeFirst();
 	if (!target) return { kind: "not_found" };

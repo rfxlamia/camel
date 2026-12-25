@@ -1,7 +1,9 @@
 // #409: the append-only log of a running sprint, for every path that changes one
 // of its Tasks. Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-sprint-log.integration.test.ts
+
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 
 const { currentUser, mockPublishEvent } = vi.hoisted(() => ({
 	currentUser: { id: 0, username: "", displayName: "" },
@@ -252,7 +254,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the log of a sprint", () => {
 				},
 				() => [
 					() => h.patch(`/columns/${doing}`, { isDone: true }),
-					() => h.patch(`/columns/${doing}`, { isDone: false }),
+					// Done moves back, as the only Done column cannot be unmarked (#472).
+					() => h.patch(`/columns/${done}`, { isDone: true }),
 				],
 			],
 		];
@@ -432,7 +435,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the log of a sprint", () => {
 					await move(task.id, doing);
 					return task;
 				},
-				() => remove(`/columns/${doing}`),
+				() => deleteColumnAndCards(h.app, h.at(`/columns/${doing}`)),
 			],
 		];
 		it.each(

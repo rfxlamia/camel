@@ -2,6 +2,7 @@
 // cards in one transaction with versions, activity, and events (AC2b, AC4b).
 import "dotenv/config";
 import { describe, expect, it } from "vitest";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import {
 	addCard,
 	app,
@@ -43,6 +44,7 @@ async function columnRole(columnId: number) {
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("column statusRole patch", () => {
 	it("remaps live cards in the column in place with versions, activity and events", async () => {
+		await insertSpareColumns(WORKSPACE_ID);
 		const [inbox, doing] = await insertColumns([
 			{ title: "Inbox", position: 1000, isDone: false, statusRole: "backlog" },
 			{
@@ -111,6 +113,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("column statusRole patch", () => {
 	});
 
 	it("stamps a NULL started_at when a column becomes in_progress", async () => {
+		await insertSpareColumns(WORKSPACE_ID);
 		const [inbox] = await insertColumns([
 			{ title: "Inbox", position: 1000, isDone: false, statusRole: "backlog" },
 		]);
@@ -126,6 +129,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("column statusRole patch", () => {
 	});
 
 	it("stores a Done column's role without touching its cards, then lands there", async () => {
+		await insertSpareColumns(WORKSPACE_ID);
 		const [, finished] = await insertColumns([
 			{ title: "Inbox", position: 1000, isDone: false, statusRole: "backlog" },
 			{
@@ -157,6 +161,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("column statusRole patch", () => {
 	});
 
 	it("clears Done and sets the role in one request", async () => {
+		await insertSpareColumns(WORKSPACE_ID);
 		const [, finished] = await insertColumns([
 			{ title: "Inbox", position: 1000, isDone: false, statusRole: "backlog" },
 			{
@@ -192,6 +197,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("column statusRole patch", () => {
 	});
 
 	it("marks a column Done with a role, clearing the previous Done column", async () => {
+		await insertSpareColumns(WORKSPACE_ID);
 		const [inbox, finished] = await insertColumns([
 			{ title: "Inbox", position: 1000, isDone: false, statusRole: "backlog" },
 			{ title: "Finished", position: 2000, isDone: true, statusRole: "todo" },
@@ -213,6 +219,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("column statusRole patch", () => {
 	});
 
 	it("updates other fields alongside the role", async () => {
+		await insertSpareColumns(WORKSPACE_ID);
 		const [inbox] = await insertColumns([
 			{ title: "Inbox", position: 1000, isDone: false, statusRole: "backlog" },
 		]);

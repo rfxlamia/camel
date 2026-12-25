@@ -1,10 +1,7 @@
 // #476: opening work under completed ancestors asks first, then reopens them
 // all together with the change.
-import { sql } from "kysely";
 import { z } from "zod";
 import type { AuthUser } from "../auth.js";
-import { applyBoardCardStatusChange } from "../core/board-card-status-change.js";
-import { applyTrackerItemStatusChange } from "../core/tracker-item-status-change.js";
 import { type DBTransaction, db } from "../db/kysely.js";
 import {
 	type AncestorSubject,
@@ -12,10 +9,11 @@ import {
 	readCompletedAncestors,
 } from "./completed-ancestors.js";
 import {
-	recordEpicActivity,
-	statusIdForEpicState,
-	statusIdOfSlot,
-} from "./epic-state.js";
+	type ReopenedAncestor,
+	ReopenRefused,
+	reopenEpic,
+	reopenTask,
+} from "./reopen-ancestor.js";
 import { retryWhileBusy, TASKS_BUSY } from "./retry-while-busy.js";
 import { refusedByCompletedAncestor } from "./work-item-refusal.js";
 import {
@@ -43,13 +41,9 @@ export const reopenAncestorsField = z
 	.max(2, { error: REOPEN_MESSAGE })
 	.optional();
 
-export type ConfirmedAncestors = z.output<typeof reopenAncestorsField>;
+export type { ReopenedAncestor };
 
-export type ReopenedAncestor = CompletedAncestor & {
-	placed: boolean;
-	moved: boolean;
-	addedSignableAssignee?: number;
-};
+export type ConfirmedAncestors = z.output<typeof reopenAncestorsField>;
 
 /** The 409 body of a change that did not happen. */
 type RefusalBody = {
@@ -76,8 +70,6 @@ type Input<T> = {
 	succeeded: (result: T) => boolean;
 };
 
-type Actor = Pick<Input<unknown>, "workspaceId" | "actor">;
-
 /** Rolls the transaction back and answers with `outcome`. */
 class Abort<T> extends Error {
 	constructor(readonly outcome: AncestorOutcome<T>) {
@@ -91,89 +83,6 @@ function preview(ancestors: CompletedAncestor[]): RefusalBody {
 		code: "completed_ancestors",
 		ancestors,
 	};
-}
-
-async function reopenTask(
-	trx: DBTransaction,
-	{ workspaceId, actor }: Actor,
-	task: CompletedAncestor,
-	placed: boolean,
-): Promise<ReopenedAncestor> {
-	const change = { workspaceId, actor, version: task.version };
-	const inProgress = await statusIdOfSlot(trx, workspaceId, "in_progress");
-	if (!placed) {
-		const result = await applyTrackerItemStatusChange(trx, {
-			...change,
-			trackerItemId: task.id,
-			targetStatusId: inProgress,
-		});
-		if (result.kind !== "ok") throw new Error(`reopen task: ${result.kind}`);
-		return { ...task, placed, moved: false };
-	}
-	let result = await applyBoardCardStatusChange(trx, {
-		...change,
-		cardId: task.id,
-		targetStatusId: inProgress,
-	});
-	if (result.kind === "unmappable") {
-		result = await applyBoardCardStatusChange(trx, {
-			...change,
-			cardId: task.id,
-			targetStatusId: await statusIdOfSlot(trx, workspaceId, "backlog"),
-		});
-	}
-	if (result.kind === "unmappable") {
-		throw new Abort({
-			ok: false,
-			body: {
-				error: `${task.key} cannot be reopened: the board has no In Progress or Backlog column.`,
-				code: "status_column_unmappable",
-			},
-		});
-	}
-	if (result.kind === "wip") {
-		throw new Abort({
-			ok: false,
-			body: {
-				error: `${task.key} cannot be reopened: its column is at the WIP limit.`,
-				code: "wip_limit_reached",
-				reason: result.reason,
-			},
-		});
-	}
-	if (result.kind !== "ok") throw new Error(`reopen task: ${result.kind}`);
-	return {
-		...task,
-		placed,
-		moved: result.moved,
-		addedSignableAssignee: result.addedSignableAssignee,
-	};
-}
-
-async function reopenEpic(
-	trx: DBTransaction,
-	{ workspaceId, actor }: Actor,
-	epic: CompletedAncestor,
-	projectId: number,
-): Promise<ReopenedAncestor> {
-	await trx
-		.updateTable("cards")
-		.set({
-			status_id: await statusIdForEpicState(trx, workspaceId, "in_progress"),
-			version: sql`version + 1`,
-			updated_at: sql`now()`,
-		})
-		.where("id", "=", epic.id)
-		.execute();
-	await recordEpicActivity(
-		trx,
-		actor,
-		workspaceId,
-		"tracker_epic_updated",
-		{ ...epic, projectId },
-		{ changed: ["state"], from: "done", to: "in_progress" },
-	);
-	return { ...epic, placed: false, moved: false };
 }
 
 function sameAncestors(
@@ -253,6 +162,9 @@ export async function runWithAncestors<T>(
 				: { outcome };
 		} catch (error) {
 			if (error instanceof Abort) return { outcome: error.outcome };
+			if (error instanceof ReopenRefused) {
+				return { outcome: { ok: false, body: error.body } };
+			}
 			if (refusedByCompletedAncestor(error)) return { refusal: error };
 			throw error;
 		}

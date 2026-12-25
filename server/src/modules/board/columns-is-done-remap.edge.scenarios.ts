@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import {
 	addCard,
 	app,
@@ -22,6 +23,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 	"column is_done remapping — geometry and no-op behavior",
 	() => {
 		it("clears the last Done column and remaps according to final geometry", async () => {
+			await insertSpareColumns(WORKSPACE_ID);
 			const [inbox, finished] = await insertColumns([
 				{ title: "Inbox", position: 1000, isDone: false },
 				{ title: "Finished", position: 2000, isDone: true, statusRole: "todo" },
@@ -68,6 +70,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("lands a Done column with the default role on in_progress when cleared", async () => {
+			await insertSpareColumns(WORKSPACE_ID);
 			const [, finished] = await insertColumns([
 				{ title: "Inbox", position: 1000, isDone: false },
 				// Let the insert trigger choose the role: Done columns default to in_progress.
@@ -89,6 +92,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("does not bump unchanged cards and preserves soft-deleted cards", async () => {
+			await insertSpareColumns(WORKSPACE_ID);
 			const [inbox, , , done, stable] = await insertColumns([
 				{ title: "Inbox", position: 1000, isDone: false },
 				{ title: "Doing", position: 2000, isDone: false },

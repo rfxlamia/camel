@@ -28,6 +28,7 @@ export async function allocateCardIdentity(
 		.select("board_id")
 		.where("id", "=", input.columnId)
 		.where("workspace_id", "=", input.workspaceId)
+		.where("retired_at", "is", null)
 		.executeTakeFirstOrThrow();
 
 	const siblingColumns = await dbExec
@@ -35,6 +36,7 @@ export async function allocateCardIdentity(
 		.select(["id", "position", "is_done", "status_role"])
 		.where("workspace_id", "=", input.workspaceId)
 		.where(sql<boolean>`board_id IS NOT DISTINCT FROM ${destination.board_id}`)
+		.where("retired_at", "is", null)
 		.orderBy("position")
 		.orderBy("id")
 		.execute();

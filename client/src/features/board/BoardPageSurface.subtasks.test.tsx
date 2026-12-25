@@ -342,12 +342,35 @@ describe("Subtasks on the Board (#476)", () => {
 		expect(screen.getByText("Has Subtasks.")).toBeTruthy();
 	});
 
-	it("counts hidden Subtasks before a column is deleted", async () => {
+	it("lists hidden Subtasks before a column is deleted", async () => {
+		const listed = (id: number, title: string, type: "task" | "subtask") => ({
+			id,
+			key: `CAM-${id}`,
+			title,
+			type,
+			version: 3,
+			canceled: false,
+			holdsSubtasks: id === 2,
+		});
+		const load = vi.spyOn(api, "getColumnDeletion").mockResolvedValue({
+			token: "t",
+			column: { id: 2, title: "Doing", status: "In Progress" },
+			cards: [
+				listed(1, "Loose", "task"),
+				listed(2, "Launch", "task"),
+				listed(3, "Copy", "subtask"),
+			],
+			destinations: [],
+		});
 		await renderBoard({ shown: false });
 		fireEvent.click(doing().getByRole("button", { name: "Edit Doing column" }));
-		fireEvent.click(doing().getByRole("button", { name: "Delete column" }));
-		expect(screen.getByRole("dialog").textContent).toContain(
-			"This also permanently deletes 2 tasks and 1 subtask in this column",
-		);
+		await act(async () => {
+			fireEvent.click(doing().getByRole("button", { name: "Delete column" }));
+		});
+
+		expect(load).toHaveBeenCalledWith(7, 2);
+		const dialog = within(screen.getByRole("dialog"));
+		expect(dialog.getByText("Subtask CAM-3")).toBeTruthy();
+		expect(dialog.getByText("Copy", { exact: false })).toBeTruthy();
 	});
 });

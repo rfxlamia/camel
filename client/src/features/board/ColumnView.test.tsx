@@ -540,22 +540,6 @@ describe("ColumnSettings color shuffle", () => {
 	});
 });
 
-describe("ColumnSettings isDone tip", () => {
-	it("shows a copy-only tip when clearing a Done column", () => {
-		const { onUpdate } = openSettings(makeColumn({ isDone: true }));
-		fireEvent.change(screen.getByRole("combobox", { name: "Status" }), {
-			target: { value: "in_progress" },
-		});
-
-		expect(
-			screen.getByText(
-				/Clearing the last Done column is allowed; saving remains available/i,
-			),
-		).toBeTruthy();
-		expect(onUpdate).not.toHaveBeenCalled();
-	});
-});
-
 describe("ColumnSettings saved color and clear", () => {
 	const SAVED = "oklch(88% 0.09 47.3)";
 

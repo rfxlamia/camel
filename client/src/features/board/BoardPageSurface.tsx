@@ -20,6 +20,7 @@ import { BoardToolbar } from "./BoardToolbar";
 import { filterColumnCards } from "./boardCardFilters";
 import { type TimelineTask, unplacedTimelineTask } from "./boardTimelineModel";
 import type { CardSaveHandler } from "./CardView";
+import { ColumnGapWarning } from "./ColumnGapWarning";
 import { columnsOfTasks, columnTasks } from "./columnTasks";
 import { WorkspaceBoardList } from "./UnifiedBoardList";
 import { useBoardDragInteractions } from "./useBoardDragInteractions";
@@ -211,6 +212,13 @@ export function BoardPageSurface({
 						noMatches={boardViewMode !== "list" && noMatches}
 						focusAfterClearRef={filterTriggerRef}
 						sprints={sprints.options}
+					/>
+				)}
+
+				{!project && hasBoardColumns && columns && (
+					<ColumnGapWarning
+						columns={columns}
+						onUpdateColumn={actions.onUpdateColumn}
 					/>
 				)}
 

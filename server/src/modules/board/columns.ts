@@ -14,16 +14,15 @@ import {
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { validateColumnName } from "../../validators/input-length.js";
 import { columnIdParam } from "./board-schemas.js";
-import {
-	deleteColumnWithStatusRemap,
-	updateColumnWithStatusRemap,
-} from "./column-is-done-remap.js";
+import { columnDeletionRouter } from "./column-deletion-routes.js";
+import { updateColumnWithStatusRemap } from "./column-is-done-remap.js";
 import { parseColumnPatch } from "./column-patch-parse.js";
 import { RETURNING_COLUMNS } from "./column-returning.js";
 import { columnsBatchRouter } from "./columns-batch.js";
 
 export const columnsRouter = Router({ mergeParams: true });
 columnsRouter.use(columnsBatchRouter);
+columnsRouter.use(columnDeletionRouter);
 
 columnsRouter.post("/columns", requireWorkspaceMember, async (req, res) => {
 	const { workspaceId } = req.workspace!;
@@ -48,7 +47,7 @@ columnsRouter.post("/columns", requireWorkspaceMember, async (req, res) => {
 			.values({
 				title: titleValidation.trimmed as string,
 				workspace_id: workspaceId,
-				position: sql<number>`COALESCE((SELECT MAX(position) FROM columns WHERE workspace_id = ${workspaceId}), 0) + ${POSITION_GAP}`,
+				position: sql<number>`COALESCE((SELECT MAX(position) FROM columns WHERE workspace_id = ${workspaceId} AND retired_at IS NULL), 0) + ${POSITION_GAP}`,
 				status_role: statusRole,
 			})
 			.returning(RETURNING_COLUMNS)
@@ -95,6 +94,9 @@ columnsRouter.patch(
 			if (result.kind === "not_found") {
 				return res.status(404).json({ error: "column not found" });
 			}
+			if (result.kind === "required_column") {
+				return res.status(409).json({ error: result.error, code: result.kind });
+			}
 
 			for (const event of result.cardEvents) {
 				await publishEvent(workspaceId, { ...event, actor: req.user! });
@@ -122,6 +124,7 @@ columnsRouter.patch(
 				.set(patchFields)
 				.where("id", "=", id)
 				.where("workspace_id", "=", workspaceId)
+				.where("retired_at", "is", null)
 				.returning(RETURNING_COLUMNS)
 				.executeTakeFirst();
 			if (!column) return undefined;
@@ -150,41 +153,5 @@ columnsRouter.patch(
 			},
 		} as BoardEvent);
 		res.json(updated);
-	},
-);
-
-columnsRouter.delete(
-	"/columns/:id",
-	requireWorkspaceMember,
-	async (req, res) => {
-		const { workspaceId } = req.workspace!;
-
-		const parsedId = parseWith(columnIdParam, req.params.id);
-		if (!parsedId.ok) return sendValidationError(res, parsedId.body);
-		const id = parsedId.data;
-		const result = await deleteColumnWithStatusRemap({
-			workspaceId,
-			columnId: id,
-			actor: req.user!,
-		});
-		if (result.kind === "not_found") {
-			return res.status(404).json({ error: "column not found" });
-		}
-		if (result.kind === "has_parent_tasks") {
-			return res.status(409).json({
-				error:
-					"This column has tasks with Subtasks. Move those tasks to another column first.",
-				code: "column_has_parent_tasks",
-			});
-		}
-		for (const event of result.cardEvents) {
-			await publishEvent(workspaceId, { ...event, actor: req.user! });
-		}
-		await publishEvent(workspaceId, {
-			type: "column.deleted",
-			actor: req.user!,
-			payload: { columnTitle: result.deletedTitle },
-		} as BoardEvent);
-		res.status(204).end();
 	},
 );

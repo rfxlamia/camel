@@ -1,7 +1,9 @@
 // #413: several sprints through their whole life, then edits and deletion.
 // Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-sprint-reports.integration.test.ts
+
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 
 const { currentUser, mockPublishEvent } = vi.hoisted(() => ({
 	currentUser: { id: 0, username: "", displayName: "" },
@@ -39,6 +41,7 @@ vi.mock("../../auth.js", async (importOriginal) => {
 
 import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import { createEstimateHarness } from "./estimate-harness.test-support.js";
 import { q } from "./subtask-harness.test-support.js";
 
@@ -165,6 +168,7 @@ afterAll(async () => {
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("sprint reports", () => {
 	it("stay as they were after finished Tasks are edited and deleted", async () => {
+		await insertSpareColumns(h.fx.workspaceId);
 		// Sprint 1: every kind of change, over four days, ended on its end date.
 		const first = await plan("2099-01-01");
 		const second = await plan("2099-01-01");
@@ -292,11 +296,15 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("sprint reports", () => {
 		expect((await request(h.app).delete(h.at(`/cards/${e.id}`))).status).toBe(
 			204,
 		);
-		// Deleting the column removes the Tasks still in it for good.
-		expect((await request(h.app).delete(h.at(`/columns/${done}`))).status).toBe(
-			204,
-		);
-		expect(await q("SELECT 1 FROM cards WHERE id = $1", [g.id])).toEqual([]);
+		// Deleting the column deletes the Tasks still in it.
+		expect(
+			(await deleteColumnAndCards(h.app, h.at(`/columns/${done}`))).status,
+		).toBe(204);
+		expect(
+			await q("SELECT 1 FROM cards WHERE id = $1 AND deleted_at IS NULL", [
+				g.id,
+			]),
+		).toEqual([]);
 		// Every row is at 20:00 UTC, which is the next day in Tokyo.
 		await q(
 			`INSERT INTO workspace_settings (workspace_id, timezone)
