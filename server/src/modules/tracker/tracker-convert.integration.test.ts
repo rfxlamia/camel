@@ -189,6 +189,14 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("Task to Subtask", () => {
 		);
 	});
 
+	it("drops its place in the No sprint order", async () => {
+		const parent = await h.task("Parent");
+		const task = await h.task("Child");
+		await q("UPDATE cards SET sprint_position = 5 WHERE id = $1", [task.id]);
+		await convert(task, { to: "subtask", parentId: parent.id });
+		expect((await stored(task.id)).sprint_position).toBeNull();
+	});
+
 	it("refuses while it has Subtasks, unless they become Tasks", async () => {
 		const parent = await h.task("Parent");
 		const task = await h.task("Middle");

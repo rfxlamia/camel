@@ -121,12 +121,13 @@ async function announce(req: Request, changed: Converted[], key: string) {
 	const { workspaceId } = req.workspace!;
 	const actor = req.user!;
 	const prefix = key.slice(0, key.lastIndexOf("-"));
-	for (const { id, placed, number } of changed) {
+	for (const { id, placed, joined, number } of changed) {
 		await publishEvent(
 			workspaceId,
 			placed
 				? {
-						type: "card.updated",
+						// The key lets a client that once dropped the card take it back.
+						type: joined ? "card.created" : "card.updated",
 						actor,
 						cardId: id,
 						payload: { key: `${prefix}-${number}` },

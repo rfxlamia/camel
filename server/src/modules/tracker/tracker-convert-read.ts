@@ -25,6 +25,7 @@ function lockCards(trx: DBTransaction, workspaceId: number) {
 			"c.parent_id",
 			"c.column_id",
 			"c.time_source",
+			"c.status_id",
 			"c.deleted_at",
 		])
 		.where("c.workspace_id", "=", workspaceId)
@@ -52,6 +53,13 @@ export const lockById = (trx: DBTransaction, workspaceId: number, id: number) =>
 		.where("c.id", "=", id)
 		.where("c.deleted_at", "is", null)
 		.executeTakeFirst();
+
+/** The Tasks of an Epic, also the deleted ones. */
+export const lockByEpic = (
+	trx: DBTransaction,
+	workspaceId: number,
+	epicId: number,
+) => lockCards(trx, workspaceId).where("c.epic_id", "=", epicId).execute();
 
 /** Also the deleted ones, which can come back. */
 export const lockSubtasks = (

@@ -1,9 +1,11 @@
 // #556: the writes of a conversion. The database refuses a change of type or
 // parent for every card this transaction has not listed (see `card_may_convert`).
-import { sql } from "kysely";
+import { type RawBuilder, sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { POSITION_GAP } from "../../core/position.js";
 import type { DBTransaction } from "../../db/kysely.js";
+import { addCardAssignee } from "../../lib/card-assignees.js";
+import { recordEpicActivity } from "../../lib/epic-state.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
@@ -17,7 +19,18 @@ export type Change = {
 	parentId: number | null;
 	projectId: number | null;
 	epicId: number | null;
+	phaseId: number | null;
 	sprintId: number | null;
+	/** Left out, the column, its position and the times stay. */
+	columnId?: number | null;
+	position?: RawBuilder<number>;
+	statusId?: number;
+	doneAt?: RawBuilder<Date> | null;
+	completedAt?: null;
+	/** Added with the column, when it names one. */
+	assigneeId?: number | null;
+	/** The card's key, for the activity of an Epic. */
+	key?: string;
 };
 
 export type ConversionWrite = {
@@ -29,8 +42,16 @@ export type ConversionWrite = {
 	unlink: { card: Card; links: Parameters<typeof removeTaskLinks>[2] }[];
 };
 
-/** What a written card needs announced. */
-export type Converted = { id: number; placed: boolean; number: number | null };
+/** What a written card needs announced; `joined` came onto the board. */
+export type Converted = {
+	id: number;
+	placed: boolean;
+	joined: boolean;
+	number: number | null;
+};
+
+const columnAfter = ({ card, columnId }: Change) =>
+	columnId === undefined ? card.column_id : columnId;
 
 const permit = (trx: DBTransaction, ids: number[]) =>
 	sql`SELECT set_config('camel.convert_cards', ${ids.join(",")}, true)`.execute(
@@ -51,12 +72,14 @@ async function writeCard(
 	workspaceId: number,
 	change: Change,
 ) {
-	const { card, type, parentId, projectId, epicId, sprintId } = change;
+	const { card, type, parentId, projectId, epicId, phaseId, sprintId } = change;
 	const moved = card.sprint_id !== sprintId;
 	// A card without a column is ranked in its List bucket; it gets a new one.
 	const rank =
-		card.column_id === null && card.deleted_at === null
-			? await endOfBucketPosition(trx, workspaceId, projectId, null)
+		columnAfter(change) === null &&
+		card.deleted_at === null &&
+		type !== card.item_type
+			? await endOfBucketPosition(trx, workspaceId, projectId, phaseId)
 			: undefined;
 	await trx
 		.updateTable("cards")
@@ -65,13 +88,19 @@ async function writeCard(
 			parent_id: parentId,
 			project_id: projectId,
 			epic_id: epicId,
-			// A Subtask and an Epic have neither; a new Task starts without a phase.
-			phase_id: null,
+			phase_id: phaseId,
 			sprint_id: sprintId,
 			...(moved && {
 				sprint_position:
 					sprintId === null ? null : await endOfSprint(trx, sprintId),
 			}),
+			// Only a Task has a place on Planning, also outside a sprint.
+			...(type !== "task" && { sprint_position: null }),
+			...(change.columnId !== undefined && { column_id: change.columnId }),
+			...(change.position && { position: change.position }),
+			...(change.statusId !== undefined && { status_id: change.statusId }),
+			...(change.doneAt !== undefined && { done_at: change.doneAt }),
+			...(change.completedAt !== undefined && { completed_at: null }),
 			...(type !== "task" && { time_source: "assignees" }),
 			...(rank !== undefined && { plan_position: rank }),
 			version: sql`version + 1`,
@@ -84,14 +113,32 @@ async function writeCard(
 async function record(
 	trx: DBTransaction,
 	{ workspaceId, actor }: ConversionWrite,
-	{ card, type }: Change,
+	change: Change,
 ) {
+	const { card, type } = change;
+	const columnId = columnAfter(change);
 	const details = {
-		changed: ["type"],
-		fromType: card.item_type,
-		toType: type,
+		changed: [type === card.item_type ? "epic" : "type"],
+		...(type !== card.item_type && {
+			fromType: card.item_type,
+			toType: type,
+		}),
 	};
-	if (card.column_id === null) {
+	if (type === "epic") {
+		await recordEpicActivity(
+			trx,
+			actor,
+			workspaceId,
+			"tracker_epic_updated",
+			{
+				id: card.id,
+				key: change.key!,
+				title: card.title,
+				projectId: change.projectId!,
+			},
+			details,
+		);
+	} else if (columnId === null) {
 		await recordTrackerItemActivity(
 			trx,
 			actor,
@@ -102,6 +149,7 @@ async function record(
 	} else {
 		await recordActivity(trx, actor, workspaceId, "update", {
 			cardId: card.id,
+			toColumnId: columnId,
 			payload: { cardTitle: card.title, ...details },
 		});
 	}
@@ -125,14 +173,20 @@ export async function writeConversion(
 		trx,
 		changes.map(({ card }) => card.id),
 	);
-	for (const change of changes) await writeCard(trx, workspaceId, change);
+	for (const change of changes) {
+		await writeCard(trx, workspaceId, change);
+		if (change.assigneeId != null) {
+			await addCardAssignee(trx, change.card.id, change.assigneeId);
+		}
+	}
 	await permit(trx, []);
 	// Deleted cards change too, unseen.
 	const live = changes.filter(({ card }) => card.deleted_at === null);
 	for (const change of live) await record(trx, write, change);
-	return live.map(({ card }) => ({
-		id: card.id,
-		placed: card.column_id !== null,
-		number: card.key_number,
+	return live.map((change) => ({
+		id: change.card.id,
+		placed: columnAfter(change) !== null,
+		joined: change.card.column_id === null && columnAfter(change) !== null,
+		number: change.card.key_number,
 	}));
 }

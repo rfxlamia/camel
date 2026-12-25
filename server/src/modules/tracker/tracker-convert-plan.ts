@@ -1,6 +1,9 @@
 // #556: what each conversion between Task and Subtask changes, and what its
-// preview says. Nothing is written here.
+// preview says; `tracker-convert-epic.ts` does the Epic ones. Nothing is written
+// here.
 import type { DBTransaction } from "../../db/kysely.js";
+import { planEpic } from "./tracker-convert-epic.js";
+import { planFromEpic } from "./tracker-convert-from-epic.js";
 import {
 	type Card,
 	currentSprint,
@@ -34,7 +37,7 @@ export type Plan =
 export const UNSUPPORTED = "This conversion is not supported.";
 const PARENT_MESSAGE = "Choose a Task from this task's project.";
 
-type Input = {
+export type PlanInput = {
 	trx: DBTransaction;
 	names: Names;
 	workspaceId: number;
@@ -47,10 +50,25 @@ async function columnLine(names: Names, card: Card) {
 	return column ? `Column: ${column.title} (stays)` : "No column (stays)";
 }
 
-const named = (label: string, name: string | null | undefined) =>
+export const named = (label: string, name: string | null | undefined) =>
 	name ? `${label}: ${name}` : null;
 
-async function planSubtask(input: Input): Promise<Plan> {
+/** WIP notes for Subtasks that become Tasks where they are (D4). */
+export async function promotedOverLimit(
+	{ trx, names, card }: PlanInput,
+	promoted: Card[],
+) {
+	const warnings: (string | null)[] = [];
+	for (const columnId of new Set(promoted.map((sub) => sub.column_id))) {
+		const added = promoted.filter((sub) => sub.column_id === columnId).length;
+		// The card itself stops counting as a Task of its column.
+		const left = columnId === card.column_id ? 1 : 0;
+		warnings.push(await overLimit(trx, names, columnId, added - left));
+	}
+	return warnings;
+}
+
+async function planSubtask(input: PlanInput): Promise<Plan> {
 	const { trx, names, workspaceId, card, request } = input;
 	const { parentId } = request;
 	if (parentId === undefined) {
@@ -84,6 +102,7 @@ async function planSubtask(input: Input): Promise<Plan> {
 		parentId: null,
 		projectId: card.project_id,
 		epicId: card.epic_id,
+		phaseId: null,
 		sprintId: sub.deleted_at === null ? (sprint?.id ?? null) : null,
 	}));
 	const parentSprint = await currentSprint(trx, parent.sprint_id);
@@ -122,17 +141,10 @@ async function planSubtask(input: Input): Promise<Plan> {
 				: null,
 		]),
 	];
-	const warnings: (string | null)[] = [];
-	for (const columnId of new Set(live.map((sub) => sub.column_id))) {
-		const added = live.filter((sub) => sub.column_id === columnId).length;
-		// The card itself stops counting as a Task of its column.
-		const left = columnId === card.column_id ? 1 : 0;
-		warnings.push(await overLimit(trx, names, columnId, added - left));
-	}
 	return {
 		kind: "plan",
 		groups,
-		notes: group("Note", warnings),
+		notes: group("Note", await promotedOverLimit(input, live)),
 		write: {
 			// The Subtasks first, while the card is still their Task.
 			changes: [
@@ -143,6 +155,7 @@ async function planSubtask(input: Input): Promise<Plan> {
 					parentId: parent.id,
 					projectId: null,
 					epicId: null,
+					phaseId: null,
 					sprintId: null,
 				},
 			],
@@ -151,7 +164,7 @@ async function planSubtask(input: Input): Promise<Plan> {
 	};
 }
 
-async function planTask(input: Input): Promise<Plan> {
+async function planTask(input: PlanInput): Promise<Plan> {
 	const { trx, names, workspaceId, card } = input;
 	const parent = await lockById(trx, workspaceId, card.parent_id!);
 	if (!parent) return { kind: "invalid", error: UNSUPPORTED };
@@ -189,6 +202,7 @@ async function planTask(input: Input): Promise<Plan> {
 					parentId: null,
 					projectId: parent.project_id,
 					epicId: parent.epic_id,
+					phaseId: null,
 					sprintId: sprint?.id ?? null,
 				},
 			],
@@ -197,13 +211,19 @@ async function planTask(input: Input): Promise<Plan> {
 	};
 }
 
-export async function planConversion(input: Input): Promise<Plan> {
+export async function planConversion(input: PlanInput): Promise<Plan> {
 	const { card, request } = input;
 	if (card.item_type === "task" && request.to === "subtask") {
 		return planSubtask(input);
 	}
 	if (card.item_type === "subtask" && request.to === "task") {
 		return planTask(input);
+	}
+	if (card.item_type === "task" && request.to === "epic") {
+		return planEpic(input);
+	}
+	if (card.item_type === "epic" && request.to === "task") {
+		return planFromEpic(input);
 	}
 	return { kind: "invalid", error: UNSUPPORTED };
 }
