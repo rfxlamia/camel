@@ -165,7 +165,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			}
 		});
 
-		it("stays the same when a card is deleted or becomes an Epic (#555)", async () => {
+		it("keeps every entry after delete and conversion, without the deleted title (#555)", async () => {
 			await seedMerged();
 			const card = await idFor(
 				"SELECT id FROM cards WHERE workspace_id = $1 AND key_number = 1",
@@ -180,7 +180,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			);
 			await insertEvent("comment_added", card, { commentId: 1 });
 			await insertEvent("create", other, { cardTitle: "Other card" });
-			// Entries that recorded the old title must not fall back to it.
+			// After a rename, the current title differs from the recorded ones.
 			await pool.query(
 				"UPDATE cards SET title = title || ', renamed' WHERE id = ANY($1)",
 				[[card, other]],
@@ -208,13 +208,50 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					 COMMIT`,
 				);
 			const before = await feeds();
+			// Deleted cards fall back to the payload title, or to none.
+			const without = (titles: Record<string, string>) => {
+				const strip = (value: string | null) =>
+					value === null ? null : (titles[value] ?? value);
+				return {
+					board: {
+						events: before.board.events.map(
+							(e: { type: string; cardTitle: string }) => ({
+								...e,
+								cardTitle:
+									e.type === "comment_added" && e.cardTitle in titles
+										? null
+										: strip(e.cardTitle),
+							}),
+						),
+					},
+					unified: {
+						events: before.unified.events.map(
+							(e: {
+								source: string;
+								title: string;
+								payload: { commentId?: number } | null;
+							}) => ({
+								...e,
+								title:
+									e.payload?.commentId && e.title in titles
+										? null
+										: e.source === "board"
+											? strip(e.title)
+											: e.title,
+							}),
+						),
+					},
+				};
+			};
+			const otherGone = { "Other card, renamed": "Other card" };
+			const bothGone = { ...otherGone, "Board card, renamed": "Board card" };
 
 			await toEpic(card);
 			await remove(other);
-			expect(await feeds()).toEqual(before);
+			expect(await feeds()).toEqual(without(otherGone));
 			await remove(card);
 			await toEpic(other);
-			expect(await feeds()).toEqual(before);
+			expect(await feeds()).toEqual(without(bothGone));
 		});
 	},
 );

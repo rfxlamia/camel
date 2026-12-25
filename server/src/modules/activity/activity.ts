@@ -10,7 +10,9 @@ function activitySelect() {
 	return db
 		.selectFrom("card_events as e")
 		.leftJoin("users as u", "u.id", "e.actor_id")
-		.leftJoin("cards as c", "c.id", "e.card_id")
+		.leftJoin("cards as c", (join) =>
+			join.onRef("c.id", "=", "e.card_id").on("c.deleted_at", "is", null),
+		)
 		.leftJoin("columns as fc", "fc.id", "e.from_column_id")
 		.leftJoin("columns as tc", "tc.id", "e.to_column_id")
 		.select([

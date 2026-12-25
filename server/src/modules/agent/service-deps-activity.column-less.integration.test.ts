@@ -160,7 +160,7 @@ describe.skipIf(!runIntegration)(
 			expect(items.map((i) => i.type)).toEqual(["create"]);
 		});
 
-		it("keeps the card title on events of a deleted card (#555)", async () => {
+		it("keeps the entry of a deleted card without its title (#555)", async () => {
 			const board = fixture.boardIds[1]!;
 			await pool.query(
 				"INSERT INTO card_events (workspace_id, card_id, actor_id, event_type, payload) VALUES ($1, $2, $3, 'comment_added', '{}')",
@@ -171,7 +171,7 @@ describe.skipIf(!runIntegration)(
 			]);
 
 			const items = await activityDeps.fetchActivityEvents!(WORKSPACE_ID, 50);
-			expect(items.map((i) => i.cardTitle)).toEqual(["Card 2"]);
+			expect(items.map((i) => i.cardTitle)).toEqual([null]);
 		});
 	},
 );

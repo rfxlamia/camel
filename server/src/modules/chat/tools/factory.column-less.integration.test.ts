@@ -177,7 +177,7 @@ describe.skipIf(!runIntegration)("chat column-less scope (integration)", () => {
 		expect(result.content).toContain("create");
 	});
 
-	it("keeps the card title on events of a deleted card (#555)", async () => {
+	it("keeps the entry of a deleted card without its title (#555)", async () => {
 		const board = fixture.boardIds[1]!;
 		await pool.query(
 			"INSERT INTO card_events (workspace_id, card_id, actor_id, event_type, payload) VALUES ($1, $2, $3, 'comment_added', '{}')",
@@ -189,7 +189,7 @@ describe.skipIf(!runIntegration)("chat column-less scope (integration)", () => {
 
 		const result = await makeTool().execute({ data_types: ["activity"] });
 		expect(JSON.parse(result.content).activity).toEqual([
-			expect.objectContaining({ cardTitle: "Card 2" }),
+			expect.objectContaining({ cardTitle: null }),
 		]);
 	});
 });

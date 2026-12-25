@@ -161,9 +161,9 @@ export async function getUnifiedWorkspaceActivity(
 	limit: number,
 ): Promise<UnifiedActivityEvent[]> {
 	// One table: source is "tracker" for item-less events and column-less items,
-	// otherwise "board". A deleted card keeps its source and title, and so does a
-	// card that left the board later: `card_flow_absences` says it was on it then
-	// (#555).
+	// otherwise "board". A deleted card keeps its source, and so does a card that
+	// left the board later: `card_flow_absences` says it was on it then (#555).
+	// The title of a deleted card stays hidden.
 	const result = await sql<UnifiedActivityRow>`
 		SELECT
 			CASE WHEN (c.id IS NULL OR c.column_id IS NULL) AND NOT EXISTS (
@@ -177,7 +177,7 @@ export async function getUnifiedWorkspaceActivity(
 			e.created_at,
 			u.username,
 			u.display_name,
-			c.title AS current_title,
+			CASE WHEN c.deleted_at IS NULL THEN c.title END AS current_title,
 			fc.title AS from_column_title,
 			tc.title AS to_column_title
 		FROM card_events e
