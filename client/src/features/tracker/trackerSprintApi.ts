@@ -101,6 +101,15 @@ export type SprintReport = {
 			overloaded: boolean;
 		}[];
 	} | null;
+	/** Calculated by the server; nobody sets it. */
+	health: {
+		state: "on_track" | "at_risk" | "off_track" | "insufficient_data";
+		timePercent: number;
+		/** Time passed minus Tasks completed, in points; null without Tasks. */
+		gap: number | null;
+		openTasks: number;
+		overloaded: string[];
+	};
 };
 
 export function createTrackerSprintApi(request: ApiRequest) {

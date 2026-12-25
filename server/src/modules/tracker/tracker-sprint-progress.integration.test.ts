@@ -132,6 +132,13 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				},
 				effort: null,
 				capacity: { from: day(0), to: day(7), members: [] },
+				health: {
+					state: "on_track",
+					timePercent: 20,
+					gap: -30,
+					openTasks: 1,
+					overloaded: [],
+				},
 			});
 		});
 
@@ -241,6 +248,17 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				eligible: 0,
 				completed: 0,
 				percent: null,
+			});
+			expect(res.body.health.state).toBe("insufficient_data");
+
+			await q(
+				"UPDATE cards SET sprint_id = $2, sprint_position = 1 WHERE id = $1",
+				[(await h.task("Late")).id, sprint],
+			);
+			expect((await report()).body.health).toMatchObject({
+				state: "off_track",
+				gap: 100,
+				openTasks: 1,
 			});
 		});
 

@@ -169,6 +169,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("a sprint's capacity", () => {
 			].sort(),
 		);
 
+		const { health } = await report();
+		expect(health.gap).toBeLessThanOrEqual(25);
+		expect(health.overloaded).toEqual(["Adi", "Budi"]);
+		expect(health.state).not.toBe("on_track");
+
 		// Overload warns: assigning more work still succeeds.
 		const more = await taskIn("More");
 		const res = await h.patch(`/cards/${more.id}`, {
@@ -233,6 +238,18 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("a sprint's capacity", () => {
 			plannedMinutes: 0,
 			unestimated: 1,
 			overloaded: false,
+		});
+	});
+
+	it("turns an on-time sprint into at risk when someone is overloaded", async () => {
+		sprint = await plan(day(0), day(13));
+		await give(await taskIn("Big"), h.budi, 500_000);
+		await hours(h.budi, 600);
+		await start();
+		expect((await report()).health).toMatchObject({
+			state: "at_risk",
+			gap: 0,
+			overloaded: ["Budi"],
 		});
 	});
 

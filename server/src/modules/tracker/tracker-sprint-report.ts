@@ -12,7 +12,9 @@ import {
 	type EffortProgress,
 	effortProgress,
 	type SprintDays,
+	type SprintHealth,
 	sprintDays,
+	sprintHealth,
 	type TaskProgress,
 	taskProgress,
 } from "./tracker-sprint-progress.js";
@@ -26,6 +28,7 @@ export type SprintReport = {
 	effort: EffortProgress | null;
 	/** Null once overdue: no days are left. */
 	capacity: SprintCapacity | null;
+	health: SprintHealth;
 };
 
 /** The running sprint of a live project of this workspace that plans in them. */
@@ -95,9 +98,14 @@ export async function sprintReport(
 					{ id: sprint.id, startDate: startDate!, endDate: endDate! },
 					today,
 				);
+	const progress = taskProgress(tasks);
+	const overloaded = (capacity?.members ?? [])
+		.filter((member) => member.overloaded)
+		.map((member) => member.displayName);
 	return {
 		days,
-		progress: taskProgress(tasks),
+		progress,
+		health: sprintHealth({ days, progress, overloaded }),
 		commitment: commitment(committed, tasks),
 		capacity,
 		effort:

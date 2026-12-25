@@ -3,6 +3,7 @@ import {
 	commitment,
 	effortProgress,
 	sprintDays,
+	sprintHealth,
 	taskProgress,
 } from "./tracker-sprint-progress.js";
 
@@ -152,6 +153,65 @@ describe("effortProgress", () => {
 			totalMinutes: null,
 			missing: 1,
 			percent: null,
+		});
+	});
+});
+
+describe("sprintHealth", () => {
+	/** A 100 day sprint, so that elapsed days are the time percentage. */
+	const health = (
+		elapsed: number,
+		completed: number,
+		{ eligible = 100, overdueBy = 0, overloaded = [] as string[] } = {},
+	) =>
+		sprintHealth({
+			days: { total: 100, elapsed, remaining: 100 - elapsed, overdueBy },
+			progress: {
+				eligible,
+				completed,
+				percent: eligible > 0 ? Math.floor((completed * 100) / eligible) : null,
+			},
+			overloaded,
+		});
+
+	it.each([
+		[10, "on_track"],
+		[11, "at_risk"],
+		[25, "at_risk"],
+		[26, "off_track"],
+	])("a gap of %i points is %s", (gap, state) => {
+		expect(health(50, 50 - gap)).toMatchObject({ state, gap });
+	});
+
+	it("is on track when ahead of time", () => {
+		expect(health(20, 60)).toMatchObject({ state: "on_track", gap: -40 });
+	});
+
+	it("is at risk when someone is overloaded, unless it is worse", () => {
+		const overloaded = ["Ana"];
+		expect(health(50, 50, { overloaded }).state).toBe("at_risk");
+		expect(health(50, 0, { overloaded }).state).toBe("off_track");
+	});
+
+	it("is off track when overdue with open Tasks only", () => {
+		const late = { overdueBy: 1 };
+		expect(health(100, 95, late)).toMatchObject({
+			state: "off_track",
+			gap: 5,
+			openTasks: 5,
+		});
+		expect(health(100, 100, late).state).toBe("on_track");
+	});
+
+	it("has too little to judge without eligible Tasks", () => {
+		expect(
+			health(100, 0, { eligible: 0, overdueBy: 3, overloaded: ["Ana"] }),
+		).toEqual({
+			state: "insufficient_data",
+			timePercent: 100,
+			gap: null,
+			openTasks: 0,
+			overloaded: ["Ana"],
 		});
 	});
 });

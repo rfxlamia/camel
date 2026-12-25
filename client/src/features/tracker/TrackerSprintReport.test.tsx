@@ -37,6 +37,13 @@ const report = (
 	},
 	effort,
 	capacity: null,
+	health: {
+		state: "on_track",
+		timePercent: 50,
+		gap: -16,
+		openTasks: 1,
+		overloaded: [],
+	},
 });
 
 const view = (signal: unknown = 1) => (
@@ -57,6 +64,7 @@ describe("the report of a running sprint", () => {
 		await open();
 		expect(apiMock.getSprintProgress).toHaveBeenCalledWith(7, 61);
 		expect(screen.getByText("5 days left")).toBeTruthy();
+		expect(screen.getByText("On track")).toBeTruthy();
 		expect(screen.getByText("2 of 3 tasks done")).toBeTruthy();
 		expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(
 			"66",

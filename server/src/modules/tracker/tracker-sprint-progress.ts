@@ -121,6 +121,37 @@ export function effortProgress(
 	};
 }
 
+export type SprintHealth = {
+	state: "on_track" | "at_risk" | "off_track" | "insufficient_data";
+	timePercent: number;
+	/** Time passed minus Tasks completed, in points; null without Tasks. */
+	gap: number | null;
+	openTasks: number;
+	/** Names of the people whose planned effort is above capacity. */
+	overloaded: string[];
+};
+
+/** The worst state that matches, by the product owner's thresholds (#411). */
+export function sprintHealth({
+	days,
+	progress,
+	overloaded,
+}: {
+	days: SprintDays;
+	progress: TaskProgress;
+	overloaded: string[];
+}): SprintHealth {
+	const timePercent = percentOf(days.elapsed, days.total);
+	const gap = progress.percent === null ? null : timePercent - progress.percent;
+	const openTasks = progress.eligible - progress.completed;
+	const state = (): SprintHealth["state"] => {
+		if (gap === null) return "insufficient_data";
+		if (gap > 25 || (days.overdueBy > 0 && openTasks > 0)) return "off_track";
+		return gap > 10 || overloaded.length > 0 ? "at_risk" : "on_track";
+	};
+	return { state: state(), timePercent, gap, openTasks, overloaded };
+}
+
 /** Completed over not canceled, by status category as a sprint's history. */
 export function taskProgress(
 	tasks: readonly { category: string | null }[],

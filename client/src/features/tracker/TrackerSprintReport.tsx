@@ -2,6 +2,7 @@ import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { formatMinutes } from "./estimateTime";
 import TrackerProgressBar from "./TrackerProgressBar";
 import { TrackerSprintCapacity } from "./TrackerSprintCapacity";
+import { TrackerSprintHealth } from "./TrackerSprintHealth";
 import type { SprintReport } from "./trackerSprintApi";
 import { useSprintReport } from "./useSprintReport";
 
@@ -107,6 +108,10 @@ export function TrackerSprintReport({
 	const { remaining, overdueBy } = report.days;
 	return (
 		<div className="mt-2 flex flex-col gap-2 border-line border-t pt-2">
+			<TrackerSprintHealth
+				health={report.health}
+				donePercent={report.progress.percent}
+			/>
 			<p className="font-semibold text-content text-sm tabular-nums">
 				{overdueBy > 0
 					? `Overdue by ${days(overdueBy)}`
