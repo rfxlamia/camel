@@ -162,6 +162,7 @@ function Planning() {
 		<TrackerPlanningPanel
 			workspaceId={7}
 			project={data.project}
+			projects={[]}
 			items={data.projectItems}
 			itemsByPhase={data.itemsByPhase}
 			statuses={data.statuses}

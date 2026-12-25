@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { buttonPrimaryClass, buttonSecondaryClass } from "./atomClasses";
 import { ModalDialog } from "./ModalDialog";
-import { MoveTaskText, moveTitle } from "./MoveTaskText";
+import { MoveTaskText, moveButton, moveTitle } from "./MoveTaskText";
 import { useShowToast } from "./ToastContext";
 import {
 	hostWorkItemPrompts,
@@ -65,11 +65,7 @@ function wordsOf(prompt: WorkItemPrompt): [string, string, string] {
 		case "reopen":
 			return ["Reopen completed work?", "Cancel", "Reopen and continue"];
 		case "move":
-			return [
-				moveTitle(prompt.move),
-				"Cancel",
-				prompt.move.to ? "Move task" : "Take out",
-			];
+			return [moveTitle(prompt.move), "Cancel", moveButton(prompt.move)];
 		case "complete":
 			return [`Complete ${prompt.task.key}?`, "Not now", "Complete task"];
 	}

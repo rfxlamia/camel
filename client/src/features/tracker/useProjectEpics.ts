@@ -10,12 +10,12 @@ export function useProjectEpics(
 	workspaceId: number | null,
 	project: TrackerProject | undefined,
 ) {
-	const { rows, loaded, failed, reload, change } = useProjectRows(
+	const { rows, loaded, failed, reload, change, remove } = useProjectRows(
 		workspaceId,
 		project,
 		fetchEpics,
 	);
-	return { epics: rows, loaded, failed, reload, change };
+	return { epics: rows, loaded, failed, reload, change, remove };
 }
 
 export type ProjectEpics = ReturnType<typeof useProjectEpics>;

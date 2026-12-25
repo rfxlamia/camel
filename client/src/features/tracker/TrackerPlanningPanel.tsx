@@ -1,5 +1,5 @@
 import { Plus, Target } from "lucide-react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
 import {
 	buttonPrimaryClass,
@@ -28,6 +28,8 @@ import type { MoveTask } from "./useTaskPlanning";
 interface Props {
 	workspaceId: number;
 	project: TrackerProject;
+	/** The workspace's projects, for moving an Epic. */
+	projects: TrackerProject[];
 	/** All Tasks of the project, and the same by phase in list order. */
 	items: WorkItem[];
 	itemsByPhase: Map<number | null, WorkItem[]>;
@@ -45,10 +47,11 @@ interface Props {
 export function TrackerPlanningPanel({
 	workspaceId,
 	project,
+	projects,
 	items,
 	itemsByPhase,
 	statuses,
-	epics: { epics, loaded, failed, reload, change },
+	epics: { epics, loaded, failed, reload, change, remove },
 	projectSprints,
 	onAddTask,
 	onAddSprintTask,
@@ -62,6 +65,14 @@ export function TrackerPlanningPanel({
 	const headingId = useId();
 	const sprintsEnabled = project.sprintsEnabled ?? false;
 	const editing = epics.find((epic) => epic.id === dialog);
+
+	// The moved Epic took the picker with it; give the focus a place again.
+	const [refocus, setRefocus] = useState(false);
+	useEffect(() => {
+		if (!refocus) return;
+		setRefocus(false);
+		if (document.activeElement === document.body) newEpicRef.current?.focus();
+	}, [refocus]);
 
 	const itemsByEpic = useMemo(() => {
 		const groups = new Map<number, WorkItem[]>();
@@ -109,6 +120,30 @@ export function TrackerPlanningPanel({
 				"error",
 			);
 		}
+	};
+
+	const moveEpic = async (epic: TrackerEpic, target: TrackerProject) => {
+		try {
+			await remove(epic.id, async () => {
+				await api.updateTrackerEpic(workspaceId, epic.id, {
+					version: epic.version,
+					projectId: target.id,
+				});
+			});
+		} catch (err) {
+			showToast(
+				versionedSaveError(
+					err,
+					"Couldn't move the Epic.",
+					"Someone else changed this Epic first. This is the latest version.",
+				),
+				"error",
+			);
+			return;
+		}
+		showToast(`${epic.key} moved to ${target.name}`, "success");
+		setRefocus(true);
+		await onReload();
 	};
 
 	const newEpicButton = (
@@ -164,12 +199,14 @@ export function TrackerPlanningPanel({
 							items={itemsByEpic.get(epic.id) ?? []}
 							phases={project.phases}
 							statuses={statuses}
+							projects={projects}
 							showEstimates={project.timeEstimatesEnabled ?? false}
 							open={openIds.has(epic.id)}
 							onToggle={() => toggle(epic.id)}
 							onAddTask={() => onAddTask(epic.id)}
 							onEdit={() => setDialog(epic.id)}
 							onStateChange={(state) => changeState(epic, state)}
+							onProjectChange={(target) => moveEpic(epic, target)}
 						/>
 					))}
 				</>

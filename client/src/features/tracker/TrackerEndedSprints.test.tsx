@@ -36,6 +36,7 @@ function Panel({ project }: { project: TrackerProject }) {
 		<TrackerPlanningPanel
 			workspaceId={7}
 			project={project}
+			projects={[]}
 			items={[]}
 			itemsByPhase={new Map()}
 			statuses={[]}

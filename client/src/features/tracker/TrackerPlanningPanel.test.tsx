@@ -76,6 +76,7 @@ function Harness({ items }: { items: WorkItem[] }) {
 		<TrackerPlanningPanel
 			workspaceId={7}
 			project={project}
+			projects={[]}
 			items={items}
 			onAddSprintTask={vi.fn()}
 			onMoveTask={vi.fn()}

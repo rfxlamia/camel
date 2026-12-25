@@ -263,6 +263,7 @@ export function useTrackerProjectData({
 		loading,
 		loadError,
 		loadSucceeded,
+		projects,
 		project,
 		projectItems,
 		itemsByPhase,

@@ -1,0 +1,238 @@
+// #478: moving an Epic from a project's Planning view. Real API client, prompt
+// host and Epic list.
+import {
+	act,
+	cleanup,
+	fireEvent,
+	screen,
+	waitFor,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	renderPromptHost,
+	serveWorkItems,
+	stopServingWorkItems,
+} from "../../shared/workItemServer.test-support";
+import { TrackerPlanningPanel } from "./TrackerPlanningPanel";
+import type { TrackerProject } from "./trackerTypes";
+import { useProjectEpics } from "./useProjectEpics";
+
+afterEach(async () => {
+	// Lets the reload that follows a change finish against the fake server.
+	await act(async () => {});
+	cleanup();
+	stopServingWorkItems();
+});
+
+const project = (id: number, name: string) =>
+	({ id, name, position: id, phases: [] }) as unknown as TrackerProject;
+const launch = project(1, "Launch");
+const release = project(2, "Release");
+
+const epic = {
+	id: 30,
+	key: "CA-1",
+	projectId: 1,
+	title: "Checkout",
+	description: "",
+	state: "planned",
+	version: 3,
+	createdAt: "2026-01-01T00:00:00Z",
+	updatedAt: "2026-01-01T00:00:00Z",
+};
+
+const ref = (id: number, title: string) => ({ id, key: `CA-${id}`, title });
+const preview = (token = "first") => ({
+	status: 409,
+	body: {
+		error: "Moving this Epic to another project needs a confirmation.",
+		code: "project_move",
+		move: {
+			token,
+			epic: { key: "CA-1", title: "Checkout" },
+			from: { id: 1, name: "Launch" },
+			to: { id: 2, name: "Release" },
+			tasks: [
+				{
+					...ref(2, "Dark mode"),
+					column: { id: 1, name: "Doing" },
+					phase: { id: 4, name: "Design" },
+					sprint: { id: 5, name: "Sprint 1" },
+					subtasks: [ref(3, "Colours")],
+				},
+				{
+					...ref(4, "Palette"),
+					column: null,
+					phase: null,
+					sprint: null,
+					subtasks: [],
+				},
+			],
+			dependencies: [
+				{
+					task: ref(2, "Dark mode"),
+					other: ref(9, "Launch page"),
+					direction: "blocked_by",
+				},
+			],
+		},
+	},
+});
+
+/** `answer` replies to each PATCH; a 200 takes the Epic out of the project. */
+function open(
+	answer: (body: Record<string, unknown>) => {
+		status?: number;
+		body: unknown;
+	},
+	projects = [launch, release],
+) {
+	let gone = false;
+	const calls = serveWorkItems(({ method, body }) => {
+		if (method !== "PATCH") return { body: { epics: gone ? [] : [epic] } };
+		const reply = answer(body);
+		gone ||= (reply.status ?? 200) === 200;
+		return reply;
+	});
+	const onReload = vi.fn().mockResolvedValue(true);
+	function Page() {
+		const epics = useProjectEpics(7, launch);
+		return (
+			<TrackerPlanningPanel
+				workspaceId={7}
+				project={launch}
+				projects={projects}
+				items={[]}
+				itemsByPhase={new Map()}
+				statuses={[]}
+				epics={epics}
+				projectSprints={{ sprints: [] } as never}
+				onAddTask={vi.fn()}
+				onAddSprintTask={vi.fn()}
+				onMoveTask={vi.fn()}
+				onReload={onReload}
+			/>
+		);
+	}
+	renderPromptHost(<Page />);
+	const patches = () => calls.filter(({ method }) => method === "PATCH");
+	return { patches, onReload };
+}
+
+const confirmable = (body: Record<string, unknown>) =>
+	body.confirmMove ? { body: { ...epic, projectId: 2 } } : preview();
+
+const picker = () => screen.getByRole("combobox", { name: "Project of CA-1" });
+const expand = async () =>
+	fireEvent.click(await screen.findByRole("button", { name: /CA-1 Checkout/ }));
+const pickRelease = async () => {
+	await expand();
+	picker().focus();
+	await act(async () => {
+		fireEvent.change(picker(), { target: { value: "2" } });
+	});
+};
+const question = () =>
+	screen.findByRole("dialog", { name: "Move CA-1 to Release?" });
+const answer = async (name: string) =>
+	act(async () => fireEvent.click(await screen.findByRole("button", { name })));
+const section = () => screen.queryByRole("region", { name: "CA-1 Checkout" });
+
+describe("moving an Epic to another project", () => {
+	it("offers the workspace's projects, and nothing without another", async () => {
+		open(confirmable);
+		await expand();
+		expect(
+			[...picker().querySelectorAll("option")].map((o) => o.textContent),
+		).toEqual(["Launch", "Release"]);
+		cleanup();
+		open(confirmable, [launch]);
+		await expand();
+		expect(screen.queryByRole("combobox", { name: /^Project of/ })).toBeNull();
+	});
+
+	it("shows what goes along and what is lost", async () => {
+		const { patches } = open(confirmable);
+		await pickRelease();
+		const dialog = await question();
+		for (const text of [
+			"Checkout",
+			"2 Tasks move with it",
+			"Dark mode (Doing)",
+			"Palette (no column)",
+			"1 Subtask moves with them",
+			"Colours",
+			"They lose these links to Launch",
+			"Design",
+			"Sprint 1",
+			"CA-9 Launch page",
+			"CA-2 blocked by:",
+		])
+			expect(dialog.textContent).toContain(text);
+		expect(patches().map((p) => [p.path, p.body])).toEqual([
+			["/tracker/epics/30", { version: 3, projectId: 2 }],
+		]);
+	});
+
+	it.each(["Cancel", "Escape"])("changes nothing on %s", async (way) => {
+		const { patches, onReload } = open(confirmable);
+		await pickRelease();
+		const dialog = await question();
+		if (way === "Cancel") await answer("Cancel");
+		else
+			await act(async () => {
+				fireEvent.keyDown(dialog, { key: "Escape" });
+			});
+		expect(patches()).toHaveLength(1);
+		expect(section()).not.toBeNull();
+		expect((picker() as HTMLSelectElement).value).toBe("1");
+		expect(screen.getByText("Nothing was changed.")).toBeTruthy();
+		expect(onReload).not.toHaveBeenCalled();
+		expect(document.activeElement).toBe(picker());
+	});
+
+	it("moves it after the yes, and takes it and its Tasks out", async () => {
+		const { patches, onReload } = open(confirmable);
+		await pickRelease();
+		await answer("Move Epic");
+		expect(patches()[1].body).toEqual({
+			version: 3,
+			projectId: 2,
+			confirmMove: "first",
+		});
+		await waitFor(() => expect(section()).toBeNull());
+		expect(onReload).toHaveBeenCalledOnce();
+		expect(screen.getByText("CA-1 moved to Release")).toBeTruthy();
+		expect(document.activeElement).toBe(
+			screen.getByRole("button", { name: "New epic" }),
+		);
+	});
+
+	it("asks again when the preview changed", async () => {
+		const { patches } = open((body) =>
+			body.confirmMove === "second"
+				? { body: { ...epic, projectId: 2 } }
+				: preview(body.confirmMove ? "second" : "first"),
+		);
+		await pickRelease();
+		await answer("Move Epic");
+		const dialog = await question();
+		expect(dialog.textContent).toContain("changed in the meantime");
+		await answer("Move Epic");
+		expect(patches()).toHaveLength(3);
+		await waitFor(() => expect(section()).toBeNull());
+	});
+
+	it("says why a move failed and keeps the Epic", async () => {
+		const { onReload } = open(() => ({
+			status: 400,
+			body: { error: "project not found" },
+		}));
+		await pickRelease();
+		await waitFor(() =>
+			expect(screen.getByText("project not found")).toBeTruthy(),
+		);
+		expect(section()).not.toBeNull();
+		expect(onReload).not.toHaveBeenCalled();
+	});
+});

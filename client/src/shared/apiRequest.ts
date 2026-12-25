@@ -4,6 +4,7 @@ import { publishAutoError } from "./ticketIntakeBus";
 import {
 	askWorkItemPrompt,
 	type CompletedAncestor,
+	type EpicMove,
 	type ProjectMove,
 } from "./workItemPrompts";
 
@@ -12,7 +13,7 @@ export class ApiError extends Error {
 	/** With `completed_ancestors`: the completed work the change would reopen. */
 	ancestors?: CompletedAncestor[];
 	/** With `project_move`: what the change does beyond itself. */
-	move?: ProjectMove;
+	move?: ProjectMove | EpicMove;
 
 	constructor(
 		message: string,
@@ -113,7 +114,7 @@ async function throwRequestError(
 	let fieldErrors: TaskCreateFieldErrors | undefined;
 	let session: FocusSession | null | undefined;
 	let ancestors: CompletedAncestor[] | undefined;
-	let move: ProjectMove | undefined;
+	let move: ApiError["move"];
 	try {
 		const body = await res.json();
 		if (body.error) message = body.error;

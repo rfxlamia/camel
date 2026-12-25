@@ -29,6 +29,26 @@ export type ProjectMove = {
 	dependencies: (TaskRef & { direction: "blocks" | "blocked_by" })[];
 };
 
+/** The same for an Epic, which moves with its Tasks. */
+export type EpicMove = {
+	token: string;
+	epic: { key: string | null; title: string };
+	from: Named;
+	to: Named;
+	tasks: (TaskRef & {
+		column: Named | null;
+		phase: Named | null;
+		sprint: Named | null;
+		subtasks: TaskRef[];
+	})[];
+	/** Links between a moving Task and one that stays. */
+	dependencies: {
+		task: TaskRef;
+		other: TaskRef;
+		direction: "blocks" | "blocked_by";
+	}[];
+};
+
 export type WorkItemPrompt =
 	| {
 			kind: "reopen";
@@ -39,7 +59,7 @@ export type WorkItemPrompt =
 	  }
 	| {
 			kind: "move";
-			move: ProjectMove;
+			move: ProjectMove | EpicMove;
 			/** This replaces the preview the member said yes to. */
 			changed: boolean;
 	  }

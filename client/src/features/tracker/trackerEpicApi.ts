@@ -26,6 +26,8 @@ export function createTrackerEpicApi(request: ApiRequest) {
 				title?: string;
 				description?: string;
 				state?: EpicState;
+				/** Takes the Epic's Tasks along, after the member's yes. */
+				projectId?: number;
 			},
 		) =>
 			request<TrackerEpic>(`/workspaces/${workspaceId}/tracker/epics/${id}`, {
