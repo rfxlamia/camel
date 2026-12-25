@@ -1,3 +1,4 @@
+import type { ColumnType } from "kysely";
 import type { Generated, Json, Timestamp } from "./types.js";
 
 export interface TrackerDependencies {
@@ -136,9 +137,21 @@ export interface CardEstimateRequests {
 	user_id: number;
 }
 
+/** A project's Timeline as it was saved; never updated (#412). */
+export interface TrackerBaselines {
+	created_at: Generated<Timestamp>;
+	id: Generated<number>;
+	name: string;
+	project_id: number;
+	saved_by_name: string;
+	/** Written by the INSERT that reads the project; see the baseline store. */
+	snapshot: ColumnType<unknown, never, never>;
+}
+
 export interface TrackerTables {
 	card_estimate_requests: CardEstimateRequests;
 	card_time_estimates: CardTimeEstimates;
+	tracker_baselines: TrackerBaselines;
 	tracker_dependencies: TrackerDependencies;
 	tracker_phases: TrackerPhases;
 	tracker_project_managers: TrackerProjectManagers;
