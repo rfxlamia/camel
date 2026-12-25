@@ -1,0 +1,61 @@
+# Hotfix Loop — #563: Workspace Team page
+
+- Issue: https://github.com/rfxlamia/camel/issues/563 (epic #238)
+- Branch: feat/563-team-page
+- Baseline SHA: 02ae0316
+- Worktree: `.worktree/563-team-page` (client http://localhost:5323, API 3151, shared database)
+- Education: implement-by-agent (AGENTS.md has no `## Pocket Education` section; guard skipped)
+- Sync: off (AGENTS.md default)
+- Pacing: batch through all chunks (authorized 2026-12-25 by the standing loop rule)
+- Schema: unchanged. Workload and capacity calculations stay the existing ones.
+- Collision watch: do not edit files already changed on `feat/472-project-workflow` or `feat/556-convert-type`. `DashboardView.tsx` was not among them at freeze. #556 also changes tracker convert code and `schema.sql`; this loop does not.
+
+## Acceptance Criteria (frozen 2026-12-25)
+
+advisor approval: The revised Team criteria match the existing workload, capacity, and member permissions, keep planned hours and without-estimate counts visible, and reuse InviteLinkSection on Team and Settings without a new formula, schema change, or extra API.
+
+| AC | Statement | Status | Evidence |
+|----|-----------|--------|----------|
+| AC1 | Given a member of a kanban workspace, when they choose Team in the workspace navigation, they land on /team and the page shows three regions labelled Members, Workload, and Availability. | FAILING | — |
+| AC2 | Workload on /team lists each member's open counts grouped by project bucket from the existing workspace workload response, including the no-project bucket, which keeps the existing label Board. This loop adds no workload formula and no schema change. Do not hide planned hours or without-estimate counts when sprint planning or time estimates are off. | PASS | `make test-focused WORKSPACE=client FILE=src/features/workload/TeamPage.test.tsx` → 2 passed; `FILE=src/features/workload/WorkloadSection.test.tsx TEST_NAME=unestimated` → 1 passed, 20 skipped; `make check` passed @ fa0c511a |
+| AC3 | Availability on /team is one region labelled Availability and renders the existing CapacityPanel from one capacity response for This week or Next week. It shows standing weekly hours, that response's exception list (ending this week or later, not filtered again), and the panel's existing capacity summary. Owners and admins can set weekly hours. A member, admin, or owner can add or remove only their own exceptions. The Workload region has no Capacity button. No new membership or workload API is added. Do not hide planned hours or without-estimate counts when sprint planning or time estimates are off. | FAILING | — |
+| AC4 | /dashboard no longer renders the Workload section. It still shows the KPI row, the attention section, 8-week trends, and recent activity. | FAILING | — |
+| AC5 | Members on /team reuses ManageMembersSection, InviteMemberSection, and InviteLinkSection. Every member can see the list. Owners and admins can invite by username and can remove a member who is not themselves and not the owner. Only the owner can change a role or transfer ownership. Owners and admins also see and can cancel pending invites, as ManageMembersSection already does. Owners and admins can create, copy, regenerate, and revoke the invite link, as InviteLinkSection already does. A plain member cannot invite, change roles, remove, transfer, or manage the invite link. InviteLinkSection is exported from the settings index and reused, not copied. Settings → Members keeps these same sections. | FAILING | — |
+
+Out of this loop, still open on #563: Project → Overview, Project → Reports, and project-view links (#471). The PR says `Refs #563`.
+
+## Chunks
+
+| # | Scope | Completes | Advances | Status | Commit |
+|---|-------|-----------|----------|--------|--------|
+| C1 | Kanban nav Team, signed-in /team, page in features/workload renders existing WorkloadSection | AC2 | AC1 | DONE | fa0c511a |
+| C2 | Remove WorkloadSection from DashboardView only | AC4 | — | TODO | — |
+| C3 | One Availability region; week control and Capacity button leave Workload; one useCapacity call | AC3 | AC1 | TODO | — |
+| C4 | Members region reuses member, username-invite, and invite-link sections | AC1, AC5 | — | TODO | — |
+
+## Coverage
+
+| AC | Advanced by | Completed by |
+|----|-------------|--------------|
+| AC1 | C1, C3 | C4 |
+| AC2 | — | C1 |
+| AC3 | — | C3 |
+| AC4 | — | C2 |
+| AC5 | — | C4 |
+
+## Log
+
+- 2026-12-25 AC list returned once, then approved after the user chose invite links on Team as well as Settings, and chose to keep planned hours and without-estimate counts visible.
+- 2026-12-25 advisor approval recorded above. Batch run recorded. Sync off.
+- 2026-12-25 C1 plan review round 1 BLOCKED. CRITICAL: a one-member fixture hits the solo empty state and never shows project buckets. Use two members and do not change WorkloadSection to force the test. WARNINGs accepted into the next plan: mock useWorkspace and getCapacity, replace the full KANBAN_NAV list, assert the Board img name, import WorkloadSection from its leaf.
+- 2026-12-25 C1 plan reviewed (APPROVED round 2). Warnings applied while implementing: second member is Carol with no buckets so the Board img is unique; segment assertions use findByRole. Plan verbatim:
+  - What: Add a Team entry to the kanban sidebar and a signed-in /team page that renders the existing WorkloadSection with no behavior change.
+  - Where: `client/src/layout/sidebar/navItems.ts`, `client/src/layout/sidebar/navItems.test.ts`, `client/src/App.tsx`, new `client/src/features/workload/TeamPage.tsx` and `TeamPage.test.tsx`, and the export in `client/src/features/workload/index.ts`.
+  - How: Insert `{ to: "/team", label: "Team", icon: Users, tint: "bg-cat-mint-200 text-cat-mint-700" }` in NAV_ITEMS immediately after the Dashboard item, and add `/team` to the KANBAN_NAV path list only. Lazy-load the named export `TeamPage` from the workload barrel as `path: "team"` under AppLayout, before the splat. TeamPage imports WorkloadSection from `./WorkloadSection`, not from the barrel. It uses `useWorkspace().activeWorkspaceId` and the shell `mx-auto max-w-6xl space-y-8 p-6 md:p-8`. A null id renders nothing. Do not edit WorkloadSection, DashboardView, settings, tracker, board column files, or schema.
+  - Test: Write the checks first. Replace the KANBAN_NAV `toEqual` list in `navItems.test.ts` so it ends with `/team` after `/dashboard`. Assert AGENT_NAV is unchanged and `getModeFromPath("/team")` is `kanban`. `TeamPage.test.tsx` mocks `./workloadApi` and `useWorkspace`. The success mock returns `activeWorkspaceId: 5` plus the settings, role, and user that WorkloadSection reads, and mocks `getCapacity`. The fixture has two members: Alice's "Mobile app" bucket plus a null-project bucket, and a second member, copied from the WORKLOAD fixture in `WorkloadSection.test.tsx`. Expect the Workload heading, an img whose accessible name matches `/^Mobile app:/`, and an img whose accessible name matches `/^Board:/`. The null-id case expects no Workload heading. Then run `make test-focused` on both files, then `make check`, from the worktree.
+  - Edge: `/team` is not added to AGENT_NAV. A one-member fixture would hide the buckets behind the solo empty state, so the fixture has two members and WorkloadSection is not changed to make the test pass. No new API and no second workload formula.
+- 2026-12-25 C1 DONE fa0c511a. Verify: TeamPage.test.tsx → 2 passed; navItems.test.ts → 16 passed; WorkloadSection.test.tsx TEST_NAME=unestimated → 1 passed; make check passed.
+
+## Amendments
+
+- A1 2026-12-25 User: "Juga tampil di Team" for invite links. "Tetap tampil (Recommended)" for planned hours and without-estimate counts.
