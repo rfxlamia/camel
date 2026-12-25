@@ -11,13 +11,20 @@ vi.mock("../../lib/helpers.js", () => ({
 }));
 vi.mock("../../db/kysely.js", () => ({ db: {} }));
 vi.mock("./capacity-store.js", () => ({
-	listWeeklyHours: vi.fn(),
+	addAvailability: vi.fn(),
+	deleteAvailability: vi.fn(),
 	setWeeklyMinutes: vi.fn(),
 }));
+vi.mock("./capacity-report.js", () => ({ getCapacityReport: vi.fn() }));
 
 import { lookupMembership } from "../../lib/helpers.js";
+import { getCapacityReport } from "./capacity-report.js";
 import { capacityRouter } from "./capacity-router.js";
-import { listWeeklyHours, setWeeklyMinutes } from "./capacity-store.js";
+import {
+	addAvailability,
+	deleteAvailability,
+	setWeeklyMinutes,
+} from "./capacity-store.js";
 
 /** User 1 is the caller, user 2 a teammate, user 9 not a member. */
 function membership(role: "owner" | "admin" | "member" | null) {
@@ -45,17 +52,21 @@ const put = (userId: number, body: object) =>
 describe("weekly hours routes", () => {
 	beforeEach(() => {
 		vi.mocked(lookupMembership).mockReset();
-		vi.mocked(listWeeklyHours).mockReset();
+		vi.mocked(getCapacityReport).mockReset();
 		vi.mocked(setWeeklyMinutes).mockReset();
 	});
 
-	it("lets any member read every member's hours", async () => {
+	it("lets any member read every member's capacity", async () => {
 		membership("member");
-		const members = [{ userId: 2, weeklyMinutes: null }];
-		vi.mocked(listWeeklyHours).mockResolvedValue(members);
+		const report = {
+			week: { from: "2026-12-07", to: "2026-12-13" },
+			members: [],
+		};
+		vi.mocked(getCapacityReport).mockResolvedValue(report);
 		const res = await request(app()).get("/workspaces/7/workload/capacity");
 		expect(res.status).toBe(200);
-		expect(res.body).toEqual({ members });
+		expect(res.body).toEqual(report);
+		expect(getCapacityReport).toHaveBeenCalledWith({}, 7);
 	});
 
 	it("hides the workspace from a non-member", async () => {
@@ -117,5 +128,83 @@ describe("weekly hours routes", () => {
 		membership("owner");
 		vi.mocked(setWeeklyMinutes).mockRejectedValue({ code: "23503" });
 		expect((await put(2, { weeklyMinutes: 60 })).status).toBe(404);
+	});
+});
+
+describe("availability routes", () => {
+	const base = "/workspaces/7/workload/members";
+	const leave = {
+		startDate: "2026-12-07",
+		endDate: "2026-12-11",
+		dailyMinutes: 0,
+	};
+	const add = (userId: number, body: object) =>
+		request(app()).post(`${base}/${userId}/availability`).send(body);
+	const remove = (userId: number, id: number | string) =>
+		request(app()).delete(`${base}/${userId}/availability/${id}`);
+
+	beforeEach(() => {
+		vi.mocked(lookupMembership).mockReset();
+		vi.mocked(addAvailability).mockReset().mockResolvedValue(5);
+		vi.mocked(deleteAvailability).mockReset().mockResolvedValue(true);
+	});
+
+	it.each([
+		"owner",
+		"admin",
+		"member",
+	] as const)("lets an %s add and remove their own", async (role) => {
+		membership(role);
+		const added = await add(1, leave);
+		expect(added.status).toBe(201);
+		expect(added.body).toEqual({ id: 5, ...leave });
+		expect(addAvailability).toHaveBeenCalledWith({}, 7, 1, leave);
+		expect((await remove(1, 5)).status).toBe(204);
+		expect(deleteAvailability).toHaveBeenCalledWith({}, 7, 1, 5);
+	});
+
+	it.each([
+		"owner",
+		"member",
+	] as const)("refuses an %s writing another person's", async (role) => {
+		membership(role);
+		expect((await add(2, leave)).status).toBe(403);
+		expect((await remove(2, 5)).status).toBe(403);
+		expect(addAvailability).not.toHaveBeenCalled();
+		expect(deleteAvailability).not.toHaveBeenCalled();
+	});
+
+	it("hides the workspace from a non-member", async () => {
+		membership(null);
+		expect((await add(1, leave)).status).toBe(404);
+		expect((await remove(1, 5)).status).toBe(404);
+	});
+
+	it.each([
+		{ ...leave, startDate: "2026-02-30" },
+		{ ...leave, startDate: " 2026-12-07" },
+		{ ...leave, endDate: "2026-12-06" },
+		{ ...leave, endDate: "2027-12-08" },
+		{ ...leave, dailyMinutes: 1441 },
+		{ ...leave, dailyMinutes: -1 },
+		{ startDate: "2026-12-07", endDate: "2026-12-11" },
+	])("rejects %j", async (body) => {
+		membership("member");
+		const res = await add(1, body);
+		expect(res.status).toBe(400);
+		expect(addAvailability).not.toHaveBeenCalled();
+	});
+
+	it("accepts 366 days", async () => {
+		membership("member");
+		const res = await add(1, { ...leave, endDate: "2027-12-07" });
+		expect(res.status).toBe(201);
+	});
+
+	it("answers 404 for no such exception and 400 for a huge id", async () => {
+		membership("member");
+		vi.mocked(deleteAvailability).mockResolvedValue(false);
+		expect((await remove(1, 5)).status).toBe(404);
+		expect((await remove(1, "99999999999")).status).toBe(400);
 	});
 });

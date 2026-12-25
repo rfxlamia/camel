@@ -3,10 +3,11 @@ import { buttonGhostClass } from "../../shared/atomClasses";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { canEditWorkspaceSettings } from "../settings";
 import { CapacityPanel } from "./CapacityPanel";
+import { useCapacity } from "./useCapacity";
 import { WorkloadEmpty } from "./WorkloadEmpty";
 import { WorkloadRow } from "./WorkloadRow";
 import { workloadApi } from "./workloadApi";
-import type { WorkspaceWorkload } from "./workloadTypes";
+import type { CapacityReport, WorkspaceWorkload } from "./workloadTypes";
 
 type LoadState =
 	| { status: "loading" }
@@ -16,7 +17,7 @@ type LoadState =
 /** Dashboard section: open work per member, stacked by project (#274). */
 export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 	const [state, setState] = useState<LoadState>({ status: "loading" });
-	const { settings, activeWorkspace } = useWorkspace();
+	const { settings, activeWorkspace, user } = useWorkspace();
 	// undefined until settings load: never fall back to a default limit here.
 	const inProgressLimit = settings.workloadInProgressLimit;
 	// Owners and Admins: inviting people and setting weekly hours.
@@ -26,6 +27,7 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 	// Keyed by workspace, so switching closes the panel and drops its drafts.
 	const [capacityFor, setCapacityFor] = useState<number | null>(null);
 	const capacityOpen = capacityFor === workspaceId;
+	const capacity = useCapacity(workspaceId);
 
 	useEffect(() => {
 		let ignore = false;
@@ -74,7 +76,16 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 					workspaceId={workspaceId}
 					members={state.data.members}
 					canEdit={canManage}
+					currentUserId={user.id}
+					report={capacity.report}
+					error={capacity.error}
+					onChanged={capacity.reload}
 				/>
+			)}
+			{capacity.error && !capacityOpen && (
+				<p role="alert" className="mb-2 text-xs text-neutral-700">
+					Couldn't load capacity.
+				</p>
 			)}
 			<div className="rounded-lg border border-neutral-200 bg-white shadow-md">
 				{state.status === "loading" && (
@@ -95,6 +106,7 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 						workspaceId={workspaceId}
 						data={state.data}
 						inProgressLimit={inProgressLimit}
+						capacity={capacity.report}
 					/>
 				)}
 			</div>
@@ -113,10 +125,12 @@ function WorkloadRows({
 	workspaceId,
 	data,
 	inProgressLimit,
+	capacity,
 }: {
 	workspaceId: number;
 	data: WorkspaceWorkload;
 	inProgressLimit: number | undefined;
+	capacity: CapacityReport | null;
 }) {
 	const maxOpen = Math.max(0, ...data.members.map((m) => m.open));
 	return (
@@ -128,6 +142,7 @@ function WorkloadRows({
 					member={member}
 					maxOpen={maxOpen}
 					inProgressLimit={inProgressLimit}
+					capacity={capacity?.members.find((m) => m.userId === member.userId)}
 				/>
 			))}
 		</ul>

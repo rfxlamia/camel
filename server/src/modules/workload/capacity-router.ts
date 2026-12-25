@@ -1,11 +1,19 @@
-import { Router } from "express";
+import { type RequestHandler, Router } from "express";
 import { z } from "zod";
 import { db } from "../../db/kysely.js";
 import { checkActorCanManage, lookupMembership } from "../../lib/helpers.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
-import { listWeeklyHours, setWeeklyMinutes } from "./capacity-store.js";
+import { validateDueDate } from "../../validators/input-length.js";
+import { addDays } from "./capacity.js";
+import { getCapacityReport } from "./capacity-report.js";
 import {
+	addAvailability,
+	deleteAvailability,
+	setWeeklyMinutes,
+} from "./capacity-store.js";
+import {
+	exceptionParams,
 	memberParams,
 	validateParams,
 	workloadParams,
@@ -16,6 +24,44 @@ const hoursBody = z.object({
 	weeklyMinutes: z.number().int().min(0).max(10080).nullable(),
 });
 
+const calendarDate = z.string({ message: "Use a date as YYYY-MM-DD" }).refine(
+	(value) => {
+		const date = validateDueDate(value);
+		return date.valid && date.trimmed === value;
+	},
+	// abort: the range checks below must not see a bad date.
+	{ message: "Use a date as YYYY-MM-DD", abort: true },
+);
+
+/** Longest exception, both ends included. */
+const MAX_DAYS = 366;
+
+const exceptionBody = z
+	.object({
+		startDate: calendarDate,
+		endDate: calendarDate,
+		dailyMinutes: z.number().int().min(0).max(1440),
+	})
+	.refine((body) => body.endDate >= body.startDate, {
+		message: "The end date is before the start date",
+		path: ["endDate"],
+	})
+	.refine((body) => body.endDate < addDays(body.startDate, MAX_DAYS), {
+		message: `Use a range of at most ${MAX_DAYS} days`,
+		path: ["endDate"],
+	});
+
+/** Availability is the member's own: nobody else writes it. */
+const ownOnly: RequestHandler = async (req, res, next) => {
+	const userId = Number(req.params.userId);
+	if (userId !== req.user!.id) {
+		return res
+			.status(403)
+			.json({ error: "You can only change your own availability" });
+	}
+	next();
+};
+
 export const capacityRouter = Router({ mergeParams: true });
 
 capacityRouter.get(
@@ -23,8 +69,7 @@ capacityRouter.get(
 	validateParams(workloadParams),
 	requireWorkspaceMember,
 	async (req, res) => {
-		const { workspaceId } = req.workspace!;
-		res.json({ members: await listWeeklyHours(db, workspaceId) });
+		res.json(await getCapacityReport(db, req.workspace!.workspaceId));
 	},
 );
 
@@ -55,5 +100,47 @@ capacityRouter.put(
 			return res.status(404).json({ error: "Not found" });
 		}
 		res.json({ userId, weeklyMinutes });
+	},
+);
+
+capacityRouter.post(
+	"/workload/members/:userId/availability",
+	validateParams(memberParams),
+	requireWorkspaceMember,
+	ownOnly,
+	async (req, res) => {
+		const body = parseWith(exceptionBody, req.body, { fieldErrors: true });
+		if (!body.ok) return sendValidationError(res, body.body);
+		const { workspaceId } = req.workspace!;
+		try {
+			const id = await addAvailability(
+				db,
+				workspaceId,
+				req.user!.id,
+				body.data,
+			);
+			res.status(201).json({ id, ...body.data });
+		} catch (err) {
+			// The member left between the check and the write.
+			if ((err as { code?: string }).code !== "23503") throw err;
+			res.status(404).json({ error: "Not found" });
+		}
+	},
+);
+
+capacityRouter.delete(
+	"/workload/members/:userId/availability/:exceptionId",
+	validateParams(exceptionParams),
+	requireWorkspaceMember,
+	ownOnly,
+	async (req, res) => {
+		const deleted = await deleteAvailability(
+			db,
+			req.workspace!.workspaceId,
+			req.user!.id,
+			Number(req.params.exceptionId),
+		);
+		if (!deleted) return res.status(404).json({ error: "Not found" });
+		res.status(204).end();
 	},
 );

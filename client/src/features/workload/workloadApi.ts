@@ -1,6 +1,7 @@
 import { createApiRequest } from "../../shared/apiRequest";
 import type {
-	MemberWeeklyHours,
+	AvailabilityException,
+	CapacityReport,
 	WorkAttention,
 	WorkloadItem,
 	WorkspaceWorkload,
@@ -18,16 +19,28 @@ export const workloadApi = {
 			`/workspaces/${workspaceId}/workload/members/${userId}/items`,
 		),
 	getCapacity: (workspaceId: number) =>
-		request<{ members: MemberWeeklyHours[] }>(
-			`/workspaces/${workspaceId}/workload/capacity`,
-		),
+		request<CapacityReport>(`/workspaces/${workspaceId}/workload/capacity`),
 	setWeeklyHours: (
 		workspaceId: number,
 		userId: number,
 		weeklyMinutes: number | null,
 	) =>
-		request<MemberWeeklyHours>(
+		request<{ userId: number; weeklyMinutes: number | null }>(
 			`/workspaces/${workspaceId}/workload/members/${userId}/capacity`,
 			{ method: "PUT", body: JSON.stringify({ weeklyMinutes }) },
+		),
+	addAvailability: (
+		workspaceId: number,
+		userId: number,
+		exception: Omit<AvailabilityException, "id">,
+	) =>
+		request<AvailabilityException>(
+			`/workspaces/${workspaceId}/workload/members/${userId}/availability`,
+			{ method: "POST", body: JSON.stringify(exception) },
+		),
+	removeAvailability: (workspaceId: number, userId: number, id: number) =>
+		request<void>(
+			`/workspaces/${workspaceId}/workload/members/${userId}/availability/${id}`,
+			{ method: "DELETE" },
 		),
 };

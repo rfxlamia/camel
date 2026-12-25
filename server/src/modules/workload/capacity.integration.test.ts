@@ -10,7 +10,13 @@ import {
 	type ScratchSchema,
 } from "../../db/scratch-schema-test-support.js";
 import type { DB } from "../../db/types.js";
-import { listWeeklyHours, setWeeklyMinutes } from "./capacity-store.js";
+import { getCapacityReport } from "./capacity-report.js";
+import {
+	addAvailability,
+	deleteAvailability,
+	listWeeklyHours,
+	setWeeklyMinutes,
+} from "./capacity-store.js";
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("member capacity", () => {
 	let scratch: ScratchSchema;
@@ -77,13 +83,55 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("member capacity", () => {
 		expect((await hours(ws)).get(bob)).toBeNull();
 	});
 
+	it("reads exceptions as the same calendar days, per owner", async () => {
+		const id = await addAvailability(executor, ws, bob, {
+			startDate: "2026-12-14",
+			endDate: "2026-12-15",
+			dailyMinutes: 0,
+		});
+		await setWeeklyMinutes(executor, ws, bob, 2400);
+		await scratch.client.query(
+			"INSERT INTO workspace_settings(workspace_id,timezone) VALUES ($1,'Asia/Jakarta')",
+			[ws],
+		);
+		// Sunday evening in UTC is already Monday 14 December in Jakarta.
+		const now = new Date("2026-12-13T20:00:00Z");
+		const report = await getCapacityReport(executor, ws, now);
+		expect(report.week).toEqual({ from: "2026-12-14", to: "2026-12-20" });
+		expect(report.members.find((m) => m.userId === bob)).toEqual({
+			userId: bob,
+			weeklyMinutes: 2400,
+			capacityMinutes: 1440,
+			unavailable: false,
+			exceptions: [
+				{ id, startDate: "2026-12-14", endDate: "2026-12-15", dailyMinutes: 0 },
+			],
+		});
+		const utcWeek = await getCapacityReport(executor, otherWs, now);
+		expect(utcWeek.week.from).toBe("2026-12-07");
+
+		expect(await deleteAvailability(executor, ws, alice, id)).toBe(false);
+		expect(await deleteAvailability(executor, otherWs, bob, id)).toBe(false);
+		expect(await deleteAvailability(executor, ws, bob, id)).toBe(true);
+	});
+
 	it("drops the hours of a member who leaves", async () => {
 		await setWeeklyMinutes(executor, ws, bob, 600);
+		await addAvailability(executor, ws, bob, {
+			startDate: "2026-12-14",
+			endDate: "2026-12-15",
+			dailyMinutes: 0,
+		});
 		await scratch.client.query(
 			"DELETE FROM workspace_members WHERE workspace_id=$1 AND user_id=$2",
 			[ws, bob],
 		);
 		expect((await hours(ws)).has(bob)).toBe(false);
+		const left = await scratch.client.query(
+			"SELECT 1 FROM member_availability WHERE user_id=$1",
+			[bob],
+		);
+		expect(left.rowCount).toBe(0);
 		await expect(
 			setWeeklyMinutes(executor, ws, bob, 600),
 		).rejects.toMatchObject({ code: "23503" });

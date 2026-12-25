@@ -14,24 +14,18 @@ const focusSessionsBlock = schemaSql.match(
 describe("focus_sessions schema DDL", () => {
 	it("declares the personal-session columns and constraints", () => {
 		expect(focusSessionsBlock).toBeTruthy();
-		expect(schemaSql).toMatch(
-			/CREATE TABLE IF NOT EXISTS focus_sessions/,
-		);
+		expect(schemaSql).toMatch(/CREATE TABLE IF NOT EXISTS focus_sessions/);
 		expect(focusSessionsBlock).toMatch(
 			/user_id\s+INTEGER\s+NOT NULL\s+REFERENCES\s+users\s*\(\s*id\s*\)\s+ON DELETE CASCADE/i,
 		);
 		expect(focusSessionsBlock).toMatch(
 			/workspace_id\s+INTEGER\s+NOT NULL\s+REFERENCES\s+workspaces\s*\(\s*id\s*\)\s+ON DELETE CASCADE/i,
 		);
-		expect(focusSessionsBlock).toMatch(
-			/task_source\s+TEXT\s+NOT NULL/i,
-		);
+		expect(focusSessionsBlock).toMatch(/task_source\s+TEXT\s+NOT NULL/i);
 		expect(focusSessionsBlock).toMatch(
 			/CHECK\s*\(\s*task_source\s+IN\s*\(\s*'board'\s*,\s*'tracker'\s*\)\s*\)/i,
 		);
-		const taskIdColumn = focusSessionsBlock?.match(
-			/task_id\s+[^,\n]+/i,
-		)?.[0];
+		const taskIdColumn = focusSessionsBlock?.match(/task_id\s+[^,\n]+/i)?.[0];
 		expect(taskIdColumn).toBeTruthy();
 		expect(taskIdColumn).toMatch(/task_id\s+INTEGER\s+NOT NULL/i);
 		expect(taskIdColumn).not.toMatch(/REFERENCES/i);
@@ -48,8 +42,12 @@ describe("focus_sessions schema DDL", () => {
 			/CHECK\s*\(\s*accumulated_seconds\s*>=\s*0\s*\)/i,
 		);
 		expect(focusSessionsBlock).toMatch(/running_since\s+TIMESTAMPTZ/i);
-		expect(focusSessionsBlock).not.toMatch(/running_since\s+TIMESTAMPTZ\s+NOT NULL/i);
-		expect(focusSessionsBlock).toMatch(/version\s+INTEGER\s+NOT NULL\s+DEFAULT\s+1/i);
+		expect(focusSessionsBlock).not.toMatch(
+			/running_since\s+TIMESTAMPTZ\s+NOT NULL/i,
+		);
+		expect(focusSessionsBlock).toMatch(
+			/version\s+INTEGER\s+NOT NULL\s+DEFAULT\s+1/i,
+		);
 		expect(focusSessionsBlock).toMatch(
 			/created_at\s+TIMESTAMPTZ\s+NOT NULL\s+DEFAULT\s+now\(\)/i,
 		);
@@ -57,7 +55,9 @@ describe("focus_sessions schema DDL", () => {
 			/updated_at\s+TIMESTAMPTZ\s+NOT NULL\s+DEFAULT\s+now\(\)/i,
 		);
 		expect(focusSessionsBlock).toMatch(/finished_at\s+TIMESTAMPTZ/i);
-		expect(focusSessionsBlock).not.toMatch(/finished_at\s+TIMESTAMPTZ\s+NOT NULL/i);
+		expect(focusSessionsBlock).not.toMatch(
+			/finished_at\s+TIMESTAMPTZ\s+NOT NULL/i,
+		);
 		expect(focusSessionsBlock).toMatch(
 			/CHECK\s*\(\s*\(\s*state\s*=\s*'running'\s+AND\s+running_since\s+IS\s+NOT\s+NULL\s*\)\s+OR\s*\(\s*state\s*<>\s*'running'\s+AND\s+running_since\s+IS\s+NULL\s*\)\s*\)/i,
 		);

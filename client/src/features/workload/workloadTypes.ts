@@ -44,8 +44,29 @@ export interface WorkAttention {
 	overdue: WorkloadItem[];
 }
 
-/** Mirrors `GET .../workload/capacity`; null = not configured, not 0. */
-export interface MemberWeeklyHours {
+/** Hours a member has per working day of a date range; 0 = away. */
+export interface AvailabilityException {
+	id: number;
+	/** YYYY-MM-DD, both ends included. */
+	startDate: string;
+	endDate: string;
+	dailyMinutes: number;
+}
+
+export interface MemberCapacity {
 	userId: number;
+	/** null = not configured, not 0. */
 	weeklyMinutes: number | null;
+	/** Those that end in the report's week or later. */
+	exceptions: AvailabilityException[];
+	/** In the report's week; null = not configured. */
+	capacityMinutes: number | null;
+	unavailable: boolean;
+}
+
+/** Mirrors `GET .../workload/capacity` (server capacity-report.ts). */
+export interface CapacityReport {
+	/** Monday to Sunday in the workspace time zone. */
+	week: { from: string; to: string };
+	members: MemberCapacity[];
 }

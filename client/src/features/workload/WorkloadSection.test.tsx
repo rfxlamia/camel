@@ -8,11 +8,12 @@ import {
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsModalProvider } from "../settings";
-import type { WorkspaceWorkload } from "./workloadTypes";
+import type { CapacityReport, WorkspaceWorkload } from "./workloadTypes";
 
 const mocks = vi.hoisted(() => ({
 	get: vi.fn(),
 	listMemberItems: vi.fn(),
+	getCapacity: vi.fn(),
 	limit: undefined as number | undefined,
 	role: "owner" as string | null,
 }));
@@ -24,13 +25,14 @@ vi.mock("./workloadApi", () => ({
 	workloadApi: {
 		get: mocks.get,
 		listMemberItems: mocks.listMemberItems,
-		getCapacity: vi.fn(async () => ({ members: [] })),
+		getCapacity: mocks.getCapacity,
 	},
 }));
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({
 		settings: { workloadInProgressLimit: mocks.limit },
 		activeWorkspace: mocks.role === null ? null : { role: mocks.role },
+		user: { id: 1 },
 	}),
 }));
 
@@ -60,6 +62,20 @@ const WORKLOAD: WorkspaceWorkload = {
 	unassigned: 2,
 };
 
+/** A week's report; members not named are not configured. */
+function capacityReport(minutes: Record<number, number>): CapacityReport {
+	return {
+		week: { from: "2026-12-07", to: "2026-12-13" },
+		members: [1, 2, 3].map((userId) => ({
+			userId,
+			weeklyMinutes: minutes[userId] ?? null,
+			exceptions: [],
+			capacityMinutes: minutes[userId] ?? null,
+			unavailable: minutes[userId] === 0,
+		})),
+	};
+}
+
 function rows() {
 	return screen.getAllByRole("listitem");
 }
@@ -70,6 +86,7 @@ describe("WorkloadSection", () => {
 		mocks.listMemberItems.mockReset();
 		mocks.limit = undefined;
 		mocks.role = "owner";
+		mocks.getCapacity.mockReset().mockResolvedValue(capacityReport({}));
 	});
 	afterEach(cleanup);
 
@@ -345,5 +362,36 @@ describe("WorkloadSection", () => {
 		);
 		fireEvent.click(await screen.findByRole("button", { name: "Capacity" }));
 		expect(await screen.findByLabelText("Weekly hours for Bob")).toBeTruthy();
+	});
+
+	it("shows capacity in a row, with 0 apart from not configured", async () => {
+		mocks.get.mockResolvedValue(WORKLOAD);
+		mocks.getCapacity.mockResolvedValue(capacityReport({ 1: 1920, 2: 0 }));
+		render(
+			<MemoryRouter>
+				<SettingsModalProvider>
+					<WorkloadSection workspaceId={1} />
+				</SettingsModalProvider>
+			</MemoryRouter>,
+		);
+		expect(await screen.findByText("32 h capacity this week")).toBeTruthy();
+		const [, bob, carol] = rows();
+		expect(within(bob).getByText("Unavailable this week")).toBeTruthy();
+		expect(carol.textContent).not.toMatch(/capacity|Unavailable/);
+		expect(carol.textContent).toContain("0 open");
+	});
+
+	it("keeps the counts when capacity cannot load", async () => {
+		mocks.get.mockResolvedValue(WORKLOAD);
+		mocks.getCapacity.mockRejectedValue(new Error("down"));
+		render(
+			<MemoryRouter>
+				<SettingsModalProvider>
+					<WorkloadSection workspaceId={1} />
+				</SettingsModalProvider>
+			</MemoryRouter>,
+		);
+		expect(await screen.findByText("Couldn't load capacity.")).toBeTruthy();
+		expect(rows()).toHaveLength(3);
 	});
 });

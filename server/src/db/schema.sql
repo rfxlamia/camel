@@ -2056,3 +2056,19 @@ CREATE TABLE IF NOT EXISTS member_capacity (
   FOREIGN KEY (workspace_id, user_id)
     REFERENCES workspace_members (workspace_id, user_id) ON DELETE CASCADE
 );
+
+-- Availability exceptions such as leave (#414): the hours a member has on each
+-- working day of the range, 0 = away.
+CREATE TABLE IF NOT EXISTS member_availability (
+  id            SERIAL PRIMARY KEY,
+  workspace_id  INTEGER NOT NULL,
+  user_id       INTEGER NOT NULL,
+  start_date    DATE NOT NULL,
+  end_date      DATE NOT NULL,
+  daily_minutes INTEGER NOT NULL CHECK (daily_minutes BETWEEN 0 AND 1440),
+  CONSTRAINT member_availability_span CHECK (end_date >= start_date),
+  FOREIGN KEY (workspace_id, user_id)
+    REFERENCES workspace_members (workspace_id, user_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_member_availability_member
+  ON member_availability (workspace_id, user_id);
