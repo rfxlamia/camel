@@ -40,6 +40,7 @@ vi.mock("../../auth.js", async (importOriginal) => {
 
 import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import {
 	createSubtaskHarness,
 	type Item,
@@ -138,6 +139,7 @@ beforeEach(async () => {
 	await q("UPDATE tracker_projects SET sprints_enabled = true WHERE id = $1", [
 		h.project,
 	]);
+	await insertSpareColumns(h.fx.workspaceId);
 	sprint = await plan();
 	other = await plan();
 });

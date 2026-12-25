@@ -39,6 +39,7 @@ vi.mock("../../auth.js", async (importOriginal) => {
 
 import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import { createEstimateHarness } from "./estimate-harness.test-support.js";
 import { q } from "./subtask-harness.test-support.js";
 
@@ -165,6 +166,7 @@ afterAll(async () => {
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("sprint reports", () => {
 	it("stay as they were after finished Tasks are edited and deleted", async () => {
+		await insertSpareColumns(h.fx.workspaceId);
 		// Sprint 1: every kind of change, over four days, ended on its end date.
 		const first = await plan("2099-01-01");
 		const second = await plan("2099-01-01");

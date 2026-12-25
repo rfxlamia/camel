@@ -252,7 +252,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the log of a sprint", () => {
 				},
 				() => [
 					() => h.patch(`/columns/${doing}`, { isDone: true }),
-					() => h.patch(`/columns/${doing}`, { isDone: false }),
+					// Done moves back, as the only Done column cannot be unmarked (#472).
+					() => h.patch(`/columns/${done}`, { isDone: true }),
 				],
 			],
 		];

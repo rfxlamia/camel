@@ -43,6 +43,7 @@ vi.mock("../../auth.js", async (importOriginal) => {
 import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
 import { waitUntilBlockedBy } from "../../lib/activity-atomicity.test-support.js";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import {
 	createSubtaskHarness,
 	type Item,
@@ -206,6 +207,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtask writes", () => {
 		});
 
 		it("refuses to delete a column that holds a Task with Subtasks", async () => {
+			await insertSpareColumns(h.fx.workspaceId);
 			const doing = await h.insertColumn("Doing");
 			await h.post(`/cards/${child.id}/move`, { toColumnId: doing, index: 0 });
 			mockPublishEvent.mockClear();
@@ -314,6 +316,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtask writes", () => {
 		});
 
 		it("follows a changed column role", async () => {
+			await insertSpareColumns(h.fx.workspaceId);
 			const res = await h.patch(`/columns/${h.fx.columnId}`, {
 				statusRole: "in_progress",
 			});

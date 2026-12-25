@@ -1,4 +1,5 @@
 import type { AuthUser } from "../../auth.js";
+import { removedRequirement } from "../../core/required-columns.js";
 import { type DBExecutor, db } from "../../db/kysely.js";
 import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { getHumanColumns, recordActivity } from "../../lib/helpers.js";
@@ -37,8 +38,12 @@ type ColumnRow = {
 	status_role: "backlog" | "todo" | "in_progress";
 };
 
+/** The change would leave the workflow without a Backlog or a Done column. */
+type RequiredColumnRefusal = { kind: "required_column"; error: string };
+
 export type IsDoneRemapResult =
 	| { kind: "not_found" }
+	| RequiredColumnRefusal
 	| {
 			kind: "ok";
 			updated: ColumnRow;
@@ -48,6 +53,7 @@ export type IsDoneRemapResult =
 export type DeleteColumnRemapResult =
 	| { kind: "not_found" }
 	| { kind: "has_parent_tasks" }
+	| RequiredColumnRefusal
 	| {
 			kind: "ok";
 			deletedTitle: string;
@@ -78,6 +84,12 @@ export function updateColumnWithStatusRemap(input: {
 		if (!beforeColumns.some((column) => column.id === input.columnId)) {
 			return { kind: "not_found" };
 		}
+		const refusal = removedRequirement(
+			beforeColumns,
+			patchedColumns(beforeColumns, input),
+			input.columnId,
+		);
+		if (refusal) return { kind: "required_column", error: refusal };
 
 		await clearPreviousDoneColumn(trx, input);
 		const updated = await updateDoneColumn(trx, input);
@@ -119,6 +131,14 @@ export async function deleteColumnWithStatusRemap(input: {
 		const beforeColumns = await getHumanColumns(trx, input.workspaceId);
 		if (!beforeColumns.some((column) => column.id === input.columnId)) {
 			return { kind: "not_found" as const };
+		}
+		const refusal = removedRequirement(
+			beforeColumns,
+			beforeColumns.filter((column) => column.id !== input.columnId),
+			input.columnId,
+		);
+		if (refusal) {
+			return { kind: "required_column" as const, error: refusal };
 		}
 
 		// The lock keeps cards from moving in; creating one waits for the workspace.
@@ -177,6 +197,19 @@ async function columnHoldsParentTask(trx: DBExecutor, columnId: number) {
 		.limit(1)
 		.executeTakeFirst();
 	return row !== undefined;
+}
+
+/** The columns as the patch leaves them; only one of them is Done. */
+function patchedColumns(
+	columns: Awaited<ReturnType<typeof getHumanColumns>>,
+	input: { columnId: number; isDone?: boolean; patchFields: ColumnPatchFields },
+) {
+	return columns.map((column) => {
+		if (column.id === input.columnId) {
+			return { ...column, ...input.patchFields };
+		}
+		return input.isDone === true ? { ...column, is_done: false } : column;
+	});
 }
 
 async function clearPreviousDoneColumn(

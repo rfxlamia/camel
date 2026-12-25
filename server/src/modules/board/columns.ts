@@ -95,6 +95,9 @@ columnsRouter.patch(
 			if (result.kind === "not_found") {
 				return res.status(404).json({ error: "column not found" });
 			}
+			if (result.kind === "required_column") {
+				return res.status(409).json({ error: result.error, code: result.kind });
+			}
 
 			for (const event of result.cardEvents) {
 				await publishEvent(workspaceId, { ...event, actor: req.user! });
@@ -170,6 +173,9 @@ columnsRouter.delete(
 		});
 		if (result.kind === "not_found") {
 			return res.status(404).json({ error: "column not found" });
+		}
+		if (result.kind === "required_column") {
+			return res.status(409).json({ error: result.error, code: result.kind });
 		}
 		if (result.kind === "has_parent_tasks") {
 			return res.status(409).json({

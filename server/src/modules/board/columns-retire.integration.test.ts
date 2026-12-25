@@ -158,18 +158,23 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("retired columns", () => {
 		expect((await cardRow(id)).column_id).toBe(backlog);
 	});
 
+	// Retired by hand: the routes never retire the last Backlog or Done.
 	it("leaves the workspace free for a template and for new default roles", async () => {
 		const [only] = await insertColumns([
 			{ title: "Old", position: 1000, isDone: false },
 		]);
-		await request(app).delete(`${base}/columns/${only}`).expect(204);
+		await pool.query("UPDATE columns SET retired_at = now() WHERE id = $1", [
+			only,
+		]);
 
 		const added = await request(app)
 			.post(`${base}/columns`)
 			.send({ title: "Fresh" })
 			.expect(201);
 		expect(added.body.status_role).toBe("backlog");
-		await request(app).delete(`${base}/columns/${added.body.id}`).expect(204);
+		await pool.query("UPDATE columns SET retired_at = now() WHERE id = $1", [
+			added.body.id,
+		]);
 		await request(app)
 			.post(`${base}/columns/batch`)
 			.send({

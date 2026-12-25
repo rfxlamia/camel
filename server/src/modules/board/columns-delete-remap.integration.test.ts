@@ -2,6 +2,7 @@
 import "dotenv/config";
 import { describe, expect, it } from "vitest";
 import { derivePrefix, formatKey } from "../../core/tracker-key.js";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import {
 	addCard,
 	app,
@@ -74,6 +75,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("announces each deleted card after the commit (#409, S3.9)", async () => {
+			await insertSpareColumns(WORKSPACE_ID);
 			const [todo, doing] = await insertColumns([
 				{ title: "Todo", position: 1000, isDone: false },
 				{ title: "Doing", position: 2000, isDone: false },
