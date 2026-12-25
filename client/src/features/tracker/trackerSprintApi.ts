@@ -57,6 +57,63 @@ export type SprintHistory = {
 	estimate: { start: EstimateFigures; end: EstimateFigures } | null;
 };
 
+/** The figures of a running sprint (#411), calculated by the server. */
+export type SprintReport = {
+	days: {
+		total: number;
+		elapsed: number;
+		remaining: number;
+		overdueBy: number;
+	};
+	/** `percent` is null without eligible Tasks. */
+	progress: { eligible: number; completed: number; percent: number | null };
+	/** Against the Tasks in the sprint at its start. */
+	commitment: {
+		committed: number;
+		completed: number;
+		canceled: number;
+		removed: number;
+		added: number;
+	};
+	/** Null while time estimates are off. */
+	effort: {
+		doneMinutes: number;
+		/** Null when nothing is estimated. */
+		totalMinutes: number | null;
+		/** Eligible Tasks that are not fully estimated. */
+		missing: number;
+		percent: number | null;
+	} | null;
+	/** Of the people in the sprint until it ends; null once overdue. */
+	capacity: {
+		from: string;
+		to: string;
+		/** 0 when only a weekend is left: then no effort shows as planned. */
+		workingDays: number;
+		members: {
+			userId: number;
+			displayName: string;
+			/** Null when not configured, which is not 0. */
+			capacityMinutes: number | null;
+			unavailable: boolean;
+			plannedMinutes: number;
+			unscheduledMinutes: number;
+			overdueMinutes: number;
+			unestimated: number;
+			overloaded: boolean;
+		}[];
+	} | null;
+	/** Calculated by the server; nobody sets it. */
+	health: {
+		state: "on_track" | "at_risk" | "off_track" | "insufficient_data";
+		timePercent: number;
+		/** Time passed minus Tasks completed, in points; null without Tasks. */
+		gap: number | null;
+		openTasks: number;
+		overloaded: string[];
+	};
+};
+
 export function createTrackerSprintApi(request: ApiRequest) {
 	return {
 		listTrackerSprints: (workspaceId: number, projectId: number) =>
@@ -111,6 +168,11 @@ export function createTrackerSprintApi(request: ApiRequest) {
 		getSprintHistory: (workspaceId: number, id: number) =>
 			request<SprintHistory>(
 				`/workspaces/${workspaceId}/tracker/sprints/${id}/history`,
+			),
+
+		getSprintProgress: (workspaceId: number, id: number) =>
+			request<SprintReport>(
+				`/workspaces/${workspaceId}/tracker/sprints/${id}/progress`,
 			),
 
 		moveTaskInSprint: (

@@ -566,3 +566,19 @@ describe("starting while estimates are asked for (#410)", () => {
 		dialog("Start Sprint 1?");
 	});
 });
+
+describe("the report on Planning", () => {
+	it("is asked for the running sprint only", async () => {
+		stored = [
+			makeSprint({
+				id: 61,
+				state: "running",
+				startDate: "2026-12-28",
+				endDate: "2027-01-08",
+			}),
+			makeSprint({ id: 62, number: 2 }),
+		];
+		await open();
+		expect(apiMock.getSprintProgress.mock.calls).toEqual([[7, 61]]);
+	});
+});
