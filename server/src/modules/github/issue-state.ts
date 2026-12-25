@@ -4,6 +4,7 @@ import { derivePrefix, formatKey } from "../../core/tracker-key.js";
 import type { DB } from "../../db/types.js";
 import { domainBus, EVENTS } from "../../events.js";
 import { logger } from "../../lib/logger.js";
+import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { publishEvent } from "../../realtime.js";
 import type { Connection } from "./issue-connections.js";
 import { createIssueCard, lockIssue } from "./issue-opened.js";
@@ -66,6 +67,9 @@ export async function moveIssueCard(
 		logger.warn({ workspaceId, slot }, "github issue move skipped: no status");
 		return;
 	}
+	// Project deletion locks the workspace before its cards. Not earlier: creating
+	// the card takes the exclusive lock, and upgrading a shared one can deadlock.
+	await shareWorkspaceLock(trx, workspaceId);
 	const result = await applyBoardCardStatusChange(trx, {
 		workspaceId,
 		actor,

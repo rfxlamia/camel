@@ -3,6 +3,7 @@ import type { AuthUser } from "../auth.js";
 import { type DBExecutor, type DBTransaction, db } from "../db/kysely.js";
 import type { Cards } from "../db/types.js";
 import { retryWhileBusy } from "../lib/retry-while-busy.js";
+import { shareWorkspaceLock } from "../lib/workspace-mutation-lock.js";
 import type { MyWorkSource } from "../modules/my-work/index.js";
 import { applyBoardCardStatusChange } from "./board-card-status-change.js";
 import { resolveMyWorkDoneTarget } from "./my-work-done-target.js";
@@ -254,6 +255,8 @@ async function markDoneInTransaction(
 	trx: DBTransaction,
 	context: DoneCommandContext,
 ): Promise<MyWorkMarkDoneResult> {
+	// Member removal and project deletion lock the workspace first.
+	await shareWorkspaceLock(trx, context.input.workspaceId);
 	if (!(await membershipExists(trx, context.input))) {
 		return { kind: "not_found" };
 	}

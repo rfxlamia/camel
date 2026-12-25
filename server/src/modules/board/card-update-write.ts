@@ -21,7 +21,7 @@ import {
 	type parseCardUpdateBody,
 } from "./card-update-parse.js";
 import { resolveCardPlacement } from "./card-update-project.js";
-import { requireBoardCard } from "./require-board-card.js";
+import { lockBoardCard } from "./require-board-card.js";
 
 export type CardUpdateResult =
 	| { kind: "not_found" }
@@ -58,9 +58,7 @@ export async function writeCardUpdate(
 		flags;
 	const changesPlacement = hasProjectPhase || hasEpicId;
 	await setSprintLogActor(trx, input.actor);
-	const lockedRow = await requireBoardCard(trx, workspaceId, id, {
-		lock: true,
-	});
+	const lockedRow = await lockBoardCard(trx, workspaceId, id);
 	if (!lockedRow) {
 		return { kind: "not_found" };
 	}

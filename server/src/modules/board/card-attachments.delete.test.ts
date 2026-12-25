@@ -47,13 +47,14 @@ vi.mock("./card-attachment-upload.js", () => ({
 
 import { cardAttachmentsRouter } from "./card-attachments.js";
 
-function query(result: unknown) {
+function query(result: unknown, execute = mocks.deleteExecute) {
 	const chain = {
 		select: vi.fn(() => chain),
 		where: vi.fn(() => chain),
 		forUpdate: vi.fn(() => chain),
+		forKeyShare: vi.fn(() => chain),
 		executeTakeFirst: vi.fn().mockResolvedValue(result),
-		execute: mocks.deleteExecute,
+		execute,
 	};
 	return chain;
 }
@@ -82,7 +83,8 @@ beforeEach(() => {
 		(callback: (trx: unknown) => Promise<unknown>) => {
 			let selectCount = 0;
 			const trx = {
-				selectFrom: vi.fn(() => {
+				selectFrom: vi.fn((table: string) => {
+					if (table === "workspaces") return query({ id: 7 }, vi.fn());
 					selectCount += 1;
 					return selectCount === 1
 						? query({ id: 42, column_id: 5 })
