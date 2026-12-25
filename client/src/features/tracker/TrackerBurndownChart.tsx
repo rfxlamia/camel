@@ -59,7 +59,7 @@ function Legend({ unit }: { unit: string }) {
 	);
 }
 
-/** Every figure of the day under the pointer or the keyboard. */
+/** The day's bars and line in words, for the pointer and the keyboard. */
 function Movements({ point, unit }: { point: BurndownPoint; unit: string }) {
 	return (
 		<div className="rounded-md border border-line bg-elevated px-3 py-2 text-content text-xs tabular-nums shadow-md">

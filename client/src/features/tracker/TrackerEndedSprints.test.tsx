@@ -21,6 +21,8 @@ import {
 	makeProject,
 	makeSprint,
 } from "../../shared/trackerFixtures.test-support";
+import { taskBurndown } from "./sprintBurndown.test-support";
+import { trends } from "./sprintTrends.test-support";
 import { TrackerPlanningPanel } from "./TrackerPlanningPanel";
 import { useProjectEpics } from "./useProjectEpics";
 import { useProjectSprints } from "./useProjectSprints";
@@ -152,6 +154,35 @@ describe("ended sprints on Planning", () => {
 			"CA-4RefundAdded laterMoved to Sprint 3",
 			"CA-5MailMoved to No sprint",
 		]);
+	});
+
+	it("mounts the trends and each ended sprint's burndown (#413)", async () => {
+		apiMock.getSprintTrends.mockResolvedValue(trends);
+		apiMock.getSprintBurndown.mockResolvedValue(taskBurndown);
+		const { show } = await open({ ...on, timeEstimatesEnabled: true });
+		const ended = within(section() as HTMLElement);
+		await ended.findByRole("heading", { name: "Sprint trends" });
+		expect(apiMock.getSprintTrends).toHaveBeenCalledWith(7, 1);
+		const time = { name: "Estimated time done" };
+		expect(ended.getByRole("columnheader", time)).toBeTruthy();
+		await show({ ...on, timeEstimatesEnabled: false });
+		expect(ended.queryByRole("columnheader", time)).toBeNull();
+
+		await act(
+			async () =>
+				void fireEvent.click(ended.getByRole("button", { name: /^Sprint 2/ })),
+		);
+		await act(
+			async () =>
+				void fireEvent.click(
+					ended.getByRole("button", { name: "Burndown of Sprint 2" }),
+				),
+		);
+		expect(apiMock.getSprintBurndown.mock.calls).toEqual([[7, 62]]);
+		expect(await ended.findByText(/at the end/)).toBeTruthy();
+		expect(
+			ended.getByText("No estimates were recorded for this sprint."),
+		).toBeTruthy();
 	});
 
 	it("shows what it was estimated at, also with estimates off (#410)", async () => {
