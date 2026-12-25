@@ -3,7 +3,7 @@ import { EPIC_DONE_MESSAGE, isEpicDoneError } from "./work-item-epic.js";
 
 export type WorkItemRefusal = { message: string; code: string };
 
-const SUBTASK_REFUSALS: Record<string, (count: number) => WorkItemRefusal> = {
+const TRIGGER_REFUSALS: Record<string, (count: number) => WorkItemRefusal> = {
 	cards_live_subtasks: () => ({
 		message: "This task has Subtasks. Delete them first.",
 		code: "task_has_subtasks",
@@ -18,6 +18,11 @@ const SUBTASK_REFUSALS: Record<string, (count: number) => WorkItemRefusal> = {
 	cards_done_task: () => ({
 		message: "This Subtask's task is Done. Reopen the task first.",
 		code: "task_done",
+	}),
+	cards_column_workflow: () => ({
+		message:
+			"That column is not part of this project's workflow. Reload and try again.",
+		code: "column_outside_workflow",
 	}),
 };
 
@@ -34,5 +39,5 @@ export function workItemRefusal(error: unknown): WorkItemRefusal | null {
 	}
 	const { code, constraint, detail } = (error ?? {}) as Record<string, unknown>;
 	if (code !== "23514" || typeof constraint !== "string") return null;
-	return SUBTASK_REFUSALS[constraint]?.(Number(detail)) ?? null;
+	return TRIGGER_REFUSALS[constraint]?.(Number(detail)) ?? null;
 }
