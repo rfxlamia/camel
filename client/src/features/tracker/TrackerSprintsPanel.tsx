@@ -12,10 +12,10 @@ import { failureStatus, isVersionConflict } from "./projectSaveError";
 import { SprintStartDialog } from "./SprintStartDialog";
 import { planningItems } from "./sprintPlanning";
 import { TrackerPlanningGroups } from "./TrackerPlanningGroups";
+import { TrackerRunningSprintFigures } from "./TrackerRunningSprintFigures";
 import { TrackerSprintDeleteDialog } from "./TrackerSprintDeleteDialog";
 import { TrackerSprintDialog } from "./TrackerSprintDialog";
 import { TrackerSprintEndDialog } from "./TrackerSprintEndDialog";
-import { TrackerSprintReport } from "./TrackerSprintReport";
 import { TrackerSprintSection } from "./TrackerSprintSection";
 import type { SprintChanges, SprintEnding } from "./trackerSprintApi";
 import type {
@@ -226,10 +226,10 @@ export function TrackerSprintsPanel({
 							onDelete={() => setDeleting(sprint)}
 							report={
 								sprint.state === "running" && (
-									<TrackerSprintReport
+									<TrackerRunningSprintFigures
 										key={sprint.id}
 										workspaceId={workspaceId}
-										sprintId={sprint.id}
+										sprint={sprint}
 										signals={[sprint.version, project, items]}
 									/>
 								)

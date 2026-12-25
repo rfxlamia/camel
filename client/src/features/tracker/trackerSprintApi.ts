@@ -57,6 +57,66 @@ export type SprintHistory = {
 	estimate: { start: EstimateFigures; end: EstimateFigures } | null;
 };
 
+/** What changed on a day; `remaining` is what is open at its end. */
+export type BurndownMovements = {
+	remaining: number;
+	added: number;
+	removed: number;
+	completed: number;
+	reopened: number;
+	canceled: number;
+	reestimated: number;
+};
+export type BurndownDay = {
+	/** "YYYY-MM-DD" in the sprint's time zone. */
+	date: string;
+	tasks: BurndownMovements;
+	/** Known minutes and Tasks not fully estimated; null in Tasks. */
+	minutes: BurndownMovements | null;
+	unestimated: number | null;
+};
+
+/** A sprint day by day (#413), calculated by the server from its log. */
+export type SprintBurndown = {
+	unit: "tasks" | "time";
+	plannedEndDate: string;
+	endedEarly: boolean;
+	/** False for a sprint that ended before its zone was recorded: UTC. */
+	zoneRecorded: boolean;
+	start: {
+		remaining: number;
+		minutes: number | null;
+		unestimated: number | null;
+	};
+	days: BurndownDay[];
+};
+
+/** One ended sprint in the trends (#413). */
+export type TrendSprint = {
+	id: number;
+	name: string;
+	plannedEndDate: string;
+	/** "YYYY-MM-DD" in the sprint's recorded zone. */
+	endedDay: string;
+	endedEarly: boolean;
+	completed: number;
+	/** Null while estimates are off or none were recorded; see `minutes`. */
+	effort: EstimateFigures | null;
+};
+export type SprintTrends = {
+	timeEstimatesOn: boolean;
+	/** Oldest first. */
+	sprints: TrendSprint[];
+	/** Over the sprints not ended early. */
+	average: {
+		sprints: number;
+		tasks: number | null;
+		timeSprints: number;
+		minutes: number | null;
+		missing: number;
+	};
+};
+
 /** The figures of a running sprint (#411), calculated by the server. */
 export type SprintReport = {
 	days: {
@@ -173,6 +233,16 @@ export function createTrackerSprintApi(request: ApiRequest) {
 		getSprintProgress: (workspaceId: number, id: number) =>
 			request<SprintReport>(
 				`/workspaces/${workspaceId}/tracker/sprints/${id}/progress`,
+			),
+
+		getSprintBurndown: (workspaceId: number, id: number) =>
+			request<SprintBurndown>(
+				`/workspaces/${workspaceId}/tracker/sprints/${id}/burndown`,
+			),
+
+		getSprintTrends: (workspaceId: number, projectId: number) =>
+			request<SprintTrends>(
+				`/workspaces/${workspaceId}/tracker/projects/${projectId}/sprint-trends`,
 			),
 
 		moveTaskInSprint: (

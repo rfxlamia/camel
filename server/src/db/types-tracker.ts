@@ -81,6 +81,8 @@ export interface TrackerSprints {
 	project_id: number;
 	start_date: Timestamp | null;
 	started_at: Timestamp | null;
+	/** The workspace's time zone when it ended (#413); null for older ones. */
+	time_zone: Generated<string | null>;
 	updated_at: Generated<Timestamp>;
 	version: Generated<number>;
 }
