@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFlowTimeline } from "../../lib/flow-timeline.js";
-import { activityDeps, toActivityItem } from "./service-deps-activity.js";
+import { toActivityItem } from "./service-deps-activity.js";
 
 const at = new Date("2026-08-01T10:00:00.000Z");
 
@@ -45,11 +44,5 @@ describe("agent toActivityItem", () => {
 			expect(item.cardTitle).toBeNull();
 			expect(JSON.stringify(item)).not.toContain("undefined");
 		}
-	});
-});
-
-describe("agent card timestamps", () => {
-	it("come from the reader that keeps past figures (#555)", () => {
-		expect(activityDeps.fetchCardTimestamps).toBe(readFlowTimeline);
 	});
 });

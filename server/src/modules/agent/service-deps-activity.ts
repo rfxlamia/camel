@@ -2,6 +2,7 @@ import { db } from "../../db/kysely.js";
 import { excludeTrackerEvents } from "../../lib/board-feed-filter.js";
 import { resolveEventTitle } from "../../lib/event-title.js";
 import { readFlowTimeline } from "../../lib/flow-timeline.js";
+import { eventPayload } from "../../lib/work-item-events.js";
 import type { AgentBoardServiceDeps } from "./service.js";
 import type { ActivityItem } from "./tools/queryBoardData.js";
 
@@ -34,7 +35,7 @@ export const activityDeps: Pick<
 			)
 			.select([
 				"e.event_type",
-				"e.payload",
+				eventPayload.as("payload"),
 				"e.created_at",
 				"c.title as current_card_title",
 			])

@@ -4,6 +4,7 @@ import { excludeTrackerEvents } from "../../../lib/board-feed-filter.js";
 import { resolveEventTitle } from "../../../lib/event-title.js";
 import { readFlowTimeline } from "../../../lib/flow-timeline.js";
 import type { Tool } from "../../../lib/llm/tool-types.js";
+import { eventPayload } from "../../../lib/work-item-events.js";
 import {
 	type ActivityItem,
 	createToolRegistry,
@@ -55,7 +56,7 @@ async function defaultFetchActivityEvents(
 		)
 		.select([
 			"e.event_type",
-			"e.payload",
+			eventPayload.as("payload"),
 			"e.created_at",
 			"c.title as current_card_title",
 		])

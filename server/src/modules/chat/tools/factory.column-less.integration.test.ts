@@ -177,19 +177,39 @@ describe.skipIf(!runIntegration)("chat column-less scope (integration)", () => {
 		expect(result.content).toContain("create");
 	});
 
-	it("keeps the entry of a deleted card without its title (#555)", async () => {
+	it("keeps the entries of a deleted card without its title (#555)", async () => {
 		const board = fixture.boardIds[1]!;
 		await pool.query(
-			"INSERT INTO card_events (workspace_id, card_id, actor_id, event_type, payload) VALUES ($1, $2, $3, 'comment_added', '{}')",
+			`INSERT INTO card_events (workspace_id, card_id, actor_id, event_type, payload)
+			 VALUES ($1, $2, $3, 'comment_added', '{"cardTitle":"Card 2"}'),
+			        ($1, $2, $3, 'linear_ticket_created', '{"title":"Card 2","issueUrl":"https://linear.app/x/issue/X-1/card-2"}')`,
 			[WORKSPACE_ID, board, USER_ID],
 		);
-		await pool.query("UPDATE cards SET deleted_at = now() WHERE id = $1", [
-			board,
-		]);
+		// As the Board deletes a card: its entry names no card.
+		await pool.query(
+			`WITH gone AS (
+				UPDATE cards SET deleted_at = now() WHERE id = $1 RETURNING workspace_id
+			)
+			INSERT INTO card_events (workspace_id, actor_id, event_type, payload)
+			SELECT workspace_id, $2, 'delete', '{"cardTitle":"Card 2"}' FROM gone`,
+			[board, USER_ID],
+		);
 
 		const result = await makeTool().execute({ data_types: ["activity"] });
-		expect(JSON.parse(result.content).activity).toEqual([
-			expect.objectContaining({ cardTitle: null }),
+		const { activity } = JSON.parse(result.content) as {
+			activity: { cardTitle: string | null }[];
+		};
+		expect(activity.map((i) => i.cardTitle)).toEqual([null, null, null]);
+	});
+	it("keeps a deleted Task in past figures (#555)", async () => {
+		await pool.query("UPDATE cards SET deleted_at = now() WHERE id = $1", [
+			fixture.boardIds[1],
 		]);
+
+		const { metrics } = JSON.parse(
+			(await makeTool().execute({ data_types: ["metrics"] })).content,
+		);
+		expect(metrics.throughput).toBe(1);
+		expect(metrics.wipCount).toBe(1);
 	});
 });

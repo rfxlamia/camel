@@ -1,7 +1,10 @@
 import { Router } from "express";
 import { db } from "../../db/kysely.js";
 import { excludeTrackerEvents } from "../../lib/board-feed-filter.js";
-import { getUnifiedWorkspaceActivity } from "../../lib/work-item-events.js";
+import {
+	eventPayload,
+	getUnifiedWorkspaceActivity,
+} from "../../lib/work-item-events.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { legacyIntegerParam } from "../../validators/schemas.js";
@@ -18,7 +21,7 @@ function activitySelect() {
 		.select([
 			"e.id",
 			"e.event_type",
-			"e.payload",
+			eventPayload.as("payload"),
 			"e.created_at",
 			"e.card_id",
 			"u.username",

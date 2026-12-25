@@ -31,6 +31,36 @@ export type UnifiedActivityEvent = {
 	createdAt: string;
 };
 
+/**
+ * The payload of `card_events AS e` without the titles of deleted cards (#555).
+ * Stored rows keep them, so a restored card shows them again.
+ */
+export const eventPayload = sql<unknown>`(CASE
+	WHEN jsonb_typeof(e.payload) <> 'object' THEN e.payload
+	ELSE e.payload
+		- CASE
+			WHEN EXISTS (
+				SELECT 1 FROM cards d
+				WHERE d.id = e.card_id AND d.deleted_at IS NOT NULL
+			) THEN ARRAY['cardTitle', 'title', 'previousTitle', 'issueUrl']
+			-- The Board's deletion entry names no card. It shares its time with the
+			-- deletion, which the card's period keeps after a restore.
+			WHEN e.card_id IS NULL AND e.event_type = 'delete' AND NOT EXISTS (
+				SELECT 1 FROM card_flow_absences a
+				JOIN cards r ON r.id = a.card_id AND r.deleted_at IS NULL
+				WHERE a.workspace_id = e.workspace_id AND a.left_at = e.created_at
+			) THEN ARRAY['cardTitle']
+			ELSE '{}'::text[]
+		END
+		- CASE
+			WHEN e.payload->>'predecessorTitle' IS NOT NULL AND NOT EXISTS (
+				SELECT 1 FROM cards p
+				WHERE p.id = (e.payload->>'predecessorId')::int AND p.deleted_at IS NULL
+			) THEN ARRAY['predecessorTitle']
+			ELSE '{}'::text[]
+		END
+END)`;
+
 function cardEventSelect(executor: DBExecutor = db) {
 	return executor
 		.selectFrom("card_events as e")
@@ -43,7 +73,7 @@ function cardEventSelect(executor: DBExecutor = db) {
 		.select([
 			"e.id",
 			"e.event_type",
-			"e.payload",
+			eventPayload.as("payload"),
 			"e.created_at",
 			"e.card_id",
 			"u.username",
@@ -173,7 +203,7 @@ export async function getUnifiedWorkspaceActivity(
 				THEN 'tracker' ELSE 'board' END AS source,
 			e.id,
 			e.event_type,
-			e.payload,
+			${eventPayload} AS payload,
 			e.created_at,
 			u.username,
 			u.display_name,

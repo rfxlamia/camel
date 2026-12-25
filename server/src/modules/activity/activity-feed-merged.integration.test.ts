@@ -15,6 +15,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { seedTrackerVocabulary } from "../../core/tracker-vocabulary-seed.js";
 import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
+import { getWorkItemEvents } from "../../lib/work-item-events.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { activityRouter } from "./activity.js";
 
@@ -179,7 +180,23 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				[card],
 			);
 			await insertEvent("comment_added", card, { commentId: 1 });
+			await insertEvent("checklist_item_renamed", other, {
+				itemId: 1,
+				title: "Other card step",
+				previousTitle: "Other card draft",
+			});
 			await insertEvent("create", other, { cardTitle: "Other card" });
+			// An entry of a live item that names another card.
+			const live = await idFor(
+				"SELECT id FROM cards WHERE workspace_id = $1 AND key_number = 2",
+				[WORKSPACE_ID],
+			);
+			await insertEvent("tracker_dependency_added", live, {
+				predecessorId: other,
+				successorId: live,
+				cardTitle: "Tracker item",
+				predecessorTitle: "Other card",
+			});
 			// After a rename, the current title differs from the recorded ones.
 			await pool.query(
 				"UPDATE cards SET title = title || ', renamed' WHERE id = ANY($1)",
@@ -196,62 +213,87 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				expect([board.status, unified.status]).toEqual([200, 200]);
 				return { board: board.body, unified: unified.body };
 			};
-			const remove = (id: number) =>
-				pool.query("UPDATE cards SET deleted_at = now() WHERE id = $1", [id]);
-			// As a conversion will leave it (#556); the type is fixed until then.
-			const toEpic = (id: number) =>
+			type Entry = { id: number; type?: string; source?: string };
+			// The entries that were there before any deletion, without their titles.
+			const entries = (all: Awaited<ReturnType<typeof feeds>>, ids: number[]) =>
+				[...all.board.events, ...all.unified.events]
+					.filter((e: Entry) => ids.includes(e.id))
+					.map((e: Entry) => [e.id, e.type, e.source]);
+			const item = async () =>
+				JSON.stringify(await getWorkItemEvents(db, WORKSPACE_ID, 2));
+			// As the Board deletes a card: its entry names no card.
+			const removeFromBoard = (id: number) =>
+				pool.query(
+					`WITH gone AS (
+						UPDATE cards SET deleted_at = now() WHERE id = $1
+						RETURNING workspace_id, column_id, title
+					)
+					INSERT INTO card_events (workspace_id, actor_id, event_type, payload, from_column_id)
+					SELECT workspace_id, $2, 'delete', jsonb_build_object('cardTitle', title), column_id
+					FROM gone`,
+					[id, mockCurrentUser.id],
+				);
+			// Past the rules that fix a card's type until #556 and #557.
+			const change = (set: string, id: number) =>
 				pool.query(
 					`BEGIN;
 					 ALTER TABLE cards DISABLE TRIGGER cards_check_epic;
-					 UPDATE cards SET item_type = 'epic', column_id = NULL, project_id = ${project} WHERE id = ${id};
+					 UPDATE cards SET ${set} WHERE id = ${id};
 					 ALTER TABLE cards ENABLE TRIGGER cards_check_epic;
 					 COMMIT`,
 				);
+			const toEpic = (id: number) =>
+				change(
+					`item_type = 'epic', column_id = NULL, project_id = ${project}`,
+					id,
+				);
 			const before = await feeds();
-			// Deleted cards fall back to the payload title, or to none.
-			const without = (titles: Record<string, string>) => {
-				const strip = (value: string | null) =>
-					value === null ? null : (titles[value] ?? value);
-				return {
-					board: {
-						events: before.board.events.map(
-							(e: { type: string; cardTitle: string }) => ({
-								...e,
-								cardTitle:
-									e.type === "comment_added" && e.cardTitle in titles
-										? null
-										: strip(e.cardTitle),
-							}),
-						),
-					},
-					unified: {
-						events: before.unified.events.map(
-							(e: {
-								source: string;
-								title: string;
-								payload: { commentId?: number } | null;
-							}) => ({
-								...e,
-								title:
-									e.payload?.commentId && e.title in titles
-										? null
-										: e.source === "board"
-											? strip(e.title)
-											: e.title,
-							}),
-						),
-					},
-				};
-			};
-			const otherGone = { "Other card, renamed": "Other card" };
-			const bothGone = { ...otherGone, "Board card, renamed": "Board card" };
+			const ids = [...before.board.events, ...before.unified.events].map(
+				(e: Entry) => e.id,
+			);
 
 			await toEpic(card);
-			await remove(other);
-			expect(await feeds()).toEqual(without(otherGone));
-			await remove(card);
+			await removeFromBoard(other);
+			const first = await feeds();
+			expect(entries(first, ids)).toEqual(entries(before, ids));
+			expect(JSON.stringify(first)).not.toContain("Other card");
+			expect(JSON.stringify(first)).toContain("Board card, renamed");
+			expect(first.board.events[0]).toMatchObject({
+				type: "delete",
+				cardTitle: null,
+			});
+			expect(await item()).not.toContain("Other card");
+			expect(await item()).toContain("Tracker item");
+
+			await change("deleted_at = now()", card);
 			await toEpic(other);
-			expect(await feeds()).toEqual(without(bothGone));
+			const second = await feeds();
+			expect(entries(second, ids)).toEqual(entries(before, ids));
+			expect(JSON.stringify(second)).not.toContain("Other card");
+			expect(JSON.stringify(second)).not.toContain("Board card");
+			expect(await item()).not.toContain("Other card");
+
+			// A restored card shows its titles again.
+			await change("deleted_at = NULL", card);
+			await change("deleted_at = NULL", other);
+			const restored = await feeds();
+			expect({
+				board: restored.board.events.slice(1),
+				unified: restored.unified.events,
+			}).toEqual({
+				board: before.board.events,
+				unified: before.unified.events,
+			});
+			expect(restored.board.events[0]).toMatchObject({
+				type: "delete",
+				cardTitle: "Other card, renamed",
+			});
+			expect(await item()).toContain("Other card");
+
+			// A card destroyed for good takes its title along.
+			await pool.query("DELETE FROM cards WHERE id = $1", [other]);
+			expect(JSON.stringify(await feeds())).not.toContain("Other card");
+			expect(await item()).not.toContain("Other card");
 		});
 
 		it("keeps the source of an entry written as the card left the board (#555)", async () => {
