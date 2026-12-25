@@ -55,7 +55,7 @@ For the follow-ups:
 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
-| C1 | Past metrics include soft-deleted Tasks: shared timeline reader, metrics rules, three call sites | — | AC1, AC2, AC3, AC5 | IN_PROGRESS | — |
+| C1 | Past metrics include soft-deleted Tasks: shared timeline reader, metrics rules, three call sites | — | AC1, AC2, AC3, AC5 | DONE | 8c5746f7 |
 | C2 | Absence table and triggers: restore, conversion and hard delete keep past figures | AC1, AC2, AC3, AC5 | — | TODO | — |
 | C3 | All feeds keep their entry set, titles and source for deleted and converted items; prove closed sprint results | AC4 | — | TODO | — |
 
@@ -69,3 +69,4 @@ For the follow-ups:
 - 2026-12-25 The owner chose A. The AC list above replaces the returned one and goes to a fresh reviewer.
 - 2026-12-25 advisor approval (independent reviewer, APPROVED): the five criteria are faithful and testable under the owner decision, and both gaps are covered. Frozen. Its wording points are added to the counting rules.
 - 2026-12-25 C1 plan reviewed again under option A (APPROVED round 1, no CRITICAL). Plan: (1) `core/metrics.ts`: optional `absences: {from, to|null}[]`; completions count regardless of absences except a `done_at` inside one, through one helper also used by `hasData`; `wipCount` and the newest bucket exclude open absences without comparing `from` to now; past bucket end E excludes from <= E < to; unit cases first. (2) `lib/flow-timeline.ts` `readFlowTimeline`: board Tasks, soft-deleted included. (3) Use it in the three readers; update `metrics.test.ts`. (4) Gated integration suite, run with `RUN_INTEGRATION=1` on the own database, red before the change.
+- 2026-12-25 C1 DONE 8c5746f7. Verify: `RUN_INTEGRATION=1 make test-focused` on `metrics-past.integration.test.ts` 3 passed (3 failed with the old `deleted_at` filter put back); `metrics.test.ts` (core 25, board 21), chat `factory.test.ts` 3, agent `service-deps-activity.format.test.ts` 4, both column-less suites 3 each, all passed; `make check` and `make typecheck` clean. The full suite runs at close-out (`make test-gate`).
