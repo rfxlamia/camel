@@ -19,7 +19,7 @@ Option A. A completed Task always counts, also in the newest 7 days and in `GET 
 | AC1 | A Task that was completed counts in the week it was completed, also after it is deleted, converted to an Epic or Subtask, restored or purged. This includes the newest week and `GET /metrics`. A later reopen of the Task by a member drops the completion, as for a Task that was never deleted. | integration test comparing metrics and history before and after; a reopen after restore | PASS | `metrics-past.integration.test.ts` 14 passed (delete, restore, reopen, Subtask and Epic and back, column deletion, purge) @ 3bcb4854 |
 | AC2 | Work in progress at the end of a past week stays the same after such a change. The newest week's work in progress, `wipCount` and lists show live work only. A hard delete of an already deleted row keeps its original deletion time. | same; a column deletion over an already deleted card | PASS | same suite: restored-week, first-time Task and column-deletion cases; 14 passed @ 3bcb4854 |
 | AC3 | Nothing is counted twice, also after delete and restore, or conversion there and back. | same | PASS | same suite: delete and restore twice, conversion and back; `flow-records.test.ts` 7 passed @ 3bcb4854 |
-| AC4 | Closed sprint results and the activity feed stay the same. | integration test comparing sprint history, both `/activity` feeds and the agent activity reader | FAILING | — |
+| AC4 | Closed sprint results and the activity feed stay the same. | integration test comparing sprint history, both `/activity` feeds and the agent activity reader | FAILING (owner question open) | Delete, restore, conversion and purge: feed and sprint-history suites pass @ ee09ff3d. Column and agent-board deletion still remove entries (see "Open question") |
 | AC5 | Tasks deleted before this change are treated the same way as far as their rows allow, and the migration does not rewrite stored rows. | integration test on rows deleted without any new record; migration run twice | PASS | same suite: rows deleted without a period; schema objects dropped, deleted rows seeded, `make db-migrate` twice: `cards` checksum unchanged and 0 periods @ 3bcb4854 |
 
 Restore, conversion and purge do not exist yet, so they are proved with rows changed directly in the test database.
@@ -51,6 +51,10 @@ For the follow-ups:
 - #557: restore must clear `deleted_at` on the same row, never insert a copy.
 - #559: keep the `cards` row (content scrubbed) as the minimal record. A hard delete keeps the metrics but cascades `card_events` (`schema.sql:29`) and so removes feed entries. #559 also has to decide what feeds show for a scrubbed title.
 
+## Open question (AC4)
+
+Deleting a board column or an agent board hard-deletes its cards, and `card_events` cascades (`schema.sql:29-31`), so those feed entries disappear. This predates the branch, #557 leaves column deletion out of scope, and #472 replaces it with retiring columns. Past figures are already kept for these deletions. Does the owner accept that AC4 covers delete, restore, conversion and purge of work items, and leaves column and agent-board deletion to #472 (recommended)? A fix here would change a foreign key, which is not additive.
+
 ## Why a table and triggers (design question, 2026-12-25)
 
 Is `card_flow_absences` with triggers the smallest design? Yes (independent plan review).
@@ -65,7 +69,7 @@ Is `card_flow_absences` with triggers the smallest design? Yes (independent plan
 |---|-------|-----------|----------|--------|--------|
 | C1 | Past metrics include soft-deleted Tasks: shared timeline reader, metrics rules, three call sites | — | AC1, AC2, AC3, AC5 | DONE | 8c5746f7 |
 | C2 | Absence table and triggers: restore, conversion and hard delete keep past figures | AC1, AC2, AC3, AC5 | — | DONE | 3bcb4854 |
-| C3 | All feeds keep their entry set, titles and source for deleted and converted items; prove closed sprint results | AC4 | — | TODO | — |
+| C3 | All feeds keep their entry set, titles and source for deleted and converted items; prove closed sprint results | AC4 | — | DONE | ee09ff3d |
 
 ## Log
 
@@ -82,3 +86,14 @@ Is `card_flow_absences` with triggers the smallest design? Yes (independent plan
 - C2 review warnings applied: a reopen needs the card counted before and after; a placed Task that stops being one is recorded also when already deleted; the first-time period is written when the type becomes `task`, placed or not; that period stores no `started_at` or `done_at`.
 - 2026-12-25 C2 DONE 3bcb4854. Verify: integration suite 14 passed, `flow-records` 7, core `metrics` 25, board `metrics` 21, both column-less suites 3 each; `make check` and `make typecheck` clean. `make test-integration` on the worktree database: 3359 passed, 3 failed, 10 skipped. The three are not from this branch: `timezone.integration` (duplicate `users_pkey`) and `tracker-baselines` (`ECONNRESET`) passed when run alone; `work-items.merged` "Reference workspace reads identically" fails under the local time zone and passes with `TZ=UTC`, on files this branch does not change. That local-zone failure is a candidate issue; it has no second opinion yet and is not filed.
 - Test fixture: `cleanupCollabFixture` now also deletes the periods its own card cleanup records.
+- 2026-12-25 C3 process error: its code was written before its plan review. It stayed uncommitted; the plan went to review with the draft attached. Round 1 RETURNED (CRITICAL: `work-items.merged.integration.test.ts` pinned the hidden title). Round 2 APPROVED, no CRITICAL. Plan: (1) activity readers show a deleted card's title; the unified feed keeps source "board" for entries made before the card left the board; (2) update the merged-suite expectation; (3) feed test renames the cards first and both converts then deletes and deletes then converts; (4) the sprint-history test also restores, converts and purges (a characterization test, green from the start; no product change).
+- 2026-12-25 C3 DONE ee09ff3d. Verify: the feed tests failed before the reader change; `make check` and `make typecheck` clean; `TZ=UTC make test-integration` on the worktree database: 3363 passed, 2 failed, 10 skipped. Both failures passed when run alone (`agent/retry` 20/20, a duplicate `workspaces_pkey`; `tracker-estimate-log` 16/16, an empty response body), so the other suites of this chunk, `work-items.merged` included, passed in the full run.
+
+## For close-out
+
+- PR body: past weeks change once when this ships, because Tasks deleted earlier count again; feed entries of deleted cards show the card's current title again, to every member and to the agent and chat tools (someone may have deleted a card to hide its title); the schema statements are additive and no stored row is rewritten.
+- #556: nothing to write for figures. Keep `started_at` and `done_at` on the row where the type allows it. Item history (`GET` work item events) and unified-feed entries made before an item becomes a Task can be relabelled; no client reads `/activity/unified`.
+- #557: restore clears `deleted_at` on the same row, never inserts a copy. Clearing `done_at` in a second statement after the restore counts as a reopen. A Subtask deleted before it ever was a Task, then converted while deleted and restored, would gain past weeks.
+- #559: keep the `cards` row. A hard delete keeps the figures but removes the card's `card_events`. Scrubbing must also cover titles in `card_events` payloads, and decide what a feed shows then.
+- Unfiled: `work-items.merged.integration.test.ts` "Reference workspace reads identically after merge" fails in the WIB time zone and passes with `TZ=UTC`, also without this branch's changes. It needs a second opinion before filing.
+- Not run yet: `make test-gate`, AC audit, bug hunt, code review, merge of `origin/main`.
