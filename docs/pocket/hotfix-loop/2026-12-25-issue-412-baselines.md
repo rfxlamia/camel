@@ -91,5 +91,6 @@ Not in scope: no rename or delete of a baseline ("manage" = save; the ADR calls 
   - Test (database `camel_kanban_412_baselines`, named explicitly): mutate `tracker_baselines_keep()` so a DELETE passes only when the project row is gone AND workspace 74120 (the test's `WORKSPACE_ID`) still exists, and raises otherwise, which rejects only the workspace-cascade path. Run `RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-baselines.integration.test.ts` under that mutation before the edit (expect 17 pass, which shows the gap) and after the edit (expect exactly the `workspace` variant to fail with "cannot change"). Restore with `make db-migrate` whatever the red run does, then see 17 pass; `make check`; then close-out restarts at the full suite.
 
 - 2026-12-25 H2 DONE 3a604668. Mutated trigger (rejects only the workspace cascade): old test 17 passed, new test 1 failed ("cannot change") and 16 passed. After `make db-migrate`: 17 passed; `make check` clean.
+- 2026-12-25 Final close-out. Merged origin/main (#561, Markdown only) as 6378ce42; `make test-gate` on it passed (server 2007 passed, 92 skipped; client 3908 passed). Final AC audit on 6378ce42: AUDIT: PASS, AC1-AC6 MET, no closing keywords. Last code commit 3a604668. The PR has 24 files, over the template's 20.
 
 ## Amendments
