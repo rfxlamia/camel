@@ -1,0 +1,85 @@
+# Hotfix Loop — #472 part 1: retire columns, protect Backlog and Done, delete with a checklist
+
+- Issue: https://github.com/rfxlamia/camel/issues/472
+- Spec (approved 2026-12-25): [project-workflow.md](../spec/2026-12-25-project-workflow/project-workflow.md), R0, R4, R5
+- ADR: [Project planning](../adr/2026-12-project-planning.md), "Board and workflow"
+- Branch: feat/472-project-workflow
+- Baseline SHA: 59f14752
+- Education: implement-by-agent
+- Sync: off
+- Pacing: batch through all chunks (authorized by the team brief, 2026-12-25)
+- Scope: spec chunks 1 and 2 only. The PR says `Refs #472`. Spec chunks 3 to 8 remain. Nothing offers "Customize".
+
+## Readers and writers of `columns`
+
+Found by grepping `server/src` for `columns` (tests excluded) at 59f14752.
+
+| Place | Use | Needs `retired_at IS NULL` |
+|---|---|---|
+| `lib/helpers.ts` `getHumanColumns` | Board, task create, remap, patch, delete | yes |
+| `lib/task-create-backlog.ts` | locked Backlog re-read | yes |
+| `lib/workspace-mutation-lock.ts` `lockDestinationColumn` | lock only; the caller re-reads | no |
+| `lib/workspace-access-deps.ts` | clears a removed member as auto assignee | no (cleanup) |
+| `core/allocate-card-identity.ts` | destination and siblings | yes |
+| `core/board-card-status-change.ts` | status change, GitHub sync, reopening, My Work | yes for siblings and target |
+| `core/my-work-mark-done.ts` | Done target | yes |
+| `modules/board/card-move.ts`, `card-move-status.ts` | move target and siblings | yes |
+| `modules/board/columns.ts` | position maximum, PATCH | yes |
+| `modules/board/columns-batch.ts` | "workspace already has columns" | yes |
+| `modules/board/column-is-done-remap.ts` | patch and delete | yes |
+| `modules/my-work/my-work-response-hydration.ts` | column data of items | check |
+| `modules/github/issue-state.ts` | column of a linked card (live cards only) | no |
+| `modules/notifications/scheduler.ts` | due reminders (live cards only) | no |
+| `modules/messages/threads-data.ts` | column title of a card with comments | no |
+| `modules/workload/active-focus.ts`, `modules/tracker/tracker-task-sprint-*.ts`, `tracker-baseline-store.ts`, `lib/missing-estimates.ts`, `lib/navigation-targets.ts`, `lib/work-item-response.ts`, `lib/project-move-read.ts` | column of a card | no (live cards are never on a retired column) |
+| `lib/work-item-events.ts`, `modules/activity/activity.ts` | history names | no (history keeps naming a retired column) |
+| `modules/agent/*` | agent boards (`board_id`), never retired here | no |
+| `db/seed.ts` | seeds | check |
+| `db/schema.sql` | backfills and `columns_status_role_default` | the trigger ignores retired siblings |
+
+## Acceptance Criteria (frozen 2026-12-25)
+
+In this part a "workflow" is the workspace workflow (the live human columns of a workspace). "Backlog column" means a column that is not Done and has the role Backlog.
+
+| AC | Statement | Source | Verification | Status | Evidence |
+|----|-----------|--------|--------------|--------|----------|
+| AC1 | Deleting the last Backlog or the last Done column answers 409 "A workflow needs at least one Backlog column" (or "... Done column") and changes nothing. | R4 | route integration test | FAILING | — |
+| AC2 | A column patch that removes the last Backlog or the last Done column answers the same 409 and changes nothing: changing the role of the only Backlog, marking it Done, or unmarking the only Done. Marking another column as Done succeeds, except when that column is the only Backlog. In a workflow that already has a gap, every change that removes neither a last Backlog nor a last Done succeeds, so the gap can be repaired. | R4 | route integration test | FAILING | — |
+| AC3 | In the column settings, deleting the last Backlog or Done column and the status choices that AC2 refuses are disabled, and the same reason is shown. | R4 | client test, screenshot | FAILING | — |
+| AC4 | A workflow that already lacks a Backlog or a Done column shows members (who may edit workspace columns) a warning with a way to fix it. No card changes until a member changes a column. | R4 | client test, screenshot | FAILING | — |
+| AC5 | Deleting a column sets `columns.retired_at` and removes no `columns` row and no `card_events` row; the activity of a card still names the retired column. The schema change is additive and `make db-migrate` can run again. | R5, chunk 1 | integration test, migrate twice | PASS | `columns-retire.integration.test.ts` 6/6 (rows, card_events, activity name, schema applied twice); `make db-migrate` applied again @ 3c7124a2 |
+| AC6 | A retired column is absent from every view and picker (Board, column pickers, template setup) and from every choice the server makes: task creation, status change, My Work, GitHub sync, reopening, the status remap after a column patch or delete, the default role of a new column, and the "workspace already has columns" check. Every write that names it as a target (move, create, patch, delete) is refused. | R5, R3, chunk 1 | integration tests | PASS | same file 6/6 (board, move, patch, delete, creation, status change, default role, batch); github 46, my-work 31, db 33 integration tests pass @ 3c7124a2 |
+| AC7 | Deleting an empty column asks only for one confirmation. Otherwise the dialog lists the column's live cards, Tasks and Subtasks, each with an unchecked checkbox, a "Choose all" control and a dropdown of the other columns. The dropdown is required when at least one card is checked. | R5 | client test, screenshot | FAILING | — |
+| AC8 | A last confirmation states the result: how many cards move to which column, how many are deleted, and that the column is deleted. | R5 | client test, screenshot | FAILING | — |
+| AC9 | On confirmation, in one transaction: checked cards go to the end of the chosen column in their order, unchecked cards are deleted exactly as a single card is deleted, and the column is retired. | R5 | integration test | FAILING | — |
+| AC10 | A Task with live Subtasks cannot be left unchecked: the dialog says why, and the server refuses it with 409 and changes nothing. | R5 | integration test, client test | FAILING | — |
+| AC11 | The destination's WIP limit counts Tasks and holds for the whole group (409 naming the limit, nothing changes). The destination's automatic assignee is added to the moved cards. | R0, R5 | integration test | FAILING | — |
+| AC12 | A destination of the same category keeps each card's status; another category changes it, and the dialog names that change before the confirmation. A canceled card stays canceled. | R0 | integration test, client test | FAILING | — |
+| AC13 | Completing a Task whose open Subtasks are not completed by the same change is refused with 409 naming the Task. When the change opens work under completed Tasks or Epics, the preview lists all of those ancestors with their versions, and the one confirmation reopens all of them or nothing. | R0 | integration test, client test | FAILING | — |
+| AC14 | The preview carries a token over the cards and their versions, their Subtasks, the source column and the destination columns with role and limit. If any of it changed, including a listed ancestor's version or a card arriving in a column that was empty or had nothing checked, or if the destination was retired, the answer is 409 with a new preview, nothing changes, and the dialog shows the new list. A delete request without a token never deletes a column that holds cards. | R0, R5 | integration test, client test | FAILING | — |
+| AC15 | Each moved card, deleted card and reopened ancestor gets one activity entry (a moved card with its old and new column), the operation gets one entry, all in the same transaction, and open pages of other members reload through live events. | R0 | integration test | FAILING | — |
+
+## Chunks
+
+| # | Scope | Completes | Advances | Status | Commit |
+|---|-------|-----------|----------|--------|--------|
+| C1 | `retired_at`, retire instead of delete; until C4 the column's live cards are soft-deleted, their attachments removed, and a Task with live Subtasks still refuses the delete; every read excludes retired columns | AC5, AC6 | — | DONE | 3c7124a2 |
+| C2 | Server guard for the last Backlog and Done | AC1, AC2 | — | TODO | — |
+| C3 | Client: disabled controls with the reason, gap warning | AC3, AC4 | — | TODO | — |
+| C4 | Server: deletion preview with token, move or delete, Subtask refusal, history and live events | AC9 | AC10, AC14, AC15 | TODO | — |
+| C5 | Server: WIP limit, automatic assignee, status change and canceled cards in the group move | AC11 | AC12 | TODO | — |
+| C6 | Server: completion refusal and reopening of all affected ancestors | AC15 | AC13, AC14 | TODO | — |
+| C7 | Client: checklist dialog, last confirmation, Subtask refusal, stale preview | AC7, AC8, AC10, AC14 | — | TODO | — |
+| C8 | Client: status change named in the dialog, completion refusal and reopening list | AC12, AC13 | — | TODO | — |
+
+## Log
+
+- 2026-12-25 advisor approval: independent reviewer (sonnet) returned the first list once (gap repair blocked by AC2, two oversized chunks, implicit items in AC6, AC14, AC15) and approved the revised 15 criteria and 8 chunks.
+- 2026-12-25 C1 plan reviewed (APPROVED round 1, 0 CRITICAL, 3 WARNING, all taken): (a) emit the `CARD_DELETED` domain event for each deleted card so notifications are marked; (b) canceled cards are live and are soft-deleted like the rest, only rows that were already soft-deleted stay untouched; (c) write the test first and see it fail. The single delete and the column delete share one `softDeleteCard` helper. Plan as reviewed:
+  1. Schema (server/src/db/schema.sql, idempotent): `ALTER TABLE columns ADD COLUMN IF NOT EXISTS retired_at TIMESTAMPTZ;` next to status_role; `columns_status_role_default` ignores retired siblings; add the field to db/types.ts. No existing row changes.
+  2. Exclude `retired_at IS NOT NULL` wherever the server reads or writes human columns: getHumanColumns, task-create-backlog locked re-read, allocate-card-identity (both reads), board-card-status-change (destination, siblings, target), my-work-mark-done, my-work-response-hydration, card-move target and card-move-status siblings, columns.ts (PATCH -> 404; position maximum), columns-batch "already has columns" count, column-is-done-remap writes. History joins and live-card joins keep reading retired rows.
+  3. Delete retires (column-is-done-remap.ts, extract the delete into column-retire.ts to stay under 300 lines): under the existing workspace and column locks, keep the `column_has_parent_tasks` refusal; for the column's live cards (Subtasks first) set `deleted_at = now()`, delete their attachment rows (files removed after commit), record one `delete` activity each with from_column_id as the single delete does; set `retired_at`. Keep today's card.deleted and column.deleted events. Soft-deleted and canceled rows stay on the retired column. Attachment files are loaded only for the cards deleted now.
+  4. New integration test columns-retire.integration.test.ts: rows and card_events survive; activity still names the column; retired column is absent from GET /board and refused by move, PATCH and DELETE (404); creation and status change skip it (retired first Backlog); batch template is allowed again when all columns are retired; default role ignores a retired sibling; migration applies twice. Update old tests that expect hard deletion. Run with RUN_INTEGRATION=1 on the worktree database only.
+- 2026-12-25 C1 DONE 3c7124a2. Red first: 3 of 5 new tests failed before the change. Updated four tests that expected hard deletion. `make typecheck` and `make check` pass.
+
+## Amendments
