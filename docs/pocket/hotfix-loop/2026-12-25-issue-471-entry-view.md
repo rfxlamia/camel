@@ -14,21 +14,21 @@ A "project view" is Board, List, Timeline or Planning, the four views of the pro
 
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
-| AC1 | Opening a project shows the first of: the view named by a valid `?view=`, the view remembered for this user, workspace and project, the project's shared default, Timeline. | FAILING | — |
+| AC1 | Opening a project shows the first of: the view named by a valid `?view=`, the view remembered for this user, workspace and project, the project's shared default, Timeline. | PASS | `useProjectView.test.tsx` order cases, 19 passed @ 7939c213 |
 | AC2 | The view a person last had on screen in a project is remembered in local storage per user, workspace and project. It survives a reload, does not apply to another project or another user, and never changes the shared default. An explicit link wins over it and over the shared default. Verified by a browser test with two projects and two accounts. | FAILING | — |
 | AC3 | Owners, Admins and the project's managers can change the shared default (any of the four views) in Project settings. Other members see it read-only, and the server answers their change with 403. | FAILING | — |
-| AC4 | A remembered, shared or linked view that is not an available project view (unknown value, unreadable storage) falls through to the next choice. | FAILING | — |
-| AC5 | Every view has an explicit link: the view on screen is named in the URL (`?view=list` for List), also when it was picked by fallback, so a copied link opens the same view. | FAILING | — |
+| AC4 | A remembered, shared or linked view that is not an available project view (unknown value, unreadable storage) falls through to the next choice. | PASS | `useProjectView.test.tsx` unknown-value and broken-storage cases @ 7939c213 |
+| AC5 | Every view has an explicit link: the view on screen is named in the URL (`?view=list` for List), also when it was picked by fallback, so a copied link opens the same view. | PASS | `useProjectView.test.tsx` URL naming and tour cases; page tests 180 passed @ 7939c213 |
 | AC6 | The Timeline of a project with no Tasks and no phases offers adding a first Task (every member) and a first phase (those who may manage the project). | FAILING | — |
-| AC7 | After the migration, existing projects report List as their shared default with no stored row updated; projects created afterwards report Timeline and open on it; running the migration again on the populated database changes neither. | FAILING | — |
+| AC7 | After the migration, existing projects report List as their shared default with no stored row updated; projects created afterwards report Timeline and open on it; running the migration again on the populated database changes neither. | PASS | project-settings 46 passed, full-migration 5 passed (rerun case) @ 7becdcb8; client default in `useProjectView.test.tsx` @ 7939c213 |
 
 ## Chunks
 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C1 | Schema column, creation, serialization and settings endpoint for the shared default | — | AC3, AC7 | DONE | 7becdcb8 |
-| C2 | Client view resolution, per-user memory, explicit URL; fix e2e links that relied on List | AC1, AC4, AC5, AC7 | AC2 | IN_PROGRESS | — |
-| C3 | Shared default control in Project settings | AC3 | — | TODO | — |
+| C2 | Client view resolution, per-user memory, explicit URL; fix e2e links that relied on List | AC1, AC4, AC5, AC7 | AC2 | DONE | 7939c213 |
+| C3 | Shared default control in Project settings | AC3 | — | IN_PROGRESS | — |
 | C4 | Empty Timeline offers a first Task or phase | AC6 | — | TODO | — |
 | C5 | Browser test with two projects and two accounts | AC2 | — | TODO | — |
 
@@ -43,11 +43,23 @@ A "project view" is Board, List, Timeline or Planning, the four views of the pro
   4. `tracker-project-settings.ts`: PATCH accepts `defaultView` (zod enum) under the existing `canManage`/403, version lock and activity record; a stored NULL compares and is recorded as `list`, so sending `list` for it is a no-op.
   5. Tests first: settings integration (create gives timeline, legacy row gives list, Owner/Admin/PM change it, member 403, bad value 400, activity from/to) and full-migration (drop the column in the migrated test schema, insert a project, apply the schema, create a timeline one, apply again: NULL and timeline both survive).
 - 2026-12-25 C1 DONE 7becdcb8. Red: 12 new tests and the rerun test failed. Green on the migrated own database: project-settings 46 passed, full-migration 5, tracker-projects 28, project-governance 42, activity-atomicity 8; `make check` exit 0; server `tsc --noEmit` clean.
-- 2026-12-25 C2 plan (under review):
+- 2026-12-25 C2 plan round 1 NEEDS_FIX (CRITICAL: with a tour request on a bare URL, the panel's replace runs after the hook's and drops `view`, and an effect keyed on the view does not run again). Superseded plan:
   1. New `client/src/features/tracker/projectViewPrefs.ts`: `parseProjectView(unknown)` (the four views, else null) and read/write of one localStorage map keyed `userId:workspaceId:projectId`, every storage error swallowed.
   2. `useProjectView(project)`: view = valid `?view=` ?? remembered ?? `parseProjectView(project.defaultView)` ?? `timeline`; once the project is loaded, an effect either replaces the URL with `?view=<view>` (keeping other params, hash and location state) or, when the URL already names it, remembers it. `setView` always writes `?view=`, List included. `TrackerProject.defaultView?: string`.
   3. `TrackerProjectPage.tsx` calls the hook after the data hook with `project` (still before `useProjectPanel`, so the tour request survives: its own replace drops the view, and the hook adds it again).
   4. Tests first: unit tests for the prefs and hook (order, per user/workspace/project keys, unknown values, broken storage, URL rewrite keeps params and state, no write before load); update page tests (fixtures get `defaultView: "list"`, storage cleared, List URL is now `?view=list`).
   5. e2e scripts that open a bare `/projects/<id>` and expect List or an exact URL (`timeline`, `collaboration`, `board-filters`, `serial/subtasks`, `serial/planning-preset`) get explicit `?view=` or the new URL.
+- 2026-12-25 C2 plan, round 2 reviewed (APPROVED, no CRITICAL; warning taken: page tests mock `useNavigate`, so the tour interplay is tested in the hook test with a real router, and assertions on `mockNavigate` are adjusted):
+  1. New `client/src/features/tracker/projectViewPrefs.ts`: `parseProjectView(unknown)` (the four views, else null) and read/write of one localStorage map keyed `userId:workspaceId:projectId`, every storage error swallowed.
+  2. `useProjectView(project)`: view = valid `?view=` ?? remembered ?? `parseProjectView(project.defaultView)` ?? `timeline`. One effect with primitive dependencies only (`project?.id`, view, the raw param, `location.key`): with a loaded project it either calls `navigate({pathname, search, hash}, {replace: true, state})` to name the view, or, when the URL already names it, remembers it. `location.key` makes it run again after `useProjectPanel` replaces the URL. `setView` always writes `?view=`, List included. `TrackerProject.defaultView?: string`.
+  3. `TrackerProjectPage.tsx` moves the one call after the data hook with `project`, still before `useProjectPanel` (so no `tour` state is left in history).
+  4. Tests first: unit tests for prefs and hook (order, per user/workspace/project keys, unknown values, broken storage, rewrite keeps params, hash and state, no write before load); a page test that opens a bare URL with `state: {tour: true}` and ends on the tour with `?view=` in the URL; existing page fixtures get `defaultView: "list"` and a `user`, storage cleared, List URL assertions updated.
+  5. e2e: `?view=list` for the bare links in `collaboration.e2e.mjs`, `board-filters.e2e.mjs` and `timeline.e2e.mjs` where List is expected; `serial/planning-epics.e2e.mjs` expects `view=list` in the search; `serial/planning-preset.e2e.mjs` expects the URL with `?view=timeline` for a new project; check `serial/subtasks.e2e.mjs`.
+- 2026-12-25 C2 DONE 7939c213. Red: 16 hook tests failed before the hook. Green: hook 19 passed, page 180 passed; removing `key` from the effect dependencies fails the tour test. `make check` exit 0, client `tsc -b` clean. The e2e edits are run in C5.
+- 2026-12-25 C3 plan (under review):
+  1. New `client/src/features/tracker/TrackerDefaultViewSetting.tsx`: a labelled "Default view" select (Board, List, Timeline, Planning; absent value shows List) for those who can manage, plain text for everyone else, with a line saying it applies to people who have no view of their own yet.
+  2. `TrackerProjectSettingsDialog.tsx` renders it under Planning and saves through the existing `run` helper with `updateTrackerProjectSettings({version, defaultView})`, so conflict, refusal and error text behave as for the other settings; the read-only sentence already covers who may change it.
+  3. `trackerApi.ts`: the settings patch type accepts `defaultView?: ProjectView`.
+  4. Tests first in `TrackerProjectPage.test.tsx`: a manager picks a view and the call carries it with the version; a member sees the value as text with no select; a refused save shows the reason. The server 403 is covered by C1's integration tests.
 
 ## Amendments
