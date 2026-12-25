@@ -6,6 +6,7 @@ import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
+import { trackerProjectActivityRouter } from "./tracker-project-activity.js";
 import { deleteProjectTransaction } from "./tracker-project-delete.js";
 import {
 	appointManager,
@@ -33,6 +34,7 @@ import {
 export const trackerProjectsRouter = Router({ mergeParams: true });
 trackerProjectsRouter.use(trackerProjectSettingsRouter);
 trackerProjectsRouter.use(trackerProjectManagersRouter);
+trackerProjectsRouter.use(trackerProjectActivityRouter);
 
 trackerProjectsRouter.get(
 	"/tracker/projects",
