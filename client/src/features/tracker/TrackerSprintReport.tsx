@@ -1,6 +1,7 @@
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { formatMinutes } from "./estimateTime";
 import TrackerProgressBar from "./TrackerProgressBar";
+import { TrackerSprintCapacity } from "./TrackerSprintCapacity";
 import type { SprintReport } from "./trackerSprintApi";
 import { useSprintReport } from "./useSprintReport";
 
@@ -116,6 +117,7 @@ export function TrackerSprintReport({
 			{report.effort && report.progress.eligible > 0 && (
 				<Effort effort={report.effort} />
 			)}
+			<TrackerSprintCapacity capacity={report.capacity} />
 		</div>
 	);
 }

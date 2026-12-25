@@ -1,18 +1,27 @@
 import { tagClass } from "../../shared/atomClasses";
 import { formatHours } from "./capacityHours";
-import type { CapacityWeek, MemberCapacity } from "./workloadTypes";
+import type { MemberCapacity } from "./workloadTypes";
 
 interface Props {
-	capacity?: MemberCapacity;
-	/** The week the figures were fetched for. */
-	week: CapacityWeek;
+	capacity?: Pick<
+		MemberCapacity,
+		| "capacityMinutes"
+		| "unavailable"
+		| "overloaded"
+		| "plannedMinutes"
+		| "unscheduledMinutes"
+		| "overdueMinutes"
+		| "unestimated"
+	>;
+	/** The period the figures are for, as it reads after them: "this week". */
+	when: string;
 }
 
 /**
- * One member's week. Without configured capacity only effort figures show, and
+ * One member's load in a period. Without configured capacity only effort figures show, and
  * only those there are: the counts stay the view (#414).
  */
-export function CapacitySummary({ capacity, week }: Props) {
+export function CapacitySummary({ capacity, when }: Props) {
 	if (!capacity) return null;
 	const {
 		capacityMinutes,
@@ -23,7 +32,6 @@ export function CapacitySummary({ capacity, week }: Props) {
 		overdueMinutes: overdue,
 		unestimated,
 	} = capacity;
-	const when = `${week} week`;
 	const load =
 		capacityMinutes === null
 			? planned > 0 && `${formatHours(planned)} planned ${when}`

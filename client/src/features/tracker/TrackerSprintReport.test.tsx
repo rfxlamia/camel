@@ -36,6 +36,7 @@ const report = (
 		...commitment,
 	},
 	effort,
+	capacity: null,
 });
 
 const view = (signal: unknown = 1) => (

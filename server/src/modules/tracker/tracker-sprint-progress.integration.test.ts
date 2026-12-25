@@ -131,6 +131,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					added: 0,
 				},
 				effort: null,
+				capacity: { from: day(0), to: day(7), members: [] },
 			});
 		});
 

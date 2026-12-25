@@ -3,6 +3,10 @@ import { db } from "../../db/kysely.js";
 import { loadEstimatesForItems } from "../../lib/work-item-estimates.js";
 import { workspaceToday } from "../workload/index.js";
 import {
+	type SprintCapacity,
+	sprintCapacity,
+} from "./tracker-sprint-capacity.js";
+import {
 	type Commitment,
 	commitment,
 	type EffortProgress,
@@ -20,6 +24,8 @@ export type SprintReport = {
 	commitment: Commitment;
 	/** Null while time estimates are off. */
 	effort: EffortProgress | null;
+	/** Null once overdue: no days are left. */
+	capacity: SprintCapacity | null;
 };
 
 /** The running sprint of a live project of this workspace that plans in them. */
@@ -80,10 +86,20 @@ export async function sprintReport(
 		: null;
 	// A running sprint has both dates (tracker_sprints_lifecycle).
 	const { startDate, endDate } = sprint;
+	const days = sprintDays(startDate!, endDate!, today);
+	const capacity =
+		days.overdueBy > 0
+			? null
+			: await sprintCapacity(
+					workspaceId,
+					{ id: sprint.id, startDate: startDate!, endDate: endDate! },
+					today,
+				);
 	return {
-		days: sprintDays(startDate!, endDate!, today),
+		days,
 		progress: taskProgress(tasks),
 		commitment: commitment(committed, tasks),
+		capacity,
 		effort:
 			estimates &&
 			effortProgress(

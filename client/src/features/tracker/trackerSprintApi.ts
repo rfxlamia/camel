@@ -84,6 +84,23 @@ export type SprintReport = {
 		missing: number;
 		percent: number | null;
 	} | null;
+	/** Of the people in the sprint until it ends; null once overdue. */
+	capacity: {
+		from: string;
+		to: string;
+		members: {
+			userId: number;
+			displayName: string;
+			/** Null when not configured, which is not 0. */
+			capacityMinutes: number | null;
+			unavailable: boolean;
+			plannedMinutes: number;
+			unscheduledMinutes: number;
+			overdueMinutes: number;
+			unestimated: number;
+			overloaded: boolean;
+		}[];
+	} | null;
 };
 
 export function createTrackerSprintApi(request: ApiRequest) {
