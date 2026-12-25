@@ -40,7 +40,9 @@
 | C2 | Availability exceptions: table, self-service write, pure capacity calculation, editor, capacity shown per member row (0 differs from not configured) | AC1, AC2 | — | DONE | 533d2061 |
 | C3 | Pure effort spreading, effort loader, weekly report endpoint, public export for #411 | AC4, AC5 | AC6 | DONE | a79fb3cd |
 | C4 | Workload rows: planned vs capacity, unscheduled, unestimated, overloaded, unavailable, count fallback, this week / next week switch | AC3, AC6 | AC7 | DONE | 23862026 |
-| C5 | Projected capacity marks in assignee pickers | AC7 | — | TODO | — |
+| C5 | Projected capacity marks in assignee pickers | — | — | SPLIT | — |
+| C5a | Preview endpoint and marks in the pickers of existing items | — | AC7 | DONE | 26600c80 |
+| C5b | Marks in the pickers of the create forms | AC7 | — | TODO | — |
 | C6 | Active Focus in the workload | AC8 | — | TODO | — |
 
 ## Log
@@ -54,3 +56,5 @@
 - 2026-12-25 C3 plan review 1: NEEDS_FIX (overdue effort could count twice; a 9999-12-31 date would loop forever). Plan revised: each part falls in exactly one bucket (unestimated, unscheduled, overdue, planned); dates outside 1970-2199 are ignored and share days are counted arithmetically; a single or weekend date gives that week's Monday up to the later of its Friday and the date; effective project and sprint come from the existing work item expressions; exceptions still load from the current week. A sprint with one date counts as that date's week.
 - 2026-12-25 C3 plan review 2: APPROVED (2 WARNING taken: date shape checked in the pure function; one shared due-date expression). C3 DONE a79fb3cd. Verify: capacity-router 32, workload-router 10, effort 15, capacity 8 unit tests; integration effort 5, capacity 3, workload 2, workload-attention 3 passed; make typecheck and make check passed.
 - 2026-12-25 C4 plan review: NEEDS_FIX (idle state ignored unestimated work), NEEDS_FIX (week switch must be the shared SegmentedControl), APPROVED round 3. Reading of AC3 judged faithful by the round 2 reviewer, text unchanged: 'only that view for capacity' means no capacity figure and no overload label; effort figures still show, as AC6 requires. C4 DONE 23862026. Verify: CapacitySummary 5, useCapacity 3, CapacityPanel 7, WorkloadSection 19 passed; make typecheck and make check passed.
+- 2026-12-25 C5 SPLIT into C5a and C5b (too many picker surfaces for one hotfix). Surfaces: board card assignee chip, board context panel, tracker detail properties, tracker row, tracker row menu (C5a); tracker create fields and the title field command popover of the board, tracker and My Work create forms (C5b).
+- 2026-12-25 C5a plan review: NEEDS_FIX (picker file at the 300-line cap; a Subtask part that never counts), APPROVED round 2 (3 WARNING taken: own tag in the context panel picker, open parent required, capacity counted without walking every day). C5a DONE 26600c80. Verify: assignment-preview integration 5, effort integration 5, capacity integration 3 passed (own DB); capacity 9, capacity-router 41, workload-router 10 unit; useAssignmentMarks 4, board and tracker assigneeMarks 2 + 2; board, tracker, workload, shared, pages client suites 2559 passed; make typecheck and make check passed.
