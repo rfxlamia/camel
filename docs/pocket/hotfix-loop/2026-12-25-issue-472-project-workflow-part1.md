@@ -73,6 +73,7 @@ In this part a "workflow" is the workspace workflow (the live human columns of a
 | C8 | Merged into C7: one dialog carries both, and the reopening question already exists in `apiRequest` and `WorkItemPromptHost` | — | — | MERGED | — |
 | H1 | Close-out hardening, tests only: suites that still expected the old column deletion | — | AC7, AC9 | DONE | 752ca9df |
 | H2 | Close-out hardening, test only: the deletion choices are asserted from the dialog to the API | — | AC7, AC9 | DONE | d7ec7cad |
+| H3 | Close-out hardening, test only: the CI drag test addresses the two columns by region name | — | AC4 | DONE | 0dbce062 |
 
 ## Log
 
@@ -140,5 +141,6 @@ In this part a "workflow" is the workspace workflow (the live human columns of a
 - 2026-12-25 H2 plan reviewed (APPROVED, 0 CRITICAL, 2 WARNING on test details, taken). The new test fails when either the section or the hook drops the confirmation.
 - 2026-12-25 Code review NOTEs, not fixed: no test for the lock wiring through BoardKanban and ColumnView, for the checklist warning of cards moved to Done, or for the published events of reopened ancestors and deleted cards; `sameAsConfirmed` and the reopening sentence repeat `lib/ancestor-reopening.ts`; `DeletionDestination.isDone` is unused by the client.
 - 2026-12-25 Close-out round 2: `make test-gate` passed on 98ea4820 (server 2064 passed, 92 skipped; client 3960 passed; script tests passed). The code reviewer confirmed its BLOCKING finding resolved (REVIEW: PASS) and the auditor returned AUDIT: PASS, 15/15 MET, for 98ea4820. Last commit that changed code: d7ec7cad. Auditor's note: no test fails without the `retired_at` filter in `core/my-work-mark-done.ts` or `modules/my-work/my-work-response-hydration.ts`; both filters are in the code. The local browser e2e run was not conclusive, because the suites expect fixtures that the CI workflow creates; CI runs them on the PR.
+- 2026-12-25 PR #581 opened. CI passed `ci-ok`, but the `screenshots (UI)` job failed in the serial drag test: its workspace has no Done column, so the new warning appears and is also a `main section` that lists the column titles. H3 plan reviewed (APPROVED, no CRITICAL or WARNING). Reproduced locally: 2 failed before the change, 2 passed after. `make test-gate` passed on 0dbce062 (server 2064, client 3960) and the auditor returned AUDIT: PASS, 15/15, for it.
 
 ## Amendments
