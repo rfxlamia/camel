@@ -1,6 +1,6 @@
 // End-to-end check of the #237 collaboration features: a signed-in person adds
 // a checklist item and a comment on a card, then opens a project's timeline
-// and adds a one-day phase there.
+// and adds and removes a one-day phase there.
 //
 // Needs a running Camel (client + server) with the seeded demo account able to
 // sign in, as the UI screenshots workflow sets up.
@@ -187,6 +187,19 @@ test("a project timeline takes a one-day phase", async () => {
 
 	const markers = page.getByRole("list", { name: "Phases" });
 	await markers.getByText("Freeze", { exact: true }).waitFor();
+
+	// The empty-project tests below need this project without phases again.
+	const list = await (
+		await page.request.get(wsApi("/tracker/projects"))
+	).json();
+	const phase = list
+		.find((project) => project.id === projectId)
+		.phases.find((p) => p.name === "Freeze");
+	const removed = await page.request.delete(
+		wsApi(`/tracker/phases/${phase.id}`),
+		{ headers: await csrfHeaders() },
+	);
+	assert.equal(removed.status(), 204);
 });
 
 // Distance from the middle of the free space below the toolbar to the middle
