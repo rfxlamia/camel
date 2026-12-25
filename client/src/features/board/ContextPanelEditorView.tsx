@@ -157,6 +157,7 @@ export function ContextPanelEditorView({
 							Assignees
 						</span>
 						<AssigneePicker
+							cardId={card.id}
 							members={assigneeOptions}
 							value={assigneeIds}
 							onChange={setAssigneeIds}

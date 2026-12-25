@@ -75,7 +75,7 @@ const liveSubtasks = (filter: ReturnType<typeof sql>) =>
  * The current sprint of the Task or of the Subtask's Task (#409). Planned
  * sprints are hidden while the project has sprint planning off.
  */
-const effectiveSprintId = sql<number | null>`(SELECT s.id
+export const effectiveSprintId = sql<number | null>`(SELECT s.id
 	FROM tracker_sprints AS s JOIN tracker_projects AS sp ON sp.id = s.project_id
 	WHERE s.id = COALESCE(par.sprint_id, c.sprint_id)
 		AND s.ended_at IS NULL AND s.deleted_at IS NULL AND sp.sprints_enabled)`;

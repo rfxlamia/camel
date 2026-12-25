@@ -5,6 +5,11 @@ import type {
 	TrackerVocabulary,
 	WorkspaceMember,
 } from "../types";
+import type {
+	TaskMetadataCatalogEntry,
+	TaskMetadataCatalogKey,
+	TaskMetadataCatalogs,
+} from "./TaskMetadataCatalogProvider";
 import {
 	Avatar,
 	LabelDot,
@@ -13,11 +18,6 @@ import {
 	StatusGlyph,
 	statusGlyphSpec,
 } from "./TrackerGlyphs";
-import type {
-	TaskMetadataCatalogEntry,
-	TaskMetadataCatalogKey,
-	TaskMetadataCatalogs,
-} from "./TaskMetadataCatalogProvider";
 import type {
 	TaskMetadataAction,
 	TaskMetadataDraft,

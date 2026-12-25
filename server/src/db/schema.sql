@@ -2075,6 +2075,33 @@ CREATE TABLE IF NOT EXISTS ai_tokens (
  FOREIGN KEY(workspace_id,user_id) REFERENCES workspace_members(workspace_id,user_id) ON DELETE CASCADE
 );
 
+-- Weekly working hours per member per workspace (#414). No row means capacity
+-- is not configured, which is not the same as 0.
+CREATE TABLE IF NOT EXISTS member_capacity (
+  workspace_id   INTEGER NOT NULL,
+  user_id        INTEGER NOT NULL,
+  weekly_minutes INTEGER NOT NULL CHECK (weekly_minutes BETWEEN 0 AND 10080),
+  PRIMARY KEY (workspace_id, user_id),
+  FOREIGN KEY (workspace_id, user_id)
+    REFERENCES workspace_members (workspace_id, user_id) ON DELETE CASCADE
+);
+
+-- Availability exceptions such as leave (#414): the hours a member has on each
+-- working day of the range, 0 = away.
+CREATE TABLE IF NOT EXISTS member_availability (
+  id            SERIAL PRIMARY KEY,
+  workspace_id  INTEGER NOT NULL,
+  user_id       INTEGER NOT NULL,
+  start_date    DATE NOT NULL,
+  end_date      DATE NOT NULL,
+  daily_minutes INTEGER NOT NULL CHECK (daily_minutes BETWEEN 0 AND 1440),
+  CONSTRAINT member_availability_span CHECK (end_date >= start_date),
+  FOREIGN KEY (workspace_id, user_id)
+    REFERENCES workspace_members (workspace_id, user_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_member_availability_member
+  ON member_availability (workspace_id, user_id);
+
 -- Project baselines (#412): named snapshots of a project's Timeline. The
 -- snapshot holds the phases and Tasks as they were, so no later change of a
 -- phase, card or workspace can change it. saved_by_name is a copy on purpose:

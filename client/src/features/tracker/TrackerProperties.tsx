@@ -18,6 +18,7 @@ import type {
 	TrackerVocabulary,
 	WorkspaceMember,
 } from "../../types";
+import { useAssignmentMarks, withMarks } from "../workload";
 
 export interface PropertyPatch {
 	statusId?: number;
@@ -99,6 +100,11 @@ export default function TrackerProperties({
 		icon: <Avatar name={m.displayName} />,
 	}));
 
+	const marks = useAssignmentMarks(
+		{ cardId: item.id },
+		openPicker === "assignees",
+	);
+
 	const assigneeValue =
 		item.assignees.length === 0
 			? undefined
@@ -178,7 +184,7 @@ export default function TrackerProperties({
 							)
 						}
 						searchPlaceholder="Assign to…"
-						options={assigneeOptions}
+						options={withMarks(assigneeOptions, marks)}
 						open={openPicker === "assignees"}
 						onOpenChange={(open) => setOpenPicker(open ? "assignees" : null)}
 						onSelect={(id) => onChange({ assigneeToggle: Number(id) })}

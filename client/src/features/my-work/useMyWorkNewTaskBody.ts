@@ -9,6 +9,7 @@ import {
 	type TaskFieldCommandDefinition,
 } from "../../shared/taskFieldDefinitions";
 import type { TrackerCreatePickerName } from "../tracker";
+import { useAssignmentMarks, withFieldMarks } from "../workload";
 import type { CatalogRetryKey, useMyWorkNewTask } from "./useMyWorkNewTask";
 import { useMyWorkNewTaskPruning } from "./useMyWorkNewTaskPruning";
 
@@ -83,7 +84,18 @@ export function useMyWorkNewTaskBody(
 		openPicker,
 		setOpenPicker,
 	);
-	const fields = useMemo(() => titleFields(catalogs), [catalogs]);
+	const assigneeMarks = useAssignmentMarks(
+		{
+			workspaceId: form.target?.workspaceId,
+			startDate: form.draft.startDate,
+			dueDate: form.draft.endDate ?? form.draft.dueDate,
+		},
+		form.target != null,
+	);
+	const fields = useMemo(
+		() => withFieldMarks(titleFields(catalogs), assigneeMarks),
+		[catalogs, assigneeMarks],
+	);
 
 	const submit = async (e?: { preventDefault: () => void }) => {
 		e?.preventDefault();
@@ -100,6 +112,7 @@ export function useMyWorkNewTaskBody(
 		catalogs,
 		editorRef,
 		fields,
+		assigneeMarks,
 		description,
 		setDescription,
 		titleFilled,
