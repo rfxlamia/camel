@@ -12,6 +12,7 @@ import AddCard from "./AddCard";
 import type { ColumnPatch } from "./boardTypes";
 import CardView, { type CardSaveHandler } from "./CardView";
 import ColumnSettings from "./ColumnSettings";
+import type { DeleteColumn } from "./columnDeletion";
 import type { ColumnLock } from "./columnLocks";
 import { resolveColumnAppearance } from "./columnStyleResolver";
 import { columnTasks } from "./columnTasks";
@@ -36,7 +37,7 @@ interface Props {
 	cardFilter?: (card: Card) => boolean;
 	/** Omit both where the column can't be changed, as on a project Board. */
 	onUpdateColumn?: (id: number, patch: ColumnPatch) => Promise<void>;
-	onDeleteColumn?: (id: number) => Promise<void>;
+	onDeleteColumn?: DeleteColumn;
 	lock?: ColumnLock;
 }
 

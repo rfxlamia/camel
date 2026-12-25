@@ -1,106 +1,188 @@
-import { useEffect, useState } from "react";
+// #472 (R5): deleting a column. An empty one asks once; otherwise the member
+// chooses what happens to its cards and then confirms the result.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
+import { ModalDialog } from "../../shared/ModalDialog";
+import { deleteRefusal } from "./boardErrors";
+import {
+	type ColumnDeletionPreview,
+	choicesIn,
+	type DeletionConfirmation,
+	deletionResult,
+	statusChange,
+} from "./columnDeletion";
+import { DeletionChecklist } from "./DeletionChecklist";
 
 export interface DeleteColumnConfirmDialogProps {
 	columnTitle: string;
-	taskCount: number;
-	/** Counted by the server, so hidden Subtasks are included (#476). */
-	subtaskCount: number;
+	loadPreview: () => Promise<ColumnDeletionPreview>;
 	/**
-	 * Performs the deletion. Must reject when the deletion itself fails so the
-	 * dialog can stay open for a retry; post-deletion refresh failures are
-	 * handled (and toasted) by the parent and must not keep the dialog open.
+	 * Performs the deletion, without a confirmation for an empty column. Must
+	 * reject when the deletion fails; this dialog then says why and stays open.
 	 */
-	onConfirm: () => Promise<void>;
+	onConfirm: (confirmation?: DeletionConfirmation) => Promise<void>;
 	onClose: () => void;
 }
 
-function plural(count: number, noun: string) {
-	return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
+/** The server asks again about a column that changed. */
+const ASK_AGAIN = new Set(["column_deletion_preview", "completed_ancestors"]);
 
-/** The server deletes a column together with its cards. */
-function deletionText(taskCount: number, subtaskCount: number) {
-	const cards = [
-		taskCount > 0 && plural(taskCount, "task"),
-		subtaskCount > 0 && plural(subtaskCount, "subtask"),
-	].filter(Boolean);
-	return cards.length === 0
-		? "This column has no cards. This cannot be undone."
-		: `This also permanently deletes ${cards.join(" and ")} in this column, with their attachments. This cannot be undone.`;
-}
+const dangerClass =
+	"rounded-pill bg-error-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-error-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:bg-subtle disabled:text-disabled disabled:shadow-none";
 
 export default function DeleteColumnConfirmDialog({
 	columnTitle,
-	taskCount,
-	subtaskCount,
+	loadPreview,
 	onConfirm,
 	onClose,
 }: DeleteColumnConfirmDialogProps) {
+	const [preview, setPreview] = useState<ColumnDeletionPreview | null>(null);
+	const [checked, setChecked] = useState<Set<number>>(new Set());
+	const [toColumnId, setToColumnId] = useState<number | null>(null);
+	const [confirming, setConfirming] = useState(false);
 	const [deleting, setDeleting] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const loader = useRef(loadPreview);
+	loader.current = loadPreview;
+	const cancelRef = useRef<HTMLButtonElement>(null);
+
+	const load = useCallback(async () => {
+		setPreview(null);
+		try {
+			setPreview(await loader.current());
+		} catch (err) {
+			setError(
+				deleteRefusal(err) ?? "Couldn't read the column. Close and try again.",
+			);
+		}
+	}, []);
 
 	useEffect(() => {
-		function onKeyDown(e: KeyboardEvent) {
-			if (e.key === "Escape") onClose();
-		}
-		document.addEventListener("keydown", onKeyDown);
-		return () => document.removeEventListener("keydown", onKeyDown);
-	}, [onClose]);
+		void load();
+	}, [load]);
 
-	async function handleDelete() {
+	const choices = preview && choicesIn(preview, checked, toColumnId);
+	const empty = preview?.cards.length === 0;
+	const summary = empty || confirming;
+	const note =
+		choices &&
+		preview &&
+		statusChange(preview, choices.move, choices.destination);
+
+	async function remove() {
+		if (!preview || !choices) return;
 		setDeleting(true);
+		setError(null);
 		try {
-			await onConfirm();
-		} catch {
-			// Deletion failed (the parent already toasted). Keep the dialog open
-			// so the user can retry.
+			await onConfirm(
+				empty
+					? undefined
+					: {
+							token: preview.token,
+							moveCardIds: choices.move.map((card) => card.id),
+							toColumnId: choices.destination?.id,
+						},
+			);
+		} catch (err) {
 			setDeleting(false);
+			const code = (err as { code?: string }).code ?? "";
+			if (ASK_AGAIN.has(code)) {
+				setConfirming(false);
+				setError("The column changed in the meantime. Check the cards again.");
+				await load();
+				return;
+			}
+			setError(deleteRefusal(err) ?? "Couldn't delete the column. Try again.");
 			return;
 		}
-		// Deletion succeeded (refresh failures were surfaced by the parent).
 		onClose();
 	}
 
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="confirm-delete-column-title"
-			onClick={onClose}
+		<ModalDialog
+			title={`Delete ${columnTitle}?`}
+			busy={deleting}
+			onClose={onClose}
+			initialFocusRef={cancelRef}
 		>
-			<div
-				className="w-full max-w-sm rounded-lg bg-white p-4 shadow-lg"
-				onClick={(e) => e.stopPropagation()}
-				onKeyDown={(e) => e.stopPropagation()}
-			>
-				<p
-					id="confirm-delete-column-title"
-					className="font-medium text-neutral-800"
+			{error && (
+				<p role="alert" className="mt-3 text-error-900 text-sm">
+					{error}
+				</p>
+			)}
+			{!preview && !error && (
+				<p className="mt-3 text-muted text-sm">Reading the column…</p>
+			)}
+			{preview && empty && (
+				<p className="mt-3 text-muted text-sm">
+					This column has no cards. This cannot be undone.
+				</p>
+			)}
+			{preview && !summary && (
+				<DeletionChecklist
+					preview={preview}
+					checked={checked}
+					toColumnId={toColumnId}
+					onCheck={setChecked}
+					onDestination={setToColumnId}
+				/>
+			)}
+			{preview && choices && !empty && confirming && (
+				<ul className="mt-3 space-y-1 text-sm">
+					{deletionResult(preview, choices.move, choices.destination).map(
+						(line) => (
+							<li key={line}>{line}</li>
+						),
+					)}
+					<li className="text-muted">This cannot be undone.</li>
+				</ul>
+			)}
+			{note && <p className="mt-2 text-sm text-warning-900">{note}</p>}
+			<div className="mt-4 flex justify-end gap-2">
+				<button
+					ref={cancelRef}
+					type="button"
+					onClick={onClose}
+					disabled={deleting}
+					className={buttonSecondaryClass}
 				>
-					Delete {columnTitle}?
-				</p>
-				<p className="mt-1 text-sm text-neutral-500">
-					{deletionText(taskCount, subtaskCount)}
-				</p>
-				<div className="mt-4 flex gap-2">
+					Cancel
+				</button>
+				{confirming && !empty && (
 					<button
 						type="button"
-						onClick={onClose}
-						className="flex-1 rounded-full border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
-					>
-						Cancel
-					</button>
-					<button
-						type="button"
-						onClick={() => void handleDelete()}
+						onClick={() => setConfirming(false)}
 						disabled={deleting}
-						aria-label="Confirm delete column"
-						className="flex-1 bg-error-500 px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-error-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
+						className={buttonSecondaryClass}
 					>
-						{deleting ? "Deleting..." : "Delete"}
+						Back
 					</button>
-				</div>
+				)}
+				{preview && !summary ? (
+					<button
+						type="button"
+						key="continue"
+						onClick={() => {
+							setError(null);
+							setConfirming(true);
+						}}
+						disabled={!choices?.ready}
+						className={buttonSecondaryClass}
+					>
+						Continue
+					</button>
+				) : (
+					<button
+						type="button"
+						key="delete"
+						onClick={() => void remove()}
+						disabled={!preview || !choices?.ready || deleting}
+						className={dangerClass}
+					>
+						{deleting ? "Deleting..." : "Delete column"}
+					</button>
+				)}
 			</div>
-		</div>
+		</ModalDialog>
 	);
 }

@@ -65,12 +65,12 @@ describe("useBoardPageActions onDeleteColumn contract", () => {
 			await result.current.onDeleteColumn(12);
 		});
 
-		expect(deleteColumn).toHaveBeenCalledWith(7, 12);
+		expect(deleteColumn).toHaveBeenCalledWith(7, 12, undefined);
 		expect(showToast).toHaveBeenCalledTimes(1);
 		expect(showToast).toHaveBeenCalledWith("Column deleted", "success");
 	});
 
-	it("rejects and shows only the error toast when the deletion fails", async () => {
+	it("rejects without a toast and refreshes when the deletion fails", async () => {
 		const failure = new Error("409");
 		deleteColumn.mockRejectedValue(failure);
 		const { result } = renderActions();
@@ -82,12 +82,9 @@ describe("useBoardPageActions onDeleteColumn contract", () => {
 
 		// The dialog needs to observe the failure: the promise must reject.
 		expect(caught).toBe(failure);
-		expect(showToast).toHaveBeenCalledTimes(1);
-		expect(showToast).toHaveBeenCalledWith(
-			"Couldn't delete the column. Try again.",
-			"error",
-		);
-		expect(refresh).not.toHaveBeenCalled();
+		// The dialog says why.
+		expect(showToast).not.toHaveBeenCalled();
+		expect(refresh).toHaveBeenCalledTimes(1);
 	});
 
 	it("resolves with a warning (not an error) when the deletion succeeds but the refresh fails", async () => {
@@ -128,10 +125,8 @@ describe("useBoardPageActions with a Done Epic (#475)", () => {
 		const { result } = renderActions();
 		await act(() => result.current.onUpdateColumn(12, { isDone: false }));
 		await act(() => result.current.onDeleteColumn(12).catch(() => {}));
-		expect(showToast.mock.calls).toEqual([
-			[reason, "error"],
-			[reason, "error"],
-		]);
+		// The deletion's reason shows in its dialog.
+		expect(showToast.mock.calls).toEqual([[reason, "error"]]);
 	});
 });
 

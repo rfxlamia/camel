@@ -1,8 +1,10 @@
 // The delete control of a column's settings and its confirmation.
 import { Trash2 } from "lucide-react";
 import { useId, useState } from "react";
+import { api } from "../../api";
+import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { Column } from "../../types";
-import { columnTasks } from "./columnTasks";
+import type { DeleteColumn } from "./columnDeletion";
 import DeleteColumnConfirmDialog from "./DeleteColumnConfirmDialog";
 
 export function ColumnDeleteSection({
@@ -13,8 +15,9 @@ export function ColumnDeleteSection({
 	column: Column;
 	/** Why the column cannot be deleted (#472). */
 	refusal?: string;
-	onDeleteColumn: (id: number) => Promise<void>;
+	onDeleteColumn: DeleteColumn;
 }) {
+	const { activeWorkspaceId } = useWorkspace();
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const reasonId = useId();
 
@@ -35,12 +38,13 @@ export function ColumnDeleteSection({
 					{refusal}
 				</p>
 			)}
-			{confirmDelete && (
+			{confirmDelete && activeWorkspaceId !== null && (
 				<DeleteColumnConfirmDialog
 					columnTitle={column.title}
-					taskCount={columnTasks(column).length}
-					subtaskCount={column.subtaskCount ?? 0}
-					onConfirm={() => onDeleteColumn(column.id)}
+					loadPreview={() =>
+						api.getColumnDeletion(activeWorkspaceId, column.id)
+					}
+					onConfirm={(confirmation) => onDeleteColumn(column.id, confirmation)}
 					onClose={() => setConfirmDelete(false)}
 				/>
 			)}

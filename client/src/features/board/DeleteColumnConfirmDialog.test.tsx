@@ -6,55 +6,77 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const deleteColumn = vi.fn();
 const refresh = vi.fn().mockResolvedValue(undefined);
 const showToast = vi.fn();
 let refreshAttempts = 0;
-vi.mock("../../api", () => ({
+vi.mock("../../api", async () => ({
+	ApiError: (await import("../../shared/apiRequest")).ApiError,
 	api: {
 		deleteColumn: (...args: unknown[]) => deleteColumn(...args),
 	},
-	ApiError: class ApiError extends Error {
-		status: number;
-		constructor(message: string, status: number) {
-			super(message);
-			this.status = status;
-		}
-	},
 }));
 
+import { ApiError } from "../../shared/apiRequest";
+import type { ColumnDeletionPreview } from "./columnDeletion";
 import DeleteColumnConfirmDialog from "./DeleteColumnConfirmDialog";
 import { useBoardPageActions } from "./useBoardPageActions";
 
 const onClose = vi.fn();
 
-function renderDialog(onConfirm: () => Promise<void>) {
+beforeAll(() => {
+	HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+		this.open = true;
+	};
+});
+
+const card = (id: number, over = {}) => ({
+	id,
+	key: `VAN-${id}`,
+	title: `Card ${id}`,
+	type: "task" as const,
+	canceled: false,
+	holdsSubtasks: false,
+	...over,
+});
+
+const previewOf = (
+	cards: ColumnDeletionPreview["cards"],
+	token = "first",
+): ColumnDeletionPreview => ({
+	token,
+	column: { id: 12, title: "Review", status: "In Progress" },
+	cards,
+	destinations: [{ id: 13, title: "Done", status: "Done", isDone: true }],
+});
+
+function renderDialog(
+	loadPreview: () => Promise<ColumnDeletionPreview>,
+	onConfirm = vi.fn().mockResolvedValue(undefined),
+) {
 	render(
 		<DeleteColumnConfirmDialog
-			columnTitle="In progress"
-			taskCount={1}
-			subtaskCount={0}
+			columnTitle="Review"
+			loadPreview={loadPreview}
 			onConfirm={onConfirm}
 			onClose={onClose}
 		/>,
 	);
+	return onConfirm;
 }
 
-/**
- * Renders the dialog wired to the REAL useBoardPageActions.onDeleteColumn
- * callback (with the api module mocked), so the deletion success/failure
- * contract between the parent handler and the dialog is exercised end to end.
- * Mirrors ColumnSettings: the dialog unmounts when its onClose fires.
- */
-function RealParentHarness({
-	failDeletion,
-	failRefresh,
-}: {
-	failDeletion: boolean;
-	failRefresh: boolean;
-}) {
+const button = (name: string) =>
+	screen.getByRole<HTMLButtonElement>("button", { name });
+const checkbox = (name: RegExp) =>
+	screen.getByRole<HTMLInputElement>("checkbox", { name });
+const chooseDone = () =>
+	fireEvent.change(screen.getByRole("combobox"), { target: { value: "13" } });
+const listed = () => screen.findByRole("checkbox", { name: "Choose all" });
+
+/** The dialog with the real `useBoardPageActions.onDeleteColumn`. */
+function RealParentHarness({ failure }: { failure?: Error }) {
 	const [open, setOpen] = useState(true);
 	const { onDeleteColumn } = useBoardPageActions({
 		activeWorkspaceId: 7,
@@ -62,27 +84,20 @@ function RealParentHarness({
 			cancelScheduledRefresh: () => {},
 			refresh: () => {
 				refreshAttempts++;
-				// Fail only the first refresh so the background retry resolves.
-				if (failRefresh && refreshAttempts === 1) {
-					return Promise.reject(new Error("refresh"));
-				}
 				return refresh();
 			},
 		} as never,
 		showToast,
 	});
 	deleteColumn.mockImplementation(() =>
-		failDeletion
-			? Promise.reject(new Error("delete failed"))
-			: Promise.resolve(undefined),
+		failure ? Promise.reject(failure) : Promise.resolve(undefined),
 	);
 	if (!open) return null;
 	return (
 		<DeleteColumnConfirmDialog
-			columnTitle="In progress"
-			taskCount={1}
-			subtaskCount={0}
-			onConfirm={() => onDeleteColumn(12)}
+			columnTitle="Review"
+			loadPreview={() => Promise.resolve(previewOf([]))}
+			onConfirm={(confirmation) => onDeleteColumn(12, confirmation)}
 			onClose={() => {
 				onClose();
 				setOpen(false);
@@ -91,16 +106,9 @@ function RealParentHarness({
 	);
 }
 
-function renderRealParentHarness(options: {
-	failDeletion: boolean;
-	failRefresh: boolean;
-}) {
-	render(
-		<RealParentHarness
-			failDeletion={options.failDeletion}
-			failRefresh={options.failRefresh}
-		/>,
-	);
+async function pressDelete() {
+	await screen.findByText("This column has no cards. This cannot be undone.");
+	fireEvent.click(button("Delete column"));
 }
 
 afterEach(() => {
@@ -111,116 +119,166 @@ afterEach(() => {
 });
 
 describe("DeleteColumnConfirmDialog", () => {
-	it.each([
-		[0, 0, "This column has no cards. This cannot be undone."],
-		[1, 0, "This also permanently deletes 1 task in this column"],
-		[0, 2, "This also permanently deletes 2 subtasks in this column"],
-	])("says what goes with the column: %i and %i", (tasks, subtasks, text) => {
-		render(
-			<DeleteColumnConfirmDialog
-				columnTitle="Doing"
-				taskCount={tasks}
-				subtaskCount={subtasks}
-				onConfirm={vi.fn()}
-				onClose={onClose}
-			/>,
-		);
-		expect(screen.getByRole("dialog").textContent).toContain(text);
+	it("asks once for an empty column and sends no confirmation", async () => {
+		const onConfirm = renderDialog(() => Promise.resolve(previewOf([])));
+
+		await pressDelete();
+
+		await waitFor(() => expect(onClose).toHaveBeenCalled());
+		expect(onConfirm).toHaveBeenCalledWith(undefined);
+		expect(screen.queryByRole("checkbox")).toBeNull();
 	});
 
-	it("calls onConfirm and closes after the delete button resolves", async () => {
-		const onConfirm = vi.fn().mockResolvedValue(undefined);
-		renderDialog(onConfirm);
-
-		fireEvent.click(
-			screen.getByRole("button", { name: "Confirm delete column" }),
+	it("moves the checked cards after a last confirmation that states the result", async () => {
+		const onConfirm = renderDialog(() =>
+			Promise.resolve(previewOf([card(1), card(2, { type: "subtask" })])),
+		);
+		await listed();
+		expect(checkbox(/Card 1/).checked).toBe(false);
+		fireEvent.click(checkbox(/Card 1/));
+		expect(button("Continue").disabled).toBe(true);
+		chooseDone();
+		expect(screen.getByRole("dialog").textContent).toContain(
+			"1 card changes status from In Progress to Done.",
 		);
 
-		await waitFor(() => {
-			expect(onConfirm).toHaveBeenCalledTimes(1);
-			expect(onClose).toHaveBeenCalled();
+		fireEvent.click(button("Continue"));
+
+		const text = screen.getByRole("dialog").textContent;
+		expect(text).toContain('1 card moves to "Done".');
+		expect(text).toContain("1 card is deleted, with its attachments.");
+		expect(text).toContain('The column "Review" is deleted.');
+		expect(text).toContain("changes status from In Progress to Done.");
+		expect(onConfirm).not.toHaveBeenCalled();
+		fireEvent.click(button("Delete column"));
+		await waitFor(() => expect(onClose).toHaveBeenCalled());
+		expect(onConfirm).toHaveBeenCalledWith({
+			token: "first",
+			moveCardIds: [1],
+			toColumnId: 13,
 		});
 	});
 
-	it("stays open when onConfirm rejects so the user can retry", async () => {
-		const onConfirm = vi.fn().mockRejectedValue(new Error("boom"));
-		renderDialog(onConfirm);
-
-		fireEvent.click(
-			screen.getByRole("button", { name: "Confirm delete column" }),
+	it("checks everything with Choose all and says why a Task must move", async () => {
+		renderDialog(() =>
+			Promise.resolve(previewOf([card(1, { holdsSubtasks: true }), card(2)])),
 		);
+		await listed();
+		expect(screen.getByRole("dialog").textContent).toContain(
+			"It has Subtasks, so it cannot be deleted here.",
+		);
+		expect(button("Continue").disabled).toBe(true);
 
-		await waitFor(() => {
-			expect(onConfirm).toHaveBeenCalledTimes(1);
-		});
+		fireEvent.click(checkbox(/Choose all/));
+		chooseDone();
+
+		expect(checkbox(/Card 2/).checked).toBe(true);
+		expect(screen.getByRole("dialog").textContent).not.toContain(
+			"It has Subtasks",
+		);
+		expect(button("Continue").disabled).toBe(false);
+	});
+
+	it("shows the new list when the column changed, keeping the choices", async () => {
+		const load = vi
+			.fn()
+			.mockResolvedValueOnce(previewOf([card(1)]))
+			.mockResolvedValue(previewOf([card(1), card(5)], "second"));
+		const onConfirm = vi
+			.fn()
+			.mockRejectedValueOnce(
+				new ApiError("Check the cards", 409, "column_deletion_preview"),
+			)
+			.mockResolvedValue(undefined);
+		renderDialog(load, onConfirm);
+		await listed();
+		fireEvent.click(checkbox(/Card 1/));
+		chooseDone();
+		fireEvent.click(button("Continue"));
+
+		fireEvent.click(button("Delete column"));
+
+		await screen.findByRole("checkbox", { name: /Card 5/ });
+		expect(screen.getByRole("alert").textContent).toContain(
+			"The column changed in the meantime.",
+		);
+		expect(checkbox(/Card 1/).checked).toBe(true);
 		expect(onClose).not.toHaveBeenCalled();
-		expect(screen.getByRole("dialog")).toBeTruthy();
+		fireEvent.click(button("Continue"));
+		fireEvent.click(button("Delete column"));
+		await waitFor(() => expect(onClose).toHaveBeenCalled());
+		expect(onConfirm).toHaveBeenLastCalledWith({
+			token: "second",
+			moveCardIds: [1],
+			toColumnId: 13,
+		});
 	});
 
-	it("closes on Escape via the backdrop handler", () => {
-		renderDialog(vi.fn().mockResolvedValue(undefined));
+	it("says why the server refused and stays on the confirmation", async () => {
+		renderDialog(
+			() => Promise.resolve(previewOf([card(1)])),
+			vi
+				.fn()
+				.mockRejectedValue(
+					new ApiError("VAN-1 has open Subtasks.", 409, "open_subtasks"),
+				),
+		);
+		await listed();
+		fireEvent.click(button("Continue"));
 
-		fireEvent.keyDown(document, { key: "Escape" });
+		fireEvent.click(button("Delete column"));
 
-		expect(onClose).toHaveBeenCalled();
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"VAN-1 has open Subtasks.",
+		);
+		expect(button("Back")).toBeTruthy();
+		expect(onClose).not.toHaveBeenCalled();
+	});
+
+	it("says that the column could not be read", async () => {
+		renderDialog(() => Promise.reject(new Error("offline")));
+
+		expect((await screen.findByRole("alert")).textContent).toContain(
+			"Couldn't read the column.",
+		);
+		expect(button("Delete column").disabled).toBe(true);
 	});
 
 	describe("wired to the real useBoardPageActions.onDeleteColumn", () => {
-		it("closes only after the real callback resolves a successful deletion", async () => {
-			renderRealParentHarness({ failDeletion: false, failRefresh: false });
+		it("closes after a successful deletion", async () => {
+			render(<RealParentHarness />);
 
-			fireEvent.click(
-				screen.getByRole("button", { name: "Confirm delete column" }),
-			);
+			await pressDelete();
 
-			await waitFor(() => {
-				expect(deleteColumn).toHaveBeenCalledWith(7, 12);
-				expect(showToast).toHaveBeenCalledWith("Column deleted", "success");
-				expect(onClose).toHaveBeenCalled();
-			});
-			expect(screen.queryByRole("dialog")).toBeNull();
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			expect(deleteColumn).toHaveBeenCalledWith(7, 12, undefined);
+			expect(showToast).toHaveBeenCalledWith("Column deleted", "success");
 		});
 
-		it("stays open when the real API deletion fails so the user can retry", async () => {
-			renderRealParentHarness({ failDeletion: true, failRefresh: false });
+		it("stays open with the reason, without a toast, and refreshes", async () => {
+			render(<RealParentHarness failure={new Error("delete failed")} />);
 
-			fireEvent.click(
-				screen.getByRole("button", { name: "Confirm delete column" }),
+			await pressDelete();
+
+			expect((await screen.findByRole("alert")).textContent).toBe(
+				"Couldn't delete the column. Try again.",
 			);
-
-			await waitFor(() => {
-				expect(showToast).toHaveBeenCalledWith(
-					"Couldn't delete the column. Try again.",
-					"error",
-				);
-			});
-			expect(showToast).not.toHaveBeenCalledWith("Column deleted", "success");
-			// The failure must not be treated as success: the dialog stays open.
+			expect(showToast).not.toHaveBeenCalled();
+			expect(refreshAttempts).toBe(1);
 			expect(onClose).not.toHaveBeenCalled();
-			expect(screen.getByRole("dialog")).toBeTruthy();
 		});
 
 		it("closes when the deletion succeeds even though the refresh failed", async () => {
-			renderRealParentHarness({ failDeletion: false, failRefresh: true });
+			refresh.mockRejectedValueOnce(new Error("refresh"));
+			render(<RealParentHarness />);
 
-			fireEvent.click(
-				screen.getByRole("button", { name: "Confirm delete column" }),
-			);
+			await pressDelete();
 
-			await waitFor(() => {
-				expect(showToast).toHaveBeenCalledWith("Column deleted", "success");
-				expect(showToast).toHaveBeenCalledWith(
-					"Column deleted, but the board couldn't refresh — retrying in the background.",
-					"warning",
-				);
-			});
-			expect(showToast).not.toHaveBeenCalledWith(
-				"Couldn't delete the column. Try again.",
-				"error",
+			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+			expect(showToast).toHaveBeenCalledWith(
+				"Column deleted, but the board couldn't refresh — retrying in the background.",
+				"warning",
 			);
-			// A refresh failure is not a deletion failure: the dialog still closes.
-			expect(onClose).toHaveBeenCalled();
-			expect(screen.queryByRole("dialog")).toBeNull();
 		});
 	});
 });

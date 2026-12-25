@@ -14,6 +14,7 @@ import {
 	formatSelectedColorLabel,
 	generateSwatchCandidates,
 } from "./columnColorUtils";
+import type { DeleteColumn } from "./columnDeletion";
 import type { ColumnLock } from "./columnLocks";
 
 export interface ColumnSettingsProps {
@@ -21,7 +22,7 @@ export interface ColumnSettingsProps {
 	/** Set on the last Backlog or Done column (#472). */
 	lock?: ColumnLock;
 	onUpdateColumn: (id: number, patch: ColumnPatch) => Promise<void>;
-	onDeleteColumn: (id: number) => Promise<void>;
+	onDeleteColumn: DeleteColumn;
 	onClose: () => void;
 }
 

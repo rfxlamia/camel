@@ -12,6 +12,12 @@ import type { Column } from "../../types";
 vi.mock("../../api", () => ({
 	api: {
 		getWorkspaceMembers: vi.fn().mockResolvedValue({ members: [] }),
+		getColumnDeletion: vi.fn().mockResolvedValue({
+			token: "t",
+			column: { id: 12, title: "In progress", status: "Todo" },
+			cards: [],
+			destinations: [],
+		}),
 	},
 	ApiError: class ApiError extends Error {
 		status: number;
@@ -45,6 +51,10 @@ const onUpdateColumn = vi.fn().mockResolvedValue(undefined);
 const onDeleteColumn = vi.fn().mockResolvedValue(undefined);
 const onClose = vi.fn().mockResolvedValue(undefined);
 
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+	this.open = true;
+};
+
 function renderSettings(overrides: Partial<Column> = {}) {
 	render(
 		<ColumnSettings
@@ -67,12 +77,13 @@ describe("ColumnSettings delete flow", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "Delete column" }));
 		const dialog = await screen.findByRole("dialog");
+		await within(dialog).findByText(/This column has no cards/);
 		fireEvent.click(
-			within(dialog).getByRole("button", { name: "Confirm delete column" }),
+			within(dialog).getByRole("button", { name: "Delete column" }),
 		);
 
 		await waitFor(() => {
-			expect(onDeleteColumn).toHaveBeenCalledWith(12);
+			expect(onDeleteColumn).toHaveBeenCalledWith(12, undefined);
 		});
 	});
 
