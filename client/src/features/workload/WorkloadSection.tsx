@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { buttonGhostClass } from "../../shared/atomClasses";
+import { SegmentedControl } from "../../shared/SegmentedControl";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { canEditWorkspaceSettings } from "../settings";
 import { CapacityPanel } from "./CapacityPanel";
@@ -7,12 +8,21 @@ import { useCapacity } from "./useCapacity";
 import { WorkloadEmpty } from "./WorkloadEmpty";
 import { WorkloadRow } from "./WorkloadRow";
 import { workloadApi } from "./workloadApi";
-import type { CapacityReport, WorkspaceWorkload } from "./workloadTypes";
+import type {
+	CapacityReport,
+	CapacityWeek,
+	WorkspaceWorkload,
+} from "./workloadTypes";
 
 type LoadState =
 	| { status: "loading" }
 	| { status: "error" }
 	| { status: "ready"; data: WorkspaceWorkload };
+
+const WEEKS: { value: CapacityWeek; label: string }[] = [
+	{ value: "this", label: "This week" },
+	{ value: "next", label: "Next week" },
+];
 
 /** Dashboard section: open work per member, stacked by project (#274). */
 export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
@@ -27,7 +37,10 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 	// Keyed by workspace, so switching closes the panel and drops its drafts.
 	const [capacityFor, setCapacityFor] = useState<number | null>(null);
 	const capacityOpen = capacityFor === workspaceId;
-	const capacity = useCapacity(workspaceId);
+	const [week, setWeek] = useState<CapacityWeek>("this");
+	const capacity = useCapacity(workspaceId, week);
+	const empty =
+		state.status === "ready" ? emptyKind(state.data, capacity.report) : null;
 
 	useEffect(() => {
 		let ignore = false;
@@ -47,7 +60,7 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 
 	return (
 		<section aria-labelledby="workload-heading">
-			<div className="mb-3 flex items-baseline justify-between gap-3">
+			<div className="mb-3 flex flex-wrap items-center justify-between gap-3">
 				<h2
 					id="workload-heading"
 					className="font-semibold text-sm text-neutral-800"
@@ -55,10 +68,16 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 					Workload
 				</h2>
 				{state.status === "ready" && (
-					<div className="flex items-center gap-3">
+					<div className="flex flex-wrap items-center gap-3">
 						<p className="text-xs tabular-nums text-neutral-600">
 							{state.data.unassigned} unassigned
 						</p>
+						<SegmentedControl
+							label="Week"
+							options={WEEKS}
+							value={week}
+							onChange={setWeek}
+						/>
 						<button
 							type="button"
 							aria-expanded={capacityOpen}
@@ -78,6 +97,7 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 					canEdit={canManage}
 					currentUserId={user.id}
 					report={capacity.report}
+					reportWeek={capacity.reportWeek}
 					error={capacity.error}
 					onChanged={capacity.reload}
 				/>
@@ -98,15 +118,14 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 						Couldn't load workload. Refresh the page to try again.
 					</p>
 				)}
-				{state.status === "ready" && emptyKind(state.data) && (
-					<WorkloadEmpty kind={emptyKind(state.data)!} canInvite={canManage} />
-				)}
-				{state.status === "ready" && !emptyKind(state.data) && (
+				{empty && <WorkloadEmpty kind={empty} canInvite={canManage} />}
+				{state.status === "ready" && !empty && (
 					<WorkloadRows
 						workspaceId={workspaceId}
 						data={state.data}
 						inProgressLimit={inProgressLimit}
 						capacity={capacity.report}
+						week={capacity.reportWeek}
 					/>
 				)}
 			</div>
@@ -114,11 +133,27 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 	);
 }
 
-/** Which empty state applies, if any (AC6: solo, or nobody has open work). */
-function emptyKind(data: WorkspaceWorkload): "solo" | "idle" | null {
+/**
+ * Which empty state applies, if any (#274 AC6: solo, or nobody has open work).
+ * Nobody is idle while the week has effort or an absence to show (#414).
+ */
+function emptyKind(
+	data: WorkspaceWorkload,
+	capacity: CapacityReport | null,
+): "solo" | "idle" | null {
 	if (data.members.length <= 1) return "solo";
-	if (data.members.every((m) => m.open === 0)) return "idle";
-	return null;
+	const quiet =
+		data.members.every((m) => m.open === 0) &&
+		!capacity?.members.some(
+			(m) =>
+				m.plannedMinutes > 0 ||
+				m.unscheduledMinutes > 0 ||
+				m.overdueMinutes > 0 ||
+				m.unestimated > 0 ||
+				m.unavailable ||
+				m.overloaded,
+		);
+	return quiet ? "idle" : null;
 }
 
 function WorkloadRows({
@@ -126,11 +161,13 @@ function WorkloadRows({
 	data,
 	inProgressLimit,
 	capacity,
+	week,
 }: {
 	workspaceId: number;
 	data: WorkspaceWorkload;
 	inProgressLimit: number | undefined;
 	capacity: CapacityReport | null;
+	week: CapacityWeek;
 }) {
 	const maxOpen = Math.max(0, ...data.members.map((m) => m.open));
 	return (
@@ -143,6 +180,7 @@ function WorkloadRows({
 					maxOpen={maxOpen}
 					inProgressLimit={inProgressLimit}
 					capacity={capacity?.members.find((m) => m.userId === member.userId)}
+					week={week}
 				/>
 			))}
 		</ul>

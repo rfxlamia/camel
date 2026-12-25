@@ -3,7 +3,7 @@ import { AvailabilityList } from "./AvailabilityList";
 import { CapacitySummary } from "./CapacitySummary";
 import { WeeklyHoursField } from "./WeeklyHoursField";
 import { workloadApi } from "./workloadApi";
-import type { CapacityReport } from "./workloadTypes";
+import type { CapacityReport, CapacityWeek } from "./workloadTypes";
 
 interface Props {
 	workspaceId: number;
@@ -13,6 +13,8 @@ interface Props {
 	/** Availability is editable on this member's row only. */
 	currentUserId: number;
 	report: CapacityReport | null;
+	/** The week `report` was fetched for. */
+	reportWeek: CapacityWeek;
 	error: boolean;
 	onChanged: () => Promise<void>;
 }
@@ -24,6 +26,7 @@ export function CapacityPanel({
 	canEdit,
 	currentUserId,
 	report,
+	reportWeek,
 	error,
 	onChanged,
 }: Props) {
@@ -64,10 +67,12 @@ export function CapacityPanel({
 									<span className="min-w-0 truncate text-sm font-medium text-neutral-900">
 										{member.displayName}
 									</span>
-									<CapacitySummary capacity={capacity} />
 								</span>
 								{capacity && (
 									<>
+										<div className="order-last w-full">
+											<CapacitySummary capacity={capacity} week={reportWeek} />
+										</div>
 										<WeeklyHoursField
 											name={member.displayName}
 											minutes={capacity.weeklyMinutes}

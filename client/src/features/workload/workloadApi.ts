@@ -2,6 +2,7 @@ import { createApiRequest } from "../../shared/apiRequest";
 import type {
 	AvailabilityException,
 	CapacityReport,
+	CapacityWeek,
 	WorkAttention,
 	WorkloadItem,
 	WorkspaceWorkload,
@@ -18,8 +19,10 @@ export const workloadApi = {
 		request<{ items: WorkloadItem[] }>(
 			`/workspaces/${workspaceId}/workload/members/${userId}/items`,
 		),
-	getCapacity: (workspaceId: number) =>
-		request<CapacityReport>(`/workspaces/${workspaceId}/workload/capacity`),
+	getCapacity: (workspaceId: number, week: CapacityWeek) =>
+		request<CapacityReport>(
+			`/workspaces/${workspaceId}/workload/capacity?week=${week}`,
+		),
 	setWeeklyHours: (
 		workspaceId: number,
 		userId: number,

@@ -5,6 +5,7 @@ import { CapacitySummary } from "./CapacitySummary";
 import { WorkloadMemberItems } from "./WorkloadMemberItems";
 import { NO_PROJECT_LABEL } from "./workloadLabels";
 import type {
+	CapacityWeek,
 	MemberCapacity,
 	WorkloadMember,
 	WorkloadProjectBucket,
@@ -25,8 +26,9 @@ interface Props {
 	maxOpen: number;
 	/** Workspace in-progress limit; undefined while settings load. */
 	inProgressLimit?: number;
-	/** This week's capacity; undefined until it loads. */
+	/** The chosen week's figures; undefined until they load. */
 	capacity?: MemberCapacity;
+	week: CapacityWeek;
 }
 
 export function WorkloadRow({
@@ -35,6 +37,7 @@ export function WorkloadRow({
 	maxOpen,
 	inProgressLimit,
 	capacity,
+	week,
 }: Props) {
 	const [expanded, setExpanded] = useState(false);
 	const panelId = useId();
@@ -94,8 +97,7 @@ export function WorkloadRow({
 							</span>
 						))}
 					</div>
-					<span className="inline-flex shrink-0 flex-wrap items-center gap-2">
-						<CapacitySummary capacity={capacity} />
+					<span className="inline-flex shrink-0 items-center gap-2">
 						{overLimit && (
 							<span className="rounded-full bg-neutral-100 px-2 py-0.5 font-medium text-neutral-600">
 								Rebalance?
@@ -111,6 +113,7 @@ export function WorkloadRow({
 						</span>
 					</span>
 				</div>
+				<CapacitySummary capacity={capacity} week={week} />
 			</div>
 			{expanded && (
 				<WorkloadMemberItems

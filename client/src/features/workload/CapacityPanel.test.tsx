@@ -32,6 +32,11 @@ function member(userId: number, weeklyMinutes: number | null) {
 		exceptions: [] as object[],
 		capacityMinutes: weeklyMinutes,
 		unavailable: weeklyMinutes === 0,
+		plannedMinutes: 0,
+		unscheduledMinutes: 0,
+		overdueMinutes: 0,
+		unestimated: 0,
+		overloaded: false,
 	};
 }
 
@@ -55,7 +60,7 @@ const report = () => ({
 });
 
 function Panel({ canEdit, me }: { canEdit: boolean; me: number }) {
-	const capacity = useCapacity(7);
+	const capacity = useCapacity(7, "this");
 	return (
 		<CapacityPanel
 			workspaceId={7}
@@ -63,6 +68,7 @@ function Panel({ canEdit, me }: { canEdit: boolean; me: number }) {
 			canEdit={canEdit}
 			currentUserId={me}
 			report={capacity.report}
+			reportWeek={capacity.reportWeek}
 			error={capacity.error}
 			onChanged={capacity.reload}
 		/>

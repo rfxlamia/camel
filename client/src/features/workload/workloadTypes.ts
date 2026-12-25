@@ -57,12 +57,23 @@ export interface MemberCapacity {
 	userId: number;
 	/** null = not configured, not 0. */
 	weeklyMinutes: number | null;
-	/** Those that end in the report's week or later. */
+	/** Those that end in the current week or later. */
 	exceptions: AvailabilityException[];
 	/** In the report's week; null = not configured. */
 	capacityMinutes: number | null;
 	unavailable: boolean;
+	/** Share of the estimates that falls in the report's week. */
+	plannedMinutes: number;
+	/** Estimates without any date. */
+	unscheduledMinutes: number;
+	/** Whole estimates of open work whose dates are past. */
+	overdueMinutes: number;
+	/** Items without an estimate. */
+	unestimated: number;
+	overloaded: boolean;
 }
+
+export type CapacityWeek = "this" | "next";
 
 /** Mirrors `GET .../workload/capacity` (server capacity-report.ts). */
 export interface CapacityReport {

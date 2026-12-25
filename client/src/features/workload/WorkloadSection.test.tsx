@@ -8,7 +8,11 @@ import {
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SettingsModalProvider } from "../settings";
-import type { CapacityReport, WorkspaceWorkload } from "./workloadTypes";
+import type {
+	CapacityReport,
+	MemberCapacity,
+	WorkspaceWorkload,
+} from "./workloadTypes";
 
 const mocks = vi.hoisted(() => ({
 	get: vi.fn(),
@@ -63,7 +67,10 @@ const WORKLOAD: WorkspaceWorkload = {
 };
 
 /** A week's report; members not named are not configured. */
-function capacityReport(minutes: Record<number, number>): CapacityReport {
+function capacityReport(
+	minutes: Record<number, number>,
+	load: Record<number, Partial<MemberCapacity>> = {},
+): CapacityReport {
 	return {
 		week: { from: "2026-12-07", to: "2026-12-13" },
 		members: [1, 2, 3].map((userId) => ({
@@ -72,6 +79,12 @@ function capacityReport(minutes: Record<number, number>): CapacityReport {
 			exceptions: [],
 			capacityMinutes: minutes[userId] ?? null,
 			unavailable: minutes[userId] === 0,
+			plannedMinutes: 0,
+			unscheduledMinutes: 0,
+			overdueMinutes: 0,
+			unestimated: 0,
+			overloaded: false,
+			...load[userId],
 		})),
 	};
 }
@@ -374,10 +387,12 @@ describe("WorkloadSection", () => {
 				</SettingsModalProvider>
 			</MemoryRouter>,
 		);
-		expect(await screen.findByText("32 h capacity this week")).toBeTruthy();
+		expect(
+			await screen.findByText("0 h planned of 32 h this week"),
+		).toBeTruthy();
 		const [, bob, carol] = rows();
 		expect(within(bob).getByText("Unavailable this week")).toBeTruthy();
-		expect(carol.textContent).not.toMatch(/capacity|Unavailable/);
+		expect(carol.textContent).not.toMatch(/planned|Unavailable|Overloaded/);
 		expect(carol.textContent).toContain("0 open");
 	});
 
@@ -393,5 +408,59 @@ describe("WorkloadSection", () => {
 		);
 		expect(await screen.findByText("Couldn't load capacity.")).toBeTruthy();
 		expect(rows()).toHaveLength(3);
+	});
+
+	const renderSection = () =>
+		render(
+			<MemoryRouter>
+				<SettingsModalProvider>
+					<WorkloadSection workspaceId={1} />
+				</SettingsModalProvider>
+			</MemoryRouter>,
+		);
+
+	it("switches between this week and the next", async () => {
+		mocks.get.mockResolvedValue(WORKLOAD);
+		mocks.getCapacity.mockResolvedValue(capacityReport({ 1: 1920 }));
+		renderSection();
+		await screen.findByText("0 h planned of 32 h this week");
+		fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+		expect(
+			await screen.findByText("0 h planned of 32 h next week"),
+		).toBeTruthy();
+		expect(mocks.getCapacity).toHaveBeenLastCalledWith(1, "next");
+	});
+
+	it("shows rows, not the idle state, for unestimated work only", async () => {
+		mocks.get.mockResolvedValue({
+			members: WORKLOAD.members.map((m) => ({
+				...m,
+				open: 0,
+				inProgress: 0,
+				projects: [],
+			})),
+			unassigned: 0,
+		});
+		mocks.getCapacity.mockResolvedValue(
+			capacityReport({}, { 2: { unestimated: 2 } }),
+		);
+		renderSection();
+		expect(await screen.findByText("2 without estimate")).toBeTruthy();
+		expect(rows()).toHaveLength(3);
+	});
+
+	it("shows a solo member's week in the capacity panel", async () => {
+		mocks.get.mockResolvedValue({
+			members: [WORKLOAD.members[1]],
+			unassigned: 0,
+		});
+		mocks.getCapacity.mockResolvedValue(
+			capacityReport({}, { 2: { overdueMinutes: 240 } }),
+		);
+		renderSection();
+		fireEvent.click(await screen.findByRole("button", { name: "Capacity" }));
+		fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+		expect(await screen.findByText("4 h overdue")).toBeTruthy();
+		expect(mocks.getCapacity).toHaveBeenLastCalledWith(1, "next");
 	});
 });
