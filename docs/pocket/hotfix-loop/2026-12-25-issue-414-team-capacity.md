@@ -42,7 +42,7 @@
 | C4 | Workload rows: planned vs capacity, unscheduled, unestimated, overloaded, unavailable, count fallback, this week / next week switch | AC3, AC6 | AC7 | DONE | 23862026 |
 | C5 | Projected capacity marks in assignee pickers | — | — | SPLIT | — |
 | C5a | Preview endpoint and marks in the pickers of existing items | — | AC7 | DONE | 26600c80 |
-| C5b | Marks in the pickers of the create forms | AC7 | — | TODO | — |
+| C5b | Marks in the pickers of the create forms | AC7 | — | DONE | ce97026b |
 | C6 | Active Focus in the workload | AC8 | — | TODO | — |
 
 ## Log
@@ -58,3 +58,4 @@
 - 2026-12-25 C4 plan review: NEEDS_FIX (idle state ignored unestimated work), NEEDS_FIX (week switch must be the shared SegmentedControl), APPROVED round 3. Reading of AC3 judged faithful by the round 2 reviewer, text unchanged: 'only that view for capacity' means no capacity figure and no overload label; effort figures still show, as AC6 requires. C4 DONE 23862026. Verify: CapacitySummary 5, useCapacity 3, CapacityPanel 7, WorkloadSection 19 passed; make typecheck and make check passed.
 - 2026-12-25 C5 SPLIT into C5a and C5b (too many picker surfaces for one hotfix). Surfaces: board card assignee chip, board context panel, tracker detail properties, tracker row, tracker row menu (C5a); tracker create fields and the title field command popover of the board, tracker and My Work create forms (C5b).
 - 2026-12-25 C5a plan review: NEEDS_FIX (picker file at the 300-line cap; a Subtask part that never counts), APPROVED round 2 (3 WARNING taken: own tag in the context panel picker, open parent required, capacity counted without walking every day). C5a DONE 26600c80. Verify: assignment-preview integration 5, effort integration 5, capacity integration 3 passed (own DB); capacity 9, capacity-router 41, workload-router 10 unit; useAssignmentMarks 4, board and tracker assigneeMarks 2 + 2; board, tracker, workload, shared, pages client suites 2559 passed; make typecheck and make check passed.
+- 2026-12-25 C5b plan review: NEEDS_FIX (My Work creates in its own workspace), APPROVED round 2. Plan as built: preview takes sprintId (ignored unless it counts under effectiveSprintId); hook takes workspaceId and sprintId; marks are built once per form and passed to the metadata picker and the title @ menu. Reading logged: the column auto-assign rule in ColumnSettings is not a picker for an item, so AC7 does not cover it. C5b DONE ce97026b. Verify: AddCard 28, useAssignmentMarks 6, TrackerCreateModal tests, capacity-router 44, assignment-preview integration 6 (own DB); client features, shared, pages 3550 passed; make typecheck and make check passed.
