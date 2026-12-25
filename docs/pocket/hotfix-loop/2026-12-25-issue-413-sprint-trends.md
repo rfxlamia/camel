@@ -30,6 +30,7 @@
 | C3 | Server trends, sharing the history's outcome reading | — | AC1, AC2, AC6, AC7 | DONE | 7a4aea65 |
 | C4 | Trends in "Ended sprints" | AC1, AC2 | AC6 | DONE | 84ebf64c |
 | C5 | Integration simulation: several sprints, scope changes, re-estimation, carry-over, one early end, then edits and deletion | AC6, AC7 | — | DONE | afb3af50 |
+| C6 | Pinned API key list lists the two new methods (test only, found by the gate) | — | — | DONE | 36532961 |
 
 ## Log
 
@@ -118,5 +119,11 @@
   profile): ended sprints before and after, an early sprint's burndown and the
   running sprint's burndown. Not uploaded yet. Keyboard check in the browser:
   the chart takes focus and arrow keys move its tooltip.
+- 2026-12-25 Close-out started; `origin/main` was still 944b206e, so there was
+  nothing to merge. The first `make test-gate` failed on one test: the pinned API
+  key list in `client/src/api.test.ts` lacked `getSprintBurndown` and
+  `getSprintTrends`. C6, a hardening chunk (no AC), adds the two keys; plan
+  reviewed (APPROVED round 1, 0 CRITICAL). All 16 `tracker-sprint*` and
+  item-create sprint integration files passed on the worktree database.
 
 ## Amendments
