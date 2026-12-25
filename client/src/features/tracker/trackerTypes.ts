@@ -220,6 +220,8 @@ export interface TrackerProject {
 	/** Optional planning settings; absent means off. */
 	sprintsEnabled?: boolean;
 	timeEstimatesEnabled?: boolean;
+	/** The view the project opens on for someone without one of their own. */
+	defaultView?: string;
 	/** Whether the signed-in person may change this project's settings. */
 	canManage?: boolean;
 	/** Whether the signed-in person may add and remove project managers. */

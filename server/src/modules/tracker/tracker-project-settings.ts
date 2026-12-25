@@ -26,6 +26,7 @@ export const trackerProjectSettingsRouter = Router({ mergeParams: true });
 const SETTING_COLUMNS = {
 	sprintsEnabled: "sprints_enabled",
 	timeEstimatesEnabled: "time_estimates_enabled",
+	defaultView: "default_view",
 } as const;
 type SettingName = keyof typeof SETTING_COLUMNS;
 const SETTING_NAMES = Object.keys(SETTING_COLUMNS) as SettingName[];
@@ -40,11 +41,16 @@ const settingsBody = z
 			timeEstimatesEnabled: z
 				.boolean({ error: "timeEstimatesEnabled must be true or false" })
 				.optional(),
+			defaultView: z
+				.enum(["board", "list", "timeline", "planning"], {
+					error: "defaultView must be board, list, timeline or planning",
+				})
+				.optional(),
 		},
 		{ error: "version must be an integer" },
 	)
 	.refine((body) => SETTING_NAMES.some((name) => body[name] !== undefined), {
-		error: "sprintsEnabled or timeEstimatesEnabled is required",
+		error: "sprintsEnabled, timeEstimatesEnabled or defaultView is required",
 	});
 
 type SettingsChange = z.output<typeof settingsBody>;
@@ -76,10 +82,15 @@ async function updateSettings(
 		if (!access.canManage) return { kind: "forbidden" } as const;
 		if (project.version !== version) return { kind: "conflict" } as const;
 
+		// A project of before stores no view, which means List.
+		const current = {
+			...project,
+			default_view: project.default_view ?? "list",
+		};
 		const changed = SETTING_NAMES.filter(
 			(name) =>
 				wanted[name] !== undefined &&
-				wanted[name] !== project[SETTING_COLUMNS[name]],
+				wanted[name] !== current[SETTING_COLUMNS[name]],
 		);
 		if (changed.length === 0) {
 			return { kind: "unchanged", project, access } as const;
@@ -127,7 +138,7 @@ async function updateSettings(
 					settings: Object.fromEntries(
 						changed.map((name) => [
 							name,
-							{ from: project[SETTING_COLUMNS[name]], to: wanted[name] },
+							{ from: current[SETTING_COLUMNS[name]], to: wanted[name] },
 						]),
 					),
 				},

@@ -28,6 +28,7 @@ const project = {
 	phases: [],
 } as unknown as TrackerProject;
 const onReload = vi.fn();
+const onAddTask = vi.fn();
 
 function renderPanel(p = project) {
 	return render(
@@ -36,6 +37,7 @@ function renderPanel(p = project) {
 			project={p}
 			itemsByPhase={new Map()}
 			onReload={onReload}
+			onAddTask={onAddTask}
 		/>,
 	);
 }
@@ -185,6 +187,7 @@ describe("TrackerTimelinePanel add phase (#408)", () => {
 				project={{ ...project, canManage: false }}
 				itemsByPhase={new Map()}
 				onReload={vi.fn()}
+				onAddTask={vi.fn()}
 			/>,
 		);
 		expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(
@@ -216,6 +219,7 @@ describe("TrackerTimelinePanel task links (#406)", () => {
 				new Map([[null, [task(1, "2026-12-08"), task(2, "2026-12-10")]]])
 			}
 			onReload={vi.fn()}
+			onAddTask={vi.fn()}
 		/>
 	);
 	const list = () => screen.queryByRole("list", { name: "Task links" });
@@ -242,5 +246,92 @@ describe("TrackerTimelinePanel task links (#406)", () => {
 			"Couldn't load task links.",
 		);
 		expect(screen.getByRole("img", { name: /T-1 Item 1/ })).toBeTruthy();
+	});
+});
+
+describe("TrackerTimelinePanel empty project (#471)", () => {
+	const addTask = () => screen.queryByRole("button", { name: "Add task" });
+	const addPhase = () => screen.queryAllByRole("button", { name: "Add phase" });
+	const empty = () =>
+		screen.queryByRole("heading", { name: "Nothing on the timeline yet" });
+	const tasks = new Map([
+		[
+			null,
+			[
+				{
+					id: 1,
+					key: "T-1",
+					title: "Item",
+					phaseId: null,
+					startDate: null,
+					endDate: null,
+					assignees: [],
+					status: { name: "Todo", category: "backlog" },
+				} as unknown as WorkItem,
+			],
+		],
+	]);
+	const panel = (
+		p: TrackerProject,
+		itemsByPhase = new Map<number | null, WorkItem[]>(),
+		allItemsByPhase?: Map<number | null, WorkItem[]>,
+	) => (
+		<TrackerTimelinePanel
+			workspaceId={7}
+			project={p}
+			itemsByPhase={itemsByPhase}
+			allItemsByPhase={allItemsByPhase}
+			onReload={onReload}
+			onAddTask={onAddTask}
+		/>
+	);
+
+	it("offers a manager a first task and a first phase", () => {
+		render(panel(project));
+		expect(empty()).toBeTruthy();
+		expect(addPhase()).toHaveLength(1);
+		expect(screen.getByText(/with .Add phase. above/)).toBeTruthy();
+		fireEvent.click(addTask() as HTMLElement);
+		expect(onAddTask).toHaveBeenCalledTimes(1);
+	});
+
+	it("offers a member a first task only", () => {
+		render(panel({ ...project, canManage: false }));
+		expect(addTask()).toBeTruthy();
+		expect(addPhase()).toHaveLength(0);
+		expect(screen.queryByText(/phase/i)).toBeNull();
+	});
+
+	it.each([
+		[
+			"a phase",
+			panel({
+				...project,
+				phases: [
+					{ id: 9, name: "Build", startDate: null, endDate: null },
+				] as TrackerProject["phases"],
+			}),
+		],
+		["a Task", panel(project, tasks)],
+		["a Task the filter hides", panel(project, new Map(), tasks)],
+	])("shows the timeline once there is %s", async (_name, view) => {
+		render(view);
+		expect(empty()).toBeNull();
+		expect(addTask()).toBeNull();
+		await act(async () => {});
+	});
+
+	it("keeps an open phase form when the first Task arrives", async () => {
+		const { rerender } = render(panel(project));
+		fireEvent.click(addPhase()[0] as HTMLElement);
+		fireEvent.change(screen.getByLabelText("Name"), {
+			target: { value: "GA" },
+		});
+		rerender(panel(project, tasks));
+		expect(empty()).toBeNull();
+		expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(
+			"GA",
+		);
+		await act(async () => {});
 	});
 });

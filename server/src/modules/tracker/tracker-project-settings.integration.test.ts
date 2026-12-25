@@ -198,6 +198,79 @@ async function waitUntilBlockedBy(pid: number) {
 describe.skipIf(!process.env.RUN_INTEGRATION)("project settings", () => {
 	beforeEach(setup);
 
+	describe("shared default view (#471)", () => {
+		const storedView = async (id: number) =>
+			(await projectRow(id)).default_view;
+
+		it("starts a new project on Timeline", async () => {
+			const res = await request(app).post(PROJECTS).send({ name: "Release" });
+			expect(res.status).toBe(201);
+			expect(res.body.defaultView).toBe("timeline");
+			expect(await storedView(res.body.id)).toBe("timeline");
+		});
+
+		it("reports List for a project of before this feature", async () => {
+			const id = await insertProject("Release");
+			expect(await storedView(id)).toBeNull();
+			expect((await listed(id)).defaultView).toBe("list");
+		});
+
+		it.each([
+			["the Owner", OWNER],
+			["an Admin", ADMIN],
+			["a manager of the project", MEMBER],
+		])("lets %s change it", async (_name, user) => {
+			const id = await insertProject("Release");
+			await q(
+				"INSERT INTO tracker_project_managers (project_id, workspace_id, user_id) VALUES ($1, $2, $3)",
+				[id, WORKSPACE_ID, MEMBER.id],
+			);
+			actAs(user);
+			const res = await patchSettings(id, {
+				version: 1,
+				defaultView: "board",
+			});
+			expect(res.status).toBe(200);
+			expect(res.body).toMatchObject({ version: 2, defaultView: "board" });
+			expect(await storedView(id)).toBe("board");
+			const [event] = await events();
+			expect(event.payload.settings).toEqual({
+				defaultView: { from: "list", to: "board" },
+			});
+		});
+
+		it.each([
+			"timeline",
+			"list",
+		])("refuses a member who asks for %s with 403", async (defaultView) => {
+			const id = await insertProject("Release");
+			const before = await projectRow(id);
+			actAs(MEMBER);
+			const res = await patchSettings(id, { version: 1, defaultView });
+			expect(res.status).toBe(403);
+			expect(await projectRow(id)).toEqual(before);
+			expect(await events()).toEqual([]);
+		});
+
+		it("does nothing when a project of before is set to List", async () => {
+			const id = await insertProject("Release");
+			const before = await projectRow(id);
+			const res = await patchSettings(id, { version: 1, defaultView: "list" });
+			expect(res.status).toBe(200);
+			expect(res.body).toMatchObject({ version: 1, defaultView: "list" });
+			expect(await projectRow(id)).toEqual(before);
+			expect(await events()).toEqual([]);
+			expect(mockPublishEvent).not.toHaveBeenCalled();
+		});
+
+		it.each(["calendar", "", null, 1])("answers 400 for %j", async (value) => {
+			const id = await insertProject("Release");
+			const res = await patchSettings(id, { version: 1, defaultView: value });
+			expect(res.status).toBe(400);
+			expect(await storedView(id)).toBeNull();
+		});
+	});
+
 	afterAll(async () => {
 		await cleanup();
 		await pool.end();

@@ -30,7 +30,6 @@ export default function TrackerProjectPage() {
 	const { projectId: projectIdParam } = useParams<{ projectId: string }>();
 	const navigate = useNavigate();
 	const { activeWorkspaceId } = useWorkspace();
-	const [view, setView] = useProjectView();
 	const board = useBoard();
 	const { subscribeTrackerEvents, subscribeCardEvents, connectionRevision } =
 		board;
@@ -62,6 +61,7 @@ export default function TrackerProjectPage() {
 		connectionRevision,
 	});
 	const { project, projectItems, statuses, priorities, loadData } = data;
+	const [view, setView] = useProjectView(project);
 
 	const epics = useProjectEpics(activeWorkspaceId, project);
 	const sprints = useProjectSprints(activeWorkspaceId, project);
@@ -198,6 +198,7 @@ export default function TrackerProjectPage() {
 							onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
 							onReschedule={data.rescheduleItem}
 							onReload={loadData}
+							onAddTask={() => openCreateTask(null, epicFilter.epic?.id)}
 						/>
 					)}
 					{view === "planning" && (

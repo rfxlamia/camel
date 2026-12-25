@@ -484,6 +484,11 @@ ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS icon TEXT;
 ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS sprints_enabled BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS time_estimates_enabled BOOLEAN NOT NULL DEFAULT false;
 
+-- Shared default view of a project (#471). NULL means List: projects of before
+-- keep it without a backfill, and project creation writes Timeline.
+ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS default_view TEXT
+  CHECK (default_view IN ('board', 'list', 'timeline', 'planning'));
+
 -- Project Managers (#407). The membership reference drops a manager who leaves
 -- the workspace. Existing projects start without one.
 CREATE TABLE IF NOT EXISTS tracker_project_managers (

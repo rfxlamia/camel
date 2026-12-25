@@ -1123,7 +1123,7 @@ test("a project Board shares columns and moves with Tasks, and places nothing by
 		await goInApp(`/tracker/p/${projectId}?view=board`);
 		await at(projectBoard);
 		await pressed("Board");
-		await goInApp(`/projects/${projectId}`);
+		await goInApp(`/projects/${projectId}?view=list`);
 		await pressed("List");
 		await viewButton("Board").click();
 		await at(projectBoard);

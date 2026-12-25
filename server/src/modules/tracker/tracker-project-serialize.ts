@@ -21,6 +21,7 @@ export const PROJECT_COLUMNS = [
 	"version",
 	"sprints_enabled",
 	"time_estimates_enabled",
+	"default_view",
 	"created_at",
 	"updated_at",
 ] as const;
@@ -36,6 +37,7 @@ export type ProjectRow = {
 	version: number;
 	sprints_enabled: boolean;
 	time_estimates_enabled: boolean;
+	default_view: string | null;
 	created_at: Date | string;
 	updated_at: Date | string;
 };
@@ -60,6 +62,7 @@ export function serializeProject(
 		version: row.version,
 		sprintsEnabled: row.sprints_enabled ?? false,
 		timeEstimatesEnabled: row.time_estimates_enabled ?? false,
+		defaultView: row.default_view ?? "list",
 		phases: phases.map(serializePhase),
 		...access,
 		...(row.created_at != null

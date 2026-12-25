@@ -106,6 +106,7 @@ const project = makeProject({
 	id: 1,
 	name: "Rilis v2",
 	phases: [persiapan, pengembangan],
+	defaultView: "list",
 });
 
 /** The same project for the project's manager and for a plain member. */
@@ -202,6 +203,7 @@ beforeEach(() => {
 	);
 	mockUseWorkspace.mockReturnValue({
 		activeWorkspaceId: 7,
+		user: { id: 4 },
 	});
 	mockUseBoard.mockReturnValue({
 		subscribeTrackerEvents: vi.fn(() => () => {}),
@@ -214,6 +216,7 @@ afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
 	window.sessionStorage.clear();
+	window.localStorage.clear();
 });
 
 describe("TrackerProjectPage", () => {
@@ -543,6 +546,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -564,6 +568,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -583,7 +588,7 @@ describe("TrackerProjectPage", () => {
 		let cardHandler:
 			| ((e: { type: string; payload?: unknown }) => void)
 			| undefined;
-		mockUseWorkspace.mockReturnValue({ activeWorkspaceId: 7 });
+		mockUseWorkspace.mockReturnValue({ activeWorkspaceId: 7, user: { id: 4 } });
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: () => () => {},
 			subscribeCardEvents: (
@@ -613,6 +618,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -644,6 +650,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -669,6 +676,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -694,6 +702,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -718,6 +727,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -746,7 +756,7 @@ describe("TrackerProjectPage", () => {
 		mockUpdateWorkItem.mockResolvedValue(
 			projectItem({ id: 2, key: "CA-2", phaseId: 9, status: backlog }),
 		);
-		render(<TrackerProjectPage />);
+		render(<TrackerProjectPage />, ["/projects/1?view=list"]);
 		await waitFor(() => screen.getByTestId("tracker-row-CA-2"));
 		fireEvent.click(screen.getByLabelText("Status for CA-2: In Progress"));
 		fireEvent.click(screen.getByRole("option", { name: /Backlog/ }));
@@ -1184,9 +1194,12 @@ describe("TrackerProjectPage access (#473)", () => {
 			mockListTrackerProjects.mockResolvedValue([
 				{ ...unmanaged, managers: [ana] },
 			]);
-			fireEvent.change(await dialog.findByRole("combobox"), {
-				target: { value: "5" },
-			});
+			fireEvent.change(
+				await dialog.findByRole("combobox", { name: "Add a manager" }),
+				{
+					target: { value: "5" },
+				},
+			);
 			fireEvent.click(dialog.getByRole("button", { name: "Add" }));
 			await waitFor(() => expect(hint()).toBeNull());
 			await closeDialog(dialog);
@@ -1227,7 +1240,7 @@ describe("TrackerProjectPage access (#473)", () => {
 			fireEvent.click(screen.getByRole("button", { name }));
 
 		/** The page loaded with every right; the next load has none. */
-		async function open(path = "/tracker/p/1") {
+		async function open(path = "/tracker/p/1?view=list") {
 			render(<TrackerProjectPage />, [path]);
 			await screen.findByRole("button", { name: "Rename project" });
 			mockListTrackerProjects.mockResolvedValue([member]);
@@ -2062,9 +2075,22 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		fireEvent.click(timeline);
 		expect(search()).toBe("?view=timeline");
 		fireEvent.click(list);
-		expect(search()).toBe("");
+		expect(search()).toBe("?view=list");
 		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
 		expect(await screen.findByTestId("phase-Persiapan")).toBeTruthy();
+	});
+});
+
+describe("TrackerProjectPage empty Timeline (#471)", () => {
+	it("opens the new-task dialog from the empty state", async () => {
+		mockListTrackerProjects.mockResolvedValue([{ ...project, phases: [] }]);
+		mockListWorkItems.mockResolvedValue([]);
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		await screen.findByRole("heading", {
+			name: "Nothing on the timeline yet",
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Add task" }));
+		expect(await screen.findByRole("dialog")).toBeTruthy();
 	});
 });
 
@@ -3487,6 +3513,50 @@ describe("TrackerProjectPage project settings", () => {
 			timeEstimatesEnabled: true,
 		});
 		expect(box(dialog, "Sprint planning").checked).toBe(true);
+	});
+
+	const viewSelect = (dialog: ReturnType<typeof within>) =>
+		dialog.getByRole("combobox", { name: "Default view" }) as HTMLSelectElement;
+
+	it("changes the shared default view with the current version (#471)", async () => {
+		mockUpdateSettings.mockResolvedValue({
+			...managed,
+			version: 2,
+			defaultView: "board",
+		});
+		render(<TrackerProjectPage />, ["/projects/1?view=list"]);
+		const dialog = await openSettings();
+		expect(viewSelect(dialog).value).toBe("list");
+		fireEvent.change(viewSelect(dialog), { target: { value: "board" } });
+		await waitFor(() => expect(viewSelect(dialog).value).toBe("board"));
+		expect(mockUpdateSettings).toHaveBeenCalledWith(7, 1, {
+			version: 1,
+			defaultView: "board",
+		});
+		// The manager stays where they are.
+		expect(screen.getByTestId("phase-Persiapan")).toBeTruthy();
+	});
+
+	it("keeps the stored default view when the server refuses it (#471)", async () => {
+		const reason = "Only Owners, Admins and managers can change this.";
+		mockUpdateSettings.mockRejectedValueOnce(new ApiError(reason, 403));
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		fireEvent.change(viewSelect(dialog), { target: { value: "timeline" } });
+		expect((await dialog.findByRole("alert")).textContent).toContain(reason);
+		expect(viewSelect(dialog).value).toBe("list");
+	});
+
+	it("shows the default view as text to people who cannot manage (#471)", async () => {
+		mockListTrackerProjects.mockResolvedValue([
+			{ ...member, defaultView: "planning" },
+		]);
+		render(<TrackerProjectPage />, ["/projects/1?view=list"]);
+		const dialog = await openSettings();
+		expect(dialog.queryByRole("combobox", { name: "Default view" })).toBeNull();
+		expect(
+			dialog.getByText("Default view").parentElement?.textContent,
+		).toContain("Planning");
 	});
 
 	it("shows the settings without controls to people who cannot manage", async () => {

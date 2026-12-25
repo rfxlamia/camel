@@ -8,6 +8,7 @@ import type {
 	TrackerVocabularyKind,
 	WorkItem,
 } from "../../types";
+import type { ProjectView } from "./projectViewPrefs";
 import type {
 	ProjectManager,
 	TrackerDependency,
@@ -155,6 +156,7 @@ export function createTrackerApi(request: ApiRequest) {
 				version: number;
 				sprintsEnabled?: boolean;
 				timeEstimatesEnabled?: boolean;
+				defaultView?: ProjectView;
 			},
 		) =>
 			request<TrackerProject>(

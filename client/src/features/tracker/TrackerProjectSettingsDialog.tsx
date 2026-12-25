@@ -3,6 +3,8 @@ import { api } from "../../api";
 import { ModalDialog } from "../../shared/ModalDialog";
 import type { WorkspaceMember } from "../../types";
 import { failureStatus, projectSaveError } from "./projectSaveError";
+import type { ProjectView } from "./projectViewPrefs";
+import { TrackerDefaultViewSetting } from "./TrackerDefaultViewSetting";
 import {
 	type PlanningSettingName,
 	TrackerPlanningSettings,
@@ -68,12 +70,16 @@ export default function TrackerProjectSettingsDialog({
 		}
 	};
 
-	const saveSetting = (name: PlanningSettingName, value: boolean) =>
+	const saveSetting = (
+		change: Partial<Record<PlanningSettingName, boolean>> & {
+			defaultView?: ProjectView;
+		},
+	) =>
 		run(async () => {
 			onUpdated(
 				await api.updateTrackerProjectSettings(workspaceId, project.id, {
 					version: project.version,
-					[name]: value,
+					...change,
 				}),
 			);
 		}, "Couldn't save this setting.");
@@ -100,7 +106,13 @@ export default function TrackerProjectSettingsDialog({
 				values={project}
 				readOnly={!canManage}
 				busy={saving}
-				onChange={(name, value) => void saveSetting(name, value)}
+				onChange={(name, value) => void saveSetting({ [name]: value })}
+			/>
+			<TrackerDefaultViewSetting
+				value={project.defaultView}
+				readOnly={!canManage}
+				busy={saving}
+				onChange={(defaultView) => void saveSetting({ defaultView })}
 			/>
 			{!canManage && (
 				<p className="mt-2 text-muted text-sm">

@@ -203,7 +203,8 @@ test("a preset sets up only the new project, and the tour runs by keyboard", asy
 	await page.keyboard.press("Shift+Tab");
 	await waitForFocus("Take the tour");
 	await page.keyboard.press("Enter");
-	await page.waitForURL(`${BASE_URL}/projects/${scrum.id}`);
+	// A new project has no view of its own yet, so it opens on Timeline.
+	await page.waitForURL(`${BASE_URL}/projects/${scrum.id}?view=timeline`);
 	await expectTourStep("Four views of one project");
 	await page.keyboard.press("ArrowRight");
 	await expectTourStep("Phases");
