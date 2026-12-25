@@ -95,6 +95,10 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 
 - 2026-12-25 C7 plan reviewed APPROVE with fixes (delta over the existing governance phases block; assert unchanged rows, events and publish; 404 across workspaces for all six endpoints; order through the project list). C7 DONE e72ac7e8. Verify: tracker-project-governance.integration 42 passed (RUN_INTEGRATION=1, own DB); no production change was needed.
 
+- 2026-12-25 Resolved the open e2e item: the two "#468 empty project" tests failed because the C2a2 collaboration test now leaves a phase in the shared test project (the old milestone test removed its milestone). Alone they passed. Fixed by deleting the phase at the end of that test (hardening, no AC change). collaboration.e2e 4/4, timeline.e2e 6/6, serial planning-preset 2/2 against http://localhost:5313.
+- 2026-12-25 First `make test-gate` on 0d310506 passed (exit 0); rerun required after the e2e fix.
+
 ## Amendments
 
+- A2 2026-12-25 AC4 wording, pending reviewer classification: "Milestones are gone from the Timeline, forms, project tour and preset texts." is read as covering the Timeline, the forms, the project tour and the preset texts; the A1 conversion notice, its dialog and the milestone list call, hook and types they need keep the word "milestone" by design. Internal gantt names (`MILESTONE_LABEL_DAYS`, `ganttMilestoneLaneClass`, `showMilestones`, `--gantt-milestone*`, test ids) are not user-visible.
 - A1 2026-12-25 AC3 amended. Original: "Each existing milestone becomes a phase with the same project, name and dates, after the existing phases. Running the migration again adds no duplicates, and the old table stays for now." -> new text in the table. User: "ya" (to the proposed reading: Driver.js notice with a convert button for managers, clashes shown and renamed by the user, no automatic suffix). The issue and ADR text are not edited; the change is recorded here and in the PR.
