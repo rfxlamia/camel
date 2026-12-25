@@ -15,7 +15,7 @@
 |----|-----------|--------|----------|
 | AC1 | Given a running sprint of a live project with sprint planning on, When any member opens Planning, Then it shows the sprint goal (when set), the days remaining (from the later of today and the start date, to the end date) and the progress. A running sprint whose end date has passed shows as overdue, with the days past and no days remaining. Planned and ended sprints and projects with sprint planning off show no report. The report follows changes to the sprint, the project and its Tasks without a reload. | PASS | progress unit 9, integration 3, TrackerSprintReport 5, sprint panel/planning suites green; `make check`, `make typecheck` @ d9dc67ec |
 | AC2 | Progress is completed Tasks divided by eligible Tasks of the sprint. Canceled Tasks are excluded, Subtasks and Epics are not counted, and a running sprint without eligible Tasks shows an empty state instead of a figure. | PASS | progress unit 9, integration 3, TrackerSprintReport 5, sprint panel/planning suites green; `make check`, `make typecheck` @ d9dc67ec |
-| AC3 | Given a running sprint, Then the current scope is compared with the original commitment (the Tasks recorded at start) separately from the progress figure: how many were committed; of those, how many are completed, canceled or removed; and how many Tasks in the sprint now were added since. | FAILING | — |
+| AC3 | Given a running sprint, Then the current scope is compared with the original commitment (the Tasks recorded at start) separately from the progress figure: how many were committed; of those, how many are completed, canceled or removed; and how many Tasks in the sprint now were added since. | PASS | progress unit 11, integration 4, TrackerSprintReport 7, sprints panel 31; `make check`, `make typecheck` @ f860252d |
 | AC4 | Given time estimates are on, Then estimated effort completed is shown separately from the Task count, with how many eligible Tasks are not fully estimated. The percentage is left out when the estimated total is zero. With estimates off no estimated-effort-completed figure shows. | FAILING | — |
 | AC5 | Given a running sprint that is not overdue and people with an estimate part on its open Tasks or Subtasks, Then each one's capacity for the rest of the sprint shows against their planned effort in the workspace, with unscheduled effort, overdue effort and the number of items without estimate beside it, also with estimates off. Capacity that is not configured reads differently from zero availability. Overload warns and never blocks any action. An overdue sprint shows no capacity and counts no overload. | FAILING | — |
 | AC6 | Health is On Track, At Risk, Off Track or Insufficient Data, calculated by the server: gap (percentage of time passed minus percentage of eligible Tasks completed) up to 10 points On Track; over 10 and up to 25, or someone under capacity overloaded, At Risk; over 25, or overdue with open (eligible, not completed) Tasks, Off Track; no eligible Tasks Insufficient Data; the worst state wins. The evidence shows with it: time passed %, completed %, gap, days remaining or overdue, open Task count and who is overloaded. No field or endpoint sets health. | FAILING | — |
@@ -37,8 +37,8 @@ Verification cases from the issue:
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C1 | Spec; pure progress and days calculation; progress endpoint; report on the running sprint in Planning (server and UI) | AC1, AC2 | — | DONE | d9dc67ec |
-| C2 | Original commitment against current scope (endpoint and UI) | AC3 | — | IN_PROGRESS | — |
-| C3 | Estimated effort completed (endpoint and UI) | AC4 | — | TODO | — |
+| C2 | Original commitment against current scope (endpoint and UI) | AC3 | — | DONE | f860252d |
+| C3 | Estimated effort completed (endpoint and UI) | AC4 | — | IN_PROGRESS | — |
 | C4 | Capacity against planned effort, reusing the workload module (endpoint and UI) | AC5 | — | TODO | — |
 | C5 | Health with evidence; browser walkthrough in `scripts/e2e/serial/sprints.e2e.mjs` | AC6 | — | TODO | — |
 
@@ -66,5 +66,11 @@ Verification cases from the issue:
   (`floor(completed*100/eligible)`); the hook keys its answer by sprint and accepts no sprint.
 
 - 2026-12-25 C1 DONE d9dc67ec. Verify: progress unit 9, integration 3, TrackerSprintReport 5, sprint panel/planning suites green; `make check`, `make typecheck` @ d9dc67ec.
+
+- 2026-12-25 C2 plan reviewed (APPROVED round 1, 2 WARNING): pure `commitment()`; committed
+  ids are the sprint log's `in_scope` rows; shown on its own line beside progress; unit,
+  integration and component tests. Warnings applied: "done" always shows when something was
+  committed, and additions show also when nothing was committed.
+- 2026-12-25 C2 DONE f860252d. Verify: progress unit 11, integration 4, TrackerSprintReport 7, sprints panel 31; `make check`, `make typecheck` @ f860252d.
 
 ## Amendments
