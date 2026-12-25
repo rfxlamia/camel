@@ -41,6 +41,7 @@ Verification cases from the issue:
 | C3 | Estimated effort completed (endpoint and UI) | AC4 | — | DONE | 40d4f9e5 |
 | C4 | Capacity against planned effort, reusing the workload module (endpoint and UI) | AC5 | — | DONE | 8ad2246b |
 | C5 | Health with evidence; browser walkthrough in `scripts/e2e/serial/sprints.e2e.mjs` | AC6 | — | DONE | c4e92c87 |
+| C6 | Hardening: list the new method in the api surface test (full suite failure) | — | AC1 | DONE | 38d41eaa |
 
 ## Log
 
@@ -90,5 +91,16 @@ Verification cases from the issue:
   evidence line; unit, integration, component and e2e checks. Warnings applied: the gap reads
   "behind", "ahead" or "On pace"; insufficient data keeps time passed and overload.
 - 2026-12-25 C5 DONE c4e92c87. Verify: progress unit 22, progress integration 5, capacity integration 7, TrackerSprintHealth 3, report 10, panel 31; `make check`, `make typecheck`; `scripts/e2e/serial/sprints.e2e.mjs` 9/9 against the worktree stack; browser check of the running sprint @ c4e92c87.
+
+- 2026-12-25 Close-out gate 1 on 9b0ec129: exit 75 once (lock held by the #412 worktree),
+  then 1 failure in `client/src/api.test.ts` (new method not listed).
+- 2026-12-25 C6 plan reviewed (APPROVED round 1, no findings): add `getSprintProgress` to the
+  list. The one-line draft was attached to the review.
+- 2026-12-25 C6 DONE 38d41eaa. Verify: `make test-focused WORKSPACE=client FILE=src/api.test.ts` 67/67.
+
+- 2026-12-25 Close-out gate 1 PASS on 38d41eaa: `make test-gate` exit 0 (server 2029
+  passed, 92 skipped; client 3893 passed). Re-verified every AC on 38d41eaa: integration
+  sprint-progress 5, sprint-capacity 7, sprint-history 4, estimate-history 6, sprint-live 9,
+  sprints 16; `make check`; `scripts/e2e/serial/sprints.e2e.mjs` 9/9.
 
 ## Amendments
