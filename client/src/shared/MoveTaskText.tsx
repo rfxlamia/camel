@@ -1,10 +1,18 @@
-import type { ProjectMove } from "./workItemPrompts";
+import type { EpicMove, ProjectMove } from "./workItemPrompts";
 
 type TaskRef = { key: string | null; title: string };
 
 const label = ({ key, title }: TaskRef) => (key ? `${key} ${title}` : title);
 
-export function moveTitle({ task, from, to }: ProjectMove): string {
+export function moveButton(move: ProjectMove | EpicMove): string {
+	if ("tasks" in move) return "Move Epic";
+	return move.to ? "Move task" : "Take out";
+}
+
+export function moveTitle(move: ProjectMove | EpicMove): string {
+	if ("tasks" in move)
+		return `Move ${move.epic.key ?? "this Epic"} to ${move.to.name}?`;
+	const { task, from, to } = move;
 	const name = task.key ?? "this task";
 	return to
 		? `Move ${name} to ${to.name}?`
@@ -40,8 +48,84 @@ function Lines({ title, rows }: { title: string; rows: string[][] }) {
 	);
 }
 
+/** Scrolls when long, so the title and the buttons stay in view. */
+function Changes({ children }: { children: React.ReactNode }) {
+	return (
+		<section
+			aria-label="What changes"
+			tabIndex={0}
+			className="mt-3 max-h-64 overflow-y-auto rounded-md focus-visible:outline-2 focus-visible:outline-focus"
+		>
+			{children}
+		</section>
+	);
+}
+
+const counted = (count: number, one: string, many: string) =>
+	`${count} ${count === 1 ? one : many}`;
+
+function MoveEpicText({ move }: { move: EpicMove }) {
+	const { epic, from, tasks, dependencies } = move;
+	const subtasks = tasks.flatMap((task) => task.subtasks);
+	const lost = [
+		...tasks.flatMap(({ key, title, phase, sprint }) => [
+			...(phase ? [[`${key ?? title} phase:`, phase.name]] : []),
+			...(sprint ? [[`${key ?? title} sprint:`, sprint.name]] : []),
+		]),
+		...dependencies.map(({ task, other, direction }) => [
+			`${task.key ?? task.title} ${direction === "blocks" ? "blocks" : "blocked by"}:`,
+			label(other),
+		]),
+	];
+	return (
+		<>
+			<p className="mt-3 break-words text-sm">{epic.title}</p>
+			<p className="mt-1 break-words text-muted text-sm">
+				{`From ${from.name} to ${move.to.name}.`}
+			</p>
+			<p className="mt-1 text-muted text-sm">
+				Columns, statuses and keys stay the same.
+			</p>
+			{tasks.length === 0 ? (
+				<p className="mt-2 text-muted text-sm">It has no Tasks.</p>
+			) : (
+				<Changes>
+					<Lines
+						title={counted(
+							tasks.length,
+							"Task moves with it",
+							"Tasks move with it",
+						)}
+						rows={tasks.map(({ key, title, column }) => [
+							key ?? "",
+							`${title} (${column?.name ?? "no column"})`,
+						])}
+					/>
+					<Lines
+						title={counted(
+							subtasks.length,
+							"Subtask moves with them",
+							"Subtasks move with them",
+						)}
+						rows={subtasks.map(({ key, title }) => [key ?? "", title])}
+					/>
+					<Lines title={`They lose these links to ${from.name}`} rows={lost} />
+				</Changes>
+			)}
+		</>
+	);
+}
+
 /** What a move takes along and what it removes (#478). */
-export function MoveTaskText({ move }: { move: ProjectMove }) {
+export function MoveTaskText({ move }: { move: ProjectMove | EpicMove }) {
+	return "tasks" in move ? (
+		<MoveEpicText move={move} />
+	) : (
+		<TaskText move={move} />
+	);
+}
+
+function TaskText({ move }: { move: ProjectMove }) {
 	const { task, from, column, subtasks } = move;
 	const lost = lostLinks(move);
 	const count = subtasks.length;
@@ -54,11 +138,7 @@ export function MoveTaskText({ move }: { move: ProjectMove }) {
 			{count + lost.length === 0 ? (
 				<p className="mt-2 text-muted text-sm">Nothing else changes.</p>
 			) : (
-				<section
-					aria-label="What changes"
-					tabIndex={0}
-					className="mt-3 max-h-64 overflow-y-auto rounded-md focus-visible:outline-2 focus-visible:outline-focus"
-				>
+				<Changes>
 					<Lines
 						title={
 							count === 1
@@ -68,7 +148,7 @@ export function MoveTaskText({ move }: { move: ProjectMove }) {
 						rows={subtasks.map(({ key, title }) => [key ?? "", title])}
 					/>
 					<Lines title={`It loses these links to ${from.name}`} rows={lost} />
-				</section>
+				</Changes>
 			)}
 		</>
 	);

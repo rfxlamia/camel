@@ -10,10 +10,13 @@ import {
 	recordEpicActivity,
 	statusIdForEpicState,
 } from "../../lib/epic-state.js";
+import { retryWhileBusy } from "../../lib/retry-while-busy.js";
+import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import {
 	lockWorkspaceMutation,
 	shareWorkspaceLock,
 } from "../../lib/workspace-mutation-lock.js";
+import { type EpicMove, planEpicMove } from "./tracker-epic-move.js";
 import {
 	type CompletionRefusal,
 	completionRefusal,
@@ -136,11 +139,13 @@ export async function createEpic(input: {
 }
 
 export type EpicUpdateResult =
-	| { kind: "not_found" | "conflict" }
+	| { kind: "not_found" | "conflict" | "bad_project" | "busy" }
+	/** The move still has to be confirmed; nothing is written. */
+	| { kind: "move"; move: EpicMove }
 	| { kind: "refused"; refusal: CompletionRefusal }
 	| { kind: "ok"; epic: Epic; changed: boolean };
 
-export async function updateEpic(input: {
+type EpicUpdate = {
 	actor: AuthUser;
 	workspaceId: number;
 	epicId: number;
@@ -148,61 +153,103 @@ export async function updateEpic(input: {
 	title?: string;
 	description?: string;
 	state?: EpicState;
-}): Promise<EpicUpdateResult> {
-	const { actor, workspaceId, epicId } = input;
-	return db.transaction().execute(async (trx) => {
-		await shareWorkspaceLock(trx, workspaceId);
-		const current = await trx
-			.selectFrom("cards")
-			.select(["title", "description", "version"])
-			.where("id", "=", epicId)
-			.where("workspace_id", "=", workspaceId)
-			.where("item_type", "=", "epic")
-			.where("deleted_at", "is", null)
-			.forNoKeyUpdate()
-			.executeTakeFirst();
-		if (!current) return { kind: "not_found" };
-		if (current.version !== input.version) return { kind: "conflict" };
+	/** Another project takes the Epic's Tasks along (#478). */
+	projectId?: number;
+	confirmMove?: string;
+};
 
-		const title = input.title ?? current.title;
-		const description = input.description ?? current.description;
-		const changed: string[] = [];
-		if (title !== current.title) changed.push("title");
-		if (description !== current.description) changed.push("description");
-		const before = await readEpic(trx, workspaceId, epicId);
-		const state = input.state ?? before.state;
-		if (state !== before.state) changed.push("state");
-		if (changed.length === 0) {
-			return { kind: "ok", epic: before, changed: false };
-		}
-		const moved = state !== before.state;
-		if (moved && state === "done") {
-			const refusal = await completionRefusal(trx, epicId);
-			if (refusal) return { kind: "refused", refusal };
-		}
+export function updateEpic(input: EpicUpdate): Promise<EpicUpdateResult> {
+	return retryWhileBusy(() =>
+		db.transaction().execute((trx) => updateInTransaction(trx, input)),
+	);
+}
 
-		await trx
-			.updateTable("cards")
-			.set({
-				title,
-				description,
-				...(moved && {
-					status_id: await statusIdForEpicState(trx, workspaceId, state),
-				}),
-				version: sql`version + 1`,
-				updated_at: sql`now()`,
-			})
-			.where("id", "=", epicId)
-			.execute();
-		const epic = await readEpic(trx, workspaceId, epicId);
-		await recordEpicActivity(
-			trx,
-			actor,
+async function updateInTransaction(
+	trx: DBTransaction,
+	input: EpicUpdate,
+): Promise<EpicUpdateResult> {
+	const { actor, workspaceId, epicId, projectId } = input;
+	// A move writes many cards, so no other card write may run beside it. The
+	// lock level is chosen here, because raising it later can deadlock.
+	const moving = projectId !== undefined;
+	if (moving) await lockWorkspaceMutation(trx, workspaceId);
+	else await shareWorkspaceLock(trx, workspaceId);
+	const current = await trx
+		.selectFrom("cards")
+		.select(["title", "description", "version", "project_id", "key_number"])
+		.where("id", "=", epicId)
+		.where("workspace_id", "=", workspaceId)
+		.where("item_type", "=", "epic")
+		.where("deleted_at", "is", null)
+		.forNoKeyUpdate()
+		// A write of a Task may hold the Epic while it waits for the workspace.
+		.$if(moving, (qb) => qb.noWait())
+		.executeTakeFirst();
+	if (!current) return { kind: "not_found" };
+	if (current.version !== input.version) return { kind: "conflict" };
+
+	const title = input.title ?? current.title;
+	const description = input.description ?? current.description;
+	const changed: string[] = [];
+	if (title !== current.title) changed.push("title");
+	if (description !== current.description) changed.push("description");
+	const before = await readEpic(trx, workspaceId, epicId);
+	const state = input.state ?? before.state;
+	if (state !== before.state) changed.push("state");
+	const target = moving && projectId !== current.project_id ? projectId : null;
+	if (target !== null) changed.push("project");
+	if (changed.length === 0) {
+		return { kind: "ok", epic: before, changed: false };
+	}
+	const moved = state !== before.state;
+	if (moved && state === "done") {
+		const refusal = await completionRefusal(trx, epicId);
+		if (refusal) return { kind: "refused", refusal };
+	}
+	let move: Awaited<ReturnType<typeof planEpicMove>> | undefined;
+	if (target !== null) {
+		if (!(await liveProject(trx, workspaceId, target, { lock: true }))) {
+			return { kind: "bad_project" };
+		}
+		move = await planEpicMove(trx, {
 			workspaceId,
-			"tracker_epic_updated",
-			epic,
-			{ changed, ...(moved && { from: before.state, to: state }) },
-		);
-		return { kind: "ok", epic, changed: true };
-	});
+			actor,
+			epic: { ...current, id: epicId, project_id: current.project_id! },
+			toId: target,
+		});
+		if (input.confirmMove !== move.move.token) {
+			return { kind: "move", move: move.move };
+		}
+		await setSprintLogActor(trx, actor);
+	}
+
+	await trx
+		.updateTable("cards")
+		.set({
+			title,
+			description,
+			...(moved && {
+				status_id: await statusIdForEpicState(trx, workspaceId, state),
+			}),
+			...(target !== null && { project_id: target }),
+			version: sql`version + 1`,
+			updated_at: sql`now()`,
+		})
+		.where("id", "=", epicId)
+		.execute();
+	await move?.apply();
+	const epic = await readEpic(trx, workspaceId, epicId);
+	await recordEpicActivity(
+		trx,
+		actor,
+		workspaceId,
+		"tracker_epic_updated",
+		epic,
+		{
+			changed,
+			...(moved && { from: before.state, to: state }),
+			...(target !== null && { fromProjectId: current.project_id }),
+		},
+	);
+	return { kind: "ok", epic, changed: true };
 }

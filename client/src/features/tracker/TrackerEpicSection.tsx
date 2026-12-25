@@ -15,6 +15,7 @@ import type {
 	EpicState,
 	TrackerEpic,
 	TrackerPhase,
+	TrackerProject,
 	TrackerVocabulary,
 	WorkItem,
 } from "./trackerTypes";
@@ -25,6 +26,8 @@ interface Props {
 	items: WorkItem[];
 	phases: TrackerPhase[];
 	statuses: TrackerVocabulary[];
+	/** The workspace's projects; the Epic can move to another one. */
+	projects: TrackerProject[];
 	showEstimates: boolean;
 	open: boolean;
 	onToggle: () => void;
@@ -33,6 +36,8 @@ interface Props {
 	onAddTask: () => void;
 	/** Resolves when the change was saved or its failure was told. */
 	onStateChange: (state: EpicState) => Promise<void>;
+	/** The same for a move to another project (#478). */
+	onProjectChange: (project: TrackerProject) => Promise<void>;
 }
 
 /** One Epic in the Planning view: state and progress, and its Tasks when open. */
@@ -41,18 +46,28 @@ export function TrackerEpicSection({
 	items,
 	phases,
 	statuses,
+	projects,
 	showEstimates,
 	open,
 	onToggle,
 	onEdit,
 	onAddTask,
 	onStateChange,
+	onProjectChange,
 }: Props) {
 	const bodyId = useId();
 	const [saving, setSaving] = useState(false);
 	const progress = rollup(items);
 	const phaseName = (id: number | null | undefined) =>
 		phases.find((phase) => phase.id === id)?.name ?? "No phase";
+
+	const move = async (projectId: number) => {
+		const project = projects.find(({ id }) => id === projectId);
+		if (saving || !project || projectId === epic.projectId) return;
+		setSaving(true);
+		await onProjectChange(project);
+		setSaving(false);
+	};
 
 	const changeState = async (state: EpicState) => {
 		if (saving || state === epic.state) return;
@@ -131,6 +146,27 @@ export function TrackerEpicSection({
 							Edit
 						</button>
 					</div>
+					{projects.some(({ id }) => id !== epic.projectId) && (
+						<div className="mt-3 flex items-center gap-2">
+							<span aria-hidden className="text-muted text-xs">
+								Project
+							</span>
+							<Select
+								variant="compact"
+								aria-label={`Project of ${epic.key}`}
+								value={epic.projectId}
+								aria-disabled={saving}
+								onChange={(event) => void move(Number(event.target.value))}
+								className="w-48 min-w-0 any-pointer-coarse:[&_select]:min-h-11"
+							>
+								{projects.map((project) => (
+									<option key={project.id} value={project.id}>
+										{project.name}
+									</option>
+								))}
+							</Select>
+						</div>
+					)}
 					{items.length > 0 ? (
 						<ul className="mt-3 flex flex-col">
 							{items.map((item) => (
