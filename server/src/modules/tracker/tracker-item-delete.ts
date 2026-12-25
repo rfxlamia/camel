@@ -59,6 +59,7 @@ export async function deleteTrackerItemHandler(req: Request, res: Response) {
 			.where("workspace_id", "=", workspaceId)
 			.where("column_id", "is", null)
 			.where("deleted_at", "is", null)
+			.where("item_type", "<>", "epic")
 			.$if(version !== undefined, (qb) =>
 				qb.where("version", "=", version as number),
 			)
