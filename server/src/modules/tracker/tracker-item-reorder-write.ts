@@ -7,6 +7,7 @@ import {
 } from "../../core/position.js";
 import { type DBExecutor, type DBTransaction } from "../../db/kysely.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
+import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 
 type Sibling = { id: number; key_number: number; position: number };
 
@@ -117,6 +118,8 @@ export async function reorderInTransaction(
 	input: ReorderWriteInput,
 ): Promise<ReorderWriteResult> {
 	const { workspaceId, cardId } = input;
+	// Project deletion locks the workspace before its cards.
+	await shareWorkspaceLock(trx, workspaceId);
 	const locked = await trx
 		.selectFrom("cards")
 		.select(["id", "title", "project_id", "phase_id"])

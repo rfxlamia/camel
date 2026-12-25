@@ -1,4 +1,5 @@
-// The transaction behind `PATCH /cards/:id`.
+// The transaction behind `PATCH /cards/:id`. `runWithAncestors` has already
+// locked the workspace.
 import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import type { DBTransaction } from "../../db/kysely.js";
@@ -12,7 +13,6 @@ import type {
 } from "../../lib/card-response.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
-import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { syncCardLabels } from "./card-labels.js";
 import { loadCardResponse, selectFullCard } from "./card-read.js";
 import {
@@ -21,7 +21,7 @@ import {
 	type parseCardUpdateBody,
 } from "./card-update-parse.js";
 import { resolveCardPlacement } from "./card-update-project.js";
-import { requireBoardCard } from "./require-board-card.js";
+import { lockBoardCard } from "./require-board-card.js";
 
 export type CardUpdateResult =
 	| { kind: "not_found" }
@@ -58,11 +58,7 @@ export async function writeCardUpdate(
 		flags;
 	const changesPlacement = hasProjectPhase || hasEpicId;
 	await setSprintLogActor(trx, input.actor);
-	// Project deletion locks the workspace before its cards.
-	if (changesPlacement) await shareWorkspaceLock(trx, workspaceId);
-	const lockedRow = await requireBoardCard(trx, workspaceId, id, {
-		lock: true,
-	});
+	const lockedRow = await lockBoardCard(trx, workspaceId, id);
 	if (!lockedRow) {
 		return { kind: "not_found" };
 	}

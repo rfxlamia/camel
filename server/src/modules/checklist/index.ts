@@ -6,7 +6,7 @@ import { logger } from "../../lib/logger.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
-import { requireBoardCard } from "../board/index.js";
+import { lockBoardCard, requireBoardCard } from "../board/index.js";
 import {
 	bumpCardVersion,
 	deleteChecklistItem,
@@ -100,9 +100,7 @@ checklistRouter.post(
 		const workspaceId = req.workspace!.workspaceId;
 		const actor = req.user!;
 		const result = await db.transaction().execute(async (trx) => {
-			const card = await requireBoardCard(trx, workspaceId, cardId, {
-				lock: true,
-			});
+			const card = await lockBoardCard(trx, workspaceId, cardId);
 			if (!card) return null;
 			if (card.version !== parsed.data.version) return CONFLICT;
 			const created = await insertChecklistItem(trx, {
@@ -139,9 +137,7 @@ checklistRouter.patch(
 		const actor = req.user!;
 		const { version, ...patch } = parsed.data;
 		const result = await db.transaction().execute(async (trx) => {
-			const card = await requireBoardCard(trx, workspaceId, cardId, {
-				lock: true,
-			});
+			const card = await lockBoardCard(trx, workspaceId, cardId);
 			if (!card) return null;
 			const before = await findChecklistItem(trx, workspaceId, cardId, itemId);
 			if (!before) return null;
@@ -200,9 +196,7 @@ checklistRouter.delete(
 		const workspaceId = req.workspace!.workspaceId;
 		const actor = req.user!;
 		const result = await db.transaction().execute(async (trx) => {
-			const card = await requireBoardCard(trx, workspaceId, cardId, {
-				lock: true,
-			});
+			const card = await lockBoardCard(trx, workspaceId, cardId);
 			if (!card) return null;
 			const item = await findChecklistItem(trx, workspaceId, cardId, itemId);
 			if (!item) return null;

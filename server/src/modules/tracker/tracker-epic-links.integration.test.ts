@@ -9,9 +9,14 @@ import type { PoolClient } from "pg";
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { currentUser, mockPublishEvent } = vi.hoisted(() => ({
+const { currentUser, mockPublishEvent, retryDelay } = vi.hoisted(() => ({
 	currentUser: { id: 0, username: "", displayName: "" },
 	mockPublishEvent: vi.fn(),
+	retryDelay: vi.fn(),
+}));
+
+vi.mock("../../lib/busy-retry-delay.js", () => ({
+	busyRetryDelay: retryDelay,
 }));
 
 vi.mock("../../db/redis.js", () => ({
@@ -105,6 +110,11 @@ async function resetFixture() {
 	Object.assign(currentUser, fx.member);
 	project = await insertProject("Launch");
 	mockPublishEvent.mockReset().mockResolvedValue(undefined);
+	retryDelay
+		.mockReset()
+		.mockImplementation(
+			() => new Promise((resolve) => setTimeout(resolve, 50)),
+		);
 }
 
 async function epic(title = "Checkout", projectId = project) {
@@ -298,11 +308,15 @@ describe.runIf(process.env.RUN_INTEGRATION)("a Task's Epic", () => {
 		});
 
 		/** Runs `race` while another transaction holds `rowId`. */
-		async function whileLocked(rowId: number, race: () => Promise<unknown>) {
+		async function whileLocked(
+			rowId: number,
+			race: () => Promise<unknown>,
+			table: "cards" | "tracker_vocabularies" = "cards",
+		) {
 			const holder = await pool.connect();
 			try {
 				await holder.query("BEGIN");
-				await holder.query("SELECT 1 FROM cards WHERE id = $1 FOR UPDATE", [
+				await holder.query(`SELECT 1 FROM ${table} WHERE id = $1 FOR UPDATE`, [
 					rowId,
 				]);
 				await race();
@@ -360,6 +374,72 @@ describe.runIf(process.env.RUN_INTEGRATION)("a Task's Epic", () => {
 			expect(await stored(id)).toMatchObject({
 				project_id: null,
 				epic_id: null,
+				deleted_at: null,
+			});
+		});
+
+		// #508: the save holds its card while it waits for the vocabulary row, so
+		// without the workspace lock first the deletion closes a lock cycle.
+		async function saveDuringProjectDeletion(
+			kind: "priority" | "status",
+			slot: string | null,
+			save: (id: number, vocabularyId: number) => PromiseLike<request.Response>,
+		) {
+			const id = await keyedTask(placed);
+			const [held] = await q(
+				`SELECT id FROM tracker_vocabularies
+				 WHERE workspace_id = $1 AND kind = $2 AND ($3::text IS NULL OR slot = $3)
+				 ORDER BY id LIMIT 1`,
+				[fx.workspaceId, kind, slot],
+			);
+			const statuses: Promise<number>[] = [];
+			await whileLocked(
+				held.id,
+				async () => {
+					statuses.push(start(save(id, held.id)));
+					await waiting(1);
+					statuses.push(removeProject());
+					await waiting(2);
+				},
+				"tracker_vocabularies",
+			);
+			expect(await Promise.all(statuses)).toEqual([200, 204]);
+			// A deadlock that hits the save is retried, so its status hides it.
+			expect(retryDelay).not.toHaveBeenCalled();
+			return { row: await stored(id), vocabularyId: held.id as number };
+		}
+
+		it("saves fields without a deadlock while its project is deleted", async () => {
+			const { row, vocabularyId } = await saveDuringProjectDeletion(
+				"priority",
+				null,
+				(id, priorityId) => patchTask(id, { title: "Saved", priorityId }),
+			);
+			expect(row).toMatchObject({
+				title: "Saved",
+				priority_id: vocabularyId,
+				project_id: null,
+				deleted_at: null,
+			});
+		});
+
+		it("saves a status without a deadlock while its project is deleted", async () => {
+			await q(
+				`INSERT INTO columns (title, position, status_role, workspace_id)
+				 VALUES ('Doing', 2000, 'in_progress', $1)`,
+				[fx.workspaceId],
+			);
+			const { row, vocabularyId } = await saveDuringProjectDeletion(
+				"status",
+				"in_progress",
+				async (id, statusId) =>
+					request(app)
+						.patch(at(`/work-items/CW-${(await stored(id)).key_number}`))
+						.send({ statusId }),
+			);
+			expect(row).toMatchObject({
+				status_id: vocabularyId,
+				project_id: null,
 				deleted_at: null,
 			});
 		});

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mockRequireBoardCard = vi.fn();
+const mockLockBoardCard = vi.fn();
 const mockLockWorkspaceMutation = vi.fn();
 const mockRecordActivity = vi.fn();
 const mockTransactionExecute = vi.fn();
@@ -13,7 +13,7 @@ vi.mock("../../db/kysely.js", () => ({
 	},
 }));
 vi.mock("./require-board-card.js", () => ({
-	requireBoardCard: (...args: unknown[]) => mockRequireBoardCard(...args),
+	lockBoardCard: (...args: unknown[]) => mockLockBoardCard(...args),
 }));
 vi.mock("../../lib/workspace-mutation-lock.js", () => ({
 	lockWorkspaceMutation: (...args: unknown[]) =>
@@ -106,7 +106,7 @@ function run(
 
 beforeEach(() => {
 	vi.clearAllMocks();
-	mockRequireBoardCard.mockResolvedValue(card);
+	mockLockBoardCard.mockResolvedValue(card);
 	mockLockWorkspaceMutation.mockResolvedValue(undefined);
 	mockRecordActivity.mockResolvedValue(undefined);
 });
@@ -146,9 +146,7 @@ describe("runExistingCardUploadTransaction", () => {
 			],
 		});
 		expect(mockLockWorkspaceMutation).toHaveBeenCalledWith(trx, 7);
-		expect(mockRequireBoardCard).toHaveBeenCalledWith(trx, 7, 42, {
-			lock: true,
-		});
+		expect(mockLockBoardCard).toHaveBeenCalledWith(trx, 7, 42);
 		expect(trx.selectFrom).toHaveBeenCalledWith("attachments");
 		expect(values).toHaveBeenNthCalledWith(1, {
 			card_id: 42,
@@ -184,7 +182,7 @@ describe("runExistingCardUploadTransaction", () => {
 			fn.mock.invocationCallOrder[i];
 		const sequence = [
 			order(mockLockWorkspaceMutation),
-			order(mockRequireBoardCard),
+			order(mockLockBoardCard),
 			order(count),
 			order(storage.writePair, 0),
 			order(insert, 0),
@@ -228,7 +226,7 @@ describe("runExistingCardUploadTransaction", () => {
 	});
 
 	it("rejects a missing card with a 404 before counting", async () => {
-		mockRequireBoardCard.mockResolvedValue(null);
+		mockLockBoardCard.mockResolvedValue(null);
 		const { trx } = createTrx(0, []);
 		const storage = createStorage();
 

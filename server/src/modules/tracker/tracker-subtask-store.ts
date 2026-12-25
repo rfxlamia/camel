@@ -23,7 +23,6 @@ import {
 	type MergedWorkItemRow,
 	selectWorkItemRows,
 } from "../../lib/work-item-response.js";
-import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import {
 	resolveWorkItemByKey,
 	workspacePrefix,
@@ -80,13 +79,13 @@ export type CreateSubtaskResult =
  * The column is locked before the parent, and the parent only when it is free:
  * a card move locks its card, the column and then the column's other cards, so
  * waiting for the parent while holding the column could deadlock with it.
+ * `runWithAncestors` has already locked the workspace.
  */
 async function createInTransaction(
 	trx: DBTransaction,
 	input: CreateInput,
 ): Promise<CreateSubtaskResult> {
 	const { actor, workspaceId, parentKeyNumber, title } = input;
-	await shareWorkspaceLock(trx, workspaceId);
 	const parent = await findParent(trx, workspaceId, parentKeyNumber);
 	if (parent.kind !== "ok") return parent;
 	const backlog = await lockTaskBacklog(trx, workspaceId, {
