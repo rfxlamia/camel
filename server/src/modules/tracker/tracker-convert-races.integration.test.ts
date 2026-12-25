@@ -286,6 +286,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			);
 			// The title is part of what was confirmed, so it asks again.
 			expect(res.status).toBe(409);
+			expect(res.body.code).toBe("conversion");
 			expect((await h.stored(task.id)).item_type).toBe("task");
 		});
 

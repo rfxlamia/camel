@@ -124,6 +124,7 @@ async function resolvePlacement(
 		.where("workspace_id", "=", workspaceId)
 		.where("column_id", "is", null)
 		.where("deleted_at", "is", null)
+		.where("item_type", "<>", "epic")
 		.forNoKeyUpdate()
 		.executeTakeFirst();
 	if (!locked) return UNSETTLED;
