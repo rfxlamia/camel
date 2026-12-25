@@ -4,6 +4,7 @@ import { SegmentedControl } from "../../shared/SegmentedControl";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { canEditWorkspaceSettings } from "../settings";
 import { CapacityPanel } from "./CapacityPanel";
+import { FocusLine } from "./FocusLine";
 import { useCapacity } from "./useCapacity";
 import { WorkloadEmpty } from "./WorkloadEmpty";
 import { WorkloadRow } from "./WorkloadRow";
@@ -119,6 +120,12 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 					</p>
 				)}
 				{empty && <WorkloadEmpty kind={empty} canInvite={canManage} />}
+				{empty === "solo" && (
+					// A team of one has no rows, but its focus still shows.
+					<div className="px-4 pb-3 text-center">
+						<FocusLine focus={capacity.report?.members[0]?.focus} />
+					</div>
+				)}
 				{state.status === "ready" && !empty && (
 					<WorkloadRows
 						workspaceId={workspaceId}
@@ -151,7 +158,8 @@ function emptyKind(
 				m.overdueMinutes > 0 ||
 				m.unestimated > 0 ||
 				m.unavailable ||
-				m.overloaded,
+				m.overloaded ||
+				m.focus,
 		);
 	return quiet ? "idle" : null;
 }

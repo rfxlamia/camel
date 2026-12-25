@@ -59,6 +59,8 @@ export interface MemberCapacity {
 	weeklyMinutes: number | null;
 	/** Those that end in the current week or later. */
 	exceptions: AvailabilityException[];
+	/** The item of an unfinished Focus session. */
+	focus: { key: string; title: string } | null;
 	/** In the report's week; null = not configured. */
 	capacityMinutes: number | null;
 	unavailable: boolean;

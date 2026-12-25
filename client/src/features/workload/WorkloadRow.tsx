@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { CapacitySummary } from "./CapacitySummary";
+import { FocusLine } from "./FocusLine";
 import { WorkloadMemberItems } from "./WorkloadMemberItems";
 import { NO_PROJECT_LABEL } from "./workloadLabels";
 import type {
@@ -114,6 +115,7 @@ export function WorkloadRow({
 					</span>
 				</div>
 				<CapacitySummary capacity={capacity} week={week} />
+				<FocusLine focus={capacity?.focus} />
 			</div>
 			{expanded && (
 				<WorkloadMemberItems

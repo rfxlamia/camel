@@ -84,6 +84,7 @@ function capacityReport(
 			overdueMinutes: 0,
 			unestimated: 0,
 			overloaded: false,
+			focus: null,
 			...load[userId],
 		})),
 	};
@@ -462,5 +463,47 @@ describe("WorkloadSection", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Next week" }));
 		expect(await screen.findByText("4 h overdue")).toBeTruthy();
 		expect(mocks.getCapacity).toHaveBeenLastCalledWith(1, "next");
+	});
+
+	it("says what a member is focusing on, also in an otherwise idle team", async () => {
+		mocks.get.mockResolvedValue({
+			members: WORKLOAD.members.map((m) => ({
+				...m,
+				open: 0,
+				inProgress: 0,
+				projects: [],
+			})),
+			unassigned: 0,
+		});
+		mocks.getCapacity.mockResolvedValue(
+			capacityReport(
+				{},
+				{ 2: { focus: { key: "CAM-12", title: "Fix login" } } },
+			),
+		);
+		render(<WorkloadSection workspaceId={5} />, { wrapper: MemoryRouter });
+
+		const key = await screen.findByText("CAM-12");
+
+		expect(key.closest("li")?.textContent).toContain("Bob");
+		expect(key.closest("p")?.textContent).toBe("Focusing on CAM-12 Fix login");
+		expect(screen.getAllByText("CAM-12")).toHaveLength(1);
+	});
+
+	it("shows a solo member's focus beside the invite", async () => {
+		mocks.get.mockResolvedValue({
+			members: [WORKLOAD.members[1]],
+			unassigned: 0,
+		});
+		mocks.getCapacity.mockResolvedValue(
+			capacityReport(
+				{},
+				{ 1: { focus: { key: "CAM-3", title: "Write docs" } } },
+			),
+		);
+		render(<WorkloadSection workspaceId={5} />, { wrapper: MemoryRouter });
+
+		expect(await screen.findByText("CAM-3")).toBeTruthy();
+		expect(screen.getByRole("button", { name: /invite/i })).toBeTruthy();
 	});
 });

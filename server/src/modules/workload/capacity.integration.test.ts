@@ -108,6 +108,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("member capacity", () => {
 			overdueMinutes: 0,
 			unestimated: 0,
 			overloaded: false,
+			focus: null,
 			exceptions: [
 				{ id, startDate: "2026-12-14", endDate: "2026-12-15", dailyMinutes: 0 },
 			],

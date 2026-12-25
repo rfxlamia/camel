@@ -15,6 +15,7 @@ function capacity(over: Partial<MemberCapacity> = {}): MemberCapacity {
 		overdueMinutes: 0,
 		unestimated: 0,
 		overloaded: false,
+		focus: null,
 		...over,
 	};
 }
