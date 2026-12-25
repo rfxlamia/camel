@@ -109,6 +109,11 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 - 2026-12-25 Close-out step 3 result: 0 Critical, 0 High, 0 Medium, 4 Low (no security finding).
 - 2026-12-25 Close-out step 4: all four Low findings proven with failing scratch tests (removed afterwards, not committed): F1 convert dialog blank name for a milestone added while open (`expected '' to be 'GA'`); F2 project overdue for a completed phase with a late open task (`expected true to be false`); F3 completing a phase deleted while waiting for its lock answers 200 (`expected 200 to be 404`, own DB); F4 a failed milestone reload destroys the notice (`destroy` called once). Low, so filed instead of fixed: #539 (F1), #540 (F2), #541 (F3), #542 (F4). No hardening chunk needed; hunt is clean of Medium+.
 
+- 2026-12-25 Merged origin/main (d433da50; #535, #537, #538) into the branch; no overlapping files; make db-migrate applied on the own DB. The merged AGENTS.md adds a code review to close-out step 3 and an agent merge in step 6; merge stays with the user as agreed at the start of this session unless they say otherwise.
+- 2026-12-25 Code review (independent, merge-pr code-review prompt): REVIEW: PASS, no BLOCKING. NOTEs for the PR body: legacy milestone POST/DELETE routes stay on the server; the name-clash rule exists in TS and SQL with the server as authority; lateDays computed twice in TrackerPhaseAside; complete/reopen handlers share a skeleton; formatDate TZ coverage (already run under Asia/Jakarta, UTC, America/New_York via TZ=).
+
+- 2026-12-25 After the main merge (2f460a47): `make test-gate` exit 0 (client 1935 passed / 92 skipped; server 3739; scripts 218 + 192). Integration re-run listed in the next PR body.
+
 ## Amendments
 
 - A2 2026-12-25 AC4 wording (advisor approval: independent reviewer classified it wording-only; A1 implies the carve-out; no user-visible "milestone" outside the A1 notice and dialog): "Milestones are gone from the Timeline, forms, project tour and preset texts." is read as covering the Timeline, the forms, the project tour and the preset texts; the A1 conversion notice, its dialog and the milestone list call, hook and types they need keep the word "milestone" by design. Internal gantt names (`MILESTONE_LABEL_DAYS`, `ganttMilestoneLaneClass`, `showMilestones`, `--gantt-milestone*`, test ids) are not user-visible.
