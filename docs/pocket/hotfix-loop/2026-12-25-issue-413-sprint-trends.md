@@ -114,5 +114,9 @@
 - 2026-12-25 C5 DONE afb3af50. Verify: simulation 1 passed on the worktree
   database; `make check` and server `tsc` clean.
 - 2026-12-25 All chunks done. Close-out is handed to a fresh agent.
+- 2026-12-25 PR screenshots taken with made-up data (demo account, `prdemo`
+  profile): ended sprints before and after, an early sprint's burndown and the
+  running sprint's burndown. Not uploaded yet. Keyboard check in the browser:
+  the chart takes focus and arrow keys move its tooltip.
 
 ## Amendments
