@@ -6,14 +6,21 @@ import type { ShowToast } from "../../shared/ToastContext";
 import { rollup } from "../../shared/trackerRollup";
 import { FormField, Textarea } from "../../shared/ui";
 import TrackerProgressBar from "./TrackerProgressBar";
+import { TrackerSprintReport } from "./TrackerSprintReport";
 import { primaryButtonClass } from "./trackerDialogButtons";
-import type { TrackerEpic, TrackerItem, TrackerProject } from "./trackerTypes";
+import type {
+	TrackerEpic,
+	TrackerItem,
+	TrackerProject,
+	TrackerSprint,
+} from "./trackerTypes";
 
 interface Props {
 	project: TrackerProject;
 	/** Loaded project items from before the epic and sprint filters. */
 	items: TrackerItem[];
 	epics?: TrackerEpic[];
+	sprints?: TrackerSprint[];
 	workspaceId?: number | null;
 	onSaved?: (updated: TrackerProject) => void;
 	onReload?: () => Promise<unknown> | void;
@@ -65,6 +72,7 @@ export function ProjectOverview({
 	project,
 	items,
 	epics = [],
+	sprints = [],
 	workspaceId,
 	onSaved,
 	onReload,
@@ -96,6 +104,17 @@ export function ProjectOverview({
 	}
 
 	const dates = formatDueRange(project.startDate, project.endDate);
+	const planningOn = project.sprintsEnabled === true;
+	const sprintWorkspaceId =
+		typeof workspaceId === "number" ? workspaceId : null;
+	const runningReports =
+		planningOn && sprintWorkspaceId !== null
+			? sprints.filter((sprint) => sprint.state === "running")
+			: [];
+	const sprintNames = sprints.filter(
+		(sprint) =>
+			sprint.state === "ended" || (planningOn && sprint.state === "planned"),
+	);
 	const managers = (project.managers ?? []).map((manager) => ({
 		id: manager.userId,
 		displayName: manager.displayName,
@@ -234,6 +253,35 @@ export function ProjectOverview({
 							);
 						})}
 					</ul>
+				</section>
+			)}
+			{(runningReports.length > 0 || sprintNames.length > 0) && (
+				<section aria-label="Sprints" className="flex flex-col gap-2">
+					<h2 className="font-medium text-content text-sm">Sprints</h2>
+					{runningReports.map((sprint) =>
+						sprintWorkspaceId === null ? null : (
+							<TrackerSprintReport
+								key={sprint.id}
+								workspaceId={sprintWorkspaceId}
+								sprintId={sprint.id}
+								signals={[sprint.version]}
+							/>
+						),
+					)}
+					{sprintNames.length > 0 && (
+						<ul className="flex flex-col gap-1">
+							{sprintNames.map((sprint) => (
+								<li key={sprint.id}>
+									<Link
+										to="?view=planning"
+										className="rounded-sm text-content text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+									>
+										{sprint.name}
+									</Link>
+								</li>
+							))}
+						</ul>
+					)}
 				</section>
 			)}
 		</div>

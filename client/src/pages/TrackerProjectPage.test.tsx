@@ -2021,6 +2021,12 @@ describe("TrackerProjectPage Board view (#480)", () => {
 	});
 
 	it("shows Overview for ?view=overview and keeps an assignee the epic filter would hide", async () => {
+		mockListTrackerProjects.mockResolvedValue([
+			{ ...project, sprintsEnabled: true },
+		]);
+		apiMock.listTrackerSprints.mockResolvedValue({
+			sprints: [makeSprint({ id: 70, name: "Parked", state: "planned" })],
+		});
 		apiMock.listTrackerEpics.mockResolvedValue({
 			epics: [makeEpic({ id: 40, title: "Checkout" })],
 		});
@@ -2047,6 +2053,8 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		const epicLink = await screen.findByRole("link", { name: /Checkout/ });
 		expect(epicLink.getAttribute("href") ?? "").toMatch(/\?view=list&epic=40$/);
 		expect(screen.getByRole("region", { name: "Phases" })).toBeTruthy();
+		const sprintLink = await screen.findByRole("link", { name: "Parked" });
+		expect(sprintLink.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
 	});
 
 	it("shows Overview for ?view=overview to a member without an editor", async () => {

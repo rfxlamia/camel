@@ -14,14 +14,17 @@ import {
 	makeEpic,
 	makePhase,
 	makeProject,
+	makeSprint,
 	makeWorkItem,
 } from "../../shared/trackerFixtures.test-support";
 import { rollup } from "../../shared/trackerRollup";
 import { ProjectOverview } from "./ProjectOverview";
+import type { SprintReport } from "./trackerSprintApi";
 import type {
 	TrackerEpic,
 	TrackerItemAssignee,
 	TrackerProject,
+	TrackerSprint,
 } from "./trackerTypes";
 
 vi.mock("../../api", async () =>
@@ -62,11 +65,46 @@ const callbacks = {
 	showToast: vi.fn(),
 };
 
+const sprintReport = (effort: SprintReport["effort"] = null): SprintReport => ({
+	days: { total: 10, elapsed: 5, remaining: 5, overdueBy: 0 },
+	progress: { eligible: 3, completed: 2, percent: 66 },
+	commitment: {
+		committed: 3,
+		completed: 2,
+		canceled: 0,
+		removed: 0,
+		added: 0,
+	},
+	effort,
+	capacity: null,
+	health: {
+		state: "on_track",
+		timePercent: 50,
+		gap: -16,
+		openTasks: 1,
+		overloaded: [],
+	},
+});
+
+const knownEffort: NonNullable<SprintReport["effort"]> = {
+	doneMinutes: 30,
+	totalMinutes: 60,
+	missing: 0,
+	percent: 50,
+};
+
+const cycle = [
+	makeSprint({ id: 61, name: "Now", state: "running" }),
+	makeSprint({ id: 62, name: "Next", state: "planned" }),
+	makeSprint({ id: 60, name: "Done", state: "ended" }),
+];
+
 function element(
 	overrides: Partial<TrackerProject> = {},
 	items = [item(1, "started")],
 	workspaceId: number | null = 7,
 	epics: TrackerEpic[] = [],
+	sprints: TrackerSprint[] = [],
 ) {
 	return (
 		<MemoryRouter initialEntries={["/projects/1"]}>
@@ -74,6 +112,7 @@ function element(
 				project={project({ canManage: false, ...overrides })}
 				items={items}
 				epics={epics}
+				sprints={sprints}
 				workspaceId={workspaceId}
 				onSaved={callbacks.onSaved}
 				onReload={callbacks.onReload}
@@ -89,8 +128,9 @@ function show(
 	items = [item(1, "started")],
 	workspaceId: number | null = 7,
 	epics: TrackerEpic[] = [],
+	sprints: TrackerSprint[] = [],
 ) {
-	return render(element(overrides, items, workspaceId, epics));
+	return render(element(overrides, items, workspaceId, epics, sprints));
 }
 
 function descriptionBox() {
@@ -108,6 +148,9 @@ afterEach(() => {
 	callbacks.onRefusal.mockImplementation(async () => false);
 	callbacks.showToast.mockReset();
 	apiMock.updateTrackerProject.mockReset();
+	apiMock.getSprintProgress.mockReset();
+	apiMock.getSprintBurndown.mockReset();
+	apiMock.getSprintTrends.mockReset();
 });
 
 describe("ProjectOverview", () => {
@@ -500,5 +543,77 @@ describe("ProjectOverview", () => {
 		const region = screen.getByRole("region", { name: "Phases" });
 		expect(within(region).getByRole("link", { name: "Build" })).toBeTruthy();
 		expect(region.textContent).not.toContain("–");
+	});
+
+	it("shows the running sprint report and hides a null effort", async () => {
+		const sprint = makeSprint({ id: 61, state: "running", version: 3 });
+		apiMock.getSprintProgress.mockResolvedValue(sprintReport());
+		show({ sprintsEnabled: true }, [item(1, "started")], 7, [], [sprint]);
+		expect(await screen.findByText("5 days left")).toBeTruthy();
+		expect(screen.getByRole("region", { name: "Sprints" })).toBeTruthy();
+		expect(apiMock.getSprintProgress).toHaveBeenCalledWith(7, 61);
+		expect(screen.queryByText(/estimated effort/i)).toBeNull();
+		expect(apiMock.getSprintBurndown).not.toHaveBeenCalled();
+		expect(apiMock.getSprintTrends).not.toHaveBeenCalled();
+	});
+
+	it("shows estimated effort from the running sprint report", async () => {
+		const sprint = makeSprint({ id: 61, state: "running" });
+		apiMock.getSprintProgress.mockResolvedValue(sprintReport(knownEffort));
+		show({ sprintsEnabled: true }, [item(1, "started")], 7, [], [sprint]);
+		expect(await screen.findByText(/Estimated effort done/)).toBeTruthy();
+	});
+
+	it("links a planned sprint to planning without loading a report", () => {
+		const sprint = makeSprint({ id: 62, name: "Next", state: "planned" });
+		show({ sprintsEnabled: true }, [item(1, "started")], 7, [], [sprint]);
+		const link = screen.getByRole("link", { name: "Next" });
+		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
+		expect(apiMock.getSprintProgress).not.toHaveBeenCalled();
+	});
+
+	it("links an ended sprint to planning while planning is on", () => {
+		const sprint = makeSprint({ id: 60, name: "Done", state: "ended" });
+		show({ sprintsEnabled: true }, [item(1, "started")], 7, [], [sprint]);
+		const link = screen.getByRole("link", { name: "Done" });
+		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
+		expect(apiMock.getSprintProgress).not.toHaveBeenCalled();
+	});
+
+	it("keeps ended sprint links when planning is off and hides the rest", () => {
+		show({ sprintsEnabled: false }, [item(1, "started")], 7, [], cycle);
+		expect(screen.queryByText("5 days left")).toBeNull();
+		expect(screen.queryByRole("link", { name: "Next" })).toBeNull();
+		expect(screen.queryByRole("link", { name: "Now" })).toBeNull();
+		const link = screen.getByRole("link", { name: "Done" });
+		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
+		expect(apiMock.getSprintProgress).not.toHaveBeenCalled();
+	});
+
+	it("omits the sprint group when there are none", () => {
+		show({ sprintsEnabled: true });
+		expect(screen.queryByRole("region", { name: "Sprints" })).toBeNull();
+	});
+
+	it("omits the sprint group when planning is off and only a running sprint is passed", () => {
+		show(
+			{ sprintsEnabled: false },
+			[item(1, "started")],
+			7,
+			[],
+			[makeSprint({ id: 61, name: "Now", state: "running" })],
+		);
+		expect(screen.queryByRole("region", { name: "Sprints" })).toBeNull();
+		expect(screen.queryByText("5 days left")).toBeNull();
+		expect(apiMock.getSprintProgress).not.toHaveBeenCalled();
+	});
+
+	it("treats a missing sprint-planning flag as off", () => {
+		show({}, [item(1, "started")], 7, [], cycle);
+		expect(screen.queryByText("5 days left")).toBeNull();
+		expect(screen.queryByRole("link", { name: "Next" })).toBeNull();
+		const link = screen.getByRole("link", { name: "Done" });
+		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
+		expect(apiMock.getSprintProgress).not.toHaveBeenCalled();
 	});
 });

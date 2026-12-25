@@ -227,6 +227,7 @@ export default function TrackerProjectPage() {
 								project={project}
 								items={projectItems}
 								epics={epics.epics}
+								sprints={sprints.sprints}
 								workspaceId={activeWorkspaceId}
 								onSaved={data.updateProjectInState}
 								onReload={loadData}
