@@ -90,8 +90,16 @@ function capacityReport(
 	};
 }
 
+function workloadRegion() {
+	return screen.getByRole("region", { name: "Workload" });
+}
+
+function availabilityRegion() {
+	return screen.getByRole("region", { name: "Availability" });
+}
+
 function rows() {
-	return screen.getAllByRole("listitem");
+	return within(workloadRegion()).getAllByRole("listitem");
 }
 
 describe("WorkloadSection", () => {
@@ -152,7 +160,8 @@ describe("WorkloadSection", () => {
 		expect(
 			screen.getByRole("link", { name: /Go to board/ }).getAttribute("href"),
 		).toBe("/board");
-		expect(screen.queryByText("Ann")).toBeNull();
+		expect(within(workloadRegion()).queryByText("Ann")).toBeNull();
+		expect(within(availabilityRegion()).getByText("Ann")).toBeTruthy();
 	});
 
 	it.each([
@@ -194,7 +203,8 @@ describe("WorkloadSection", () => {
 			).toBe("dialog");
 		}
 		expect(screen.getByText("0 unassigned")).toBeTruthy();
-		expect(screen.queryByText("Solo")).toBeNull();
+		expect(within(workloadRegion()).queryByText("Solo")).toBeNull();
+		expect(within(availabilityRegion()).getByText("Solo")).toBeTruthy();
 	});
 
 	it("opens Settings on Workspace from Invite teammates without leaving the page", async () => {
@@ -274,7 +284,7 @@ describe("WorkloadSection", () => {
 			wrapper: MemoryRouter,
 		});
 		rerender(<WorkloadSection workspaceId={6} />);
-		expect(await screen.findByText("Zed")).toBeTruthy();
+		expect(await screen.findAllByText("Zed")).toHaveLength(2);
 		resolveFirst(WORKLOAD);
 		await Promise.resolve();
 		expect(screen.queryByText("Bob")).toBeNull();
@@ -374,7 +384,6 @@ describe("WorkloadSection", () => {
 				</SettingsModalProvider>
 			</MemoryRouter>,
 		);
-		fireEvent.click(await screen.findByRole("button", { name: "Capacity" }));
 		expect(await screen.findByLabelText("Weekly hours for Bob")).toBeTruthy();
 	});
 
@@ -389,8 +398,8 @@ describe("WorkloadSection", () => {
 			</MemoryRouter>,
 		);
 		expect(
-			await screen.findByText("0 h planned of 32 h this week"),
-		).toBeTruthy();
+			await screen.findAllByText("0 h planned of 32 h this week"),
+		).toHaveLength(2);
 		const [, bob, carol] = rows();
 		expect(within(bob).getByText("Unavailable this week")).toBeTruthy();
 		expect(carol.textContent).not.toMatch(/planned|Unavailable|Overloaded/);
@@ -407,7 +416,12 @@ describe("WorkloadSection", () => {
 				</SettingsModalProvider>
 			</MemoryRouter>,
 		);
-		expect(await screen.findByText("Couldn't load capacity.")).toBeTruthy();
+		expect(
+			await screen.findByText(
+				"Couldn't load capacity. Refresh the page to try again.",
+			),
+		).toBeTruthy();
+		expect(screen.queryByText("Couldn't load capacity.")).toBeNull();
 		expect(rows()).toHaveLength(3);
 	});
 
@@ -424,11 +438,15 @@ describe("WorkloadSection", () => {
 		mocks.get.mockResolvedValue(WORKLOAD);
 		mocks.getCapacity.mockResolvedValue(capacityReport({ 1: 1920 }));
 		renderSection();
-		await screen.findByText("0 h planned of 32 h this week");
-		fireEvent.click(screen.getByRole("button", { name: "Next week" }));
 		expect(
-			await screen.findByText("0 h planned of 32 h next week"),
-		).toBeTruthy();
+			await screen.findAllByText("0 h planned of 32 h this week"),
+		).toHaveLength(2);
+		const callsBefore = mocks.getCapacity.mock.calls.length;
+		fireEvent.click(await screen.findByRole("button", { name: "Next week" }));
+		expect(
+			await screen.findAllByText("0 h planned of 32 h next week"),
+		).toHaveLength(2);
+		expect(mocks.getCapacity.mock.calls.length).toBe(callsBefore + 1);
 		expect(mocks.getCapacity).toHaveBeenLastCalledWith(1, "next");
 	});
 
@@ -446,7 +464,7 @@ describe("WorkloadSection", () => {
 			capacityReport({}, { 2: { unestimated: 2 } }),
 		);
 		renderSection();
-		expect(await screen.findByText("2 without estimate")).toBeTruthy();
+		expect(await screen.findAllByText("2 without estimate")).toHaveLength(2);
 		expect(rows()).toHaveLength(3);
 	});
 
@@ -459,8 +477,7 @@ describe("WorkloadSection", () => {
 			capacityReport({}, { 2: { overdueMinutes: 240 } }),
 		);
 		renderSection();
-		fireEvent.click(await screen.findByRole("button", { name: "Capacity" }));
-		fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Next week" }));
 		expect(await screen.findByText("4 h overdue")).toBeTruthy();
 		expect(mocks.getCapacity).toHaveBeenLastCalledWith(1, "next");
 	});
