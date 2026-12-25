@@ -7,6 +7,7 @@ import {
 	addDays,
 	type Capacity,
 	capacityFor,
+	countWorkingDays,
 	type IsoDate,
 	type Period,
 	weekOf,
@@ -48,25 +49,14 @@ export interface MemberLoad extends Capacity {
 	overloaded: boolean;
 }
 
+export { countWorkingDays };
+
 /** A date outside these, or not a plain date, counts as no date. */
 const usable = (date: IsoDate | null): date is IsoDate =>
 	date !== null &&
 	/^\d{4}-\d{2}-\d{2}$/.test(date) &&
 	date >= "1970-01-01" &&
 	date <= "2199-12-31";
-
-const DAY_MS = 86_400_000;
-
-/** Monday to Friday days in `period`, without listing them. */
-export function countWorkingDays({ from, to }: Period): number {
-	// 1970-01-05 was a Monday: count the working days since then.
-	const before = (date: IsoDate) => {
-		const days = (Date.parse(date) - Date.parse("1970-01-05")) / DAY_MS;
-		const weeks = Math.floor(days / 7);
-		return weeks * 5 + Math.min(days - weeks * 7, 5);
-	};
-	return Math.max(0, before(addDays(to, 1)) - before(from));
-}
 
 function windowOf(start: IsoDate | null, due: IsoDate | null): Period | null {
 	const from = usable(start) ? start : null;

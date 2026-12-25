@@ -7,22 +7,27 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { tagClass } from "../../shared/atomClasses";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { fieldShellClass } from "../../shared/ui";
 import type { WorkspaceMember } from "../../types";
+import { useAssignmentMarks } from "../workload";
 
 interface Props {
+	/** The card being assigned; marks who has no room for it. */
+	cardId?: number;
 	members: WorkspaceMember[];
 	value: number[];
 	onChange: (ids: number[]) => void;
 }
 
-export function AssigneePicker({ members, value, onChange }: Props) {
+export function AssigneePicker({ cardId, members, value, onChange }: Props) {
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const rootRef = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const listboxId = useId();
+	const marks = useAssignmentMarks({ cardId }, open && cardId !== undefined);
 
 	const memberById = useMemo(
 		() => new Map(members.map((m) => [m.userId, m])),
@@ -178,6 +183,13 @@ export function AssigneePicker({ members, value, onChange }: Props) {
 										<span className="min-w-0 flex-1 truncate font-medium">
 											{m.displayName}
 										</span>
+										{marks.has(m.userId) && (
+											<span
+												className={`${tagClass} shrink-0 bg-warning-100 text-warning-900`}
+											>
+												{marks.get(m.userId)}
+											</span>
+										)}
 										<span className="shrink-0 text-xs text-neutral-500">
 											@{m.username}
 										</span>

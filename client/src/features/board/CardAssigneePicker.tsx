@@ -2,10 +2,13 @@ import { useMemo } from "react";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
 import type { PickerOption } from "../../shared/TrackerPropertyPicker";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { useAssignmentMarks } from "../workload";
 import type { CardAssignee } from "./boardTypes";
 import { CardOptionList } from "./CardOptionList";
 
 interface Props {
+	/** The card being assigned; marks who has no room for it. */
+	cardId?: number;
 	/** The card's saved assignees; kept selectable even if the catalog drops them. */
 	assignees: CardAssignee[];
 	draft: number[];
@@ -22,7 +25,12 @@ interface PickableMember {
  * Member list for the card's assignee popover. Mounted only while the
  * popover is open, so closed cards never subscribe to the catalogs.
  */
-export function CardAssigneePicker({ assignees, draft, onToggle }: Props) {
+export function CardAssigneePicker({
+	cardId,
+	assignees,
+	draft,
+	onToggle,
+}: Props) {
 	const catalogs = useTaskMetadataCatalogs();
 	const entry = catalogs.assignee;
 
@@ -39,16 +47,20 @@ export function CardAssigneePicker({ assignees, draft, onToggle }: Props) {
 		return [...missing, ...listed];
 	}, [assignees, entry]);
 
+	// Mounted only while open, so it asks only then.
+	const marks = useAssignmentMarks({ cardId }, cardId !== undefined);
+
 	const options = useMemo<PickerOption[]>(
 		() =>
 			members.map((m) => ({
 				id: String(m.userId),
 				label: m.displayName,
 				hint: m.username ? `@${m.username}` : undefined,
+				warning: marks.get(m.userId),
 				icon: <UserAvatar userId={m.userId} name={m.displayName} size={20} />,
 				selected: draft.includes(m.userId),
 			})),
-		[members, draft],
+		[members, draft, marks],
 	);
 
 	// An empty catalog still lists the card's own assignees so they can be removed.

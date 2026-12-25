@@ -16,8 +16,10 @@ vi.mock("./capacity-store.js", () => ({
 	setWeeklyMinutes: vi.fn(),
 }));
 vi.mock("./capacity-report.js", () => ({ getCapacityReport: vi.fn() }));
+vi.mock("./assignment-preview.js", () => ({ getAssignmentMarks: vi.fn() }));
 
 import { lookupMembership } from "../../lib/helpers.js";
+import { getAssignmentMarks } from "./assignment-preview.js";
 import { getCapacityReport } from "./capacity-report.js";
 import { capacityRouter } from "./capacity-router.js";
 import {
@@ -231,5 +233,47 @@ describe("availability routes", () => {
 		vi.mocked(deleteAvailability).mockResolvedValue(false);
 		expect((await remove(1, 5)).status).toBe(404);
 		expect((await remove(1, "99999999999")).status).toBe(400);
+	});
+});
+
+describe("GET /workload/assignment-preview", () => {
+	const get = (query: string) =>
+		request(app()).get(`/workspaces/7/workload/assignment-preview${query}`);
+
+	beforeEach(() => {
+		vi.mocked(lookupMembership).mockReset();
+		vi.mocked(getAssignmentMarks).mockReset().mockResolvedValue([]);
+	});
+
+	it.each([
+		["?cardId=5", { cardId: 5 }],
+		["?dueDate=2026-12-11", { dueDate: "2026-12-11" }],
+		["", {}],
+	])("answers any member for %j", async (query, target) => {
+		membership("member");
+		const res = await get(query);
+		expect(res.status).toBe(200);
+		expect(res.body).toEqual({ members: [] });
+		expect(getAssignmentMarks).toHaveBeenCalledWith({}, 7, target);
+	});
+
+	it.each([
+		"?cardId=0",
+		"?cardId=99999999999",
+		"?cardId=5&dueDate=2026-12-11",
+		"?dueDate=2026-02-30",
+		"?startDate=soon",
+	])("rejects %s", async (query) => {
+		membership("member");
+		expect((await get(query)).status).toBe(400);
+		expect(getAssignmentMarks).not.toHaveBeenCalled();
+	});
+
+	it("answers 404 for a missing card and for a non-member", async () => {
+		membership("member");
+		vi.mocked(getAssignmentMarks).mockResolvedValue(null);
+		expect((await get("?cardId=5")).status).toBe(404);
+		membership(null);
+		expect((await get("?cardId=5")).status).toBe(404);
 	});
 });

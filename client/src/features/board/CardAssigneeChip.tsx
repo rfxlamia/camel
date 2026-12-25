@@ -12,6 +12,8 @@ import { assigneeIdsEqual } from "./contextPanelPrimitives";
 import { useQueuedSave } from "./useQueuedSave";
 
 interface Props {
+	/** Marks members with no room for this card in the picker. */
+	cardId?: number;
 	hidden?: boolean;
 	assignees: CardAssignee[];
 	/** Omit for a read-only chip (drag overlay, previews). */
@@ -67,6 +69,7 @@ function ChipFace({ assignees }: { assignees: CardAssignee[] }) {
  * "Unassigned" chip) opens a member picker in place.
  */
 export function CardAssigneeChip({
+	cardId,
 	assignees,
 	onChange,
 	hidden = false,
@@ -75,6 +78,7 @@ export function CardAssigneeChip({
 	if (!onChange) return <ChipFace assignees={assignees} />;
 	return (
 		<InteractiveAssigneeChip
+			cardId={cardId}
 			hidden={hidden}
 			assignees={assignees}
 			onChange={onChange}
@@ -83,10 +87,11 @@ export function CardAssigneeChip({
 }
 
 function InteractiveAssigneeChip({
+	cardId,
 	assignees,
 	onChange,
 	hidden,
-}: Required<Props>) {
+}: Required<Omit<Props, "cardId">> & Pick<Props, "cardId">) {
 	const chipRef = useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = useState(false);
 	const currentKey = assignees
@@ -154,6 +159,7 @@ function InteractiveAssigneeChip({
 				onClose={handleClose}
 			>
 				<CardAssigneePicker
+					cardId={cardId}
 					assignees={assignees}
 					draft={queue.selected}
 					onToggle={toggle}

@@ -1,5 +1,6 @@
 import { createApiRequest } from "../../shared/apiRequest";
 import type {
+	AssignmentMark,
 	AvailabilityException,
 	CapacityReport,
 	CapacityWeek,
@@ -18,6 +19,15 @@ export const workloadApi = {
 	listMemberItems: (workspaceId: number, userId: number) =>
 		request<{ items: WorkloadItem[] }>(
 			`/workspaces/${workspaceId}/workload/members/${userId}/items`,
+		),
+	previewAssignment: (
+		workspaceId: number,
+		target: Record<string, string | number>,
+	) =>
+		request<{ members: AssignmentMark[] }>(
+			`/workspaces/${workspaceId}/workload/assignment-preview?${new URLSearchParams(
+				Object.entries(target).map(([key, value]) => [key, String(value)]),
+			)}`,
 		),
 	getCapacity: (workspaceId: number, week: CapacityWeek) =>
 		request<CapacityReport>(

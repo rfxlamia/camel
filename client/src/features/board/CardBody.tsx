@@ -217,6 +217,7 @@ export function CardBody({
 					className={showAssignees ? "ml-auto" : undefined}
 				>
 					<CardAssigneeChip
+						cardId={card.id}
 						hidden={!showAssignees}
 						assignees={card.assignees}
 						onChange={onAssigneesChange}

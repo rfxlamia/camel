@@ -5,6 +5,7 @@ import type {
 	TrackerVocabulary,
 	WorkspaceMember,
 } from "../../types";
+import { useAssignmentMarks, withMarks } from "../workload";
 import { trackerColumns } from "./TrackerListColumns";
 import {
 	type TrackerAuxiliaryLoadState,
@@ -52,6 +53,7 @@ export function TrackerRowMemberLabelFields({
 	const labelValue = buildLabelDisplayValue(item);
 	const assigneeOptions = buildAssigneeOptions(members, item);
 	const assigneeValue = buildAssigneeDisplayValue(item);
+	const marks = useAssignmentMarks({ cardId: item.id }, assigneesOpen);
 
 	return (
 		<>
@@ -115,7 +117,7 @@ export function TrackerRowMemberLabelFields({
 								/>
 							}
 							searchPlaceholder="Assign to…"
-							options={assigneeOptions}
+							options={withMarks(assigneeOptions, marks)}
 							open={assigneesOpen}
 							onOpenChange={onAssigneesOpenChange}
 							onSelect={(id) => onAssigneeToggle(Number(id))}

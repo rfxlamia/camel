@@ -81,3 +81,9 @@ export interface CapacityReport {
 	week: { from: string; to: string };
 	members: MemberCapacity[];
 }
+
+/** Mirrors `GET .../workload/assignment-preview`: only the marked members. */
+export interface AssignmentMark {
+	userId: number;
+	mark: "unavailable" | "over_capacity";
+}

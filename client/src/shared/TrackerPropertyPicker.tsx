@@ -9,19 +9,14 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
+import type { PickerOption } from "./pickerOption";
 import { TrackerPropertyPickerPanel } from "./TrackerPropertyPickerPanel";
 import {
 	useChipPanelMaxHeight,
 	useInlinePickerPlacement,
 } from "./usePickerPopoverPlacement";
 
-export interface PickerOption {
-	id: string;
-	label: string;
-	hint?: string;
-	icon?: ReactNode;
-	selected: boolean;
-}
+export type { PickerOption };
 
 interface Props {
 	placeholder: string;

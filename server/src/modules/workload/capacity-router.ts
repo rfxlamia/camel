@@ -4,7 +4,7 @@ import { db } from "../../db/kysely.js";
 import { checkActorCanManage, lookupMembership } from "../../lib/helpers.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
-import { validateDueDate } from "../../validators/input-length.js";
+import { getAssignmentMarks } from "./assignment-preview.js";
 import { addDays } from "./capacity.js";
 import { getCapacityReport } from "./capacity-report.js";
 import {
@@ -13,6 +13,8 @@ import {
 	setWeeklyMinutes,
 } from "./capacity-store.js";
 import {
+	calendarDate,
+	cardIdParam,
 	exceptionParams,
 	memberParams,
 	validateParams,
@@ -23,15 +25,6 @@ const hoursBody = z.object({
 	// Required: an empty body must not clear the hours.
 	weeklyMinutes: z.number().int().min(0).max(10080).nullable(),
 });
-
-const calendarDate = z.string({ message: "Use a date as YYYY-MM-DD" }).refine(
-	(value) => {
-		const date = validateDueDate(value);
-		return date.valid && date.trimmed === value;
-	},
-	// abort: the range checks below must not see a bad date.
-	{ message: "Use a date as YYYY-MM-DD", abort: true },
-);
 
 /** Longest exception, both ends included. */
 const MAX_DAYS = 366;
@@ -54,6 +47,18 @@ const exceptionBody = z
 const weekQuery = z.object({
 	week: z.enum(["this", "next"], "week must be this or next").default("this"),
 });
+
+/** A card's own dates, or the dates of one not created yet. */
+const previewQuery = z
+	.object({
+		cardId: cardIdParam.optional(),
+		startDate: calendarDate.optional(),
+		dueDate: calendarDate.optional(),
+	})
+	.refine((q) => !q.cardId || (!q.startDate && !q.dueDate), {
+		message: "Send cardId or dates, not both",
+		path: ["cardId"],
+	});
 
 /** Availability is the member's own: nobody else writes it. */
 const ownOnly: RequestHandler = async (req, res, next) => {
@@ -152,5 +157,23 @@ capacityRouter.delete(
 		);
 		if (!deleted) return res.status(404).json({ error: "Not found" });
 		res.status(204).end();
+	},
+);
+
+/** Who would be unavailable or over capacity if given this item. */
+capacityRouter.get(
+	"/workload/assignment-preview",
+	validateParams(workloadParams),
+	requireWorkspaceMember,
+	async (req, res) => {
+		const query = parseWith(previewQuery, req.query, { fieldErrors: true });
+		if (!query.ok) return sendValidationError(res, query.body);
+		const members = await getAssignmentMarks(
+			db,
+			req.workspace!.workspaceId,
+			query.data,
+		);
+		if (!members) return res.status(404).json({ error: "Not found" });
+		res.json({ members });
 	},
 );

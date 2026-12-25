@@ -104,3 +104,16 @@ describe("capacityFor", () => {
 		});
 	});
 });
+
+describe("capacityFor over a long period", () => {
+	it("counts it without walking every day", () => {
+		const period = { from: "1970-01-01", to: "2199-12-31" };
+		const away = [leave("2026-12-07", "2026-12-11")];
+		const started = performance.now();
+		for (let i = 0; i < 200; i++) capacityFor(2400, away, period);
+		expect(performance.now() - started).toBeLessThan(1000);
+		expect(capacityFor(2400, away, period).capacityMinutes).toBe(
+			capacityFor(2400, [], period).capacityMinutes! - 2400,
+		);
+	});
+});
