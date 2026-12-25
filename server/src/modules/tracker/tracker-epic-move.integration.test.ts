@@ -50,7 +50,8 @@ import {
 const BASE = 2800; // Unused by the other collab-fixture suites.
 const h = createSubtaskHarness(BASE, currentUser);
 const m = createProjectMoveHarness(h, mockPublishEvent);
-const { asks, details, keeps, link, links, phase, set, sprint, stored } = m;
+const { asks, details, epicGroup: group, keeps, links, phase, set, sprint } = m;
+const { stored } = m;
 
 type Epic = { id: number; key: string; version: number };
 let other: number;
@@ -88,48 +89,6 @@ const linkProjects = async () =>
 			.filter((row) => [h.project, other].includes(row.project_id))
 			.map((r) => [r.predecessor_id, r.successor_id, r.project_id]),
 	);
-
-/**
- * An Epic with a Board Task (Subtask, phase, running sprint), a Task without a
- * column (planned sprint) and a finished one; a link inside the group, one to a
- * Task that stays, one to a deleted Task, and a deleted Task of the Epic.
- */
-async function group() {
-	const epic = await h.epic();
-	const board = await h.task("Dark mode");
-	const loose = await h.unplacedTask("Palette");
-	const finished = await h.task("Research");
-	const stays = await h.task("Launch page");
-	const gone = await h.task("Old idea");
-	const trashed = await h.task("Dropped");
-	for (const { id } of [board, loose, finished, trashed])
-		await set(id, "epic_id", epic.id);
-	await h.setSlot(finished.id, "done");
-	const sub = await h.subtask(board.key, "Colours");
-	const design = await phase("Design");
-	await set(board.id, "phase_id", design);
-	const running = await sprint("Sprint 1", "running");
-	await putInSprint(board, running);
-	const planned = await sprint("Sprint 2");
-	await putInSprint(loose, planned);
-	await link(board, loose);
-	await link(stays, board);
-	await link(loose, gone);
-	for (const { id } of [gone, trashed]) await set(id, "deleted_at", new Date());
-	return {
-		epic,
-		board,
-		loose,
-		finished,
-		stays,
-		gone,
-		trashed,
-		sub,
-		design,
-		running,
-		planned,
-	};
-}
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("a move of an Epic", () => {
 	it("asks first, with everything it takes along and removes", async () => {
