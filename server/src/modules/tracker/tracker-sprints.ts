@@ -30,6 +30,7 @@ import {
 	deleteSprint,
 	updateSprint,
 } from "./tracker-sprint-store.js";
+import { sprintTrends } from "./tracker-sprint-trends.js";
 
 export const trackerSprintsRouter = Router({ mergeParams: true });
 
@@ -179,6 +180,22 @@ trackerSprintsRouter.post(
 		await announce(req);
 		const { kind: _kind, ...ended } = result;
 		res.json(ended);
+	},
+);
+
+/** What the project's ended sprints finished (#413). Any member reads it. */
+trackerSprintsRouter.get(
+	"/tracker/projects/:projectId/sprint-trends",
+	requireWorkspaceMember,
+	async (req, res) => {
+		const projectId = parseWith(projectParam, req.params.projectId);
+		if (!projectId.ok) return sendValidationError(res, projectId.body);
+		const trends = await sprintTrends(
+			req.workspace!.workspaceId,
+			projectId.data,
+		);
+		if (!trends) return sendRefusal(res, { kind: "not_found" });
+		res.json(trends);
 	},
 );
 

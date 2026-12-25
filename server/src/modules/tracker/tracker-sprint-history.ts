@@ -29,10 +29,12 @@ export type SprintHistory = {
 	estimate: { start: EstimateFigures; end: EstimateFigures } | null;
 };
 
-const readLog = (sprintId: number) =>
+/** The logs of these sprints, each in its order. */
+export const readLog = (sprintIds: number[]) =>
 	db
 		.selectFrom("tracker_sprint_events")
 		.select([
+			"sprint_id",
 			"card_id",
 			"kind",
 			"title",
@@ -42,10 +44,10 @@ const readLog = (sprintId: number) =>
 			"estimate_minutes",
 			"estimate_missing",
 		])
-		.where("sprint_id", "=", sprintId)
+		.where("sprint_id", "in", sprintIds)
 		.orderBy("id")
 		.execute();
-type LogRow = Awaited<ReturnType<typeof readLog>>[number];
+export type LogRow = Awaited<ReturnType<typeof readLog>>[number];
 
 /** Its estimates in order, without one saved while the sprint already ended. */
 function estimatesOf(rows: LogRow[]): EstimateFigures[] {
@@ -94,14 +96,22 @@ export async function sprintHistory(
 		.where("p.deleted_at", "is", null)
 		.executeTakeFirst();
 	if (!ended) return null;
+	return historyOf(await readLog([sprintId]), ended.estimates_used);
+}
+
+/** What one ended sprint's log says. */
+export function historyOf(
+	rows: readonly LogRow[],
+	estimatesUsed: boolean,
+): SprintHistory {
 	// A Map keeps the order in which its keys came first.
 	const byTask = new Map<number, LogRow[]>();
-	for (const row of await readLog(sprintId)) {
+	for (const row of rows) {
 		byTask.set(row.card_id, [...(byTask.get(row.card_id) ?? []), row]);
 	}
 	const logs = [...byTask.values()];
 	const estimated =
-		ended.estimates_used &&
+		estimatesUsed &&
 		logs.some((rows) =>
 			estimatesOf(rows).some(({ minutes }) => minutes !== null),
 		);

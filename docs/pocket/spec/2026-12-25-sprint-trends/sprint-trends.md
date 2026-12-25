@@ -99,6 +99,8 @@ never read as zero work.
 - Averages are over all ended sprints that were not ended early, rounded to one
   decimal for Tasks and to whole minutes for time. The time average is over those
   of them that recorded estimates. Without any such sprint there is no average.
+  Like every total, it is the known time, with the number of completed Tasks not
+  fully estimated shown beside it.
 - Time estimates off now hides time from the trends, and turning them on again
   shows the same values. The burndown of an ended sprint keeps what it recorded.
 
