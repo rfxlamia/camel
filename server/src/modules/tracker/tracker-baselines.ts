@@ -14,6 +14,7 @@ import {
 	listBaselines,
 } from "./tracker-baseline-store.js";
 import { workspacePrefix } from "./tracker-item-create-queries.js";
+import { liveProject } from "./tracker-milestones.js";
 import {
 	checkProjectManager,
 	manageRefusal,
@@ -36,17 +37,6 @@ const saveBody = z.object(
 
 const baselinesPath = "/tracker/projects/:projectId/baselines";
 
-/** The project of the path, when it is live in this workspace. */
-async function liveProject(workspaceId: number, projectId: number) {
-	return db
-		.selectFrom("tracker_projects")
-		.select("id")
-		.where("id", "=", projectId)
-		.where("workspace_id", "=", workspaceId)
-		.where("deleted_at", "is", null)
-		.executeTakeFirst();
-}
-
 const notFound = (res: Response) =>
 	res.status(404).json({ error: "Not found" });
 
@@ -56,7 +46,7 @@ trackerBaselinesRouter.get(
 	async (req, res) => {
 		const projectId = parseWith(projectIdParam, req.params.projectId);
 		if (!projectId.ok) return sendValidationError(res, projectId.body);
-		if (!(await liveProject(req.workspace!.workspaceId, projectId.data))) {
+		if (!(await liveProject(db, req.workspace!.workspaceId, projectId.data))) {
 			return notFound(res);
 		}
 		res.json({ baselines: await listBaselines(db, projectId.data) });
@@ -71,7 +61,7 @@ trackerBaselinesRouter.get(
 		if (!projectId.ok) return sendValidationError(res, projectId.body);
 		const id = parseWith(baselineIdParam, req.params.id);
 		if (!id.ok) return sendValidationError(res, id.body);
-		if (!(await liveProject(req.workspace!.workspaceId, projectId.data))) {
+		if (!(await liveProject(db, req.workspace!.workspaceId, projectId.data))) {
 			return notFound(res);
 		}
 		const baseline = await findBaseline(db, projectId.data, id.data);

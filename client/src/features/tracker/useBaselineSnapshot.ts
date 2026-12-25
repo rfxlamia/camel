@@ -9,7 +9,7 @@ import type { BaselineDetail } from "./trackerBaselineApi";
 export function useBaselineSnapshot(
 	workspaceId: number,
 	projectId: number,
-	baselineId: number | null,
+	baselineId: number,
 ) {
 	const [loaded, setLoaded] = useState<BaselineDetail | null>(null);
 	const [failed, setFailed] = useState(false);
@@ -18,7 +18,6 @@ export function useBaselineSnapshot(
 	// biome-ignore lint/correctness/useExhaustiveDependencies: attempt only signals a retry.
 	useEffect(() => {
 		setFailed(false);
-		if (baselineId === null) return;
 		let wanted = true;
 		api.getTrackerBaseline(workspaceId, projectId, baselineId).then(
 			(answer) => {

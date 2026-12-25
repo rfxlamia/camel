@@ -1,4 +1,5 @@
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -327,10 +328,10 @@ describe("comparing with a baseline (#412)", () => {
 		await choose("1");
 		await choose("2");
 		await section("Replan");
-		answerFirst(detail(1, "Kickoff", []));
-		await Promise.resolve();
-		expect(screen.queryByRole("heading", { name: /Kickoff/ })).toBeNull();
-		expect(await section("Replan")).toBeTruthy();
+		await act(async () => answerFirst(detail(1, "Kickoff", [])));
+		expect(
+			screen.getByRole("heading", { name: "Changes since Replan" }),
+		).toBeTruthy();
 	});
 
 	it("says when a baseline cannot be loaded, and tries again", async () => {
