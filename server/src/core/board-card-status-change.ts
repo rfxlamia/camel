@@ -11,7 +11,7 @@ import {
 	type StatusSlot,
 	statusIdForSlot,
 } from "./column-status-map.js";
-import { resolveColumnForStatusChange } from "./column-status-reverse.js";
+import { chooseColumnForStatusChange } from "./column-status-reverse.js";
 import { doneAtOnMove, sourceIsDoneForMove } from "./done-at-on-move.js";
 import { positionBetween } from "./position.js";
 import { checkWipLimit } from "./wip.js";
@@ -20,7 +20,9 @@ export type BoardCardStatusChangeResult =
 	| { kind: "not_found" }
 	| { kind: "conflict" }
 	| { kind: "invalid_status" }
-	| { kind: "unmappable" }
+	| { kind: "unmappable"; statusName?: string }
+	| { kind: "column_mismatch" }
+	| { kind: "column_choice"; columns: { id: number; title: string }[] }
 	| { kind: "wip"; reason?: string }
 	| {
 			kind: "ok";
@@ -37,6 +39,10 @@ export async function applyBoardCardStatusChange(
 		cardId: number;
 		targetStatusId: number;
 		version?: number;
+		/** The column the member chose among those of the status (#472). */
+		columnId?: number;
+		/** Set when a member can be asked which column; else the first one. */
+		askColumn?: boolean;
 		/** False for system moves (GitHub sync) that must not be held by a WIP limit. */
 		enforceWip?: boolean;
 	},
@@ -68,7 +74,7 @@ export async function applyBoardCardStatusChange(
 
 	const statusRow = await trx
 		.selectFrom("tracker_vocabularies")
-		.select(["id", "slot"])
+		.select(["id", "slot", "name"])
 		.where("id", "=", params.targetStatusId)
 		.where("workspace_id", "=", params.workspaceId)
 		.where("kind", "=", "status")
@@ -88,7 +94,7 @@ export async function applyBoardCardStatusChange(
 
 	const siblingColumns = await trx
 		.selectFrom("columns")
-		.select(["id", "position", "is_done", "status_role"])
+		.select(["id", "title", "position", "is_done", "status_role"])
 		.where("workspace_id", "=", params.workspaceId)
 		.where(
 			sql<boolean>`board_id IS NOT DISTINCT FROM ${destinationColumn.board_id}`,
@@ -108,17 +114,30 @@ export async function applyBoardCardStatusChange(
 		.where("kind", "=", "status")
 		.execute();
 
-	const resolvedColumn = resolveColumnForStatusChange(
-		card.column_id,
+	const choice = chooseColumnForStatusChange({
+		currentColumnId: card.column_id,
 		targetSlot,
-		siblingColumns,
-	);
+		columns: siblingColumns,
+		columnId: params.columnId,
+		ask: params.askColumn,
+	});
 
-	if (resolvedColumn === "unmappable") {
-		return { kind: "unmappable" };
+	if (choice.kind === "unmappable") {
+		return { kind: "unmappable", statusName: statusRow.name };
+	}
+	if (choice.kind === "mismatch") return { kind: "column_mismatch" };
+	if (choice.kind === "choice") {
+		return {
+			kind: "column_choice",
+			columns: choice.columnIds.flatMap((id) =>
+				siblingColumns
+					.filter((column) => column.id === id)
+					.map(({ title }) => ({ id, title })),
+			),
+		};
 	}
 
-	if (resolvedColumn === null) {
+	if (choice.kind === "keep") {
 		await lockParentToOpen(trx, card, params.targetStatusId);
 		await trx
 			.updateTable("cards")
@@ -135,7 +154,7 @@ export async function applyBoardCardStatusChange(
 		return { kind: "ok", moved: false, cardTitle: card.title };
 	}
 
-	const toColumnId = resolvedColumn;
+	const toColumnId = choice.columnId;
 	const slot = mapColumnSlots(siblingColumns).get(toColumnId);
 	if (!slot) return { kind: "not_found" };
 	const effectiveStatusId = statusIdForSlot(statusRows, slot);

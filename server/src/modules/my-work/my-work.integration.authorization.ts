@@ -26,7 +26,7 @@ async function assertBoardUnmappable(fixtures: Fixtures): Promise<void> {
 	expect(response.status).toBe(409);
 	expect(response.body).toMatchObject({
 		code: "status_column_unmappable",
-		error: "This status cannot be mapped to the current board columns.",
+		error: "No column of this workflow is a Done column.",
 	});
 	expect(await boardState(fixtures.atlasBoard.id)).toEqual(before);
 	await expectNoCardEvents(fixtures.atlasBoard.id);
