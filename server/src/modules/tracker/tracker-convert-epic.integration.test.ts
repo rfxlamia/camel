@@ -382,6 +382,37 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("Epic to Task", () => {
 	});
 });
 
+describe.skipIf(!process.env.RUN_INTEGRATION)("a retired column", () => {
+	const retire = (ids: number[]) =>
+		q("UPDATE columns SET retired_at = now() WHERE id = ANY($1::int[])", [ids]);
+	const inProgress = (title: string, position: number) =>
+		h.insertColumn(title, { role: "in_progress", position });
+	const workingEpic = async (title: string) => {
+		const epic = await h.epic(title);
+		await h.setSlot(epic.id, "in_progress");
+		return current(epic.id);
+	};
+
+	it("never receives the Task of an Epic whose status maps to it", async () => {
+		const gone = await inProgress("Gone", 2000);
+		const live = await inProgress("Live", 4000);
+		await retire([gone]);
+		const first = await h.epic("First");
+		await h.setSlot(first.id, "in_progress");
+		await convert(await current(first.id), { to: "task" });
+		expect((await stored(first.id)).column_id).toBe(live);
+
+		await retire([live]);
+		const second = await workingEpic("Second");
+		const preview = await convert(second, { to: "task" });
+		expect(rows(preview, "Changes").join(" ")).toMatch(/Status: .* to /);
+		const [row] = await q("SELECT column_id FROM cards WHERE title = $1", [
+			"Second",
+		]);
+		expect(row.column_id).toBe(h.fx.columnId);
+	});
+});
+
 describe.skipIf(!process.env.RUN_INTEGRATION)("a round trip", () => {
 	it("does not bring back a completion the Epic never had", async () => {
 		const task: Item = await h.task("Round");

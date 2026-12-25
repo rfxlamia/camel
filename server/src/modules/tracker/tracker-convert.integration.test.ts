@@ -376,6 +376,27 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("Subtask to Task", () => {
 		expect(rows(preview, "Note").join(" ")).toMatch(/limit/);
 	});
 
+	it("says nothing about a retired column that the card sits on", async () => {
+		const parent = await h.task("Parent");
+		const sub = await h.subtask(parent.key);
+		const other = await h.task("Other");
+		const old = await h.insertColumn("Old", { role: "todo", position: 2500 });
+		await q("UPDATE cards SET column_id = $2 WHERE id = ANY($1::int[])", [
+			[sub.id, other.id],
+			old,
+		]);
+		await q(
+			"UPDATE columns SET wip_limit = 1, retired_at = now() WHERE id = $1",
+			[old],
+		);
+
+		const preview = await convert(await h.item(sub.key), { to: "task" });
+
+		expect(rows(preview, "Changes")).toContain("No column (stays)");
+		expect(rows(preview, "Note")).toEqual([]);
+		expect((await stored(sub.id)).column_id).toBe(old);
+	});
+
 	it("changes the logged estimate of the Task it leaves", async () => {
 		const parent = await h.task("Parent");
 		await q(

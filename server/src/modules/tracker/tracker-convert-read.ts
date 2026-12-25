@@ -73,6 +73,7 @@ export async function onAgentBoard(
 	card: Pick<Card, "column_id">,
 ): Promise<boolean> {
 	if (card.column_id === null) return false;
+	// Retired columns too: a card on a retired agent board column stays fixed.
 	const column = await trx
 		.selectFrom("columns")
 		.select("board_id")
@@ -136,6 +137,7 @@ export async function namesOf(trx: DBTransaction, workspaceId: number) {
 					.selectFrom("columns")
 					.select(["title", "wip_limit"])
 					.where("id", "=", id)
+					.where("retired_at", "is", null)
 					.executeTakeFirst()) ?? null
 			);
 		},

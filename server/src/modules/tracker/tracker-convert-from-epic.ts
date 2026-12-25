@@ -54,6 +54,7 @@ async function placeByStatus(input: PlanInput) {
 			"signable_assignee_id",
 		])
 		.where("id", "=", id)
+		.where("retired_at", "is", null)
 		.forUpdate()
 		.noWait()
 		.executeTakeFirst();
