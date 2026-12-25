@@ -906,7 +906,7 @@ test("the Filters panel survives a press on its text and a deleted project's foc
 		await panel.getByText("Label", { exact: true }).first().click();
 		assert.ok(await panel.isVisible(), "a press on a heading keeps it open");
 		assert.ok(await focusInPanel(), "focus stays in the panel");
-		await panel.click({ position: { x: 4, y: 4 } });
+		await panel.click({ position: { x: 4, y: 40 } });
 		assert.ok(await panel.isVisible(), "a press on padding keeps it open");
 
 		const created = await page.request.post(wsApi("/tracker/projects"), {

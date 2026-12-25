@@ -252,6 +252,8 @@ describe("BoardFilterControls", () => {
 		});
 		expect(trigger.getAttribute("aria-expanded")).toBe("false");
 		expect(screen.queryByRole("group", { name: "Filter cards" })).toBeNull();
+		// Only an open panel looks after lost focus (#521).
+		expect(document.activeElement).toBe(document.body);
 	});
 
 	it("focuses the first filter when opened", async () => {
