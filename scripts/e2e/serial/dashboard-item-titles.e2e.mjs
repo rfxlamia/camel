@@ -31,11 +31,12 @@ const browserNames = (process.env.E2E_BROWSERS ?? "chromium")
 	.map((name) => name.trim())
 	.filter(Boolean);
 
+const PROJECT = "Spring campaign";
 /** Longer than a phone's row, so it has to wrap inside it. */
-const PROJECT = "Spring campaign with the Jakarta and Lampung partners";
+const LONG_PROJECT = "Spring campaign with the Jakarta and Lampung partners";
 /** Too long for what is left beside the details, short enough for two lines. */
 const TITLE = "Draft the spring newsletter for partners";
-/** Too long for any row. */
+/** Too long for any row. Its task sits in the long project. */
 const ENDLESS = Array.from({ length: 6 }, () => TITLE).join(" and ");
 /** Sub-pixel rounding. */
 const SLACK = 1;
@@ -92,7 +93,7 @@ for (const name of browserNames) {
 		let onPhone;
 		let onDesktop;
 		let api;
-		let project;
+		const projects = [];
 		let task;
 		let endless;
 
@@ -144,20 +145,22 @@ for (const name of browserNames) {
 				return answer.status() === 204 ? null : answer.json();
 			};
 
-			project = await api("POST", "/tracker/projects", { name: PROJECT });
 			const [priority] = await api(
 				"GET",
 				"/tracker/vocabularies?kind=priority",
 			);
-			const create = (title) =>
-				api("POST", "/tracker/items", {
+			const create = async (title, name) => {
+				const project = await api("POST", "/tracker/projects", { name });
+				projects.push(project);
+				return api("POST", "/tracker/items", {
 					title,
 					projectId: project.id,
 					priorityId: priority.id,
 					endDate: tenDaysAgo,
 				});
-			task = await create(TITLE);
-			endless = await create(ENDLESS);
+			};
+			task = await create(TITLE, PROJECT);
+			endless = await create(ENDLESS, LONG_PROJECT);
 
 			// The same session on a computer, without a second sign-in.
 			desktop = await (
@@ -183,7 +186,7 @@ for (const name of browserNames) {
 				if (item)
 					await api("DELETE", `/cards/${item.id}`).catch(() => undefined);
 			}
-			if (project)
+			for (const project of projects)
 				await api("DELETE", `/tracker/projects/${project.id}`).catch(
 					() => undefined,
 				);
@@ -199,22 +202,26 @@ for (const name of browserNames) {
 						path: join(SHOTS_DIR, `e2e-dashboard-item-titles-${name}.png`),
 					});
 			}
-			const { row, link, text, parts } =
-				await onPhone(task).evaluate(measureRow);
-
-			assert.ok(
-				inside(text, link),
-				`the whole title shows: ${JSON.stringify({ text, link })}`,
-			);
+			const { row, link, text } = await onPhone(task).evaluate(measureRow);
 			assert.ok(
 				link.width >= row.width / 2,
 				`the title gets ${link.width}px of a ${row.width}px row`,
 			);
-			// Key, project, status, priority and due date.
-			assert.equal(parts.length, 5, JSON.stringify(parts));
-			assert.ok(parts.some((part) => part.text === PROJECT));
-			for (const part of parts)
-				assert.ok(inside(part, row), `${part.text} stays in the row`);
+			assert.ok(
+				inside(text, link),
+				`the whole title shows: ${JSON.stringify({ text, link })}`,
+			);
+			for (const [item, project] of [
+				[task, PROJECT],
+				[endless, LONG_PROJECT],
+			]) {
+				const { row, parts } = await onPhone(item).evaluate(measureRow);
+				// Key, project, status, priority and due date.
+				assert.equal(parts.length, 5, JSON.stringify(parts));
+				assert.equal(parts[1].text, project);
+				for (const part of parts)
+					assert.ok(inside(part, row), `${part.text} stays in the row`);
+			}
 		});
 
 		test("a title too long for the row ends with an ellipsis", async () => {
