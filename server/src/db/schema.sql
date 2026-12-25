@@ -2066,6 +2066,42 @@ CREATE TRIGGER cards_record_flow_absence_delete
   FOR EACH ROW WHEN (OLD.item_type = 'task')
   EXECUTE FUNCTION cards_record_flow_absence();
 
+-- #556: what a card was when its type changed, so that the entries written
+-- before keep their source and history shape. `last_event_id` separates them:
+-- ids order entries of one transaction, which share their time.
+CREATE TABLE IF NOT EXISTS card_conversions (
+  id            SERIAL PRIMARY KEY,
+  card_id       INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  converted_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_event_id INTEGER NOT NULL,
+  was_placed    BOOLEAN NOT NULL,
+  -- Without a column: entries up to here were already Board entries.
+  board_until   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_card_conversions_card
+  ON card_conversions (card_id, last_event_id, id);
+
+CREATE OR REPLACE FUNCTION cards_record_conversion() RETURNS trigger
+LANGUAGE plpgsql AS $cards_record_conversion$
+BEGIN
+  INSERT INTO card_conversions (card_id, last_event_id, was_placed, board_until)
+  VALUES (
+    OLD.id,
+    COALESCE((SELECT max(id) FROM card_events WHERE card_id = OLD.id), 0),
+    OLD.column_id IS NOT NULL,
+    CASE WHEN OLD.column_id IS NULL THEN
+      (SELECT max(left_at) FROM card_flow_absences WHERE card_id = OLD.id)
+    END
+  );
+  RETURN NEW;
+END $cards_record_conversion$;
+-- BEFORE: the conversion's own flow absence is not there yet.
+DROP TRIGGER IF EXISTS cards_record_conversion ON cards;
+CREATE TRIGGER cards_record_conversion
+  BEFORE UPDATE OF item_type ON cards
+  FOR EACH ROW WHEN (OLD.item_type IS DISTINCT FROM NEW.item_type)
+  EXECUTE FUNCTION cards_record_conversion();
+
 -- Abort loudly (and roll the whole migration back) if duplicate keys exist,
 -- instead of failing with a generic unique-index error.
 DO $work_item_merge_dupe_check$
