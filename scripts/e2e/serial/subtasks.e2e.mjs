@@ -3,6 +3,7 @@
 // while one is open and offered after the last; reopening one asks about its
 // Done Task and Epic first. And of #478: the Task moves to another project with
 // its Subtasks, without its Epic and dependency, only after a confirmed preview.
+// Then an Epic takes that Task and its Subtasks back from the Planning view.
 //
 // It lives in scripts/e2e/serial/ for the auth budget, see
 // planning-preset.e2e.mjs.
@@ -27,6 +28,7 @@ const PALETTE = `Pick the palette ${stamp}`;
 const CONTRAST = `Check contrast ${stamp}`;
 const TARGET = `E2E move target ${stamp}`;
 const BLOCKER = `Color tokens ${stamp}`;
+const MOVING_EPIC = `Theming ${stamp}`;
 
 let browser;
 let context;
@@ -410,5 +412,91 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 		await row
 			.getByRole("button", { name: `Subtasks of ${task.key}: 1 of 2 done` })
 			.waitFor();
+	});
+
+	await t.test("move an Epic with its Task and Subtasks (#478)", async () => {
+		const moving = await call(
+			"POST",
+			`/tracker/projects/${target.id}/epics`,
+			201,
+			{ title: MOVING_EPIC },
+		);
+		const { version } = await call("GET", `/work-items/${task.key}`, 200);
+		await call("PATCH", `/cards/${task.id}`, 200, {
+			epicId: moving.id,
+			version,
+		});
+		const keys = [subtasks[PALETTE].key, subtasks[CONTRAST].key];
+		/** Where the Epic, its Task and the Subtasks are stored. */
+		const stored = async () => {
+			const epicsOf = async ({ id }) =>
+				(await call("GET", `/tracker/projects/${id}/epics`, 200)).epics.some(
+					(item) => item.id === moving.id,
+				);
+			const { projectId, epicId } = await call(
+				"GET",
+				`/work-items/${task.key}`,
+				200,
+			);
+			return {
+				epic: [await epicsOf(project), await epicsOf(target)],
+				task: [projectId, epicId],
+				subtasks: (await listSubtasks()).map((item) => item.projectId),
+			};
+		};
+		const before = {
+			epic: [false, true],
+			task: [target.id, moving.id],
+			subtasks: [target.id, target.id],
+		};
+		assert.deepEqual(await stored(), before);
+		const { columns } = await call("GET", "/board", 200);
+		const column = columns.find(({ cards }) =>
+			cards.some(({ id }) => id === task.id),
+		);
+
+		// A page load, so the Epic list has the Epic made over the API.
+		await page.goto(`${BASE_URL}/projects/${target.id}?view=planning`);
+		const section = page.getByRole("region", {
+			name: `${moving.key} ${MOVING_EPIC}`,
+		});
+		await section.getByRole("button", { name: MOVING_EPIC }).click();
+		const name = `Project of ${moving.key}`;
+		const picker = section.getByRole("combobox", { name, exact: true });
+		const question = dialog(`Move ${moving.key} to ${PROJECT}?`);
+		const ask = async () => {
+			await picker.focus();
+			await picker.selectOption({ label: PROJECT });
+			await question.waitFor();
+			assert.deepEqual(await question.getByRole("listitem").allInnerTexts(), [
+				`${task.key} ${TASK} (${column.title})`,
+				`${keys[0]} ${PALETTE}`,
+				`${keys[1]} ${CONTRAST}`,
+			]);
+		};
+
+		await ask();
+		await question.getByRole("button", { name: "Cancel" }).click();
+		await question.waitFor({ state: "detached" });
+		await page.waitForFunction(
+			(label) => document.activeElement?.getAttribute("aria-label") === label,
+			name,
+		);
+		assert.deepEqual(await stored(), before);
+
+		await ask();
+		const moved = answerTo("PATCH", `/tracker/epics/${moving.id}`);
+		await question.getByRole("button", { name: "Move Epic" }).click();
+		const answer = await moved;
+		assert.equal(answer.status(), 200, await answer.text());
+		assert.deepEqual(await stored(), {
+			epic: [true, false],
+			task: [project.id, moving.id],
+			subtasks: [project.id, project.id],
+		});
+		await section.waitFor({ state: "detached" });
+
+		await page.goto(`${BASE_URL}/projects/${project.id}?view=planning`);
+		await section.waitFor();
 	});
 });
