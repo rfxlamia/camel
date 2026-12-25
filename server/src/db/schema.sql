@@ -2342,7 +2342,9 @@ CREATE TRIGGER tracker_baselines_keep
 -- own columns of its project (of its Task's project for a Subtask) when that
 -- project has live ones, else the workspace's. Agent boards are not checked. The
 -- rows are read again, because a deferred trigger's NEW can be out of date.
-CREATE OR REPLACE FUNCTION check_card_workflow(card INTEGER) RETURNS void
+CREATE OR REPLACE FUNCTION check_card_workflow(
+  card INTEGER, entering BOOLEAN
+) RETURNS void
 LANGUAGE plpgsql AS $check_card_workflow$
 DECLARE
   placed RECORD;
@@ -2377,7 +2379,8 @@ BEGIN
   END IF;
   SELECT col.project_id INTO owner FROM columns AS col
   WHERE col.project_id = project AND col.retired_at IS NULL LIMIT 1;
-  IF target.retired_at IS NOT NULL
+  -- A card already on a retired column may be written where it is (#556).
+  IF (entering AND target.retired_at IS NOT NULL)
      OR target.project_id IS DISTINCT FROM owner THEN
     RAISE EXCEPTION 'column % is not in the workflow of card %',
       placed.column_id, card
@@ -2387,8 +2390,15 @@ END $check_card_workflow$;
 
 CREATE OR REPLACE FUNCTION cards_check_workflow() RETURNS trigger
 LANGUAGE plpgsql AS $cards_check_workflow$
+DECLARE
+  -- The write puts the card on the column: insert, move or undelete.
+  entering BOOLEAN := true;
 BEGIN
-  PERFORM check_card_workflow(NEW.id);
+  IF TG_OP = 'UPDATE' THEN
+    entering := OLD.column_id IS DISTINCT FROM NEW.column_id
+      OR OLD.deleted_at IS NOT NULL;
+  END IF;
+  PERFORM check_card_workflow(NEW.id, entering);
   RETURN NULL;
 END $cards_check_workflow$;
 DROP TRIGGER IF EXISTS cards_check_workflow ON cards;
@@ -2405,7 +2415,7 @@ CREATE CONSTRAINT TRIGGER cards_check_workflow
 CREATE OR REPLACE FUNCTION cards_check_subtask_workflow() RETURNS trigger
 LANGUAGE plpgsql AS $cards_check_subtask_workflow$
 BEGIN
-  PERFORM check_card_workflow(sub.id)
+  PERFORM check_card_workflow(sub.id, false)
   FROM cards AS sub WHERE sub.parent_id = NEW.id AND sub.deleted_at IS NULL;
   RETURN NULL;
 END $cards_check_subtask_workflow$;
