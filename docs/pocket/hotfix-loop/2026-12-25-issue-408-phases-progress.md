@@ -103,6 +103,9 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 - 2026-12-25 Closing gate re-verify on HEAD 258d7b1c (code at 9a835a9e): `make test-gate` exit 0 (client 1935 passed / 92 skipped; server 3739 passed; scripts 184 + 192 passed). Integration (RUN_INTEGRATION=1, own DB): milestone-convert 8, phase-completion 9 (also TZ=Asia/Jakarta 9), project-governance 42, milestones 5. Client focused: trackerRollup 23, trackerPhaseRisk 10, trackerPhaseSchedule 7, TrackerTimeline 45, trackerTimelineModel 13, TrackerPhaseCompletion 11, ConvertDialog 4, MilestoneNotice 7, milestoneNotice 2, TimelinePanel 9. e2e (http://localhost:5313): collaboration 4/4, timeline 6/6, serial planning-preset 2/2.
 - 2026-12-25 Gate noise: `ECONNREFUSED ::1:3000` lines come from src/shared/useTicketIntakeChat.integration.test.tsx, which passes and which this branch does not change; not a failure.
 
+- 2026-12-25 Close-out step 2: independent AC auditor returned MET for AC1-AC11 and found no closing keyword in commits. AUDIT: PASS. Non-blocking notes: server milestone create/delete routes still exist (no client path reaches them); isPhaseOverdue still flags an open phase with a late open task.
+- 2026-12-25 Close-out step 3: proactive bug hunt dispatched to a separate reviewer (read-only, scratch in /tmp/bughunt-408).
+
 ## Amendments
 
 - A2 2026-12-25 AC4 wording (advisor approval: independent reviewer classified it wording-only; A1 implies the carve-out; no user-visible "milestone" outside the A1 notice and dialog): "Milestones are gone from the Timeline, forms, project tour and preset texts." is read as covering the Timeline, the forms, the project tour and the preset texts; the A1 conversion notice, its dialog and the milestone list call, hook and types they need keep the word "milestone" by design. Internal gantt names (`MILESTONE_LABEL_DAYS`, `ganttMilestoneLaneClass`, `showMilestones`, `--gantt-milestone*`, test ids) are not user-visible.
