@@ -40,6 +40,7 @@ Not in scope: no rename or delete of a baseline ("manage" = save; the ADR calls 
 | C2 | Client: save control and baseline list on the Timeline | AC1, AC6 | — | DONE | 519284c6 |
 | C3 | Client: compare with a selected baseline (none by default) | AC3, AC4, AC5 | — | DONE | fd9e90d6 |
 | H1 | Close-out code review notes: late-answer test that could not fail, duplicate `liveProject`, unreachable branch | — | — | DONE | 45ea78e3 |
+| H2 | Re-audit note: the workspace variant of the hard-delete case never exercised the workspace cascade | — | — | DONE | 3a604668 |
 
 ## Log
 
@@ -83,5 +84,12 @@ Not in scope: no rename or delete of a baseline ("manage" = save; the ADR calls 
   - Test: temporarily remove the `wanted` guards and see the new assertion fail, restore them, see it pass; `make test-focused` for `TrackerBaselines.test.tsx`; `RUN_INTEGRATION=1` for `tracker-baselines.integration.test.ts` (404 cases cover `liveProject`); `make typecheck`, `make check`; then close-out restarts at the full suite.
 
 - 2026-12-25 H1 DONE 45ea78e3. With the guard removed the new assertion failed (1 failed, 15 passed); restored, 16 passed; server 17 passed; typecheck and check clean. Note kept: `savedBy` is stored and returned but not shown.
+- 2026-12-25 Re-audit on 27beb7cf: AUDIT: PASS, with one test gap (the workspace case deleted the project first, so the cascade was not tested). H2 plan: round 1 BLOCKED (the planned red run could not tell old test from new), round 2 APPROVED. Plan verbatim:
+
+  - What (hardening chunk H2, test only, found by the re-audit): the `"workspace"` variant of "goes with a hard-deleted %s" in `server/src/modules/tracker/tracker-baselines.integration.test.ts` calls `cleanup()`, which deletes `tracker_projects` before `workspaces`, so the workspace cascade is never exercised.
+  - Where and how: in that variant run `DELETE FROM workspaces WHERE id = $1` while the project and its baseline still exist (the path `server/src/modules/workspaces/workspaces.ts` takes), and also assert the project row is gone; the next `setup()` / `cleanup()` handles the rest.
+  - Test (database `camel_kanban_412_baselines`, named explicitly): mutate `tracker_baselines_keep()` so a DELETE passes only when the project row is gone AND workspace 74120 (the test's `WORKSPACE_ID`) still exists, and raises otherwise, which rejects only the workspace-cascade path. Run `RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-baselines.integration.test.ts` under that mutation before the edit (expect 17 pass, which shows the gap) and after the edit (expect exactly the `workspace` variant to fail with "cannot change"). Restore with `make db-migrate` whatever the red run does, then see 17 pass; `make check`; then close-out restarts at the full suite.
+
+- 2026-12-25 H2 DONE 3a604668. Mutated trigger (rejects only the workspace cascade): old test 17 passed, new test 1 failed ("cannot change") and 16 passed. After `make db-migrate`: 17 passed; `make check` clean.
 
 ## Amendments
