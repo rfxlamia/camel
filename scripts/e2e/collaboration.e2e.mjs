@@ -233,7 +233,7 @@ test("an empty project centres its empty state below the toolbar (#468)", async 
 			{ width: 390, height: 844 },
 		]) {
 			await page.setViewportSize(viewport);
-			await page.goto(`${BASE_URL}/projects/${projectId}`);
+			await page.goto(`${BASE_URL}/projects/${projectId}?view=list`);
 			const { offset, scroll } = await emptyStateLayout();
 			const size = `${viewport.width}x${viewport.height}`;
 			assert.ok(
@@ -245,7 +245,7 @@ test("an empty project centres its empty state below the toolbar (#468)", async 
 
 		// Too short to fit: the page scrolls and nothing hides under the toolbar.
 		await page.setViewportSize({ width: 390, height: 400 });
-		await page.goto(`${BASE_URL}/projects/${projectId}`);
+		await page.goto(`${BASE_URL}/projects/${projectId}?view=list`);
 		const { gapAbove, scroll } = await emptyStateLayout();
 		assert.ok(scroll > 0, "a short page should scroll");
 		assert.ok(gapAbove >= 0, "the empty state should start below the toolbar");
@@ -262,7 +262,7 @@ test("the floating button leaves Create reachable in an empty project (#468)", a
 	);
 	try {
 		await page.setViewportSize({ width: 390, height: 664 });
-		await page.goto(`${BASE_URL}/projects/${projectId}`);
+		await page.goto(`${BASE_URL}/projects/${projectId}?view=list`);
 		await page.getByRole("button", { name: "Report issue" }).waitFor();
 		await page.getByRole("button", { name: "Add phase", exact: true }).click();
 		const create = page.getByRole("button", { name: "Create", exact: true });

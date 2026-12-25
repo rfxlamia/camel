@@ -106,6 +106,7 @@ const project = makeProject({
 	id: 1,
 	name: "Rilis v2",
 	phases: [persiapan, pengembangan],
+	defaultView: "list",
 });
 
 /** The same project for the project's manager and for a plain member. */
@@ -202,6 +203,7 @@ beforeEach(() => {
 	);
 	mockUseWorkspace.mockReturnValue({
 		activeWorkspaceId: 7,
+		user: { id: 4 },
 	});
 	mockUseBoard.mockReturnValue({
 		subscribeTrackerEvents: vi.fn(() => () => {}),
@@ -214,6 +216,7 @@ afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
 	window.sessionStorage.clear();
+	window.localStorage.clear();
 });
 
 describe("TrackerProjectPage", () => {
@@ -543,6 +546,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -564,6 +568,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -583,7 +588,7 @@ describe("TrackerProjectPage", () => {
 		let cardHandler:
 			| ((e: { type: string; payload?: unknown }) => void)
 			| undefined;
-		mockUseWorkspace.mockReturnValue({ activeWorkspaceId: 7 });
+		mockUseWorkspace.mockReturnValue({ activeWorkspaceId: 7, user: { id: 4 } });
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: () => () => {},
 			subscribeCardEvents: (
@@ -613,6 +618,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -644,6 +650,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -669,6 +676,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -694,6 +702,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -718,6 +727,7 @@ describe("TrackerProjectPage", () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
+			user: { id: 4 },
 		});
 		mockUseBoard.mockReturnValue({
 			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
@@ -746,7 +756,7 @@ describe("TrackerProjectPage", () => {
 		mockUpdateWorkItem.mockResolvedValue(
 			projectItem({ id: 2, key: "CA-2", phaseId: 9, status: backlog }),
 		);
-		render(<TrackerProjectPage />);
+		render(<TrackerProjectPage />, ["/projects/1?view=list"]);
 		await waitFor(() => screen.getByTestId("tracker-row-CA-2"));
 		fireEvent.click(screen.getByLabelText("Status for CA-2: In Progress"));
 		fireEvent.click(screen.getByRole("option", { name: /Backlog/ }));
@@ -1227,7 +1237,7 @@ describe("TrackerProjectPage access (#473)", () => {
 			fireEvent.click(screen.getByRole("button", { name }));
 
 		/** The page loaded with every right; the next load has none. */
-		async function open(path = "/tracker/p/1") {
+		async function open(path = "/tracker/p/1?view=list") {
 			render(<TrackerProjectPage />, [path]);
 			await screen.findByRole("button", { name: "Rename project" });
 			mockListTrackerProjects.mockResolvedValue([member]);
@@ -2062,7 +2072,7 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		fireEvent.click(timeline);
 		expect(search()).toBe("?view=timeline");
 		fireEvent.click(list);
-		expect(search()).toBe("");
+		expect(search()).toBe("?view=list");
 		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
 		expect(await screen.findByTestId("phase-Persiapan")).toBeTruthy();
 	});
