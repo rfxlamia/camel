@@ -8,8 +8,8 @@ import {
 } from "../../core/column-status-map.js";
 import { POSITION_GAP } from "../../core/position.js";
 import { checkWipLimit } from "../../core/wip.js";
+import { getHumanColumns } from "../../lib/effective-workflow.js";
 import { statusIdOfSlot } from "../../lib/epic-state.js";
-import { getHumanColumns } from "../../lib/helpers.js";
 import {
 	NO_BACKLOG_MESSAGE,
 	validateSignableAssignee,
@@ -27,7 +27,8 @@ import type { Change, ConversionWrite } from "./tracker-convert-write.js";
 
 /**
  * Where an Epic becomes a Task (D3): the first column of its status, else the
- * first Backlog column with that status. Locked, with room for one more Task.
+ * first Backlog column with that status, both in its project's effective
+ * workflow (#472). Locked, with room for one more Task.
  */
 async function placeByStatus(input: PlanInput) {
 	const { trx, workspaceId, card } = input;
@@ -36,7 +37,7 @@ async function placeByStatus(input: PlanInput) {
 	const wanted = (
 		status.slot === "canceled" ? "backlog" : status.slot
 	) as ColumnStatusSlot;
-	const columns = await getHumanColumns(trx, workspaceId);
+	const columns = await getHumanColumns(trx, workspaceId, card.project_id);
 	const found = firstColumnForSlot(columns, wanted);
 	const slot = found === undefined ? "backlog" : wanted;
 	const id = found ?? firstColumnForSlot(columns, "backlog");
