@@ -1,11 +1,13 @@
 import type { RefObject } from "react";
 import { createPortal } from "react-dom";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
 import type {
 	TrackerItem,
 	TrackerProject,
 	TrackerVocabulary,
 	WorkspaceMember,
 } from "../../types";
+import { ConvertButton } from "./convertContext";
 import { TrackerRowKebabMenuFields } from "./TrackerRowKebabMenuFields";
 import type { TrackerAuxiliaryLoadState } from "./trackerAuxiliaryState";
 import { useTrackerRowKebabMenuChrome } from "./trackerRowKebabMenuChrome";
@@ -144,6 +146,12 @@ export function TrackerRowKebabMenu({
 				{...(onPriorityChange ? { onPriorityChange } : {})}
 				{...(onAssigneeToggle ? { onAssigneeToggle } : {})}
 				{...(onLabelToggle ? { onLabelToggle } : {})}
+			/>
+			<ConvertButton
+				type="task"
+				item={item}
+				onStart={() => onOpenChange(false)}
+				className={`${buttonSecondaryClass} mt-3 w-full`}
 			/>
 		</div>,
 		document.body,

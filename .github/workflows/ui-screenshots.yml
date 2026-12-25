@@ -228,6 +228,21 @@ jobs:
           BASE_URL: http://127.0.0.1:5173
         run: npm run test:e2e:invite
 
+      # The conversion e2e (#556) reloads the page often, which does not fit in
+      # what the main run leaves of the login budget.
+      - name: Reset the auth rate limit for the conversion e2e (CI Redis only)
+        if: ${{ !cancelled() }}
+        run: |
+          deleted=$(docker exec "${{ job.services.redis.id }}" sh -c \
+            "redis-cli --scan --pattern 'ratelimit:auth:ip:*' | xargs -r redis-cli del")
+          echo "Deleted auth rate-limit keys: ${deleted:-0}"
+
+      - name: Run conversion e2e tests
+        if: ${{ !cancelled() }}
+        env:
+          BASE_URL: http://127.0.0.1:5173
+        run: npm run test:e2e:convert
+
       - name: Show app log
         if: failure()
         run: tail -n 200 app.log || true

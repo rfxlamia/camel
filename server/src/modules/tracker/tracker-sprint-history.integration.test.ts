@@ -243,6 +243,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the history of a sprint", () => {
 			 UPDATE cards SET item_type = 'subtask', parent_id = ${d.id}, project_id = NULL,
 			   epic_id = NULL, phase_id = NULL, sprint_id = NULL, sprint_position = NULL
 			 WHERE id = ${a.id};
+			 SET CONSTRAINTS ALL IMMEDIATE;
 			 ALTER TABLE cards ENABLE TRIGGER cards_check_epic;
 			 ALTER TABLE cards ENABLE TRIGGER cards_check_subtask;
 			 COMMIT`,
