@@ -31,7 +31,8 @@ const browserNames = (process.env.E2E_BROWSERS ?? "chromium")
 	.map((name) => name.trim())
 	.filter(Boolean);
 
-const PROJECT = "Spring campaign";
+/** Longer than a phone's row, so it has to wrap inside it. */
+const PROJECT = "Spring campaign with the Jakarta and Lampung partners";
 /** Too long for what is left beside the details, short enough for two lines. */
 const TITLE = "Draft the spring newsletter for partners";
 /** Too long for any row. */
@@ -87,19 +88,21 @@ for (const name of browserNames) {
 		let browser;
 		let phone;
 		let desktop;
+		/** The title link of an item in the open Overdue list, per page. */
+		let onPhone;
+		let onDesktop;
 		let api;
 		let project;
 		let task;
 		let endless;
 
-		/** Opens the Overdue list and returns the title link of an item. */
+		/** Opens the Overdue list on the Dashboard the page is on. */
 		async function openOverdue(page) {
-			await page.goto(`${BASE_URL}/dashboard`);
 			const section = page.getByRole("region", { name: "Needs attention" });
 			await section.getByRole("button", { name: /^Overdue/ }).click();
 			const list = section.getByRole("list", { name: "Overdue items" });
 			await list.waitFor();
-			return (item) => list.locator(`a[href="/tracker/${item.key}"]`);
+			return (item) => list.locator(`a[href="/board/card/${item.id}"]`);
 		}
 
 		before(async () => {
@@ -163,14 +166,22 @@ for (const name of browserNames) {
 					storageState: await context.storageState(),
 				})
 			).newPage();
+
+			// Each list opens once for all tests, and the phone gets there without
+			// a page load: page loads count toward the auth budget.
+			await phone.evaluate(() => {
+				history.pushState({}, "", "/dashboard");
+				dispatchEvent(new PopStateEvent("popstate"));
+			});
+			onPhone = await openOverdue(phone);
+			await desktop.goto(`${BASE_URL}/dashboard`);
+			onDesktop = await openOverdue(desktop);
 		});
 
 		after(async () => {
 			for (const item of [task, endless]) {
 				if (item)
-					await api("DELETE", `/tracker/items/${item.key}`).catch(
-						() => undefined,
-					);
+					await api("DELETE", `/cards/${item.id}`).catch(() => undefined);
 			}
 			if (project)
 				await api("DELETE", `/tracker/projects/${project.id}`).catch(
@@ -180,8 +191,7 @@ for (const name of browserNames) {
 		});
 
 		test("on a phone the title and its details are readable", async () => {
-			const title = await openOverdue(phone);
-			await title(task).scrollIntoViewIfNeeded();
+			await onPhone(task).scrollIntoViewIfNeeded();
 			if (SHOTS_DIR) {
 				await phone
 					.getByRole("region", { name: "Needs attention" })
@@ -189,7 +199,8 @@ for (const name of browserNames) {
 						path: join(SHOTS_DIR, `e2e-dashboard-item-titles-${name}.png`),
 					});
 			}
-			const { row, link, text, parts } = await title(task).evaluate(measureRow);
+			const { row, link, text, parts } =
+				await onPhone(task).evaluate(measureRow);
 
 			assert.ok(
 				inside(text, link),
@@ -207,8 +218,7 @@ for (const name of browserNames) {
 		});
 
 		test("a title too long for the row ends with an ellipsis", async () => {
-			for (const page of [phone, desktop]) {
-				const title = await openOverdue(page);
+			for (const title of [onPhone, onDesktop]) {
 				const { link, text, cut, ellipsis } =
 					await title(endless).evaluate(measureRow);
 				assert.ok(cut, "the title does not fit");
@@ -218,19 +228,17 @@ for (const name of browserNames) {
 		});
 
 		test("on a phone the title is at least 44px tall to tap", async () => {
-			const title = await openOverdue(phone);
 			assert.ok(
 				await phone.evaluate(() => matchMedia("(any-pointer: coarse)").matches),
 				"touch emulation should make (any-pointer: coarse) match",
 			);
-			const { link } = await title(task).evaluate(measureRow);
+			const { link } = await onPhone(task).evaluate(measureRow);
 			assert.ok(link.height >= 44, `${link.height}px`);
 		});
 
 		test("on a desktop screen the row stays on one line", async () => {
-			const title = await openOverdue(desktop);
 			for (const item of [task, endless]) {
-				const { link, parts } = await title(item).evaluate(measureRow);
+				const { link, parts } = await onDesktop(item).evaluate(measureRow);
 				const middle = (box) => (box.top + box.bottom) / 2;
 				for (const part of parts)
 					assert.ok(
