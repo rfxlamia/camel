@@ -57,6 +57,18 @@ export type SprintHistory = {
 	estimate: { start: EstimateFigures; end: EstimateFigures } | null;
 };
 
+/** The figures of a running sprint (#411), calculated by the server. */
+export type SprintReport = {
+	days: {
+		total: number;
+		elapsed: number;
+		remaining: number;
+		overdueBy: number;
+	};
+	/** `percent` is null without eligible Tasks. */
+	progress: { eligible: number; completed: number; percent: number | null };
+};
+
 export function createTrackerSprintApi(request: ApiRequest) {
 	return {
 		listTrackerSprints: (workspaceId: number, projectId: number) =>
@@ -111,6 +123,11 @@ export function createTrackerSprintApi(request: ApiRequest) {
 		getSprintHistory: (workspaceId: number, id: number) =>
 			request<SprintHistory>(
 				`/workspaces/${workspaceId}/tracker/sprints/${id}/history`,
+			),
+
+		getSprintProgress: (workspaceId: number, id: number) =>
+			request<SprintReport>(
+				`/workspaces/${workspaceId}/tracker/sprints/${id}/progress`,
 			),
 
 		moveTaskInSprint: (

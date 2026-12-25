@@ -21,6 +21,8 @@ interface Props {
 	onEnd: () => void;
 	onEdit: () => void;
 	onDelete: () => void;
+	/** How far it is, while it runs. */
+	report?: ReactNode;
 	/** The rows of its Tasks. */
 	children: ReactNode;
 }
@@ -45,6 +47,7 @@ export function TrackerSprintSection({
 	onEnd,
 	onEdit,
 	onDelete,
+	report,
 	children,
 }: Props) {
 	const canAsk =
@@ -131,6 +134,7 @@ export function TrackerSprintSection({
 					</div>
 				)}
 			</div>
+			{report}
 			{children}
 		</section>
 	);

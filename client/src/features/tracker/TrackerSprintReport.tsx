@@ -1,0 +1,76 @@
+import { buttonSecondaryClass } from "../../shared/atomClasses";
+import TrackerProgressBar from "./TrackerProgressBar";
+import type { SprintReport } from "./trackerSprintApi";
+import { useSprintReport } from "./useSprintReport";
+
+const days = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
+
+function Progress({ progress }: { progress: SprintReport["progress"] }) {
+	const { eligible, completed, percent } = progress;
+	if (percent === null) {
+		return <p className="text-muted text-sm">No tasks to measure yet.</p>;
+	}
+	return (
+		<div className="flex max-w-md flex-col gap-1">
+			<p className="text-content text-sm tabular-nums">
+				{completed} of {eligible} {eligible === 1 ? "task" : "tasks"} done
+			</p>
+			{/* The server rounds down; the bar must show the same number. */}
+			<TrackerProgressBar
+				rollup={{
+					kind: "percent",
+					completed,
+					total: eligible,
+					ratio: percent / 100,
+				}}
+			/>
+		</div>
+	);
+}
+
+/** How far the running sprint is (#411), under its heading on Planning. */
+export function TrackerSprintReport({
+	workspaceId,
+	sprintId,
+	signals,
+}: {
+	workspaceId: number;
+	sprintId: number;
+	/** What the figures depend on; a change loads them again. */
+	signals: readonly unknown[];
+}) {
+	const { report, failed, retry } = useSprintReport(
+		workspaceId,
+		sprintId,
+		signals,
+	);
+	if (failed) {
+		return (
+			<div role="alert" className="mt-2 flex flex-wrap items-center gap-3">
+				<p className="text-error-700 text-sm">
+					Couldn't load the sprint's progress.
+				</p>
+				<button
+					type="button"
+					aria-label="Try again to load the sprint progress"
+					onClick={retry}
+					className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
+				>
+					Try again
+				</button>
+			</div>
+		);
+	}
+	if (!report) return null;
+	const { remaining, overdueBy } = report.days;
+	return (
+		<div className="mt-2 flex flex-col gap-2 border-line border-t pt-2">
+			<p className="font-semibold text-content text-sm tabular-nums">
+				{overdueBy > 0
+					? `Overdue by ${days(overdueBy)}`
+					: `${days(remaining)} left`}
+			</p>
+			<Progress progress={report.progress} />
+		</div>
+	);
+}

@@ -19,3 +19,4 @@ export type {
 	WorkspaceWorkload,
 } from "./workload-query.js";
 export { workloadRouter } from "./workload-router.js";
+export { workspaceToday } from "./workspace-today.js";
