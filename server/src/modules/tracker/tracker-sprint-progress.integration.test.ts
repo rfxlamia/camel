@@ -43,6 +43,7 @@ import {
 	type Item,
 	q,
 } from "./subtask-harness.test-support.js";
+import { sprintReport } from "./tracker-sprint-report.js";
 
 const BASE = 4110;
 const h = createSubtaskHarness(BASE, currentUser);
@@ -131,7 +132,12 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					added: 0,
 				},
 				effort: null,
-				capacity: { from: day(0), to: day(7), members: [] },
+				capacity: {
+					from: day(0),
+					to: day(7),
+					workingDays: expect.any(Number),
+					members: [],
+				},
 				health: {
 					state: "on_track",
 					timePercent: 20,
@@ -266,6 +272,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect((await report()).status).toBe(404);
 			await start();
 			expect((await report()).status).toBe(200);
+			// The sprint query itself is scoped, not only the membership check.
+			expect(await sprintReport(h.fx.foreignWorkspaceId, sprint)).toBeNull();
 			expect((await report(999_999_999)).status).toBe(404);
 			expect(
 				(

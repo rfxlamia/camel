@@ -2,6 +2,7 @@
 // calculation is the Team's (#414).
 import { db } from "../../db/kysely.js";
 import {
+	countWorkingDays,
 	loadCapacityInputs,
 	type MemberLoad,
 	type Period,
@@ -10,7 +11,11 @@ import {
 
 export type SprintMemberLoad = MemberLoad & { displayName: string };
 
-export type SprintCapacity = Period & { members: SprintMemberLoad[] };
+export type SprintCapacity = Period & {
+	/** 0 when only a weekend is left: then no effort shows as planned. */
+	workingDays: number;
+	members: SprintMemberLoad[];
+};
 
 /**
  * Everyone with a part on open work of the sprint, with all their work in the
@@ -26,13 +31,14 @@ export async function sprintCapacity(
 		from: today > sprint.startDate ? today : sprint.startDate,
 		to: sprint.endDate,
 	};
+	const workingDays = countWorkingDays(period);
 	const inputs = await loadCapacityInputs(db, workspaceId, period.from);
 	const inSprint = new Set(
 		inputs.parts
 			.filter((part) => part.sprintId === sprint.id)
 			.map((part) => part.userId),
 	);
-	if (inSprint.size === 0) return { ...period, members: [] };
+	if (inSprint.size === 0) return { ...period, workingDays, members: [] };
 	const users = await db
 		.selectFrom("users")
 		.select(["id", "display_name"])
@@ -48,5 +54,5 @@ export async function sprintCapacity(
 				a.displayName.localeCompare(b.displayName) ||
 				a.userId - b.userId,
 		);
-	return { ...period, members };
+	return { ...period, workingDays, members };
 }

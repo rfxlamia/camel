@@ -18,6 +18,12 @@ export function TrackerSprintCapacity({
 			<p className="text-muted text-xs">
 				Planned time covers all open work in this workspace.
 			</p>
+			{capacity.workingDays === 0 && (
+				<p className="text-content text-xs">
+					No working days are left before the sprint ends, so open work does not
+					show as planned time.
+				</p>
+			)}
 			<ul aria-label="Capacity until the sprint ends">
 				{capacity.members.map((member) => (
 					<li

@@ -17,12 +17,14 @@ const member = (userId: number, over: Partial<Member>): Member => ({
 	overloaded: false,
 	...over,
 });
+const capacity = (members: Member[], workingDays = 10) => ({
+	from: "2026-03-02",
+	to: "2026-03-13",
+	workingDays,
+	members,
+});
 const show = (...members: Member[]) =>
-	render(
-		<TrackerSprintCapacity
-			capacity={{ from: "2026-03-02", to: "2026-03-13", members }}
-		/>,
-	);
+	render(<TrackerSprintCapacity capacity={capacity(members)} />);
 const rows = () =>
 	screen.getAllByRole("listitem").map((row) => row.textContent ?? "");
 
@@ -53,6 +55,15 @@ describe("a sprint's capacity", () => {
 		expect(unset).not.toContain("Unavailable");
 		const list = screen.getByRole("list");
 		expect(within(list).queryByRole("button")).toBeNull();
+	});
+
+	it("says so when only a weekend is left", () => {
+		const note = /No working days are left before the sprint ends/;
+		show(member(1, {}));
+		expect(screen.queryByText(note)).toBeNull();
+		cleanup();
+		render(<TrackerSprintCapacity capacity={capacity([member(1, {})], 0)} />);
+		expect(screen.getByText(note)).toBeTruthy();
 	});
 
 	it("shows nothing without people or for an overdue sprint", () => {

@@ -88,6 +88,8 @@ export type SprintReport = {
 	capacity: {
 		from: string;
 		to: string;
+		/** 0 when only a weekend is left: then no effort shows as planned. */
+		workingDays: number;
 		members: {
 			userId: number;
 			displayName: string;

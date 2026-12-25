@@ -39,6 +39,7 @@ import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
 import { createEstimateHarness } from "./estimate-harness.test-support.js";
 import { type Item, q } from "./subtask-harness.test-support.js";
+import { sprintCapacity } from "./tracker-sprint-capacity.js";
 
 const BASE = 4111;
 const h = createEstimateHarness(BASE, currentUser);
@@ -122,6 +123,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("a sprint's capacity", () => {
 		expect((await report()).capacity).toEqual({
 			from: day(0),
 			to: day(11),
+			workingDays: expect.any(Number),
 			members: [],
 		});
 	});
@@ -250,6 +252,27 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("a sprint's capacity", () => {
 			state: "at_risk",
 			gap: 0,
 			overloaded: ["Budi"],
+		});
+	});
+
+	it("says when only a weekend is left", async () => {
+		// 2099-01-02 is a Friday.
+		sprint = await plan("2099-01-02", "2099-01-04");
+		await give(await taskIn("Open"), h.budi, 500);
+		await hours(h.budi, 600);
+		await start();
+		const range = {
+			id: sprint,
+			startDate: "2099-01-02",
+			endDate: "2099-01-04",
+		};
+
+		expect(await sprintCapacity(BASE, range, "2099-01-02")).toMatchObject({
+			workingDays: 1,
+		});
+		expect(await sprintCapacity(BASE, range, "2099-01-03")).toMatchObject({
+			workingDays: 0,
+			members: [{ plannedMinutes: 0, overloaded: false }],
 		});
 	});
 

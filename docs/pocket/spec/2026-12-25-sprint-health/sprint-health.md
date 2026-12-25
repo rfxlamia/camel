@@ -80,6 +80,7 @@ today, or the start date if that is later, to the end date.
 - **Beside it:** unscheduled effort (no dates at all), overdue effort (open work whose dates are past) and how many of their items have no estimate, as on the Team page. So 0 h planned is never read as no work. Unscheduled and overdue effort do not count toward overload.
 - **Not configured** ("Capacity not set") differs from **zero availability** ("Unavailable"). Unconfigured capacity is never overloaded. Someone marked away on every working day is unavailable even without weekly hours, and any planned effort overloads them.
 - **Overloaded:** planned effort above capacity, as on the Team page. It warns; nothing is refused.
+- When only a weekend is left, no working day remains: no effort shows as planned and nobody counts as overloaded, so the report says that no working days are left.
 - An overdue sprint has no days left, so it shows no capacity and counts no overload.
 - Capacity, planned effort and overload show also with estimates off: the hours a person has do not depend on estimates. This project's items then count as "without estimate", and known effort comes from other work only.
 

@@ -3,6 +3,7 @@ export {
 	type AvailabilityException,
 	type Capacity,
 	capacityFor,
+	countWorkingDays,
 	type Period,
 } from "./capacity.js";
 export { loadCapacityInputs } from "./capacity-report.js";

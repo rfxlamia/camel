@@ -71,13 +71,12 @@ const committedTasks = async (sprintId: number) =>
 export async function sprintReport(
 	workspaceId: number,
 	sprintId: number,
-	now = new Date(),
 ): Promise<SprintReport | null> {
 	const found = await runningSprint(workspaceId, sprintId);
 	if (!found) return null;
 	const { sprint, estimatesOn } = found;
 	const [today, tasks, committed] = await Promise.all([
-		workspaceToday(db, workspaceId, now),
+		workspaceToday(db, workspaceId, new Date()),
 		sprintTasks(sprint.id),
 		committedTasks(sprint.id),
 	]);
