@@ -473,6 +473,38 @@ describe.skipIf(!runIntegration)("canonical full migration", () => {
 		});
 	});
 
+	it("leaves projects of before on List and keeps Timeline on a rerun (#471)", async () => {
+		await withSchema(async (client) => {
+			const insert = (columns: string, values: string, name: string) =>
+				row<{ id: number }>(
+					client,
+					`INSERT INTO tracker_projects (workspace_id, name, position${columns})
+					 VALUES ($1, $2, 1${values}) RETURNING id`,
+					[fresh.workspaceId, name],
+				);
+			await client.query(
+				"ALTER TABLE tracker_projects DROP COLUMN default_view",
+			);
+			const before = await insert("", "", "Before entry view");
+			await applyCanonicalMigration(client);
+			const after = await insert(
+				", default_view",
+				", 'timeline'",
+				"After entry view",
+			);
+			await applyCanonicalMigration(client);
+			const { rows } = await client.query(
+				`SELECT default_view FROM tracker_projects
+				 WHERE id IN ($1, $2) ORDER BY id`,
+				[before.id, after.id],
+			);
+			expect(rows.map((project) => project.default_view)).toEqual([
+				null,
+				"timeline",
+			]);
+		});
+	});
+
 	it("runs after changes whose log still waits for the commit (#410)", async () => {
 		await withSchema(async (client) => {
 			await client.query("BEGIN");
