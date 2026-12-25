@@ -100,18 +100,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("column workflow rule", () => {
 		await refused(card({ column: f.ownNext, project: f.support }));
 		const id = await card({ column: f.own, project: f.support });
 		await refused(set(id, "column_id = $2", [f.ownNext]));
-	});
-
-	it("leaves a card that already sits on a retired column there", async () => {
-		const f = await fixture();
-		const id = await card({ column: f.own, project: f.support });
+		// Only a conversion may rewrite a card that already sits there.
 		await pool.query("UPDATE columns SET retired_at = now() WHERE id = $1", [
 			f.own,
 		]);
-		await set(id, "column_id = column_id, project_id = project_id");
-		await refused(set(id, "project_id = $2", [f.release]));
-		await set(id, "deleted_at = now()");
-		await refused(set(id, "deleted_at = NULL"));
+		await refused(set(id, "column_id = column_id"));
 	});
 
 	it("skips soft-deleted cards until they are undeleted", async () => {

@@ -2343,7 +2343,7 @@ CREATE TRIGGER tracker_baselines_keep
 -- project has live ones, else the workspace's. Agent boards are not checked. The
 -- rows are read again, because a deferred trigger's NEW can be out of date.
 CREATE OR REPLACE FUNCTION check_card_workflow(
-  card INTEGER, entering BOOLEAN
+  card INTEGER, may_stay_retired BOOLEAN
 ) RETURNS void
 LANGUAGE plpgsql AS $check_card_workflow$
 DECLARE
@@ -2379,8 +2379,7 @@ BEGIN
   END IF;
   SELECT col.project_id INTO owner FROM columns AS col
   WHERE col.project_id = project AND col.retired_at IS NULL LIMIT 1;
-  -- A card already on a retired column may be written where it is (#556).
-  IF (entering AND target.retired_at IS NOT NULL)
+  IF (target.retired_at IS NOT NULL AND NOT may_stay_retired)
      OR target.project_id IS DISTINCT FROM owner THEN
     RAISE EXCEPTION 'column % is not in the workflow of card %',
       placed.column_id, card
@@ -2391,14 +2390,16 @@ END $check_card_workflow$;
 CREATE OR REPLACE FUNCTION cards_check_workflow() RETURNS trigger
 LANGUAGE plpgsql AS $cards_check_workflow$
 DECLARE
-  -- The write puts the card on the column: insert, move or undelete.
-  entering BOOLEAN := true;
+  -- A conversion (#556), the only write that changes a type, leaves the card
+  -- on its column, also on a retired one.
+  converts_in_place BOOLEAN := false;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
-    entering := OLD.column_id IS DISTINCT FROM NEW.column_id
-      OR OLD.deleted_at IS NOT NULL;
+    converts_in_place := OLD.item_type IS DISTINCT FROM NEW.item_type
+      AND OLD.column_id IS NOT DISTINCT FROM NEW.column_id
+      AND OLD.deleted_at IS NULL;
   END IF;
-  PERFORM check_card_workflow(NEW.id, entering);
+  PERFORM check_card_workflow(NEW.id, converts_in_place);
   RETURN NULL;
 END $cards_check_workflow$;
 DROP TRIGGER IF EXISTS cards_check_workflow ON cards;
