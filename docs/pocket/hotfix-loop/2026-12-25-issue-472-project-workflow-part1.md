@@ -72,6 +72,7 @@ In this part a "workflow" is the workspace workflow (the live human columns of a
 | C7 | Client: checklist dialog, last confirmation, Subtask refusal, stale preview, status change named, completion refusal (C8 merged in) | AC7, AC8, AC10, AC12, AC13, AC14 | — | DONE | a34d0fe1 |
 | C8 | Merged into C7: one dialog carries both, and the reopening question already exists in `apiRequest` and `WorkItemPromptHost` | — | — | MERGED | — |
 | H1 | Close-out hardening, tests only: suites that still expected the old column deletion | — | AC7, AC9 | DONE | 752ca9df |
+| H2 | Close-out hardening, test only: the deletion choices are asserted from the dialog to the API | — | AC7, AC9 | DONE | d7ec7cad |
 
 ## Log
 
@@ -134,5 +135,9 @@ In this part a "workflow" is the workspace workflow (the live human columns of a
 - 2026-12-25 Close-out: merged origin/main (383dacbe, #555), migrated the worktree database twice. The first `make test-gate` failed in one client test (`BoardPageSurface.subtasks`, the old dialog sentence, broken by C7 which ran focused files only); the integration run failed in `metrics-past` (bare DELETE, from #555) and `tracker-sprint-history` (the card converted by raw SQL now survives the column deletion and meets `cards_check_epic`). `work-items.merged` differs by one day under the local timezone and passes with `TZ=UTC`.
 - 2026-12-25 H1 plan reviewed (round 1 CHANGES REQUIRED: 1 CRITICAL, the metrics fixture column is the only Backlog; 3 WARNING, all taken: a case that destroys card rows outright, an assertion that the conversion step ran, a preview assertion for Subtasks). Full integration suite with `TZ=UTC`: 3457 passed, 5 failed in three files that all pass when run alone (53/53): workspace id sequence collision, `ECONNRESET` (#321), one empty response.
 - 2026-12-25 Known limit, proven, not fixed here: the hidden-title rule of #555 pairs a Board deletion entry with a card by time. A column deletion writes several such entries at one time, so restoring one of its cards (SQL; no restore exists yet) shows the titles of all of them in the feed. To be handled where restore is built (#557).
+- 2026-12-25 Close-out round 1 on d446bb20: AC audit PASS (15/15 MET); code review FAIL on one BLOCKING test gap; bug hunt found no Critical, High or Medium, two Low, both reproduced and filed (#579 dialog focus and announcement, #580 lock time of a large deletion). No security finding.
+- 2026-12-25 Audit note on AC6, not a behaviour change: `POST /cards` ignores any `columnId` and places the card in the Backlog, so a create cannot name a retired column as its target; it answers 201, not a refusal. The auditor counts the clause as met on this reading.
+- 2026-12-25 H2 plan reviewed (APPROVED, 0 CRITICAL, 2 WARNING on test details, taken). The new test fails when either the section or the hook drops the confirmation.
+- 2026-12-25 Code review NOTEs, not fixed: no test for the lock wiring through BoardKanban and ColumnView, for the checklist warning of cards moved to Done, or for the published events of reopened ancestors and deleted cards; `sameAsConfirmed` and the reopening sentence repeat `lib/ancestor-reopening.ts`; `DeletionDestination.isDone` is unused by the client.
 
 ## Amendments
