@@ -33,6 +33,10 @@ describe("getModeFromPath", () => {
 	it("returns 'kanban' for /dashboard", () => {
 		expect(getModeFromPath("/dashboard")).toBe("kanban");
 	});
+
+	it("returns 'kanban' for /team", () => {
+		expect(getModeFromPath("/team")).toBe("kanban");
+	});
 });
 
 describe("mode nav order", () => {
@@ -44,6 +48,7 @@ describe("mode nav order", () => {
 			"/projects",
 			"/messages",
 			"/dashboard",
+			"/team",
 		]);
 	});
 
