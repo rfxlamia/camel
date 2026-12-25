@@ -236,6 +236,17 @@ describe("availability routes", () => {
 	});
 });
 
+describe("member ids beyond the database column", () => {
+	it("are rejected, not sent to the database", async () => {
+		membership("owner");
+		const res = await request(app())
+			.put("/workspaces/7/workload/members/99999999999/capacity")
+			.send({ weeklyMinutes: 60 });
+		expect(res.status).toBe(400);
+		expect(res.body.fieldErrors).toHaveProperty("userId");
+	});
+});
+
 describe("GET /workload/assignment-preview", () => {
 	const get = (query: string) =>
 		request(app()).get(`/workspaces/7/workload/assignment-preview${query}`);

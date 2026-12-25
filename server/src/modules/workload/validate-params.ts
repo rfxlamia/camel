@@ -4,17 +4,21 @@ import { parseWith, sendValidationError } from "../../validators/http.js";
 import { validateDueDate } from "../../validators/input-length.js";
 import { positiveIdParam, workspaceIdParam } from "../../validators/schemas.js";
 
+/** A row id that fits the database column. */
+const rowId = (name: string) =>
+	positiveIdParam(`${name} must be an integer`).refine(
+		(id) => Number(id) <= 2_147_483_647,
+		`${name} is out of range`,
+	);
+
 export const workloadParams = z.object({ workspaceId: workspaceIdParam });
 export const memberParams = z.object({
 	workspaceId: workspaceIdParam,
-	userId: positiveIdParam("userId must be an integer"),
+	userId: rowId("userId"),
 });
 
 export const exceptionParams = memberParams.extend({
-	exceptionId: positiveIdParam("exceptionId must be an integer").refine(
-		(id) => Number(id) <= 2_147_483_647,
-		"exceptionId is out of range",
-	),
+	exceptionId: rowId("exceptionId"),
 });
 
 export const calendarDate = z
@@ -28,12 +32,6 @@ export const calendarDate = z
 		{ message: "Use a date as YYYY-MM-DD", abort: true },
 	);
 
-/** A card id that fits the database column. */
-const rowId = (name: string) =>
-	positiveIdParam(`${name} must be an integer`).refine(
-		(id) => Number(id) <= 2_147_483_647,
-		`${name} is out of range`,
-	);
 export const cardIdParam = rowId("cardId");
 export const sprintIdParam = rowId("sprintId");
 

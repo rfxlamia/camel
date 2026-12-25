@@ -20,6 +20,13 @@ export function WeeklyHoursField({ name, minutes, canEdit, onSave }: Props) {
 	const [text, setText] = useState(asText(minutes));
 	const [saving, setSaving] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
+	// A newer stored value replaces the draft: saving the old one would undo it.
+	const [seen, setSeen] = useState(minutes);
+	if (seen !== minutes) {
+		setSeen(minutes);
+		setText(asText(minutes));
+		setFailure(null);
+	}
 
 	if (!canEdit) {
 		return (
@@ -39,7 +46,6 @@ export function WeeklyHoursField({ name, minutes, canEdit, onSave }: Props) {
 		setFailure(null);
 		try {
 			await onSave(parsed.minutes);
-			setText(asText(parsed.minutes));
 		} catch (err) {
 			setFailure(
 				err instanceof Error ? err.message : "Couldn't save the hours.",
