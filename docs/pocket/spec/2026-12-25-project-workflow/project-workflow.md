@@ -1,7 +1,7 @@
 # Project workflow columns (#472)
 
 **Date:** 2026-12-25
-**Status:** draft
+**Status:** approved by the product owner on 2026-12-25
 **Issue:** [#472](https://github.com/rfxlamia/camel/issues/472) · parent [#238](https://github.com/rfxlamia/camel/issues/238)
 **Contract:** [Project planning ADR](../../adr/2026-12-project-planning.md), "Board and workflow" and "Transfer within a workspace"
 **Execution:** `pocketto:hotfix-in-loop`, not `pocket-planning` (decided by the product owner on 2026-12-25)
