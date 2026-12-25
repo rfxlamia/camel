@@ -6,6 +6,7 @@ import { dayDiff } from "../../shared/gantt/ganttDates";
 import { refusalReason } from "./projectSaveError";
 import { TrackerPhaseForm } from "./TrackerPhaseForm";
 import { TrackerTimeline } from "./TrackerTimeline";
+import { TrackerTimelineEmpty } from "./TrackerTimelineEmpty";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 import { useProjectDependencies } from "./useProjectDependencies";
 
@@ -22,12 +23,15 @@ export function TrackerTimelinePanel({
 	onOpenItem,
 	onReschedule,
 	onReload,
+	onAddTask,
 }: {
 	workspaceId: number;
 	project: TrackerProject;
 	itemsByPhase: Map<number | null, WorkItem[]>;
 	/** Reloads the project so the new phase shows. */
 	onReload: () => Promise<unknown>;
+	/** Starts the first Task from an empty project. */
+	onAddTask: () => void;
 } & Pick<
 	ComponentProps<typeof TrackerTimeline>,
 	"allItemsByPhase" | "onOpenItem" | "onReschedule"
@@ -37,6 +41,9 @@ export function TrackerTimelinePanel({
 		controls;
 	const dependencies = useProjectDependencies(workspaceId, project.id, project);
 	const canManage = project.canManage ?? false;
+	// Every Task counts, so a filter that hides them all keeps the timeline.
+	const empty =
+		project.phases.length === 0 && (allItemsByPhase ?? itemsByPhase).size === 0;
 	const errors = [dependencies.error && "Couldn't load task links."].filter(
 		(error) => typeof error === "string",
 	);
@@ -81,17 +88,21 @@ export function TrackerTimelinePanel({
 				</p>
 			))}
 			<div className="col-span-full min-w-0">
-				<TrackerTimeline
-					project={project}
-					itemsByPhase={itemsByPhase}
-					allItemsByPhase={allItemsByPhase}
-					windowStart={windowStart}
-					days={days}
-					today={today}
-					links={dependencies.links}
-					onOpenItem={onOpenItem}
-					onReschedule={onReschedule}
-				/>
+				{empty ? (
+					<TrackerTimelineEmpty canManage={canManage} onAddTask={onAddTask} />
+				) : (
+					<TrackerTimeline
+						project={project}
+						itemsByPhase={itemsByPhase}
+						allItemsByPhase={allItemsByPhase}
+						windowStart={windowStart}
+						days={days}
+						today={today}
+						links={dependencies.links}
+						onOpenItem={onOpenItem}
+						onReschedule={onReschedule}
+					/>
+				)}
 			</div>
 		</>
 	);

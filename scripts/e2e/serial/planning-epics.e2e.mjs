@@ -264,7 +264,11 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 		await page.reload();
 		await expectTasks([FORM, RECEIPT], [SWITCH, LOOSE]);
 		assert.equal(page.url(), url);
-		assert.equal(new URL(url).search, `?group=epic&epic=${checkout.id}`);
+		assert.deepEqual(Object.fromEntries(new URL(url).searchParams), {
+			view: "list",
+			group: "epic",
+			epic: String(checkout.id),
+		});
 		assert.equal(await filter.inputValue(), String(checkout.id));
 		await checkoutGroup.waitFor();
 		await pickView("Timeline");
