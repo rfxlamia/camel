@@ -207,6 +207,22 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("assignment preview", () => {
 		).toEqual({});
 	});
 
+	it("previews an undated new item over its sprint", async () => {
+		expect(await marks({ sprintId: sprint })).toEqual({
+			[carol]: "unavailable",
+		});
+		expect(await marks({ sprintId: sprint }, otherWs)).toEqual({});
+		await scratch.client.query(
+			"UPDATE tracker_sprints SET deleted_at = now() WHERE id = $1",
+			[sprint],
+		);
+		expect(await marks({ sprintId: sprint })).toEqual({});
+		await scratch.client.query(
+			"UPDATE tracker_sprints SET deleted_at = NULL WHERE id = $1",
+			[sprint],
+		);
+	});
+
 	it("is not there for another workspace or a missing card", async () => {
 		const card = await add();
 		expect(await marks({ cardId: card }, otherWs)).toBeNull();

@@ -39,6 +39,7 @@ export default function TrackerCreateModal(props: TrackerCreateModalProps) {
 		metadataDraft,
 		dispatchMetadata,
 		commandFields,
+		assigneeMarks,
 		epicId,
 		setEpicId,
 		sprintNote,
@@ -197,6 +198,7 @@ export default function TrackerCreateModal(props: TrackerCreateModalProps) {
 							projects={projects}
 							hideProjectPickers={hideProjectPickers}
 							fieldErrors={fieldErrors}
+							assigneeMarks={assigneeMarks}
 						/>
 					</div>
 

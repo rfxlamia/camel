@@ -248,6 +248,7 @@ describe("GET /workload/assignment-preview", () => {
 	it.each([
 		["?cardId=5", { cardId: 5 }],
 		["?dueDate=2026-12-11", { dueDate: "2026-12-11" }],
+		["?sprintId=3", { sprintId: 3 }],
 		["", {}],
 	])("answers any member for %j", async (query, target) => {
 		membership("member");
@@ -261,6 +262,8 @@ describe("GET /workload/assignment-preview", () => {
 		"?cardId=0",
 		"?cardId=99999999999",
 		"?cardId=5&dueDate=2026-12-11",
+		"?cardId=5&sprintId=3",
+		"?sprintId=99999999999",
 		"?dueDate=2026-02-30",
 		"?startDate=soon",
 	])("rejects %s", async (query) => {

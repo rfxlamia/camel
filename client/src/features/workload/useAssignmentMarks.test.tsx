@@ -7,7 +7,12 @@ vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({ activeWorkspaceId: 7 }),
 }));
 
-import { useAssignmentMarks, withMarks } from "./useAssignmentMarks";
+import type { TaskFieldCommandDefinition } from "../../shared/taskFieldDefinitions";
+import {
+	useAssignmentMarks,
+	withFieldMarks,
+	withMarks,
+} from "./useAssignmentMarks";
 
 const answer = (userId: number) => ({
 	members: [{ userId, mark: "over_capacity" }],
@@ -54,6 +59,38 @@ describe("useAssignmentMarks", () => {
 		const { result } = hook();
 		await act(async () => {});
 		expect(result.current.size).toBe(0);
+	});
+
+	it("asks the workspace a form creates in, with its dates and sprint", () => {
+		renderHook(() =>
+			useAssignmentMarks(
+				{
+					workspaceId: 9,
+					startDate: null,
+					dueDate: "2026-12-11",
+					sprintId: 3,
+				},
+				true,
+			),
+		);
+		expect(mocks.previewAssignment).toHaveBeenCalledWith(9, {
+			dueDate: "2026-12-11",
+			sprintId: 3,
+		});
+	});
+
+	it("marks only the assignee choices of the title menu", () => {
+		const field = (id: string) =>
+			({
+				id,
+				options: [{ id: "2", label: "Bob" }],
+			}) as unknown as TaskFieldCommandDefinition;
+		const [assignee, label] = withFieldMarks(
+			[field("assigneeIds"), field("labelIds")],
+			new Map([[2, "Unavailable"]]),
+		);
+		expect(assignee.options[0].hint).toBe("Unavailable");
+		expect(label.options[0].hint).toBeUndefined();
 	});
 
 	it("sets the mark on the member's option only", () => {

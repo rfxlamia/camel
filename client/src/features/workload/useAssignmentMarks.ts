@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { PickerOption } from "../../shared/pickerOption";
+import type { TaskFieldCommandDefinition } from "../../shared/taskFieldDefinitions";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { workloadApi } from "./workloadApi";
 import type { AssignmentMark } from "./workloadTypes";
@@ -14,6 +15,9 @@ export interface AssignmentTarget {
 	cardId?: number;
 	startDate?: string | null;
 	dueDate?: string | null;
+	sprintId?: number | null;
+	/** For a form that creates in another workspace than the active one. */
+	workspaceId?: number;
 }
 
 const NONE: ReadonlyMap<number, string> = new Map();
@@ -33,27 +37,35 @@ function useActiveWorkspaceId(): number | null {
  * any failure: a mark never stands between a member and assigning.
  */
 export function useAssignmentMarks(
-	{ cardId, startDate, dueDate }: AssignmentTarget,
+	{ cardId, startDate, dueDate, sprintId, ...target }: AssignmentTarget,
 	enabled: boolean,
 ): ReadonlyMap<number, string> {
-	const workspaceId = useActiveWorkspaceId();
+	const activeId = useActiveWorkspaceId();
+	const workspaceId = target.workspaceId ?? activeId;
 	const [found, setFound] = useState<{
 		key: string;
 		marks: ReadonlyMap<number, string>;
 	} | null>(null);
-	const key = JSON.stringify([workspaceId, cardId, startDate, dueDate]);
+	const key = JSON.stringify([
+		workspaceId,
+		cardId,
+		startDate,
+		dueDate,
+		sprintId,
+	]);
 
 	useEffect(() => {
 		if (!enabled || workspaceId === null) return;
 		let ignore = false;
-		const target: Record<string, string | number> = {};
-		if (cardId !== undefined) target.cardId = cardId;
+		const query: Record<string, string | number> = {};
+		if (cardId !== undefined) query.cardId = cardId;
 		else {
-			if (startDate) target.startDate = startDate;
-			if (dueDate) target.dueDate = dueDate;
+			if (startDate) query.startDate = startDate;
+			if (dueDate) query.dueDate = dueDate;
+			if (sprintId) query.sprintId = sprintId;
 		}
 		workloadApi
-			.previewAssignment(workspaceId, target)
+			.previewAssignment(workspaceId, query)
 			.then(({ members }) => {
 				if (ignore) return;
 				const marks = new Map(members.map((m) => [m.userId, LABELS[m.mark]]));
@@ -67,7 +79,7 @@ export function useAssignmentMarks(
 			// Ask afresh next time: estimates and sprints may have changed.
 			setFound(null);
 		};
-	}, [enabled, workspaceId, cardId, startDate, dueDate, key]);
+	}, [enabled, workspaceId, cardId, startDate, dueDate, sprintId, key]);
 
 	return enabled && found?.key === key ? found.marks : NONE;
 }
@@ -81,4 +93,22 @@ export function withMarks(
 		const warning = marks.get(Number(option.id));
 		return warning ? { ...option, warning } : option;
 	});
+}
+
+/** The same marks on the assignee choices of the title "@" menu. */
+export function withFieldMarks(
+	fields: TaskFieldCommandDefinition[],
+	marks: ReadonlyMap<number, string>,
+): TaskFieldCommandDefinition[] {
+	return fields.map((field) =>
+		field.id === "assigneeIds"
+			? {
+					...field,
+					options: field.options.map((option) => {
+						const hint = marks.get(Number(option.id));
+						return hint ? { ...option, hint } : option;
+					}),
+				}
+			: field,
+	);
 }

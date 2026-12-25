@@ -17,6 +17,7 @@ import {
 	cardIdParam,
 	exceptionParams,
 	memberParams,
+	sprintIdParam,
 	validateParams,
 	workloadParams,
 } from "./validate-params.js";
@@ -54,9 +55,10 @@ const previewQuery = z
 		cardId: cardIdParam.optional(),
 		startDate: calendarDate.optional(),
 		dueDate: calendarDate.optional(),
+		sprintId: sprintIdParam.optional(),
 	})
-	.refine((q) => !q.cardId || (!q.startDate && !q.dueDate), {
-		message: "Send cardId or dates, not both",
+	.refine((q) => !q.cardId || (!q.startDate && !q.dueDate && !q.sprintId), {
+		message: "Send cardId, or dates and a sprint",
 		path: ["cardId"],
 	});
 

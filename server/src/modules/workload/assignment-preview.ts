@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import type { DBExecutor } from "../../db/kysely.js";
 import { selectWorkItemRows } from "../../lib/work-item-response.js";
 import { type Period, weekOf } from "./capacity.js";
@@ -13,7 +14,12 @@ export interface AssignmentMark {
 
 export type AssignmentTarget =
 	| { cardId: number }
-	| { cardId?: undefined; startDate?: string; dueDate?: string };
+	| {
+			cardId?: undefined;
+			startDate?: string;
+			dueDate?: string;
+			sprintId?: number;
+	  };
 
 function loadCard(executor: DBExecutor, workspaceId: number, cardId: number) {
 	const rows = selectWorkItemRows(executor)
@@ -23,6 +29,28 @@ function loadCard(executor: DBExecutor, workspaceId: number, cardId: number) {
 		.where("c.deleted_at", "is", null)
 		.where("c.key_number", "is not", null);
 	return withPlanning(rows).executeTakeFirst();
+}
+
+/** The sprint a new item would be in, under the rules of `effectiveSprintId`. */
+function loadSprint(
+	executor: DBExecutor,
+	workspaceId: number,
+	sprintId: number,
+) {
+	return executor
+		.selectFrom("tracker_sprints as sp")
+		.innerJoin("tracker_projects as tp", "tp.id", "sp.project_id")
+		.select([
+			sql<string>`sp.start_date::text`.as("sprint_start"),
+			sql<string>`sp.end_date::text`.as("sprint_end"),
+		])
+		.where("sp.id", "=", sprintId)
+		.where("tp.workspace_id", "=", workspaceId)
+		.where("tp.deleted_at", "is", null)
+		.where("tp.sprints_enabled", "=", true)
+		.where("sp.ended_at", "is", null)
+		.where("sp.deleted_at", "is", null)
+		.executeTakeFirst();
 }
 
 /** Each member's own estimate of the card, also while not assigned to it. */
@@ -36,6 +64,25 @@ async function retainedParts(
 		.where("card_id", "=", cardId)
 		.execute();
 	return new Map(rows.map((row) => [row.user_id, row.minutes]));
+}
+
+type DraftTarget = Extract<AssignmentTarget, { cardId?: undefined }>;
+
+/** The dates of an item that is not created yet. */
+async function draftDates(
+	executor: DBExecutor,
+	workspaceId: number,
+	{ startDate, dueDate, sprintId }: DraftTarget,
+) {
+	const sprint = sprintId
+		? await loadSprint(executor, workspaceId, sprintId)
+		: undefined;
+	return {
+		start_date: startDate ?? null,
+		due_date: dueDate ?? null,
+		sprint_start: sprint?.sprint_start ?? null,
+		sprint_end: sprint?.sprint_end ?? null,
+	};
 }
 
 /**
@@ -54,22 +101,15 @@ export async function getAssignmentMarks(
 		: undefined;
 	if (target.cardId && !card) return null;
 
+	const dates =
+		card ?? (await draftDates(executor, workspaceId, target as DraftTarget));
 	const today = await workspaceToday(executor, workspaceId, now);
-	const window = spreadWindow(
-		card
-			? {
-					startDate: card.start_date,
-					dueDate: card.due_date,
-					sprintStartDate: card.sprint_start,
-					sprintEndDate: card.sprint_end,
-				}
-			: {
-					startDate: ("startDate" in target && target.startDate) || null,
-					dueDate: ("dueDate" in target && target.dueDate) || null,
-					sprintStartDate: null,
-					sprintEndDate: null,
-				},
-	);
+	const window = spreadWindow({
+		startDate: dates.start_date,
+		dueDate: dates.due_date,
+		sprintStartDate: dates.sprint_start,
+		sprintEndDate: dates.sprint_end,
+	});
 	const period: Period = window && window.to >= today ? window : weekOf(today);
 
 	const counts =

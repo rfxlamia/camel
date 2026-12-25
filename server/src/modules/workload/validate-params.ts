@@ -29,10 +29,13 @@ export const calendarDate = z
 	);
 
 /** A card id that fits the database column. */
-export const cardIdParam = positiveIdParam("cardId must be an integer").refine(
-	(id) => Number(id) <= 2_147_483_647,
-	"cardId is out of range",
-);
+const rowId = (name: string) =>
+	positiveIdParam(`${name} must be an integer`).refine(
+		(id) => Number(id) <= 2_147_483_647,
+		`${name} is out of range`,
+	);
+export const cardIdParam = rowId("cardId");
+export const sprintIdParam = rowId("sprintId");
 
 /** Validate route params up front so the 400 carries fieldErrors. */
 export function validateParams(schema: z.ZodType): RequestHandler {
