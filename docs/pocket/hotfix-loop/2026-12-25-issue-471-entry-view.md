@@ -85,5 +85,6 @@ A "project view" is Board, List, Timeline or Planning, the four views of the pro
 - 2026-12-25 Close-out step 3: independent code review PASS, notes only (storage helpers resemble `boardSubtaskPrefs`; `ProjectView` is re-exported by `useProjectView`; "NULL means List" is written in two server files; the client control and hook fall back differently for an absent value the server always sends; one assertion in the default-view page test cannot fail). Independent bug hunt: no Critical, High or Medium finding.
 - 2026-12-25 Close-out step 4: F1 (Low, reproduced: naming the view in the URL can cancel a pending lazy-route navigation) filed as #547. F2 (Low, from reading: the default-view select saves on every change and ignores changes while saving) not fixed: that is how the settings dialog already behaves for its other controls, and the select shows the stored value afterwards. No code changed, so steps 1 and 2 stand.
 - 2026-12-25 Screenshots not taken: Ardia was not running (`ardia tabs` exit 2). The PR is opened as a draft until they are added.
+- 2026-12-25 Screenshots added once Ardia was running: before and after of the empty Timeline and Project settings, taken in the `prdemo` profile with made-up data ("before" is the `origin/main` client). Nothing seen against the creative brief. PR #548 marked ready.
 
 ## Amendments
