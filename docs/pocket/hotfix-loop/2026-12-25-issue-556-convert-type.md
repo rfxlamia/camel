@@ -48,7 +48,7 @@
 | C2 | Task to Epic and Epic to Task with their children | AC1, AC3, AC4, AC6 | AC2, AC5 | DONE 7c29a88a | — |
 | C3 | Entries written before a conversion keep source and history shape (`card_conversions`) | AC8 | — | DONE 62bb466f | — |
 | C4 | Refusals and concurrent writes, race tests | AC5 | — | DONE 13f1e60c | — |
-| C5 | Project page: convert actions, dialog, browser test | AC2, AC7 | — | TODO | — |
+| C5 | Project page: convert actions, dialog, browser test | AC2, AC7 | — | DONE 1a9c38ba | — |
 
 ## Log
 
@@ -86,3 +86,6 @@
 - 2026-12-25 C4 plan: race and stale-preview tests only, product code only where they fail. Plan review round 1 REJECTED: three List writers (status PATCH, PATCH, DELETE) checked "not an Epic" only before their transaction, so a Task turned Epic meanwhile was still written; weak race assertions. Three new tests reproduced it (red), the three writers and the failure classifier now exclude Epics, assertions tightened. Round 2 APPROVED, no CRITICAL; applied: same filter at the placement lock, the waiting test asserts the refusal code.
 - C4 warnings not taken: the response of a PATCH is read after commit, so a conversion in that gap gives 404 and no event (the existing shape of these routes); a private estimate draft can be stored on a card that becomes an Epic, with no visible effect; some race tests assert how many requests succeeded, not the loser's code.
 - 2026-12-25 C4 DONE 13f1e60c (71735a7a plus one line). Verify: race suite 14/14; the four conversion suites passed; `tracker-item`, `tracker-status`, `work-item` suites 203/203; `make check` exit 0.
+- 2026-12-25 C5 plan: `ConvertProvider`/`ConvertButton` on the project page only (List row menu, Subtask rows, Epic section in Planning), a dialog for the choice, the server preview asked through the #478 prompt. Process note: the plan review ran on the written, uncommitted code, not before it. APPROVED round 1, no CRITICAL. Warnings applied: live events carry `parentId` for a new Subtask so an open list takes it in; icon-only Subtask button on narrow screens; chosen parent derived from the live list; "become its Subtasks" disabled when a Task has Subtasks; a second conversion in flight says so; test of preview then reopening.
+- 2026-12-25 C5 DONE 1a9c38ba. Verify: client suite 3949/3949; browser test `scripts/e2e/convert-work.e2e.mjs` 2/2 against the worktree stack; conversion server suites passed; `make check` exit 0; typecheck reported no error. The integration runs had removed the `demo` account of this worktree's own database; it was re-created there (sign-up, verified, four columns).
+- Conversions are offered in the List and Planning views, not on the Board view or a detail page.
