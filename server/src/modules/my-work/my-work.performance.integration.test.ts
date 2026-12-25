@@ -271,43 +271,26 @@ integration("My Work real-DB performance boundary", () => {
 			expect(response.body.items).toHaveLength(50);
 		}
 
-		expectSafeRollupTelemetry(getMyWorkObservabilityEvents());
-
-		// Noise on a shared CI runner only adds time, so one round under the
-		// target is enough, while a steady slowdown fails every round (#573). A
-		// slowdown that hits only some requests is caught less often than by a
-		// single round.
-		const rounds: number[] = [];
-		for (let round = 0; round < 3; round += 1) {
-			resetMyWorkObservabilityForTests();
-			const samples: number[] = [];
-			for (let index = 0; index < 30; index += 1) {
-				const startedAt = performance.now();
-				const response = await request(app).get(path);
-				const elapsedMs = performance.now() - startedAt;
-				expect(response.status).toBe(200);
-				expect(response.body.items).toHaveLength(50);
-				samples.push(elapsedMs);
-			}
-
-			const events = getMyWorkObservabilityEvents();
-			expect(events).toHaveLength(30);
-			expectSafeRollupTelemetry(events);
-
-			const telemetrySnapshot = getMyWorkLatencySnapshot();
-			expect(telemetrySnapshot.count).toBe(30);
-
-			const p95 = Math.max(
-				nearestRankPercentile(samples, 95),
-				telemetrySnapshot.p95,
-			);
-			rounds.push(p95);
-			if (p95 < 100) break;
+		const samples: number[] = [];
+		for (let index = 0; index < 30; index += 1) {
+			const startedAt = performance.now();
+			const response = await request(app).get(path);
+			const elapsedMs = performance.now() - startedAt;
+			expect(response.status).toBe(200);
+			expect(response.body.items).toHaveLength(50);
+			samples.push(elapsedMs);
 		}
 
-		const measured = `p95 ms per round: ${rounds.map((ms) => ms.toFixed(1)).join(", ")}`;
-		console.info(`[my-work-performance] ${measured}`);
-		expect(Math.min(...rounds), measured).toBeLessThan(100);
-		// A slowdown must fail on that assertion, not on the default 5 s timeout.
-	}, 60_000);
+		expect(samples).toHaveLength(30);
+		const p95 = nearestRankPercentile(samples, 95);
+		expect(p95).toBeLessThan(100);
+
+		const events = getMyWorkObservabilityEvents();
+		expect(events).toHaveLength(35);
+		expectSafeRollupTelemetry(events);
+
+		const telemetrySnapshot = getMyWorkLatencySnapshot();
+		expect(telemetrySnapshot.count).toBe(35);
+		expect(telemetrySnapshot.p95).toBeLessThan(100);
+	});
 });
