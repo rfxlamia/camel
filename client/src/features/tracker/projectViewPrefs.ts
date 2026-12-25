@@ -1,15 +1,20 @@
-export type ProjectView = "board" | "list" | "timeline" | "planning";
+/** The project page's views, as the view switch and the settings name them. */
+export const PROJECT_VIEW_OPTIONS = [
+	{ value: "board", label: "Board" },
+	{ value: "list", label: "List" },
+	{ value: "timeline", label: "Timeline" },
+	{ value: "planning", label: "Planning" },
+] as const;
+
+export type ProjectView = (typeof PROJECT_VIEW_OPTIONS)[number]["value"];
 
 export const PROJECT_VIEW_STORAGE_KEY = "projectViewByUserProject";
 
 /** A known view, or null so that the next choice applies. */
 export function parseProjectView(value: unknown): ProjectView | null {
-	return value === "board" ||
-		value === "list" ||
-		value === "timeline" ||
-		value === "planning"
-		? value
-		: null;
+	return (
+		PROJECT_VIEW_OPTIONS.find((view) => view.value === value)?.value ?? null
+	);
 }
 
 /** Whose memory it is: one person, in one project of one workspace. */

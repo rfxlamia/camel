@@ -3,6 +3,7 @@ import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { SegmentedControl } from "../../shared/SegmentedControl";
 import { Select } from "../../shared/ui";
 import type { IdFilter } from "./projectFilter";
+import { PROJECT_VIEW_OPTIONS } from "./projectViewPrefs";
 import type { ProjectEpicFilter } from "./useProjectEpicFilter";
 import type { ProjectEpics } from "./useProjectEpics";
 import type { ProjectSprintFilter } from "./useProjectSprintFilter";
@@ -46,12 +47,7 @@ export function TrackerProjectToolbar({
 				<div data-tour="views" className="w-fit">
 					<SegmentedControl
 						label="View"
-						options={[
-							{ value: "board", label: "Board" },
-							{ value: "list", label: "List" },
-							{ value: "timeline", label: "Timeline" },
-							{ value: "planning", label: "Planning" },
-						]}
+						options={[...PROJECT_VIEW_OPTIONS]}
 						value={view}
 						onChange={onViewChange}
 					/>

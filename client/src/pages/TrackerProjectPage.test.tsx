@@ -1194,9 +1194,12 @@ describe("TrackerProjectPage access (#473)", () => {
 			mockListTrackerProjects.mockResolvedValue([
 				{ ...unmanaged, managers: [ana] },
 			]);
-			fireEvent.change(await dialog.findByRole("combobox"), {
-				target: { value: "5" },
-			});
+			fireEvent.change(
+				await dialog.findByRole("combobox", { name: "Add a manager" }),
+				{
+					target: { value: "5" },
+				},
+			);
 			fireEvent.click(dialog.getByRole("button", { name: "Add" }));
 			await waitFor(() => expect(hint()).toBeNull());
 			await closeDialog(dialog);
@@ -3497,6 +3500,50 @@ describe("TrackerProjectPage project settings", () => {
 			timeEstimatesEnabled: true,
 		});
 		expect(box(dialog, "Sprint planning").checked).toBe(true);
+	});
+
+	const viewSelect = (dialog: ReturnType<typeof within>) =>
+		dialog.getByRole("combobox", { name: "Default view" }) as HTMLSelectElement;
+
+	it("changes the shared default view with the current version (#471)", async () => {
+		mockUpdateSettings.mockResolvedValue({
+			...managed,
+			version: 2,
+			defaultView: "board",
+		});
+		render(<TrackerProjectPage />, ["/projects/1?view=list"]);
+		const dialog = await openSettings();
+		expect(viewSelect(dialog).value).toBe("list");
+		fireEvent.change(viewSelect(dialog), { target: { value: "board" } });
+		await waitFor(() => expect(viewSelect(dialog).value).toBe("board"));
+		expect(mockUpdateSettings).toHaveBeenCalledWith(7, 1, {
+			version: 1,
+			defaultView: "board",
+		});
+		// The manager stays where they are.
+		expect(screen.getByTestId("phase-Persiapan")).toBeTruthy();
+	});
+
+	it("keeps the stored default view when the server refuses it (#471)", async () => {
+		const reason = "Only Owners, Admins and managers can change this.";
+		mockUpdateSettings.mockRejectedValueOnce(new ApiError(reason, 403));
+		render(<TrackerProjectPage />);
+		const dialog = await openSettings();
+		fireEvent.change(viewSelect(dialog), { target: { value: "timeline" } });
+		expect((await dialog.findByRole("alert")).textContent).toContain(reason);
+		expect(viewSelect(dialog).value).toBe("list");
+	});
+
+	it("shows the default view as text to people who cannot manage (#471)", async () => {
+		mockListTrackerProjects.mockResolvedValue([
+			{ ...member, defaultView: "planning" },
+		]);
+		render(<TrackerProjectPage />, ["/projects/1?view=list"]);
+		const dialog = await openSettings();
+		expect(dialog.queryByRole("combobox", { name: "Default view" })).toBeNull();
+		expect(
+			dialog.getByText("Default view").parentElement?.textContent,
+		).toContain("Planning");
 	});
 
 	it("shows the settings without controls to people who cannot manage", async () => {
