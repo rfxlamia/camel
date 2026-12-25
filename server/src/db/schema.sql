@@ -602,6 +602,14 @@ CREATE TABLE IF NOT EXISTS card_labels (
 CREATE INDEX IF NOT EXISTS idx_card_labels_vocabulary
   ON card_labels (vocabulary_id);
 
+-- #472: a column belongs to one project's own workflow, or (NULL) to its
+-- workspace. No ON DELETE action: a cascade would take the cards with it, and a
+-- project row goes only with its workspace.
+ALTER TABLE columns ADD COLUMN IF NOT EXISTS project_id INTEGER
+  REFERENCES tracker_projects(id);
+CREATE INDEX IF NOT EXISTS idx_columns_project
+  ON columns(project_id) WHERE project_id IS NOT NULL;
+
 -- T2 slot seed/update: default statuses are named identity, while slot is the
 -- stable marker used for mapping. Priorities and labels intentionally remain
 -- unslotted. Existing non-null slots are never overwritten.
@@ -801,14 +809,6 @@ ALTER TABLE columns ADD COLUMN IF NOT EXISTS status_role TEXT;
 -- #472: a deleted column is retired and its row stays, because cards and their
 -- history refer to it.
 ALTER TABLE columns ADD COLUMN IF NOT EXISTS retired_at TIMESTAMPTZ;
--- #472: a column belongs to one project's own workflow, or (NULL) to its
--- workspace. No ON DELETE action: a cascade would take the cards with it, and a
--- project row goes only with its workspace.
-ALTER TABLE columns ADD COLUMN IF NOT EXISTS project_id INTEGER
-  REFERENCES tracker_projects(id);
-CREATE INDEX IF NOT EXISTS idx_columns_project
-  ON columns(project_id) WHERE project_id IS NOT NULL;
-
 DO $column_status_role_check$
 BEGIN
   IF NOT EXISTS (
