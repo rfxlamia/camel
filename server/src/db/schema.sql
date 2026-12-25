@@ -1433,6 +1433,22 @@ CREATE TRIGGER cards_log_sprint_delete
   FOR EACH ROW WHEN (OLD.sprint_id IS NOT NULL)
   EXECUTE FUNCTION cards_log_sprint();
 
+-- A card's type and parent change only in a conversion (#556), which lists the
+-- cards it writes in `camel.convert_cards` for its transaction. Every other
+-- write is refused. This guards against stray writes, not against the database
+-- role, which the app and the migration share. Agent-board cards stay fixed.
+CREATE OR REPLACE FUNCTION card_may_convert(
+  card INTEGER, old_column INTEGER, new_column INTEGER
+) RETURNS boolean LANGUAGE plpgsql STABLE AS $card_may_convert$
+BEGIN
+  RETURN COALESCE(card = ANY(string_to_array(
+      NULLIF(current_setting('camel.convert_cards', true), ''), ',')::int[]), false)
+    AND NOT EXISTS (
+      SELECT 1 FROM columns AS col
+      WHERE col.id IN (old_column, new_column) AND col.board_id IS NOT NULL
+    );
+END $card_may_convert$;
+
 -- The rules that need the other row. A composite foreign key would need a
 -- unique index on project_id, which turns every project change into a key
 -- update and blocks concurrent comment and event inserts on that card.
@@ -1448,7 +1464,8 @@ BEGIN
     check_link := true;
     check_open := true;
   ELSE
-    IF NEW.item_type <> OLD.item_type THEN
+    IF NEW.item_type <> OLD.item_type
+       AND NOT card_may_convert(OLD.id, OLD.column_id, NEW.column_id) THEN
       RAISE EXCEPTION 'card % cannot change its type', OLD.id
         USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_item_type_fixed';
     END IF;
@@ -1457,7 +1474,8 @@ BEGIN
       RAISE EXCEPTION 'epic % cannot leave its workspace', OLD.id
         USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_epic_project_fixed';
     END IF;
-    check_link := NEW.epic_id IS DISTINCT FROM OLD.epic_id
+    check_link := NEW.item_type <> OLD.item_type
+      OR NEW.epic_id IS DISTINCT FROM OLD.epic_id
       OR NEW.project_id IS DISTINCT FROM OLD.project_id
       OR NEW.workspace_id <> OLD.workspace_id;
     check_open := check_link
@@ -1537,7 +1555,7 @@ CREATE CONSTRAINT TRIGGER cards_check_epic_move
   EXECUTE FUNCTION cards_check_epic_move();
 
 -- A Subtask's parent is a live Task of its workspace, on the workspace Board
--- or without a column, and stays the same. With a parent that is always a
+-- or without a column, and changes only in a conversion. With a parent that is always a
 -- Task, and Tasks without a parent, no cycle or deeper level can exist.
 CREATE OR REPLACE FUNCTION cards_check_subtask() RETURNS trigger
 LANGUAGE plpgsql AS $cards_check_subtask$
@@ -1552,7 +1570,8 @@ DECLARE
   epic_status_id INTEGER;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
-    IF NEW.parent_id IS DISTINCT FROM OLD.parent_id
+    IF (NEW.parent_id IS DISTINCT FROM OLD.parent_id
+        AND NOT card_may_convert(OLD.id, OLD.column_id, NEW.column_id))
        OR (NEW.parent_id IS NOT NULL
            AND NEW.workspace_id <> OLD.workspace_id) THEN
       RAISE EXCEPTION 'card % cannot change its parent', OLD.id
@@ -1580,7 +1599,9 @@ BEGIN
       RAISE EXCEPTION 'task % has live subtasks', NEW.id
         USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_live_subtasks';
     END IF;
-    appears := OLD.deleted_at IS NOT NULL;
+    -- A new parent takes the row as it would take a new Subtask.
+    appears := OLD.deleted_at IS NOT NULL OR (NEW.parent_id IS NOT NULL
+      AND NEW.parent_id IS DISTINCT FROM OLD.parent_id);
     IF NEW.deleted_at IS NOT NULL
        OR NOT (appears OR NEW.status_id IS DISTINCT FROM OLD.status_id) THEN
       RETURN NEW;
@@ -1661,8 +1682,40 @@ END $cards_check_subtask$;
 DROP TRIGGER IF EXISTS cards_check_subtask ON cards;
 CREATE TRIGGER cards_check_subtask
   BEFORE INSERT OR UPDATE OF
-    parent_id, workspace_id, column_id, deleted_at, status_id
+    item_type, parent_id, workspace_id, column_id, deleted_at, status_id
   ON cards FOR EACH ROW EXECUTE FUNCTION cards_check_subtask();
+
+-- What may point at a card after its conversion (#556). At commit, because a
+-- conversion writes the card and the cards around it one by one.
+CREATE OR REPLACE FUNCTION cards_check_conversion() RETURNS trigger
+LANGUAGE plpgsql AS $cards_check_conversion$
+DECLARE
+  card RECORD;
+BEGIN
+  SELECT c.item_type, c.parent_id INTO card FROM cards AS c WHERE c.id = NEW.id;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF (card.item_type <> 'task' AND (
+        EXISTS (SELECT 1 FROM cards AS sub WHERE sub.parent_id = NEW.id)
+        OR EXISTS (SELECT 1 FROM tracker_dependencies AS d
+                   WHERE d.predecessor_id = NEW.id OR d.successor_id = NEW.id)))
+     OR (card.item_type <> 'epic'
+         AND EXISTS (SELECT 1 FROM cards AS t WHERE t.epic_id = NEW.id))
+     OR EXISTS (SELECT 1 FROM cards AS p
+                WHERE p.id = card.parent_id AND p.item_type <> 'task') THEN
+    RAISE EXCEPTION 'card % is still used as its old type', NEW.id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_convert_references';
+  END IF;
+  RETURN NULL;
+END $cards_check_conversion$;
+DROP TRIGGER IF EXISTS cards_check_conversion ON cards;
+CREATE CONSTRAINT TRIGGER cards_check_conversion
+  AFTER UPDATE OF item_type, parent_id ON cards
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (
+    OLD.item_type IS DISTINCT FROM NEW.item_type
+    OR OLD.parent_id IS DISTINCT FROM NEW.parent_id
+  )
+  EXECUTE FUNCTION cards_check_conversion();
 
 -- Time estimates (#410). A row is what one assignee estimates for one Task or
 -- Subtask; no row means unknown, which is not 0. It counts only while the
@@ -1859,6 +1912,10 @@ BEGIN
     PERFORM log_sprint_estimate(OLD.parent_id);
   ELSE
     PERFORM log_sprint_estimate(COALESCE(NEW.parent_id, NEW.id));
+    -- A conversion also changes the total of the Task it left (#556).
+    IF TG_OP = 'UPDATE' AND OLD.parent_id IS DISTINCT FROM NEW.parent_id THEN
+      PERFORM log_sprint_estimate(OLD.parent_id);
+    END IF;
   END IF;
   RETURN NULL;
 END $log_card_estimate$;
@@ -1892,6 +1949,7 @@ CREATE CONSTRAINT TRIGGER cards_log_estimate_update
   DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW WHEN (
     NEW.time_source IS DISTINCT FROM OLD.time_source
+    OR NEW.parent_id IS DISTINCT FROM OLD.parent_id
     OR (NEW.parent_id IS NOT NULL
         AND (NEW.status_id IS DISTINCT FROM OLD.status_id
              OR NEW.deleted_at IS DISTINCT FROM OLD.deleted_at)))
