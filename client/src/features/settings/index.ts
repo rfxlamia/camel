@@ -5,6 +5,7 @@ export { default as ChangePasswordSection } from "./ChangePasswordSection";
 export { useCompactLevel } from "./CompactLevelProvider";
 export { DangerZoneSection } from "./DangerZoneSection";
 export { GithubSyncSection } from "./GithubSyncSection";
+export { InviteLinkSection } from "./InviteLinkSection";
 export { InviteMemberSection } from "./InviteMemberSection";
 export { InvitePopover } from "./InvitePopover";
 export { default as LeaveWorkspaceSection } from "./LeaveWorkspaceSection";
