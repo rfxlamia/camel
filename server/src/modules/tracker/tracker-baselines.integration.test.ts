@@ -399,8 +399,12 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project baselines", () => {
 		if (what === "project") {
 			await q("DELETE FROM tracker_projects WHERE id = $1", [projectId]);
 		} else {
-			await cleanup();
+			// The workspace goes while its project still exists, as on workspace delete.
+			await q("DELETE FROM workspaces WHERE id = $1", [WORKSPACE_ID]);
 		}
+		expect(
+			await q("SELECT 1 FROM tracker_projects WHERE id = $1", [projectId]),
+		).toEqual([]);
 		expect(
 			await q("SELECT 1 FROM tracker_baselines WHERE id = $1", [id]),
 		).toEqual([]);
