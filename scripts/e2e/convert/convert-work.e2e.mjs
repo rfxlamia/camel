@@ -4,7 +4,7 @@
 //
 // Needs a running Camel (client + server) with the seeded demo account able to
 // sign in, as the UI screenshots workflow sets up.
-// Usage: BASE_URL=http://127.0.0.1:5173 npm run test:e2e
+// Usage: BASE_URL=http://127.0.0.1:5173 npm run test:e2e:convert
 
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";

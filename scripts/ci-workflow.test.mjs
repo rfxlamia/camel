@@ -337,6 +337,43 @@ test("the UI job runs the invite link e2e after the focus e2e and its own login-
 	}
 });
 
+test("the UI job runs the conversion e2e after the invite e2e and its own login-limit reset (#556)", () => {
+	const uiWorkflow = yaml.load(
+		readFileSync(
+			new URL("../.github/workflows/ui-screenshots.yml", import.meta.url),
+			"utf8",
+		),
+	);
+	const job = uiWorkflow.jobs.screenshots;
+	const pkg = JSON.parse(
+		readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+	);
+	assert.equal(
+		pkg.scripts["test:e2e:convert"],
+		'node --test "scripts/e2e/convert/*.e2e.mjs"',
+	);
+	// The main run's glob must not pick it up and spend the shared budget.
+	assert.doesNotMatch(pkg.scripts["test:e2e"], /e2e\/convert/);
+
+	const names = job.steps.map((step) => step.name);
+	const invite = names.indexOf("Run invite link e2e tests");
+	const reset = names.indexOf(
+		"Reset the auth rate limit for the conversion e2e (CI Redis only)",
+	);
+	const convert = names.indexOf("Run conversion e2e tests");
+	assert.ok(invite >= 0 && reset > invite, "a reset follows the invite e2e");
+	assert.ok(convert > reset, "the conversion e2e runs after that reset");
+
+	const resetStep = job.steps[reset];
+	const convertStep = job.steps[convert];
+	assert.match(resetStep.run, /ratelimit:auth:ip:\*/);
+	assert.match(convertStep.run, /npm run test:e2e:convert/);
+	assert.equal(convertStep.env.BASE_URL, "http://127.0.0.1:5173");
+	for (const step of [resetStep, convertStep]) {
+		assert.equal(step.if, "${{ !cancelled() }}");
+	}
+});
+
 test("the UI job runs the serial card-drag e2e after the main e2e and its own login-limit reset (#496)", () => {
 	const uiWorkflow = yaml.load(
 		readFileSync(
