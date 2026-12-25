@@ -105,4 +105,5 @@
 - 2026-12-26 AC audit round 1 on 918b525e: AC3 and AC6 NOT MET for missing tests, no behaviour defect. H2 (tests only, plan review APPROVED): what a conversion keeps through a chain, `done_at` through Subtask and back, an ended sprint, and reopening a Done Epic from a Subtask; the last two fail when their guards are removed. Commit 49a896c8. Round 2: all MET.
 - 2026-12-26 Merged `origin/main` 12922abe (#586, #587) as 5a27d95e. Not light (same feature module): `make test-gate` passed (server 2064, client 3991), browser test 2/2, auditor confirmed all criteria MET on the merge commit.
 - 2026-12-26 Flaky attachment upload test filed as #588, with the auditor's second opinion.
+- 2026-12-26 PR #589. CI `screenshots (UI)` failed twice: the new browser test spent the shared login budget of the main step. H3 (plan review APPROVED): moved to `scripts/e2e/convert/` with `test:e2e:convert` and its own rate-limit reset; guard test red first. Merged `origin/main` 30aaf604 (#585). Gate passed (server 2064, client 3991), moved test 2/2. Commit 1a00e25b. Narrow headroom filed as #593.
 
