@@ -10,7 +10,7 @@ inclusion: always
 
 - `pocketto:<name>` in AGENTS.md is the skill `<name>` in `.kiro/skills/` (for example `pocketto:hotfix` is `skill::hotfix`). Load it with `load_resource` before doing the work it covers.
 - Pocketto skills copied from plugin `pocketto` 4.2.3: hotfix, hotfix-in-loop, bug-hunting, pocket-* and others. For PRs use the global `create-pull-request` skill (`pocketto:create-pr` is not copied). `validate-plan` comes from the global skill set.
-- Project skills (`db-migration`, `test-runner`, `camel-server`, `issue-triage`, `morning-warmup`, `merge-pr`, and others) live in `.agents/skills/`. `ardia` is a global skill.
+- Project skills (`db-migration`, `test-runner`, `issue-triage`, `morning-warmup`, `merge-pr`, and others) live in `.agents/skills/`. `ardia` is a global skill.
 
 ## Subagents and the advisor
 
