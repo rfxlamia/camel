@@ -74,11 +74,13 @@ export function WorkloadItemRow({ item }: { item: WorkloadItem }) {
 			</span>
 			<Link
 				to={workItemSourcePath(item)}
-				className="inline-flex min-w-0 flex-1 items-center truncate rounded-sm font-medium text-neutral-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 any-pointer-coarse:min-h-11"
+				className="inline-flex min-w-0 flex-1 basis-48 items-center rounded-sm font-medium text-neutral-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 any-pointer-coarse:min-h-11"
 			>
-				{item.title}
+				<span className="line-clamp-2 break-words sm:line-clamp-1">
+					{item.title}
+				</span>
 			</Link>
-			<span className="flex shrink-0 flex-wrap items-center gap-x-3 text-xs text-neutral-600">
+			<span className="flex flex-wrap items-center gap-x-3 wrap-anywhere text-xs text-neutral-600">
 				<span>{item.projectName ?? NO_PROJECT_LABEL}</span>
 				<span
 					className={
