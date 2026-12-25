@@ -34,15 +34,17 @@ export type UnifiedActivityEvent = {
 /**
  * The payload of `card_events AS e` without the titles of deleted cards (#555).
  * Stored rows keep them, so a restored card shows them again.
+ *
+ * The two lookups by card id are scalar on purpose: as EXISTS, PostgreSQL
+ * hashed them over every card in the database on each feed. Keep the absence
+ * check as NOT EXISTS; by card key it is far slower.
  */
 export const eventPayload = sql<unknown>`(CASE
 	WHEN jsonb_typeof(e.payload) <> 'object' THEN e.payload
 	ELSE e.payload
 		- CASE
-			WHEN EXISTS (
-				SELECT 1 FROM cards d
-				WHERE d.id = e.card_id AND d.deleted_at IS NOT NULL
-			) THEN ARRAY['cardTitle', 'title', 'previousTitle', 'issueUrl']
+			WHEN (SELECT d.deleted_at FROM cards d WHERE d.id = e.card_id) IS NOT NULL
+				THEN ARRAY['cardTitle', 'title', 'previousTitle', 'issueUrl']
 			-- The Board's deletion entry names no card. It shares its time with the
 			-- deletion, which the card's period keeps after a restore.
 			WHEN e.card_id IS NULL AND e.event_type = 'delete' AND NOT EXISTS (
@@ -53,10 +55,10 @@ export const eventPayload = sql<unknown>`(CASE
 			ELSE '{}'::text[]
 		END
 		- CASE
-			WHEN e.payload->>'predecessorTitle' IS NOT NULL AND NOT EXISTS (
-				SELECT 1 FROM cards p
+			WHEN e.payload->>'predecessorTitle' IS NOT NULL AND (
+				SELECT p.id FROM cards p
 				WHERE p.id = (e.payload->>'predecessorId')::int AND p.deleted_at IS NULL
-			) THEN ARRAY['predecessorTitle']
+			) IS NULL THEN ARRAY['predecessorTitle']
 			ELSE '{}'::text[]
 		END
 END)`;
