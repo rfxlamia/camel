@@ -1,9 +1,10 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { buttonPrimaryClass, buttonSecondaryClass } from "./atomClasses";
 import { ModalDialog } from "./ModalDialog";
 import { MoveTaskText, moveButton, moveTitle } from "./MoveTaskText";
 import { useShowToast } from "./ToastContext";
 import {
+	type ColumnCandidate,
 	hostWorkItemPrompts,
 	pendingWorkItemPrompts,
 	subscribeToWorkItemPrompts,
@@ -59,9 +60,41 @@ function CompleteText({
 	);
 }
 
+function ColumnText({
+	columns,
+	chosen,
+	onChoose,
+}: {
+	columns: ColumnCandidate[];
+	chosen: number;
+	onChoose: (id: number) => void;
+}) {
+	return (
+		<fieldset className="mt-3 space-y-1">
+			<legend className="text-muted text-sm">
+				More than one column has this status.
+			</legend>
+			{columns.map(({ id, title }) => (
+				<label key={id} className="flex items-center gap-2 py-1 text-sm">
+					<input
+						type="radio"
+						name="column"
+						checked={chosen === id}
+						onChange={() => onChoose(id)}
+						className="h-4 w-4 accent-primary-600"
+					/>
+					<span className="min-w-0 break-words">{title}</span>
+				</label>
+			))}
+		</fieldset>
+	);
+}
+
 /** The title of a question and its two answers. */
 function wordsOf(prompt: WorkItemPrompt): [string, string, string] {
 	switch (prompt.kind) {
+		case "column":
+			return ["Which column?", "Cancel", "Move"];
 		case "reopen":
 			return ["Reopen completed work?", "Cancel", "Reopen and continue"];
 		case "move":
@@ -76,10 +109,13 @@ function PromptDialog({
 	onAnswer,
 }: {
 	prompt: WorkItemPrompt;
-	onAnswer: (yes: boolean) => void;
+	onAnswer: (yes: boolean | number) => void;
 }) {
 	const noRef = useRef<HTMLButtonElement>(null);
 	const [title, no, yes] = wordsOf(prompt);
+	const [columnId, setColumnId] = useState(
+		prompt.kind === "column" ? prompt.columns[0].id : 0,
+	);
 	return (
 		<ModalDialog
 			title={title}
@@ -88,6 +124,9 @@ function PromptDialog({
 			initialFocusRef={noRef}
 		>
 			{"changed" in prompt && prompt.changed && <ChangedNote />}
+			{prompt.kind === "column" && (
+				<ColumnText {...prompt} chosen={columnId} onChoose={setColumnId} />
+			)}
 			{prompt.kind === "reopen" && <ReopenText {...prompt} />}
 			{prompt.kind === "move" && <MoveTaskText move={prompt.move} />}
 			{prompt.kind === "complete" && <CompleteText {...prompt} />}
@@ -102,7 +141,7 @@ function PromptDialog({
 				</button>
 				<button
 					type="button"
-					onClick={() => onAnswer(true)}
+					onClick={() => onAnswer(prompt.kind === "column" ? columnId : true)}
 					className={buttonPrimaryClass}
 				>
 					{yes}

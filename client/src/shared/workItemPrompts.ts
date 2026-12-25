@@ -10,6 +10,8 @@ export type CompletedAncestor = {
 	version: number;
 };
 
+export type ColumnCandidate = { id: number; title: string };
+
 type Named = { id: number; name: string };
 type TaskRef = { id: number; key: string | null; title: string };
 
@@ -51,6 +53,12 @@ export type EpicMove = {
 
 export type WorkItemPrompt =
 	| {
+			kind: "column";
+			columns: ColumnCandidate[];
+			/** The columns changed since the last answer. */
+			changed?: boolean;
+	  }
+	| {
 			kind: "reopen";
 			/** Nearest first. */
 			ancestors: CompletedAncestor[];
@@ -73,7 +81,8 @@ export type WorkItemPrompt =
 export type PendingPrompt = {
 	id: number;
 	prompt: WorkItemPrompt;
-	answer: (yes: boolean) => void;
+	/** A column question is answered with the column's id. */
+	answer: (yes: boolean | number) => void;
 };
 
 let lastId = 0;
@@ -99,11 +108,11 @@ export function subscribeToWorkItemPrompts(listener: () => void): () => void {
 /** Resolves to the answer, or null when nothing can show the question. */
 export function askWorkItemPrompt(
 	prompt: WorkItemPrompt,
-): Promise<boolean | null> {
+): Promise<boolean | number | null> {
 	if (!toast) return Promise.resolve(null);
 	return new Promise((resolve) => {
 		const id = ++lastId;
-		const answer = (yes: boolean) => {
+		const answer = (yes: boolean | number) => {
 			setPending(pending.filter((entry) => entry.id !== id));
 			resolve(yes);
 		};
