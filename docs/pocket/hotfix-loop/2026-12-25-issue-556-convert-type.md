@@ -8,7 +8,7 @@
 - Sync: off (AGENTS.md default)
 - Pacing: batch through all chunks (authorized 2026-12-25)
 
-## Acceptance Criteria (proposed 2026-12-25)
+## Acceptance Criteria (frozen 2026-12-25)
 
 | AC | Statement | Verified by | Source | Status | Evidence |
 |----|-----------|-------------|--------|--------|----------|
@@ -55,3 +55,5 @@
 - 2026-12-25 AC list reviewed (independent reviewer, no advisor tool): RETURNED. D7 conflicted with AC8; no rule for the status of a Done Task turned Epic; gaps in D3, D5, D6; AC5 missed the column refusals; C1 could not complete AC8. All applied above (D7 now needs no backfill; D9 added).
 - 2026-12-25 Revised list reviewed by a second reviewer: RETURNED (`done_at` would survive on a Task that is not Done, and count again). Fixed in AC3 and D3; its notes are in D7 (the record replaces the absence test; test both conversion chains and a deletion after conversion) and D9 (custom statuses). It found nothing that needs an owner decision.
 - 2026-12-25 Two returns, so the owner confirms the list (AGENTS.md, AC freeze). Not frozen. No product code changed.
+- 2026-12-25 AC1-AC8 and D1-D9 frozen as written. The product owner approved, relayed by the orchestrator: "setuju" ("agreed"), after a summary of the four conversions, the preview, what stays, D1, D2, D3 with the Backlog fallback, D4, D9 and the one new table without changes to old data. One PR of about 22 to 25 files is accepted; its template checkbox stays unchecked with that reason.
+- 2026-12-25 Orchestrator instructions for the chunks: test D7 with a chain of two conversions, a deletion after a conversion and a never-converted item; show with EXPLAIN on a populated own database that the feed lookup does not scan all cards; deleted cards' titles stay hidden in every activity reader; #472 part 1 adds `columns.retired_at`, so every column lookup here must exclude retired columns once `origin/main` has it.
