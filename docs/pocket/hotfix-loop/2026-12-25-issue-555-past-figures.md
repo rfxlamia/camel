@@ -25,7 +25,7 @@ Option A. A completed Task always counts, also in the newest 7 days and in `GET 
 | AC1 | A Task that was completed counts in the week it was completed, also after it is deleted, converted to an Epic or Subtask, restored or purged. This includes the newest week and `GET /metrics`. A later reopen of the Task by a member drops the completion, as for a Task that was never deleted. | integration test comparing metrics and history before and after; a reopen after restore | PASS | `metrics-past.integration.test.ts` 14 passed (delete, restore, reopen, Subtask and Epic and back, column deletion, purge) @ 3bcb4854 |
 | AC2 | Work in progress at the end of a past week stays the same after such a change. The newest week's work in progress, `wipCount` and lists show live work only. A hard delete of an already deleted row keeps its original deletion time. | same; a column deletion over an already deleted card | PASS | same suite: restored-week, first-time Task and column-deletion cases; 14 passed @ 3bcb4854 |
 | AC3 | Nothing is counted twice, also after delete and restore, or conversion there and back. | same | PASS | same suite: delete and restore twice, conversion and back; `flow-records.test.ts` 7 passed @ 3bcb4854 |
-| AC4 | Closed sprint results stay the same. Activity entries and their source stay the same after deletion, restore, conversion and purge of work items; no activity entry or ticket history returns a deleted card's title. | integration test comparing sprint history, both `/activity` feeds, the agent and chat activity readers | FAILING (owner question open: source after conversion) | title rule PASS @ cbdc98fd (feed, agent, chat, ticket history and sprint-history suites); not audited since; source after a later conversion is open, see "Open question (conversion and source)" |
+| AC4 | Closed sprint results stay the same. Activity entries stay the same after deletion, restore, conversion and purge of work items, and so does their source after deletion, restore and purge; the source of an entry after a later conversion is left to #556. No activity entry or ticket history returns a deleted card's title. | integration test comparing sprint history, both `/activity` feeds, the agent and chat activity readers | FAILING (owner question open: source after conversion) | title rule PASS @ cbdc98fd (feed, agent, chat, ticket history and sprint-history suites); not audited since; source after a later conversion is open, see "Open question (conversion and source)" |
 | AC5 | Tasks deleted before this change are treated the same way as far as their rows allow, and the migration does not rewrite stored rows. | integration test on rows deleted without any new record; migration run twice | PASS | same suite: rows deleted without a period; schema objects dropped, deleted rows seeded, `make db-migrate` twice: `cards` checksum unchanged and 0 periods @ 3bcb4854 |
 
 Restore, conversion and purge do not exist yet, so they are proved with rows changed directly in the test database.
@@ -61,9 +61,13 @@ For the follow-ups:
 
 Deleting a board column or an agent board hard-deletes its cards, and `card_events` cascades (`schema.sql:29-31`), so those feed entries disappear. This predates the branch, #557 leaves column deletion out of scope, and #472 replaces it with retiring columns. Past figures are already kept for these deletions. Does the owner accept that AC4 covers delete, restore, conversion and purge of work items, and leaves column and agent-board deletion to #472 (recommended)? A fix here would change a foreign key, which is not additive.
 
-## Open question (conversion and source, AC4)
+## Open question (conversion and source, AC4; answered: moved to #556)
 
 The unified feed derives an entry's `source` from the card's current column, as on main. After a conversion that places or unplaces a card, earlier entries can change source: an Epic's entries read `board` once it becomes a placed Task. No product code converts items yet (#556), and no client reads `/activity/unified`. The periods cannot settle it, because a Subtask can be placed on a board. An exact fix stores the placement on each new `card_events` row (additive column and trigger). Recommended: amend AC4 to leave the source after a conversion to #556.
+
+## Amendments
+
+- 2026-12-25 AC4: the source of an entry after a later conversion is left to #556, where it is recorded as an acceptance criterion. Owner: "pindahkan soal label asal ke #556" ("move the source label question to #556"), relayed by the orchestrator.
 
 ## Why a table and triggers (design question, 2026-12-25)
 
