@@ -40,6 +40,7 @@ import {
 	trackerMilestonesRouter,
 	trackerPhasesRouter,
 	trackerProjectsRouter,
+	trackerRestoreRouter,
 	trackerSprintsRouter,
 	trackerSubtasksRouter,
 	trackerTrashRouter,
@@ -136,6 +137,7 @@ api.use("/workspaces/:workspaceId", trackerSubtasksRouter);
 api.use("/workspaces/:workspaceId", trackerConvertRouter);
 api.use("/workspaces/:workspaceId", trackerDeleteRouter);
 api.use("/workspaces/:workspaceId", trackerTrashRouter);
+api.use("/workspaces/:workspaceId", trackerRestoreRouter);
 api.use("/workspaces/:workspaceId", trackerEstimatesRouter);
 api.use("/workspaces/:workspaceId", trackerVocabulariesRouter);
 api.use("/workspaces/:workspaceId", focusSessionRouter);

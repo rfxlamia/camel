@@ -59,7 +59,8 @@ export type Converted = {
 const columnAfter = ({ card, columnId }: Change) =>
 	columnId === undefined ? card.column_id : columnId;
 
-const permit = (trx: DBTransaction, ids: number[]) =>
+/** Lets this transaction change the type of exactly these cards. */
+export const permit = (trx: DBTransaction, ids: number[]) =>
 	sql`SELECT set_config('camel.convert_cards', ${ids.join(",")}, true)`.execute(
 		trx,
 	);

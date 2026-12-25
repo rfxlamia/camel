@@ -8,6 +8,7 @@ export { trackerItemsRouter } from "./tracker-items.js";
 export { trackerMilestonesRouter } from "./tracker-milestones.js";
 export { trackerPhasesRouter } from "./tracker-phases.js";
 export { trackerProjectsRouter } from "./tracker-projects.js";
+export { trackerRestoreRouter } from "./tracker-restore.js";
 export { trackerSprintsRouter } from "./tracker-sprints.js";
 export { trackerSubtasksRouter } from "./tracker-subtasks.js";
 export { trackerTrashRouter } from "./tracker-trash.js";

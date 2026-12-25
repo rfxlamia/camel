@@ -2083,6 +2083,9 @@ CREATE INDEX IF NOT EXISTS idx_cards_old_deleted
 CREATE INDEX IF NOT EXISTS idx_card_flow_absences_left
   ON card_flow_absences (workspace_id, left_at);
 
+-- The sprint a deletion took a card out of, so a restore can say so.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS left_sprint_id INTEGER;
+
 CREATE OR REPLACE FUNCTION cards_group_deletion() RETURNS trigger
 LANGUAGE plpgsql AS $cards_group_deletion$
 DECLARE
@@ -2094,12 +2097,15 @@ BEGIN
       NEW.old_deleted_at := OLD.deleted_at;
     END IF;
     NEW.delete_group := NULL;
+    NEW.left_sprint_id := NULL;
   ELSIF OLD.deleted_at IS NULL THEN
     IF made IS NULL THEN
       made := gen_random_uuid()::text;
       PERFORM set_config('camel.delete_group', made, true);
     END IF;
     NEW.delete_group := made::uuid;
+    -- Read from OLD: cards_leave_sprint empties NEW after this trigger.
+    NEW.left_sprint_id := OLD.sprint_id;
   END IF;
   RETURN NEW;
 END $cards_group_deletion$;

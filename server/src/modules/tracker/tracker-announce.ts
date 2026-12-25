@@ -26,7 +26,8 @@ export async function announceChanged(
 						payload: { key: `${prefix}-${number}`, ...under },
 					}
 				: {
-						type: "tracker.updated",
+						// A restored List item comes back to the List.
+						type: joined ? "tracker.created" : "tracker.updated",
 						actor,
 						trackerItemId: id,
 						payload: under,

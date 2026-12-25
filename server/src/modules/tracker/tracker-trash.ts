@@ -4,11 +4,14 @@ import { sql } from "kysely";
 import { formatCardKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
-import { groupOf, selectTrash, TRASH_DAYS } from "./tracker-trash-read.js";
+import {
+	DELETIONS,
+	groupOf,
+	selectTrash,
+	TRASH_DAYS,
+} from "./tracker-trash-read.js";
 
 export const trackerTrashRouter = Router({ mergeParams: true });
-
-const DELETIONS = ["delete", "tracker_item_deleted", "tracker_epic_deleted"];
 
 type Deletion = {
 	cardId: number | null;
