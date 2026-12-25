@@ -67,3 +67,4 @@
 - 2026-12-25 hardening plan review: no CRITICAL (the reviewer's WARNING, a post-save overwrite, and the INFO on declaration order taken). Verify: WeeklyHoursField 3, CapacityPanel 7, WorkloadSection 21, capacity-router 45, workload-router 10 passed; make typecheck and make check passed.
 - 2026-12-25 AC audit on a780d6d9 (after the hardening): AC1-AC8 all MET.
 - 2026-12-25 browser check (own database, made-up data) found assignment warnings squeezing member names to "May..." in both pickers. Plan review APPROVED; the tag now sits under the name. Verified in the browser; board, tracker and shared client suites 2115 passed.
+- 2026-12-25 final audit on 16c35660 (last code commit ee8c6620): AC1-AC8 all MET. make test-gate passed on that HEAD (server 2007 passed, 92 skipped; client 3870 passed); make check and make typecheck passed.
