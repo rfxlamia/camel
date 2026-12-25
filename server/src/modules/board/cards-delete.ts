@@ -1,12 +1,9 @@
 import { Router } from "express";
-import { sql } from "kysely";
 import { db } from "../../db/kysely.js";
-import { domainBus, EVENTS } from "../../events.js";
 import {
 	type AttachmentPair,
 	getAttachmentStorage,
 } from "../../lib/attachment-storage.js";
-import { recordActivity } from "../../lib/helpers.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -14,6 +11,7 @@ import { optionalVersion } from "../../validators/schemas.js";
 import { cardIdParam } from "./board-schemas.js";
 import { removeAttachmentPairsBestEffort } from "./card-attachment-cleanup.js";
 import { publishCardWorkspaceEvent } from "./card-events.js";
+import { announceCardDeleted, softDeleteCard } from "./card-soft-delete.js";
 import { lockBoardCard } from "./require-board-card.js";
 
 export const cardsDeleteRouter = Router({ mergeParams: true });
@@ -34,12 +32,7 @@ cardsDeleteRouter.delete(
 		type DeleteResult =
 			| { kind: "not_found" }
 			| { kind: "conflict" }
-			| {
-					kind: "ok";
-					title: string;
-					column_id: number | null;
-					attachmentPairs: AttachmentPair[];
-			  };
+			| { kind: "ok"; attachmentPairs: AttachmentPair[] };
 
 		const result: DeleteResult = await db.transaction().execute(async (trx) => {
 			await setSprintLogActor(trx, req.user!);
@@ -49,37 +42,13 @@ cardsDeleteRouter.delete(
 				return { kind: "conflict" };
 			}
 
-			const attachments = await trx
-				.selectFrom("attachments")
-				.select(["thumbnail_path", "original_path"])
-				.where("card_id", "=", id)
-				.execute();
-			await trx.deleteFrom("attachments").where("card_id", "=", id).execute();
-			const row = await trx
-				.updateTable("cards")
-				.set({ deleted_at: sql`now()` })
-				.where("id", "=", id)
-				.where("workspace_id", "=", workspaceId)
-				.where("deleted_at", "is", null)
-				.returning(["title", "column_id"])
-				.executeTakeFirst();
-			if (!row) return { kind: "not_found" };
-
-			await recordActivity(trx, req.user!, workspaceId, "delete", {
-				fromColumnId: row.column_id,
-				payload: { cardTitle: row.title },
+			const deleted = await softDeleteCard(trx, {
+				workspaceId,
+				actor: req.user!,
+				cardId: id,
 			});
-			return {
-				kind: "ok",
-				title: row.title,
-				column_id: row.column_id,
-				attachmentPairs: attachments.map(
-					({ thumbnail_path, original_path }) => ({
-						thumbnailPath: thumbnail_path,
-						originalPath: original_path,
-					}),
-				),
-			};
+			if (!deleted) return { kind: "not_found" };
+			return { kind: "ok", attachmentPairs: deleted.attachmentPairs };
 		});
 
 		if (result.kind === "not_found") {
@@ -97,12 +66,7 @@ cardsDeleteRouter.delete(
 			actor: req.user!,
 			cardId: id,
 		});
-		domainBus.emit(EVENTS.CARD_DELETED, {
-			type: EVENTS.CARD_DELETED,
-			workspaceId,
-			actorId: req.user!.id,
-			payload: { cardId: id },
-		});
+		announceCardDeleted({ workspaceId, actor: req.user!, cardId: id });
 		void removeAttachmentPairsBestEffort(
 			getAttachmentStorage(),
 			result.attachmentPairs,

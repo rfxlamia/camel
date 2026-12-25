@@ -50,6 +50,7 @@ import {
 	setupCollabFixture,
 } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
 
@@ -179,6 +180,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("an Epic's state", () => {
 			[fx.workspaceId],
 		);
 		doneColumn = row.id;
+		await insertSpareColumns(fx.workspaceId);
 	});
 
 	afterAll(async () => {

@@ -1,7 +1,9 @@
 // #410: the log of a running sprint records its Tasks' estimates, on every path.
 // Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-estimate-log.integration.test.ts
+
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 
 const { currentUser, mockPublishEvent } = vi.hoisted(() => ({
 	currentUser: { id: 0, username: "", displayName: "" },
@@ -296,9 +298,12 @@ describe.runIf(process.env.RUN_INTEGRATION)(
 				h.post(`/cards/${child.id}/move`, { toColumnId: column, index: 0 }),
 			);
 			await start();
-			expect(await added(() => remove(`/columns/${column}`, adi))).toEqual([
-				["estimated", null, 1, adi.id],
-			]);
+			expect(
+				await added(() => {
+					h.as(adi);
+					return ok(deleteColumnAndCards(h.app, h.at(`/columns/${column}`)));
+				}),
+			).toEqual([["estimated", null, 1, adi.id]]);
 		});
 
 		it("writes nothing when the estimate stays, or the sprint does not run", async () => {

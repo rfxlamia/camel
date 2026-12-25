@@ -1,7 +1,9 @@
 // Integration coverage for transactional column delete status remapping.
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 import "dotenv/config";
 import { describe, expect, it } from "vitest";
 import { derivePrefix, formatKey } from "../../core/tracker-key.js";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import {
 	addCard,
 	app,
@@ -21,7 +23,7 @@ installDatabaseHooks();
 describe.skipIf(!process.env.RUN_INTEGRATION)(
 	"column delete — status remap and events",
 	() => {
-		it("keeps surviving card statuses, cascades deleted-column cards, and publishes events", async () => {
+		it("keeps surviving card statuses, soft-deletes deleted-column cards, and publishes events", async () => {
 			const [backlog, todo, doing, done] = await insertColumns([
 				{ title: "Backlog", position: 1000, isDone: false },
 				{ title: "Todo", position: 2000, isDone: false },
@@ -37,13 +39,14 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			const beforeBacklog = await readCard(backlogCard);
 			const beforeDoing = await readCard(doingCard);
 
-			const response = await request(app).delete(
+			const response = await deleteColumnAndCards(
+				app,
 				`/api/workspaces/${WORKSPACE_ID}/columns/${todo}`,
 			);
 			expect(response.status).toBe(204);
 
 			const deletedTodoCard = await pool.query(
-				"SELECT 1 FROM cards WHERE id = $1",
+				"SELECT 1 FROM cards WHERE id = $1 AND deleted_at IS NULL",
 				[todoCard],
 			);
 			expect(deletedTodoCard.rows).toHaveLength(0);
@@ -74,6 +77,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("announces each deleted card after the commit (#409, S3.9)", async () => {
+			await insertSpareColumns(WORKSPACE_ID);
 			const [todo, doing] = await insertColumns([
 				{ title: "Todo", position: 1000, isDone: false },
 				{ title: "Doing", position: 2000, isDone: false },
@@ -104,15 +108,15 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			const left: number[] = [];
 			mockPublishEvent.mockImplementation(async () => {
 				const cards = await pool.query(
-					"SELECT 1 FROM cards WHERE column_id = $1",
+					"SELECT 1 FROM cards WHERE column_id = $1 AND deleted_at IS NULL",
 					[todo],
 				);
 				left.push(cards.rows.length);
 			});
-			const response = await request(app)
-				.delete(`/api/workspaces/${WORKSPACE_ID}/columns/${todo}`)
-				.then((res) => res)
-				.finally(() => mockPublishEvent.mockResolvedValue(undefined));
+			const response = await deleteColumnAndCards(
+				app,
+				`/api/workspaces/${WORKSPACE_ID}/columns/${todo}`,
+			).finally(() => mockPublishEvent.mockResolvedValue(undefined));
 			expect(response.status).toBe(204);
 			const deleted = (cardId: number, keyNumber: number) => ({
 				type: "card.deleted",

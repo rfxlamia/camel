@@ -2,6 +2,7 @@
 // Requires PostgreSQL. Gated: RUN_INTEGRATION=1
 // Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-subtask-writes.integration.test.ts
 // Subtask moves, deletes, refused fields and own metadata (#476).
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 import "dotenv/config";
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,6 +44,7 @@ vi.mock("../../auth.js", async (importOriginal) => {
 import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
 import { waitUntilBlockedBy } from "../../lib/activity-atomicity.test-support.js";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import {
 	createSubtaskHarness,
 	type Item,
@@ -206,23 +208,32 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtask writes", () => {
 		});
 
 		it("refuses to delete a column that holds a Task with Subtasks", async () => {
+			await insertSpareColumns(h.fx.workspaceId);
 			const doing = await h.insertColumn("Doing");
 			await h.post(`/cards/${child.id}/move`, { toColumnId: doing, index: 0 });
 			mockPublishEvent.mockClear();
-			const refused = await remove(`/columns/${h.fx.columnId}`);
+			const refused = await deleteColumnAndCards(
+				h.app,
+				h.at(`/columns/${h.fx.columnId}`),
+			);
 			expect(refused.status).toBe(409);
 			expect(refused.body).toEqual({
 				error:
-					"This column has tasks with Subtasks. Move those tasks to another column first.",
+					"A task with Subtasks cannot be deleted here. Check it to move it.",
 				code: "column_has_parent_tasks",
 			});
 			expect(await isLive(parent.id)).toBe(true);
 			expect(await isLive(child.id)).toBe(true);
 			expect(mockPublishEvent).not.toHaveBeenCalled();
 			// The Subtask's own column goes, as it does for a Task.
-			expect((await remove(`/columns/${doing}`)).status).toBe(204);
-			expect(await h.stored(child.id)).toBeUndefined();
-			expect((await remove(`/columns/${h.fx.columnId}`)).status).toBe(204);
+			expect(
+				(await deleteColumnAndCards(h.app, h.at(`/columns/${doing}`))).status,
+			).toBe(204);
+			expect(await isLive(child.id)).toBe(false);
+			expect(
+				(await deleteColumnAndCards(h.app, h.at(`/columns/${h.fx.columnId}`)))
+					.status,
+			).toBe(204);
 		});
 
 		it("keeps Subtasks under their Task when the project goes", async () => {
@@ -314,6 +325,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtask writes", () => {
 		});
 
 		it("follows a changed column role", async () => {
+			await insertSpareColumns(h.fx.workspaceId);
 			const res = await h.patch(`/columns/${h.fx.columnId}`, {
 				statusRole: "in_progress",
 			});

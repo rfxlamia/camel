@@ -127,6 +127,7 @@ async function loadDoneTargetInputs(
 				"status_role",
 			])
 			.where("workspace_id", "=", workspaceId)
+			.where("retired_at", "is", null)
 			.orderBy("board_id", "asc")
 			.orderBy("position", "asc")
 			.orderBy("id", "asc")

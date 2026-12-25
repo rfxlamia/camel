@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import {
 	addCard,
 	app,
@@ -131,6 +132,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("preserves null timestamps when a first column leaves Done", async () => {
+			await insertSpareColumns(WORKSPACE_ID);
 			const [finished, todo] = await insertColumns([
 				{
 					title: "Finished",
@@ -175,6 +177,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("starts a preexisting-done card when leaving a non-first Done column", async () => {
+			await insertSpareColumns(WORKSPACE_ID);
 			const [, finished] = await insertColumns([
 				{ title: "Inbox", position: 1000, isDone: false },
 				{ title: "Finished", position: 2000, isDone: true, statusRole: "todo" },
