@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useShowToast } from "../../shared/ToastContext";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import {
@@ -6,6 +6,7 @@ import {
 	InviteMemberSection,
 	ManageMembersSection,
 	SettingsSection,
+	subscribeMembers,
 } from "../settings";
 import { WorkloadSection } from "./WorkloadSection";
 
@@ -15,6 +16,17 @@ export function TeamPage() {
 		useWorkspace();
 	const showToast = useShowToast();
 	const [membersRefreshKey, setMembersRefreshKey] = useState(0);
+	const [reloadKey, setReloadKey] = useState(0);
+	const surface = useRef({});
+
+	useEffect(
+		() =>
+			subscribeMembers(surface.current, () => {
+				setReloadKey((key) => key + 1);
+			}),
+		[],
+	);
+
 	if (activeWorkspaceId === null) return null;
 	return (
 		<div className="mx-auto max-w-6xl space-y-8 p-6 md:p-8">
@@ -26,6 +38,7 @@ export function TeamPage() {
 					Members
 				</h2>
 				<InviteMemberSection
+					fieldId="team-invite-member"
 					onInvited={() => setMembersRefreshKey((key) => key + 1)}
 				/>
 				<InviteLinkSection />
@@ -43,7 +56,7 @@ export function TeamPage() {
 					</SettingsSection>
 				)}
 			</section>
-			<WorkloadSection workspaceId={activeWorkspaceId} />
+			<WorkloadSection workspaceId={activeWorkspaceId} reloadKey={reloadKey} />
 		</div>
 	);
 }

@@ -1,4 +1,11 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CapacityReport, WorkspaceWorkload } from "./workloadTypes";
 
@@ -240,6 +247,48 @@ describe("TeamPage", () => {
 		expect(screen.queryByRole("button", { name: "Make owner" })).toBeNull();
 		expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 		expect(mocks.getInviteLink).not.toHaveBeenCalled();
+	});
+
+	it("drops a removed member from workload and availability", async () => {
+		const remaining = WORKLOAD.members[0];
+		if (!remaining) throw new Error("fixture missing");
+		let releaseReload: (value: WorkspaceWorkload) => void = () => {};
+		const reloaded = new Promise<WorkspaceWorkload>((resolve) => {
+			releaseReload = resolve;
+		});
+		mocks.get.mockReset();
+		mocks.get.mockResolvedValueOnce(WORKLOAD).mockReturnValueOnce(reloaded);
+		mocks.removeWorkspaceMember.mockResolvedValue(undefined);
+		render(<TeamPage />);
+
+		expect(
+			await screen.findByRole("button", { name: "Carol open items" }),
+		).toBeTruthy();
+		expect(screen.getByRole("heading", { name: "Availability" })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+		const dialog = screen.getByRole("dialog", { name: /Remove Member User/ });
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: "Confirm remove" }),
+		);
+		await waitFor(() => {
+			expect(screen.queryByText("Member User")).toBeNull();
+		});
+		await waitFor(() => {
+			expect(mocks.get).toHaveBeenCalledTimes(2);
+		});
+		expect(screen.queryByText("Loading workload...")).toBeNull();
+		expect(screen.getByRole("heading", { name: "Availability" })).toBeTruthy();
+
+		releaseReload({ members: [remaining], unassigned: 2 });
+
+		await waitFor(() => {
+			expect(
+				screen.queryByRole("button", { name: "Carol open items" }),
+			).toBeNull();
+		});
+		expect(screen.getByText("2 unassigned")).toBeTruthy();
+		expect(mocks.get).toHaveBeenCalledTimes(2);
+		expect(mocks.getCapacity).toHaveBeenCalledTimes(2);
 	});
 
 	it("keeps Members and Workload visible before the workspace record loads", () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SegmentedControl } from "../../shared/SegmentedControl";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { canEditWorkspaceSettings } from "../settings";
@@ -25,8 +25,17 @@ const WEEKS: { value: CapacityWeek; label: string }[] = [
 ];
 
 /** Open work per member, with the week's availability beside it (#563). */
-export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
+export function WorkloadSection({
+	workspaceId,
+	reloadKey = 0,
+}: {
+	workspaceId: number;
+	reloadKey?: number;
+}) {
 	const [state, setState] = useState<LoadState>({ status: "loading" });
+	// null until a response is applied, so the first load is never a quiet one.
+	const loadedWorkspaceId = useRef<number | null>(null);
+	const seenReloadKey = useRef(reloadKey);
 	const { settings, activeWorkspace, user } = useWorkspace();
 	// undefined until settings load: never fall back to a default limit here.
 	const inProgressLimit = settings.workloadInProgressLimit;
@@ -41,19 +50,31 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 
 	useEffect(() => {
 		let ignore = false;
-		setState({ status: "loading" });
+		// Read reloadKey so a member change refetches without a loading flash.
+		const quiet =
+			loadedWorkspaceId.current === workspaceId && Number.isFinite(reloadKey);
+		if (!quiet) setState({ status: "loading" });
 		workloadApi
 			.get(workspaceId)
 			.then((data) => {
-				if (!ignore) setState({ status: "ready", data });
+				if (ignore) return;
+				loadedWorkspaceId.current = workspaceId;
+				setState({ status: "ready", data });
 			})
 			.catch(() => {
-				if (!ignore) setState({ status: "error" });
+				if (ignore || quiet) return;
+				setState({ status: "error" });
 			});
 		return () => {
 			ignore = true;
 		};
-	}, [workspaceId]);
+	}, [workspaceId, reloadKey]);
+
+	useEffect(() => {
+		if (seenReloadKey.current === reloadKey) return;
+		seenReloadKey.current = reloadKey;
+		void capacity.reload();
+	}, [reloadKey, capacity.reload]);
 
 	return (
 		<div className="space-y-8">

@@ -15,6 +15,7 @@ export {
 	default as ManageMembersSection,
 	type ManageMembersSectionProps,
 } from "./ManageMembersSection";
+export { subscribeMembers } from "./memberSurfaceSync";
 export { PasswordSettings } from "./PasswordSettings";
 export {
 	SettingsModalProvider,
