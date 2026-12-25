@@ -164,5 +164,57 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				expect(e.cardTitle).toBe("Board card");
 			}
 		});
+
+		it("stays the same when a card is deleted or becomes an Epic (#555)", async () => {
+			await seedMerged();
+			const card = await idFor(
+				"SELECT id FROM cards WHERE workspace_id = $1 AND key_number = 1",
+				[WORKSPACE_ID],
+			);
+			// A second board card, to delete first and convert after.
+			const other = await idFor(
+				`INSERT INTO cards (workspace_id, column_id, title, position, status_id, key_number)
+				 SELECT workspace_id, column_id, 'Other card', 3072, status_id, 3 FROM cards WHERE id = $1
+				 RETURNING id`,
+				[card],
+			);
+			await insertEvent("comment_added", card, { commentId: 1 });
+			await insertEvent("create", other, { cardTitle: "Other card" });
+			// Entries that recorded the old title must not fall back to it.
+			await pool.query(
+				"UPDATE cards SET title = title || ', renamed' WHERE id = ANY($1)",
+				[[card, other]],
+			);
+			const project = await idFor(
+				"INSERT INTO tracker_projects (workspace_id, name, position) VALUES ($1, 'P', 1) RETURNING id",
+				[WORKSPACE_ID],
+			);
+			const feeds = async () => {
+				const base = `/workspaces/${WORKSPACE_ID}/activity`;
+				const board = await request(app).get(base);
+				const unified = await request(app).get(`${base}/unified`);
+				expect([board.status, unified.status]).toEqual([200, 200]);
+				return { board: board.body, unified: unified.body };
+			};
+			const remove = (id: number) =>
+				pool.query("UPDATE cards SET deleted_at = now() WHERE id = $1", [id]);
+			// As a conversion will leave it (#556); the type is fixed until then.
+			const toEpic = (id: number) =>
+				pool.query(
+					`BEGIN;
+					 ALTER TABLE cards DISABLE TRIGGER cards_check_epic;
+					 UPDATE cards SET item_type = 'epic', column_id = NULL, project_id = ${project} WHERE id = ${id};
+					 ALTER TABLE cards ENABLE TRIGGER cards_check_epic;
+					 COMMIT`,
+				);
+			const before = await feeds();
+
+			await toEpic(card);
+			await remove(other);
+			expect(await feeds()).toEqual(before);
+			await remove(card);
+			await toEpic(other);
+			expect(await feeds()).toEqual(before);
+		});
 	},
 );

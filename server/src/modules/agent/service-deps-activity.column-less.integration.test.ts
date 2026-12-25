@@ -159,5 +159,19 @@ describe.skipIf(!runIntegration)(
 			const items = await activityDeps.fetchActivityEvents!(WORKSPACE_ID, 50);
 			expect(items.map((i) => i.type)).toEqual(["create"]);
 		});
+
+		it("keeps the card title on events of a deleted card (#555)", async () => {
+			const board = fixture.boardIds[1]!;
+			await pool.query(
+				"INSERT INTO card_events (workspace_id, card_id, actor_id, event_type, payload) VALUES ($1, $2, $3, 'comment_added', '{}')",
+				[WORKSPACE_ID, board, USER_ID],
+			);
+			await pool.query("UPDATE cards SET deleted_at = now() WHERE id = $1", [
+				board,
+			]);
+
+			const items = await activityDeps.fetchActivityEvents!(WORKSPACE_ID, 50);
+			expect(items.map((i) => i.cardTitle)).toEqual(["Card 2"]);
+		});
 	},
 );

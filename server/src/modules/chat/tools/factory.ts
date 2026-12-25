@@ -50,9 +50,7 @@ async function defaultFetchActivityEvents(
 ): Promise<ActivityItem[]> {
 	const rows = await db
 		.selectFrom("card_events as e")
-		.leftJoin("cards as c", (join) =>
-			join.onRef("c.id", "=", "e.card_id").on("c.deleted_at", "is", null),
-		)
+		.leftJoin("cards as c", "c.id", "e.card_id")
 		.select([
 			"e.event_type",
 			"e.payload",

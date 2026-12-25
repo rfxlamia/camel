@@ -506,7 +506,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 
 			expect(events.map((e) => [e.source, e.eventType, e.title])).toEqual([
 				["tracker", "tracker_project_created", "Roadmap"],
-				["board", "tracker_item_updated", "Gone"],
+				// A deleted card keeps its current title (#555).
+				["board", "tracker_item_updated", "item-2"],
 				["board", "tracker_item_updated", "item-1"],
 				["board", "tracker_item_created", "item-1"],
 				["tracker", "tracker_item_updated", "item-26"],

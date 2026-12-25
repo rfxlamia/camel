@@ -161,11 +161,15 @@ export async function getUnifiedWorkspaceActivity(
 	limit: number,
 ): Promise<UnifiedActivityEvent[]> {
 	// One table: source is "tracker" for item-less events and column-less items,
-	// otherwise "board". The source join keeps soft-deleted cards so their events
-	// do not flip to "tracker"; only the title join hides them.
+	// otherwise "board". A deleted card keeps its source and title, and so does a
+	// card that left the board later: `card_flow_absences` says it was on it then
+	// (#555).
 	const result = await sql<UnifiedActivityRow>`
 		SELECT
-			CASE WHEN c.id IS NULL OR c.column_id IS NULL
+			CASE WHEN (c.id IS NULL OR c.column_id IS NULL) AND NOT EXISTS (
+					SELECT 1 FROM card_flow_absences a
+					WHERE a.card_id = e.card_id AND e.created_at < a.left_at
+				)
 				THEN 'tracker' ELSE 'board' END AS source,
 			e.id,
 			e.event_type,
@@ -173,7 +177,7 @@ export async function getUnifiedWorkspaceActivity(
 			e.created_at,
 			u.username,
 			u.display_name,
-			CASE WHEN c.deleted_at IS NULL THEN c.title END AS current_title,
+			c.title AS current_title,
 			fc.title AS from_column_title,
 			tc.title AS to_column_title
 		FROM card_events e
