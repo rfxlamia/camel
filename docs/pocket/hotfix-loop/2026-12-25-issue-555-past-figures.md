@@ -7,37 +7,22 @@
 - Education: implement-by-agent (AGENTS.md has no `## Pocket Education` section)
 - Sync: off (user authorization 2026-12-25)
 - Pacing: batch through all chunks (user authorization 2026-12-25)
-- State: **stopped before the AC freeze**, waiting for the owner (see "Open question"). No product code is changed.
 
-## Acceptance Criteria (from the issue)
+## Owner decision (2026-12-25)
+
+Option A. A completed Task always counts, also in the newest 7 days and in `GET /metrics`, after it is deleted or converted. "Current shows live work only" means work in progress, the WIP count and lists. Reopening a Task still removes its completion, as today.
+
+## Acceptance Criteria (frozen 2026-12-25)
 
 | AC | Statement | Verified by | Status | Evidence |
 |----|-----------|-------------|--------|----------|
-| AC1 | A Task that was completed counts in the week it was completed, also after it is deleted, converted to an Epic or Subtask, restored or purged. | integration test comparing metrics and history before and after | FAILING | — |
-| AC2 | Work in progress at the end of a past week stays the same after such a change. The current week and the current counts show live work only. | same | FAILING | — |
+| AC1 | A Task that was completed counts in the week it was completed, also after it is deleted, converted to an Epic or Subtask, restored or purged. This includes the newest week and `GET /metrics`. A later reopen of the Task by a member drops the completion, as for a Task that was never deleted. | integration test comparing metrics and history before and after; a reopen after restore | FAILING | — |
+| AC2 | Work in progress at the end of a past week stays the same after such a change. The newest week's work in progress, `wipCount` and lists show live work only. A hard delete of an already deleted row keeps its original deletion time. | same; a column deletion over an already deleted card | FAILING | — |
 | AC3 | Nothing is counted twice, also after delete and restore, or conversion there and back. | same | FAILING | — |
-| AC4 | Closed sprint results and the activity feed stay the same. | integration test comparing sprint history and both feeds | FAILING | — |
-| AC5 | Tasks deleted before this change are treated the same way as far as their rows allow, and the migration does not rewrite stored rows. | integration test on rows deleted without the triggers; migration run twice | FAILING | — |
+| AC4 | Closed sprint results and the activity feed stay the same. | integration test comparing sprint history, both `/activity` feeds and the agent activity reader | FAILING | — |
+| AC5 | Tasks deleted before this change are treated the same way as far as their rows allow, and the migration does not rewrite stored rows. | integration test on rows deleted without any new record; migration run twice | FAILING | — |
 
-Readings taken from the issue text:
-
-- AC2 says "The current week and the current counts show live work only". The newest 7-day bucket (the weeks are rolling buckets that end now, `core/metrics.ts`) therefore shows only live Tasks, completions included. AC1 applies to past weeks, which is what the issue's Problem section describes. A Task completed and deleted within the last 7 days leaves the newest bucket and counts again once that week is past. The PR body states this so the owner can change it.
-- `GET /metrics` follows the same rule: a completion older than 7 days is a past figure, a newer one counts only while the Task is live. `wipCount` and every list stay live-only.
-- Restore, conversion and purge do not exist yet, so they are proved with rows changed directly in the test database.
-
-## Open question (blocks the freeze)
-
-Does a Task completed in the newest week keep counting there after it is deleted?
-
-- **A (recommended):** yes. Completions always count, also in the newest bucket and in `GET /metrics`. "The current week and the current counts show live work only" then means work in progress, `wipCount` and lists. A before/after comparison holds for a fresh completion, and no 7-day cutoff is needed. Cost: deleting a Task finished by mistake does not remove it from this week's throughput.
-- **B:** no. The newest bucket shows live Tasks only, completions included. Because the buckets are rolling, such a completion disappears and reappears 7 days later.
-
-The first reading bullet and the "Newest week" counting rule below describe B and change if A is chosen.
-
-Two corrections from the second review apply to both:
-
-- A reopen made by a member while the Task counts drops the recorded completion, as it does for a Task that was never deleted. Only a `done_at` cleared by the return write itself keeps it. The trigger marks the recorded completions as superseded.
-- A period starts at `OLD.deleted_at` when it is set, also on a hard delete of a row deleted before this change (column or agent-board deletion). This needs its own test.
+Restore, conversion and purge do not exist yet, so they are proved with rows changed directly in the test database.
 
 ## Design
 
@@ -52,9 +37,13 @@ Recording:
 
 Counting rules (one record per card, so nothing counts twice):
 
-- Completion: the live Task's `done_at`, unless it is empty or falls inside a period in which the card did not count; then the latest recorded `done_at`. So a restore that clears `done_at` keeps the completion, and completing it again moves the one completion.
+- Completion: the live Task's `done_at`, unless it is empty or falls inside a period in which the card did not count; then the latest recorded `done_at`. So a restore that clears `done_at` keeps the completion, and completing it again moves the one completion. A reopen made while the Task counts marks the recorded completions as superseded, so they no longer apply.
 - WIP at the end of a past week: not counted inside a recorded period. Otherwise judged from the first record taken after that moment, or from the live row when there is none.
-- Newest week and `wipCount`: live Tasks only.
+- A period starts at `deleted_at` when the row has one, also on a hard delete of a row deleted before this change.
+- Newest week's WIP and `wipCount`: live Tasks only. Completions need no cutoff.
+- Lead and cycle time take `created_at`, `started_at` and `done_at` from the same source as the completion.
+- A Task has one completion: completing it again after a restore moves it to the new week. A reopen while the item is a Subtask or Epic does not drop it.
+- Pin in tests: after delete, restore and reopen, earlier week ends do not show the Task as WIP; a first-time Task adds nothing to past weeks.
 
 For the follow-ups:
 
@@ -66,7 +55,7 @@ For the follow-ups:
 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
-| C1 | Past metrics include soft-deleted Tasks: shared timeline reader, metrics rules, three call sites | — | AC1, AC2, AC3, AC5 | TODO | — |
+| C1 | Past metrics include soft-deleted Tasks: shared timeline reader, metrics rules, three call sites | — | AC1, AC2, AC3, AC5 | IN_PROGRESS | — |
 | C2 | Absence table and triggers: restore, conversion and hard delete keep past figures | AC1, AC2, AC3, AC5 | — | TODO | — |
 | C3 | All feeds keep their entry set, titles and source for deleted and converted items; prove closed sprint results | AC4 | — | TODO | — |
 
@@ -77,3 +66,6 @@ For the follow-ups:
 - 2026-12-25 Revised AC list reviewed by a second reviewer: RETURNED (current-week reading, later reopen, hard delete of an already deleted row). Two returns, so the owner decides (AGENTS.md, AC freeze).
 - 2026-12-25 C1 plan reviewed (APPROVED round 1, no CRITICAL), not implemented. Plan: (1) `core/metrics.ts`: optional `absences: {from, to|null}[]` on `CardTimestamps`; a card with an open absence is gone; wipCount and the newest bucket's WIP exclude it, a past bucket end E excludes from <= E < to; under reading B a gone card's completion of the last 7 days does not count. (2) `lib/flow-timeline.ts` `readFlowTimeline`: board Tasks, soft-deleted included, `deleted_at` as an open absence. (3) Use it in `modules/board/metrics.ts`, `modules/agent/service-deps-activity.ts` and `modules/chat/tools/factory.ts`; `hasData` follows the completion rule. (4) Unit and gated integration tests first.
 - C1 review warnings to apply: update `modules/board/metrics.test.ts`, which pins the old query; do not count a `done_at` that falls inside an absence; keep the completion rule out of the WIP test, with a unit case.
+- 2026-12-25 The owner chose A. The AC list above replaces the returned one and goes to a fresh reviewer.
+- 2026-12-25 advisor approval (independent reviewer, APPROVED): the five criteria are faithful and testable under the owner decision, and both gaps are covered. Frozen. Its wording points are added to the counting rules.
+- 2026-12-25 C1 plan reviewed again under option A (APPROVED round 1, no CRITICAL). Plan: (1) `core/metrics.ts`: optional `absences: {from, to|null}[]`; completions count regardless of absences except a `done_at` inside one, through one helper also used by `hasData`; `wipCount` and the newest bucket exclude open absences without comparing `from` to now; past bucket end E excludes from <= E < to; unit cases first. (2) `lib/flow-timeline.ts` `readFlowTimeline`: board Tasks, soft-deleted included. (3) Use it in the three readers; update `metrics.test.ts`. (4) Gated integration suite, run with `RUN_INTEGRATION=1` on the own database, red before the change.
