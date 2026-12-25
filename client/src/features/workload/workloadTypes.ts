@@ -43,3 +43,9 @@ export interface WorkAttention {
 	/** Unfinished items due before today in the workspace timezone. */
 	overdue: WorkloadItem[];
 }
+
+/** Mirrors `GET .../workload/capacity`; null = not configured, not 0. */
+export interface MemberWeeklyHours {
+	userId: number;
+	weeklyMinutes: number | null;
+}

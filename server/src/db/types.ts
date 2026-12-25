@@ -14,6 +14,7 @@ import type {
 	ChatMessages,
 	ChatThreads,
 } from "./types-agent-chat.js";
+import type { CapacityTables } from "./types-capacity.js";
 import type { CollabTables } from "./types-collab.js";
 import type { GithubTables } from "./types-github.js";
 import type { CardPlanningFields, TrackerTables } from "./types-tracker.js";
@@ -250,7 +251,11 @@ export interface WorkspaceSettings {
 	workspace_id: number;
 }
 
-export interface DB extends CollabTables, GithubTables, TrackerTables {
+export interface DB
+	extends CapacityTables,
+		CollabTables,
+		GithubTables,
+		TrackerTables {
 	agent_artifacts: AgentArtifacts;
 	agent_boards: AgentBoards;
 	agent_card_outputs: AgentCardOutputs;

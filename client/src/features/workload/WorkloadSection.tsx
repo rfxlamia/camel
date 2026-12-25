@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { buttonGhostClass } from "../../shared/atomClasses";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { canEditWorkspaceSettings } from "../settings";
+import { CapacityPanel } from "./CapacityPanel";
 import { WorkloadEmpty } from "./WorkloadEmpty";
 import { WorkloadRow } from "./WorkloadRow";
 import { workloadApi } from "./workloadApi";
@@ -17,9 +19,13 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 	const { settings, activeWorkspace } = useWorkspace();
 	// undefined until settings load: never fall back to a default limit here.
 	const inProgressLimit = settings.workloadInProgressLimit;
-	const canInvite = activeWorkspace
+	// Owners and Admins: inviting people and setting weekly hours.
+	const canManage = activeWorkspace
 		? canEditWorkspaceSettings(activeWorkspace.role)
 		: false;
+	// Keyed by workspace, so switching closes the panel and drops its drafts.
+	const [capacityFor, setCapacityFor] = useState<number | null>(null);
+	const capacityOpen = capacityFor === workspaceId;
 
 	useEffect(() => {
 		let ignore = false;
@@ -47,11 +53,29 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 					Workload
 				</h2>
 				{state.status === "ready" && (
-					<p className="text-xs tabular-nums text-neutral-600">
-						{state.data.unassigned} unassigned
-					</p>
+					<div className="flex items-center gap-3">
+						<p className="text-xs tabular-nums text-neutral-600">
+							{state.data.unassigned} unassigned
+						</p>
+						<button
+							type="button"
+							aria-expanded={capacityOpen}
+							onClick={() => setCapacityFor(capacityOpen ? null : workspaceId)}
+							className={buttonGhostClass}
+						>
+							Capacity
+						</button>
+					</div>
 				)}
 			</div>
+			{capacityOpen && state.status === "ready" && (
+				<CapacityPanel
+					key={workspaceId}
+					workspaceId={workspaceId}
+					members={state.data.members}
+					canEdit={canManage}
+				/>
+			)}
 			<div className="rounded-lg border border-neutral-200 bg-white shadow-md">
 				{state.status === "loading" && (
 					<p role="status" className="px-4 py-6 text-sm text-neutral-600">
@@ -64,7 +88,7 @@ export function WorkloadSection({ workspaceId }: { workspaceId: number }) {
 					</p>
 				)}
 				{state.status === "ready" && emptyKind(state.data) && (
-					<WorkloadEmpty kind={emptyKind(state.data)!} canInvite={canInvite} />
+					<WorkloadEmpty kind={emptyKind(state.data)!} canInvite={canManage} />
 				)}
 				{state.status === "ready" && !emptyKind(state.data) && (
 					<WorkloadRows

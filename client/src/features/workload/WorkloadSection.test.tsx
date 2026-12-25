@@ -21,7 +21,11 @@ vi.mock("../settings/SettingsPanels", () => ({
 	WorkspaceSettingsPanel: () => <p>Workspace panel</p>,
 }));
 vi.mock("./workloadApi", () => ({
-	workloadApi: { get: mocks.get, listMemberItems: mocks.listMemberItems },
+	workloadApi: {
+		get: mocks.get,
+		listMemberItems: mocks.listMemberItems,
+		getCapacity: vi.fn(async () => ({ members: [] })),
+	},
 }));
 vi.mock("../../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({
@@ -325,5 +329,21 @@ describe("WorkloadSection", () => {
 		resolveItems({ items: [] });
 		await Promise.resolve();
 		expect(screen.queryByText("No open items")).toBeNull();
+	});
+
+	it("opens capacity also when the workspace has a single member", async () => {
+		mocks.get.mockResolvedValue({
+			members: [WORKLOAD.members[1]],
+			unassigned: 0,
+		});
+		render(
+			<MemoryRouter>
+				<SettingsModalProvider>
+					<WorkloadSection workspaceId={1} />
+				</SettingsModalProvider>
+			</MemoryRouter>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Capacity" }));
+		expect(await screen.findByLabelText("Weekly hours for Bob")).toBeTruthy();
 	});
 });

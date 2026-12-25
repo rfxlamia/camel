@@ -2045,3 +2045,14 @@ CREATE TABLE IF NOT EXISTS ai_tokens (
  expires_at TIMESTAMPTZ NOT NULL,
  FOREIGN KEY(workspace_id,user_id) REFERENCES workspace_members(workspace_id,user_id) ON DELETE CASCADE
 );
+
+-- Weekly working hours per member per workspace (#414). No row means capacity
+-- is not configured, which is not the same as 0.
+CREATE TABLE IF NOT EXISTS member_capacity (
+  workspace_id   INTEGER NOT NULL,
+  user_id        INTEGER NOT NULL,
+  weekly_minutes INTEGER NOT NULL CHECK (weekly_minutes BETWEEN 0 AND 10080),
+  PRIMARY KEY (workspace_id, user_id),
+  FOREIGN KEY (workspace_id, user_id)
+    REFERENCES workspace_members (workspace_id, user_id) ON DELETE CASCADE
+);

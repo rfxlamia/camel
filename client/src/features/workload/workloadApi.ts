@@ -1,5 +1,6 @@
 import { createApiRequest } from "../../shared/apiRequest";
 import type {
+	MemberWeeklyHours,
 	WorkAttention,
 	WorkloadItem,
 	WorkspaceWorkload,
@@ -15,5 +16,18 @@ export const workloadApi = {
 	listMemberItems: (workspaceId: number, userId: number) =>
 		request<{ items: WorkloadItem[] }>(
 			`/workspaces/${workspaceId}/workload/members/${userId}/items`,
+		),
+	getCapacity: (workspaceId: number) =>
+		request<{ members: MemberWeeklyHours[] }>(
+			`/workspaces/${workspaceId}/workload/capacity`,
+		),
+	setWeeklyHours: (
+		workspaceId: number,
+		userId: number,
+		weeklyMinutes: number | null,
+	) =>
+		request<MemberWeeklyHours>(
+			`/workspaces/${workspaceId}/workload/members/${userId}/capacity`,
+			{ method: "PUT", body: JSON.stringify({ weeklyMinutes }) },
 		),
 };
