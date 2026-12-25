@@ -30,6 +30,7 @@ import { searchRouter } from "./modules/search/index.js";
 import { settingsRouter } from "./modules/settings/index.js";
 import { starredRouter } from "./modules/starred/index.js";
 import {
+	trackerBaselinesRouter,
 	trackerDependenciesRouter,
 	trackerEpicsRouter,
 	trackerEstimatesRouter,
@@ -125,6 +126,7 @@ api.use("/workspaces/:workspaceId", trackerProjectsRouter);
 api.use("/workspaces/:workspaceId", trackerPhasesRouter);
 api.use("/workspaces/:workspaceId", trackerMilestonesRouter);
 api.use("/workspaces/:workspaceId", trackerDependenciesRouter);
+api.use("/workspaces/:workspaceId", trackerBaselinesRouter);
 api.use("/workspaces/:workspaceId", trackerEpicsRouter);
 api.use("/workspaces/:workspaceId", trackerSprintsRouter);
 api.use("/workspaces/:workspaceId", trackerSubtasksRouter);

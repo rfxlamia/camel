@@ -4,6 +4,7 @@ import { ApiError } from "../../shared/apiRequest";
 import { GanttWindowControls, useGanttWindow } from "../../shared/gantt";
 import { dayDiff } from "../../shared/gantt/ganttDates";
 import { refusalReason } from "./projectSaveError";
+import { TrackerBaselines } from "./TrackerBaselines";
 import { TrackerPhaseForm } from "./TrackerPhaseForm";
 import { TrackerTimeline } from "./TrackerTimeline";
 import { TrackerTimelineEmpty } from "./TrackerTimelineEmpty";
@@ -87,6 +88,13 @@ export function TrackerTimelinePanel({
 					{error}
 				</p>
 			))}
+			<TrackerBaselines
+				key={project.id}
+				workspaceId={workspaceId}
+				project={project}
+				itemsByPhase={allItemsByPhase ?? itemsByPhase}
+				onReload={onReload}
+			/>
 			<div className="col-span-full min-w-0">
 				{empty ? (
 					<TrackerTimelineEmpty canManage={canManage} onAddTask={onAddTask} />
