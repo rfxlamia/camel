@@ -15,7 +15,7 @@ Option A. A completed Task always counts, also in the newest 7 days and in `GET 
 ## Owner decisions at close-out (2026-12-25)
 
 - A completed Task always counts in past figures, also in the newest 7 days.
-- When a card is deleted, its title is hidden from activity right away, for members and for the agent and chat tools. The entry stays, without the title. Titles that main already shows from event payloads are not changed by this issue.
+- When a card is deleted, its title is hidden from activity right away, for members and for the agent and chat tools. The entry stays, without the title, neither the live one nor one stored in the payload, the deletion entry included. This replaces the earlier instruction not to widen the change to payload titles (withdrawn by the orchestrator the same day). A restored card shows its titles again.
 - AC4 covers deletion, restore, conversion and purge of work items. Entries lost when a column or an agent board is deleted are handled by #472 (approved spec).
 
 ## Acceptance Criteria (frozen 2026-12-25)
@@ -25,7 +25,7 @@ Option A. A completed Task always counts, also in the newest 7 days and in `GET 
 | AC1 | A Task that was completed counts in the week it was completed, also after it is deleted, converted to an Epic or Subtask, restored or purged. This includes the newest week and `GET /metrics`. A later reopen of the Task by a member drops the completion, as for a Task that was never deleted. | integration test comparing metrics and history before and after; a reopen after restore | PASS | `metrics-past.integration.test.ts` 14 passed (delete, restore, reopen, Subtask and Epic and back, column deletion, purge) @ 3bcb4854 |
 | AC2 | Work in progress at the end of a past week stays the same after such a change. The newest week's work in progress, `wipCount` and lists show live work only. A hard delete of an already deleted row keeps its original deletion time. | same; a column deletion over an already deleted card | PASS | same suite: restored-week, first-time Task and column-deletion cases; 14 passed @ 3bcb4854 |
 | AC3 | Nothing is counted twice, also after delete and restore, or conversion there and back. | same | PASS | same suite: delete and restore twice, conversion and back; `flow-records.test.ts` 7 passed @ 3bcb4854 |
-| AC4 | Closed sprint results stay the same. Activity entries and their source stay the same after deletion, restore, conversion and purge of work items; a deleted card's title is hidden. | integration test comparing sprint history, both `/activity` feeds, the agent and chat activity readers | FAILING (owner question open: source after conversion) | second audit on fdb21e99: MET except the unified-feed source after a later conversion, see "Open question (conversion and source)" |
+| AC4 | Closed sprint results stay the same. Activity entries and their source stay the same after deletion, restore, conversion and purge of work items; no activity entry or ticket history returns a deleted card's title. | integration test comparing sprint history, both `/activity` feeds, the agent and chat activity readers | FAILING (owner question open: source after conversion) | title rule PASS @ cbdc98fd (feed, agent, chat, ticket history and sprint-history suites); not audited since; source after a later conversion is open, see "Open question (conversion and source)" |
 | AC5 | Tasks deleted before this change are treated the same way as far as their rows allow, and the migration does not rewrite stored rows. | integration test on rows deleted without any new record; migration run twice | PASS | same suite: rows deleted without a period; schema objects dropped, deleted rows seeded, `make db-migrate` twice: `cards` checksum unchanged and 0 periods @ 3bcb4854 |
 
 Restore, conversion and purge do not exist yet, so they are proved with rows changed directly in the test database.
@@ -82,6 +82,7 @@ Is `card_flow_absences` with triggers the smallest design? Yes (independent plan
 | C3 | All feeds keep their entry set and source for deleted and converted items; prove closed sprint results | AC4 | — | DONE | ee09ff3d |
 | C4 | Hardening: a deleted card's title stays hidden in every feed reader, as on main | — | AC4 | DONE | d8ec5f03 |
 | C5 | Hardening: audit finding (entry written as the card left the board); test files moved to stay at 20 files | — | AC4 | DONE | see log |
+| C7 | Hardening: no activity reader returns a deleted card's title, stored payload titles included | — | AC4 | DONE | cbdc98fd |
 
 ## Log
 
@@ -103,12 +104,15 @@ Is `card_flow_absences` with triggers the smallest design? Yes (independent plan
 - 2026-12-25 AC4 amended by the owner (decision above, relayed by the orchestrator).
 - 2026-12-25 C4 plan reviewed (APPROVED, no CRITICAL; two warnings applied: this amendment, exact titles per feed). Plan: restore main's live-title join in the board feed, agent and chat readers and the unified feed; keep the unified source rule; tests first.
 - 2026-12-25 C4 DONE d8ec5f03. Verify: the feed, agent and chat tests failed first; then `activity-feed-merged` 2, agent and chat column-less 4 each, `work-items.merged` 5 (`TZ=UTC`) passed; `make check` and `make typecheck` clean.
-- Already on main, not widened: earlier entries of a deleted card fall back to the title recorded in their payload, and the delete entries record it (`modules/board/cards-delete.ts:70`, `modules/tracker/tracker-item-delete.ts:85`, `modules/tracker/tracker-project-delete.ts:116`).
 - 2026-12-25 Close-out round 1 on a3780c56: `make test-gate` passed; five integration files passed; code review PASS (two notes); bug hunt: no findings; AC audit: AC4 NOT MET (`<` against `left_at`).
 - 2026-12-25 C5 plan reviewed (APPROVED). `<=` with a test that failed first; the `flow-records` cases moved into `core/metrics.test.ts` and `metrics-past.test-support.ts` into its suite (20 files). `origin/main` 4e764c18 merged: fdb21e99.
 - 2026-12-25 Close-out round 2 on fdb21e99: `make test-gate` passed (server 2046 passed, 92 skipped; client 3925 passed); integration files 3, 4, 14, 4, 4 passed; AC audit: AC1, AC2, AC3, AC5 MET; AC4 NOT MET for the source after a later conversion.
 - 2026-12-25 C6 plan (judge source from closed periods) RETURNED: a placed Subtask would be relabelled. Not implemented. Stopped for the owner.
 - 2026-12-25 Filed #574 (merged work-item test fails east of UTC), with a second opinion and no duplicate.
+- 2026-12-25 C7 plan reviewed: round 1 RETURNED (the wiring assertion would have broken the gated-test guard; scope wording), round 2 APPROVED. Plan: one read-time SQL expression (`eventPayload`, `lib/work-item-events.ts`) for every `card_events` reader and the ticket history; writers and stored rows unchanged.
+- 2026-12-25 C7 DONE cbdc98fd. Tests failed first. Payload fields removed for a deleted card: `cardTitle`, `title`, `previousTitle`, `issueUrl` (its slug carries the title), and `predecessorTitle` whenever the named predecessor is not a live card. The board deletion entry names no card (`modules/board/cards-delete.ts`), so it is matched by the time it shares with the deletion. The chat and agent wiring assertions moved into the integration files (20-file limit).
+- Known limit: the deletion entry of a placed Subtask has no period to match, so it stays without a title after a restore (#557).
+- Not changed, outside activity: sprint history (`tracker_sprint_events.title`, AC4 keeps closed results), sprint baselines and stored notifications keep titles of deleted cards. Project entries carry no card title.
 
 ## For close-out
 
