@@ -71,6 +71,7 @@ In this part a "workflow" is the workspace workflow (the live human columns of a
 | C6 | Server: completion refusal and reopening of all affected ancestors | AC15 | AC13, AC14 | DONE | 40cbea9d |
 | C7 | Client: checklist dialog, last confirmation, Subtask refusal, stale preview, status change named, completion refusal (C8 merged in) | AC7, AC8, AC10, AC12, AC13, AC14 | — | DONE | a34d0fe1 |
 | C8 | Merged into C7: one dialog carries both, and the reopening question already exists in `apiRequest` and `WorkItemPromptHost` | — | — | MERGED | — |
+| H1 | Close-out hardening, tests only: suites that still expected the old column deletion | — | AC7, AC9 | DONE | 752ca9df |
 
 ## Log
 
@@ -127,5 +128,11 @@ In this part a "workflow" is the workspace workflow (the live human columns of a
 - 2026-12-25 Screenshots taken in the Ardia profile prdemo with made-up data (workspace "PR demo" on the worktree database): after-settings, after-checklist, after-summary, after-gap, and before-settings and before-dialog from a throwaway worktree on 59f14752. Not uploaded yet; they are in `/private/tmp/claude-501/s/636300877236/scratchpad/p472/shots/`.
 - 2026-12-25 #555 reached main (02ae0316) during this work and is not merged here yet. A trial merge of the two trees has no conflict. Column deletion writes nothing for past figures. Its column entry carries only `columnTitle`; each deleted card gets the same entry as a single deletion, so the new title-hiding rule applies to it. To check after the merge: that rule pairs a deletion entry with a card by time, and one column deletion deletes several cards at the same time.
 - 2026-12-25 All chunks are done. Ready for close-out: merge origin/main once, migrate the worktree database, then close-out steps 1 to 5.
+
+- 2026-12-25 Accepted by the orchestrator: the list of completed ancestors to reopen arrives as a 409 after the choice, because it depends on which cards are checked and where they go; one confirmation reopens all of them or none. This settles the open reading noted at the C6 plan.
+- 2026-12-25 Accepted by the orchestrator: part 1 is one PR although it is far over 20 files; the template checkbox stays unchecked with that reason.
+- 2026-12-25 Close-out: merged origin/main (383dacbe, #555), migrated the worktree database twice. The first `make test-gate` failed in one client test (`BoardPageSurface.subtasks`, the old dialog sentence, broken by C7 which ran focused files only); the integration run failed in `metrics-past` (bare DELETE, from #555) and `tracker-sprint-history` (the card converted by raw SQL now survives the column deletion and meets `cards_check_epic`). `work-items.merged` differs by one day under the local timezone and passes with `TZ=UTC`.
+- 2026-12-25 H1 plan reviewed (round 1 CHANGES REQUIRED: 1 CRITICAL, the metrics fixture column is the only Backlog; 3 WARNING, all taken: a case that destroys card rows outright, an assertion that the conversion step ran, a preview assertion for Subtasks). Full integration suite with `TZ=UTC`: 3457 passed, 5 failed in three files that all pass when run alone (53/53): workspace id sequence collision, `ECONNRESET` (#321), one empty response.
+- 2026-12-25 Known limit, proven, not fixed here: the hidden-title rule of #555 pairs a Board deletion entry with a card by time. A column deletion writes several such entries at one time, so restoring one of its cards (SQL; no restore exists yet) shows the titles of all of them in the feed. To be handled where restore is built (#557).
 
 ## Amendments
