@@ -189,6 +189,18 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("Task to Subtask", () => {
 		);
 	});
 
+	it("tells an open Subtask list of its new Task", async () => {
+		const parent = await h.task("Parent");
+		const task = await h.task("Child");
+		await convert(task, { to: "subtask", parentId: parent.id });
+		expect(mockPublishEvent).toHaveBeenCalledWith(
+			h.fx.workspaceId,
+			expect.objectContaining({
+				payload: expect.objectContaining({ parentId: parent.id }),
+			}),
+		);
+	});
+
 	it("drops its place in the No sprint order", async () => {
 		const parent = await h.task("Parent");
 		const task = await h.task("Child");

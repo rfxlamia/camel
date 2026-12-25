@@ -1,5 +1,6 @@
 import type { ApiRequest } from "../../shared/apiRequest";
 import type { TrackerCreatePayload } from "../../shared/taskCreateContracts";
+import type { ConvertRequest } from "../../shared/workItemConvert";
 import type { TrackerEvent, WorkItem } from "../../types";
 
 export function createWorkItemApi(request: ApiRequest) {
@@ -46,6 +47,13 @@ export function createWorkItemApi(request: ApiRequest) {
 				method: "PATCH",
 				body: JSON.stringify(patch),
 			}),
+
+		/** Asks with a preview first; `sendAsking` confirms it (#556). */
+		convertWorkItem: (workspaceId: number, key: string, body: ConvertRequest) =>
+			request<{ converted: { id: number; key: string } }>(
+				`/workspaces/${workspaceId}/work-items/${key}/convert`,
+				{ method: "POST", body: JSON.stringify(body) },
+			),
 
 		listSubtasks: async (workspaceId: number, parentKey: string) =>
 			(

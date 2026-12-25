@@ -121,7 +121,8 @@ async function announce(req: Request, changed: Converted[], key: string) {
 	const { workspaceId } = req.workspace!;
 	const actor = req.user!;
 	const prefix = key.slice(0, key.lastIndexOf("-"));
-	for (const { id, placed, joined, number } of changed) {
+	for (const { id, placed, joined, number, parentId } of changed) {
+		const under = parentId === null ? {} : { parentId };
 		await publishEvent(
 			workspaceId,
 			placed
@@ -130,9 +131,14 @@ async function announce(req: Request, changed: Converted[], key: string) {
 						type: joined ? "card.created" : "card.updated",
 						actor,
 						cardId: id,
-						payload: { key: `${prefix}-${number}` },
+						payload: { key: `${prefix}-${number}`, ...under },
 					}
-				: { type: "tracker.updated", actor, trackerItemId: id },
+				: {
+						type: "tracker.updated",
+						actor,
+						trackerItemId: id,
+						payload: under,
+					},
 		);
 	}
 	await publishEvent(workspaceId, { type: "tracker.project.updated", actor });

@@ -48,6 +48,8 @@ export type Converted = {
 	placed: boolean;
 	joined: boolean;
 	number: number | null;
+	/** Set for a new Subtask: an open list of its Task takes it in. */
+	parentId: number | null;
 };
 
 const columnAfter = ({ card, columnId }: Change) =>
@@ -188,5 +190,6 @@ export async function writeConversion(
 		placed: columnAfter(change) !== null,
 		joined: change.card.column_id === null && columnAfter(change) !== null,
 		number: change.card.key_number,
+		parentId: change.parentId,
 	}));
 }

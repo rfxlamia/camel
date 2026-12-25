@@ -49,6 +49,18 @@ export type EpicMove = {
 	}[];
 };
 
+/** What the server says a conversion does (#556). */
+export type Conversion = {
+	token: string;
+	item: {
+		key: string;
+		title: string;
+		from: "task" | "subtask" | "epic";
+		to: "task" | "subtask" | "epic";
+	};
+	groups: { title: string; rows: string[] }[];
+};
+
 export type WorkItemPrompt =
 	| {
 			kind: "reopen";
@@ -64,6 +76,12 @@ export type WorkItemPrompt =
 			changed: boolean;
 	  }
 	| {
+			kind: "convert";
+			conversion: Conversion;
+			/** This replaces the preview the member said yes to. */
+			changed: boolean;
+	  }
+	| {
 			kind: "complete";
 			task: { key: string; title: string };
 			/** Something else to say about the same write. */
@@ -75,6 +93,41 @@ export type PendingPrompt = {
 	prompt: WorkItemPrompt;
 	answer: (yes: boolean) => void;
 };
+
+/** What a refusal asks the member, and the fields that say yes to it. */
+export function questionIn({
+	code,
+	ancestors,
+	move,
+	conversion,
+}: {
+	code?: string;
+	ancestors?: CompletedAncestor[];
+	move?: ProjectMove | EpicMove;
+	conversion?: Conversion;
+}) {
+	if (code === "conversion" && conversion) {
+		return {
+			prompt: { kind: "convert" as const, conversion },
+			yes: { confirm: conversion.token },
+		};
+	}
+	if (code === "completed_ancestors" && ancestors?.length) {
+		return {
+			prompt: { kind: "reopen" as const, ancestors },
+			yes: {
+				reopenAncestors: ancestors.map(({ id, version }) => ({ id, version })),
+			},
+		};
+	}
+	if (code === "project_move" && move) {
+		return {
+			prompt: { kind: "move" as const, move },
+			yes: { confirmMove: move.token },
+		};
+	}
+	return null;
+}
 
 let lastId = 0;
 let pending: readonly PendingPrompt[] = [];
