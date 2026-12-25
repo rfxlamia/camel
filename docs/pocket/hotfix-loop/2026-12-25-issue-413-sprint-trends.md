@@ -139,5 +139,9 @@
   Dismissed as not reproduced: an estimate saved while its sprint ends could be
   logged after the closing rows and change only the burndown's unit; no way to
   produce that order was shown.
+- 2026-12-25 Code review confirmed the fix diff (PASS). Close-out restarted on
+  a0cef1cb (last code commit b4ca63b0): `make test-gate` passed (guards 218,
+  server 2045 passed and 92 skipped, client 3943, feature-modules 192), and a
+  fresh AC audit returned PASS with all seven criteria MET.
 
 ## Amendments
