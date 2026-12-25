@@ -39,6 +39,7 @@ columnsBatchRouter.post(
 					.selectFrom("columns")
 					.select(sql<number>`count(*)::int`.as("n"))
 					.where("workspace_id", "=", workspaceId)
+					.where("project_id", "is", null)
 					.where("retired_at", "is", null)
 					.executeTakeFirstOrThrow();
 				if (countRow.n > 0) {

@@ -80,7 +80,7 @@ export async function applyBoardCardStatusChange(
 	const targetSlot = statusRow.slot as StatusSlot;
 	const destinationColumn = await trx
 		.selectFrom("columns")
-		.select("board_id")
+		.select(["board_id", "project_id"])
 		.where("id", "=", card.column_id)
 		.where("workspace_id", "=", params.workspaceId)
 		.executeTakeFirst();
@@ -92,6 +92,9 @@ export async function applyBoardCardStatusChange(
 		.where("workspace_id", "=", params.workspaceId)
 		.where(
 			sql<boolean>`board_id IS NOT DISTINCT FROM ${destinationColumn.board_id}`,
+		)
+		.where(
+			sql<boolean>`project_id IS NOT DISTINCT FROM ${destinationColumn.project_id}`,
 		)
 		.where("retired_at", "is", null)
 		.orderBy("position")

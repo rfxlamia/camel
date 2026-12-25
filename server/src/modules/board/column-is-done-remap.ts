@@ -1,7 +1,9 @@
+import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { removedRequirement } from "../../core/required-columns.js";
 import { type DBExecutor, db } from "../../db/kysely.js";
-import { getHumanColumns, recordActivity } from "../../lib/helpers.js";
+import { getSiblingColumns } from "../../lib/effective-workflow.js";
+import { type getHumanColumns, recordActivity } from "../../lib/helpers.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import {
 	applyCardRemaps,
@@ -66,10 +68,13 @@ export function updateColumnWithStatusRemap(input: {
 			.executeTakeFirstOrThrow();
 
 		await setSprintLogActor(trx, input.actor);
-		const beforeColumns = await getHumanColumns(trx, input.workspaceId);
-		if (!beforeColumns.some((column) => column.id === input.columnId)) {
-			return { kind: "not_found" };
-		}
+		const workflow = await getSiblingColumns(
+			trx,
+			input.workspaceId,
+			input.columnId,
+		);
+		if (!workflow) return { kind: "not_found" };
+		const { owner, columns: beforeColumns } = workflow;
 		const refusal = removedRequirement(
 			beforeColumns,
 			patchedColumns(beforeColumns, input),
@@ -77,9 +82,14 @@ export function updateColumnWithStatusRemap(input: {
 		);
 		if (refusal) return { kind: "required_column", error: refusal };
 
-		await clearPreviousDoneColumn(trx, input);
+		await clearPreviousDoneColumn(trx, input, owner);
 		const updated = await updateDoneColumn(trx, input);
-		const plan = await loadRemapPlan(trx, input.workspaceId, beforeColumns);
+		const plan = await loadRemapPlan(
+			trx,
+			input.workspaceId,
+			owner,
+			beforeColumns,
+		);
 		const cardEvents = await applyCardRemaps(trx, input, plan);
 
 		await recordActivity(trx, input.actor, input.workspaceId, "update", {
@@ -116,6 +126,7 @@ function patchedColumns(
 async function clearPreviousDoneColumn(
 	trx: DBExecutor,
 	input: { workspaceId: number; columnId: number; isDone?: boolean },
+	owner: number | null,
 ) {
 	if (input.isDone !== true) return;
 	await trx
@@ -124,6 +135,7 @@ async function clearPreviousDoneColumn(
 		.where("workspace_id", "=", input.workspaceId)
 		.where("board_id", "is", null)
 		.where("retired_at", "is", null)
+		.where(sql<boolean>`project_id IS NOT DISTINCT FROM ${owner}`)
 		.where("id", "!=", input.columnId)
 		.where("is_done", "=", true)
 		.execute();

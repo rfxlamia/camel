@@ -2,7 +2,7 @@
 import type { AuthUser } from "../../auth.js";
 import { removedRequirement } from "../../core/required-columns.js";
 import { type DBTransaction, db } from "../../db/kysely.js";
-import { getHumanColumns } from "../../lib/helpers.js";
+import { getSiblingColumns } from "../../lib/effective-workflow.js";
 import { ReopenRefused } from "../../lib/reopen-ancestor.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { workItemRefusal } from "../../lib/work-item-refusal.js";
@@ -34,9 +34,10 @@ async function findDeletable(
 	workspaceId: number,
 	columnId: number,
 ) {
-	const columns = await getHumanColumns(trx, workspaceId);
-	const column = columns.find((other) => other.id === columnId);
-	if (!column) return { kind: "not_found" as const };
+	const workflow = await getSiblingColumns(trx, workspaceId, columnId);
+	const column = workflow?.columns.find((other) => other.id === columnId);
+	if (!workflow || !column) return { kind: "not_found" as const };
+	const { columns } = workflow;
 	const refusal = removedRequirement(
 		columns,
 		columns.filter((other) => other.id !== columnId),

@@ -55,3 +55,28 @@ export async function getHumanColumns(
 				);
 	return query.orderBy("position").execute();
 }
+
+/**
+ * The live columns of the workflow that a column belongs to, and whose it is
+ * (`null`: the workspace's). `undefined` when it is no live workflow column.
+ */
+export async function getSiblingColumns(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	columnId: number,
+): Promise<{ owner: number | null; columns: HumanColumn[] } | undefined> {
+	const column = await dbExec
+		.selectFrom("columns")
+		.select("project_id")
+		.where("id", "=", columnId)
+		.where("workspace_id", "=", workspaceId)
+		.where("board_id", "is", null)
+		.where("retired_at", "is", null)
+		.executeTakeFirst();
+	if (!column) return undefined;
+	const owner = column.project_id;
+	return {
+		owner,
+		columns: await getHumanColumns(dbExec, workspaceId, owner),
+	};
+}
