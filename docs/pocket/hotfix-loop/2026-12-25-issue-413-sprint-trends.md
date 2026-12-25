@@ -13,8 +13,8 @@
 
 | AC | Statement | Status | Evidence |
 |----|-----------|--------|----------|
-| AC1 | On Planning, a project with ended sprints shows completed Tasks per past sprint; with time estimates on, completed estimated time is shown separately, with the number of Tasks not fully estimated. A Task average and a time average are shown over the ended sprints that were not ended early (time over those of them that recorded estimates), with an empty state when there is none | FAILING | — |
-| AC2 | A sprint ended before its planned end date, by the day in the sprint's recorded zone, is marked and left out of the averages; ending on the planned end date is not early. A carried-over Task counts only in the sprint that finished it | FAILING | — |
+| AC1 | On Planning, a project with ended sprints shows completed Tasks per past sprint; with time estimates on, completed estimated time is shown separately, with the number of Tasks not fully estimated. A Task average and a time average are shown over the ended sprints that were not ended early (time over those of them that recorded estimates), with an empty state when there is none | PASS | trends integration 5, averages 4, TrackerSprintTrends 6 passed; browser check with made-up data @ 84ebf64c |
+| AC2 | A sprint ended before its planned end date, by the day in the sprint's recorded zone, is marked and left out of the averages; ending on the planned end date is not early. A carried-over Task counts only in the sprint that finished it | PASS | trends integration (early left out, carry-over counted where finished, end on planned date not early), averages unit and UI tests passed; browser check @ 84ebf64c |
 | AC3 | The running sprint and each ended sprint render a daily burndown of remaining Tasks, or of estimated hours on open Tasks when estimates apply (spec, "Time or Task counts"), with the number of open Tasks not fully estimated; unknown is never read as zero. Readable without colour and by keyboard and screen reader (chart plus table) | PASS | `make test-focused` TrackerBurndown 6 and burndownModel 3 passed; browser check on the worktree stack with made-up data (chart, table, both sprint states) @ 982753fc |
 | AC4 | The burndown shows completed work separately from added, removed and canceled work, reopened work and changed estimates, following the spec's transition table and replay rules, and each day's figures reconcile with what remains | PASS | burndown unit 10, property 2, integration 5 passed; UI table and tooltip list each movement @ 982753fc |
 | AC5 | A sprint ended early has a burndown that stops at its actual end day | PASS | burndown integration (ended sprint stops at its end day) and UI early-end test passed; browser check of an early sprint @ 982753fc |
@@ -28,7 +28,7 @@
 | C1 | Server burndown: pure replay, endpoint, time zone recorded at sprint end, spec | — | AC2, AC3, AC4, AC5, AC6, AC7 | DONE | eb3ee217 |
 | C2 | Burndown on Planning for running and ended sprints | AC3, AC4, AC5 | AC6 | DONE | 982753fc |
 | C3 | Server trends, sharing the history's outcome reading | — | AC1, AC2, AC6, AC7 | DONE | 7a4aea65 |
-| C4 | Trends in "Ended sprints" | AC1, AC2 | AC6 | TODO | — |
+| C4 | Trends in "Ended sprints" | AC1, AC2 | AC6 | DONE | 84ebf64c |
 | C5 | Integration simulation: several sprints, scope changes, re-estimation, carry-over, one early end, then edits and deletion | AC6, AC7 | — | TODO | — |
 
 ## Log
@@ -93,5 +93,19 @@
 - 2026-12-25 C3 DONE 7a4aea65. Verify: averages 4, trends integration 5,
   sprint history 4, estimate history 6, burndown integration 5 passed; server
   `tsc` and `make check` clean.
+- 2026-12-25 C4 plan reviewed (APPROVED round 1, 0 CRITICAL, 5 WARNING folded in):
+  - `getSprintTrends` in `trackerSprintApi.ts`; `TrackerSprintTrends.tsx` at the
+    top of "Ended sprints", reloading on a fixed-length signal of ended sprint ids
+    and the estimate setting.
+  - Averages sentence with empty, no-estimates and unknown states; a table with
+    the recorded end day, Tasks done, known time with "K not fully estimated",
+    and an "Ended early" mark.
+  - Lazy bar charts for Tasks and hours; early sprints striped and labelled;
+    unknown time draws no bar. Chart styles shared with the burndown.
+  - Tests first, existing suites stubbed for the new request.
+- 2026-12-25 C4 DONE 84ebf64c. Verify: trendModel 2, TrackerSprintTrends 6,
+  TrackerEndedSprints 8, TrackerSprintsPanel 32, TrackerPlanningGroups 36,
+  TrackerPlanningPanel 15, TrackerProjectPage 184, TrackerDetailPage 79 passed;
+  `make typecheck` and `make check` clean; browser check on the worktree stack.
 
 ## Amendments
