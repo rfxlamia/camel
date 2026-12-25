@@ -106,6 +106,9 @@ Verification notes (assumed): migration and DB-backed checks run on the own-DB w
 - 2026-12-25 Close-out step 2: independent AC auditor returned MET for AC1-AC11 and found no closing keyword in commits. AUDIT: PASS. Non-blocking notes: server milestone create/delete routes still exist (no client path reaches them); isPhaseOverdue still flags an open phase with a late open task.
 - 2026-12-25 Close-out step 3: proactive bug hunt dispatched to a separate reviewer (read-only, scratch in /tmp/bughunt-408).
 
+- 2026-12-25 Close-out step 3 result: 0 Critical, 0 High, 0 Medium, 4 Low (no security finding).
+- 2026-12-25 Close-out step 4: all four Low findings proven with failing scratch tests (removed afterwards, not committed): F1 convert dialog blank name for a milestone added while open (`expected '' to be 'GA'`); F2 project overdue for a completed phase with a late open task (`expected true to be false`); F3 completing a phase deleted while waiting for its lock answers 200 (`expected 200 to be 404`, own DB); F4 a failed milestone reload destroys the notice (`destroy` called once). Low, so filed instead of fixed: #539 (F1), #540 (F2), #541 (F3), #542 (F4). No hardening chunk needed; hunt is clean of Medium+.
+
 ## Amendments
 
 - A2 2026-12-25 AC4 wording (advisor approval: independent reviewer classified it wording-only; A1 implies the carve-out; no user-visible "milestone" outside the A1 notice and dialog): "Milestones are gone from the Timeline, forms, project tour and preset texts." is read as covering the Timeline, the forms, the project tour and the preset texts; the A1 conversion notice, its dialog and the milestone list call, hook and types they need keep the word "milestone" by design. Internal gantt names (`MILESTONE_LABEL_DAYS`, `ganttMilestoneLaneClass`, `showMilestones`, `--gantt-milestone*`, test ids) are not user-visible.
