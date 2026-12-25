@@ -1,4 +1,6 @@
-// #555: past figures stay when a Task is deleted.
+// #555: past figures stay when a Task is deleted, restored, converted or
+// destroyed. Restore, conversion and purge do not exist yet (#556, #557, #559),
+// so their rows are changed directly.
 // Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/board/metrics-past.integration.test.ts
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,12 +21,36 @@ vi.mock("../../realtime.js", () => ({
 	workspacePresencePattern: vi.fn(),
 }));
 
-import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
+import {
+	dropCollabWorkspaces,
+	insertCard,
+} from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
 import { createPastFiguresHarness } from "./metrics-past.test-support.js";
 
 const BASE = 3301;
 const h = createPastFiguresHarness(BASE);
+
+const run = (text: string, ...params: unknown[]) => pool.query(text, params);
+const restore = (id: number) =>
+	run("UPDATE cards SET deleted_at = NULL WHERE id = $1", id);
+const periods = async (workspaceId: number) =>
+	(
+		await run(
+			"SELECT count(*)::int AS n FROM card_flow_absences WHERE workspace_id = $1",
+			workspaceId,
+		)
+	).rows[0].n;
+
+const toSubtask = (id: number, parent: number): [string, unknown[]] => [
+	"UPDATE cards SET item_type = 'subtask', parent_id = $2 WHERE id = $1",
+	[id, parent],
+];
+const toEpic = (id: number, project: number): [string, unknown[]] => [
+	`UPDATE cards SET item_type = 'epic', parent_id = NULL, project_id = $2,
+	   column_id = NULL WHERE id = $1`,
+	[id, project],
+];
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("past figures (#555)", () => {
 	beforeEach(async () => {
@@ -66,12 +92,192 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("past figures (#555)", () => {
 		const id = await h.task(20, 16, 10);
 		await pool.query("UPDATE cards SET deleted_at = now() WHERE id = $1", [id]);
 		// A deleted column-less item never was a board figure.
-		const unplaced = await h.task(20, 16, 10);
-		await pool.query(
-			"UPDATE cards SET column_id = NULL, deleted_at = now() WHERE id = $1",
-			[unplaced],
+		const unplaced = await insertCard(BASE, null);
+		await run(
+			"UPDATE cards SET done_at = now(), deleted_at = now() WHERE id = $1",
+			unplaced,
 		);
 
 		expect((await h.snapshot()).all.throughput).toBe(1);
+	});
+
+	it("keeps the weeks a restored Task was away as they were", async () => {
+		const open = await h.task(30, 30, null);
+		await h.deletedEarlier(open, 16);
+		const deleted = await h.snapshot();
+		expect(deleted.wip).toEqual([1, 0, 0, 0]);
+
+		await restore(open);
+
+		const restored = await h.snapshot();
+		expect(restored.wip).toEqual([1, 0, 0, 1]);
+		expect(restored.all.wipCount).toBe(1);
+	});
+
+	it("counts once after delete and restore, twice over", async () => {
+		const id = await h.task(30, 25, 10);
+		const before = await h.snapshot();
+
+		for (let i = 0; i < 2; i++) {
+			await h.remove(id);
+			await restore(id);
+		}
+
+		expect(await h.snapshot()).toEqual(before);
+	});
+
+	it("keeps the completion when the restore itself clears it", async () => {
+		const id = await h.task(30, 25, 10);
+		const before = await h.snapshot();
+		await h.remove(id);
+
+		await run(
+			"UPDATE cards SET deleted_at = NULL, done_at = NULL WHERE id = $1",
+			id,
+		);
+
+		const after = await h.snapshot();
+		expect(after.throughput).toEqual(before.throughput);
+		expect(after.wip.slice(0, 3)).toEqual(before.wip.slice(0, 3));
+	});
+
+	it("drops the completion when a member reopens a restored Task", async () => {
+		const id = await h.task(30, 25, 10);
+		const before = await h.snapshot();
+		await h.remove(id);
+		await restore(id);
+
+		await run("UPDATE cards SET done_at = NULL WHERE id = $1", id);
+
+		const after = await h.snapshot();
+		expect(after.all.throughput).toBe(0);
+		expect(after.all.wipCount).toBe(1);
+		expect(after.wip.slice(0, 3)).toEqual(before.wip.slice(0, 3));
+	});
+
+	it("moves the one completion when a restored Task is completed again", async () => {
+		const id = await h.task(30, 25, 10);
+		await h.remove(id);
+		await restore(id);
+
+		await run("UPDATE cards SET done_at = NULL WHERE id = $1", id);
+		await run("UPDATE cards SET done_at = now() WHERE id = $1", id);
+
+		const after = await h.snapshot();
+		expect(after.throughput).toEqual([0, 0, 0, 1]);
+		expect(after.all.throughput).toBe(1);
+	});
+
+	it("keeps figures through Task to Subtask, Epic and back", async () => {
+		const parent = await h.task(1, null, null);
+		const done = await h.task(30, 25, 10);
+		const open = await h.task(30, 25, null);
+		const before = await h.snapshot();
+		const project = (
+			await run(
+				`INSERT INTO tracker_projects (workspace_id, name, position)
+				 VALUES ($1, 'P', 1) RETURNING id`,
+				BASE,
+			)
+		).rows[0].id;
+		const away = async () => {
+			const now = await h.snapshot();
+			expect(now.throughput).toEqual(before.throughput);
+			expect(now.wip.slice(0, 3)).toEqual(before.wip.slice(0, 3));
+			expect(now.wip[3]).toBe(0);
+			expect(now.all.wipCount).toBe(0);
+		};
+
+		await h.convert([toSubtask(done, parent), toSubtask(open, parent)]);
+		await away();
+		// Reopened and completed again while not a Task.
+		await run("UPDATE cards SET done_at = NULL WHERE id = $1", done);
+		await run("UPDATE cards SET done_at = now() WHERE id = $1", done);
+		await away();
+		await h.convert([toEpic(done, project), toEpic(open, project)]);
+		await away();
+
+		await h.convert(
+			[done, open].map((id): [string, unknown[]] => [
+				`UPDATE cards SET item_type = 'task', project_id = NULL,
+				   column_id = $2 WHERE id = $1`,
+				[id, h.fixture.columnId],
+			]),
+		);
+		expect(await h.snapshot()).toEqual(before);
+	});
+
+	it("gives past weeks nothing of an item that becomes a Task", async () => {
+		const parent = await h.task(1, null, null);
+		const id = await insertCard(BASE, h.fixture.columnId);
+		await h.convert([toSubtask(id, parent)]);
+		await run(
+			`UPDATE cards SET created_at = now() - interval '30 days',
+			   started_at = now() - interval '25 days',
+			   done_at = now() - interval '10 days' WHERE id = $1`,
+			id,
+		);
+		// As a Subtask that never was a Task.
+		await run("DELETE FROM card_flow_absences WHERE card_id = $1", id);
+		const before = await h.snapshot();
+
+		await h.convert([
+			[
+				"UPDATE cards SET item_type = 'task', parent_id = NULL WHERE id = $1",
+				[id],
+			],
+		]);
+
+		expect(await h.snapshot()).toEqual(before);
+	});
+
+	it("keeps a completion when a card deleted earlier changes type", async () => {
+		const parent = await h.task(1, null, null);
+		const id = await h.task(30, 25, 10);
+		await h.deletedEarlier(id, 9);
+		const before = await h.snapshot();
+
+		await h.convert([toSubtask(id, parent)]);
+
+		expect(await h.snapshot()).toEqual(before);
+	});
+
+	it("keeps figures when a column deletion destroys cards", async () => {
+		await h.task(30, 25, 10);
+		const gone = await h.task(30, 30, null);
+		await h.deletedEarlier(gone, 16);
+		const before = await h.snapshot();
+		expect(before.wip).toEqual([2, 1, 0, 0]);
+
+		await h.removeColumn();
+
+		expect(await h.snapshot()).toEqual(before);
+	});
+
+	it("keeps figures through a purge, scrubbed or destroyed", async () => {
+		const id = await h.task(30, 25, 10);
+		await h.remove(id);
+		const before = await h.snapshot();
+
+		await run(
+			"UPDATE cards SET title = '', description = '' WHERE id = $1",
+			id,
+		);
+		expect(await h.snapshot()).toEqual(before);
+		await run("DELETE FROM card_events WHERE card_id = $1", id);
+		await run("DELETE FROM cards WHERE id = $1", id);
+		expect(await h.snapshot()).toEqual(before);
+	});
+
+	it("leaves nothing behind when a workspace is deleted", async () => {
+		const other = h.fixture.foreignWorkspaceId;
+		const gone = await insertCard(other, h.fixture.foreignColumnId);
+		await run("UPDATE cards SET deleted_at = now() WHERE id = $1", gone);
+		await insertCard(other, h.fixture.foreignColumnId);
+		expect(await periods(other)).toBe(1);
+
+		await run("DELETE FROM workspaces WHERE id = $1", other);
+
+		expect(await periods(other)).toBe(0);
 	});
 });

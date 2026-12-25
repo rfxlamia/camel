@@ -13,6 +13,7 @@ import {
 import { pool } from "../../db/pool.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { cardsDeleteRouter } from "./cards-delete.js";
+import { columnsRouter } from "./columns.js";
 import { metricsRouter } from "./metrics.js";
 
 export function createPastFiguresHarness(base: number) {
@@ -31,6 +32,7 @@ export function createPastFiguresHarness(base: number) {
 	});
 	app.use("/workspaces/:workspaceId", metricsRouter);
 	app.use("/workspaces/:workspaceId", cardsDeleteRouter);
+	app.use("/workspaces/:workspaceId", columnsRouter);
 	app.use(createErrorHandler());
 
 	const get = async (path: string) => {
@@ -69,6 +71,45 @@ export function createPastFiguresHarness(base: number) {
 		async remove(id: number) {
 			const res = await request(app).delete(`/workspaces/${base}/cards/${id}`);
 			expect(res.status).toBe(204);
+		},
+		async removeColumn() {
+			const res = await request(app).delete(
+				`/workspaces/${base}/columns/${fixture.columnId}`,
+			);
+			expect(res.status).toBe(204);
+		},
+		/** Runs statements past the rules that fix a card's type (#556). */
+		async convert(
+			statements: [string, unknown[]][],
+			disabled = ["cards_check_epic", "cards_check_subtask"],
+		) {
+			const client = await pool.connect();
+			try {
+				await client.query("BEGIN");
+				for (const name of disabled)
+					await client.query(`ALTER TABLE cards DISABLE TRIGGER ${name}`);
+				for (const [text, params] of statements)
+					await client.query(text, params);
+				await client.query("SET CONSTRAINTS ALL IMMEDIATE");
+				for (const name of disabled)
+					await client.query(`ALTER TABLE cards ENABLE TRIGGER ${name}`);
+				await client.query("COMMIT");
+			} finally {
+				await client.query("ROLLBACK").catch(() => undefined);
+				client.release();
+			}
+		},
+		/** A deletion as one made before periods were recorded. */
+		async deletedEarlier(id: number, daysAgo: number) {
+			await this.convert(
+				[
+					[
+						"UPDATE cards SET deleted_at = now() - make_interval(days => $2) WHERE id = $1",
+						[id, daysAgo],
+					],
+				],
+				["cards_record_flow_absence_update"],
+			);
 		},
 		/** The past figures as the routes show them. */
 		async snapshot() {

@@ -11,11 +11,23 @@ export interface CardTimestamps {
 	doneAt: Date | null;
 	/** Periods in which the card did not count; `to` null while it still does not. */
 	absences?: Absence[];
+	/**
+	 * Work in progress as the card is now, when the timestamps above come from a
+	 * period; null when the card is no longer a board Task.
+	 */
+	live?: WorkState | null;
+}
+
+export interface WorkState {
+	startedAt: Date | null;
+	doneAt: Date | null;
 }
 
 export interface Absence {
 	from: Date;
 	to: Date | null;
+	/** As the card was when it left. */
+	state?: WorkState;
 }
 
 /** Deleted or no longer a board Task: it is in no current figure. */
@@ -34,6 +46,26 @@ export function completionOf(card: CardTimestamps): Date | null {
 		(a) => doneAt > a.from && (a.to === null || doneAt < a.to),
 	);
 	return inside ? null : doneAt;
+}
+
+const liveState = (card: CardTimestamps): WorkState | null =>
+	card.live === undefined ? card : card.live;
+
+/**
+ * The card as it was at a past moment: nothing inside a period, else as it left
+ * the next time, else as it is now. So a later restore or conversion does not
+ * change what that moment showed.
+ */
+function stateAt(card: CardTimestamps, at: Date): WorkState | null {
+	let next: Absence | undefined;
+	for (const absence of card.absences ?? []) {
+		if (absence.from > at) {
+			if (!next || absence.from < next.from) next = absence;
+		} else if (absence.to === null || at < absence.to) {
+			return null;
+		}
+	}
+	return next?.state ?? liveState(card);
 }
 
 function completed(cards: CardTimestamps[]) {
@@ -86,9 +118,10 @@ export function computeFlowMetrics(
 		throughput: doneInWindow.length,
 		avgLeadTimeMs: average(doneInWindow.map(leadTime)),
 		avgCycleTimeMs: average(cycleTimes(doneInWindow)),
-		wipCount: cards.filter(
-			(c) => !isGone(c) && c.startedAt !== null && c.doneAt === null,
-		).length,
+		wipCount: cards.filter((card) => {
+			const state = isGone(card) ? null : liveState(card);
+			return state !== null && state.startedAt !== null && !state.doneAt;
+		}).length,
 	};
 }
 
@@ -133,25 +166,23 @@ export function computeMetricsHistory(
 		);
 		// The newest bucket ends now and shows live cards only. No clock
 		// comparison there, for the same reason as above.
-		const presentAtEnd = (c: CardTimestamps) =>
-			i === 0
-				? !isGone(c)
-				: !c.absences?.some(
-						(a) => a.from <= end && (a.to === null || end < a.to),
-					);
+		const wip = cards.filter((card) => {
+			const state =
+				i > 0 ? stateAt(card, end) : isGone(card) ? null : liveState(card);
+			return (
+				state !== null &&
+				state.startedAt !== null &&
+				state.startedAt < end &&
+				(state.doneAt === null || state.doneAt >= end)
+			);
+		});
 
 		buckets.push({
 			weekStart: start.toISOString(),
 			throughput: doneInBucket.length,
 			avgLeadTimeMs: average(doneInBucket.map(leadTime)),
 			avgCycleTimeMs: average(cycleTimes(doneInBucket)),
-			wipCount: cards.filter(
-				(c) =>
-					presentAtEnd(c) &&
-					c.startedAt !== null &&
-					c.startedAt < end &&
-					(c.doneAt === null || c.doneAt >= end),
-			).length,
+			wipCount: wip.length,
 		});
 	}
 	return buckets;

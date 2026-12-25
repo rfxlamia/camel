@@ -47,6 +47,10 @@ export async function cleanupCollabFixture(base: number): Promise<void> {
 		await pool.query("DELETE FROM notifications WHERE workspace_id = $1", [ws]);
 		await pool.query("DELETE FROM cards WHERE workspace_id = $1", [ws]);
 		await pool.query("DELETE FROM columns WHERE workspace_id = $1", [ws]);
+		// Deleting the cards recorded them (#555).
+		await pool.query("DELETE FROM card_flow_absences WHERE workspace_id = $1", [
+			ws,
+		]);
 	}
 }
 
