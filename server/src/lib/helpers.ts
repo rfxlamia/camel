@@ -165,6 +165,7 @@ export async function getHumanColumns(
 		])
 		.where("workspace_id", "=", workspaceId)
 		.where("board_id", "is", null)
+		.where("retired_at", "is", null)
 		.orderBy("position")
 		.execute();
 }

@@ -131,8 +131,16 @@ for (const name of browserNames) {
 				workspaceId,
 			);
 			await page.goto(`${BASE_URL}/board`);
-			const source = page.locator("main section", { hasText: "Drag source" });
-			const target = page.locator("main section", { hasText: "Drag target" });
+			// By region name: the warning about a missing Done column (#472) is
+			// also a section, and it lists the column titles.
+			const source = page.getByRole("region", {
+				name: "Drag source",
+				exact: true,
+			});
+			const target = page.getByRole("region", {
+				name: "Drag target",
+				exact: true,
+			});
 			await source.getByRole("button", { name: dragged }).first().waitFor();
 			await target.waitFor();
 			const cardBox = await source

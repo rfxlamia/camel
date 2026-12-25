@@ -43,6 +43,7 @@ vi.mock("../../auth.js", async (importOriginal) => {
 import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
 import { runWithAncestors } from "../../lib/ancestor-reopening.js";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import {
 	createReopeningChecks,
 	createSubtaskHarness,
@@ -179,6 +180,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("ancestor reopening", () => {
 			h.fx.workspaceId,
 			second,
 		]);
+		await insertSpareColumns(h.fx.workspaceId);
 		await keeps(() => h.patch(`/columns/${second}`, { isDone: false }), 409, {
 			code: "epic_done",
 		});

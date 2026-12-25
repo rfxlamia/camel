@@ -27,13 +27,17 @@ export async function watchColumnCards(
 	workspaceId: number,
 	column: Column | undefined,
 	change: ColumnChange,
+	/** Of a deleted column, the cards that move to a Done column (#472). */
+	completed?: ReadonlySet<number>,
 ): Promise<() => void> {
 	const cards = column
 		? await openCards(workspaceId, column).catch(() => [])
 		: [];
 	return () => {
-		if (change === "done") {
-			const warning = checklistWarningText(cards);
+		const done =
+			change === "done" ? cards : cards.filter(({ id }) => completed?.has(id));
+		if (done.length) {
+			const warning = checklistWarningText(done);
 			if (warning) toastWorkItem(warning, "warning");
 		}
 		for (const card of cards)

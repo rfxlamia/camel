@@ -42,6 +42,7 @@ async function loadBoardDoneTargetColumns(
 			"status_role",
 		])
 		.where("workspace_id", "in", [...workspaceIds])
+		.where("retired_at", "is", null)
 		.orderBy("workspace_id", "asc")
 		.orderBy("board_id", "asc")
 		.orderBy("position", "asc")

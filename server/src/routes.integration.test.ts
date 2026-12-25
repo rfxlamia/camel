@@ -75,6 +75,7 @@ import request from "supertest";
 import { seedTrackerVocabulary } from "./core/tracker-vocabulary-seed.js";
 import { db } from "./db/kysely.js";
 import { pool } from "./db/pool.js";
+import { insertSpareColumns } from "./lib/spare-columns.test-support.js";
 import { batchUpdateCardPositions } from "./modules/board/index.js";
 import { api } from "./routes.js";
 
@@ -647,6 +648,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		});
 
 		it("sets isDone to true and returns updated column", async () => {
+			await insertSpareColumns(WS_ID);
 			const res = await request(app)
 				.patch(`/api/workspaces/${WS_ID}/columns/${col1Id}`)
 				.send({ isDone: true });
@@ -660,6 +662,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			await request(app)
 				.patch(`/api/workspaces/${WS_ID}/columns/${col1Id}`)
 				.send({ isDone: true });
+
+			// The only Done column cannot be unmarked (#472).
+			await insertSpareColumns(WS_ID);
 
 			// Then unset
 			const res = await request(app)

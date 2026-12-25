@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Select } from "../../shared/ui";
 import type { ColumnStatusRole } from "./boardTypes";
 
@@ -30,12 +31,17 @@ const OPTIONS: { value: ColumnStatusSlot; label: string; help: string }[] = [
 interface ColumnStatusRoleFieldProps {
 	value: ColumnStatusSlot;
 	onChange: (value: ColumnStatusSlot) => void;
+	/** The statuses the server would refuse, with why (#472). */
+	refusals?: Partial<Record<ColumnStatusSlot, string>>;
 }
 
 export default function ColumnStatusRoleField({
 	value,
 	onChange,
+	refusals = {},
 }: ColumnStatusRoleFieldProps) {
+	const reasonId = useId();
+	const [reason] = Object.values(refusals);
 	const help = OPTIONS.find((option) => option.value === value)?.help;
 	return (
 		<>
@@ -45,16 +51,26 @@ export default function ColumnStatusRoleField({
 					variant="compact"
 					className="w-full"
 					value={value}
+					aria-describedby={reason ? reasonId : undefined}
 					onChange={(e) => onChange(e.target.value as ColumnStatusSlot)}
 				>
 					{OPTIONS.map((option) => (
-						<option key={option.value} value={option.value}>
+						<option
+							key={option.value}
+							value={option.value}
+							disabled={option.value in refusals}
+						>
 							{option.label}
 						</option>
 					))}
 				</Select>
 			</label>
 			<p className="-mt-1 text-xs text-neutral-500">{help}</p>
+			{reason && (
+				<p id={reasonId} className="-mt-1 text-xs text-neutral-600">
+					{reason}
+				</p>
+			)}
 		</>
 	);
 }

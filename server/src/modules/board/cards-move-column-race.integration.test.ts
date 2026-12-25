@@ -1,5 +1,6 @@
 // #497: a card move and a change of its destination column must not deadlock.
 // Requires a running PostgreSQL instance. Gated behind RUN_INTEGRATION=1.
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 import "dotenv/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -52,7 +53,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		 * The move holds the destination column while it waits for a card there,
 		 * so without the workspace lock first the change closes a lock cycle.
 		 */
-		async function moveDuring(change: (columnId: number) => request.Test) {
+		async function moveDuring(
+			change: (columnId: number) => PromiseLike<request.Response>,
+			answers = [200, 204],
+		) {
 			const [todo, doing] = await insertColumns([
 				{ title: "Todo", position: 1000, isDone: false },
 				{ title: "Doing", position: 2000, isDone: false },
@@ -85,7 +89,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			const [move, changed] = await Promise.all(statuses);
 			expect({ move, changed }).toEqual({
 				move: 200,
-				changed: expect.toBeOneOf([200, 204]),
+				changed: expect.toBeOneOf(answers),
 			});
 			// A deadlock that hits the move is retried, so its status hides it.
 			expect(retryDelay).not.toHaveBeenCalled();
@@ -109,16 +113,17 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			}
 		});
 
-		it("both succeed when the column is deleted", async () => {
-			const { moved, sibling, doing } = await moveDuring((columnId) =>
-				request(app).delete(at(`/columns/${columnId}`)),
+		it("refuses the deletion when the card arrives after the preview (#472)", async () => {
+			const { moved, sibling, doing } = await moveDuring(
+				(columnId) => deleteColumnAndCards(app, at(`/columns/${columnId}`)),
+				[409],
 			);
 			const { rows } = await pool.query(
-				`SELECT id FROM cards WHERE id = ANY($1)
-				 UNION ALL SELECT id FROM columns WHERE id = $2`,
+				`SELECT id FROM cards
+				 WHERE id = ANY($1) AND deleted_at IS NULL AND column_id = $2`,
 				[[moved, sibling], doing],
 			);
-			expect(rows).toEqual([]);
+			expect(rows).toHaveLength(2);
 		});
 	},
 );

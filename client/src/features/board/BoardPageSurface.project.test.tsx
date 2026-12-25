@@ -293,6 +293,13 @@ afterEach(() => {
 });
 
 describe("project Board (#480)", () => {
+	it("leaves missing columns to the workspace Board (#472)", async () => {
+		await renderBoard();
+		expect(
+			screen.queryByRole("region", { name: "Missing columns" }),
+		).toBeNull();
+	});
+
 	it("shows the workspace's columns in order with only this project's cards", async () => {
 		await renderBoard();
 

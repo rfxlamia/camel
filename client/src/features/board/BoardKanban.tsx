@@ -4,7 +4,7 @@ import {
 	DragOverlay,
 } from "@dnd-kit/core";
 import { Columns3 } from "lucide-react";
-import { useCallback, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { buttonPrimaryClass } from "../../shared/atomClasses";
 import EmptyState from "../../shared/EmptyState";
 import type { Card, Column, WorkItem } from "../../types";
@@ -14,6 +14,7 @@ import { boardCollisionDetection } from "./boardCollisionDetection";
 import { cardIdFrom, findColumnOfCard } from "./boardPageUtils";
 import { CardBody, type CardSaveHandler } from "./CardView";
 import ColumnView from "./ColumnView";
+import { columnLocks } from "./columnLocks";
 import TemplatePicker from "./TemplatePicker";
 import TrashZone from "./TrashZone";
 import { taskBacklog } from "./taskBacklog";
@@ -75,6 +76,7 @@ export function BoardKanban({
 		startBlank,
 	} = actions;
 	const backlog = taskBacklog(columns);
+	const locks = useMemo(() => columnLocks(columns), [columns]);
 	// When the Unplaced group comes or goes, every column shifts, and a card in
 	// the air would land in the wrong one. So that waits for the drop (#490).
 	const settledUnplaced = useRef(unplaced);
@@ -159,6 +161,7 @@ export function BoardKanban({
 							<ColumnView
 								backlog={backlog}
 								column={column}
+								lock={locks.get(column.id)}
 								onOpenCard={onOpenCard}
 								onSaveCard={onSaveCard}
 								onAddCard={onAddCard}

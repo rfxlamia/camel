@@ -34,21 +34,6 @@ export async function loadAttachmentPairsForWorkspace(
 	return toAttachmentPairs(rows);
 }
 
-export async function loadAttachmentPairsForColumn(
-	dbExec: DBExecutor,
-	workspaceId: number,
-	columnId: number,
-): Promise<AttachmentPair[]> {
-	const rows = await dbExec
-		.selectFrom("attachments as a")
-		.innerJoin("cards as c", "c.id", "a.card_id")
-		.select(["a.thumbnail_path", "a.original_path"])
-		.where("c.workspace_id", "=", workspaceId)
-		.where("c.column_id", "=", columnId)
-		.execute();
-	return toAttachmentPairs(rows);
-}
-
 export async function loadAttachmentPairsForAgentBoard(
 	dbExec: DBExecutor,
 	boardId: number,

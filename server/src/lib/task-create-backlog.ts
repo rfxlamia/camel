@@ -30,6 +30,7 @@ export async function lockTaskBacklog(
 		.select(["id", "wip_limit", "is_signable", "signable_assignee_id"])
 		.where("workspace_id", "=", workspaceId)
 		.where("board_id", "is", null)
+		.where("retired_at", "is", null)
 		.where("id", "=", id)
 		.where("is_done", "=", false)
 		.where("status_role", "=", "backlog")

@@ -10,6 +10,10 @@ import type {
 	MetricsHistoryBucket,
 } from "../../types";
 import type { ColumnPatch } from "./boardTypes";
+import type {
+	ColumnDeletionPreview,
+	DeletionConfirmation,
+} from "./columnDeletion";
 import type { TemplateColumn } from "./templates";
 
 export type CardAttachmentUploadResponse = {
@@ -225,9 +229,19 @@ export function createBoardApi(request: ApiRequest) {
 				body: JSON.stringify(patch),
 			}),
 
-		deleteColumn: (workspaceId: number, id: number) =>
+		getColumnDeletion: (workspaceId: number, id: number) =>
+			request<ColumnDeletionPreview>(
+				`/workspaces/${workspaceId}/columns/${id}/deletion`,
+			),
+
+		deleteColumn: (
+			workspaceId: number,
+			id: number,
+			confirmation?: DeletionConfirmation,
+		) =>
 			request<void>(`/workspaces/${workspaceId}/columns/${id}`, {
 				method: "DELETE",
+				...(confirmation && { body: JSON.stringify(confirmation) }),
 			}),
 	};
 }

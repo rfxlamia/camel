@@ -1,8 +1,10 @@
 // #409: managers hear who added Tasks to a running sprint or took them out.
 // Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-sprint-notices.integration.test.ts
 // Stop a dev server on the same database first: it sends these notices too.
+
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
 
 const { currentUser, mockPublishEvent } = vi.hoisted(() => ({
 	currentUser: { id: 0, username: "", displayName: "" },
@@ -299,7 +301,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("notices to managers", () => {
 				await ok(
 					h.post(`/cards/${task.id}/move`, { toColumnId: column, index: 0 }),
 				);
-				await remove(`/columns/${column}`);
+				expect(
+					(await deleteColumnAndCards(h.app, h.at(`/columns/${column}`)))
+						.status,
+				).toBe(204);
 			},
 		],
 	])("tells about a Task that leaves through %s, but not the actor (S6.5)", async (name, leave) => {
