@@ -227,6 +227,21 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("the history of a sprint", () => {
 
 		expect((await history()).body).toEqual(before);
 		expect(await ended()).toEqual(sprints);
+
+		// Restore, conversion and purge do not exist yet (#556, #557, #559).
+		await q("UPDATE cards SET deleted_at = NULL WHERE id = $1", [c.id]);
+		await q(
+			`BEGIN;
+			 ALTER TABLE cards DISABLE TRIGGER cards_check_subtask;
+			 UPDATE cards SET item_type = 'subtask', parent_id = ${d.id}, project_id = NULL,
+			   epic_id = NULL, phase_id = NULL, sprint_id = NULL, sprint_position = NULL
+			 WHERE id = ${a.id};
+			 ALTER TABLE cards ENABLE TRIGGER cards_check_subtask;
+			 COMMIT`,
+		);
+		await q("DELETE FROM cards WHERE id = $1", [c.id]);
+		expect((await history()).body).toEqual(before);
+		expect(await ended()).toEqual(sprints);
 	});
 
 	it("is readable by any member, also while planning is off (S1.10, S8.2)", async () => {

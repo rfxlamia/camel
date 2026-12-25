@@ -4,16 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockComputeFlowMetrics = vi.fn();
 const mockComputeMetricsHistory = vi.fn();
-const mockExecute = vi.fn();
-const builder = {
-	select: vi.fn(),
-	where: vi.fn(),
-	execute: (...args: unknown[]) => mockExecute(...args),
-};
-const mockSelectFrom = vi.fn();
+const mockReadFlowTimeline = vi.fn();
 
-vi.mock("../../db/kysely.js", () => ({
-	db: { selectFrom: (...args: unknown[]) => mockSelectFrom(...args) },
+vi.mock("../../lib/flow-timeline.js", () => ({
+	readFlowTimeline: (...args: unknown[]) => mockReadFlowTimeline(...args),
 }));
 vi.mock("../../core/metrics.js", () => ({
 	computeFlowMetrics: (...args: unknown[]) => mockComputeFlowMetrics(...args),
@@ -27,17 +21,7 @@ vi.mock("../../middleware/workspace.js", () => ({
 
 import { metricsRouter } from "./metrics.js";
 
-const created = new Date("2026-11-01T00:00:00Z");
-const started = new Date("2026-11-02T00:00:00Z");
-const done = new Date("2026-11-05T00:00:00Z");
-const rows = [
-	{ created_at: created, started_at: started, done_at: done },
-	{ created_at: created, started_at: null, done_at: null },
-];
-const timeline = [
-	{ createdAt: created, startedAt: started, doneAt: done },
-	{ createdAt: created, startedAt: null, doneAt: null },
-];
+const timeline = [{ createdAt: new Date("2026-11-01T00:00:00Z") }];
 
 function createApp() {
 	const app = express();
@@ -51,34 +35,19 @@ function createApp() {
 	return app;
 }
 
-function expectScopedTimelineQuery() {
-	expect(mockSelectFrom).toHaveBeenCalledWith("cards");
-	expect(builder.select).toHaveBeenCalledWith([
-		"created_at",
-		"started_at",
-		"done_at",
-	]);
-	expect(builder.where).toHaveBeenCalledWith("workspace_id", "=", 7);
-	expect(builder.where).toHaveBeenCalledWith("deleted_at", "is", null);
-	expect(builder.where).toHaveBeenCalledWith("column_id", "is not", null);
-}
-
 beforeEach(() => {
-	builder.select.mockReset().mockReturnValue(builder);
-	builder.where.mockReset().mockReturnValue(builder);
-	mockSelectFrom.mockReset().mockReturnValue(builder);
-	mockExecute.mockReset().mockResolvedValue(rows);
+	mockReadFlowTimeline.mockReset().mockResolvedValue(timeline);
 	mockComputeFlowMetrics.mockReset().mockReturnValue({ throughput: 1 });
 	mockComputeMetricsHistory.mockReset().mockReturnValue([{ week: "W1" }]);
 });
 
 describe("GET /metrics", () => {
-	it("computes flow metrics from the workspace's live board cards", async () => {
+	it("computes flow metrics from the workspace's timeline", async () => {
 		const res = await request(createApp()).get("/workspaces/7/metrics");
 
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({ throughput: 1 });
-		expectScopedTimelineQuery();
+		expect(mockReadFlowTimeline).toHaveBeenCalledWith(7);
 		expect(mockComputeFlowMetrics).toHaveBeenCalledWith(timeline, {
 			windowDays: undefined,
 		});
@@ -125,12 +94,12 @@ describe("GET /metrics", () => {
 		expect(res.body).toEqual({
 			error: "windowDays must be an integer between 1 and 365",
 		});
-		expect(mockSelectFrom).not.toHaveBeenCalled();
+		expect(mockReadFlowTimeline).not.toHaveBeenCalled();
 		expect(mockComputeFlowMetrics).not.toHaveBeenCalled();
 	});
 
 	it("surfaces a query failure as a 500", async () => {
-		mockExecute.mockRejectedValue(new Error("db down"));
+		mockReadFlowTimeline.mockRejectedValue(new Error("db down"));
 
 		const res = await request(createApp()).get("/workspaces/7/metrics");
 
@@ -153,7 +122,7 @@ describe("GET /metrics/history", () => {
 		expect(res.body).toEqual({
 			error: "weeks must be an integer between 1 and 26",
 		});
-		expect(mockSelectFrom).not.toHaveBeenCalled();
+		expect(mockReadFlowTimeline).not.toHaveBeenCalled();
 	});
 
 	it.each([1, 4, 26])("accepts weeks=%i", async (weeks) => {
@@ -163,7 +132,7 @@ describe("GET /metrics/history", () => {
 
 		expect(res.status).toBe(200);
 		expect(res.body).toEqual({ weeks: [{ week: "W1" }] });
-		expectScopedTimelineQuery();
+		expect(mockReadFlowTimeline).toHaveBeenCalledWith(7);
 		expect(mockComputeMetricsHistory).toHaveBeenCalledWith(timeline, {
 			weeks,
 		});

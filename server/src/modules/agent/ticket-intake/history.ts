@@ -1,4 +1,5 @@
 import type { DBExecutor } from "../../../db/kysely.js";
+import { eventPayload } from "../../../lib/work-item-events.js";
 
 export type TicketHistoryEntry = {
 	title: string;
@@ -12,8 +13,8 @@ export async function getTicketHistory(
 	cardId: number,
 ): Promise<TicketHistoryEntry[]> {
 	const rows = await dbExec
-		.selectFrom("card_events")
-		.select(["payload", "created_at"])
+		.selectFrom("card_events as e")
+		.select([eventPayload.as("payload"), "created_at"])
 		.where("workspace_id", "=", workspaceId)
 		.where("card_id", "=", cardId)
 		.where("event_type", "=", "linear_ticket_created")

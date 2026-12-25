@@ -5,8 +5,11 @@
 // (column-less) rows must never leak into this reader.
 import "dotenv/config";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
+import { readFlowTimeline } from "../../lib/flow-timeline.js";
 import { activityDeps } from "./service-deps-activity.js";
+import { getTicketHistory } from "./ticket-intake/history.js";
 
 const runIntegration = Boolean(process.env.RUN_INTEGRATION);
 const WORKSPACE_ID = 3102;
@@ -158,6 +161,35 @@ describe.skipIf(!runIntegration)(
 
 			const items = await activityDeps.fetchActivityEvents!(WORKSPACE_ID, 50);
 			expect(items.map((i) => i.type)).toEqual(["create"]);
+		});
+
+		it("keeps the entries of a deleted card without its title (#555)", async () => {
+			const board = fixture.boardIds[1]!;
+			await pool.query(
+				`INSERT INTO card_events (workspace_id, card_id, actor_id, event_type, payload)
+				 VALUES ($1, $2, $3, 'comment_added', '{"cardTitle":"Card 2"}'),
+				        ($1, $2, $3, 'linear_ticket_created', '{"title":"Card 2","issueUrl":"https://linear.app/x/issue/X-1/card-2"}')`,
+				[WORKSPACE_ID, board, USER_ID],
+			);
+			// As the Board deletes a card: its entry names no card.
+			await pool.query(
+				`WITH gone AS (
+					UPDATE cards SET deleted_at = now() WHERE id = $1 RETURNING workspace_id
+				)
+				INSERT INTO card_events (workspace_id, actor_id, event_type, payload)
+				SELECT workspace_id, $2, 'delete', '{"cardTitle":"Card 2"}' FROM gone`,
+				[board, USER_ID],
+			);
+
+			const items = await activityDeps.fetchActivityEvents!(WORKSPACE_ID, 50);
+			expect(items.map((i) => i.cardTitle)).toEqual([null, null, null]);
+			expect(await getTicketHistory(db, WORKSPACE_ID, board)).toEqual([
+				expect.objectContaining({ title: "", issueUrl: "" }),
+			]);
+		});
+
+		it("reads card timestamps from the reader that keeps past figures (#555)", () => {
+			expect(activityDeps.fetchCardTimestamps).toBe(readFlowTimeline);
 		});
 	},
 );

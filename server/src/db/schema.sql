@@ -1916,6 +1916,98 @@ CREATE TRIGGER card_events_name_actor
   FOR EACH ROW WHEN (NEW.actor_id IS NOT NULL)
   EXECUTE FUNCTION card_events_name_actor();
 
+-- Past flow figures outlive a card (#555). A row is one period in which a card
+-- did not count as a board Task (deleted, another type, off the board,
+-- destroyed), with the timestamps it had when it left. `returned_at` stays NULL
+-- while it still does not count.
+CREATE TABLE IF NOT EXISTS card_flow_absences (
+  id           SERIAL PRIMARY KEY,
+  workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  -- No foreign key: the card may be deleted for good.
+  card_id      INTEGER NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL,
+  started_at   TIMESTAMPTZ,
+  done_at      TIMESTAMPTZ,
+  left_at      TIMESTAMPTZ NOT NULL,
+  returned_at  TIMESTAMPTZ,
+  -- A member reopened the Task later, so this completion no longer applies.
+  reopened     BOOLEAN NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS idx_card_flow_absences_workspace
+  ON card_flow_absences (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_card_flow_absences_card
+  ON card_flow_absences (card_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_card_flow_absences_open
+  ON card_flow_absences (card_id) WHERE returned_at IS NULL;
+
+CREATE OR REPLACE FUNCTION cards_record_flow_absence() RETURNS trigger
+LANGUAGE plpgsql AS $cards_record_flow_absence$
+DECLARE
+  was_placed  BOOLEAN := OLD.item_type = 'task' AND OLD.column_id IS NOT NULL;
+  was_counted BOOLEAN := OLD.item_type = 'task' AND OLD.column_id IS NOT NULL
+    AND OLD.deleted_at IS NULL;
+  counted     BOOLEAN := false;
+  gone_at     TIMESTAMPTZ := OLD.deleted_at;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    counted := NEW.item_type = 'task' AND NEW.column_id IS NOT NULL
+      AND NEW.deleted_at IS NULL;
+    gone_at := COALESCE(OLD.deleted_at, NEW.deleted_at);
+  END IF;
+
+  -- It leaves, or a card deleted before this table existed changes or goes.
+  -- Joined to the workspace, which may be going away with its cards.
+  IF was_placed AND NOT counted THEN
+    INSERT INTO card_flow_absences
+      (workspace_id, card_id, created_at, started_at, done_at, left_at)
+    SELECT w.id, OLD.id, OLD.created_at, OLD.started_at, OLD.done_at,
+           COALESCE(gone_at, now())
+    FROM workspaces AS w WHERE w.id = OLD.workspace_id
+    ON CONFLICT (card_id) WHERE returned_at IS NULL DO NOTHING;
+  END IF;
+
+  IF counted AND NOT was_counted THEN
+    UPDATE card_flow_absences SET returned_at = now()
+    WHERE card_id = OLD.id AND returned_at IS NULL;
+    -- Deleted before this table existed: the whole period is written now.
+    IF NOT FOUND AND was_placed THEN
+      INSERT INTO card_flow_absences (workspace_id, card_id, created_at,
+        started_at, done_at, left_at, returned_at)
+      VALUES (OLD.workspace_id, OLD.id, OLD.created_at, OLD.started_at,
+        OLD.done_at, OLD.deleted_at, now());
+    END IF;
+  END IF;
+
+  IF TG_OP = 'UPDATE' THEN
+    -- A Task for the first time: past weeks do not gain it. The period starts
+    -- just before the card, to cover one that was created already done.
+    IF OLD.item_type <> 'task' AND NEW.item_type = 'task' AND NOT EXISTS (
+      SELECT 1 FROM card_flow_absences AS a WHERE a.card_id = OLD.id
+    ) THEN
+      INSERT INTO card_flow_absences
+        (workspace_id, card_id, created_at, left_at, returned_at)
+      VALUES (OLD.workspace_id, OLD.id, OLD.created_at,
+        OLD.created_at - interval '1 second', now());
+    END IF;
+
+    IF was_counted AND counted AND OLD.done_at IS NOT NULL
+       AND NEW.done_at IS NULL THEN
+      UPDATE card_flow_absences SET reopened = true WHERE card_id = OLD.id;
+    END IF;
+  END IF;
+  RETURN NULL;
+END $cards_record_flow_absence$;
+DROP TRIGGER IF EXISTS cards_record_flow_absence_update ON cards;
+CREATE TRIGGER cards_record_flow_absence_update
+  AFTER UPDATE OF item_type, column_id, deleted_at, done_at ON cards
+  FOR EACH ROW WHEN (OLD.item_type = 'task' OR NEW.item_type = 'task')
+  EXECUTE FUNCTION cards_record_flow_absence();
+DROP TRIGGER IF EXISTS cards_record_flow_absence_delete ON cards;
+CREATE TRIGGER cards_record_flow_absence_delete
+  AFTER DELETE ON cards
+  FOR EACH ROW WHEN (OLD.item_type = 'task')
+  EXECUTE FUNCTION cards_record_flow_absence();
+
 -- Abort loudly (and roll the whole migration back) if duplicate keys exist,
 -- instead of failing with a generic unique-index error.
 DO $work_item_merge_dupe_check$
