@@ -34,6 +34,8 @@ export interface TrackerProjectManagers {
 
 export interface TrackerProjects {
 	created_at: Generated<Timestamp>;
+	/** NULL means List (#471). */
+	default_view: string | null;
 	deleted_at: Timestamp | null;
 	end_date: Timestamp | null;
 	icon: string | null;

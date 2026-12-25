@@ -106,6 +106,8 @@ trackerProjectsRouter.post(
 					name: trimmedName,
 					icon,
 					position,
+					// Projects of before have none, which reads as List (#471).
+					default_view: "timeline",
 				})
 				.returning(PROJECT_COLUMNS)
 				.executeTakeFirstOrThrow();
