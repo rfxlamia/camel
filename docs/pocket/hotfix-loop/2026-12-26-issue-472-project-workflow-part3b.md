@@ -21,7 +21,7 @@ Words: as in the [part 3 ledger](2026-12-26-issue-472-project-workflow-part3.md)
 | AC12 | A move from a page opened before the customization to a workspace column answers 409, the card stays, and the page loads the current columns. An open Board and List of another member reload their columns on the live event of a customize or a return. | integration test, client test | FAILING | — |
 | AC13 | The people of AC11 can return a customized project to the workspace columns after a preview with one row per project column that holds live cards (name, number of cards, workspace column preselected as in AC1). All live cards move, keeping their order after the cards already there, the project columns are retired, deleted cards on them stay there, the project inherits again, the R0 rules hold, and a later customization starts from a fresh copy. On a customized project's Board those people get "Use workspace columns" with this preview; others do not. | integration test, client test, screenshot | FAILING | — |
 | AC14 | On an inheriting project's Board the people of AC11 get "Customize columns", also from the read-only column settings. Others do not see it. | client test, screenshot | FAILING | — |
-| AC15 | With customized and inheriting projects stored, `make db-migrate` runs twice and leaves columns and cards unchanged. | integration test | FAILING | — |
+| AC15 | With customized and inheriting projects stored, `make db-migrate` runs twice and leaves columns and cards unchanged. | integration test | PASS | `project-workflow-stale.integration.test.ts` (migration run twice) 4/4 @ fc1613d1 |
 | AC16 | A browser test customizes a project, sees its card on workspace Tasks, moves it and returns to the workspace columns, within the CI job's login budget. | `scripts/e2e`, CI | FAILING | — |
 | AC17 | Every acceptance criterion of issue #472 is met by parts 1 to 3, checked one by one. | independent audit | FAILING | — |
 
@@ -30,8 +30,8 @@ Words: as in the [part 3 ledger](2026-12-26-issue-472-project-workflow-part3.md)
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C9a | Customize on the server; restore after customize | AC11 | — | DONE | fdb2c2c5 |
-| C9b | A stale move and the live reload; the migration check | AC12, AC15 | — | IN_PROGRESS | — |
-| C10a | Return to the workspace columns on the server; restore after return | — | AC13 | TODO | — |
+| C9b | A stale move and the live reload; the migration check | AC15 | AC12 | DONE | fc1613d1 |
+| C10a | Return to the workspace columns on the server; restore after return | AC12 | AC13 | IN_PROGRESS | — |
 | C10b | "Use workspace columns" on a customized project's Board, with its dialog | AC13 | — | TODO | — |
 | C11a | "Customize columns" on an inheriting project's Board and in the read-only settings | AC14 | — | TODO | — |
 | C11b | Browser test; the table of all criteria of #472 | AC16, AC17 | — | TODO | — |
@@ -48,3 +48,12 @@ C9, C10 and C11 of the approved list are split in two each; no criterion changed
   - Test, restore after customize: a card deleted before the customization restores into the copy of its column (`POST /trash/:key/restore`), a card deleted after it restores into its own column, and a Task group deleted before (Task with Subtask) restores into the copies.
 
 - 2026-12-26 C9a DONE fdb2c2c5. `project-workflow-customize` 11/11 (the tests were written after the route, so red first is not claimed), `make check`, `make typecheck`. No schema change. New data writes: an insert per copied column and `UPDATE cards SET column_id` for the project's cards.
+- 2026-12-26 C9b plan reviewed (APPROVED round 1, no CRITICAL). 3 WARNING, all taken: assert the exact refusal of each request (`PATCH /work-items` with `statusId` and `columnId`); AC12 stays FAILING until C10a asserts that a return publishes the event, so C10a completes it; the client refusal test covers the drag and the List column picker with stateful columns. Plan as reviewed:
+
+  - What: proof of AC12 and AC15 with tests; no production code is expected to change (part 3a and the database already refuse the stale move, and `tracker.project.updated` already reloads). A failing test is a real gap and gets the smallest fix.
+  - Where, server: new `server/src/modules/tracker/project-workflow-stale.integration.test.ts` (harness of `project-workflow-customize.integration.test.ts`). After a real `POST .../workflow`, the requests a page opened before would send: `POST /cards/:id/move` to another workspace column and to the card's own old workspace column (reorder), and `PATCH /work-items/:key` with a workspace `columnId` → each 409 (`column_outside_workflow` or the route's own refusal of a foreign column), card row and card_events unchanged, nothing published.
+  - Where, AC15: in the same file, with one customized and one inheriting project (cards on both, one soft-deleted), run `applySchema` from `db/migrate.ts` twice on one pool client (what `make db-migrate` runs; the integration files run one at a time on an isolated database) and compare all `columns` and `cards` rows of the workspace before and after.
+  - Where, client: `features/board/useBoardEventStream.test.tsx` (real `BoardProvider`): with `setProjectScope(5)`, a `tracker.project.updated` event after the server starts answering with project 5 in `ownWorkflowProjectIds` shows that project's columns, and the event after a return shows the workspace columns again (List and Board both render these `columns`). `useBoardDragInteractions.test.tsx`: a move refused with 409 `column_outside_workflow` puts the card back, shows the server's sentence and calls `refresh`.
+  - Test: `RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=...`, `make test-focused WORKSPACE=client FILE=...`, `make check`, `make typecheck`.
+
+- 2026-12-26 C9b DONE fc1613d1: tests only, no production code. `project-workflow-stale` 4/4, `useBoardDragInteractions` 5/5, `useBoardEventStream` 12/12, `make check`, `make typecheck`. The tests passed on their first run.
