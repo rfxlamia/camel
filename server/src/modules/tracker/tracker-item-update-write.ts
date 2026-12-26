@@ -5,6 +5,8 @@ import {
 	getTrackerStatusCategory,
 } from "../../core/tracker-item-status-change.js";
 import type { DBExecutor, DBTransaction } from "../../db/kysely.js";
+import type { ConfirmedAncestors } from "../../lib/ancestor-reopening.js";
+import type { ColumnChoices, MappingCard } from "../../lib/column-mapping.js";
 import {
 	type ProjectMove,
 	settleTaskPlacement,
@@ -14,6 +16,11 @@ import { syncTrackerItemAssignees } from "../../lib/tracker-assignees.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
 import { parseProjectPhase } from "../../lib/tracker-item-parsers.js";
 import { SUBTASK_PLACEMENT_MESSAGE } from "../../lib/work-item-subtasks.js";
+import {
+	applyColumnMapping,
+	type MappedMoves,
+	NO_MOVES,
+} from "../board/index.js";
 import { endOfBucketPosition } from "./tracker-item-create-queries.js";
 import { syncTrackerItemLabels } from "./tracker-item-labels.js";
 import { classifyWriteFailure } from "./tracker-item-merged-queries.js";
@@ -25,7 +32,7 @@ export type TrackerUpdateWriteResult =
 	| { kind: "refused"; error: string }
 	| { kind: "move"; move: ProjectMove }
 	/** `leftProject`: the Task moved out of a project (#478). */
-	| { kind: "ok"; leftProject: boolean };
+	| { kind: "ok"; leftProject: boolean; mapped: MappedMoves };
 
 export type TrackerUpdateWriteInput = {
 	workspaceId: number;
@@ -35,6 +42,8 @@ export type TrackerUpdateWriteInput = {
 	statusId: number | undefined;
 	version: number | undefined;
 	confirmMove: string | undefined;
+	moveColumns: ColumnChoices;
+	reopenAncestors: ConfirmedAncestors;
 };
 
 type SetFields = ParsedTrackerUpdate["setFields"];
@@ -98,11 +107,16 @@ async function derivedFields(
 type Placement =
 	/** `stored` is missing when the item is stale or gone: the guarded UPDATE
 	 * says which. */
-	| { stored?: Bucket; leftProject: boolean; clearsEpic: boolean }
+	| {
+			stored?: Bucket;
+			leftProject: boolean;
+			clearsEpic: boolean;
+			moves: MappingCard[];
+	  }
 	| { error: string }
 	| { move: ProjectMove };
 
-const UNSETTLED = { leftProject: false, clearsEpic: false };
+const UNSETTLED = { leftProject: false, clearsEpic: false, moves: [] };
 
 /**
  * Whether the item may take its new project, phase and Epic, or the move that
@@ -150,6 +164,7 @@ async function resolvePlacement(
 		projectId: parsed.projectPhase?.projectId,
 		epicId,
 		confirmed: input.confirmMove,
+		columns: input.moveColumns,
 	});
 	return "clearsEpic" in settled ? { ...settled, stored: locked } : settled;
 }
@@ -214,5 +229,16 @@ export async function writeTrackerUpdate(
 			},
 		},
 	);
-	return { kind: "ok", leftProject: placement.leftProject };
+	// Placed Subtasks of this Task may have a column the new project lacks.
+	const mapped =
+		placement.moves.length === 0
+			? NO_MOVES
+			: await applyColumnMapping(trx, {
+					workspaceId,
+					actor: input.actor,
+					cards: placement.moves,
+					confirmed: input.reopenAncestors,
+					confirmation: "covered",
+				});
+	return { kind: "ok", leftProject: placement.leftProject, mapped };
 }

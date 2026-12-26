@@ -12,6 +12,12 @@ export {
 export { EXISTING_CARD_ATTACHMENT_LIMIT } from "./card-attachment-persistence.js";
 export { cardAttachmentsRouter } from "./card-attachments.js";
 export { batchUpdateCardPositions, cardsRouter } from "./cards.js";
+export { announceMappedMoves } from "./column-mapping-announce.js";
+export {
+	applyColumnMapping,
+	type MappedMoves,
+	NO_MOVES,
+} from "./column-mapping-apply.js";
 export { columnsRouter } from "./columns.js";
 export { metricsRouter } from "./metrics.js";
 export { lockBoardCard, requireBoardCard } from "./require-board-card.js";

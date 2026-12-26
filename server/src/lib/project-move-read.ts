@@ -29,7 +29,7 @@ export function selectPlacedCards(trx: DBTransaction, workspaceId: number) {
 	return trx
 		.selectFrom("cards as c")
 		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
-		.innerJoin("tracker_projects as pr", "pr.id", "c.project_id")
+		.leftJoin("tracker_projects as pr", "pr.id", "c.project_id")
 		.leftJoin("columns as col", "col.id", "c.column_id")
 		.leftJoin("tracker_phases as ph", (join) =>
 			join.onRef("ph.id", "=", "c.phase_id").on("ph.deleted_at", "is", null),

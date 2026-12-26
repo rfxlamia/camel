@@ -3,30 +3,18 @@
 import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import type { DBTransaction } from "../../db/kysely.js";
+import type { MappingCard } from "../../lib/column-mapping.js";
 import type { CompletedAncestor } from "../../lib/completed-ancestors.js";
-import { ReopenRefused } from "../../lib/reopen-ancestor.js";
+import {
+	type ReopenedAncestor,
+	ReopenRefused,
+} from "../../lib/reopen-ancestor.js";
 import { moveCard } from "./card-move.js";
 import {
 	readOpenedAncestors,
 	reopenAll,
 	sameAsConfirmed,
 } from "./column-deletion-ancestors.js";
-
-export type MappingCard = {
-	id: number;
-	key: string | null;
-	title: string;
-	type: "task" | "subtask";
-	canceled: boolean;
-	to: {
-		id: number;
-		title: string;
-		isDone: boolean;
-		wipLimit: number | null;
-	};
-	/** Same category or canceled: status and its times stay. */
-	keepStatus: boolean;
-};
 
 /** Thrown to roll the whole change back; the answer is 409 with this body. */
 export class MappingRefused extends ReopenRefused {
@@ -194,8 +182,17 @@ async function moveAll(trx: DBTransaction, input: Input): Promise<MovedCard[]> {
 	return moved;
 }
 
+export type MappedMoves = {
+	moved: MovedCard[];
+	reopened: ReopenedAncestor[];
+};
+export const NO_MOVES: MappedMoves = { moved: [], reopened: [] };
+
 /** Reopening, the completion rule, then the moves; all or nothing. */
-export async function applyColumnMapping(trx: DBTransaction, input: Input) {
+export async function applyColumnMapping(
+	trx: DBTransaction,
+	input: Input,
+): Promise<MappedMoves> {
 	const reopened = await reopenOpened(trx, input);
 	await refuseOpenSubtasks(trx, input);
 	const moved = await moveAll(trx, input);

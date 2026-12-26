@@ -3,17 +3,16 @@ import { Router } from "express";
 import { z } from "zod";
 import type { AuthUser } from "../../auth.js";
 
-import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
 import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { type BoardEvent, publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { columnIdParam } from "./board-schemas.js";
 import { removeAttachmentPairsBestEffort } from "./card-attachment-cleanup.js";
-import { emitCardAssigned, publishCardWorkspaceEvent } from "./card-events.js";
 import { announceCardDeleted } from "./card-soft-delete.js";
 import { deleteColumn, previewColumnDeletion } from "./column-deletion.js";
 import type { AppliedDeletion } from "./column-deletion-apply.js";
+import { announceMappedMoves } from "./column-mapping-announce.js";
 
 const cardId = z.int().positive().max(2_147_483_647);
 const confirmationSchema = z.strictObject({
@@ -38,25 +37,7 @@ async function announce(
 	actor: AuthUser,
 	result: AppliedDeletion,
 ) {
-	await publishReopenedAncestors(workspaceId, actor, result.reopened);
-	for (const card of result.moved) {
-		await publishCardWorkspaceEvent(workspaceId, {
-			type: "card.moved",
-			actor,
-			cardId: card.cardId,
-			extraPayload: card.rebalanced ? { rebalanced: true } : undefined,
-		});
-		if (card.addedAssignee !== null) {
-			emitCardAssigned(
-				workspaceId,
-				actor.id,
-				card.cardId,
-				card.title,
-				actor.displayName,
-				card.addedAssignee,
-			);
-		}
-	}
+	await announceMappedMoves(workspaceId, actor, result);
 	for (const { cardId, key } of result.deleted) {
 		await publishEvent(workspaceId, {
 			type: "card.deleted",

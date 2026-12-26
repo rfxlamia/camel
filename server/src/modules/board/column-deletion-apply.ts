@@ -5,6 +5,7 @@ import type { AuthUser } from "../../auth.js";
 import { mapColumnSlots } from "../../core/column-status-map.js";
 import type { DBTransaction } from "../../db/kysely.js";
 import type { AttachmentPair } from "../../lib/attachment-storage.js";
+import type { MappingCard } from "../../lib/column-mapping.js";
 import type { CompletedAncestor } from "../../lib/completed-ancestors.js";
 import type { HumanColumn } from "../../lib/helpers.js";
 import { recordActivity } from "../../lib/helpers.js";
@@ -12,7 +13,6 @@ import { softDeleteCard } from "./card-soft-delete.js";
 import type { ColumnDeletionPreview } from "./column-deletion-preview.js";
 import {
 	applyColumnMapping,
-	type MappingCard,
 	MappingRefused,
 	type MovedCard,
 } from "./column-mapping-apply.js";
