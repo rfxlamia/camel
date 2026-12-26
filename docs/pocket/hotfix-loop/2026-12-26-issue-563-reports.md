@@ -12,12 +12,12 @@
 
 | AC | Statement | Status | Evidence |
 |---|---|---|---|
-| AC1 | **Project → Overview** shows the description, owner, members, dates, activity and progress, with Epic, sprint and phase summaries that link to their detail. A summary without data is left out or shows an empty state. | FAILING | — |
-| AC2 | **Project → Reports** shows flow, workload, delivery and schedule of that project together, with links to the underlying items. Its numbers match the local summaries because they use the same calculations. | FAILING | — |
-| AC3 | **Workspace → Team** holds Members, Workload and Availability across projects. | FAILING | — |
-| AC4 | Parts that depend on sprint planning or time estimates are hidden while the setting is off. Sprint history stays readable whenever it exists. | FAILING | — |
-| AC5 | The new project views have their own link and take part in the shared default and the remembered view of #471. Existing links keep working. | FAILING | — |
-| AC6 | Permissions stay as they are, enforced by the server. | FAILING | — |
+| AC1 | **Project → Overview** shows the description, owner, members, dates, activity and progress, with Epic, sprint and phase summaries that link to their detail. A summary without data is left out or shows an empty state. | PASS | 3058b254 ProjectOverview 42 passed. Ardia: DW-7 → list&epic=63, Preparation → timeline, Launch week and Pilot → planning. |
+| AC2 | **Project → Reports** shows flow, workload, delivery and schedule of that project together, with links to the underlying items. Its numbers match the local summaries because they use the same calculations. | PASS | 3058b254 Reports 6 passed. Ardia: Launch 0 of 2 tasks done, 2 tasks today, 0 tasks done per sprint, DW-1 5 days later on both Timeline and Reports. Support 1 done, 4d, 2d on Dashboard and Reports, workspace WIP 1 = Launch 1 and Support 0. Team Launch 3, Support 2. |
+| AC3 | **Workspace → Team** holds Members, Workload and Availability across projects. | PASS | 3058b254 TeamPage 6 passed. Ardia: Members, Workload, Launch 3, Support 2, Availability. |
+| AC4 | Parts that depend on sprint planning or time estimates are hidden while the setting is off. Sprint history stays readable whenever it exists. | PASS | 3058b254 ProjectReports 6 passed. Support 33%, no sprint or estimate prompts. Pilot history read by member. |
+| AC5 | The new project views have their own link and take part in the shared default and the remembered view of #471. Existing links keep working. | PASS | 3058b254 useProjectView 30 passed. Ardia: reopened /projects/134?view=reports. |
+| AC6 | Permissions stay as they are, enforced by the server. | PASS | 3058b254 Settings 53 passed. Browser member PATCH /api/workspaces/1/tracker/projects/134/settings → 403. No Save baseline. |
 
 Source for each row is the corresponding #563 checkbox. Exercise Overview details and missing data, Team across projects, Reports parity against Planning, Timeline and Dashboard in continuous and sprint projects, disabled settings with history, URL/default/memory and old links, plain member reads and refused writes.
 
@@ -30,7 +30,7 @@ Source for each row is the corresponding #563 checkbox. Exercise Overview detail
 | C2a | Reports navigation and items | — | AC2, AC5 | DONE | f93fcff8 |
 | C2b | Flow and workload | — | AC2, AC6 | DONE | b8f36d45 |
 | C3 | Delivery and schedule | — | AC2, AC4, AC6 | DONE | 7287b567 |
-| C4 | Cross-view regression coverage and verification | AC1–AC6 | — | TODO | — |
+| C4 | Cross-view regression coverage and verification | AC1–AC6 | — | DONE | 3058b254 |
 
 ## Amendments
 
@@ -77,3 +77,51 @@ None.
   - Use formatDueRange and TrackerBaselines with the same unfiltered inputs as Timeline, plus Planning and Timeline links.
   - Run focused Reports, sprint and baseline tests, make typecheck and make check.
 - C3 DONE 7287b567. make test-focused WORKSPACE=client FILE=src/features/tracker/ProjectReports.test.tsx → Tests  6 passed (6), before 3 failed. Same directory TrackerSprintReport 10 passed (10), TrackerSprintHealth 3 passed (3), TrackerSprintTrends 6 passed (6), TrackerBurndown 6 passed (6), TrackerEndedSprints 9 passed (9), TrackerBaselines 16 passed (16), trackerBaselineDiff 11 passed (11). make check → Feature module check passed. make typecheck → tsc -p tsconfig.test.json --noEmit --incremental --tsBuildInfoFile typecheck.test.tsbuildinfo (exit 0).
+- C4 APPROVED round 1. Apply warnings: red/green Overview test, compare like scopes and verify server 403.
+  - Add the running sprint link test in ProjectOverview.test.tsx, then link its name to Planning in ProjectOverview.tsx.
+  - Recheck all six criteria with focused suites, make check, make typecheck and Ardia on Support and Launch, including plain member access.
+  - Compare with Dashboard, Team, Planning and Timeline. Capture demo screenshots, open draft with Refs #563 for CI and independent audit.
+
+- C4 DONE 3058b254. Red: Unable to find an accessible element with the role "link" and name "Sprint 1". Browser evidence in rows above. Focused output below. Commands: make test-focused WORKSPACE=client FILE=src/<file>, then RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/<name>.test.ts on own DB. Full suite reserved for draft CI.
+
+```
+features/tracker/ProjectOverview.test.tsx
+      Tests  42 passed (42)
+features/tracker/ProjectReports.test.tsx
+      Tests  6 passed (6)
+features/tracker/TrackerSprintReport.test.tsx
+      Tests  10 passed (10)
+features/tracker/TrackerSprintHealth.test.tsx
+      Tests  3 passed (3)
+features/tracker/TrackerSprintTrends.test.tsx
+      Tests  6 passed (6)
+features/tracker/TrackerBurndown.test.tsx
+      Tests  6 passed (6)
+features/tracker/TrackerEndedSprints.test.tsx
+      Tests  9 passed (9)
+features/tracker/TrackerBaselines.test.tsx
+      Tests  16 passed (16)
+features/tracker/TrackerProjectToolbar.test.tsx
+      Tests  5 passed (5)
+features/tracker/useProjectView.test.tsx
+      Tests  30 passed (30)
+features/tracker/trackerBaselineDiff.test.ts
+      Tests  11 passed (11)
+features/workload/TeamPage.test.tsx
+      Tests  6 passed (6)
+pages/TrackerProjectPage.test.tsx
+      Tests  195 passed (195)
+api.test.ts
+      Tests  67 passed (67)
+db/full-migration.integration
+      Tests  6 passed (6)
+modules/tracker/tracker-project-settings.integration
+      Tests  53 passed (53)
+modules/board/metrics-past.integration
+      Tests  16 passed (16)
+modules/board/metrics
+      Tests  21 passed (21)
+make check passed
+make typecheck passed
+
+```
