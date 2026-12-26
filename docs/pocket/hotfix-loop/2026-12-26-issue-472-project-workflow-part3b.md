@@ -33,7 +33,7 @@ Words: as in the [part 3 ledger](2026-12-26-issue-472-project-workflow-part3.md)
 | C9b | A stale move and the live reload; the migration check | AC15 | AC12 | DONE | fc1613d1 |
 | C10a | Return to the workspace columns on the server; restore after return | AC12 | AC13 | DONE | d8e6a966 |
 | C10b | "Use workspace columns" on a customized project's Board, with its dialog | AC13 | — | DONE | 9d4819a5 |
-| C11a | "Customize columns" on an inheriting project's Board and in the read-only settings | AC14 | — | IN_PROGRESS | — |
+| C11a | "Customize columns" on an inheriting project's Board and in the read-only settings | AC14 | — | DONE | 3f3f2eaf |
 | C11b | Browser test; the table of all criteria of #472 | AC16, AC17 | — | TODO | — |
 
 C9, C10 and C11 of the approved list are split in two each; no criterion changed.
@@ -61,3 +61,5 @@ C9, C10 and C11 of the approved list are split in two each; no criterion changed
 - 2026-12-26 C10a DONE d8e6a966: `GET /tracker/projects/:id/workflow/return` and `DELETE /tracker/projects/:id/workflow`, reusing the mapping of the project deletion (`readDeletion` renamed `readColumnReturn`). `project-workflow-return` 13/13, `project-delete-columns` 9/9, `make check`, `make typecheck`. The tests passed on their first run.
 - 2026-12-26 C10b plan reviewed twice: round 1 BLOCKED (1 CRITICAL: the API methods went into `trackerApi.ts`, which is over its line budget; 3 WARNING), round 2 APPROVED (1 WARNING: a reload loop through unstable callbacks, taken). Plan: `trackerWorkflowApi.ts`; `ColumnReturnDialog` shared with the project deletion; `ProjectWorkflowBar` on the project Board for its managers.
 - 2026-12-26 C10b DONE 9d4819a5. `ProjectWorkflowBar` 9/9 (written before the component), `ProjectDeleteDialog` 5/5, project Board and page suites pass, `make check`, `make typecheck`. AC13 turns PASS with the screenshot.
+- 2026-12-26 C11a plan reviewed: APPROVED (2 WARNING: export through the tracker barrel; two buttons with the settings open. Both taken).
+- 2026-12-26 C11a DONE 3f3f2eaf. `ProjectWorkflowBar` 13/13, `projectBoardColumns` 9/9, project Board and page suites pass, `make check`, `make typecheck`. AC14 turns PASS with the screenshot.
