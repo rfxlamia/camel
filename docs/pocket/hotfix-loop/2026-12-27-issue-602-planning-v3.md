@@ -31,12 +31,13 @@
 | C1 | 1 | Epic drawer opened from the Epic section: title, description, state, saving, conflict and exit rules | — | AC6, AC7 | DONE | 3bbe72c2 |
 | C2 | 1 | Drawer progress, tasks, Add task, Convert, Move, Delete; the Edit dialog and section actions go | — | AC6, AC7 | DONE | b2412ebe |
 | C3 | 2 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | DONE | 9520cf8e |
-| C4 | 2 | One list: columns, headers, overflow, Backlog wording and ADR amendment, sprints-off group; Epic sections go | AC1 | AC9 | TODO | — |
-| C5 | 3 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
-| C6 | 3 | Sprint capacity route and header bar | AC2 | — | TODO | — |
-| C7 | 4 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
-| C8 | 4 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
+| C4 | 3 | One list: columns, headers, overflow, Backlog wording and ADR amendment, sprints-off group; Epic sections go | AC1 | AC9 | TODO | — |
+| C5 | 4 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
+| C6 | 4 | Sprint capacity route and header bar | AC2 | — | TODO | — |
+| C7 | 5 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
+| C8 | 5 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
 | C9 | 1 | Hardening: a second navigation while one is held | — | — | DONE | 55f71a1b |
+| C10 | 2 | Hardening: filtered Epic for new tasks, arrow keys in Manage epics, focus after Clear filters | AC3 | — | DONE | 7fa9fae7 |
 
 ## Log
 
@@ -95,6 +96,23 @@
 
 - 2026-12-27 C3 plan review. Round 1: BLOCKED, because Board quick add sends a filtered Done Epic; drag lists, line caps and focus return were unclear. Round 2 (fresh reviewer): APPROVED with four warnings, all taken: extract `choicesFor`, watch the caps, return focus to the opener, one meaning for the overflow button. Known: a card added on a Board filtered to a Done Epic has no Epic, so the filter hides it at once.
 - 2026-12-27 C3 DONE at 9520cf8e. Focused tests: `usePlanningFilter` 19, `EpicFilter` 12, `TrackerPlanningGroups` 42, `TrackerPlanningPanel` 21, `EpicDrawer` 24, `epicMove` 9, `TrackerProjectPage` 193. The Done Epic test fails with the old Board line. `make check` and `make typecheck` clean. Seen in the browser: picker, choosing, Manage epics. AC3, AC6 and AC7 turn PASS after the audit.
+- 2026-12-27 Pull requests remapped to five: C3 alone touches about 30 files, a third of them tests. Pull request 2 is C3 and C10, 3 is C4, 4 is C5 and C6, 5 is C7 and C8. The scope is unchanged.
+- 2026-12-27 Close-out of pull request 2, first round. Audit: FAIL, arrow keys missing in Manage epics. Code review: FAIL, no test that Board quick add keeps an open Epic. Bug hunt: Medium, a new task lost the filtered Epic while the Epics were not loaded; Low, Clear filters dropped the focus. All proven and fixed in C10. Recorded, not changed: `useEpicDraft.ts` drops a chosen state on any 4xx answer and shows the reason.
+
+### C10 plan: hardening of the Epic filter
+
+**What.** Four proven findings on C3 from the audit, the code review and the bug hunt.
+
+**Where and how.** `client/src/features/tracker/`:
+1. *New task loses the filtered Epic until the Epics load (Medium, regression on the Board).* `newTaskEpicId` in `epicState.ts` takes the filter value and the Epics: a numeric value is returned unless that Epic is known to be Done; "none", null and Done give undefined. `useProjectEpicFilter.ts` and `usePlanningFilter.ts` pass their value. A loaded list without that Epic already turns the filter off, so no unknown id gets through.
+2. *No arrow keys in Manage epics (AC3, R2.9).* The arrow, Home and End part of the picker's `onKeyDown` moves to `EpicList.tsx` as `moveEpicFocus(event, search, controls)`. The picker passes its checkboxes, `EpicManager.tsx` its name buttons. Behaviour in the picker does not change.
+3. *Clear filters drops the focus (Low).* After `filter.clear()`, `TrackerPlanningGroups.tsx` focuses the first group's heading, which already takes focus when a row goes away.
+4. *Missing tests (review, BLOCKING).* Board quick add: open Epic sends its id, Done Epic sends none, failed Epic load still sends the id. Timeline "Add task" under a Done Epic starts without it.
+
+**Test first.** Items 1 and 4 in `TrackerProjectPage.test.tsx` and `usePlanningFilter.test.tsx`; item 2 in `TrackerPlanningPanel.test.tsx`; item 3 in `TrackerPlanningGroups.test.tsx`. Items 1, 2 and 3 must fail before the change.
+
+- 2026-12-27 C10 plan round 1: APPROVED, its line-cap warning adopted.
+- 2026-12-27 C10 DONE at 7fa9fae7. The new tests failed before the change. Focused tests: `usePlanningFilter` 20, `TrackerPlanningPanel` 22, `TrackerPlanningGroups` 42, `EpicFilter` 12, `EpicDrawer` 24, `TrackerProjectPage` 196. `make check` and `make typecheck` clean.
 
 ## Amendments
 
