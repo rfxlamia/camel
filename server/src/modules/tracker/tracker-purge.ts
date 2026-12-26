@@ -127,8 +127,11 @@ function purgeBatch(
  */
 export async function purgeTrash({
 	acceptMissing = false,
+	shouldStop = () => false,
 }: {
 	acceptMissing?: boolean;
+	/** Ends the run before its next batch or file, as at shutdown. */
+	shouldStop?: () => boolean;
 } = {}): Promise<PurgeResult> {
 	const storage = getAttachmentStorage();
 	const files = { removed: 0, failed: 0 };
@@ -137,10 +140,12 @@ export async function purgeTrash({
 	try {
 		const folder = await checkFolder(storage, { write: true, acceptMissing });
 		const removeFiles = async () => {
-			if (folder.id) await removePurgedFiles(storage, folder.id, files);
+			if (folder.id) {
+				await removePurgedFiles(storage, folder.id, files, shouldStop);
+			}
 		};
 		await removeFiles();
-		for (;;) {
+		while (!shouldStop()) {
 			const batch = await purgeBatch(storage, folder, acceptMissing);
 			if (batch === 0) break;
 			purged += batch;

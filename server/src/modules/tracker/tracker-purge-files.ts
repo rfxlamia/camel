@@ -37,9 +37,10 @@ export async function removePurgedFiles(
 	storage: AttachmentStorage,
 	folderId: string,
 	counts: FileCounts,
+	shouldStop: () => boolean,
 ): Promise<void> {
 	let after = 0;
-	for (;;) {
+	while (!shouldStop()) {
 		const rows = await db
 			.selectFrom("attachments as a")
 			.innerJoin("cards as c", "c.id", "a.card_id")
@@ -51,6 +52,7 @@ export async function removePurgedFiles(
 			.execute();
 		if (rows.length === 0) return;
 		for (const row of rows) {
+			if (shouldStop()) return;
 			after = row.id;
 			const paths = [row.thumbnail_path, row.original_path];
 			const kept = await keptPaths(row.id, paths);

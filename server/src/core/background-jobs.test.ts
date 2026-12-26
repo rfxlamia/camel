@@ -12,6 +12,13 @@ const mocks = vi.hoisted(() => ({
 	pSubscribe: vi.fn(async () => undefined),
 	duplicate: vi.fn(),
 	order: [] as string[],
+	startTrashPurge: vi.fn(),
+	stopTrashPurge: vi.fn(async () => undefined),
+}));
+
+// Mocked so that no test can ever start the real purge of deleted work.
+vi.mock("../modules/tracker/index.js", () => ({
+	startTrashPurge: mocks.startTrashPurge,
 }));
 
 vi.mock("../auth.js", () => ({
@@ -41,6 +48,9 @@ describe("BACKGROUND_JOBS switch", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
 		mocks.order.length = 0;
+		mocks.startTrashPurge.mockReset();
+		mocks.startTrashPurge.mockReturnValue({ stop: mocks.stopTrashPurge });
+		mocks.stopTrashPurge.mockClear();
 		mocks.cleanupExpiredSessions.mockClear();
 		mocks.pruneWebhookDeliveries.mockClear();
 		mocks.initNotificationService.mockReset();
@@ -94,6 +104,17 @@ describe("BACKGROUND_JOBS switch", () => {
 		expect(mocks.pruneWebhookDeliveries).not.toHaveBeenCalled();
 		expect(mocks.duplicate).not.toHaveBeenCalled();
 		expect(mocks.pSubscribe).not.toHaveBeenCalled();
+		expect(mocks.startTrashPurge).not.toHaveBeenCalled();
+	});
+
+	it("starts the Trash purge and stops it with the other jobs", async () => {
+		delete process.env["BACKGROUND_JOBS"];
+
+		await startBackgroundJobs();
+		await stopBackgroundJobs();
+
+		expect(mocks.startTrashPurge).toHaveBeenCalledTimes(1);
+		expect(mocks.stopTrashPurge).toHaveBeenCalledTimes(1);
 	});
 
 	it.each([
