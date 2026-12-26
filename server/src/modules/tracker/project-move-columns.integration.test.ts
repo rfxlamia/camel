@@ -187,6 +187,10 @@ run("the preview of a move between workflows (AC1)", () => {
 	it("lists the destinations and one row per source column", async () => {
 		const parent = await task(w.review);
 		const child = await subtask(parent, w.doing);
+		const gone = await h.insertProject("Gone");
+		await q("UPDATE tracker_projects SET deleted_at = now() WHERE id = $1", [
+			gone,
+		]);
 
 		const res = await keeps(() => card(parent, { projectId: support }), 409, {
 			code: "project_move",
@@ -202,6 +206,10 @@ run("the preview of a move between workflows (AC1)", () => {
 				{ from: { id: w.review }, cards: 1, suggested: s.working },
 			],
 		});
+		expect(res.body.move.projects.map((p: { id: number }) => p.id)).toEqual([
+			h.project,
+			support,
+		]);
 		expect(res.body.move.columns.items.map((i: Item) => i.id)).toEqual(
 			[parent.id, child.id].sort((a, b) => a - b),
 		);
