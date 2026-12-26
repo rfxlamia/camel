@@ -9,7 +9,9 @@ import type { DBExecutor } from "../db/kysely.js";
 export type AncestorSubject =
 	| { cardId: number }
 	| { parentId: number }
-	| { epicId: number | null };
+	| { epicId: number | null }
+	/** Deleted cards that come back together. */
+	| { cardIds: number[] };
 
 export type CompletedAncestor = {
 	id: number;
@@ -59,17 +61,14 @@ async function readRow(
 		.executeTakeFirst();
 }
 
-/**
- * The completed ancestors, nearest first, each with its stored row. A canceled
- * Task is not one, but a Done Epic above it is. `lock` takes both rows, the
- * Task first, whatever their status, so neither completes afterwards.
- */
-export async function readCompletedAncestors(
+type Ancestors = { tasks: AncestorRow[]; epics: AncestorRow[] };
+
+async function ancestorsOfOne(
 	dbExec: DBExecutor,
 	workspaceId: number,
-	subject: AncestorSubject,
-	{ lock = false } = {},
-): Promise<Array<{ ancestor: CompletedAncestor; row: AncestorRow }>> {
+	subject: Exclude<AncestorSubject, { cardIds: number[] }>,
+	lock: boolean,
+): Promise<Ancestors> {
 	const card =
 		"cardId" in subject
 			? await dbExec
@@ -90,10 +89,73 @@ export async function readCompletedAncestors(
 	);
 	const epicId = task ? task.epic_id : card?.epic_id;
 	const epic = await readRow(dbExec, workspaceId, epicId, "epic", lock);
+	return { tasks: task ? [task] : [], epics: epic ? [epic] : [] };
+}
 
-	const statusIds = [task?.status_id, epic?.status_id].filter(
-		(id): id is number => id != null,
+/**
+ * Only open cards put work under an ancestor. A parent that is deleted itself
+ * still names the Epic its Subtask would end up in.
+ */
+async function ancestorsOfSet(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	cardIds: number[],
+	lock: boolean,
+): Promise<Ancestors> {
+	const cards = await dbExec
+		.selectFrom("cards as c")
+		.leftJoin("tracker_vocabularies as st", "st.id", "c.status_id")
+		.leftJoin("cards as p", "p.id", "c.parent_id")
+		.select(["c.parent_id", "c.epic_id", "p.epic_id as parentEpicId"])
+		.where("c.workspace_id", "=", workspaceId)
+		.where("c.id", "in", cardIds)
+		.where((eb) =>
+			eb.or([
+				eb("st.category", "is", null),
+				eb("st.category", "not in", ["completed", "canceled"]),
+			]),
+		)
+		.execute();
+	const rows = async (ids: (number | null)[], type: "task" | "epic") => {
+		const found: AncestorRow[] = [];
+		const unique = [...new Set(ids.filter((id): id is number => id !== null))];
+		for (const id of unique.sort((a, b) => a - b)) {
+			const row = await readRow(dbExec, workspaceId, id, type, lock);
+			if (row) found.push(row);
+		}
+		return found;
+	};
+	// Tasks first, then Epics, as for one card.
+	const tasks = await rows(
+		cards.map((card) => card.parent_id),
+		"task",
 	);
+	const epics = await rows(
+		cards.flatMap((card) => [card.epic_id, card.parentEpicId]),
+		"epic",
+	);
+	return { tasks, epics };
+}
+
+/**
+ * The completed ancestors, nearest first, each with its stored row. A canceled
+ * Task is not one, but a Done Epic above it is. `lock` takes both rows, the
+ * Task first, whatever their status, so neither completes afterwards.
+ */
+export async function readCompletedAncestors(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	subject: AncestorSubject,
+	{ lock = false } = {},
+): Promise<Array<{ ancestor: CompletedAncestor; row: AncestorRow }>> {
+	const { tasks, epics } =
+		"cardIds" in subject
+			? await ancestorsOfSet(dbExec, workspaceId, subject.cardIds, lock)
+			: await ancestorsOfOne(dbExec, workspaceId, subject, lock);
+
+	const statusIds = [...tasks, ...epics]
+		.map((row) => row.status_id)
+		.filter((id): id is number => id != null);
 	if (statusIds.length === 0) return [];
 	// Read after the locks: a join would test the status from before a wait.
 	const statuses = await dbExec
@@ -120,11 +182,11 @@ export async function readCompletedAncestors(
 		},
 	});
 	return [
-		...(task && statusOf(task)?.category === "completed"
-			? [describe(task, "task")]
-			: []),
-		...(epic && statusOf(epic)?.slot === "done"
-			? [describe(epic, "epic")]
-			: []),
+		...tasks
+			.filter((row) => statusOf(row)?.category === "completed")
+			.map((row) => describe(row, "task")),
+		...epics
+			.filter((row) => statusOf(row)?.slot === "done")
+			.map((row) => describe(row, "epic")),
 	];
 }

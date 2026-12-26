@@ -140,6 +140,10 @@ export interface Cards extends CardPlanningFields {
 	completed_at: Timestamp | null;
 	created_at: Generated<Timestamp>;
 	deleted_at: Timestamp | null;
+	/** Set by a trigger, see `cards_group_deletion` (#557). */
+	delete_group: Generated<string | null>;
+	left_sprint_id: Generated<number | null>;
+	old_deleted_at: Generated<Timestamp | null>;
 	description: Generated<string>;
 	done_at: Timestamp | null;
 	due_date: Timestamp | null;
@@ -171,6 +175,7 @@ export interface Columns {
 	is_signable: Generated<boolean>;
 	policy: Generated<string>;
 	position: number;
+	project_id: Generated<number | null>;
 	reasoning: Generated<boolean>;
 	signable_assignee_id: number | null;
 	slug: string | null;

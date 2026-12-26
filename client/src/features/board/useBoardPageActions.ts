@@ -204,16 +204,24 @@ export function useBoardPageActions({
 			if (activeWorkspaceId === null) return;
 			try {
 				cancelScheduledRefresh();
-				await api.createColumn(activeWorkspaceId, title);
+				// A new column joins the workflow on screen (#472).
+				const owner = columns?.[0]?.projectId;
+				await api.createColumn(
+					activeWorkspaceId,
+					title,
+					...(owner ? ([owner] as const) : []),
+				);
 				await refresh();
-			} catch {
+			} catch (err) {
 				showToast(
-					"Couldn't add the column. Check your connection and try again.",
+					refusalMessage(err) ??
+						"Couldn't add the column. Check your connection and try again.",
 					"error",
 				);
+				void refresh();
 			}
 		},
-		[activeWorkspaceId, cancelScheduledRefresh, refresh, showToast],
+		[activeWorkspaceId, cancelScheduledRefresh, columns, refresh, showToast],
 	);
 
 	const onStartBlank = useCallback(() => {

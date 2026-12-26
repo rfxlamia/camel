@@ -1,28 +1,18 @@
-import {
-	type ReactNode,
-	useCallback,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
 import { refusalMessage } from "../../shared/apiRequest";
 import { writeWithCardVersion } from "../../shared/cardVersionRegistry";
 import { useShowToast } from "../../shared/ToastContext";
-import type { TicketIntakeResultEvent } from "../../shared/useTicketIntakeChat";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { followUpWorkItem } from "../../shared/workItemMutations";
-import { shouldClearOnWorkspaceChange } from "../../shared/workspaceReset";
-import type {
-	ActivityEvent,
-	AgentEvent,
-	Column,
-	FlowMetrics,
-} from "../../types";
+import { trashWorkItem } from "../../shared/workItemTrash";
+import type { ActivityEvent, Column, FlowMetrics } from "../../types";
 import { BoardContext, type SaveCardResult } from "./boardContextDefinition";
+import { useBoardAgentEvents } from "./useBoardAgentEvents";
 import { useBoardEventStream } from "./useBoardEventStream";
 import { useBoardSubscriptions } from "./useBoardSubscriptions";
 import { useBoardSubtaskSetting } from "./useBoardSubtaskSetting";
+import { useBoardWorkflowScope } from "./useBoardWorkflowScope";
 
 const REFRESH_DEBOUNCE_MS = 150;
 
@@ -47,10 +37,6 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 	const [refreshTick, setRefreshTick] = useState(0);
 	const [listRefreshTick, setListRefreshTick] = useState(0);
 	const [connectionRevision, setConnectionRevision] = useState(0);
-	const [agentEvents, setAgentEvents] = useState<AgentEvent[]>([]);
-	const [ticketIntakeEvents, setTicketIntakeEvents] = useState<
-		TicketIntakeResultEvent[]
-	>([]);
 	const [boardWorkspaceId, setBoardWorkspaceId] = useState(activeWorkspaceId);
 	const {
 		trackerEventRegistry,
@@ -61,7 +47,14 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 	} = useBoardSubscriptions();
 	const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const trackerListRefreshRef = useRef<(() => void) | null>(null);
-	const prevWorkspaceIdRef = useRef<number | null>(null);
+	const {
+		agentEvents,
+		setAgentEvents,
+		ticketIntakeEvents,
+		setTicketIntakeEvents,
+		clearAgentEvents,
+		clearFollowUpAgentEvents,
+	} = useBoardAgentEvents(activeWorkspaceId);
 	const activeWorkspaceIdRef = useRef(activeWorkspaceId);
 	activeWorkspaceIdRef.current = activeWorkspaceId;
 	const workspacesRef = useRef(workspaces);
@@ -76,20 +69,6 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 		setLoadError(false);
 	}
 
-	// Clear stale live agent events when switching workspaces (EC3).
-	useEffect(() => {
-		if (
-			shouldClearOnWorkspaceChange(
-				prevWorkspaceIdRef.current,
-				activeWorkspaceId,
-			)
-		) {
-			setAgentEvents([]);
-			setTicketIntakeEvents([]);
-		}
-		prevWorkspaceIdRef.current = activeWorkspaceId;
-	}, [activeWorkspaceId]);
-
 	const registerRefreshTrackerList = useCallback((fn: (() => void) | null) => {
 		trackerListRefreshRef.current = fn;
 	}, []);
@@ -98,21 +77,18 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 		trackerListRefreshRef.current?.();
 	}, []);
 
-	const clearAgentEvents = useCallback(() => setAgentEvents([]), []);
-
-	const clearFollowUpAgentEvents = useCallback(
-		() =>
-			setAgentEvents((prev) =>
-				prev.filter((e) => e.columnSlug !== "__notfirst__"),
-			),
-		[],
-	);
+	const { wantedRef, setProjectScope, learnOwnWorkflows, shownColumns } =
+		useBoardWorkflowScope(
+			activeWorkspaceId,
+			() => void refreshRef.current(true),
+		);
 
 	const refresh = useCallback(
 		async (fromEvent = false) => {
 			const workspaceId = activeWorkspaceId;
 			if (workspaceId === null) return;
 			const subtasks = showSubtasksRef.current;
+			const project = wantedRef.current;
 			// Drop an answer for a workspace we left, or for the other Subtask
 			// setting: changing either starts a refresh of its own.
 			const isStale = () =>
@@ -120,11 +96,16 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 				showSubtasksRef.current !== subtasks;
 			try {
 				const [board, m, a] = await Promise.all([
-					api.getBoard(workspaceId, { subtasks }),
+					api.getBoard(workspaceId, {
+						subtasks,
+						...(project !== null && { projectId: project }),
+					}),
 					api.getMetrics(workspaceId),
 					api.getActivity(workspaceId),
 				]);
 				if (isStale()) return;
+				// The other workflow is wanted now; its own request follows.
+				if (learnOwnWorkflows(workspaceId, board) !== project) return;
 				setColumns(board.columns);
 				setMetrics(m);
 				setActivity(a.events);
@@ -140,7 +121,13 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 				setLoadError(true);
 			}
 		},
-		[activeWorkspaceId, showSubtasksRef, signOutLocally],
+		[
+			activeWorkspaceId,
+			showSubtasksRef,
+			signOutLocally,
+			wantedRef,
+			learnOwnWorkflows,
+		],
 	);
 
 	// Stable ref so the debounced callback always calls the latest refresh.
@@ -242,7 +229,10 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 			const current = columns
 				?.flatMap((col) => col.cards)
 				.find((c) => c.id === id);
-			await api.deleteCard(activeWorkspaceId, id, current?.version);
+			// Asks about Subtasks; a card out of view has none to ask about (#557).
+			if (current?.key) {
+				await trashWorkItem(activeWorkspaceId, current.key, current.version);
+			} else await api.deleteCard(activeWorkspaceId, id, current?.version);
 			followUpWorkItem(activeWorkspaceId, current, null);
 			cancelScheduledRefresh();
 			await refresh();
@@ -262,7 +252,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 	return (
 		<BoardContext.Provider
 			value={{
-				columns,
+				columns: shownColumns(columns),
+				setProjectScope,
 				setColumns,
 				showSubtasks,
 				setShowSubtasks,

@@ -21,25 +21,36 @@ import {
 	shareWorkspaceLock,
 } from "./workspace-mutation-lock.js";
 
-const REOPEN_MESSAGE =
-	"reopenAncestors must list one or two items as { id, version }";
-const positiveInt = z
-	.int({ error: REOPEN_MESSAGE })
-	.positive({ error: REOPEN_MESSAGE })
-	.max(2_147_483_647, { error: REOPEN_MESSAGE });
+/** Body field `reopenAncestors` for a change that can list `max` ancestors. */
+function ancestorList(max: number, message: string) {
+	const positiveInt = z
+		.int({ error: message })
+		.positive({ error: message })
+		.max(2_147_483_647, { error: message });
+	return z
+		.array(
+			z.strictObject(
+				{ id: positiveInt, version: positiveInt },
+				{ error: message },
+			),
+			{ error: message },
+		)
+		.min(1, { error: message })
+		.max(max, { error: message })
+		.optional();
+}
 
-/** Body field `reopenAncestors`: the member's answer to the preview. */
-export const reopenAncestorsField = z
-	.array(
-		z.strictObject(
-			{ id: positiveInt, version: positiveInt },
-			{ error: REOPEN_MESSAGE },
-		),
-		{ error: REOPEN_MESSAGE },
-	)
-	.min(1, { error: REOPEN_MESSAGE })
-	.max(2, { error: REOPEN_MESSAGE })
-	.optional();
+/** The member's answer to the preview. */
+export const reopenAncestorsField = ancestorList(
+	2,
+	"reopenAncestors must list one or two items as { id, version }",
+);
+
+/** Restoring a group (#557) can open work under many of them. */
+export const reopenManyAncestorsField = ancestorList(
+	10_000,
+	"reopenAncestors must list items as { id, version }",
+);
 
 export type { ReopenedAncestor };
 

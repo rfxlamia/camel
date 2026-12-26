@@ -12,7 +12,10 @@ export type ColumnChange = "done" | "deleted";
 /** The column's open cards, with its Subtasks even while the Board hides them. */
 async function openCards(workspaceId: number, column: Column): Promise<Card[]> {
 	if (!column.subtaskCount) return column.cards.filter(isOpenItem);
-	const { columns } = await api.getBoard(workspaceId, { subtasks: true });
+	const { columns } = await api.getBoard(workspaceId, {
+		subtasks: true,
+		...(column.projectId && { projectId: column.projectId }),
+	});
 	return (columns.find(({ id }) => id === column.id)?.cards ?? []).filter(
 		isOpenItem,
 	);

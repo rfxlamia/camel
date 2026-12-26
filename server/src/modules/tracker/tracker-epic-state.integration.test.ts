@@ -365,10 +365,9 @@ describe.runIf(process.env.RUN_INTEGRATION)("an Epic's state", () => {
 			);
 			const backlog = await statusId("backlog");
 			const url = await itemUrl(taskId);
-			await expectRefused(
-				async () => request(app).patch(url).send({ statusId: backlog }),
-				id,
-			);
+			// The fixture has a spare Backlog column too, so the change names one.
+			const named = { statusId: backlog, columnId: fx.columnId };
+			await expectRefused(async () => request(app).patch(url).send(named), id);
 		});
 
 		it("refuses to reopen an unplaced Task alone or with other fields", async () => {

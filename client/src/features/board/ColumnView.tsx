@@ -35,10 +35,11 @@ interface Props {
 	scope?: (card: Card) => boolean;
 	/** Board filter (#283) hides cards but leaves the badge and WIP color on the full column. A Done completion filter (#381) also changes the badge. */
 	cardFilter?: (card: Card) => boolean;
-	/** Omit both where the column can't be changed, as on a project Board. */
+	/** Omit both where the column has no settings to show. */
 	onUpdateColumn?: (id: number, patch: ColumnPatch) => Promise<void>;
 	onDeleteColumn?: DeleteColumn;
 	lock?: ColumnLock;
+	settingsReadOnly?: string;
 }
 
 const WIP_BADGE = {
@@ -95,6 +96,7 @@ function ColumnView({
 	onUpdateColumn,
 	onDeleteColumn,
 	lock,
+	settingsReadOnly,
 }: Props) {
 	const { id, isDone, color } = column;
 	const headingId = useId();
@@ -226,6 +228,7 @@ function ColumnView({
 						<ColumnSettings
 							column={column}
 							lock={lock}
+							readOnly={settingsReadOnly}
 							onUpdateColumn={onUpdateColumn}
 							onDeleteColumn={onDeleteColumn}
 							onClose={() => setEditing(false)}

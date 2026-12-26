@@ -20,6 +20,7 @@ import type {
 	TrackerVocabulary,
 	WorkItem,
 } from "./trackerTypes";
+import { TrashButton } from "./trashContext";
 
 interface Props {
 	epic: TrackerEpic;
@@ -139,6 +140,7 @@ export function TrackerEpicSection({
 						</p>
 						<div className="flex shrink-0 gap-2">
 							<ConvertButton type="epic" item={epic} />
+							<TrashButton type="epic" item={epic} />
 							<button
 								type="button"
 								aria-label={`Edit ${epic.key}`}

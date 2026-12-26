@@ -122,6 +122,7 @@ async function loadDoneTargetInputs(
 				"id",
 				"workspace_id as workspaceId",
 				"board_id as boardId",
+				"project_id as projectId",
 				"position",
 				"is_done",
 				"status_role",

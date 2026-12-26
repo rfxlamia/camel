@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+	applyAction,
+	elapsedSeconds,
 	type FocusAction,
 	type FocusSnapshot,
 	InvalidFocusTransitionError,
-	applyAction,
-	elapsedSeconds,
 } from "./focus-session.js";
 
 const T0 = new Date("2026-01-01T00:00:00.000Z");

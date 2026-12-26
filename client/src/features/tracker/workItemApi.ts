@@ -2,6 +2,7 @@ import type { ApiRequest } from "../../shared/apiRequest";
 import type { TrackerCreatePayload } from "../../shared/taskCreateContracts";
 import type { ConvertRequest } from "../../shared/workItemConvert";
 import type { TrackerEvent, WorkItem } from "../../types";
+import type { Restored, TrashEntry } from "./trashTypes";
 
 export function createWorkItemApi(request: ApiRequest) {
 	return {
@@ -54,6 +55,31 @@ export function createWorkItemApi(request: ApiRequest) {
 				`/workspaces/${workspaceId}/work-items/${key}/convert`,
 				{ method: "POST", body: JSON.stringify(body) },
 			),
+
+		/** Moves an item to Trash; `sendAsking` asks what it needs to (#557). */
+		trashWorkItem: (
+			workspaceId: number,
+			key: string,
+			body: { version: number },
+		) =>
+			request<{ deleted: { id: number; key: string }; count: number }>(
+				`/workspaces/${workspaceId}/work-items/${key}/delete`,
+				{ method: "POST", body: JSON.stringify(body) },
+			),
+
+		listTrash: (workspaceId: number) =>
+			request<{ entries: TrashEntry[] }>(`/workspaces/${workspaceId}/trash`),
+
+		/** With `group`, everything deleted together; asks with a preview first. */
+		restoreFromTrash: (
+			workspaceId: number,
+			key: string,
+			body: { group?: boolean },
+		) =>
+			request<Restored>(`/workspaces/${workspaceId}/trash/${key}/restore`, {
+				method: "POST",
+				body: JSON.stringify(body),
+			}),
 
 		listSubtasks: async (workspaceId: number, parentKey: string) =>
 			(

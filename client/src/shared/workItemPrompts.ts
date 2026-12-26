@@ -10,6 +10,8 @@ export type CompletedAncestor = {
 	version: number;
 };
 
+export type ColumnCandidate = { id: number; title: string };
+
 type Named = { id: number; name: string };
 type TaskRef = { id: number; key: string | null; title: string };
 
@@ -61,7 +63,58 @@ export type Conversion = {
 	groups: { title: string; rows: string[] }[];
 };
 
+/** What deleting an item does (#557). */
+export type Deletion = {
+	/** Empty when only the client asks. */
+	token: string;
+	item: { key: string; title: string; type: "task" | "subtask" | "epic" };
+	groups: { title: string; rows: string[] }[];
+};
+
+/** What a restore from Trash changes or cannot bring back (#557). */
+export type RestorePreview = {
+	token: string;
+	item: Deletion["item"];
+	groups: { title: string; rows: string[] }[];
+};
+
+/** Work is under the item: the member says where it goes. */
+export type DeletionChoices = {
+	item: Deletion["item"];
+	counts: { tasks: number; subtasks: number };
+	destinations: { id: number; key: string; title: string }[];
+};
+
+/** A yes, or a yes with what was chosen. */
+export type PromptAnswer =
+	| boolean
+	| number
+	| { children: "keep" | "move" | "delete"; moveToId?: number };
+
 export type WorkItemPrompt =
+	| {
+			kind: "restore";
+			restore: RestorePreview;
+			/** This replaces the preview the member said yes to. */
+			changed: boolean;
+	  }
+	| {
+			kind: "delete_choices";
+			choices: DeletionChoices;
+			changed: boolean;
+	  }
+	| {
+			kind: "delete";
+			deletion: Deletion;
+			/** This replaces the preview the member said yes to. */
+			changed: boolean;
+	  }
+	| {
+			kind: "column";
+			columns: ColumnCandidate[];
+			/** The columns changed since the last answer. */
+			changed?: boolean;
+	  }
 	| {
 			kind: "reopen";
 			/** Nearest first. */
@@ -91,7 +144,8 @@ export type WorkItemPrompt =
 export type PendingPrompt = {
 	id: number;
 	prompt: WorkItemPrompt;
-	answer: (yes: boolean) => void;
+	/** A column question is answered with the column's id. */
+	answer: (yes: PromptAnswer) => void;
 };
 
 /** What a refusal asks the member, and the fields that say yes to it. */
@@ -100,12 +154,43 @@ export function questionIn({
 	ancestors,
 	move,
 	conversion,
+	deletion,
+	choices,
+	restore,
+	columns,
 }: {
 	code?: string;
 	ancestors?: CompletedAncestor[];
 	move?: ProjectMove | EpicMove;
 	conversion?: Conversion;
+	deletion?: Deletion;
+	choices?: DeletionChoices;
+	restore?: RestorePreview;
+	columns?: ColumnCandidate[];
 }) {
+	// Here the answer itself is the field to send.
+	if (code === "column_choice" && columns?.length) {
+		return { prompt: { kind: "column" as const, columns }, yes: {} };
+	}
+	if (code === "restore" && restore) {
+		return {
+			prompt: { kind: "restore" as const, restore },
+			yes: { confirm: restore.token },
+		};
+	}
+	if (code === "deletion_choices" && choices) {
+		return {
+			prompt: { kind: "delete_choices" as const, choices },
+			// The answer itself says what to send.
+			yes: {},
+		};
+	}
+	if (code === "deletion" && deletion) {
+		return {
+			prompt: { kind: "delete" as const, deletion },
+			yes: { confirm: deletion.token },
+		};
+	}
 	if (code === "conversion" && conversion) {
 		return {
 			prompt: { kind: "convert" as const, conversion },
@@ -152,11 +237,11 @@ export function subscribeToWorkItemPrompts(listener: () => void): () => void {
 /** Resolves to the answer, or null when nothing can show the question. */
 export function askWorkItemPrompt(
 	prompt: WorkItemPrompt,
-): Promise<boolean | null> {
+): Promise<PromptAnswer | null> {
 	if (!toast) return Promise.resolve(null);
 	return new Promise((resolve) => {
 		const id = ++lastId;
-		const answer = (yes: boolean) => {
+		const answer = (yes: PromptAnswer) => {
 			setPending(pending.filter((entry) => entry.id !== id));
 			resolve(yes);
 		};

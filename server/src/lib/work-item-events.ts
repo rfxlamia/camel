@@ -1,13 +1,14 @@
 import { sql } from "kysely";
 import type { DBExecutor } from "../db/kysely.js";
 import { db } from "../db/kysely.js";
+import { eventPayload } from "./event-payload.js";
 import {
 	toCardTrackerEvent,
 	toTrackerEvent,
 } from "./work-item-event-mappers.js";
 import { findWorkItemByKeyNumber } from "./work-item-response.js";
 
-export { toCardTrackerEvent, toTrackerEvent };
+export { eventPayload, toCardTrackerEvent, toTrackerEvent };
 
 export type WorkItemEvent = {
 	id: number;
@@ -30,38 +31,6 @@ export type UnifiedActivityEvent = {
 	actor: { username: string; displayName: string | null } | null;
 	createdAt: string;
 };
-
-/**
- * The payload of `card_events AS e` without the titles of deleted cards (#555).
- * Stored rows keep them, so a restored card shows them again.
- *
- * The two lookups by card id are scalar on purpose: as EXISTS, PostgreSQL
- * hashed them over every card in the database on each feed. Keep the absence
- * check as NOT EXISTS; by card key it is far slower.
- */
-export const eventPayload = sql<unknown>`(CASE
-	WHEN jsonb_typeof(e.payload) <> 'object' THEN e.payload
-	ELSE e.payload
-		- CASE
-			WHEN (SELECT d.deleted_at FROM cards d WHERE d.id = e.card_id) IS NOT NULL
-				THEN ARRAY['cardTitle', 'title', 'previousTitle', 'issueUrl']
-			-- The Board's deletion entry names no card. It shares its time with the
-			-- deletion, which the card's period keeps after a restore.
-			WHEN e.card_id IS NULL AND e.event_type = 'delete' AND NOT EXISTS (
-				SELECT 1 FROM card_flow_absences a
-				JOIN cards r ON r.id = a.card_id AND r.deleted_at IS NULL
-				WHERE a.workspace_id = e.workspace_id AND a.left_at = e.created_at
-			) THEN ARRAY['cardTitle']
-			ELSE '{}'::text[]
-		END
-		- CASE
-			WHEN e.payload->>'predecessorTitle' IS NOT NULL AND (
-				SELECT p.id FROM cards p
-				WHERE p.id = (e.payload->>'predecessorId')::int AND p.deleted_at IS NULL
-			) IS NULL THEN ARRAY['predecessorTitle']
-			ELSE '{}'::text[]
-		END
-END)`;
 
 /**
  * A column of the first conversion after the entry `e` (#556), null when the

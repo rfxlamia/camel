@@ -3,27 +3,17 @@ import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import type { DBTransaction } from "../../db/kysely.js";
 import { domainBus, EVENTS } from "../../events.js";
-import type { AttachmentPair } from "../../lib/attachment-storage.js";
 import { recordActivity } from "../../lib/helpers.js";
 
 /**
  * Soft-deletes a live card inside the caller's transaction, which must have
- * locked it and set the sprint log actor. Returns the attachment files to
- * remove after the commit, or nothing when the card is already gone.
+ * locked it and set the sprint log actor. Its attachments stay while it is in
+ * Trash (#557). Returns false when the card is already gone.
  */
 export async function softDeleteCard(
 	trx: DBTransaction,
 	input: { workspaceId: number; actor: AuthUser; cardId: number },
-): Promise<{ attachmentPairs: AttachmentPair[] } | undefined> {
-	const attachments = await trx
-		.selectFrom("attachments")
-		.select(["thumbnail_path", "original_path"])
-		.where("card_id", "=", input.cardId)
-		.execute();
-	await trx
-		.deleteFrom("attachments")
-		.where("card_id", "=", input.cardId)
-		.execute();
+): Promise<boolean> {
 	const row = await trx
 		.updateTable("cards")
 		.set({ deleted_at: sql`now()` })
@@ -32,18 +22,15 @@ export async function softDeleteCard(
 		.where("deleted_at", "is", null)
 		.returning(["title", "column_id"])
 		.executeTakeFirst();
-	if (!row) return undefined;
+	if (!row) return false;
 
+	// The card is named in the payload: `card_id` would add the entry to other
+	// readers and remove it with the row.
 	await recordActivity(trx, input.actor, input.workspaceId, "delete", {
 		fromColumnId: row.column_id,
-		payload: { cardTitle: row.title },
+		payload: { cardTitle: row.title, cardId: input.cardId },
 	});
-	return {
-		attachmentPairs: attachments.map(({ thumbnail_path, original_path }) => ({
-			thumbnailPath: thumbnail_path,
-			originalPath: original_path,
-		})),
-	};
+	return true;
 }
 
 /** Call after the commit, so that notifications of the card are marked. */

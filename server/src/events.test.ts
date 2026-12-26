@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it } from "vitest";
-import { domainBus, EVENTS, type DomainEvent } from "./events.js";
+import { type DomainEvent, domainBus, EVENTS } from "./events.js";
 
 afterEach(() => {
 	domainBus.removeAllListeners();

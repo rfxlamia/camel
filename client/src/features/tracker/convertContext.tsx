@@ -19,6 +19,7 @@ import {
 } from "../../shared/workItemConvert";
 import { ConvertDialog } from "./ConvertDialog";
 import type { WorkItem } from "./trackerTypes";
+import { TrashProvider } from "./trashContext";
 
 export type ConvertTarget = {
 	type: "task" | "subtask" | "epic";
@@ -95,7 +96,10 @@ export function ConvertProvider({
 
 	return (
 		<ConvertContext.Provider value={start}>
-			{children}
+			{/* Deleting is offered wherever converting is (#557). */}
+			<TrashProvider workspaceId={workspaceId} tasks={tasks} onDone={onDone}>
+				{children}
+			</TrashProvider>
 			{choosing && (
 				<ConvertDialog
 					target={choosing}

@@ -624,6 +624,14 @@ CREATE TABLE IF NOT EXISTS card_labels (
 CREATE INDEX IF NOT EXISTS idx_card_labels_vocabulary
   ON card_labels (vocabulary_id);
 
+-- #472: a column belongs to one project's own workflow, or (NULL) to its
+-- workspace. No ON DELETE action: a cascade would take the cards with it, and a
+-- project row goes only with its workspace.
+ALTER TABLE columns ADD COLUMN IF NOT EXISTS project_id INTEGER
+  REFERENCES tracker_projects(id);
+CREATE INDEX IF NOT EXISTS idx_columns_project
+  ON columns(project_id) WHERE project_id IS NOT NULL;
+
 -- T2 slot seed/update: default statuses are named identity, while slot is the
 -- stable marker used for mapping. Priorities and labels intentionally remain
 -- unslotted. Existing non-null slots are never overwritten.
@@ -823,7 +831,6 @@ ALTER TABLE columns ADD COLUMN IF NOT EXISTS status_role TEXT;
 -- #472: a deleted column is retired and its row stays, because cards and their
 -- history refer to it.
 ALTER TABLE columns ADD COLUMN IF NOT EXISTS retired_at TIMESTAMPTZ;
-
 DO $column_status_role_check$
 BEGIN
   IF NOT EXISTS (
@@ -891,9 +898,10 @@ ALTER TABLE columns ALTER COLUMN status_role SET NOT NULL;
 -- Safety net for inserts that omit status_role (raw SQL, agent boards, older
 -- code during a rolling deploy). Picks the first of backlog, todo not yet held
 -- by a non-done column on the same workspace board, else in_progress; done
--- columns get the in_progress fallback. The board is compared through jsonb so
--- this also works before agent-schema.sql adds `board_id`. Concurrent inserts
--- on one board may pick the same role; roles are not unique, so that is fine.
+-- columns get the in_progress fallback. A project's own columns are judged among
+-- themselves (#472). The board is compared through jsonb so this also works
+-- before agent-schema.sql adds `board_id`. Concurrent inserts on one board may
+-- pick the same role; roles are not unique, so that is fine.
 CREATE OR REPLACE FUNCTION columns_status_role_default() RETURNS trigger
 LANGUAGE plpgsql AS $fn$
 DECLARE
@@ -913,6 +921,7 @@ BEGIN
       FROM columns AS sibling
       WHERE sibling.workspace_id = NEW.workspace_id
         AND sibling.retired_at IS NULL
+        AND sibling.project_id IS NOT DISTINCT FROM NEW.project_id
         AND NOT sibling.is_done
         AND sibling.status_role = candidate
         AND (to_jsonb(sibling) ->> 'board_id') IS NOT DISTINCT FROM new_board
@@ -2092,6 +2101,51 @@ CREATE TRIGGER cards_record_flow_absence_delete
   FOR EACH ROW WHEN (OLD.item_type = 'task')
   EXECUTE FUNCTION cards_record_flow_absence();
 
+-- Trash (#557): what one transaction deleted is one group, which can be restored
+-- together. The time of a deletion is not a safe key: two can share it. Rows
+-- deleted before this have no group; `old_deleted_at` keeps their time through a
+-- restore, to pair them with their activity entry.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS delete_group UUID;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS old_deleted_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_cards_deleted
+  ON cards (workspace_id, deleted_at) WHERE deleted_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_cards_old_deleted
+  ON cards (workspace_id, old_deleted_at) WHERE old_deleted_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_card_flow_absences_left
+  ON card_flow_absences (workspace_id, left_at);
+
+-- The sprint a deletion took a card out of, so a restore can say so.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS left_sprint_id INTEGER;
+
+CREATE OR REPLACE FUNCTION cards_group_deletion() RETURNS trigger
+LANGUAGE plpgsql AS $cards_group_deletion$
+DECLARE
+  -- One value for the transaction; '' once an earlier one has ended.
+  made TEXT := NULLIF(current_setting('camel.delete_group', true), '');
+BEGIN
+  IF NEW.deleted_at IS NULL THEN
+    IF OLD.delete_group IS NULL THEN
+      NEW.old_deleted_at := OLD.deleted_at;
+    END IF;
+    NEW.delete_group := NULL;
+    NEW.left_sprint_id := NULL;
+  ELSIF OLD.deleted_at IS NULL THEN
+    IF made IS NULL THEN
+      made := gen_random_uuid()::text;
+      PERFORM set_config('camel.delete_group', made, true);
+    END IF;
+    NEW.delete_group := made::uuid;
+    -- Read from OLD: cards_leave_sprint empties NEW after this trigger.
+    NEW.left_sprint_id := OLD.sprint_id;
+  END IF;
+  RETURN NEW;
+END $cards_group_deletion$;
+DROP TRIGGER IF EXISTS cards_group_deletion ON cards;
+CREATE TRIGGER cards_group_deletion
+  BEFORE UPDATE OF deleted_at ON cards
+  FOR EACH ROW WHEN (OLD.deleted_at IS DISTINCT FROM NEW.deleted_at)
+  EXECUTE FUNCTION cards_group_deletion();
+
 -- #556: what a card was when its type changed, so that the entries written
 -- before keep their source and history shape. `last_event_id` separates them:
 -- ids order entries of one transaction, which share their time.
@@ -2350,3 +2404,94 @@ DROP TRIGGER IF EXISTS tracker_baselines_keep ON tracker_baselines;
 CREATE TRIGGER tracker_baselines_keep
   BEFORE UPDATE OR DELETE ON tracker_baselines
   FOR EACH ROW EXECUTE FUNCTION tracker_baselines_keep();
+
+-- A live, placed card's column belongs to its effective workflow (#472): the
+-- own columns of its project (of its Task's project for a Subtask) when that
+-- project has live ones, else the workspace's. Agent boards are not checked. The
+-- rows are read again, because a deferred trigger's NEW can be out of date.
+CREATE OR REPLACE FUNCTION check_card_workflow(
+  card INTEGER, may_stay_retired BOOLEAN
+) RETURNS void
+LANGUAGE plpgsql AS $check_card_workflow$
+DECLARE
+  placed RECORD;
+  target RECORD;
+  project INTEGER;
+  owner INTEGER;
+BEGIN
+  SELECT c.column_id, c.project_id, c.parent_id, c.workspace_id INTO placed
+  FROM cards AS c
+  WHERE c.id = card AND c.deleted_at IS NULL AND c.column_id IS NOT NULL;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  -- board_id comes from agent-schema.sql, so it is read through jsonb.
+  SELECT col.project_id, col.retired_at, to_jsonb(col) ->> 'board_id' AS board
+  INTO target FROM columns AS col WHERE col.id = placed.column_id;
+  IF target.board IS NOT NULL THEN
+    RETURN;
+  END IF;
+  -- Most workspaces have no project columns: nothing more to read or lock.
+  IF target.project_id IS NULL AND target.retired_at IS NULL AND NOT EXISTS (
+    SELECT 1 FROM columns AS col
+    WHERE col.workspace_id = placed.workspace_id AND col.project_id IS NOT NULL
+  ) THEN
+    RETURN;
+  END IF;
+  project := placed.project_id;
+  IF placed.parent_id IS NOT NULL THEN
+    -- The lock keeps the Task in its project until this transaction ends.
+    SELECT p.project_id INTO project
+    FROM cards AS p WHERE p.id = placed.parent_id FOR SHARE;
+  END IF;
+  SELECT col.project_id INTO owner FROM columns AS col
+  WHERE col.project_id = project AND col.retired_at IS NULL LIMIT 1;
+  IF (target.retired_at IS NOT NULL AND NOT may_stay_retired)
+     OR target.project_id IS DISTINCT FROM owner THEN
+    RAISE EXCEPTION 'column % is not in the workflow of card %',
+      placed.column_id, card
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_column_workflow';
+  END IF;
+END $check_card_workflow$;
+
+CREATE OR REPLACE FUNCTION cards_check_workflow() RETURNS trigger
+LANGUAGE plpgsql AS $cards_check_workflow$
+DECLARE
+  -- A conversion (#556), the only write that changes a type, leaves the card
+  -- on its column, also on a retired one.
+  converts_in_place BOOLEAN := false;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    converts_in_place := OLD.item_type IS DISTINCT FROM NEW.item_type
+      AND OLD.column_id IS NOT DISTINCT FROM NEW.column_id
+      AND OLD.deleted_at IS NULL;
+  END IF;
+  PERFORM check_card_workflow(NEW.id, converts_in_place);
+  RETURN NULL;
+END $cards_check_workflow$;
+DROP TRIGGER IF EXISTS cards_check_workflow ON cards;
+CREATE CONSTRAINT TRIGGER cards_check_workflow
+  AFTER INSERT OR UPDATE OF
+    column_id, project_id, parent_id, item_type, deleted_at
+  ON cards
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (NEW.column_id IS NOT NULL AND NEW.deleted_at IS NULL)
+  EXECUTE FUNCTION cards_check_workflow();
+
+-- A Task that changes project takes its Subtasks to another workflow, although
+-- their rows are not written.
+CREATE OR REPLACE FUNCTION cards_check_subtask_workflow() RETURNS trigger
+LANGUAGE plpgsql AS $cards_check_subtask_workflow$
+BEGIN
+  PERFORM check_card_workflow(sub.id, false)
+  FROM cards AS sub WHERE sub.parent_id = NEW.id AND sub.deleted_at IS NULL;
+  RETURN NULL;
+END $cards_check_subtask_workflow$;
+DROP TRIGGER IF EXISTS cards_check_subtask_workflow ON cards;
+CREATE CONSTRAINT TRIGGER cards_check_subtask_workflow
+  AFTER UPDATE OF project_id ON cards
+  DEFERRABLE INITIALLY DEFERRED
+  FOR EACH ROW WHEN (
+    NEW.item_type = 'task' AND NEW.project_id IS DISTINCT FROM OLD.project_id
+  )
+  EXECUTE FUNCTION cards_check_subtask_workflow();

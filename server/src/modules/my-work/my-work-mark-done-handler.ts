@@ -58,7 +58,7 @@ export function createMarkDoneHandler(methods: MyWorkServiceMethods) {
 					error:
 						sourceValue === "tracker"
 							? "This status cannot be mapped to the current Tracker statuses."
-							: "This status cannot be mapped to the current board columns.",
+							: "No column of this workflow is a Done column.",
 					code: "status_column_unmappable",
 				});
 			}

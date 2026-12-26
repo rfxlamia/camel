@@ -4,12 +4,10 @@ import { z } from "zod";
 import type { AuthUser } from "../../auth.js";
 
 import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
-import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { type BoardEvent, publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { columnIdParam } from "./board-schemas.js";
-import { removeAttachmentPairsBestEffort } from "./card-attachment-cleanup.js";
 import { emitCardAssigned, publishCardWorkspaceEvent } from "./card-events.js";
 import { announceCardDeleted } from "./card-soft-delete.js";
 import { deleteColumn, previewColumnDeletion } from "./column-deletion.js";
@@ -83,9 +81,15 @@ columnDeletionRouter.get(
 		const parsedId = parseWith(columnIdParam, req.params.id);
 		if (!parsedId.ok) return sendValidationError(res, parsedId.body);
 
-		const result = await previewColumnDeletion(workspaceId, parsedId.data);
+		const result = await previewColumnDeletion(workspaceId, parsedId.data, {
+			id: req.user!.id,
+			role: req.workspace!.role,
+		});
 		if (result.kind === "not_found") {
-			return res.status(404).json({ error: "column not found" });
+			return res.status(404).json({ error: result.error });
+		}
+		if (result.kind === "forbidden") {
+			return res.status(403).json({ error: result.error });
 		}
 		if (result.kind === "refused") return res.status(409).json(result.body);
 		res.json(result.preview);
@@ -110,10 +114,14 @@ columnDeletionRouter.delete(
 			workspaceId,
 			columnId: parsedId.data,
 			actor: req.user!,
+			role: req.workspace!.role,
 			confirmation: parsedBody.data,
 		});
 		if (result.kind === "not_found") {
-			return res.status(404).json({ error: "column not found" });
+			return res.status(404).json({ error: result.error });
+		}
+		if (result.kind === "forbidden") {
+			return res.status(403).json({ error: result.error });
 		}
 		if (result.kind === "invalid") {
 			return sendValidationError(res, { error: result.error });
@@ -121,10 +129,6 @@ columnDeletionRouter.delete(
 		if (result.kind === "refused") return res.status(409).json(result.body);
 
 		await announce(workspaceId, req.user!, result);
-		void removeAttachmentPairsBestEffort(
-			getAttachmentStorage(),
-			result.attachmentPairs,
-		);
 		res.status(204).end();
 	},
 );

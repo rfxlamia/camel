@@ -119,6 +119,9 @@ interface PopoverShellProps {
 	placement?: "right" | "top";
 	ariaLabel: string;
 	children: React.ReactNode;
+	widthClass?: string;
+	/** A full-width panel at the bottom of the screen, without an arrow. */
+	sheet?: boolean;
 }
 
 export function PopoverShell({
@@ -127,6 +130,8 @@ export function PopoverShell({
 	placement = "right",
 	ariaLabel,
 	children,
+	widthClass = "w-56",
+	sheet,
 }: PopoverShellProps) {
 	const panelRef = useRef<HTMLDivElement>(null);
 	usePopoverFocusLifecycle(open, panelRef, onCancel);
@@ -150,12 +155,18 @@ export function PopoverShell({
 				handlePopoverKeyDown(event, panelRef.current, onCancel)
 			}
 			data-overlay-layer="popover"
-			className={`absolute z-50 ${positionClasses}`}
+			className={
+				sheet
+					? "fixed inset-x-0 bottom-0 z-50"
+					: `absolute z-50 ${positionClasses}`
+			}
 			role="dialog"
 			aria-label={ariaLabel}
 		>
-			<div className="relative rounded-lg border border-line bg-elevated p-3 shadow-lg w-56">
-				<div className={arrowClasses} />
+			<div
+				className={`relative rounded-lg border border-line bg-elevated p-3 shadow-lg ${sheet ? "w-full" : widthClass}`}
+			>
+				{!sheet && <div className={arrowClasses} />}
 				{children}
 			</div>
 		</div>

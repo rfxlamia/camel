@@ -5,13 +5,13 @@ import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveConfig } from "../config.js";
+import { LocalAttachmentStorage } from "./attachment-storage.js";
 import {
 	ATTACHMENT_UPLOAD_PROFILES,
 	CARD_CREATE_METADATA_FIELD,
 	createAttachmentUpload,
 	normalizeAttachmentUploadError,
 } from "./attachment-upload.js";
-import { LocalAttachmentStorage } from "./attachment-storage.js";
 
 const REQUIRED_ENV = {
 	DATABASE_URL: "postgresql://localhost:5432/test",

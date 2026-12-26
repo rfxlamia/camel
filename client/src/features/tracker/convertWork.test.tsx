@@ -15,6 +15,7 @@ import { ToastProvider, useToastState } from "../../shared/ToastContext";
 import { WorkItemPromptHost } from "../../shared/WorkItemPromptHost";
 import { ConvertButton, ConvertProvider } from "./convertContext";
 import type { WorkItem } from "./trackerTypes";
+import { TrashButton } from "./trashContext";
 
 type Props = Partial<WorkItem> & { key: string };
 const task = (id: number, { key, ...more }: Props) =>
@@ -95,6 +96,17 @@ function open(item: Parameters<typeof ConvertButton>[0], tasks: WorkItem[]) {
 const dialog = (name: string) => screen.findByRole("dialog", { name });
 const press = (name: string) =>
 	fireEvent.click(screen.getByRole("button", { name }));
+
+it("offers to delete wherever it offers to convert", () => {
+	render(
+		<ToastProvider>
+			<ConvertProvider workspaceId={7} tasks={[checkout]} onDone={onDone}>
+				<TrashButton item={checkout} type="task" />
+			</ConvertProvider>
+		</ToastProvider>,
+	);
+	screen.getByRole("button", { name: "Delete CA-1" });
+});
 
 it("shows nothing without a project page", () => {
 	render(<ConvertButton item={checkout} type="task" />);

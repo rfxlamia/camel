@@ -14,9 +14,10 @@ export type RemapCardEvent = {
 export async function loadRemapPlan(
 	trx: DBExecutor,
 	workspaceId: number,
+	owner: number | null,
 	beforeColumns: Awaited<ReturnType<typeof getHumanColumns>>,
 ) {
-	const afterColumns = await getHumanColumns(trx, workspaceId);
+	const afterColumns = await getHumanColumns(trx, workspaceId, owner);
 	const cards = await trx
 		.selectFrom("cards")
 		.select(["id", "column_id", "status_id", "deleted_at", "item_type"])

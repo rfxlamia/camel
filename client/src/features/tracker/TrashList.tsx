@@ -1,0 +1,194 @@
+// #557: what is in a workspace's Trash, and restoring it. It does not know what
+// holds it.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api } from "../../api";
+import { ApiError } from "../../shared/apiRequest";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
+import type { Restored, TrashEntry } from "./trashTypes";
+
+const TYPES = { task: "Task", subtask: "Subtask", epic: "Epic" };
+const rowButton = `${buttonSecondaryClass} shrink-0 aria-disabled:cursor-not-allowed aria-disabled:text-disabled any-pointer-coarse:min-h-11`;
+
+type Outcome = { role: "status" | "alert"; lines: string[] };
+
+const restoredLine = ({ restored, count }: Restored) =>
+	count === 1
+		? `${restored[0]?.key} was restored.`
+		: `${count} items were restored.`;
+
+const outcomeOf = (err: unknown): Outcome => {
+	if (err instanceof ApiError && err.code === "change_declined") {
+		return { role: "status", lines: [err.message] };
+	}
+	const line =
+		err instanceof ApiError && err.status === 404
+			? "This item is no longer in Trash."
+			: err instanceof Error
+				? err.message
+				: "Couldn't restore this.";
+	return { role: "alert", lines: [line] };
+};
+
+const when = (iso: string) =>
+	new Date(iso).toLocaleString("en-GB", {
+		day: "numeric",
+		month: "short",
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+
+/** Newest first, as listed; what was deleted together stays together. */
+function groupsOf(entries: TrashEntry[]) {
+	const groups = new Map<string, TrashEntry[]>();
+	for (const entry of entries) {
+		const group = groups.get(entry.group);
+		if (group) group.push(entry);
+		else groups.set(entry.group, [entry]);
+	}
+	return [...groups];
+}
+
+export function TrashList({ workspaceId }: { workspaceId: number }) {
+	const [entries, setEntries] = useState<TrashEntry[] | null>(null);
+	const [failed, setFailed] = useState(false);
+	const [busy, setBusy] = useState(false);
+	const [outcome, setOutcome] = useState<Outcome | null>(null);
+	const [settled, setSettled] = useState(0);
+	const sending = useRef(false);
+	const headingRef = useRef<HTMLHeadingElement>(null);
+
+	const load = useCallback(async () => {
+		setFailed(false);
+		try {
+			setEntries((await api.listTrash(workspaceId)).entries);
+		} catch {
+			setFailed(true);
+		}
+	}, [workspaceId]);
+
+	useEffect(() => {
+		void load();
+	}, [load]);
+
+	// The pressed button can be gone; focus must not fall out of the popover.
+	useEffect(() => {
+		if (settled && document.activeElement === document.body) {
+			headingRef.current?.focus();
+		}
+	}, [settled]);
+
+	const restore = async (key: string, group: boolean) => {
+		if (sending.current) return;
+		sending.current = true;
+		setBusy(true);
+		setOutcome(null);
+		let declined = false;
+		try {
+			const result = await api.restoreFromTrash(
+				workspaceId,
+				key,
+				group ? { group } : {},
+			);
+			setOutcome({
+				role: "status",
+				lines: [restoredLine(result), ...result.notes],
+			});
+		} catch (err) {
+			declined = err instanceof ApiError && err.code === "change_declined";
+			setOutcome(outcomeOf(err));
+		}
+		if (!declined) await load();
+		sending.current = false;
+		setBusy(false);
+		setSettled((n) => n + 1);
+	};
+
+	return (
+		<section aria-label="Deleted work" className="text-content">
+			<h2
+				ref={headingRef}
+				tabIndex={-1}
+				className="font-semibold text-base focus-visible:outline-2 focus-visible:outline-focus"
+			>
+				Trash
+			</h2>
+			<p className="text-muted text-xs">Deleted work stays here for 30 days.</p>
+			{outcome && (
+				<div
+					role={outcome.role}
+					className={`mt-2 space-y-1 text-sm ${outcome.role === "alert" ? "text-error-900" : ""}`}
+				>
+					{outcome.lines.map((line) => (
+						<p key={line} className="break-words">
+							{line}
+						</p>
+					))}
+				</div>
+			)}
+			{failed && (
+				<div role="alert" className="mt-3 flex items-center gap-2 text-sm">
+					<p className="text-error-900">Couldn't load Trash.</p>
+					<button type="button" onClick={load} className={rowButton}>
+						Try again
+					</button>
+				</div>
+			)}
+			{!failed && entries === null && (
+				<p role="status" className="mt-3 text-muted text-sm">
+					Loading Trash…
+				</p>
+			)}
+			{entries?.length === 0 && <p className="mt-3 text-sm">Trash is empty.</p>}
+			{groupsOf(entries ?? []).map(([group, items]) => (
+				<div key={group} className="mt-3 border-line border-t pt-2">
+					{items.length > 1 && (
+						<div className="flex items-center justify-between gap-2">
+							<p className="text-muted text-xs">
+								{items.length} items deleted together
+							</p>
+							<button
+								type="button"
+								aria-disabled={busy}
+								onClick={() => restore(items[0]!.key, true)}
+								className={rowButton}
+							>
+								Restore all
+							</button>
+						</div>
+					)}
+					<ul className="divide-y divide-line">
+						{items.map((entry) => (
+							<li key={entry.id} className="flex items-start gap-2 py-2">
+								<div className="min-w-0 flex-1">
+									<p className="break-words text-sm">
+										<span className="text-muted">
+											{TYPES[entry.type]} {entry.key}
+										</span>{" "}
+										{entry.title}
+									</p>
+									<p className="text-muted text-xs">
+										{entry.deletedBy ?? "Unknown"} · {when(entry.deletedAt)}
+									</p>
+									{entry.filesMayBeGone && (
+										<p className="text-warning-900 text-xs">
+											Attachments may be gone
+										</p>
+									)}
+								</div>
+								<button
+									type="button"
+									aria-label={`Restore ${entry.key}`}
+									aria-disabled={busy}
+									onClick={() => restore(entry.key, false)}
+									className={rowButton}
+								>
+									Restore
+								</button>
+							</li>
+						))}
+					</ul>
+				</div>
+			))}
+		</section>
+	);
+}

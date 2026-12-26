@@ -1,48 +1,40 @@
 import type { FocusSession } from "../types";
+import { ApiError } from "./apiError";
+import { sendAsking } from "./askingRequest";
 import type { TaskCreateFieldErrors } from "./taskCreateContracts";
 import { publishAutoError } from "./ticketIntakeBus";
-import {
-	askWorkItemPrompt,
-	type CompletedAncestor,
-	type Conversion,
-	type EpicMove,
-	type ProjectMove,
-	questionIn,
+import type {
+	ColumnCandidate,
+	CompletedAncestor,
+	Conversion,
+	Deletion,
+	DeletionChoices,
+	RestorePreview,
 } from "./workItemPrompts";
 
-export class ApiError extends Error {
-	session?: FocusSession | null;
-	/** With `completed_ancestors`: the completed work the change would reopen. */
-	ancestors?: CompletedAncestor[];
-	/** With `project_move`: what the change does beyond itself. */
-	move?: ProjectMove | EpicMove;
-	/** With `conversion`: what converting would do (#556). */
-	conversion?: Conversion;
-
-	constructor(
-		message: string,
-		public status: number,
-		public code?: string,
-		public retryAfterMs?: number,
-		public fieldErrors?: TaskCreateFieldErrors,
-		session?: FocusSession | null,
-	) {
-		super(message);
-		this.session = session;
-	}
-}
+export { ApiError };
 
 /** 409 codes whose message says what the member can do (#475, #476, #478). */
 const REFUSAL_CODES = new Set([
+	"agent_board",
 	"change_declined",
+	"column_choice",
 	"column_has_parent_tasks",
+	"column_outside_workflow",
+	"column_status_mismatch",
 	"completed_ancestors",
 	"conversion",
+	"deletion",
+	"deletion_choices",
 	"epic_done",
 	"epic_has_tasks",
+	"epic_project_deleted",
+	"no_done_column",
 	"open_subtasks",
 	"project_move",
 	"required_column",
+	"restore",
+	"restore_task_first",
 	"status_column_unmappable",
 	"task_done",
 	"task_has_subtasks",
@@ -122,7 +114,11 @@ async function throwRequestError(
 	let session: FocusSession | null | undefined;
 	let ancestors: CompletedAncestor[] | undefined;
 	let move: ApiError["move"];
+	let columns: ColumnCandidate[] | undefined;
 	let conversion: Conversion | undefined;
+	let deletion: Deletion | undefined;
+	let choices: DeletionChoices | undefined;
+	let restore: RestorePreview | undefined;
 	try {
 		const body = await res.json();
 		if (body.error) message = body.error;
@@ -132,7 +128,11 @@ async function throwRequestError(
 		if (body.fieldErrors !== undefined) fieldErrors = body.fieldErrors;
 		if (Array.isArray(body.ancestors)) ancestors = body.ancestors;
 		if (body.move) move = body.move;
+		if (Array.isArray(body.columns)) columns = body.columns;
 		if (body.conversion) conversion = body.conversion;
+		if (body.deletion) deletion = body.deletion;
+		if (body.destinations) choices = body;
+		if (body.restore) restore = body.restore;
 		if ("session" in body) session = body.session as FocusSession | null;
 	} catch {
 		// Non-JSON error body.
@@ -156,60 +156,12 @@ async function throwRequestError(
 	);
 	error.ancestors = ancestors;
 	error.move = move;
+	error.columns = columns;
 	error.conversion = conversion;
+	error.deletion = deletion;
+	error.choices = choices;
+	error.restore = restore;
 	throw error;
-}
-
-/** The same request, with the member's answers so far. */
-function withAnswers(
-	init: RequestInit | undefined,
-	answers: object,
-): RequestInit {
-	const add = (json: unknown) =>
-		JSON.stringify({ ...JSON.parse(String(json)), ...answers });
-	if (!(init?.body instanceof FormData))
-		return { ...init, body: add(init?.body ?? "{}") };
-	// A multipart create keeps its fields in `metadata`.
-	init.body.set("metadata", add(init.body.get("metadata") ?? "{}"));
-	return init;
-}
-
-/**
- * Sends a change. When it would open work under a Done Task or Epic (#476),
- * take a Task out of its project (#478) or convert work (#556), the member
- * sees that first and a yes
- * sends it again. A repeated question means that its subject changed since, so
- * the member is asked about the new one.
- */
-async function sendAsking(
-	init: RequestInit | undefined,
-	send: (init?: RequestInit) => Promise<Response>,
-): Promise<Response> {
-	const asked = new Set<string>();
-	let answers = {};
-	let next = init;
-	for (;;) {
-		let refusal: ApiError;
-		try {
-			return await send(next);
-		} catch (err) {
-			if (!(err instanceof ApiError)) throw err;
-			refusal = err;
-		}
-		const question = questionIn(refusal);
-		if (!question) throw refusal;
-		const { kind } = question.prompt;
-		const yes = await askWorkItemPrompt({
-			...question.prompt,
-			changed: asked.has(kind),
-		});
-		if (yes === null) throw refusal;
-		if (!yes)
-			throw new ApiError("Nothing was changed.", 409, "change_declined");
-		asked.add(kind);
-		answers = { ...answers, ...question.yes };
-		next = withAnswers(init, answers);
-	}
 }
 
 export function createApiRequest(): ApiRequest {
