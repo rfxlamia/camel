@@ -78,8 +78,9 @@ export async function planRestore(
 			);
 			continue;
 		}
-		const where = await belongs(context, card);
-		if ("kind" in where) return where;
+		const answer = await belongs(context, card);
+		if ("kind" in answer) return answer;
+		const { workflowId, ...where } = answer;
 		const restored: Restored = {
 			card,
 			...where,
@@ -93,6 +94,7 @@ export async function planRestore(
 				workspaceId,
 				{ column_id: card.column_id, status_id: card.status_id! },
 				where.type,
+				workflowId,
 				added,
 			);
 			if (place.kind !== "placed") return place;

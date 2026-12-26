@@ -74,8 +74,16 @@ async function removeColumn() {
 	expect(res.status).toBe(204);
 }
 
+/** Clears the deletion; a card of a retired column moves to a live one (#472). */
 const restore = (...ids: number[]) =>
-	pool.query("UPDATE cards SET deleted_at = NULL WHERE id = ANY($1)", [ids]);
+	pool.query(
+		`UPDATE cards AS c SET deleted_at = NULL, column_id = (
+		   SELECT live.id FROM columns AS live
+		   WHERE live.workspace_id = c.workspace_id AND live.retired_at IS NULL
+		   ORDER BY live.id <> c.column_id, live.position LIMIT 1
+		 ) WHERE c.id = ANY($1)`,
+		[ids],
+	);
 
 /** As a deletion before this change left its entry and row. */
 async function deleteOldStyle(ids: number[]) {
@@ -150,10 +158,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("deletion groups", () => {
 	it("gives one group to a column's cards and another to a later deletion", async () => {
 		const [a, b] = [await card("A"), await card("B")];
 		await removeColumn();
-		const c = await insertCard(BASE, fixture.columnId, "C");
 		await pool.query("UPDATE columns SET retired_at = NULL WHERE id = $1", [
 			fixture.columnId,
 		]);
+		const c = await insertCard(BASE, fixture.columnId, "C");
 		await removeCard(c);
 
 		const group = (await stored(a)).delete_group;

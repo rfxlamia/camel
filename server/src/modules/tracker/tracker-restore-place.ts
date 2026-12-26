@@ -7,8 +7,8 @@ import {
 } from "../../core/column-status-map.js";
 import { checkWipLimit } from "../../core/wip.js";
 import type { DBTransaction } from "../../db/kysely.js";
+import { getHumanColumns } from "../../lib/effective-workflow.js";
 import { statusIdOfSlot } from "../../lib/epic-state.js";
-import { getHumanColumns } from "../../lib/helpers.js";
 import { validateSignableAssignee } from "../../lib/task-create-backlog.js";
 import { statusOf } from "./tracker-convert-epic.js";
 import type { ItemType } from "./tracker-convert-read.js";
@@ -36,9 +36,9 @@ const refused = (code: string, error: string): Unplaceable => ({
 });
 
 /**
- * The card's own column while it is live and fits the status, else the first
- * live column of that status, else the first Backlog column. A completed card
- * only goes to a Done column. `added` counts the Tasks this restore already
+ * The card's own column while it is live, part of its effective workflow (#472)
+ * and fits the status, else the workflow's first live column of that status,
+ * else its first Backlog column. A completed card only goes to a Done column. `added` counts the Tasks this restore already
  * puts into each column.
  */
 export async function placeRestored(
@@ -46,10 +46,11 @@ export async function placeRestored(
 	workspaceId: number,
 	card: { column_id: number; status_id: number },
 	type: ItemType,
+	workflowId: number | null,
 	added: Map<number, number>,
 ): Promise<Placed | Unplaceable> {
 	const status = await statusOf({ trx }, card.status_id);
-	const columns = await getHumanColumns(trx, workspaceId);
+	const columns = await getHumanColumns(trx, workspaceId, workflowId);
 	const own = columns.find((column) => column.id === card.column_id);
 	// A canceled card has no column of its own status.
 	const wanted = (

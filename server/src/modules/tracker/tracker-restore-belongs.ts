@@ -90,7 +90,10 @@ async function ownLinks(
 	return { projectId, epicId, phaseId };
 }
 
-/** Where the card belongs: its type, parent, project, Epic and phase. */
+/**
+ * Where the card belongs: its type, parent, project, Epic and phase.
+ * `workflowId` is the project whose columns it uses: a Subtask's Task's (#472).
+ */
 export async function belongs(context: Context, card: Trashed) {
 	const { trx, workspaceId, names, done, plan, line } = context;
 	const type = card.item_type;
@@ -110,6 +113,7 @@ export async function belongs(context: Context, card: Trashed) {
 			projectId: card.project_id,
 			epicId: null,
 			phaseId: null,
+			workflowId: card.project_id,
 		};
 	}
 	if (type === "task") {
@@ -118,7 +122,7 @@ export async function belongs(context: Context, card: Trashed) {
 			epicId: card.epic_id,
 			phaseId: card.phase_id,
 		});
-		return { type, parentId: null, ...links };
+		return { type, parentId: null, ...links, workflowId: links.projectId };
 	}
 	const parent = await readCard(trx, workspaceId, card.parent_id);
 	const live =
@@ -132,6 +136,10 @@ export async function belongs(context: Context, card: Trashed) {
 			projectId: null,
 			epicId: null,
 			phaseId: null,
+			// A Task that comes back with it may have lost its project.
+			workflowId: done.has(parent.id)
+				? done.get(parent.id)!.projectId
+				: parent.project_id,
 		};
 	}
 	const waiting = await trashedTask(trx, workspaceId, card.parent_id);
@@ -147,5 +155,10 @@ export async function belongs(context: Context, card: Trashed) {
 		epicId: parent?.epic_id ?? null,
 		phaseId: null,
 	});
-	return { type: "task" as const, parentId: null, ...links };
+	return {
+		type: "task" as const,
+		parentId: null,
+		...links,
+		workflowId: links.projectId,
+	};
 }
