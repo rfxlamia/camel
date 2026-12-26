@@ -75,6 +75,7 @@ Also required by the issue: the schema change is additive and safe to run twice;
 | C4 | Server: the two deletions with preview, counts and token | AC5 | AC2, AC3, AC6, AC7 | DONE | 75cb50e |
 | C5 | Server: deleted projects in Trash and their restore | AC8 | AC4, AC6, AC7 | DONE | 920fd5b |
 | C6 | Client: the deletion dialog, the Trash entry with restore, browser test | AC2, AC3, AC4, AC6 | — | DONE | 6ecf132 |
+| C10 | (from the closing gate) What the audit, the code review and the bug hunt found | AC9 | AC1, AC4 | DONE | 1fdea687 |
 | C7 | Purge of deleted projects | AC7, AC10 | — | DONE | 9af4e854 |
 
 ## Log
@@ -186,5 +187,14 @@ Also required by the issue: the schema change is additive and safe to run twice;
 - C7 plan round 3: APPROVED, no CRITICAL. Applied: the dry run nests its project counts under `projects`; count and statement share one condition each; all phases of a purged project are marked deleted at its time, which replaces the id in the name; activity keeps the names of managers that were added or removed (listed in the PR); a run with `projectsFailed` is logged as a warning.
 - C6 DONE at 6ecf132. Tests written first: `ProjectDeleteDialog.test.tsx` 14, `TrashList.test.tsx` 11 passed. Whole client suite: 4213 passed, 0 failed; both typechecks passed. `project-archive.e2e.mjs` covers both deletions and the restore and runs in CI only. The restore route is mounted by the Trash router, so `routes.ts` stays as it was.
 - C7 DONE at 9af4e854. Tests written first: `tracker-purge-projects.integration.test.ts` 14 passed on a scratch schema. Whole server suite on 4 fresh temporary databases (PostgreSQL 16): 1727 passed, 0 failed; unit 2069 passed; `make check`, typecheck passed.
+- 2026-12-26 Closing gate, first pass on 720b612c (origin/main merged; one conflict in `tracker-restore-write.ts`, both sides kept). Suites: server integration 1729 passed, `make test-gate` passed (server unit 2069, client 4213). AC audit: FAIL on AC9 alone; code review: PASS, 9 notes; bug hunt: no Critical or High, two Medium, four Low. All go into C10.
+- C10 plan:
+  1. (AC9, M2) `POST /cards` and the upload to an existing card turn a refusal of the database into 500, because each has a catch of its own. Both rethrow what `workItemRefusal` knows, after the written files are removed. Tests on an archived project: both routes, and the other write routes the audit missed (attachment delete, convert, item delete, phase complete, milestone, manager, own columns, estimate request, My Work done): 409 `project_archived`, nothing stored, no file left.
+  2. (M1) Regenerating an agent board deletes its cards for good. `deleteCardsForBoard` first takes the cards of archived projects off the board (no column, `allowArchivedWrites`, in the same transaction), then deletes the rest with their files. The dialog says for an archived project that it has to come back before work can leave an agent board.
+  3. (N1) `writeRestore` remembers the columns in which a card had to go to the end; later cards of that column follow it, so that restored cards keep their order. (L2) Projects are listed by position, then id.
+  4. Client: (L4) an archived project is shown only for the page it was loaded for; (L3) after "Bring back" the focus goes to the list or the page; (N4) one `trashRowButton`.
+  5. Clean-up of review notes N2, N3, N6, N7, N8: `planColumnMoves` always confirms, one `notArchivedIn(alias)`, the three tests prove what their names say.
+  Listed as known limits instead: L1 (a Task that a column change completes while its project is archived is not counted as completed in a week) and N9 (queries per card; 1,500 Tasks take 8 s to restore).
+- C10 DONE at 1fdea687. Each fix was taken out once and its test failed (5 of 5). Focused suites 69 passed on PostgreSQL 16; the whole suites follow on this commit in the second pass of the closing gate. Archived cards stay on a regenerated agent board, as the plan review proposed, instead of leaving it.
 
 ## Amendments
