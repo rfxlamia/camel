@@ -38,6 +38,8 @@ export interface TrackerProjects {
 	/** NULL means List (#471). */
 	default_view: string | null;
 	deleted_at: Timestamp | null;
+	/** Empty until a manager writes one (#563). */
+	description: Generated<string>;
 	end_date: Timestamp | null;
 	icon: string | null;
 	id: Generated<number>;

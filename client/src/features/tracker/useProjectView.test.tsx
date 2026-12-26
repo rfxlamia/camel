@@ -56,6 +56,9 @@ describe("useProjectView", () => {
 		["the memory", "", "planning", "list", "planning"],
 		["the shared default", "", undefined, "list", "list"],
 		["Timeline", "", undefined, undefined, "timeline"],
+		["an overview link", "?view=overview", "list", "board", "overview"],
+		["remembered overview", "", "overview", "list", "overview"],
+		["the overview default", "", undefined, "overview", "overview"],
 	])("takes %s first", async (_name, search, stored, shared, expected) => {
 		if (stored) remember({ "4:7:1": stored });
 		const { result } = open(`/projects/1${search}`, project(1, shared));
@@ -107,6 +110,20 @@ describe("useProjectView", () => {
 		remember({ [key]: "board" });
 		const { result } = open("/projects/1", project(1, "list"));
 		expect(result.current.view).toBe("list");
+	});
+
+	it.each([
+		["board", "?view=board"],
+		["list", "?view=list"],
+		["timeline", "?view=timeline"],
+		["planning", "?view=planning"],
+	])("keeps an explicit %s over an overview memory and default", async (view, search) => {
+		remember({ "4:7:1": "overview" });
+		const { result } = open(`/projects/1${search}`, project(1, "overview"));
+		expect(result.current.view).toBe(view);
+		await waitFor(() =>
+			expect(result.current.location.search).toBe(`?view=${view}`),
+		);
 	});
 
 	it("writes the chosen view, List included, and remembers it", async () => {

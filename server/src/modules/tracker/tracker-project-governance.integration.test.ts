@@ -260,6 +260,33 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project governance", () => {
 			request(app)
 				.patch(`${PROJECTS}/${id}`)
 				.send({ name: "Launch", icon: "flag", version: 1, ...body });
+		const unchanged = {
+			name: "Release",
+			icon: "rocket",
+			version: 1,
+			description: "Keep",
+		};
+
+		beforeEach(async () => {
+			await q(
+				"UPDATE tracker_projects SET description = 'Keep' WHERE id = $1",
+				[projectId],
+			);
+		});
+
+		const projectState = async () =>
+			(
+				await q(
+					"SELECT name, icon, version, description FROM tracker_projects WHERE id = $1",
+					[projectId],
+				)
+			)[0];
+
+		const updateEvents = () =>
+			q(
+				"SELECT payload FROM card_events WHERE workspace_id = $1 AND event_type = 'tracker_project_updated' ORDER BY id",
+				[WORKSPACE_ID],
+			);
 
 		it.each(MANAGERS)("is open to the %s", async (who) => {
 			actAs(who);
@@ -296,6 +323,85 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project governance", () => {
 				[projectId],
 			);
 			expect(row).toEqual({ name: "Release", version: 1 });
+		});
+
+		it("stores a trimmed description and records it", async () => {
+			actAs("manager");
+			const res = await patch({ description: "  hi  " });
+			expect(res.status).toBe(200);
+			expect(res.body).toMatchObject({ description: "hi", version: 2 });
+			expect(await projectState()).toEqual({
+				name: "Launch",
+				icon: "flag",
+				version: 2,
+				description: "hi",
+			});
+			const events = await updateEvents();
+			expect(events).toHaveLength(1);
+			expect(events[0].payload).toMatchObject({
+				projectId,
+				name: "Launch",
+				icon: "flag",
+				description: "hi",
+			});
+		});
+
+		it("stores an empty description over the previous text", async () => {
+			actAs("manager");
+			const res = await patch({ description: "" });
+			expect(res.status).toBe(200);
+			expect(res.body.description).toBe("");
+			expect(await projectState()).toMatchObject({ description: "" });
+			const events = await updateEvents();
+			expect(events).toHaveLength(1);
+			expect(events[0].payload).toMatchObject({ description: "" });
+		});
+
+		it("leaves the stored description when the key is omitted", async () => {
+			actAs("manager");
+			const res = await patch();
+			expect(res.status).toBe(200);
+			expect(res.body.description).toBe("Keep");
+			expect(await projectState()).toEqual({
+				name: "Launch",
+				icon: "flag",
+				version: 2,
+				description: "Keep",
+			});
+			const events = await updateEvents();
+			expect(events).toHaveLength(1);
+			expect(events[0].payload).not.toHaveProperty("description");
+		});
+
+		it.each(
+			except(MANAGERS),
+		)("does not change the description for the %s", async (who) => {
+			actAs(who);
+			await expectRefused(() => patch({ description: "Nope" }), refusal);
+		});
+
+		it("does not store a description on a stale version", async () => {
+			actAs("manager");
+			const res = await patch({ version: 9, description: "Nope" });
+			expect(res.status).toBe(409);
+			expect(await projectState()).toEqual(unchanged);
+			expect(await updateEvents()).toEqual([]);
+		});
+
+		it.each([
+			[
+				"too long",
+				"a".repeat(10001),
+				"description must be 10000 characters or less",
+			],
+			["not a string", null, "description must be a string"],
+		])("rejects a description that is %s and changes nothing", async (_label, description, error) => {
+			actAs("manager");
+			const res = await patch({ description });
+			expect(res.status).toBe(400);
+			expect(res.body.error).toBe(error);
+			expect(await projectState()).toEqual(unchanged);
+			expect(await updateEvents()).toEqual([]);
 		});
 	});
 

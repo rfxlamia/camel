@@ -260,6 +260,30 @@ describe("tracker item API methods", () => {
 		expect(body).toEqual({ version: 1 });
 	});
 
+	it("getProjectActivity GETs /tracker/projects/:projectId/activity", async () => {
+		const event = {
+			id: 1,
+			type: "tracker_item_updated",
+			cardId: 4,
+			cardTitle: "Ship",
+			actor: { username: "ada", displayName: "Ada" },
+			createdAt: "2026-06-03T00:00:00.000Z",
+		};
+		mockFetch.mockResolvedValueOnce({
+			ok: true,
+			status: 200,
+			json: () => Promise.resolve({ events: [event] }),
+		});
+		const { api } = await import("./api");
+
+		const result = await api.getProjectActivity(7, 4);
+		expect(result).toEqual({ events: [event] });
+		expect(mockFetch).toHaveBeenCalledWith(
+			"/api/workspaces/7/tracker/projects/4/activity",
+			expect.any(Object),
+		);
+	});
+
 	it("getTrackerChangelog GETs /tracker/items/:key/events", async () => {
 		const event = {
 			id: 1,

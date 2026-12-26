@@ -6,6 +6,7 @@ import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
+import { trackerProjectActivityRouter } from "./tracker-project-activity.js";
 import { trackerProjectDeleteRouter } from "./tracker-project-delete-routes.js";
 import {
 	appointManager,
@@ -23,6 +24,7 @@ import {
 } from "./tracker-project-serialize.js";
 import { trackerProjectSettingsRouter } from "./tracker-project-settings.js";
 import {
+	cardDescriptionField,
 	nameField,
 	projectIconField,
 	projectIdParam,
@@ -33,6 +35,7 @@ export const trackerProjectsRouter = Router({ mergeParams: true });
 trackerProjectsRouter.use(trackerProjectSettingsRouter);
 trackerProjectsRouter.use(trackerProjectManagersRouter);
 trackerProjectsRouter.use(trackerProjectDeleteRouter);
+trackerProjectsRouter.use(trackerProjectActivityRouter);
 
 trackerProjectsRouter.get(
 	"/tracker/projects",
@@ -161,6 +164,15 @@ trackerProjectsRouter.patch(
 		if (!parsedIcon.ok) return sendValidationError(res, parsedIcon.body);
 		const icon = parsedIcon.data;
 
+		const parsedDescription = parseWith(
+			cardDescriptionField.optional(),
+			req.body?.description,
+		);
+		if (!parsedDescription.ok) {
+			return sendValidationError(res, parsedDescription.body);
+		}
+		const description = parsedDescription.data;
+
 		const result = await db.transaction().execute(async (trx) => {
 			await shareWorkspaceLock(trx, workspaceId);
 			const access = await checkProjectManager(
@@ -176,6 +188,7 @@ trackerProjectsRouter.patch(
 				.set({
 					name: trimmedName,
 					...(icon !== undefined ? { icon } : {}),
+					...(description !== undefined ? { description } : {}),
 					version: sql`version + 1`,
 					updated_at: sql`now()`,
 				})
@@ -196,6 +209,7 @@ trackerProjectsRouter.patch(
 						projectId,
 						name: trimmedName,
 						...(icon !== undefined ? { icon } : {}),
+						...(description !== undefined ? { description } : {}),
 					},
 				},
 			);
