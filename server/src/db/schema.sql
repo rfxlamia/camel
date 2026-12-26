@@ -519,6 +519,23 @@ ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
 ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS delete_group UUID;
 CREATE INDEX IF NOT EXISTS idx_tracker_projects_archived
   ON tracker_projects (workspace_id) WHERE archived_at IS NOT NULL;
+-- 30 days after its deletion a project loses its text for good (#564), as cards
+-- do (#559). The row stays, because sprint results and activity refer to it.
+ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS purged_at TIMESTAMPTZ;
+DO $tracker_projects_purged_deleted$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'tracker_projects'::regclass
+      AND conname = 'tracker_projects_purged_deleted'
+  ) THEN
+    ALTER TABLE tracker_projects ADD CONSTRAINT tracker_projects_purged_deleted
+      CHECK (purged_at IS NULL OR deleted_at IS NOT NULL);
+  END IF;
+END $tracker_projects_purged_deleted$;
+CREATE INDEX IF NOT EXISTS idx_tracker_projects_purge_due
+  ON tracker_projects (deleted_at, id)
+  WHERE deleted_at IS NOT NULL AND purged_at IS NULL;
 
 -- Project Managers (#407). The membership reference drops a manager who leaves
 -- the workspace. Existing projects start without one.
@@ -2435,10 +2452,11 @@ CREATE TABLE IF NOT EXISTS tracker_baselines (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tracker_baselines_project_name
   ON tracker_baselines (project_id, lower(name));
 
--- The snapshot with the titles of purged Tasks (#559) replaced, nothing else.
+-- The snapshot with the titles of purged Tasks (#559) and the names of the
+-- phases of a purged project (#564) replaced, nothing else.
 CREATE OR REPLACE FUNCTION tracker_baseline_purged(snapshot JSONB)
 RETURNS JSONB LANGUAGE sql STABLE AS $tracker_baseline_purged$
-  SELECT jsonb_set(snapshot, '{tasks}', COALESCE((
+  SELECT jsonb_set(jsonb_set(snapshot, '{tasks}', COALESCE((
     SELECT jsonb_agg(
       CASE WHEN EXISTS (
         SELECT 1 FROM cards AS c
@@ -2446,12 +2464,21 @@ RETURNS JSONB LANGUAGE sql STABLE AS $tracker_baseline_purged$
       ) THEN jsonb_set(t.task, '{title}', '"Deleted item"') ELSE t.task END
       ORDER BY t.n)
     FROM jsonb_array_elements(snapshot->'tasks') WITH ORDINALITY AS t(task, n)
+  ), '[]'::jsonb)), '{phases}', COALESCE((
+    SELECT jsonb_agg(
+      CASE WHEN EXISTS (
+        SELECT 1 FROM tracker_phases AS ph
+        JOIN tracker_projects AS p ON p.id = ph.project_id
+        WHERE ph.id = (t.phase->>'id')::int AND p.purged_at IS NOT NULL
+      ) THEN jsonb_set(t.phase, '{name}', '"Deleted phase"') ELSE t.phase END
+      ORDER BY t.n)
+    FROM jsonb_array_elements(snapshot->'phases') WITH ORDINALITY AS t(phase, n)
   ), '[]'::jsonb))
 $tracker_baseline_purged$;
 
 -- A baseline is never updated, and it goes only when its project row does,
 -- which is when a workspace is deleted. The one exception: the purge replaces
--- the titles of purged Tasks.
+-- the titles of purged Tasks and the phase names of purged projects.
 CREATE OR REPLACE FUNCTION tracker_baselines_keep() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN

@@ -49,6 +49,7 @@ export interface TrackerProjects {
 	id: Generated<number>;
 	name: string;
 	position: number;
+	purged_at: Generated<Timestamp | null>;
 	sprints_enabled: Generated<boolean>;
 	start_date: Timestamp | null;
 	time_estimates_enabled: Generated<boolean>;

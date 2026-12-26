@@ -25,10 +25,17 @@ import { planRestore, type RestorePlan } from "./tracker-restore-plan.js";
 import { lockTrashed } from "./tracker-restore-read.js";
 import { writeRestore } from "./tracker-restore-write.js";
 import { nameField, trackerIdParam } from "./tracker-schemas.js";
-import { selectTrashedProjects } from "./tracker-trash-read.js";
+import {
+	projectWasPurged,
+	selectTrashedProjects,
+} from "./tracker-trash-read.js";
 
 export const trackerProjectRestoreRouter = Router({ mergeParams: true });
 
+const NOT_FOUND = { error: "Not found" };
+const DELETED_FOR_GOOD = {
+	error: "This project was deleted permanently and cannot be restored.",
+};
 const CONFIRM_MESSAGE = "confirm must be the token of a preview";
 const body = z.strictObject({
 	name: nameField.optional(),
@@ -107,7 +114,10 @@ async function restoreProject(
 		.where("p.id", "=", projectId)
 		.forUpdate("p")
 		.executeTakeFirst();
-	if (!project) throw new NotRestored(404, { error: "Not found" });
+	if (!project) {
+		const purged = await projectWasPurged(trx, workspaceId, projectId);
+		throw new NotRestored(404, purged ? DELETED_FOR_GOOD : NOT_FOUND);
+	}
 	const cards = await lockTrashed(trx, workspaceId)
 		.where("c.delete_group", "=", project.delete_group)
 		.execute();
@@ -118,11 +128,7 @@ async function restoreProject(
 		.where("purged_at", "is not", null)
 		.limit(1)
 		.executeTakeFirst();
-	if (purged) {
-		throw new NotRestored(404, {
-			error: "This project was deleted permanently and cannot be restored.",
-		});
-	}
+	if (purged) throw new NotRestored(404, DELETED_FOR_GOOD);
 	const name = input.name ?? project.name;
 	await reviveProject(trx, projectId, name);
 

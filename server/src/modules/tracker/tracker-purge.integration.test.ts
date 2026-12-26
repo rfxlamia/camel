@@ -111,6 +111,8 @@ const done = {
 	purged: 0,
 	attachmentsRemoved: 0,
 	filesFailed: 0,
+	projectsPurged: 0,
+	projectsFailed: false,
 	stopped: null,
 };
 const storeRows = async () =>

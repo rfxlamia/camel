@@ -70,9 +70,26 @@ export function selectTrashedProjects(dbExec: DBExecutor, workspaceId: number) {
 		.selectFrom("tracker_projects as p")
 		.where("p.workspace_id", "=", workspaceId)
 		.where("p.delete_group", "is not", null)
+		.where("p.purged_at", "is", null)
 		.where(
 			sql<boolean>`p.deleted_at > now() - make_interval(days => ${TRASH_DAYS})`,
 		);
+}
+
+/** Whether this project was purged. */
+export async function projectWasPurged(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	id: number,
+): Promise<boolean> {
+	const row = await dbExec
+		.selectFrom("tracker_projects")
+		.select("id")
+		.where("workspace_id", "=", workspaceId)
+		.where("id", "=", id)
+		.where("purged_at", "is not", null)
+		.executeTakeFirst();
+	return row !== undefined;
 }
 
 /** Whether `c` was deleted with a project, which alone brings it back. */
