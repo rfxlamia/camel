@@ -6,6 +6,7 @@ import { logger } from "../../../lib/logger.js";
 import { publishEvent } from "../../../realtime.js";
 import { parseWith, sendValidationError } from "../../../validators/http.js";
 import { workspaceIdParam } from "../../../validators/schemas.js";
+import { ticketCardInWorkspace } from "./card-scope.js";
 import { cardIsPurged } from "./history.js";
 import {
 	createLinearComment,
@@ -191,6 +192,14 @@ export async function handleSubmit(
 
 	const membership = await lookupMembership(req.user!.id, workspaceId);
 	if (!membership) {
+		res.status(404).json({ error: "Not found" });
+		return;
+	}
+
+	if (
+		body.cardId !== undefined &&
+		!(await ticketCardInWorkspace(workspaceId, body.cardId))
+	) {
 		res.status(404).json({ error: "Not found" });
 		return;
 	}

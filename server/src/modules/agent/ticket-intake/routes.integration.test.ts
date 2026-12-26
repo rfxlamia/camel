@@ -60,6 +60,10 @@ vi.mock("../../../db/kysely.js", () => ({
 	},
 }));
 
+vi.mock("./card-scope.js", () => ({
+	ticketCardInWorkspace: vi.fn().mockResolvedValue(true),
+}));
+
 vi.mock("./history.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("./history.js")>();
 	return {
