@@ -39,6 +39,7 @@ vi.mock("../../auth.js", async (importOriginal) => {
 
 import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
+import * as retry from "../../lib/busy-retry-delay.js";
 import { confirmMove } from "../../lib/project-move.test-support.js";
 import {
 	createProjectMoveHarness,
@@ -462,21 +463,31 @@ describe.skipIf(!process.env.RUN_INTEGRATION).each(KINDS)(
 				projectId: other,
 				confirmMove: adding.body.move.token,
 			};
-			const removing = await during(
-				[
-					[
-						"DELETE FROM tracker_dependencies WHERE successor_id = $1",
-						[item.id],
-					],
-				],
-				() => patch(kind, item, confirmed),
-				{ waits: false },
-			);
-			expect(removing.body).toMatchObject({
-				code: "project_move",
-				move: { dependencies: [] },
-			});
-			expect((await stored(item.id)).project_id).toBe(h.project);
+			const client = await pool.connect();
+			const delay = vi.spyOn(retry, "busyRetryDelay");
+			try {
+				await client.query("BEGIN");
+				await client.query(
+					"DELETE FROM tracker_dependencies WHERE successor_id = $1",
+					[item.id],
+				);
+				// NOWAIT rolls back the first move attempt. Release the link before its retry.
+				delay.mockImplementationOnce(async () => {
+					await client.query("COMMIT");
+				});
+				const removing = await patch(kind, item, confirmed);
+				expect(delay).toHaveBeenCalledTimes(1);
+				expect(removing.status).toBe(409);
+				expect(removing.body).toMatchObject({
+					code: "project_move",
+					move: { dependencies: [] },
+				});
+				expect((await stored(item.id)).project_id).toBe(h.project);
+			} finally {
+				delay.mockRestore();
+				await client.query("ROLLBACK").catch(() => undefined);
+				client.release();
+			}
 		});
 
 		it("rejects a confirmation that is not a string", async () => {
