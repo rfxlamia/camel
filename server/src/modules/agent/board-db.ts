@@ -1,6 +1,6 @@
 import { sql } from "kysely";
 import { type DBExecutor, db } from "../../db/kysely.js";
-import { notArchived } from "../../lib/archived-projects.js";
+import { notArchived, notArchivedIn } from "../../lib/archived-projects.js";
 import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { lockWorkspaceMutation } from "../../lib/workspace-mutation-lock.js";
 import {
@@ -117,6 +117,7 @@ export async function deleteOutputsForBoard(
 		.execute();
 }
 
+/** Work of an archived project stays: nobody sees it there (#564). */
 export async function deleteCardsForBoard(
 	dbExec: typeof db,
 	boardId: number,
@@ -136,6 +137,7 @@ export async function deleteCardsForBoard(
 			.where("column_id", "in", (eb) =>
 				eb.selectFrom("columns").select("id").where("board_id", "=", boardId),
 			)
+			.where(notArchivedIn("cards"))
 			.execute();
 		return pairs;
 	});

@@ -45,6 +45,8 @@ export interface UseTrackerProjectDataOptions {
 	connectionRevision?: number;
 }
 
+type LoadedPage = { id?: number | null; archived?: TrackerProject };
+
 /**
  * Owns one Tracker project page's data: loads, live reloads, the phase
  * buckets, and optimistic status and reorder writes.
@@ -58,8 +60,8 @@ export function useTrackerProjectData({
 	connectionRevision,
 }: UseTrackerProjectDataOptions) {
 	const [projects, setProjects] = useState<TrackerProject[]>([]);
-	/** The page's project while it is archived (#564). */
-	const [archived, setArchived] = useState<TrackerProject>();
+	/** What was loaded, with the project while it is archived (#564). */
+	const [page, setPage] = useState<LoadedPage>({});
 	const [statuses, setStatuses] = useState<TrackerVocabulary[]>([]);
 	const [priorities, setPriorities] = useState<TrackerVocabulary[]>([]);
 	const [loading, setLoading] = useState(true);
@@ -100,7 +102,7 @@ export function useTrackerProjectData({
 				if (seq > loadSeqRef.current.installed) {
 					loadSeqRef.current.installed = seq;
 					setProjects((prev) => installProjects(prev, loaded.projects));
-					setArchived(loaded.archived);
+					setPage({ id: projectId, archived: loaded.archived });
 				}
 				installItems(loaded.items);
 				setStatuses(sortStatusesByPosition(loaded.statuses));
@@ -277,10 +279,10 @@ export function useTrackerProjectData({
 		priorities,
 		loading,
 		loadError,
-		loadSucceeded,
+		loadSucceeded: loadSucceeded && (!!project || page.id === projectId),
 		projects,
 		project,
-		archived,
+		archived: page.id === projectId ? page.archived : undefined,
 		projectItems,
 		itemsByPhase,
 		loadData,

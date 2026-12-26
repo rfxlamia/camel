@@ -42,10 +42,12 @@ vi.mock("../../auth.js", async (importOriginal) => {
 
 import request from "supertest";
 import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
+import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
-import { createAgentRouter } from "../agent/index.js";
+import { createAgentRouter, deleteCardsForBoard } from "../agent/index.js";
 import { createProjectLifecycleHarness } from "./project-lifecycle-harness.test-support.js";
 import { createProjectMoveHarness } from "./project-move-harness.test-support.js";
+import { attach, useFolder } from "./purge-harness.test-support.js";
 import { createSubtaskHarness, q } from "./subtask-harness.test-support.js";
 
 const BASE = 55780;
@@ -218,6 +220,41 @@ run("lists while a project is archived", () => {
 		expect(await titles()).toContain("Hidden finished");
 		await p.archived();
 		expect(await titles()).not.toContain("Hidden");
+	});
+
+	it("keep its Tasks when an agent board is made anew", async () => {
+		const f = await twoProjects();
+		const shown = await h.task("On that board", { projectId: f.shown });
+		const [board] = await q(
+			`INSERT INTO agent_boards (workspace_id, user_id, original_intent)
+			 VALUES ($1, $2, 'x') RETURNING id`,
+			[h.fx.workspaceId, h.fx.member.id],
+		);
+		const column = await h.insertColumn("Agent");
+		await q("UPDATE columns SET board_id = $2 WHERE id = $1", [
+			column,
+			board.id,
+		]);
+		await q("UPDATE cards SET column_id = $2 WHERE id = ANY($1)", [
+			[f.finished.id, shown.id],
+			column,
+		]);
+		const folder = await useFolder();
+		try {
+			const kept = await attach(folder.storage, f.finished.id);
+			const gone = await attach(folder.storage, shown.id);
+			await p.archived();
+			const rows = await p.projectRows();
+			await deleteCardsForBoard(db, board.id);
+			expect(await p.projectRows()).toEqual(rows);
+			expect(await folder.storage.has(kept.originalPath)).toBe(true);
+			expect(await folder.storage.has(gone.originalPath)).toBe(false);
+			expect(
+				await q("SELECT id FROM cards WHERE column_id = $1", [column]),
+			).toEqual([{ id: f.finished.id }]);
+		} finally {
+			await folder.remove();
+		}
 	});
 
 	it("do not offer it as a target of a move", async () => {

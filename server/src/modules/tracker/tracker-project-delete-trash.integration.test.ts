@@ -430,13 +430,18 @@ run("both deletions", () => {
 	it("trash: says so when somebody holds one of the cards", async () => {
 		const task = await h.task();
 		const { token } = await p.deletion();
-		const answer = await during(
-			[["SELECT 1 FROM cards WHERE id = $1 FOR UPDATE", [task.id]]],
-			() => Promise.resolve(p.remove({ work: "trash", confirm: token })),
-			{ waits: false },
-		);
-		// Free again before it gave up, or the member is told to try again.
-		expect([204, 409]).toContain(answer.status);
-		if (answer.status === 409) expect(answer.body.code).toBe("tasks_busy");
+		const holder = await pool.connect();
+		try {
+			await holder.query("BEGIN");
+			await holder.query("SELECT 1 FROM cards WHERE id = $1 FOR UPDATE", [
+				task.id,
+			]);
+			const answer = await p.remove({ work: "trash", confirm: token });
+			expect([answer.status, answer.body.code]).toEqual([409, "tasks_busy"]);
+		} finally {
+			await holder.query("ROLLBACK");
+			holder.release();
+		}
+		expect((await h.stored(task.id)).deleted_at).toBeNull();
 	});
 });

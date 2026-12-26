@@ -72,6 +72,8 @@ trackerProjectsRouter.get(
 				null,
 			)
 			.orderBy("position", "asc")
+			// A restored project can share its position with a newer one.
+			.orderBy("id", "asc")
 			.execute();
 
 		const projectIds = projects.map((p) => p.id);

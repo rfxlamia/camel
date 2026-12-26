@@ -1,13 +1,12 @@
 // #564: what the "Archived" filter shows on Projects.
 import { Folder } from "lucide-react";
 import { Link } from "react-router";
-import { buttonSecondaryClass, linkClass } from "../../shared/atomClasses";
+import { linkClass } from "../../shared/atomClasses";
 import { ProjectIcon } from "../../shared/ProjectIcon";
 import type { TrackerProject } from "./trackerTypes";
+import { trashRowButton as rowButton } from "./trashRow";
 import type { ArchivedProjectList } from "./useArchivedProjects";
 import { useBringBackProject } from "./useBringBackProject";
-
-const rowButton = `${buttonSecondaryClass} shrink-0 aria-disabled:cursor-not-allowed aria-disabled:text-disabled any-pointer-coarse:min-h-11`;
 
 const since = (iso: string) =>
 	new Date(iso).toLocaleDateString("en-GB", {

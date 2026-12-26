@@ -2,7 +2,7 @@ import { type ExpressionBuilder, sql } from "kysely";
 import { formatCardKey } from "../../core/tracker-key.js";
 import type { DBExecutor } from "../../db/kysely.js";
 import type { DB } from "../../db/types.js";
-import { isArchivedWork } from "../../lib/archived-projects.js";
+import { notArchivedIn } from "../../lib/archived-projects.js";
 import { COMMENT_NOTIFICATION_TYPES } from "../notifications/index.js";
 import { threadExcerpt } from "./threads-format.js";
 import type { ThreadsQuery } from "./threads-schemas.js";
@@ -74,7 +74,7 @@ export async function listThreads(
 	// A thread opened by its card stays open while its project is archived.
 	latest =
 		cardId === undefined
-			? latest.where(sql<boolean>`NOT ${isArchivedWork("lc_card")}`)
+			? latest.where(notArchivedIn("lc_card"))
 			: latest.where("cc.card_id", "=", cardId);
 	if (query.cursor !== undefined)
 		latest = latest.having(sql`max(cc.id)`, "<", query.cursor);

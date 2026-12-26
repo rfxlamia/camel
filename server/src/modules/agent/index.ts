@@ -4,7 +4,7 @@ export {
 	parseQaVerdict,
 	slugify,
 } from "./artifact.js";
-export { createAgentRouter } from "./routes.js";
+export { createAgentRouter, deleteCardsForBoard } from "./routes.js";
 export {
 	type AgentBoardRecord,
 	type AgentBoardServiceDeps,

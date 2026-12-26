@@ -68,14 +68,12 @@ export type DeletionChoices = {
 	moveColumns?: ColumnChoices;
 };
 
-/** The cards to move, or what to answer instead; writes nothing. */
+/** The cards a return moves, or what to answer instead; writes nothing. */
 export async function planColumnMoves(
 	trx: DBTransaction,
 	workspaceId: number,
 	projectId: number,
 	choices: DeletionChoices,
-	/** A return is confirmed even when no card moves. */
-	{ alwaysConfirm = false } = {},
 ): Promise<
 	| { kind: "preview"; deletion: ProjectDeletion }
 	| { kind: "bad_columns"; error: string }
@@ -84,10 +82,8 @@ export async function planColumnMoves(
 	const read = await readColumnReturn(trx, workspaceId, projectId);
 	if (!read) return { kind: "cards", cards: [], customized: false };
 	const { mapping, deletion } = read;
-	if (
-		(alwaysConfirm || deletion.columns) &&
-		choices.confirm !== deletion.token
-	) {
+	// A return is confirmed even when no card moves.
+	if (choices.confirm !== deletion.token) {
 		return { kind: "preview", deletion };
 	}
 	const mapped = mapCards(mapping, choices.moveColumns);

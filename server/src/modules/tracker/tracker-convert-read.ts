@@ -4,7 +4,7 @@
 import { sql } from "kysely";
 import { formatCardKey } from "../../core/tracker-key.js";
 import type { DBTransaction } from "../../db/kysely.js";
-import { isArchivedWork } from "../../lib/archived-projects.js";
+import { notArchivedIn } from "../../lib/archived-projects.js";
 import { selectLiveLinks } from "../../lib/work-item-dependencies.js";
 
 export type ItemType = "task" | "subtask" | "epic";
@@ -226,7 +226,7 @@ export async function overLimit(
 		.select(sql<number>`count(*)::int`.as("n"))
 		.where("column_id", "=", columnId)
 		.where("item_type", "=", "task")
-		.where(sql<boolean>`NOT ${isArchivedWork("cards")}`)
+		.where(notArchivedIn("cards"))
 		.where("deleted_at", "is", null)
 		.executeTakeFirstOrThrow();
 	return n + added > column.wip_limit

@@ -8,7 +8,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const board = vi.hoisted(() => ({ emit: (_event: { type: string }) => {} }));
@@ -40,12 +40,15 @@ const archived = { ...project, archivedAt: "2026-12-01T10:00:00Z" };
 
 const open = () =>
 	render(
-		<MemoryRouter initialEntries={["/projects/1"]}>
-			<Routes>
-				<Route path="/projects/:projectId" element={<TrackerProjectPage />} />
-				<Route path="/projects" element={<p>All projects</p>} />
-			</Routes>
-		</MemoryRouter>,
+		<main tabIndex={-1}>
+			<MemoryRouter initialEntries={["/projects/1"]}>
+				<Link to="/projects/2">Other archived</Link>
+				<Routes>
+					<Route path="/projects/:projectId" element={<TrackerProjectPage />} />
+					<Route path="/projects" element={<p>All projects</p>} />
+				</Routes>
+			</MemoryRouter>
+		</main>,
 	);
 
 beforeEach(() => {
@@ -78,6 +81,9 @@ it("says that the project is archived and brings it back", async () => {
 		await screen.findByRole("button", { name: "Archive project" }),
 	).toBeTruthy();
 	expect(apiMock.unarchiveTrackerProject).toHaveBeenCalledWith(7, 1);
+	await waitFor(() =>
+		expect(document.activeElement).toBe(screen.getByRole("main")),
+	);
 });
 
 it("changes to that notice when somebody archives the open project", async () => {
@@ -134,4 +140,25 @@ it("lets an Owner or Admin delete it without bringing it back", async () => {
 		work: "keep",
 		confirm: "t1",
 	});
+});
+
+it("does not show one archived project on the page of another", async () => {
+	const other = { ...archived, id: 2, name: "Older site" };
+	apiMock.listArchivedProjects.mockResolvedValue([archived, other]);
+	open();
+	await screen.findByRole("heading", { name: "Old site is archived" });
+	let answer = (_projects: unknown[]) => {};
+	apiMock.listArchivedProjects.mockReturnValue(
+		new Promise((resolve) => {
+			answer = resolve;
+		}),
+	);
+	fireEvent.click(screen.getByRole("link", { name: "Other archived" }));
+	expect(screen.queryByRole("heading", { name: /is archived/ })).toBeNull();
+	expect(screen.queryByText("Project not found.")).toBeNull();
+	answer([archived, other]);
+	const heading = await screen.findByRole("heading", {
+		name: "Older site is archived",
+	});
+	await waitFor(() => expect(document.activeElement).toBe(heading));
 });

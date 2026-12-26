@@ -446,3 +446,70 @@ run("restoring a project", () => {
 		expect(await result()).toEqual(report);
 	});
 });
+
+run("the order of what comes back", () => {
+	const order = async (column: number) =>
+		(
+			await q(
+				`SELECT title FROM cards WHERE column_id = $1 AND deleted_at IS NULL
+				ORDER BY position`,
+				[column],
+			)
+		).map((row) => row.title);
+
+	it("stays when a new card took the place of one of them", async () => {
+		const column = h.fx.columnId;
+		const items = [await h.task("A"), await h.task("B"), await h.task("C")];
+		// C sits between A and B, as after a drag.
+		await m.set(items[0]!.id, "position", 1024);
+		await m.set(items[1]!.id, "position", 2048);
+		await m.set(items[2]!.id, "position", 1536);
+		await p.removed("trash");
+		const taker = await h.task("New", {});
+		await m.set(taker.id, "position", 1024);
+		await restored();
+		expect(await order(column)).toEqual(["New", "A", "C", "B"]);
+	});
+
+	it("keeps a free place when another card is moved in from a column that is gone", async () => {
+		const gone = await h.insertColumn("Doing");
+		const early = await h.task("Early");
+		await m.set(early.id, "column_id", gone);
+		await m.set(early.id, "position", 1);
+		const place = await h.task("In place");
+		await m.set(place.id, "position", 500);
+		const other = await h.task("Other", {});
+		await m.set(other.id, "position", 600);
+		await p.removed("trash");
+		await q("UPDATE columns SET retired_at = now() WHERE id = $1", [gone]);
+		const asked = await restore();
+		expect(asked.status).toBe(409);
+		await restored({ confirm: asked.body.restore.token });
+		expect((await h.stored(place.id)).position).toBe(500);
+		expect(await order(h.fx.columnId)).toEqual(["In place", "Other", "Early"]);
+	});
+});
+
+it.skipIf(!process.env.RUN_INTEGRATION)(
+	"lists projects at one position in a fixed order",
+	async () => {
+		const [one, two] = [
+			await h.insertProject("One"),
+			await h.insertProject("Two"),
+		];
+		await q("UPDATE tracker_projects SET position = 5 WHERE id = ANY($1)", [
+			[one, two],
+		]);
+		// The row written last would come last without a second key.
+		await q("UPDATE tracker_projects SET version = version WHERE id = $1", [
+			one,
+		]);
+		const ids = (await h.get("/tracker/projects")).body.map(
+			(row: { id: number }) => row.id,
+		);
+		expect(ids.filter((id: number) => id === one || id === two)).toEqual([
+			one,
+			two,
+		]);
+	},
+);

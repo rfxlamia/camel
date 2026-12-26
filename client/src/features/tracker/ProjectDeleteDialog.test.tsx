@@ -160,6 +160,14 @@ describe("the two choices", () => {
 		open();
 		expect((await choice(/to Trash/)).disabled).toBe(true);
 		screen.getByText(/CA-2 Dark mode/, { selector: "p" });
+		expect(screen.queryByText(/Bring the project back first/)).toBeNull();
+		cleanup();
+		// Nobody can move the work of an archived project.
+		serve([
+			deletion("t1", { archived: true, trashBlocked: ["CA-2 Dark mode"] }),
+		]);
+		open();
+		await screen.findByText(/Bring the project back first/);
 	});
 
 	it("says that the Tasks of an archived project return to the Board", async () => {

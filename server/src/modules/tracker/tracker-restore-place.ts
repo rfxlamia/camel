@@ -8,7 +8,7 @@ import {
 } from "../../core/column-status-map.js";
 import { checkWipLimit } from "../../core/wip.js";
 import type { DBTransaction } from "../../db/kysely.js";
-import { isArchivedWork } from "../../lib/archived-projects.js";
+import { notArchivedIn } from "../../lib/archived-projects.js";
 import { getHumanColumns } from "../../lib/effective-workflow.js";
 import { statusIdOfSlot } from "../../lib/epic-state.js";
 import { validateSignableAssignee } from "../../lib/task-create-backlog.js";
@@ -93,7 +93,7 @@ export async function placeRestored(
 			.select("id")
 			.where("column_id", "=", id)
 			.where("item_type", "=", "task")
-			.where(sql<boolean>`NOT ${isArchivedWork("cards")}`)
+			.where(notArchivedIn("cards"))
 			.where("deleted_at", "is", null)
 			.execute();
 		const full = !checkWipLimit({

@@ -1,4 +1,5 @@
 import type { DBExecutor } from "../../db/kysely.js";
+import { notArchived } from "../../lib/archived-projects.js";
 import type {
 	AttachmentPair,
 	AttachmentStorage,
@@ -44,6 +45,8 @@ export async function loadAttachmentPairsForAgentBoard(
 		.innerJoin("columns as col", "col.id", "c.column_id")
 		.select(["a.thumbnail_path", "a.original_path"])
 		.where("col.board_id", "=", boardId)
+		// These cards stay (#564), so their files do.
+		.where(notArchived)
 		.execute();
 	return toAttachmentPairs(rows);
 }

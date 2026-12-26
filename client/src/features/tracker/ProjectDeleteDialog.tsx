@@ -174,7 +174,9 @@ function WorkChoice({
 			</fieldset>
 			{trashBlocked && (
 				<p id={`${id}-blocked`} className="break-words text-muted text-xs">
-					Work on an agent board cannot go to Trash: {trashBlocked.join(", ")}
+					Work on an agent board cannot go to Trash: {trashBlocked.join(", ")}.{" "}
+					{archived &&
+						"Bring the project back first to move it off that board."}
 				</p>
 			)}
 			{work === "keep" && archived && (

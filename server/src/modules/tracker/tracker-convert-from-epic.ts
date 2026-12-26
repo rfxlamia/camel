@@ -9,7 +9,7 @@ import {
 } from "../../core/column-status-map.js";
 import { POSITION_GAP } from "../../core/position.js";
 import { checkWipLimit } from "../../core/wip.js";
-import { isArchivedWork } from "../../lib/archived-projects.js";
+import { notArchivedIn } from "../../lib/archived-projects.js";
 import { getHumanColumns } from "../../lib/effective-workflow.js";
 import { statusIdOfSlot } from "../../lib/epic-state.js";
 import {
@@ -155,7 +155,7 @@ export async function planFromEpic(input: PlanInput): Promise<Plan> {
 		.select(sql<number>`count(*)::int`.as("n"))
 		.where("column_id", "=", column.id)
 		.where("item_type", "=", "task")
-		.where(sql<boolean>`NOT ${isArchivedWork("cards")}`)
+		.where(notArchivedIn("cards"))
 		.where("deleted_at", "is", null)
 		.executeTakeFirstOrThrow();
 	if (

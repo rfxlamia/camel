@@ -37,6 +37,7 @@ vi.mock("../../auth.js", async (importOriginal) => {
 	};
 });
 
+import { readdir } from "node:fs/promises";
 import { sql } from "kysely";
 import request from "supertest";
 import {
@@ -52,6 +53,7 @@ import {
 } from "../notifications/index.js";
 import { createProjectLifecycleHarness } from "./project-lifecycle-harness.test-support.js";
 import { createProjectMoveHarness } from "./project-move-harness.test-support.js";
+import { useFolder } from "./purge-harness.test-support.js";
 import {
 	createSubtaskHarness,
 	during,
@@ -361,6 +363,82 @@ run("an archived project refuses changes", () => {
 			h.post("/columns", { title: "Extra", projectId: h.project }),
 		);
 		await refused(() => h.patch(`/columns/${f.columns[1]}`, { title: "New" }));
+	});
+
+	it("also where a route has an answer of its own for failures", async () => {
+		const folder = await useFolder();
+		try {
+			const f = await p.fullProject();
+			await p.archived();
+			const files = () => readdir(folder.root, { recursive: true });
+			const stored = await files();
+			await refused(() =>
+				h.post("/cards", {
+					title: "New",
+					columnId: h.fx.columnId,
+					projectId: h.project,
+				}),
+			);
+			// The smallest file that passes for a picture of one pixel.
+			const png = Buffer.from(
+				"89504e470d0a1a0a0000000d494844520000000100000001080200000000000000",
+				"hex",
+			);
+			await refused(async () =>
+				request(h.app)
+					.post(h.at(`/cards/${f.board.id}/attachments`))
+					.attach("thumbnail", png, "thumbnail.png")
+					.attach("original", png, "original.png"),
+			);
+			expect(await files()).toEqual(stored);
+			const [image] = await q(
+				"SELECT id FROM attachments WHERE card_id = $1 LIMIT 1",
+				[f.board.id],
+			);
+			await refused(() => del(`/cards/${f.board.id}/attachments/${image.id}`));
+		} finally {
+			await folder.remove();
+		}
+	});
+
+	it("to a conversion, a deletion and the parts of the project", async () => {
+		await p.setRole("owner");
+		const f = await p.fullProject();
+		await p.archived();
+		const at = `/tracker/projects/${h.project}`;
+		/** Answers the preview first, then the change itself. */
+		async function confirmed(path: string, body: object) {
+			const asked = await h.post(path, body);
+			expect(asked.status, JSON.stringify(asked.body)).toBe(409);
+			const { token } = asked.body.conversion ?? asked.body.deletion ?? {};
+			if (!token) return asked;
+			return h.post(path, { ...body, confirm: token });
+		}
+		await refused(async () =>
+			confirmed(`/tracker/items/${f.loose.key}/convert`, {
+				to: "epic",
+				version: await version(f.loose),
+			}),
+		);
+		await refused(async () =>
+			confirmed(`/tracker/items/${f.loose.key}/delete`, {
+				version: await version(f.loose),
+			}),
+		);
+		await refused(() =>
+			h.post(`/tracker/phases/${f.design}/complete`, {
+				version: 1,
+				reason: "Enough",
+			}),
+		);
+		await refused(() =>
+			h.post(`${at}/milestones`, {
+				name: "Gamma",
+				startDate: "2026-04-01",
+				endDate: "2026-04-01",
+			}),
+		);
+		await refused(() => h.post(`${at}/workflow`, {}));
 	});
 
 	it("to work that would enter it", async () => {

@@ -562,7 +562,7 @@ run("a restore after the purge", () => {
 		expect([res.status, res.body.error]).toEqual([404, gone]);
 	});
 
-	it("wins when it holds the project first", async () => {
+	it("is not disturbed while it holds the project", async () => {
 		await p.removed("trash");
 		await age();
 		const holder = await pool.connect();

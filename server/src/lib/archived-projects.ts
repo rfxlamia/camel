@@ -13,8 +13,10 @@ export const isArchivedWork = (card: string): RawBuilder<boolean> =>
 	WHERE ap.archived_at IS NOT NULL AND ap.id = COALESCE(${sql.ref(`${card}.project_id`)},
 		(SELECT ac.project_id FROM cards AS ac WHERE ac.id = ${sql.ref(`${card}.parent_id`)})))`;
 
+export const notArchivedIn = (card: string) =>
+	sql<SqlBool>`NOT ${isArchivedWork(card)}`;
 /** For the lists, which select from `cards as c`. */
-export const notArchived = sql<SqlBool>`NOT ${isArchivedWork("c")}`;
+export const notArchived = notArchivedIn("c");
 
 /**
  * Lets the rest of this transaction change archived work: only for a change of a

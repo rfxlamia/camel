@@ -13,10 +13,16 @@ export function useBringBackProject(
 	const bringBack = async (project: Pick<TrackerProject, "id" | "name">) => {
 		if (busy || workspaceId === null) return;
 		setBusy(true);
+		const pressed = document.activeElement;
 		try {
 			await api.unarchiveTrackerProject(workspaceId, project.id);
 			showToast(`${project.name} is back.`, "success");
 			await onDone();
+			// The pressed button is gone, or about to go.
+			const active = document.activeElement;
+			if (active === pressed || active === document.body) {
+				document.querySelector<HTMLElement>("main")?.focus();
+			}
 		} catch {
 			showToast(
 				"Couldn't bring back the project. Check your connection and try again.",

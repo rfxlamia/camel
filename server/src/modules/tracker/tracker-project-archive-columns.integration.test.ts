@@ -139,6 +139,26 @@ run("a WIP limit does not count hidden Tasks", () => {
 		expect(JSON.stringify(preview.body)).not.toContain("WIP");
 		expect((await h.post(`/trash/${one.key}/restore`, {})).status).toBe(200);
 	});
+
+	it("for a Subtask that becomes a Task", async () => {
+		const hiddenTask = await hidden();
+		const parent = await loose("Parent");
+		const sub = await h.subtask(parent.key, "Step");
+		await m.set(sub.id, "column_id", doing);
+		const ask = async () =>
+			JSON.stringify(
+				(
+					await h.post(`/work-items/${sub.key}/convert`, {
+						to: "task",
+						version: await versionOf(sub),
+					})
+				).body,
+			);
+		expect(await ask()).not.toMatch(/limit/i);
+		await p.unarchive();
+		expect(await ask()).toMatch(/limit/i);
+		expect(await inColumn(doing)).toContain(hiddenTask.id);
+	});
 });
 
 run("places among hidden Tasks", () => {

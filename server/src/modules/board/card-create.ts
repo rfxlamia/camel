@@ -8,6 +8,7 @@ import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { logger } from "../../lib/logger.js";
 import { backlogConflictMessage } from "../../lib/task-create-backlog.js";
 import { requestedEpicId } from "../../lib/work-item-epic.js";
+import { workItemRefusal } from "../../lib/work-item-refusal.js";
 import { sendValidationError } from "../../validators/http.js";
 import {
 	persistCreatedCard,
@@ -82,6 +83,8 @@ export async function createCard(req: Request, res: Response) {
 		});
 	} catch (error) {
 		await removeWrittenAttachments(attachmentStorage, writtenAttachments);
+		// The error handler says why the database refused it.
+		if (workItemRefusal(error)) throw error;
 		logger.error({ err: error }, "Failed to create card with attachments");
 		return res.status(500).json({ error: "Unable to create card" });
 	}
