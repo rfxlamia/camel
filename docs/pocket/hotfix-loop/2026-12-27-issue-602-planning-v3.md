@@ -1,0 +1,50 @@
+# Hotfix Loop — #602: Enable inline project planning with searchable Epic filters and an Epic detail drawer
+
+- Issue: https://github.com/rfxlamia/camel/issues/602
+- Spec: [planning-v3.md](../spec/2026-12-27-planning-v3/planning-v3.md). Rule numbers (R1.1 and so on) refer to it.
+- Branch: feat/602-planning-v3 (PR 1), then one branch per later PR
+- Baseline SHA: 56b539bf62ee590cc739fc247625d478d756a404
+- Education: implement-by-agent
+- Sync: off
+- Pacing: batch through C8 (standing authorization in AGENTS.md; the user chose this route on 2026-12-27)
+
+## Acceptance Criteria (frozen 2026-12-27)
+
+| AC | Statement | Status | Evidence |
+|----|-----------|--------|----------|
+| AC1 | With sprints on, each task shows in exactly one group (running and planned sprints, then Backlog, which replaces "No sprint" there, in move menus, announcements and sprint dialogs). Every group has the columns status, key, title, Epic (colored icon and text), estimate (when on) and assignee. Counts use the whole group and read "n of m tasks" under a filter. Start and End sprint stay visible to managers. Edit, Ask for estimates and Delete are in a keyboard-operable overflow menu. Sprint progress and ended sprints stay available. A sprint load failure shows Try again (R1.1, R1.3, R1.6 to R1.8, R1.10; the Add a task of R1.6 belongs to AC8). | FAILING | — |
+| AC2 | Each sprint header shows planned hours and completion as separate figures. The "12 / 24 h" bar shows for planned and running sprints only under R1.5. Zero available time reads "12 h planned, no time available". Other cases, including a failed request, show planned hours without a bar. Unestimated open tasks are counted in the header. A stale bar is not shown as current (R1.4, R1.5, R1.9). | FAILING | — |
+| AC3 | All epics opens a picker with All epics, No epic, Recent, all other Epics, New epic and Manage epics. It searches title and key. Several choices match any of them across groups. The trigger shows the name or count, with a clear action. No match and no Epics have different messages (R2.1 to R2.7, R2.9). A multi-value or No epic filter never guesses an Epic in the full create form, and never assigns a Done Epic (R2.5). | FAILING | — |
+| AC4 | Status and assignee filters combine with the Epic filter in Planning only. Reordering or dropping under a filter keeps the relative order of hidden tasks. A filter without results differs from an empty project (R2.8, R3.1 to R3.3). | FAILING | — |
+| AC5 | A task's Epic cell opens a searchable picker with No epic. Changing the Epic keeps the sprint and place, moving between sprints keeps the Epic, and a task that leaves the filter gives a toast and moves focus (R4.1 to R4.4). A refused or failed change restores the old value and says so. | FAILING | — |
+| AC6 | An Epic's overflow button opens a right drawer without changing filters. It has progress, linked tasks, Add task, Show in Planning, Convert, Move and Delete. Escape returns focus and leaves the scroll position (R5.1, R5.2, R5.6 to R5.11). Manage epics opens the drawer with a searchable list of all Epics and a Back button (R5.10). | FAILING | — |
+| AC7 | Title, description and state are edited in the drawer. Saves run one at a time. Failure and conflict are visible, keep the draft and offer Try again. No exit loses unsaved text silently (R5.3 to R5.5, R5.7). | FAILING | — |
+| AC8 | Add a task in a group takes its sprint, and an Epic only under R7.2. Enter saves and keeps focus, Escape leaves, failures keep each title, and the full form stays reachable (R7.1 to R7.8). | FAILING | — |
+| AC9 | With sprints off, every open task, including those in hidden planned sprints, shows in one group without reordering, and Epics stay reachable. Permissions, task eligibility, Done Epic rules, explicit Epic completion and progress rules are unchanged (R1.2, R5.6, R5.8). | FAILING | — |
+| AC10 | Under 768 px the picker, Filter and drawer are sheets, and rows put the title and Epic first, without sideways scrolling at 375 px. Every action works by keyboard and touch without dragging (R8.1 to R8.3). | FAILING | — |
+| AC11 | An end-to-end run covers empty, single-Epic and 100-Epic projects: repeated searches, multi-select, clearing, editing and returning to the same scroll position; sprints off and estimates off; a failed save with retry; keyboard-only operation; and a filtered reorder that preserves hidden tasks. The pull requests show desktop and narrow screenshots of made-up data. | FAILING | — |
+
+## Chunks
+
+| # | PR | Scope | Completes | Advances | Status | Commit |
+|---|----|-------|-----------|----------|--------|--------|
+| C1 | 1 | Epic drawer opened from the Epic section: title, description, state, saving, conflict and exit rules | — | AC6, AC7 | IN_PROGRESS | — |
+| C2 | 1 | Drawer progress, tasks, Add task, Convert, Move, Delete; the Edit dialog and section actions go | — | AC6, AC7 | TODO | — |
+| C3 | 1 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | TODO | — |
+| C4 | 2 | One list: columns, headers, overflow, Backlog wording and ADR amendment, sprints-off group; Epic sections go | AC1 | AC9 | TODO | — |
+| C5 | 2 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
+| C6 | 2 | Sprint capacity route and header bar | AC2 | — | TODO | — |
+| C7 | 3 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
+| C8 | 3 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
+
+## Log
+
+- 2026-12-27 Setup. The spec had two independent review rounds before the trim.
+
+- 2026-12-27 AC review round 1: RETURNED with nine wording and mapping points, none a product decision. All adopted, except that three pull requests stay: C3 moves to PR 1, so PR 2 holds C4 to C6. A pull request that would pass 20 files is split.
+- 2026-12-27 advisor approval: AC1-AC11 cover all issue criteria and Verification items, match the spec, are testable, and each has one completing chunk. Note for C3: Show in Planning already drops the `status` and `assignee` URL parameters.
+- 2026-12-27 C1 plan round 1: BLOCKED (test harnesses without a data router, the server trims text, no rule for a refused state). Plan revised.
+
+## Amendments
+
+- Before the freeze: pins removed from the issue, spec and criteria. User: "Buang pin dan transisi ke hotfix-in-loop karena sudah jauh mengecil".
