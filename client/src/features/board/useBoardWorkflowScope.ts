@@ -14,7 +14,7 @@ export function useBoardWorkflowScope(
 	const [own, setOwn] = useState<{
 		workspaceId: number | null;
 		ids: readonly number[];
-	}>({ workspaceId, ids: [] });
+	}>({ workspaceId: null, ids: [] });
 	const scopeRef = useRef(scope);
 
 	/** The project whose own columns are wanted, else null. */
@@ -55,5 +55,14 @@ export function useBoardWorkflowScope(
 	const shownColumns = (columns: Column[] | null) =>
 		columns && (columns[0]?.projectId ?? null) === wanted ? columns : null;
 
-	return { wantedRef, setProjectScope, learnOwnWorkflows, shownColumns };
+	/** Unknown until a Board of this workspace has answered. */
+	const ownIds = own.workspaceId === workspaceId ? own.ids : undefined;
+
+	return {
+		wantedRef,
+		setProjectScope,
+		learnOwnWorkflows,
+		shownColumns,
+		ownIds,
+	};
 }

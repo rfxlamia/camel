@@ -21,6 +21,18 @@ export const taskRef = (
 export const previewToken = (preview: object): string =>
 	createHash("sha256").update(JSON.stringify(preview)).digest("hex");
 
+/** The projects in list order, which a move dialog offers (#472). */
+export function selectProjects(trx: DBTransaction, workspaceId: number) {
+	return trx
+		.selectFrom("tracker_projects")
+		.select(["id", "name"])
+		.where("workspace_id", "=", workspaceId)
+		.where("deleted_at", "is", null)
+		.orderBy("position")
+		.orderBy("id")
+		.execute();
+}
+
 /**
  * Cards of a workspace with where they are: column, project, live phase and
  * current sprint, also a planned one that is hidden just now.
@@ -29,7 +41,7 @@ export function selectPlacedCards(trx: DBTransaction, workspaceId: number) {
 	return trx
 		.selectFrom("cards as c")
 		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
-		.innerJoin("tracker_projects as pr", "pr.id", "c.project_id")
+		.leftJoin("tracker_projects as pr", "pr.id", "c.project_id")
 		.leftJoin("columns as col", "col.id", "c.column_id")
 		.leftJoin("tracker_phases as ph", (join) =>
 			join.onRef("ph.id", "=", "c.phase_id").on("ph.deleted_at", "is", null),

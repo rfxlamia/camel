@@ -52,3 +52,47 @@ it.each([
 	expect(apiMock.moveCard).toHaveBeenCalledOnce();
 	expect(showToast).toHaveBeenCalledExactlyOnceWith(text, "warning");
 });
+
+it("moves a guest card within its own workflow and puts no snapshot back (#472)", async () => {
+	apiMock.moveCard.mockResolvedValue({ id: 20, columnId: 4 } as never);
+	const card = { id: 20, columnId: 3, version: 2, title: "G" } as Card;
+	const columns = [
+		{ id: 1, title: "Done", isDone: true, cards: [] },
+	] as unknown as Column[];
+	const setColumns = vi.fn();
+	const board = {
+		columns,
+		guests: [card],
+		guestColumns: [
+			{ id: 3, position: 1, projectId: 9, statusRole: "todo", title: "Open" },
+			{ id: 4, position: 2, projectId: 9, isDone: true, title: "Shipped" },
+		],
+		setColumns,
+		refresh: vi.fn(async () => {}),
+		cancelScheduledRefresh: vi.fn(),
+		deleteCard: vi.fn(),
+	};
+	const { result } = renderHook(() =>
+		useBoardDragInteractions({
+			activeWorkspaceId: 7,
+			board: board as never,
+			showToast: vi.fn(),
+		}),
+	);
+	const active = { id: "card-20" };
+	act(() => result.current.onDragStart({ active } as never));
+	expect(result.current.activeCard).toBe(card);
+	await act(async () => {
+		await result.current.onDragEnd({ active, over: null } as never);
+	});
+	expect(setColumns).not.toHaveBeenCalled();
+
+	await act(async () => {
+		await result.current.onDragEnd({ active, over: { id: "col-1" } } as never);
+	});
+	expect(apiMock.moveCard).toHaveBeenCalledExactlyOnceWith(7, 20, {
+		toColumnId: 4,
+		index: 0,
+		version: 2,
+	});
+});

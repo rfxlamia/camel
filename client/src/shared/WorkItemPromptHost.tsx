@@ -13,6 +13,7 @@ import { useShowToast } from "./ToastContext";
 import {
 	type ColumnCandidate,
 	hostWorkItemPrompts,
+	type PromptAnswer,
 	pendingWorkItemPrompts,
 	subscribeToWorkItemPrompts,
 	type WorkItemPrompt,
@@ -124,19 +125,41 @@ function PromptDialog({
 	onAnswer,
 }: {
 	prompt: Exclude<WorkItemPrompt, { kind: "delete_choices" }>;
-	onAnswer: (yes: boolean | number) => void;
+	onAnswer: (yes: PromptAnswer) => void;
 }) {
+	const projectRef = useRef<HTMLSelectElement>(null);
 	const noRef = useRef<HTMLButtonElement>(null);
 	const [title, no, yes] = wordsOf(prompt);
 	const [columnId, setColumnId] = useState(
 		prompt.kind === "column" ? prompt.columns[0].id : 0,
 	);
+	const columns = prompt.kind === "move" ? prompt.move.columns : undefined;
+	const [chosen, setChosen] = useState<Record<number, number>>(() =>
+		Object.fromEntries(
+			(columns?.rows ?? []).flatMap(({ from, suggested }) =>
+				suggested === null ? [] : [[from.id, suggested]],
+			),
+		),
+	);
+	const unanswered = columns?.rows.some(({ from }) => !chosen[from.id]);
+	const accept = (): PromptAnswer => {
+		if (prompt.kind === "column") return columnId;
+		if (prompt.kind !== "move") return true;
+		return {
+			moveColumns: columns?.rows.map(({ from }) => ({
+				from: from.id,
+				to: chosen[from.id],
+			})),
+		};
+	};
 	return (
 		<ModalDialog
 			title={title}
 			busy={false}
 			onClose={() => onAnswer(false)}
-			initialFocusRef={noRef}
+			initialFocusRef={
+				prompt.kind === "move" && prompt.picked ? projectRef : noRef
+			}
 		>
 			{"changed" in prompt && prompt.changed && <ChangedNote />}
 			{prompt.kind === "column" && (
@@ -152,7 +175,22 @@ function PromptDialog({
 					<PreviewGroups label="What happens" groups={prompt.restore.groups} />
 				</>
 			)}
-			{prompt.kind === "move" && <MoveTaskText move={prompt.move} />}
+			{prompt.kind === "move" && (
+				<MoveTaskText
+					move={prompt.move}
+					chosen={chosen}
+					onChoose={(from, to) => setChosen((now) => ({ ...now, [from]: to }))}
+					onProject={(projectId) =>
+						// An Epic's body takes no phase.
+						onAnswer(
+							"tasks" in prompt.move
+								? { projectId }
+								: { projectId, phaseId: null },
+						)
+					}
+					projectRef={projectRef}
+				/>
+			)}
 			{prompt.kind === "convert" && (
 				<ConversionText conversion={prompt.conversion} />
 			)}
@@ -168,7 +206,8 @@ function PromptDialog({
 				</button>
 				<button
 					type="button"
-					onClick={() => onAnswer(prompt.kind === "column" ? columnId : true)}
+					onClick={() => onAnswer(accept())}
+					disabled={unanswered}
 					className={
 						prompt.kind === "delete"
 							? buttonDestructiveClass

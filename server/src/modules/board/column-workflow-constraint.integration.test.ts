@@ -205,16 +205,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("column workflow rule", () => {
 		const f = await fixture();
 		const id = await card({ column: f.shared, project: f.release });
 		const res = await request(app)
-			.patch(`/api/workspaces/${WORKSPACE_ID}/cards/${id}`)
-			.send({ projectId: f.support, confirmMove: "stale" });
-		if (res.body.code === "project_move") {
-			const confirmed = await request(app)
-				.patch(`/api/workspaces/${WORKSPACE_ID}/cards/${id}`)
-				.send({ projectId: f.support, confirmMove: res.body.move.token });
-			expect(confirmed.status).toBe(409);
-			expect(confirmed.body.code).toBe("column_outside_workflow");
-			return;
-		}
+			.post(`/api/workspaces/${WORKSPACE_ID}/cards/${id}/move`)
+			.send({ toColumnId: f.own, index: 0, version: 1 });
 		expect(res.status).toBe(409);
 		expect(res.body.code).toBe("column_outside_workflow");
 	});

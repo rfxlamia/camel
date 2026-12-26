@@ -14,6 +14,12 @@ export { cardAttachmentsRouter } from "./card-attachments.js";
 export { publishCardWorkspaceEvent } from "./card-events.js";
 export { announceCardDeleted, softDeleteCard } from "./card-soft-delete.js";
 export { batchUpdateCardPositions, cardsRouter } from "./cards.js";
+export { announceMappedMoves } from "./column-mapping-announce.js";
+export {
+	applyColumnMapping,
+	type MappedMoves,
+	NO_MOVES,
+} from "./column-mapping-apply.js";
 export { columnsRouter } from "./columns.js";
 export { metricsRouter } from "./metrics.js";
 export { lockBoardCard, requireBoardCard } from "./require-board-card.js";

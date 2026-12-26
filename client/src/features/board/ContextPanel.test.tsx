@@ -280,6 +280,26 @@ describe("ContextPanel server→form sync", () => {
 	});
 });
 
+describe("ContextPanel of a customized project's card (#472)", () => {
+	it("opens it from the workspace Board with its real column name", async () => {
+		const card = makeCard({ columnId: 50, title: "Guest" });
+		setBoard(card);
+		mockUseBoard.mockReturnValue({
+			...mockUseBoard(),
+			columns: columnsWith(card).map((column) => ({ ...column, cards: [] })),
+			guests: [card],
+			guestColumns: [{ id: 50, title: "Working", projectId: 1 }],
+		});
+		render(<ContextPanel />);
+
+		await waitFor(() => expect(titleInput().value).toBe("Guest"));
+		expect(
+			screen.getByRole("heading", { level: 2, name: "Working" }),
+		).toBeTruthy();
+		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+});
+
 describe("ContextPanel Escape (#486)", () => {
 	it("closes only the Switch focus? dialog, then the panel on the next Escape", async () => {
 		const live = makeFocusSession({ source: "board", taskId: 99 });
@@ -753,6 +773,32 @@ describe("ContextPanel — taxonomy fields", () => {
 		await waitFor(() => {
 			expect(screen.getByRole("button", { name: /alpha/i })).toBeTruthy();
 		});
+	});
+
+	it("shows the project the move dialog ended with, not the one picked (#472)", async () => {
+		const rerender: { now?: () => void } = {};
+		const saveCard = vi.fn(async () => {
+			// The member chose "No project" in the dialog; the board is refreshed
+			// before the save returns.
+			setBoard(makeCard({ version: 2, projectId: null }), saveCard);
+			rerender.now?.();
+			return "saved";
+		});
+		setBoard(makeCard({ version: 1, projectId: null }), saveCard);
+		const view = render(<ContextPanel />);
+		rerender.now = () => view.rerender(<ContextPanel />);
+		fireEvent.click(await screen.findByRole("button", { name: /project/i }));
+		fireEvent.click(await screen.findByRole("option", { name: "Alpha" }));
+		expect(screen.getByRole("button", { name: /alpha/i })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: /alpha/i })).toBeNull(),
+		);
+		expect(saveCard).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ projectId: 1 }),
+		);
 	});
 
 	it("does not overwrite unsaved taxonomy edits on SSE refresh", async () => {

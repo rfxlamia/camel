@@ -23,6 +23,8 @@ import {
 	findColumnOfCard,
 } from "./boardPageUtils";
 import { hasSubtaskCards } from "./columnTasks";
+import { findCard } from "./guestCards";
+import { dropGuest } from "./guestDrop";
 export function useBoardDragInteractions({
 	activeWorkspaceId,
 	board,
@@ -34,6 +36,7 @@ export function useBoardDragInteractions({
 }) {
 	const { columns, setColumns, refresh, cancelScheduledRefresh, deleteCard } =
 		board;
+	const { guests, guestColumns } = board;
 	const [activeCard, setActiveCard] = useState<Card | null>(null);
 	const snapshotRef = useRef<Column[] | null>(null);
 	const inFlightColumnRef = useRef<Set<number>>(new Set());
@@ -132,11 +135,14 @@ export function useBoardDragInteractions({
 	);
 	const onDragStart = (event: DragStartEvent) => {
 		if (!columns) return;
-		snapshotRef.current = structuredClone(columns);
 		const cardId = cardIdFrom(event.active.id);
+		// A guest changes no column state, and putting a snapshot back could
+		// undo a refresh that arrived during the drag.
+		snapshotRef.current = guests?.some((guest) => guest.id === cardId)
+			? null
+			: structuredClone(columns);
 		if (cardId === null) return;
-		const col = findColumnOfCard(columns, cardId);
-		setActiveCard(col?.cards.find((c) => c.id === cardId) ?? null);
+		setActiveCard(findCard(columns, guests, cardId) ?? null);
 	};
 	const onDragOver = (event: DragOverEvent) => {
 		const { active, over } = event;
@@ -200,6 +206,22 @@ export function useBoardDragInteractions({
 				);
 				await refresh();
 			}
+			return;
+		}
+		const guest = guests?.find((card) => card.id === cardId);
+		if (guest) {
+			const target = columns.find((c) => c.id === columnIdFrom(over.id));
+			if (!target || activeWorkspaceId === null) return;
+			await dropGuest({
+				card: guest,
+				target,
+				guests: guests ?? [],
+				guestColumns: guestColumns ?? [],
+				workspaceId: activeWorkspaceId,
+				showToast,
+				beforeMove: cancelScheduledRefresh,
+				refresh,
+			});
 			return;
 		}
 		const col = findColumnOfCard(columns, cardId);

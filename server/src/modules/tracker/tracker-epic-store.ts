@@ -4,18 +4,30 @@ import type { AuthUser } from "../../auth.js";
 import { allocateWorkItemKey } from "../../core/allocate-work-item-key.js";
 import { formatKey } from "../../core/tracker-key.js";
 import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
+import type { ConfirmedAncestors } from "../../lib/ancestor-reopening.js";
+import {
+	type ColumnChoices,
+	type MappingCard,
+	mapCards,
+} from "../../lib/column-mapping.js";
 import {
 	type EpicState,
 	epicState,
 	recordEpicActivity,
 	statusIdForEpicState,
 } from "../../lib/epic-state.js";
+import { ReopenRefused } from "../../lib/reopen-ancestor.js";
 import { retryWhileBusy } from "../../lib/retry-while-busy.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import {
 	lockWorkspaceMutation,
 	shareWorkspaceLock,
 } from "../../lib/workspace-mutation-lock.js";
+import {
+	applyColumnMapping,
+	type MappedMoves,
+	NO_MOVES,
+} from "../board/index.js";
 import { type EpicMove, planEpicMove } from "./tracker-epic-move.js";
 import {
 	type CompletionRefusal,
@@ -142,8 +154,9 @@ export type EpicUpdateResult =
 	| { kind: "not_found" | "conflict" | "bad_project" | "busy" }
 	/** The move still has to be confirmed; nothing is written. */
 	| { kind: "move"; move: EpicMove }
-	| { kind: "refused"; refusal: CompletionRefusal }
-	| { kind: "ok"; epic: Epic; changed: boolean };
+	| { kind: "refused"; refusal: CompletionRefusal | ReopenRefused["body"] }
+	| { kind: "bad_columns"; error: string }
+	| { kind: "ok"; epic: Epic; changed: boolean; mapped?: MappedMoves };
 
 type EpicUpdate = {
 	actor: AuthUser;
@@ -156,12 +169,20 @@ type EpicUpdate = {
 	/** Another project takes the Epic's Tasks along (#478). */
 	projectId?: number;
 	confirmMove?: string;
+	moveColumns?: ColumnChoices;
+	reopenAncestors?: ConfirmedAncestors;
 };
 
-export function updateEpic(input: EpicUpdate): Promise<EpicUpdateResult> {
-	return retryWhileBusy(() =>
-		db.transaction().execute((trx) => updateInTransaction(trx, input)),
-	);
+export async function updateEpic(input: EpicUpdate): Promise<EpicUpdateResult> {
+	try {
+		return await retryWhileBusy(() =>
+			db.transaction().execute((trx) => updateInTransaction(trx, input)),
+		);
+	} catch (error) {
+		// Thrown so that the Epic and its Tasks roll back with the columns.
+		if (!(error instanceof ReopenRefused)) throw error;
+		return { kind: "refused", refusal: error.body };
+	}
 }
 
 async function updateInTransaction(
@@ -207,6 +228,7 @@ async function updateInTransaction(
 		if (refusal) return { kind: "refused", refusal };
 	}
 	let move: Awaited<ReturnType<typeof planEpicMove>> | undefined;
+	let cards: MappingCard[] = [];
 	if (target !== null) {
 		if (!(await liveProject(trx, workspaceId, target, { lock: true }))) {
 			return { kind: "bad_project" };
@@ -219,6 +241,17 @@ async function updateInTransaction(
 		});
 		if (input.confirmMove !== move.move.token) {
 			return { kind: "move", move: move.move };
+		}
+		const mapped = mapCards(move.mapping, input.moveColumns);
+		if ("error" in mapped) return { kind: "bad_columns", error: mapped.error };
+		cards = mapped.cards;
+		// Reopening would undo the state asked for.
+		const opens = cards.some((card) => !card.keepStatus && !card.to.isDone);
+		if (moved && state === "done" && opens) {
+			return {
+				kind: "bad_columns",
+				error: "A Done Epic cannot take work that the move opens",
+			};
 		}
 		await setSprintLogActor(trx, actor);
 	}
@@ -238,6 +271,17 @@ async function updateInTransaction(
 		.where("id", "=", epicId)
 		.execute();
 	await move?.apply();
+	// Before the Epic is read: opening work below it can reopen it.
+	const mapped =
+		cards.length === 0
+			? NO_MOVES
+			: await applyColumnMapping(trx, {
+					workspaceId,
+					actor,
+					cards,
+					confirmed: input.reopenAncestors,
+					confirmation: "covered",
+				});
 	const epic = await readEpic(trx, workspaceId, epicId);
 	await recordEpicActivity(
 		trx,
@@ -251,5 +295,5 @@ async function updateInTransaction(
 			...(target !== null && { fromProjectId: current.project_id }),
 		},
 	);
-	return { kind: "ok", epic, changed: true };
+	return { kind: "ok", epic, changed: true, mapped };
 }

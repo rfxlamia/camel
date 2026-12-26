@@ -5,12 +5,13 @@ import {
 	reopenAncestorsField,
 	runWithAncestors,
 } from "../../lib/ancestor-reopening.js";
-import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
+import { moveColumnsField } from "../../lib/column-mapping.js";
 import { confirmMoveField, projectMoveAnswer } from "../../lib/project-move.js";
 import { findBoardCardByKeyNumber } from "../../lib/work-item-response.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { optionalVersion } from "../../validators/schemas.js";
+import { announceMappedMoves } from "../board/index.js";
 import { workspacePrefix } from "./tracker-item-create-queries.js";
 import {
 	findColumnlessItem,
@@ -41,6 +42,8 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 	const reopenAncestors = parsedReopen.data;
 	const confirmMove = parseWith(confirmMoveField, body.confirmMove);
 	if (!confirmMove.ok) return sendValidationError(res, confirmMove.body);
+	const moveColumns = parseWith(moveColumnsField, body.moveColumns);
+	if (!moveColumns.ok) return sendValidationError(res, moveColumns.body);
 
 	const prefix = await workspacePrefix(db, workspaceId);
 	if (!prefix) return res.status(404).json({ error: "Not found" });
@@ -103,6 +106,8 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 				statusId: typeof body.statusId === "number" ? body.statusId : undefined,
 				version,
 				confirmMove: confirmMove.data,
+				moveColumns: moveColumns.data,
+				reopenAncestors,
 			}),
 		succeeded: (written) => written.kind === "ok",
 	});
@@ -136,7 +141,10 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 				: undefined,
 	});
 	if (!item) return res.status(404).json({ error: "Not found" });
-	await publishReopenedAncestors(workspaceId, actor, reopened);
+	await announceMappedMoves(workspaceId, actor, {
+		moved: result.mapped.moved,
+		reopened: [...reopened, ...result.mapped.reopened],
+	});
 	await publishEvent(workspaceId, {
 		type: "tracker.updated",
 		actor,

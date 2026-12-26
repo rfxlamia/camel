@@ -5,7 +5,11 @@ import {
 	closestCorners,
 	pointerWithin,
 } from "@dnd-kit/core";
-import { columnIdFrom, UNPLACED_DROP_ID } from "./boardPageUtils";
+import {
+	columnIdFrom,
+	STATUS_GROUP_PREFIX,
+	UNPLACED_DROP_ID,
+} from "./boardPageUtils";
 
 type Args = Parameters<CollisionDetection>[0];
 
@@ -30,12 +34,38 @@ export function boardCollisionDetection(
 	args: Args,
 	activeColumnId: number | undefined,
 ): Collision[] {
-	const { pointerCoordinates, droppableContainers, droppableRects } = args;
+	const { pointerCoordinates, droppableRects } = args;
+	// A status group takes no drop, so no keyboard drag may name it either.
+	const droppableContainers = args.droppableContainers.filter(
+		(c) => !String(c.id).startsWith(STATUS_GROUP_PREFIX),
+	);
 	const columns = droppableContainers.flatMap((container) => {
 		const id = columnIdFrom(container.id);
 		const rect = droppableRects.get(container.id);
 		return id !== null && rect ? [{ id, container, rect }] : [];
 	});
+	const trash = pointerWithin({
+		...args,
+		droppableContainers: droppableContainers.filter((c) => c.id === "trash"),
+	});
+	const collisionWith = (column: (typeof columns)[number]) => [
+		{
+			id: column.container.id,
+			data: { droppableContainer: column.container, value: 0 },
+		},
+	];
+	// A guest card (#472) goes to the column it is over, else nowhere: the
+	// nearest card could belong to another category than the one it is shown in.
+	if (args.active.data?.current?.guest) {
+		if (trash.length > 0) return trash;
+		const rect = args.collisionRect;
+		const x = pointerCoordinates?.x ?? rect.left + rect.width / 2;
+		const over = columns.find(
+			(col) => col.rect.left <= x && x <= col.rect.right,
+		);
+		return over ? collisionWith(over) : [];
+	}
+
 	if (!pointerCoordinates || columns.length === 0) {
 		// The trash is a full-width strip over the header; keyboard drags
 		// (no pointer) must never land on it, or Up + Enter deletes the card.
@@ -47,15 +77,20 @@ export function boardCollisionDetection(
 		});
 	}
 
-	const trash = pointerWithin({
-		...args,
-		droppableContainers: droppableContainers.filter((c) => c.id === "trash"),
-	});
 	if (trash.length > 0) return trash;
 
 	const x = pointerCoordinates.x;
 	const unplaced = droppableRects.get(UNPLACED_DROP_ID);
 	if (unplaced && x <= unplaced.right) return [];
+	// Status groups (#472) stand right of the columns; by x, so that a release
+	// below one does not fall through to the nearest column.
+	const overGroup = args.droppableContainers.some((container) => {
+		const rect =
+			String(container.id).startsWith(STATUS_GROUP_PREFIX) &&
+			droppableRects.get(container.id);
+		return rect && rect.left <= x && x <= rect.right;
+	});
+	if (overGroup) return [];
 
 	const distance = (rect: ClientRect) =>
 		x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
@@ -88,12 +123,5 @@ export function boardCollisionDetection(
 			return rect !== undefined && centerInTarget(rect);
 		}),
 	});
-	return collisions.length > 0
-		? collisions
-		: [
-				{
-					id: target.container.id,
-					data: { droppableContainer: target.container, value: 0 },
-				},
-			];
+	return collisions.length > 0 ? collisions : collisionWith(target);
 }

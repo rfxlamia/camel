@@ -1,5 +1,6 @@
 import type { AuthUser } from "../../auth.js";
 import type { DBTransaction } from "../../db/kysely.js";
+import type { ColumnChoices, MappingCard } from "../../lib/column-mapping.js";
 import {
 	type ProjectMove,
 	settleTaskPlacement,
@@ -35,9 +36,10 @@ export async function resolveCardPlacement(
 		version: number | undefined;
 		epicId: number | null | undefined;
 		confirmMove: string | undefined;
+		moveColumns: ColumnChoices;
 	},
 ): Promise<
-	| { fields: PlacementFields; leftProject: boolean }
+	| { fields: PlacementFields; leftProject: boolean; moves: MappingCard[] }
 	| { error: string }
 	| { move: ProjectMove }
 > {
@@ -53,7 +55,11 @@ export async function resolveCardPlacement(
 			: {};
 	if ("error" in parsed) return { error: parsed.error };
 	const { projectId, phaseId } = parsed;
-	let settled = { leftProject: false, clearsEpic: false };
+	let settled = {
+		leftProject: false,
+		clearsEpic: false,
+		moves: [] as MappingCard[],
+	};
 	if (change.version === undefined || change.version === card.version) {
 		const answer = await settleTaskPlacement(trx, {
 			workspaceId,
@@ -62,6 +68,7 @@ export async function resolveCardPlacement(
 			projectId,
 			epicId: change.epicId,
 			confirmed: change.confirmMove,
+			columns: change.moveColumns,
 		});
 		if (!("clearsEpic" in answer)) return answer;
 		settled = answer;
@@ -73,5 +80,6 @@ export async function resolveCardPlacement(
 			...(settled.clearsEpic && { epic_id: null }),
 		},
 		leftProject: settled.leftProject,
+		moves: settled.moves,
 	};
 }

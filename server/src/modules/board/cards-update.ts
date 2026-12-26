@@ -4,12 +4,12 @@ import {
 	reopenAncestorsField,
 	runWithAncestors,
 } from "../../lib/ancestor-reopening.js";
-import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
 import { loadCardAssigneesForCards } from "../../lib/card-assignees.js";
 import {
 	buildCardResponse,
 	loadCardLabelsForCards,
 } from "../../lib/card-response.js";
+import { moveColumnsField } from "../../lib/column-mapping.js";
 import { confirmMoveField, projectMoveAnswer } from "../../lib/project-move.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
@@ -24,6 +24,7 @@ import {
 import { selectFullCard } from "./card-read.js";
 import { parseCardUpdateBody } from "./card-update-parse.js";
 import { writeCardUpdate } from "./card-update-write.js";
+import { announceMappedMoves } from "./column-mapping-announce.js";
 
 export const cardsUpdateRouter = Router({ mergeParams: true });
 
@@ -46,6 +47,8 @@ cardsUpdateRouter.patch(
 		}
 		const confirmMove = parseWith(confirmMoveField, body.confirmMove);
 		if (!confirmMove.ok) return sendValidationError(res, confirmMove.body);
+		const moveColumns = parseWith(moveColumnsField, body.moveColumns);
+		if (!moveColumns.ok) return sendValidationError(res, moveColumns.body);
 		const parsedBody = await parseCardUpdateBody(body, workspaceId);
 		if ("error" in parsedBody) {
 			return sendValidationError(res, { error: parsedBody.error });
@@ -69,6 +72,8 @@ cardsUpdateRouter.patch(
 					body,
 					parsed: parsedBody,
 					confirmMove: confirmMove.data,
+					moveColumns: moveColumns.data,
+					reopenAncestors: reopenAncestors.data,
 				}),
 			succeeded: (written) => written.kind === "ok",
 		});
@@ -103,7 +108,10 @@ cardsUpdateRouter.patch(
 
 		const { updated, prevDueDate, prevAssigneeIds, assigneeSync } = result;
 
-		await publishReopenedAncestors(workspaceId, req.user!, reopened);
+		await announceMappedMoves(workspaceId, req.user!, {
+			moved: result.mapped.moved,
+			reopened: [...reopened, ...result.mapped.reopened],
+		});
 		await publishCardWorkspaceEvent(workspaceId, {
 			type: "card.updated",
 			actor: req.user!,

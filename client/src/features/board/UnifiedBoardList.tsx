@@ -15,6 +15,7 @@ import {
 	type WorkItem,
 } from "../tracker";
 import type { useBoard } from "./BoardContext";
+import { useGuestList } from "./guestViews";
 import { ListGroup } from "./ListGroup";
 import { UnifiedBoardListRow } from "./UnifiedBoardListRow";
 import { groupUnifiedList, type UnifiedListGroupBy } from "./unifiedListGroups";
@@ -24,6 +25,7 @@ type LiveBoard = Pick<
 	ReturnType<typeof useBoard>,
 	"subscribeCardEvents" | "subscribeTrackerEvents" | "connectionRevision"
 > &
+	Parameters<typeof useGuestList>[0]["board"] &
 	Partial<Pick<ReturnType<typeof useBoard>, "refreshTick" | "listRefreshTick">>;
 
 export function WorkspaceBoardList(
@@ -158,6 +160,13 @@ export function UnifiedBoardList({
 		retryRef.current?.();
 	}, [listRefreshTick]);
 
+	const { placements, groupColumns } = useGuestList({
+		board,
+		columns,
+		workspaceId,
+		showToast,
+	});
+
 	if (!items) {
 		return failed ? (
 			<div className="space-y-2">
@@ -175,11 +184,6 @@ export function UnifiedBoardList({
 		);
 	}
 
-	const placements = new Map(
-		columns.flatMap((column) =>
-			column.cards.map((card) => [card.id, { card, column }] as const),
-		),
-	);
 	const visibleItems = followTaskSprints(items)
 		.map((item) => {
 			const placement =
@@ -193,7 +197,12 @@ export function UnifiedBoardList({
 				: item;
 		})
 		.filter((item) => !filter || filter(item));
-	const groups = groupUnifiedList(visibleItems, groupBy, columns, projects);
+	const groups = groupUnifiedList(
+		visibleItems,
+		groupBy,
+		groupColumns,
+		projects,
+	);
 	const grouping = (
 		<Select
 			variant="toolbar"
@@ -228,7 +237,7 @@ export function UnifiedBoardList({
 					count={group.items.length}
 					column={
 						groupBy === "column"
-							? columns.find((c) => c.id === group.id)
+							? groupColumns.find((c) => c.id === group.id)
 							: undefined
 					}
 					action={
