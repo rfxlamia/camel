@@ -69,6 +69,13 @@ export type Deletion = {
 	groups: { title: string; rows: string[] }[];
 };
 
+/** What a restore from Trash changes or cannot bring back (#557). */
+export type RestorePreview = {
+	token: string;
+	item: Deletion["item"];
+	groups: { title: string; rows: string[] }[];
+};
+
 /** Work is under the item: the member says where it goes. */
 export type DeletionChoices = {
 	item: Deletion["item"];
@@ -82,6 +89,12 @@ export type PromptAnswer =
 	| { children: "keep" | "move" | "delete"; moveToId?: number };
 
 export type WorkItemPrompt =
+	| {
+			kind: "restore";
+			restore: RestorePreview;
+			/** This replaces the preview the member said yes to. */
+			changed: boolean;
+	  }
 	| {
 			kind: "delete_choices";
 			choices: DeletionChoices;
@@ -133,6 +146,7 @@ export function questionIn({
 	conversion,
 	deletion,
 	choices,
+	restore,
 }: {
 	code?: string;
 	ancestors?: CompletedAncestor[];
@@ -140,7 +154,14 @@ export function questionIn({
 	conversion?: Conversion;
 	deletion?: Deletion;
 	choices?: DeletionChoices;
+	restore?: RestorePreview;
 }) {
+	if (code === "restore" && restore) {
+		return {
+			prompt: { kind: "restore" as const, restore },
+			yes: { confirm: restore.token },
+		};
+	}
 	if (code === "deletion_choices" && choices) {
 		return {
 			prompt: { kind: "delete_choices" as const, choices },

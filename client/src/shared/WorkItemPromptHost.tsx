@@ -8,6 +8,7 @@ import { ConversionText, conversionTitle } from "./ConversionText";
 import { DeletionChoicesDialog, DeletionText } from "./DeletionText";
 import { ModalDialog } from "./ModalDialog";
 import { MoveTaskText, moveButton, moveTitle } from "./MoveTaskText";
+import { PreviewGroups } from "./PreviewGroups";
 import { useShowToast } from "./ToastContext";
 import {
 	hostWorkItemPrompts,
@@ -71,6 +72,8 @@ function wordsOf(
 	prompt: Exclude<WorkItemPrompt, { kind: "delete_choices" }>,
 ): [string, string, string] {
 	switch (prompt.kind) {
+		case "restore":
+			return [`Restore ${prompt.restore.item.key}?`, "Cancel", "Restore"];
 		case "delete":
 			return [`Delete ${prompt.deletion.item.key}?`, "Cancel", "Move to Trash"];
 		case "reopen":
@@ -103,6 +106,14 @@ function PromptDialog({
 			{"changed" in prompt && prompt.changed && <ChangedNote />}
 			{prompt.kind === "reopen" && <ReopenText {...prompt} />}
 			{prompt.kind === "delete" && <DeletionText deletion={prompt.deletion} />}
+			{prompt.kind === "restore" && (
+				<>
+					<p className="mt-3 break-words text-sm">
+						{prompt.restore.item.title}
+					</p>
+					<PreviewGroups label="What happens" groups={prompt.restore.groups} />
+				</>
+			)}
 			{prompt.kind === "move" && <MoveTaskText move={prompt.move} />}
 			{prompt.kind === "convert" && (
 				<ConversionText conversion={prompt.conversion} />

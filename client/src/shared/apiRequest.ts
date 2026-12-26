@@ -10,7 +10,10 @@ import {
 	type EpicMove,
 	type ProjectMove,
 	questionIn,
+	type RestorePreview,
 } from "./workItemPrompts";
+
+export { refusalMessage } from "./refusals";
 
 export class ApiError extends Error {
 	session?: FocusSession | null;
@@ -23,6 +26,8 @@ export class ApiError extends Error {
 	/** With `deletion` and `deletion_choices` (#557). */
 	deletion?: Deletion;
 	choices?: DeletionChoices;
+	/** With `restore` (#557). */
+	restore?: RestorePreview;
 
 	constructor(
 		message: string,
@@ -35,39 +40,6 @@ export class ApiError extends Error {
 		super(message);
 		this.session = session;
 	}
-}
-
-/** 409 codes whose message says what the member can do (#475, #476, #478). */
-const REFUSAL_CODES = new Set([
-	"change_declined",
-	"column_has_parent_tasks",
-	"completed_ancestors",
-	"agent_board",
-	"conversion",
-	"deletion",
-	"deletion_choices",
-	"epic_done",
-	"epic_has_tasks",
-	"open_subtasks",
-	"project_move",
-	"required_column",
-	"status_column_unmappable",
-	"task_done",
-	"task_has_subtasks",
-	"tasks_busy",
-	"wip_limit_reached",
-]);
-
-/**
- * The sentence for a refused change, else null. Check it before giving a 409
- * other words, such as the WIP limit's.
- */
-export function refusalMessage(err: unknown): string | null {
-	return err instanceof Error &&
-		"code" in err &&
-		REFUSAL_CODES.has(String(err.code))
-		? err.message
-		: null;
 }
 
 export interface RequestOptions {
@@ -133,6 +105,7 @@ async function throwRequestError(
 	let conversion: Conversion | undefined;
 	let deletion: Deletion | undefined;
 	let choices: DeletionChoices | undefined;
+	let restore: RestorePreview | undefined;
 	try {
 		const body = await res.json();
 		if (body.error) message = body.error;
@@ -145,6 +118,7 @@ async function throwRequestError(
 		if (body.conversion) conversion = body.conversion;
 		if (body.deletion) deletion = body.deletion;
 		if (body.destinations) choices = body;
+		if (body.restore) restore = body.restore;
 		if ("session" in body) session = body.session as FocusSession | null;
 	} catch {
 		// Non-JSON error body.
@@ -171,6 +145,7 @@ async function throwRequestError(
 	error.conversion = conversion;
 	error.deletion = deletion;
 	error.choices = choices;
+	error.restore = restore;
 	throw error;
 }
 

@@ -123,3 +123,23 @@ test("deleting a Task asks about its Subtask, and Cancel changes nothing", async
 	assert.equal((await stored(parent.key)).status, 404);
 	assert.equal((await stored(child.key)).status, 404);
 });
+
+// Restores what the test above deleted, so it runs after it and needs no
+// further sign-in.
+test("Trash brings the Task and its Subtask back", async () => {
+	await page.goto(`${BASE_URL}/projects/${projectId}?view=list`);
+	await page.getByRole("button", { name: "Trash", exact: true }).click();
+	const trash = dialog("Trash");
+	await trash.getByText(PARENT).waitFor();
+	// Both were deleted together, so their group restores as one.
+	await trash
+		.locator("div.border-t", { hasText: PARENT })
+		.getByRole("button", { name: "Restore all" })
+		.click();
+	await trash.getByText("2 items were restored.").waitFor();
+	assert.equal((await stored(parent.key)).status, 200);
+	assert.equal((await stored(child.key)).item.parent?.key, parent.key);
+
+	await page.keyboard.press("Escape");
+	await trash.waitFor({ state: "detached" });
+});
