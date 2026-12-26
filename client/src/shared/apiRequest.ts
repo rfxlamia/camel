@@ -4,8 +4,10 @@ import { publishAutoError } from "./ticketIntakeBus";
 import {
 	askWorkItemPrompt,
 	type CompletedAncestor,
+	type Conversion,
 	type EpicMove,
 	type ProjectMove,
+	questionIn,
 } from "./workItemPrompts";
 
 export class ApiError extends Error {
@@ -14,6 +16,8 @@ export class ApiError extends Error {
 	ancestors?: CompletedAncestor[];
 	/** With `project_move`: what the change does beyond itself. */
 	move?: ProjectMove | EpicMove;
+	/** With `conversion`: what converting would do (#556). */
+	conversion?: Conversion;
 
 	constructor(
 		message: string,
@@ -33,7 +37,9 @@ const REFUSAL_CODES = new Set([
 	"change_declined",
 	"column_has_parent_tasks",
 	"completed_ancestors",
+	"conversion",
 	"epic_done",
+	"epic_has_tasks",
 	"open_subtasks",
 	"project_move",
 	"required_column",
@@ -116,6 +122,7 @@ async function throwRequestError(
 	let session: FocusSession | null | undefined;
 	let ancestors: CompletedAncestor[] | undefined;
 	let move: ApiError["move"];
+	let conversion: Conversion | undefined;
 	try {
 		const body = await res.json();
 		if (body.error) message = body.error;
@@ -125,6 +132,7 @@ async function throwRequestError(
 		if (body.fieldErrors !== undefined) fieldErrors = body.fieldErrors;
 		if (Array.isArray(body.ancestors)) ancestors = body.ancestors;
 		if (body.move) move = body.move;
+		if (body.conversion) conversion = body.conversion;
 		if ("session" in body) session = body.session as FocusSession | null;
 	} catch {
 		// Non-JSON error body.
@@ -148,6 +156,7 @@ async function throwRequestError(
 	);
 	error.ancestors = ancestors;
 	error.move = move;
+	error.conversion = conversion;
 	throw error;
 }
 
@@ -165,28 +174,10 @@ function withAnswers(
 	return init;
 }
 
-/** What a refusal asks the member, and the fields that say yes to it. */
-function questionIn({ code, ancestors, move }: ApiError) {
-	if (code === "completed_ancestors" && ancestors?.length) {
-		return {
-			prompt: { kind: "reopen" as const, ancestors },
-			yes: {
-				reopenAncestors: ancestors.map(({ id, version }) => ({ id, version })),
-			},
-		};
-	}
-	if (code === "project_move" && move) {
-		return {
-			prompt: { kind: "move" as const, move },
-			yes: { confirmMove: move.token },
-		};
-	}
-	return null;
-}
-
 /**
- * Sends a change. When it would open work under a Done Task or Epic (#476) or
- * take a Task out of its project (#478), the member sees that first and a yes
+ * Sends a change. When it would open work under a Done Task or Epic (#476),
+ * take a Task out of its project (#478) or convert work (#556), the member
+ * sees that first and a yes
  * sends it again. A repeated question means that its subject changed since, so
  * the member is asked about the new one.
  */

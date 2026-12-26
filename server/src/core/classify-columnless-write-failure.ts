@@ -16,6 +16,8 @@ export async function classifyColumnlessWriteFailure(
 		.where("workspace_id", "=", workspaceId)
 		.where("column_id", "is", null)
 		.where("deleted_at", "is", null)
+		// Turned into an Epic meanwhile (#556): no longer an item of the List.
+		.where("item_type", "<>", "epic")
 		.executeTakeFirst();
 	return current ? "conflict" : "not_found";
 }

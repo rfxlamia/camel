@@ -63,6 +63,15 @@ export const eventPayload = sql<unknown>`(CASE
 		END
 END)`;
 
+/**
+ * A column of the first conversion after the entry `e` (#556), null when the
+ * card was not converted since. That record says what the entry was.
+ */
+const atConversion = <T>(column: "was_placed" | "board_until") =>
+	sql<T | null>`(SELECT v.${sql.ref(column)} FROM card_conversions v
+		WHERE v.card_id = e.card_id AND v.last_event_id >= e.id
+		ORDER BY v.last_event_id, v.id LIMIT 1)`;
+
 function cardEventSelect(executor: DBExecutor = db) {
 	return executor
 		.selectFrom("card_events as e")
@@ -83,6 +92,7 @@ function cardEventSelect(executor: DBExecutor = db) {
 			"c.title as current_card_title",
 			"fc.title as from_column_title",
 			"tc.title as to_column_title",
+			atConversion<boolean>("was_placed").as("was_placed"),
 		]);
 }
 
@@ -100,13 +110,14 @@ export async function getWorkItemEvents(
 		.orderBy("e.created_at", "desc")
 		.orderBy("e.id", "desc")
 		.execute();
-	if (item.column_id != null) return rows.map(toCardTrackerEvent);
 	return rows.map((e) =>
-		toTrackerEvent({
-			...e,
-			tracker_item_id: e.card_id,
-			current_item_title: e.current_card_title,
-		}),
+		(e.was_placed ?? item.column_id != null)
+			? toCardTrackerEvent(e)
+			: toTrackerEvent({
+					...e,
+					tracker_item_id: e.card_id,
+					current_item_title: e.current_card_title,
+				}),
 	);
 }
 
@@ -195,14 +206,20 @@ export async function getUnifiedWorkspaceActivity(
 	// One table: source is "tracker" for item-less events and column-less items,
 	// otherwise "board". A deleted card keeps its source, and so does a card that
 	// left the board later: `card_flow_absences` says it was on it then (#555).
-	// The title of a deleted card stays hidden.
+	// An entry from before a conversion reads as it did then (#556). The title of a deleted card stays hidden.
 	const result = await sql<UnifiedActivityRow>`
 		SELECT
-			CASE WHEN (c.id IS NULL OR c.column_id IS NULL) AND NOT EXISTS (
-					SELECT 1 FROM card_flow_absences a
-					WHERE a.card_id = e.card_id AND e.created_at <= a.left_at
+			CASE COALESCE(
+					-- True or false only when the card was converted since.
+					${atConversion("was_placed")} OR COALESCE(
+						e.created_at <= ${atConversion("board_until")}, false
+					),
+					c.column_id IS NOT NULL OR EXISTS (
+						SELECT 1 FROM card_flow_absences a
+						WHERE a.card_id = e.card_id AND e.created_at <= a.left_at
+					)
 				)
-				THEN 'tracker' ELSE 'board' END AS source,
+				WHEN true THEN 'board' ELSE 'tracker' END AS source,
 			e.id,
 			e.event_type,
 			${eventPayload} AS payload,

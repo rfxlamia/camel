@@ -28,6 +28,7 @@
 		"test:e2e:serial": "node --test --test-concurrency=1 \"scripts/e2e/serial/*.e2e.mjs\"",
 		"test:e2e:focus": "node --test \"scripts/e2e/focus/*.e2e.mjs\"",
 		"test:e2e:invite": "node --test \"scripts/e2e/invite/*.e2e.mjs\"",
+		"test:e2e:convert": "node --test \"scripts/e2e/convert/*.e2e.mjs\"",
 		"lint:fix": "biome check --write .",
 		"typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=client",
 		"build": "npm run build --workspace=server && npm run build --workspace=client",

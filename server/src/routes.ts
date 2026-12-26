@@ -31,6 +31,7 @@ import { settingsRouter } from "./modules/settings/index.js";
 import { starredRouter } from "./modules/starred/index.js";
 import {
 	trackerBaselinesRouter,
+	trackerConvertRouter,
 	trackerDependenciesRouter,
 	trackerEpicsRouter,
 	trackerEstimatesRouter,
@@ -130,6 +131,7 @@ api.use("/workspaces/:workspaceId", trackerBaselinesRouter);
 api.use("/workspaces/:workspaceId", trackerEpicsRouter);
 api.use("/workspaces/:workspaceId", trackerSprintsRouter);
 api.use("/workspaces/:workspaceId", trackerSubtasksRouter);
+api.use("/workspaces/:workspaceId", trackerConvertRouter);
 api.use("/workspaces/:workspaceId", trackerEstimatesRouter);
 api.use("/workspaces/:workspaceId", trackerVocabulariesRouter);
 api.use("/workspaces/:workspaceId", focusSessionRouter);
