@@ -364,7 +364,10 @@ test("time estimates are made, asked for and read back, live for others", async 
 	});
 
 	await t.test("ask, keep a draft private and submit it", async () => {
-		await button(`Ask for estimates in ${SPRINT}`).click();
+		await button(`More actions for ${SPRINT}`).click();
+		await page
+			.getByRole("menuitem", { name: "Ask for estimates", exact: true })
+			.click();
 		const dialog = page.getByRole("dialog", {
 			name: "Ask for estimates",
 			exact: true,
@@ -470,10 +473,14 @@ test("time estimates are made, asked for and read back, live for others", async 
 			await answerForm(session, "Copy").waitFor();
 			await session
 				.getByRole("button", {
-					name: `Ask for estimates in ${SPRINT}`,
+					name: `More actions for ${SPRINT}`,
 					exact: true,
 				})
+				.click();
+			await session
+				.getByRole("menuitem", { name: "Ask for estimates", exact: true })
 				.waitFor();
+			await session.keyboard.press("Escape");
 		});
 	});
 

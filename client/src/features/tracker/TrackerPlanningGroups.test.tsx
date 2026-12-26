@@ -219,7 +219,59 @@ describe("Tasks in sprints on Planning", () => {
 		expect(tasksIn("No sprint")).toEqual(["CA-3"]);
 		expect(group("Sprint 1").getByText("2 tasks")).toBeTruthy();
 		expect(group("No sprint").getByText("1 task")).toBeTruthy();
-		expect(group("No sprint").getByText("Build")).toBeTruthy();
+	});
+
+	it("shows the same columns in every group", async () => {
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40, title: "Checkout" })],
+		});
+		const person = (id: number, displayName: string) => ({
+			id,
+			username: displayName,
+			displayName,
+		});
+		items = [
+			task(1, {
+				sprintId: 61,
+				epicId: 40,
+				assignees: [person(4, "Budi"), person(5, "Sari")],
+			}),
+			task(2, { epicId: 99 }),
+			task(3, { assignees: [] }),
+		];
+		await open();
+		const row = (key: string) =>
+			document.querySelector(`a[href="/tracker/${key}"]`)?.textContent;
+		await waitFor(() => expect(row("CA-1")).toContain("Epic:Checkout"));
+		expect(row("CA-1")).toMatch(/^BacklogCA-1Task 1/);
+		expect(row("CA-1")).toMatch(/Assignee:.*Budi, Sari$/);
+		// An Epic that is not here is not the same as none.
+		expect(row("CA-2")).toContain("Epic:…");
+		expect(row("CA-3")).toMatch(/Epic:.*none.*Assignee:.*nobody$/);
+		for (const name of ["Sprint 1", "No sprint"])
+			expect(group(name).getByText("Status")).toBeTruthy();
+		expect(screen.queryByText("Estimate")).toBeNull();
+	});
+
+	it("closes and opens a group, and keeps its actions", async () => {
+		await open();
+		const toggle = group("Sprint 1").getByRole("button", {
+			name: "Tasks of Sprint 1",
+		});
+		fireEvent.click(toggle);
+		expect(toggle.getAttribute("aria-expanded")).toBe("false");
+		expect(tasksIn("Sprint 1")).toEqual([]);
+		expect(group("Sprint 1").getByText("2 tasks")).toBeTruthy();
+		expect(group("Sprint 1").getByText("0 of 2 done")).toBeTruthy();
+		expect(group("Sprint 1").queryByText(/No tasks yet/)).toBeNull();
+		for (const name of ["Start Sprint 1", "More actions for Sprint 1"]) {
+			expect(group("Sprint 1").getByRole("button", { name })).toBeTruthy();
+		}
+		await choose("CA-3", "Move to Sprint 1");
+		expect(group("Sprint 1").getByText("3 tasks")).toBeTruthy();
+		expect(document.activeElement?.textContent).toBe("Sprint 1");
+		fireEvent.click(toggle);
+		expect(tasksIn("Sprint 1")).toEqual(["CA-1", "CA-2", "CA-3"]);
 	});
 
 	it("shows no sprints and no move buttons while planning is off (S8.4)", async () => {
@@ -414,7 +466,8 @@ describe("Planning under an Epic filter (#602)", () => {
 		expect(tasksIn("No sprint")).toEqual(["CA-3", "CA-5"]);
 		expect(tasksIn("Sprint 1")).toEqual([]);
 		expect(group("Sprint 1").getByText("No matching tasks")).toBeTruthy();
-		expect(group("Sprint 1").getByText("1 task")).toBeTruthy();
+		expect(group("Sprint 1").getByText("0 of 1 task")).toBeTruthy();
+		expect(group("No sprint").getByText("2 of 3 tasks")).toBeTruthy();
 		expect(group("Sprint 2").getByText("No tasks yet.")).toBeTruthy();
 		expect(screen.queryByText("No tasks match these filters.")).toBeNull();
 	});
@@ -714,6 +767,42 @@ describe("dragging Tasks on Planning", () => {
 		]);
 	});
 
+	it("moves with the keyboard into a closed group", async () => {
+		items.push(task(4, { sprintId: 62, sprintPosition: 1024 }));
+		await open();
+		fireEvent.click(screen.getByRole("button", { name: "Tasks of Sprint 2" }));
+		await press(handle("CA-2"), "Space");
+		await press(handle("CA-2"), "ArrowDown");
+		await press(handle("CA-2"), "ArrowDown");
+		expect(screen.getByText("CA-2 is over Sprint 2.")).toBeTruthy();
+		await press(handle("CA-2"), "Space");
+		expect(sent()).toEqual([
+			["CA-2", { version: 1, sprintId: 62, fromSprintId: 61 }],
+		]);
+	});
+
+	it("still moves a Task whose group is closed during the drag", async () => {
+		items = [task(1, { sprintId: 61, sprintPosition: 1024 })];
+		await open();
+		await press(handle("CA-1"), "Space");
+		await press(handle("CA-1"), "ArrowDown");
+		expect(screen.getByText("CA-1 is over Sprint 2.")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Tasks of Sprint 1" }));
+		await press(document.body, "Space");
+		expect(sent()).toEqual([
+			["CA-1", { version: 1, sprintId: 62, fromSprintId: 61 }],
+		]);
+	});
+
+	it("leaves a Task alone that is dropped on its own closed group", async () => {
+		items = [task(1, { sprintId: 61, sprintPosition: 1024 })];
+		await open();
+		await press(handle("CA-1"), "Space");
+		fireEvent.click(screen.getByRole("button", { name: "Tasks of Sprint 1" }));
+		await press(document.body, "Space");
+		expect(sent()).toEqual([]);
+	});
+
 	it("moves with the keyboard and says where it is", async () => {
 		await open();
 		await press(handle("CA-1"), "Space");
@@ -752,6 +841,7 @@ describe("time estimates on Planning (#410)", () => {
 
 	it("shows each Task's estimate and the total of each group", async () => {
 		await open();
+		expect(screen.getAllByText("Estimate").length).toBeGreaterThan(0);
 		expect(row("CA-1")).toContain("1h 30m so far, 1 not estimated");
 		expect(row("CA-2")).toContain("0m");
 		expect(row("CA-3")).toContain("Not estimated");

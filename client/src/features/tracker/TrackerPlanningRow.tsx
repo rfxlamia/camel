@@ -1,19 +1,62 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { EllipsisVertical, GripVertical } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { GripVertical } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
+import { UserAvatar } from "../../shared/UserAvatar";
+import { EpicMark } from "./EpicList";
 import { EstimateNote } from "./EstimateNote";
-import {
-	type PlanningChoice,
-	TrackerPlanningMenu,
-} from "./TrackerPlanningMenu";
-import type { TrackerVocabulary, WorkItem } from "./trackerTypes";
+import { PlanningMenuButton } from "./PlanningMenuButton";
+import type { PlanningChoice } from "./TrackerPlanningMenu";
+import type { TrackerEpic, TrackerVocabulary, WorkItem } from "./trackerTypes";
+
+// Each row is a grid of its own, so only the title and the Epic may stretch.
+const GRID = "@min-[48rem]/project:grid @min-[48rem]/project:gap-x-3";
+const COLUMNS = `${GRID} @min-[48rem]/project:grid-cols-[7rem_4.5rem_minmax(0,2fr)_minmax(0,1fr)_8rem]`;
+const COLUMNS_WITH_ESTIMATE = `${GRID} @min-[48rem]/project:grid-cols-[7rem_4.5rem_minmax(0,2fr)_minmax(0,1fr)_7rem_8rem]`;
+
+const columns = (showEstimate: boolean) =>
+	showEstimate ? COLUMNS_WITH_ESTIMATE : COLUMNS;
+
+/** What the columns are; for the eye only, as each cell says what it is. */
+export function PlanningColumnLabels({
+	showEstimate,
+}: {
+	showEstimate: boolean;
+}) {
+	return (
+		<div
+			aria-hidden
+			className="hidden items-center gap-1 border-line border-b pb-1.5 font-semibold text-muted text-xs @min-[48rem]/project:flex"
+		>
+			<span className="w-8 shrink-0 any-pointer-coarse:w-11" />
+			<div className={`min-w-0 flex-1 px-2 ${columns(showEstimate)}`}>
+				<span>Status</span>
+				<span>Key</span>
+				<span>Task</span>
+				<span>Epic</span>
+				{showEstimate && <span>Estimate</span>}
+				<span>Assignee</span>
+			</div>
+			<span className="w-8 shrink-0 any-pointer-coarse:w-11" />
+		</div>
+	);
+}
+
+/** A cell without a value: a dash for the eye, words for a screen reader. */
+const Nothing = ({ children }: { children: ReactNode }) => (
+	<>
+		<span aria-hidden className="hidden text-muted @min-[48rem]/project:inline">
+			–
+		</span>
+		<span className="sr-only">{children}</span>
+	</>
+);
 
 interface Props {
 	item: WorkItem;
-	phaseName: string;
+	epics: ReadonlyMap<number, TrackerEpic>;
 	statuses: TrackerVocabulary[];
 	showEstimate: boolean;
 	choices: PlanningChoice[];
@@ -24,7 +67,7 @@ interface Props {
 /** One Task in a group on Planning. */
 export function TrackerPlanningRow({
 	item,
-	phaseName,
+	epics,
 	statuses,
 	showEstimate,
 	choices,
@@ -41,13 +84,8 @@ export function TrackerPlanningRow({
 		isOver,
 		activeIndex,
 	} = useSortable({ id: item.key });
-	const [open, setOpen] = useState(false);
-	const buttonRef = useRef<HTMLButtonElement>(null);
-	const lostRef = useRef<(() => void) | null>(null);
-	useEffect(() => {
-		lostRef.current = open ? onMenuLost : null;
-	});
-	useEffect(() => () => lostRef.current?.(), []);
+	const epic = item.epicId == null ? undefined : epics.get(item.epicId);
+	const names = item.assignees.map(({ displayName }) => displayName).join(", ");
 
 	return (
 		<li
@@ -69,51 +107,77 @@ export function TrackerPlanningRow({
 			</button>
 			<Link
 				to={`/tracker/${item.key}`}
-				className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-2 py-2 text-sm hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:min-h-11"
+				className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-2 py-2 text-sm hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:min-h-11 ${columns(showEstimate)}`}
 			>
-				<span className="flex min-w-0 grow basis-full items-center gap-x-3 sm:basis-0">
-					<span className="shrink-0 text-muted text-xs tabular-nums">
-						{item.key}
-					</span>
-					<span className="min-w-0 text-content wrap-anywhere">
-						{item.title}
-					</span>
-				</span>
-				{showEstimate && <EstimateNote item={item} />}
-				<span className="text-muted text-xs">{phaseName}</span>
-				<span className="inline-flex w-28 items-center gap-1.5 text-muted text-xs">
+				<span className="inline-flex min-w-0 items-center gap-1.5 text-muted text-xs">
 					<StatusGlyph spec={statusGlyphSpec(statuses, item.status.id)} />
-					{item.status.name}
+					<span className="wrap-anywhere">{item.status.name}</span>
+				</span>
+				<span className="text-muted text-xs tabular-nums">{item.key}</span>
+				<span
+					data-task-title
+					className="order-first min-w-0 basis-full text-content wrap-anywhere @min-[48rem]/project:order-none"
+				>
+					{item.title}
+				</span>
+				<span className="flex min-w-0 items-center gap-1.5 text-content text-xs">
+					<span className="sr-only">Epic:</span>
+					{item.epicId == null ? (
+						<Nothing>none</Nothing>
+					) : epic ? (
+						<>
+							<EpicMark id={epic.id} />
+							<span className="min-w-0 truncate" title={epic.title}>
+								{epic.title}
+							</span>
+						</>
+					) : (
+						// The Epics load on their own, and can fail to.
+						"…"
+					)}
+				</span>
+				{showEstimate && (
+					<span className="min-w-0">
+						<span className="sr-only">Estimate:</span>
+						<EstimateNote item={item} />
+					</span>
+				)}
+				<span
+					className={`flex min-w-0 items-center gap-1.5 text-muted text-xs ${item.assignees.length > 1 ? "flex-wrap" : ""}`}
+				>
+					<span className="sr-only">Assignee:</span>
+					{item.assignees.length === 0 && <Nothing>nobody</Nothing>}
+					{item.assignees.map(({ id, displayName }) => (
+						<UserAvatar
+							key={id}
+							userId={id}
+							name={displayName}
+							size={20}
+							title={displayName}
+						/>
+					))}
+					{names && (
+						<span
+							className={
+								item.assignees.length === 1
+									? "sr-only @min-[48rem]/project:not-sr-only @min-[48rem]/project:truncate"
+									: "sr-only"
+							}
+						>
+							{names}
+						</span>
+					)}
 				</span>
 			</Link>
-			{choices.length > 0 && (
-				<button
-					ref={buttonRef}
-					type="button"
-					data-planning-task={item.key}
-					aria-label={`Move ${item.key}`}
-					aria-haspopup="menu"
-					aria-expanded={open}
-					onClick={() => setOpen((was) => !was)}
-					className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-content focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:size-11"
-				>
-					<EllipsisVertical size={16} aria-hidden />
-				</button>
-			)}
-			{open && (
-				<TrackerPlanningMenu
+			{choices.length > 0 ? (
+				<PlanningMenuButton
 					label={`Move ${item.key}`}
-					anchorRef={buttonRef}
-					choices={choices.map(({ onChoose, ...choice }) => ({
-						...choice,
-						onChoose: () => {
-							setOpen(false);
-							buttonRef.current?.focus();
-							onChoose();
-						},
-					}))}
-					onClose={() => setOpen(false)}
+					choices={choices}
+					taskKey={item.key}
+					onLost={onMenuLost}
 				/>
+			) : (
+				<span className="w-8 shrink-0 any-pointer-coarse:w-11" />
 			)}
 		</li>
 	);

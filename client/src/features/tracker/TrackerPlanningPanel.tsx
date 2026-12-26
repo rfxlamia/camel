@@ -215,6 +215,7 @@ export function TrackerPlanningPanel({
 					projectSprints={projectSprints}
 					items={items}
 					statuses={statuses}
+					epics={projectEpics}
 					filter={filter}
 					onMoveTask={onMoveTask}
 					onReload={onReload}

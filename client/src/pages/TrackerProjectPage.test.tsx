@@ -3253,7 +3253,7 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 					const titles = within(group)
 						.queryAllByRole("link")
 						.map(
-							(link) => link.querySelector("span > span + span")?.textContent,
+							(link) => link.querySelector("[data-task-title]")?.textContent,
 						);
 					return [[name, titles]];
 				},
@@ -3324,7 +3324,7 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 	it("shows a sprint that someone started", async () => {
 		change(61, { state: "planned" });
 		await open();
-		expect(screen.getByRole("button", { name: "Edit Sprint 1" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Start Sprint 1" })).toBeTruthy();
 		const running = () =>
 			within(screen.getByRole("region", { name: "Sprint 1" })).queryByText(
 				"Running",

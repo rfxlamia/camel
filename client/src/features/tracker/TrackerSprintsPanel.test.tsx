@@ -73,6 +73,18 @@ async function open(project = managed) {
 }
 
 const button = (name: string) => screen.getByRole("button", { name });
+/** What the menu of a sprint offers; it stays open. */
+const actions = (sprint: string) => {
+	fireEvent.click(button(`More actions for ${sprint}`));
+	const menu = within(
+		screen.getByRole("menu", { name: `More actions for ${sprint}` }),
+	);
+	return menu.getAllByRole("menuitem");
+};
+const pick = (sprint: string, label: string) => {
+	const item = actions(sprint).find((el) => el.textContent === label);
+	fireEvent.click(item as HTMLElement);
+};
 const dialog = (name: string) => within(screen.getByRole("dialog", { name }));
 const fill = (label: string, value: string) =>
 	fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -178,7 +190,7 @@ describe("sprints on Planning", () => {
 
 	it("saves only what changed and clears a date", async () => {
 		await open();
-		fireEvent.click(button("Edit Sprint 1"));
+		pick("Sprint 1", "Edit");
 		fill("Name", "  ");
 		fireEvent.click(button("Save changes"));
 		expect(screen.getByText("Enter a name for this sprint.")).toBeTruthy();
@@ -196,7 +208,7 @@ describe("sprints on Planning", () => {
 
 	it("keeps a draft after a conflict and saves on the latest version", async () => {
 		await open();
-		fireEvent.click(button("Edit Sprint 1"));
+		pick("Sprint 1", "Edit");
 		fill("Goal", "Mine");
 		stored[0] = { ...stored[0], name: "Theirs", version: 2 } as TrackerSprint;
 		apiMock.updateTrackerSprint.mockRejectedValueOnce(
@@ -220,7 +232,7 @@ describe("sprints on Planning", () => {
 
 	it("says why when a refused save finds the sprint ended", async () => {
 		await open();
-		fireEvent.click(button("Edit Sprint 1"));
+		pick("Sprint 1", "Edit");
 		fill("Goal", "Mine");
 		stored[0] = { ...stored[0], state: "ended" } as TrackerSprint;
 		apiMock.updateTrackerSprint.mockRejectedValueOnce(
@@ -236,7 +248,7 @@ describe("sprints on Planning", () => {
 
 	it("closes the form when someone else removes the sprint", async () => {
 		const { reload } = await open();
-		fireEvent.click(button("Edit Sprint 1"));
+		pick("Sprint 1", "Edit");
 		stored = [];
 		await reload();
 		expect(showToast).toHaveBeenCalledExactlyOnceWith(
@@ -248,7 +260,7 @@ describe("sprints on Planning", () => {
 
 	it("closes an edit when planning is turned off, before the list answers", async () => {
 		const { reload } = await open();
-		fireEvent.click(button("Edit Sprint 1"));
+		pick("Sprint 1", "Edit");
 		apiMock.listTrackerSprints.mockReturnValue(new Promise(() => {}));
 		await reload({ sprintsEnabled: false });
 		expect(screen.queryByRole("dialog")).toBeNull();
@@ -272,10 +284,9 @@ describe("sprints on Planning", () => {
 	it("locks the start date of a running sprint and offers no delete", async () => {
 		stored[0] = { ...stored[0], state: "running" } as TrackerSprint;
 		await open();
-		expect(
-			screen.queryByRole("button", { name: "Delete Sprint 1" }),
-		).toBeNull();
-		fireEvent.click(button("Edit Sprint 1"));
+		const offered = actions("Sprint 1");
+		expect(offered.map((el) => el.textContent)).toEqual(["Edit"]);
+		fireEvent.click(offered[0]);
 		const start = screen.getByLabelText("Start date") as HTMLInputElement;
 		expect(start.readOnly).toBe(true);
 		fill("End date", "");
@@ -339,6 +350,55 @@ describe("sprints on Planning", () => {
 		expect(again.getAttribute("aria-disabled")).toBe("false");
 	});
 
+	it("opens the actions with the keyboard and gives the focus back", async () => {
+		await open();
+		const more = button("More actions for Sprint 1");
+		const [edit, remove] = actions("Sprint 1");
+		await waitFor(() => expect(document.activeElement).toBe(edit));
+		fireEvent.keyDown(edit, { key: "ArrowDown" });
+		expect(document.activeElement).toBe(remove);
+		fireEvent.click(remove);
+		fireEvent.click(
+			dialog("Delete Sprint 1").getByRole("button", { name: "Cancel" }),
+		);
+		await waitFor(() => expect(document.activeElement).toBe(more));
+	});
+
+	it("keeps the focus when a sprint goes away under its open menu", async () => {
+		const main = document.createElement("main");
+		main.id = "main-content";
+		main.tabIndex = -1;
+		document.body.append(main);
+		const { reload } = await open();
+		const [edit] = actions("Sprint 1");
+		await waitFor(() => expect(document.activeElement).toBe(edit));
+		stored = stored.filter(({ id }) => id !== 61);
+		await reload();
+		expect(screen.queryByRole("menu")).toBeNull();
+		await waitFor(() => expect(document.activeElement).toBe(main));
+		main.remove();
+	});
+
+	it("keeps the focus in an open menu that loses the focused entry", async () => {
+		const { reload } = await open();
+		const [edit, remove] = actions("Sprint 1");
+		await waitFor(() => expect(document.activeElement).toBe(edit));
+		fireEvent.keyDown(edit, { key: "ArrowDown" });
+		expect(document.activeElement).toBe(remove);
+		stored[0] = { ...stored[0], state: "running", version: 2 };
+		await reload();
+		expect(remove.isConnected).toBe(false);
+		expect(document.activeElement).toBe(edit);
+	});
+
+	it("makes only the next start the main action", async () => {
+		await open();
+		const primary = (name: string) =>
+			button(name).className.includes("bg-action");
+		expect(primary("Start Sprint 1")).toBe(true);
+		expect(primary("Start Sprint 2")).toBe(false);
+	});
+
 	it("names a running sprint past its end as overdue (S9.1)", async () => {
 		stored[0] = { ...stored[0], state: "running", overdue: true };
 		await open();
@@ -351,7 +411,7 @@ describe("sprints on Planning", () => {
 	it("deletes the only sprint once, even when the reload fails", async () => {
 		stored = [makeSprint({ id: 61 })];
 		const { reload } = await open();
-		fireEvent.click(button("Delete Sprint 1"));
+		pick("Sprint 1", "Delete");
 		stored[0] = { ...stored[0], version: 2 } as TrackerSprint;
 		await reload();
 		const confirm = dialog("Delete Sprint 1").getByRole("button", {
@@ -377,7 +437,7 @@ describe("sprints on Planning", () => {
 		apiMock.deleteTrackerSprint.mockRejectedValueOnce(
 			refusal(409, "A running sprint cannot be deleted.", "sprint_running"),
 		);
-		fireEvent.click(button("Delete Sprint 1"));
+		pick("Sprint 1", "Delete");
 		fireEvent.click(
 			dialog("Delete Sprint 1").getByRole("button", { name: "Delete" }),
 		);
@@ -398,7 +458,7 @@ describe("sprints on Planning", () => {
 			screen
 				.getAllByRole("button")
 				.map((el) => el.getAttribute("aria-label") ?? el.textContent)
-				.filter((name) => /new|edit|delete|start|end/i.test(name ?? "")),
+				.filter((name) => /new|edit|delete|start|end|more/i.test(name ?? "")),
 		).toEqual(["New epic"]);
 		cleanup();
 		stored[0] = { ...stored[0], state: "planned" };
@@ -410,6 +470,7 @@ describe("sprints on Planning", () => {
 		apiMock.listTrackerSprints.mockRejectedValueOnce(new Error("offline"));
 		await open();
 		expect(screen.getByRole("region", { name: "CA-40 Epic" })).toBeTruthy();
+		expect(screen.queryByRole("region", { name: "No sprint" })).toBeNull();
 		fireEvent.click(button("Try again to load the sprints"));
 		await screen.findByRole("region", { name: "Sprint 1" });
 	});
@@ -427,8 +488,11 @@ describe("asking for estimates (#410)", () => {
 			estimate: { minutes: null, missing: 1 },
 			...more,
 		});
-	const name = "Ask for estimates in Sprint 1";
-	const offered = () => screen.queryByRole("button", { name }) !== null;
+	const name = "More actions for Sprint 1";
+	/** Opens the menu, which only managers have. */
+	const offered = () =>
+		screen.queryByRole("button", { name }) !== null &&
+		actions("Sprint 1").some((el) => el.textContent === "Ask for estimates");
 
 	beforeEach(() => {
 		items = [task(1)];
@@ -439,16 +503,18 @@ describe("asking for estimates (#410)", () => {
 
 	it("asks for the sprint, also when it ends meanwhile", async () => {
 		const { reload } = await open(estimating);
-		expect(
-			screen.queryByRole("button", { name: "Ask for estimates in Sprint 2" }),
-		).toBeNull();
-		button(name).focus();
-		fireEvent.click(button(name));
+		expect(actions("Sprint 2").map((el) => el.textContent)).toEqual([
+			"Edit",
+			"Delete",
+		]);
+		pick("Sprint 1", "Ask for estimates");
 		await screen.findByRole("checkbox", { name: "Budi" });
 		stored = stored.filter(({ id }) => id !== 61);
 		apiMock.askForEstimates.mockRejectedValue(refusal(404, "Not found"));
 		await reload({ version: 2 });
-		await waitFor(() => expect(offered()).toBe(false));
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name })).toBeNull(),
+		);
 		fireEvent.click(button("Ask"));
 		await screen.findByText("Not found");
 		expect(apiMock.askForEstimates).toHaveBeenCalledWith(
@@ -487,7 +553,7 @@ describe("asking for estimates (#410)", () => {
 
 	it("closes with sprint planning", async () => {
 		const { reload } = await open(estimating);
-		fireEvent.click(button(name));
+		pick("Sprint 1", "Ask for estimates");
 		await reload({ sprintsEnabled: false });
 		expect(screen.queryByRole("dialog")).toBeNull();
 		await reload({ sprintsEnabled: true });
@@ -583,6 +649,8 @@ describe("the report on Planning", () => {
 		];
 		apiMock.getSprintBurndown.mockResolvedValue(taskBurndown);
 		await open();
+		expect(apiMock.getSprintProgress).not.toHaveBeenCalled();
+		await act(async () => void fireEvent.click(button("Sprint progress")));
 		expect(apiMock.getSprintProgress.mock.calls).toEqual([[7, 61]]);
 		expect(
 			screen.queryByRole("button", { name: "Burndown of Sprint 2" }),

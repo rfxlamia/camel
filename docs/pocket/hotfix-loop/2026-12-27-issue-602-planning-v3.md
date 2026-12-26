@@ -31,14 +31,16 @@
 | C1 | 1 | Epic drawer opened from the Epic section: title, description, state, saving, conflict and exit rules | — | AC6, AC7 | DONE | 3bbe72c2 |
 | C2 | 1 | Drawer progress, tasks, Add task, Convert, Move, Delete; the Edit dialog and section actions go | — | AC6, AC7 | DONE | b2412ebe |
 | C3 | 2 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | DONE | 9520cf8e |
-| C4 | 3 | Groups with columns: rows, headers, overflow menu, Sprint progress | — | AC1 | TODO | — |
-| C11 | 3 | One list only: Backlog wording and ADR amendment, sprints-off group; Epic sections go | AC1 | AC9 | TODO | — |
-| C5 | 4 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
-| C6 | 4 | Sprint capacity route and header bar | AC2 | — | TODO | — |
-| C7 | 5 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
-| C8 | 5 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
+| C4 | 3 | Groups with columns: rows, headers, overflow menu, Sprint progress | — | AC1 | DONE | 3bd563ef |
+| C11 | 4 | One list only: "Open tasks" with sprints off; Epic sections go | — | AC1, AC9 | TODO | — |
+| C13 | 5 | Backlog wording on Planning and in its dialogs, ADR amendment | AC1 | — | TODO | — |
+| C5 | 5 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
+| C6 | 5 | Sprint capacity route and header bar | AC2 | — | TODO | — |
+| C7 | 6 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
+| C8 | 6 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
 | C9 | 1 | Hardening: a second navigation while one is held | — | — | DONE | 55f71a1b |
 | C10 | 2 | Hardening: filtered Epic for new tasks, arrow keys in Manage epics, focus after Clear filters | AC3 | — | DONE | 7fa9fae7 |
+| C12 | 3 | Hardening: focus and drags through live changes, narrow row | — | — | DONE | c2fc82c8 |
 
 ## Log
 
@@ -117,6 +119,69 @@
 - 2026-12-27 Pull request 2, second round on ce33a313 (code 7fa9fae7). `./scripts/test-gate.sh` exit 0: client 4298, server 2069, scripts 192. Audit round 2: PASS for AC3, AC6 and AC7. End-to-end: convert-work 2, subtasks 8, planning-epics 7 pass. The first planning-epics run failed 5 of 7, because three suites in a row used up the auth rate limit and `/me` answered 429; alone it passed. Filed as #619.
 - 2026-12-27 For AC11: closing the drawer calls `focus()` without `preventScroll`, so an opener that is off screen can scroll the list. Check it end to end.
 - 2026-12-27 C4 split into C4 and C11, because one plan would pass five bullets.
+- 2026-12-27 Pull request 2 merged as 8bff5aaf.
+- 2026-12-27 C4 plan round 1: BLOCKED, the end-to-end suites were missing. Round 2 by a fresh reviewer: APPROVED, warnings adopted.
+
+C4 is split, because one plan would pass five bullets. C4: the groups become tables. C11: one list only (Epic sections go, "Backlog" wording with the ADR amendment, the "Open tasks" group with sprints off). Both ship in pull request 3; C4 only advances AC1; C11 completes it, and the ledger table says so. If pull request 3 passes 20 files, C11 ships as its own pull request.
+
+### C4 plan: groups with columns
+
+**What.** With sprints on, every group on Planning shows the same columns, a whole-group count and a short header (R1.3, R1.6, R1.7, R1.8, R1.10).
+
+**Where and how.** `client/src/features/tracker/`:
+1. *Row.* `TrackerPlanningRow.tsx` lays its Link out as a CSS grid: status, key, title, Epic (`EpicMark` plus title, or a muted dash with the text "No Epic" for screen readers), estimate (only when on), assignee (`UserAvatar` plus name on wide screens, or "Unassigned" for screen readers). Phase leaves the row; the design has no phase column. The list stays `ul`/`li`, so drag, focus and menus keep working. The title cell carries `data-task-title` for the end-to-end suites. Epic, estimate and assignee cells start with an `sr-only` label ("Epic:", "Estimate:", "Assignee:"), and the name of an assignee stays `sr-only` where it is not shown. Several assignees show their avatars side by side, as in the List. One exported grid class, with a second template for estimates off, is shared with the column labels, which are `aria-hidden`. The label row has fixed-width spacers for the drag handle and the menu button, and a row without a menu keeps an empty spacer. The grid starts at `@3xl/project`; below it the cells wrap as they do today, and C8 owns the narrow layout.
+2. *Header.* `TrackerPlanningGroupHeading.tsx` takes the shown and the whole items: "5 tasks", or "2 of 5 tasks" under a filter, plus "1 of 3 done" for sprints, counted with the shared `rollup`, as the Epic drawer does. The `describeTotal` text stays until C6. Header area on `primary-100`. A chevron button beside the name collapses the group's rows for this visit; the state lives in `TrackerPlanningGroups` by group key, and the chevron sits outside the `h3`. Drag and the drop area get a list in which a collapsed group is empty, so mouse and keyboard can drop at its end; the messages "No matching tasks" and "No tasks match these filters" keep using the filtered list.
+3. *Actions.* `TrackerSprintSection.tsx` keeps Start and End as buttons. Edit, Ask for estimates and Delete become `TrackerPlanningMenu` choices behind one "More actions for <sprint>" button. Dialogs give focus back to that button through `document.activeElement`, so the menu focuses its button before it runs a choice, as the row menu does.
+4. *Sprint progress.* `TrackerRunningSprintFigures` sits behind a closed disclosure button and mounts only when open.
+5. *Size.* `TrackerPlanningGroups.tsx` is at 298 lines: its row list and the "nothing matches" line move to `TrackerPlanningTasks.tsx`. Epics reach the row as a map by id.
+6. *End-to-end suites.* `scripts/e2e/serial/sprints.e2e.mjs` and `scripts/e2e/serial/estimates.e2e.mjs` read the title through `data-task-title`, open the menu before Edit, Delete and Ask for estimates, open Sprint progress before the report, and match status and title in the new order. Both run before the chunk is done.
+
+**Test first.** Row cells including no Epic, no assignee and estimates off (`TrackerPlanningGroups.test.tsx`); "2 of 5 tasks" with whole-group totals; collapse keeps actions, shows no false empty message and takes a keyboard drop; menu by keyboard, members see none, focus returns after Edit and Delete dialogs; figures load only after opening Sprint progress; a sprint load failure shows Try again and no Backlog (`TrackerSprintsPanel.test.tsx`).
+
+**Not here.** Capacity bar (C6), changing the Epic in the cell (C7), inline add and narrow layout (C8).
+
+**Adopted from review round 2 (APPROVED).** The Epic cell reads "No Epic" only when the task has none; an Epic that is not loaded shows "…". The sprint heading reaches `TrackerSprintSection` as one prebuilt node, so `TrackerSprintsPanel.tsx` stays under 300 lines. Tests for absent actions open the menu first. The sprints suite opens Sprint progress in both sessions, and again after a sprint ends. All tracks but title and Epic have a fixed width, the breakpoints are `/project` container variants, the status name stays text, "n of m done" is left out when `rollup` has no figure, and group names use `text-md`.
+- 2026-12-27 C4 DONE at 3bd563ef. Focused tests: `TrackerPlanningGroups` 45, `TrackerSprintsPanel` 34, `TrackerPlanningPanel` 22, `TrackerProjectPage` 196. End-to-end: sprints 9, estimates 9. `make check` and `make typecheck` clean. Seen in the browser.
+- 2026-12-27 Pull request 3, C4 at 3bd563ef: audit PASS on the clauses of AC1 in its scope. Code review: no blocking finding, five notes. Bug hunt: one Medium, two Low, all reproduced with failing tests and fixed in C12.
+- 2026-12-27 C12 (hardening) plan: APPROVED in round 1, warnings adopted: the menu follows which choices it has, not how many, and a drop on the Task's own closed group stays no move.
+- 2026-12-27 C12 DONE at c2fc82c8. Focused tests: `TrackerSprintsPanel` 36, `TrackerPlanningGroups` 47, `TrackerPlanningPanel` 22. `make check` and `make typecheck` clean. Narrow row seen in the browser at 390 px.
+- 2026-12-27 C11 plan round 1: BLOCKED, four end-to-end suites were missing. Round 2 by a fresh reviewer: APPROVED; split into C11 and C13 for the 20-file limit. Six pull requests: C4 and C12; C11; C13, C5 and C6; C7 and C8.
+- 2026-12-27 Pull request 3: `make test-gate` exit 0 at 40d4a03e (last code commit c2fc82c8): server 2069, client 4307, scripts 192. End-to-end sprints 9, estimates 9, planning-epics 7, subtasks 8. Independent audit of C4 and C12: PASS on the clauses of AC1 in scope; AC3, AC6 and AC7 not broken. AC1 stays FAILING until C13.
+
+### C12 plan: hardening of the Planning groups
+
+**What.** Findings on C4 from the bug hunt (one Medium, two Low) and the code review (notes).
+
+**Where and how.** `client/src/features/tracker/`:
+1. *A sprint goes away under its open menu (Medium).* `TrackerSprintSection.tsx` passes `onLost` to `PlanningMenuButton`: after React has taken it out, and only when the focus is on the body, `focusPage()`.
+2. *An open menu loses the focused entry (Low).* The focus effect in `TrackerPlanningMenu.tsx` also runs when the number of choices changes, and focuses the first entry only when the focus is outside the menu.
+3. *A drag is dropped without a move when its group closes meanwhile (Low).* `TrackerPlanningDrag.tsx` takes all `items` and finds the dragged Task there instead of in the drop groups.
+4. *Narrow row (review).* Below the `/project` breakpoint the title comes first on its own line, as before C4. The assignee cell may wrap.
+5. *Tests (review).* The "Estimate" column label shows with estimates on; Start and More actions stay when a group is closed.
+
+**Test first.** 1 and 2 in `TrackerSprintsPanel.test.tsx`: the sprint is deleted, or started, elsewhere under its open menu. 3 in `TrackerPlanningGroups.test.tsx`: close the group during a keyboard drag, drop, one move is sent. All three must fail before the change. 4 is seen in the browser at 390 px.
+
+### C11 plan: one list only
+
+**What.** Planning has one task list and no Epic sections, with sprints on or off, and says "Backlog" (R1.1, R1.2; completes AC1).
+
+**Split after review round 2 (file limit).** C11 keeps items 2 to 5: the Epic sections go and "Open tasks" comes. C13 takes item 1, the wording and the ADR, and ships with the status and assignee filter, so the number of pull requests stays six. AC1 completes with C13.
+
+**Where and how.** `client/src/features/tracker/`:
+1. *Wording.* `groupName(null)` gives "Backlog", which covers the heading, move menu, announcements and Add task. "Backlog" also replaces "No sprint" in `TrackerSprintEndDialog.tsx`, `TrackerSprintDeleteDialog.tsx` and the ended sprints' "Moved to". The task page's sprint field and the Subtask sprint line (`TrackerSprintField.tsx`) keep "No sprint" through their own label, because a status is called Backlog there. The sprint filter in `TrackerProjectToolbar.tsx` keeps "No sprint", because it also finds closed tasks. `docs/pocket/adr/2026-12-project-planning.md` gets an amendment of 2026-12-27, and its line 71 the new name. The project tour (`projectTour.ts:38`) says "Planning to plan tasks and filter them by Epic".
+2. *Epic sections go.* `TrackerEpicSection.tsx` is deleted. `TrackerPlanningPanel.tsx` loses the Epics heading, its New epic button, the open sections, the state select and the Epics empty state. Creating stays in the filter's New epic, details in the drawer, and a failed Epic load in the picker. `TrackerEpicPanels` calls `filter.remember` for a created Epic, so it is the first Recent one, and a toast says "CA-41 created", in place of opening its section; the `onCreated` prop goes. Every drawer now opens from the filter button, so the panel's lost-opener effect and the `opener` argument go too.
+3. *Sprints off.* A new `TrackerOpenTasks.tsx` shows one group, "Open tasks", with every open task of the project in List order (phase, then position), walking the project's phases and then no phase, without Subtasks and closed tasks. It keeps its own closed state. It uses `TrackerPlanningTasks`, the same heading and `NothingMatches`; both take the group's `name` and `emptyText` as props instead of deriving them from the sprint. Its rows have no handle and no menu: `TrackerPlanningRow` splits into the row's link, which both lists use, and the sortable shell around it. The list keeps the spacers for handle and menu, so labels and rows stay aligned. Add task starts one without a sprint, in the filtered Epic. Empty text: "Open tasks of this project show up here."
+4. *End-to-end.* All open the drawer through the filter's list and expect the focus back on "Filter by epic":
+   - `serial/planning-epics.e2e.mjs`: first screen, creating, progress, state and links, all in the drawer.
+   - `serial/subtasks.e2e.mjs`: state (line 290) and the Epic region (460 to 490).
+   - `convert/convert-work.e2e.mjs`: opening details (154 to 162).
+   - `serial/sprints.e2e.mjs`: `NONE`, and "Open tasks" instead of "New epic" while planning is off (510).
+   - `serial/estimates.e2e.mjs`: `NONE`.
+5. *Client tests to rewrite.* `TrackerPlanningPanel`, `TrackerProjectPage` (2340 to 2495, 3033 to 3039, 3091, 3249 to 3448; not the toolbar option at 2941), `TrackerSprintsPanel` (435, 445), `epicMove` (140 to 156), `TrackerPlanningGroups` (189), `TrackerEndedSprints` (157), `TrackerSprintEndDialog`, `useTaskPlanning` (129) and the tour test.
+
+**Test first.** Wording in the menu, the announcement and both dialogs; sprints off: List order, tasks of a hidden planned sprint, no closed task or Subtask, no Reorder or Move button, filter with its count and Clear filters, Add task; no Epic section in either mode; a created Epic is first in Recent; the drawer still opens from the picker, and focus returns there after a delete or a move to another project.
+
+**Not here.** Capacity (C6), the Epic cell (C7), inline add and narrow layout (C8).
 
 ## Amendments
 
