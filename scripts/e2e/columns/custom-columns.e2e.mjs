@@ -136,7 +136,8 @@ test("a project gets its own columns, moves its card and returns", async () => {
 	await openProjectBoard();
 	await page.getByRole("button", { name: "Use workspace columns" }).click();
 	const dialog = page.getByRole("dialog", { name: "Use workspace columns?" });
-	// One select per column with cards, preselected by the copy's name.
+	// One select per column with cards, preselected when exactly one workspace
+	// column has the same status category.
 	await dialog.getByRole("combobox").first().waitFor();
 	await dialog.getByRole("button", { name: "Use workspace columns" }).click();
 	await page.getByText("This project uses the workspace's columns.").waitFor();

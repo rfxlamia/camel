@@ -6,6 +6,7 @@ import {
 	fireEvent,
 	render,
 	screen,
+	within,
 } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -64,7 +65,11 @@ function Location() {
 
 const setProjectScope = vi.fn();
 
-async function renderBoard(columns: Column[], canManage: boolean) {
+async function renderBoard(
+	columns: Column[],
+	canManage: boolean,
+	refresh: () => Promise<void> = async () => {},
+) {
 	const view = render(
 		<MemoryRouter initialEntries={["/projects/5"]}>
 			<ToastProvider>
@@ -80,7 +85,7 @@ async function renderBoard(columns: Column[], canManage: boolean) {
 						activity: [],
 						loadError: false,
 						refreshTick: 0,
-						refresh: async () => {},
+						refresh,
 						cancelScheduledRefresh: () => {},
 						saveCard: async () => "saved",
 						deleteCard: async () => {},
@@ -185,6 +190,52 @@ it.each([
 	expect(button("Add column")).toBeNull();
 	await click("Close");
 	expect(screen.queryByText(reason)).toBeNull();
+});
+
+it.each([
+	"bar",
+	"settings",
+])("reloads the Board after Customize columns in the %s", async (where) => {
+	const refresh = vi.fn(async () => {});
+	apiMock.customizeProjectColumns.mockResolvedValue({ columns: [] });
+	await renderBoard(workflow(null), true, refresh);
+	await click("Edit Inbox column");
+	const inSettings = within(
+		screen.getByText(
+			"This project uses the workspace's columns. Change them in Tasks.",
+		),
+	).getByRole("button", { name: "Customize columns" });
+	const inBar = screen
+		.getAllByRole("button", { name: "Customize columns" })
+		.find((other) => other !== inSettings) as HTMLElement;
+	expect(refresh).not.toHaveBeenCalled();
+
+	await act(async () => {
+		fireEvent.click(where === "bar" ? inBar : inSettings);
+	});
+
+	expect(apiMock.customizeProjectColumns).toHaveBeenCalledWith(7, 5);
+	expect(refresh).toHaveBeenCalledOnce();
+});
+
+it("reloads the Board after the confirmed return", async () => {
+	const refresh = vi.fn(async () => {});
+	apiMock.getProjectColumnReturn.mockResolvedValue({ token: "t" });
+	apiMock.returnProjectColumns.mockResolvedValue(undefined);
+	await renderBoard(workflow(5), true, refresh);
+	await click("Use workspace columns");
+	expect(refresh).not.toHaveBeenCalled();
+
+	await act(async () => {
+		fireEvent.click(
+			within(screen.getByRole("dialog")).getByRole("button", {
+				name: "Use workspace columns",
+			}),
+		);
+	});
+
+	expect(apiMock.returnProjectColumns).toHaveBeenCalled();
+	expect(refresh).toHaveBeenCalledOnce();
 });
 
 it("offers no customization to someone who cannot manage", async () => {

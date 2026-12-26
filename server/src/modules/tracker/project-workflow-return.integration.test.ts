@@ -40,6 +40,7 @@ vi.mock("../../auth.js", async (importOriginal) => {
 
 import { dropCollabWorkspaces } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
+import { waitUntilBlockedBy } from "../../lib/activity-atomicity.test-support.js";
 import {
 	createSubtaskHarness,
 	type Item,
@@ -435,6 +436,47 @@ run("returning to the workspace columns (AC13)", () => {
 		const other = await h.insertProject("Support");
 
 		await keeps(() => giveBack({}, other), 409, { code: "workflow_inherited" });
+	});
+
+	it("waits for a card write that is under way, then asks about that card", async () => {
+		const { token } = await preview();
+		const client = await pool.connect();
+		try {
+			await client.query("BEGIN");
+			const { rows } = await client.query("SELECT pg_backend_pid() AS pid");
+			// As every card write does before it writes the card.
+			await client.query(
+				"SELECT id FROM workspaces WHERE id = $1 FOR KEY SHARE",
+				[workspace],
+			);
+			await client.query(
+				`INSERT INTO cards (workspace_id, column_id, title, position,
+					project_id, status_id, key_number)
+				 VALUES ($1, $2, 'Arriving', 1024, $3, $4, 9001)`,
+				[workspace, s.backlog, h.project, await h.statusId("backlog")],
+			);
+			const pending = giveBack({ confirm: token }).then((res) => res);
+			await waitUntilBlockedBy(rows[0].pid);
+			await client.query("COMMIT");
+
+			const refused = await pending;
+			expect(refused.status).toBe(409);
+			expect(refused.body).toMatchObject({
+				code: "workflow_return",
+				columns: { rows: [{ cards: 1 }] },
+			});
+			expect((await giveBack({ confirm: refused.body.token })).status).toBe(
+				204,
+			);
+		} finally {
+			await client.query("ROLLBACK").catch(() => undefined);
+			client.release();
+		}
+		const [arrived] = await q(
+			"SELECT column_id FROM cards WHERE title = 'Arriving' AND workspace_id = $1",
+			[workspace],
+		);
+		expect(arrived.column_id).toBe(w.backlog);
 	});
 
 	it("returns once for two requests at the same moment", async () => {

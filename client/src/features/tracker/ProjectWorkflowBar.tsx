@@ -9,6 +9,11 @@ import type { Column } from "../../types";
 import { ColumnReturnDialog } from "./ColumnReturnDialog";
 import { CustomizeColumnsButton } from "./CustomizeColumnsButton";
 import { columnChangeFailure } from "./columnChangeFailure";
+import {
+	cancelColumnFocus,
+	columnFocusRef,
+	requestColumnFocus,
+} from "./focusColumnAction";
 
 interface Props {
 	project: { id: number; canManage?: boolean } | undefined;
@@ -28,7 +33,11 @@ export function ProjectWorkflowBar({ project, columns, onChanged }: Props) {
 		return (
 			<div className={barClass}>
 				<p>This project uses the workspace's columns.</p>
-				<CustomizeColumnsButton projectId={project.id} onChanged={onChanged} />
+				<CustomizeColumnsButton
+					projectId={project.id}
+					onChanged={onChanged}
+					buttonRef={columnFocusRef(project.id, "customize")}
+				/>
 			</div>
 		);
 	}
@@ -64,6 +73,7 @@ function OwnColumns({
 		if (!(err instanceof ApiError) || err.code !== "workflow_inherited") {
 			return false;
 		}
+		requestColumnFocus(projectId, "customize");
 		finish();
 		return true;
 	};
@@ -72,6 +82,7 @@ function OwnColumns({
 		<div className={barClass}>
 			<p>This project has its own columns.</p>
 			<button
+				ref={columnFocusRef(projectId, "workspace")}
 				type="button"
 				onClick={() => setOpen(true)}
 				className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
@@ -88,6 +99,7 @@ function OwnColumns({
 					onLoadError={returned}
 					onCancel={() => setOpen(false)}
 					onConfirm={async ({ token }, moveColumns) => {
+						requestColumnFocus(projectId, "customize");
 						try {
 							await api.returnProjectColumns(workspaceId, projectId, {
 								confirm: token,
@@ -96,6 +108,7 @@ function OwnColumns({
 							finish();
 						} catch (err) {
 							if (returned(err)) return;
+							cancelColumnFocus();
 							if (err instanceof ApiError && err.code === "workflow_return") {
 								throw err;
 							}

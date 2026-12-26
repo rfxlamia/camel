@@ -8,6 +8,8 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
+import { useState } from "react";
+import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	renderPromptHost,
@@ -15,6 +17,8 @@ import {
 	stopServingWorkItems,
 } from "../../shared/workItemServer.test-support";
 import type { Column } from "../../types";
+import { CustomizeColumnsButton } from "./CustomizeColumnsButton";
+import { cancelColumnFocus } from "./focusColumnAction";
 import { ProjectWorkflowBar } from "./ProjectWorkflowBar";
 
 vi.mock("../../shared/WorkspaceContext", () => ({
@@ -213,5 +217,123 @@ describe("customizing the columns (AC14)", () => {
 			}).disabled,
 		).toBe(false);
 		expect(onChanged).not.toHaveBeenCalled();
+	});
+});
+
+describe("focus after the columns change", () => {
+	const shared = [{ id: 1, projectId: null }] as Column[];
+	const project = { id: 3, canManage: true };
+	let show: (columns: Column[] | null) => void;
+
+	function Board({
+		initial,
+		extra,
+	}: {
+		initial: Column[];
+		extra?: React.ReactNode;
+	}) {
+		const [columns, setColumns] = useState<Column[] | null>(initial);
+		show = setColumns;
+		return (
+			<>
+				<ProjectWorkflowBar
+					project={project}
+					columns={columns}
+					onChanged={onChanged}
+				/>
+				{extra}
+			</>
+		);
+	}
+	/** As the Board reloads: no columns first, then the other ones. */
+	const reload = (columns: Column[]) => {
+		flushSync(() => show(null));
+		flushSync(() => show(columns));
+	};
+	const named = (name: string) => screen.getByRole("button", { name });
+	const click = (element: HTMLElement) =>
+		act(async () => fireEvent.click(element));
+	const focused = () => document.activeElement?.textContent;
+	const done = { status: 201, body: { columns: [] } };
+
+	afterEach(() => cancelColumnFocus());
+
+	it("goes to the other button after Customize columns", async () => {
+		serveWorkItems(() => done);
+		renderPromptHost(<Board initial={shared} />);
+		await click(named("Customize columns"));
+		await act(async () => reload(own));
+		expect(focused()).toBe("Use workspace columns");
+	});
+
+	it("also when the Board reloads before the answer", async () => {
+		serveWorkItems(() => {
+			reload(own);
+			return done;
+		});
+		renderPromptHost(<Board initial={shared} />);
+		await click(named("Customize columns"));
+		expect(focused()).toBe("Use workspace columns");
+	});
+
+	it("goes to the other button from the column settings too", async () => {
+		serveWorkItems(() => done);
+		renderPromptHost(
+			<Board
+				initial={shared}
+				extra={
+					<div data-testid="settings">
+						<CustomizeColumnsButton projectId={3} onChanged={onChanged} />
+					</div>
+				}
+			/>,
+		);
+		await click(
+			within(screen.getByTestId("settings")).getByRole("button", {
+				name: "Customize columns",
+			}),
+		);
+		await act(async () => reload(own));
+		expect(focused()).toBe("Use workspace columns");
+	});
+
+	it("goes to Customize columns after the confirmed return", async () => {
+		serveWorkItems(({ method }) =>
+			method === "GET"
+				? { body: preview("t1", 1) }
+				: { status: 204, body: null },
+		);
+		renderPromptHost(<Board initial={own} />);
+		await open();
+		await screen.findByRole("combobox");
+		await press();
+		await act(async () => reload(shared));
+		expect(focused()).toBe("Customize columns");
+	});
+
+	it("goes there too when someone else has returned the project", async () => {
+		serveWorkItems(() => ({
+			status: 409,
+			body: { error: "Inherits", code: "workflow_inherited" },
+		}));
+		renderPromptHost(<Board initial={own} />);
+		await open();
+		await waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+		await act(async () => reload(shared));
+		expect(focused()).toBe("Customize columns");
+	});
+
+	it("stays put after a change that failed", async () => {
+		serveWorkItems(() => ({ status: 500, body: { error: "boom" } }));
+		renderPromptHost(<Board initial={shared} />);
+		await click(named("Customize columns"));
+		await act(async () => reload(own));
+		expect(document.activeElement).toBe(document.body);
+	});
+
+	it("stays put when the Board changes on its own", async () => {
+		renderPromptHost(<Board initial={shared} />);
+		await act(async () => reload(own));
+		expect(document.activeElement).toBe(document.body);
 	});
 });
