@@ -1,52 +1,44 @@
-// #557: `POST /trash/:key/restore` brings a deleted item back. It asks first
-// when something cannot come back as it was.
+// #557: `POST /trash/:key/restore` brings a deleted item back, alone or with its
+// group. It asks first when something cannot come back as it was.
 import { Router } from "express";
 import { z } from "zod";
 import type { AuthUser } from "../../auth.js";
 import { type DBTransaction, db } from "../../db/kysely.js";
 import {
 	type ConfirmedAncestors,
-	reopenAncestorsField,
+	reopenManyAncestorsField,
 	runWithAncestors,
 } from "../../lib/ancestor-reopening.js";
 import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
-import type { AncestorSubject } from "../../lib/completed-ancestors.js";
 import { previewToken } from "../../lib/project-move-read.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { announceChanged } from "./tracker-announce.js";
 import { group, namesOf } from "./tracker-convert-read.js";
 import type { Converted } from "./tracker-convert-write.js";
-import {
-	liveEpicId,
-	planRestore,
-	type RestorePlan,
-	trashedTask,
-} from "./tracker-restore-plan.js";
-import {
-	lockTrashed,
-	projectIsLive,
-	readCard,
-} from "./tracker-restore-read.js";
+import { planRestore, type RestorePlan } from "./tracker-restore-plan.js";
+import { lockTrashed } from "./tracker-restore-read.js";
 import { writeRestore } from "./tracker-restore-write.js";
 import { parseTrackerKey } from "./tracker-schemas.js";
-import { selectTrash } from "./tracker-trash-read.js";
+import { groupOf, selectTrash } from "./tracker-trash-read.js";
 
 export const trackerRestoreRouter = Router({ mergeParams: true });
 
 const CONFIRM_MESSAGE = "confirm must be the token of a preview";
 const body = z.strictObject({
+	group: z.boolean({ error: "group must be true or false" }).optional(),
 	confirm: z
 		.string({ error: CONFIRM_MESSAGE })
 		.max(64, { error: CONFIRM_MESSAGE })
 		.optional(),
-	reopenAncestors: reopenAncestorsField,
+	reopenAncestors: reopenManyAncestorsField,
 });
 
 type Input = {
 	workspaceId: number;
 	actor: AuthUser;
 	keyNumber: number;
+	group?: boolean;
 	confirm?: string;
 };
 
@@ -63,32 +55,23 @@ type Outcome =
 			changed: Converted[];
 	  };
 
-/**
- * The completed work the restored card could open under. A Subtask whose Task
- * is gone joins that Task's Epic.
- */
-async function subjectOf(
-	{ workspaceId, keyNumber }: Input,
+/** The card with this key, or everything that was deleted with it. */
+async function memberIds(
+	{ workspaceId, keyNumber, group: together }: Input,
 	trx: DBTransaction,
-): Promise<AncestorSubject | null> {
+): Promise<number[]> {
 	const card = await selectTrash(trx, workspaceId)
-		.select(["c.id", "c.item_type", "c.parent_id"])
+		.select(["c.id", groupOf.as("group")])
 		.where("c.key_number", "=", keyNumber)
 		.executeTakeFirst();
-	if (!card) return null;
-	if (card.item_type !== "subtask") return { cardId: card.id };
-	const parent = await readCard(trx, workspaceId, card.parent_id);
-	const stays =
-		parent?.deleted_at === null ||
-		(await trashedTask(trx, workspaceId, card.parent_id));
-	if (stays || !parent) return { cardId: card.id };
-	const projectId =
-		parent.project_id !== null && (await projectIsLive(trx, parent.project_id))
-			? parent.project_id
-			: null;
-	return {
-		epicId: await liveEpicId(trx, workspaceId, parent.epic_id, projectId),
-	};
+	if (!card) return [];
+	if (!together) return [card.id];
+	const rows = await selectTrash(trx, workspaceId)
+		.select("c.id")
+		.where(groupOf, "=", card.group)
+		.orderBy("c.id")
+		.execute();
+	return rows.map((row) => row.id);
 }
 
 /** What the member confirms. Nothing that a reopening can shift. */
@@ -112,16 +95,17 @@ const tokenOf = ({ restored, changes, losses }: RestorePlan) =>
 async function restore(
 	trx: DBTransaction,
 	input: Input,
-	subject: AncestorSubject,
+	members: number[],
 ): Promise<Outcome> {
 	const { workspaceId, actor, confirm } = input;
-	const card = await lockTrashed(trx, workspaceId)
-		.where("c.key_number", "=", input.keyNumber)
-		.executeTakeFirst();
+	const cards = await lockTrashed(trx, workspaceId)
+		.where("c.id", "in", members)
+		.execute();
+	const card = cards.find((row) => row.key_number === input.keyNumber);
 	if (!card) return { kind: "not_found" };
-	// The reopening was asked for another place than the card goes to now.
-	const current = await subjectOf(input, trx);
-	if (JSON.stringify(current) !== JSON.stringify(subject)) {
+	// Someone restored a part of the group, or all of it, in between.
+	const current = await memberIds(input, trx);
+	if (current.join() !== members.join() || cards.length !== members.length) {
 		return {
 			kind: "refused",
 			code: "version_conflict",
@@ -129,7 +113,7 @@ async function restore(
 		};
 	}
 	const names = await namesOf(trx, workspaceId);
-	const plan = await planRestore(trx, workspaceId, names, [card]);
+	const plan = await planRestore(trx, workspaceId, names, cards);
 	if (plan.kind !== "plan") return plan;
 	const asks = plan.changes.length + plan.losses.length > 0;
 	const token = tokenOf(plan);
@@ -170,17 +154,17 @@ async function restore(
 }
 
 async function run(input: Input, reopenAncestors: ConfirmedAncestors) {
-	const subject = await db
+	const members = await db
 		.transaction()
-		.execute((trx) => subjectOf(input, trx));
-	if (!subject) return null;
+		.execute((trx) => memberIds(input, trx));
+	if (members.length === 0) return null;
 	return runWithAncestors({
 		workspaceId: input.workspaceId,
 		actor: input.actor,
-		subject,
+		subject: { cardIds: members },
 		confirmed: reopenAncestors,
 		workspaceLock: "exclusive",
-		work: (trx) => restore(trx, input, subject),
+		work: (trx) => restore(trx, input, members),
 		// A preview or a refusal rolls the reopening back.
 		succeeded: (result) => result.kind === "ok",
 	});
@@ -199,6 +183,7 @@ trackerRestoreRouter.post(
 		const outcome = await run(
 			{
 				confirm: parsed.data.confirm,
+				group: parsed.data.group,
 				workspaceId,
 				actor: req.user!,
 				keyNumber: key.data.keyNumber,
