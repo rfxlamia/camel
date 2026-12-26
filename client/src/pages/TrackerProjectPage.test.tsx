@@ -2646,7 +2646,7 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 	});
 
 	it("keeps several Epics for Planning and shows all tasks elsewhere (#602)", async () => {
-		open("/projects/1?view=list&epic=40,41");
+		open("/projects/1?view=list&epic=40,41&status=1&assignee=none");
 		expect((await filterField()).value).toBe("");
 		expect(shownTasks()).toEqual(ALL);
 		view("Planning");

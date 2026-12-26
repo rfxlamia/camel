@@ -68,6 +68,7 @@ const toggle = (n: number) =>
 	act(async () => void fireEvent.click(sprintButtons()[n]));
 
 beforeEach(() => {
+	apiMock.getWorkspaceMembers.mockResolvedValue({ members: [] });
 	stored = [
 		makeSprint({ id: 63, number: 3 }),
 		makeSprint({

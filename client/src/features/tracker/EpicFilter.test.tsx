@@ -17,7 +17,7 @@ vi.mock("../../shared/WorkspaceContext", () => ({
 
 import { makeEpic } from "../../shared/trackerFixtures.test-support";
 import { EpicFilter } from "./EpicFilter";
-import type { TrackerEpic } from "./trackerTypes";
+import type { TrackerEpic, TrackerVocabulary } from "./trackerTypes";
 import { usePlanningFilter } from "./usePlanningFilter";
 
 const all = [
@@ -41,7 +41,14 @@ function Harness({
 	failed?: boolean;
 }) {
 	const triggerRef = useRef<HTMLButtonElement>(null);
-	const filter = usePlanningFilter(1, { epics, loaded });
+	const filter = usePlanningFilter(
+		1,
+		{ epics, loaded },
+		{
+			statuses: [{ id: 1 } as TrackerVocabulary],
+			people: { people: [], loaded: true },
+		},
+	);
 	return (
 		<EpicFilter
 			epics={{ epics, loaded, failed, reload }}

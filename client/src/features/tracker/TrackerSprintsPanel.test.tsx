@@ -93,6 +93,7 @@ const refusal = (status: number, message: string, code?: string) =>
 
 beforeEach(() => {
 	items = [];
+	apiMock.getWorkspaceMembers.mockResolvedValue({ members: [] });
 	stored = [
 		makeSprint({
 			id: 61,

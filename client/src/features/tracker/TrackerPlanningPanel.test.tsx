@@ -122,6 +122,9 @@ const tasks = () =>
 
 beforeEach(() => {
 	stored = [makeEpic({ id: 40, title: "Checkout", description: "Old text" })];
+	apiMock.getWorkspaceMembers.mockResolvedValue({
+		members: [{ userId: 5, username: "maya", displayName: "Maya" }],
+	});
 	apiMock.listTrackerEpics.mockImplementation(async () => ({
 		epics: [...stored],
 	}));
@@ -192,6 +195,103 @@ describe("Planning without sprints (#602)", () => {
 	it("says what goes here while there is none", () => {
 		open();
 		screen.getByText("Open tasks of this project show up here.");
+	});
+});
+
+describe("status and assignee filter (#602)", () => {
+	const budi = { id: 6, username: "budi", displayName: "Budi" };
+	const listed = [
+		task(1, todo),
+		task(2, todo, { assignees: [budi] }),
+		task(3, todo, { epicId: null }),
+		task(4, done),
+	].map((item) => (item.id === 2 ? item : { ...item, assignees: [] }));
+	const button = () => screen.getByRole("button", { name: /^Filter(,|$)/ });
+	const box = (name: string) => screen.getByRole("checkbox", { name });
+	async function openFilter(url = "/") {
+		open(listed, url);
+		fireEvent.click(button());
+		await waitFor(() => expect(document.activeElement).toBe(box("Todo")));
+	}
+
+	it("lists every status, then nobody, members and other assignees", async () => {
+		await openFilter();
+		await screen.findByRole("checkbox", { name: "Maya" });
+		expect(screen.getAllByRole("checkbox")).toEqual(
+			["Todo", "Done", "Canceled", "Unassigned", "Budi", "Maya"].map(box),
+		);
+		screen.getByRole("group", { name: "Status" });
+		screen.getByRole("group", { name: "Assignee" });
+	});
+
+	it("narrows with the Epic filter and says how many are chosen", async () => {
+		await openFilter("/?epic=40");
+		fireEvent.click(box("Todo"));
+		fireEvent.click(box("Unassigned"));
+		expect(tasks()).toEqual(["CA-1"]);
+		expect(button().getAttribute("aria-label")).toBe("Filter, 2 chosen");
+		screen.getByText("1 of 3 tasks");
+	});
+
+	it("leaves the Epic filter alone, and is left alone by it", async () => {
+		open(listed, "/?status=1&epic=40");
+		await waitFor(() => expect(trigger().textContent).toBe("Checkout"));
+		click("Clear epic filter");
+		expect(tasks()).toEqual(["CA-1", "CA-2", "CA-3"]);
+		expect(button().getAttribute("aria-label")).toBe("Filter, 1 chosen");
+		expect(
+			screen.queryByRole("button", { name: "Clear epic filter" }),
+		).toBeNull();
+		fireEvent.click(trigger());
+		const all = await screen.findByRole("checkbox", { name: "All epics" });
+		expect((all as HTMLInputElement).checked).toBe(true);
+	});
+
+	it("clears its own choices and keeps the focus in the panel", async () => {
+		await openFilter("/?status=1&assignee=6");
+		const clear = screen.getByRole("button", { name: "Clear" });
+		clear.focus();
+		fireEvent.click(clear);
+		expect(button().getAttribute("aria-label")).toBe("Filter");
+		expect(tasks()).toEqual(["CA-1", "CA-2", "CA-3"]);
+		expect(document.activeElement).toBe(box("Todo"));
+	});
+
+	it("gives the focus back on Escape and on Tab past an end", async () => {
+		await openFilter();
+		fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+		expect(screen.queryByRole("checkbox")).toBeNull();
+		expect(document.activeElement).toBe(button());
+		fireEvent.click(button());
+		await waitFor(() => expect(document.activeElement).toBe(box("Todo")));
+		fireEvent.keyDown(box("Todo"), { key: "Tab" });
+		expect(document.activeElement).toBe(box("Todo"));
+		fireEvent.keyDown(box("Todo"), { key: "Tab", shiftKey: true });
+		expect(screen.queryByRole("checkbox")).toBeNull();
+		expect(document.activeElement).toBe(button());
+	});
+
+	it("takes all filters off when nothing matches", async () => {
+		open(listed, "/?epic=40&status=3&assignee=none");
+		await waitFor(() => expect(trigger().textContent).toBe("Checkout"));
+		screen.getByText("No tasks match these filters.");
+		click("Clear filters");
+		expect(tasks()).toEqual(["CA-1", "CA-2", "CA-3"]);
+		expect(trigger().textContent).toBe("All epics");
+		expect(button().getAttribute("aria-label")).toBe("Filter");
+	});
+
+	it("ignores an unknown person, but not while the members are missing", async () => {
+		open(listed, "/?assignee=99");
+		expect(tasks()).toEqual([]);
+		await waitFor(() => expect(tasks()).toHaveLength(3));
+		cleanup();
+		const warn = vi.spyOn(console, "warn").mockReturnValue();
+		apiMock.getWorkspaceMembers.mockRejectedValue(new Error("offline"));
+		open(listed, "/?assignee=99");
+		await waitFor(() => expect(warn).toHaveBeenCalled());
+		expect(tasks()).toEqual([]);
+		warn.mockRestore();
 	});
 });
 

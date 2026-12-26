@@ -49,7 +49,7 @@ export function TrackerOpenTasks({
 			{items.length > 0 && shown.length === 0 && (
 				<NothingMatches
 					onClear={() => {
-						filter.clear();
+						filter.clearAll();
 						focusPlanningGroup(rootRef.current);
 					}}
 				/>

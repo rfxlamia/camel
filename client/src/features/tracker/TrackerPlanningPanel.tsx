@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { EpicFilter } from "./EpicFilter";
 import { EstimatesAsked } from "./EstimatesAsked";
+import { PlanningFilterButton } from "./PlanningFilterButton";
 import { TrackerEndedSprints } from "./TrackerEndedSprints";
 import { type EpicPanel, TrackerEpicPanels } from "./TrackerEpicPanels";
 import { TrackerOpenTasks } from "./TrackerOpenTasks";
@@ -12,6 +13,7 @@ import type {
 	WorkItem,
 } from "./trackerTypes";
 import { usePlanningFilter } from "./usePlanningFilter";
+import { usePlanningPeople } from "./usePlanningPeople";
 import type { ProjectEpics } from "./useProjectEpics";
 import type { useProjectSprints } from "./useProjectSprints";
 import type { MoveTask } from "./useTaskPlanning";
@@ -48,7 +50,11 @@ export function TrackerPlanningPanel({
 	onMoveTask,
 	onReload,
 }: Props) {
-	const filter = usePlanningFilter(project.id, projectEpics);
+	const people = usePlanningPeople(items);
+	const filter = usePlanningFilter(project.id, projectEpics, {
+		statuses,
+		people,
+	});
 	const [panel, setPanel] = useState<EpicPanel | null>(null);
 	/** Opens every Epic dialog, and gets the focus back from it. */
 	const filterRef = useRef<HTMLButtonElement>(null);
@@ -62,7 +68,7 @@ export function TrackerPlanningPanel({
 	return (
 		<>
 			{/* Beside the view switch, or under it on a narrow page. */}
-			<div className="flex min-w-0 px-4 pb-3 @min-[48rem]/project:justify-end @min-[48rem]/project:py-3 md:px-6">
+			<div className="flex min-w-0 gap-2 px-4 pb-3 @min-[48rem]/project:justify-end @min-[48rem]/project:py-3 md:px-6">
 				<EpicFilter
 					epics={projectEpics}
 					filter={filter}
@@ -73,6 +79,11 @@ export function TrackerPlanningPanel({
 					}}
 					onCreate={() => setPanel({ kind: "create" })}
 					onManage={() => setPanel({ kind: "manage" })}
+				/>
+				<PlanningFilterButton
+					filter={filter}
+					statuses={statuses}
+					people={people.people}
 				/>
 			</div>
 			<div className="col-span-full flex min-w-0 flex-col gap-3 self-stretch px-4 pb-6 md:px-6">

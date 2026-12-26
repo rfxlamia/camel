@@ -31,7 +31,7 @@ export function EpicFilter(props: EpicFilterProps) {
 				<span className="max-w-56 truncate">{text}</span>
 				<ChevronDown size={14} aria-hidden className="shrink-0" />
 			</button>
-			{filter.active && (
+			{filter.chosen.length > 0 && (
 				<button
 					type="button"
 					aria-label="Clear epic filter"
