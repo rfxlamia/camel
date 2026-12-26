@@ -123,12 +123,15 @@ export function TrackerPlanningPanel({
 	};
 
 	const moveEpic = async (epic: TrackerEpic, target: TrackerProject) => {
+		// The dialog can end in another project than the one picked (#472).
+		let ended = target.id;
 		try {
 			await remove(epic.id, async () => {
-				await api.updateTrackerEpic(workspaceId, epic.id, {
+				const moved = await api.updateTrackerEpic(workspaceId, epic.id, {
 					version: epic.version,
 					projectId: target.id,
 				});
+				ended = moved.projectId;
 			});
 		} catch (err) {
 			showToast(
@@ -141,7 +144,8 @@ export function TrackerPlanningPanel({
 			);
 			return;
 		}
-		showToast(`${epic.key} moved to ${target.name}`, "success");
+		const name = projects.find((project) => project.id === ended)?.name;
+		showToast(`${epic.key} moved to ${name ?? target.name}`, "success");
 		setRefocus(true);
 		await onReload();
 	};

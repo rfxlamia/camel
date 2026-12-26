@@ -5,12 +5,17 @@ import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { POSITION_GAP } from "../../core/position.js";
 import type { DBTransaction } from "../../db/kysely.js";
+import {
+	type ColumnMapping,
+	readColumnMapping,
+} from "../../lib/column-mapping.js";
 import { recordActivity } from "../../lib/helpers.js";
 import {
 	type Named,
 	named,
 	previewToken,
 	selectPlacedCards,
+	selectProjects,
 	selectSubtasks,
 	type TaskRef,
 	taskRef,
@@ -41,6 +46,10 @@ export type EpicMove = {
 		other: TaskRef;
 		direction: "blocks" | "blocked_by";
 	}[];
+	/** The projects of the workspace, for the dialog's choice (#472). */
+	projects: Named[];
+	/** Only when a column needs a destination in the new workflow. */
+	columns?: ColumnMapping;
 };
 
 type Input = {
@@ -112,6 +121,11 @@ async function readPreview(trx: DBTransaction, input: Input) {
 	const ref = (id: number, keyNumber: number | null, title: string) =>
 		taskRef(from.workspaceName, id, keyNumber, title);
 	const moving = new Set(ids);
+	const mapping = await readColumnMapping(trx, {
+		workspaceId,
+		taskIds: ids,
+		toProjectId: toId,
+	});
 	const crossing = links.filter(
 		(link) => moving.has(link.predecessorId) !== moving.has(link.successorId),
 	);
@@ -149,9 +163,15 @@ async function readPreview(trx: DBTransaction, input: Input) {
 				? { task: before, other: after, direction: "blocks" as const }
 				: { task: after, other: before, direction: "blocked_by" as const };
 		}),
+		...(mapping.preview && { columns: mapping.preview }),
 	};
-	const move: EpicMove = { token: previewToken(preview), ...preview };
-	return { move, rows, ids, crossing };
+	// The list is only offered, so it is not part of the token.
+	const move: EpicMove = {
+		token: previewToken(preview),
+		...preview,
+		projects: await selectProjects(trx, workspaceId),
+	};
+	return { move, rows, ids, crossing, mapping };
 }
 
 type Preview = Awaited<ReturnType<typeof readPreview>>;
@@ -228,6 +248,7 @@ export async function planEpicMove(trx: DBTransaction, input: Input) {
 	const preview = await readPreview(trx, input);
 	return {
 		move: preview.move,
+		mapping: preview.mapping,
 		apply: () => moveTasks(trx, input, preview),
 	};
 }

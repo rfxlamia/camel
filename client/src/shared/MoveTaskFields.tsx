@@ -1,17 +1,18 @@
-// The choices of the Task move dialog (#472): the project, and where the cards
-// of each column go when the two workflows differ.
+// The choices of the move dialog (#472): the project, and where the cards of
+// each column go when the two workflows differ.
 import { FormField, Select } from "./ui";
-import type { MoveColumns, ProjectMove } from "./workItemPrompts";
+import type { EpicMove, MoveColumns, ProjectMove } from "./workItemPrompts";
 
 export function MoveProjectField({
-	move: { from, to, projects },
+	move,
 	onPick,
 	selectRef,
 }: {
-	move: ProjectMove;
+	move: ProjectMove | EpicMove;
 	onPick: (projectId: number | null) => void;
 	selectRef: React.Ref<HTMLSelectElement>;
 }) {
+	const { from, to, projects } = move;
 	return (
 		<FormField id="move-project" label="Project" className="mt-3">
 			{(field) => (
@@ -22,7 +23,7 @@ export function MoveProjectField({
 					onChange={(e) => onPick(Number(e.target.value) || null)}
 				>
 					{/* Only a Task that has a project can leave it. */}
-					{from && <option value="">No project</option>}
+					{from && !("tasks" in move) && <option value="">No project</option>}
 					{projects
 						.filter((project) => project.id !== from?.id)
 						.map((project) => (

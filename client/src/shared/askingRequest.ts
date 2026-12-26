@@ -59,8 +59,7 @@ export async function sendAsking(
 			asked.delete(kind);
 			answers = {
 				...answers,
-				projectId: yes.projectId,
-				phaseId: null,
+				...yes,
 				epicId: undefined,
 				moveColumns: undefined,
 				confirmMove: "preview",

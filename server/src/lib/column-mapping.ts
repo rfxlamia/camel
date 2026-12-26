@@ -80,8 +80,9 @@ export type MappingRead = {
 
 const NOTHING: MappingRead = { preview: null, cards: [], slots: new Map() };
 
-/** The Task and its live Subtasks, locked. Agent boards are no workflow. */
-function lockGroup(trx: DBTransaction, workspaceId: number, taskId: number) {
+/** The Tasks and their live Subtasks, locked. */
+function lockGroup(trx: DBTransaction, workspaceId: number, taskIds: number[]) {
+	if (taskIds.length === 0) return Promise.resolve([]);
 	return trx
 		.selectFrom("cards")
 		.select([
@@ -94,7 +95,9 @@ function lockGroup(trx: DBTransaction, workspaceId: number, taskId: number) {
 			"column_id",
 		])
 		.where("workspace_id", "=", workspaceId)
-		.where((eb) => eb.or([eb("id", "=", taskId), eb("parent_id", "=", taskId)]))
+		.where((eb) =>
+			eb.or([eb("id", "in", taskIds), eb("parent_id", "in", taskIds)]),
+		)
 		.where("deleted_at", "is", null)
 		.orderBy("position")
 		.orderBy("id")
@@ -117,10 +120,15 @@ async function statusNames(trx: DBTransaction, workspaceId: number) {
  */
 export async function readColumnMapping(
 	trx: DBTransaction,
-	input: { workspaceId: number; taskId: number; toProjectId: number | null },
+	input: {
+		workspaceId: number;
+		taskIds: number[];
+		toProjectId: number | null;
+	},
 ): Promise<MappingRead> {
-	const { workspaceId, taskId, toProjectId } = input;
-	const group = await lockGroup(trx, workspaceId, taskId);
+	const { workspaceId, taskIds, toProjectId } = input;
+	// Columns of agent boards are no workflow and are left alone.
+	const group = await lockGroup(trx, workspaceId, taskIds);
 	const placed = group.flatMap((card) => card.column_id ?? []);
 	if (placed.length === 0) return NOTHING;
 	const columns = await getHumanColumns(trx, workspaceId, toProjectId);

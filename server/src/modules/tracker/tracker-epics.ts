@@ -1,6 +1,8 @@
 // #475: Epics group the Tasks of one project across its phases.
 import { type Request, Router } from "express";
 import { z } from "zod";
+import { reopenManyField } from "../../lib/ancestor-reopening.js";
+import { moveColumnsField } from "../../lib/column-mapping.js";
 import { EPIC_STATES } from "../../lib/epic-state.js";
 import { confirmMoveField, projectMoveAnswer } from "../../lib/project-move.js";
 import { TASKS_BUSY } from "../../lib/retry-while-busy.js";
@@ -8,6 +10,7 @@ import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { intField, requiredVersion } from "../../validators/schemas.js";
+import { announceMappedMoves } from "../board/index.js";
 import { createEpic, listEpics, updateEpic } from "./tracker-epic-store.js";
 import {
 	cardDescriptionField,
@@ -40,6 +43,8 @@ const updateBody = z.strictObject({
 		.max(2_147_483_647, { error: PROJECT_MESSAGE })
 		.optional(),
 	confirmMove: confirmMoveField,
+	moveColumns: moveColumnsField,
+	reopenAncestors: reopenManyField,
 });
 
 const epicsPath = "/tracker/projects/:projectId/epics";
@@ -91,6 +96,13 @@ trackerEpicsRouter.patch(
 			workspaceId: req.workspace!.workspaceId,
 			epicId: epicId.data,
 		});
+		if (result.kind === "ok" && result.mapped) {
+			await announceMappedMoves(
+				req.workspace!.workspaceId,
+				req.user!,
+				result.mapped,
+			);
+		}
 		switch (result.kind) {
 			case "not_found":
 				return res.status(404).json({ error: "epic not found" });
@@ -103,6 +115,8 @@ trackerEpicsRouter.patch(
 				return res.status(409).json(result.refusal);
 			case "move":
 				return res.status(409).json(projectMoveAnswer(result.move));
+			case "bad_columns":
+				return sendValidationError(res, { error: result.error });
 			case "bad_project":
 				return sendValidationError(res, { error: "project not found" });
 			case "busy":

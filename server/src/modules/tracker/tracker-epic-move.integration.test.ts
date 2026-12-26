@@ -129,6 +129,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("a move of an Epic", () => {
 			dependencies: [
 				{ task: ref(g.board), other: ref(g.stays), direction: "blocked_by" },
 			],
+			projects: [
+				{ id: h.project, name: "Launch" },
+				{ id: other, name: "Release" },
+			],
 		});
 	});
 

@@ -6,6 +6,7 @@ import {
 	fireEvent,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -52,6 +53,11 @@ const preview = (token = "first") => ({
 			epic: { key: "CA-1", title: "Checkout" },
 			from: { id: 1, name: "Launch" },
 			to: { id: 2, name: "Release" },
+			projects: [
+				{ id: 1, name: "Launch" },
+				{ id: 2, name: "Release" },
+				{ id: 3, name: "Support" },
+			],
 			tasks: [
 				{
 					...ref(2, "Dark mode"),
@@ -231,6 +237,59 @@ describe("moving an Epic to another project", () => {
 		await answer("Move Epic");
 		expect(patches()).toHaveLength(3);
 		await waitFor(() => expect(section()).toBeNull());
+	});
+
+	it("asks a column per source column and takes the dialog's project (#472)", async () => {
+		const columns = {
+			destinations: [{ id: 52, title: "Working", status: "In Progress" }],
+			rows: [
+				{
+					from: { id: 1, title: "Doing", status: "To Do" },
+					cards: 2,
+					suggested: null,
+				},
+			],
+		};
+		const { patches } = open(
+			(body) => {
+				if (body.confirmMove === "third") {
+					return { body: { ...epic, projectId: 3 } };
+				}
+				const asked = preview(body.projectId === 3 ? "third" : "first");
+				const move = {
+					...asked.body.move,
+					columns,
+					to: { id: body.projectId as number, name: "Support" },
+				};
+				return { status: 409, body: { ...asked.body, move } };
+			},
+			[launch, release, { ...release, id: 3, name: "Support" }],
+		);
+		await pickRelease();
+		const project = await screen.findByRole("combobox", { name: "Project" });
+		expect(within(project).queryByText("No project")).toBeNull();
+		await act(async () => {
+			fireEvent.change(project, { target: { value: "3" } });
+		});
+		await act(async () => {
+			fireEvent.change(
+				await screen.findByRole("combobox", { name: "Doing (2)" }),
+				{ target: { value: "52" } },
+			);
+		});
+		await answer("Move Epic");
+
+		expect(patches().map(({ body }) => body)).toEqual([
+			{ version: 3, projectId: 2 },
+			{ version: 3, projectId: 3, confirmMove: "preview" },
+			{
+				version: 3,
+				projectId: 3,
+				confirmMove: "third",
+				moveColumns: [{ from: 1, to: 52 }],
+			},
+		]);
+		expect(await screen.findByText("CA-1 moved to Support")).toBeTruthy();
 	});
 
 	it("says why a move failed and keeps the Epic", async () => {

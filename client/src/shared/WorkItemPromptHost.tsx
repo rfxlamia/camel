@@ -121,11 +121,7 @@ function PromptDialog({
 	const [columnId, setColumnId] = useState(
 		prompt.kind === "column" ? prompt.columns[0].id : 0,
 	);
-	// The columns of a Task move (#472); an Epic move has none here.
-	const columns =
-		prompt.kind === "move" && !("tasks" in prompt.move)
-			? prompt.move.columns
-			: undefined;
+	const columns = prompt.kind === "move" ? prompt.move.columns : undefined;
 	const [chosen, setChosen] = useState<Record<number, number>>(() =>
 		Object.fromEntries(
 			(columns?.rows ?? []).flatMap(({ from, suggested }) =>
@@ -136,7 +132,7 @@ function PromptDialog({
 	const unanswered = columns?.rows.some(({ from }) => !chosen[from.id]);
 	const accept = (): PromptAnswer => {
 		if (prompt.kind === "column") return columnId;
-		if (prompt.kind !== "move" || "tasks" in prompt.move) return true;
+		if (prompt.kind !== "move") return true;
 		return {
 			moveColumns: columns?.rows.map(({ from }) => ({
 				from: from.id,
@@ -163,7 +159,14 @@ function PromptDialog({
 					move={prompt.move}
 					chosen={chosen}
 					onChoose={(from, to) => setChosen((now) => ({ ...now, [from]: to }))}
-					onProject={(projectId) => onAnswer({ projectId })}
+					onProject={(projectId) =>
+						// An Epic's body takes no phase.
+						onAnswer(
+							"tasks" in prompt.move
+								? { projectId }
+								: { projectId, phaseId: null },
+						)
+					}
 					projectRef={projectRef}
 				/>
 			)}

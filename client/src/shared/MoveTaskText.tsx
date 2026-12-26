@@ -65,8 +65,14 @@ function Changes({ children }: { children: React.ReactNode }) {
 const counted = (count: number, one: string, many: string) =>
 	`${count} ${count === 1 ? one : many}`;
 
-function MoveEpicText({ move }: { move: EpicMove }) {
-	const { epic, from, tasks, dependencies } = move;
+function MoveEpicText({
+	move,
+	chosen,
+	onChoose,
+	onProject,
+	projectRef,
+}: { move: EpicMove } & Choices) {
+	const { epic, from, tasks, columns, dependencies } = move;
 	const subtasks = tasks.flatMap((task) => task.subtasks);
 	const lost = [
 		...tasks.flatMap(({ key, title, phase, sprint }) => [
@@ -84,9 +90,21 @@ function MoveEpicText({ move }: { move: EpicMove }) {
 			<p className="mt-1 break-words text-muted text-sm">
 				{`From ${from.name} to ${move.to.name}.`}
 			</p>
-			<p className="mt-1 text-muted text-sm">
-				Columns, statuses and keys stay the same.
-			</p>
+			<MoveProjectField move={move} onPick={onProject} selectRef={projectRef} />
+			{columns ? (
+				<>
+					<MoveColumnFields
+						columns={columns}
+						chosen={chosen}
+						onChoose={onChoose}
+					/>
+					<p className="mt-2 text-muted text-sm">Keys stay the same.</p>
+				</>
+			) : (
+				<p className="mt-2 text-muted text-sm">
+					Columns, statuses and keys stay the same.
+				</p>
+			)}
 			{tasks.length === 0 ? (
 				<p className="mt-2 text-muted text-sm">It has no Tasks.</p>
 			) : (
@@ -117,7 +135,7 @@ function MoveEpicText({ move }: { move: EpicMove }) {
 	);
 }
 
-type TaskChoices = {
+type Choices = {
 	/** The destination chosen for each source column, by its id. */
 	chosen: Record<number, number>;
 	onChoose: (from: number, to: number) => void;
@@ -129,9 +147,9 @@ type TaskChoices = {
 export function MoveTaskText({
 	move,
 	...choices
-}: { move: ProjectMove | EpicMove } & TaskChoices) {
+}: { move: ProjectMove | EpicMove } & Choices) {
 	return "tasks" in move ? (
-		<MoveEpicText move={move} />
+		<MoveEpicText move={move} {...choices} />
 	) : (
 		<TaskText move={move} {...choices} />
 	);
@@ -143,7 +161,7 @@ function TaskText({
 	onChoose,
 	onProject,
 	projectRef,
-}: { move: ProjectMove } & TaskChoices) {
+}: { move: ProjectMove } & Choices) {
 	const { task, from, column, columns, subtasks } = move;
 	const lost = lostLinks(move);
 	const count = subtasks.length;

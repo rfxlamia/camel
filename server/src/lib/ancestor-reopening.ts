@@ -41,6 +41,19 @@ export const reopenAncestorsField = z
 	.max(2, { error: REOPEN_MESSAGE })
 	.optional();
 
+/** The same for a change of many cards, which can open any number (#472). */
+export const reopenManyField = z
+	.array(
+		z.strictObject(
+			{ id: positiveInt, version: positiveInt },
+			{ error: REOPEN_MESSAGE },
+		),
+		{ error: REOPEN_MESSAGE },
+	)
+	.min(1, { error: REOPEN_MESSAGE })
+	.max(1000, { error: REOPEN_MESSAGE })
+	.optional();
+
 export type { ReopenedAncestor };
 
 export type ConfirmedAncestors = z.output<typeof reopenAncestorsField>;

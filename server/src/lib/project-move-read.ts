@@ -21,6 +21,17 @@ export const taskRef = (
 export const previewToken = (preview: object): string =>
 	createHash("sha256").update(JSON.stringify(preview)).digest("hex");
 
+/** The projects in list order, which a move dialog offers (#472). */
+export function selectProjects(trx: DBTransaction, workspaceId: number) {
+	return trx
+		.selectFrom("tracker_projects")
+		.select(["id", "name"])
+		.where("workspace_id", "=", workspaceId)
+		.orderBy("position")
+		.orderBy("id")
+		.execute();
+}
+
 /**
  * Cards of a workspace with where they are: column, project, live phase and
  * current sprint, also a planned one that is hidden just now.

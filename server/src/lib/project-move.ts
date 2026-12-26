@@ -17,6 +17,7 @@ import {
 	named,
 	previewToken,
 	selectPlacedCards,
+	selectProjects,
 	selectSubtasks,
 	type TaskRef,
 	taskRef,
@@ -144,13 +145,7 @@ async function readMove(
 			.sort((a, b) => a.id - b.id),
 		...(columns.preview && { columns: columns.preview }),
 	};
-	const projects = await trx
-		.selectFrom("tracker_projects")
-		.select(["id", "name"])
-		.where("workspace_id", "=", workspaceId)
-		.orderBy("position")
-		.orderBy("id")
-		.execute();
+	const projects = await selectProjects(trx, workspaceId);
 	// The list is only offered, so it is not part of the token.
 	const move: ProjectMove = {
 		token: previewToken(preview),
@@ -196,7 +191,7 @@ export async function settleTaskPlacement(
 
 	const mapping = await readColumnMapping(trx, {
 		workspaceId,
-		taskId: card.id,
+		taskIds: [card.id],
 		toProjectId: projectId,
 	});
 	// Joining a project asks only when the columns leave a question.

@@ -28,7 +28,7 @@ export type MoveAnswer =
 	/** Sent with the yes; `undefined` when no column was asked. */
 	| { moveColumns: { from: number; to: number }[] | undefined }
 	/** Another project, whose preview is to be shown. */
-	| { projectId: number | null };
+	| { projectId: number | null; phaseId?: null };
 
 export type PromptAnswer = boolean | number | MoveAnswer;
 
@@ -70,6 +70,8 @@ export type EpicMove = {
 		other: TaskRef;
 		direction: "blocks" | "blocked_by";
 	}[];
+	projects: Named[];
+	columns?: MoveColumns;
 };
 
 /** What the server says a conversion does (#556). */
