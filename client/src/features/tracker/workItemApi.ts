@@ -2,7 +2,12 @@ import type { ApiRequest } from "../../shared/apiRequest";
 import type { TrackerCreatePayload } from "../../shared/taskCreateContracts";
 import type { ConvertRequest } from "../../shared/workItemConvert";
 import type { TrackerEvent, WorkItem } from "../../types";
-import type { Restored, TrashEntry } from "./trashTypes";
+import type {
+	Restored,
+	RestoredProject,
+	TrashEntry,
+	TrashedProject,
+} from "./trashTypes";
 
 export function createWorkItemApi(request: ApiRequest) {
 	return {
@@ -73,7 +78,9 @@ export function createWorkItemApi(request: ApiRequest) {
 			),
 
 		listTrash: (workspaceId: number) =>
-			request<{ entries: TrashEntry[] }>(`/workspaces/${workspaceId}/trash`),
+			request<{ entries: TrashEntry[]; projects: TrashedProject[] }>(
+				`/workspaces/${workspaceId}/trash`,
+			),
 
 		/** With `group`, everything deleted together; asks with a preview first. */
 		restoreFromTrash: (
@@ -85,6 +92,17 @@ export function createWorkItemApi(request: ApiRequest) {
 				method: "POST",
 				body: JSON.stringify(body),
 			}),
+
+		/** Brings back a project and what was deleted with it (#564). */
+		restoreProjectFromTrash: (
+			workspaceId: number,
+			projectId: number,
+			body: { name?: string },
+		) =>
+			request<RestoredProject>(
+				`/workspaces/${workspaceId}/trash/projects/${projectId}/restore`,
+				{ method: "POST", body: JSON.stringify(body) },
+			),
 
 		listSubtasks: async (workspaceId: number, parentKey: string) =>
 			(

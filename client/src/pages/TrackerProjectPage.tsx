@@ -76,7 +76,6 @@ export default function TrackerProjectPage() {
 		workspaceId: activeWorkspaceId,
 		project,
 		showToast,
-		navigate,
 		loadData,
 		showRefusal: data.showRefusal,
 		updateProjectInState: data.updateProjectInState,
@@ -275,8 +274,6 @@ export default function TrackerProjectPage() {
 				<TrackerProjectDialogs
 					workspaceId={activeWorkspaceId}
 					project={project}
-					taskCount={projectItems.length}
-					epics={epics}
 					data={data}
 					actions={actions}
 					iconActions={iconActions}

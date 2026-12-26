@@ -33,6 +33,7 @@ const REFUSAL_CODES = new Set([
 	"no_done_column",
 	"open_subtasks",
 	"project_archived",
+	"project_deleted",
 	"project_move",
 	"required_column",
 	"restore",

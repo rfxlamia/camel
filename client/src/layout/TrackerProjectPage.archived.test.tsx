@@ -5,6 +5,8 @@ import {
 	fireEvent,
 	render,
 	screen,
+	waitFor,
+	within,
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -65,7 +67,7 @@ it("says that the project is archived and brings it back", async () => {
 	const heading = await screen.findByRole("heading", {
 		name: "Old site is archived",
 	});
-	expect(document.activeElement).toBe(heading);
+	await waitFor(() => expect(document.activeElement).toBe(heading));
 	expect(screen.queryByText("Project not found.")).toBeNull();
 	expect(screen.queryByRole("button", { name: /rename|settings/i })).toBeNull();
 
@@ -97,4 +99,39 @@ it("tells a project that is gone from a list that did not load", async () => {
 	open();
 	await screen.findByRole("button", { name: "Retry" });
 	expect(screen.queryByText("Project not found.")).toBeNull();
+});
+
+it("lets an Owner or Admin delete it without bringing it back", async () => {
+	apiMock.listArchivedProjects.mockResolvedValue([
+		{ ...archived, canAppoint: false },
+	]);
+	open();
+	await screen.findByRole("heading", { name: "Old site is archived" });
+	expect(screen.queryByRole("button", { name: "Delete project" })).toBeNull();
+	cleanup();
+
+	apiMock.listArchivedProjects.mockResolvedValue([
+		{ ...archived, canAppoint: true },
+	]);
+	apiMock.getTrackerProjectDeletion.mockResolvedValue({
+		token: "t1",
+		archived: true,
+		counts: { epics: 0, tasks: 1, subtasks: 0 },
+		losses: [],
+	});
+	apiMock.deleteTrackerProject.mockResolvedValue(undefined);
+	open();
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Delete project" }),
+	);
+	const dialog = await screen.findByRole("dialog");
+	await within(dialog).findByRole("radio", { name: /^Keep/ });
+	fireEvent.click(
+		within(dialog).getByRole("button", { name: "Delete project" }),
+	);
+	await screen.findByText("All projects");
+	expect(apiMock.deleteTrackerProject).toHaveBeenCalledWith(7, 1, {
+		work: "keep",
+		confirm: "t1",
+	});
 });

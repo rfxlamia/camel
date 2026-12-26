@@ -156,6 +156,9 @@ describe("comment.created handling", () => {
 describe("tracker events", () => {
 	it.each([
 		["tracker.project.updated", 1],
+		["tracker.project.archived", 1],
+		["tracker.project.unarchived", 1],
+		["tracker.project.restored", 1],
 		["tracker.updated", 1],
 		["tracker.phase.updated", 0],
 	])("loads the board again after %s: %i", async (type, loads) => {

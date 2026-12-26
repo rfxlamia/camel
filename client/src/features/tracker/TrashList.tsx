@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { ApiError } from "../../shared/apiRequest";
-import { buttonSecondaryClass } from "../../shared/atomClasses";
-import type { Restored, TrashEntry } from "./trashTypes";
+import { TrashedProjects } from "./TrashedProjects";
+import { deletedLine, trashRowButton as rowButton } from "./trashRow";
+import type { Restored, TrashEntry, TrashedProject } from "./trashTypes";
 
 const TYPES = { task: "Task", subtask: "Subtask", epic: "Epic" };
-const rowButton = `${buttonSecondaryClass} shrink-0 aria-disabled:cursor-not-allowed aria-disabled:text-disabled any-pointer-coarse:min-h-11`;
 
 type Outcome = { role: "status" | "alert"; lines: string[] };
 
@@ -16,26 +16,21 @@ const restoredLine = ({ restored, count }: Restored) =>
 		? `${restored[0]?.key} was restored.`
 		: `${count} items were restored.`;
 
+const isNameTaken = (err: unknown): err is ApiError =>
+	err instanceof ApiError && err.code === "name_taken";
+
 const outcomeOf = (err: unknown): Outcome => {
 	if (err instanceof ApiError && err.code === "change_declined") {
 		return { role: "status", lines: [err.message] };
 	}
 	const line =
-		err instanceof ApiError && err.status === 404
-			? "This item is no longer in Trash."
+		err instanceof ApiError && err.status === 404 && err.message === "Not found"
+			? "This is no longer in Trash."
 			: err instanceof Error
 				? err.message
 				: "Couldn't restore this.";
 	return { role: "alert", lines: [line] };
 };
-
-const when = (iso: string) =>
-	new Date(iso).toLocaleString("en-GB", {
-		day: "numeric",
-		month: "short",
-		hour: "2-digit",
-		minute: "2-digit",
-	});
 
 /** Newest first, as listed; what was deleted together stays together. */
 function groupsOf(entries: TrashEntry[]) {
@@ -50,6 +45,7 @@ function groupsOf(entries: TrashEntry[]) {
 
 export function TrashList({ workspaceId }: { workspaceId: number }) {
 	const [entries, setEntries] = useState<TrashEntry[] | null>(null);
+	const [projects, setProjects] = useState<TrashedProject[]>([]);
 	const [failed, setFailed] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -60,7 +56,10 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 	const load = useCallback(async () => {
 		setFailed(false);
 		try {
-			setEntries((await api.listTrash(workspaceId)).entries);
+			const trash = await api.listTrash(workspaceId);
+			setEntries(trash.entries);
+			// A server from before #564 does not list them.
+			setProjects(trash.projects ?? []);
 		} catch {
 			setFailed(true);
 		}
@@ -77,30 +76,52 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 		}
 	}, [settled]);
 
-	const restore = async (key: string, group: boolean) => {
-		if (sending.current) return;
+	/** Sends one restore at a time; resolves to what stopped it. */
+	const run = async (send: () => Promise<string[]>): Promise<unknown> => {
+		if (sending.current) return null;
 		sending.current = true;
 		setBusy(true);
 		setOutcome(null);
-		let declined = false;
+		let failure: unknown = null;
 		try {
+			setOutcome({ role: "status", lines: await send() });
+		} catch (err) {
+			failure = err;
+			// The row of the project says this itself.
+			if (!isNameTaken(err)) setOutcome(outcomeOf(err));
+		}
+		if (!(failure instanceof ApiError && failure.code === "change_declined"))
+			await load();
+		sending.current = false;
+		setBusy(false);
+		setSettled((n) => n + 1);
+		return failure;
+	};
+
+	const restore = (key: string, group: boolean) =>
+		run(async () => {
 			const result = await api.restoreFromTrash(
 				workspaceId,
 				key,
 				group ? { group } : {},
 			);
-			setOutcome({
-				role: "status",
-				lines: [restoredLine(result), ...result.notes],
-			});
-		} catch (err) {
-			declined = err instanceof ApiError && err.code === "change_declined";
-			setOutcome(outcomeOf(err));
-		}
-		if (!declined) await load();
-		sending.current = false;
-		setBusy(false);
-		setSettled((n) => n + 1);
+			return [restoredLine(result), ...result.notes];
+		});
+
+	const restoreProject = async (id: number, name?: string) => {
+		const failure = await run(async () => {
+			const { project, count, notes } = await api.restoreProjectFromTrash(
+				workspaceId,
+				id,
+				name === undefined ? {} : { name },
+			);
+			const items = count === 1 ? "1 item" : `${count} items`;
+			return [
+				`${project.name} was restored${count > 0 ? ` with ${items}` : ""}.`,
+				...notes,
+			];
+		});
+		return isNameTaken(failure) ? failure.message : null;
 	};
 
 	return (
@@ -138,7 +159,14 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 					Loading Trash…
 				</p>
 			)}
-			{entries?.length === 0 && <p className="mt-3 text-sm">Trash is empty.</p>}
+			{entries?.length === 0 && projects.length === 0 && (
+				<p className="mt-3 text-sm">Trash is empty.</p>
+			)}
+			<TrashedProjects
+				projects={projects}
+				busy={busy}
+				onRestore={restoreProject}
+			/>
 			{groupsOf(entries ?? []).map(([group, items]) => (
 				<div key={group} className="mt-3 border-line border-t pt-2">
 					{items.length > 1 && (
@@ -166,9 +194,7 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 										</span>{" "}
 										{entry.title}
 									</p>
-									<p className="text-muted text-xs">
-										{entry.deletedBy ?? "Unknown"} · {when(entry.deletedAt)}
-									</p>
+									<p className="text-muted text-xs">{deletedLine(entry)}</p>
 									{entry.filesMayBeGone && (
 										<p className="text-warning-900 text-xs">
 											Attachments may be gone

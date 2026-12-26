@@ -197,7 +197,8 @@ export function useBoardEventStream({
 						data.type !== "tracker.project.updated" &&
 						// Its cards leave the Board, or come back (#564).
 						data.type !== "tracker.project.archived" &&
-						data.type !== "tracker.project.unarchived"
+						data.type !== "tracker.project.unarchived" &&
+						data.type !== "tracker.project.restored"
 					)
 						return;
 				}

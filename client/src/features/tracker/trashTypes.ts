@@ -1,4 +1,6 @@
-/** One row of `GET /trash` (#557). Deleted projects become a second kind (#564). */
+import type { WorkCounts } from "./projectDeletion";
+
+/** One item of `GET /trash` (#557). */
 export type TrashEntry = {
 	kind: "item";
 	id: number;
@@ -14,6 +16,23 @@ export type TrashEntry = {
 
 export type Restored = {
 	restored: { id: number; key: string }[];
+	count: number;
+	notes: string[];
+};
+
+/** A deleted project, with the work that was deleted with it (#564). */
+export type TrashedProject = {
+	id: number;
+	name: string;
+	icon: string | null;
+	archived: boolean;
+	counts: WorkCounts;
+	deletedAt: string;
+	deletedBy: string | null;
+};
+
+export type RestoredProject = {
+	project: { id: number; name: string };
 	count: number;
 	notes: string[];
 };

@@ -38,6 +38,7 @@ const RELOAD_EVENTS = new Set([
 	"tracker.project.deleted",
 	"tracker.project.archived",
 	"tracker.project.unarchived",
+	"tracker.project.restored",
 	"tracker.phase.created",
 	"tracker.phase.updated",
 	"tracker.phase.deleted",

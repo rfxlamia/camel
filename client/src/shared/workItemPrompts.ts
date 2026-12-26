@@ -95,7 +95,8 @@ export type Deletion = {
 /** What a restore from Trash changes or cannot bring back (#557). */
 export type RestorePreview = {
 	token: string;
-	item: Deletion["item"];
+	/** A project (#564) has no key. */
+	item: Deletion["item"] | { key: ""; title: string; type: "project" };
 	groups: { title: string; rows: string[] }[];
 };
 

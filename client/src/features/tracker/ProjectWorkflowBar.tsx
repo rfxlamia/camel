@@ -98,13 +98,10 @@ function OwnColumns({
 					load={() => api.getProjectColumnReturn(workspaceId, projectId)}
 					onLoadError={returned}
 					onCancel={() => setOpen(false)}
-					onConfirm={async ({ token }, moveColumns) => {
+					onConfirm={async (choices) => {
 						requestColumnFocus(projectId, "customize");
 						try {
-							await api.returnProjectColumns(workspaceId, projectId, {
-								confirm: token,
-								moveColumns,
-							});
+							await api.returnProjectColumns(workspaceId, projectId, choices);
 							finish();
 						} catch (err) {
 							if (returned(err)) return;

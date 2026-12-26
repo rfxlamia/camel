@@ -4,6 +4,7 @@ import { sql } from "kysely";
 import { formatCardKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
+import { trackerProjectRestoreRouter } from "./tracker-project-restore.js";
 import {
 	DELETIONS,
 	groupOf,
@@ -14,6 +15,7 @@ import {
 } from "./tracker-trash-read.js";
 
 export const trackerTrashRouter = Router({ mergeParams: true });
+trackerTrashRouter.use(trackerProjectRestoreRouter);
 
 type Deletion = {
 	cardId: number | null;

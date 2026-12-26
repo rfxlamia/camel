@@ -146,6 +146,7 @@ describe("api compatibility surface", () => {
 				"reorderWorkItem",
 				"resetSettings",
 				"restoreFromTrash",
+				"restoreProjectFromTrash",
 				"retryAgentBoard",
 				"revokeInviteLink",
 				"revokeSession",
