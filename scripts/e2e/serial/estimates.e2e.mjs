@@ -26,7 +26,7 @@ const PROJECT = `E2E timed ${stamp}`;
 const PLAIN = `E2E untimed ${stamp}`;
 const PLAIN_TASK = `Plain work ${stamp}`;
 const SPRINT = "Sprint 1";
-const NONE = "No sprint";
+const NONE = "Backlog";
 const ASKED = "Estimates asked of you";
 
 let browser;

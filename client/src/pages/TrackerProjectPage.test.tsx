@@ -3038,13 +3038,13 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 			await screen.findByRole("region", { name: "Sprint 2" }),
 		).toBeTruthy();
 		expect(within(group("Sprint 2")!).getByText("Refund")).toBeTruthy();
-		expect(group("No sprint")).toBeTruthy();
+		expect(group("Backlog")).toBeTruthy();
 		expect(history()).toBeTruthy();
 
 		store(false);
 		act(() => emit({ type: "tracker.project.updated" }));
 		await waitFor(() => expect(group("Sprint 2")).toBeNull());
-		expect(group("No sprint")).toBeNull();
+		expect(group("Backlog")).toBeNull();
 		// The ended sprints are loaded anew for a project without planning.
 		await waitFor(() => expect(history()).toBeTruthy());
 		view("List");
@@ -3260,7 +3260,7 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 	/** The groups on Planning, each with the titles of its Tasks. */
 	const shown = () =>
 		Object.fromEntries(
-			["Sprint 1", "Payments", "Sprint 2", "Sprint 3", "No sprint"].flatMap(
+			["Sprint 1", "Payments", "Sprint 2", "Sprint 3", "Backlog"].flatMap(
 				(name) => {
 					const group = screen.queryByRole("region", { name });
 					if (!group) return [];
@@ -3276,7 +3276,7 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 	const START = {
 		"Sprint 1": ["Card", "Item"],
 		"Sprint 2": [],
-		"No sprint": ["Loose card", "Loose item"],
+		Backlog: ["Loose card", "Loose item"],
 	};
 	async function open() {
 		render(<TrackerProjectPage />, ["/projects/1?view=planning"]);
@@ -3305,7 +3305,7 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 			after: {
 				"Sprint 1": START["Sprint 1"],
 				Payments: [],
-				"No sprint": START["No sprint"],
+				Backlog: START["Backlog"],
 			},
 		},
 		{
@@ -3313,7 +3313,7 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 			act: () => sprints.pop(),
 			after: {
 				"Sprint 1": START["Sprint 1"],
-				"No sprint": START["No sprint"],
+				Backlog: START["Backlog"],
 			},
 		},
 		{
@@ -3325,7 +3325,7 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 			},
 			after: {
 				"Sprint 2": ["Card"],
-				"No sprint": ["Item", "Loose card", "Loose item"],
+				Backlog: ["Item", "Loose card", "Loose item"],
 			},
 		},
 	])("shows a sprint that someone $name", async ({ act: write, after }) => {
@@ -3362,7 +3362,7 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 			...(key && { payload: { key: `CA-${id}` } }),
 		},
 	];
-	const [first, loose] = [START["Sprint 1"], START["No sprint"]];
+	const [first, loose] = [START["Sprint 1"], START["Backlog"]];
 
 	it("shows a Task that someone made in a sprint", async () => {
 		await open();
@@ -3420,15 +3420,15 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 		edit(free, { sprintId: 61, sprintPosition: 9000 });
 		await follow(plan(free), {
 			"Sprint 1": [...first, joiner],
-			"No sprint": [stays],
+			Backlog: [stays],
 		});
 		edit(free, { sprintPosition: 1 });
 		await follow(plan(free), {
 			"Sprint 1": [joiner, ...first],
-			"No sprint": [stays],
+			Backlog: [stays],
 		});
 		edit(free, { sprintId: null, sprintPosition: free * 1024 });
-		await follow(plan(free), { "Sprint 1": first, "No sprint": loose });
+		await follow(plan(free), { "Sprint 1": first, Backlog: loose });
 
 		const row = () =>
 			screen.getByText(mine, { exact: true }).closest("a")?.textContent;
@@ -3437,21 +3437,21 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 			act(() => send(...status(planned)));
 			await waitFor(() => expect(row()).toContain(now.name));
 		}
-		// Finished without a sprint, it leaves "No sprint" until it is reopened.
+		// Finished without a sprint, it leaves "Backlog" until it is reopened.
 		edit(free, { status: done });
-		await follow(status(free), { "Sprint 1": first, "No sprint": [stays] });
+		await follow(status(free), { "Sprint 1": first, Backlog: [stays] });
 		edit(free, { status: inProgress });
-		await follow(status(free), { "Sprint 1": first, "No sprint": loose });
+		await follow(status(free), { "Sprint 1": first, Backlog: loose });
 
 		edit(free, { title: "Renamed" });
 		await follow(field(free), {
 			"Sprint 1": first,
-			"No sprint": loose.map((title) => (title === joiner ? "Renamed" : title)),
+			Backlog: loose.map((title) => (title === joiner ? "Renamed" : title)),
 		});
 		edit(free, { projectId: null, phaseId: null });
-		await follow(field(free), { "Sprint 1": first, "No sprint": [stays] });
+		await follow(field(free), { "Sprint 1": first, Backlog: [stays] });
 		tasks = tasks.filter(({ id }) => id !== planned);
-		await follow(gone(planned), { "Sprint 1": [other], "No sprint": [stays] });
+		await follow(gone(planned), { "Sprint 1": [other], Backlog: [stays] });
 	});
 
 	it("reloads for a card event without a key, as a column's change sends", async () => {
@@ -3459,7 +3459,7 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 		edit(3, { status: done });
 		act(() => send("card", { type: "card.updated", cardId: 3 }));
 		await waitFor(() =>
-			expect(shown()).toEqual({ ...START, "No sprint": ["Loose item"] }),
+			expect(shown()).toEqual({ ...START, Backlog: ["Loose item"] }),
 		);
 	});
 });

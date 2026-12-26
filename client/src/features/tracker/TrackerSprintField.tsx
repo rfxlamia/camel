@@ -3,13 +3,14 @@ import { useEffect, useState } from "react";
 import { useShowToast } from "../../shared/ToastContext";
 import { TrackerPropertyPicker } from "../../shared/TrackerPropertyPicker";
 import { isCompleted } from "../../shared/trackerRollup";
-import { groupName, isClosedTask } from "./sprintPlanning";
+import { isClosedTask } from "./sprintPlanning";
 import { TrackerTakeOutDialog } from "./TrackerTakeOutDialog";
-import type { TrackerProject, WorkItem } from "./trackerTypes";
+import type { TrackerProject, TrackerSprint, WorkItem } from "./trackerTypes";
 import { useProjectSprints } from "./useProjectSprints";
 import { TASK_CHANGED } from "./useTaskPlanning";
 
 const NO_SPRINT = "none";
+const nameOf = (sprint: TrackerSprint | null) => sprint?.name ?? "No sprint";
 
 const icon = <Flag size={14} className="shrink-0 text-muted" aria-hidden />;
 
@@ -28,7 +29,7 @@ export function TrackerSubtaskSprint({ workspaceId, project, item }: Props) {
 	return (
 		<p className="mt-1 flex items-center gap-1.5 text-content">
 			{icon}
-			{groupName(sprint)}
+			{nameOf(sprint)}
 		</p>
 	);
 }
@@ -61,7 +62,7 @@ export function TrackerSprintField({
 		? [null, ...sprints.filter(({ state }) => state !== "ended")].map(
 				(sprint) => ({
 					id: sprint ? String(sprint.id) : NO_SPRINT,
-					label: groupName(sprint),
+					label: nameOf(sprint),
 					selected: (sprint?.id ?? null) === sprintId,
 					hint: sprint?.state === "running" ? "Running" : undefined,
 				}),

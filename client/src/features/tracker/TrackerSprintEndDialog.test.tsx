@@ -144,12 +144,12 @@ afterEach(() => {
 });
 
 describe("ending a sprint", () => {
-	it("shows the numbers and moves open Tasks to No sprint by default (S4.1)", async () => {
+	it("shows the numbers and moves open Tasks to Backlog by default (S4.1)", async () => {
 		await open();
 		expect(inside().getByText("2 completed, 1 canceled, 2 open.")).toBeTruthy();
 		expect(
 			[...select(ALL).options].map((option) => option.textContent),
-		).toEqual(["No sprint", "Sprint 2", "New sprint"]);
+		).toEqual(["Backlog", "Sprint 2", "New sprint"]);
 		expect(select(ALL).value).toBe("none");
 		expect(select("CA-4 Task 4").selectedOptions[0].textContent).toBe(
 			"Same as above",
@@ -172,7 +172,7 @@ describe("ending a sprint", () => {
 		await open();
 		choose(ALL, "Sprint 2");
 		choose("CA-4 Task 4", "New sprint");
-		choose("CA-5 Task 5", "No sprint");
+		choose("CA-5 Task 5", "Backlog");
 		choose("CA-5 Task 5", "Same as above");
 		await confirm();
 		expect(sent()).toEqual([
@@ -196,8 +196,8 @@ describe("ending a sprint", () => {
 	it("follows live changes and keeps the choices (S4.4)", async () => {
 		const { reload } = await open();
 		choose(ALL, "New sprint");
-		choose("CA-4 Task 4", "No sprint");
-		choose("CA-5 Task 5", "No sprint");
+		choose("CA-4 Task 4", "Backlog");
+		choose("CA-5 Task 5", "Backlog");
 		items = [task(4), task(5, "completed"), task(7)];
 		await reload();
 		expect(inside().getByText("1 completed, 0 canceled, 2 open.")).toBeTruthy();
@@ -221,7 +221,7 @@ describe("ending a sprint", () => {
 		);
 		await confirm();
 		expect(inside().getByRole("alert").textContent).toBe("Choose another.");
-		choose(ALL, "No sprint");
+		choose(ALL, "Backlog");
 		await confirm();
 		expect(sent().map((body) => body.moveTo)).toEqual([62, null]);
 		expect(dialog()).toBeNull();

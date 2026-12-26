@@ -6,6 +6,8 @@
 
 **Amended · 2026-12-24** · Sprints are simpler. One "End sprint" replaces Complete and Cancel. Members change a running sprint without a confirmation, and its managers are notified instead. Turning sprint planning off hides planned sprints and keeps their Tasks. The UI says "No sprint" instead of Planning Backlog. See the [sprint specification](../spec/2026-12-24-sprint-lifecycle/sprint-lifecycle.md).
 
+**Amended · 2026-12-27** · Planning calls the open Tasks without a sprint "Backlog" again, in the group's name, its move menu and the sprint dialogs. This reverses the wording of 2026-12-24. The sprint filter of the other views and a Task's Sprint field keep "No sprint", because they also cover closed Tasks. The trade-off: the Board has a Backlog column too, so the group's empty text explains what belongs there. See the [Planning V3 specification](../spec/2026-12-27-planning-v3/planning-v3.md).
+
 ## Decision and boundaries
 
 Workspace Tasks supports daily work across projects, including work without a project. A project gives the same items a shared planning context. A support team can pull work continuously while a delivery team in the same workspace plans sprints. Neither needs to change how the other team works.
@@ -68,7 +70,7 @@ Epic → Task → Subtask is the maximum depth. Epics group outcomes with or wit
 
 ## Sprint planning and history
 
-The Board Backlog is a workflow column. The actionable Planning Backlog, shown as "No sprint", contains open, non-archived, non-deleted project Tasks without a current sprint, including in-progress work. Exclude completed and canceled items. A sprint backlog contains Tasks assigned to that sprint. Show active and planned sprint groups beside unscheduled work on the same planning page. Drag to prioritize or assign without changing Board order, status or column. Subtasks follow the Task and never add a second planning unit.
+The Board Backlog is a workflow column. The actionable Planning Backlog, shown as "Backlog", contains open, non-archived, non-deleted project Tasks without a current sprint, including in-progress work. Exclude completed and canceled items. A sprint backlog contains Tasks assigned to that sprint. Show active and planned sprint groups beside unscheduled work on the same planning page. Drag to prioritize or assign without changing Board order, status or column. Subtasks follow the Task and never add a second planning unit.
 
 | Action | Contract |
 | --- | --- |

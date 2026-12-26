@@ -155,7 +155,7 @@ describe("ended sprints on Planning", () => {
 			"CA-2FaxCanceled",
 			"OldRemoved",
 			"CA-4RefundAdded laterMoved to Sprint 3",
-			"CA-5MailMoved to No sprint",
+			"CA-5MailMoved to Backlog",
 		]);
 	});
 

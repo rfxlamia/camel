@@ -4,7 +4,7 @@ import { useShowToast } from "../../shared/ToastContext";
 import { isCanceled, isCompleted } from "../../shared/trackerRollup";
 import { FormField, Select } from "../../shared/ui";
 import { failureStatus, versionedSaveError } from "./projectSaveError";
-import { isClosedTask } from "./sprintPlanning";
+import { BACKLOG, isClosedTask } from "./sprintPlanning";
 import {
 	primaryButtonClass,
 	secondaryButtonClass,
@@ -43,7 +43,7 @@ function Destinations({
 		planned.some(({ id }) => String(id) === chosen);
 	return (
 		<>
-			<option value={NONE}>No sprint</option>
+			<option value={NONE}>{BACKLOG}</option>
 			{planned.map(({ id, name }) => (
 				<option key={id} value={id}>
 					{name}

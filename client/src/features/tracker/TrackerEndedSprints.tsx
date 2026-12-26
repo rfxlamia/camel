@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { api } from "../../api";
 import { buttonSecondaryClass, tagClass } from "../../shared/atomClasses";
 import { describeEndedEstimate, describeEndedTotal } from "./estimateTime";
+import { BACKLOG } from "./sprintPlanning";
 import { TrackerBurndown } from "./TrackerBurndown";
 import { plannedDates } from "./TrackerSprintSection";
 import { TrackerSprintTrends } from "./TrackerSprintTrends";
@@ -22,7 +23,7 @@ function outcome(task: SprintHistoryTask): string {
 	if (task.outcome === "completed") return "Completed";
 	if (task.outcome === "canceled") return "Canceled";
 	if (task.outcome === "removed") return "Removed";
-	return `Moved to ${task.destination ?? "No sprint"}`;
+	return `Moved to ${task.destination ?? BACKLOG}`;
 }
 
 function EndedSprint({

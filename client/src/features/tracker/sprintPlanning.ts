@@ -2,14 +2,20 @@
 import { isCanceled, isCompleted } from "../../shared/trackerRollup";
 import type { TrackerSprint, WorkItem } from "./trackerTypes";
 
-/** One group on Planning; "No sprint" has no sprint. */
+/** One group on Planning; the Backlog has no sprint. */
 export interface PlanningGroup {
 	sprint: TrackerSprint | null;
 	items: WorkItem[];
 }
 
+/**
+ * What Planning calls the open Tasks without a sprint. Elsewhere they are in
+ * "No sprint", because a status is called Backlog there.
+ */
+export const BACKLOG = "Backlog";
+
 export const groupName = (sprint: TrackerSprint | null) =>
-	sprint?.name ?? "No sprint";
+	sprint?.name ?? BACKLOG;
 
 /** Completed or canceled: it may not join a sprint. */
 export const isClosedTask = (item: WorkItem) =>
@@ -36,7 +42,7 @@ export function planningItems(
 		);
 }
 
-/** The sprints that have not ended, in list order, and then "No sprint". */
+/** The sprints that have not ended, in list order, and then the Backlog. */
 export function planningGroups(
 	items: WorkItem[],
 	projectId: number,

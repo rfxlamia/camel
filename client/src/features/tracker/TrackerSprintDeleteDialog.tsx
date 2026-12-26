@@ -2,6 +2,7 @@ import type { RefObject } from "react";
 import { api } from "../../api";
 import { useShowToast } from "../../shared/ToastContext";
 import { failureStatus, versionedSaveError } from "./projectSaveError";
+import { BACKLOG } from "./sprintPlanning";
 import TrackerConfirmDialog from "./TrackerConfirmDialog";
 import type { TrackerSprint } from "./trackerTypes";
 import type { useProjectSprints } from "./useProjectSprints";
@@ -41,7 +42,7 @@ export function TrackerSprintDeleteDialog({
 		<TrackerConfirmDialog
 			ariaLabel={`Delete ${name}`}
 			title={`Delete ${name}?`}
-			description={'Its tasks move to "No sprint".'}
+			description={`Its tasks move to ${BACKLOG}.`}
 			onConfirm={confirm}
 			onCancel={onClose}
 		/>

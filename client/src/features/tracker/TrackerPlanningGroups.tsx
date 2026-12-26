@@ -61,7 +61,7 @@ interface Props {
 	) => ReactNode;
 }
 
-/** The Tasks of each sprint and of "No sprint", and moving them around. */
+/** The Tasks of each sprint and of the Backlog, and moving them around. */
 export function TrackerPlanningGroups({
 	project,
 	sprints,

@@ -33,7 +33,7 @@ export interface TrackerItem {
 	epicId?: number | null;
 	/** The sprint it is in now; a Subtask reports its Task's (#409). */
 	sprintId?: number | null;
-	/** Its place on Planning in that sprint, or in "No sprint". */
+	/** Its place on Planning in that sprint, or in the Backlog. */
 	sprintPosition?: number | null;
 	startDate?: string | null;
 	endDate?: string | null;

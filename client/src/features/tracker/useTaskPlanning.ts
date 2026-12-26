@@ -124,7 +124,7 @@ export function useTaskPlanning(
 				item,
 				...siblings.slice(index),
 			];
-			// A sprint puts a Task without neighbours last; "No sprint" would not.
+			// A sprint puts a Task without neighbours last; the Backlog would not.
 			const atEnd = joins && index === siblings.length && sprintId !== null;
 			const neighbors =
 				atEnd || siblings.length === 0 ? {} : reorderNeighborBody(order, index);

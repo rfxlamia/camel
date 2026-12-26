@@ -24,7 +24,7 @@ const PROJECT = `E2E sprints ${stamp}`;
 const PLAIN = `E2E no sprints ${stamp}`;
 const PLAIN_TASK = `Plain work ${stamp}`;
 const [ONE, TWO, THREE] = ["Sprint 1", "Sprint 2", "Sprint 3"];
-const NONE = "No sprint";
+const NONE = "Backlog";
 const ALL_GROUPS = [ONE, TWO, "Payments", THREE, "Scratch", "Draft", NONE];
 
 let browser;

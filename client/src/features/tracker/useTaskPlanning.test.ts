@@ -132,14 +132,7 @@ describe("moving a Task on Planning", () => {
 			1536,
 		],
 		["to an empty sprint", "CA-1", 62, "end", {}, 1024],
-		[
-			"to the end of No sprint",
-			"CA-1",
-			null,
-			"end",
-			{ beforeKey: "CA-4" },
-			2048,
-		],
+		["to the end of Backlog", "CA-1", null, "end", { beforeKey: "CA-4" }, 2048],
 	])("sends one neighbour for a move %s", async (_name, key, sprintId, placement, neighbors, at) => {
 		place = at;
 		const { move, item } = setup([...group(), task(4, null, 1024)]);
@@ -264,7 +257,7 @@ describe("moving a Task on Planning", () => {
 		]);
 	});
 
-	it("numbers No sprint like the server when the Task before has no place", async () => {
+	it("numbers Backlog like the server when the Task before has no place", async () => {
 		const { move, order, item } = setup([
 			task(1, null, null),
 			task(2, null, null),

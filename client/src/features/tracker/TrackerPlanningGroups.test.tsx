@@ -185,7 +185,7 @@ async function open(url = "/") {
 		</MemoryRouter>,
 	);
 	await (sprintsEnabled
-		? screen.findByRole("region", { name: "No sprint" })
+		? screen.findByRole("region", { name: "Backlog" })
 		: screen.findByRole("region", { name: "Open tasks" }));
 }
 const group = (name: string) => within(screen.getByRole("region", { name }));
@@ -216,9 +216,9 @@ describe("Tasks in sprints on Planning", () => {
 		await open();
 		expect(tasksIn("Sprint 1")).toEqual(["CA-1", "CA-2"]);
 		expect(tasksIn("Sprint 2")).toEqual(["CA-5"]);
-		expect(tasksIn("No sprint")).toEqual(["CA-3"]);
+		expect(tasksIn("Backlog")).toEqual(["CA-3"]);
 		expect(group("Sprint 1").getByText("2 tasks")).toBeTruthy();
-		expect(group("No sprint").getByText("1 task")).toBeTruthy();
+		expect(group("Backlog").getByText("1 task")).toBeTruthy();
 	});
 
 	it("shows the same columns in every group", async () => {
@@ -248,7 +248,7 @@ describe("Tasks in sprints on Planning", () => {
 		// An Epic that is not here is not the same as none.
 		expect(row("CA-2")).toContain("Epic:…");
 		expect(row("CA-3")).toMatch(/Epic:.*none.*Assignee:.*nobody$/);
-		for (const name of ["Sprint 1", "No sprint"])
+		for (const name of ["Sprint 1", "Backlog"])
 			expect(group(name).getByText("Status")).toBeTruthy();
 		expect(screen.queryByText("Estimate")).toBeNull();
 	});
@@ -277,7 +277,7 @@ describe("Tasks in sprints on Planning", () => {
 	it("shows no sprints and no move buttons while planning is off (S8.4)", async () => {
 		sprintsEnabled = false;
 		await open();
-		expect(screen.queryByRole("region", { name: "No sprint" })).toBeNull();
+		expect(screen.queryByRole("region", { name: "Backlog" })).toBeNull();
 		expect(
 			screen.queryByRole("button", { name: /^(Move|Reorder) CA/ }),
 		).toBeNull();
@@ -294,7 +294,7 @@ describe("Tasks in sprints on Planning", () => {
 		await waitFor(() =>
 			expect(tasksIn("Sprint 1")).toEqual(["CA-1", "CA-2", "CA-3"]),
 		);
-		expect(tasksIn("No sprint")).toEqual([]);
+		expect(tasksIn("Backlog")).toEqual([]);
 		expect(apiMock.moveTaskInSprint.mock.calls).toEqual([
 			[7, "CA-3", { version: 1, sprintId: 61, fromSprintId: null }],
 		]);
@@ -303,8 +303,8 @@ describe("Tasks in sprints on Planning", () => {
 			screen.getByText(/^$|^CA-\d+ moved/, { selector: "p[role=status]" })
 				.textContent,
 		).toBe("CA-3 moved to Sprint 1, place 3 of 3.");
-		await choose("CA-3", "Move to No sprint");
-		await waitFor(() => expect(tasksIn("No sprint")).toEqual(["CA-3"]));
+		await choose("CA-3", "Move to Backlog");
+		await waitFor(() => expect(tasksIn("Backlog")).toEqual(["CA-3"]));
 	});
 
 	it("orders Tasks through the menu (S2.3)", async () => {
@@ -312,7 +312,7 @@ describe("Tasks in sprints on Planning", () => {
 		expect((await choices("CA-2")).map((el) => el.textContent)).toEqual([
 			"Move up",
 			"Move to Sprint 2",
-			"Move to No sprint",
+			"Move to Backlog",
 		]);
 		fireEvent.click(mover("CA-2"));
 		await choose("CA-2", "Move up");
@@ -344,17 +344,17 @@ describe("Tasks in sprints on Planning", () => {
 		await open();
 		expect((await choices("CA-1")).map((el) => el.textContent)).toEqual([
 			"Move down",
-			"Move to No sprint",
+			"Move to Backlog",
 		]);
 		fireEvent.click(mover("CA-1"));
-		await choose("CA-1", "Move to No sprint");
+		await choose("CA-1", "Move to Backlog");
 		await waitFor(() => expect(tasksIn("Sprint 1")).toEqual(["CA-2"]));
-		expect(tasksIn("No sprint")).toEqual(["CA-3"]);
-		expect(document.activeElement?.textContent).toBe("No sprint");
+		expect(tasksIn("Backlog")).toEqual(["CA-3"]);
+		expect(document.activeElement?.textContent).toBe("Backlog");
 		expect(
 			screen.getByText(/^$|^CA-\d+ moved/, { selector: "p[role=status]" })
 				.textContent,
-		).toBe("CA-1 moved to No sprint.");
+		).toBe("CA-1 moved to Backlog.");
 	});
 
 	it("drops completed Tasks from a sprint that starts, without a live event", async () => {
@@ -376,7 +376,7 @@ describe("Tasks in sprints on Planning", () => {
 			new ApiError("This sprint has ended.", 409, "sprint_ended"),
 		);
 		await choose("CA-3", "Move to Sprint 2");
-		await waitFor(() => expect(tasksIn("No sprint")).toEqual(["CA-3"]));
+		await waitFor(() => expect(tasksIn("Backlog")).toEqual(["CA-3"]));
 		expect(tasksIn("Sprint 2")).toEqual([]);
 		expect(mockShowToast).toHaveBeenCalledWith(
 			"This sprint has ended.",
@@ -395,7 +395,7 @@ describe("Tasks in sprints on Planning", () => {
 		apiMock.listWorkItems.mockRejectedValue(new TypeError("offline"));
 		await choose("CA-3", "Move to Sprint 2");
 		await waitFor(() => expect(mockShowToast).toHaveBeenCalledTimes(1));
-		expect(tasksIn("No sprint")).toEqual(["CA-3"]);
+		expect(tasksIn("Backlog")).toEqual(["CA-3"]);
 	});
 
 	it("follows live changes of both kinds of Task (S10.1)", async () => {
@@ -409,10 +409,10 @@ describe("Tasks in sprints on Planning", () => {
 		await waitFor(() => expect(tasksIn("Sprint 2")).toEqual(["CA-1"]));
 		await live("card", "card.updated", { key: "CA-2" });
 		await waitFor(() => expect(tasksIn("Sprint 1")).toEqual([]));
-		expect(tasksIn("No sprint")).toContain("CA-2");
+		expect(tasksIn("Backlog")).toContain("CA-2");
 	});
 
-	it("shows a deleted sprint's Tasks under No sprint, and moves focus out of a lost menu", async () => {
+	it("shows a deleted sprint's Tasks under Backlog, and moves focus out of a lost menu", async () => {
 		await open();
 		await choices("CA-1");
 		sprints = sprints.slice(1);
@@ -424,7 +424,7 @@ describe("Tasks in sprints on Planning", () => {
 		}));
 		await live("tracker", "tracker.project.updated");
 		await waitFor(() =>
-			expect(tasksIn("No sprint")).toEqual(["CA-1", "CA-2", "CA-3"]),
+			expect(tasksIn("Backlog")).toEqual(["CA-1", "CA-2", "CA-3"]),
 		);
 		expect(screen.queryByRole("region", { name: "Sprint 1" })).toBeNull();
 		expect(screen.queryByRole("menu")).toBeNull();
@@ -463,11 +463,11 @@ describe("Planning under an Epic filter (#602)", () => {
 
 	it("shows the matching Tasks of every group and counts all", async () => {
 		await open("/?epic=40");
-		expect(tasksIn("No sprint")).toEqual(["CA-3", "CA-5"]);
+		expect(tasksIn("Backlog")).toEqual(["CA-3", "CA-5"]);
 		expect(tasksIn("Sprint 1")).toEqual([]);
 		expect(group("Sprint 1").getByText("No matching tasks")).toBeTruthy();
 		expect(group("Sprint 1").getByText("0 of 1 task")).toBeTruthy();
-		expect(group("No sprint").getByText("2 of 3 tasks")).toBeTruthy();
+		expect(group("Backlog").getByText("2 of 3 tasks")).toBeTruthy();
 		expect(group("Sprint 2").getByText("No tasks yet.")).toBeTruthy();
 		expect(screen.queryByText("No tasks match these filters.")).toBeNull();
 	});
@@ -475,17 +475,17 @@ describe("Planning under an Epic filter (#602)", () => {
 	it("keeps the hidden Tasks in order when one moves past them (R2.8)", async () => {
 		await open("/?epic=40");
 		await choose("CA-5", "Move up");
-		expect(tasksIn("No sprint")).toEqual(["CA-5", "CA-3"]);
+		expect(tasksIn("Backlog")).toEqual(["CA-5", "CA-3"]);
 		fireEvent.click(screen.getByRole("button", { name: "Clear epic filter" }));
-		expect(tasksIn("No sprint")).toEqual(["CA-5", "CA-3", "CA-4"]);
+		expect(tasksIn("Backlog")).toEqual(["CA-5", "CA-3", "CA-4"]);
 	});
 
 	it("goes just below the next shown Task on Move down (R2.8)", async () => {
 		await open("/?epic=40");
 		await choose("CA-3", "Move down");
-		expect(tasksIn("No sprint")).toEqual(["CA-5", "CA-3"]);
+		expect(tasksIn("Backlog")).toEqual(["CA-5", "CA-3"]);
 		fireEvent.click(screen.getByRole("button", { name: "Clear epic filter" }));
-		expect(tasksIn("No sprint")).toEqual(["CA-4", "CA-5", "CA-3"]);
+		expect(tasksIn("Backlog")).toEqual(["CA-4", "CA-5", "CA-3"]);
 	});
 
 	it("says that nothing matches and offers to clear", async () => {
@@ -495,7 +495,7 @@ describe("Planning under an Epic filter (#602)", () => {
 		const clear = screen.getByRole("button", { name: "Clear filters" });
 		clear.focus();
 		fireEvent.click(clear);
-		expect(tasksIn("No sprint")).toEqual(["CA-3"]);
+		expect(tasksIn("Backlog")).toEqual(["CA-3"]);
 		expect(document.activeElement?.textContent).toBe("Sprint 1");
 	});
 
@@ -520,7 +520,7 @@ describe("taking a completed Task out of a running sprint (S3.7b)", () => {
 
 	it("asks first, and a cancel changes nothing", async () => {
 		await open();
-		await choose("CA-1", "Move to No sprint");
+		await choose("CA-1", "Move to Backlog");
 		expect(document.activeElement?.textContent).toBe("Cancel");
 		const described = document.activeElement?.getAttribute("aria-describedby");
 		expect(document.getElementById(described ?? "")?.textContent).toMatch(
@@ -535,7 +535,7 @@ describe("taking a completed Task out of a running sprint (S3.7b)", () => {
 
 	it("takes it out once that is confirmed", async () => {
 		await open();
-		await choose("CA-1", "Move to No sprint");
+		await choose("CA-1", "Move to Backlog");
 		await answer("Take out");
 		expect(question()).toBeNull();
 		expect(apiMock.moveTaskInSprint.mock.calls).toEqual([
@@ -546,7 +546,7 @@ describe("taking a completed Task out of a running sprint (S3.7b)", () => {
 			],
 		]);
 		expect(tasksIn("Sprint 1")).toEqual(["CA-2"]);
-		expect(document.activeElement?.textContent).toBe("No sprint");
+		expect(document.activeElement?.textContent).toBe("Backlog");
 	});
 
 	it("asks nothing for an open or a canceled Task, or a new order", async () => {
@@ -560,7 +560,7 @@ describe("taking a completed Task out of a running sprint (S3.7b)", () => {
 		await open();
 		await choose("CA-1", "Move down");
 		for (const key of ["CA-2", "CA-4"]) {
-			await choose(key, "Move to No sprint");
+			await choose(key, "Move to Backlog");
 			expect(screen.queryByRole("dialog")).toBeNull();
 		}
 		await waitFor(() =>
@@ -570,7 +570,7 @@ describe("taking a completed Task out of a running sprint (S3.7b)", () => {
 
 	it("drops the question for good when the Task is reopened meanwhile", async () => {
 		await open();
-		await choose("CA-1", "Move to No sprint");
+		await choose("CA-1", "Move to Backlog");
 		items[0] = { ...items[0], status: backlog, version: 2 };
 		await live("tracker", "tracker.project.updated");
 		await waitFor(() => expect(question()).toBeNull());
@@ -589,7 +589,7 @@ describe("taking a completed Task out of a running sprint (S3.7b)", () => {
 
 	it("drops the question when the sprint ends meanwhile", async () => {
 		await open();
-		await choose("CA-1", "Move to No sprint");
+		await choose("CA-1", "Move to Backlog");
 		sprints = [{ ...sprints[0], state: "ended" }, sprints[1]];
 		items[0] = { ...items[0], sprintId: null, sprintPosition: null };
 		await live("tracker", "tracker.project.updated");
@@ -843,9 +843,7 @@ describe("dragging Tasks on Planning", () => {
 it("starts a new Task in a sprint or in none (S2.8)", async () => {
 	await open();
 	fireEvent.click(screen.getByRole("button", { name: "Add task to Sprint 2" }));
-	fireEvent.click(
-		screen.getByRole("button", { name: "Add task to No sprint" }),
-	);
+	fireEvent.click(screen.getByRole("button", { name: "Add task to Backlog" }));
 	expect(onAddTask.mock.calls).toEqual([
 		[sprints[1], undefined],
 		[null, undefined],
@@ -874,7 +872,7 @@ describe("time estimates on Planning (#410)", () => {
 		expect(row("CA-3")).toContain("Not estimated");
 		expect(text("Sprint 1")).toContain("1h 30m, 1 not fully estimated");
 		expect(text("Sprint 2")).toContain("Nothing estimated");
-		expect(text("No sprint")).toContain("Nothing estimated");
+		expect(text("Backlog")).toContain("Nothing estimated");
 	});
 
 	it("shows it without sprints too", async () => {
