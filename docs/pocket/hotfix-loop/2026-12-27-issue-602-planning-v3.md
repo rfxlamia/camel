@@ -31,7 +31,7 @@
 | C1 | 1 | Epic drawer opened from the Epic section: title, description, state, saving, conflict and exit rules | — | AC6, AC7 | DONE | 3bbe72c2 |
 | C2 | 1 | Drawer progress, tasks, Add task, Convert, Move, Delete; the Edit dialog and section actions go | — | AC6, AC7 | DONE | b2412ebe |
 | C3 | 2 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | DONE | 9520cf8e |
-| C4 | 3 | Groups with columns: rows, headers, overflow menu, Sprint progress | — | AC1 | TODO | — |
+| C4 | 3 | Groups with columns: rows, headers, overflow menu, Sprint progress | — | AC1 | DONE | 3bd563ef |
 | C11 | 3 | One list only: Backlog wording and ADR amendment, sprints-off group; Epic sections go | AC1 | AC9 | TODO | — |
 | C5 | 4 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
 | C6 | 4 | Sprint capacity route and header bar | AC2 | — | TODO | — |
@@ -117,6 +117,29 @@
 - 2026-12-27 Pull request 2, second round on ce33a313 (code 7fa9fae7). `./scripts/test-gate.sh` exit 0: client 4298, server 2069, scripts 192. Audit round 2: PASS for AC3, AC6 and AC7. End-to-end: convert-work 2, subtasks 8, planning-epics 7 pass. The first planning-epics run failed 5 of 7, because three suites in a row used up the auth rate limit and `/me` answered 429; alone it passed. Filed as #619.
 - 2026-12-27 For AC11: closing the drawer calls `focus()` without `preventScroll`, so an opener that is off screen can scroll the list. Check it end to end.
 - 2026-12-27 C4 split into C4 and C11, because one plan would pass five bullets.
+- 2026-12-27 Pull request 2 merged as 8bff5aaf.
+- 2026-12-27 C4 plan round 1: BLOCKED, the end-to-end suites were missing. Round 2 by a fresh reviewer: APPROVED, warnings adopted.
+
+C4 is split, because one plan would pass five bullets. C4: the groups become tables. C11: one list only (Epic sections go, "Backlog" wording with the ADR amendment, the "Open tasks" group with sprints off). Both ship in pull request 3; C4 only advances AC1; C11 completes it, and the ledger table says so. If pull request 3 passes 20 files, C11 ships as its own pull request.
+
+### C4 plan: groups with columns
+
+**What.** With sprints on, every group on Planning shows the same columns, a whole-group count and a short header (R1.3, R1.6, R1.7, R1.8, R1.10).
+
+**Where and how.** `client/src/features/tracker/`:
+1. *Row.* `TrackerPlanningRow.tsx` lays its Link out as a CSS grid: status, key, title, Epic (`EpicMark` plus title, or a muted dash with the text "No Epic" for screen readers), estimate (only when on), assignee (`UserAvatar` plus name on wide screens, or "Unassigned" for screen readers). Phase leaves the row; the design has no phase column. The list stays `ul`/`li`, so drag, focus and menus keep working. The title cell carries `data-task-title` for the end-to-end suites. Epic, estimate and assignee cells start with an `sr-only` label ("Epic:", "Estimate:", "Assignee:"), and the name of an assignee stays `sr-only` where it is not shown. Several assignees show their avatars side by side, as in the List. One exported grid class, with a second template for estimates off, is shared with the column labels, which are `aria-hidden`. The label row has fixed-width spacers for the drag handle and the menu button, and a row without a menu keeps an empty spacer. The grid starts at `@3xl/project`; below it the cells wrap as they do today, and C8 owns the narrow layout.
+2. *Header.* `TrackerPlanningGroupHeading.tsx` takes the shown and the whole items: "5 tasks", or "2 of 5 tasks" under a filter, plus "1 of 3 done" for sprints, counted with the shared `rollup`, as the Epic drawer does. The `describeTotal` text stays until C6. Header area on `primary-100`. A chevron button beside the name collapses the group's rows for this visit; the state lives in `TrackerPlanningGroups` by group key, and the chevron sits outside the `h3`. Drag and the drop area get a list in which a collapsed group is empty, so mouse and keyboard can drop at its end; the messages "No matching tasks" and "No tasks match these filters" keep using the filtered list.
+3. *Actions.* `TrackerSprintSection.tsx` keeps Start and End as buttons. Edit, Ask for estimates and Delete become `TrackerPlanningMenu` choices behind one "More actions for <sprint>" button. Dialogs give focus back to that button through `document.activeElement`, so the menu focuses its button before it runs a choice, as the row menu does.
+4. *Sprint progress.* `TrackerRunningSprintFigures` sits behind a closed disclosure button and mounts only when open.
+5. *Size.* `TrackerPlanningGroups.tsx` is at 298 lines: its row list and the "nothing matches" line move to `TrackerPlanningTasks.tsx`. Epics reach the row as a map by id.
+6. *End-to-end suites.* `scripts/e2e/serial/sprints.e2e.mjs` and `scripts/e2e/serial/estimates.e2e.mjs` read the title through `data-task-title`, open the menu before Edit, Delete and Ask for estimates, open Sprint progress before the report, and match status and title in the new order. Both run before the chunk is done.
+
+**Test first.** Row cells including no Epic, no assignee and estimates off (`TrackerPlanningGroups.test.tsx`); "2 of 5 tasks" with whole-group totals; collapse keeps actions, shows no false empty message and takes a keyboard drop; menu by keyboard, members see none, focus returns after Edit and Delete dialogs; figures load only after opening Sprint progress; a sprint load failure shows Try again and no Backlog (`TrackerSprintsPanel.test.tsx`).
+
+**Not here.** Capacity bar (C6), changing the Epic in the cell (C7), inline add and narrow layout (C8).
+
+**Adopted from review round 2 (APPROVED).** The Epic cell reads "No Epic" only when the task has none; an Epic that is not loaded shows "…". The sprint heading reaches `TrackerSprintSection` as one prebuilt node, so `TrackerSprintsPanel.tsx` stays under 300 lines. Tests for absent actions open the menu first. The sprints suite opens Sprint progress in both sessions, and again after a sprint ends. All tracks but title and Epic have a fixed width, the breakpoints are `/project` container variants, the status name stays text, "n of m done" is left out when `rollup` has no figure, and group names use `text-md`.
+- 2026-12-27 C4 DONE at 3bd563ef. Focused tests: `TrackerPlanningGroups` 45, `TrackerSprintsPanel` 34, `TrackerPlanningPanel` 22, `TrackerProjectPage` 196. End-to-end: sprints 9, estimates 9. `make check` and `make typecheck` clean. Seen in the browser.
 
 ## Amendments
 
