@@ -158,6 +158,7 @@ C4 is split, because one plan would pass five bullets. C4: the groups become tab
 - 2026-12-27 C5 DONE at a77d1139. Focused tests as in AC4, and `EpicFilter` 12, `TrackerSprintsPanel` 36, `TrackerEndedSprints` 9, `epicMove` 9, `TrackerSprintEndDialog` 11. `make check` and `make typecheck` clean. Seen in the browser. The people for the filter come from their own `usePlanningPeople.ts`, so that the filter's hook needs no request.
 - 2026-12-27 Pull request 5, C5 at a77d1139: audit PASS (AC4 met). Code review: PASS, two missing tests. Bug hunt: one Low, reproduced with a failing test. C15 plan: APPROVED in round 1.
 - 2026-12-27 C15 DONE at 7392abb4. Focused tests: `TrackerPlanningPanel` 24, `TrackerPlanningGroups` 49. `make check` and `make typecheck` clean.
+- 2026-12-27 Pull request 5: `make test-gate` exit 0 at 6cf5f185 (last code commit 7392abb4): server 2069, client 4324, scripts 192. End-to-end sprints 9, estimates 9, planning-epics 7, subtasks 8. Second audit after C15: PASS, AC4 met.
 
 ### C12 plan: hardening of the Planning groups
 
