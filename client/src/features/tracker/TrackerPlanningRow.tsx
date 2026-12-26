@@ -116,7 +116,7 @@ export function TrackerPlanningRow({
 				<span className="text-muted text-xs tabular-nums">{item.key}</span>
 				<span
 					data-task-title
-					className="min-w-0 grow basis-40 text-content wrap-anywhere"
+					className="order-first min-w-0 basis-full text-content wrap-anywhere @min-[48rem]/project:order-none"
 				>
 					{item.title}
 				</span>
@@ -142,7 +142,9 @@ export function TrackerPlanningRow({
 						<EstimateNote item={item} />
 					</span>
 				)}
-				<span className="flex min-w-0 items-center gap-1.5 text-muted text-xs">
+				<span
+					className={`flex min-w-0 items-center gap-1.5 text-muted text-xs ${item.assignees.length > 1 ? "flex-wrap" : ""}`}
+				>
 					<span className="sr-only">Assignee:</span>
 					{item.assignees.length === 0 && <Nothing>nobody</Nothing>}
 					{item.assignees.map(({ id, displayName }) => (

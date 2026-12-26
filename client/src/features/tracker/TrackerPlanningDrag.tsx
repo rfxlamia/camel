@@ -52,6 +52,9 @@ function findDrop(groups: PlanningGroup[], overId: string | undefined) {
 }
 
 interface Props {
+	/** Every Task that can be dragged, also those of a closed group. */
+	items: WorkItem[];
+	/** Where Tasks can go. */
 	groups: PlanningGroup[];
 	/** `over` is null for a drop on the group itself: last in it. */
 	onDrop: (item: WorkItem, group: PlanningGroup, over: string | null) => void;
@@ -59,7 +62,12 @@ interface Props {
 }
 
 /** Drag and drop between and inside the groups on Planning. */
-export function TrackerPlanningDrag({ groups, onDrop, children }: Props) {
+export function TrackerPlanningDrag({
+	items,
+	groups,
+	onDrop,
+	children,
+}: Props) {
 	const [dragged, setDragged] = useState<string | null>(null);
 	const sensors = useSensors(
 		useSensor(PointerSensor),
@@ -67,8 +75,7 @@ export function TrackerPlanningDrag({ groups, onDrop, children }: Props) {
 			coordinateGetter: sortableKeyboardCoordinates,
 		}),
 	);
-	const itemOf = (key: string | null) =>
-		groups.flatMap((group) => group.items).find((item) => item.key === key);
+	const itemOf = (key: string | null) => items.find((item) => item.key === key);
 	const draggedItem = itemOf(dragged);
 
 	const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -76,7 +83,10 @@ export function TrackerPlanningDrag({ groups, onDrop, children }: Props) {
 		const item = itemOf(String(active.id));
 		const drop = findDrop(groups, over ? String(over.id) : undefined);
 		if (!item || !drop || drop.over?.key === item.key) return;
-		if (!drop.over && drop.group.items.includes(item)) return;
+		// On its own group itself, which shows no Tasks while it is closed.
+		const sameGroup =
+			(item.sprintId ?? null) === (drop.group.sprint?.id ?? null);
+		if (!drop.over && sameGroup) return;
 		onDrop(item, drop.group, drop.over?.key ?? null);
 	};
 

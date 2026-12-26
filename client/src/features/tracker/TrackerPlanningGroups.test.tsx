@@ -264,6 +264,9 @@ describe("Tasks in sprints on Planning", () => {
 		expect(group("Sprint 1").getByText("2 tasks")).toBeTruthy();
 		expect(group("Sprint 1").getByText("0 of 2 done")).toBeTruthy();
 		expect(group("Sprint 1").queryByText(/No tasks yet/)).toBeNull();
+		for (const name of ["Start Sprint 1", "More actions for Sprint 1"]) {
+			expect(group("Sprint 1").getByRole("button", { name })).toBeTruthy();
+		}
 		await choose("CA-3", "Move to Sprint 1");
 		expect(group("Sprint 1").getByText("3 tasks")).toBeTruthy();
 		expect(document.activeElement?.textContent).toBe("Sprint 1");
@@ -778,6 +781,28 @@ describe("dragging Tasks on Planning", () => {
 		]);
 	});
 
+	it("still moves a Task whose group is closed during the drag", async () => {
+		items = [task(1, { sprintId: 61, sprintPosition: 1024 })];
+		await open();
+		await press(handle("CA-1"), "Space");
+		await press(handle("CA-1"), "ArrowDown");
+		expect(screen.getByText("CA-1 is over Sprint 2.")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Tasks of Sprint 1" }));
+		await press(document.body, "Space");
+		expect(sent()).toEqual([
+			["CA-1", { version: 1, sprintId: 62, fromSprintId: 61 }],
+		]);
+	});
+
+	it("leaves a Task alone that is dropped on its own closed group", async () => {
+		items = [task(1, { sprintId: 61, sprintPosition: 1024 })];
+		await open();
+		await press(handle("CA-1"), "Space");
+		fireEvent.click(screen.getByRole("button", { name: "Tasks of Sprint 1" }));
+		await press(document.body, "Space");
+		expect(sent()).toEqual([]);
+	});
+
 	it("moves with the keyboard and says where it is", async () => {
 		await open();
 		await press(handle("CA-1"), "Space");
@@ -816,6 +841,7 @@ describe("time estimates on Planning (#410)", () => {
 
 	it("shows each Task's estimate and the total of each group", async () => {
 		await open();
+		expect(screen.getAllByText("Estimate").length).toBeGreaterThan(0);
 		expect(row("CA-1")).toContain("1h 30m so far, 1 not estimated");
 		expect(row("CA-2")).toContain("0m");
 		expect(row("CA-3")).toContain("Not estimated");

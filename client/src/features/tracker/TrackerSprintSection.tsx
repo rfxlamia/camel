@@ -7,6 +7,7 @@ import {
 } from "../../shared/atomClasses";
 import { formatDateRange } from "../../shared/trackerUtils";
 import { itemEstimate } from "./estimateTime";
+import { focusPage } from "./focusPage";
 import { PlanningMenuButton } from "./PlanningMenuButton";
 import { isClosedTask } from "./sprintPlanning";
 import type { TrackerSprint, WorkItem } from "./trackerTypes";
@@ -117,6 +118,12 @@ export function TrackerSprintSection({
 						)}
 						<PlanningMenuButton
 							label={`More actions for ${sprint.name}`}
+							onLost={() =>
+								// After React has taken the sprint and its menu out.
+								queueMicrotask(() => {
+									if (document.activeElement === document.body) focusPage();
+								})
+							}
 							choices={[
 								{ id: "edit", label: "Edit", onChoose: onEdit },
 								...(canAsk

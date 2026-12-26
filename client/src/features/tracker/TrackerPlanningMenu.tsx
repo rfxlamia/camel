@@ -43,6 +43,14 @@ export function TrackerPlanningMenu({
 	useEffect(() => {
 		if (placed) menuItems(panelRef.current)[0]?.focus();
 	}, [placed]);
+	// A live change can take the focused entry away, or move it.
+	const offered = choices.map(({ id }) => id).join();
+	useEffect(() => {
+		if (!placed || !offered) return;
+		if (document.activeElement === document.body) {
+			menuItems(panelRef.current)[0]?.focus();
+		}
+	}, [placed, offered]);
 
 	return createPortal(
 		<div

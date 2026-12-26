@@ -364,6 +364,33 @@ describe("sprints on Planning", () => {
 		await waitFor(() => expect(document.activeElement).toBe(more));
 	});
 
+	it("keeps the focus when a sprint goes away under its open menu", async () => {
+		const main = document.createElement("main");
+		main.id = "main-content";
+		main.tabIndex = -1;
+		document.body.append(main);
+		const { reload } = await open();
+		const [edit] = actions("Sprint 1");
+		await waitFor(() => expect(document.activeElement).toBe(edit));
+		stored = stored.filter(({ id }) => id !== 61);
+		await reload();
+		expect(screen.queryByRole("menu")).toBeNull();
+		await waitFor(() => expect(document.activeElement).toBe(main));
+		main.remove();
+	});
+
+	it("keeps the focus in an open menu that loses the focused entry", async () => {
+		const { reload } = await open();
+		const [edit, remove] = actions("Sprint 1");
+		await waitFor(() => expect(document.activeElement).toBe(edit));
+		fireEvent.keyDown(edit, { key: "ArrowDown" });
+		expect(document.activeElement).toBe(remove);
+		stored[0] = { ...stored[0], state: "running", version: 2 };
+		await reload();
+		expect(remove.isConnected).toBe(false);
+		expect(document.activeElement).toBe(edit);
+	});
+
 	it("makes only the next start the main action", async () => {
 		await open();
 		const primary = (name: string) =>

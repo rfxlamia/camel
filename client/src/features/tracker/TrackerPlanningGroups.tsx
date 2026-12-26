@@ -249,7 +249,7 @@ export function TrackerPlanningGroups({
 					}}
 				/>
 			)}
-			<TrackerPlanningDrag groups={dropGroups} onDrop={drop}>
+			<TrackerPlanningDrag items={items} groups={dropGroups} onDrop={drop}>
 				{groups.map(({ sprint, items: all }, index) => {
 					const { heading, tasks } = parts(index);
 					return (
