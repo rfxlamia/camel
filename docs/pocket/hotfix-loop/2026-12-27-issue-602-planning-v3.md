@@ -152,6 +152,7 @@ C4 is split, because one plan would pass five bullets. C4: the groups become tab
 - 2026-12-27 Pull request 4, C11 at a1f56f3e: audit PASS on the clauses of AC1 and AC9 in its scope. Code review: PASS. Bug hunt: one Low, reproduced on `main` too and filed as #622 (focus is lost when sprint planning is switched elsewhere).
 - 2026-12-27 End-to-end `sprints` failed at 0dea19a0 in one step, and the next step because of it: after the click on List, Planning is still on screen for a moment and now shows the task title too. The product is right. C14 plan (APPROVED in round 1): the suite waits until the region "Open tasks" is gone. The gate at 0dea19a0 failed to load two client files, because a shared Vitest cache was rewritten by another run; it is repeated on C14.
 - 2026-12-27 The filter alone changes about 18 files, so there are seven pull requests: C5 is 5, C13 and C6 are 6, C7 and C8 are 7. The scope is unchanged.
+- 2026-12-27 Pull request 4: `make test-gate` exit 0 at bd2a55c0 (last code commit 35891936): server 2069, client 4302, scripts 192. End-to-end sprints 9 and convert-work 2 on that commit; estimates 9, planning-epics 7, subtasks 8 at 0dea19a0, with the same product code. Second audit after C14: PASS.
 
 ### C12 plan: hardening of the Planning groups
 
