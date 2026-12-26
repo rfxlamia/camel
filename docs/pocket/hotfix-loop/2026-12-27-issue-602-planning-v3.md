@@ -14,11 +14,11 @@
 |----|-----------|--------|----------|
 | AC1 | With sprints on, each task shows in exactly one group (running and planned sprints, then Backlog, which replaces "No sprint" there, in move menus, announcements and sprint dialogs). Every group has the columns status, key, title, Epic (colored icon and text), estimate (when on) and assignee. Counts use the whole group and read "n of m tasks" under a filter. Start and End sprint stay visible to managers. Edit, Ask for estimates and Delete are in a keyboard-operable overflow menu. Sprint progress and ended sprints stay available. A sprint load failure shows Try again (R1.1, R1.3, R1.6 to R1.8, R1.10; the Add a task of R1.6 belongs to AC8). | FAILING | — |
 | AC2 | Each sprint header shows planned hours and completion as separate figures. The "12 / 24 h" bar shows for planned and running sprints only under R1.5. Zero available time reads "12 h planned, no time available". Other cases, including a failed request, show planned hours without a bar. Unestimated open tasks are counted in the header. A stale bar is not shown as current (R1.4, R1.5, R1.9). | FAILING | — |
-| AC3 | All epics opens a picker with All epics, No epic, Recent, all other Epics, New epic and Manage epics. It searches title and key. Several choices match any of them across groups. The trigger shows the name or count, with a clear action. No match and no Epics have different messages (R2.1 to R2.7, R2.9). A multi-value or No epic filter never guesses an Epic in the full create form, and never assigns a Done Epic (R2.5). | FAILING | — |
+| AC3 | All epics opens a picker with All epics, No epic, Recent, all other Epics, New epic and Manage epics. It searches title and key. Several choices match any of them across groups. The trigger shows the name or count, with a clear action. No match and no Epics have different messages (R2.1 to R2.7, R2.9). A multi-value or No epic filter never guesses an Epic in the full create form, and never assigns a Done Epic (R2.5). | PASS | 7fa9fae7, audit round 2 of pull request 2 |
 | AC4 | Status and assignee filters combine with the Epic filter in Planning only. Reordering or dropping under a filter keeps the relative order of hidden tasks. A filter without results differs from an empty project (R2.8, R3.1 to R3.3). | FAILING | — |
 | AC5 | A task's Epic cell opens a searchable picker with No epic. Changing the Epic keeps the sprint and place, moving between sprints keeps the Epic, and a task that leaves the filter gives a toast and moves focus (R4.1 to R4.4). A refused or failed change restores the old value and says so. | FAILING | — |
-| AC6 | An Epic's overflow button opens a right drawer without changing filters. It has progress, linked tasks, Add task, Show in Planning, Convert, Move and Delete. Escape returns focus and leaves the scroll position (R5.1, R5.2, R5.6 to R5.11). Manage epics opens the drawer with a searchable list of all Epics and a Back button (R5.10). | FAILING | — |
-| AC7 | Title, description and state are edited in the drawer. Saves run one at a time. Failure and conflict are visible, keep the draft and offer Try again. No exit loses unsaved text silently (R5.3 to R5.5, R5.7). | FAILING | — |
+| AC6 | An Epic's overflow button opens a right drawer without changing filters. It has progress, linked tasks, Add task, Show in Planning, Convert, Move and Delete. Escape returns focus and leaves the scroll position (R5.1, R5.2, R5.6 to R5.11). Manage epics opens the drawer with a searchable list of all Epics and a Back button (R5.10). | PASS | 7fa9fae7, audit round 2 of pull request 2 |
+| AC7 | Title, description and state are edited in the drawer. Saves run one at a time. Failure and conflict are visible, keep the draft and offer Try again. No exit loses unsaved text silently (R5.3 to R5.5, R5.7). | PASS | 7fa9fae7, audit round 2 of pull request 2 |
 | AC8 | Add a task in a group takes its sprint, and an Epic only under R7.2. Enter saves and keeps focus, Escape leaves, failures keep each title, and the full form stays reachable (R7.1 to R7.8). | FAILING | — |
 | AC9 | With sprints off, every open task, including those in hidden planned sprints, shows in one group without reordering, and Epics stay reachable. Permissions, task eligibility, Done Epic rules, explicit Epic completion and progress rules are unchanged (R1.2, R5.6, R5.8). | FAILING | — |
 | AC10 | Under 768 px the picker, Filter and drawer are sheets, and rows put the title and Epic first, without sideways scrolling at 375 px. Every action works by keyboard and touch without dragging (R8.1 to R8.3). | FAILING | — |
@@ -31,7 +31,8 @@
 | C1 | 1 | Epic drawer opened from the Epic section: title, description, state, saving, conflict and exit rules | — | AC6, AC7 | DONE | 3bbe72c2 |
 | C2 | 1 | Drawer progress, tasks, Add task, Convert, Move, Delete; the Edit dialog and section actions go | — | AC6, AC7 | DONE | b2412ebe |
 | C3 | 2 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | DONE | 9520cf8e |
-| C4 | 3 | One list: columns, headers, overflow, Backlog wording and ADR amendment, sprints-off group; Epic sections go | AC1 | AC9 | TODO | — |
+| C4 | 3 | Groups with columns: rows, headers, overflow menu, Sprint progress | — | AC1 | TODO | — |
+| C11 | 3 | One list only: Backlog wording and ADR amendment, sprints-off group; Epic sections go | AC1 | AC9 | TODO | — |
 | C5 | 4 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
 | C6 | 4 | Sprint capacity route and header bar | AC2 | — | TODO | — |
 | C7 | 5 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
@@ -113,6 +114,9 @@
 
 - 2026-12-27 C10 plan round 1: APPROVED, its line-cap warning adopted.
 - 2026-12-27 C10 DONE at 7fa9fae7. The new tests failed before the change. Focused tests: `usePlanningFilter` 20, `TrackerPlanningPanel` 22, `TrackerPlanningGroups` 42, `EpicFilter` 12, `EpicDrawer` 24, `TrackerProjectPage` 196. `make check` and `make typecheck` clean.
+- 2026-12-27 Pull request 2, second round on ce33a313 (code 7fa9fae7). `./scripts/test-gate.sh` exit 0: client 4298, server 2069, scripts 192. Audit round 2: PASS for AC3, AC6 and AC7. End-to-end: convert-work 2, subtasks 8, planning-epics 7 pass. The first planning-epics run failed 5 of 7, because three suites in a row used up the auth rate limit and `/me` answered 429; alone it passed. Filed as #619.
+- 2026-12-27 For AC11: closing the drawer calls `focus()` without `preventScroll`, so an opener that is off screen can scroll the list. Check it end to end.
+- 2026-12-27 C4 split into C4 and C11, because one plan would pass five bullets.
 
 ## Amendments
 
