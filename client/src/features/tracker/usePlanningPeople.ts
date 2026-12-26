@@ -13,7 +13,9 @@ export function usePlanningPeople(items: WorkItem[]): PlanningPeople {
 	const members = useWorkspaceMembers();
 	return useMemo(() => {
 		const names = new Map<number, string>();
-		for (const { assignees } of items) {
+		for (const { assignees, parent } of items) {
+			// Planning has no rows for Subtasks.
+			if (parent) continue;
 			for (const { id, displayName } of assignees) names.set(id, displayName);
 		}
 		for (const { userId, displayName } of members) {

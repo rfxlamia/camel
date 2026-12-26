@@ -206,6 +206,13 @@ describe("status and assignee filter (#602)", () => {
 		task(3, todo, { epicId: null }),
 		task(4, done),
 	].map((item) => (item.id === 2 ? item : { ...item, assignees: [] }));
+	// A Subtask has no row here, so whoever has only that is not offered.
+	listed.push(
+		task(5, todo, {
+			parent: { id: 1, key: "CA-1", title: "Task 1" },
+			assignees: [{ id: 8, username: "zed", displayName: "Zed" }],
+		}),
+	);
 	const button = () => screen.getByRole("button", { name: /^Filter(,|$)/ });
 	const box = (name: string) => screen.getByRole("checkbox", { name });
 	async function openFilter(url = "/") {
