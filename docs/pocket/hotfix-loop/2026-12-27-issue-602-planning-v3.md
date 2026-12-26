@@ -33,11 +33,11 @@
 | C3 | 2 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | DONE | 9520cf8e |
 | C4 | 3 | Groups with columns: rows, headers, overflow menu, Sprint progress | — | AC1 | DONE | 3bd563ef |
 | C11 | 4 | One list only: "Open tasks" with sprints off; Epic sections go | — | AC1, AC9 | DONE | a1f56f3e |
-| C13 | 6 | Backlog wording on Planning and in its dialogs, ADR amendment | AC1 | — | TODO | — |
+| C13 | 6 | Backlog wording on Planning and in its dialogs, ADR amendment | AC1 | — | DONE | 2599f8f9 |
 | C5 | 5 | Status and assignee filter, reordering under a filter | AC4 | — | DONE | a77d1139 |
-| C6 | 6 | Sprint capacity route and header bar | AC2 | — | TODO | — |
-| C7 | 7 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
-| C8 | 7 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
+| C6 | 7 | Sprint capacity route and header bar | AC2 | — | TODO | — |
+| C7 | 8 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
+| C8 | 8 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
 | C9 | 1 | Hardening: a second navigation while one is held | — | — | DONE | 55f71a1b |
 | C10 | 2 | Hardening: filtered Epic for new tasks, arrow keys in Manage epics, focus after Clear filters | AC3 | — | DONE | 7fa9fae7 |
 | C12 | 3 | Hardening: focus and drags through live changes, narrow row | — | — | DONE | c2fc82c8 |
@@ -159,6 +159,7 @@ C4 is split, because one plan would pass five bullets. C4: the groups become tab
 - 2026-12-27 Pull request 5, C5 at a77d1139: audit PASS (AC4 met). Code review: PASS, two missing tests. Bug hunt: one Low, reproduced with a failing test. C15 plan: APPROVED in round 1.
 - 2026-12-27 C15 DONE at 7392abb4. Focused tests: `TrackerPlanningPanel` 24, `TrackerPlanningGroups` 49. `make check` and `make typecheck` clean.
 - 2026-12-27 Pull request 5: `make test-gate` exit 0 at 6cf5f185 (last code commit 7392abb4): server 2069, client 4324, scripts 192. End-to-end sprints 9, estimates 9, planning-epics 7, subtasks 8. Second audit after C15: PASS, AC4 met.
+- 2026-12-27 C13 DONE at 2599f8f9, following item 1 of the reviewed C11 plan. The tests failed first under the new name. Focused tests: `TrackerPlanningGroups` 49, `TrackerSprintsPanel` 36, `TrackerEndedSprints` 9, `TrackerSprintEndDialog` 11, `useTaskPlanning` 23, `TrackerProjectPage` 196, `TrackerDetailPage` 79. `make check` and `make typecheck` clean. C13 changes 17 files and C6 about 15, so they ship apart, as the plan foresaw: C13 is pull request 6, C6 is 7, C7 and C8 are 8. The scope is unchanged.
 
 ### C12 plan: hardening of the Planning groups
 
