@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { BoardPageSurface, useBoard } from "../features/board";
 import {
 	ConvertProvider,
 	ProjectOverview,
 	ProjectReports,
-	readCollapsedPhases,
 	TrackerCreateModal,
 	TrackerNoManagerHint,
 	TrackerPlanningPanel,
@@ -15,6 +14,7 @@ import {
 	TrackerProjectNotice,
 	TrackerProjectToolbar,
 	TrackerTimelinePanel,
+	useCollapsedPhases,
 	useProjectEpicFilter,
 	useProjectEpics,
 	useProjectPanel,
@@ -24,7 +24,6 @@ import {
 	useTrackerProjectActions,
 	useTrackerProjectData,
 	useTrackerProjectIcon,
-	writeCollapsedPhases,
 } from "../features/tracker";
 import { useShowToast } from "../shared/ToastContext";
 import { useWorkspace } from "../shared/WorkspaceContext";
@@ -37,24 +36,18 @@ export default function TrackerProjectPage() {
 	const { subscribeTrackerEvents, subscribeCardEvents, connectionRevision } =
 		board;
 	const showToast = useShowToast();
-	const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
 	/** Where a new task starts; null while the dialog is closed. */
 	const [createIn, setCreateIn] = useState<{
 		phaseId: number | null;
 		epicId?: number;
 		sprint?: { id: number; name: string };
 	} | null>(null);
-	const collapsedKeysRef = useRef(collapsedKeys);
-	collapsedKeysRef.current = collapsedKeys;
-
 	const projectId = Number(projectIdParam);
 	const projectIdValid = Number.isInteger(projectId) && projectId > 0;
 
-	useEffect(() => {
-		if (!projectIdValid) return;
-		setCollapsedKeys(readCollapsedPhases(projectId));
-	}, [projectId, projectIdValid]);
-
+	const { collapsedKeys, togglePhase } = useCollapsedPhases(
+		projectIdValid ? projectId : null,
+	);
 	const data = useTrackerProjectData({
 		workspaceId: activeWorkspaceId,
 		projectId: projectIdValid ? projectId : null,
@@ -99,15 +92,6 @@ export default function TrackerProjectPage() {
 		showRefusal: data.showRefusal,
 		updateProjectInState: data.updateProjectInState,
 	});
-
-	const togglePhase = (key: string) => {
-		if (!projectIdValid) return;
-		const next = new Set(collapsedKeysRef.current);
-		if (next.has(key)) next.delete(key);
-		else next.add(key);
-		writeCollapsedPhases(projectId, next);
-		setCollapsedKeys(next);
-	};
 
 	/** From a filtered view, so that the new task shows in it. */
 	const openCreateTask = (phaseId: number | null, epicId?: number) =>
@@ -232,9 +216,7 @@ export default function TrackerProjectPage() {
 								onAddTask={(epicId) => setCreateIn({ phaseId: null, epicId })}
 							/>
 						)}
-						{view === "reports" && (
-							<ProjectReports key={project.id} items={projectItems} />
-						)}
+						{view === "reports" && <ProjectReports data={data} />}
 						{view === "overview" && (
 							<div className="col-span-full min-w-0">
 								<ProjectOverview

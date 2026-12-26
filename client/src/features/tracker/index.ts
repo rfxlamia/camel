@@ -115,6 +115,7 @@ export type {
 } from "./trackerTypes";
 export type { UnifiedListCatalogs } from "./UnifiedListMetadata";
 export { UnifiedListRow } from "./UnifiedListRow";
+export { useCollapsedPhases } from "./useCollapsedPhases";
 export { useLiveItemSubscription } from "./useLiveItemSubscription";
 export {
 	type EpicFilter,

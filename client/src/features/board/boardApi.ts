@@ -96,16 +96,22 @@ export function createBoardApi(request: ApiRequest) {
 			);
 		},
 
-		getMetrics: (workspaceId: number) =>
-			request<FlowMetrics>(`/workspaces/${workspaceId}/metrics`),
-
-		getMetricsHistory: (workspaceId: number, weeks?: number) =>
-			request<{ weeks: MetricsHistoryBucket[] }>(
-				weeks !== undefined
-					? `/workspaces/${workspaceId}/metrics/history?weeks=${weeks}`
-					: `/workspaces/${workspaceId}/metrics/history`,
+		getMetrics: (workspaceId: number, projectId?: number) =>
+			request<FlowMetrics>(
+				`/workspaces/${workspaceId}/metrics${projectId === undefined ? "" : `?projectId=${projectId}`}`,
 			),
-
+		getMetricsHistory: (
+			workspaceId: number,
+			weeks?: number,
+			projectId?: number,
+		) => {
+			const params = new URLSearchParams();
+			if (weeks !== undefined) params.set("weeks", String(weeks));
+			if (projectId !== undefined) params.set("projectId", String(projectId));
+			return request<{ weeks: MetricsHistoryBucket[] }>(
+				`/workspaces/${workspaceId}/metrics/history${params.size ? `?${params}` : ""}`,
+			);
+		},
 		getCard: (workspaceId: number, id: number) =>
 			request<Card>(`/workspaces/${workspaceId}/cards/${id}`),
 
