@@ -35,7 +35,7 @@ export function startProjectTour(
 				popover: {
 					title: "Four views of one project",
 					description:
-						"Use the Board to move work, the List to group it by phase, the Timeline to see the dates and Planning to group tasks under Epics.",
+						"Use the Board to move work, the List to group it by phase, the Timeline to see the dates and Planning to plan tasks and filter them by Epic.",
 				},
 			},
 			{

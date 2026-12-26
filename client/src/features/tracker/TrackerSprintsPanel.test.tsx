@@ -459,17 +459,17 @@ describe("sprints on Planning", () => {
 				.getAllByRole("button")
 				.map((el) => el.getAttribute("aria-label") ?? el.textContent)
 				.filter((name) => /new|edit|delete|start|end|more/i.test(name ?? "")),
-		).toEqual(["New epic"]);
+		).toEqual([]);
 		cleanup();
 		stored[0] = { ...stored[0], state: "planned" };
 		await open({ ...managed, canManage: false });
 		expect(screen.queryByRole("button", { name: /^Start/ })).toBeNull();
 	});
 
-	it("keeps the Epics when the sprints fail to load, and tries again", async () => {
+	it("keeps the Epic filter when the sprints fail to load, and tries again", async () => {
 		apiMock.listTrackerSprints.mockRejectedValueOnce(new Error("offline"));
 		await open();
-		expect(screen.getByRole("region", { name: "CA-40 Epic" })).toBeTruthy();
+		expect(button("Filter by epic: All epics")).toBeTruthy();
 		expect(screen.queryByRole("region", { name: "No sprint" })).toBeNull();
 		fireEvent.click(button("Try again to load the sprints"));
 		await screen.findByRole("region", { name: "Sprint 1" });

@@ -1,66 +1,46 @@
 import { Plus } from "lucide-react";
+import { Children, type ReactNode } from "react";
 import {
 	buttonGhostClass,
 	buttonSecondaryClass,
 } from "../../shared/atomClasses";
-import { groupName, type PlanningGroup } from "./sprintPlanning";
-import type { PlanningChoice } from "./TrackerPlanningMenu";
-import { PlanningColumnLabels, TrackerPlanningRow } from "./TrackerPlanningRow";
-import type { TrackerEpic, TrackerVocabulary, WorkItem } from "./trackerTypes";
+import { PlanningColumnLabels } from "./TrackerPlanningRow";
 
 /** The rows of one group on Planning, and the way to add one. */
 export function TrackerPlanningTasks({
-	group: { sprint, items },
+	name,
+	emptyText,
 	hidden,
-	epics,
-	statuses,
 	showEstimates,
-	choicesOf,
-	onMenuLost,
 	onAddTask,
+	children,
 }: {
-	/** With only the Tasks that the filter leaves. */
-	group: PlanningGroup;
+	/** The group's name. */
+	name: string;
+	/** Says what goes here while it has no Tasks. */
+	emptyText: string;
 	/** The filter hides some of its Tasks. */
 	hidden: boolean;
-	epics: ReadonlyMap<number, TrackerEpic>;
-	statuses: TrackerVocabulary[];
 	showEstimates: boolean;
-	choicesOf: (item: WorkItem, index: number) => PlanningChoice[];
-	onMenuLost: (item: WorkItem) => void;
 	onAddTask: () => void;
+	/** One row for each Task that the filter leaves. */
+	children: ReactNode;
 }) {
 	return (
 		<div className="px-3 pt-2 pb-2.5 md:px-4">
-			{items.length > 0 ? (
+			{Children.count(children) > 0 ? (
 				<>
 					<PlanningColumnLabels showEstimate={showEstimates} />
-					<ul className="flex flex-col">
-						{items.map((item, index) => (
-							<TrackerPlanningRow
-								key={item.key}
-								item={item}
-								epics={epics}
-								statuses={statuses}
-								showEstimate={showEstimates}
-								choices={choicesOf(item, index)}
-								onMenuLost={() => onMenuLost(item)}
-							/>
-						))}
-					</ul>
+					<ul className="flex flex-col">{children}</ul>
 				</>
 			) : (
 				<p className="text-muted text-sm">
-					{hidden
-						? "No matching tasks"
-						: sprint
-							? "No tasks yet."
-							: "Open tasks that are in no sprint show up here."}
+					{hidden ? "No matching tasks" : emptyText}
 				</p>
 			)}
 			<button
 				type="button"
-				aria-label={`Add task to ${groupName(sprint)}`}
+				aria-label={`Add task to ${name}`}
 				onClick={onAddTask}
 				className={`${buttonGhostClass} mt-2 any-pointer-coarse:min-h-11`}
 			>

@@ -2323,6 +2323,15 @@ describe("TrackerProjectPage empty Timeline (#471)", () => {
 
 describe("TrackerProjectPage Planning view (#475)", () => {
 	const PLANNING = ["/projects/1?view=planning"];
+	const pick = async (name: string) => {
+		fireEvent.click(screen.getByRole("button", { name: /^Filter by epic/ }));
+		fireEvent.click(await screen.findByRole("button", { name }));
+	};
+	/** Opens the drawer of CA-40 from the filter's list. */
+	const details = async () => {
+		await pick("Open details of CA-40");
+		return within(await screen.findByRole("dialog", { name: "CA-40" }));
+	};
 
 	it.each([
 		false,
@@ -2348,7 +2357,7 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 		const view = render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
 		fireEvent.click(screen.getByRole("button", { name: "Planning" }));
-		fireEvent.click(await screen.findByRole("button", { name: "New epic" }));
+		await pick("New epic");
 		const create = within(
 			await screen.findByRole("dialog", { name: "New epic" }),
 		);
@@ -2360,23 +2369,19 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 		});
 		fireEvent.click(create.getByRole("button", { name: "Create epic" }));
 
-		const epic = await screen.findByRole("region", { name: "CA-40 Checkout" });
-		expect(within(epic).getByText("Pay in one step")).toBeTruthy();
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		expect(apiMock.createTrackerEpic).toHaveBeenCalledWith(7, 1, {
 			title: "Checkout",
 			description: "Pay in one step",
 		});
 
-		fireEvent.click(
-			within(epic).getByRole("button", { name: "Open details of CA-40" }),
-		);
-		const edit = within(await screen.findByRole("dialog", { name: "CA-40" }));
+		const edit = await details();
+		expect(edit.getByDisplayValue("Pay in one step")).toBeTruthy();
 		fireEvent.change(edit.getByLabelText("Title"), {
 			target: { value: "Fast checkout" },
 		});
 		fireEvent.click(edit.getByRole("button", { name: "Close" }));
-		await screen.findByRole("region", { name: "CA-40 Fast checkout" });
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		expect(apiMock.updateTrackerEpic).toHaveBeenCalledWith(7, 40, {
 			version: 1,
 			title: "Fast checkout",
@@ -2384,7 +2389,8 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 
 		view.unmount();
 		render(<TrackerProjectPage />, PLANNING);
-		await screen.findByRole("region", { name: "CA-40 Fast checkout" });
+		await screen.findByRole("button", { name: /^Filter by epic/ });
+		expect((await details()).getByDisplayValue("Fast checkout")).toBeTruthy();
 	});
 
 	it("shows the new progress when the last task finishes, and leaves the Epic alone", async () => {
@@ -2404,16 +2410,15 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 			},
 		});
 		render(<TrackerProjectPage />, PLANNING);
-		const epic = within(
-			await screen.findByRole("region", { name: "CA-40 Epic" }),
-		);
-		expect(epic.getByText("50%")).toBeTruthy();
+		await screen.findByRole("region", { name: "Open tasks" });
+		const epic = await details();
+		expect(epic.getByText("1 of 2 tasks")).toBeTruthy();
 		tasks[1] = { ...tasks[1], status: done, version: 2 };
 		act(() => emit({ type: "tracker.updated" }));
-		await epic.findByText("100%");
-		expect(
-			(epic.getByLabelText("State of CA-40") as HTMLSelectElement).value,
-		).toBe("in_progress");
+		await epic.findByText("2 of 2 tasks");
+		expect((epic.getByLabelText("State") as HTMLSelectElement).value).toBe(
+			"in_progress",
+		);
 		expect(apiMock.updateTrackerEpic).not.toHaveBeenCalled();
 	});
 
@@ -2428,12 +2433,13 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 			},
 		});
 		render(<TrackerProjectPage />, PLANNING);
-		await screen.findByText("Clean slate");
+		await screen.findByRole("region", { name: "Open tasks" });
+		await waitFor(() => expect(apiMock.listTrackerEpics).toHaveBeenCalled());
 		apiMock.listTrackerEpics.mockResolvedValue({
 			epics: [makeEpic({ id: 40 })],
 		});
 		act(() => emit({ type: "tracker.project.updated" }));
-		await screen.findByRole("region", { name: "CA-40 Epic" });
+		await details();
 	});
 
 	it("shows a sprint someone else created, and none while planning is off (#409)", async () => {
@@ -2449,13 +2455,13 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 			},
 		});
 		render(<TrackerProjectPage />, PLANNING);
-		await screen.findByText("Clean slate");
+		await screen.findByRole("region", { name: "Open tasks" });
 		expect(screen.queryByRole("heading", { name: /sprints/i })).toBeNull();
-		expect(screen.queryByRole("heading", { name: "Epics" })).toBeNull();
 
 		sprintsEnabled = true;
 		act(() => emit({ type: "tracker.project.updated" }));
 		await screen.findByText(/No sprints yet/);
+		expect(screen.queryByRole("region", { name: "Open tasks" })).toBeNull();
 		apiMock.listTrackerSprints.mockResolvedValue({
 			sprints: [makeSprint({ id: 60 })],
 		});
@@ -2468,8 +2474,9 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 			epics: [makeEpic({ id: 40, title: "Checkout" })],
 		});
 		render(<TrackerProjectPage />, PLANNING);
-		fireEvent.click(await screen.findByRole("button", { name: /^CA-40/ }));
-		fireEvent.click(screen.getByRole("button", { name: "Add task to CA-40" }));
+		await screen.findByRole("region", { name: "Open tasks" });
+		const epic = await details();
+		fireEvent.click(epic.getByRole("button", { name: "Add task" }));
 		await screen.findByRole("button", { name: "Epic: Checkout" });
 		fireEvent.change(screen.getByRole("combobox", { name: "Item title" }), {
 			target: { value: "Pay" },
@@ -2489,7 +2496,8 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 			makeProject({ id: 2, name: "Support" }),
 		]);
 		const { rerender } = render(<TrackerProjectPage />, PLANNING);
-		fireEvent.click(await screen.findByRole("button", { name: "New epic" }));
+		await screen.findByRole("region", { name: "Open tasks" });
+		await pick("New epic");
 		await screen.findByRole("dialog", { name: "New epic" });
 		mockUseParams.mockReturnValue({ projectId: "2" });
 		rerender(<TrackerProjectPage />);
@@ -3087,8 +3095,14 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
 		view("Planning");
-		fireEvent.click(await screen.findByRole("button", { name: /^CA-90/ }));
-		fireEvent.click(screen.getByRole("button", { name: "Add task to CA-90" }));
+		fireEvent.click(
+			await screen.findByRole("button", { name: /^Filter by epic/ }),
+		);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Open details of CA-90" }),
+		);
+		const drawer = within(await screen.findByRole("dialog", { name: "CA-90" }));
+		fireEvent.click(drawer.getByRole("button", { name: "Add task" }));
 		await screen.findByRole("button", { name: "Epic: Checkout" });
 		expect(screen.queryByText(/^Starts in/)).toBeNull();
 	});

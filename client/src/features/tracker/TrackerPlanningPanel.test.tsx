@@ -98,15 +98,27 @@ function Harness({ items }: { items: WorkItem[] }) {
 
 let stored: TrackerEpic[];
 
-async function open(items: WorkItem[] = []) {
-	render(<Harness items={items} />, { wrapper: DataRouter });
-	return within(await screen.findByRole("region", { name: /^CA-40/ }));
+const trigger = () => screen.getByRole("button", { name: /^Filter by epic/ });
+const click = (name: string) =>
+	fireEvent.click(screen.getByRole("button", { name }));
+const open = (items: WorkItem[] = [], url = "/") =>
+	render(<Harness items={items} />, {
+		wrapper: ({ children }) => (
+			<DataRouter initialEntries={[url]}>{children}</DataRouter>
+		),
+	});
+/** Opens the drawer of CA-40 from the filter's list. */
+async function details() {
+	fireEvent.click(trigger());
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Open details of CA-40" }),
+	);
+	return within(await screen.findByRole("dialog", { name: "CA-40" }));
 }
-
-const stateField = (epic: ReturnType<typeof within>) =>
-	epic.getByLabelText("State of CA-40") as HTMLSelectElement;
-const doneOption = (epic: ReturnType<typeof within>) =>
-	epic.getByRole("option", { name: "Done" }) as HTMLOptionElement;
+const tasks = () =>
+	within(screen.getByRole("region", { name: "Open tasks" }))
+		.queryAllByRole("link")
+		.map((link) => link.getAttribute("href")?.split("/").at(-1));
 
 beforeEach(() => {
 	stored = [makeEpic({ id: 40, title: "Checkout", description: "Old text" })];
@@ -118,163 +130,72 @@ afterEach(() => {
 	cleanup();
 	resetApiMock();
 	showToast.mockReset();
+	onAddTask.mockReset();
+	localStorage.clear();
 });
 
-describe("TrackerPlanningPanel progress", () => {
-	it.each([
-		[
-			"completed over open",
-			[task(1, done), task(2, todo), task(3, todo)],
-			"33%",
-		],
-		[
-			"canceled tasks out of the scope",
-			[task(1, done), task(2, canceled), task(3, todo)],
-			"50%",
-		],
-		[
-			"tasks of other Epics",
-			[task(1, done), task(2, todo, { epicId: 41 })],
-			"100%",
-		],
-	])("counts %s", async (_name, items, percent) => {
-		const epic = await open(items);
-		expect(epic.getByText(percent)).toBeTruthy();
-		expect(doneOption(epic).disabled).toBe(false);
+describe("Planning without sprints (#602)", () => {
+	const listed = [
+		task(1, todo),
+		task(2, todo, { phaseId: 9 }),
+		task(3, done),
+		task(4, canceled),
+		task(5, todo, { epicId: null, sprintId: 61 }),
+		task(6, todo, { parent: { id: 1, key: "CA-1", title: "Task 1" } }),
+	];
+
+	it("lists every open Task in the List's order, also of a hidden sprint", async () => {
+		open(listed);
+		expect(tasks()).toEqual(["CA-2", "CA-1", "CA-5"]);
+		screen.getByText("3 tasks");
+		// The Epics have no list of their own here.
+		await waitFor(() =>
+			expect(screen.getAllByText("Checkout")).toHaveLength(2),
+		);
+		expect(screen.queryByRole("region", { name: /CA-40/ })).toBeNull();
 	});
 
-	it.each([
-		["without tasks", [], "No tasks"],
-		[
-			"with only canceled tasks",
-			[task(1, canceled), task(2, canceled)],
-			"No active work",
-		],
-	])("shows no percentage and offers no completion %s", async (_name, items, label) => {
-		const epic = await open(items);
-		expect(epic.getByText(label)).toBeTruthy();
-		expect(epic.queryByRole("progressbar")).toBeNull();
-		expect(epic.queryByText(/%/)).toBeNull();
-		expect(doneOption(epic).disabled).toBe(true);
-	});
-});
-
-describe("TrackerPlanningPanel Epic", () => {
-	it("opens to its description and its tasks with phase and status", async () => {
-		const epic = await open([
-			task(1, todo),
-			task(2, done, { phaseId: 9 }),
-			task(3, todo, { epicId: null }),
-		]);
-		expect(epic.queryByText("Old text")).toBeNull();
-		fireEvent.click(epic.getByRole("button", { name: /Checkout/ }));
-		expect(epic.getByText("Old text")).toBeTruthy();
-		const rows = epic.getAllByRole("link");
-		expect(rows.map((row) => row.getAttribute("href"))).toEqual([
-			"/tracker/CA-2",
-			"/tracker/CA-1",
-		]);
-		expect(rows[0].textContent).toContain("Design");
-		expect(rows[0].textContent).toContain("Done");
-		expect(rows[1].textContent).toContain("No phase");
-		expect(rows[1].textContent).toContain("Todo");
-	});
-
-	it("adds a task to an Epic, but not to a Done one", async () => {
-		stored = [makeEpic({ id: 40 }), makeEpic({ id: 41, state: "done" })];
-		await open();
-		for (const name of [/^CA-40/, /^CA-41/])
-			fireEvent.click(screen.getByRole("button", { name }));
-		fireEvent.click(screen.getByRole("button", { name: "Add task to CA-40" }));
-		expect(onAddTask).toHaveBeenCalledWith(null, 40);
+	it("offers no way to order or move a Task", () => {
+		open(listed);
 		expect(
-			screen.queryByRole("button", { name: "Add task to CA-41" }),
+			screen.queryByRole("button", { name: /^(Reorder|Move)/ }),
 		).toBeNull();
 	});
 
-	it("says nothing is there only after the first answer", async () => {
-		let answer: (value: { epics: TrackerEpic[] }) => void = () => {};
-		apiMock.listTrackerEpics.mockReturnValueOnce(
-			new Promise((resolve) => {
-				answer = resolve;
-			}),
-		);
-		render(<Harness items={[]} />, { wrapper: DataRouter });
-		expect(screen.getByText("Loading…")).toBeTruthy();
-		expect(screen.queryByText("Clean slate")).toBeNull();
-		answer({ epics: [] });
-		await screen.findByText("Clean slate");
+	it("closes and opens", () => {
+		open(listed);
+		click("Tasks of Open tasks");
+		expect(tasks()).toEqual([]);
+		screen.getByText("3 tasks");
+		click("Tasks of Open tasks");
+		expect(tasks()).toHaveLength(3);
 	});
 
-	it("offers another try when the Epics cannot be loaded", async () => {
-		apiMock.listTrackerEpics.mockRejectedValueOnce(new Error("offline"));
-		render(<Harness items={[]} />, { wrapper: DataRouter });
-		fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-		await screen.findByRole("region", { name: /Checkout/ });
-		expect(screen.queryByRole("alert")).toBeNull();
-	});
-});
-
-describe("TrackerPlanningPanel state", () => {
-	it("saves the picked state with the shown version", async () => {
-		apiMock.updateTrackerEpic.mockImplementation(async () => {
-			stored = [{ ...stored[0], state: "done", version: 2 }];
-			return stored[0];
-		});
-		const epic = await open([task(1, done)]);
-		fireEvent.change(stateField(epic), { target: { value: "done" } });
-		await waitFor(() => expect(stateField(epic).value).toBe("done"));
-		expect(apiMock.updateTrackerEpic).toHaveBeenCalledWith(7, 40, {
-			version: 1,
-			state: "done",
-		});
-		expect(showToast).not.toHaveBeenCalled();
+	it("follows the filter, and starts a Task in its Epic", async () => {
+		open(listed, "/?epic=40");
+		await waitFor(() => expect(trigger().textContent).toBe("Checkout"));
+		expect(tasks()).toEqual(["CA-2", "CA-1"]);
+		screen.getByText("2 of 3 tasks");
+		click("Add task to Open tasks");
+		expect(onAddTask).toHaveBeenCalledExactlyOnceWith(null, 40);
 	});
 
-	it("shows the server's reason and keeps the state when Done is refused", async () => {
-		apiMock.updateTrackerEpic.mockRejectedValue(
-			new ApiError(
-				"Finish or cancel this Epic's 1 open task first.",
-				409,
-				"epic_has_open_tasks",
-			),
-		);
-		const epic = await open([task(1, done), task(2, todo)]);
-		fireEvent.change(stateField(epic), { target: { value: "done" } });
-		await waitFor(() =>
-			expect(showToast).toHaveBeenCalledWith(
-				"Finish or cancel this Epic's 1 open task first.",
-				"error",
-			),
-		);
-		expect(stateField(epic).value).toBe("planned");
+	it("clears a filter that leaves nothing, and keeps the focus", async () => {
+		open([task(1, todo, { epicId: null })], "/?epic=40");
+		await waitFor(() => expect(trigger().textContent).toBe("Checkout"));
+		screen.getByText("No matching tasks");
+		click("Clear filters");
+		await waitFor(() => expect(tasks()).toEqual(["CA-1"]));
+		expect(document.activeElement?.textContent).toBe("Open tasks");
 	});
 
-	it("shows the latest version after a conflict", async () => {
-		apiMock.updateTrackerEpic.mockImplementation(async () => {
-			stored = [{ ...stored[0], state: "canceled", version: 2 }];
-			throw new ApiError("stale", 409, "version_conflict");
-		});
-		const epic = await open([task(1, todo)]);
-		fireEvent.change(stateField(epic), { target: { value: "in_progress" } });
-		await waitFor(() => expect(stateField(epic).value).toBe("canceled"));
-		expect(showToast).toHaveBeenCalledWith(
-			"Someone else changed this Epic first. This is the latest version.",
-			"error",
-		);
+	it("says what goes here while there is none", () => {
+		open();
+		screen.getByText("Open tasks of this project show up here.");
 	});
 });
 
 describe("TrackerPlanningPanel details", () => {
-	async function details() {
-		const epic = await open();
-		fireEvent.click(epic.getByRole("button", { name: /Checkout/ }));
-		const opener = epic.getByRole("button", { name: "Open details of CA-40" });
-		fireEvent.click(opener);
-		await screen.findByRole("dialog", { name: "CA-40" });
-		return opener;
-	}
-
 	it("saves in the drawer, shows it in the list and gives the focus back", async () => {
 		apiMock.updateTrackerEpic.mockImplementation(
 			async (_ws, _id, { version, ...changes }) => {
@@ -282,21 +203,23 @@ describe("TrackerPlanningPanel details", () => {
 				return stored[0];
 			},
 		);
-		const opener = await details();
+		open([task(1, todo)]);
+		await details();
 		fireEvent.change(screen.getByLabelText("Title"), {
 			target: { value: "Fast checkout" },
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Close" }));
-		await screen.findByRole("region", { name: "CA-40 Fast checkout" });
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		screen.getByText("Fast checkout");
 		expect(apiMock.updateTrackerEpic).toHaveBeenCalledWith(7, 40, {
 			version: 1,
 			title: "Fast checkout",
 		});
-		expect(document.activeElement).toBe(opener);
+		expect(document.activeElement).toBe(trigger());
 	});
 
 	it("starts a new task in the Epic of the drawer", async () => {
+		open();
 		await details();
 		fireEvent.click(
 			within(screen.getByRole("dialog")).getByRole("button", {
@@ -308,6 +231,7 @@ describe("TrackerPlanningPanel details", () => {
 	});
 
 	it("closes and says so when the Epic has left the project", async () => {
+		open();
 		await details();
 		stored = [];
 		apiMock.updateTrackerEpic.mockRejectedValue(
@@ -324,18 +248,14 @@ describe("TrackerPlanningPanel details", () => {
 });
 
 describe("TrackerPlanningPanel Epic filter (#602)", () => {
-	const trigger = () => screen.getByRole("button", { name: /^Filter by epic/ });
-	const click = (name: string) =>
-		fireEvent.click(screen.getByRole("button", { name }));
 	const offline = () =>
 		apiMock.updateTrackerEpic.mockRejectedValue(new Error("offline"));
 	beforeEach(() => {
-		localStorage.clear();
 		stored.push(makeEpic({ id: 41, title: "Dark theme", state: "done" }));
 	});
 
 	async function manage() {
-		await open([task(1, done), task(2, todo)]);
+		open([task(1, done), task(2, todo)]);
 		fireEvent.click(trigger());
 		fireEvent.click(
 			await screen.findByRole("button", { name: "Manage epics" }),
@@ -404,10 +324,8 @@ describe("TrackerPlanningPanel Epic filter (#602)", () => {
 				return stored[0];
 			},
 		);
-		const epic = await open();
-		fireEvent.click(epic.getByRole("button", { name: /Checkout/ }));
-		fireEvent.click(epic.getByRole("button", { name: /^Open details/ }));
-		await screen.findByRole("dialog", { name: "CA-40" });
+		open();
+		await details();
 		type("Fast checkout");
 		click("Show in Planning");
 		await waitFor(() => expect(trigger().textContent).toBe("Fast checkout"));
@@ -415,10 +333,8 @@ describe("TrackerPlanningPanel Epic filter (#602)", () => {
 	});
 
 	it("filters after Discard changes too", async () => {
-		const epic = await open();
-		fireEvent.click(epic.getByRole("button", { name: /Checkout/ }));
-		fireEvent.click(epic.getByRole("button", { name: /^Open details/ }));
-		await screen.findByRole("dialog", { name: "CA-40" });
+		open();
+		await details();
 		offline();
 		type("Fast checkout");
 		click("Show in Planning");
@@ -429,15 +345,37 @@ describe("TrackerPlanningPanel Epic filter (#602)", () => {
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
-	it("gives the focus back to the trigger after New epic from the picker", async () => {
-		await open();
+	async function newEpic() {
+		open();
 		fireEvent.click(trigger());
 		const picker = within(
 			await screen.findByRole("dialog", { name: "Filter by epic" }),
 		);
 		fireEvent.click(picker.getByRole("button", { name: "New epic" }));
 		await screen.findByRole("dialog", { name: "New epic" });
+	}
+
+	it("gives the focus back to the trigger after New epic", async () => {
+		await newEpic();
 		click("Close");
 		expect(document.activeElement).toBe(trigger());
+	});
+
+	it("says that an Epic was created and lists it first", async () => {
+		apiMock.createTrackerEpic.mockImplementation(async (_ws, _id, body) => {
+			const created = makeEpic({ id: 42, ...body });
+			stored.push(created);
+			return created;
+		});
+		await newEpic();
+		type("Search");
+		click("Create epic");
+		await waitFor(() =>
+			expect(showToast).toHaveBeenCalledWith("CA-42 created", "success"),
+		);
+		expect(document.activeElement).toBe(trigger());
+		fireEvent.click(trigger());
+		const [, , first] = await screen.findAllByRole("checkbox");
+		expect(first.getAttribute("aria-label")).toContain("Search");
 	});
 });

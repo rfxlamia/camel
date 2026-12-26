@@ -93,6 +93,15 @@ const pickView = (name) =>
 
 const dialog = (name) => page.getByRole("dialog", { name, exact: true });
 
+/** Opens the Epic's drawer on Planning, from the filter's list. */
+async function openEpic({ key }) {
+	await page.getByRole("button", { name: /^Filter by epic/ }).click();
+	await page
+		.getByRole("button", { name: `Open details of ${key}`, exact: true })
+		.click();
+	await dialog(key).waitFor();
+}
+
 const answerTo = (method, path) =>
 	page.waitForResponse(
 		(res) =>
@@ -286,8 +295,9 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 
 		await navigate(`/projects/${project.id}?view=planning`);
 		const saved = answerTo("PATCH", `/tracker/epics/${epic.id}`);
-		await page
-			.getByLabel(`State of ${epic.key}`, { exact: true })
+		await openEpic(epic);
+		await dialog(epic.key)
+			.getByLabel("State", { exact: true })
 			.selectOption("done");
 		assert.equal((await saved).status(), 200, "completing the Epic succeeds");
 	});
@@ -457,14 +467,9 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 
 		// A page load, so the Epic list has the Epic made over the API.
 		await page.goto(`${BASE_URL}/projects/${target.id}?view=planning`);
-		const section = page.getByRole("region", {
-			name: `${moving.key} ${MOVING_EPIC}`,
-		});
-		await section.getByRole("button", { name: MOVING_EPIC }).click();
-		const name = `Open details of ${moving.key}`;
 		const question = dialog(`Move ${moving.key} to ${PROJECT}?`);
 		const ask = async () => {
-			await section.getByRole("button", { name, exact: true }).click();
+			await openEpic(moving);
 			await page
 				.getByRole("button", { name: `More actions for ${moving.key}` })
 				.click();
@@ -481,9 +486,10 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 		await ask();
 		await question.getByRole("button", { name: "Cancel" }).click();
 		await question.waitFor({ state: "detached" });
-		await page.waitForFunction(
-			(label) => document.activeElement?.getAttribute("aria-label") === label,
-			name,
+		await page.waitForFunction(() =>
+			document.activeElement
+				?.getAttribute("aria-label")
+				?.startsWith("Filter by epic"),
 		);
 		assert.deepEqual(await stored(), before);
 
@@ -497,9 +503,9 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 			task: [project.id, moving.id],
 			subtasks: [project.id, project.id],
 		});
-		await section.waitFor({ state: "detached" });
+		await page.getByText(`${moving.key} moved to ${PROJECT}`).waitFor();
 
 		await page.goto(`${BASE_URL}/projects/${project.id}?view=planning`);
-		await section.waitFor();
+		await openEpic(moving);
 	});
 });

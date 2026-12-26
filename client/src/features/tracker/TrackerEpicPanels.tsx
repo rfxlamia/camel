@@ -31,7 +31,6 @@ interface Props {
 	filter: PlanningFilter;
 	panel: EpicPanel | null;
 	onPanel: (panel: EpicPanel | null) => void;
-	onCreated: (epicId: number) => void;
 	onAddTask: (epicId: number) => void;
 	/** Loads the project and its Tasks again. */
 	onReload: () => Promise<unknown>;
@@ -50,7 +49,6 @@ export function TrackerEpicPanels({
 	filter,
 	panel,
 	onPanel,
-	onCreated,
 	onAddTask,
 	onReload,
 	returnFocusRef,
@@ -87,7 +85,8 @@ export function TrackerEpicPanels({
 				...(description && { description }),
 			}),
 		);
-		onCreated(created.id);
+		filter.remember(created.id);
+		showToast(`${created.key} created`, "success");
 	};
 
 	const moveEpic = async (epic: TrackerEpic, target: TrackerProject) => {

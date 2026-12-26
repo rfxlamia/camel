@@ -19,6 +19,11 @@ const COLUMNS_WITH_ESTIMATE = `${GRID} @min-[48rem]/project:grid-cols-[7rem_4.5r
 const columns = (showEstimate: boolean) =>
 	showEstimate ? COLUMNS_WITH_ESTIMATE : COLUMNS;
 
+/** As wide as a row's handle or menu button, so the columns line up. */
+export const PlanningRowSpacer = () => (
+	<span className="w-8 shrink-0 any-pointer-coarse:w-11" />
+);
+
 /** What the columns are; for the eye only, as each cell says what it is. */
 export function PlanningColumnLabels({
 	showEstimate,
@@ -30,7 +35,7 @@ export function PlanningColumnLabels({
 			aria-hidden
 			className="hidden items-center gap-1 border-line border-b pb-1.5 font-semibold text-muted text-xs @min-[48rem]/project:flex"
 		>
-			<span className="w-8 shrink-0 any-pointer-coarse:w-11" />
+			<PlanningRowSpacer />
 			<div className={`min-w-0 flex-1 px-2 ${columns(showEstimate)}`}>
 				<span>Status</span>
 				<span>Key</span>
@@ -39,7 +44,7 @@ export function PlanningColumnLabels({
 				{showEstimate && <span>Estimate</span>}
 				<span>Assignee</span>
 			</div>
-			<span className="w-8 shrink-0 any-pointer-coarse:w-11" />
+			<PlanningRowSpacer />
 		</div>
 	);
 }
@@ -54,17 +59,97 @@ const Nothing = ({ children }: { children: ReactNode }) => (
 	</>
 );
 
-interface Props {
+interface CellProps {
 	item: WorkItem;
 	epics: ReadonlyMap<number, TrackerEpic>;
 	statuses: TrackerVocabulary[];
 	showEstimate: boolean;
+}
+
+/** The cells of one Task; all of them open it. */
+export function PlanningTaskLink({
+	item,
+	epics,
+	statuses,
+	showEstimate,
+}: CellProps) {
+	const epic = item.epicId == null ? undefined : epics.get(item.epicId);
+	const names = item.assignees.map(({ displayName }) => displayName).join(", ");
+	return (
+		<Link
+			to={`/tracker/${item.key}`}
+			className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-2 py-2 text-sm hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:min-h-11 ${columns(showEstimate)}`}
+		>
+			<span className="inline-flex min-w-0 items-center gap-1.5 text-muted text-xs">
+				<StatusGlyph spec={statusGlyphSpec(statuses, item.status.id)} />
+				<span className="wrap-anywhere">{item.status.name}</span>
+			</span>
+			<span className="text-muted text-xs tabular-nums">{item.key}</span>
+			<span
+				data-task-title
+				className="order-first min-w-0 basis-full text-content wrap-anywhere @min-[48rem]/project:order-none"
+			>
+				{item.title}
+			</span>
+			<span className="flex min-w-0 items-center gap-1.5 text-content text-xs">
+				<span className="sr-only">Epic:</span>
+				{item.epicId == null ? (
+					<Nothing>none</Nothing>
+				) : epic ? (
+					<>
+						<EpicMark id={epic.id} />
+						<span className="min-w-0 truncate" title={epic.title}>
+							{epic.title}
+						</span>
+					</>
+				) : (
+					// The Epics load on their own, and can fail to.
+					"…"
+				)}
+			</span>
+			{showEstimate && (
+				<span className="min-w-0">
+					<span className="sr-only">Estimate:</span>
+					<EstimateNote item={item} />
+				</span>
+			)}
+			<span
+				className={`flex min-w-0 items-center gap-1.5 text-muted text-xs ${item.assignees.length > 1 ? "flex-wrap" : ""}`}
+			>
+				<span className="sr-only">Assignee:</span>
+				{item.assignees.length === 0 && <Nothing>nobody</Nothing>}
+				{item.assignees.map(({ id, displayName }) => (
+					<UserAvatar
+						key={id}
+						userId={id}
+						name={displayName}
+						size={20}
+						title={displayName}
+					/>
+				))}
+				{names && (
+					<span
+						className={
+							item.assignees.length === 1
+								? "sr-only @min-[48rem]/project:not-sr-only @min-[48rem]/project:truncate"
+								: "sr-only"
+						}
+					>
+						{names}
+					</span>
+				)}
+			</span>
+		</Link>
+	);
+}
+
+interface Props extends CellProps {
 	choices: PlanningChoice[];
 	/** The row went away under its open menu, and focus with it. */
 	onMenuLost: () => void;
 }
 
-/** One Task in a group on Planning. */
+/** One Task in a group on Planning, to drag or to move. */
 export function TrackerPlanningRow({
 	item,
 	epics,
@@ -84,8 +169,6 @@ export function TrackerPlanningRow({
 		isOver,
 		activeIndex,
 	} = useSortable({ id: item.key });
-	const epic = item.epicId == null ? undefined : epics.get(item.epicId);
-	const names = item.assignees.map(({ displayName }) => displayName).join(", ");
 
 	return (
 		<li
@@ -105,70 +188,12 @@ export function TrackerPlanningRow({
 			>
 				<GripVertical size={14} aria-hidden />
 			</button>
-			<Link
-				to={`/tracker/${item.key}`}
-				className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-2 py-2 text-sm hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:min-h-11 ${columns(showEstimate)}`}
-			>
-				<span className="inline-flex min-w-0 items-center gap-1.5 text-muted text-xs">
-					<StatusGlyph spec={statusGlyphSpec(statuses, item.status.id)} />
-					<span className="wrap-anywhere">{item.status.name}</span>
-				</span>
-				<span className="text-muted text-xs tabular-nums">{item.key}</span>
-				<span
-					data-task-title
-					className="order-first min-w-0 basis-full text-content wrap-anywhere @min-[48rem]/project:order-none"
-				>
-					{item.title}
-				</span>
-				<span className="flex min-w-0 items-center gap-1.5 text-content text-xs">
-					<span className="sr-only">Epic:</span>
-					{item.epicId == null ? (
-						<Nothing>none</Nothing>
-					) : epic ? (
-						<>
-							<EpicMark id={epic.id} />
-							<span className="min-w-0 truncate" title={epic.title}>
-								{epic.title}
-							</span>
-						</>
-					) : (
-						// The Epics load on their own, and can fail to.
-						"…"
-					)}
-				</span>
-				{showEstimate && (
-					<span className="min-w-0">
-						<span className="sr-only">Estimate:</span>
-						<EstimateNote item={item} />
-					</span>
-				)}
-				<span
-					className={`flex min-w-0 items-center gap-1.5 text-muted text-xs ${item.assignees.length > 1 ? "flex-wrap" : ""}`}
-				>
-					<span className="sr-only">Assignee:</span>
-					{item.assignees.length === 0 && <Nothing>nobody</Nothing>}
-					{item.assignees.map(({ id, displayName }) => (
-						<UserAvatar
-							key={id}
-							userId={id}
-							name={displayName}
-							size={20}
-							title={displayName}
-						/>
-					))}
-					{names && (
-						<span
-							className={
-								item.assignees.length === 1
-									? "sr-only @min-[48rem]/project:not-sr-only @min-[48rem]/project:truncate"
-									: "sr-only"
-							}
-						>
-							{names}
-						</span>
-					)}
-				</span>
-			</Link>
+			<PlanningTaskLink
+				item={item}
+				epics={epics}
+				statuses={statuses}
+				showEstimate={showEstimate}
+			/>
 			{choices.length > 0 ? (
 				<PlanningMenuButton
 					label={`Move ${item.key}`}
@@ -177,7 +202,7 @@ export function TrackerPlanningRow({
 					onLost={onMenuLost}
 				/>
 			) : (
-				<span className="w-8 shrink-0 any-pointer-coarse:w-11" />
+				<PlanningRowSpacer />
 			)}
 		</li>
 	);
