@@ -4,7 +4,7 @@ import {
 	verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { Check, Circle, Settings2 } from "lucide-react";
-import { memo, useId, useMemo, useRef, useState } from "react";
+import { memo, type ReactNode, useId, useMemo, useRef, useState } from "react";
 import type { BoardCreatePayload } from "../../shared/taskCreateContracts";
 import type { Card, Column } from "../../types";
 import { wipStatus } from "../../types";
@@ -42,7 +42,7 @@ interface Props {
 	onUpdateColumn?: (id: number, patch: ColumnPatch) => Promise<void>;
 	onDeleteColumn?: DeleteColumn;
 	lock?: ColumnLock;
-	settingsReadOnly?: string;
+	settingsReadOnly?: ReactNode;
 	/** Cards of customized projects shown here, never counted (#472). */
 	guests?: readonly Guest[];
 }

@@ -90,6 +90,7 @@ describe("api compatibility surface", () => {
 				"getSprintTrends",
 				"getTrackerBaseline",
 				"getTrackerProjectDeletion",
+				"customizeProjectColumns",
 				"getProjectColumnReturn",
 				"returnProjectColumns",
 				"getTimezone",

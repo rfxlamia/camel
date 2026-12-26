@@ -1,5 +1,5 @@
-// #472 (R6): which columns a project's Board uses, and the way back to the
-// workspace's, for the people who manage the project.
+// #472 (R2, R6): which columns a project's Board uses, and the change to the
+// other ones, for the people who manage the project.
 import { useState } from "react";
 import { ApiError, api } from "../../api";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
@@ -7,6 +7,8 @@ import { useShowToast } from "../../shared/ToastContext";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { Column } from "../../types";
 import { ColumnReturnDialog } from "./ColumnReturnDialog";
+import { CustomizeColumnsButton } from "./CustomizeColumnsButton";
+import { columnChangeFailure } from "./columnChangeFailure";
 
 interface Props {
 	project: { id: number; canManage?: boolean } | undefined;
@@ -15,10 +17,21 @@ interface Props {
 	onChanged: () => void;
 }
 
+const barClass =
+	"mx-6 mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-600";
+
 export function ProjectWorkflowBar({ project, columns, onChanged }: Props) {
 	const { activeWorkspaceId } = useWorkspace();
-	if (!project?.canManage || !columns?.[0]?.projectId) return null;
+	if (!project?.canManage || !columns?.length) return null;
 	if (activeWorkspaceId === null) return null;
+	if (!columns[0].projectId) {
+		return (
+			<div className={barClass}>
+				<p>This project uses the workspace's columns.</p>
+				<CustomizeColumnsButton projectId={project.id} onChanged={onChanged} />
+			</div>
+		);
+	}
 	return (
 		<OwnColumns
 			workspaceId={activeWorkspaceId}
@@ -56,7 +69,7 @@ function OwnColumns({
 	};
 
 	return (
-		<div className="mx-6 mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-600">
+		<div className={barClass}>
 			<p>This project has its own columns.</p>
 			<button
 				type="button"
@@ -86,12 +99,7 @@ function OwnColumns({
 							if (err instanceof ApiError && err.code === "workflow_return") {
 								throw err;
 							}
-							showToast(
-								err instanceof ApiError && err.status < 500
-									? err.message
-									: "Couldn't change the columns. Check your connection and try again.",
-								"error",
-							);
+							showToast(columnChangeFailure(err), "error");
 						}
 					}}
 				/>

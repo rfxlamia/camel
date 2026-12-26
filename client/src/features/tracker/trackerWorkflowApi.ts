@@ -9,6 +9,13 @@ export function createTrackerWorkflowApi(request: ApiRequest) {
 	const path = (workspaceId: number, id: number) =>
 		`/workspaces/${workspaceId}/tracker/projects/${id}/workflow`;
 	return {
+		/** Gives the project its own copy of the workspace's columns. */
+		customizeProjectColumns: (workspaceId: number, id: number) =>
+			request<{ columns: { id: number; title: string }[] }>(
+				path(workspaceId, id),
+				{ method: "POST" },
+			),
+
 		/** Where the cards of the project's own columns would go. */
 		getProjectColumnReturn: (workspaceId: number, id: number) =>
 			request<ProjectDeletion>(`${path(workspaceId, id)}/return`),

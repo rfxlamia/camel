@@ -74,8 +74,8 @@ describe("who is offered the workspace columns", () => {
 	it.each([
 		["someone who cannot manage", { id: 3, canManage: false }, own],
 		[
-			"an inheriting project",
-			{ id: 3, canManage: true },
+			"an inheriting project to someone who cannot manage",
+			{ id: 3, canManage: false },
 			[{ id: 1, projectId: null }] as Column[],
 		],
 		["columns not loaded", { id: 3, canManage: true }, null as never],
@@ -169,5 +169,49 @@ describe("returning to the workspace columns", () => {
 		expect(calls.at(-1)).toMatchObject({
 			body: { confirm: "empty", moveColumns: [] },
 		});
+	});
+});
+
+describe("customizing the columns (AC14)", () => {
+	const shared = [{ id: 1, projectId: null }] as Column[];
+	const customize = () =>
+		act(async () =>
+			fireEvent.click(
+				screen.getByRole("button", { name: "Customize columns" }),
+			),
+		);
+
+	it.each([
+		["on success", { status: 201, body: { columns: [] } }],
+		[
+			"when someone else did it",
+			{ status: 409, body: { error: "Own", code: "workflow_customized" } },
+		],
+	])("copies them and reloads the Board %s", async (_when, answer) => {
+		const calls = serveWorkItems(() => answer);
+		bar(undefined, shared);
+		await customize();
+
+		expect(calls).toHaveLength(1);
+		expect(calls[0].method).toBe("POST");
+		expect(calls[0].path).toContain("/tracker/projects/3/workflow");
+		expect(onChanged).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		[409, "Try again in a moment.", "Try again in a moment."],
+		[500, "boom", "Couldn't change the columns."],
+	])("says why and can be pressed again on %i", async (status, error, shown) => {
+		serveWorkItems(() => ({ status, body: { error } }));
+		bar(undefined, shared);
+		await customize();
+
+		expect(document.body.textContent).toContain(shown);
+		expect(
+			screen.getByRole<HTMLButtonElement>("button", {
+				name: "Customize columns",
+			}).disabled,
+		).toBe(false);
+		expect(onChanged).not.toHaveBeenCalled();
 	});
 });

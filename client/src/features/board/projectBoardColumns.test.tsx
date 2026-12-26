@@ -175,12 +175,22 @@ it.each([
 	await renderBoard(workflow(owner), manage);
 	await click("Edit Inbox column");
 	expect(screen.getByText(reason)).toBeTruthy();
+	// One on the Board and one in the settings, for a manager who inherits.
+	expect(
+		screen.queryAllByRole("button", { name: "Customize columns" }),
+	).toHaveLength(owner === null && manage ? 2 : 0);
 	expect(screen.getByDisplayValue("Inbox").matches(":disabled")).toBe(true);
 	expect(button("Save")).toBeNull();
 	expect(button("Delete column")).toBeNull();
 	expect(button("Add column")).toBeNull();
 	await click("Close");
 	expect(screen.queryByText(reason)).toBeNull();
+});
+
+it("offers no customization to someone who cannot manage", async () => {
+	await renderBoard(workflow(null), false);
+	await click("Edit Inbox column");
+	expect(button("Customize columns")).toBeNull();
 });
 
 it("warns a project's manager about a gap and repairs it there", async () => {
