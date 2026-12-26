@@ -487,23 +487,23 @@ ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS time_estimates_enabled BOO
 -- Shared default view of a project (#471). NULL means List: projects of before
 -- keep it without a backfill, and project creation writes Timeline.
 -- Overview is legal too (#563). A database that already has the column keeps
--- the old check, so replace that check when it does not mention overview.
+-- the old check, so replace that check when it does not mention reports.
 ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS default_view TEXT
-  CHECK (default_view IN ('board', 'list', 'timeline', 'planning', 'overview'));
+  CHECK (default_view IN ('board', 'list', 'timeline', 'planning', 'overview', 'reports'));
 DO $project_default_view$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'tracker_projects'::regclass
       AND conname = 'tracker_projects_default_view_check'
-      AND pg_get_constraintdef(oid) LIKE '%overview%'
+      AND pg_get_constraintdef(oid) LIKE '%reports%'
   ) THEN
     ALTER TABLE tracker_projects
       DROP CONSTRAINT IF EXISTS tracker_projects_default_view_check;
     ALTER TABLE tracker_projects
       ADD CONSTRAINT tracker_projects_default_view_check
       CHECK (default_view IN (
-        'board', 'list', 'timeline', 'planning', 'overview'));
+        'board', 'list', 'timeline', 'planning', 'overview', 'reports'));
   END IF;
 END $project_default_view$;
 

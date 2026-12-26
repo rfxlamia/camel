@@ -239,27 +239,29 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project settings", () => {
 			});
 		});
 
-		it.each([
-			["the Owner", OWNER],
-			["an Admin", ADMIN],
-			["a manager of the project", MEMBER],
-		])("lets %s set the shared default to Overview (#563)", async (_name, user) => {
-			const id = await insertProject("Release");
-			await q(
-				"INSERT INTO tracker_project_managers (project_id, workspace_id, user_id) VALUES ($1, $2, $3)",
-				[id, WORKSPACE_ID, MEMBER.id],
-			);
-			actAs(user);
-			const res = await patchSettings(id, {
-				version: 1,
-				defaultView: "overview",
+		describe.each(["overview", "reports"])("%s (#563)", (defaultView) => {
+			it.each([
+				["the Owner", OWNER],
+				["an Admin", ADMIN],
+				["a manager of the project", MEMBER],
+			])("lets %s set the shared default to this view", async (_name, user) => {
+				const id = await insertProject("Release");
+				await q(
+					"INSERT INTO tracker_project_managers (project_id, workspace_id, user_id) VALUES ($1, $2, $3)",
+					[id, WORKSPACE_ID, MEMBER.id],
+				);
+				actAs(user);
+				const res = await patchSettings(id, {
+					version: 1,
+					defaultView,
+				});
+				expect(res.status).toBe(200);
+				expect(res.body).toMatchObject({ version: 2, defaultView });
+				expect(await storedView(id)).toBe(defaultView);
 			});
-			expect(res.status).toBe(200);
-			expect(res.body).toMatchObject({ version: 2, defaultView: "overview" });
-			expect(await storedView(id)).toBe("overview");
 		});
-
 		it.each([
+			"reports",
 			"timeline",
 			"list",
 		])("refuses a member who asks for %s with 403", async (defaultView) => {
