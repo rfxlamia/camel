@@ -27,7 +27,8 @@ Source for each row is the corresponding #563 checkbox. Exercise Overview detail
 |---|---|---|---|---|---|
 | C1 | Shared Reports default on server | — | AC5, AC6 | DONE | 52746084 |
 | C1b | Project flow history | — | AC2, AC6 | DONE | 567f643e |
-| C2 | Reports navigation, flow and workload | — | AC2, AC5, AC6 | TODO | — |
+| C2a | Reports navigation and items | — | AC2, AC5 | DONE | f93fcff8 |
+| C2b | Flow and workload | — | AC2, AC6 | TODO | — |
 | C3 | Delivery and schedule | — | AC2, AC4, AC6 | TODO | — |
 | C4 | Cross-view regression coverage and verification | AC1–AC6 | — | TODO | — |
 
@@ -52,3 +53,9 @@ None.
   - Validate optional projectId on /metrics and /metrics/history, preserving membership checks and unfiltered behavior.
   - Run focused metrics and migration tests and make check.
 - C1b DONE 567f643e. RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/board/metrics-past.integration.test.ts → Tests  16 passed (16) (before: expected 400, got 200). Same command with src/modules/board/metrics.test.ts → Tests  21 passed (21), src/db/full-migration.integration.test.ts → Tests  6 passed (6). make check → Feature module check passed.
+- C2 SPLIT into navigation and data. C2a APPROVED round 1. Apply both warnings on old links and narrow layouts. Reviewed plan (English translation):
+  - Test Reports URLs, memory and defaults in useProjectView.
+  - Register Reports in projectViewPrefs, hide task filters and allow narrow screens to scroll the choices.
+  - Export ProjectReports through tracker and mount a small block in TrackerProjectPage.tsx with unfiltered project item links.
+  - Run focused view tests and make check.
+- C2a DONE f93fcff8. make test-focused WORKSPACE=client FILE=src/features/tracker/useProjectView.test.tsx → Tests  30 passed (30), before 3 failed. make check → Feature module check passed. ardia browse eval → width 375, doc 375, views 455. Reports pressed, links DW-1 DW-3 DW-5.
