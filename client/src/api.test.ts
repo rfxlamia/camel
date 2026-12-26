@@ -588,6 +588,8 @@ describe("scoped board API paths", () => {
 		await api.getBoard(7);
 		await api.getMetrics(7);
 		await api.getMetricsHistory(7);
+		await api.getMetrics(7, 23);
+		await api.getMetricsHistory(7, 8, 23);
 		await api.getActivity(7);
 		await api.getPresence(7);
 		await api.getCard(7, 42);
@@ -599,6 +601,8 @@ describe("scoped board API paths", () => {
 			"/api/workspaces/7/board",
 			"/api/workspaces/7/metrics",
 			"/api/workspaces/7/metrics/history",
+			"/api/workspaces/7/metrics?projectId=23",
+			"/api/workspaces/7/metrics/history?weeks=8&projectId=23",
 			"/api/workspaces/7/activity",
 			"/api/workspaces/7/presence",
 			"/api/workspaces/7/cards/42",

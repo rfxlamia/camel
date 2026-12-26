@@ -113,8 +113,7 @@ export function ProjectOverview({
 			? sprints.filter((sprint) => sprint.state === "running")
 			: [];
 	const sprintNames = sprints.filter(
-		(sprint) =>
-			sprint.state === "ended" || (planningOn && sprint.state === "planned"),
+		(sprint) => sprint.state === "ended" || planningOn,
 	);
 	const managers = (project.managers ?? []).map((manager) => ({
 		id: manager.userId,

@@ -8,6 +8,7 @@ export { ConvertProvider } from "./convertContext";
 export { followTaskSprints } from "./followTaskSprints";
 export { default as LegacyProjectRedirect } from "./LegacyProjectRedirect";
 export { ProjectOverview } from "./ProjectOverview";
+export { ProjectReports } from "./ProjectReports";
 export { default as ProjectsPage } from "./ProjectsPage";
 export { ProjectWorkflowBar } from "./ProjectWorkflowBar";
 export { TaskBreakdown } from "./TaskBreakdown";
@@ -81,10 +82,6 @@ export {
 } from "./trackerItemChanges";
 export { mergeIncomingItems } from "./trackerItemPatch";
 export {
-	readCollapsedPhases,
-	writeCollapsedPhases,
-} from "./trackerProjectOrdering";
-export {
 	type KebabActiveField,
 	useTrackerRowKebabMenuChrome,
 } from "./trackerRowKebabMenuChrome";
@@ -116,6 +113,7 @@ export type {
 } from "./trackerTypes";
 export type { UnifiedListCatalogs } from "./UnifiedListMetadata";
 export { UnifiedListRow } from "./UnifiedListRow";
+export { useCollapsedPhases } from "./useCollapsedPhases";
 export { useLiveItemSubscription } from "./useLiveItemSubscription";
 export {
 	type EpicFilter,

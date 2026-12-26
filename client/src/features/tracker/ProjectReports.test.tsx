@@ -1,0 +1,278 @@
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { api } from "../../api";
+import {
+	backlogStatus,
+	makeProject,
+	makeSprint,
+	makeWorkItem,
+} from "../../shared/trackerFixtures.test-support";
+import { workloadApi } from "../workload";
+import { ProjectReports } from "./ProjectReports";
+import { taskBurndown } from "./sprintBurndown.test-support";
+import { trends } from "./sprintTrends.test-support";
+
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ activeWorkspaceId: 7 }),
+}));
+vi.mock("../../api", () => ({
+	api: {
+		listTrackerBaselines: vi.fn(),
+		getTrackerBaseline: vi.fn(),
+		getSprintHistory: vi.fn(),
+		getSprintTrends: vi.fn(),
+		getSprintProgress: vi.fn(),
+		getSprintBurndown: vi.fn(),
+		getMetrics: vi.fn(),
+		getMetricsHistory: vi.fn(),
+	},
+}));
+vi.mock("../workload", () => ({ workloadApi: { get: vi.fn() } }));
+const item = makeWorkItem({ id: 4, status: backlogStatus, projectId: 1 });
+const view = (
+	id = 1,
+	sprintsEnabled = false,
+	sprints: ReturnType<typeof makeSprint>[] = [],
+) => (
+	<MemoryRouter>
+		<ProjectReports
+			sprints={{ sprints, failed: false, loaded: true, reload: vi.fn() }}
+			data={{
+				itemsByPhase: new Map(),
+				loadData: vi.fn(),
+				project: makeProject({ id, sprintsEnabled }),
+				projectItems: id === 1 ? [item] : [],
+			}}
+		/>
+	</MemoryRouter>
+);
+beforeEach(() => {
+	vi.mocked(api.listTrackerBaselines).mockResolvedValue({ baselines: [] });
+	vi.mocked(api.getSprintBurndown).mockResolvedValue(taskBurndown);
+	vi.mocked(api.getSprintTrends).mockResolvedValue(trends);
+	vi.mocked(api.getMetrics).mockResolvedValue({
+		wipCount: 3,
+		throughput: 99,
+		avgLeadTimeMs: null,
+		avgCycleTimeMs: null,
+	});
+	vi.mocked(api.getMetricsHistory).mockResolvedValue({
+		weeks: [
+			{
+				weekStart: "2026-12-13",
+				throughput: 1,
+				wipCount: 0,
+				avgLeadTimeMs: null,
+				avgCycleTimeMs: null,
+			},
+			{
+				weekStart: "2026-12-20",
+				throughput: 5,
+				wipCount: 7,
+				avgLeadTimeMs: 172800000,
+				avgCycleTimeMs: 10800000,
+			},
+		],
+	});
+	vi.mocked(workloadApi.get).mockResolvedValue({
+		members: [
+			{
+				userId: 1,
+				displayName: "Kai",
+				open: 99,
+				inProgress: 7,
+				projects: [
+					{ projectId: 1, name: "A", open: 4, inProgress: 2 },
+					{ projectId: 2, name: "B", open: 95, inProgress: 5 },
+				],
+			},
+		],
+		unassigned: 99,
+	});
+});
+afterEach(() => {
+	cleanup();
+	vi.resetAllMocks();
+});
+it("uses dashboard week, current WIP and only this project’s workload", async () => {
+	render(view());
+	expect(await screen.findByText("5 done")).toBeTruthy();
+	expect(screen.getByText("2d")).toBeTruthy();
+	expect(screen.getByText("3h")).toBeTruthy();
+	expect(screen.getByText("3 in progress")).toBeTruthy();
+	expect(screen.getByText("4 open · 2 in progress")).toBeTruthy();
+	expect(
+		screen.getByRole("link", { name: /Workspace Rename/ }).getAttribute("href"),
+	).toBe("/tracker/CA-1");
+	expect(api.getMetricsHistory).toHaveBeenCalledWith(7, 8, 1);
+	expect(api.getMetrics).toHaveBeenCalledWith(7, 1);
+});
+it("retries a failed request and handles empty buckets", async () => {
+	vi.mocked(workloadApi.get).mockRejectedValueOnce(new Error());
+	render(view(3));
+	fireEvent.click(await screen.findByText("Try again"));
+	expect(await screen.findByText("No assigned open items.")).toBeTruthy();
+});
+it("ignores late results after changing projects", async () => {
+	type Result = Awaited<ReturnType<typeof workloadApi.get>>;
+	let resolve!: (value: Result) => void;
+	const late = new Promise<Result>((done) => {
+		resolve = done;
+	});
+	vi.mocked(workloadApi.get).mockReturnValueOnce(late);
+	const page = render(view());
+	page.rerender(view(2));
+	expect(await screen.findByText("95 open · 5 in progress")).toBeTruthy();
+	await act(async () => {
+		resolve({ members: [], unassigned: 0 });
+		await late;
+	});
+	expect(screen.getByText("95 open · 5 in progress")).toBeTruthy();
+});
+const running = makeSprint({ id: 4, name: "Launch", state: "running" });
+it("shows project delivery and schedule without sprint prompts", async () => {
+	render(view());
+	expect(await screen.findByText("Delivery")).toBeTruthy();
+	expect(
+		screen.getByRole("link", { name: "Timeline" }).getAttribute("href"),
+	).toBe("/?view=timeline");
+	expect(screen.queryByText("Planning")).toBeNull();
+	expect(api.getSprintProgress).not.toHaveBeenCalled();
+});
+it("uses the running report and burndown without workspace capacity", async () => {
+	vi.mocked(api.getSprintProgress).mockResolvedValue({
+		days: { total: 10, elapsed: 5, remaining: 5, overdueBy: 0 },
+		progress: { eligible: 2, completed: 1, percent: 50 },
+		commitment: {
+			committed: 2,
+			completed: 1,
+			canceled: 0,
+			removed: 0,
+			added: 0,
+		},
+		effort: null,
+		capacity: {
+			from: "2026-01-01",
+			to: "2026-01-02",
+			workingDays: 2,
+			members: [
+				{
+					userId: 1,
+					displayName: "Kai",
+					capacityMinutes: null,
+					unavailable: false,
+					plannedMinutes: 0,
+					unscheduledMinutes: 0,
+					overdueMinutes: 0,
+					unestimated: 1,
+					overloaded: false,
+				},
+			],
+		},
+		health: {
+			state: "on_track",
+			timePercent: 50,
+			gap: 0,
+			openTasks: 1,
+			overloaded: [],
+		},
+	});
+	render(view(1, true, [running]));
+	expect(await screen.findByText("On track")).toBeTruthy();
+	expect(screen.getByText("1 of 2 tasks done")).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: "Burndown of Launch" }));
+	expect(api.getSprintBurndown).toHaveBeenCalledWith(7, 4);
+	expect(screen.queryByText("Capacity until the sprint ends")).toBeNull();
+});
+it("retains ended sprint and baseline records by id with planning off", async () => {
+	const saved = {
+		id: 1,
+		name: "Initial",
+		createdAt: "2026-12-15",
+		savedBy: "Kai",
+	};
+	vi.mocked(api.listTrackerBaselines).mockResolvedValue({ baselines: [saved] });
+	vi.mocked(api.getTrackerBaseline).mockResolvedValue({
+		...saved,
+		phases: [],
+		tasks: [8, 9].map((id) => ({
+			id,
+			key: "DW-" + id,
+			title: "Deleted item",
+			phaseId: null,
+			startDate: null,
+			endDate: null,
+			canceled: false,
+		})),
+	});
+	const recorded = { minutes: 60, missing: 0 };
+	vi.mocked(api.getSprintHistory).mockResolvedValue({
+		estimate: { start: recorded, end: recorded },
+		tasks: [8, 9].map((id) => ({
+			id,
+			key: null,
+			title: "Deleted item",
+			outcome: "completed",
+			fromStart: true,
+			destination: null,
+			estimate: null,
+		})),
+	});
+	render(
+		view(1, false, [
+			running,
+			makeSprint({
+				id: 5,
+				state: "ended",
+				name: "Pilot",
+				endedAt: "2026-12-15",
+			}),
+		]),
+	);
+	fireEvent.click(await screen.findByRole("button", { name: /Pilot/ }));
+	expect((await screen.findAllByText("Deleted item")).length).toBe(2);
+	expect(api.getSprintProgress).not.toHaveBeenCalled();
+	expect(screen.getByText("Sprint trends")).toBeTruthy();
+	fireEvent.change(
+		await screen.findByRole("combobox", { name: "Compare with" }),
+		{ target: { value: "1" } },
+	);
+	expect(await screen.findByText("DW-8 Deleted item")).toBeTruthy();
+	expect(screen.getByText("DW-9 Deleted item")).toBeTruthy();
+});
+
+it("refreshes WIP and workload after an item-only deletion", async () => {
+	const project = makeProject({ id: 1 });
+	const page = (projectItems: (typeof item)[]) => (
+		<MemoryRouter>
+			<ProjectReports
+				sprints={{ sprints: [], failed: false, loaded: true, reload: vi.fn() }}
+				data={{
+					project,
+					projectItems,
+					loadData: vi.fn(),
+					itemsByPhase: new Map(),
+				}}
+			/>
+		</MemoryRouter>
+	);
+	const { rerender } = render(page([item]));
+	expect(await screen.findByText("4 open · 2 in progress")).toBeTruthy();
+	vi.mocked(api.getMetrics).mockResolvedValue({
+		wipCount: 0,
+		throughput: 0,
+		avgLeadTimeMs: null,
+		avgCycleTimeMs: null,
+	});
+	vi.mocked(workloadApi.get).mockResolvedValue({ members: [], unassigned: 0 });
+	rerender(page([]));
+	expect(await screen.findByText("No assigned open items.")).toBeTruthy();
+	expect(screen.getByText("0 in progress")).toBeTruthy();
+});

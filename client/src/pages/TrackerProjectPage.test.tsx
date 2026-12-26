@@ -68,6 +68,7 @@ vi.mock("react-router", async (importOriginal) => {
 
 import { ApiError } from "../api";
 import { UnifiedBoardList } from "../features/board";
+import { workloadApi } from "../features/workload";
 import { apiMock } from "../shared/apiMock.test-support";
 import {
 	makeEpic,
@@ -2176,7 +2177,7 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			.filter((button) => button.getAttribute("aria-pressed") === "true")
 			.map((button) => button.textContent);
 
-	it("offers Board, List, Timeline, Planning and Overview, and an old link still opens List", async () => {
+	it("offers Board, List, Timeline, Planning, Overview and Reports, and an old link still opens List", async () => {
 		render(<TrackerProjectPage />, ["/projects/1"]);
 		await screen.findByTestId("phase-Persiapan");
 		expect(viewButtons().map((button) => button.textContent)).toEqual([
@@ -2185,9 +2186,27 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			"Timeline",
 			"Planning",
 			"Overview",
+			"Reports",
 		]);
 		expect(pressed()).toEqual(["List"]);
 		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
+	});
+
+	it("opens the project report from its URL", async () => {
+		apiMock.getMetrics.mockResolvedValue({ wipCount: 2 });
+		apiMock.getMetricsHistory.mockResolvedValue({ weeks: [] });
+		const workload = vi
+			.spyOn(workloadApi, "get")
+			.mockResolvedValue({ members: [], unassigned: 0 });
+		try {
+			render(<TrackerProjectPage />, ["/projects/1?view=reports"]);
+			const reports = await screen.findByRole("region", {
+				name: "Project reports",
+			});
+			expect(await within(reports).findByText("2 in progress")).toBeTruthy();
+		} finally {
+			workload.mockRestore();
+		}
 	});
 
 	it("shows Overview for ?view=overview and keeps an assignee the epic filter would hide", async () => {
@@ -3641,7 +3660,14 @@ describe("TrackerProjectPage project settings", () => {
 		render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
 		const views = within(screen.getByRole("group", { name: "View" }));
-		for (const name of ["Board", "List", "Timeline", "Planning", "Overview"]) {
+		for (const name of [
+			"Board",
+			"List",
+			"Timeline",
+			"Planning",
+			"Overview",
+			"Reports",
+		]) {
 			expect(
 				(views.getByRole("button", { name }) as HTMLButtonElement).disabled,
 			).toBe(false);

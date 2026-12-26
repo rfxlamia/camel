@@ -76,7 +76,9 @@ export function TrackerSprintReport({
 	workspaceId,
 	sprintId,
 	signals,
+	showCapacity = true,
 }: {
+	showCapacity?: boolean;
 	workspaceId: number;
 	sprintId: number;
 	/** What the figures depend on; a change loads them again. */
@@ -122,7 +124,7 @@ export function TrackerSprintReport({
 			{report.effort && report.progress.eligible > 0 && (
 				<Effort effort={report.effort} />
 			)}
-			<TrackerSprintCapacity capacity={report.capacity} />
+			{showCapacity && <TrackerSprintCapacity capacity={report.capacity} />}
 		</div>
 	);
 }

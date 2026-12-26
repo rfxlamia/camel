@@ -555,6 +555,9 @@ describe("ProjectOverview", () => {
 		apiMock.getSprintProgress.mockResolvedValue(sprintReport());
 		show({ sprintsEnabled: true }, [item(1, "started")], 7, [], [sprint]);
 		expect(await screen.findByText("5 days left")).toBeTruthy();
+		expect(
+			screen.getByRole("link", { name: sprint.name }).getAttribute("href"),
+		).toBe("/projects/1?view=planning");
 		expect(screen.getByRole("region", { name: "Sprints" })).toBeTruthy();
 		expect(apiMock.getSprintProgress).toHaveBeenCalledWith(7, 61);
 		expect(screen.queryByText(/estimated effort/i)).toBeNull();

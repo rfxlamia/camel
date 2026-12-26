@@ -61,8 +61,11 @@ function renderBar(view: ProjectView) {
 describe("TrackerProjectToolbar", () => {
 	afterEach(cleanup);
 
-	it("hides the epic filter, the sprint filter, and Add task on Overview", () => {
-		renderBar("overview");
+	it.each([
+		"overview",
+		"reports",
+	] as const)("hides the epic filter, the sprint filter, and Add task on %s", (view) => {
+		renderBar(view);
 		expect(
 			screen.queryByRole("combobox", { name: "Filter by Epic" }),
 		).toBeNull();
@@ -98,7 +101,7 @@ describe("TrackerProjectToolbar", () => {
 describe("TrackerDefaultViewSetting", () => {
 	afterEach(cleanup);
 
-	it("lists Overview after Planning", () => {
+	it("lists Overview and Reports after Planning", () => {
 		render(
 			<TrackerDefaultViewSetting
 				value="list"
@@ -112,6 +115,6 @@ describe("TrackerDefaultViewSetting", () => {
 			[...select.querySelectorAll("option")].map(
 				(option) => option.textContent,
 			),
-		).toEqual(["Board", "List", "Timeline", "Planning", "Overview"]);
+		).toEqual(["Board", "List", "Timeline", "Planning", "Overview", "Reports"]);
 	});
 });

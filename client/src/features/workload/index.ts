@@ -7,3 +7,4 @@ export {
 	withMarks,
 } from "./useAssignmentMarks";
 export { WorkloadSection } from "./WorkloadSection";
+export { workloadApi } from "./workloadApi";

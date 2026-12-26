@@ -549,6 +549,18 @@ describe.skipIf(!runIntegration)("canonical full migration", () => {
 				 VALUES ($1, 'Overview default', 2, 'overview') RETURNING id`,
 				[fresh.workspaceId],
 			);
+			await client.query(
+				`ALTER TABLE tracker_projects
+				   DROP CONSTRAINT tracker_projects_default_view_check,
+				   ADD CONSTRAINT tracker_projects_default_view_check
+				     CHECK (default_view IN ('board', 'list', 'timeline', 'planning', 'overview'))`,
+			);
+			await applyCanonicalMigration(client);
+			await client.query(
+				`INSERT INTO tracker_projects (workspace_id, name, position, default_view)
+				 VALUES ($1, 'Reports default', 3, 'reports')`,
+				[fresh.workspaceId],
+			);
 			const locked = await row<{ oid: string; def: string }>(
 				client,
 				`SELECT oid::text, pg_get_constraintdef(oid) AS def
