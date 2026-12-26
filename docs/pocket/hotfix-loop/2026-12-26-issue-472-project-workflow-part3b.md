@@ -25,6 +25,21 @@ Words: as in the [part 3 ledger](2026-12-26-issue-472-project-workflow-part3.md)
 | AC16 | A browser test customizes a project, sees its card on workspace Tasks, moves it and returns to the workspace columns, within the CI job's login budget. | `scripts/e2e`, CI | FAILING | — |
 | AC17 | Every acceptance criterion of issue #472 is met by parts 1 to 3, checked one by one. | independent audit | FAILING | — |
 
+## AC17: the criteria of issue #472, one by one
+
+Parts 1 to 3a are merged (PR #601 and earlier). Paths are under `server/src/modules/` unless they say otherwise; `*` stands for `.integration.test.ts`.
+
+| # | Criterion of #472 (short) | Met by | Shown by |
+|---|---------------------------|--------|----------|
+| 1 | A project uses the live workspace columns until customized; later workspace edits reach only inheriting projects | parts 1, 3b | `board/project-workflow-create*`, `tracker/project-workflow-customize*` ("lets later workspace edits reach only the inheriting project") |
+| 2 | Customizing copies columns and roles; cards keep their place; IDs, keys, status, order, history unchanged | part 3b | `tracker/project-workflow-customize*` ("copies every column with its settings", "moves every card of the project and changes only its column") |
+| 3 | Owners, Admins and project managers customize; others get 403 | parts 2, 3b | `tracker/project-workflow-customize*` ("is for Owners, Admins and the project's managers"), `tracker/project-workflow-return*`, `board/project-column-rights*` |
+| 4 | At least one Backlog and one Done per workflow; a legacy gap warns and never reclassifies | parts 1, 2 | `board/columns-required*`, `board/project-workflow-writes*`, client `features/board/ColumnGapWarning.test.tsx`, `projectBoardColumns.test.tsx` |
+| 5 | New task goes to the project's first Backlog from every entry point; missing, stale or full rejects | parts 1, 3a | `board/project-workflow-create*`; every create path calls `lockTaskBacklog` (`lib/task-create-backlog.ts`); client `AddCard.test.tsx`, `MyWorkNewTaskDialog.test.tsx`, `useMyWorkNewTask.workflow.test.ts` (3b) |
+| 6 | Cross-project views group by status category, show the real column, and ask when several destinations fit | parts 2, 3 | `board/board-guests*`, `board/project-workflow-status-choice*`, client `features/board/guestViews.test.tsx`, `shared/columnChoice.test.tsx` |
+| 7 | WIP limits and automatic assignees follow the destination column | parts 1, 2, 3a | `board/project-workflow-status-choice*` (WIP), `tracker/project-move-columns*` ("holds the WIP limit", "adds the destination's automatic assignee") |
+| 8 | Moving a task to another project never leaves it in a column that project does not use | parts 1, 3a, 3b | `board/column-workflow-constraint*`, `tracker/project-move-columns*`, `tracker/project-delete-columns*`, `tracker/project-workflow-stale*` |
+
 ## Chunks
 
 | # | Scope | Completes | Advances | Status | Commit |
@@ -35,7 +50,7 @@ Words: as in the [part 3 ledger](2026-12-26-issue-472-project-workflow-part3.md)
 | C10b | "Use workspace columns" on a customized project's Board, with its dialog | AC13 | — | DONE | 9d4819a5 |
 | C11a | "Customize columns" on an inheriting project's Board and in the read-only settings | AC14 | — | DONE | 3f3f2eaf |
 | C11c | Hardening carried over from part 3a: My Work reads the columns again after a create refused on the column | — | AC12 | DONE | af3c4ab0 |
-| C11b | Browser test; the table of all criteria of #472 | AC16, AC17 | — | TODO | — |
+| C11b | Browser test; the table of all criteria of #472 | AC16, AC17 | — | DONE | e6808906 |
 
 C9, C10 and C11 of the approved list are split in two each; no criterion changed.
 
@@ -66,3 +81,5 @@ C9, C10 and C11 of the approved list are split in two each; no criterion changed
 - 2026-12-26 C11a DONE 3f3f2eaf. `ProjectWorkflowBar` 13/13, `projectBoardColumns` 9/9, project Board and page suites pass, `make check`, `make typecheck`. AC14 turns PASS with the screenshot.
 - 2026-12-26 C11c plan reviewed twice: round 1 BLOCKED (1 CRITICAL: a `reload` captured by `submit` could leave the columns loading after a project switch), round 2 APPROVED (2 WARNING, both taken: the test must fail against the captured `reload`; a refusal that arrives after a project switch is not shown under the new project).
 - 2026-12-26 C11c DONE af3c4ab0. `useMyWorkNewTask.workflow` 3/3 (red first; the switch test also failed against the captured `reload`), `useMyWorkNewTask` 27/27, `MyWorkNewTaskDialog` 27/27 (two read counts raised by the new read), `MyWorkPage.newTask` 6/6, `make check`, `make typecheck`.
+- 2026-12-26 C11b plan reviewed: APPROVED (3 WARNING, all taken: the CI wiring guard test, waiting for the move response, `?view=board`).
+- 2026-12-26 C11b DONE e6808906. `scripts/ci-workflow.test.mjs` 13/13 (new test red first), `npm run test:e2e:columns` 1/1 locally (chromium, own-DB stack), `make check`. AC16 turns PASS with CI, AC17 with the audit of the table.
