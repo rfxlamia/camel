@@ -14,14 +14,23 @@ import { type Converted, permit } from "./tracker-convert-write.js";
 import { endOfBucketPosition } from "./tracker-item-create-queries.js";
 import type { Restored, RestorePlan } from "./tracker-restore-plan.js";
 
-async function endOfColumn(trx: DBTransaction, columnId: number) {
+async function restoredPosition(
+	trx: DBTransaction,
+	columnId: number,
+	card: Restored["card"],
+) {
 	const row = await trx
 		.selectFrom("cards")
-		.select(sql<number | null>`max(position)`.as("last"))
+		.select([
+			sql<number | null>`max(position)`.as("last"),
+			sql<boolean | null>`bool_or(position = ${card.position})`.as("taken"),
+		])
 		.where("column_id", "=", columnId)
 		.where("deleted_at", "is", null)
-		.executeTakeFirst();
-	return positionBetween(row?.last ?? null, null);
+		.executeTakeFirstOrThrow();
+	// Earlier members of this restore group are already live in the transaction.
+	if (columnId === card.column_id && !row.taken) return undefined;
+	return positionBetween(row.last, null);
 }
 
 async function writeCard(
@@ -41,11 +50,10 @@ async function writeCard(
 			...(entry.epicId !== card.epic_id && { epic_id: entry.epicId }),
 			...(phaseId !== card.phase_id && { phase_id: phaseId }),
 			...(entry.statusId !== card.status_id && { status_id: entry.statusId }),
-			...(columnId !== null &&
-				columnId !== card.column_id && {
-					column_id: columnId,
-					position: await endOfColumn(trx, columnId),
-				}),
+			...(columnId !== null && {
+				...(columnId !== card.column_id && { column_id: columnId }),
+				position: await restoredPosition(trx, columnId, card),
+			}),
 			// A card without a column is ranked in its List bucket.
 			...(columnId === null &&
 				converted && {
