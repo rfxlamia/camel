@@ -49,7 +49,7 @@ Words: the "effective workflow" of a project is its own live columns if it has a
 | C3 | Epic moves, server and dialog rows | AC4, AC5 | — | DONE | 44dac4d8 |
 | C4 | Deleting a customized project, server and dialog | AC6 | — | DONE | 3698671a |
 | C5 | Workspace Board with cards of customized projects: server and Board display | AC7 | AC8 | DONE | 340f9a99 |
-| C6 | Dragging those cards on the workspace Board | AC8 | — | TODO | — |
+| C6 | Dragging those cards on the workspace Board | AC8 | — | DONE | 0d1e59ee |
 | C7 | List, Timeline and column picker | AC9 | — | TODO | — |
 | C8 | Create controls and header statistics | AC10 | — | TODO | — |
 | C9 | Customize on the server, the stale move and reload, migration check | AC11, AC12, AC15 | — | TODO | — |
@@ -101,3 +101,5 @@ Eleven chunks exceed the limit of eight, so the work is two loops:
 - 2026-12-26 C4 DONE 3698671a: new suites pass, 27 tracker integration files that use projects pass, `TrackerProjectPage` 193/193, `tsc`, `make check`. CI of the C2 push was green (ci-ok, DB integration, client on Node 22 and 26).
 - 2026-12-26 C5 plan reviewed: CHANGES REQUIRED, no CRITICAL, 5 WARNING, all taken (status groups are computed after the filters; a workspace without columns keeps its setup beside the groups; guests count for the filter controls; the non-draggable card drops the drag attributes and classes; line budget by extraction). Plan: `GET /board` without a project adds `guests` and `guestColumns`; the client places them by category outside `columns`, so no count, limit or column action sees them.
 - 2026-12-26 C5 DONE 340f9a99: `board-guests` 2/2, board integration suites of the project workflow pass (`tracker-epic-links` once `ECONNRESET`, #321, 21/21 on the rerun), all board client tests 938/938, `tsc`, `make check`. Opening a guest card's panel is C7.
+- 2026-12-26 C6 plan reviewed twice: round 2 APPROVE. Plan: a guest is dragged but never dropped on; it has its own collision branch (only the workspace column whose x-range holds it) and status groups take no drop; `guestDrop` moves it within its project's columns by category.
+- 2026-12-26 C6 DONE 0d1e59ee: `guestDrop` 5/5, collision 16/16, drag handlers 3/3, board surface and card suites pass, `tsc`, `make check`. No server change. AC8 still needs the browser check.
