@@ -7,6 +7,8 @@ import { useWorkspace } from "../../shared/WorkspaceContext";
 import { followUpWorkItem } from "../../shared/workItemMutations";
 import type { ActivityEvent, Column, FlowMetrics } from "../../types";
 import { BoardContext, type SaveCardResult } from "./boardContextDefinition";
+import type { Board } from "./boardTypes";
+import { findCard } from "./guestCards";
 import { useBoardAgentEvents } from "./useBoardAgentEvents";
 import { useBoardEventStream } from "./useBoardEventStream";
 import { useBoardSubscriptions } from "./useBoardSubscriptions";
@@ -30,6 +32,9 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 	const { showSubtasks, showSubtasksRef, saveShowSubtasks } =
 		useBoardSubtaskSetting(activeWorkspaceId);
 	const [columns, setColumns] = useState<Column[] | null>(null);
+	const [guest, setGuest] = useState<Pick<Board, "guests" | "guestColumns">>(
+		{},
+	);
 	const [metrics, setMetrics] = useState<FlowMetrics | null>(null);
 	const [activity, setActivity] = useState<ActivityEvent[]>([]);
 	const [loadError, setLoadError] = useState(false);
@@ -106,6 +111,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 				// The other workflow is wanted now; its own request follows.
 				if (learnOwnWorkflows(workspaceId, board) !== project) return;
 				setColumns(board.columns);
+				setGuest(board);
 				setMetrics(m);
 				setActivity(a.events);
 				setLoadError(false);
@@ -187,9 +193,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 			},
 		): Promise<SaveCardResult> => {
 			if (activeWorkspaceId === null) return "error";
-			const current = columns
-				?.flatMap((col) => col.cards)
-				.find((c) => c.id === id);
+			const current = findCard(columns, guest.guests, id);
 			try {
 				// Moved past this client's own writes only (see the registry).
 				await writeWithCardVersion(id, patch.version ?? current?.version, (v) =>
@@ -219,21 +223,26 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 				return "error";
 			}
 		},
-		[activeWorkspaceId, columns, refresh, showToast, cancelScheduledRefresh],
+		[
+			activeWorkspaceId,
+			columns,
+			guest,
+			refresh,
+			showToast,
+			cancelScheduledRefresh,
+		],
 	);
 
 	const deleteCard = useCallback(
 		async (id: number) => {
 			if (activeWorkspaceId === null) return;
-			const current = columns
-				?.flatMap((col) => col.cards)
-				.find((c) => c.id === id);
+			const current = findCard(columns, guest.guests, id);
 			await api.deleteCard(activeWorkspaceId, id, current?.version);
 			followUpWorkItem(activeWorkspaceId, current, null);
 			cancelScheduledRefresh();
 			await refresh();
 		},
-		[activeWorkspaceId, columns, refresh, cancelScheduledRefresh],
+		[activeWorkspaceId, columns, guest, refresh, cancelScheduledRefresh],
 	);
 
 	const setShowSubtasks = useCallback(
@@ -249,6 +258,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 		<BoardContext.Provider
 			value={{
 				columns: shownColumns(columns),
+				guests: guest.guests,
+				guestColumns: guest.guestColumns,
 				setProjectScope,
 				setColumns,
 				showSubtasks,

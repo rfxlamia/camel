@@ -24,6 +24,7 @@ import { parseWith, sendValidationError } from "../../validators/http.js";
 import { positiveIdParam } from "../../validators/schemas.js";
 import type { CardAttachmentResponse } from "./attachment-response.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
+import { guestColumn, orderGuests } from "./board-guests.js";
 import {
 	type CommentPreview,
 	loadRecentCommentsForCards,
@@ -95,7 +96,7 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 	if (!query.ok) return sendValidationError(res, query.body);
 
 	// A project's Board has that project's effective columns (#472).
-	const { columns, ownWorkflowProjectIds } = await getBoardColumns(
+	const { columns, ownWorkflowProjectIds, ownColumns } = await getBoardColumns(
 		db,
 		workspaceId,
 		query.data.projectId,
@@ -147,6 +148,7 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			"pr.position as priority_position",
 			"pr.colour as priority_colour",
 			"tpr.name as project_name",
+			"tpr.position as project_position",
 			"c.phase_id",
 			...subtaskSelection,
 			"tph.name as phase_name",
@@ -184,7 +186,24 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			loadCardAttachmentsForCards(db, workspaceId, cardIds),
 			loadRecentCommentsForCards(db, workspaceId, cardIds),
 		]);
+	// The workspace Board; a project's Board shows only its own columns.
+	const guests =
+		query.data.projectId === undefined
+			? orderGuests(ownColumns, cards)
+			: undefined;
+	const guestCards = guests?.map((card) => ({
+		...buildCardResponse(card, {
+			assignees: assigneesByCard.get(card.id) ?? [],
+			labels: labelsByCard.get(card.id) ?? [],
+			attachments: attachmentsByCard.get(card.id) ?? [],
+		}),
+		recentComments: recentComments.get(card.id) ?? [],
+	}));
 	res.json({
+		...(guestCards && {
+			guests: guestCards,
+			guestColumns: ownColumns.map(guestColumn),
+		}),
 		...buildBoardResponse(
 			columns,
 			cards,

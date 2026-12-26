@@ -12,9 +12,12 @@ import { AddColumn } from "./AddColumn";
 import { BoardUnplacedGroup } from "./BoardUnplacedGroup";
 import { boardCollisionDetection } from "./boardCollisionDetection";
 import { cardIdFrom, findColumnOfCard } from "./boardPageUtils";
+import type { GuestColumn } from "./boardTypes";
 import { CardBody, type CardSaveHandler } from "./CardView";
 import ColumnView from "./ColumnView";
 import { columnLocks } from "./columnLocks";
+import { GuestCardList } from "./GuestCardList";
+import { placeGuests } from "./guestCards";
 import TemplatePicker from "./TemplatePicker";
 import TrashZone from "./TrashZone";
 import { taskBacklog } from "./taskBacklog";
@@ -36,7 +39,12 @@ export function BoardKanban({
 	onCreateOpened,
 	onSetUpColumns,
 	settingsReadOnly,
+	guests = [],
+	guestColumns = [],
 }: {
+	/** Cards of customized projects, and their own columns (#472). */
+	guests?: readonly Card[];
+	guestColumns?: readonly GuestColumn[];
 	/** The whole Board; dragging needs the hidden cards to place one. */
 	columns: Column[];
 	drag: ReturnType<typeof useBoardDragInteractions>;
@@ -79,6 +87,10 @@ export function BoardKanban({
 		startBlank,
 	} = actions;
 	const backlog = taskBacklog(columns);
+	const placed = useMemo(
+		() => placeGuests(columns, guestColumns, guests),
+		[columns, guestColumns, guests],
+	);
 	const locks = useMemo(() => columnLocks(columns), [columns]);
 	// When the Unplaced group comes or goes, every column shifts, and a card in
 	// the air would land in the wrong one. So that waits for the drop (#490).
@@ -95,6 +107,29 @@ export function BoardKanban({
 			),
 		[columns],
 	);
+
+	// Statuses no workspace column has; only what the Board's filters keep.
+	const guestGroups = placed.groups.map(({ status, guests: all }) => {
+		const shown = all.filter(
+			({ card }) =>
+				(!scope || scope(card)) && (!cardFilter || cardFilter(card)),
+		);
+		if (shown.length === 0) return null;
+		return (
+			<section
+				key={status}
+				aria-label={status}
+				className="max-h-full w-72 shrink-0 overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-100 p-2.5 scrollbar-none"
+			>
+				<h2 className="px-1 text-[15px] font-bold text-ink">{status}</h2>
+				<GuestCardList
+					guests={shown}
+					onOpenCard={onOpenCard}
+					onSaveCard={onSaveCard}
+				/>
+			</section>
+		);
+	});
 
 	return (
 		<DndContext
@@ -136,6 +171,7 @@ export function BoardKanban({
 					}
 				>
 					<BoardUnplacedGroup items={shownUnplaced} />
+					{guestGroups}
 					{startBlank ? (
 						<EmptyState
 							icon={Columns3}
@@ -174,11 +210,13 @@ export function BoardKanban({
 									createColumnId === column.id ? onCreateOpened : undefined
 								}
 								settingsReadOnly={settingsReadOnly}
+								guests={placed.byColumn.get(column.id)}
 								onUpdateColumn={onUpdateColumn}
 								onDeleteColumn={onDeleteColumn}
 							/>
 						</div>
 					))}
+					{guestGroups}
 					{!settingsReadOnly && <AddColumn onAddColumn={onAddColumn} />}
 				</div>
 			)}

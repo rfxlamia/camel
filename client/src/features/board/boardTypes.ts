@@ -152,8 +152,17 @@ export interface Column {
 	cards: Card[];
 }
 
+/** An own column of a customized project, as the workspace Board needs it. */
+export type GuestColumn = Pick<
+	Column,
+	"id" | "title" | "position" | "isDone" | "statusRole"
+> & { projectId: number };
+
 export interface Board {
 	columns: Column[];
+	/** Cards of customized projects, in none of `columns`; workspace Board only. */
+	guests?: Card[];
+	guestColumns?: GuestColumn[];
 	/** The projects that have columns of their own (#472). */
 	ownWorkflowProjectIds?: number[];
 }
