@@ -28,7 +28,7 @@ Source for each row is the corresponding #563 checkbox. Exercise Overview detail
 | C1 | Shared Reports default on server | — | AC5, AC6 | DONE | 52746084 |
 | C1b | Project flow history | — | AC2, AC6 | DONE | 567f643e |
 | C2a | Reports navigation and items | — | AC2, AC5 | DONE | f93fcff8 |
-| C2b | Flow and workload | — | AC2, AC6 | TODO | — |
+| C2b | Flow and workload | — | AC2, AC6 | DONE | b8f36d45 |
 | C3 | Delivery and schedule | — | AC2, AC4, AC6 | TODO | — |
 | C4 | Cross-view regression coverage and verification | AC1–AC6 | — | TODO | — |
 
@@ -59,3 +59,15 @@ None.
   - Export ProjectReports through tracker and mount a small block in TrackerProjectPage.tsx with unfiltered project item links.
   - Run focused view tests and make check.
 - C2a DONE f93fcff8. make test-focused WORKSPACE=client FILE=src/features/tracker/useProjectView.test.tsx → Tests  30 passed (30), before 3 failed. make check → Feature module check passed. ardia browse eval → width 375, doc 375, views 455. Reports pressed, links DW-1 DW-3 DW-5.
+- C2b APPROVED round 1. Both warnings applied (scoped URLs and stale/empty/error tests). Reviewed plan (English translation):
+  - Test flow figures, isolated workload, item links and failures in ProjectReports.test.tsx.
+  - Add optional projectId to both boardApi metrics requests and export workloadApi through workload.
+  - Show latest week and WIP as on Dashboard, reuse duration formatting and Team project buckets. Include assignees beside item links.
+  - Refresh with project data, ignore stale responses and support retries.
+  - Run focused Reports and API tests and make check.
+- C2b verification exposed the cumulative 300-on-touch rule on the already oversized project page and TS2550 in the test. Prerequisite plan APPROVED round 1 (draft reviewed). Both warnings applied. User approved a single draft over 20 files and completing the running sprint link on Overview.
+  - Extract state, restoration and persistence for collapsed phases to useCollapsedPhases in tracker.
+  - Preserve project switches and rapid toggles. Replace Promise.withResolvers with a plain Promise.
+  - Run page, Reports and API tests, make typecheck and make check on the cumulative diff.
+- C2b corrective plan APPROVED round 1: 1. Verify failing old five-view expectations in TrackerProjectPage.test.tsx and TrackerProjectToolbar.test.tsx (1 failed each already). 2. Include Reports in exact expectations and both planning flag loops, verify Reports hides task filters. 3. Re-run both suites and make check.
+- C2b DONE b8f36d45. make test-focused WORKSPACE=client FILE=src/features/tracker/ProjectReports.test.tsx → Tests  3 passed (3) (before: 3 failed). Same command src/api.test.ts → Tests  67 passed (67), src/pages/TrackerProjectPage.test.tsx → Tests  195 passed (195), src/features/tracker/TrackerProjectToolbar.test.tsx → Tests  5 passed (5). make check → Feature module check passed. make typecheck → tsc -p tsconfig.test.json --noEmit --incremental --tsBuildInfoFile typecheck.test.tsbuildinfo (exit 0).
