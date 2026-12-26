@@ -42,6 +42,7 @@
 | C10 | 2 | Hardening: filtered Epic for new tasks, arrow keys in Manage epics, focus after Clear filters | AC3 | — | DONE | 7fa9fae7 |
 | C12 | 3 | Hardening: focus and drags through live changes, narrow row | — | — | DONE | c2fc82c8 |
 | C14 | 4 | Hardening: a race in the sprints end-to-end suite | — | — | DONE | 35891936 |
+| C15 | 5 | Hardening: people without a Planning row in the filter; tests under a filter | — | — | DONE | 7392abb4 |
 
 ## Log
 
@@ -155,6 +156,8 @@ C4 is split, because one plan would pass five bullets. C4: the groups become tab
 - 2026-12-27 Pull request 4: `make test-gate` exit 0 at bd2a55c0 (last code commit 35891936): server 2069, client 4302, scripts 192. End-to-end sprints 9 and convert-work 2 on that commit; estimates 9, planning-epics 7, subtasks 8 at 0dea19a0, with the same product code. Second audit after C14: PASS.
 - 2026-12-27 C5 plan round 1: BLOCKED ("All epics" followed the whole filter). Round 2 by a fresh reviewer: APPROVED, three notes adopted.
 - 2026-12-27 C5 DONE at a77d1139. Focused tests as in AC4, and `EpicFilter` 12, `TrackerSprintsPanel` 36, `TrackerEndedSprints` 9, `epicMove` 9, `TrackerSprintEndDialog` 11. `make check` and `make typecheck` clean. Seen in the browser. The people for the filter come from their own `usePlanningPeople.ts`, so that the filter's hook needs no request.
+- 2026-12-27 Pull request 5, C5 at a77d1139: audit PASS (AC4 met). Code review: PASS, two missing tests. Bug hunt: one Low, reproduced with a failing test. C15 plan: APPROVED in round 1.
+- 2026-12-27 C15 DONE at 7392abb4. Focused tests: `TrackerPlanningPanel` 24, `TrackerPlanningGroups` 49. `make check` and `make typecheck` clean.
 
 ### C12 plan: hardening of the Planning groups
 
@@ -208,6 +211,15 @@ C4 is split, because one plan would pass five bullets. C4: the groups become tab
 **Size.** About 18 files, so this is a pull request of its own.
 
 **Not here.** The toast for a Task that a change hides (C7), the sheet on narrow screens (C8).
+
+### C15 plan: hardening of the status and assignee filter
+
+**What.** One Low finding of the bug hunt and the test gaps of the code review and the audit.
+
+1. *People without a row (Low).* `usePlanningPeople.ts` skips Subtasks (`item.parent`), which Planning never lists. Somebody with only closed Tasks outside a sprint stays listed: reopening shows them again, and the rule stays one line.
+2. *Tests.* `TrackerPlanningPanel.test.tsx`: a non-member assigned only to a Subtask is not offered; fails before the change. `TrackerPlanningGroups.test.tsx`, with sprints on: "Clear filters" also takes off a status and an assignee; Move down past a hidden Task keeps it in place among the others; a Task dropped on "No sprint" under a filter goes after the hidden ones.
+
+No other change.
 
 ## Amendments
 
