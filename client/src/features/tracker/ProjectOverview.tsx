@@ -5,6 +5,7 @@ import { formatDueRange } from "../../shared/boardViewUtils";
 import type { ShowToast } from "../../shared/ToastContext";
 import { rollup } from "../../shared/trackerRollup";
 import { FormField, Textarea } from "../../shared/ui";
+import { ProjectActivity } from "./ProjectActivity";
 import TrackerProgressBar from "./TrackerProgressBar";
 import { TrackerSprintReport } from "./TrackerSprintReport";
 import { primaryButtonClass } from "./trackerDialogButtons";
@@ -284,6 +285,7 @@ export function ProjectOverview({
 					)}
 				</section>
 			)}
+			<ProjectActivity workspaceId={sprintWorkspaceId} projectId={project.id} />
 		</div>
 	);
 }

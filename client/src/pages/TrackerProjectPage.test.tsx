@@ -183,6 +183,7 @@ function projectItem(
 }
 
 beforeEach(() => {
+	apiMock.getProjectActivity.mockResolvedValue({ events: [] });
 	apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] });
 	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
 	apiMock.listTrackerBaselines.mockResolvedValue({ baselines: [] });

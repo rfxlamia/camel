@@ -6,7 +6,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api";
 import { apiMock } from "../../shared/apiMock.test-support";
 import { formatDueRange } from "../../shared/boardViewUtils";
@@ -139,6 +139,10 @@ function descriptionBox() {
 	}) as HTMLTextAreaElement;
 }
 
+beforeEach(() => {
+	apiMock.getProjectActivity.mockResolvedValue({ events: [] });
+});
+
 afterEach(() => {
 	cleanup();
 	callbacks.onSaved.mockReset();
@@ -151,6 +155,7 @@ afterEach(() => {
 	apiMock.getSprintProgress.mockReset();
 	apiMock.getSprintBurndown.mockReset();
 	apiMock.getSprintTrends.mockReset();
+	apiMock.getProjectActivity.mockReset();
 });
 
 describe("ProjectOverview", () => {

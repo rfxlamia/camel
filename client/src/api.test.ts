@@ -81,6 +81,7 @@ describe("api compatibility surface", () => {
 				"getMyWorkItem",
 				"getNotifications",
 				"getPresence",
+				"getProjectActivity",
 				"getSettings",
 				"getSprintBurndown",
 				"getSprintHistory",
