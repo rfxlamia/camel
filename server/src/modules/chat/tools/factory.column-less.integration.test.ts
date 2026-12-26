@@ -10,14 +10,15 @@ import { createChatToolFactory } from "./factory.js";
 
 const runIntegration = Boolean(process.env.RUN_INTEGRATION);
 const WORKSPACE_ID = 3103;
+const OTHER_WORKSPACE_ID = 3104;
 const USER_ID = 31030;
 
-function makeTool() {
+function makeTool(workspaceId = WORKSPACE_ID) {
 	return createChatToolFactory({
 		userId: USER_ID,
 		threadId: 1,
 		messageId: 1,
-		workspaceId: WORKSPACE_ID,
+		workspaceId,
 		insertAttachment: async () => {},
 	}).resolveTools(["query_board_data"])[0]!;
 }
@@ -25,7 +26,9 @@ function makeTool() {
 type Seed = { boardIds: number[]; columnLessIds: number[]; statusId: number };
 
 async function cleanup() {
-	await pool.query("DELETE FROM workspaces WHERE id = $1", [WORKSPACE_ID]);
+	await pool.query("DELETE FROM workspaces WHERE id = ANY($1)", [
+		[WORKSPACE_ID, OTHER_WORKSPACE_ID],
+	]);
 	await pool.query("DELETE FROM users WHERE id = $1", [USER_ID]);
 }
 
@@ -201,6 +204,26 @@ describe.skipIf(!runIntegration)("chat column-less scope (integration)", () => {
 		};
 		expect(activity.map((i) => i.cardTitle)).toEqual([null, null, null]);
 	});
+
+	it("activity shows titles of its own workspace only", async () => {
+		await pool.query(
+			"INSERT INTO workspaces (id, name, owner_user_id, is_personal) VALUES ($1, 'Other WS', $2, false)",
+			[OTHER_WORKSPACE_ID, USER_ID],
+		);
+		await pool.query(
+			"INSERT INTO card_events (workspace_id, card_id, actor_id, event_type, payload) VALUES ($1, $2, $3, 'linear_ticket_created', '{}')",
+			[OTHER_WORKSPACE_ID, fixture.boardIds[0], USER_ID],
+		);
+
+		const result = await makeTool(OTHER_WORKSPACE_ID).execute({
+			data_types: ["activity"],
+		});
+		const { activity } = JSON.parse(result.content) as {
+			activity: { cardTitle: string | null }[];
+		};
+		expect(activity.map((i) => i.cardTitle)).toEqual([null]);
+	});
+
 	it("keeps a deleted Task in past figures (#555)", async () => {
 		await pool.query("UPDATE cards SET deleted_at = now() WHERE id = $1", [
 			fixture.boardIds[1],
