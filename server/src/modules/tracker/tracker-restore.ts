@@ -1,6 +1,6 @@
 // #557: `POST /trash/:key/restore` brings a deleted item back, alone or with its
 // group. It asks first when something cannot come back as it was.
-import { Router } from "express";
+import { type Response, Router } from "express";
 import { z } from "zod";
 import type { AuthUser } from "../../auth.js";
 import { type DBTransaction, db } from "../../db/kysely.js";
@@ -20,7 +20,12 @@ import { planRestore, type RestorePlan } from "./tracker-restore-plan.js";
 import { lockTrashed } from "./tracker-restore-read.js";
 import { writeRestore } from "./tracker-restore-write.js";
 import { parseTrackerKey } from "./tracker-schemas.js";
-import { groupOf, selectTrash } from "./tracker-trash-read.js";
+import {
+	groupIsPurged,
+	groupOf,
+	selectTrash,
+	wasPurged,
+} from "./tracker-trash-read.js";
 
 export const trackerRestoreRouter = Router({ mergeParams: true });
 
@@ -44,6 +49,7 @@ type Input = {
 
 type Outcome =
 	| { kind: "not_found" }
+	| { kind: "purged_group" }
 	| { kind: "invalid"; error: string }
 	| { kind: "refused"; code: string; error: string }
 	| { kind: "preview"; restore: object }
@@ -103,6 +109,10 @@ async function restore(
 		.execute();
 	const card = cards.find((row) => row.key_number === input.keyNumber);
 	if (!card) return { kind: "not_found" };
+	// The purge can have taken a part of the group since it was listed (#559).
+	if (input.group && (await groupIsPurged(trx, workspaceId, members))) {
+		return { kind: "purged_group" };
+	}
 	// Someone restored a part of the group, or all of it, in between.
 	const current = await memberIds(input, trx);
 	if (current.join() !== members.join() || cards.length !== members.length) {
@@ -170,6 +180,16 @@ async function run(input: Input, reopenAncestors: ConfirmedAncestors) {
 	});
 }
 
+/** A purged card says so; anything else is unknown. */
+async function notFound(res: Response, workspaceId: number, keyNumber: number) {
+	const purged = await wasPurged(db, workspaceId, keyNumber);
+	return res.status(404).json({
+		error: purged
+			? "This item was deleted permanently and cannot be restored."
+			: "Not found",
+	});
+}
+
 trackerRestoreRouter.post(
 	"/trash/:key/restore",
 	requireWorkspaceMember,
@@ -190,12 +210,17 @@ trackerRestoreRouter.post(
 			},
 			parsed.data.reopenAncestors,
 		);
-		if (!outcome) return res.status(404).json({ error: "Not found" });
+		if (!outcome) return notFound(res, workspaceId, key.data.keyNumber);
 		if (!outcome.ok) return res.status(409).json(outcome.body);
 		const { result, reopened } = outcome;
 		switch (result.kind) {
 			case "not_found":
-				return res.status(404).json({ error: "Not found" });
+				return notFound(res, workspaceId, key.data.keyNumber);
+			case "purged_group":
+				return res.status(404).json({
+					error:
+						"Part of this group was deleted permanently, so the group cannot be restored.",
+				});
 			case "invalid":
 				return sendValidationError(res, { error: result.error });
 			case "refused":

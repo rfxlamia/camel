@@ -7,6 +7,7 @@ import { publishEvent } from "../../../realtime.js";
 import { parseWith, sendValidationError } from "../../../validators/http.js";
 import { workspaceIdParam } from "../../../validators/schemas.js";
 import { ticketCardInWorkspace } from "./card-scope.js";
+import { cardIsPurged } from "./history.js";
 import {
 	createLinearComment,
 	createLinearIssue,
@@ -114,16 +115,17 @@ export async function runSubmitInBackground(
 			logger.error({ err }, "ticket intake: recordSubmitSuccess failed");
 		}
 		try {
-			await db.transaction().execute((trx) =>
-				recordActivity(trx, user, workspaceId, "linear_ticket_created", {
+			await db.transaction().execute(async (trx) => {
+				const purged =
+					body.cardId !== undefined && (await cardIsPurged(trx, body.cardId));
+				await recordActivity(trx, user, workspaceId, "linear_ticket_created", {
 					cardId: body.cardId ?? null,
 					payload: {
-						issueUrl: result.issueUrl,
 						issueIdentifier: result.issueIdentifier,
-						title: body.title,
+						...(!purged && { issueUrl: result.issueUrl, title: body.title }),
 					},
-				}),
-			);
+				});
+			});
 		} catch (err) {
 			logger.error({ err }, "ticket intake: recordActivity failed");
 		}

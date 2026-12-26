@@ -143,6 +143,7 @@ EOF
 
 	local env_file="$dir/server/.env" client_url="http://localhost:$client_port"
 	cp "$main_root/server/.env" "$env_file"
+	bash "$(dirname "${BASH_SOURCE[0]}")/strip-purge-switch.sh" "$env_file"
 	set_env PORT "$api_port" "$env_file"
 	set_env CLIENT_URL "$client_url" "$env_file"
 	# Mirrors the dev defaults (APP_BASE_URL = API origin, CLIENT_URL = Vite).
