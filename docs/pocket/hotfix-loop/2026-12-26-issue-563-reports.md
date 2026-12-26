@@ -13,7 +13,7 @@
 | AC | Statement | Status | Evidence |
 |---|---|---|---|
 | AC1 | **Project → Overview** shows the description, owner, members, dates, activity and progress, with Epic, sprint and phase summaries that link to their detail. A summary without data is left out or shows an empty state. | PASS | 3058b254 ProjectOverview 42 passed. Ardia: DW-7 → list&epic=63, Preparation → timeline, Launch week and Pilot → planning. |
-| AC2 | **Project → Reports** shows flow, workload, delivery and schedule of that project together, with links to the underlying items. Its numbers match the local summaries because they use the same calculations. | PASS | 3058b254 Reports 6 passed. Ardia: Launch 0 of 2 tasks done, 2 tasks today, 0 tasks done per sprint, DW-1 5 days later on both Timeline and Reports. Support 1 done, 4d, 2d on Dashboard and Reports, workspace WIP 1 = Launch 1 and Support 0. Team Launch 3, Support 2. |
+| AC2 | **Project → Reports** shows flow, workload, delivery and schedule of that project together, with links to the underlying items. Its numbers match the local summaries because they use the same calculations. | FAILING | 3058b254 Reports 6 passed. Ardia: Launch 0 of 2 tasks done, 2 tasks today, 0 tasks done per sprint, DW-1 5 days later on both Timeline and Reports. Support 1 done, 4d, 2d on Dashboard and Reports, workspace WIP 1 = Launch 1 and Support 0. Team Launch 3, Support 2. |
 | AC3 | **Workspace → Team** holds Members, Workload and Availability across projects. | PASS | 3058b254 TeamPage 6 passed. Ardia: Members, Workload, Launch 3, Support 2, Availability. |
 | AC4 | Parts that depend on sprint planning or time estimates are hidden while the setting is off. Sprint history stays readable whenever it exists. | PASS | 3058b254 ProjectReports 6 passed. Support 33%, no sprint or estimate prompts. Pilot history read by member. |
 | AC5 | The new project views have their own link and take part in the shared default and the remembered view of #471. Existing links keep working. | PASS | 3058b254 useProjectView 30 passed. Ardia: reopened /projects/134?view=reports. |
@@ -31,6 +31,7 @@ Source for each row is the corresponding #563 checkbox. Exercise Overview detail
 | C2b | Flow and workload | — | AC2, AC6 | DONE | b8f36d45 |
 | C3 | Delivery and schedule | — | AC2, AC4, AC6 | DONE | 7287b567 |
 | C4 | Cross-view regression coverage and verification | AC1–AC6 | — | DONE | 3058b254 |
+| C5 | Refresh after item-only changes | — | AC2 | DONE | 63f44e31 |
 
 ## Amendments
 
@@ -125,3 +126,10 @@ make check passed
 make typecheck passed
 
 ```
+- 9ce24076: merged origin/main 52ce04f9 (#559) without conflicts. Repeated the C4 output above plus tracker-purge-copies.integration.test.ts → Tests 10 passed (10). Draft CI 51964220347 ci-ok pass. AC audit 6 MET, code review PASS. Proactive hunt then found stale WIP and workload on item-only changes. Reproduced: node /tmp/563hunt/replay.cjs → 1 open · 1 in progress ... No items in this project yet. (exit 1). Reopened AC2.
+- C5 APPROVED round 1, stable project reference per reviewer warning.
+  - Test item changes with an unchanged project object, plus two weeks of data and latest durations.
+  - Refresh Flow and Workload on projectItems changes in ProjectReports with existing stale response protection.
+  - Add a ?view=reports page test and remove unused storage helper re-exports.
+  - Repeat the repro, focused tests, type and rule checks, CI and audit.
+- C5 DONE 63f44e31. node /tmp/563hunt/replay.cjs → 2 ... 0 in progress ... No assigned open items. (exit 0). make test-focused WORKSPACE=client FILE=src/features/tracker/ProjectReports.test.tsx → Tests  7 passed (7), before 1 failed. FILE=src/pages/TrackerProjectPage.test.tsx → Tests  196 passed (196). make check → Feature module check passed. make typecheck exit 0.
