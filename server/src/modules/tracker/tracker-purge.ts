@@ -7,6 +7,7 @@ import {
 	type AttachmentStorage,
 	getAttachmentStorage,
 } from "../../lib/attachment-storage.js";
+import { removeCopies, removeFromBaselines } from "./tracker-purge-copies.js";
 import { removePurgedFiles } from "./tracker-purge-files.js";
 import {
 	assertSameFolder,
@@ -15,9 +16,9 @@ import {
 	PurgeStopped,
 	type PurgeStopReason,
 } from "./tracker-purge-store.js";
+import { PURGED_TITLE } from "./tracker-purge-title.js";
 import { TRASH_DAYS } from "./tracker-trash-read.js";
 
-export const PURGED_TITLE = "Deleted item";
 const BATCH = 50;
 /** A batch with fewer missing files than this never stops the run. */
 const MISSING_FLOOR = 4;
@@ -66,8 +67,10 @@ async function assertFilesThere(
 	}
 }
 
-/** The text of these cards, which the caller has locked. */
+/** The text of these cards, which the caller has locked, and its copies. */
 async function removeContent(trx: DBTransaction, ids: number[]): Promise<void> {
+	// Before the titles go: old deletion entries are matched by title.
+	await removeCopies(trx, ids);
 	await trx.deleteFrom("card_comments").where("card_id", "in", ids).execute();
 	await trx
 		.deleteFrom("card_checklist_items")
@@ -84,6 +87,8 @@ async function removeContent(trx: DBTransaction, ids: number[]): Promise<void> {
 		.set({ title: PURGED_TITLE, description: "", purged_at: sql`now()` })
 		.where("id", "in", ids)
 		.execute();
+	// After `purged_at` is set, which the database checks the change against.
+	await removeFromBaselines(trx, ids);
 }
 
 /**

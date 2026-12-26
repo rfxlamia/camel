@@ -2413,11 +2413,34 @@ CREATE TABLE IF NOT EXISTS tracker_baselines (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tracker_baselines_project_name
   ON tracker_baselines (project_id, lower(name));
 
+-- The snapshot with the titles of purged Tasks (#559) replaced, nothing else.
+CREATE OR REPLACE FUNCTION tracker_baseline_purged(snapshot JSONB)
+RETURNS JSONB LANGUAGE sql STABLE AS $tracker_baseline_purged$
+  SELECT jsonb_set(snapshot, '{tasks}', COALESCE((
+    SELECT jsonb_agg(
+      CASE WHEN EXISTS (
+        SELECT 1 FROM cards AS c
+        WHERE c.id = (t.task->>'id')::int AND c.purged_at IS NOT NULL
+      ) THEN jsonb_set(t.task, '{title}', '"Deleted item"') ELSE t.task END
+      ORDER BY t.n)
+    FROM jsonb_array_elements(snapshot->'tasks') WITH ORDINALITY AS t(task, n)
+  ), '[]'::jsonb))
+$tracker_baseline_purged$;
+
 -- A baseline is never updated, and it goes only when its project row does,
--- which is when a workspace is deleted.
+-- which is when a workspace is deleted. The one exception: the purge replaces
+-- the titles of purged Tasks.
 CREATE OR REPLACE FUNCTION tracker_baselines_keep() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.snapshot IS DISTINCT FROM OLD.snapshot
+      AND NEW.snapshot = tracker_baseline_purged(OLD.snapshot)
+      AND (to_jsonb(NEW) - 'snapshot') = (to_jsonb(OLD) - 'snapshot')
+    THEN
+      RETURN NEW;
+    END IF;
+  END IF;
   IF TG_OP = 'DELETE' AND NOT EXISTS (
     SELECT 1 FROM tracker_projects WHERE id = OLD.project_id
   ) THEN
