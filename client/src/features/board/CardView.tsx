@@ -16,13 +16,13 @@ interface Props {
 	onOpen: (card: Card) => void;
 	/** Enables in-place property editing; omit for a read-only card. */
 	onSaveCard?: CardSaveHandler;
-	/** False for a card that only shows where it is (#472). */
-	draggable?: boolean;
+	/** A card of a customized project: dragged, never dropped on (#472). */
+	guest?: boolean;
 }
 
 export default memo(CardView);
 
-function CardView({ card, onOpen, onSaveCard, draggable = true }: Props) {
+function CardView({ card, onOpen, onSaveCard, guest = false }: Props) {
 	const {
 		attributes,
 		listeners,
@@ -32,8 +32,8 @@ function CardView({ card, onOpen, onSaveCard, draggable = true }: Props) {
 		isDragging,
 	} = useSortable({
 		id: `card-${card.id}`,
-		data: { type: "card", card },
-		disabled: !draggable,
+		data: { type: "card", card, guest },
+		disabled: { droppable: guest },
 	});
 	const details = useCardDetailsHover();
 
@@ -44,17 +44,15 @@ function CardView({ card, onOpen, onSaveCard, draggable = true }: Props) {
 				transform: CSS.Transform.toString(transform),
 				transition,
 			}}
-			{...(draggable && attributes)}
-			{...(draggable && listeners)}
+			{...attributes}
+			{...listeners}
 			onPointerDownCapture={details.collapseOnAction}
 			onKeyDownCapture={details.collapseOnAction}
 			onClick={details.revealOnClick}
 			onPointerEnter={details.onPointerEnter}
 			onPointerLeave={details.onPointerLeave}
 			onPointerMove={details.onPointerMove}
-			className={`group relative ${
-				draggable ? "cursor-grab touch-none active:cursor-grabbing" : ""
-			} rounded-lg border border-neutral-200 bg-white py-2.5 pr-3 pl-3.5 shadow-md transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-neutral-300 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+			className={`group relative cursor-grab touch-none rounded-lg border border-neutral-200 bg-white py-2.5 pr-3 pl-3.5 shadow-md transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-neutral-300 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 active:cursor-grabbing ${
 				isDragging ? "opacity-40" : ""
 			}`}
 		>

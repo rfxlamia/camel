@@ -16,7 +16,7 @@ import type { GuestColumn } from "./boardTypes";
 import { CardBody, type CardSaveHandler } from "./CardView";
 import ColumnView from "./ColumnView";
 import { columnLocks } from "./columnLocks";
-import { GuestCardList } from "./GuestCardList";
+import { GuestStatusGroup } from "./GuestStatusGroup";
 import { placeGuests } from "./guestCards";
 import TemplatePicker from "./TemplatePicker";
 import TrashZone from "./TrashZone";
@@ -116,18 +116,13 @@ export function BoardKanban({
 		);
 		if (shown.length === 0) return null;
 		return (
-			<section
+			<GuestStatusGroup
 				key={status}
-				aria-label={status}
-				className="max-h-full w-72 shrink-0 overflow-y-auto rounded-lg border border-neutral-200 bg-neutral-100 p-2.5 scrollbar-none"
-			>
-				<h2 className="px-1 text-[15px] font-bold text-ink">{status}</h2>
-				<GuestCardList
-					guests={shown}
-					onOpenCard={onOpenCard}
-					onSaveCard={onSaveCard}
-				/>
-			</section>
+				status={status}
+				guests={shown}
+				onOpenCard={onOpenCard}
+				onSaveCard={onSaveCard}
+			/>
 		);
 	});
 

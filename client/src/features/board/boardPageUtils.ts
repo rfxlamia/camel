@@ -7,6 +7,9 @@ export const cardKeyboardDragCodes = {
 };
 
 /** The droppable of the Board's Unplaced group (#480). */
+/** Droppable ids of the groups of guest cards that take no drop (#472). */
+export const STATUS_GROUP_PREFIX = "status-group-";
+
 export const UNPLACED_DROP_ID = "unplaced";
 
 export function cardIdFrom(dndId: string | number): number | null {

@@ -5,7 +5,7 @@ import type { GuestColumn } from "./boardTypes";
 
 export type Guest = { card: Card; columnTitle: string };
 
-const STATUS = {
+export const STATUS = {
 	backlog: "Backlog",
 	todo: "To Do",
 	in_progress: "In Progress",
@@ -24,7 +24,7 @@ export function findCard(
 	);
 }
 
-const categoryOf = (column: Pick<Column, "isDone" | "statusRole">) =>
+export const categoryOf = (column: Pick<Column, "isDone" | "statusRole">) =>
 	column.isDone ? "done" : column.statusRole;
 
 /**

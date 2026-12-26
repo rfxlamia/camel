@@ -264,3 +264,40 @@ describe("the Unplaced group on a project Board", () => {
 		expect(over.map(({ id }) => id)).not.toContain("unplaced");
 	});
 });
+
+describe("guest cards and status groups (#472)", () => {
+	const layout: Layout = {
+		columns: [["card-1"], ["card-2", "card-3"]],
+		heights: { "card-1": 80, "card-2": 80, "card-3": 80, "card-99": 80 },
+	};
+	const group = rect(LIST_LEFT[2], TOP, LIST_WIDTH, 100);
+	const guest = (base: Args, x: number): Args => ({
+		...base,
+		active: { ...base.active, data: { current: { guest: true } } },
+		collisionRect: rect(x, TOP + 200, LIST_WIDTH, 80),
+	});
+	const extra = {
+		extra: [["status-group-To Do", group]] as [string, ClientRect][],
+	};
+	const found = (a: Args) => boardCollisionDetection(a, undefined);
+
+	it("sends a keyboard drag that never moved to its own column only", () => {
+		const a = guest(args(layout, null, extra), LIST_LEFT[0]);
+		expect(found(a).map((c) => c.id)).toEqual(["col-1"]);
+	});
+
+	it("has no target for a guest over a status group or a gap", () => {
+		expect(found(guest(args(layout, null, extra), LIST_LEFT[2]))).toEqual([]);
+		const below = { x: LIST_LEFT[2] + 40, y: TOP + 500 };
+		expect(found(guest(args(layout, below, extra), 0))).toEqual([]);
+	});
+
+	it("keeps an own card out of a status group, also below it", () => {
+		const below = { x: LIST_LEFT[2] + 40, y: TOP + 500 };
+		expect(found(args(layout, below, extra))).toEqual([]);
+		const keyboard = found(args(layout, null, extra));
+		expect(keyboard.map((c) => String(c.id))).not.toContain(
+			"status-group-To Do",
+		);
+	});
+});

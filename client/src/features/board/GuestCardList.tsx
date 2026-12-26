@@ -1,5 +1,5 @@
-// The cards of customized projects, each with its real column (#472). They are
-// shown only: nothing is dropped on them or counted.
+// The cards of customized projects, each with its real column (#472). Nothing is
+// dropped on them or counts them.
 import type { Card } from "../../types";
 import CardView, { type CardSaveHandler } from "./CardView";
 import type { Guest } from "./guestCards";
@@ -23,7 +23,7 @@ export function GuestCardList({
 					</p>
 					<CardView
 						card={card}
-						draggable={false}
+						guest
 						onOpen={onOpenCard}
 						onSaveCard={onSaveCard}
 					/>
