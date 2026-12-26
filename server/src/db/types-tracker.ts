@@ -34,6 +34,8 @@ export interface TrackerProjectManagers {
 }
 
 export interface TrackerProjects {
+	/** Hidden and read only while set (#564). */
+	archived_at: Timestamp | null;
 	created_at: Generated<Timestamp>;
 	/** NULL means List (#471). */
 	default_view: string | null;

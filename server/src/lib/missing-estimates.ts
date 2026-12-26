@@ -29,7 +29,8 @@ export const missingParts = sql<{
 		AND i.deleted_at IS NULL AND t.deleted_at IS NULL
 		AND COALESCE(item_status.category, '') NOT IN ('completed', 'canceled')
 		AND COALESCE(task_status.category, '') NOT IN ('completed', 'canceled')
-		AND p.deleted_at IS NULL AND p.time_estimates_enabled
+		AND p.deleted_at IS NULL AND p.archived_at IS NULL
+		AND p.time_estimates_enabled
 		AND t.time_source = CASE WHEN i.parent_id IS NULL
 			THEN 'assignees' ELSE 'subtasks' END
 		AND NOT EXISTS (

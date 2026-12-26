@@ -31,6 +31,7 @@ const dueSprints = (now: Date) =>
 		.where("s.deleted_at", "is", null)
 		.where("s.ended_at", "is", null)
 		.where("p.deleted_at", "is", null)
+		.where("p.archived_at", "is", null)
 		.where("p.sprints_enabled", "=", true)
 		.where(
 			sql<boolean>`today.day = CASE WHEN s.started_at IS NULL

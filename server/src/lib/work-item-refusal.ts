@@ -24,6 +24,10 @@ const TRIGGER_REFUSALS: Record<string, (count: number) => WorkItemRefusal> = {
 			"That column is not part of this project's workflow. Reload and try again.",
 		code: "column_outside_workflow",
 	}),
+	project_archived: () => ({
+		message: "This project is archived. Bring it back to change it.",
+		code: "project_archived",
+	}),
 };
 
 /** The change opens work under a Done Task or Epic (#476). */

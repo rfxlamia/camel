@@ -150,6 +150,8 @@ export async function recordActivity(
 		| "tracker_project_created"
 		| "tracker_project_updated"
 		| "tracker_project_deleted"
+		| "tracker_project_archived"
+		| "tracker_project_unarchived"
 		| "tracker_phase_created"
 		| "tracker_phase_updated"
 		| "tracker_phase_deleted"

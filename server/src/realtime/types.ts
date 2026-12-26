@@ -42,6 +42,8 @@ export type BoardEventType =
 	| "tracker.project.created"
 	| "tracker.project.updated"
 	| "tracker.project.deleted"
+	| "tracker.project.archived"
+	| "tracker.project.unarchived"
 	| "tracker.phase.created"
 	| "tracker.phase.updated"
 	| "tracker.phase.deleted"
