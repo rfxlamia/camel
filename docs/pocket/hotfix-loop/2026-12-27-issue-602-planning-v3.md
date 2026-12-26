@@ -33,14 +33,15 @@
 | C3 | 2 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | DONE | 9520cf8e |
 | C4 | 3 | Groups with columns: rows, headers, overflow menu, Sprint progress | — | AC1 | DONE | 3bd563ef |
 | C11 | 4 | One list only: "Open tasks" with sprints off; Epic sections go | — | AC1, AC9 | DONE | a1f56f3e |
-| C13 | 5 | Backlog wording on Planning and in its dialogs, ADR amendment | AC1 | — | TODO | — |
+| C13 | 6 | Backlog wording on Planning and in its dialogs, ADR amendment | AC1 | — | TODO | — |
 | C5 | 5 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
-| C6 | 5 | Sprint capacity route and header bar | AC2 | — | TODO | — |
-| C7 | 6 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
-| C8 | 6 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
+| C6 | 6 | Sprint capacity route and header bar | AC2 | — | TODO | — |
+| C7 | 7 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
+| C8 | 7 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
 | C9 | 1 | Hardening: a second navigation while one is held | — | — | DONE | 55f71a1b |
 | C10 | 2 | Hardening: filtered Epic for new tasks, arrow keys in Manage epics, focus after Clear filters | AC3 | — | DONE | 7fa9fae7 |
 | C12 | 3 | Hardening: focus and drags through live changes, narrow row | — | — | DONE | c2fc82c8 |
+| C14 | 4 | Hardening: a race in the sprints end-to-end suite | — | — | DONE | 35891936 |
 
 ## Log
 
@@ -148,6 +149,9 @@ C4 is split, because one plan would pass five bullets. C4: the groups become tab
 - 2026-12-27 C11 plan round 1: BLOCKED, four end-to-end suites were missing. Round 2 by a fresh reviewer: APPROVED; split into C11 and C13 for the 20-file limit. Six pull requests: C4 and C12; C11; C13, C5 and C6; C7 and C8.
 - 2026-12-27 Pull request 3: `make test-gate` exit 0 at 40d4a03e (last code commit c2fc82c8): server 2069, client 4307, scripts 192. End-to-end sprints 9, estimates 9, planning-epics 7, subtasks 8. Independent audit of C4 and C12: PASS on the clauses of AC1 in scope; AC3, AC6 and AC7 not broken. AC1 stays FAILING until C13.
 - 2026-12-27 C11 DONE at a1f56f3e. Focused tests: `TrackerPlanningPanel` 17, `TrackerPlanningGroups` 47, `TrackerSprintsPanel` 36, `epicMove` 9, `TrackerProjectPage` 196. End-to-end: planning-epics 7, subtasks 8, convert-work 2. `make check` and `make typecheck` clean. Seen in the browser with sprints on and off. The sprint panel stays mounted while planning is off, so an open sprint form is still closed with a message.
+- 2026-12-27 Pull request 4, C11 at a1f56f3e: audit PASS on the clauses of AC1 and AC9 in its scope. Code review: PASS. Bug hunt: one Low, reproduced on `main` too and filed as #622 (focus is lost when sprint planning is switched elsewhere).
+- 2026-12-27 End-to-end `sprints` failed at 0dea19a0 in one step, and the next step because of it: after the click on List, Planning is still on screen for a moment and now shows the task title too. The product is right. C14 plan (APPROVED in round 1): the suite waits until the region "Open tasks" is gone. The gate at 0dea19a0 failed to load two client files, because a shared Vitest cache was rewritten by another run; it is repeated on C14.
+- 2026-12-27 The filter alone changes about 18 files, so there are seven pull requests: C5 is 5, C13 and C6 are 6, C7 and C8 are 7. The scope is unchanged.
 
 ### C12 plan: hardening of the Planning groups
 
