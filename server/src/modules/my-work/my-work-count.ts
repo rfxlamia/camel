@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import type { DBExecutor } from "../../db/kysely.js";
+import { notArchived } from "../../lib/archived-projects.js";
 import { selectWorkItemRows } from "../../lib/work-item-response.js";
 import { statusGroupExpression } from "./my-work-query.js";
 
@@ -28,6 +29,7 @@ function assignedActiveRows(executor: DBExecutor, userId: number) {
 		.where("wm.user_id", "=", userId)
 		.where("c.deleted_at", "is", null)
 		.where("c.key_number", "is not", null)
+		.where(notArchived)
 		.where(sql<boolean>`${statusGroupExpression()} NOT IN (2,3)`);
 }
 

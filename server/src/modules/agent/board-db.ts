@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import { type DBExecutor, db } from "../../db/kysely.js";
+import { notArchived } from "../../lib/archived-projects.js";
 import { getAttachmentStorage } from "../../lib/attachment-storage.js";
 import { lockWorkspaceMutation } from "../../lib/workspace-mutation-lock.js";
 import {
@@ -184,6 +185,7 @@ export async function loadAgentBoardColumns(
 		.where("c.deleted_at", "is", null)
 		.where("col.board_id", "=", boardId)
 		.where("col.workspace_id", "=", workspaceId)
+		.where(notArchived)
 		.orderBy("c.column_id")
 		.orderBy("c.position")
 		.orderBy("c.id")

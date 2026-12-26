@@ -217,6 +217,7 @@ describe.skipIf(!runIntegration)("column-less guards (integration)", () => {
 				keyNumber: KEY_BOARD,
 				title: "On board",
 				workspaceName: "Column Less Guard",
+				archived: false,
 			});
 		});
 	});

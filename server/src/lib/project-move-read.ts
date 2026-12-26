@@ -28,6 +28,7 @@ export function selectProjects(trx: DBTransaction, workspaceId: number) {
 		.select(["id", "name"])
 		.where("workspace_id", "=", workspaceId)
 		.where("deleted_at", "is", null)
+		.where("archived_at", "is", null)
 		.orderBy("position")
 		.orderBy("id")
 		.execute();

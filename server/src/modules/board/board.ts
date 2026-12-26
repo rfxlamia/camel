@@ -2,6 +2,7 @@ import { Router } from "express";
 import { sql } from "kysely";
 import { z } from "zod";
 import { db } from "../../db/kysely.js";
+import { notArchived } from "../../lib/archived-projects.js";
 import { loadCardAssigneesForCards } from "../../lib/card-assignees.js";
 import {
 	buildCardResponse,
@@ -162,6 +163,7 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 		.where("c.deleted_at", "is", null)
 		.where("c.column_id", "is not", null)
 		.where("c.item_type", "<>", "epic")
+		.where(notArchived)
 		.orderBy("c.position")
 		.execute();
 	const subtaskCounts = new Map<number, number>();

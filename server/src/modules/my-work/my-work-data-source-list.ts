@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import type { DBExecutor } from "../../db/kysely.js";
+import { notArchived } from "../../lib/archived-projects.js";
 import {
 	selectBoardWorkItemRows,
 	selectWorkItemRows,
@@ -69,7 +70,8 @@ function buildTrackerRowsQuery(
 					.where("auth_wm.user_id", "=", input.userId),
 			),
 		)
-		.where(assignedToUser(input.userId));
+		.where(assignedToUser(input.userId))
+		.where(notArchived);
 	if (input.workspaceId !== undefined) {
 		query = query.where("c.workspace_id", "=", input.workspaceId);
 	}
@@ -128,7 +130,8 @@ function buildBoardRowsQuery(
 					.where("auth_wm.user_id", "=", input.userId),
 			),
 		)
-		.where(assignedToUser(input.userId));
+		.where(assignedToUser(input.userId))
+		.where(notArchived);
 	if (input.workspaceId !== undefined) {
 		query = query.where("c.workspace_id", "=", input.workspaceId);
 	}

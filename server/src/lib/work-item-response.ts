@@ -2,6 +2,7 @@
 // ADR: docs/pocket/adr/2026-12-work-items-single-table.md.
 import { sql } from "kysely";
 import type { DBExecutor } from "../db/kysely.js";
+import { notArchived } from "./archived-projects.js";
 import { loadCardAssigneesForCards } from "./card-assignees.js";
 import { loadCardLabelsForCards } from "./card-response.js";
 import { checklistDoneCount, checklistTotalCount } from "./checklist-counts.js";
@@ -199,7 +200,8 @@ export async function listMergedWorkItems(
 		.where("c.item_type", "=", "task")
 		.where("c.workspace_id", "=", workspaceId)
 		.where("c.deleted_at", "is", null)
-		.where("c.key_number", "is not", null);
+		.where("c.key_number", "is not", null)
+		.where(notArchived);
 
 	if (q) {
 		const pattern = `%${q}%`;
