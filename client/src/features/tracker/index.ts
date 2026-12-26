@@ -8,6 +8,7 @@ export { followTaskSprints } from "./followTaskSprints";
 export { default as LegacyProjectRedirect } from "./LegacyProjectRedirect";
 export { ProjectOverview } from "./ProjectOverview";
 export { default as ProjectsPage } from "./ProjectsPage";
+export { ProjectWorkflowBar } from "./ProjectWorkflowBar";
 export { TaskBreakdown } from "./TaskBreakdown";
 export { TaskSubtasks } from "./TaskSubtasks";
 export { default as TrackerChangelog } from "./TrackerChangelog";

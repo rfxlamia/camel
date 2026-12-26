@@ -149,6 +149,15 @@ it("lets a manager change the project's own columns", async () => {
 	expect(setProjectScope).toHaveBeenLastCalledWith(null);
 });
 
+it("offers the workspace columns on a customized project to a manager", async () => {
+	const view = await renderBoard(workflow(5), true);
+	expect(button("Use workspace columns")).not.toBeNull();
+	view.unmount();
+
+	await renderBoard(workflow(5), false);
+	expect(button("Use workspace columns")).toBeNull();
+});
+
 it.each([
 	[
 		"others on a customized project",
