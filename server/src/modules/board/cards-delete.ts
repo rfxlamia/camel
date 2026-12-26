@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { db } from "../../db/kysely.js";
+import { retryWhileBusy, TASKS_BUSY } from "../../lib/retry-while-busy.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -29,23 +30,26 @@ cardsDeleteRouter.delete(
 			| { kind: "conflict" }
 			| { kind: "ok" };
 
-		const result: DeleteResult = await db.transaction().execute(async (trx) => {
-			await setSprintLogActor(trx, req.user!);
-			const lockedCard = await lockBoardCard(trx, workspaceId, id);
-			if (!lockedCard) return { kind: "not_found" };
-			if (version !== undefined && lockedCard.version !== version) {
-				return { kind: "conflict" };
-			}
+		const result = await retryWhileBusy(() =>
+			db.transaction().execute(async (trx): Promise<DeleteResult> => {
+				await setSprintLogActor(trx, req.user!);
+				const lockedCard = await lockBoardCard(trx, workspaceId, id);
+				if (!lockedCard) return { kind: "not_found" };
+				if (version !== undefined && lockedCard.version !== version) {
+					return { kind: "conflict" };
+				}
 
-			const deleted = await softDeleteCard(trx, {
-				workspaceId,
-				actor: req.user!,
-				cardId: id,
-			});
-			if (!deleted) return { kind: "not_found" };
-			return { kind: "ok" };
-		});
+				const deleted = await softDeleteCard(trx, {
+					workspaceId,
+					actor: req.user!,
+					cardId: id,
+				});
+				if (!deleted) return { kind: "not_found" };
+				return { kind: "ok" };
+			}),
+		);
 
+		if (result.kind === "busy") return res.status(409).json(TASKS_BUSY);
 		if (result.kind === "not_found") {
 			return res.status(404).json({ error: "card not found" });
 		}

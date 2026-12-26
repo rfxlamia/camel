@@ -1,3 +1,4 @@
+import type request from "supertest";
 import { vi } from "vitest";
 import type { db } from "../db/kysely.js";
 import { pool } from "../db/pool.js";
@@ -35,4 +36,27 @@ export async function waitUntilBlockedBy(holderPid: number): Promise<void> {
 		await new Promise((resolve) => setTimeout(resolve, 20));
 	}
 	throw new Error("no backend waited for the lock holder");
+}
+
+/** Runs `sql` in a transaction, `start` until it waits, then commits. */
+export async function during(
+	sql: [string, unknown[]][],
+	start: () => Promise<request.Response>,
+	{ after = [] as [string, unknown[]][], waits = true } = {},
+) {
+	const client = await pool.connect();
+	try {
+		await client.query("BEGIN");
+		const { rows } = await client.query("SELECT pg_backend_pid() AS pid");
+		for (const [text, params] of sql) await client.query(text, params);
+		const pending = start();
+		if (waits) await waitUntilBlockedBy(rows[0].pid);
+		else await new Promise((resolve) => setTimeout(resolve, 150));
+		for (const [text, params] of after) await client.query(text, params);
+		await client.query("COMMIT");
+		return await pending;
+	} finally {
+		await client.query("ROLLBACK").catch(() => undefined);
+		client.release();
+	}
 }
