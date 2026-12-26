@@ -115,14 +115,36 @@ const pickView = (name) =>
 		.getByRole("button", { name, exact: true })
 		.click();
 
-const section = (epic) =>
-	page.getByRole("region", { name: `${epic.key} ${epic.title}`, exact: true });
-const stateOf = (epic) =>
-	page.getByLabel(`State of ${epic.key}`, { exact: true });
+const drawer = (epic) =>
+	page.getByRole("dialog", { name: epic.key, exact: true });
 const task = (title) => page.getByText(title, { exact: true });
+const openFilter = () =>
+	page.getByRole("button", { name: /^Filter by epic/ }).click();
 
-/** Creates an Epic in the Planning view; it opens by itself. */
+/** Opens the Epic's drawer from the filter's list. */
+async function openEpic(epic) {
+	await openFilter();
+	await page
+		.getByRole("button", { name: `Open details of ${epic.key}`, exact: true })
+		.click();
+	await drawer(epic).waitFor();
+}
+
+async function closeEpic(epic) {
+	await drawer(epic)
+		.getByRole("button", { name: "Close", exact: true })
+		.click();
+	await drawer(epic).waitFor({ state: "detached" });
+	await page.waitForFunction(() =>
+		document.activeElement
+			?.getAttribute("aria-label")
+			?.startsWith("Filter by epic"),
+	);
+}
+
+/** Creates an Epic in the Planning view, then reads it in its drawer. */
 async function createEpic(title, description) {
+	await openFilter();
 	await page.getByRole("button", { name: "New epic", exact: true }).click();
 	const dialog = page.getByRole("dialog", { name: "New epic" });
 	await dialog.getByLabel("Title").fill(title);
@@ -130,14 +152,22 @@ async function createEpic(title, description) {
 	await dialog.getByRole("button", { name: "Create epic" }).click();
 	await dialog.waitFor({ state: "detached" });
 	const epic = await epicNamed(title);
-	await section(epic).getByText(description, { exact: true }).waitFor();
-	await expectNoPercentage(epic, "No tasks");
+	await page.getByText(`${epic.key} created`, { exact: true }).waitFor();
+	await openEpic(epic);
+	assert.equal(
+		await drawer(epic).getByLabel("Description").inputValue(),
+		description,
+	);
+	await drawer(epic).getByText("No tasks yet", { exact: true }).waitFor();
+	await closeEpic(epic);
 	return epic;
 }
 
-async function expectNoPercentage(epic, words) {
-	await section(epic).getByText(words, { exact: true }).waitFor();
-	assert.doesNotMatch(await section(epic).innerText(), /%/);
+/** Reads the Epic's progress in its drawer. */
+async function expectProgress(epic, words) {
+	await openEpic(epic);
+	await drawer(epic).getByText(words, { exact: true }).waitFor();
+	await closeEpic(epic);
 }
 
 /** Waits for the given tasks, then checks that the others are not there. */
@@ -205,7 +235,7 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 
 	await t.test("create Epics with sprints off and on", async () => {
 		await navigate(`/projects/${project.id}?view=planning`);
-		await page.getByText("Clean slate", { exact: true }).waitFor();
+		await page.getByRole("region", { name: "Open tasks" }).waitFor();
 		checkout = await createEpic(CHECKOUT, "People can pay.");
 
 		const { version, sprintsEnabled } = (
@@ -217,7 +247,6 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 			sprintsEnabled: true,
 		});
 		await load("view=planning");
-		await section(checkout).waitFor();
 		dark = await createEpic(DARK, "Easy on the eyes.");
 		offline = await createEpic(OFFLINE, "Works on a train.");
 	});
@@ -242,9 +271,9 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 		await setStatus(SWITCH, "Canceled");
 
 		await load("view=planning");
-		await section(checkout).getByText("0%", { exact: true }).waitFor();
-		await expectNoPercentage(dark, "No active work");
-		await expectNoPercentage(offline, "No tasks");
+		await expectProgress(checkout, "0 of 2 tasks");
+		await expectProgress(dark, "No active work");
+		await expectProgress(offline, "No tasks yet");
 	});
 
 	await t.test("group and filter by Epic, also after a reload", async () => {
@@ -304,11 +333,11 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 	await t.test("finished tasks leave the Epic open until Done", async () => {
 		await setStatus(RECEIPT, "Done");
 		await load("view=planning");
-		await section(checkout).getByText("50%", { exact: true }).waitFor();
+		await openEpic(checkout);
+		await drawer(checkout).getByText("1 of 2 tasks", { exact: true }).waitFor();
 
 		// The last open task is finished in the browser.
-		await section(checkout).getByRole("button", { expanded: false }).click();
-		await section(checkout).getByRole("link", { name: FORM }).click();
+		await drawer(checkout).getByRole("link", { name: FORM }).click();
 		await page.getByRole("button", { name: "Backlog", exact: true }).click();
 		const finished = page.waitForResponse(
 			(res) =>
@@ -319,8 +348,10 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 		assert.equal((await finished).status(), 200, "finishing the task succeeds");
 
 		await navigate(`/projects/${project.id}?view=planning`);
-		await section(checkout).getByText("100%", { exact: true }).waitFor();
-		assert.equal(await stateOf(checkout).inputValue(), "planned");
+		await openEpic(checkout);
+		await drawer(checkout).getByText("2 of 2 tasks", { exact: true }).waitFor();
+		const state = drawer(checkout).getByLabel("State", { exact: true });
+		assert.equal(await state.inputValue(), "planned");
 		assert.equal((await epicNamed(CHECKOUT)).state, "planned");
 
 		const completed = page.waitForResponse(
@@ -328,11 +359,11 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 				res.request().method() === "PATCH" &&
 				new URL(res.url()).pathname === wsPath(`/tracker/epics/${checkout.id}`),
 		);
-		await stateOf(checkout).selectOption("done");
+		await state.selectOption("done");
 		assert.equal((await completed).status(), 200, "completing it succeeds");
 		await load("view=planning");
-		await section(checkout).waitFor();
-		assert.equal(await stateOf(checkout).inputValue(), "done");
+		await openEpic(checkout);
+		assert.equal(await state.inputValue(), "done");
 	});
 });
 

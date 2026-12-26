@@ -2,7 +2,6 @@ import {
 	type ReactNode,
 	useEffect,
 	useLayoutEffect,
-	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -21,6 +20,7 @@ import {
 	TrackerPlanningDropArea,
 } from "./TrackerPlanningDrag";
 import { TrackerPlanningGroupHeading } from "./TrackerPlanningGroupHeading";
+import { TrackerPlanningRow } from "./TrackerPlanningRow";
 import { NothingMatches, TrackerPlanningTasks } from "./TrackerPlanningTasks";
 import {
 	planningGroupClass,
@@ -48,7 +48,7 @@ interface Props {
 	items: WorkItem[];
 	statuses: TrackerVocabulary[];
 	/** Those of the project, as far as they are here. */
-	epics: TrackerEpic[];
+	epics: ReadonlyMap<number, TrackerEpic>;
 	filter: PlanningFilter;
 	onMoveTask: MoveTask;
 	/** Starts a new Task in the sprint, or in none. */
@@ -94,10 +94,6 @@ export function TrackerPlanningGroups({
 			if (!next.delete(id)) next.add(id);
 			return next;
 		});
-	const epicsById = useMemo(
-		() => new Map(epics.map((epic) => [epic.id, epic])),
-		[epics],
-	);
 	const showEstimates = project.timeEstimatesEnabled ?? false;
 	const groups = planningGroups(items, project.id, sprints);
 	/** The same with only the Tasks on screen. */
@@ -209,6 +205,7 @@ export function TrackerPlanningGroups({
 		return {
 			heading: (
 				<TrackerPlanningGroupHeading
+					name={groupName(sprint)}
 					sprint={sprint}
 					items={all}
 					shown={filter.active ? group.items.length : undefined}
@@ -219,22 +216,31 @@ export function TrackerPlanningGroups({
 			),
 			tasks: open && (
 				<TrackerPlanningTasks
-					group={group}
+					name={groupName(sprint)}
+					emptyText={
+						sprint
+							? "No tasks yet."
+							: "Open tasks that are in no sprint show up here."
+					}
 					hidden={group.items.length < all.length}
-					epics={epicsById}
-					statuses={statuses}
 					showEstimates={showEstimates}
-					choicesOf={(item, place) =>
-						planningChoices(shownGroups, group, place, (to, placement) =>
-							request(item, to, placement),
-						)
-					}
-					onMenuLost={(item) =>
-						// After React has taken the row and its menu out.
-						queueMicrotask(() => refocus(item.key, id))
-					}
 					onAddTask={() => onAddTask(sprint)}
-				/>
+				>
+					{group.items.map((item, place) => (
+						<TrackerPlanningRow
+							key={item.key}
+							item={item}
+							epics={epics}
+							statuses={statuses}
+							showEstimate={showEstimates}
+							choices={planningChoices(shownGroups, group, place, (...to) =>
+								request(item, ...to),
+							)}
+							// After React has taken the row and its menu out.
+							onMenuLost={() => queueMicrotask(() => refocus(item.key, id))}
+						/>
+					))}
+				</TrackerPlanningTasks>
 			),
 		};
 	};

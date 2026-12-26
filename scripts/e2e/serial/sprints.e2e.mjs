@@ -493,6 +493,8 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 		assert.equal(await button("New sprint").count(), 0);
 		assert.deepEqual(await readHistory(ONE), histories[ONE]);
 		await pickView("List");
+		// Planning shows the title too, and stays for a moment after the click.
+		await group(page, "Open tasks").waitFor({ state: "detached" });
 		await page.getByText("Export files", { exact: true }).waitFor();
 		assert.equal(await sprintFilter().count(), 0);
 
@@ -507,7 +509,7 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 		async () => {
 			await navigate(`/projects/${plain.id}?view=planning`);
 			await page.getByRole("heading", { level: 1, name: PLAIN }).waitFor();
-			await button("New epic").first().waitFor();
+			await page.getByRole("region", { name: "Open tasks" }).waitFor();
 			assert.deepEqual(await planning(page), {});
 			assert.equal(await button("New sprint").count(), 0);
 			assert.equal(await page.getByText("Ended sprints").count(), 0);

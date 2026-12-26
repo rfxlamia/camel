@@ -136,14 +136,15 @@ function open(
 const confirmable = (body: Record<string, unknown>) =>
 	body.confirmMove ? { body: { ...epic, projectId: 2 } } : preview();
 
-const details = () =>
-	screen.getByRole("button", { name: "Open details of CA-1" });
+const trigger = () => screen.getByRole("button", { name: /^Filter by epic/ });
 const press = (role: string, name: string) =>
 	act(async () => fireEvent.click(screen.getByRole(role, { name })));
-/** Opens the drawer, and in its menu the projects to move to. */
+/** Opens the drawer from the filter's list. */
 const openDrawer = async () => {
-	fireEvent.click(await screen.findByRole("button", { name: /CA-1 Checkout/ }));
-	fireEvent.click(details());
+	fireEvent.click(trigger());
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Open details of CA-1" }),
+	);
 };
 const pickRelease = async () => {
 	await openDrawer();
@@ -155,7 +156,12 @@ const question = () =>
 	screen.findByRole("dialog", { name: "Move CA-1 to Release?" });
 const answer = async (name: string) =>
 	act(async () => fireEvent.click(await screen.findByRole("button", { name })));
-const section = () => screen.queryByRole("region", { name: "CA-1 Checkout" });
+/** Whether the filter still lists the Epic. */
+const listed = async () => {
+	fireEvent.click(trigger());
+	await screen.findByRole("checkbox", { name: "All epics" });
+	return screen.queryByRole("checkbox", { name: /Checkout/ }) !== null;
+};
 
 describe("moving an Epic to another project", () => {
 	it("offers the workspace's projects, and nothing without another", async () => {
@@ -218,10 +224,10 @@ describe("moving an Epic to another project", () => {
 				fireEvent.keyDown(dialog, { key: "Escape" });
 			});
 		expect(patches()).toHaveLength(1);
-		expect(section()).not.toBeNull();
 		expect(screen.getByText("Nothing was changed.")).toBeTruthy();
 		expect(onReload).not.toHaveBeenCalled();
-		expect(document.activeElement).toBe(details());
+		expect(document.activeElement).toBe(trigger());
+		expect(await listed()).toBe(true);
 	});
 
 	it("moves it after the yes, and takes it and its Tasks out", async () => {
@@ -233,13 +239,11 @@ describe("moving an Epic to another project", () => {
 			projectId: 2,
 			confirmMove: "first",
 		});
-		await waitFor(() => expect(section()).toBeNull());
-		expect(onReload).toHaveBeenCalledOnce();
+		await waitFor(() => expect(onReload).toHaveBeenCalledOnce());
 		expect(screen.getByText("CA-1 moved to Release")).toBeTruthy();
 		expect(screen.queryByText(/no longer in this project/)).toBeNull();
-		expect(document.activeElement).toBe(
-			screen.getByRole("button", { name: /^Filter by epic/ }),
-		);
+		expect(document.activeElement).toBe(trigger());
+		expect(await listed()).toBe(false);
 	});
 
 	it("asks again when the preview changed", async () => {
@@ -254,7 +258,7 @@ describe("moving an Epic to another project", () => {
 		expect(dialog.textContent).toContain("changed in the meantime");
 		await answer("Move Epic");
 		expect(patches()).toHaveLength(3);
-		await waitFor(() => expect(section()).toBeNull());
+		expect(await listed()).toBe(false);
 	});
 
 	it("asks a column per source column and takes the dialog's project (#472)", async () => {
@@ -319,7 +323,7 @@ describe("moving an Epic to another project", () => {
 		await waitFor(() =>
 			expect(screen.getByText("project not found")).toBeTruthy(),
 		);
-		expect(section()).not.toBeNull();
 		expect(onReload).not.toHaveBeenCalled();
+		expect(await listed()).toBe(true);
 	});
 });

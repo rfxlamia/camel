@@ -2,19 +2,21 @@ import { ChevronDown } from "lucide-react";
 import { tagClass } from "../../shared/atomClasses";
 import { rollup } from "../../shared/trackerRollup";
 import { describeTotal } from "./estimateTime";
-import { groupName } from "./sprintPlanning";
 import type { TrackerSprint, WorkItem } from "./trackerTypes";
 
 /** Name, state and size of one group on Planning; takes focus when a row is gone. */
 export function TrackerPlanningGroupHeading({
-	sprint,
+	name,
+	sprint = null,
 	items,
 	shown,
 	showEstimates,
 	open,
 	onToggle,
 }: {
-	sprint: TrackerSprint | null;
+	name: string;
+	/** Not given for a group that is not a sprint. */
+	sprint?: TrackerSprint | null;
 	/** All its Tasks, also those a filter hides. */
 	items: readonly WorkItem[];
 	/** How many of them the filter leaves; not given without a filter. */
@@ -25,7 +27,6 @@ export function TrackerPlanningGroupHeading({
 	open: boolean;
 	onToggle: () => void;
 }) {
-	const name = groupName(sprint);
 	const progress = sprint ? rollup([...items]) : null;
 	return (
 		<div className="flex flex-wrap items-center gap-x-2 gap-y-1">

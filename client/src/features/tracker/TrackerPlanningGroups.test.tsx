@@ -186,7 +186,7 @@ async function open(url = "/") {
 	);
 	await (sprintsEnabled
 		? screen.findByRole("region", { name: "No sprint" })
-		: screen.findByText("Clean slate"));
+		: screen.findByRole("region", { name: "Open tasks" }));
 }
 const group = (name: string) => within(screen.getByRole("region", { name }));
 const tasksIn = (name: string) =>
@@ -850,14 +850,9 @@ describe("time estimates on Planning (#410)", () => {
 		expect(text("No sprint")).toContain("Nothing estimated");
 	});
 
-	it("shows it on the Tasks of an Epic, also without sprints", async () => {
+	it("shows it without sprints too", async () => {
 		sprintsEnabled = false;
-		items[0] = { ...items[0], epicId: 5 };
-		apiMock.listTrackerEpics.mockResolvedValue({
-			epics: [makeEpic({ id: 5, title: "Checkout" })],
-		});
-		render(<Planning />, { wrapper: MemoryRouter });
-		fireEvent.click(await screen.findByRole("button", { name: /Checkout/ }));
+		await open();
 		expect(row("CA-1")).toContain("1h 30m so far, 1 not estimated");
 	});
 

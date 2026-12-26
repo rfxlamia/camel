@@ -153,9 +153,7 @@ test("a Task becomes an Epic and the Epic a Task again", async () => {
 	assert.equal((await stored(parent.key)).status, 404, "an Epic is no Task");
 
 	await page.goto(`${BASE_URL}/projects/${projectId}?view=planning`);
-	await page
-		.getByRole("button", { name: new RegExp(`^${parent.key} `) })
-		.click();
+	await page.getByRole("button", { name: /^Filter by epic/ }).click();
 	await page
 		.getByRole("button", { name: `Open details of ${parent.key}` })
 		.click();

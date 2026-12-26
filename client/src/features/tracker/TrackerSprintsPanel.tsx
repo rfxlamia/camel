@@ -19,13 +19,13 @@ import { TrackerSprintEndDialog } from "./TrackerSprintEndDialog";
 import { TrackerSprintSection } from "./TrackerSprintSection";
 import type { SprintChanges, SprintEnding } from "./trackerSprintApi";
 import type {
+	TrackerEpic,
 	TrackerProject,
 	TrackerSprint,
 	TrackerVocabulary,
 	WorkItem,
 } from "./trackerTypes";
 import type { PlanningFilter } from "./usePlanningFilter";
-import type { ProjectEpics } from "./useProjectEpics";
 import type { useProjectSprints } from "./useProjectSprints";
 import { SPRINT_GONE, useStartSprint } from "./useStartSprint";
 import type { MoveTask } from "./useTaskPlanning";
@@ -38,7 +38,7 @@ interface Props {
 	/** All Tasks of the project. */
 	items: WorkItem[];
 	statuses: TrackerVocabulary[];
-	epics: ProjectEpics;
+	epics: ReadonlyMap<number, TrackerEpic>;
 	filter: PlanningFilter;
 	onMoveTask: MoveTask;
 	/** Loads the project and its Tasks again. */
@@ -209,7 +209,7 @@ export function TrackerSprintsPanel({
 					sprints={open}
 					items={items}
 					statuses={statuses}
-					epics={epics.epics}
+					epics={epics}
 					filter={filter}
 					onMoveTask={onMoveTask}
 					onAddTask={onAddTask}
