@@ -63,7 +63,14 @@ export function useMyWorkNewTask({
 
 	const { columns, reload: reloadColumns } = useMyWorkNewTaskColumns(
 		target?.workspaceId ?? null,
+		draft.projectId,
 	);
+	// A refusal about the Backlog belongs to the project it was sent for.
+	const [refusedFor, setRefusedFor] = useState(draft.projectId);
+	if (refusedFor !== draft.projectId) {
+		setRefusedFor(draft.projectId);
+		setFieldErrors(({ columnId: _error, ...rest }) => rest);
+	}
 	const backlog =
 		columns.status === "ready" ? taskBacklog(columns.items) : null;
 	const columnId = backlog?.id ?? null;

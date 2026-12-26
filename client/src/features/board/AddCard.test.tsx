@@ -22,7 +22,9 @@ const {
 	mockListTrackerVocabularies,
 	mockListTrackerProjects,
 	mockPrepareImageAttachment,
+	mockGetBoard,
 } = vi.hoisted(() => ({
+	mockGetBoard: vi.fn(),
 	mockGetWorkspaceMembers: vi.fn(),
 	mockListTrackerVocabularies: vi.fn(),
 	mockListTrackerProjects: vi.fn(),
@@ -54,6 +56,7 @@ vi.mock("../../api", async (importOriginal) => {
 	return {
 		...actual,
 		api: {
+			getBoard: (...args: unknown[]) => mockGetBoard(...args),
 			getWorkspaceMembers: (...args: unknown[]) =>
 				mockGetWorkspaceMembers(...args),
 			listTrackerVocabularies: (...args: unknown[]) =>
@@ -129,6 +132,7 @@ function mockReadyCatalogs() {
 		},
 	);
 	mockListTrackerProjects.mockResolvedValue(projects);
+	mockGetBoard.mockResolvedValue({ columns: [makeColumn()] });
 }
 
 function renderAddCard(
@@ -236,6 +240,46 @@ async function pickFieldValue(fieldLabel: string, valueLabel: string) {
 	}
 	fireEvent.keyDown(textarea, { key: "Enter" });
 }
+
+describe("AddCard Backlog of the chosen project (#472)", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockReadyCatalogs();
+	});
+
+	afterEach(() => cleanup());
+
+	it.each([
+		[
+			"a full one",
+			[makeColumn({ id: 90, wipLimit: 1, cards: [{ id: 1 } as never] })],
+			"Backlog has reached its WIP limit",
+		],
+		["none", [], "No Backlog column is configured"],
+	])("judges the project's Backlog: %s", async (_, columns, reason) => {
+		mockGetBoard.mockResolvedValue({ columns });
+		renderAddCard();
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		expect(mockGetBoard).not.toHaveBeenCalled();
+
+		await pickFieldValue("Project", "Web");
+
+		expect(await screen.findByText(reason)).toBeTruthy();
+		expect(mockGetBoard).toHaveBeenCalledWith(7, { projectId: 1 });
+	});
+
+	it("asks nothing for the project whose columns are on screen", async () => {
+		renderAddCard(vi.fn(), makeColumn({ projectId: 1 }));
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+
+		await pickFieldValue("Project", "Web");
+
+		expect(screen.getByText("Creates in Backlog")).toBeTruthy();
+		expect(mockGetBoard).not.toHaveBeenCalled();
+	});
+});
 
 describe("AddCard image staging", () => {
 	beforeEach(() => {

@@ -243,6 +243,55 @@ describe("MyWorkNewTaskDialog unavailable and pending states", () => {
 		expect(screen.getByDisplayValue("Overflow")).toBeTruthy();
 	});
 });
+describe("MyWorkNewTaskDialog Backlog of the chosen project (#472)", () => {
+	const project = { id: 5, name: "Web", position: 1, version: 1, phases: [] };
+	const full = column(90, "Intake", { wipLimit: 1, cards: [{ id: 1 }] });
+
+	async function pickProject() {
+		fireEvent.click(await screen.findByRole("button", { name: /^Project/ }));
+		fireEvent.click(await screen.findByRole("option", { name: /Web/ }));
+	}
+
+	beforeEach(() => {
+		mockListProjects.mockResolvedValue([project]);
+	});
+
+	it("judges the Backlog of the project's workflow", async () => {
+		const inbox = column(11, "Todo");
+		mockGetBoard.mockImplementation(async (_id: number, options?: object) => ({
+			columns: [options ? full : inbox],
+		}));
+		renderDialog();
+		await screen.findByText("Backlog");
+
+		await pickProject();
+
+		expect(
+			await screen.findByText("Backlog has reached its WIP limit"),
+		).toBeTruthy();
+		expect(mockGetBoard).toHaveBeenLastCalledWith(1, { projectId: 5 });
+	});
+
+	it("drops a refusal that was about another project's Backlog", async () => {
+		mockCreateCard.mockRejectedValueOnce(
+			Object.assign(new Error("WIP limit reached for Backlog"), {
+				status: 409,
+			}),
+		);
+		renderDialog();
+		await screen.findByText("Backlog");
+		await typeTitle("Overflow");
+		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
+		await screen.findByText("WIP limit reached for Backlog");
+
+		await pickProject();
+
+		await waitFor(() =>
+			expect(screen.queryByText("WIP limit reached for Backlog")).toBeNull(),
+		);
+	});
+});
+
 describe("MyWorkNewTaskDialog success panel", () => {
 	async function createInBeta(view = DEFAULT_MY_WORK_VIEW_STATE) {
 		renderDialog(view);

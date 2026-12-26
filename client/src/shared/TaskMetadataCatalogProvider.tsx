@@ -37,6 +37,8 @@ export type TaskMetadataCatalogEntry<K extends TaskMetadataCatalogKey> =
 	| { status: "failed"; error: string };
 
 export interface TaskMetadataCatalogs {
+	/** The workspace the entries belong to; absent in a hand-made test value. */
+	workspaceId?: number | null;
 	assignee: TaskMetadataCatalogEntry<"assignee">;
 	priority: TaskMetadataCatalogEntry<"priority">;
 	label: TaskMetadataCatalogEntry<"label">;
@@ -188,6 +190,7 @@ export function TaskMetadataCatalogProvider({
 
 	const value = useMemo<TaskMetadataCatalogs>(
 		() => ({
+			workspaceId,
 			...(state.workspaceId === workspaceId
 				? state.entries
 				: loadingCatalogs()),
