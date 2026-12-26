@@ -51,6 +51,9 @@ Parts 1 to 3a are merged (PR #601 and earlier). Paths are under `server/src/modu
 | C11a | "Customize columns" on an inheriting project's Board and in the read-only settings | AC14 | — | DONE | 3f3f2eaf |
 | C11c | Hardening carried over from part 3a: My Work reads the columns again after a create refused on the column | — | AC12 | DONE | af3c4ab0 |
 | C11b | Browser test; the table of all criteria of #472 | AC16, AC17 | — | DONE | e6808906 |
+| H2 | Hardening: the return token covers the source and destination columns | — | — | DONE | 7c9b6e13 |
+| H1 | Hardening: each destination is locked once when many cards move | — | — | DONE | 4f1c5cd8 |
+| H3 | Hardening: focus after the columns change, scrolling confirm dialog, review notes | — | — | DONE | 3bb3df5a |
 
 C9, C10 and C11 of the approved list are split in two each; no criterion changed.
 
@@ -85,3 +88,17 @@ C9, C10 and C11 of the approved list are split in two each; no criterion changed
 - 2026-12-26 C11b DONE e6808906. `scripts/ci-workflow.test.mjs` 13/13 (new test red first), `npm run test:e2e:columns` 1/1 locally (chromium, own-DB stack), `make check`. AC16 turns PASS with CI, AC17 with the audit of the table.
 - 2026-12-26 Screenshots on the own-DB stack, made-up data, Ardia profile `prdemo`: [before](https://raw.githubusercontent.com/rfxlamia/camel/1ee1aff24bac85498759e19b183215ef6a5ca2ce/pr/feat-472-customize/before.png) (the client of `origin/main` c1d77769 served for that one shot, against this branch's server), [inheriting](https://raw.githubusercontent.com/rfxlamia/camel/2799333797e7a203dae1bd988590ff216d482b60/pr/feat-472-customize/inherit.png), [read-only settings](https://raw.githubusercontent.com/rfxlamia/camel/a63d88bf6e93b1616d39098ea93691f76b3309bc/pr/feat-472-customize/settings.png), [customized](https://raw.githubusercontent.com/rfxlamia/camel/084e38600e6dec3a056e7f8271bcc0259f0137fd/pr/feat-472-customize/own.png), [dialog](https://raw.githubusercontent.com/rfxlamia/camel/4d7a060a1dc3ee1355e64feae5604cba86a2f0d0/pr/feat-472-customize/dialog.png).
 - 2026-12-26 Ready for close-out. Not done: merge of `origin/main`, push and PR, CI (the full suites and `test:e2e:columns`, so AC16), the audits (AC17). The change has more than the template's 20 files.
+
+## Close-out (2026-12-26)
+
+- CI on 1f026473: [run 51924366123](https://github.com/rfxlamia/camel/actions/runs/51924366123) passed. The full suites run in CI, so `make test-gate` was not run (user, 2026-12-26).
+- AC audit of 1f026473: PASS, AC11 to AC17 and the eight criteria of #472 MET.
+- Code review of 1f026473: PASS, no blocking finding. Notes taken: the repeated own-columns query (`ownColumnIds`), a client test for the Board reload, a blocked-writer test for the return, the e2e comment.
+- Bug hunt of 1f026473, each proven before a change:
+  - Medium: a column mapping locked every destination card once per moved card. Fixed in H1. A return still sends about seven statements per card and holds the exclusive workspace lock for that time: 5,000 cards took 12 to 32 s on a loaded 8 GB Mac (38 to 45 s before). A set-based rewrite is a redesign and was not done.
+  - Low: the return token was constant when no card moved. Fixed in H2.
+  - Low: focus fell to the page after Customize and after a return. Fixed in H3.
+  - Low: the confirm dialog was cut off at 667x375 (panel top at -47 px in the real dialog with seven rows; 16 px with the fix). Fixed in H3.
+  - Low, older than this branch: a card delete can deadlock with a move in the same column. Filed as #612.
+- `origin/main` 52ce04f9 (#559, purge) merged as fe514cf5 without conflict; no file changed on both sides. A purged card changes only its column on customize and nothing on return (test in `project-workflow-return`).
+- Plan reviews of H1, H2, H3: APPROVED (H3 in round 2; round 1 had one CRITICAL, a focus request that could be set too late or left behind). Review of the fix diff fe514cf5..3bb3df5a: PASS, one note: a focus request can stay pending if the Board reload fails or the member leaves before it.
