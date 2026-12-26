@@ -18,7 +18,7 @@ Words: as in the [part 3 ledger](2026-12-26-issue-472-project-workflow-part3.md)
 | AC | Statement | Verification | Status | Evidence |
 |----|-----------|--------------|--------|----------|
 | AC11 | Owners, Admins and the project's managers can customize a project; others get 403 and nothing changes. The project gets a copy of each workspace column (title, order, role, Done, WIP limit, policy, color, automatic assignee), a Backlog or Done gap and its warning included, and every card of the project on a live workspace column, Subtasks and soft-deleted included, moves to the copy of its column with ID, key, status, order, version, start and done times and history unchanged; cards without a column and deleted cards on retired columns stay. One project activity entry and a live event. A workspace without columns answers 409; a second or concurrent request answers 409 with the current state and one copy exists. With one of two projects customized, a later workspace column edit changes the cards and columns of the inheriting one only. | integration test | PASS | `project-workflow-customize.integration.test.ts` 11/11 @ fdb2c2c5 |
-| AC12 | A move from a page opened before the customization to a workspace column answers 409, the card stays, and the page loads the current columns. An open Board and List of another member reload their columns on the live event of a customize or a return. | integration test, client test | FAILING | — |
+| AC12 | A move from a page opened before the customization to a workspace column answers 409, the card stays, and the page loads the current columns. An open Board and List of another member reload their columns on the live event of a customize or a return. | integration test, client test | PASS | `project-workflow-stale` 4/4, `useBoardEventStream`, `useBoardDragInteractions`, the return event in `project-workflow-return` @ d8e6a966 |
 | AC13 | The people of AC11 can return a customized project to the workspace columns after a preview with one row per project column that holds live cards (name, number of cards, workspace column preselected as in AC1). All live cards move, keeping their order after the cards already there, the project columns are retired, deleted cards on them stay there, the project inherits again, the R0 rules hold, and a later customization starts from a fresh copy. On a customized project's Board those people get "Use workspace columns" with this preview; others do not. | integration test, client test, screenshot | FAILING | — |
 | AC14 | On an inheriting project's Board the people of AC11 get "Customize columns", also from the read-only column settings. Others do not see it. | client test, screenshot | FAILING | — |
 | AC15 | With customized and inheriting projects stored, `make db-migrate` runs twice and leaves columns and cards unchanged. | integration test | PASS | `project-workflow-stale.integration.test.ts` (migration run twice) 4/4 @ fc1613d1 |
@@ -31,8 +31,8 @@ Words: as in the [part 3 ledger](2026-12-26-issue-472-project-workflow-part3.md)
 |---|-------|-----------|----------|--------|--------|
 | C9a | Customize on the server; restore after customize | AC11 | — | DONE | fdb2c2c5 |
 | C9b | A stale move and the live reload; the migration check | AC15 | AC12 | DONE | fc1613d1 |
-| C10a | Return to the workspace columns on the server; restore after return | AC12 | AC13 | IN_PROGRESS | — |
-| C10b | "Use workspace columns" on a customized project's Board, with its dialog | AC13 | — | TODO | — |
+| C10a | Return to the workspace columns on the server; restore after return | AC12 | AC13 | DONE | d8e6a966 |
+| C10b | "Use workspace columns" on a customized project's Board, with its dialog | AC13 | — | IN_PROGRESS | — |
 | C11a | "Customize columns" on an inheriting project's Board and in the read-only settings | AC14 | — | TODO | — |
 | C11b | Browser test; the table of all criteria of #472 | AC16, AC17 | — | TODO | — |
 
@@ -57,3 +57,5 @@ C9, C10 and C11 of the approved list are split in two each; no criterion changed
   - Test: `RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=...`, `make test-focused WORKSPACE=client FILE=...`, `make check`, `make typecheck`.
 
 - 2026-12-26 C9b DONE fc1613d1: tests only, no production code. `project-workflow-stale` 4/4, `useBoardDragInteractions` 5/5, `useBoardEventStream` 12/12, `make check`, `make typecheck`. The tests passed on their first run.
+- 2026-12-26 C10a plan reviewed (APPROVED round 1, no CRITICAL). 2 WARNING, both taken: `planColumnMoves` got an `alwaysConfirm` option, so a return without rows also needs the token; tests for a missing or foreign choice and for `done_at`.
+- 2026-12-26 C10a DONE d8e6a966: `GET /tracker/projects/:id/workflow/return` and `DELETE /tracker/projects/:id/workflow`, reusing the mapping of the project deletion (`readDeletion` renamed `readColumnReturn`). `project-workflow-return` 13/13, `project-delete-columns` 9/9, `make check`, `make typecheck`. The tests passed on their first run.
