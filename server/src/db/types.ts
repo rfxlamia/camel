@@ -49,6 +49,12 @@ export interface AuthAudit {
 	payload: Generated<Json>;
 }
 
+export interface AttachmentStore {
+	only_one: Generated<boolean>;
+	id: string;
+	created_at: Generated<Timestamp>;
+}
+
 export interface Attachments {
 	card_id: number;
 	created_at: Generated<Timestamp>;
@@ -144,6 +150,7 @@ export interface Cards extends CardPlanningFields {
 	delete_group: Generated<string | null>;
 	left_sprint_id: Generated<number | null>;
 	old_deleted_at: Generated<Timestamp | null>;
+	purged_at: Generated<Timestamp | null>;
 	description: Generated<string>;
 	done_at: Timestamp | null;
 	due_date: Timestamp | null;
@@ -267,6 +274,7 @@ export interface DB
 	agent_card_outputs: AgentCardOutputs;
 	agent_conversations: AgentConversations;
 	agent_tool_calls: AgentToolCalls;
+	attachment_store: AttachmentStore;
 	attachments: Attachments;
 	auth_audit: AuthAudit;
 	ba_accounts: BaAccounts;

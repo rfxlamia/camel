@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, rmdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 import { config } from "../config.js";
 import { logger } from "./logger.js";
@@ -20,6 +20,10 @@ export interface AttachmentStorage {
 	writePair(thumbnail: Buffer, original: Buffer): Promise<AttachmentPair>;
 	removePair(pair: AttachmentPair): Promise<void>;
 	removePairs(pairs: Iterable<AttachmentPair>): Promise<void>;
+	/** False only when the file is not there; any other error throws. */
+	has(relativePath: string): Promise<boolean>;
+	/** Removes one file, and its folder once empty. A missing file is fine. */
+	removeFile(relativePath: string): Promise<void>;
 }
 
 let testStorage: AttachmentStorage | undefined;
@@ -99,12 +103,33 @@ export class LocalAttachmentStorage implements AttachmentStorage {
 			path.dirname(originalPath),
 		]);
 		for (const directory of parentDirectories) {
-			try {
-				await rmdir(directory);
-			} catch (error) {
-				const code = (error as NodeJS.ErrnoException).code;
-				if (code !== "ENOENT" && code !== "ENOTEMPTY") throw error;
-			}
+			await this.removeIfEmpty(directory);
+		}
+	}
+
+	async has(relativePath: string): Promise<boolean> {
+		try {
+			await stat(this.resolvePrivatePath(relativePath));
+			return true;
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+			throw error;
+		}
+	}
+
+	async removeFile(relativePath: string): Promise<void> {
+		const filePath = this.resolvePrivatePath(relativePath);
+		await this.unlinkIfPresent(filePath);
+		await this.removeIfEmpty(path.dirname(filePath));
+	}
+
+	private async removeIfEmpty(directory: string): Promise<void> {
+		if (directory === this.root) return;
+		try {
+			await rmdir(directory);
+		} catch (error) {
+			const code = (error as NodeJS.ErrnoException).code;
+			if (code !== "ENOENT" && code !== "ENOTEMPTY") throw error;
 		}
 	}
 

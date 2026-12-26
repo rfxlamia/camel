@@ -2146,6 +2146,32 @@ CREATE TRIGGER cards_group_deletion
   FOR EACH ROW WHEN (OLD.deleted_at IS DISTINCT FROM NEW.deleted_at)
   EXECUTE FUNCTION cards_group_deletion();
 
+-- Purge (#559): 30 days after its deletion a card loses its content for good.
+-- The row stays without text, because figures, sprint results, activity and
+-- key numbering refer to it. A purged card can never come back.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS purged_at TIMESTAMPTZ;
+DO $cards_purged_deleted$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_purged_deleted'
+  ) THEN
+    ALTER TABLE cards ADD CONSTRAINT cards_purged_deleted
+      CHECK (purged_at IS NULL OR deleted_at IS NOT NULL);
+  END IF;
+END $cards_purged_deleted$;
+CREATE INDEX IF NOT EXISTS idx_cards_purge_due
+  ON cards (deleted_at, id) WHERE deleted_at IS NOT NULL AND purged_at IS NULL;
+
+-- The id of the attachment folder of this database, also kept in a file in that
+-- folder. The purge removes files only while the two match, so that a wrong or
+-- unmounted folder cannot pass for one whose files are gone.
+CREATE TABLE IF NOT EXISTS attachment_store (
+  only_one   BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (only_one),
+  id         UUID NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- #556: what a card was when its type changed, so that the entries written
 -- before keep their source and history shape. `last_event_id` separates them:
 -- ids order entries of one transaction, which share their time.
@@ -2387,11 +2413,34 @@ CREATE TABLE IF NOT EXISTS tracker_baselines (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tracker_baselines_project_name
   ON tracker_baselines (project_id, lower(name));
 
+-- The snapshot with the titles of purged Tasks (#559) replaced, nothing else.
+CREATE OR REPLACE FUNCTION tracker_baseline_purged(snapshot JSONB)
+RETURNS JSONB LANGUAGE sql STABLE AS $tracker_baseline_purged$
+  SELECT jsonb_set(snapshot, '{tasks}', COALESCE((
+    SELECT jsonb_agg(
+      CASE WHEN EXISTS (
+        SELECT 1 FROM cards AS c
+        WHERE c.id = (t.task->>'id')::int AND c.purged_at IS NOT NULL
+      ) THEN jsonb_set(t.task, '{title}', '"Deleted item"') ELSE t.task END
+      ORDER BY t.n)
+    FROM jsonb_array_elements(snapshot->'tasks') WITH ORDINALITY AS t(task, n)
+  ), '[]'::jsonb))
+$tracker_baseline_purged$;
+
 -- A baseline is never updated, and it goes only when its project row does,
--- which is when a workspace is deleted.
+-- which is when a workspace is deleted. The one exception: the purge replaces
+-- the titles of purged Tasks.
 CREATE OR REPLACE FUNCTION tracker_baselines_keep() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.snapshot IS DISTINCT FROM OLD.snapshot
+      AND NEW.snapshot = tracker_baseline_purged(OLD.snapshot)
+      AND (to_jsonb(NEW) - 'snapshot') = (to_jsonb(OLD) - 'snapshot')
+    THEN
+      RETURN NEW;
+    END IF;
+  END IF;
   IF TG_OP = 'DELETE' AND NOT EXISTS (
     SELECT 1 FROM tracker_projects WHERE id = OLD.project_id
   ) THEN

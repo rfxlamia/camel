@@ -152,6 +152,8 @@ const shutdown = async () => {
 	if (isShuttingDown) return;
 	isShuttingDown = true;
 	logger.info("Shutting down gracefully...");
+	// First, so that no job starts more work while the sockets drain.
+	const jobsStopped = stopBackgroundJobs();
 
 	// Start forced-exit timer BEFORE async cleanup.
 	const forceExit = setTimeout(() => {
@@ -180,7 +182,7 @@ const shutdown = async () => {
 	}
 
 	server.close(async () => {
-		stopBackgroundJobs();
+		await jobsStopped;
 		await pool.end();
 		clearTimeout(forceExit);
 		logger.info("Shutdown complete — exiting cleanly");

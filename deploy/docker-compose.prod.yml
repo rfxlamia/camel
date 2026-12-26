@@ -60,6 +60,9 @@ services:
       LINEAR_API_KEY: ${LINEAR_API_KEY:-}
       LINEAR_TEAM_ID: ${LINEAR_TEAM_ID:-}
       ATTACHMENTS_DIR: ${ATTACHMENTS_DIR:-/app/server/private-uploads}
+      # Permanent purge of Trash (#559). Empty is off; the owner sets it.
+      TRASH_PURGE: ${TRASH_PURGE:-}
+      TRASH_PURGE_ACCEPT_MISSING_FILES: ${TRASH_PURGE_ACCEPT_MISSING_FILES:-}
     volumes:
       - camel_uploads:/app/client/public/uploads
       - type: volume
