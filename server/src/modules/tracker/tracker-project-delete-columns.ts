@@ -1,5 +1,6 @@
-// #472 (R0, R10): deleting a customized project keeps its Tasks, so the cards
-// on its own columns need workspace columns first.
+// #472 (R0, R6, R10): the cards on a project's own columns need workspace
+// columns first, when the project returns to them and when it is deleted (its
+// Tasks stay).
 import { sql } from "kysely";
 import type { DBTransaction } from "../../db/kysely.js";
 import {
@@ -18,10 +19,10 @@ export type ProjectDeletion = {
 };
 
 /**
- * What the deletion moves; `null` for a project on the workspace's columns.
- * Locks the moving cards, and writes nothing.
+ * What leaving the project's own columns moves; `null` for a project on the
+ * workspace's columns. Locks the moving cards, and writes nothing.
  */
-export async function readDeletion(
+export async function readColumnReturn(
 	trx: DBTransaction,
 	workspaceId: number,
 	projectId: number,
@@ -65,15 +66,20 @@ export async function planColumnMoves(
 	workspaceId: number,
 	projectId: number,
 	choices: DeletionChoices,
+	/** A return is confirmed even when no card moves. */
+	{ alwaysConfirm = false } = {},
 ): Promise<
 	| { kind: "preview"; deletion: ProjectDeletion }
 	| { kind: "bad_columns"; error: string }
 	| { kind: "cards"; cards: MappingCard[]; customized: boolean }
 > {
-	const read = await readDeletion(trx, workspaceId, projectId);
+	const read = await readColumnReturn(trx, workspaceId, projectId);
 	if (!read) return { kind: "cards", cards: [], customized: false };
 	const { mapping, deletion } = read;
-	if (deletion.columns && choices.confirm !== deletion.token) {
+	if (
+		(alwaysConfirm || deletion.columns) &&
+		choices.confirm !== deletion.token
+	) {
 		return { kind: "preview", deletion };
 	}
 	const mapped = mapCards(mapping, choices.moveColumns);
