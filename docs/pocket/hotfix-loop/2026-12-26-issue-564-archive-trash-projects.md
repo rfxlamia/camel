@@ -75,7 +75,7 @@ Also required by the issue: the schema change is additive and safe to run twice;
 | C4 | Server: the two deletions with preview, counts and token | AC5 | AC2, AC3, AC6, AC7 | DONE | 75cb50e |
 | C5 | Server: deleted projects in Trash and their restore | AC8 | AC4, AC6, AC7 | DONE | 920fd5b |
 | C6 | Client: the deletion dialog, the Trash entry with restore, browser test | AC2, AC3, AC4, AC6 | — | DONE | 6ecf132 |
-| C7 | Purge of deleted projects | AC7, AC10 | — | TODO | — |
+| C7 | Purge of deleted projects | AC7, AC10 | — | DONE | 9af4e854 |
 
 ## Log
 
@@ -185,5 +185,6 @@ Also required by the issue: the schema change is additive and safe to run twice;
   - "Deleted permanently" has its own lookup. Also kept, and listed in the PR: notification titles (they name a sprint), ids and settings values in activity, chat and agent text (as in #559).
 - C7 plan round 3: APPROVED, no CRITICAL. Applied: the dry run nests its project counts under `projects`; count and statement share one condition each; all phases of a purged project are marked deleted at its time, which replaces the id in the name; activity keeps the names of managers that were added or removed (listed in the PR); a run with `projectsFailed` is logged as a warning.
 - C6 DONE at 6ecf132. Tests written first: `ProjectDeleteDialog.test.tsx` 14, `TrashList.test.tsx` 11 passed. Whole client suite: 4213 passed, 0 failed; both typechecks passed. `project-archive.e2e.mjs` covers both deletions and the restore and runs in CI only. The restore route is mounted by the Trash router, so `routes.ts` stays as it was.
+- C7 DONE at 9af4e854. Tests written first: `tracker-purge-projects.integration.test.ts` 14 passed on a scratch schema. Whole server suite on 4 fresh temporary databases (PostgreSQL 16): 1727 passed, 0 failed; unit 2069 passed; `make check`, typecheck passed.
 
 ## Amendments
