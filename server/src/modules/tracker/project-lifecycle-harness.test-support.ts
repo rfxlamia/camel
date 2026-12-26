@@ -80,6 +80,12 @@ export function createProjectLifecycleHarness(
 
 		const closed = await m.sprint("Sprint 1", "running");
 		await m.putInSprint(finished.id, closed);
+		const [done] = await q(
+			`INSERT INTO columns (title, position, is_done, workspace_id)
+			 VALUES ('Done', 9000, true, $1) RETURNING id`,
+			[h.fx.workspaceId],
+		);
+		await m.set(finished.id, "column_id", columns[2] ?? done.id);
 		await h.setSlot(finished.id, "done");
 		await q(
 			`UPDATE cards SET started_at = now() - interval '2 days',

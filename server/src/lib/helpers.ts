@@ -152,6 +152,7 @@ export async function recordActivity(
 		| "tracker_project_deleted"
 		| "tracker_project_archived"
 		| "tracker_project_unarchived"
+		| "tracker_project_restored"
 		| "tracker_phase_created"
 		| "tracker_phase_updated"
 		| "tracker_phase_deleted"

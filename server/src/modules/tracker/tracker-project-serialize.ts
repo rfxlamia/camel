@@ -51,7 +51,8 @@ type ProjectActivityEvent =
 	| "tracker_project_updated"
 	| "tracker_project_deleted"
 	| "tracker_project_archived"
-	| "tracker_project_unarchived";
+	| "tracker_project_unarchived"
+	| "tracker_project_restored";
 
 export function serializeProject(
 	row: Partial<ProjectRow> & Pick<ProjectRow, "id" | "name" | "version">,

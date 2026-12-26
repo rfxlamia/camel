@@ -46,6 +46,10 @@ async function writeCard(
 					column_id: columnId,
 					position: await endOfColumn(trx, columnId),
 				}),
+			...(entry.sprint && {
+				sprint_id: entry.sprint.id,
+				sprint_position: entry.sprint.position,
+			}),
 			// A card without a column is ranked in its List bucket.
 			...(columnId === null &&
 				converted && {

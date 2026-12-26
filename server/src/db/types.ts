@@ -17,7 +17,7 @@ import type {
 import type { CapacityTables } from "./types-capacity.js";
 import type { CollabTables } from "./types-collab.js";
 import type { GithubTables } from "./types-github.js";
-import type { CardPlanningFields, TrackerTables } from "./types-tracker.js";
+import type { CardTrackerFields, TrackerTables } from "./types-tracker.js";
 
 export * from "./types-agent-chat.js";
 export * from "./types-collab.js";
@@ -141,17 +141,11 @@ export interface FocusSessions {
 	workspace_id: number;
 }
 
-export interface Cards extends CardPlanningFields {
+export interface Cards extends CardTrackerFields {
 	column_id: number | null;
 	completed_at: Timestamp | null;
 	created_at: Generated<Timestamp>;
 	deleted_at: Timestamp | null;
-	/** Set by a trigger, see `cards_group_deletion` (#557). */
-	delete_group: Generated<string | null>;
-	left_sprint_id: Generated<number | null>;
-	left_sprint_position: Generated<number | null>;
-	old_deleted_at: Generated<Timestamp | null>;
-	purged_at: Generated<Timestamp | null>;
 	description: Generated<string>;
 	done_at: Timestamp | null;
 	due_date: Timestamp | null;

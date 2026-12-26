@@ -8,7 +8,9 @@ import {
 	DELETIONS,
 	groupOf,
 	selectTrash,
+	selectTrashedProjects,
 	TRASH_DAYS,
+	wentWithProject,
 } from "./tracker-trash-read.js";
 
 export const trackerTrashRouter = Router({ mergeParams: true });
@@ -66,9 +68,49 @@ function deletersOf(entries: Deletion[]) {
 	};
 }
 
+const deleted = (type: "epic" | "task" | "subtask") =>
+	sql<number>`(SELECT count(*)::int FROM cards AS c
+		WHERE c.workspace_id = p.workspace_id AND c.delete_group = p.delete_group
+			AND c.deleted_at IS NOT NULL AND c.item_type = ${type})`;
+
+/** Deleted projects, each with the work that was deleted with it (#564). */
+async function readProjects(workspaceId: number) {
+	const rows = await selectTrashedProjects(db, workspaceId)
+		.select([
+			"p.id",
+			"p.name",
+			"p.icon",
+			"p.archived_at",
+			"p.deleted_at",
+			deleted("epic").as("epics"),
+			deleted("task").as("tasks"),
+			deleted("subtask").as("subtasks"),
+			sql<string | null>`(
+				SELECT COALESCE(NULLIF(u.display_name, ''), u.username)
+				FROM card_events AS e LEFT JOIN users AS u ON u.id = e.actor_id
+				WHERE e.workspace_id = p.workspace_id
+					AND e.event_type = 'tracker_project_deleted'
+					AND (e.payload->>'projectId')::int = p.id
+				ORDER BY e.id DESC LIMIT 1)`.as("deletedBy"),
+		])
+		.orderBy("p.deleted_at", "desc")
+		.orderBy("p.id", "desc")
+		.execute();
+	return rows.map((row) => ({
+		id: row.id,
+		name: row.name,
+		icon: row.icon,
+		archived: row.archived_at !== null,
+		counts: { epics: row.epics, tasks: row.tasks, subtasks: row.subtasks },
+		deletedAt: row.deleted_at!.toISOString(),
+		deletedBy: row.deletedBy,
+	}));
+}
+
 trackerTrashRouter.get("/trash", requireWorkspaceMember, async (req, res) => {
 	const { workspaceId } = req.workspace!;
-	const [rows, deletions, workspace] = await Promise.all([
+	const [projects, rows, deletions, workspace] = await Promise.all([
+		readProjects(workspaceId),
 		selectTrash(db, workspaceId)
 			.select([
 				"c.id",
@@ -80,6 +122,7 @@ trackerTrashRouter.get("/trash", requireWorkspaceMember, async (req, res) => {
 				sql<string>`c.deleted_at::text`.as("at"),
 				groupOf.as("group"),
 			])
+			.where((eb) => eb.not(wentWithProject))
 			.orderBy("c.deleted_at", "desc")
 			.orderBy("c.id", "desc")
 			.execute(),
@@ -94,8 +137,8 @@ trackerTrashRouter.get("/trash", requireWorkspaceMember, async (req, res) => {
 	// A deletion before #557 names no card, and removed a Board card's files.
 	const named = new Set(deletions.map((entry) => entry.cardId));
 	res.json({
+		projects,
 		entries: rows.map((row) => ({
-			// Deleted projects are a second kind, later (#564).
 			kind: "item",
 			id: row.id,
 			key: formatCardKey(workspace.name, row.key_number) ?? "",

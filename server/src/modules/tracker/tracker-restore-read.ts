@@ -22,6 +22,7 @@ export function lockTrashed(trx: DBTransaction, workspaceId: number) {
 			"c.status_id",
 			"c.deleted_at",
 			"c.left_sprint_id",
+			"c.left_sprint_position",
 			"c.position",
 		])
 		.orderBy("c.id")
@@ -81,14 +82,12 @@ export async function readPhase(
 	};
 }
 
-export async function sprintName(trx: DBTransaction, id: number) {
-	const row = await trx
+export const readSprint = (trx: DBTransaction, id: number) =>
+	trx
 		.selectFrom("tracker_sprints")
-		.select("name")
+		.select(["name", "deleted_at"])
 		.where("id", "=", id)
 		.executeTakeFirst();
-	return row?.name ?? null;
-}
 
 export async function hasLiveSubtasks(trx: DBTransaction, taskId: number) {
 	const row = await trx

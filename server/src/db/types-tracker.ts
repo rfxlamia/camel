@@ -58,12 +58,23 @@ export interface TrackerProjects {
 }
 
 /** Planning fields of `cards`: the current sprint and its order there (#409). */
-export interface CardPlanningFields {
+interface CardPlanningFields {
 	sprint_id: number | null;
 	sprint_position: number | null;
 	/** What the Task's estimate counts (#410). */
 	time_source: Generated<"assignees" | "subtasks">;
 }
+
+/** Fields of deleted `cards`; triggers keep all but `purged_at` (#557, #559). */
+interface CardDeletionFields {
+	delete_group: Generated<string | null>;
+	left_sprint_id: Generated<number | null>;
+	left_sprint_position: Generated<number | null>;
+	old_deleted_at: Generated<Timestamp | null>;
+	purged_at: Generated<Timestamp | null>;
+}
+
+export type CardTrackerFields = CardPlanningFields & CardDeletionFields;
 
 /** What one assignee estimates for one Task or Subtask (#410). */
 export interface CardTimeEstimates {
