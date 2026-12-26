@@ -58,6 +58,7 @@ import request from "supertest";
 import { seedTrackerVocabulary } from "../../core/tracker-vocabulary-seed.js";
 import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
+import { during } from "../../lib/activity-atomicity.test-support.js";
 import * as routeHelpers from "../../lib/helpers.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
@@ -237,7 +238,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 describe.skipIf(!process.env.RUN_INTEGRATION)(
 	"DELETE /api/workspaces/:wid/cards/:id — atomicity",
 	() => {
-		it("soft-deletes and records activity together on success", async () => {
+		it.each([
+			false,
+			true,
+		])("soft-deletes and records one activity (move deadlock: %s)", async (deadlock) => {
 			const col = await pool.query(
 				`INSERT INTO columns (title, position, wip_limit, is_done, workspace_id)
          VALUES ('Backlog', 1000, NULL, false, $1) RETURNING id`,
@@ -252,9 +256,23 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			);
 			const cardId = card.rows[0].id;
 
-			const res = await request(app).delete(
-				`/api/workspaces/${WORKSPACE_ID}/cards/${cardId}`,
-			);
+			const remove = async () =>
+				request(app).delete(`/api/workspaces/${WORKSPACE_ID}/cards/${cardId}`);
+			const res = deadlock
+				? await during(
+						[
+							// Let DELETE detect the cycle before the simulated mover does.
+							["SET LOCAL deadlock_timeout = '30s'", []],
+							["SELECT id FROM columns WHERE id = $1 FOR UPDATE", [colId]],
+						],
+						remove,
+						{
+							after: [
+								["SELECT id FROM cards WHERE id = $1 FOR UPDATE", [cardId]],
+							],
+						},
+					)
+				: await remove();
 			expect(res.status).toBe(204);
 
 			const row = await pool.query(
@@ -264,8 +282,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(row.rows[0].deleted_at).not.toBeNull();
 
 			const events = await pool.query(
-				"SELECT event_type FROM card_events WHERE workspace_id = $1 AND event_type = 'delete'",
-				[WORKSPACE_ID],
+				"SELECT event_type FROM card_events WHERE workspace_id = $1 AND event_type = 'delete' AND payload->>'cardId' = $2",
+				[WORKSPACE_ID, String(cardId)],
 			);
 			expect(events.rows).toHaveLength(1);
 		});
