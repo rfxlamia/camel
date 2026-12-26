@@ -77,6 +77,7 @@ Also required by the issue: the schema change is additive and safe to run twice;
 | C6 | Client: the deletion dialog, the Trash entry with restore, browser test | AC2, AC3, AC4, AC6 | — | DONE | 6ecf132 |
 | C10 | (from the closing gate) What the audit, the code review and the bug hunt found | AC9 | AC1, AC4 | DONE | 1fdea687 |
 | C11 | (from the closing gate, second pass) Tests for the remaining write routes, three review notes | AC9 | — | DONE | 9e34b52a |
+| C12 | (from the closing gate, third pass) Tests for the last four write routes, one race on the archived page | AC9 | — | DONE | 56ee1fd1 |
 | C7 | Purge of deleted projects | AC7, AC10 | — | DONE | 9af4e854 |
 
 ## Log
@@ -199,5 +200,7 @@ Also required by the issue: the schema change is additive and safe to run twice;
 - C10 DONE at 1fdea687. Each fix was taken out once and its test failed (5 of 5). Focused suites 69 passed on PostgreSQL 16; the whole suites follow on this commit in the second pass of the closing gate. Archived cards stay on a regenerated agent board, as the plan review proposed, instead of leaving it.
 - 2026-12-26 Closing gate, second pass on e70fce33: audit MET for nine criteria; AC9 has no counterexample, but its evidence ("each write route") missed routes that the C10 plan had promised. Review of C10: PASS, 5 notes. C11 plan (the reviewer's own smallest fixes, no other change): `tracker-project-archive.integration.test.ts` calls checklist item change and removal, `PATCH`/`DELETE /tracker/items/:key`, My Work done, sprint removal, phase reopen, milestone removal and conversion, manager removal and the return of own columns on an archived project; an estimate request there answers that nobody is missing one and stores nothing. A taken place moves later cards of the same type only. The project page says "Loading…" until its own load has answered. Kept as a limit: later Tasks of a restore follow a displaced one to the end of the column even when their own place is free.
 - C11 DONE at 9e34b52a. Archive suite 29 passed on PostgreSQL 16; client project page 196 passed; `make check`, typechecks passed.
+- 2026-12-26 Closing gate, third pass on c6e3ae3e (origin/main merged again, one test file): nine criteria MET; AC9 again only on evidence: four write routes without a test. C12 plan (the auditor's own fixes): tests for adding a manager, dividing an estimate, changing its source and My Work done of a Board item; a test that a Task's taken place does not move a Subtask; "Bring back" does not reload once the member has left the page, which could leave the next page on "Loading…". Not tested, with the reason: `PUT .../estimate/draft` and requests for one item (nobody was asked, nothing is stored), the GitHub webhook (writer table), `POST /tracker/sprints/:id/end` (an archived project has no running sprint).
+- C12 DONE at 56ee1fd1. Archive and restore suites 54 passed on PostgreSQL 16; client `src/layout` and archived list 200 passed; `make check`, typechecks passed. The whole suites run on this commit for the gate.
 
 ## Amendments
