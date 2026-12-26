@@ -139,3 +139,15 @@ Advisor round 1 returned the description, members, and activity decisions. The u
 ## Amendments
 
 - A1 2026-12-26 AC4 gained "A PATCH that omits `description` leaves the stored description unchanged." AC8 gained the parent-task rule for subtask events. User: "Ya, lanjut".
+
+## Close-out
+
+Re-verified on `413993a7` after merge `61877648` and the toolbar fixture. Local `make test-gate` was not run: the user directed CI to be the full suite. CI run 51883216829 attempt 2 is green, including `ci-ok`. The first Node 26 client job failed one untouched `TrackerDetailPage` test; the rerun passed.
+
+- Client focused, exit 0: `useProjectView.test.tsx` 26, `TrackerProjectToolbar.test.tsx` 4, `ProjectOverview.test.tsx` 42, `ProjectActivity.test.tsx` 6, `api.test.ts` `method.keys` 1, `api.tracker.test.ts` `getProjectActivity` 1, `TrackerProjectPage.test.tsx` `view.overview` 2.
+- Server `RUN_INTEGRATION=1` on `camel_kanban_563_overview`, exit 0: activity 4, settings 49, governance 50, full-migration 6.
+- `make check` exit 0 (2112 files, feature-module base `origin/main`).
+- AC audit PASS. Reviewer `01a2b080-941b-73a2-a772-c806a291d9fb`. AC1–AC9 MET. No closing keyword in commit messages.
+- Code review PASS, no BLOCKING. Reviewer `01a2b055-796d-7e21-a18a-e677aa6b6ab0`. Notes are in the PR body.
+- Bug hunt CLEAN. Reviewer `01a2b055-796c-7042-a297-7ab7d2487208`. No confirmed root cause.
+- Browser: `prdemo` profile, `demo` on the own database, project Harbour launch. Overview URL and memory, board override, saved description, empty assignees, progress, running sprint report, activity newest first. Screenshot on `pr-assets` commit `52acf402`.
