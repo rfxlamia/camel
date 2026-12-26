@@ -210,6 +210,14 @@ export class MarkerStorage implements AttachmentStorage {
 		return logical;
 	}
 
+	has(relativePath: string): Promise<boolean> {
+		return this.inner.has(relativePath);
+	}
+
+	removeFile(relativePath: string): Promise<void> {
+		return this.inner.removeFile(relativePath);
+	}
+
 	async removePair(pair: AttachmentPair): Promise<void> {
 		const actual = this.paths.get(pair.thumbnailPath);
 		if (actual) {

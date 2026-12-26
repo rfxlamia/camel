@@ -22,7 +22,43 @@ export function selectTrash(dbExec: DBExecutor, workspaceId: number) {
 		.where(
 			sql<boolean>`c.deleted_at > now() - make_interval(days => ${TRASH_DAYS})`,
 		)
-		.where("col.board_id", "is", null);
+		.where("col.board_id", "is", null)
+		.where("c.purged_at", "is", null);
+}
+
+/** Whether the card with this key was purged (#559). */
+export async function wasPurged(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	keyNumber: number,
+): Promise<boolean> {
+	const row = await dbExec
+		.selectFrom("cards")
+		.select("id")
+		.where("workspace_id", "=", workspaceId)
+		.where("key_number", "=", keyNumber)
+		.where("purged_at", "is not", null)
+		.executeTakeFirst();
+	return row !== undefined;
+}
+
+/**
+ * Whether the purge already took a card that was deleted together with one of
+ * these, so that the group cannot come back whole.
+ */
+export async function groupIsPurged(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	ids: number[],
+): Promise<boolean> {
+	const { rows } = await sql`
+		SELECT 1 FROM cards AS p
+		WHERE p.workspace_id = ${workspaceId} AND p.purged_at IS NOT NULL
+			AND COALESCE(p.delete_group::text, 'at:' || p.deleted_at::text) IN (
+				SELECT ${groupOf} FROM cards AS c WHERE c.id = ANY(${ids}::int[])
+			)
+		LIMIT 1`.execute(dbExec);
+	return rows.length > 0;
 }
 
 /** What a group is called: rows from before #557 only share their time. */

@@ -2146,6 +2146,32 @@ CREATE TRIGGER cards_group_deletion
   FOR EACH ROW WHEN (OLD.deleted_at IS DISTINCT FROM NEW.deleted_at)
   EXECUTE FUNCTION cards_group_deletion();
 
+-- Purge (#559): 30 days after its deletion a card loses its content for good.
+-- The row stays without text, because figures, sprint results, activity and
+-- key numbering refer to it. A purged card can never come back.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS purged_at TIMESTAMPTZ;
+DO $cards_purged_deleted$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_purged_deleted'
+  ) THEN
+    ALTER TABLE cards ADD CONSTRAINT cards_purged_deleted
+      CHECK (purged_at IS NULL OR deleted_at IS NOT NULL);
+  END IF;
+END $cards_purged_deleted$;
+CREATE INDEX IF NOT EXISTS idx_cards_purge_due
+  ON cards (deleted_at, id) WHERE deleted_at IS NOT NULL AND purged_at IS NULL;
+
+-- The id of the attachment folder of this database, also kept in a file in that
+-- folder. The purge removes files only while the two match, so that a wrong or
+-- unmounted folder cannot pass for one whose files are gone.
+CREATE TABLE IF NOT EXISTS attachment_store (
+  only_one   BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (only_one),
+  id         UUID NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- #556: what a card was when its type changed, so that the entries written
 -- before keep their source and history shape. `last_event_id` separates them:
 -- ids order entries of one transaction, which share their time.

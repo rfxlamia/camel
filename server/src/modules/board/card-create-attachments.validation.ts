@@ -46,6 +46,8 @@ export function registerValidationScenarios(publishEventMock: unknown): void {
 			writePair,
 			removePair: storage.removePair.bind(storage),
 			removePairs: storage.removePairs.bind(storage),
+			has: storage.has.bind(storage),
+			removeFile: storage.removeFile.bind(storage),
 		});
 
 		const oversizedFile = Buffer.concat([
