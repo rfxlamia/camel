@@ -67,6 +67,7 @@
   - Low, dismissed: spaces added at the start or end of a text are dropped. The server trims both texts (`cardText` in `server/src/validators/input-length.ts`), so there is nothing to store.
 - 2026-12-27 C9 plan round 1: APPROVED, its warning adopted. Reviewed plan: in `leave`, cancel an earlier held navigation only when the new way out is not a navigation itself, since the router holds one. From the warning: navigations are also held while the drawer is asking.
 - 2026-12-27 C9 DONE at 55f71a1b. Two tests failed before the fix and pass after it. Focused tests: `EpicDrawer` 24, `TrackerPlanningPanel` 15, `convertWork` 7, `trashWork` 6, `epicMove` 9, all passed. `make typecheck` and `make check` clean.
+- 2026-12-27 Pull request 1: `make test-gate` exit 0 at 1a59a016 (last code commit 55f71a1b). End-to-end `convert-work`, `subtasks` and `planning-epics` passed again on that commit. Audit: PASS for R5.1 to R5.8 and R5.11 as far as this slice reaches. The unchanged scroll position has no test yet and is checked in C8 (AC11). No criterion is completed here; AC6 and AC7 complete in C3.
 
 ## Amendments
 
