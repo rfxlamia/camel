@@ -125,6 +125,13 @@ function render(view: ReactElement, initialEntries?: InitialEntry[]) {
 	});
 }
 
+/** The button waits for what a customized project would move (#472). */
+async function pressDelete(dialog: HTMLElement) {
+	const button = within(dialog).getByRole("button", { name: "Delete" });
+	await waitFor(() => expect(button).toHaveProperty("disabled", false));
+	fireEvent.click(button);
+}
+
 function headerContent() {
 	return within(
 		screen
@@ -183,6 +190,7 @@ function projectItem(
 }
 
 beforeEach(() => {
+	apiMock.getTrackerProjectDeletion.mockResolvedValue({ token: "" });
 	apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] });
 	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
 	apiMock.listTrackerBaselines.mockResolvedValue({ baselines: [] });
@@ -1034,9 +1042,9 @@ describe("TrackerProjectPage project and phase management", () => {
 		await screen.findByRole("heading", { name: "Rilis v2" });
 		fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
 		await screen.findByText(/will be released to the unassigned list/i);
-		fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+		await pressDelete(screen.getByRole("dialog"));
 		await waitFor(() =>
-			expect(mockDeleteTrackerProject).toHaveBeenCalledWith(7, 1),
+			expect(mockDeleteTrackerProject).toHaveBeenCalledWith(7, 1, undefined),
 		);
 		expect(mockNavigate).toHaveBeenCalledWith("/projects");
 	});
@@ -1464,7 +1472,7 @@ describe("TrackerProjectPage access (#473)", () => {
 			const dialog = screen.getByRole("dialog", {
 				name: `Confirm delete ${what}`,
 			});
-			fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+			await pressDelete(dialog);
 			await expectControlsGone();
 			expectToast();
 			expect(screen.queryByRole("dialog")).toBeNull();
@@ -1478,10 +1486,8 @@ describe("TrackerProjectPage access (#473)", () => {
 			);
 			await open();
 			press("Delete project");
-			fireEvent.click(
-				within(
-					screen.getByRole("dialog", { name: "Confirm delete project" }),
-				).getByRole("button", { name: "Delete" }),
+			await pressDelete(
+				screen.getByRole("dialog", { name: "Confirm delete project" }),
 			);
 			await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 			expect(mockShowToast.mock.calls).toEqual([[reason, "error"]]);

@@ -6,7 +6,7 @@ import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
-import { deleteProjectTransaction } from "./tracker-project-delete.js";
+import { trackerProjectDeleteRouter } from "./tracker-project-delete-routes.js";
 import {
 	appointManager,
 	checkProjectManager,
@@ -32,6 +32,7 @@ import {
 export const trackerProjectsRouter = Router({ mergeParams: true });
 trackerProjectsRouter.use(trackerProjectSettingsRouter);
 trackerProjectsRouter.use(trackerProjectManagersRouter);
+trackerProjectsRouter.use(trackerProjectDeleteRouter);
 
 trackerProjectsRouter.get(
 	"/tracker/projects",
@@ -229,56 +230,5 @@ trackerProjectsRouter.patch(
 				accessTo(projectId),
 			),
 		);
-	},
-);
-
-trackerProjectsRouter.delete(
-	"/tracker/projects/:id",
-	requireWorkspaceMember,
-	async (req, res) => {
-		const { workspaceId, role } = req.workspace!;
-		const actor = req.user!;
-
-		const parsedProjectId = parseWith(projectIdParam, req.params.id);
-		if (!parsedProjectId.ok) {
-			return sendValidationError(res, parsedProjectId.body);
-		}
-		const projectId = parsedProjectId.data;
-
-		const released = await deleteProjectTransaction(
-			workspaceId,
-			actor,
-			role,
-			projectId,
-		);
-
-		if (released.kind === "not_found") {
-			return res.status(404).json({ error: "Not found" });
-		}
-		if (released.kind === "forbidden") {
-			return res
-				.status(403)
-				.json({ error: "Only Owners and Admins can delete a project." });
-		}
-		if (released.kind === "sprint_running") {
-			return res.status(409).json({
-				error: "End the running sprint before deleting this project.",
-				code: "sprint_running",
-			});
-		}
-
-		await publishEvent(workspaceId, {
-			type: "tracker.project.deleted",
-			actor,
-		});
-		for (const cardId of released.releasedCardIds) {
-			await publishEvent(workspaceId, {
-				type: "card.updated",
-				actor,
-				cardId,
-			});
-		}
-
-		res.status(204).end();
 	},
 );

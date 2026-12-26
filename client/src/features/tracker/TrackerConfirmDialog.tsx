@@ -8,6 +8,9 @@ interface Props {
 	onCancel: () => void;
 	confirmLabel?: string;
 	cancelLabel?: string;
+	/** Choices to make before confirming. */
+	children?: React.ReactNode;
+	confirmDisabled?: boolean;
 }
 
 export default function TrackerConfirmDialog({
@@ -18,6 +21,8 @@ export default function TrackerConfirmDialog({
 	onCancel,
 	confirmLabel = "Delete",
 	cancelLabel = "Cancel",
+	children,
+	confirmDisabled,
 }: Props) {
 	const panelRef = useRef<HTMLDivElement>(null);
 	const cancelRef = useRef<HTMLButtonElement>(null);
@@ -84,6 +89,7 @@ export default function TrackerConfirmDialog({
 			>
 				<p className="font-medium text-error-900">{title}</p>
 				<p className="mt-1 text-neutral-600 text-sm">{description}</p>
+				{children}
 				<div className="mt-4 flex gap-2">
 					<button
 						ref={cancelRef}
@@ -96,7 +102,8 @@ export default function TrackerConfirmDialog({
 					<button
 						type="button"
 						onClick={() => void onConfirm()}
-						className="any-pointer-coarse:min-h-11 flex-1 bg-error-500 px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-error-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+						disabled={confirmDisabled}
+						className="any-pointer-coarse:min-h-11 flex-1 disabled:cursor-not-allowed disabled:opacity-50 bg-error-500 px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-error-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
 					>
 						{confirmLabel}
 					</button>

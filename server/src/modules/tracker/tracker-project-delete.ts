@@ -2,10 +2,22 @@ import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { formatKey } from "../../core/tracker-key.js";
 import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
+import type { ConfirmedAncestors } from "../../lib/ancestor-reopening.js";
 import { recordActivity } from "../../lib/helpers.js";
+import { ReopenRefused } from "../../lib/reopen-ancestor.js";
 import { lockWorkspaceMutation } from "../../lib/workspace-mutation-lock.js";
+import {
+	applyColumnMapping,
+	type MappedMoves,
+	NO_MOVES,
+} from "../board/index.js";
 import { checkCanEditSettings } from "../settings/index.js";
 import { workspacePrefix } from "./tracker-item-create-queries.js";
+import {
+	type DeletionChoices,
+	planColumnMoves,
+	retireProjectColumns,
+} from "./tracker-project-delete-columns.js";
 import { recordProjectActivity } from "./tracker-project-serialize.js";
 import { hasRunningSprint } from "./tracker-sprint-rows.js";
 
@@ -181,53 +193,92 @@ export async function deleteProjectTransaction(
 	actor: AuthUser,
 	role: string,
 	projectId: number,
+	choices: DeletionChoices & { reopenAncestors?: ConfirmedAncestors } = {},
 ) {
-	return db.transaction().execute(async (trx) => {
-		await lockWorkspaceMutation(trx, workspaceId);
+	try {
+		return await db
+			.transaction()
+			.execute((trx) =>
+				deleteProject(trx, workspaceId, actor, role, projectId, choices),
+			);
+	} catch (error) {
+		// Thrown so that the deletion rolls back with the columns.
+		if (!(error instanceof ReopenRefused)) throw error;
+		return { kind: "refused" as const, body: error.body };
+	}
+}
 
-		const project = await lockLiveProject(trx, workspaceId, projectId);
-		if (!project) {
-			return { kind: "not_found" as const };
-		}
-		if (!checkCanEditSettings(role).allowed) {
-			return { kind: "forbidden" as const };
-		}
-		if (await hasRunningSprint(trx, projectId)) {
-			return { kind: "sprint_running" as const };
-		}
+async function deleteProject(
+	trx: DBTransaction,
+	workspaceId: number,
+	actor: AuthUser,
+	role: string,
+	projectId: number,
+	choices: DeletionChoices & { reopenAncestors?: ConfirmedAncestors },
+) {
+	await lockWorkspaceMutation(trx, workspaceId);
 
-		const { cards, releasedTriples } = await loadProjectCards(
-			trx,
-			workspaceId,
-			projectId,
-		);
+	const project = await lockLiveProject(trx, workspaceId, projectId);
+	if (!project) {
+		return { kind: "not_found" as const };
+	}
+	if (!checkCanEditSettings(role).allowed) {
+		return { kind: "forbidden" as const };
+	}
+	if (await hasRunningSprint(trx, projectId)) {
+		return { kind: "sprint_running" as const };
+	}
 
-		await softDeleteProjectAndPhases(trx, workspaceId, projectId);
-		// Its tasks may next join different projects, so no link may survive.
-		await trx
-			.deleteFrom("tracker_dependencies")
-			.where("project_id", "=", projectId)
-			.execute();
-		await deleteProjectEpics(trx, actor, workspaceId, projectId);
-		await releaseColumnLessRows(trx, workspaceId, projectId);
-		const releasedCardIds = await releaseBoardCards(
-			trx,
-			actor,
-			workspaceId,
-			projectId,
-			cards,
-		);
+	// Before any write, so that a preview or a bad choice keeps everything.
+	const plan = await planColumnMoves(trx, workspaceId, projectId, choices);
+	if (plan.kind !== "cards") return plan;
 
-		await recordProjectActivity(
-			trx,
-			actor,
-			workspaceId,
-			"tracker_project_deleted",
-			{
-				payload: { projectId, released: releasedTriples },
-			},
-		);
+	const { cards, releasedTriples } = await loadProjectCards(
+		trx,
+		workspaceId,
+		projectId,
+	);
 
-		return { kind: "ok" as const, releasedCardIds };
-	});
+	await softDeleteProjectAndPhases(trx, workspaceId, projectId);
+	// Its tasks may next join different projects, so no link may survive.
+	await trx
+		.deleteFrom("tracker_dependencies")
+		.where("project_id", "=", projectId)
+		.execute();
+	await deleteProjectEpics(trx, actor, workspaceId, projectId);
+	await releaseColumnLessRows(trx, workspaceId, projectId);
+	const releasedCardIds = await releaseBoardCards(
+		trx,
+		actor,
+		workspaceId,
+		projectId,
+		cards,
+	);
+
+	// After the release: the cards now use the workspace's workflow.
+	const mapped: MappedMoves =
+		plan.cards.length === 0
+			? NO_MOVES
+			: await applyColumnMapping(trx, {
+					workspaceId,
+					actor,
+					cards: plan.cards,
+					confirmed: choices.reopenAncestors,
+					confirmation: "covered",
+				});
+	if (plan.customized) {
+		await retireProjectColumns(trx, workspaceId, projectId);
+	}
+
+	await recordProjectActivity(
+		trx,
+		actor,
+		workspaceId,
+		"tracker_project_deleted",
+		{
+			payload: { projectId, released: releasedTriples },
+		},
+	);
+
+	return { kind: "ok" as const, releasedCardIds, mapped };
 }
