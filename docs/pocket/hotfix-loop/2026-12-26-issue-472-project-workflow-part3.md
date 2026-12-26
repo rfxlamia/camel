@@ -1,0 +1,78 @@
+# Hotfix Loop — #472 part 3: moves between projects, views across projects, customize and return
+
+- Issue: https://github.com/rfxlamia/camel/issues/472
+- Spec (approved 2026-12-25): [project-workflow.md](../spec/2026-12-25-project-workflow/project-workflow.md), R0, R2, R6, R7, R9, R10
+- ADR: [Project planning](../adr/2026-12-project-planning.md), "Board and workflow" and "Transfer within a workspace"
+- Earlier parts: [part 1](2026-12-25-issue-472-project-workflow-part1.md), [part 2](2026-12-26-issue-472-project-workflow-part2.md)
+- Branch: feat/472-workflow-part3
+- Baseline SHA: 9be30d0a
+- Education: implement-by-agent
+- Sync: off
+- Scope: spec chunks 6, 7 and 8
+
+## Carried over from part 2
+
+The product owner approved the AC2 amendment that the part 2 ledger lists as pending: a conversion may leave a card on a retired column where it already sits. Relayed by the orchestrator on 2026-12-26.
+
+## Acceptance Criteria (proposed, not frozen: waits for the user, see the Log)
+
+Words: the "effective workflow" of a project is its own live columns if it has any, else the live workspace columns; a Subtask uses its Task's project; work without a project uses the workspace columns. A "category" is Done, or the column's role: Backlog, To Do, In Progress. A "customized" project has live columns of its own. The "R0 rules" are the spec's rules for every change that moves many cards: preview with a token over the cards and their versions, their Subtasks, the source columns and the destination columns with role and limit (409 with a new preview and no change when anything of it changed); same category keeps each card's status, another category changes it and the preview names it, a canceled card stays canceled; completing a Task with open Subtasks that the change does not complete is refused; completed ancestors that the change opens are listed and reopened by one confirmation, all or none; the destination's WIP limit holds for the whole group; its automatic assignee is added; one activity entry per card with old and new column and one for the operation, in the same transaction; other members' pages reload through a live event.
+
+| AC | Statement | Verification | Status | Evidence |
+|----|-----------|--------------|--------|----------|
+| AC1 | A change that moves a Task out of the project it has (to another project or to none) between two effective workflows that are not the same one answers 409 with a preview and writes nothing. The preview lists the destination's columns and one row per source column of the moving group (the Task and its live Subtasks, also a placed Subtask of an Unplaced Task), with the destination preselected when exactly one column has the same category, else none. | integration test | FAILING | — |
+| AC2 | The same request with the preview token and one destination per row moves each placed card to the end of its row's destination, keeping their order; Unplaced work stays Unplaced; a missing choice or a column outside the destination workflow is refused; the R0 rules hold. | integration test | FAILING | — |
+| AC3 | When source and destination use the same effective workflow (the same project's columns, or both the workspace's; two projects whose own columns look alike are not the same) the card keeps its column and no column is asked. Giving a project to a Task that has none shows no preview when every row has exactly one match, and asks otherwise; without a preview the other R0 rules still hold. | integration test | FAILING | — |
+| AC4 | Moving an Epic with its Tasks follows AC1 to AC3 for every Task and Subtask by the row of its own source column. | integration test | FAILING | — |
+| AC5 | The move dialog, for a Task and for an Epic, shows a project dropdown. When the effective workflows differ it also shows one column dropdown per source column; when they are the same it shows none and the card keeps its column; where AC3 needs no choice, giving a project to a Task opens no dialog. Changing the project loads that project's preview; an outdated token shows the new preview in the dialog; the move button is disabled until every row has a column; status changes and ancestors to reopen are named. | client test, screenshot | FAILING | — |
+| AC6 | Deleting a customized project keeps its Tasks, asks for a workspace column per source column (preselected as in AC1) in the delete dialog, applies the R0 rules and retires the project's columns; deleted cards on those columns stay there. Deleting an inheriting project is unchanged. | integration test, client test | FAILING | — |
+| AC7 | The workspace Board shows each card of a customized project, with its real column name, in the first workspace column of its category, after that column's own cards, ordered by project (the project list order), column and position. Such a card is not one of that column's cards: not in its WIP limit or card counts, not in its empty check, delete checklist or other whole-column actions, and a workspace card's position is counted among the column's own cards only. Without a workspace column of the category such cards show in one extra group named after the status, only when present, on which nothing can be dropped. | integration test, client test, screenshot | FAILING | — |
+| AC8 | Dropping such a card on a column of another category moves it within its own workflow, asking which column when several fit; when its workflow has no column of that category the move is refused with a message that names the missing status and the card stays; dropping it inside its category changes nothing. | client test, browser check | FAILING | — |
+| AC9 | List, Timeline and the card detail panel opened from the workspace Board show such a card's real column name, and the column picker of a row offers the columns of that card's effective workflow. | client test, screenshot | FAILING | — |
+| AC10 | The create controls that judge a Backlog (Board composer and New task on workspace Tasks and on a project Board, and My Work) judge the Backlog of the effective workflow, missing or full, also after the project is changed in the form. List, Planning and Tracker creation, which judge none in the client, show the server's refusal. The header's workspace statistics never describe a project's columns (part 2 review note). | client test | FAILING | — |
+| AC11 | Owners, Admins and the project's managers can customize a project; others get 403 and nothing changes. The project gets a copy of each workspace column (title, order, role, Done, WIP limit, policy, color, automatic assignee), a Backlog or Done gap and its warning included, and every card of the project on a live workspace column, Subtasks and soft-deleted included, moves to the copy of its column with ID, key, status, order, version, start and done times and history unchanged; cards without a column and deleted cards on retired columns stay. One project activity entry and a live event. A workspace without columns answers 409; a second or concurrent request answers 409 with the current state and one copy exists. With one of two projects customized, a later workspace column edit changes the cards and columns of the inheriting one only. | integration test | FAILING | — |
+| AC12 | A move from a page opened before the customization to a workspace column answers 409, the card stays, and the page loads the current columns. An open Board and List of another member reload their columns on the live event of a customize or a return. | integration test, client test | FAILING | — |
+| AC13 | The people of AC11 can return a customized project to the workspace columns after a preview with one row per project column that holds live cards (name, number of cards, workspace column preselected as in AC1). All live cards move, keeping their order after the cards already there, the project columns are retired, deleted cards on them stay there, the project inherits again, the R0 rules hold, and a later customization starts from a fresh copy. On a customized project's Board those people get "Use workspace columns" with this preview; others do not. | integration test, client test, screenshot | FAILING | — |
+| AC14 | On an inheriting project's Board the people of AC11 get "Customize columns", also from the read-only column settings. Others do not see it. | client test, screenshot | FAILING | — |
+| AC15 | With customized and inheriting projects stored, `make db-migrate` runs twice and leaves columns and cards unchanged. | integration test | FAILING | — |
+| AC16 | A browser test customizes a project, sees its card on workspace Tasks, moves it and returns to the workspace columns, within the CI job's login budget. | `scripts/e2e`, CI | FAILING | — |
+| AC17 | Every acceptance criterion of issue #472 is met by parts 1 to 3, checked one by one. | independent audit | FAILING | — |
+
+## Chunks (proposed)
+
+| # | Scope | Completes | Advances | Status | Commit |
+|---|-------|-----------|----------|--------|--------|
+| C1 | Shared column mapping (preview, token, apply) and Task project changes on the server, card and tracker routes | AC1, AC2, AC3 | — | TODO | — |
+| C2 | Move dialog with project and column dropdowns | — | AC5 | TODO | — |
+| C3 | Epic moves, server and dialog rows | AC4, AC5 | — | TODO | — |
+| C4 | Deleting a customized project, server and dialog | AC6 | — | TODO | — |
+| C5 | Workspace Board with cards of customized projects: server and Board display | AC7 | AC8 | TODO | — |
+| C6 | Dragging those cards on the workspace Board | AC8 | — | TODO | — |
+| C7 | List, Timeline and column picker | AC9 | — | TODO | — |
+| C8 | Create controls and header statistics | AC10 | — | TODO | — |
+| C9 | Customize on the server, the stale move and reload, migration check | AC11, AC12, AC15 | — | TODO | — |
+| C10 | Return to the workspace columns: server, button and dialog | AC13 | — | TODO | — |
+| C11 | "Customize columns" button and browser test (the button comes last); AC17 is checked by the close-out audit | AC14, AC16, AC17 | — | TODO | — |
+
+## Split
+
+Eleven chunks exceed the limit of eight, so the loop stops after the AC list, as the team brief requires. Proposed:
+
+- Part 3a: C1 to C8 (AC1 to AC10). Nothing offers Customize, and no API path creates the first column of a project. The PR says `Refs #472`.
+- Part 3b: C9 to C11 (AC11 to AC17). The PR says `Closes #472` only if AC17 holds.
+
+## Notes for implementation
+
+- #557 (Trash, PR #596) restores a card through `getHumanColumns(trx, workspaceId)` in `tracker-restore-place.ts`, without a project. After it merges, restoring a card of a customized project would pick a workspace column and be refused by `cards_column_workflow`. Whoever merges it must pass the card's workflow project and test restore after customize, return, project move and project deletion.
+- `placeRestored` falls back to a live column of the same status when the card's own column is retired, so deleted cards may stay on retired columns (spec, "Assumptions").
+
+- Until C9 exists, customized projects for checks and screenshots are seeded by SQL in the own-database worktree, never on the shared database.
+- If #557 merges before part 3b, C9 and C10 own the restore tests after customize and return.
+- C1 is large; split it at its plan review if the plan needs more than five bullets.
+- AC7: the spec says "ordered by project" without naming the order; the project list order is assumed.
+
+## Log
+
+- 2026-12-26 AC list, first review by an independent reviewer (sonnet): RETURNED with 8 must-fix findings (AC1 against AC3, "identical" workflows, deleted cards on retired columns, an untestable restore clause, a missing refusal on drop, guest cards in column actions, the issue's verification scenario, live reload). All taken, with the optional ones on C5 and C10.
+- 2026-12-26 Second review by a new independent reviewer (sonnet): RETURNED with one must-fix (AC5 showed column dropdowns also when no column is asked). Taken, with the card detail panel in AC9. After two returns the user confirms the list (AGENTS.md, Loop engineering), so it is not frozen. No product decision is open.
+- 2026-12-26 The loop stops here: 11 chunks exceed 8. No code changed.
