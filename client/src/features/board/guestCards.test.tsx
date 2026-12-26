@@ -111,6 +111,13 @@ describe("the workspace Board with guest cards", () => {
 		const doing = within(screen.getByRole("region", { name: "Doing" }));
 		expect(doing.getByText("In Working")).toBeTruthy();
 		expect(doing.getByText("Guest one")).toBeTruthy();
+		// After the column's own cards.
+		expect(
+			doing
+				.getByText("Own card")
+				.compareDocumentPosition(doing.getByText("Guest one")) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
 		expect(
 			doing.getByText("WIP limit reached:", { exact: false }),
 		).toBeTruthy();

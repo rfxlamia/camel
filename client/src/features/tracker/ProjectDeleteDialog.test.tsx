@@ -89,6 +89,32 @@ describe("deleting a customized project", () => {
 		expect(navigate).toHaveBeenCalledWith("/projects");
 	});
 
+	it("preselects the column the preview suggests", async () => {
+		const { columns, token } = deletion("t1");
+		const calls = serveWorkItems(({ method }) =>
+			method === "GET"
+				? {
+						body: {
+							token,
+							columns: {
+								...columns,
+								rows: [{ ...columns.rows[0], suggested: 2 }],
+							},
+						},
+					}
+				: { status: 204, body: null },
+		);
+		renderPromptHost(<Page />);
+		const select = await screen.findByRole<HTMLSelectElement>("combobox", {
+			name: "Working (2)",
+		});
+		expect(select.value).toBe("2");
+		await press();
+		expect(calls.at(-1)).toMatchObject({
+			body: { confirm: "t1", moveColumns: [{ from: 11, to: 2 }] },
+		});
+	});
+
 	it("reads an outdated preview again", async () => {
 		let reads = 0;
 		serveWorkItems(({ method }) => {

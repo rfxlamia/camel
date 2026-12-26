@@ -2,6 +2,7 @@ import { Image, Plus } from "lucide-react";
 import {
 	type RefObject,
 	useCallback,
+	useContext,
 	useLayoutEffect,
 	useMemo,
 	useReducer,
@@ -27,6 +28,7 @@ import type { Column } from "../../types";
 import { useAssignmentMarks, withFieldMarks } from "../workload";
 import { AddCardForm } from "./AddCardForm";
 import { focusTitle } from "./addCardFocus";
+import { BoardContext } from "./boardContextDefinition";
 import { backlogError } from "./taskBacklog";
 import { useAddCardDetailCommands } from "./useAddCardDetailCommands";
 import { useAddCardDetails } from "./useAddCardDetails";
@@ -92,6 +94,7 @@ export default function AddCard({
 		projectId: open ? draft.projectId : null,
 		owner: column.projectId ?? null,
 		shown: backlog,
+		own: useContext(BoardContext)?.ownWorkflowProjectIds,
 		revision: column,
 	});
 	const reason = judged === undefined ? null : backlogError(judged);

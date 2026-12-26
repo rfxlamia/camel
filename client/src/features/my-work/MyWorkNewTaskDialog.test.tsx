@@ -1,4 +1,5 @@
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -260,6 +261,7 @@ describe("MyWorkNewTaskDialog Backlog of the chosen project (#472)", () => {
 		const inbox = column(11, "Todo");
 		mockGetBoard.mockImplementation(async (_id: number, options?: object) => ({
 			columns: [options ? full : inbox],
+			ownWorkflowProjectIds: [5],
 		}));
 		renderDialog();
 		await screen.findByText("Backlog");
@@ -272,7 +274,43 @@ describe("MyWorkNewTaskDialog Backlog of the chosen project (#472)", () => {
 		expect(mockGetBoard).toHaveBeenLastCalledWith(1, { projectId: 5 });
 	});
 
+	it("asks nothing more for a project on the workspace's columns", async () => {
+		renderDialog();
+		await screen.findByText("Backlog");
+
+		await pickProject();
+
+		expect(screen.getByText("Backlog")).toBeTruthy();
+		expect(mockGetBoard).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows no columns until a picked customized project's arrive", async () => {
+		let answer: (value: unknown) => void = () => {};
+		let own: (value: unknown) => void = () => {};
+		mockGetBoard.mockImplementation(
+			(_id: number, options?: object) =>
+				new Promise((resolve) => {
+					if (options) own = resolve;
+					else answer = resolve;
+				}),
+		);
+		renderDialog();
+		await pickProject();
+
+		await act(async () =>
+			answer({ columns: [column(11, "Todo")], ownWorkflowProjectIds: [5] }),
+		);
+		expect(screen.queryByText("Backlog")).toBeNull();
+
+		await act(async () => own({ columns: [full], ownWorkflowProjectIds: [5] }));
+		expect(screen.getByText("Backlog has reached its WIP limit")).toBeTruthy();
+	});
+
 	it("drops a refusal that was about another project's Backlog", async () => {
+		mockGetBoard.mockImplementation(async (_id: number, options?: object) => ({
+			columns: [column(options ? 90 : 11, options ? "Intake" : "Todo")],
+			ownWorkflowProjectIds: [5],
+		}));
 		mockCreateCard.mockRejectedValueOnce(
 			Object.assign(new Error("WIP limit reached for Backlog"), {
 				status: 409,
@@ -285,10 +323,11 @@ describe("MyWorkNewTaskDialog Backlog of the chosen project (#472)", () => {
 		await screen.findByText("WIP limit reached for Backlog");
 
 		await pickProject();
+		// The project's own columns are ready: nothing else can hide the refusal.
+		await waitFor(() => expect(mockGetBoard).toHaveBeenCalledTimes(2));
+		await screen.findByText("Backlog");
 
-		await waitFor(() =>
-			expect(screen.queryByText("WIP limit reached for Backlog")).toBeNull(),
-		);
+		expect(screen.queryByText("WIP limit reached for Backlog")).toBeNull();
 	});
 });
 

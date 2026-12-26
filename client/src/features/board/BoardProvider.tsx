@@ -83,11 +83,11 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 		trackerListRefreshRef.current?.();
 	}, []);
 
-	const { wantedRef, setProjectScope, learnOwnWorkflows, shownColumns } =
-		useBoardWorkflowScope(
-			activeWorkspaceId,
-			() => void refreshRef.current(true),
-		);
+	const workflow = useBoardWorkflowScope(
+		activeWorkspaceId,
+		() => void refreshRef.current(true),
+	);
+	const { wantedRef, learnOwnWorkflows } = workflow;
 
 	const refresh = useCallback(
 		async (fromEvent = false) => {
@@ -262,10 +262,11 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 	return (
 		<BoardContext.Provider
 			value={{
-				columns: shownColumns(columns),
+				columns: workflow.shownColumns(columns),
+				ownWorkflowProjectIds: workflow.ownIds,
 				guests: guest.guests,
 				guestColumns: guest.guestColumns,
-				setProjectScope,
+				setProjectScope: workflow.setProjectScope,
 				setColumns,
 				showSubtasks,
 				setShowSubtasks,

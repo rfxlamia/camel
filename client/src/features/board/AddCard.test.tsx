@@ -16,6 +16,7 @@ import type {
 	WorkspaceMember,
 } from "../../types";
 import AddCard from "./AddCard";
+import { BoardContext } from "./boardContextDefinition";
 
 const {
 	mockGetWorkspaceMembers,
@@ -278,6 +279,45 @@ describe("AddCard Backlog of the chosen project (#472)", () => {
 
 		expect(screen.getByText("Creates in Backlog")).toBeTruthy();
 		expect(mockGetBoard).not.toHaveBeenCalled();
+	});
+});
+
+describe("AddCard with the learned workflows (#472)", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockReadyCatalogs();
+		mockGetBoard.mockResolvedValue({ columns: [] });
+	});
+
+	afterEach(() => cleanup());
+
+	async function pickWeb(own: number[], column = makeColumn()) {
+		render(
+			<BoardContext.Provider value={{ ownWorkflowProjectIds: own } as never}>
+				<TaskMetadataCatalogProvider workspaceId={7}>
+					<AddCard column={column} backlog={column} onAddCard={vi.fn()} />
+				</TaskMetadataCatalogProvider>
+			</BoardContext.Provider>,
+		);
+		openAddCard();
+		await waitFor(() => expect(getTitleTextarea()).toBeTruthy());
+		await pickFieldValue("Project", "Web");
+	}
+
+	it("asks nothing for a project that inherits the columns on screen", async () => {
+		await pickWeb([]);
+		expect(screen.getByText("Creates in Backlog")).toBeTruthy();
+		expect(mockGetBoard).not.toHaveBeenCalled();
+	});
+
+	it("still asks for a project with columns of its own", async () => {
+		await pickWeb([1]);
+		expect(mockGetBoard).toHaveBeenCalledWith(7, { projectId: 1 });
+	});
+
+	it("asks for an inheriting project on another project's own Board", async () => {
+		await pickWeb([5], makeColumn({ projectId: 5 }));
+		expect(mockGetBoard).toHaveBeenCalledWith(7, { projectId: 1 });
 	});
 });
 

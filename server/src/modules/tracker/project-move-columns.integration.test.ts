@@ -195,15 +195,24 @@ run("the preview of a move between workflows (AC1)", () => {
 		const res = await keeps(() => card(parent, { projectId: support }), 409, {
 			code: "project_move",
 		});
+		// The status names are what the dialog announces a change with.
 		expect(res.body.move.columns).toMatchObject({
 			destinations: [
-				{ id: s.inbox, title: "Inbox" },
-				{ id: s.working, title: "Working" },
-				{ id: s.done, title: "Solved" },
+				{ id: s.inbox, title: "Inbox", status: "Backlog" },
+				{ id: s.working, title: "Working", status: "In Progress" },
+				{ id: s.done, title: "Solved", status: "Done" },
 			],
 			rows: [
-				{ from: { id: w.doing }, cards: 1, suggested: s.working },
-				{ from: { id: w.review }, cards: 1, suggested: s.working },
+				{
+					from: { id: w.doing, status: "In Progress" },
+					cards: 1,
+					suggested: s.working,
+				},
+				{
+					from: { id: w.review, status: "In Progress" },
+					cards: 1,
+					suggested: s.working,
+				},
 			],
 		});
 		expect(res.body.move.projects.map((p: { id: number }) => p.id)).toEqual([
@@ -257,6 +266,23 @@ run("the preview of a move between workflows (AC1)", () => {
 });
 
 run("applying a move between workflows (AC2)", () => {
+	it("asks again when a Subtask changed after the preview", async () => {
+		const parent = await task(w.review);
+		const child = await subtask(parent, w.doing);
+		const asked = await card(parent, { projectId: support });
+		await q("UPDATE cards SET version = version + 1 WHERE id = $1", [child.id]);
+
+		await keeps(
+			() =>
+				card(parent, {
+					projectId: support,
+					confirmMove: asked.body.move.token,
+				}),
+			409,
+			{ code: "project_move" },
+		);
+	});
+
 	it("moves the group to the end of the destinations, in order", async () => {
 		const there = await task(s.working, "There", { projectId: support });
 		const parent = await task(w.review, "Parent");
@@ -442,6 +468,45 @@ run("applying a move between workflows (AC2)", () => {
 });
 
 run("the same workflow and joining a project (AC3)", () => {
+	it("asks between two projects whose own columns look alike", async () => {
+		const twin = await h.insertProject("Twin");
+		const [, working] = await insertProjectColumns(workspace, twin, [
+			{ title: "Inbox", role: "backlog" },
+			{ title: "Working" },
+			{ title: "Solved", isDone: true },
+		]);
+		const item = await task(s.working, "Task", { projectId: support });
+
+		const { asked, sent } = await confirmed((b) => card(item, b), {
+			projectId: twin,
+		});
+
+		expect(asked.columns.rows).toMatchObject([
+			{ from: { id: s.working }, suggested: working },
+		]);
+		expect(sent.status).toBe(200);
+		expect(await columnOf(item)).toBe(working);
+	});
+
+	it("moves a Task out of its own columns to no project", async () => {
+		const item = await task(s.working, "Task", { projectId: support });
+
+		const { asked, sent } = await confirmed(
+			(b) => card(item, b),
+			{ projectId: null },
+			{ moveColumns: [{ from: s.working, to: w.review }] },
+		);
+
+		expect(asked.columns.destinations.map((c: { id: number }) => c.id)).toEqual(
+			[w.backlog, w.doing, w.review, w.done],
+		);
+		expect(sent.status).toBe(200);
+		expect(await h.stored(item.id)).toMatchObject({
+			project_id: null,
+			column_id: w.review,
+		});
+	});
+
 	it("keeps the column between two projects on the workspace's columns", async () => {
 		const release = await h.insertProject("Release");
 		const parent = await task(w.review);

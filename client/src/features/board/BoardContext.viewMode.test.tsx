@@ -81,10 +81,13 @@ import { BoardProvider, useBoard } from "./BoardContext";
 
 function ViewModeProbe() {
 	const { boardViewMode, switchWorkspace, setBoardViewMode } = useWorkspace();
-	const { guests } = useBoard();
+	const { guests, ownWorkflowProjectIds } = useBoard();
 	return (
 		<>
 			<span data-testid="guests">{guests?.length ?? "none"}</span>
+			<span data-testid="own">
+				{ownWorkflowProjectIds?.join() ?? "unknown"}
+			</span>
 			<span data-testid="view-mode">{boardViewMode}</span>
 			<button
 				type="button"
@@ -181,6 +184,22 @@ describe("BoardContext view mode", () => {
 			fireEvent.click(screen.getByTestId("switch-to-9"));
 		});
 		expect(screen.getByTestId("guests").textContent).toBe("none");
+	});
+
+	it("hands on which projects have columns of their own (#472)", async () => {
+		apiMock.getBoard.mockImplementation((workspaceId: number) =>
+			workspaceId === 7
+				? Promise.resolve({ columns: [], ownWorkflowProjectIds: [5] })
+				: new Promise(() => {}),
+		);
+		await renderBoard();
+		await waitFor(() =>
+			expect(screen.getByTestId("own").textContent).toBe("5"),
+		);
+		await act(async () => {
+			fireEvent.click(screen.getByTestId("switch-to-9"));
+		});
+		expect(screen.getByTestId("own").textContent).toBe("unknown");
 	});
 
 	it("persists view mode via setBoardViewMode per workspace", async () => {

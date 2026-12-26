@@ -90,7 +90,13 @@ function column(
 	};
 }
 
-function Fixture({ initial }: { initial: Column[] | null }) {
+function Fixture({
+	initial,
+	extra,
+}: {
+	initial: Column[] | null;
+	extra?: Partial<Parameters<typeof BoardPageSurface>[0]["board"]>;
+}) {
 	const [columns, setColumns] = useState<Column[] | null>(initial);
 	return (
 		<BoardPageSurface
@@ -118,6 +124,7 @@ function Fixture({ initial }: { initial: Column[] | null }) {
 				subscribeMembershipEvents: () => () => {},
 				refreshTrackerList: () => {},
 				registerRefreshTrackerList: () => {},
+				...extra,
 			}}
 		/>
 	);
@@ -133,11 +140,14 @@ const board = [
 	column(2, "Doing", [card(3, "Polish header")]),
 ];
 
-function view(initial: Column[] | null = board) {
+function view(
+	initial: Column[] | null = board,
+	extra?: Parameters<typeof Fixture>[0]["extra"],
+) {
 	return (
 		<MemoryRouter>
 			<ToastProvider>
-				<Fixture initial={initial} />
+				<Fixture initial={initial} extra={extra} />
 			</ToastProvider>
 		</MemoryRouter>
 	);
@@ -892,5 +902,32 @@ describe("New task while the board loads (#425)", () => {
 		expect((newTask as HTMLButtonElement).disabled).toBe(true);
 		expect(newTask.getAttribute("aria-busy")).toBe("true");
 		expect(screen.queryByText("No Backlog column is configured")).toBeNull();
+	});
+});
+
+describe("BoardPageSurface guest cards (#472)", () => {
+	it.each([
+		"board",
+		"timeline",
+	] as const)("hands them to the %s view", async (mode) => {
+		workspace.viewMode = mode;
+		const guests = {
+			guests: [card(30, "Draft the guide", { columnId: 50 })],
+			guestColumns: [
+				{
+					id: 50,
+					title: "Drafting",
+					position: 1,
+					projectId: 9,
+					isDone: false,
+					statusRole: "backlog" as const,
+				},
+			],
+		};
+		await act(async () => {
+			render(view(board, guests));
+		});
+
+		expect(screen.getAllByText("Draft the guide").length).toBeGreaterThan(0);
 	});
 });
