@@ -131,7 +131,7 @@ export function ConvertButton({
 	compact?: boolean;
 	className?: string;
 }) {
-	const start = useContext(ConvertContext);
+	const start = useStartConvert();
 	if (!start) return null;
 	return (
 		<button

@@ -298,6 +298,51 @@ describe("EpicDrawer leaving", () => {
 		await screen.findByText("At /before");
 	});
 
+	it("lets the newest of two navigations win, during the save and after", async () => {
+		let fail!: (error: unknown) => void;
+		save.mockImplementationOnce(
+			() => new Promise((_, reject) => (fail = reject)),
+		);
+		open();
+		type("Mine");
+		press("Browser back");
+		await screen.findByText("Saving…");
+		fireEvent.click(screen.getByText("Elsewhere"));
+		await act(async () => fail(offline()));
+		await question();
+		press("Browser back");
+		await act(async () => {});
+		press("Discard changes");
+		await screen.findByText("At /before");
+	});
+
+	it("holds a second navigation too while it tells about a refused state", async () => {
+		save.mockRejectedValueOnce(
+			new ApiError("Finish 2 tasks first.", 409, "open_tasks"),
+		);
+		open({ items: [task(1, true)] });
+		fireEvent.change(state(), { target: { value: "done" } });
+		press("Browser back");
+		await question();
+		fireEvent.click(screen.getByText("Elsewhere"));
+		await act(async () => {});
+		screen.getByText("At /planning");
+		press("Discard changes");
+		await screen.findByText("At /elsewhere");
+	});
+
+	it("closes and stays on the page when Close follows a held navigation", async () => {
+		save.mockRejectedValue(offline());
+		open();
+		type("Mine");
+		press("Browser back");
+		press("Close");
+		await question();
+		press("Discard changes");
+		await closed();
+		screen.getByText("At /planning");
+	});
+
 	it("warns before the tab closes, only while something is unsaved", () => {
 		open();
 		const warned = () => {

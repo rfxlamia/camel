@@ -294,6 +294,17 @@ describe("TrackerPlanningPanel details", () => {
 		expect(document.activeElement).toBe(opener);
 	});
 
+	it("starts a new task in the Epic of the drawer", async () => {
+		await details();
+		fireEvent.click(
+			within(screen.getByRole("dialog")).getByRole("button", {
+				name: "Add task",
+			}),
+		);
+		await waitFor(() => expect(onAddTask).toHaveBeenCalledWith(40));
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
 	it("closes and says so when the Epic has left the project", async () => {
 		await details();
 		stored = [];

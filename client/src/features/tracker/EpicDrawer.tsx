@@ -86,8 +86,10 @@ export function EpicDrawer({
 		const earlier = exitRef.current;
 		exitRef.current = exit;
 		if (earlier) {
-			// The newest way out wins; the first one's save is still running.
-			earlier.stay?.();
+			// The newest way out wins; the first one's save is still running. The
+			// router holds one navigation, so a second one took the first's place
+			// already, and cancelling the first would cancel both.
+			if (!exit.stay) earlier.stay?.();
 			return;
 		}
 		if (await draft.flush()) settle("go");
@@ -103,7 +105,9 @@ export function EpicDrawer({
 			},
 		});
 
-	const blocker = useBlocker(draft.isUnsaved);
+	const blocker = useBlocker(
+		() => exitRef.current !== null || draft.isUnsaved(),
+	);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once per blocked navigation.
 	useEffect(() => {
 		if (blocker.state !== "blocked") return;
