@@ -36,6 +36,7 @@
 | C6 | 3 | Sprint capacity route and header bar | AC2 | — | TODO | — |
 | C7 | 4 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
 | C8 | 4 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
+| C9 | 1 | Hardening: a second navigation while one is held | — | — | DONE | 55f71a1b |
 
 ## Log
 
@@ -60,6 +61,12 @@
   - Deviation: no new `ActionsMenu`. `TrackerPlanningMenu` is reused and now opens inside a modal dialog, as the spec says.
 - 2026-12-27 C2 DONE at b2412ebe. Focused tests: `useEpicDraft` 9, `EpicDrawer` 21, `TrackerPlanningPanel` 14, `epicMove` 9, `convertWork` 7, `trashWork` 6, `TrackerPlanningGroups` 36, `TrackerProjectPage` 191, all passed. End-to-end on the worktree stack: `convert-work` 2, `subtasks` 8, `planning-epics` 7 passed. `make typecheck` and `make check` clean.
 - 2026-12-27 Pull requests remapped: C1 and C2 already touch 21 files, two of them documents, so pull request 1 ends there. C3 and C4 ship together, so no filter reaches users before the list it filters. No criterion changed.
+- 2026-12-27 Close-out of pull request 1, code review: PASS, three notes. Two fixed in C9 (one way to read the action contexts, a panel test for Add task). Left: `TrackerEpicDialog` passes its failure text as conflict text too, because creating an Epic cannot conflict.
+- 2026-12-27 Close-out of pull request 1, bug hunt: two findings.
+  - Medium, proven: a second navigation while one was held cancelled itself, and the drawer stayed open with an error. Fixed in C9.
+  - Low, dismissed: spaces added at the start or end of a text are dropped. The server trims both texts (`cardText` in `server/src/validators/input-length.ts`), so there is nothing to store.
+- 2026-12-27 C9 plan round 1: APPROVED, its warning adopted. Reviewed plan: in `leave`, cancel an earlier held navigation only when the new way out is not a navigation itself, since the router holds one. From the warning: navigations are also held while the drawer is asking.
+- 2026-12-27 C9 DONE at 55f71a1b. Two tests failed before the fix and pass after it. Focused tests: `EpicDrawer` 24, `TrackerPlanningPanel` 15, `convertWork` 7, `trashWork` 6, `epicMove` 9, all passed. `make typecheck` and `make check` clean.
 
 ## Amendments
 
