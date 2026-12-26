@@ -23,6 +23,7 @@ import {
 	serializeProject,
 } from "./tracker-project-serialize.js";
 import { trackerProjectSettingsRouter } from "./tracker-project-settings.js";
+import { trackerProjectWorkflowRouter } from "./tracker-project-workflow.js";
 import {
 	cardDescriptionField,
 	nameField,
@@ -35,6 +36,7 @@ export const trackerProjectsRouter = Router({ mergeParams: true });
 trackerProjectsRouter.use(trackerProjectSettingsRouter);
 trackerProjectsRouter.use(trackerProjectManagersRouter);
 trackerProjectsRouter.use(trackerProjectDeleteRouter);
+trackerProjectsRouter.use(trackerProjectWorkflowRouter);
 trackerProjectsRouter.use(trackerProjectActivityRouter);
 
 trackerProjectsRouter.get(
