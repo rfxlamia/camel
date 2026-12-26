@@ -147,6 +147,7 @@ async function moveAll(trx: DBTransaction, input: Input): Promise<MovedCard[]> {
 		before.set(columnId, n);
 	}
 
+	const lanes: NonNullable<Parameters<typeof moveCard>[1]["lanes"]> = new Map();
 	const moved: MovedCard[] = [];
 	const done = new Set<number>();
 	for (const card of ordered) {
@@ -163,6 +164,7 @@ async function moveAll(trx: DBTransaction, input: Input): Promise<MovedCard[]> {
 			version: undefined,
 			withSubtasks: true,
 			keepStatus: card.keepStatus,
+			lanes,
 		});
 		if (result.kind === "wip") {
 			throw new MappingRefused({
