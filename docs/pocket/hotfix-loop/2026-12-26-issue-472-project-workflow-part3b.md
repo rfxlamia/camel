@@ -34,6 +34,7 @@ Words: as in the [part 3 ledger](2026-12-26-issue-472-project-workflow-part3.md)
 | C10a | Return to the workspace columns on the server; restore after return | AC12 | AC13 | DONE | d8e6a966 |
 | C10b | "Use workspace columns" on a customized project's Board, with its dialog | AC13 | — | DONE | 9d4819a5 |
 | C11a | "Customize columns" on an inheriting project's Board and in the read-only settings | AC14 | — | DONE | 3f3f2eaf |
+| C11c | Hardening carried over from part 3a: My Work reads the columns again after a create refused on the column | — | AC12 | DONE | af3c4ab0 |
 | C11b | Browser test; the table of all criteria of #472 | AC16, AC17 | — | TODO | — |
 
 C9, C10 and C11 of the approved list are split in two each; no criterion changed.
@@ -63,3 +64,5 @@ C9, C10 and C11 of the approved list are split in two each; no criterion changed
 - 2026-12-26 C10b DONE 9d4819a5. `ProjectWorkflowBar` 9/9 (written before the component), `ProjectDeleteDialog` 5/5, project Board and page suites pass, `make check`, `make typecheck`. AC13 turns PASS with the screenshot.
 - 2026-12-26 C11a plan reviewed: APPROVED (2 WARNING: export through the tracker barrel; two buttons with the settings open. Both taken).
 - 2026-12-26 C11a DONE 3f3f2eaf. `ProjectWorkflowBar` 13/13, `projectBoardColumns` 9/9, project Board and page suites pass, `make check`, `make typecheck`. AC14 turns PASS with the screenshot.
+- 2026-12-26 C11c plan reviewed twice: round 1 BLOCKED (1 CRITICAL: a `reload` captured by `submit` could leave the columns loading after a project switch), round 2 APPROVED (2 WARNING, both taken: the test must fail against the captured `reload`; a refusal that arrives after a project switch is not shown under the new project).
+- 2026-12-26 C11c DONE af3c4ab0. `useMyWorkNewTask.workflow` 3/3 (red first; the switch test also failed against the captured `reload`), `useMyWorkNewTask` 27/27, `MyWorkNewTaskDialog` 27/27 (two read counts raised by the new read), `MyWorkPage.newTask` 6/6, `make check`, `make typecheck`.
