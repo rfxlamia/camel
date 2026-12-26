@@ -441,6 +441,75 @@ run("an archived project refuses changes", () => {
 		await refused(() => h.post(`${at}/workflow`, {}));
 	});
 
+	it("to what else can be done with its Tasks and parts", async () => {
+		await p.setRole("owner");
+		const f = await p.fullProject({ own: true });
+		const at = `/tracker/projects/${h.project}`;
+		const [step] = await q(
+			"SELECT id FROM card_checklist_items WHERE card_id = $1 LIMIT 1",
+			[f.board.id],
+		);
+		const [milestone] = await q(
+			"SELECT id FROM tracker_milestones WHERE project_id = $1",
+			[h.project],
+		);
+		await q(
+			"INSERT INTO card_assignees (card_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+			[f.loose.id, h.fx.member.id],
+		);
+		await q(
+			"UPDATE tracker_phases SET completed_on = '2026-03-01' WHERE id = $1",
+			[f.design],
+		);
+		const back = await h.get(`${at}/workflow/return`);
+		await p.archived();
+		const board = `/cards/${f.board.id}/checklist/${step.id}`;
+		await refused(async () =>
+			h.patch(board, { done: true, version: await version(f.board) }),
+		);
+		await refused(async () => del(board, { version: await version(f.board) }));
+		await refused(async () =>
+			h.patch(`/tracker/items/${f.loose.key}`, {
+				title: "New",
+				version: await version(f.loose),
+			}),
+		);
+		await refused(() => del(`/tracker/items/${f.loose.key}`));
+		await refused(async () =>
+			request(h.app).post(
+				`/api/my-work/${h.fx.workspaceId}/tracker/${f.loose.key}/done`,
+			),
+		);
+		await refused(() => del(`/tracker/sprints/${f.planned}`, { version: 1 }));
+		await refused(() =>
+			h.post(`/tracker/phases/${f.design}/reopen`, { version: 1 }),
+		);
+		await refused(() => del(`/tracker/milestones/${milestone.id}`));
+		await refused(() => h.post(`${at}/milestones/convert`, {}));
+		await refused(() => del(`${at}/managers/${h.fx.member.id}`));
+		await refused(() =>
+			del(`${at}/workflow`, {
+				confirm: back.body.token,
+				moveColumns: (back.body.columns?.rows ?? []).map(
+					(row: { from: { id: number } }) => ({
+						from: row.from.id,
+						to: back.body.columns.destinations[0].id,
+					}),
+				),
+			}),
+		);
+		// There is nobody to ask: archived Tasks miss no estimate.
+		const rows = await p.projectRows();
+		const asked = await h.post(
+			`/tracker/sprints/${f.planned}/estimate-requests`,
+			{
+				userIds: [h.fx.member.id],
+			},
+		);
+		expect(asked.status).toBe(400);
+		expect(await p.projectRows()).toEqual(rows);
+	});
+
 	it("to work that would enter it", async () => {
 		const other = await h.task("Loose end", {});
 		const trashed = await h.task("Old idea");

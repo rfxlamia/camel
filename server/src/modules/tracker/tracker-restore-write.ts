@@ -18,8 +18,8 @@ async function restoredPosition(
 	trx: DBTransaction,
 	columnId: number,
 	card: Restored["card"],
-	/** Columns in which a card before this one found its place taken. */
-	taken: Set<number>,
+	/** Where a card of this type before this one found its place taken. */
+	taken: Set<string>,
 ) {
 	const row = await trx
 		.selectFrom("cards")
@@ -33,8 +33,9 @@ async function restoredPosition(
 	// Earlier members of this restore group are already live in the transaction.
 	// They come in order, so the ones after a taken place follow to the end.
 	if (columnId === card.column_id) {
-		if (!row.taken && !taken.has(columnId)) return undefined;
-		taken.add(columnId);
+		const place = `${columnId} ${card.item_type}`;
+		if (!row.taken && !taken.has(place)) return undefined;
+		taken.add(place);
 	}
 	return positionBetween(row.last, null);
 }
@@ -43,7 +44,7 @@ async function writeCard(
 	trx: DBTransaction,
 	workspaceId: number,
 	entry: Restored,
-	taken: Set<number>,
+	taken: Set<string>,
 ) {
 	const { card, type, columnId, projectId, phaseId } = entry;
 	const converted = type !== card.item_type;
@@ -145,7 +146,7 @@ export async function writeRestore(
 			.map(({ card }) => card.id),
 	);
 	const changed: Converted[] = [];
-	const taken = new Set<number>();
+	const taken = new Set<string>();
 	for (const entry of plan.restored) {
 		const { card, assigneeId, columnId } = entry;
 		await writeCard(trx, workspaceId, entry, taken);

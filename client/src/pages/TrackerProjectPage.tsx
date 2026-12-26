@@ -107,7 +107,7 @@ export default function TrackerProjectPage() {
 		);
 	}
 
-	if (data.loading && !data.loadSucceeded) {
+	if (!data.loadSucceeded) {
 		return (
 			<p className="px-4 py-8 text-center text-neutral-500 text-sm md:px-6">
 				Loading…
