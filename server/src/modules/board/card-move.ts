@@ -58,6 +58,7 @@ export async function moveCard(
 		.select([
 			"id",
 			"board_id",
+			"project_id",
 			"wip_limit",
 			"is_done",
 			"is_signable",

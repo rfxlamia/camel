@@ -369,7 +369,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("ancestor reopening", () => {
 				"UPDATE columns SET status_role = 'todo' WHERE workspace_id = $1",
 				[h.fx.workspaceId],
 			);
-			await keeps(() => setStatus(child, "todo", { reopenAncestors }), 409, {
+			// Both columns are To Do now, so the change names the one it wants.
+			const named = { reopenAncestors, columnId: doing };
+			await keeps(() => setStatus(child, "todo", named), 409, {
 				code: "status_column_unmappable",
 			});
 		});

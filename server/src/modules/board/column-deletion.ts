@@ -2,7 +2,7 @@
 import type { AuthUser } from "../../auth.js";
 import { removedRequirement } from "../../core/required-columns.js";
 import { type DBTransaction, db } from "../../db/kysely.js";
-import { getHumanColumns } from "../../lib/helpers.js";
+import { getSiblingColumns } from "../../lib/effective-workflow.js";
 import { ReopenRefused } from "../../lib/reopen-ancestor.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { workItemRefusal } from "../../lib/work-item-refusal.js";
@@ -14,6 +14,11 @@ import {
 	DeletionRefused,
 } from "./column-deletion-apply.js";
 import { readDeletionPreview } from "./column-deletion-preview.js";
+import {
+	type ColumnActor,
+	type ColumnRefusal,
+	columnRefusal,
+} from "./column-rights.js";
 
 export type DeletionConfirmation = {
 	token: string;
@@ -24,40 +29,56 @@ export type DeletionConfirmation = {
 
 export type DeletionResult =
 	| ({ kind: "ok" } & AppliedDeletion)
-	| { kind: "not_found" }
+	| ColumnRefusal
 	| { kind: "invalid"; error: string }
 	| { kind: "refused"; body: DeletionRefusal };
 
-/** The column and its siblings, or why it cannot be deleted at all. */
+const LAST_PROJECT_COLUMN_MESSAGE =
+	"A project's workflow needs at least one column";
+
+const refusedAsRequired = (error: string) => ({
+	kind: "refused" as const,
+	body: { error, code: "required_column" },
+});
+
+/** The column and its siblings, or why the actor cannot delete it at all. */
 async function findDeletable(
 	trx: DBTransaction,
 	workspaceId: number,
 	columnId: number,
+	actor: ColumnActor,
 ) {
-	const columns = await getHumanColumns(trx, workspaceId);
-	const column = columns.find((other) => other.id === columnId);
-	if (!column) return { kind: "not_found" as const };
+	const notFound = { kind: "not_found" as const, error: "column not found" };
+	const workflow = await getSiblingColumns(trx, workspaceId, columnId);
+	const column = workflow?.columns.find((other) => other.id === columnId);
+	if (!workflow || !column) return notFound;
+	const { owner, columns } = workflow;
+	const denied = await columnRefusal(trx, workspaceId, actor, owner);
+	if (denied) return denied;
+	// Without it the project would silently inherit again.
+	if (owner !== null && columns.length === 1) {
+		return refusedAsRequired(LAST_PROJECT_COLUMN_MESSAGE);
+	}
 	const refusal = removedRequirement(
 		columns,
 		columns.filter((other) => other.id !== columnId),
 		columnId,
 	);
-	if (refusal) {
-		return {
-			kind: "refused" as const,
-			body: { error: refusal, code: "required_column" },
-		};
-	}
+	if (refusal) return refusedAsRequired(refusal);
 	return { kind: "found" as const, column, columns };
 }
 
-export function previewColumnDeletion(workspaceId: number, columnId: number) {
+export function previewColumnDeletion(
+	workspaceId: number,
+	columnId: number,
+	actor: ColumnActor,
+) {
 	// One snapshot; the deletion reads it all again under its locks.
 	return db
 		.transaction()
 		.setIsolationLevel("repeatable read")
 		.execute(async (trx) => {
-			const found = await findDeletable(trx, workspaceId, columnId);
+			const found = await findDeletable(trx, workspaceId, columnId, actor);
 			if (found.kind !== "found") return found;
 			return {
 				kind: "preview" as const,
@@ -95,13 +116,17 @@ async function deleteUnderLocks(
 		workspaceId: number;
 		columnId: number;
 		actor: AuthUser;
+		role: string;
 		confirmation: DeletionConfirmation | undefined;
 	},
 ): Promise<DeletionResult> {
-	const { workspaceId, columnId, actor, confirmation } = input;
+	const { workspaceId, columnId, actor, role, confirmation } = input;
 	await lockWorkspaceMutation(trx, workspaceId);
 	await setSprintLogActor(trx, actor);
-	const found = await findDeletable(trx, workspaceId, columnId);
+	const found = await findDeletable(trx, workspaceId, columnId, {
+		id: actor.id,
+		role,
+	});
 	if (found.kind !== "found") return found;
 	await lockColumnAndCards(trx, columnId);
 	const { column, columns } = found;
@@ -165,6 +190,7 @@ export async function deleteColumn(input: {
 	workspaceId: number;
 	columnId: number;
 	actor: AuthUser;
+	role: string;
 	confirmation: DeletionConfirmation | undefined;
 }): Promise<DeletionResult> {
 	try {

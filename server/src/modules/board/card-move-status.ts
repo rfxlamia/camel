@@ -13,7 +13,12 @@ export async function resolveMoveStatus(
 	input: {
 		workspaceId: number;
 		fromColumnId: number;
-		target: { id: number; board_id: number | null; is_done: boolean };
+		target: {
+			id: number;
+			board_id: number | null;
+			project_id: number | null;
+			is_done: boolean;
+		};
 	},
 ): Promise<{ statusId: number | undefined; sourceIsDone: boolean }> {
 	const { workspaceId, fromColumnId, target } = input;
@@ -25,6 +30,7 @@ export async function resolveMoveStatus(
 		.select(["id", "position", "is_done", "status_role"])
 		.where("workspace_id", "=", workspaceId)
 		.where(sql<boolean>`board_id IS NOT DISTINCT FROM ${target.board_id}`)
+		.where(sql<boolean>`project_id IS NOT DISTINCT FROM ${target.project_id}`)
 		.where("retired_at", "is", null)
 		.orderBy("position")
 		.orderBy("id")

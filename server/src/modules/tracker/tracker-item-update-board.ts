@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { z } from "zod";
 import { applyBoardCardStatusChange } from "../../core/board-card-status-change.js";
 import { formatKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
@@ -12,6 +13,8 @@ import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { resolveWorkItemByKey } from "./tracker-item-route-helpers.js";
 import { statusIdField } from "./tracker-schemas.js";
+
+const columnIdField = z.int().positive().max(2_147_483_647).optional();
 
 type BoardCardUpdateContext = {
 	boardCard: { id: number };
@@ -37,7 +40,12 @@ export async function updateBoardCardViaTracker(
 ) {
 	const { workspaceId } = req.workspace!;
 	const actor = req.user!;
-	const allowedKeys = new Set(["version", "statusId", "reopenAncestors"]);
+	const allowedKeys = new Set([
+		"version",
+		"statusId",
+		"columnId",
+		"reopenAncestors",
+	]);
 	const bodyKeys = Object.keys(body).filter((key) => body[key] !== undefined);
 	const hasOnlyStatus =
 		bodyKeys.length > 0 &&
@@ -52,6 +60,11 @@ export async function updateBoardCardViaTracker(
 	const parsedStatusId = parseWith(statusIdField, body.statusId);
 	if (!parsedStatusId.ok) return sendValidationError(res, parsedStatusId.body);
 
+	const parsedColumnId = parseWith(columnIdField, body.columnId, {
+		message: "invalid column id",
+	});
+	if (!parsedColumnId.ok) return sendValidationError(res, parsedColumnId.body);
+
 	const outcome = await runWithAncestors({
 		workspaceId,
 		actor,
@@ -64,6 +77,8 @@ export async function updateBoardCardViaTracker(
 				cardId: boardCard.id,
 				targetStatusId: parsedStatusId.data,
 				version,
+				columnId: parsedColumnId.data,
+				askColumn: true,
 			}),
 		succeeded: (changed) => changed.kind === "ok",
 	});
@@ -84,8 +99,23 @@ export async function updateBoardCardViaTracker(
 	}
 	if (result.kind === "unmappable") {
 		return res.status(409).json({
-			error: "This status cannot be mapped to the current board columns.",
+			error: result.statusName
+				? `No column of this workflow has the status "${result.statusName}".`
+				: "This status cannot be mapped to the current board columns.",
 			code: "status_column_unmappable",
+		});
+	}
+	if (result.kind === "column_mismatch") {
+		return res.status(409).json({
+			error: "That column does not have this status. Reload and try again.",
+			code: "column_status_mismatch",
+		});
+	}
+	if (result.kind === "column_choice") {
+		return res.status(409).json({
+			error: "More than one column has this status. Choose one.",
+			code: "column_choice",
+			columns: result.columns,
 		});
 	}
 	if (result.kind === "wip") {

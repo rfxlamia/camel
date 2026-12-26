@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ColumnStatusRole } from "./column-status-map.js";
-import { resolveColumnForStatusChange } from "./column-status-reverse.js";
+import {
+	chooseColumnForStatusChange,
+	resolveColumnForStatusChange,
+} from "./column-status-reverse.js";
 
 function column(
 	id: number,
@@ -66,5 +69,56 @@ describe("resolveColumnForStatusChange", () => {
 
 	it("keeps the column for canceled", () => {
 		expect(resolveColumnForStatusChange(2, "canceled", board)).toBeNull();
+	});
+});
+
+describe("chooseColumnForStatusChange", () => {
+	const choose = (
+		targetSlot: "backlog" | "todo" | "in_progress" | "done" | "canceled",
+		more: { columnId?: number; ask?: boolean; from?: number } = {},
+	) =>
+		chooseColumnForStatusChange({
+			currentColumnId: more.from ?? 2,
+			targetSlot,
+			columns: board,
+			...more,
+		});
+
+	it("asks only when several columns fit and the card is in none", () => {
+		expect(choose("in_progress", { ask: true })).toEqual({
+			kind: "choice",
+			columnIds: [1, 5],
+		});
+		expect(choose("in_progress")).toEqual({ kind: "column", columnId: 1 });
+		expect(choose("in_progress", { ask: true, from: 5 })).toEqual({
+			kind: "column",
+			columnId: 5,
+		});
+		expect(choose("todo", { ask: true })).toEqual({
+			kind: "column",
+			columnId: 3,
+		});
+	});
+
+	it("takes the named column only when it has the status", () => {
+		for (const columnId of [1, 5]) {
+			expect(choose("in_progress", { columnId, ask: true })).toEqual({
+				kind: "column",
+				columnId,
+			});
+		}
+		// An answer moves the card even from another column of the status.
+		expect(choose("in_progress", { columnId: 1, from: 5 })).toEqual({
+			kind: "column",
+			columnId: 1,
+		});
+		expect(choose("in_progress", { columnId: 3 })).toEqual({
+			kind: "mismatch",
+		});
+		expect(choose("in_progress", { columnId: 99 })).toEqual({
+			kind: "mismatch",
+		});
+		expect(choose("canceled", { columnId: 1 })).toEqual({ kind: "mismatch" });
+		expect(choose("canceled", { ask: true })).toEqual({ kind: "keep" });
 	});
 });

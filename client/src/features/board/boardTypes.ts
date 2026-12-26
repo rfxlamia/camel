@@ -145,6 +145,8 @@ export interface Column {
 	signableAssigneeId: number | null;
 	color: string | null;
 	statusRole: ColumnStatusRole;
+	/** The project whose own column this is, else null or absent (#472). */
+	projectId?: number | null;
 	/** Its Subtasks, also while the Board does not show them (#476). */
 	subtaskCount?: number;
 	cards: Card[];
@@ -152,6 +154,8 @@ export interface Column {
 
 export interface Board {
 	columns: Column[];
+	/** The projects that have columns of their own (#472). */
+	ownWorkflowProjectIds?: number[];
 }
 
 export interface FlowMetrics {

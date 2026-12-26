@@ -293,11 +293,13 @@ afterEach(() => {
 });
 
 describe("project Board (#480)", () => {
-	it("leaves missing columns to the workspace Board (#472)", async () => {
+	it("leaves the repair of the workspace's columns to Tasks (#472)", async () => {
 		await renderBoard();
-		expect(
-			screen.queryByRole("region", { name: "Missing columns" }),
-		).toBeNull();
+		const warning = within(
+			screen.getByRole("region", { name: "Missing columns" }),
+		);
+		expect(warning.getByRole("button", { name: "Fix in Tasks" })).toBeTruthy();
+		expect(warning.queryByRole("combobox")).toBeNull();
 	});
 
 	it("shows the workspace's columns in order with only this project's cards", async () => {
@@ -495,9 +497,11 @@ describe("shared columns on the project Board (#480)", () => {
 	it("has no controls that change the shared columns", async () => {
 		await renderBoard();
 
-		expect(screen.queryByRole("button", { name: /^Edit .+ column$/ })).toBe(
-			null,
-		);
+		fireEvent.click(screen.getByRole("button", { name: "Edit Ready column" }));
+		expect(
+			screen.getByDisplayValue("Ready").closest("fieldset"),
+		).toHaveProperty("disabled", true);
+		expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 		expect(screen.queryByRole("button", { name: /add column/i })).toBeNull();
 	});
 
@@ -627,7 +631,7 @@ describe("shared columns on the project Board (#480)", () => {
 		});
 	});
 
-	it("moves focus to the column heading when Add card is no longer available", async () => {
+	it("moves focus to the column settings when Add card is no longer available", async () => {
 		const full = [column(1, "Ready", [card(2, "First of mine", mine)])];
 		let release: () => void = () => {};
 		vi.spyOn(api, "createCard").mockImplementation(async () => {
@@ -641,7 +645,7 @@ describe("shared columns on the project Board (#480)", () => {
 		await submitTask("Last one that fits");
 
 		expect(document.activeElement).toBe(
-			screen.getByRole("heading", { name: "Ready" }),
+			screen.getByRole("button", { name: "Edit Ready column" }),
 		);
 	});
 });

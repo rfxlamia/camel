@@ -66,6 +66,8 @@ export function createSubscriberRegistry<T>(): SubscriberRegistry<T> {
 
 export interface BoardContextValue {
 	columns: Column[] | null;
+	/** Set by a project's Board, which shows that project's workflow (#472). */
+	setProjectScope?: (projectId: number | null) => void;
 	setColumns: Dispatch<SetStateAction<Column[] | null>>;
 	/** Whether `columns` should hold Subtask cards too (#476). */
 	showSubtasks: boolean;

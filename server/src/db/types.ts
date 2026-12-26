@@ -171,6 +171,7 @@ export interface Columns {
 	is_signable: Generated<boolean>;
 	policy: Generated<string>;
 	position: number;
+	project_id: Generated<number | null>;
 	reasoning: Generated<boolean>;
 	signable_assignee_id: number | null;
 	slug: string | null;

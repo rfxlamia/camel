@@ -235,6 +235,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("live Task changes", () => {
 	}) => {
 		const task = await make("Task", 1);
 		await doneColumn();
+		// One column per status, so no change has to ask which one.
+		await q("DELETE FROM columns WHERE workspace_id = $1 AND title LIKE $2", [
+			h.fx.workspaceId,
+			"Spare%",
+		]);
 		await place(task, sprint);
 		await h.post(`/tracker/sprints/${sprint}/start`, { version: 1 });
 		for (const slot of ["done", "backlog", "canceled", "backlog"])
