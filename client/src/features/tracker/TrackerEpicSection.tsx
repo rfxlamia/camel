@@ -1,4 +1,4 @@
-import { ChevronRight, Pencil, Plus } from "lucide-react";
+import { ChevronRight, PanelRightOpen, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -33,7 +33,8 @@ interface Props {
 	showEstimates: boolean;
 	open: boolean;
 	onToggle: () => void;
-	onEdit: () => void;
+	/** Opens the Epic's drawer; gets the button, to give focus back. */
+	onOpenDetails: (opener: HTMLElement) => void;
 	/** Starts a new task in this Epic. */
 	onAddTask: () => void;
 	/** Resolves when the change was saved or its failure was told. */
@@ -52,7 +53,7 @@ export function TrackerEpicSection({
 	showEstimates,
 	open,
 	onToggle,
-	onEdit,
+	onOpenDetails,
 	onAddTask,
 	onStateChange,
 	onProjectChange,
@@ -143,12 +144,12 @@ export function TrackerEpicSection({
 							<TrashButton type="epic" item={epic} />
 							<button
 								type="button"
-								aria-label={`Edit ${epic.key}`}
-								onClick={onEdit}
+								aria-label={`Open details of ${epic.key}`}
+								onClick={(event) => onOpenDetails(event.currentTarget)}
 								className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
 							>
-								<Pencil size={13} aria-hidden />
-								Edit
+								<PanelRightOpen size={13} aria-hidden />
+								Details
 							</button>
 						</div>
 					</div>

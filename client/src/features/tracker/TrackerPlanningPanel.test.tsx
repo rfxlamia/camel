@@ -6,7 +6,6 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackerEpic, TrackerVocabulary, WorkItem } from "../../types";
 
@@ -21,6 +20,7 @@ vi.mock("../../shared/ToastContext", () => ({
 
 import { ApiError } from "../../api";
 import { apiMock, resetApiMock } from "../../shared/apiMock.test-support";
+import { DataRouter } from "../../shared/dataRouter.test-support";
 import {
 	makeEpic,
 	makePhase,
@@ -97,7 +97,7 @@ function Harness({ items }: { items: WorkItem[] }) {
 let stored: TrackerEpic[];
 
 async function open(items: WorkItem[] = []) {
-	render(<Harness items={items} />, { wrapper: MemoryRouter });
+	render(<Harness items={items} />, { wrapper: DataRouter });
 	return within(await screen.findByRole("region", { name: /^CA-40/ }));
 }
 
@@ -197,7 +197,7 @@ describe("TrackerPlanningPanel Epic", () => {
 				answer = resolve;
 			}),
 		);
-		render(<Harness items={[]} />, { wrapper: MemoryRouter });
+		render(<Harness items={[]} />, { wrapper: DataRouter });
 		expect(screen.getByText("Loading…")).toBeTruthy();
 		expect(screen.queryByText("Clean slate")).toBeNull();
 		answer({ epics: [] });
@@ -206,7 +206,7 @@ describe("TrackerPlanningPanel Epic", () => {
 
 	it("offers another try when the Epics cannot be loaded", async () => {
 		apiMock.listTrackerEpics.mockRejectedValueOnce(new Error("offline"));
-		render(<Harness items={[]} />, { wrapper: MemoryRouter });
+		render(<Harness items={[]} />, { wrapper: DataRouter });
 		fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
 		await screen.findByRole("region", { name: /Checkout/ });
 		expect(screen.queryByRole("alert")).toBeNull();
@@ -263,68 +263,49 @@ describe("TrackerPlanningPanel state", () => {
 	});
 });
 
-describe("TrackerPlanningPanel edit", () => {
-	async function edit() {
+describe("TrackerPlanningPanel details", () => {
+	async function details() {
 		const epic = await open();
 		fireEvent.click(epic.getByRole("button", { name: /Checkout/ }));
-		fireEvent.click(epic.getByRole("button", { name: "Edit CA-40" }));
-		return within(await screen.findByRole("dialog", { name: "Edit CA-40" }));
+		const opener = epic.getByRole("button", { name: "Open details of CA-40" });
+		fireEvent.click(opener);
+		await screen.findByRole("dialog", { name: "CA-40" });
+		return opener;
 	}
-	const field = (dialog: ReturnType<typeof within>, name: string) =>
-		dialog.getByLabelText(name) as HTMLInputElement;
-	const save = (dialog: ReturnType<typeof within>) =>
-		fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
 
-	it("keeps the draft after a conflict and saves it on the new version", async () => {
-		apiMock.updateTrackerEpic.mockImplementationOnce(async () => {
-			stored = [
-				{ ...stored[0], title: "Theirs", description: "New text", version: 2 },
-			];
-			throw new ApiError("stale", 409, "version_conflict");
-		});
-		const dialog = await edit();
-		fireEvent.change(field(dialog, "Title"), { target: { value: "Mine" } });
-		save(dialog);
-		await dialog.findByText(/Someone else changed this Epic first/);
-		await waitFor(() =>
-			expect(field(dialog, "Description").value).toBe("New text"),
+	it("saves in the drawer, shows it in the list and gives the focus back", async () => {
+		apiMock.updateTrackerEpic.mockImplementation(
+			async (_ws, _id, { version, ...changes }) => {
+				stored = [{ ...stored[0], ...changes, version: version + 1 }];
+				return stored[0];
+			},
 		);
-		expect(field(dialog, "Title").value).toBe("Mine");
-
-		apiMock.updateTrackerEpic.mockImplementationOnce(async () => {
-			stored = [{ ...stored[0], title: "Mine", version: 3 }];
-			return stored[0];
+		const opener = await details();
+		fireEvent.change(screen.getByLabelText("Title"), {
+			target: { value: "Fast checkout" },
 		});
-		save(dialog);
-		await screen.findByRole("region", { name: "CA-40 Mine" });
-		expect(apiMock.updateTrackerEpic).toHaveBeenLastCalledWith(7, 40, {
-			version: 2,
-			title: "Mine",
-		});
-	});
-
-	it("asks for a title, and tells the server's reason without closing", async () => {
-		const dialog = await edit();
-		fireEvent.change(field(dialog, "Title"), { target: { value: " " } });
-		save(dialog);
-		expect(dialog.getByRole("alert").textContent).toBe(
-			"Enter a title for this Epic.",
-		);
-		expect(apiMock.updateTrackerEpic).not.toHaveBeenCalled();
-
-		apiMock.updateTrackerEpic.mockRejectedValue(
-			new ApiError("Title is too long", 400),
-		);
-		fireEvent.change(field(dialog, "Title"), { target: { value: "Long" } });
-		save(dialog);
-		await dialog.findByText("Title is too long");
-		expect(field(dialog, "Title").value).toBe("Long");
-	});
-
-	it("sends nothing when nothing changed", async () => {
-		const dialog = await edit();
-		save(dialog);
+		fireEvent.click(screen.getByRole("button", { name: "Close" }));
+		await screen.findByRole("region", { name: "CA-40 Fast checkout" });
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-		expect(apiMock.updateTrackerEpic).not.toHaveBeenCalled();
+		expect(apiMock.updateTrackerEpic).toHaveBeenCalledWith(7, 40, {
+			version: 1,
+			title: "Fast checkout",
+		});
+		expect(document.activeElement).toBe(opener);
+	});
+
+	it("closes and says so when the Epic has left the project", async () => {
+		await details();
+		stored = [];
+		apiMock.updateTrackerEpic.mockRejectedValue(
+			new ApiError("Epic not found", 404),
+		);
+		fireEvent.change(screen.getByLabelText("State"), {
+			target: { value: "in_progress" },
+		});
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(showToast.mock.calls).toEqual([
+			["That epic is no longer in this project."],
+		]);
 	});
 });
