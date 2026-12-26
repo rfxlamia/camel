@@ -52,7 +52,10 @@ async function defaultFetchActivityEvents(
 	const rows = await db
 		.selectFrom("card_events as e")
 		.leftJoin("cards as c", (join) =>
-			join.onRef("c.id", "=", "e.card_id").on("c.deleted_at", "is", null),
+			join
+				.onRef("c.id", "=", "e.card_id")
+				.onRef("c.workspace_id", "=", "e.workspace_id")
+				.on("c.deleted_at", "is", null),
 		)
 		.select([
 			"e.event_type",
