@@ -93,6 +93,7 @@ function Harness({ items = [] }: { items?: WorkItem[] }) {
 					showEstimates={false}
 					onAddTask={onAddTask}
 					onMove={onMove}
+					onShowInPlanning={vi.fn()}
 					save={async (changes, version) => {
 						try {
 							return await save(changes, version);
@@ -380,7 +381,7 @@ describe("EpicDrawer tasks", () => {
 		expect(links()).toHaveLength(6);
 		press("Show 2 more");
 		expect(links()).toHaveLength(8);
-		expect(screen.queryByRole("button", { name: /Show/ })).toBeNull();
+		expect(screen.queryByRole("button", { name: /^Show \d+ more/ })).toBeNull();
 	});
 
 	it("says there are none yet, and takes none when Done", () => {

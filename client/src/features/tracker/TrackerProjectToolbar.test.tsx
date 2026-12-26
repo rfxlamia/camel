@@ -33,6 +33,7 @@ function renderBar(view: ProjectView) {
 				{
 					filter: epic.id,
 					epic,
+					newTaskEpicId: epic.id,
 					setFilter: vi.fn(),
 					grouping: "phase",
 					setGrouping: vi.fn(),

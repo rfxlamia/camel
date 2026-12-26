@@ -6,10 +6,14 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { buttonGhostClass } from "../../shared/atomClasses";
+import {
+	buttonGhostClass,
+	buttonSecondaryClass,
+} from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
 import { isCompleted } from "../../shared/trackerRollup";
-import { focusPage } from "./focusPage";
+import { focusPage, focusPlanningGroup } from "./focusPage";
+import { planningChoices } from "./planningChoices";
 import {
 	groupName,
 	isClosedTask,
@@ -21,7 +25,6 @@ import {
 	TrackerPlanningDropArea,
 } from "./TrackerPlanningDrag";
 import { TrackerPlanningGroupHeading } from "./TrackerPlanningGroupHeading";
-import type { PlanningChoice } from "./TrackerPlanningMenu";
 import { TrackerPlanningRow } from "./TrackerPlanningRow";
 import { TrackerTakeOutDialog } from "./TrackerTakeOutDialog";
 import type {
@@ -30,6 +33,7 @@ import type {
 	TrackerVocabulary,
 	WorkItem,
 } from "./trackerTypes";
+import type { PlanningFilter } from "./usePlanningFilter";
 import {
 	type MoveTask,
 	TASK_CHANGED,
@@ -42,6 +46,7 @@ interface Props {
 	sprints: TrackerSprint[];
 	items: WorkItem[];
 	statuses: TrackerVocabulary[];
+	filter: PlanningFilter;
 	onMoveTask: MoveTask;
 	/** Starts a new Task in the sprint, or in none. */
 	onAddTask: (sprint: TrackerSprint | null) => void;
@@ -58,6 +63,7 @@ export function TrackerPlanningGroups({
 	sprints,
 	items,
 	statuses,
+	filter,
 	onMoveTask,
 	onAddTask,
 	renderSprint,
@@ -77,6 +83,14 @@ export function TrackerPlanningGroups({
 	const [said, setSaid] = useState({ text: "", count: 0 });
 	const showEstimates = project.timeEstimatesEnabled ?? false;
 	const groups = planningGroups(items, project.id, sprints);
+	/** The same with only the Tasks on screen. */
+	const shownGroups = groups.map((group) => ({
+		...group,
+		items: group.items.filter(filter.shows),
+	}));
+	const nothingMatches =
+		groups.some((group) => group.items.length > 0) &&
+		shownGroups.every((group) => group.items.length === 0);
 
 	const refocus = (key: string, sprintId: number | null) => {
 		const { activeElement } = document;
@@ -153,34 +167,6 @@ export function TrackerPlanningGroups({
 		if (asking) return () => refocus(asking.key, asking.sprintId);
 	}, [asking]);
 
-	const choicesFor = (
-		item: WorkItem,
-		index: number,
-		group: PlanningGroup,
-	): PlanningChoice[] => {
-		const choices: PlanningChoice[] = [];
-		const offer = (
-			label: string,
-			sprint: TrackerSprint | null,
-			placement: "up" | "down" | "end",
-		) =>
-			choices.push({
-				id: placement === "end" ? `to-${sprint?.id ?? "none"}` : placement,
-				label,
-				onChoose: () => request(item, sprint, placement),
-			});
-		if (index > 0) offer("Move up", group.sprint, "up");
-		if (index < group.items.length - 1) {
-			offer("Move down", group.sprint, "down");
-		}
-		for (const { sprint } of groups) {
-			if (sprint?.id === group.sprint?.id) continue;
-			if (sprint && isClosedTask(item)) continue;
-			offer(`Move to ${groupName(sprint)}`, sprint, "end");
-		}
-		return choices;
-	};
-
 	const drop = (
 		item: WorkItem,
 		{ sprint }: PlanningGroup,
@@ -194,9 +180,9 @@ export function TrackerPlanningGroups({
 		request(item, sprint, over ? { over } : "end");
 	};
 
-	const renderTasks = (group: PlanningGroup) => (
+	const renderTasks = (group: PlanningGroup, total: number) => (
 		<>
-			{renderRows(group)}
+			{renderRows(group, total)}
 			<button
 				type="button"
 				aria-label={`Add task to ${groupName(group.sprint)}`}
@@ -209,7 +195,7 @@ export function TrackerPlanningGroups({
 		</>
 	);
 
-	const renderRows = (group: PlanningGroup) =>
+	const renderRows = (group: PlanningGroup, total: number) =>
 		group.items.length > 0 ? (
 			<ul className="mt-2 flex flex-col">
 				{group.items.map((item, index) => (
@@ -222,7 +208,12 @@ export function TrackerPlanningGroups({
 						}
 						statuses={statuses}
 						showEstimate={showEstimates}
-						choices={choicesFor(item, index, group)}
+						choices={planningChoices(
+							shownGroups,
+							group,
+							index,
+							(sprint, placement) => request(item, sprint, placement),
+						)}
 						onMenuLost={() =>
 							// After React has taken the row and its menu out.
 							queueMicrotask(() => refocus(item.key, group.sprint?.id ?? null))
@@ -232,22 +223,46 @@ export function TrackerPlanningGroups({
 			</ul>
 		) : (
 			<p className="mt-2 text-muted text-sm">
-				{group.sprint
-					? "No tasks yet."
-					: "Open tasks that are in no sprint show up here."}
+				{total > 0
+					? "No matching tasks"
+					: group.sprint
+						? "No tasks yet."
+						: "Open tasks that are in no sprint show up here."}
 			</p>
 		);
 
 	return (
 		<div ref={rootRef} className="flex flex-col gap-3">
-			<TrackerPlanningDrag groups={groups} onDrop={drop}>
-				{groups.map((group) => (
-					<TrackerPlanningDropArea
-						key={group.sprint?.id ?? "none"}
-						group={group}
+			{nothingMatches && (
+				<div
+					role="status"
+					className="flex flex-wrap items-center gap-x-3 gap-y-2 text-muted text-sm"
+				>
+					No tasks match these filters.
+					<button
+						type="button"
+						onClick={() => {
+							filter.clear();
+							focusPlanningGroup(rootRef.current);
+						}}
+						className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
 					>
-						{group.sprint ? (
-							renderSprint(group.sprint, group.items, renderTasks(group))
+						Clear filters
+					</button>
+				</div>
+			)}
+			<TrackerPlanningDrag groups={shownGroups} onDrop={drop}>
+				{groups.map(({ sprint, items: all }, index) => (
+					<TrackerPlanningDropArea
+						key={sprint?.id ?? "none"}
+						group={shownGroups[index]}
+					>
+						{sprint ? (
+							renderSprint(
+								sprint,
+								all,
+								renderTasks(shownGroups[index], all.length),
+							)
 						) : (
 							<section
 								aria-label={groupName(null)}
@@ -255,10 +270,10 @@ export function TrackerPlanningGroups({
 							>
 								<TrackerPlanningGroupHeading
 									sprint={null}
-									items={group.items}
+									items={all}
 									showEstimates={showEstimates}
 								/>
-								{renderTasks(group)}
+								{renderTasks(shownGroups[index], all.length)}
 							</section>
 						)}
 					</TrackerPlanningDropArea>

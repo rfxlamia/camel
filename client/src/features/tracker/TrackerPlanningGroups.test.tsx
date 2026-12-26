@@ -13,11 +13,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackerSprint, WorkItem } from "../../types";
 
 const mockShowToast = vi.hoisted(() => vi.fn());
-const onAddSprintTask = vi.fn();
+const onAddTask = vi.fn();
 
 vi.mock("../../api", async () =>
 	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
 );
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ user: { id: 3 }, activeWorkspaceId: 7 }),
+}));
 vi.mock("../../shared/ToastContext", () => ({
 	useShowToast: () => mockShowToast,
 }));
@@ -143,7 +146,7 @@ afterEach(() => {
 	cleanup();
 	resetApiMock();
 	mockShowToast.mockReset();
-	onAddSprintTask.mockReset();
+	onAddTask.mockReset();
 });
 
 /** The Planning view as the project page wires it, with its load error. */
@@ -168,16 +171,19 @@ function Planning() {
 			statuses={data.statuses}
 			epics={epics}
 			projectSprints={sprints}
-			onAddTask={() => {}}
-			onAddSprintTask={onAddSprintTask}
+			onAddTask={onAddTask}
 			onMoveTask={data.moveTask}
 			onReload={data.loadData}
 		/>
 	);
 }
 
-async function open() {
-	render(<Planning />, { wrapper: MemoryRouter });
+async function open(url = "/") {
+	render(
+		<MemoryRouter initialEntries={[url]}>
+			<Planning />
+		</MemoryRouter>,
+	);
 	await (sprintsEnabled
 		? screen.findByRole("region", { name: "No sprint" })
 		: screen.findByText("Clean slate"));
@@ -389,6 +395,64 @@ const runWithResult = () => {
 	sprints[0] = { ...sprints[0], state: "running" };
 	items[0] = { ...items[0], status: done };
 };
+
+describe("Planning under an Epic filter (#602)", () => {
+	beforeEach(() => {
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40 }), makeEpic({ id: 41 })],
+		});
+		items = [
+			task(1, { sprintId: 61, sprintPosition: 1024, epicId: 41 }),
+			task(3, { sprintPosition: 1024, epicId: 40 }),
+			task(4, { sprintPosition: 2048, epicId: 41 }),
+			task(5, { sprintPosition: 3072, epicId: 40 }),
+		];
+	});
+
+	it("shows the matching Tasks of every group and counts all", async () => {
+		await open("/?epic=40");
+		expect(tasksIn("No sprint")).toEqual(["CA-3", "CA-5"]);
+		expect(tasksIn("Sprint 1")).toEqual([]);
+		expect(group("Sprint 1").getByText("No matching tasks")).toBeTruthy();
+		expect(group("Sprint 1").getByText("1 task")).toBeTruthy();
+		expect(group("Sprint 2").getByText("No tasks yet.")).toBeTruthy();
+		expect(screen.queryByText("No tasks match these filters.")).toBeNull();
+	});
+
+	it("keeps the hidden Tasks in order when one moves past them (R2.8)", async () => {
+		await open("/?epic=40");
+		await choose("CA-5", "Move up");
+		expect(tasksIn("No sprint")).toEqual(["CA-5", "CA-3"]);
+		fireEvent.click(screen.getByRole("button", { name: "Clear epic filter" }));
+		expect(tasksIn("No sprint")).toEqual(["CA-5", "CA-3", "CA-4"]);
+	});
+
+	it("says that nothing matches and offers to clear", async () => {
+		items = [task(3, { epicId: 41 })];
+		await open("/?epic=40");
+		await screen.findByText("No tasks match these filters.");
+		const clear = screen.getByRole("button", { name: "Clear filters" });
+		clear.focus();
+		fireEvent.click(clear);
+		expect(tasksIn("No sprint")).toEqual(["CA-3"]);
+		expect(document.activeElement?.textContent).toBe("Sprint 1");
+	});
+
+	it("tells an empty project apart from a filter without results", async () => {
+		items = [];
+		await open("/?epic=40");
+		expect(screen.queryByText("No tasks match these filters.")).toBeNull();
+		expect(group("Sprint 1").getByText("No tasks yet.")).toBeTruthy();
+	});
+
+	it("starts a new Task in the one Epic of the filter", async () => {
+		await open("/?epic=40");
+		fireEvent.click(
+			screen.getByRole("button", { name: "Add task to Sprint 2" }),
+		);
+		expect(onAddTask.mock.lastCall).toEqual([sprints[1], 40]);
+	});
+});
 
 describe("taking a completed Task out of a running sprint (S3.7b)", () => {
 	beforeEach(runWithResult);
@@ -632,6 +696,24 @@ describe("dragging Tasks on Planning", () => {
 		expect(document.activeElement).toBe(handle("CA-1"));
 	});
 
+	it("moves with the keyboard into a group that shows no Task", async () => {
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40 })],
+		});
+		items = [
+			task(1, { sprintId: 61, sprintPosition: 1024, epicId: 40 }),
+			task(2, { sprintId: 62, sprintPosition: 1024 }),
+		];
+		await open("/?epic=40");
+		await press(handle("CA-1"), "Space");
+		await press(handle("CA-1"), "ArrowDown");
+		expect(screen.getByText("CA-1 is over Sprint 2.")).toBeTruthy();
+		await press(handle("CA-1"), "Space");
+		expect(sent()).toEqual([
+			["CA-1", { version: 1, sprintId: 62, fromSprintId: 61 }],
+		]);
+	});
+
 	it("moves with the keyboard and says where it is", async () => {
 		await open();
 		await press(handle("CA-1"), "Space");
@@ -648,7 +730,10 @@ it("starts a new Task in a sprint or in none (S2.8)", async () => {
 	fireEvent.click(
 		screen.getByRole("button", { name: "Add task to No sprint" }),
 	);
-	expect(onAddSprintTask.mock.calls).toEqual([[sprints[1]], [null]]);
+	expect(onAddTask.mock.calls).toEqual([
+		[sprints[1], undefined],
+		[null, undefined],
+	]);
 });
 
 describe("time estimates on Planning (#410)", () => {

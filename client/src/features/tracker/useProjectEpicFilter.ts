@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { newTaskEpicId } from "./epicState";
 import {
 	type IdFilter,
 	matchesId,
@@ -45,6 +46,7 @@ export function useProjectEpicFilter(
 		filter,
 		/** The Epic filtered by, once it is loaded. */
 		epic,
+		newTaskEpicId: newTaskEpicId(filter, epics),
 		setFilter: (next: EpicFilter | null) =>
 			setParams({ epic: next === null ? null : String(next) }),
 		grouping: (searchParams.get("group") === "epic"

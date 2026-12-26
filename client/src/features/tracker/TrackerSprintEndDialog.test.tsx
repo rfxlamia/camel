@@ -27,6 +27,7 @@ import {
 	makeWorkItem,
 } from "../../shared/trackerFixtures.test-support";
 import { TrackerSprintsPanel } from "./TrackerSprintsPanel";
+import type { PlanningFilter } from "./usePlanningFilter";
 import { useProjectSprints } from "./useProjectSprints";
 
 const status = (category: "backlog" | "completed" | "canceled") => ({
@@ -72,6 +73,7 @@ function Panel({ project }: { project: TrackerProject }) {
 			projectSprints={useProjectSprints(7, project)}
 			items={items}
 			statuses={[]}
+			filter={{ shows: () => true } as unknown as PlanningFilter}
 			onMoveTask={vi.fn()}
 			onReload={onReload}
 			onAddTask={vi.fn()}

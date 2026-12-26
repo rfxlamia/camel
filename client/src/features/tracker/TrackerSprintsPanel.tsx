@@ -24,6 +24,7 @@ import type {
 	TrackerVocabulary,
 	WorkItem,
 } from "./trackerTypes";
+import type { PlanningFilter } from "./usePlanningFilter";
 import type { useProjectSprints } from "./useProjectSprints";
 import { SPRINT_GONE, useStartSprint } from "./useStartSprint";
 import type { MoveTask } from "./useTaskPlanning";
@@ -36,6 +37,7 @@ interface Props {
 	/** All Tasks of the project. */
 	items: WorkItem[];
 	statuses: TrackerVocabulary[];
+	filter: PlanningFilter;
 	onMoveTask: MoveTask;
 	/** Loads the project and its Tasks again. */
 	onReload: () => Promise<unknown>;
@@ -49,6 +51,7 @@ export function TrackerSprintsPanel({
 	projectSprints: { sprints, loaded, failed, reload, change, remove },
 	items,
 	statuses,
+	filter,
 	onMoveTask,
 	onReload,
 	onAddTask,
@@ -203,6 +206,7 @@ export function TrackerSprintsPanel({
 					sprints={open}
 					items={items}
 					statuses={statuses}
+					filter={filter}
 					onMoveTask={onMoveTask}
 					onAddTask={onAddTask}
 					renderSprint={(sprint, tasks, rows) => (

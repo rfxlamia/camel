@@ -14,11 +14,11 @@
 |----|-----------|--------|----------|
 | AC1 | With sprints on, each task shows in exactly one group (running and planned sprints, then Backlog, which replaces "No sprint" there, in move menus, announcements and sprint dialogs). Every group has the columns status, key, title, Epic (colored icon and text), estimate (when on) and assignee. Counts use the whole group and read "n of m tasks" under a filter. Start and End sprint stay visible to managers. Edit, Ask for estimates and Delete are in a keyboard-operable overflow menu. Sprint progress and ended sprints stay available. A sprint load failure shows Try again (R1.1, R1.3, R1.6 to R1.8, R1.10; the Add a task of R1.6 belongs to AC8). | FAILING | — |
 | AC2 | Each sprint header shows planned hours and completion as separate figures. The "12 / 24 h" bar shows for planned and running sprints only under R1.5. Zero available time reads "12 h planned, no time available". Other cases, including a failed request, show planned hours without a bar. Unestimated open tasks are counted in the header. A stale bar is not shown as current (R1.4, R1.5, R1.9). | FAILING | — |
-| AC3 | All epics opens a picker with All epics, No epic, Recent, all other Epics, New epic and Manage epics. It searches title and key. Several choices match any of them across groups. The trigger shows the name or count, with a clear action. No match and no Epics have different messages (R2.1 to R2.7, R2.9). A multi-value or No epic filter never guesses an Epic in the full create form, and never assigns a Done Epic (R2.5). | FAILING | — |
+| AC3 | All epics opens a picker with All epics, No epic, Recent, all other Epics, New epic and Manage epics. It searches title and key. Several choices match any of them across groups. The trigger shows the name or count, with a clear action. No match and no Epics have different messages (R2.1 to R2.7, R2.9). A multi-value or No epic filter never guesses an Epic in the full create form, and never assigns a Done Epic (R2.5). | PASS | 7fa9fae7, audit round 2 of pull request 2 |
 | AC4 | Status and assignee filters combine with the Epic filter in Planning only. Reordering or dropping under a filter keeps the relative order of hidden tasks. A filter without results differs from an empty project (R2.8, R3.1 to R3.3). | FAILING | — |
 | AC5 | A task's Epic cell opens a searchable picker with No epic. Changing the Epic keeps the sprint and place, moving between sprints keeps the Epic, and a task that leaves the filter gives a toast and moves focus (R4.1 to R4.4). A refused or failed change restores the old value and says so. | FAILING | — |
-| AC6 | An Epic's overflow button opens a right drawer without changing filters. It has progress, linked tasks, Add task, Show in Planning, Convert, Move and Delete. Escape returns focus and leaves the scroll position (R5.1, R5.2, R5.6 to R5.11). Manage epics opens the drawer with a searchable list of all Epics and a Back button (R5.10). | FAILING | — |
-| AC7 | Title, description and state are edited in the drawer. Saves run one at a time. Failure and conflict are visible, keep the draft and offer Try again. No exit loses unsaved text silently (R5.3 to R5.5, R5.7). | FAILING | — |
+| AC6 | An Epic's overflow button opens a right drawer without changing filters. It has progress, linked tasks, Add task, Show in Planning, Convert, Move and Delete. Escape returns focus and leaves the scroll position (R5.1, R5.2, R5.6 to R5.11). Manage epics opens the drawer with a searchable list of all Epics and a Back button (R5.10). | PASS | 7fa9fae7, audit round 2 of pull request 2 |
+| AC7 | Title, description and state are edited in the drawer. Saves run one at a time. Failure and conflict are visible, keep the draft and offer Try again. No exit loses unsaved text silently (R5.3 to R5.5, R5.7). | PASS | 7fa9fae7, audit round 2 of pull request 2 |
 | AC8 | Add a task in a group takes its sprint, and an Epic only under R7.2. Enter saves and keeps focus, Escape leaves, failures keep each title, and the full form stays reachable (R7.1 to R7.8). | FAILING | — |
 | AC9 | With sprints off, every open task, including those in hidden planned sprints, shows in one group without reordering, and Epics stay reachable. Permissions, task eligibility, Done Epic rules, explicit Epic completion and progress rules are unchanged (R1.2, R5.6, R5.8). | FAILING | — |
 | AC10 | Under 768 px the picker, Filter and drawer are sheets, and rows put the title and Epic first, without sideways scrolling at 375 px. Every action works by keyboard and touch without dragging (R8.1 to R8.3). | FAILING | — |
@@ -30,13 +30,15 @@
 |---|----|-------|-----------|----------|--------|--------|
 | C1 | 1 | Epic drawer opened from the Epic section: title, description, state, saving, conflict and exit rules | — | AC6, AC7 | DONE | 3bbe72c2 |
 | C2 | 1 | Drawer progress, tasks, Add task, Convert, Move, Delete; the Edit dialog and section actions go | — | AC6, AC7 | DONE | b2412ebe |
-| C3 | 2 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | TODO | — |
-| C4 | 2 | One list: columns, headers, overflow, Backlog wording and ADR amendment, sprints-off group; Epic sections go | AC1 | AC9 | TODO | — |
-| C5 | 3 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
-| C6 | 3 | Sprint capacity route and header bar | AC2 | — | TODO | — |
-| C7 | 4 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
-| C8 | 4 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
+| C3 | 2 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | DONE | 9520cf8e |
+| C4 | 3 | Groups with columns: rows, headers, overflow menu, Sprint progress | — | AC1 | TODO | — |
+| C11 | 3 | One list only: Backlog wording and ADR amendment, sprints-off group; Epic sections go | AC1 | AC9 | TODO | — |
+| C5 | 4 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
+| C6 | 4 | Sprint capacity route and header bar | AC2 | — | TODO | — |
+| C7 | 5 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
+| C8 | 5 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
 | C9 | 1 | Hardening: a second navigation while one is held | — | — | DONE | 55f71a1b |
+| C10 | 2 | Hardening: filtered Epic for new tasks, arrow keys in Manage epics, focus after Clear filters | AC3 | — | DONE | 7fa9fae7 |
 
 ## Log
 
@@ -68,6 +70,53 @@
 - 2026-12-27 C9 plan round 1: APPROVED, its warning adopted. Reviewed plan: in `leave`, cancel an earlier held navigation only when the new way out is not a navigation itself, since the router holds one. From the warning: navigations are also held while the drawer is asking.
 - 2026-12-27 C9 DONE at 55f71a1b. Two tests failed before the fix and pass after it. Focused tests: `EpicDrawer` 24, `TrackerPlanningPanel` 15, `convertWork` 7, `trashWork` 6, `epicMove` 9, all passed. `make typecheck` and `make check` clean.
 - 2026-12-27 Pull request 1: `make test-gate` exit 0 at 1a59a016 (last code commit 55f71a1b). End-to-end `convert-work`, `subtasks` and `planning-epics` passed again on that commit. Audit: PASS for R5.1 to R5.8 and R5.11 as far as this slice reaches. The unchanged scroll position has no test yet and is checked in C8 (AC11). No criterion is completed here; AC6 and AC7 complete in C3.
+- 2026-12-27 Pull request 1 merged as 33134742 (rfxlamia/camel#618). Pull request 2 starts on `feat/602-planning-list`.
+
+### C3 plan: Epic picker, Manage epics, Show in Planning
+
+**What.** Planning gets an "All epics" filter that takes several Epics, a "Manage epics" drawer list, and "Show in Planning" in the Epic drawer. The Epic sections stay until C4 and are not filtered; both chunks ship in pull request 2.
+
+**Where.** All in `client/src/features/tracker/` unless noted.
+- New `usePlanningFilter.ts`: chosen values from `epic` in the URL; also the Recent list in local storage.
+- New `EpicFilter.tsx`: the trigger, clear button and popover.
+- New `EpicManager.tsx`: the searchable list in a right-hand `ModalDialog`.
+- New `TrackerEpicPanels.tsx`: extracted from `TrackerPlanningPanel.tsx` (296 lines): create dialog, drawer, manager, the "no longer in this project" toast, update and move.
+- New `EpicLeaveDialog.tsx`: the "Leave with unsaved changes?" dialog, moved out of `EpicDrawer.tsx` (275 lines) to make room.
+- New `planningChoices.ts`: `choicesFor`, moved out of `TrackerPlanningGroups.tsx` (283 lines). New `EpicList.tsx`: what the picker and the manager share (mark, details button, search, order, messages).
+- Changed: `projectFilter.ts`, `useProjectEpicFilter.ts`, `TrackerPlanningPanel.tsx`, `TrackerSprintsPanel.tsx`, `TrackerPlanningGroups.tsx`, `EpicDrawer.tsx`, `EpicDrawerTasks.tsx`, `pages/TrackerProjectPage.tsx` (at 300 lines, must not grow), `features/board/BoardPageSurface.tsx`, `docs/pocket/rule/creative-brief.md` (one line: this filter is the exception to "no new searchable picker", because the property picker is a listbox and cannot hold a second button per option).
+
+**How.**
+1. *Filter.* `parseIdFilters("40,none,x,40")` gives unique valid values. Once Epics are loaded, unknown ids drop out; none left means no filter. The hook returns `active`, `shows(item)`, `toggle`, `clear`, `showOnly(id)` (sets `epic`, removes `status` and `assignee`, in one `setParams` call) and `newTaskEpicId` (exactly one value, an Epic, not Done). Board, List and Timeline keep `parseIdFilter`, which already reads a list as "no filter". Their new-task Epic also skips a Done Epic: `useProjectEpicFilter` returns the same `newTaskEpicId`. The page uses it for the create form, and passes it to the Board, whose quick add sends it in place of the filter (`BoardPageSurface.tsx:163`); `epic` there keeps filtering.
+2. *Popover.* `TrackerPlanningPanel` renders `EpicFilter` in a row above its content and owns the dialog state (`create`, `manage`, or an Epic id with `back`). A footer or details button closes the popover, focuses the trigger and then sets that state, so every dialog, the create dialog included, returns focus to the trigger. The details button has the overflow icon. Portal, `useAnchoredPopover`, 400 px, at most the viewport. Search is focused on open. Rows are native checkboxes: All epics, No epic, Recent, All others (Done and Canceled last, state as text). A search gives one list. Recent is read once per opening, so rows do not jump while choosing. Each Epic row has a separate "Open details of RW-5" button. One row is in the Tab order at a time, with its checkbox and its details button; Arrow keys, Home and End move between rows, and Arrow up on the first row returns to search. Tab past either end closes the popover and continues from the trigger. Escape closes it and focuses the trigger. If a live update removes the focused row, search gets the focus. Footer: New epic, Manage epics. Own states for loading, failed with Try again, no Epics, and no match, with the texts of Story 2.
+3. *Groups.* `TrackerSprintsPanel` and `TrackerPlanningGroups` take the filter. Rows show `shows(item)`; group items, totals and the End sprint dialog keep the whole group. A group with only hidden tasks says "No matching tasks". If every group is like that, "No tasks match these filters." with Clear filters shows above; an empty project keeps its own text. Move up and Move down send `{ over: <nearest visible key> }`, which `targetIndex` already resolves to before or after that row, so hidden tasks keep their order. Its neighbours, `TrackerPlanningDrag` and `TrackerPlanningDropArea` use the visible items only, so a group with only hidden tasks is an empty keyboard target and a drop on it means last. Drag onto a row already keeps hidden order. Removing the unused `up` and `down` placements waits for C5. The "2 of 5 tasks" count comes with the new headers in C4.
+4. *Drawer.* `onShowInPlanning` and optional `onBack` go through `leave`, so they save first or ask; `go` closes the drawer and then navigates. Opening an Epic, and choosing one, adds it to Recent (last 5).
+5. *Manage epics.* Rows show mark, title, key, state and progress. Choosing one opens its drawer with "Back to all epics", which returns focus to that Epic's row. The overflow button of a row opens the drawer too, as in the picker (R2.9, R5.1). Focus returns to the filter trigger.
+6. *New tasks.* The two add-task props of the panel become `onAddTask(sprint, epicId?)`. Add task in a group passes `newTaskEpicId`; the drawer passes its own Epic.
+
+**Test first.** `usePlanningFilter.test.tsx`: parse, unknown ids before and after load, one call for `showOnly`, Done Epic gives no `newTaskEpicId`, Recent order, limit and failing storage. `EpicFilter.test.tsx`: sections, search by title and key, trigger texts, toggle and clear, messages, keys, details button, focus after Escape. `TrackerPlanningGroups.test.tsx`: hidden rows, whole-group totals, no-match text, Move up past a hidden task sends C before A, keyboard drop on a group with only hidden tasks. `TrackerPlanningPanel.test.tsx`: Manage epics, Back, Show in Planning with an unsaved title and after Discard, filtered Epic deleted. `TrackerProjectPage.test.tsx`: a two-value URL shows all tasks in List and returns in Planning; Timeline with a Done Epic starts a task without it. `BoardPageSurface.subtasks.test.tsx`: quick add under a Done Epic sends no Epic.
+
+- 2026-12-27 C3 plan review. Round 1: BLOCKED, because Board quick add sends a filtered Done Epic; drag lists, line caps and focus return were unclear. Round 2 (fresh reviewer): APPROVED with four warnings, all taken: extract `choicesFor`, watch the caps, return focus to the opener, one meaning for the overflow button. Known: a card added on a Board filtered to a Done Epic has no Epic, so the filter hides it at once.
+- 2026-12-27 C3 DONE at 9520cf8e. Focused tests: `usePlanningFilter` 19, `EpicFilter` 12, `TrackerPlanningGroups` 42, `TrackerPlanningPanel` 21, `EpicDrawer` 24, `epicMove` 9, `TrackerProjectPage` 193. The Done Epic test fails with the old Board line. `make check` and `make typecheck` clean. Seen in the browser: picker, choosing, Manage epics. AC3, AC6 and AC7 turn PASS after the audit.
+- 2026-12-27 Pull requests remapped to five: C3 alone touches about 30 files, a third of them tests. Pull request 2 is C3 and C10, 3 is C4, 4 is C5 and C6, 5 is C7 and C8. The scope is unchanged.
+- 2026-12-27 Close-out of pull request 2, first round. Audit: FAIL, arrow keys missing in Manage epics. Code review: FAIL, no test that Board quick add keeps an open Epic. Bug hunt: Medium, a new task lost the filtered Epic while the Epics were not loaded; Low, Clear filters dropped the focus. All proven and fixed in C10. Recorded, not changed: `useEpicDraft.ts` drops a chosen state on any 4xx answer and shows the reason.
+
+### C10 plan: hardening of the Epic filter
+
+**What.** Four proven findings on C3 from the audit, the code review and the bug hunt.
+
+**Where and how.** `client/src/features/tracker/`:
+1. *New task loses the filtered Epic until the Epics load (Medium, regression on the Board).* `newTaskEpicId` in `epicState.ts` takes the filter value and the Epics: a numeric value is returned unless that Epic is known to be Done; "none", null and Done give undefined. `useProjectEpicFilter.ts` and `usePlanningFilter.ts` pass their value. A loaded list without that Epic already turns the filter off, so no unknown id gets through.
+2. *No arrow keys in Manage epics (AC3, R2.9).* The arrow, Home and End part of the picker's `onKeyDown` moves to `EpicList.tsx` as `moveEpicFocus(event, search, controls)`. The picker passes its checkboxes, `EpicManager.tsx` its name buttons. Behaviour in the picker does not change.
+3. *Clear filters drops the focus (Low).* After `filter.clear()`, `TrackerPlanningGroups.tsx` focuses the first group's heading, which already takes focus when a row goes away.
+4. *Missing tests (review, BLOCKING).* Board quick add: open Epic sends its id, Done Epic sends none, failed Epic load still sends the id. Timeline "Add task" under a Done Epic starts without it.
+
+**Test first.** Items 1 and 4 in `TrackerProjectPage.test.tsx` and `usePlanningFilter.test.tsx`; item 2 in `TrackerPlanningPanel.test.tsx`; item 3 in `TrackerPlanningGroups.test.tsx`. Items 1, 2 and 3 must fail before the change.
+
+- 2026-12-27 C10 plan round 1: APPROVED, its line-cap warning adopted.
+- 2026-12-27 C10 DONE at 7fa9fae7. The new tests failed before the change. Focused tests: `usePlanningFilter` 20, `TrackerPlanningPanel` 22, `TrackerPlanningGroups` 42, `EpicFilter` 12, `EpicDrawer` 24, `TrackerProjectPage` 196. `make check` and `make typecheck` clean.
+- 2026-12-27 Pull request 2, second round on ce33a313 (code 7fa9fae7). `./scripts/test-gate.sh` exit 0: client 4298, server 2069, scripts 192. Audit round 2: PASS for AC3, AC6 and AC7. End-to-end: convert-work 2, subtasks 8, planning-epics 7 pass. The first planning-epics run failed 5 of 7, because three suites in a row used up the auth rate limit and `/me` answered 429; alone it passed. Filed as #619.
+- 2026-12-27 For AC11: closing the drawer calls `focus()` without `preventScroll`, so an opener that is off screen can scroll the list. Check it end to end.
+- 2026-12-27 C4 split into C4 and C11, because one plan would pass five bullets.
 
 ## Amendments
 

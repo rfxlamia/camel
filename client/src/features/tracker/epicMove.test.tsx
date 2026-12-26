@@ -19,6 +19,10 @@ import { TrackerPlanningPanel } from "./TrackerPlanningPanel";
 import type { TrackerProject } from "./trackerTypes";
 import { useProjectEpics } from "./useProjectEpics";
 
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ user: { id: 3 }, activeWorkspaceId: 7 }),
+}));
+
 afterEach(async () => {
 	// Lets the reload that follows a change finish against the fake server.
 	await act(async () => {});
@@ -115,7 +119,6 @@ function open(
 				epics={epics}
 				projectSprints={{ sprints: [] } as never}
 				onAddTask={vi.fn()}
-				onAddSprintTask={vi.fn()}
 				onMoveTask={vi.fn()}
 				onReload={onReload}
 			/>
@@ -235,7 +238,7 @@ describe("moving an Epic to another project", () => {
 		expect(screen.getByText("CA-1 moved to Release")).toBeTruthy();
 		expect(screen.queryByText(/no longer in this project/)).toBeNull();
 		expect(document.activeElement).toBe(
-			screen.getByRole("button", { name: "New epic" }),
+			screen.getByRole("button", { name: /^Filter by epic/ }),
 		);
 	});
 

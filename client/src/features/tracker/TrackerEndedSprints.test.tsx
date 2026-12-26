@@ -14,6 +14,9 @@ import type { TrackerProject, TrackerSprint } from "../../types";
 vi.mock("../../api", async () =>
 	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
 );
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ user: { id: 3 }, activeWorkspaceId: 7 }),
+}));
 vi.mock("../../shared/ToastContext", () => ({ useShowToast: () => vi.fn() }));
 
 import { apiMock, resetApiMock } from "../../shared/apiMock.test-support";
@@ -45,7 +48,6 @@ function Panel({ project }: { project: TrackerProject }) {
 			epics={epics}
 			projectSprints={sprints}
 			onAddTask={vi.fn()}
-			onAddSprintTask={vi.fn()}
 			onMoveTask={vi.fn()}
 			onReload={vi.fn()}
 		/>

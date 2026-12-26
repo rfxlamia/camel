@@ -15,6 +15,9 @@ vi.mock("../../api", async () =>
 	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
 );
 const showToast = vi.fn();
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ user: { id: 3 }, activeWorkspaceId: 7 }),
+}));
 vi.mock("../../shared/ToastContext", () => ({
 	useShowToast: () => showToast,
 }));
@@ -47,7 +50,6 @@ function Panel({ project }: { project: TrackerProject }) {
 			project={project}
 			projects={[]}
 			items={items}
-			onAddSprintTask={vi.fn()}
 			onMoveTask={vi.fn()}
 			onReload={onReload}
 			itemsByPhase={new Map()}

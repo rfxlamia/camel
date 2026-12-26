@@ -8,3 +8,8 @@ export function focusPage() {
 		document.getElementById("main-content");
 	target?.focus();
 }
+
+/** The first group on Planning: its heading stays when all else changes. */
+export function focusPlanningGroup(root: HTMLElement | null) {
+	root?.querySelector<HTMLElement>("[data-planning-group]")?.focus();
+}
