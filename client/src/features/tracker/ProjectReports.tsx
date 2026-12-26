@@ -43,15 +43,12 @@ type Props = {
 	project: TrackerProject;
 	items: WorkItem[];
 };
-function FlowAndWorkload({
-	workspaceId,
-	project,
-}: Pick<Props, "workspaceId" | "project">) {
+function FlowAndWorkload({ workspaceId, project, items }: Props) {
 	const [data, setData] = useState<
 		Awaited<ReturnType<typeof figures>> | "failed" | null
 	>(null);
 	const [attempt, retry] = useState(0);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: reload with each project snapshot and explicit retry.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reload with each project or item snapshot and explicit retry.
 	useEffect(() => {
 		let ignore = false;
 		setData(null);
@@ -66,7 +63,7 @@ function FlowAndWorkload({
 		return () => {
 			ignore = true;
 		};
-	}, [workspaceId, project, attempt]);
+	}, [workspaceId, project, items, attempt]);
 	if (!data) return <p role="status">Loading flow and workload…</p>;
 	if (data === "failed")
 		return (
@@ -162,6 +159,7 @@ export function ProjectReports({
 			className="col-span-full flex min-w-0 flex-col gap-6 px-4 pb-8 text-content text-sm md:px-6"
 		>
 			<FlowAndWorkload
+				items={items}
 				key={project.id}
 				workspaceId={workspaceId}
 				project={project}

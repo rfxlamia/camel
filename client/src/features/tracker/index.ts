@@ -80,10 +80,6 @@ export {
 } from "./trackerItemChanges";
 export { mergeIncomingItems } from "./trackerItemPatch";
 export {
-	readCollapsedPhases,
-	writeCollapsedPhases,
-} from "./trackerProjectOrdering";
-export {
 	type KebabActiveField,
 	useTrackerRowKebabMenuChrome,
 } from "./trackerRowKebabMenuChrome";

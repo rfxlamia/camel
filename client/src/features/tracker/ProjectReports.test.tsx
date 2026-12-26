@@ -66,11 +66,18 @@ beforeEach(() => {
 	vi.mocked(api.getMetricsHistory).mockResolvedValue({
 		weeks: [
 			{
+				weekStart: "2026-12-13",
+				throughput: 1,
+				wipCount: 0,
+				avgLeadTimeMs: null,
+				avgCycleTimeMs: null,
+			},
+			{
 				weekStart: "2026-12-20",
 				throughput: 5,
 				wipCount: 7,
-				avgLeadTimeMs: null,
-				avgCycleTimeMs: null,
+				avgLeadTimeMs: 172800000,
+				avgCycleTimeMs: 10800000,
 			},
 		],
 	});
@@ -97,6 +104,8 @@ afterEach(() => {
 it("uses dashboard week, current WIP and only this project’s workload", async () => {
 	render(view());
 	expect(await screen.findByText("5 done")).toBeTruthy();
+	expect(screen.getByText("2d")).toBeTruthy();
+	expect(screen.getByText("3h")).toBeTruthy();
 	expect(screen.getByText("3 in progress")).toBeTruthy();
 	expect(screen.getByText("4 open · 2 in progress")).toBeTruthy();
 	expect(
@@ -237,4 +246,33 @@ it("retains ended sprint and baseline records by id with planning off", async ()
 	);
 	expect(await screen.findByText("DW-8 Deleted item")).toBeTruthy();
 	expect(screen.getByText("DW-9 Deleted item")).toBeTruthy();
+});
+
+it("refreshes WIP and workload after an item-only deletion", async () => {
+	const project = makeProject({ id: 1 });
+	const page = (projectItems: (typeof item)[]) => (
+		<MemoryRouter>
+			<ProjectReports
+				sprints={{ sprints: [], failed: false, loaded: true, reload: vi.fn() }}
+				data={{
+					project,
+					projectItems,
+					loadData: vi.fn(),
+					itemsByPhase: new Map(),
+				}}
+			/>
+		</MemoryRouter>
+	);
+	const { rerender } = render(page([item]));
+	expect(await screen.findByText("4 open · 2 in progress")).toBeTruthy();
+	vi.mocked(api.getMetrics).mockResolvedValue({
+		wipCount: 0,
+		throughput: 0,
+		avgLeadTimeMs: null,
+		avgCycleTimeMs: null,
+	});
+	vi.mocked(workloadApi.get).mockResolvedValue({ members: [], unassigned: 0 });
+	rerender(page([]));
+	expect(await screen.findByText("No assigned open items.")).toBeTruthy();
+	expect(screen.getByText("0 in progress")).toBeTruthy();
 });
