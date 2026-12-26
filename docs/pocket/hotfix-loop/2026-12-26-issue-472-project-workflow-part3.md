@@ -45,7 +45,7 @@ Words: the "effective workflow" of a project is its own live columns if it has a
 |---|-------|-----------|----------|--------|--------|
 | C1a | The apply step of column deletion becomes the shared column mapping (no behaviour change) | — | AC2 | DONE | 9839ef94 |
 | C1b | Preview, token and Task project changes on the server, card and tracker routes | AC1, AC2, AC3 | — | DONE | 7d05e9c3 |
-| C2 | Move dialog with project and column dropdowns | — | AC5 | TODO | — |
+| C2 | Move dialog with project and column dropdowns | — | AC5 | DONE | 2e7e2c96 |
 | C3 | Epic moves, server and dialog rows | AC4, AC5 | — | TODO | — |
 | C4 | Deleting a customized project, server and dialog | AC6 | — | TODO | — |
 | C5 | Workspace Board with cards of customized projects: server and Board display | AC7 | AC8 | TODO | — |
@@ -93,3 +93,5 @@ Eleven chunks exceed the limit of eight, so the work is two loops:
   Soft-deleted Subtasks are not written: restore picks a column through the effective workflow by status. No schema change.
 - 2026-12-26 C1a DONE 9839ef94: deletion, reopening and retire suites 25/25, `make check`.
 - 2026-12-26 C1b DONE 7d05e9c3. The tests were written after the code, so red first is not claimed. `project-move-columns` 18/18, `tracker-project-move` 28/28, safety 17/17 (one `ECONNRESET`, #321, gone on the rerun), Epic move, deletion, ancestor reopening, sprint membership, dependency moves and tracker items pass; `tsc` and `make check` pass. A preview has `columns` only when a column needs a destination, so existing previews are unchanged.
+- 2026-12-26 C2 plan reviewed. Round 1 CHANGES REQUIRED (1 CRITICAL: the card panel kept the picked project after the dialog ended in another; 3 WARNING, all taken). Round 2 APPROVE with 1 WARNING (a board row kept its old status), taken. Plan: the preview lists the live projects (not hashed); the Task move dialog has a project select and one column select per row; another project re-sends the change with `phaseId: null`, no `epicId`, no `moveColumns` and a token that never matches; every move answer overwrites `moveColumns`; the panel takes project and phase from the stored card after such a save.
+- 2026-12-26 C2 DONE 2e7e2c96: new `apiRequest.moveColumns` 5/5, panel test (red without the fix) and status test, `ContextPanel`, `epicMove`, `columnChoice`, `tracker-project-move` 28/28, safety 17/17, `tsc`, `make check`. CI on the C1 push failed one test in `column-workflow-constraint` (it expected the trigger's refusal where the mapping now moves the card); fixed by asking the move route, 11/11.
