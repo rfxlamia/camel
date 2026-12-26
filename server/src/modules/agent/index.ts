@@ -38,6 +38,7 @@ export {
 	type TicketType,
 } from "./ticket-intake/completeness.js";
 export {
+	cardIsPurged,
 	getTicketHistory,
 	type TicketHistoryEntry,
 } from "./ticket-intake/history.js";

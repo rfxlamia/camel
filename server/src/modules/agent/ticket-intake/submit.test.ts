@@ -21,6 +21,10 @@ vi.mock("../../../lib/helpers.js", () => ({
 	lookupMembership: vi.fn(),
 	recordActivity: (...args: unknown[]) => mockRecordActivity(...args),
 }));
+const mockCardIsPurged = vi.fn();
+vi.mock("./history.js", () => ({
+	cardIsPurged: (...args: unknown[]) => mockCardIsPurged(...args),
+}));
 vi.mock("./rate-limits.js", () => ({
 	peekSubmitLimit: vi.fn(),
 	recordSubmitSuccess: (...args: unknown[]) => mockRecordSubmitSuccess(...args),
@@ -152,6 +156,28 @@ describe("runSubmitInBackground", () => {
 		expect(mockPublishEvent).toHaveBeenCalledWith(
 			7,
 			expect.objectContaining({ success: true, issueIdentifier: "X-1" }),
+		);
+	});
+});
+
+describe("runSubmitInBackground for a purged card", () => {
+	it("records neither the title nor the URL", async () => {
+		mockGetLabelId.mockResolvedValue("label");
+		mockCreateLinearIssue.mockResolvedValue({
+			issueId: "i",
+			issueUrl: "https://linear.app/x/T-1",
+			issueIdentifier: "T-1",
+		});
+		mockCardIsPurged.mockResolvedValue(true);
+
+		await runSubmitInBackground(7, user, { ...body, cardId: 3 });
+
+		expect(mockRecordActivity).toHaveBeenLastCalledWith(
+			{},
+			user,
+			7,
+			"linear_ticket_created",
+			{ cardId: 3, payload: { issueIdentifier: "T-1" } },
 		);
 	});
 });
