@@ -45,6 +45,7 @@ function renderBar(view: ProjectView) {
 					enabled: true,
 					sprints: [sprint],
 					filter: sprint.id,
+					sprint: { id: sprint.id, name: sprint.name },
 					setFilter: vi.fn(),
 					clearAll: vi.fn(),
 					items: [],
