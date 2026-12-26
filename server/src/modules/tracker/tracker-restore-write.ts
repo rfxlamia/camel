@@ -143,6 +143,16 @@ export async function writeRestore(
 		});
 	}
 	await permit(trx, []);
+	// Deleting marked them; the inbox can open the card again.
+	await trx
+		.updateTable("notifications")
+		.set({ source_deleted: false })
+		.where(
+			"card_id",
+			"in",
+			plan.restored.map(({ card }) => card.id),
+		)
+		.execute();
 	// Before the entries, so that a removed link reads as part of the restore.
 	for (const link of plan.unlink) {
 		await trx

@@ -34,6 +34,7 @@ const URL_OF = (key: string) => `/api/workspaces/7/work-items/${key}/delete`;
 const sent: { url: string; body: Record<string, unknown> }[] = [];
 const onDone = vi.fn();
 let hasSubtasks = false;
+let broken = false;
 
 const reply = (status: number, body: object) =>
 	new Response(JSON.stringify(body), { status });
@@ -41,11 +42,13 @@ const reply = (status: number, body: object) =>
 beforeEach(() => {
 	sent.length = 0;
 	hasSubtasks = false;
+	broken = false;
 	onDone.mockClear();
 	configureRequestBoundaryForTests({
 		fetchImpl: (async (url: string, init: RequestInit) => {
 			const body = JSON.parse(String(init.body));
 			sent.push({ url, body });
+			if (broken) return reply(500, { error: "Something broke." });
 			const item = { key: "CA-1", title: "Title CA-1", type: "task" };
 			if (hasSubtasks && !body.children) {
 				return reply(409, {
@@ -53,7 +56,10 @@ beforeEach(() => {
 					code: "deletion_choices",
 					item,
 					counts: { tasks: 0, subtasks: 2 },
-					destinations: [{ id: 2, key: "CA-2", title: "Title CA-2" }],
+					destinations: [
+						{ id: 2, key: "CA-2", title: "Title CA-2" },
+						{ id: 3, key: "CA-3", title: "Title CA-3" },
+					],
 				});
 			}
 			if (hasSubtasks && !body.confirm) {
@@ -121,14 +127,17 @@ it("asks where the Subtasks go, then previews", async () => {
 	fireEvent.click(
 		within(choices).getByRole("radio", { name: "Move them to another Task" }),
 	);
+	fireEvent.change(within(choices).getByRole("combobox", { name: "Move to" }), {
+		target: { value: "3" },
+	});
 	press("Review changes");
 	await screen.findByRole("button", { name: "Move to Trash" });
 	press("Move to Trash");
 	await screen.findByText("CA-1 moved to Trash.");
 	expect(sent.map(({ body }) => body)).toEqual([
 		{ version: 3 },
-		{ version: 3, children: "move", moveToId: 2 },
-		{ version: 3, children: "move", moveToId: 2, confirm: "t1" },
+		{ version: 3, children: "move", moveToId: 3 },
+		{ version: 3, children: "move", moveToId: 3, confirm: "t1" },
 	]);
 });
 
@@ -154,4 +163,11 @@ it("confirms an Epic without Tasks before it asks the server", async () => {
 	press("Move to Trash");
 	await screen.findByText("CA-9 moved to Trash.");
 	expect(sent).toEqual([{ url: URL_OF("CA-9"), body: { version: 2 } }]);
+});
+
+it("reloads after a failure, since the page may be behind", async () => {
+	broken = true;
+	open({ item: checkout, type: "task" });
+	await screen.findByText("Something broke.");
+	expect(onDone).toHaveBeenCalled();
 });

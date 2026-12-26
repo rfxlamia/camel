@@ -211,14 +211,31 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("delete with choices", () => {
 		expect((await groupsOf(all.epic.id, all.task.id, all.sub.id)).size).toBe(1);
 	});
 
+	it("lets a member with the plain member role delete an Epic", async () => {
+		const epic = await h.epic();
+		const member = { id: BASE + 9, username: "plain", displayName: "Plain" };
+		await m.addMember(member);
+		Object.assign(currentUser, member);
+		await remove(epic);
+		await gone(epic.id);
+	});
+
 	it("names the member on a running sprint's removal", async () => {
 		const sprint = await m.sprint("Now", "running");
-		const { task } = await tree();
-		await q(
-			"UPDATE cards SET sprint_id = $2, sprint_position = 1 WHERE id = $1",
-			[task.id, sprint],
-		);
-		await confirmed(task, { children: "delete" });
+		// Without a Subtask: its own entry would name the member for both.
+		const task = await h.task("Alone");
+		await m.putInSprint(task.id, sprint);
+		mockPublishEvent.mockClear();
+		await remove(task);
+		for (const event of [
+			{ type: "card.deleted", cardId: task.id },
+			{ type: "tracker.project.updated" },
+		]) {
+			expect(mockPublishEvent).toHaveBeenCalledWith(
+				h.fx.workspaceId,
+				expect.objectContaining(event),
+			);
+		}
 		const rows = await q(
 			"SELECT actor_id FROM tracker_sprint_events WHERE card_id = $1 AND kind = 'removed'",
 			[task.id],

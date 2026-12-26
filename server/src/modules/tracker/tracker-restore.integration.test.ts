@@ -119,15 +119,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 	() => {
 		it("brings the same row back with its key and details, once", async () => {
 			const task = await h.task("Task");
-			await q(
-				`INSERT INTO card_comments (card_id, workspace_id, author_id, body)
-			 VALUES ($1, $2, $3, 'Hi')`,
-				[task.id, h.fx.workspaceId, h.fx.member.id],
-			);
-			await q("INSERT INTO card_assignees (card_id, user_id) VALUES ($1, $2)", [
-				task.id,
-				h.fx.member.id,
-			]);
+			await m.fill(task);
 			const before = await h.stored(task.id);
 			const kept = await m.details();
 			await remove(task);
@@ -142,6 +134,14 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				status_id: before.status_id,
 			});
 			const details = await m.details();
+			for (const rows of Object.values(details)) {
+				expect(rows.length).toBeGreaterThan(0);
+			}
+			expect(await h.stored(task.id)).toMatchObject({
+				key_number: (before as { key_number?: number }).key_number,
+				due_date: (before as { due_date?: unknown }).due_date,
+				priority_id: (before as { priority_id?: number }).priority_id,
+			});
 			expect({ ...details, activity: [] }).toEqual({ ...kept, activity: [] });
 			expect(details.activity.slice(0, kept.activity.length)).toEqual(
 				kept.activity,
