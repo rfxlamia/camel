@@ -91,6 +91,20 @@ describe("CardAttachments — picker/paste/counter", () => {
 		vi.clearAllMocks();
 	});
 
+	it("only shows the images of an archived project (#564)", () => {
+		render(
+			<CardAttachments
+				card={{ ...makeCard([makeAttachment(1)]), projectArchived: true }}
+				workspaceId={7}
+				onUpload={onUpload}
+				onDelete={vi.fn()}
+			/>,
+		);
+		expect(
+			screen.getAllByRole("button").map((b) => b.getAttribute("aria-label")),
+		).toEqual(["View attachment 1"]);
+	});
+
 	it("prepares only valid pairs within remaining capacity and reports skipped files", async () => {
 		const existing = makeAttachment(1);
 		mockPrepareImageAttachment.mockImplementation(async (input: Blob) => {

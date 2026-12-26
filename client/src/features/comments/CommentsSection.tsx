@@ -26,6 +26,8 @@ export function CommentsSection({
 }) {
 	const { activeWorkspaceId } = useWorkspace();
 	const [comments, setComments] = useState<CardComment[] | null>(null);
+	/** Its project is archived: comments can only be read. */
+	const [archived, setArchived] = useState(false);
 	const [loadFailed, setLoadFailed] = useState(false);
 	const members = useWorkspaceMembers();
 	const { post: postComment, notice } = useCommentPost(cardId);
@@ -38,9 +40,10 @@ export function CommentsSection({
 		let active = true;
 		api
 			.listCardComments(activeWorkspaceId, cardId)
-			.then(({ comments: list }) => {
+			.then(({ comments: list, projectArchived = false }) => {
 				if (active && latestRefreshTickRef.current === requestRefreshTick) {
 					setComments(list);
+					setArchived(projectArchived);
 					setLoadFailed(false);
 				}
 			})
@@ -103,7 +106,7 @@ export function CommentsSection({
 					))}
 				</ol>
 			)}
-			{comments !== null && (
+			{comments !== null && !archived && (
 				<CommentComposer onSubmit={post} members={members} />
 			)}
 			{notice && (

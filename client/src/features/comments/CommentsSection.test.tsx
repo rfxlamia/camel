@@ -65,6 +65,16 @@ beforeEach(() => {
 });
 
 describe("CommentsSection", () => {
+	it("is read only on a card of an archived project (#564)", async () => {
+		listCardComments.mockResolvedValue({
+			comments: [comment({ body: "first" })],
+			projectArchived: true,
+		});
+		render(<CommentsSection cardId={5} refreshTick={0} />);
+		await screen.findByText("first");
+		expect(screen.queryByRole("textbox")).toBeNull();
+	});
+
 	it("lists comments oldest first with author and body", async () => {
 		listCardComments.mockResolvedValue({
 			comments: [

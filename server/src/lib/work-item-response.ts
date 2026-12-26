@@ -1,6 +1,6 @@
 // Work item read layer over the merged `cards` table (column_id NULL = Tracker item).
 // ADR: docs/pocket/adr/2026-12-work-items-single-table.md.
-import { sql } from "kysely";
+import { type SqlBool, sql } from "kysely";
 import type { DBExecutor } from "../db/kysely.js";
 import { notArchived } from "./archived-projects.js";
 import { loadCardAssigneesForCards } from "./card-assignees.js";
@@ -195,13 +195,19 @@ export async function listMergedWorkItems(
 	workspaceId: number,
 	prefix: string,
 	q: string,
+	/** Only this project's, also while it is archived. */
+	projectId?: number,
 ) {
 	let query = selectWorkItemRows(dbExec)
 		.where("c.item_type", "=", "task")
 		.where("c.workspace_id", "=", workspaceId)
 		.where("c.deleted_at", "is", null)
 		.where("c.key_number", "is not", null)
-		.where(notArchived);
+		.where(
+			projectId === undefined
+				? notArchived
+				: sql<SqlBool>`c.project_id = ${projectId}`,
+		);
 
 	if (q) {
 		const pattern = `%${q}%`;

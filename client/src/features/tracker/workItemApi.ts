@@ -12,9 +12,14 @@ export function createWorkItemApi(request: ApiRequest) {
 				body: JSON.stringify(body),
 			}),
 
-		listWorkItems: (workspaceId: number, opts?: { q?: string }) => {
+		listWorkItems: (
+			workspaceId: number,
+			opts?: { q?: string; projectId?: number },
+		) => {
 			const params = new URLSearchParams();
 			if (opts?.q !== undefined) params.set("q", opts.q);
+			if (opts?.projectId !== undefined)
+				params.set("projectId", String(opts.projectId));
 			const query = params.toString();
 			return request<WorkItem[]>(
 				query

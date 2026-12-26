@@ -64,6 +64,11 @@ export const MAX_ID = 2_147_483_647;
 export const trackerIdParam = (message: string) =>
 	positiveIdParam(message).refine((id) => id <= MAX_ID, { error: message });
 
+/** `GET /work-items?projectId=` lists the tasks of one project only. */
+export const listProjectQuery = z.object({
+	projectId: trackerIdParam("projectId must be a valid project id").optional(),
+});
+
 export const projectIdParam = positiveIdParam("invalid project id");
 export const phaseIdParam = positiveIdParam("invalid phase id");
 export const nameField = trimmedRequired("name is required");

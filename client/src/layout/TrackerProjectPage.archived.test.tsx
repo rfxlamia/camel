@@ -29,9 +29,9 @@ vi.mock("../shared/WorkspaceContext", () => ({
 }));
 vi.mock("../shared/ToastContext", () => ({ useShowToast: () => showToast }));
 
+import TrackerProjectPage from "../pages/TrackerProjectPage";
 import { apiMock, resetApiMock } from "../shared/apiMock.test-support";
 import { makeProject } from "../shared/trackerFixtures.test-support";
-import TrackerProjectPage from "./TrackerProjectPage";
 
 const project = makeProject({ id: 1, name: "Old site" });
 const archived = { ...project, archivedAt: "2026-12-01T10:00:00Z" };

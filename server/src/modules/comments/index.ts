@@ -30,9 +30,12 @@ commentsRouter.get(
 		const cardId = cardIdFrom(req, res);
 		if (cardId === null) return;
 		const workspaceId = req.workspace!.workspaceId;
-		if (!(await requireBoardCard(db, workspaceId, cardId)))
-			return res.status(404).json({ error: "Not found" });
-		res.json({ comments: await listComments(db, workspaceId, cardId) });
+		const card = await requireBoardCard(db, workspaceId, cardId);
+		if (!card) return res.status(404).json({ error: "Not found" });
+		res.json({
+			comments: await listComments(db, workspaceId, cardId),
+			...(card.archived && { projectArchived: true }),
+		});
 	},
 );
 

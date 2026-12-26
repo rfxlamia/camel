@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from "react";
-import { ApiError } from "../../shared/apiRequest";
+import { ApiError, refusalMessage } from "../../shared/apiRequest";
 import {
 	isOwnCardVersion,
 	newestCardVersion,
@@ -10,7 +10,7 @@ import {
 export type ChecklistWriteOutcome<T> =
 	| { kind: "ok"; value: T }
 	/** The card changed elsewhere first (409); nothing was written. */
-	| { kind: "conflict" }
+	| { kind: "conflict"; message: string }
 	/** Dropped unsent because an earlier write in the queue hit a conflict. */
 	| { kind: "dropped" }
 	| { kind: "error" };
@@ -49,7 +49,10 @@ export function useChecklistWrites(cardId: number, cardVersion: number) {
 					} catch (error) {
 						if (error instanceof ApiError && error.status === 409) {
 							generationRef.current += 1;
-							return { kind: "conflict" };
+							return {
+								kind: "conflict",
+								message: refusalMessage(error) ?? CHECKLIST_CONFLICT_MESSAGE,
+							};
 						}
 						return { kind: "error" };
 					}
@@ -84,5 +87,5 @@ export function useChecklistWrites(cardId: number, cardVersion: number) {
 }
 
 /** Shown when a checklist write lost to a newer change of the card. */
-export const CHECKLIST_CONFLICT_MESSAGE =
+const CHECKLIST_CONFLICT_MESSAGE =
 	"Someone else changed this card. Showing the latest.";

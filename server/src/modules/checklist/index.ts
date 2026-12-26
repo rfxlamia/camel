@@ -82,7 +82,11 @@ checklistRouter.get(
 				const card = await requireBoardCard(trx, workspaceId, cardId);
 				if (!card) return null;
 				const items = await listChecklistItems(trx, workspaceId, cardId);
-				return { items, cardVersion: card.version };
+				return {
+					items,
+					cardVersion: card.version,
+					...(card.archived && { projectArchived: true }),
+				};
 			});
 		if (!found) return notFound(res);
 		res.json(found);

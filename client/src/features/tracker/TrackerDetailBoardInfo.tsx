@@ -29,13 +29,15 @@ export default function TrackerDetailBoardInfo({
 					</div>
 				)}
 			</dl>
-			<button
-				type="button"
-				onClick={onOpenBoard}
-				className="mt-3 font-medium text-primary-700 text-sm hover:text-primary-800"
-			>
-				Open on board
-			</button>
+			{!item.projectArchived && (
+				<button
+					type="button"
+					onClick={onOpenBoard}
+					className="mt-3 font-medium text-primary-700 text-sm hover:text-primary-800"
+				>
+					Open on board
+				</button>
+			)}
 		</section>
 	);
 }

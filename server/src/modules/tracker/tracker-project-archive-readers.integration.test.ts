@@ -278,6 +278,26 @@ run("an item of an archived project", () => {
 		);
 	});
 
+	it("says so with its comments and checklist, and one project can be listed", async () => {
+		const f = await twoProjects();
+		const answers = async () => [
+			(await h.get(`/cards/${f.board.id}/comments`)).body.projectArchived,
+			(await h.get(`/cards/${f.board.id}/checklist`)).body.projectArchived,
+		];
+		const listed = async (project: unknown) =>
+			(await h.get(`/work-items?projectId=${project}`)).body
+				.map(({ title }: { title: string }) => title)
+				.sort();
+		const own = ["Hidden Task", "Hidden finished", "Hidden loose"];
+		expect(await answers()).toEqual([undefined, undefined]);
+		expect(await listed(f.project)).toEqual(own);
+		await p.archived();
+		expect(await answers()).toEqual([true, true]);
+		expect(await listed(f.project)).toEqual(own);
+		expect(await listed(f.shown)).toEqual(["Shown Task"]);
+		expect((await h.get("/work-items?projectId=x")).status).toBe(400);
+	});
+
 	it("starts no Focus session, and one that runs can end", async () => {
 		const f = await twoProjects();
 		const started = await focus(f.board.id);

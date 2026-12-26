@@ -75,7 +75,11 @@ export default function TrackerDetailRail({
 	);
 
 	return (
-		<div className="order-first shrink-0 border-neutral-200 lg:order-none lg:w-[264px] lg:shrink-0 lg:border-l [&>aside]:lg:border-l-0 [&>aside]:lg:w-full">
+		// Everything here is a change, so an archived project (#564) disables it.
+		<fieldset
+			disabled={item.projectArchived}
+			className="order-first min-w-0 shrink-0 border-neutral-200 lg:order-none lg:w-[264px] lg:shrink-0 lg:border-l [&>aside]:lg:border-l-0 [&>aside]:lg:w-full"
+		>
 			<div className="border-neutral-200 border-b px-4 py-4 md:px-6 lg:border-b-0 lg:px-5 lg:pt-6 lg:pb-4">
 				<h2 className="font-medium text-xs text-neutral-500 uppercase tracking-[0.08em]">
 					Schedule
@@ -203,6 +207,6 @@ export default function TrackerDetailRail({
 				members={members}
 				onChange={onChange}
 			/>
-		</div>
+		</fieldset>
 	);
 }

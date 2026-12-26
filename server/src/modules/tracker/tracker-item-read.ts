@@ -11,12 +11,12 @@ import {
 	legacyTrackerItemResponse,
 	listMergedWorkItems,
 } from "../../lib/work-item-response.js";
-import { sendValidationError } from "../../validators/http.js";
+import { parseWith, sendValidationError } from "../../validators/http.js";
 import {
 	resolveWorkItemByKey,
 	workspacePrefix,
 } from "./tracker-item-route-helpers.js";
-import { parseTrackerKey } from "./tracker-schemas.js";
+import { listProjectQuery, parseTrackerKey } from "./tracker-schemas.js";
 
 export async function listTrackerItemsHandler(req: Request, res: Response) {
 	const { workspaceId } = req.workspace!;
@@ -24,8 +24,16 @@ export async function listTrackerItemsHandler(req: Request, res: Response) {
 	if (!prefix) return res.status(404).json({ error: "Not found" });
 
 	const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+	const project = parseWith(listProjectQuery, req.query);
+	if (!project.ok) return sendValidationError(res, project.body);
 	const start = performance.now();
-	const items = await listMergedWorkItems(db, workspaceId, prefix, q);
+	const items = await listMergedWorkItems(
+		db,
+		workspaceId,
+		prefix,
+		q,
+		project.data.projectId,
+	);
 	const ms = performance.now() - start;
 	recordListDuration(ms);
 	if (ms > WORK_ITEMS_LIST_THRESHOLD_MS) {

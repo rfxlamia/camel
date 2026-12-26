@@ -33,7 +33,7 @@ export function TaskSubtasks({
 	showEstimates,
 }: {
 	source: SubtaskSource;
-	task: { id: number; key: string };
+	task: Pick<WorkItem, "id" | "key" | "projectArchived">;
 	statuses?: TrackerVocabulary[];
 	className?: string;
 	/** Told how often the list was loaded, which each change repeats. */
@@ -95,19 +95,21 @@ export function TaskSubtasks({
 				statuses={statuses}
 				showEstimates={showEstimates}
 			/>
-			<form onSubmit={add} className="mt-2 flex items-center gap-2">
-				<Input
-					ref={inputRef}
-					aria-label="Add a Subtask"
-					placeholder="Add a Subtask"
-					value={title}
-					onChange={(event) => setTitle(event.target.value)}
-					className="min-w-0 flex-1"
-				/>
-				<button type="submit" className={buttonSecondaryClass}>
-					Add
-				</button>
-			</form>
+			{!task.projectArchived && (
+				<form onSubmit={add} className="mt-2 flex items-center gap-2">
+					<Input
+						ref={inputRef}
+						aria-label="Add a Subtask"
+						placeholder="Add a Subtask"
+						value={title}
+						onChange={(event) => setTitle(event.target.value)}
+						className="min-w-0 flex-1"
+					/>
+					<button type="submit" className={buttonSecondaryClass}>
+						Add
+					</button>
+				</form>
+			)}
 			{error && (
 				<p role="alert" className="mt-2 text-error-900 text-sm">
 					{error}

@@ -2,6 +2,7 @@ import { createTrackerApi } from "./trackerApi";
 import { createWorkItemApi } from "./workItemApi";
 
 export { addDays, mondayOf } from "../../shared/gantt/ganttDates";
+export { ArchivedItemNotice } from "./ArchivedItemNotice";
 export { ArchivedProjectNotice } from "./ArchivedProjectNotice";
 export { CustomizeColumnsButton } from "./CustomizeColumnsButton";
 export { ConvertProvider } from "./convertContext";

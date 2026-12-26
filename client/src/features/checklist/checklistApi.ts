@@ -12,9 +12,11 @@ const base = (workspaceId: number, cardId: number) =>
 export function createChecklistApi(request: ApiRequest) {
 	return {
 		listChecklistItems: (workspaceId: number, cardId: number) =>
-			request<{ items: ChecklistItem[]; cardVersion: number }>(
-				base(workspaceId, cardId),
-			),
+			request<{
+				items: ChecklistItem[];
+				cardVersion: number;
+				projectArchived?: boolean;
+			}>(base(workspaceId, cardId)),
 
 		addChecklistItem: (
 			workspaceId: number,

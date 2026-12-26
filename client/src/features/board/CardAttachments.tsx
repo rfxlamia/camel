@@ -46,6 +46,8 @@ export default function CardAttachments({
 	const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
 	const [deletingId, setDeletingId] = useState<number | null>(null);
 
+	/** The images of an archived project (#564) can only be looked at. */
+	const readOnly = card.projectArchived === true;
 	const total = attachmentCount(card);
 	const attachments = orderCardAttachments(card.attachments ?? []);
 
@@ -214,7 +216,7 @@ export default function CardAttachments({
 										}}
 									/>
 								</button>
-								{onDelete && (
+								{onDelete && !readOnly && (
 									<button
 										type="button"
 										onClick={() => setPendingDeleteId(attachment.id)}
@@ -230,17 +232,19 @@ export default function CardAttachments({
 					</ul>
 				)}
 
-				<div className="mt-3 flex flex-wrap items-center gap-2">
-					<button
-						ref={uploadTriggerRef}
-						type="button"
-						onClick={() => setUploadPopoverOpen(true)}
-						disabled={uploading || total >= MAX_ATTACHMENT_COUNT}
-						className="rounded-full border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
-					>
-						{uploading ? "Uploading…" : "Add images"}
-					</button>
-				</div>
+				{!readOnly && (
+					<div className="mt-3 flex flex-wrap items-center gap-2">
+						<button
+							ref={uploadTriggerRef}
+							type="button"
+							onClick={() => setUploadPopoverOpen(true)}
+							disabled={uploading || total >= MAX_ATTACHMENT_COUNT}
+							className="rounded-full border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
+						>
+							{uploading ? "Uploading…" : "Add images"}
+						</button>
+					</div>
+				)}
 
 				{batchMessage && (
 					<p

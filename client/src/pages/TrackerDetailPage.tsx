@@ -5,6 +5,7 @@ import { SubtaskCardSections, useBoard } from "../features/board";
 import FocusEntryButton from "../features/focus";
 import { StarButton } from "../features/starred";
 import {
+	ArchivedItemNotice,
 	TaskBreakdown,
 	TrackerChangelog,
 	TrackerDependencies,
@@ -80,6 +81,7 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 
 	const titleRef = useRef<HTMLTextAreaElement>(null);
 	const descriptionRef = useRef<HTMLTextAreaElement>(null);
+	const pageRef = useRef<HTMLDivElement>(null);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the draft text is the resize trigger, not a value the effect reads
 	useLayoutEffect(() => autoGrow(titleRef.current), [draft.title]);
@@ -89,7 +91,7 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 	const onDraftKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
 		if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
 			e.preventDefault();
-			saveDraft();
+			if (!item?.projectArchived) saveDraft();
 		}
 	};
 
@@ -119,28 +121,46 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 		);
 	}
 
+	const archived = item.projectArchived === true;
 	return (
-		<div className="min-h-full bg-white">
+		<div
+			ref={pageRef}
+			tabIndex={-1}
+			className="min-h-full bg-white focus:outline-none"
+		>
 			<TrackerDetailHeader
 				itemKey={item.key}
 				onBack={() => navigate("/tracker")}
 				actions={
-					<>
-						{!item.parent && (
-							<StarButton
-								kind="task"
-								targetId={item.id}
-								label={`task ${item.title}`}
+					!archived && (
+						<>
+							{!item.parent && (
+								<StarButton
+									kind="task"
+									targetId={item.id}
+									label={`task ${item.title}`}
+								/>
+							)}
+							<FocusEntryButton
+								source={item.source}
+								taskId={item.id}
+								taskKey={item.key}
 							/>
-						)}
-						<FocusEntryButton
-							source={item.source}
-							taskId={item.id}
-							taskKey={item.key}
-						/>
-					</>
+						</>
+					)
 				}
 			/>
+			{archived && (
+				<ArchivedItemNotice
+					workspaceId={activeWorkspaceId}
+					project={data.archivedProject}
+					onDone={async () => {
+						await data.reloadAll();
+						// The button that had focus is gone.
+						pageRef.current?.focus();
+					}}
+				/>
+			)}
 
 			<div
 				onFocusCapture={(event) => {
@@ -177,6 +197,7 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 							id="tracker-title"
 							ref={titleRef}
 							value={draft.title}
+							readOnly={archived}
 							rows={1}
 							onChange={(e) => data.setTitle(e.target.value)}
 							onKeyDown={(e) => {
@@ -197,10 +218,11 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 							id="tracker-description"
 							ref={descriptionRef}
 							value={draft.description}
+							readOnly={archived}
 							rows={3}
 							onChange={(e) => data.setDescription(e.target.value)}
 							onKeyDown={onDraftKeyDown}
-							placeholder="Add a description…"
+							placeholder={archived ? "No description" : "Add a description…"}
 							className="mt-4 min-h-24 w-full resize-none overflow-hidden border-0 bg-transparent text-[0.9375rem] text-neutral-700 leading-relaxed placeholder:text-neutral-400 focus:outline-none"
 						/>
 
@@ -210,7 +232,7 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 								saving={editing.saving}
 								canSave={draft.title.trim() !== ""}
 								onDiscard={discardDraft}
-								onSave={saveDraft}
+								onSave={archived ? undefined : saveDraft}
 							/>
 						)}
 
@@ -249,7 +271,8 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 							</div>
 						)}
 
-						{item.parent && item.source === "board" && (
+						{/* A Task's own are in the card panel, which an archived one has not. */}
+						{(item.parent || archived) && item.source === "board" && (
 							<div data-no-card-lease>
 								<SubtaskCardSections
 									key={item.id}
@@ -269,6 +292,8 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 				</div>
 
 				<TrackerDetailRail
+					// Mounted again when archived, so that no open picker stays.
+					key={archived ? "archived" : "live"}
 					workspaceId={activeWorkspaceId}
 					item={item}
 					startDate={draft.startDate}

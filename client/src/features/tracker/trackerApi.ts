@@ -8,10 +8,6 @@ import type {
 	TrackerVocabularyKind,
 	WorkItem,
 } from "../../types";
-import type {
-	ProjectDeletion,
-	ProjectDeletionChoices,
-} from "./projectDeletion";
 import type { ProjectView } from "./projectViewPrefs";
 import type {
 	ProjectManager,
@@ -131,23 +127,6 @@ export function createTrackerApi(request: ApiRequest) {
 		listTrackerProjects: (workspaceId: number) =>
 			request<TrackerProject[]>(`/workspaces/${workspaceId}/tracker/projects`),
 
-		listArchivedProjects: (workspaceId: number) =>
-			request<TrackerProject[]>(
-				`/workspaces/${workspaceId}/tracker/projects?archived=true`,
-			),
-
-		archiveTrackerProject: (workspaceId: number, id: number) =>
-			request<TrackerProject>(
-				`/workspaces/${workspaceId}/tracker/projects/${id}/archive`,
-				{ method: "POST" },
-			),
-
-		unarchiveTrackerProject: (workspaceId: number, id: number) =>
-			request<TrackerProject>(
-				`/workspaces/${workspaceId}/tracker/projects/${id}/unarchive`,
-				{ method: "POST" },
-			),
-
 		createTrackerProject: (
 			workspaceId: number,
 			body: { name: string; icon?: string | null },
@@ -212,21 +191,6 @@ export function createTrackerApi(request: ApiRequest) {
 				`/workspaces/${workspaceId}/tracker/projects/${id}/managers/${userId}`,
 				{ method: "DELETE" },
 			),
-
-		getTrackerProjectDeletion: (workspaceId: number, id: number) =>
-			request<ProjectDeletion>(
-				`/workspaces/${workspaceId}/tracker/projects/${id}/deletion`,
-			),
-
-		deleteTrackerProject: (
-			workspaceId: number,
-			id: number,
-			choices?: ProjectDeletionChoices,
-		) =>
-			request<void>(`/workspaces/${workspaceId}/tracker/projects/${id}`, {
-				method: "DELETE",
-				...(choices && { body: JSON.stringify(choices) }),
-			}),
 
 		createTrackerPhase: (
 			workspaceId: number,

@@ -193,7 +193,7 @@ export function useTrackerDetailEditing({
 					setSaveError(err.message);
 					return;
 				}
-				showToast(SAVE_FAILED_MESSAGE, "error");
+				showToast(refusalMessage(err) ?? SAVE_FAILED_MESSAGE, "error");
 			} finally {
 				setSaving(false);
 			}

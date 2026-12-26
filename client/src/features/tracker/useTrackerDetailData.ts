@@ -11,6 +11,7 @@ import {
 } from "./trackerDetailPatch";
 import type { LiveItemEvent } from "./trackerLiveItemEvent";
 import type { TrackerEvent, WorkItem } from "./trackerTypes";
+import { useArchivedProjects } from "./useArchivedProjects";
 import type { SubscribeLiveEvents } from "./useLiveItemSubscription";
 import { useReconnect } from "./useReconnect";
 import { useTrackerDetailCatalogs } from "./useTrackerDetailCatalogs";
@@ -43,6 +44,16 @@ export function useTrackerDetailData({
 	const [item, setItem] = useState<WorkItem | null>(null);
 	const [events, setEvents] = useState<TrackerEvent[]>([]);
 	const { reloadCatalogs, ...catalogs } = useTrackerDetailCatalogs(workspaceId);
+	// The rail names the project of an archived item (#564) too.
+	const { projects: archivedProjects } = useArchivedProjects({
+		workspaceId,
+		shown: item?.projectArchived === true,
+		subscribeTrackerEvents,
+		connectionRevision,
+	});
+	const archivedProject = item?.projectArchived
+		? archivedProjects?.find(({ id }) => id === item.projectId)
+		: undefined;
 	const [title, setTitle] = useState("");
 	const [description, setDescription] = useState("");
 	const [startDate, setStartDate] = useState("");
@@ -255,6 +266,10 @@ export function useTrackerDetailData({
 		itemRef,
 		events,
 		...catalogs,
+		projects: archivedProject
+			? [...catalogs.projects, archivedProject]
+			: catalogs.projects,
+		archivedProject,
 		loading,
 		draft: { title, description, startDate, endDate },
 		setTitle,
