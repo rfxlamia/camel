@@ -117,6 +117,26 @@ const columnOf = async (id: number) => (await h.stored(id)).column_id!;
 describe.skipIf(!process.env.RUN_INTEGRATION)(
 	"POST /trash/:key/restore",
 	() => {
+		it("appends a restored card when another card took its position", async () => {
+			await h.task("First");
+			const last = await h.task("Last");
+			const { column_id, position } = await h.stored(last.id);
+			await remove(last);
+			const replacement = await h.task("Replacement");
+			expect(await h.stored(replacement.id)).toMatchObject({
+				column_id,
+				position,
+			});
+
+			const after = await restored(last);
+			expect(after.column_id).toBe(column_id);
+			expect(after.position).toBeGreaterThan(position);
+			expect(await h.stored(replacement.id)).toMatchObject({
+				column_id,
+				position,
+			});
+		});
+
 		it("brings the same row back with its key and details, once", async () => {
 			const task = await h.task("Task");
 			await m.fill(task);
