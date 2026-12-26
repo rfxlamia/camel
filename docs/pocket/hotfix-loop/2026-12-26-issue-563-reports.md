@@ -13,7 +13,7 @@
 | AC | Statement | Status | Evidence |
 |---|---|---|---|
 | AC1 | **Project → Overview** shows the description, owner, members, dates, activity and progress, with Epic, sprint and phase summaries that link to their detail. A summary without data is left out or shows an empty state. | PASS | 3058b254 ProjectOverview 42 passed. Ardia: DW-7 → list&epic=63, Preparation → timeline, Launch week and Pilot → planning. |
-| AC2 | **Project → Reports** shows flow, workload, delivery and schedule of that project together, with links to the underlying items. Its numbers match the local summaries because they use the same calculations. | FAILING | 3058b254 Reports 6 passed. Ardia: Launch 0 of 2 tasks done, 2 tasks today, 0 tasks done per sprint, DW-1 5 days later on both Timeline and Reports. Support 1 done, 4d, 2d on Dashboard and Reports, workspace WIP 1 = Launch 1 and Support 0. Team Launch 3, Support 2. |
+| AC2 | **Project → Reports** shows flow, workload, delivery and schedule of that project together, with links to the underlying items. Its numbers match the local summaries because they use the same calculations. | PASS | 63f44e31 Reports 7 passed including item-only deletion. 3058b254 Reports 6 passed. Ardia: Launch 0 of 2 tasks done, 2 tasks today, 0 tasks done per sprint, DW-1 5 days later on both Timeline and Reports. Support 1 done, 4d, 2d on Dashboard and Reports, workspace WIP 1 = Launch 1 and Support 0. Team Launch 3, Support 2. |
 | AC3 | **Workspace → Team** holds Members, Workload and Availability across projects. | PASS | 3058b254 TeamPage 6 passed. Ardia: Members, Workload, Launch 3, Support 2, Availability. |
 | AC4 | Parts that depend on sprint planning or time estimates are hidden while the setting is off. Sprint history stays readable whenever it exists. | PASS | 3058b254 ProjectReports 6 passed. Support 33%, no sprint or estimate prompts. Pilot history read by member. |
 | AC5 | The new project views have their own link and take part in the shared default and the remembered view of #471. Existing links keep working. | PASS | 3058b254 useProjectView 30 passed. Ardia: reopened /projects/134?view=reports. |
@@ -133,3 +133,49 @@ make typecheck passed
   - Add a ?view=reports page test and remove unused storage helper re-exports.
   - Repeat the repro, focused tests, type and rule checks, CI and audit.
 - C5 DONE 63f44e31. node /tmp/563hunt/replay.cjs → 2 ... 0 in progress ... No assigned open items. (exit 0). make test-focused WORKSPACE=client FILE=src/features/tracker/ProjectReports.test.tsx → Tests  7 passed (7), before 1 failed. FILE=src/pages/TrackerProjectPage.test.tsx → Tests  196 passed (196). make check → Feature module check passed. make typecheck exit 0.
+
+- Final code 63f44e31, verification HEAD 83cf8051. Repeated all C4 commands plus RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-purge-copies.integration.test.ts. All 520 passed. Ardia on the isolated stack, same two fixtures: Support reopened at /projects/134?view=reports with 1 done, 4d, 2d, 0 in progress, 2 open, 33%. Launch: On track, 0 of 2 tasks done, 2 tasks today, Pilot 0, DW-1 5 days later. Matched Dashboard, Planning, Timeline and Team as above. Plain member: Save baseline false, Pilot task Moved to No sprint, PATCH /api/workspaces/1/tracker/projects/134/settings 403. Overview links included /projects/133?view=planning for Launch week. Code reviewer rechecked only the correction: REVIEW: PASS. The three notes (page routing, latest duration assertions, storage exports) are addressed.
+
+```
+features/tracker/ProjectOverview.test.tsx
+      Tests  42 passed (42)
+features/tracker/ProjectReports.test.tsx
+      Tests  7 passed (7)
+features/tracker/TrackerSprintReport.test.tsx
+      Tests  10 passed (10)
+features/tracker/TrackerSprintHealth.test.tsx
+      Tests  3 passed (3)
+features/tracker/TrackerSprintTrends.test.tsx
+      Tests  6 passed (6)
+features/tracker/TrackerBurndown.test.tsx
+      Tests  6 passed (6)
+features/tracker/TrackerEndedSprints.test.tsx
+      Tests  9 passed (9)
+features/tracker/TrackerBaselines.test.tsx
+      Tests  16 passed (16)
+features/tracker/TrackerProjectToolbar.test.tsx
+      Tests  5 passed (5)
+features/tracker/useProjectView.test.tsx
+      Tests  30 passed (30)
+features/tracker/trackerBaselineDiff.test.ts
+      Tests  11 passed (11)
+features/workload/TeamPage.test.tsx
+      Tests  6 passed (6)
+pages/TrackerProjectPage.test.tsx
+      Tests  196 passed (196)
+api.test.ts
+      Tests  67 passed (67)
+db/full-migration.integration
+      Tests  6 passed (6)
+modules/tracker/tracker-project-settings.integration
+      Tests  53 passed (53)
+modules/board/metrics-past.integration
+      Tests  16 passed (16)
+modules/board/metrics
+      Tests  21 passed (21)
+make check passed
+make typecheck passed
+      Tests  10 passed (10)
+
+```
+- Final independent audit, 83cf8051 (last code 63f44e31), CI 51965742298 ci-ok pass, UI 51965742343 pass. AC1 MET Overview and links, AC2 MET shared calculations and item-only refresh, AC3 MET cross-project Team, AC4 MET flags and readable sprint history, AC5 MET URLs, memory, shared defaults and compatibility, AC6 MET server authorization. No closing keywords in commits. AUDIT: PASS. Draft only per user.
