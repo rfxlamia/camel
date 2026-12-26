@@ -1,5 +1,6 @@
 // #557: the column a restored card goes to. This is the only part of a restore
 // that knows which columns a card may use.
+import { sql } from "kysely";
 import {
 	type ColumnStatusSlot,
 	firstColumnForSlot,
@@ -7,6 +8,7 @@ import {
 } from "../../core/column-status-map.js";
 import { checkWipLimit } from "../../core/wip.js";
 import type { DBTransaction } from "../../db/kysely.js";
+import { isArchivedWork } from "../../lib/archived-projects.js";
 import { getHumanColumns } from "../../lib/effective-workflow.js";
 import { statusIdOfSlot } from "../../lib/epic-state.js";
 import { validateSignableAssignee } from "../../lib/task-create-backlog.js";
@@ -89,6 +91,7 @@ export async function placeRestored(
 			.select("id")
 			.where("column_id", "=", id)
 			.where("item_type", "=", "task")
+			.where(sql<boolean>`NOT ${isArchivedWork("cards")}`)
 			.where("deleted_at", "is", null)
 			.execute();
 		const full = !checkWipLimit({

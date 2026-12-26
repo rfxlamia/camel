@@ -2572,10 +2572,13 @@ RETURNS boolean LANGUAGE sql STABLE AS $project_is_archived$
     WHERE p.id = project AND p.archived_at IS NOT NULL AND p.deleted_at IS NULL)
 $project_is_archived$;
 
+-- A change of a workspace column takes the hidden cards in it along: such a
+-- transaction sets `camel.archived_write` for itself.
 CREATE OR REPLACE FUNCTION refuse_archived(project INTEGER) RETURNS void
 LANGUAGE plpgsql AS $refuse_archived$
 BEGIN
-  IF project IS NOT NULL AND project_is_archived(project) THEN
+  IF project IS NOT NULL AND project_is_archived(project)
+     AND COALESCE(current_setting('camel.archived_write', true), '') <> 'on' THEN
     RAISE EXCEPTION 'project % is archived', project
       USING ERRCODE = 'check_violation', CONSTRAINT = 'project_archived';
   END IF;

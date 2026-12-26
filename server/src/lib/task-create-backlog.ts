@@ -2,6 +2,7 @@ import { sql } from "kysely";
 import { firstColumnForSlot } from "../core/column-status-map.js";
 import { checkWipLimit } from "../core/wip.js";
 import type { DBExecutor } from "../db/kysely.js";
+import { isArchivedWork } from "./archived-projects.js";
 import { getHumanColumns } from "./helpers.js";
 
 export const NO_BACKLOG_MESSAGE = "No Backlog column is configured";
@@ -47,6 +48,7 @@ export async function lockTaskBacklog(
 			.where("workspace_id", "=", workspaceId)
 			.where("column_id", "=", id)
 			.where("item_type", "=", "task")
+			.where(sql<boolean>`NOT ${isArchivedWork("cards")}`)
 			.where("deleted_at", "is", null)
 			.executeTakeFirstOrThrow();
 		if (

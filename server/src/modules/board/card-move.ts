@@ -5,11 +5,16 @@ import { columnStartsWork } from "../../core/column-status-map.js";
 import { doneAtOnMove } from "../../core/done-at-on-move.js";
 import { checkWipLimit } from "../../core/wip.js";
 import type { DBTransaction } from "../../db/kysely.js";
+import { isArchivedWork } from "../../lib/archived-projects.js";
 import { addCardAssignee } from "../../lib/card-assignees.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { hasSubtasks, lockParentToOpen } from "../../lib/work-item-subtasks.js";
-import { type MoveSibling, placeMovedCard } from "./card-move-position.js";
+import {
+	countedTasks,
+	type MoveSibling,
+	placeMovedCard,
+} from "./card-move-position.js";
 import { resolveMoveStatus } from "./card-move-status.js";
 import { lockBoardCard } from "./require-board-card.js";
 
@@ -107,7 +112,12 @@ export async function moveCard(
 		input.lanes?.get(toColumnId)?.filter((other) => other.id !== cardId) ??
 		(await trx
 			.selectFrom("cards")
-			.select(["id", "position", "item_type"])
+			.select([
+				"id",
+				"position",
+				"item_type",
+				isArchivedWork("cards").as("archived"),
+			])
 			.where("column_id", "=", toColumnId)
 			.where("workspace_id", "=", workspaceId)
 			.where("id", "<>", cardId)
@@ -118,20 +128,23 @@ export async function moveCard(
 			.execute());
 
 	const wip = checkWipLimit({
-		currentCount: siblings.filter((s) => s.item_type === "task").length,
+		currentCount: countedTasks(siblings),
 		wipLimit: target.wip_limit,
 		isSameColumn,
 	});
-	if (card.item_type === "task" && !wip.allowed)
+	if (card.item_type === "task" && !card.archived && !wip.allowed)
 		return { kind: "wip", reason: wip.reason };
 
 	const { position, rebalanced, order } = await placeMovedCard(trx, {
 		workspaceId,
 		columnId: toColumnId,
 		siblings,
-		moving: { id: cardId, item_type: card.item_type },
+		moving: { id: cardId, item_type: card.item_type, archived: card.archived },
 		index,
-		withSubtasks,
+		// A bulk move counts every card of the column.
+		shows: (other) =>
+			input.lanes !== undefined ||
+			(!other.archived && (withSubtasks || other.item_type === "task")),
 	});
 
 	if (destinationStatusId !== undefined) {
@@ -158,7 +171,9 @@ export async function moveCard(
 	input.lanes?.set(toColumnId, order);
 
 	let addedSignableAssignee: number | null = null;
+	// Nobody is put on work that cannot be seen or changed.
 	if (
+		!card.archived &&
 		target.is_signable &&
 		target.signable_assignee_id != null &&
 		!isSameColumn

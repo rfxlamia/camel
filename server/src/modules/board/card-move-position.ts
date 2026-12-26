@@ -7,20 +7,29 @@ import {
 import type { DBTransaction } from "../../db/kysely.js";
 import { batchUpdateCardPositions } from "./card-positions.js";
 
-export type MoveSibling = { id: number; position: number; item_type: string };
+export type MoveSibling = {
+	id: number;
+	position: number;
+	item_type: string;
+	/** Work of an archived project (#564): on no Board and in no WIP limit. */
+	archived: boolean;
+};
+
+/** The Tasks that a WIP limit counts. */
+export const countedTasks = (siblings: readonly MoveSibling[]) =>
+	siblings.filter((card) => card.item_type === "task" && !card.archived).length;
 
 /**
- * `index` counts the cards the Board shows. Without Subtasks (#476) it counts
- * Tasks, and the card goes right before the Task at that index, so hidden
- * Subtasks keep their place and never share a position with it.
+ * `index` counts the cards that `shows` accepts, and the card goes right before
+ * the one at that index, so hidden cards keep their place and never share a
+ * position with it.
  */
 function fullIndex(
 	siblings: readonly MoveSibling[],
 	index: number,
-	withSubtasks: boolean,
+	shows: (card: MoveSibling) => boolean,
 ): number {
-	if (withSubtasks) return index;
-	const next = siblings.filter((card) => card.item_type === "task")[index];
+	const next = siblings.filter(shows)[index];
 	return next ? siblings.indexOf(next) : siblings.length;
 }
 
@@ -36,11 +45,12 @@ export async function placeMovedCard(
 		siblings: readonly MoveSibling[];
 		moving: Omit<MoveSibling, "position">;
 		index: number;
-		withSubtasks: boolean;
+		/** Whether `index` counts this card: every one that the Board shows. */
+		shows: (card: MoveSibling) => boolean;
 	},
 ): Promise<{ position: number; rebalanced: boolean; order: MoveSibling[] }> {
 	const { siblings } = input;
-	const index = fullIndex(siblings, input.index, input.withSubtasks);
+	const index = fullIndex(siblings, input.index, input.shows);
 	const positionIn = (positions: number[]) => {
 		const { before, after } = neighborsAt(positions, index);
 		return positionBetween(before, after);

@@ -6,6 +6,7 @@ import {
 } from "../../core/column-status-map.js";
 import { formatCardKey } from "../../core/tracker-key.js";
 import type { DBTransaction } from "../../db/kysely.js";
+import { isArchivedWork } from "../../lib/archived-projects.js";
 import type { HumanColumn } from "../../lib/helpers.js";
 import { previewToken } from "../../lib/project-move-read.js";
 
@@ -27,6 +28,7 @@ async function readCards(
 			"w.name as workspace_name",
 			"st.category",
 			"st.slot",
+			isArchivedWork("c").as("archived"),
 		])
 		.where("c.workspace_id", "=", workspaceId)
 		.where("c.column_id", "=", columnId)
@@ -58,6 +60,8 @@ async function readCards(
 			version: row.version,
 			canceled: row.category === "canceled" || row.slot === "canceled",
 			holdsSubtasks: parents.has(row.id),
+			/** Work of an archived project (#564), which has to move along. */
+			archived: row.archived,
 		})),
 		subtasks: subtasks.map(({ id, version }) => ({ id, version })),
 	};

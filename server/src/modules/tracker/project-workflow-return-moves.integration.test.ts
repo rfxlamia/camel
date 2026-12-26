@@ -125,7 +125,7 @@ async function statementsOf(work: () => Promise<unknown>) {
 
 /** The statement that locks every other card of a destination column. */
 const SIBLING_LOCK =
-	/^select "id", "position", "item_type" from "cards" .* for update$/;
+	/^select "id", "position", "item_type", EXISTS .* for update$/s;
 
 const order = async (column: number) =>
 	(
