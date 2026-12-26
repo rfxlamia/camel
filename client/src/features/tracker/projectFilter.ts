@@ -9,6 +9,16 @@ export function parseIdFilter(param: string | null): IdFilter | null {
 	return param !== null && /^[1-9]\d*$/.test(param) ? Number(param) : null;
 }
 
+/** The valid values of a comma-separated list, each once. */
+export const parseIdFilters = (param: string | null): IdFilter[] => [
+	...new Set(
+		(param ?? "")
+			.split(",")
+			.map(parseIdFilter)
+			.filter((value) => value !== null),
+	),
+];
+
 /** True when an id passes the filter; a missing filter passes all. */
 export const matchesId = (
 	id: number | null | undefined,

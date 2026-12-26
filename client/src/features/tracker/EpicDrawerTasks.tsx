@@ -10,7 +10,7 @@ import type { TrackerVocabulary, WorkItem } from "./trackerTypes";
 
 const SHOWN = 6;
 
-function progressText(progress: RollupResult) {
+export function progressText(progress: RollupResult) {
 	if (progress.kind === "no-tasks") return "No tasks yet";
 	if (progress.kind === "no-active-work") return "No active work";
 	const { completed, total } = progress;
@@ -24,6 +24,7 @@ export function EpicDrawerTasks({
 	statuses,
 	showEstimates,
 	onAddTask,
+	onShowInPlanning,
 }: {
 	progress: RollupResult;
 	items: WorkItem[];
@@ -31,6 +32,7 @@ export function EpicDrawerTasks({
 	showEstimates: boolean;
 	/** Left out for an Epic that takes no more Tasks. */
 	onAddTask?: () => void;
+	onShowInPlanning: () => void;
 }) {
 	const [all, setAll] = useState(false);
 	const shown = all ? items : items.slice(0, SHOWN);
@@ -86,6 +88,13 @@ export function EpicDrawerTasks({
 						Add task
 					</button>
 				)}
+				<button
+					type="button"
+					onClick={onShowInPlanning}
+					className={`${buttonGhostClass} any-pointer-coarse:min-h-11`}
+				>
+					Show in Planning
+				</button>
 			</div>
 		</section>
 	);

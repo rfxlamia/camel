@@ -14,6 +14,9 @@ vi.mock("../../api", async () =>
 );
 const showToast = vi.fn();
 const onAddTask = vi.fn();
+vi.mock("../../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ user: { id: 3 }, activeWorkspaceId: 7 }),
+}));
 vi.mock("../../shared/ToastContext", () => ({
 	useShowToast: () => showToast,
 }));
@@ -78,7 +81,6 @@ function Harness({ items }: { items: WorkItem[] }) {
 			project={project}
 			projects={[]}
 			items={items}
-			onAddSprintTask={vi.fn()}
 			onMoveTask={vi.fn()}
 			onReload={vi.fn()}
 			itemsByPhase={
@@ -184,7 +186,7 @@ describe("TrackerPlanningPanel Epic", () => {
 		for (const name of [/^CA-40/, /^CA-41/])
 			fireEvent.click(screen.getByRole("button", { name }));
 		fireEvent.click(screen.getByRole("button", { name: "Add task to CA-40" }));
-		expect(onAddTask).toHaveBeenCalledWith(40);
+		expect(onAddTask).toHaveBeenCalledWith(null, 40);
 		expect(
 			screen.queryByRole("button", { name: "Add task to CA-41" }),
 		).toBeNull();
@@ -301,7 +303,7 @@ describe("TrackerPlanningPanel details", () => {
 				name: "Add task",
 			}),
 		);
-		await waitFor(() => expect(onAddTask).toHaveBeenCalledWith(40));
+		await waitFor(() => expect(onAddTask).toHaveBeenCalledWith(null, 40));
 		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 
@@ -318,5 +320,109 @@ describe("TrackerPlanningPanel details", () => {
 		expect(showToast.mock.calls).toEqual([
 			["That epic is no longer in this project."],
 		]);
+	});
+});
+
+describe("TrackerPlanningPanel Epic filter (#602)", () => {
+	const trigger = () => screen.getByRole("button", { name: /^Filter by epic/ });
+	const click = (name: string) =>
+		fireEvent.click(screen.getByRole("button", { name }));
+	const offline = () =>
+		apiMock.updateTrackerEpic.mockRejectedValue(new Error("offline"));
+	beforeEach(() => {
+		localStorage.clear();
+		stored.push(makeEpic({ id: 41, title: "Dark theme", state: "done" }));
+	});
+
+	async function manage() {
+		await open([task(1, done), task(2, todo)]);
+		fireEvent.click(trigger());
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Manage epics" }),
+		);
+		return within(await screen.findByRole("dialog", { name: "Manage epics" }));
+	}
+	const type = (value: string) =>
+		fireEvent.change(screen.getByLabelText("Title"), { target: { value } });
+
+	it("lists all Epics with state and progress, and searches them", async () => {
+		const list = await manage();
+		expect(list.getAllByRole("listitem").map((row) => row.textContent)).toEqual(
+			["CheckoutCA-40Planned1 of 2 tasks", "Dark themeCA-41DoneNo tasks yet"],
+		);
+		fireEvent.change(list.getByLabelText("Search epics"), {
+			target: { value: "ca-41" },
+		});
+		expect(list.getAllByRole("listitem")).toHaveLength(1);
+	});
+
+	it("opens an Epic from the list and comes back to it", async () => {
+		const list = await manage();
+		fireEvent.click(list.getByRole("button", { name: /^Checkout/ }));
+		await screen.findByRole("dialog", { name: "CA-40" });
+		click("Back to all epics");
+		await screen.findByRole("dialog", { name: "Manage epics" });
+		expect(document.activeElement?.textContent).toContain("Checkout");
+		click("Close");
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(document.activeElement).toBe(trigger());
+	});
+
+	it("asks before Back to the list drops a text", async () => {
+		const list = await manage();
+		fireEvent.click(list.getByRole("button", { name: /^Checkout/ }));
+		await screen.findByRole("dialog", { name: "CA-40" });
+		offline();
+		type("Fast checkout");
+		click("Back to all epics");
+		await screen.findByRole("dialog", { name: "Leave with unsaved changes?" });
+		expect(screen.queryByRole("dialog", { name: "Manage epics" })).toBeNull();
+	});
+
+	it("saves, closes and filters on Show in Planning", async () => {
+		apiMock.updateTrackerEpic.mockImplementation(
+			async (_ws, _id, { version, ...changes }) => {
+				stored = [
+					{ ...stored[0], ...changes, version: version + 1 },
+					stored[1],
+				];
+				return stored[0];
+			},
+		);
+		const epic = await open();
+		fireEvent.click(epic.getByRole("button", { name: /Checkout/ }));
+		fireEvent.click(epic.getByRole("button", { name: /^Open details/ }));
+		await screen.findByRole("dialog", { name: "CA-40" });
+		type("Fast checkout");
+		click("Show in Planning");
+		await waitFor(() => expect(trigger().textContent).toBe("Fast checkout"));
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("filters after Discard changes too", async () => {
+		const epic = await open();
+		fireEvent.click(epic.getByRole("button", { name: /Checkout/ }));
+		fireEvent.click(epic.getByRole("button", { name: /^Open details/ }));
+		await screen.findByRole("dialog", { name: "CA-40" });
+		offline();
+		type("Fast checkout");
+		click("Show in Planning");
+		await screen.findByRole("dialog", { name: "Leave with unsaved changes?" });
+		expect(trigger().textContent).toBe("All epics");
+		click("Discard changes");
+		await waitFor(() => expect(trigger().textContent).toBe("Checkout"));
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("gives the focus back to the trigger after New epic from the picker", async () => {
+		await open();
+		fireEvent.click(trigger());
+		const picker = within(
+			await screen.findByRole("dialog", { name: "Filter by epic" }),
+		);
+		fireEvent.click(picker.getByRole("button", { name: "New epic" }));
+		await screen.findByRole("dialog", { name: "New epic" });
+		click("Close");
+		expect(document.activeElement).toBe(trigger());
 	});
 });

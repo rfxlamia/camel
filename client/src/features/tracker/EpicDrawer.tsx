@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import {
 	type KeyboardEvent,
 	type RefObject,
@@ -7,17 +8,17 @@ import {
 	useState,
 } from "react";
 import { useBlocker } from "react-router";
-import { buttonSecondaryClass } from "../../shared/atomClasses";
+import {
+	buttonGhostClass,
+	buttonSecondaryClass,
+} from "../../shared/atomClasses";
 import { ModalDialog } from "../../shared/ModalDialog";
 import { rollup } from "../../shared/trackerRollup";
 import { FormField, Input, Select, Textarea } from "../../shared/ui";
 import { EpicActionsMenu } from "./EpicActionsMenu";
 import { EpicDrawerTasks } from "./EpicDrawerTasks";
+import { EpicLeaveDialog } from "./EpicLeaveDialog";
 import { canOfferDone, EPIC_STATES } from "./epicState";
-import {
-	primaryButtonClass,
-	secondaryButtonClass,
-} from "./trackerDialogButtons";
 import type {
 	EpicState,
 	TrackerEpic,
@@ -41,6 +42,10 @@ interface Props {
 	onAddTask: () => void;
 	/** The same for a move to another project (#478). */
 	onMove: (epic: TrackerEpic, project: TrackerProject) => void;
+	/** Filters Planning to this Epic, after the drawer closed. */
+	onShowInPlanning: () => void;
+	/** Back to the list the Epic was chosen from. */
+	onBack?: () => void;
 	onClose: () => void;
 	returnFocusRef?: RefObject<HTMLElement | null>;
 }
@@ -63,6 +68,8 @@ export function EpicDrawer({
 	save,
 	onAddTask,
 	onMove,
+	onShowInPlanning,
+	onBack,
 	onClose,
 	returnFocusRef,
 }: Props) {
@@ -70,7 +77,6 @@ export function EpicDrawer({
 	const progress = rollup(items);
 	const draft = useEpicDraft(epic, save);
 	const { values, saving, unsaved, error, titleMissing } = draft;
-	const keepRef = useRef<HTMLButtonElement>(null);
 	const exitRef = useRef<Exit | null>(null);
 	const [asking, setAsking] = useState(false);
 
@@ -150,6 +156,16 @@ export function EpicDrawer({
 					/>
 				}
 			>
+				{onBack && (
+					<button
+						type="button"
+						onClick={() => void leave({ go: onBack })}
+						className={`${buttonGhostClass} mt-2 -ml-2 self-start any-pointer-coarse:min-h-11`}
+					>
+						<ArrowLeft size={14} aria-hidden />
+						Back to all epics
+					</button>
+				)}
 				<div className="mt-4 flex flex-col gap-4 pb-6">
 					<FormField
 						id={`${id}-title`}
@@ -215,6 +231,7 @@ export function EpicDrawer({
 						onAddTask={
 							values.state === "done" ? undefined : () => closeAnd(onAddTask)
 						}
+						onShowInPlanning={() => closeAnd(onShowInPlanning)}
 					/>
 				</div>
 				<div className="sticky -bottom-4 -mx-4 mt-auto -mb-4 flex min-h-14 items-center justify-between gap-3 border-line border-t bg-elevated px-4 py-2 text-sm">
@@ -239,36 +256,16 @@ export function EpicDrawer({
 				</div>
 			</ModalDialog>
 			{asking && (
-				<ModalDialog
-					title="Leave with unsaved changes?"
-					busy={false}
-					onClose={() => settle("stay")}
-					initialFocusRef={keepRef}
-				>
-					<p className="mt-2 text-muted text-sm">
-						{error ?? (titleMissing ? TITLE_MISSING : "Something isn't saved.")}
-					</p>
-					<div className="mt-4 flex flex-wrap justify-end gap-2">
-						<button
-							type="button"
-							onClick={() => {
-								draft.discard();
-								settle("go");
-							}}
-							className={secondaryButtonClass}
-						>
-							Discard changes
-						</button>
-						<button
-							ref={keepRef}
-							type="button"
-							onClick={() => settle("stay")}
-							className={primaryButtonClass}
-						>
-							Keep editing
-						</button>
-					</div>
-				</ModalDialog>
+				<EpicLeaveDialog
+					reason={
+						error ?? (titleMissing ? TITLE_MISSING : "Something isn't saved.")
+					}
+					onStay={() => settle("stay")}
+					onDiscard={() => {
+						draft.discard();
+						settle("go");
+					}}
+				/>
 			)}
 		</>
 	);

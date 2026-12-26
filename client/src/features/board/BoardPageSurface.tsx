@@ -43,6 +43,7 @@ export function BoardPageSurface({
 		canManage?: boolean;
 		/** Shows only this Epic's tasks, or those without one (#475). */
 		epic?: EpicFilter | null;
+		newTaskEpicId?: number;
 		/** Shows only this sprint's tasks, or those without one (#409). */
 		sprint?: SprintFilter | null;
 		/** The project's tasks that have no column. */
@@ -160,7 +161,7 @@ export function BoardPageSurface({
 		board,
 		showToast,
 		projectId,
-		epicId: typeof epic === "number" ? epic : undefined,
+		epicId: project?.newTaskEpicId,
 		sprintId: typeof sprint === "number" ? sprint : undefined,
 	});
 	const onSetUpColumns = () => {

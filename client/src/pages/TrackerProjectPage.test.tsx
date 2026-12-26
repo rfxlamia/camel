@@ -2637,6 +2637,26 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
 	});
 
+	it("keeps several Epics for Planning and shows all tasks elsewhere (#602)", async () => {
+		open("/projects/1?view=list&epic=40,41");
+		expect((await filterField()).value).toBe("");
+		expect(shownTasks()).toEqual(ALL);
+		view("Planning");
+		screen.getByRole("button", { name: "Filter by epic: 2 epics" });
+	});
+
+	it("starts a task outside a Done Epic (#602)", async () => {
+		open("/projects/1?view=board&epic=41");
+		const column = await screen.findByRole("region", { name: "Ready" });
+		apiMock.createCard.mockResolvedValue(board);
+		fireEvent.click(within(column).getByRole("button", { name: /add/i }));
+		const title = await within(column).findByRole("combobox");
+		fireEvent.change(title, { target: { value: "Pay" } });
+		fireEvent.keyDown(title, { key: "Enter" });
+		await waitFor(() => expect(apiMock.createCard).toHaveBeenCalled());
+		expect(apiMock.createCard.mock.lastCall?.[1]).not.toHaveProperty("epicId");
+	});
+
 	it("shows the tasks without an Epic on Board, List and Timeline", async () => {
 		open("/projects/1?epic=none");
 		await filterField();

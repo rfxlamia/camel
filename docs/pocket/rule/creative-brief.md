@@ -263,7 +263,7 @@ States, defined once in `fieldClass` and `chipClass`:
 - **Field text:** 14px (`text-sm`) with a pointer; on touch screens (coarse pointers) the base size, 16px in Pastel and 17px in Apple, so iOS Safari does not zoom in when a field gets focus.
 - **Field disabled:** `bg-subtle`, `border-line`, `text-disabled`, not-allowed cursor. A readOnly field marked `aria-disabled` (kept focusable, e.g. a list at its limit) gets the same background, text and cursor, and no hover border.
 - **Chip:** neutral tone `bg-subtle text-content`, hover `bg-contrast`; a caller tone (a label colour) replaces it. Selected adds `ring-2 ring-content` and a check icon, so selection never rests on colour alone. Focus uses the `outline-focus` ring; press scales to .97 (off with reduced motion).
-- **Select:** the native `<select>` (keyboard and mobile pickers stay native) with one shared chevron. Searchable pickers stay on the Tracker property picker; no new searchable picker.
+- **Select:** the native `<select>` (keyboard and mobile pickers stay native) with one shared chevron. Searchable pickers stay on the Tracker property picker; no new searchable picker. One exception: Planning's Epic filter (#602) uses checkboxes, because each Epic needs its own details button and a listbox option cannot hold one.
 - **Field shell:** `fieldShellClass` puts the field look (border, radius, background, hover, focus) on a wrapper whose own input stays borderless, for token or combobox fields such as the assignee picker. It is at least 40px tall and shows focus while anything inside has focus.
 - **FormField:** label (`text-sm`, weight 600, `text-label`; can be visually hidden), optional hint (`text-muted`) and error (`text-error-500`) under the field.
 

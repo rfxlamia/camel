@@ -41,7 +41,7 @@ export default function TrackerProjectPage() {
 	const [createIn, setCreateIn] = useState<{
 		phaseId: number | null;
 		epicId?: number;
-		sprint?: { id: number; name: string };
+		sprint?: { id: number; name: string } | null;
 	} | null>(null);
 	const projectId = Number(projectIdParam);
 	const validId =
@@ -174,7 +174,7 @@ export default function TrackerProjectPage() {
 					className={`@container/project flex flex-col ${view === "board" ? "" : "grow"}`}
 				>
 					<div
-						className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" || view === "planning" ? "grow grid-rows-[auto_1fr]" : ""}`}
+						className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" ? "grow grid-rows-[auto_1fr]" : view === "planning" ? "grow grid-rows-[auto_auto_1fr] @min-[48rem]/project:grid-rows-[auto_1fr]" : ""}`}
 					>
 						<TrackerProjectToolbar
 							view={view}
@@ -183,7 +183,7 @@ export default function TrackerProjectPage() {
 							epicFilter={epicFilter}
 							sprintFilter={sprintFilter}
 							hasTasks={projectItems.length > 0}
-							onAddTask={() => openCreateTask(null, epicFilter.epic?.id)}
+							onAddTask={() => openCreateTask(null, epicFilter.newTaskEpicId)}
 						/>
 
 						{view === "timeline" && (
@@ -195,7 +195,7 @@ export default function TrackerProjectPage() {
 								onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
 								onReschedule={data.rescheduleItem}
 								onReload={loadData}
-								onAddTask={() => openCreateTask(null, epicFilter.epic?.id)}
+								onAddTask={() => openCreateTask(null, epicFilter.newTaskEpicId)}
 							/>
 						)}
 						{view === "planning" && (
@@ -209,12 +209,11 @@ export default function TrackerProjectPage() {
 								statuses={statuses}
 								epics={epics}
 								projectSprints={sprints}
-								onAddSprintTask={(sprint) =>
-									setCreateIn({ phaseId: null, sprint: sprint ?? undefined })
-								}
 								onMoveTask={data.moveTask}
 								onReload={loadData}
-								onAddTask={(epicId) => setCreateIn({ phaseId: null, epicId })}
+								onAddTask={(sprint, epicId) =>
+									setCreateIn({ phaseId: null, epicId, sprint })
+								}
 							/>
 						)}
 						{view === "reports" && (
@@ -262,6 +261,7 @@ export default function TrackerProjectPage() {
 								id: project.id,
 								canManage: project.canManage,
 								epic: epicFilter.filter,
+								newTaskEpicId: epicFilter.newTaskEpicId,
 								sprint: sprintFilter.filter,
 								unplaced: epicFilter.items.filter(
 									(i) => i.source === "tracker",
@@ -289,7 +289,7 @@ export default function TrackerProjectPage() {
 						defaultProjectId={project.id}
 						defaultPhaseId={createIn.phaseId}
 						defaultEpicId={createIn.epicId}
-						defaultSprint={createIn.sprint}
+						defaultSprint={createIn.sprint ?? undefined}
 						onClose={() => setCreateIn(null)}
 						onCreated={() => void loadData()}
 					/>

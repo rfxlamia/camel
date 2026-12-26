@@ -18,3 +18,7 @@ export function canOfferDone(epic: TrackerEpic, progress: RollupResult) {
 		(progress.kind === "percent" && progress.completed > 0)
 	);
 }
+
+/** The Epic a new Task may start in; a Done one takes no more. */
+export const newTaskEpicId = (epic: TrackerEpic | undefined) =>
+	epic && epic.state !== "done" ? epic.id : undefined;
