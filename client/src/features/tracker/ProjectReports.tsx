@@ -2,11 +2,18 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api";
 import { linkClass } from "../../shared/atomClasses";
+import { formatDueRange } from "../../shared/boardViewUtils";
 import { formatDuration } from "../../shared/formatting";
+import { rollup } from "../../shared/trackerRollup";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { workItemSourcePath } from "../../shared/workItemPath";
 import { workloadApi } from "../workload";
+import { TrackerBaselines } from "./TrackerBaselines";
+import { TrackerEndedSprints } from "./TrackerEndedSprints";
+import TrackerProgressBar from "./TrackerProgressBar";
+import { TrackerRunningSprintFigures } from "./TrackerRunningSprintFigures";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
+import type { useProjectSprints } from "./useProjectSprints";
 import type { TrackerProjectData } from "./useTrackerProjectData";
 
 async function figures(workspaceId: number, projectId: number) {
@@ -131,12 +138,24 @@ function FlowAndWorkload({
 
 export function ProjectReports({
 	data,
+	sprints,
 }: {
-	data: Pick<TrackerProjectData, "project" | "projectItems">;
+	sprints: Pick<
+		ReturnType<typeof useProjectSprints>,
+		"sprints" | "loaded" | "failed" | "reload"
+	>;
+	data: Pick<
+		TrackerProjectData,
+		"project" | "projectItems" | "itemsByPhase" | "loadData"
+	>;
 }) {
 	const { activeWorkspaceId: workspaceId } = useWorkspace();
 	const { project, projectItems: items } = data;
 	if (!project || workspaceId === null) return null;
+	const running = project.sprintsEnabled
+		? sprints.sprints.find((s) => s.state === "running")
+		: undefined;
+	const hasHistory = sprints.sprints.some((s) => s.state === "ended");
 	return (
 		<section
 			aria-label="Project reports"
@@ -147,6 +166,71 @@ export function ProjectReports({
 				workspaceId={workspaceId}
 				project={project}
 			/>
+			<section className="min-w-0">
+				<div className="mb-3 flex items-center justify-between gap-2">
+					<h2 className="font-semibold text-strong">Delivery</h2>
+					{(project.sprintsEnabled || hasHistory) && (
+						<Link className={linkClass} to="?view=planning">
+							Planning
+						</Link>
+					)}
+				</div>
+				<TrackerProgressBar rollup={rollup(items)} />
+				{sprints.failed ? (
+					<p role="alert">
+						Couldn’t load sprints.{" "}
+						<button
+							className={linkClass}
+							type="button"
+							onClick={() => void sprints.reload()}
+						>
+							Retry sprints
+						</button>
+					</p>
+				) : (
+					!sprints.loaded && <p role="status">Loading sprints…</p>
+				)}
+				{running && (
+					<div
+						key={running.id}
+						className="mt-4 rounded-lg border border-line p-4"
+					>
+						<h3 className="font-semibold wrap-anywhere">{running.name}</h3>
+						<TrackerRunningSprintFigures
+							workspaceId={workspaceId}
+							sprint={running}
+							signals={[project, items, running.version]}
+							showCapacity={false}
+						/>
+					</div>
+				)}
+				<TrackerEndedSprints
+					workspaceId={workspaceId}
+					sprints={sprints.sprints}
+					estimatesOn={project.timeEstimatesEnabled ?? false}
+				/>
+			</section>
+			<section className="min-w-0">
+				<div className="mb-3 flex items-center justify-between gap-2">
+					<h2 className="font-semibold text-strong">Schedule</h2>
+					<Link className={linkClass} to="?view=timeline">
+						Timeline
+					</Link>
+				</div>
+				<p className="mb-3">
+					{formatDueRange(project.startDate, project.endDate) ??
+						"No project dates set."}
+				</p>
+				<div className="-mx-4 md:-mx-6">
+					<TrackerBaselines
+						key={project.id}
+						workspaceId={workspaceId}
+						project={project}
+						itemsByPhase={data.itemsByPhase}
+						onReload={data.loadData}
+					/>
+				</div>
+			</section>
 			<section>
 				<h2 className="mb-3 font-semibold text-strong">Project items</h2>
 				{items.length === 0 ? (

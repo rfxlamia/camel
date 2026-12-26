@@ -43,14 +43,13 @@ export default function TrackerProjectPage() {
 		sprint?: { id: number; name: string };
 	} | null>(null);
 	const projectId = Number(projectIdParam);
-	const projectIdValid = Number.isInteger(projectId) && projectId > 0;
+	const validId =
+		Number.isInteger(projectId) && projectId > 0 ? projectId : null;
 
-	const { collapsedKeys, togglePhase } = useCollapsedPhases(
-		projectIdValid ? projectId : null,
-	);
+	const { collapsedKeys, togglePhase } = useCollapsedPhases(validId);
 	const data = useTrackerProjectData({
 		workspaceId: activeWorkspaceId,
-		projectId: projectIdValid ? projectId : null,
+		projectId: validId,
 		showToast,
 		subscribeTrackerEvents,
 		subscribeCardEvents,
@@ -99,7 +98,7 @@ export default function TrackerProjectPage() {
 
 	if (activeWorkspaceId === null) return null;
 
-	if (!projectIdValid) {
+	if (validId === null) {
 		return (
 			<TrackerProjectNotice
 				kind="not-found"
@@ -216,7 +215,9 @@ export default function TrackerProjectPage() {
 								onAddTask={(epicId) => setCreateIn({ phaseId: null, epicId })}
 							/>
 						)}
-						{view === "reports" && <ProjectReports data={data} />}
+						{view === "reports" && (
+							<ProjectReports data={data} sprints={sprints} />
+						)}
 						{view === "overview" && (
 							<div className="col-span-full min-w-0">
 								<ProjectOverview

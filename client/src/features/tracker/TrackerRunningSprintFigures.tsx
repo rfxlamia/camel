@@ -7,7 +7,9 @@ export function TrackerRunningSprintFigures({
 	workspaceId,
 	sprint,
 	signals,
+	showCapacity = true,
 }: {
+	showCapacity?: boolean;
 	workspaceId: number;
 	sprint: TrackerSprint;
 	/** What the figures depend on; a change loads them again. */
@@ -16,6 +18,7 @@ export function TrackerRunningSprintFigures({
 	return (
 		<>
 			<TrackerSprintReport
+				showCapacity={showCapacity}
 				workspaceId={workspaceId}
 				sprintId={sprint.id}
 				signals={signals}
