@@ -287,3 +287,168 @@ run("copies of a purged card", () => {
 		await applySchema(scratch.client);
 	});
 });
+
+run("what stays beside a purged card", () => {
+	const day = 86_400_000;
+	const then = Date.now() - 40 * day;
+	const iso = (ms: number) => new Date(ms).toISOString();
+	const deletedAt = (id: number, ms: number) =>
+		q("UPDATE cards SET deleted_at = $1 WHERE id = $2", [iso(ms), id]);
+	const old = async (title: string, ms: number | null) => {
+		const [row] = await entry(
+			null,
+			"delete",
+			{ cardTitle: title },
+			ms === null ? null : iso(ms),
+		).then(() => q("SELECT max(id) AS id FROM card_events"));
+		return row.id as number;
+	};
+	const payloads = async (ids: number[]) =>
+		(
+			await q(
+				"SELECT payload FROM card_events WHERE id = ANY($1) ORDER BY id",
+				[ids],
+			)
+		).map((row: any) => row.payload);
+	const elsewhere = async () =>
+		(
+			await q(
+				"INSERT INTO workspaces (name, owner_user_id) VALUES ('Other', $1) RETURNING id",
+				[h.fx.member.id],
+			)
+		)[0].id as number;
+
+	it("removes the title of a deletion written a moment after it", async () => {
+		const gone = await card("Secret old");
+		await deletedAt(gone, then);
+		const count = () =>
+			db.transaction().execute((trx) => countCopies(trx, [gone]));
+		const own = (await count()).activityEntries;
+		const late = await old("Secret old", then + 20);
+		expect((await count()).activityEntries).toBe(own + 1);
+		await purgeTrash();
+		expect(await payloads([late])).toEqual([{}]);
+	});
+
+	it("keeps the late entries that are not the purged card's", async () => {
+		const gone = await card("Same");
+		const back = await card("Same");
+		const live = await card("Live");
+		await deletedAt(gone, then);
+		await q("UPDATE cards SET old_deleted_at = $1 WHERE id = $2", [
+			iso(then + 40),
+			back,
+		]);
+		await q(
+			`INSERT INTO card_flow_absences (card_id, workspace_id, created_at, left_at, returned_at)
+			VALUES ($1, $2, $3, $3, now())`,
+			[back, h.fx.workspaceId, iso(then + 50)],
+		);
+		const stay = [
+			await old("Another", then + 30),
+			await old("Same", then + 2 * day),
+			await old("Same", then - 20),
+			await old("Same", then + 40),
+			await old("Same", then + 50),
+		];
+		await entry(
+			null,
+			"delete",
+			{ cardId: live, cardTitle: "Same" },
+			iso(then + 20),
+		);
+		await q(
+			`INSERT INTO card_events (workspace_id, actor_id, event_type, payload, created_at)
+			VALUES ($1, $2, 'delete', '{"cardTitle":"Same"}', $3)`,
+			[await elsewhere(), h.fx.member.id, iso(then + 20)],
+		);
+		const all = () =>
+			q(
+				"SELECT * FROM card_events WHERE card_id IS NULL AND event_type = 'delete' ORDER BY id",
+			);
+		const before = await all();
+		expect(before.length).toBe(stay.length + 2);
+		await purgeTrash();
+		expect(await all()).toEqual(before);
+	});
+
+	it("keeps old deletion entries of kept cards, and no other title", async () => {
+		const gone = await card("Gone");
+		const restored = await card("Renamed");
+		const moved = await card("Moved");
+		await deletedAt(gone, then);
+		await q("UPDATE cards SET old_deleted_at = $1 WHERE id = $2", [
+			iso(then - day),
+			restored,
+		]);
+		await q(
+			`INSERT INTO card_flow_absences (card_id, workspace_id, created_at, left_at, returned_at)
+			VALUES ($1, $2, $3, $3, now())`,
+			[moved, h.fx.workspaceId, iso(then)],
+		);
+		const kept = [
+			await old("Before the rename", then - day),
+			await old("Moved", then),
+		];
+		await entry(
+			null,
+			"delete",
+			{ cardId: restored, cardTitle: "Renamed" },
+			iso(then),
+		);
+		const earlier = await old("Earlier name", then);
+		const stored = () =>
+			q(
+				"SELECT * FROM card_events WHERE card_id IS NULL AND event_type = 'delete' AND id <> $1 AND workspace_id = $2 ORDER BY id",
+				[earlier, h.fx.workspaceId],
+			);
+		const before = await stored();
+		expect(before.length).toBe(kept.length + 1);
+		await purgeTrash();
+		expect(await stored()).toEqual(before);
+		expect(await payloads([earlier])).toEqual([{}]);
+	});
+
+	it("keeps another workspace's entry, live links and live predecessors", async () => {
+		const gone = await card("Gone");
+		const first = await card("First");
+		const second = await card("Second");
+		await q(
+			`INSERT INTO tracker_dependencies (predecessor_id, successor_id, project_id)
+			VALUES ($1, $2, $4), ($3, $2, $4)`,
+			[first, second, gone, h.project],
+		);
+		await entry(second, "tracker_dependency_added", {
+			predecessorId: first,
+			predecessorTitle: "First",
+		});
+		await q(
+			`INSERT INTO card_events (workspace_id, card_id, actor_id, event_type, payload)
+			VALUES ($1, $2, $3, 'linear_ticket_created', '{"title":"Theirs","issueUrl":"u"}')`,
+			[await elsewhere(), gone, h.fx.member.id],
+		);
+		const others = () =>
+			q(
+				"SELECT * FROM card_events WHERE card_id IS DISTINCT FROM $1 OR workspace_id <> $2 ORDER BY id",
+				[gone, h.fx.workspaceId],
+			);
+		const before = await others();
+		await trash(gone);
+		await purgeTrash();
+		expect(await others()).toEqual(before);
+		expect(
+			await q("SELECT predecessor_id, successor_id FROM tracker_dependencies"),
+		).toEqual([{ predecessor_id: first, successor_id: second }]);
+	});
+
+	it("keeps a baseline closed to a title replacement with another change", async () => {
+		const { old: gone, baseline } = await seed();
+		await q("UPDATE cards SET purged_at = now() WHERE id = $1", [gone]);
+		await expect(
+			q(
+				"UPDATE tracker_baselines SET name = 'x', snapshot = tracker_baseline_purged(snapshot) WHERE id = $1",
+				[baseline],
+			),
+		).rejects.toThrow("cannot change");
+	});
+});

@@ -1,5 +1,6 @@
 // #559: what was deleted 30 days ago loses its content and files for good.
 // Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-purge.integration.test.ts
+import { writeFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import * as path from "node:path";
 import {
@@ -337,10 +338,34 @@ run("files", () => {
 	it("keeps a file that a kept card uses, and removes the other of the pair", async () => {
 		const { old, live, images } = await seeded();
 		await addRow(live, images[0].thumbnailPath, "shared/own");
+		// Deleted too, but still restorable, so its files are still its own.
+		await trash(live, "1 day");
 		expect((await purgeTrash()).attachmentsRemoved).toBe(2);
 		expect(await has(images[0].thumbnailPath)).toBe(true);
 		expect(await has(images[0].originalPath)).toBe(false);
 		expect(await rowsOf("attachments", old)).toBe(0);
+	});
+
+	it("removes no file from a folder that changed since the run began", async () => {
+		const { old } = await seeded();
+		const failing = vi
+			.spyOn(folder.storage, "removeFile")
+			.mockRejectedValue(Object.assign(new Error("no"), { code: "EIO" }));
+		await purgeTrash(); // the card is purged, its rows are still queued
+		failing.mockReset();
+		let asked = 0;
+		const result = await purgeTrash({
+			shouldStop: () => {
+				// The second question comes just before the first removal.
+				if (++asked === 2) {
+					writeFileSync(path.join(folder.root, STORE_ID_FILE), "other");
+				}
+				return false;
+			},
+		});
+		expect(result.stopped).toBe("wrong_folder");
+		expect(failing).not.toHaveBeenCalled();
+		expect(await rowsOf("attachments", old)).toBe(2);
 	});
 
 	it("removes no row once the folder is no longer the same", async () => {

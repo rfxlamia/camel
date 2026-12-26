@@ -1,9 +1,12 @@
 // #559: what the next run would remove. The counts are read in a read-only
 // transaction, and the folder is checked without writing its id.
 import { sql } from "kysely";
-import { db } from "../../db/kysely.js";
-import { getAttachmentStorage } from "../../lib/attachment-storage.js";
-import { selectDue } from "./tracker-purge.js";
+import { type DBTransaction, db } from "../../db/kysely.js";
+import {
+	type AttachmentStorage,
+	getAttachmentStorage,
+} from "../../lib/attachment-storage.js";
+import { BATCH, selectDue, tooManyMissing } from "./tracker-purge.js";
 import { countCopies } from "./tracker-purge-copies.js";
 import {
 	checkFolder,
@@ -24,14 +27,32 @@ async function folderState(
 	}
 }
 
+/** The first batch, counted from 1, whose missing files would stop a run. */
+async function stoppingBatch(
+	trx: DBTransaction,
+	storage: AttachmentStorage,
+	ids: number[],
+): Promise<number | null> {
+	for (let from = 0; from < ids.length; from += BATCH) {
+		const batch = ids.slice(from, from + BATCH);
+		if (await tooManyMissing(trx, storage, batch)) return from / BATCH + 1;
+	}
+	return null;
+}
+
 export async function dryRunPurge(acceptMissing: boolean) {
 	const folder = await folderState(acceptMissing);
 	const storage = getAttachmentStorage();
 	return db.transaction().execute(async (trx) => {
 		await sql`SET TRANSACTION READ ONLY`.execute(trx);
-		const ids = (await selectDue(trx).select("c.id").execute()).map(
-			(row) => row.id,
-		);
+		// In the order of a run, which takes them in batches.
+		const ids = (
+			await selectDue(trx)
+				.select("c.id")
+				.orderBy("c.deleted_at")
+				.orderBy("c.id")
+				.execute()
+		).map((row) => row.id);
 		const count = async (statement: ReturnType<typeof sql>) => {
 			const { rows } = await statement.execute(trx);
 			return (rows[0] as { n: number }).n;
@@ -72,6 +93,11 @@ export async function dryRunPurge(acceptMissing: boolean) {
 			attachments: attachments.length,
 			files: paths.length,
 			missingFiles,
+			// A run compares batches only once the folder is the right one.
+			stopsAtBatch:
+				!acceptMissing && (folder === "matched" || folder === "would_adopt")
+					? await stoppingBatch(trx, storage, ids)
+					: null,
 			...(await countCopies(trx, ids)),
 		};
 	});

@@ -59,6 +59,7 @@ import {
 } from "../../db/scratch-schema-test-support.js";
 import { logger } from "../../lib/logger.js";
 import {
+	addRow,
 	attach,
 	rowsOf,
 	stored,
@@ -198,6 +199,40 @@ run("the switch", () => {
 			}),
 			"trash purge: dry run",
 		]);
+	});
+
+	it("says on a dry run which batch would stop a run", async () => {
+		const live = (await h.task("Live")).id;
+		for (let i = 0; i < 4; i++) await attach(folder.storage, live);
+		const id = (await h.task("Lost")).id;
+		for (const n of [1, 2]) await addRow(id, `lost/${n}a`, `lost/${n}b`);
+		await trash(id);
+		await runOnce({ TRASH_PURGE: "dry-run" });
+		await runOnce({
+			TRASH_PURGE: "dry-run",
+			TRASH_PURGE_ACCEPT_MISSING_FILES: "true",
+		});
+		expect(logged.map(([counts]) => (counts as any).stopsAtBatch)).toEqual([
+			1,
+			null,
+		]);
+	});
+
+	it('accepts missing files only when the variable is "true"', async () => {
+		const { id } = await due();
+		await addRow(id, "lost/a", "lost/b");
+		for (const value of [undefined, "false", "1"]) {
+			await runOnce({
+				TRASH_PURGE: "on",
+				TRASH_PURGE_ACCEPT_MISSING_FILES: value,
+			});
+			expect((await stored(id)).purged_at).toBeNull();
+		}
+		await runOnce({
+			TRASH_PURGE: "on",
+			TRASH_PURGE_ACCEPT_MISSING_FILES: "true",
+		});
+		expect((await stored(id)).purged_at).not.toBeNull();
 	});
 
 	it("logs counts and codes, never a title or a path", async () => {

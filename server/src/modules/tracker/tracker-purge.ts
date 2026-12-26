@@ -19,7 +19,7 @@ import {
 import { PURGED_TITLE } from "./tracker-purge-title.js";
 import { TRASH_DAYS } from "./tracker-trash-read.js";
 
-const BATCH = 50;
+export const BATCH = 50;
 /** A batch with fewer missing files than this never stops the run. */
 const MISSING_FLOOR = 4;
 
@@ -47,11 +47,11 @@ export function selectDue(dbExec: DBTransaction | typeof db) {
 }
 
 /** A large share of missing files means something else is wrong than the purge. */
-async function assertFilesThere(
+export async function tooManyMissing(
 	trx: DBTransaction,
 	storage: AttachmentStorage,
 	ids: number[],
-): Promise<void> {
+): Promise<boolean> {
 	const rows = await trx
 		.selectFrom("attachments")
 		.select(["thumbnail_path", "original_path"])
@@ -62,9 +62,7 @@ async function assertFilesThere(
 	for (const file of paths) {
 		if (!(await storage.has(file))) missing += 1;
 	}
-	if (missing >= MISSING_FLOOR && missing * 2 > paths.length) {
-		throw new PurgeStopped("files_missing_batch");
-	}
+	return missing >= MISSING_FLOOR && missing * 2 > paths.length;
 }
 
 /** The text of these cards, which the caller has locked, and its copies. */
@@ -114,7 +112,9 @@ function purgeBatch(
 		if (ids.length === 0) return 0;
 		if (folder.id) {
 			await assertSameFolder(storage, folder.id);
-			if (!acceptMissing) await assertFilesThere(trx, storage, ids);
+			if (!acceptMissing && (await tooManyMissing(trx, storage, ids))) {
+				throw new PurgeStopped("files_missing_batch");
+			}
 		}
 		await removeContent(trx, ids);
 		return ids.length;

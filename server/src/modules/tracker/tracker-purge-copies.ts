@@ -9,7 +9,8 @@ const asText = (ids: number[]) => sql`ANY(${ids}::int[]::text[])`;
 
 /** Activity entries of these cards that hold a title or a ticket URL. */
 const ownEntries = (ids: number[]) => sql`
-	e.card_id = ANY(${ids}::int[])
+	(e.card_id, e.workspace_id) IN
+		(SELECT id, workspace_id FROM cards WHERE id = ANY(${ids}::int[]))
 	AND e.payload ?| array['cardTitle', 'title', 'previousTitle', 'issueUrl']`;
 
 /** Board deletions since #557 name their card in the payload only. */
@@ -57,6 +58,28 @@ const mine = (ids: number[]) => sql`
 		WHERE c.id = ANY(${ids}::int[]) AND t.at IS NOT NULL
 	)`;
 
+/**
+ * Before 2026-07-02 a Board deletion and its entry were two statements, so the
+ * entry is a moment later than the card's time and no card is at its own time.
+ * Readers never see such a title (lib/event-payload.ts).
+ */
+const lateEntries = (ids: number[]) => sql`
+	e.card_id IS NULL AND e.event_type = 'delete'
+	AND e.payload->>'cardId' IS NULL AND e.payload ? 'cardTitle'
+	AND EXISTS (
+		SELECT 1 FROM mine AS m
+		WHERE m.workspace_id = e.workspace_id AND m.title = e.payload->>'cardTitle'
+			AND e.created_at > m.at
+			AND e.created_at <= m.at + interval '1 minute'
+	)
+	AND NOT EXISTS (
+		SELECT 1 FROM cards AS d
+		WHERE d.workspace_id = e.workspace_id
+			AND (d.deleted_at = e.created_at OR d.old_deleted_at = e.created_at
+				OR EXISTS (SELECT 1 FROM card_flow_absences AS a
+					WHERE a.card_id = d.id AND a.left_at = e.created_at))
+	)`;
+
 const strip = (keys: RawBuilder<unknown>, where: RawBuilder<unknown>) =>
 	sql`UPDATE card_events AS e SET payload = e.payload - ${keys} WHERE ${where}`;
 
@@ -66,6 +89,9 @@ export async function removeCopies(
 	ids: number[],
 ): Promise<void> {
 	await sql`${mine(ids)} ${strip(sql`'cardTitle'::text`, oldEntries(ids))}`.execute(
+		trx,
+	);
+	await sql`${mine(ids)} ${strip(sql`'cardTitle'::text`, lateEntries(ids))}`.execute(
 		trx,
 	);
 	await strip(
@@ -119,7 +145,8 @@ export async function countCopies(trx: DBTransaction, ids: number[]) {
 		SELECT
 			(SELECT count(*)::int FROM card_events AS e
 				WHERE (${ownEntries(ids)}) OR (${deletionEntries(ids)})
-					OR (${predecessorEntries(ids)}) OR (${oldEntries(ids)}))
+					OR (${predecessorEntries(ids)}) OR (${oldEntries(ids)})
+					OR (${lateEntries(ids)}))
 				AS "activityEntries",
 			(SELECT count(*)::int FROM notifications
 				WHERE card_id = ANY(${ids}::int[])) AS "notifications",
