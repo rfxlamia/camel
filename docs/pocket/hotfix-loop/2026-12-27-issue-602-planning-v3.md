@@ -29,7 +29,7 @@
 | # | PR | Scope | Completes | Advances | Status | Commit |
 |---|----|-------|-----------|----------|--------|--------|
 | C1 | 1 | Epic drawer opened from the Epic section: title, description, state, saving, conflict and exit rules | — | AC6, AC7 | DONE | 3bbe72c2 |
-| C2 | 1 | Drawer progress, tasks, Add task, Convert, Move, Delete; the Edit dialog and section actions go | — | AC6, AC7 | TODO | — |
+| C2 | 1 | Drawer progress, tasks, Add task, Convert, Move, Delete; the Edit dialog and section actions go | — | AC6, AC7 | DONE | b2412ebe |
 | C3 | 1 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | TODO | — |
 | C4 | 2 | One list: columns, headers, overflow, Backlog wording and ADR amendment, sprints-off group; Epic sections go | AC1 | AC9 | TODO | — |
 | C5 | 2 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
@@ -53,6 +53,12 @@
   - Test first: hook and drawer tests, then the panel, page, `make check` and `make typecheck`.
   - Accepted: a workspace switch that unmounts the page without navigation drops a failed draft.
 - 2026-12-27 C1 DONE at 3bbe72c2. Focused tests: `useEpicDraft` 9 passed, `EpicDrawer` 13 passed, `TrackerPlanningPanel` 14 passed, `TrackerProjectPage` 191 passed. `make typecheck` and `make check` clean. Checked in a browser against the worktree stack: a forced close reopens with the draft, Back asks while the save fails, and saves then leaves when it works.
+- 2026-12-27 C2 plan round 1: APPROVED, warnings adopted. Reviewed plan:
+  - What: the drawer shows progress, tasks and Add task, and has a menu with Convert, Move to project and Delete. The Epic section loses those three.
+  - How: every action goes through `leave()`: save, close, then start the existing action with the newest Epic, so only its own message shows. A failed save asks instead. Focus goes to New epic when the drawer's opener leaves with its Epic.
+  - Where: `EpicDrawerTasks.tsx`, `EpicActionsMenu.tsx`, the drawer, the hook, both action contexts, the panel, the section, their tests and two end-to-end suites.
+  - Deviation: no new `ActionsMenu`. `TrackerPlanningMenu` is reused and now opens inside a modal dialog, as the spec says.
+- 2026-12-27 C2 DONE at b2412ebe. Focused tests: `useEpicDraft` 9, `EpicDrawer` 21, `TrackerPlanningPanel` 14, `epicMove` 9, `convertWork` 7, `trashWork` 6, `TrackerPlanningGroups` 36, `TrackerProjectPage` 191, all passed. End-to-end on the worktree stack: `convert-work` 2, `subtasks` 8, `planning-epics` 7 passed. `make typecheck` and `make check` clean.
 
 ## Amendments
 
