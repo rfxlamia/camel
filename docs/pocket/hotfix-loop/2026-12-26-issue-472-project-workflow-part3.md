@@ -50,7 +50,7 @@ Words: the "effective workflow" of a project is its own live columns if it has a
 | C4 | Deleting a customized project, server and dialog | AC6 | — | DONE | 3698671a |
 | C5 | Workspace Board with cards of customized projects: server and Board display | AC7 | AC8 | DONE | 340f9a99 |
 | C6 | Dragging those cards on the workspace Board | AC8 | — | DONE | 0d1e59ee |
-| C7 | List, Timeline and column picker | AC9 | — | TODO | — |
+| C7 | List, Timeline and column picker | AC9 | — | DONE | 8f856dcc |
 | C8 | Create controls and header statistics | AC10 | — | TODO | — |
 | C9 | Customize on the server, the stale move and reload, migration check | AC11, AC12, AC15 | — | TODO | — |
 | C10 | Return to the workspace columns: server, button and dialog | AC13 | — | TODO | — |
@@ -103,3 +103,7 @@ Eleven chunks exceed the limit of eight, so the work is two loops:
 - 2026-12-26 C5 DONE 340f9a99: `board-guests` 2/2, board integration suites of the project workflow pass (`tracker-epic-links` once `ECONNRESET`, #321, 21/21 on the rerun), all board client tests 938/938, `tsc`, `make check`. Opening a guest card's panel is C7.
 - 2026-12-26 C6 plan reviewed twice: round 2 APPROVE. Plan: a guest is dragged but never dropped on; it has its own collision branch (only the workspace column whose x-range holds it) and status groups take no drop; `guestDrop` moves it within its project's columns by category.
 - 2026-12-26 C6 DONE 0d1e59ee: `guestDrop` 5/5, collision 16/16, drag handlers 3/3, board surface and card suites pass, `tsc`, `make check`. No server change. AC8 still needs the browser check.
+- 2026-12-26 Coordinator: #557 (PR #596) is on main as 3f111fcf and restores only into the card's effective workflow. After the chunks, merge `origin/main` once and add restore tests after a project move and after deleting a customized project (PR #595 may land first).
+- 2026-12-26 CI on the C5 push failed one client test: the API surface list lacked `getTrackerProjectDeletion` (from C4). Fixed.
+- 2026-12-26 C7 plan reviewed: CHANGES REQUIRED, no CRITICAL, 3 WARNING, all taken (guests are reset on a workspace switch; the guest views got their own module; the List groups use the real columns for order and colour).
+- 2026-12-26 C7 DONE 8f856dcc: the tests were written after the code, so red first is not claimed. `guestViews` 3/3, `ContextPanel` 36/36, `BoardContext.viewMode` 7/7, board surface, List and Timeline suites pass, `board-guests` 2/2, `tsc`, `make check`. AC9 still needs the screenshot.
