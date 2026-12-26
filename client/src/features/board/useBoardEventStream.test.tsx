@@ -241,3 +241,44 @@ describe("membership.removed handling", () => {
 		);
 	});
 });
+
+describe("a customization or a return made by someone else (#472)", () => {
+	const column = (id: number, projectId: number | null) => ({
+		id,
+		title: `Column ${id}`,
+		projectId,
+		cards: [],
+	});
+
+	it("loads the columns of the workflow the Board's project now has", async () => {
+		let customized = false;
+		mocks.getBoard.mockImplementation(
+			async (_workspace: number, options?: { projectId?: number }) => ({
+				columns: [
+					customized && options?.projectId === 5
+						? column(9, 5)
+						: column(1, null),
+				],
+				ownWorkflowProjectIds: customized ? [5] : [],
+			}),
+		);
+		const { result } = renderHook(useBoard, { wrapper });
+		act(() => result.current.setProjectScope?.(5));
+		const shown = () => result.current.columns?.map((c) => c.id);
+		await waitFor(() => expect(shown()).toEqual([1]));
+		const announce = () =>
+			act(async () => {
+				MockEventSource.instances[0].onmessage?.({
+					data: JSON.stringify({ type: "tracker.project.updated" }),
+				});
+			});
+
+		customized = true;
+		await announce();
+		await waitFor(() => expect(shown()).toEqual([9]));
+
+		customized = false;
+		await announce();
+		await waitFor(() => expect(shown()).toEqual([1]));
+	});
+});
