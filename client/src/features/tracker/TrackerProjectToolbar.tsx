@@ -37,14 +37,15 @@ export function TrackerProjectToolbar({
 	hasTasks,
 	onAddTask,
 }: Props) {
-	const showsTasks = view !== "planning" && view !== "overview";
+	const showsTasks =
+		view !== "planning" && view !== "overview" && view !== "reports";
 	const filtered = filter !== null || sprintFilter.filter !== null;
 	const offersFilter = epics.length > 0 || filter !== null;
 
 	return (
-		<div className="flex flex-col gap-3 px-4 py-3 md:px-6 any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11">
+		<div className="flex min-w-0 flex-col gap-3 px-4 py-3 md:px-6 any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11">
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-				<div data-tour="views" className="w-fit">
+				<div data-tour="views" className="w-fit max-w-full overflow-x-auto">
 					<SegmentedControl
 						label="View"
 						options={[...PROJECT_VIEW_OPTIONS]}

@@ -4,6 +4,7 @@ import { BoardPageSurface, useBoard } from "../features/board";
 import {
 	ConvertProvider,
 	ProjectOverview,
+	ProjectReports,
 	readCollapsedPhases,
 	TrackerCreateModal,
 	TrackerNoManagerHint,
@@ -230,6 +231,9 @@ export default function TrackerProjectPage() {
 								onReload={loadData}
 								onAddTask={(epicId) => setCreateIn({ phaseId: null, epicId })}
 							/>
+						)}
+						{view === "reports" && (
+							<ProjectReports key={project.id} items={projectItems} />
 						)}
 						{view === "overview" && (
 							<div className="col-span-full min-w-0">

@@ -7,6 +7,7 @@ export { ConvertProvider } from "./convertContext";
 export { followTaskSprints } from "./followTaskSprints";
 export { default as LegacyProjectRedirect } from "./LegacyProjectRedirect";
 export { ProjectOverview } from "./ProjectOverview";
+export { ProjectReports } from "./ProjectReports";
 export { default as ProjectsPage } from "./ProjectsPage";
 export { TaskBreakdown } from "./TaskBreakdown";
 export { TaskSubtasks } from "./TaskSubtasks";
