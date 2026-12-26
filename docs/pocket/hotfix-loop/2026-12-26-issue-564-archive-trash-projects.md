@@ -74,7 +74,7 @@ Also required by the issue: the schema change is additive and safe to run twice;
 | C9 | (split from C3, right after it) Client: an archived item is read only wherever its link opens it; the browser test of the archive | AC9 | — | DONE | 4c21afd |
 | C4 | Server: the two deletions with preview, counts and token | AC5 | AC2, AC3, AC6, AC7 | DONE | 75cb50e |
 | C5 | Server: deleted projects in Trash and their restore | AC8 | AC4, AC6, AC7 | DONE | 920fd5b |
-| C6 | Client: the deletion dialog, the Trash entry with restore, browser test | AC2, AC3, AC4, AC6 | — | TODO | — |
+| C6 | Client: the deletion dialog, the Trash entry with restore, browser test | AC2, AC3, AC4, AC6 | — | DONE | 6ecf132 |
 | C7 | Purge of deleted projects | AC7, AC10 | — | TODO | — |
 
 ## Log
@@ -177,5 +177,13 @@ Also required by the issue: the schema change is additive and safe to run twice;
   - The project step runs after the final file removal, so an error there costs no card count and no file.
   - Tests also: a baseline without phases, the reasons written through the routes, a restore that holds the project while the purge runs, stored rows (not only answers) for past figures.
 - C5 DONE at 920fd5b. Tests written first: `tracker-project-restore.integration.test.ts` and the Trash list; all `tracker-project-*` suites 240 passed. Whole server suite on 4 fresh temporary databases (PostgreSQL 16): 1713 passed, 0 failed; unit 2069 passed; `make check`, typecheck passed. `make check` found `db/types.ts` over 300 lines since C4: the deletion fields of `cards` moved to `types-tracker.ts`.
+- C7 plan round 2: BLOCKED, one CRITICAL: project updates store the description and the icon in activity too. Revised:
+  - Activity keys: `name`, `fromName`, `title`, `reason`, `description`, `icon`; one list for the filter, the statement and the count. The test changes the description twice, so that an older text is only in activity.
+  - An error of the project step is caught there, logged by its code, and reported as `projectsFailed: true` beside the card counts.
+  - Dry run: 0 projects in every state in which a run would stop (folder states and `stopsAtBatch`); cards are counted as before. Baselines are counted by phase id, notifications only with a body.
+  - A phase that is not marked deleted becomes "Deleted phase <id>", so that the unique name index can never stop the batch. `shouldStop` is asked before each project batch. `version` and `updated_at` stay.
+  - "Deleted permanently" has its own lookup. Also kept, and listed in the PR: notification titles (they name a sprint), ids and settings values in activity, chat and agent text (as in #559).
+- C7 plan round 3: APPROVED, no CRITICAL. Applied: the dry run nests its project counts under `projects`; count and statement share one condition each; all phases of a purged project are marked deleted at its time, which replaces the id in the name; activity keeps the names of managers that were added or removed (listed in the PR); a run with `projectsFailed` is logged as a warning.
+- C6 DONE at 6ecf132. Tests written first: `ProjectDeleteDialog.test.tsx` 14, `TrashList.test.tsx` 11 passed. Whole client suite: 4213 passed, 0 failed; both typechecks passed. `project-archive.e2e.mjs` covers both deletions and the restore and runs in CI only. The restore route is mounted by the Trash router, so `routes.ts` stays as it was.
 
 ## Amendments
