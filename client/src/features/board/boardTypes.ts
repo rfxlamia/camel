@@ -56,6 +56,8 @@ export interface Card {
 	workspaceId?: number;
 	/** Null on a Task (#476). */
 	parent?: SubtaskParent | null;
+	/** Only when its project is archived (#564): it is on no Board. */
+	projectArchived?: boolean;
 	subtasks?: SubtaskCounts;
 }
 
@@ -105,6 +107,8 @@ export type BoardEventType =
 	| "tracker.project.created"
 	| "tracker.project.updated"
 	| "tracker.project.deleted"
+	| "tracker.project.archived"
+	| "tracker.project.unarchived"
 	| "tracker.phase.created"
 	| "tracker.phase.updated"
 	| "tracker.phase.deleted"

@@ -194,7 +194,10 @@ export function useBoardEventStream({
 						data.type !== "tracker.updated" &&
 						data.type !== "tracker.deleted" &&
 						// Ending or deleting a sprint moves its cards (#409).
-						data.type !== "tracker.project.updated"
+						data.type !== "tracker.project.updated" &&
+						// Its cards leave the Board, or come back (#564).
+						data.type !== "tracker.project.archived" &&
+						data.type !== "tracker.project.unarchived"
 					)
 						return;
 				}

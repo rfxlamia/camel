@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { BoardPageSurface, useBoard } from "../features/board";
 import {
+	ArchivedProjectNotice,
 	ConvertProvider,
 	ProjectOverview,
 	ProjectReports,
@@ -98,15 +99,6 @@ export default function TrackerProjectPage() {
 
 	if (activeWorkspaceId === null) return null;
 
-	if (validId === null) {
-		return (
-			<TrackerProjectNotice
-				kind="not-found"
-				onAction={() => navigate("/projects")}
-			/>
-		);
-	}
-
 	if (data.loadError) {
 		return (
 			<TrackerProjectNotice
@@ -124,7 +116,17 @@ export default function TrackerProjectPage() {
 		);
 	}
 
-	if (data.loadSucceeded && !project) {
+	if (!project && data.archived) {
+		return (
+			<ArchivedProjectNotice
+				workspaceId={activeWorkspaceId}
+				project={data.archived}
+				onDone={loadData}
+			/>
+		);
+	}
+
+	if (validId === null || (data.loadSucceeded && !project)) {
 		return (
 			<TrackerProjectNotice
 				kind="not-found"
@@ -149,6 +151,7 @@ export default function TrackerProjectPage() {
 				className={`flex flex-col ${view === "board" ? "h-full" : "min-h-full"}`}
 			>
 				<TrackerProjectHeader
+					workspaceId={activeWorkspaceId}
 					project={project}
 					items={projectItems}
 					renaming={actions.renamingProject}

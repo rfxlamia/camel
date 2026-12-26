@@ -6,11 +6,13 @@ export const failureStatus = (err: unknown): number =>
 
 /**
  * The server's reason when it refused a write, otherwise null: a missing right,
- * or a running sprint that keeps the project from changing.
+ * a running sprint that keeps the project from changing, or its archive.
  */
 export const refusalReason = (err: unknown): string | null =>
 	err instanceof ApiError &&
-	(err.status === 403 || err.code === "sprint_running")
+	(err.status === 403 ||
+		err.code === "sprint_running" ||
+		err.code === "project_archived")
 		? err.message
 		: null;
 

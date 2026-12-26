@@ -1,5 +1,6 @@
 import { Plus, Rows3, Search } from "lucide-react";
 import { type RefObject, useState } from "react";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
 import {
 	type PickerOption,
 	TrackerPropertyPicker,
@@ -33,6 +34,8 @@ interface TrackerListToolbarProps {
 	createLabel: string;
 	onCreate: () => void;
 	createButtonRef?: RefObject<HTMLButtonElement | null>;
+	/** A switch beside the search, off by default. */
+	filter?: { label: string; on: boolean; onToggle: () => void };
 }
 
 /** Sticky list header shared by Tracker and Projects: search, group, create. */
@@ -46,6 +49,7 @@ export default function TrackerListToolbar({
 	createLabel,
 	onCreate,
 	createButtonRef,
+	filter,
 }: TrackerListToolbarProps) {
 	const [groupByOpen, setGroupByOpen] = useState(false);
 	const groupByOptions: PickerOption[] = groupBy
@@ -70,6 +74,16 @@ export default function TrackerListToolbar({
 						onChange={(e) => onSearchChange(e.target.value)}
 					/>
 				</label>
+				{filter && (
+					<button
+						type="button"
+						aria-pressed={filter.on}
+						onClick={filter.onToggle}
+						className={`${buttonSecondaryClass} min-h-9 aria-pressed:border-focus aria-pressed:bg-selected any-pointer-coarse:min-h-11`}
+					>
+						{filter.label}
+					</button>
+				)}
 				{groupBy && (
 					<TrackerPropertyPicker
 						placeholder="Group by"

@@ -1,10 +1,10 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api } from "../../api";
 import type { DragMode } from "../../shared/gantt/ganttDates";
 import type { ShowToast } from "../../shared/ToastContext";
 import { sortStatusesByPosition } from "../../shared/trackerUtils";
 import { reorderWorkItem } from "../../shared/workItemMutations";
+import { loadProjectPage } from "./loadProjectPage";
 import { refusalReason } from "./projectSaveError";
 import { rescheduleItem as reschedule } from "./timelineReschedule";
 import { mergeWritten } from "./trackerItemPatch";
@@ -58,6 +58,8 @@ export function useTrackerProjectData({
 	connectionRevision,
 }: UseTrackerProjectDataOptions) {
 	const [projects, setProjects] = useState<TrackerProject[]>([]);
+	/** The page's project while it is archived (#564). */
+	const [archived, setArchived] = useState<TrackerProject>();
 	const [statuses, setStatuses] = useState<TrackerVocabulary[]>([]);
 	const [priorities, setPriorities] = useState<TrackerVocabulary[]>([]);
 	const [loading, setLoading] = useState(true);
@@ -92,22 +94,17 @@ export function useTrackerProjectData({
 			const seq = ++loadSeqRef.current.started;
 			const skip = () => background && seq < loadSeqRef.current.started;
 			try {
-				const [projectList, itemList, statusList, priorityList] =
-					await Promise.all([
-						api.listTrackerProjects(workspaceId),
-						api.listWorkItems(workspaceId),
-						api.listTrackerVocabularies(workspaceId, "status"),
-						api.listTrackerVocabularies(workspaceId, "priority"),
-					]);
+				const loaded = await loadProjectPage(workspaceId, projectId);
 				if (skip()) return false;
 				// Loads can answer out of order; an older list must not win.
 				if (seq > loadSeqRef.current.installed) {
 					loadSeqRef.current.installed = seq;
-					setProjects((prev) => installProjects(prev, projectList));
+					setProjects((prev) => installProjects(prev, loaded.projects));
+					setArchived(loaded.archived);
 				}
-				installItems(itemList);
-				setStatuses(sortStatusesByPosition(statusList));
-				setPriorities(priorityList);
+				installItems(loaded.items);
+				setStatuses(sortStatusesByPosition(loaded.statuses));
+				setPriorities(loaded.priorities);
 				if (background) setLoadError(false);
 				setLoadSucceeded(true);
 				recoveryBlockedItemKeysRef.current.clear();
@@ -127,7 +124,7 @@ export function useTrackerProjectData({
 				if (!background) setLoading(false);
 			}
 		},
-		[workspaceId, showToast, beginItemsLoad],
+		[workspaceId, projectId, showToast, beginItemsLoad],
 	);
 	/** The newest load that is not a background one; null after unmount. */
 	const lastLoadRef = useRef<Promise<boolean> | null>(null);
@@ -283,6 +280,7 @@ export function useTrackerProjectData({
 		loadSucceeded,
 		projects,
 		project,
+		archived,
 		projectItems,
 		itemsByPhase,
 		loadData,

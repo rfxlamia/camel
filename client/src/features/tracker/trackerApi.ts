@@ -131,6 +131,23 @@ export function createTrackerApi(request: ApiRequest) {
 		listTrackerProjects: (workspaceId: number) =>
 			request<TrackerProject[]>(`/workspaces/${workspaceId}/tracker/projects`),
 
+		listArchivedProjects: (workspaceId: number) =>
+			request<TrackerProject[]>(
+				`/workspaces/${workspaceId}/tracker/projects?archived=true`,
+			),
+
+		archiveTrackerProject: (workspaceId: number, id: number) =>
+			request<TrackerProject>(
+				`/workspaces/${workspaceId}/tracker/projects/${id}/archive`,
+				{ method: "POST" },
+			),
+
+		unarchiveTrackerProject: (workspaceId: number, id: number) =>
+			request<TrackerProject>(
+				`/workspaces/${workspaceId}/tracker/projects/${id}/unarchive`,
+				{ method: "POST" },
+			),
+
 		createTrackerProject: (
 			workspaceId: number,
 			body: { name: string; icon?: string | null },

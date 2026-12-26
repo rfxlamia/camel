@@ -11,6 +11,7 @@ vi.mock("../../api", async () =>
 	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
 );
 
+import { ApiError } from "../../api";
 import { apiMock, resetApiMock } from "../../shared/apiMock.test-support";
 import type { Card } from "../../types";
 import { useRoutedCard } from "./useRoutedCard";
@@ -97,19 +98,54 @@ describe("useRoutedCard", () => {
 		expect(navigate).not.toHaveBeenCalled();
 	});
 
-	it("says a shown card was deleted, but not one the member deleted", () => {
+	it("sends a Task of an archived project to its own page", async () => {
+		apiMock.getCard.mockResolvedValue({ ...task, projectArchived: true });
+		show(on(1, null));
+		await flush();
+		expect(navigate).toHaveBeenCalledExactlyOnceWith("/tracker/CAM-1", {
+			replace: true,
+		});
+		expect(showToast).not.toHaveBeenCalled();
+	});
+
+	it("does so for a shown card, and says why", async () => {
+		apiMock.getCard.mockResolvedValue({ ...task, projectArchived: true });
+		const { rerender } = show(on(1, task));
+		rerender(on(1, null));
+		await flush();
+		expect(navigate).toHaveBeenCalledExactlyOnceWith("/tracker/CAM-1", {
+			replace: true,
+		});
+		expect(showToast).toHaveBeenCalledExactlyOnceWith(
+			"This card's project was archived. Unsaved changes were not kept.",
+			"info",
+		);
+	});
+
+	it("calls a shown card deleted only when the server says so", async () => {
+		apiMock.getCard.mockRejectedValue(new Error("offline"));
+		const { rerender } = show(on(1, task));
+		rerender(on(1, null));
+		await flush();
+		expect(navigate).toHaveBeenCalledWith("/board", { replace: true });
+		expect(showToast).not.toHaveBeenCalled();
+	});
+
+	it("says a shown card was deleted, but not one the member deleted", async () => {
+		apiMock.getCard.mockRejectedValue(new ApiError("Not found", 404));
 		const other = show(on(1, task));
 		other.rerender(on(1, null));
+		await flush();
 		expect(showToast).toHaveBeenCalledExactlyOnceWith(
 			"This card was deleted.",
 			"info",
 		);
-		expect(apiMock.getCard).not.toHaveBeenCalled();
 		showToast.mockClear();
 
 		const own = show(on(1, task));
 		own.result.current.onSelfDelete();
 		own.rerender(on(1, null));
+		await flush();
 		expect(showToast).not.toHaveBeenCalled();
 	});
 });

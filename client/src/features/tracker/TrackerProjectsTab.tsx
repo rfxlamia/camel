@@ -30,7 +30,8 @@ export default function TrackerProjectsTab({
 				</p>
 				<p className="mt-1 max-w-sm text-neutral-600 text-sm">
 					A project groups related items into phases so you can track progress
-					on the whole thing, not one task at a time.
+					on the whole thing, not one task at a time. Archived projects are
+					under Archived.
 				</p>
 				<button
 					type="button"

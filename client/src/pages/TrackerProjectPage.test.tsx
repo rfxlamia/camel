@@ -219,6 +219,7 @@ beforeEach(() => {
 	mockUseBoard.mockReturnValue({
 		subscribeTrackerEvents: vi.fn(() => () => {}),
 	});
+	apiMock.listArchivedProjects.mockResolvedValue([]);
 	mockGetWorkspaceMembers.mockResolvedValue({ members: [] });
 	mockCreateWorkItem.mockResolvedValue({ id: 99, key: "CA-99" });
 });
