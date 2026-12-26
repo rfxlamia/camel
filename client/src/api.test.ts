@@ -152,6 +152,7 @@ describe("api compatibility surface", () => {
 				"switchEstimateSource",
 				"ticketIntake",
 				"transferWorkspaceOwnership",
+				"trashWorkItem",
 				"updateCard",
 				"updateChecklistItem",
 				"updateColumn",

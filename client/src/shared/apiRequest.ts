@@ -5,6 +5,8 @@ import {
 	askWorkItemPrompt,
 	type CompletedAncestor,
 	type Conversion,
+	type Deletion,
+	type DeletionChoices,
 	type EpicMove,
 	type ProjectMove,
 	questionIn,
@@ -18,6 +20,9 @@ export class ApiError extends Error {
 	move?: ProjectMove | EpicMove;
 	/** With `conversion`: what converting would do (#556). */
 	conversion?: Conversion;
+	/** With `deletion` and `deletion_choices` (#557). */
+	deletion?: Deletion;
+	choices?: DeletionChoices;
 
 	constructor(
 		message: string,
@@ -37,7 +42,10 @@ const REFUSAL_CODES = new Set([
 	"change_declined",
 	"column_has_parent_tasks",
 	"completed_ancestors",
+	"agent_board",
 	"conversion",
+	"deletion",
+	"deletion_choices",
 	"epic_done",
 	"epic_has_tasks",
 	"open_subtasks",
@@ -123,6 +131,8 @@ async function throwRequestError(
 	let ancestors: CompletedAncestor[] | undefined;
 	let move: ApiError["move"];
 	let conversion: Conversion | undefined;
+	let deletion: Deletion | undefined;
+	let choices: DeletionChoices | undefined;
 	try {
 		const body = await res.json();
 		if (body.error) message = body.error;
@@ -133,6 +143,8 @@ async function throwRequestError(
 		if (Array.isArray(body.ancestors)) ancestors = body.ancestors;
 		if (body.move) move = body.move;
 		if (body.conversion) conversion = body.conversion;
+		if (body.deletion) deletion = body.deletion;
+		if (body.destinations) choices = body;
 		if ("session" in body) session = body.session as FocusSession | null;
 	} catch {
 		// Non-JSON error body.
@@ -157,6 +169,8 @@ async function throwRequestError(
 	error.ancestors = ancestors;
 	error.move = move;
 	error.conversion = conversion;
+	error.deletion = deletion;
+	error.choices = choices;
 	throw error;
 }
 
@@ -207,7 +221,8 @@ async function sendAsking(
 		if (!yes)
 			throw new ApiError("Nothing was changed.", 409, "change_declined");
 		asked.add(kind);
-		answers = { ...answers, ...question.yes };
+		const chosen = typeof yes === "object" ? yes : {};
+		answers = { ...answers, ...question.yes, ...chosen };
 		next = withAnswers(init, answers);
 	}
 }

@@ -20,6 +20,10 @@ export const buttonPrimaryClass =
 export const buttonSecondaryClass =
 	"inline-flex items-center justify-center gap-1.5 rounded-pill border border-line bg-secondary px-3.5 py-1.5 text-sm font-semibold text-content shadow-sm transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:bg-subtle disabled:text-disabled disabled:shadow-none";
 
+/** Destructive button: red pill, white text (brief "Button — Error"). */
+export const buttonDestructiveClass =
+	"inline-flex items-center justify-center gap-1.5 rounded-pill bg-error-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-[background-color,box-shadow,translate] hover:-translate-y-px hover:bg-error-900 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+
 /** Ghost button: transparent pill, primary-700 text, primary-100 hover (brief "Button — Ghost"). */
 export const buttonGhostClass =
 	"inline-flex items-center justify-center gap-1.5 rounded-pill px-3 py-1.5 text-sm font-semibold text-link-hover transition-colors hover:bg-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:text-disabled disabled:hover:bg-transparent";

@@ -55,6 +55,17 @@ export function createWorkItemApi(request: ApiRequest) {
 				{ method: "POST", body: JSON.stringify(body) },
 			),
 
+		/** Moves an item to Trash; `sendAsking` asks what it needs to (#557). */
+		trashWorkItem: (
+			workspaceId: number,
+			key: string,
+			body: { version: number },
+		) =>
+			request<{ deleted: { id: number; key: string }; count: number }>(
+				`/workspaces/${workspaceId}/work-items/${key}/delete`,
+				{ method: "POST", body: JSON.stringify(body) },
+			),
+
 		listSubtasks: async (workspaceId: number, parentKey: string) =>
 			(
 				await request<{ subtasks: WorkItem[] }>(

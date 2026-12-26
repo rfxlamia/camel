@@ -168,3 +168,27 @@ it("offers to complete the Task whose last open Subtask was deleted", async () =
 	).toBeTruthy();
 	expect(apiMock.updateWorkItem).not.toHaveBeenCalled();
 });
+
+it("asks through the Trash route when the card has a key, once per press", async () => {
+	const board = await apiMock.getBoard();
+	apiMock.getBoard.mockResolvedValue({
+		...board,
+		columns: [
+			{ id: 1, title: "To do", cards: [{ id: 8, key: "CA-8", version: 6 }] },
+		],
+	});
+	let finish = () => {};
+	apiMock.trashWorkItem.mockReturnValue(
+		new Promise((resolve) => {
+			finish = () => resolve({ deleted: { id: 8, key: "CA-8" }, count: 1 });
+		}),
+	);
+	await renderProbe();
+	await press("Delete");
+	await press("Delete");
+	await act(async () => finish());
+	expect(apiMock.trashWorkItem).toHaveBeenCalledExactlyOnceWith(7, "CA-8", {
+		version: 6,
+	});
+	expect(apiMock.deleteCard).not.toHaveBeenCalled();
+});

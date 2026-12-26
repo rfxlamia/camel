@@ -8,6 +8,7 @@ import { UserAvatar } from "../../shared/UserAvatar";
 import { ConvertButton } from "./convertContext";
 import { EstimateNote } from "./EstimateNote";
 import type { TrackerVocabulary, WorkItem } from "./trackerTypes";
+import { TrashButton } from "./trashContext";
 import { type SubtaskSource, useSubtasks } from "./useSubtasks";
 
 const SHOWN_ASSIGNEES = 3;
@@ -60,6 +61,12 @@ export function SubtaskRows({
 								/>
 							</div>
 							<ConvertButton
+								compact
+								type="subtask"
+								item={subtask}
+								className={buttonGhostClass}
+							/>
+							<TrashButton
 								compact
 								type="subtask"
 								item={subtask}
