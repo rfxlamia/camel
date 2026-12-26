@@ -17,6 +17,9 @@ export default defineConfig({
 		],
 		env: {
 			NODE_ENV: "test",
+			// Never taken from server/.env: a test must not start the purge.
+			TRASH_PURGE: "",
+			TRASH_PURGE_ACCEPT_MISSING_FILES: "",
 		},
 		// Opt-in via `npm run test:coverage` (CI server-unit job). Unit only:
 		// env-gated `*.integration.test.ts` suites run in db-integration without

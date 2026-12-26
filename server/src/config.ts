@@ -71,6 +71,11 @@ const envSchema = z.object({
 
 	// Private attachment bytes must not share the public uploads directory.
 	ATTACHMENTS_DIR: z.string().min(1).optional(),
+
+	// Permanent purge of work deleted 30 days ago (#559): "on" or "dry-run",
+	// anything else is off. Read by modules/tracker/tracker-purge-job.ts.
+	TRASH_PURGE: z.string().optional(),
+	TRASH_PURGE_ACCEPT_MISSING_FILES: z.string().optional(),
 });
 
 export const DEVELOPMENT_ATTACHMENTS_DIR = fileURLToPath(

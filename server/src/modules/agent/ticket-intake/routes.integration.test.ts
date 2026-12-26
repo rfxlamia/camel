@@ -68,6 +68,7 @@ vi.mock("./history.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("./history.js")>();
 	return {
 		...actual,
+		cardIsPurged: vi.fn().mockResolvedValue(false),
 		getTicketHistory: vi.fn(
 			async (_db: unknown, workspaceId: number, cardId: number) =>
 				cardEvents
