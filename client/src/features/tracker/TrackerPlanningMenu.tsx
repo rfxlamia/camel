@@ -19,7 +19,7 @@ interface Props {
 const menuItems = (panel: HTMLElement | null) =>
 	Array.from(panel?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
 
-/** Where a Task on Planning can go; the same moves as dragging it. */
+/** A short menu at its button: where a Task can go, or what can be done. */
 export function TrackerPlanningMenu({
 	label,
 	anchorRef,
@@ -76,6 +76,7 @@ export function TrackerPlanningMenu({
 				</button>
 			))}
 		</div>,
-		document.body,
+		// Under an open modal dialog only the dialog itself can be reached.
+		anchorRef.current?.closest("dialog") ?? document.body,
 	);
 }

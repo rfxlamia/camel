@@ -9,7 +9,7 @@ import {
 	within,
 } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { type InitialEntry, MemoryRouter, useLocation } from "react-router";
+import { type InitialEntry, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrackerItem } from "../types";
 
@@ -70,6 +70,7 @@ import { ApiError } from "../api";
 import { UnifiedBoardList } from "../features/board";
 import { workloadApi } from "../features/workload";
 import { apiMock } from "../shared/apiMock.test-support";
+import { DataRouter } from "../shared/dataRouter.test-support";
 import {
 	makeEpic,
 	makePhase,
@@ -116,13 +117,9 @@ const member = { ...project, canManage: false, canAppoint: false };
 
 function render(view: ReactElement, initialEntries?: InitialEntry[]) {
 	return renderView(view, {
-		wrapper: initialEntries
-			? ({ children }) => (
-					<MemoryRouter initialEntries={initialEntries}>
-						{children}
-					</MemoryRouter>
-				)
-			: MemoryRouter,
+		wrapper: ({ children }) => (
+			<DataRouter initialEntries={initialEntries}>{children}</DataRouter>
+		),
 	});
 }
 
@@ -2371,14 +2368,14 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 			description: "Pay in one step",
 		});
 
-		fireEvent.click(within(epic).getByRole("button", { name: "Edit CA-40" }));
-		const edit = within(
-			await screen.findByRole("dialog", { name: "Edit CA-40" }),
+		fireEvent.click(
+			within(epic).getByRole("button", { name: "Open details of CA-40" }),
 		);
+		const edit = within(await screen.findByRole("dialog", { name: "CA-40" }));
 		fireEvent.change(edit.getByLabelText("Title"), {
 			target: { value: "Fast checkout" },
 		});
-		fireEvent.click(edit.getByRole("button", { name: "Save changes" }));
+		fireEvent.click(edit.getByRole("button", { name: "Close" }));
 		await screen.findByRole("region", { name: "CA-40 Fast checkout" });
 		expect(apiMock.updateTrackerEpic).toHaveBeenCalledWith(7, 40, {
 			version: 1,

@@ -16,8 +16,18 @@ interface Props {
 	initialFocusRef?: RefObject<HTMLElement | null>;
 	/** Gets focus on close when what opened the dialog is gone by then. */
 	returnFocusRef?: RefObject<HTMLElement | null>;
+	/** In the middle, or as a drawer along the right edge. */
+	placement?: "center" | "right";
+	/** Beside the Close button. */
+	actions?: ReactNode;
 	children: ReactNode;
 }
+
+const PLACEMENT = {
+	center: "m-auto w-11/12 max-w-md rounded-xl border",
+	right:
+		"my-0 mr-0 ml-auto h-dvh max-h-none w-full max-w-120 animate-panel-in overscroll-contain border-l open:flex open:flex-col motion-reduce:animate-none",
+};
 
 /** Native modal shell: title, Close and focus. Its keys never reach a dialog below. */
 export function ModalDialog({
@@ -26,6 +36,8 @@ export function ModalDialog({
 	onClose,
 	initialFocusRef,
 	returnFocusRef,
+	placement = "center",
+	actions,
 	children,
 }: Props) {
 	const titleId = useId();
@@ -77,14 +89,21 @@ export function ModalDialog({
 			}}
 			onClose={(event) => {
 				// Browsers can force a modal shut, for example with the back gesture.
-				if (!event.currentTarget.open) onClose();
+				if (event.currentTarget.open) return;
+				onClose();
+				// Still rendered after that: the owner wants it to stay.
+				queueMicrotask(() => {
+					const dialog = dialogRef.current;
+					if (dialog && !dialog.open) dialog.showModal();
+				});
 			}}
-			className="m-auto w-11/12 max-w-md rounded-xl border border-line bg-elevated p-4 text-content shadow-lg backdrop:bg-body/40"
+			className={`${PLACEMENT[placement]} border-line bg-elevated p-4 text-content shadow-lg backdrop:bg-body/40`}
 		>
 			<div className="flex items-center justify-between gap-3">
-				<h2 id={titleId} className="font-semibold text-base">
+				<h2 id={titleId} className="mr-auto font-semibold text-base">
 					{title}
 				</h2>
+				{actions}
 				<button
 					ref={closeRef}
 					type="button"

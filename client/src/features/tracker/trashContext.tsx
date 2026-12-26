@@ -24,6 +24,9 @@ const TrashContext = createContext<((target: TrashTarget) => void) | null>(
 	null,
 );
 
+/** Starts a deletion; null outside the project page. */
+export const useStartTrash = () => useContext(TrashContext);
+
 export function TrashProvider({
 	workspaceId,
 	tasks,
@@ -95,7 +98,7 @@ export function TrashButton({
 	compact?: boolean;
 	className?: string;
 }) {
-	const start = useContext(TrashContext);
+	const start = useStartTrash();
 	if (!start) return null;
 	return (
 		<button

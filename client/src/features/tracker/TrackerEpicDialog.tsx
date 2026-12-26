@@ -1,52 +1,29 @@
 import { type RefObject, useId, useRef, useState } from "react";
 import { ModalDialog } from "../../shared/ModalDialog";
 import { FormField, Input, Textarea } from "../../shared/ui";
-import { isVersionConflict, versionedSaveError } from "./projectSaveError";
+import { versionedSaveError } from "./projectSaveError";
 import {
 	primaryButtonClass,
 	secondaryButtonClass,
 } from "./trackerDialogButtons";
-import type { TrackerEpic } from "./trackerTypes";
 
 export type EpicDraft = { title: string; description: string };
 
 interface Props {
-	/** The Epic to edit, at its latest version; leave out to create one. */
-	epic?: TrackerEpic;
-	/** Saves the changed fields; `version` is the one the member edited. */
-	onSave: (changes: Partial<EpicDraft>, version: number) => Promise<unknown>;
+	onSave: (draft: EpicDraft) => Promise<unknown>;
 	onClose: () => void;
 	returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
-const EMPTY = { title: "", description: "", version: 0 };
-
-/** Creates an Epic, or edits its title and description. */
-export function TrackerEpicDialog({
-	epic,
-	onSave,
-	onClose,
-	returnFocusRef,
-}: Props) {
+/** Creates an Epic. An existing one is edited in its drawer. */
+export function TrackerEpicDialog({ onSave, onClose, returnFocusRef }: Props) {
 	const id = useId();
 	const titleRef = useRef<HTMLInputElement>(null);
-	// What the draft is compared with: the version the member last saw.
-	const [base, setBase] = useState(epic ?? EMPTY);
-	const [title, setTitle] = useState(base.title);
-	const [description, setDescription] = useState(base.description);
-	const [conflicted, setConflicted] = useState(false);
+	const [title, setTitle] = useState("");
+	const [description, setDescription] = useState("");
 	const savingRef = useRef(false);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-
-	// After a conflict the latest version arrives with a reload. Fields the
-	// member did not touch follow it, and the next save builds on it.
-	if (conflicted && epic && epic.version > base.version) {
-		if (title === base.title) setTitle(epic.title);
-		if (description === base.description) setDescription(epic.description);
-		setBase(epic);
-		setConflicted(false);
-	}
 
 	const save = async () => {
 		if (savingRef.current) return;
@@ -55,28 +32,15 @@ export function TrackerEpicDialog({
 			titleRef.current?.focus();
 			return;
 		}
-		const changes: Partial<EpicDraft> = {};
-		if (title !== base.title) changes.title = title;
-		if (description !== base.description) changes.description = description;
-		if (Object.keys(changes).length === 0) {
-			onClose();
-			return;
-		}
 		savingRef.current = true;
 		setSaving(true);
 		setError(null);
 		try {
-			await onSave(changes, base.version);
+			await onSave({ title, description });
 			onClose();
 		} catch (err) {
-			if (isVersionConflict(err)) setConflicted(true);
-			setError(
-				versionedSaveError(
-					err,
-					"Couldn't save the Epic.",
-					"Someone else changed this Epic first. Check it, then save again.",
-				),
-			);
+			const failure = "Couldn't save the Epic.";
+			setError(versionedSaveError(err, failure, failure));
 		} finally {
 			savingRef.current = false;
 			setSaving(false);
@@ -85,7 +49,7 @@ export function TrackerEpicDialog({
 
 	return (
 		<ModalDialog
-			title={epic ? `Edit ${epic.key}` : "New epic"}
+			title="New epic"
 			busy={saving}
 			onClose={onClose}
 			initialFocusRef={titleRef}
@@ -144,7 +108,7 @@ export function TrackerEpicDialog({
 						aria-disabled={saving}
 						className={primaryButtonClass}
 					>
-						{epic ? "Save changes" : "Create epic"}
+						Create epic
 					</button>
 				</div>
 			</form>

@@ -461,12 +461,15 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 			name: `${moving.key} ${MOVING_EPIC}`,
 		});
 		await section.getByRole("button", { name: MOVING_EPIC }).click();
-		const name = `Project of ${moving.key}`;
-		const picker = section.getByRole("combobox", { name, exact: true });
+		const name = `Open details of ${moving.key}`;
 		const question = dialog(`Move ${moving.key} to ${PROJECT}?`);
 		const ask = async () => {
-			await picker.focus();
-			await picker.selectOption({ label: PROJECT });
+			await section.getByRole("button", { name, exact: true }).click();
+			await page
+				.getByRole("button", { name: `More actions for ${moving.key}` })
+				.click();
+			await page.getByRole("menuitem", { name: "Move to project" }).click();
+			await page.getByRole("menuitem", { name: PROJECT, exact: true }).click();
 			await question.waitFor();
 			assert.deepEqual(await question.getByRole("listitem").allInnerTexts(), [
 				`${task.key} ${TASK} (${column.title})`,
