@@ -146,6 +146,7 @@ C4 is split, because one plan would pass five bullets. C4: the groups become tab
 - 2026-12-27 C12 (hardening) plan: APPROVED in round 1, warnings adopted: the menu follows which choices it has, not how many, and a drop on the Task's own closed group stays no move.
 - 2026-12-27 C12 DONE at c2fc82c8. Focused tests: `TrackerSprintsPanel` 36, `TrackerPlanningGroups` 47, `TrackerPlanningPanel` 22. `make check` and `make typecheck` clean. Narrow row seen in the browser at 390 px.
 - 2026-12-27 C11 plan round 1: BLOCKED, four end-to-end suites were missing. Round 2 by a fresh reviewer: APPROVED; split into C11 and C13 for the 20-file limit. Six pull requests: C4 and C12; C11; C13, C5 and C6; C7 and C8.
+- 2026-12-27 Pull request 3: `make test-gate` exit 0 at 40d4a03e (last code commit c2fc82c8): server 2069, client 4307, scripts 192. End-to-end sprints 9, estimates 9, planning-epics 7, subtasks 8. Independent audit of C4 and C12: PASS on the clauses of AC1 in scope; AC3, AC6 and AC7 not broken. AC1 stays FAILING until C13.
 
 ### C12 plan: hardening of the Planning groups
 
