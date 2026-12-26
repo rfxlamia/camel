@@ -93,6 +93,11 @@ const pickView = (name) =>
 		.click();
 
 const button = (name) => page.getByRole("button", { name, exact: true });
+/** Chooses an entry of a sprint's menu. */
+async function act(sprint, name) {
+	await button(`More actions for ${sprint}`).click();
+	await page.getByRole("menuitem", { name, exact: true }).click();
+}
 const group = (session, name) =>
 	session.getByRole("region", { name, exact: true });
 
@@ -104,7 +109,7 @@ const planning = (session) =>
 			const region = document.querySelector(`section[aria-label="${name}"]`);
 			if (!region) continue;
 			shown[name] = [...region.querySelectorAll("li a")].map(
-				(link) => link.querySelector("span > span + span")?.textContent,
+				(link) => link.querySelector("[data-task-title]")?.textContent,
 			);
 		}
 		return shown;
@@ -134,6 +139,15 @@ async function bothSay(name, text) {
 		await group(session, name).getByText(text).first().waitFor();
 }
 
+/** Opens the running sprint's figures; they start closed. */
+async function showProgress() {
+	for (const session of [page, watcher]) {
+		const toggle = session.getByRole("button", { name: "Sprint progress" });
+		if ((await toggle.getAttribute("aria-expanded")) === "false")
+			await toggle.click();
+	}
+}
+
 const day = (offset) => {
 	const date = new Date();
 	date.setDate(date.getDate() + offset);
@@ -153,7 +167,7 @@ async function createSprint(name = "") {
 }
 
 async function renameSprint(from, to) {
-	await button(`Edit ${from}`).click();
+	await act(from, "Edit");
 	const dialog = page.getByRole("dialog", { name: `Edit ${from}` });
 	await dialog.getByLabel("Name").fill(to);
 	await dialog.getByRole("button", { name: "Save changes" }).click();
@@ -368,7 +382,7 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 		await bothShow({ ...rest, Draft: [], [NONE]: ["Search"] });
 		await renameSprint("Draft", "Scratch");
 		await bothShow({ ...rest, Scratch: [], [NONE]: ["Search"] });
-		await button("Delete Scratch").click();
+		await act("Scratch", "Delete");
 		await page
 			.getByRole("dialog", { name: "Delete Scratch" })
 			.getByRole("button", { name: "Delete", exact: true })
@@ -402,6 +416,7 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 			[NONE]: ["Search"],
 		});
 		// #411: the running sprint's report follows along.
+		await showProgress();
 		for (const text of [
 			"On track",
 			"8 days left",
@@ -416,8 +431,9 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 		await finish("Invoice");
 		for (const session of [page, watcher])
 			await group(session, ONE)
-				.getByRole("link", { name: /Invoice.*Done/ })
+				.getByRole("link", { name: /Done.*Invoice/ })
 				.waitFor();
+		await showProgress();
 		await bothSay(ONE, "2 of 3 tasks done");
 		await bothSay(ONE, "Committed at start: 3 tasks · 2 done");
 		await endSprint(ONE, "2 completed, 0 canceled, 1 open.", TWO);

@@ -25,6 +25,7 @@ import type {
 	WorkItem,
 } from "./trackerTypes";
 import type { PlanningFilter } from "./usePlanningFilter";
+import type { ProjectEpics } from "./useProjectEpics";
 import type { useProjectSprints } from "./useProjectSprints";
 import { SPRINT_GONE, useStartSprint } from "./useStartSprint";
 import type { MoveTask } from "./useTaskPlanning";
@@ -37,6 +38,7 @@ interface Props {
 	/** All Tasks of the project. */
 	items: WorkItem[];
 	statuses: TrackerVocabulary[];
+	epics: ProjectEpics;
 	filter: PlanningFilter;
 	onMoveTask: MoveTask;
 	/** Loads the project and its Tasks again. */
@@ -51,6 +53,7 @@ export function TrackerSprintsPanel({
 	projectSprints: { sprints, loaded, failed, reload, change, remove },
 	items,
 	statuses,
+	epics,
 	filter,
 	onMoveTask,
 	onReload,
@@ -206,15 +209,18 @@ export function TrackerSprintsPanel({
 					sprints={open}
 					items={items}
 					statuses={statuses}
+					epics={epics.epics}
 					filter={filter}
 					onMoveTask={onMoveTask}
 					onAddTask={onAddTask}
-					renderSprint={(sprint, tasks, rows) => (
+					renderSprint={(sprint, tasks, heading, rows) => (
 						<TrackerSprintSection
 							sprint={sprint}
 							canManage={canManage}
 							items={tasks}
 							showEstimates={project.timeEstimatesEnabled ?? false}
+							heading={heading}
+							first={sprint === open[0]}
 							onStart={
 								sprint.state === "planned" && !running
 									? (button) => void starter.start(sprint, button)
@@ -231,7 +237,6 @@ export function TrackerSprintsPanel({
 							report={
 								sprint.state === "running" && (
 									<TrackerRunningSprintFigures
-										key={sprint.id}
 										workspaceId={workspaceId}
 										sprint={sprint}
 										signals={[sprint.version, project, items]}

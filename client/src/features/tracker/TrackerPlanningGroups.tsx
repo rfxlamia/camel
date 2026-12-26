@@ -1,15 +1,11 @@
-import { Plus } from "lucide-react";
 import {
 	type ReactNode,
 	useEffect,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 } from "react";
-import {
-	buttonGhostClass,
-	buttonSecondaryClass,
-} from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
 import { isCompleted } from "../../shared/trackerRollup";
 import { focusPage, focusPlanningGroup } from "./focusPage";
@@ -25,9 +21,14 @@ import {
 	TrackerPlanningDropArea,
 } from "./TrackerPlanningDrag";
 import { TrackerPlanningGroupHeading } from "./TrackerPlanningGroupHeading";
-import { TrackerPlanningRow } from "./TrackerPlanningRow";
+import { NothingMatches, TrackerPlanningTasks } from "./TrackerPlanningTasks";
+import {
+	planningGroupClass,
+	planningHeaderClass,
+} from "./TrackerSprintSection";
 import { TrackerTakeOutDialog } from "./TrackerTakeOutDialog";
 import type {
+	TrackerEpic,
 	TrackerProject,
 	TrackerSprint,
 	TrackerVocabulary,
@@ -46,14 +47,17 @@ interface Props {
 	sprints: TrackerSprint[];
 	items: WorkItem[];
 	statuses: TrackerVocabulary[];
+	/** Those of the project, as far as they are here. */
+	epics: TrackerEpic[];
 	filter: PlanningFilter;
 	onMoveTask: MoveTask;
 	/** Starts a new Task in the sprint, or in none. */
 	onAddTask: (sprint: TrackerSprint | null) => void;
 	renderSprint: (
 		sprint: TrackerSprint,
-		tasks: WorkItem[],
-		rows: ReactNode,
+		items: WorkItem[],
+		heading: ReactNode,
+		tasks: ReactNode,
 	) => ReactNode;
 }
 
@@ -63,6 +67,7 @@ export function TrackerPlanningGroups({
 	sprints,
 	items,
 	statuses,
+	epics,
 	filter,
 	onMoveTask,
 	onAddTask,
@@ -81,6 +86,18 @@ export function TrackerPlanningGroups({
 		placement: TaskPlacement;
 	} | null>(null);
 	const [said, setSaid] = useState({ text: "", count: 0 });
+	/** The groups someone closed on this visit; null is the one without a sprint. */
+	const [closed, setClosed] = useState<ReadonlySet<number | null>>(new Set());
+	const toggle = (id: number | null) =>
+		setClosed((was) => {
+			const next = new Set(was);
+			if (!next.delete(id)) next.add(id);
+			return next;
+		});
+	const epicsById = useMemo(
+		() => new Map(epics.map((epic) => [epic.id, epic])),
+		[epics],
+	);
 	const showEstimates = project.timeEstimatesEnabled ?? false;
 	const groups = planningGroups(items, project.id, sprints);
 	/** The same with only the Tasks on screen. */
@@ -88,6 +105,10 @@ export function TrackerPlanningGroups({
 		...group,
 		items: group.items.filter(filter.shows),
 	}));
+	/** For dragging a closed group is empty, so a Task goes to its end. */
+	const dropGroups = shownGroups.map((group) =>
+		closed.has(group.sprint?.id ?? null) ? { ...group, items: [] } : group,
+	);
 	const nothingMatches =
 		groups.some((group) => group.items.length > 0) &&
 		shownGroups.every((group) => group.items.length === 0);
@@ -180,104 +201,76 @@ export function TrackerPlanningGroups({
 		request(item, sprint, over ? { over } : "end");
 	};
 
-	const renderTasks = (group: PlanningGroup, total: number) => (
-		<>
-			{renderRows(group, total)}
-			<button
-				type="button"
-				aria-label={`Add task to ${groupName(group.sprint)}`}
-				onClick={() => onAddTask(group.sprint)}
-				className={`${buttonGhostClass} mt-2 any-pointer-coarse:min-h-11`}
-			>
-				<Plus size={14} aria-hidden />
-				Add task
-			</button>
-		</>
-	);
-
-	const renderRows = (group: PlanningGroup, total: number) =>
-		group.items.length > 0 ? (
-			<ul className="mt-2 flex flex-col">
-				{group.items.map((item, index) => (
-					<TrackerPlanningRow
-						key={item.key}
-						item={item}
-						phaseName={
-							project.phases.find((phase) => phase.id === item.phaseId)?.name ??
-							"No phase"
-						}
-						statuses={statuses}
-						showEstimate={showEstimates}
-						choices={planningChoices(
-							shownGroups,
-							group,
-							index,
-							(sprint, placement) => request(item, sprint, placement),
-						)}
-						onMenuLost={() =>
-							// After React has taken the row and its menu out.
-							queueMicrotask(() => refocus(item.key, group.sprint?.id ?? null))
-						}
-					/>
-				))}
-			</ul>
-		) : (
-			<p className="mt-2 text-muted text-sm">
-				{total > 0
-					? "No matching tasks"
-					: group.sprint
-						? "No tasks yet."
-						: "Open tasks that are in no sprint show up here."}
-			</p>
-		);
+	const parts = (index: number) => {
+		const { sprint, items: all } = groups[index];
+		const group = shownGroups[index];
+		const id = sprint?.id ?? null;
+		const open = !closed.has(id);
+		return {
+			heading: (
+				<TrackerPlanningGroupHeading
+					sprint={sprint}
+					items={all}
+					shown={filter.active ? group.items.length : undefined}
+					showEstimates={showEstimates}
+					open={open}
+					onToggle={() => toggle(id)}
+				/>
+			),
+			tasks: open && (
+				<TrackerPlanningTasks
+					group={group}
+					hidden={group.items.length < all.length}
+					epics={epicsById}
+					statuses={statuses}
+					showEstimates={showEstimates}
+					choicesOf={(item, place) =>
+						planningChoices(shownGroups, group, place, (to, placement) =>
+							request(item, to, placement),
+						)
+					}
+					onMenuLost={(item) =>
+						// After React has taken the row and its menu out.
+						queueMicrotask(() => refocus(item.key, id))
+					}
+					onAddTask={() => onAddTask(sprint)}
+				/>
+			),
+		};
+	};
 
 	return (
 		<div ref={rootRef} className="flex flex-col gap-3">
 			{nothingMatches && (
-				<div
-					role="status"
-					className="flex flex-wrap items-center gap-x-3 gap-y-2 text-muted text-sm"
-				>
-					No tasks match these filters.
-					<button
-						type="button"
-						onClick={() => {
-							filter.clear();
-							focusPlanningGroup(rootRef.current);
-						}}
-						className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
-					>
-						Clear filters
-					</button>
-				</div>
+				<NothingMatches
+					onClear={() => {
+						filter.clear();
+						focusPlanningGroup(rootRef.current);
+					}}
+				/>
 			)}
-			<TrackerPlanningDrag groups={shownGroups} onDrop={drop}>
-				{groups.map(({ sprint, items: all }, index) => (
-					<TrackerPlanningDropArea
-						key={sprint?.id ?? "none"}
-						group={shownGroups[index]}
-					>
-						{sprint ? (
-							renderSprint(
-								sprint,
-								all,
-								renderTasks(shownGroups[index], all.length),
-							)
-						) : (
-							<section
-								aria-label={groupName(null)}
-								className="rounded-lg border border-line bg-surface px-3 py-2.5 shadow-sm md:px-4"
-							>
-								<TrackerPlanningGroupHeading
-									sprint={null}
-									items={all}
-									showEstimates={showEstimates}
-								/>
-								{renderTasks(shownGroups[index], all.length)}
-							</section>
-						)}
-					</TrackerPlanningDropArea>
-				))}
+			<TrackerPlanningDrag groups={dropGroups} onDrop={drop}>
+				{groups.map(({ sprint, items: all }, index) => {
+					const { heading, tasks } = parts(index);
+					return (
+						<TrackerPlanningDropArea
+							key={sprint?.id ?? "none"}
+							group={dropGroups[index]}
+						>
+							{sprint ? (
+								renderSprint(sprint, all, heading, tasks)
+							) : (
+								<section
+									aria-label={groupName(null)}
+									className={planningGroupClass}
+								>
+									<div className={planningHeaderClass}>{heading}</div>
+									{tasks}
+								</section>
+							)}
+						</TrackerPlanningDropArea>
+					);
+				})}
 			</TrackerPlanningDrag>
 			{asking && askedSprint && askedItem && (
 				<TrackerTakeOutDialog

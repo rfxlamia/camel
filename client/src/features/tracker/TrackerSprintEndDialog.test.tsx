@@ -73,6 +73,7 @@ function Panel({ project }: { project: TrackerProject }) {
 			projectSprints={useProjectSprints(7, project)}
 			items={items}
 			statuses={[]}
+			epics={{ epics: [] } as never}
 			filter={{ shows: () => true } as unknown as PlanningFilter}
 			onMoveTask={vi.fn()}
 			onReload={onReload}
