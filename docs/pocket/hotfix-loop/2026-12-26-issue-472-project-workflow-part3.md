@@ -8,13 +8,14 @@
 - Baseline SHA: 9be30d0a
 - Education: implement-by-agent
 - Sync: off
+- Pacing: batch through C1 to C8 (part 3a)
 - Scope: spec chunks 6, 7 and 8
 
 ## Carried over from part 2
 
 The product owner approved the AC2 amendment that the part 2 ledger lists as pending: a conversion may leave a card on a retired column where it already sits. Relayed by the orchestrator on 2026-12-26.
 
-## Acceptance Criteria (proposed, not frozen: waits for the user, see the Log)
+## Acceptance Criteria (frozen 2026-12-26)
 
 Words: the "effective workflow" of a project is its own live columns if it has any, else the live workspace columns; a Subtask uses its Task's project; work without a project uses the workspace columns. A "category" is Done, or the column's role: Backlog, To Do, In Progress. A "customized" project has live columns of its own. The "R0 rules" are the spec's rules for every change that moves many cards: preview with a token over the cards and their versions, their Subtasks, the source columns and the destination columns with role and limit (409 with a new preview and no change when anything of it changed); same category keeps each card's status, another category changes it and the preview names it, a canceled card stays canceled; completing a Task with open Subtasks that the change does not complete is refused; completed ancestors that the change opens are listed and reopened by one confirmation, all or none; the destination's WIP limit holds for the whole group; its automatic assignee is added; one activity entry per card with old and new column and one for the operation, in the same transaction; other members' pages reload through a live event.
 
@@ -38,7 +39,7 @@ Words: the "effective workflow" of a project is its own live columns if it has a
 | AC16 | A browser test customizes a project, sees its card on workspace Tasks, moves it and returns to the workspace columns, within the CI job's login budget. | `scripts/e2e`, CI | FAILING | — |
 | AC17 | Every acceptance criterion of issue #472 is met by parts 1 to 3, checked one by one. | independent audit | FAILING | — |
 
-## Chunks (proposed)
+## Chunks
 
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
@@ -56,7 +57,7 @@ Words: the "effective workflow" of a project is its own live columns if it has a
 
 ## Split
 
-Eleven chunks exceed the limit of eight, so the loop stops after the AC list, as the team brief requires. Proposed:
+Eleven chunks exceed the limit of eight, so the work is two loops:
 
 - Part 3a: C1 to C8 (AC1 to AC10). Nothing offers Customize, and no API path creates the first column of a project. The PR says `Refs #472`.
 - Part 3b: C9 to C11 (AC11 to AC17). The PR says `Closes #472` only if AC17 holds.
@@ -76,3 +77,4 @@ Eleven chunks exceed the limit of eight, so the loop stops after the AC list, as
 - 2026-12-26 AC list, first review by an independent reviewer (sonnet): RETURNED with 8 must-fix findings (AC1 against AC3, "identical" workflows, deleted cards on retired columns, an untestable restore clause, a missing refusal on drop, guest cards in column actions, the issue's verification scenario, live reload). All taken, with the optional ones on C5 and C10.
 - 2026-12-26 Second review by a new independent reviewer (sonnet): RETURNED with one must-fix (AC5 showed column dropdowns also when no column is asked). Taken, with the card detail panel in AC9. After two returns the user confirms the list (AGENTS.md, Loop engineering), so it is not frozen. No product decision is open.
 - 2026-12-26 The loop stops here: 11 chunks exceed 8. No code changed.
+- 2026-12-26 The product owner approved the 17 criteria and the split ("setuju", relayed by the coordinator), with the assumption that cards of customized projects follow the project list order. The list is frozen. Part 3a (C1 to C8, `Refs #472`) starts now in this worktree; part 3b gets a new worktree after 3a is merged. The restore column of #557 is chosen by its own close-out; this part owns restore after a project move and after a project deletion once #557 is on main.
