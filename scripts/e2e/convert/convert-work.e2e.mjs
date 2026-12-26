@@ -156,7 +156,13 @@ test("a Task becomes an Epic and the Epic a Task again", async () => {
 	await page
 		.getByRole("button", { name: new RegExp(`^${parent.key} `) })
 		.click();
-	await page.getByRole("button", { name: `Convert ${parent.key}` }).click();
+	await page
+		.getByRole("button", { name: `Open details of ${parent.key}` })
+		.click();
+	await page
+		.getByRole("button", { name: `More actions for ${parent.key}` })
+		.click();
+	await page.getByRole("menuitem", { name: "Convert" }).click();
 	await dialog(`Convert ${parent.key} to a Task?`)
 		.getByRole("button", { name: "Convert", exact: true })
 		.click();

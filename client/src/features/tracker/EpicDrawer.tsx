@@ -9,21 +9,38 @@ import {
 import { useBlocker } from "react-router";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { ModalDialog } from "../../shared/ModalDialog";
-import type { RollupResult } from "../../shared/trackerRollup";
+import { rollup } from "../../shared/trackerRollup";
 import { FormField, Input, Select, Textarea } from "../../shared/ui";
+import { EpicActionsMenu } from "./EpicActionsMenu";
+import { EpicDrawerTasks } from "./EpicDrawerTasks";
 import { canOfferDone, EPIC_STATES } from "./epicState";
 import {
 	primaryButtonClass,
 	secondaryButtonClass,
 } from "./trackerDialogButtons";
-import type { EpicState, TrackerEpic } from "./trackerTypes";
+import type {
+	EpicState,
+	TrackerEpic,
+	TrackerProject,
+	TrackerVocabulary,
+	WorkItem,
+} from "./trackerTypes";
 import { type SaveEpic, useEpicDraft } from "./useEpicDraft";
 
 interface Props {
 	/** The Epic at its latest version. Render the drawer under its id as `key`. */
 	epic: TrackerEpic;
-	progress: RollupResult;
+	/** The Epic's Tasks, in list order. */
+	items: WorkItem[];
+	statuses: TrackerVocabulary[];
+	/** The workspace's projects; the Epic can move to another one. */
+	projects: TrackerProject[];
+	showEstimates: boolean;
 	save: SaveEpic;
+	/** Starts a new Task in this Epic, after the drawer closed. */
+	onAddTask: () => void;
+	/** The same for a move to another project (#478). */
+	onMove: (epic: TrackerEpic, project: TrackerProject) => void;
 	onClose: () => void;
 	returnFocusRef?: RefObject<HTMLElement | null>;
 }
@@ -39,12 +56,18 @@ const TITLE_MISSING = "Enter a title for this epic.";
 /** One Epic beside the page, edited in place (#602). */
 export function EpicDrawer({
 	epic,
-	progress,
+	items,
+	statuses,
+	projects,
+	showEstimates,
 	save,
+	onAddTask,
+	onMove,
 	onClose,
 	returnFocusRef,
 }: Props) {
 	const id = useId();
+	const progress = rollup(items);
 	const draft = useEpicDraft(epic, save);
 	const { values, saving, unsaved, error, titleMissing } = draft;
 	const keepRef = useRef<HTMLButtonElement>(null);
@@ -70,6 +93,15 @@ export function EpicDrawer({
 		if (await draft.flush()) settle("go");
 		else setAsking(true);
 	};
+
+	/** Closes first, so only the action's own message shows. */
+	const closeAnd = (action: (epic: TrackerEpic) => void) =>
+		void leave({
+			go: () => {
+				onClose();
+				action(draft.latest());
+			},
+		});
 
 	const blocker = useBlocker(draft.isUnsaved);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once per blocked navigation.
@@ -105,6 +137,14 @@ export function EpicDrawer({
 				placement="right"
 				onClose={() => void leave({ go: onClose })}
 				returnFocusRef={returnFocusRef}
+				actions={
+					<EpicActionsMenu
+						epic={epic}
+						projects={projects.filter(({ id }) => id !== epic.projectId)}
+						onStart={closeAnd}
+						onMove={onMove}
+					/>
+				}
 			>
 				<div className="mt-4 flex flex-col gap-4 pb-6">
 					<FormField
@@ -163,6 +203,15 @@ export function EpicDrawer({
 							/>
 						)}
 					</FormField>
+					<EpicDrawerTasks
+						progress={progress}
+						items={items}
+						statuses={statuses}
+						showEstimates={showEstimates}
+						onAddTask={
+							values.state === "done" ? undefined : () => closeAnd(onAddTask)
+						}
+					/>
 				</div>
 				<div className="sticky -bottom-4 -mx-4 mt-auto -mb-4 flex min-h-14 items-center justify-between gap-3 border-line border-t bg-elevated px-4 py-2 text-sm">
 					{error && !saving ? (

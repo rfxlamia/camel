@@ -18,6 +18,8 @@ interface Props {
 	returnFocusRef?: RefObject<HTMLElement | null>;
 	/** In the middle, or as a drawer along the right edge. */
 	placement?: "center" | "right";
+	/** Beside the Close button. */
+	actions?: ReactNode;
 	children: ReactNode;
 }
 
@@ -35,6 +37,7 @@ export function ModalDialog({
 	initialFocusRef,
 	returnFocusRef,
 	placement = "center",
+	actions,
 	children,
 }: Props) {
 	const titleId = useId();
@@ -97,9 +100,10 @@ export function ModalDialog({
 			className={`${PLACEMENT[placement]} border-line bg-elevated p-4 text-content shadow-lg backdrop:bg-body/40`}
 		>
 			<div className="flex items-center justify-between gap-3">
-				<h2 id={titleId} className="font-semibold text-base">
+				<h2 id={titleId} className="mr-auto font-semibold text-base">
 					{title}
 				</h2>
+				{actions}
 				<button
 					ref={closeRef}
 					type="button"

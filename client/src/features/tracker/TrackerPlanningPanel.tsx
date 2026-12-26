@@ -7,7 +7,6 @@ import {
 } from "../../shared/atomClasses";
 import EmptyState from "../../shared/EmptyState";
 import { useShowToast } from "../../shared/ToastContext";
-import { rollup } from "../../shared/trackerRollup";
 import { EpicDrawer } from "./EpicDrawer";
 import { EstimatesAsked } from "./EstimatesAsked";
 import { versionedSaveError } from "./projectSaveError";
@@ -67,7 +66,6 @@ export function TrackerPlanningPanel({
 	const newEpicRef = useRef<HTMLButtonElement>(null);
 	/** What opened the drawer; Safari does not focus a clicked button. */
 	const openerRef = useRef<HTMLElement>(null);
-	const [refocus, setRefocus] = useState(false);
 	const headingId = useId();
 	const sprintsEnabled = project.sprintsEnabled ?? false;
 	const shown = epics.find((epic) => epic.id === dialog);
@@ -76,16 +74,17 @@ export function TrackerPlanningPanel({
 	useEffect(() => {
 		if (!gone) return;
 		setDialog(null);
-		setRefocus(true);
 		showToast("That epic is no longer in this project.");
 	}, [gone, showToast]);
 
-	// The moved Epic took the picker with it; give the focus a place again.
+	// The Epic can take what opened its drawer with it, also after the drawer
+	// closed; give the focus a place again.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the button leaves with its Epic.
 	useEffect(() => {
-		if (!refocus) return;
-		setRefocus(false);
+		if (dialog !== null || openerRef.current?.isConnected !== false) return;
+		openerRef.current = null;
 		if (document.activeElement === document.body) newEpicRef.current?.focus();
-	}, [refocus]);
+	}, [dialog, epics]);
 
 	const itemsByEpic = useMemo(() => {
 		const groups = new Map<number, WorkItem[]>();
@@ -159,7 +158,6 @@ export function TrackerPlanningPanel({
 		}
 		const name = projects.find((project) => project.id === ended)?.name;
 		showToast(`${epic.key} moved to ${name ?? target.name}`, "success");
-		setRefocus(true);
 		await onReload();
 	};
 
@@ -216,7 +214,6 @@ export function TrackerPlanningPanel({
 							items={itemsByEpic.get(epic.id) ?? []}
 							phases={project.phases}
 							statuses={statuses}
-							projects={projects}
 							showEstimates={project.timeEstimatesEnabled ?? false}
 							open={openIds.has(epic.id)}
 							onToggle={() => toggle(epic.id)}
@@ -226,7 +223,6 @@ export function TrackerPlanningPanel({
 								setDialog(epic.id);
 							}}
 							onStateChange={(state) => changeState(epic, state)}
-							onProjectChange={(target) => moveEpic(epic, target)}
 						/>
 					))}
 				</>
@@ -284,7 +280,12 @@ export function TrackerPlanningPanel({
 				<EpicDrawer
 					key={shown.id}
 					epic={shown}
-					progress={rollup(itemsByEpic.get(shown.id) ?? [])}
+					items={itemsByEpic.get(shown.id) ?? []}
+					statuses={statuses}
+					projects={projects}
+					showEstimates={project.timeEstimatesEnabled ?? false}
+					onAddTask={() => onAddTask(shown.id)}
+					onMove={(epic, target) => void moveEpic(epic, target)}
 					save={(changes, version) => update(shown.id, changes, version)}
 					onClose={() => setDialog(null)}
 					returnFocusRef={openerRef}

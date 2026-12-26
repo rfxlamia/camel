@@ -30,6 +30,9 @@ const ConvertContext = createContext<((target: ConvertTarget) => void) | null>(
 	null,
 );
 
+/** Starts a conversion; null outside the project page. */
+export const useStartConvert = () => useContext(ConvertContext);
+
 export function ConvertProvider({
 	workspaceId,
 	tasks,

@@ -174,6 +174,8 @@ function createEpicDraft(epic: TrackerEpic, send: SaveEpic) {
 			titleMissing = false;
 			emit();
 		},
+		/** The newest Epic known, also before the page has it. */
+		latest: () => latest,
 		/** Read at once, before React has rendered again. */
 		isUnsaved: () => saving || touched().length > 0,
 	};
@@ -195,6 +197,15 @@ export function useEpicDraft(epic: TrackerEpic, save: SaveEpic) {
 	}, [draft, save]);
 	useEffect(() => draft.receive(epic), [draft, epic]);
 	const shown = useSyncExternalStore(draft.subscribe, draft.getSnapshot);
-	const { edit, commit, flush, retry, discard, isUnsaved } = draft;
-	return { ...shown, edit, commit, flush, retry, discard, isUnsaved };
+	const { edit, commit, flush, retry, discard, latest, isUnsaved } = draft;
+	return {
+		...shown,
+		edit,
+		commit,
+		flush,
+		retry,
+		discard,
+		latest,
+		isUnsaved,
+	};
 }

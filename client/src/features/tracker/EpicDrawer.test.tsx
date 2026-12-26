@@ -9,7 +9,7 @@ import {
 import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TrackerEpic } from "../../types";
+import type { TrackerEpic, TrackerProject, WorkItem } from "../../types";
 
 vi.mock("../../api", async () =>
 	(await import("../../shared/apiMock.test-support")).apiModuleMock(),
@@ -17,15 +17,58 @@ vi.mock("../../api", async () =>
 
 import { ApiError } from "../../api";
 import { DataRouter } from "../../shared/dataRouter.test-support";
-import { makeEpic } from "../../shared/trackerFixtures.test-support";
+import {
+	makeEpic,
+	makeProject,
+	makeWorkItem,
+} from "../../shared/trackerFixtures.test-support";
+import { ConvertProvider } from "./convertContext";
 import { EpicDrawer } from "./EpicDrawer";
 import type { SaveEpic } from "./useEpicDraft";
 
+const showToast = vi.hoisted(() => vi.fn());
+vi.mock("../../shared/ToastContext", () => ({
+	useShowToast: () => showToast,
+}));
+const trash = vi.hoisted(() => vi.fn());
+vi.mock("../../shared/workItemTrash", () => ({ trashWorkItem: trash }));
+const convert = vi.hoisted(() => vi.fn());
+vi.mock("../../shared/workItemConvert", async (original) => ({
+	...(await original<object>()),
+	convertWorkItem: convert,
+}));
+vi.mock("../../shared/workItemPrompts", async (original) => ({
+	...(await original<object>()),
+	askWorkItemPrompt: async () => true,
+}));
+
 const save = vi.fn<SaveEpic>();
+const onAddTask = vi.fn();
+const onMove = vi.fn();
+const projects: TrackerProject[] = [
+	makeProject({ id: 1, name: "Launch" }),
+	makeProject({ id: 2, name: "Release" }),
+];
+const task = (id: number, done = false): WorkItem =>
+	makeWorkItem({
+		id,
+		key: `CA-${id}`,
+		title: `Task ${id}`,
+		status: {
+			id: done ? 2 : 1,
+			kind: "status",
+			name: done ? "Done" : "Todo",
+			position: 1,
+			colour: "#888",
+			category: done ? "completed" : "backlog",
+		},
+		epicId: 40,
+	});
+
 let stored: TrackerEpic;
 const offline = () => new Error("offline");
 
-function Harness({ canFinish = false }: { canFinish?: boolean }) {
+function Harness({ items = [] }: { items?: WorkItem[] }) {
 	const opener = useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = useState(false);
 	const [epic, setEpic] = useState(stored);
@@ -44,11 +87,12 @@ function Harness({ canFinish = false }: { canFinish?: boolean }) {
 			{open && (
 				<EpicDrawer
 					epic={epic}
-					progress={
-						canFinish
-							? { kind: "percent", completed: 1, total: 1, ratio: 1 }
-							: { kind: "no-tasks" }
-					}
+					items={items}
+					statuses={[]}
+					projects={projects}
+					showEstimates={false}
+					onAddTask={onAddTask}
+					onMove={onMove}
 					save={async (changes, version) => {
 						try {
 							return await save(changes, version);
@@ -64,10 +108,16 @@ function Harness({ canFinish = false }: { canFinish?: boolean }) {
 	);
 }
 
-function open(props?: { canFinish?: boolean }) {
+function open(props?: { items?: WorkItem[] }) {
 	render(
 		<DataRouter initialEntries={["/before", "/planning"]}>
-			<Harness {...props} />
+			<ConvertProvider
+				workspaceId={7}
+				tasks={props?.items ?? []}
+				onDone={vi.fn()}
+			>
+				<Harness {...props} />
+			</ConvertProvider>
 		</DataRouter>,
 	);
 	fireEvent.click(screen.getByRole("button", { name: "Open" }));
@@ -88,6 +138,7 @@ const question = () =>
 
 beforeEach(() => {
 	stored = makeEpic({ id: 40, title: "Checkout", description: "Old text" });
+	vi.clearAllMocks();
 	save.mockReset();
 	save.mockImplementation(async (changes, version) => {
 		if (version !== stored.version)
@@ -128,7 +179,7 @@ describe("EpicDrawer saving", () => {
 			expect(save).toHaveBeenCalledWith({ state: "in_progress" }, 1),
 		);
 		cleanup();
-		open({ canFinish: true });
+		open({ items: [task(1, true)] });
 		expect(done().disabled).toBe(false);
 	});
 
@@ -209,7 +260,7 @@ describe("EpicDrawer leaving", () => {
 		save.mockRejectedValueOnce(
 			new ApiError("Finish 2 tasks first.", 409, "open_tasks"),
 		);
-		open({ canFinish: true });
+		open({ items: [task(1, true)] });
 		fireEvent.change(state(), { target: { value: "done" } });
 		pressEscape();
 		expect((await question()).textContent).toContain("Finish 2 tasks first.");
@@ -271,5 +322,92 @@ describe("EpicDrawer leaving", () => {
 		press("Keep editing");
 		expect(dialog.open).toBe(true);
 		expect(title().value).toBe("Mine");
+	});
+});
+
+describe("EpicDrawer tasks", () => {
+	it("counts the tasks and shows six of them first", () => {
+		open({
+			items: [1, 2, 3, 4, 5, 6, 7, 8].map((id) => task(id, id <= 3)),
+		});
+		screen.getByText("3 of 8 tasks");
+		const links = () => screen.getAllByRole("link", { name: /CA-\d Task/ });
+		expect(links()).toHaveLength(6);
+		press("Show 2 more");
+		expect(links()).toHaveLength(8);
+		expect(screen.queryByRole("button", { name: /Show/ })).toBeNull();
+	});
+
+	it("says there are none yet, and takes none when Done", () => {
+		open();
+		screen.getByText("No tasks yet");
+		screen.getByRole("button", { name: "Add task" });
+		cleanup();
+		stored = { ...stored, state: "done" };
+		open();
+		expect(screen.queryByRole("button", { name: "Add task" })).toBeNull();
+	});
+
+	it("saves before a task link is followed", async () => {
+		open({ items: [task(1)] });
+		type("Fast");
+		fireEvent.click(screen.getByRole("link", { name: /Task 1/ }));
+		await screen.findByText("At /tracker/CA-1");
+		expect(stored.title).toBe("Fast");
+	});
+});
+
+describe("EpicDrawer actions", () => {
+	const pick = (...names: string[]) => {
+		press("More actions for CA-40");
+		for (const name of names)
+			fireEvent.click(screen.getByRole("menuitem", { name }));
+	};
+	const saved = { id: 40, title: "Fast", version: 2 };
+
+	it("puts the menu inside the dialog; Escape closes only the menu", () => {
+		const dialog = open();
+		press("More actions for CA-40");
+		const menu = screen.getByRole("menu");
+		expect(dialog.contains(menu)).toBe(true);
+		fireEvent.keyDown(menu, { key: "Escape" });
+		expect(screen.queryByRole("menu")).toBeNull();
+		screen.getByRole("dialog", { name: "CA-40" });
+		expect(document.activeElement).toBe(
+			screen.getByRole("button", { name: "More actions for CA-40" }),
+		);
+	});
+
+	it.each([
+		[
+			"Convert",
+			() => pick("Convert"),
+			() => convert.mock.calls[0]?.[2].version,
+		],
+		["Delete", () => pick("Delete"), () => trash.mock.calls[0]?.[2]],
+		[
+			"Move",
+			() => pick("Move to project", "Release"),
+			() => onMove.mock.calls[0]?.[0].version,
+		],
+	])("saves the title first, then starts %s on the new version", async (_, start, version) => {
+		open();
+		type("Fast");
+		start();
+		await waitFor(() => expect(version()).toBe(saved.version));
+		expect(stored).toMatchObject(saved);
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("asks instead of starting when the title could not be saved", async () => {
+		save.mockRejectedValue(offline());
+		open();
+		type("Fast");
+		press("Add task");
+		await question();
+		expect(onAddTask).not.toHaveBeenCalled();
+		press("Discard changes");
+		await closed();
+		expect(onAddTask).toHaveBeenCalledOnce();
 	});
 });

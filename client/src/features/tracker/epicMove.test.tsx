@@ -9,6 +9,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DataRouter } from "../../shared/dataRouter.test-support";
 import {
 	renderPromptHost,
 	serveWorkItems,
@@ -120,7 +121,11 @@ function open(
 			/>
 		);
 	}
-	renderPromptHost(<Page />);
+	renderPromptHost(
+		<DataRouter>
+			<Page />
+		</DataRouter>,
+	);
 	const patches = () => calls.filter(({ method }) => method === "PATCH");
 	return { patches, onReload };
 }
@@ -128,15 +133,20 @@ function open(
 const confirmable = (body: Record<string, unknown>) =>
 	body.confirmMove ? { body: { ...epic, projectId: 2 } } : preview();
 
-const picker = () => screen.getByRole("combobox", { name: "Project of CA-1" });
-const expand = async () =>
+const details = () =>
+	screen.getByRole("button", { name: "Open details of CA-1" });
+const press = (role: string, name: string) =>
+	act(async () => fireEvent.click(screen.getByRole(role, { name })));
+/** Opens the drawer, and in its menu the projects to move to. */
+const openDrawer = async () => {
 	fireEvent.click(await screen.findByRole("button", { name: /CA-1 Checkout/ }));
+	fireEvent.click(details());
+};
 const pickRelease = async () => {
-	await expand();
-	picker().focus();
-	await act(async () => {
-		fireEvent.change(picker(), { target: { value: "2" } });
-	});
+	await openDrawer();
+	await press("button", "More actions for CA-1");
+	await press("menuitem", "Move to project");
+	await press("menuitem", "Release");
 };
 const question = () =>
 	screen.findByRole("dialog", { name: "Move CA-1 to Release?" });
@@ -147,14 +157,19 @@ const section = () => screen.queryByRole("region", { name: "CA-1 Checkout" });
 describe("moving an Epic to another project", () => {
 	it("offers the workspace's projects, and nothing without another", async () => {
 		open(confirmable);
-		await expand();
+		await openDrawer();
+		await press("button", "More actions for CA-1");
+		await press("menuitem", "Move to project");
 		expect(
-			[...picker().querySelectorAll("option")].map((o) => o.textContent),
-		).toEqual(["Launch", "Release"]);
+			screen.getAllByRole("menuitem").map((item) => item.textContent),
+		).toEqual(["Release"]);
 		cleanup();
 		open(confirmable, [launch]);
-		await expand();
-		expect(screen.queryByRole("combobox", { name: /^Project of/ })).toBeNull();
+		await openDrawer();
+		// Converting and deleting come from the project page.
+		expect(
+			screen.queryByRole("button", { name: "More actions for CA-1" }),
+		).toBeNull();
 	});
 
 	it("shows what goes along and what is lost", async () => {
@@ -201,10 +216,9 @@ describe("moving an Epic to another project", () => {
 			});
 		expect(patches()).toHaveLength(1);
 		expect(section()).not.toBeNull();
-		expect((picker() as HTMLSelectElement).value).toBe("1");
 		expect(screen.getByText("Nothing was changed.")).toBeTruthy();
 		expect(onReload).not.toHaveBeenCalled();
-		expect(document.activeElement).toBe(picker());
+		expect(document.activeElement).toBe(details());
 	});
 
 	it("moves it after the yes, and takes it and its Tasks out", async () => {
@@ -219,6 +233,7 @@ describe("moving an Epic to another project", () => {
 		await waitFor(() => expect(section()).toBeNull());
 		expect(onReload).toHaveBeenCalledOnce();
 		expect(screen.getByText("CA-1 moved to Release")).toBeTruthy();
+		expect(screen.queryByText(/no longer in this project/)).toBeNull();
 		expect(document.activeElement).toBe(
 			screen.getByRole("button", { name: "New epic" }),
 		);
