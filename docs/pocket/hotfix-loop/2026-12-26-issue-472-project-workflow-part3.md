@@ -52,6 +52,7 @@ Words: the "effective workflow" of a project is its own live columns if it has a
 | C6 | Dragging those cards on the workspace Board | AC8 | — | DONE | 0d1e59ee |
 | C7 | List, Timeline and column picker | AC9 | — | DONE | 8f856dcc |
 | C8 | Create controls and header statistics | AC10 | — | DONE | 0a3eecd7 |
+| H1 | Close-out hardening: no extra Board for inheriting projects, missing tests | — | AC1, AC2, AC3, AC6, AC7, AC10 | DONE | aca58ab7 |
 | C9 | Customize on the server, the stale move and reload, migration check | AC11, AC12, AC15 | — | TODO | — |
 | C10 | Return to the workspace columns: server, button and dialog | AC13 | — | TODO | — |
 | C11 | "Customize columns" button and browser test (the button comes last); AC17 is checked by the close-out audit | AC14, AC16, AC17 | — | TODO | — |
@@ -114,3 +115,8 @@ Eleven chunks exceed the limit of eight, so the work is two loops:
 - 2026-12-26 After the merges: `tsc`, `make check` and the client suites of the move, deletion, Trash, prompt and project page code pass.
 - 2026-12-26 With the database back: own database migrated, `tracker-restore-workflow` 9/9 (both restore cases), `project-delete-columns` 9/9, `project-move-columns` 18/18. CI client failure in `BoardPage` (the api mock of one test returned nothing from `getBoard`) fixed in 8e9f7448.
 - 2026-12-26 Browser check of AC8 and screenshots for AC5, AC7 and AC9 on the own database with made-up data; the "before" board comes from a temporary worktree of 43d063a3, removed afterwards. Part 3a is ready for close-out.
+- 2026-12-26 Close-out. The full suites run in CI, not on this machine (changed by the user on 2026-12-26). First round on head 999195b0: CI run https://github.com/rfxlamia/camel/actions/runs/51914907927, every job green.
+- 2026-12-26 Audit of AC1 to AC10 (sonnet): FAIL with no code defect; five clauses had no test (AC1 "to none", AC2 status names, AC3 two look-alike projects, AC6 preselection, AC7 order). Code review (sonnet): FAIL with two BLOCKING test gaps (the page hands guests to the Board and Timeline; the My Work stale-refusal test could not fail). Bug hunt (sonnet): one Medium, create forms loaded a whole extra Board for inheriting projects. No security finding.
+- 2026-12-26 Low findings filed: #604 (delete dialog focus trap and short screens), #605 (refusal that does not name the Task), #606 (no-match notice above a Timeline with guests), #607 (status change announced for canceled cards). Dismissed: deleting an inheriting project now reads a preview first; the dialog needs it to know whether the project has columns, and the deletion itself is unchanged. Not reproduced, noted only: arrow keys on the closed Project select may submit on Windows and Linux. The attention-section focus flake is already #552.
+- 2026-12-26 Browser check of the row's column picker and the delete dialog (Ardia `prdemo`, made-up data): the picker offers the project's columns, the dialog preselects, Escape closes it and focus returns.
+- 2026-12-26 H1 plan reviewed: APPROVE, no CRITICAL, 6 WARNING, all taken. Red first for the Backlog fix (3 tests). The new page, refusal and owner tests each fail under the mutation that showed the gap. `project-move-columns` 21/21, focused client files, `make check`, `make typecheck` pass. DONE aca58ab7.
