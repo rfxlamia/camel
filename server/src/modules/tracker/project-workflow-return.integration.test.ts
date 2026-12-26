@@ -188,6 +188,42 @@ run("returning to the workspace columns (AC13)", () => {
 		});
 	});
 
+	it("refuses a token from before another return and customization", async () => {
+		const { token } = await preview();
+		expect((await giveBack({ confirm: token })).status).toBe(204);
+		await h.post(`/tracker/projects/${h.project}/workflow`, {});
+		await h.post("/columns", { title: "Waiting", projectId: h.project });
+
+		await keeps(() => giveBack({ confirm: token }), 409, {
+			code: "workflow_return",
+		});
+		expect(await live()).toHaveLength(5);
+	});
+
+	it("refuses a token when an empty column was added after the preview", async () => {
+		await task(s.doing);
+		const { token } = await preview();
+		await h.post("/columns", { title: "Waiting", projectId: h.project });
+
+		await keeps(
+			() => giveBack({ confirm: token, moveColumns: [to(s.doing, w.doing)] }),
+			409,
+			{ code: "workflow_return" },
+		);
+	});
+
+	it.each([
+		["role", "UPDATE columns SET status_role = 'todo' WHERE id = $1"],
+		["WIP limit", "UPDATE columns SET wip_limit = 3 WHERE id = $1"],
+	])("refuses a token when a destination's %s changed, with no card to move", async (_what, change) => {
+		const { token } = await preview();
+		await q(change, [w.doing]);
+
+		await keeps(() => giveBack({ confirm: token }), 409, {
+			code: "workflow_return",
+		});
+	});
+
 	it("refuses a missing or foreign choice", async () => {
 		await task(s.doing);
 		const { token } = await preview();
@@ -470,5 +506,53 @@ run("restoring after returning", () => {
 		await restore(item);
 
 		expect(await columnOf(item)).toBe(w.done);
+	});
+});
+
+run("purged cards (#559)", () => {
+	const rows = (ids: number[]) =>
+		q("SELECT * FROM cards WHERE id = ANY($1) ORDER BY id", [ids]);
+	/** What the purge leaves of a deleted card. */
+	const purge = (id: number) =>
+		q(
+			`UPDATE cards SET deleted_at = now() - interval '31 days',
+				purged_at = now(), title = 'Deleted item', description = ''
+			 WHERE id = $1`,
+			[id],
+		);
+	const without = (row: { column_id: number }) => ({ ...row, column_id: 0 });
+
+	it("moves only the column on customize and nothing on return", async () => {
+		const { token } = await preview();
+		expect((await giveBack({ confirm: token })).status).toBe(204);
+		const parent = await task(w.doing);
+		const sub = await h.subtask(parent.key);
+		await place(sub, w.review, "in_progress");
+		const gone = await task(w.backlog, "backlog", "Gone");
+		await purge(sub.id);
+		await purge(gone.id);
+		const ids = [sub.id, gone.id];
+		const before = await rows(ids);
+
+		const res = await h.post(`/tracker/projects/${h.project}/workflow`, {});
+
+		expect(res.status).toBe(201);
+		const customized = await rows(ids);
+		expect(customized.map(without)).toEqual(before.map(without));
+		const copies = res.body.columns.map((c: { id: number }) => c.id);
+		// In id order: the Subtask, then the Task.
+		expect(customized.map((row) => row.column_id)).toEqual([
+			copies[2],
+			copies[0],
+		]);
+
+		const again = await preview();
+		const back = await giveBack({
+			confirm: again.token,
+			moveColumns: [to(copies[1], w.doing)],
+		});
+
+		expect(back.status).toBe(204);
+		expect(await rows(ids)).toEqual(customized);
 	});
 });

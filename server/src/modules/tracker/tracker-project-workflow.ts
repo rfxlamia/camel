@@ -3,7 +3,7 @@
 import { Router } from "express";
 import type { AuthUser } from "../../auth.js";
 import { type DBTransaction, db } from "../../db/kysely.js";
-import { getHumanColumns } from "../../lib/effective-workflow.js";
+import { getHumanColumns, ownColumnIds } from "../../lib/effective-workflow.js";
 import {
 	checkProjectManager,
 	manageRefusal,
@@ -75,14 +75,8 @@ async function customize(
 	);
 	if (access !== "ok") return { kind: access };
 	const current = await getHumanColumns(trx, workspaceId, projectId);
-	const own = await trx
-		.selectFrom("columns")
-		.select("id")
-		.where("workspace_id", "=", workspaceId)
-		.where("project_id", "=", projectId)
-		.where("retired_at", "is", null)
-		.executeTakeFirst();
-	if (own) {
+	const own = await ownColumnIds(trx, workspaceId, projectId);
+	if (own.length > 0) {
 		return { kind: "customized" as const, columns: columnsOf(current) };
 	}
 	if (current.length === 0) return { kind: "no_columns" as const };

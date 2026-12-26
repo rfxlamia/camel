@@ -10,6 +10,7 @@ import {
 	mapCards,
 	readColumnMapping,
 } from "../../lib/column-mapping.js";
+import { getHumanColumns, ownColumnIds } from "../../lib/effective-workflow.js";
 import { previewToken } from "../../lib/project-move-read.js";
 
 /** `columns` is there only when cards sit on the project's own columns. */
@@ -27,14 +28,8 @@ export async function readColumnReturn(
 	workspaceId: number,
 	projectId: number,
 ) {
-	const own = await trx
-		.selectFrom("columns")
-		.select("id")
-		.where("workspace_id", "=", workspaceId)
-		.where("project_id", "=", projectId)
-		.where("retired_at", "is", null)
-		.executeTakeFirst();
-	if (!own) return null;
+	const own = await ownColumnIds(trx, workspaceId, projectId);
+	if (own.length === 0) return null;
 	const tasks = await trx
 		.selectFrom("cards")
 		.select("id")
@@ -48,8 +43,21 @@ export async function readColumnReturn(
 		taskIds: tasks.map((task) => task.id),
 		toProjectId: null,
 	});
+	const destinations = await getHumanColumns(trx, workspaceId);
 	const deletion: ProjectDeletion = {
-		token: previewToken(mapping.preview ?? {}),
+		// R0: also the source and destination columns that no card is in.
+		token: previewToken({
+			sources: own,
+			destinations: destinations
+				.map(({ id, status_role, is_done, wip_limit }) => ({
+					id,
+					status_role,
+					is_done,
+					wip_limit,
+				}))
+				.sort((a, b) => a.id - b.id),
+			preview: mapping.preview,
+		}),
 		...(mapping.preview && { columns: mapping.preview }),
 	};
 	return { mapping, deletion };
