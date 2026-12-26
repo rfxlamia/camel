@@ -200,7 +200,7 @@ export async function getUnifiedWorkspaceActivity(
 			tc.title AS to_column_title
 		FROM card_events e
 		LEFT JOIN users u ON u.id = e.actor_id
-		LEFT JOIN cards c ON c.id = e.card_id
+		LEFT JOIN cards c ON c.id = e.card_id AND c.workspace_id = e.workspace_id
 		LEFT JOIN columns fc ON fc.id = e.from_column_id
 		LEFT JOIN columns tc ON tc.id = e.to_column_id
 		WHERE e.workspace_id = ${workspaceId}
