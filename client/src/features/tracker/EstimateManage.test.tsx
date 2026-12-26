@@ -128,7 +128,9 @@ describe("Divide equally", () => {
 			[7, "CA-10", { minutes: 100, token: "first" }],
 		]);
 		expect(onChanged).toHaveBeenCalledTimes(1);
-		expect(document.activeElement).toBe(button("Divide equally"));
+		await waitFor(() =>
+			expect(document.activeElement).toBe(button("Divide equally")),
+		);
 	});
 
 	it("sends nothing on Cancel or without a time", async () => {
@@ -252,7 +254,9 @@ describe("Switching the source", () => {
 			token: "first",
 		});
 		expect(onChanged).toHaveBeenCalledTimes(1);
-		expect(document.activeElement).toBe(button("Count assignees instead"));
+		await waitFor(() =>
+			expect(document.activeElement).toBe(button("Count assignees instead")),
+		);
 		expect(screen.queryByRole("button", { name: "Divide equally" })).toBeNull();
 	});
 
@@ -346,7 +350,9 @@ describe("Ask for estimates", () => {
 		await waitFor(() =>
 			expect(apiMock.getItemEstimate).toHaveBeenCalledTimes(loads + 1),
 		);
-		expect(document.activeElement).toBe(button("Ask for estimates"));
+		await waitFor(() =>
+			expect(document.activeElement).toBe(button("Ask for estimates")),
+		);
 	});
 
 	it("is not offered when nobody can be asked", async () => {
