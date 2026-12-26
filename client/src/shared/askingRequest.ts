@@ -1,6 +1,6 @@
 // Requests that ask the member before they go through: which column (#472),
-// whether to reopen completed work (#476), what a move takes along (#478) and
-// what a conversion changes (#556).
+// whether to reopen completed work (#476), what a move takes along (#478), what
+// a conversion changes (#556) and what a deletion or restore does (#557).
 import { ApiError } from "./apiError";
 import { askWorkItemPrompt, questionIn } from "./workItemPrompts";
 
@@ -55,6 +55,7 @@ export async function sendAsking(
 			...answers,
 			...question.yes,
 			...(typeof yes === "number" && { columnId: yes }),
+			...(typeof yes === "object" && yes),
 		};
 		next = withAnswers(init, answers);
 	}

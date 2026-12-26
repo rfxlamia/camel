@@ -66,6 +66,7 @@ export { TrackerRowMemberLabelFields } from "./TrackerRowMemberLabel";
 export { default as TrackerRowShell } from "./TrackerRowShell";
 export { TrackerTimeline } from "./TrackerTimeline";
 export { TrackerTimelinePanel } from "./TrackerTimelinePanel";
+export { TrashList } from "./TrashList";
 export {
 	type TrackerAuxiliaryLoadState,
 	trackerAuxiliaryMessage,

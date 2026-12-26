@@ -24,7 +24,9 @@ export function elapsedSeconds(snapshot: FocusSnapshot, now: Date): number {
 		return 0;
 	}
 	if (snapshot.state === "running" && snapshot.runningSince !== null) {
-		return snapshot.accumulatedSeconds + accrualSeconds(snapshot.runningSince, now);
+		return (
+			snapshot.accumulatedSeconds + accrualSeconds(snapshot.runningSince, now)
+		);
 	}
 	return snapshot.accumulatedSeconds;
 }

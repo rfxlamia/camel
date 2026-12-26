@@ -5,8 +5,11 @@ import type {
 	ColumnCandidate,
 	CompletedAncestor,
 	Conversion,
+	Deletion,
+	DeletionChoices,
 	EpicMove,
 	ProjectMove,
+	RestorePreview,
 } from "./workItemPrompts";
 
 export class ApiError extends Error {
@@ -19,6 +22,11 @@ export class ApiError extends Error {
 	columns?: ColumnCandidate[];
 	/** With `conversion`: what converting would do (#556). */
 	conversion?: Conversion;
+	/** With `deletion` and `deletion_choices` (#557). */
+	deletion?: Deletion;
+	choices?: DeletionChoices;
+	/** With `restore` (#557). */
+	restore?: RestorePreview;
 
 	constructor(
 		message: string,

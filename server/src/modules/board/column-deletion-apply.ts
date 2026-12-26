@@ -4,7 +4,6 @@ import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { mapColumnSlots } from "../../core/column-status-map.js";
 import type { DBTransaction } from "../../db/kysely.js";
-import type { AttachmentPair } from "../../lib/attachment-storage.js";
 import type { CompletedAncestor } from "../../lib/completed-ancestors.js";
 import type { HumanColumn } from "../../lib/helpers.js";
 import { recordActivity } from "../../lib/helpers.js";
@@ -195,7 +194,6 @@ export async function applyColumnDeletion(trx: DBTransaction, input: Input) {
 		.execute();
 
 	const deleted: { cardId: number; key: string | null }[] = [];
-	const attachmentPairs: AttachmentPair[] = [];
 	for (const card of preview.cards) {
 		if (moveCardIds.has(card.id)) continue;
 		const gone = await softDeleteCard(trx, {
@@ -204,7 +202,6 @@ export async function applyColumnDeletion(trx: DBTransaction, input: Input) {
 			cardId: card.id,
 		});
 		if (!gone) continue;
-		attachmentPairs.push(...gone.attachmentPairs);
 		deleted.push({ cardId: card.id, key: card.key });
 	}
 
@@ -219,7 +216,7 @@ export async function applyColumnDeletion(trx: DBTransaction, input: Input) {
 	await recordActivity(trx, actor, workspaceId, "delete", {
 		payload: { columnTitle: column.title },
 	});
-	return { title: column.title, moved, deleted, reopened, attachmentPairs };
+	return { title: column.title, moved, deleted, reopened };
 }
 
 export type AppliedDeletion = Awaited<ReturnType<typeof applyColumnDeletion>>;

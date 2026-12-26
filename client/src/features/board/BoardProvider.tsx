@@ -5,6 +5,7 @@ import { writeWithCardVersion } from "../../shared/cardVersionRegistry";
 import { useShowToast } from "../../shared/ToastContext";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { followUpWorkItem } from "../../shared/workItemMutations";
+import { trashWorkItem } from "../../shared/workItemTrash";
 import type { ActivityEvent, Column, FlowMetrics } from "../../types";
 import { BoardContext, type SaveCardResult } from "./boardContextDefinition";
 import { useBoardAgentEvents } from "./useBoardAgentEvents";
@@ -228,7 +229,10 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 			const current = columns
 				?.flatMap((col) => col.cards)
 				.find((c) => c.id === id);
-			await api.deleteCard(activeWorkspaceId, id, current?.version);
+			// Asks about Subtasks; a card out of view has none to ask about (#557).
+			if (current?.key) {
+				await trashWorkItem(activeWorkspaceId, current.key, current.version);
+			} else await api.deleteCard(activeWorkspaceId, id, current?.version);
 			followUpWorkItem(activeWorkspaceId, current, null);
 			cancelScheduledRefresh();
 			await refresh();

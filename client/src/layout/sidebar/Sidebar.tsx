@@ -17,6 +17,7 @@ import {
 	type Mode,
 	navLinkClass,
 } from "./shared";
+import { TrashMenu } from "./TrashMenu";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
 /* ------------------------------------------------------------------ */
@@ -173,6 +174,11 @@ export default function Sidebar({
 					<SETTINGS_ITEM.icon size={18} className="shrink-0" aria-hidden />
 					<span className={labelClass}>{SETTINGS_ITEM.label}</span>
 				</button>
+
+				<TrashMenu
+					buttonClass={`${navLinkClass({ isActive: false })} w-full`}
+					labelClass={labelClass}
+				/>
 
 				{/* Sign out */}
 				<div className="relative">

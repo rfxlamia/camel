@@ -23,8 +23,10 @@ export function moveErrorToast(err: unknown): ToastArgs {
  * Task that still has Subtasks (#476); null for any other failure.
  */
 export function deleteRefusal(err: unknown): string | null {
-	return err instanceof ApiError &&
-		err.status === 409 &&
+	if (!(err instanceof ApiError)) return null;
+	// Such as a destination that went away while the question was open (#557).
+	if (err.status === 400) return err.message;
+	return err.status === 409 &&
 		err.code !== undefined &&
 		err.code !== "version_conflict"
 		? err.message

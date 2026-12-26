@@ -23,7 +23,10 @@ const STATE_LABELS: Record<EpicState, string> = {
 };
 const CLOSED = ["completed", "canceled"];
 
-export async function statusOf({ trx }: PlanInput, id: number | null) {
+export async function statusOf(
+	{ trx }: Pick<PlanInput, "trx">,
+	id: number | null,
+) {
 	const row = await trx
 		.selectFrom("tracker_vocabularies")
 		.select(["name", "slot", "category"])
