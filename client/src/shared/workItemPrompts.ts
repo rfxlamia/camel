@@ -15,11 +15,29 @@ export type ColumnCandidate = { id: number; title: string };
 type Named = { id: number; name: string };
 type TaskRef = { id: number; key: string | null; title: string };
 
+type MoveColumn = { id: number; title: string; status: string };
+
+/** The columns that need a destination in the new workflow (#472). */
+export type MoveColumns = {
+	destinations: MoveColumn[];
+	rows: { from: MoveColumn; cards: number; suggested: number | null }[];
+};
+
+/** What a member answers besides yes and no; the dialog of a Task move. */
+export type MoveAnswer =
+	/** Sent with the yes; `undefined` when no column was asked. */
+	| { moveColumns: { from: number; to: number }[] | undefined }
+	/** Another project, whose preview is to be shown. */
+	| { projectId: number | null };
+
+export type PromptAnswer = boolean | number | MoveAnswer;
+
 /** What the server says a move out of a project does (#478). */
 export type ProjectMove = {
 	token: string;
 	task: { key: string | null; title: string };
-	from: Named;
+	/** `null` when the Task had no project (#472). */
+	from: Named | null;
 	/** `null` when the Task only leaves. */
 	to: Named | null;
 	/** Where the Task stays; `null` without a column. */
@@ -29,6 +47,9 @@ export type ProjectMove = {
 	phase: Named | null;
 	sprint: Named | null;
 	dependencies: (TaskRef & { direction: "blocks" | "blocked_by" })[];
+	/** The projects of the workspace, for the dialog's own choice (#472). */
+	projects: Named[];
+	columns?: MoveColumns;
 };
 
 /** The same for an Epic, which moves with its Tasks. */
@@ -82,6 +103,8 @@ export type WorkItemPrompt =
 			move: ProjectMove | EpicMove;
 			/** This replaces the preview the member said yes to. */
 			changed: boolean;
+			/** The member just chose this project in the dialog. */
+			picked?: boolean;
 	  }
 	| {
 			kind: "convert";
@@ -100,7 +123,7 @@ export type PendingPrompt = {
 	id: number;
 	prompt: WorkItemPrompt;
 	/** A column question is answered with the column's id. */
-	answer: (yes: boolean | number) => void;
+	answer: (yes: PromptAnswer) => void;
 };
 
 /** What a refusal asks the member, and the fields that say yes to it. */
@@ -167,11 +190,11 @@ export function subscribeToWorkItemPrompts(listener: () => void): () => void {
 /** Resolves to the answer, or null when nothing can show the question. */
 export function askWorkItemPrompt(
 	prompt: WorkItemPrompt,
-): Promise<boolean | number | null> {
+): Promise<PromptAnswer | null> {
 	if (!toast) return Promise.resolve(null);
 	return new Promise((resolve) => {
 		const id = ++lastId;
-		const answer = (yes: boolean | number) => {
+		const answer = (yes: PromptAnswer) => {
 			setPending(pending.filter((entry) => entry.id !== id));
 			resolve(yes);
 		};

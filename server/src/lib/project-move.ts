@@ -47,6 +47,8 @@ export type ProjectMove = {
 	/** Its current sprint, also a planned one that is hidden just now. */
 	sprint: Named | null;
 	dependencies: (TaskRef & { direction: "blocks" | "blocked_by" })[];
+	/** The live projects in list order, for the dialog's choice (#472). */
+	projects: Named[];
 	/** Only when a column needs a destination in the new workflow (#472). */
 	columns?: ColumnMapping;
 };
@@ -142,7 +144,19 @@ async function readMove(
 			.sort((a, b) => a.id - b.id),
 		...(columns.preview && { columns: columns.preview }),
 	};
-	const move: ProjectMove = { token: previewToken(preview), ...preview };
+	const projects = await trx
+		.selectFrom("tracker_projects")
+		.select(["id", "name"])
+		.where("workspace_id", "=", workspaceId)
+		.orderBy("position")
+		.orderBy("id")
+		.execute();
+	// The list is only offered, so it is not part of the token.
+	const move: ProjectMove = {
+		token: previewToken(preview),
+		...preview,
+		projects,
+	};
 	return { move, links };
 }
 

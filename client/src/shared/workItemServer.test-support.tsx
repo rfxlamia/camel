@@ -100,6 +100,11 @@ export const moveOf = (over: Partial<ProjectMove> = {}): ProjectMove => ({
 	phase: null,
 	sprint: null,
 	dependencies: [],
+	projects: [
+		{ id: 1, name: "Launch" },
+		{ id: 2, name: "Release" },
+		{ id: 3, name: "Support" },
+	],
 	...over,
 });
 export const moveAnswer = (over?: Partial<ProjectMove>): Answer => ({

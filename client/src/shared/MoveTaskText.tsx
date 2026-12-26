@@ -1,3 +1,4 @@
+import { MoveColumnFields, MoveProjectField } from "./MoveTaskFields";
 import type { EpicMove, ProjectMove } from "./workItemPrompts";
 
 type TaskRef = { key: string | null; title: string };
@@ -16,7 +17,7 @@ export function moveTitle(move: ProjectMove | EpicMove): string {
 	const name = task.key ?? "this task";
 	return to
 		? `Move ${name} to ${to.name}?`
-		: `Take ${name} out of ${from.name}?`;
+		: `Take ${name} out of ${from?.name}?`;
 }
 
 /** The links that end with the move, as [what, which]. */
@@ -116,25 +117,51 @@ function MoveEpicText({ move }: { move: EpicMove }) {
 	);
 }
 
+type TaskChoices = {
+	/** The destination chosen for each source column, by its id. */
+	chosen: Record<number, number>;
+	onChoose: (from: number, to: number) => void;
+	onProject: (projectId: number | null) => void;
+	projectRef: React.Ref<HTMLSelectElement>;
+};
+
 /** What a move takes along and what it removes (#478). */
-export function MoveTaskText({ move }: { move: ProjectMove | EpicMove }) {
+export function MoveTaskText({
+	move,
+	...choices
+}: { move: ProjectMove | EpicMove } & TaskChoices) {
 	return "tasks" in move ? (
 		<MoveEpicText move={move} />
 	) : (
-		<TaskText move={move} />
+		<TaskText move={move} {...choices} />
 	);
 }
 
-function TaskText({ move }: { move: ProjectMove }) {
-	const { task, from, column, subtasks } = move;
+function TaskText({
+	move,
+	chosen,
+	onChoose,
+	onProject,
+	projectRef,
+}: { move: ProjectMove } & TaskChoices) {
+	const { task, from, column, columns, subtasks } = move;
 	const lost = lostLinks(move);
 	const count = subtasks.length;
 	return (
 		<>
 			<p className="mt-3 break-words text-sm">{task.title}</p>
-			<p className="mt-1 break-words text-muted text-sm">
-				{column ? `Column: ${column.name}` : "No column"} (stays the same)
-			</p>
+			<MoveProjectField move={move} onPick={onProject} selectRef={projectRef} />
+			{columns ? (
+				<MoveColumnFields
+					columns={columns}
+					chosen={chosen}
+					onChoose={onChoose}
+				/>
+			) : (
+				<p className="mt-2 break-words text-muted text-sm">
+					{column ? `Column: ${column.name}` : "No column"} (stays the same)
+				</p>
+			)}
 			{count + lost.length === 0 ? (
 				<p className="mt-2 text-muted text-sm">Nothing else changes.</p>
 			) : (
@@ -147,7 +174,7 @@ function TaskText({ move }: { move: ProjectMove }) {
 						}
 						rows={subtasks.map(({ key, title }) => [key ?? "", title])}
 					/>
-					<Lines title={`It loses these links to ${from.name}`} rows={lost} />
+					<Lines title={`It loses these links to ${from?.name}`} rows={lost} />
 				</Changes>
 			)}
 		</>

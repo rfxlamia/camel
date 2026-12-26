@@ -755,6 +755,32 @@ describe("ContextPanel — taxonomy fields", () => {
 		});
 	});
 
+	it("shows the project the move dialog ended with, not the one picked (#472)", async () => {
+		const rerender: { now?: () => void } = {};
+		const saveCard = vi.fn(async () => {
+			// The member chose "No project" in the dialog; the board is refreshed
+			// before the save returns.
+			setBoard(makeCard({ version: 2, projectId: null }), saveCard);
+			rerender.now?.();
+			return "saved";
+		});
+		setBoard(makeCard({ version: 1, projectId: null }), saveCard);
+		const view = render(<ContextPanel />);
+		rerender.now = () => view.rerender(<ContextPanel />);
+		fireEvent.click(await screen.findByRole("button", { name: /project/i }));
+		fireEvent.click(await screen.findByRole("option", { name: "Alpha" }));
+		expect(screen.getByRole("button", { name: /alpha/i })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: /alpha/i })).toBeNull(),
+		);
+		expect(saveCard).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ projectId: 1 }),
+		);
+	});
+
 	it("does not overwrite unsaved taxonomy edits on SSE refresh", async () => {
 		setBoard(
 			makeCard({

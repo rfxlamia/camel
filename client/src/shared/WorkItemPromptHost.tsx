@@ -7,6 +7,7 @@ import { useShowToast } from "./ToastContext";
 import {
 	type ColumnCandidate,
 	hostWorkItemPrompts,
+	type PromptAnswer,
 	pendingWorkItemPrompts,
 	subscribeToWorkItemPrompts,
 	type WorkItemPrompt,
@@ -112,26 +113,60 @@ function PromptDialog({
 	onAnswer,
 }: {
 	prompt: WorkItemPrompt;
-	onAnswer: (yes: boolean | number) => void;
+	onAnswer: (yes: PromptAnswer) => void;
 }) {
+	const projectRef = useRef<HTMLSelectElement>(null);
 	const noRef = useRef<HTMLButtonElement>(null);
 	const [title, no, yes] = wordsOf(prompt);
 	const [columnId, setColumnId] = useState(
 		prompt.kind === "column" ? prompt.columns[0].id : 0,
 	);
+	// The columns of a Task move (#472); an Epic move has none here.
+	const columns =
+		prompt.kind === "move" && !("tasks" in prompt.move)
+			? prompt.move.columns
+			: undefined;
+	const [chosen, setChosen] = useState<Record<number, number>>(() =>
+		Object.fromEntries(
+			(columns?.rows ?? []).flatMap(({ from, suggested }) =>
+				suggested === null ? [] : [[from.id, suggested]],
+			),
+		),
+	);
+	const unanswered = columns?.rows.some(({ from }) => !chosen[from.id]);
+	const accept = (): PromptAnswer => {
+		if (prompt.kind === "column") return columnId;
+		if (prompt.kind !== "move" || "tasks" in prompt.move) return true;
+		return {
+			moveColumns: columns?.rows.map(({ from }) => ({
+				from: from.id,
+				to: chosen[from.id],
+			})),
+		};
+	};
 	return (
 		<ModalDialog
 			title={title}
 			busy={false}
 			onClose={() => onAnswer(false)}
-			initialFocusRef={noRef}
+			initialFocusRef={
+				prompt.kind === "move" && prompt.picked ? projectRef : noRef
+			}
 		>
 			{"changed" in prompt && prompt.changed && <ChangedNote />}
 			{prompt.kind === "column" && (
 				<ColumnText {...prompt} chosen={columnId} onChoose={setColumnId} />
 			)}
 			{prompt.kind === "reopen" && <ReopenText {...prompt} />}
-			{prompt.kind === "move" && <MoveTaskText move={prompt.move} />}
+			{prompt.kind === "move" && (
+				<MoveTaskText
+					move={prompt.move}
+					chosen={chosen}
+					onChoose={(from, to) => setChosen((now) => ({ ...now, [from]: to }))}
+					onProject={(projectId) => onAnswer({ projectId })}
+					projectRef={projectRef}
+				/>
+			)}
 			{prompt.kind === "convert" && (
 				<ConversionText conversion={prompt.conversion} />
 			)}
@@ -147,7 +182,8 @@ function PromptDialog({
 				</button>
 				<button
 					type="button"
-					onClick={() => onAnswer(prompt.kind === "column" ? columnId : true)}
+					onClick={() => onAnswer(accept())}
+					disabled={unanswered}
 					className={buttonPrimaryClass}
 				>
 					{yes}
