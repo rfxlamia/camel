@@ -17,6 +17,7 @@ import {
 	createTrackerEpicApi,
 	createTrackerEstimateApi,
 	createTrackerSprintApi,
+	createTrackerWorkflowApi,
 	createWorkItemApi,
 } from "./features/tracker/api";
 import { createWorkspacesApi } from "./features/workspaces/api";
@@ -55,6 +56,7 @@ export const api = {
 	...createWorkItemApi(request),
 	...createProjectActivityApi(request),
 	...createTrackerApi(request),
+	...createTrackerWorkflowApi(request),
 	...createTrackerBaselineApi(request),
 	...createTrackerEpicApi(request),
 	...createTrackerEstimateApi(request),

@@ -4,7 +4,7 @@ import {
 	DragOverlay,
 } from "@dnd-kit/core";
 import { Columns3 } from "lucide-react";
-import { useCallback, useMemo, useRef } from "react";
+import { type ReactNode, useCallback, useMemo, useRef } from "react";
 import { buttonPrimaryClass } from "../../shared/atomClasses";
 import EmptyState from "../../shared/EmptyState";
 import type { Card, Column, WorkItem } from "../../types";
@@ -65,7 +65,7 @@ export function BoardKanban({
 	 */
 	onSetUpColumns?: () => void;
 	/** Why the column settings can only be looked at (#472). */
-	settingsReadOnly?: string;
+	settingsReadOnly?: ReactNode;
 }) {
 	const {
 		activeCard,

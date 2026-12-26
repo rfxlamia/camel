@@ -238,8 +238,10 @@ describe("MyWorkNewTaskDialog unavailable and pending states", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Create task" }));
 		expect(await screen.findByText(message)).toBeTruthy();
 		expect(screen.getByDisplayValue("Overflow")).toBeTruthy();
+		// The refusal itself reads the columns again (#472); so does Retry.
+		expect(mockGetBoard).toHaveBeenCalledTimes(2);
 		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-		await waitFor(() => expect(mockGetBoard).toHaveBeenCalledTimes(2));
+		await waitFor(() => expect(mockGetBoard).toHaveBeenCalledTimes(3));
 		expect(await screen.findByText("Backlog")).toBeTruthy();
 		expect(screen.getByDisplayValue("Overflow")).toBeTruthy();
 	});
@@ -324,7 +326,9 @@ describe("MyWorkNewTaskDialog Backlog of the chosen project (#472)", () => {
 
 		await pickProject();
 		// The project's own columns are ready: nothing else can hide the refusal.
-		await waitFor(() => expect(mockGetBoard).toHaveBeenCalledTimes(2));
+		await waitFor(() =>
+			expect(mockGetBoard).toHaveBeenLastCalledWith(1, { projectId: 5 }),
+		);
 		await screen.findByText("Backlog");
 
 		expect(screen.queryByText("WIP limit reached for Backlog")).toBeNull();
