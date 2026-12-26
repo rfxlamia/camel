@@ -30,12 +30,12 @@
 |---|----|-------|-----------|----------|--------|--------|
 | C1 | 1 | Epic drawer opened from the Epic section: title, description, state, saving, conflict and exit rules | — | AC6, AC7 | DONE | 3bbe72c2 |
 | C2 | 1 | Drawer progress, tasks, Add task, Convert, Move, Delete; the Edit dialog and section actions go | — | AC6, AC7 | DONE | b2412ebe |
-| C3 | 1 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | TODO | — |
+| C3 | 2 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | TODO | — |
 | C4 | 2 | One list: columns, headers, overflow, Backlog wording and ADR amendment, sprints-off group; Epic sections go | AC1 | AC9 | TODO | — |
-| C5 | 2 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
-| C6 | 2 | Sprint capacity route and header bar | AC2 | — | TODO | — |
-| C7 | 3 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
-| C8 | 3 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
+| C5 | 3 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
+| C6 | 3 | Sprint capacity route and header bar | AC2 | — | TODO | — |
+| C7 | 4 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
+| C8 | 4 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
 
 ## Log
 
@@ -59,6 +59,7 @@
   - Where: `EpicDrawerTasks.tsx`, `EpicActionsMenu.tsx`, the drawer, the hook, both action contexts, the panel, the section, their tests and two end-to-end suites.
   - Deviation: no new `ActionsMenu`. `TrackerPlanningMenu` is reused and now opens inside a modal dialog, as the spec says.
 - 2026-12-27 C2 DONE at b2412ebe. Focused tests: `useEpicDraft` 9, `EpicDrawer` 21, `TrackerPlanningPanel` 14, `epicMove` 9, `convertWork` 7, `trashWork` 6, `TrackerPlanningGroups` 36, `TrackerProjectPage` 191, all passed. End-to-end on the worktree stack: `convert-work` 2, `subtasks` 8, `planning-epics` 7 passed. `make typecheck` and `make check` clean.
+- 2026-12-27 Pull requests remapped: C1 and C2 already touch 21 files, two of them documents, so pull request 1 ends there. C3 and C4 ship together, so no filter reaches users before the list it filters. No criterion changed.
 
 ## Amendments
 

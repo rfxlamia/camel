@@ -313,11 +313,12 @@ The capacity route reuses `loadCapacityInputs` and `capacityFor`, and loads the 
 
 ### Delivery
 
-Three pull requests, each at most 20 files, each leaving Planning usable. Only the last closes #602. The chunks are in the [ledger](../../hotfix-loop/2026-12-27-issue-602-planning-v3.md).
+Four pull requests, each leaving Planning usable. Only the last closes #602. The chunks are in the [ledger](../../hotfix-loop/2026-12-27-issue-602-planning-v3.md).
 
-1. **Epics:** drawer with details, saving and actions, Epic picker, multi-value filter and Manage epics. Today's sections stay.
-2. **One list:** the unified list, status and assignee filter, reordering under a filter and the capacity bar. Epic sections are removed.
-3. **Working in the list:** Epic cell, inline add, narrow layout and the end-to-end check with 0, 1 and 100 Epics.
+1. **Epic drawer:** details, saving, tasks and actions, opened from today's Epic sections.
+2. **One list:** Epic picker, multi-value filter, Manage epics and the unified list. Epic sections are removed.
+3. **Filter and capacity:** status and assignee filter, reordering under a filter and the capacity bar.
+4. **Working in the list:** Epic cell, inline add, narrow layout and the end-to-end check with 0, 1 and 100 Epics.
 
 ### Rollback
 
@@ -334,13 +335,13 @@ Revert the pull requests from last to first. There is no stored data to undo.
 | A Done Epic refuses open tasks | `cards_done_epic` in `schema.sql` | PASS |
 | Epic saves are versioned | `tracker-epic-store.ts`, `updateInTransaction` | PASS |
 | Other views ignore a list in `epic` | `parseIdFilter` answers null for "12,15" | PASS |
-| 100 Epics need no virtual list | Not measured | UNVERIFIED. The third pull request checks it. If it is slow, only the picker's list changes |
+| 100 Epics need no virtual list | Not measured | UNVERIFIED. The fourth pull request checks it. If it is slow, only the picker's list changes |
 
 ## Assumptions
 
 | Assumption | If wrong |
 |---|---|
-| Manage epics means a list of all Epics in the drawer. The issue names the link but not its target | The link changes in the first pull request |
+| Manage epics means a list of all Epics in the drawer. The issue names the link but not its target | The link changes in the second pull request |
 | Status and assignee filters apply to Planning only | The parameters move into the shared filter |
 | Collapsed groups are not remembered | A later change adds local storage |
 
