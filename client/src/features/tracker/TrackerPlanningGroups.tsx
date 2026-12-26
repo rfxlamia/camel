@@ -12,7 +12,7 @@ import {
 } from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
 import { isCompleted } from "../../shared/trackerRollup";
-import { focusPage } from "./focusPage";
+import { focusPage, focusPlanningGroup } from "./focusPage";
 import { planningChoices } from "./planningChoices";
 import {
 	groupName,
@@ -241,7 +241,10 @@ export function TrackerPlanningGroups({
 					No tasks match these filters.
 					<button
 						type="button"
-						onClick={filter.clear}
+						onClick={() => {
+							filter.clear();
+							focusPlanningGroup(rootRef.current);
+						}}
 						className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
 					>
 						Clear filters

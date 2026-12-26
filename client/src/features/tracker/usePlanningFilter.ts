@@ -71,7 +71,7 @@ export function usePlanningFilter(
 		showOnly: (id: number) =>
 			setParams({ epic: String(id), status: null, assignee: null }),
 		/** With several values nobody can tell which Epic is meant. */
-		newTaskEpicId: newTaskEpicId(epics.find(({ id }) => id === only)),
+		newTaskEpicId: newTaskEpicId(only, epics),
 		recent: () => readRecent(recentKey),
 		remember,
 	};

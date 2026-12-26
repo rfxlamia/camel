@@ -17,6 +17,7 @@ import {
 	EpicListMessage,
 	EpicMark,
 	findEpics,
+	moveEpicFocus,
 } from "./EpicList";
 import { EPIC_STATES } from "./epicState";
 import type { TrackerEpic } from "./trackerTypes";
@@ -110,21 +111,11 @@ export function EpicFilterPicker({
 			onClose();
 			return;
 		}
-		const boxes = [
-			...panel.querySelectorAll<HTMLElement>("input[type=checkbox]"),
-		];
-		const row = (target as Element).closest("li");
-		const at = boxes.findIndex((box) => row?.contains(box));
-		const inSearch = target === searchRef.current;
-		let next: HTMLElement | null | undefined;
-		if (key === "ArrowDown") next = boxes[at + 1];
-		else if (key === "ArrowUp" && at !== -1) {
-			next = at === 0 ? searchRef.current : boxes[at - 1];
-		} else if (key === "Home" && !inSearch) next = boxes[0];
-		else if (key === "End" && !inSearch) next = boxes.at(-1);
-		else return;
-		event.preventDefault();
-		next?.focus();
+		moveEpicFocus(
+			event,
+			searchRef.current,
+			panel.querySelectorAll<HTMLElement>("input[type=checkbox]"),
+		);
 	};
 
 	const checkbox = (

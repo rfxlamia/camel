@@ -1,5 +1,6 @@
 // What the Epic picker and Manage epics share.
 import { EllipsisVertical, Layers } from "lucide-react";
+import type { KeyboardEvent } from "react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import type { TrackerEpic } from "./trackerTypes";
@@ -27,6 +28,27 @@ export function findEpics(epics: TrackerEpic[], query: string) {
 		...found.filter((epic) => !isClosed(epic)),
 		...found.filter(isClosed),
 	];
+}
+
+/** Arrow keys, Home and End between the search and each row's own control. */
+export function moveEpicFocus(
+	event: KeyboardEvent,
+	search: HTMLElement | null,
+	controls: Iterable<HTMLElement>,
+) {
+	const { key, target } = event;
+	const rows = [...controls];
+	const row = (target as Element).closest("li");
+	const at = rows.findIndex((control) => row?.contains(control));
+	let next: HTMLElement | null | undefined;
+	if (key === "ArrowDown") next = rows[at + 1];
+	else if (key === "ArrowUp" && at !== -1) {
+		next = at === 0 ? search : rows[at - 1];
+	} else if (key === "Home" && target !== search) next = rows[0];
+	else if (key === "End" && target !== search) next = rows.at(-1);
+	else return;
+	event.preventDefault();
+	next?.focus();
 }
 
 export function EpicDetailsButton({

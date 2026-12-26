@@ -2645,16 +2645,36 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		screen.getByRole("button", { name: "Filter by epic: 2 epics" });
 	});
 
-	it("starts a task outside a Done Epic (#602)", async () => {
-		open("/projects/1?view=board&epic=41");
+	it.each([
+		["an open Epic", 40, false, 40],
+		["a Done Epic", 41, false, undefined],
+		["an Epic that did not load", 40, true, 40],
+	])("adds a card on a Board filtered to %s (#602)", async (_name, epic, fails, sent) => {
+		if (fails) apiMock.listTrackerEpics.mockRejectedValue(new Error("down"));
+		open(`/projects/1?view=board&epic=${epic}`);
 		const column = await screen.findByRole("region", { name: "Ready" });
 		apiMock.createCard.mockResolvedValue(board);
-		fireEvent.click(within(column).getByRole("button", { name: /add/i }));
+		fireEvent.click(within(column).getByRole("button", { name: "Add card" }));
 		const title = await within(column).findByRole("combobox");
 		fireEvent.change(title, { target: { value: "Pay" } });
 		fireEvent.keyDown(title, { key: "Enter" });
 		await waitFor(() => expect(apiMock.createCard).toHaveBeenCalled());
-		expect(apiMock.createCard.mock.lastCall?.[1]).not.toHaveProperty("epicId");
+		expect(apiMock.createCard.mock.lastCall?.[1].epicId).toBe(sent);
+	});
+
+	it("starts a task from Timeline outside a Done Epic (#602)", async () => {
+		mockListWorkItems.mockResolvedValue([]);
+		mockListTrackerProjects.mockResolvedValue([{ ...project, phases: [] }]);
+		open("/projects/1?view=timeline&epic=41");
+		await filterField();
+		fireEvent.click(await screen.findByRole("button", { name: "Add task" }));
+		fireEvent.change(
+			await screen.findByRole("combobox", { name: "Item title" }),
+			{ target: { value: "Pay" } },
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Create item" }));
+		await waitFor(() => expect(mockCreateWorkItem).toHaveBeenCalled());
+		expect(mockCreateWorkItem.mock.lastCall?.[1].epicId ?? null).toBeNull();
 	});
 
 	it("shows the tasks without an Epic on Board, List and Timeline", async () => {

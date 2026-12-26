@@ -431,8 +431,11 @@ describe("Planning under an Epic filter (#602)", () => {
 		items = [task(3, { epicId: 41 })];
 		await open("/?epic=40");
 		await screen.findByText("No tasks match these filters.");
-		fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+		const clear = screen.getByRole("button", { name: "Clear filters" });
+		clear.focus();
+		fireEvent.click(clear);
 		expect(tasksIn("No sprint")).toEqual(["CA-3"]);
+		expect(document.activeElement?.textContent).toBe("Sprint 1");
 	});
 
 	it("tells an empty project apart from a filter without results", async () => {

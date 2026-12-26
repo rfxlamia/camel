@@ -356,6 +356,21 @@ describe("TrackerPlanningPanel Epic filter (#602)", () => {
 		expect(list.getAllByRole("listitem")).toHaveLength(1);
 	});
 
+	it("moves between the Epics of the list with the arrow keys", async () => {
+		const list = await manage();
+		const search = list.getByLabelText("Search epics");
+		const press = (key: string) =>
+			fireEvent.keyDown(document.activeElement as Element, { key });
+		expect(document.activeElement).toBe(search);
+		press("ArrowDown");
+		press("ArrowDown");
+		expect(document.activeElement?.textContent).toContain("Dark theme");
+		press("Home");
+		expect(document.activeElement?.textContent).toContain("Checkout");
+		press("ArrowUp");
+		expect(document.activeElement).toBe(search);
+	});
+
 	it("opens an Epic from the list and comes back to it", async () => {
 		const list = await manage();
 		fireEvent.click(list.getByRole("button", { name: /^Checkout/ }));

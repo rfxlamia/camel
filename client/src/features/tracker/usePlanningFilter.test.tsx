@@ -88,6 +88,10 @@ describe("usePlanningFilter", () => {
 		expect(open(url).current.filter.newTaskEpicId).toBe(epicId);
 	});
 
+	it("trusts the Epic for a new task until the Epics are here", () => {
+		expect(open("/?epic=40", false).current.filter.newTaskEpicId).toBe(40);
+	});
+
 	it("remembers the last five Epics, newest first", () => {
 		const result = open("/");
 		for (const id of [40, 41, 42, 43, 44, 45]) {
