@@ -51,7 +51,7 @@ Words: the "effective workflow" of a project is its own live columns if it has a
 | C5 | Workspace Board with cards of customized projects: server and Board display | AC7 | AC8 | DONE | 340f9a99 |
 | C6 | Dragging those cards on the workspace Board | AC8 | — | DONE | 0d1e59ee |
 | C7 | List, Timeline and column picker | AC9 | — | DONE | 8f856dcc |
-| C8 | Create controls and header statistics | AC10 | — | TODO | — |
+| C8 | Create controls and header statistics | AC10 | — | DONE | 0a3eecd7 |
 | C9 | Customize on the server, the stale move and reload, migration check | AC11, AC12, AC15 | — | TODO | — |
 | C10 | Return to the workspace columns: server, button and dialog | AC13 | — | TODO | — |
 | C11 | "Customize columns" button and browser test (the button comes last); AC17 is checked by the close-out audit | AC14, AC16, AC17 | — | TODO | — |
@@ -107,3 +107,5 @@ Eleven chunks exceed the limit of eight, so the work is two loops:
 - 2026-12-26 CI on the C5 push failed one client test: the API surface list lacked `getTrackerProjectDeletion` (from C4). Fixed.
 - 2026-12-26 C7 plan reviewed: CHANGES REQUIRED, no CRITICAL, 3 WARNING, all taken (guests are reset on a workspace switch; the guest views got their own module; the List groups use the real columns for order and colour).
 - 2026-12-26 C7 DONE 8f856dcc: the tests were written after the code, so red first is not claimed. `guestViews` 3/3, `ContextPanel` 36/36, `BoardContext.viewMode` 7/7, board surface, List and Timeline suites pass, `board-guests` 2/2, `tsc`, `make check`. AC9 still needs the screenshot.
+- 2026-12-26 C8 plan reviewed: CHANGES REQUIRED, no CRITICAL, 3 WARNING, all taken (a stale Backlog refusal is dropped when the project changes; the judged answer is keyed, kept while refetching and forgotten when unused; the My Work columns are keyed by project). Also taken: New task focuses an open composer. Plan: `useEffectiveBacklog` asks `GET /board?projectId=` for a project other than the one on screen; My Work fetches the board of the chosen project.
+- 2026-12-26 C8 DONE 0a3eecd7: the tests were written after the code, so red first is not claimed. `AddCard` 31/31, `MyWorkNewTaskDialog` 25/25, `useBoardWorkflowScope` 1/1, related board suites pass, `tsc`, `make check`. CI did not run on the C7 push: PR #601 conflicted with `main`.
