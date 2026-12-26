@@ -67,6 +67,8 @@ function createPastFiguresHarness(base: number) {
 	const figures = (buckets: MetricsHistoryBucket[]) =>
 		buckets.map(({ weekStart: _weekStart, ...rest }) => rest);
 	return {
+		get,
+		app,
 		setup: async () => {
 			fixture = await setupCollabFixture(base);
 			return fixture;
@@ -185,6 +187,49 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("past figures (#555)", () => {
 	afterAll(async () => {
 		await dropCollabWorkspaces(BASE);
 		await pool.end();
+	});
+
+	it("scopes flow and history by current project and retains known ownership after purge", async () => {
+		const {
+			rows: [a, b],
+		} = await run(
+			"INSERT INTO tracker_projects(workspace_id,name,position) VALUES ($1,'A',1),($1,'B',2) RETURNING id",
+			BASE,
+		);
+		const id = await h.task(5, 4, 2);
+		await h.task(5, 4, 2);
+		const assign = (project: number | null) =>
+			run("UPDATE cards SET project_id=$2 WHERE id=$1", id, project);
+		const check = async (project: number, n: number) => {
+			expect((await h.get(`/metrics?projectId=${project}`)).throughput).toBe(n);
+			expect(
+				(await h.get(`/metrics/history?weeks=1&projectId=${project}`)).weeks[0]
+					.throughput,
+			).toBe(n);
+		};
+		for (const path of ["metrics", "metrics/history"])
+			await request(h.app)
+				.get(`/workspaces/${BASE}/${path}?projectId=-1`)
+				.expect(400);
+		await assign(a.id);
+		await check(a.id, 1);
+		await h.remove(id);
+		await check(a.id, 1);
+		await restore(id);
+		await assign(null);
+		await check(a.id, 0);
+		await assign(b.id);
+		await check(b.id, 1);
+		await h.remove(id);
+		await run("DELETE FROM cards WHERE id=$1", id);
+		await check(a.id, 0);
+		await check(b.id, 1);
+		await run(
+			"UPDATE card_flow_absences SET project_id=NULL WHERE card_id=$1",
+			id,
+		);
+		await check(b.id, 0);
+		expect((await h.get("/metrics")).throughput).toBe(2);
 	});
 
 	it("keeps completions of deleted Tasks, in past weeks and the newest", async () => {

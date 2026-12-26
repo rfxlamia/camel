@@ -2026,6 +2026,8 @@ CREATE TABLE IF NOT EXISTS card_flow_absences (
   -- A member reopened the Task later, so this completion no longer applies.
   reopened     BOOLEAN NOT NULL DEFAULT false
 );
+-- Keep the last known project after purge. Earlier periods remain unattributed.
+ALTER TABLE card_flow_absences ADD COLUMN IF NOT EXISTS project_id INTEGER;
 CREATE INDEX IF NOT EXISTS idx_card_flow_absences_workspace
   ON card_flow_absences (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_card_flow_absences_card
@@ -2052,8 +2054,8 @@ BEGIN
   -- Joined to the workspace, which may be going away with its cards.
   IF was_placed AND NOT counted THEN
     INSERT INTO card_flow_absences
-      (workspace_id, card_id, created_at, started_at, done_at, left_at)
-    SELECT w.id, OLD.id, OLD.created_at, OLD.started_at, OLD.done_at,
+      (workspace_id, project_id, card_id, created_at, started_at, done_at, left_at)
+    SELECT w.id, OLD.project_id, OLD.id, OLD.created_at, OLD.started_at, OLD.done_at,
            COALESCE(gone_at, now())
     FROM workspaces AS w WHERE w.id = OLD.workspace_id
     ON CONFLICT (card_id) WHERE returned_at IS NULL DO NOTHING;
@@ -2064,9 +2066,9 @@ BEGIN
     WHERE card_id = OLD.id AND returned_at IS NULL;
     -- Deleted before this table existed: the whole period is written now.
     IF NOT FOUND AND was_placed THEN
-      INSERT INTO card_flow_absences (workspace_id, card_id, created_at,
+      INSERT INTO card_flow_absences (workspace_id, project_id, card_id, created_at,
         started_at, done_at, left_at, returned_at)
-      VALUES (OLD.workspace_id, OLD.id, OLD.created_at, OLD.started_at,
+      VALUES (OLD.workspace_id, OLD.project_id, OLD.id, OLD.created_at, OLD.started_at,
         OLD.done_at, OLD.deleted_at, now());
     END IF;
   END IF;
@@ -2078,8 +2080,8 @@ BEGIN
       SELECT 1 FROM card_flow_absences AS a WHERE a.card_id = OLD.id
     ) THEN
       INSERT INTO card_flow_absences
-        (workspace_id, card_id, created_at, left_at, returned_at)
-      VALUES (OLD.workspace_id, OLD.id, OLD.created_at,
+        (workspace_id, project_id, card_id, created_at, left_at, returned_at)
+      VALUES (OLD.workspace_id, OLD.project_id, OLD.id, OLD.created_at,
         OLD.created_at - interval '1 second', now());
     END IF;
 
