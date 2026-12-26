@@ -532,7 +532,12 @@ describe.runIf(process.env.RUN_INTEGRATION)("epics", () => {
 				});
 			}
 			for (const id of [dead, deadLoose]) {
-				expect(byId.get(id)).toMatchObject({ epic_id: null, deleted: true });
+				// As they were, for when the project comes back (#564).
+				expect(byId.get(id)).toMatchObject({
+					project_id: project,
+					epic_id: first.body.id,
+					deleted: true,
+				});
 			}
 			for (const { body } of [first, second]) {
 				expect(byId.get(body.id)).toMatchObject({

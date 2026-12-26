@@ -1,5 +1,6 @@
 // Shared setup of the suites that archive, delete, restore and purge a whole
 // project (#564), on top of the Subtask and project move harnesses.
+import request from "supertest";
 import { expect } from "vitest";
 import { insertProjectColumns } from "../../lib/project-workflow.test-support.js";
 import type { createProjectMoveHarness } from "./project-move-harness.test-support.js";
@@ -195,13 +196,33 @@ export function createProjectLifecycleHarness(
 		return res.body;
 	}
 
+	/** What deleting the project says first, and the token that confirms it. */
+	async function deletion(project = h.project) {
+		const res = await h.get(`/tracker/projects/${project}/deletion`);
+		expect(res.status, JSON.stringify(res.body)).toBe(200);
+		return res.body;
+	}
+	const remove = (body: object, project = h.project) =>
+		request(h.app)
+			.delete(h.at(`/tracker/projects/${project}`))
+			.send(body);
+	async function removed(work: "keep" | "trash", project = h.project) {
+		const { token, columns } = await deletion(project);
+		const res = await remove({ work, confirm: token }, project);
+		expect(res.status, JSON.stringify(res.body)).toBe(204);
+		return { token, columns };
+	}
+
 	return {
 		absences,
 		activity,
 		archive,
 		archived,
+		deletion,
 		fullProject,
 		projectRows,
+		remove,
+		removed,
 		setRole,
 		unarchive,
 	};

@@ -514,6 +514,9 @@ ALTER TABLE tracker_projects
 -- An archived project (#564) stays live, but nobody sees or changes its work
 -- until it is brought back. The rules are with the triggers at the end.
 ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+-- The group of cards deleted together with it (#557, #564), and its mark as an
+-- entry of Trash: projects deleted before this have none and are not listed.
+ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS delete_group UUID;
 CREATE INDEX IF NOT EXISTS idx_tracker_projects_archived
   ON tracker_projects (workspace_id) WHERE archived_at IS NOT NULL;
 
@@ -2131,6 +2134,8 @@ CREATE INDEX IF NOT EXISTS idx_card_flow_absences_left
 
 -- The sprint a deletion took a card out of, so a restore can say so.
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS left_sprint_id INTEGER;
+-- Its order there, or in "No sprint", for a project restored whole (#564).
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS left_sprint_position DOUBLE PRECISION;
 
 CREATE OR REPLACE FUNCTION cards_group_deletion() RETURNS trigger
 LANGUAGE plpgsql AS $cards_group_deletion$
@@ -2144,6 +2149,7 @@ BEGIN
     END IF;
     NEW.delete_group := NULL;
     NEW.left_sprint_id := NULL;
+    NEW.left_sprint_position := NULL;
   ELSIF OLD.deleted_at IS NULL THEN
     IF made IS NULL THEN
       made := gen_random_uuid()::text;
@@ -2152,6 +2158,7 @@ BEGIN
     NEW.delete_group := made::uuid;
     -- Read from OLD: cards_leave_sprint empties NEW after this trigger.
     NEW.left_sprint_id := OLD.sprint_id;
+    NEW.left_sprint_position := OLD.sprint_position;
   END IF;
   RETURN NEW;
 END $cards_group_deletion$;

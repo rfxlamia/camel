@@ -149,6 +149,7 @@ export interface Cards extends CardPlanningFields {
 	/** Set by a trigger, see `cards_group_deletion` (#557). */
 	delete_group: Generated<string | null>;
 	left_sprint_id: Generated<number | null>;
+	left_sprint_position: Generated<number | null>;
 	old_deleted_at: Generated<Timestamp | null>;
 	purged_at: Generated<Timestamp | null>;
 	description: Generated<string>;

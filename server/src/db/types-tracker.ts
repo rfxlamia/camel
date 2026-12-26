@@ -37,6 +37,8 @@ export interface TrackerProjects {
 	/** Hidden and read only while set (#564). */
 	archived_at: Timestamp | null;
 	created_at: Generated<Timestamp>;
+	/** What was deleted together with it; NULL while it is live (#564). */
+	delete_group: Generated<string | null>;
 	/** NULL means List (#471). */
 	default_view: string | null;
 	deleted_at: Timestamp | null;
