@@ -15,7 +15,7 @@
 | AC1 | With sprints on, each task shows in exactly one group (running and planned sprints, then Backlog, which replaces "No sprint" there, in move menus, announcements and sprint dialogs). Every group has the columns status, key, title, Epic (colored icon and text), estimate (when on) and assignee. Counts use the whole group and read "n of m tasks" under a filter. Start and End sprint stay visible to managers. Edit, Ask for estimates and Delete are in a keyboard-operable overflow menu. Sprint progress and ended sprints stay available. A sprint load failure shows Try again (R1.1, R1.3, R1.6 to R1.8, R1.10; the Add a task of R1.6 belongs to AC8). | FAILING | — |
 | AC2 | Each sprint header shows planned hours and completion as separate figures. The "12 / 24 h" bar shows for planned and running sprints only under R1.5. Zero available time reads "12 h planned, no time available". Other cases, including a failed request, show planned hours without a bar. Unestimated open tasks are counted in the header. A stale bar is not shown as current (R1.4, R1.5, R1.9). | FAILING | — |
 | AC3 | All epics opens a picker with All epics, No epic, Recent, all other Epics, New epic and Manage epics. It searches title and key. Several choices match any of them across groups. The trigger shows the name or count, with a clear action. No match and no Epics have different messages (R2.1 to R2.7, R2.9). A multi-value or No epic filter never guesses an Epic in the full create form, and never assigns a Done Epic (R2.5). | PASS | 7fa9fae7, audit round 2 of pull request 2 |
-| AC4 | Status and assignee filters combine with the Epic filter in Planning only. Reordering or dropping under a filter keeps the relative order of hidden tasks. A filter without results differs from an empty project (R2.8, R3.1 to R3.3). | FAILING | — |
+| AC4 | Status and assignee filters combine with the Epic filter in Planning only. Reordering or dropping under a filter keeps the relative order of hidden tasks. A filter without results differs from an empty project (R2.8, R3.1 to R3.3). | PASS | `usePlanningFilter` 31, `TrackerPlanningPanel` 24, `useTaskPlanning` 23, `TrackerPlanningGroups` 47, `TrackerProjectPage` 196 passed at a77d1139 |
 | AC5 | A task's Epic cell opens a searchable picker with No epic. Changing the Epic keeps the sprint and place, moving between sprints keeps the Epic, and a task that leaves the filter gives a toast and moves focus (R4.1 to R4.4). A refused or failed change restores the old value and says so. | FAILING | — |
 | AC6 | An Epic's overflow button opens a right drawer without changing filters. It has progress, linked tasks, Add task, Show in Planning, Convert, Move and Delete. Escape returns focus and leaves the scroll position (R5.1, R5.2, R5.6 to R5.11). Manage epics opens the drawer with a searchable list of all Epics and a Back button (R5.10). | PASS | 7fa9fae7, audit round 2 of pull request 2 |
 | AC7 | Title, description and state are edited in the drawer. Saves run one at a time. Failure and conflict are visible, keep the draft and offer Try again. No exit loses unsaved text silently (R5.3 to R5.5, R5.7). | PASS | 7fa9fae7, audit round 2 of pull request 2 |
@@ -34,7 +34,7 @@
 | C4 | 3 | Groups with columns: rows, headers, overflow menu, Sprint progress | — | AC1 | DONE | 3bd563ef |
 | C11 | 4 | One list only: "Open tasks" with sprints off; Epic sections go | — | AC1, AC9 | DONE | a1f56f3e |
 | C13 | 6 | Backlog wording on Planning and in its dialogs, ADR amendment | AC1 | — | TODO | — |
-| C5 | 5 | Status and assignee filter, reordering under a filter | AC4 | — | TODO | — |
+| C5 | 5 | Status and assignee filter, reordering under a filter | AC4 | — | DONE | a77d1139 |
 | C6 | 6 | Sprint capacity route and header bar | AC2 | — | TODO | — |
 | C7 | 7 | Epic cell picker and hidden-by-filters feedback | AC5 | AC8 | TODO | — |
 | C8 | 7 | Inline add, narrow layout, end-to-end run | AC8, AC9, AC10, AC11 | — | TODO | — |
@@ -153,6 +153,8 @@ C4 is split, because one plan would pass five bullets. C4: the groups become tab
 - 2026-12-27 End-to-end `sprints` failed at 0dea19a0 in one step, and the next step because of it: after the click on List, Planning is still on screen for a moment and now shows the task title too. The product is right. C14 plan (APPROVED in round 1): the suite waits until the region "Open tasks" is gone. The gate at 0dea19a0 failed to load two client files, because a shared Vitest cache was rewritten by another run; it is repeated on C14.
 - 2026-12-27 The filter alone changes about 18 files, so there are seven pull requests: C5 is 5, C13 and C6 are 6, C7 and C8 are 7. The scope is unchanged.
 - 2026-12-27 Pull request 4: `make test-gate` exit 0 at bd2a55c0 (last code commit 35891936): server 2069, client 4302, scripts 192. End-to-end sprints 9 and convert-work 2 on that commit; estimates 9, planning-epics 7, subtasks 8 at 0dea19a0, with the same product code. Second audit after C14: PASS.
+- 2026-12-27 C5 plan round 1: BLOCKED ("All epics" followed the whole filter). Round 2 by a fresh reviewer: APPROVED, three notes adopted.
+- 2026-12-27 C5 DONE at a77d1139. Focused tests as in AC4, and `EpicFilter` 12, `TrackerSprintsPanel` 36, `TrackerEndedSprints` 9, `epicMove` 9, `TrackerSprintEndDialog` 11. `make check` and `make typecheck` clean. Seen in the browser. The people for the filter come from their own `usePlanningPeople.ts`, so that the filter's hook needs no request.
 
 ### C12 plan: hardening of the Planning groups
 
@@ -188,6 +190,24 @@ C4 is split, because one plan would pass five bullets. C4: the groups become tab
 **Test first.** Wording in the menu, the announcement and both dialogs; sprints off: List order, tasks of a hidden planned sprint, no closed task or Subtask, no Reorder or Move button, filter with its count and Clear filters, Add task; no Epic section in either mode; a created Epic is first in Recent; the drawer still opens from the picker, and focus returns there after a delete or a move to another project.
 
 **Not here.** Capacity (C6), the Epic cell (C7), inline add and narrow layout (C8).
+
+### C5 plan: status and assignee filter on Planning
+
+**What.** A Filter button beside the Epic filter narrows Planning by status and assignee, both multi-select (R3.1 to R3.3); ordering under a filter keeps hidden Tasks in place (R2.8). Completes AC4.
+
+**Where and how.** `client/src/features/tracker/`:
+1. *State.* `usePlanningFilter.ts` also reads `status` and `assignee` from the URL with `parseIdFilters`; "none" counts only for `assignee`. It takes the page's `statuses` and the people that can be chosen: workspace members (`useWorkspaceMembers` of the comments module, if the module rules allow it, else the same API call) and everyone assigned to one of the project's Tasks. An unknown id is ignored once its list has loaded; `useWorkspaceMembers` answers an empty list while loading and after a failure, so people are trusted until it holds somebody, and statuses likewise until the page has some. A Task shows when it matches the Epics, the statuses and the people; values in one field add up.
+2. *Parts of the filter.* `filter.active` means any of the three. What concerns only Epics asks `chosen.length` instead: the clear button of `EpicFilter` and the "All epics" box in `EpicFilterPicker.tsx:211`. `clear()` stays Epic-only; a new `clearAll()`, one URL change, serves both users of `NothingMatches`. A new Task's Epic still depends on the Epic filter alone: the scenarios of R7.2 speak of Epic values, and somebody who also narrows to a person still plans that Epic. `showOnly` already clears the other two.
+3. *Button.* New `PlanningFilterButton.tsx`: "Filter" with the number of statuses and people chosen, without Epics, named "Filter, 2 chosen"; a panel on `useAnchoredPopover` with two checkbox groups in `fieldset`s, Status (every status, in its order, with its glyph) and Assignee (Unassigned first), and "Clear" while something is chosen, which moves the focus to the first box. A live change that takes the focused box away does the same. Escape gives the focus back; Tab past either end leaves for the button, as in the Epic filter. Other views never read these two parameters.
+4. *Order.* A drop already names the row it lands on, `{ over }`, and stays as it is. Move up and Move down (`planningChoices.ts`) name the visible neighbour with its side instead: `{ above: key }` and `{ below: key }`. They replace the unused "up" and "down" in `useTaskPlanning.ts`. A queued move is placed when it runs, so a second one past the same row finds the Task already on that side directly beside it and sends nothing, where `{ over }` would swap back. When the named row has left the group meanwhile, nothing is sent. The tests of "up" and "down" are rewritten with the new placements, none is dropped; the test of two quick moves names two successive neighbours, and the same row twice gets its own.
+
+**Tests that render the panel** stub `getWorkspaceMembers`, also pending and failed.
+
+**Test first.** "All epics" stays ticked under a status filter; `usePlanningFilter` through the panel: each field, both with an Epic, Unassigned, unknown and malformed ids, reload from the URL; the button's name, keyboard, Escape and Clear; "Clear filters" empties all three; the Epic clear button leaves the others; the same with sprints off; two quick moves past one row; Move up, Move down and a drop under a filter over a hidden Task, by what is sent and the resulting order; no Tasks at all shows the group's own text and not "No tasks match". Other views with `?status=` in the URL show every Task.
+
+**Size.** About 18 files, so this is a pull request of its own.
+
+**Not here.** The toast for a Task that a change hides (C7), the sheet on narrow screens (C8).
 
 ## Amendments
 
