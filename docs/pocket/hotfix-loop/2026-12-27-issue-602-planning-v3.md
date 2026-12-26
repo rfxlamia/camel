@@ -28,7 +28,7 @@
 
 | # | PR | Scope | Completes | Advances | Status | Commit |
 |---|----|-------|-----------|----------|--------|--------|
-| C1 | 1 | Epic drawer opened from the Epic section: title, description, state, saving, conflict and exit rules | — | AC6, AC7 | IN_PROGRESS | — |
+| C1 | 1 | Epic drawer opened from the Epic section: title, description, state, saving, conflict and exit rules | — | AC6, AC7 | DONE | 3bbe72c2 |
 | C2 | 1 | Drawer progress, tasks, Add task, Convert, Move, Delete; the Edit dialog and section actions go | — | AC6, AC7 | TODO | — |
 | C3 | 1 | Epic picker and multi-value filter in Planning, Manage epics, Show in Planning | AC3, AC6, AC7 | AC4 | TODO | — |
 | C4 | 2 | One list: columns, headers, overflow, Backlog wording and ADR amendment, sprints-off group; Epic sections go | AC1 | AC9 | TODO | — |
@@ -44,6 +44,15 @@
 - 2026-12-27 AC review round 1: RETURNED with nine wording and mapping points, none a product decision. All adopted, except that three pull requests stay: C3 moves to PR 1, so PR 2 holds C4 to C6. A pull request that would pass 20 files is split.
 - 2026-12-27 advisor approval: AC1-AC11 cover all issue criteria and Verification items, match the spec, are testable, and each has one completing chunk. Note for C3: Show in Planning already drops the `status` and `assignee` URL parameters.
 - 2026-12-27 C1 plan round 1: BLOCKED (test harnesses without a data router, the server trims text, no rule for a refused state). Plan revised.
+- 2026-12-27 C1 plan round 2: BLOCKED (a followed field could count as dirty in a conflict; a refused state was lost on exit). Saving model replaced.
+- 2026-12-27 C1 plan round 3: APPROVED, two warnings adopted. Reviewed plan:
+  - What: a drawer replaces the Edit dialog for an existing Epic. Title, description and state are edited in place. `TrackerEpicDialog` keeps creation only. The section's own controls stay until C2.
+  - Where: `useEpicDraft.ts`, `EpicDrawer.tsx`, `ModalDialog` with `placement`, the panel, section and dialog, `dataRouter.test-support.tsx`, panel and page tests.
+  - Saving: `latest` plus `edits` of touched fields with the server value they were typed over. One chain, text before state, conflict is sticky until `retry()`, a refused state is dropped with its reason, `flush()` tells whether all is stored. Equal edits are dropped only right before sending.
+  - Leaving: `leave()` flushes, then goes or asks. `useBlocker` covers links and Back, `beforeunload` the tab. A dialog the browser forced shut opens again while it is still rendered, so the draft is never remounted.
+  - Test first: hook and drawer tests, then the panel, page, `make check` and `make typecheck`.
+  - Accepted: a workspace switch that unmounts the page without navigation drops a failed draft.
+- 2026-12-27 C1 DONE at 3bbe72c2. Focused tests: `useEpicDraft` 9 passed, `EpicDrawer` 13 passed, `TrackerPlanningPanel` 14 passed, `TrackerProjectPage` 191 passed. `make typecheck` and `make check` clean. Checked in a browser against the worktree stack: a forced close reopens with the draft, Back asks while the save fails, and saves then leaves when it works.
 
 ## Amendments
 
