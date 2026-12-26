@@ -42,8 +42,9 @@ const settingsBody = z
 				.boolean({ error: "timeEstimatesEnabled must be true or false" })
 				.optional(),
 			defaultView: z
-				.enum(["board", "list", "timeline", "planning"], {
-					error: "defaultView must be board, list, timeline or planning",
+				.enum(["board", "list", "timeline", "planning", "overview"], {
+					error:
+						"defaultView must be board, list, timeline, planning or overview",
 				})
 				.optional(),
 		},

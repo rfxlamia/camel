@@ -505,6 +505,80 @@ describe.skipIf(!runIntegration)("canonical full migration", () => {
 		});
 	});
 
+	it("adds an empty description and keeps Overview as a shared default (#563)", async () => {
+		await withSchema(async (client) => {
+			await client.query(
+				`ALTER TABLE tracker_projects
+				   DROP COLUMN description,
+				   DROP CONSTRAINT tracker_projects_default_view_check,
+				   ADD CONSTRAINT tracker_projects_default_view_check
+				     CHECK (default_view IN ('board', 'list', 'timeline', 'planning'))`,
+			);
+			const before = await row<{ id: number }>(
+				client,
+				`INSERT INTO tracker_projects (workspace_id, name, position, default_view)
+				 VALUES ($1, 'Before description', 1, 'board') RETURNING id`,
+				[fresh.workspaceId],
+			);
+			await applyCanonicalMigration(client);
+			const added = await row<{
+				default_view: string;
+				description: string;
+			}>(
+				client,
+				`SELECT default_view, description FROM tracker_projects WHERE id = $1`,
+				[before.id],
+			);
+			expect(added).toEqual({ default_view: "board", description: "" });
+			const nullable = await row<{ is_nullable: string }>(
+				client,
+				`SELECT is_nullable FROM information_schema.columns
+				 WHERE table_schema = current_schema()
+				   AND table_name = 'tracker_projects'
+				   AND column_name = 'description'`,
+				[],
+			);
+			expect(nullable.is_nullable).toBe("NO");
+			await client.query(
+				"UPDATE tracker_projects SET description = 'Keep' WHERE id = $1",
+				[before.id],
+			);
+			const overview = await row<{ id: number }>(
+				client,
+				`INSERT INTO tracker_projects (workspace_id, name, position, default_view)
+				 VALUES ($1, 'Overview default', 2, 'overview') RETURNING id`,
+				[fresh.workspaceId],
+			);
+			const locked = await row<{ oid: string; def: string }>(
+				client,
+				`SELECT oid::text, pg_get_constraintdef(oid) AS def
+				 FROM pg_constraint
+				 WHERE conrelid = 'tracker_projects'::regclass
+				   AND conname = 'tracker_projects_default_view_check'`,
+				[],
+			);
+			expect(locked.def).toContain("overview");
+			await applyCanonicalMigration(client);
+			const again = await row<{ oid: string }>(
+				client,
+				`SELECT oid::text FROM pg_constraint
+				 WHERE conrelid = 'tracker_projects'::regclass
+				   AND conname = 'tracker_projects_default_view_check'`,
+				[],
+			);
+			expect(again.oid).toBe(locked.oid);
+			const { rows } = await client.query(
+				`SELECT default_view, description FROM tracker_projects
+				 WHERE id IN ($1, $2) ORDER BY id`,
+				[before.id, overview.id],
+			);
+			expect(rows).toEqual([
+				{ default_view: "board", description: "Keep" },
+				{ default_view: "overview", description: "" },
+			]);
+		});
+	});
+
 	it("runs after changes whose log still waits for the commit (#410)", async () => {
 		await withSchema(async (client) => {
 			await client.query("BEGIN");

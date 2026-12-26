@@ -183,6 +183,7 @@ function projectItem(
 }
 
 beforeEach(() => {
+	apiMock.getProjectActivity.mockResolvedValue({ events: [] });
 	apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] });
 	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
 	apiMock.listTrackerBaselines.mockResolvedValue({ baselines: [] });
@@ -2169,7 +2170,7 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			.filter((button) => button.getAttribute("aria-pressed") === "true")
 			.map((button) => button.textContent);
 
-	it("offers Board, List, Timeline and Planning, and an old link still opens List", async () => {
+	it("offers Board, List, Timeline, Planning and Overview, and an old link still opens List", async () => {
 		render(<TrackerProjectPage />, ["/projects/1"]);
 		await screen.findByTestId("phase-Persiapan");
 		expect(viewButtons().map((button) => button.textContent)).toEqual([
@@ -2177,9 +2178,54 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			"List",
 			"Timeline",
 			"Planning",
+			"Overview",
 		]);
 		expect(pressed()).toEqual(["List"]);
 		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
+	});
+
+	it("shows Overview for ?view=overview and keeps an assignee the epic filter would hide", async () => {
+		mockListTrackerProjects.mockResolvedValue([
+			{ ...project, sprintsEnabled: true },
+		]);
+		apiMock.listTrackerSprints.mockResolvedValue({
+			sprints: [makeSprint({ id: 70, name: "Parked", state: "planned" })],
+		});
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40, title: "Checkout" })],
+		});
+		mockListWorkItems.mockResolvedValue([
+			projectItem({
+				id: 1,
+				epicId: 40,
+				assignees: [{ id: 1, username: "ada", displayName: "Ada" }],
+			}),
+			projectItem({
+				id: 2,
+				epicId: null,
+				assignees: [{ id: 2, username: "kept", displayName: "Kept" }],
+			}),
+		]);
+		render(<TrackerProjectPage />, ["/projects/1?view=overview&epic=40"]);
+		expect(
+			await screen.findByRole("textbox", { name: "Description" }),
+		).toBeTruthy();
+		expect(screen.queryByText("No description yet.")).toBeNull();
+		expect(screen.getByText("Kept")).toBeTruthy();
+		expect(screen.getByText("Ada")).toBeTruthy();
+		expect(screen.queryByTestId("phase-Persiapan")).toBeNull();
+		const epicLink = await screen.findByRole("link", { name: /Checkout/ });
+		expect(epicLink.getAttribute("href") ?? "").toMatch(/\?view=list&epic=40$/);
+		expect(screen.getByRole("region", { name: "Phases" })).toBeTruthy();
+		const sprintLink = await screen.findByRole("link", { name: "Parked" });
+		expect(sprintLink.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
+	});
+
+	it("shows Overview for ?view=overview to a member without an editor", async () => {
+		mockListTrackerProjects.mockResolvedValue([member]);
+		render(<TrackerProjectPage />, ["/projects/1?view=overview"]);
+		expect(await screen.findByText("No description yet.")).toBeTruthy();
+		expect(screen.queryByRole("textbox", { name: "Description" })).toBeNull();
 	});
 
 	it("opens this project's Board from ?view=board, without the phase list", async () => {
@@ -3589,7 +3635,7 @@ describe("TrackerProjectPage project settings", () => {
 		render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
 		const views = within(screen.getByRole("group", { name: "View" }));
-		for (const name of ["Board", "List", "Timeline", "Planning"]) {
+		for (const name of ["Board", "List", "Timeline", "Planning", "Overview"]) {
 			expect(
 				(views.getByRole("button", { name }) as HTMLButtonElement).disabled,
 			).toBe(false);
