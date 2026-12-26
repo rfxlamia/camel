@@ -88,6 +88,7 @@ describe("api compatibility surface", () => {
 				"getSprintProgress",
 				"getSprintTrends",
 				"getTrackerBaseline",
+				"getTrackerProjectDeletion",
 				"getTimezone",
 				"getTrackerChangelog",
 				"getTrackerItem",
