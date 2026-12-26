@@ -1,6 +1,7 @@
 // #557 with #472: a restore only uses the columns of the card's effective
 // workflow, whatever happened to them while it was in Trash.
 // Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-restore-workflow.integration.test.ts
+import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { currentUser, mockPublishEvent } = vi.hoisted(() => ({
@@ -210,6 +211,66 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				[await columnOf(task.id)],
 			);
 			expect(project_id).toBeNull();
+		});
+
+		it("follows a Task that moved to another project's workflow", async () => {
+			const own = await ownColumns();
+			const task = await h.task("Task");
+			await move(task.id, own[0]!);
+			const sub = await h.subtask(task.key, "Sub");
+			await remove(sub);
+			const support = await h.insertProject("Support");
+			const [inbox] = await insertProjectColumns(h.fx.workspaceId, support, [
+				{ title: "Arrived", role: "backlog" },
+			]);
+			const send = async (extra: object) =>
+				request(h.app)
+					.patch(h.at(`/cards/${task.id}`))
+					.send({
+						projectId: support,
+						version: (await h.stored(task.id)).version,
+						...extra,
+					});
+			const asked = await send({});
+			expect(asked.body).toMatchObject({ code: "project_move" });
+			const moved = await send({ confirmMove: asked.body.move.token });
+			expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+			expect(await columnOf(task.id)).toBe(inbox);
+
+			expect(await restore(sub)).toEqual(["Column: Arrived"]);
+			expect(await columnOf(sub.id)).toBe(inbox);
+		});
+
+		it("restores after its customized project was deleted through the app", async () => {
+			await q(
+				"UPDATE workspace_members SET role = 'owner' WHERE user_id = $1",
+				[h.fx.member.id],
+			);
+			const backlog = h.fx.columnId;
+			await q("UPDATE columns SET status_role = 'backlog' WHERE id = $1", [
+				backlog,
+			]);
+			const own = await ownColumns();
+			const kept = await h.task("Kept");
+			await move(kept.id, own[0]!);
+			const gone = await h.task("Gone");
+			await move(gone.id, own[0]!);
+			const sub = await h.subtask(kept.key, "Sub");
+			await remove(gone);
+			await remove(sub);
+			const path = h.at(`/tracker/projects/${h.project}`);
+			const asked = await request(h.app).delete(path);
+			expect(asked.body).toMatchObject({ code: "project_delete" });
+			const deleted = await request(h.app)
+				.delete(path)
+				.send({ confirm: asked.body.token });
+			expect(deleted.status, JSON.stringify(deleted.body)).toBe(204);
+			expect(await columnOf(kept.id)).toBe(backlog);
+
+			await restore(gone);
+			await restore(sub);
+			expect(await columnOf(gone.id)).toBe(backlog);
+			expect(await columnOf(sub.id)).toBe(backlog);
 		});
 	},
 );

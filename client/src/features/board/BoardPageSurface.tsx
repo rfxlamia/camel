@@ -17,15 +17,15 @@ import { BoardKanban } from "./BoardKanban";
 import { BoardProjectCatalogSync } from "./BoardProjectCatalogSync";
 import BoardTimelinePanel from "./BoardTimelinePanel";
 import { BoardToolbar } from "./BoardToolbar";
-import { filterColumnCards } from "./boardCardFilters";
 import { type TimelineTask, unplacedTimelineTask } from "./boardTimelineModel";
 import type { CardSaveHandler } from "./CardView";
 import { BoardGapWarning } from "./ColumnGapWarning";
-import { columnsOfTasks, columnTasks } from "./columnTasks";
+import { useViewColumns } from "./guestViews";
 import { WorkspaceBoardList } from "./UnifiedBoardList";
 import { useBoardDragInteractions } from "./useBoardDragInteractions";
 import { useBoardFilterState } from "./useBoardFilterState";
 import { useBoardPageActions } from "./useBoardPageActions";
+import { useNoMatches } from "./useNoMatches";
 import { useProjectColumns } from "./useProjectColumns";
 import { useUnplacedTasks } from "./useUnplacedTasks";
 import { useWorkspaceSprints } from "./useWorkspaceSprints";
@@ -96,32 +96,31 @@ export function BoardPageSurface({
 	);
 	const unplaced = project?.unplaced ?? workspaceUnplaced;
 	const visibleUnplaced = cardFilter ? unplaced.filter(cardFilter) : unplaced;
-	// An empty Board is not a "no match": it needs at least one card.
-	const noMatches = useMemo(() => {
-		if (!cardFilter || !columns) return false;
-		const all = columns.flatMap((column) =>
-			boardViewMode === "board" ? column.cards : columnTasks(column),
-		);
-		const cards = scope ? all.filter(scope) : all;
-		return (
-			cards.length + unplaced.length > 0 &&
-			!cards.some(cardFilter) &&
-			visibleUnplaced.length === 0
-		);
-	}, [columns, cardFilter, scope, unplaced, visibleUnplaced, boardViewMode]);
+	const guests = useMemo(
+		() => (scope ? board.guests?.filter(scope) : board.guests) ?? [],
+		[board.guests, scope],
+	);
+	const noMatches = useNoMatches({
+		columns,
+		cardFilter,
+		scope,
+		unplaced,
+		visibleUnplaced,
+		guests,
+		boardViewMode,
+	});
 	const filterTriggerRef = useRef<HTMLButtonElement>(null);
 	// Filters apply to every view; Kanban filters in ColumnView to keep DnD whole.
-	const viewColumns = useMemo(
-		() =>
-			columns
-				? filterColumnCards(columnsOfTasks(columns), cardFilter)
-				: columns,
-		[columns, cardFilter],
+	const viewColumns = useViewColumns(
+		columns,
+		board.guestColumns,
+		guests,
+		cardFilter,
 	);
 	const hasColumns = !loadError && Boolean(columns?.length);
 	const showFilters =
 		hasColumns ||
-		(!loadError && unplaced.length > 0) ||
+		(!loadError && (unplaced.length > 0 || guests.length > 0)) ||
 		(boardViewMode === "list" && activeWorkspaceId !== null);
 	const hasBoardColumns = boardViewMode === "board" && hasColumns;
 	const showToast = useShowToast();
@@ -249,6 +248,8 @@ export function BoardPageSurface({
 							scope={scope}
 							cardFilter={cardFilter}
 							unplaced={visibleUnplaced}
+							guests={board.guests}
+							guestColumns={board.guestColumns}
 							onOpenCard={onOpenCard}
 							onSaveCard={onSaveCard}
 							createColumnId={

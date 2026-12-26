@@ -8,10 +8,12 @@ import type { TicketIntakeResultEvent } from "../../shared/useTicketIntakeChat";
 import type {
 	ActivityEvent,
 	AgentEvent,
+	Card,
 	Column,
 	FlowMetrics,
 	User,
 } from "../../types";
+import type { GuestColumn } from "./boardTypes";
 
 export type SaveCardResult = "saved" | "conflict" | "error";
 
@@ -66,6 +68,11 @@ export function createSubscriberRegistry<T>(): SubscriberRegistry<T> {
 
 export interface BoardContextValue {
 	columns: Column[] | null;
+	/** The cards of customized projects and their columns (#472). */
+	guests?: Card[];
+	guestColumns?: GuestColumn[];
+	/** Projects with columns of their own, once known (#472). */
+	ownWorkflowProjectIds?: readonly number[];
 	/** Set by a project's Board, which shows that project's workflow (#472). */
 	setProjectScope?: (projectId: number | null) => void;
 	setColumns: Dispatch<SetStateAction<Column[] | null>>;

@@ -199,6 +199,8 @@ beforeEach(() => {
 		assignees: [],
 	});
 	createCard.mockReset().mockResolvedValue(createdBoardCard);
+	// Picking a project in Add Card reads the columns it uses (#472).
+	apiMock.getBoard.mockReset().mockResolvedValue({ columns: boardColumns });
 	mockGetWorkspaceMembers.mockReset().mockResolvedValue({
 		members: [
 			{ userId: 1, username: "rafi", displayName: "Rafi", role: "member" },

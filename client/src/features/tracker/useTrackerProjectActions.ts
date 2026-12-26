@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ApiError, api } from "../../api";
+import { refusalMessage } from "../../shared/apiRequest";
 import type { ShowToast } from "../../shared/ToastContext";
+import type { ProjectDeletionChoices } from "./projectDeletion";
 import { refusalReason } from "./projectSaveError";
 import type { PhaseEditorValues } from "./TrackerPhaseEditor";
 import type { TrackerPhase, TrackerProject } from "./trackerTypes";
@@ -80,16 +82,27 @@ export function useTrackerProjectActions({
 		}
 	};
 
-	const confirmDeleteProject = async () => {
+	/** Throws `project_delete`: the dialog then reads the preview again. */
+	const confirmDeleteProject = async (choices?: ProjectDeletionChoices) => {
 		if (workspaceId === null || !project) return;
 		try {
-			await api.deleteTrackerProject(workspaceId, project.id);
+			await api.deleteTrackerProject(workspaceId, project.id, choices);
 			navigate("/projects");
 		} catch (err) {
 			if (refusalReason(err) !== null) {
 				setProjectDeleteOpen(false);
 				await showRefusal(err);
 				return;
+			}
+			if (err instanceof ApiError) {
+				if (err.code === "project_delete") throw err;
+				// Another column or a fix elsewhere gets past these.
+				const reason =
+					refusalMessage(err) ?? (err.status === 400 ? err.message : null);
+				if (reason !== null) {
+					showToast(reason, "error");
+					return;
+				}
 			}
 			showToast(
 				"Couldn't delete the project. Check your connection and try again.",

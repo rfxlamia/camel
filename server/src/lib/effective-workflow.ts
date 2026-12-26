@@ -83,6 +83,8 @@ export async function getBoardColumns(
 	return {
 		columns: all.filter((column) => column.project_id === owner),
 		ownWorkflowProjectIds,
+		/** The workspace Board shows their cards in its own columns. */
+		ownColumns: all.filter((column) => column.project_id !== null),
 	};
 }
 

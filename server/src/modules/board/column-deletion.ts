@@ -11,7 +11,6 @@ import {
 	type AppliedDeletion,
 	applyColumnDeletion,
 	type DeletionRefusal,
-	DeletionRefused,
 } from "./column-deletion-apply.js";
 import { readDeletionPreview } from "./column-deletion-preview.js";
 import {
@@ -198,8 +197,8 @@ export async function deleteColumn(input: {
 			.transaction()
 			.execute((trx) => deleteUnderLocks(trx, input));
 	} catch (error) {
-		if (error instanceof DeletionRefused || error instanceof ReopenRefused) {
-			return { kind: "refused", body: error.body };
+		if (error instanceof ReopenRefused) {
+			return { kind: "refused", body: error.body as DeletionRefusal };
 		}
 		const refusal = workItemRefusal(error);
 		if (!refusal) throw error;

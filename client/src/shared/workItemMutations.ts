@@ -187,6 +187,7 @@ export async function updateWorkItem(
 			epicId: updated.epicId ?? null,
 			sprintId: updated.sprintId ?? null,
 			sprintPosition: updated.sprintPosition ?? null,
+			status: updated.status ?? item.status,
 			assignees: updated.assignees,
 			version: updated.version,
 			startDate: updated.startDate ?? null,

@@ -2,6 +2,7 @@ import { Image, Plus } from "lucide-react";
 import {
 	type RefObject,
 	useCallback,
+	useContext,
 	useLayoutEffect,
 	useMemo,
 	useReducer,
@@ -27,11 +28,13 @@ import type { Column } from "../../types";
 import { useAssignmentMarks, withFieldMarks } from "../workload";
 import { AddCardForm } from "./AddCardForm";
 import { focusTitle } from "./addCardFocus";
+import { BoardContext } from "./boardContextDefinition";
 import { backlogError } from "./taskBacklog";
 import { useAddCardDetailCommands } from "./useAddCardDetailCommands";
 import { useAddCardDetails } from "./useAddCardDetails";
 import { useAddCardImageStaging } from "./useAddCardImageStaging";
 import { useAddCardSubmit } from "./useAddCardSubmit";
+import { useEffectiveBacklog } from "./useEffectiveBacklog";
 
 interface Props {
 	backlog?: Column | null;
@@ -84,18 +87,26 @@ export default function AddCard({
 	const wasOpen = useRef(false);
 	const revealOnOpen = useRef(false);
 	const menuRef = headerActions?.menuRef;
-	const reason = backlogError(backlog);
+	// Only while open: a closed composer keeps its draft, and judging that
+	// project would lock the trigger that lets the member change it.
+	const judged = useEffectiveBacklog({
+		workspaceId: catalogs.workspaceId ?? null,
+		projectId: open ? draft.projectId : null,
+		owner: column.projectId ?? null,
+		shown: backlog,
+		own: useContext(BoardContext)?.ownWorkflowProjectIds,
+		revision: column,
+	});
+	const reason = judged === undefined ? null : backlogError(judged);
 	const atLimit = reason !== null;
 
 	useLayoutEffect(() => {
 		if (!onOpenRequested) return;
-		if (!atLimit) {
-			if (open) {
-				focusTitle(editorShellRef.current, true);
-			} else {
-				revealOnOpen.current = true;
-				setOpen(true);
-			}
+		if (open) {
+			focusTitle(editorShellRef.current, true);
+		} else if (!atLimit) {
+			revealOnOpen.current = true;
+			setOpen(true);
 		}
 		onOpenRequested();
 	}, [atLimit, onOpenRequested, open]);

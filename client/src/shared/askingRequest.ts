@@ -32,6 +32,7 @@ export async function sendAsking(
 	const asked = new Set<string>();
 	let answers = {};
 	let next = init;
+	let picked = false;
 	for (;;) {
 		let refusal: ApiError;
 		try {
@@ -46,17 +47,32 @@ export async function sendAsking(
 		const yes = await askWorkItemPrompt({
 			...question.prompt,
 			changed: asked.has(kind),
+			...(kind === "move" && { picked }),
 		});
 		if (yes === null) throw refusal;
 		if (!yes)
 			throw new ApiError("Nothing was changed.", 409, "change_declined");
-		asked.add(kind);
-		answers = {
-			...answers,
-			...question.yes,
-			...(typeof yes === "number" && { columnId: yes }),
-			...(typeof yes === "object" && yes),
-		};
+		picked = typeof yes === "object" && "projectId" in yes;
+		if (typeof yes === "object" && "projectId" in yes) {
+			// Another project has its own preview, so this is a first question.
+			// Its token is one that never matches; nothing of the old one stays.
+			asked.delete(kind);
+			answers = {
+				...answers,
+				...yes,
+				epicId: undefined,
+				moveColumns: undefined,
+				confirmMove: "preview",
+			};
+		} else {
+			asked.add(kind);
+			answers = {
+				...answers,
+				...question.yes,
+				...(typeof yes === "number" && { columnId: yes }),
+				...(typeof yes === "object" && yes),
+			};
+		}
 		next = withAnswers(init, answers);
 	}
 }

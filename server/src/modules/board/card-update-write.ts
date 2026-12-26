@@ -3,6 +3,7 @@
 import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import type { DBTransaction } from "../../db/kysely.js";
+import type { ConfirmedAncestors } from "../../lib/ancestor-reopening.js";
 import {
 	getCardAssigneeIds,
 	syncCardAssignees,
@@ -11,6 +12,7 @@ import type {
 	buildCardResponse,
 	CardResponseRow,
 } from "../../lib/card-response.js";
+import type { ColumnChoices, MappingCard } from "../../lib/column-mapping.js";
 import { recordActivity } from "../../lib/helpers.js";
 import type { ProjectMove } from "../../lib/project-move.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
@@ -22,6 +24,11 @@ import {
 	type parseCardUpdateBody,
 } from "./card-update-parse.js";
 import { resolveCardPlacement } from "./card-update-project.js";
+import {
+	applyColumnMapping,
+	type MappedMoves,
+	NO_MOVES,
+} from "./column-mapping-apply.js";
 import { lockBoardCard } from "./require-board-card.js";
 
 export type CardUpdateResult =
@@ -41,6 +48,8 @@ export type CardUpdateResult =
 			assigneeSync?: { added: number[] };
 			/** The Task moved out of a project (#478). */
 			leftProject: boolean;
+			/** The columns it changed with its project (#472). */
+			mapped: MappedMoves;
 	  };
 
 export async function writeCardUpdate(
@@ -55,6 +64,8 @@ export async function writeCardUpdate(
 			{ error: string }
 		>;
 		confirmMove: string | undefined;
+		moveColumns: ColumnChoices;
+		reopenAncestors: ConfirmedAncestors;
 	},
 ): Promise<CardUpdateResult> {
 	const { workspaceId, id, body } = input;
@@ -77,6 +88,7 @@ export async function writeCardUpdate(
 	const trxSetFields = { ...setFields };
 	const changed = { ...flags };
 	let leftProject = false;
+	let moves: MappingCard[] = [];
 	if (changesPlacement) {
 		const placement = await resolveCardPlacement(
 			trx,
@@ -88,6 +100,7 @@ export async function writeCardUpdate(
 				version,
 				epicId: setFields.epic_id,
 				confirmMove: input.confirmMove,
+				moveColumns: input.moveColumns,
 			},
 		);
 		if ("error" in placement) {
@@ -96,6 +109,7 @@ export async function writeCardUpdate(
 		if ("move" in placement) return { kind: "move", move: placement.move };
 		Object.assign(trxSetFields, placement.fields);
 		leftProject = placement.leftProject;
+		moves = placement.moves;
 		changed.hasEpicId ||= "epic_id" in placement.fields;
 	}
 
@@ -191,8 +205,21 @@ export async function writeCardUpdate(
 		},
 	});
 
+	// After the project is written, as the workflow rule is checked at commit.
+	const mapped =
+		moves.length === 0
+			? NO_MOVES
+			: await applyColumnMapping(trx, {
+					workspaceId,
+					actor: input.actor,
+					cards: moves,
+					confirmed: input.reopenAncestors,
+					confirmation: "covered",
+				});
+
 	return {
 		kind: "ok",
+		mapped,
 		updated,
 		prevDueDate,
 		prevAssigneeIds,

@@ -12,6 +12,7 @@ import AddCard from "./AddCard";
 import type { ColumnPatch } from "./boardTypes";
 import CardView, { type CardSaveHandler } from "./CardView";
 import ColumnSettings from "./ColumnSettings";
+import { WipBadge } from "./ColumnWipBadge";
 import type { DeleteColumn } from "./columnDeletion";
 import type { ColumnLock } from "./columnLocks";
 import { resolveColumnAppearance } from "./columnStyleResolver";
@@ -23,6 +24,8 @@ import {
 	completionWindow,
 	doneAtInWindow,
 } from "./doneCompletionFilter";
+import { GuestCardList } from "./GuestCardList";
+import type { Guest } from "./guestCards";
 
 interface Props {
 	backlog?: Column | null;
@@ -40,47 +43,11 @@ interface Props {
 	onDeleteColumn?: DeleteColumn;
 	lock?: ColumnLock;
 	settingsReadOnly?: string;
+	/** Cards of customized projects shown here, never counted (#472). */
+	guests?: readonly Guest[];
 }
 
-const WIP_BADGE = {
-	under: { label: "Within WIP limit", className: "bg-white text-neutral-700" },
-	at: {
-		label: "WIP limit reached",
-		className: "bg-warning-100 text-warning-900",
-	},
-	over: {
-		label: "WIP limit exceeded",
-		className: "bg-error-100 text-error-900",
-	},
-};
-
-function WipBadge({
-	column,
-	status,
-	count,
-}: {
-	column: Column;
-	status: ReturnType<typeof wipStatus>;
-	count: number;
-}) {
-	if (status === "unlimited") {
-		return (
-			<span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-semibold tabular-nums text-neutral-700">
-				{count}
-			</span>
-		);
-	}
-	const { label, className } = WIP_BADGE[status];
-	return (
-		<span
-			title={label}
-			className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${className}`}
-		>
-			<span className="sr-only">{label}: </span>
-			{count} / {column.wipLimit}
-		</span>
-	);
-}
+const NO_GUESTS: readonly Guest[] = [];
 
 export default memo(ColumnView);
 
@@ -97,6 +64,7 @@ function ColumnView({
 	onDeleteColumn,
 	lock,
 	settingsReadOnly,
+	guests = NO_GUESTS,
 }: Props) {
 	const { id, isDone, color } = column;
 	const headingId = useId();
@@ -119,6 +87,16 @@ function ColumnView({
 					doneAtInWindow(card.doneAt, completionWindowNow),
 				)
 			: boardCards;
+	const scopedGuests = scope
+		? guests.filter(({ card }) => scope(card))
+		: guests;
+	const shownGuests = scopedGuests.filter(
+		({ card }) =>
+			(!cardFilter || cardFilter(card)) &&
+			(!completionWindowNow ||
+				completionWindowNow.kind === "open" ||
+				doneAtInWindow(card.doneAt, completionWindowNow)),
+	);
 	const headerCount =
 		!completionWindowNow || completionWindowNow.kind === "open"
 			? countedCards.length
@@ -246,9 +224,9 @@ function ColumnView({
 							isOver ? "bg-primary-100/40" : ""
 						}`}
 					>
-						{shownCards.length === 0 && (
+						{shownCards.length === 0 && shownGuests.length === 0 && (
 							<p className="rounded-lg border border-dashed border-neutral-300 bg-white/60 px-3 py-6 text-center text-xs text-neutral-700">
-								{scopedCards.length === 0
+								{scopedCards.length + scopedGuests.length === 0
 									? "Nothing here yet."
 									: "No matching cards"}
 							</p>
@@ -271,6 +249,11 @@ function ColumnView({
 						)}
 					</div>
 				</SortableContext>
+				<GuestCardList
+					guests={shownGuests}
+					onOpenCard={onOpenCard}
+					onSaveCard={onSaveCard}
+				/>
 
 				<AddCard
 					backlog={backlog}

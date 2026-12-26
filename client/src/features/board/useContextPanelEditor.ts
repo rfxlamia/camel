@@ -51,6 +51,7 @@ export function useContextPanelEditor({
 	const savingRef = useRef(false);
 	const [saving, setSaving] = useState(false);
 	const [_syncNonce, setSyncNonce] = useState(0);
+	const [placementResync, setPlacementResync] = useState(0);
 	const ticketIntakeChat = useTicketIntakeChat({
 		workspaceId: activeWorkspaceId,
 		variant: "card",
@@ -191,6 +192,21 @@ export function useContextPanelEditor({
 		setHasUnsavedCardEdits,
 	]);
 
+	// The move dialog can end in another project than the draft's (#472).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once per such save, with the card of that render.
+	useEffect(() => {
+		if (placementResync === 0) return;
+		const { projectId, phaseId } = draftFromCard(card);
+		baselineRef.current = {
+			...baselineRef.current,
+			projectId,
+			phaseId,
+			version: card.version,
+		};
+		setProjectId(projectId);
+		setPhaseId(phaseId);
+	}, [placementResync]);
+
 	const save = async () => {
 		const trimmed = title.trim();
 		// A save can wait for the member's answer (#478); do not ask twice.
@@ -209,11 +225,12 @@ export function useContextPanelEditor({
 			projectId,
 			phaseId,
 		};
+		const changes = draftPatch(current, base);
 		const result = await saveCard(card.id, {
 			title: trimmed,
 			description,
 			version: base.version,
-			...draftPatch(current, base),
+			...changes,
 		}).finally(() => {
 			savingRef.current = false;
 			setSaving(false);
@@ -224,6 +241,7 @@ export function useContextPanelEditor({
 				...current,
 				title: trimmed,
 			};
+			if (changes.projectId !== undefined) setPlacementResync((n) => n + 1);
 			// Not when the member typed on during the save.
 			setTitle((now) => (now === title ? trimmed : now));
 		} else if (result === "conflict") {

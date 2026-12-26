@@ -16,11 +16,13 @@ interface Props {
 	onOpen: (card: Card) => void;
 	/** Enables in-place property editing; omit for a read-only card. */
 	onSaveCard?: CardSaveHandler;
+	/** A card of a customized project: dragged, never dropped on (#472). */
+	guest?: boolean;
 }
 
 export default memo(CardView);
 
-function CardView({ card, onOpen, onSaveCard }: Props) {
+function CardView({ card, onOpen, onSaveCard, guest = false }: Props) {
 	const {
 		attributes,
 		listeners,
@@ -30,7 +32,8 @@ function CardView({ card, onOpen, onSaveCard }: Props) {
 		isDragging,
 	} = useSortable({
 		id: `card-${card.id}`,
-		data: { type: "card", card },
+		data: { type: "card", card, guest },
+		disabled: { droppable: guest },
 	});
 	const details = useCardDetailsHover();
 

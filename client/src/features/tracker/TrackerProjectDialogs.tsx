@@ -1,4 +1,5 @@
 import { useShowToast } from "../../shared/ToastContext";
+import { ProjectDeleteDialog } from "./ProjectDeleteDialog";
 import TrackerConfirmDialog from "./TrackerConfirmDialog";
 import { TrackerMilestoneNotice } from "./TrackerMilestoneNotice";
 import TrackerProjectIconDialog from "./TrackerProjectIconDialog";
@@ -53,9 +54,9 @@ export function TrackerProjectDialogs({
 	return (
 		<>
 			{actions.projectDeleteOpen && (
-				<TrackerConfirmDialog
-					ariaLabel="Confirm delete project"
-					title="Delete this project?"
+				<ProjectDeleteDialog
+					workspaceId={workspaceId}
+					projectId={project.id}
 					description={deletionMessage(taskCount, epics)}
 					onCancel={() => actions.setProjectDeleteOpen(false)}
 					onConfirm={actions.confirmDeleteProject}

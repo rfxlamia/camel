@@ -15,8 +15,9 @@ import {
 	DangerZone,
 	TicketHistorySection,
 } from "./ContextPanelSections";
-import { findCardInColumns, parseCardId } from "./cardPanel";
+import { parseCardId } from "./cardPanel";
 import type { FocusEntryButtonRenderer } from "./contextPanelPrimitives";
+import { findCard } from "./guestCards";
 import { useRoutedCard } from "./useRoutedCard";
 
 /**
@@ -39,7 +40,9 @@ export function ContextPanelSurface({
 	const { activeWorkspaceId } = useWorkspace();
 
 	const cardId = parseCardId(cardIdParam);
-	const found = findCardInColumns(columns, cardId);
+	// Also a card of a customized project, which is in no workspace column (#472).
+	const found =
+		cardId === null ? null : (findCard(columns, board.guests, cardId) ?? null);
 	const { card, onSelfDelete } = useRoutedCard({
 		workspaceId: activeWorkspaceId,
 		cardId,
@@ -79,7 +82,10 @@ export function ContextPanelSurface({
 	if (!card) return null;
 
 	const columnTitle =
-		columns?.find((c) => c.id === card.columnId)?.title ?? null;
+		(
+			columns?.find((c) => c.id === card.columnId) ??
+			board.guestColumns?.find((c) => c.id === card.columnId)
+		)?.title ?? null;
 
 	return (
 		<>

@@ -110,6 +110,20 @@ describe("workItemMutations", () => {
 		expect(updated.updatedAt).toBe("2026-09-01T00:00:00.000Z");
 	});
 
+	it("takes the status a move between workflows gave a card (#472)", async () => {
+		const done = { ...boardItem.status, id: 5, name: "Done", slot: "done" };
+		vi.mocked(api.updateCard).mockResolvedValue({
+			...boardItem,
+			status: done,
+			version: 2,
+		} as never);
+		const updated = await updateWorkItem(1, boardItem, {
+			projectId: 2,
+			version: 1,
+		});
+		expect(updated.status).toEqual(done);
+	});
+
 	it("sends the Epic of a board card and of an unplaced task (#475)", async () => {
 		const answer = { ...boardItem, epicId: 40, version: 2 };
 		vi.mocked(api.updateCard).mockResolvedValue(answer as never);

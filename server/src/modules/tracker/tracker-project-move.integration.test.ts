@@ -128,6 +128,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION).each(KINDS)(
 					{ ...ref(g.first), direction: "blocked_by" },
 					{ ...ref(g.last), direction: "blocks" },
 				].sort((a, b) => a.id - b.id),
+				projects: [
+					{ id: h.project, name: "Launch" },
+					{ id: other, name: "Release" },
+				],
 			};
 			const res = await asks(() => patch(kind, g.item, { projectId: other }));
 			expect(res.body).toEqual({
