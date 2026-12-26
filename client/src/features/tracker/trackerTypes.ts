@@ -76,6 +76,8 @@ export interface WorkItem extends TrackerItem {
 	checklist?: { done: number; total: number };
 	/** Null on a Task; a Subtask follows this Task's project and Epic. */
 	parent?: SubtaskParent | null;
+	/** Only when its project is archived (#564): the item is read only. */
+	projectArchived?: boolean;
 	subtasks?: SubtaskCounts;
 	/** Null while its project does not use time estimates (#410). */
 	estimate?: EstimateFigures | null;
@@ -230,6 +232,8 @@ export interface TrackerProject {
 	canAppoint?: boolean;
 	managers?: ProjectManager[];
 	phases: TrackerPhase[];
+	/** Set while it is archived (#564): hidden from lists and read only. */
+	archivedAt?: string | null;
 	createdAt?: string;
 	updatedAt?: string;
 }

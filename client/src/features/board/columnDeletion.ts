@@ -8,6 +8,8 @@ export type DeletionCard = {
 	type: "task" | "subtask";
 	canceled: boolean;
 	holdsSubtasks: boolean;
+	/** Work of an archived project (#564), which the Board hides. */
+	archived?: boolean;
 };
 
 export type DeletionDestination = {
@@ -35,6 +37,16 @@ export type DeleteColumn = (
 	confirmation?: DeletionConfirmation,
 ) => Promise<void>;
 
+/** Why the card cannot be deleted with the column, else null. */
+export function mustMove(card: DeletionCard): string | null {
+	const why = card.holdsSubtasks
+		? "It has Subtasks"
+		: card.archived
+			? "Its project is archived"
+			: null;
+	return why && `${why}, so it cannot be deleted here. Check it to move it.`;
+}
+
 /** The member's choices, limited to what the preview still holds. */
 export function choicesIn(
 	preview: ColumnDeletionPreview,
@@ -45,7 +57,7 @@ export function choicesIn(
 	const destination = preview.destinations.find(({ id }) => id === toColumnId);
 	const ready =
 		preview.cards.every(
-			(card) => !card.holdsSubtasks || checked.has(card.id),
+			(card) => checked.has(card.id) || mustMove(card) === null,
 		) &&
 		(move.length === 0 || destination !== undefined);
 	return { move, destination: move.length ? destination : undefined, ready };

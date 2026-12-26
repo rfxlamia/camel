@@ -4,7 +4,6 @@ export { ChecklistAddForm } from "./ChecklistAddForm";
 export { ChecklistSection } from "./ChecklistSection";
 export type { ChecklistItem } from "./checklistTypes";
 export {
-	CHECKLIST_CONFLICT_MESSAGE,
 	type ChecklistWriteOutcome,
 	useChecklistWrites,
 } from "./useChecklistWrites";

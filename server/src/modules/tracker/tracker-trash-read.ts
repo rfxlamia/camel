@@ -61,6 +61,55 @@ export async function groupIsPurged(
 	return rows.length > 0;
 }
 
+/**
+ * Deleted projects that can come back (#564). Those from before have no group:
+ * nothing says what was deleted with them.
+ */
+export function selectTrashedProjects(dbExec: DBExecutor, workspaceId: number) {
+	return dbExec
+		.selectFrom("tracker_projects as p")
+		.where("p.workspace_id", "=", workspaceId)
+		.where("p.delete_group", "is not", null)
+		.where("p.purged_at", "is", null)
+		.where(
+			sql<boolean>`p.deleted_at > now() - make_interval(days => ${TRASH_DAYS})`,
+		);
+}
+
+/** Whether this project was purged. */
+export async function projectWasPurged(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	id: number,
+): Promise<boolean> {
+	const row = await dbExec
+		.selectFrom("tracker_projects")
+		.select("id")
+		.where("workspace_id", "=", workspaceId)
+		.where("id", "=", id)
+		.where("purged_at", "is not", null)
+		.executeTakeFirst();
+	return row !== undefined;
+}
+
+/** Whether `c` was deleted with a project, which alone brings it back. */
+export const wentWithProject = sql<boolean>`EXISTS (
+	SELECT 1 FROM tracker_projects AS gone
+	WHERE gone.workspace_id = c.workspace_id
+		AND gone.delete_group = c.delete_group)`;
+
+/** The project in Trash that one of these cards was deleted with. */
+export const projectOfGroup = (
+	dbExec: DBExecutor,
+	workspaceId: number,
+	cardIds: number[],
+) =>
+	selectTrashedProjects(dbExec, workspaceId)
+		.innerJoin("cards as c", "c.delete_group", "p.delete_group")
+		.select("p.name")
+		.where("c.id", "in", cardIds)
+		.executeTakeFirst();
+
 /** What a group is called: rows from before #557 only share their time. */
 export const groupOf = sql<string>`COALESCE(c.delete_group::text,
 	'at:' || c.deleted_at::text)`;

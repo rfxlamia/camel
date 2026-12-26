@@ -295,6 +295,7 @@ itRun("My Work on the merged table", () => {
 			keyNumber: 2,
 			title: "Tracker work",
 			workspaceName: "Merge",
+			archived: false,
 		});
 		expect(await repo.findTask("tracker", ids.boardId, WS)).toBeNull();
 		expect(await repo.findTask("board", ids.trackerId, WS)).toBeNull();

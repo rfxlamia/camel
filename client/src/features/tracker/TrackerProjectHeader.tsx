@@ -6,6 +6,7 @@ import { getTrackerPalette } from "../../shared/trackerPalette";
 import { isProjectOverdue, rollup } from "../../shared/trackerRollup";
 import { Input } from "../../shared/ui";
 import type { TrackerItem, TrackerProject } from "../../types";
+import { ArchiveProjectButton } from "./ArchiveProjectButton";
 import { TrackerHealthPill } from "./TrackerHealthPill";
 import { TrackerProgressChip } from "./TrackerProgressBar";
 
@@ -20,6 +21,7 @@ const iconTileClass =
 	"grid size-12 shrink-0 place-items-center rounded-md md:size-13";
 
 interface Props {
+	workspaceId: number;
 	project: TrackerProject;
 	items: TrackerItem[];
 	renaming: boolean;
@@ -34,6 +36,7 @@ interface Props {
 }
 
 export default function TrackerProjectHeader({
+	workspaceId,
 	project,
 	items,
 	renaming,
@@ -173,6 +176,11 @@ export default function TrackerProjectHeader({
 					>
 						<Settings size={16} aria-hidden />
 					</button>
+					<ArchiveProjectButton
+						workspaceId={workspaceId}
+						project={project}
+						className={iconButtonClass}
+					/>
 					{project.canAppoint && (
 						<button
 							type="button"

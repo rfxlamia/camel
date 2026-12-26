@@ -40,7 +40,15 @@ export async function deadLinks(
 			const successor = await readCard(trx, workspaceId, link.successor_id);
 			if (!predecessor || !successor) continue;
 			const ends = [predecessor, successor];
-			if (ends.some((end) => end.deleted_at && !restored.has(end.id))) {
+			// One that comes back outside the project of the link has left it.
+			const left = ends.some(
+				(end) =>
+					restored.has(end.id) && restored.get(end.id) !== link.project_id,
+			);
+			if (
+				!left &&
+				ends.some((end) => end.deleted_at && !restored.has(end.id))
+			) {
 				continue;
 			}
 			const together = ends.every((end) => {

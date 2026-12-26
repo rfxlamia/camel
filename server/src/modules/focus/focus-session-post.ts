@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { applyAction } from "../../core/focus-session.js";
+import { PROJECT_ARCHIVED } from "../../lib/work-item-refusal.js";
 import { sendValidationError } from "../../validators/http.js";
 import {
 	buildReadySessionInput,
@@ -14,6 +15,11 @@ import {
 	type FocusHandlerDeps,
 	insertFocusSession,
 } from "./focus-session-support.js";
+
+const refuseArchived = (res: Response) =>
+	res
+		.status(409)
+		.json({ error: PROJECT_ARCHIVED.message, code: PROJECT_ARCHIVED.code });
 
 export function createFocusPostHandler(deps: FocusHandlerDeps) {
 	const { repo, transact, now, publish } = deps;
@@ -39,6 +45,7 @@ export function createFocusPostHandler(deps: FocusHandlerDeps) {
 				if (!task) {
 					return res.status(404).json({ error: "Not found" });
 				}
+				if (task.archived) return refuseArchived(res);
 
 				const result = await insertFocusSession(
 					deps,
@@ -99,6 +106,7 @@ export function createFocusPostHandler(deps: FocusHandlerDeps) {
 			if (!task) {
 				return res.status(404).json({ error: "Not found" });
 			}
+			if (task.archived) return refuseArchived(res);
 
 			const finishedAt = now();
 			const finishedSnapshot = applyAction(
@@ -176,6 +184,7 @@ export function createFocusPostHandler(deps: FocusHandlerDeps) {
 		if (!task) {
 			return res.status(404).json({ error: "Not found" });
 		}
+		if (task.archived) return refuseArchived(res);
 
 		const result = await insertFocusSession(
 			deps,

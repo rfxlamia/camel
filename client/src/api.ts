@@ -12,6 +12,7 @@ import { createNotificationsApi } from "./features/notifications/api";
 import { createSettingsApi } from "./features/settings/api";
 import {
 	createProjectActivityApi,
+	createProjectLifecycleApi,
 	createTrackerApi,
 	createTrackerBaselineApi,
 	createTrackerEpicApi,
@@ -56,6 +57,7 @@ export const api = {
 	...createWorkItemApi(request),
 	...createProjectActivityApi(request),
 	...createTrackerApi(request),
+	...createProjectLifecycleApi(request),
 	...createTrackerWorkflowApi(request),
 	...createTrackerBaselineApi(request),
 	...createTrackerEpicApi(request),

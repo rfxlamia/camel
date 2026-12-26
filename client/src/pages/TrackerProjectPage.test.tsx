@@ -128,7 +128,9 @@ function render(view: ReactElement, initialEntries?: InitialEntry[]) {
 
 /** The button waits for what a customized project would move (#472). */
 async function pressDelete(dialog: HTMLElement) {
-	const button = within(dialog).getByRole("button", { name: "Delete" });
+	const button = within(dialog).getByRole("button", {
+		name: /^Delete( project)?$/,
+	});
 	await waitFor(() => expect(button).toHaveProperty("disabled", false));
 	fireEvent.click(button);
 }
@@ -191,7 +193,12 @@ function projectItem(
 }
 
 beforeEach(() => {
-	apiMock.getTrackerProjectDeletion.mockResolvedValue({ token: "" });
+	apiMock.getTrackerProjectDeletion.mockResolvedValue({
+		token: "t1",
+		archived: false,
+		counts: { epics: 0, tasks: 18, subtasks: 0 },
+		losses: [],
+	});
 	apiMock.getProjectActivity.mockResolvedValue({ events: [] });
 	apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] });
 	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
@@ -219,6 +226,7 @@ beforeEach(() => {
 	mockUseBoard.mockReturnValue({
 		subscribeTrackerEvents: vi.fn(() => () => {}),
 	});
+	apiMock.listArchivedProjects.mockResolvedValue([]);
 	mockGetWorkspaceMembers.mockResolvedValue({ members: [] });
 	mockCreateWorkItem.mockResolvedValue({ id: 99, key: "CA-99" });
 });
@@ -1022,31 +1030,18 @@ describe("TrackerProjectPage project and phase management", () => {
 		expect(mockListTrackerProjects).toHaveBeenCalledTimes(2);
 	});
 
-	it("states the released task count in the delete confirmation", async () => {
-		mockListWorkItems.mockResolvedValueOnce(
-			Array.from({ length: 18 }, (_, i) =>
-				projectItem({ id: i + 1, key: `CA-${i + 1}`, phaseId: 9 }),
-			),
-		);
-		render(<TrackerProjectPage />);
-		await screen.findByRole("heading", { name: "Rilis v2" });
-		fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
-		expect(
-			await screen.findByText(
-				/18 tasks will be released to the unassigned list/i,
-			),
-		).toBeTruthy();
-	});
-
 	it("deletes the project on confirmation and returns to /tracker", async () => {
 		mockDeleteTrackerProject.mockResolvedValue(undefined);
 		render(<TrackerProjectPage />);
 		await screen.findByRole("heading", { name: "Rilis v2" });
 		fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
-		await screen.findByText(/will be released to the unassigned list/i);
+		await screen.findByText(/It has 18 Tasks/);
 		await pressDelete(screen.getByRole("dialog"));
 		await waitFor(() =>
-			expect(mockDeleteTrackerProject).toHaveBeenCalledWith(7, 1, undefined),
+			expect(mockDeleteTrackerProject).toHaveBeenCalledWith(7, 1, {
+				work: "keep",
+				confirm: "t1",
+			}),
 		);
 		expect(mockNavigate).toHaveBeenCalledWith("/projects");
 	});
@@ -2489,35 +2484,6 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 				epicId: 40,
 			}),
 		);
-	});
-
-	it.each([
-		[0, "2 tasks will be released to the unassigned list"],
-		[
-			1,
-			"2 tasks will be released to the unassigned list. 1 Epic will be deleted.",
-		],
-		[
-			2,
-			"2 tasks will be released to the unassigned list. 2 Epics will be deleted.",
-		],
-		[
-			null,
-			"2 tasks will be released to the unassigned list. Its Epics will be deleted.",
-		],
-	])("says what deleting a project does to its Epics (%s)", async (count, text) => {
-		if (count === null)
-			apiMock.listTrackerEpics.mockRejectedValue(new Error("offline"));
-		else
-			apiMock.listTrackerEpics.mockResolvedValue({
-				epics: Array.from({ length: count }, (_, i) =>
-					makeEpic({ id: 40 + i }),
-				),
-			});
-		render(<TrackerProjectPage />);
-		await screen.findByRole("heading", { name: "Rilis v2" });
-		fireEvent.click(screen.getByRole("button", { name: "Delete project" }));
-		await screen.findByText(text);
 	});
 
 	it("closes an open dialog when the page moves to another project", async () => {

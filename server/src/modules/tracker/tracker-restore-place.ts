@@ -1,5 +1,6 @@
 // #557: the column a restored card goes to. This is the only part of a restore
 // that knows which columns a card may use.
+import { sql } from "kysely";
 import {
 	type ColumnStatusSlot,
 	firstColumnForSlot,
@@ -7,11 +8,13 @@ import {
 } from "../../core/column-status-map.js";
 import { checkWipLimit } from "../../core/wip.js";
 import type { DBTransaction } from "../../db/kysely.js";
+import { notArchivedIn } from "../../lib/archived-projects.js";
 import { getHumanColumns } from "../../lib/effective-workflow.js";
 import { statusIdOfSlot } from "../../lib/epic-state.js";
 import { validateSignableAssignee } from "../../lib/task-create-backlog.js";
 import { statusOf } from "./tracker-convert-epic.js";
 import type { ItemType } from "./tracker-convert-read.js";
+import type { WholeProject } from "./tracker-restore-plan.js";
 
 export type Placed = {
 	kind: "placed";
@@ -48,6 +51,7 @@ export async function placeRestored(
 	type: ItemType,
 	workflowId: number | null,
 	added: Map<number, number>,
+	whole?: WholeProject,
 ): Promise<Placed | Unplaceable> {
 	const status = await statusOf({ trx }, card.status_id);
 	const columns = await getHumanColumns(trx, workspaceId, workflowId);
@@ -59,7 +63,7 @@ export async function placeRestored(
 	const fits =
 		own &&
 		(status.slot === "canceled"
-			? !own.is_done
+			? whole || !own.is_done
 			: mapColumnSlots([own]).get(own.id) === wanted);
 	const found = fits ? own.id : firstColumnForSlot(columns, wanted);
 	if (found === undefined && wanted === "done") {
@@ -83,12 +87,13 @@ export async function placeRestored(
 	if (!column) {
 		return refused("version_conflict", "The columns changed. Try again.");
 	}
-	if (type === "task") {
+	if (type === "task" && !whole) {
 		const tasks = await trx
 			.selectFrom("cards")
 			.select("id")
 			.where("column_id", "=", id)
 			.where("item_type", "=", "task")
+			.where(notArchivedIn("cards"))
 			.where("deleted_at", "is", null)
 			.execute();
 		const full = !checkWipLimit({
@@ -105,7 +110,9 @@ export async function placeRestored(
 		added.set(id, (added.get(id) ?? 0) + 1);
 	}
 	const moved = id !== card.column_id;
-	if (moved) {
+	// Archived work gets nobody new.
+	const signable = moved && !whole?.archived;
+	if (signable) {
 		const fieldErrors: Record<string, string> = {};
 		await validateSignableAssignee(trx, workspaceId, column, fieldErrors);
 		if (fieldErrors.columnId) {
@@ -126,6 +133,6 @@ export async function placeRestored(
 		statusId,
 		status: change,
 		assigneeId:
-			moved && column.is_signable ? column.signable_assignee_id : null,
+			signable && column.is_signable ? column.signable_assignee_id : null,
 	};
 }

@@ -7,7 +7,7 @@ import { placeRestored, type Unplaceable } from "./tracker-restore-place.js";
 import {
 	hasLiveSubtasks,
 	projectIsLive,
-	sprintName,
+	readSprint,
 	type Trashed,
 } from "./tracker-restore-read.js";
 import { filesMayBeGone } from "./tracker-trash-read.js";
@@ -22,7 +22,15 @@ export type Restored = {
 	statusId: number;
 	columnId: number | null;
 	assigneeId: number | null;
+	/** Only of a project restored whole: its sprint and order there. */
+	sprint?: { id: number | null; position: number };
 };
+
+/**
+ * The cards of a project that comes back itself (#564): they return to where
+ * they were, past WIP limits and into its sprints.
+ */
+export type WholeProject = { archived: boolean };
 
 export type RestorePlan = {
 	kind: "plan";
@@ -45,6 +53,7 @@ export async function planRestore(
 	workspaceId: number,
 	names: Names,
 	cards: Trashed[],
+	whole?: WholeProject,
 ): Promise<PlanOutcome> {
 	const plan: RestorePlan = {
 		kind: "plan",
@@ -96,6 +105,7 @@ export async function planRestore(
 				where.type,
 				workflowId,
 				added,
+				whole,
 			);
 			if (place.kind !== "placed") return place;
 			if (place.moved) {
@@ -110,12 +120,20 @@ export async function planRestore(
 			restored.assigneeId = place.assigneeId;
 		}
 		if (card.left_sprint_id !== null) {
-			const sprint = await sprintName(trx, card.left_sprint_id);
-			if (sprint) {
-				plan.losses.push(line(card, `Sprint: ${sprint} (not rejoined)`));
+			const sprint = await readSprint(trx, card.left_sprint_id);
+			if (whole && sprint?.deleted_at === null) {
+				restored.sprint = {
+					id: card.left_sprint_id,
+					position: card.left_sprint_position!,
+				};
+			} else if (sprint) {
+				plan.losses.push(line(card, `Sprint: ${sprint.name} (not rejoined)`));
 			}
+		} else if (whole && card.left_sprint_position !== null) {
+			restored.sprint = { id: null, position: card.left_sprint_position };
 		}
-		if (await filesMayBeGone(trx, workspaceId, card)) {
+		// Whoever deleted a project left an entry for each of its cards.
+		if (!whole && (await filesMayBeGone(trx, workspaceId, card))) {
 			plan.notes.push(
 				line(
 					card,
@@ -132,7 +150,8 @@ export async function planRestore(
 			"The project of this Epic is deleted, so it cannot be restored.",
 		);
 	}
-	for (const { card, type } of plan.restored) {
+	// Those of a project were in Trash before it, and change nothing now.
+	for (const { card, type } of whole ? [] : plan.restored) {
 		if (type !== "task" || card.time_source !== "subtasks") continue;
 		const back = plan.restored.some((other) => other.parentId === card.id);
 		if (!back && !(await hasLiveSubtasks(trx, card.id))) {

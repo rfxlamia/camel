@@ -511,6 +511,32 @@ END $project_default_view$;
 ALTER TABLE tracker_projects
   ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
 
+-- An archived project (#564) stays live, but nobody sees or changes its work
+-- until it is brought back. The rules are with the triggers at the end.
+ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+-- The group of cards deleted together with it (#557, #564), and its mark as an
+-- entry of Trash: projects deleted before this have none and are not listed.
+ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS delete_group UUID;
+CREATE INDEX IF NOT EXISTS idx_tracker_projects_archived
+  ON tracker_projects (workspace_id) WHERE archived_at IS NOT NULL;
+-- 30 days after its deletion a project loses its text for good (#564), as cards
+-- do (#559). The row stays, because sprint results and activity refer to it.
+ALTER TABLE tracker_projects ADD COLUMN IF NOT EXISTS purged_at TIMESTAMPTZ;
+DO $tracker_projects_purged_deleted$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'tracker_projects'::regclass
+      AND conname = 'tracker_projects_purged_deleted'
+  ) THEN
+    ALTER TABLE tracker_projects ADD CONSTRAINT tracker_projects_purged_deleted
+      CHECK (purged_at IS NULL OR deleted_at IS NOT NULL);
+  END IF;
+END $tracker_projects_purged_deleted$;
+CREATE INDEX IF NOT EXISTS idx_tracker_projects_purge_due
+  ON tracker_projects (deleted_at, id)
+  WHERE deleted_at IS NOT NULL AND purged_at IS NULL;
+
 -- Project Managers (#407). The membership reference drops a manager who leaves
 -- the workspace. Existing projects start without one.
 CREATE TABLE IF NOT EXISTS tracker_project_managers (
@@ -2039,16 +2065,23 @@ CREATE OR REPLACE FUNCTION cards_record_flow_absence() RETURNS trigger
 LANGUAGE plpgsql AS $cards_record_flow_absence$
 DECLARE
   was_placed  BOOLEAN := OLD.item_type = 'task' AND OLD.column_id IS NOT NULL;
-  was_counted BOOLEAN := OLD.item_type = 'task' AND OLD.column_id IS NOT NULL
-    AND OLD.deleted_at IS NULL;
-  counted     BOOLEAN := false;
+  was_live    BOOLEAN := was_placed AND OLD.deleted_at IS NULL;
+  live        BOOLEAN := false;
+  was_counted BOOLEAN;
+  counted     BOOLEAN;
   gone_at     TIMESTAMPTZ := OLD.deleted_at;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
-    counted := NEW.item_type = 'task' AND NEW.column_id IS NOT NULL
+    live := NEW.item_type = 'task' AND NEW.column_id IS NOT NULL
       AND NEW.deleted_at IS NULL;
     gone_at := COALESCE(OLD.deleted_at, NEW.deleted_at);
   END IF;
+  -- Work of an archived project does not count (#564), also while that project
+  -- is in Trash: archiving opened the period, and bringing it back closes it.
+  was_counted := was_live AND NOT EXISTS (SELECT 1 FROM tracker_projects AS p
+    WHERE p.id = OLD.project_id AND p.archived_at IS NOT NULL);
+  counted := live AND NOT EXISTS (SELECT 1 FROM tracker_projects AS p
+    WHERE p.id = NEW.project_id AND p.archived_at IS NOT NULL);
 
   -- It leaves, or a card deleted before this table existed changes or goes.
   -- Joined to the workspace, which may be going away with its cards.
@@ -2065,7 +2098,7 @@ BEGIN
     UPDATE card_flow_absences SET returned_at = now()
     WHERE card_id = OLD.id AND returned_at IS NULL;
     -- Deleted before this table existed: the whole period is written now.
-    IF NOT FOUND AND was_placed THEN
+    IF NOT FOUND AND was_placed AND OLD.deleted_at IS NOT NULL THEN
       INSERT INTO card_flow_absences (workspace_id, project_id, card_id, created_at,
         started_at, done_at, left_at, returned_at)
       VALUES (OLD.workspace_id, OLD.project_id, OLD.id, OLD.created_at, OLD.started_at,
@@ -2085,7 +2118,7 @@ BEGIN
         OLD.created_at - interval '1 second', now());
     END IF;
 
-    IF was_counted AND counted AND OLD.done_at IS NOT NULL
+    IF was_live AND live AND OLD.done_at IS NOT NULL
        AND NEW.done_at IS NULL THEN
       UPDATE card_flow_absences SET reopened = true WHERE card_id = OLD.id;
     END IF;
@@ -2094,7 +2127,7 @@ BEGIN
 END $cards_record_flow_absence$;
 DROP TRIGGER IF EXISTS cards_record_flow_absence_update ON cards;
 CREATE TRIGGER cards_record_flow_absence_update
-  AFTER UPDATE OF item_type, column_id, deleted_at, done_at ON cards
+  AFTER UPDATE OF item_type, column_id, deleted_at, done_at, project_id ON cards
   FOR EACH ROW WHEN (OLD.item_type = 'task' OR NEW.item_type = 'task')
   EXECUTE FUNCTION cards_record_flow_absence();
 DROP TRIGGER IF EXISTS cards_record_flow_absence_delete ON cards;
@@ -2118,6 +2151,8 @@ CREATE INDEX IF NOT EXISTS idx_card_flow_absences_left
 
 -- The sprint a deletion took a card out of, so a restore can say so.
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS left_sprint_id INTEGER;
+-- Its order there, or in "No sprint", for a project restored whole (#564).
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS left_sprint_position DOUBLE PRECISION;
 
 CREATE OR REPLACE FUNCTION cards_group_deletion() RETURNS trigger
 LANGUAGE plpgsql AS $cards_group_deletion$
@@ -2131,6 +2166,7 @@ BEGIN
     END IF;
     NEW.delete_group := NULL;
     NEW.left_sprint_id := NULL;
+    NEW.left_sprint_position := NULL;
   ELSIF OLD.deleted_at IS NULL THEN
     IF made IS NULL THEN
       made := gen_random_uuid()::text;
@@ -2139,6 +2175,7 @@ BEGIN
     NEW.delete_group := made::uuid;
     -- Read from OLD: cards_leave_sprint empties NEW after this trigger.
     NEW.left_sprint_id := OLD.sprint_id;
+    NEW.left_sprint_position := OLD.sprint_position;
   END IF;
   RETURN NEW;
 END $cards_group_deletion$;
@@ -2415,10 +2452,11 @@ CREATE TABLE IF NOT EXISTS tracker_baselines (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tracker_baselines_project_name
   ON tracker_baselines (project_id, lower(name));
 
--- The snapshot with the titles of purged Tasks (#559) replaced, nothing else.
+-- The snapshot with the titles of purged Tasks (#559) and the names of the
+-- phases of a purged project (#564) replaced, nothing else.
 CREATE OR REPLACE FUNCTION tracker_baseline_purged(snapshot JSONB)
 RETURNS JSONB LANGUAGE sql STABLE AS $tracker_baseline_purged$
-  SELECT jsonb_set(snapshot, '{tasks}', COALESCE((
+  SELECT jsonb_set(jsonb_set(snapshot, '{tasks}', COALESCE((
     SELECT jsonb_agg(
       CASE WHEN EXISTS (
         SELECT 1 FROM cards AS c
@@ -2426,12 +2464,21 @@ RETURNS JSONB LANGUAGE sql STABLE AS $tracker_baseline_purged$
       ) THEN jsonb_set(t.task, '{title}', '"Deleted item"') ELSE t.task END
       ORDER BY t.n)
     FROM jsonb_array_elements(snapshot->'tasks') WITH ORDINALITY AS t(task, n)
+  ), '[]'::jsonb)), '{phases}', COALESCE((
+    SELECT jsonb_agg(
+      CASE WHEN EXISTS (
+        SELECT 1 FROM tracker_phases AS ph
+        JOIN tracker_projects AS p ON p.id = ph.project_id
+        WHERE ph.id = (t.phase->>'id')::int AND p.purged_at IS NOT NULL
+      ) THEN jsonb_set(t.phase, '{name}', '"Deleted phase"') ELSE t.phase END
+      ORDER BY t.n)
+    FROM jsonb_array_elements(snapshot->'phases') WITH ORDINALITY AS t(phase, n)
   ), '[]'::jsonb))
 $tracker_baseline_purged$;
 
 -- A baseline is never updated, and it goes only when its project row does,
 -- which is when a workspace is deleted. The one exception: the purge replaces
--- the titles of purged Tasks.
+-- the titles of purged Tasks and the phase names of purged projects.
 CREATE OR REPLACE FUNCTION tracker_baselines_keep() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -2546,3 +2593,152 @@ CREATE CONSTRAINT TRIGGER cards_check_subtask_workflow
     NEW.item_type = 'task' AND NEW.project_id IS DISTINCT FROM OLD.project_id
   )
   EXECUTE FUNCTION cards_check_subtask_workflow();
+
+-- Archived projects (#564): the work of one is read only until it is brought
+-- back. The database refuses every other write, whichever route, sync or tool
+-- sends it; lib/work-item-refusal.ts answers it. A deleted project is not
+-- protected, so that it can be moved to Trash and back while it is marked
+-- deleted. Cascades (a user, label or workspace goes) run inside another
+-- trigger, and pass.
+CREATE OR REPLACE FUNCTION project_is_archived(project INTEGER)
+RETURNS boolean LANGUAGE sql STABLE AS $project_is_archived$
+  SELECT EXISTS (SELECT 1 FROM tracker_projects AS p
+    WHERE p.id = project AND p.archived_at IS NOT NULL AND p.deleted_at IS NULL)
+$project_is_archived$;
+
+-- A change of a workspace column takes the hidden cards in it along: such a
+-- transaction sets `camel.archived_write` for itself.
+CREATE OR REPLACE FUNCTION refuse_archived(project INTEGER) RETURNS void
+LANGUAGE plpgsql AS $refuse_archived$
+BEGIN
+  IF project IS NOT NULL AND project_is_archived(project)
+     AND COALESCE(current_setting('camel.archived_write', true), '') <> 'on' THEN
+    RAISE EXCEPTION 'project % is archived', project
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'project_archived';
+  END IF;
+END $refuse_archived$;
+
+-- A Subtask is in the project of its Task.
+CREATE OR REPLACE FUNCTION cards_check_archived() RETURNS trigger
+LANGUAGE plpgsql AS $cards_check_archived$
+BEGIN
+  IF pg_trigger_depth() > 1 THEN RETURN NEW; END IF;
+  IF TG_OP = 'UPDATE' THEN
+    -- The purge blanks deleted cards, and a full column is spaced out again.
+    IF (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS NOT NULL)
+       OR (NEW.position IS DISTINCT FROM OLD.position
+           AND to_jsonb(NEW) - 'position' = to_jsonb(OLD) - 'position') THEN
+      RETURN NEW;
+    END IF;
+    PERFORM refuse_archived(COALESCE(OLD.project_id,
+      (SELECT t.project_id FROM cards AS t WHERE t.id = OLD.parent_id)));
+    IF NEW.project_id IS NOT DISTINCT FROM OLD.project_id
+       AND NEW.parent_id IS NOT DISTINCT FROM OLD.parent_id THEN
+      RETURN NEW;
+    END IF;
+  END IF;
+  PERFORM refuse_archived(COALESCE(NEW.project_id,
+    (SELECT t.project_id FROM cards AS t WHERE t.id = NEW.parent_id)));
+  RETURN NEW;
+END $cards_check_archived$;
+DROP TRIGGER IF EXISTS cards_check_archived ON cards;
+CREATE TRIGGER cards_check_archived
+  BEFORE INSERT OR UPDATE ON cards
+  FOR EACH ROW EXECUTE FUNCTION cards_check_archived();
+
+-- What belongs to a card. The parts of a deleted card are left to the purge.
+CREATE OR REPLACE FUNCTION card_part_check_archived() RETURNS trigger
+LANGUAGE plpgsql AS $card_part_check_archived$
+DECLARE
+  part RECORD := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+BEGIN
+  IF pg_trigger_depth() = 1 THEN
+    PERFORM refuse_archived(COALESCE(c.project_id, t.project_id))
+    FROM cards AS c LEFT JOIN cards AS t ON t.id = c.parent_id
+    WHERE c.id = part.card_id AND c.deleted_at IS NULL;
+  END IF;
+  RETURN part;
+END $card_part_check_archived$;
+
+-- What belongs to a project.
+CREATE OR REPLACE FUNCTION project_part_check_archived() RETURNS trigger
+LANGUAGE plpgsql AS $project_part_check_archived$
+DECLARE
+  part RECORD := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+BEGIN
+  IF pg_trigger_depth() > 1 THEN RETURN part; END IF;
+  -- The purge removes the links of deleted cards.
+  IF TG_TABLE_NAME = 'tracker_dependencies' AND TG_OP = 'DELETE' THEN
+    IF EXISTS (SELECT 1 FROM cards AS c WHERE c.deleted_at IS NOT NULL
+        AND c.id IN (OLD.predecessor_id, OLD.successor_id)) THEN
+      RETURN part;
+    END IF;
+  -- A column lets go of an assignee who leaves the workspace.
+  ELSIF TG_TABLE_NAME = 'columns' AND TG_OP = 'UPDATE' THEN
+    IF NEW.signable_assignee_id IS NULL AND to_jsonb(NEW) - 'signable_assignee_id'
+        = to_jsonb(OLD) - 'signable_assignee_id' THEN
+      RETURN part;
+    END IF;
+  END IF;
+  PERFORM refuse_archived(part.project_id);
+  RETURN part;
+END $project_part_check_archived$;
+
+DO $check_archived_triggers$
+DECLARE
+  target TEXT;
+BEGIN
+  FOREACH target IN ARRAY ARRAY['card_comments', 'card_checklist_items',
+      'card_labels', 'attachments', 'card_time_estimates',
+      'card_estimate_requests'] LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS check_archived ON %I', target);
+    EXECUTE format('CREATE TRIGGER check_archived
+      BEFORE INSERT OR UPDATE OR DELETE ON %I
+      FOR EACH ROW EXECUTE FUNCTION card_part_check_archived()', target);
+  END LOOP;
+  FOREACH target IN ARRAY ARRAY['tracker_phases', 'tracker_sprints',
+      'tracker_project_managers', 'tracker_milestones',
+      'tracker_dependencies'] LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS check_archived ON %I', target);
+    EXECUTE format('CREATE TRIGGER check_archived
+      BEFORE INSERT OR UPDATE OR DELETE ON %I
+      FOR EACH ROW EXECUTE FUNCTION project_part_check_archived()', target);
+  END LOOP;
+END $check_archived_triggers$;
+-- A person who leaves the workspace is taken off its cards; a member who takes
+-- somebody off one also writes the card.
+DROP TRIGGER IF EXISTS check_archived ON card_assignees;
+CREATE TRIGGER check_archived BEFORE INSERT ON card_assignees
+  FOR EACH ROW EXECUTE FUNCTION card_part_check_archived();
+-- tracker_baselines_keep refuses every other change.
+DROP TRIGGER IF EXISTS check_archived ON tracker_baselines;
+CREATE TRIGGER check_archived BEFORE INSERT ON tracker_baselines
+  FOR EACH ROW EXECUTE FUNCTION project_part_check_archived();
+DROP TRIGGER IF EXISTS check_archived_insert ON columns;
+CREATE TRIGGER check_archived_insert BEFORE INSERT ON columns
+  FOR EACH ROW WHEN (NEW.project_id IS NOT NULL)
+  EXECUTE FUNCTION project_part_check_archived();
+DROP TRIGGER IF EXISTS check_archived_update ON columns;
+CREATE TRIGGER check_archived_update BEFORE UPDATE ON columns
+  FOR EACH ROW WHEN (NEW.project_id IS NOT NULL)
+  EXECUTE FUNCTION project_part_check_archived();
+
+-- The project row itself: archiving, bringing back, deleting and restoring
+-- change one of the two dates, and pass.
+CREATE OR REPLACE FUNCTION tracker_projects_check_archived() RETURNS trigger
+LANGUAGE plpgsql AS $tracker_projects_check_archived$
+BEGIN
+  IF pg_trigger_depth() = 1 THEN
+    RAISE EXCEPTION 'project % is archived', OLD.id
+      USING ERRCODE = 'check_violation', CONSTRAINT = 'project_archived';
+  END IF;
+  RETURN NEW;
+END $tracker_projects_check_archived$;
+DROP TRIGGER IF EXISTS tracker_projects_check_archived ON tracker_projects;
+CREATE TRIGGER tracker_projects_check_archived
+  BEFORE UPDATE ON tracker_projects
+  FOR EACH ROW WHEN (
+    OLD.archived_at IS NOT NULL AND NEW.archived_at IS NOT NULL
+    AND OLD.deleted_at IS NULL AND NEW.deleted_at IS NULL
+  )
+  EXECUTE FUNCTION tracker_projects_check_archived();

@@ -1,30 +1,35 @@
-// Deleting a project, and for a customized one the preview of the columns its
-// cards move to (#472).
+// Deleting a project, keeping its work or with it (#564), and the preview of both,
+// for a customized one also of the columns its cards move to (#472).
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../../db/kysely.js";
 import { reopenManyAncestorsField } from "../../lib/ancestor-reopening.js";
 import { moveColumnsField } from "../../lib/column-mapping.js";
 import { confirmMoveField } from "../../lib/project-move.js";
+import { retryWhileBusy, TASKS_BUSY } from "../../lib/retry-while-busy.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { announceMappedMoves } from "../board/index.js";
 import { checkCanEditSettings } from "../settings/index.js";
+import { announceRemoved } from "./tracker-announce.js";
 import { deleteProjectTransaction } from "./tracker-project-delete.js";
-import { readColumnReturn } from "./tracker-project-delete-columns.js";
+import { readProjectDeletion } from "./tracker-project-deletion-read.js";
 import { projectIdParam } from "./tracker-schemas.js";
 
 export const trackerProjectDeleteRouter = Router({ mergeParams: true });
 
 const FORBIDDEN = { error: "Only Owners and Admins can delete a project." };
 const CHANGED = {
-	error: "Choose where this project's cards go before deleting it.",
+	error: "Look at what deleting this project does before you confirm it.",
 	code: "project_delete",
 };
 
 const deleteBody = z.object({
+	work: z
+		.enum(["keep", "trash"], { error: "work must be keep or trash" })
+		.optional(),
 	confirm: confirmMoveField,
 	moveColumns: moveColumnsField,
 	reopenAncestors: reopenManyAncestorsField,
@@ -37,25 +42,26 @@ trackerProjectDeleteRouter.get(
 		const { workspaceId, role } = req.workspace!;
 		const projectId = parseWith(projectIdParam, req.params.id);
 		if (!projectId.ok) return sendValidationError(res, projectId.body);
-		const result = await db.transaction().execute(async (trx) => {
-			await shareWorkspaceLock(trx, workspaceId);
-			const project = await trx
-				.selectFrom("tracker_projects")
-				.select("id")
-				.where("id", "=", projectId.data)
-				.where("workspace_id", "=", workspaceId)
-				.where("deleted_at", "is", null)
-				.executeTakeFirst();
-			if (!project) return "not_found";
-			if (!checkCanEditSettings(role).allowed) return "forbidden";
-			const read = await readColumnReturn(trx, workspaceId, projectId.data);
-			return read?.deletion ?? { token: "" };
-		});
-		if (result === "not_found") {
-			return res.status(404).json({ error: "Not found" });
-		}
-		if (result === "forbidden") return res.status(403).json(FORBIDDEN);
-		res.json(result);
+		const result = await retryWhileBusy(() =>
+			db.transaction().execute(async (trx) => {
+				await shareWorkspaceLock(trx, workspaceId);
+				const project = await trx
+					.selectFrom("tracker_projects")
+					.select(["id", "archived_at", "time_estimates_enabled"])
+					.where("id", "=", projectId.data)
+					.where("workspace_id", "=", workspaceId)
+					.where("deleted_at", "is", null)
+					.executeTakeFirst();
+				if (!project) return { status: 404, body: { error: "Not found" } };
+				if (!checkCanEditSettings(role).allowed) {
+					return { status: 403, body: FORBIDDEN };
+				}
+				const read = await readProjectDeletion(trx, workspaceId, project);
+				return { status: 200, body: read.preview };
+			}),
+		);
+		if ("kind" in result) return res.status(409).json(TASKS_BUSY);
+		res.status(result.status).json(result.body);
 	},
 );
 
@@ -73,15 +79,15 @@ trackerProjectDeleteRouter.delete(
 		const body = parseWith(deleteBody, req.body ?? {});
 		if (!body.ok) return sendValidationError(res, body.body);
 
-		const released = await deleteProjectTransaction(
+		const outcome = await deleteProjectTransaction({
 			workspaceId,
 			actor,
 			role,
-			parsedProjectId.data,
-			body.data,
-		);
+			projectId: parsedProjectId.data,
+			choices: body.data,
+		});
 
-		switch (released.kind) {
+		switch (outcome.kind) {
 			case "not_found":
 				return res.status(404).json({ error: "Not found" });
 			case "forbidden":
@@ -92,19 +98,28 @@ trackerProjectDeleteRouter.delete(
 					code: "sprint_running",
 				});
 			case "preview":
-				return res.status(409).json({ ...CHANGED, ...released.deletion });
+				return res.status(409).json({ ...CHANGED, ...outcome.preview });
 			case "bad_columns":
-				return sendValidationError(res, { error: released.error });
+				return sendValidationError(res, { error: outcome.error });
+			case "agent_board":
+				return res.status(409).json({
+					error:
+						"Work on an agent board cannot go to Trash with this project. Take it off the board first, or keep the work.",
+					code: "agent_board",
+				});
+			case "busy":
+				return res.status(409).json(TASKS_BUSY);
 			case "refused":
-				return res.status(409).json(released.body);
+				return res.status(409).json(outcome.body);
 		}
 
-		await announceMappedMoves(workspaceId, actor, released.mapped);
+		await announceMappedMoves(workspaceId, actor, outcome.mapped);
+		await announceRemoved(workspaceId, actor, outcome.removed);
 		await publishEvent(workspaceId, {
 			type: "tracker.project.deleted",
 			actor,
 		});
-		for (const cardId of released.releasedCardIds) {
+		for (const cardId of outcome.releasedCardIds) {
 			await publishEvent(workspaceId, {
 				type: "card.updated",
 				actor,

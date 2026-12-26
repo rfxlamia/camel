@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import { db } from "../../db/kysely.js";
+import { notArchived } from "../../lib/archived-projects.js";
 import { logger } from "../../lib/logger.js";
 import { runEstimateReminders } from "./estimate-reminders.js";
 import { runSprintReminders } from "./sprint-reminders.js";
@@ -17,6 +18,7 @@ export async function runDueDateReminders(): Promise<void> {
 			"c.workspace_id",
 		])
 		.where("c.deleted_at", "is", null)
+		.where(notArchived)
 		.where("c.due_date", "is not", null)
 		.where("col.is_done", "=", false)
 		.where(

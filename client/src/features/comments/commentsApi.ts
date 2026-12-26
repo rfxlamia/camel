@@ -4,7 +4,7 @@ import type { CardComment } from "./commentTypes";
 export function createCommentsApi(request: ApiRequest) {
 	return {
 		listCardComments: (workspaceId: number, cardId: number) =>
-			request<{ comments: CardComment[] }>(
+			request<{ comments: CardComment[]; projectArchived?: boolean }>(
 				`/workspaces/${workspaceId}/cards/${cardId}/comments`,
 			),
 

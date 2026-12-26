@@ -33,6 +33,7 @@ const BUSY = "Still saving the last change. Try again in a moment.";
 
 /** The tasks this one waits for, and the tasks that wait for it. */
 export function TrackerDependencies({ item, ...props }: Props) {
+	// Another key, so that no open picker outlives an archive.
 	if (item.projectId == null)
 		return (
 			<Section>
@@ -43,7 +44,7 @@ export function TrackerDependencies({ item, ...props }: Props) {
 		);
 	return (
 		<ProjectDependencies
-			key={item.projectId}
+			key={`${item.projectId}:${item.projectArchived === true}`}
 			{...props}
 			item={item}
 			projectId={item.projectId}
@@ -67,10 +68,14 @@ function useLinkableItems({
 	workspaceId,
 	subscribeTrackerEvents,
 	subscribeCardEvents,
+	archivedProjectId,
 }: Pick<
 	Props,
 	"workspaceId" | "subscribeTrackerEvents" | "subscribeCardEvents"
->) {
+> & {
+	/** The workspace's list leaves the tasks of an archived project out. */
+	archivedProjectId?: number;
+}) {
 	const list = useTrackerProjectItems();
 	const { items, itemsRef, updateItems, deletedKeysRef, hasPending } = list;
 	const { beginItemsLoad } = list;
@@ -82,7 +87,11 @@ function useLinkableItems({
 		setLoads((n) => n + 1);
 		const install = beginItemsLoad();
 		try {
-			install(await api.listWorkItems(workspaceId));
+			install(
+				await (archivedProjectId === undefined
+					? api.listWorkItems(workspaceId)
+					: api.listWorkItems(workspaceId, { projectId: archivedProjectId })),
+			);
 			setLoaded(true);
 			setError(false);
 			return true;
@@ -90,7 +99,7 @@ function useLinkableItems({
 			setError(true);
 			return false;
 		}
-	}, [workspaceId, beginItemsLoad]);
+	}, [workspaceId, beginItemsLoad, archivedProjectId]);
 	useEffect(() => {
 		void loadData();
 	}, [loadData]);
@@ -114,7 +123,11 @@ function ProjectDependencies({
 	onChanged,
 	...source
 }: Props & { projectId: number }) {
-	const tasks = useLinkableItems(source);
+	const readOnly = item.projectArchived === true;
+	const tasks = useLinkableItems({
+		...source,
+		archivedProjectId: readOnly ? projectId : undefined,
+	});
 	const deps = useProjectDependencies(
 		source.workspaceId,
 		projectId,
@@ -203,6 +216,7 @@ function ProjectDependencies({
 					!sides[side].includes(task),
 			)}
 			saving={saving}
+			readOnly={readOnly}
 			pickerOpen={openPicker === side}
 			onPickerOpenChange={(open) => setOpenPicker(open ? side : null)}
 			onOpenItem={onOpenItem}

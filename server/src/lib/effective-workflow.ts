@@ -88,20 +88,28 @@ export async function getBoardColumns(
 	projectId: number | null = null,
 ) {
 	const all = await liveColumns(dbExec, workspaceId)
-		.select("project_id")
+		.select([
+			"project_id",
+			sql<boolean>`EXISTS (SELECT 1 FROM tracker_projects AS ap
+				WHERE ap.id = columns.project_id AND ap.archived_at IS NOT NULL)`.as(
+				"archived",
+			),
+		])
 		.execute();
-	const ownWorkflowProjectIds = [
-		...new Set(all.flatMap((column) => column.project_id ?? [])),
-	];
-	const owner =
-		projectId !== null && ownWorkflowProjectIds.includes(projectId)
-			? projectId
-			: null;
+	const owner = all.some((column) => column.project_id === projectId)
+		? projectId
+		: null;
+	// Nobody sees the cards of an archived project, so nothing refers to its columns.
+	const ownColumns = all.filter(
+		(column) => column.project_id !== null && !column.archived,
+	);
 	return {
 		columns: all.filter((column) => column.project_id === owner),
-		ownWorkflowProjectIds,
+		ownWorkflowProjectIds: [
+			...new Set(ownColumns.flatMap((column) => column.project_id ?? [])),
+		],
 		/** The workspace Board shows their cards in its own columns. */
-		ownColumns: all.filter((column) => column.project_id !== null),
+		ownColumns,
 	};
 }
 

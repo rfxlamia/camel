@@ -3,7 +3,9 @@
 import type { AuthUser } from "../../auth.js";
 import { domainBus, EVENTS } from "../../events.js";
 import { publishEvent } from "../../realtime.js";
+import { publishCardWorkspaceEvent } from "../board/index.js";
 import type { Converted } from "./tracker-convert-write.js";
+import type { Removed } from "./tracker-delete-write.js";
 
 /** After the commit. A card without a column is a List item only. */
 export async function announceChanged(
@@ -46,4 +48,27 @@ export async function announceChanged(
 		});
 	}
 	await publishEvent(workspaceId, { type: "tracker.project.updated", actor });
+}
+
+/** After the commit: Tasks and Subtasks that went to Trash. */
+export async function announceRemoved(
+	workspaceId: number,
+	actor: AuthUser,
+	removed: Removed[],
+) {
+	for (const { id, placed, type, parentId, key } of removed) {
+		if (type === "epic") continue;
+		await (placed
+			? publishCardWorkspaceEvent(workspaceId, {
+					type: "card.deleted",
+					actor,
+					cardId: id,
+				})
+			: publishEvent(workspaceId, {
+					type: "tracker.deleted",
+					actor,
+					trackerItemId: id,
+					payload: { key, parentId },
+				}));
+	}
 }

@@ -34,7 +34,11 @@ export interface TrackerProjectManagers {
 }
 
 export interface TrackerProjects {
+	/** Hidden and read only while set (#564). */
+	archived_at: Timestamp | null;
 	created_at: Generated<Timestamp>;
+	/** What was deleted together with it; NULL while it is live (#564). */
+	delete_group: Generated<string | null>;
 	/** NULL means List (#471). */
 	default_view: string | null;
 	deleted_at: Timestamp | null;
@@ -45,6 +49,7 @@ export interface TrackerProjects {
 	id: Generated<number>;
 	name: string;
 	position: number;
+	purged_at: Generated<Timestamp | null>;
 	sprints_enabled: Generated<boolean>;
 	start_date: Timestamp | null;
 	time_estimates_enabled: Generated<boolean>;
@@ -54,12 +59,23 @@ export interface TrackerProjects {
 }
 
 /** Planning fields of `cards`: the current sprint and its order there (#409). */
-export interface CardPlanningFields {
+interface CardPlanningFields {
 	sprint_id: number | null;
 	sprint_position: number | null;
 	/** What the Task's estimate counts (#410). */
 	time_source: Generated<"assignees" | "subtasks">;
 }
+
+/** Fields of deleted `cards`; triggers keep all but `purged_at` (#557, #559). */
+interface CardDeletionFields {
+	delete_group: Generated<string | null>;
+	left_sprint_id: Generated<number | null>;
+	left_sprint_position: Generated<number | null>;
+	old_deleted_at: Generated<Timestamp | null>;
+	purged_at: Generated<Timestamp | null>;
+}
+
+export type CardTrackerFields = CardPlanningFields & CardDeletionFields;
 
 /** What one assignee estimates for one Task or Subtask (#410). */
 export interface CardTimeEstimates {

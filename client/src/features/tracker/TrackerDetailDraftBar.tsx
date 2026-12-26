@@ -3,7 +3,8 @@ interface TrackerDetailDraftBarProps {
 	saving: boolean;
 	canSave: boolean;
 	onDiscard: () => void;
-	onSave: () => void;
+	/** Without it the changes can only be discarded. */
+	onSave?: () => void;
 }
 
 /** Shown only while there is something to save, so a read-only visit stays chrome-free. */
@@ -30,14 +31,16 @@ export default function TrackerDetailDraftBar({
 				>
 					Discard
 				</button>
-				<button
-					type="button"
-					onClick={onSave}
-					disabled={saving || !canSave}
-					className="bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
-				>
-					{saving ? "Saving…" : "Save"}
-				</button>
+				{onSave && (
+					<button
+						type="button"
+						onClick={onSave}
+						disabled={saving || !canSave}
+						className="bg-ink px-3 py-1.5 text-sm text-white rounded-full font-semibold shadow-sm transition-[background-color,box-shadow,translate] hover:bg-neutral-900 hover:shadow-md hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:bg-neutral-100 disabled:text-neutral-500 disabled:shadow-none disabled:translate-y-0 disabled:cursor-not-allowed"
+					>
+						{saving ? "Saving…" : "Save"}
+					</button>
+				)}
 			</span>
 		</div>
 	);

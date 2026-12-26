@@ -2,7 +2,7 @@
 // are deleted.
 import { useId } from "react";
 import { Select } from "../../shared/ui";
-import type { ColumnDeletionPreview } from "./columnDeletion";
+import { type ColumnDeletionPreview, mustMove } from "./columnDeletion";
 
 export function DeletionChecklist({
 	preview,
@@ -44,7 +44,7 @@ export function DeletionChecklist({
 			</label>
 			<ul className="max-h-64 space-y-2 overflow-y-auto rounded-md border border-line p-2">
 				{preview.cards.map((card) => {
-					const needs = card.holdsSubtasks && !checked.has(card.id);
+					const needs = checked.has(card.id) ? null : mustMove(card);
 					const reason = `${id}-${card.id}`;
 					return (
 						<li key={card.id}>
@@ -65,8 +65,7 @@ export function DeletionChecklist({
 							</label>
 							{needs && (
 								<p id={reason} className="ml-6 text-warning-900 text-xs">
-									It has Subtasks, so it cannot be deleted here. Check it to
-									move it.
+									{needs}
 								</p>
 							)}
 						</li>

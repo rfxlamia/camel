@@ -9,7 +9,11 @@ import {
 	readPhase,
 	type Trashed,
 } from "./tracker-restore-read.js";
-import { selectTrash } from "./tracker-trash-read.js";
+import {
+	projectOfGroup,
+	selectTrash,
+	selectTrashedProjects,
+} from "./tracker-trash-read.js";
 
 export type Context = {
 	trx: DBTransaction;
@@ -26,6 +30,10 @@ export const refused = (code: string, error: string): Unplaceable => ({
 	code,
 	error,
 });
+
+/** The answer for what only its project brings back (#564). */
+export const restoreProjectFirst = (name: string) =>
+	refused("project_deleted", `Restore the project "${name}" from Trash first.`);
 
 /** The Epic a Task of `projectId` can stay in, else `null`. */
 export async function liveEpicId(
@@ -102,6 +110,11 @@ export async function belongs(context: Context, card: Trashed) {
 			card.project_id === null ||
 			!(await projectIsLive(trx, card.project_id))
 		) {
+			const project = await selectTrashedProjects(trx, workspaceId)
+				.select("p.name")
+				.where("p.id", "=", card.project_id)
+				.executeTakeFirst();
+			if (project) return restoreProjectFirst(project.name);
 			return refused(
 				"epic_project_deleted",
 				"The project of this Epic is deleted, so it cannot be restored.",
@@ -143,6 +156,9 @@ export async function belongs(context: Context, card: Trashed) {
 		};
 	}
 	const waiting = await trashedTask(trx, workspaceId, card.parent_id);
+	const project =
+		parent && (await projectOfGroup(trx, workspaceId, [parent.id]));
+	if (project) return restoreProjectFirst(project.name);
 	if (waiting) {
 		return refused(
 			"restore_task_first",

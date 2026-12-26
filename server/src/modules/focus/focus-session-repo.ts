@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import { type DBExecutor, db } from "../../db/kysely.js";
+import { isArchivedWork } from "../../lib/archived-projects.js";
 
 export type FocusSessionRow = {
 	id: number;
@@ -42,6 +43,8 @@ export type ResolvedTask = {
 	keyNumber: number | null;
 	title: string;
 	workspaceName: string;
+	/** Its project is archived (#564): no session starts on it. */
+	archived: boolean;
 };
 
 export type FocusSessionSwitchCreateInput = FocusSessionInsertInput & {
@@ -239,6 +242,7 @@ export function createFocusSessionRepo(
 						"cards.key_number",
 						"cards.title",
 						"workspaces.name as workspace_name",
+						isArchivedWork("cards").as("archived"),
 					])
 					.where("cards.id", "=", taskId)
 					.where("cards.workspace_id", "=", workspaceId)
@@ -251,6 +255,7 @@ export function createFocusSessionRepo(
 					keyNumber: row.key_number,
 					title: row.title,
 					workspaceName: row.workspace_name,
+					archived: row.archived,
 				};
 			}
 
@@ -263,6 +268,7 @@ export function createFocusSessionRepo(
 					"cards.key_number",
 					"cards.title",
 					"workspaces.name as workspace_name",
+					isArchivedWork("cards").as("archived"),
 				])
 				.where("cards.id", "=", taskId)
 				.where("cards.workspace_id", "=", workspaceId)
@@ -276,6 +282,7 @@ export function createFocusSessionRepo(
 				keyNumber: row.key_number,
 				title: row.title,
 				workspaceName: row.workspace_name,
+				archived: row.archived,
 			};
 		},
 	};

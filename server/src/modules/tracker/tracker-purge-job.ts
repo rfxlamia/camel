@@ -70,6 +70,8 @@ export function startTrashPurge(
 			shouldStop: () => stopping,
 		});
 		if (result.stopped) logger.warn(result, "trash purge: run stopped");
+		else if (result.projectsFailed)
+			logger.warn(result, "trash purge: run finished without all projects");
 		else logger.info(result, "trash purge: run finished");
 	}
 

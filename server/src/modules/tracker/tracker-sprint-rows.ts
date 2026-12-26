@@ -131,6 +131,7 @@ export const listOpenSprints = (workspaceId: number) =>
 		.select(["s.id", "s.name", "p.name as projectName"])
 		.where("p.workspace_id", "=", workspaceId)
 		.where("p.deleted_at", "is", null)
+		.where("p.archived_at", "is", null)
 		.where("p.sprints_enabled", "=", true)
 		.where("s.deleted_at", "is", null)
 		.where("s.ended_at", "is", null)

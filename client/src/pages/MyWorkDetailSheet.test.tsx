@@ -605,6 +605,21 @@ describe("MyWorkDetailSheet", () => {
 		expect(document.activeElement).toBe(trigger);
 	});
 
+	it("offers no change of a Task whose project was archived (#564)", async () => {
+		const item = { ...makeItem({ id: 17, key: "AT-17" }), title: "Copy" };
+		mockListActive.mockResolvedValue(response([item]));
+		mockGetDetail.mockResolvedValue({ ...item, projectArchived: true });
+		renderWithBoard("/my-work?scope=active");
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Open AT-17 Copy" }),
+		);
+		const detail = await screen.findByRole("dialog", { name: /AT-17/i });
+		await within(detail).findByRole("button", { name: /^Open in/ });
+		expect(
+			within(detail).queryByRole("button", { name: "Mark done" }),
+		).toBeNull();
+	});
+
 	it("opens a Subtask, naming its Task, and goes to its own page (#476)", async () => {
 		const subtask = makeItem({
 			id: 17,

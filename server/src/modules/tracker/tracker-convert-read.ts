@@ -1,8 +1,10 @@
 // #556: what a conversion reads and locks before it writes, and what a member
 // hears about it.
+
 import { sql } from "kysely";
 import { formatCardKey } from "../../core/tracker-key.js";
 import type { DBTransaction } from "../../db/kysely.js";
+import { notArchivedIn } from "../../lib/archived-projects.js";
 import { selectLiveLinks } from "../../lib/work-item-dependencies.js";
 
 export type ItemType = "task" | "subtask" | "epic";
@@ -67,6 +69,20 @@ export const lockSubtasks = (
 	workspaceId: number,
 	taskId: number,
 ) => lockCards(trx, workspaceId).where("c.parent_id", "=", taskId).execute();
+
+/** The live Epics, Tasks and Subtasks of a project. */
+export const lockProjectWork = (
+	trx: DBTransaction,
+	workspaceId: number,
+	projectId: number,
+) =>
+	lockCards(trx, workspaceId)
+		.where(
+			sql<boolean>`COALESCE(c.project_id, (SELECT t.project_id FROM cards AS t
+				WHERE t.id = c.parent_id)) = ${projectId}`,
+		)
+		.where("c.deleted_at", "is", null)
+		.execute();
 
 export async function onAgentBoard(
 	trx: DBTransaction,
@@ -210,6 +226,7 @@ export async function overLimit(
 		.select(sql<number>`count(*)::int`.as("n"))
 		.where("column_id", "=", columnId)
 		.where("item_type", "=", "task")
+		.where(notArchivedIn("cards"))
 		.where("deleted_at", "is", null)
 		.executeTakeFirstOrThrow();
 	return n + added > column.wip_limit

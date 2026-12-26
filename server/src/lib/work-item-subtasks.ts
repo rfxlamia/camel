@@ -4,6 +4,7 @@
 import { sql } from "kysely";
 import { formatKey } from "../core/tracker-key.js";
 import type { DBExecutor } from "../db/kysely.js";
+import { isArchivedWork } from "./archived-projects.js";
 
 export const SUBTASK_PLACEMENT_MESSAGE =
 	"A Subtask follows its Task's project, phase and Epic.";
@@ -83,6 +84,7 @@ export const effectiveSprintId = sql<number | null>`(SELECT s.id
 /** Select list for the inherited fields, the parent and the counts. */
 export const subtaskSelection = [
 	effectiveProjectId.as("project_id"),
+	isArchivedWork("c").as("project_archived"),
 	sql<number | null>`COALESCE(par.epic_id, c.epic_id)`.as("epic_id"),
 	effectiveSprintId.as("sprint_id"),
 	sql<number | null>`c.sprint_position`.as("sprint_position"),
@@ -97,6 +99,7 @@ export const subtaskSelection = [
 ] as const;
 
 export type SubtaskFieldsRow = {
+	project_archived?: boolean;
 	sprint_id?: number | null;
 	sprint_position?: number | null;
 	parent_id?: number | null;
@@ -110,6 +113,8 @@ export type SubtaskFieldsRow = {
 /** `total` leaves out canceled Subtasks; `parent` is null on a Task. */
 export function serializeSubtaskFields(row: SubtaskFieldsRow, prefix: string) {
 	return {
+		/** Only on an item of an archived project (#564), which is read only. */
+		...(row.project_archived && { projectArchived: true }),
 		sprintId: row.sprint_id ?? null,
 		sprintPosition: row.sprint_position ?? null,
 		parent:

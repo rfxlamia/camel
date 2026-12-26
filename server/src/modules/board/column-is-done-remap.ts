@@ -2,6 +2,7 @@ import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { removedRequirement } from "../../core/required-columns.js";
 import { type DBExecutor, db } from "../../db/kysely.js";
+import { allowArchivedWrites } from "../../lib/archived-projects.js";
 import { getSiblingColumns } from "../../lib/effective-workflow.js";
 import { type getHumanColumns, recordActivity } from "../../lib/helpers.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
@@ -91,6 +92,7 @@ export function updateColumnWithStatusRemap(input: {
 		);
 		if (refusal) return { kind: "required_column", error: refusal };
 
+		if (owner === null) await allowArchivedWrites(trx);
 		await clearPreviousDoneColumn(trx, input, owner);
 		const updated = await updateDoneColumn(trx, input);
 		const plan = await loadRemapPlan(

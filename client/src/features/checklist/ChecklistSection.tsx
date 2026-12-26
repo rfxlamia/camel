@@ -5,7 +5,6 @@ import { useWorkspace } from "../../shared/WorkspaceContext";
 import { ChecklistAddForm } from "./ChecklistAddForm";
 import type { ChecklistItem } from "./checklistTypes";
 import {
-	CHECKLIST_CONFLICT_MESSAGE,
 	type ChecklistWriteOutcome,
 	useChecklistWrites,
 } from "./useChecklistWrites";
@@ -27,6 +26,8 @@ export function ChecklistSection({
 }) {
 	const { activeWorkspaceId: ws } = useWorkspace();
 	const [items, setItems] = useState<ChecklistItem[]>([]);
+	/** Its project is archived: the list can only be read. */
+	const [archived, setArchived] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [reloadTick, setReloadTick] = useState(0);
 	const writes = useChecklistWrites(cardId, cardVersion);
@@ -41,10 +42,11 @@ export function ChecklistSection({
 		let active = true;
 		api
 			.listChecklistItems(ws, cardId)
-			.then(({ items: list, cardVersion: listVersion }) => {
+			.then(({ items: list, cardVersion: listVersion, projectArchived }) => {
 				if (active && latestRefreshTickRef.current === requestRefreshTick) {
 					noteLoaded(listVersion);
 					setItems(list);
+					setArchived(projectArchived === true);
 				}
 			})
 			.catch((err) => console.warn("checklist fetch failed", err));
@@ -61,7 +63,7 @@ export function ChecklistSection({
 		setError(null);
 		const outcome = await writes.run((version) => write(ws, version));
 		if (outcome.kind === "conflict") {
-			setError(CHECKLIST_CONFLICT_MESSAGE);
+			setError(outcome.message);
 			setReloadTick((t) => t + 1);
 		} else if (outcome.kind === "error") {
 			setError("Couldn't update the checklist. Try again.");
@@ -130,6 +132,7 @@ export function ChecklistSection({
 								type="checkbox"
 								id={`checklist-item-${item.id}`}
 								checked={item.done}
+								disabled={archived}
 								onChange={() => void toggle(item)}
 								className="h-4 w-4 accent-primary-600"
 							/>
@@ -143,14 +146,16 @@ export function ChecklistSection({
 							>
 								{item.title}
 							</label>
-							<button
-								type="button"
-								aria-label={`Remove ${item.title}`}
-								onClick={() => void remove(item)}
-								className="rounded-md p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-							>
-								<X size={14} aria-hidden />
-							</button>
+							{!archived && (
+								<button
+									type="button"
+									aria-label={`Remove ${item.title}`}
+									onClick={() => void remove(item)}
+									className="rounded-md p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+								>
+									<X size={14} aria-hidden />
+								</button>
+							)}
 						</li>
 					))}
 				</ul>
@@ -160,7 +165,7 @@ export function ChecklistSection({
 					{error}
 				</p>
 			)}
-			<ChecklistAddForm onAdd={add} />
+			{!archived && <ChecklistAddForm onAdd={add} />}
 		</section>
 	);
 }

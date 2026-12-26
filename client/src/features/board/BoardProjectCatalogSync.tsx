@@ -8,6 +8,9 @@ const PROJECT_EVENTS = new Set([
 	"tracker.project.created",
 	"tracker.project.updated",
 	"tracker.project.deleted",
+	"tracker.project.archived",
+	"tracker.project.unarchived",
+	"tracker.project.restored",
 ]);
 
 /**

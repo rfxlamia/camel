@@ -13,6 +13,8 @@ interface Props {
 	conflicts: Map<number, string>;
 	candidates: WorkItem[];
 	saving: boolean;
+	/** Links of an archived project (#564) can only be opened. */
+	readOnly?: boolean;
 	pickerOpen: boolean;
 	onPickerOpenChange: (open: boolean) => void;
 	onOpenItem: (key: string) => void;
@@ -28,6 +30,7 @@ export function TrackerDependencyGroup({
 	conflicts,
 	candidates,
 	saving,
+	readOnly = false,
 	pickerOpen,
 	onPickerOpenChange,
 	onOpenItem,
@@ -72,18 +75,20 @@ export function TrackerDependencyGroup({
 									</span>{" "}
 									{task.title}
 								</button>
-								<button
-									type="button"
-									aria-label={`Remove ${task.key} ${task.title} from ${name}`}
-									aria-disabled={saving}
-									onClick={() => {
-										if (!saving) removingId.current = task.id;
-										onRemove(task.id);
-									}}
-									className={`${buttonSecondaryClass} shrink-0 any-pointer-coarse:min-h-11`}
-								>
-									Remove
-								</button>
+								{!readOnly && (
+									<button
+										type="button"
+										aria-label={`Remove ${task.key} ${task.title} from ${name}`}
+										aria-disabled={saving}
+										onClick={() => {
+											if (!saving) removingId.current = task.id;
+											onRemove(task.id);
+										}}
+										className={`${buttonSecondaryClass} shrink-0 any-pointer-coarse:min-h-11`}
+									>
+										Remove
+									</button>
+								)}
 							</div>
 							{conflicts.has(task.id) && (
 								<p className="mt-0.5 flex items-start gap-1.5 text-error-900 text-sm">
@@ -99,25 +104,27 @@ export function TrackerDependencyGroup({
 					))}
 				</ul>
 			)}
-			<div ref={adderRef} className="mt-2">
-				<TrackerPropertyPicker
-					placeholder="Add task"
-					triggerLabel={addLabel}
-					icon={<Plus size={14} aria-hidden />}
-					searchPlaceholder="Search tasks…"
-					inFlow
-					numberKeys={false}
-					options={candidates.map((task) => ({
-						id: String(task.id),
-						label: task.title,
-						hint: task.key,
-						selected: false,
-					}))}
-					open={pickerOpen}
-					onOpenChange={onPickerOpenChange}
-					onSelect={(id) => onAdd(Number(id))}
-				/>
-			</div>
+			{!readOnly && (
+				<div ref={adderRef} className="mt-2">
+					<TrackerPropertyPicker
+						placeholder="Add task"
+						triggerLabel={addLabel}
+						icon={<Plus size={14} aria-hidden />}
+						searchPlaceholder="Search tasks…"
+						inFlow
+						numberKeys={false}
+						options={candidates.map((task) => ({
+							id: String(task.id),
+							label: task.title,
+							hint: task.key,
+							selected: false,
+						}))}
+						open={pickerOpen}
+						onOpenChange={onPickerOpenChange}
+						onSelect={(id) => onAdd(Number(id))}
+					/>
+				</div>
+			)}
 		</div>
 	);
 }

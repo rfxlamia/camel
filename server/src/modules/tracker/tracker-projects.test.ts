@@ -19,6 +19,8 @@ function chainable(result: unknown) {
 		"select",
 		"$if",
 		"innerJoin",
+		"leftJoin",
+		"groupBy",
 		"forUpdate",
 		"forKeyShare",
 	]) {
@@ -53,7 +55,7 @@ function makeTrx() {
 	const trx: any = {};
 	trx.selectFrom = vi.fn((table: string) => {
 		if (table === "workspaces") {
-			const b = chainable({ id: 7 });
+			const b = chainable({ id: 7, name: "Launch" });
 			b.forUpdate = vi.fn(() => {
 				callLog.push("lock");
 				return b;
@@ -534,7 +536,7 @@ describe("DELETE /tracker/projects/:id", () => {
 			const trx: any = {};
 			trx.selectFrom = vi.fn((table: string) => {
 				if (table === "workspaces") {
-					const b = chainable({ id: 7 });
+					const b = chainable({ id: 7, name: "Launch" });
 					b.forUpdate = vi.fn(() => {
 						orchestrationLog.push("workspace_lock");
 						return b;
@@ -553,7 +555,7 @@ describe("DELETE /tracker/projects/:id", () => {
 					});
 					return b;
 				}
-				if (table === "cards") {
+				if (table.startsWith("cards")) {
 					const b = chainable(cardRows);
 					b.execute = vi.fn(async () => {
 						orchestrationLog.push("scan_cards");

@@ -16,6 +16,7 @@ import { parseWith, sendValidationError } from "../../validators/http.js";
 import { announceChanged } from "./tracker-announce.js";
 import { group, namesOf } from "./tracker-convert-read.js";
 import type { Converted } from "./tracker-convert-write.js";
+import { restoreProjectFirst } from "./tracker-restore-belongs.js";
 import { planRestore, type RestorePlan } from "./tracker-restore-plan.js";
 import { lockTrashed } from "./tracker-restore-read.js";
 import { writeRestore } from "./tracker-restore-write.js";
@@ -23,6 +24,7 @@ import { parseTrackerKey } from "./tracker-schemas.js";
 import {
 	groupIsPurged,
 	groupOf,
+	projectOfGroup,
 	selectTrash,
 	wasPurged,
 } from "./tracker-trash-read.js";
@@ -81,7 +83,7 @@ async function memberIds(
 }
 
 /** What the member confirms. Nothing that a reopening can shift. */
-const tokenOf = ({ restored, changes, losses }: RestorePlan) =>
+export const tokenOf = ({ restored, changes, losses }: RestorePlan) =>
 	previewToken({
 		restored: restored.map((entry) => [
 			entry.card.id,
@@ -122,6 +124,8 @@ async function restore(
 			error: "Trash changed. Try again.",
 		};
 	}
+	const project = await projectOfGroup(trx, workspaceId, members);
+	if (project) return restoreProjectFirst(project.name);
 	const names = await namesOf(trx, workspaceId);
 	const plan = await planRestore(trx, workspaceId, names, cards);
 	if (plan.kind !== "plan") return plan;

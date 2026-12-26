@@ -14,14 +14,10 @@ import type { AncestorSubject } from "../../lib/completed-ancestors.js";
 import { previewToken } from "../../lib/project-move-read.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
-import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { intField, requiredVersion } from "../../validators/schemas.js";
-import {
-	announceCardDeleted,
-	publishCardWorkspaceEvent,
-} from "../board/index.js";
-import { announceChanged } from "./tracker-announce.js";
+import { announceCardDeleted } from "../board/index.js";
+import { announceChanged, announceRemoved } from "./tracker-announce.js";
 import { lockByKey, namesOf, onAgentBoard } from "./tracker-convert-read.js";
 import { type Converted, writeConversion } from "./tracker-convert-write.js";
 import {
@@ -207,23 +203,10 @@ async function announce(
 	{ changed, removed, key }: Extract<Outcome, { kind: "ok" }>,
 ) {
 	await announceChanged(workspaceId, actor, changed, key);
-	for (const { id, placed, type, parentId, key: gone } of removed) {
-		if (type === "epic") continue;
-		if (placed) {
-			await publishCardWorkspaceEvent(workspaceId, {
-				type: "card.deleted",
-				actor,
-				cardId: id,
-			});
+	await announceRemoved(workspaceId, actor, removed);
+	for (const { id, placed, type } of removed) {
+		if (placed && type !== "epic")
 			announceCardDeleted({ workspaceId, actor, cardId: id });
-		} else {
-			await publishEvent(workspaceId, {
-				type: "tracker.deleted",
-				actor,
-				trackerItemId: id,
-				payload: { key: gone, parentId },
-			});
-		}
 	}
 }
 

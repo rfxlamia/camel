@@ -8,6 +8,7 @@ import {
 } from "../../lib/attachment-storage.js";
 import { BATCH, selectDue, tooManyMissing } from "./tracker-purge.js";
 import { countCopies } from "./tracker-purge-copies.js";
+import { countDueProjects } from "./tracker-purge-projects.js";
 import {
 	checkFolder,
 	type Folder,
@@ -17,12 +18,18 @@ import {
 
 async function folderState(
 	acceptMissing: boolean,
-): Promise<Folder["state"] | PurgeStopReason> {
+): Promise<{ state: Folder["state"] | PurgeStopReason; stops: boolean }> {
 	try {
 		const storage = getAttachmentStorage();
-		return (await checkFolder(storage, { write: false, acceptMissing })).state;
+		const { state } = await checkFolder(storage, {
+			write: false,
+			acceptMissing,
+		});
+		return { state, stops: false };
 	} catch (error) {
-		if (error instanceof PurgeStopped) return error.reason;
+		if (error instanceof PurgeStopped) {
+			return { state: error.reason, stops: true };
+		}
 		throw error;
 	}
 }
@@ -41,7 +48,7 @@ async function stoppingBatch(
 }
 
 export async function dryRunPurge(acceptMissing: boolean) {
-	const folder = await folderState(acceptMissing);
+	const { state: folder, stops } = await folderState(acceptMissing);
 	const storage = getAttachmentStorage();
 	return db.transaction().execute(async (trx) => {
 		await sql`SET TRANSACTION READ ONLY`.execute(trx);
@@ -84,6 +91,11 @@ export async function dryRunPurge(acceptMissing: boolean) {
 		for (const file of paths) {
 			if (!(await storage.has(file))) missingFiles += 1;
 		}
+		// A run compares batches only once the folder is the right one.
+		const stopsAtBatch =
+			!acceptMissing && (folder === "matched" || folder === "would_adopt")
+				? await stoppingBatch(trx, storage, ids)
+				: null;
 		return {
 			folder,
 			cards: ids.length,
@@ -93,12 +105,9 @@ export async function dryRunPurge(acceptMissing: boolean) {
 			attachments: attachments.length,
 			files: paths.length,
 			missingFiles,
-			// A run compares batches only once the folder is the right one.
-			stopsAtBatch:
-				!acceptMissing && (folder === "matched" || folder === "would_adopt")
-					? await stoppingBatch(trx, storage, ids)
-					: null,
+			stopsAtBatch,
 			...(await countCopies(trx, ids)),
+			projects: await countDueProjects(trx, stops || stopsAtBatch !== null),
 		};
 	});
 }

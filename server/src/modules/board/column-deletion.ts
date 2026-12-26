@@ -2,6 +2,7 @@
 import type { AuthUser } from "../../auth.js";
 import { removedRequirement } from "../../core/required-columns.js";
 import { type DBTransaction, db } from "../../db/kysely.js";
+import { allowArchivedWrites } from "../../lib/archived-projects.js";
 import { getSiblingColumns } from "../../lib/effective-workflow.js";
 import { ReopenRefused } from "../../lib/reopen-ancestor.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
@@ -64,7 +65,7 @@ async function findDeletable(
 		columnId,
 	);
 	if (refusal) return refusedAsRequired(refusal);
-	return { kind: "found" as const, column, columns };
+	return { kind: "found" as const, owner, column, columns };
 }
 
 export function previewColumnDeletion(
@@ -172,6 +173,20 @@ async function deleteUnderLocks(
 		};
 	}
 
+	if (
+		preview.cards.some((card) => card.archived && !moveCardIds.has(card.id))
+	) {
+		return {
+			kind: "refused",
+			body: {
+				error:
+					"A task of an archived project cannot be deleted here. Check it to move it.",
+				code: "column_has_archived_tasks",
+			},
+		};
+	}
+
+	if (found.owner === null) await allowArchivedWrites(trx);
 	const applied = await applyColumnDeletion(trx, {
 		workspaceId,
 		actor,

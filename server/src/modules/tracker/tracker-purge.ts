@@ -9,6 +9,7 @@ import {
 } from "../../lib/attachment-storage.js";
 import { removeCopies, removeFromBaselines } from "./tracker-purge-copies.js";
 import { removePurgedFiles } from "./tracker-purge-files.js";
+import { purgeProjects } from "./tracker-purge-projects.js";
 import {
 	assertSameFolder,
 	checkFolder,
@@ -28,6 +29,9 @@ export type PurgeResult = {
 	purged: number;
 	attachmentsRemoved: number;
 	filesFailed: number;
+	/** Projects that lost their text in this run (#564). */
+	projectsPurged: number;
+	projectsFailed: boolean;
 	stopped: PurgeStopReason | null;
 };
 
@@ -122,8 +126,8 @@ function purgeBatch(
 }
 
 /**
- * One run: first the files an earlier one left, then batch after batch. It can
- * stop anywhere and run again.
+ * One run: first the files an earlier one left, then batch after batch of cards,
+ * then projects. It can stop anywhere and run again.
  */
 export async function purgeTrash({
 	acceptMissing = false,
@@ -135,6 +139,7 @@ export async function purgeTrash({
 } = {}): Promise<PurgeResult> {
 	const storage = getAttachmentStorage();
 	const files = { removed: 0, failed: 0 };
+	let projects = { projectsPurged: 0, projectsFailed: false };
 	let purged = 0;
 	let stopped: PurgeStopReason | null = null;
 	try {
@@ -151,6 +156,7 @@ export async function purgeTrash({
 			purged += batch;
 		}
 		await removeFiles();
+		projects = await purgeProjects(shouldStop);
 	} catch (error) {
 		if (!(error instanceof PurgeStopped)) throw error;
 		stopped = error.reason;
@@ -159,6 +165,7 @@ export async function purgeTrash({
 		purged,
 		attachmentsRemoved: files.removed,
 		filesFailed: files.failed,
+		...projects,
 		stopped,
 	};
 }

@@ -26,6 +26,7 @@ vi.mock("../../api", () => ({
 	},
 }));
 
+import { ApiError } from "../../shared/apiRequest";
 import { ChecklistSection } from "./ChecklistSection";
 
 function item(patch: Partial<ChecklistItem>): ChecklistItem {
@@ -60,6 +61,29 @@ beforeEach(() => {
 });
 
 describe("ChecklistSection", () => {
+	it("is read only on a card of an archived project (#564)", async () => {
+		listChecklistItems.mockResolvedValue({ ...two(), projectArchived: true });
+		render(<ChecklistSection cardId={5} cardVersion={3} refreshTick={0} />);
+		const box = await screen.findByRole("checkbox", { name: "Ship it" });
+		expect((box as HTMLInputElement).disabled).toBe(true);
+		expect(screen.queryByRole("button")).toBeNull();
+		expect(screen.queryByRole("textbox")).toBeNull();
+	});
+
+	it("says why when the project was archived meanwhile", async () => {
+		listChecklistItems.mockResolvedValueOnce(two());
+		listChecklistItems.mockResolvedValue({ ...two(), projectArchived: true });
+		updateChecklistItem.mockRejectedValue(
+			new ApiError("This project is archived.", 409, "project_archived"),
+		);
+		render(<ChecklistSection cardId={5} cardVersion={3} refreshTick={0} />);
+		fireEvent.click(await screen.findByRole("checkbox", { name: "Ship it" }));
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"This project is archived.",
+		);
+		await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+	});
+
 	it("lists items with the done/total count", async () => {
 		listChecklistItems.mockResolvedValue(two());
 		render(<ChecklistSection cardId={5} cardVersion={3} refreshTick={0} />);

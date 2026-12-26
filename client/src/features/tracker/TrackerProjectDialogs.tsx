@@ -6,7 +6,6 @@ import TrackerProjectIconDialog from "./TrackerProjectIconDialog";
 import TrackerProjectSettingsDialog from "./TrackerProjectSettingsDialog";
 import { TrackerProjectTour } from "./TrackerProjectTour";
 import type { TrackerProject } from "./trackerTypes";
-import type { ProjectEpics } from "./useProjectEpics";
 import type { useProjectPanel } from "./useProjectPanel";
 import type { TrackerProjectActions } from "./useTrackerProjectActions";
 import type { TrackerProjectData } from "./useTrackerProjectData";
@@ -15,30 +14,15 @@ import type { useTrackerProjectIcon } from "./useTrackerProjectIcon";
 interface Props extends ReturnType<typeof useProjectPanel> {
 	workspaceId: number;
 	project: TrackerProject;
-	taskCount: number;
-	epics: ProjectEpics;
 	data: TrackerProjectData;
 	actions: TrackerProjectActions;
 	iconActions: ReturnType<typeof useTrackerProjectIcon>;
-}
-
-const counted = (count: number, one: string) =>
-	`${count} ${count === 1 ? one : `${one}s`}`;
-
-/** What goes with the project: its tasks stay, its Epics do not. */
-function deletionMessage(taskCount: number, { loaded, epics }: ProjectEpics) {
-	const tasks = `${counted(taskCount, "task")} will be released to the unassigned list`;
-	if (loaded && epics.length === 0) return tasks;
-	const gone = loaded ? counted(epics.length, "Epic") : "Its Epics";
-	return `${tasks}. ${gone} will be deleted.`;
 }
 
 /** What can open on top of a project page, except creating a task. */
 export function TrackerProjectDialogs({
 	workspaceId,
 	project,
-	taskCount,
-	epics,
 	data,
 	actions,
 	iconActions,
@@ -56,10 +40,9 @@ export function TrackerProjectDialogs({
 			{actions.projectDeleteOpen && (
 				<ProjectDeleteDialog
 					workspaceId={workspaceId}
-					projectId={project.id}
-					description={deletionMessage(taskCount, epics)}
-					onCancel={() => actions.setProjectDeleteOpen(false)}
-					onConfirm={actions.confirmDeleteProject}
+					project={project}
+					onReload={data.loadData}
+					onClose={() => actions.setProjectDeleteOpen(false)}
 				/>
 			)}
 

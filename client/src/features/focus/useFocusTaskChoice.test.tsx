@@ -104,6 +104,20 @@ describe("useFocusTaskChoice (#363)", () => {
 		expect(focus).toHaveBeenCalledWith({ source: "tracker", taskId: 77 });
 	});
 
+	it("says why a Task of an archived project cannot be focused (#564)", async () => {
+		focus.mockRejectedValue(
+			new ApiError("This project is archived.", 409, "project_archived"),
+		);
+		render(<Harness onOpened={onOpened} />);
+		fireEvent.click(screen.getByRole("button", { name: "Pick" }));
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(
+				"This project is archived.",
+				"error",
+			),
+		);
+	});
+
 	it("asks Switch focus? when another task is live, and switches on confirm", async () => {
 		withSession(live);
 		focus.mockRejectedValue(sessionActive());

@@ -18,6 +18,8 @@ async function restoredPosition(
 	trx: DBTransaction,
 	columnId: number,
 	card: Restored["card"],
+	/** Where a card of this type before this one found its place taken. */
+	taken: Set<string>,
 ) {
 	const row = await trx
 		.selectFrom("cards")
@@ -29,7 +31,12 @@ async function restoredPosition(
 		.where("deleted_at", "is", null)
 		.executeTakeFirstOrThrow();
 	// Earlier members of this restore group are already live in the transaction.
-	if (columnId === card.column_id && !row.taken) return undefined;
+	// They come in order, so the ones after a taken place follow to the end.
+	if (columnId === card.column_id) {
+		const place = `${columnId} ${card.item_type}`;
+		if (!row.taken && !taken.has(place)) return undefined;
+		taken.add(place);
+	}
 	return positionBetween(row.last, null);
 }
 
@@ -37,6 +44,7 @@ async function writeCard(
 	trx: DBTransaction,
 	workspaceId: number,
 	entry: Restored,
+	taken: Set<string>,
 ) {
 	const { card, type, columnId, projectId, phaseId } = entry;
 	const converted = type !== card.item_type;
@@ -52,7 +60,11 @@ async function writeCard(
 			...(entry.statusId !== card.status_id && { status_id: entry.statusId }),
 			...(columnId !== null && {
 				...(columnId !== card.column_id && { column_id: columnId }),
-				position: await restoredPosition(trx, columnId, card),
+				position: await restoredPosition(trx, columnId, card, taken),
+			}),
+			...(entry.sprint && {
+				sprint_id: entry.sprint.id,
+				sprint_position: entry.sprint.position,
 			}),
 			// A card without a column is ranked in its List bucket.
 			...(columnId === null &&
@@ -134,9 +146,10 @@ export async function writeRestore(
 			.map(({ card }) => card.id),
 	);
 	const changed: Converted[] = [];
+	const taken = new Set<string>();
 	for (const entry of plan.restored) {
 		const { card, assigneeId, columnId } = entry;
-		await writeCard(trx, workspaceId, entry);
+		await writeCard(trx, workspaceId, entry, taken);
 		const assigned =
 			assigneeId !== null && (await addCardAssignee(trx, card.id, assigneeId))
 				? { assigneeId, cardTitle: card.title }

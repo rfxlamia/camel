@@ -60,18 +60,22 @@ export function SubtaskRows({
 									showEstimate={showEstimates}
 								/>
 							</div>
-							<ConvertButton
-								compact
-								type="subtask"
-								item={subtask}
-								className={buttonGhostClass}
-							/>
-							<TrashButton
-								compact
-								type="subtask"
-								item={subtask}
-								className={buttonGhostClass}
-							/>
+							{!subtask.projectArchived && (
+								<>
+									<ConvertButton
+										compact
+										type="subtask"
+										item={subtask}
+										className={buttonGhostClass}
+									/>
+									<TrashButton
+										compact
+										type="subtask"
+										item={subtask}
+										className={buttonGhostClass}
+									/>
+								</>
+							)}
 						</li>
 					))}
 				</ul>

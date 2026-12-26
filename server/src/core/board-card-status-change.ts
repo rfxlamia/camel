@@ -1,6 +1,7 @@
 import { sql } from "kysely";
 import type { AuthUser } from "../auth.js";
 import type { DBTransaction } from "../db/kysely.js";
+import { isArchivedWork } from "../lib/archived-projects.js";
 import { addCardAssignee } from "../lib/card-assignees.js";
 import { recordActivity } from "../lib/helpers.js";
 import { setSprintLogActor } from "../lib/sprint-log-actor.js";
@@ -60,6 +61,7 @@ export async function applyBoardCardStatusChange(
 			"item_type",
 			"parent_id",
 			"status_id",
+			isArchivedWork("cards").as("archived"),
 		])
 		.where("id", "=", params.cardId)
 		.where("workspace_id", "=", params.workspaceId)
@@ -199,7 +201,7 @@ export async function applyBoardCardStatusChange(
 	});
 	const siblings = await trx
 		.selectFrom("cards")
-		.select(["id", "position", "item_type"])
+		.select(["position", "item_type", isArchivedWork("cards").as("archived")])
 		.where("column_id", "=", toColumnId)
 		.where("workspace_id", "=", params.workspaceId)
 		.where("deleted_at", "is", null)
@@ -208,7 +210,8 @@ export async function applyBoardCardStatusChange(
 		.execute();
 
 	const wip = checkWipLimit({
-		currentCount: siblings.filter((s) => s.item_type === "task").length,
+		currentCount: siblings.filter((s) => s.item_type === "task" && !s.archived)
+			.length,
 		wipLimit: target.wip_limit,
 		isSameColumn: false,
 	});
@@ -216,6 +219,7 @@ export async function applyBoardCardStatusChange(
 	if (
 		params.enforceWip !== false &&
 		card.item_type === "task" &&
+		!card.archived &&
 		!wip.allowed
 	) {
 		return { kind: "wip", reason: wip.reason };
@@ -261,7 +265,11 @@ export async function applyBoardCardStatusChange(
 		.execute();
 
 	let addedSignableAssignee: number | undefined;
-	if (target.is_signable && target.signable_assignee_id != null) {
+	if (
+		!card.archived &&
+		target.is_signable &&
+		target.signable_assignee_id != null
+	) {
 		const added = await addCardAssignee(
 			trx,
 			params.cardId,

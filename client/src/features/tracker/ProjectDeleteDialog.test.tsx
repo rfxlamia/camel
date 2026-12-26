@@ -1,12 +1,14 @@
-// #472 (AC6): the delete dialog of a customized project. Real API client and
-// prompt host.
+// #472, #564: deleting a project, with its work kept or moved to Trash. Real API
+// client and prompt host.
 import {
 	act,
 	cleanup,
 	fireEvent,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	renderPromptHost,
@@ -14,15 +16,14 @@ import {
 	stopServingWorkItems,
 } from "../../shared/workItemServer.test-support";
 import { ProjectDeleteDialog } from "./ProjectDeleteDialog";
-import { useTrackerProjectActions } from "./useTrackerProjectActions";
 
-const navigate = vi.fn();
-const showRefusal = vi.fn();
+const onReload = vi.fn();
+const onClose = vi.fn();
 
 afterEach(() => {
 	cleanup();
 	stopServingWorkItems();
-	navigate.mockReset();
+	vi.clearAllMocks();
 });
 
 const column = (id: number, title: string, status: string) => ({
@@ -30,141 +31,245 @@ const column = (id: number, title: string, status: string) => ({
 	title,
 	status,
 });
-const deletion = (token: string) => ({
+const columns = (suggested: number | null = null) => ({
+	destinations: [column(1, "To do", "To Do"), column(2, "Done", "Done")],
+	rows: [{ from: column(11, "Working", "In Progress"), cards: 2, suggested }],
+});
+const LOSSES = [
+	{ title: "Epics", rows: ["CA-1 Theming (2 Tasks)"] },
+	{ title: "Dependencies", rows: ["CA-2 Dark mode blocks CA-3 Icons"] },
+];
+const deletion = (token: string, over: object = {}) => ({
 	token,
-	columns: {
-		destinations: [column(1, "To do", "To Do"), column(2, "Done", "Done")],
-		rows: [
-			{ from: column(11, "Working", "In Progress"), cards: 2, suggested: null },
-		],
-	},
+	archived: false,
+	counts: { epics: 1, tasks: 2, subtasks: 3 },
+	losses: LOSSES,
+	...over,
 });
 
-function Page() {
-	const actions = useTrackerProjectActions({
-		workspaceId: 7,
-		project: { id: 3 } as never,
-		navigate,
-		showToast: (message: string) => {
-			document.body.dataset.toast = message;
-		},
-		showRefusal,
-	} as never);
-	return (
-		<ProjectDeleteDialog
-			workspaceId={7}
-			projectId={3}
-			description="2 tasks will be released"
-			onConfirm={actions.confirmDeleteProject}
-			onCancel={() => {}}
-		/>
+/** Answers each read with the next preview and each deletion with `removed`. */
+function serve(
+	previews: object[],
+	removed: { status?: number; body: unknown } = { status: 204, body: null },
+) {
+	return serveWorkItems(({ method }) =>
+		method === "GET"
+			? { body: previews.length > 1 ? previews.shift() : previews[0] }
+			: removed,
 	);
 }
 
-const button = () =>
-	screen.getByRole<HTMLButtonElement>("button", { name: "Delete" });
-const choose = async (value: string) => {
-	const select = await screen.findByRole("combobox", { name: "Working (2)" });
-	await act(async () => {
-		fireEvent.change(select, { target: { value } });
+const open = () =>
+	renderPromptHost(
+		<MemoryRouter initialEntries={["/projects/3"]}>
+			<Routes>
+				<Route
+					path="/projects/3"
+					element={
+						<ProjectDeleteDialog
+							workspaceId={7}
+							project={{ id: 3, name: "Old site" }}
+							onReload={onReload}
+							onClose={onClose}
+						/>
+					}
+				/>
+				<Route path="/projects" element={<p>All projects</p>} />
+			</Routes>
+		</MemoryRouter>,
+	);
+
+const button = (name: string) =>
+	screen.getByRole<HTMLButtonElement>("button", { name });
+const press = (name: string) =>
+	act(async () => {
+		fireEvent.click(button(name));
 	});
-};
-const press = () => act(async () => fireEvent.click(button()));
+const choice = (name: RegExp) =>
+	screen.findByRole<HTMLInputElement>("radio", { name });
+const chooseTrash = async () => fireEvent.click(await choice(/to Trash/));
+const tick = () =>
+	screen.getByRole<HTMLInputElement>("checkbox", {
+		name: "Yes, move 1 Epic, 2 Tasks and 3 Subtasks to Trash too",
+	});
 
-describe("deleting a customized project", () => {
-	it("needs a column per source column and sends the choices", async () => {
-		const calls = serveWorkItems(({ method }) =>
-			method === "GET" ? { body: deletion("t1") } : { status: 204, body: null },
-		);
-		renderPromptHost(<Page />);
-		await screen.findByRole("combobox");
-		expect(button().disabled).toBe(true);
-		await choose("1");
-		await press();
+describe("the two choices", () => {
+	it("says what the project holds and what its kept Tasks lose", async () => {
+		const calls = serve([deletion("t1")]);
+		open();
+		screen.getByRole("status");
+		expect(button("Delete project").disabled).toBe(true);
+		expect((await choice(/^Keep/)).checked).toBe(true);
+		screen.getByText(/1 Epic, 2 Tasks and 3 Subtasks/);
+		const losses = screen.getByRole("region", {
+			name: "What the kept Tasks lose",
+		});
+		within(losses).getByText("CA-1 Theming (2 Tasks)");
+		within(losses).getByText("CA-2 Dark mode blocks CA-3 Icons");
 
+		await press("Delete project");
 		expect(calls.at(-1)).toMatchObject({
 			method: "DELETE",
-			body: { confirm: "t1", moveColumns: [{ from: 11, to: 1 }] },
+			path: "/tracker/projects/3",
+			body: { work: "keep", confirm: "t1" },
 		});
-		expect(navigate).toHaveBeenCalledWith("/projects");
+		await screen.findByText("All projects");
+		await screen.findByText("Old site is in Trash for 30 days.");
+	});
+
+	it("moves the work to Trash only after one more confirmation", async () => {
+		const calls = serve([deletion("t1", { columns: columns() })]);
+		open();
+		await chooseTrash();
+		// Neither the losses nor the columns matter when nothing stays.
+		expect(screen.queryByRole("region")).toBeNull();
+		expect(screen.queryByRole("combobox")).toBeNull();
+		expect(button("Move to Trash").disabled).toBe(true);
+		fireEvent.click(tick());
+		await press("Move to Trash");
+		expect(calls.at(-1)?.body).toEqual({ work: "trash", confirm: "t1" });
+		await screen.findByText("All projects");
+	});
+
+	it("asks for the confirmation again after another choice", async () => {
+		serve([deletion("t1")]);
+		open();
+		await chooseTrash();
+		fireEvent.click(tick());
+		fireEvent.click(await choice(/^Keep/));
+		await chooseTrash();
+		expect(tick().checked).toBe(false);
+	});
+
+	it("asks nothing when the project is empty", async () => {
+		const calls = serve([
+			deletion("t1", {
+				counts: { epics: 0, tasks: 0, subtasks: 0 },
+				losses: [],
+			}),
+		]);
+		open();
+		await screen.findByText("It has no Epics or Tasks.");
+		expect(screen.queryByRole("radio")).toBeNull();
+		await press("Delete project");
+		expect(calls.at(-1)?.body).toEqual({ work: "keep", confirm: "t1" });
+	});
+
+	it("says why work on an agent board cannot go to Trash", async () => {
+		serve([deletion("t1", { trashBlocked: ["CA-2 Dark mode"] })]);
+		open();
+		expect((await choice(/to Trash/)).disabled).toBe(true);
+		screen.getByText(/CA-2 Dark mode/, { selector: "p" });
+		expect(screen.queryByText(/Bring the project back first/)).toBeNull();
+		cleanup();
+		// Nobody can move the work of an archived project.
+		serve([
+			deletion("t1", { archived: true, trashBlocked: ["CA-2 Dark mode"] }),
+		]);
+		open();
+		await screen.findByText(/Bring the project back first/);
+	});
+
+	it("says that the Tasks of an archived project return to the Board", async () => {
+		serve([deletion("t1", { archived: true })]);
+		open();
+		await screen.findByText(/show on the Board and in lists again/);
+	});
+
+	it("keeps Tab inside while the button is disabled", async () => {
+		serve([deletion("t1")]);
+		open();
+		await chooseTrash();
+		button("Cancel").focus();
+		fireEvent.keyDown(button("Cancel"), { key: "Tab" });
+		expect(document.activeElement).toBe(await choice(/^Keep/));
+	});
+});
+
+describe("a preview that is outdated", () => {
+	const stale = {
+		status: 409,
+		body: { error: "Choose", code: "project_delete" },
+	};
+
+	it("is read again and clears the confirmation", async () => {
+		serve([deletion("t1"), deletion("t2")], stale);
+		open();
+		await chooseTrash();
+		fireEvent.click(tick());
+		await press("Move to Trash");
+		expect((await screen.findByRole("alert")).textContent).toContain("changed");
+		expect((await choice(/to Trash/)).checked).toBe(true);
+		expect(tick().checked).toBe(false);
+		expect(screen.queryByText("All projects")).toBeNull();
+	});
+
+	it("goes back to keeping the work when Trash is blocked now", async () => {
+		serve([deletion("t1"), deletion("t2", { trashBlocked: ["CA-2"] })], stale);
+		open();
+		await chooseTrash();
+		fireEvent.click(tick());
+		await press("Move to Trash");
+		await screen.findByRole("alert");
+		expect((await choice(/^Keep/)).checked).toBe(true);
+		button("Delete project");
+	});
+});
+
+describe("a project with its own columns", () => {
+	const select = () =>
+		screen.findByRole<HTMLSelectElement>("combobox", { name: "Working (2)" });
+
+	it("needs a column per source column and sends the choices", async () => {
+		const calls = serve([deletion("t1", { columns: columns() })]);
+		open();
+		const field = await select();
+		expect(button("Delete project").disabled).toBe(true);
+		fireEvent.change(field, { target: { value: "1" } });
+		await press("Delete project");
+		expect(calls.at(-1)?.body).toEqual({
+			work: "keep",
+			confirm: "t1",
+			moveColumns: [{ from: 11, to: 1 }],
+		});
 	});
 
 	it("preselects the column the preview suggests", async () => {
-		const { columns, token } = deletion("t1");
-		const calls = serveWorkItems(({ method }) =>
-			method === "GET"
-				? {
-						body: {
-							token,
-							columns: {
-								...columns,
-								rows: [{ ...columns.rows[0], suggested: 2 }],
-							},
-						},
-					}
-				: { status: 204, body: null },
-		);
-		renderPromptHost(<Page />);
-		const select = await screen.findByRole<HTMLSelectElement>("combobox", {
-			name: "Working (2)",
+		const calls = serve([deletion("t1", { columns: columns(2) })]);
+		open();
+		expect((await select()).value).toBe("2");
+		await press("Delete project");
+		expect(calls.at(-1)?.body).toMatchObject({
+			moveColumns: [{ from: 11, to: 2 }],
 		});
-		expect(select.value).toBe("2");
-		await press();
-		expect(calls.at(-1)).toMatchObject({
-			body: { confirm: "t1", moveColumns: [{ from: 11, to: 2 }] },
-		});
-	});
-
-	it("reads an outdated preview again", async () => {
-		let reads = 0;
-		serveWorkItems(({ method }) => {
-			if (method === "GET") return { body: deletion(`t${++reads}`) };
-			return {
-				status: 409,
-				body: { error: "Choose", code: "project_delete" },
-			};
-		});
-		renderPromptHost(<Page />);
-		await choose("1");
-		await press();
-
-		await waitFor(() => expect(reads).toBe(2));
-		expect(screen.getByRole("alert").textContent).toContain("changed");
-		expect(button().disabled).toBe(true);
-		expect(navigate).not.toHaveBeenCalled();
 	});
 
 	it("shows why a move is refused and stays open", async () => {
-		serveWorkItems(({ method }) =>
-			method === "GET"
-				? { body: deletion("t1") }
-				: {
-						status: 409,
-						body: {
-							error: '"To do" holds at most 1 tasks. Nothing was changed.',
-							code: "wip_limit_reached",
-						},
-					},
-		);
-		renderPromptHost(<Page />);
-		await choose("1");
-		await press();
-
-		await waitFor(() =>
-			expect(document.body.dataset.toast).toContain("holds at most 1"),
-		);
-		expect(screen.getByRole("dialog")).toBeTruthy();
-		expect(navigate).not.toHaveBeenCalled();
+		serve([deletion("t1", { columns: columns(1) })], {
+			status: 409,
+			body: {
+				error: '"To do" holds at most 1 tasks. Nothing was changed.',
+				code: "wip_limit_reached",
+			},
+		});
+		open();
+		await select();
+		await press("Delete project");
+		await screen.findByText(/holds at most 1/);
+		expect(onClose).not.toHaveBeenCalled();
 	});
+});
 
-	it("shows no columns for a project on the workspace's ones", async () => {
-		const calls = serveWorkItems(({ method }) =>
-			method === "GET" ? { body: { token: "" } } : { status: 204, body: null },
-		);
-		renderPromptHost(<Page />);
-		await waitFor(() => expect(button().disabled).toBe(false));
-		expect(screen.queryByRole("combobox")).toBeNull();
-		await press();
-		expect(calls.at(-1)).toMatchObject({ method: "DELETE", body: {} });
+it("closes with the reason when the project cannot be deleted", async () => {
+	const error = "End the running sprint before deleting this project.";
+	serve([deletion("t1")], {
+		status: 409,
+		body: { error, code: "sprint_running" },
 	});
+	open();
+	await choice(/^Keep/);
+	await press("Delete project");
+	await screen.findByText(error);
+	await waitFor(() => expect(onReload).toHaveBeenCalled());
+	expect(onClose).toHaveBeenCalled();
 });

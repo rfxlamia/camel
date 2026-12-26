@@ -202,6 +202,20 @@ describe("DeleteColumnConfirmDialog", () => {
 		expect(button("Continue").disabled).toBe(false);
 	});
 
+	it("says why a Task of an archived project must move", async () => {
+		renderDialog(() =>
+			Promise.resolve(previewOf([card(1, { archived: true })])),
+		);
+		await listed();
+		expect(screen.getByRole("dialog").textContent).toContain(
+			"Its project is archived, so it cannot be deleted here.",
+		);
+		expect(button("Continue").disabled).toBe(true);
+		fireEvent.click(checkbox(/Card 1/));
+		chooseDone();
+		expect(button("Continue").disabled).toBe(false);
+	});
+
 	it("shows the new list when the column changed, keeping the choices", async () => {
 		const load = vi
 			.fn()

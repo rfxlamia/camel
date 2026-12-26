@@ -23,6 +23,7 @@ export const PROJECT_COLUMNS = [
 	"sprints_enabled",
 	"time_estimates_enabled",
 	"default_view",
+	"archived_at",
 	"created_at",
 	"updated_at",
 ] as const;
@@ -40,6 +41,7 @@ export type ProjectRow = {
 	sprints_enabled: boolean;
 	time_estimates_enabled: boolean;
 	default_view: string | null;
+	archived_at: Date | null;
 	created_at: Date | string;
 	updated_at: Date | string;
 };
@@ -47,7 +49,10 @@ export type ProjectRow = {
 type ProjectActivityEvent =
 	| "tracker_project_created"
 	| "tracker_project_updated"
-	| "tracker_project_deleted";
+	| "tracker_project_deleted"
+	| "tracker_project_archived"
+	| "tracker_project_unarchived"
+	| "tracker_project_restored";
 
 export function serializeProject(
 	row: Partial<ProjectRow> & Pick<ProjectRow, "id" | "name" | "version">,
@@ -66,6 +71,8 @@ export function serializeProject(
 		sprintsEnabled: row.sprints_enabled ?? false,
 		timeEstimatesEnabled: row.time_estimates_enabled ?? false,
 		defaultView: row.default_view ?? "list",
+		/** Set while the project is archived and read only (#564). */
+		archivedAt: row.archived_at?.toISOString() ?? null,
 		phases: phases.map(serializePhase),
 		...access,
 		...(row.created_at != null
@@ -82,6 +89,20 @@ export const PROJECT_VERSION_CONFLICT = {
 	error: "Someone else updated this project first.",
 	code: "version_conflict",
 };
+
+/** 409 body for a name that another project has. */
+export const PROJECT_NAME_TAKEN = {
+	error: "A project with this name already exists. It may be archived.",
+	code: "name_taken",
+};
+
+/** Names are unique among a workspace's projects that are not deleted. */
+export function isProjectNameTaken(error: unknown): boolean {
+	const { code, constraint } = (error ?? {}) as Record<string, unknown>;
+	return (
+		code === "23505" && constraint === "idx_tracker_projects_workspace_name"
+	);
+}
 
 export async function recordProjectActivity(
 	dbExec: DBTransaction,

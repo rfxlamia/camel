@@ -8,6 +8,7 @@ import {
 } from "../../lib/attachment-upload.js";
 import { validateAttachmentPairs } from "../../lib/attachment-validation.js";
 import { logger } from "../../lib/logger.js";
+import { workItemRefusal } from "../../lib/work-item-refusal.js";
 import { publishEvent } from "../../realtime.js";
 import { sendValidationError } from "../../validators/http.js";
 import { parsePositiveIntegerParam } from "../../validators/schemas.js";
@@ -109,6 +110,8 @@ function sendExistingCardUploadError(
 	}
 	if (statusCode(error) === 404)
 		return res.status(404).json({ error: "Not found" });
+	// The error handler says why the database refused it.
+	if (workItemRefusal(error)) throw error;
 	logger.error({ err: error }, "Failed to add card attachments");
 	return res.status(500).json({ error: "Unable to add card attachments" });
 }

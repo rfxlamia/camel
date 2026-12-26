@@ -164,12 +164,14 @@ function DetailSheetActions({
 }) {
 	return (
 		<footer className={SHEET_FOOTER}>
-			<MyWorkDoneAction
-				item={item}
-				onRefresh={onRefresh}
-				onUnavailable={onClose}
-				className="min-w-0 flex-1 items-stretch [&>button]:w-full"
-			/>
+			{!item.projectArchived && (
+				<MyWorkDoneAction
+					item={item}
+					onRefresh={onRefresh}
+					onUnavailable={onClose}
+					className="min-w-0 flex-1 items-stretch [&>button]:w-full"
+				/>
+			)}
 			<button
 				type="button"
 				onClick={onNavigate}

@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { ApiError } from "../../api";
+import { refusalMessage } from "../../shared/apiRequest";
 import { useShowToast } from "../../shared/ToastContext";
 import type { WorkItemSource } from "../../types";
 import { useFocusSession } from "./FocusSessionContext";
@@ -37,8 +38,11 @@ export function useFocusTaskChoice({ onOpened }: { onOpened: () => void }): {
 			}
 			setSwitchTarget(null);
 			onOpened();
-		} catch {
-			showToast("Couldn't switch focus. Try again.", "error");
+		} catch (err) {
+			showToast(
+				refusalMessage(err) ?? "Couldn't switch focus. Try again.",
+				"error",
+			);
 		} finally {
 			setPending(false);
 		}
@@ -69,7 +73,10 @@ export function useFocusTaskChoice({ onOpened }: { onOpened: () => void }): {
 					setSwitchTarget({ source, taskId });
 					return;
 				}
-				showToast("Couldn't start focus. Try again.", "error");
+				showToast(
+					refusalMessage(err) ?? "Couldn't start focus. Try again.",
+					"error",
+				);
 			} finally {
 				setPending(false);
 			}

@@ -45,6 +45,12 @@ describe("choicesIn", () => {
 		expect(choicesIn(holding, new Set([1]), 2).ready).toBe(true);
 	});
 
+	it("does not leave a Task of an archived project unchecked", () => {
+		const hidden = { ...preview, cards: [card(1, { archived: true })] };
+		expect(choicesIn(hidden, new Set(), 2).ready).toBe(false);
+		expect(choicesIn(hidden, new Set([1]), 2).ready).toBe(true);
+	});
+
 	it("drops checked cards that left the column", () => {
 		expect(
 			choicesIn(preview, new Set([3, 8]), 2).move.map(({ id }) => id),

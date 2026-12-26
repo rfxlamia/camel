@@ -60,6 +60,8 @@ import {
 	type ScratchSchema,
 } from "../../db/scratch-schema-test-support.js";
 import { logger } from "../../lib/logger.js";
+import { createProjectLifecycleHarness } from "./project-lifecycle-harness.test-support.js";
+import { createProjectMoveHarness } from "./project-move-harness.test-support.js";
 import {
 	addRow,
 	attach,
@@ -109,6 +111,8 @@ const done = {
 	purged: 0,
 	attachmentsRemoved: 0,
 	filesFailed: 0,
+	projectsPurged: 0,
+	projectsFailed: false,
 	stopped: null,
 };
 const storeRows = async () =>
@@ -223,6 +227,30 @@ run("what the purge takes", () => {
 			[h.fx.columnId, h.fx.workspaceId, h.fx.statusId],
 		);
 		expect((await purgeTrash()).purged).toBe(120);
+	});
+});
+
+run("an archived project (#564)", () => {
+	const p = createProjectLifecycleHarness(
+		h,
+		createProjectMoveHarness(h, vi.fn()),
+	);
+
+	it("loses only what was deleted before, and passes a second migration", async () => {
+		const f = await p.fullProject({ own: true });
+		await q("UPDATE cards SET deleted_at = now() WHERE id = $1", [f.sub.id]);
+		await trash(f.board.id);
+		await attach(folder.storage, f.board.id);
+		await p.archived();
+		const { purged, stopped } = await purgeTrash({ acceptMissing: true });
+		expect({ purged, stopped }).toEqual({ purged: 1, stopped: null });
+		expect((await stored(f.board.id)).title).toBe("Deleted item");
+		expect((await stored(f.sub.id)).title).toBe("Colours");
+		expect((await stored(f.loose.id)).title).toBe("Palette");
+
+		const before = await p.projectRows();
+		await applySchema(scratch.client);
+		expect(await p.projectRows()).toEqual(before);
 	});
 });
 

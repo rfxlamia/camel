@@ -3,6 +3,12 @@ import { EPIC_DONE_MESSAGE, isEpicDoneError } from "./work-item-epic.js";
 
 export type WorkItemRefusal = { message: string; code: string };
 
+/** For a step that stores nothing in the archived project itself (#564). */
+export const PROJECT_ARCHIVED: WorkItemRefusal = {
+	message: "This project is archived. Bring it back to change it.",
+	code: "project_archived",
+};
+
 const TRIGGER_REFUSALS: Record<string, (count: number) => WorkItemRefusal> = {
 	cards_live_subtasks: () => ({
 		message: "This task has Subtasks. Delete them first.",
@@ -24,6 +30,7 @@ const TRIGGER_REFUSALS: Record<string, (count: number) => WorkItemRefusal> = {
 			"That column is not part of this project's workflow. Reload and try again.",
 		code: "column_outside_workflow",
 	}),
+	project_archived: () => PROJECT_ARCHIVED,
 };
 
 /** The change opens work under a Done Task or Epic (#476). */

@@ -55,7 +55,7 @@ export default function TrackerConfirmDialog({
 			if (e.key !== "Tab") return;
 
 			const focusable = panel.querySelectorAll<HTMLElement>(
-				"button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])",
+				":is(button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])):not(:disabled)",
 			);
 			const first = focusable[0];
 			const last = focusable[focusable.length - 1];

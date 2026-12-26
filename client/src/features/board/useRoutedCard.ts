@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../../api";
+import { ApiError } from "../../shared/apiRequest";
 import { useShowToast } from "../../shared/ToastContext";
 import type { Card } from "../../types";
 import { getMissingCardRedirect } from "./cardPanel";
 
 /**
  * The card the panel route shows, or the way out of it. Once the Board is
- * loaded, a panel whose card is not on it closes. That covers invalid ids
- * (R1.3), teammate deletes (R4.3) and SSE-drop staleness, with a toast only if
- * the panel was showing that card. A Subtask never opens here (#476): it goes
- * to its own page, also when the Board does not show Subtasks.
+ * loaded, a panel whose card is not on it asks the server for the card and
+ * closes. That covers invalid ids (R1.3), teammate deletes (R4.3) and SSE-drop
+ * staleness, with a toast only if the panel was showing that card. A Subtask
+ * never opens here (#476): it goes to its own page, also when the Board does not
+ * show Subtasks. So does a Task of an archived project (#564).
  */
 export function useRoutedCard({
 	workspaceId,
@@ -54,12 +56,12 @@ export function useRoutedCard({
 			});
 			if (redirect) navigate(redirect.to, { replace: redirect.replace });
 		};
-		if (cardId !== null && shownIdRef.current === cardId) {
-			if (!selfDeleteRef.current) showToast("This card was deleted.", "info");
-			leave();
-			return;
-		}
-		if (cardId === null || workspaceId === null) {
+		const wasShown = cardId !== null && shownIdRef.current === cardId;
+		if (
+			cardId === null ||
+			workspaceId === null ||
+			(wasShown && selfDeleteRef.current)
+		) {
 			leave();
 			return;
 		}
@@ -69,14 +71,24 @@ export function useRoutedCard({
 			.getCard(workspaceId, cardId)
 			.then((other) => {
 				if (!active || shownRef.current) return;
-				if (other.parent && other.key)
-					navigate(`/tracker/${encodeURIComponent(other.key)}`, {
-						replace: true,
-					});
-				else leave();
+				if (!(other.parent || other.projectArchived) || !other.key) {
+					leave();
+					return;
+				}
+				if (wasShown && other.projectArchived)
+					showToast(
+						"This card's project was archived. Unsaved changes were not kept.",
+						"info",
+					);
+				navigate(`/tracker/${encodeURIComponent(other.key)}`, {
+					replace: true,
+				});
 			})
-			.catch(() => {
-				if (active && !shownRef.current) leave();
+			.catch((error) => {
+				if (!active || shownRef.current) return;
+				if (wasShown && error instanceof ApiError && error.status === 404)
+					showToast("This card was deleted.", "info");
+				leave();
 			});
 		return () => {
 			active = false;

@@ -5,12 +5,14 @@ import { useShowToast } from "../../shared/ToastContext";
 import { partitionTrackerSearch } from "../../shared/trackerSearch";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { useBoard } from "../board";
+import { ArchivedProjects } from "./ArchivedProjects";
 import TrackerListToolbar from "./TrackerListToolbar";
 import TrackerProjectCreateModal from "./TrackerProjectCreateModal";
 import TrackerProjectPresetDialog from "./TrackerProjectPresetDialog";
 import TrackerProjectsTab from "./TrackerProjectsTab";
 import type { RevealTrackerGroup } from "./trackerItemChanges";
 import type { TrackerProject } from "./trackerTypes";
+import { useArchivedProjects } from "./useArchivedProjects";
 import { useTrackerListData } from "./useTrackerListData";
 
 /** Projects has no collapsible groups, so there is nothing to reveal. */
@@ -34,6 +36,7 @@ function ProjectsPageContent() {
 		subscribeTrackerEvents,
 		subscribeCardEvents,
 		registerRefreshTrackerList,
+		connectionRevision,
 	} = useBoard();
 	const showToast = useShowToast();
 	const navigate = useNavigate();
@@ -53,6 +56,18 @@ function ProjectsPageContent() {
 		},
 	);
 
+	const [showArchived, setShowArchived] = useState(false);
+	const archived = useArchivedProjects({
+		workspaceId: activeWorkspaceId,
+		shown: showArchived,
+		subscribeTrackerEvents,
+		connectionRevision,
+	});
+	const visibleArchived = useMemo(
+		() => partitionTrackerSearch([], archived.projects ?? [], search),
+		[archived.projects, search],
+	).visibleProjects;
+
 	const { visibleProjects, searchActive } = useMemo(
 		() => partitionTrackerSearch(items, projects, search),
 		[items, projects, search],
@@ -70,15 +85,27 @@ function ProjectsPageContent() {
 			<TrackerListToolbar
 				searchLabel="Search projects or items"
 				noun="project"
-				visibleCount={visibleProjects.length}
+				visibleCount={(showArchived ? visibleArchived : visibleProjects).length}
 				search={search}
 				onSearchChange={setSearch}
+				filter={{
+					label: "Archived",
+					on: showArchived,
+					onToggle: () => setShowArchived((on) => !on),
+				}}
 				createLabel="New project"
 				onCreate={() => setCreateOpen(true)}
 				createButtonRef={createButtonRef}
 			/>
 
-			{loadFailed && nothingLoaded ? (
+			{showArchived ? (
+				<ArchivedProjects
+					workspaceId={activeWorkspaceId}
+					list={archived}
+					visible={visibleArchived}
+					search={search}
+				/>
+			) : loadFailed && nothingLoaded ? (
 				<div className="flex flex-col items-center px-4 py-16 text-center md:px-6">
 					<CloudOff size={20} className="text-neutral-400" aria-hidden />
 					<p className="mt-3 font-medium text-neutral-900 text-sm">

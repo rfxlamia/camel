@@ -49,6 +49,7 @@ describe("Tracker form fields (C17)", () => {
 		render(
 			<MemoryRouter>
 				<TrackerProjectHeader
+					workspaceId={7}
 					project={
 						{
 							id: 1,

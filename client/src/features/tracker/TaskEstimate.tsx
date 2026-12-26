@@ -100,7 +100,10 @@ function ItemEstimate({
 		}
 	};
 
-	const request = loaded.kind === "ready" ? loaded.estimate.request : null;
+	// The estimate of an archived project (#564) can only be read.
+	const readOnly = item.projectArchived === true;
+	const request =
+		loaded.kind === "ready" && !readOnly ? loaded.estimate.request : null;
 	/** Runs one of the two answers to the request. */
 	const answer = async (send: () => Promise<ItemEstimateData>) => {
 		setNotice(null);
@@ -204,13 +207,15 @@ function ItemEstimate({
 						<EstimatePartRow
 							key={person.id}
 							person={person}
-							canEdit={loaded.estimate.canManage || person.id === userId}
+							canEdit={
+								!readOnly && (loaded.estimate.canManage || person.id === userId)
+							}
 							onSave={(minutes, from) => save(person, minutes, from)}
 						/>
 					))}
 				</ul>
 			)}
-			{loaded.kind === "ready" && loaded.estimate.canManage && (
+			{loaded.kind === "ready" && loaded.estimate.canManage && !readOnly && (
 				<EstimateManage
 					workspaceId={workspaceId}
 					item={item}

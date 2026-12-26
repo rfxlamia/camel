@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import {
-	CHECKLIST_CONFLICT_MESSAGE,
 	ChecklistAddForm,
 	type ChecklistItem,
 	type ChecklistWriteOutcome,
@@ -109,7 +108,7 @@ export function CardChecklistItems({
 	const report = useCallback(
 		(outcome: ChecklistWriteOutcome<unknown>, failed: string) => {
 			if (outcome.kind === "conflict") {
-				setError(CHECKLIST_CONFLICT_MESSAGE);
+				setError(outcome.message);
 				setReloadTick((t) => t + 1);
 			} else if (outcome.kind === "error") {
 				setError(failed);

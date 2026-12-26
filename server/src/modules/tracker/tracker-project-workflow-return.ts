@@ -77,9 +77,7 @@ async function giveBack(trx: DBTransaction, input: Input, choices: Choices) {
 	await lockWorkspaceMutation(trx, workspaceId);
 	const refusal = await refusalOf(trx, input);
 	if (refusal) return refusal;
-	const plan = await planColumnMoves(trx, workspaceId, projectId, choices, {
-		alwaysConfirm: true,
-	});
+	const plan = await planColumnMoves(trx, workspaceId, projectId, choices);
 	if (plan.kind !== "cards") return plan;
 	if (!plan.customized) return { kind: "inherited" as const };
 
