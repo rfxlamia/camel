@@ -9,7 +9,7 @@ import { addCardAssignee } from "../../lib/card-assignees.js";
 import { recordActivity } from "../../lib/helpers.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { hasSubtasks, lockParentToOpen } from "../../lib/work-item-subtasks.js";
-import { placeMovedCard } from "./card-move-position.js";
+import { type MoveSibling, placeMovedCard } from "./card-move-position.js";
 import { resolveMoveStatus } from "./card-move-status.js";
 import { lockBoardCard } from "./require-board-card.js";
 
@@ -41,6 +41,14 @@ export async function moveCard(
 		withSubtasks: boolean;
 		/** The status and its timestamps stay, whatever the column says (#472). */
 		keepStatus?: boolean;
+		/**
+		 * The cards of each target column, for a caller that moves many in one
+		 * transaction: read and locked once, then kept as its own moves leave them.
+		 * Nothing else changes them meanwhile: the column lock stops a card from
+		 * entering, the row locks stop one from leaving, and a Trash restore, which
+		 * needs neither, takes the workspace lock that every such caller holds.
+		 */
+		lanes?: Map<number, MoveSibling[]>;
 	},
 ): Promise<MoveResult> {
 	const { workspaceId, cardId, toColumnId, index, version, withSubtasks } =
@@ -95,17 +103,19 @@ export async function moveCard(
 		});
 	}
 
-	const siblings = await trx
-		.selectFrom("cards")
-		.select(["id", "position", "item_type"])
-		.where("column_id", "=", toColumnId)
-		.where("workspace_id", "=", workspaceId)
-		.where("id", "<>", cardId)
-		.where("deleted_at", "is", null)
-		.orderBy("position")
-		.orderBy("id")
-		.forUpdate()
-		.execute();
+	const siblings =
+		input.lanes?.get(toColumnId)?.filter((other) => other.id !== cardId) ??
+		(await trx
+			.selectFrom("cards")
+			.select(["id", "position", "item_type"])
+			.where("column_id", "=", toColumnId)
+			.where("workspace_id", "=", workspaceId)
+			.where("id", "<>", cardId)
+			.where("deleted_at", "is", null)
+			.orderBy("position")
+			.orderBy("id")
+			.forUpdate()
+			.execute());
 
 	const wip = checkWipLimit({
 		currentCount: siblings.filter((s) => s.item_type === "task").length,
@@ -115,10 +125,11 @@ export async function moveCard(
 	if (card.item_type === "task" && !wip.allowed)
 		return { kind: "wip", reason: wip.reason };
 
-	const { position, rebalanced } = await placeMovedCard(trx, {
+	const { position, rebalanced, order } = await placeMovedCard(trx, {
 		workspaceId,
 		columnId: toColumnId,
 		siblings,
+		moving: { id: cardId, item_type: card.item_type },
 		index,
 		withSubtasks,
 	});
@@ -144,6 +155,7 @@ export async function moveCard(
 		})
 		.where("id", "=", cardId)
 		.execute();
+	input.lanes?.set(toColumnId, order);
 
 	let addedSignableAssignee: number | null = null;
 	if (

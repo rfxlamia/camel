@@ -65,6 +65,9 @@ export function useMyWorkNewTask({
 		target?.workspaceId ?? null,
 		draft.projectId,
 	);
+	// A create still running when this changes needs the latest of both.
+	const latest = useRef({ projectId: draft.projectId, reloadColumns });
+	latest.current = { projectId: draft.projectId, reloadColumns };
 	// A refusal about the Backlog belongs to the project it was sent for.
 	const [refusedFor, setRefusedFor] = useState(draft.projectId);
 	if (refusedFor !== draft.projectId) {
@@ -137,7 +140,14 @@ export function useMyWorkNewTask({
 					reloadWorkspaces,
 					catalogRetry,
 				});
-				setFieldErrors(outcome.fieldErrors);
+				const { columnId: refused, ...others } = outcome.fieldErrors;
+				// The project may have been customized or returned (#472).
+				if (refused !== undefined) latest.current.reloadColumns();
+				setFieldErrors(
+					latest.current.projectId === draft.projectId
+						? outcome.fieldErrors
+						: others,
+				);
 				setError(outcome.error);
 				if (outcome.retarget) {
 					dispatchMetadata({ type: RESET_ALL });

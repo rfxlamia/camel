@@ -13,7 +13,7 @@ import { parseWith, sendValidationError } from "../../validators/http.js";
 import { announceMappedMoves } from "../board/index.js";
 import { checkCanEditSettings } from "../settings/index.js";
 import { deleteProjectTransaction } from "./tracker-project-delete.js";
-import { readDeletion } from "./tracker-project-delete-columns.js";
+import { readColumnReturn } from "./tracker-project-delete-columns.js";
 import { projectIdParam } from "./tracker-schemas.js";
 
 export const trackerProjectDeleteRouter = Router({ mergeParams: true });
@@ -48,7 +48,7 @@ trackerProjectDeleteRouter.get(
 				.executeTakeFirst();
 			if (!project) return "not_found";
 			if (!checkCanEditSettings(role).allowed) return "forbidden";
-			const read = await readDeletion(trx, workspaceId, projectId.data);
+			const read = await readColumnReturn(trx, workspaceId, projectId.data);
 			return read?.deletion ?? { token: "" };
 		});
 		if (result === "not_found") {

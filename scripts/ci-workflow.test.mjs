@@ -374,6 +374,46 @@ test("the UI job runs the conversion e2e after the invite e2e and its own login-
 	}
 });
 
+test("the UI job runs the custom columns e2e after the conversion e2e and its own login-limit reset (#472)", () => {
+	const uiWorkflow = yaml.load(
+		readFileSync(
+			new URL("../.github/workflows/ui-screenshots.yml", import.meta.url),
+			"utf8",
+		),
+	);
+	const job = uiWorkflow.jobs.screenshots;
+	const pkg = JSON.parse(
+		readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+	);
+	assert.equal(
+		pkg.scripts["test:e2e:columns"],
+		'node --test "scripts/e2e/columns/*.e2e.mjs"',
+	);
+	// The main run's glob must not pick it up and spend the shared budget.
+	assert.doesNotMatch(pkg.scripts["test:e2e"], /e2e\/columns/);
+
+	const names = job.steps.map((step) => step.name);
+	const before = names.indexOf("Run conversion e2e tests");
+	const reset = names.indexOf(
+		"Reset the auth rate limit for the custom columns e2e (CI Redis only)",
+	);
+	const columns = names.indexOf("Run custom columns e2e tests");
+	assert.ok(
+		before >= 0 && reset > before,
+		"a reset follows the conversion e2e",
+	);
+	assert.ok(columns > reset, "the custom columns e2e runs after that reset");
+
+	const resetStep = job.steps[reset];
+	const columnsStep = job.steps[columns];
+	assert.match(resetStep.run, /ratelimit:auth:ip:\*/);
+	assert.match(columnsStep.run, /npm run test:e2e:columns/);
+	assert.equal(columnsStep.env.BASE_URL, "http://127.0.0.1:5173");
+	for (const step of [resetStep, columnsStep]) {
+		assert.equal(step.if, "${{ !cancelled() }}");
+	}
+});
+
 test("the UI job runs the serial card-drag e2e after the main e2e and its own login-limit reset (#496)", () => {
 	const uiWorkflow = yaml.load(
 		readFileSync(

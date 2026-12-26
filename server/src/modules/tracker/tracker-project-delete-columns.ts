@@ -1,5 +1,6 @@
-// #472 (R0, R10): deleting a customized project keeps its Tasks, so the cards
-// on its own columns need workspace columns first.
+// #472 (R0, R6, R10): the cards on a project's own columns need workspace
+// columns first, when the project returns to them and when it is deleted (its
+// Tasks stay).
 import { sql } from "kysely";
 import type { DBTransaction } from "../../db/kysely.js";
 import {
@@ -9,6 +10,7 @@ import {
 	mapCards,
 	readColumnMapping,
 } from "../../lib/column-mapping.js";
+import { getHumanColumns, ownColumnIds } from "../../lib/effective-workflow.js";
 import { previewToken } from "../../lib/project-move-read.js";
 
 /** `columns` is there only when cards sit on the project's own columns. */
@@ -18,22 +20,16 @@ export type ProjectDeletion = {
 };
 
 /**
- * What the deletion moves; `null` for a project on the workspace's columns.
- * Locks the moving cards, and writes nothing.
+ * What leaving the project's own columns moves; `null` for a project on the
+ * workspace's columns. Locks the moving cards, and writes nothing.
  */
-export async function readDeletion(
+export async function readColumnReturn(
 	trx: DBTransaction,
 	workspaceId: number,
 	projectId: number,
 ) {
-	const own = await trx
-		.selectFrom("columns")
-		.select("id")
-		.where("workspace_id", "=", workspaceId)
-		.where("project_id", "=", projectId)
-		.where("retired_at", "is", null)
-		.executeTakeFirst();
-	if (!own) return null;
+	const own = await ownColumnIds(trx, workspaceId, projectId);
+	if (own.length === 0) return null;
 	const tasks = await trx
 		.selectFrom("cards")
 		.select("id")
@@ -47,8 +43,21 @@ export async function readDeletion(
 		taskIds: tasks.map((task) => task.id),
 		toProjectId: null,
 	});
+	const destinations = await getHumanColumns(trx, workspaceId);
 	const deletion: ProjectDeletion = {
-		token: previewToken(mapping.preview ?? {}),
+		// R0: also the source and destination columns that no card is in.
+		token: previewToken({
+			sources: own,
+			destinations: destinations
+				.map(({ id, status_role, is_done, wip_limit }) => ({
+					id,
+					status_role,
+					is_done,
+					wip_limit,
+				}))
+				.sort((a, b) => a.id - b.id),
+			preview: mapping.preview,
+		}),
 		...(mapping.preview && { columns: mapping.preview }),
 	};
 	return { mapping, deletion };
@@ -65,15 +74,20 @@ export async function planColumnMoves(
 	workspaceId: number,
 	projectId: number,
 	choices: DeletionChoices,
+	/** A return is confirmed even when no card moves. */
+	{ alwaysConfirm = false } = {},
 ): Promise<
 	| { kind: "preview"; deletion: ProjectDeletion }
 	| { kind: "bad_columns"; error: string }
 	| { kind: "cards"; cards: MappingCard[]; customized: boolean }
 > {
-	const read = await readDeletion(trx, workspaceId, projectId);
+	const read = await readColumnReturn(trx, workspaceId, projectId);
 	if (!read) return { kind: "cards", cards: [], customized: false };
 	const { mapping, deletion } = read;
-	if (deletion.columns && choices.confirm !== deletion.token) {
+	if (
+		(alwaysConfirm || deletion.columns) &&
+		choices.confirm !== deletion.token
+	) {
 		return { kind: "preview", deletion };
 	}
 	const mapped = mapCards(mapping, choices.moveColumns);

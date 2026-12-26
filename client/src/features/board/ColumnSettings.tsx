@@ -1,5 +1,5 @@
 import { Shuffle, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { Input, Select, Textarea } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
@@ -22,7 +22,7 @@ export interface ColumnSettingsProps {
 	/** Set on the last Backlog or Done column (#472). */
 	lock?: ColumnLock;
 	/** Why the viewer can only look (#472); nothing can be saved or deleted. */
-	readOnly?: string;
+	readOnly?: ReactNode;
 	onUpdateColumn: (id: number, patch: ColumnPatch) => Promise<void>;
 	onDeleteColumn: DeleteColumn;
 	onClose: () => void;
@@ -120,7 +120,7 @@ export default function ColumnSettings({
 
 	return (
 		<div className="mt-2 space-y-2 rounded-lg border border-neutral-200 bg-white p-3 shadow-sm">
-			{readOnly && <p className="text-xs text-neutral-600">{readOnly}</p>}
+			{readOnly && <div className="text-xs text-neutral-600">{readOnly}</div>}
 			<fieldset disabled={readOnly !== undefined} className="min-w-0 space-y-2">
 				<label className="block">
 					<span className="text-xs font-medium text-neutral-700">

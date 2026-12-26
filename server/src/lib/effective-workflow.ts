@@ -36,6 +36,23 @@ const liveColumns = (dbExec: DBExecutor, workspaceId: number) =>
 		.where("retired_at", "is", null)
 		.orderBy("position");
 
+/** The live columns a project has of its own; none while it inherits. */
+export async function ownColumnIds(
+	dbExec: DBExecutor,
+	workspaceId: number,
+	projectId: number,
+): Promise<number[]> {
+	const own = await dbExec
+		.selectFrom("columns")
+		.select("id")
+		.where("workspace_id", "=", workspaceId)
+		.where("project_id", "=", projectId)
+		.where("retired_at", "is", null)
+		.orderBy("id")
+		.execute();
+	return own.map((column) => column.id);
+}
+
 /**
  * The live columns of one effective workflow, in position order. Without a
  * project, and for a project without columns of its own, the workspace's.

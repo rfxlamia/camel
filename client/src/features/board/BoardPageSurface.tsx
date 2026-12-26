@@ -8,6 +8,7 @@ import {
 	type EpicFilter,
 	matchesEpic,
 	matchesSprint,
+	ProjectWorkflowBar,
 	type SprintFilter,
 } from "../tracker";
 import { BoardActiveFilters } from "./BoardActiveFilters";
@@ -217,6 +218,12 @@ export function BoardPageSurface({
 						sprints={sprints.options}
 					/>
 				)}
+
+				<ProjectWorkflowBar
+					project={project}
+					columns={columns}
+					onChanged={board.refresh}
+				/>
 
 				{hasBoardColumns && columns && (
 					<BoardGapWarning

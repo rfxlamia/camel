@@ -2,6 +2,7 @@ import { createTrackerApi } from "./trackerApi";
 import { createWorkItemApi } from "./workItemApi";
 
 export { addDays, mondayOf } from "../../shared/gantt/ganttDates";
+export { CustomizeColumnsButton } from "./CustomizeColumnsButton";
 export { ConvertProvider } from "./convertContext";
 // Load transport factories before UI re-exports, which can import the facade.
 export { followTaskSprints } from "./followTaskSprints";
@@ -9,6 +10,7 @@ export { default as LegacyProjectRedirect } from "./LegacyProjectRedirect";
 export { ProjectOverview } from "./ProjectOverview";
 export { ProjectReports } from "./ProjectReports";
 export { default as ProjectsPage } from "./ProjectsPage";
+export { ProjectWorkflowBar } from "./ProjectWorkflowBar";
 export { TaskBreakdown } from "./TaskBreakdown";
 export { TaskSubtasks } from "./TaskSubtasks";
 export { default as TrackerChangelog } from "./TrackerChangelog";

@@ -6,4 +6,5 @@ export { createTrackerBaselineApi } from "./trackerBaselineApi";
 export { createTrackerEpicApi } from "./trackerEpicApi";
 export { createTrackerEstimateApi } from "./trackerEstimateApi";
 export { createTrackerSprintApi } from "./trackerSprintApi";
+export { createTrackerWorkflowApi } from "./trackerWorkflowApi";
 export { createWorkItemApi } from "./workItemApi";
