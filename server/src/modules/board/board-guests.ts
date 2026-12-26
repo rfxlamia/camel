@@ -41,4 +41,5 @@ export const guestColumn = (column: OwnColumn) => ({
 	projectId: column.project_id!,
 	isDone: column.is_done,
 	statusRole: column.status_role,
+	color: column.color,
 });

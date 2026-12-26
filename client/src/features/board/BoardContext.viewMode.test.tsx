@@ -8,6 +8,7 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { apiMock } from "../../shared/apiMock.test-support";
 import {
 	MockEventSource,
 	setupBoardContextApi,
@@ -76,12 +77,14 @@ function setupApiMocks() {
 import { PresenceProvider } from "../../shared/PresenceContext";
 import { ToastProvider } from "../../shared/ToastContext";
 import { useWorkspace, WorkspaceProvider } from "../../shared/WorkspaceContext";
-import { BoardProvider } from "./BoardContext";
+import { BoardProvider, useBoard } from "./BoardContext";
 
 function ViewModeProbe() {
 	const { boardViewMode, switchWorkspace, setBoardViewMode } = useWorkspace();
+	const { guests } = useBoard();
 	return (
 		<>
+			<span data-testid="guests">{guests?.length ?? "none"}</span>
 			<span data-testid="view-mode">{boardViewMode}</span>
 			<button
 				type="button"
@@ -162,6 +165,22 @@ describe("BoardContext view mode", () => {
 		await waitFor(() =>
 			expect(screen.getByTestId("view-mode").textContent).toBe("timeline"),
 		);
+	});
+
+	it("drops the guest cards of the workspace that was left (#472)", async () => {
+		apiMock.getBoard.mockImplementation((workspaceId: number) =>
+			workspaceId === 7
+				? Promise.resolve({ columns: [], guests: [{ id: 1 }] })
+				: new Promise(() => {}),
+		);
+		await renderBoard();
+		await waitFor(() =>
+			expect(screen.getByTestId("guests").textContent).toBe("1"),
+		);
+		await act(async () => {
+			fireEvent.click(screen.getByTestId("switch-to-9"));
+		});
+		expect(screen.getByTestId("guests").textContent).toBe("none");
 	});
 
 	it("persists view mode via setBoardViewMode per workspace", async () => {

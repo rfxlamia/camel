@@ -156,7 +156,7 @@ export interface Column {
 export type GuestColumn = Pick<
 	Column,
 	"id" | "title" | "position" | "isDone" | "statusRole"
-> & { projectId: number };
+> & { projectId: number; color?: string | null };
 
 export interface Board {
 	columns: Column[];

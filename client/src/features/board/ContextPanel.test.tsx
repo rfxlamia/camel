@@ -280,6 +280,26 @@ describe("ContextPanel server→form sync", () => {
 	});
 });
 
+describe("ContextPanel of a customized project's card (#472)", () => {
+	it("opens it from the workspace Board with its real column name", async () => {
+		const card = makeCard({ columnId: 50, title: "Guest" });
+		setBoard(card);
+		mockUseBoard.mockReturnValue({
+			...mockUseBoard(),
+			columns: columnsWith(card).map((column) => ({ ...column, cards: [] })),
+			guests: [card],
+			guestColumns: [{ id: 50, title: "Working", projectId: 1 }],
+		});
+		render(<ContextPanel />);
+
+		await waitFor(() => expect(titleInput().value).toBe("Guest"));
+		expect(
+			screen.getByRole("heading", { level: 2, name: "Working" }),
+		).toBeTruthy();
+		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+});
+
 describe("ContextPanel Escape (#486)", () => {
 	it("closes only the Switch focus? dialog, then the panel on the next Escape", async () => {
 		const live = makeFocusSession({ source: "board", taskId: 99 });

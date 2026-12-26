@@ -68,6 +68,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 	if (boardWorkspaceId !== activeWorkspaceId) {
 		setBoardWorkspaceId(activeWorkspaceId);
 		setColumns(null);
+		setGuest({});
 		setMetrics(null);
 		setActivity([]);
 		setLoadError(false);

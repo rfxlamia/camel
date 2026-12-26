@@ -55,6 +55,35 @@ export async function dropGuest({
 		if (typeof answer !== "number") return;
 		toColumnId = answer;
 	}
+	await moveGuest({
+		card,
+		toColumnId,
+		guests,
+		workspaceId,
+		showToast,
+		beforeMove,
+		refresh,
+	});
+}
+
+/** Moves a guest to the end of a column of its own workflow. */
+export async function moveGuest({
+	card,
+	toColumnId,
+	guests,
+	workspaceId,
+	showToast,
+	beforeMove,
+	refresh,
+}: {
+	card: Card;
+	toColumnId: number;
+	guests: readonly Card[];
+	workspaceId: number;
+	showToast: ReturnType<typeof useShowToast>;
+	beforeMove: () => void;
+	refresh: () => Promise<void>;
+}) {
 	try {
 		beforeMove();
 		const moved = await api.moveCard(workspaceId, card.id, {

@@ -17,11 +17,10 @@ import { BoardKanban } from "./BoardKanban";
 import { BoardProjectCatalogSync } from "./BoardProjectCatalogSync";
 import BoardTimelinePanel from "./BoardTimelinePanel";
 import { BoardToolbar } from "./BoardToolbar";
-import { filterColumnCards } from "./boardCardFilters";
 import { type TimelineTask, unplacedTimelineTask } from "./boardTimelineModel";
 import type { CardSaveHandler } from "./CardView";
 import { BoardGapWarning } from "./ColumnGapWarning";
-import { columnsOfTasks } from "./columnTasks";
+import { useViewColumns } from "./guestViews";
 import { WorkspaceBoardList } from "./UnifiedBoardList";
 import { useBoardDragInteractions } from "./useBoardDragInteractions";
 import { useBoardFilterState } from "./useBoardFilterState";
@@ -112,12 +111,11 @@ export function BoardPageSurface({
 	});
 	const filterTriggerRef = useRef<HTMLButtonElement>(null);
 	// Filters apply to every view; Kanban filters in ColumnView to keep DnD whole.
-	const viewColumns = useMemo(
-		() =>
-			columns
-				? filterColumnCards(columnsOfTasks(columns), cardFilter)
-				: columns,
-		[columns, cardFilter],
+	const viewColumns = useViewColumns(
+		columns,
+		board.guestColumns,
+		guests,
+		cardFilter,
 	);
 	const hasColumns = !loadError && Boolean(columns?.length);
 	const showFilters =
