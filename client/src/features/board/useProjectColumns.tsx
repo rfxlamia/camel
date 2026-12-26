@@ -1,6 +1,7 @@
 // #472 (R3): makes the shared Board show a project's workflow while its Board is
 // open, and says who can only look at the column settings.
 import { useLayoutEffect } from "react";
+import { CustomizeColumnsButton } from "../tracker";
 import type { useBoard } from "./BoardContext";
 
 export const INHERITED_COLUMNS_REASON =
@@ -22,6 +23,19 @@ export function useProjectColumns(
 		return () => setProjectScope?.(null);
 	}, [id, setProjectScope]);
 	if (!project) return undefined;
-	if (!columns?.[0]?.projectId) return INHERITED_COLUMNS_REASON;
+	if (!columns?.[0]?.projectId) {
+		if (!project.canManage || !columns?.length) return INHERITED_COLUMNS_REASON;
+		return (
+			<>
+				{INHERITED_COLUMNS_REASON}
+				<span className="mt-2 block">
+					<CustomizeColumnsButton
+						projectId={project.id}
+						onChanged={board.refresh}
+					/>
+				</span>
+			</>
+		);
+	}
 	return project.canManage ? undefined : MANAGED_COLUMNS_REASON;
 }

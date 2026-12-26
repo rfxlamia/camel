@@ -85,7 +85,7 @@ export default function TrackerConfirmDialog({
 		>
 			<div
 				ref={panelRef}
-				className="w-full max-w-sm rounded-lg bg-white p-4 shadow-lg"
+				className="max-h-full w-full max-w-sm overflow-y-auto rounded-lg bg-white p-4 shadow-lg"
 			>
 				<p className="font-medium text-error-900">{title}</p>
 				<p className="mt-1 text-neutral-600 text-sm">{description}</p>
