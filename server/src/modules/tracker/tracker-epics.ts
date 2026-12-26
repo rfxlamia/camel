@@ -1,7 +1,7 @@
 // #475: Epics group the Tasks of one project across its phases.
 import { type Request, Router } from "express";
 import { z } from "zod";
-import { reopenManyField } from "../../lib/ancestor-reopening.js";
+import { reopenManyAncestorsField } from "../../lib/ancestor-reopening.js";
 import { moveColumnsField } from "../../lib/column-mapping.js";
 import { EPIC_STATES } from "../../lib/epic-state.js";
 import { confirmMoveField, projectMoveAnswer } from "../../lib/project-move.js";
@@ -44,7 +44,7 @@ const updateBody = z.strictObject({
 		.optional(),
 	confirmMove: confirmMoveField,
 	moveColumns: moveColumnsField,
-	reopenAncestors: reopenManyField,
+	reopenAncestors: reopenManyAncestorsField,
 });
 
 const epicsPath = "/tracker/projects/:projectId/epics";

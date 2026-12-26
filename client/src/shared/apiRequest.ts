@@ -7,12 +7,16 @@ import type {
 	ColumnCandidate,
 	CompletedAncestor,
 	Conversion,
+	Deletion,
+	DeletionChoices,
+	RestorePreview,
 } from "./workItemPrompts";
 
 export { ApiError };
 
 /** 409 codes whose message says what the member can do (#475, #476, #478). */
 const REFUSAL_CODES = new Set([
+	"agent_board",
 	"change_declined",
 	"column_choice",
 	"column_has_parent_tasks",
@@ -20,11 +24,17 @@ const REFUSAL_CODES = new Set([
 	"column_status_mismatch",
 	"completed_ancestors",
 	"conversion",
+	"deletion",
+	"deletion_choices",
 	"epic_done",
 	"epic_has_tasks",
+	"epic_project_deleted",
+	"no_done_column",
 	"open_subtasks",
 	"project_move",
 	"required_column",
+	"restore",
+	"restore_task_first",
 	"status_column_unmappable",
 	"task_done",
 	"task_has_subtasks",
@@ -106,6 +116,9 @@ async function throwRequestError(
 	let move: ApiError["move"];
 	let columns: ColumnCandidate[] | undefined;
 	let conversion: Conversion | undefined;
+	let deletion: Deletion | undefined;
+	let choices: DeletionChoices | undefined;
+	let restore: RestorePreview | undefined;
 	try {
 		const body = await res.json();
 		if (body.error) message = body.error;
@@ -117,6 +130,9 @@ async function throwRequestError(
 		if (body.move) move = body.move;
 		if (Array.isArray(body.columns)) columns = body.columns;
 		if (body.conversion) conversion = body.conversion;
+		if (body.deletion) deletion = body.deletion;
+		if (body.destinations) choices = body;
+		if (body.restore) restore = body.restore;
 		if ("session" in body) session = body.session as FocusSession | null;
 	} catch {
 		// Non-JSON error body.
@@ -142,6 +158,9 @@ async function throwRequestError(
 	error.move = move;
 	error.columns = columns;
 	error.conversion = conversion;
+	error.deletion = deletion;
+	error.choices = choices;
+	error.restore = restore;
 	throw error;
 }
 

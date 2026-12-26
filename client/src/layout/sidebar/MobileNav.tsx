@@ -17,6 +17,7 @@ import {
 	navLinkClass,
 	workspaceOverlayRequired,
 } from "./shared";
+import { TrashMenu } from "./TrashMenu";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
 interface MobileNavProps {
@@ -43,12 +44,14 @@ export function MobileNav({
 	// The drawer's trigger, so Settings can hand focus back to it on close.
 	const drawerOpenerRef = useRef<HTMLElement | null>(null);
 	const [showSignOutPopover, setShowSignOutPopover] = useState(false);
+	const [trashOpen, setTrashOpen] = useState(false);
 	const dialogRef = useRef<HTMLDialogElement>(null);
 	const closeRef = useRef<HTMLButtonElement>(null);
 	const workspaceDialogOpen = open && workspaceOverlayRequired(workspace);
 
 	const close = useCallback(() => {
 		setShowSignOutPopover(false);
+		setTrashOpen(false);
 		onClose();
 	}, [onClose]);
 
@@ -113,7 +116,7 @@ export function MobileNav({
 		>
 			<div
 				className="absolute inset-0 bg-body/40"
-				onClick={showSignOutPopover ? undefined : close}
+				onClick={showSignOutPopover || trashOpen ? undefined : close}
 				aria-hidden
 			/>
 			<div className="absolute inset-y-0 left-0 flex w-64 flex-col bg-surface shadow-lg">
@@ -198,6 +201,13 @@ export function MobileNav({
 						<SETTINGS_ITEM.icon size={20} className="shrink-0" aria-hidden />
 						{SETTINGS_ITEM.label}
 					</button>
+
+					<TrashMenu
+						sheet
+						iconSize={20}
+						buttonClass={`${navLinkClass({ isActive: false })} w-full min-h-11 text-base`}
+						onOpenChange={setTrashOpen}
+					/>
 
 					<WorkspaceSwitcher placement="top" renderConfirmation={false} />
 

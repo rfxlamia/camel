@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { buttonPrimaryClass, buttonSecondaryClass } from "./atomClasses";
+import {
+	buttonDestructiveClass,
+	buttonPrimaryClass,
+	buttonSecondaryClass,
+} from "./atomClasses";
 import { ConversionText, conversionTitle } from "./ConversionText";
+import { DeletionChoicesDialog, DeletionText } from "./DeletionText";
 import { ModalDialog } from "./ModalDialog";
 import { MoveTaskText, moveButton, moveTitle } from "./MoveTaskText";
+import { PreviewGroups } from "./PreviewGroups";
 import { useShowToast } from "./ToastContext";
 import {
 	type ColumnCandidate,
@@ -93,8 +99,14 @@ function ColumnText({
 }
 
 /** The title of a question and its two answers. */
-function wordsOf(prompt: WorkItemPrompt): [string, string, string] {
+function wordsOf(
+	prompt: Exclude<WorkItemPrompt, { kind: "delete_choices" }>,
+): [string, string, string] {
 	switch (prompt.kind) {
+		case "restore":
+			return [`Restore ${prompt.restore.item.key}?`, "Cancel", "Restore"];
+		case "delete":
+			return [`Delete ${prompt.deletion.item.key}?`, "Cancel", "Move to Trash"];
 		case "column":
 			return ["Which column?", "Cancel", "Move"];
 		case "reopen":
@@ -112,7 +124,7 @@ function PromptDialog({
 	prompt,
 	onAnswer,
 }: {
-	prompt: WorkItemPrompt;
+	prompt: Exclude<WorkItemPrompt, { kind: "delete_choices" }>;
 	onAnswer: (yes: PromptAnswer) => void;
 }) {
 	const projectRef = useRef<HTMLSelectElement>(null);
@@ -154,6 +166,15 @@ function PromptDialog({
 				<ColumnText {...prompt} chosen={columnId} onChoose={setColumnId} />
 			)}
 			{prompt.kind === "reopen" && <ReopenText {...prompt} />}
+			{prompt.kind === "delete" && <DeletionText deletion={prompt.deletion} />}
+			{prompt.kind === "restore" && (
+				<>
+					<p className="mt-3 break-words text-sm">
+						{prompt.restore.item.title}
+					</p>
+					<PreviewGroups label="What happens" groups={prompt.restore.groups} />
+				</>
+			)}
 			{prompt.kind === "move" && (
 				<MoveTaskText
 					move={prompt.move}
@@ -187,7 +208,11 @@ function PromptDialog({
 					type="button"
 					onClick={() => onAnswer(accept())}
 					disabled={unanswered}
-					className={buttonPrimaryClass}
+					className={
+						prompt.kind === "delete"
+							? buttonDestructiveClass
+							: buttonPrimaryClass
+					}
 				>
 					{yes}
 				</button>
@@ -205,11 +230,15 @@ export function WorkItemPromptHost() {
 	);
 	useEffect(() => hostWorkItemPrompts(showToast), [showToast]);
 	if (!current) return null;
-	return (
-		<PromptDialog
-			key={current.id}
-			prompt={current.prompt}
-			onAnswer={current.answer}
+	const { id, prompt, answer } = current;
+	return prompt.kind === "delete_choices" ? (
+		<DeletionChoicesDialog
+			key={id}
+			choices={prompt.choices}
+			changed={prompt.changed}
+			onAnswer={answer}
 		/>
+	) : (
+		<PromptDialog key={id} prompt={prompt} onAnswer={answer} />
 	);
 }

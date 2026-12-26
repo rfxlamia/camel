@@ -1,15 +1,10 @@
 import { Router } from "express";
 import { db } from "../../db/kysely.js";
-import {
-	type AttachmentPair,
-	getAttachmentStorage,
-} from "../../lib/attachment-storage.js";
 import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { optionalVersion } from "../../validators/schemas.js";
 import { cardIdParam } from "./board-schemas.js";
-import { removeAttachmentPairsBestEffort } from "./card-attachment-cleanup.js";
 import { publishCardWorkspaceEvent } from "./card-events.js";
 import { announceCardDeleted, softDeleteCard } from "./card-soft-delete.js";
 import { lockBoardCard } from "./require-board-card.js";
@@ -32,7 +27,7 @@ cardsDeleteRouter.delete(
 		type DeleteResult =
 			| { kind: "not_found" }
 			| { kind: "conflict" }
-			| { kind: "ok"; attachmentPairs: AttachmentPair[] };
+			| { kind: "ok" };
 
 		const result: DeleteResult = await db.transaction().execute(async (trx) => {
 			await setSprintLogActor(trx, req.user!);
@@ -48,7 +43,7 @@ cardsDeleteRouter.delete(
 				cardId: id,
 			});
 			if (!deleted) return { kind: "not_found" };
-			return { kind: "ok", attachmentPairs: deleted.attachmentPairs };
+			return { kind: "ok" };
 		});
 
 		if (result.kind === "not_found") {
@@ -67,10 +62,6 @@ cardsDeleteRouter.delete(
 			cardId: id,
 		});
 		announceCardDeleted({ workspaceId, actor: req.user!, cardId: id });
-		void removeAttachmentPairsBestEffort(
-			getAttachmentStorage(),
-			result.attachmentPairs,
-		);
 		res.status(204).end();
 	},
 );

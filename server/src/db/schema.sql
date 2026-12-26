@@ -2079,6 +2079,51 @@ CREATE TRIGGER cards_record_flow_absence_delete
   FOR EACH ROW WHEN (OLD.item_type = 'task')
   EXECUTE FUNCTION cards_record_flow_absence();
 
+-- Trash (#557): what one transaction deleted is one group, which can be restored
+-- together. The time of a deletion is not a safe key: two can share it. Rows
+-- deleted before this have no group; `old_deleted_at` keeps their time through a
+-- restore, to pair them with their activity entry.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS delete_group UUID;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS old_deleted_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_cards_deleted
+  ON cards (workspace_id, deleted_at) WHERE deleted_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_cards_old_deleted
+  ON cards (workspace_id, old_deleted_at) WHERE old_deleted_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_card_flow_absences_left
+  ON card_flow_absences (workspace_id, left_at);
+
+-- The sprint a deletion took a card out of, so a restore can say so.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS left_sprint_id INTEGER;
+
+CREATE OR REPLACE FUNCTION cards_group_deletion() RETURNS trigger
+LANGUAGE plpgsql AS $cards_group_deletion$
+DECLARE
+  -- One value for the transaction; '' once an earlier one has ended.
+  made TEXT := NULLIF(current_setting('camel.delete_group', true), '');
+BEGIN
+  IF NEW.deleted_at IS NULL THEN
+    IF OLD.delete_group IS NULL THEN
+      NEW.old_deleted_at := OLD.deleted_at;
+    END IF;
+    NEW.delete_group := NULL;
+    NEW.left_sprint_id := NULL;
+  ELSIF OLD.deleted_at IS NULL THEN
+    IF made IS NULL THEN
+      made := gen_random_uuid()::text;
+      PERFORM set_config('camel.delete_group', made, true);
+    END IF;
+    NEW.delete_group := made::uuid;
+    -- Read from OLD: cards_leave_sprint empties NEW after this trigger.
+    NEW.left_sprint_id := OLD.sprint_id;
+  END IF;
+  RETURN NEW;
+END $cards_group_deletion$;
+DROP TRIGGER IF EXISTS cards_group_deletion ON cards;
+CREATE TRIGGER cards_group_deletion
+  BEFORE UPDATE OF deleted_at ON cards
+  FOR EACH ROW WHEN (OLD.deleted_at IS DISTINCT FROM NEW.deleted_at)
+  EXECUTE FUNCTION cards_group_deletion();
+
 -- #556: what a card was when its type changed, so that the entries written
 -- before keep their source and history shape. `last_event_id` separates them:
 -- ids order entries of one transaction, which share their time.

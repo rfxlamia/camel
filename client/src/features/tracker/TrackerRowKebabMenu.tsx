@@ -11,6 +11,7 @@ import { ConvertButton } from "./convertContext";
 import { TrackerRowKebabMenuFields } from "./TrackerRowKebabMenuFields";
 import type { TrackerAuxiliaryLoadState } from "./trackerAuxiliaryState";
 import { useTrackerRowKebabMenuChrome } from "./trackerRowKebabMenuChrome";
+import { TrashButton } from "./trashContext";
 
 export interface TrackerRowKebabMenuProps {
 	columnPicker?:
@@ -152,6 +153,12 @@ export function TrackerRowKebabMenu({
 				item={item}
 				onStart={() => onOpenChange(false)}
 				className={`${buttonSecondaryClass} mt-3 w-full`}
+			/>
+			<TrashButton
+				type="task"
+				item={item}
+				onStart={() => onOpenChange(false)}
+				className={`${buttonSecondaryClass} mt-2 w-full`}
 			/>
 		</div>,
 		document.body,

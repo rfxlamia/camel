@@ -3,102 +3,63 @@ import * as path from "node:path";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { db } from "../../db/kysely.js";
-import {
-	type AttachmentPair,
-	type AttachmentStorage,
-	setAttachmentStorageForTests,
-} from "../../lib/attachment-storage.js";
+import { deleteColumnAndCards } from "../../lib/delete-column.test-support.js";
+import { insertSpareColumns } from "../../lib/spare-columns.test-support.js";
 import {
 	app,
 	attachmentRows,
 	countFiles,
+	type UploadFixture,
 	waitBriefly,
 	withUploadFixture,
 } from "./card-attachments-upload.support.js";
 
 const integration = describe.skipIf(!process.env.RUN_INTEGRATION);
 
-async function expectMissing(filePath: string): Promise<void> {
-	await expect(access(filePath)).rejects.toMatchObject({ code: "ENOENT" });
+/** #557: the files stay while the card is in Trash, but nobody can read them. */
+async function expectKept(fixture: UploadFixture): Promise<void> {
+	await waitBriefly();
+	const rows = await attachmentRows(fixture.cardId);
+	expect(rows).toHaveLength(2);
+	for (const row of rows) {
+		for (const file of [row.thumbnail_path, row.original_path]) {
+			await expect(
+				access(path.join(fixture.storage.root, file)),
+			).resolves.toBeUndefined();
+		}
+	}
+	expect(await countFiles(fixture.storage.root)).toBe(4);
+	const read = await request(app).get(
+		`/api/workspaces/${fixture.workspaceId}/cards/${fixture.cardId}/attachments/${rows[0]!.id}/original`,
+	);
+	expect(read.status).toBe(404);
 }
 
-function storagePath(root: string, providerPath: string): string {
-	return path.join(root, providerPath);
-}
-
-integration("soft-deleted card attachment cleanup", () => {
-	it("removes attachment rows and tolerates post-commit unlink failure", async () => {
+integration("attachments of a deleted card", () => {
+	it("stay after the card is deleted", async () => {
 		await withUploadFixture(2, async (fixture) => {
-			const rows = await attachmentRows(fixture.cardId);
-			const failingPath = rows[0]!.thumbnail_path;
-			const trackerStatus = await db
-				.selectFrom("tracker_vocabularies")
-				.select("id")
-				.where("workspace_id", "=", fixture.workspaceId)
-				.where("kind", "=", "status")
-				.where("slot", "=", "todo")
-				.executeTakeFirstOrThrow();
-			const trackerItem = await db
-				.insertInto("cards")
-				.values({
-					workspace_id: fixture.workspaceId,
-					column_id: null,
-					key_number: 1000,
-					position: 1024,
-					title: "Unrelated tracker item",
-					status_id: trackerStatus.id,
-				})
-				.returning(["id", "title", "version"])
-				.executeTakeFirstOrThrow();
-			const failingStorage: AttachmentStorage = {
-				root: fixture.storage.root,
-				writePair: (inputOrThumbnail, original) =>
-					fixture.storage.writePair(inputOrThumbnail, original),
-				removePair: async (pair: AttachmentPair) => {
-					if (pair.thumbnailPath === failingPath) {
-						throw new Error("simulated unlink failure");
-					}
-					await fixture.storage.removePair(pair);
-				},
-				removePairs: (pairs) => fixture.storage.removePairs(pairs),
-			};
-			setAttachmentStorageForTests(failingStorage);
-
 			const response = await request(app).delete(
 				`/api/workspaces/${fixture.workspaceId}/cards/${fixture.cardId}`,
 			);
 			expect(response.status).toBe(204);
-			await waitBriefly();
+			await expectKept(fixture);
+		});
+	});
 
-			const card = await db
+	it("stay after its column is deleted", async () => {
+		await withUploadFixture(2, async (fixture) => {
+			const { column_id } = await db
 				.selectFrom("cards")
-				.select(["deleted_at", "version"])
+				.select("column_id")
 				.where("id", "=", fixture.cardId)
 				.executeTakeFirstOrThrow();
-			expect(card.deleted_at).not.toBeNull();
-			expect(card.version).toBe(1);
-			expect(await attachmentRows(fixture.cardId)).toEqual([]);
-			await expectMissing(
-				storagePath(fixture.storage.root, rows[1]!.thumbnail_path),
+			await insertSpareColumns(fixture.workspaceId);
+			const response = await deleteColumnAndCards(
+				app,
+				`/api/workspaces/${fixture.workspaceId}/columns/${column_id}`,
 			);
-			await expectMissing(
-				storagePath(fixture.storage.root, rows[1]!.original_path),
-			);
-			expect(await countFiles(fixture.storage.root)).toBe(2);
-
-			const trackerAfter = await db
-				.selectFrom("cards")
-				.select(["id", "title", "version"])
-				.where("id", "=", trackerItem.id)
-				.executeTakeFirstOrThrow();
-			expect(trackerAfter).toEqual(trackerItem);
-
-			const events = await db
-				.selectFrom("card_events")
-				.select("event_type")
-				.where("workspace_id", "=", fixture.workspaceId)
-				.execute();
-			expect(events.map((event) => event.event_type)).toEqual(["delete"]);
+			expect(response.status).toBe(204);
+			await expectKept(fixture);
 		});
 	});
 });

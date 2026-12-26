@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
 import request from "supertest";
+import { expect, it } from "vitest";
 import { pool } from "../db/pool.js";
 import { seedDemoCards } from "../db/seed.js";
 

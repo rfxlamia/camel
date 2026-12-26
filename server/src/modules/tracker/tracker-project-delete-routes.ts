@@ -3,7 +3,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../../db/kysely.js";
-import { reopenManyField } from "../../lib/ancestor-reopening.js";
+import { reopenManyAncestorsField } from "../../lib/ancestor-reopening.js";
 import { moveColumnsField } from "../../lib/column-mapping.js";
 import { confirmMoveField } from "../../lib/project-move.js";
 import { shareWorkspaceLock } from "../../lib/workspace-mutation-lock.js";
@@ -27,7 +27,7 @@ const CHANGED = {
 const deleteBody = z.object({
 	confirm: confirmMoveField,
 	moveColumns: moveColumnsField,
-	reopenAncestors: reopenManyField,
+	reopenAncestors: reopenManyAncestorsField,
 });
 
 trackerProjectDeleteRouter.get(

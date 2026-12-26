@@ -1,7 +1,7 @@
 import { finalizeArtifact } from "./pipeline-artifact.js";
-import { assertAgentSpendAllowed } from "./spend-kill-switch.js";
 import { runPipelineCard } from "./pipeline-card.js";
 import type { AgentBoardServiceDeps } from "./service-types.js";
+import { assertAgentSpendAllowed } from "./spend-kill-switch.js";
 import { getTemplate } from "./templates.js";
 import {
 	persistToolEvent,
