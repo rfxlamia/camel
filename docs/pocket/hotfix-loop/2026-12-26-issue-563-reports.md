@@ -26,6 +26,7 @@ Source for each row is the corresponding #563 checkbox. Exercise Overview detail
 | ID | Scope | Completes | Advances | Status | SHA |
 |---|---|---|---|---|---|
 | C1 | Shared Reports default on server | — | AC5, AC6 | DONE | 52746084 |
+| C1b | Project flow history | — | AC2, AC6 | DONE | 567f643e |
 | C2 | Reports navigation, flow and workload | — | AC2, AC5, AC6 | TODO | — |
 | C3 | Delivery and schedule | — | AC2, AC4, AC6 | TODO | — |
 | C4 | Cross-view regression coverage and verification | AC1–AC6 | — | TODO | — |
@@ -44,3 +45,10 @@ None.
   - Run both focused suites against the isolated database and make check.
 
 - C1 DONE 52746084. RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/db/full-migration.integration.test.ts → Tests  6 passed (6) (before: 1 failed). Same command FILE=src/modules/tracker/tracker-project-settings.integration.test.ts → Tests  53 passed (53) (before: expected 400 to be 200, expected 400 to be 403). make check → Feature module check passed.
+- C1b added for user-authorized project_id capture on new periods only. APPROVED round 1. Apply both warnings (null ownership and route regression cases). Reviewed plan (English translation):
+  - Test two projects, soft deletion, purge and legacy periods without a project.
+  - Add a nullable card_flow_absences column and capture OLD.project_id in new trigger periods.
+  - Scope readFlowTimeline to current ownership or last period after purge. Keep all periods together.
+  - Validate optional projectId on /metrics and /metrics/history, preserving membership checks and unfiltered behavior.
+  - Run focused metrics and migration tests and make check.
+- C1b DONE 567f643e. RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/board/metrics-past.integration.test.ts → Tests  16 passed (16) (before: expected 400, got 200). Same command with src/modules/board/metrics.test.ts → Tests  21 passed (21), src/db/full-migration.integration.test.ts → Tests  6 passed (6). make check → Feature module check passed.
