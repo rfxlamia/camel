@@ -37,7 +37,7 @@ export function TrackerProjectToolbar({
 	hasTasks,
 	onAddTask,
 }: Props) {
-	const showsTasks = view !== "planning";
+	const showsTasks = view !== "planning" && view !== "overview";
 	const filtered = filter !== null || sprintFilter.filter !== null;
 	const offersFilter = epics.length > 0 || filter !== null;
 

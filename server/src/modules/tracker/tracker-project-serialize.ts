@@ -15,6 +15,7 @@ export const PROJECT_COLUMNS = [
 	"workspace_id",
 	"name",
 	"icon",
+	"description",
 	"start_date",
 	"end_date",
 	"position",
@@ -31,6 +32,7 @@ export type ProjectRow = {
 	workspace_id: number;
 	name: string;
 	icon: string | null;
+	description: string;
 	start_date: Date | string | null;
 	end_date: Date | string | null;
 	position: number;
@@ -56,6 +58,7 @@ export function serializeProject(
 		id: row.id,
 		name: row.name,
 		icon: row.icon ?? null,
+		description: row.description ?? "",
 		startDate: formatDate(row.start_date ?? null),
 		endDate: formatDate(row.end_date ?? null),
 		position: row.position ?? 0,

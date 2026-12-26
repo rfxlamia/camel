@@ -211,6 +211,8 @@ export interface ProjectManager {
 export interface TrackerProject {
 	id: number;
 	name: string;
+	/** Empty until a manager writes one (#563). Absent on older responses. */
+	description?: string;
 	/** Kebab-case Lucide icon name; null or absent shows the default mark. */
 	icon?: string | null;
 	startDate: string | null;

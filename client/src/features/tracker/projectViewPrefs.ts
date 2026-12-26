@@ -4,6 +4,7 @@ export const PROJECT_VIEW_OPTIONS = [
 	{ value: "list", label: "List" },
 	{ value: "timeline", label: "Timeline" },
 	{ value: "planning", label: "Planning" },
+	{ value: "overview", label: "Overview" },
 ] as const;
 
 export type ProjectView = (typeof PROJECT_VIEW_OPTIONS)[number]["value"];

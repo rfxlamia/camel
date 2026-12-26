@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { BoardPageSurface, useBoard } from "../features/board";
 import {
 	ConvertProvider,
+	ProjectOverview,
 	readCollapsedPhases,
 	TrackerCreateModal,
 	TrackerNoManagerHint,
@@ -229,6 +230,21 @@ export default function TrackerProjectPage() {
 								onReload={loadData}
 								onAddTask={(epicId) => setCreateIn({ phaseId: null, epicId })}
 							/>
+						)}
+						{view === "overview" && (
+							<div className="col-span-full min-w-0">
+								<ProjectOverview
+									project={project}
+									items={projectItems}
+									epics={epics.epics}
+									sprints={sprints.sprints}
+									workspaceId={activeWorkspaceId}
+									onSaved={data.updateProjectInState}
+									onReload={loadData}
+									onRefusal={data.showRefusal}
+									showToast={showToast}
+								/>
+							</div>
 						)}
 						{view === "list" && (
 							<div className="col-span-full flex min-w-0 flex-col self-stretch">
