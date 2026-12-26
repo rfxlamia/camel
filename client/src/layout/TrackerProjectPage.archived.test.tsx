@@ -162,3 +162,23 @@ it("does not show one archived project on the page of another", async () => {
 	});
 	await waitFor(() => expect(document.activeElement).toBe(heading));
 });
+
+it("leaves the next page alone when a project is back after the member left", async () => {
+	const other = { ...archived, id: 2, name: "Older site" };
+	apiMock.listArchivedProjects.mockResolvedValue([archived, other]);
+	open();
+	await screen.findByRole("heading", { name: "Old site is archived" });
+	let answer = () => {};
+	apiMock.unarchiveTrackerProject.mockReturnValue(
+		new Promise<void>((resolve) => {
+			answer = resolve;
+		}),
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Bring back" }));
+	fireEvent.click(screen.getByRole("link", { name: "Other archived" }));
+	await screen.findByRole("heading", { name: "Older site is archived" });
+	const loads = apiMock.listTrackerProjects.mock.calls.length;
+	await act(async () => answer());
+	expect(apiMock.listTrackerProjects).toHaveBeenCalledTimes(loads);
+	screen.getByRole("heading", { name: "Older site is archived" });
+});

@@ -471,6 +471,19 @@ run("the order of what comes back", () => {
 		expect(await order(column)).toEqual(["New", "A", "C", "B"]);
 	});
 
+	it("does not move a Subtask because of a Task", async () => {
+		const task = await h.task("Task");
+		const sub = await h.subtask(task.key, "Step");
+		await m.set(task.id, "position", 1024);
+		await m.set(sub.id, "column_id", h.fx.columnId);
+		await m.set(sub.id, "position", 3000);
+		await p.removed("trash");
+		const taker = await h.task("New", {});
+		await m.set(taker.id, "position", 1024);
+		await restored();
+		expect((await h.stored(sub.id)).position).toBe(3000);
+	});
+
 	it("keeps a free place when another card is moved in from a column that is gone", async () => {
 		const gone = await h.insertColumn("Doing");
 		const early = await h.task("Early");

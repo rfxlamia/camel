@@ -453,9 +453,11 @@ run("an archived project refuses changes", () => {
 			"SELECT id FROM tracker_milestones WHERE project_id = $1",
 			[h.project],
 		);
+		const mine = await h.task("Mine");
 		await q(
-			"INSERT INTO card_assignees (card_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
-			[f.loose.id, h.fx.member.id],
+			`INSERT INTO card_assignees (card_id, user_id)
+			SELECT id, $2 FROM cards WHERE id = ANY($1) ON CONFLICT DO NOTHING`,
+			[[f.loose.id, mine.id], h.fx.member.id],
 		);
 		await q(
 			"UPDATE tracker_phases SET completed_on = '2026-03-01' WHERE id = $1",
@@ -480,6 +482,18 @@ run("an archived project refuses changes", () => {
 				`/api/my-work/${h.fx.workspaceId}/tracker/${f.loose.key}/done`,
 			),
 		);
+		await refused(async () =>
+			request(h.app).post(
+				`/api/my-work/${h.fx.workspaceId}/board/${mine.key}/done`,
+			),
+		);
+		const estimate = `/tracker/items/${f.board.key}/estimate`;
+		const { token } = (await h.get(estimate)).body;
+		expect(token).toBeTruthy();
+		await refused(() => h.post(`${estimate}/divide`, { minutes: 45, token }));
+		await refused(() =>
+			put(`${estimate}/source`, { source: "subtasks", token }),
+		);
 		await refused(() => del(`/tracker/sprints/${f.planned}`, { version: 1 }));
 		await refused(() =>
 			h.post(`/tracker/phases/${f.design}/reopen`, { version: 1 }),
@@ -487,6 +501,12 @@ run("an archived project refuses changes", () => {
 		await refused(() => del(`/tracker/milestones/${milestone.id}`));
 		await refused(() => h.post(`${at}/milestones/convert`, {}));
 		await refused(() => del(`${at}/managers/${h.fx.member.id}`));
+		await q(
+			`INSERT INTO workspace_members (workspace_id, user_id, role)
+			VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING`,
+			[h.fx.workspaceId, h.fx.outsider.id],
+		);
+		await refused(() => put(`${at}/managers/${h.fx.outsider.id}`, {}));
 		await refused(() =>
 			del(`${at}/workflow`, {
 				confirm: back.body.token,
