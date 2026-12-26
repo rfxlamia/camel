@@ -40,6 +40,17 @@ CREATE TABLE IF NOT EXISTS agent_card_outputs (
 
 ALTER TABLE columns ADD COLUMN IF NOT EXISTS board_id
   INTEGER REFERENCES agent_boards(id) ON DELETE CASCADE;
+-- #472: a column belongs to a project's workflow, to an agent board or neither.
+DO $columns_one_owner$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'columns_one_owner' AND conrelid = 'columns'::regclass
+  ) THEN
+    ALTER TABLE columns ADD CONSTRAINT columns_one_owner
+      CHECK (project_id IS NULL OR board_id IS NULL);
+  END IF;
+END $columns_one_owner$;
 ALTER TABLE columns ADD COLUMN IF NOT EXISTS slug TEXT;
 ALTER TABLE columns ADD COLUMN IF NOT EXISTS reasoning BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE columns ADD COLUMN IF NOT EXISTS system_prompt TEXT;

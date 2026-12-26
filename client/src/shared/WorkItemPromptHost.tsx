@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
 	buttonDestructiveClass,
 	buttonPrimaryClass,
@@ -11,8 +11,8 @@ import { MoveTaskText, moveButton, moveTitle } from "./MoveTaskText";
 import { PreviewGroups } from "./PreviewGroups";
 import { useShowToast } from "./ToastContext";
 import {
+	type ColumnCandidate,
 	hostWorkItemPrompts,
-	type PromptAnswer,
 	pendingWorkItemPrompts,
 	subscribeToWorkItemPrompts,
 	type WorkItemPrompt,
@@ -67,6 +67,36 @@ function CompleteText({
 	);
 }
 
+function ColumnText({
+	columns,
+	chosen,
+	onChoose,
+}: {
+	columns: ColumnCandidate[];
+	chosen: number;
+	onChoose: (id: number) => void;
+}) {
+	return (
+		<fieldset className="mt-3 space-y-1">
+			<legend className="text-muted text-sm">
+				More than one column has this status.
+			</legend>
+			{columns.map(({ id, title }) => (
+				<label key={id} className="flex items-center gap-2 py-1 text-sm">
+					<input
+						type="radio"
+						name="column"
+						checked={chosen === id}
+						onChange={() => onChoose(id)}
+						className="h-4 w-4 accent-primary-600"
+					/>
+					<span className="min-w-0 break-words">{title}</span>
+				</label>
+			))}
+		</fieldset>
+	);
+}
+
 /** The title of a question and its two answers. */
 function wordsOf(
 	prompt: Exclude<WorkItemPrompt, { kind: "delete_choices" }>,
@@ -76,6 +106,8 @@ function wordsOf(
 			return [`Restore ${prompt.restore.item.key}?`, "Cancel", "Restore"];
 		case "delete":
 			return [`Delete ${prompt.deletion.item.key}?`, "Cancel", "Move to Trash"];
+		case "column":
+			return ["Which column?", "Cancel", "Move"];
 		case "reopen":
 			return ["Reopen completed work?", "Cancel", "Reopen and continue"];
 		case "move":
@@ -92,10 +124,13 @@ function PromptDialog({
 	onAnswer,
 }: {
 	prompt: Exclude<WorkItemPrompt, { kind: "delete_choices" }>;
-	onAnswer: (yes: boolean) => void;
+	onAnswer: (yes: boolean | number) => void;
 }) {
 	const noRef = useRef<HTMLButtonElement>(null);
 	const [title, no, yes] = wordsOf(prompt);
+	const [columnId, setColumnId] = useState(
+		prompt.kind === "column" ? prompt.columns[0].id : 0,
+	);
 	return (
 		<ModalDialog
 			title={title}
@@ -104,6 +139,9 @@ function PromptDialog({
 			initialFocusRef={noRef}
 		>
 			{"changed" in prompt && prompt.changed && <ChangedNote />}
+			{prompt.kind === "column" && (
+				<ColumnText {...prompt} chosen={columnId} onChoose={setColumnId} />
+			)}
 			{prompt.kind === "reopen" && <ReopenText {...prompt} />}
 			{prompt.kind === "delete" && <DeletionText deletion={prompt.deletion} />}
 			{prompt.kind === "restore" && (
@@ -130,7 +168,7 @@ function PromptDialog({
 				</button>
 				<button
 					type="button"
-					onClick={() => onAnswer(true)}
+					onClick={() => onAnswer(prompt.kind === "column" ? columnId : true)}
 					className={
 						prompt.kind === "delete"
 							? buttonDestructiveClass
@@ -153,8 +191,7 @@ export function WorkItemPromptHost() {
 	);
 	useEffect(() => hostWorkItemPrompts(showToast), [showToast]);
 	if (!current) return null;
-	const { id, prompt } = current;
-	const answer = current.answer as (answer: PromptAnswer) => void;
+	const { id, prompt, answer } = current;
 	return prompt.kind === "delete_choices" ? (
 		<DeletionChoicesDialog
 			key={id}

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { sql } from "kysely";
+import { z } from "zod";
 import { db } from "../../db/kysely.js";
 import { loadCardAssigneesForCards } from "../../lib/card-assignees.js";
 import {
@@ -11,13 +12,16 @@ import {
 	checklistDoneCount,
 	checklistTotalCount,
 } from "../../lib/checklist-counts.js";
-import { getHumanColumns, type HumanColumn } from "../../lib/helpers.js";
+import { getBoardColumns } from "../../lib/effective-workflow.js";
+import type { HumanColumn } from "../../lib/helpers.js";
 import type { VocabularyRow } from "../../lib/vocabulary-response.js";
 import {
 	effectiveProjectId,
 	subtaskSelection,
 } from "../../lib/work-item-subtasks.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
+import { parseWith, sendValidationError } from "../../validators/http.js";
+import { positiveIdParam } from "../../validators/schemas.js";
 import type { CardAttachmentResponse } from "./attachment-response.js";
 import { loadCardAttachmentsForCards } from "./attachment-response.js";
 import {
@@ -28,7 +32,7 @@ import {
 type CardRow = CardResponseRow;
 
 export function buildBoardResponse(
-	columns: HumanColumn[],
+	columns: (HumanColumn & { project_id?: number | null })[],
 	cards: CardRow[],
 	assigneesByCard: Map<
 		number,
@@ -60,6 +64,8 @@ export function buildBoardResponse(
 			signableAssigneeId: col.signable_assignee_id,
 			color: col.color,
 			statusRole: col.status_role,
+			/** The project whose own column this is (#472). */
+			projectId: col.project_id ?? null,
 			/** Live Subtasks in the column, whether or not `cards` has them. */
 			subtaskCount: subtaskCounts.get(col.id) ?? 0,
 			cards: (cardsByColumn.get(col.id) ?? []).map((c) => ({
@@ -76,13 +82,24 @@ export function buildBoardResponse(
 	};
 }
 
+const boardQuery = z.object({
+	projectId: positiveIdParam("invalid project id").optional(),
+});
+
 export const boardRouter = Router({ mergeParams: true });
 
 boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 	const { workspaceId } = req.workspace!;
 	const withSubtasks = req.query.subtasks === "1";
+	const query = parseWith(boardQuery, req.query);
+	if (!query.ok) return sendValidationError(res, query.body);
 
-	const columns = await getHumanColumns(db, workspaceId);
+	// A project's Board has that project's effective columns (#472).
+	const { columns, ownWorkflowProjectIds } = await getBoardColumns(
+		db,
+		workspaceId,
+		query.data.projectId,
+	);
 	const cardRows = await db
 		.selectFrom("cards as c")
 		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
@@ -167,8 +184,8 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			loadCardAttachmentsForCards(db, workspaceId, cardIds),
 			loadRecentCommentsForCards(db, workspaceId, cardIds),
 		]);
-	res.json(
-		buildBoardResponse(
+	res.json({
+		...buildBoardResponse(
 			columns,
 			cards,
 			assigneesByCard,
@@ -177,5 +194,6 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			recentComments,
 			subtaskCounts,
 		),
-	);
+		ownWorkflowProjectIds,
+	});
 });

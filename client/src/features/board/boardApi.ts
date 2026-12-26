@@ -83,10 +83,18 @@ function buildAttachmentFormData(
 export function createBoardApi(request: ApiRequest) {
 	return {
 		/** Subtask cards come only on request; `subtaskCount` always does. */
-		getBoard: (workspaceId: number, options?: { subtasks?: boolean }) =>
-			request<Board>(
-				`/workspaces/${workspaceId}/board${options?.subtasks ? "?subtasks=1" : ""}`,
-			),
+		getBoard: (
+			workspaceId: number,
+			options?: { subtasks?: boolean; projectId?: number },
+		) => {
+			const query = new URLSearchParams({
+				...(options?.subtasks && { subtasks: "1" }),
+				...(options?.projectId && { projectId: String(options.projectId) }),
+			}).toString();
+			return request<Board>(
+				`/workspaces/${workspaceId}/board${query && `?${query}`}`,
+			);
+		},
 
 		getMetrics: (workspaceId: number) =>
 			request<FlowMetrics>(`/workspaces/${workspaceId}/metrics`),
@@ -208,10 +216,10 @@ export function createBoardApi(request: ApiRequest) {
 				{ userInitiated: true, userAction: "drag-drop" },
 			),
 
-		createColumn: (workspaceId: number, title: string) =>
+		createColumn: (workspaceId: number, title: string, projectId?: number) =>
 			request<Column>(`/workspaces/${workspaceId}/columns`, {
 				method: "POST",
-				body: JSON.stringify({ title }),
+				body: JSON.stringify({ title, projectId }),
 			}),
 
 		applyTemplate: (

@@ -9,6 +9,12 @@ import { checkCanEditSettings } from "../settings/index.js";
 import { recordProjectActivity } from "./tracker-project-serialize.js";
 import { projectIdParam } from "./tracker-schemas.js";
 
+// The permission check lives in the kernel, where the board uses it too.
+export {
+	checkProjectManager,
+	manageRefusal,
+} from "../../lib/project-manage-access.js";
+
 export const trackerProjectManagersRouter = Router({ mergeParams: true });
 
 export type ProjectManager = {
@@ -66,35 +72,6 @@ export async function loadProjectAccess(
 		};
 	};
 }
-
-/**
- * Whether the actor may change this project's shared parts. Call with the
- * workspace row locked (`shareWorkspaceLock` is enough): removing a manager
- * waits for that lock, so the answer holds until commit.
- */
-export async function checkProjectManager(
-	trx: DBExecutor,
-	workspaceId: number,
-	actorId: number,
-	role: string,
-	projectId: number,
-): Promise<"ok" | "not_found" | "forbidden"> {
-	const project = await trx
-		.selectFrom("tracker_projects")
-		.select("id")
-		.where("id", "=", projectId)
-		.where("workspace_id", "=", workspaceId)
-		.where("deleted_at", "is", null)
-		.executeTakeFirst();
-	if (!project) return "not_found";
-	const accessTo = await loadProjectAccess(trx, actorId, role, [projectId]);
-	return accessTo(projectId).canManage ? "ok" : "forbidden";
-}
-
-/** 403 body for someone who does not manage the project. */
-export const manageRefusal = (what: string) => ({
-	error: `Only Owners, Admins and this project's managers can ${what}.`,
-});
 
 /**
  * Makes a workspace member a manager of the project; false when they are not a

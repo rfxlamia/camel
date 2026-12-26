@@ -9,6 +9,7 @@ const boardColumns = [
 		id: 11,
 		workspaceId: 7,
 		boardId: null,
+		projectId: null,
 		position: 1,
 		is_done: false,
 		status_role: "backlog",
@@ -17,6 +18,7 @@ const boardColumns = [
 		id: 12,
 		workspaceId: 7,
 		boardId: null,
+		projectId: null,
 		position: 2,
 		is_done: true,
 		status_role: "in_progress",
@@ -25,6 +27,7 @@ const boardColumns = [
 		id: 21,
 		workspaceId: 7,
 		boardId: 99,
+		projectId: null,
 		position: 1,
 		is_done: false,
 		status_role: "backlog",
@@ -33,6 +36,7 @@ const boardColumns = [
 		id: 22,
 		workspaceId: 7,
 		boardId: 99,
+		projectId: null,
 		position: 2,
 		is_done: true,
 		status_role: "in_progress",
@@ -92,6 +96,7 @@ describe("resolveMyWorkDoneTarget", () => {
 							id: 11,
 							workspaceId: 7,
 							boardId: null,
+							projectId: null,
 							position: 1,
 							is_done: false,
 							status_role: "backlog",
@@ -100,6 +105,7 @@ describe("resolveMyWorkDoneTarget", () => {
 							id: 21,
 							workspaceId: 7,
 							boardId: 99,
+							projectId: null,
 							position: 1,
 							is_done: true,
 							status_role: "in_progress",
@@ -110,6 +116,30 @@ describe("resolveMyWorkDoneTarget", () => {
 		).toEqual({ available: false, reason: "missing_done_mapping" });
 	});
 
+	it("uses the Done column of the card's own workflow (#472)", () => {
+		const column = (id: number, projectId: number | null, done: boolean) => ({
+			id,
+			workspaceId: 7,
+			boardId: null,
+			projectId,
+			position: id,
+			is_done: done,
+			status_role: "backlog" as const,
+		});
+		expect(
+			resolveMyWorkDoneTarget(
+				{ source: "board", workspaceId: 7, columnId: 32 },
+				inputs({
+					boardColumns: [
+						column(11, null, true),
+						column(32, 5, false),
+						column(33, 5, true),
+					],
+				}),
+			),
+		).toMatchObject({ available: true, columnId: 33 });
+	});
+
 	it("reports an unavailable Board target when the done column or vocabulary is missing", () => {
 		const noDoneColumn = inputs({
 			boardColumns: [
@@ -117,6 +147,7 @@ describe("resolveMyWorkDoneTarget", () => {
 					id: 11,
 					workspaceId: 7,
 					boardId: null,
+					projectId: null,
 					position: 1,
 					is_done: false,
 					status_role: "backlog",

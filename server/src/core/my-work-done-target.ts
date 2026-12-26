@@ -9,6 +9,8 @@ import { resolveColumnForStatusChange } from "./column-status-reverse.js";
 export type MyWorkDoneBoardColumn = ColumnStatusInput & {
 	workspaceId: number;
 	boardId: number | null;
+	/** Set on a column of a project's own workflow (#472). */
+	projectId: number | null;
 };
 
 export type MyWorkDoneStatusVocabulary = {
@@ -85,7 +87,8 @@ function resolveBoardDoneTarget(
 	const siblingColumns = inputs.boardColumns.filter(
 		(column) =>
 			column.workspaceId === currentColumn.workspaceId &&
-			column.boardId === currentColumn.boardId,
+			column.boardId === currentColumn.boardId &&
+			column.projectId === currentColumn.projectId,
 	);
 	const destinationColumnId = resolveColumnForStatusChange(
 		currentColumn.id,

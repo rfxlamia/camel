@@ -13,6 +13,7 @@ import {
 import { addCardAssignee } from "../../lib/card-assignees.js";
 import { recordActivity } from "../../lib/helpers.js";
 import {
+	BACKLOG_CHANGED_MESSAGE,
 	backlogConflictMessage,
 	lockTaskBacklog,
 	validateSignableAssignee,
@@ -36,11 +37,13 @@ async function findParent(
 	dbExec: DBExecutor,
 	workspaceId: number,
 	keyNumber: number,
-): Promise<{ kind: "ok"; id: number } | ParentRefusal> {
+): Promise<
+	{ kind: "ok"; id: number; projectId: number | null } | ParentRefusal
+> {
 	const row = await findWorkItemByKeyNumber(dbExec, workspaceId, keyNumber);
 	if (!row) return { kind: "not_found" };
 	return row.parent_id === null
-		? { kind: "ok", id: row.id }
+		? { kind: "ok", id: row.id, projectId: row.project_id }
 		: { kind: "is_subtask" };
 }
 
@@ -90,6 +93,7 @@ async function createInTransaction(
 	if (parent.kind !== "ok") return parent;
 	const backlog = await lockTaskBacklog(trx, workspaceId, {
 		enforceWip: false,
+		projectId: parent.projectId,
 	});
 	if (backlog.kind !== "ready") {
 		return { kind: "conflict", error: backlogConflictMessage(backlog.kind) };
@@ -102,13 +106,17 @@ async function createInTransaction(
 	}
 	const locked = await trx
 		.selectFrom("cards")
-		.select("id")
+		.select("project_id")
 		.where("id", "=", parent.id)
 		.where("deleted_at", "is", null)
 		.forShare()
 		.noWait()
 		.executeTakeFirst();
 	if (!locked) return { kind: "not_found" };
+	// The Backlog was chosen for the project the Task had a moment ago (#472).
+	if (locked.project_id !== parent.projectId) {
+		return { kind: "conflict", error: BACKLOG_CHANGED_MESSAGE };
+	}
 
 	const { keyNumber, statusId } = await allocateCardIdentity(trx, {
 		workspaceId,

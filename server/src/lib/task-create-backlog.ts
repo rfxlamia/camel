@@ -20,9 +20,12 @@ export function backlogConflictMessage(
 export async function lockTaskBacklog(
 	trx: DBExecutor,
 	workspaceId: number,
-	{ enforceWip = true } = {},
+	{
+		enforceWip = true,
+		projectId = null,
+	}: { enforceWip?: boolean; projectId?: number | null } = {},
 ) {
-	const columns = await getHumanColumns(trx, workspaceId);
+	const columns = await getHumanColumns(trx, workspaceId, projectId);
 	const id = firstColumnForSlot(columns, "backlog");
 	if (id === undefined) return { kind: "missing" } as const;
 	const column = await trx

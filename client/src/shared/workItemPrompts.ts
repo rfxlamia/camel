@@ -10,6 +10,8 @@ export type CompletedAncestor = {
 	version: number;
 };
 
+export type ColumnCandidate = { id: number; title: string };
+
 type Named = { id: number; name: string };
 type TaskRef = { id: number; key: string | null; title: string };
 
@@ -86,6 +88,7 @@ export type DeletionChoices = {
 /** A yes, or a yes with what was chosen. */
 export type PromptAnswer =
 	| boolean
+	| number
 	| { children: "keep" | "move" | "delete"; moveToId?: number };
 
 export type WorkItemPrompt =
@@ -105,6 +108,12 @@ export type WorkItemPrompt =
 			deletion: Deletion;
 			/** This replaces the preview the member said yes to. */
 			changed: boolean;
+	  }
+	| {
+			kind: "column";
+			columns: ColumnCandidate[];
+			/** The columns changed since the last answer. */
+			changed?: boolean;
 	  }
 	| {
 			kind: "reopen";
@@ -135,6 +144,7 @@ export type WorkItemPrompt =
 export type PendingPrompt = {
 	id: number;
 	prompt: WorkItemPrompt;
+	/** A column question is answered with the column's id. */
 	answer: (yes: PromptAnswer) => void;
 };
 
@@ -147,6 +157,7 @@ export function questionIn({
 	deletion,
 	choices,
 	restore,
+	columns,
 }: {
 	code?: string;
 	ancestors?: CompletedAncestor[];
@@ -155,7 +166,12 @@ export function questionIn({
 	deletion?: Deletion;
 	choices?: DeletionChoices;
 	restore?: RestorePreview;
+	columns?: ColumnCandidate[];
 }) {
+	// Here the answer itself is the field to send.
+	if (code === "column_choice" && columns?.length) {
+		return { prompt: { kind: "column" as const, columns }, yes: {} };
+	}
 	if (code === "restore" && restore) {
 		return {
 			prompt: { kind: "restore" as const, restore },

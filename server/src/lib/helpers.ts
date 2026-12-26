@@ -10,6 +10,7 @@ import {
 	type WorkspaceAccessDeps,
 } from "./workspace-access-service.js";
 
+export { getHumanColumns, type HumanColumn } from "./effective-workflow.js";
 // Workspace access, auth checks and membership lookups live in their own kernel
 // files; re-exported here so existing importers keep using `lib/helpers.js`.
 export type { RemoveMemberDepOptions } from "./workspace-access-deps.js";
@@ -131,44 +132,6 @@ export function createScopedBoardService(deps: ScopedBoardDeps) {
 }
 
 // ---- Board helpers ----------------------------------------------------------
-
-export type HumanColumn = {
-	id: number;
-	title: string;
-	position: number;
-	wip_limit: number | null;
-	policy: string;
-	is_done: boolean;
-	is_signable: boolean;
-	signable_assignee_id: number | null;
-	color: string | null;
-	status_role: "backlog" | "todo" | "in_progress";
-};
-
-export async function getHumanColumns(
-	dbExec: DBExecutor,
-	workspaceId: number,
-): Promise<HumanColumn[]> {
-	return dbExec
-		.selectFrom("columns")
-		.select([
-			"id",
-			"title",
-			"position",
-			"wip_limit",
-			"policy",
-			"is_done",
-			"is_signable",
-			"signable_assignee_id",
-			"color",
-			"status_role",
-		])
-		.where("workspace_id", "=", workspaceId)
-		.where("board_id", "is", null)
-		.where("retired_at", "is", null)
-		.orderBy("position")
-		.execute();
-}
 
 export async function recordActivity(
 	trx: DBTransaction,

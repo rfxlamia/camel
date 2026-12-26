@@ -308,10 +308,11 @@ async function patchBoardStatus(
 	statusId: number,
 	version: number,
 	pathPrefix: "tracker/items" | "work-items" = "tracker/items",
+	columnId?: number,
 ) {
 	return request(app)
 		.patch(`/api/workspaces/${WORKSPACE_ID}/${pathPrefix}/${key}`)
-		.send({ statusId, version });
+		.send({ statusId, version, columnId });
 }
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("unified work item list", () => {
@@ -509,6 +510,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				card.key,
 				statuses.inProgressId,
 				card.version,
+				"tracker/items",
+				// Two columns are In Progress here, so the change names one.
+				columns.inProgressId,
 			);
 			expect(patchRes.status).toBe(200);
 			expect(patchRes.body).toMatchObject({
@@ -601,6 +605,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				card.key,
 				statuses.inProgressId,
 				card.version,
+				"tracker/items",
+				// Two columns are In Progress here, so the change names one.
+				columns.inProgressId,
 			);
 			expect(patchRes.status).toBe(409);
 			expect(patchRes.body.error).toContain("WIP limit");

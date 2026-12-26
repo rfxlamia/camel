@@ -104,3 +104,47 @@ export function ColumnGapWarning({
 		</section>
 	);
 }
+
+/**
+ * The warning for whoever may repair what the Board shows. An inheriting
+ * project's columns are the workspace's, repaired in Tasks by any member.
+ */
+export function BoardGapWarning({
+	columns,
+	onUpdateColumn,
+	inheritingProject,
+	readOnly,
+	onSetUpColumns,
+}: {
+	columns: readonly Column[];
+	onUpdateColumn: Update;
+	inheritingProject: boolean;
+	readOnly: boolean;
+	onSetUpColumns: () => void;
+}) {
+	if (!inheritingProject) {
+		return readOnly ? null : (
+			<ColumnGapWarning columns={columns} onUpdateColumn={onUpdateColumn} />
+		);
+	}
+	const gaps = columnGaps(columns);
+	if (!gaps.backlog && !gaps.done) return null;
+	const missing = [gaps.backlog && "Backlog", gaps.done && "Done"]
+		.filter(Boolean)
+		.join(" or ");
+	return (
+		<section
+			aria-label="Missing columns"
+			className="mx-6 mt-4 flex flex-wrap items-center gap-2 rounded-md bg-warning-100 px-4 py-3 text-sm text-warning-900"
+		>
+			<p>The workspace's columns have no {missing} column.</p>
+			<button
+				type="button"
+				onClick={onSetUpColumns}
+				className={`${buttonSecondaryClass} h-9`}
+			>
+				Fix in Tasks
+			</button>
+		</section>
+	);
+}

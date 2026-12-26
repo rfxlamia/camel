@@ -20,12 +20,13 @@ import { BoardToolbar } from "./BoardToolbar";
 import { filterColumnCards } from "./boardCardFilters";
 import { type TimelineTask, unplacedTimelineTask } from "./boardTimelineModel";
 import type { CardSaveHandler } from "./CardView";
-import { ColumnGapWarning } from "./ColumnGapWarning";
+import { BoardGapWarning } from "./ColumnGapWarning";
 import { columnsOfTasks, columnTasks } from "./columnTasks";
 import { WorkspaceBoardList } from "./UnifiedBoardList";
 import { useBoardDragInteractions } from "./useBoardDragInteractions";
 import { useBoardFilterState } from "./useBoardFilterState";
 import { useBoardPageActions } from "./useBoardPageActions";
+import { useProjectColumns } from "./useProjectColumns";
 import { useUnplacedTasks } from "./useUnplacedTasks";
 import { useWorkspaceSprints } from "./useWorkspaceSprints";
 
@@ -37,6 +38,8 @@ export function BoardPageSurface({
 	/** Limits the page to one project's Board (#480); omit for workspace Tasks. */
 	project?: {
 		id: number;
+		/** Whether the viewer may change the project's columns (#472). */
+		canManage?: boolean;
 		/** Shows only this Epic's tasks, or those without one (#475). */
 		epic?: EpicFilter | null;
 		/** Shows only this sprint's tasks, or those without one (#409). */
@@ -164,6 +167,7 @@ export function BoardPageSurface({
 		setBoardViewMode("board");
 		navigate("/board");
 	};
+	const settingsReadOnly = useProjectColumns(board, project);
 	return (
 		<div className="flex h-full flex-col">
 			<TaskMetadataCatalogProvider workspaceId={activeWorkspaceId}>
@@ -215,10 +219,13 @@ export function BoardPageSurface({
 					/>
 				)}
 
-				{!project && hasBoardColumns && columns && (
-					<ColumnGapWarning
+				{hasBoardColumns && columns && (
+					<BoardGapWarning
 						columns={columns}
 						onUpdateColumn={actions.onUpdateColumn}
+						inheritingProject={project !== undefined && !columns[0].projectId}
+						readOnly={settingsReadOnly !== undefined}
+						onSetUpColumns={onSetUpColumns}
 					/>
 				)}
 
@@ -251,6 +258,7 @@ export function BoardPageSurface({
 							}
 							onCreateOpened={consumeCreateTarget}
 							onSetUpColumns={project ? onSetUpColumns : undefined}
+							settingsReadOnly={settingsReadOnly}
 						/>
 					)}
 					{activeWorkspaceId !== null && boardViewMode === "list" && (
