@@ -28,8 +28,17 @@ vi.mock("../api", async () =>
 	(await import("../shared/apiMock.test-support")).apiModuleMock(),
 );
 vi.mock("../features/board", () => ({
-	SubtaskCardSections: ({ cardId }: { cardId: number }) => (
-		<p>Sections of {cardId}</p>
+	SubtaskCardSections: ({
+		cardId,
+		children,
+	}: {
+		cardId: number;
+		children?: React.ReactNode;
+	}) => (
+		<>
+			<p>Sections of {cardId}</p>
+			{children}
+		</>
 	),
 	useBoard: () => mockBoard,
 }));
@@ -153,6 +162,7 @@ afterEach(() => {
 it("shows everything of the Task and offers no change", async () => {
 	const title = await open();
 	await screen.findByText(/^Old site is archived/);
+	fireEvent.click(await screen.findByText("Linked tasks (1)"));
 	await screen.findByText("Pick a name");
 	await screen.findByText("First draft");
 	await screen.findByText("Sinta");
