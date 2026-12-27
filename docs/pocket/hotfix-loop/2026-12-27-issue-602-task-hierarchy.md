@@ -55,3 +55,13 @@ make test-focused WORKSPACE=client FILE=<suite> and make check
       Tests  27 passed (27)
 Feature module check passed.
 Ardia prdemo PD-5: description 28px, Linked tasks (0) and Activity closed, click opened only Linked tasks. Status choices inside viewport. Typecheck passed.
+
+### C4 DONE f79fb452, advances AC2 and AC3, approved round 1
+User amendment: “Setuju, naikkan jadi 17 file dan lanjut sampai verifikasi selesai”. Limit now 17 files, other limits unchanged.
+Focused repro: Unable to find an element with the text: Pick a name. 1 failed | 2 passed (3).
+- Update only the SubtaskCardSections mock in TaskDetail.archived.test.tsx to render children alongside the section marker.
+- Expand Linked tasks (1) before checking the archived link and keep all read-only assertions.
+- Verify with make test-focused for the archive suite, make check, typecheck and full gate.
+make test-focused WORKSPACE=client FILE=src/layout/TaskDetail.archived.test.tsx, make check and make typecheck
+      Tests  3 passed (3)
+Feature module check passed.
