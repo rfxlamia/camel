@@ -47,3 +47,10 @@ export function planningGroups(
 		items: planningItems(items, projectId, sprint?.id ?? null),
 	}));
 }
+
+export function openSprints(sprints: TrackerSprint[]) {
+	return [
+		...sprints.filter((sprint) => sprint.state === "running"),
+		...sprints.filter((sprint) => sprint.state === "planned"),
+	];
+}

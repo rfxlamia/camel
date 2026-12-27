@@ -11,7 +11,7 @@ import { EstimateAskDialog } from "./EstimateAskDialog";
 import { focusPage } from "./focusPage";
 import { failureStatus, isVersionConflict } from "./projectSaveError";
 import { SprintStartDialog } from "./SprintStartDialog";
-import { planningItems } from "./sprintPlanning";
+import { openSprints, planningItems } from "./sprintPlanning";
 import { TrackerPlanningGroups } from "./TrackerPlanningGroups";
 import { TrackerRunningSprintFigures } from "./TrackerRunningSprintFigures";
 import { TrackerSprintDeleteDialog } from "./TrackerSprintDeleteDialog";
@@ -84,14 +84,7 @@ export function TrackerSprintsPanel({
 	const enabled = project.sprintsEnabled ?? false;
 	const canManage = project.canManage ?? false;
 	// Those on screen may be from before planning was turned off.
-	const open = enabled
-		? sprints
-				.filter((sprint) => sprint.state !== "ended")
-				.sort(
-					(a, b) =>
-						Number(b.state === "running") - Number(a.state === "running"),
-				)
-		: [];
+	const open = enabled ? openSprints(sprints) : [];
 	const running = open.some((sprint) => sprint.state === "running");
 	/** Also once it has ended: its dialog tells. */
 	const ending = sprints.find((sprint) => sprint.id === endingId);
