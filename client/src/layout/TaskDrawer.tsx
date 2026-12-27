@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { ModalDialog } from "../shared/ModalDialog";
 import { ToastHost } from "../shared/Toast";
-import { isOverPage, searchWithTask } from "../shared/taskLink";
+import {
+	isOverPage,
+	searchWithTask,
+	useCloseRequests,
+} from "../shared/taskLink";
 import TaskDetail from "./TaskDetail";
 
 /** One task beside the page the member is on (#600). */
@@ -13,15 +17,29 @@ export default function TaskDrawer({ taskKey }: { taskKey: string }) {
 	locationRef.current = location;
 	/** A close is on its way; a second one would leave the page underneath. */
 	const closingRef = useRef(false);
+	/** What waits for the drawer to be gone. */
+	const thenRef = useRef<(() => void) | null>(null);
 	const [actions, setActions] = useState<HTMLElement | null>(null);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once per navigation.
 	useEffect(() => {
 		closingRef.current = false;
+		thenRef.current = null;
 	}, [location]);
+
+	// Runs before the cleanup of the parts inside, so `stay` can't clear it.
+	useEffect(
+		() => () => {
+			const then = thenRef.current;
+			thenRef.current = null;
+			then?.();
+		},
+		[],
+	);
 
 	const stay = useCallback(() => {
 		closingRef.current = false;
+		thenRef.current = null;
 	}, []);
 
 	const close = useCallback(() => {
@@ -35,6 +53,15 @@ export default function TaskDrawer({ taskKey }: { taskKey: string }) {
 				{ replace: true, state },
 			);
 	}, [navigate]);
+
+	const closeThen = useCallback(
+		(then: () => void) => {
+			thenRef.current = then;
+			close();
+		},
+		[close],
+	);
+	useCloseRequests(closeThen);
 
 	const rename = useCallback(
 		(key: string) => {

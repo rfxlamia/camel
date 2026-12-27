@@ -10,6 +10,7 @@ import {
 import { taskPath, useTaskLink } from "../../shared/taskLink";
 import { formatDateRange } from "../../shared/trackerUtils";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { workItemSourcePath } from "../../shared/workItemPath";
 import { ExpandedSubtasks } from "./SubtaskRows";
 import { UnifiedListMetadata } from "./UnifiedListMetadata";
 import type { SubtaskSource } from "./useSubtasks";
@@ -41,9 +42,7 @@ export function UnifiedListRow({
 			className="flex min-w-0 flex-wrap items-center gap-1 hover:bg-subtle @2xl:flex-nowrap @2xl:gap-2"
 		>
 			<Link
-				{...(cardPanel && item.source === "board" && !item.parent
-					? { to: `/board/card/${item.id}` }
-					: taskLink(taskPath(item.key)))}
+				{...taskLink(cardPanel ? workItemSourcePath(item) : taskPath(item.key))}
 				className="flex min-w-0 flex-1 items-center gap-2 px-3 @max-2xl:basis-[calc(100%-6rem)] py-3 text-sm focus-visible:outline-focus"
 			>
 				<span className="max-w-[40%] shrink-0 truncate text-xs text-muted @2xl:min-w-14">

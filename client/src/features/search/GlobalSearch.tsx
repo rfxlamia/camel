@@ -6,7 +6,7 @@ import {
 	SETTINGS_ITEM,
 	visibleNav,
 } from "../../layout/sidebar/navItems";
-import { useOpenTask, useTaskLink } from "../../shared/taskLink";
+import { closeTaskThen, useOpenTask, useTaskLink } from "../../shared/taskLink";
 import { Input } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { useSettingsModal } from "../settings";
@@ -104,17 +104,25 @@ export function GlobalSearch() {
 	}, []);
 	const choose = (row: Row) => {
 		if (row.href === SETTINGS_ITEM.to) {
-			// Settings is a modal over this page, not a route. Skip close():
-			// its focus restore would run after the modal took focus.
 			// An opener inside a dismissed dialog is hidden or gone: use <main>.
 			const openerDialog = opener.current?.closest("dialog") ?? null;
 			const openerDismissed =
 				openerDialog !== null && openerDialog !== dialog.current;
-			dismissOtherDialogs(dialog.current);
+			const show = () => {
+				dismissOtherDialogs(dialog.current);
+				openSettings("profile", {
+					returnFocusTo: focusTarget(openerDismissed ? null : opener.current),
+				});
+			};
+			// A task drawer may first ask about its draft (#600).
+			if (closeTaskThen(show)) {
+				close();
+				return;
+			}
+			// Settings is a modal over this page, not a route. Skip close():
+			// its focus restore would run after the modal took focus.
+			show();
 			setOpen(false);
-			openSettings("profile", {
-				returnFocusTo: focusTarget(openerDismissed ? null : opener.current),
-			});
 			return;
 		}
 		openTask(row.href);

@@ -5,6 +5,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import {
 	createMemoryRouter,
@@ -14,9 +15,9 @@ import {
 	useBlocker,
 	useLocation,
 } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { board, mockBoard } = vi.hoisted(() => {
+const { board, mockBoard, focusSession, openSettings } = vi.hoisted(() => {
 	const board = { emit: (_event: unknown) => {} };
 	const mockBoard = {
 		refreshTrackerList: () => {},
@@ -27,7 +28,12 @@ const { board, mockBoard } = vi.hoisted(() => {
 			return () => {};
 		},
 	};
-	return { board, mockBoard };
+	const focusSession = {
+		session: null as object | null,
+		focus: vi.fn(),
+		switchTo: vi.fn(),
+	};
+	return { board, mockBoard, focusSession, openSettings: vi.fn() };
 });
 vi.mock("../api", async () =>
 	(await import("../shared/apiMock.test-support")).apiModuleMock(),
@@ -42,16 +48,32 @@ vi.mock("../features/board", () => ({
 	useBoard: () => mockBoard,
 }));
 vi.mock("../features/starred", () => ({ StarButton: () => null }));
-vi.mock("../features/focus", () => ({ default: () => null }));
+vi.mock("../features/focus/FocusSessionContext", () => ({
+	useFocusSession: () => ({ ...focusSession }),
+}));
+vi.mock("../features/settings", () => ({
+	useSettingsModal: () => ({ openSettings }),
+}));
+vi.mock("../features/search/useSearchResults", () => ({
+	useSearchResults: () => ({ rows: [], loading: false, error: false }),
+}));
 vi.mock("../shared/WorkspaceContext", () => ({
-	useWorkspace: () => ({ activeWorkspaceId: 7, user: { id: 1 } }),
+	useWorkspace: () => ({
+		activeWorkspaceId: 7,
+		activeWorkspace: { name: "Demo" },
+		focusModeEnabled: true,
+		user: { id: 1 },
+	}),
 }));
 vi.mock("../shared/ToastContext", () => ({
 	useShowToast: () => () => {},
 	useToastState: () => ({ message: "Saved", type: "success" }),
 }));
 
+import { ApiError } from "../api";
+import { GlobalSearch } from "../features/search";
 import { apiMock, resetApiMock } from "../shared/apiMock.test-support";
+import { makeFocusSession } from "../shared/focusFixtures.test-support";
 import {
 	openTaskKey,
 	taskPath,
@@ -91,7 +113,10 @@ function Layout() {
 	return (
 		<>
 			<output data-testid="at">{pathname + search}</output>
-			<Outlet />
+			<main>
+				<Outlet />
+			</main>
+			<GlobalSearch />
 			{key && <TaskDrawer taskKey={key} />}
 		</>
 	);
@@ -130,7 +155,25 @@ const edit = async () =>
 const question = () =>
 	screen.findByRole("dialog", { name: "Leave with unsaved changes?" });
 
+const answer = (name: "Keep editing" | "Discard changes") =>
+	fireEvent.click(screen.getByRole("button", { name }));
+async function searchSettings() {
+	fireEvent.keyDown(window, { key: "k", metaKey: true });
+	const input = await screen.findByRole("combobox", { name: /Search tasks/ });
+	fireEvent.change(input, { target: { value: "settings" } });
+	await screen.findByRole("option", { name: /Settings/ });
+	fireEvent.keyDown(input, { key: "Enter" });
+}
+const clickFocus = () =>
+	act(async () =>
+		fireEvent.click(screen.getByRole("button", { name: "Focus on this task" })),
+	);
+
 beforeEach(() => {
+	focusSession.session = null;
+	focusSession.focus.mockReset().mockResolvedValue(undefined);
+	focusSession.switchTo.mockReset().mockResolvedValue(undefined);
+	openSettings.mockReset();
 	apiMock.getWorkItem.mockImplementation(async (_ws: number, key: string) =>
 		makeWorkItem({
 			status,
@@ -368,4 +411,163 @@ it("shows toasts above the page, inside the drawer", async () => {
 	expect(screen.getByRole("dialog").contains(screen.getByText("Saved"))).toBe(
 		true,
 	);
+});
+
+describe("Settings from search over the drawer (#600)", () => {
+	it("opens once the drawer is gone", async () => {
+		await openFromPlanning();
+		const openedAt: unknown[] = [];
+		openSettings.mockImplementation(() => openedAt.push(at()));
+		await searchSettings();
+		await waitFor(() => expect(openedAt).toEqual([PLANNING]));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		// The link in the page gets focus back, unless it is gone by then.
+		const [, options] = openSettings.mock.calls[0];
+		expect(options.returnFocusTo.isConnected).toBe(true);
+	});
+
+	it("asks first: staying never opens it, discarding does", async () => {
+		await openFromPlanning();
+		await edit();
+		await searchSettings();
+		await question();
+		expect(openSettings).not.toHaveBeenCalled();
+		answer("Keep editing");
+		await title("Mine");
+		clickClose();
+		await question();
+		answer("Discard changes");
+		await waitFor(() => expect(at()).toBe(PLANNING));
+		expect(openSettings).not.toHaveBeenCalled();
+
+		fireEvent.click(screen.getByRole("link", { name: "Open CK-1" }));
+		await edit();
+		await searchSettings();
+		await question();
+		answer("Discard changes");
+		await waitFor(() => expect(openSettings).toHaveBeenCalledTimes(1));
+		expect(at()).toBe(PLANNING);
+	});
+
+	it("forgets it when the page below moves while it asks", async () => {
+		const router = start(["/board/card/5?task=CK-1"]);
+		await edit();
+		await searchSettings();
+		await question();
+		await act(() => router.navigate("/board?task=CK-1", { replace: true }));
+		clickClose();
+		await question();
+		answer("Discard changes");
+		await waitFor(() => expect(at()).toBe("/board"));
+		expect(openSettings).not.toHaveBeenCalled();
+	});
+});
+
+describe("Focus on this task from the drawer (#600)", () => {
+	const active = () =>
+		new ApiError(
+			"Another task is in focus.",
+			409,
+			"session_active",
+			undefined,
+			undefined,
+			makeFocusSession(),
+		);
+
+	it("starts at once without a draft", async () => {
+		await openFromPlanning();
+		await clickFocus();
+		expect(focusSession.focus).toHaveBeenCalledWith({
+			source: "tracker",
+			taskId: 1,
+		});
+		await waitFor(() => expect(at()).toBe("/focus"));
+	});
+
+	it("asks before it starts, and starts nothing when the member stays", async () => {
+		await openFromPlanning();
+		await edit();
+		await clickFocus();
+		await question();
+		expect(focusSession.focus).not.toHaveBeenCalled();
+		answer("Keep editing");
+		await title("Mine");
+		expect(focusSession.focus).not.toHaveBeenCalled();
+
+		await clickFocus();
+		await question();
+		await act(async () => answer("Discard changes"));
+		expect(focusSession.focus).toHaveBeenCalledTimes(1);
+		await waitFor(() => expect(at()).toBe("/focus"));
+	});
+
+	it("asks too when this task is already in focus", async () => {
+		focusSession.session = { source: "tracker", taskId: 1 };
+		await openFromPlanning();
+		await edit();
+		await clickFocus();
+		await question();
+		await act(async () => answer("Discard changes"));
+		await waitFor(() => expect(at()).toBe("/focus"));
+		expect(focusSession.focus).not.toHaveBeenCalled();
+	});
+
+	it("keeps the draft and its question when the start is refused", async () => {
+		focusSession.focus.mockRejectedValue(new Error("offline"));
+		await openFromPlanning();
+		await edit();
+		await clickFocus();
+		await question();
+		await act(async () => answer("Discard changes"));
+		await title("Mine");
+		clickClose();
+		await question();
+		expect(at()).toBe(`${PLANNING}&task=CK-1`);
+	});
+
+	it("keeps the draft when the switch is cancelled, and asks once when not", async () => {
+		focusSession.focus.mockRejectedValue(active());
+		await openFromPlanning();
+		await edit();
+		await clickFocus();
+		await question();
+		await act(async () => answer("Discard changes"));
+		const dialog = await screen.findByRole("dialog", { name: /Switch focus/ });
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: /Cancel|Keep/ }),
+		);
+		await title("Mine");
+		clickClose();
+		await question();
+		answer("Keep editing");
+
+		await clickFocus();
+		await question();
+		await act(async () => answer("Discard changes"));
+		focusSession.focus.mockResolvedValue(undefined);
+		await act(async () =>
+			fireEvent.click(
+				within(
+					await screen.findByRole("dialog", { name: /Switch focus/ }),
+				).getByRole("button", { name: /^Switch/ }),
+			),
+		);
+		await waitFor(() => expect(at()).toBe("/focus"));
+	});
+
+	it("asks for words typed while a clean start was on its way", async () => {
+		let land = () => {};
+		focusSession.focus.mockImplementation(
+			() =>
+				new Promise<void>((resolve) => {
+					land = resolve;
+				}),
+		);
+		await openFromPlanning();
+		await clickFocus();
+		await edit();
+		await act(async () => land());
+		await question();
+		expect(at()).toBe(`${PLANNING}&task=CK-1`);
+	});
 });

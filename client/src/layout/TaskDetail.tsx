@@ -24,7 +24,7 @@ import {
 } from "../shared/useCardEditingLease";
 import { useWorkspace } from "../shared/WorkspaceContext";
 import { TaskDraftFields } from "./TaskDraftFields";
-import { TaskLeaveGuard, useTaskLeave } from "./TaskLeaveGuard";
+import { TaskLeaveGuard, useAskFirst, useTaskLeave } from "./TaskLeaveGuard";
 
 /** Parts of the drawer that save on their own, without editing this task. */
 function outsideCardLease(target: EventTarget): boolean {
@@ -94,6 +94,8 @@ export default function TaskDetail({
 	};
 
 	const [commentDraft, setCommentDraft] = useState(false);
+	const hasDraft = editing.dirty || commentDraft;
+	const { ask, onLeave, question } = useAskFirst(hasDraft, guard.bypassRef);
 	const pageRef = useRef<HTMLDivElement>(null);
 
 	if (activeWorkspaceId === null) return null;
@@ -124,9 +126,8 @@ export default function TaskDetail({
 	const archived = item.projectArchived === true;
 	return (
 		<div ref={pageRef} tabIndex={-1} className="-mx-4 focus:outline-none">
-			{(editing.dirty || commentDraft) && (
-				<TaskLeaveGuard {...guard} onStay={onStay} />
-			)}
+			{hasDraft && <TaskLeaveGuard {...guard} onStay={onStay} />}
+			{question}
 			{actionsSlot &&
 				!archived &&
 				createPortal(
@@ -142,6 +143,8 @@ export default function TaskDetail({
 							source={item.source}
 							taskId={item.id}
 							taskKey={item.key}
+							beforeStart={ask}
+							onLeave={onLeave}
 						/>
 					</>,
 					actionsSlot,

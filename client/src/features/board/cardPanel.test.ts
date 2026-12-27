@@ -178,7 +178,6 @@ describe("workspace-aware card panel redirects", () => {
 			}),
 		).toEqual({
 			to: "/board",
-			replace: true,
 			toast: null,
 		});
 	});

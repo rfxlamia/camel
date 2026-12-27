@@ -1,7 +1,15 @@
-import { type RefObject, useCallback, useEffect, useRef } from "react";
+import {
+	type RefObject,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { useBlocker } from "react-router";
 import { EpicLeaveDialog } from "../features/tracker";
 import { openTaskKey } from "../shared/taskLink";
+
+const REASON = "Your changes to this task aren't saved.";
 
 /**
  * Asks before an unsaved draft goes. Render it only while there is one: the
@@ -37,7 +45,7 @@ export function TaskLeaveGuard({
 	if (blocker.state !== "blocked") return null;
 	return (
 		<EpicLeaveDialog
-			reason="Your changes to this task aren't saved."
+			reason={REASON}
 			onStay={() => {
 				blocker.reset();
 				onStay();
@@ -69,4 +77,34 @@ export function useTaskLeave(
 		[onRenamed],
 	);
 	return { guard: { bypassRef, proceedRef }, onGone, followRename };
+}
+
+/**
+ * Asks before something starts that leaves the task (#600). The draft and its
+ * guard stay until `onLeave`, as what started may still be refused.
+ */
+export function useAskFirst(draft: boolean, bypassRef: RefObject<boolean>) {
+	const [waiting, setWaiting] = useState<{ start: () => void } | null>(null);
+	const discardRef = useRef(false);
+	return {
+		ask: (start: () => void) => {
+			discardRef.current = false;
+			if (draft) setWaiting({ start });
+			else start();
+		},
+		onLeave: () => {
+			if (discardRef.current) bypassRef.current = true;
+		},
+		question: waiting && (
+			<EpicLeaveDialog
+				reason={REASON}
+				onStay={() => setWaiting(null)}
+				onDiscard={() => {
+					setWaiting(null);
+					discardRef.current = true;
+					waiting.start();
+				}}
+			/>
+		),
+	};
 }

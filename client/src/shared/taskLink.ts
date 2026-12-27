@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { type Location, useLocation, useNavigate } from "react-router";
 
 const TASK = "task";
@@ -45,6 +45,29 @@ function linkFrom({ pathname, search, state }: Location, href: string) {
 export function useTaskLink() {
 	const location = useLocation();
 	return (href: string) => linkFrom(location, href);
+}
+
+const CLOSE_TASK = "camel:close-task";
+
+/**
+ * Closes the open drawer and runs `then` once it is gone, which a draft can
+ * still prevent. False when there is no drawer; `then` never runs in that case.
+ */
+export const closeTaskThen = (then: () => void) =>
+	!window.dispatchEvent(
+		new CustomEvent(CLOSE_TASK, { detail: then, cancelable: true }),
+	);
+
+/** The drawer's side of `closeTaskThen`. `close` must be stable. */
+export function useCloseRequests(close: (then: () => void) => void) {
+	useEffect(() => {
+		const onRequest = (event: Event) => {
+			event.preventDefault();
+			close((event as CustomEvent<() => void>).detail);
+		};
+		window.addEventListener(CLOSE_TASK, onRequest);
+		return () => window.removeEventListener(CLOSE_TASK, onRequest);
+	}, [close]);
 }
 
 /** For what is no link: opens an address like `useTaskLink` does. Stable. */

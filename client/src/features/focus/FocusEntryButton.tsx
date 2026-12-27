@@ -7,6 +7,10 @@ export type FocusEntryButtonProps = {
 	source: WorkItemSource;
 	taskId: number;
 	taskKey?: string | null;
+	/** Decides whether and when `start` runs, for example after a question. */
+	beforeStart?: (start: () => void) => void;
+	/** Right before it goes to the Focus page. */
+	onLeave?: () => void;
 };
 
 export default function FocusEntryButton(props: FocusEntryButtonProps) {
@@ -17,10 +21,18 @@ export default function FocusEntryButton(props: FocusEntryButtonProps) {
 	return <FocusEntryButtonInner {...props} />;
 }
 
-function FocusEntryButtonInner({ source, taskId }: FocusEntryButtonProps) {
+function FocusEntryButtonInner({
+	source,
+	taskId,
+	beforeStart = (start) => start(),
+	onLeave,
+}: FocusEntryButtonProps) {
 	const navigate = useNavigate();
 	const { choose, pending, dialog } = useFocusTaskChoice({
-		onOpened: () => navigate("/focus"),
+		onOpened: () => {
+			onLeave?.();
+			navigate("/focus");
+		},
 	});
 
 	return (
@@ -28,7 +40,7 @@ function FocusEntryButtonInner({ source, taskId }: FocusEntryButtonProps) {
 			<button
 				type="button"
 				disabled={pending}
-				onClick={() => void choose(source, taskId)}
+				onClick={() => beforeStart(() => void choose(source, taskId))}
 				className="rounded-full border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
 			>
 				Focus on this task

@@ -5,6 +5,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetCardVersions } from "../../shared/cardVersionRegistry";
@@ -113,6 +114,23 @@ describe("SubtaskCardSections", () => {
 		fireEvent.click(screen.getByRole("button", { name: /^Delete( image)?$/ }));
 		await screen.findByText("No images attached yet.");
 		expect(api.deleteCardAttachment).toHaveBeenCalledWith(7, 8, 31);
+	});
+
+	it("tells its owner about a started comment (#600)", async () => {
+		const onCommentDraft = vi.fn();
+		render(
+			<SubtaskCardSections
+				workspaceId={7}
+				cardId={8}
+				onCommentDraft={onCommentDraft}
+			/>,
+		);
+		const region = await screen.findByRole("region", { name: "Comments" });
+		const comment = within(region).getByRole("textbox");
+		fireEvent.change(comment, { target: { value: "Almost" } });
+		expect(onCommentDraft).toHaveBeenLastCalledWith(true);
+		fireEvent.change(comment, { target: { value: "" } });
+		expect(onCommentDraft).toHaveBeenLastCalledWith(false);
 	});
 
 	it("offers a retry when the first load fails", async () => {
