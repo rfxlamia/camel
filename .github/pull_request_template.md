@@ -19,7 +19,6 @@ Closes #
 ## Checklist
 
 - [ ] Every acceptance criterion in the linked issue is met, or the remaining ones are listed above
-- [ ] PR stays at 20 files or fewer
 - [ ] UI change: follows the [creative brief](../docs/pocket/rule/creative-brief.md) and has before/after screenshots
 - [ ] Schema change: written with the `db-migration` skill and applied with `make db-migrate` on an own-DB worktree
 - [ ] Board/tracker seam files: ADR [work items single table](../docs/pocket/adr/2026-12-work-items-single-table.md) has been read

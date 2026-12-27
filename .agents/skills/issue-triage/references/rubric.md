@@ -58,14 +58,14 @@ Estimate from the verified code paths (R5), not from the title.
 |---|---|---|
 | **S** | One behaviour; about 1–5 files; no schema change; AC fits in 1–3 lines | `pocketto:hotfix` |
 | **M** | AC is clear but has 4+ criteria or several vertical slices; or 6–20 files; or one schema change with a clear design | `pocketto:hotfix-in-loop` |
-| **L** | Several features or surfaces; open design questions; cross-module changes; more than one PR of 20 files | `pocketto:pocket-pitching` when the problem is unclear, otherwise `pocketto:pocket-grinding` |
-| epic | Already labelled `epic`, or L with independent deliverables | Split into sub-issues, one per shippable slice, each triaged on its own |
+| **L** | Several features or surfaces; open design questions; cross-module changes; more than one PR | `pocketto:pocket-pitching` when the problem is unclear, `pocketto:pocket-grinding` when questions are open for the user, otherwise `pocketto:hotfix-in-loop`. It stays one issue, delivered in increments the user can see (see Before the loop in `AGENTS.md`) |
+| epic | Already labelled `epic` | Split into sub-issues, one per shippable slice, each triaged on its own |
 | umbrella | A checklist of independent follow-ups that says "split when work starts" (for example a perf follow-up list) | Treat as an epic without the label: triage the umbrella once, then triage each item when it is split out. Do not size the umbrella as a whole |
 
 Overrides:
 
 - A bug with unknown root cause routes to `pocketto:bug-hunting` first, whatever its size. Re-size after the root cause is confirmed.
-- An issue whose spec already exists under `docs/pocket/spec/` skips pitching and grinding and routes to `pocketto:pocket-planning` with that spec. Name the spec path in the triage comment.
+- An issue whose spec already exists under `docs/pocket/spec/` skips pitching and grinding and routes to `pocketto:hotfix-in-loop` with that spec. Name the spec path in the triage comment.
 - A size S item that carries `schema` or `seam` is at least M.
 - A doc-only or config-only change stays S even when it touches many files.
 

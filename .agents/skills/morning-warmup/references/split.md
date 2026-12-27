@@ -4,7 +4,7 @@
 
 Use the [triage rubric](../../issue-triage/references/rubric.md) against the full issue, discussion, linked work and code on `origin/main`. Include newly triaged issues and previously classified trackers. Leave pending triage to Step 3.
 
-- Split an epic or L issue when it contains at least two distinct outcomes that can ship and be verified separately. Respect explicit timing such as "split when work starts" on an umbrella.
+- Never split an L issue: it is delivered in increments inside the same issue (see Before the loop in `AGENTS.md`). Split an epic or umbrella when it contains at least two distinct outcomes that can ship and be verified separately. Respect explicit timing such as "split when work starts" on an umbrella.
 - Keep a single large outcome on its existing route. File count alone does not justify a split. Keep implementation steps and tests with their outcome. For example, CSV export and CSV import may ship separately. The export endpoint, download button and export tests belong together.
 - Skip close candidates, active implementation PRs and security issues. Route unknown bug causes to bug hunting first. Put missing information and unresolved product choices in bucket 4 with the exact question.
 
