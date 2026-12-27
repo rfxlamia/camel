@@ -108,4 +108,18 @@ Rule: on every page but the workspace Board, List and Timeline, a task with a ke
 - 2026-12-27 e2e on a production build and a throwaway database, before C3. All pass in estimates, sprints, subtasks, convert (3 files), focus-picker, custom-columns, my-work-status, collaboration and card-details-reveal. Only expectations of the old page fail: `board-filters` (2 of 22 tests), `timeline` (1 of 6), `dashboard-item-titles` (4 of 4), `planning-epics` (2 of 7).
 - 2026-12-27 Paused before C3 at 87 changed files. C3 needs 5 more (`AppHeader` and those 4 e2e files), 92 in all, and `form-controls-audit.md` still names the old page; this passes the limit of 90. Asked the user. Subagents used: 7 of 18.
 
+- 2026-12-27 The user raised the file limit from 90 to 100 ("Boleh, lanjut"). The other limits stand.
+
+### C3 plan, round 2
+
+1. **Header.** `AppHeader.tsx` loses `TRACKER_DETAIL`, its `/tracker/` branch and the `ListTodo` import. `AppLayout.test.tsx`: the `/tracker/CA-1` case goes; its two test pages `/tracker/p1` and `/tracker/p2` (own crumbs, own leading tile) move under `/projects/` with the tint of Projects.
+2. **e2e, only the expectations that a run on a production build showed to fail.**
+   - `board-filters`: line 1042 waits for `task=KEY` on the Timeline's own address; lines 1237 and 1242 wait for `${projectBoard}&task=KEY`. Back returns as before.
+   - `timeline`: line 486 waits for `task=KEY` on the project's address.
+   - `serial/dashboard-item-titles`: the link of an item is `/dashboard?task=KEY`.
+   - `serial/planning-epics`: the status is picked inside the dialog named by the task's key, because the Epic drawer below has a "Done" option too. After it, the Epic drawer is still open and shows "2 of 2 tasks" by itself; the test asserts that instead of opening it again.
+3. **Words.** `SubtaskRows` no longer says "detail page"; `form-controls-audit.md` names `layout/TaskDraftFields.tsx`.
+4. The routes `/tracker`, `/tracker/p/:id` and `/tracker/:key` stay as redirects; tests that visit `/tracker/KEY` stay as cover for old links.
+5. **Verify.** Client suite, `make check`, type check; the four e2e files plus `estimates`, `sprints` and `subtasks` against a production build and a throwaway database; browser: a task on Team and one in the Inbox (rest of AC1).
+
 ## Amendments
