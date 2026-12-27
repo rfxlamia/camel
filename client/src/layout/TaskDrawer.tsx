@@ -81,7 +81,13 @@ export default function TaskDrawer({ taskKey }: { taskKey: string }) {
 			placement="right"
 			wide
 			onClose={close}
-			actions={<div ref={setActions} className="flex items-center gap-1.5" />}
+			actions={
+				<div
+					data-task-actions
+					ref={setActions}
+					className="flex items-center gap-1.5"
+				/>
+			}
 		>
 			<TaskDetail
 				key={taskKey}

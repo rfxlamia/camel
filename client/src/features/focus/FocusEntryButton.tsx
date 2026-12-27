@@ -38,6 +38,7 @@ function FocusEntryButtonInner({
 	return (
 		<>
 			<button
+				data-focus-entry
 				type="button"
 				disabled={pending}
 				onClick={() => beforeStart(() => void choose(source, taskId))}

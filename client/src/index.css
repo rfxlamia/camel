@@ -627,12 +627,16 @@ body {
 
 /* Keep inline task edits quiet until interaction. */
 :root[data-theme="pastel"]
-	[data-task-detail]
 	:is(
-		aside dl button[aria-haspopup="listbox"],
-		[data-inline-add] > input,
-		[data-inline-add] > button,
-		button[data-inline-add]
+		[data-task-actions] > [data-focus-entry],
+		[data-task-detail]
+			:is(
+				aside input[type="date"],
+				aside dl button[aria-haspopup="listbox"],
+				[data-inline-add] > input,
+				[data-inline-add] > button,
+				button[data-inline-add]
+			)
 	):not(:focus, [aria-expanded="true"], [aria-invalid="true"]) {
 	background-color: transparent;
 	border-color: transparent;
