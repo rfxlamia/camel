@@ -74,3 +74,12 @@ check:Feature module check passed.
 ~~~
 make test-focused WORKSPACE=client FILE=src/features/tracker/<suite>.test.tsx per TrackerEndedSprints, ProjectReports, TrackerPlanningPanel, TrackerSprintsPanel and TrackerPlanningGroups. make check passed.
 Ardia prdemo project, no sprints: collapsed panel, opened New epic, Escape restored focus. At 375px project width panel hidden, filter width 107px, scroll width 375px.
+
+### H2 approved round 1, advances AC1, DONE d31225ee
+Full gate: 3 failed | 4366 passed. Multiple buttons named New epic.
+- Scope the Planning pick helper to the Filter by epic dialog using within before selecting the requested button.
+- Preserve assertions for create, edit and project switching, with no production changes.
+- Verify via focused TrackerProjectPage, make check and full gate.
+make test-focused WORKSPACE=client FILE=src/pages/TrackerProjectPage.test.tsx and make check
+      Tests  196 passed (196)
+Feature module check passed.
