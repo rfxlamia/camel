@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { EpicFilter } from "./EpicFilter";
 import { EstimatesAsked } from "./EstimatesAsked";
+import { PlanningEpicPanel } from "./PlanningEpicPanel";
 import { PlanningFilterButton } from "./PlanningFilterButton";
 import { TrackerEndedSprints } from "./TrackerEndedSprints";
 import { type EpicPanel, TrackerEpicPanels } from "./TrackerEpicPanels";
@@ -57,7 +58,8 @@ export function TrackerPlanningPanel({
 		people,
 	});
 	const [panel, setPanel] = useState<EpicPanel | null>(null);
-	/** Opens every Epic dialog, and gets the focus back from it. */
+	const createRef = useRef<HTMLButtonElement>(null);
+	const [fromPanel, setFromPanel] = useState(false);
 	const filterRef = useRef<HTMLButtonElement>(null);
 	const epicsById = useMemo(
 		() => new Map(projectEpics.epics.map((epic) => [epic.id, epic])),
@@ -88,56 +90,71 @@ export function TrackerPlanningPanel({
 				/>
 				<div ref={setToolbar} className="empty:hidden" />
 			</div>
-			<div className="col-span-full flex min-w-0 flex-col gap-3 self-stretch px-4 pb-6 md:px-6">
-				<EstimatesAsked
-					workspaceId={workspaceId}
-					project={project}
+			<div className="col-span-full flex min-w-0 gap-4 self-stretch px-4 pb-6 md:px-6">
+				<PlanningEpicPanel
+					epics={projectEpics}
 					items={items}
-					onReload={onReload}
-				/>
-				{/* Also while planning is off: it tells whoever has a sprint open. */}
-				<TrackerSprintsPanel
-					toolbar={toolbar}
-					workspaceId={workspaceId}
-					project={project}
-					projectSprints={projectSprints}
-					items={items}
-					statuses={statuses}
-					epics={epicsById}
 					filter={filter}
-					onMoveTask={onMoveTask}
-					onReload={onReload}
-					onAddTask={addTask}
+					createRef={createRef}
+					onCreate={() => {
+						setFromPanel(true);
+						setPanel({ kind: "create" });
+					}}
 				/>
-				{!project.sprintsEnabled && (
-					<TrackerOpenTasks
+				<div className="flex min-w-0 flex-1 flex-col gap-3">
+					<EstimatesAsked
+						workspaceId={workspaceId}
 						project={project}
-						itemsByPhase={itemsByPhase}
+						items={items}
+						onReload={onReload}
+					/>
+					{/* Also while planning is off: it tells whoever has a sprint open. */}
+					<TrackerSprintsPanel
+						toolbar={toolbar}
+						workspaceId={workspaceId}
+						project={project}
+						projectSprints={projectSprints}
+						items={items}
 						statuses={statuses}
 						epics={epicsById}
 						filter={filter}
-						onAddTask={() => addTask(null)}
+						onMoveTask={onMoveTask}
+						onReload={onReload}
+						onAddTask={addTask}
 					/>
-				)}
-				<TrackerEndedSprints
-					workspaceId={workspaceId}
-					sprints={projectSprints.sprints}
-					estimatesOn={project.timeEstimatesEnabled ?? false}
-				/>
-				<TrackerEpicPanels
-					workspaceId={workspaceId}
-					project={project}
-					projects={projects}
-					itemsByPhase={itemsByPhase}
-					statuses={statuses}
-					epics={projectEpics}
-					filter={filter}
-					panel={panel}
-					onPanel={setPanel}
-					onAddTask={(epicId) => onAddTask(null, epicId)}
-					onReload={onReload}
-					returnFocusRef={filterRef}
-				/>
+					{!project.sprintsEnabled && (
+						<TrackerOpenTasks
+							project={project}
+							itemsByPhase={itemsByPhase}
+							statuses={statuses}
+							epics={epicsById}
+							filter={filter}
+							onAddTask={() => addTask(null)}
+						/>
+					)}
+					<TrackerEndedSprints
+						workspaceId={workspaceId}
+						sprints={projectSprints.sprints}
+						estimatesOn={project.timeEstimatesEnabled ?? false}
+					/>
+					<TrackerEpicPanels
+						workspaceId={workspaceId}
+						project={project}
+						projects={projects}
+						itemsByPhase={itemsByPhase}
+						statuses={statuses}
+						epics={projectEpics}
+						filter={filter}
+						panel={panel}
+						onPanel={(next) => {
+							if (!next) setFromPanel(false);
+							setPanel(next);
+						}}
+						onAddTask={(epicId) => onAddTask(null, epicId)}
+						onReload={onReload}
+						returnFocusRef={fromPanel ? createRef : filterRef}
+					/>
+				</div>
 			</div>
 		</>
 	);

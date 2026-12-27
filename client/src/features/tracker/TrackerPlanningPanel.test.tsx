@@ -152,9 +152,13 @@ describe("Planning without sprints (#602)", () => {
 		open(listed);
 		expect(tasks()).toEqual(["CA-2", "CA-1", "CA-5"]);
 		screen.getByText("3 tasks");
-		// The Epics have no list of their own here.
+		// The task list still contains only the two matching rows.
 		await waitFor(() =>
-			expect(screen.getAllByText("Checkout")).toHaveLength(2),
+			expect(
+				within(screen.getByRole("region", { name: "Open tasks" })).getAllByText(
+					"Checkout",
+				),
+			).toHaveLength(2),
 		);
 		expect(screen.queryByRole("region", { name: /CA-40/ })).toBeNull();
 	});
@@ -318,7 +322,9 @@ describe("TrackerPlanningPanel details", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Close" }));
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-		screen.getByText("Fast checkout");
+		within(screen.getByRole("region", { name: "Open tasks" })).getByText(
+			"Fast checkout",
+		);
 		expect(apiMock.updateTrackerEpic).toHaveBeenCalledWith(7, 40, {
 			version: 1,
 			title: "Fast checkout",
@@ -486,4 +492,32 @@ describe("TrackerPlanningPanel Epic filter (#602)", () => {
 		const [, , first] = await screen.findAllByRole("checkbox");
 		expect(first.getAttribute("aria-label")).toContain("Search");
 	});
+});
+
+it("shares Epic choices with the picker and keeps filters when folded", async () => {
+	stored.push(
+		...Array.from({ length: 99 }, (_, i) =>
+			makeEpic({ id: 100 + i, title: "Epic " + i }),
+		),
+	);
+	open(
+		[task(1, todo), task(2, done), task(3, todo, { epicId: null })],
+		"/?status=1",
+	);
+	const panel = within(screen.getByRole("complementary", { name: "Epics" }));
+	await panel.findByText("Epic 98");
+	panel.getByText("1/2");
+	fireEvent.click(panel.getByText("Checkout"));
+	expect(trigger().textContent).toBe("Checkout");
+	expect(tasks()).toEqual(["CA-1"]);
+	click("Collapse epics");
+	expect(trigger().textContent).toBe("Checkout");
+	click("Expand epics");
+	fireEvent.click(panel.getByText("All epics"));
+	expect(tasks()).toEqual(["CA-1", "CA-3"]);
+	const add = panel.getByRole("button", { name: "New epic" });
+	fireEvent.click(add);
+	await screen.findByRole("dialog", { name: "New epic" });
+	click("Close");
+	expect(document.activeElement).toBe(add);
 });
