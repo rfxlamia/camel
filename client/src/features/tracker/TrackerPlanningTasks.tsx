@@ -26,14 +26,16 @@ export function TrackerPlanningTasks({
 	/** One row for each Task that the filter leaves. */
 	children: ReactNode;
 }) {
+	const populated = Children.count(children) > 0;
+	const emptyBacklog = !populated && !hidden && name === "No sprint";
 	return (
-		<div className="px-3 pt-2 pb-2.5 md:px-4">
-			{Children.count(children) > 0 ? (
+		<div className="px-3 py-1 md:px-4">
+			{populated ? (
 				<>
 					<PlanningColumnLabels showEstimate={showEstimates} />
 					<ul className="flex flex-col">{children}</ul>
 				</>
-			) : (
+			) : emptyBacklog ? null : (
 				<p className="text-muted text-sm">
 					{hidden ? "No matching tasks" : emptyText}
 				</p>
@@ -42,10 +44,19 @@ export function TrackerPlanningTasks({
 				type="button"
 				aria-label={`Add task to ${name}`}
 				onClick={onAddTask}
-				className={`${buttonGhostClass} mt-2 any-pointer-coarse:min-h-11`}
+				className={`${buttonGhostClass} any-pointer-coarse:min-h-11`}
 			>
-				<Plus size={14} aria-hidden />
-				Add task
+				{emptyBacklog ? (
+					<span>
+						<span className="font-normal text-muted">Drop tasks here or </span>
+						add a task
+					</span>
+				) : (
+					<>
+						<Plus size={14} aria-hidden />
+						Add task
+					</>
+				)}
 			</button>
 		</div>
 	);

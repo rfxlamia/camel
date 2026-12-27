@@ -1,12 +1,13 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical } from "lucide-react";
-import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Clock, GripVertical, Layers, UserPlus } from "lucide-react";
+
+import { Link, useNavigate } from "react-router";
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { EpicMark } from "./EpicList";
 import { EstimateNote } from "./EstimateNote";
+import { itemEstimate } from "./estimateTime";
 import { PlanningMenuButton } from "./PlanningMenuButton";
 import type { PlanningChoice } from "./TrackerPlanningMenu";
 import type { TrackerEpic, TrackerVocabulary, WorkItem } from "./trackerTypes";
@@ -49,16 +50,6 @@ export function PlanningColumnLabels({
 	);
 }
 
-/** A cell without a value: a dash for the eye, words for a screen reader. */
-const Nothing = ({ children }: { children: ReactNode }) => (
-	<>
-		<span aria-hidden className="hidden text-muted @min-[48rem]/project:inline">
-			–
-		</span>
-		<span className="sr-only">{children}</span>
-	</>
-);
-
 interface CellProps {
 	item: WorkItem;
 	epics: ReadonlyMap<number, TrackerEpic>;
@@ -73,73 +64,104 @@ export function PlanningTaskLink({
 	statuses,
 	showEstimate,
 }: CellProps) {
+	const navigate = useNavigate();
+	const missing = showEstimate && itemEstimate(item).minutes === null;
 	const epic = item.epicId == null ? undefined : epics.get(item.epicId);
 	const names = item.assignees.map(({ displayName }) => displayName).join(", ");
 	return (
-		<Link
-			to={`/tracker/${item.key}`}
-			className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-2 py-2 text-sm hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:min-h-11 ${columns(showEstimate)}`}
+		<div
+			className={`flex min-w-0 flex-1 items-center rounded-md px-2 hover:bg-subtle ${columns(showEstimate)}`}
 		>
-			<span className="inline-flex min-w-0 items-center gap-1.5 text-muted text-xs">
-				<StatusGlyph spec={statusGlyphSpec(statuses, item.status.id)} />
-				<span className="wrap-anywhere">{item.status.name}</span>
-			</span>
-			<span className="text-muted text-xs tabular-nums">{item.key}</span>
-			<span
-				data-task-title
-				className="order-first min-w-0 basis-full text-content wrap-anywhere @min-[48rem]/project:order-none"
+			<Link
+				to={`/tracker/${item.key}`}
+				className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md py-1 text-sm focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:min-h-11 @min-[48rem]/project:col-span-full @min-[48rem]/project:row-start-1 @min-[48rem]/project:grid @min-[48rem]/project:grid-cols-subgrid`}
 			>
-				{item.title}
-			</span>
-			<span className="flex min-w-0 items-center gap-1.5 text-content text-xs">
-				<span className="sr-only">Epic:</span>
-				{item.epicId == null ? (
-					<Nothing>none</Nothing>
-				) : epic ? (
-					<>
-						<EpicMark id={epic.id} />
-						<span className="min-w-0 truncate" title={epic.title}>
-							{epic.title}
-						</span>
-					</>
-				) : (
-					// The Epics load on their own, and can fail to.
-					"…"
-				)}
-			</span>
-			{showEstimate && (
-				<span className="min-w-0">
-					<span className="sr-only">Estimate:</span>
-					<EstimateNote item={item} />
+				<span className="inline-flex min-w-0 items-center gap-1.5 text-muted text-xs">
+					<StatusGlyph spec={statusGlyphSpec(statuses, item.status.id)} />
+					<span className="wrap-anywhere">{item.status.name}</span>
 				</span>
-			)}
-			<span
-				className={`flex min-w-0 items-center gap-1.5 text-muted text-xs ${item.assignees.length > 1 ? "flex-wrap" : ""}`}
-			>
-				<span className="sr-only">Assignee:</span>
-				{item.assignees.length === 0 && <Nothing>nobody</Nothing>}
-				{item.assignees.map(({ id, displayName }) => (
-					<UserAvatar
-						key={id}
-						userId={id}
-						name={displayName}
-						size={20}
-						title={displayName}
-					/>
-				))}
-				{names && (
+				<span className="text-muted text-xs tabular-nums">{item.key}</span>
+				<span
+					data-task-title
+					className="order-first min-w-0 basis-full text-content wrap-anywhere @min-[48rem]/project:order-none"
+				>
+					{item.title}
+				</span>
+				<span className="flex min-w-0 items-center gap-1.5 text-content text-xs">
+					<span className="sr-only">Epic:</span>
+					{item.epicId == null ? (
+						<>
+							<Layers size={15} aria-hidden className="text-muted" />
+							<span className="sr-only">none</span>
+						</>
+					) : epic ? (
+						<>
+							<EpicMark id={epic.id} />
+							<span className="min-w-0 truncate" title={epic.title}>
+								{epic.title}
+							</span>
+						</>
+					) : (
+						// The Epics load on their own, and can fail to.
+						"…"
+					)}
+				</span>
+				{showEstimate && (
 					<span
 						className={
-							item.assignees.length === 1
-								? "sr-only @min-[48rem]/project:not-sr-only @min-[48rem]/project:truncate"
-								: "sr-only"
+							missing ? "hidden @min-[48rem]/project:block" : "min-w-0"
 						}
 					>
-						{names}
+						<span className="sr-only">Estimate:</span>
+						<span className={missing ? "sr-only" : undefined}>
+							<EstimateNote item={item} />
+						</span>
 					</span>
 				)}
-			</span>
-		</Link>
+				<span
+					className={`flex min-w-0 items-center gap-1.5 text-muted text-xs ${item.assignees.length > 1 ? "flex-wrap" : ""}`}
+				>
+					<span className="sr-only">Assignee:</span>
+					{item.assignees.length === 0 && (
+						<>
+							<UserPlus size={15} aria-hidden />
+							<span className="sr-only">nobody</span>
+						</>
+					)}
+					{item.assignees.map(({ id, displayName }) => (
+						<UserAvatar
+							key={id}
+							userId={id}
+							name={displayName}
+							size={20}
+							title={displayName}
+						/>
+					))}
+					{names && (
+						<span
+							className={
+								item.assignees.length === 1
+									? "sr-only @min-[48rem]/project:not-sr-only @min-[48rem]/project:truncate"
+									: "sr-only"
+							}
+						>
+							{names}
+						</span>
+					)}
+				</span>
+			</Link>
+			{missing && (
+				<button
+					type="button"
+					aria-label={`Estimate ${item.key}`}
+					title="Set estimate"
+					onClick={() => navigate(`/tracker/${item.key}#estimate`)}
+					className="relative col-start-5 row-start-1 -ml-2 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-primary-100 hover:text-link focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:size-11"
+				>
+					<Clock size={15} aria-hidden />
+				</button>
+			)}
+		</div>
 	);
 }
 

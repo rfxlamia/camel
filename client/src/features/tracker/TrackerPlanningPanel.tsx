@@ -50,6 +50,7 @@ export function TrackerPlanningPanel({
 	onMoveTask,
 	onReload,
 }: Props) {
+	const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
 	const people = usePlanningPeople(items);
 	const filter = usePlanningFilter(project.id, projectEpics, {
 		statuses,
@@ -68,7 +69,7 @@ export function TrackerPlanningPanel({
 	return (
 		<>
 			{/* Beside the view switch, or under it on a narrow page. */}
-			<div className="flex min-w-0 gap-2 px-4 pb-3 @min-[48rem]/project:justify-end @min-[48rem]/project:py-3 md:px-6">
+			<div className="flex min-w-0 flex-wrap items-center gap-2 px-4 pb-3 @min-[48rem]/project:justify-end @min-[48rem]/project:py-3 md:px-6">
 				<EpicFilter
 					epics={projectEpics}
 					filter={filter}
@@ -85,6 +86,7 @@ export function TrackerPlanningPanel({
 					statuses={statuses}
 					people={people.people}
 				/>
+				<div ref={setToolbar} className="empty:hidden" />
 			</div>
 			<div className="col-span-full flex min-w-0 flex-col gap-3 self-stretch px-4 pb-6 md:px-6">
 				<EstimatesAsked
@@ -95,6 +97,7 @@ export function TrackerPlanningPanel({
 				/>
 				{/* Also while planning is off: it tells whoever has a sprint open. */}
 				<TrackerSprintsPanel
+					toolbar={toolbar}
 					workspaceId={workspaceId}
 					project={project}
 					projectSprints={projectSprints}

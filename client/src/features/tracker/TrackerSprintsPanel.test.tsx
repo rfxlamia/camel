@@ -151,7 +151,7 @@ describe("sprints on Planning", () => {
 			list
 				.getAllByRole("heading", { level: 3 })
 				.map((heading) => heading.textContent),
-		).toEqual(["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4", "No sprint"]);
+		).toEqual(["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4", "Backlog"]);
 		expect(list.getByText("Pay in one step")).toBeTruthy();
 		expect(list.getByText("No dates yet")).toBeTruthy();
 		expect(list.getByText(/^Starts .*11/)).toBeTruthy();
