@@ -923,3 +923,69 @@ describe("time estimates on Planning (#410)", () => {
 		await waitFor(() => expect(text("Sprint 1")).toContain("5h"));
 	});
 });
+
+describe("Planning quick edits", () => {
+	it("opens status separately from the task and saves a versioned change", async () => {
+		apiMock.updateWorkItem.mockImplementation(async () => {
+			items[0] = { ...items[0], status: done, version: 2 };
+			return items[0];
+		});
+		await open();
+		const trigger = screen.getByRole("button", {
+			name: "Status CA-1: Backlog",
+		});
+		expect(trigger.closest("a")).toBeNull();
+		expect(trigger.title).toBe("Backlog");
+		fireEvent.click(trigger);
+		fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+		expect(document.activeElement).toBe(trigger);
+		fireEvent.click(trigger);
+		fireEvent.click(screen.getByRole("option", { name: /Done/ }));
+		await screen.findByRole("button", { name: "Status CA-1: Done" });
+		expect(apiMock.updateWorkItem).toHaveBeenCalledWith(7, "CA-1", {
+			statusId: 3,
+			version: 1,
+		});
+	});
+	it("adds a searched member without replacing current assignees", async () => {
+		apiMock.getWorkspaceMembers.mockResolvedValue({
+			members: [
+				{ userId: 5, displayName: "Maya", username: "maya" },
+				{ userId: 7, displayName: "Alice", username: "alice" },
+			],
+		});
+		apiMock.updateWorkItem.mockResolvedValue(items[0]);
+		await open();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Assignee CA-1: Alice" }),
+		);
+		fireEvent.change(screen.getByRole("combobox"), {
+			target: { value: "may" },
+		});
+		expect(screen.queryByRole("option", { name: /Alice/ })).toBeNull();
+		fireEvent.click(await screen.findByRole("option", { name: /Maya/ }));
+		await waitFor(() =>
+			expect(apiMock.updateWorkItem).toHaveBeenCalledWith(7, "CA-1", {
+				assigneeIds: [7, 5],
+				version: 1,
+			}),
+		);
+	});
+	it("reports a stale edit and reloads the task", async () => {
+		apiMock.updateWorkItem.mockRejectedValue(
+			new ApiError("stale", 409, "version_conflict"),
+		);
+		await open();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Status CA-1: Backlog" }),
+		);
+		fireEvent.click(screen.getByRole("option", { name: /Done/ }));
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(
+				expect.stringMatching(/changed/),
+				"error",
+			),
+		);
+		expect(apiMock.listWorkItems.mock.calls.length).toBeGreaterThan(1);
+	});
+});

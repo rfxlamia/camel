@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { EpicFilter } from "./EpicFilter";
 import { EstimatesAsked } from "./EstimatesAsked";
 import { PlanningEpicPanel } from "./PlanningEpicPanel";
+import { PlanningFields } from "./PlanningFields";
 import { PlanningFilterButton } from "./PlanningFilterButton";
 import { TrackerEndedSprints } from "./TrackerEndedSprints";
 import { type EpicPanel, TrackerEpicPanels } from "./TrackerEpicPanels";
@@ -112,29 +113,33 @@ export function TrackerPlanningPanel({
 						onReload={onReload}
 					/>
 					{/* Also while planning is off: it tells whoever has a sprint open. */}
-					<TrackerSprintsPanel
-						toolbar={toolbar}
-						workspaceId={workspaceId}
-						project={project}
-						projectSprints={projectSprints}
-						items={items}
-						statuses={statuses}
-						epics={epicsById}
-						filter={filter}
-						onMoveTask={onMoveTask}
-						onReload={onReload}
-						onAddTask={addTask}
-					/>
-					{!project.sprintsEnabled && (
-						<TrackerOpenTasks
+					<PlanningFields.Provider
+						value={{ workspaceId, members: people.members, onReload }}
+					>
+						<TrackerSprintsPanel
+							toolbar={toolbar}
+							workspaceId={workspaceId}
 							project={project}
-							itemsByPhase={itemsByPhase}
+							projectSprints={projectSprints}
+							items={items}
 							statuses={statuses}
 							epics={epicsById}
 							filter={filter}
-							onAddTask={() => addTask(null)}
+							onMoveTask={onMoveTask}
+							onReload={onReload}
+							onAddTask={addTask}
 						/>
-					)}
+						{!project.sprintsEnabled && (
+							<TrackerOpenTasks
+								project={project}
+								itemsByPhase={itemsByPhase}
+								statuses={statuses}
+								epics={epicsById}
+								filter={filter}
+								onAddTask={() => addTask(null)}
+							/>
+						)}
+					</PlanningFields.Provider>
 					{endedCount > 0 && (
 						<details className="border-line border-t pt-3">
 							<summary className="cursor-pointer rounded-sm py-2 font-semibold text-muted text-sm hover:text-content focus-visible:outline-focus">

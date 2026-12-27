@@ -1,22 +1,21 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Clock, GripVertical, Layers, UserPlus } from "lucide-react";
+import { Clock, GripVertical, Layers } from "lucide-react";
 
 import { Link } from "react-router";
-import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
 import { taskPath, useOpenTask, useTaskLink } from "../../shared/taskLink";
-import { UserAvatar } from "../../shared/UserAvatar";
 import { EpicMark } from "./EpicList";
 import { EstimateNote } from "./EstimateNote";
 import { itemEstimate } from "./estimateTime";
+import { PlanningField } from "./PlanningFields";
 import { PlanningMenuButton } from "./PlanningMenuButton";
 import type { PlanningChoice } from "./TrackerPlanningMenu";
 import type { TrackerEpic, TrackerVocabulary, WorkItem } from "./trackerTypes";
 
 // Each row is a grid of its own, so only the title and the Epic may stretch.
 const GRID = "@min-[48rem]/project:grid @min-[48rem]/project:gap-x-3";
-const COLUMNS = `${GRID} @min-[48rem]/project:grid-cols-[7rem_4.5rem_minmax(0,2fr)_minmax(0,1fr)_8rem]`;
-const COLUMNS_WITH_ESTIMATE = `${GRID} @min-[48rem]/project:grid-cols-[7rem_4.5rem_minmax(0,2fr)_minmax(0,1fr)_7rem_8rem]`;
+const COLUMNS = `${GRID} @min-[48rem]/project:grid-cols-[3rem_4.5rem_minmax(0,2fr)_minmax(0,1fr)_8rem]`;
+const COLUMNS_WITH_ESTIMATE = `${GRID} @min-[48rem]/project:grid-cols-[3rem_4.5rem_minmax(0,2fr)_minmax(0,1fr)_7rem_8rem]`;
 
 const columns = (showEstimate: boolean) =>
 	showEstimate ? COLUMNS_WITH_ESTIMATE : COLUMNS;
@@ -58,7 +57,7 @@ interface CellProps {
 	showEstimate: boolean;
 }
 
-/** The cells of one Task; all of them open it. */
+/** The task link stretches under the separate editing controls. */
 export function PlanningTaskLink({
 	item,
 	epics,
@@ -72,86 +71,61 @@ export function PlanningTaskLink({
 	const names = item.assignees.map(({ displayName }) => displayName).join(", ");
 	return (
 		<div
-			className={`flex min-w-0 flex-1 items-center rounded-md px-2 hover:bg-subtle ${columns(showEstimate)}`}
+			className={`relative flex min-w-0 flex-1 flex-wrap items-center gap-x-3 rounded-md px-2 py-1 text-sm hover:bg-subtle ${columns(showEstimate)}`}
 		>
-			<Link
-				{...taskLink(taskPath(item.key))}
-				className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md py-1 text-sm focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:min-h-11 @min-[48rem]/project:col-span-full @min-[48rem]/project:row-start-1 @min-[48rem]/project:grid @min-[48rem]/project:grid-cols-subgrid`}
-			>
-				<span className="inline-flex min-w-0 items-center gap-1.5 text-muted text-xs">
-					<StatusGlyph spec={statusGlyphSpec(statuses, item.status.id)} />
-					<span className="wrap-anywhere">{item.status.name}</span>
-				</span>
-				<span className="text-muted text-xs tabular-nums">{item.key}</span>
-				<span
-					data-task-title
-					className="order-first min-w-0 basis-full text-content wrap-anywhere @min-[48rem]/project:order-none"
+			<span className="order-first min-w-0 basis-full @min-[48rem]/project:order-none @min-[48rem]/project:col-start-3 @min-[48rem]/project:row-start-1">
+				<Link
+					{...taskLink(taskPath(item.key))}
+					className="wrap-anywhere after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:outline-focus"
 				>
-					{item.title}
-				</span>
-				<span className="flex min-w-0 items-center gap-1.5 text-content text-xs">
-					<span className="sr-only">Epic:</span>
-					{item.epicId == null ? (
-						<>
-							<Layers size={15} aria-hidden className="text-muted" />
-							<span className="sr-only">none</span>
-						</>
-					) : epic ? (
-						<>
-							<EpicMark id={epic.id} />
-							<span className="min-w-0 truncate" title={epic.title}>
-								{epic.title}
-							</span>
-						</>
-					) : (
-						// The Epics load on their own, and can fail to.
-						"…"
-					)}
-				</span>
-				{showEstimate && (
-					<span
-						className={
-							missing ? "hidden @min-[48rem]/project:block" : "min-w-0"
-						}
-					>
-						<span className="sr-only">Estimate:</span>
-						<span className={missing ? "sr-only" : undefined}>
-							<EstimateNote item={item} />
-						</span>
+					<span className="sr-only">
+						{item.status.name}
+						{item.key}
 					</span>
-				)}
-				<span
-					className={`flex min-w-0 items-center gap-1.5 text-muted text-xs ${item.assignees.length > 1 ? "flex-wrap" : ""}`}
-				>
-					<span className="sr-only">Assignee:</span>
-					{item.assignees.length === 0 && (
-						<>
-							<UserPlus size={15} aria-hidden />
-							<span className="sr-only">nobody</span>
-						</>
-					)}
-					{item.assignees.map(({ id, displayName }) => (
-						<UserAvatar
-							key={id}
-							userId={id}
-							name={displayName}
-							size={20}
-							title={displayName}
-						/>
-					))}
-					{names && (
-						<span
-							className={
-								item.assignees.length === 1
-									? "sr-only @min-[48rem]/project:not-sr-only @min-[48rem]/project:truncate"
-									: "sr-only"
-							}
-						>
-							{names}
+					<span data-task-title>{item.title}</span>
+					<span className="sr-only">
+						Epic:{item.epicId == null ? "none" : (epic?.title ?? "…")}
+						{showEstimate && (
+							<>
+								Estimate:
+								<EstimateNote item={item} />
+							</>
+						)}
+						Assignee:{names || "nobody"}
+					</span>
+				</Link>
+			</span>
+			<PlanningField item={item} statuses={statuses} />
+			<span className="text-muted text-xs tabular-nums">{item.key}</span>
+			<span className="flex min-w-0 items-center gap-1.5 text-content text-xs">
+				{item.epicId == null ? (
+					<>
+						<Layers size={15} aria-hidden className="text-muted" />
+						<span className="sr-only">none</span>
+					</>
+				) : epic ? (
+					<>
+						<EpicMark id={epic.id} />
+						<span className="min-w-0 truncate" title={epic.title}>
+							{epic.title}
 						</span>
-					)}
+					</>
+				) : (
+					// The Epics load on their own, and can fail to.
+					"…"
+				)}
+			</span>
+			{showEstimate && (
+				<span
+					className={missing ? "hidden @min-[48rem]/project:block" : "min-w-0"}
+				>
+					<span className="sr-only">Estimate:</span>
+					<span className={missing ? "sr-only" : undefined}>
+						<EstimateNote item={item} />
+					</span>
 				</span>
-			</Link>
+			)}
+			<PlanningField item={item} />
 			{missing && (
 				<button
 					type="button"

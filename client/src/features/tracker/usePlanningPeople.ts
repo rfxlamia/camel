@@ -9,7 +9,7 @@ export interface PlanningPeople {
 }
 
 /** Whom Planning can filter by: the members, and whoever else has a Task here. */
-export function usePlanningPeople(items: WorkItem[]): PlanningPeople {
+export function usePlanningPeople(items: WorkItem[]) {
 	const members = useWorkspaceMembers();
 	return useMemo(() => {
 		const names = new Map<number, string>();
@@ -23,6 +23,6 @@ export function usePlanningPeople(items: WorkItem[]): PlanningPeople {
 		}
 		const people = [...names].map(([id, name]) => ({ id, name }));
 		people.sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
-		return { people, loaded: members.length > 0 };
+		return { members, people, loaded: members.length > 0 };
 	}, [items, members]);
 }

@@ -40,7 +40,9 @@ export function buildTrackerRowStatusOptions(
 }
 
 export function buildAssigneeOptions(
-	members: WorkspaceMember[] | undefined,
+	members:
+		| Pick<WorkspaceMember, "userId" | "username" | "displayName">[]
+		| undefined,
 	item: TrackerItem,
 ): PickerOption[] {
 	const assigneeIds = item.assignees.map((a) => a.id);
