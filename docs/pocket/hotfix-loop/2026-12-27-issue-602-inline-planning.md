@@ -6,7 +6,7 @@ advisor approval: independent intake approved, preserve focus and distinguish fi
 | AC | Statement | Status | Completes |
 |---|---|---|---|
 | AC1 | Empty Backlog shows Add unscheduled task, drop hint during drag. Preserve movement and filtered state. | PASS e1f46772 | C1 |
-| AC2 | Compact status icon with tooltip, direct status and searchable assignee choices saved via existing APIs. Non-control area opens task. | FAILING | C2 |
+| AC2 | Compact status icon with tooltip, direct status and searchable assignee choices saved via existing APIs. Non-control area opens task. | PASS e18bb752 | C2 |
 | AC3 | Inline estimate presets/custom with permissions and existing estimate rules. No drawer from editors. | FAILING | C3 |
 
 ## Chunks and log
@@ -20,8 +20,22 @@ make test-focused WORKSPACE=client FILE=src/features/tracker/<suite>.test.tsx an
  ✓ src/features/tracker/TrackerSprintsPanel.test.tsx (39 tests) 741ms
       Tests  39 passed (39)
 Feature module check passed.
-### C2 IN_PROGRESS, approved round 1
+### C2 DONE e18bb752, approved round 1
 - In TrackerPlanningPanel provide workspace, members, reload and status options to Planning rows via a small local context.
 - In TrackerPlanningRow shrink status column, use standalone TrackerPropertyPicker controls with icon tooltip and searchable assignees next to stretched task link. Preserve move/menu and avoid nested controls.
 - Save via updateWorkItemStatus/updateWorkItem versioned, guard pending writes, toast errors and refresh. Respect archived state.
 - Test selection, multiple assignees, keyboard escape and link separation in TrackerPlanningGroups.test with make check.
+make test-focused WORKSPACE=client FILE=src/features/tracker/<suite>.test.tsx and make check
+ ✓ src/features/tracker/TrackerPlanningGroups.test.tsx (52 tests) 3016ms
+      Tests  52 passed (52)
+ ✓ src/features/tracker/TrackerPlanningPanel.test.tsx (25 tests) 904ms
+      Tests  25 passed (25)
+ ✓ src/features/tracker/TrackerSprintsPanel.test.tsx (39 tests) 785ms
+      Tests  39 passed (39)
+Feature module check passed.
+Ardia prdemo: status showed Search statuses with 5 options, Escape restored Status PD-5. Assignee showed Search members, title opened ?view=planning&task=PD-5. No write.
+### C3 IN_PROGRESS, approved round 1
+- Add PlanningEstimate trigger and anchored popover via useAnchoredPopover, replacing #estimate navigation in TrackerPlanningRow for set and unset values.
+- Lazy load useItemEstimate. Offer searchable TrackerPropertyPicker presets and custom hours/minutes via existing EstimateTimeFields per editable person, respect manager/self, archived, unassigned and subtask cases.
+- Save via existing saveEstimatePart with from and reload, show refusals. Preserve existing task link outside controls.
+- Test presets/custom, refusal, permissions, no drawer via TrackerPlanningGroups.test and make check.
