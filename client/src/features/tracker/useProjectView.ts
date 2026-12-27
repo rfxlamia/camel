@@ -45,6 +45,7 @@ export function useProjectView(project: TrackerProject | undefined) {
 			return;
 		}
 		const params = new URLSearchParams(search);
+		if (asked === "list") params.delete("group");
 		params.set("view", view);
 		void navigate(
 			{ pathname, search: `?${params}`, hash },

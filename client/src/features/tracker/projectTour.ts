@@ -35,7 +35,7 @@ export function startProjectTour(
 				popover: {
 					title: "Project views",
 					description:
-						"Use Planning to group tasks by sprint, Epic or phase, the Board to move work and the Timeline to see dates.",
+						"Use Planning to organize sprints and filter tasks by Epic, the Board to move work and the Timeline to see dates.",
 				},
 			},
 			{
@@ -44,7 +44,7 @@ export function startProjectTour(
 					title: "Phases",
 					description: `${
 						canManage ? "Add" : "Owners, Admins and this project's managers add"
-					} phases in Planning, or on the Timeline for a key date as a one-day phase, when the work needs a schedule.`,
+					} phases on the Timeline, including one-day phases for key dates, when the work needs a schedule.`,
 				},
 			},
 			{

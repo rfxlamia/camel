@@ -4,6 +4,7 @@ import { BoardPageSurface, useBoard } from "../features/board";
 import {
 	ArchivedProjectNotice,
 	ConvertProvider,
+	ListEditorContext,
 	ProjectOverview,
 	ProjectReports,
 	TrackerCreateModal,
@@ -11,11 +12,9 @@ import {
 	TrackerPlanningPanel,
 	TrackerProjectDialogs,
 	TrackerProjectHeader,
-	TrackerProjectList,
 	TrackerProjectNotice,
 	TrackerProjectToolbar,
 	TrackerTimelinePanel,
-	useCollapsedPhases,
 	useProjectEpicFilter,
 	useProjectEpics,
 	useProjectPanel,
@@ -47,7 +46,6 @@ export default function TrackerProjectPage() {
 	const validId =
 		Number.isInteger(projectId) && projectId > 0 ? projectId : null;
 
-	const { collapsedKeys, togglePhase } = useCollapsedPhases(validId);
 	const data = useTrackerProjectData({
 		workspaceId: activeWorkspaceId,
 		projectId: validId,
@@ -174,7 +172,7 @@ export default function TrackerProjectPage() {
 					className={`@container/project flex flex-col ${view === "board" ? "" : "grow"}`}
 				>
 					<div
-						className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "list" ? "grow grid-rows-[auto_1fr]" : view === "planning" ? "grow grid-rows-[auto_auto_1fr] @min-[48rem]/project:grid-rows-[auto_1fr]" : ""}`}
+						className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "planning" ? "grow grid-rows-[auto_auto_1fr] @min-[48rem]/project:grid-rows-[auto_1fr]" : ""}`}
 					>
 						<TrackerProjectToolbar
 							view={view}
@@ -183,7 +181,6 @@ export default function TrackerProjectPage() {
 							epicFilter={epicFilter}
 							sprintFilter={sprintFilter}
 							hasTasks={projectItems.length > 0}
-							onAddTask={() => openCreateTask(null, epicFilter.newTaskEpicId)}
 						/>
 
 						{view === "timeline" && (
@@ -199,22 +196,24 @@ export default function TrackerProjectPage() {
 							/>
 						)}
 						{view === "planning" && (
-							<TrackerPlanningPanel
-								key={project.id}
-								workspaceId={activeWorkspaceId}
-								project={project}
-								projects={data.projects}
-								items={projectItems}
-								itemsByPhase={data.itemsByPhase}
-								statuses={statuses}
-								epics={epics}
-								projectSprints={sprints}
-								onMoveTask={data.moveTask}
-								onReload={loadData}
-								onAddTask={(sprint, epicId) =>
-									setCreateIn({ phaseId: null, epicId, sprint })
-								}
-							/>
+							<ListEditorContext.Provider value={data.editors}>
+								<TrackerPlanningPanel
+									key={project.id}
+									workspaceId={activeWorkspaceId}
+									project={project}
+									projects={data.projects}
+									items={projectItems}
+									itemsByPhase={data.itemsByPhase}
+									statuses={statuses}
+									epics={epics}
+									projectSprints={sprints}
+									onMoveTask={data.moveTask}
+									onReload={loadData}
+									onAddTask={(sprint, epicId) =>
+										setCreateIn({ phaseId: null, epicId, sprint })
+									}
+								/>
+							</ListEditorContext.Provider>
 						)}
 						{view === "reports" && (
 							<ProjectReports data={data} sprints={sprints} />
@@ -231,21 +230,6 @@ export default function TrackerProjectPage() {
 									onReload={loadData}
 									onRefusal={data.showRefusal}
 									showToast={showToast}
-								/>
-							</div>
-						)}
-						{view === "list" && (
-							<div className="col-span-full flex min-w-0 flex-col self-stretch">
-								<TrackerProjectList
-									project={project}
-									data={data}
-									epics={epics}
-									epicFilter={epicFilter}
-									sprintFilter={sprintFilter}
-									actions={actions}
-									collapsedKeys={collapsedKeys}
-									onToggleGroup={togglePhase}
-									onAddTask={openCreateTask}
 								/>
 							</div>
 						)}

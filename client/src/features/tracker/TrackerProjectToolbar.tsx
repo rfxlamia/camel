@@ -1,4 +1,3 @@
-import { Plus } from "lucide-react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { SegmentedControl } from "../../shared/SegmentedControl";
 import { Select } from "../../shared/ui";
@@ -18,7 +17,6 @@ interface Props {
 	sprintFilter: ProjectSprintFilter;
 	/** The project has Tasks, so an empty view is the filter's doing. */
 	hasTasks: boolean;
-	onAddTask: () => void;
 }
 
 /** What a filter's select says: all Tasks, those without, or one id. */
@@ -27,15 +25,14 @@ const toFilter = (value: string): IdFilter | null =>
 		? ((value || null) as IdFilter | null)
 		: Number(value);
 
-/** View switch of a project page, with the sprint and Epic filters and the List's grouping. */
+/** View switch of a project page, with the sprint and Epic filters. */
 export function TrackerProjectToolbar({
 	view,
 	onViewChange,
 	epics: { epics },
-	epicFilter: { filter, epic, setFilter, grouping, setGrouping, items },
+	epicFilter: { filter, epic, setFilter, items },
 	sprintFilter,
 	hasTasks,
-	onAddTask,
 }: Props) {
 	const showsTasks =
 		view !== "planning" && view !== "overview" && view !== "reports";
@@ -49,28 +46,10 @@ export function TrackerProjectToolbar({
 					<SegmentedControl
 						label="View"
 						options={[...PROJECT_VIEW_OPTIONS]}
-						value={view === "list" ? "planning" : view}
+						value={view}
 						onChange={onViewChange}
 					/>
 				</div>
-				{(view === "list" || view === "planning") && (
-					<Select
-						variant="toolbar"
-						aria-label="Group by"
-						className="w-44 max-w-full"
-						value={view === "planning" ? "sprint" : grouping}
-						onChange={(e) =>
-							setGrouping(e.target.value as Parameters<typeof setGrouping>[0])
-						}
-					>
-						<option value="sprint">
-							{sprintFilter.enabled ? "By sprint" : "Open tasks"}
-						</option>
-						<option value="epic">By Epic</option>
-						<option value="phase">By phase</option>
-						<option value="none">No grouping</option>
-					</Select>
-				)}
 				{showsTasks && offersFilter && (
 					<Select
 						variant="toolbar"
@@ -130,16 +109,6 @@ export function TrackerProjectToolbar({
 					>
 						Show all tasks
 					</button>
-					{view === "list" && epic?.state !== "done" && (
-						<button
-							type="button"
-							onClick={onAddTask}
-							className={buttonSecondaryClass}
-						>
-							<Plus size={14} aria-hidden />
-							Add task
-						</button>
-					)}
 				</div>
 			)}
 		</div>

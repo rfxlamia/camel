@@ -51,13 +51,11 @@ async function stored(key) {
 
 const dialog = (name) => page.getByRole("dialog", { name, exact: true });
 
-/** Opens the List and the Convert dialog of one Task. */
+/** Opens Planning and the Convert dialog of one Task. */
 async function openConvert(key) {
-	await page.goto(`${BASE_URL}/projects/${projectId}?view=list`);
-	await page
-		.getByRole("button", { name: `More properties for ${key}` })
-		.click();
-	await page.getByRole("button", { name: `Convert ${key}` }).click();
+	await page.goto(`${BASE_URL}/projects/${projectId}?view=planning`);
+	await page.getByRole("button", { name: `Actions for ${key}` }).click();
+	await page.getByRole("menuitem", { name: "Convert" }).click();
 }
 
 before(async () => {
@@ -129,7 +127,7 @@ test("a Task becomes a Subtask after a preview, and Cancel changes nothing", asy
 	assert.equal((await stored(child.key)).item.parent?.key, parent.key);
 
 	// Back to a Task, from the Subtasks below its parent.
-	await page.goto(`${BASE_URL}/projects/${projectId}?view=list`);
+	await page.goto(`${BASE_URL}/projects/${projectId}?view=planning`);
 	await page
 		.getByRole("button", { name: new RegExp(`Subtasks of ${parent.key}`) })
 		.click();

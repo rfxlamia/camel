@@ -1,4 +1,4 @@
-// End-to-end check of #476: Subtasks of a Task are added, shown in List and on
+// End-to-end check of #476: Subtasks of a Task are added, shown in Planning and on
 // the Board, finished in My Work and on their own page; the Task is refused
 // while one is open and offered after the last; reopening one asks about its
 // Done Task and Epic first. And of #478: the Task moves to another project with
@@ -85,19 +85,11 @@ async function navigate(path) {
 	}, path);
 }
 
-const pickView = async (name) => {
-	await page
+const pickView = (name) =>
+	page
 		.getByRole("group", { name: "View" })
-		.getByRole("button", {
-			name: name === "List" ? "Planning" : name,
-			exact: true,
-		})
+		.getByRole("button", { name, exact: true })
 		.click();
-	if (name === "List")
-		await page
-			.getByRole("combobox", { name: "Group by", exact: true })
-			.selectOption("phase");
-};
 
 const dialog = (name) => page.getByRole("dialog", { name, exact: true });
 
@@ -205,8 +197,8 @@ after(async () => {
 
 test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 	await t.test("add Subtasks from the project and expand them", async () => {
-		await page.goto(`${BASE_URL}/projects/${project.id}?view=list`);
-		await pickView("List");
+		await page.goto(`${BASE_URL}/projects/${project.id}?view=planning`);
+		await pickView("Planning");
 		const row = page.getByTestId(`tracker-row-${task.key}`);
 		await row.getByRole("link", { name: TASK }).click();
 		const field = page.getByRole("textbox", { name: "Add a Subtask" });
@@ -220,7 +212,7 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 		assert.deepEqual(Object.keys(subtasks), [PALETTE, CONTRAST]);
 
 		await navigate(`/projects/${project.id}`);
-		await pickView("List");
+		await pickView("Planning");
 		assert.equal(await page.getByText(PALETTE).count(), 0, "starts collapsed");
 		await row
 			.getByRole("button", { name: `Subtasks of ${task.key}: 0 of 2 done` })
@@ -380,8 +372,8 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 		};
 		assert.deepEqual(await stored(), before);
 
-		await navigate(`/projects/${project.id}`);
-		await pickView("List");
+		await navigate("/board");
+		await page.getByRole("tab", { name: "List", exact: true }).click();
 		const row = page.getByTestId(`tracker-row-${task.key}`);
 		const more = `More properties for ${task.key}`;
 		const question = dialog(`Move ${task.key} to ${TARGET}?`);
@@ -422,11 +414,12 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 			subtasks: keys.map((key) => [key, target.id]),
 			links: [],
 		});
-		await row.waitFor({ state: "detached" });
+		await navigate(`/projects/${project.id}?view=planning`);
 		await page.getByTestId(`tracker-row-${blocker.key}`).waitFor();
+		assert.equal(await row.count(), 0);
 
 		await navigate(`/projects/${target.id}`);
-		await pickView("List");
+		await pickView("Planning");
 		await row
 			.getByRole("button", { name: `Subtasks of ${task.key}: 1 of 2 done` })
 			.waitFor();

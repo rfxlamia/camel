@@ -380,17 +380,14 @@ describe("TrackerProjectPresetDialog first steps", () => {
 			"We schedule phases",
 			"Waterfall",
 			[
-				"Add your phases in Planning and give them dates.",
+				"Add your phases on the Timeline and give them dates.",
 				"Add one-day phases on the Timeline for key dates and check the schedule.",
 			],
 		],
 		[
 			"We combine phases and cycles",
 			"Hybrid",
-			[
-				"Add your phases in Planning and check them on the Timeline.",
-				FIRST_SPRINT,
-			],
+			["Add your phases on the Timeline.", FIRST_SPRINT],
 		],
 	])("suggests first steps for “%s”", async (answer, name, expected) => {
 		await save(answer);

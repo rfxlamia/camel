@@ -35,8 +35,7 @@ function renderBar(view: ProjectView) {
 					epic,
 					newTaskEpicId: epic.id,
 					setFilter: vi.fn(),
-					grouping: "phase",
-					setGrouping: vi.fn(),
+
 					items: [],
 					itemsByPhase: new Map(),
 				} as ProjectEpicFilter
@@ -54,7 +53,6 @@ function renderBar(view: ProjectView) {
 				} as ProjectSprintFilter
 			}
 			hasTasks
-			onAddTask={vi.fn()}
 		/>,
 	);
 }
@@ -63,6 +61,7 @@ describe("TrackerProjectToolbar", () => {
 	afterEach(cleanup);
 
 	it.each([
+		"planning",
 		"overview",
 		"reports",
 	] as const)("hides the epic filter, the sprint filter, and Add task on %s", (view) => {
@@ -74,17 +73,6 @@ describe("TrackerProjectToolbar", () => {
 			screen.queryByRole("combobox", { name: "Filter by sprint" }),
 		).toBeNull();
 		expect(screen.queryByRole("button", { name: "Add task" })).toBeNull();
-	});
-
-	it("shows those filters and Add task on List", () => {
-		renderBar("list");
-		expect(
-			screen.getByRole("combobox", { name: "Filter by Epic" }),
-		).toBeTruthy();
-		expect(
-			screen.getByRole("combobox", { name: "Filter by sprint" }),
-		).toBeTruthy();
-		expect(screen.getByRole("button", { name: "Add task" })).toBeTruthy();
 	});
 
 	it("keeps the filters on Board and still hides Add task", () => {
@@ -112,6 +100,7 @@ describe("TrackerDefaultViewSetting", () => {
 			/>,
 		);
 		const select = screen.getByRole("combobox", { name: "Default view" });
+		expect(select).toHaveProperty("value", "planning");
 		expect(
 			[...select.querySelectorAll("option")].map(
 				(option) => option.textContent,

@@ -54,12 +54,13 @@ describe("useProjectView", () => {
 	it.each([
 		["the link", "?view=board", "planning", "list", "board"],
 		["the memory", "", "planning", "list", "planning"],
-		["the shared default", "", undefined, "list", "list"],
+		["the shared default", "", undefined, "list", "planning"],
+		["legacy memory", "", "list", "board", "planning"],
 		["Timeline", "", undefined, undefined, "timeline"],
 		["a Reports link", "?view=reports", "list", "board", "reports"],
 		["remembered Reports", "", "reports", "overview", "reports"],
 		["the Reports default", "", undefined, "reports", "reports"],
-		["an old link", "?view=list", "reports", "reports", "list"],
+		["an old link", "?view=list&group=epic", "reports", "reports", "planning"],
 		["an overview link", "?view=overview", "list", "board", "overview"],
 		["remembered overview", "", "overview", "list", "overview"],
 		["the overview default", "", undefined, "overview", "overview"],
@@ -92,7 +93,7 @@ describe("useProjectView", () => {
 	])("falls through memory that is %s", (_name, raw) => {
 		localStorage.setItem(PROJECT_VIEW_STORAGE_KEY, raw);
 		const { result } = open("/projects/1", project(1, "list"));
-		expect(result.current.view).toBe("list");
+		expect(result.current.view).toBe("planning");
 	});
 
 	it("still works when storage throws", async () => {
@@ -102,7 +103,7 @@ describe("useProjectView", () => {
 		vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked });
 		const { result } = open("/projects/1", project(1, "list"));
 		await waitFor(() =>
-			expect(result.current.location.search).toBe("?view=list"),
+			expect(result.current.location.search).toBe("?view=planning"),
 		);
 	});
 
@@ -113,12 +114,12 @@ describe("useProjectView", () => {
 	])("does not take the memory of %s", (_name, key) => {
 		remember({ [key]: "board" });
 		const { result } = open("/projects/1", project(1, "list"));
-		expect(result.current.view).toBe("list");
+		expect(result.current.view).toBe("planning");
 	});
 
 	it.each([
 		["board", "?view=board"],
-		["list", "?view=list"],
+		["planning", "?view=list"],
 		["timeline", "?view=timeline"],
 		["planning", "?view=planning"],
 	])("keeps an explicit %s over an overview memory and default", async (view, search) => {
@@ -130,13 +131,13 @@ describe("useProjectView", () => {
 		);
 	});
 
-	it("writes the chosen view, List included, and remembers it", async () => {
+	it("writes the chosen view and remembers it", async () => {
 		const { result } = open("/projects/1?view=board&epic=3", project(1));
-		act(() => result.current.setView("list"));
+		act(() => result.current.setView("planning"));
 		await waitFor(() =>
-			expect(result.current.location.search).toBe("?view=list&epic=3"),
+			expect(result.current.location.search).toBe("?view=planning&epic=3"),
 		);
-		expect(memory()).toEqual({ "4:7:1": "list" });
+		expect(memory()).toEqual({ "4:7:1": "planning" });
 	});
 
 	it("remembers each project on its own", async () => {
@@ -160,7 +161,7 @@ describe("useProjectView", () => {
 	it("keeps the other params and the hash", async () => {
 		const { result } = open("/projects/1?epic=3#phase-2", project(1, "list"));
 		await waitFor(() =>
-			expect(result.current.location.search).toBe("?epic=3&view=list"),
+			expect(result.current.location.search).toBe("?epic=3&view=planning"),
 		);
 		expect(result.current.location.hash).toBe("#phase-2");
 	});

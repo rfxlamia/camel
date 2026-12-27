@@ -123,7 +123,7 @@ describe("TrackerProjectTour", () => {
 		).toBe(true);
 		press("ArrowRight");
 		expect((await atStep(2)).textContent).toMatch(
-			/phases in Planning, or on the Timeline for a key date/,
+			/phases on the Timeline, including one-day phases/,
 		);
 		press("ArrowRight");
 		await atStep(3);
@@ -184,7 +184,7 @@ describe("TrackerProjectTour", () => {
 		renderTour({ phases: false });
 		await atStep(1);
 		press("ArrowRight");
-		expect((await atStep(2)).textContent).toMatch(/phases in Planning/);
+		expect((await atStep(2)).textContent).toMatch(/phases on the Timeline/);
 		press("ArrowRight");
 		await atStep(3);
 	});

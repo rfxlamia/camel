@@ -98,11 +98,11 @@ after(async () => {
 
 test("deleting a Task asks about its Subtask, and Cancel changes nothing", async () => {
 	const choose = async () => {
-		await page.goto(`${BASE_URL}/projects/${projectId}?view=list`);
+		await page.goto(`${BASE_URL}/projects/${projectId}?view=planning`);
 		await page
-			.getByRole("button", { name: `More properties for ${parent.key}` })
+			.getByRole("button", { name: `Actions for ${parent.key}` })
 			.click();
-		await page.getByRole("button", { name: `Delete ${parent.key}` }).click();
+		await page.getByRole("menuitem", { name: "Delete" }).click();
 		const choices = dialog(`Delete ${parent.key}?`);
 		await choices.getByRole("radio", { name: "Delete them too" }).check();
 		await choices.getByRole("button", { name: "Review changes" }).click();
@@ -127,7 +127,7 @@ test("deleting a Task asks about its Subtask, and Cancel changes nothing", async
 // Restores what the test above deleted, so it runs after it and needs no
 // further sign-in.
 test("Trash brings the Task and its Subtask back", async () => {
-	await page.goto(`${BASE_URL}/projects/${projectId}?view=list`);
+	await page.goto(`${BASE_URL}/projects/${projectId}?view=planning`);
 	await page.getByRole("button", { name: "Trash", exact: true }).click();
 	const trash = dialog("Trash");
 	await trash.getByText(PARENT).waitFor();

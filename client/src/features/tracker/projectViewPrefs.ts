@@ -7,16 +7,13 @@ export const PROJECT_VIEW_OPTIONS = [
 	{ value: "reports", label: "Reports" },
 ] as const;
 
-export type ProjectView =
-	| (typeof PROJECT_VIEW_OPTIONS)[number]["value"]
-	| "list";
-
+export type ProjectView = (typeof PROJECT_VIEW_OPTIONS)[number]["value"];
 export const PROJECT_VIEW_STORAGE_KEY = "projectViewByUserProject";
 
 /** A known view, or null so that the next choice applies. */
 export function parseProjectView(value: unknown): ProjectView | null {
-	// Older links and preferences open the list layout inside Planning.
-	if (value === "list") return value;
+	// Map retired List links and preferences to Planning.
+	if (value === "list") return "planning";
 	return (
 		PROJECT_VIEW_OPTIONS.find((view) => view.value === value)?.value ?? null
 	);

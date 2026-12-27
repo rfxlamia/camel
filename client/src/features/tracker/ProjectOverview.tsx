@@ -212,7 +212,7 @@ export function ProjectOverview({
 						{epics.map((epic) => (
 							<li key={epic.id} className="flex max-w-sm flex-col gap-1">
 								<Link
-									to={`?view=list&epic=${epic.id}`}
+									to={`?view=planning&epic=${epic.id}`}
 									className="rounded-sm text-content text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
 								>
 									{epic.key} {epic.title}

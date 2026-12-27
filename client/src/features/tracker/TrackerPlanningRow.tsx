@@ -1,16 +1,25 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Layers } from "lucide-react";
-
+import { useContext, useState } from "react";
 import { Link } from "react-router";
+import {
+	hasSubtasks,
+	SubtaskProgress,
+	subtaskProgressText,
+} from "../../shared/SubtaskProgress";
 import { taskPath, useTaskLink } from "../../shared/taskLink";
+import { useStartConvert } from "./convertContext";
 import { EpicMark } from "./EpicList";
 import { EstimateNote } from "./EstimateNote";
+import { ListEditorContext } from "./ListRow";
 import { PlanningEstimate } from "./PlanningEstimate";
 import { PlanningField } from "./PlanningFields";
 import { PlanningMenuButton } from "./PlanningMenuButton";
+import { ExpandedSubtasks } from "./SubtaskRows";
 import type { PlanningChoice } from "./TrackerPlanningMenu";
 import type { TrackerEpic, TrackerVocabulary, WorkItem } from "./trackerTypes";
+import { useStartTrash } from "./trashContext";
 
 // Each row is a grid of its own, so only the title and the Epic may stretch.
 const GRID = "@min-[48rem]/project:grid @min-[48rem]/project:gap-x-3";
@@ -65,6 +74,9 @@ export function PlanningTaskLink({
 	showEstimate,
 }: CellProps) {
 	const taskLink = useTaskLink();
+	const editors = useContext(ListEditorContext);
+	const [expanded, setExpanded] = useState(false);
+	const counts = hasSubtasks(item.subtasks) ? item.subtasks : null;
 
 	const epic = item.epicId == null ? undefined : epics.get(item.epicId);
 	const names = item.assignees.map(({ displayName }) => displayName).join(", ");
@@ -91,6 +103,17 @@ export function PlanningTaskLink({
 						, Assignee: {names || "nobody"}
 					</span>
 				</Link>
+				{counts && editors && (
+					<button
+						type="button"
+						className="relative ml-2 inline-flex min-h-8 items-center text-muted hover:text-content"
+						aria-expanded={expanded}
+						aria-label={`Subtasks of ${item.key}: ${subtaskProgressText(counts)}`}
+						onClick={() => setExpanded(!expanded)}
+					>
+						<SubtaskProgress counts={counts} />
+					</button>
+				)}
 			</span>
 			<PlanningField item={item} statuses={statuses} />
 			<span className="text-muted text-xs tabular-nums">{item.key}</span>
@@ -114,6 +137,15 @@ export function PlanningTaskLink({
 			</span>
 			{showEstimate && <PlanningEstimate item={item} />}
 			<PlanningField item={item} />
+			{counts && editors && expanded && (
+				<div className="relative col-span-full min-w-0 basis-full pl-5">
+					<ExpandedSubtasks
+						source={editors.subtaskSource}
+						task={item}
+						statuses={statuses}
+					/>
+				</div>
+			)}
 		</div>
 	);
 }
@@ -149,6 +181,7 @@ export function TrackerPlanningRow({
 		<li
 			ref={setNodeRef}
 			data-sortable-key={item.key}
+			data-testid={`tracker-row-${item.key}`}
 			style={{ transform: CSS.Translate.toString(transform), transition }}
 			// A line shows where a Task from another group would go.
 			className={`relative flex items-center gap-1 ${isDragging ? "opacity-50" : ""} ${isOver && activeIndex === -1 ? "before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:rounded-full before:bg-focus" : ""}`}
@@ -169,16 +202,43 @@ export function TrackerPlanningRow({
 				statuses={statuses}
 				showEstimate={showEstimate}
 			/>
-			{choices.length > 0 ? (
-				<PlanningMenuButton
-					label={`Move ${item.key}`}
-					choices={choices}
-					taskKey={item.key}
-					onLost={onMenuLost}
-				/>
-			) : (
-				<PlanningRowSpacer />
-			)}
+			<PlanningTaskMenu item={item} choices={choices} onMenuLost={onMenuLost} />
 		</li>
+	);
+}
+
+export function PlanningTaskMenu({
+	item,
+	choices = [],
+	onMenuLost,
+}: {
+	item: WorkItem;
+	choices?: PlanningChoice[];
+	onMenuLost?: () => void;
+}) {
+	const convert = useStartConvert();
+	const trash = useStartTrash();
+	const actions = [...choices];
+	if (convert)
+		actions.push({
+			id: "convert",
+			label: "Convert",
+			onChoose: () => convert({ type: "task", item }),
+		});
+	if (trash)
+		actions.push({
+			id: "delete",
+			label: "Delete",
+			onChoose: () => trash({ type: "task", item }),
+		});
+	return actions.length ? (
+		<PlanningMenuButton
+			label={choices.length ? `Move ${item.key}` : `Actions for ${item.key}`}
+			choices={actions}
+			taskKey={item.key}
+			onLost={onMenuLost}
+		/>
+	) : (
+		<PlanningRowSpacer />
 	);
 }

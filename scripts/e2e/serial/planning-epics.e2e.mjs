@@ -276,33 +276,17 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 		await expectProgress(offline, "No tasks yet");
 	});
 
-	await t.test("group and filter by Epic, also after a reload", async () => {
-		await pickView("Planning");
-		await page
-			.getByRole("combobox", { name: "Group by", exact: true })
-			.selectOption("epic");
-		const group = (name) => page.getByTestId(`phase-${name}`);
-		const checkoutGroup = group(`${checkout.key} ${CHECKOUT}`);
-		await checkoutGroup.getByText(FORM, { exact: true }).waitFor();
-		await checkoutGroup.getByText(RECEIPT, { exact: true }).waitFor();
-		await group("No Epic").getByText(LOOSE, { exact: true }).waitFor();
-
-		const filter = page.getByLabel("Filter by Epic");
-		await filter.selectOption(String(checkout.id));
-		await group("No Epic").waitFor({ state: "detached" });
+	await t.test("filter by Epic, also after a reload", async () => {
+		await load("view=planning");
+		await openFilter();
+		await page.getByRole("checkbox", { name: new RegExp(CHECKOUT) }).click();
+		await page.keyboard.press("Escape");
 		await expectTasks([FORM, RECEIPT], [SWITCH, LOOSE]);
-
 		const url = page.url();
 		await page.reload();
 		await expectTasks([FORM, RECEIPT], [SWITCH, LOOSE]);
 		assert.equal(page.url(), url);
-		assert.deepEqual(Object.fromEntries(new URL(url).searchParams), {
-			view: "list",
-			group: "epic",
-			epic: String(checkout.id),
-		});
-		assert.equal(await filter.inputValue(), String(checkout.id));
-		await checkoutGroup.waitFor();
+		assert.equal(new URL(url).searchParams.get("epic"), String(checkout.id));
 		await pickView("Timeline");
 		await expectTasks([FORM, RECEIPT], [SWITCH, LOOSE]);
 	});
@@ -412,7 +396,7 @@ test("the project page shows what changed while it was offline", {
 	page.on("requestfailed", ended);
 
 	try {
-		await load("view=list");
+		await load("view=timeline");
 		await task(RECEIPT).waitFor();
 		ready = true;
 		await down;

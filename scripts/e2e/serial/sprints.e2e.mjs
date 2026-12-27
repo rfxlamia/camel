@@ -86,19 +86,11 @@ const openPlanning = async () => {
 	await navigate(`/projects/${project.id}?view=planning`);
 	await group(page, NONE).waitFor();
 };
-const pickView = async (name) => {
-	await page
+const pickView = (name) =>
+	page
 		.getByRole("group", { name: "View" })
-		.getByRole("button", {
-			name: name === "List" ? "Planning" : name,
-			exact: true,
-		})
+		.getByRole("button", { name, exact: true })
 		.click();
-	if (name === "List")
-		await page
-			.getByRole("combobox", { name: "Group by", exact: true })
-			.selectOption("phase");
-};
 
 const button = (name) => page.getByRole("button", { name, exact: true });
 /** Chooses an entry of a sprint's menu. */
@@ -491,7 +483,7 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 	});
 
 	await t.test("turn sprint planning off and on", async () => {
-		await pickView("List");
+		await pickView("Timeline");
 		await sprintFilter().waitFor();
 		await pickView("Planning");
 		await setSprintPlanning(false);
@@ -500,7 +492,7 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 			await session.getByRole("region", { name: "Ended sprints" }).waitFor();
 		assert.equal(await button("New sprint").count(), 0);
 		assert.deepEqual(await readHistory(ONE), histories[ONE]);
-		await pickView("List");
+		await pickView("Timeline");
 		// Planning shows the title too, and stays for a moment after the click.
 		await group(page, "Open tasks").waitFor({ state: "detached" });
 		await page.getByText("Export files", { exact: true }).waitFor();
@@ -521,7 +513,7 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 			assert.deepEqual(await planning(page), {});
 			assert.equal(await button("New sprint").count(), 0);
 			assert.equal(await page.getByText("Ended sprints").count(), 0);
-			for (const view of ["List", "Timeline", "Board"]) {
+			for (const view of ["Timeline", "Board"]) {
 				await pickView(view);
 				await page.getByText(PLAIN_TASK, { exact: true }).first().waitFor();
 				assert.equal(await sprintFilter().count(), 0, view);

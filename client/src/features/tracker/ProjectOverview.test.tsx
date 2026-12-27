@@ -452,13 +452,13 @@ describe("ProjectOverview", () => {
 		expect(screen.queryByRole("region", { name: "Epics" })).toBeNull();
 	});
 
-	it("summarizes an epic from its own items and links to the list", () => {
+	it("summarizes an epic from its own items and links to Planning", () => {
 		const own = { ...item(1, "completed"), epicId: 4 };
 		const other = { ...item(2, "started"), epicId: 9 };
 		show({}, [own, other], 7, [makeEpic({ id: 4, title: "Checkout" })]);
 		const region = screen.getByRole("region", { name: "Epics" });
 		const link = within(region).getByRole("link", { name: "CA-4 Checkout" });
-		expect(link.getAttribute("href") ?? "").toMatch(/\?view=list&epic=4$/);
+		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning&epic=4$/);
 		const result = rollup([own]);
 		if (result.kind !== "percent") throw new Error("expected a percent");
 		expect(

@@ -6,7 +6,7 @@ import {
 } from "./projectViewPrefs";
 
 interface Props {
-	/** The stored shared default; absent means List. */
+	/** The stored shared default; absent means Timeline. */
 	value: string | undefined;
 	readOnly: boolean;
 	/** Only announced; the caller ignores changes while it saves. */
@@ -24,9 +24,7 @@ export function TrackerDefaultViewSetting({
 	busy,
 	onChange,
 }: Props) {
-	const saved = parseProjectView(value);
-	const view = !saved || saved === "list" ? "planning" : saved;
-
+	const view = parseProjectView(value) ?? "timeline";
 	if (readOnly) {
 		return (
 			<div className="border-line border-t py-2">

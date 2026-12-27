@@ -11,6 +11,7 @@ export { EpicLeaveDialog } from "./EpicLeaveDialog";
 export { followTaskSprints } from "./followTaskSprints";
 export { default as LegacyProjectRedirect } from "./LegacyProjectRedirect";
 export { default as LegacyTaskRedirect } from "./LegacyTaskRedirect";
+export { ListEditorContext } from "./ListRow";
 export { ProjectOverview } from "./ProjectOverview";
 export { ProjectReports } from "./ProjectReports";
 export { default as ProjectsPage } from "./ProjectsPage";
@@ -42,9 +43,8 @@ export { default as TrackerProjectCreateModal } from "./TrackerProjectCreateModa
 export { TrackerProjectDialogs } from "./TrackerProjectDialogs";
 export { default as TrackerProjectHeader } from "./TrackerProjectHeader";
 export { default as TrackerProjectIconDialog } from "./TrackerProjectIconDialog";
-export { TrackerProjectList } from "./TrackerProjectList";
 export { default as TrackerProjectNotice } from "./TrackerProjectNotice";
-export { default as TrackerProjectPhaseList } from "./TrackerProjectPhaseList";
+
 export { default as TrackerProjectSettingsDialog } from "./TrackerProjectSettingsDialog";
 export { default as TrackerProjectsTab } from "./TrackerProjectsTab";
 export { TrackerProjectToolbar } from "./TrackerProjectToolbar";
@@ -116,7 +116,7 @@ export type {
 } from "./trackerTypes";
 export type { UnifiedListCatalogs } from "./UnifiedListMetadata";
 export { UnifiedListRow } from "./UnifiedListRow";
-export { useCollapsedPhases } from "./useCollapsedPhases";
+
 export { useLiveItemSubscription } from "./useLiveItemSubscription";
 export {
 	type EpicFilter,

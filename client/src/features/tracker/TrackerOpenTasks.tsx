@@ -2,7 +2,11 @@ import { useRef, useState } from "react";
 import { focusPlanningGroup } from "./focusPage";
 import { isClosedTask } from "./sprintPlanning";
 import { TrackerPlanningGroupHeading } from "./TrackerPlanningGroupHeading";
-import { PlanningRowSpacer, PlanningTaskLink } from "./TrackerPlanningRow";
+import {
+	PlanningRowSpacer,
+	PlanningTaskLink,
+	PlanningTaskMenu,
+} from "./TrackerPlanningRow";
 import { NothingMatches, TrackerPlanningTasks } from "./TrackerPlanningTasks";
 import {
 	planningGroupClass,
@@ -74,7 +78,11 @@ export function TrackerOpenTasks({
 						onAddTask={onAddTask}
 					>
 						{shown.map((item) => (
-							<li key={item.key} className="flex items-center gap-1">
+							<li
+								data-testid={`tracker-row-${item.key}`}
+								key={item.key}
+								className="flex items-center gap-1"
+							>
 								<PlanningRowSpacer />
 								<PlanningTaskLink
 									item={item}
@@ -82,7 +90,7 @@ export function TrackerOpenTasks({
 									statuses={statuses}
 									showEstimate={showEstimates}
 								/>
-								<PlanningRowSpacer />
+								<PlanningTaskMenu item={item} />
 							</li>
 						))}
 					</TrackerPlanningTasks>

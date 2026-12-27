@@ -1215,16 +1215,11 @@ test("a project Board shares columns and moves with Tasks, and places nothing by
 				"Timeline",
 				page.getByRole("group", { name: "Calendar navigation", exact: true }),
 			],
-			["List", page.getByTestId(`tracker-row-${cardKey}`)],
+			["Planning", page.getByTestId(`tracker-row-${cardKey}`)],
 			["Board", inColumn(from, LABELED_TITLE)],
 		]) {
-			const tab = view === "List" ? "Planning" : view;
-			await viewButton(tab).click();
-			await pressed(tab);
-			if (view === "List")
-				await page
-					.getByRole("combobox", { name: "Group by", exact: true })
-					.selectOption("phase");
+			await viewButton(view).click();
+			await pressed(view);
 			await content.waitFor();
 		}
 		await inColumn("Unplaced", UNPLACED_TITLE).waitFor();
@@ -1262,11 +1257,8 @@ test("a project Board shares columns and moves with Tasks, and places nothing by
 		assert.notEqual(moved.status, row(before).status);
 		await viewButton("Planning").click();
 		await page
-			.getByRole("combobox", { name: "Group by", exact: true })
-			.selectOption("phase");
-		await page
 			.getByRole("button", {
-				name: `Status for ${cardKey}: ${moved.status}`,
+				name: `Status ${cardKey}: ${moved.status}`,
 				exact: true,
 			})
 			.waitFor();

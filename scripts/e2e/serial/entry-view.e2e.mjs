@@ -63,11 +63,7 @@ async function shows(id, view) {
 	);
 	await page
 		.getByRole("group", { name: "View" })
-		.getByRole("button", {
-			name: view === "List" ? "Planning" : view,
-			exact: true,
-			pressed: true,
-		})
+		.getByRole("button", { name: view, exact: true, pressed: true })
 		.waitFor();
 }
 
@@ -175,7 +171,7 @@ test("another person has their own views, and a link wins over them", async () =
 
 	// The member remembers Planning here and the default is Planning too.
 	await page.goto(`${BASE_URL}/projects/${second}?view=list`);
-	await shows(second, "List");
+	await shows(second, "Planning");
 	assert.equal((await listed(first)).defaultView, "timeline");
 	assert.equal((await listed(second)).defaultView, "planning");
 
