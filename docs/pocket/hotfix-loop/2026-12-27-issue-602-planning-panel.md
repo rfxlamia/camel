@@ -52,3 +52,14 @@ make test-focused WORKSPACE=client FILE=src/features/tracker/{TrackerSprintsPane
 - Wrap TrackerEndedSprints only inside TrackerPlanningPanel in native details with Sprint history count, initially collapsed.
 - Hide disclosure without ended sprints. Preserve complete history and unchanged ProjectReports.
 - Test disclosure and reports history via focused tests and make check.
+
+### H1 approved round 1, advances AC2, DONE 3f523279
+C3 verification found C2 after commit exceeded FM-RULE-3 (306 lines). C3 paused for H1.
+- Extract open sprint ordering to sprintPlanning.ts, return running then planned groups with stable filter passes.
+- In TrackerSprintsPanel use the helper when enabled, preserving the disabled path and lifecycle actions, bring file to <=300 lines.
+- Run TrackerSprintsPanel and sprintPlanning focused tests, make check and typecheck.
+make test-focused WORKSPACE=client FILE=src/features/tracker/TrackerSprintsPanel.test.tsx and sprintPlanning.test.ts separately, make check, make typecheck
+      Tests  39 passed (39)
+      Tests  1 passed (1)
+Feature module check passed.
+### C3 resumed
