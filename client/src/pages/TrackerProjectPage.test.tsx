@@ -2328,7 +2328,10 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 	const PLANNING = ["/projects/1?view=planning"];
 	const pick = async (name: string) => {
 		fireEvent.click(screen.getByRole("button", { name: /^Filter by epic/ }));
-		fireEvent.click(await screen.findByRole("button", { name }));
+		const picker = within(
+			await screen.findByRole("dialog", { name: "Filter by epic" }),
+		);
+		fireEvent.click(await picker.findByRole("button", { name }));
 	};
 	/** Opens the drawer of CA-40 from the filter's list. */
 	const details = async () => {
