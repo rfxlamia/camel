@@ -244,11 +244,11 @@ describe("Tasks in sprints on Planning", () => {
 		await open();
 		const row = (key: string) =>
 			document.querySelector(`a[href$="task=${key}"]`)?.textContent;
-		await waitFor(() => expect(row("CA-1")).toContain("Epic:Checkout"));
-		expect(row("CA-1")).toMatch(/^BacklogCA-1Task 1/);
+		await waitFor(() => expect(row("CA-1")).toContain("Epic: Checkout"));
+		expect(row("CA-1")).toMatch(/^Backlog, CA-1, Task 1/);
 		expect(row("CA-1")).toMatch(/Assignee:.*Budi, Sari$/);
 		// An Epic that is not here is not the same as none.
-		expect(row("CA-2")).toContain("Epic:…");
+		expect(row("CA-2")).toContain("Epic: …");
 		expect(row("CA-3")).toMatch(/Epic:.*none.*Assignee:.*nobody$/);
 		for (const name of ["Sprint 1", "No sprint"])
 			expect(group(name).getByText("Status")).toBeTruthy();
@@ -1060,4 +1060,40 @@ describe("Planning estimate picker", () => {
 		await show();
 		await screen.findByText("Assign someone to estimate this.");
 	});
+});
+
+it("adds a task without a sprint from the compact backlog", async () => {
+	items = [];
+	await open();
+	fireEvent.click(screen.getByRole("button", { name: "Add unscheduled task" }));
+	expect(onAddTask).toHaveBeenCalledWith(null, undefined);
+});
+it("does not close a reopened estimate editor when a previous save finishes", async () => {
+	timeEstimatesEnabled = true;
+	apiMock.getItemEstimate.mockResolvedValue({
+		source: "assignees",
+		people: [{ id: 3, displayName: "Maya", minutes: null }],
+	});
+	let finish = () => {};
+	apiMock.saveEstimatePart.mockReturnValue(
+		new Promise<void>((resolve) => {
+			finish = resolve;
+		}),
+	);
+	await open();
+	const button = screen.getByRole("button", { name: "Estimate CA-1" });
+	fireEvent.click(button);
+	fireEvent.click(await screen.findByRole("option", { name: "1h" }));
+	fireEvent.mouseDown(document.body);
+	fireEvent.click(button);
+	const input = await screen.findByRole("combobox", {
+		name: "Search durations",
+	});
+	input.focus();
+	await act(async () => finish());
+	expect(
+		screen.getByRole("dialog", { name: "Estimate for CA-1" }),
+	).toBeTruthy();
+	expect(document.activeElement).toBe(input);
+	expect(apiMock.listWorkItems.mock.calls.length).toBeGreaterThan(1);
 });

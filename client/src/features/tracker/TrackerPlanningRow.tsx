@@ -78,19 +78,17 @@ export function PlanningTaskLink({
 					className="wrap-anywhere after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:outline-focus"
 				>
 					<span className="sr-only">
-						{item.status.name}
-						{item.key}
+						{item.status.name}, {item.key},{" "}
 					</span>
 					<span data-task-title>{item.title}</span>
 					<span className="sr-only">
-						Epic:{item.epicId == null ? "none" : (epic?.title ?? "…")}
+						, Epic: {item.epicId == null ? "none" : (epic?.title ?? "…")}
 						{showEstimate && (
 							<>
-								Estimate:
-								<EstimateNote item={item} />
+								, Estimate: <EstimateNote item={item} />
 							</>
 						)}
-						Assignee:{names || "nobody"}
+						, Assignee: {names || "nobody"}
 					</span>
 				</Link>
 			</span>

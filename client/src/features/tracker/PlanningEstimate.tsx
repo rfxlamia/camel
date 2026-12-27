@@ -1,5 +1,5 @@
 import { Clock } from "lucide-react";
-import { useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { buttonPrimaryClass } from "../../shared/atomClasses";
 import { dialogRoot } from "../../shared/ModalDialog";
@@ -64,7 +64,7 @@ export function PlanningEstimate({ item }: { item: WorkItem }) {
 						aria-label={`Estimate for ${item.key}`}
 						className="max-h-[calc(100dvh-1rem)] w-76 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-line bg-white p-3 text-content text-sm shadow-lg"
 					>
-						<EstimateEditor item={item} close={close} />
+						<EstimateEditor item={item} close={close} popoverRef={popoverRef} />
 					</div>,
 					dialogRoot(anchorRef.current),
 				)}
@@ -73,11 +73,13 @@ export function PlanningEstimate({ item }: { item: WorkItem }) {
 }
 
 function EstimateEditor({
+	popoverRef,
 	item,
 	close,
 }: {
 	item: WorkItem;
 	close: () => void;
+	popoverRef: RefObject<HTMLDivElement | null>;
 }) {
 	const { workspaceId, onReload } = usePlanningFields();
 	const { user } = useWorkspace();
@@ -86,6 +88,7 @@ function EstimateEditor({
 	const [error, setError] = useState("");
 	const save = async (person: EstimatePerson, minutes: number | null) => {
 		if (saving) return;
+		const editor = popoverRef.current;
 		setSaving(true);
 		setError("");
 		try {
@@ -101,7 +104,7 @@ function EstimateEditor({
 			setSaving(false);
 			return;
 		}
-		close();
+		if (editor && editor === popoverRef.current) close();
 		await onReload();
 	};
 	if (!loaded) return <p>Loading estimate…</p>;
