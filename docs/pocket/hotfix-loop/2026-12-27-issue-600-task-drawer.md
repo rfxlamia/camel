@@ -78,4 +78,6 @@ Round 1 BLOCKED: the inline label picker portals to `document.body` too; a cance
 - 2026-12-27 C1b plan round 2 APPROVED (5 warnings, all taken: `md:px-6` dropped, on a phone a property panel opens below its row, `stopPropagation` before the `defaultPrevented` check, draft flag ends on unmount, one guard).
 - 2026-12-27 C1b DONE d91047a5. Verify: 806 + 2225 focused client tests, 3 expectations of the old behaviour updated and re-run green; `make check` passed.
 
+- 2026-12-27 Paused before C2: 43 files changed so far; C2 and C3 need about 39 more (19 product, 20 test and e2e files), about 82 in all, which passes the agreed limit of 60. Asked the user. Subagents used: 4 of 18.
+
 ## Amendments
