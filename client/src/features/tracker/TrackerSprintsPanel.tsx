@@ -85,7 +85,12 @@ export function TrackerSprintsPanel({
 	const canManage = project.canManage ?? false;
 	// Those on screen may be from before planning was turned off.
 	const open = enabled
-		? sprints.filter((sprint) => sprint.state !== "ended")
+		? sprints
+				.filter((sprint) => sprint.state !== "ended")
+				.sort(
+					(a, b) =>
+						Number(b.state === "running") - Number(a.state === "running"),
+				)
 		: [];
 	const running = open.some((sprint) => sprint.state === "running");
 	/** Also once it has ended: its dialog tells. */
@@ -198,7 +203,7 @@ export function TrackerSprintsPanel({
 			{!loaded && !failed && <p className="text-muted text-sm">Loading…</p>}
 			{loaded && open.length === 0 && (
 				<p className="text-muted text-sm">
-					No sprints yet.{" "}
+					{sprints.length ? "No active sprint." : "No sprints yet."}{" "}
 					{canManage
 						? "Create one to plan the next stretch of work."
 						: "A project manager can create one."}

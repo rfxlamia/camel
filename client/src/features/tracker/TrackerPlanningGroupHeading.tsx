@@ -57,6 +57,11 @@ export function TrackerPlanningGroupHeading({
 					Running
 				</span>
 			)}
+			{sprint?.state === "planned" && (
+				<span className={`${tagClass} bg-primary-100 text-primary-900`}>
+					Upcoming
+				</span>
+			)}
 			{sprint?.overdue && (
 				<span className={`${tagClass} bg-warning-100 text-warning-900`}>
 					Overdue
@@ -95,6 +100,9 @@ export function TrackerPlanningGroupHeading({
 						{progress.completed} of {progress.total} done
 					</span>
 				</span>
+			)}
+			{backlog && (
+				<span className="text-muted text-xs">Open tasks without a sprint</span>
 			)}
 			{total && (
 				<span

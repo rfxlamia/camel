@@ -459,7 +459,9 @@ describe("sprints on Planning", () => {
 			screen
 				.getAllByRole("button")
 				.map((el) => el.getAttribute("aria-label") ?? el.textContent)
-				.filter((name) => /new|edit|delete|start|end|more/i.test(name ?? "")),
+				.filter((name) =>
+					/new sprint|edit|delete|start|end|more/i.test(name ?? ""),
+				),
 		).toEqual([]);
 		cleanup();
 		stored[0] = { ...stored[0], state: "planned" };
@@ -660,4 +662,27 @@ describe("the report on Planning", () => {
 		expect(apiMock.getSprintBurndown.mock.calls).toEqual([[7, 61]]);
 		expect(await screen.findByText(/today/)).toBeTruthy();
 	});
+});
+
+it("puts running first and leaves upcoming sprints in order before Backlog", async () => {
+	stored.splice(1, 0, makeSprint({ id: 63, number: 3, state: "running" }));
+	await open();
+	const list = within(screen.getByRole("region", { name: "Sprints" }));
+	expect(
+		list.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
+	).toEqual(["Sprint 3", "Sprint 1", "Sprint 2", "Backlog"]);
+	expect(list.getAllByText("Upcoming")).toHaveLength(2);
+	list.getByText("Open tasks without a sprint");
+});
+
+it("distinguishes a project with only ended sprints", async () => {
+	stored = [makeSprint({ id: 61, number: 1, state: "ended" })];
+	await open();
+	screen.getByText(/No active sprint/);
+});
+
+it("introduces the first sprint on a new project", async () => {
+	stored = [];
+	await open();
+	screen.getByText(/No sprints yet/);
 });
