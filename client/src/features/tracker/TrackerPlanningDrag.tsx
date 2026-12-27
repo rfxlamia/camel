@@ -151,7 +151,8 @@ export function TrackerPlanningDropArea({
 		<div
 			ref={setNodeRef}
 			data-drop-area={group.sprint?.id ?? "none"}
-			className={`rounded-lg ${target ? "outline-2 outline-focus" : ""}`}
+			data-dragging={active ? "" : undefined}
+			className={`group/drop rounded-lg ${target ? "outline-2 outline-focus" : ""}`}
 		>
 			<SortableContext items={keys} strategy={verticalListSortingStrategy}>
 				{children}

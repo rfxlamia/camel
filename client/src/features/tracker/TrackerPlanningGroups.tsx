@@ -21,7 +21,11 @@ import {
 } from "./TrackerPlanningDrag";
 import { TrackerPlanningGroupHeading } from "./TrackerPlanningGroupHeading";
 import { TrackerPlanningRow } from "./TrackerPlanningRow";
-import { NothingMatches, TrackerPlanningTasks } from "./TrackerPlanningTasks";
+import {
+	EmptyBacklog,
+	NothingMatches,
+	TrackerPlanningTasks,
+} from "./TrackerPlanningTasks";
 import {
 	planningGroupClass,
 	planningHeaderClass,
@@ -217,11 +221,7 @@ export function TrackerPlanningGroups({
 			tasks: open && (
 				<TrackerPlanningTasks
 					name={groupName(sprint)}
-					emptyText={
-						sprint
-							? "No tasks yet."
-							: "Open tasks that are in no sprint show up here."
-					}
+					emptyText="No tasks yet."
 					hidden={group.items.length < all.length}
 					showEstimates={showEstimates}
 					onAddTask={() => onAddTask(sprint)}
@@ -265,6 +265,8 @@ export function TrackerPlanningGroups({
 						>
 							{sprint ? (
 								renderSprint(sprint, all, heading, tasks)
+							) : all.length === 0 ? (
+								<EmptyBacklog onAdd={() => onAddTask(null)} />
 							) : (
 								<section
 									aria-label={groupName(null)}

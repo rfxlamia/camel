@@ -298,9 +298,10 @@ describe("Tasks in sprints on Planning", () => {
 		);
 		expect(tasksIn("No sprint")).toEqual([]);
 		expect(
-			group("No sprint").getByRole("button", { name: "Add task to No sprint" })
+			group("No sprint").getByRole("button", { name: "Add unscheduled task" })
 				.textContent,
-		).toBe("Drop tasks here or add a task");
+		).toBe("Add unscheduled task");
+		expect(group("No sprint").queryByRole("heading")).toBeNull();
 		expect(apiMock.moveTaskInSprint.mock.calls).toEqual([
 			[7, "CA-3", { version: 1, sprintId: 61, fromSprintId: null }],
 		]);

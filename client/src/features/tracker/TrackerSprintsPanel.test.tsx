@@ -151,7 +151,7 @@ describe("sprints on Planning", () => {
 			list
 				.getAllByRole("heading", { level: 3 })
 				.map((heading) => heading.textContent),
-		).toEqual(["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4", "Backlog"]);
+		).toEqual(["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4"]);
 		expect(list.getByText("Pay in one step")).toBeTruthy();
 		expect(list.getByText("No dates yet")).toBeTruthy();
 		expect(list.getByText(/^Starts .*11/)).toBeTruthy();
@@ -670,9 +670,10 @@ it("puts running first and leaves upcoming sprints in order before Backlog", asy
 	const list = within(screen.getByRole("region", { name: "Sprints" }));
 	expect(
 		list.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
-	).toEqual(["Sprint 3", "Sprint 1", "Sprint 2", "Backlog"]);
+	).toEqual(["Sprint 3", "Sprint 1", "Sprint 2"]);
 	expect(list.getAllByText("Upcoming")).toHaveLength(2);
-	list.getByText("Open tasks without a sprint");
+	fireEvent.click(list.getByText("Add unscheduled task"));
+	expect(list.queryByText("Backlog")).toBeNull();
 });
 
 it("distinguishes a project with only ended sprints", async () => {

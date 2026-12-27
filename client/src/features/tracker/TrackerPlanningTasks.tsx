@@ -27,7 +27,7 @@ export function TrackerPlanningTasks({
 	children: ReactNode;
 }) {
 	const populated = Children.count(children) > 0;
-	const emptyBacklog = !populated && !hidden && name === "No sprint";
+
 	return (
 		<div className="px-3 py-1 md:px-4">
 			{populated ? (
@@ -35,7 +35,7 @@ export function TrackerPlanningTasks({
 					<PlanningColumnLabels showEstimate={showEstimates} />
 					<ul className="flex flex-col">{children}</ul>
 				</>
-			) : emptyBacklog ? null : (
+			) : (
 				<p className="text-muted text-sm">
 					{hidden ? "No matching tasks" : emptyText}
 				</p>
@@ -46,17 +46,8 @@ export function TrackerPlanningTasks({
 				onClick={onAddTask}
 				className={`${buttonGhostClass} any-pointer-coarse:min-h-11`}
 			>
-				{emptyBacklog ? (
-					<span>
-						<span className="font-normal text-muted">Drop tasks here or </span>
-						add a task
-					</span>
-				) : (
-					<>
-						<Plus size={14} aria-hidden />
-						Add task
-					</>
-				)}
+				<Plus size={14} aria-hidden />
+				Add task
 			</button>
 		</div>
 	);
@@ -78,5 +69,27 @@ export function NothingMatches({ onClear }: { onClear: () => void }) {
 				Clear filters
 			</button>
 		</div>
+	);
+}
+
+export function EmptyBacklog({ onAdd }: { onAdd: () => void }) {
+	return (
+		<section
+			aria-label="No sprint"
+			className="group-data-dragging/drop:rounded-md group-data-dragging/drop:border group-data-dragging/drop:border-dashed group-data-dragging/drop:border-primary-400 group-data-dragging/drop:bg-primary-50"
+		>
+			<button
+				type="button"
+				data-planning-group="none"
+				className={`${buttonGhostClass} group-data-dragging/drop:hidden any-pointer-coarse:min-h-11`}
+				onClick={onAdd}
+			>
+				<Plus size={14} aria-hidden />
+				Add unscheduled task
+			</button>
+			<p className="hidden px-4 py-3 text-sm text-link group-data-dragging/drop:block">
+				Drop here to remove from sprint
+			</p>
+		</section>
 	);
 }
