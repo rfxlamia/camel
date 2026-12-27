@@ -72,7 +72,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					targetId: taskId,
 					workspaceId: ws,
 					title: "Search task",
-					href: "/tracker/SW-2",
+					href: "/board?task=SW-2",
 					source: "tracker",
 				},
 			]);

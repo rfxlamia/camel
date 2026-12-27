@@ -1,6 +1,6 @@
-import { ArrowLeft } from "lucide-react";
-import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link, useNavigate } from "react-router";
 import { SubtaskCardSections, useBoard } from "../features/board";
 import FocusEntryButton from "../features/focus";
 import { StarButton } from "../features/starred";
@@ -11,39 +11,52 @@ import {
 	TrackerDependencies,
 	TrackerDetailBoardInfo,
 	TrackerDetailDraftBar,
-	TrackerDetailHeader,
 	TrackerDetailRail,
 	useTrackerDetailData,
 	useTrackerDetailEditing,
 } from "../features/tracker";
-import { linkClass } from "../shared/atomClasses";
+import { buttonSecondaryClass, linkClass } from "../shared/atomClasses";
 import { useShowToast } from "../shared/ToastContext";
+import { taskPath, useOpenTask, useTaskLink } from "../shared/taskLink";
 import {
 	isCardEditingField,
 	useCardEditingLease,
 } from "../shared/useCardEditingLease";
 import { useWorkspace } from "../shared/WorkspaceContext";
+import { TaskDraftFields } from "./TaskDraftFields";
+import { TaskLeaveGuard, useAskFirst, useTaskLeave } from "./TaskLeaveGuard";
 
-/** Grows a borderless textarea to fit its content, so no inner scrollbar shows. */
-function autoGrow(el: HTMLTextAreaElement | null) {
-	if (!el) return;
-	el.style.height = "auto";
-	el.style.height = `${el.scrollHeight}px`;
-}
-
-/** Keyed by task, so another task never inherits this one's draft or links. */
-export default function TrackerDetailPage() {
-	const { key } = useParams<{ key: string }>();
-	return <TrackerDetail key={key} routeKey={key} />;
-}
-
-/** Parts of the page that save on their own, without editing this task. */
+/** Parts of the drawer that save on their own, without editing this task. */
 function outsideCardLease(target: EventTarget): boolean {
 	return target instanceof Element && !!target.closest("[data-no-card-lease]");
 }
 
-function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
+interface Props {
+	taskKey: string;
+	/** Beside the drawer's Close button. */
+	actionsSlot: HTMLElement | null;
+	/** These three must be stable. */
+	onClose: () => void;
+	/** The drawer stays after all. */
+	onStay: () => void;
+	onRenamed: (key: string) => void;
+}
+
+/**
+ * What the task drawer shows. Key it by task, so another task never inherits
+ * this one's draft or links.
+ */
+export default function TaskDetail({
+	taskKey,
+	actionsSlot,
+	onClose,
+	onStay,
+	onRenamed,
+}: Props) {
 	const navigate = useNavigate();
+	const taskLink = useTaskLink();
+	const openTask = useOpenTask();
+	const { guard, onGone, followRename } = useTaskLeave(onClose, onRenamed);
 	const { activeWorkspaceId, user } = useWorkspace();
 	const {
 		refreshTrackerList,
@@ -55,8 +68,9 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 
 	const data = useTrackerDetailData({
 		workspaceId: activeWorkspaceId,
-		routeKey,
-		navigate,
+		routeKey: taskKey,
+		onGone,
+		onRenamed: followRename,
 		refreshTrackerList,
 		subscribeTrackerEvents,
 		subscribeCardEvents,
@@ -79,23 +93,12 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 		lease.end();
 	};
 
-	const titleRef = useRef<HTMLTextAreaElement>(null);
-	const descriptionRef = useRef<HTMLTextAreaElement>(null);
+	const [commentDraft, setCommentDraft] = useState(false);
+	const hasDraft = editing.dirty || commentDraft;
+	const { ask, onLeave, question } = useAskFirst(hasDraft, guard.bypassRef);
 	const pageRef = useRef<HTMLDivElement>(null);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the draft text is the resize trigger, not a value the effect reads
-	useLayoutEffect(() => autoGrow(titleRef.current), [draft.title]);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: as above, for the description
-	useLayoutEffect(() => autoGrow(descriptionRef.current), [draft.description]);
-
-	const onDraftKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-		if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-			e.preventDefault();
-			if (!item?.projectArchived) saveDraft();
-		}
-	};
-
-	if (activeWorkspaceId === null || !routeKey) return null;
+	if (activeWorkspaceId === null) return null;
 
 	if (data.loading && !item) {
 		return (
@@ -108,14 +111,13 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 	if (!item) {
 		return (
 			<div className="px-4 py-16 text-center md:px-6">
-				<p className="text-neutral-600 text-sm">Tracker item not found.</p>
+				<p className="text-neutral-600 text-sm">Task not found.</p>
 				<button
 					type="button"
-					onClick={() => navigate("/tracker")}
-					className="mt-3 inline-flex items-center gap-1.5 font-medium text-primary-700 text-sm hover:text-primary-800"
+					onClick={onClose}
+					className={`${buttonSecondaryClass} mt-3`}
 				>
-					<ArrowLeft size={14} aria-hidden />
-					Back to tracker
+					Close
 				</button>
 			</div>
 		);
@@ -123,33 +125,30 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 
 	const archived = item.projectArchived === true;
 	return (
-		<div
-			ref={pageRef}
-			tabIndex={-1}
-			className="min-h-full bg-white focus:outline-none"
-		>
-			<TrackerDetailHeader
-				itemKey={item.key}
-				onBack={() => navigate("/tracker")}
-				actions={
-					!archived && (
-						<>
-							{!item.parent && (
-								<StarButton
-									kind="task"
-									targetId={item.id}
-									label={`task ${item.title}`}
-								/>
-							)}
-							<FocusEntryButton
-								source={item.source}
-								taskId={item.id}
-								taskKey={item.key}
+		<div ref={pageRef} tabIndex={-1} className="-mx-4 focus:outline-none">
+			{hasDraft && <TaskLeaveGuard {...guard} onStay={onStay} />}
+			{question}
+			{actionsSlot &&
+				!archived &&
+				createPortal(
+					<>
+						{!item.parent && (
+							<StarButton
+								kind="task"
+								targetId={item.id}
+								label={`task ${item.title}`}
 							/>
-						</>
-					)
-				}
-			/>
+						)}
+						<FocusEntryButton
+							source={item.source}
+							taskId={item.id}
+							taskKey={item.key}
+							beforeStart={ask}
+							onLeave={onLeave}
+						/>
+					</>,
+					actionsSlot,
+				)}
 			{archived && (
 				<ArchivedItemNotice
 					workspaceId={activeWorkspaceId}
@@ -175,7 +174,7 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 					if (!outsideCardLease(event.target)) lease.begin();
 				}}
 				onBlurCapture={lease.blur}
-				className="flex flex-col lg:flex-row lg:items-stretch"
+				className="flex flex-col md:flex-row md:items-stretch"
 			>
 				<div className="min-w-0 flex-1">
 					<div className="mx-auto max-w-2xl px-4 py-8 md:px-6">
@@ -183,47 +182,20 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 							<p className="mb-2 truncate text-muted text-sm">
 								Subtask of{" "}
 								<Link
-									to={`/tracker/${encodeURIComponent(item.parent.key)}`}
+									{...taskLink(taskPath(item.parent.key))}
 									className={linkClass}
 								>
 									{item.parent.key} {item.parent.title}
 								</Link>
 							</p>
 						)}
-						<label htmlFor="tracker-title" className="sr-only">
-							Title
-						</label>
-						<textarea
-							id="tracker-title"
-							ref={titleRef}
-							value={draft.title}
+						<TaskDraftFields
+							title={draft.title}
+							description={draft.description}
 							readOnly={archived}
-							rows={1}
-							onChange={(e) => data.setTitle(e.target.value)}
-							onKeyDown={(e) => {
-								if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
-									e.preventDefault();
-									return;
-								}
-								onDraftKeyDown(e);
-							}}
-							placeholder="Item title"
-							className="w-full resize-none overflow-hidden border-0 bg-transparent font-semibold text-[1.5625rem] text-neutral-900 leading-[1.25] tracking-tight placeholder:text-neutral-400 focus:outline-none"
-						/>
-
-						<label htmlFor="tracker-description" className="sr-only">
-							Description
-						</label>
-						<textarea
-							id="tracker-description"
-							ref={descriptionRef}
-							value={draft.description}
-							readOnly={archived}
-							rows={3}
-							onChange={(e) => data.setDescription(e.target.value)}
-							onKeyDown={onDraftKeyDown}
-							placeholder={archived ? "No description" : "Add a description…"}
-							className="mt-4 min-h-24 w-full resize-none overflow-hidden border-0 bg-transparent text-[0.9375rem] text-neutral-700 leading-relaxed placeholder:text-neutral-400 focus:outline-none"
+							onTitleChange={data.setTitle}
+							onDescriptionChange={data.setDescription}
+							onSave={saveDraft}
 						/>
 
 						{editing.dirty && (
@@ -239,7 +211,9 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 						{item.source === "board" && (
 							<TrackerDetailBoardInfo
 								item={item}
-								onOpenBoard={() => navigate("/board")}
+								onOpenBoard={() =>
+									navigate(item.parent ? "/board" : `/board/card/${item.id}`)
+								}
 							/>
 						)}
 
@@ -265,19 +239,19 @@ function TrackerDetail({ routeKey }: { routeKey: string | undefined }) {
 									item={item}
 									subscribeTrackerEvents={subscribeTrackerEvents}
 									subscribeCardEvents={subscribeCardEvents}
-									onOpenItem={(key) => navigate(`/tracker/${key}`)}
+									onOpenItem={(key) => openTask(taskPath(key))}
 									onChanged={() => void data.refreshChangelog(item.key)}
 								/>
 							</div>
 						)}
 
-						{/* A Task's own are in the card panel, which an archived one has not. */}
-						{(item.parent || archived) && item.source === "board" && (
+						{item.source === "board" && (
 							<div data-no-card-lease>
 								<SubtaskCardSections
 									key={item.id}
 									workspaceId={activeWorkspaceId}
 									cardId={item.id}
+									onCommentDraft={setCommentDraft}
 								/>
 							</div>
 						)}

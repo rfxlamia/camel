@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useId, useRef } from "react";
 import { Link } from "react-router";
 import { api } from "../../api";
 import { useShowToast } from "../../shared/ToastContext";
+import { taskPath, useTaskLink } from "../../shared/taskLink";
 import { formatDateRange } from "../../shared/trackerUtils";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { saveEstimatePart } from "../../shared/workItemMutations";
@@ -77,6 +78,7 @@ function Requests({
 		onSubmitted: () => void;
 	}) {
 	const showToast = useShowToast();
+	const taskLink = useTaskLink();
 	const { user } = useWorkspace();
 	const headingId = useId();
 
@@ -139,7 +141,7 @@ function Requests({
 					>
 						<div className="min-w-48 flex-1">
 							<Link
-								to={`/tracker/${asked.key}`}
+								{...taskLink(taskPath(asked.key))}
 								className="rounded-sm text-content text-sm wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
 							>
 								<span className="mr-2 text-muted text-xs tabular-nums">

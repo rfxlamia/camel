@@ -11,6 +11,7 @@ import {
 import { useNavigate } from "react-router";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { computePopoverPosition } from "../../shared/popoverPlacement";
+import { useTaskLink } from "../../shared/taskLink";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import InboxDetailPane from "./InboxDetailPane";
 import {
@@ -48,6 +49,7 @@ function BellDialog({
 		markAllAsRead,
 	} = useNotificationsContext();
 	const navigate = useNavigate();
+	const taskLink = useTaskLink();
 	const [filter, setFilter] = useState<InboxFilter>("all");
 	const [selectedId, setSelectedId] = useState<number | null>(null);
 	const [position, setPosition] = useState({ top: 0, left: 0 });
@@ -92,7 +94,8 @@ function BellDialog({
 	// Other anchors, such as comment attachments, leave the dialog open.
 	const closeOnOwnLink = ({ target }: MouseEvent) => {
 		const link = (target as Element).closest("a")?.getAttribute("href");
-		if (link && selected && link === inboxLink(selected)?.to) onClose();
+		const own = selected && inboxLink(selected);
+		if (link && own && link === taskLink(own.to).to) onClose();
 	};
 
 	useLayoutEffect(() => {

@@ -406,6 +406,37 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			});
 		});
 
+		it("pushes the key of an assigned card, so that it opens its drawer", async () => {
+			const push = vi.fn();
+			registerPush(push);
+			await db
+				.updateTable("cards")
+				.set({ key_number: 7 })
+				.where("id", "=", cardId)
+				.execute();
+			domainBus.emit(EVENTS.CARD_ASSIGNED, {
+				type: EVENTS.CARD_ASSIGNED,
+				workspaceId,
+				actorId,
+				payload: {
+					cardId,
+					assigneeId,
+					cardTitle: "Fix login bug",
+					actorDisplayName: "Actor",
+				},
+			});
+			await vi.waitFor(() =>
+				expect(push).toHaveBeenCalledWith(
+					assigneeId,
+					workspaceId,
+					expect.objectContaining({
+						type: "card_assigned",
+						task_key: expect.stringMatching(/^[A-Z]+-7$/),
+					}),
+				),
+			);
+		});
+
 		it("pushes a request for an estimate with the key that opens it", async () => {
 			const push = vi.fn();
 			registerPush(push);

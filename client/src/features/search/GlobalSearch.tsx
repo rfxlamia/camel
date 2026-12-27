@@ -1,11 +1,12 @@
 import { Search, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import {
 	NAV_ITEMS,
 	SETTINGS_ITEM,
 	visibleNav,
 } from "../../layout/sidebar/navItems";
+import { closeTaskThen, useOpenTask, useTaskLink } from "../../shared/taskLink";
 import { Input } from "../../shared/ui";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { useSettingsModal } from "../settings";
@@ -81,7 +82,8 @@ export function GlobalSearch() {
 	const dialog = useRef<HTMLDialogElement>(null),
 		opener = useRef<HTMLElement | null>(null);
 	const id = useId(),
-		navigate = useNavigate();
+		taskLink = useTaskLink(),
+		openTask = useOpenTask();
 	const remote = useSearchResults(open, activeWorkspaceId, query);
 	const { openSettings } = useSettingsModal();
 	const term = query.trim().toLowerCase();
@@ -102,20 +104,28 @@ export function GlobalSearch() {
 	}, []);
 	const choose = (row: Row) => {
 		if (row.href === SETTINGS_ITEM.to) {
-			// Settings is a modal over this page, not a route. Skip close():
-			// its focus restore would run after the modal took focus.
 			// An opener inside a dismissed dialog is hidden or gone: use <main>.
 			const openerDialog = opener.current?.closest("dialog") ?? null;
 			const openerDismissed =
 				openerDialog !== null && openerDialog !== dialog.current;
-			dismissOtherDialogs(dialog.current);
+			const show = () => {
+				dismissOtherDialogs(dialog.current);
+				openSettings("profile", {
+					returnFocusTo: focusTarget(openerDismissed ? null : opener.current),
+				});
+			};
+			// A task drawer may first ask about its draft (#600).
+			if (closeTaskThen(show)) {
+				close();
+				return;
+			}
+			// Settings is a modal over this page, not a route. Skip close():
+			// its focus restore would run after the modal took focus.
+			show();
 			setOpen(false);
-			openSettings("profile", {
-				returnFocusTo: focusTarget(openerDismissed ? null : opener.current),
-			});
 			return;
 		}
-		navigate(row.href);
+		openTask(row.href);
 		close();
 	};
 	useEffect(() => {
@@ -250,7 +260,7 @@ export function GlobalSearch() {
 							role="option"
 							aria-selected={index === active}
 							id={`${id}-option-${index}`}
-							to={row.href}
+							{...taskLink(row.href)}
 							onMouseMove={() => setSelected(index)}
 							onFocus={() => setSelected(index)}
 							onClick={(event) => {

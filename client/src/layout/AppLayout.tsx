@@ -1,4 +1,11 @@
-import { type MouseEvent, useCallback, useEffect, useState } from "react";
+import {
+	lazy,
+	type MouseEvent,
+	Suspense,
+	useCallback,
+	useEffect,
+	useState,
+} from "react";
 import { Outlet, useLocation } from "react-router";
 import { parseMyWorkDetailState } from "../features/my-work";
 import { NotificationsProvider } from "../features/notifications";
@@ -8,6 +15,7 @@ import { AutoErrorListener } from "../shared/AutoErrorListener";
 import { FloatingChatButton } from "../shared/FloatingChatButton";
 import { ToastHost } from "../shared/Toast";
 
+import { openTaskKey } from "../shared/taskLink";
 import { formatTitle, getFaviconLink } from "../shared/title";
 import { WorkItemPromptHost } from "../shared/WorkItemPromptHost";
 import { useWorkspace } from "../shared/WorkspaceContext";
@@ -16,6 +24,8 @@ import { PageHeaderSlotProvider } from "./pageHeaderSlot";
 import Sidebar, { MobileNav, WorkspaceOverlays } from "./sidebar";
 import { workspaceOverlayRequired } from "./sidebar/shared";
 import { useSidebarMode } from "./sidebar/useSidebarMode";
+
+const TaskDrawer = lazy(() => import("./TaskDrawer"));
 
 const SIDEBAR_COLLAPSED_KEY = "camel.sidebar.collapsed";
 const MAIN_ID = "main-content";
@@ -57,6 +67,15 @@ function AppLayoutInner() {
 	const myWorkDetailOpen =
 		location.pathname === "/my-work" &&
 		parseMyWorkDetailState(location.search) !== null;
+
+	// A workspace overlay renders under the drawer, so the drawer waits for it.
+	// One that is open stays: it may hold a draft.
+	const taskKey = openTaskKey(location.search);
+	const [taskShown, setTaskShown] = useState(false);
+	const showTask =
+		taskKey !== null &&
+		(taskShown || (!overlayRequired && workspace.activeWorkspaceId !== null));
+	if (showTask !== taskShown) setTaskShown(showTask);
 
 	useEffect(() => {
 		try {
@@ -148,8 +167,14 @@ function AppLayoutInner() {
 					</PageHeaderSlotProvider>
 				</div>
 
+				{showTask && (
+					<Suspense fallback={null}>
+						<TaskDrawer taskKey={taskKey} />
+					</Suspense>
+				)}
 				<WorkItemPromptHost />
-				<ToastHost />
+				{/* The drawer shows them itself: this one would be behind it. */}
+				{!showTask && <ToastHost />}
 				{!onChat && !onMessageThread && !myWorkDetailOpen && !settingsOpen && (
 					<FloatingChatButton />
 				)}

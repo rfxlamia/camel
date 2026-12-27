@@ -7,8 +7,10 @@ export { ArchivedProjectNotice } from "./ArchivedProjectNotice";
 export { CustomizeColumnsButton } from "./CustomizeColumnsButton";
 export { ConvertProvider } from "./convertContext";
 // Load transport factories before UI re-exports, which can import the facade.
+export { EpicLeaveDialog } from "./EpicLeaveDialog";
 export { followTaskSprints } from "./followTaskSprints";
 export { default as LegacyProjectRedirect } from "./LegacyProjectRedirect";
+export { default as LegacyTaskRedirect } from "./LegacyTaskRedirect";
 export { ProjectOverview } from "./ProjectOverview";
 export { ProjectReports } from "./ProjectReports";
 export { default as ProjectsPage } from "./ProjectsPage";
@@ -26,7 +28,6 @@ export { default as TrackerDateFields } from "./TrackerDateFields";
 export { TrackerDependencies } from "./TrackerDependencies";
 export { default as TrackerDetailBoardInfo } from "./TrackerDetailBoardInfo";
 export { default as TrackerDetailDraftBar } from "./TrackerDetailDraftBar";
-export { default as TrackerDetailHeader } from "./TrackerDetailHeader";
 export { default as TrackerDetailRail } from "./TrackerDetailRail";
 export { default as TrackerIndexRedirect } from "./TrackerIndexRedirect";
 export { default as TrackerListToolbar } from "./TrackerListToolbar";

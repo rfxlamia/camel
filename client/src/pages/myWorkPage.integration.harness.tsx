@@ -192,8 +192,8 @@ function RouteBoundary() {
 					element={<output data-testid="board-route">Board card</output>}
 				/>
 				<Route
-					path="/tracker/:key"
-					element={<output data-testid="tracker-route">Tracker item</output>}
+					path="/board"
+					element={<output data-testid="tracker-route">Task drawer</output>}
 				/>
 			</Routes>
 			<ActiveWorkspaceProbe />

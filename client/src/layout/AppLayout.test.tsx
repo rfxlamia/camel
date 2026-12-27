@@ -112,10 +112,19 @@ vi.mock("./sidebar", async () => ({
 			icon: () => null,
 			tint: "bg-cat-butter-200 text-cat-butter-700",
 		},
+		{
+			to: "/projects",
+			label: "Projects",
+			icon: () => null,
+			tint: "bg-cat-rose-200 text-cat-rose-700",
+		},
 		{ to: "/settings", label: "Settings", icon: () => null },
 		{ to: "/plain", label: "Plain", icon: () => null },
 	],
 	WorkspaceOverlays: () => null,
+}));
+vi.mock("./TaskDrawer", () => ({
+	default: ({ taskKey }: { taskKey: string }) => <p>Drawer of {taskKey}</p>,
 }));
 vi.mock("./sidebar/useSidebarMode", () => ({
 	useSidebarMode: () => ["kanban", vi.fn()],
@@ -153,20 +162,20 @@ function layoutTree(initialEntry: string) {
 					<Route path="/focus" element={<h1>Focus destination</h1>} />
 					<Route path="/settings" element={<SettingsPage />} />
 					<Route
-						path="/tracker/p1"
+						path="/projects/p1"
 						element={
 							<PageHeaderPortal
-								crumbs={[{ label: "Tracker", to: "/tracker" }]}
+								crumbs={[{ label: "Projects", to: "/projects" }]}
 								title="Project A1"
 								meta={<span>On track</span>}
 							/>
 						}
 					/>
 					<Route
-						path="/tracker/p2"
+						path="/projects/p2"
 						element={
 							<PageHeaderPortal
-								crumbs={[{ label: "Tracker", to: "/tracker" }]}
+								crumbs={[{ label: "Projects", to: "/projects" }]}
 								title="Project A2"
 								leading={<Link to="/my-work">Project A2 icon</Link>}
 							/>
@@ -199,6 +208,31 @@ describe("AppLayout My Work detail overlay", () => {
 			user: null,
 			settings: { boardName: "Camel", logoPath: null },
 		});
+	});
+
+	it("opens a linked task only when no workspace overlay waits (#600)", async () => {
+		const workspace = {
+			user: null,
+			settings: { boardName: "Camel", logoPath: null },
+			activeWorkspaceId: 1,
+		};
+		const invited = { ...workspace, pendingInvites: [{ id: 5 }] };
+		mockUseWorkspace.mockReturnValue(invited);
+		mockUseToastState.mockReturnValue({ message: "Saved", type: "info" });
+		const { rerender } = renderLayout("/projects/3?task=CA-1");
+		expect(screen.queryByText("Drawer of CA-1")).toBeNull();
+		expect(screen.getByText("Saved")).toBeTruthy();
+
+		mockUseWorkspace.mockReturnValue(workspace);
+		rerender(layoutTree("/projects/3?task=CA-1"));
+		expect(await screen.findByText("Drawer of CA-1")).toBeTruthy();
+		// The drawer shows them itself.
+		expect(screen.queryByText("Saved")).toBeNull();
+
+		// One that is open may hold a draft.
+		mockUseWorkspace.mockReturnValue(invited);
+		rerender(layoutTree("/projects/3?task=CA-1"));
+		expect(screen.getByText("Drawer of CA-1")).toBeTruthy();
 	});
 
 	it("starts the shell with a skip link that focuses main (#253)", () => {
@@ -558,7 +592,6 @@ describe("AppLayout shared page header", () => {
 
 	it.each([
 		["/my-work", "My Work", "bg-cat-lavender-200"],
-		["/tracker/CA-1", "Tracker", "bg-cat-mint-200"],
 		["/dashboard", "Dashboard", "bg-cat-butter-200"],
 	])("gives %s the Board header identity", (pathname, title, tint) => {
 		renderLayout(pathname);
@@ -669,7 +702,7 @@ describe("AppLayout shared page header", () => {
 	});
 
 	it("lets a page take over the header identity with its own crumbs", () => {
-		renderLayout("/tracker/p1");
+		renderLayout("/projects/p1");
 		const bannerEl = screen.getByRole("banner");
 		const banner = within(bannerEl);
 		expect(screen.getAllByRole("banner")).toHaveLength(1);
@@ -684,17 +717,17 @@ describe("AppLayout shared page header", () => {
 		expect(crumbs.textContent).toContain("Design Workspace");
 		expect(
 			within(crumbs)
-				.getByRole("link", { name: "Tracker" })
+				.getByRole("link", { name: "Projects" })
 				.getAttribute("href"),
-		).toBe("/tracker");
+		).toBe("/projects");
 		expect(banner.getByText("On track")).toBeTruthy();
 		expect(banner.getByTestId("page-icon-tile").className).toContain(
-			"bg-cat-mint-200",
+			"bg-cat-rose-200",
 		);
 	});
 
 	it("swaps the route tile for a page's own leading tile until it leaves", () => {
-		renderLayout("/tracker/p2");
+		renderLayout("/projects/p2");
 		const banner = within(screen.getByRole("banner"));
 		expect(banner.queryByTestId("page-icon-tile")).toBeNull();
 		fireEvent.click(banner.getByRole("link", { name: "Project A2 icon" }));

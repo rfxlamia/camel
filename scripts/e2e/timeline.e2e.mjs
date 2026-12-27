@@ -483,7 +483,11 @@ test("connectors cross bars without blocking them and follow link changes", asyn
 
 	const { x, y } = await crossing();
 	await page.mouse.click(x, y);
-	await page.waitForURL((url) => url.pathname === `/tracker/${middle.key}`);
+	await page.waitForURL(
+		(url) =>
+			url.pathname === `/projects/${projectId}` &&
+			url.searchParams.get("task") === middle.key,
+	);
 });
 
 /** Moves inside the app, without a page load. */

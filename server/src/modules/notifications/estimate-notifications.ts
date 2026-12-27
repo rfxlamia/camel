@@ -54,18 +54,17 @@ export async function notifyEstimatesAsked(
 		...opens,
 		actorId,
 	});
-	if (row) push(userId, workspaceId, (await withTaskKeys([row]))[0]);
+	if (row) push(userId, workspaceId, row);
 }
 
 /**
- * Adds `task_key` to the ones that open a Task or Subtask, which may be on no
- * Board. Read each time, because a renamed workspace changes its keys.
+ * Adds `task_key` to the ones about a Task or Subtask, so that they open its
+ * drawer. Read each time, because a renamed workspace changes its keys.
  */
 export async function withTaskKeys<T extends Row>(
 	rows: T[],
 ): Promise<(T & { task_key: string | null })[]> {
-	const opens = (row: T) =>
-		row.type === ESTIMATE_REQUEST ? (row.card_id as number | null) : null;
+	const opens = (row: T) => (row.card_id ?? null) as number | null;
 	const ids = rows.flatMap((row) => opens(row) ?? []);
 	const cards =
 		ids.length === 0

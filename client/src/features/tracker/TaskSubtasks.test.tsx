@@ -107,7 +107,7 @@ describe("TaskSubtasks", () => {
 		const link = await screen.findByRole("link", {
 			name: "CA-11 Copy Done Assigned to Alice",
 		});
-		expect(link.getAttribute("href")).toBe("/tracker/CA-11");
+		expect(link.getAttribute("href")).toBe("/?task=CA-11");
 		expect(screen.getAllByRole("listitem")).toHaveLength(3);
 		expect(screen.getByText("Subtasks: 1 of 2 done, 1 canceled")).toBeTruthy();
 	});

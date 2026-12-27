@@ -1,3 +1,4 @@
+import { taskPath } from "../../shared/taskLink";
 import type { AppNotification, AppNotificationType } from "./notificationTypes";
 
 const absolute = new Intl.DateTimeFormat("id-ID", {
@@ -102,7 +103,7 @@ export function inboxBody({ type, body }: AppNotification): string | null {
 	});
 }
 
-/** The page that a notification opens, besides its card. */
+/** The page or task that a notification opens; a card without a key has none. */
 export function inboxLink({
 	type,
 	taskKey,
@@ -111,7 +112,7 @@ export function inboxLink({
 }: AppNotification): { to: string; label: string } | null {
 	if (type === "welcome") return { to: "/board", label: "Buka board" };
 	if (taskKey && !sourceDeleted)
-		return { to: `/tracker/${taskKey}`, label: "Buka task" };
+		return { to: taskPath(taskKey), label: "Buka task" };
 	if (projectId != null)
 		return {
 			to: `/projects/${projectId}?view=planning`,

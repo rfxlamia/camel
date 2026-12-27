@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useShowToast } from "../../shared/ToastContext";
 import { useWorkspace } from "../../shared/WorkspaceContext";
+import { useBoard } from "../board";
 import {
 	InviteLinkSection,
 	InviteMemberSection,
@@ -17,6 +18,8 @@ export function TeamPage() {
 	const showToast = useShowToast();
 	const [membersRefreshKey, setMembersRefreshKey] = useState(0);
 	const [reloadKey, setReloadKey] = useState(0);
+	/** Saved work changes the figures, also from the task drawer (#600). */
+	const { refreshTick } = useBoard();
 	const surface = useRef({});
 
 	useEffect(
@@ -56,7 +59,10 @@ export function TeamPage() {
 					</SettingsSection>
 				)}
 			</section>
-			<WorkloadSection workspaceId={activeWorkspaceId} reloadKey={reloadKey} />
+			<WorkloadSection
+				workspaceId={activeWorkspaceId}
+				reloadKey={reloadKey + refreshTick}
+			/>
 		</div>
 	);
 }

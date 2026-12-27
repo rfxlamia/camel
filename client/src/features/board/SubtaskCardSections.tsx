@@ -8,16 +8,19 @@ import { useBoard } from "./BoardContext";
 import CardAttachments from "./CardAttachments";
 
 /**
- * A Subtask's checklist, images and comments for its own page, because it
- * never opens in the card panel that shows them for a Task (#476). Mount it
- * keyed by Subtask.
+ * The checklist, images and comments of a Task with a column, or of a Subtask,
+ * for the task drawer; the Board's own card panel has them for its cards.
+ * Mount it keyed by item.
  */
 export function SubtaskCardSections({
 	workspaceId,
 	cardId,
+	onCommentDraft,
 }: {
 	workspaceId: number;
 	cardId: number;
+	/** Told whether a comment was started; stable. */
+	onCommentDraft?: (hasDraft: boolean) => void;
 }) {
 	const { refreshTick } = useBoard();
 	const [card, setCard] = useState<Card | null>(null);
@@ -91,7 +94,11 @@ export function SubtaskCardSections({
 				onUpload={upload}
 				onDelete={remove}
 			/>
-			<CommentsSection cardId={cardId} refreshTick={refreshTick} />
+			<CommentsSection
+				cardId={cardId}
+				refreshTick={refreshTick}
+				onDraftChange={onCommentDraft}
+			/>
 		</div>
 	);
 }

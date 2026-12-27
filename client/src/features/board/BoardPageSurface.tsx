@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Outlet, useMatch, useNavigate } from "react-router";
+import { Outlet, useMatch } from "react-router";
 import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogProvider";
 import { useShowToast } from "../../shared/ToastContext";
+import { taskPath, useOpenTask } from "../../shared/taskLink";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { Card, WorkItem } from "../../types";
 import {
@@ -126,7 +127,7 @@ export function BoardPageSurface({
 		(boardViewMode === "list" && activeWorkspaceId !== null);
 	const hasBoardColumns = boardViewMode === "board" && hasColumns;
 	const showToast = useShowToast();
-	const navigate = useNavigate();
+	const goTo = useOpenTask();
 	const cardDetailOpen = useMatch("/board/card/:cardId") !== null;
 	const [createTarget, setCreateTarget] = useState<{
 		workspaceId: number;
@@ -140,16 +141,16 @@ export function BoardPageSurface({
 	};
 	const onOpenCard = useCallback(
 		(card: TimelineTask) =>
-			navigate(
+			goTo(
 				// The Board's own page is for cards, so not without a column (#490).
 				(projectId !== undefined ||
 					card.parent ||
 					card.columnId === undefined) &&
 					card.key
-					? `/tracker/${encodeURIComponent(card.key)}`
+					? taskPath(card.key)
 					: `/board/card/${card.id}`,
 			),
-		[navigate, projectId],
+		[goTo, projectId],
 	);
 	const drag = useBoardDragInteractions({
 		activeWorkspaceId,
@@ -166,7 +167,7 @@ export function BoardPageSurface({
 	});
 	const onSetUpColumns = () => {
 		setBoardViewMode("board");
-		navigate("/board");
+		goTo("/board");
 	};
 	const settingsReadOnly = useProjectColumns(board, project);
 	return (

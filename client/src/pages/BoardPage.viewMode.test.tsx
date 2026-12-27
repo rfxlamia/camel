@@ -17,6 +17,7 @@ const {
 
 vi.mock("react-router", () => ({
 	useMatch: () => null,
+	useLocation: () => ({ pathname: "/board", search: "", state: null }),
 	useNavigate: () => vi.fn(),
 	Outlet: () => null,
 }));

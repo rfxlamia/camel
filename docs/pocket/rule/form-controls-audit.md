@@ -123,7 +123,7 @@ None. Every control is migrated or an exception below.
 | `features/agent/AgentComposer.tsx` | Borderless auto-grow textarea inside a composer shell, Enter to send | Exception | Specialized editor |
 | `features/my-work/MyWorkNewTaskBodyParts.tsx` | Description textarea in the new-task composer | Exception | Specialized editor: borderless body of the new-task composer under the task title editor; a bordered, resizable `Textarea` would break the composer |
 | `features/tracker/TrackerCreateModal.tsx` | Description textarea in the create composer | Exception | Specialized editor: borderless body under the item title in the create composer, like the new-task composer in My Work |
-| `pages/TrackerDetailPage.tsx` | Item title and description textareas | Exception | Specialized editor: borderless page editor with an auto-growing 25px title and body text |
+| `layout/TaskDraftFields.tsx` | Item title and description textareas | Exception | Specialized editor: borderless editor of the task drawer with an auto-growing 25px title and body text |
 
 ## Appendix: checked, not a form control
 

@@ -104,7 +104,7 @@ for (const name of browserNames) {
 			await section.getByRole("button", { name: /^Overdue/ }).click();
 			const list = section.getByRole("list", { name: "Overdue items" });
 			await list.waitFor();
-			return (item) => list.locator(`a[href="/board/card/${item.id}"]`);
+			return (item) => list.locator(`a[href="/dashboard?task=${item.key}"]`);
 		}
 
 		before(async () => {

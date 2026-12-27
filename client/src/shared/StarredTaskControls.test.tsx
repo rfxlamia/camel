@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./ToastContext", async (importOriginal) => ({
 	...(await importOriginal<typeof import("./ToastContext")>()),
 	useShowToast: () => () => {},
+	useToastState: () => null,
 }));
 vi.mock("./WorkspaceContext", () => ({
 	useWorkspace: () => ({ activeWorkspaceId: 1, user: { id: 7 } }),
@@ -49,7 +50,7 @@ vi.mock("../features/tracker", async (importOriginal) => ({
 
 import { ContextPanelSurface } from "../features/board";
 import { StarredProvider, StarredSidebar } from "../features/starred";
-import TrackerDetailPage from "../pages/TrackerDetailPage";
+import TaskDrawer from "../layout/TaskDrawer";
 
 const saved = [
 	{
@@ -71,7 +72,7 @@ const saved = [
 		targetId: 42,
 		workspaceId: 1,
 		title: "A task",
-		href: "/tracker/CA-2",
+		href: "/board?task=CA-2",
 	},
 ];
 afterEach(() => {
@@ -81,7 +82,7 @@ afterEach(() => {
 describe("task star controls", () => {
 	it.each([
 		"/board/card/42",
-		"/tracker/CA-2",
+		"/projects/9?task=CA-2",
 	])("persists and reloads the task control at %s", async (path) => {
 		mocks.list.mockResolvedValue([]);
 		mocks.set.mockResolvedValue(undefined);
@@ -116,7 +117,10 @@ describe("task star controls", () => {
 									/>
 								}
 							/>
-							<Route path="/tracker/:key" element={<TrackerDetailPage />} />
+							<Route
+								path="/projects/:id"
+								element={<TaskDrawer taskKey="CA-2" />}
+							/>
 						</Routes>
 						<StarredSidebar />
 					</StarredProvider>

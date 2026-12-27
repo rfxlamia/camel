@@ -74,7 +74,7 @@ describe("AttentionSection", () => {
 			within(list)
 				.getAllByRole("link")
 				.map((link) => link.getAttribute("href")),
-		).toEqual(["/board/card/1", "/tracker/RW-2"]);
+		).toEqual(["/?task=RW-1", "/?task=RW-2"]);
 
 		fireEvent.click(button);
 		expect(screen.queryByRole("list")).toBeNull();

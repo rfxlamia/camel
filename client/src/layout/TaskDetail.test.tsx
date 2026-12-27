@@ -114,7 +114,12 @@ vi.mock("../shared/ToastContext", () => ({
 vi.mock("react-router", () => ({
 	Link: ({ to, ...rest }: { to: string }) => <a href={to} {...rest} />,
 	useNavigate: () => mockNavigate,
-	useParams: () => ({ ...route }),
+	useLocation: () => ({
+		pathname: "/projects/1",
+		search: `?task=${route.key}`,
+		state: null,
+	}),
+	useBlocker: () => ({ state: "unblocked" }),
 }));
 
 import { ApiError } from "../api";
@@ -126,7 +131,21 @@ import {
 } from "../shared/cardVersionRegistry";
 import { makeEpic, makeSprint } from "../shared/trackerFixtures.test-support";
 import type { TrackerPhase, TrackerProject, WorkItem } from "../types";
-import TrackerDetailPage from "./TrackerDetailPage";
+import TaskDetail from "./TaskDetail";
+
+const mockClose = vi.fn();
+const mockRenamed = vi.fn();
+const mockStay = vi.fn();
+const Detail = () => (
+	<TaskDetail
+		key={route.key}
+		taskKey={route.key}
+		actionsSlot={document.body}
+		onClose={mockClose}
+		onStay={mockStay}
+		onRenamed={mockRenamed}
+	/>
+);
 
 const persiapan: TrackerPhase = {
 	id: 9,
@@ -276,9 +295,9 @@ afterEach(() => {
 	vi.clearAllMocks();
 });
 
-describe("TrackerDetailPage", () => {
+describe("TaskDetail", () => {
 	it("loads item by key and renders changelog", async () => {
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() =>
 			expect(screen.getByDisplayValue("Workspace Rename")).toBeTruthy(),
 		);
@@ -296,7 +315,7 @@ describe("TrackerDetailPage", () => {
 			status: inProgress,
 			version: 2,
 		});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		await waitFor(() =>
 			expect(screen.getByRole("button", { name: /backlog/i })).toBeTruthy(),
@@ -331,7 +350,7 @@ describe("TrackerDetailPage", () => {
 			<CardEditingContext.Provider
 				value={{ scope: "7", workspaceId: 7, selfId: 1, editors: [], write }}
 			>
-				<TrackerDetailPage />
+				<Detail />
 			</CardEditingContext.Provider>
 		);
 		mockGetTrackerItem.mockResolvedValue({
@@ -351,7 +370,8 @@ describe("TrackerDetailPage", () => {
 		mockGetTrackerItem.mockResolvedValue({ ...item, source: "board" });
 		render(page);
 		expect(await screen.findByRole("button", { name: /star/i })).toBeTruthy();
-		expect(screen.queryByLabelText(/^Sections of/)).toBeNull();
+		// A Task with a column has them too (#600).
+		expect(screen.getByLabelText("Sections of 7/42")).toBeTruthy();
 	});
 
 	it.each([
@@ -361,7 +381,7 @@ describe("TrackerDetailPage", () => {
 		mockUpdateTrackerItem.mockImplementation((_ws, _key, patch) =>
 			Promise.resolve({ ...item, ...patch, version: patch.version + 1 }),
 		);
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await screen.findByDisplayValue("Workspace Rename");
 		noteCardWrite(item.id, sent, sent + 1);
 		fireEvent.click(await screen.findByRole("button", { name: /backlog/i }));
@@ -375,7 +395,7 @@ describe("TrackerDetailPage", () => {
 		cleanup();
 
 		resetCardVersions();
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		const title = await screen.findByDisplayValue("Workspace Rename");
 		noteCardWrite(item.id, sent, sent + 1);
 		fireEvent.change(title, { target: { value: "Renamed" } });
@@ -407,7 +427,7 @@ describe("TrackerDetailPage", () => {
 				return () => {};
 			},
 		});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		fireEvent.change(screen.getByDisplayValue("Workspace Rename"), {
 			target: { value: "Half-typed draft" },
@@ -430,7 +450,7 @@ describe("TrackerDetailPage", () => {
 		});
 		const board = { ...item, source: "board" as const };
 		mockGetTrackerItem.mockResolvedValue(board);
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		const draft = await screen.findByDisplayValue("details");
 		fireEvent.change(draft, { target: { value: "my text" } });
 		const reload = async (next: object) => {
@@ -468,7 +488,7 @@ describe("TrackerDetailPage", () => {
 	it("reports a conflict once when only the reload shows the change", async () => {
 		const board = { ...item, source: "board" as const };
 		mockGetTrackerItem.mockResolvedValue(board);
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		fireEvent.change(await screen.findByDisplayValue("details"), {
 			target: { value: "my text" },
 		});
@@ -499,19 +519,15 @@ describe("TrackerDetailPage", () => {
 			canonicalKey: "CK-42",
 			redirectFrom: "CA-42",
 		});
-		render(<TrackerDetailPage />);
-		await waitFor(() =>
-			expect(mockNavigate).toHaveBeenCalledWith("/tracker/CK-42", {
-				replace: true,
-			}),
-		);
+		render(<Detail />);
+		await waitFor(() => expect(mockRenamed).toHaveBeenCalledWith("CK-42"));
 	});
 
 	it("shows conflict toast on 409 save mirroring cards", async () => {
 		mockUpdateTrackerItem.mockRejectedValueOnce(
 			new ApiError("conflict", 409, "version_conflict"),
 		);
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		fireEvent.change(screen.getByDisplayValue("Workspace Rename"), {
 			target: { value: "Renamed" },
@@ -548,7 +564,7 @@ describe("TrackerDetailPage", () => {
 				return () => {};
 			},
 		});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		sseHandler?.({ type: "tracker.updated", trackerItemId: 42 });
 		await waitFor(() =>
@@ -572,12 +588,10 @@ describe("TrackerDetailPage", () => {
 				return () => {};
 			},
 		});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		sseHandler?.({ type: "tracker.deleted", payload: { key: "CK-42" } });
-		await waitFor(() =>
-			expect(mockNavigate).toHaveBeenCalledWith("/tracker", { replace: true }),
-		);
+		await waitFor(() => expect(mockClose).toHaveBeenCalled());
 		expect(refreshTrackerList).toHaveBeenCalled();
 	});
 
@@ -611,7 +625,7 @@ describe("TrackerDetailPage", () => {
 				],
 				version: 3,
 			});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		await waitFor(() =>
 			expect(screen.getByRole("button", { name: /assignee/i })).toBeTruthy(),
@@ -648,7 +662,7 @@ describe("TrackerDetailPage", () => {
 					}),
 			)
 			.mockResolvedValueOnce({ ...item, title: "Renamed", version: 3 });
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		await waitFor(() =>
 			expect(screen.getByRole("button", { name: /backlog/i })).toBeTruthy(),
@@ -700,7 +714,7 @@ describe("TrackerDetailPage", () => {
 				return () => {};
 			},
 		});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		const handler = await waitFor(() => {
 			if (!sseHandler) throw new Error("Waiting for tracker subscription");
@@ -735,7 +749,7 @@ describe("TrackerDetailPage", () => {
 				labels: [bugLabel, featureLabel],
 				version: 3,
 			});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		await waitFor(() =>
 			expect(screen.getByRole("button", { name: /add label/i })).toBeTruthy(),
@@ -759,7 +773,7 @@ describe("TrackerDetailPage", () => {
 	});
 });
 
-describe("TrackerDetailPage dates and project/phase pickers", () => {
+describe("TaskDetail dates and project/phase pickers", () => {
 	it("sets and saves start and end dates from the property rail", async () => {
 		mockUpdateTrackerItem.mockResolvedValue({
 			...item,
@@ -767,7 +781,7 @@ describe("TrackerDetailPage dates and project/phase pickers", () => {
 			endDate: "2026-09-30",
 			version: 2,
 		});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		fireEvent.change(screen.getByLabelText(/start date/i), {
 			target: { value: "2026-09-21" },
@@ -802,7 +816,7 @@ describe("TrackerDetailPage dates and project/phase pickers", () => {
 				phaseId: null,
 				version: 4,
 			});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 
 		fireEvent.click(await screen.findByRole("button", { name: /project/i }));
@@ -844,7 +858,7 @@ describe("TrackerDetailPage dates and project/phase pickers", () => {
 				400,
 			),
 		);
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		fireEvent.click(await screen.findByRole("button", { name: /rilis v2/i }));
 		fireEvent.click(screen.getByRole("option", { name: /rilis v3/i }));
 		await waitFor(() =>
@@ -860,7 +874,7 @@ describe("TrackerDetailPage dates and project/phase pickers", () => {
 		mockUpdateTrackerItem.mockRejectedValue(
 			new ApiError("end date must not precede start date", 400),
 		);
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		fireEvent.change(screen.getByLabelText(/start date/i), {
 			target: { value: "2026-09-30" },
@@ -885,14 +899,14 @@ describe("TrackerDetailPage dates and project/phase pickers", () => {
 			endDate: "2026-07-01",
 		});
 		vi.setSystemTime(new Date("2026-08-05T12:00:00"));
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		expect(screen.getByLabelText(/overdue/i)).toBeTruthy();
 		vi.useRealTimers();
 	});
 });
 
-describe("TrackerDetailPage write races (PR #242 review)", () => {
+describe("TaskDetail write races (PR #242 review)", () => {
 	it("keeps text typed while a save is in flight", async () => {
 		let resolveSave: (value: typeof item) => void = () => {};
 		mockUpdateTrackerItem.mockImplementationOnce(
@@ -901,7 +915,7 @@ describe("TrackerDetailPage write races (PR #242 review)", () => {
 					resolveSave = resolve;
 				}),
 		);
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		fireEvent.change(screen.getByDisplayValue("Workspace Rename"), {
 			target: { value: "First" },
@@ -940,7 +954,7 @@ describe("TrackerDetailPage write races (PR #242 review)", () => {
 				return () => {};
 			},
 		});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 		await waitFor(() =>
 			expect(screen.getByRole("button", { name: /backlog/i })).toBeTruthy(),
@@ -960,7 +974,7 @@ describe("TrackerDetailPage write races (PR #242 review)", () => {
 	});
 });
 
-describe("TrackerDetailPage Epic (#475)", () => {
+describe("TaskDetail Epic (#475)", () => {
 	const epics = [
 		makeEpic({ id: 40, title: "Checkout" }),
 		makeEpic({ id: 41, title: "Dark theme", state: "done" }),
@@ -993,7 +1007,7 @@ describe("TrackerDetailPage Epic (#475)", () => {
 			...patch,
 			version: ++version,
 		}));
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await pick("Epic", /CA-40 Checkout/);
 		await chip("Epic: Checkout");
 		expect(update).toHaveBeenLastCalledWith(7, target, {
@@ -1017,7 +1031,7 @@ describe("TrackerDetailPage Epic (#475)", () => {
 		mockUpdateTrackerItem.mockRejectedValue(
 			new ApiError(reason, 409, "epic_done"),
 		);
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await pick("Epic", /CA-41 Dark theme/);
 		await waitFor(() =>
 			expect(mockShowToast).toHaveBeenCalledWith(reason, "error"),
@@ -1026,7 +1040,7 @@ describe("TrackerDetailPage Epic (#475)", () => {
 	});
 
 	it("offers no Epic to a task without a project", async () => {
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await chip("Project");
 		expect(screen.queryByRole("button", { name: /Epic/ })).toBeNull();
 		expect(mockListEpics).not.toHaveBeenCalled();
@@ -1046,12 +1060,12 @@ describe("TrackerDetailPage Epic (#475)", () => {
 				},
 			],
 		});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await screen.findByText("changed the Epic");
 	});
 });
 
-describe("TrackerDetailPage sprint (#409)", () => {
+describe("TaskDetail sprint (#409)", () => {
 	type Emit = (event: Record<string, unknown>) => void;
 	const running = makeSprint({ id: 61, number: 4, state: "running" });
 	const planned = makeSprint({ id: 62, number: 5 });
@@ -1092,7 +1106,7 @@ describe("TrackerDetailPage sprint (#409)", () => {
 
 	const show = async (task: object) => {
 		mockGetTrackerItem.mockResolvedValue(task);
-		const view = render(<TrackerDetailPage />);
+		const view = render(<Detail />);
 		await screen.findByDisplayValue("Workspace Rename");
 		return view;
 	};
@@ -1344,7 +1358,7 @@ describe("TrackerDetailPage sprint (#409)", () => {
 		await field("Sprint: Sprint 4");
 		mockGetTrackerItem.mockResolvedValue({ ...open, sprintId: 62 });
 		connectionRevision = 1;
-		rerender(<TrackerDetailPage />);
+		rerender(<Detail />);
 		await field("Sprint: Sprint 5");
 	});
 
@@ -1366,7 +1380,7 @@ describe("TrackerDetailPage sprint (#409)", () => {
 	});
 });
 
-describe("TrackerDetailPage board card schedule (#266)", () => {
+describe("TaskDetail board card schedule (#266)", () => {
 	const card = {
 		...item,
 		key: "CA-42",
@@ -1383,7 +1397,7 @@ describe("TrackerDetailPage board card schedule (#266)", () => {
 	});
 
 	async function renderCard() {
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
 	}
 
@@ -1497,7 +1511,7 @@ describe("TrackerDetailPage board card schedule (#266)", () => {
 	});
 });
 
-describe("TrackerDetailPage linked tasks (#406)", () => {
+describe("TaskDetail linked tasks (#406)", () => {
 	const linked = { ...item, projectId: 1, phaseId: null };
 	const next = { ...linked, id: 43, key: "CA-43", title: "Next task" };
 
@@ -1512,16 +1526,19 @@ describe("TrackerDetailPage linked tasks (#406)", () => {
 		mockListDependencies.mockResolvedValue({
 			dependencies: [{ predecessorId: 42, successorId: 43 }],
 		});
-		const { rerender } = render(<TrackerDetailPage />);
+		const { rerender } = render(<Detail />);
 		const row = await screen.findByRole("button", { name: "CA-43 Next task" });
 		fireEvent.change(screen.getByDisplayValue("Workspace Rename"), {
 			target: { value: "Unsaved words" },
 		});
 		fireEvent.click(row);
-		expect(mockNavigate).toHaveBeenCalledWith("/tracker/CA-43");
+		expect(mockNavigate).toHaveBeenCalledWith("/projects/1?task=CA-43", {
+			replace: true,
+			state: null,
+		});
 
 		route.key = "CA-43";
-		rerender(<TrackerDetailPage />);
+		rerender(<Detail />);
 		expect(
 			screen.queryByRole("button", { name: "CA-43 Next task" }),
 		).toBeNull();
@@ -1542,7 +1559,7 @@ describe("TrackerDetailPage linked tasks (#406)", () => {
 			<CardEditingContext.Provider
 				value={{ scope: "7", workspaceId: 7, selfId: 1, editors: [], write }}
 			>
-				<TrackerDetailPage />
+				<Detail />
 			</CardEditingContext.Provider>,
 		);
 		await waitFor(() =>
@@ -1577,13 +1594,13 @@ describe("TrackerDetailPage linked tasks (#406)", () => {
 				createdAt: "2026-12-05T00:00:00Z",
 			})),
 		});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await screen.findByText("made this task wait for “Design”");
 		screen.getByText("stopped this task waiting for “Design”");
 	});
 });
 
-describe("TrackerDetailPage for a Subtask (#476)", () => {
+describe("TaskDetail for a Subtask (#476)", () => {
 	const parent = { id: 7, key: "CK-7", title: "Launch" };
 	const subtask = { ...item, source: "board" as const, projectId: 1, parent };
 	type Emit = (event: Record<string, unknown>) => void;
@@ -1603,7 +1620,7 @@ describe("TrackerDetailPage for a Subtask (#476)", () => {
 				return () => {};
 			},
 		});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await screen.findByDisplayValue("Workspace Rename");
 		await screen.findByText("Rilis v2");
 	}
@@ -1612,7 +1629,7 @@ describe("TrackerDetailPage for a Subtask (#476)", () => {
 		await showSubtask();
 		expect(
 			screen.getByRole("link", { name: "CK-7 Launch" }).getAttribute("href"),
-		).toBe("/tracker/CK-7");
+		).toBe("/projects/1?task=CK-7");
 		expect(screen.queryByRole("heading", { name: "Subtasks" })).toBeNull();
 		expect(screen.queryByRole("heading", { name: "Linked tasks" })).toBeNull();
 		expect(
@@ -1659,6 +1676,7 @@ describe("TrackerDetailPage for a Subtask (#476)", () => {
 			await screen.findByRole("link", { name: "CK-7 Launch day" }),
 		).toBeTruthy();
 		expect(mockNavigate).not.toHaveBeenCalled();
+		expect(mockClose).not.toHaveBeenCalled();
 	});
 
 	it("ignores other cards and leaves when it is deleted itself", async () => {
@@ -1669,14 +1687,14 @@ describe("TrackerDetailPage for a Subtask (#476)", () => {
 		act(() =>
 			emitCard({ type: "card.deleted", cardId: 42, payload: { key: "CK-42" } }),
 		);
-		expect(mockNavigate).toHaveBeenCalledWith("/tracker", { replace: true });
+		expect(mockClose).toHaveBeenCalled();
 	});
 
 	it("lists a Task's Subtasks without claiming to edit the Task", async () => {
 		mockListSubtasks.mockResolvedValue([{ ...subtask, id: 43, key: "CK-43" }]);
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		const link = await screen.findByRole("link", { name: /CK-43/ });
-		expect(link.getAttribute("href")).toBe("/tracker/CK-43");
+		expect(link.getAttribute("href")).toBe("/projects/1?task=CK-43");
 		expect(
 			screen
 				.getByRole("textbox", { name: "Add a Subtask" })
@@ -1734,7 +1752,7 @@ describe("Estimate (#410)", () => {
 	])("shows and asks nothing when %s", async (_why, projectId, enabled) => {
 		mockListTrackerProjects.mockResolvedValue(project(enabled));
 		mockGetTrackerItem.mockResolvedValue({ ...item, projectId });
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await screen.findByDisplayValue("Workspace Rename");
 		await act(async () => {});
 		expect(section()).toBeNull();
@@ -1753,7 +1771,7 @@ describe("Estimate (#410)", () => {
 			source,
 			parent,
 		});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => expect(section()?.textContent).toContain("1h 30m"));
 		mockGetEstimate.mockResolvedValue(estimate(0));
 		act(() =>
@@ -1767,7 +1785,7 @@ describe("Estimate (#410)", () => {
 	});
 
 	it("goes and comes back with the project's setting", async () => {
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => expect(section()).toBeTruthy());
 		mockListTrackerProjects.mockResolvedValue(project(false));
 		await act(async () => onTracker({ type: "tracker.project.updated" }));
@@ -1778,7 +1796,7 @@ describe("Estimate (#410)", () => {
 	});
 
 	it("follows someone who left the workspace", async () => {
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await waitFor(() => expect(section()?.textContent).toContain("1h 30m"));
 		mockGetEstimate.mockResolvedValue(estimate(0));
 		await act(async () => onTracker({ type: "membership.removed" }));
@@ -1797,7 +1815,7 @@ describe("Estimate (#410)", () => {
 			<CardEditingContext.Provider
 				value={{ scope: "7", workspaceId: 7, selfId: 5, editors: [], write }}
 			>
-				<TrackerDetailPage />
+				<Detail />
 			</CardEditingContext.Provider>,
 		);
 		fireEvent.click(
@@ -1858,7 +1876,7 @@ describe("Estimate (#410)", () => {
 				whole(6, { source: "assignees", from: subtasks, to: parts }),
 			],
 		});
-		render(<TrackerDetailPage />);
+		render(<Detail />);
 		await screen.findByText("set Budi's estimate to 2h 30m");
 		screen.getByText("changed Budi's estimate from 2h 30m to 0m");
 		screen.getByText("cleared Budi's estimate of 0m");

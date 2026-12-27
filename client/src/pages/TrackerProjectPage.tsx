@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import { BoardPageSurface, useBoard } from "../features/board";
 import {
 	ArchivedProjectNotice,
@@ -27,11 +27,12 @@ import {
 	useTrackerProjectIcon,
 } from "../features/tracker";
 import { useShowToast } from "../shared/ToastContext";
+import { taskPath, useOpenTask } from "../shared/taskLink";
 import { useWorkspace } from "../shared/WorkspaceContext";
 
 export default function TrackerProjectPage() {
-	const { projectId: projectIdParam } = useParams<{ projectId: string }>();
-	const navigate = useNavigate();
+	const projectId = Number(useParams<{ projectId: string }>().projectId);
+	const goTo = useOpenTask();
 	const { activeWorkspaceId } = useWorkspace();
 	const board = useBoard();
 	const { subscribeTrackerEvents, subscribeCardEvents, connectionRevision } =
@@ -43,7 +44,6 @@ export default function TrackerProjectPage() {
 		epicId?: number;
 		sprint?: { id: number; name: string } | null;
 	} | null>(null);
-	const projectId = Number(projectIdParam);
 	const validId =
 		Number.isInteger(projectId) && projectId > 0 ? projectId : null;
 
@@ -129,7 +129,7 @@ export default function TrackerProjectPage() {
 		return (
 			<TrackerProjectNotice
 				kind="not-found"
-				onAction={() => navigate("/projects")}
+				onAction={() => goTo("/projects")}
 			/>
 		);
 	}
@@ -192,7 +192,7 @@ export default function TrackerProjectPage() {
 								project={project}
 								itemsByPhase={epicFilter.itemsByPhase}
 								allItemsByPhase={data.itemsByPhase}
-								onOpenItem={(item) => navigate(`/tracker/${item.key}`)}
+								onOpenItem={(item) => goTo(taskPath(item.key))}
 								onReschedule={data.rescheduleItem}
 								onReload={loadData}
 								onAddTask={() => openCreateTask(null, epicFilter.newTaskEpicId)}

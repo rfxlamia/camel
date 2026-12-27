@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CapacityReport, WorkspaceWorkload } from "./workloadTypes";
 
 const mocks = vi.hoisted(() => ({
+	refreshTick: 0,
 	get: vi.fn(),
 	listMemberItems: vi.fn(),
 	getCapacity: vi.fn(),
@@ -40,6 +41,9 @@ const mocks = vi.hoisted(() => ({
 	revokeInviteLink: vi.fn(),
 }));
 
+vi.mock("../board", () => ({
+	useBoard: () => ({ refreshTick: mocks.refreshTick }),
+}));
 vi.mock("../settings/SettingsPanels", () => ({
 	ProfileSettingsPanel: () => <p>Profile panel</p>,
 	WorkspaceSettingsPanel: () => <p>Workspace panel</p>,
@@ -132,6 +136,7 @@ describe("TeamPage", () => {
 		mocks.get.mockReset().mockResolvedValue(WORKLOAD);
 		mocks.listMemberItems.mockReset();
 		mocks.getCapacity.mockReset().mockResolvedValue(capacityReport());
+		mocks.refreshTick = 0;
 		mocks.workspaceId = 5;
 		mocks.role = "owner";
 		mocks.userId = 1;
@@ -170,6 +175,15 @@ describe("TeamPage", () => {
 		mocks.revokeInviteLink.mockReset();
 	});
 	afterEach(cleanup);
+
+	it("loads the workload again when the Board saw a change (#600)", async () => {
+		mocks.get.mockResolvedValue(WORKLOAD);
+		const { rerender } = render(<TeamPage />);
+		await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(1));
+		mocks.refreshTick = 1;
+		rerender(<TeamPage />);
+		await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2));
+	});
 
 	it("lists project buckets, including Board, from the workload response", async () => {
 		mocks.get.mockResolvedValue(WORKLOAD);

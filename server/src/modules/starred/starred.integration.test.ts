@@ -112,8 +112,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("personal starred boards", () => {
 		expect(await setStar(q, alice, ws, "task", boardId, true)).toBe(true);
 		expect(await setStar(q, alice, ws, "task", trackerId, true)).toBe(true);
 		expect((await listStars(q, alice, ws)).map((x) => x.href)).toEqual([
-			`/board/card/${boardId}`,
-			"/tracker/PB-2",
+			"/board?task=PB-1",
+			"/board?task=PB-2",
 		]);
 		expect(await listStars(q, bob, ws)).toEqual([]);
 		expect(
@@ -130,14 +130,12 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("personal starred boards", () => {
 			`UPDATE workspaces SET name='Renamed workspace' WHERE id=$1`,
 			[ws],
 		);
-		expect((await listStars(q, alice, ws))[1].href).toBe("/tracker/RW-2");
+		expect((await listStars(q, alice, ws))[1].href).toBe("/board?task=RW-2");
 		await q.query(`UPDATE cards SET column_id=$1 WHERE id=$2`, [
 			col.rows[0].id,
 			trackerId,
 		]);
-		expect((await listStars(q, alice, ws))[1].href).toBe(
-			`/board/card/${trackerId}`,
-		);
+		expect((await listStars(q, alice, ws))[1].href).toBe("/board?task=RW-2");
 		await setStar(q, alice, ws, "board", ws, true);
 		await q.query(`UPDATE tracker_projects SET deleted_at=NULL WHERE id=$1`, [
 			projectId,

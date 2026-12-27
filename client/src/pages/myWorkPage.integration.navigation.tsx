@@ -108,7 +108,9 @@ async function allowSource(
 	);
 	expect(screen.getByTestId("active-workspace").textContent).toBe("7");
 	expect(screen.getByTestId("location").textContent).toBe(
-		item.source === "board" ? `/board/card/${item.id}` : `/tracker/${item.key}`,
+		item.source === "board"
+			? `/board/card/${item.id}`
+			: `/board?task=${item.key}`,
 	);
 }
 

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { api } from "../../api";
 import { ApiError } from "../../shared/apiRequest";
 import { useShowToast } from "../../shared/ToastContext";
+import { openTaskKey, taskPath } from "../../shared/taskLink";
 import type { Card } from "../../types";
 import { getMissingCardRedirect } from "./cardPanel";
 
@@ -11,8 +12,9 @@ import { getMissingCardRedirect } from "./cardPanel";
  * loaded, a panel whose card is not on it asks the server for the card and
  * closes. That covers invalid ids (R1.3), teammate deletes (R4.3) and SSE-drop
  * staleness, with a toast only if the panel was showing that card. A Subtask
- * never opens here (#476): it goes to its own page, also when the Board does not
- * show Subtasks. So does a Task of an archived project (#564).
+ * never opens here (#476): it goes to the task drawer, also when the Board does
+ * not show Subtasks. So does a Task of an archived project (#564). A drawer that
+ * is open above the panel stays (#600).
  */
 export function useRoutedCard({
 	workspaceId,
@@ -26,6 +28,21 @@ export function useRoutedCard({
 	boardLoaded: boolean;
 }) {
 	const navigate = useNavigate();
+	const location = useLocation();
+	const locationRef = useRef(location);
+	locationRef.current = location;
+	const leaveTo = useCallback(
+		(to: string) => {
+			const { search, hash, state } = locationRef.current;
+			if (openTaskKey(search) === null) navigate(to, { replace: true });
+			else
+				navigate(
+					{ pathname: "/board", search, hash },
+					{ replace: true, state },
+				);
+		},
+		[navigate],
+	);
 	const showToast = useShowToast();
 	const shownIdRef = useRef<number | null>(null);
 	const selfDeleteRef = useRef(false);
@@ -42,9 +59,8 @@ export function useRoutedCard({
 	}, [shown, cardId]);
 
 	useEffect(() => {
-		if (subtaskKey)
-			navigate(`/tracker/${encodeURIComponent(subtaskKey)}`, { replace: true });
-	}, [subtaskKey, navigate]);
+		if (subtaskKey) leaveTo(taskPath(subtaskKey));
+	}, [subtaskKey, leaveTo]);
 
 	useEffect(() => {
 		if (!missing) return;
@@ -54,7 +70,7 @@ export function useRoutedCard({
 				boardLoaded: true,
 				cardFound: false,
 			});
-			if (redirect) navigate(redirect.to, { replace: redirect.replace });
+			if (redirect) leaveTo(redirect.to);
 		};
 		const wasShown = cardId !== null && shownIdRef.current === cardId;
 		if (
@@ -80,9 +96,7 @@ export function useRoutedCard({
 						"This card's project was archived. Unsaved changes were not kept.",
 						"info",
 					);
-				navigate(`/tracker/${encodeURIComponent(other.key)}`, {
-					replace: true,
-				});
+				leaveTo(taskPath(other.key));
 			})
 			.catch((error) => {
 				if (!active || shownRef.current) return;
@@ -93,7 +107,7 @@ export function useRoutedCard({
 		return () => {
 			active = false;
 		};
-	}, [missing, cardId, workspaceId, navigate, showToast]);
+	}, [missing, cardId, workspaceId, leaveTo, showToast]);
 
 	/** Marks the coming removal as the member's own; call the result to undo. */
 	const onSelfDelete = useCallback(() => {

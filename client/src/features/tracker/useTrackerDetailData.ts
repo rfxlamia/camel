@@ -19,7 +19,10 @@ import { useTrackerDetailCatalogs } from "./useTrackerDetailCatalogs";
 export interface UseTrackerDetailDataOptions {
 	workspaceId: number | null;
 	routeKey: string | undefined;
-	navigate: (to: string, options?: { replace?: boolean }) => void;
+	/** The task was deleted. Must be stable, like `onRenamed`. */
+	onGone: () => void;
+	/** The task has another key now. */
+	onRenamed: (key: string) => void;
 	refreshTrackerList: () => void;
 	subscribeTrackerEvents?: SubscribeLiveEvents;
 	/** `card.*` events, which arrive on their own registry. */
@@ -29,13 +32,14 @@ export interface UseTrackerDetailDataOptions {
 }
 
 /**
- * Owns the detail page's server copy, the editable draft built on it, the
- * changelog. The rail catalogs come along. Live events reload or leave the page.
+ * Owns the task drawer's server copy, the editable draft built on it, the
+ * changelog. The rail catalogs come along. Live events reload or close it.
  */
 export function useTrackerDetailData({
 	workspaceId,
 	routeKey,
-	navigate,
+	onGone,
+	onRenamed,
 	refreshTrackerList,
 	subscribeTrackerEvents,
 	subscribeCardEvents,
@@ -167,7 +171,7 @@ export function useTrackerDetailData({
 			if (seq !== loadSeqRef.current) return;
 
 			if (loaded.canonicalKey && loaded.redirectFrom) {
-				navigate(`/tracker/${loaded.canonicalKey}`, { replace: true });
+				onRenamed(loaded.canonicalKey);
 				return;
 			}
 
@@ -178,11 +182,14 @@ export function useTrackerDetailData({
 				setLoading(false);
 			}
 		}
-	}, [workspaceId, applyItem, navigate, routeKey]);
+	}, [workspaceId, applyItem, onRenamed, routeKey]);
 
-	useEffect(() => {
-		void loadItem();
+	const refreshItem = useCallback(() => {
+		// A failed load keeps what is shown, or says there is no such task.
+		loadItem().catch(() => undefined);
 	}, [loadItem]);
+
+	useEffect(refreshItem, [refreshItem]);
 
 	// Ending or deleting a sprint, or turning sprint planning off, changes the
 	// Task without an event of its own, only one of its project (#409).
@@ -208,14 +215,14 @@ export function useTrackerDetailData({
 				return;
 			}
 			if (isParentEvent(event, item.parent)) {
-				void loadItem();
+				refreshItem();
 				return;
 			}
 			if (!trackerEventKey(event, item.key, item.id, item.source)) return;
 
 			if (event.type === "tracker.deleted") {
 				refreshTrackerList();
-				navigate("/tracker", { replace: true });
+				onGone();
 				return;
 			}
 
@@ -225,12 +232,12 @@ export function useTrackerDetailData({
 				event.type === "card.moved" ||
 				event.type === "card.reordered"
 			) {
-				void loadItem();
+				refreshItem();
 			}
 
 			if (event.type === "card.deleted") {
 				refreshTrackerList();
-				navigate("/tracker", { replace: true });
+				onGone();
 			}
 		};
 		const unsubscribers = [subscribeTrackerEvents, subscribeCardEvents].map(
@@ -243,9 +250,9 @@ export function useTrackerDetailData({
 		subscribeTrackerEvents,
 		subscribeCardEvents,
 		item,
-		navigate,
+		onGone,
 		refreshTrackerList,
-		loadItem,
+		refreshItem,
 		reloadAll,
 	]);
 

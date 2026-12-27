@@ -16,6 +16,10 @@ export const NAVIGATION_TARGETS = `SELECT 'board'::text AS kind,w.id AS target_i
  WHERE c.deleted_at IS NULL AND c.item_type='task'
  AND NOT EXISTS (SELECT 1 FROM tracker_projects ap WHERE ap.id=c.project_id AND ap.archived_at IS NOT NULL)
  AND ((col.id IS NOT NULL AND col.board_id IS NULL) OR (c.column_id IS NULL AND c.key_number IS NOT NULL))`;
+/** Opens a task's drawer over the Board; the client keeps the page it is on. */
+export const taskPath = (key: string) =>
+	`/board?task=${encodeURIComponent(key)}`;
+
 export interface RawNavigationRow extends NavigationItem {
 	source: "tracker" | "board" | null;
 	keyNumber: number | null;
@@ -32,8 +36,8 @@ export function serializeNavigationTarget({
 	return {
 		...item,
 		href:
-			source === "tracker"
-				? `/tracker/${encodeURIComponent(formatKey(derivePrefix(workspaceName), keyNumber!))}`
+			item.kind === "task" && keyNumber !== null
+				? taskPath(formatKey(derivePrefix(workspaceName), keyNumber))
 				: item.href,
 	};
 }

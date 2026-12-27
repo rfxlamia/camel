@@ -1,4 +1,5 @@
 import { derivePrefix, formatKey } from "../../core/tracker-key.js";
+import { taskPath } from "../../lib/navigation-targets.js";
 import type {
 	FocusSessionInsertInput,
 	FocusSessionRow,
@@ -27,10 +28,10 @@ function buildReturnPath(
 	task: ResolvedTask,
 	taskKey: string | null,
 ): string {
-	if (source === "board") {
+	if (source === "board" || taskKey === null) {
 		return `/board/card/${task.id}`;
 	}
-	return `/tracker/${taskKey}`;
+	return taskPath(taskKey);
 }
 
 export function buildReadySessionInput(input: {

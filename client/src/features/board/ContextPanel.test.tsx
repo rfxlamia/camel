@@ -106,6 +106,7 @@ vi.mock("../../shared/SuccessAnimation", () => ({ default: () => null }));
 const mockNavigate = vi.fn();
 vi.mock("react-router", () => ({
 	Link: ({ to, ...rest }: { to: string }) => <a href={to} {...rest} />,
+	useLocation: () => ({ pathname: "/board/card/1", search: "", state: null }),
 	useParams: () => ({ cardId: "1" }),
 	useNavigate: () => mockNavigate,
 }));
@@ -980,7 +981,7 @@ describe("ContextPanel Subtasks (#476)", () => {
 		setBoard(makeCard({ key: "CA-1" }));
 		render(<ContextPanel />);
 		const link = await screen.findByRole("link", { name: /CA-2 Copy/ });
-		expect(link.getAttribute("href")).toBe("/tracker/CA-2");
+		expect(link.getAttribute("href")).toBe("/board/card/1?task=CA-2");
 		expect(listSubtasks).toHaveBeenCalledWith(1, "CA-1");
 		expect(screen.getByRole("textbox", { name: "Add a Subtask" })).toBeTruthy();
 	});
@@ -989,7 +990,7 @@ describe("ContextPanel Subtasks (#476)", () => {
 		setBoard(makeCard({ key: "CA-2", parent }));
 		render(<ContextPanel />);
 		expect(screen.queryByRole("dialog")).toBeNull();
-		expect(mockNavigate).toHaveBeenCalledExactlyOnceWith("/tracker/CA-2", {
+		expect(mockNavigate).toHaveBeenCalledExactlyOnceWith("/board?task=CA-2", {
 			replace: true,
 		});
 	});

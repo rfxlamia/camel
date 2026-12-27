@@ -1039,7 +1039,7 @@ test("tasks without a column show in Board, List and Timeline, and looking place
 
 		await viewTab("Timeline").click();
 		await bar.click();
-		await page.waitForURL((url) => url.pathname === `/tracker/${keys[0]}`);
+		await page.waitForURL((url) => url.searchParams.get("task") === keys[0]);
 		await page.goBack();
 		await bar.waitFor();
 
@@ -1234,12 +1234,12 @@ test("a project Board shares columns and moves with Tasks, and places nothing by
 				exact: true,
 			})
 			.click();
-		await at(`/tracker/${cardKey}`);
+		await at(`${projectBoard}&task=${cardKey}`);
 		await page.goBack();
 		await at(projectBoard);
 		await pressed("Board");
 		await inColumn("Unplaced", UNPLACED_TITLE).click();
-		await at(`/tracker/${unplacedKey}`);
+		await at(`${projectBoard}&task=${unplacedKey}`);
 		await page.goBack();
 		await at(projectBoard);
 

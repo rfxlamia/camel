@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { SubtaskProgress } from "../../shared/SubtaskProgress";
 import { useTaskMetadataCatalogs } from "../../shared/TaskMetadataCatalogProvider";
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
+import { taskPath, useTaskLink } from "../../shared/taskLink";
 import type { WorkItem } from "../../types";
 import { UNPLACED_DROP_ID } from "./boardPageUtils";
 
@@ -14,6 +15,7 @@ import { UNPLACED_DROP_ID } from "./boardPageUtils";
  */
 export function BoardUnplacedGroup({ items }: { items: readonly WorkItem[] }) {
 	const headingId = useId();
+	const taskLink = useTaskLink();
 	const { status } = useTaskMetadataCatalogs();
 	const statuses = status.status === "ready" ? status.items : [];
 	const { setNodeRef } = useDroppable({ id: UNPLACED_DROP_ID });
@@ -45,7 +47,7 @@ export function BoardUnplacedGroup({ items }: { items: readonly WorkItem[] }) {
 					{items.map((item) => (
 						<li key={item.id}>
 							<Link
-								to={`/tracker/${encodeURIComponent(item.key)}`}
+								{...taskLink(taskPath(item.key))}
 								draggable={false}
 								className="block rounded-lg border border-neutral-200 bg-white px-3.5 py-2.5 shadow-md transition-[border-color,box-shadow] duration-150 hover:border-neutral-300 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 motion-reduce:transition-none"
 							>

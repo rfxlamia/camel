@@ -6,6 +6,7 @@ import {
 	buttonSecondaryClass,
 	tagClass,
 } from "../../shared/atomClasses";
+import { useTaskLink } from "../../shared/taskLink";
 import { useBoard } from "../board";
 import { CommentsSection } from "../comments";
 import { notificationTypeMeta } from "./InboxNotificationItem";
@@ -135,6 +136,7 @@ export default function InboxDetailPane({
 			{/* The Task of a request may be on no board. */}
 			{n.cardId != null &&
 				!n.sourceDeleted &&
+				!n.taskKey &&
 				n.type !== "estimate_request" && (
 					<div>
 						<button
@@ -147,17 +149,31 @@ export default function InboxDetailPane({
 						</button>
 					</div>
 				)}
-			{link && (
-				<div>
-					<Link
-						to={link.to}
-						className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
-					>
-						{link.label}
-						{n.type !== "welcome" && <ChevronRight size={14} aria-hidden />}
-					</Link>
-				</div>
-			)}
+			{link && <OwnLink {...link} arrow={n.type !== "welcome"} />}
 		</section>
+	);
+}
+
+/** Opens a task over the page, and any other page as usual. */
+function OwnLink({
+	to,
+	label,
+	arrow,
+}: {
+	to: string;
+	label: string;
+	arrow: boolean;
+}) {
+	const taskLink = useTaskLink();
+	return (
+		<div>
+			<Link
+				{...taskLink(to)}
+				className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
+			>
+				{label}
+				{arrow && <ChevronRight size={14} aria-hidden />}
+			</Link>
+		</div>
 	);
 }

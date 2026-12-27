@@ -1,9 +1,18 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkloadItem } from "./workloadTypes";
 
 const mocks = vi.hoisted(() => ({ listMemberItems: vi.fn() }));
+const boardState = vi.hoisted(() => ({ refreshTick: 0 }));
+vi.mock("../board", () => ({ useBoard: () => boardState }));
 vi.mock("./workloadApi", () => ({
 	workloadApi: { listMemberItems: mocks.listMemberItems },
 }));
@@ -53,7 +62,7 @@ describe("WorkloadMemberItems", () => {
 		expect(screen.getByRole("status").textContent).toContain("Loading");
 		const login = await screen.findByRole("link", { name: "Ship login" });
 		expect(mocks.listMemberItems).toHaveBeenCalledWith(5, 1);
-		expect(login.getAttribute("href")).toBe("/tracker/RW-3");
+		expect(login.getAttribute("href")).toBe("/?task=RW-3");
 		expect(login.className).toContain("any-pointer-coarse:min-h-11");
 
 		const [first, second] = within(screen.getByRole("list")).getAllByRole(
@@ -66,7 +75,7 @@ describe("WorkloadMemberItems", () => {
 			within(second)
 				.getByRole("link", { name: "Fix header" })
 				.getAttribute("href"),
-		).toBe("/board/card/12");
+		).toBe("/?task=RW-4");
 		for (const text of ["RW-4", "Board", "Todo"]) {
 			expect(within(second).getByText(text)).toBeTruthy();
 		}
@@ -79,7 +88,31 @@ describe("WorkloadMemberItems", () => {
 		});
 		renderItems();
 		const link = await screen.findByRole("link", { name: "Ship login" });
-		expect(link.getAttribute("href")).toBe("/tracker/R%26D-1");
+		expect(link.getAttribute("href")).toBe("/?task=R%26D-1");
+	});
+
+	it("follows saved work, and keeps the items when a reload fails (#600)", async () => {
+		const panel = () => (
+			<MemoryRouter>
+				<WorkloadMemberItems id="panel" workspaceId={5} userId={1} />
+			</MemoryRouter>
+		);
+		mocks.listMemberItems.mockResolvedValue({ items: ITEMS });
+		const { rerender } = render(panel());
+		await screen.findByRole("link", { name: "Fix header" });
+
+		mocks.listMemberItems.mockResolvedValue({ items: [ITEMS[0]] });
+		boardState.refreshTick++;
+		rerender(panel());
+		await waitFor(() =>
+			expect(screen.queryByRole("link", { name: "Fix header" })).toBeNull(),
+		);
+		mocks.listMemberItems.mockRejectedValueOnce(new Error("offline"));
+		boardState.refreshTick++;
+		await act(async () => rerender(panel()));
+		expect(mocks.listMemberItems).toHaveBeenCalledTimes(3);
+		expect(screen.getByRole("link", { name: "Ship login" })).toBeTruthy();
+		expect(screen.queryByRole("alert")).toBeNull();
 	});
 
 	it("says so when the member has no open items", async () => {

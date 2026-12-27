@@ -34,7 +34,8 @@ import { SettingsModalProvider } from "../settings";
 import { GlobalSearch, SearchButton } from "./index";
 
 function Location() {
-	return <output data-testid="location">{useLocation().pathname}</output>;
+	const { pathname, search } = useLocation();
+	return <output data-testid="location">{pathname + search}</output>;
 }
 function App() {
 	return (
@@ -66,7 +67,7 @@ const task = {
 	targetId: 42,
 	workspaceId: 1,
 	title: "Launch task",
-	href: "/tracker/SW-2",
+	href: "/board?task=SW-2",
 };
 const project = {
 	kind: "project",
@@ -115,7 +116,7 @@ describe("global command palette", () => {
 		await screen.findByRole("option", { name: /Launch task/ });
 		expect(
 			screen.getByRole("option", { name: /Launch task/ }).getAttribute("href"),
-		).toBe("/tracker/SW-2");
+		).toBe("/board?task=SW-2");
 		fireEvent.keyDown(input, { key: "ArrowDown" });
 		fireEvent.keyDown(input, { key: "Enter" });
 		await waitFor(() =>

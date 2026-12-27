@@ -35,17 +35,16 @@ export interface MissingCardRedirectInput {
 
 export interface MissingCardRedirect {
 	to: string;
-	replace: boolean;
 	toast: null;
 }
 
-/** Silent redirect when a deep-linked card is absent after the board has loaded. */
+/** Silent way out when a deep-linked card is absent after the board has loaded. */
 export function getMissingCardRedirect({
 	boardLoaded,
 	cardFound,
 }: MissingCardRedirectInput): MissingCardRedirect | null {
 	if (!boardLoaded || cardFound) return null;
-	return { to: "/board", replace: true, toast: null };
+	return { to: "/board", toast: null };
 }
 
 /**

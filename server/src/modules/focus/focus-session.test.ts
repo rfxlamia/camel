@@ -341,12 +341,12 @@ describe("POST /focus-session", () => {
 		});
 	});
 
-	it("creates ready tracker session with /tracker/CA-42 return path", async () => {
+	it("creates ready tracker session with /board?task=CA-42 return path", async () => {
 		const inserted = makeReadySession({
 			id: 11,
 			task_source: "tracker",
 			task_id: 77,
-			return_path: "/tracker/CA-42",
+			return_path: "/board?task=CA-42",
 		});
 		const repo = createFakeRepo();
 		repo.findTask.mockResolvedValue({
@@ -366,14 +366,14 @@ describe("POST /focus-session", () => {
 		expect(res.body.session).toMatchObject({
 			source: "tracker",
 			taskId: 77,
-			returnPath: "/tracker/CA-42",
+			returnPath: "/board?task=CA-42",
 		});
 		expect(repo.insert).toHaveBeenCalledWith(
 			expect.objectContaining({
 				task_source: "tracker",
 				task_id: 77,
 				task_key: "CA-42",
-				return_path: "/tracker/CA-42",
+				return_path: "/board?task=CA-42",
 			}),
 		);
 	});

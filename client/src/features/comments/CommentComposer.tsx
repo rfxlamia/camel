@@ -22,11 +22,14 @@ import {
  */
 export function CommentComposer({
 	onSubmit,
+	onDraftChange,
 	members = [],
 	initialBody = "",
 	autoFocus = false,
 }: {
 	onSubmit: (body: string, images: PreparedImagePair[]) => Promise<void>;
+	/** Told whether something is written that a close would lose; stable. */
+	onDraftChange?: (hasDraft: boolean) => void;
 	members?: MentionCandidate[];
 	/** Starting text, e.g. `@name ` for a reply; the caret goes to its end. */
 	initialBody?: string;
@@ -46,6 +49,12 @@ export function CommentComposer({
 	const listId = useId();
 	const inputId = useId();
 	const body = text.trim();
+	const hasDraft = body !== "" || images.length > 0;
+	useEffect(() => {
+		if (!hasDraft) return;
+		onDraftChange?.(true);
+		return () => onDraftChange?.(false);
+	}, [hasDraft, onDraftChange]);
 
 	const mention = activeMention(text, caret);
 	const options =

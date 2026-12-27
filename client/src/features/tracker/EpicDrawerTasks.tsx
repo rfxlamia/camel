@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { buttonGhostClass } from "../../shared/atomClasses";
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
+import { taskPath, useTaskLink } from "../../shared/taskLink";
 import type { RollupResult } from "../../shared/trackerRollup";
 import { EstimateNote } from "./EstimateNote";
 import TrackerProgressBar from "./TrackerProgressBar";
@@ -34,6 +35,7 @@ export function EpicDrawerTasks({
 	onAddTask?: () => void;
 	onShowInPlanning: () => void;
 }) {
+	const taskLink = useTaskLink();
 	const [all, setAll] = useState(false);
 	const shown = all ? items : items.slice(0, SHOWN);
 	const hidden = items.length - shown.length;
@@ -51,7 +53,7 @@ export function EpicDrawerTasks({
 					{shown.map((item) => (
 						<li key={item.key}>
 							<Link
-								to={`/tracker/${item.key}`}
+								{...taskLink(taskPath(item.key))}
 								className="flex items-center gap-x-3 rounded-md px-2 py-2 text-sm hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:min-h-11"
 							>
 								<StatusGlyph spec={statusGlyphSpec(statuses, item.status.id)} />

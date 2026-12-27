@@ -2,7 +2,10 @@ import { db } from "../../db/kysely.js";
 import { type DomainEvent, domainBus, EVENTS } from "../../events.js";
 import { logger } from "../../lib/logger.js";
 import { notifyCommentRecipients } from "./comment-notifications.js";
-import { notifyEstimatesAsked } from "./estimate-notifications.js";
+import {
+	notifyEstimatesAsked,
+	withTaskKeys,
+} from "./estimate-notifications.js";
 
 type PushFn = (
 	userId: number,
@@ -13,6 +16,16 @@ let pushFn: PushFn = () => undefined;
 
 export function registerPush(fn: PushFn): void {
 	pushFn = fn;
+}
+
+/** A key that cannot be read leaves the notification as it is. */
+async function withKey(row: Record<string, unknown>) {
+	try {
+		return (await withTaskKeys([row]))[0];
+	} catch (err) {
+		logger.error({ err }, "Failed to read a notification's task key");
+		return row;
+	}
 }
 
 async function insertNotification(params: {
@@ -44,7 +57,7 @@ async function insertNotification(params: {
 			})
 			.returningAll()
 			.executeTakeFirst();
-		return row ?? null;
+		return row ? await withKey(row) : null;
 	} catch (err) {
 		logger.error(
 			{ err, type: params.type, userId: params.userId },

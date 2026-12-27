@@ -40,6 +40,7 @@ const view = (
 	id = 1,
 	sprintsEnabled = false,
 	sprints: ReturnType<typeof makeSprint>[] = [],
+	items = [item],
 ) => (
 	<MemoryRouter>
 		<ProjectReports
@@ -48,7 +49,7 @@ const view = (
 				itemsByPhase: new Map(),
 				loadData: vi.fn(),
 				project: makeProject({ id, sprintsEnabled }),
-				projectItems: id === 1 ? [item] : [],
+				projectItems: id === 1 ? items : [],
 			}}
 		/>
 	</MemoryRouter>
@@ -101,6 +102,17 @@ afterEach(() => {
 	cleanup();
 	vi.resetAllMocks();
 });
+it("keeps the figures while saved work loads new ones (#600)", async () => {
+	const { rerender } = render(view());
+	await screen.findByText("5 done");
+	vi.mocked(workloadApi.get).mockRejectedValue(new Error("offline"));
+	const items = [{ ...item }];
+	rerender(view(1, false, [], items));
+	expect(screen.getByText("5 done")).toBeTruthy();
+	await act(async () => {});
+	expect(workloadApi.get).toHaveBeenCalledTimes(2);
+	expect(screen.getByText("5 done")).toBeTruthy();
+});
 it("uses dashboard week, current WIP and only this project’s workload", async () => {
 	render(view());
 	expect(await screen.findByText("5 done")).toBeTruthy();
@@ -110,7 +122,7 @@ it("uses dashboard week, current WIP and only this project’s workload", async 
 	expect(screen.getByText("4 open · 2 in progress")).toBeTruthy();
 	expect(
 		screen.getByRole("link", { name: /Workspace Rename/ }).getAttribute("href"),
-	).toBe("/tracker/CA-1");
+	).toBe("/?task=CA-1");
 	expect(api.getMetricsHistory).toHaveBeenCalledWith(7, 8, 1);
 	expect(api.getMetrics).toHaveBeenCalledWith(7, 1);
 });

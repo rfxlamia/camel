@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { MAX_ATTACHMENT_BYTES } from "./imageAttachments";
+import { dialogRoot } from "./ModalDialog";
 import { useAnchoredPopover } from "./useAnchoredPopover";
 
 const POPOVER_WIDTH = 320;
@@ -155,5 +156,5 @@ export default function ImageUploadPopover({
 		</div>
 	);
 
-	return createPortal(panel, document.body);
+	return createPortal(panel, dialogRoot(anchorRef.current));
 }
