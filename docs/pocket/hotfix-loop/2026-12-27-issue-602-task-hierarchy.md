@@ -65,3 +65,25 @@ Focused repro: Unable to find an element with the text: Pick a name. 1 failed | 
 make test-focused WORKSPACE=client FILE=src/layout/TaskDetail.archived.test.tsx, make check and make typecheck
       Tests  3 passed (3)
 Feature module check passed.
+
+## Verification at 5f57c584 (test change f79fb452)
+AC1 MET, AC2 MET, AC3 MET. Code review PASS. Note: the existing attachment test checks screen-reader text without asserting its visual hiding.
+make test-gate, make build, make typecheck, make check and make test-focused WORKSPACE=client FILE=<suite>
+~~~
+      Tests  2069 passed | 93 skipped (2162)
+      Tests  4380 passed (4380)
+✓ built in 1.80s
+Feature module check passed.
+ ✓ src/features/tracker/TrackerProjectToolbar.test.tsx (5 tests) 32ms
+ ✓ src/pages/TrackerProjectPage.test.tsx (196 tests) 7560ms
+ ✓ src/layout/TaskDetail.test.tsx (81 tests) 1744ms
+ ✓ src/layout/TaskDrawer.test.tsx (27 tests) 482ms
+ ✓ src/features/tracker/TaskBreakdown.test.tsx (5 tests) 79ms
+ ✓ src/features/tracker/TaskEstimate.test.tsx (20 tests) 159ms
+ ✓ src/features/tracker/assigneeMarks.test.tsx (2 tests) 37ms
+ ✓ src/features/tracker/TrackerDependencies.test.tsx (24 tests) 216ms
+ ✓ src/features/board/SubtaskCardSections.test.tsx (5 tests) 86ms
+ ✓ src/features/board/CardAttachments.test.tsx (10 tests) 111ms
+ ✓ src/layout/TaskDetail.archived.test.tsx (3 tests) 160ms
+~~~
+BLOCKED at 17 files, 4 chunks, 8 agents. Medium E2E finding: scripts/e2e/timeline.e2e.mjs:507,517-537 calls pickLink after showTask without opening the collapsed section. Ardia prdemo snapshot -i on PD-5 shows only LINKED TASKS (0) expanded=false. After expanding, Add task that blocks this one and Add task this one blocks appear. Full Timeline E2E not run. Updating this script needs approval for file 18. No publication.
