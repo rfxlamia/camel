@@ -1,0 +1,42 @@
+# Hotfix Loop — #602 Planning refinement, stage 1
+
+- Issue: #602 (local follow-up only). User approved a collapsible panel over the original sidebar constraint.
+- Branch: main local, baseline 120f322e. Education: implement-by-agent. Sync: off.
+- Pacing: batch C1–C3 authorized 2026-12-27 then visual checkpoint. 12 files including ledger, 3 chunks (6 worst case), 12 subagents maximum.
+- advisor approval: independent intake approved, verify 100 epics, stable list, filters and progress.
+
+## Acceptance Criteria (frozen 2026-12-27)
+
+| AC | Statement | Status | Evidence |
+|---|---|---|---|
+| AC1 | Wide collapsible Epic panel with bounded list, project progress, shared filters and New epic. Keep searchable picker at narrow widths. | PASS | 25612cab (see log) |
+| AC2 | Running first, upcoming then explained Backlog, correct history-only empty message. | FAILING | C2 |
+| AC3 | Initially collapsed counted Planning history when present. Keep full Reports. | FAILING | C3 |
+
+## Chunks
+
+| Chunk | Advances | Completes | Status |
+|---|---|---|---|
+| C1 | — | AC1 | DONE 25612cab |
+| C2 | — | AC2 | IN_PROGRESS |
+| C3 | — | AC3 | TODO |
+
+## Log
+
+### C1 approved round 1, test first including keyboard focus
+- Add PlanningEpicPanel beside TrackerPlanningPanel content on wide containers only. Keep toolbar picker at every width.
+- Bound the scrolling list, collapse to a toggle without remounting tasks, use existing filter.toggle/clear and rollup for project progress.
+- Open existing creation dialog via New epic, restore focus to initiator. Keep loading/error paths.
+- Test large list, shared filter, collapse and creation with focused tests and make check.
+Verified at 25612cab
+~~~
+test:      Tests  25 passed (25)
+check:Feature module check passed.
+~~~
+make test-focused WORKSPACE=client FILE=src/features/tracker/TrackerPlanningPanel.test.tsx and make check.
+
+### C2 approved round 1, test first and retain Running
+- In TrackerSprintsPanel display running before planned preserving planned order and existing lifecycle actions.
+- In TrackerPlanningGroupHeading distinguish running, upcoming and Backlog with labels and explain unscheduled tasks.
+- With ended history but no open sprints say No active sprint instead of No sprints yet.
+- Cover grouping and empty message via focused tests and make check.
