@@ -175,6 +175,7 @@ export default function TaskDetail({
 			)}
 
 			<div
+				data-task-detail
 				onFocusCapture={(event) => {
 					if (
 						isCardEditingField(event.target) &&

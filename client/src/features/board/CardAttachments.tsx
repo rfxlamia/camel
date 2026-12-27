@@ -236,6 +236,7 @@ export default function CardAttachments({
 						className={compact ? "" : "mt-3 flex flex-wrap items-center gap-2"}
 					>
 						<button
+							data-inline-add
 							ref={uploadTriggerRef}
 							type="button"
 							onClick={() => setUploadPopoverOpen(true)}

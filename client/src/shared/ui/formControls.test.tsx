@@ -249,8 +249,8 @@ describe("theme tokens", () => {
 		expect(inline).toContain("--radius-chip: var(--ui-radius-chip)");
 		expect(inline).toContain("--radius-toolbar: var(--ui-radius-toolbar)");
 		expect(index).toContain("--ui-radius-field: var(--radius-md)");
-		expect(index).toContain("--ui-radius-chip: var(--radius-md)");
-		expect(index).toContain("--ui-radius-toolbar: var(--radius-md)");
+		expect(index).toContain("--ui-radius-chip: var(--radius-pill)");
+		expect(index).toContain("--ui-radius-toolbar: var(--radius-pill)");
 	});
 
 	it("gives Apple compact chip and toolbar corners", () => {

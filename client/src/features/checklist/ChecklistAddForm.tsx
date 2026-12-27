@@ -20,7 +20,7 @@ export function ChecklistAddForm({
 	}
 
 	return (
-		<div className="mt-3 flex gap-2">
+		<div data-inline-add className="mt-3 flex gap-2">
 			<Input
 				variant="compact"
 				type="text"

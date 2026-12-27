@@ -96,7 +96,11 @@ export function TaskSubtasks({
 				showEstimates={showEstimates}
 			/>
 			{!task.projectArchived && (
-				<form onSubmit={add} className="mt-2 flex items-center gap-2">
+				<form
+					data-inline-add
+					onSubmit={add}
+					className="mt-2 flex items-center gap-2"
+				>
 					<Input
 						ref={inputRef}
 						aria-label="Add a Subtask"

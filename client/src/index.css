@@ -13,11 +13,11 @@
 	--font-weight-bold: 800;
 	--font-weight-extrabold: 800;
 
-	/* Pastel control and surface corners */
-	--radius-sm: 4px;
-	--radius-md: 6px;
-	--radius-lg: 8px;
-	--radius-xl: 12px;
+	/* Border radius — 12px base (playful refine) */
+	--radius-sm: 8px;
+	--radius-md: 12px;
+	--radius-lg: 18px;
+	--radius-xl: 24px;
 	--radius-pill: 9999px;
 
 	/* Shadows — soft, tinted with ink hue 285 */
@@ -334,8 +334,8 @@
 	--ui-invalid-ring: oklch(55% 0.14 25 / 0.15);
 	/* Shared control shapes (#362): fields, selectable chips, toolbar controls. */
 	--ui-radius-field: var(--radius-md);
-	--ui-radius-chip: var(--radius-md);
-	--ui-radius-toolbar: var(--radius-md);
+	--ui-radius-chip: var(--radius-pill);
+	--ui-radius-toolbar: var(--radius-pill);
 	--ui-surface: var(--color-white);
 	--ui-elevated: var(--color-white);
 	--ui-subtle: var(--color-neutral-100);
@@ -412,15 +412,6 @@
 	--radius-field: var(--ui-radius-field);
 	--radius-chip: var(--ui-radius-chip);
 	--radius-toolbar: var(--ui-radius-toolbar);
-}
-
-/* Match padded text actions without reshaping circular icon controls. */
-:root[data-theme="pastel"]
-	:is(button, a, label):is(.rounded-pill, .rounded-full):is(
-		.text-sm,
-		.text-base
-	):is(.px-2\.5, .px-3, .px-3\.5, .px-4, .px-5, .px-6) {
-	border-radius: var(--radius-md);
 }
 
 /* Brand surfaces — see creative-brief.md "Surfaces" */
@@ -632,4 +623,24 @@ body {
 			transparent 78%
 		),
 		var(--color-neutral-100);
+}
+
+/* Keep inline task edits quiet until interaction. */
+:root[data-theme="pastel"]
+	[data-task-detail]
+	:is(
+		aside dl button[aria-haspopup="listbox"],
+		[data-inline-add] > input,
+		[data-inline-add] > button,
+		button[data-inline-add]
+	):not(:focus, [aria-expanded="true"], [aria-invalid="true"]) {
+	background-color: transparent;
+	border-color: transparent;
+	box-shadow: none;
+
+	@media (hover: hover) {
+		&:enabled:hover {
+			background-color: var(--ui-subtle);
+		}
+	}
 }
