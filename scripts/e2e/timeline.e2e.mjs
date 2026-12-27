@@ -520,6 +520,13 @@ test("linking A to B to C refuses C to A and shows a date conflict", async () =>
 			(title) => document.querySelector("#tracker-title")?.value === title,
 			card.title,
 		);
+		const summary = page
+			.locator("summary")
+			.filter({ hasText: /^Linked tasks \(\d+\)$/i });
+		await summary.waitFor();
+		if ((await summary.locator("..").getAttribute("open")) === null) {
+			await summary.click();
+		}
 	};
 	const group = (name) => page.getByRole("group", { name, exact: true });
 	const row = (name, card) =>
