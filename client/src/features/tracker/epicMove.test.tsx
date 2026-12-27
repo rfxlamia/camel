@@ -100,7 +100,8 @@ function open(
 ) {
 	let gone = false;
 	const calls = serveWorkItems(({ method, body }) => {
-		if (method !== "PATCH") return { body: { epics: gone ? [] : [epic] } };
+		if (method !== "PATCH")
+			return { body: { epics: gone ? [] : [epic], members: [] } };
 		const reply = answer(body);
 		gone ||= (reply.status ?? 200) === 200;
 		return reply;

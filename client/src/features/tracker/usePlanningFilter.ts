@@ -7,6 +7,8 @@ import {
 	parseIdFilters,
 	useUrlParams,
 } from "./projectFilter";
+import type { TrackerVocabulary, WorkItem } from "./trackerTypes";
+import type { PlanningPeople } from "./usePlanningPeople";
 import type { ProjectEpics } from "./useProjectEpics";
 
 const RECENT = 5;
@@ -20,13 +22,21 @@ function readRecent(key: string): number[] {
 	}
 }
 
+const toggled = (chosen: IdFilter[], value: IdFilter) =>
+	(chosen.includes(value)
+		? chosen.filter((other) => other !== value)
+		: [...chosen, value]
+	).join(",") || null;
+
 /**
- * Planning's filter (#602). Its Epics add up and live in the URL as a list,
- * which the single-choice filter of the other views reads as "all tasks".
+ * Planning's filter (#602). The values of one field add up; the fields narrow
+ * each other. All live in the URL as lists, which the single-choice Epic filter
+ * of the other views reads as "all tasks".
  */
 export function usePlanningFilter(
 	projectId: number,
 	{ epics, loaded }: Pick<ProjectEpics, "epics" | "loaded">,
+	known: { statuses: TrackerVocabulary[]; people: PlanningPeople },
 ) {
 	const { user, activeWorkspaceId } = useWorkspace();
 	const recentKey = `recentEpics:${user.id}:${activeWorkspaceId}:${projectId}`;
@@ -41,6 +51,19 @@ export function usePlanningFilter(
 			),
 		[param, loaded, epics],
 	);
+	const statuses = parseIdFilters(searchParams.get("status")).filter(
+		(value) =>
+			value !== "none" &&
+			(known.statuses.length === 0 ||
+				known.statuses.some(({ id }) => id === value)),
+	);
+	const { people } = known;
+	const assignees = parseIdFilters(searchParams.get("assignee")).filter(
+		(value) =>
+			value === "none" ||
+			!people.loaded ||
+			people.people.some(({ id }) => id === value),
+	);
 	const only = chosen.length === 1 ? chosen[0] : null;
 
 	/** Puts the Epic first in the picker's Recent, the next time it opens. */
@@ -54,20 +77,32 @@ export function usePlanningFilter(
 	};
 
 	return {
+		/** The Epics. */
 		chosen,
-		active: chosen.length > 0,
-		shows: (task: { epicId?: number | null }) =>
-			chosen.length === 0 ||
-			chosen.some((value) => matchesId(task.epicId, value)),
+		statuses,
+		assignees,
+		/** Whether any field narrows the Tasks. */
+		active: chosen.length + statuses.length + assignees.length > 0,
+		shows: (task: Pick<WorkItem, "epicId" | "status" | "assignees">) =>
+			(chosen.length === 0 ||
+				chosen.some((value) => matchesId(task.epicId, value))) &&
+			(statuses.length === 0 || statuses.includes(task.status.id)) &&
+			(assignees.length === 0 ||
+				(task.assignees.length === 0
+					? assignees.includes("none")
+					: task.assignees.some(({ id }) => assignees.includes(id)))),
 		toggle: (value: IdFilter) => {
-			const adds = !chosen.includes(value);
-			if (adds && value !== "none") remember(value);
-			const next = adds
-				? [...chosen, value]
-				: chosen.filter((other) => other !== value);
-			setParams({ epic: next.join(",") || null });
+			if (value !== "none" && !chosen.includes(value)) remember(value);
+			setParams({ epic: toggled(chosen, value) });
 		},
+		toggleStatus: (id: number) => setParams({ status: toggled(statuses, id) }),
+		toggleAssignee: (value: IdFilter) =>
+			setParams({ assignee: toggled(assignees, value) }),
+		/** Only the Epics. */
 		clear: () => setParams({ epic: null }),
+		/** Only the statuses and people. */
+		clearDetails: () => setParams({ status: null, assignee: null }),
+		clearAll: () => setParams({ epic: null, status: null, assignee: null }),
 		showOnly: (id: number) =>
 			setParams({ epic: String(id), status: null, assignee: null }),
 		/** With several values nobody can tell which Epic is meant. */

@@ -480,9 +480,17 @@ describe("Planning under an Epic filter (#602)", () => {
 		expect(tasksIn("No sprint")).toEqual(["CA-5", "CA-3", "CA-4"]);
 	});
 
+	it("goes just below the next shown Task on Move down (R2.8)", async () => {
+		await open("/?epic=40");
+		await choose("CA-3", "Move down");
+		expect(tasksIn("No sprint")).toEqual(["CA-5", "CA-3"]);
+		fireEvent.click(screen.getByRole("button", { name: "Clear epic filter" }));
+		expect(tasksIn("No sprint")).toEqual(["CA-4", "CA-5", "CA-3"]);
+	});
+
 	it("says that nothing matches and offers to clear", async () => {
 		items = [task(3, { epicId: 41 })];
-		await open("/?epic=40");
+		await open(`/?epic=40&status=${done.id}&assignee=none`);
 		await screen.findByText("No tasks match these filters.");
 		const clear = screen.getByRole("button", { name: "Clear filters" });
 		clear.focus();
@@ -644,6 +652,25 @@ describe("dragging Tasks on Planning", () => {
 	};
 	const sent = () =>
 		apiMock.moveTaskInSprint.mock.calls.map(([, key, body]) => [key, body]);
+
+	it("puts a Task dropped on a group after its hidden ones", async () => {
+		apiMock.listTrackerEpics.mockResolvedValue({
+			epics: [makeEpic({ id: 40 })],
+		});
+		items = [
+			task(1, { sprintId: 62, sprintPosition: 1024, epicId: 40 }),
+			task(3, { sprintPosition: 1024, epicId: 40 }),
+			task(4, { sprintPosition: 2048 }),
+		];
+		await open("/?epic=40");
+		await drag("CA-1", header(2));
+		expect(sent()).toEqual([
+			[
+				"CA-1",
+				{ version: 1, sprintId: null, fromSprintId: 62, beforeKey: "CA-4" },
+			],
+		]);
+	});
 
 	it("puts a Task at the place of the row it is dropped on", async () => {
 		await open();

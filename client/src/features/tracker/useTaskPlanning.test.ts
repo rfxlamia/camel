@@ -96,9 +96,16 @@ const group = () => [task(1, 61, 1024), task(2, 61, 2048), task(3, 61, 3072)];
 
 describe("moving a Task on Planning", () => {
 	it.each<[string, string, number | null, TaskPlacement, object, number]>([
-		["up", "CA-3", 61, "up", { beforeKey: "CA-1" }, 1536],
-		["up to the top", "CA-2", 61, "up", { afterKey: "CA-1" }, 0],
-		["down", "CA-1", 61, "down", { beforeKey: "CA-2" }, 2560],
+		["above a row", "CA-3", 61, { above: "CA-2" }, { beforeKey: "CA-1" }, 1536],
+		[
+			"above the first row",
+			"CA-2",
+			61,
+			{ above: "CA-1" },
+			{ afterKey: "CA-1" },
+			0,
+		],
+		["below a row", "CA-1", 61, { below: "CA-2" }, { beforeKey: "CA-2" }, 2560],
 		[
 			"onto a later row",
 			"CA-1",
@@ -164,17 +171,19 @@ describe("moving a Task on Planning", () => {
 		const { move } = setup(group());
 		await act(async () => {
 			for (const [key, placement] of [
-				["CA-1", "up"],
-				["CA-3", "down"],
+				["CA-1", { above: "CA-2" }],
+				["CA-3", { below: "CA-2" }],
 				["CA-3", "end"],
 				["CA-2", { over: "CA-2" }],
 				["CA-2", { over: "CA-9" }],
-				["CA-9", "up"],
+				["CA-2", { above: "CA-9" }],
+				["CA-2", { below: "CA-9" }],
+				["CA-9", { above: "CA-1" }],
 			] as [string, TaskPlacement][]) {
 				expect(await move(key, 61, placement)).toBeNull();
 			}
 			blocked.add("CA-2");
-			expect(await move("CA-2", 61, "up")).toBeNull();
+			expect(await move("CA-2", 61, { above: "CA-1" })).toBeNull();
 		});
 		expect(apiMock.moveTaskInSprint).not.toHaveBeenCalled();
 	});
@@ -185,7 +194,10 @@ describe("moving a Task on Planning", () => {
 			.mockResolvedValueOnce({ ...task(3, 61, 1536), version: 2 })
 			.mockResolvedValueOnce({ ...task(3, 61, 0), version: 3 });
 		await act(async () => {
-			await Promise.all([move("CA-3", 61, "up"), move("CA-3", 61, "up")]);
+			await Promise.all([
+				move("CA-3", 61, { above: "CA-2" }),
+				move("CA-3", 61, { above: "CA-1" }),
+			]);
 		});
 		expect(bodies()).toEqual([
 			[
@@ -198,6 +210,23 @@ describe("moving a Task on Planning", () => {
 			],
 		]);
 		expect(order(61)).toEqual([3, 1, 2]);
+	});
+
+	it.each([
+		["above", "CA-3", 1536, [1, 3, 2]],
+		["below", "CA-1", 2560, [2, 1, 3]],
+	])("does not swap back for a second move %s the same row", async (side, key, at, expected) => {
+		const { move, order } = setup(group());
+		apiMock.moveTaskInSprint.mockResolvedValue({
+			...task(Number(key.slice(3)), 61, at),
+			version: 2,
+		});
+		const placement = { [side]: "CA-2" } as TaskPlacement;
+		await act(async () => {
+			await Promise.all([move(key, 61, placement), move(key, 61, placement)]);
+		});
+		expect(apiMock.moveTaskInSprint).toHaveBeenCalledTimes(1);
+		expect(order(61)).toEqual(expected);
 	});
 
 	it.each([
@@ -214,7 +243,7 @@ describe("moving a Task on Planning", () => {
 			group().map((it) => ({ ...it, status: seen ? completed : status })),
 		);
 		await act(async () => {
-			const first = move("CA-1", 61, "down", seen);
+			const first = move("CA-1", 61, { below: "CA-2" }, seen);
 			const out = move("CA-1", null, "end", seen);
 			apiMock.moveTaskInSprint.mockImplementation(async () => ({
 				...task(1, 61, 3072),
@@ -245,7 +274,7 @@ describe("moving a Task on Planning", () => {
 			expect(order(null)).toEqual([2, 1, 3]);
 			return { ...task(1, null, 2048), version: 2 };
 		});
-		await act(async () => void (await move("CA-1", null, "down")));
+		await act(async () => void (await move("CA-1", null, { below: "CA-2" })));
 		expect(bodies()).toEqual([
 			[
 				"CA-1",
@@ -277,7 +306,7 @@ describe("a move that fails", () => {
 		const { move, store } = setup(before);
 		fail(err);
 		await act(async () => {
-			expect(await move("CA-1", null, "down")).toBeNull();
+			expect(await move("CA-1", null, { below: "CA-2" })).toBeNull();
 		});
 		expect(store.itemsRef.current).toEqual(before);
 		expect(showToast.mock.calls).toEqual([[text, "error"]]);
@@ -301,7 +330,10 @@ describe("a move that fails", () => {
 		apiMock.getWorkItem.mockResolvedValue({ ...task(1, 62, 1024), version: 5 });
 		fail(new ApiError("x", 409, "version_conflict"));
 		await act(async () => {
-			await Promise.all([move("CA-1", 61, "down"), move("CA-1", 61, "down")]);
+			await Promise.all([
+				move("CA-1", 61, { below: "CA-2" }),
+				move("CA-1", 61, { below: "CA-3" }),
+			]);
 		});
 		expect(apiMock.moveTaskInSprint).toHaveBeenCalledTimes(1);
 		expect(item(1)).toMatchObject({ sprintId: 62, version: 5 });
@@ -322,7 +354,7 @@ describe("a move that fails", () => {
 		const { move, order } = setup(group());
 		apiMock.getWorkItem.mockResolvedValue(task(1, null, null));
 		fail(new ApiError("Not found", 404));
-		await act(async () => void (await move("CA-1", 61, "down")));
+		await act(async () => void (await move("CA-1", 61, { below: "CA-2" })));
 		expect(order(null)).toEqual([1]);
 		expect(showToast).toHaveBeenCalledWith(
 			"That sprint or task is no longer available.",
@@ -335,7 +367,7 @@ describe("a move that fails", () => {
 		const install = store.beginItemsLoad();
 		apiMock.getWorkItem.mockRejectedValue(new ApiError("Not found", 404));
 		fail(new ApiError("Not found", 404));
-		await act(async () => void (await move("CA-1", 61, "down")));
+		await act(async () => void (await move("CA-1", 61, { below: "CA-2" })));
 		act(() => install(group()));
 		expect(order(61)).toEqual([2, 3]);
 	});
@@ -350,7 +382,7 @@ describe("a move that fails", () => {
 			);
 			throw new TypeError("Failed to fetch");
 		});
-		await act(async () => void (await move("CA-1", 61, "down")));
+		await act(async () => void (await move("CA-1", 61, { below: "CA-2" })));
 		expect(item(1)).toMatchObject({ sprintId: 62, version: 2 });
 	});
 });

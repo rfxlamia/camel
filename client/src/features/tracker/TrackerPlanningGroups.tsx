@@ -250,7 +250,7 @@ export function TrackerPlanningGroups({
 			{nothingMatches && (
 				<NothingMatches
 					onClear={() => {
-						filter.clear();
+						filter.clearAll();
 						focusPlanningGroup(rootRef.current);
 					}}
 				/>

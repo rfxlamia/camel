@@ -37,6 +37,24 @@ export interface EpicFilterProps {
 const rowClass =
 	"flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-2 py-2 text-content text-sm any-pointer-coarse:min-h-11";
 
+/** Tab past either end of a panel under a button goes on from that button. */
+export function leaveOnTab(
+	event: KeyboardEvent,
+	panel: HTMLElement | null,
+	trigger: HTMLElement | null,
+	onClose: () => void,
+) {
+	if (event.key !== "Tab" || !panel) return;
+	const stops = [
+		...panel.querySelectorAll<HTMLElement>("input, button"),
+	].filter((el) => el.tabIndex === 0);
+	if (event.target !== (event.shiftKey ? stops[0] : stops.at(-1))) return;
+	// From the trigger, not from the end of the page where the panel is.
+	if (event.shiftKey) event.preventDefault();
+	trigger?.focus();
+	onClose();
+}
+
 /** The list under the trigger: search, choose, and open details. */
 export function EpicFilterPicker({
 	epics,
@@ -97,18 +115,10 @@ export function EpicFilterPicker({
 	};
 
 	const onKeyDown = (event: KeyboardEvent) => {
-		const { key, target, shiftKey } = event;
 		const panel = panelRef.current;
 		if (!panel) return;
-		if (key === "Tab") {
-			const stops = [
-				...panel.querySelectorAll<HTMLElement>("input, button"),
-			].filter((el) => el.tabIndex === 0);
-			if (target !== (shiftKey ? stops[0] : stops.at(-1))) return;
-			// From the trigger, not from the end of the page where this panel is.
-			if (shiftKey) event.preventDefault();
-			triggerRef.current?.focus();
-			onClose();
+		if (event.key === "Tab") {
+			leaveOnTab(event, panel, triggerRef.current, onClose);
 			return;
 		}
 		moveEpicFocus(
@@ -208,7 +218,12 @@ export function EpicFilterPicker({
 					<ul aria-label="All or none">
 						<li className="flex rounded-md hover:bg-subtle">
 							<label className={rowClass}>
-								{checkbox("all", "All epics", !filter.active, filter.clear)}
+								{checkbox(
+									"all",
+									"All epics",
+									filter.chosen.length === 0,
+									filter.clear,
+								)}
 								All epics
 							</label>
 						</li>

@@ -13,8 +13,16 @@ import {
 } from "./trackerProjectOrdering";
 import type { WorkItem } from "./trackerTypes";
 
-/** Where in the group; `over` is the row a drag was dropped on. */
-export type TaskPlacement = "up" | "down" | "end" | { over: string };
+/**
+ * Where in the group: beside a row, or where a drag was dropped on one. A move
+ * is placed when its turn comes, so `above` and `below` name the side: two
+ * quick clicks past the same row must not swap it back.
+ */
+export type TaskPlacement =
+	| "end"
+	| { above: string }
+	| { below: string }
+	| { over: string };
 
 /** Moves a Task; answers its new place, or `null` when it did not move. */
 export type MoveTask = (
@@ -32,9 +40,13 @@ function targetIndex(
 	from: number,
 ): number {
 	if (placement === "end") return siblings.length;
-	if (placement === "up") return from - 1;
-	if (placement === "down") return from + 1;
-	const over = siblings.findIndex((item) => item.key === placement.over);
+	const find = (key: string) => siblings.findIndex((item) => item.key === key);
+	if ("above" in placement) return find(placement.above);
+	if ("below" in placement) {
+		const row = find(placement.below);
+		return row === -1 ? -1 : row + 1;
+	}
+	const over = find(placement.over);
 	// Dragged down inside its group, it takes the place after that row.
 	return over !== -1 && from !== -1 && over >= from ? over + 1 : over;
 }
