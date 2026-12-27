@@ -87,3 +87,18 @@ Feature module check passed.
  ✓ src/layout/TaskDetail.archived.test.tsx (3 tests) 160ms
 ~~~
 BLOCKED at 17 files, 4 chunks, 8 agents. Medium E2E finding: scripts/e2e/timeline.e2e.mjs:507,517-537 calls pickLink after showTask without opening the collapsed section. Ardia prdemo snapshot -i on PD-5 shows only LINKED TASKS (0) expanded=false. After expanding, Add task that blocks this one and Add task this one blocks appear. Full Timeline E2E not run. Updating this script needs approval for file 18. No publication.
+
+### C5 approved round 1 (hardening, completes —, advances —)
+User: “Setuju, naikkan jadi 18 file dan lanjut sampai verifikasi selesai”. Previous file limit resolved. Independent timeline12 APPROVED, wait for count and run full Timeline file.
+- In scripts/e2e/timeline.e2e.mjs showTask, wait for the requested task then expand its Linked tasks disclosure if closed before accessing link actions.
+- Keep link creation, cycle rejection and conflict assertions intact for both tasks. No product changes.
+- Run Timeline E2E in isolation, make check, focused dependencies and full gate.
+
+C5 DONE 623c7a23. npm run test:e2e in temporary runner with Timeline only, detached client/server at 5c3904c7, isolated PostgreSQL and Redis. make test-focused WORKSPACE=client FILE=src/features/tracker/TrackerDependencies.test.tsx and make check passed.
+~~~
+✔ linking A to B to C refuses C to A and shows a date conflict (2494.2455ms)
+ℹ pass 6
+ℹ fail 0
+      Tests  24 passed (24)
+Feature module check passed.
+~~~
