@@ -33,7 +33,7 @@ Out of scope: the workspace Board's card panel, the My Work sheet, the `/api/...
 |---|-------|-----------|----------|--------|--------|
 | C1a | The drawer replaces the page: shell over any page (`?task=`), URL and history, leave question, `/tracker/:key` redirects to it; opened from Planning and the Epic drawer | AC2, AC3, AC4, AC6 | AC1, AC7 | DONE | 61cc0293 |
 | C1b | What the task needs inside the drawer: checklist, images and comments for column tasks, popovers, toasts, Escape, container layout | AC5, AC8 | | DONE | d91047a5 |
-| C2 | Every other link: project views, Board, Workload, Inbox, Search, Starred, Focus, My Work | AC1 | AC7 | TODO | |
+| C2 | Every other link: project views, Board, Workload, Inbox, Search, Starred, Focus, My Work | AC1 | AC7 | IN_PROGRESS | |
 | C3 | Leftovers of the page and e2e | AC7 | | TODO | |
 
 ## Log
@@ -79,5 +79,17 @@ Round 1 BLOCKED: the inline label picker portals to `document.body` too; a cance
 - 2026-12-27 C1b DONE d91047a5. Verify: 806 + 2225 focused client tests, 3 expectations of the old behaviour updated and re-run green; `make check` passed.
 
 - 2026-12-27 Paused before C2: 43 files changed so far; C2 and C3 need about 39 more (19 product, 20 test and e2e files), about 82 in all, which passes the agreed limit of 60. Asked the user. Subagents used: 4 of 18.
+
+- 2026-12-27 The user raised the file limit from 60 to 90 ("Boleh, lanjut"). The other limits stand.
+
+### C2 plan
+
+Rule: on every page but the workspace Board, List and Timeline, a task with a key opens its drawer (`taskPath(key)` through `useTaskLink` or `useOpenTask`), with or without a column. Tests first: each file below has one that names the old address; it changes to the new one, plus the new tests named here.
+
+1. **Helper.** `useOpenTask` returns a stable function (it reads the location when called), because the Board passes it to memoized cards. Test: same identity after a navigation.
+2. **Board and project views.** `BoardPageSurface.onOpenCard`, `BoardUnplacedGroup`, `useRoutedCard` (both redirects, `replace`), `TrackerProjectPage` (Timeline), `ProjectReports`, `EstimatesAsked`, `TrackerRowShell`. `UnifiedListRow` opens the drawer; `UnifiedBoardListRow` (workspace List) passes `cardPanel`, which keeps `/board/card/:id` for tasks with a column. "Open on board" in the drawer goes to `/board/card/:id` unless it is a Subtask, so the card panel's history and delete stay reachable.
+3. **Workload, Dashboard, My Work.** `WorkloadItemRow` uses the drawer. Nothing there follows saves, so a small `useSavedWork()` in `features/workload` counts `subscribeToMyWorkMutations` calls (they fire when a save starts and when it settles) and `TeamPage`, `WorkloadMemberItems` and `AttentionSection` refetch on it, quietly. Test: a save refetches both the summary and the open list. My Work keeps `workItemSourcePath`, whose task address becomes `taskPath`: it may switch workspace first, so it opens over the Board.
+4. **Search, Starred, Inbox, Focus.** Server: `serializeNavigationTarget` returns `/board?task=KEY` for every task with a key, `/board/card/:id` without one; the return path of a Focus session on a task without a column is the same address; `withTaskKeys` adds the key of every notification with a card, not only of estimate requests. Client: `GlobalSearch.choose`, `StarredSidebar` and the Inbox link open them over the page. The Inbox shows "Buka task" when there is a key and "Buka kartu" only without one. `closeOnOwnLink` in the bell compares with the address the link really has.
+5. **Browser check** on the demo workspace: each listed page opens the drawer with path, filters and scroll kept, and a changed status shows underneath: List, Timeline, Board, Reports, Planning, Epic drawer, Team, Dashboard, Inbox, Search, Starred.
 
 ## Amendments
