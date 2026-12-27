@@ -33,8 +33,8 @@ Out of scope: the workspace Board's card panel, the My Work sheet, the `/api/...
 |---|-------|-----------|----------|--------|--------|
 | C1a | The drawer replaces the page: shell over any page (`?task=`), URL and history, leave question, `/tracker/:key` redirects to it; opened from Planning and the Epic drawer | AC2, AC3, AC4, AC6 | AC1, AC7 | DONE | 61cc0293 |
 | C1b | What the task needs inside the drawer: checklist, images and comments for column tasks, popovers, toasts, Escape, container layout | AC5, AC8 | | DONE | d91047a5 |
-| C2 | Every other link: project views, Board, Workload, Inbox, Search, Starred, Focus, My Work | AC1 | AC7 | IN_PROGRESS | |
-| C3 | Leftovers of the page and e2e | AC7 | | TODO | |
+| C2 | Every other link: project views, Board, Workload, Inbox, Search, Starred, Focus, My Work | AC1 | AC7 | DONE | 3214b685 |
+| C3 | Leftovers of the page and e2e | AC7 | | IN_PROGRESS | |
 
 ## Log
 
@@ -93,5 +93,15 @@ Rule: on every page but the workspace Board, List and Timeline, a task with a ke
 3. **Workload, Dashboard, My Work.** `WorkloadItemRow` uses `taskPath(item.key)`. `TeamPage` and `WorkloadMemberItems` refetch quietly on the Board's `refreshTick`, as the Inbox and the Dashboard's `AttentionSection` do: it moves after every `card.*` and `tracker.updated` event, so after any save, while the drawer is still open. Test: a new tick refetches the summary and the open list. My Work keeps `workItemSourcePath`, whose task address becomes `taskPath`: it may switch workspace first, so it opens over the Board.
 4. **Search, Starred, Inbox, Focus.** Server: `serializeNavigationTarget` returns `/board?task=KEY` for every task with a key, `/board/card/:id` without one; the return path of a Focus session on a task without a column is the same address; `withTaskKeys` adds the key of every notification with a card, and `insertNotification` returns rows with it, so that live ones have it too (reminders and sprint notices have no card). Test on the pushed row. Client: both ways of `GlobalSearch` (link and Enter), `StarredSidebar` and the Inbox link open them over the page. The Inbox shows "Buka task" when there is a key and "Buka kartu" only without one. `closeOnOwnLink` in the bell compares with the address the link really has.
 5. **Browser check** on the demo workspace: each listed page opens the drawer with path, filters and scroll kept, and a changed status shows underneath: List, Timeline, Board, Reports, Planning, Epic drawer, Team, Dashboard, Inbox, Search, Starred.
+
+- 2026-12-27 C2 plan round 2 APPROVED (6 warnings, all taken: `useRoutedCard` keeps search, hash and state of an open drawer; the leave guard asks only when the task changes; line caps; Reports keep their figures while they load again; a key that cannot be read does not drop the live notification; "Open on board" is not offered for an archived project already). Messages (`ThreadPane`) keep their card link: the criteria do not list them.
+- 2026-12-27 C2 DONE 3214b685. Verify: whole client suite 4354 passed, whole server suite 2069 passed, `make check` and both type checks clean. Integration tests of notifications, search, starred, focus and my-work on a throwaway database: 222 passed, 1 failed only because its first notification had id 1 in an empty database; it passes on a second run. Seen in the browser at 1477px: List, Planning, Board, Timeline, Reports, Dashboard, Search (Enter), Starred and `/tracker/PD-1` each opened the drawer and Escape returned to the same address. Not seen there: Team and Inbox, which are empty for the demo user. Found and fixed on the way: a failed load of the task was an unhandled rejection.
+
+### C3 plan
+
+1. `AppHeader` loses `TRACKER_DETAIL` and its `/tracker/` branch: nothing is rendered there any more. `AppLayout.test.tsx` drops that case. The header of the Board shows after the redirect.
+2. e2e: `board-filters.e2e.mjs` (three waits) and `timeline.e2e.mjs` (one wait) expect the page's own address plus `task=KEY` instead of `/tracker/KEY`; Back still returns to the page. Tests that only visit `/tracker/KEY` stay, as cover for old links. Every e2e file that opens a task runs locally against a throwaway database.
+3. The comment of `SubtaskRows` no longer names a detail page. The routes `/tracker`, `/tracker/p/:id` and `/tracker/:key` stay as redirects. A search for `/tracker/` in product code finds only those redirects and API paths.
+4. Browser: a task on Team and one in the Inbox open the drawer (the rest of AC1).
 
 ## Amendments
