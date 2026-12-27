@@ -8,6 +8,7 @@ import {
 	useRef,
 } from "react";
 import { createPortal } from "react-dom";
+import { dialogRoot } from "./dialogRoot";
 import { MAX_ATTACHMENT_BYTES } from "./imageAttachments";
 import { useAnchoredPopover } from "./useAnchoredPopover";
 
@@ -155,5 +156,5 @@ export default function ImageUploadPopover({
 		</div>
 	);
 
-	return createPortal(panel, document.body);
+	return createPortal(panel, dialogRoot(anchorRef.current));
 }

@@ -677,7 +677,7 @@ describe("Subtasks (#476)", () => {
 		).toBeNull();
 		fireEvent.click(button);
 		const link = await screen.findByRole("link", { name: /W-2 Copy/ });
-		expect(link.getAttribute("href")).toBe("/tracker/W-2");
+		expect(link.getAttribute("href")).toBe("/?task=W-2");
 		expect(button.getAttribute("aria-expanded")).toBe("true");
 		expect(
 			document

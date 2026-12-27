@@ -24,10 +24,12 @@ export function FocusSwitchDialog({
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (e.key === "Escape") {
 				e.preventDefault();
+				e.stopPropagation();
 				onCancel();
 				return;
 			}
 			if (e.key !== "Tab") return;
+			e.stopPropagation();
 
 			const focusable = panel.querySelectorAll<HTMLElement>(
 				"button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])",
@@ -47,8 +49,9 @@ export function FocusSwitchDialog({
 			}
 		};
 
-		document.addEventListener("keydown", handleKeyDown);
-		return () => document.removeEventListener("keydown", handleKeyDown);
+		// Captured: the task drawer below keeps its keys to itself.
+		document.addEventListener("keydown", handleKeyDown, true);
+		return () => document.removeEventListener("keydown", handleKeyDown, true);
 	}, [onCancel]);
 
 	return (

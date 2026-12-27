@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { ModalDialog } from "../shared/ModalDialog";
+import { ToastHost } from "../shared/Toast";
 import { isOverPage, searchWithTask } from "../shared/taskLink";
 import TaskDetail from "./TaskDetail";
 
@@ -63,6 +64,7 @@ export default function TaskDrawer({ taskKey }: { taskKey: string }) {
 				onStay={stay}
 				onRenamed={rename}
 			/>
+			<ToastHost />
 		</ModalDialog>
 	);
 }

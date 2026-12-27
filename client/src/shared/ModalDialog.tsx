@@ -80,13 +80,16 @@ export function ModalDialog({
 			aria-labelledby={titleId}
 			aria-busy={busy}
 			onCancel={(event) => {
+				// A file input's bubbles up to here.
+				if (event.target !== event.currentTarget) return;
 				event.preventDefault();
 				close();
 			}}
 			onKeyDown={(event) => {
 				if (event.key !== "Escape" && event.key !== "Tab") return;
 				event.stopPropagation();
-				if (event.key === "Tab") return;
+				// A layer inside, like an open picker, took this Escape.
+				if (event.key === "Tab" || event.defaultPrevented) return;
 				event.preventDefault();
 				close();
 			}}

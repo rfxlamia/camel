@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { dialogRoot } from "../../shared/dialogRoot";
 import { moveMenuFocus } from "../../shared/menuKeyboard";
 import { useAnchoredPopover } from "../../shared/useAnchoredPopover";
 
@@ -84,7 +85,6 @@ export function TrackerPlanningMenu({
 				</button>
 			))}
 		</div>,
-		// Under an open modal dialog only the dialog itself can be reached.
-		anchorRef.current?.closest("dialog") ?? document.body,
+		dialogRoot(anchorRef.current),
 	);
 }

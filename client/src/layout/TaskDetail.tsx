@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router";
 import { SubtaskCardSections, useBoard } from "../features/board";
@@ -93,6 +93,7 @@ export default function TaskDetail({
 		lease.end();
 	};
 
+	const [commentDraft, setCommentDraft] = useState(false);
 	const pageRef = useRef<HTMLDivElement>(null);
 
 	if (activeWorkspaceId === null) return null;
@@ -123,7 +124,9 @@ export default function TaskDetail({
 	const archived = item.projectArchived === true;
 	return (
 		<div ref={pageRef} tabIndex={-1} className="-mx-4 focus:outline-none">
-			{editing.dirty && <TaskLeaveGuard {...guard} onStay={onStay} />}
+			{(editing.dirty || commentDraft) && (
+				<TaskLeaveGuard {...guard} onStay={onStay} />
+			)}
 			{actionsSlot &&
 				!archived &&
 				createPortal(
@@ -168,7 +171,7 @@ export default function TaskDetail({
 					if (!outsideCardLease(event.target)) lease.begin();
 				}}
 				onBlurCapture={lease.blur}
-				className="flex flex-col lg:flex-row lg:items-stretch"
+				className="flex flex-col md:flex-row md:items-stretch"
 			>
 				<div className="min-w-0 flex-1">
 					<div className="mx-auto max-w-2xl px-4 py-8 md:px-6">
@@ -237,13 +240,13 @@ export default function TaskDetail({
 							</div>
 						)}
 
-						{/* A Task's own are in the card panel, which an archived one has not. */}
-						{(item.parent || archived) && item.source === "board" && (
+						{item.source === "board" && (
 							<div data-no-card-lease>
 								<SubtaskCardSections
 									key={item.id}
 									workspaceId={activeWorkspaceId}
 									cardId={item.id}
+									onCommentDraft={setCommentDraft}
 								/>
 							</div>
 						)}

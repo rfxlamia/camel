@@ -122,12 +122,13 @@ export default function TrackerProperties({
 	return (
 		// order-first keeps the properties reachable on a phone, where the rail
 		// stacks — otherwise they would sit below the whole activity feed.
-		<aside className="order-first shrink-0 border-neutral-200 border-b px-4 py-4 md:px-6 lg:order-none lg:w-[264px] lg:border-b-0 lg:border-l lg:px-5 lg:py-6">
-			<h2 className="hidden font-medium text-xs text-neutral-500 uppercase tracking-[0.08em] lg:block">
+		<aside className="order-first shrink-0 border-neutral-200 border-b px-4 py-4 md:order-none md:w-[264px] md:border-b-0 md:border-l md:px-5 md:py-6">
+			<h2 className="hidden font-medium text-xs text-neutral-500 uppercase tracking-[0.08em] md:block">
 				Properties
 			</h2>
 
-			<div className="flex flex-wrap items-center gap-1.5 lg:mt-3 lg:flex-col lg:items-stretch">
+			<div className="relative flex flex-wrap items-center gap-1.5 max-md:*:static md:mt-3 md:flex-col md:items-stretch">
+				{/* On a phone a panel opens below the row, from its left edge. */}
 				{orderedStatuses.length > 0 && (
 					<TrackerPropertyPicker
 						placeholder="Status"
@@ -237,7 +238,7 @@ export default function TrackerProperties({
 
 			{/* Dates are reference material — on a phone they would push the title
 			    below the fold, so the rail keeps them for the desktop layout. */}
-			<dl className="mt-6 hidden space-y-1.5 border-neutral-200 border-t pt-4 text-xs lg:block">
+			<dl className="mt-6 hidden space-y-1.5 border-neutral-200 border-t pt-4 text-xs md:block">
 				<div className="flex items-baseline justify-between gap-2">
 					<dt className="text-neutral-500">Created</dt>
 					<dd className="text-neutral-700 tabular-nums">

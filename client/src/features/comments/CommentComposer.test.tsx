@@ -171,3 +171,23 @@ describe("CommentComposer images", () => {
 		expect(screen.queryByRole("button", { name: "Remove doc.gif" })).toBe(null);
 	});
 });
+
+it("says when a draft starts and ends, also when it goes away", async () => {
+	const onDraftChange = vi.fn();
+	const onSubmit = vi.fn().mockResolvedValue(undefined);
+	const view = render(
+		<CommentComposer onSubmit={onSubmit} onDraftChange={onDraftChange} />,
+	);
+	const write = (value: string) =>
+		fireEvent.change(screen.getByRole("textbox"), { target: { value } });
+	write(" ");
+	expect(onDraftChange).not.toHaveBeenCalled();
+	write("Hi");
+	write("Hi all");
+	expect(onDraftChange.mock.calls).toEqual([[true]]);
+	fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+	await waitFor(() => expect(onDraftChange).toHaveBeenLastCalledWith(false));
+	write("More");
+	view.unmount();
+	expect(onDraftChange.mock.calls).toEqual([[true], [false], [true], [false]]);
+});

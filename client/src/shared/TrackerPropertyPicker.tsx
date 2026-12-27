@@ -9,6 +9,7 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { dialogRoot } from "./dialogRoot";
 import type { PickerOption } from "./pickerOption";
 import { TrackerPropertyPickerPanel } from "./TrackerPropertyPickerPanel";
 import {
@@ -152,14 +153,6 @@ export function TrackerPropertyPicker({
 	};
 
 	const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-		if (e.key === "Escape") {
-			// The picker closes itself and restores focus, and marks the key as
-			// handled. Owners with their own Escape handling (a dialog, say)
-			// should skip a defaultPrevented Escape so only the picker closes.
-			e.preventDefault();
-			close();
-			return;
-		}
 		if (e.key === "ArrowDown" || e.key === "ArrowUp") {
 			e.preventDefault();
 			if (filtered.length === 0) return;
@@ -213,7 +206,17 @@ export function TrackerPropertyPicker({
 	);
 
 	return (
-		<div ref={rootRef} className="relative">
+		<div
+			ref={rootRef}
+			onKeyDown={(e) => {
+				// Marks the key as handled. Owners with their own Escape handling (a
+				// dialog, say) should skip it then, so that only the picker closes.
+				if (!open || e.key !== "Escape") return;
+				e.preventDefault();
+				close();
+			}}
+			className="relative"
+		>
 			<button
 				ref={triggerRef}
 				type="button"
@@ -269,7 +272,7 @@ export function TrackerPropertyPicker({
 						>
 							{popoverPanel}
 						</div>,
-						document.body,
+						dialogRoot(triggerRef.current),
 					)
 				) : inFlow ? (
 					<div

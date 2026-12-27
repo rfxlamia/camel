@@ -173,7 +173,8 @@ function AppLayoutInner() {
 					</Suspense>
 				)}
 				<WorkItemPromptHost />
-				<ToastHost />
+				{/* The drawer shows them itself: this one would be behind it. */}
+				{!showTask && <ToastHost />}
 				{!onChat && !onMessageThread && !myWorkDetailOpen && !settingsOpen && (
 					<FloatingChatButton />
 				)}

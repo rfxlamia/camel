@@ -212,12 +212,16 @@ describe("AppLayout My Work detail overlay", () => {
 		};
 		const invited = { ...workspace, pendingInvites: [{ id: 5 }] };
 		mockUseWorkspace.mockReturnValue(invited);
+		mockUseToastState.mockReturnValue({ message: "Saved", type: "info" });
 		const { rerender } = renderLayout("/projects/3?task=CA-1");
 		expect(screen.queryByText("Drawer of CA-1")).toBeNull();
+		expect(screen.getByText("Saved")).toBeTruthy();
 
 		mockUseWorkspace.mockReturnValue(workspace);
 		rerender(layoutTree("/projects/3?task=CA-1"));
 		expect(await screen.findByText("Drawer of CA-1")).toBeTruthy();
+		// The drawer shows them itself.
+		expect(screen.queryByText("Saved")).toBeNull();
 
 		// One that is open may hold a draft.
 		mockUseWorkspace.mockReturnValue(invited);

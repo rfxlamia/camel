@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./ToastContext", async (importOriginal) => ({
 	...(await importOriginal<typeof import("./ToastContext")>()),
 	useShowToast: () => () => {},
+	useToastState: () => null,
 }));
 vi.mock("./WorkspaceContext", () => ({
 	useWorkspace: () => ({ activeWorkspaceId: 1, user: { id: 7 } }),

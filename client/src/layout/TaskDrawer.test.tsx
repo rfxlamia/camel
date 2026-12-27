@@ -33,7 +33,12 @@ vi.mock("../api", async () =>
 	(await import("../shared/apiMock.test-support")).apiModuleMock(),
 );
 vi.mock("../features/board", () => ({
-	SubtaskCardSections: () => null,
+	SubtaskCardSections: (props: { onCommentDraft: (has: boolean) => void }) => (
+		<textarea
+			aria-label="Comment"
+			onChange={(event) => props.onCommentDraft(event.target.value !== "")}
+		/>
+	),
 	useBoard: () => mockBoard,
 }));
 vi.mock("../features/starred", () => ({ StarButton: () => null }));
@@ -41,7 +46,10 @@ vi.mock("../features/focus", () => ({ default: () => null }));
 vi.mock("../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({ activeWorkspaceId: 7, user: { id: 1 } }),
 }));
-vi.mock("../shared/ToastContext", () => ({ useShowToast: () => () => {} }));
+vi.mock("../shared/ToastContext", () => ({
+	useShowToast: () => () => {},
+	useToastState: () => ({ message: "Saved", type: "success" }),
+}));
 
 import { apiMock, resetApiMock } from "../shared/apiMock.test-support";
 import { openTaskKey, taskPath, useTaskLink } from "../shared/taskLink";
@@ -291,4 +299,27 @@ it("follows a renamed key and still closes by one step back", async () => {
 	await waitFor(() => expect(at()).toBe(PLANNING));
 	await act(() => router.navigate(-1));
 	expect(at()).toBe("/team");
+});
+
+it("asks before a started comment of a column task goes (#600)", async () => {
+	apiMock.getWorkItem.mockResolvedValue(
+		makeWorkItem({ status, id: 1, key: "CK-1", source: "board" }),
+	);
+	const router = start([PLANNING]);
+	await act(() => router.navigate(`${PLANNING}&task=CK-1`));
+	const comment = await screen.findByRole("textbox", { name: "Comment" });
+	fireEvent.change(comment, { target: { value: "Almost" } });
+	clickClose();
+	await question();
+	fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+	fireEvent.change(comment, { target: { value: "" } });
+	clickClose();
+	await waitFor(() => expect(at()).toBe(PLANNING));
+});
+
+it("shows toasts above the page, inside the drawer", async () => {
+	await openFromPlanning();
+	expect(screen.getByRole("dialog").contains(screen.getByText("Saved"))).toBe(
+		true,
+	);
 });

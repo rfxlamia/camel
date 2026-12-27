@@ -370,7 +370,8 @@ describe("TaskDetail", () => {
 		mockGetTrackerItem.mockResolvedValue({ ...item, source: "board" });
 		render(page);
 		expect(await screen.findByRole("button", { name: /star/i })).toBeTruthy();
-		expect(screen.queryByLabelText(/^Sections of/)).toBeNull();
+		// A Task with a column has them too (#600).
+		expect(screen.getByLabelText("Sections of 7/42")).toBeTruthy();
 	});
 
 	it.each([

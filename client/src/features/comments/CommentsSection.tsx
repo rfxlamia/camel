@@ -19,10 +19,12 @@ export function CommentsSection({
 	cardId,
 	refreshTick,
 	variant = "default",
+	onDraftChange,
 }: {
 	cardId: number;
 	refreshTick: number;
 	variant?: "default" | "thread";
+	onDraftChange?: (hasDraft: boolean) => void;
 }) {
 	const { activeWorkspaceId } = useWorkspace();
 	const [comments, setComments] = useState<CardComment[] | null>(null);
@@ -107,7 +109,11 @@ export function CommentsSection({
 				</ol>
 			)}
 			{comments !== null && !archived && (
-				<CommentComposer onSubmit={post} members={members} />
+				<CommentComposer
+					onSubmit={post}
+					onDraftChange={onDraftChange}
+					members={members}
+				/>
 			)}
 			{notice && (
 				<p role="status" className="mt-1 text-neutral-600 text-sm">
