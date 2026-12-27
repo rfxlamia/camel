@@ -7,7 +7,7 @@ advisor approval: independent reviewer approved, preserve empty link creation an
 |---|---|---|---|
 | AC1 | Planning, Board, List, Timeline, Overview, Reports. Keep initial selection and saved choices. | PASS 7c16a87b | C1 |
 | AC2 | Properties with status, assignee, priority, estimate. Planning with explicit project, epic, sprint, phase. Schedule dates and progress, labels, compact board. Preserve editing, permissions and estimate entry. | PASS 2a23d433 | C2 |
-| AC3 | Compact empty description and images, checklist before counted collapsible links, comments before initially folded Activity. | FAILING | C3 |
+| AC3 | Compact empty description and images, checklist before counted collapsible links, comments before initially folded Activity. | PASS bb6f6343 | C3 |
 
 ## Log
 ### C1 DONE 7c16a87b approved round 1
@@ -37,8 +37,21 @@ make test-focused WORKSPACE=client FILE=<suite> and make check
       Tests  2 passed (2)
 Feature module check passed.
 Ardia prdemo PD-5: rail width 263px, no horizontal overflow. Focus test covers #estimate. Typecheck passed.
-### C3 IN_PROGRESS approved round 1
+### C3 DONE bb6f6343 approved round 1
 - Shrink empty TaskDraftFields description while keeping autoGrow. In TaskDetail fold Activity initially with native details.
 - In TrackerDependencies provide counted disclosure for linked tasks with zero-state Add available when expanded, ensure errors visible.
 - In SubtaskCardSections place checklist before linked tasks via slot and compact Images when empty keeping direct upload and comments, preserve Board panel.
 - Verify in TaskDetail.test and focused dependency and attachment suites plus make check.
+make test-focused WORKSPACE=client FILE=<suite> and make check
+ ✓ src/layout/TaskDetail.test.tsx (81 tests) 1849ms
+      Tests  81 passed (81)
+ ✓ src/features/tracker/TrackerDependencies.test.tsx (24 tests) 202ms
+      Tests  24 passed (24)
+ ✓ src/features/board/SubtaskCardSections.test.tsx (5 tests) 85ms
+      Tests  5 passed (5)
+ ✓ src/features/board/CardAttachments.test.tsx (10 tests) 82ms
+      Tests  10 passed (10)
+ ✓ src/layout/TaskDrawer.test.tsx (27 tests) 535ms
+      Tests  27 passed (27)
+Feature module check passed.
+Ardia prdemo PD-5: description 28px, Linked tasks (0) and Activity closed, click opened only Linked tasks. Status choices inside viewport. Typecheck passed.
