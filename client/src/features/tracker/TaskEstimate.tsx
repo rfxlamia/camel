@@ -51,13 +51,18 @@ function ItemEstimate({
 	/** Why a save was refused whose fields are no longer here. */
 	const [notice, setNotice] = useState<string | null>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
+	const visible = loaded && loaded.kind !== "none";
+	useEffect(() => {
+		if (visible && window.location.hash === "#estimate")
+			headingRef.current?.focus();
+	}, [visible]);
 	const [closed, setClosed] = useState(0);
 	// The control that was used may be gone with what it did.
 	useEffect(() => {
 		if (closed > 0 && document.activeElement === document.body)
 			headingRef.current?.focus();
 	}, [closed]);
-	if (!loaded || loaded.kind === "none") return null;
+	if (!visible) return null;
 
 	const save = async (
 		person: EstimatePerson,

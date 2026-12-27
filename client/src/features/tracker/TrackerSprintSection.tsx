@@ -1,4 +1,4 @@
-import { ChevronRight, Flag, Play } from "lucide-react";
+import { ChevronRight, Flag, Play, Target } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import {
 	buttonGhostClass,
@@ -13,10 +13,9 @@ import { isClosedTask } from "./sprintPlanning";
 import type { TrackerSprint, WorkItem } from "./trackerTypes";
 
 /** One group on Planning, and its header: the only tinted area. */
-export const planningGroupClass =
-	"rounded-lg border border-line bg-surface shadow-sm";
+export const planningGroupClass = "rounded-md border border-line bg-surface";
 export const planningHeaderClass =
-	"rounded-t-[calc(var(--radius-lg)-1px)] bg-primary-100 px-3 py-2.5 last:rounded-b-[calc(var(--radius-lg)-1px)] md:px-4";
+	"rounded-t-[calc(var(--radius-md)-1px)] bg-primary-100 px-3 py-1 last:rounded-b-[calc(var(--radius-md)-1px)] md:px-4";
 
 interface Props {
 	sprint: TrackerSprint;
@@ -74,21 +73,27 @@ export function TrackerSprintSection({
 	return (
 		<section aria-label={sprint.name} className={planningGroupClass}>
 			<div
-				className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-2 ${planningHeaderClass}`}
+				className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${planningHeaderClass}`}
 			>
-				<div className="min-w-48 flex-1">
+				<div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-x-3 gap-y-1">
 					{heading}
-					{/* In line with the name, past the button before it. */}
-					<div className="pl-8.5 any-pointer-coarse:pl-11.5">
-						<p className="text-muted text-xs tabular-nums">
-							{plannedDates(sprint)}
-						</p>
-						{sprint.goal && (
-							<p className="mt-1 max-w-prose whitespace-pre-wrap text-content text-sm wrap-anywhere">
+					<p className="text-muted text-xs tabular-nums">
+						{plannedDates(sprint)}
+					</p>
+					{sprint.goal && (
+						<details className="min-w-0 open:basis-full">
+							<summary
+								aria-label="Sprint goal"
+								title={sprint.goal}
+								className="flex size-8 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus"
+							>
+								<Target size={16} aria-hidden />
+							</summary>
+							<p className="pb-2 whitespace-pre-wrap text-content text-sm wrap-anywhere">
 								{sprint.goal}
 							</p>
-						)}
-					</div>
+						</details>
+					)}
 				</div>
 				{canManage && (
 					<div className="flex flex-wrap items-center gap-2">

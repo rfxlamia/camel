@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../../api";
 import {
 	buttonPrimaryClass,
@@ -31,6 +32,7 @@ import { SPRINT_GONE, useStartSprint } from "./useStartSprint";
 import type { MoveTask } from "./useTaskPlanning";
 
 interface Props {
+	toolbar?: HTMLDivElement | null;
 	workspaceId: number;
 	project: TrackerProject;
 	/** The project's sprints; only ended ones while planning is off. */
@@ -48,6 +50,7 @@ interface Props {
 
 /** The project's open sprints and their Tasks; nothing while planning is off. */
 export function TrackerSprintsPanel({
+	toolbar,
 	workspaceId,
 	project,
 	projectSprints: { sprints, loaded, failed, reload, change, remove },
@@ -157,28 +160,26 @@ export function TrackerSprintsPanel({
 		void onReload();
 	};
 
+	const createButton = canManage && (
+		<button
+			ref={newSprintRef}
+			type="button"
+			onClick={() => {
+				refusalRef.current = null;
+				setCreating(true);
+			}}
+			className={`${loaded && open.length === 0 ? buttonPrimaryClass : buttonSecondaryClass} any-pointer-coarse:min-h-11`}
+		>
+			<Plus size={15} aria-hidden />
+			New sprint
+		</button>
+	);
 	return (
-		<section aria-labelledby={headingId} className="flex flex-col gap-3">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h2 id={headingId} className="font-bold text-content text-md">
-					Sprints
-				</h2>
-				{/* One button in one place, so focus can always return to it. */}
-				{canManage && (
-					<button
-						ref={newSprintRef}
-						type="button"
-						onClick={() => {
-							refusalRef.current = null;
-							setCreating(true);
-						}}
-						className={`${loaded && open.length === 0 ? buttonPrimaryClass : buttonSecondaryClass} any-pointer-coarse:min-h-11`}
-					>
-						<Plus size={15} aria-hidden />
-						New sprint
-					</button>
-				)}
-			</div>
+		<section aria-labelledby={headingId} className="flex flex-col gap-2">
+			<h2 id={headingId} className="sr-only">
+				Sprints
+			</h2>
+			{toolbar ? createPortal(createButton, toolbar) : createButton}
 			{failed && (
 				<div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
 					<p className="text-error-700">

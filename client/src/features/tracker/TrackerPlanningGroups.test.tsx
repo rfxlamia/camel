@@ -217,7 +217,8 @@ describe("Tasks in sprints on Planning", () => {
 		expect(tasksIn("Sprint 1")).toEqual(["CA-1", "CA-2"]);
 		expect(tasksIn("Sprint 2")).toEqual(["CA-5"]);
 		expect(tasksIn("No sprint")).toEqual(["CA-3"]);
-		expect(group("Sprint 1").getByText("2 tasks")).toBeTruthy();
+		expect(group("Sprint 1").getByText("0/2")).toBeTruthy();
+		expect(group("Sprint 2").getByText("1/1")).toBeTruthy();
 		expect(group("No sprint").getByText("1 task")).toBeTruthy();
 	});
 
@@ -295,6 +296,10 @@ describe("Tasks in sprints on Planning", () => {
 			expect(tasksIn("Sprint 1")).toEqual(["CA-1", "CA-2", "CA-3"]),
 		);
 		expect(tasksIn("No sprint")).toEqual([]);
+		expect(
+			group("No sprint").getByRole("button", { name: "Add task to No sprint" })
+				.textContent,
+		).toBe("Drop tasks here or add a task");
 		expect(apiMock.moveTaskInSprint.mock.calls).toEqual([
 			[7, "CA-3", { version: 1, sprintId: 61, fromSprintId: null }],
 		]);
@@ -350,7 +355,7 @@ describe("Tasks in sprints on Planning", () => {
 		await choose("CA-1", "Move to No sprint");
 		await waitFor(() => expect(tasksIn("Sprint 1")).toEqual(["CA-2"]));
 		expect(tasksIn("No sprint")).toEqual(["CA-3"]);
-		expect(document.activeElement?.textContent).toBe("No sprint");
+		expect(document.activeElement?.textContent).toBe("Backlog");
 		expect(
 			screen.getByText(/^$|^CA-\d+ moved/, { selector: "p[role=status]" })
 				.textContent,
@@ -546,7 +551,7 @@ describe("taking a completed Task out of a running sprint (S3.7b)", () => {
 			],
 		]);
 		expect(tasksIn("Sprint 1")).toEqual(["CA-2"]);
-		expect(document.activeElement?.textContent).toBe("No sprint");
+		expect(document.activeElement?.textContent).toBe("Backlog");
 	});
 
 	it("asks nothing for an open or a canceled Task, or a new order", async () => {
@@ -872,6 +877,7 @@ describe("time estimates on Planning (#410)", () => {
 		expect(row("CA-1")).toContain("1h 30m so far, 1 not estimated");
 		expect(row("CA-2")).toContain("0m");
 		expect(row("CA-3")).toContain("Not estimated");
+		expect(screen.getByRole("button", { name: "Estimate CA-3" })).toBeTruthy();
 		expect(text("Sprint 1")).toContain("1h 30m, 1 not fully estimated");
 		expect(text("Sprint 2")).toContain("Nothing estimated");
 		expect(text("No sprint")).toContain("Nothing estimated");
