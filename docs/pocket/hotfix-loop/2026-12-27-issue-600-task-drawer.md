@@ -145,4 +145,6 @@ Rule: on every page but the workspace Board, List and Timeline, a task with a ke
 - 2026-12-27 H1 review round 2: APPROVED, 4 warnings, all taken (the waiting action is forgotten on any navigation; search restores focus while the drawer asks; logic stays in `TaskLeaveGuard.tsx`; tests for a live task, a refused and a cancelled switch).
 - 2026-12-27 H1 DONE cd91669a. New tests seen failing first. Verify: 3023 client tests of the touched areas passed, type check and `make check` clean. Browser: Search > Settings over a clean drawer opens Settings with focus in it; over a draft it asks, "Keep editing" keeps the words and opens nothing, "Discard changes" opens Settings; "Focus on this task" asks before it starts. Finding (7) dismissed: after a drawer opened from Search closes, focus is on `<main>`. Subagents: 13 of 18. Files: 97 of 100.
 
+- 2026-12-27 Close-out on c297547f (last code commit cd91669a): `make test-gate` exit 0 (client 4364, server 2069 passed, scripts 223 and 192); e2e again on a production build: 65 of 65 passed; second audit PASS (8 of 8 MET), fix review PASS. Low findings filed: #628 (workspace switch), #629 (reload or tab close), #630 (dead Back after a deleted card, by reading). Subagents: 14 of 18. Files: 97 of 100.
+
 ## Amendments
