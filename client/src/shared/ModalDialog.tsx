@@ -7,6 +7,11 @@ import {
 	useRef,
 } from "react";
 
+/** Where a popover renders: only an open modal dialog itself can be reached. */
+export function dialogRoot(anchor: HTMLElement | null): HTMLElement {
+	return anchor?.closest("dialog") ?? document.body;
+}
+
 interface Props {
 	title: string;
 	/** A save is running: every way of closing is ignored. */

@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 	limit: undefined as number | undefined,
 	role: "owner" as string | null,
 }));
+vi.mock("../board", () => ({ useBoard: () => ({ refreshTick: 0 }) }));
 vi.mock("../settings/SettingsPanels", () => ({
 	ProfileSettingsPanel: () => <p>Profile panel</p>,
 	WorkspaceSettingsPanel: () => <p>Workspace panel</p>,

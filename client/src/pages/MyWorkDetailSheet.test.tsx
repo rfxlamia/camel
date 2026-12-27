@@ -167,8 +167,8 @@ function SourceRouteBoundary() {
 					element={<output data-testid="board-route">Board card</output>}
 				/>
 				<Route
-					path="/tracker/:key"
-					element={<output data-testid="tracker-route">Tracker item</output>}
+					path="/board"
+					element={<output data-testid="tracker-route">Task drawer</output>}
 				/>
 			</Routes>
 			<ActiveWorkspaceProbe />
@@ -219,8 +219,8 @@ function MobileClosedSourceRouteBoundary() {
 					element={<output data-testid="board-route">Board card</output>}
 				/>
 				<Route
-					path="/tracker/:key"
-					element={<output data-testid="tracker-route">Tracker item</output>}
+					path="/board"
+					element={<output data-testid="tracker-route">Task drawer</output>}
 				/>
 			</Routes>
 			<ActiveWorkspaceProbe />
@@ -256,8 +256,8 @@ function ShellSourceRouteBoundary({ mobileOpen }: { mobileOpen: boolean }) {
 					element={<output data-testid="board-route">Board card</output>}
 				/>
 				<Route
-					path="/tracker/:key"
-					element={<output data-testid="tracker-route">Tracker item</output>}
+					path="/board"
+					element={<output data-testid="tracker-route">Task drawer</output>}
 				/>
 			</Routes>
 			<ActiveWorkspaceProbe />
@@ -620,7 +620,7 @@ describe("MyWorkDetailSheet", () => {
 		).toBeNull();
 	});
 
-	it("opens a Subtask, naming its Task, and goes to its own page (#476)", async () => {
+	it("opens a Subtask, naming its Task, and goes to its drawer (#476)", async () => {
 		const subtask = makeItem({
 			id: 17,
 			key: "AT-17",
@@ -645,7 +645,9 @@ describe("MyWorkDetailSheet", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Allow transition" }));
 		fireEvent.click(open);
 		await waitFor(() =>
-			expect(screen.getByTestId("location").textContent).toBe("/tracker/AT-17"),
+			expect(screen.getByTestId("location").textContent).toBe(
+				"/board?task=AT-17",
+			),
 		);
 	});
 
@@ -1053,7 +1055,7 @@ describe("MyWorkDetailSheet", () => {
 		expect(screen.getByTestId("location").textContent).toBe("/board/card/17");
 	});
 
-	it("targets the exact Tracker route after an allowed guarded transition", async () => {
+	it("targets the exact task drawer after an allowed guarded transition", async () => {
 		const item = makeItem({
 			id: 4,
 			key: "OR-4",
@@ -1084,7 +1086,7 @@ describe("MyWorkDetailSheet", () => {
 			expect(screen.getByTestId("tracker-route")).toBeTruthy(),
 		);
 		expect(screen.getByTestId("active-workspace").textContent).toBe("7");
-		expect(screen.getByTestId("location").textContent).toBe("/tracker/OR-4");
+		expect(screen.getByTestId("location").textContent).toBe("/board?task=OR-4");
 	});
 
 	it("preserves My Work when the existing focus guard blocks source navigation", async () => {
@@ -1360,7 +1362,7 @@ describe("MyWorkDetailSheet", () => {
 			id: 4,
 			key: "OR-4",
 			title: "Mobile Atlas work",
-			expectedRoute: "/tracker/OR-4",
+			expectedRoute: "/board?task=OR-4",
 			routeTestId: "tracker-route",
 		},
 	])("keeps an external source confirmation actionable with the $label list open", async ({

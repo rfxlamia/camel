@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const navigate = vi.hoisted(() => vi.fn());
 const showToast = vi.hoisted(() => vi.fn());
-vi.mock("react-router", () => ({ useNavigate: () => navigate }));
+const route = vi.hoisted(() => ({ search: "", state: null as object | null }));
+vi.mock("react-router", () => ({
+	useLocation: () => ({ pathname: "/board/card/1", hash: "", ...route }),
+	useNavigate: () => navigate,
+}));
 vi.mock("../../shared/ToastContext", () => ({
 	useShowToast: () => showToast,
 }));
@@ -44,12 +48,12 @@ afterEach(() => {
 });
 
 describe("useRoutedCard", () => {
-	it("sends a Subtask the Board does not show to its own page, once asked", async () => {
+	it("sends a Subtask the Board does not show to its drawer, once asked", async () => {
 		const { rerender } = show(on(2, null));
 		rerender(on(2, null));
 		await flush();
 		expect(apiMock.getCard).toHaveBeenCalledExactlyOnceWith(7, 2);
-		expect(navigate).toHaveBeenCalledExactlyOnceWith("/tracker/CAM-2", {
+		expect(navigate).toHaveBeenCalledExactlyOnceWith("/board?task=CAM-2", {
 			replace: true,
 		});
 		expect(showToast).not.toHaveBeenCalled();
@@ -59,7 +63,7 @@ describe("useRoutedCard", () => {
 		const { rerender } = show(on(1, task));
 		rerender(on(2, null));
 		await flush();
-		expect(navigate).toHaveBeenCalledExactlyOnceWith("/tracker/CAM-2", {
+		expect(navigate).toHaveBeenCalledExactlyOnceWith("/board?task=CAM-2", {
 			replace: true,
 		});
 		expect(showToast).not.toHaveBeenCalled();
@@ -98,11 +102,11 @@ describe("useRoutedCard", () => {
 		expect(navigate).not.toHaveBeenCalled();
 	});
 
-	it("sends a Task of an archived project to its own page", async () => {
+	it("sends a Task of an archived project to its drawer", async () => {
 		apiMock.getCard.mockResolvedValue({ ...task, projectArchived: true });
 		show(on(1, null));
 		await flush();
-		expect(navigate).toHaveBeenCalledExactlyOnceWith("/tracker/CAM-1", {
+		expect(navigate).toHaveBeenCalledExactlyOnceWith("/board?task=CAM-1", {
 			replace: true,
 		});
 		expect(showToast).not.toHaveBeenCalled();
@@ -113,7 +117,7 @@ describe("useRoutedCard", () => {
 		const { rerender } = show(on(1, task));
 		rerender(on(1, null));
 		await flush();
-		expect(navigate).toHaveBeenCalledExactlyOnceWith("/tracker/CAM-1", {
+		expect(navigate).toHaveBeenCalledExactlyOnceWith("/board?task=CAM-1", {
 			replace: true,
 		});
 		expect(showToast).toHaveBeenCalledExactlyOnceWith(
@@ -147,5 +151,22 @@ describe("useRoutedCard", () => {
 		own.rerender(on(1, null));
 		await flush();
 		expect(showToast).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["a missing card", 1, null],
+		["a Subtask", 2, subtask],
+	])("keeps a drawer that is open above %s", async (_what, id, found) => {
+		apiMock.getCard.mockResolvedValue(task);
+		route.search = "?task=CAM-9";
+		route.state = { taskOverPage: true };
+		show(on(id, found));
+		await flush();
+		expect(navigate).toHaveBeenCalledExactlyOnceWith(
+			{ pathname: "/board", search: "?task=CAM-9", hash: "" },
+			{ replace: true, state: { taskOverPage: true } },
+		);
+		route.search = "";
+		route.state = null;
 	});
 });

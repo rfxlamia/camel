@@ -184,9 +184,12 @@ export function useTrackerDetailData({
 		}
 	}, [workspaceId, applyItem, onRenamed, routeKey]);
 
-	useEffect(() => {
-		void loadItem();
+	const refreshItem = useCallback(() => {
+		// A failed load keeps what is shown, or says there is no such task.
+		loadItem().catch(() => undefined);
 	}, [loadItem]);
+
+	useEffect(refreshItem, [refreshItem]);
 
 	// Ending or deleting a sprint, or turning sprint planning off, changes the
 	// Task without an event of its own, only one of its project (#409).
@@ -212,7 +215,7 @@ export function useTrackerDetailData({
 				return;
 			}
 			if (isParentEvent(event, item.parent)) {
-				void loadItem();
+				refreshItem();
 				return;
 			}
 			if (!trackerEventKey(event, item.key, item.id, item.source)) return;
@@ -229,7 +232,7 @@ export function useTrackerDetailData({
 				event.type === "card.moved" ||
 				event.type === "card.reordered"
 			) {
-				void loadItem();
+				refreshItem();
 			}
 
 			if (event.type === "card.deleted") {
@@ -249,7 +252,7 @@ export function useTrackerDetailData({
 		item,
 		onGone,
 		refreshTrackerList,
-		loadItem,
+		refreshItem,
 		reloadAll,
 	]);
 

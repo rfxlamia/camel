@@ -8,8 +8,8 @@ import {
 	useRef,
 } from "react";
 import { createPortal } from "react-dom";
-import { dialogRoot } from "./dialogRoot";
 import { MAX_ATTACHMENT_BYTES } from "./imageAttachments";
+import { dialogRoot } from "./ModalDialog";
 import { useAnchoredPopover } from "./useAnchoredPopover";
 
 const POPOVER_WIDTH = 320;

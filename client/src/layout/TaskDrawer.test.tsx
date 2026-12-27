@@ -52,7 +52,12 @@ vi.mock("../shared/ToastContext", () => ({
 }));
 
 import { apiMock, resetApiMock } from "../shared/apiMock.test-support";
-import { openTaskKey, taskPath, useTaskLink } from "../shared/taskLink";
+import {
+	openTaskKey,
+	taskPath,
+	useOpenTask,
+	useTaskLink,
+} from "../shared/taskLink";
 import {
 	makeWorkItem,
 	backlogStatus as status,
@@ -61,6 +66,9 @@ import TaskDrawer from "./TaskDrawer";
 
 const parent = { id: 9, key: "CK-9", title: "Launch" };
 const PLANNING = "/projects/1?view=planning&epic=4";
+
+/** Every `openTask` that the layout got: the memoized Board needs the same one. */
+const openers = new Set<(href: string) => void>();
 
 /** An Epic drawer below, whose blocker is older than the task's. */
 function OtherBlocker() {
@@ -79,6 +87,7 @@ function Page() {
 function Layout() {
 	const { pathname, search } = useLocation();
 	const key = openTaskKey(search);
+	openers.add(useOpenTask());
 	return (
 		<>
 			<output data-testid="at">{pathname + search}</output>
@@ -315,6 +324,43 @@ it("asks before a started comment of a column task goes (#600)", async () => {
 	fireEvent.change(comment, { target: { value: "" } });
 	clickClose();
 	await waitFor(() => expect(at()).toBe(PLANNING));
+});
+
+it("opens over the page of that moment, always by the same function (#600)", async () => {
+	openers.clear();
+	const router = start(["/projects/1"]);
+	await act(() => router.navigate("/team?tab=load"));
+	expect(openers.size).toBe(1);
+	const [openTask] = openers;
+	act(() => openTask(taskPath("CK-1")));
+	await title("Task CK-1");
+	expect(at()).toBe("/team?tab=load&task=CK-1");
+	await act(() => router.navigate("/focus"));
+	await act(async () => openTask(taskPath("CK-1")));
+	expect(at()).toBe("/board?task=CK-1");
+});
+
+it("keeps the draft when only the page below changes (#600)", async () => {
+	const router = start(["/board/card/5?task=CK-1"]);
+	await edit();
+	await act(() => router.navigate("/board?task=CK-1", { replace: true }));
+	expect(at()).toBe("/board?task=CK-1");
+	expect(
+		screen.queryByRole("dialog", { name: "Leave with unsaved changes?" }),
+	).toBeNull();
+	await title("Mine");
+});
+
+it.each([
+	["its card", {}, "/board/card/1"],
+	["the Board for a Subtask", { parent }, "/board"],
+])("goes to %s from Open on board (#600)", async (_what, extra, path) => {
+	apiMock.getWorkItem.mockResolvedValue(
+		makeWorkItem({ status, id: 1, key: "CK-1", source: "board", ...extra }),
+	);
+	start([`${PLANNING}&task=CK-1`]);
+	fireEvent.click(await screen.findByRole("button", { name: /Open on board/ }));
+	await waitFor(() => expect(at()).toBe(path));
 });
 
 it("shows toasts above the page, inside the drawer", async () => {

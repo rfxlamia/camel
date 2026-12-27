@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { dialogRoot } from "../../shared/dialogRoot";
+import { dialogRoot } from "../../shared/ModalDialog";
 import { moveMenuFocus } from "../../shared/menuKeyboard";
 import { useAnchoredPopover } from "../../shared/useAnchoredPopover";
 

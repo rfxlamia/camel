@@ -9,7 +9,7 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { dialogRoot } from "./dialogRoot";
+import { dialogRoot } from "./ModalDialog";
 import type { PickerOption } from "./pickerOption";
 import { TrackerPropertyPickerPanel } from "./TrackerPropertyPickerPanel";
 import {

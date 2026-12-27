@@ -433,7 +433,7 @@ describe("TrackerProjectPage", () => {
 		expect(screen.getByRole("button", { name: "Priority: Low" })).toBeTruthy();
 		expect(
 			screen.getByRole("link", { name: /CA-1/ }).getAttribute("href"),
-		).toBe("/tracker/CA-1");
+		).toBe("/?task=CA-1");
 	});
 	it('shows a "No phase" section when phase-less tasks exist for this project', async () => {
 		mockListWorkItems.mockResolvedValueOnce([
@@ -1597,7 +1597,7 @@ describe("TrackerProjectPage drag reorder", () => {
 		const view = render(<TrackerProjectPage />);
 		expect(
 			(await screen.findByRole("link", { name: /CA-2/ })).getAttribute("href"),
-		).toBe("/board/card/2");
+		).toBe("/?task=CA-2");
 		expect(screen.queryByRole("button", { name: "Reorder CA-2" })).toBeNull();
 		await pressReorder(/reorder ca-1/i, "ArrowDown");
 		await waitFor(() =>
@@ -1909,7 +1909,10 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 		fireEvent.click(
 			await screen.findByRole("button", { name: /CA-1 Survey: Dec 8/ }),
 		);
-		expect(mockNavigate).toHaveBeenCalledWith("/tracker/CA-1");
+		expect(mockNavigate).toHaveBeenCalledWith(
+			"/projects/1?view=timeline&task=CA-1",
+			{ replace: false, state: { taskOverPage: true } },
+		);
 	});
 
 	const dragSurveyTwoDays = async (from = /CA-1 Survey: Dec 8 to Dec 10/) => {
@@ -2271,7 +2274,7 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			within(group)
 				.getAllByRole("link")
 				.map((link) => link.getAttribute("href")),
-		).toEqual(["/tracker/CA-51"]);
+		).toEqual(["/projects/1?view=board&task=CA-51"]);
 	});
 
 	it("falls back to List for a view it does not know", async () => {
@@ -2632,7 +2635,7 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		const unplaced = within(screen.getByRole("region", { name: "Unplaced" }));
 		expect(
 			unplaced.getAllByRole("link").map((link) => link.getAttribute("href")),
-		).toEqual(["/tracker/CA-2"]);
+		).toEqual(["/projects/1?epic=40&view=board&task=CA-2"]);
 		view("Planning");
 		expect(screen.queryByLabelText("Filter by Epic")).toBeNull();
 		view("Timeline");
@@ -2963,7 +2966,7 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 		const unplaced = within(screen.getByRole("region", { name: "Unplaced" }));
 		expect(
 			unplaced.getAllByRole("link").map((link) => link.getAttribute("href")),
-		).toEqual(["/tracker/CA-2"]);
+		).toEqual(["/projects/1?sprint=61&view=board&task=CA-2"]);
 		view("Planning");
 		expect(screen.queryByLabelText("Filter by sprint")).toBeNull();
 		view("List");

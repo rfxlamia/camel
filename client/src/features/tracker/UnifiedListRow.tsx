@@ -7,30 +7,28 @@ import {
 	SubtaskProgress,
 	subtaskProgressText,
 } from "../../shared/SubtaskProgress";
+import { taskPath, useTaskLink } from "../../shared/taskLink";
 import { formatDateRange } from "../../shared/trackerUtils";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { ExpandedSubtasks } from "./SubtaskRows";
-import type { WorkItem } from "./trackerTypes";
 import { UnifiedListMetadata } from "./UnifiedListMetadata";
 import type { SubtaskSource } from "./useSubtasks";
-
-export function itemDetailPath(item: WorkItem) {
-	return item.source === "board"
-		? `/board/card/${item.id}`
-		: `/tracker/${encodeURIComponent(item.key)}`;
-}
 
 export function UnifiedListRow({
 	item,
 	subtaskSource,
 	frame,
+	cardPanel = false,
 	...props
 }: Parameters<typeof UnifiedListMetadata>[0] & {
 	subtaskSource: SubtaskSource;
 	/** Wraps the Task's own line, without the Subtasks that open below it. */
 	frame?: (line: ReactNode) => ReactNode;
+	/** Opens a Task that has a column in the Board's card panel. */
+	cardPanel?: boolean;
 }) {
 	const subtasksId = useId();
+	const taskLink = useTaskLink();
 	const [expanded, setExpanded] = useState(false);
 	const counts = hasSubtasks(item.subtasks) ? item.subtasks : null;
 	const date = item.source === "board" ? item.dueDate : item.endDate;
@@ -43,7 +41,9 @@ export function UnifiedListRow({
 			className="flex min-w-0 flex-wrap items-center gap-1 hover:bg-subtle @2xl:flex-nowrap @2xl:gap-2"
 		>
 			<Link
-				to={itemDetailPath(item)}
+				{...(cardPanel && item.source === "board" && !item.parent
+					? { to: `/board/card/${item.id}` }
+					: taskLink(taskPath(item.key)))}
 				className="flex min-w-0 flex-1 items-center gap-2 px-3 @max-2xl:basis-[calc(100%-6rem)] py-3 text-sm focus-visible:outline-focus"
 			>
 				<span className="max-w-[40%] shrink-0 truncate text-xs text-muted @2xl:min-w-14">

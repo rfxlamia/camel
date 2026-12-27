@@ -208,7 +208,9 @@ export default function TaskDetail({
 						{item.source === "board" && (
 							<TrackerDetailBoardInfo
 								item={item}
-								onOpenBoard={() => navigate("/board")}
+								onOpenBoard={() =>
+									navigate(item.parent ? "/board" : `/board/card/${item.id}`)
+								}
 							/>
 						)}
 

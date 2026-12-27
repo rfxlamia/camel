@@ -46,7 +46,7 @@ it.each([
 
 it("opens the Task of a request, or the sprint's project (#410)", () => {
 	const to = (n: object) => inboxLink(n as AppNotification)?.to;
-	expect(to({ taskKey: "CA-4" })).toBe("/tracker/CA-4");
+	expect(to({ taskKey: "CA-4" })).toBe("/board?task=CA-4");
 	expect(to({ taskKey: "CA-4", sourceDeleted: true })).toBeUndefined();
 	expect(to({ taskKey: null, projectId: 9 })).toBe("/projects/9?view=planning");
 	expect(to({ type: "welcome" })).toBe("/board");

@@ -385,7 +385,9 @@ describe("project Board (#480)", () => {
 		fireEvent.click(
 			screen.getByRole("button", { name: "Open details for First of mine" }),
 		);
-		expect(screen.getByTestId("location").textContent).toBe("/tracker/CAM-2");
+		expect(screen.getByTestId("location").textContent).toBe(
+			"/projects/5?view=board&task=CAM-2",
+		);
 
 		fireEvent.click(screen.getByRole("button", { name: "Go back" }));
 		expect(screen.getByTestId("location").textContent).toBe(
@@ -692,7 +694,9 @@ describe("Unplaced on the project Board (#480)", () => {
 
 		fireEvent.click(link);
 
-		expect(screen.getByTestId("location").textContent).toBe("/tracker/CAM-31");
+		expect(screen.getByTestId("location").textContent).toBe(
+			"/projects/5?view=board&task=CAM-31",
+		);
 		expect(move).not.toHaveBeenCalled();
 	});
 

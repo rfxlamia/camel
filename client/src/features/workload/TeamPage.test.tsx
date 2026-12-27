@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => ({
 	revokeInviteLink: vi.fn(),
 }));
 
+vi.mock("../board", () => ({ useBoard: () => ({ refreshTick: 0 }) }));
 vi.mock("../settings/SettingsPanels", () => ({
 	ProfileSettingsPanel: () => <p>Profile panel</p>,
 	WorkspaceSettingsPanel: () => <p>Workspace panel</p>,

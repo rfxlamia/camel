@@ -30,6 +30,7 @@ vi.mock("../../shared/SuccessAnimation", () => ({ default: () => null }));
 
 vi.mock("react-router", () => ({
 	useParams: () => ({ cardId: "1" }),
+	useLocation: () => ({ pathname: "/board/card/1", search: "", state: null }),
 	useNavigate: () => vi.fn(),
 }));
 

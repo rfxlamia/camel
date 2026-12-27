@@ -98,7 +98,8 @@ function mockList(notifications: AppNotification[], unreadCount: number) {
 }
 
 function LocationProbe() {
-	return <div data-testid="pathname">{useLocation().pathname}</div>;
+	const { pathname, search } = useLocation();
+	return <div data-testid="pathname">{pathname + search}</div>;
 }
 
 /** Renders the toast like AppLayout does, and marks when there is none. */
@@ -648,6 +649,19 @@ describe("NotificationBellPopover", () => {
 		expect(document.activeElement).toBe(within(panel).getByRole("tabpanel"));
 	});
 
+	it("opens the task of a comment over the page (#600)", async () => {
+		mockList([{ ...notification(43), cardId: 7, taskKey: "CA-7" }], 1);
+		renderHeader("/projects/9?view=planning");
+		const panel = openPanel();
+		fireEvent.click(await row(panel, 43));
+		expect(within(panel).queryByRole("button", { name: "Buka kartu" })).toBe(
+			null,
+		);
+		fireEvent.click(within(panel).getByRole("link", { name: "Buka task" }));
+		expect(pathname()).toBe("/projects/9?view=planning&task=CA-7");
+		expect(dialog()).toBeNull();
+	});
+
 	it("open.card goes to the card route and closes the dialog", async () => {
 		mockList([{ ...notification(42), cardId: 7 }], 1);
 		renderHeader("/tracker");
@@ -698,7 +712,7 @@ describe("NotificationBellPopover", () => {
 		const link = within(panel).getByRole("link", { name: "Buka perencanaan" });
 		expect(link.getAttribute("href")).toBe("/projects/9?view=planning");
 		fireEvent.click(link);
-		expect(pathname()).toBe("/projects/9");
+		expect(pathname()).toBe("/projects/9?view=planning");
 		expect(dialog()).toBeNull();
 	});
 
@@ -729,9 +743,9 @@ describe("NotificationBellPopover", () => {
 		fireEvent.click(within(panel).getByRole("heading", { level: 2 }));
 		expect(dialog()).not.toBeNull();
 		const link = within(panel).getByRole("link", { name: "Buka task" });
-		expect(link.getAttribute("href")).toBe("/tracker/CA-4");
+		expect(link.getAttribute("href")).toBe("/my-work?task=CA-4");
 		fireEvent.click(link);
-		expect(pathname()).toBe("/tracker/CA-4");
+		expect(pathname()).toBe("/my-work?task=CA-4");
 		expect(dialog()).toBeNull();
 	});
 
@@ -755,7 +769,7 @@ describe("NotificationBellPopover", () => {
 		const link = within(panel).getByRole("link", { name: "Buka perencanaan" });
 		expect(link.getAttribute("href")).toBe("/projects/9?view=planning");
 		fireEvent.click(link);
-		expect(pathname()).toBe("/projects/9");
+		expect(pathname()).toBe("/projects/9?view=planning");
 		expect(dialog()).toBeNull();
 	});
 

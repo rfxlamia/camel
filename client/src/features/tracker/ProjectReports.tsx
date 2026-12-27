@@ -4,9 +4,9 @@ import { api } from "../../api";
 import { linkClass } from "../../shared/atomClasses";
 import { formatDueRange } from "../../shared/boardViewUtils";
 import { formatDuration } from "../../shared/formatting";
+import { taskPath, useTaskLink } from "../../shared/taskLink";
 import { rollup } from "../../shared/trackerRollup";
 import { useWorkspace } from "../../shared/WorkspaceContext";
-import { workItemSourcePath } from "../../shared/workItemPath";
 import { workloadApi } from "../workload";
 import { TrackerBaselines } from "./TrackerBaselines";
 import { TrackerEndedSprints } from "./TrackerEndedSprints";
@@ -51,13 +51,13 @@ function FlowAndWorkload({ workspaceId, project, items }: Props) {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: reload with each project or item snapshot and explicit retry.
 	useEffect(() => {
 		let ignore = false;
-		setData(null);
 		figures(workspaceId, project.id).then(
 			(result) => {
 				if (!ignore) setData(result);
 			},
 			() => {
-				if (!ignore) setData("failed");
+				// What is shown stays, and with it the scroll position.
+				if (!ignore) setData((shown) => shown ?? "failed");
 			},
 		);
 		return () => {
@@ -72,7 +72,10 @@ function FlowAndWorkload({ workspaceId, project, items }: Props) {
 				<button
 					type="button"
 					className={linkClass}
-					onClick={() => retry((n) => n + 1)}
+					onClick={() => {
+						setData(null);
+						retry((n) => n + 1);
+					}}
 				>
 					Try again
 				</button>
@@ -147,6 +150,7 @@ export function ProjectReports({
 	>;
 }) {
 	const { activeWorkspaceId: workspaceId } = useWorkspace();
+	const taskLink = useTaskLink();
 	const { project, projectItems: items } = data;
 	if (!project || workspaceId === null) return null;
 	const running = project.sprintsEnabled
@@ -242,7 +246,7 @@ export function ProjectReports({
 							>
 								<Link
 									className={`${linkClass} wrap-anywhere`}
-									to={workItemSourcePath(item)}
+									{...taskLink(taskPath(item.key))}
 								>
 									{item.key} {item.title}
 								</Link>

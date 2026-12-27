@@ -196,7 +196,9 @@ function Page({
 					registerRefreshTrackerList: () => {},
 				}}
 			/>
-			<output data-testid="location">{useLocation().pathname}</output>
+			<output data-testid="location">
+				{useLocation().pathname + useLocation().search}
+			</output>
 			{toast && <Toast {...toast} />}
 		</>
 	);
@@ -255,7 +257,7 @@ describe("Unplaced on the workspace Board (#490)", () => {
 		expect(
 			screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
 		).toEqual(["Unplaced", "Ready", "Doing"]);
-		expect(tasks()).toEqual(["/tracker/CAM-31", "/tracker/CAM-32"]);
+		expect(tasks()).toEqual(["/?task=CAM-31", "/?task=CAM-32"]);
 		expect(screen.getAllByText("Fix login")).toHaveLength(1);
 	});
 
@@ -272,13 +274,13 @@ describe("Unplaced on the workspace Board (#490)", () => {
 		expect(link.getAttribute("draggable")).toBe("false");
 		expect(link.closest('[aria-roledescription="sortable"]')).toBeNull();
 		fireEvent.click(link);
-		expect(screen.getByTestId("location").textContent).toBe("/tracker/CAM-31");
+		expect(screen.getByTestId("location").textContent).toBe("/?task=CAM-31");
 	});
 
 	it("shows beside the templates when the workspace has no columns", async () => {
 		list().mockResolvedValue([loose(31, "Old idea")]);
 		await open({ columns: [] });
-		expect(tasks()).toEqual(["/tracker/CAM-31"]);
+		expect(tasks()).toEqual(["/?task=CAM-31"]);
 		expect(screen.getByText("Start blank instead")).toBeTruthy();
 		expect(screen.getByRole("button", { name: /^Filters/ })).toBeTruthy();
 	});
@@ -298,7 +300,7 @@ describe("Unplaced on the workspace Board (#490)", () => {
 				board[1],
 			],
 		});
-		expect(tasks()).toEqual(["/tracker/CAM-32"]);
+		expect(tasks()).toEqual(["/?task=CAM-32"]);
 		vi.mocked(api.getWorkItem).mockResolvedValueOnce({
 			...loose(31, "Old idea", { version: 2 }),
 			source: "board",
@@ -306,7 +308,7 @@ describe("Unplaced on the workspace Board (#490)", () => {
 		});
 		await send({ type: "card.moved", payload: { key: "CAM-31" } });
 		await update({ columns: board });
-		expect(tasks()).toEqual(["/tracker/CAM-32"]);
+		expect(tasks()).toEqual(["/?task=CAM-32"]);
 
 		await send({ type: "tracker.deleted", trackerItemId: 32 });
 		expect(group()).toBeNull();
@@ -333,7 +335,7 @@ describe("Unplaced on the workspace Board (#490)", () => {
 		await update({ columns: board, connection: 2 });
 		await act(async () => replies[1]([loose(32, "Newer")]));
 		await act(async () => replies[0]([loose(31, "Older")]));
-		expect(tasks()).toEqual(["/tracker/CAM-32"]);
+		expect(tasks()).toEqual(["/?task=CAM-32"]);
 	});
 
 	it("does not bring back a task deleted while the list loads", async () => {
@@ -347,7 +349,7 @@ describe("Unplaced on the workspace Board (#490)", () => {
 		await update({ columns: board, connection: 2 });
 		await send({ type: "tracker.deleted", trackerItemId: 31 });
 		await act(async () => reply([loose(31, "Old idea"), loose(32, "Older")]));
-		expect(tasks()).toEqual(["/tracker/CAM-32"]);
+		expect(tasks()).toEqual(["/?task=CAM-32"]);
 	});
 
 	it("never shows another workspace's tasks, not even under the same key", async () => {
@@ -380,11 +382,11 @@ describe("Unplaced on the workspace Board (#490)", () => {
 
 		list().mockResolvedValue([loose(31, "Old idea")]);
 		await update({ columns: board, connection: 3 });
-		expect(tasks()).toEqual(["/tracker/CAM-31"]);
+		expect(tasks()).toEqual(["/?task=CAM-31"]);
 
 		list().mockRejectedValue(new Error("Offline"));
 		await update({ columns: board, connection: 4 });
-		expect(tasks()).toEqual(["/tracker/CAM-31"]);
+		expect(tasks()).toEqual(["/?task=CAM-31"]);
 		expect(screen.queryByText(message)).toBeNull();
 	});
 
@@ -394,7 +396,7 @@ describe("Unplaced on the workspace Board (#490)", () => {
 			columns: board,
 			project: { id: 5, unplaced: [loose(33, "Mine")] },
 		});
-		expect(tasks()).toEqual(["/tracker/CAM-33"]);
+		expect(tasks()).toEqual(["/?task=CAM-33"]);
 		expect(list()).not.toHaveBeenCalled();
 	});
 });
@@ -422,7 +424,7 @@ describe("Unplaced while a card is dragged (#490)", () => {
 		await act(async () =>
 			dragContext.current?.onDragEnd?.({ ...drag, ...over }),
 		);
-		expect(tasks()).toEqual(["/tracker/CAM-31"]);
+		expect(tasks()).toEqual(["/?task=CAM-31"]);
 	});
 
 	it("goes only after a cancel", async () => {
@@ -460,7 +462,7 @@ describe("Tasks without a column on the workspace Timeline (#490)", () => {
 		fireEvent.click(
 			within(timeline).getByRole("button", { name: /^Old idea/ }),
 		);
-		expect(path()).toBe("/tracker/CAM-31");
+		expect(path()).toBe("/?task=CAM-31");
 	});
 
 	it("lists the undated one under Unscheduled and opens it by its key", async () => {
@@ -470,7 +472,7 @@ describe("Tasks without a column on the workspace Timeline (#490)", () => {
 			.map((button) => button.textContent);
 		expect(names).toEqual(["Older idea", "Fix login", "Polish header"]);
 		fireEvent.click(screen.getByRole("button", { name: "Older idea" }));
-		expect(path()).toBe("/tracker/CAM-32");
+		expect(path()).toBe("/?task=CAM-32");
 	});
 
 	it("still opens a card on the Board's own page", async () => {

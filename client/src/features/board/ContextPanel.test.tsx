@@ -990,7 +990,7 @@ describe("ContextPanel Subtasks (#476)", () => {
 		setBoard(makeCard({ key: "CA-2", parent }));
 		render(<ContextPanel />);
 		expect(screen.queryByRole("dialog")).toBeNull();
-		expect(mockNavigate).toHaveBeenCalledExactlyOnceWith("/tracker/CA-2", {
+		expect(mockNavigate).toHaveBeenCalledExactlyOnceWith("/board?task=CA-2", {
 			replace: true,
 		});
 	});

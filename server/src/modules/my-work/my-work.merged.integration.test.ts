@@ -322,7 +322,7 @@ itRun("My Work on the merged table", () => {
 			task_source: "tracker",
 			task_id: ids.trackerId,
 			task_key: "ME-2",
-			return_path: "/tracker/ME-2",
+			return_path: "/board?task=ME-2",
 		});
 	});
 

@@ -22,8 +22,8 @@ export function TaskLeaveGuard({
 	const blocker = useBlocker(
 		({ currentLocation: from, nextLocation: to }) =>
 			!bypassRef.current &&
-			(from.pathname !== to.pathname ||
-				openTaskKey(from.search) !== openTaskKey(to.search)),
+			// The same task stays open when only the page below it changes.
+			openTaskKey(from.search) !== openTaskKey(to.search),
 	);
 	const { proceed } = blocker;
 	useEffect(() => {

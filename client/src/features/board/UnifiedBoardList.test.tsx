@@ -135,7 +135,7 @@ it("groups physical columns separately from status", async () => {
 		).toBe("/board/card/1");
 		expect(
 			screen.getByRole("link", { name: /Review tracker/ }).getAttribute("href"),
-		).toBe("/tracker/W-3");
+		).toBe("/?task=W-3");
 		expect(screen.getAllByRole("heading", { name: "Doing" })).toHaveLength(2);
 		expect(screen.getByRole("heading", { name: "Tanpa kolom" })).toBeTruthy();
 		const select = screen.getByRole("combobox", { name: "Group by" });

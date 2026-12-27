@@ -155,7 +155,8 @@ function Fixture({
 }
 
 function Location() {
-	return <output data-testid="location">{useLocation().pathname}</output>;
+	const { pathname, search } = useLocation();
+	return <output data-testid="location">{pathname + search}</output>;
 }
 
 function ToastHost() {
@@ -247,13 +248,15 @@ describe("Subtasks on the Board (#476)", () => {
 		expect(screen.queryByText(/WIP over/)).toBeNull();
 	});
 
-	it("opens a Subtask on its own page", async () => {
+	it("opens a Subtask in its drawer", async () => {
 		await renderBoard({ shown: true });
 		fireEvent.click(doing().getByText("Copy"));
 		fireEvent.click(
 			doing().getByRole("button", { name: "Open details for Copy" }),
 		);
-		expect(screen.getByTestId("location").textContent).toBe("/tracker/CAM-3");
+		expect(screen.getByTestId("location").textContent).toBe(
+			"/board?task=CAM-3",
+		);
 	});
 
 	it("lets a Subtask's project be read, not changed", async () => {

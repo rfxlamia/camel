@@ -23,6 +23,7 @@ const { mockNavigate } = vi.hoisted(() => ({
 }));
 
 vi.mock("react-router", () => ({
+	useLocation: () => ({ pathname: "/projects/1", search: "", state: null }),
 	useNavigate: () => mockNavigate,
 }));
 

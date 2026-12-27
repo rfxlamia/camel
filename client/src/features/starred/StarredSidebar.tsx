@@ -2,6 +2,7 @@ import { Star } from "lucide-react";
 import { Link } from "react-router";
 import { sidebarSectionLabelClass } from "../../shared/atomClasses";
 import { CountBadge } from "../../shared/CountBadge";
+import { useTaskLink } from "../../shared/taskLink";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { useStarred } from "./StarredContext";
 import type { StarKind } from "./starredApi";
@@ -55,6 +56,7 @@ export function StarButton({
 	);
 }
 export function StarredSidebar({ onNavigate }: { onNavigate?: () => void }) {
+	const taskLink = useTaskLink();
 	const stars = useStarred();
 	const { activeWorkspaceId } = useWorkspace();
 	if (!stars || activeWorkspaceId == null) return null;
@@ -79,7 +81,7 @@ export function StarredSidebar({ onNavigate }: { onNavigate?: () => void }) {
 						>
 							<Link
 								className="min-w-0 flex-1 truncate rounded-md px-2.5 py-2 text-sm text-label hover:bg-body/5"
-								to={item.href}
+								{...taskLink(item.href)}
 								onClick={onNavigate}
 							>
 								{item.title}

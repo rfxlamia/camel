@@ -1,4 +1,5 @@
-import { useLocation, useNavigate } from "react-router";
+import { useCallback, useRef } from "react";
+import { type Location, useLocation, useNavigate } from "react-router";
 
 const TASK = "task";
 /** Kept in the history entry: the page without the task is one step back. */
@@ -23,33 +24,40 @@ export function searchWithTask(search: string, key: string | null) {
 export const isOverPage = (state: unknown) =>
 	typeof state === "object" && state !== null && OVER_PAGE in state;
 
+function linkFrom({ pathname, search, state }: Location, href: string) {
+	const url = new URL(href, window.location.origin);
+	const key = url.pathname === "/board" ? openTaskKey(url.search) : null;
+	// Focus mode shows nothing but its own task.
+	if (key === null || pathname.startsWith("/focus")) return { to: href };
+	const open = openTaskKey(search) !== null;
+	return {
+		to: `${pathname}${searchWithTask(search, key)}${url.hash}`,
+		replace: open,
+		state: open ? state : { ...state, [OVER_PAGE]: true },
+	};
+}
+
 /**
  * Link props that open a task's address over the current page (#600). Any other
  * address stays as it is. From one task to another the entry is replaced, so
  * that Back always closes the drawer.
  */
 export function useTaskLink() {
-	const { pathname, search, state } = useLocation();
-	return (href: string) => {
-		const url = new URL(href, window.location.origin);
-		const key = url.pathname === "/board" ? openTaskKey(url.search) : null;
-		// Focus mode shows nothing but its own task.
-		if (key === null || pathname.startsWith("/focus")) return { to: href };
-		const open = openTaskKey(search) !== null;
-		return {
-			to: `${pathname}${searchWithTask(search, key)}${url.hash}`,
-			replace: open,
-			state: open ? state : { ...state, [OVER_PAGE]: true },
-		};
-	};
+	const location = useLocation();
+	return (href: string) => linkFrom(location, href);
 }
 
-/** For what is no link: opens an address like `useTaskLink` does. */
+/** For what is no link: opens an address like `useTaskLink` does. Stable. */
 export function useOpenTask() {
 	const navigate = useNavigate();
-	const taskLink = useTaskLink();
-	return (href: string) => {
-		const { to, ...options } = taskLink(href);
-		void navigate(to, options);
-	};
+	const location = useLocation();
+	const locationRef = useRef(location);
+	locationRef.current = location;
+	return useCallback(
+		(href: string) => {
+			const { to, ...options } = linkFrom(locationRef.current, href);
+			void navigate(to, options);
+		},
+		[navigate],
+	);
 }

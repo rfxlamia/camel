@@ -10,7 +10,7 @@ export function UnifiedBoardListRow({
 	columns,
 	onColumnChange,
 	...row
-}: Omit<ComponentProps<typeof UnifiedListRow>, "columnPicker"> & {
+}: Omit<ComponentProps<typeof UnifiedListRow>, "columnPicker" | "cardPanel"> & {
 	placement?: ListPlacement;
 	columns: readonly Column[];
 	onColumnChange?: (card: Card, columnId: number) => void;
@@ -19,6 +19,7 @@ export function UnifiedBoardListRow({
 		<li className="flex items-center gap-2">
 			<UnifiedListRow
 				{...row}
+				cardPanel
 				columnPicker={
 					placement &&
 					placement.card.version >= row.item.version &&

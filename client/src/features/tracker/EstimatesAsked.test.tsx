@@ -112,7 +112,7 @@ it("lists what is asked, with its deadline and draft (E5.5)", async () => {
 	);
 	expect(
 		within(first).getByRole("link", { name: /Copy/ }).getAttribute("href"),
-	).toBe("/tracker/CA-11");
+	).toBe("/?task=CA-11");
 	expect((await form("CA-11")).times()).toEqual(["1", "30"]);
 	within(first).getByText(/^Draft saved/);
 	expect(second.textContent).not.toMatch(/Asked by|By |Subtask/);
