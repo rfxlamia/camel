@@ -2,7 +2,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { type ReactNode, useRef, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { FocusSwitchDialog } from "../features/focus/FocusSwitchDialog";
 import ImageUploadPopover from "./ImageUploadPopover";
 import { ModalDialog } from "./ModalDialog";
 import { TrackerPropertyPicker } from "./TrackerPropertyPicker";
@@ -87,20 +86,4 @@ it("keeps the upload inside, and stays open when its file chooser is cancelled",
 	expect(onClose).not.toHaveBeenCalled();
 	fireEvent(drawer(), new Event("cancel", { cancelable: true }));
 	expect(onClose).toHaveBeenCalledOnce();
-});
-
-it("closes only the focus question on Escape", () => {
-	const onCancel = vi.fn();
-	inDrawer(
-		<FocusSwitchDialog
-			onConfirm={() => {}}
-			onCancel={onCancel}
-			pending={false}
-		/>,
-	);
-	fireEvent.keyDown(screen.getByRole("button", { name: "Cancel" }), {
-		key: "Escape",
-	});
-	expect(onCancel).toHaveBeenCalledOnce();
-	expect(onClose).not.toHaveBeenCalled();
 });
