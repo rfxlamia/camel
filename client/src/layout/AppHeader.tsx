@@ -1,4 +1,4 @@
-import { ListTodo, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 
 import { useLocation } from "react-router";
 import { BoardHeaderStats, useBoard } from "../features/board";
@@ -12,13 +12,6 @@ import { useWorkspace } from "../shared/WorkspaceContext";
 import PageIdentity from "./PageIdentity";
 import { usePageHeaderSlot } from "./pageHeaderSlot";
 import { NAV_ITEMS } from "./sidebar";
-
-const TRACKER_DETAIL = {
-	to: "/tracker",
-	label: "Tracker",
-	icon: ListTodo,
-	tint: "bg-cat-mint-200 text-cat-mint-700",
-};
 
 const NEUTRAL_TINT = "bg-subtle text-label";
 
@@ -42,9 +35,7 @@ export default function AppHeader({ onOpenMenu }: { onOpenMenu: () => void }) {
 	const { presence } = usePresence();
 	const { pathname } = useLocation();
 	const { claimed, leadingClaimed, setSlot } = usePageHeaderSlot();
-	const activeItem = pathname.startsWith("/tracker/")
-		? TRACKER_DETAIL
-		: NAV_ITEMS.find((item) => matchesRoute(pathname, item.to));
+	const activeItem = NAV_ITEMS.find((item) => matchesRoute(pathname, item.to));
 	const onBoard = activeItem?.to === "/board";
 	const PageIcon = activeItem?.icon;
 	const canInvite =

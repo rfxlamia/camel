@@ -338,17 +338,20 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 
 		// The last open task is finished in the browser.
 		await drawer(checkout).getByRole("link", { name: FORM }).click();
-		await page.getByRole("button", { name: "Backlog", exact: true }).click();
+		const { key } = (await projectItems()).find(({ title }) => title === FORM);
+		const details = drawer({ key });
+		await details.getByRole("button", { name: "Backlog", exact: true }).click();
 		const finished = page.waitForResponse(
 			(res) =>
 				res.request().method() === "PATCH" &&
 				new URL(res.url()).pathname.startsWith(wsPath("/work-items/")),
 		);
-		await page.getByRole("option", { name: /^Done/ }).click();
+		await details.getByRole("option", { name: /^Done/ }).click();
 		assert.equal((await finished).status(), 200, "finishing the task succeeds");
 
-		await navigate(`/projects/${project.id}?view=planning`);
-		await openEpic(checkout);
+		// The Epic below stays open and counts the task by itself.
+		await details.getByRole("button", { name: "Close", exact: true }).click();
+		await details.waitFor({ state: "detached" });
 		await drawer(checkout).getByText("2 of 2 tasks", { exact: true }).waitFor();
 		const state = drawer(checkout).getByLabel("State", { exact: true });
 		assert.equal(await state.inputValue(), "planned");

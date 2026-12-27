@@ -14,7 +14,7 @@ import { type SubtaskSource, useSubtasks } from "./useSubtasks";
 
 const SHOWN_ASSIGNEES = 3;
 
-/** A Task's Subtasks, each linking to its own detail page. */
+/** A Task's Subtasks, each opening in the task drawer. */
 export function SubtaskRows({
 	subtasks,
 	failed,
