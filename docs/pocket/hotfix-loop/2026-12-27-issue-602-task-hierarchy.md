@@ -102,3 +102,27 @@ C5 DONE 623c7a23. npm run test:e2e in temporary runner with Timeline only, detac
       Tests  24 passed (24)
 Feature module check passed.
 ~~~
+
+## Final verification 5a0eafba (last code 623c7a23)
+Resolved the 17-file stop. 18 files, 5 chunks, 10 reviewers/agents. Local main only.
+Independent finalaudit12 PASS. AC1 MET navigation and saved choices, AC2 MET property hierarchy and editing, AC3 MET compact sections and disclosure. C5 Timeline 6/6. Earlier code review and hunt retained as required.
+First make test-gate hit the intermittent cards-version.validation DELETE 404 vs 400 (flake tracking #321). make test-focused WORKSPACE=server FILE=src/modules/board/cards-version.validation.test.ts and full retry passed unchanged.
+make test-gate, make build, make typecheck, make check, git diff --check and 11 focused client suites passed.
+~~~
+/tmp/final12server:      Tests  2 passed (2)
+/tmp/final12gate:      Tests  2069 passed | 93 skipped (2162)
+/tmp/final12gate:      Tests  4380 passed (4380)
+✓ built in 1.90s
+Feature module check passed.
+ ✓ src/features/tracker/TrackerProjectToolbar.test.tsx (5 tests) 33ms
+ ✓ src/pages/TrackerProjectPage.test.tsx (196 tests) 7235ms
+ ✓ src/layout/TaskDetail.test.tsx (81 tests) 1785ms
+ ✓ src/layout/TaskDrawer.test.tsx (27 tests) 479ms
+ ✓ src/features/tracker/TaskBreakdown.test.tsx (5 tests) 83ms
+ ✓ src/features/tracker/TaskEstimate.test.tsx (20 tests) 163ms
+ ✓ src/features/tracker/assigneeMarks.test.tsx (2 tests) 38ms
+ ✓ src/features/tracker/TrackerDependencies.test.tsx (24 tests) 297ms
+ ✓ src/features/board/SubtaskCardSections.test.tsx (5 tests) 100ms
+ ✓ src/features/board/CardAttachments.test.tsx (10 tests) 84ms
+ ✓ src/layout/TaskDetail.archived.test.tsx (3 tests) 165ms
+~~~
