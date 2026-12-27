@@ -10,7 +10,7 @@
 | AC | Statement | Status | Evidence |
 |---|---|---|---|
 | AC1 | Wide collapsible Epic panel with bounded list, project progress, shared filters and New epic. Keep searchable picker at narrow widths. | PASS | 25612cab (see log) |
-| AC2 | Running first, upcoming then explained Backlog, correct history-only empty message. | FAILING | C2 |
+| AC2 | Running first, upcoming then explained Backlog, correct history-only empty message. | PASS | 2cd03439 (see log) |
 | AC3 | Initially collapsed counted Planning history when present. Keep full Reports. | FAILING | C3 |
 
 ## Chunks
@@ -18,8 +18,8 @@
 | Chunk | Advances | Completes | Status |
 |---|---|---|---|
 | C1 | — | AC1 | DONE 25612cab |
-| C2 | — | AC2 | IN_PROGRESS |
-| C3 | — | AC3 | TODO |
+| C2 | — | AC2 | DONE 2cd03439 |
+| C3 | — | AC3 | IN_PROGRESS |
 
 ## Log
 
@@ -40,3 +40,15 @@ make test-focused WORKSPACE=client FILE=src/features/tracker/TrackerPlanningPane
 - In TrackerPlanningGroupHeading distinguish running, upcoming and Backlog with labels and explain unscheduled tasks.
 - With ended history but no open sprints say No active sprint instead of No sprints yet.
 - Cover grouping and empty message via focused tests and make check.
+Verified at 2cd03439
+~~~
+test:      Tests  39 passed (39)
+test:      Tests  49 passed (49)
+check:Feature module check passed.
+~~~
+make test-focused WORKSPACE=client FILE=src/features/tracker/{TrackerSprintsPanel,TrackerPlanningGroups}.test.tsx (separately) and make check. Scoped sprint permission assertion to New sprint after it matched New epic.
+
+### C3 approved round 1, test first including disabled planning
+- Wrap TrackerEndedSprints only inside TrackerPlanningPanel in native details with Sprint history count, initially collapsed.
+- Hide disclosure without ended sprints. Preserve complete history and unchanged ProjectReports.
+- Test disclosure and reports history via focused tests and make check.
