@@ -989,3 +989,75 @@ describe("Planning quick edits", () => {
 		expect(apiMock.listWorkItems.mock.calls.length).toBeGreaterThan(1);
 	});
 });
+
+describe("Planning estimate picker", () => {
+	const person = { id: 3, displayName: "Maya", minutes: 30 };
+	beforeEach(() => {
+		timeEstimatesEnabled = true;
+		apiMock.getItemEstimate.mockResolvedValue({
+			source: "assignees",
+			people: [person],
+			canManage: false,
+		});
+	});
+	async function show() {
+		await open();
+		const button = screen.getByRole("button", { name: "Estimate CA-1" });
+		expect(button.closest("a")).toBeNull();
+		fireEvent.click(button);
+		return button;
+	}
+	it("saves a preset directly and returns focus", async () => {
+		const button = await show();
+		const option = await screen.findByRole("option", { name: "1h" });
+		fireEvent.mouseDown(option);
+		fireEvent.click(option);
+		await waitFor(() =>
+			expect(apiMock.saveEstimatePart).toHaveBeenCalledWith(7, "CA-1", 3, {
+				minutes: 60,
+				from: 30,
+			}),
+		);
+		await waitFor(() => expect(document.activeElement).toBe(button));
+	});
+	it("validates custom minutes and reports a refused save", async () => {
+		apiMock.saveEstimatePart.mockRejectedValue(
+			new ApiError("Estimate changed", 409, "estimate_changed"),
+		);
+		await show();
+		fireEvent.click(await screen.findByRole("option", { name: /Custom/ }));
+		fireEvent.change(screen.getByLabelText("Minutes"), {
+			target: { value: "60" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		expect(apiMock.saveEstimatePart).not.toHaveBeenCalled();
+		fireEvent.change(screen.getByLabelText("Minutes"), {
+			target: { value: "45" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		await screen.findByText("Estimate changed");
+		expect(apiMock.saveEstimatePart).toHaveBeenCalledWith(7, "CA-1", 3, {
+			minutes: 45,
+			from: 30,
+		});
+	});
+	it("keeps other people's estimates read-only for a non-manager", async () => {
+		apiMock.getItemEstimate.mockResolvedValue({
+			source: "assignees",
+			people: [{ ...person, id: 5 }],
+			canManage: false,
+		});
+		await show();
+		await screen.findByText(/Maya/);
+		expect(screen.queryByRole("combobox")).toBeNull();
+	});
+	it("explains a missing assignee", async () => {
+		apiMock.getItemEstimate.mockResolvedValue({
+			source: "assignees",
+			people: [],
+			canManage: true,
+		});
+		await show();
+		await screen.findByText("Assign someone to estimate this.");
+	});
+});

@@ -1,12 +1,12 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Clock, GripVertical, Layers } from "lucide-react";
+import { GripVertical, Layers } from "lucide-react";
 
 import { Link } from "react-router";
-import { taskPath, useOpenTask, useTaskLink } from "../../shared/taskLink";
+import { taskPath, useTaskLink } from "../../shared/taskLink";
 import { EpicMark } from "./EpicList";
 import { EstimateNote } from "./EstimateNote";
-import { itemEstimate } from "./estimateTime";
+import { PlanningEstimate } from "./PlanningEstimate";
 import { PlanningField } from "./PlanningFields";
 import { PlanningMenuButton } from "./PlanningMenuButton";
 import type { PlanningChoice } from "./TrackerPlanningMenu";
@@ -64,9 +64,8 @@ export function PlanningTaskLink({
 	statuses,
 	showEstimate,
 }: CellProps) {
-	const openTask = useOpenTask();
 	const taskLink = useTaskLink();
-	const missing = showEstimate && itemEstimate(item).minutes === null;
+
 	const epic = item.epicId == null ? undefined : epics.get(item.epicId);
 	const names = item.assignees.map(({ displayName }) => displayName).join(", ");
 	return (
@@ -115,28 +114,8 @@ export function PlanningTaskLink({
 					"…"
 				)}
 			</span>
-			{showEstimate && (
-				<span
-					className={missing ? "hidden @min-[48rem]/project:block" : "min-w-0"}
-				>
-					<span className="sr-only">Estimate:</span>
-					<span className={missing ? "sr-only" : undefined}>
-						<EstimateNote item={item} />
-					</span>
-				</span>
-			)}
+			{showEstimate && <PlanningEstimate item={item} />}
 			<PlanningField item={item} />
-			{missing && (
-				<button
-					type="button"
-					aria-label={`Estimate ${item.key}`}
-					title="Set estimate"
-					onClick={() => openTask(taskPath(item.key, "#estimate"))}
-					className="relative col-start-5 row-start-1 -ml-2 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-primary-100 hover:text-link focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:size-11"
-				>
-					<Clock size={15} aria-hidden />
-				</button>
-			)}
 		</div>
 	);
 }
