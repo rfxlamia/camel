@@ -7,7 +7,7 @@ advisor approval: independent intake approved, preserve focus and distinguish fi
 |---|---|---|---|
 | AC1 | Empty Backlog shows Add unscheduled task, drop hint during drag. Preserve movement and filtered state. | PASS e1f46772 | C1 |
 | AC2 | Compact status icon with tooltip, direct status and searchable assignee choices saved via existing APIs. Non-control area opens task. | PASS e18bb752 | C2 |
-| AC3 | Inline estimate presets/custom with permissions and existing estimate rules. No drawer from editors. | FAILING | C3 |
+| AC3 | Inline estimate presets/custom with permissions and existing estimate rules. No drawer from editors. | PASS bfed99fb | C3 |
 
 ## Chunks and log
 ### C1 DONE e1f46772, approved round 1
@@ -34,8 +34,17 @@ make test-focused WORKSPACE=client FILE=src/features/tracker/<suite>.test.tsx an
       Tests  39 passed (39)
 Feature module check passed.
 Ardia prdemo: status showed Search statuses with 5 options, Escape restored Status PD-5. Assignee showed Search members, title opened ?view=planning&task=PD-5. No write.
-### C3 IN_PROGRESS, approved round 1
+### C3 DONE bfed99fb, approved round 1
 - Add PlanningEstimate trigger and anchored popover via useAnchoredPopover, replacing #estimate navigation in TrackerPlanningRow for set and unset values.
 - Lazy load useItemEstimate. Offer searchable TrackerPropertyPicker presets and custom hours/minutes via existing EstimateTimeFields per editable person, respect manager/self, archived, unassigned and subtask cases.
 - Save via existing saveEstimatePart with from and reload, show refusals. Preserve existing task link outside controls.
 - Test presets/custom, refusal, permissions, no drawer via TrackerPlanningGroups.test and make check.
+make test-focused WORKSPACE=client FILE=src/features/tracker/<suite>.test.tsx and make check
+ ✓ src/features/tracker/TrackerPlanningGroups.test.tsx (56 tests) 3004ms
+      Tests  56 passed (56)
+ ✓ src/features/tracker/TrackerPlanningPanel.test.tsx (25 tests) 620ms
+      Tests  25 passed (25)
+ ✓ src/features/tracker/TrackerSprintsPanel.test.tsx (39 tests) 713ms
+      Tests  39 passed (39)
+Feature module check passed.
+Scope: three approved chunks. All three ACs passed targeted tests. make typecheck passed.
