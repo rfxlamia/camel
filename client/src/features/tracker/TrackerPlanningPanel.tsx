@@ -65,6 +65,9 @@ export function TrackerPlanningPanel({
 		() => new Map(projectEpics.epics.map((epic) => [epic.id, epic])),
 		[projectEpics.epics],
 	);
+	const endedCount = projectSprints.sprints.filter(
+		(s) => s.state === "ended",
+	).length;
 	const addTask = (sprint: TrackerSprint | null) =>
 		onAddTask(sprint, filter.newTaskEpicId);
 
@@ -132,11 +135,18 @@ export function TrackerPlanningPanel({
 							onAddTask={() => addTask(null)}
 						/>
 					)}
-					<TrackerEndedSprints
-						workspaceId={workspaceId}
-						sprints={projectSprints.sprints}
-						estimatesOn={project.timeEstimatesEnabled ?? false}
-					/>
+					{endedCount > 0 && (
+						<details className="border-line border-t pt-3">
+							<summary className="cursor-pointer rounded-sm py-2 font-semibold text-muted text-sm hover:text-content focus-visible:outline-focus">
+								Sprint history ({endedCount})
+							</summary>
+							<TrackerEndedSprints
+								workspaceId={workspaceId}
+								sprints={projectSprints.sprints}
+								estimatesOn={project.timeEstimatesEnabled ?? false}
+							/>
+						</details>
+					)}
 					<TrackerEpicPanels
 						workspaceId={workspaceId}
 						project={project}

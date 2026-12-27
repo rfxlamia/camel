@@ -276,6 +276,7 @@ describe("ended sprints on Planning", () => {
 		apiMock.listTrackerSprints.mockResolvedValue({ sprints: [] });
 		await open(off);
 		expect(section()).toBeNull();
+		expect(screen.queryByText(/Sprint history/)).toBeNull();
 		cleanup();
 		apiMock.listTrackerSprints.mockRejectedValue(new Error("offline"));
 		await open(off);
@@ -310,4 +311,16 @@ describe("ended sprints on Planning", () => {
 		);
 		expect(screen.getByRole("region", { name: "Sprint 3" })).toBeTruthy();
 	});
+});
+
+it("folds history by default and counts only ended sprints even with planning off", async () => {
+	await open(off);
+	const summary = screen.getByText("Sprint history (2)");
+	const details = summary.closest("details");
+	expect(details?.open).toBe(false);
+	fireEvent.click(summary);
+	expect(details?.open).toBe(true);
+	expect(sprintButtons()).toHaveLength(2);
+	fireEvent.click(summary);
+	expect(details?.open).toBe(false);
 });
