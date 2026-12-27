@@ -15,6 +15,7 @@ import type { Card, CardAttachment } from "../../types";
 import { orderCardAttachments } from "./cardAttachmentUtils";
 
 export interface CardAttachmentsProps {
+	compactEmpty?: boolean;
 	card: Card;
 	workspaceId: number;
 	onUpload: (
@@ -23,11 +24,8 @@ export interface CardAttachmentsProps {
 	onDelete?: (attachmentId: number) => Promise<void>;
 }
 
-function attachmentCount(card: Card): number {
-	return card.attachments?.length ?? 0;
-}
-
 export default function CardAttachments({
+	compactEmpty,
 	card,
 	workspaceId: _workspaceId,
 	onUpload,
@@ -48,7 +46,8 @@ export default function CardAttachments({
 
 	/** The images of an archived project (#564) can only be looked at. */
 	const readOnly = card.projectArchived === true;
-	const total = attachmentCount(card);
+	const total = card.attachments?.length ?? 0;
+	const compact = compactEmpty && total === 0;
 	const attachments = orderCardAttachments(card.attachments ?? []);
 
 	useEffect(() => {
@@ -177,7 +176,7 @@ export default function CardAttachments({
 		<>
 			<section
 				aria-label="Images"
-				className="border-t border-neutral-200 px-4 py-4"
+				className={`border-t border-neutral-200 px-4 py-4 ${compact ? "flex flex-wrap items-center justify-between gap-2" : ""}`}
 			>
 				<div className="flex items-center justify-between gap-3">
 					<h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
@@ -233,7 +232,9 @@ export default function CardAttachments({
 				)}
 
 				{!readOnly && (
-					<div className="mt-3 flex flex-wrap items-center gap-2">
+					<div
+						className={compact ? "" : "mt-3 flex flex-wrap items-center gap-2"}
+					>
 						<button
 							ref={uploadTriggerRef}
 							type="button"
@@ -262,7 +263,7 @@ export default function CardAttachments({
 				)}
 
 				{total === 0 && !uploading && (
-					<p className="mt-3 text-sm text-neutral-500">
+					<p className={compact ? "sr-only" : "mt-3 text-sm text-neutral-500"}>
 						No images attached yet.
 					</p>
 				)}

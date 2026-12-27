@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { api } from "../../api";
 import type { PreparedImagePair } from "../../shared/imageAttachments";
 import type { Card } from "../../types";
@@ -13,10 +19,12 @@ import CardAttachments from "./CardAttachments";
  * Mount it keyed by item.
  */
 export function SubtaskCardSections({
+	children,
 	workspaceId,
 	cardId,
 	onCommentDraft,
 }: {
+	children?: ReactNode;
 	workspaceId: number;
 	cardId: number;
 	/** Told whether a comment was started; stable. */
@@ -63,42 +71,46 @@ export function SubtaskCardSections({
 		await load();
 	};
 
-	if (!card) {
-		if (!failed) return null;
-		return (
-			<div className="mt-10 border-neutral-200 border-t pt-6 text-sm">
-				<p role="alert" className="text-neutral-700">
-					Couldn't load the checklist, images and comments.
-				</p>
-				<button
-					type="button"
-					onClick={() => void load()}
-					className="mt-2 font-medium text-primary-700 hover:text-primary-800"
-				>
-					Try again
-				</button>
-			</div>
-		);
-	}
 	return (
-		// The sections bring the card panel's side padding.
-		<div className="-mx-4 mt-10">
-			<ChecklistSection
-				cardId={cardId}
-				cardVersion={card.version}
-				refreshTick={refreshTick}
-			/>
-			<CardAttachments
-				card={card}
-				workspaceId={workspaceId}
-				onUpload={upload}
-				onDelete={remove}
-			/>
-			<CommentsSection
-				cardId={cardId}
-				refreshTick={refreshTick}
-				onDraftChange={onCommentDraft}
-			/>
+		<div className="-mx-4 mt-6">
+			{!card && failed && (
+				<div className="mt-10 border-neutral-200 border-t pt-6 text-sm">
+					<p role="alert" className="text-neutral-700">
+						Couldn't load the checklist, images and comments.
+					</p>
+					<button
+						type="button"
+						onClick={() => void load()}
+						className="mt-2 font-medium text-primary-700 hover:text-primary-800"
+					>
+						Try again
+					</button>
+				</div>
+			)}
+			{card && (
+				<ChecklistSection
+					cardId={cardId}
+					cardVersion={card.version}
+					refreshTick={refreshTick}
+				/>
+			)}
+			{children && <div className="px-4">{children}</div>}
+			{card && (
+				<>
+					<CardAttachments
+						compactEmpty
+						card={card}
+						workspaceId={workspaceId}
+						onUpload={upload}
+						onDelete={remove}
+					/>
+					<CommentsSection
+						cardId={cardId}
+						refreshTick={refreshTick}
+						onDraftChange={onCommentDraft}
+					/>
+				</>
+			)}
 		</div>
 	);
 }

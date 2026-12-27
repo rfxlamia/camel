@@ -52,13 +52,28 @@ export function TrackerDependencies({ item, ...props }: Props) {
 	);
 }
 
-function Section({ children }: { children: ReactNode }) {
+function Section({
+	children,
+	count,
+	alert,
+}: {
+	children: ReactNode;
+	count?: number;
+	alert?: string | null;
+}) {
 	return (
-		<section className="mt-10 border-neutral-200 border-t pt-6">
-			<h2 className="mb-4 font-medium text-xs text-neutral-500 uppercase tracking-[0.08em]">
-				Linked tasks
-			</h2>
-			{children}
+		<section className="mt-6 border-t border-line pt-4">
+			{alert && (
+				<p role="alert" className="mb-3 text-error-900 text-sm">
+					{alert}
+				</p>
+			)}
+			<details>
+				<summary className="mb-3 cursor-pointer py-1 font-semibold text-xs text-muted uppercase tracking-[0.08em] hover:text-content">
+					{count === undefined ? "Linked tasks" : `Linked tasks (${count})`}
+				</summary>
+				{children}
+			</details>
 		</section>
 	);
 }
@@ -226,12 +241,10 @@ function ProjectDependencies({
 	);
 
 	return (
-		<Section>
-			{alert && (
-				<p role="alert" className="mb-3 text-error-900 text-sm">
-					{alert}
-				</p>
-			)}
+		<Section
+			count={ready ? sides.blockedBy.length + sides.blocks.length : undefined}
+			alert={alert}
+		>
 			{!ready && !failed && (
 				<p className="text-muted text-sm">Loading linked tasks…</p>
 			)}

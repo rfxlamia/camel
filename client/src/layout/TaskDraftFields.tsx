@@ -70,11 +70,11 @@ export function TaskDraftFields({
 				ref={descriptionRef}
 				value={description}
 				readOnly={readOnly}
-				rows={3}
+				rows={1}
 				onChange={(e) => onDescriptionChange(e.target.value)}
 				onKeyDown={onDraftKeyDown}
 				placeholder={readOnly ? "No description" : "Add a description…"}
-				className="mt-4 min-h-24 w-full resize-none overflow-hidden border-0 bg-transparent text-[0.9375rem] text-neutral-700 leading-relaxed placeholder:text-neutral-400 focus:outline-none"
+				className="mt-3 min-h-7 w-full resize-none overflow-hidden border-0 bg-transparent text-[0.9375rem] text-neutral-700 leading-relaxed placeholder:text-neutral-400 focus:outline-none"
 			/>
 		</>
 	);

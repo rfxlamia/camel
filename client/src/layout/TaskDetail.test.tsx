@@ -89,11 +89,18 @@ vi.mock("../api", () => ({
 }));
 
 vi.mock("../features/board", () => ({
-	SubtaskCardSections: (props: { workspaceId: number; cardId: number }) => (
-		<label>
-			{`Sections of ${props.workspaceId}/${props.cardId}`}
-			<input />
-		</label>
+	SubtaskCardSections: (props: {
+		workspaceId: number;
+		cardId: number;
+		children?: React.ReactNode;
+	}) => (
+		<>
+			<label>
+				{`Sections of ${props.workspaceId}/${props.cardId}`}
+				<input />
+			</label>
+			{props.children}
+		</>
 	),
 	useBoard: () => mockUseBoard(),
 }));
@@ -1528,6 +1535,7 @@ describe("TaskDetail linked tasks (#406)", () => {
 			dependencies: [{ predecessorId: 42, successorId: 43 }],
 		});
 		const { rerender } = render(<Detail />);
+		fireEvent.click(await screen.findByText("Linked tasks (1)"));
 		const row = await screen.findByRole("button", { name: "CA-43 Next task" });
 		fireEvent.change(screen.getByDisplayValue("Workspace Rename"), {
 			target: { value: "Unsaved words" },
@@ -1566,6 +1574,10 @@ describe("TaskDetail linked tasks (#406)", () => {
 		await waitFor(() =>
 			expect(screen.getAllByText("No tasks linked.")).toHaveLength(2),
 		);
+		const links = await screen.findByText("Linked tasks (0)");
+		expect(links.closest("details")?.open).toBe(false);
+		fireEvent.click(links);
+		expect(links.closest("details")?.open).toBe(true);
 		const loads = mockGetTrackerChangelog.mock.calls.length;
 		const add = screen.getByRole("button", { name: /^Add task that blocks/ });
 		act(() => add.focus());
@@ -1583,6 +1595,14 @@ describe("TaskDetail linked tasks (#406)", () => {
 		await waitFor(() => expect(write).toHaveBeenCalled());
 	});
 
+	it("keeps Activity folded until requested and uses a single description row", async () => {
+		render(<Detail />);
+		const summary = await screen.findByText("Activity");
+		expect(summary.closest("details")?.open).toBe(false);
+		fireEvent.click(summary);
+		expect(summary.closest("details")?.open).toBe(true);
+		expect(screen.getByLabelText("Description").getAttribute("rows")).toBe("1");
+	});
 	it("describes added and removed links in the activity", async () => {
 		mockGetTrackerChangelog.mockResolvedValue({
 			events: ["added", "removed"].map((what, id) => ({

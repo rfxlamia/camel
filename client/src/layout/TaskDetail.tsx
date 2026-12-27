@@ -127,6 +127,16 @@ export default function TaskDetail({
 	}
 
 	const archived = item.projectArchived === true;
+	const links = !item.parent && (
+		<TrackerDependencies
+			workspaceId={activeWorkspaceId}
+			item={item}
+			subscribeTrackerEvents={subscribeTrackerEvents}
+			subscribeCardEvents={subscribeCardEvents}
+			onOpenItem={(key) => openTask(taskPath(key))}
+			onChanged={() => void data.refreshChangelog(item.key)}
+		/>
+	);
 	return (
 		<div ref={pageRef} tabIndex={-1} className="-mx-4 focus:outline-none">
 			{hasDraft && <TaskLeaveGuard {...guard} onStay={onStay} />}
@@ -227,36 +237,26 @@ export default function TaskDetail({
 							onChanged={() => void data.refreshChangelog(item.key)}
 						/>
 
-						{!item.parent && (
-							<div data-no-card-lease>
-								<TrackerDependencies
-									workspaceId={activeWorkspaceId}
-									item={item}
-									subscribeTrackerEvents={subscribeTrackerEvents}
-									subscribeCardEvents={subscribeCardEvents}
-									onOpenItem={(key) => openTask(taskPath(key))}
-									onChanged={() => void data.refreshChangelog(item.key)}
-								/>
-							</div>
-						)}
-
-						{item.source === "board" && (
-							<div data-no-card-lease>
+						<div data-no-card-lease>
+							{item.source === "board" ? (
 								<SubtaskCardSections
 									key={item.id}
 									workspaceId={activeWorkspaceId}
 									cardId={item.id}
 									onCommentDraft={setCommentDraft}
-								/>
-							</div>
-						)}
-
-						<section className="mt-10 border-neutral-200 border-t pt-6">
-							<h2 className="mb-4 font-medium text-xs text-neutral-500 uppercase tracking-[0.08em]">
+								>
+									{links}
+								</SubtaskCardSections>
+							) : (
+								links
+							)}
+						</div>
+						<details className="mt-6 border-t border-line pt-4">
+							<summary className="mb-3 cursor-pointer py-1 font-semibold text-xs text-muted uppercase tracking-[0.08em] hover:text-content">
 								Activity
-							</h2>
+							</summary>
 							<TrackerChangelog events={data.events} />
-						</section>
+						</details>
 					</div>
 				</div>
 
