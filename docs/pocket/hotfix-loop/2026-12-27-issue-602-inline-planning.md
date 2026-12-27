@@ -75,3 +75,16 @@ make test-focused WORKSPACE=client FILE=src/features/tracker/<suite>.test.tsx an
       Tests  11 passed (11)
 Feature module check passed.
 Probe after fix: second editor open after previous save true. Focused regression before fix: 1 failed | 57 skipped. Typecheck passed.
+
+## Final local checkpoint b0549e22 (code d7a29cd0)
+Independent audit: AC1 MET, AC2 MET, AC3 MET. Review PASS. Both notes addressed in C5. 13 files, 5 chunks, 11 subagents. No publication.
+One earlier server gate returned 404 instead of 400 on vocabulary validation. Existing #321, independent second opinion agreed. Isolated 48/48 passed and subsequent full gates passed without server changes.
+make test-gate, make check, make build, make typecheck, make test-focused WORKSPACE=client FILE=src/features/tracker/<suite>.test.tsx
+      Tests  2069 passed | 93 skipped (2162)
+      Tests  4378 passed (4378)
+Feature module check passed.
+✓ built in 1.72s
+ ✓ src/features/tracker/TrackerPlanningGroups.test.tsx (58 tests) 3619ms
+ ✓ src/features/tracker/TrackerPlanningPanel.test.tsx (25 tests) 808ms
+ ✓ src/features/tracker/TrackerSprintsPanel.test.tsx (39 tests) 924ms
+ ✓ src/features/tracker/TrackerSprintEndDialog.test.tsx (11 tests) 483ms
