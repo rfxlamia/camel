@@ -95,7 +95,7 @@ gh issue comment N --body-file <scratchpad file>
 
 ### Step 3b: Split oversized issues with approval
 
-Follow [the split workflow](references/split.md) before ranking work. Check existing epics, umbrellas and L issues even if Step 3 found no changes. Show the proposed breakdown privately and wait for explicit approval for each parent before any split writes. Refresh the issue list and triage comments after writes, then save Step 3 state.
+Follow [the split workflow](references/split.md) before ranking work. Check existing epics and umbrellas even if Step 3 found no changes. Show the proposed breakdown privately and wait for explicit approval for each parent before any split writes. Refresh the issue list and triage comments after writes, then save Step 3 state.
 
 ### Step 4: Recommend today's work
 

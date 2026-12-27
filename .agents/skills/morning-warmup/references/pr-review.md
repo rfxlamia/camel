@@ -33,7 +33,7 @@ Check, in this order:
 4. Linked issue: each acceptance criterion of a "Closes #M" issue is covered or the
    body says why not.
 5. PR hygiene: a PR that changes any non-test file under client/src/ embeds at least
-   one screenshot in its body; more than 20 files; failing CI checks.
+   one screenshot in its body; failing CI checks.
 
 Report only problems you can point to. For each finding give: severity
 (blocking | should-fix | nit), file:line at <headRefOid>, the problem, a concrete
@@ -79,6 +79,6 @@ Rules:
 - The marker must be the first line, exactly as shown, with the SHA reviewed.
 - Omit empty sections. With no findings, the body is the marker, the header line, the verdict and CI.
 - Pending CI is written as "pending at review time". CI results alone never trigger a new review.
-- For a PR from a fork (`isCrossRepository: true`), mark PR hygiene items "advisory": the screenshot and 20-file rules bind this project's agents, not outside contributors.
+- For a PR from a fork (`isCrossRepository: true`), mark PR hygiene items "advisory": the screenshot rule binds this project's agents, not outside contributors.
 - Never write a bare `@name`. Use backticks for paths, roles and code.
 - The verdict is advice. Never use `gh pr review --approve` or `--request-changes`.

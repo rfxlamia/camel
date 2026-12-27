@@ -99,9 +99,8 @@ Write the comment to a file in the session scratchpad directory, set `BODY` to i
 |---|---|---|
 | `pocketto:bug-hunting` | Bug whose root cause is unknown | Confirmed root cause before any fix |
 | `pocketto:hotfix` | Size S | Brief plan and review gate |
-| `pocketto:hotfix-in-loop` | Size M | Frozen AC split into chunks |
-| `pocketto:pocket-pitching` → `pocket-grinding` | Size L, or the problem itself is unclear | Problem exploration, then spec |
-| `pocketto:pocket-planning` | A spec already exists under `docs/pocket/spec/` | Plan from that spec |
+| `pocketto:hotfix-in-loop` | Size M, size L without open questions, or a spec already exists under `docs/pocket/spec/` | Agreed effort, then frozen AC split into chunks |
+| `pocketto:pocket-pitching` → `pocket-grinding` | Size L with open questions, or the problem itself is unclear | Interview, then a short spec for `hotfix-in-loop` |
 | Split into sub-issues | `epic` | One sub-issue per shippable slice |
 
 Every route that edits code starts in its own worktree (`make wt-new SLUG=<slug>`, plus `OWN_DB=1` only when the rubric flagged a schema change).
