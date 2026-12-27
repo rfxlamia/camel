@@ -59,3 +59,19 @@ make test-focused WORKSPACE=client FILE=src/features/tracker/<suite>.test.tsx an
       Tests  11 passed (11)
 Feature module check passed.
 
+### C5 DONE d7a29cd0, H2 approved round 1, advances AC3
+Audit 1 MET 3/3, review PASS two notes. Proactive Medium reproduced: second editor open after previous save false.
+- In PlanningEstimate have close callback capture its rendered popover DOM identity at submit, only close/refocus on success when still the same mounted element, always reload. Add deferred-save regression to TrackerPlanningGroups.test.
+- Address audit notes by separating accessible row values and verifying empty backlog click actually calls onAddTask in TrackerPlanningGroups.test.
+- Verify probe, focused Planning suites, make check and full gate.
+make test-focused WORKSPACE=client FILE=src/features/tracker/<suite>.test.tsx and make check
+ ✓ src/features/tracker/TrackerPlanningGroups.test.tsx (58 tests) 3244ms
+      Tests  58 passed (58)
+ ✓ src/features/tracker/TrackerPlanningPanel.test.tsx (25 tests) 626ms
+      Tests  25 passed (25)
+ ✓ src/features/tracker/TrackerSprintsPanel.test.tsx (39 tests) 735ms
+      Tests  39 passed (39)
+ ✓ src/features/tracker/TrackerSprintEndDialog.test.tsx (11 tests) 421ms
+      Tests  11 passed (11)
+Feature module check passed.
+Probe after fix: second editor open after previous save true. Focused regression before fix: 1 failed | 57 skipped. Typecheck passed.
