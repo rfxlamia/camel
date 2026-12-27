@@ -6,7 +6,7 @@ advisor approval: independent reviewer approved, preserve empty link creation an
 | AC | Statement | Status | Completes |
 |---|---|---|---|
 | AC1 | Planning, Board, List, Timeline, Overview, Reports. Keep initial selection and saved choices. | PASS 7c16a87b | C1 |
-| AC2 | Properties with status, assignee, priority, estimate. Planning with explicit project, epic, sprint, phase. Schedule dates and progress, labels, compact board. Preserve editing, permissions and estimate entry. | FAILING | C2 |
+| AC2 | Properties with status, assignee, priority, estimate. Planning with explicit project, epic, sprint, phase. Schedule dates and progress, labels, compact board. Preserve editing, permissions and estimate entry. | PASS 2a23d433 | C2 |
 | AC3 | Compact empty description and images, checklist before counted collapsible links, comments before initially folded Activity. | FAILING | C3 |
 
 ## Log
@@ -20,7 +20,25 @@ make test-focused WORKSPACE=client FILE=<suite> and make check
  ✓ src/pages/TrackerProjectPage.test.tsx (196 tests) 7130ms
       Tests  196 passed (196)
 Feature module check passed.
-### C2 IN_PROGRESS approved round 1
+### C2 DONE 2a23d433 approved round 1
 - Compose TrackerProperties slots from TrackerDetailRail for Properties (status, assignee, priority, estimate), Planning (label project, epic, sprint, phase), Schedule, labels, compact TrackerDetailBoardInfo then metadata. Preserve subtask inheritance and archived permissions.
 - In TaskDetail pass board info and an estimate portal target into rail, use TaskBreakdown to render existing TaskEstimate into it preserving revision, #estimate focus and no-card-lease behavior. Adapt narrow wrapping.
 - Assert grouping and order in layout/TaskDetail.test and run focused task/estimate suites, typecheck and check.
+make test-focused WORKSPACE=client FILE=<suite> and make check
+ ✓ src/layout/TaskDetail.test.tsx (80 tests) 2507ms
+      Tests  80 passed (80)
+ ✓ src/layout/TaskDrawer.test.tsx (27 tests) 568ms
+      Tests  27 passed (27)
+ ✓ src/features/tracker/TaskBreakdown.test.tsx (5 tests) 89ms
+      Tests  5 passed (5)
+ ✓ src/features/tracker/TaskEstimate.test.tsx (20 tests) 182ms
+      Tests  20 passed (20)
+ ✓ src/features/tracker/assigneeMarks.test.tsx (2 tests) 42ms
+      Tests  2 passed (2)
+Feature module check passed.
+Ardia prdemo PD-5: rail width 263px, no horizontal overflow. Focus test covers #estimate. Typecheck passed.
+### C3 IN_PROGRESS approved round 1
+- Shrink empty TaskDraftFields description while keeping autoGrow. In TaskDetail fold Activity initially with native details.
+- In TrackerDependencies provide counted disclosure for linked tasks with zero-state Add available when expanded, ensure errors visible.
+- In SubtaskCardSections place checklist before linked tasks via slot and compact Images when empty keeping direct upload and comments, preserve Board panel.
+- Verify in TaskDetail.test and focused dependency and attachment suites plus make check.
