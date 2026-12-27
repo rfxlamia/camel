@@ -11,7 +11,7 @@
 |---|---|---|---|
 | AC1 | Wide collapsible Epic panel with bounded list, project progress, shared filters and New epic. Keep searchable picker at narrow widths. | PASS | 25612cab (see log) |
 | AC2 | Running first, upcoming then explained Backlog, correct history-only empty message. | PASS | 2cd03439 (see log) |
-| AC3 | Initially collapsed counted Planning history when present. Keep full Reports. | FAILING | C3 |
+| AC3 | Initially collapsed counted Planning history when present. Keep full Reports. | PASS | 9cf4391a (see log) |
 
 ## Chunks
 
@@ -19,7 +19,7 @@
 |---|---|---|---|
 | C1 | — | AC1 | DONE 25612cab |
 | C2 | — | AC2 | DONE 2cd03439 |
-| C3 | — | AC3 | IN_PROGRESS |
+| C3 | — | AC3 | DONE 9cf4391a |
 
 ## Log
 
@@ -63,3 +63,14 @@ make test-focused WORKSPACE=client FILE=src/features/tracker/TrackerSprintsPanel
       Tests  1 passed (1)
 Feature module check passed.
 ### C3 resumed
+Verified at 9cf4391a
+~~~
+test:      Tests  10 passed (10)
+test:      Tests  8 passed (8)
+test:      Tests  25 passed (25)
+test:      Tests  39 passed (39)
+test:      Tests  49 passed (49)
+check:Feature module check passed.
+~~~
+make test-focused WORKSPACE=client FILE=src/features/tracker/<suite>.test.tsx per TrackerEndedSprints, ProjectReports, TrackerPlanningPanel, TrackerSprintsPanel and TrackerPlanningGroups. make check passed.
+Ardia prdemo project, no sprints: collapsed panel, opened New epic, Escape restored focus. At 375px project width panel hidden, filter width 107px, scroll width 375px.
