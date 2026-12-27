@@ -26,6 +26,7 @@ import {
 	makeSprint,
 	makeWorkItem,
 } from "../../shared/trackerFixtures.test-support";
+import { PlanningFields } from "./PlanningFields";
 import { TrackerSprintsPanel } from "./TrackerSprintsPanel";
 import type { PlanningFilter } from "./usePlanningFilter";
 import { useProjectSprints } from "./useProjectSprints";
@@ -67,18 +68,20 @@ const ended = () => {
 
 function Panel({ project }: { project: TrackerProject }) {
 	return (
-		<TrackerSprintsPanel
-			workspaceId={7}
-			project={project}
-			projectSprints={useProjectSprints(7, project)}
-			items={items}
-			statuses={[]}
-			epics={{ epics: [] } as never}
-			filter={{ shows: () => true } as unknown as PlanningFilter}
-			onMoveTask={vi.fn()}
-			onReload={onReload}
-			onAddTask={vi.fn()}
-		/>
+		<PlanningFields.Provider value={{ workspaceId: 7, members: [], onReload }}>
+			<TrackerSprintsPanel
+				workspaceId={7}
+				project={project}
+				projectSprints={useProjectSprints(7, project)}
+				items={items}
+				statuses={[]}
+				epics={{ epics: [] } as never}
+				filter={{ shows: () => true } as unknown as PlanningFilter}
+				onMoveTask={vi.fn()}
+				onReload={onReload}
+				onAddTask={vi.fn()}
+			/>
+		</PlanningFields.Provider>
 	);
 }
 
