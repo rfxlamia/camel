@@ -229,14 +229,18 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 		assert.equal(await cards.count(), 0, "hidden until asked for");
 		const inColumn = () =>
 			backlog.getByRole("heading").locator("..").innerText();
-		const toggle = page.getByRole("button", { name: "Show subtasks" });
+		const toggle = async () => {
+			await page.getByRole("button", { name: /^Filters/ }).click();
+			await page.getByRole("checkbox", { name: "Show subtasks" }).click();
+			await page.keyboard.press("Escape");
+		};
 		const showsBoth = async () => {
 			for (const title of [PALETTE, CONTRAST])
 				await backlog.getByText(title, { exact: true }).waitFor();
 			assert.equal(await cards.count(), 2);
 		};
 		const projectCount = await inColumn();
-		await toggle.click();
+		await toggle();
 		await showsBoth();
 		assert.equal(await inColumn(), projectCount);
 
@@ -247,7 +251,7 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 		await showsBoth();
 		const counts = async () => [await inColumn(), await totals.innerText()];
 		const shown = await counts();
-		await toggle.click();
+		await toggle();
 		await cards.first().waitFor({ state: "detached" });
 		assert.deepEqual(await counts(), shown);
 	});

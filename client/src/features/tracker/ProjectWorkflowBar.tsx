@@ -2,7 +2,7 @@
 // other ones, for the people who manage the project.
 import { useState } from "react";
 import { ApiError, api } from "../../api";
-import { buttonSecondaryClass } from "../../shared/atomClasses";
+import { buttonGhostClass } from "../../shared/atomClasses";
 import { useShowToast } from "../../shared/ToastContext";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import type { Column } from "../../types";
@@ -23,7 +23,7 @@ interface Props {
 }
 
 const barClass =
-	"mx-6 mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-600";
+	"mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-600";
 
 export function ProjectWorkflowBar({ project, columns, onChanged }: Props) {
 	const { activeWorkspaceId } = useWorkspace();
@@ -85,7 +85,7 @@ function OwnColumns({
 				ref={columnFocusRef(projectId, "workspace")}
 				type="button"
 				onClick={() => setOpen(true)}
-				className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
+				className={`${buttonGhostClass} any-pointer-coarse:min-h-11`}
 			>
 				Use workspace columns
 			</button>

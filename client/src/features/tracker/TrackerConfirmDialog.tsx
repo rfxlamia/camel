@@ -72,8 +72,15 @@ export default function TrackerConfirmDialog({
 			}
 		};
 
-		document.addEventListener("keydown", handleKeyDown);
-		return () => document.removeEventListener("keydown", handleKeyDown);
+		// Handle keys inside a native modal before the outer dialog consumes them.
+		const target: HTMLElement | Document = panel.closest("dialog")
+			? panel
+			: document;
+		const listen = (event: Event) => {
+			if (event instanceof KeyboardEvent) handleKeyDown(event);
+		};
+		target.addEventListener("keydown", listen);
+		return () => target.removeEventListener("keydown", listen);
 	}, [onCancel]);
 
 	return (

@@ -55,6 +55,7 @@ export function BoardFilterControls({
 	triggerRef,
 	hideProject,
 	sprints = [],
+	subtasks,
 }: {
 	filters: BoardCardFilters;
 	onChange: (filters: BoardCardFilters) => void;
@@ -64,6 +65,7 @@ export function BoardFilterControls({
 	hideProject?: boolean;
 	/** The sprints to offer; without any there is no such group (#409). */
 	sprints?: BoardFilterOption[];
+	subtasks?: { show: boolean; onChange: (show: boolean) => void };
 }) {
 	const options = useBoardFilterOptions();
 	const [open, setOpen] = useState(false);
@@ -204,6 +206,24 @@ export function BoardFilterControls({
 							value={filters.sprintId}
 							onChange={set("sprintId")}
 						/>
+					)}
+					{subtasks && (
+						<fieldset className="border-t border-line pt-2">
+							<legend className="float-left w-full text-muted text-xs font-semibold">
+								Display
+							</legend>
+							<label className="flex clear-both min-h-9 cursor-pointer items-center gap-2 text-sm any-pointer-coarse:min-h-11">
+								<input
+									type="checkbox"
+									className="size-4 accent-primary-600"
+									checked={subtasks.show}
+									onChange={(event) =>
+										subtasks.onChange(event.currentTarget.checked)
+									}
+								/>
+								Show subtasks
+							</label>
+						</fieldset>
 					)}
 				</div>
 			)}

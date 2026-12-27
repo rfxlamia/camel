@@ -55,6 +55,7 @@ vi.mock("../shared/WorkspaceContext", () => ({
 
 vi.mock("../shared/ToastContext", () => ({
 	useShowToast: () => mockShowToast,
+	useToastState: () => null,
 }));
 
 vi.mock("react-router", async (importOriginal) => {
@@ -67,6 +68,8 @@ vi.mock("react-router", async (importOriginal) => {
 });
 
 import { ApiError } from "../api";
+// Load the tracker before importing the real Board surface in the partial mock.
+import "../features/tracker";
 import { UnifiedBoardList } from "../features/board";
 import { workloadApi } from "../features/workload";
 import { apiMock } from "../shared/apiMock.test-support";
@@ -196,6 +199,7 @@ beforeEach(() => {
 		counts: { epics: 0, tasks: 18, subtasks: 0 },
 		losses: [],
 	});
+	apiMock.getBoard.mockResolvedValue({ columns: [] });
 	apiMock.getProjectActivity.mockResolvedValue({ events: [] });
 	apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] });
 	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
@@ -2805,6 +2809,46 @@ describe("TrackerProjectPage project icon", () => {
 
 describe("TrackerProjectPage project settings", () => {
 	const managed = manager;
+	it("manages the project columns from Planning and keeps Settings on Escape", async () => {
+		const refresh = vi.fn();
+		mockUseBoard.mockReturnValue({ ...mockUseBoard(), refresh });
+		apiMock.getBoard
+			.mockResolvedValueOnce({ columns: [{ projectId: null }] })
+			.mockResolvedValueOnce({ columns: [{ projectId: 1 }] })
+			.mockResolvedValueOnce({ columns: [{ projectId: null }] });
+		apiMock.customizeProjectColumns.mockResolvedValue({});
+		apiMock.getProjectColumnReturn.mockResolvedValue({ token: "t" });
+		apiMock.returnProjectColumns.mockResolvedValue(undefined);
+		render(<TrackerProjectPage />, ["/projects/1?view=planning"]);
+		const settings = await openSettings();
+		fireEvent.click(
+			await settings.findByRole("button", { name: "Customize columns" }),
+		);
+		expect(apiMock.getBoard).toHaveBeenCalledWith(7, { projectId: 1 });
+		const back = await settings.findByRole("button", {
+			name: "Use workspace columns",
+		});
+		back.focus();
+		fireEvent.click(back);
+		const confirm = await screen.findByRole("dialog", {
+			name: "Use workspace columns?",
+		});
+		fireEvent.keyDown(within(confirm).getByRole("button", { name: "Cancel" }), {
+			key: "Escape",
+		});
+		expect(document.activeElement).toBe(back);
+		expect(
+			screen.queryByRole("dialog", { name: "Use workspace columns?" }),
+		).toBeNull();
+		fireEvent.click(back);
+		const submit = within(
+			await screen.findByRole("dialog", { name: "Use workspace columns?" }),
+		).getByRole("button", { name: "Use workspace columns" });
+		await waitFor(() => expect(submit).toHaveProperty("disabled", false));
+		fireEvent.click(submit);
+		await settings.findByRole("button", { name: "Customize columns" });
+		expect(refresh).toHaveBeenCalledTimes(2);
+	});
 
 	function deferred<T>() {
 		let resolve!: (value: T) => void;

@@ -104,8 +104,10 @@ test("a project gets its own columns, moves its card and returns", async () => {
 	assert.equal(workspaceColumn.projectId, null);
 
 	await openProjectBoard();
+	await page.getByRole("button", { name: "Project settings" }).click();
 	await page.getByRole("button", { name: "Customize columns" }).click();
 	await page.getByText("This project has its own columns.").waitFor();
+	await page.keyboard.press("Escape");
 	await page.getByText(TASK).first().waitFor();
 	const copy = await storedColumn();
 	assert.equal(copy.projectId, projectId);
@@ -134,6 +136,7 @@ test("a project gets its own columns, moves its card and returns", async () => {
 	assert.deepEqual([after.title, after.projectId], [target, projectId]);
 
 	await openProjectBoard();
+	await page.getByRole("button", { name: "Project settings" }).click();
 	await page.getByRole("button", { name: "Use workspace columns" }).click();
 	const dialog = page.getByRole("dialog", { name: "Use workspace columns?" });
 	// One select per column with cards, preselected when exactly one workspace

@@ -9,7 +9,6 @@ import {
 	type EpicFilter,
 	matchesEpic,
 	matchesSprint,
-	ProjectWorkflowBar,
 	type SprintFilter,
 } from "../tracker";
 import { BoardActiveFilters } from "./BoardActiveFilters";
@@ -193,14 +192,14 @@ export function BoardPageSurface({
 								? onNewTask
 								: undefined
 						}
-						subtasks={
-							hasBoardColumns
-								? { show: showSubtasks, onChange: setShowSubtasks }
-								: undefined
-						}
 						filters={
 							showFilters && (
 								<BoardFilterControls
+									subtasks={
+										hasBoardColumns
+											? { show: showSubtasks, onChange: setShowSubtasks }
+											: undefined
+									}
 									filters={filters}
 									onChange={setFilters}
 									triggerRef={filterTriggerRef}
@@ -220,12 +219,6 @@ export function BoardPageSurface({
 						sprints={sprints.options}
 					/>
 				)}
-
-				<ProjectWorkflowBar
-					project={project}
-					columns={columns}
-					onChanged={board.refresh}
-				/>
 
 				{hasBoardColumns && columns && (
 					<BoardGapWarning

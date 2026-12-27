@@ -179,7 +179,7 @@ async function renderBoard(props: Parameters<typeof Fixture>[0]) {
 }
 
 const doing = () => within(screen.getByRole("region", { name: "Doing" }));
-const toggle = () => screen.getByRole("button", { name: "Show subtasks" });
+const toggle = () => screen.getByRole("checkbox", { name: "Show subtasks" });
 
 const start = (id: number): DragStartEvent => ({
 	active: {
@@ -227,12 +227,20 @@ afterEach(() => {
 describe("Subtasks on the Board (#476)", () => {
 	it("shows them on request, in their own column, under their Task's key", async () => {
 		await renderBoard({ shown: false });
-		expect(toggle().getAttribute("aria-pressed")).toBe("false");
+		expect(screen.queryByText("Show subtasks")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+		expect(toggle()).toHaveProperty("checked", false);
 		expect(doing().queryByText("Copy")).toBeNull();
 		expect(doing().getByText("Subtasks: 1 of 2 done, 1 canceled")).toBeTruthy();
 
 		fireEvent.click(toggle());
-		expect(toggle().getAttribute("aria-pressed")).toBe("true");
+		expect(toggle()).toHaveProperty("checked", true);
+		expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Due this week" }));
+		fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+		if (!screen.queryByText("Show subtasks"))
+			fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+		expect(toggle()).toHaveProperty("checked", true);
 		expect(doing().getByText("Copy")).toBeTruthy();
 		expect(doing().getByText("Subtask of").textContent).toBe(
 			"Subtask of CAM-2",
@@ -294,7 +302,9 @@ describe("Subtasks on the Board (#476)", () => {
 	it("leaves them out of Timeline", async () => {
 		workspace.viewMode = "timeline";
 		await renderBoard({ shown: true });
-		expect(screen.queryByRole("button", { name: "Show subtasks" })).toBeNull();
+		expect(
+			screen.queryByRole("checkbox", { name: "Show subtasks" }),
+		).toBeNull();
 		expect(screen.getAllByText("Launch").length).toBeGreaterThan(0);
 		expect(screen.queryByText("Copy")).toBeNull();
 	});
