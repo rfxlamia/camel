@@ -7,7 +7,6 @@ import {
 	screen,
 	waitFor,
 } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const board = vi.hoisted(() => ({ emit: (_event: { type: string }) => {} }));
@@ -45,8 +44,8 @@ vi.mock("../shared/WorkspaceContext", () => ({
 }));
 vi.mock("../shared/ToastContext", () => ({ useShowToast: () => showToast }));
 
-import TrackerDetailPage from "../pages/TrackerDetailPage";
 import { apiMock, resetApiMock } from "../shared/apiMock.test-support";
+import { DataRouter } from "../shared/dataRouter.test-support";
 import {
 	backlogStatus,
 	makeEpic,
@@ -56,6 +55,7 @@ import {
 	persiapan,
 } from "../shared/trackerFixtures.test-support";
 import type { WorkItem } from "../types";
+import TaskDetail from "./TaskDetail";
 
 const project = makeProject({
 	id: 1,
@@ -99,11 +99,15 @@ const isOff = (field: Element) =>
 
 const open = async () => {
 	render(
-		<MemoryRouter initialEntries={["/tracker/CK-42"]}>
-			<Routes>
-				<Route path="/tracker/:key" element={<TrackerDetailPage />} />
-			</Routes>
-		</MemoryRouter>,
+		<DataRouter initialEntries={["/projects/1?task=CK-42"]}>
+			<TaskDetail
+				taskKey="CK-42"
+				actionsSlot={document.body}
+				onClose={() => {}}
+				onStay={() => {}}
+				onRenamed={() => {}}
+			/>
+		</DataRouter>,
 	);
 	return (await screen.findByLabelText("Title")) as HTMLTextAreaElement;
 };
@@ -164,12 +168,7 @@ it("shows everything of the Task and offers no change", async () => {
 		.getAllByRole("button")
 		.filter((button) => !isOff(button))
 		.map((button) => button.getAttribute("aria-label") ?? button.textContent);
-	expect(usable).toEqual([
-		"Back to tracker",
-		"Tracker",
-		"Bring back",
-		"CK-43 Pick a name",
-	]);
+	expect(usable).toEqual(["Bring back", "CK-43 Pick a name"]);
 	expect(screen.queryByLabelText("Add a Subtask")).toBeNull();
 });
 

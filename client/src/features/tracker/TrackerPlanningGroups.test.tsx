@@ -27,6 +27,7 @@ vi.mock("../../shared/ToastContext", () => ({
 
 import { ApiError } from "../../api";
 import { apiMock, resetApiMock } from "../../shared/apiMock.test-support";
+import { openTaskKey } from "../../shared/taskLink";
 import {
 	makeEpic,
 	makePhase,
@@ -192,7 +193,7 @@ const group = (name: string) => within(screen.getByRole("region", { name }));
 const tasksIn = (name: string) =>
 	group(name)
 		.queryAllByRole("link")
-		.map((link) => link.getAttribute("href")?.split("/").at(-1));
+		.map((link) => openTaskKey(link.getAttribute("href")?.split("?")[1] ?? ""));
 const mover = (key: string) =>
 	screen.getByRole("button", { name: `Move ${key}` });
 const choices = async (key: string) => {
@@ -242,7 +243,7 @@ describe("Tasks in sprints on Planning", () => {
 		];
 		await open();
 		const row = (key: string) =>
-			document.querySelector(`a[href="/tracker/${key}"]`)?.textContent;
+			document.querySelector(`a[href$="task=${key}"]`)?.textContent;
 		await waitFor(() => expect(row("CA-1")).toContain("Epic:Checkout"));
 		expect(row("CA-1")).toMatch(/^BacklogCA-1Task 1/);
 		expect(row("CA-1")).toMatch(/Assignee:.*Budi, Sari$/);
@@ -861,7 +862,7 @@ describe("time estimates on Planning (#410)", () => {
 	const text = (name: string) =>
 		screen.getByRole("region", { name }).textContent ?? "";
 	const row = (key: string) =>
-		document.querySelector(`a[href="/tracker/${key}"]`)?.textContent ?? "";
+		document.querySelector(`a[href$="task=${key}"]`)?.textContent ?? "";
 	beforeEach(() => {
 		timeEstimatesEnabled = true;
 		items = [

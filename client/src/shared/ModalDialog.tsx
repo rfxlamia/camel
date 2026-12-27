@@ -18,6 +18,8 @@ interface Props {
 	returnFocusRef?: RefObject<HTMLElement | null>;
 	/** In the middle, or as a drawer along the right edge. */
 	placement?: "center" | "right";
+	/** A drawer with room for two columns, whose title bar stays in sight. */
+	wide?: boolean;
 	/** Beside the Close button. */
 	actions?: ReactNode;
 	children: ReactNode;
@@ -26,7 +28,7 @@ interface Props {
 const PLACEMENT = {
 	center: "m-auto w-11/12 max-w-md rounded-xl border",
 	right:
-		"my-0 mr-0 ml-auto h-dvh max-h-none w-full max-w-120 animate-panel-in overscroll-contain border-l open:flex open:flex-col motion-reduce:animate-none",
+		"my-0 mr-0 ml-auto h-dvh max-h-none w-full animate-panel-in overscroll-contain border-l open:flex open:flex-col motion-reduce:animate-none",
 };
 
 /** Native modal shell: title, Close and focus. Its keys never reach a dialog below. */
@@ -37,6 +39,7 @@ export function ModalDialog({
 	initialFocusRef,
 	returnFocusRef,
 	placement = "center",
+	wide = false,
 	actions,
 	children,
 }: Props) {
@@ -97,9 +100,11 @@ export function ModalDialog({
 					if (dialog && !dialog.open) dialog.showModal();
 				});
 			}}
-			className={`${PLACEMENT[placement]} border-line bg-elevated p-4 text-content shadow-lg backdrop:bg-body/40`}
+			className={`${PLACEMENT[placement]} ${placement === "center" ? "" : wide ? "max-w-200" : "max-w-120"} border-line bg-elevated p-4 text-content shadow-lg backdrop:bg-body/40`}
 		>
-			<div className="flex items-center justify-between gap-3">
+			<div
+				className={`flex items-center justify-between gap-3 ${wide ? "sticky -top-4 z-20 -mx-4 -mt-4 border-line border-b bg-elevated px-4 py-3" : ""}`}
+			>
 				<h2 id={titleId} className="mr-auto font-semibold text-base">
 					{title}
 				</h2>

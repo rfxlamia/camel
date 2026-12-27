@@ -117,6 +117,9 @@ vi.mock("./sidebar", async () => ({
 	],
 	WorkspaceOverlays: () => null,
 }));
+vi.mock("./TaskDrawer", () => ({
+	default: ({ taskKey }: { taskKey: string }) => <p>Drawer of {taskKey}</p>,
+}));
 vi.mock("./sidebar/useSidebarMode", () => ({
 	useSidebarMode: () => ["kanban", vi.fn()],
 }));
@@ -199,6 +202,27 @@ describe("AppLayout My Work detail overlay", () => {
 			user: null,
 			settings: { boardName: "Camel", logoPath: null },
 		});
+	});
+
+	it("opens a linked task only when no workspace overlay waits (#600)", async () => {
+		const workspace = {
+			user: null,
+			settings: { boardName: "Camel", logoPath: null },
+			activeWorkspaceId: 1,
+		};
+		const invited = { ...workspace, pendingInvites: [{ id: 5 }] };
+		mockUseWorkspace.mockReturnValue(invited);
+		const { rerender } = renderLayout("/projects/3?task=CA-1");
+		expect(screen.queryByText("Drawer of CA-1")).toBeNull();
+
+		mockUseWorkspace.mockReturnValue(workspace);
+		rerender(layoutTree("/projects/3?task=CA-1"));
+		expect(await screen.findByText("Drawer of CA-1")).toBeTruthy();
+
+		// One that is open may hold a draft.
+		mockUseWorkspace.mockReturnValue(invited);
+		rerender(layoutTree("/projects/3?task=CA-1"));
+		expect(screen.getByText("Drawer of CA-1")).toBeTruthy();
 	});
 
 	it("starts the shell with a skip link that focuses main (#253)", () => {

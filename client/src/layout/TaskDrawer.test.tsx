@@ -1,0 +1,294 @@
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
+import {
+	createMemoryRouter,
+	Link,
+	Outlet,
+	RouterProvider,
+	useBlocker,
+	useLocation,
+} from "react-router";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const { board, mockBoard } = vi.hoisted(() => {
+	const board = { emit: (_event: unknown) => {} };
+	const mockBoard = {
+		refreshTrackerList: () => {},
+		connectionRevision: 0,
+		subscribeCardEvents: () => () => {},
+		subscribeTrackerEvents: (callback: (event: unknown) => void) => {
+			board.emit = callback;
+			return () => {};
+		},
+	};
+	return { board, mockBoard };
+});
+vi.mock("../api", async () =>
+	(await import("../shared/apiMock.test-support")).apiModuleMock(),
+);
+vi.mock("../features/board", () => ({
+	SubtaskCardSections: () => null,
+	useBoard: () => mockBoard,
+}));
+vi.mock("../features/starred", () => ({ StarButton: () => null }));
+vi.mock("../features/focus", () => ({ default: () => null }));
+vi.mock("../shared/WorkspaceContext", () => ({
+	useWorkspace: () => ({ activeWorkspaceId: 7, user: { id: 1 } }),
+}));
+vi.mock("../shared/ToastContext", () => ({ useShowToast: () => () => {} }));
+
+import { apiMock, resetApiMock } from "../shared/apiMock.test-support";
+import { openTaskKey, taskPath, useTaskLink } from "../shared/taskLink";
+import {
+	makeWorkItem,
+	backlogStatus as status,
+} from "../shared/trackerFixtures.test-support";
+import TaskDrawer from "./TaskDrawer";
+
+const parent = { id: 9, key: "CK-9", title: "Launch" };
+const PLANNING = "/projects/1?view=planning&epic=4";
+
+/** An Epic drawer below, whose blocker is older than the task's. */
+function OtherBlocker() {
+	useBlocker(() => false);
+	return null;
+}
+function Page() {
+	const taskLink = useTaskLink();
+	return (
+		<Link {...taskLink(taskPath("CK-1"))}>
+			<OtherBlocker />
+			Open CK-1
+		</Link>
+	);
+}
+function Layout() {
+	const { pathname, search } = useLocation();
+	const key = openTaskKey(search);
+	return (
+		<>
+			<output data-testid="at">{pathname + search}</output>
+			<Outlet />
+			{key && <TaskDrawer taskKey={key} />}
+		</>
+	);
+}
+function start(entries: string[]) {
+	const router = createMemoryRouter(
+		[
+			{
+				element: <Layout />,
+				children: [
+					{ path: "/projects/1", element: <Page /> },
+					{ path: "*", element: null },
+				],
+			},
+		],
+		{ initialEntries: entries },
+	);
+	render(<RouterProvider router={router} />);
+	return router;
+}
+const at = () => screen.getByTestId("at").textContent;
+const title = async (value: string) =>
+	(await screen.findByDisplayValue(value)) as HTMLTextAreaElement;
+/** From /team to Planning, and there into the task. */
+async function openFromPlanning() {
+	const router = start(["/team"]);
+	await act(() => router.navigate(PLANNING));
+	fireEvent.click(screen.getByRole("link", { name: "Open CK-1" }));
+	await title("Task CK-1");
+	return router;
+}
+const clickClose = () =>
+	fireEvent.click(screen.getByRole("button", { name: "Close" }));
+const edit = async () =>
+	fireEvent.change(await title("Task CK-1"), { target: { value: "Mine" } });
+const question = () =>
+	screen.findByRole("dialog", { name: "Leave with unsaved changes?" });
+
+beforeEach(() => {
+	apiMock.getWorkItem.mockImplementation(async (_ws: number, key: string) =>
+		makeWorkItem({
+			status,
+			id: Number(key.slice(3)),
+			key,
+			title: `Task ${key}`,
+			...(key === "CK-1" && { parent }),
+		}),
+	);
+	apiMock.getWorkItemChangelog.mockResolvedValue({ events: [] });
+	for (const list of [
+		apiMock.listTrackerProjects,
+		apiMock.listTrackerVocabularies,
+		apiMock.listSubtasks,
+		apiMock.listWorkItems,
+	])
+		list.mockResolvedValue([]);
+	apiMock.getWorkspaceMembers.mockResolvedValue({ members: [] });
+	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
+	apiMock.getItemEstimate.mockResolvedValue({ source: "none" });
+});
+afterEach(() => {
+	cleanup();
+	resetApiMock();
+});
+
+it("opens over the page, loads the task once and has no Back", async () => {
+	await openFromPlanning();
+	expect(at()).toBe(`${PLANNING}&task=CK-1`);
+	expect(screen.getByRole("dialog", { name: "CK-1" })).toBeTruthy();
+	expect(screen.queryByRole("button", { name: /back/i })).toBeNull();
+	expect(apiMock.getWorkItem).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+	["X", clickClose],
+	[
+		"a double click on X",
+		() => {
+			const button = screen.getByRole("button", { name: "Close" });
+			act(() => {
+				button.click();
+				button.click();
+			});
+		},
+	],
+	[
+		"Escape",
+		() => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }),
+	],
+])("closes with %s, and Back then leaves the page", async (_name, close) => {
+	const router = await openFromPlanning();
+	close();
+	await waitFor(() => expect(at()).toBe(PLANNING));
+	expect(screen.queryByRole("dialog")).toBeNull();
+	await act(() => router.navigate(-1));
+	expect(at()).toBe("/team");
+});
+
+it("closes with the browser's Back, also after a move to the parent", async () => {
+	const router = await openFromPlanning();
+	fireEvent.click(screen.getByRole("link", { name: "CK-9 Launch" }));
+	await title("Task CK-9");
+	expect(at()).toBe(`${PLANNING}&task=CK-9`);
+	expect(screen.getAllByRole("dialog")).toHaveLength(1);
+	await act(() => router.navigate(-1));
+	expect(at()).toBe(PLANNING);
+});
+
+it("drops the task from a shared link", async () => {
+	start([`${PLANNING}&task=CK-1#estimate`]);
+	await title("Task CK-1");
+	clickClose();
+	await waitFor(() => expect(at()).toBe(PLANNING));
+});
+
+it("says when there is no such task, and closes", async () => {
+	apiMock.getWorkItem.mockRejectedValue(new Error("404"));
+	start([`${PLANNING}&task=CK-1`]);
+	await screen.findByText("Task not found.");
+	fireEvent.click(screen.getAllByRole("button", { name: "Close" })[1]);
+	await waitFor(() => expect(at()).toBe(PLANNING));
+});
+
+it("asks before an unsaved draft goes, and keeps it", async () => {
+	const router = await openFromPlanning();
+	await edit();
+	clickClose();
+	await question();
+	fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+	expect(at()).toBe(`${PLANNING}&task=CK-1`);
+	await title("Mine");
+
+	// Back and a move to another task ask too.
+	await act(() => router.navigate(-1));
+	await question();
+	fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+	fireEvent.click(screen.getByRole("link", { name: "CK-9 Launch" }));
+	await question();
+	fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+	await title("Mine");
+
+	clickClose();
+	await question();
+	fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+	await waitFor(() => expect(at()).toBe(PLANNING));
+	expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("can close after a save that landed while it asked", async () => {
+	await openFromPlanning();
+	await edit();
+	let land = () => {};
+	apiMock.updateWorkItem.mockImplementation(
+		() =>
+			new Promise((resolve) => {
+				land = () =>
+					resolve(
+						makeWorkItem({
+							status,
+							id: 1,
+							key: "CK-1",
+							title: "Mine",
+							version: 2,
+						}),
+					);
+			}),
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Save" }));
+	await waitFor(() => expect(apiMock.updateWorkItem).toHaveBeenCalled());
+	clickClose();
+	await question();
+	await act(async () => land());
+	await waitFor(() =>
+		expect(screen.queryByText("Leave with unsaved changes?")).toBeNull(),
+	);
+	expect(at()).toBe(`${PLANNING}&task=CK-1`);
+	clickClose();
+	await waitFor(() => expect(at()).toBe(PLANNING));
+});
+
+it.each([
+	false,
+	true,
+])("closes once without asking when the task is deleted (asking: %s)", async (asking) => {
+	await openFromPlanning();
+	await edit();
+	if (asking) {
+		clickClose();
+		await question();
+	}
+	await act(async () =>
+		board.emit({ type: "tracker.deleted", payload: { key: "CK-1" } }),
+	);
+	await waitFor(() => expect(at()).toBe(PLANNING));
+	expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("follows a renamed key and still closes by one step back", async () => {
+	apiMock.getWorkItem.mockImplementation(async (_ws: number, key: string) =>
+		makeWorkItem({
+			status,
+			id: 1,
+			key: "NEW-1",
+			title: "Renamed",
+			...(key === "CK-1" && { canonicalKey: "NEW-1", redirectFrom: "CK-1" }),
+		}),
+	);
+	const router = start(["/team"]);
+	await act(() => router.navigate(PLANNING));
+	fireEvent.click(screen.getByRole("link", { name: "Open CK-1" }));
+	await title("Renamed");
+	expect(at()).toBe(`${PLANNING}&task=NEW-1`);
+	clickClose();
+	await waitFor(() => expect(at()).toBe(PLANNING));
+	await act(() => router.navigate(-1));
+	expect(at()).toBe("/team");
+});

@@ -4490,7 +4490,7 @@ describe("Subtasks in a project's List (#476)", () => {
 		});
 		fireEvent.click(button);
 		const link = await screen.findByRole("link", { name: /CA-5 Copy/ });
-		expect(link.getAttribute("href")).toBe("/tracker/CA-5");
+		expect(link.getAttribute("href")).toBe("/?task=CA-5");
 		expect(apiMock.listSubtasks).toHaveBeenCalledWith(7, "CA-1");
 		expect(screen.getAllByTestId(/^tracker-row-/)).toHaveLength(2);
 		// Sorting measures this node; the open Subtasks would make it too tall.

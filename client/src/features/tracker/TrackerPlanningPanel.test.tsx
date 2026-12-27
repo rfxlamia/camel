@@ -24,6 +24,7 @@ vi.mock("../../shared/ToastContext", () => ({
 import { ApiError } from "../../api";
 import { apiMock, resetApiMock } from "../../shared/apiMock.test-support";
 import { DataRouter } from "../../shared/dataRouter.test-support";
+import { openTaskKey } from "../../shared/taskLink";
 import {
 	makeEpic,
 	makePhase,
@@ -118,7 +119,7 @@ async function details() {
 const tasks = () =>
 	within(screen.getByRole("region", { name: "Open tasks" }))
 		.queryAllByRole("link")
-		.map((link) => link.getAttribute("href")?.split("/").at(-1));
+		.map((link) => openTaskKey(link.getAttribute("href")?.split("?")[1] ?? ""));
 
 beforeEach(() => {
 	stored = [makeEpic({ id: 40, title: "Checkout", description: "Old text" })];

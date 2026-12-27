@@ -4,6 +4,7 @@ import {
 	buttonSecondaryClass,
 } from "../../shared/atomClasses";
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
+import { taskPath, useTaskLink } from "../../shared/taskLink";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { ConvertButton } from "./convertContext";
 import { EstimateNote } from "./EstimateNote";
@@ -93,12 +94,13 @@ function SubtaskLink({
 	statuses?: TrackerVocabulary[];
 	showEstimate: boolean;
 }) {
+	const taskLink = useTaskLink();
 	const { key, title, status, assignees } = subtask;
 	const known = statuses?.some(({ id }) => id === status.id);
 	const names = assignees.map(({ displayName }) => displayName).join(", ");
 	return (
 		<Link
-			to={`/tracker/${encodeURIComponent(key)}`}
+			{...taskLink(taskPath(key))}
 			className="flex min-h-10 items-center gap-2 rounded-field px-2 py-1.5 text-sm hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:min-h-11"
 		>
 			<StatusGlyph

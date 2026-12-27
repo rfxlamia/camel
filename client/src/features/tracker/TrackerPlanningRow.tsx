@@ -2,8 +2,9 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Clock, GripVertical, Layers, UserPlus } from "lucide-react";
 
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { StatusGlyph, statusGlyphSpec } from "../../shared/TrackerGlyphs";
+import { taskPath, useOpenTask, useTaskLink } from "../../shared/taskLink";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { EpicMark } from "./EpicList";
 import { EstimateNote } from "./EstimateNote";
@@ -64,7 +65,8 @@ export function PlanningTaskLink({
 	statuses,
 	showEstimate,
 }: CellProps) {
-	const navigate = useNavigate();
+	const openTask = useOpenTask();
+	const taskLink = useTaskLink();
 	const missing = showEstimate && itemEstimate(item).minutes === null;
 	const epic = item.epicId == null ? undefined : epics.get(item.epicId);
 	const names = item.assignees.map(({ displayName }) => displayName).join(", ");
@@ -73,7 +75,7 @@ export function PlanningTaskLink({
 			className={`flex min-w-0 flex-1 items-center rounded-md px-2 hover:bg-subtle ${columns(showEstimate)}`}
 		>
 			<Link
-				to={`/tracker/${item.key}`}
+				{...taskLink(taskPath(item.key))}
 				className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md py-1 text-sm focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:min-h-11 @min-[48rem]/project:col-span-full @min-[48rem]/project:row-start-1 @min-[48rem]/project:grid @min-[48rem]/project:grid-cols-subgrid`}
 			>
 				<span className="inline-flex min-w-0 items-center gap-1.5 text-muted text-xs">
@@ -155,7 +157,7 @@ export function PlanningTaskLink({
 					type="button"
 					aria-label={`Estimate ${item.key}`}
 					title="Set estimate"
-					onClick={() => navigate(`/tracker/${item.key}#estimate`)}
+					onClick={() => openTask(taskPath(item.key, "#estimate"))}
 					className="relative col-start-5 row-start-1 -ml-2 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-primary-100 hover:text-link focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:size-11"
 				>
 					<Clock size={15} aria-hidden />

@@ -72,11 +72,14 @@ function Harness({ items = [] }: { items?: WorkItem[] }) {
 	const opener = useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = useState(false);
 	const [epic, setEpic] = useState(stored);
-	const { pathname } = useLocation();
+	const { pathname, search } = useLocation();
 	const navigate = useNavigate();
 	return (
 		<>
-			<p>At {pathname}</p>
+			<p>
+				At {pathname}
+				{search}
+			</p>
 			<button ref={opener} type="button" onClick={() => setOpen(true)}>
 				Open
 			</button>
@@ -398,7 +401,7 @@ describe("EpicDrawer tasks", () => {
 		open({ items: [task(1)] });
 		type("Fast");
 		fireEvent.click(screen.getByRole("link", { name: /Task 1/ }));
-		await screen.findByText("At /tracker/CA-1");
+		await screen.findByText("At /planning?task=CA-1");
 		expect(stored.title).toBe("Fast");
 	});
 });

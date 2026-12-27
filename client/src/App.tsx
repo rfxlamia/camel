@@ -123,7 +123,7 @@ const router = createBrowserRouter([
 			{
 				path: "tracker/:key",
 				lazy: async () => ({
-					Component: (await import("./pages/TrackerDetailPage")).default,
+					Component: (await import("./features/tracker")).LegacyTaskRedirect,
 				}),
 			},
 			{
