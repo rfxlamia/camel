@@ -93,6 +93,9 @@ export default function TaskDetail({
 		lease.end();
 	};
 
+	const [estimateTarget, setEstimateTarget] = useState<HTMLDivElement | null>(
+		null,
+	);
 	const [commentDraft, setCommentDraft] = useState(false);
 	const hasDraft = editing.dirty || commentDraft;
 	const { ask, onLeave, question } = useAskFirst(hasDraft, guard.bypassRef);
@@ -208,16 +211,8 @@ export default function TaskDetail({
 							/>
 						)}
 
-						{item.source === "board" && (
-							<TrackerDetailBoardInfo
-								item={item}
-								onOpenBoard={() =>
-									navigate(item.parent ? "/board" : `/board/card/${item.id}`)
-								}
-							/>
-						)}
-
 						<TaskBreakdown
+							estimateTarget={estimateTarget}
 							source={{
 								workspaceId: activeWorkspaceId,
 								subscribeTrackerEvents,
@@ -266,6 +261,17 @@ export default function TaskDetail({
 				</div>
 
 				<TrackerDetailRail
+					estimateRef={setEstimateTarget}
+					board={
+						item.source === "board" && (
+							<TrackerDetailBoardInfo
+								item={item}
+								onOpenBoard={() =>
+									navigate(item.parent ? "/board" : `/board/card/${item.id}`)
+								}
+							/>
+						)
+					}
 					// Mounted again when archived, so that no open picker stays.
 					key={archived ? "archived" : "live"}
 					workspaceId={activeWorkspaceId}

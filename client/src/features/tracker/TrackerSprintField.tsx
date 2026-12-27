@@ -89,6 +89,7 @@ export function TrackerSprintField({
 		<>
 			<TrackerPropertyPicker
 				placeholder="Sprint"
+				emptyText="Set"
 				value={current?.name}
 				triggerLabel={current ? `Sprint: ${current.name}` : "Sprint"}
 				icon={icon}

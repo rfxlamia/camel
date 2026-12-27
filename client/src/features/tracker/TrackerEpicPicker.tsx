@@ -10,6 +10,7 @@ import { useProjectEpics } from "./useProjectEpics";
 const NO_EPIC = "none";
 
 interface Props {
+	emptyText?: string;
 	workspaceId: number | null;
 	/** Epics belong to one project; without one there is nothing to choose. */
 	project: TrackerProject | undefined;
@@ -21,6 +22,7 @@ interface Props {
 
 /** Chooses the Epic of a Task from the Epics of its project. */
 export function TrackerEpicPicker({
+	emptyText,
 	workspaceId,
 	project,
 	epicId,
@@ -49,6 +51,7 @@ export function TrackerEpicPicker({
 	return (
 		<TrackerPropertyPicker
 			placeholder="Epic"
+			emptyText={emptyText}
 			value={selected && `${selected.key} ${selected.title}`}
 			triggerLabel={selected ? `Epic: ${selected.title}` : "Epic"}
 			icon={<Target size={14} className="shrink-0 text-muted" aria-hidden />}

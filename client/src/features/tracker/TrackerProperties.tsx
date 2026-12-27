@@ -1,5 +1,5 @@
 import { Plus, Tag, UserRound } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
 	Avatar,
 	LabelDot,
@@ -30,6 +30,8 @@ export interface PropertyPatch {
 }
 
 interface Props {
+	children?: ReactNode;
+	board?: ReactNode;
 	item: TrackerItem;
 	statuses: TrackerVocabulary[];
 	priorities: TrackerVocabulary[];
@@ -48,6 +50,23 @@ function formatDate(iso: string): string {
 	});
 }
 
+export function RailField({
+	label,
+	children,
+}: {
+	label: string;
+	children: ReactNode;
+}) {
+	return (
+		<dl className="relative grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2">
+			<dt className="text-muted text-xs">{label}</dt>
+			<dd className="min-w-0 [&>div]:static [&>div>button]:max-w-full [&>div>button]:cursor-pointer [&>div>button]:h-auto [&>div>button]:min-h-8 [&>div>button]:rounded-md [&>div>button]:text-left [&>div>button]:text-xs [&>div>button>span]:whitespace-normal [&>div>button>span]:wrap-anywhere">
+				{children}
+			</dd>
+		</dl>
+	);
+}
+
 /**
  * Property rail for one item. Each pick commits straight away — the same
  * semantics as the inline status change on a list row — so the rail never
@@ -56,6 +75,8 @@ function formatDate(iso: string): string {
  * Labels commit on pick too — same queue semantics as assignees.
  */
 export default function TrackerProperties({
+	children,
+	board,
 	item,
 	statuses,
 	priorities,
@@ -123,77 +144,85 @@ export default function TrackerProperties({
 		// order-first keeps the properties reachable on a phone, where the rail
 		// stacks — otherwise they would sit below the whole activity feed.
 		<aside className="order-first shrink-0 border-neutral-200 border-b px-4 py-4 md:order-none md:w-[264px] md:border-b-0 md:border-l md:px-5 md:py-6">
-			<h2 className="hidden font-medium text-xs text-neutral-500 uppercase tracking-[0.08em] md:block">
+			<h2 className="font-semibold text-xs text-muted uppercase tracking-[0.08em]">
 				Properties
 			</h2>
-
-			<div className="relative flex flex-wrap items-center gap-1.5 max-md:*:static md:mt-3 md:flex-col md:items-stretch">
-				{/* On a phone a panel opens below the row, from its left edge. */}
+			<div className="mt-3 space-y-1.5">
 				{orderedStatuses.length > 0 && (
-					<TrackerPropertyPicker
-						placeholder="Status"
-						value={item.status.name}
-						icon={
-							<StatusGlyph
-								spec={statusGlyphSpec(orderedStatuses, item.status.id)}
-							/>
-						}
-						searchPlaceholder="Change status…"
-						options={statusOptions}
-						open={openPicker === "status"}
-						onOpenChange={(open) => setOpenPicker(open ? "status" : null)}
-						onSelect={(id) => onChange({ statusId: Number(id) })}
-					/>
-				)}
-
-				{orderedPriorities.length > 0 && (
-					<TrackerPropertyPicker
-						placeholder="Priority"
-						value={item.priority?.name}
-						icon={
-							<PriorityGlyph
-								bars={
-									item.priority
-										? priorityBars(orderedPriorities, item.priority.id)
-										: 0
-								}
-							/>
-						}
-						searchPlaceholder="Set priority to…"
-						options={priorityOptions}
-						open={openPicker === "priority"}
-						onOpenChange={(open) => setOpenPicker(open ? "priority" : null)}
-						onSelect={(id) =>
-							onChange({ priorityId: id === NO_PRIORITY ? null : Number(id) })
-						}
-					/>
+					<RailField label="Status">
+						<TrackerPropertyPicker
+							placeholder="Status"
+							value={item.status.name}
+							icon={
+								<StatusGlyph
+									spec={statusGlyphSpec(orderedStatuses, item.status.id)}
+								/>
+							}
+							searchPlaceholder="Change status…"
+							options={statusOptions}
+							open={openPicker === "status"}
+							onOpenChange={(open) => setOpenPicker(open ? "status" : null)}
+							onSelect={(id) => onChange({ statusId: Number(id) })}
+						/>
+					</RailField>
 				)}
 
 				{members.length > 0 && (
-					<TrackerPropertyPicker
-						placeholder="Assignee"
-						value={assigneeValue}
-						icon={
-							item.assignees.length > 0 ? (
-								<Avatar name={item.assignees[0].displayName} size={16} />
-							) : (
-								<UserRound
-									size={14}
-									className="shrink-0 text-neutral-500"
-									aria-hidden
+					<RailField label="Assignee">
+						<TrackerPropertyPicker
+							placeholder="Assignee"
+							emptyText="Set"
+							triggerLabel={assigneeValue ? undefined : "Assignee"}
+							value={assigneeValue}
+							icon={
+								item.assignees.length > 0 ? (
+									<Avatar name={item.assignees[0].displayName} size={16} />
+								) : (
+									<UserRound
+										size={14}
+										className="shrink-0 text-neutral-500"
+										aria-hidden
+									/>
+								)
+							}
+							searchPlaceholder="Assign to…"
+							options={withMarks(assigneeOptions, marks)}
+							open={openPicker === "assignees"}
+							onOpenChange={(open) => setOpenPicker(open ? "assignees" : null)}
+							onSelect={(id) => onChange({ assigneeToggle: Number(id) })}
+							multiple
+						/>
+					</RailField>
+				)}
+				{orderedPriorities.length > 0 && (
+					<RailField label="Priority">
+						<TrackerPropertyPicker
+							placeholder="Priority"
+							emptyText="Set"
+							triggerLabel={item.priority?.name ? undefined : "Priority"}
+							value={item.priority?.name}
+							icon={
+								<PriorityGlyph
+									bars={
+										item.priority
+											? priorityBars(orderedPriorities, item.priority.id)
+											: 0
+									}
 								/>
-							)
-						}
-						searchPlaceholder="Assign to…"
-						options={withMarks(assigneeOptions, marks)}
-						open={openPicker === "assignees"}
-						onOpenChange={(open) => setOpenPicker(open ? "assignees" : null)}
-						onSelect={(id) => onChange({ assigneeToggle: Number(id) })}
-						multiple
-					/>
+							}
+							searchPlaceholder="Set priority to…"
+							options={priorityOptions}
+							open={openPicker === "priority"}
+							onOpenChange={(open) => setOpenPicker(open ? "priority" : null)}
+							onSelect={(id) =>
+								onChange({ priorityId: id === NO_PRIORITY ? null : Number(id) })
+							}
+						/>
+					</RailField>
 				)}
 			</div>
 
+			{children}
 			{orderedLabels.length > 0 && (
 				<>
 					<h3 className="mt-6 font-medium text-xs text-neutral-500 uppercase tracking-[0.08em]">
@@ -236,6 +265,7 @@ export default function TrackerProperties({
 				</>
 			)}
 
+			{board}
 			{/* Dates are reference material — on a phone they would push the title
 			    below the fold, so the rail keeps them for the desktop layout. */}
 			<dl className="mt-6 hidden space-y-1.5 border-neutral-200 border-t pt-4 text-xs md:block">

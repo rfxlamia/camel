@@ -5,6 +5,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1744,6 +1745,40 @@ describe("Estimate (#410)", () => {
 		mockListTrackerProjects.mockResolvedValue(project(true));
 		mockGetTrackerItem.mockResolvedValue({ ...item, projectId: 1 });
 		mockGetEstimate.mockResolvedValue(estimate(90));
+	});
+
+	it("places the estimate in Properties before Planning and Schedule", async () => {
+		mockListTrackerProjects.mockResolvedValue([
+			{ ...projectA, timeEstimatesEnabled: true, sprintsEnabled: true },
+		]);
+		mockGetTrackerItem.mockResolvedValue({
+			...item,
+			projectId: 1,
+			source: "board",
+			columnName: "Ready",
+		});
+		window.history.replaceState(null, "", "#estimate");
+		try {
+			render(<Detail />);
+			const rail = within(await screen.findByRole("complementary"));
+			const heading = await rail.findByRole("heading", { name: "Estimate" });
+			await waitFor(() => expect(document.activeElement).toBe(heading));
+			expect(
+				rail
+					.getAllByRole("heading")
+					.map((el) => el.textContent)
+					.slice(0, 4),
+			).toEqual(["Properties", "Estimate", "Planning", "Schedule"]);
+			expect(rail.getByRole("button", { name: "Open on board" })).toBeTruthy();
+			const fields = rail.getAllByRole("term").map((el) => el.textContent);
+			expect(
+				fields.filter((label) =>
+					["Project", "Epic", "Sprint", "Phase"].includes(label ?? ""),
+				),
+			).toEqual(["Project", "Epic", "Sprint", "Phase"]);
+		} finally {
+			window.history.replaceState(null, "", window.location.pathname);
+		}
 	});
 
 	it.each([
