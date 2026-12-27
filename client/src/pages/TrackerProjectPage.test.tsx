@@ -2172,14 +2172,14 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			.filter((button) => button.getAttribute("aria-pressed") === "true")
 			.map((button) => button.textContent);
 
-	it("offers Board, List, Timeline, Planning, Overview and Reports, and an old link still opens List", async () => {
+	it("offers Planning, Board, List, Timeline, Overview and Reports, and an old link still opens List", async () => {
 		render(<TrackerProjectPage />, ["/projects/1"]);
 		await screen.findByTestId("phase-Persiapan");
 		expect(viewButtons().map((button) => button.textContent)).toEqual([
+			"Planning",
 			"Board",
 			"List",
 			"Timeline",
-			"Planning",
 			"Overview",
 			"Reports",
 		]);
@@ -2296,7 +2296,7 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			["/projects/1"],
 		);
 		await screen.findByTestId("phase-Persiapan");
-		const [board, list, timeline] = viewButtons();
+		const [, board, list, timeline] = viewButtons();
 		board.focus();
 		fireEvent.click(board);
 		expect(await screen.findByRole("region", { name: "Ready" })).toBeTruthy();
@@ -3684,10 +3684,10 @@ describe("TrackerProjectPage project settings", () => {
 		await screen.findByRole("heading", { name: "Rilis v2" });
 		const views = within(screen.getByRole("group", { name: "View" }));
 		for (const name of [
+			"Planning",
 			"Board",
 			"List",
 			"Timeline",
-			"Planning",
 			"Overview",
 			"Reports",
 		]) {

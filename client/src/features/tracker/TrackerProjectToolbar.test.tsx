@@ -102,7 +102,7 @@ describe("TrackerProjectToolbar", () => {
 describe("TrackerDefaultViewSetting", () => {
 	afterEach(cleanup);
 
-	it("lists Overview and Reports after Planning", () => {
+	it("puts Planning immediately before Board", () => {
 		render(
 			<TrackerDefaultViewSetting
 				value="list"
@@ -116,6 +116,6 @@ describe("TrackerDefaultViewSetting", () => {
 			[...select.querySelectorAll("option")].map(
 				(option) => option.textContent,
 			),
-		).toEqual(["Board", "List", "Timeline", "Planning", "Overview", "Reports"]);
+		).toEqual(["Planning", "Board", "List", "Timeline", "Overview", "Reports"]);
 	});
 });

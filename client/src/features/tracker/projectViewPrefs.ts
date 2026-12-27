@@ -1,9 +1,9 @@
 /** The project page's views, as the view switch and the settings name them. */
 export const PROJECT_VIEW_OPTIONS = [
+	{ value: "planning", label: "Planning" },
 	{ value: "board", label: "Board" },
 	{ value: "list", label: "List" },
 	{ value: "timeline", label: "Timeline" },
-	{ value: "planning", label: "Planning" },
 	{ value: "overview", label: "Overview" },
 	{ value: "reports", label: "Reports" },
 ] as const;
