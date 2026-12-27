@@ -104,4 +104,8 @@ Rule: on every page but the workspace Board, List and Timeline, a task with a ke
 3. The comment of `SubtaskRows` no longer names a detail page. The routes `/tracker`, `/tracker/p/:id` and `/tracker/:key` stay as redirects. A search for `/tracker/` in product code finds only those redirects and API paths.
 4. Browser: a task on Team and one in the Inbox open the drawer (the rest of AC1).
 
+- 2026-12-27 C3 plan round 1 BLOCKED: `planning-epics.e2e.mjs` expects the Epic drawer to be gone after a task was opened from it; `AppLayout.test.tsx` renders `/tracker/p1` in a second place; the file limit.
+- 2026-12-27 e2e on a production build and a throwaway database, before C3. All pass in estimates, sprints, subtasks, convert (3 files), focus-picker, custom-columns, my-work-status, collaboration and card-details-reveal. Only expectations of the old page fail: `board-filters` (2 of 22 tests), `timeline` (1 of 6), `dashboard-item-titles` (4 of 4), `planning-epics` (2 of 7).
+- 2026-12-27 Paused before C3 at 87 changed files. C3 needs 5 more (`AppHeader` and those 4 e2e files), 92 in all, and `form-controls-audit.md` still names the old page; this passes the limit of 90. Asked the user. Subagents used: 7 of 18.
+
 ## Amendments
