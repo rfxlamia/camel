@@ -20,10 +20,10 @@ They read and edit a task from Planning, a project, Workload, Search or Inbox wi
 | AC2 | The drawer has an X and no Back button. X, Escape and the browser's Back button each close it. | PASS | `npm run test --workspace=client -- src/layout src/shared/taskLink.test.tsx src/features/tracker/EpicDrawer …` 312 passed @ 61cc0293 |
 | AC3 | After closing, the page and context it was opened from are shown, including an open Epic drawer; one more browser Back leaves that page instead of doing nothing. | PASS | `npm run test --workspace=client -- src/layout src/shared/taskLink.test.tsx src/features/tracker/EpicDrawer …` 312 passed @ 61cc0293 |
 | AC4 | Opening a Subtask, parent or dependency inside the drawer replaces its content and leaves the page underneath alone. | PASS | `npm run test --workspace=client -- src/layout src/shared/taskLink.test.tsx src/features/tracker/EpicDrawer …` 312 passed @ 61cc0293 |
-| AC5 | The drawer shows checklist, images and comments of a Task that has a column. | FAILING | |
+| AC5 | The drawer shows checklist, images and comments of a Task that has a column. | PASS | `TaskDetail.test.tsx` "Sections of 7/42" for a column task; seen in the browser on PD-1 @ d91047a5 |
 | AC6 | Closing the drawer, or leaving it another way inside the app, with an unsaved draft asks first. "Keep editing" keeps drawer and text; "Discard changes" closes. | PASS | `npm run test --workspace=client -- src/layout src/shared/taskLink.test.tsx src/features/tracker/EpicDrawer …` 312 passed @ 61cc0293 |
 | AC7 | The full-page detail no longer exists. `/tracker/:key` (hash kept) opens that task in the drawer over the Board, an old project or index link still redirects as before, and a refresh or a shared `?task=<key>` link opens the drawer. No product code links to `/tracker/...`. | FAILING | |
-| AC8 | Pickers, dialogs, image upload and toasts of the task work inside the drawer, at desktop width and at 375px without horizontal scroll. Escape closes only the topmost layer (picker, popover, dialog), then the drawer. | FAILING | |
+| AC8 | Pickers, dialogs, image upload and toasts of the task work inside the drawer, at desktop width and at 375px without horizontal scroll. Escape closes only the topmost layer (picker, popover, dialog), then the drawer. | PASS | `ModalDialog.layers.test.tsx`; browser at 1477 and 375px: every picker, upload, error toast and Escape inside the drawer, `scrollWidth` = `clientWidth` @ d91047a5 |
 
 Out of scope: the workspace Board's card panel, the My Work sheet, the `/api/.../tracker/...` endpoints, `Tracker*` file names.
 
@@ -32,7 +32,7 @@ Out of scope: the workspace Board's card panel, the My Work sheet, the `/api/...
 | # | Scope | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
 | C1a | The drawer replaces the page: shell over any page (`?task=`), URL and history, leave question, `/tracker/:key` redirects to it; opened from Planning and the Epic drawer | AC2, AC3, AC4, AC6 | AC1, AC7 | DONE | 61cc0293 |
-| C1b | What the task needs inside the drawer: checklist, images and comments for column tasks, popovers, toasts, Escape, container layout | AC5, AC8 | | IN_PROGRESS | |
+| C1b | What the task needs inside the drawer: checklist, images and comments for column tasks, popovers, toasts, Escape, container layout | AC5, AC8 | | DONE | d91047a5 |
 | C2 | Every other link: project views, Board, Workload, Inbox, Search, Starred, Focus, My Work | AC1 | AC7 | TODO | |
 | C3 | Leftovers of the page and e2e | AC7 | | TODO | |
 
@@ -74,5 +74,8 @@ Round 1 BLOCKED: the inline label picker portals to `document.body` too; a cance
 3. **Portals.** `ImageUploadPopover` and the inline variant of `TrackerPropertyPicker` render into the trigger's closest `dialog`, else `document.body`, as `TrackerPlanningMenu.tsx:88` does. Tests: both are inside the dialog; without one, in the body.
 4. **Toasts.** `TaskDrawer` renders `ToastHost` inside its dialog and `AppLayout` leaves its own out while the drawer shows. Test: one toast with the drawer open, one with it closed.
 5. **Layout.** The drawer is as wide as the viewport up to 50rem, so the `lg:` classes of `TaskDetail`, `TrackerDetailRail` and `TrackerProperties`, which nothing else uses, become `md:`. No containers. Browser check at 1477px and 375px: every picker opened, upload, toast, focus dialog over the content, no horizontal scroll.
+
+- 2026-12-27 C1b plan round 2 APPROVED (5 warnings, all taken: `md:px-6` dropped, on a phone a property panel opens below its row, `stopPropagation` before the `defaultPrevented` check, draft flag ends on unmount, one guard).
+- 2026-12-27 C1b DONE d91047a5. Verify: 806 + 2225 focused client tests, 3 expectations of the old behaviour updated and re-run green; `make check` passed.
 
 ## Amendments
