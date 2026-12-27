@@ -67,10 +67,12 @@ Amended after review round 1 (BLOCKED: 3 CRITICAL):
 
 ### C1b plan
 
-1. `TaskDetail` shows `SubtaskCardSections` (checklist, images, comments) for every item with `source === "board"`, not only for Subtasks and archived Tasks; its comment is corrected.
-2. `ModalDialog` leaves an Escape alone that a layer inside already took (`event.defaultPrevented`), as `TrackerPropertyPicker` asks of its owners; it still stops the key from reaching a dialog below. Tests: Escape in an open property picker closes only the picker, the next one the drawer.
-3. `ImageUploadPopover` renders into the anchor's closest `dialog`, or `document.body` without one: a body portal is inert and hidden under a native modal. `FocusSwitchDialog` and the image preview, which listen on their own, are checked for the same Escape and fixed only if they fail.
-4. `TaskDrawer` renders `ToastHost` inside its dialog, because the app's own sits behind the backdrop; `AppLayout` leaves its own out while the drawer is open, so a toast shows and is announced once.
-5. The two-column classes of `TaskDetail`, `TrackerDetailRail` and `TrackerProperties` (`lg:`, `md:`) become container variants (`@min-[48rem]/task:`) of the drawer. Browser check at 1477px and 375px: pickers, upload, toast, no horizontal scroll.
+Round 1 BLOCKED: the inline label picker portals to `document.body` too; a cancelled file chooser would close the drawer; Escape with focus on an option of an open picker would close the drawer. All warnings taken as well. Round 2 plan, each step with its test first:
+
+1. **Sections.** `TaskDetail` shows `SubtaskCardSections` for every item with `source === "board"`; the comments that say otherwise are corrected. A comment that was started counts as an unsaved draft (AC6): `CommentComposer` reports whether it holds text or images through an optional `onDraftChange`, passed on by `CommentsSection` and `SubtaskCardSections`; `TaskDetail` mounts `TaskLeaveGuard` for it as for its own fields. Not covered: the one-line "add" inputs of the checklist and Subtasks. Tests: a column task shows the sections; a started comment asks before closing, a posted one does not.
+2. **Only the topmost layer closes.** `ModalDialog` ignores a `defaultPrevented` Escape, and a `cancel` whose target is not the dialog itself (it bubbles from a file input). `TrackerPropertyPicker` handles Escape on its root while open, not only in its search box. `FocusSwitchDialog` listens in the capture phase and stops the keys it handles. Tests: one per case, inside a `ModalDialog`.
+3. **Portals.** `ImageUploadPopover` and the inline variant of `TrackerPropertyPicker` render into the trigger's closest `dialog`, else `document.body`, as `TrackerPlanningMenu.tsx:88` does. Tests: both are inside the dialog; without one, in the body.
+4. **Toasts.** `TaskDrawer` renders `ToastHost` inside its dialog and `AppLayout` leaves its own out while the drawer shows. Test: one toast with the drawer open, one with it closed.
+5. **Layout.** The drawer is as wide as the viewport up to 50rem, so the `lg:` classes of `TaskDetail`, `TrackerDetailRail` and `TrackerProperties`, which nothing else uses, become `md:`. No containers. Browser check at 1477px and 375px: every picker opened, upload, toast, focus dialog over the content, no horizontal scroll.
 
 ## Amendments
