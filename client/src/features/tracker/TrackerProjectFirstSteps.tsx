@@ -38,7 +38,7 @@ export function TrackerProjectFirstSteps({
 				</ol>
 			</div>
 			<p className="mt-3 text-muted text-sm">
-				Board, List and Timeline are all there whenever you need them.
+				Planning, Board and Timeline are all there whenever you need them.
 			</p>
 			<div className="mt-4 flex flex-wrap justify-end gap-2">
 				<button type="button" onClick={onDone} className={secondaryButtonClass}>

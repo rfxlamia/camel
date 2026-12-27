@@ -116,6 +116,6 @@ describe("TrackerDefaultViewSetting", () => {
 			[...select.querySelectorAll("option")].map(
 				(option) => option.textContent,
 			),
-		).toEqual(["Planning", "Board", "List", "Timeline", "Overview", "Reports"]);
+		).toEqual(["Planning", "Board", "Timeline", "Overview", "Reports"]);
 	});
 });

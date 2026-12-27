@@ -24,7 +24,7 @@ vi.mock("driver.js", async (importOriginal) => {
 
 import { TrackerProjectTour } from "./TrackerProjectTour";
 
-const TITLES = ["Four views of one project", "Phases", "Project settings"];
+const TITLES = ["Project views", "Phases", "Project settings"];
 
 function Host({
 	running = true,
@@ -114,7 +114,7 @@ describe("TrackerProjectTour", () => {
 		const { onEnd } = renderTour();
 		const popover = await atStep(1);
 		expect(popover.contains(document.activeElement)).toBe(true);
-		expect(popover.textContent).toMatch(/Board.*List.*Timeline/);
+		expect(popover.textContent).toMatch(/Planning.*Board.*Timeline/);
 		// Keyboard and pointer cannot use the control behind the tour.
 		expect(
 			document
@@ -123,7 +123,7 @@ describe("TrackerProjectTour", () => {
 		).toBe(true);
 		press("ArrowRight");
 		expect((await atStep(2)).textContent).toMatch(
-			/phases in the List, or on the Timeline for a key date/,
+			/phases in Planning, or on the Timeline for a key date/,
 		);
 		press("ArrowRight");
 		await atStep(3);
@@ -184,7 +184,7 @@ describe("TrackerProjectTour", () => {
 		renderTour({ phases: false });
 		await atStep(1);
 		press("ArrowRight");
-		expect((await atStep(2)).textContent).toMatch(/phases in the List/);
+		expect((await atStep(2)).textContent).toMatch(/phases in Planning/);
 		press("ArrowRight");
 		await atStep(3);
 	});

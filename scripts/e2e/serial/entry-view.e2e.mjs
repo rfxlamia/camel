@@ -63,7 +63,11 @@ async function shows(id, view) {
 	);
 	await page
 		.getByRole("group", { name: "View" })
-		.getByRole("button", { name: view, exact: true, pressed: true })
+		.getByRole("button", {
+			name: view === "List" ? "Planning" : view,
+			exact: true,
+			pressed: true,
+		})
 		.waitFor();
 }
 

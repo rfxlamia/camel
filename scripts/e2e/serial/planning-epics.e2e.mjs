@@ -277,8 +277,10 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 	});
 
 	await t.test("group and filter by Epic, also after a reload", async () => {
-		await pickView("List");
-		await page.getByRole("button", { name: "By Epic", exact: true }).click();
+		await pickView("Planning");
+		await page
+			.getByRole("combobox", { name: "Group by", exact: true })
+			.selectOption("epic");
 		const group = (name) => page.getByTestId(`phase-${name}`);
 		const checkoutGroup = group(`${checkout.key} ${CHECKOUT}`);
 		await checkoutGroup.getByText(FORM, { exact: true }).waitFor();

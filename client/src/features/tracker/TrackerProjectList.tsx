@@ -1,3 +1,5 @@
+import { ListEditorContext } from "./ListRow";
+import { StaticTrackerRow } from "./TrackerPhaseSectionRows";
 import { TrackerProjectEpicList } from "./TrackerProjectEpicList";
 import TrackerProjectPhaseList from "./TrackerProjectPhaseList";
 import type { TrackerProject } from "./trackerTypes";
@@ -38,6 +40,28 @@ export function TrackerProjectList({
 	if (filtered && items.length === 0 && data.projectItems.length > 0) {
 		return null;
 	}
+	if (grouping === "none")
+		return (
+			<ListEditorContext.Provider value={data.editors}>
+				<div className="flex flex-col gap-1 px-4 pb-4 md:px-6">
+					{items.map((item) => (
+						<StaticTrackerRow key={item.key} item={item} />
+					))}
+					{!items.length && <p className="text-muted">No tasks yet.</p>}
+					{epic?.state !== "done" && (
+						<button
+							type="button"
+							className="self-start px-2 py-1 text-accent"
+							onClick={() =>
+								onAddTask(null, typeof filter === "number" ? filter : undefined)
+							}
+						>
+							+ Add task
+						</button>
+					)}
+				</div>
+			</ListEditorContext.Provider>
+		);
 	if (grouping === "epic") {
 		return (
 			<TrackerProjectEpicList

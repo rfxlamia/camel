@@ -24,7 +24,8 @@ export function TrackerDefaultViewSetting({
 	busy,
 	onChange,
 }: Props) {
-	const view = parseProjectView(value) ?? "list";
+	const saved = parseProjectView(value);
+	const view = !saved || saved === "list" ? "planning" : saved;
 
 	if (readOnly) {
 		return (

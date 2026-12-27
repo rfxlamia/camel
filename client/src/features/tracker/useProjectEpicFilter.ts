@@ -13,7 +13,7 @@ import type { ProjectEpics } from "./useProjectEpics";
 
 /** One Epic's id, or the Tasks that have none. */
 export type EpicFilter = IdFilter;
-export type ListGrouping = "phase" | "epic";
+export type ListGrouping = "phase" | "epic" | "none";
 
 /** True when a Task passes the filter; a missing filter passes all. */
 export const matchesEpic = (
@@ -30,6 +30,7 @@ export function useProjectEpicFilter(
 	{ items, itemsByPhase }: ProjectTasks,
 ) {
 	const [searchParams, setParams] = useUrlParams();
+	const group = searchParams.get("group");
 	const asked = parseIdFilter(searchParams.get("epic"));
 	const epic: TrackerEpic | undefined = epics.find(({ id }) => id === asked);
 	// An Epic that is gone filters nothing; until the list is here, trust the id.
@@ -49,11 +50,14 @@ export function useProjectEpicFilter(
 		newTaskEpicId: newTaskEpicId(filter, epics),
 		setFilter: (next: EpicFilter | null) =>
 			setParams({ epic: next === null ? null : String(next) }),
-		grouping: (searchParams.get("group") === "epic"
-			? "epic"
+		grouping: (group === "epic" || group === "none"
+			? group
 			: "phase") as ListGrouping,
-		setGrouping: (next: ListGrouping) =>
-			setParams({ group: next === "epic" ? "epic" : null }),
+		setGrouping: (next: ListGrouping | "sprint") =>
+			setParams({
+				view: next === "sprint" ? "planning" : "list",
+				group: next === "epic" || next === "none" ? next : null,
+			}),
 		...shown,
 	};
 }

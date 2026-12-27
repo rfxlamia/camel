@@ -86,11 +86,19 @@ const openPlanning = async () => {
 	await navigate(`/projects/${project.id}?view=planning`);
 	await group(page, NONE).waitFor();
 };
-const pickView = (name) =>
-	page
+const pickView = async (name) => {
+	await page
 		.getByRole("group", { name: "View" })
-		.getByRole("button", { name, exact: true })
+		.getByRole("button", {
+			name: name === "List" ? "Planning" : name,
+			exact: true,
+		})
 		.click();
+	if (name === "List")
+		await page
+			.getByRole("combobox", { name: "Group by", exact: true })
+			.selectOption("phase");
+};
 
 const button = (name) => page.getByRole("button", { name, exact: true });
 /** Chooses an entry of a sprint's menu. */

@@ -33,9 +33,9 @@ export function startProjectTour(
 			{
 				element: '[data-tour="views"]',
 				popover: {
-					title: "Four views of one project",
+					title: "Project views",
 					description:
-						"Use the Board to move work, the List to group it by phase, the Timeline to see the dates and Planning to plan tasks and filter them by Epic.",
+						"Use Planning to group tasks by sprint, Epic or phase, the Board to move work and the Timeline to see dates.",
 				},
 			},
 			{
@@ -44,7 +44,7 @@ export function startProjectTour(
 					title: "Phases",
 					description: `${
 						canManage ? "Add" : "Owners, Admins and this project's managers add"
-					} phases in the List, or on the Timeline for a key date as a one-day phase, when the work needs a schedule.`,
+					} phases in Planning, or on the Timeline for a key date as a one-day phase, when the work needs a schedule.`,
 				},
 			},
 			{

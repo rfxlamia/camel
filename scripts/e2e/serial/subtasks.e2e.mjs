@@ -85,11 +85,19 @@ async function navigate(path) {
 	}, path);
 }
 
-const pickView = (name) =>
-	page
+const pickView = async (name) => {
+	await page
 		.getByRole("group", { name: "View" })
-		.getByRole("button", { name, exact: true })
+		.getByRole("button", {
+			name: name === "List" ? "Planning" : name,
+			exact: true,
+		})
 		.click();
+	if (name === "List")
+		await page
+			.getByRole("combobox", { name: "Group by", exact: true })
+			.selectOption("phase");
+};
 
 const dialog = (name) => page.getByRole("dialog", { name, exact: true });
 

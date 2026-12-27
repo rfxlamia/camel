@@ -1173,7 +1173,7 @@ test("a project Board shares columns and moves with Tasks, and places nothing by
 		await at(projectBoard);
 		await pressed("Board");
 		await goInApp(`/projects/${projectId}?view=list`);
-		await pressed("List");
+		await pressed("Planning");
 		await viewButton("Board").click();
 		await at(projectBoard);
 
@@ -1218,8 +1218,13 @@ test("a project Board shares columns and moves with Tasks, and places nothing by
 			["List", page.getByTestId(`tracker-row-${cardKey}`)],
 			["Board", inColumn(from, LABELED_TITLE)],
 		]) {
-			await viewButton(view).click();
-			await pressed(view);
+			const tab = view === "List" ? "Planning" : view;
+			await viewButton(tab).click();
+			await pressed(tab);
+			if (view === "List")
+				await page
+					.getByRole("combobox", { name: "Group by", exact: true })
+					.selectOption("phase");
 			await content.waitFor();
 		}
 		await inColumn("Unplaced", UNPLACED_TITLE).waitFor();
@@ -1255,7 +1260,10 @@ test("a project Board shares columns and moves with Tasks, and places nothing by
 		const moved = row(await projectRows());
 		assert.equal(moved.columnId, toId, "the move is saved under the same key");
 		assert.notEqual(moved.status, row(before).status);
-		await viewButton("List").click();
+		await viewButton("Planning").click();
+		await page
+			.getByRole("combobox", { name: "Group by", exact: true })
+			.selectOption("phase");
 		await page
 			.getByRole("button", {
 				name: `Status for ${cardKey}: ${moved.status}`,

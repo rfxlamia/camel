@@ -49,10 +49,28 @@ export function TrackerProjectToolbar({
 					<SegmentedControl
 						label="View"
 						options={[...PROJECT_VIEW_OPTIONS]}
-						value={view}
+						value={view === "list" ? "planning" : view}
 						onChange={onViewChange}
 					/>
 				</div>
+				{(view === "list" || view === "planning") && (
+					<Select
+						variant="toolbar"
+						aria-label="Group by"
+						className="w-44 max-w-full"
+						value={view === "planning" ? "sprint" : grouping}
+						onChange={(e) =>
+							setGrouping(e.target.value as Parameters<typeof setGrouping>[0])
+						}
+					>
+						<option value="sprint">
+							{sprintFilter.enabled ? "By sprint" : "Open tasks"}
+						</option>
+						<option value="epic">By Epic</option>
+						<option value="phase">By phase</option>
+						<option value="none">No grouping</option>
+					</Select>
+				)}
 				{showsTasks && offersFilter && (
 					<Select
 						variant="toolbar"
@@ -95,17 +113,6 @@ export function TrackerProjectToolbar({
 							</option>
 						))}
 					</Select>
-				)}
-				{view === "list" && (offersFilter || grouping === "epic") && (
-					<SegmentedControl
-						label="Group by"
-						options={[
-							{ value: "phase", label: "By phase" },
-							{ value: "epic", label: "By Epic" },
-						]}
-						value={grouping}
-						onChange={setGrouping}
-					/>
 				)}
 			</div>
 			{showsTasks && filtered && hasTasks && items.length === 0 && (

@@ -380,7 +380,7 @@ describe("TrackerProjectPresetDialog first steps", () => {
 			"We schedule phases",
 			"Waterfall",
 			[
-				"Add your phases in the List and give them dates.",
+				"Add your phases in Planning and give them dates.",
 				"Add one-day phases on the Timeline for key dates and check the schedule.",
 			],
 		],
@@ -388,7 +388,7 @@ describe("TrackerProjectPresetDialog first steps", () => {
 			"We combine phases and cycles",
 			"Hybrid",
 			[
-				"Add your phases in the List and check them on the Timeline.",
+				"Add your phases in Planning and check them on the Timeline.",
 				FIRST_SPRINT,
 			],
 		],

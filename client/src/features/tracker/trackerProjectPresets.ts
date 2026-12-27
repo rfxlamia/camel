@@ -48,7 +48,7 @@ export const PROJECT_PRESETS: readonly ProjectPreset[] = [
 		name: "Waterfall",
 		sprintsEnabled: false,
 		steps: [
-			"Add your phases in the List and give them dates.",
+			"Add your phases in Planning and give them dates.",
 			"Add one-day phases on the Timeline for key dates and check the schedule.",
 		],
 	},
@@ -58,11 +58,11 @@ export const PROJECT_PRESETS: readonly ProjectPreset[] = [
 		name: "Hybrid",
 		sprintsEnabled: true,
 		steps: [
-			"Add your phases in the List and check them on the Timeline.",
+			"Add your phases in Planning and check them on the Timeline.",
 			"Move the tasks for this cycle forward on the Board.",
 		],
 		sprintSteps: [
-			"Add your phases in the List and check them on the Timeline.",
+			"Add your phases in Planning and check them on the Timeline.",
 			FIRST_SPRINT,
 		],
 	},

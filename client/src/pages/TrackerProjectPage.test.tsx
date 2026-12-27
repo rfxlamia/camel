@@ -2072,7 +2072,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 		const view = screen.getByRole("group", { name: "View" });
 		expect(
 			within(view)
-				.getByRole("button", { name: "List" })
+				.getByRole("button", { name: "Planning" })
 				.getAttribute("aria-pressed"),
 		).toBe("true");
 		const timeline = within(view).getByRole("button", { name: "Timeline" });
@@ -2084,7 +2084,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 			}),
 		).toBeTruthy();
 		expect(document.activeElement).toBe(timeline);
-		fireEvent.click(within(view).getByRole("button", { name: "List" }));
+		fireEvent.click(within(view).getByRole("button", { name: "Planning" }));
 		expect(screen.queryByRole("button", { name: /CA-1 Survey: Dec/ })).toBe(
 			null,
 		);
@@ -2178,12 +2178,11 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		expect(viewButtons().map((button) => button.textContent)).toEqual([
 			"Planning",
 			"Board",
-			"List",
 			"Timeline",
 			"Overview",
 			"Reports",
 		]);
-		expect(pressed()).toEqual(["List"]);
+		expect(pressed()).toEqual(["Planning"]);
 		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
 	});
 
@@ -2280,7 +2279,7 @@ describe("TrackerProjectPage Board view (#480)", () => {
 	it("falls back to List for a view it does not know", async () => {
 		render(<TrackerProjectPage />, ["/projects/1?view=sprint"]);
 		await screen.findByTestId("phase-Persiapan");
-		expect(pressed()).toEqual(["List"]);
+		expect(pressed()).toEqual(["Planning"]);
 	});
 
 	it("keeps the view in the URL and the focus on the clicked button", async () => {
@@ -2296,7 +2295,7 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			["/projects/1"],
 		);
 		await screen.findByTestId("phase-Persiapan");
-		const [, board, list, timeline] = viewButtons();
+		const [planning, board, timeline] = viewButtons();
 		board.focus();
 		fireEvent.click(board);
 		expect(await screen.findByRole("region", { name: "Ready" })).toBeTruthy();
@@ -2304,7 +2303,8 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		expect(document.activeElement).toBe(board);
 		fireEvent.click(timeline);
 		expect(search()).toBe("?view=timeline");
-		fireEvent.click(list);
+		fireEvent.click(planning);
+		groupBy("phase");
 		expect(search()).toBe("?view=list");
 		expect(screen.queryByRole("region", { name: "Ready" })).toBeNull();
 		expect(await screen.findByTestId("phase-Persiapan")).toBeTruthy();
@@ -2605,13 +2605,25 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		});
 	});
 
-	it("groups the List by phase or by Epic, with a group for tasks without one", async () => {
+	it("opens legacy List links inside Planning and switches to flat and sprint layouts", async () => {
+		open("/projects/1?view=list&group=epic");
+		await screen.findByTestId("phase-CA-90 Checkout");
+		expect(
+			screen.getByRole("button", { name: "Planning", pressed: true }),
+		).toBeTruthy();
+		groupBy("none");
+		expect(shownTasks()).toEqual(ALL);
+		expect(screen.queryByTestId("phase-CA-90 Checkout")).toBeNull();
+		groupBy("sprint");
+		expect(search()).toBe("?view=planning");
+	});
+	it("groups Planning by phase or by Epic, with a group for tasks without one", async () => {
 		open("/projects/1");
 		await filterField();
 		expect(screen.getByTestId("phase-Persiapan")).toBeTruthy();
-		const grouping = within(screen.getByRole("group", { name: "Group by" }));
-		fireEvent.click(grouping.getByRole("button", { name: "By Epic" }));
-		expect(search()).toBe("?group=epic");
+
+		groupBy("epic");
+		expect(search()).toBe("?view=list&group=epic");
 		const group = (name: string) => within(screen.getByTestId(`phase-${name}`));
 		expect(group("CA-90 Checkout").getByText("Pay form")).toBeTruthy();
 		expect(group("CA-90 Checkout").getByText("Receipt")).toBeTruthy();
@@ -2619,8 +2631,8 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		expect(group("CA-91 Dark theme").getByText("Night mode")).toBeTruthy();
 		expect(group("No Epic").getByText("Loose")).toBeTruthy();
 		expect(screen.queryByTestId("phase-Persiapan")).toBeNull();
-		fireEvent.click(grouping.getByRole("button", { name: "By phase" }));
-		expect(search()).toBe("");
+		groupBy("phase");
+		expect(search()).toBe("?view=list");
 		expect(screen.getByTestId("phase-Persiapan")).toBeTruthy();
 	});
 
@@ -2744,20 +2756,21 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 			"Selected Epic",
 		);
 		await screen.findByText("Couldn't load this project's Epics.");
-		fireEvent.click(screen.getByRole("button", { name: "By phase" }));
+		groupBy("phase");
 		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
 	});
 
-	it("offers neither control without Epics, but a way out of the grouping", async () => {
+	it("keeps grouping available without Epics", async () => {
 		apiMock.listTrackerEpics.mockResolvedValue({ epics: [] });
 		const first = open("/projects/1");
 		await screen.findByTestId("phase-Persiapan");
 		expect(screen.queryByLabelText("Filter by Epic")).toBeNull();
-		expect(screen.queryByRole("group", { name: "Group by" })).toBeNull();
+		expect(screen.getByRole("combobox", { name: "Group by" })).toBeTruthy();
 		first.unmount();
 		open("/projects/1?group=epic");
-		fireEvent.click(await screen.findByRole("button", { name: "By phase" }));
-		expect(search()).toBe("");
+		await screen.findByRole("combobox", { name: "Group by" });
+		groupBy("phase");
+		expect(search()).toBe("?view=list");
 	});
 
 	it("says that nothing matches and offers a way out", async () => {
@@ -2781,7 +2794,7 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		await filterBy("40");
 		expect(grips()).toEqual([]);
 		await filterBy("");
-		fireEvent.click(screen.getByRole("button", { name: "By Epic" }));
+		groupBy("epic");
 		expect(grips()).toEqual([]);
 	});
 
@@ -2795,7 +2808,7 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		expect(
 			screen.queryByRole("button", { name: "Add task to CA-91 Dark theme" }),
 		).toBeNull();
-		fireEvent.click(screen.getByRole("button", { name: "By phase" }));
+		groupBy("phase");
 		await filterBy("41");
 		expect(
 			screen.queryByRole("button", { name: "Add task to Persiapan" }),
@@ -2972,7 +2985,8 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 		).toEqual(["/projects/1?sprint=61&view=board&task=CA-2"]);
 		view("Planning");
 		expect(screen.queryByLabelText("Filter by sprint")).toBeNull();
-		view("List");
+		view("Planning");
+		groupBy("phase");
 		const url = `/projects/1${search()}`;
 		first.unmount();
 		open(url);
@@ -3053,7 +3067,8 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 		expect(group("No sprint")).toBeNull();
 		// The ended sprints are loaded anew for a project without planning.
 		await waitFor(() => expect(history()).toBeTruthy());
-		view("List");
+		view("Planning");
+		groupBy("phase");
 		expect(shownTasks()).toEqual(ALL);
 		expect(screen.queryByLabelText("Filter by sprint")).toBeNull();
 
@@ -3168,8 +3183,9 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 					),
 				).toBeTruthy(),
 			);
-			for (const name of ["List", "Timeline"]) {
+			for (const name of ["Planning", "Timeline"]) {
 				view(name);
+				if (name === "Planning") groupBy("phase");
 				await filterBy("62");
 				unfold();
 				expect(both(), name).toEqual(["Pay form", "Validate the card"]);
@@ -3686,7 +3702,6 @@ describe("TrackerProjectPage project settings", () => {
 		for (const name of [
 			"Planning",
 			"Board",
-			"List",
 			"Timeline",
 			"Overview",
 			"Reports",
@@ -3791,7 +3806,7 @@ describe("TrackerProjectPage project settings", () => {
 		});
 		render(<TrackerProjectPage />, ["/projects/1?view=list"]);
 		const dialog = await openSettings();
-		expect(viewSelect(dialog).value).toBe("list");
+		expect(viewSelect(dialog).value).toBe("planning");
 		fireEvent.change(viewSelect(dialog), { target: { value: "board" } });
 		await waitFor(() => expect(viewSelect(dialog).value).toBe("board"));
 		expect(mockUpdateSettings).toHaveBeenCalledWith(7, 1, {
@@ -3809,7 +3824,7 @@ describe("TrackerProjectPage project settings", () => {
 		const dialog = await openSettings();
 		fireEvent.change(viewSelect(dialog), { target: { value: "timeline" } });
 		expect((await dialog.findByRole("alert")).textContent).toContain(reason);
-		expect(viewSelect(dialog).value).toBe("list");
+		expect(viewSelect(dialog).value).toBe("planning");
 	});
 
 	it("shows the default view as text to people who cannot manage (#471)", async () => {
@@ -4078,7 +4093,7 @@ describe("TrackerProjectPage project settings", () => {
 	});
 
 	describe("tour", () => {
-		const FIRST = "Four views of one project";
+		const FIRST = "Project views";
 		const popover = () => document.querySelector(".driver-popover");
 		const settle = () => act(() => new Promise((done) => setTimeout(done, 30)));
 		const press = (key: string) => {
@@ -4140,8 +4155,8 @@ describe("TrackerProjectPage project settings", () => {
 			// It tells only people who can add them to do so.
 			expect(popover()?.textContent).toContain(
 				canManage
-					? "Add phases in the List"
-					: "Owners, Admins and this project's managers add phases in the List",
+					? "Add phases in Planning"
+					: "Owners, Admins and this project's managers add phases in Planning",
 			);
 			press("ArrowRight");
 			await waitFor(() =>
@@ -4507,3 +4522,9 @@ describe("Subtasks in a project's List (#476)", () => {
 		expect(screen.queryByRole("link", { name: /CA-5 Copy/ })).toBeNull();
 	});
 });
+
+function groupBy(value: string) {
+	fireEvent.change(screen.getByRole("combobox", { name: "Group by" }), {
+		target: { value },
+	});
+}
