@@ -48,3 +48,14 @@ make test-focused WORKSPACE=client FILE=src/features/tracker/<suite>.test.tsx an
       Tests  39 passed (39)
 Feature module check passed.
 Scope: three approved chunks. All three ACs passed targeted tests. make typecheck passed.
+
+### C4 DONE 4292a069, H1 approved round 1, advances AC2
+Full gate: 11 failed | 4365 passed, missing PlanningFields during isolated dialog tests.
+- Wrap the isolated TrackerSprintsPanel harness in TrackerSprintEndDialog.test.tsx in PlanningFields.Provider with its workspace, empty members and existing reload mock.
+- Keep all dialog, live update and movement assertions intact, no production changes.
+- Run focused dialog tests, make check and full test gate.
+make test-focused WORKSPACE=client FILE=src/features/tracker/<suite>.test.tsx and make check
+ ✓ src/features/tracker/TrackerSprintEndDialog.test.tsx (11 tests) 429ms
+      Tests  11 passed (11)
+Feature module check passed.
+
