@@ -252,6 +252,9 @@ it("retains ended sprint and baseline records by id with planning off", async ()
 	expect((await screen.findAllByText("Deleted item")).length).toBe(2);
 	expect(api.getSprintProgress).not.toHaveBeenCalled();
 	expect(screen.getByText("Sprint trends")).toBeTruthy();
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Timeline options" }),
+	);
 	fireEvent.change(
 		await screen.findByRole("combobox", { name: "Compare with" }),
 		{ target: { value: "1" } },

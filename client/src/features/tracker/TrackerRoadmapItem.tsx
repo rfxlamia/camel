@@ -39,7 +39,7 @@ export function TrackerRoadmapItem({
 		<>
 			<StatusGlyph size={16} spec={statusFor(row)} toneClass={toneClass} />
 			<span
-				className={`min-w-0 flex-1 truncate font-normal text-[13px] ${row.item.status.category === "completed" ? "text-neutral-600" : "text-neutral-900"}`}
+				className={`min-w-0 flex-1 truncate font-normal text-[0.8125rem] ${row.item.status.category === "completed" ? "text-neutral-600" : "text-neutral-900"}`}
 			>
 				{row.item.title}
 			</span>
