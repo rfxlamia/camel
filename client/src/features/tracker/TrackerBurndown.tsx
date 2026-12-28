@@ -181,7 +181,7 @@ export function BurndownBody({
 	if (reportView && slots) {
 		return slots({
 			chart: (
-				<div className="flex min-w-0 flex-col gap-3">
+				<div className="flex min-w-0 flex-1 flex-col gap-3">
 					{!earlyLabelShown && figures.endedEarly && (
 						<p className="font-semibold text-content text-sm">
 							Ended early, planned to end {dayLabel(figures.plannedEndDate)}
@@ -196,12 +196,12 @@ export function BurndownBody({
 					{figures.days.length >= 2 && (
 						<h2 className="flex min-h-10 items-center gap-2">
 							Remaining work
-							<span className="text-sm font-normal text-label">
-								{figures.unit === "time" ? "Hours" : "Tasks"}
-							</span>
+							{figures.unit === "time" && (
+								<span className="text-sm font-normal text-label">Hours</span>
+							)}
 						</h2>
 					)}
-					<Suspense fallback={<div className="h-44" />}>
+					<Suspense fallback={<div className="h-44 flex-1" />}>
 						<Chart reportView data={figures} sprintName={sprintName} />
 					</Suspense>
 				</div>

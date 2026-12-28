@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { MetricsHistoryBucket } from "../../types";
+import { ColumnBars } from "./ColumnBars";
 
 const weekLabel = new Intl.DateTimeFormat("en-US", {
 	month: "short",
@@ -12,7 +13,10 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 	const peak = Math.max(0, ...visible.map((week) => week.throughput));
 	const total = visible.reduce((sum, week) => sum + week.throughput, 0);
 	return (
-		<section className="min-w-0" aria-label="Completion trend">
+		<section
+			className="flex min-w-0 flex-1 flex-col"
+			aria-label="Completion trend"
+		>
 			<div className="flex min-h-10 flex-wrap items-center justify-between gap-2">
 				<h2>Completion trend</h2>
 				{weeks.length > 4 && (
@@ -50,40 +54,22 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 						{total} {total === 1 ? "task" : "tasks"} completed in{" "}
 						{visible.length} {visible.length === 1 ? "week" : "weeks"}
 					</p>
-					<ol
-						aria-label="Tasks completed by week starting date"
-						className="mt-4 flex gap-3"
-					>
-						{visible.map(({ weekStart, throughput }) => {
-							const date = weekLabel.format(new Date(weekStart));
-							return (
-								<li
-									key={weekStart}
-									className="flex min-w-0 flex-1 flex-col items-center gap-1.5 tabular-nums"
-								>
-									<span className="font-semibold">{throughput}</span>
-									<div className="flex h-36 w-full items-end rounded-md bg-subtle">
-										<div
-											aria-hidden
-											className="w-full rounded-md bg-[var(--chart-throughput)]"
-											style={{
-												height: throughput
-													? `${Math.max(4, (throughput / peak) * 144)}px`
-													: 0,
-											}}
-										/>
-									</div>
-									<time className="text-sm text-label" dateTime={weekStart}>
-										<span className="sr-only">
-											{" "}
-											tasks completed for week starting{" "}
-										</span>
-										{date}
-									</time>
-								</li>
-							);
-						})}
-					</ol>
+					<ColumnBars
+						label="Tasks completed by week starting date"
+						columns={visible.map(({ weekStart, throughput }) => ({
+							key: weekStart,
+							value: throughput,
+							foot: (
+								<time dateTime={weekStart}>
+									<span className="sr-only">
+										{" "}
+										tasks completed for week starting{" "}
+									</span>
+									{weekLabel.format(new Date(weekStart))}
+								</time>
+							),
+						}))}
+					/>
 				</>
 			)}
 		</section>

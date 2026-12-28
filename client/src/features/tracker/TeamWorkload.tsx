@@ -123,16 +123,6 @@ export function TeamWorkload({ workspaceId, projectId, members }: Props) {
 				<p className="text-muted">No assigned open items.</p>
 			) : (
 				<>
-					<div className="mb-2 flex flex-wrap gap-x-4 text-sm text-neutral-700">
-						<span className="flex items-center gap-2">
-							<i className="size-2 rounded-full bg-[var(--chart-wip)]" />
-							In progress
-						</span>
-						<span className="flex items-center gap-2">
-							<i className="size-2 rounded-full bg-neutral-300" />
-							Not started
-						</span>
-					</div>
 					<ul>
 						{members.map((m) => {
 							const open = selected?.id === m.id;

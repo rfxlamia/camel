@@ -2,7 +2,6 @@
 // changed. The series differ by shape and pattern, not only by colour.
 import { useId } from "react";
 import {
-	Area,
 	Bar,
 	CartesianGrid,
 	ComposedChart,
@@ -13,6 +12,7 @@ import {
 	YAxis,
 } from "recharts";
 import { type BurndownPoint, burndownPoints } from "./burndownModel";
+import { ColumnBars } from "./ColumnBars";
 import {
 	CHART_COLORS as COLORS,
 	stripedSwatch,
@@ -91,8 +91,24 @@ export default function TrackerBurndownChart({
 	sprintName: string;
 }) {
 	const pattern = useId();
-	const fill = useId();
 	const unit = data.unit === "time" ? "hours" : "tasks";
+	if (reportView) {
+		return (
+			<div
+				role="img"
+				aria-label={`Remaining ${unit} for ${sprintName}`}
+				className="flex min-h-0 flex-1 flex-col"
+			>
+				<ColumnBars
+					columns={burndownPoints(data).map(({ label, remaining }) => ({
+						key: label,
+						value: remaining,
+						foot: label,
+					}))}
+				/>
+			</div>
+		);
+	}
 	return (
 		<>
 			<div
@@ -151,30 +167,6 @@ export default function TrackerBurndownChart({
 								stroke={COLORS.takenOut}
 								strokeWidth={2}
 							/>
-						)}
-						{reportView && (
-							<>
-								<defs>
-									<linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
-										<stop
-											offset="0%"
-											stopColor={COLORS.remaining}
-											stopOpacity={0.25}
-										/>
-										<stop
-											offset="100%"
-											stopColor={COLORS.remaining}
-											stopOpacity={0}
-										/>
-									</linearGradient>
-								</defs>
-								<Area
-									dataKey="remaining"
-									isAnimationActive={false}
-									stroke="none"
-									fill={`url(#${fill})`}
-								/>
-							</>
 						)}
 						<Line
 							dataKey="remaining"

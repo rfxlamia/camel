@@ -10,7 +10,14 @@ import { reportCard } from "./reportCard";
 import { TeamWorkload } from "./TeamWorkload";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 
-export function MetricHelp() {
+/** An info button; its text appears on hover or focus. */
+export function InfoTip({
+	label,
+	children,
+}: {
+	label: string;
+	children: ReactNode;
+}) {
 	const id = useId();
 	const [open, setOpen] = useState(false);
 	return (
@@ -23,7 +30,7 @@ export function MetricHelp() {
 		>
 			<button
 				type="button"
-				aria-label="How metrics work"
+				aria-label={label}
 				aria-describedby={open ? id : undefined}
 				onFocus={() => setOpen(true)}
 				onBlur={() => setOpen(false)}
@@ -44,19 +51,26 @@ export function MetricHelp() {
 					id={id}
 					className="absolute right-0 top-full z-20 w-64 max-w-[65vw] space-y-2 rounded-md border border-line bg-elevated p-3 text-sm text-content shadow-md"
 				>
-					<p>
-						Both averages cover tasks completed in the last 7 days and include
-						waiting time.
-					</p>
-					<p>Lead time starts when a task is created.</p>
-					<p>
-						Cycle time begins when work first moves to In progress. Tasks with
-						no recorded start are excluded.
-					</p>
-					<p>In progress is a live count. A dash means no data.</p>
+					{children}
 				</div>
 			)}
 		</div>
+	);
+}
+export function MetricHelp() {
+	return (
+		<InfoTip label="How metrics work">
+			<p>
+				Both averages cover tasks completed in the last 7 days and include
+				waiting time.
+			</p>
+			<p>Lead time starts when a task is created.</p>
+			<p>
+				Cycle time begins when work first moves to In progress. Tasks with no
+				recorded start are excluded.
+			</p>
+			<p>In progress is a live count. A dash means no data.</p>
+		</InfoTip>
 	);
 }
 function duration(ms: number | null | undefined) {
@@ -153,14 +167,21 @@ export function FlowAndWorkload({
 			{children}
 			{(remaining || loaded) && (
 				<div className="grid min-w-0 gap-4 @min-[54rem]/project:grid-flow-col @min-[54rem]/project:auto-cols-fr">
-					{remaining && <div className={reportCard}>{remaining}</div>}
+					{remaining && (
+						<div className={`${reportCard} flex flex-col`}>{remaining}</div>
+					)}
 					{loaded && (
 						<>
-							<div className={reportCard}>
+							<div className={`${reportCard} flex flex-col`}>
 								<CompletionTrend weeks={loaded.weeks} />
 							</div>
 							<div className={reportCard}>
-								<h2 className="flex min-h-10 items-center">Team workload</h2>
+								<div className="flex items-center">
+									<h2 className="flex min-h-10 items-center">Team workload</h2>
+									<InfoTip label="How to read the bars">
+										<p>Green is work in progress. Grey is not started.</p>
+									</InfoTip>
+								</div>
 								<div className="mt-1">
 									<TeamWorkload
 										workspaceId={workspaceId}
