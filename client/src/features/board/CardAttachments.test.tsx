@@ -315,6 +315,8 @@ describe("CardAttachments — gallery/lightbox/delete", () => {
 		expect(download.getAttribute("href")).toContain(
 			"/attachments/1/original/download",
 		);
+		// Not a page change, which an unsaved draft would hold up (#629).
+		expect(download.hasAttribute("download")).toBe(true);
 	});
 
 	it("falls back to the original gallery image when a thumbnail fails without looping", () => {

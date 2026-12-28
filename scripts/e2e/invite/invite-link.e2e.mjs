@@ -353,7 +353,7 @@ test("a reload asks about an unsaved task, and removal from the workspace closes
 			void dialog.dismiss();
 		});
 		// Staying cancels the reload, which Playwright reports as an error.
-		await page.reload().catch(() => undefined);
+		await page.reload({ timeout: 5_000 }).catch(() => undefined);
 		assert.deepEqual(asked, ["beforeunload"]);
 		assert.equal(await title.inputValue(), "Open while removed mine");
 

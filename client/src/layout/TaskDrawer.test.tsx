@@ -496,6 +496,61 @@ describe("another workspace under the open drawer (#628)", () => {
 		expect(at()).toBe("/team");
 	});
 
+	it.each([
+		["the workspace switches", "a reload", switchWorkspace],
+		["it closes", "a reload", async () => clickClose()],
+		["the workspace switches", "a refused save", switchWorkspace],
+		[
+			"it closes",
+			"a refused save",
+			async () => {
+				clickClose();
+				await question();
+				answer("Discard changes");
+			},
+		],
+	])("stays closed when %s while %s finds a new key", async (_when, what, leave) => {
+		await openFromPlanning();
+		apiMock.getWorkItem.mockResolvedValue(
+			makeWorkItem({
+				status,
+				id: 1,
+				key: "NEW-1",
+				canonicalKey: "NEW-1",
+				redirectFrom: "CK-1",
+			}),
+		);
+		// Held back until the drawer is gone.
+		let land = () => {};
+		const held = new Promise<void>((resolve) => {
+			land = resolve;
+		});
+		if (what === "a reload") {
+			apiMock.getWorkItemChangelog.mockReturnValue(
+				held.then(() => ({ events: [] })),
+			);
+			await act(async () =>
+				board.emit({ type: "tracker.updated", payload: { key: "CK-1" } }),
+			);
+		} else {
+			apiMock.updateWorkItem.mockReturnValue(
+				held.then(() => {
+					throw new ApiError("Changed.", 409, "version_conflict");
+				}),
+			);
+			await edit();
+			fireEvent.click(screen.getByRole("button", { name: "Save" }));
+			await waitFor(() => expect(apiMock.updateWorkItem).toHaveBeenCalled());
+		}
+		await leave();
+		await waitFor(() => expect(at()).toBe(PLANNING));
+		await act(async () => land());
+		await waitFor(() => expect(apiMock.getWorkItem).toHaveBeenCalledTimes(2));
+		await act(async () => {});
+		expect(at()).toBe(PLANNING);
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
 	it("keeps the task when a reload fails in the same workspace", async () => {
 		await openFromPlanning();
 		apiMock.getWorkItem.mockRejectedValue(new Error("offline"));
