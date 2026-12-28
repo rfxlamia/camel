@@ -99,6 +99,7 @@ function NewTaskButton({
 }
 
 export function BoardToolbar({
+	embedded,
 	columns,
 	boardViewMode,
 	setBoardViewMode,
@@ -106,7 +107,7 @@ export function BoardToolbar({
 	filters,
 	listTools,
 }: {
-	/** null while the board is still loading. */
+	embedded?: boolean /** null while the board is still loading. */;
 	columns: Column[] | null;
 	boardViewMode: BoardViewMode;
 	/** Omit where the page switches views itself, as a project does (#480). */
@@ -123,7 +124,9 @@ export function BoardToolbar({
 	).length;
 
 	return (
-		<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-white px-4 py-2.5 md:px-6">
+		<div
+			className={`flex shrink-0 flex-wrap items-center justify-between gap-2 ${embedded ? "" : "border-b border-neutral-200 bg-white px-4 py-2.5 md:px-6"}`}
+		>
 			{setBoardViewMode && (
 				<ViewSwitcher value={boardViewMode} onChange={setBoardViewMode} />
 			)}

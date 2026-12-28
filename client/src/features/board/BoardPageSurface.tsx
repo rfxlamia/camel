@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Outlet, useMatch } from "react-router";
 import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogProvider";
 import { useShowToast } from "../../shared/ToastContext";
@@ -42,6 +43,7 @@ export function BoardPageSurface({
 		/** Whether the viewer may change the project's columns (#472). */
 		canManage?: boolean;
 		/** Shows only this Epic's tasks, or those without one (#475). */
+		toolbarTarget?: HTMLDivElement | null;
 		epicPicker?: ReactNode;
 		sprintPicker?: ReactNode;
 		activeEpic?: { name: string; clear: () => void };
@@ -172,6 +174,42 @@ export function BoardPageSurface({
 		setBoardViewMode("board");
 		goTo("/board");
 	};
+	const toolbar =
+		activeWorkspaceId !== null ? (
+			<BoardToolbar
+				embedded={!!project?.toolbarTarget}
+				listTools={boardViewMode === "list" ? <div ref={setListTools} /> : null}
+				columns={columns}
+				boardViewMode={boardViewMode}
+				setBoardViewMode={project ? undefined : setBoardViewMode}
+				onNewTask={
+					activeWorkspaceId !== null && !cardDetailOpen && !loadError
+						? onNewTask
+						: undefined
+				}
+				filters={
+					showFilters && (
+						<>
+							<BoardFilterControls
+								epicPicker={project?.epicPicker}
+								epicActive={!!project?.activeEpic}
+								subtasks={
+									hasBoardColumns
+										? { show: showSubtasks, onChange: setShowSubtasks }
+										: undefined
+								}
+								filters={filters}
+								onChange={setFilters}
+								triggerRef={filterTriggerRef}
+								hideProject={project !== undefined}
+								sprints={sprints.options}
+							/>
+							{project?.sprintPicker}
+						</>
+					)
+				}
+			/>
+		) : null;
 	const settingsReadOnly = useProjectColumns(board, project);
 	return (
 		<div className="flex h-full flex-col">
@@ -183,42 +221,9 @@ export function BoardPageSurface({
 					onChange={setFilters}
 					focusAfterDropRef={filterTriggerRef}
 				/>
-				{activeWorkspaceId !== null && (
-					<BoardToolbar
-						listTools={
-							boardViewMode === "list" ? <div ref={setListTools} /> : null
-						}
-						columns={columns}
-						boardViewMode={boardViewMode}
-						setBoardViewMode={project ? undefined : setBoardViewMode}
-						onNewTask={
-							activeWorkspaceId !== null && !cardDetailOpen && !loadError
-								? onNewTask
-								: undefined
-						}
-						filters={
-							showFilters && (
-								<>
-									<BoardFilterControls
-										epicPicker={project?.epicPicker}
-										epicActive={!!project?.activeEpic}
-										subtasks={
-											hasBoardColumns
-												? { show: showSubtasks, onChange: setShowSubtasks }
-												: undefined
-										}
-										filters={filters}
-										onChange={setFilters}
-										triggerRef={filterTriggerRef}
-										hideProject={project !== undefined}
-										sprints={sprints.options}
-									/>
-									{project?.sprintPicker}
-								</>
-							)
-						}
-					/>
-				)}
+				{project?.toolbarTarget
+					? createPortal(toolbar, project.toolbarTarget)
+					: toolbar}
 				{showFilters && (
 					<BoardActiveFilters
 						activeEpic={project?.activeEpic}

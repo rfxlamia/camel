@@ -1,5 +1,5 @@
 import { Flag, Target } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { SegmentedControl } from "../../shared/SegmentedControl";
 import { TrackerPropertyPicker } from "../../shared/TrackerPropertyPicker";
@@ -12,6 +12,7 @@ import type { ProjectSprintFilter } from "./useProjectSprintFilter";
 import type { ProjectView } from "./useProjectView";
 
 interface Props {
+	boardTools?: ReactNode;
 	view: ProjectView;
 	onViewChange: (view: ProjectView) => void;
 	epics: ProjectEpics;
@@ -31,6 +32,7 @@ const toFilter = (value: string): IdFilter | null =>
 /** View switch of a project page, with the sprint and Epic filters. */
 export function TrackerProjectToolbar({
 	view,
+	boardTools,
 	onViewChange,
 	epics: { epics },
 	epicFilter: { filter, epic, setFilter, items },
@@ -53,6 +55,7 @@ export function TrackerProjectToolbar({
 						onChange={onViewChange}
 					/>
 				</div>
+				{boardTools}
 				{view === "timeline" && offersFilter && (
 					<Select
 						variant="toolbar"

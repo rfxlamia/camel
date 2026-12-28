@@ -35,6 +35,7 @@ export default function TrackerProjectPage() {
 	const goTo = useOpenTask();
 	const { activeWorkspaceId } = useWorkspace();
 	const board = useBoard();
+	const [boardTools, setBoardTools] = useState<HTMLDivElement | null>(null);
 	const { subscribeTrackerEvents, subscribeCardEvents, connectionRevision } =
 		board;
 	const showToast = useShowToast();
@@ -173,10 +174,19 @@ export default function TrackerProjectPage() {
 					className={`@container/project flex flex-col ${view === "board" ? "" : "grow"}`}
 				>
 					<div
-						className={`grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "planning" ? "grow grid-rows-[auto_auto_1fr] @min-[48rem]/project:grid-rows-[auto_1fr]" : ""}`}
+						className={
+							view === "board"
+								? "border-b border-neutral-200"
+								: `grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "planning" ? "grow grid-rows-[auto_auto_1fr] @min-[48rem]/project:grid-rows-[auto_1fr]" : ""}`
+						}
 					>
 						<TrackerProjectToolbar
 							view={view}
+							boardTools={
+								view === "board" ? (
+									<div className="min-w-0 flex-auto" ref={setBoardTools} />
+								) : null
+							}
 							onViewChange={setView}
 							epics={epics}
 							epicFilter={epicFilter}
@@ -245,6 +255,7 @@ export default function TrackerProjectPage() {
 							project={{
 								id: project.id,
 								canManage: project.canManage,
+								toolbarTarget: boardTools,
 								...projectBoardFilters(epics, epicFilter, sprintFilter),
 								epic: epicFilter.filter,
 								newTaskEpicId: epicFilter.newTaskEpicId,
