@@ -103,7 +103,7 @@ async function lockSprints(
 	return { name: target?.name ?? null };
 }
 
-async function moveInTransaction(
+export async function moveInTransaction(
 	trx: DBTransaction,
 	input: TaskSprintInput,
 ): Promise<TaskSprintResult> {

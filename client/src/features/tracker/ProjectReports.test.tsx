@@ -259,7 +259,7 @@ it("uses the running report and burndown without workspace capacity", async () =
 		screen.getByText("Current sprint").closest("section")?.textContent,
 	).not.toContain("1 task remaining");
 	expect(await screen.findByText("1 task remaining")).toBeTruthy();
-	expect(screen.getByText("−2 tasks")).toBeTruthy();
+	expect(screen.getByText("−2 tasks net")).toBeTruthy();
 	expect(await screen.findByText("Remaining work")).toBeTruthy();
 	expect(screen.queryByText(/Committed at start/)).toBeNull();
 	expect(screen.queryByText(/remaining at the start/)).toBeNull();
@@ -600,6 +600,32 @@ it("distinguishes estimates from task counts", async () => {
 	vi.mocked(api.getSprintBurndown).mockResolvedValue(timeBurndown);
 	render(view(1, true, [running]));
 	expect(await screen.findByText("1h 30m remaining")).toBeTruthy();
-	expect(screen.getByText("Re-estimated")).toBeTruthy();
+	expect(screen.getByText(/re-estimated/)).toBeTruthy();
 	expect(screen.getByText(/2 tasks not fully estimated/)).toBeTruthy();
+});
+
+it("reconciles workload on one timeline without hiding offsetting changes", async () => {
+	render(view(1, true, [running]));
+	const timeline = await screen.findByRole("list", {
+		name: "Daily workload changes",
+	});
+	expect(screen.getByText("3 tasks at sprint start")).toBeTruthy();
+	expect(timeline.children).toHaveLength(2);
+	for (const part of [
+		"No net change",
+		"+1 added",
+		"+1 reopened",
+		"−1 completed",
+		"−1 removed",
+		"3 tasks remaining",
+	])
+		expect(timeline.children[0].textContent).toContain(part);
+	expect(timeline.children[0].textContent).not.toContain("canceled");
+	for (const part of [
+		"−2 tasks",
+		"−1 completed",
+		"−1 canceled",
+		"1 task remaining",
+	])
+		expect(timeline.children[1].textContent).toContain(part);
 });

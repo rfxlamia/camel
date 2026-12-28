@@ -68,7 +68,7 @@ export async function storePart(
 		.execute();
 }
 
-async function saveInTransaction(
+export async function saveInTransaction(
 	trx: DBTransaction,
 	actor: EstimateActor,
 	{ keyNumber, userId, minutes, from }: PartInput,

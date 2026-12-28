@@ -89,7 +89,7 @@ async function moveOn(trx: DBTransaction, to: number | null, ids: number[]) {
 		WHERE cards.id = place.id`.execute(trx);
 }
 
-async function endInTransaction(
+export async function endInTransaction(
 	trx: DBTransaction,
 	actor: SprintActor,
 	sprintId: number,

@@ -48,7 +48,7 @@ function startDateError(
 	return null;
 }
 
-async function startInTransaction(
+export async function startInTransaction(
 	trx: DBTransaction,
 	actor: SprintActor,
 	sprintId: number,
