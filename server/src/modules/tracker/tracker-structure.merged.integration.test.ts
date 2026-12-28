@@ -325,6 +325,72 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			]);
 		});
 
+		describe("a phase name the project already has (#599)", () => {
+			const taken = (name: string) => ({
+				error: `This project already has a phase named "${name}".`,
+				code: "name_taken",
+			});
+			const create = (projectId: number, name: string) =>
+				request(app)
+					.post(`${BASE}/tracker/projects/${projectId}/phases`)
+					.send({ name });
+			const rename = (id: number, name: string, version = 1) =>
+				request(app)
+					.patch(`${BASE}/tracker/phases/${id}`)
+					.send({ name, version });
+			const phases = (projectId: number) =>
+				q(
+					"SELECT id, name, version FROM tracker_phases WHERE project_id = $1 AND deleted_at IS NULL ORDER BY id",
+					[projectId],
+				);
+
+			it("refuses to create it, in any letter case, and saves nothing", async () => {
+				const project = await insertProject("Gamma");
+				const design = await insertPhase(project, "Design");
+
+				const res = await create(project, "design");
+				expect(res.status).toBe(409);
+				expect(res.body).toEqual(taken("design"));
+				expect(await phases(project)).toEqual([
+					{ id: design, name: "Design", version: 1 },
+				]);
+				expect(await structureEvents("tracker_phase_created")).toHaveLength(0);
+
+				// Another project, or a deleted phase, does not hold the name.
+				expect(
+					(await create(await insertProject("Delta"), "Design")).status,
+				).toBe(201);
+				await request(app)
+					.delete(`${BASE}/tracker/phases/${design}`)
+					.expect(204);
+				expect((await create(project, "Design")).status).toBe(201);
+			});
+
+			it("refuses to rename to it and keeps the phase as it was", async () => {
+				const project = await insertProject("Gamma");
+				const design = await insertPhase(project, "Design");
+				const build = await insertPhase(project, "Build");
+
+				const res = await rename(build, "DESIGN");
+				expect(res.status).toBe(409);
+				expect(res.body).toEqual(taken("DESIGN"));
+				expect(await phases(project)).toEqual([
+					{ id: design, name: "Design", version: 1 },
+					{ id: build, name: "Build", version: 1 },
+				]);
+				expect(await structureEvents("tracker_phase_updated")).toHaveLength(0);
+
+				// A stale version is still reported as that, taken name or not.
+				expect((await rename(build, "Design", 9)).body.code).toBe(
+					"version_conflict",
+				);
+				// Its own name in another letter case is not a duplicate.
+				const recased = await rename(build, "BUILD");
+				expect(recased.status).toBe(200);
+				expect(recased.body.name).toBe("BUILD");
+			});
+		});
+
 		it("creating a vocabulary entry records one workspace-scoped event", async () => {
 			const res = await request(app)
 				.post(`${BASE}/tracker/vocabularies`)

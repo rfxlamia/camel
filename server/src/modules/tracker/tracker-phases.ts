@@ -13,7 +13,12 @@ import {
 	lookupPhaseInWorkspace,
 	recordPhaseActivity,
 } from "./tracker-phase-queries.js";
-import { PHASE_COLUMNS, serializePhase } from "./tracker-phase-serialize.js";
+import {
+	PHASE_COLUMNS,
+	phaseNameTaken,
+	serializePhase,
+	uniquePhaseName,
+} from "./tracker-phase-serialize.js";
 import {
 	checkProjectManager,
 	manageRefusal,
@@ -62,57 +67,65 @@ trackerPhasesRouter.post(
 		const subtitle =
 			typeof req.body?.subtitle === "string" ? req.body.subtitle : "";
 
-		const created = await db.transaction().execute(async (trx) => {
-			await shareWorkspaceLock(trx, workspaceId);
-			const access = await checkProjectManager(
-				trx,
-				workspaceId,
-				actor.id,
-				role,
-				projectId,
-			);
-			if (access !== "ok") return access;
+		const created = await uniquePhaseName(() =>
+			db.transaction().execute(async (trx) => {
+				await shareWorkspaceLock(trx, workspaceId);
+				const access = await checkProjectManager(
+					trx,
+					workspaceId,
+					actor.id,
+					role,
+					projectId,
+				);
+				if (access !== "ok") return access;
 
-			const positionRow = await trx
-				.selectFrom("tracker_phases")
-				.select(sql<number | null>`max(position)`.as("max_position"))
-				.where("project_id", "=", projectId)
-				.where("deleted_at", "is", null)
-				.executeTakeFirst();
+				const positionRow = await trx
+					.selectFrom("tracker_phases")
+					.select(sql<number | null>`max(position)`.as("max_position"))
+					.where("project_id", "=", projectId)
+					.where("deleted_at", "is", null)
+					.executeTakeFirst();
 
-			const position = positionBetween(positionRow?.max_position ?? null, null);
+				const position = positionBetween(
+					positionRow?.max_position ?? null,
+					null,
+				);
 
-			const row = await trx
-				.insertInto("tracker_phases")
-				.values({
-					project_id: projectId,
-					name: trimmedName,
-					subtitle,
-					start_date: startDate,
-					end_date: endDate,
-					position,
-				})
-				.returning(PHASE_COLUMNS)
-				.executeTakeFirstOrThrow();
+				const row = await trx
+					.insertInto("tracker_phases")
+					.values({
+						project_id: projectId,
+						name: trimmedName,
+						subtitle,
+						start_date: startDate,
+						end_date: endDate,
+						position,
+					})
+					.returning(PHASE_COLUMNS)
+					.executeTakeFirstOrThrow();
 
-			await recordPhaseActivity(
-				trx,
-				actor,
-				workspaceId,
-				"tracker_phase_created",
-				{
-					payload: { phaseId: row.id, projectId, name: trimmedName },
-				},
-			);
+				await recordPhaseActivity(
+					trx,
+					actor,
+					workspaceId,
+					"tracker_phase_created",
+					{
+						payload: { phaseId: row.id, projectId, name: trimmedName },
+					},
+				);
 
-			return row;
-		});
+				return row;
+			}),
+		);
 
 		if (created === "not_found") {
 			return res.status(404).json({ error: "Not found" });
 		}
 		if (created === "forbidden") {
 			return res.status(403).json(PHASES_REFUSAL);
+		}
+		if (created === "name_taken") {
+			return res.status(409).json(phaseNameTaken(trimmedName));
 		}
 
 		await publishEvent(workspaceId, {
@@ -164,42 +177,51 @@ trackerPhasesRouter.patch(
 			if ("endDate" in req.body) setFields.end_date = parsed.endDate;
 		}
 
-		const result = await db.transaction().execute(async (trx) => {
-			await shareWorkspaceLock(trx, workspaceId);
-			const access = await checkProjectManager(
-				trx,
-				workspaceId,
-				actor.id,
-				role,
-				phase.project_id,
-			);
-			if (access !== "ok") return access;
-			const row = await trx
-				.updateTable("tracker_phases")
-				.set(setFields)
-				.where("id", "=", phaseId)
-				.where("deleted_at", "is", null)
-				.where("version", "=", version)
-				.returning(PHASE_COLUMNS)
-				.executeTakeFirst();
-			if (!row) return undefined;
-			await recordPhaseActivity(
-				trx,
-				actor,
-				workspaceId,
-				"tracker_phase_updated",
-				{
-					payload: { phaseId, projectId: phase.project_id, name: trimmedName },
-				},
-			);
-			return row;
-		});
+		const result = await uniquePhaseName(() =>
+			db.transaction().execute(async (trx) => {
+				await shareWorkspaceLock(trx, workspaceId);
+				const access = await checkProjectManager(
+					trx,
+					workspaceId,
+					actor.id,
+					role,
+					phase.project_id,
+				);
+				if (access !== "ok") return access;
+				const row = await trx
+					.updateTable("tracker_phases")
+					.set(setFields)
+					.where("id", "=", phaseId)
+					.where("deleted_at", "is", null)
+					.where("version", "=", version)
+					.returning(PHASE_COLUMNS)
+					.executeTakeFirst();
+				if (!row) return undefined;
+				await recordPhaseActivity(
+					trx,
+					actor,
+					workspaceId,
+					"tracker_phase_updated",
+					{
+						payload: {
+							phaseId,
+							projectId: phase.project_id,
+							name: trimmedName,
+						},
+					},
+				);
+				return row;
+			}),
+		);
 
 		if (result === "not_found") {
 			return res.status(404).json({ error: "Not found" });
 		}
 		if (result === "forbidden") {
 			return res.status(403).json(PHASES_REFUSAL);
+		}
+		if (result === "name_taken") {
+			return res.status(409).json(phaseNameTaken(trimmedName));
 		}
 		if (!result) {
 			const current = await db

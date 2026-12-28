@@ -178,29 +178,53 @@ test("a project timeline takes a one-day phase", async () => {
 		"true",
 	);
 
-	await page.getByRole("button", { name: "Timeline options" }).click();
-	await page.getByRole("button", { name: "Add phase", exact: true }).click();
 	const form = page.getByRole("form", { name: "Add phase" });
-	await form.getByLabel("Name", { exact: true }).fill("Freeze");
-	await form.getByLabel("Start date", { exact: true }).fill(today);
-	await form.getByLabel("End date", { exact: true }).fill(today);
-	await form.getByRole("button", { name: "Add", exact: true }).click();
+	const submitPhase = async (name) => {
+		await page.getByRole("button", { name: "Timeline options" }).click();
+		await page.getByRole("button", { name: "Add phase", exact: true }).click();
+		await form.getByLabel("Name", { exact: true }).fill(name);
+		await form.getByLabel("Start date", { exact: true }).fill(today);
+		await form.getByLabel("End date", { exact: true }).fill(today);
+		await form.getByRole("button", { name: "Add", exact: true }).click();
+	};
+	const savedPhases = async () => {
+		const res = await page.request.get(wsApi("/tracker/projects"));
+		assert.equal(res.status(), 200);
+		return (await res.json()).find((project) => project.id === projectId)
+			.phases;
+	};
 
-	const markers = page.getByRole("list", { name: "Phases" });
-	await markers.getByText("Freeze", { exact: true }).waitFor();
+	try {
+		await submitPhase("Freeze");
+		const markers = page.getByRole("list", { name: "Phases" });
+		await markers.getByText("Freeze", { exact: true }).waitFor();
 
-	// The empty-project tests below need this project without phases again.
-	const list = await (
-		await page.request.get(wsApi("/tracker/projects"))
-	).json();
-	const phase = list
-		.find((project) => project.id === projectId)
-		.phases.find((p) => p.name === "Freeze");
-	const removed = await page.request.delete(
-		wsApi(`/tracker/phases/${phase.id}`),
-		{ headers: await csrfHeaders() },
-	);
-	assert.equal(removed.status(), 204);
+		// A name the project already has is refused in the open form (#599).
+		await submitPhase("freeze");
+		await form
+			.getByRole("alert")
+			.getByText('This project already has a phase named "freeze".', {
+				exact: true,
+			})
+			.waitFor();
+		assert.equal(
+			await form.getByLabel("Name", { exact: true }).inputValue(),
+			"freeze",
+		);
+		assert.deepEqual(
+			(await savedPhases()).map((phase) => phase.name),
+			["Freeze"],
+		);
+	} finally {
+		// The empty-project tests below need this project without phases again.
+		for (const phase of await savedPhases()) {
+			const removed = await page.request.delete(
+				wsApi(`/tracker/phases/${phase.id}`),
+				{ headers: await csrfHeaders() },
+			);
+			assert.equal(removed.status(), 204);
+		}
+	}
 });
 
 test("an old List link opens Planning with task creation reachable", async () => {
