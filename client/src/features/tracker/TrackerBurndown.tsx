@@ -3,7 +3,13 @@ import { ChevronRight } from "lucide-react";
 import { lazy, type ReactNode, Suspense, useId, useState } from "react";
 import { api } from "../../api";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
-import { dayLabel, figure, signedFigure } from "./burndownModel";
+import {
+	burndownPoints,
+	dayLabel,
+	figure,
+	signedFigure,
+} from "./burndownModel";
+import { ColumnBars } from "./ColumnBars";
 import { DailyWorkloadChanges } from "./DailyWorkloadChanges";
 import type { BurndownDay, SprintBurndown } from "./trackerSprintApi";
 import { useSprintFigures } from "./useSprintReport";
@@ -16,8 +22,7 @@ type Props = {
 	sprintId: number;
 	sprintName: string;
 	ended: boolean;
-	reportView?: boolean;
-	/** Report view only: places the chart and the daily changes apart. */
+	/** Report view: places the chart and the daily changes apart. */
 	slots?: (parts: { chart: ReactNode; changes: ReactNode }) => ReactNode;
 	/** What a running sprint's figures depend on; a change loads them again. */
 	signals: readonly unknown[];
@@ -151,7 +156,6 @@ export function BurndownBody({
 	sprintName,
 	ended,
 	signals,
-	reportView,
 	slots,
 }: Props) {
 	const { figures, failed, retry } = useSprintFigures(
@@ -178,46 +182,62 @@ export function BurndownBody({
 		const loading = <p className="text-muted text-sm">Loading…</p>;
 		return slots ? slots({ chart: loading, changes: null }) : loading;
 	}
-	if (reportView && slots) {
-		return slots({
-			chart: (
-				<div className="flex min-w-0 flex-1 flex-col gap-3">
-					{!earlyLabelShown && figures.endedEarly && (
-						<p className="font-semibold text-content text-sm">
-							Ended early, planned to end {dayLabel(figures.plannedEndDate)}
-						</p>
-					)}
-					{!figures.zoneRecorded && (
-						<p className="text-muted text-xs">
-							Days are shown in UTC: this sprint ended before its time zone was
-							recorded.
-						</p>
-					)}
-					{figures.days.length >= 2 && (
-						<h2 className="flex min-h-10 items-center gap-2">
-							Remaining work
-							{figures.unit === "time" && (
-								<span className="text-sm font-normal text-label">Hours</span>
-							)}
-						</h2>
-					)}
-					<Suspense fallback={<div className="h-44 flex-1" />}>
-						<Chart reportView data={figures} sprintName={sprintName} />
-					</Suspense>
-				</div>
+	if (slots) {
+		const trend = figures.days.length >= 2;
+		const notes = [
+			!earlyLabelShown && figures.endedEarly && (
+				<p key="early" className="font-semibold text-content text-sm">
+					Ended early, planned to end {dayLabel(figures.plannedEndDate)}
+				</p>
 			),
+			!figures.zoneRecorded && (
+				<p key="zone" className="text-muted text-xs">
+					Days are shown in UTC: this sprint ended before its time zone was
+					recorded.
+				</p>
+			),
+		].filter(Boolean);
+		// One day is no trend: the card appears with the second.
+		const chart =
+			trend || notes.length > 0 ? (
+				<div className="flex min-w-0 flex-1 flex-col gap-3">
+					{notes}
+					{trend && (
+						<>
+							<h2 className="flex min-h-10 items-center gap-2">
+								Remaining work
+								{figures.unit === "time" && (
+									<span className="font-normal text-label text-sm">Hours</span>
+								)}
+							</h2>
+							<ColumnBars
+								label={`Remaining ${figures.unit === "time" ? "hours" : "tasks"} for ${sprintName}`}
+								columns={burndownPoints(figures).map(
+									({ label, remaining }) => ({
+										key: label,
+										value: remaining,
+										foot: label,
+									}),
+								)}
+							/>
+						</>
+					)}
+				</div>
+			) : null;
+		return slots({
+			chart,
 			changes: <DailyWorkloadChanges data={figures} />,
 		});
 	}
 	return (
-		<div className={reportView ? "flex flex-col gap-2" : "flex flex-col gap-2"}>
+		<div className="flex flex-col gap-2">
 			{!earlyLabelShown && figures.endedEarly && (
 				<p className="font-semibold text-content text-sm">
 					Ended early, planned to end {dayLabel(figures.plannedEndDate)}
 				</p>
 			)}
-			{!reportView && <Summary data={figures} ended={ended} />}
-			{!reportView && ended && figures.unit === "tasks" && (
+			<Summary data={figures} ended={ended} />
+			{ended && figures.unit === "tasks" && (
 				<p className="text-muted text-xs">
 					No estimates were recorded for this sprint.
 				</p>
@@ -228,35 +248,13 @@ export function BurndownBody({
 					recorded.
 				</p>
 			)}
-			<div className={reportView ? "flex flex-col gap-6" : "contents"}>
-				{(!reportView || figures.days.length >= 2) && (
-					<div
-						className={reportView ? "flex min-w-0 flex-col gap-4" : "contents"}
-					>
-						{reportView && figures.days.length >= 2 && (
-							<h4 className="text-sm font-semibold text-strong">
-								Remaining work{" "}
-								<span className="ml-2 text-xs font-normal text-label">
-									{figures.unit === "time" ? "Hours" : "Tasks"}
-								</span>
-							</h4>
-						)}
-						<Suspense
-							fallback={<div className={reportView ? "h-40" : "h-56"} />}
-						>
-							<Chart
-								reportView={reportView}
-								data={figures}
-								sprintName={sprintName}
-							/>
-						</Suspense>
-					</div>
-				)}
-				{reportView ? (
-					<DailyWorkloadChanges data={figures} />
-				) : (
-					<Table data={figures} sprintName={sprintName} />
-				)}
+			<div className="contents">
+				<div className="contents">
+					<Suspense fallback={<div className="h-56" />}>
+						<Chart data={figures} sprintName={sprintName} />
+					</Suspense>
+				</div>
+				<Table data={figures} sprintName={sprintName} />
 			</div>
 		</div>
 	);
@@ -265,12 +263,6 @@ export function BurndownBody({
 export function TrackerBurndown(props: Props) {
 	const bodyId = useId();
 	const [open, setOpen] = useState(false);
-	if (props.reportView)
-		return (
-			<>
-				<BurndownBody {...props} />
-			</>
-		);
 	return (
 		<div className="flex flex-col gap-2">
 			<button

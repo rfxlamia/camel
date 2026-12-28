@@ -67,7 +67,7 @@ export function DailyWorkloadChanges({ data }: { data: SprintBurndown }) {
 			aria-label="Daily workload changes"
 			className="flex min-w-0 flex-1 flex-col"
 		>
-			<h2 className="text-[18px] font-semibold tracking-tight text-strong">
+			<h2 className="text-[1.125rem] font-semibold tracking-tight text-strong">
 				Daily workload changes
 			</h2>
 			{total === 0 ? (
@@ -77,7 +77,7 @@ export function DailyWorkloadChanges({ data }: { data: SprintBurndown }) {
 					<div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
 						<div
 							role="img"
-							aria-label={`Net change ${netText} over ${data.days.length} days`}
+							aria-label={`Net change ${netText} over ${data.days.length} ${data.days.length === 1 ? "day" : "days"}`}
 							className="relative size-64 shrink-0"
 						>
 							<ArcGauge
@@ -89,7 +89,7 @@ export function DailyWorkloadChanges({ data }: { data: SprintBurndown }) {
 								}))}
 							/>
 							<div className="absolute inset-0 grid place-content-center pb-4 text-center tabular-nums">
-								<strong className="text-[34px] font-semibold leading-10 text-strong">
+								<strong className="text-[2.125rem] font-semibold leading-10 text-strong">
 									{netText}
 								</strong>
 								<span className="text-label">Net change</span>
@@ -108,6 +108,9 @@ export function DailyWorkloadChanges({ data }: { data: SprintBurndown }) {
 										style={{ background: color }}
 									/>
 									{label}
+									<span className="sr-only">
+										: {show(out[key], timed)}, {breakdown[key]}
+									</span>
 								</li>
 							))}
 						</ul>

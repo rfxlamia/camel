@@ -68,7 +68,7 @@ export function ScrollPopover({
 				aria-controls={open ? panelId : undefined}
 				aria-label={triggerLabel}
 				onClick={() => setOpen((current) => !current)}
-				className="cursor-pointer py-1 text-[13px] font-medium text-primary-700 hover:underline any-pointer-coarse:min-h-11"
+				className="cursor-pointer py-1 text-[0.8125rem] font-medium text-primary-700 hover:underline any-pointer-coarse:min-h-11"
 			>
 				{triggerText}
 			</button>

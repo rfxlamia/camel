@@ -15,7 +15,8 @@ export function ColumnBars({
 	columns: Column[];
 	label?: string;
 }) {
-	const peak = Math.max(1, ...columns.map((column) => column.value));
+	const size = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
+	const peak = Math.max(1, ...columns.map((column) => size(column.value)));
 	return (
 		<ol aria-label={label} className="mt-4 flex min-h-48 flex-1 gap-2">
 			{columns.map(({ key, value, foot }) => (
@@ -29,7 +30,9 @@ export function ColumnBars({
 							aria-hidden
 							className="absolute inset-x-0 bottom-0 rounded-md bg-[var(--chart-throughput)]"
 							style={{
-								height: value ? `${Math.max(3, (value / peak) * 100)}%` : 0,
+								height: size(value)
+									? `${Math.max(3, (size(value) / peak) * 100)}%`
+									: 0,
 							}}
 						/>
 					</div>

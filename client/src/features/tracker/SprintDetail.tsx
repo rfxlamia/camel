@@ -1,7 +1,7 @@
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { Chip } from "./ReportKpi";
 import { SprintTasksList } from "./SprintTasksList";
-import { TrackerBurndown } from "./TrackerBurndown";
+import { BurndownBody } from "./TrackerBurndown";
 import type { SprintHistoryTask } from "./trackerSprintApi";
 
 /** One ended sprint in the Reports panel: who it was, its dates, its charts, its tasks. */
@@ -27,10 +27,10 @@ export function SprintDetail({
 	onRetry: () => void;
 }) {
 	return (
-		<div className="grid gap-4 [&_h2]:min-h-0 [&_h2]:font-semibold [&_h2]:text-[15px] [&_h2]:text-strong [&_h2]:tracking-tight">
+		<div className="grid gap-4 [&_h2]:min-h-0 [&_h2]:font-semibold [&_h2]:text-[0.9375rem] [&_h2]:text-strong [&_h2]:tracking-tight">
 			<header>
 				<div className="flex flex-wrap items-center gap-2">
-					<p className="font-semibold text-[18px] text-strong tracking-tight wrap-anywhere">
+					<p className="font-semibold text-[1.125rem] text-strong tracking-tight wrap-anywhere">
 						{name}
 					</p>
 					{endedEarly && <Chip tone="warn">Ended early</Chip>}
@@ -49,9 +49,8 @@ export function SprintDetail({
 					</div>
 				))}
 			</dl>
-			<TrackerBurndown
+			<BurndownBody
 				earlyLabelShown={endedEarly}
-				reportView
 				workspaceId={workspaceId}
 				sprintId={sprintId}
 				sprintName={name}

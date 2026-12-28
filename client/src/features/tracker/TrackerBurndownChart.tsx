@@ -12,7 +12,6 @@ import {
 	YAxis,
 } from "recharts";
 import { type BurndownPoint, burndownPoints } from "./burndownModel";
-import { ColumnBars } from "./ColumnBars";
 import {
 	CHART_COLORS as COLORS,
 	stripedSwatch,
@@ -84,47 +83,22 @@ function Movements({ point, unit }: { point: BurndownPoint; unit: string }) {
 export default function TrackerBurndownChart({
 	data,
 	sprintName,
-	reportView,
 }: {
-	reportView?: boolean;
 	data: SprintBurndown;
 	sprintName: string;
 }) {
 	const pattern = useId();
 	const unit = data.unit === "time" ? "hours" : "tasks";
-	if (reportView) {
-		return (
-			<div
-				role="img"
-				aria-label={`Remaining ${unit} for ${sprintName}`}
-				className="flex min-h-0 flex-1 flex-col"
-			>
-				<ColumnBars
-					columns={burndownPoints(data).map(({ label, remaining }) => ({
-						key: label,
-						value: remaining,
-						foot: label,
-					}))}
-				/>
-			</div>
-		);
-	}
 	return (
 		<>
-			<div
-				role={reportView ? "img" : undefined}
-				aria-label={
-					reportView ? `Remaining ${unit} for ${sprintName}` : undefined
-				}
-				className={reportView ? "h-44 w-full" : "h-56 min-h-[224px] w-full"}
-			>
+			<div className="h-56 min-h-[224px] w-full">
 				<ResponsiveContainer width="100%" height="100%" minWidth={0}>
 					<ComposedChart
 						aria-label={`Burndown of ${sprintName} in ${unit}`}
 						data={burndownPoints(data)}
 						margin={{ top: 5, right: 5, left: -20, bottom: 0 }}
 					>
-						{!reportView && stripes(pattern, COLORS.added)}
+						{stripes(pattern, COLORS.added)}
 						<CartesianGrid stroke={COLORS.grid} vertical={false} />
 						<XAxis dataKey="label" tick={TICK} tickLine={false} />
 						<YAxis
@@ -133,52 +107,42 @@ export default function TrackerBurndownChart({
 							axisLine={false}
 							allowDecimals={data.unit === "time"}
 						/>
-						{reportView ? (
-							<Tooltip formatter={(value) => [value, `Remaining ${unit}`]} />
-						) : (
-							<Tooltip
-								content={({ active, payload }) =>
-									active && payload?.[0] ? (
-										<Movements point={payload[0].payload} unit={unit} />
-									) : null
-								}
-							/>
-						)}
-						{!reportView && (
-							<Bar
-								dataKey="completed"
-								fill={COLORS.completed}
-								isAnimationActive={false}
-							/>
-						)}
-						{!reportView && (
-							<Bar
-								dataKey="added"
-								isAnimationActive={false}
-								fill={`url(#${pattern})`}
-								stroke={COLORS.added}
-							/>
-						)}
-						{!reportView && (
-							<Bar
-								dataKey="takenOut"
-								isAnimationActive={false}
-								fill="transparent"
-								stroke={COLORS.takenOut}
-								strokeWidth={2}
-							/>
-						)}
+						<Tooltip
+							content={({ active, payload }) =>
+								active && payload?.[0] ? (
+									<Movements point={payload[0].payload} unit={unit} />
+								) : null
+							}
+						/>
+						<Bar
+							dataKey="completed"
+							fill={COLORS.completed}
+							isAnimationActive={false}
+						/>
+						<Bar
+							dataKey="added"
+							isAnimationActive={false}
+							fill={`url(#${pattern})`}
+							stroke={COLORS.added}
+						/>
+						<Bar
+							dataKey="takenOut"
+							isAnimationActive={false}
+							fill="transparent"
+							stroke={COLORS.takenOut}
+							strokeWidth={2}
+						/>
 						<Line
 							dataKey="remaining"
 							isAnimationActive={false}
 							stroke={COLORS.remaining}
 							strokeWidth={2}
-							dot={reportView && data.days.length > 10 ? false : { r: 3 }}
+							dot={{ r: 3 }}
 						/>
 					</ComposedChart>
 				</ResponsiveContainer>
 			</div>
-			{!reportView && <Legend unit={unit} />}
+			<Legend unit={unit} />
 		</>
 	);
 }

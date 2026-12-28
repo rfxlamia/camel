@@ -256,7 +256,7 @@ it("uses the running report and burndown without workspace capacity", async () =
 	).toBeTruthy();
 	expect(await screen.findByText("Remaining work")).toBeTruthy();
 	expect(
-		await screen.findByRole("img", { name: /Remaining tasks for/ }),
+		await screen.findByRole("list", { name: /Remaining tasks for/ }),
 	).toBeTruthy();
 	expect(screen.queryByText(/outlined and below zero/)).toBeNull();
 	expect(screen.queryByText(/Committed at start/)).toBeNull();
@@ -502,6 +502,10 @@ it("keeps daily figures available before a sprint has a trend", async () => {
 	await screen.findByText("Daily workload changes");
 	expect(screen.queryByText("Today")).toBeNull();
 	expect(screen.queryByText("Remaining work")).toBeNull();
+	// One day is no trend: no chart card either, not an untitled one.
+	expect(
+		screen.queryByRole("list", { name: /Remaining tasks for/ }),
+	).toBeNull();
 	expect(screen.getByRole("img", { name: /Net change 0/ })).toBeTruthy();
 });
 

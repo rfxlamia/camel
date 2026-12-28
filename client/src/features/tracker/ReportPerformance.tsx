@@ -22,7 +22,7 @@ export function MetricHelp() {
 				Cycle time begins when work first moves to In progress. Tasks with no
 				recorded start are excluded.
 			</p>
-			<p>In progress is a live count. A dash means no data.</p>
+			<p>A dash means no data.</p>
 		</InfoTip>
 	);
 }

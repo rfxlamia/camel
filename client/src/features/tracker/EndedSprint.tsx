@@ -176,7 +176,6 @@ export function EndedSprint({
 						<div className="mt-3">
 							<TrackerBurndown
 								earlyLabelShown={result?.endedEarly}
-								reportView={false}
 								workspaceId={workspaceId}
 								sprintId={sprint.id}
 								sprintName={sprint.name}

@@ -183,7 +183,7 @@ export function ProjectReports({
 	return (
 		<section
 			aria-label="Project reports"
-			className="relative col-span-full grid w-full min-w-0 grid-cols-1 gap-4 px-4 pt-4 pb-8 text-content text-[15px] md:px-6 [&_h2]:font-semibold [&_h2]:text-[18px] [&_h2]:tracking-tight [&_summary]:list-none [&_summary::-webkit-details-marker]:hidden [&_button:active]:opacity-70"
+			className="relative col-span-full grid w-full min-w-0 grid-cols-1 gap-4 px-4 pt-4 pb-8 text-content text-[0.9375rem] md:px-6 [&_h2]:font-semibold [&_h2]:text-[1.125rem] [&_h2]:tracking-tight [&_summary]:list-none [&_summary::-webkit-details-marker]:hidden [&_button:active]:opacity-70"
 		>
 			{running ? (
 				<BurndownBody
@@ -193,7 +193,6 @@ export function ProjectReports({
 					sprintName={running.name}
 					ended={false}
 					signals={[project, items, running.version]}
-					reportView
 					slots={({ chart, changes }) => changeRow(chart, changes)}
 				/>
 			) : (
