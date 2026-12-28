@@ -98,7 +98,7 @@ export default function TrackerBurndownChart({
 				aria-label={
 					reportView ? `Remaining ${unit} for ${sprintName}` : undefined
 				}
-				className={reportView ? "h-32 w-full" : "h-56 min-h-[224px] w-full"}
+				className={reportView ? "h-40 w-full" : "h-56 min-h-[224px] w-full"}
 			>
 				<ResponsiveContainer width="100%" height="100%" minWidth={0}>
 					<ComposedChart

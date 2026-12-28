@@ -1,16 +1,13 @@
 import { ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import { api } from "../../api";
-import { buttonSecondaryClass, tagClass } from "../../shared/atomClasses";
-import { describeEndedEstimate, describeEndedTotal } from "./estimateTime";
+import { buttonSecondaryClass } from "../../shared/atomClasses";
+import { describeEndedTotal } from "./estimateTime";
+import { SprintTasksList } from "./SprintTasksList";
 import { TrackerBurndown } from "./TrackerBurndown";
 import { plannedDates } from "./TrackerSprintSection";
 import { doneTime, TrackerSprintTrends } from "./TrackerSprintTrends";
-import type {
-	SprintHistory,
-	SprintHistoryTask,
-	TrendSprint,
-} from "./trackerSprintApi";
+import type { SprintHistory, TrendSprint } from "./trackerSprintApi";
 import type { TrackerSprint } from "./trackerTypes";
 
 const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
@@ -21,13 +18,6 @@ const minute = new Intl.DateTimeFormat("en-GB", {
 /** In the reader's own time zone. */
 const format = (moment: string | null, how: Intl.DateTimeFormat) =>
 	moment ? how.format(new Date(moment)) : "";
-
-function outcome(task: SprintHistoryTask): string {
-	if (task.outcome === "completed") return "Completed";
-	if (task.outcome === "canceled") return "Canceled";
-	if (task.outcome === "removed") return "Removed";
-	return `Moved to ${task.destination ?? "No sprint"}`;
-}
 
 function EndedSprint({
 	result,
@@ -176,46 +166,11 @@ function EndedSprint({
 						</h4>
 					)}
 					{tasks && tasks.length > 0 && (
-						<ul
-							aria-label={`Tasks of ${sprint.name}`}
-							className="mt-3 flex flex-col"
-						>
-							{tasks.map((task) => (
-								<li
-									key={task.id}
-									className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5 text-sm"
-								>
-									<span className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-3 gap-y-1 sm:basis-0">
-										{task.key && (
-											<span className="shrink-0 text-muted text-xs tabular-nums">
-												{task.key}
-											</span>
-										)}
-										<span className="text-content wrap-anywhere">
-											{task.title}
-										</span>
-										{!task.fromStart && (
-											<span
-												className={`${tagClass} bg-neutral-100 text-neutral-700`}
-											>
-												Added later
-											</span>
-										)}
-									</span>
-									{task.estimate && (
-										<span className="text-muted text-xs tabular-nums">
-											{describeEndedEstimate(
-												task.estimate.from,
-												task.estimate.to,
-											)}
-										</span>
-									)}
-									<span className="text-muted text-xs wrap-anywhere">
-										{outcome(task)}
-									</span>
-								</li>
-							))}
-						</ul>
+						<SprintTasksList
+							tasks={tasks}
+							sprintName={sprint.name}
+							limited={reportView}
+						/>
 					)}
 				</div>
 			)}

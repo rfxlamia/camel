@@ -253,11 +253,12 @@ it("uses the running report and burndown without workspace capacity", async () =
 	});
 	render(view(1, true, [running]));
 	expect(await screen.findByText("On track")).toBeTruthy();
-	expect(screen.getByText("1 of 2 tasks done")).toBeTruthy();
+	// The redesigned summary shows "Tasks done" with the count as its caption.
+	expect(screen.getByText("1 of 2 tasks")).toBeTruthy();
 	expect(screen.getByText("Time elapsed")).toBeTruthy();
-	expect(
-		screen.getByText("Current sprint").closest("section")?.textContent,
-	).not.toContain("1 task remaining");
+	const summary = screen.getByRole("region", { name: "Launch" });
+	expect(summary.textContent).toContain("Launch");
+	expect(summary.textContent).not.toContain("1 task remaining");
 	expect(await screen.findByText("1 task remaining")).toBeTruthy();
 	expect(screen.getByText("−2 tasks net")).toBeTruthy();
 	expect(await screen.findByText("Remaining work")).toBeTruthy();

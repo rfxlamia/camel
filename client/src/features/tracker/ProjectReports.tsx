@@ -144,21 +144,16 @@ export function ProjectReports({
 						!sprints.loaded && <p role="status">Loading sprints…</p>
 					)}
 					{running && (
-						<div key={running.id} className="grid min-w-0 gap-4">
-							<section className="grid min-w-0 items-start gap-x-8 gap-y-1 @min-[44rem]/project:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-								<div>
-									<p className="mb-1 text-sm text-label">Current sprint</p>
-									<h2 className="wrap-anywhere">{running.name}</h2>
-								</div>
-								<TrackerSprintReport
-									workspaceId={workspaceId}
-									sprintId={running.id}
-									signals={[project, items, running.version]}
-									showCapacity={false}
-									reportView
-									dates={formatDueRange(running.startDate, running.endDate)}
-								/>
-							</section>
+						<div key={running.id} className="grid min-w-0 gap-6">
+							<TrackerSprintReport
+								workspaceId={workspaceId}
+								sprintId={running.id}
+								signals={[project, items, running.version]}
+								showCapacity={false}
+								reportView
+								name={running.name}
+								dates={formatDueRange(running.startDate, running.endDate)}
+							/>
 							<div className="min-w-0">
 								<BurndownBody
 									workspaceId={workspaceId}

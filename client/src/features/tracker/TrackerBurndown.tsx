@@ -190,16 +190,10 @@ export function BurndownBody({
 					recorded.
 				</p>
 			)}
-			<div
-				className={reportView ? "flex flex-wrap gap-x-10 gap-y-4" : "contents"}
-			>
+			<div className={reportView ? "flex flex-col gap-6" : "contents"}>
 				{(!reportView || figures.days.length >= 2) && (
 					<div
-						className={
-							reportView
-								? "flex min-w-0 flex-1 basis-80 flex-col gap-4"
-								: "contents"
-						}
+						className={reportView ? "flex min-w-0 flex-col gap-4" : "contents"}
 					>
 						{reportView && figures.days.length >= 2 && (
 							<h4 className="text-sm font-semibold text-strong">
@@ -210,7 +204,7 @@ export function BurndownBody({
 							</h4>
 						)}
 						<Suspense
-							fallback={<div className={reportView ? "h-32" : "h-56"} />}
+							fallback={<div className={reportView ? "h-40" : "h-56"} />}
 						>
 							<Chart
 								reportView={reportView}
