@@ -198,6 +198,8 @@ test("a project timeline takes a one-day phase", async () => {
 		await submitPhase("Freeze");
 		const markers = page.getByRole("list", { name: "Phases" });
 		await markers.getByText("Freeze", { exact: true }).waitFor();
+		// The marker can show before the save is done and the form is closed.
+		await form.waitFor({ state: "detached" });
 
 		// A name the project already has is refused in the open form (#599).
 		await submitPhase("freeze");
