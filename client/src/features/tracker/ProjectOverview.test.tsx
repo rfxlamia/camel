@@ -159,6 +159,7 @@ function descriptionBox() {
 }
 
 beforeEach(() => {
+	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
 	apiMock.getProjectActivity.mockResolvedValue({ events: [] });
 });
 
@@ -179,6 +180,13 @@ afterEach(() => {
 });
 
 describe("ProjectOverview", () => {
+	it("shows overdue tasks directly in Overview", async () => {
+		show({}, [{ ...item(1, "started"), endDate: "2000-01-01" }]);
+		const attention = await screen.findByRole("region", {
+			name: "Needs attention",
+		});
+		expect(within(attention).getByText("1 overdue task")).toBeTruthy();
+	});
 	it("omits dates when both are null", () => {
 		show();
 		expect(screen.queryByRole("region", { name: "Dates" })).toBeNull();

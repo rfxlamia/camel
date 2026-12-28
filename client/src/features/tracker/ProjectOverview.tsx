@@ -6,6 +6,7 @@ import type { ShowToast } from "../../shared/ToastContext";
 import { rollup } from "../../shared/trackerRollup";
 import { FormField, Textarea } from "../../shared/ui";
 import { ProjectActivity } from "./ProjectActivity";
+import { ProjectAttention } from "./ProjectAttention";
 import { OverviewEpics, OverviewSprints } from "./ProjectOverviewPlanning";
 import { ProjectDetails, ProjectProgress } from "./ProjectOverviewSummary";
 import TrackerProgressBar from "./TrackerProgressBar";
@@ -119,6 +120,14 @@ export function ProjectOverview({
 		<div className="grid grid-cols-1 gap-7 px-4 py-5 text-content md:px-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)] lg:gap-x-10">
 			<div className="min-w-0 space-y-7">
 				<ProjectProgress items={items} />
+				{workspaceId != null && items.length > 0 && (
+					<ProjectAttention
+						key={`${workspaceId}-${project.id}`}
+						workspaceId={workspaceId}
+						project={project}
+						items={items}
+					/>
+				)}
 				<section aria-label="Description" className="grid min-w-0 gap-2">
 					{project.canManage && editing ? (
 						<>
