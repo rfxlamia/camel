@@ -3,6 +3,7 @@ import { useCallback, useId, useRef, useState } from "react";
 import { api } from "../../api";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { describeEndedTotal } from "./estimateTime";
+import { SprintDetail } from "./SprintDetail";
 import { SprintDetailPopover } from "./SprintDetailPopover";
 import { SprintTasksList } from "./SprintTasksList";
 import { TrackerBurndown } from "./TrackerBurndown";
@@ -120,98 +121,37 @@ export function EndedSprint({
 					id={bodyId}
 					label={`${sprint.name} details`}
 				>
-					<div
-						id={reportView ? undefined : bodyId}
-						className={
-							reportView ? undefined : "border-line border-t px-3 py-3 md:px-4"
-						}
-					>
-						{reportView && (
-							<p className="mb-2 font-semibold text-strong">{sprint.name}</p>
-						)}
-						{sprint.goal && (
-							<p className="mb-2 max-w-prose whitespace-pre-wrap text-content text-sm wrap-anywhere">
-								{sprint.goal}
-							</p>
-						)}
-						<dl className="grid w-fit grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-xs tabular-nums [&_dd]:text-content [&_dt]:text-muted">
-							<dt>Planned</dt>
-							<dd>{plannedDates(sprint)}</dd>
-							<dt>Started</dt>
-							<dd>{format(sprint.startedAt, minute)}</dd>
-							<dt>Ended</dt>
-							<dd>{format(sprint.endedAt, minute)}</dd>
-							{estimate && (
-								<>
-									<dt>Estimate at the start</dt>
-									<dd>{describeEndedTotal(estimate.start)}</dd>
-									<dt>Estimate at the end</dt>
-									<dd>{describeEndedTotal(estimate.end)}</dd>
-								</>
-							)}
-						</dl>
-						<div className="mt-3">
-							<TrackerBurndown
-								earlyLabelShown={result?.endedEarly}
-								reportView={reportView}
-								workspaceId={workspaceId}
-								sprintId={sprint.id}
-								sprintName={sprint.name}
-								ended
-								signals={[]}
-							/>
-						</div>
-						{state === "loading" && (
-							<p className="mt-3 text-muted text-sm">Loading…</p>
-						)}
-						{state === "failed" && (
-							<div
-								role="alert"
-								className="mt-3 flex flex-wrap items-center gap-3 text-sm"
-							>
-								<p className="text-error-700">
-									Couldn't load this sprint's tasks.
-								</p>
-								<button
-									type="button"
-									aria-label={`Try again to load ${sprint.name}`}
-									onClick={() => void load()}
-									className={`${buttonSecondaryClass} any-pointer-coarse:min-h-11`}
-								>
-									Try again
-								</button>
-							</div>
-						)}
-						{tasks?.length === 0 && (
-							<p className="mt-3 text-muted text-sm">
-								This sprint had no tasks.
-							</p>
-						)}
-						{reportView && tasks && tasks.length > 0 && (
-							<h4 className="mt-6 border-t border-line pt-4 text-sm font-semibold text-strong">
-								Sprint tasks
-							</h4>
-						)}
-						{tasks && tasks.length > 0 && (
-							<SprintTasksList
-								tasks={tasks}
-								sprintName={sprint.name}
-								limited={reportView}
-							/>
-						)}
-					</div>
+					<SprintDetail
+						workspaceId={workspaceId}
+						sprintId={sprint.id}
+						name={sprint.name}
+						goal={sprint.goal}
+						endedEarly={result?.endedEarly}
+						facts={[
+							{ label: "Planned", value: plannedDates(sprint) },
+							{ label: "Started", value: format(sprint.startedAt, minute) },
+							{ label: "Ended", value: format(sprint.endedAt, minute) },
+							...(estimate
+								? [
+										{
+											label: "Estimate at the start",
+											value: describeEndedTotal(estimate.start),
+										},
+										{
+											label: "Estimate at the end",
+											value: describeEndedTotal(estimate.end),
+										},
+									]
+								: []),
+						]}
+						tasks={tasks}
+						state={state}
+						onRetry={() => void load()}
+					/>
 				</SprintDetailPopover>
 			) : (
 				open && (
-					<div
-						id={reportView ? undefined : bodyId}
-						className={
-							reportView ? undefined : "border-line border-t px-3 py-3 md:px-4"
-						}
-					>
-						{reportView && (
-							<p className="mb-2 font-semibold text-strong">{sprint.name}</p>
-						)}
+					<div id={bodyId} className="border-line border-t px-3 py-3 md:px-4">
 						{sprint.goal && (
 							<p className="mb-2 max-w-prose whitespace-pre-wrap text-content text-sm wrap-anywhere">
 								{sprint.goal}
@@ -236,7 +176,7 @@ export function EndedSprint({
 						<div className="mt-3">
 							<TrackerBurndown
 								earlyLabelShown={result?.endedEarly}
-								reportView={reportView}
+								reportView={false}
 								workspaceId={workspaceId}
 								sprintId={sprint.id}
 								sprintName={sprint.name}
@@ -270,16 +210,11 @@ export function EndedSprint({
 								This sprint had no tasks.
 							</p>
 						)}
-						{reportView && tasks && tasks.length > 0 && (
-							<h4 className="mt-6 border-t border-line pt-4 text-sm font-semibold text-strong">
-								Sprint tasks
-							</h4>
-						)}
 						{tasks && tasks.length > 0 && (
 							<SprintTasksList
 								tasks={tasks}
 								sprintName={sprint.name}
-								limited={reportView}
+								limited={false}
 							/>
 						)}
 					</div>

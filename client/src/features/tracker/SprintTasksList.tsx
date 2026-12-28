@@ -1,5 +1,6 @@
 import { tagClass } from "../../shared/atomClasses";
 import { describeEndedEstimate } from "./estimateTime";
+import { Chip } from "./ReportKpi";
 import { ScrollPopover } from "./ScrollPopover";
 import type { SprintHistoryTask } from "./trackerSprintApi";
 
@@ -13,7 +14,44 @@ function outcome(task: SprintHistoryTask): string {
 	return `Moved to ${task.destination ?? "No sprint"}`;
 }
 
-function TaskRow({ task }: { task: SprintHistoryTask }) {
+function Row({ task }: { task: SprintHistoryTask }) {
+	const tone =
+		task.outcome === "completed"
+			? "good"
+			: task.outcome === "canceled"
+				? "bad"
+				: "flat";
+	return (
+		<li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-line border-b py-2.5 last:border-0">
+			<span className="flex min-w-0 flex-1 basis-full flex-wrap items-baseline gap-x-2 gap-y-1 sm:basis-0">
+				{task.key && (
+					<span className="shrink-0 text-label text-sm tabular-nums">
+						{task.key}
+					</span>
+				)}
+				<span className="font-medium text-content wrap-anywhere">
+					{task.title}
+				</span>
+				{!task.fromStart && <Chip tone="flat">Added later</Chip>}
+			</span>
+			{task.estimate && (
+				<span className="text-label text-sm tabular-nums">
+					{describeEndedEstimate(task.estimate.from, task.estimate.to)}
+				</span>
+			)}
+			<Chip tone={tone}>{outcome(task)}</Chip>
+		</li>
+	);
+}
+
+function TaskRow({
+	task,
+	report,
+}: {
+	task: SprintHistoryTask;
+	report?: boolean;
+}) {
+	if (report) return <Row task={task} />;
 	return (
 		<li className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5 text-sm">
 			<span className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-3 gap-y-1 sm:basis-0">
@@ -66,7 +104,7 @@ export function SprintTasksList({
 					className="mt-3 flex flex-col"
 				>
 					{shown.map((task) => (
-						<TaskRow key={task.id} task={task} />
+						<TaskRow key={task.id} task={task} report={limited} />
 					))}
 				</ul>
 			)}
@@ -84,7 +122,7 @@ export function SprintTasksList({
 					>
 						<ul aria-label={`All tasks of ${sprintName}`}>
 							{tasks.map((task) => (
-								<TaskRow key={task.id} task={task} />
+								<TaskRow key={task.id} task={task} report={limited} />
 							))}
 						</ul>
 					</ScrollPopover>
