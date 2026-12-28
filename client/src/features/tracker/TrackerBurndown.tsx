@@ -1,6 +1,6 @@
 // #413: the burndown of one sprint, closed until asked for.
 import { ChevronRight } from "lucide-react";
-import { lazy, Suspense, useId, useState } from "react";
+import { lazy, type ReactNode, Suspense, useId, useState } from "react";
 import { api } from "../../api";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { dayLabel, figure, signedFigure } from "./burndownModel";
@@ -17,6 +17,8 @@ type Props = {
 	sprintName: string;
 	ended: boolean;
 	reportView?: boolean;
+	/** Report view only: places the chart and the daily changes apart. */
+	slots?: (parts: { chart: ReactNode; changes: ReactNode }) => ReactNode;
 	/** What a running sprint's figures depend on; a change loads them again. */
 	signals: readonly unknown[];
 };
@@ -150,13 +152,14 @@ export function BurndownBody({
 	ended,
 	signals,
 	reportView,
+	slots,
 }: Props) {
 	const { figures, failed, retry } = useSprintFigures(
 		() => api.getSprintBurndown(workspaceId, sprintId),
 		[workspaceId, sprintId, ...signals],
 	);
 	if (failed) {
-		return (
+		const alert = (
 			<div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
 				<p className="text-error-700">Couldn't load the burndown.</p>
 				<button
@@ -169,8 +172,43 @@ export function BurndownBody({
 				</button>
 			</div>
 		);
+		return slots ? slots({ chart: alert, changes: null }) : alert;
 	}
-	if (!figures) return <p className="text-muted text-sm">Loading…</p>;
+	if (!figures) {
+		const loading = <p className="text-muted text-sm">Loading…</p>;
+		return slots ? slots({ chart: loading, changes: null }) : loading;
+	}
+	if (reportView && slots) {
+		return slots({
+			chart: (
+				<div className="flex min-w-0 flex-col gap-3">
+					{!earlyLabelShown && figures.endedEarly && (
+						<p className="font-semibold text-content text-sm">
+							Ended early, planned to end {dayLabel(figures.plannedEndDate)}
+						</p>
+					)}
+					{!figures.zoneRecorded && (
+						<p className="text-muted text-xs">
+							Days are shown in UTC: this sprint ended before its time zone was
+							recorded.
+						</p>
+					)}
+					{figures.days.length >= 2 && (
+						<h2 className="flex min-h-10 items-center gap-2">
+							Remaining work
+							<span className="text-sm font-normal text-label">
+								{figures.unit === "time" ? "Hours" : "Tasks"}
+							</span>
+						</h2>
+					)}
+					<Suspense fallback={<div className="h-44" />}>
+						<Chart reportView data={figures} sprintName={sprintName} />
+					</Suspense>
+				</div>
+			),
+			changes: <DailyWorkloadChanges data={figures} />,
+		});
+	}
 	return (
 		<div className={reportView ? "flex flex-col gap-2" : "flex flex-col gap-2"}>
 			{!earlyLabelShown && figures.endedEarly && (

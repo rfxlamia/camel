@@ -132,10 +132,8 @@ it("distinguishes zero durations from missing starts and labels live work", asyn
 		],
 	});
 	render(view());
-	expect(await screen.findByText("Last 7 days")).toBeTruthy();
-	expect(
-		screen.getByText("Avg. lead time").nextElementSibling?.textContent,
-	).toBe("0m");
+	expect(await screen.findByText("Tasks completed")).toBeTruthy();
+	expect(screen.getByText("Lead time 0m")).toBeTruthy();
 	expect(
 		screen.getByText("Avg. cycle time").nextElementSibling?.textContent,
 	).toBe("—");
@@ -154,8 +152,9 @@ it("uses dashboard week, current WIP and only this project’s workload", async 
 		(await screen.findByText("Tasks completed")).nextElementSibling
 			?.textContent,
 	).toBe("5");
-	expect(screen.getByText("+4 vs prior week")).toBeTruthy();
-	expect(screen.getByText("2d")).toBeTruthy();
+	expect(screen.getByText("+4")).toBeTruthy();
+	expect(screen.getByText("vs prior week")).toBeTruthy();
+	expect(screen.getByText("Lead time 2d")).toBeTruthy();
 	expect(screen.getByText("3h")).toBeTruthy();
 	expect(screen.getByText("3")).toBeTruthy();
 	await showWorkload();
@@ -254,11 +253,8 @@ it("uses the running report and burndown without workspace capacity", async () =
 	render(view(1, true, [running]));
 	expect(await screen.findByText("On track")).toBeTruthy();
 	// The redesigned summary shows "Tasks done" with the count as its caption.
-	expect(screen.getByText("1 of 2 tasks")).toBeTruthy();
-	expect(screen.getByText("Time elapsed")).toBeTruthy();
-	const summary = screen.getByRole("region", { name: "Launch" });
-	expect(summary.textContent).toContain("Launch");
-	expect(summary.textContent).not.toContain("1 task remaining");
+	expect(screen.getByText("1 of 2 tasks done")).toBeTruthy();
+	expect(screen.getByText("Launch")).toBeTruthy();
 	expect(await screen.findByText("1 task remaining")).toBeTruthy();
 	expect(screen.getByText("−2 tasks net")).toBeTruthy();
 	expect(await screen.findByText("Remaining work")).toBeTruthy();
@@ -393,7 +389,7 @@ it("changes the chart period without refetching or changing the seven-day metric
 	expect(bars.children).toHaveLength(8);
 	const widths = Array.from(
 		bars.querySelectorAll<HTMLElement>("[aria-hidden=true]"),
-		(bar) => parseFloat(bar.style.width),
+		(bar) => parseFloat(bar.style.height) || 0,
 	);
 	expect(widths[0]).toBe(0);
 	expect(widths[7]).toBeGreaterThan(widths[6]);
@@ -577,7 +573,7 @@ it("keeps early endings visible when trends fail", async () => {
 });
 
 async function showWorkload() {
-	fireEvent.click(await screen.findByRole("tab", { name: "Team workload" }));
+	await screen.findByRole("heading", { name: "Team workload" });
 }
 it("keeps quiet days visible without a spreadsheet", async () => {
 	const day = taskBurndown.days[0];

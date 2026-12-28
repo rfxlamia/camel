@@ -159,7 +159,12 @@ export function DailyWorkloadChanges({ data }: { data: SprintBurndown }) {
 				sprint start
 				{missing(start.unestimated)}
 			</p>
-			<ol aria-label="Daily workload changes" className="mt-2">
+			<div aria-hidden className={`${rowClass} mt-3 border-b-2 text-label`}>
+				<span>Date</span>
+				<span>Change</span>
+				<span className="text-right">Remaining</span>
+			</div>
+			<ol aria-label="Daily workload changes">
 				{visibleRows(rows).map((row) => (
 					<Row key={data.days[row.from].date} data={data} row={row} />
 				))}

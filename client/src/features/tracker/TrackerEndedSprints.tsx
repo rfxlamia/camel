@@ -212,9 +212,7 @@ export function TrackerEndedSprints({
 		<section
 			aria-labelledby={headingId}
 			className={
-				reportView
-					? "flex min-w-0 flex-col gap-3 border-t border-line pt-6"
-					: "mt-5 flex flex-col gap-3"
+				reportView ? "flex min-w-0 flex-col gap-3" : "mt-5 flex flex-col gap-3"
 			}
 		>
 			<h2

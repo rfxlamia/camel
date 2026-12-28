@@ -13,7 +13,8 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 	const total = visible.reduce((sum, week) => sum + week.throughput, 0);
 	return (
 		<section className="min-w-0" aria-label="Completion trend">
-			<div className="float-right ml-3">
+			<div className="flex min-h-10 flex-wrap items-center justify-between gap-2">
+				<h2>Completion trend</h2>
 				{weeks.length > 4 && (
 					<div
 						role="group"
@@ -45,41 +46,40 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 				</p>
 			) : (
 				<>
-					<p className="mt-2 text-neutral-700">
+					<p className="mt-1 text-sm text-label">
 						{total} {total === 1 ? "task" : "tasks"} completed in{" "}
 						{visible.length} {visible.length === 1 ? "week" : "weeks"}
 					</p>
 					<ol
 						aria-label="Tasks completed by week starting date"
-						className="mt-4 grid gap-2"
+						className="mt-4 flex gap-3"
 					>
 						{visible.map(({ weekStart, throughput }) => {
 							const date = weekLabel.format(new Date(weekStart));
 							return (
 								<li
 									key={weekStart}
-									className="grid grid-cols-[4rem_minmax(0,1fr)_2.5rem] items-center gap-3 tabular-nums"
+									className="flex min-w-0 flex-1 flex-col items-center gap-1.5 tabular-nums"
 								>
-									<span className="col-start-3 row-start-1 text-right font-semibold">
-										{throughput}
-									</span>
-									<time
-										className="col-start-1 row-start-1 text-label"
-										dateTime={weekStart}
-									>
+									<span className="font-semibold">{throughput}</span>
+									<div className="flex h-36 w-full items-end rounded-md bg-subtle">
+										<div
+											aria-hidden
+											className="w-full rounded-md bg-[var(--chart-throughput)]"
+											style={{
+												height: throughput
+													? `${Math.max(4, (throughput / peak) * 144)}px`
+													: 0,
+											}}
+										/>
+									</div>
+									<time className="text-sm text-label" dateTime={weekStart}>
 										<span className="sr-only">
 											{" "}
 											tasks completed for week starting{" "}
 										</span>
 										{date}
 									</time>
-									<div className="col-start-2 row-start-1 h-3 rounded-sm bg-subtle">
-										<div
-											aria-hidden
-											className="h-full rounded-sm bg-[var(--chart-throughput)]"
-											style={{ width: `${(throughput / peak) * 100}%` }}
-										/>
-									</div>
 								</li>
 							);
 						})}

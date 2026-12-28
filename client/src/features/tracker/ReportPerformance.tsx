@@ -5,6 +5,8 @@ import { linkClass } from "../../shared/atomClasses";
 import { formatDuration } from "../../shared/formatting";
 import { workloadApi } from "../workload";
 import { CompletionTrend } from "./CompletionTrend";
+import { Chip, Kpi } from "./ReportKpi";
+import { reportCard } from "./reportCard";
 import { TeamWorkload } from "./TeamWorkload";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 
@@ -89,24 +91,31 @@ async function figures(workspaceId: number, projectId: number) {
 	};
 }
 type Props = {
+	heading: ReactNode;
 	workspaceId: number;
 	project: TrackerProject;
 	items: WorkItem[];
+	/** The project progress figure, first in the strip. */
 	delivery: ReactNode;
-	children: ReactNode;
+	/** The running sprint's figure, last in the strip. */
+	sprint?: ReactNode;
+	/** The remaining-work chart of the running sprint. */
+	remaining?: ReactNode;
+	children?: ReactNode;
 };
 export function FlowAndWorkload({
+	heading,
 	workspaceId,
 	project,
 	items,
 	delivery,
+	sprint,
+	remaining,
 	children,
 }: Props) {
 	const [data, setData] = useState<
 		Awaited<ReturnType<typeof figures>> | "failed" | null
 	>(null);
-	const [team, setTeam] = useState(false);
-	const tabsId = useId();
 	const [attempt, retry] = useState(0);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: reload with each project or item snapshot and explicit retry.
 	useEffect(() => {
@@ -124,75 +133,44 @@ export function FlowAndWorkload({
 			ignore = true;
 		};
 	}, [workspaceId, project, items, attempt]);
+	const loaded = data && data !== "failed" ? data : null;
 	return (
 		<>
-			<div className="grid min-w-0 gap-x-4 gap-y-4 @min-[54rem]/project:gap-y-0 @min-[54rem]/project:grid-cols-5">
-				{delivery}
-				<Metrics
-					data={data}
-					onRetry={() => {
-						setData(null);
-						retry((n) => n + 1);
-					}}
-				/>
+			<div className={`${reportCard} grid gap-5`}>
+				{heading}
+				<dl className="grid grid-cols-2 gap-x-6 gap-y-6 @min-[54rem]/project:grid-flow-col @min-[54rem]/project:auto-cols-fr">
+					{delivery}
+					<Metrics
+						data={data}
+						onRetry={() => {
+							setData(null);
+							retry((n) => n + 1);
+						}}
+					/>
+					{sprint}
+				</dl>
 			</div>
 			{children}
-			{data && data !== "failed" && (
-				<div className="min-w-0">
-					<div
-						role="tablist"
-						aria-label="Project analysis"
-						className="mb-4 flex gap-6 border-b border-line"
-					>
-						{["Completion trend", "Team workload"].map((title, i) => (
-							<button
-								key={title}
-								role="tab"
-								type="button"
-								id={tabsId + i}
-								aria-controls={tabsId + "panel" + i}
-								aria-selected={team === (i === 1)}
-								tabIndex={team === (i === 1) ? 0 : -1}
-								onClick={() => setTeam(i === 1)}
-								onKeyDown={(e) => {
-									if (
-										!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)
-									)
-										return;
-									e.preventDefault();
-									const next =
-										e.key === "Home" ? 0 : e.key === "End" ? 1 : 1 - i;
-									setTeam(next === 1);
-									document.getElementById(tabsId + next)?.focus();
-								}}
-								className="cursor-pointer border-b-2 border-transparent pb-3 text-[18px] font-semibold text-muted hover:text-content aria-selected:text-strong aria-selected:border-primary-600"
-							>
-								{title}
-							</button>
-						))}
-					</div>
-					<div
-						role="tabpanel"
-						id={tabsId + "panel0"}
-						aria-labelledby={tabsId + 0}
-						hidden={team}
-					>
-						<CompletionTrend weeks={data.weeks} />
-					</div>
-					<div
-						role="tabpanel"
-						id={tabsId + "panel1"}
-						aria-labelledby={tabsId + 1}
-						hidden={!team}
-					>
-						{team && (
-							<TeamWorkload
-								workspaceId={workspaceId}
-								projectId={project.id}
-								members={data.members}
-							/>
-						)}
-					</div>
+			{(remaining || loaded) && (
+				<div className="grid min-w-0 gap-4 @min-[54rem]/project:grid-flow-col @min-[54rem]/project:auto-cols-fr">
+					{remaining && <div className={reportCard}>{remaining}</div>}
+					{loaded && (
+						<>
+							<div className={reportCard}>
+								<CompletionTrend weeks={loaded.weeks} />
+							</div>
+							<div className={reportCard}>
+								<h2 className="flex min-h-10 items-center">Team workload</h2>
+								<div className="mt-1">
+									<TeamWorkload
+										workspaceId={workspaceId}
+										projectId={project.id}
+										members={loaded.members}
+									/>
+								</div>
+							</div>
+						</>
+					)}
 				</div>
 			)}
 		</>
@@ -207,13 +185,13 @@ function Metrics({
 }) {
 	if (!data)
 		return (
-			<p className="min-w-0" role="status">
+			<p className="col-span-2 min-w-0 self-center" role="status">
 				Loading flow and workload…
 			</p>
 		);
 	if (data === "failed")
 		return (
-			<div className="min-w-0" role="alert">
+			<div className="col-span-2 min-w-0 self-center" role="alert">
 				Couldn’t load flow and workload.{" "}
 				<button type="button" className={linkClass} onClick={onRetry}>
 					Try again
@@ -224,45 +202,21 @@ function Metrics({
 	const previous = data.weeks.at(-2);
 	const delta = week && previous ? week.throughput - previous.throughput : null;
 	return (
-		<dl className="grid grid-cols-2 gap-4 @min-[54rem]/project:row-span-3 @min-[54rem]/project:grid-rows-subgrid @min-[54rem]/project:gap-y-0 @min-[54rem]/project:col-span-4 @min-[54rem]/project:grid-cols-4">
-			{(
-				[
-					["Tasks completed", week?.throughput, "Last 7 days"],
-					["Avg. lead time", duration(week?.avgLeadTimeMs), "From creation"],
-					[
-						"Avg. cycle time",
-						duration(week?.avgCycleTimeMs),
-						"From first start",
-					],
-					["In progress now", wip, null],
-				] as const
-			).map(([label, value, note]) => (
-				<div
-					key={label}
-					className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0"
-				>
-					<dt className="text-sm text-label">{label}</dt>
-					<dd className="mt-1 text-[32px] font-semibold leading-10 tracking-tight tabular-nums wrap-anywhere">
-						{value ?? "—"}
-					</dd>
-					{note && (
-						<dd className="mt-1 text-sm text-label">
-							{label === "Tasks completed" && delta !== null ? (
-								<>
-									<span>{note}</span>{" "}
-									<span className="block">
-										{delta === 0
-											? "Same as prior week"
-											: `${delta > 0 ? "+" : ""}${delta} vs prior week`}
-									</span>
-								</>
-							) : (
-								note
-							)}
-						</dd>
-					)}
-				</div>
-			))}
-		</dl>
+		<>
+			<Kpi label="Tasks completed" value={week?.throughput ?? "—"}>
+				{delta !== null && (
+					<>
+						<Chip tone={delta > 0 ? "good" : delta < 0 ? "bad" : "flat"}>
+							{delta === 0 ? "Same" : `${delta > 0 ? "+" : ""}${delta}`}
+						</Chip>
+						<span>{delta === 0 ? "as prior week" : "vs prior week"}</span>
+					</>
+				)}
+			</Kpi>
+			<Kpi label="Avg. cycle time" value={duration(week?.avgCycleTimeMs)}>
+				<span>Lead time {duration(week?.avgLeadTimeMs)}</span>
+			</Kpi>
+			<Kpi label="In progress now" value={wip ?? "—"} />
+		</>
 	);
 }

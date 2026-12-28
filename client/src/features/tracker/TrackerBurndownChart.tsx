@@ -2,6 +2,7 @@
 // changed. The series differ by shape and pattern, not only by colour.
 import { useId } from "react";
 import {
+	Area,
 	Bar,
 	CartesianGrid,
 	ComposedChart,
@@ -90,6 +91,7 @@ export default function TrackerBurndownChart({
 	sprintName: string;
 }) {
 	const pattern = useId();
+	const fill = useId();
 	const unit = data.unit === "time" ? "hours" : "tasks";
 	return (
 		<>
@@ -98,7 +100,7 @@ export default function TrackerBurndownChart({
 				aria-label={
 					reportView ? `Remaining ${unit} for ${sprintName}` : undefined
 				}
-				className={reportView ? "h-40 w-full" : "h-56 min-h-[224px] w-full"}
+				className={reportView ? "h-44 w-full" : "h-56 min-h-[224px] w-full"}
 			>
 				<ResponsiveContainer width="100%" height="100%" minWidth={0}>
 					<ComposedChart
@@ -149,6 +151,30 @@ export default function TrackerBurndownChart({
 								stroke={COLORS.takenOut}
 								strokeWidth={2}
 							/>
+						)}
+						{reportView && (
+							<>
+								<defs>
+									<linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
+										<stop
+											offset="0%"
+											stopColor={COLORS.remaining}
+											stopOpacity={0.25}
+										/>
+										<stop
+											offset="100%"
+											stopColor={COLORS.remaining}
+											stopOpacity={0}
+										/>
+									</linearGradient>
+								</defs>
+								<Area
+									dataKey="remaining"
+									isAnimationActive={false}
+									stroke="none"
+									fill={`url(#${fill})`}
+								/>
+							</>
 						)}
 						<Line
 							dataKey="remaining"

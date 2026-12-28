@@ -219,7 +219,7 @@ function TrendSummary({
 				<div
 					className={
 						reportView
-							? `grid grid-cols-1 gap-4 ${showTimeChart ? "@min-[54rem]/project:grid-cols-2" : ""}`
+							? "grid grid-cols-1 gap-4"
 							: "grid grid-cols-1 gap-4 lg:grid-cols-2"
 					}
 				>
