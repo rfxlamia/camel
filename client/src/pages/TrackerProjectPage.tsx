@@ -238,6 +238,7 @@ export default function TrackerProjectPage() {
 						{view === "overview" && (
 							<div className="col-span-full min-w-0">
 								<ProjectOverview
+									statuses={statuses}
 									project={project}
 									items={projectItems}
 									epics={epics.epics}

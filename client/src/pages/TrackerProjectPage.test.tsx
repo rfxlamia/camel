@@ -1618,12 +1618,16 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		expect(screen.getByText("Kept")).toBeTruthy();
 		expect(screen.getByText("Ada")).toBeTruthy();
 		expect(screen.queryByTestId("phase-Persiapan")).toBeNull();
-		const epicLink = await screen.findByRole("link", { name: /Checkout/ });
+		fireEvent.click(await screen.findByRole("button", { name: /Checkout/ }));
+		const epicLink = screen.getByRole("link", { name: "Open in Planning" });
 		expect(epicLink.getAttribute("href") ?? "").toMatch(
 			/\?view=planning&epic=40$/,
 		);
 		expect(screen.getByRole("region", { name: "Phases" })).toBeTruthy();
-		const sprintLink = await screen.findByRole("link", { name: "Parked" });
+		fireEvent.click(await screen.findByRole("button", { name: "Parked" }));
+		const sprintLink = within(
+			screen.getByRole("region", { name: "Sprints" }),
+		).getByRole("link", { name: "Open in Planning" });
 		expect(sprintLink.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
 	});
 

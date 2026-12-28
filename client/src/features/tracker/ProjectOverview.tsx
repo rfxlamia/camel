@@ -11,9 +11,10 @@ import { ProjectDetails, ProjectProgress } from "./ProjectOverviewSummary";
 import TrackerProgressBar from "./TrackerProgressBar";
 import type {
 	TrackerEpic,
-	TrackerItem,
 	TrackerProject,
 	TrackerSprint,
+	TrackerVocabulary,
+	WorkItem,
 } from "./trackerTypes";
 
 function focusEditor(node: HTMLTextAreaElement | null) {
@@ -23,7 +24,8 @@ function focusEditor(node: HTMLTextAreaElement | null) {
 interface Props {
 	project: TrackerProject;
 	/** Loaded project items from before the epic and sprint filters. */
-	items: TrackerItem[];
+	items: WorkItem[];
+	statuses: TrackerVocabulary[];
 	epics?: TrackerEpic[];
 	sprints?: TrackerSprint[];
 	workspaceId?: number | null;
@@ -37,6 +39,7 @@ interface Props {
 export function ProjectOverview({
 	project,
 	items,
+	statuses,
 	epics = [],
 	sprints = [],
 	workspaceId,
@@ -182,11 +185,13 @@ export function ProjectOverview({
 			<ProjectDetails project={project} items={items} />
 			<div className="min-w-0 space-y-6 border-t border-neutral-200 pt-5 lg:col-start-1">
 				<OverviewSprints
+					statuses={statuses}
+					items={items}
 					sprints={sprints}
 					enabled={project.sprintsEnabled === true}
 					workspaceId={workspaceId ?? null}
 				/>
-				<OverviewEpics epics={epics} items={items} />
+				<OverviewEpics statuses={statuses} epics={epics} items={items} />
 				{project.phases.length > 0 && (
 					<section aria-label="Phases" className="flex flex-col gap-2">
 						<h2 className="font-medium text-content text-sm">Phases</h2>

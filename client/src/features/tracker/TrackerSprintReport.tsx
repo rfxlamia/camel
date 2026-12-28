@@ -77,10 +77,8 @@ export function TrackerSprintReport({
 	sprintId,
 	signals,
 	showCapacity = true,
-	compact = false,
 }: {
 	showCapacity?: boolean;
-	compact?: boolean;
 	workspaceId: number;
 	sprintId: number;
 	/** What the figures depend on; a change loads them again. */
@@ -112,21 +110,6 @@ export function TrackerSprintReport({
 	const { remaining, overdueBy } = report.days;
 	const timeLeft =
 		overdueBy > 0 ? `Overdue by ${days(overdueBy)}` : `${days(remaining)} left`;
-	if (compact)
-		return (
-			<div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-				<div className="min-w-0 flex-[1_1_14rem]">
-					<Progress progress={report.progress} />
-				</div>
-				<p
-					className={
-						overdueBy > 0 ? "text-error-900 text-sm" : "text-muted text-sm"
-					}
-				>
-					{timeLeft}
-				</p>
-			</div>
-		);
 	return (
 		<div className="mt-2 flex flex-col gap-2 border-line border-t pt-2">
 			<TrackerSprintHealth
