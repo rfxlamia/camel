@@ -19,14 +19,21 @@
 	}
 }
 
+/* Leave the middle of a one-day bar available for moving the task. */
+.project-timeline [data-resize-edge] {
+	inset-block: -6px;
+	width: min(24px, 30%);
+	cursor: ew-resize;
+}
+
 .project-timeline [data-resize-edge]::after {
 	content: "";
 	position: absolute;
 	top: 50%;
-	left: 50%;
+	left: min(6px, 50%);
 	transform: translate(-50%, -50%);
-	width: 10px;
-	height: 10px;
+	width: 12px;
+	height: 12px;
 	border: 2px solid var(--color-primary-600);
 	background: white;
 	border-radius: 50%;
@@ -34,4 +41,26 @@
 }
 .project-timeline :is(:hover, :focus-within) > [data-resize-edge]::after {
 	opacity: 1;
+}
+
+.project-timeline [data-resize-edge="end"]::after {
+	left: auto;
+	right: min(6px, 50%);
+	transform: translate(50%, -50%);
+}
+
+@container bar (min-width: 5rem) {
+	.project-timeline .tracker-roadmap-bar > span > span {
+		padding-inline: 15px;
+	}
+}
+
+@container bar (width < 5rem) {
+	.project-timeline
+		:is(:hover, :focus-within):has(> [data-resize-edge])
+		> .tracker-roadmap-bar
+		> span
+		> span {
+		opacity: 0;
+	}
 }

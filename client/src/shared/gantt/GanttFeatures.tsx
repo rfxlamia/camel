@@ -84,6 +84,14 @@ export interface GanttFeatureItemProps {
 	children?: ReactNode;
 }
 
+export function ganttBarBox(startCol: number, span: number) {
+	return {
+		left: `calc(var(--gantt-column-width) * ${startCol})`,
+		width: `calc(var(--gantt-column-width) * ${span})`,
+		top: 8,
+		height: "calc(var(--gantt-row-height) - 16px)",
+	};
+}
 /** A bar placed by day column inside its row, drawn where a drag would drop it. */
 export function GanttFeatureItem({
 	id,
@@ -108,13 +116,7 @@ export function GanttFeatureItem({
 	const shape = `${bar.clippedStart ? "rounded-l-none" : "rounded-l-full"} ${
 		bar.clippedEnd ? "rounded-r-none" : "rounded-r-full"
 	}`;
-	const box = {
-		left: `calc(var(--gantt-column-width) * ${bar.startCol})`,
-		width: `calc(var(--gantt-column-width) * ${bar.span})`,
-		top: 8,
-		height: "calc(var(--gantt-row-height) - 16px)",
-	};
-
+	const box = ganttBarBox(bar.startCol, bar.span);
 	if (!onOpen) {
 		return (
 			<div

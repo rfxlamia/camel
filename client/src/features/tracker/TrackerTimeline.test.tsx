@@ -1045,6 +1045,12 @@ describe("schedule an undated row", () => {
 		fireEvent.pointerDown(row, point(4));
 		fireEvent.pointerMove(row, point(1));
 		expect(row.textContent).toContain("4 days");
+		const bar = within(row)
+			.getByTestId("gantt-bar-range")
+			.closest<HTMLElement>(".tracker-roadmap-bar");
+		expect(bar?.style.width).toContain("* 4");
+		expect(bar?.style.left).toContain("* 1");
+		expect(within(row).getByTestId("gantt-bar-percent").textContent).toBe("0%");
 		fireEvent.pointerUp(row, point(1));
 		fireEvent.click(row, { detail: 1 });
 		expect(onSchedule).toHaveBeenCalledTimes(1);
@@ -1071,8 +1077,11 @@ describe("schedule an undated row", () => {
 		});
 	});
 	it("accepts two taps including a one-day range", () => {
-		const { tap, onSchedule, task } = setup();
+		const { row, tap, onSchedule, task } = setup();
 		tap(2);
+		expect(
+			row.querySelector<HTMLElement>(".tracker-roadmap-bar")?.style.width,
+		).toContain("* 1");
 		expect(onSchedule).not.toHaveBeenCalled();
 		tap(2);
 		expect(onSchedule).toHaveBeenCalledWith(task, {

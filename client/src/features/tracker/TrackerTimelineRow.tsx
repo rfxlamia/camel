@@ -30,8 +30,6 @@ function barLabel(
 function barContent(row: TimelineRow) {
 	const first = row.item.assignees[0];
 	return {
-		start: row.dates!.start,
-		end: row.dates!.end,
 		percent: row.percent,
 		completed: row.item.status.category === "completed",
 		assignee: first
@@ -60,10 +58,13 @@ export function TrackerTimelineRow({
 	onPick?: (dates: DateSpan) => void;
 	onOpen?: () => void;
 }) {
+	const barClass = `tracker-roadmap-bar ${palette.ink} ${palette.roadmap}`;
 	if (!row.dates && onPick)
 		return (
 			<GanttFeatureRow>
 				<TimelineDatePicker
+					barClass={barClass}
+					content={barContent(row)}
 					label={`${row.item.key} ${row.item.title}`}
 					onPick={onPick}
 				/>
@@ -86,9 +87,9 @@ export function TrackerTimelineRow({
 				end={row.dates.end}
 				label={barLabel(row, conflict, risks)}
 				onOpen={onOpen}
-				className={`tracker-roadmap-bar ${palette.ink} ${palette.roadmap}`}
+				className={barClass}
 			>
-				<GanttBarContent {...barContent(row)} />
+				<GanttBarContent {...row.dates} {...barContent(row)} />
 			</GanttFeatureItem>
 		</GanttFeatureRow>
 	);

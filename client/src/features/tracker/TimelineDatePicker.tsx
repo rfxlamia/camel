@@ -1,13 +1,22 @@
 import { type PointerEvent, useRef, useState } from "react";
 import { formatDueDate } from "../../shared/boardViewUtils";
-import { useGantt } from "../../shared/gantt";
+import {
+	GanttBarContent,
+	type GanttBarContentProps,
+	useGantt,
+} from "../../shared/gantt";
+import { ganttBarBox } from "../../shared/gantt/GanttFeatures";
 import { addDays, type DateSpan } from "../../shared/gantt/ganttDates";
 
 export function TimelineDatePicker({
 	label,
+	barClass,
+	content,
 	onPick,
 }: {
 	label: string;
+	barClass: string;
+	content: Omit<GanttBarContentProps, "start" | "end">;
 	onPick: (dates: DateSpan) => void;
 }) {
 	const { windowStart, columnWidth, days } = useGantt();
@@ -137,22 +146,28 @@ export function TimelineDatePicker({
 				<span className="sticky left-2 px-2">Set dates</span>
 			) : (
 				<>
-					<span
-						aria-hidden
-						className="pointer-events-none absolute top-1/2 z-10 h-1 -translate-y-1/2 bg-primary-500"
-						style={{
-							left: `${((first + 0.5) * 100) / days}%`,
-							width: `${((last - first) * 100) / days}%`,
-						}}
-					>
-						<span className="absolute top-1/2 left-0 size-3 -translate-1/2 rounded-full border-2 border-primary-600 bg-white" />
-						{last !== first && (
-							<span className="absolute top-1/2 left-full size-3 -translate-1/2 rounded-full border-2 border-white bg-primary-600" />
-						)}
-					</span>
+					{anchor === null ? (
+						<span
+							aria-hidden
+							className="pointer-events-none absolute top-1/2 z-10 size-3 -translate-1/2 rounded-full border-2 border-primary-600 bg-white"
+							style={{ left: `${((day + 0.5) * 100) / days}%` }}
+						/>
+					) : (
+						<span
+							aria-hidden
+							className={`pointer-events-none absolute z-10 overflow-hidden rounded-full ${barClass}`}
+							style={ganttBarBox(first, duration)}
+						>
+							<GanttBarContent
+								{...content}
+								start={addDays(windowStart, first)}
+								end={addDays(windowStart, last)}
+							/>
+						</span>
+					)}
 					<span
 						role="status"
-						className="pointer-events-none absolute bottom-[70%] z-30 w-max rounded-md bg-ink px-2 py-1 text-white shadow-sm"
+						className="pointer-events-none absolute bottom-[calc(100%-4px)] z-30 w-max rounded-md bg-ink px-2 py-1 text-white shadow-sm"
 						style={{
 							left: `clamp(6rem,${((day + 0.5) * 100) / days}%,calc(100% - 6rem))`,
 							transform: "translateX(-50%)",
