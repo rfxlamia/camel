@@ -497,10 +497,14 @@ describe("ProjectOverview", () => {
 	it("summarizes an epic from its own items and links to Planning", () => {
 		const own = { ...item(1, "completed"), epicId: 4 };
 		const other = { ...item(2, "started"), epicId: 9 };
-		show({}, [own, other], 7, [makeEpic({ id: 4, title: "Checkout" })]);
+		show({}, [own, other], 7, [
+			makeEpic({ id: 4, title: "Checkout", state: "in_progress" }),
+		]);
 		const region = screen.getByRole("region", { name: "Epics" });
 		const link = within(region).getByRole("link", { name: "CA-4 Checkout" });
 		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning&epic=4$/);
+		expect(within(region).getByText("In progress")).toBeTruthy();
+		expect(within(region).getByText("1/1")).toBeTruthy();
 		const result = rollup([own]);
 		if (result.kind !== "percent") throw new Error("expected a percent");
 		expect(
@@ -607,13 +611,68 @@ describe("ProjectOverview", () => {
 		expect(apiMock.getSprintTrends).not.toHaveBeenCalled();
 	});
 
-	it("shows estimated effort from the running sprint report", async () => {
+	it("keeps detailed effort and commitment in Planning", async () => {
 		const sprint = makeSprint({ id: 61, state: "running" });
 		apiMock.getSprintProgress.mockResolvedValue(sprintReport(knownEffort));
 		show({ sprintsEnabled: true }, [item(1, "started")], 7, [], [sprint]);
-		expect(await screen.findByText(/Estimated effort done/)).toBeTruthy();
+		expect(await screen.findByText("2 of 3 tasks done")).toBeTruthy();
+		expect(
+			screen.queryByText(/Estimated effort done|Committed at start/),
+		).toBeNull();
+		expect(
+			within(screen.getByRole("region", { name: "Sprints" }))
+				.getByRole("progressbar")
+				.getAttribute("aria-valuenow"),
+		).toBe("66");
 	});
 
+	it("shows the nearest scheduled sprint before undated ones and folds history", async () => {
+		apiMock.getSprintProgress.mockResolvedValue(sprintReport());
+		show(
+			{ sprintsEnabled: true },
+			[],
+			7,
+			[],
+			[
+				makeSprint({
+					id: 98,
+					name: "Later",
+					state: "planned",
+					startDate: "2027-02-01",
+				}),
+				...cycle.map((s) => ({ ...s, startDate: null })),
+				makeSprint({
+					id: 99,
+					name: "First",
+					state: "planned",
+					startDate: "2027-01-01",
+				}),
+			],
+		);
+		expect(await screen.findByText("5 days left")).toBeTruthy();
+		expect(screen.getByText("Up next")).toBeTruthy();
+		expect(screen.getByText("First").closest("details")).toBeNull();
+		expect(screen.getByText("Next").closest("details")?.open).toBe(false);
+		expect(screen.getByText("Done").closest("details")?.open).toBe(false);
+	});
+	it("keeps open epics first and makes the sixth accessible", () => {
+		show(
+			{},
+			[],
+			7,
+			Array.from({ length: 6 }, (_, i) =>
+				makeEpic({
+					id: i + 1,
+					title: "Epic " + i,
+					state: i === 0 ? "done" : "planned",
+				}),
+			),
+		);
+		expect(screen.getByText("Epic 5").closest("details")).toBeNull();
+		const more = screen.getByText("More epics (1)");
+		fireEvent.click(more);
+		expect(screen.getByText("Epic 0").closest("details")?.open).toBe(true);
+	});
 	it("links a planned sprint to planning without loading a report", () => {
 		const sprint = makeSprint({ id: 62, name: "Next", state: "planned" });
 		show({ sprintsEnabled: true }, [item(1, "started")], 7, [], [sprint]);

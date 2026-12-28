@@ -6,9 +6,9 @@ import type { ShowToast } from "../../shared/ToastContext";
 import { rollup } from "../../shared/trackerRollup";
 import { FormField, Textarea } from "../../shared/ui";
 import { ProjectActivity } from "./ProjectActivity";
+import { OverviewEpics, OverviewSprints } from "./ProjectOverviewPlanning";
 import { ProjectDetails, ProjectProgress } from "./ProjectOverviewSummary";
 import TrackerProgressBar from "./TrackerProgressBar";
-import { TrackerSprintReport } from "./TrackerSprintReport";
 import type {
 	TrackerEpic,
 	TrackerItem,
@@ -72,16 +72,6 @@ export function ProjectOverview({
 		if (draft === previous) setDraft(description);
 	}
 
-	const planningOn = project.sprintsEnabled === true;
-	const sprintWorkspaceId =
-		typeof workspaceId === "number" ? workspaceId : null;
-	const runningReports =
-		planningOn && sprintWorkspaceId !== null
-			? sprints.filter((sprint) => sprint.state === "running")
-			: [];
-	const sprintNames = sprints.filter(
-		(sprint) => sprint.state === "ended" || planningOn,
-	);
 	const save = async () => {
 		if (workspaceId == null || savingRef.current) return;
 		const savedId = project.id;
@@ -191,28 +181,12 @@ export function ProjectOverview({
 			</div>
 			<ProjectDetails project={project} items={items} />
 			<div className="min-w-0 space-y-6 border-t border-neutral-200 pt-5 lg:col-start-1">
-				{epics.length > 0 && (
-					<section aria-label="Epics" className="flex flex-col gap-2">
-						<h2 className="font-medium text-content text-sm">Epics</h2>
-						<ul className="flex flex-col gap-3">
-							{epics.map((epic) => (
-								<li key={epic.id} className="flex max-w-sm flex-col gap-1">
-									<Link
-										to={`?view=planning&epic=${epic.id}`}
-										className="rounded-sm text-content text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-									>
-										{epic.key} {epic.title}
-									</Link>
-									<TrackerProgressBar
-										rollup={rollup(
-											items.filter((item) => item.epicId === epic.id),
-										)}
-									/>
-								</li>
-							))}
-						</ul>
-					</section>
-				)}
+				<OverviewSprints
+					sprints={sprints}
+					enabled={project.sprintsEnabled === true}
+					workspaceId={workspaceId ?? null}
+				/>
+				<OverviewEpics epics={epics} items={items} />
 				{project.phases.length > 0 && (
 					<section aria-label="Phases" className="flex flex-col gap-2">
 						<h2 className="font-medium text-content text-sm">Phases</h2>
@@ -241,37 +215,8 @@ export function ProjectOverview({
 						</ul>
 					</section>
 				)}
-				{(runningReports.length > 0 || sprintNames.length > 0) && (
-					<section aria-label="Sprints" className="flex flex-col gap-2">
-						<h2 className="font-medium text-content text-sm">Sprints</h2>
-						{runningReports.map((sprint) =>
-							sprintWorkspaceId === null ? null : (
-								<TrackerSprintReport
-									key={sprint.id}
-									workspaceId={sprintWorkspaceId}
-									sprintId={sprint.id}
-									signals={[sprint.version]}
-								/>
-							),
-						)}
-						{sprintNames.length > 0 && (
-							<ul className="flex flex-col gap-1">
-								{sprintNames.map((sprint) => (
-									<li key={sprint.id}>
-										<Link
-											to="?view=planning"
-											className="rounded-sm text-content text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-										>
-											{sprint.name}
-										</Link>
-									</li>
-								))}
-							</ul>
-						)}
-					</section>
-				)}
 				<ProjectActivity
-					workspaceId={sprintWorkspaceId}
+					workspaceId={workspaceId ?? null}
 					projectId={project.id}
 				/>
 			</div>
