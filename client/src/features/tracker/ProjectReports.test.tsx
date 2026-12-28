@@ -134,11 +134,10 @@ it("distinguishes zero durations from missing starts and labels live work", asyn
 	render(view());
 	expect(await screen.findByText("Last 7 days")).toBeTruthy();
 	expect(
-		screen.getByText("Avg. time to complete").nextElementSibling?.textContent,
+		screen.getByText("Avg. lead time").nextElementSibling?.textContent,
 	).toBe("0m");
 	expect(
-		screen.getByText("Avg. time after starting").nextElementSibling
-			?.textContent,
+		screen.getByText("Avg. cycle time").nextElementSibling?.textContent,
 	).toBe("—");
 	expect(
 		screen.getByText("In progress now").nextElementSibling?.textContent,
@@ -155,11 +154,15 @@ it("uses dashboard week, current WIP and only this project’s workload", async 
 		(await screen.findByText("Tasks completed")).nextElementSibling
 			?.textContent,
 	).toBe("5");
-	expect(screen.getByText("4 more than prior week")).toBeTruthy();
+	expect(screen.getByText("+4 vs prior week")).toBeTruthy();
 	expect(screen.getByText("2d")).toBeTruthy();
 	expect(screen.getByText("3h")).toBeTruthy();
 	expect(screen.getByText("3")).toBeTruthy();
 	expect(screen.getByText("4 open")).toBeTruthy();
+	expect(screen.queryByText("Project items (1)")).toBeNull();
+	fireEvent.click(
+		screen.getByRole("button", { name: /View project items.*0 of 1 task/ }),
+	);
 	const items = screen.getByText("Project items (1)");
 	expect(items.closest("details")).toBeNull();
 	expect(
@@ -193,7 +196,7 @@ it("ignores late results after changing projects", async () => {
 const running = makeSprint({ id: 4, name: "Launch", state: "running" });
 it("shows project delivery and schedule without sprint prompts", async () => {
 	render(view());
-	expect(await screen.findByText("Delivery")).toBeTruthy();
+	expect(await screen.findByText("Project progress")).toBeTruthy();
 	expect(
 		screen
 			.getByRole("progressbar", { name: "Project completion" })
@@ -249,10 +252,10 @@ it("uses the running report and burndown without workspace capacity", async () =
 	expect(await screen.findByText("On track")).toBeTruthy();
 	expect(screen.getByText("1 of 2 tasks done")).toBeTruthy();
 	expect(screen.getByText("Time elapsed")).toBeTruthy();
-	expect(screen.getByText("1 task remaining")).toBeTruthy();
-	expect(screen.getByText("Remaining work")).toBeTruthy();
+	expect(screen.queryByText("1 task remaining")).toBeNull();
+	expect(await screen.findByText("Remaining work")).toBeTruthy();
 	expect(screen.queryByText(/Committed at start/)).toBeNull();
-	expect(await screen.findByText(/remaining at the start/)).toBeTruthy();
+	expect(screen.queryByText(/remaining at the start/)).toBeNull();
 	expect(api.getSprintBurndown).toHaveBeenCalledWith(7, 4);
 	expect(screen.queryByText("Capacity until the sprint ends")).toBeNull();
 });
@@ -314,7 +317,7 @@ it("retains ended sprint and baseline records by id with planning off", async ()
 	fireEvent.click(await screen.findByRole("button", { name: /Sprint 1/ }));
 	expect((await screen.findAllByText("Deleted item")).length).toBe(2);
 	expect(api.getSprintProgress).not.toHaveBeenCalled();
-	expect(screen.getByText("Sprint performance")).toBeTruthy();
+	expect(screen.getByText("Sprint history")).toBeTruthy();
 	expect(await screen.findByText("Tasks done per sprint")).toBeTruthy();
 	expect(screen.getByText(/Average over 3 sprints/)).toBeTruthy();
 	expect(api.getTrackerBaseline).not.toHaveBeenCalled();
@@ -488,8 +491,10 @@ it("keeps daily figures available before a sprint has a trend", async () => {
 		days: taskBurndown.days.slice(0, 1),
 	});
 	render(view(1, true, [running]));
-	expect(await screen.findByText("Today")).toBeTruthy();
-	expect(screen.getByText("Show daily figures")).toBeTruthy();
+	const daily = await screen.findByText("Show daily figures");
+	expect(screen.queryByText("Today")).toBeNull();
+	expect(screen.queryByText("Remaining work")).toBeNull();
+	expect(daily.closest("details")?.open).toBe(false);
 });
 
 it("shows a single early sprint without a misleading trend or average", async () => {
@@ -508,7 +513,7 @@ it("shows a single early sprint without a misleading trend or average", async ()
 	expect(await screen.findByText("Ended early")).toBeTruthy();
 	expect(screen.queryByText("Tasks done per sprint")).toBeNull();
 	expect(
-		screen.getByRole("region", { name: "Sprint performance" }).textContent,
+		screen.getByRole("region", { name: "Sprint history" }).textContent,
 	).not.toMatch(/average/i);
 });
 

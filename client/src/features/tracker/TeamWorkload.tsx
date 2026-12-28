@@ -82,7 +82,7 @@ export function TeamWorkload({ workspaceId, projectId, members }: Props) {
 	const [selected, setSelected] = useState<number | null>(null);
 	const maxOpen = Math.max(1, ...members.map((m) => m.open));
 	return (
-		<section className="min-w-0 rounded-lg border border-line p-5">
+		<section className="min-w-0">
 			<h2 className="mb-3">Team workload</h2>
 			{members.length === 0 ? (
 				<p className="text-muted">No assigned open items.</p>
@@ -94,7 +94,7 @@ export function TeamWorkload({ workspaceId, projectId, members }: Props) {
 							In progress
 						</span>
 						<span className="flex items-center gap-2">
-							<i className="size-2 rounded-full bg-cat-lavender-200" />
+							<i className="size-2 rounded-full bg-neutral-300" />
 							Not started
 						</span>
 					</div>
@@ -120,7 +120,7 @@ export function TeamWorkload({ workspaceId, projectId, members }: Props) {
 										<span className="grid min-w-0 flex-1 items-center gap-x-3 gap-y-1.5 @min-[24rem]/member:grid-cols-[1fr_10rem]">
 											<span className="min-w-0">
 												<span
-													className="block h-3 overflow-hidden rounded-full bg-cat-lavender-200"
+													className="block h-3 overflow-hidden rounded-full bg-neutral-300"
 													style={{ width: `${(100 * m.open) / maxOpen}%` }}
 												>
 													<span

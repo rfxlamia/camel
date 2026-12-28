@@ -146,65 +146,53 @@ export function TrackerSprintReport({
 		const { health, progress, commitment, effort } = report;
 		const { label, tone } = SPRINT_HEALTH[health.state];
 		return (
-			<div className="mt-1 grid gap-3">
-				<div className="flex flex-wrap items-center gap-x-4 text-label">
+			<>
+				<div className="grid gap-2 text-sm text-label">
 					<span>{dates}</span>
-					<strong className="font-semibold text-strong">{timeLeft}</strong>
-				</div>
-				<div className="flex flex-wrap items-center gap-2">
-					<span className={`rounded-sm px-2 py-1 font-semibold ${tone}`}>
-						<span className="sr-only">Sprint health: </span>
-						{label}
-					</span>
-					{progress.percent === null ? (
-						"No tasks to measure yet."
-					) : (
-						<span>
-							{health.openTasks} {health.openTasks === 1 ? "task" : "tasks"}{" "}
-							remaining
+					<div className="flex flex-wrap items-center gap-3">
+						<span className={`rounded-sm px-2 py-1 font-semibold ${tone}`}>
+							<span className="sr-only">Sprint health: </span>
+							{label}
 						</span>
+						<strong className="font-medium text-strong">{timeLeft}</strong>
+					</div>
+					{health.overloaded.length > 0 && (
+						<p className="text-label wrap-anywhere">
+							Overloaded: {health.overloaded.join(", ")}
+						</p>
 					)}
 				</div>
-				{health.overloaded.length > 0 && (
-					<p className="text-label wrap-anywhere">
-						Overloaded: {health.overloaded.join(", ")}
-					</p>
-				)}
-				<PaceBar
-					label="Time elapsed"
-					value={health.timePercent}
-					color="bg-ink"
-				/>
-				{progress.percent !== null && (
+				<div className="grid gap-3 @min-[44rem]/project:col-start-2 @min-[44rem]/project:row-start-1 @min-[44rem]/project:row-span-2">
+					{progress.percent === null && <p>No tasks to measure yet.</p>}
 					<PaceBar
-						label={`${progress.completed} of ${progress.eligible} ${progress.eligible === 1 ? "task" : "tasks"} done`}
-						value={progress.percent}
-						color="bg-success-500"
+						label="Time elapsed"
+						value={health.timePercent}
+						color="bg-ink"
 					/>
-				)}
-				{commitment.added || commitment.removed || commitment.canceled ? (
-					<p className="text-label">
-						{[
-							`${commitment.completed} of ${commitment.committed} original tasks done`,
-							commitment.added && `${commitment.added} added`,
-							commitment.removed && `${commitment.removed} removed`,
-							commitment.canceled && `${commitment.canceled} canceled`,
-						]
-							.filter(Boolean)
-							.join(", ")}
-					</p>
-				) : null}
-				{effort &&
-					progress.eligible > 0 &&
-					(effort.totalMinutes === null ? (
+					{progress.percent !== null && (
+						<PaceBar
+							label={`${progress.completed} of ${progress.eligible} ${progress.eligible === 1 ? "task" : "tasks"} done`}
+							value={progress.percent}
+							color="bg-success-500"
+						/>
+					)}
+					{commitment.added || commitment.removed || commitment.canceled ? (
 						<p className="text-label">
-							{effort.missing}{" "}
-							{effort.missing === 1 ? "task needs" : "tasks need"} an estimate
+							{[
+								`${commitment.completed} of ${commitment.committed} original tasks done`,
+								commitment.added && `${commitment.added} added`,
+								commitment.removed && `${commitment.removed} removed`,
+								commitment.canceled && `${commitment.canceled} canceled`,
+							]
+								.filter(Boolean)
+								.join(", ")}
 						</p>
-					) : (
+					) : null}
+					{effort && progress.eligible > 0 && effort.totalMinutes !== null && (
 						<Effort effort={effort} />
-					))}
-			</div>
+					)}
+				</div>
+			</>
 		);
 	}
 	return (

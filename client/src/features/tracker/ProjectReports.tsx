@@ -1,3 +1,5 @@
+import { ListChecks } from "lucide-react";
+import { useId, useState } from "react";
 import { Link } from "react-router";
 import { linkClass } from "../../shared/atomClasses";
 import { formatDueDate, formatDueRange } from "../../shared/boardViewUtils";
@@ -5,7 +7,7 @@ import { taskPath, useTaskLink } from "../../shared/taskLink";
 import { rollup } from "../../shared/trackerRollup";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { useWorkspace } from "../../shared/WorkspaceContext";
-import { FlowAndWorkload } from "./ReportPerformance";
+import { FlowAndWorkload, MetricHelp } from "./ReportPerformance";
 import { TrackerBaselines } from "./TrackerBaselines";
 import { BurndownBody } from "./TrackerBurndown";
 import { TrackerEndedSprints } from "./TrackerEndedSprints";
@@ -28,6 +30,8 @@ export function ProjectReports({
 	>;
 }) {
 	const { activeWorkspaceId: workspaceId } = useWorkspace();
+	const [expanded, setExpanded] = useState(false);
+	const listId = useId();
 	const taskLink = useTaskLink();
 	const { project, projectItems: items } = data;
 	if (!project || workspaceId === null) return null;
@@ -38,150 +42,56 @@ export function ProjectReports({
 	return (
 		<section
 			aria-label="Project reports"
-			className="mx-auto col-span-full grid w-full max-w-[88rem] min-w-0 grid-cols-1 gap-4 px-4 pt-3 pb-8 text-content text-sm md:px-6 @min-[54rem]/project:grid-cols-[minmax(0,1fr)_minmax(0,2.3fr)] [&_h2]:font-semibold [&_h2]:text-[1.125rem] [&_h2]:tracking-tight [&_summary]:list-none [&_summary::-webkit-details-marker]:hidden [&_summary]:text-primary-700 [&_button:active]:opacity-70"
+			className="mx-auto grid w-full max-w-[76rem] min-w-0 grid-cols-1 gap-y-7 px-4 pt-4 pb-8 text-content text-[15px] md:px-6 [&_h2]:font-semibold [&_h2]:text-[18px] [&_h2]:tracking-tight [&_summary]:list-none [&_summary::-webkit-details-marker]:hidden [&_button:active]:opacity-70"
 		>
-			<section className="flex flex-wrap items-center justify-center gap-4 rounded-lg bg-hero text-white shadow-glow p-6">
-				{progress.kind === "percent" && (
-					<div
-						className="relative grid size-24 place-items-center font-bold text-[1.25rem] tracking-tight text-white tabular-nums"
-						role="progressbar"
-						aria-label="Project completion"
-						aria-valuenow={Math.round(progress.ratio * 100)}
-					>
-						<svg
-							aria-hidden
-							className="absolute inset-0 size-full -rotate-90"
-							viewBox="0 0 100 100"
-							fill="none"
-							strokeWidth="9"
-						>
-							<circle
-								cx="50"
-								cy="50"
-								r="44"
-								stroke="currentColor"
-								opacity=".24"
-							/>
-							<circle
-								cx="50"
-								cy="50"
-								r="44"
-								pathLength="100"
-								stroke="currentColor"
-								strokeDasharray={`${progress.ratio * 100} 100`}
-							/>
-						</svg>
-						{Math.round(progress.ratio * 100)}%
-					</div>
-				)}
-				<div className="min-w-0 flex-1 basis-24">
-					<h2>Delivery</h2>
-					<p className="mt-1">
-						{progress.kind === "percent"
-							? `${progress.completed} of ${progress.total} ${progress.total === 1 ? "task" : "tasks"} complete`
-							: progress.kind === "no-tasks"
-								? "No tasks"
-								: "No active work"}
-					</p>
-				</div>
-			</section>
+			<div className="-mb-3 flex items-center">
+				<h2>Project performance</h2>
+				<MetricHelp />
+			</div>
 			<FlowAndWorkload
 				items={items}
 				key={project.id}
 				workspaceId={workspaceId}
 				project={project}
-			/>
-			<section className="col-span-full min-w-0 empty:hidden">
-				{sprints.failed ? (
-					<p role="alert">
-						Couldn’t load sprints.{" "}
-						<button
-							className={linkClass}
-							type="button"
-							onClick={() => void sprints.reload()}
-						>
-							Retry sprints
-						</button>
-					</p>
-				) : (
-					!sprints.loaded && <p role="status">Loading sprints…</p>
-				)}
-				{running && (
-					<div
-						key={running.id}
-						className="grid min-w-0 grid-cols-1 gap-6 rounded-xl bg-cat-lavender-100 p-6 @min-[54rem]/project:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-					>
-						<section className="min-w-0">
-							<h3 className="mb-3 font-semibold text-cat-lavender-700 text-base">
-								Current sprint
-							</h3>
-							<p className="font-semibold text-[1.5rem] leading-tight tracking-tight wrap-anywhere">
-								{running.name}
+				delivery={
+					<div className="min-w-0 @min-[54rem]/project:grid @min-[54rem]/project:row-span-3 @min-[54rem]/project:grid-rows-subgrid @min-[54rem]/project:items-start">
+						<p className="text-sm text-label">Project progress</p>
+						{progress.kind === "percent" ? (
+							<div
+								className="mt-1 font-semibold text-[32px] leading-10 tracking-tight tabular-nums text-cat-mint-700"
+								role="progressbar"
+								aria-label="Project completion"
+								aria-valuenow={Math.round(progress.ratio * 100)}
+							>
+								{Math.round(progress.ratio * 100)}%
+							</div>
+						) : (
+							<p>
+								{progress.kind === "no-tasks" ? "No tasks" : "No active work"}
 							</p>
-							<TrackerSprintReport
-								workspaceId={workspaceId}
-								sprintId={running.id}
-								signals={[project, items, running.version]}
-								showCapacity={false}
-								reportView
-								dates={formatDueRange(running.startDate, running.endDate)}
-							/>
-						</section>
-						<section className="min-w-0">
-							<h3 className="mb-3 font-semibold text-cat-lavender-700 text-base">
-								Remaining work
-							</h3>
-							<BurndownBody
-								workspaceId={workspaceId}
-								sprintId={running.id}
-								sprintName={running.name}
-								ended={false}
-								signals={[project, items, running.version]}
-								reportView
-							/>
-						</section>
+						)}
+						{items.length > 0 && (
+							<button
+								type="button"
+								aria-expanded={expanded}
+								aria-controls={expanded ? listId : undefined}
+								onClick={() => setExpanded(!expanded)}
+								className="flex w-fit cursor-pointer items-center gap-1.5 py-1 text-sm font-medium text-primary-700 hover:underline any-pointer-coarse:min-h-11"
+							>
+								<ListChecks size={16} aria-hidden />
+								<span className="sr-only">
+									{expanded ? "Close project items" : "View project items"}
+								</span>
+								{progress.kind === "percent"
+									? `${progress.completed} of ${progress.total} ${progress.total === 1 ? "task" : "tasks"}`
+									: "Project items"}
+							</button>
+						)}
 					</div>
-				)}
-				<TrackerEndedSprints
-					reportView
-					workspaceId={workspaceId}
-					sprints={sprints.sprints}
-					estimatesOn={project.timeEstimatesEnabled ?? false}
-				/>
-			</section>
-			<section className="col-span-full min-w-0 rounded-lg border border-line p-5">
-				<div className="mb-3 flex items-center justify-between gap-2">
-					<h2 className="font-semibold text-strong">Schedule</h2>
-				</div>
-				<dl className="mb-3 flex flex-wrap gap-x-8 gap-y-2">
-					{[
-						["Start date", project.startDate],
-						["End date", project.endDate],
-					].map(([label, date]) => (
-						<div key={label} className="flex flex-col gap-1">
-							<dt className="text-muted">{label}</dt>
-							<dd className="font-medium">
-								{date
-									? `${formatDueDate(date)}, ${date.slice(0, 4)}`
-									: "Not set"}
-							</dd>
-						</div>
-					))}
-				</dl>
-				<TrackerBaselines
-					reportView
-					key={project.id}
-					workspaceId={workspaceId}
-					project={project}
-					itemsByPhase={data.itemsByPhase}
-					onReload={data.loadData}
-				/>
-			</section>
-			<section className="col-span-full min-w-0 rounded-lg border border-line p-5">
-				{items.length === 0 ? (
-					<p className="text-muted">No items in this project yet.</p>
-				) : (
-					<>
+				}
+			>
+				{expanded && items.length > 0 && (
+					<section id={listId}>
 						<h2>Project items ({items.length})</h2>
 						<ul className="mt-3 divide-y divide-line">
 							{items.map((item) => (
@@ -216,8 +126,86 @@ export function ProjectReports({
 								</li>
 							))}
 						</ul>
-					</>
+					</section>
 				)}
+				<section className="min-w-0 border-t border-line pt-6 empty:hidden">
+					{sprints.failed ? (
+						<p role="alert">
+							Couldn’t load sprints.{" "}
+							<button
+								className={linkClass}
+								type="button"
+								onClick={() => void sprints.reload()}
+							>
+								Retry sprints
+							</button>
+						</p>
+					) : (
+						!sprints.loaded && <p role="status">Loading sprints…</p>
+					)}
+					{running && (
+						<div key={running.id} className="grid min-w-0 gap-4">
+							<section className="grid min-w-0 items-start gap-x-8 gap-y-1 @min-[44rem]/project:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+								<div>
+									<p className="mb-1 text-sm text-label">Current sprint</p>
+									<h2 className="wrap-anywhere">{running.name}</h2>
+								</div>
+								<TrackerSprintReport
+									workspaceId={workspaceId}
+									sprintId={running.id}
+									signals={[project, items, running.version]}
+									showCapacity={false}
+									reportView
+									dates={formatDueRange(running.startDate, running.endDate)}
+								/>
+							</section>
+							<div className="min-w-0">
+								<BurndownBody
+									workspaceId={workspaceId}
+									sprintId={running.id}
+									sprintName={running.name}
+									ended={false}
+									signals={[project, items, running.version]}
+									reportView
+								/>
+							</div>
+						</div>
+					)}
+				</section>
+			</FlowAndWorkload>
+			<TrackerEndedSprints
+				reportView
+				workspaceId={workspaceId}
+				sprints={sprints.sprints}
+				estimatesOn={project.timeEstimatesEnabled ?? false}
+			/>
+			<section className="min-w-0 border-t border-line pt-6">
+				<div className="mb-3 flex items-center justify-between gap-2">
+					<h2 className="font-semibold text-strong">Schedule</h2>
+				</div>
+				<dl className="mb-3 flex flex-wrap gap-x-8 gap-y-2">
+					{[
+						["Start date", project.startDate],
+						["End date", project.endDate],
+					].map(([label, date]) => (
+						<div key={label} className="flex flex-col gap-1">
+							<dt className="text-muted">{label}</dt>
+							<dd className="font-medium">
+								{date
+									? `${formatDueDate(date)}, ${date.slice(0, 4)}`
+									: "Not set"}
+							</dd>
+						</div>
+					))}
+				</dl>
+				<TrackerBaselines
+					reportView
+					key={project.id}
+					workspaceId={workspaceId}
+					project={project}
+					itemsByPhase={data.itemsByPhase}
+					onReload={data.loadData}
+				/>
 			</section>
 		</section>
 	);

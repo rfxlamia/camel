@@ -46,33 +46,12 @@ function Summary({
 	const time = unit === "time";
 	const first = time ? (start.minutes ?? 0) : start.remaining;
 	const now = (time && last.minutes) || last.tasks;
-	if (reportView && days.length === 1)
-		return (
-			<dl className="my-2 grid grid-cols-2 gap-3 rounded-md bg-surface p-4 tabular-nums">
-				<div>
-					<dt className="text-label">At start</dt>
-					<dd className="font-semibold text-[1.25rem]">
-						{amount(first, unit)}
-						{time && (
-							<span className="block text-sm font-normal text-label">
-								{unknown(start.unestimated)}
-							</span>
-						)}
-					</dd>
-				</div>
-				<div>
-					<dt className="text-label">{ended ? "At end" : "Today"}</dt>
-					<dd className="font-semibold text-[1.25rem]">
-						{amount(now.remaining, unit)}
-						{time && (
-							<span className="block text-sm font-normal text-label">
-								{unknown(last.unestimated)}
-							</span>
-						)}
-					</dd>
-				</div>
-			</dl>
-		);
+	if (
+		reportView &&
+		(!time ||
+			(first === now.remaining && start.unestimated === last.unestimated))
+	)
+		return null;
 	return (
 		<p className="text-content text-sm tabular-nums">
 			{`${amount(first, unit)} remaining at the start${time ? unknown(start.unestimated) : ""}, ${amount(now.remaining, unit)} ${ended ? "at the end" : "today"}${time ? unknown(last.unestimated) : ""}.`}
@@ -105,7 +84,7 @@ function Table({
 		<details
 			className={
 				reportView
-					? "group/daily text-sm [&>summary]:rounded-md [&>summary]:bg-surface [&>summary]:px-3 [&>summary]:py-2 [&>summary]:shadow-sm [&>summary:hover]:shadow-md [&_table]:text-sm [&_th]:py-2"
+					? "group/daily text-sm [&_table]:max-w-4xl [&>summary]:py-2 [&>summary:hover]:underline [&_table]:text-sm [&_th]:py-2"
 					: "text-sm"
 			}
 		>
@@ -230,6 +209,9 @@ export function BurndownBody({
 					Ended early, planned to end {dayLabel(figures.plannedEndDate)}
 				</p>
 			)}
+			{reportView && figures.days.length >= 2 && (
+				<h4 className="font-medium">Remaining work</h4>
+			)}
 			<Summary data={figures} ended={ended} reportView={reportView} />
 			{!reportView && ended && figures.unit === "tasks" && (
 				<p className="text-muted text-xs">
@@ -258,7 +240,6 @@ export function TrackerBurndown(props: Props) {
 	if (props.reportView)
 		return (
 			<>
-				<h4 className="mb-2 font-semibold">Remaining work</h4>
 				<BurndownBody {...props} />
 			</>
 		);

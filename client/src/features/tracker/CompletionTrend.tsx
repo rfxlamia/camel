@@ -12,10 +12,7 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 	const peak = Math.max(0, ...visible.map((week) => week.throughput));
 	const total = visible.reduce((sum, week) => sum + week.throughput, 0);
 	return (
-		<section
-			className="min-w-0 rounded-lg border border-line p-5"
-			aria-label="Completion trend"
-		>
+		<section className="min-w-0" aria-label="Completion trend">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<h2>Completion trend</h2>
 				{weeks.length > 4 && (
@@ -30,7 +27,7 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 								type="button"
 								aria-pressed={period === n}
 								onClick={() => setPeriod(n)}
-								className="cursor-pointer rounded-sm px-3 py-1 text-sm font-medium text-label hover:text-strong aria-pressed:bg-surface aria-pressed:text-primary-700 aria-pressed:shadow-sm motion-safe:active:scale-[.97]"
+								className="cursor-pointer rounded-sm px-3 py-1 text-sm font-medium text-label hover:text-strong aria-pressed:bg-surface aria-pressed:text-primary-700 motion-safe:active:scale-[.97]"
 							>
 								{n} weeks
 							</button>

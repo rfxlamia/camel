@@ -1,5 +1,5 @@
-import { Activity, CircleCheck, Clock, Info, Timer } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { Info } from "lucide-react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { api } from "../../api";
 import { linkClass } from "../../shared/atomClasses";
 import { formatDuration } from "../../shared/formatting";
@@ -8,7 +8,7 @@ import { CompletionTrend } from "./CompletionTrend";
 import { TeamWorkload } from "./TeamWorkload";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 
-function MetricHelp() {
+export function MetricHelp() {
 	const id = useId();
 	const [open, setOpen] = useState(false);
 	return (
@@ -46,10 +46,10 @@ function MetricHelp() {
 						Both averages cover tasks completed in the last 7 days and include
 						waiting time.
 					</p>
-					<p>Time to complete starts when a task is created.</p>
+					<p>Lead time starts when a task is created.</p>
 					<p>
-						Time after starting begins when work first moves to In progress.
-						Tasks with no recorded start are excluded.
+						Cycle time begins when work first moves to In progress. Tasks with
+						no recorded start are excluded.
 					</p>
 					<p>In progress is a live count. A dash means no data.</p>
 				</div>
@@ -92,8 +92,16 @@ type Props = {
 	workspaceId: number;
 	project: TrackerProject;
 	items: WorkItem[];
+	delivery: ReactNode;
+	children: ReactNode;
 };
-export function FlowAndWorkload({ workspaceId, project, items }: Props) {
+export function FlowAndWorkload({
+	workspaceId,
+	project,
+	items,
+	delivery,
+	children,
+}: Props) {
 	const [data, setData] = useState<
 		Awaited<ReturnType<typeof figures>> | "failed" | null
 	>(null);
@@ -114,6 +122,39 @@ export function FlowAndWorkload({ workspaceId, project, items }: Props) {
 			ignore = true;
 		};
 	}, [workspaceId, project, items, attempt]);
+	return (
+		<>
+			<div className="grid min-w-0 gap-x-4 gap-y-4 @min-[54rem]/project:gap-y-0 @min-[54rem]/project:grid-cols-5">
+				{delivery}
+				<Metrics
+					data={data}
+					onRetry={() => {
+						setData(null);
+						retry((n) => n + 1);
+					}}
+				/>
+			</div>
+			{children}
+			{data && data !== "failed" && (
+				<div className="grid min-w-0 grid-cols-1 gap-8 border-t border-line pt-6 @min-[54rem]/project:grid-cols-2">
+					<CompletionTrend weeks={data.weeks} />
+					<TeamWorkload
+						workspaceId={workspaceId}
+						projectId={project.id}
+						members={data.members}
+					/>
+				</div>
+			)}
+		</>
+	);
+}
+function Metrics({
+	data,
+	onRetry,
+}: {
+	data: Awaited<ReturnType<typeof figures>> | "failed" | null;
+	onRetry: () => void;
+}) {
 	if (!data)
 		return (
 			<p className="min-w-0" role="status">
@@ -124,96 +165,54 @@ export function FlowAndWorkload({ workspaceId, project, items }: Props) {
 		return (
 			<div className="min-w-0" role="alert">
 				Couldn’t load flow and workload.{" "}
-				<button
-					type="button"
-					className={linkClass}
-					onClick={() => {
-						setData(null);
-						retry((n) => n + 1);
-					}}
-				>
+				<button type="button" className={linkClass} onClick={onRetry}>
 					Try again
 				</button>
 			</div>
 		);
-	const { week, wip, members } = data;
+	const { week, wip } = data;
 	const previous = data.weeks.at(-2);
 	const delta = week && previous ? week.throughput - previous.throughput : null;
 	return (
-		<>
-			<section className="min-w-0 rounded-lg bg-surface p-5 shadow-md">
-				<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-					<h2>
-						Performance{" "}
-						<span className="ml-2 text-sm font-normal text-neutral-700">
-							Last 7 days
-						</span>
-					</h2>
-					<MetricHelp />
-				</div>
-				<dl className="grid grid-cols-2 gap-x-4 gap-y-5 @min-[50rem]/project:grid-cols-4">
-					{(
-						[
-							[
-								"Tasks completed",
-								week?.throughput,
-								CircleCheck,
-								"bg-cat-mint-100 text-cat-mint-700",
-							],
-							[
-								"Avg. time to complete",
-								duration(week?.avgLeadTimeMs),
-								Clock,
-								"bg-cat-peach-100 text-cat-peach-700",
-							],
-							[
-								"Avg. time after starting",
-								duration(week?.avgCycleTimeMs),
-								Timer,
-								"bg-cat-sky-100 text-cat-sky-700",
-							],
-							[
-								"In progress now",
-								wip,
-								Activity,
-								"bg-cat-lavender-100 text-cat-lavender-700",
-							],
-						] as const
-					).map(([label, value, Icon, tone]) => (
-						<div
-							key={label}
-							className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0"
-						>
-							<dt className="text-sm text-label">
-								<Icon
-									aria-hidden
-									size={30}
-									className={`mb-2 rounded-sm p-1.5 ${tone}`}
-								/>
-								{label}
-							</dt>
-							<dd className="mt-1 text-[2rem] font-semibold leading-10 tracking-tight tabular-nums wrap-anywhere">
-								{value ?? "—"}
-							</dd>
-							{label === "Tasks completed" && delta !== null && (
-								<dd className="mt-1 text-sm text-label">
-									{delta === 0
-										? "Same as prior week"
-										: `${Math.abs(delta)} ${delta > 0 ? "more" : "fewer"} than prior week`}
-								</dd>
+		<dl className="grid grid-cols-2 gap-4 @min-[54rem]/project:row-span-3 @min-[54rem]/project:grid-rows-subgrid @min-[54rem]/project:gap-y-0 @min-[54rem]/project:col-span-4 @min-[54rem]/project:grid-cols-4">
+			{(
+				[
+					["Tasks completed", week?.throughput, "Last 7 days"],
+					["Avg. lead time", duration(week?.avgLeadTimeMs), "From creation"],
+					[
+						"Avg. cycle time",
+						duration(week?.avgCycleTimeMs),
+						"From first start",
+					],
+					["In progress now", wip, null],
+				] as const
+			).map(([label, value, note]) => (
+				<div
+					key={label}
+					className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0"
+				>
+					<dt className="text-sm text-label">{label}</dt>
+					<dd className="mt-1 text-[32px] font-semibold leading-10 tracking-tight tabular-nums wrap-anywhere">
+						{value ?? "—"}
+					</dd>
+					{note && (
+						<dd className="mt-1 text-sm text-label">
+							{label === "Tasks completed" && delta !== null ? (
+								<>
+									<span>{note}</span>{" "}
+									<span className="block">
+										{delta === 0
+											? "Same as prior week"
+											: `${delta > 0 ? "+" : ""}${delta} vs prior week`}
+									</span>
+								</>
+							) : (
+								note
 							)}
-						</div>
-					))}
-				</dl>
-			</section>
-			<div className="col-span-full grid min-w-0 grid-cols-1 gap-4 @min-[54rem]/project:grid-cols-2">
-				<CompletionTrend weeks={data.weeks} />
-				<TeamWorkload
-					workspaceId={workspaceId}
-					projectId={project.id}
-					members={members}
-				/>
-			</div>
-		</>
+						</dd>
+					)}
+				</div>
+			))}
+		</dl>
 	);
 }

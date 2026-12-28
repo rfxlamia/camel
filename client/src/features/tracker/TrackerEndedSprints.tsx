@@ -67,7 +67,7 @@ function EndedSprint({
 		<li
 			className={
 				reportView
-					? "rounded-md bg-subtle [&>button]:gap-x-4 [&>button]:py-4 [&>button:hover]:bg-cat-lavender-100 [&_dl]:text-sm"
+					? "[&>button]:gap-x-4 [&>button]:py-3 [&>button:hover]:bg-subtle [&>button]:px-0 [&>div]:border-0 [&>div]:pt-0 [&>button>span]:text-sm [&_dl]:text-sm"
 					: "rounded-lg border border-line bg-surface shadow-sm"
 			}
 		>
@@ -253,7 +253,7 @@ export function TrackerEndedSprints({
 			aria-labelledby={headingId}
 			className={
 				reportView
-					? "mt-4 flex min-w-0 flex-col gap-3 rounded-lg border border-line p-5"
+					? "flex min-w-0 flex-col gap-3 border-t border-line pt-6"
 					: "mt-5 flex flex-col gap-3"
 			}
 		>
@@ -265,7 +265,7 @@ export function TrackerEndedSprints({
 						: "font-bold text-content text-md"
 				}
 			>
-				{reportView ? "Sprint performance" : "Ended sprints"}
+				{reportView ? "Sprint history" : "Ended sprints"}
 			</h2>
 			<TrackerSprintTrends
 				renderHistory={reportView ? history : undefined}
