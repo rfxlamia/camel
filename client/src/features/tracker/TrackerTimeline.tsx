@@ -15,6 +15,7 @@ import {
 	GanttToday,
 	ganttMilestoneLaneClass,
 } from "../../shared/gantt";
+
 import { getTrackerPalette } from "../../shared/trackerPalette";
 import { rollup } from "../../shared/trackerRollup";
 import { TrackerConnectorList } from "./TrackerConnectorList";
@@ -22,7 +23,7 @@ import { TrackerPhaseAside } from "./TrackerPhaseAside";
 import { TrackerRoadmapItem } from "./TrackerRoadmapItem";
 import { TrackerTimelineRow } from "./TrackerTimelineRow";
 import "./trackerRoadmap.css";
-import type { DragMode } from "../../shared/gantt/ganttDates";
+import type { DateSpan, DragMode } from "../../shared/gantt/ganttDates";
 import { placeConnectors } from "./trackerConnectors";
 import {
 	conflictTextBySuccessor,
@@ -56,6 +57,7 @@ interface TrackerTimelineProps {
 	links?: TrackerDependency[];
 	/** Opens an item's detail from its bar or title. */
 	onOpenItem?: (item: WorkItem) => void;
+	onSchedule?: (item: WorkItem, dates: DateSpan) => void;
 	/** Saves a dragged bar; `days` is whole days moved. */
 	onReschedule?: (item: WorkItem, mode: DragMode, days: number) => void;
 }
@@ -73,6 +75,7 @@ export function TrackerTimeline({
 	today,
 	links = [],
 	onOpenItem,
+	onSchedule,
 	onReschedule,
 }: TrackerTimelineProps) {
 	const idBase = useId();
@@ -136,7 +139,14 @@ export function TrackerTimeline({
 				>
 					{g.all.map((row) => (
 						<TrackerTimelineRow
-							key={row.item.key}
+							key={
+								row.dates
+									? row.item.key
+									: `${row.item.key}:${windowStart}:${days}`
+							}
+							onPick={
+								onSchedule ? (dates) => onSchedule(row.item, dates) : undefined
+							}
 							row={row}
 							conflict={conflictTexts.get(row.item.id)}
 							risks={risksOf(row.item, g.phaseId)}
@@ -152,7 +162,7 @@ export function TrackerTimeline({
 		groups.flatMap((g) => g.all).find((row) => row.item.key === key)?.item;
 
 	return (
-		<div className="px-4 pb-8 md:px-6">
+		<div className="project-timeline px-4 pb-8 md:px-6">
 			<GanttProvider
 				windowStart={windowStart}
 				days={days}

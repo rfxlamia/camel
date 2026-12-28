@@ -141,6 +141,7 @@ export async function applyItemPatch(
 	itemKey: string,
 	build: ItemPatchBuild,
 	errorMessage: string,
+	onSaved?: (before: WorkItem, after: WorkItem) => void,
 ): Promise<void> {
 	const { workspaceId } = ctx;
 	if (workspaceId === null) return;
@@ -155,8 +156,9 @@ export async function applyItemPatch(
 	ctx.updateItems((prev) =>
 		prev.map((it) => (it.key === itemKey ? optimistic : it)),
 	);
+	let updated: WorkItem;
 	try {
-		const updated = isStatusOnlyRequest(request)
+		updated = isStatusOnlyRequest(request)
 			? await updateWorkItemStatus(
 					workspaceId,
 					current,
@@ -198,5 +200,7 @@ export async function applyItemPatch(
 			if (err instanceof ApiError && err.status < 500)
 				await showStored(ctx, workspaceId, itemKey);
 		}
+		return;
 	}
+	onSaved?.(current, updated);
 }

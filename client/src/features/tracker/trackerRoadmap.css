@@ -18,3 +18,20 @@
 		transition: opacity 120ms linear;
 	}
 }
+
+.project-timeline [data-resize-edge]::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	width: 10px;
+	height: 10px;
+	border: 2px solid var(--color-primary-600);
+	background: white;
+	border-radius: 50%;
+	opacity: 0;
+}
+.project-timeline :is(:hover, :focus-within) > [data-resize-edge]::after {
+	opacity: 1;
+}

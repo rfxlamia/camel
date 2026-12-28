@@ -22,10 +22,13 @@ export function TrackerTimelinePanel({
 	itemsByPhase,
 	allItemsByPhase,
 	onOpenItem,
+	onSchedule,
+	undoSchedule,
 	onReschedule,
 	onReload,
 	onAddTask,
 }: {
+	undoSchedule?: (() => void) | null;
 	workspaceId: number;
 	project: TrackerProject;
 	itemsByPhase: Map<number | null, WorkItem[]>;
@@ -35,7 +38,7 @@ export function TrackerTimelinePanel({
 	onAddTask: () => void;
 } & Pick<
 	ComponentProps<typeof TrackerTimeline>,
-	"allItemsByPhase" | "onOpenItem" | "onReschedule"
+	"onSchedule" | "allItemsByPhase" | "onOpenItem" | "onReschedule"
 >) {
 	const controls = useGanttWindow();
 	const { days, today, firstMonday, windowStart, windowEnd, setOffset } =
@@ -96,6 +99,21 @@ export function TrackerTimelinePanel({
 					{error}
 				</p>
 			))}
+			{undoSchedule && (
+				<div
+					role="status"
+					className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 rounded-lg bg-ink px-4 py-2 text-sm text-white shadow-lg"
+				>
+					Schedule updated
+					<button
+						type="button"
+						className="min-h-8 font-semibold underline underline-offset-4"
+						onClick={undoSchedule}
+					>
+						Undo
+					</button>
+				</div>
+			)}
 			<div className="col-span-full min-w-0">
 				{empty ? (
 					<TrackerTimelineEmpty canManage={canManage} onAddTask={onAddTask} />
@@ -109,6 +127,7 @@ export function TrackerTimelinePanel({
 						today={today}
 						links={dependencies.links}
 						onOpenItem={onOpenItem}
+						onSchedule={onSchedule}
 						onReschedule={onReschedule}
 					/>
 				)}

@@ -203,6 +203,8 @@ export default function TrackerProjectPage() {
 								itemsByPhase={epicFilter.itemsByPhase}
 								allItemsByPhase={data.itemsByPhase}
 								onOpenItem={(item) => goTo(taskPath(item.key))}
+								onSchedule={data.scheduleItem}
+								undoSchedule={data.undoSchedule}
 								onReschedule={data.rescheduleItem}
 								onReload={loadData}
 								onAddTask={() => openCreateTask(null, epicFilter.newTaskEpicId)}

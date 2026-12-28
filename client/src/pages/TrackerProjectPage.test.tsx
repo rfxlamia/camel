@@ -1188,6 +1188,60 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 		}
 	});
 
+	it("saves a new schedule and undoes both dates with the saved version", async () => {
+		const task = projectItem({ id: 1, title: "Survey" });
+		mockListWorkItems.mockResolvedValue([task]);
+		const dates = { startDate: "2026-12-07", endDate: "2026-12-08" };
+		mockUpdateWorkItem
+			.mockResolvedValueOnce({ ...task, ...dates, version: 2 })
+			.mockResolvedValueOnce({ ...task, version: 3 });
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		const row = await screen.findByRole("button", { name: /Schedule CA-1/ });
+		for (const key of ["Home", "Enter", "ArrowRight", "Enter"])
+			fireEvent.keyDown(row, { key });
+		const undo = await screen.findByRole("button", { name: "Undo" });
+		expect(mockUpdateWorkItem).toHaveBeenCalledWith(7, "CA-1", {
+			...dates,
+			version: 1,
+		});
+		fireEvent.click(undo);
+		await waitFor(() =>
+			expect(mockUpdateWorkItem).toHaveBeenLastCalledWith(7, "CA-1", {
+				startDate: null,
+				endDate: null,
+				version: 2,
+			}),
+		);
+		expect(
+			await screen.findByRole("button", { name: /Schedule CA-1/ }),
+		).toBeTruthy();
+	});
+
+	it("saves an undated board card with dueDate and rolls back on failure", async () => {
+		const task = {
+			...projectItem({ id: 1, title: "Survey" }),
+			source: "board",
+			dueDate: null,
+		};
+		mockListWorkItems.mockResolvedValue([task]);
+		apiMock.updateCard.mockRejectedValueOnce(new Error("offline"));
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		const row = await screen.findByRole("button", { name: /Schedule CA-1/ });
+		for (const key of ["Home", "Enter", "Enter"])
+			fireEvent.keyDown(row, { key });
+		await waitFor(() =>
+			expect(apiMock.updateCard).toHaveBeenCalledWith(7, 1, {
+				version: 1,
+				startDate: "2026-12-07",
+				dueDate: "2026-12-07",
+			}),
+		);
+		expect(
+			await screen.findByRole("button", { name: /Schedule CA-1/ }),
+		).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+	});
+
 	it("opens an item from its timeline bar", async () => {
 		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
 		fireEvent.click(
@@ -1268,6 +1322,39 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 			status: inProgress,
 			version,
 		});
+
+	it("does not undo over a newer schedule from another user", async () => {
+		let reload: ((e: { type: string }) => void) | undefined;
+		mockUseBoard.mockReturnValue({
+			subscribeTrackerEvents: (cb: (e: { type: string }) => void) => {
+				reload = cb;
+				return () => {};
+			},
+		});
+		mockUpdateWorkItem.mockResolvedValueOnce(
+			survey("2026-12-10", "2026-12-12", 2),
+		);
+		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
+		await dragSurveyTwoDays();
+		const undo = await screen.findByRole("button", { name: "Undo" });
+		mockListWorkItems.mockResolvedValue([
+			survey("2026-12-13", "2026-12-15", 3),
+		]);
+		reload?.({ type: "card.updated" });
+		await screen.findByRole("button", {
+			name: /CA-1 Survey: Dec 13 to Dec 15/,
+		});
+		// The drag library suppresses clicks briefly after dropping.
+		await new Promise((resolve) => setTimeout(resolve, 60));
+		fireEvent.click(undo);
+		await waitFor(() =>
+			expect(mockShowToast).toHaveBeenCalledWith(
+				"The task changed. Its schedule was left as is.",
+				"warning",
+			),
+		);
+		expect(mockUpdateWorkItem).toHaveBeenCalledTimes(1);
+	});
 
 	it("saves a second drag after the first, with the first save's version", async () => {
 		let resolveFirst: (item: unknown) => void = () => {};

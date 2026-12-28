@@ -1014,3 +1014,84 @@ describe("schedule conflicts on the timeline (#406)", () => {
 		expect(onReschedule.mock.calls).toEqual([[design, "move", 1]]);
 	});
 });
+
+describe("schedule an undated row", () => {
+	function setup() {
+		const onSchedule = vi.fn();
+		const task = item({ id: 7 });
+		const { timeline } = renderTimeline(
+			[task, item({ id: 8, startDate: "2027-01-12" })],
+			undefined,
+			{ onSchedule },
+		);
+		const row = within(timeline).getByRole("button", { name: /Schedule T-7/ });
+		expect(
+			within(timeline).queryByRole("button", { name: /Schedule T-8/ }),
+		).toBeNull();
+		const point = (col: number) => ({
+			pointerId: 1,
+			button: 0,
+			clientX: col * 48 + 12,
+		});
+		const tap = (col: number) => {
+			fireEvent.pointerDown(row, point(col));
+			fireEvent.pointerUp(row, point(col));
+			fireEvent.click(row, { detail: 1 });
+		};
+		return { row, point, tap, onSchedule, task };
+	}
+	it("previews a reverse drag and saves an inclusive range once", () => {
+		const { row, point, onSchedule, task } = setup();
+		fireEvent.pointerDown(row, point(4));
+		fireEvent.pointerMove(row, point(1));
+		expect(row.textContent).toContain("4 days");
+		fireEvent.pointerUp(row, point(1));
+		fireEvent.click(row, { detail: 1 });
+		expect(onSchedule).toHaveBeenCalledTimes(1);
+		expect(onSchedule).toHaveBeenCalledWith(task, {
+			start: "2026-12-08",
+			end: "2026-12-11",
+		});
+	});
+	it("leaves swipes to scrolling and accepts separate touch taps", () => {
+		const { row, onSchedule, task, point } = setup();
+		function touch(from: number, to: number) {
+			const pos = (col: number) => ({ ...point(col), pointerType: "touch" });
+			fireEvent.pointerDown(row, pos(from));
+			fireEvent.pointerMove(row, pos(to));
+			fireEvent.pointerUp(row, pos(to));
+		}
+		touch(4, 1);
+		touch(1, 1);
+		expect(onSchedule).not.toHaveBeenCalled();
+		touch(3, 3);
+		expect(onSchedule).toHaveBeenCalledWith(task, {
+			start: "2026-12-08",
+			end: "2026-12-10",
+		});
+	});
+	it("accepts two taps including a one-day range", () => {
+		const { tap, onSchedule, task } = setup();
+		tap(2);
+		expect(onSchedule).not.toHaveBeenCalled();
+		tap(2);
+		expect(onSchedule).toHaveBeenCalledWith(task, {
+			start: "2026-12-09",
+			end: "2026-12-09",
+		});
+	});
+	it("cancels a pending range and supports keyboard selection", () => {
+		const { row, tap, onSchedule, task, point } = setup();
+		tap(4);
+		fireEvent.keyDown(row, { key: "Escape" });
+		tap(1);
+		fireEvent.pointerCancel(row, point(1));
+		expect(onSchedule).not.toHaveBeenCalled();
+		for (const key of ["Home", "Enter", "ArrowRight", "Enter"])
+			fireEvent.keyDown(row, { key });
+		expect(onSchedule).toHaveBeenCalledWith(task, {
+			start: "2026-12-07",
+			end: "2026-12-08",
+		});
+	});
+});

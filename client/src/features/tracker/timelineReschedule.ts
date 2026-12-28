@@ -31,18 +31,24 @@ export function rescheduleChange(
 	return change;
 }
 
-/** Optimistically saves a drag through the work-item mutation layer. */
-export function rescheduleItem(
+type DateChange = Partial<Record<keyof RescheduleChange, string | null>>;
+
+export function saveSchedule(
 	ctx: ItemPatchContext,
 	item: WorkItem,
-	mode: DragMode,
-	days: number,
-): Promise<void> {
+	build: (current: WorkItem) => DateChange | null,
+	onSaved?: (before: WorkItem, after: WorkItem) => void,
+) {
 	return applyItemPatch(
 		ctx,
 		item.key,
 		(current) => {
-			const change = rescheduleChange(current, mode, days);
+			if (
+				(current.source === "board") !== (item.source === "board") ||
+				current.projectId !== item.projectId
+			)
+				return null;
+			const change = build(current);
 			if (!change) return null;
 			const fields = Object.keys(change) as (keyof RescheduleChange)[];
 			return {
@@ -56,5 +62,6 @@ export function rescheduleItem(
 			};
 		},
 		"Couldn't change the dates. Check your connection and try again.",
+		onSaved,
 	);
 }

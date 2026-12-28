@@ -1,12 +1,11 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { DragMode } from "../../shared/gantt/ganttDates";
+
 import type { ShowToast } from "../../shared/ToastContext";
 import { sortStatusesByPosition } from "../../shared/trackerUtils";
 import { reorderWorkItem } from "../../shared/workItemMutations";
 import { loadProjectPage } from "./loadProjectPage";
 import { refusalReason } from "./projectSaveError";
-import { rescheduleItem as reschedule } from "./timelineReschedule";
 import { mergeWritten } from "./trackerItemPatch";
 import {
 	groupByPhase,
@@ -23,7 +22,6 @@ import type {
 	TrackerPhase,
 	TrackerProject,
 	TrackerVocabulary,
-	WorkItem,
 } from "./trackerTypes";
 import {
 	type SubscribeLiveEvents,
@@ -32,6 +30,7 @@ import {
 import { useProjectEditors } from "./useProjectEditors";
 import { useReconnect } from "./useReconnect";
 import { useTaskPlanning } from "./useTaskPlanning";
+import { useTimelineScheduling } from "./useTimelineScheduling";
 import { useTrackerProjectItems } from "./useTrackerProjectItems";
 
 export interface UseTrackerProjectDataOptions {
@@ -263,9 +262,7 @@ export function useTrackerProjectData({
 		}
 	};
 
-	const rescheduleItem = (item: WorkItem, mode: DragMode, days: number) => {
-		enqueue(item.key, () => reschedule(ctx, item, mode, days));
-	};
+	const scheduling = useTimelineScheduling(ctx, enqueue, projectId);
 
 	const updateProjectInState = (updated: TrackerProject) =>
 		setProjects((prev) => replaceProject(prev, updated));
@@ -290,7 +287,7 @@ export function useTrackerProjectData({
 		editors,
 		reorderPhaseItems,
 		moveTask,
-		rescheduleItem,
+		...scheduling,
 		updateProjectInState,
 		updatePhaseInState,
 		appendPhaseInState,

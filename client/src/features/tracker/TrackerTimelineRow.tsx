@@ -4,7 +4,9 @@ import {
 	GanttFeatureItem,
 	GanttFeatureRow,
 } from "../../shared/gantt";
+import type { DateSpan } from "../../shared/gantt/ganttDates";
 import type { getTrackerPalette } from "../../shared/trackerPalette";
+import { TimelineDatePicker } from "./TimelineDatePicker";
 import { lowerFirst } from "./trackerDependencyConflicts";
 import type { TimelineRow } from "./trackerTimelineModel";
 
@@ -46,6 +48,7 @@ export function TrackerTimelineRow({
 	conflict,
 	risks,
 	palette,
+	onPick,
 	onOpen,
 }: {
 	row: TimelineRow;
@@ -54,8 +57,18 @@ export function TrackerTimelineRow({
 	/** Other risks: outside its phase, held up by an unfinished task. */
 	risks?: string[];
 	palette: Palette;
+	onPick?: (dates: DateSpan) => void;
 	onOpen?: () => void;
 }) {
+	if (!row.dates && onPick)
+		return (
+			<GanttFeatureRow>
+				<TimelineDatePicker
+					label={`${row.item.key} ${row.item.title}`}
+					onPick={onPick}
+				/>
+			</GanttFeatureRow>
+		);
 	if (!row.dates || !row.bar) {
 		return (
 			<GanttFeatureRow>

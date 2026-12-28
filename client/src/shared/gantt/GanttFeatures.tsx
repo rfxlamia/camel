@@ -204,6 +204,7 @@ function EdgeHandle({
 		<div
 			ref={setNodeRef}
 			aria-hidden
+			data-resize-edge={mode}
 			data-testid={`gantt-bar-${mode}-handle`}
 			className={`absolute inset-y-0 z-10 w-2.5 cursor-col-resize ${
 				mode === "start" ? "left-0" : "right-0"
