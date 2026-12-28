@@ -862,6 +862,12 @@ describe("task links on the timeline (#406)", () => {
 			true,
 			false,
 		]);
+		expect(
+			connectors().map((c) =>
+				c.querySelector("path")?.getAttribute("stroke-width"),
+			),
+		).toEqual(["1.75", "1"]);
+		expect(connectors()[0].classList.contains("text-primary-600")).toBe(true);
 		fireEvent.pointerLeave(title);
 		expect(highlight()).toHaveLength(0);
 		fireEvent.focus(bar);
@@ -965,6 +971,8 @@ describe("schedule conflicts on the timeline (#406)", () => {
 	it("marks the connector, the successor's row and its bar in words", () => {
 		render(view([design, build("2026-12-10")]));
 		const connector = screen.getByTestId("gantt-connector");
+		fireEvent.pointerEnter(title(/^Build/));
+		expect(curve()?.getAttribute("stroke-width")).toBe("1.75");
 		expect(connector.classList.contains("text-error-500")).toBe(true);
 		expect(curve()?.getAttribute("stroke-dasharray")).toBeTruthy();
 		expect(screen.getByRole("list", { name: "Task links" }).textContent).toBe(

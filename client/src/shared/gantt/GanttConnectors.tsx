@@ -49,11 +49,13 @@ export function GanttConnectors({
 				const height =
 					(bottom.row - top.row) * rowHeight +
 					(flatGroups ? 0 : (bottom.group - top.group) * PHASE_HEIGHT);
-				const { left, width, path } = connectorShape(
+				const { left, width, path, verticalTip } = connectorShape(
 					columns.from * columnWidth,
 					columns.to * columnWidth,
 					upwards,
 					height,
+					rowHeight,
+					days * columnWidth,
 				);
 				return (
 					<div
@@ -88,7 +90,18 @@ export function GanttConnectors({
 							className={`absolute -translate-x-full -translate-y-1/2 border-y-[3px] border-y-transparent border-l-[5px] border-l-current ${
 								upwards ? "top-0" : "top-full"
 							}`}
-							style={{ left: columns.to * columnWidth - left }}
+							style={
+								verticalTip === undefined
+									? { left: columns.to * columnWidth - left }
+									: {
+											left: verticalTip,
+											transformOrigin: "right center",
+											transform: upwards ? "rotate(-90deg)" : "rotate(90deg)",
+											top: upwards
+												? "calc(var(--gantt-row-height) / 2 - var(--gantt-bar-inset, 8px))"
+												: "calc(100% - var(--gantt-row-height) / 2 + var(--gantt-bar-inset, 8px))",
+										}
+							}
 						/>
 					</div>
 				);

@@ -63,6 +63,16 @@ describe("connectorShape", () => {
 		});
 	});
 
+	it("routes clipped dependencies through the gap beside the source row", () => {
+		expect(connectorShape(672, 0, false, 88, 44, 672)).toMatchObject({
+			path: "M666,0 V17 Q666,22 661,22 H11 Q6,22 6,27 V88",
+			verticalTip: 6,
+		});
+		expect(connectorShape(672, 0, true, 88, 44, 672).path).toBe(
+			"M666,88 V71 Q666,66 661,66 H11 Q6,66 6,61 V0",
+		);
+	});
+
 	it("runs upwards when the successor is in an earlier row", () => {
 		expect(connectorShape(100, 300, true).path).toBe(
 			"M0,100 H95 Q100,100 100,95 V5 Q100,0 105,0 H200",
