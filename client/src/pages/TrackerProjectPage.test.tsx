@@ -1612,7 +1612,7 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		]);
 		render(<TrackerProjectPage />, ["/projects/1?view=overview&epic=40"]);
 		expect(
-			await screen.findByRole("textbox", { name: "Description" }),
+			await screen.findByRole("button", { name: "Edit description" }),
 		).toBeTruthy();
 		expect(screen.queryByText("No description yet.")).toBeNull();
 		expect(screen.getByText("Kept")).toBeTruthy();

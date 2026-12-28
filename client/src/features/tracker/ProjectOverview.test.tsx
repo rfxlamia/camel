@@ -133,6 +133,10 @@ function show(
 	return render(element(overrides, items, workspaceId, epics, sprints));
 }
 
+function editDescription() {
+	fireEvent.click(screen.getByRole("button", { name: "Edit description" }));
+	return descriptionBox();
+}
 function descriptionBox() {
 	return screen.getByRole("textbox", {
 		name: "Description",
@@ -192,11 +196,9 @@ describe("ProjectOverview", () => {
 				{ userId: 2, username: "budi", displayName: "Budi" },
 			],
 		});
-		const managers = within(
-			screen.getByRole("region", { name: "Project managers" }),
-		);
+		const managers = within(screen.getByRole("region", { name: "Team" }));
 		expect(
-			managers.getAllByRole("listitem").map((row) => row.textContent),
+			managers.getAllByText(/^(Ada|Budi)$/).map((row) => row.textContent),
 		).toEqual(["Ada", "Budi"]);
 	});
 
@@ -213,12 +215,27 @@ describe("ProjectOverview", () => {
 			item(1, "started", [person(1, "Ada"), person(2, "Ada")]),
 			item(2, "started", [person(1, "Ada"), person(3, "Budi")]),
 		]);
-		const assignees = within(screen.getByRole("region", { name: "Assignees" }));
+		const assignees = within(screen.getByRole("region", { name: "Team" }));
 		expect(
-			assignees.getAllByRole("listitem").map((row) => row.textContent),
+			assignees.getAllByText(/^(Ada|Budi)$/).map((row) => row.textContent),
 		).toEqual(["Ada", "Ada", "Budi"]);
 	});
 
+	it("combines both roles for one user", () => {
+		show({ managers: [{ userId: 1, username: "ada", displayName: "Ada" }] }, [
+			item(1, "started", [person(1, "Ada")]),
+		]);
+		expect(screen.getAllByText("Ada")).toHaveLength(1);
+		expect(screen.getByText("Project manager · Assignee")).toBeTruthy();
+	});
+	it("cancels to the latest server description", () => {
+		const view = show({ canManage: true, description: "Old" });
+		fireEvent.change(editDescription(), { target: { value: "Draft" } });
+		view.rerender(element({ canManage: true, description: "Updated" }));
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.getByText("Updated")).toBeTruthy();
+		expect(apiMock.updateTrackerProject).not.toHaveBeenCalled();
+	});
 	it("says when nobody is assigned", () => {
 		show({}, [item(1, "started", [])]);
 		expect(screen.getByText("No one is assigned yet.")).toBeTruthy();
@@ -251,8 +268,19 @@ describe("ProjectOverview", () => {
 	});
 
 	it("draws rollup progress and does not count a second way", () => {
-		const items = [item(1, "completed"), item(2, "started")];
+		const items = [
+			item(1, "completed"),
+			item(2, "started"),
+			item(3, "canceled"),
+			{
+				...item(4, "started"),
+				parent: { id: 2, key: "CA-2", title: "Parent" },
+			},
+		];
 		show({}, items);
+		expect(screen.getByText("1 In progress")).toBeTruthy();
+		expect(screen.getByText("0 Not started")).toBeTruthy();
+		expect(screen.getByText("1 of 2 tasks completed")).toBeTruthy();
 		const result = rollup(items);
 		if (result.kind !== "percent") throw new Error("expected a percent");
 		expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(
@@ -270,9 +298,20 @@ describe("ProjectOverview", () => {
 		expect(screen.getByText("No description yet.")).toBeTruthy();
 	});
 
-	it("gives a manager an empty description box instead of the empty state", () => {
+	it("exposes the current description and focuses the editor on demand", () => {
+		show({ canManage: true, description: "Launch the store" });
+		expect(
+			screen.getByRole("button", {
+				name: "Edit description",
+				description: "Launch the store",
+			}),
+		).toBeTruthy();
+		expect(editDescription()).toBe(document.activeElement);
+	});
+	it("opens an empty editor only on request", () => {
 		show({ canManage: true });
-		expect(descriptionBox().value).toBe("");
+		expect(screen.queryByRole("textbox")).toBeNull();
+		expect(editDescription().value).toBe("");
 		expect(screen.queryByText("No description yet.")).toBeNull();
 		expect(screen.queryByText("Ship it")).toBeNull();
 	});
@@ -285,7 +324,7 @@ describe("ProjectOverview", () => {
 		});
 		apiMock.updateTrackerProject.mockResolvedValue(saved);
 		const view = show({ canManage: true, description: "" });
-		fireEvent.change(descriptionBox(), { target: { value: "  hi  " } });
+		fireEvent.change(editDescription(), { target: { value: "  hi  " } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		expect(apiMock.updateTrackerProject).toHaveBeenCalledWith(7, 1, {
 			name: "Project",
@@ -293,13 +332,13 @@ describe("ProjectOverview", () => {
 			description: "  hi  ",
 		});
 		await vi.waitFor(() => {
-			expect(descriptionBox().value).toBe("hi");
+			expect(screen.getByText("hi")).toBeTruthy();
 		});
 		expect(callbacks.onSaved).toHaveBeenCalledWith(saved);
 		view.rerender(
 			element({ canManage: true, description: "Later", version: 3 }),
 		);
-		expect(descriptionBox().value).toBe("Later");
+		expect(editDescription().value).toBe("Later");
 	});
 
 	it("sends an empty description when the box is cleared", async () => {
@@ -307,7 +346,7 @@ describe("ProjectOverview", () => {
 			project({ canManage: true, description: "", version: 2 }),
 		);
 		show({ canManage: true, description: "Keep" });
-		fireEvent.change(descriptionBox(), { target: { value: "" } });
+		fireEvent.change(editDescription(), { target: { value: "" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		expect(apiMock.updateTrackerProject).toHaveBeenCalledWith(7, 1, {
 			name: "Project",
@@ -319,7 +358,7 @@ describe("ProjectOverview", () => {
 	it("leaves the typed text when the save is rejected", async () => {
 		apiMock.updateTrackerProject.mockRejectedValue(new Error("offline"));
 		show({ canManage: true, description: "Keep" });
-		fireEvent.change(descriptionBox(), { target: { value: "Mine" } });
+		fireEvent.change(editDescription(), { target: { value: "Mine" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		await vi.waitFor(() => {
 			expect(callbacks.showToast).toHaveBeenCalledWith(
@@ -333,7 +372,7 @@ describe("ProjectOverview", () => {
 
 	it("does not save without a workspace", () => {
 		show({ canManage: true, description: "Keep" }, [item(1, "started")], null);
-		fireEvent.change(descriptionBox(), { target: { value: "Next" } });
+		fireEvent.change(editDescription(), { target: { value: "Next" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		expect(apiMock.updateTrackerProject).not.toHaveBeenCalled();
 	});
@@ -343,7 +382,7 @@ describe("ProjectOverview", () => {
 			new ApiError("conflict", 409, "version_conflict"),
 		);
 		const view = show({ canManage: true, description: "Hello" });
-		fireEvent.change(descriptionBox(), { target: { value: "Mine" } });
+		fireEvent.change(editDescription(), { target: { value: "Mine" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		await vi.waitFor(() => {
 			expect(callbacks.showToast).toHaveBeenCalledWith(
@@ -365,6 +404,7 @@ describe("ProjectOverview", () => {
 			new ApiError("no", 403, "forbidden"),
 		);
 		show({ canManage: true, description: "Keep" });
+		editDescription();
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		await vi.waitFor(() => {
 			expect(callbacks.onRefusal).toHaveBeenCalled();
@@ -378,7 +418,7 @@ describe("ProjectOverview", () => {
 			new ApiError("description must be 10000 characters or less", 400),
 		);
 		show({ canManage: true, description: "Keep" });
-		fireEvent.change(descriptionBox(), { target: { value: "Way too long" } });
+		fireEvent.change(editDescription(), { target: { value: "Way too long" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		await vi.waitFor(() => {
 			expect(callbacks.showToast).toHaveBeenCalledWith(
@@ -393,6 +433,7 @@ describe("ProjectOverview", () => {
 	it("ignores a second click while the first save is in flight", () => {
 		apiMock.updateTrackerProject.mockReturnValue(new Promise(() => {}));
 		show({ canManage: true, description: "Keep" });
+		editDescription();
 		const save = screen.getByRole("button", { name: "Save description" });
 		fireEvent.click(save);
 		fireEvent.click(save);
@@ -408,7 +449,7 @@ describe("ProjectOverview", () => {
 				}),
 		);
 		const view = show({ canManage: true, description: "Old" });
-		fireEvent.change(descriptionBox(), { target: { value: "Typed" } });
+		fireEvent.change(editDescription(), { target: { value: "Typed" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		view.rerender(element({ id: 2, canManage: true, description: "Other" }));
 		resolveSave(
@@ -417,7 +458,7 @@ describe("ProjectOverview", () => {
 		await vi.waitFor(() => {
 			expect(callbacks.onSaved).toHaveBeenCalled();
 		});
-		expect(descriptionBox().value).toBe("Other");
+		expect(editDescription().value).toBe("Other");
 	});
 
 	it("keeps typing that happened while the save was in flight", async () => {
@@ -429,7 +470,7 @@ describe("ProjectOverview", () => {
 				}),
 		);
 		show({ canManage: true, description: "Hello" });
-		fireEvent.change(descriptionBox(), { target: { value: "Hello!" } });
+		fireEvent.change(editDescription(), { target: { value: "Hello!" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		fireEvent.change(descriptionBox(), { target: { value: "Hello!!" } });
 		resolveSave(
@@ -443,6 +484,7 @@ describe("ProjectOverview", () => {
 
 	it("follows a new description when the box was not edited", () => {
 		const view = show({ canManage: true, description: "Hello" });
+		editDescription();
 		view.rerender(element({ canManage: true, description: "There" }));
 		expect(descriptionBox().value).toBe("There");
 	});
