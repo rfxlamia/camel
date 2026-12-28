@@ -1,8 +1,9 @@
-import { ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { taskPath, useTaskLink } from "../../shared/taskLink";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { useAnchoredPopover } from "../../shared/useAnchoredPopover";
 import { workloadApi } from "../workload";
 
 type Member = { id: number; name: string; open: number; inProgress: number };
@@ -13,7 +14,30 @@ function MemberTasks({
 	workspaceId,
 	projectId,
 	member,
-}: Omit<Props, "members"> & { member: Member }) {
+	anchor,
+	close,
+}: Omit<Props, "members"> & {
+	member: Member;
+	anchor: HTMLButtonElement;
+	close: () => void;
+}) {
+	const anchorRef = useRef(anchor);
+	const popoverRef = useRef<HTMLDivElement>(null);
+	const style = useAnchoredPopover({
+		open: true,
+		anchorRef,
+		popoverRef,
+		onClose: (reason) => {
+			close();
+			if (reason === "escape") anchor.focus();
+		},
+		fallbackWidth: 480,
+		fallbackHeight: 320,
+	});
+	useEffect(() => {
+		popoverRef.current?.focus({ preventScroll: true });
+	}, []);
+
 	const [tasks, setTasks] = useState<Tasks | "error" | null>(null);
 	const [attempt, retry] = useState(0);
 	const link = useTaskLink();
@@ -33,8 +57,15 @@ function MemberTasks({
 			ignore = true;
 		};
 	}, [workspaceId, projectId, member, attempt]);
-	return (
-		<div className="pl-11 pb-3 text-sm">
+	return createPortal(
+		<div
+			role="dialog"
+			aria-label={member.name + " open tasks"}
+			tabIndex={-1}
+			ref={popoverRef}
+			style={style}
+			className="w-[30rem] max-w-[95vw] rounded-lg bg-surface p-4 text-sm shadow-lg outline-none"
+		>
 			<p className="font-semibold wrap-anywhere">{member.name}</p>
 			{tasks === null ? (
 				<p role="status">Loading tasks…</p>
@@ -55,11 +86,12 @@ function MemberTasks({
 			) : tasks.length === 0 ? (
 				<p>No open tasks.</p>
 			) : (
-				<ul>
+				<ul className="mt-2 max-h-[min(20rem,55vh)] overflow-y-auto overscroll-contain">
 					{tasks.map((task) => (
 						<li key={task.id}>
 							<Link
 								{...link(taskPath(task.key))}
+								onClick={close}
 								className="flex flex-wrap items-baseline gap-x-2 rounded-sm py-2 hover:bg-neutral-100 focus-visible:outline-focus"
 							>
 								<span className="text-neutral-700">{task.key}</span>
@@ -74,16 +106,19 @@ function MemberTasks({
 					))}
 				</ul>
 			)}
-		</div>
+		</div>,
+		document.body,
 	);
 }
 
 export function TeamWorkload({ workspaceId, projectId, members }: Props) {
-	const [selected, setSelected] = useState<number | null>(null);
+	const [selected, setSelected] = useState<{
+		id: number;
+		anchor: HTMLButtonElement;
+	} | null>(null);
 	const maxOpen = Math.max(1, ...members.map((m) => m.open));
 	return (
 		<section className="min-w-0">
-			<h2 className="mb-3">Team workload</h2>
 			{members.length === 0 ? (
 				<p className="text-muted">No assigned open items.</p>
 			) : (
@@ -100,7 +135,7 @@ export function TeamWorkload({ workspaceId, projectId, members }: Props) {
 					</div>
 					<ul>
 						{members.map((m) => {
-							const open = selected === m.id;
+							const open = selected?.id === m.id;
 							const counts = `${m.open} open, ${m.inProgress} in progress`;
 							return (
 								<li key={m.id}>
@@ -108,7 +143,12 @@ export function TeamWorkload({ workspaceId, projectId, members }: Props) {
 										type="button"
 										aria-expanded={open}
 										aria-label={`${m.name}, ${counts}`}
-										onClick={() => setSelected(open ? null : m.id)}
+										aria-haspopup="dialog"
+										onClick={(e) =>
+											setSelected(
+												open ? null : { id: m.id, anchor: e.currentTarget },
+											)
+										}
 										className="group @container/member flex w-full cursor-pointer items-center gap-3 rounded-sm py-2 pr-1 text-left hover:bg-neutral-100 focus-visible:outline-focus"
 									>
 										<span className="relative shrink-0">
@@ -138,14 +178,11 @@ export function TeamWorkload({ workspaceId, projectId, members }: Props) {
 												</span>
 											</span>
 										</span>
-										<ChevronRight
-											aria-hidden
-											size={15}
-											className={`shrink-0 text-neutral-700 ${open ? "rotate-90" : ""}`}
-										/>
 									</button>
 									{open && (
 										<MemberTasks
+											anchor={selected.anchor}
+											close={() => setSelected(null)}
 											workspaceId={workspaceId}
 											projectId={projectId}
 											member={m}

@@ -1,9 +1,10 @@
 // #413: the burndown of one sprint, closed until asked for.
-import { ChevronRight, Table2 } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { lazy, Suspense, useId, useState } from "react";
 import { api } from "../../api";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { dayLabel, figure, signedFigure } from "./burndownModel";
+import { DailyWorkloadChanges } from "./DailyWorkloadChanges";
 import type { BurndownDay, SprintBurndown } from "./trackerSprintApi";
 import { useSprintFigures } from "./useSprintReport";
 
@@ -31,27 +32,13 @@ const unknown = (count: number | null) =>
 		? ` (${count} open ${count === 1 ? "task" : "tasks"} not fully estimated)`
 		: "";
 
-function Summary({
-	data,
-	ended,
-	reportView,
-}: {
-	data: SprintBurndown;
-	ended: boolean;
-	reportView?: boolean;
-}) {
+function Summary({ data, ended }: { data: SprintBurndown; ended: boolean }) {
 	const { unit, start, days } = data;
 	const last = days[days.length - 1];
 	if (!last) return null;
 	const time = unit === "time";
 	const first = time ? (start.minutes ?? 0) : start.remaining;
 	const now = (time && last.minutes) || last.tasks;
-	if (
-		reportView &&
-		(!time ||
-			(first === now.remaining && start.unestimated === last.unestimated))
-	)
-		return null;
 	return (
 		<p className="text-content text-sm tabular-nums">
 			{`${amount(first, unit)} remaining at the start${time ? unknown(start.unestimated) : ""}, ${amount(now.remaining, unit)} ${ended ? "at the end" : "today"}${time ? unknown(last.unestimated) : ""}.`}
@@ -68,12 +55,11 @@ const COLUMNS = [
 ] as const;
 
 function Table({
-	reportView,
 	data,
 	sprintName,
 }: {
 	data: SprintBurndown;
-	reportView?: boolean;
+
 	sprintName: string;
 }) {
 	const { unit, start, days } = data;
@@ -81,26 +67,9 @@ function Table({
 	const cell = "py-1 pr-3 text-right";
 	const moved = (day: BurndownDay) => (time && day.minutes) || day.tasks;
 	return (
-		<details
-			className={
-				reportView
-					? "group/daily text-sm [&_table]:max-w-4xl [&>summary]:py-2 [&>summary:hover]:underline [&_table]:text-sm [&_th]:py-2"
-					: "text-sm"
-			}
-		>
+		<details className="text-sm">
 			<summary className="w-fit cursor-pointer rounded-sm font-medium text-label focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 any-pointer-coarse:min-h-11">
-				{reportView ? (
-					<>
-						<Table2 aria-hidden size={16} className="mr-2 inline" />
-						<span className="group-open/daily:hidden">Show daily figures</span>
-						<span className="hidden group-open/daily:inline">
-							Hide daily figures
-						</span>
-					</>
-				) : (
-					"Show daily figures"
-				)}
-				<span className="sr-only"> of {sprintName}</span>
+				Show daily figures<span className="sr-only"> of {sprintName}</span>
 			</summary>
 			<div className="mt-2 overflow-x-auto">
 				<table className="w-full text-xs tabular-nums">
@@ -212,7 +181,7 @@ export function BurndownBody({
 			{reportView && figures.days.length >= 2 && (
 				<h4 className="font-medium">Remaining work</h4>
 			)}
-			<Summary data={figures} ended={ended} reportView={reportView} />
+			{!reportView && <Summary data={figures} ended={ended} />}
 			{!reportView && ended && figures.unit === "tasks" && (
 				<p className="text-muted text-xs">
 					No estimates were recorded for this sprint.
@@ -229,7 +198,11 @@ export function BurndownBody({
 					<Chart data={figures} sprintName={sprintName} />
 				</Suspense>
 			)}
-			<Table reportView={reportView} data={figures} sprintName={sprintName} />
+			{reportView ? (
+				<DailyWorkloadChanges data={figures} />
+			) : (
+				<Table data={figures} sprintName={sprintName} />
+			)}
 		</div>
 	);
 }

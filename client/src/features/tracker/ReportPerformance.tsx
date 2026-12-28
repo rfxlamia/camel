@@ -105,6 +105,8 @@ export function FlowAndWorkload({
 	const [data, setData] = useState<
 		Awaited<ReturnType<typeof figures>> | "failed" | null
 	>(null);
+	const [team, setTeam] = useState(false);
+	const tabsId = useId();
 	const [attempt, retry] = useState(0);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: reload with each project or item snapshot and explicit retry.
 	useEffect(() => {
@@ -136,13 +138,61 @@ export function FlowAndWorkload({
 			</div>
 			{children}
 			{data && data !== "failed" && (
-				<div className="grid min-w-0 grid-cols-1 gap-8 border-t border-line pt-6 @min-[54rem]/project:grid-cols-2">
-					<CompletionTrend weeks={data.weeks} />
-					<TeamWorkload
-						workspaceId={workspaceId}
-						projectId={project.id}
-						members={data.members}
-					/>
+				<div className="min-w-0">
+					<div
+						role="tablist"
+						aria-label="Project analysis"
+						className="mb-4 flex gap-6 border-b border-line"
+					>
+						{["Completion trend", "Team workload"].map((title, i) => (
+							<button
+								key={title}
+								role="tab"
+								type="button"
+								id={tabsId + i}
+								aria-controls={tabsId + "panel" + i}
+								aria-selected={team === (i === 1)}
+								tabIndex={team === (i === 1) ? 0 : -1}
+								onClick={() => setTeam(i === 1)}
+								onKeyDown={(e) => {
+									if (
+										!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)
+									)
+										return;
+									e.preventDefault();
+									const next =
+										e.key === "Home" ? 0 : e.key === "End" ? 1 : 1 - i;
+									setTeam(next === 1);
+									document.getElementById(tabsId + next)?.focus();
+								}}
+								className="cursor-pointer border-b-2 border-transparent pb-3 text-[18px] font-semibold text-muted hover:text-content aria-selected:text-strong aria-selected:border-primary-600"
+							>
+								{title}
+							</button>
+						))}
+					</div>
+					<div
+						role="tabpanel"
+						id={tabsId + "panel0"}
+						aria-labelledby={tabsId + 0}
+						hidden={team}
+					>
+						<CompletionTrend weeks={data.weeks} />
+					</div>
+					<div
+						role="tabpanel"
+						id={tabsId + "panel1"}
+						aria-labelledby={tabsId + 1}
+						hidden={!team}
+					>
+						{team && (
+							<TeamWorkload
+								workspaceId={workspaceId}
+								projectId={project.id}
+								members={data.members}
+							/>
+						)}
+					</div>
 				</div>
 			)}
 		</>

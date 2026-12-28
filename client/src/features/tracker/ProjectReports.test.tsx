@@ -16,7 +16,7 @@ import {
 } from "../../shared/trackerFixtures.test-support";
 import { workloadApi } from "../workload";
 import { ProjectReports } from "./ProjectReports";
-import { taskBurndown } from "./sprintBurndown.test-support";
+import { taskBurndown, timeBurndown } from "./sprintBurndown.test-support";
 import { trends } from "./sprintTrends.test-support";
 
 vi.mock("../../shared/WorkspaceContext", () => ({
@@ -158,6 +158,7 @@ it("uses dashboard week, current WIP and only this project’s workload", async 
 	expect(screen.getByText("2d")).toBeTruthy();
 	expect(screen.getByText("3h")).toBeTruthy();
 	expect(screen.getByText("3")).toBeTruthy();
+	await showWorkload();
 	expect(screen.getByText("4 open")).toBeTruthy();
 	expect(screen.queryByText("Project items (1)")).toBeNull();
 	fireEvent.click(
@@ -175,6 +176,7 @@ it("retries a failed request and handles empty buckets", async () => {
 	vi.mocked(workloadApi.get).mockRejectedValueOnce(new Error());
 	render(view(3));
 	fireEvent.click(await screen.findByText("Try again"));
+	await showWorkload();
 	expect(await screen.findByText("No assigned open items.")).toBeTruthy();
 });
 it("ignores late results after changing projects", async () => {
@@ -186,6 +188,7 @@ it("ignores late results after changing projects", async () => {
 	vi.mocked(workloadApi.get).mockReturnValueOnce(late);
 	const page = render(view());
 	page.rerender(view(2));
+	await showWorkload();
 	expect(await screen.findByText("95 open")).toBeTruthy();
 	await act(async () => {
 		resolve({ members: [], unassigned: 0 });
@@ -252,7 +255,11 @@ it("uses the running report and burndown without workspace capacity", async () =
 	expect(await screen.findByText("On track")).toBeTruthy();
 	expect(screen.getByText("1 of 2 tasks done")).toBeTruthy();
 	expect(screen.getByText("Time elapsed")).toBeTruthy();
-	expect(screen.queryByText("1 task remaining")).toBeNull();
+	expect(
+		screen.getByText("Current sprint").closest("section")?.textContent,
+	).not.toContain("1 task remaining");
+	expect(await screen.findByText("1 task remaining")).toBeTruthy();
+	expect(screen.getByText("−2 tasks")).toBeTruthy();
 	expect(await screen.findByText("Remaining work")).toBeTruthy();
 	expect(screen.queryByText(/Committed at start/)).toBeNull();
 	expect(screen.queryByText(/remaining at the start/)).toBeNull();
@@ -345,6 +352,7 @@ it("refreshes WIP and workload after an item-only deletion", async () => {
 		</MemoryRouter>
 	);
 	const { rerender } = render(page([item]));
+	await showWorkload();
 	expect(await screen.findByText("4 open")).toBeTruthy();
 	vi.mocked(api.getMetrics).mockResolvedValue({
 		wipCount: 0,
@@ -434,6 +442,7 @@ it("expands avatar rows for this project only and refreshes open tasks", async (
 		})
 		.mockResolvedValueOnce({ items: [] });
 	const { rerender } = render(view());
+	await showWorkload();
 	const button = await screen.findByRole("button", { name: /Kai, 4 open/ });
 	expect(button.querySelector("img")?.getAttribute("src")).toBe(
 		"/api/avatars/1",
@@ -445,11 +454,13 @@ it("expands avatar rows for this project only and refreshes open tasks", async (
 			"href",
 		),
 	).toBe("/?task=CA-8");
+	expect(screen.getByRole("dialog", { name: /Kai/ }).closest("li")).toBeNull();
 	expect(workloadApi.listMemberItems).toHaveBeenCalledWith(7, 1);
 	expect(screen.queryByText("Other project")).toBeNull();
 	rerender(view(1, false, [], [{ ...item }]));
 	expect(await screen.findByText("No open tasks.")).toBeTruthy();
-	fireEvent.click(button);
+	fireEvent.keyDown(document, { key: "Escape" });
+	expect(screen.queryByRole("dialog")).toBeNull();
 	expect(button.getAttribute("aria-expanded")).toBe("false");
 });
 it("retries a failed member request", async () => {
@@ -457,6 +468,7 @@ it("retries a failed member request", async () => {
 		.mockRejectedValueOnce(new Error("offline"))
 		.mockResolvedValueOnce({ items: [] });
 	render(view());
+	await showWorkload();
 	fireEvent.click(await screen.findByRole("button", { name: /Kai, 4 open/ }));
 	fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
 	expect(await screen.findByText("No open tasks.")).toBeTruthy();
@@ -472,6 +484,7 @@ it("orders and scales workload by project open tasks, including work in progress
 	}));
 	vi.mocked(workloadApi.get).mockResolvedValue({ members, unassigned: 0 });
 	render(view());
+	await showWorkload();
 	const rows = await screen.findAllByRole("button", { name: /Member .* open/ });
 	expect(
 		rows.map((row) =>
@@ -491,10 +504,10 @@ it("keeps daily figures available before a sprint has a trend", async () => {
 		days: taskBurndown.days.slice(0, 1),
 	});
 	render(view(1, true, [running]));
-	const daily = await screen.findByText("Show daily figures");
+	await screen.findByText("Daily workload changes");
 	expect(screen.queryByText("Today")).toBeNull();
 	expect(screen.queryByText("Remaining work")).toBeNull();
-	expect(daily.closest("details")?.open).toBe(false);
+	expect(screen.getByText("No net change")).toBeTruthy();
 });
 
 it("shows a single early sprint without a misleading trend or average", async () => {
@@ -556,4 +569,37 @@ it("keeps early endings visible when trends fail", async () => {
 	await screen.findByText(/Couldn't load the sprint trends/);
 	fireEvent.click(screen.getByRole("button", { name: /Pilot/ }));
 	expect(await screen.findByText(/Ended early, planned/)).toBeTruthy();
+});
+
+async function showWorkload() {
+	fireEvent.click(await screen.findByRole("tab", { name: "Team workload" }));
+}
+it("keeps quiet days visible without a spreadsheet", async () => {
+	const day = taskBurndown.days[0];
+	vi.mocked(api.getSprintBurndown).mockResolvedValue({
+		...taskBurndown,
+		days: [
+			{
+				...day,
+				tasks: {
+					...day.tasks,
+					added: 0,
+					completed: 0,
+					removed: 0,
+					reopened: 0,
+				},
+			},
+		],
+	});
+	render(view(1, true, [running]));
+	expect(await screen.findByText("No changes")).toBeTruthy();
+	expect(screen.getByText("3 tasks remaining")).toBeTruthy();
+	expect(screen.queryByRole("table")).toBeNull();
+});
+it("distinguishes estimates from task counts", async () => {
+	vi.mocked(api.getSprintBurndown).mockResolvedValue(timeBurndown);
+	render(view(1, true, [running]));
+	expect(await screen.findByText("1h 30m remaining")).toBeTruthy();
+	expect(screen.getByText("Re-estimated")).toBeTruthy();
+	expect(screen.getByText(/2 tasks not fully estimated/)).toBeTruthy();
 });

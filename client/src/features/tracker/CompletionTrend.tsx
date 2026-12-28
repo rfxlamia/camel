@@ -13,8 +13,7 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 	const total = visible.reduce((sum, week) => sum + week.throughput, 0);
 	return (
 		<section className="min-w-0" aria-label="Completion trend">
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<h2>Completion trend</h2>
+			<div className="float-right ml-3">
 				{weeks.length > 4 && (
 					<div
 						role="group"
