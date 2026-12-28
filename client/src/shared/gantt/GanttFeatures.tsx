@@ -90,8 +90,8 @@ export function ganttBarBox(startCol: number, span: number) {
 	return {
 		left: `calc(var(--gantt-column-width) * ${startCol})`,
 		width: `calc(var(--gantt-column-width) * ${span})`,
-		top: 8,
-		height: "calc(var(--gantt-row-height) - 16px)",
+		top: "var(--gantt-bar-inset, 8px)",
+		height: "calc(var(--gantt-row-height) - 2 * var(--gantt-bar-inset, 8px))",
 	};
 }
 /** A bar placed by day column inside its row, drawn where a drag would drop it. */

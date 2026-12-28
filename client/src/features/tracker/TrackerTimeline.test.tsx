@@ -213,10 +213,11 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 		).toBeTruthy();
 	});
 
-	it("keeps the raised bar surface when an item has zero progress", () => {
-		renderTimeline([item({ id: 1, startDate: "2026-12-08" })]);
+	it("uses the Epic palette even at zero progress", () => {
+		renderTimeline([item({ id: 1, epicId: 1, startDate: "2026-12-08" })]);
 		const bar = screen.getByRole("img", { name: /T-1 Item 1: .*0% done/ });
 		expect(bar.classList.contains("tracker-roadmap-bar")).toBe(true);
+		expect(bar.className).toContain("--color-cat-sky-500");
 	});
 
 	it("says when a bar runs past the visible window", () => {
@@ -330,7 +331,7 @@ describe("timeline bar content (AC3)", () => {
 		}
 	});
 
-	it("shows the item's real dates, first assignee, percent and a done check", () => {
+	it("shows the item's real dates, percent and a done check", () => {
 		const { timeline } = renderTimeline([
 			item({
 				id: 1,
@@ -348,14 +349,14 @@ describe("timeline bar content (AC3)", () => {
 		expect(within(bar).getByTestId("gantt-bar-range").textContent).toBe(
 			"Dec 3 – Dec 10",
 		);
-		expect(within(bar).getByTestId("gantt-bar-avatar").textContent).toBe("BS");
+		expect(within(bar).queryByTestId("gantt-bar-avatar")).toBeNull();
 		expect(within(bar).getByTestId("gantt-bar-percent").textContent).toBe(
 			"100%",
 		);
 		expect(within(bar).getByTestId("gantt-bar-done")).toBeTruthy();
 	});
 
-	it("keeps the assignee picture on a one-day bar", () => {
+	it("keeps the assignee in the sidebar only for a one-day task", () => {
 		const { timeline } = renderTimeline([
 			item({
 				id: 1,
@@ -365,9 +366,8 @@ describe("timeline bar content (AC3)", () => {
 			}),
 		]);
 		const bar = within(timeline).getByRole("img");
-		const avatar = within(bar).getByTestId("gantt-bar-avatar");
-		expect(avatar.className).not.toContain("hidden");
-		expect(avatar.textContent).toBe("BU");
+		expect(within(bar).queryByTestId("gantt-bar-avatar")).toBeNull();
+		expect(screen.getByText("BU")).toBeTruthy();
 		expect(within(bar).queryByTestId("gantt-bar-percent")).toBeNull();
 	});
 

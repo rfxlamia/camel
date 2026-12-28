@@ -27,16 +27,12 @@ function barLabel(
 	return parts.join(", ");
 }
 
-/** What a bar shows; the first assignee's avatar, or none. */
 function barContent(row: TimelineRow) {
-	const first = row.item.assignees[0];
 	return {
 		hideZero: true,
 		percent: row.percent,
 		completed: row.item.status.category === "completed",
-		assignee: first
-			? { id: first.id, name: first.displayName || first.username }
-			: null,
+		assignee: null,
 	};
 }
 

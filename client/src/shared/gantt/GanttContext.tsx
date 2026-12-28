@@ -53,8 +53,10 @@ export const ganttPhaseClass =
 export const ganttMilestoneLaneClass =
 	"h-(--gantt-milestones-height) border-neutral-200 border-b";
 
-function sidebarWidthFor(containerWidth: number): number {
+function sidebarWidthFor(containerWidth: number, wide = false): number {
 	if (containerWidth <= 0) return FALLBACK_SIDEBAR_WIDTH;
+	if (wide)
+		return Math.min(340, Math.max(160, Math.round(containerWidth * 0.28)));
 	return Math.min(248, Math.max(160, Math.round(containerWidth * 0.21)));
 }
 
@@ -116,7 +118,7 @@ export function GanttProvider({
 	const value = useMemo<GanttContextValue>(() => {
 		const sidebarWidth =
 			width === undefined
-				? sidebarWidthFor(containerWidth)
+				? sidebarWidthFor(containerWidth, resizableSidebar)
 				: Math.max(160, Math.min(width, maxSidebarWidth));
 		return {
 			flatGroups,

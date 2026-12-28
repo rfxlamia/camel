@@ -18,7 +18,7 @@ function SidebarResize() {
 			aria-valuenow={sidebarWidth}
 			aria-valuemin={160}
 			aria-valuemax={maxSidebarWidth}
-			className="absolute inset-y-0 -right-2 z-20 flex w-4 touch-none cursor-col-resize items-center justify-center focus-visible:outline-2 focus-visible:outline-focus hover:bg-primary-100/50"
+			className="group/grip absolute inset-y-0 -right-2 z-20 flex w-4 touch-none cursor-col-resize items-center justify-center focus-visible:outline-2 focus-visible:outline-focus hover:bg-primary-100/50"
 			onPointerDown={(e) => {
 				if (e.button !== 0 || !e.isPrimary) return;
 				origin.current = e.clientX - sidebarWidth;
@@ -37,7 +37,10 @@ function SidebarResize() {
 				e.preventDefault();
 			}}
 		>
-			<span aria-hidden className="h-5 w-1 rounded bg-neutral-300" />
+			<span
+				aria-hidden
+				className="h-5 w-1 rounded bg-neutral-300 opacity-0 group-hover/grip:opacity-100 group-focus-visible/grip:opacity-100 any-pointer-coarse:opacity-100"
+			/>
 		</div>
 	);
 }
@@ -61,7 +64,7 @@ export function GanttSidebar({
 			data-roadmap-ui="gantt-sidebar"
 		>
 			<div
-				className="sticky top-0 z-10 flex items-end justify-between gap-2 border-neutral-200 border-b bg-white px-3 pb-2"
+				className="gantt-header sticky top-0 z-10 flex items-end justify-between gap-2 border-neutral-200 border-b bg-white px-3 pb-2"
 				style={{ height: "var(--gantt-header-height)" }}
 			>
 				<SidebarResize />

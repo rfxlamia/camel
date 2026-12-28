@@ -36,7 +36,7 @@ export function GanttHeader({ today }: { today: string }) {
 	return (
 		<div
 			aria-hidden
-			className="sticky top-0 z-20 flex flex-col border-neutral-200 border-b bg-white text-center text-neutral-600 text-xs"
+			className="gantt-header sticky top-0 z-20 flex flex-col border-neutral-200 border-b bg-white text-center text-neutral-600 text-xs"
 			style={{ height: "var(--gantt-header-height)" }}
 		>
 			<div className="grid h-5 border-neutral-100 border-b" style={columns}>
@@ -122,7 +122,7 @@ function WeeklyHeader({
 	return (
 		<div
 			aria-hidden
-			className="sticky top-0 z-20 flex flex-col border-b border-neutral-200 bg-white text-center text-xs text-neutral-600"
+			className="gantt-header sticky top-0 z-20 flex flex-col border-b border-neutral-200 bg-white text-center text-xs text-neutral-600"
 			style={{ height: "var(--gantt-header-height)" }}
 		>
 			<div className="grid h-5 border-b border-neutral-100" style={columns}>

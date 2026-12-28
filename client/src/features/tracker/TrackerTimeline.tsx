@@ -153,7 +153,11 @@ export function TrackerTimeline({
 							row={row}
 							conflict={conflictTexts.get(row.item.id)}
 							risks={risksOf(row.item, g.phaseId)}
-							palette={g.palette}
+							palette={
+								row.item.epicId == null
+									? g.palette
+									: getTrackerPalette(row.item.epicId)
+							}
 							onOpen={open?.(row.item)}
 						/>
 					))}
@@ -165,7 +169,7 @@ export function TrackerTimeline({
 		groups.flatMap((g) => g.all).find((row) => row.item.key === key)?.item;
 
 	return (
-		<div className="project-timeline px-4 pb-8 md:px-6">
+		<div className="project-timeline px-2 pb-8 md:px-3">
 			<GanttProvider
 				focusDate={focusDate}
 				windowStart={windowStart}
