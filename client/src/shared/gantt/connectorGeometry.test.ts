@@ -43,7 +43,7 @@ describe("connectorShape", () => {
 		expect(connectorShape(100, 300, false)).toEqual({
 			left: 100,
 			width: 200,
-			path: "M0,0 C100,0 100,100 200,100",
+			path: "M0,0 H95 Q100,0 100,5 V95 Q100,100 105,100 H200",
 		});
 	});
 
@@ -51,7 +51,7 @@ describe("connectorShape", () => {
 		expect(connectorShape(96, 96, false)).toEqual({
 			left: 96,
 			width: 1,
-			path: "M0,0 C24,0 -24,100 0,100",
+			path: "M0,0 H10 Q15,0 15,5 V45 Q15,50 10,50 H-10 Q-15,50 -15,55 V95 Q-15,100 -10,100 H0",
 		});
 	});
 
@@ -59,13 +59,13 @@ describe("connectorShape", () => {
 		expect(connectorShape(288, 96, false)).toEqual({
 			left: 96,
 			width: 192,
-			path: "M192,0 C288,0 -96,100 0,100",
+			path: "M192,0 H202 Q207,0 207,5 V45 Q207,50 202,50 H-10 Q-15,50 -15,55 V95 Q-15,100 -10,100 H0",
 		});
 	});
 
 	it("runs upwards when the successor is in an earlier row", () => {
 		expect(connectorShape(100, 300, true).path).toBe(
-			"M0,100 C100,100 100,0 200,0",
+			"M0,100 H95 Q100,100 100,95 V5 Q100,0 105,0 H200",
 		);
 	});
 });

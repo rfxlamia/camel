@@ -846,6 +846,30 @@ describe("task links on the timeline (#406)", () => {
 		).toEqual(["T-1 Design finishes before T-2 Build starts"]);
 	});
 
+	it("highlights both halves of the row and only its direct links", () => {
+		renderTimeline(
+			[design, build, item({ ...later, startDate: "2026-12-13" })],
+			undefined,
+			{ links: [link(1, 2), link(2, 3)], onOpenItem: vi.fn() },
+		);
+		const title = screen.getByText("Design", { selector: "button span" });
+		const bar = screen.getByRole("button", { name: /T-1 Design: / });
+		const highlight = () => document.querySelectorAll("[data-row-highlight]");
+		fireEvent.pointerEnter(title);
+		expect(highlight()).toHaveLength(2);
+		expect(bar.closest("[data-row-highlight]")).toBeTruthy();
+		expect(connectors().map((c) => c.hasAttribute("data-highlight"))).toEqual([
+			true,
+			false,
+		]);
+		fireEvent.pointerLeave(title);
+		expect(highlight()).toHaveLength(0);
+		fireEvent.focus(bar);
+		expect(highlight()).toHaveLength(2);
+		fireEvent.blur(bar);
+		expect(highlight()).toHaveLength(0);
+	});
+
 	it("draws nothing without a visible link", () => {
 		renderTimeline([design, later], undefined, { links: [link(1, 3)] });
 		expect(connectors()).toHaveLength(0);

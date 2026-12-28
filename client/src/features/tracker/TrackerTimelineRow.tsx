@@ -59,7 +59,7 @@ export function TrackerTimelineRow({
 	const barClass = `tracker-roadmap-bar ${row.item.status.category === "completed" ? "opacity-75 hover:opacity-100 focus-within:opacity-100" : ""} ${palette.ink} ${palette.roadmap}`;
 	if (!row.dates && onPick)
 		return (
-			<GanttFeatureRow>
+			<GanttFeatureRow rowId={row.item.key}>
 				<TimelineDatePicker
 					barClass={barClass}
 					content={barContent(row)}
@@ -70,7 +70,7 @@ export function TrackerTimelineRow({
 		);
 	if (!row.dates || !row.bar) {
 		return (
-			<GanttFeatureRow>
+			<GanttFeatureRow rowId={row.item.key}>
 				<span className="sticky left-2 px-2 text-neutral-500 text-xs">
 					{row.dates ? "Outside this view" : "No dates"}
 				</span>
@@ -78,7 +78,7 @@ export function TrackerTimelineRow({
 		);
 	}
 	return (
-		<GanttFeatureRow>
+		<GanttFeatureRow rowId={row.item.key}>
 			<GanttFeatureItem
 				barActions={<TimelineLinkHandles item={row.item} bar={row.bar} />}
 				id={row.item.key}

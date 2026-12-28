@@ -1,7 +1,7 @@
 // Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
 import { useDraggable } from "@dnd-kit/core";
 import type { CSSProperties, ReactNode } from "react";
-import { ganttPhaseClass, useGantt } from "./GanttContext";
+import { ganttPhaseClass, useGantt, useRowHighlight } from "./GanttContext";
 import { useDragPreview } from "./GanttFeatureDrag";
 import { type DragMode, placeBar, shiftSpan } from "./ganttDates";
 
@@ -55,11 +55,18 @@ export function GanttFeatureListGroup({
 }
 
 /** One timeline row; every sidebar item has exactly one. */
-export function GanttFeatureRow({ children }: { children?: ReactNode }) {
+export function GanttFeatureRow({
+	children,
+	rowId,
+}: {
+	children?: ReactNode;
+	rowId?: string;
+}) {
 	return (
 		<div
 			data-gantt-row
-			className="relative flex items-center"
+			{...useRowHighlight(rowId)}
+			className="relative flex items-center data-row-highlight:bg-primary-500/5"
 			style={{ height: "var(--gantt-row-height)" }}
 		>
 			{children}

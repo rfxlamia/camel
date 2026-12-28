@@ -4,6 +4,7 @@ import {
 	ganttMilestoneLaneClass,
 	ganttPhaseClass,
 	useGantt,
+	useRowHighlight,
 } from "./GanttContext";
 
 function SidebarResize() {
@@ -154,10 +155,17 @@ export function GanttSidebarGroup({
 }
 
 /** One item in the sidebar; the same height as its timeline row. */
-export function GanttSidebarItem({ children }: { children: ReactNode }) {
+export function GanttSidebarItem({
+	children,
+	rowId,
+}: {
+	children: ReactNode;
+	rowId?: string;
+}) {
 	return (
 		<li
-			className="relative min-w-0 overflow-hidden"
+			{...useRowHighlight(rowId)}
+			className="relative min-w-0 overflow-hidden data-row-highlight:bg-primary-500/5"
 			style={{ height: "var(--gantt-row-height)" }}
 		>
 			{children}

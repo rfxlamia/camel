@@ -71,12 +71,12 @@ export function TrackerRoadmapItem({
 		</>
 	);
 	return (
-		<GanttSidebarItem>
+		<GanttSidebarItem rowId={row.item.key}>
 			{onOpen ? (
 				<button
 					type="button"
 					onClick={onOpen}
-					className="flex h-full w-full min-w-0 items-center gap-2 overflow-hidden px-3 text-left transition-colors duration-150 ease-out hover:bg-neutral-50 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary-600 active:bg-neutral-100 motion-reduce:transition-none"
+					className="flex h-full w-full min-w-0 items-center gap-2 overflow-hidden px-3 text-left transition-colors duration-150 ease-out focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary-600 active:bg-neutral-100 motion-reduce:transition-none"
 				>
 					{content}
 				</button>

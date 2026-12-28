@@ -11,6 +11,30 @@ import {
 } from "react";
 
 import { dayDiff } from "./ganttDates";
+
+const RowContext = createContext<{
+	active?: string;
+	hover: (id?: string) => void;
+	focus: (id?: string) => void;
+}>({ hover: () => undefined, focus: () => undefined });
+export function useActiveRow() {
+	return useContext(RowContext).active;
+}
+export function useRowHighlight(id?: string) {
+	const { active, hover, focus } = useContext(RowContext);
+	if (!id) return {};
+	return {
+		"data-row-highlight": active === id || undefined,
+		onPointerEnter: (event: React.PointerEvent) => {
+			if (event.pointerType !== "touch") hover(id);
+		},
+		onPointerLeave: () => hover(),
+		onPointerCancel: () => hover(),
+		onFocus: () => focus(id),
+		onBlur: () => focus(),
+	};
+}
+
 export interface GanttContextValue {
 	flatGroups?: boolean;
 	resizeSidebar?: (width: number) => void;
@@ -28,7 +52,7 @@ export interface GanttContextValue {
 
 const FALLBACK_SIDEBAR_WIDTH = 224;
 const ROW_HEIGHT = 44;
-const PHASE_HEIGHT = 32;
+export const PHASE_HEIGHT = 32;
 const MILESTONE_ROW_HEIGHT = 32;
 const HEADER_HEIGHT = 56;
 const MIN_COLUMN_WIDTH = 32;
@@ -99,6 +123,12 @@ export function GanttProvider({
 	className = "",
 }: GanttProviderProps) {
 	const ref = useRef<HTMLDivElement>(null);
+	const [hovered, hover] = useState<string>();
+	const [focused, focus] = useState<string>();
+	const highlight = useMemo(
+		() => ({ active: hovered ?? focused, hover, focus }),
+		[hovered, focused],
+	);
 	const [containerWidth, setContainerWidth] = useState(0);
 
 	useEffect(() => {
@@ -191,7 +221,7 @@ export function GanttProvider({
 				className={`gantt relative isolate grid w-full overflow-x-auto rounded-xl border border-neutral-200 bg-white shadow-sm any-pointer-coarse:[--gantt-touch-row-height:3rem] ${className}`}
 				style={cssVariables}
 			>
-				{children}
+				<RowContext.Provider value={highlight}>{children}</RowContext.Provider>
 			</div>
 		</GanttContext.Provider>
 	);

@@ -31,23 +31,39 @@ export function connectorColumns(
 	return { from: first.startCol + first.span, to: second.startCol };
 }
 
-/** Keeps a visible bend when the edges are close or on one line. */
-const MIN_BEND = 24;
-
-/**
- * An S-curve between two edges (in pixels) that leaves to the right and
- * arrives from the left. Its height is 100 units, stretched to the rows by
- * the svg, so x stays in pixels while y follows the CSS row height.
- */
-export function connectorShape(fromX: number, toX: number, upwards: boolean) {
+/** Round the elbows in pixel coordinates so distant rows keep small corners. */
+export function connectorShape(
+	fromX: number,
+	toX: number,
+	upwards: boolean,
+	height = 100,
+) {
 	const left = Math.min(fromX, toX);
-	const x1 = fromX - left;
-	const x2 = toX - left;
-	const bend = Math.max(MIN_BEND, Math.abs(toX - fromX) / 2);
-	const [y1, y2] = upwards ? [100, 0] : [0, 100];
+	const width = Math.max(1, Math.abs(toX - fromX));
+	const start = fromX - left,
+		end = toX - left;
+	const [a, b] = upwards ? [height, 0] : [0, height];
+	const r = upwards ? -5 : 5;
+	const mid = width / 2;
+	if (toX - fromX >= 20) {
+		return {
+			left,
+			width,
+			path: `M${start},${a} H${mid - 5} Q${mid},${a} ${mid},${a + r} V${b - r} Q${mid},${b} ${mid + 5},${b} H${end}`,
+		};
+	}
+	// Cross back between rows for overlapping or adjacent bars.
+	const y = height / 2;
+	const right = start + 15,
+		back = end - 15;
 	return {
 		left,
-		width: Math.max(1, Math.abs(toX - fromX)),
-		path: `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`,
+		width,
+		path: [
+			`M${start},${a} H${right - 5} Q${right},${a} ${right},${a + r}`,
+			`V${y - r} Q${right},${y} ${right - 5},${y}`,
+			`H${back + 5} Q${back},${y} ${back},${y + r}`,
+			`V${b - r} Q${back},${b} ${back + 5},${b} H${end}`,
+		].join(" "),
 	};
 }
