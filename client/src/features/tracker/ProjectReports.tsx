@@ -42,7 +42,7 @@ export function ProjectReports({
 	return (
 		<section
 			aria-label="Project reports"
-			className="mx-auto grid w-full max-w-[76rem] min-w-0 grid-cols-1 gap-y-7 px-4 pt-4 pb-8 text-content text-[15px] md:px-6 [&_h2]:font-semibold [&_h2]:text-[18px] [&_h2]:tracking-tight [&_summary]:list-none [&_summary::-webkit-details-marker]:hidden [&_button:active]:opacity-70"
+			className="col-span-full grid w-full min-w-0 grid-cols-1 gap-y-7 px-4 pt-4 pb-8 text-content text-[15px] md:px-6 [&_h2]:font-semibold [&_h2]:text-[18px] [&_h2]:tracking-tight [&_summary]:list-none [&_summary::-webkit-details-marker]:hidden [&_button:active]:opacity-70"
 		>
 			<div className="-mb-3 flex items-center">
 				<h2>Project performance</h2>

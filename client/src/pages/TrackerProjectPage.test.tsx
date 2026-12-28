@@ -1582,6 +1582,7 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			const reports = await screen.findByRole("region", {
 				name: "Project reports",
 			});
+			expect(reports.classList.contains("col-span-full")).toBe(true);
 			expect(
 				(await within(reports).findByText("In progress now")).nextElementSibling
 					?.textContent,
