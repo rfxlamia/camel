@@ -19,7 +19,7 @@ export function TrackerTimelineEmpty({
 			title="Nothing on the timeline yet"
 			description={
 				canManage
-					? "Add a first task, or mark out the schedule with “Add phase” above."
+					? "Add a first task, or mark out the schedule from Timeline options → Add phase."
 					: "Add a first task to start the timeline."
 			}
 			className="px-4 py-16 md:px-6"

@@ -178,6 +178,7 @@ test("a project timeline takes a one-day phase", async () => {
 		"true",
 	);
 
+	await page.getByRole("button", { name: "Timeline options" }).click();
 	await page.getByRole("button", { name: "Add phase", exact: true }).click();
 	const form = page.getByRole("form", { name: "Add phase" });
 	await form.getByLabel("Name", { exact: true }).fill("Freeze");
@@ -233,6 +234,7 @@ test("the floating button leaves Add reachable in an empty project (#468)", asyn
 		await page.setViewportSize({ width: 390, height: 664 });
 		await page.goto(`${BASE_URL}/projects/${projectId}?view=timeline`);
 		await page.getByRole("button", { name: "Report issue" }).waitFor();
+		await page.getByRole("button", { name: "Timeline options" }).click();
 		await page.getByRole("button", { name: "Add phase", exact: true }).click();
 		const create = page
 			.getByRole("form", { name: "Add phase" })

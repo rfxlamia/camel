@@ -1094,6 +1094,7 @@ describe("TrackerProjectPage access (#473)", () => {
 			it("keeps the phase form and says why it was refused", async () => {
 				refuse(mockCreateTrackerPhase);
 				await open("/tracker/p/1?view=timeline");
+				press("Timeline options");
 				press("Add phase");
 				const name = () => screen.getByLabelText("Name") as HTMLInputElement;
 				fireEvent.change(name(), { target: { value: "GA" } });
@@ -1396,8 +1397,9 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 		fireEvent.click(navigation.getByRole("button", { name: "Today" }));
 		expect(navigation.getByText("Dec 7 to Dec 20")).toBeTruthy();
 
-		const zoom = screen.getByRole("group", { name: "Zoom" });
-		fireEvent.click(within(zoom).getByRole("button", { name: "4 weeks" }));
+		fireEvent.change(screen.getByRole("combobox", { name: "Zoom" }), {
+			target: { value: "28" },
+		});
 		expect(navigation.getByText("Dec 7 to Jan 3")).toBeTruthy();
 		fireEvent.click(navigation.getByRole("button", { name: "Next" }));
 		expect(navigation.getByText("Jan 4 to Jan 31")).toBeTruthy();
@@ -1852,10 +1854,14 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 			</>,
 			[url],
 		);
-	const filterField = () =>
-		screen.findByLabelText("Filter by Epic") as Promise<HTMLSelectElement>;
-	const filterBy = async (value: string) =>
-		fireEvent.change(await filterField(), { target: { value } });
+	const filterField = () => screen.findByRole("button", { name: /^Filters/ });
+	const filterBy = async (query: string) => {
+		fireEvent.click(await filterField());
+		fireEvent.click(await screen.findByLabelText("Filter by Epic"));
+		const input = screen.getByRole("combobox", { name: "Search epics" });
+		fireEvent.change(input, { target: { value: query } });
+		fireEvent.keyDown(input, { key: "Enter" });
+	};
 	const view = (name: string) =>
 		fireEvent.click(
 			within(screen.getByRole("group", { name: "View" })).getByRole("button", {
@@ -1928,7 +1934,7 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 	});
 	it("filters Board and Timeline, and keeps the filter across views and a reload", async () => {
 		const first = open("/projects/1?view=timeline");
-		await filterBy("40");
+		await filterBy("Checkout");
 		expect(search()).toBe("?view=timeline&epic=40");
 		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
 
@@ -1949,13 +1955,15 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 
 		first.unmount();
 		open(url);
-		expect((await filterField()).value).toBe("40");
+		await waitFor(async () =>
+			expect((await filterField()).title).toBe("Checkout"),
+		);
 		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
 	});
 
 	it("keeps several Epics for Planning and shows all tasks elsewhere (#602)", async () => {
 		open("/projects/1?view=timeline&epic=40,41&status=1&assignee=none");
-		expect((await filterField()).value).toBe("");
+		expect((await filterField()).title).toBe("All epics");
 		expect(shownTasks()).toEqual(ALL);
 		view("Planning");
 		screen.getByRole("button", { name: "Filter by epic: 2 epics" });
@@ -2009,16 +2017,16 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 
 	it("ignores an Epic that is gone, but waits for the list before it does", async () => {
 		open("/projects/1?view=timeline&epic=999");
-		await waitFor(async () => expect((await filterField()).value).toBe(""));
+		await waitFor(async () =>
+			expect((await filterField()).title).toBe("All epics"),
+		);
 		expect(shownTasks()).toEqual(ALL);
 	});
 
 	it("still filters, and says by what, when the Epics cannot be loaded", async () => {
 		apiMock.listTrackerEpics.mockRejectedValue(new Error("offline"));
 		open("/projects/1?view=timeline&epic=40&group=epic");
-		expect((await filterField()).selectedOptions[0].textContent).toBe(
-			"Selected Epic",
-		);
+		expect((await filterField()).title).toBe("Selected Epic");
 		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
 	});
 
@@ -2081,10 +2089,11 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 			</>,
 			[url],
 		);
-	const field = () =>
-		screen.findByLabelText("Filter by sprint") as Promise<HTMLSelectElement>;
-	const filterBy = async (value: string) =>
-		fireEvent.change(await field(), { target: { value } });
+	const field = () => screen.findByLabelText("Filter by sprint");
+	const filterBy = async (name: string) => {
+		fireEvent.click(await field());
+		fireEvent.click(await screen.findByRole("option", { name }));
+	};
 	const view = (name: string) =>
 		fireEvent.click(
 			within(screen.getByRole("group", { name: "View" })).getByRole("button", {
@@ -2164,12 +2173,14 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 
 	it("filters Timeline and Board, across views and a reload (S7.1)", async () => {
 		const first = open("/projects/1?view=timeline");
-		await waitFor(async () =>
-			expect(
-				[...(await field()).options].map((option) => option.textContent),
-			).toEqual(["All sprints", "No sprint", "Sprint 1", "Sprint 2"]),
-		);
-		await filterBy("61");
+		fireEvent.click(await field());
+		await screen.findByRole("option", { name: "Sprint 1" });
+		expect(
+			within(screen.getByRole("listbox", { name: "All sprints" }))
+				.getAllByRole("option")
+				.map((o) => o.textContent),
+		).toEqual(["All sprints", "No sprint", "Sprint 1", "Sprint 2"]);
+		fireEvent.click(screen.getByRole("option", { name: "Sprint 1" }));
 		expect(search()).toBe("?view=timeline&sprint=61");
 		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
 		expect(screen.queryAllByRole("button", { name: /^Reorder/ })).toEqual([]);
@@ -2192,7 +2203,7 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 		first.unmount();
 		open(url);
 		await screen.findByText("Pay form");
-		expect((await field()).value).toBe("61");
+		await waitFor(async () => expect((await field()).title).toBe("Sprint 1"));
 		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
 	});
 
@@ -2206,13 +2217,20 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 		expect(column.queryByText("Pay form")).toBeNull();
 	});
 
+	it("clears just the Epic from Timeline Filters", async () => {
+		open("/projects/1?view=timeline&sprint=62&epic=40");
+		await screen.findByText("Refund");
+		fireEvent.click(screen.getByRole("button", { name: "Filters, 1 active" }));
+		fireEvent.click(screen.getByRole("button", { name: "Clear Epic" }));
+		expect(search()).toBe("?view=timeline&sprint=62");
+	});
 	it("combines with the Epic filter, and one button takes both off", async () => {
 		open("/projects/1?view=timeline&sprint=62&epic=40");
 		await screen.findByText("Refund");
 		expect(shownTasks()).toEqual(["Refund"]);
-		fireEvent.change(await screen.findByLabelText("Filter by Epic"), {
-			target: { value: "none" },
-		});
+		fireEvent.click(screen.getByRole("button", { name: "Filters, 1 active" }));
+		fireEvent.click(await screen.findByLabelText("Filter by Epic"));
+		fireEvent.click(screen.getByRole("option", { name: "No Epic" }));
 		await screen.findByText("No tasks match these filters.");
 		expect(shownTasks()).toEqual([]);
 		fireEvent.click(screen.getByRole("button", { name: "Show all tasks" }));
@@ -2230,7 +2248,7 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 		apiMock.listTrackerSprints.mockResolvedValue({ sprints: sprints() });
 		act(() => emit({ type: "tracker.project.updated" }));
 		await waitFor(() => expect(shownTasks()).toEqual(ALL));
-		expect((await field()).value).toBe("");
+		expect((await field()).title).toBe("All sprints");
 	});
 
 	it("is not there while sprint planning is off (S8.2, S8.4)", async () => {
@@ -2285,9 +2303,7 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 		apiMock.listTrackerSprints.mockRejectedValue(new Error("offline"));
 		open("/projects/1?view=timeline&sprint=61");
 		await screen.findByText("Pay form");
-		expect((await field()).selectedOptions[0].textContent).toBe(
-			"Selected sprint",
-		);
+		expect((await field()).title).toBe("Selected sprint");
 		expect(shownTasks()).toEqual(["Pay form", "Receipt"]);
 	});
 
@@ -2364,10 +2380,10 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 			);
 			for (const name of ["Timeline"]) {
 				view(name);
-				await filterBy("62");
+				await filterBy("Sprint 2");
 				unfold();
 				expect(both(), name).toEqual(["Pay form", "Validate the card"]);
-				await filterBy("61");
+				await filterBy("Sprint 1");
 				expect(both(), name).toEqual([]);
 			}
 		});

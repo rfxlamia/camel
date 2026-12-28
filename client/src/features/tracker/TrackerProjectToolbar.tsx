@@ -1,11 +1,11 @@
-import { Flag, Target } from "lucide-react";
+import { Flag, ListFilter, Target } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { buttonSecondaryClass } from "../../shared/atomClasses";
+import { buttonGhostClass } from "../../shared/atomClasses";
 import { SegmentedControl } from "../../shared/SegmentedControl";
 import { TrackerPropertyPicker } from "../../shared/TrackerPropertyPicker";
-import { Select } from "../../shared/ui";
 import type { IdFilter } from "./projectFilter";
 import { PROJECT_VIEW_OPTIONS } from "./projectViewPrefs";
+import { TimelineMenu } from "./TimelineMenu";
 import type { ProjectEpicFilter } from "./useProjectEpicFilter";
 import type { ProjectEpics } from "./useProjectEpics";
 import type { ProjectSprintFilter } from "./useProjectSprintFilter";
@@ -34,15 +34,19 @@ export function TrackerProjectToolbar({
 	view,
 	boardTools,
 	onViewChange,
-	epics: { epics },
-	epicFilter: { filter, epic, setFilter, items },
+	epics,
+	epicFilter,
 	sprintFilter,
 	hasTasks,
 }: Props) {
+	const { filter, items } = epicFilter;
+	const tools =
+		view === "timeline"
+			? projectBoardFilters(epics, epicFilter, sprintFilter)
+			: null;
 	const showsTasks =
 		view !== "planning" && view !== "overview" && view !== "reports";
 	const filtered = filter !== null || sprintFilter.filter !== null;
-	const offersFilter = epics.length > 0 || filter !== null;
 
 	return (
 		<div className="flex min-w-0 flex-col gap-3 px-4 py-3 md:px-6 any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11">
@@ -56,49 +60,43 @@ export function TrackerProjectToolbar({
 					/>
 				</div>
 				{boardTools}
-				{view === "timeline" && offersFilter && (
-					<Select
-						variant="toolbar"
-						aria-label="Filter by Epic"
-						value={filter ?? ""}
-						onChange={({ target: { value } }) => setFilter(toFilter(value))}
-						className="w-56 max-w-full"
-					>
-						<option value="">All tasks</option>
-						<option value="none">No Epic</option>
-						{typeof filter === "number" && !epic && (
-							<option value={filter}>Selected Epic</option>
-						)}
-						{epics.map(({ id, key, title }) => (
-							<option key={id} value={id}>
-								{key} {title}
-							</option>
-						))}
-					</Select>
-				)}
-				{view === "timeline" && sprintFilter.enabled && (
-					<Select
-						variant="toolbar"
-						aria-label="Filter by sprint"
-						value={sprintFilter.filter ?? ""}
-						onChange={({ target: { value } }) =>
-							sprintFilter.setFilter(toFilter(value))
+				{tools?.epicPicker && (
+					<TimelineMenu
+						label={tools.activeEpic ? "Filters, 1 active" : "Filters"}
+						title={tools.activeEpic?.name ?? "All epics"}
+						trigger={
+							<>
+								<ListFilter size={14} aria-hidden />
+								Filters
+								{tools.activeEpic && (
+									<span className="text-primary-700">1</span>
+								)}
+							</>
 						}
-						className="w-44 max-w-full"
 					>
-						<option value="">All sprints</option>
-						<option value="none">No sprint</option>
-						{typeof sprintFilter.filter === "number" &&
-							!sprintFilter.sprints.some(
-								({ id }) => id === sprintFilter.filter,
-							) && <option value={sprintFilter.filter}>Selected sprint</option>}
-						{sprintFilter.sprints.map(({ id, name }) => (
-							<option key={id} value={id}>
-								{name}
-							</option>
-						))}
-					</Select>
+						{(close) => (
+							<>
+								<span className="px-2 text-xs font-semibold text-muted">
+									Epic
+								</span>
+								{tools.epicPicker}
+								{tools.activeEpic && (
+									<button
+										type="button"
+										className={buttonGhostClass}
+										onClick={() => {
+											tools.activeEpic?.clear();
+											close();
+										}}
+									>
+										Clear Epic
+									</button>
+								)}
+							</>
+						)}
+					</TimelineMenu>
 				)}
+				{tools?.sprintPicker}
 			</div>
 			{showsTasks && filtered && hasTasks && items.length === 0 && (
 				<div
@@ -111,7 +109,7 @@ export function TrackerProjectToolbar({
 					<button
 						type="button"
 						onClick={sprintFilter.clearAll}
-						className={buttonSecondaryClass}
+						className={buttonGhostClass}
 					>
 						Show all tasks
 					</button>

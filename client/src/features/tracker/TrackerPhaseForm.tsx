@@ -1,30 +1,18 @@
 import { Plus } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import {
-	buttonGhostClass,
-	buttonPrimaryClass,
-	buttonSecondaryClass,
-} from "../../shared/atomClasses";
+import { useEffect, useId, useRef, useState } from "react";
+import { buttonGhostClass, buttonPrimaryClass } from "../../shared/atomClasses";
 import { Input } from "../../shared/ui";
 import "./trackerRoadmap.css";
 
-/** Right edge of the nearest clipping ancestor, or the viewport. */
-function clipRight(el: HTMLElement): number {
-	for (let node = el.parentElement; node; node = node.parentElement) {
-		if (getComputedStyle(node).overflowX !== "visible") {
-			return node.getBoundingClientRect().right;
-		}
-	}
-	return window.innerWidth;
-}
-
 export function TrackerPhaseForm({
 	canAdd,
+	onClose,
 	defaultDate,
 	onAdd,
 }: {
 	/** False hides the button; a form that is open stays until it is closed. */
 	canAdd: boolean;
+	onClose?: () => void;
 	defaultDate: string;
 	onAdd: (name: string, startDate: string, endDate: string) => Promise<void>;
 }) {
@@ -35,62 +23,26 @@ export function TrackerPhaseForm({
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const id = useId();
-	const rootRef = useRef<HTMLDivElement>(null);
-	const popoverRef = useRef<HTMLDivElement>(null);
-	const [alignRight, setAlignRight] = useState(false);
+
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const nameRef = useRef<HTMLInputElement>(null);
-	const savingRef = useRef(false);
-	savingRef.current = saving;
-
 	const close = () => {
 		setOpen(false);
-		triggerRef.current?.focus();
+		if (onClose) onClose();
+		else triggerRef.current?.focus();
 	};
-
-	// The toolbar left-packs below the project breakpoint, so the trigger can
-	// sit mid-row; flip to right-aligned when the popover would be clipped.
-	useLayoutEffect(() => {
-		if (!open) return;
-		const popover = popoverRef.current;
-		if (popover && popover.getBoundingClientRect().right > clipRight(popover)) {
-			setAlignRight(true);
-		}
-	}, [open]);
-
 	useEffect(() => {
-		if (!open) return;
-		nameRef.current?.focus();
-		const onPointer = (event: PointerEvent) => {
-			const root = rootRef.current;
-			if (!root || root.contains(event.target as Node) || savingRef.current) {
-				return;
-			}
-			setOpen(false);
-		};
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || savingRef.current) return;
-			event.preventDefault();
-			setOpen(false);
-			triggerRef.current?.focus();
-		};
-		document.addEventListener("pointerdown", onPointer);
-		document.addEventListener("keydown", onKey);
-		return () => {
-			document.removeEventListener("pointerdown", onPointer);
-			document.removeEventListener("keydown", onKey);
-		};
+		if (open) nameRef.current?.focus();
 	}, [open]);
-
 	if (!canAdd && !open) return null;
 	const rangeInvalid = Boolean(startDate && endDate && endDate < startDate);
 	return (
-		<div ref={rootRef} className="relative">
+		<div className="peer">
 			<button
 				ref={triggerRef}
+				disabled={saving}
 				type="button"
-				data-tour="add-phase"
-				className={buttonSecondaryClass}
+				className="flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-sm hover:bg-subtle"
 				aria-expanded={open}
 				onClick={() => {
 					if (open) {
@@ -101,7 +53,6 @@ export function TrackerPhaseForm({
 					setStartDate(defaultDate);
 					setEndDate(defaultDate);
 					setError(null);
-					setAlignRight(false);
 					setOpen(true);
 				}}
 			>
@@ -109,11 +60,8 @@ export function TrackerPhaseForm({
 				Add phase
 			</button>
 			{open && (
-				<div
-					ref={popoverRef}
-					className={`tracker-phase-popover absolute top-[calc(100%+0.5rem)] z-40 w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border border-neutral-200 bg-white p-4 text-ink shadow-lg @min-[48rem]/project:right-0 @min-[48rem]/project:left-auto ${alignRight ? "right-0 left-auto" : "left-0"}`}
-				>
-					<h2 id={`${id}-heading`} className="font-semibold text-base">
+				<div aria-busy={saving} className="tracker-phase-popover p-2 text-ink">
+					<h2 hidden id={`${id}-heading`} className="font-semibold text-base">
 						Add phase
 					</h2>
 					<form

@@ -50,15 +50,22 @@ function view(p: TrackerProject = project, items: WorkItem[] = []) {
 		/>
 	);
 }
-const select = () => screen.findByRole("combobox", { name: "Compare with" });
+const select = async () => {
+	const menu = await screen.findByRole("button", { name: "Timeline options" });
+	if (menu.getAttribute("aria-expanded") === "false") fireEvent.click(menu);
+	return screen.findByRole("combobox", { name: "Compare with" });
+};
 const options = async () =>
 	within(await select())
 		.getAllByRole("option")
 		.map((o) => o.textContent);
 
 function openDialog() {
-	fireEvent.click(screen.getByRole("button", { name: "Save baseline" }));
-	const dialog = screen.getByRole("dialog", { name: "Save baseline" });
+	fireEvent.click(screen.getByRole("button", { name: "Timeline options" }));
+	fireEvent.click(
+		screen.getByRole("button", { name: "Save schedule snapshot" }),
+	);
+	const dialog = screen.getByRole("dialog", { name: "Save schedule snapshot" });
 	return {
 		dialog,
 		name: within(dialog).getByLabelText("Name"),
@@ -108,7 +115,9 @@ describe("TrackerBaselines (#412)", () => {
 		});
 		render(view({ ...project, canManage: false }));
 		expect(await select()).toBeTruthy();
-		expect(screen.queryByRole("button", { name: "Save baseline" })).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: "Save schedule snapshot" }),
+		).toBeNull();
 	});
 
 	it("saves the trimmed name and lists it", async () => {
@@ -173,7 +182,9 @@ describe("TrackerBaselines (#412)", () => {
 		await waitFor(() => expect(onReload).toHaveBeenCalled());
 		rerender(view({ ...project, canManage: false }));
 		expect(screen.getByRole("dialog").textContent).toContain(reason);
-		expect(screen.queryByRole("button", { name: "Save baseline" })).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: "Save schedule snapshot" }),
+		).toBeNull();
 	});
 
 	it("says when the baselines cannot be loaded", async () => {

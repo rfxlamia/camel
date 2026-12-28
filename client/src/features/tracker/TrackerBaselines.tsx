@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
-import { buttonSecondaryClass } from "../../shared/atomClasses";
-import { Select } from "../../shared/ui";
+import { Camera, Ellipsis } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
 import { refusalReason } from "./projectSaveError";
+import { TimelineMenu } from "./TimelineMenu";
 import { TrackerBaselineComparison } from "./TrackerBaselineComparison";
 import { TrackerBaselineDialog } from "./TrackerBaselineDialog";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
@@ -21,11 +21,15 @@ export const savedOn = (createdAt: string) =>
  * a `key` of the project id.
  */
 export function TrackerBaselines({
+	navigation,
+	phaseForm,
 	workspaceId,
 	project,
 	itemsByPhase,
 	onReload,
 }: {
+	navigation?: ReactNode;
+	phaseForm?: (close: () => void) => ReactNode;
 	workspaceId: number;
 	project: TrackerProject;
 	/** Every Task of the project, whatever filter is on. */
@@ -41,73 +45,91 @@ export function TrackerBaselines({
 	const compared = baselines.find(({ id }) => id === selected);
 
 	return (
-		<div
-			ref={barRef}
-			tabIndex={-1}
-			className="col-span-full min-w-0 px-4 md:px-6 any-pointer-coarse:[&_button]:min-h-11"
-		>
-			{(canManage || baselines.length > 0) && (
-				<div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
-					{baselines.length > 0 && (
-						<label className="flex min-w-0 items-center gap-2 text-muted text-sm">
-							Compare with
-							<Select
-								variant="toolbar"
-								value={selected ?? ""}
-								onChange={({ target: { value } }) =>
-									setSelected(value === "" ? null : Number(value))
-								}
-								className="w-64 max-w-full"
-							>
-								<option value="">No comparison</option>
-								{baselines.map(({ id, name, createdAt }) => (
-									<option key={id} value={id}>
-										{name} (saved {savedOn(createdAt)})
-									</option>
-								))}
-							</Select>
-						</label>
-					)}
-					{canManage && (
-						<button
-							type="button"
-							className={buttonSecondaryClass}
-							onClick={() => setSaving(true)}
-						>
-							Save baseline
-						</button>
-					)}
+		<>
+			<div className="flex min-w-0 flex-wrap items-center justify-end gap-1 px-4 pb-3 md:px-6 @min-[70rem]/project:py-3 @min-[70rem]/project:pl-0 any-pointer-coarse:[&_button]:min-h-11">
+				{navigation}
+				<div ref={barRef} tabIndex={-1}>
+					<TimelineMenu
+						label="Timeline options"
+						title="Timeline options"
+						trigger={<Ellipsis size={18} aria-hidden />}
+						disabled={!canManage && !baselines.length}
+						phaseTour={canManage}
+					>
+						{(close) => (
+							<>
+								{phaseForm?.(close)}
+								<div className="flex flex-col gap-1 peer-has-[form]:hidden">
+									{baselines.length > 0 && (
+										<label className="flex min-w-0 flex-col gap-1 px-2 text-muted text-sm">
+											Compare with
+											<select
+												value={selected ?? ""}
+												onChange={({ target: { value } }) => {
+													setSelected(value === "" ? null : Number(value));
+													close();
+												}}
+												className="min-h-9 w-full min-w-0 bg-transparent"
+											>
+												<option value="">No comparison</option>
+												{baselines.map(({ id, name, createdAt }) => (
+													<option key={id} value={id}>
+														{name} (saved {savedOn(createdAt)})
+													</option>
+												))}
+											</select>
+										</label>
+									)}
+									{canManage && (
+										<button
+											type="button"
+											className="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-subtle"
+											onClick={() => {
+												close();
+												setSaving(true);
+											}}
+										>
+											<Camera size={14} aria-hidden />
+											Save schedule snapshot
+										</button>
+									)}
+								</div>
+							</>
+						)}
+					</TimelineMenu>
 				</div>
-			)}
-			{failed && (
-				<p role="alert" className="pb-3 text-error-700 text-sm">
-					Couldn't load baselines.
-				</p>
-			)}
-			{compared && (
-				<TrackerBaselineComparison
-					workspaceId={workspaceId}
-					projectId={project.id}
-					baselineId={compared.id}
-					name={compared.name}
-					phases={project.phases}
-					items={[...itemsByPhase.values()].flat()}
-				/>
-			)}
-			{saving && (
-				<TrackerBaselineDialog
-					onClose={() => setSaving(false)}
-					returnFocusRef={barRef}
-					onSave={async (name) => {
-						try {
-							await save(name);
-						} catch (err) {
-							if (refusalReason(err) !== null) void onReload();
-							throw err;
-						}
-					}}
-				/>
-			)}
-		</div>
+			</div>
+			<div className="col-span-full min-w-0 px-4 md:px-6">
+				{failed && (
+					<p role="alert" className="pb-3 text-error-700 text-sm">
+						Couldn't load baselines.
+					</p>
+				)}
+				{compared && (
+					<TrackerBaselineComparison
+						workspaceId={workspaceId}
+						projectId={project.id}
+						baselineId={compared.id}
+						name={compared.name}
+						phases={project.phases}
+						items={[...itemsByPhase.values()].flat()}
+					/>
+				)}
+				{saving && (
+					<TrackerBaselineDialog
+						onClose={() => setSaving(false)}
+						returnFocusRef={barRef}
+						onSave={async (name) => {
+							try {
+								await save(name);
+							} catch (err) {
+								if (refusalReason(err) !== null) void onReload();
+								throw err;
+							}
+						}}
+					/>
+				)}
+			</div>
+		</>
 	);
 }

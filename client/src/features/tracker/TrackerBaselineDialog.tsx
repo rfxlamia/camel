@@ -52,7 +52,7 @@ export function TrackerBaselineDialog({
 
 	return (
 		<ModalDialog
-			title="Save baseline"
+			title="Save schedule snapshot"
 			busy={saving}
 			onClose={onClose}
 			initialFocusRef={nameRef}
@@ -69,7 +69,7 @@ export function TrackerBaselineDialog({
 				<FormField
 					id={`${id}-name`}
 					label="Name"
-					hint="Keeps today's phases and task dates. A baseline cannot be changed or deleted."
+					hint="Save today's phases and task dates for comparison. This snapshot cannot be changed or deleted."
 					error={missing ? "Enter a name for this baseline." : undefined}
 				>
 					{(field) => (

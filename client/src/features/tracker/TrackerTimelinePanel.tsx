@@ -51,34 +51,42 @@ export function TrackerTimelinePanel({
 
 	return (
 		<>
-			<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 @min-[48rem]/project:justify-end @min-[48rem]/project:py-3 @min-[48rem]/project:pl-0 md:px-6 any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11 any-pointer-coarse:[&_input]:min-h-11">
-				<GanttWindowControls controls={controls} />
-				<TrackerPhaseForm
-					canAdd={canManage}
-					defaultDate={
-						today >= windowStart && today <= windowEnd ? today : windowStart
-					}
-					onAdd={async (name, startDate, endDate) => {
-						try {
-							await api.createTrackerPhase(workspaceId, project.id, {
-								name,
-								startDate,
-								endDate,
-							});
-						} catch (err) {
-							if (refusalReason(err) !== null) void onReload();
-							throw new Error(
-								err instanceof ApiError
-									? err.message
-									: "Couldn't add the phase.",
-								{ cause: err },
-							);
+			<TrackerBaselines
+				navigation={<GanttWindowControls compact controls={controls} />}
+				phaseForm={(close) => (
+					<TrackerPhaseForm
+						canAdd={canManage}
+						onClose={close}
+						defaultDate={
+							today >= windowStart && today <= windowEnd ? today : windowStart
 						}
-						await onReload();
-						setOffset(Math.floor(dayDiff(firstMonday, startDate) / days));
-					}}
-				/>
-			</div>
+						onAdd={async (name, startDate, endDate) => {
+							try {
+								await api.createTrackerPhase(workspaceId, project.id, {
+									name,
+									startDate,
+									endDate,
+								});
+							} catch (err) {
+								if (refusalReason(err) !== null) void onReload();
+								throw new Error(
+									err instanceof ApiError
+										? err.message
+										: "Couldn't add the phase.",
+									{ cause: err },
+								);
+							}
+							await onReload();
+							setOffset(Math.floor(dayDiff(firstMonday, startDate) / days));
+						}}
+					/>
+				)}
+				key={project.id}
+				workspaceId={workspaceId}
+				project={project}
+				itemsByPhase={allItemsByPhase ?? itemsByPhase}
+				onReload={onReload}
+			/>
 			{errors.map((error) => (
 				<p
 					key={error}
@@ -88,13 +96,6 @@ export function TrackerTimelinePanel({
 					{error}
 				</p>
 			))}
-			<TrackerBaselines
-				key={project.id}
-				workspaceId={workspaceId}
-				project={project}
-				itemsByPhase={allItemsByPhase ?? itemsByPhase}
-				onReload={onReload}
-			/>
 			<div className="col-span-full min-w-0">
 				{empty ? (
 					<TrackerTimelineEmpty canManage={canManage} onAddTask={onAddTask} />

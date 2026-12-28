@@ -58,22 +58,19 @@ afterEach(() => {
 });
 
 describe("TrackerTimelinePanel add phase (#408)", () => {
-	it("paints Today as an ink button", () => {
+	it("keeps Today borderless", () => {
 		renderPanel();
 		const today = screen.getByRole("button", { name: "Today" });
-		expect(today.classList.contains("bg-ink")).toBe(true);
-		expect(today.classList.contains("text-white")).toBe(true);
+		expect(today.classList.contains("bg-ink")).toBe(false);
+		expect(today.classList.contains("rounded-full")).toBe(false);
 	});
 
 	it("adds a phase from the form", async () => {
 		createTrackerPhase.mockResolvedValue({ id: 2 });
 		renderPanel();
+		fireEvent.click(screen.getByRole("button", { name: "Timeline options" }));
 		fireEvent.click(screen.getByRole("button", { name: "Add phase" }));
 		const form = screen.getByRole("form", { name: "Add phase" });
-		expect(form.parentElement?.className).toContain("left-0");
-		expect(form.parentElement?.className).toContain(
-			"@min-[48rem]/project:right-0",
-		);
 		const add = within(form).getByRole("button", { name: "Add" });
 		fireEvent.change(within(form).getByLabelText("Name"), {
 			target: { value: "   " },
@@ -96,6 +93,11 @@ describe("TrackerTimelinePanel add phase (#408)", () => {
 			endDate: "2026-12-18",
 		});
 		expect(screen.queryByRole("form", { name: "Add phase" })).toBe(null);
+		expect(
+			screen
+				.getByRole("button", { name: "Timeline options" })
+				.getAttribute("aria-expanded"),
+		).toBe("false");
 	});
 
 	it("keeps the form and shows the error when adding fails", async () => {
@@ -103,6 +105,7 @@ describe("TrackerTimelinePanel add phase (#408)", () => {
 			new ApiError("date must be YYYY-MM-DD", 400),
 		);
 		renderPanel();
+		fireEvent.click(screen.getByRole("button", { name: "Timeline options" }));
 		fireEvent.click(screen.getByRole("button", { name: "Add phase" }));
 		const form = screen.getByRole("form", { name: "Add phase" });
 		fireEvent.change(within(form).getByLabelText("Name"), {
@@ -131,6 +134,7 @@ describe("TrackerTimelinePanel add phase (#408)", () => {
 		};
 		createTrackerPhase.mockResolvedValue({ id: 4 });
 		renderPanel();
+		fireEvent.click(screen.getByRole("button", { name: "Timeline options" }));
 		fireEvent.click(screen.getByRole("button", { name: "Add phase" }));
 		const form = within(screen.getByRole("form", { name: "Add phase" }));
 		fireEvent.change(form.getByLabelText("Name"), {
@@ -146,43 +150,25 @@ describe("TrackerTimelinePanel add phase (#408)", () => {
 		expect(await screen.findByText("Jan 4 to Jan 17")).toBeTruthy();
 	});
 
-	it("right-aligns the phase popover when it would overflow the clip edge", () => {
+	it("keeps the phase form inside Timeline options", () => {
 		renderPanel();
-		const rect = (right: number) =>
-			({
-				right,
-				left: right - 320,
-				top: 0,
-				bottom: 0,
-				width: 320,
-				height: 0,
-			}) as DOMRect;
-		const spy = vi
-			.spyOn(HTMLElement.prototype, "getBoundingClientRect")
-			.mockImplementation(function (this: HTMLElement) {
-				return this.classList.contains("tracker-phase-popover")
-					? rect(2000)
-					: rect(800);
-			});
-		try {
-			fireEvent.click(screen.getByRole("button", { name: "Add phase" }));
-			const popover = screen
-				.getByRole("form", { name: "Add phase" })
-				.closest(".tracker-phase-popover");
-			expect(popover?.classList.contains("right-0")).toBe(true);
-			expect(popover?.classList.contains("left-0")).toBe(false);
-		} finally {
-			spy.mockRestore();
-		}
+		fireEvent.click(screen.getByRole("button", { name: "Timeline options" }));
+		const options = within(
+			screen.getByRole("group", { name: "Timeline options" }),
+		);
+		fireEvent.click(options.getByRole("button", { name: "Add phase" }));
+		expect(options.getByRole("form", { name: "Add phase" })).toBeTruthy();
 	});
-
 	it("shows a member no way to add a phase", () => {
 		renderPanel({ ...project, canManage: false });
-		expect(screen.queryByRole("button", { name: "Add phase" })).toBeNull();
+		expect(
+			screen.queryByRole("button", { name: "Timeline options" }),
+		).toBeNull();
 	});
 
 	it("keeps an open form and its text when the role is lost", async () => {
 		const view = renderPanel();
+		fireEvent.click(screen.getByRole("button", { name: "Timeline options" }));
 		fireEvent.click(screen.getByRole("button", { name: "Add phase" }));
 		const name = screen.getByLabelText("Name") as HTMLInputElement;
 		fireEvent.change(name, { target: { value: "GA" } });
@@ -199,6 +185,9 @@ describe("TrackerTimelinePanel add phase (#408)", () => {
 			"GA",
 		);
 		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(
+			screen.queryByRole("button", { name: "Timeline options" }),
+		).toBeNull();
 		expect(screen.queryByRole("button", { name: "Add phase" })).toBeNull();
 		await act(async () => {});
 	});
@@ -294,8 +283,10 @@ describe("TrackerTimelinePanel empty project (#471)", () => {
 	it("offers a manager a first task and a first phase", () => {
 		render(panel(project));
 		expect(empty()).toBeTruthy();
+		expect(addPhase()).toHaveLength(0);
+		fireEvent.click(screen.getByRole("button", { name: "Timeline options" }));
 		expect(addPhase()).toHaveLength(1);
-		expect(screen.getByText(/with .Add phase. above/)).toBeTruthy();
+		expect(screen.getByText(/Timeline options/)).toBeTruthy();
 		fireEvent.click(addTask() as HTMLElement);
 		expect(onAddTask).toHaveBeenCalledTimes(1);
 	});
@@ -328,6 +319,7 @@ describe("TrackerTimelinePanel empty project (#471)", () => {
 
 	it("keeps an open phase form when the first Task arrives", async () => {
 		const { rerender } = render(panel(project));
+		fireEvent.click(screen.getByRole("button", { name: "Timeline options" }));
 		fireEvent.click(addPhase()[0] as HTMLElement);
 		fireEvent.change(screen.getByLabelText("Name"), {
 			target: { value: "GA" },
@@ -341,6 +333,12 @@ describe("TrackerTimelinePanel empty project (#471)", () => {
 	});
 });
 
+async function comparison() {
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Timeline options" }),
+	);
+	return screen.findByRole("combobox", { name: "Compare with" });
+}
 describe("TrackerTimelinePanel baselines (#412)", () => {
 	it("offers them also when the project has nothing on its Timeline", async () => {
 		listTrackerBaselines.mockResolvedValue({
@@ -353,10 +351,9 @@ describe("TrackerTimelinePanel baselines (#412)", () => {
 				},
 			],
 		});
-		renderPanel();
-		expect(
-			await screen.findByRole("combobox", { name: "Compare with" }),
-		).toBeTruthy();
+		renderPanel({ ...project, canManage: false });
+		expect(await comparison()).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Add phase" })).toBeNull();
 	});
 
 	it("compares the whole project while a filter hides Tasks", async () => {
@@ -400,10 +397,7 @@ describe("TrackerTimelinePanel baselines (#412)", () => {
 				onAddTask={onAddTask}
 			/>,
 		);
-		fireEvent.change(
-			await screen.findByRole("combobox", { name: "Compare with" }),
-			{ target: { value: "1" } },
-		);
+		fireEvent.change(await comparison(), { target: { value: "1" } });
 		expect(
 			await screen.findByText("Nothing has changed since this baseline."),
 		).toBeTruthy();

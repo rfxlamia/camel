@@ -324,6 +324,7 @@ test("saving a one-day phase outside the calendar range brings it into view", as
 	const name = `Release review ${stamp}`;
 	const path = `/api/workspaces/${workspaceId}/tracker/projects/${projectId}/phases`;
 
+	await page.getByRole("button", { name: "Timeline options" }).click();
 	await page.getByRole("button", { name: "Add phase" }).click();
 	const form = page.getByRole("form", { name: "Add phase" });
 	assert.equal(

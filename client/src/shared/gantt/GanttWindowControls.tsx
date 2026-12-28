@@ -41,16 +41,24 @@ export function useGanttWindow() {
 export type GanttWindow = ReturnType<typeof useGanttWindow>;
 
 /** Zoom, Previous / visible range / Next, and Today for a Gantt window. */
-export function GanttWindowControls({ controls }: { controls: GanttWindow }) {
+export function GanttWindowControls({
+	controls,
+	compact = false,
+}: {
+	controls: GanttWindow;
+	compact?: boolean;
+}) {
 	const { days, today, windowStart, windowEnd, setDays, setOffset } = controls;
 	return (
 		<div className="contents any-pointer-coarse:[&_button]:min-h-11 any-pointer-coarse:[&_button]:min-w-11">
-			<SegmentedControl
-				label="Zoom"
-				options={ZOOMS}
-				value={days}
-				onChange={setDays}
-			/>
+			{!compact && (
+				<SegmentedControl
+					label="Zoom"
+					options={ZOOMS}
+					value={days}
+					onChange={setDays}
+				/>
+			)}
 			<div
 				role="group"
 				aria-label="Calendar navigation"
@@ -87,12 +95,30 @@ export function GanttWindowControls({ controls }: { controls: GanttWindow }) {
 				</button>
 				<button
 					type="button"
-					className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-ink px-3 text-sm font-semibold text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					className={
+						compact
+							? "min-h-9 rounded-md px-2 text-sm font-semibold text-muted hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus"
+							: "inline-flex min-h-9 shrink-0 items-center rounded-full bg-ink px-3 text-sm font-semibold text-white shadow-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+					}
 					onClick={() => setOffset(0)}
 				>
 					Today
 				</button>
 			</div>
+			{compact && (
+				<select
+					aria-label="Zoom"
+					value={days}
+					onChange={(e) => setDays(Number(e.target.value))}
+					className="min-h-9 cursor-pointer rounded-md border-0 bg-transparent px-1 text-sm font-semibold text-muted hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus any-pointer-coarse:min-h-11"
+				>
+					{ZOOMS.map((z) => (
+						<option key={z.value} value={z.value}>
+							{z.label}
+						</option>
+					))}
+				</select>
+			)}
 		</div>
 	);
 }

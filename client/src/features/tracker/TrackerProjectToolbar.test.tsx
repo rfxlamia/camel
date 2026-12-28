@@ -67,11 +67,9 @@ describe("TrackerProjectToolbar", () => {
 		"reports",
 	] as const)("hides the epic filter, the sprint filter, and Add task on %s", (view) => {
 		renderBar(view);
+		expect(screen.queryByRole("button", { name: /^Filters/ })).toBeNull();
 		expect(
-			screen.queryByRole("combobox", { name: "Filter by Epic" }),
-		).toBeNull();
-		expect(
-			screen.queryByRole("combobox", { name: "Filter by sprint" }),
+			screen.queryByRole("button", { name: "Filter by sprint" }),
 		).toBeNull();
 		expect(screen.queryByRole("button", { name: "Add task" })).toBeNull();
 	});
@@ -79,10 +77,10 @@ describe("TrackerProjectToolbar", () => {
 	it("keeps the filters on Timeline and still hides Add task", () => {
 		renderBar("timeline");
 		expect(
-			screen.getByRole("combobox", { name: "Filter by Epic" }),
+			screen.getByRole("button", { name: "Filters, 1 active" }),
 		).toBeTruthy();
 		expect(
-			screen.getByRole("combobox", { name: "Filter by sprint" }),
+			screen.getByRole("button", { name: "Filter by sprint" }),
 		).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "Add task" })).toBeNull();
 	});

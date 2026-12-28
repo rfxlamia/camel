@@ -177,7 +177,9 @@ export default function TrackerProjectPage() {
 						className={
 							view === "board"
 								? "border-b border-neutral-200"
-								: `grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "planning" ? "grow grid-rows-[auto_auto_1fr] @min-[48rem]/project:grid-rows-[auto_1fr]" : ""}`
+								: view === "timeline"
+									? "grid grid-cols-1 items-center @min-[70rem]/project:grid-cols-[auto_minmax(0,1fr)]"
+									: `grid grid-cols-1 items-center @min-[48rem]/project:grid-cols-[auto_minmax(0,1fr)] ${view === "planning" ? "grow grid-rows-[auto_auto_1fr] @min-[48rem]/project:grid-rows-[auto_1fr]" : ""}`
 						}
 					>
 						<TrackerProjectToolbar
