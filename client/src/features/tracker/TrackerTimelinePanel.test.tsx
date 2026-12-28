@@ -37,9 +37,10 @@ const project = {
 const onReload = vi.fn();
 const onAddTask = vi.fn();
 
-function renderPanel(p = project) {
+function renderPanel(p = project, userId?: number) {
 	return render(
 		<TrackerTimelinePanel
+			userId={userId}
 			workspaceId={7}
 			project={p}
 			itemsByPhase={new Map()}
@@ -479,4 +480,42 @@ describe("TrackerTimelinePanel baselines (#412)", () => {
 			await screen.findByText("Nothing has changed since this baseline."),
 		).toBeTruthy();
 	});
+});
+
+it("jumps to a leap month and pages by calendar months", () => {
+	renderPanel();
+	const zoom = screen.getByRole("combobox", { name: "Zoom" });
+	fireEvent.change(zoom, { target: { value: "3" } });
+	expect(screen.getByText("Dec 1, 2026 to Feb 28, 2027")).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: "Jump to date" }));
+	fireEvent.change(screen.getByLabelText("Go to date"), {
+		target: { value: "2027-12-30" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Go" }));
+	expect(screen.getByText("Dec 1, 2027 to Feb 29, 2028")).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: "Next" }));
+	expect(screen.getByText("Mar 1, 2028 to May 31, 2028")).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: "Today" }));
+	expect(screen.getByText("Dec 1, 2026 to Feb 28, 2027")).toBeTruthy();
+});
+
+it("remembers project zoom separately for each person", () => {
+	const key = "camel:timeline-zoom:678";
+	try {
+		const panel = renderPanel(project, 678);
+		const zoom = () =>
+			screen.getByRole("combobox", { name: "Zoom" }) as HTMLSelectElement;
+		fireEvent.change(zoom(), { target: { value: "6" } });
+		expect(screen.getByText("Dec 1, 2026 to May 31, 2027")).toBeTruthy();
+		panel.unmount();
+		const other = renderPanel(project, 679);
+		expect(zoom().value).toBe("14");
+		other.unmount();
+		renderPanel(project, 678);
+		expect(zoom().value).toBe("6");
+		fireEvent.change(zoom(), { target: { value: "7" } });
+		expect(screen.getByText("Dec 7 to Dec 13")).toBeTruthy();
+	} finally {
+		localStorage.removeItem(key);
+	}
 });

@@ -48,6 +48,7 @@ interface TrackerTimelineProps {
 	/** Every task when a filter hides some, for progress and conflicts. */
 	allItemsByPhase?: Map<number | null, WorkItem[]>;
 	/** First day shown (`YYYY-MM-DD`). */
+	focusDate?: string | { date: string };
 	windowStart: string;
 	/** Days shown: 14 or 28. */
 	days: number;
@@ -70,6 +71,7 @@ export function TrackerTimeline({
 	project,
 	itemsByPhase,
 	allItemsByPhase = itemsByPhase,
+	focusDate,
 	windowStart,
 	days,
 	today,
@@ -164,6 +166,7 @@ export function TrackerTimeline({
 	return (
 		<div className="project-timeline px-4 pb-8 md:px-6">
 			<GanttProvider
+				focusDate={focusDate}
 				windowStart={windowStart}
 				days={days}
 				milestoneRows={Math.max(1, rowCount)}

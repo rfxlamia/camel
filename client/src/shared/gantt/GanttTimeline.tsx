@@ -1,12 +1,13 @@
 // Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
 import type { ReactNode } from "react";
-import { formatDueRange } from "../boardViewUtils";
+import { formatDueDate, formatDueRange } from "../boardViewUtils";
 import { useGantt } from "./GanttContext";
 import {
 	addDays,
 	dayDiff,
 	isWeekend,
 	MILESTONE_LABEL_DAYS,
+	monthStart,
 	weekdayLabel,
 	weekSpans,
 } from "./ganttDates";
@@ -27,6 +28,8 @@ export function GanttTimeline({ children }: { children: ReactNode }) {
 /** Week ranges above one cell per day (weekday initial and day of month). */
 export function GanttHeader({ today }: { today: string }) {
 	const { windowStart, days } = useGantt();
+	if (days > 28)
+		return <WeeklyHeader start={windowStart} days={days} today={today} />;
 	const columns = {
 		gridTemplateColumns: `repeat(${days}, var(--gantt-column-width))`,
 	};
@@ -88,6 +91,60 @@ export function GanttHeader({ today }: { today: string }) {
 	);
 }
 
+function WeeklyHeader({
+	start,
+	days,
+	today,
+}: {
+	start: string;
+	days: number;
+	today: string;
+}) {
+	const columns = {
+		gridTemplateColumns: `repeat(${days}, var(--gantt-column-width))`,
+	};
+	const months = [];
+	for (let col = 0; col < days; ) {
+		const date = addDays(start, col);
+		const span = Math.min(days - col, dayDiff(date, monthStart(date, 1)));
+		months.push(
+			<span
+				key={date}
+				data-testid="gantt-month"
+				className="truncate border-l border-neutral-100 px-2 text-left font-medium"
+				style={{ gridColumn: `span ${span}` }}
+			>
+				{formatDueDate(date).split(" ")[0]} {date.slice(0, 4)}
+			</span>,
+		);
+		col += span;
+	}
+	return (
+		<div
+			aria-hidden
+			className="sticky top-0 z-20 flex flex-col border-b border-neutral-200 bg-white text-center text-xs text-neutral-600"
+			style={{ height: "var(--gantt-header-height)" }}
+		>
+			<div className="grid h-5 border-b border-neutral-100" style={columns}>
+				{months}
+			</div>
+			<div className="grid flex-1" style={columns}>
+				{weekSpans(start, days).map((w) => (
+					<span
+						key={w.start}
+						data-testid="gantt-week"
+						title={formatDueRange(w.start, w.end) ?? ""}
+						style={{ gridColumn: `span ${w.span}` }}
+						className={`flex items-center justify-center overflow-hidden whitespace-nowrap border-l border-neutral-100 ${today >= w.start && today <= w.end ? "bg-subtle font-semibold" : ""}`}
+					>
+						{w.span < 5 ? Number(w.start.slice(8)) : formatDueDate(w.start)}
+					</span>
+				))}
+			</div>
+		</div>
+	);
+}
+
 /** Vertical day lines behind the rows; weekend columns are shaded. */
 export function GanttColumns() {
 	const { windowStart, days } = useGantt();
@@ -100,17 +157,25 @@ export function GanttColumns() {
 				gridTemplateColumns: `repeat(${days}, var(--gantt-column-width))`,
 			}}
 		>
-			{Array.from({ length: days }, (_, i) => {
-				const weekend = isWeekend(addDays(windowStart, i));
-				return (
-					<span
-						key={i}
-						data-testid="gantt-column"
-						data-weekend={weekend || undefined}
-						className={weekend ? "bg-neutral-50" : undefined}
-					/>
-				);
-			})}
+			{days > 28
+				? weekSpans(windowStart, days).map((w) => (
+						<span
+							key={w.start}
+							data-testid="gantt-column"
+							style={{ gridColumn: `span ${w.span}` }}
+						/>
+					))
+				: Array.from({ length: days }, (_, i) => {
+						const weekend = isWeekend(addDays(windowStart, i));
+						return (
+							<span
+								key={i}
+								data-testid="gantt-column"
+								data-weekend={weekend || undefined}
+								className={weekend ? "bg-neutral-50" : undefined}
+							/>
+						);
+					})}
 		</div>
 	);
 }

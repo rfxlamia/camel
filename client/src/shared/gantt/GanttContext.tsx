@@ -10,6 +10,7 @@ import {
 	useState,
 } from "react";
 
+import { dayDiff } from "./ganttDates";
 export interface GanttContextValue {
 	/** First day shown (`YYYY-MM-DD`). */
 	windowStart: string;
@@ -62,12 +63,13 @@ export function columnWidthFor(
 ): number {
 	if (containerWidth <= 0) return FALLBACK_COLUMN_WIDTH;
 	return Math.max(
-		MIN_COLUMN_WIDTH,
+		days > 28 ? 12 : MIN_COLUMN_WIDTH,
 		Math.floor((containerWidth - sidebarWidth) / days),
 	);
 }
 
 export interface GanttProviderProps {
+	focusDate?: string | { date: string };
 	windowStart: string;
 	days: number;
 	milestoneRows?: number;
@@ -80,6 +82,7 @@ export interface GanttProviderProps {
  * sidebar and the timeline sit side by side in one scroll container.
  */
 export function GanttProvider({
+	focusDate,
 	windowStart,
 	days,
 	milestoneRows = 0,
@@ -111,6 +114,18 @@ export function GanttProvider({
 		};
 	}, [windowStart, days, containerWidth]);
 
+	useEffect(() => {
+		const el = ref.current;
+		if (!el || !focusDate || !containerWidth) return;
+		const x =
+			dayDiff(
+				windowStart,
+				typeof focusDate === "string" ? focusDate : focusDate.date,
+			) * value.columnWidth;
+		const visible = containerWidth - value.sidebarWidth;
+		el.scrollLeft =
+			x + value.columnWidth > visible ? Math.max(0, x - visible / 2) : 0;
+	}, [focusDate, windowStart, containerWidth, value]);
 	const cssVariables = {
 		"--gantt-column-width": `${value.columnWidth}px`,
 		"--gantt-header-height": `${HEADER_HEIGHT}px`,

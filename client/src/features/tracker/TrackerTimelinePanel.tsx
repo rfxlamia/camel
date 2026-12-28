@@ -1,10 +1,11 @@
 import type { ComponentProps } from "react";
 import { api } from "../../api";
 import { ApiError } from "../../shared/apiRequest";
+import { formatDueDate } from "../../shared/boardViewUtils";
 import { GanttWindowControls, useGanttWindow } from "../../shared/gantt";
-import { dayDiff } from "../../shared/gantt/ganttDates";
 import { refusalReason } from "./projectSaveError";
 import { TimelineLinks } from "./TimelineLinks";
+import { TimelineMenu } from "./TimelineMenu";
 import { TrackerBaselines } from "./TrackerBaselines";
 import { TrackerPhaseForm } from "./TrackerPhaseForm";
 import { TrackerTimeline } from "./TrackerTimeline";
@@ -12,12 +13,8 @@ import { TrackerTimelineEmpty } from "./TrackerTimelineEmpty";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 import { useProjectDependencies } from "./useProjectDependencies";
 
-/**
- * Timeline with its zoom and week navigation. The window starts on this
- * week's Monday; Previous / Next move by the window's length and Today (or a
- * zoom change) returns to the current week.
- */
 export function TrackerTimelinePanel({
+	userId,
 	workspaceId,
 	project,
 	itemsByPhase,
@@ -30,6 +27,7 @@ export function TrackerTimelinePanel({
 	onAddTask,
 }: {
 	undoSchedule?: (() => void) | null;
+	userId?: number;
 	workspaceId: number;
 	project: TrackerProject;
 	itemsByPhase: Map<number | null, WorkItem[]>;
@@ -41,9 +39,12 @@ export function TrackerTimelinePanel({
 	ComponentProps<typeof TrackerTimeline>,
 	"onSchedule" | "allItemsByPhase" | "onOpenItem" | "onReschedule"
 >) {
-	const controls = useGanttWindow();
-	const { days, today, firstMonday, windowStart, windowEnd, setOffset } =
-		controls;
+	const controls = useGanttWindow(userId);
+	const { days, today, windowStart, windowEnd, jump } = controls;
+	const label = (date: string) =>
+		days > 28
+			? `${formatDueDate(date)}, ${date.slice(0, 4)}`
+			: formatDueDate(date);
 	const dependencies = useProjectDependencies(workspaceId, project.id, project);
 	const canManage = project.canManage ?? false;
 	// Every Task counts, so a filter that hides them all keeps the timeline.
@@ -56,7 +57,50 @@ export function TrackerTimelinePanel({
 	return (
 		<>
 			<TrackerBaselines
-				navigation={<GanttWindowControls compact controls={controls} />}
+				navigation={
+					<GanttWindowControls
+						compact
+						controls={controls}
+						range={
+							<TimelineMenu
+								label="Jump to date"
+								title="Jump to date"
+								trigger={`${label(windowStart)} to ${label(windowEnd)}`}
+							>
+								{(close) => (
+									<form
+										className="flex items-center gap-2"
+										onSubmit={(e) => {
+											e.preventDefault();
+											const date = new FormData(e.currentTarget).get("date");
+											if (typeof date === "string" && date) {
+												jump(date);
+												close();
+											}
+										}}
+									>
+										<input
+											type="date"
+											name="date"
+											aria-label="Go to date"
+											required
+											min="1000-01-01"
+											max="9998-12-31"
+											defaultValue={controls.anchor?.date ?? today}
+											className="min-h-9 min-w-0 flex-1 px-2"
+										/>
+										<button
+											type="submit"
+											className="min-h-9 px-2 font-semibold text-primary-700"
+										>
+											Go
+										</button>
+									</form>
+								)}
+							</TimelineMenu>
+						}
+					/>
+				}
 				phaseForm={(close) => (
 					<TrackerPhaseForm
 						canAdd={canManage}
@@ -81,7 +125,7 @@ export function TrackerTimelinePanel({
 								);
 							}
 							await onReload();
-							setOffset(Math.floor(dayDiff(firstMonday, startDate) / days));
+							jump(startDate);
 						}}
 					/>
 				)}
@@ -129,6 +173,7 @@ export function TrackerTimelinePanel({
 						}
 					>
 						<TrackerTimeline
+							focusDate={controls.anchor ?? today}
 							project={project}
 							itemsByPhase={itemsByPhase}
 							allItemsByPhase={allItemsByPhase}

@@ -13,6 +13,11 @@ function fromUtc(ms: number): string {
 	return new Date(ms).toISOString().slice(0, 10);
 }
 
+export function monthStart(date: string, offset = 0): string {
+	const [year, month] = date.split("-").map(Number);
+	return fromUtc(Date.UTC(year, month - 1 + offset, 1));
+}
+
 export function addDays(date: string, n: number): string {
 	return fromUtc(toUtc(date) + n * DAY_MS);
 }

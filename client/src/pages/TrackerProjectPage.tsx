@@ -33,7 +33,7 @@ import { useWorkspace } from "../shared/WorkspaceContext";
 export default function TrackerProjectPage() {
 	const projectId = Number(useParams<{ projectId: string }>().projectId);
 	const goTo = useOpenTask();
-	const { activeWorkspaceId } = useWorkspace();
+	const { activeWorkspaceId, user } = useWorkspace();
 	const board = useBoard();
 	const [boardTools, setBoardTools] = useState<HTMLDivElement | null>(null);
 	const { subscribeTrackerEvents, subscribeCardEvents, connectionRevision } =
@@ -198,6 +198,8 @@ export default function TrackerProjectPage() {
 
 						{view === "timeline" && (
 							<TrackerTimelinePanel
+								key={user.id}
+								userId={user.id}
 								workspaceId={activeWorkspaceId}
 								project={project}
 								itemsByPhase={epicFilter.itemsByPhase}
