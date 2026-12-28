@@ -7,12 +7,17 @@ import {
 	searchWithTask,
 	useCloseRequests,
 } from "../shared/taskLink";
+import { useWorkspace } from "../shared/WorkspaceContext";
 import TaskDetail from "./TaskDetail";
 
 /** One task beside the page the member is on (#600). */
 export default function TaskDrawer({ taskKey }: { taskKey: string }) {
 	const location = useLocation();
 	const navigate = useNavigate();
+	const { activeWorkspaceId } = useWorkspace();
+	const [openedIn] = useState(activeWorkspaceId);
+	/** In another workspace the key means nothing, or another task (#628). */
+	const switched = activeWorkspaceId !== openedIn;
 	const locationRef = useRef(location);
 	locationRef.current = location;
 	/** A close is on its way; a second one would leave the page underneath. */
@@ -54,6 +59,12 @@ export default function TaskDrawer({ taskKey }: { taskKey: string }) {
 			);
 	}, [navigate]);
 
+	// Nothing can be saved there, so it goes without asking. What was shown is
+	// gone at once: its guard, which would ask, goes before this runs.
+	useEffect(() => {
+		if (switched) close();
+	}, [switched, close]);
+
 	const closeThen = useCallback(
 		(then: () => void) => {
 			thenRef.current = then;
@@ -74,6 +85,7 @@ export default function TaskDrawer({ taskKey }: { taskKey: string }) {
 		[navigate],
 	);
 
+	if (switched) return null;
 	return (
 		<ModalDialog
 			title={taskKey}

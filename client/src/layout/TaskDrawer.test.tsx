@@ -7,6 +7,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
+import { useReducer } from "react";
 import {
 	createMemoryRouter,
 	Link,
@@ -17,6 +18,11 @@ import {
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+/** `switchTo` is what a switch does to the layout: it renders again. */
+const workspace = vi.hoisted(() => ({
+	id: 7,
+	switchTo: (_id: number) => {},
+}));
 const { board, mockBoard, focusSession, openSettings } = vi.hoisted(() => {
 	const board = { emit: (_event: unknown) => {} };
 	const mockBoard = {
@@ -59,7 +65,7 @@ vi.mock("../features/search/useSearchResults", () => ({
 }));
 vi.mock("../shared/WorkspaceContext", () => ({
 	useWorkspace: () => ({
-		activeWorkspaceId: 7,
+		activeWorkspaceId: workspace.id,
 		activeWorkspace: { name: "Demo" },
 		focusModeEnabled: true,
 		user: { id: 1 },
@@ -108,6 +114,11 @@ function Page() {
 }
 function Layout() {
 	const { pathname, search } = useLocation();
+	const [, render] = useReducer((count: number) => count + 1, 0);
+	workspace.switchTo = (id) => {
+		workspace.id = id;
+		render();
+	};
 	const key = openTaskKey(search);
 	openers.add(useOpenTask());
 	return (
@@ -170,6 +181,7 @@ const clickFocus = () =>
 	);
 
 beforeEach(() => {
+	workspace.id = 7;
 	focusSession.session = null;
 	focusSession.focus.mockReset().mockResolvedValue(undefined);
 	focusSession.switchTo.mockReset().mockResolvedValue(undefined);
@@ -411,6 +423,88 @@ it("shows toasts above the page, inside the drawer", async () => {
 	expect(screen.getByRole("dialog").contains(screen.getByText("Saved"))).toBe(
 		true,
 	);
+});
+
+describe("reloading or closing the tab (#629)", () => {
+	const warned = () => {
+		const event = new Event("beforeunload", { cancelable: true });
+		window.dispatchEvent(event);
+		return event.defaultPrevented;
+	};
+
+	it("warns only while a field is unsaved, up to the save", async () => {
+		await openFromPlanning();
+		expect(warned()).toBe(false);
+		await edit();
+		expect(warned()).toBe(true);
+		apiMock.updateWorkItem.mockResolvedValue(
+			makeWorkItem({ status, id: 1, key: "CK-1", title: "Mine", version: 2 }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(warned()).toBe(false));
+		await title("Mine");
+	});
+
+	it("stops once the draft is discarded and the drawer is closed", async () => {
+		await openFromPlanning();
+		await edit();
+		expect(warned()).toBe(true);
+		clickClose();
+		await question();
+		answer("Discard changes");
+		await waitFor(() => expect(at()).toBe(PLANNING));
+		expect(warned()).toBe(false);
+	});
+
+	it("warns while a comment is started", async () => {
+		apiMock.getWorkItem.mockResolvedValue(
+			makeWorkItem({ status, id: 1, key: "CK-1", source: "board" }),
+		);
+		start([`${PLANNING}&task=CK-1`]);
+		const comment = await screen.findByRole("textbox", { name: "Comment" });
+		fireEvent.change(comment, { target: { value: "Almost" } });
+		expect(warned()).toBe(true);
+		fireEvent.change(comment, { target: { value: "" } });
+		expect(warned()).toBe(false);
+	});
+});
+
+describe("another workspace under the open drawer (#628)", () => {
+	const switchWorkspace = () => act(async () => workspace.switchTo(8));
+
+	it.each([
+		["a clean task", async () => {}],
+		["an unsaved draft, without asking", edit],
+		[
+			"a draft whose question is open",
+			async () => {
+				await edit();
+				clickClose();
+				await question();
+			},
+		],
+	])("closes by one step back with %s", async (_what, prepare) => {
+		const router = await openFromPlanning();
+		await prepare();
+		await switchWorkspace();
+		await waitFor(() => expect(at()).toBe(PLANNING));
+		expect(screen.queryByRole("dialog")).toBeNull();
+		expect(screen.queryByDisplayValue(/Task CK-1|Mine/)).toBeNull();
+		// The key means nothing there, or another task.
+		expect(apiMock.getWorkItem).not.toHaveBeenCalledWith(8, "CK-1");
+		await act(() => router.navigate(-1));
+		expect(at()).toBe("/team");
+	});
+
+	it("keeps the task when a reload fails in the same workspace", async () => {
+		await openFromPlanning();
+		apiMock.getWorkItem.mockRejectedValue(new Error("offline"));
+		await act(async () =>
+			board.emit({ type: "tracker.updated", payload: { key: "CK-1" } }),
+		);
+		expect(apiMock.getWorkItem).toHaveBeenCalledTimes(2);
+		await title("Task CK-1");
+	});
 });
 
 describe("Settings from search over the drawer (#600)", () => {

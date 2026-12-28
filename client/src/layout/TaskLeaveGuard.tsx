@@ -12,8 +12,9 @@ import { openTaskKey } from "../shared/taskLink";
 const REASON = "Your changes to this task aren't saved.";
 
 /**
- * Asks before an unsaved draft goes. Render it only while there is one: the
- * router asks the newest blocker, and an Epic drawer below may have its own.
+ * Asks before an unsaved draft goes, also with the tab (#629). Render it only
+ * while there is one: the router asks the newest blocker, and an Epic drawer
+ * below may have its own.
  */
 export function TaskLeaveGuard({
 	bypassRef,
@@ -41,6 +42,11 @@ export function TaskLeaveGuard({
 		};
 	}, [proceed, proceedRef]);
 	useEffect(() => onStay, [onStay]);
+	useEffect(() => {
+		const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+		window.addEventListener("beforeunload", warn);
+		return () => window.removeEventListener("beforeunload", warn);
+	}, []);
 
 	if (blocker.state !== "blocked") return null;
 	return (
