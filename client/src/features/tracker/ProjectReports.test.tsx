@@ -282,21 +282,33 @@ it("retains ended sprint and baseline records by id with planning off", async ()
 			estimate: null,
 		})),
 	});
+	const ended = trends.sprints.map((s) => ({ ...s, id: s.id + 4 }));
+	vi.mocked(api.getSprintTrends).mockResolvedValue({
+		...trends,
+		sprints: ended,
+	});
 	render(
 		view(1, false, [
 			running,
-			makeSprint({
-				id: 5,
-				state: "ended",
-				name: "Pilot",
-				endedAt: "2026-12-15",
-			}),
+			...ended.map((s) =>
+				makeSprint({
+					id: s.id,
+					state: "ended",
+					name: s.name,
+					endedAt: s.endedDay,
+				}),
+			),
 		]),
 	);
-	fireEvent.click(await screen.findByRole("button", { name: /Pilot/ }));
+	const history = screen.getByText("Sprint history (4)");
+	expect(history.closest("details")?.open).toBe(false);
+	fireEvent.click(history);
+	fireEvent.click(await screen.findByRole("button", { name: /Sprint 1/ }));
 	expect((await screen.findAllByText("Deleted item")).length).toBe(2);
 	expect(api.getSprintProgress).not.toHaveBeenCalled();
-	expect(screen.getByText("Sprint trends")).toBeTruthy();
+	expect(screen.getByText("Sprint performance")).toBeTruthy();
+	expect(await screen.findByText("Tasks done per sprint")).toBeTruthy();
+	expect(screen.getByText(/Average over 3 sprints/)).toBeTruthy();
 	fireEvent.click(screen.getByRole("button", { name: "Timeline options" }));
 	fireEvent.change(
 		await screen.findByRole("combobox", { name: "Compare with" }),
@@ -470,4 +482,24 @@ it("keeps daily figures available before a sprint has a trend", async () => {
 	render(view(1, true, [running]));
 	expect(await screen.findByText(/after two days of data/)).toBeTruthy();
 	expect(screen.getByText("Show daily figures")).toBeTruthy();
+});
+
+it("shows a single early sprint without a misleading trend or average", async () => {
+	vi.mocked(api.getSprintTrends).mockResolvedValue({
+		...trends,
+		sprints: [trends.sprints[1]],
+		average: {
+			sprints: 0,
+			tasks: null,
+			timeSprints: 0,
+			minutes: null,
+			missing: 0,
+		},
+	});
+	render(view(1, true, [makeSprint({ id: 2, state: "ended" })]));
+	expect(await screen.findByText("Ended early")).toBeTruthy();
+	expect(screen.queryByText("Tasks done per sprint")).toBeNull();
+	expect(
+		screen.getByRole("region", { name: "Sprint performance" }).textContent,
+	).not.toMatch(/average/i);
 });

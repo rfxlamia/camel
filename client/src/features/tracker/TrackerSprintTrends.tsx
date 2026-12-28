@@ -22,8 +22,10 @@ function doneTime(effort: TrendSprint["effort"]): string {
 function Averages({
 	average,
 	time,
+	reportView,
 }: {
 	average: SprintTrends["average"];
+	reportView: boolean;
 	time: boolean;
 }) {
 	const { sprints, tasks, timeSprints, minutes, missing } = average;
@@ -36,9 +38,23 @@ function Averages({
 	}
 	return (
 		<div className="text-content text-sm tabular-nums">
-			<p>
-				{`Average over ${count(sprints, "sprint")}: ${tasks} ${tasks === 1 ? "task" : "tasks"} done per sprint.`}
-			</p>
+			{reportView ? (
+				<p className="mb-1 flex flex-wrap items-baseline gap-x-2">
+					<strong className="font-semibold text-strong text-2xl">
+						{tasks}
+					</strong>
+					<span className="font-medium text-base">
+						{tasks === 1 ? "task" : "tasks"} done per sprint
+					</span>
+					<span className="text-muted">
+						Average over {count(sprints, "sprint")}
+					</span>
+				</p>
+			) : (
+				<p>
+					{`Average over ${count(sprints, "sprint")}: ${tasks} ${tasks === 1 ? "task" : "tasks"} done per sprint.`}
+				</p>
+			)}
 			{time && timeSprints === 0 && (
 				<p className="text-muted">
 					No time average: none of those sprints recorded estimates.
@@ -115,12 +131,14 @@ export function TrackerSprintTrends({
 	projectId,
 	endedIds,
 	estimatesOn,
+	reportView = false,
 }: {
 	workspaceId: number;
 	projectId: number;
 	/** The project's ended sprints; a new one loads the trends again. */
 	endedIds: string;
 	estimatesOn: boolean;
+	reportView?: boolean;
 }) {
 	const headingId = useId();
 	const { figures, failed, retry } = useSprintFigures(
@@ -147,24 +165,51 @@ export function TrackerSprintTrends({
 	// Also before the answer that follows turning estimates off.
 	const time = estimatesOn && figures.timeEstimatesOn;
 	const hasTime = figures.sprints.some(({ effort }) => effort?.minutes != null);
+	const compare = !reportView || figures.sprints.length > 1;
+	const early = figures.sprints.some((s) => s.endedEarly);
+	const showTimeChart = time && hasTime;
 	return (
 		<section
 			aria-labelledby={headingId}
-			className="flex flex-col gap-3 rounded-lg border border-line bg-surface px-3 py-3 shadow-sm md:px-4"
+			className={
+				reportView
+					? "flex min-w-0 flex-col gap-4 [&_table]:text-sm [&_th]:py-2.5 [&_td]:py-2.5 [&_figcaption]:text-sm [&_ul]:text-sm"
+					: "flex flex-col gap-3 rounded-lg border border-line bg-surface px-3 py-3 shadow-sm md:px-4"
+			}
 		>
-			<h3 id={headingId} className="font-bold text-content text-sm">
+			<h3
+				id={headingId}
+				className={reportView ? "sr-only" : "font-bold text-content text-sm"}
+			>
 				Sprint trends
 			</h3>
-			<Averages average={figures.average} time={time} />
-			<p className="text-muted text-xs">
-				Sprints ended early are marked and left out of the averages.
-			</p>
-			<Suspense fallback={<div className="h-48" />}>
-				<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-					<Chart data={figures} unit="tasks" />
-					{time && hasTime && <Chart data={figures} unit="time" />}
-				</div>
-			</Suspense>
+			{compare && (
+				<Averages
+					reportView={reportView}
+					average={figures.average}
+					time={time}
+				/>
+			)}
+			{(!reportView ||
+				(early && figures.average.tasks !== null && compare)) && (
+				<p className={reportView ? "text-muted text-sm" : "text-muted text-xs"}>
+					Sprints ended early are marked and left out of the averages.
+				</p>
+			)}
+			{compare && (
+				<Suspense fallback={<div className="h-48" />}>
+					<div
+						className={
+							reportView
+								? `grid grid-cols-1 gap-4 ${showTimeChart ? "@min-[54rem]/project:grid-cols-2" : ""}`
+								: "grid grid-cols-1 gap-4 lg:grid-cols-2"
+						}
+					>
+						<Chart data={figures} unit="tasks" />
+						{showTimeChart && <Chart data={figures} unit="time" />}
+					</div>
+				</Suspense>
+			)}
 			<Table data={figures} time={time} />
 		</section>
 	);

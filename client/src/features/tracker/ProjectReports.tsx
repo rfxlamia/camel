@@ -106,6 +106,7 @@ export function ProjectReports({
 					</div>
 				)}
 				<TrackerEndedSprints
+					reportView
 					workspaceId={workspaceId}
 					sprints={sprints.sprints}
 					estimatesOn={project.timeEstimatesEnabled ?? false}

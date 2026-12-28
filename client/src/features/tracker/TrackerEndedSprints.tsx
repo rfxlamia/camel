@@ -183,35 +183,64 @@ export function TrackerEndedSprints({
 	workspaceId,
 	sprints,
 	estimatesOn,
+	reportView = false,
 }: {
 	workspaceId: number;
 	/** All sprints of the project, in the server's order. */
 	sprints: TrackerSprint[];
 	estimatesOn: boolean;
+	reportView?: boolean;
 }) {
 	const headingId = useId();
 	const ended = sprints.filter((sprint) => sprint.state === "ended");
 	if (ended.length === 0) return null;
+	const history = (
+		<ul className="flex flex-col gap-3">
+			{ended.map((sprint) => (
+				<EndedSprint
+					key={sprint.id}
+					workspaceId={workspaceId}
+					sprint={sprint}
+				/>
+			))}
+		</ul>
+	);
 	return (
-		<section aria-labelledby={headingId} className="mt-5 flex flex-col gap-3">
-			<h2 id={headingId} className="font-bold text-content text-md">
-				Ended sprints
+		<section
+			aria-labelledby={headingId}
+			className={
+				reportView
+					? "mt-6 flex min-w-0 flex-col gap-3 border-t border-line pt-5"
+					: "mt-5 flex flex-col gap-3"
+			}
+		>
+			<h2
+				id={headingId}
+				className={
+					reportView
+						? "font-semibold text-strong text-[1.125rem]"
+						: "font-bold text-content text-md"
+				}
+			>
+				{reportView ? "Sprint performance" : "Ended sprints"}
 			</h2>
 			<TrackerSprintTrends
+				reportView={reportView}
 				workspaceId={workspaceId}
 				projectId={ended[0].projectId}
 				endedIds={ended.map(({ id }) => id).join(",")}
 				estimatesOn={estimatesOn}
 			/>
-			<ul className="flex flex-col gap-3">
-				{ended.map((sprint) => (
-					<EndedSprint
-						key={sprint.id}
-						workspaceId={workspaceId}
-						sprint={sprint}
-					/>
-				))}
-			</ul>
+			{reportView ? (
+				<details className="[&_li]:shadow-none [&>ul>li]:border-0 [&>ul>li>button]:px-0 [&>ul>li>button:hover]:bg-neutral-50 [&_span]:text-sm">
+					<summary className="w-fit cursor-pointer py-2 font-medium text-label">
+						Sprint history ({ended.length})
+					</summary>
+					{history}
+				</details>
+			) : (
+				history
+			)}
 		</section>
 	);
 }
