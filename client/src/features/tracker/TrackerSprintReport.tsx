@@ -165,6 +165,14 @@ export function TrackerSprintReport({
 						</span>
 					)}
 				</div>
+				{progress.percent !== null &&
+					health.timePercent > progress.percent &&
+					health.openTasks > 0 && (
+						<p className="text-content">
+							The sprint is {health.timePercent}% through its schedule, with{" "}
+							{progress.percent}% of tasks complete.
+						</p>
+					)}
 				{health.overloaded.length > 0 && (
 					<p className="text-label wrap-anywhere">
 						Overloaded: {health.overloaded.join(", ")}
@@ -182,15 +190,12 @@ export function TrackerSprintReport({
 						color="bg-success-500"
 					/>
 				)}
-				<details className="space-y-2 [&>p]:text-sm">
-					<summary className="w-fit cursor-pointer font-medium text-label">
-						Sprint details
-					</summary>
+				<div className="space-y-1 [&>p]:text-sm">
 					<Commitment commitment={report.commitment} />
 					{report.effort && progress.eligible > 0 && (
 						<Effort effort={report.effort} />
 					)}
-				</details>
+				</div>
 			</div>
 		);
 	}

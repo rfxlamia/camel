@@ -143,10 +143,11 @@ it("distinguishes zero durations from missing starts and labels live work", asyn
 	expect(
 		screen.getByText("In progress now").nextElementSibling?.textContent,
 	).toBe("3");
-	fireEvent.click(screen.getByText("How metrics work"));
-	expect(screen.getByText(/Lead time runs/).closest("details")?.open).toBe(
-		true,
-	);
+	const info = screen.getByRole("button", { name: "How metrics work" });
+	fireEvent.focus(info);
+	expect(screen.getByRole("tooltip").textContent).toContain("waiting time");
+	fireEvent.keyDown(info, { key: "Escape" });
+	expect(screen.queryByRole("tooltip")).toBeNull();
 });
 it("uses dashboard week, current WIP and only this project’s workload", async () => {
 	render(view());
@@ -154,13 +155,16 @@ it("uses dashboard week, current WIP and only this project’s workload", async 
 		(await screen.findByText("Tasks completed")).nextElementSibling
 			?.textContent,
 	).toBe("5");
+	expect(
+		screen.getByText(/5 tasks completed in the last 7 days, compared with 1/),
+	).toBeTruthy();
 	expect(screen.getByText("2d")).toBeTruthy();
 	expect(screen.getByText("3h")).toBeTruthy();
 	expect(screen.getByText("3")).toBeTruthy();
 	expect(screen.getByText("4 open · 2 in progress")).toBeTruthy();
 	const items = screen.getByText("Project items (1)");
 	expect(items.closest("details")?.open).toBe(false);
-	fireEvent.click(items);
+	fireEvent.click(screen.getByText("Show tasks").closest("summary")!);
 	expect(
 		screen.getByRole("link", { name: /Workspace Rename/ }).getAttribute("href"),
 	).toBe("/?task=CA-1");
@@ -252,10 +256,9 @@ it("uses the running report and burndown without workspace capacity", async () =
 	expect(screen.getByText("Time elapsed")).toBeTruthy();
 	expect(screen.getByText("1 task remaining")).toBeTruthy();
 	expect(screen.getByText("Remaining work")).toBeTruthy();
-	fireEvent.click(screen.getByText("Sprint details"));
 	expect(
-		screen.getByText(/Committed at start: 2 tasks/).closest("details")?.open,
-	).toBe(true);
+		screen.getByText(/Committed at start: 2 tasks/).closest("details"),
+	).toBeNull();
 	expect(await screen.findByText(/remaining at the start/)).toBeTruthy();
 	expect(api.getSprintBurndown).toHaveBeenCalledWith(7, 4);
 	expect(screen.queryByText("Capacity until the sprint ends")).toBeNull();
@@ -313,8 +316,7 @@ it("retains ended sprint and baseline records by id with planning off", async ()
 		]),
 	);
 	const history = screen.getByText("Sprint history (4)");
-	expect(history.closest("details")?.open).toBe(false);
-	fireEvent.click(history);
+	expect(history.closest("details")).toBeNull();
 	fireEvent.click(await screen.findByRole("button", { name: /Sprint 1/ }));
 	expect((await screen.findAllByText("Deleted item")).length).toBe(2);
 	expect(api.getSprintProgress).not.toHaveBeenCalled();

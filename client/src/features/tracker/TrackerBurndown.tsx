@@ -88,10 +88,12 @@ const COLUMNS = [
 ] as const;
 
 function Table({
+	reportView,
 	data,
 	sprintName,
 }: {
 	data: SprintBurndown;
+	reportView?: boolean;
 	sprintName: string;
 }) {
 	const { unit, start, days } = data;
@@ -99,9 +101,19 @@ function Table({
 	const cell = "py-1 pr-3 text-right";
 	const moved = (day: BurndownDay) => (time && day.minutes) || day.tasks;
 	return (
-		<details className="text-sm">
-			<summary className="cursor-pointer rounded-sm font-medium text-label focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 any-pointer-coarse:min-h-11">
-				Show daily figures<span className="sr-only"> of {sprintName}</span>
+		<details className="group/daily text-sm">
+			<summary className="w-fit cursor-pointer rounded-sm font-medium text-label focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 any-pointer-coarse:min-h-11">
+				{reportView ? (
+					<>
+						<span className="group-open/daily:hidden">Show daily figures</span>
+						<span className="hidden group-open/daily:inline">
+							Hide daily figures
+						</span>
+					</>
+				) : (
+					"Show daily figures"
+				)}
+				<span className="sr-only"> of {sprintName}</span>
 			</summary>
 			<div className="mt-2 overflow-x-auto">
 				<table className="w-full text-xs tabular-nums">
@@ -232,7 +244,7 @@ export function BurndownBody({
 					<Chart data={figures} sprintName={sprintName} />
 				</Suspense>
 			)}
-			<Table data={figures} sprintName={sprintName} />
+			<Table reportView={reportView} data={figures} sprintName={sprintName} />
 		</div>
 	);
 }
@@ -240,6 +252,13 @@ export function BurndownBody({
 export function TrackerBurndown(props: Props) {
 	const bodyId = useId();
 	const [open, setOpen] = useState(false);
+	if (props.reportView)
+		return (
+			<>
+				<h4 className="mb-2 font-semibold">Remaining work</h4>
+				<BurndownBody {...props} />
+			</>
+		);
 	return (
 		<div className="flex flex-col gap-2">
 			<button

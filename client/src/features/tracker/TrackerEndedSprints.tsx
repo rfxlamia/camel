@@ -236,12 +236,12 @@ export function TrackerEndedSprints({
 				estimatesOn={estimatesOn}
 			/>
 			{reportView ? (
-				<details className="[&_li]:shadow-none [&>ul>li]:border-0 [&>ul>li>button]:px-0 [&>ul>li>button:hover]:bg-neutral-50 [&_span]:text-sm">
-					<summary className="w-fit cursor-pointer py-2 font-medium text-label">
+				<div className="[&_li]:shadow-none [&>ul>li]:border-0 [&>ul>li>button]:px-0 [&>ul>li>button:hover]:bg-neutral-50 [&_span]:text-sm">
+					<h3 className="py-2 font-medium text-label">
 						Sprint history ({ended.length})
-					</summary>
+					</h3>
 					{history}
-				</details>
+				</div>
 			) : (
 				history
 			)}

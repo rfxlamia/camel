@@ -39,7 +39,7 @@ export function ProjectReports({
 	return (
 		<section
 			aria-label="Project reports"
-			className="mx-auto col-span-full grid w-full max-w-[88rem] min-w-0 grid-cols-1 gap-4 px-4 pt-3 pb-8 text-content text-sm md:px-6 @min-[54rem]/project:grid-cols-[minmax(0,1fr)_minmax(0,2.3fr)] [&_h2]:font-semibold [&_h2]:text-[1.125rem] [&_h2]:tracking-tight [&_summary]:text-primary-700 [&_summary:hover]:underline [&_summary]:underline-offset-4 [&_button:active]:opacity-70"
+			className="mx-auto col-span-full grid w-full max-w-[88rem] min-w-0 grid-cols-1 gap-4 px-4 pt-3 pb-8 text-content text-sm md:px-6 @min-[54rem]/project:grid-cols-[minmax(0,1fr)_minmax(0,2.3fr)] [&_h2]:font-semibold [&_h2]:text-[1.125rem] [&_h2]:tracking-tight [&_summary]:list-none [&_summary::-webkit-details-marker]:hidden [&_summary]:text-primary-700 [&_summary:hover]:underline [&_summary]:underline-offset-4 [&_button:active]:opacity-70"
 		>
 			<section className="flex flex-wrap items-center justify-center gap-4 rounded-lg bg-cat-mint-100 p-5">
 				{progress.kind === "percent" && (
@@ -190,9 +190,13 @@ export function ProjectReports({
 				{items.length === 0 ? (
 					<p className="text-muted">No items in this project yet.</p>
 				) : (
-					<details key={project.id}>
-						<summary className="w-fit cursor-pointer font-semibold text-strong text-[1.125rem]">
-							Project items ({items.length})
+					<details className="group/items" key={project.id}>
+						<summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 font-medium">
+							<span className="text-[1.125rem] text-strong font-semibold">
+								Project items ({items.length})
+							</span>
+							<span className="group-open/items:hidden">Show tasks</span>
+							<span className="hidden group-open/items:inline">Hide tasks</span>
 						</summary>
 						<ul className="mt-3 divide-y divide-line">
 							{items.map((item) => (

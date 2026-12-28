@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { Info } from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { api } from "../../api";
 import { linkClass } from "../../shared/atomClasses";
 import { formatDuration } from "../../shared/formatting";
@@ -7,6 +8,55 @@ import { CompletionTrend } from "./CompletionTrend";
 import { TeamWorkload } from "./TeamWorkload";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 
+function MetricHelp() {
+	const id = useId();
+	const [open, setOpen] = useState(false);
+	return (
+		<div
+			className="relative ml-auto"
+			onMouseEnter={() => setOpen(true)}
+			onMouseLeave={(e) => {
+				if (!e.currentTarget.contains(document.activeElement)) setOpen(false);
+			}}
+		>
+			<button
+				type="button"
+				aria-label="How metrics work"
+				aria-describedby={open ? id : undefined}
+				onFocus={() => setOpen(true)}
+				onBlur={() => setOpen(false)}
+				onClick={(e) => {
+					e.currentTarget.focus();
+					setOpen(true);
+				}}
+				onKeyDown={(e) => {
+					if (e.key === "Escape") setOpen(false);
+				}}
+				className="grid size-8 cursor-help place-items-center rounded-sm text-label hover:bg-surface focus-visible:outline-focus"
+			>
+				<Info aria-hidden size={18} />
+			</button>
+			{open && (
+				<div
+					role="tooltip"
+					id={id}
+					className="absolute right-0 top-full z-20 w-64 max-w-[65vw] space-y-2 rounded-md border border-line bg-elevated p-3 text-sm text-content shadow-md"
+				>
+					<p>
+						Both averages cover tasks completed in the last 7 days and include
+						waiting time.
+					</p>
+					<p>Time to complete starts when a task is created.</p>
+					<p>
+						Time after starting begins when work first moves to In progress.
+						Tasks with no recorded start are excluded.
+					</p>
+					<p>In progress is a live count. A dash means no data.</p>
+				</div>
+			)}
+		</div>
+	);
+}
 function duration(ms: number | null | undefined) {
 	if (ms == null) return "—";
 	return ms === 0 ? "0m" : formatDuration(ms);
@@ -87,17 +137,26 @@ export function FlowAndWorkload({ workspaceId, project, items }: Props) {
 			</div>
 		);
 	const { week, wip, members } = data;
+	const previous = data.weeks.at(-2);
 	return (
 		<>
 			<section className="min-w-0 rounded-lg bg-subtle p-5">
-				<div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+				<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
 					<h2>
 						Performance{" "}
 						<span className="ml-2 text-sm font-normal text-neutral-700">
 							Last 7 days
 						</span>
 					</h2>
+					<MetricHelp />
 				</div>
+				{week && previous && (
+					<p className="mb-4 text-base font-medium text-strong">
+						{week.throughput} {week.throughput === 1 ? "task" : "tasks"}{" "}
+						completed in the last 7 days, compared with {previous.throughput} in
+						the previous 7 days.
+					</p>
+				)}
 				<dl className="grid grid-cols-2 gap-x-4 gap-y-5 @min-[50rem]/project:grid-cols-4">
 					{(
 						[
@@ -128,23 +187,6 @@ export function FlowAndWorkload({ workspaceId, project, items }: Props) {
 						</div>
 					))}
 				</dl>
-				<details className="mt-3 text-sm text-neutral-700">
-					<summary className="cursor-pointer hover:text-content">
-						How metrics work
-					</summary>
-					<div className="mt-2 max-w-prose space-y-2 leading-6">
-						<p>
-							Completed tasks cover the last 7 days. In progress is a live
-							count.
-						</p>
-						<p>
-							Lead time runs from creation to completion. Cycle time runs from
-							the first move to In progress until completion and excludes tasks
-							with no recorded start.
-						</p>
-						<p>Both include waiting time. A dash means no data.</p>
-					</div>
-				</details>
 			</section>
 			<div className="col-span-full grid min-w-0 grid-cols-1 gap-4 @min-[54rem]/project:grid-cols-2">
 				<CompletionTrend weeks={data.weeks} />
