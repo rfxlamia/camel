@@ -26,11 +26,13 @@ function outcome(task: SprintHistoryTask): string {
 }
 
 function EndedSprint({
+	reportView,
 	workspaceId,
 	sprint,
 }: {
 	workspaceId: number;
 	sprint: TrackerSprint;
+	reportView: boolean;
 }) {
 	const bodyId = useId();
 	const [open, setOpen] = useState(false);
@@ -99,6 +101,7 @@ function EndedSprint({
 					</dl>
 					<div className="mt-3">
 						<TrackerBurndown
+							reportView={reportView}
 							workspaceId={workspaceId}
 							sprintId={sprint.id}
 							sprintName={sprint.name}
@@ -198,6 +201,7 @@ export function TrackerEndedSprints({
 		<ul className="flex flex-col gap-3">
 			{ended.map((sprint) => (
 				<EndedSprint
+					reportView={reportView}
 					key={sprint.id}
 					workspaceId={workspaceId}
 					sprint={sprint}
@@ -210,7 +214,7 @@ export function TrackerEndedSprints({
 			aria-labelledby={headingId}
 			className={
 				reportView
-					? "mt-6 flex min-w-0 flex-col gap-3 border-t border-line pt-5"
+					? "mt-4 flex min-w-0 flex-col gap-3 rounded-lg border border-line p-5"
 					: "mt-5 flex flex-col gap-3"
 			}
 		>

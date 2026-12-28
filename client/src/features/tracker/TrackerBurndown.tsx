@@ -14,6 +14,7 @@ type Props = {
 	sprintId: number;
 	sprintName: string;
 	ended: boolean;
+	reportView?: boolean;
 	/** What a running sprint's figures depend on; a change loads them again. */
 	signals: readonly unknown[];
 };
@@ -29,13 +30,48 @@ const unknown = (count: number | null) =>
 		? ` (${count} open ${count === 1 ? "task" : "tasks"} not fully estimated)`
 		: "";
 
-function Summary({ data, ended }: { data: SprintBurndown; ended: boolean }) {
+function Summary({
+	data,
+	ended,
+	reportView,
+}: {
+	data: SprintBurndown;
+	ended: boolean;
+	reportView?: boolean;
+}) {
 	const { unit, start, days } = data;
 	const last = days[days.length - 1];
 	if (!last) return null;
 	const time = unit === "time";
 	const first = time ? (start.minutes ?? 0) : start.remaining;
 	const now = (time && last.minutes) || last.tasks;
+	if (reportView && days.length === 1)
+		return (
+			<dl className="my-2 grid grid-cols-2 gap-3 rounded-md bg-surface p-4 tabular-nums">
+				<div>
+					<dt className="text-label">At start</dt>
+					<dd className="font-semibold text-[1.25rem]">
+						{amount(first, unit)}
+						{time && (
+							<span className="block text-sm font-normal text-label">
+								{unknown(start.unestimated)}
+							</span>
+						)}
+					</dd>
+				</div>
+				<div>
+					<dt className="text-label">{ended ? "At end" : "Today"}</dt>
+					<dd className="font-semibold text-[1.25rem]">
+						{amount(now.remaining, unit)}
+						{time && (
+							<span className="block text-sm font-normal text-label">
+								{unknown(last.unestimated)}
+							</span>
+						)}
+					</dd>
+				</div>
+			</dl>
+		);
 	return (
 		<p className="text-content text-sm tabular-nums">
 			{`${amount(first, unit)} remaining at the start${time ? unknown(start.unestimated) : ""}, ${amount(now.remaining, unit)} ${ended ? "at the end" : "today"}${time ? unknown(last.unestimated) : ""}.`}
@@ -145,7 +181,7 @@ export function BurndownBody({
 	ended,
 	signals,
 	reportView,
-}: Props & { reportView?: boolean }) {
+}: Props) {
 	const { figures, failed, retry } = useSprintFigures(
 		() => api.getSprintBurndown(workspaceId, sprintId),
 		[workspaceId, sprintId, ...signals],
@@ -173,7 +209,7 @@ export function BurndownBody({
 					Ended early, planned to end {dayLabel(figures.plannedEndDate)}
 				</p>
 			)}
-			<Summary data={figures} ended={ended} />
+			<Summary data={figures} ended={ended} reportView={reportView} />
 			{ended && figures.unit === "tasks" && (
 				<p className="text-muted text-xs">
 					No estimates were recorded for this sprint.
@@ -186,7 +222,11 @@ export function BurndownBody({
 				</p>
 			)}
 			{reportView && figures.days.length < 2 ? (
-				<p className="text-muted">The chart appears after two days of data.</p>
+				ended ? null : (
+					<p className="text-muted">
+						The chart appears after two days of data.
+					</p>
+				)
 			) : (
 				<Suspense fallback={<div className="h-56" />}>
 					<Chart data={figures} sprintName={sprintName} />

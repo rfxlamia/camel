@@ -193,6 +193,11 @@ const running = makeSprint({ id: 4, name: "Launch", state: "running" });
 it("shows project delivery and schedule without sprint prompts", async () => {
 	render(view());
 	expect(await screen.findByText("Delivery")).toBeTruthy();
+	expect(
+		screen
+			.getByRole("progressbar", { name: "Project completion" })
+			.getAttribute("aria-valuenow"),
+	).toBe("0");
 	expect(await screen.findByText("No schedule snapshots yet.")).toBeTruthy();
 	expect(
 		screen.getByRole("button", { name: "Save schedule snapshot" }),
@@ -374,13 +379,13 @@ it("changes the chart period without refetching or changing the seven-day metric
 	expect(screen.getByText("22 tasks completed in 4 weeks")).toBeTruthy();
 	fireEvent.click(screen.getByRole("button", { name: "8 weeks" }));
 	expect(bars.children).toHaveLength(8);
-	const heights = Array.from(
+	const widths = Array.from(
 		bars.querySelectorAll<HTMLElement>("[aria-hidden=true]"),
-		(bar) => parseFloat(bar.style.height),
+		(bar) => parseFloat(bar.style.width),
 	);
-	expect(heights[0]).toBe(0);
-	expect(heights[7]).toBeGreaterThan(heights[6]);
-	expect(heights[7]).toBe(Math.max(...heights));
+	expect(widths[0]).toBe(0);
+	expect(widths[7]).toBeGreaterThan(widths[6]);
+	expect(widths[7]).toBe(Math.max(...widths));
 	expect(bars.firstElementChild?.textContent).toMatch(/^0/);
 	expect(screen.getByText("28 tasks completed in 8 weeks")).toBeTruthy();
 	expect(

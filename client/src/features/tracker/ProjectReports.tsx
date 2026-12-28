@@ -9,7 +9,7 @@ import { FlowAndWorkload } from "./ReportPerformance";
 import { TrackerBaselines } from "./TrackerBaselines";
 import { BurndownBody } from "./TrackerBurndown";
 import { TrackerEndedSprints } from "./TrackerEndedSprints";
-import TrackerProgressBar from "./TrackerProgressBar";
+
 import { TrackerSprintReport } from "./TrackerSprintReport";
 import type { useProjectSprints } from "./useProjectSprints";
 import type { TrackerProjectData } from "./useTrackerProjectData";
@@ -34,28 +34,70 @@ export function ProjectReports({
 	const running = project.sprintsEnabled
 		? sprints.sprints.find((s) => s.state === "running")
 		: undefined;
+	const progress = rollup(items);
 	const hasHistory = sprints.sprints.some((s) => s.state === "ended");
 	return (
 		<section
 			aria-label="Project reports"
-			className="col-span-full grid min-w-0 grid-cols-1 items-start gap-6 px-4 pt-4 pb-8 text-content text-sm md:px-6 @min-[54rem]/project:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[54rem]/project:gap-x-8 [&>section>div>h2]:text-[1.125rem] [&>section>h2]:text-[1.125rem] [&_h2]:font-semibold"
+			className="mx-auto col-span-full grid w-full max-w-[88rem] min-w-0 grid-cols-1 gap-4 px-4 pt-3 pb-8 text-content text-sm md:px-6 @min-[54rem]/project:grid-cols-[minmax(0,1fr)_minmax(0,2.3fr)] [&_h2]:font-semibold [&_h2]:text-[1.125rem] [&_h2]:tracking-tight [&_summary]:text-primary-700 [&_summary:hover]:underline [&_summary]:underline-offset-4 [&_button:active]:opacity-70"
 		>
-			<FlowAndWorkload
-				items={items}
-				key={project.id}
-				workspaceId={workspaceId}
-				project={project}
-			/>
-			<section className="col-span-full min-w-0 border-t border-line pt-5">
-				<div className="mb-3 flex items-center justify-between gap-2">
-					<h2 className="font-semibold text-strong">Delivery</h2>
+			<section className="flex flex-wrap items-center justify-center gap-4 rounded-lg bg-cat-mint-100 p-5">
+				{progress.kind === "percent" && (
+					<div
+						className="relative grid size-24 place-items-center font-bold text-[1.25rem] tracking-tight text-cat-mint-700 tabular-nums"
+						role="progressbar"
+						aria-label="Project completion"
+						aria-valuenow={Math.round(progress.ratio * 100)}
+					>
+						<svg
+							aria-hidden
+							className="absolute inset-0 size-full -rotate-90"
+							viewBox="0 0 100 100"
+							fill="none"
+							strokeWidth="9"
+						>
+							<circle
+								cx="50"
+								cy="50"
+								r="44"
+								stroke="currentColor"
+								opacity=".12"
+							/>
+							<circle
+								cx="50"
+								cy="50"
+								r="44"
+								pathLength="100"
+								stroke="currentColor"
+								strokeDasharray={`${progress.ratio * 100} 100`}
+							/>
+						</svg>
+						{Math.round(progress.ratio * 100)}%
+					</div>
+				)}
+				<div className="min-w-0 flex-1 basis-24">
+					<h2>Delivery</h2>
+					<p className="mt-1 mb-2">
+						{progress.kind === "percent"
+							? `${progress.completed} of ${progress.total} ${progress.total === 1 ? "task" : "tasks"} complete`
+							: progress.kind === "no-tasks"
+								? "No tasks"
+								: "No active work"}
+					</p>
 					{(project.sprintsEnabled || hasHistory) && (
 						<Link className={linkClass} to="?view=planning">
 							Planning
 						</Link>
 					)}
 				</div>
-				<TrackerProgressBar rollup={rollup(items)} />
+			</section>
+			<FlowAndWorkload
+				items={items}
+				key={project.id}
+				workspaceId={workspaceId}
+				project={project}
+			/>
+			<section className="col-span-full min-w-0 empty:hidden">
 				{sprints.failed ? (
 					<p role="alert">
 						Couldn’t load sprints.{" "}
@@ -73,13 +115,13 @@ export function ProjectReports({
 				{running && (
 					<div
 						key={running.id}
-						className="mt-6 grid min-w-0 grid-cols-1 gap-6 @min-[54rem]/project:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @min-[54rem]/project:gap-8"
+						className="grid min-w-0 grid-cols-1 gap-5 rounded-lg bg-subtle p-5 @min-[54rem]/project:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
 					>
 						<section className="min-w-0">
-							<h3 className="mb-3 font-semibold text-strong text-[1.125rem]">
+							<h3 className="mb-2 font-medium text-label text-sm">
 								Current sprint
 							</h3>
-							<p className="font-semibold text-base wrap-anywhere">
+							<p className="font-semibold text-[1.5rem] leading-tight tracking-tight wrap-anywhere">
 								{running.name}
 							</p>
 							<TrackerSprintReport
@@ -92,7 +134,7 @@ export function ProjectReports({
 							/>
 						</section>
 						<section className="min-w-0">
-							<h3 className="mb-3 font-semibold text-strong text-[1.125rem]">
+							<h3 className="mb-2 font-medium text-label text-sm">
 								Remaining work
 							</h3>
 							<BurndownBody
@@ -113,7 +155,7 @@ export function ProjectReports({
 					estimatesOn={project.timeEstimatesEnabled ?? false}
 				/>
 			</section>
-			<section className="col-span-full min-w-0 border-t border-line pt-5">
+			<section className="col-span-full min-w-0 rounded-lg border border-line p-5">
 				<div className="mb-3 flex items-center justify-between gap-2">
 					<h2 className="font-semibold text-strong">Schedule</h2>
 					<Link className={linkClass} to="?view=timeline">
@@ -125,7 +167,7 @@ export function ProjectReports({
 						["Start date", project.startDate],
 						["End date", project.endDate],
 					].map(([label, date]) => (
-						<div key={label} className="flex items-baseline gap-2">
+						<div key={label} className="flex flex-col gap-1">
 							<dt className="text-muted">{label}</dt>
 							<dd className="font-medium">
 								{date
@@ -144,7 +186,7 @@ export function ProjectReports({
 					onReload={data.loadData}
 				/>
 			</section>
-			<section className="col-span-full min-w-0 border-t border-line pt-5">
+			<section className="col-span-full min-w-0 rounded-lg bg-subtle p-5">
 				{items.length === 0 ? (
 					<p className="text-muted">No items in this project yet.</p>
 				) : (
@@ -156,7 +198,7 @@ export function ProjectReports({
 							{items.map((item) => (
 								<li key={item.id}>
 									<Link
-										className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 hover:bg-subtle"
+										className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm px-2 py-3 hover:bg-surface"
 										{...taskLink(taskPath(item.key))}
 									>
 										<span className="text-muted">{item.key}</span>

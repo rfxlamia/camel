@@ -12,18 +12,25 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 	const peak = Math.max(0, ...visible.map((week) => week.throughput));
 	const total = visible.reduce((sum, week) => sum + week.throughput, 0);
 	return (
-		<section className="min-w-0" aria-label="Completion trend">
+		<section
+			className="min-w-0 rounded-lg border border-line p-5"
+			aria-label="Completion trend"
+		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<h2>Completion trend</h2>
 				{weeks.length > 4 && (
-					<div role="group" aria-label="Chart period" className="flex gap-2">
+					<div
+						role="group"
+						aria-label="Chart period"
+						className="flex rounded-md bg-subtle p-1"
+					>
 						{[4, 8].map((n) => (
 							<button
 								key={n}
 								type="button"
 								aria-pressed={period === n}
 								onClick={() => setPeriod(n)}
-								className="cursor-pointer border-b-2 border-transparent px-1 py-1.5 text-sm text-neutral-700 hover:text-content focus-visible:outline-focus aria-pressed:border-primary-500 aria-pressed:font-semibold aria-pressed:text-primary-700"
+								className="cursor-pointer rounded-sm px-3 py-1 text-sm font-medium text-label hover:text-strong aria-pressed:bg-surface aria-pressed:text-primary-700 aria-pressed:shadow-sm motion-safe:active:scale-[.97]"
 							>
 								{n} weeks
 							</button>
@@ -48,28 +55,20 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 					</p>
 					<ol
 						aria-label="Tasks completed by week starting date"
-						className="mt-4 flex"
+						className="mt-4 grid gap-2"
 					>
 						{visible.map(({ weekStart, throughput }) => {
 							const date = weekLabel.format(new Date(weekStart));
 							return (
 								<li
 									key={weekStart}
-									className="min-w-0 flex-1 text-center tabular-nums"
-									title={`Week starting ${date} · ${throughput} ${throughput === 1 ? "task" : "tasks"} completed`}
+									className="grid grid-cols-[4rem_minmax(0,1fr)_2.5rem] items-center gap-3 tabular-nums"
 								>
-									<div className="flex h-32 flex-col items-center justify-end border-b border-line">
-										<span className="mb-1 text-sm font-medium">
-											{throughput}
-										</span>
-										<div
-											aria-hidden
-											className="w-3/5 max-w-12 rounded-t-sm bg-[var(--chart-throughput)]"
-											style={{ height: `${(throughput / peak) * 76}%` }}
-										/>
-									</div>
+									<span className="col-start-3 row-start-1 text-right font-semibold">
+										{throughput}
+									</span>
 									<time
-										className="mt-2 block text-sm text-neutral-700"
+										className="col-start-1 row-start-1 text-label"
 										dateTime={weekStart}
 									>
 										<span className="sr-only">
@@ -78,6 +77,13 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 										</span>
 										{date}
 									</time>
+									<div className="col-start-2 row-start-1 h-3 rounded-sm bg-subtle">
+										<div
+											aria-hidden
+											className="h-full rounded-sm bg-[var(--chart-throughput)]"
+											style={{ width: `${(throughput / peak) * 100}%` }}
+										/>
+									</div>
 								</li>
 							);
 						})}

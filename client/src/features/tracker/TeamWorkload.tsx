@@ -82,7 +82,7 @@ export function TeamWorkload({ workspaceId, projectId, members }: Props) {
 	const [selected, setSelected] = useState<number | null>(null);
 	const maxOpen = Math.max(1, ...members.map((m) => m.open));
 	return (
-		<section className="min-w-0 @min-[54rem]/project:border-l @min-[54rem]/project:border-line @min-[54rem]/project:pl-8">
+		<section className="min-w-0 rounded-lg border border-line p-5">
 			<h2 className="mb-3">Team workload</h2>
 			{members.length === 0 ? (
 				<p className="text-muted">No assigned open items.</p>

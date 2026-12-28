@@ -66,13 +66,13 @@ export function FlowAndWorkload({ workspaceId, project, items }: Props) {
 	}, [workspaceId, project, items, attempt]);
 	if (!data)
 		return (
-			<p className="col-span-full" role="status">
+			<p className="min-w-0" role="status">
 				Loading flow and workload…
 			</p>
 		);
 	if (data === "failed")
 		return (
-			<div className="col-span-full" role="alert">
+			<div className="min-w-0" role="alert">
 				Couldn’t load flow and workload.{" "}
 				<button
 					type="button"
@@ -89,7 +89,7 @@ export function FlowAndWorkload({ workspaceId, project, items }: Props) {
 	const { week, wip, members } = data;
 	return (
 		<>
-			<section className="col-span-full border-b border-line pb-6">
+			<section className="min-w-0 rounded-lg bg-subtle p-5">
 				<div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
 					<h2>
 						Performance{" "}
@@ -97,26 +97,6 @@ export function FlowAndWorkload({ workspaceId, project, items }: Props) {
 							Last 7 days
 						</span>
 					</h2>
-					<details className="text-sm text-neutral-700 open:basis-full">
-						<summary className="cursor-pointer hover:text-content">
-							How metrics work
-						</summary>
-						<div className="mt-2 space-y-1 leading-6">
-							<p>
-								Throughput counts tasks completed in the last 7 days. Work in
-								progress (WIP) counts tasks in progress right now.
-							</p>
-							<p>
-								Lead time runs from creation to completion. Cycle time runs from
-								the first move to In progress until completion. Tasks without a
-								recorded start are excluded from cycle time.
-							</p>
-							<p>
-								Both averages measure elapsed time, including waiting. A dash
-								means no data is available.
-							</p>
-						</div>
-					</details>
 				</div>
 				<dl className="grid grid-cols-2 gap-x-4 gap-y-5 @min-[50rem]/project:grid-cols-4">
 					{(
@@ -135,29 +115,45 @@ export function FlowAndWorkload({ workspaceId, project, items }: Props) {
 							["In progress now", wip, "Work in progress (WIP)"],
 						] as const
 					).map(([label, value, hint]) => (
-						<div
-							key={label}
-							className="flex min-w-0 flex-col @min-[50rem]/project:last:border-l @min-[50rem]/project:last:border-line @min-[50rem]/project:last:pl-6"
-						>
+						<div key={label} className="flex min-w-0 flex-col">
 							<dt
 								title={hint}
 								className="mb-auto text-sm font-medium text-neutral-700"
 							>
 								{label}
 							</dt>
-							<dd className="mt-1 text-[1.75rem] font-semibold leading-9 tabular-nums">
+							<dd className="mt-1 text-[2rem] font-semibold leading-10 tracking-tight tabular-nums wrap-anywhere">
 								{value ?? "—"}
 							</dd>
 						</div>
 					))}
 				</dl>
+				<details className="mt-3 text-sm text-neutral-700">
+					<summary className="cursor-pointer hover:text-content">
+						How metrics work
+					</summary>
+					<div className="mt-2 max-w-prose space-y-2 leading-6">
+						<p>
+							Completed tasks cover the last 7 days. In progress is a live
+							count.
+						</p>
+						<p>
+							Lead time runs from creation to completion. Cycle time runs from
+							the first move to In progress until completion and excludes tasks
+							with no recorded start.
+						</p>
+						<p>Both include waiting time. A dash means no data.</p>
+					</div>
+				</details>
 			</section>
-			<CompletionTrend weeks={data.weeks} />
-			<TeamWorkload
-				workspaceId={workspaceId}
-				projectId={project.id}
-				members={members}
-			/>
+			<div className="col-span-full grid min-w-0 grid-cols-1 gap-4 @min-[54rem]/project:grid-cols-2">
+				<CompletionTrend weeks={data.weeks} />
+				<TeamWorkload
+					workspaceId={workspaceId}
+					projectId={project.id}
+					members={members}
+				/>
+			</div>
 		</>
 	);
 }
