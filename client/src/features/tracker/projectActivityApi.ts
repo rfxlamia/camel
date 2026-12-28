@@ -4,9 +4,13 @@ import type { ApiRequest } from "../../shared/apiRequest";
 export type ProjectActivityEvent = {
 	id: number;
 	type: string;
+	fromColumn?: string | null;
+	toColumn?: string | null;
+	changed?: string[];
+	sprintName?: string;
 	cardId: number | null;
 	cardTitle: string | null;
-	actor: { username: string; displayName: string } | null;
+	actor: { username: string; displayName: string | null } | null;
 	createdAt: string;
 };
 

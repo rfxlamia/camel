@@ -34,7 +34,9 @@ vi.mock("../../api", () => ({
 		getMetricsHistory: vi.fn(),
 	},
 }));
-vi.mock("../workload", () => ({ workloadApi: { get: vi.fn() } }));
+vi.mock("../workload", () => ({
+	workloadApi: { get: vi.fn(), listMemberItems: vi.fn() },
+}));
 const item = makeWorkItem({ id: 4, status: backlogStatus, projectId: 1 });
 const view = (
 	id = 1,
@@ -104,21 +106,57 @@ afterEach(() => {
 });
 it("keeps the figures while saved work loads new ones (#600)", async () => {
 	const { rerender } = render(view());
-	await screen.findByText("5 done");
+	await screen.findByText("Tasks completed");
 	vi.mocked(workloadApi.get).mockRejectedValue(new Error("offline"));
 	const items = [{ ...item }];
 	rerender(view(1, false, [], items));
-	expect(screen.getByText("5 done")).toBeTruthy();
+	expect(
+		screen.getByText("Tasks completed").nextElementSibling?.textContent,
+	).toBe("5");
 	await act(async () => {});
 	expect(workloadApi.get).toHaveBeenCalledTimes(2);
-	expect(screen.getByText("5 done")).toBeTruthy();
+	expect(
+		screen.getByText("Tasks completed").nextElementSibling?.textContent,
+	).toBe("5");
+});
+it("distinguishes zero durations from missing starts and labels live work", async () => {
+	vi.mocked(api.getMetricsHistory).mockResolvedValue({
+		weeks: [
+			{
+				weekStart: "2026-12-20",
+				throughput: 1,
+				wipCount: 7,
+				avgLeadTimeMs: 0,
+				avgCycleTimeMs: null,
+			},
+		],
+	});
+	render(view());
+	expect(await screen.findByText("Last 7 days")).toBeTruthy();
+	expect(
+		screen.getByText("Avg. time to complete").nextElementSibling?.textContent,
+	).toBe("0m");
+	expect(
+		screen.getByText("Avg. time after starting").nextElementSibling
+			?.textContent,
+	).toBe("—");
+	expect(
+		screen.getByText("In progress now").nextElementSibling?.textContent,
+	).toBe("3");
+	fireEvent.click(screen.getByText("How metrics work"));
+	expect(screen.getByText(/Lead time runs/).closest("details")?.open).toBe(
+		true,
+	);
 });
 it("uses dashboard week, current WIP and only this project’s workload", async () => {
 	render(view());
-	expect(await screen.findByText("5 done")).toBeTruthy();
+	expect(
+		(await screen.findByText("Tasks completed")).nextElementSibling
+			?.textContent,
+	).toBe("5");
 	expect(screen.getByText("2d")).toBeTruthy();
 	expect(screen.getByText("3h")).toBeTruthy();
-	expect(screen.getByText("3 in progress")).toBeTruthy();
+	expect(screen.getByText("3")).toBeTruthy();
 	expect(screen.getByText("4 open · 2 in progress")).toBeTruthy();
 	expect(
 		screen.getByRole("link", { name: /Workspace Rename/ }).getAttribute("href"),
@@ -252,9 +290,7 @@ it("retains ended sprint and baseline records by id with planning off", async ()
 	expect((await screen.findAllByText("Deleted item")).length).toBe(2);
 	expect(api.getSprintProgress).not.toHaveBeenCalled();
 	expect(screen.getByText("Sprint trends")).toBeTruthy();
-	fireEvent.click(
-		await screen.findByRole("button", { name: "Timeline options" }),
-	);
+	fireEvent.click(screen.getByRole("button", { name: "Timeline options" }));
 	fireEvent.change(
 		await screen.findByRole("combobox", { name: "Compare with" }),
 		{ target: { value: "1" } },
@@ -289,5 +325,133 @@ it("refreshes WIP and workload after an item-only deletion", async () => {
 	vi.mocked(workloadApi.get).mockResolvedValue({ members: [], unassigned: 0 });
 	rerender(page([]));
 	expect(await screen.findByText("No assigned open items.")).toBeTruthy();
-	expect(screen.getByText("0 in progress")).toBeTruthy();
+	expect(
+		screen.getByText("In progress now").nextElementSibling?.textContent,
+	).toBe("0");
+});
+
+it("changes the chart period without refetching or changing the seven-day metrics", async () => {
+	vi.mocked(api.getMetricsHistory).mockResolvedValue({
+		weeks: Array.from({ length: 8 }, (_, i) => ({
+			weekStart: new Date(Date.UTC(2026, 10, 1 + i * 7)).toISOString(),
+			throughput: i,
+			wipCount: 0,
+			avgLeadTimeMs: null,
+			avgCycleTimeMs: null,
+		})),
+	});
+	render(view());
+	const bars = await screen.findByRole("list", {
+		name: /Tasks completed by week/,
+	});
+	expect(bars.children).toHaveLength(4);
+	expect(screen.getByText("22 tasks completed in 4 weeks")).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: "8 weeks" }));
+	expect(bars.children).toHaveLength(8);
+	const heights = Array.from(
+		bars.querySelectorAll<HTMLElement>("[aria-hidden=true]"),
+		(bar) => parseFloat(bar.style.height),
+	);
+	expect(heights[0]).toBe(0);
+	expect(heights[7]).toBeGreaterThan(heights[6]);
+	expect(heights[7]).toBe(Math.max(...heights));
+	expect(bars.firstElementChild?.textContent).toMatch(/^0/);
+	expect(screen.getByText("28 tasks completed in 8 weeks")).toBeTruthy();
+	expect(
+		screen.getByText("Tasks completed").nextElementSibling?.textContent,
+	).toBe("7");
+	expect(api.getMetricsHistory).toHaveBeenCalledTimes(1);
+});
+it("distinguishes quiet weeks from missing history", async () => {
+	vi.mocked(api.getMetricsHistory)
+		.mockResolvedValueOnce({ weeks: [] })
+		.mockResolvedValueOnce({
+			weeks: [
+				{
+					weekStart: "2026-12-20",
+					throughput: 0,
+					wipCount: 0,
+					avgLeadTimeMs: null,
+					avgCycleTimeMs: null,
+				},
+			],
+		});
+	const { rerender } = render(view());
+	expect(
+		await screen.findByText("No completion history available."),
+	).toBeTruthy();
+	rerender(view(2));
+	expect(
+		await screen.findByText("No tasks completed in the last week."),
+	).toBeTruthy();
+});
+
+it("expands avatar rows for this project only and refreshes open tasks", async () => {
+	const task = {
+		id: 1,
+		key: "CA-8",
+		source: "tracker" as const,
+		title: "Review menu",
+		projectId: 1,
+		projectName: "A",
+		status: { name: "Todo", inProgress: false },
+		priority: null,
+		dueDate: null,
+	};
+	vi.mocked(workloadApi.listMemberItems)
+		.mockResolvedValueOnce({
+			items: [task, { ...task, id: 2, projectId: 2, title: "Other project" }],
+		})
+		.mockResolvedValueOnce({ items: [] });
+	const { rerender } = render(view());
+	const button = await screen.findByRole("button", { name: /Kai, 4 open/ });
+	expect(button.querySelector("img")?.getAttribute("src")).toBe(
+		"/api/avatars/1",
+	);
+	expect(workloadApi.listMemberItems).not.toHaveBeenCalled();
+	fireEvent.click(button);
+	expect(
+		(await screen.findByRole("link", { name: /Review menu/ })).getAttribute(
+			"href",
+		),
+	).toBe("/?task=CA-8");
+	expect(workloadApi.listMemberItems).toHaveBeenCalledWith(7, 1);
+	expect(screen.queryByText("Other project")).toBeNull();
+	rerender(view(1, false, [], [{ ...item }]));
+	expect(await screen.findByText("No open tasks.")).toBeTruthy();
+	fireEvent.click(button);
+	expect(button.getAttribute("aria-expanded")).toBe("false");
+});
+it("retries a failed member request", async () => {
+	vi.mocked(workloadApi.listMemberItems)
+		.mockRejectedValueOnce(new Error("offline"))
+		.mockResolvedValueOnce({ items: [] });
+	render(view());
+	fireEvent.click(await screen.findByRole("button", { name: /Kai, 4 open/ }));
+	fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+	expect(await screen.findByText("No open tasks.")).toBeTruthy();
+});
+
+it("orders and scales workload by project open tasks, including work in progress", async () => {
+	const members = [2, 4].map((open) => ({
+		userId: open,
+		displayName: "Member " + open,
+		open,
+		inProgress: 1,
+		projects: [{ projectId: 1, name: "A", open, inProgress: 1 }],
+	}));
+	vi.mocked(workloadApi.get).mockResolvedValue({ members, unassigned: 0 });
+	render(view());
+	const rows = await screen.findAllByRole("button", { name: /Member .* open/ });
+	expect(
+		rows.map((row) =>
+			Array.from(
+				row.querySelectorAll<HTMLElement>("span[style*='width:'][style*='%']"),
+				(part) => part.style.width,
+			),
+		),
+	).toEqual([
+		["100%", "25%"],
+		["50%", "50%"],
+	]);
 });

@@ -5,21 +5,28 @@ import { formatDueRange } from "../../shared/boardViewUtils";
 import type { ShowToast } from "../../shared/ToastContext";
 import { rollup } from "../../shared/trackerRollup";
 import { FormField, Textarea } from "../../shared/ui";
-import { ProjectActivity } from "./ProjectActivity";
+
+import { ProjectAttention } from "./ProjectAttention";
+import { OverviewEpics, OverviewSprints } from "./ProjectOverviewPlanning";
+import { ProjectDetails, ProjectProgress } from "./ProjectOverviewSummary";
 import TrackerProgressBar from "./TrackerProgressBar";
-import { TrackerSprintReport } from "./TrackerSprintReport";
-import { primaryButtonClass } from "./trackerDialogButtons";
 import type {
 	TrackerEpic,
-	TrackerItem,
 	TrackerProject,
 	TrackerSprint,
+	TrackerVocabulary,
+	WorkItem,
 } from "./trackerTypes";
+
+function focusEditor(node: HTMLTextAreaElement | null) {
+	node?.focus();
+}
 
 interface Props {
 	project: TrackerProject;
 	/** Loaded project items from before the epic and sprint filters. */
-	items: TrackerItem[];
+	items: WorkItem[];
+	statuses: TrackerVocabulary[];
 	epics?: TrackerEpic[];
 	sprints?: TrackerSprint[];
 	workspaceId?: number | null;
@@ -29,49 +36,11 @@ interface Props {
 	showToast?: ShowToast;
 }
 
-/** One row per assignee id, in the order the items first name them. */
-function assigneesOf(items: TrackerItem[]) {
-	const seen = new Set<number>();
-	const people: { id: number; displayName: string }[] = [];
-	for (const item of items) {
-		for (const person of item.assignees) {
-			if (seen.has(person.id)) continue;
-			seen.add(person.id);
-			people.push({ id: person.id, displayName: person.displayName });
-		}
-	}
-	return people;
-}
-
-function Names({
-	label,
-	names,
-	empty,
-}: {
-	label: string;
-	names: { id: number; displayName: string }[];
-	empty: string;
-}) {
-	return (
-		<section aria-label={label} className="flex flex-col gap-1">
-			<h2 className="font-medium text-content text-sm">{label}</h2>
-			{names.length === 0 ? (
-				<p className="text-muted text-sm">{empty}</p>
-			) : (
-				<ul className="text-content text-sm">
-					{names.map((person) => (
-						<li key={person.id}>{person.displayName}</li>
-					))}
-				</ul>
-			)}
-		</section>
-	);
-}
-
 /** Facts of one project: dates, people, description, and the existing rollup. */
 export function ProjectOverview({
 	project,
 	items,
+	statuses,
 	epics = [],
 	sprints = [],
 	workspaceId,
@@ -81,6 +50,8 @@ export function ProjectOverview({
 	showToast,
 }: Props) {
 	const description = project.description ?? "";
+	const [editing, setEditing] = useState(false);
+	const [saving, setSaving] = useState(false);
 	const [draft, setDraft] = useState(description);
 	const draftRef = useRef(draft);
 	const baselineRef = useRef(description);
@@ -94,6 +65,7 @@ export function ProjectOverview({
 
 	if (seenIdRef.current !== project.id) {
 		seenIdRef.current = project.id;
+		setEditing(false);
 		lastPropRef.current = description;
 		baselineRef.current = description;
 		if (draft !== description) setDraft(description);
@@ -104,27 +76,12 @@ export function ProjectOverview({
 		if (draft === previous) setDraft(description);
 	}
 
-	const dates = formatDueRange(project.startDate, project.endDate);
-	const planningOn = project.sprintsEnabled === true;
-	const sprintWorkspaceId =
-		typeof workspaceId === "number" ? workspaceId : null;
-	const runningReports =
-		planningOn && sprintWorkspaceId !== null
-			? sprints.filter((sprint) => sprint.state === "running")
-			: [];
-	const sprintNames = sprints.filter(
-		(sprint) => sprint.state === "ended" || planningOn,
-	);
-	const managers = (project.managers ?? []).map((manager) => ({
-		id: manager.userId,
-		displayName: manager.displayName,
-	}));
-
 	const save = async () => {
 		if (workspaceId == null || savingRef.current) return;
 		const savedId = project.id;
 		const sent = draftRef.current;
 		savingRef.current = true;
+		setSaving(true);
 		try {
 			const updated = await api.updateTrackerProject(workspaceId, savedId, {
 				name: project.name,
@@ -133,7 +90,10 @@ export function ProjectOverview({
 			});
 			if (renderedIdRef.current === savedId) {
 				baselineRef.current = updated.description ?? "";
-				if (draftRef.current === sent) setDraft(updated.description ?? "");
+				if (draftRef.current === sent) {
+					setDraft(updated.description ?? "");
+					setEditing(false);
+				}
 			}
 			onSaved?.(updated);
 		} catch (err) {
@@ -152,139 +112,130 @@ export function ProjectOverview({
 			}
 		} finally {
 			savingRef.current = false;
+			setSaving(false);
 		}
 	};
 
 	return (
-		<div className="flex flex-col gap-6 px-4 py-4 md:px-6">
-			{project.canManage === true ? (
-				<div className="flex max-w-prose flex-col items-start gap-2">
-					<FormField id={fieldId} label="Description">
-						{(field) => (
-							<Textarea
-								{...field}
-								value={draft}
-								rows={4}
-								onChange={(event) => setDraft(event.target.value)}
-								className="w-full"
-							/>
-						)}
-					</FormField>
-					<button
-						type="button"
-						className={primaryButtonClass}
-						onClick={() => void save()}
-					>
-						Save description
-					</button>
-				</div>
-			) : (
-				<section aria-label="Description">
-					<p
-						className={`max-w-prose whitespace-pre-wrap text-sm wrap-anywhere ${description ? "text-content" : "text-muted"}`}
-					>
-						{description || "No description yet."}
-					</p>
-				</section>
-			)}
-			{dates !== null && (
-				<section aria-label="Dates">
-					<p className="text-content text-sm">{dates}</p>
-				</section>
-			)}
-			<Names
-				label="Project managers"
-				names={managers}
-				empty="No project manager yet."
-			/>
-			<Names
-				label="Assignees"
-				names={assigneesOf(items)}
-				empty="No one is assigned yet."
-			/>
-			<section aria-label="Progress" className="max-w-sm">
-				<TrackerProgressBar rollup={rollup(items)} />
-			</section>
-			{epics.length > 0 && (
-				<section aria-label="Epics" className="flex flex-col gap-2">
-					<h2 className="font-medium text-content text-sm">Epics</h2>
-					<ul className="flex flex-col gap-3">
-						{epics.map((epic) => (
-							<li key={epic.id} className="flex max-w-sm flex-col gap-1">
-								<Link
-									to={`?view=planning&epic=${epic.id}`}
-									className="rounded-sm text-content text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-								>
-									{epic.key} {epic.title}
-								</Link>
-								<TrackerProgressBar
-									rollup={rollup(
-										items.filter((item) => item.epicId === epic.id),
-									)}
-								/>
-							</li>
-						))}
-					</ul>
-				</section>
-			)}
-			{project.phases.length > 0 && (
-				<section aria-label="Phases" className="flex flex-col gap-2">
-					<h2 className="font-medium text-content text-sm">Phases</h2>
-					<ul className="flex flex-col gap-3">
-						{project.phases.map((phase) => {
-							const dates = formatDueRange(phase.startDate, phase.endDate);
-							return (
-								<li key={phase.id} className="flex max-w-sm flex-col gap-1">
-									<Link
-										to="?view=timeline"
-										className="rounded-sm text-content text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-									>
-										{phase.name}
-									</Link>
-									{dates !== null && (
-										<p className="text-content text-sm">{dates}</p>
-									)}
-									<TrackerProgressBar
-										rollup={rollup(
-											items.filter((item) => item.phaseId === phase.id),
-										)}
+		<div className="grid grid-cols-1 items-start gap-6 px-4 py-4 text-content md:px-6 @min-[54rem]/project:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[54rem]/project:gap-8 [&_h2]:text-[1.125rem] [&_h2]:leading-6">
+			<div className="min-w-0 space-y-5">
+				<ProjectProgress items={items} />
+				{workspaceId != null && items.length > 0 && (
+					<ProjectAttention
+						key={`${workspaceId}-${project.id}`}
+						workspaceId={workspaceId}
+						project={project}
+						items={items}
+					/>
+				)}
+				<section aria-label="Description" className="grid min-w-0 gap-2">
+					{project.canManage && editing ? (
+						<>
+							<FormField id={fieldId} label="Description">
+								{(field) => (
+									<Textarea
+										{...field}
+										ref={focusEditor}
+										value={draft}
+										rows={4}
+										onChange={(event) => setDraft(event.target.value)}
+										className="w-full"
 									/>
-								</li>
-							);
-						})}
-					</ul>
-				</section>
-			)}
-			{(runningReports.length > 0 || sprintNames.length > 0) && (
-				<section aria-label="Sprints" className="flex flex-col gap-2">
-					<h2 className="font-medium text-content text-sm">Sprints</h2>
-					{runningReports.map((sprint) =>
-						sprintWorkspaceId === null ? null : (
-							<TrackerSprintReport
-								key={sprint.id}
-								workspaceId={sprintWorkspaceId}
-								sprintId={sprint.id}
-								signals={[sprint.version]}
-							/>
-						),
+								)}
+							</FormField>
+							<div className="flex items-center gap-3 text-sm">
+								<button
+									type="button"
+									disabled={saving || workspaceId == null}
+									className="py-1 font-medium text-primary-700 hover:underline disabled:opacity-50"
+									onClick={() => void save()}
+								>
+									{saving ? "Saving…" : "Save description"}
+								</button>
+								<button
+									type="button"
+									disabled={saving}
+									className="py-1 text-neutral-700 hover:text-content disabled:opacity-50"
+									onClick={() => {
+										setDraft(baselineRef.current);
+										setEditing(false);
+									}}
+								>
+									Cancel
+								</button>
+							</div>
+						</>
+					) : (
+						<>
+							{(project.canManage ? draft : description) && (
+								<h2 className="font-semibold">Description</h2>
+							)}
+							{project.canManage ? (
+								<button
+									type="button"
+									aria-label="Edit description"
+									aria-describedby={fieldId}
+									className={`-mx-2 rounded-sm px-2 py-1 text-left text-[0.9375rem] leading-6 whitespace-pre-wrap wrap-anywhere hover:bg-neutral-100 focus-visible:outline-focus ${draft ? "text-content" : "text-neutral-700"}`}
+									onClick={() => setEditing(true)}
+								>
+									<span id={fieldId}>
+										{draft || "+ Add a project description"}
+									</span>
+								</button>
+							) : (
+								<p
+									className={`whitespace-pre-wrap text-[0.9375rem] leading-6 wrap-anywhere ${description ? "text-content" : "text-neutral-700"}`}
+								>
+									{description || "No description yet."}
+								</p>
+							)}
+						</>
 					)}
-					{sprintNames.length > 0 && (
-						<ul className="flex flex-col gap-1">
-							{sprintNames.map((sprint) => (
-								<li key={sprint.id}>
-									<Link
-										to="?view=planning"
-										className="rounded-sm text-content text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-									>
-										{sprint.name}
-									</Link>
-								</li>
-							))}
-						</ul>
-					)}
 				</section>
-			)}
-			<ProjectActivity workspaceId={sprintWorkspaceId} projectId={project.id} />
+				<div className="space-y-5 border-t border-neutral-200 pt-5 empty:hidden">
+					<OverviewSprints
+						statuses={statuses}
+						items={items}
+						sprints={sprints}
+						enabled={project.sprintsEnabled === true}
+						workspaceId={workspaceId ?? null}
+					/>
+					<OverviewEpics statuses={statuses} epics={epics} items={items} />
+					{project.phases.length > 0 && (
+						<section aria-label="Phases" className="flex flex-col gap-2">
+							<h2 className="font-medium text-content text-sm">Phases</h2>
+							<ul className="flex flex-col gap-3">
+								{project.phases.map((phase) => {
+									const dates = formatDueRange(phase.startDate, phase.endDate);
+									return (
+										<li key={phase.id} className="flex max-w-sm flex-col gap-1">
+											<Link
+												to="?view=timeline"
+												className="rounded-sm text-content text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+											>
+												{phase.name}
+											</Link>
+											{dates !== null && (
+												<p className="text-content text-sm">{dates}</p>
+											)}
+											<TrackerProgressBar
+												rollup={rollup(
+													items.filter((item) => item.phaseId === phase.id),
+												)}
+											/>
+										</li>
+									);
+								})}
+							</ul>
+						</section>
+					)}
+				</div>
+			</div>
+			<ProjectDetails
+				project={project}
+				items={items}
+				workspaceId={workspaceId ?? null}
+			/>
 		</div>
 	);
 }

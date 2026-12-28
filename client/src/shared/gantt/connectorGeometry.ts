@@ -37,6 +37,8 @@ export function connectorShape(
 	toX: number,
 	upwards: boolean,
 	height = 100,
+	rowHeight = height,
+	gridWidth = Infinity,
 ) {
 	const left = Math.min(fromX, toX);
 	const width = Math.max(1, Math.abs(toX - fromX));
@@ -49,21 +51,30 @@ export function connectorShape(
 		return {
 			left,
 			width,
+			verticalTip: undefined,
 			path: `M${start},${a} H${mid - 5} Q${mid},${a} ${mid},${a + r} V${b - r} Q${mid},${b} ${mid + 5},${b} H${end}`,
 		};
 	}
 	// Cross back between rows for overlapping or adjacent bars.
-	const y = height / 2;
-	const right = start + 15,
-		back = end - 15;
+	const y = upwards ? height - rowHeight / 2 : rowHeight / 2;
+	// At the grid boundaries leave or enter vertically, inside the visible bar.
+	const exitVertical = fromX + 15 >= gridWidth;
+	const enterVertical = toX <= 15;
+	const right = exitVertical ? start - 6 : start + 15;
+	const back = enterVertical ? end + 6 : end - 15;
 	return {
 		left,
 		width,
+		verticalTip: enterVertical ? back : undefined,
 		path: [
-			`M${start},${a} H${right - 5} Q${right},${a} ${right},${a + r}`,
+			exitVertical
+				? `M${right},${a}`
+				: `M${start},${a} H${right - 5} Q${right},${a} ${right},${a + r}`,
 			`V${y - r} Q${right},${y} ${right - 5},${y}`,
 			`H${back + 5} Q${back},${y} ${back},${y + r}`,
-			`V${b - r} Q${back},${b} ${back + 5},${b} H${end}`,
+			enterVertical
+				? `V${b}`
+				: `V${b - r} Q${back},${b} ${back + 5},${b} H${end}`,
 		].join(" "),
 	};
 }

@@ -5,7 +5,7 @@ import {
 	screen,
 	within,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api";
 import { apiMock } from "../../shared/apiMock.test-support";
@@ -99,6 +99,15 @@ const cycle = [
 	makeSprint({ id: 60, name: "Done", state: "ended" }),
 ];
 
+function DrawerProbe() {
+	const navigate = useNavigate();
+	const { search } = useLocation();
+	return search.includes("task=") ? (
+		<button type="button" onClick={() => navigate(-1)}>
+			Close drawer
+		</button>
+	) : null;
+}
 function element(
 	overrides: Partial<TrackerProject> = {},
 	items = [item(1, "started")],
@@ -107,8 +116,14 @@ function element(
 	sprints: TrackerSprint[] = [],
 ) {
 	return (
-		<MemoryRouter initialEntries={["/projects/1"]}>
+		<MemoryRouter initialEntries={["/projects/1?view=overview"]}>
+			<DrawerProbe />
 			<ProjectOverview
+				statuses={[
+					status(0, "backlog"),
+					status(1, "started"),
+					status(2, "completed"),
+				]}
 				project={project({ canManage: false, ...overrides })}
 				items={items}
 				epics={epics}
@@ -133,6 +148,10 @@ function show(
 	return render(element(overrides, items, workspaceId, epics, sprints));
 }
 
+function editDescription() {
+	fireEvent.click(screen.getByRole("button", { name: "Edit description" }));
+	return descriptionBox();
+}
 function descriptionBox() {
 	return screen.getByRole("textbox", {
 		name: "Description",
@@ -140,6 +159,7 @@ function descriptionBox() {
 }
 
 beforeEach(() => {
+	apiMock.listTrackerDependencies.mockResolvedValue({ dependencies: [] });
 	apiMock.getProjectActivity.mockResolvedValue({ events: [] });
 });
 
@@ -152,13 +172,46 @@ afterEach(() => {
 	callbacks.onRefusal.mockImplementation(async () => false);
 	callbacks.showToast.mockReset();
 	apiMock.updateTrackerProject.mockReset();
+	apiMock.getSprintHistory.mockReset();
 	apiMock.getSprintProgress.mockReset();
 	apiMock.getSprintBurndown.mockReset();
 	apiMock.getSprintTrends.mockReset();
 	apiMock.getProjectActivity.mockReset();
 });
 
+it("shows activity beside the team with matching avatars", async () => {
+	apiMock.getProjectActivity.mockResolvedValue({
+		events: [
+			{
+				id: 1,
+				type: "tracker_project_updated",
+				cardId: null,
+				cardTitle: null,
+				actor: { username: "ada", displayName: "Ada" },
+				createdAt: "2026-06-03T00:00:00.000Z",
+			},
+		],
+	});
+	show({
+		managers: [{ userId: 42, username: "ada", displayName: "Ada" }],
+		description: "",
+	});
+	const feed = await screen.findByRole("region", { name: "Activity" });
+	expect(feed.closest("aside")).toBeTruthy();
+	expect(feed.querySelector("img")?.getAttribute("src")).toBe(
+		"/api/avatars/42",
+	);
+	expect(screen.queryByRole("heading", { name: "Description" })).toBeNull();
+});
+
 describe("ProjectOverview", () => {
+	it("shows overdue tasks directly in Overview", async () => {
+		show({}, [{ ...item(1, "started"), endDate: "2000-01-01" }]);
+		const attention = await screen.findByRole("region", {
+			name: "Needs attention",
+		});
+		expect(within(attention).getByText("1 overdue task")).toBeTruthy();
+	});
 	it("omits dates when both are null", () => {
 		show();
 		expect(screen.queryByRole("region", { name: "Dates" })).toBeNull();
@@ -192,11 +245,9 @@ describe("ProjectOverview", () => {
 				{ userId: 2, username: "budi", displayName: "Budi" },
 			],
 		});
-		const managers = within(
-			screen.getByRole("region", { name: "Project managers" }),
-		);
+		const managers = within(screen.getByRole("region", { name: "Team" }));
 		expect(
-			managers.getAllByRole("listitem").map((row) => row.textContent),
+			managers.getAllByText(/^(Ada|Budi)$/).map((row) => row.textContent),
 		).toEqual(["Ada", "Budi"]);
 	});
 
@@ -213,12 +264,27 @@ describe("ProjectOverview", () => {
 			item(1, "started", [person(1, "Ada"), person(2, "Ada")]),
 			item(2, "started", [person(1, "Ada"), person(3, "Budi")]),
 		]);
-		const assignees = within(screen.getByRole("region", { name: "Assignees" }));
+		const assignees = within(screen.getByRole("region", { name: "Team" }));
 		expect(
-			assignees.getAllByRole("listitem").map((row) => row.textContent),
+			assignees.getAllByText(/^(Ada|Budi)$/).map((row) => row.textContent),
 		).toEqual(["Ada", "Ada", "Budi"]);
 	});
 
+	it("combines both roles for one user", () => {
+		show({ managers: [{ userId: 1, username: "ada", displayName: "Ada" }] }, [
+			item(1, "started", [person(1, "Ada")]),
+		]);
+		expect(screen.getAllByText("Ada")).toHaveLength(1);
+		expect(screen.getByText("Project manager · Assignee")).toBeTruthy();
+	});
+	it("cancels to the latest server description", () => {
+		const view = show({ canManage: true, description: "Old" });
+		fireEvent.change(editDescription(), { target: { value: "Draft" } });
+		view.rerender(element({ canManage: true, description: "Updated" }));
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen.getByText("Updated")).toBeTruthy();
+		expect(apiMock.updateTrackerProject).not.toHaveBeenCalled();
+	});
 	it("says when nobody is assigned", () => {
 		show({}, [item(1, "started", [])]);
 		expect(screen.getByText("No one is assigned yet.")).toBeTruthy();
@@ -251,8 +317,19 @@ describe("ProjectOverview", () => {
 	});
 
 	it("draws rollup progress and does not count a second way", () => {
-		const items = [item(1, "completed"), item(2, "started")];
+		const items = [
+			item(1, "completed"),
+			item(2, "started"),
+			item(3, "canceled"),
+			{
+				...item(4, "started"),
+				parent: { id: 2, key: "CA-2", title: "Parent" },
+			},
+		];
 		show({}, items);
+		expect(screen.getByText("1 In progress")).toBeTruthy();
+		expect(screen.queryByText("0 Not started")).toBeNull();
+		expect(screen.getByText("1 of 2 tasks completed")).toBeTruthy();
 		const result = rollup(items);
 		if (result.kind !== "percent") throw new Error("expected a percent");
 		expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe(
@@ -270,9 +347,20 @@ describe("ProjectOverview", () => {
 		expect(screen.getByText("No description yet.")).toBeTruthy();
 	});
 
-	it("gives a manager an empty description box instead of the empty state", () => {
+	it("exposes the current description and focuses the editor on demand", () => {
+		show({ canManage: true, description: "Launch the store" });
+		expect(
+			screen.getByRole("button", {
+				name: "Edit description",
+				description: "Launch the store",
+			}),
+		).toBeTruthy();
+		expect(editDescription()).toBe(document.activeElement);
+	});
+	it("opens an empty editor only on request", () => {
 		show({ canManage: true });
-		expect(descriptionBox().value).toBe("");
+		expect(screen.queryByRole("textbox")).toBeNull();
+		expect(editDescription().value).toBe("");
 		expect(screen.queryByText("No description yet.")).toBeNull();
 		expect(screen.queryByText("Ship it")).toBeNull();
 	});
@@ -285,7 +373,7 @@ describe("ProjectOverview", () => {
 		});
 		apiMock.updateTrackerProject.mockResolvedValue(saved);
 		const view = show({ canManage: true, description: "" });
-		fireEvent.change(descriptionBox(), { target: { value: "  hi  " } });
+		fireEvent.change(editDescription(), { target: { value: "  hi  " } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		expect(apiMock.updateTrackerProject).toHaveBeenCalledWith(7, 1, {
 			name: "Project",
@@ -293,13 +381,13 @@ describe("ProjectOverview", () => {
 			description: "  hi  ",
 		});
 		await vi.waitFor(() => {
-			expect(descriptionBox().value).toBe("hi");
+			expect(screen.getByText("hi")).toBeTruthy();
 		});
 		expect(callbacks.onSaved).toHaveBeenCalledWith(saved);
 		view.rerender(
 			element({ canManage: true, description: "Later", version: 3 }),
 		);
-		expect(descriptionBox().value).toBe("Later");
+		expect(editDescription().value).toBe("Later");
 	});
 
 	it("sends an empty description when the box is cleared", async () => {
@@ -307,7 +395,7 @@ describe("ProjectOverview", () => {
 			project({ canManage: true, description: "", version: 2 }),
 		);
 		show({ canManage: true, description: "Keep" });
-		fireEvent.change(descriptionBox(), { target: { value: "" } });
+		fireEvent.change(editDescription(), { target: { value: "" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		expect(apiMock.updateTrackerProject).toHaveBeenCalledWith(7, 1, {
 			name: "Project",
@@ -319,7 +407,7 @@ describe("ProjectOverview", () => {
 	it("leaves the typed text when the save is rejected", async () => {
 		apiMock.updateTrackerProject.mockRejectedValue(new Error("offline"));
 		show({ canManage: true, description: "Keep" });
-		fireEvent.change(descriptionBox(), { target: { value: "Mine" } });
+		fireEvent.change(editDescription(), { target: { value: "Mine" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		await vi.waitFor(() => {
 			expect(callbacks.showToast).toHaveBeenCalledWith(
@@ -333,7 +421,7 @@ describe("ProjectOverview", () => {
 
 	it("does not save without a workspace", () => {
 		show({ canManage: true, description: "Keep" }, [item(1, "started")], null);
-		fireEvent.change(descriptionBox(), { target: { value: "Next" } });
+		fireEvent.change(editDescription(), { target: { value: "Next" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		expect(apiMock.updateTrackerProject).not.toHaveBeenCalled();
 	});
@@ -343,7 +431,7 @@ describe("ProjectOverview", () => {
 			new ApiError("conflict", 409, "version_conflict"),
 		);
 		const view = show({ canManage: true, description: "Hello" });
-		fireEvent.change(descriptionBox(), { target: { value: "Mine" } });
+		fireEvent.change(editDescription(), { target: { value: "Mine" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		await vi.waitFor(() => {
 			expect(callbacks.showToast).toHaveBeenCalledWith(
@@ -365,6 +453,7 @@ describe("ProjectOverview", () => {
 			new ApiError("no", 403, "forbidden"),
 		);
 		show({ canManage: true, description: "Keep" });
+		editDescription();
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		await vi.waitFor(() => {
 			expect(callbacks.onRefusal).toHaveBeenCalled();
@@ -378,7 +467,7 @@ describe("ProjectOverview", () => {
 			new ApiError("description must be 10000 characters or less", 400),
 		);
 		show({ canManage: true, description: "Keep" });
-		fireEvent.change(descriptionBox(), { target: { value: "Way too long" } });
+		fireEvent.change(editDescription(), { target: { value: "Way too long" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		await vi.waitFor(() => {
 			expect(callbacks.showToast).toHaveBeenCalledWith(
@@ -393,6 +482,7 @@ describe("ProjectOverview", () => {
 	it("ignores a second click while the first save is in flight", () => {
 		apiMock.updateTrackerProject.mockReturnValue(new Promise(() => {}));
 		show({ canManage: true, description: "Keep" });
+		editDescription();
 		const save = screen.getByRole("button", { name: "Save description" });
 		fireEvent.click(save);
 		fireEvent.click(save);
@@ -408,7 +498,7 @@ describe("ProjectOverview", () => {
 				}),
 		);
 		const view = show({ canManage: true, description: "Old" });
-		fireEvent.change(descriptionBox(), { target: { value: "Typed" } });
+		fireEvent.change(editDescription(), { target: { value: "Typed" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		view.rerender(element({ id: 2, canManage: true, description: "Other" }));
 		resolveSave(
@@ -417,7 +507,7 @@ describe("ProjectOverview", () => {
 		await vi.waitFor(() => {
 			expect(callbacks.onSaved).toHaveBeenCalled();
 		});
-		expect(descriptionBox().value).toBe("Other");
+		expect(editDescription().value).toBe("Other");
 	});
 
 	it("keeps typing that happened while the save was in flight", async () => {
@@ -429,7 +519,7 @@ describe("ProjectOverview", () => {
 				}),
 		);
 		show({ canManage: true, description: "Hello" });
-		fireEvent.change(descriptionBox(), { target: { value: "Hello!" } });
+		fireEvent.change(editDescription(), { target: { value: "Hello!" } });
 		fireEvent.click(screen.getByRole("button", { name: "Save description" }));
 		fireEvent.change(descriptionBox(), { target: { value: "Hello!!" } });
 		resolveSave(
@@ -443,6 +533,7 @@ describe("ProjectOverview", () => {
 
 	it("follows a new description when the box was not edited", () => {
 		const view = show({ canManage: true, description: "Hello" });
+		editDescription();
 		view.rerender(element({ canManage: true, description: "There" }));
 		expect(descriptionBox().value).toBe("There");
 	});
@@ -455,10 +546,23 @@ describe("ProjectOverview", () => {
 	it("summarizes an epic from its own items and links to Planning", () => {
 		const own = { ...item(1, "completed"), epicId: 4 };
 		const other = { ...item(2, "started"), epicId: 9 };
-		show({}, [own, other], 7, [makeEpic({ id: 4, title: "Checkout" })]);
+		show({}, [own, other], 7, [
+			makeEpic({ id: 4, title: "Checkout", state: "in_progress" }),
+		]);
 		const region = screen.getByRole("region", { name: "Epics" });
-		const link = within(region).getByRole("link", { name: "CA-4 Checkout" });
+		const toggle = within(region).getByRole("button", {
+			name: "CA-4 Checkout",
+		});
+		fireEvent.click(toggle);
+		expect(
+			screen
+				.getByRole("link", { name: /Workspace Rename/ })
+				.getAttribute("href"),
+		).toBe("/projects/1?view=overview&task=CA-1");
+		const link = within(region).getByRole("link", { name: "Open in Planning" });
 		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning&epic=4$/);
+		expect(within(region).getByText("In progress")).toBeTruthy();
+		expect(within(region).getByText("1 of 1 task done")).toBeTruthy();
 		const result = rollup([own]);
 		if (result.kind !== "percent") throw new Error("expected a percent");
 		expect(
@@ -550,13 +654,34 @@ describe("ProjectOverview", () => {
 		expect(region.textContent).not.toContain("–");
 	});
 
+	it("distinguishes canceled work from an empty running sprint", async () => {
+		apiMock.getSprintProgress.mockResolvedValue({
+			...sprintReport(),
+			progress: { eligible: 0, completed: 0, percent: null },
+		});
+		show(
+			{ sprintsEnabled: true },
+			[{ ...item(1, "canceled"), sprintId: 61 }],
+			7,
+			[],
+			[cycle[0]],
+		);
+		expect(
+			await within(screen.getByRole("region", { name: "Sprints" })).findByText(
+				"No active work",
+			),
+		).toBeTruthy();
+	});
 	it("shows the running sprint report and hides a null effort", async () => {
 		const sprint = makeSprint({ id: 61, state: "running", version: 3 });
 		apiMock.getSprintProgress.mockResolvedValue(sprintReport());
 		show({ sprintsEnabled: true }, [item(1, "started")], 7, [], [sprint]);
 		expect(await screen.findByText("5 days left")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: sprint.name }));
 		expect(
-			screen.getByRole("link", { name: sprint.name }).getAttribute("href"),
+			screen
+				.getByRole("link", { name: "Open in Planning" })
+				.getAttribute("href"),
 		).toBe("/projects/1?view=planning");
 		expect(screen.getByRole("region", { name: "Sprints" })).toBeTruthy();
 		expect(apiMock.getSprintProgress).toHaveBeenCalledWith(7, 61);
@@ -565,25 +690,138 @@ describe("ProjectOverview", () => {
 		expect(apiMock.getSprintTrends).not.toHaveBeenCalled();
 	});
 
-	it("shows estimated effort from the running sprint report", async () => {
+	it("keeps detailed effort and commitment in Planning", async () => {
 		const sprint = makeSprint({ id: 61, state: "running" });
 		apiMock.getSprintProgress.mockResolvedValue(sprintReport(knownEffort));
 		show({ sprintsEnabled: true }, [item(1, "started")], 7, [], [sprint]);
-		expect(await screen.findByText(/Estimated effort done/)).toBeTruthy();
+		expect(await screen.findByText("2 of 3 tasks done")).toBeTruthy();
+		expect(
+			screen.queryByText(/Estimated effort done|Committed at start/),
+		).toBeNull();
+		expect(
+			within(screen.getByRole("region", { name: "Sprints" }))
+				.getByRole("progressbar")
+				.getAttribute("aria-valuenow"),
+		).toBe("66");
 	});
 
+	it("shows the nearest scheduled sprint before undated ones and folds history", async () => {
+		apiMock.getSprintProgress.mockResolvedValue(sprintReport());
+		show(
+			{ sprintsEnabled: true },
+			[],
+			7,
+			[],
+			[
+				makeSprint({
+					id: 98,
+					name: "Later",
+					state: "planned",
+					startDate: "2027-02-01",
+				}),
+				...cycle.map((s) => ({ ...s, startDate: null })),
+				makeSprint({
+					id: 99,
+					name: "First",
+					state: "planned",
+					startDate: "2027-01-01",
+				}),
+			],
+		);
+		expect(await screen.findByText("5 days left")).toBeTruthy();
+		expect(screen.getByText("Active")).toBeTruthy();
+		expect(screen.getByText("First").closest("details")).toBeNull();
+		expect(screen.getByText("Next").closest("details")?.open).toBe(false);
+		expect(screen.getByText("Done").closest("details")?.open).toBe(false);
+	});
+	it("keeps open epics first and makes the sixth accessible", () => {
+		show(
+			{},
+			[],
+			7,
+			Array.from({ length: 6 }, (_, i) =>
+				makeEpic({
+					id: i + 1,
+					title: "Epic " + i,
+					state: i === 0 ? "done" : "planned",
+				}),
+			),
+		);
+		expect(screen.getByText(/Epic 5$/).closest("details")).toBeNull();
+		const more = screen.getByText("More epics (1)");
+		fireEvent.click(more);
+		expect(screen.getByText(/Epic 0$/).closest("details")?.open).toBe(true);
+	});
+	it("expands only parent tasks and stays on Overview", async () => {
+		show(
+			{ sprintsEnabled: true },
+			[
+				{ ...item(1, "started"), sprintId: 62 },
+				{
+					...item(2, "started"),
+					sprintId: 62,
+					title: "Nested",
+					parent: { id: 1, key: "CA-1", title: "Parent" },
+				},
+			],
+			7,
+			[],
+			[cycle[1]],
+		);
+		const toggle = screen.getByRole("button", { name: "Next" });
+		expect(screen.queryByText("Workspace Rename")).toBeNull();
+		fireEvent.click(toggle);
+		expect(screen.queryByText("Nested")).toBeNull();
+		const link = screen.getByRole("link", { name: /Workspace Rename/ });
+		expect(link.getAttribute("href")).toBe(
+			"/projects/1?view=overview&task=CA-1",
+		);
+		fireEvent.click(link);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Close drawer" }),
+		);
+		await vi.waitFor(() =>
+			expect(screen.queryByText("Close drawer")).toBeNull(),
+		);
+		const reopened = screen.getByRole("button", { name: "Next" });
+		expect(reopened.getAttribute("aria-expanded")).toBe("true");
+		fireEvent.click(reopened);
+		expect(screen.queryByText("Workspace Rename")).toBeNull();
+	});
+	it("loads history on demand and retries without linking keyless tasks", async () => {
+		apiMock.getSprintHistory
+			.mockRejectedValueOnce(new Error("offline"))
+			.mockResolvedValueOnce({
+				tasks: [{ id: 91, title: "Old task", key: null, outcome: "completed" }],
+			});
+		show({}, [], 7, [], cycle);
+		fireEvent.click(screen.getByText("Sprint history (1)"));
+		expect(apiMock.getSprintHistory).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		fireEvent.click(await screen.findByText("Try again"));
+		expect((await screen.findByText("Old task")).closest("a")).toBeNull();
+		expect(apiMock.getSprintHistory).toHaveBeenCalledWith(7, 60);
+	});
 	it("links a planned sprint to planning without loading a report", () => {
 		const sprint = makeSprint({ id: 62, name: "Next", state: "planned" });
 		show({ sprintsEnabled: true }, [item(1, "started")], 7, [], [sprint]);
-		const link = screen.getByRole("link", { name: "Next" });
+		fireEvent.click(screen.getByRole("button", { name: "Next" }));
+		const link = screen.getByRole("link", { name: "Open in Planning" });
 		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
+		expect(link.getAttribute("title")).toBe("Open in Planning");
+		expect(link.textContent).toBe("");
+		expect(link.querySelector("svg")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Next" }));
+		expect(screen.queryByRole("link", { name: "Open in Planning" })).toBeNull();
 		expect(apiMock.getSprintProgress).not.toHaveBeenCalled();
 	});
 
 	it("links an ended sprint to planning while planning is on", () => {
 		const sprint = makeSprint({ id: 60, name: "Done", state: "ended" });
 		show({ sprintsEnabled: true }, [item(1, "started")], 7, [], [sprint]);
-		const link = screen.getByRole("link", { name: "Done" });
+		fireEvent.click(screen.getByText("Sprint history (1)"));
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		const link = screen.getByRole("link", { name: "Open in Planning" });
 		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
 		expect(apiMock.getSprintProgress).not.toHaveBeenCalled();
 	});
@@ -591,9 +829,11 @@ describe("ProjectOverview", () => {
 	it("keeps ended sprint links when planning is off and hides the rest", () => {
 		show({ sprintsEnabled: false }, [item(1, "started")], 7, [], cycle);
 		expect(screen.queryByText("5 days left")).toBeNull();
-		expect(screen.queryByRole("link", { name: "Next" })).toBeNull();
-		expect(screen.queryByRole("link", { name: "Now" })).toBeNull();
-		const link = screen.getByRole("link", { name: "Done" });
+		expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Now" })).toBeNull();
+		fireEvent.click(screen.getByText("Sprint history (1)"));
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		const link = screen.getByRole("link", { name: "Open in Planning" });
 		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
 		expect(apiMock.getSprintProgress).not.toHaveBeenCalled();
 	});
@@ -619,8 +859,10 @@ describe("ProjectOverview", () => {
 	it("treats a missing sprint-planning flag as off", () => {
 		show({}, [item(1, "started")], 7, [], cycle);
 		expect(screen.queryByText("5 days left")).toBeNull();
-		expect(screen.queryByRole("link", { name: "Next" })).toBeNull();
-		const link = screen.getByRole("link", { name: "Done" });
+		expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+		fireEvent.click(screen.getByText("Sprint history (1)"));
+		fireEvent.click(screen.getByRole("button", { name: "Done" }));
+		const link = screen.getByRole("link", { name: "Open in Planning" });
 		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
 		expect(apiMock.getSprintProgress).not.toHaveBeenCalled();
 	});

@@ -1582,7 +1582,10 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			const reports = await screen.findByRole("region", {
 				name: "Project reports",
 			});
-			expect(await within(reports).findByText("2 in progress")).toBeTruthy();
+			expect(
+				(await within(reports).findByText("In progress now")).nextElementSibling
+					?.textContent,
+			).toBe("2");
 		} finally {
 			workload.mockRestore();
 		}
@@ -1612,18 +1615,22 @@ describe("TrackerProjectPage Board view (#480)", () => {
 		]);
 		render(<TrackerProjectPage />, ["/projects/1?view=overview&epic=40"]);
 		expect(
-			await screen.findByRole("textbox", { name: "Description" }),
+			await screen.findByRole("button", { name: "Edit description" }),
 		).toBeTruthy();
 		expect(screen.queryByText("No description yet.")).toBeNull();
 		expect(screen.getByText("Kept")).toBeTruthy();
 		expect(screen.getByText("Ada")).toBeTruthy();
 		expect(screen.queryByTestId("phase-Persiapan")).toBeNull();
-		const epicLink = await screen.findByRole("link", { name: /Checkout/ });
+		fireEvent.click(await screen.findByRole("button", { name: /Checkout/ }));
+		const epicLink = screen.getByRole("link", { name: "Open in Planning" });
 		expect(epicLink.getAttribute("href") ?? "").toMatch(
 			/\?view=planning&epic=40$/,
 		);
 		expect(screen.getByRole("region", { name: "Phases" })).toBeTruthy();
-		const sprintLink = await screen.findByRole("link", { name: "Parked" });
+		fireEvent.click(await screen.findByRole("button", { name: "Parked" }));
+		const sprintLink = within(
+			screen.getByRole("region", { name: "Sprints" }),
+		).getByRole("link", { name: "Open in Planning" });
 		expect(sprintLink.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
 	});
 

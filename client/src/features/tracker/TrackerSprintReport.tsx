@@ -108,6 +108,8 @@ export function TrackerSprintReport({
 	}
 	if (!report) return null;
 	const { remaining, overdueBy } = report.days;
+	const timeLeft =
+		overdueBy > 0 ? `Overdue by ${days(overdueBy)}` : `${days(remaining)} left`;
 	return (
 		<div className="mt-2 flex flex-col gap-2 border-line border-t pt-2">
 			<TrackerSprintHealth
@@ -115,9 +117,7 @@ export function TrackerSprintReport({
 				donePercent={report.progress.percent}
 			/>
 			<p className="font-semibold text-content text-sm tabular-nums">
-				{overdueBy > 0
-					? `Overdue by ${days(overdueBy)}`
-					: `${days(remaining)} left`}
+				{timeLeft}
 			</p>
 			<Progress progress={report.progress} />
 			<Commitment commitment={report.commitment} />

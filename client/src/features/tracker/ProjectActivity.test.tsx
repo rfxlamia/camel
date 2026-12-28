@@ -1,4 +1,11 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiMock } from "../../shared/apiMock.test-support";
 import { ProjectActivity } from "./ProjectActivity";
@@ -31,7 +38,7 @@ afterEach(() => {
 });
 
 describe("ProjectActivity", () => {
-	it("lists events in the returned order, with a title or the raw type", async () => {
+	it("lists events in the returned order, with readable descriptions", async () => {
 		apiMock.getProjectActivity.mockResolvedValue({
 			events: [renamed, ship],
 		});
@@ -39,7 +46,7 @@ describe("ProjectActivity", () => {
 
 		const rows = await screen.findAllByRole("listitem");
 		expect(rows.map((row) => row.textContent)).toEqual([
-			expect.stringContaining("tracker_project_updated"),
+			expect.stringContaining("updated the project"),
 			expect.stringContaining("Ship"),
 		]);
 		expect(rows[0]?.textContent).not.toContain("Ship");
@@ -51,6 +58,80 @@ describe("ProjectActivity", () => {
 		).not.toMatch(/health|rollup|burndown|baseline/i);
 	});
 
+	it("opens available tasks over Overview and describes the change", async () => {
+		apiMock.getProjectActivity.mockResolvedValue({
+			events: [
+				{ ...ship, changed: ["assignees", "dueDate"] },
+				{ ...ship, id: 2, type: "move", fromColumn: "Ready", toColumn: "Done" },
+				{
+					...renamed,
+					id: 3,
+					type: "tracker_sprint_started",
+					sprintName: "Launch",
+				},
+			],
+		});
+		render(
+			<MemoryRouter initialEntries={["/projects/4?view=overview"]}>
+				<ProjectActivity
+					items={[{ id: 4, key: "CA-4" }]}
+					workspaceId={7}
+					projectId={4}
+				/>
+			</MemoryRouter>,
+		);
+		const rows = await screen.findAllByRole("listitem");
+		expect(rows[0].textContent).toContain(
+			"Ada changed the assignees and due date of Ship",
+		);
+		expect(rows[1].textContent).toContain("moved Ship from Ready to Done");
+		expect(rows[2].textContent).toContain("started sprint Launch");
+		expect(screen.getAllByRole("link")[0].getAttribute("href")).toBe(
+			"/projects/4?view=overview&task=CA-4",
+		);
+	});
+	it("keeps redacted or unavailable tasks unlinked and hides unknown event codes", async () => {
+		apiMock.getProjectActivity.mockResolvedValue({
+			events: [
+				{ ...ship, cardTitle: null, type: "tracker_item_deleted" },
+				{ ...ship, id: 2, cardId: 7, type: "new_event_code" },
+			],
+		});
+		render(
+			<ProjectActivity
+				items={[{ id: 4, key: "CA-4" }]}
+				workspaceId={7}
+				projectId={4}
+			/>,
+		);
+		const rows = await screen.findAllByRole("listitem");
+		expect(rows[0].textContent).toContain("deleted a task");
+		expect(rows[1].textContent).not.toContain("new_event_code");
+		expect(screen.queryByRole("link")).toBeNull();
+	});
+	it("shows five by default, expands, collapses and resets for a new project", async () => {
+		apiMock.getProjectActivity.mockResolvedValue({
+			events: Array.from({ length: 7 }, (_, id) => ({ ...ship, id })),
+		});
+		const view = render(<ProjectActivity workspaceId={7} projectId={4} />);
+		expect(await screen.findAllByRole("listitem")).toHaveLength(5);
+		fireEvent.click(screen.getByText("Show more (2)"));
+		expect(screen.getAllByRole("listitem")).toHaveLength(7);
+		fireEvent.click(screen.getByText("Show less"));
+		expect(screen.getAllByRole("listitem")).toHaveLength(5);
+		fireEvent.click(screen.getByText("Show more (2)"));
+		view.rerender(<ProjectActivity workspaceId={7} projectId={5} />);
+		expect(await screen.findAllByRole("listitem")).toHaveLength(5);
+	});
+	it("keeps a redacted Epic distinct from a task", async () => {
+		apiMock.getProjectActivity.mockResolvedValue({
+			events: [{ ...ship, type: "tracker_epic_deleted", cardTitle: null }],
+		});
+		render(<ProjectActivity workspaceId={7} projectId={4} />);
+		const row = await screen.findByRole("listitem");
+		expect(row.textContent).toContain("Ada deleted an epic");
+		expect(row.textContent).not.toContain("a task");
+	});
 	it("shows No activity yet when the list is empty", async () => {
 		apiMock.getProjectActivity.mockResolvedValue({ events: [] });
 		render(<ProjectActivity workspaceId={7} projectId={4} />);
