@@ -155,16 +155,13 @@ it("uses dashboard week, current WIP and only this project’s workload", async 
 		(await screen.findByText("Tasks completed")).nextElementSibling
 			?.textContent,
 	).toBe("5");
-	expect(
-		screen.getByText(/5 tasks completed in the last 7 days, compared with 1/),
-	).toBeTruthy();
+	expect(screen.getByText("4 more than prior week")).toBeTruthy();
 	expect(screen.getByText("2d")).toBeTruthy();
 	expect(screen.getByText("3h")).toBeTruthy();
 	expect(screen.getByText("3")).toBeTruthy();
-	expect(screen.getByText("4 open · 2 in progress")).toBeTruthy();
+	expect(screen.getByText("4 open")).toBeTruthy();
 	const items = screen.getByText("Project items (1)");
-	expect(items.closest("details")?.open).toBe(false);
-	fireEvent.click(screen.getByText("Show tasks").closest("summary")!);
+	expect(items.closest("details")).toBeNull();
 	expect(
 		screen.getByRole("link", { name: /Workspace Rename/ }).getAttribute("href"),
 	).toBe("/?task=CA-1");
@@ -186,12 +183,12 @@ it("ignores late results after changing projects", async () => {
 	vi.mocked(workloadApi.get).mockReturnValueOnce(late);
 	const page = render(view());
 	page.rerender(view(2));
-	expect(await screen.findByText("95 open · 5 in progress")).toBeTruthy();
+	expect(await screen.findByText("95 open")).toBeTruthy();
 	await act(async () => {
 		resolve({ members: [], unassigned: 0 });
 		await late;
 	});
-	expect(screen.getByText("95 open · 5 in progress")).toBeTruthy();
+	expect(screen.getByText("95 open")).toBeTruthy();
 });
 const running = makeSprint({ id: 4, name: "Launch", state: "running" });
 it("shows project delivery and schedule without sprint prompts", async () => {
@@ -206,9 +203,7 @@ it("shows project delivery and schedule without sprint prompts", async () => {
 	expect(
 		screen.getByRole("button", { name: "Save schedule snapshot" }),
 	).toBeTruthy();
-	expect(
-		screen.getByRole("link", { name: "Timeline" }).getAttribute("href"),
-	).toBe("/?view=timeline");
+	expect(screen.queryByRole("link", { name: "Timeline" })).toBeNull();
 	expect(screen.queryByText("Planning")).toBeNull();
 	expect(api.getSprintProgress).not.toHaveBeenCalled();
 });
@@ -256,9 +251,7 @@ it("uses the running report and burndown without workspace capacity", async () =
 	expect(screen.getByText("Time elapsed")).toBeTruthy();
 	expect(screen.getByText("1 task remaining")).toBeTruthy();
 	expect(screen.getByText("Remaining work")).toBeTruthy();
-	expect(
-		screen.getByText(/Committed at start: 2 tasks/).closest("details"),
-	).toBeNull();
+	expect(screen.queryByText(/Committed at start/)).toBeNull();
 	expect(await screen.findByText(/remaining at the start/)).toBeTruthy();
 	expect(api.getSprintBurndown).toHaveBeenCalledWith(7, 4);
 	expect(screen.queryByText("Capacity until the sprint ends")).toBeNull();
@@ -300,7 +293,7 @@ it("retains ended sprint and baseline records by id with planning off", async ()
 	const ended = trends.sprints.map((s) => ({ ...s, id: s.id + 4 }));
 	vi.mocked(api.getSprintTrends).mockResolvedValue({
 		...trends,
-		sprints: ended,
+		sprints: [...ended].reverse(),
 	});
 	render(
 		view(1, false, [
@@ -315,8 +308,9 @@ it("retains ended sprint and baseline records by id with planning off", async ()
 			),
 		]),
 	);
-	const history = screen.getByText("Sprint history (4)");
-	expect(history.closest("details")).toBeNull();
+	expect(
+		await screen.findByRole("button", { name: /Sprint 1.*4 tasks done/ }),
+	).toBeTruthy();
 	fireEvent.click(await screen.findByRole("button", { name: /Sprint 1/ }));
 	expect((await screen.findAllByText("Deleted item")).length).toBe(2);
 	expect(api.getSprintProgress).not.toHaveBeenCalled();
@@ -348,7 +342,7 @@ it("refreshes WIP and workload after an item-only deletion", async () => {
 		</MemoryRouter>
 	);
 	const { rerender } = render(page([item]));
-	expect(await screen.findByText("4 open · 2 in progress")).toBeTruthy();
+	expect(await screen.findByText("4 open")).toBeTruthy();
 	vi.mocked(api.getMetrics).mockResolvedValue({
 		wipCount: 0,
 		throughput: 0,
@@ -494,7 +488,7 @@ it("keeps daily figures available before a sprint has a trend", async () => {
 		days: taskBurndown.days.slice(0, 1),
 	});
 	render(view(1, true, [running]));
-	expect(await screen.findByText(/after two days of data/)).toBeTruthy();
+	expect(await screen.findByText("Today")).toBeTruthy();
 	expect(screen.getByText("Show daily figures")).toBeTruthy();
 });
 
@@ -546,4 +540,15 @@ it("labels an end-only schedule and hides saving for viewers", async () => {
 	expect(
 		screen.queryByRole("button", { name: "Save schedule snapshot" }),
 	).toBeNull();
+});
+it("keeps early endings visible when trends fail", async () => {
+	vi.mocked(api.getSprintTrends).mockRejectedValue(new Error());
+	vi.mocked(api.getSprintBurndown).mockResolvedValue({
+		...taskBurndown,
+		endedEarly: true,
+	});
+	render(view(1, true, [makeSprint({ id: 2, name: "Pilot", state: "ended" })]));
+	await screen.findByText(/Couldn't load the sprint trends/);
+	fireEvent.click(screen.getByRole("button", { name: /Pilot/ }));
+	expect(await screen.findByText(/Ended early, planned/)).toBeTruthy();
 });

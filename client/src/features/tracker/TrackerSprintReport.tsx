@@ -143,14 +143,14 @@ export function TrackerSprintReport({
 	const timeLeft =
 		overdueBy > 0 ? `Overdue by ${days(overdueBy)}` : `${days(remaining)} left`;
 	if (reportView) {
-		const { health, progress } = report;
+		const { health, progress, commitment, effort } = report;
 		const { label, tone } = SPRINT_HEALTH[health.state];
 		return (
-			<div className="mt-1 grid gap-4">
-				<p className="text-label">
-					{dates && `${dates} · `}
-					{timeLeft}
-				</p>
+			<div className="mt-1 grid gap-3">
+				<div className="flex flex-wrap items-center gap-x-4 text-label">
+					<span>{dates}</span>
+					<strong className="font-semibold text-strong">{timeLeft}</strong>
+				</div>
 				<div className="flex flex-wrap items-center gap-2">
 					<span className={`rounded-sm px-2 py-1 font-semibold ${tone}`}>
 						<span className="sr-only">Sprint health: </span>
@@ -165,14 +165,6 @@ export function TrackerSprintReport({
 						</span>
 					)}
 				</div>
-				{progress.percent !== null &&
-					health.timePercent > progress.percent &&
-					health.openTasks > 0 && (
-						<p className="text-content">
-							The sprint is {health.timePercent}% through its schedule, with{" "}
-							{progress.percent}% of tasks complete.
-						</p>
-					)}
 				{health.overloaded.length > 0 && (
 					<p className="text-label wrap-anywhere">
 						Overloaded: {health.overloaded.join(", ")}
@@ -190,12 +182,28 @@ export function TrackerSprintReport({
 						color="bg-success-500"
 					/>
 				)}
-				<div className="space-y-1 [&>p]:text-sm">
-					<Commitment commitment={report.commitment} />
-					{report.effort && progress.eligible > 0 && (
-						<Effort effort={report.effort} />
-					)}
-				</div>
+				{commitment.added || commitment.removed || commitment.canceled ? (
+					<p className="text-label">
+						{[
+							`${commitment.completed} of ${commitment.committed} original tasks done`,
+							commitment.added && `${commitment.added} added`,
+							commitment.removed && `${commitment.removed} removed`,
+							commitment.canceled && `${commitment.canceled} canceled`,
+						]
+							.filter(Boolean)
+							.join(", ")}
+					</p>
+				) : null}
+				{effort &&
+					progress.eligible > 0 &&
+					(effort.totalMinutes === null ? (
+						<p className="text-label">
+							{effort.missing}{" "}
+							{effort.missing === 1 ? "task needs" : "tasks need"} an estimate
+						</p>
+					) : (
+						<Effort effort={effort} />
+					))}
 			</div>
 		);
 	}

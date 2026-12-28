@@ -5,8 +5,12 @@ import { buttonSecondaryClass, tagClass } from "../../shared/atomClasses";
 import { describeEndedEstimate, describeEndedTotal } from "./estimateTime";
 import { TrackerBurndown } from "./TrackerBurndown";
 import { plannedDates } from "./TrackerSprintSection";
-import { TrackerSprintTrends } from "./TrackerSprintTrends";
-import type { SprintHistory, SprintHistoryTask } from "./trackerSprintApi";
+import { doneTime, TrackerSprintTrends } from "./TrackerSprintTrends";
+import type {
+	SprintHistory,
+	SprintHistoryTask,
+	TrendSprint,
+} from "./trackerSprintApi";
 import type { TrackerSprint } from "./trackerTypes";
 
 const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
@@ -26,12 +30,16 @@ function outcome(task: SprintHistoryTask): string {
 }
 
 function EndedSprint({
+	result,
+	time,
 	reportView,
 	workspaceId,
 	sprint,
 }: {
 	workspaceId: number;
 	sprint: TrackerSprint;
+	result?: TrendSprint;
+	time: boolean;
 	reportView: boolean;
 }) {
 	const bodyId = useId();
@@ -56,7 +64,13 @@ function EndedSprint({
 	};
 
 	return (
-		<li className="rounded-lg border border-line bg-surface shadow-sm">
+		<li
+			className={
+				reportView
+					? "rounded-md bg-subtle [&>button]:gap-x-4 [&>button]:py-4 [&>button:hover]:bg-cat-lavender-100 [&_dl]:text-sm"
+					: "rounded-lg border border-line bg-surface shadow-sm"
+			}
+		>
 			<button
 				type="button"
 				aria-expanded={open}
@@ -75,6 +89,28 @@ function EndedSprint({
 				<span className="text-muted text-xs tabular-nums">
 					Ended {format(sprint.endedAt, day)}
 				</span>
+				{result && (
+					<>
+						{result.endedEarly && (
+							<span className="font-medium text-cat-peach-700">
+								Ended early
+							</span>
+						)}
+						<span className="ml-auto flex flex-wrap items-center gap-x-4 tabular-nums">
+							<strong className="text-cat-mint-700">
+								{result.completed} {result.completed === 1 ? "task" : "tasks"}{" "}
+								done
+							</strong>
+							{time && (
+								<span className="text-label">
+									{result.effort
+										? `Estimated effort ${doneTime(result.effort)}`
+										: "No estimate"}
+								</span>
+							)}
+						</span>
+					</>
+				)}
 			</button>
 			{open && (
 				<div id={bodyId} className="border-line border-t px-3 py-3 md:px-4">
@@ -101,6 +137,7 @@ function EndedSprint({
 					</dl>
 					<div className="mt-3">
 						<TrackerBurndown
+							earlyLabelShown={result?.endedEarly}
 							reportView={reportView}
 							workspaceId={workspaceId}
 							sprintId={sprint.id}
@@ -197,10 +234,12 @@ export function TrackerEndedSprints({
 	const headingId = useId();
 	const ended = sprints.filter((sprint) => sprint.state === "ended");
 	if (ended.length === 0) return null;
-	const history = (
+	const history = (results: TrendSprint[] = [], time = false) => (
 		<ul className="flex flex-col gap-3">
 			{ended.map((sprint) => (
 				<EndedSprint
+					result={results.find((r) => r.id === sprint.id)}
+					time={time}
 					reportView={reportView}
 					key={sprint.id}
 					workspaceId={workspaceId}
@@ -229,22 +268,13 @@ export function TrackerEndedSprints({
 				{reportView ? "Sprint performance" : "Ended sprints"}
 			</h2>
 			<TrackerSprintTrends
-				reportView={reportView}
+				renderHistory={reportView ? history : undefined}
 				workspaceId={workspaceId}
 				projectId={ended[0].projectId}
 				endedIds={ended.map(({ id }) => id).join(",")}
 				estimatesOn={estimatesOn}
 			/>
-			{reportView ? (
-				<div className="[&_li]:shadow-none [&>ul>li]:border-0 [&>ul>li>button]:px-0 [&>ul>li>button:hover]:bg-neutral-50 [&_span]:text-sm">
-					<h3 className="py-2 font-medium text-label">
-						Sprint history ({ended.length})
-					</h3>
-					{history}
-				</div>
-			) : (
-				history
-			)}
+			{!reportView && history()}
 		</section>
 	);
 }

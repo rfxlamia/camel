@@ -1,5 +1,5 @@
 // #413: the burndown of one sprint, closed until asked for.
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Table2 } from "lucide-react";
 import { lazy, Suspense, useId, useState } from "react";
 import { api } from "../../api";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
@@ -10,6 +10,7 @@ import { useSprintFigures } from "./useSprintReport";
 const Chart = lazy(() => import("./TrackerBurndownChart"));
 
 type Props = {
+	earlyLabelShown?: boolean;
 	workspaceId: number;
 	sprintId: number;
 	sprintName: string;
@@ -101,10 +102,17 @@ function Table({
 	const cell = "py-1 pr-3 text-right";
 	const moved = (day: BurndownDay) => (time && day.minutes) || day.tasks;
 	return (
-		<details className="group/daily text-sm">
+		<details
+			className={
+				reportView
+					? "group/daily text-sm [&>summary]:rounded-md [&>summary]:bg-surface [&>summary]:px-3 [&>summary]:py-2 [&>summary]:shadow-sm [&>summary:hover]:shadow-md [&_table]:text-sm [&_th]:py-2"
+					: "text-sm"
+			}
+		>
 			<summary className="w-fit cursor-pointer rounded-sm font-medium text-label focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2 any-pointer-coarse:min-h-11">
 				{reportView ? (
 					<>
+						<Table2 aria-hidden size={16} className="mr-2 inline" />
 						<span className="group-open/daily:hidden">Show daily figures</span>
 						<span className="hidden group-open/daily:inline">
 							Hide daily figures
@@ -187,6 +195,7 @@ function Table({
 }
 
 export function BurndownBody({
+	earlyLabelShown,
 	workspaceId,
 	sprintId,
 	sprintName,
@@ -216,13 +225,13 @@ export function BurndownBody({
 	if (!figures) return <p className="text-muted text-sm">Loading…</p>;
 	return (
 		<div className="flex flex-col gap-2">
-			{figures.endedEarly && (
+			{!earlyLabelShown && figures.endedEarly && (
 				<p className="font-semibold text-content text-sm">
 					Ended early, planned to end {dayLabel(figures.plannedEndDate)}
 				</p>
 			)}
 			<Summary data={figures} ended={ended} reportView={reportView} />
-			{ended && figures.unit === "tasks" && (
+			{!reportView && ended && figures.unit === "tasks" && (
 				<p className="text-muted text-xs">
 					No estimates were recorded for this sprint.
 				</p>
@@ -233,13 +242,7 @@ export function BurndownBody({
 					recorded.
 				</p>
 			)}
-			{reportView && figures.days.length < 2 ? (
-				ended ? null : (
-					<p className="text-muted">
-						The chart appears after two days of data.
-					</p>
-				)
-			) : (
+			{(!reportView || figures.days.length >= 2) && (
 				<Suspense fallback={<div className="h-56" />}>
 					<Chart data={figures} sprintName={sprintName} />
 				</Suspense>

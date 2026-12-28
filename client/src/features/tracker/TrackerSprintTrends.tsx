@@ -1,5 +1,5 @@
 // #413: what the project's ended sprints finished, above their histories.
-import { lazy, Suspense, useId } from "react";
+import { lazy, type ReactNode, Suspense, useId } from "react";
 import { api } from "../../api";
 import { buttonSecondaryClass, tagClass } from "../../shared/atomClasses";
 import { dayLabel } from "./burndownModel";
@@ -12,7 +12,7 @@ const Chart = lazy(() => import("./TrackerTrendChart"));
 const count = (value: number, one: string) =>
 	`${value} ${value === 1 ? one : `${one}s`}`;
 
-function doneTime(effort: TrendSprint["effort"]): string {
+export function doneTime(effort: TrendSprint["effort"]): string {
 	if (!effort) return "Not recorded";
 	const { minutes, missing } = effort;
 	const known = minutes === null ? "Unknown" : formatMinutes(minutes);
@@ -131,20 +131,47 @@ export function TrackerSprintTrends({
 	projectId,
 	endedIds,
 	estimatesOn,
-	reportView = false,
+	renderHistory,
 }: {
 	workspaceId: number;
 	projectId: number;
 	/** The project's ended sprints; a new one loads the trends again. */
 	endedIds: string;
 	estimatesOn: boolean;
-	reportView?: boolean;
+	renderHistory?: (sprints: TrendSprint[], time: boolean) => ReactNode;
 }) {
-	const headingId = useId();
 	const { figures, failed, retry } = useSprintFigures(
 		() => api.getSprintTrends(workspaceId, projectId),
 		[workspaceId, projectId, endedIds, estimatesOn],
 	);
+	const time = estimatesOn && !!figures?.timeEstimatesOn;
+	return (
+		<>
+			<TrendSummary
+				figures={figures}
+				failed={failed}
+				retry={retry}
+				time={time}
+				reportView={!!renderHistory}
+			/>
+			{renderHistory?.(figures?.sprints ?? [], time)}
+		</>
+	);
+}
+function TrendSummary({
+	figures,
+	failed,
+	retry,
+	time,
+	reportView,
+}: {
+	figures: SprintTrends | null;
+	failed: boolean;
+	retry: () => void;
+	time: boolean;
+	reportView: boolean;
+}) {
+	const headingId = useId();
 	if (failed) {
 		return (
 			<div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
@@ -161,11 +188,10 @@ export function TrackerSprintTrends({
 		);
 	}
 	if (!figures) return <p className="text-muted text-sm">Loading trends…</p>;
-	if (figures.sprints.length === 0) return null;
-	// Also before the answer that follows turning estimates off.
-	const time = estimatesOn && figures.timeEstimatesOn;
+	if (!figures.sprints.length || (reportView && figures.sprints.length === 1))
+		return null;
 	const hasTime = figures.sprints.some(({ effort }) => effort?.minutes != null);
-	const compare = !reportView || figures.sprints.length > 1;
+
 	const early = figures.sprints.some((s) => s.endedEarly);
 	const showTimeChart = time && hasTime;
 	return (
@@ -173,7 +199,7 @@ export function TrackerSprintTrends({
 			aria-labelledby={headingId}
 			className={
 				reportView
-					? "flex min-w-0 flex-col gap-4 [&_table]:text-sm [&_th]:py-2.5 [&_td]:py-2.5 [&_figcaption]:text-sm [&_ul]:text-sm"
+					? "flex min-w-0 flex-col gap-4 [&_figcaption]:text-sm [&_ul]:text-sm"
 					: "flex flex-col gap-3 rounded-lg border border-line bg-surface px-3 py-3 shadow-sm md:px-4"
 			}
 		>
@@ -183,34 +209,25 @@ export function TrackerSprintTrends({
 			>
 				Sprint trends
 			</h3>
-			{compare && (
-				<Averages
-					reportView={reportView}
-					average={figures.average}
-					time={time}
-				/>
-			)}
-			{(!reportView ||
-				(early && figures.average.tasks !== null && compare)) && (
+			<Averages reportView={reportView} average={figures.average} time={time} />
+			{(!reportView || (early && figures.average.tasks !== null)) && (
 				<p className={reportView ? "text-muted text-sm" : "text-muted text-xs"}>
 					Sprints ended early are marked and left out of the averages.
 				</p>
 			)}
-			{compare && (
-				<Suspense fallback={<div className="h-48" />}>
-					<div
-						className={
-							reportView
-								? `grid grid-cols-1 gap-4 ${showTimeChart ? "@min-[54rem]/project:grid-cols-2" : ""}`
-								: "grid grid-cols-1 gap-4 lg:grid-cols-2"
-						}
-					>
-						<Chart data={figures} unit="tasks" />
-						{showTimeChart && <Chart data={figures} unit="time" />}
-					</div>
-				</Suspense>
-			)}
-			<Table data={figures} time={time} />
+			<Suspense fallback={<div className="h-48" />}>
+				<div
+					className={
+						reportView
+							? `grid grid-cols-1 gap-4 ${showTimeChart ? "@min-[54rem]/project:grid-cols-2" : ""}`
+							: "grid grid-cols-1 gap-4 lg:grid-cols-2"
+					}
+				>
+					<Chart data={figures} unit="tasks" />
+					{showTimeChart && <Chart data={figures} unit="time" />}
+				</div>
+			</Suspense>
+			{!reportView && <Table data={figures} time={time} />}
 		</section>
 	);
 }

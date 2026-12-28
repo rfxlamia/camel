@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { Activity, CircleCheck, Clock, Info, Timer } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { api } from "../../api";
 import { linkClass } from "../../shared/atomClasses";
@@ -138,9 +138,10 @@ export function FlowAndWorkload({ workspaceId, project, items }: Props) {
 		);
 	const { week, wip, members } = data;
 	const previous = data.weeks.at(-2);
+	const delta = week && previous ? week.throughput - previous.throughput : null;
 	return (
 		<>
-			<section className="min-w-0 rounded-lg bg-subtle p-5">
+			<section className="min-w-0 rounded-lg bg-surface p-5 shadow-md">
 				<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
 					<h2>
 						Performance{" "}
@@ -150,40 +151,57 @@ export function FlowAndWorkload({ workspaceId, project, items }: Props) {
 					</h2>
 					<MetricHelp />
 				</div>
-				{week && previous && (
-					<p className="mb-4 text-base font-medium text-strong">
-						{week.throughput} {week.throughput === 1 ? "task" : "tasks"}{" "}
-						completed in the last 7 days, compared with {previous.throughput} in
-						the previous 7 days.
-					</p>
-				)}
 				<dl className="grid grid-cols-2 gap-x-4 gap-y-5 @min-[50rem]/project:grid-cols-4">
 					{(
 						[
-							["Tasks completed", week?.throughput, "Throughput"],
+							[
+								"Tasks completed",
+								week?.throughput,
+								CircleCheck,
+								"bg-cat-mint-100 text-cat-mint-700",
+							],
 							[
 								"Avg. time to complete",
 								duration(week?.avgLeadTimeMs),
-								"Lead time · Created to completed",
+								Clock,
+								"bg-cat-peach-100 text-cat-peach-700",
 							],
 							[
 								"Avg. time after starting",
 								duration(week?.avgCycleTimeMs),
-								"Cycle time · First started to completed",
+								Timer,
+								"bg-cat-sky-100 text-cat-sky-700",
 							],
-							["In progress now", wip, "Work in progress (WIP)"],
+							[
+								"In progress now",
+								wip,
+								Activity,
+								"bg-cat-lavender-100 text-cat-lavender-700",
+							],
 						] as const
-					).map(([label, value, hint]) => (
-						<div key={label} className="flex min-w-0 flex-col">
-							<dt
-								title={hint}
-								className="mb-auto text-sm font-medium text-neutral-700"
-							>
+					).map(([label, value, Icon, tone]) => (
+						<div
+							key={label}
+							className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0"
+						>
+							<dt className="text-sm text-label">
+								<Icon
+									aria-hidden
+									size={30}
+									className={`mb-2 rounded-sm p-1.5 ${tone}`}
+								/>
 								{label}
 							</dt>
 							<dd className="mt-1 text-[2rem] font-semibold leading-10 tracking-tight tabular-nums wrap-anywhere">
 								{value ?? "—"}
 							</dd>
+							{label === "Tasks completed" && delta !== null && (
+								<dd className="mt-1 text-sm text-label">
+									{delta === 0
+										? "Same as prior week"
+										: `${Math.abs(delta)} ${delta > 0 ? "more" : "fewer"} than prior week`}
+								</dd>
+							)}
 						</div>
 					))}
 				</dl>

@@ -94,14 +94,14 @@ export function TeamWorkload({ workspaceId, projectId, members }: Props) {
 							In progress
 						</span>
 						<span className="flex items-center gap-2">
-							<i className="size-2 rounded-full bg-neutral-300" />
+							<i className="size-2 rounded-full bg-cat-lavender-200" />
 							Not started
 						</span>
 					</div>
 					<ul>
 						{members.map((m) => {
 							const open = selected === m.id;
-							const counts = `${m.open} open · ${m.inProgress} in progress`;
+							const counts = `${m.open} open, ${m.inProgress} in progress`;
 							return (
 								<li key={m.id}>
 									<button
@@ -117,10 +117,10 @@ export function TeamWorkload({ workspaceId, projectId, members }: Props) {
 												{m.name}
 											</span>
 										</span>
-										<span className="grid min-w-0 flex-1 items-center gap-x-3 gap-y-1.5 @min-[24rem]/member:grid-cols-[1fr_12rem]">
+										<span className="grid min-w-0 flex-1 items-center gap-x-3 gap-y-1.5 @min-[24rem]/member:grid-cols-[1fr_10rem]">
 											<span className="min-w-0">
 												<span
-													className="block h-2 overflow-hidden rounded-full bg-neutral-300"
+													className="block h-3 overflow-hidden rounded-full bg-cat-lavender-200"
 													style={{ width: `${(100 * m.open) / maxOpen}%` }}
 												>
 													<span
@@ -131,8 +131,11 @@ export function TeamWorkload({ workspaceId, projectId, members }: Props) {
 													/>
 												</span>
 											</span>
-											<span className="text-sm tabular-nums @min-[24rem]/member:text-right">
-												{counts}
+											<span className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm tabular-nums">
+												<strong className="font-semibold">{m.open} open</strong>
+												<span className="text-label">
+													{m.inProgress} in progress
+												</span>
 											</span>
 										</span>
 										<ChevronRight

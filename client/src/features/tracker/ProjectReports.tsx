@@ -35,16 +35,15 @@ export function ProjectReports({
 		? sprints.sprints.find((s) => s.state === "running")
 		: undefined;
 	const progress = rollup(items);
-	const hasHistory = sprints.sprints.some((s) => s.state === "ended");
 	return (
 		<section
 			aria-label="Project reports"
-			className="mx-auto col-span-full grid w-full max-w-[88rem] min-w-0 grid-cols-1 gap-4 px-4 pt-3 pb-8 text-content text-sm md:px-6 @min-[54rem]/project:grid-cols-[minmax(0,1fr)_minmax(0,2.3fr)] [&_h2]:font-semibold [&_h2]:text-[1.125rem] [&_h2]:tracking-tight [&_summary]:list-none [&_summary::-webkit-details-marker]:hidden [&_summary]:text-primary-700 [&_summary:hover]:underline [&_summary]:underline-offset-4 [&_button:active]:opacity-70"
+			className="mx-auto col-span-full grid w-full max-w-[88rem] min-w-0 grid-cols-1 gap-4 px-4 pt-3 pb-8 text-content text-sm md:px-6 @min-[54rem]/project:grid-cols-[minmax(0,1fr)_minmax(0,2.3fr)] [&_h2]:font-semibold [&_h2]:text-[1.125rem] [&_h2]:tracking-tight [&_summary]:list-none [&_summary::-webkit-details-marker]:hidden [&_summary]:text-primary-700 [&_button:active]:opacity-70"
 		>
-			<section className="flex flex-wrap items-center justify-center gap-4 rounded-lg bg-cat-mint-100 p-5">
+			<section className="flex flex-wrap items-center justify-center gap-4 rounded-lg bg-hero text-white shadow-glow p-6">
 				{progress.kind === "percent" && (
 					<div
-						className="relative grid size-24 place-items-center font-bold text-[1.25rem] tracking-tight text-cat-mint-700 tabular-nums"
+						className="relative grid size-24 place-items-center font-bold text-[1.25rem] tracking-tight text-white tabular-nums"
 						role="progressbar"
 						aria-label="Project completion"
 						aria-valuenow={Math.round(progress.ratio * 100)}
@@ -61,7 +60,7 @@ export function ProjectReports({
 								cy="50"
 								r="44"
 								stroke="currentColor"
-								opacity=".12"
+								opacity=".24"
 							/>
 							<circle
 								cx="50"
@@ -77,18 +76,13 @@ export function ProjectReports({
 				)}
 				<div className="min-w-0 flex-1 basis-24">
 					<h2>Delivery</h2>
-					<p className="mt-1 mb-2">
+					<p className="mt-1">
 						{progress.kind === "percent"
 							? `${progress.completed} of ${progress.total} ${progress.total === 1 ? "task" : "tasks"} complete`
 							: progress.kind === "no-tasks"
 								? "No tasks"
 								: "No active work"}
 					</p>
-					{(project.sprintsEnabled || hasHistory) && (
-						<Link className={linkClass} to="?view=planning">
-							Planning
-						</Link>
-					)}
 				</div>
 			</section>
 			<FlowAndWorkload
@@ -115,10 +109,10 @@ export function ProjectReports({
 				{running && (
 					<div
 						key={running.id}
-						className="grid min-w-0 grid-cols-1 gap-5 rounded-lg bg-subtle p-5 @min-[54rem]/project:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+						className="grid min-w-0 grid-cols-1 gap-6 rounded-xl bg-cat-lavender-100 p-6 @min-[54rem]/project:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
 					>
 						<section className="min-w-0">
-							<h3 className="mb-2 font-medium text-label text-sm">
+							<h3 className="mb-3 font-semibold text-cat-lavender-700 text-base">
 								Current sprint
 							</h3>
 							<p className="font-semibold text-[1.5rem] leading-tight tracking-tight wrap-anywhere">
@@ -134,7 +128,7 @@ export function ProjectReports({
 							/>
 						</section>
 						<section className="min-w-0">
-							<h3 className="mb-2 font-medium text-label text-sm">
+							<h3 className="mb-3 font-semibold text-cat-lavender-700 text-base">
 								Remaining work
 							</h3>
 							<BurndownBody
@@ -158,9 +152,6 @@ export function ProjectReports({
 			<section className="col-span-full min-w-0 rounded-lg border border-line p-5">
 				<div className="mb-3 flex items-center justify-between gap-2">
 					<h2 className="font-semibold text-strong">Schedule</h2>
-					<Link className={linkClass} to="?view=timeline">
-						Timeline
-					</Link>
 				</div>
 				<dl className="mb-3 flex flex-wrap gap-x-8 gap-y-2">
 					{[
@@ -186,23 +177,17 @@ export function ProjectReports({
 					onReload={data.loadData}
 				/>
 			</section>
-			<section className="col-span-full min-w-0 rounded-lg bg-subtle p-5">
+			<section className="col-span-full min-w-0 rounded-lg border border-line p-5">
 				{items.length === 0 ? (
 					<p className="text-muted">No items in this project yet.</p>
 				) : (
-					<details className="group/items" key={project.id}>
-						<summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 font-medium">
-							<span className="text-[1.125rem] text-strong font-semibold">
-								Project items ({items.length})
-							</span>
-							<span className="group-open/items:hidden">Show tasks</span>
-							<span className="hidden group-open/items:inline">Hide tasks</span>
-						</summary>
+					<>
+						<h2>Project items ({items.length})</h2>
 						<ul className="mt-3 divide-y divide-line">
 							{items.map((item) => (
 								<li key={item.id}>
 									<Link
-										className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm px-2 py-3 hover:bg-surface"
+										className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm px-2 py-3 hover:bg-subtle"
 										{...taskLink(taskPath(item.key))}
 									>
 										<span className="text-muted">{item.key}</span>
@@ -231,7 +216,7 @@ export function ProjectReports({
 								</li>
 							))}
 						</ul>
-					</details>
+					</>
 				)}
 			</section>
 		</section>
