@@ -1,8 +1,9 @@
 import { Link } from "react-router";
 import { linkClass } from "../../shared/atomClasses";
-import { formatDueRange } from "../../shared/boardViewUtils";
+import { formatDueDate, formatDueRange } from "../../shared/boardViewUtils";
 import { taskPath, useTaskLink } from "../../shared/taskLink";
 import { rollup } from "../../shared/trackerRollup";
+import { UserAvatar } from "../../shared/UserAvatar";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { FlowAndWorkload } from "./ReportPerformance";
 import { TrackerBaselines } from "./TrackerBaselines";
@@ -119,46 +120,72 @@ export function ProjectReports({
 						Timeline
 					</Link>
 				</div>
-				<p className="mb-3">
-					{formatDueRange(project.startDate, project.endDate) ??
-						"No project dates set."}
-				</p>
-				<div className="-mx-4 md:-mx-6">
-					<TrackerBaselines
-						key={project.id}
-						workspaceId={workspaceId}
-						project={project}
-						itemsByPhase={data.itemsByPhase}
-						onReload={data.loadData}
-					/>
-				</div>
+				<dl className="mb-3 flex flex-wrap gap-x-8 gap-y-2">
+					{[
+						["Start date", project.startDate],
+						["End date", project.endDate],
+					].map(([label, date]) => (
+						<div key={label} className="flex items-baseline gap-2">
+							<dt className="text-muted">{label}</dt>
+							<dd className="font-medium">
+								{date
+									? `${formatDueDate(date)}, ${date.slice(0, 4)}`
+									: "Not set"}
+							</dd>
+						</div>
+					))}
+				</dl>
+				<TrackerBaselines
+					reportView
+					key={project.id}
+					workspaceId={workspaceId}
+					project={project}
+					itemsByPhase={data.itemsByPhase}
+					onReload={data.loadData}
+				/>
 			</section>
-			<section className="col-span-full border-t border-line pt-5">
-				<h2 className="mb-3 font-semibold text-strong">Project items</h2>
+			<section className="col-span-full min-w-0 border-t border-line pt-5">
 				{items.length === 0 ? (
 					<p className="text-muted">No items in this project yet.</p>
 				) : (
-					<ul className="divide-y divide-line">
-						{items.map((item) => (
-							<li
-								key={item.id}
-								className="flex flex-wrap justify-between gap-2 py-2"
-							>
-								<Link
-									className={`${linkClass} wrap-anywhere`}
-									{...taskLink(taskPath(item.key))}
-								>
-									{item.key} {item.title}
-								</Link>
-								<span className="text-muted">
-									{item.assignees
-										.map((person) => person.displayName)
-										.join(", ")}{" "}
-									{item.status.name}
-								</span>
-							</li>
-						))}
-					</ul>
+					<details key={project.id}>
+						<summary className="w-fit cursor-pointer font-semibold text-strong text-[1.125rem]">
+							Project items ({items.length})
+						</summary>
+						<ul className="mt-3 divide-y divide-line">
+							{items.map((item) => (
+								<li key={item.id}>
+									<Link
+										className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 hover:bg-subtle"
+										{...taskLink(taskPath(item.key))}
+									>
+										<span className="text-muted">{item.key}</span>
+										<span className="min-w-0 flex-1 basis-48 font-medium wrap-anywhere">
+											{item.title}
+										</span>
+										<span className="text-label wrap-anywhere">
+											{item.status.name}
+										</span>
+										<span className="flex min-w-0 flex-wrap gap-1">
+											{item.assignees.length === 0 ? (
+												<span className="text-muted">Unassigned</span>
+											) : (
+												item.assignees.map((person) => (
+													<span key={person.id} title={person.displayName}>
+														<UserAvatar
+															userId={person.id}
+															name={person.displayName}
+															size={24}
+														/>
+													</span>
+												))
+											)}
+										</span>
+									</Link>
+								</li>
+							))}
+						</ul>
+					</details>
 				)}
 			</section>
 		</section>

@@ -21,7 +21,7 @@ export function useProjectBaselines(
 	workspaceId: number,
 	project: TrackerProject,
 ) {
-	const { rows, failed, change } = useProjectRows(
+	const { rows, loaded, failed, change } = useProjectRows(
 		workspaceId,
 		project,
 		fetchBaselines,
@@ -40,5 +40,5 @@ export function useProjectBaselines(
 		() => [...rows].sort((a, b) => b.id - a.id),
 		[rows],
 	);
-	return { baselines, failed, save };
+	return { baselines, loaded, failed, save };
 }

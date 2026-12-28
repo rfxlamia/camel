@@ -158,6 +158,9 @@ it("uses dashboard week, current WIP and only this project’s workload", async 
 	expect(screen.getByText("3h")).toBeTruthy();
 	expect(screen.getByText("3")).toBeTruthy();
 	expect(screen.getByText("4 open · 2 in progress")).toBeTruthy();
+	const items = screen.getByText("Project items (1)");
+	expect(items.closest("details")?.open).toBe(false);
+	fireEvent.click(items);
 	expect(
 		screen.getByRole("link", { name: /Workspace Rename/ }).getAttribute("href"),
 	).toBe("/?task=CA-1");
@@ -190,6 +193,10 @@ const running = makeSprint({ id: 4, name: "Launch", state: "running" });
 it("shows project delivery and schedule without sprint prompts", async () => {
 	render(view());
 	expect(await screen.findByText("Delivery")).toBeTruthy();
+	expect(await screen.findByText("No schedule snapshots yet.")).toBeTruthy();
+	expect(
+		screen.getByRole("button", { name: "Save schedule snapshot" }),
+	).toBeTruthy();
 	expect(
 		screen.getByRole("link", { name: "Timeline" }).getAttribute("href"),
 	).toBe("/?view=timeline");
@@ -309,9 +316,9 @@ it("retains ended sprint and baseline records by id with planning off", async ()
 	expect(screen.getByText("Sprint performance")).toBeTruthy();
 	expect(await screen.findByText("Tasks done per sprint")).toBeTruthy();
 	expect(screen.getByText(/Average over 3 sprints/)).toBeTruthy();
-	fireEvent.click(screen.getByRole("button", { name: "Timeline options" }));
+	expect(api.getTrackerBaseline).not.toHaveBeenCalled();
 	fireEvent.change(
-		await screen.findByRole("combobox", { name: "Compare with" }),
+		await screen.findByRole("combobox", { name: "Compare schedule with" }),
 		{ target: { value: "1" } },
 	);
 	expect(await screen.findByText("DW-8 Deleted item")).toBeTruthy();
@@ -502,4 +509,34 @@ it("shows a single early sprint without a misleading trend or average", async ()
 	expect(
 		screen.getByRole("region", { name: "Sprint performance" }).textContent,
 	).not.toMatch(/average/i);
+});
+
+it("labels an end-only schedule and hides saving for viewers", async () => {
+	render(
+		<MemoryRouter>
+			<ProjectReports
+				sprints={{ sprints: [], loaded: true, failed: false, reload: vi.fn() }}
+				data={{
+					project: makeProject({
+						id: 1,
+						endDate: "2027-01-03",
+						canManage: false,
+					}),
+					projectItems: [],
+					itemsByPhase: new Map(),
+					loadData: vi.fn(),
+				}}
+			/>
+		</MemoryRouter>,
+	);
+	expect(await screen.findByText("No schedule snapshots yet.")).toBeTruthy();
+	expect(screen.getByText("Start date").nextElementSibling?.textContent).toBe(
+		"Not set",
+	);
+	expect(screen.getByText("End date").nextElementSibling?.textContent).toBe(
+		"Jan 3, 2027",
+	);
+	expect(
+		screen.queryByRole("button", { name: "Save schedule snapshot" }),
+	).toBeNull();
 });
