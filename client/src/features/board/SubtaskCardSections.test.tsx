@@ -126,7 +126,7 @@ describe("SubtaskCardSections", () => {
 			/>,
 		);
 		const region = await screen.findByRole("region", { name: "Comments" });
-		const comment = within(region).getByRole("textbox");
+		const comment = await within(region).findByRole("textbox");
 		fireEvent.change(comment, { target: { value: "Almost" } });
 		expect(onCommentDraft).toHaveBeenLastCalledWith(true);
 		fireEvent.change(comment, { target: { value: "" } });

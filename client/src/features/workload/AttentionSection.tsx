@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { WorkloadItemRow } from "./WorkloadMemberItems";
 import { workloadApi } from "./workloadApi";
@@ -41,7 +41,8 @@ export function AttentionSection({ workspaceId, refreshKey }: Props) {
 	}, [workspaceId, refreshKey, retryCount]);
 
 	// New results can remove the focused control: keep focus in the section.
-	useEffect(() => {
+	// Before paint, so focus never rests on the page in between.
+	useLayoutEffect(() => {
 		if (loading || !hadFocus.current) return;
 		hadFocus.current = false;
 		if (document.activeElement === document.body) sectionRef.current?.focus();
