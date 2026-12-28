@@ -7,7 +7,7 @@ import { SprintDetailPopover } from "./SprintDetailPopover";
 import { SprintTasksList } from "./SprintTasksList";
 import { TrackerBurndown } from "./TrackerBurndown";
 import { plannedDates } from "./TrackerSprintSection";
-import { doneTime, TrackerSprintTrends } from "./TrackerSprintTrends";
+import { doneTime } from "./TrackerSprintTrends";
 import type { SprintHistory, TrendSprint } from "./trackerSprintApi";
 import type { TrackerSprint } from "./trackerTypes";
 
