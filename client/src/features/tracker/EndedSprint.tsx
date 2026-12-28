@@ -60,7 +60,7 @@ export function EndedSprint({
 		<li
 			className={
 				reportView
-					? "[&>button]:gap-x-4 [&>button]:py-3 [&>button:hover]:bg-subtle [&>button]:px-0 [&>div]:border-0 [&>div]:pt-0 [&>button>span]:text-sm [&_dl]:text-sm"
+					? "[&>button]:gap-x-4 [&>button]:py-2 [&>button:hover]:bg-subtle [&>button]:px-0 [&>div]:border-0 [&>div]:pt-0 [&>button>span]:text-sm [&_dl]:text-sm"
 					: "rounded-lg border border-line bg-surface shadow-sm"
 			}
 		>

@@ -164,8 +164,10 @@ export function ProjectReports({
 					</section>
 				)}
 			</FlowAndWorkload>
-			<div className="grid min-w-0 gap-4 @min-[54rem]/project:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-				{changes && <div className={reportCard}>{changes}</div>}
+			<div className="grid min-w-0 gap-4 @min-[54rem]/project:grid-cols-2">
+				{changes && (
+					<div className={`${reportCard} flex flex-col`}>{changes}</div>
+				)}
 				<div className={`${reportCard} empty:hidden`}>
 					<TrackerEndedSprints
 						reportView

@@ -1,175 +1,149 @@
-import { dayLabel, figure } from "./burndownModel";
-import {
-	MAX_ROWS,
-	visibleRows,
-	type WorkloadRow,
-	workloadRows,
-} from "./dailyWorkloadRows";
-import { ScrollPopover } from "./ScrollPopover";
+import { ArcGauge } from "./ArcGauge";
+import { figure } from "./burndownModel";
 import type { SprintBurndown } from "./trackerSprintApi";
 
-const changes = [
-	["added", 1],
-	["reopened", 1],
-	["completed", -1],
-	["removed", -1],
-	["canceled", -1],
-	["reestimated", 1],
-] as const;
 const tasks = (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`;
-const sign = (n: number) => (n > 0 ? "+" : "−");
-const missing = (n: number | null) =>
-	n ? ` (${tasks(n)} not fully estimated)` : "";
-const rowClass =
-	"grid grid-cols-[7rem_minmax(0,1fr)_auto] items-baseline gap-x-4 border-b border-line py-3.5 last:border-0";
 
-function Row({ data, row }: { data: SprintBurndown; row: WorkloadRow }) {
-	const { days, start, unit } = data;
-	const time = unit === "time";
-	const amount = (n: number) => (time ? figure(n, unit) : tasks(n));
-	const first = days[row.from];
-	const lastDay = days[row.to];
-	const prev = days[row.from - 1];
-	const before = time
-		? (prev?.minutes?.remaining ?? start.minutes ?? 0)
-		: (prev?.tasks.remaining ?? start.remaining);
-	const current = lastDay.minutes ?? lastDay.tasks;
-	const count = row.to - row.from + 1;
-	const remaining = (
-		<div className="text-right">
-			<strong className="text-sm font-medium text-label">
-				{amount(current.remaining)} remaining
-			</strong>
-			{lastDay.unestimated ? (
-				<span className="block text-xs text-label">
-					{missing(lastDay.unestimated)}
-				</span>
-			) : null}
-		</div>
-	);
-	if (count > 1) {
-		const done = first.minutes ?? first.tasks;
-		const completed =
-			time && !done.completed
-				? tasks(first.tasks.completed)
-				: figure(done.completed, unit);
-		return (
-			<li className={rowClass}>
-				<span className="text-sm text-label">
-					<time dateTime={first.date}>{dayLabel(first.date)}</time>
-					{" – "}
-					<time dateTime={lastDay.date}>{dayLabel(lastDay.date)}</time>
-				</span>
-				<div>
-					<span className="text-sm text-label">
-						{done.completed > 0 || first.tasks.completed > 0
-							? `−${completed} completed per day`
-							: "No changes"}
-					</span>
-					<span className="block text-sm text-label">
-						{count} days
-						{done.completed > 0 || first.tasks.completed > 0
-							? ", no scope change"
-							: ""}
-					</span>
-				</div>
-				{remaining}
-			</li>
-		);
-	}
-	const day = first;
-	const today = day.minutes ?? day.tasks;
-	// The log may include both reopening and removing the same task.
-	const delta = today.remaining - before;
-	const events = changes.filter(([key]) => today[key] || day.tasks[key]);
-	const active =
-		events.length > 0 ||
-		(prev?.unestimated ?? start.unestimated) !== day.unestimated ||
-		delta !== 0;
-	return (
-		<li className={rowClass}>
-			<time dateTime={day.date} className="text-sm text-label">
-				{dayLabel(day.date)}
-			</time>
-			<div>
-				<span
-					className={`text-base font-semibold ${delta > 0 ? "text-cat-peach-700" : active ? "text-content" : "text-label"}`}
-				>
-					{delta
-						? `${sign(delta)}${amount(Math.abs(delta))} net`
-						: active
-							? "No net change"
-							: "No changes"}
-				</span>
-				{events.length > 0 && (
-					<div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-sm text-label">
-						{events.map(([key, direction]) => {
-							const value = today[key] * direction;
-							const taskCount = day.tasks[key];
-							return (
-								<span key={key}>
-									{" "}
-									{sign(value || direction)}
-									{value ? figure(Math.abs(value), unit) : tasks(taskCount)}{" "}
-									{key === "reestimated" ? "re-estimated" : key}
-									{time &&
-										value !== 0 &&
-										taskCount > 0 &&
-										` (${tasks(taskCount)})`}
-								</span>
-							);
-						})}
-					</div>
-				)}
-			</div>
-			{remaining}
-		</li>
-	);
+type Kind = "added" | "completed" | "removed";
+const KINDS: { key: Kind; label: string; color: string }[] = [
+	{ key: "added", label: "Added", color: "var(--chart-throughput)" },
+	{ key: "completed", label: "Completed", color: "var(--chart-wip)" },
+	{ key: "removed", label: "Removed", color: "var(--chart-lead-time)" },
+];
+
+/** What the whole sprint added, finished and took out, in tasks or in time. */
+function totals(data: SprintBurndown) {
+	const sum = (pick: "minutes" | "tasks") => {
+		const out = { added: 0, completed: 0, removed: 0 };
+		const counts = {
+			added: 0,
+			reopened: 0,
+			completed: 0,
+			removed: 0,
+			canceled: 0,
+		};
+		for (const day of data.days) {
+			const m = (pick === "minutes" ? day.minutes : day.tasks) ?? day.tasks;
+			out.added += m.added + m.reopened + Math.max(0, m.reestimated);
+			out.completed += m.completed;
+			out.removed += m.removed + m.canceled + Math.max(0, -m.reestimated);
+			counts.added += day.tasks.added;
+			counts.reopened += day.tasks.reopened;
+			counts.completed += day.tasks.completed;
+			counts.removed += day.tasks.removed;
+			counts.canceled += day.tasks.canceled;
+		}
+		return { out, counts };
+	};
+	const time = data.unit === "time" ? sum("minutes") : null;
+	// A sprint measured in time still counts tasks when no minutes moved.
+	const timed = !!time && Object.values(time.out).some((n) => n > 0);
+	const { out, counts } = timed && time ? time : sum("tasks");
+	const first = timed ? (data.start.minutes ?? 0) : data.start.remaining;
+	const last = data.days.at(-1);
+	const left = last
+		? timed
+			? (last.minutes ?? last.tasks).remaining
+			: last.tasks.remaining
+		: first;
+	return { out, counts, timed, net: left - first };
 }
 
-/** Every day, one row each, in a panel that scrolls instead of growing the page. */
-function AllDays({ data }: { data: SprintBurndown }) {
-	const total = data.days.length;
-	return (
-		<div className="mt-2">
-			<ScrollPopover
-				triggerText={`View all ${total} days`}
-				triggerLabel={`View all ${total} days of workload changes`}
-				dialogLabel="All daily workload changes"
-			>
-				<ol aria-label="All daily workload changes">
-					{data.days.map((day, i) => (
-						<Row key={day.date} data={data} row={{ from: i, to: i }} />
-					))}
-				</ol>
-			</ScrollPopover>
-		</div>
-	);
-}
+const show = (n: number, timed: boolean) =>
+	timed ? figure(n, "time") : String(n);
 
 export function DailyWorkloadChanges({ data }: { data: SprintBurndown }) {
-	const { start, unit } = data;
-	const time = unit === "time";
-	const rows = workloadRows(data);
+	const { out, counts, timed, net } = totals(data);
+	const unestimated = data.days.at(-1)?.unestimated ?? data.start.unestimated;
+	const total = out.added + out.completed + out.removed;
+	const breakdown: Record<Kind, string> = {
+		added: `${tasks(counts.added)} added, ${tasks(counts.reopened)} reopened`,
+		completed: `${tasks(counts.completed)} completed`,
+		removed: `${tasks(counts.removed)} removed, ${tasks(counts.canceled)} canceled`,
+	};
+	const netText = `${net > 0 ? "+" : net < 0 ? "−" : ""}${show(Math.abs(net), timed)}`;
 	return (
-		<section className="min-w-0 text-sm tabular-nums">
+		<section
+			aria-label="Daily workload changes"
+			className="flex min-w-0 flex-1 flex-col"
+		>
 			<h4 className="font-semibold text-strong">Daily workload changes</h4>
-			<p className="mt-0.5 text-[12px] text-label">
-				{time ? figure(start.minutes ?? 0, unit) : tasks(start.remaining)} at
-				sprint start
-				{missing(start.unestimated)}
-			</p>
-			<div aria-hidden className={`${rowClass} mt-3 border-b-2 text-label`}>
-				<span>Date</span>
-				<span>Change</span>
-				<span className="text-right">Remaining</span>
-			</div>
-			<ol aria-label="Daily workload changes">
-				{visibleRows(rows).map((row) => (
-					<Row key={data.days[row.from].date} data={data} row={row} />
-				))}
-			</ol>
-			{rows.length > MAX_ROWS && <AllDays data={data} />}
+			{total === 0 ? (
+				<p className="mt-6 text-label">No changes in this sprint yet.</p>
+			) : (
+				<div className="mt-4 flex flex-1 flex-col justify-between gap-6">
+					<div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
+						<div
+							role="img"
+							aria-label={`Net change ${netText} over ${data.days.length} days`}
+							className="relative size-64 shrink-0"
+						>
+							<ArcGauge
+								width={20}
+								arcs={KINDS.map(({ key, color }) => ({
+									key,
+									color,
+									value: out[key],
+								}))}
+							/>
+							<div className="absolute inset-0 grid place-content-center pb-4 text-center tabular-nums">
+								<strong className="text-[34px] font-semibold leading-10 text-strong">
+									{netText}
+								</strong>
+								<span className="text-label">Net change</span>
+							</div>
+						</div>
+						<ul className="grid gap-3">
+							{KINDS.map(({ key, label, color }) => (
+								<li
+									key={key}
+									title={breakdown[key]}
+									className="flex items-center gap-3 text-content"
+								>
+									<span
+										aria-hidden
+										className="size-3.5 rounded-full"
+										style={{ background: color }}
+									/>
+									{label}
+								</li>
+							))}
+						</ul>
+					</div>
+					{timed && unestimated ? (
+						<p className="text-center text-sm text-label">
+							{tasks(unestimated)} not fully estimated
+						</p>
+					) : null}
+					<ul className="grid grid-cols-3 gap-2 rounded-lg bg-subtle p-4">
+						{KINDS.map(({ key, label, color }) => (
+							<li
+								key={key}
+								title={breakdown[key]}
+								className="flex flex-col items-center gap-1 tabular-nums"
+							>
+								<div className="relative size-20">
+									<ArcGauge
+										width={24}
+										arcs={[
+											{ key, color, value: out[key] },
+											{
+												key: "rest",
+												color: "transparent",
+												value: total - out[key],
+											},
+										]}
+									/>
+									<strong className="absolute inset-0 grid place-content-center pb-1 text-lg font-semibold text-strong">
+										{show(out[key], timed)}
+									</strong>
+								</div>
+								<span className="text-label">{label}</span>
+							</li>
+						))}
+					</ul>
+				</div>
+			)}
 		</section>
 	);
 }
