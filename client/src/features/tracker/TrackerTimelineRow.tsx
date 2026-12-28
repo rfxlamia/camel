@@ -7,6 +7,7 @@ import {
 import type { DateSpan } from "../../shared/gantt/ganttDates";
 import type { getTrackerPalette } from "../../shared/trackerPalette";
 import { TimelineDatePicker } from "./TimelineDatePicker";
+import { TimelineLinkHandles } from "./TimelineLinks";
 import { lowerFirst } from "./trackerDependencyConflicts";
 import type { TimelineRow } from "./trackerTimelineModel";
 
@@ -82,6 +83,7 @@ export function TrackerTimelineRow({
 	return (
 		<GanttFeatureRow>
 			<GanttFeatureItem
+				barActions={<TimelineLinkHandles item={row.item} bar={row.bar} />}
 				id={row.item.key}
 				start={row.dates.start}
 				end={row.dates.end}

@@ -26,41 +26,51 @@
 	cursor: ew-resize;
 }
 
-.project-timeline [data-resize-edge]::after {
-	content: "";
+.timeline-link {
 	position: absolute;
 	top: 50%;
-	left: min(6px, 50%);
-	transform: translate(-50%, -50%);
+	transform: translateY(-50%);
+	width: 24px;
+	height: 28px;
+	display: grid;
+	place-items: center;
+	cursor: crosshair;
+	touch-action: none;
+	z-index: 12;
+	opacity: 0;
+}
+.timeline-link[data-side="start"] {
+	right: 100%;
+}
+.timeline-link[data-side="end"] {
+	left: 100%;
+}
+.timeline-link[data-boundary] {
+	top: 0;
+	height: 16px;
+	width: 18px;
+}
+.timeline-link[data-boundary][data-side="start"] {
+	right: auto;
+	left: 0;
+}
+.timeline-link[data-boundary][data-side="end"] {
+	left: auto;
+	right: 0;
+}
+.timeline-link span {
 	width: 12px;
 	height: 12px;
 	border: 2px solid var(--color-primary-600);
 	background: white;
 	border-radius: 50%;
-	opacity: 0;
+	pointer-events: none;
 }
-.project-timeline :is(:hover, :focus-within) > [data-resize-edge]::after {
+[data-gantt-feature]:is(:hover, :focus-within) .timeline-link,
+.timeline-link[data-choosing] {
 	opacity: 1;
 }
-
-.project-timeline [data-resize-edge="end"]::after {
-	left: auto;
-	right: min(6px, 50%);
-	transform: translate(50%, -50%);
-}
-
-@container bar (min-width: 5rem) {
-	.project-timeline .tracker-roadmap-bar > span > span {
-		padding-inline: 15px;
-	}
-}
-
-@container bar (width < 5rem) {
-	.project-timeline
-		:is(:hover, :focus-within):has(> [data-resize-edge])
-		> .tracker-roadmap-bar
-		> span
-		> span {
-		opacity: 0;
-	}
+.timeline-link:is(:hover, :focus-visible, [aria-pressed="true"]) span {
+	background: var(--color-primary-600);
+	box-shadow: 0 0 0 3px var(--color-primary-100);
 }

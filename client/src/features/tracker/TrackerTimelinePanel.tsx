@@ -4,6 +4,7 @@ import { ApiError } from "../../shared/apiRequest";
 import { GanttWindowControls, useGanttWindow } from "../../shared/gantt";
 import { dayDiff } from "../../shared/gantt/ganttDates";
 import { refusalReason } from "./projectSaveError";
+import { TimelineLinks } from "./TimelineLinks";
 import { TrackerBaselines } from "./TrackerBaselines";
 import { TrackerPhaseForm } from "./TrackerPhaseForm";
 import { TrackerTimeline } from "./TrackerTimeline";
@@ -118,18 +119,28 @@ export function TrackerTimelinePanel({
 				{empty ? (
 					<TrackerTimelineEmpty canManage={canManage} onAddTask={onAddTask} />
 				) : (
-					<TrackerTimeline
-						project={project}
-						itemsByPhase={itemsByPhase}
-						allItemsByPhase={allItemsByPhase}
-						windowStart={windowStart}
-						days={days}
-						today={today}
+					<TimelineLinks
+						key={`${project.id}:${windowStart}:${days}`}
 						links={dependencies.links}
-						onOpenItem={onOpenItem}
-						onSchedule={onSchedule}
-						onReschedule={onReschedule}
-					/>
+						add={
+							dependencies.loaded && !dependencies.error && !project.archivedAt
+								? dependencies.add
+								: undefined
+						}
+					>
+						<TrackerTimeline
+							project={project}
+							itemsByPhase={itemsByPhase}
+							allItemsByPhase={allItemsByPhase}
+							windowStart={windowStart}
+							days={days}
+							today={today}
+							links={dependencies.links}
+							onOpenItem={onOpenItem}
+							onSchedule={onSchedule}
+							onReschedule={onReschedule}
+						/>
+					</TimelineLinks>
 				)}
 			</div>
 		</>

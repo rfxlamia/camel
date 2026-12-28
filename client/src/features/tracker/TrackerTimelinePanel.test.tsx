@@ -14,11 +14,14 @@ import type { TrackerProject, WorkItem } from "./trackerTypes";
 
 const createTrackerPhase = vi.fn();
 const listTrackerDependencies = vi.fn();
+const createTrackerDependency = vi.fn();
 const listTrackerBaselines = vi.fn();
 const getTrackerBaseline = vi.fn();
 vi.mock("../../api", async () => ({
 	ApiError: (await import("../../shared/apiRequest")).ApiError,
 	api: {
+		createTrackerDependency: (...args: unknown[]) =>
+			createTrackerDependency(...args),
 		listTrackerDependencies: (...a: unknown[]) => listTrackerDependencies(...a),
 		createTrackerPhase: (...a: unknown[]) => createTrackerPhase(...a),
 		listTrackerBaselines: (...a: unknown[]) => listTrackerBaselines(...a),
@@ -205,20 +208,94 @@ describe("TrackerTimelinePanel task links (#406)", () => {
 			assignees: [],
 			status: { name: "Todo", category: "backlog" },
 		}) as unknown as WorkItem;
-	const panel = (p: TrackerProject) => (
+	const openItem = vi.fn();
+	const move = vi.fn();
+	const panel = (
+		p: TrackerProject,
+		tasks = [task(1, "2026-12-08"), task(2, "2026-12-10")],
+	) => (
 		<TrackerTimelinePanel
+			onOpenItem={openItem}
+			onReschedule={move}
 			workspaceId={7}
 			project={p}
-			itemsByPhase={
-				new Map([[null, [task(1, "2026-12-08"), task(2, "2026-12-10")]]])
-			}
+			itemsByPhase={new Map([[null, tasks]])}
 			onReload={vi.fn()}
 			onAddTask={vi.fn()}
 		/>
 	);
 	const list = () => screen.queryByRole("list", { name: "Task links" });
 
-	beforeEach(() => {});
+	function handle(task: number, side = "Blocks") {
+		return screen.findByRole("button", { name: `${side}: T-${task}` });
+	}
+
+	it.each([
+		["Blocks", 1, 2],
+		["Blocked by", 2, 1],
+	] as const)("creates a %s link by dragging onto a bar", async (side, predecessorId, successorId) => {
+		render(panel(project));
+		const start = await handle(1, side);
+		const target = screen.getByRole("button", { name: /T-2 Item 2:/ });
+		const hit = vi.spyOn(document, "elementFromPoint").mockReturnValue(target);
+		try {
+			fireEvent.pointerDown(start, { pointerId: 1, button: 0, clientX: 20 });
+			fireEvent.pointerMove(start, { pointerId: 1, clientX: 100 });
+			expect(screen.getByTestId("link-preview")).toBeTruthy();
+			fireEvent.pointerUp(start, { pointerId: 1, clientX: 100 });
+			await waitFor(() =>
+				expect(createTrackerDependency).toHaveBeenCalledWith(7, 3, {
+					predecessorId,
+					successorId,
+				}),
+			);
+			expect(listTrackerDependencies).toHaveBeenCalledTimes(2);
+			expect(openItem).not.toHaveBeenCalled();
+			expect(move).not.toHaveBeenCalled();
+		} finally {
+			hit.mockRestore();
+		}
+	});
+	it("cancels a drag and ignores self links and duplicates", async () => {
+		listTrackerDependencies.mockResolvedValue({
+			dependencies: [{ predecessorId: 1, successorId: 2 }],
+		});
+		render(panel(project));
+		const a = await handle(1);
+		fireEvent.pointerDown(a, { pointerId: 1, button: 0 });
+		fireEvent.pointerMove(a, { pointerId: 1, clientX: 100 });
+		expect(screen.getByTestId("link-preview")).toBeTruthy();
+		fireEvent.keyDown(a, { key: "Escape" });
+		expect(screen.queryByTestId("link-preview")).toBeNull();
+		fireEvent.pointerUp(a, { pointerId: 1 });
+		expect(screen.queryByTestId("link-preview")).toBeNull();
+		fireEvent.click(a);
+		fireEvent.click(a);
+		fireEvent.click(a);
+		fireEvent.click(await handle(2, "Blocked by"));
+		expect(createTrackerDependency).not.toHaveBeenCalled();
+	});
+	it("forgets the source when its bar disappears", async () => {
+		const { rerender } = render(panel(project));
+		fireEvent.click(await handle(1));
+		rerender(panel(project, [task(2, "2026-12-10")]));
+		fireEvent.click(await handle(2));
+		expect(createTrackerDependency).not.toHaveBeenCalled();
+	});
+	it("reports a refused link and lets the user retry", async () => {
+		createTrackerDependency.mockRejectedValueOnce(
+			new ApiError("This link would create a cycle.", 400),
+		);
+		render(panel(project));
+		fireEvent.click(await handle(1));
+		fireEvent.click(await handle(2, "Blocked by"));
+		expect((await screen.findByRole("alert")).textContent).toContain("cycle");
+		fireEvent.click(await handle(1));
+		fireEvent.click(await handle(2, "Blocked by"));
+		await waitFor(() =>
+			expect(createTrackerDependency).toHaveBeenCalledTimes(2),
+		);
+	});
 
 	it("loads the project's links and follows a project update", async () => {
 		listTrackerDependencies.mockResolvedValue({
@@ -239,7 +316,7 @@ describe("TrackerTimelinePanel task links (#406)", () => {
 		expect((await screen.findByRole("alert")).textContent).toBe(
 			"Couldn't load task links.",
 		);
-		expect(screen.getByRole("img", { name: /T-1 Item 1/ })).toBeTruthy();
+		expect(screen.getByRole("button", { name: /T-1 Item 1:/ })).toBeTruthy();
 	});
 });
 

@@ -81,6 +81,7 @@ export interface GanttFeatureItemProps {
 	onOpen?: () => void;
 	/** Keeps the bar in place, also inside a GanttDragArea; it still opens. */
 	locked?: boolean;
+	barActions?: ReactNode;
 	children?: ReactNode;
 }
 
@@ -102,6 +103,7 @@ export function GanttFeatureItem({
 	style,
 	onOpen,
 	locked = false,
+	barActions,
 	children,
 }: GanttFeatureItemProps) {
 	const { windowStart, days } = useGantt();
@@ -131,7 +133,11 @@ export function GanttFeatureItem({
 		);
 	}
 	return (
-		<div className="group/bar absolute z-10" style={box}>
+		<div
+			data-gantt-feature={id}
+			className="group/bar absolute z-10"
+			style={box}
+		>
 			<BarBody
 				id={id}
 				label={label}
@@ -146,6 +152,7 @@ export function GanttFeatureItem({
 				<EdgeHandle id={id} mode="start" />
 			)}
 			{canReschedule && !bar.clippedEnd && <EdgeHandle id={id} mode="end" />}
+			{barActions}
 		</div>
 	);
 }
