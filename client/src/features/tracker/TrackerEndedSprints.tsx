@@ -170,6 +170,11 @@ function EndedSprint({
 					{tasks?.length === 0 && (
 						<p className="mt-3 text-muted text-sm">This sprint had no tasks.</p>
 					)}
+					{reportView && tasks && tasks.length > 0 && (
+						<h4 className="mt-6 border-t border-line pt-4 text-sm font-semibold text-strong">
+							Sprint tasks
+						</h4>
+					)}
 					{tasks && tasks.length > 0 && (
 						<ul
 							aria-label={`Tasks of ${sprint.name}`}

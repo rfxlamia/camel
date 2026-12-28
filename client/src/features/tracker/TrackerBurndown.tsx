@@ -172,14 +172,11 @@ export function BurndownBody({
 	}
 	if (!figures) return <p className="text-muted text-sm">Loading…</p>;
 	return (
-		<div className="flex flex-col gap-2">
+		<div className={reportView ? "flex flex-col gap-2" : "flex flex-col gap-2"}>
 			{!earlyLabelShown && figures.endedEarly && (
 				<p className="font-semibold text-content text-sm">
 					Ended early, planned to end {dayLabel(figures.plannedEndDate)}
 				</p>
-			)}
-			{reportView && figures.days.length >= 2 && (
-				<h4 className="font-medium">Remaining work</h4>
 			)}
 			{!reportView && <Summary data={figures} ended={ended} />}
 			{!reportView && ended && figures.unit === "tasks" && (
@@ -193,16 +190,42 @@ export function BurndownBody({
 					recorded.
 				</p>
 			)}
-			{(!reportView || figures.days.length >= 2) && (
-				<Suspense fallback={<div className="h-56" />}>
-					<Chart data={figures} sprintName={sprintName} />
-				</Suspense>
-			)}
-			{reportView ? (
-				<DailyWorkloadChanges data={figures} />
-			) : (
-				<Table data={figures} sprintName={sprintName} />
-			)}
+			<div
+				className={reportView ? "flex flex-wrap gap-x-10 gap-y-4" : "contents"}
+			>
+				{(!reportView || figures.days.length >= 2) && (
+					<div
+						className={
+							reportView
+								? "flex min-w-0 flex-1 basis-80 flex-col gap-4"
+								: "contents"
+						}
+					>
+						{reportView && figures.days.length >= 2 && (
+							<h4 className="text-sm font-semibold text-strong">
+								Remaining work{" "}
+								<span className="ml-2 text-xs font-normal text-label">
+									{figures.unit === "time" ? "Hours" : "Tasks"}
+								</span>
+							</h4>
+						)}
+						<Suspense
+							fallback={<div className={reportView ? "h-32" : "h-56"} />}
+						>
+							<Chart
+								reportView={reportView}
+								data={figures}
+								sprintName={sprintName}
+							/>
+						</Suspense>
+					</div>
+				)}
+				{reportView ? (
+					<DailyWorkloadChanges data={figures} />
+				) : (
+					<Table data={figures} sprintName={sprintName} />
+				)}
+			</div>
 		</div>
 	);
 }

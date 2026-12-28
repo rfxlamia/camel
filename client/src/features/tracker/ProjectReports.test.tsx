@@ -261,6 +261,10 @@ it("uses the running report and burndown without workspace capacity", async () =
 	expect(await screen.findByText("1 task remaining")).toBeTruthy();
 	expect(screen.getByText("−2 tasks net")).toBeTruthy();
 	expect(await screen.findByText("Remaining work")).toBeTruthy();
+	expect(
+		await screen.findByRole("img", { name: /Remaining tasks for/ }),
+	).toBeTruthy();
+	expect(screen.queryByText(/outlined and below zero/)).toBeNull();
 	expect(screen.queryByText(/Committed at start/)).toBeNull();
 	expect(screen.queryByText(/remaining at the start/)).toBeNull();
 	expect(api.getSprintBurndown).toHaveBeenCalledWith(7, 4);
