@@ -34,7 +34,9 @@ vi.mock("../../api", () => ({
 		getMetricsHistory: vi.fn(),
 	},
 }));
-vi.mock("../workload", () => ({ workloadApi: { get: vi.fn() } }));
+vi.mock("../workload", () => ({
+	workloadApi: { get: vi.fn(), listMemberItems: vi.fn() },
+}));
 const item = makeWorkItem({ id: 4, status: backlogStatus, projectId: 1 });
 const view = (
 	id = 1,
@@ -382,4 +384,74 @@ it("distinguishes quiet weeks from missing history", async () => {
 	expect(
 		await screen.findByText("No tasks completed in the last week."),
 	).toBeTruthy();
+});
+
+it("expands avatar rows for this project only and refreshes open tasks", async () => {
+	const task = {
+		id: 1,
+		key: "CA-8",
+		source: "tracker" as const,
+		title: "Review menu",
+		projectId: 1,
+		projectName: "A",
+		status: { name: "Todo", inProgress: false },
+		priority: null,
+		dueDate: null,
+	};
+	vi.mocked(workloadApi.listMemberItems)
+		.mockResolvedValueOnce({
+			items: [task, { ...task, id: 2, projectId: 2, title: "Other project" }],
+		})
+		.mockResolvedValueOnce({ items: [] });
+	const { rerender } = render(view());
+	const button = await screen.findByRole("button", { name: /Kai, 4 open/ });
+	expect(button.querySelector("img")?.getAttribute("src")).toBe(
+		"/api/avatars/1",
+	);
+	expect(workloadApi.listMemberItems).not.toHaveBeenCalled();
+	fireEvent.click(button);
+	expect(
+		(await screen.findByRole("link", { name: /Review menu/ })).getAttribute(
+			"href",
+		),
+	).toBe("/?task=CA-8");
+	expect(workloadApi.listMemberItems).toHaveBeenCalledWith(7, 1);
+	expect(screen.queryByText("Other project")).toBeNull();
+	rerender(view(1, false, [], [{ ...item }]));
+	expect(await screen.findByText("No open tasks.")).toBeTruthy();
+	fireEvent.click(button);
+	expect(button.getAttribute("aria-expanded")).toBe("false");
+});
+it("retries a failed member request", async () => {
+	vi.mocked(workloadApi.listMemberItems)
+		.mockRejectedValueOnce(new Error("offline"))
+		.mockResolvedValueOnce({ items: [] });
+	render(view());
+	fireEvent.click(await screen.findByRole("button", { name: /Kai, 4 open/ }));
+	fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+	expect(await screen.findByText("No open tasks.")).toBeTruthy();
+});
+
+it("orders and scales workload by project open tasks, including work in progress", async () => {
+	const members = [2, 4].map((open) => ({
+		userId: open,
+		displayName: "Member " + open,
+		open,
+		inProgress: 1,
+		projects: [{ projectId: 1, name: "A", open, inProgress: 1 }],
+	}));
+	vi.mocked(workloadApi.get).mockResolvedValue({ members, unassigned: 0 });
+	render(view());
+	const rows = await screen.findAllByRole("button", { name: /Member .* open/ });
+	expect(
+		rows.map((row) =>
+			Array.from(
+				row.querySelectorAll<HTMLElement>("span[style*='width:'][style*='%']"),
+				(part) => part.style.width,
+			),
+		),
+	).toEqual([
+		["100%", "25%"],
+		["50%", "50%"],
+	]);
 });

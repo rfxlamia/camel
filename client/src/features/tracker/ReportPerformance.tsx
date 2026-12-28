@@ -4,6 +4,7 @@ import { linkClass } from "../../shared/atomClasses";
 import { formatDuration } from "../../shared/formatting";
 import { workloadApi } from "../workload";
 import { CompletionTrend } from "./CompletionTrend";
+import { TeamWorkload } from "./TeamWorkload";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 
 function duration(ms: number | null | undefined) {
@@ -34,7 +35,7 @@ async function figures(workspaceId: number, projectId: number) {
 		weeks: history.weeks,
 		week,
 		wip: metrics.wipCount ?? week?.wipCount,
-		members,
+		members: members.sort((a, b) => b.open - a.open),
 	};
 }
 type Props = {
@@ -152,26 +153,11 @@ export function FlowAndWorkload({ workspaceId, project, items }: Props) {
 				</dl>
 			</section>
 			<CompletionTrend weeks={data.weeks} />
-			<section className="min-w-0 @min-[54rem]/project:border-l @min-[54rem]/project:border-line @min-[54rem]/project:pl-8">
-				<h2 className="mb-3">Team workload</h2>
-				{members.length === 0 ? (
-					<p className="text-muted">No assigned open items.</p>
-				) : (
-					<ul>
-						{members.map((m) => (
-							<li
-								key={m.id}
-								className="flex flex-wrap justify-between gap-2 py-2"
-							>
-								<span className="wrap-anywhere">{m.name}</span>
-								<span className="tabular-nums">
-									{m.open} open · {m.inProgress} in progress
-								</span>
-							</li>
-						))}
-					</ul>
-				)}
-			</section>
+			<TeamWorkload
+				workspaceId={workspaceId}
+				projectId={project.id}
+				members={members}
+			/>
 		</>
 	);
 }
