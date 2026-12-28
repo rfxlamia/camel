@@ -6,9 +6,10 @@ import { rollup } from "../../shared/trackerRollup";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import { FlowAndWorkload } from "./ReportPerformance";
 import { TrackerBaselines } from "./TrackerBaselines";
+import { BurndownBody } from "./TrackerBurndown";
 import { TrackerEndedSprints } from "./TrackerEndedSprints";
 import TrackerProgressBar from "./TrackerProgressBar";
-import { TrackerRunningSprintFigures } from "./TrackerRunningSprintFigures";
+import { TrackerSprintReport } from "./TrackerSprintReport";
 import type { useProjectSprints } from "./useProjectSprints";
 import type { TrackerProjectData } from "./useTrackerProjectData";
 
@@ -71,15 +72,37 @@ export function ProjectReports({
 				{running && (
 					<div
 						key={running.id}
-						className="mt-4 rounded-lg border border-line p-4"
+						className="mt-6 grid min-w-0 grid-cols-1 gap-6 @min-[54rem]/project:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @min-[54rem]/project:gap-8"
 					>
-						<h3 className="font-semibold wrap-anywhere">{running.name}</h3>
-						<TrackerRunningSprintFigures
-							workspaceId={workspaceId}
-							sprint={running}
-							signals={[project, items, running.version]}
-							showCapacity={false}
-						/>
+						<section className="min-w-0">
+							<h3 className="mb-3 font-semibold text-strong text-[1.125rem]">
+								Current sprint
+							</h3>
+							<p className="font-semibold text-base wrap-anywhere">
+								{running.name}
+							</p>
+							<TrackerSprintReport
+								workspaceId={workspaceId}
+								sprintId={running.id}
+								signals={[project, items, running.version]}
+								showCapacity={false}
+								reportView
+								dates={formatDueRange(running.startDate, running.endDate)}
+							/>
+						</section>
+						<section className="min-w-0">
+							<h3 className="mb-3 font-semibold text-strong text-[1.125rem]">
+								Remaining work
+							</h3>
+							<BurndownBody
+								workspaceId={workspaceId}
+								sprintId={running.id}
+								sprintName={running.name}
+								ended={false}
+								signals={[project, items, running.version]}
+								reportView
+							/>
+						</section>
 					</div>
 				)}
 				<TrackerEndedSprints

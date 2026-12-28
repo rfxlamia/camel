@@ -3,7 +3,10 @@ import type { SprintReport } from "./trackerSprintApi";
 
 type Health = SprintReport["health"];
 
-const STATES: Record<Health["state"], { label: string; tone: string }> = {
+export const SPRINT_HEALTH: Record<
+	Health["state"],
+	{ label: string; tone: string }
+> = {
 	on_track: { label: "On track", tone: "bg-success-100 text-success-900" },
 	at_risk: { label: "At risk", tone: "bg-warning-100 text-warning-900" },
 	off_track: { label: "Off track", tone: "bg-error-100 text-error-900" },
@@ -43,7 +46,7 @@ export function TrackerSprintHealth({
 	health: Health;
 	donePercent: number | null;
 }) {
-	const { label, tone } = STATES[health.state];
+	const { label, tone } = SPRINT_HEALTH[health.state];
 	return (
 		<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
 			<span className="sr-only">Sprint health:</span>

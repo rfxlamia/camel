@@ -237,7 +237,14 @@ it("uses the running report and burndown without workspace capacity", async () =
 	render(view(1, true, [running]));
 	expect(await screen.findByText("On track")).toBeTruthy();
 	expect(screen.getByText("1 of 2 tasks done")).toBeTruthy();
-	fireEvent.click(screen.getByRole("button", { name: "Burndown of Launch" }));
+	expect(screen.getByText("Time elapsed")).toBeTruthy();
+	expect(screen.getByText("1 task remaining")).toBeTruthy();
+	expect(screen.getByText("Remaining work")).toBeTruthy();
+	fireEvent.click(screen.getByText("Sprint details"));
+	expect(
+		screen.getByText(/Committed at start: 2 tasks/).closest("details")?.open,
+	).toBe(true);
+	expect(await screen.findByText(/remaining at the start/)).toBeTruthy();
 	expect(api.getSprintBurndown).toHaveBeenCalledWith(7, 4);
 	expect(screen.queryByText("Capacity until the sprint ends")).toBeNull();
 });
@@ -454,4 +461,13 @@ it("orders and scales workload by project open tasks, including work in progress
 		["100%", "25%"],
 		["50%", "50%"],
 	]);
+});
+it("keeps daily figures available before a sprint has a trend", async () => {
+	vi.mocked(api.getSprintBurndown).mockResolvedValue({
+		...taskBurndown,
+		days: taskBurndown.days.slice(0, 1),
+	});
+	render(view(1, true, [running]));
+	expect(await screen.findByText(/after two days of data/)).toBeTruthy();
+	expect(screen.getByText("Show daily figures")).toBeTruthy();
 });

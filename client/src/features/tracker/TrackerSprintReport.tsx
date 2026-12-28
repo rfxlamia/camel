@@ -2,7 +2,7 @@ import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { formatMinutes } from "./estimateTime";
 import TrackerProgressBar from "./TrackerProgressBar";
 import { TrackerSprintCapacity } from "./TrackerSprintCapacity";
-import { TrackerSprintHealth } from "./TrackerSprintHealth";
+import { SPRINT_HEALTH, TrackerSprintHealth } from "./TrackerSprintHealth";
 import type { SprintReport } from "./trackerSprintApi";
 import { useSprintReport } from "./useSprintReport";
 
@@ -71,14 +71,46 @@ function Commitment({
 	);
 }
 
+function PaceBar({
+	label,
+	value,
+	color,
+}: {
+	label: string;
+	value: number;
+	color: string;
+}) {
+	return (
+		<div>
+			<div className="mb-1.5 flex justify-between gap-2">
+				<span>{label}</span>
+				<span className="font-medium tabular-nums">{value}%</span>
+			</div>
+			<div
+				className="h-2 overflow-hidden rounded-full bg-neutral-200"
+				aria-hidden
+			>
+				<div
+					className={`h-full rounded-full ${color}`}
+					style={{ width: `${value}%` }}
+				/>
+			</div>
+		</div>
+	);
+}
+
 /** How far the running sprint is (#411), under its heading on Planning. */
 export function TrackerSprintReport({
 	workspaceId,
 	sprintId,
 	signals,
 	showCapacity = true,
+	reportView,
+	dates,
 }: {
 	showCapacity?: boolean;
+	reportView?: boolean;
+	dates?: string | null;
 	workspaceId: number;
 	sprintId: number;
 	/** What the figures depend on; a change loads them again. */
@@ -110,6 +142,58 @@ export function TrackerSprintReport({
 	const { remaining, overdueBy } = report.days;
 	const timeLeft =
 		overdueBy > 0 ? `Overdue by ${days(overdueBy)}` : `${days(remaining)} left`;
+	if (reportView) {
+		const { health, progress } = report;
+		const { label, tone } = SPRINT_HEALTH[health.state];
+		return (
+			<div className="mt-1 grid gap-4">
+				<p className="text-label">
+					{dates && `${dates} · `}
+					{timeLeft}
+				</p>
+				<div className="flex flex-wrap items-center gap-2">
+					<span className={`rounded-sm px-2 py-1 font-semibold ${tone}`}>
+						<span className="sr-only">Sprint health: </span>
+						{label}
+					</span>
+					{progress.percent === null ? (
+						"No tasks to measure yet."
+					) : (
+						<span>
+							{health.openTasks} {health.openTasks === 1 ? "task" : "tasks"}{" "}
+							remaining
+						</span>
+					)}
+				</div>
+				{health.overloaded.length > 0 && (
+					<p className="text-label wrap-anywhere">
+						Overloaded: {health.overloaded.join(", ")}
+					</p>
+				)}
+				<PaceBar
+					label="Time elapsed"
+					value={health.timePercent}
+					color="bg-ink"
+				/>
+				{progress.percent !== null && (
+					<PaceBar
+						label={`${progress.completed} of ${progress.eligible} ${progress.eligible === 1 ? "task" : "tasks"} done`}
+						value={progress.percent}
+						color="bg-success-500"
+					/>
+				)}
+				<details className="space-y-2 [&>p]:text-sm">
+					<summary className="w-fit cursor-pointer font-medium text-label">
+						Sprint details
+					</summary>
+					<Commitment commitment={report.commitment} />
+					{report.effort && progress.eligible > 0 && (
+						<Effort effort={report.effort} />
+					)}
+				</details>
+			</div>
+		);
+	}
 	return (
 		<div className="mt-2 flex flex-col gap-2 border-line border-t pt-2">
 			<TrackerSprintHealth

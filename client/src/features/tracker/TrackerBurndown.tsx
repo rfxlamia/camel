@@ -138,7 +138,14 @@ function Table({
 	);
 }
 
-function Body({ workspaceId, sprintId, sprintName, ended, signals }: Props) {
+export function BurndownBody({
+	workspaceId,
+	sprintId,
+	sprintName,
+	ended,
+	signals,
+	reportView,
+}: Props & { reportView?: boolean }) {
 	const { figures, failed, retry } = useSprintFigures(
 		() => api.getSprintBurndown(workspaceId, sprintId),
 		[workspaceId, sprintId, ...signals],
@@ -178,9 +185,13 @@ function Body({ workspaceId, sprintId, sprintName, ended, signals }: Props) {
 					recorded.
 				</p>
 			)}
-			<Suspense fallback={<div className="h-56" />}>
-				<Chart data={figures} sprintName={sprintName} />
-			</Suspense>
+			{reportView && figures.days.length < 2 ? (
+				<p className="text-muted">The chart appears after two days of data.</p>
+			) : (
+				<Suspense fallback={<div className="h-56" />}>
+					<Chart data={figures} sprintName={sprintName} />
+				</Suspense>
+			)}
 			<Table data={figures} sprintName={sprintName} />
 		</div>
 	);
@@ -208,7 +219,7 @@ export function TrackerBurndown(props: Props) {
 			</button>
 			{open && (
 				<div id={bodyId}>
-					<Body {...props} />
+					<BurndownBody {...props} />
 				</div>
 			)}
 		</div>
