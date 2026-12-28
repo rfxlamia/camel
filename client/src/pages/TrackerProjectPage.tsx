@@ -7,6 +7,7 @@ import {
 	ListEditorContext,
 	ProjectOverview,
 	ProjectReports,
+	projectBoardFilters,
 	TrackerCreateModal,
 	TrackerNoManagerHint,
 	TrackerPlanningPanel,
@@ -244,6 +245,7 @@ export default function TrackerProjectPage() {
 							project={{
 								id: project.id,
 								canManage: project.canManage,
+								...projectBoardFilters(epics, epicFilter, sprintFilter),
 								epic: epicFilter.filter,
 								newTaskEpicId: epicFilter.newTaskEpicId,
 								sprint: sprintFilter.filter,

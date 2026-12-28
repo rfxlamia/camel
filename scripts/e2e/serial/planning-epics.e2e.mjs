@@ -307,7 +307,9 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 		await page.getByRole("region", { name: "Backlog" }).waitFor();
 		await expectTasks([FORM, RECEIPT], [SWITCH, LOOSE]);
 		await expectNoEpic();
+		await page.getByRole("button", { name: /^Filters/ }).click();
 		await page.getByLabel("Filter by Epic").selectOption("");
+		await page.keyboard.press("Escape");
 		await expectTasks([FORM, RECEIPT, SWITCH, LOOSE], []);
 		await expectNoEpic();
 		assert.deepEqual(

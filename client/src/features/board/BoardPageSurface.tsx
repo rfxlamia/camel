@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { Outlet, useMatch } from "react-router";
 import { TaskMetadataCatalogProvider } from "../../shared/TaskMetadataCatalogProvider";
 import { useShowToast } from "../../shared/ToastContext";
@@ -42,6 +42,9 @@ export function BoardPageSurface({
 		/** Whether the viewer may change the project's columns (#472). */
 		canManage?: boolean;
 		/** Shows only this Epic's tasks, or those without one (#475). */
+		epicPicker?: ReactNode;
+		sprintPicker?: ReactNode;
+		activeEpic?: { name: string; clear: () => void };
 		epic?: EpicFilter | null;
 		newTaskEpicId?: number;
 		/** Shows only this sprint's tasks, or those without one (#409). */
@@ -121,6 +124,7 @@ export function BoardPageSurface({
 	);
 	const hasColumns = !loadError && Boolean(columns?.length);
 	const showFilters =
+		Boolean(project?.epicPicker || project?.sprintPicker) ||
 		hasColumns ||
 		(!loadError && (unplaced.length > 0 || guests.length > 0)) ||
 		(boardViewMode === "list" && activeWorkspaceId !== null);
@@ -194,24 +198,30 @@ export function BoardPageSurface({
 						}
 						filters={
 							showFilters && (
-								<BoardFilterControls
-									subtasks={
-										hasBoardColumns
-											? { show: showSubtasks, onChange: setShowSubtasks }
-											: undefined
-									}
-									filters={filters}
-									onChange={setFilters}
-									triggerRef={filterTriggerRef}
-									hideProject={project !== undefined}
-									sprints={sprints.options}
-								/>
+								<>
+									<BoardFilterControls
+										epicPicker={project?.epicPicker}
+										epicActive={!!project?.activeEpic}
+										subtasks={
+											hasBoardColumns
+												? { show: showSubtasks, onChange: setShowSubtasks }
+												: undefined
+										}
+										filters={filters}
+										onChange={setFilters}
+										triggerRef={filterTriggerRef}
+										hideProject={project !== undefined}
+										sprints={sprints.options}
+									/>
+									{project?.sprintPicker}
+								</>
 							)
 						}
 					/>
 				)}
 				{showFilters && (
 					<BoardActiveFilters
+						activeEpic={project?.activeEpic}
 						filters={filters}
 						onChange={setFilters}
 						noMatches={boardViewMode !== "list" && noMatches}

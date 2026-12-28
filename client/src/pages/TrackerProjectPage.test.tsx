@@ -1904,6 +1904,24 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		});
 	});
 
+	it("combines Epic with Board filters and clears them together", async () => {
+		open("/projects/1?view=board");
+		await screen.findByRole("region", { name: "Ready" });
+		expect(screen.queryByLabelText("Filter by Epic")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+		await filterBy("40");
+		expect(search()).toContain("epic=40");
+		fireEvent.click(screen.getByText("Due this week"));
+		expect(
+			screen.getByRole("button", { name: "Filters, 2 active" }),
+		).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: "Remove filter Epic: Checkout" }),
+		).toBeTruthy();
+		fireEvent.click(screen.getByText("Clear all"));
+		expect(search()).not.toContain("epic=");
+		expect(screen.queryByRole("group", { name: "Active filters" })).toBeNull();
+	});
 	it("filters Board and Timeline, and keeps the filter across views and a reload", async () => {
 		const first = open("/projects/1?view=timeline");
 		await filterBy("40");
@@ -2124,6 +2142,15 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 				},
 			],
 		});
+	});
+
+	it("keeps the sprint scope when clearing Board filters", async () => {
+		open("/projects/1?view=board&sprint=61&epic=40");
+		await screen.findByRole("button", { name: "Remove filter Epic: Checkout" });
+		expect((await field()).value).toBe("61");
+		fireEvent.click(screen.getByText("Clear all"));
+		expect(search()).toBe("?view=board&sprint=61");
+		expect((await field()).value).toBe("61");
 	});
 
 	it("filters Timeline and Board, across views and a reload (S7.1)", async () => {

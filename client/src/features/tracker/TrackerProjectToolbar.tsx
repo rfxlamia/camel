@@ -1,3 +1,4 @@
+import type { ChangeEvent } from "react";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { SegmentedControl } from "../../shared/SegmentedControl";
 import { Select } from "../../shared/ui";
@@ -30,10 +31,11 @@ export function TrackerProjectToolbar({
 	view,
 	onViewChange,
 	epics: { epics },
-	epicFilter: { filter, epic, setFilter, items },
+	epicFilter,
 	sprintFilter,
 	hasTasks,
 }: Props) {
+	const { filter, items } = epicFilter;
 	const showsTasks =
 		view !== "planning" && view !== "overview" && view !== "reports";
 	const filtered = filter !== null || sprintFilter.filter !== null;
@@ -50,48 +52,11 @@ export function TrackerProjectToolbar({
 						onChange={onViewChange}
 					/>
 				</div>
-				{showsTasks && offersFilter && (
-					<Select
-						variant="toolbar"
-						aria-label="Filter by Epic"
-						value={filter ?? ""}
-						onChange={({ target: { value } }) => setFilter(toFilter(value))}
-						className="w-56 max-w-full"
-					>
-						<option value="">All tasks</option>
-						<option value="none">No Epic</option>
-						{typeof filter === "number" && !epic && (
-							<option value={filter}>Selected Epic</option>
-						)}
-						{epics.map(({ id, key, title }) => (
-							<option key={id} value={id}>
-								{key} {title}
-							</option>
-						))}
-					</Select>
+				{view === "timeline" && offersFilter && (
+					<EpicSelect epics={epics} epicFilter={epicFilter} />
 				)}
-				{showsTasks && sprintFilter.enabled && (
-					<Select
-						variant="toolbar"
-						aria-label="Filter by sprint"
-						value={sprintFilter.filter ?? ""}
-						onChange={({ target: { value } }) =>
-							sprintFilter.setFilter(toFilter(value))
-						}
-						className="w-44 max-w-full"
-					>
-						<option value="">All sprints</option>
-						<option value="none">No sprint</option>
-						{typeof sprintFilter.filter === "number" &&
-							!sprintFilter.sprints.some(
-								({ id }) => id === sprintFilter.filter,
-							) && <option value={sprintFilter.filter}>Selected sprint</option>}
-						{sprintFilter.sprints.map(({ id, name }) => (
-							<option key={id} value={id}>
-								{name}
-							</option>
-						))}
-					</Select>
+				{view === "timeline" && sprintFilter.enabled && (
+					<SprintSelect sprintFilter={sprintFilter} />
 				)}
 			</div>
 			{showsTasks && filtered && hasTasks && items.length === 0 && (
@@ -113,4 +78,102 @@ export function TrackerProjectToolbar({
 			)}
 		</div>
 	);
+}
+
+function EpicSelect({
+	epics,
+	epicFilter: { filter, epic, setFilter },
+	board = false,
+}: {
+	epics: ProjectEpics["epics"];
+	epicFilter: ProjectEpicFilter;
+	board?: boolean;
+}) {
+	return (
+		<Select
+			variant="toolbar"
+			aria-label="Filter by Epic"
+			value={filter ?? ""}
+			onChange={({ target: { value } }) => setFilter(toFilter(value))}
+			className="w-56 max-w-full"
+		>
+			<option value="">{board ? "All epics" : "All tasks"}</option>
+			<option value="none">No Epic</option>
+			{typeof filter === "number" && !epic && (
+				<option value={filter}>Selected Epic</option>
+			)}
+			{epics.map(({ id, key, title }) => (
+				<option key={id} value={id}>
+					{key} {title}
+				</option>
+			))}
+		</Select>
+	);
+}
+function SprintSelect({
+	sprintFilter,
+	board = false,
+}: {
+	sprintFilter: ProjectSprintFilter;
+	board?: boolean;
+}) {
+	const props = {
+		"aria-label": "Filter by sprint",
+		value: sprintFilter.filter ?? "",
+		onChange: (event: ChangeEvent<HTMLSelectElement>) =>
+			sprintFilter.setFilter(toFilter(event.target.value)),
+	};
+	const options = (
+		<>
+			<option value="">All sprints</option>
+			<option value="none">No sprint</option>
+			{typeof sprintFilter.filter === "number" &&
+				!sprintFilter.sprints.some(({ id }) => id === sprintFilter.filter) && (
+					<option value={sprintFilter.filter}>Selected sprint</option>
+				)}
+			{sprintFilter.sprints.map(({ id, name }) => (
+				<option key={id} value={id}>
+					{name}
+				</option>
+			))}
+		</>
+	);
+	return board ? (
+		<select
+			{...props}
+			title={sprintFilter.sprint?.name}
+			className="[field-sizing:content] min-h-9 max-w-40 cursor-pointer truncate rounded-md border-0 bg-transparent px-2 text-sm font-semibold text-muted hover:bg-subtle focus-visible:outline-2 focus-visible:outline-primary-600 any-pointer-coarse:min-h-11"
+		>
+			{options}
+		</select>
+	) : (
+		<Select {...props} variant="toolbar" className="w-44 max-w-full">
+			{options}
+		</Select>
+	);
+}
+
+export function projectBoardFilters(
+	{ epics }: ProjectEpics,
+	epicFilter: ProjectEpicFilter,
+	sprintFilter: ProjectSprintFilter,
+) {
+	const { filter, epic, setFilter } = epicFilter;
+	return {
+		epicPicker:
+			epics.length > 0 || filter !== null ? (
+				<EpicSelect board epics={epics} epicFilter={epicFilter} />
+			) : null,
+		activeEpic:
+			filter === null
+				? undefined
+				: {
+						name:
+							filter === "none" ? "No Epic" : (epic?.title ?? "Selected Epic"),
+						clear: () => setFilter(null),
+					},
+		sprintPicker: sprintFilter.enabled ? (
+			<SprintSelect board sprintFilter={sprintFilter} />
+		) : null,
+	};
 }

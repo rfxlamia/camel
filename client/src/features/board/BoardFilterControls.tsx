@@ -1,6 +1,7 @@
 import { CalendarClock, ListFilter } from "lucide-react";
 import {
 	type FocusEvent,
+	type ReactNode,
 	type RefObject,
 	useCallback,
 	useEffect,
@@ -55,6 +56,8 @@ export function BoardFilterControls({
 	triggerRef,
 	hideProject,
 	sprints = [],
+	epicPicker,
+	epicActive,
 	subtasks,
 }: {
 	filters: BoardCardFilters;
@@ -65,13 +68,15 @@ export function BoardFilterControls({
 	hideProject?: boolean;
 	/** The sprints to offer; without any there is no such group (#409). */
 	sprints?: BoardFilterOption[];
+	epicPicker?: ReactNode;
+	epicActive?: boolean;
 	subtasks?: { show: boolean; onChange: (show: boolean) => void };
 }) {
 	const options = useBoardFilterOptions();
 	const [open, setOpen] = useState(false);
 	const panelRef = useRef<HTMLDivElement>(null);
 	const panelId = useId();
-	const count = activeBoardFilterCount(filters);
+	const count = activeBoardFilterCount(filters) + Number(!!epicActive);
 	const set = (key: IdKey) => (value: number | null) =>
 		onChange({ ...filters, [key]: value });
 
@@ -206,6 +211,12 @@ export function BoardFilterControls({
 							value={filters.sprintId}
 							onChange={set("sprintId")}
 						/>
+					)}
+					{epicPicker && (
+						<div className="flex flex-col gap-1">
+							<span className="text-muted text-xs font-semibold">Epic</span>
+							{epicPicker}
+						</div>
 					)}
 					{subtasks && (
 						<fieldset className="border-t border-line pt-2">

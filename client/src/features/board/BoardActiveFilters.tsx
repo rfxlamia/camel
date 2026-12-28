@@ -13,7 +13,7 @@ const BADGE_CLASS = `${tagClass} gap-1 bg-primary-200 text-primary-800 transitio
 
 interface ActiveFilter {
 	text: string;
-	clear: Partial<BoardCardFilters>;
+	clear: Partial<BoardCardFilters> | (() => void);
 }
 
 /** Active Board filters as removable badges, with Clear all (#283). */
@@ -22,6 +22,7 @@ export function BoardActiveFilters({
 	onChange,
 	noMatches,
 	focusAfterClearRef,
+	activeEpic,
 	sprints = [],
 }: {
 	filters: BoardCardFilters;
@@ -29,6 +30,7 @@ export function BoardActiveFilters({
 	/** True when filters are active and no card on the Board matches them. */
 	noMatches: boolean;
 	focusAfterClearRef?: RefObject<HTMLElement | null>;
+	activeEpic?: { name: string; clear: () => void };
 	sprints?: BoardFilterOption[];
 }) {
 	const options = useBoardFilterOptions();
@@ -56,6 +58,8 @@ export function BoardActiveFilters({
 			text: `Sprint: ${boardFilterOptionName(sprints, filters.sprintId)}`,
 			clear: { sprintId: null },
 		});
+	if (activeEpic)
+		active.push({ text: `Epic: ${activeEpic.name}`, clear: activeEpic.clear });
 	if (filters.dueThisWeek)
 		active.push({ text: "Due this week", clear: { dueThisWeek: false } });
 
@@ -83,18 +87,23 @@ export function BoardActiveFilters({
 						type="button"
 						aria-label={`Remove filter ${filter.text}`}
 						onClick={() => {
-							pendingFocus.current = index;
-							onChange({ ...filters, ...filter.clear });
+							if (active.length === 1) focusAfterClearRef?.current?.focus();
+							else pendingFocus.current = index;
+							if (typeof filter.clear === "function") filter.clear();
+							else onChange({ ...filters, ...filter.clear });
 						}}
 						className={BADGE_CLASS}
 					>
-						{filter.text}
+						<span className="max-w-48 truncate" title={filter.text}>
+							{filter.text}
+						</span>
 						<X size={12} aria-hidden />
 					</button>
 				))}
 				<button
 					type="button"
 					onClick={() => {
+						activeEpic?.clear();
 						onChange(EMPTY_BOARD_FILTERS);
 						focusAfterClearRef?.current?.focus();
 					}}

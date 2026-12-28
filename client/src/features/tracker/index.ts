@@ -47,7 +47,10 @@ export { default as TrackerProjectNotice } from "./TrackerProjectNotice";
 
 export { default as TrackerProjectSettingsDialog } from "./TrackerProjectSettingsDialog";
 export { default as TrackerProjectsTab } from "./TrackerProjectsTab";
-export { TrackerProjectToolbar } from "./TrackerProjectToolbar";
+export {
+	projectBoardFilters,
+	TrackerProjectToolbar,
+} from "./TrackerProjectToolbar";
 export { TrackerProjectTour } from "./TrackerProjectTour";
 export type { PropertyPatch } from "./TrackerProperties";
 export { default as TrackerProperties } from "./TrackerProperties";

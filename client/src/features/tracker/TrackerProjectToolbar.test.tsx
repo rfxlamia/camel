@@ -61,6 +61,7 @@ describe("TrackerProjectToolbar", () => {
 	afterEach(cleanup);
 
 	it.each([
+		"board",
 		"planning",
 		"overview",
 		"reports",
@@ -75,8 +76,8 @@ describe("TrackerProjectToolbar", () => {
 		expect(screen.queryByRole("button", { name: "Add task" })).toBeNull();
 	});
 
-	it("keeps the filters on Board and still hides Add task", () => {
-		renderBar("board");
+	it("keeps the filters on Timeline and still hides Add task", () => {
+		renderBar("timeline");
 		expect(
 			screen.getByRole("combobox", { name: "Filter by Epic" }),
 		).toBeTruthy();
