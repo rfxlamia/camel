@@ -191,6 +191,24 @@ describe("AttentionSection", () => {
 		expect((await overdueButton()).getAttribute("aria-expanded")).toBe("false");
 	});
 
+	it("has focus back in the section as soon as the new counts show", async () => {
+		mocks.getAttention.mockResolvedValueOnce(TWO);
+		const view = render(ui());
+		(await overdueButton()).focus();
+		const section = screen.getByRole("region", { name: "Needs attention" });
+		// Runs right after the commit, before any passive effect.
+		let focused: Element | null = null;
+		const observer = new MutationObserver(() => {
+			if (!screen.queryByRole("button")) focused ??= document.activeElement;
+		});
+		observer.observe(section, { childList: true, subtree: true });
+		mocks.getAttention.mockResolvedValueOnce(NONE);
+		view.rerender(ui(1));
+		await waitForZeros();
+		observer.disconnect();
+		expect(focused).toBe(section);
+	});
+
 	it("ignores a response that a newer request replaced", async () => {
 		let resolveOld: (value: WorkAttention) => void = () => {};
 		mocks.getAttention.mockReturnValueOnce(
