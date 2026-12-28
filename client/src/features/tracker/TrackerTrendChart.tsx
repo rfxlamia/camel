@@ -10,12 +10,8 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
-import {
-	CHART_COLORS,
-	CHART_TICK,
-	stripedSwatch,
-	stripes,
-} from "./trackerChart";
+import { TrendLegend } from "./TrendLegend";
+import { CHART_COLORS, CHART_TICK, stripes } from "./trackerChart";
 import type { SprintTrends } from "./trackerSprintApi";
 import { trendPoints } from "./trendModel";
 
@@ -31,19 +27,25 @@ const tooltip = {
 export default function TrackerTrendChart({
 	data,
 	unit,
+	compact,
 }: {
 	data: SprintTrends;
 	unit: "tasks" | "time";
+	/** Report view: the legend and the title live beside the chart. */
+	compact?: boolean;
 }) {
 	const pattern = useId();
 	const title = unit === "tasks" ? "Tasks done" : "Estimated hours done";
-	const swatch = "inline-block h-3 w-3 shrink-0";
 	return (
 		<figure className="min-w-0">
-			<figcaption className="font-semibold text-label text-xs">
+			<figcaption
+				className={compact ? "sr-only" : "font-semibold text-label text-xs"}
+			>
 				{title} per sprint
 			</figcaption>
-			<div className="mt-2 h-48 min-h-[192px] w-full">
+			<div
+				className={`w-full ${compact ? "h-40 min-h-[160px]" : "mt-2 h-48 min-h-[192px]"}`}
+			>
 				<ResponsiveContainer width="100%" height="100%" minWidth={0}>
 					<BarChart
 						aria-label={`${title} per sprint`}
@@ -78,24 +80,11 @@ export default function TrackerTrendChart({
 					</BarChart>
 				</ResponsiveContainer>
 			</div>
-			<ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-muted text-xs">
-				<li className="flex items-center gap-1.5">
-					<span
-						aria-hidden="true"
-						className={swatch}
-						style={{ background: color }}
-					/>
-					Ran to the end, solid
-				</li>
-				<li className="flex items-center gap-1.5">
-					<span
-						aria-hidden="true"
-						className={swatch}
-						style={stripedSwatch(color)}
-					/>
-					Ended early, striped
-				</li>
-			</ul>
+			{!compact && (
+				<div className="mt-1 text-muted">
+					<TrendLegend />
+				</div>
+			)}
 		</figure>
 	);
 }

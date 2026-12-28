@@ -21,7 +21,7 @@ const sign = (n: number) => (n > 0 ? "+" : "−");
 const missing = (n: number | null) =>
 	n ? ` (${tasks(n)} not fully estimated)` : "";
 const rowClass =
-	"grid grid-cols-[7rem_minmax(0,1fr)_auto] items-baseline gap-x-4 border-b border-line py-2.5 last:border-0";
+	"grid grid-cols-[7rem_minmax(0,1fr)_auto] items-baseline gap-x-4 border-b border-line py-3.5 last:border-0";
 
 function Row({ data, row }: { data: SprintBurndown; row: WorkloadRow }) {
 	const { days, start, unit } = data;

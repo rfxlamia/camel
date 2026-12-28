@@ -1,9 +1,12 @@
 // #413: what the project's ended sprints finished, above their histories.
-import { lazy, type ReactNode, Suspense, useId } from "react";
+import { lazy, type ReactNode, Suspense, useId, useState } from "react";
 import { api } from "../../api";
 import { buttonSecondaryClass, tagClass } from "../../shared/atomClasses";
 import { dayLabel } from "./burndownModel";
 import { formatMinutes } from "./estimateTime";
+import { InfoTip } from "./InfoTip";
+import { SegmentedToggle } from "./SegmentedToggle";
+import { TrendLegend } from "./TrendLegend";
 import type { SprintTrends, TrendSprint } from "./trackerSprintApi";
 import { useSprintFigures } from "./useSprintReport";
 
@@ -55,12 +58,12 @@ function Averages({
 					{`Average over ${count(sprints, "sprint")}: ${tasks} ${tasks === 1 ? "task" : "tasks"} done per sprint.`}
 				</p>
 			)}
-			{time && timeSprints === 0 && (
+			{!reportView && time && timeSprints === 0 && (
 				<p className="text-muted">
 					No time average: none of those sprints recorded estimates.
 				</p>
 			)}
-			{time && timeSprints > 0 && (
+			{!reportView && time && timeSprints > 0 && (
 				<p>
 					{`Estimated time over ${count(timeSprints, "sprint")}: ${
 						minutes === null
@@ -172,6 +175,7 @@ function TrendSummary({
 	reportView: boolean;
 }) {
 	const headingId = useId();
+	const [unit, setUnit] = useState<"tasks" | "time">("tasks");
 	if (failed) {
 		return (
 			<div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
@@ -215,6 +219,24 @@ function TrendSummary({
 					Sprints ended early are marked and left out of the averages.
 				</p>
 			)}
+			{reportView && (
+				<div className="flex items-center gap-2">
+					{showTimeChart && (
+						<SegmentedToggle
+							label="Chart unit"
+							value={unit}
+							onChange={setUnit}
+							options={[
+								{ value: "tasks", text: "Tasks" },
+								{ value: "time", text: "Hours" },
+							]}
+						/>
+					)}
+					<InfoTip label="How to read the chart">
+						<TrendLegend />
+					</InfoTip>
+				</div>
+			)}
 			<Suspense fallback={<div className="h-48" />}>
 				<div
 					className={
@@ -223,8 +245,18 @@ function TrendSummary({
 							: "grid grid-cols-1 gap-4 lg:grid-cols-2"
 					}
 				>
-					<Chart data={figures} unit="tasks" />
-					{showTimeChart && <Chart data={figures} unit="time" />}
+					{reportView ? (
+						<Chart
+							data={figures}
+							unit={showTimeChart ? unit : "tasks"}
+							compact
+						/>
+					) : (
+						<>
+							<Chart data={figures} unit="tasks" />
+							{showTimeChart && <Chart data={figures} unit="time" />}
+						</>
+					)}
 				</div>
 			</Suspense>
 			{!reportView && <Table data={figures} time={time} />}

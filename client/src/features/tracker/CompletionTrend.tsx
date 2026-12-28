@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { MetricsHistoryBucket } from "../../types";
 import { ColumnBars } from "./ColumnBars";
+import { SegmentedToggle } from "./SegmentedToggle";
 
 const weekLabel = new Intl.DateTimeFormat("en-US", {
 	month: "short",
@@ -20,23 +21,15 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 			<div className="flex min-h-10 flex-wrap items-center justify-between gap-2">
 				<h2>Completion trend</h2>
 				{weeks.length > 4 && (
-					<div
-						role="group"
-						aria-label="Chart period"
-						className="flex rounded-md bg-subtle p-1"
-					>
-						{[4, 8].map((n) => (
-							<button
-								key={n}
-								type="button"
-								aria-pressed={period === n}
-								onClick={() => setPeriod(n)}
-								className="cursor-pointer rounded-sm px-3 py-1 text-sm font-medium text-label hover:text-strong aria-pressed:bg-surface aria-pressed:text-primary-700 motion-safe:active:scale-[.97]"
-							>
-								{n} weeks
-							</button>
-						))}
-					</div>
+					<SegmentedToggle
+						label="Chart period"
+						value={period}
+						onChange={setPeriod}
+						options={[
+							{ value: 4, text: "4 weeks" },
+							{ value: 8, text: "8 weeks" },
+						]}
+					/>
 				)}
 			</div>
 			{!visible.length ? (
