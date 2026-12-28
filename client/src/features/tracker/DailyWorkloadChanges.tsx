@@ -67,7 +67,9 @@ export function DailyWorkloadChanges({ data }: { data: SprintBurndown }) {
 			aria-label="Daily workload changes"
 			className="flex min-w-0 flex-1 flex-col"
 		>
-			<h4 className="font-semibold text-strong">Daily workload changes</h4>
+			<h2 className="text-[18px] font-semibold tracking-tight text-strong">
+				Daily workload changes
+			</h2>
 			{total === 0 ? (
 				<p className="mt-6 text-label">No changes in this sprint yet.</p>
 			) : (

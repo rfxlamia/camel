@@ -67,6 +67,8 @@ export default function TrackerTrendChart({
 							name={title}
 							stackId="sprint"
 							fill={color}
+							radius={compact ? [8, 8, 0, 0] : undefined}
+							maxBarSize={compact ? 64 : undefined}
 							isAnimationActive={false}
 						/>
 						<Bar
@@ -75,6 +77,8 @@ export default function TrackerTrendChart({
 							stackId="sprint"
 							fill={`url(#${pattern})`}
 							stroke={color}
+							radius={compact ? [8, 8, 0, 0] : undefined}
+							maxBarSize={compact ? 64 : undefined}
 							isAnimationActive={false}
 						/>
 					</BarChart>

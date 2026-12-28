@@ -80,17 +80,23 @@ export function EndedSprint({
 				<span className="min-w-0 font-bold text-content text-sm wrap-anywhere">
 					{sprint.name}
 				</span>
-				<span className="text-muted text-xs tabular-nums">
+				<span
+					className={`text-muted text-xs tabular-nums ${reportView ? "sr-only" : ""}`}
+				>
 					Ended {format(sprint.endedAt, day)}
 				</span>
 				{result && (
 					<>
 						{result.endedEarly && (
-							<span className="font-medium text-cat-peach-700">
+							<span
+								className={`font-medium text-cat-peach-700 ${reportView ? "sr-only" : ""}`}
+							>
 								Ended early
 							</span>
 						)}
-						<span className="ml-auto flex flex-wrap items-center gap-x-4 tabular-nums">
+						<span
+							className={`ml-auto flex flex-wrap items-center gap-x-4 tabular-nums ${reportView ? "sr-only" : ""}`}
+						>
 							<strong className="text-cat-mint-700">
 								{result.completed} {result.completed === 1 ? "task" : "tasks"}{" "}
 								done
