@@ -308,7 +308,8 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 		await expectTasks([FORM, RECEIPT], [SWITCH, LOOSE]);
 		await expectNoEpic();
 		await page.getByRole("button", { name: /^Filters/ }).click();
-		await page.getByLabel("Filter by Epic").selectOption("");
+		await page.getByLabel("Filter by Epic").click();
+		await page.getByRole("option", { name: "All epics" }).click();
 		await page.keyboard.press("Escape");
 		await expectTasks([FORM, RECEIPT, SWITCH, LOOSE], []);
 		await expectNoEpic();

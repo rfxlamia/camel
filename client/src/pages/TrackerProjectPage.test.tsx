@@ -1909,7 +1909,11 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		await screen.findByRole("region", { name: "Ready" });
 		expect(screen.queryByLabelText("Filter by Epic")).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-		await filterBy("40");
+		fireEvent.click(await screen.findByLabelText("Filter by Epic"));
+		const input = screen.getByRole("combobox", { name: "Search epics" });
+		fireEvent.change(input, { target: { value: "ca-90" } });
+		expect(screen.getAllByRole("option")).toHaveLength(1);
+		fireEvent.keyDown(input, { key: "Enter" });
 		expect(search()).toContain("epic=40");
 		fireEvent.click(screen.getByText("Due this week"));
 		expect(
@@ -2147,10 +2151,15 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 	it("keeps the sprint scope when clearing Board filters", async () => {
 		open("/projects/1?view=board&sprint=61&epic=40");
 		await screen.findByRole("button", { name: "Remove filter Epic: Checkout" });
-		expect((await field()).value).toBe("61");
+		fireEvent.click(await screen.findByLabelText("Filter by sprint"));
+		const input = screen.getByRole("combobox", { name: "Search sprints" });
+		fireEvent.change(input, { target: { value: "sprint 2" } });
+		expect(screen.getAllByRole("option")).toHaveLength(1);
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(search()).toContain("sprint=62");
 		fireEvent.click(screen.getByText("Clear all"));
-		expect(search()).toBe("?view=board&sprint=61");
-		expect((await field()).value).toBe("61");
+		expect(search()).toBe("?view=board&sprint=62");
+		expect((await field()).textContent).toContain("Sprint 2");
 	});
 
 	it("filters Timeline and Board, across views and a reload (S7.1)", async () => {
