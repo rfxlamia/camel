@@ -4,6 +4,7 @@ import { db } from "../../db/kysely.js";
 import { eventPayload } from "../../lib/work-item-events.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
+import { projectActivityDetails } from "./project-activity-details.js";
 import { projectIdParam } from "./tracker-schemas.js";
 
 /** Same columns as the board feed. The title join hides a deleted card. */
@@ -46,6 +47,7 @@ function toActivityEvent(e: {
 	return {
 		id: e.id,
 		type: e.event_type,
+		...projectActivityDetails(e.event_type, e.payload),
 		cardId: e.card_id,
 		cardTitle: e.current_card_title ?? payload?.cardTitle ?? null,
 		fromColumn: e.from_column_title,

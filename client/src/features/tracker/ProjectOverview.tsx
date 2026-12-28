@@ -221,6 +221,7 @@ export function ProjectOverview({
 					</section>
 				)}
 				<ProjectActivity
+					items={items}
 					workspaceId={workspaceId ?? null}
 					projectId={project.id}
 				/>
