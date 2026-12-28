@@ -44,7 +44,7 @@ export function ProjectReports({
 				workspaceId={workspaceId}
 				project={project}
 			/>
-			<section className="min-w-0">
+			<section className="col-span-full min-w-0 border-t border-line pt-5">
 				<div className="mb-3 flex items-center justify-between gap-2">
 					<h2 className="font-semibold text-strong">Delivery</h2>
 					{(project.sprintsEnabled || hasHistory) && (

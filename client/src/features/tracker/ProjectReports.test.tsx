@@ -104,14 +104,18 @@ afterEach(() => {
 });
 it("keeps the figures while saved work loads new ones (#600)", async () => {
 	const { rerender } = render(view());
-	await screen.findByText("5");
+	await screen.findByText("Tasks completed");
 	vi.mocked(workloadApi.get).mockRejectedValue(new Error("offline"));
 	const items = [{ ...item }];
 	rerender(view(1, false, [], items));
-	expect(screen.getByText("5")).toBeTruthy();
+	expect(
+		screen.getByText("Tasks completed").nextElementSibling?.textContent,
+	).toBe("5");
 	await act(async () => {});
 	expect(workloadApi.get).toHaveBeenCalledTimes(2);
-	expect(screen.getByText("5")).toBeTruthy();
+	expect(
+		screen.getByText("Tasks completed").nextElementSibling?.textContent,
+	).toBe("5");
 });
 it("distinguishes zero durations from missing starts and labels live work", async () => {
 	vi.mocked(api.getMetricsHistory).mockResolvedValue({
@@ -319,5 +323,63 @@ it("refreshes WIP and workload after an item-only deletion", async () => {
 	vi.mocked(workloadApi.get).mockResolvedValue({ members: [], unassigned: 0 });
 	rerender(page([]));
 	expect(await screen.findByText("No assigned open items.")).toBeTruthy();
-	expect(screen.getByText("0")).toBeTruthy();
+	expect(
+		screen.getByText("In progress now").nextElementSibling?.textContent,
+	).toBe("0");
+});
+
+it("changes the chart period without refetching or changing the seven-day metrics", async () => {
+	vi.mocked(api.getMetricsHistory).mockResolvedValue({
+		weeks: Array.from({ length: 8 }, (_, i) => ({
+			weekStart: new Date(Date.UTC(2026, 10, 1 + i * 7)).toISOString(),
+			throughput: i,
+			wipCount: 0,
+			avgLeadTimeMs: null,
+			avgCycleTimeMs: null,
+		})),
+	});
+	render(view());
+	const bars = await screen.findByRole("list", {
+		name: /Tasks completed by week/,
+	});
+	expect(bars.children).toHaveLength(4);
+	expect(screen.getByText("22 tasks completed in 4 weeks")).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: "8 weeks" }));
+	expect(bars.children).toHaveLength(8);
+	const heights = Array.from(
+		bars.querySelectorAll<HTMLElement>("[aria-hidden=true]"),
+		(bar) => parseFloat(bar.style.height),
+	);
+	expect(heights[0]).toBe(0);
+	expect(heights[7]).toBeGreaterThan(heights[6]);
+	expect(heights[7]).toBe(Math.max(...heights));
+	expect(bars.firstElementChild?.textContent).toMatch(/^0/);
+	expect(screen.getByText("28 tasks completed in 8 weeks")).toBeTruthy();
+	expect(
+		screen.getByText("Tasks completed").nextElementSibling?.textContent,
+	).toBe("7");
+	expect(api.getMetricsHistory).toHaveBeenCalledTimes(1);
+});
+it("distinguishes quiet weeks from missing history", async () => {
+	vi.mocked(api.getMetricsHistory)
+		.mockResolvedValueOnce({ weeks: [] })
+		.mockResolvedValueOnce({
+			weeks: [
+				{
+					weekStart: "2026-12-20",
+					throughput: 0,
+					wipCount: 0,
+					avgLeadTimeMs: null,
+					avgCycleTimeMs: null,
+				},
+			],
+		});
+	const { rerender } = render(view());
+	expect(
+		await screen.findByText("No completion history available."),
+	).toBeTruthy();
+	rerender(view(2));
+	expect(
+		await screen.findByText("No tasks completed in the last week."),
+	).toBeTruthy();
 });

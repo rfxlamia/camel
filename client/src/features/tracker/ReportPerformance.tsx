@@ -3,6 +3,7 @@ import { api } from "../../api";
 import { linkClass } from "../../shared/atomClasses";
 import { formatDuration } from "../../shared/formatting";
 import { workloadApi } from "../workload";
+import { CompletionTrend } from "./CompletionTrend";
 import type { TrackerProject, WorkItem } from "./trackerTypes";
 
 function duration(ms: number | null | undefined) {
@@ -29,7 +30,12 @@ async function figures(workspaceId: number, projectId: number) {
 				]
 			: [];
 	});
-	return { week, wip: metrics.wipCount ?? week?.wipCount, members };
+	return {
+		weeks: history.weeks,
+		week,
+		wip: metrics.wipCount ?? week?.wipCount,
+		members,
+	};
 }
 type Props = {
 	workspaceId: number;
@@ -145,7 +151,8 @@ export function FlowAndWorkload({ workspaceId, project, items }: Props) {
 					))}
 				</dl>
 			</section>
-			<section className="min-w-0 @min-[54rem]/project:col-start-2 @min-[54rem]/project:row-start-2 @min-[54rem]/project:border-l @min-[54rem]/project:border-line @min-[54rem]/project:pl-8">
+			<CompletionTrend weeks={data.weeks} />
+			<section className="min-w-0 @min-[54rem]/project:border-l @min-[54rem]/project:border-line @min-[54rem]/project:pl-8">
 				<h2 className="mb-3">Team workload</h2>
 				{members.length === 0 ? (
 					<p className="text-muted">No assigned open items.</p>
