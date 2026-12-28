@@ -10,7 +10,7 @@ import type { TrackerVocabulary, WorkItem } from "./trackerTypes";
 import { useSprintFigures } from "./useSprintReport";
 
 const taskClass =
-	"flex items-center gap-2 rounded-sm py-2 text-sm hover:bg-neutral-100 focus-visible:outline-focus";
+	"flex items-center gap-2 rounded-sm py-2 pr-3 text-sm hover:bg-neutral-100 focus-visible:outline-focus";
 const empty = <p className="py-2 text-sm text-neutral-700">No tasks</p>;
 
 export function OverviewTaskRows({
@@ -84,9 +84,12 @@ export function OverviewHistory({
 				const content = (
 					<>
 						<span className="min-w-0 flex-1 wrap-anywhere">
-							{task.key} {task.title}
+							{task.key && (
+								<span className="mr-2 text-neutral-700">{task.key}</span>
+							)}
+							{task.title}
 						</span>
-						<span className="text-sm text-neutral-700 first-letter:uppercase wrap-anywhere">
+						<span className="max-w-[45%] text-right text-sm text-neutral-700 first-letter:uppercase wrap-anywhere">
 							{outcome}
 						</span>
 					</>
@@ -98,7 +101,7 @@ export function OverviewHistory({
 								{content}
 							</Link>
 						) : (
-							<div className="flex items-center gap-2 py-2 text-sm">
+							<div className="flex items-center gap-2 py-2 pr-3 text-sm">
 								{content}
 							</div>
 						)}

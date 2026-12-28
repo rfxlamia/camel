@@ -1,4 +1,4 @@
-import { Flag } from "lucide-react";
+import { ChevronRight, Flag } from "lucide-react";
 import { formatDueRange } from "../../shared/boardViewUtils";
 import { rollup } from "../../shared/trackerRollup";
 import { EpicMark, findEpics } from "./EpicList";
@@ -219,8 +219,15 @@ export function OverviewSprints({
 				</details>
 			)}
 			{history.length > 0 && (
-				<details>
-					<summary className={moreClass}>
+				<details className="group/history">
+					<summary
+						className={`${moreClass} flex items-center gap-2 list-none [&::-webkit-details-marker]:hidden`}
+					>
+						<ChevronRight
+							size={14}
+							aria-hidden
+							className="group-open/history:rotate-90"
+						/>
 						Sprint history ({history.length})
 					</summary>
 					<ul>{history.map(row)}</ul>

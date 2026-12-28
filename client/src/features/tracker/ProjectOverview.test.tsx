@@ -808,6 +808,11 @@ describe("ProjectOverview", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Next" }));
 		const link = screen.getByRole("link", { name: "Open in Planning" });
 		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning$/);
+		expect(link.getAttribute("title")).toBe("Open in Planning");
+		expect(link.textContent).toBe("");
+		expect(link.querySelector("svg")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Next" }));
+		expect(screen.queryByRole("link", { name: "Open in Planning" })).toBeNull();
 		expect(apiMock.getSprintProgress).not.toHaveBeenCalled();
 	});
 
