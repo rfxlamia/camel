@@ -187,7 +187,13 @@ function columnOf(windowStart: string, days: number, date: string) {
 }
 
 /** One continuous line through the middle of today's column. */
-export function GanttToday({ today }: { today: string }) {
+export function GanttToday({
+	today,
+	accent = false,
+}: {
+	today: string;
+	accent?: boolean;
+}) {
 	const { windowStart, days } = useGantt();
 	const col = columnOf(windowStart, days, today);
 	if (col === null) return null;
@@ -195,7 +201,7 @@ export function GanttToday({ today }: { today: string }) {
 		<div
 			aria-hidden
 			data-testid="timeline-today"
-			className="pointer-events-none absolute bottom-0 z-[5] w-0.5 -translate-x-1/2 bg-ink"
+			className={`pointer-events-none absolute bottom-0 z-[5] -translate-x-1/2 ${accent ? "w-px bg-primary-500" : "w-0.5 bg-ink"}`}
 			style={{
 				left: `calc(var(--gantt-column-width) * ${col + 0.5})`,
 				top: "var(--gantt-header-height)",

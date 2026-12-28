@@ -57,14 +57,14 @@ export function TimelineDatePicker({
 	const duration = last - first + 1;
 	const preview =
 		anchor === null
-			? date(day)
+			? `Set dates · ${date(day)}`
 			: `${date(first)} – ${date(last)} · ${duration} ${duration === 1 ? "day" : "days"}`;
 	return (
 		<button
 			type="button"
 			aria-label={`Schedule ${label}`}
 			aria-description="Drag or select two dates. Use arrow keys and Enter. Escape cancels."
-			className="relative h-full w-full touch-auto cursor-crosshair select-none text-left text-xs text-muted hover:bg-primary-50/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+			className="group relative h-full w-full touch-auto cursor-crosshair select-none text-left text-xs text-muted hover:bg-primary-50/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
 			onFocus={() => setCursor((c) => c ?? 0)}
 			onBlur={cancel}
 			onPointerDown={(e) => {
@@ -143,7 +143,9 @@ export function TimelineDatePicker({
 			}}
 		>
 			{cursor === null ? (
-				<span className="sticky left-2 px-2">Set dates</span>
+				<span className="sticky left-(--gantt-sidebar-width) px-2 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 any-pointer-coarse:opacity-100">
+					Set dates
+				</span>
 			) : (
 				<>
 					{anchor === null ? (

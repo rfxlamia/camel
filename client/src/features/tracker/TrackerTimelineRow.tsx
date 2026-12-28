@@ -31,6 +31,7 @@ function barLabel(
 function barContent(row: TimelineRow) {
 	const first = row.item.assignees[0];
 	return {
+		hideZero: true,
 		percent: row.percent,
 		completed: row.item.status.category === "completed",
 		assignee: first
@@ -59,7 +60,7 @@ export function TrackerTimelineRow({
 	onPick?: (dates: DateSpan) => void;
 	onOpen?: () => void;
 }) {
-	const barClass = `tracker-roadmap-bar ${palette.ink} ${palette.roadmap}`;
+	const barClass = `tracker-roadmap-bar ${row.item.status.category === "completed" ? "opacity-75 hover:opacity-100 focus-within:opacity-100" : ""} ${palette.ink} ${palette.roadmap}`;
 	if (!row.dates && onPick)
 		return (
 			<GanttFeatureRow>

@@ -38,7 +38,9 @@ export function TrackerRoadmapItem({
 	const content = (
 		<>
 			<StatusGlyph size={16} spec={statusFor(row)} toneClass={toneClass} />
-			<span className="min-w-0 flex-1 truncate font-medium text-neutral-900 text-sm">
+			<span
+				className={`min-w-0 flex-1 truncate font-medium text-sm ${row.item.status.category === "completed" ? "text-neutral-600" : "text-neutral-900"}`}
+			>
 				{row.item.title}
 			</span>
 			{[...risks, ...(conflict ? [conflict] : [])].length > 0 && (
@@ -52,7 +54,7 @@ export function TrackerRoadmapItem({
 					</span>
 				</span>
 			)}
-			{!row.bar && (
+			{!row.bar && row.percent > 0 && (
 				<span className="text-neutral-600 text-xs tabular-nums">
 					{row.percent}%
 				</span>

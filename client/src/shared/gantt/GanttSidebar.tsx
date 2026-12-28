@@ -1,6 +1,46 @@
 // Adapted from Kibo UI Gantt (MIT), see NOTICE.md.
-import type { CSSProperties, ReactNode } from "react";
-import { ganttMilestoneLaneClass, ganttPhaseClass } from "./GanttContext";
+import { type CSSProperties, type ReactNode, useRef } from "react";
+import {
+	ganttMilestoneLaneClass,
+	ganttPhaseClass,
+	useGantt,
+} from "./GanttContext";
+
+function SidebarResize() {
+	const { sidebarWidth, resizeSidebar, maxSidebarWidth = 560 } = useGantt();
+	const origin = useRef(0);
+	if (!resizeSidebar || maxSidebarWidth <= 160) return null;
+	return (
+		<div
+			role="slider"
+			tabIndex={0}
+			aria-label="Task column width"
+			aria-valuenow={sidebarWidth}
+			aria-valuemin={160}
+			aria-valuemax={maxSidebarWidth}
+			className="absolute inset-y-0 -right-2 z-20 flex w-4 touch-none cursor-col-resize items-center justify-center focus-visible:outline-2 focus-visible:outline-focus hover:bg-primary-100/50"
+			onPointerDown={(e) => {
+				if (e.button !== 0 || !e.isPrimary) return;
+				origin.current = e.clientX - sidebarWidth;
+				e.currentTarget.setPointerCapture(e.pointerId);
+			}}
+			onPointerMove={(e) => {
+				if (e.currentTarget.hasPointerCapture(e.pointerId))
+					resizeSidebar(e.clientX - origin.current);
+			}}
+			onKeyDown={(e) => {
+				if (e.key === "ArrowRight") resizeSidebar(sidebarWidth + 16);
+				else if (e.key === "ArrowLeft") resizeSidebar(sidebarWidth - 16);
+				else if (e.key === "Home") resizeSidebar(160);
+				else if (e.key === "End") resizeSidebar(maxSidebarWidth);
+				else return;
+				e.preventDefault();
+			}}
+		>
+			<span aria-hidden className="h-5 w-1 rounded bg-neutral-300" />
+		</div>
+	);
+}
 
 /** Sticky left column holding one group per phase. */
 export function GanttSidebar({
@@ -24,6 +64,7 @@ export function GanttSidebar({
 				className="sticky top-0 z-10 flex items-end justify-between gap-2 border-neutral-200 border-b bg-white px-3 pb-2"
 				style={{ height: "var(--gantt-header-height)" }}
 			>
+				<SidebarResize />
 				<span className="font-semibold text-ink text-sm">{title}</span>
 				<span className="text-neutral-600 text-xs tabular-nums">
 					{itemCount} {itemCount === 1 ? "task" : "tasks"}
@@ -74,6 +115,7 @@ export function GanttSidebarGroup({
 	aside,
 	children,
 }: GanttSidebarGroupProps) {
+	if (useGantt().flatGroups) return <>{children}</>;
 	return (
 		<div role="group" aria-labelledby={labelId}>
 			<div

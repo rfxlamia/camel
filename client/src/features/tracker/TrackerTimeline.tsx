@@ -80,6 +80,7 @@ export function TrackerTimeline({
 	onSchedule,
 	onReschedule,
 }: TrackerTimelineProps) {
+	const hasPhases = project.phases.length > 0;
 	const idBase = useId();
 	const timeline = buildTimeline(project, itemsByPhase, windowStart, days);
 	const { markers, rowCount } = layoutMarkerLabels(
@@ -169,9 +170,12 @@ export function TrackerTimeline({
 				focusDate={focusDate}
 				windowStart={windowStart}
 				days={days}
-				milestoneRows={Math.max(1, rowCount)}
+				resizableSidebar
+				flatGroups={!hasPhases}
+				milestoneRows={hasPhases ? Math.max(1, rowCount) : 0}
 			>
 				<GanttSidebar
+					showMilestones={hasPhases}
 					itemCount={groups.reduce(
 						(count, group) => count + group.all.length,
 						0,
@@ -210,7 +214,7 @@ export function TrackerTimeline({
 				<GanttTimeline>
 					<GanttHeader today={today} />
 					<GanttColumns />
-					<div aria-hidden className={ganttMilestoneLaneClass} />
+					{hasPhases && <div aria-hidden className={ganttMilestoneLaneClass} />}
 					{rowCount > 0 && (
 						<ul
 							aria-label="Phases"
@@ -241,7 +245,7 @@ export function TrackerTimeline({
 					) : (
 						rows
 					)}
-					<GanttToday today={today} />
+					<GanttToday today={today} accent />
 				</GanttTimeline>
 			</GanttProvider>
 			<TrackerConnectorList connectors={connectors} />

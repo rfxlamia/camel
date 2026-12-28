@@ -12,6 +12,9 @@ import {
 
 import { dayDiff } from "./ganttDates";
 export interface GanttContextValue {
+	flatGroups?: boolean;
+	resizeSidebar?: (width: number) => void;
+	maxSidebarWidth?: number;
 	/** First day shown (`YYYY-MM-DD`). */
 	windowStart: string;
 	/** Days shown. */
@@ -69,6 +72,8 @@ export function columnWidthFor(
 }
 
 export interface GanttProviderProps {
+	flatGroups?: boolean;
+	resizableSidebar?: boolean;
 	focusDate?: string | { date: string };
 	windowStart: string;
 	days: number;
@@ -82,6 +87,8 @@ export interface GanttProviderProps {
  * sidebar and the timeline sit side by side in one scroll container.
  */
 export function GanttProvider({
+	flatGroups = false,
+	resizableSidebar = false,
 	focusDate,
 	windowStart,
 	days,
@@ -102,9 +109,19 @@ export function GanttProvider({
 		return () => observer.disconnect();
 	}, []);
 
+	const [width, setWidth] = useState<number>();
+	const maxSidebarWidth = containerWidth
+		? Math.max(160, Math.min(560, containerWidth - 144))
+		: 560;
 	const value = useMemo<GanttContextValue>(() => {
-		const sidebarWidth = sidebarWidthFor(containerWidth);
+		const sidebarWidth =
+			width === undefined
+				? sidebarWidthFor(containerWidth)
+				: Math.max(160, Math.min(width, maxSidebarWidth));
 		return {
+			flatGroups,
+			resizeSidebar: resizableSidebar ? setWidth : undefined,
+			maxSidebarWidth,
 			windowStart,
 			days,
 			columnWidth: columnWidthFor(containerWidth, days, sidebarWidth),
@@ -112,11 +129,39 @@ export function GanttProvider({
 			rowHeight: ROW_HEIGHT,
 			headerHeight: HEADER_HEIGHT,
 		};
-	}, [windowStart, days, containerWidth]);
+	}, [
+		windowStart,
+		days,
+		containerWidth,
+		width,
+		maxSidebarWidth,
+		resizableSidebar,
+		flatGroups,
+	]);
+	const lastFocus = useRef<{
+		date: typeof focusDate;
+		start: string;
+		width: number;
+		days: number;
+	} | null>(null);
 
 	useEffect(() => {
 		const el = ref.current;
 		if (!el || !focusDate || !containerWidth) return;
+		const prev = lastFocus.current;
+		if (
+			prev?.date === focusDate &&
+			prev.start === windowStart &&
+			prev.width === containerWidth &&
+			prev.days === days
+		)
+			return;
+		lastFocus.current = {
+			date: focusDate,
+			start: windowStart,
+			width: containerWidth,
+			days,
+		};
 		const x =
 			dayDiff(
 				windowStart,
@@ -125,12 +170,12 @@ export function GanttProvider({
 		const visible = containerWidth - value.sidebarWidth;
 		el.scrollLeft =
 			x + value.columnWidth > visible ? Math.max(0, x - visible / 2) : 0;
-	}, [focusDate, windowStart, containerWidth, value]);
+	}, [focusDate, windowStart, containerWidth, value, days]);
 	const cssVariables = {
 		"--gantt-column-width": `${value.columnWidth}px`,
 		"--gantt-header-height": `${HEADER_HEIGHT}px`,
 		"--gantt-row-height": `var(--gantt-touch-row-height, ${ROW_HEIGHT}px)`,
-		"--gantt-phase-height": `${PHASE_HEIGHT}px`,
+		"--gantt-phase-height": `${flatGroups ? 0 : PHASE_HEIGHT}px`,
 		"--gantt-milestone-row-height": `${MILESTONE_ROW_HEIGHT}px`,
 		"--gantt-milestones-height": `${MILESTONE_ROW_HEIGHT * milestoneRows}px`,
 		"--gantt-sidebar-width": `${value.sidebarWidth}px`,

@@ -9,6 +9,7 @@ export interface GanttBarContentProps {
 	end: string;
 	/** 0–100, drawn as a light fill. */
 	percent: number;
+	hideZero?: boolean;
 	completed: boolean;
 	assignee: { id: number; name: string } | null;
 }
@@ -22,6 +23,7 @@ export function GanttBarContent({
 	start,
 	end,
 	percent,
+	hideZero = false,
 	completed,
 	assignee,
 }: GanttBarContentProps) {
@@ -45,12 +47,14 @@ export function GanttBarContent({
 						</span>
 					)}
 					<BarDateRange label={formatDueRange(start, end)} />
-					<span
-						data-testid="gantt-bar-percent"
-						className={`shrink-0 font-semibold tabular-nums ${completed ? "@min-[3.5rem]/bar:sr-only" : ""}`}
-					>
-						{percent}%
-					</span>
+					{(!hideZero || percent > 0) && (
+						<span
+							data-testid="gantt-bar-percent"
+							className={`shrink-0 font-semibold tabular-nums ${completed ? "@min-[3.5rem]/bar:sr-only" : ""}`}
+						>
+							{percent}%
+						</span>
+					)}
 					{completed && (
 						<span
 							data-testid="gantt-bar-done"

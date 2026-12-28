@@ -31,6 +31,7 @@ export function GanttFeatureListGroup({
 	band?: ReactNode;
 	children: ReactNode;
 }) {
+	if (useGantt().flatGroups) return <>{children}</>;
 	return (
 		<div role="group" aria-labelledby={labelId}>
 			<div

@@ -368,7 +368,7 @@ describe("timeline bar content (AC3)", () => {
 		const avatar = within(bar).getByTestId("gantt-bar-avatar");
 		expect(avatar.className).not.toContain("hidden");
 		expect(avatar.textContent).toBe("BU");
-		expect(within(bar).getByTestId("gantt-bar-percent").textContent).toBe("0%");
+		expect(within(bar).queryByTestId("gantt-bar-percent")).toBeNull();
 	});
 
 	it("leaves out the avatar and check for an unassigned item in progress", () => {
@@ -1050,7 +1050,7 @@ describe("schedule an undated row", () => {
 			.closest<HTMLElement>(".tracker-roadmap-bar");
 		expect(bar?.style.width).toContain("* 4");
 		expect(bar?.style.left).toContain("* 1");
-		expect(within(row).getByTestId("gantt-bar-percent").textContent).toBe("0%");
+		expect(within(row).queryByTestId("gantt-bar-percent")).toBeNull();
 		fireEvent.pointerUp(row, point(1));
 		fireEvent.click(row, { detail: 1 });
 		expect(onSchedule).toHaveBeenCalledTimes(1);
@@ -1103,4 +1103,61 @@ describe("schedule an undated row", () => {
 			end: "2026-12-08",
 		});
 	});
+});
+
+it("keeps ungrouped task rows aligned without empty phase lanes", () => {
+	render(
+		<TrackerTimeline
+			project={{ ...project, phases: [] }}
+			itemsByPhase={
+				new Map([
+					[
+						null,
+						[item({ id: 1, phaseId: null, startDate: null, endDate: null })],
+					],
+				])
+			}
+			windowStart="2026-12-07"
+			days={14}
+			today="2026-12-09"
+			onSchedule={vi.fn()}
+		/>,
+	);
+	expect(screen.queryByText("No phase")).toBeNull();
+	expect(screen.queryByText("Phases")).toBeNull();
+	expect(screen.queryByTestId("gantt-phase-separator")).toBeNull();
+	expect(screen.queryByText("0%")).toBeNull();
+	expect(screen.getByText("Set dates").className).toContain(
+		"group-hover:opacity-100",
+	);
+	expect(screen.getByTestId("timeline-today").className).toContain("w-px");
+	const picker = screen.getByRole("button", { name: /^Schedule T-1/ });
+	fireEvent.focus(picker);
+	expect(within(picker).getByRole("status").textContent).toContain("Set dates");
+});
+it("resizes the task sidebar without resetting horizontal scroll", () => {
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			constructor(private callback: ResizeObserverCallback) {}
+			observe() {
+				this.callback(
+					[{ contentRect: { width: 480 } } as ResizeObserverEntry],
+					this as unknown as ResizeObserver,
+				);
+			}
+			disconnect() {}
+		},
+	);
+	try {
+		renderTimeline([item({ id: 1 })], undefined, { focusDate: "2026-12-09" });
+		const handle = screen.getByRole("slider", { name: "Task column width" });
+		const grid = handle.closest<HTMLElement>(".gantt")!;
+		grid.scrollLeft = 125;
+		fireEvent.keyDown(handle, { key: "ArrowRight" });
+		expect(grid.style.getPropertyValue("--gantt-sidebar-width")).toBe("176px");
+		expect(grid.scrollLeft).toBe(125);
+	} finally {
+		vi.unstubAllGlobals();
+	}
 });
