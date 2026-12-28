@@ -1582,7 +1582,10 @@ describe("TrackerProjectPage Board view (#480)", () => {
 			const reports = await screen.findByRole("region", {
 				name: "Project reports",
 			});
-			expect(await within(reports).findByText("2 in progress")).toBeTruthy();
+			expect(
+				(await within(reports).findByText("In progress now")).nextElementSibling
+					?.textContent,
+			).toBe("2");
 		} finally {
 			workload.mockRestore();
 		}

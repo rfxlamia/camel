@@ -104,21 +104,53 @@ afterEach(() => {
 });
 it("keeps the figures while saved work loads new ones (#600)", async () => {
 	const { rerender } = render(view());
-	await screen.findByText("5 done");
+	await screen.findByText("5");
 	vi.mocked(workloadApi.get).mockRejectedValue(new Error("offline"));
 	const items = [{ ...item }];
 	rerender(view(1, false, [], items));
-	expect(screen.getByText("5 done")).toBeTruthy();
+	expect(screen.getByText("5")).toBeTruthy();
 	await act(async () => {});
 	expect(workloadApi.get).toHaveBeenCalledTimes(2);
-	expect(screen.getByText("5 done")).toBeTruthy();
+	expect(screen.getByText("5")).toBeTruthy();
+});
+it("distinguishes zero durations from missing starts and labels live work", async () => {
+	vi.mocked(api.getMetricsHistory).mockResolvedValue({
+		weeks: [
+			{
+				weekStart: "2026-12-20",
+				throughput: 1,
+				wipCount: 7,
+				avgLeadTimeMs: 0,
+				avgCycleTimeMs: null,
+			},
+		],
+	});
+	render(view());
+	expect(await screen.findByText("Last 7 days")).toBeTruthy();
+	expect(
+		screen.getByText("Avg. time to complete").nextElementSibling?.textContent,
+	).toBe("0m");
+	expect(
+		screen.getByText("Avg. time after starting").nextElementSibling
+			?.textContent,
+	).toBe("—");
+	expect(
+		screen.getByText("In progress now").nextElementSibling?.textContent,
+	).toBe("3");
+	fireEvent.click(screen.getByText("How metrics work"));
+	expect(screen.getByText(/Lead time runs/).closest("details")?.open).toBe(
+		true,
+	);
 });
 it("uses dashboard week, current WIP and only this project’s workload", async () => {
 	render(view());
-	expect(await screen.findByText("5 done")).toBeTruthy();
+	expect(
+		(await screen.findByText("Tasks completed")).nextElementSibling
+			?.textContent,
+	).toBe("5");
 	expect(screen.getByText("2d")).toBeTruthy();
 	expect(screen.getByText("3h")).toBeTruthy();
-	expect(screen.getByText("3 in progress")).toBeTruthy();
+	expect(screen.getByText("3")).toBeTruthy();
 	expect(screen.getByText("4 open · 2 in progress")).toBeTruthy();
 	expect(
 		screen.getByRole("link", { name: /Workspace Rename/ }).getAttribute("href"),
@@ -252,6 +284,7 @@ it("retains ended sprint and baseline records by id with planning off", async ()
 	expect((await screen.findAllByText("Deleted item")).length).toBe(2);
 	expect(api.getSprintProgress).not.toHaveBeenCalled();
 	expect(screen.getByText("Sprint trends")).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: "Timeline options" }));
 	fireEvent.change(
 		await screen.findByRole("combobox", { name: "Compare with" }),
 		{ target: { value: "1" } },
@@ -286,5 +319,5 @@ it("refreshes WIP and workload after an item-only deletion", async () => {
 	vi.mocked(workloadApi.get).mockResolvedValue({ members: [], unassigned: 0 });
 	rerender(page([]));
 	expect(await screen.findByText("No assigned open items.")).toBeTruthy();
-	expect(screen.getByText("0 in progress")).toBeTruthy();
+	expect(screen.getByText("0")).toBeTruthy();
 });
