@@ -179,6 +179,31 @@ afterEach(() => {
 	apiMock.getProjectActivity.mockReset();
 });
 
+it("shows activity beside the team with matching avatars", async () => {
+	apiMock.getProjectActivity.mockResolvedValue({
+		events: [
+			{
+				id: 1,
+				type: "tracker_project_updated",
+				cardId: null,
+				cardTitle: null,
+				actor: { username: "ada", displayName: "Ada" },
+				createdAt: "2026-06-03T00:00:00.000Z",
+			},
+		],
+	});
+	show({
+		managers: [{ userId: 42, username: "ada", displayName: "Ada" }],
+		description: "",
+	});
+	const feed = await screen.findByRole("region", { name: "Activity" });
+	expect(feed.closest("aside")).toBeTruthy();
+	expect(feed.querySelector("img")?.getAttribute("src")).toBe(
+		"/api/avatars/42",
+	);
+	expect(screen.queryByRole("heading", { name: "Description" })).toBeNull();
+});
+
 describe("ProjectOverview", () => {
 	it("shows overdue tasks directly in Overview", async () => {
 		show({}, [{ ...item(1, "started"), endDate: "2000-01-01" }]);
@@ -303,7 +328,7 @@ describe("ProjectOverview", () => {
 		];
 		show({}, items);
 		expect(screen.getByText("1 In progress")).toBeTruthy();
-		expect(screen.getByText("0 Not started")).toBeTruthy();
+		expect(screen.queryByText("0 Not started")).toBeNull();
 		expect(screen.getByText("1 of 2 tasks completed")).toBeTruthy();
 		const result = rollup(items);
 		if (result.kind !== "percent") throw new Error("expected a percent");
@@ -537,7 +562,7 @@ describe("ProjectOverview", () => {
 		const link = within(region).getByRole("link", { name: "Open in Planning" });
 		expect(link.getAttribute("href") ?? "").toMatch(/\?view=planning&epic=4$/);
 		expect(within(region).getByText("In progress")).toBeTruthy();
-		expect(within(region).getByText("1/1")).toBeTruthy();
+		expect(within(region).getByText("1 of 1 task done")).toBeTruthy();
 		const result = rollup([own]);
 		if (result.kind !== "percent") throw new Error("expected a percent");
 		expect(
@@ -669,7 +694,7 @@ describe("ProjectOverview", () => {
 		const sprint = makeSprint({ id: 61, state: "running" });
 		apiMock.getSprintProgress.mockResolvedValue(sprintReport(knownEffort));
 		show({ sprintsEnabled: true }, [item(1, "started")], 7, [], [sprint]);
-		expect(await screen.findByText("2/3")).toBeTruthy();
+		expect(await screen.findByText("2 of 3 tasks done")).toBeTruthy();
 		expect(
 			screen.queryByText(/Estimated effort done|Committed at start/),
 		).toBeNull();

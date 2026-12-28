@@ -1,12 +1,11 @@
-import { ChevronRight, Flag } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
-import { Link } from "react-router";
+import { Flag } from "lucide-react";
 import { formatDueRange } from "../../shared/boardViewUtils";
-import { type RollupResult, rollup } from "../../shared/trackerRollup";
+import { rollup } from "../../shared/trackerRollup";
 import { EpicMark, findEpics } from "./EpicList";
 import { EPIC_STATES } from "./epicState";
+import { SummaryRow } from "./OverviewSummaryRow";
 import { OverviewHistory, OverviewTaskRows } from "./OverviewTaskRows";
-import TrackerProgressBar from "./TrackerProgressBar";
+
 import type {
 	TrackerEpic,
 	TrackerSprint,
@@ -15,81 +14,8 @@ import type {
 } from "./trackerTypes";
 import { useSprintReport } from "./useSprintReport";
 
-const moreClass = "cursor-pointer py-2 text-sm text-muted hover:text-content";
-
-function SummaryRow({
-	icon,
-	name,
-	status,
-	meta,
-	progress,
-	planning = "?view=planning",
-	children,
-}: {
-	icon: ReactNode;
-	name: string;
-	status: string;
-	meta?: ReactNode;
-	progress?: RollupResult;
-	planning?: string;
-	children: ReactNode;
-}) {
-	const [open, setOpen] = useState(false);
-	const id = useId();
-	return (
-		<li>
-			<div className="relative flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm py-2 text-sm hover:bg-neutral-100">
-				<div className="min-w-0 flex-[1_1_14rem]">
-					<button
-						type="button"
-						aria-expanded={open}
-						aria-describedby={id}
-						onClick={() => setOpen(!open)}
-						className="flex w-full cursor-pointer items-center gap-2 text-left font-medium after:absolute after:inset-0 focus-visible:outline-focus"
-					>
-						<ChevronRight
-							size={14}
-							aria-hidden
-							className={`shrink-0 text-muted ${open ? "rotate-90" : ""}`}
-						/>
-						{icon}
-						<span className="wrap-anywhere">{name}</span>
-					</button>
-					{meta && <div className="pl-[46px] text-xs text-muted">{meta}</div>}
-				</div>
-				<div
-					id={id}
-					className="flex max-w-full flex-wrap items-center gap-x-3 text-xs text-muted"
-				>
-					<span className="w-20">{status}</span>
-					{progress && (
-						<div className="flex w-44 max-w-full items-center gap-3">
-							{progress.kind === "percent" && (
-								<span className="tabular-nums">
-									{progress.completed}/{progress.total}
-								</span>
-							)}
-							<div className="min-w-0 flex-1">
-								<TrackerProgressBar rollup={progress} />
-							</div>
-						</div>
-					)}
-				</div>
-			</div>
-			{open && (
-				<div className="ml-2 border-l border-neutral-200 pb-2 pl-4">
-					{children}
-					<Link
-						to={planning}
-						className="inline-block py-1 text-xs font-medium text-primary-700 hover:underline"
-					>
-						Open in Planning
-					</Link>
-				</div>
-			)}
-		</li>
-	);
-}
+const moreClass =
+	"cursor-pointer py-2 text-sm text-neutral-700 hover:text-content";
 
 export function OverviewEpics({
 	epics,
@@ -142,7 +68,9 @@ export function OverviewEpics({
 	);
 }
 
-const flag = <Flag size={16} aria-hidden className="shrink-0 text-muted" />;
+const flag = (
+	<Flag size={16} aria-hidden className="shrink-0 text-neutral-700" />
+);
 function ActiveSprint({
 	sprint,
 	workspaceId,

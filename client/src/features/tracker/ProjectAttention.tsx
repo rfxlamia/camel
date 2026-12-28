@@ -62,7 +62,7 @@ export function ProjectAttention({
 								<ChevronRight
 									aria-hidden
 									size={14}
-									className="text-muted group-open:rotate-90"
+									className="text-neutral-700 group-open:rotate-90"
 								/>
 								<Clock aria-hidden size={16} className="text-error-900" />
 								{late.length} overdue {late.length === 1 ? "task" : "tasks"}
@@ -71,14 +71,16 @@ export function ProjectAttention({
 								{late.map((task) => (
 									<li key={task.id}>
 										<Link {...taskLink(taskPath(task.key))} className={row}>
-											<span className="text-xs text-muted">{task.key}</span>
+											<span className="text-sm text-neutral-700">
+												{task.key}
+											</span>
 											<span className="min-w-0 flex-1 wrap-anywhere">
 												{task.title}
 											</span>
 											{task.endDate && (
 												<time
 													dateTime={task.endDate}
-													className="text-xs text-error-900"
+													className="text-sm text-error-900"
 												>
 													Due {formatDueDate(task.endDate)}
 												</time>
@@ -95,7 +97,7 @@ export function ProjectAttention({
 								<ChevronRight
 									aria-hidden
 									size={14}
-									className="text-muted group-open:rotate-90"
+									className="text-neutral-700 group-open:rotate-90"
 								/>
 								<GitBranch aria-hidden size={16} className="text-warning-900" />
 								{conflicts.length} scheduling{" "}
@@ -108,13 +110,13 @@ export function ProjectAttention({
 											{...taskLink(taskPath(successor.key))}
 											className={row}
 										>
-											<span className="text-xs text-muted">
+											<span className="text-sm text-neutral-700">
 												{successor.key}
 											</span>
 											<span className="min-w-0 flex-1 wrap-anywhere">
 												{successor.title}
 											</span>
-											<span className="w-full text-xs text-muted wrap-anywhere">
+											<span className="w-full text-sm text-neutral-700 wrap-anywhere">
 												{explain({ predecessor, successor })}
 											</span>
 										</Link>
@@ -122,7 +124,7 @@ export function ProjectAttention({
 								))}
 							</ul>
 							<Link
-								className="inline-block ml-6 py-1 text-xs font-medium text-primary-700 hover:underline"
+								className="inline-block ml-6 py-1 text-sm font-medium text-primary-700 hover:underline"
 								to="?view=timeline"
 							>
 								Open in Timeline
@@ -132,7 +134,7 @@ export function ProjectAttention({
 				</section>
 			)}
 			{error && (
-				<p role="status" className="text-sm text-muted">
+				<p role="status" className="text-sm text-neutral-700">
 					Couldn't check scheduling conflicts.
 				</p>
 			)}

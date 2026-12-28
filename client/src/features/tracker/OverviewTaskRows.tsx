@@ -11,7 +11,7 @@ import { useSprintFigures } from "./useSprintReport";
 
 const taskClass =
 	"flex items-center gap-2 rounded-sm py-2 text-sm hover:bg-neutral-100 focus-visible:outline-focus";
-const empty = <p className="py-2 text-sm text-muted">No tasks</p>;
+const empty = <p className="py-2 text-sm text-neutral-700">No tasks</p>;
 
 export function OverviewTaskRows({
 	tasks,
@@ -34,7 +34,9 @@ export function OverviewTaskRows({
 								spec={statusGlyphSpec(statuses, task.status.id)}
 							/>
 						</span>
-						<span className="shrink-0 text-xs text-muted">{task.key}</span>
+						<span className="shrink-0 text-sm text-neutral-700">
+							{task.key}
+						</span>
 						<span className="min-w-0 flex-1 wrap-anywhere">{task.title}</span>
 						<AvatarStack members={task.assignees} />
 					</Link>
@@ -67,7 +69,7 @@ export function OverviewHistory({
 		);
 	if (!figures)
 		return (
-			<p role="status" className="text-muted text-sm">
+			<p role="status" className="text-neutral-700 text-sm">
 				Loading history…
 			</p>
 		);
@@ -84,7 +86,7 @@ export function OverviewHistory({
 						<span className="min-w-0 flex-1 wrap-anywhere">
 							{task.key} {task.title}
 						</span>
-						<span className="text-xs text-muted first-letter:uppercase wrap-anywhere">
+						<span className="text-sm text-neutral-700 first-letter:uppercase wrap-anywhere">
 							{outcome}
 						</span>
 					</>

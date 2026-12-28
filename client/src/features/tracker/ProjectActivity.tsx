@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api";
-import { Avatar } from "../../shared/TrackerGlyphs";
 import { taskPath, useTaskLink } from "../../shared/taskLink";
+import { UserAvatar } from "../../shared/UserAvatar";
 import { formatRelativeTime } from "../../types";
 import type { ProjectActivityEvent } from "./projectActivityApi";
 import { activityTarget, projectActivityText } from "./projectActivityText";
@@ -11,6 +11,7 @@ import type { WorkItem } from "./trackerTypes";
 interface Props {
 	workspaceId: number | null;
 	projectId: number;
+	avatarIds?: ReadonlyMap<string, number>;
 	items?: Pick<WorkItem, "id" | "key">[];
 }
 
@@ -30,7 +31,12 @@ function TaskLink({ taskKey, title }: { taskKey: string; title: string }) {
  * Stored activity for one project, newest first. A late answer for another
  * project is dropped. This screen does not recompute sprint figures.
  */
-export function ProjectActivity({ workspaceId, projectId, items = [] }: Props) {
+export function ProjectActivity({
+	workspaceId,
+	projectId,
+	avatarIds,
+	items = [],
+}: Props) {
 	const [expanded, setExpanded] = useState(false);
 	const [events, setEvents] = useState<ProjectActivityEvent[] | null>(null);
 	const [failed, setFailed] = useState(false);
@@ -93,10 +99,18 @@ export function ProjectActivity({ workspaceId, projectId, items = [] }: Props) {
 						return (
 							<li key={event.id} className="group flex min-w-0 gap-3 text-sm">
 								<div className="flex flex-col items-center gap-1">
-									<Avatar name={actor} size={24} />
+									<UserAvatar
+										userId={
+											event.actor
+												? (avatarIds?.get(event.actor.username) ?? null)
+												: null
+										}
+										name={actor}
+										size={28}
+									/>
 									<span className="mb-1 w-px flex-1 bg-neutral-200 group-last:hidden" />
 								</div>
-								<p className="min-w-0 flex-1 pb-4 leading-6 text-muted wrap-anywhere group-last:pb-0">
+								<p className="min-w-0 flex-1 pb-4 leading-[1.5] text-neutral-700 wrap-anywhere group-last:pb-0">
 									<span className="font-medium text-content">{actor}</span>{" "}
 									{projectActivityText(event)}
 									{target && (
@@ -117,9 +131,9 @@ export function ProjectActivity({ workspaceId, projectId, items = [] }: Props) {
 									<time
 										dateTime={event.createdAt}
 										title={new Date(event.createdAt).toLocaleString()}
-										className="inline-block text-xs"
+										className="block text-[0.8125rem] leading-5 text-neutral-600"
 									>
-										· {formatRelativeTime(event.createdAt)}
+										{formatRelativeTime(event.createdAt)}
 									</time>
 								</p>
 							</li>
@@ -132,7 +146,7 @@ export function ProjectActivity({ workspaceId, projectId, items = [] }: Props) {
 					type="button"
 					aria-expanded={expanded}
 					onClick={() => setExpanded(!expanded)}
-					className="ml-9 py-1 text-sm font-medium text-primary-700 hover:underline"
+					className="ml-10 py-1 text-sm font-medium text-primary-700 hover:underline"
 				>
 					{expanded ? "Show less" : `Show more (${events.length - 5})`}
 				</button>
