@@ -13,6 +13,7 @@ const BADGE_CLASS = `${tagClass} gap-1 bg-primary-200 text-primary-800 transitio
 
 interface ActiveFilter {
 	text: string;
+	truncate?: boolean;
 	clear: Partial<BoardCardFilters> | (() => void);
 }
 
@@ -59,7 +60,11 @@ export function BoardActiveFilters({
 			clear: { sprintId: null },
 		});
 	if (activeEpic)
-		active.push({ text: `Epic: ${activeEpic.name}`, clear: activeEpic.clear });
+		active.push({
+			truncate: true,
+			text: `Epic: ${activeEpic.name}`,
+			clear: activeEpic.clear,
+		});
 	if (filters.dueThisWeek)
 		active.push({ text: "Due this week", clear: { dueThisWeek: false } });
 
@@ -94,9 +99,13 @@ export function BoardActiveFilters({
 						}}
 						className={BADGE_CLASS}
 					>
-						<span className="max-w-48 truncate" title={filter.text}>
-							{filter.text}
-						</span>
+						{filter.truncate ? (
+							<span className="max-w-48 truncate" title={filter.text}>
+								{filter.text}
+							</span>
+						) : (
+							filter.text
+						)}
 						<X size={12} aria-hidden />
 					</button>
 				))}
