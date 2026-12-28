@@ -136,9 +136,9 @@ export function FlowAndWorkload({
 	const loaded = data && data !== "failed" ? data : null;
 	return (
 		<>
-			<div className={`${reportCard} grid gap-5`}>
+			<div className={`${reportCard} grid gap-4`}>
 				{heading}
-				<dl className="grid grid-cols-2 gap-x-6 gap-y-6 @min-[54rem]/project:grid-flow-col @min-[54rem]/project:auto-cols-fr">
+				<dl className="grid grid-cols-2 gap-x-6 gap-y-5 @min-[54rem]/project:grid-flow-col @min-[54rem]/project:auto-cols-fr">
 					{delivery}
 					<Metrics
 						data={data}
@@ -198,7 +198,7 @@ function Metrics({
 				</button>
 			</div>
 		);
-	const { week, wip } = data;
+	const { week } = data;
 	const previous = data.weeks.at(-2);
 	const delta = week && previous ? week.throughput - previous.throughput : null;
 	return (
@@ -216,7 +216,6 @@ function Metrics({
 			<Kpi label="Avg. cycle time" value={duration(week?.avgCycleTimeMs)}>
 				<span>Lead time {duration(week?.avgLeadTimeMs)}</span>
 			</Kpi>
-			<Kpi label="In progress now" value={wip ?? "—"} />
 		</>
 	);
 }

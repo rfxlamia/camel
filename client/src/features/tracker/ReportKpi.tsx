@@ -13,10 +13,10 @@ export function Kpi({
 	return (
 		<div className="min-w-0 @min-[54rem]/project:not-first:border-l @min-[54rem]/project:not-first:border-line @min-[54rem]/project:not-first:pl-6">
 			<dt className="text-sm text-label">{label}</dt>
-			<dd className="mt-1 text-[34px] font-semibold leading-10 tracking-tight tabular-nums text-strong wrap-anywhere">
+			<dd className="mt-0.5 text-[32px] font-semibold leading-9 tracking-tight tabular-nums text-strong wrap-anywhere">
 				{value}
 			</dd>
-			<dd className="mt-2 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-label">
+			<dd className="mt-1.5 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-label">
 				{children}
 			</dd>
 		</div>

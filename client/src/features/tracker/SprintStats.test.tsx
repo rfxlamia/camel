@@ -34,15 +34,13 @@ const show = (r: SprintReport) =>
 	);
 
 describe("SprintStats", () => {
-	it("names the sprint, shows how much is done, its health and the days left", () => {
+	it("names the sprint and says how much is done in one line", () => {
 		show(report());
 		expect(screen.getByText("Launch readiness")).toBeTruthy();
 		expect(screen.getByText("53%")).toBeTruthy();
-		expect(screen.getByText("On track").textContent).toBe(
-			"Sprint health: On track",
-		);
-		expect(screen.getByText("6 days left")).toBeTruthy();
-		expect(screen.getByText("8 of 15 tasks done")).toBeTruthy();
+		expect(screen.getByText(/8 of 15 tasks done/)).toBeTruthy();
+		expect(screen.queryByText("6 days left")).toBeNull();
+		expect(screen.getByText(/Sprint health: On track/)).toBeTruthy();
 	});
 
 	it("says in words whether done is ahead of, level with or behind the time", () => {
@@ -56,13 +54,6 @@ describe("SprintStats", () => {
 			expect(screen.getByTitle(sentence)).toBeTruthy();
 			unmount();
 		}
-	});
-
-	it("counts days overdue", () => {
-		show(
-			report({ days: { total: 10, elapsed: 12, remaining: 0, overdueBy: 2 } }),
-		);
-		expect(screen.getByText("Overdue by 2 days")).toBeTruthy();
 	});
 
 	it("shows a dash when no task can be measured", () => {

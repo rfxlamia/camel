@@ -137,9 +137,7 @@ it("distinguishes zero durations from missing starts and labels live work", asyn
 	expect(
 		screen.getByText("Avg. cycle time").nextElementSibling?.textContent,
 	).toBe("—");
-	expect(
-		screen.getByText("In progress now").nextElementSibling?.textContent,
-	).toBe("3");
+	expect(screen.queryByText("In progress now")).toBeNull();
 	const info = screen.getByRole("button", { name: "How metrics work" });
 	fireEvent.focus(info);
 	expect(screen.getByRole("tooltip").textContent).toContain("waiting time");
@@ -156,7 +154,6 @@ it("uses dashboard week, current WIP and only this project’s workload", async 
 	expect(screen.getByText("vs prior week")).toBeTruthy();
 	expect(screen.getByText("Lead time 2d")).toBeTruthy();
 	expect(screen.getByText("3h")).toBeTruthy();
-	expect(screen.getByText("3")).toBeTruthy();
 	await showWorkload();
 	expect(screen.getByText("4 open")).toBeTruthy();
 	expect(screen.queryByText("Project items (1)")).toBeNull();
@@ -251,9 +248,7 @@ it("uses the running report and burndown without workspace capacity", async () =
 		},
 	});
 	render(view(1, true, [running]));
-	expect(await screen.findByText("On track")).toBeTruthy();
-	// The redesigned summary shows "Tasks done" with the count as its caption.
-	expect(screen.getByText("1 of 2 tasks done")).toBeTruthy();
+	expect(await screen.findByText(/1 of 2 tasks done/)).toBeTruthy();
 	expect(screen.getByText("Launch")).toBeTruthy();
 	expect(await screen.findByText("1 task remaining")).toBeTruthy();
 	expect(screen.getByText("−2 tasks net")).toBeTruthy();
@@ -364,9 +359,6 @@ it("refreshes WIP and workload after an item-only deletion", async () => {
 	vi.mocked(workloadApi.get).mockResolvedValue({ members: [], unassigned: 0 });
 	rerender(page([]));
 	expect(await screen.findByText("No assigned open items.")).toBeTruthy();
-	expect(
-		screen.getByText("In progress now").nextElementSibling?.textContent,
-	).toBe("0");
 });
 
 it("changes the chart period without refetching or changing the seven-day metrics", async () => {
