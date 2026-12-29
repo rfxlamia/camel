@@ -51,8 +51,8 @@ Source for all: issue body, sections 1.1 and 1.2, plus the 2026-12-30 triage com
 |---|-------|-----------|----------|--------|--------|
 | C1 | Server: `completed_on`, `completion_reason` columns and CHECKs, serialize all four fields, PATCH dates + 400, activity | — | AC1.1 a,b,e,f,g | DONE | b336332e |
 | C2 | Server: `position` backfill, ordered list, reorder PATCH with version and rebalance | — | AC1.1 c,e,f | DONE | 282f70b1 |
-| C3a | Server: completion rule in PATCH (reason, completedOn, drop prerequisite), reopen clears (PATCH and ancestor reopening) | — | AC1.2 a,b,d,e | TODO | — |
-| C3b | Server: D5 exception in `cards_check_epic` (fold into C3a if small) | — | AC1.2 c | TODO | — |
+| C3a | Server: completion rule in PATCH (reason, completedOn, drop prerequisite), reopen clears (PATCH and ancestor reopening) | — | AC1.2 a,b,d,e | DONE | 3f3e7523 |
+| C3b | Server: D5 exception in `cards_check_epic` (folded into C3a) | — | AC1.2 c | DONE | 3f3e7523 |
 | C4 | Client: drawer dates, order control, completion reason, failure and retry (may split into C4a dates+order and C4b completion) | AC1.1, AC1.2 | AC1.1 d, AC1.2 f | TODO | — |
 
 ## Log
@@ -92,6 +92,9 @@ C1 plan (Epic dates, read fields, schema):
   3. `reopenEpic` (ancestor reopening) clears both columns.
   4. `cards_check_epic`: a status change only counts as "opens a card" when the OLD status was completed or canceled (D5); `cards_check_subtask` needs no change (its `opens` flag already ignores open-to-open).
   5. Tests: rewrite the old refusal tests in tracker-epic-state (no prerequisite, reason rules, no reason when nothing is open, reopen clears, open Task of a Done Epic may start but a new one cannot join), adjust tracker-epic-move (open Subtasks refusal) and the two lock-order tests.
+
+- 2026-12-30 C3 plan review round 1 (with draft diff): CRITICAL x1, fixed: ancestor-reopening path had no test and its event lacked `reopened: true`; both added. Warnings noted: restoring a deleted open Task into a Done Epic is refused (stricter than D5, kept: it is a join); legacy Done Epics have `completedOn` null (client must handle); concurrent test not added (lock analysis: Epic row lock plus trigger FOR SHARE).
+- 2026-12-30 C3 DONE 3f3e7523. Verify: tracker-epic-state 24 passed, tracker-epic-reopening 20, tracker-ancestor-reopening 29, tracker-epic-move 11, other epic suites green; `make check` and `tsc` clean.
 
 ## Amendments
 
