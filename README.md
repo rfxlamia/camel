@@ -280,3 +280,9 @@ Use `make test` for the default suites. Before a PR, run them once through `make
 - **Soft delete**: Cards are marked with `deleted_at`, not removed, so activity history and foreign keys survive.
 - **Auth security**: Login failures capped per account (5 per 15 min), IP-scoped rate limiting, session fixation prevention on login, bcrypt password hashing.
 - **Env validation**: Zod schema at startup — missing required vars crash immediately with actionable error messages.
+
+## License
+
+Camel is licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). If you run a modified version for other people over a network, you must offer them its source code.
+
+Some code and artwork in this repository belongs to others and is not covered, including the avatar artwork. See [NOTICE.md](NOTICE.md) before you copy or host Camel.
