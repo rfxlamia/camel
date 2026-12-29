@@ -104,6 +104,10 @@ C1 plan (Epic dates, read fields, schema):
   5. Tests: drawer test for dates save, rejected-date message with kept draft and Try again that saves; reorder buttons call `onReorder` with the right anchor and disable at the ends; Manager shows saved order. `make test-focused` for the touched client tests, `make typecheck`, `make check`.
   Files: trackerTypes.ts, trackerEpicApi.ts, useEpicDraft.ts, EpicDrawer.tsx (272 lines: the new fields go into a new `EpicSchedule.tsx` component), TrackerEpicPanels.tsx, EpicManager.tsx, fixture, tests. C4b (completion reason UI) follows with its own plan.
 
+- 2026-12-30 C4a plan review round 1: CRITICAL x2, plan revised: (1) reorder never races a draft save: the move buttons are disabled while the draft is saving or unsaved or a move runs, and the move sends `draft.latest().version`; a 409 gets its own toast ("Someone else changed this Epic first. The list shows the latest order.") and the list reloads through `epics.change`; a failure test is added. (2) `findEpics` stays as is (filter picker, overview, planning panel use it); `EpicManager` gets a new `searchEpics` that filters by text and keeps the server's saved order; the drawer gets `siblings` (the project's Epics in saved order) and shows "Position N of M" from it. Also: date inputs map "" to null, null-safe `run()` in the draft, dates travel with the text fields in one PATCH, `reason`/`completedOn` stay out of the patch type until C4b, labelled buttons with the Epic key, a polite live region for the position, 44px targets on coarse pointers.
+
+- 2026-12-30 C4a DONE 6855152c. Verify: EpicDrawer 30 tests, TrackerPlanningPanel 29 (incl. reorder success and 409 toast), EpicFilter, useEpicDraft, epicMove, TrackerPlanningGroups all pass; `make typecheck`, `make check`, `make lint` clean.
+
 ## Amendments
 
 (none)
