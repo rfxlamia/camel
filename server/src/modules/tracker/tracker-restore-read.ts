@@ -28,6 +28,7 @@ export function lockTrashed(trx: DBTransaction, workspaceId: number) {
 			"c.left_sprint_id",
 			"c.left_sprint_position",
 			"c.position",
+			"c.plan_position",
 		])
 		.orderBy("c.id")
 		.forNoKeyUpdate("c")

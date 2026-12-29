@@ -3,7 +3,7 @@ import type { DBTransaction } from "../../db/kysely.js";
 import type { ItemType, Names } from "./tracker-convert-read.js";
 import { belongs, type Context, refused } from "./tracker-restore-belongs.js";
 import { type DeadLink, deadLinks } from "./tracker-restore-links.js";
-import { placeRestored, type Unplaceable } from "./tracker-restore-place.js";
+import { createPlacement, type Unplaceable } from "./tracker-restore-place.js";
 import { readRestore, type Trashed } from "./tracker-restore-read.js";
 export type Restored = {
 	card: Trashed;
@@ -61,7 +61,7 @@ export async function planRestore(
 	const done = new Map<number, Restored>();
 	const data = await readRestore(trx, workspaceId, cards, !!whole);
 	const context: Context = { data, trx, workspaceId, names, done, plan, line };
-	const added = new Map<number, number>();
+	const placeRestored = createPlacement(trx, workspaceId, whole);
 	// Old positions, so that cards moved to one column keep their order.
 	const ordered = [...cards].sort(
 		(a, b) =>
@@ -96,13 +96,9 @@ export async function planRestore(
 		};
 		if (card.column_id !== null) {
 			const place = await placeRestored(
-				trx,
-				workspaceId,
 				{ column_id: card.column_id, status_id: card.status_id! },
 				where.type,
 				workflowId,
-				added,
-				whole,
 			);
 			if (place.kind !== "placed") return place;
 			if (place.moved) {

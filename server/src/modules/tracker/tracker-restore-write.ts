@@ -14,37 +14,66 @@ import { type Converted, permit } from "./tracker-convert-write.js";
 import { endOfBucketPosition } from "./tracker-item-create-queries.js";
 import type { Restored, RestorePlan } from "./tracker-restore-plan.js";
 
-async function restoredPosition(
+async function restorePositions(
 	trx: DBTransaction,
-	columnId: number,
-	card: Restored["card"],
-	/** Where a card of this type before this one found its place taken. */
-	taken: Set<string>,
+	workspaceId: number,
+	entries: Restored[],
 ) {
-	const row = await trx
-		.selectFrom("cards")
-		.select([
-			sql<number | null>`max(position)`.as("last"),
-			sql<boolean | null>`bool_or(position = ${card.position})`.as("taken"),
-		])
-		.where("column_id", "=", columnId)
-		.where("deleted_at", "is", null)
-		.executeTakeFirstOrThrow();
-	// Earlier members of this restore group are already live in the transaction.
-	// They come in order, so the ones after a taken place follow to the end.
-	if (columnId === card.column_id) {
-		const place = `${columnId} ${card.item_type}`;
-		if (!row.taken && !taken.has(place)) return undefined;
-		taken.add(place);
+	const columns = new Map<number, { last: number | null; used: Set<number> }>();
+	const buckets = new Map<string, number>();
+	const bucket = (e: Restored) => `${e.projectId}:${e.phaseId}`;
+	for (const e of entries) {
+		if (e.columnId !== null)
+			columns.set(e.columnId, { last: null, used: new Set() });
+		else if (e.type !== e.card.item_type && !buckets.has(bucket(e))) {
+			buckets.set(
+				bucket(e),
+				await endOfBucketPosition(trx, workspaceId, e.projectId, e.phaseId),
+			);
+		}
 	}
-	return positionBetween(row.last, null);
+	if (columns.size) {
+		const rows = await trx
+			.selectFrom("cards")
+			.select(["column_id", "position"])
+			.where(sql<boolean>`column_id=ANY(${[...columns.keys()]}::int[])`)
+			.where("deleted_at", "is", null)
+			.execute();
+		for (const row of rows) {
+			const state = columns.get(row.column_id!)!;
+			state.used.add(row.position);
+			state.last = Math.max(state.last ?? row.position, row.position);
+		}
+	}
+	const taken = new Set<string>();
+	return (entry: Restored) => {
+		const { card, columnId } = entry;
+		if (columnId === null) {
+			const key = bucket(entry);
+			const next = buckets.get(key);
+			if (next === undefined) return {};
+			const converted = entry.type !== card.item_type;
+			const position = converted ? next : card.plan_position;
+			if (position !== null)
+				buckets.set(key, Math.max(next, positionBetween(position, null)));
+			return converted ? { plan_position: next } : {};
+		}
+		const state = columns.get(columnId)!;
+		const key = `${columnId} ${card.item_type}`;
+		const own = columnId === card.column_id;
+		const keep = own && !state.used.has(card.position) && !taken.has(key);
+		if (own && !keep) taken.add(key);
+		const position = keep ? card.position : positionBetween(state.last, null);
+		state.used.add(position);
+		state.last = Math.max(state.last ?? position, position);
+		return keep ? {} : { position };
+	};
 }
 
 async function writeCard(
 	trx: DBTransaction,
-	workspaceId: number,
 	entry: Restored,
-	taken: Set<string>,
+	positions: Awaited<ReturnType<typeof restorePositions>>,
 ) {
 	const { card, type, columnId, projectId, phaseId } = entry;
 	const converted = type !== card.item_type;
@@ -60,22 +89,12 @@ async function writeCard(
 			...(entry.statusId !== card.status_id && { status_id: entry.statusId }),
 			...(columnId !== null && {
 				...(columnId !== card.column_id && { column_id: columnId }),
-				position: await restoredPosition(trx, columnId, card, taken),
 			}),
 			...(entry.sprint && {
 				sprint_id: entry.sprint.id,
 				sprint_position: entry.sprint.position,
 			}),
-			// A card without a column is ranked in its List bucket.
-			...(columnId === null &&
-				converted && {
-					plan_position: await endOfBucketPosition(
-						trx,
-						workspaceId,
-						projectId,
-						phaseId,
-					),
-				}),
+			...positions(entry),
 			version: sql`version + 1`,
 			updated_at: sql`now()`,
 		})
@@ -146,10 +165,10 @@ export async function writeRestore(
 			.map(({ card }) => card.id),
 	);
 	const changed: Converted[] = [];
-	const taken = new Set<string>();
+	const positions = await restorePositions(trx, workspaceId, plan.restored);
 	for (const entry of plan.restored) {
 		const { card, assigneeId, columnId } = entry;
-		await writeCard(trx, workspaceId, entry, taken);
+		await writeCard(trx, entry, positions);
 		const assigned =
 			assigneeId !== null && (await addCardAssignee(trx, card.id, assigneeId))
 				? { assigneeId, cardTitle: card.title }
