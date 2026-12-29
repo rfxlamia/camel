@@ -200,6 +200,16 @@ async function finish(title) {
 	await openPlanning();
 }
 
+/** Opens Planning's Sprint history, which starts closed (#602). */
+async function openSprintHistory(session) {
+	const summary = session
+		.locator("summary")
+		.filter({ hasText: /^Sprint history \(\d+\)$/ });
+	await summary.waitFor();
+	if (!(await summary.evaluate(({ parentElement }) => parentElement.open)))
+		await summary.click();
+}
+
 /** Ends the running sprint; its open Tasks go to another one. */
 async function endSprint(name, summary, destination) {
 	await button(`End sprint: ${name}`).click();
@@ -210,15 +220,18 @@ async function endSprint(name, summary, destination) {
 		.selectOption({ label: destination });
 	await dialog.getByRole("button", { name: "End sprint" }).click();
 	await dialog.waitFor({ state: "detached" });
-	for (const session of [page, watcher])
+	for (const session of [page, watcher]) {
+		await openSprintHistory(session);
 		await session
 			.getByRole("region", { name: "Ended sprints" })
 			.getByRole("button", { name: new RegExp(`^${name}`) })
 			.waitFor();
+	}
 }
 
 /** An ended sprint's Tasks as its history lists them. */
 async function readHistory(name) {
+	await openSprintHistory(page);
 	const entry = page
 		.getByRole("region", { name: "Ended sprints" })
 		.getByRole("button", { name: new RegExp(`^${name}`) });
@@ -488,8 +501,10 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 		await pickView("Planning");
 		await setSprintPlanning(false);
 		await bothShow({});
-		for (const session of [page, watcher])
+		for (const session of [page, watcher]) {
+			await openSprintHistory(session);
 			await session.getByRole("region", { name: "Ended sprints" }).waitFor();
+		}
 		assert.equal(await button("New sprint").count(), 0);
 		assert.deepEqual(await readHistory(ONE), histories[ONE]);
 		await pickView("Timeline");
@@ -512,7 +527,9 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 			await page.getByRole("region", { name: "Open tasks" }).waitFor();
 			assert.deepEqual(await planning(page), {});
 			assert.equal(await button("New sprint").count(), 0);
-			assert.equal(await page.getByText("Ended sprints").count(), 0);
+			// Closed history is in the page too, so this finds it either way.
+			for (const text of ["Ended sprints", /^Sprint history/])
+				assert.equal(await page.getByText(text).count(), 0);
 			for (const view of ["Timeline", "Board"]) {
 				await pickView(view);
 				await page.getByText(PLAIN_TASK, { exact: true }).first().waitFor();

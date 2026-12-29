@@ -420,7 +420,8 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 		});
 		await navigate(`/projects/${project.id}?view=planning`);
 		await page.getByTestId(`tracker-row-${blocker.key}`).waitFor();
-		assert.equal(await row.count(), 0);
+		// The List has the same row, and stays for a moment.
+		await row.waitFor({ state: "detached" });
 
 		await navigate(`/projects/${target.id}`);
 		await pickView("Planning");

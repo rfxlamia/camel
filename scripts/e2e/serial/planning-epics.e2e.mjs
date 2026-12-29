@@ -170,10 +170,13 @@ async function expectProgress(epic, words) {
 	await closeEpic(epic);
 }
 
-/** Waits for the given tasks, then checks that the others are not there. */
+/** Waits for the given tasks, then until the others are gone. */
 async function expectTasks(shown, hidden) {
 	for (const title of shown) await task(title).first().waitFor();
-	for (const title of hidden) assert.equal(await task(title).count(), 0, title);
+	// The given tasks can be there before a filter is, so the others may
+	// still show for a moment.
+	for (const title of hidden)
+		await task(title).first().waitFor({ state: "detached" });
 }
 
 before(async () => {
