@@ -135,6 +135,30 @@ test("a project gets its own columns, moves its card and returns", async () => {
 	const after = await storedColumn();
 	assert.deepEqual([after.title, after.projectId], [target, projectId]);
 
+	// #606: a filter that only this card matches is not "no match" in the Timeline.
+	await page.goto(`${BASE_URL}/board`);
+	await page.getByRole("tab", { name: "Timeline", exact: true }).click();
+	await page.getByRole("button", { name: /^Filters/ }).click();
+	await page
+		.getByRole("group", { name: "Filter cards" })
+		.getByRole("group", { name: "Project", exact: true })
+		.getByRole("button", { name: PROJECT_NAME, exact: true })
+		.click();
+	await page.keyboard.press("Escape");
+	await page
+		.getByRole("button", { name: `Remove filter Project: ${PROJECT_NAME}` })
+		.waitFor();
+	await page
+		.getByTestId("board-timeline")
+		.getByText(TASK, { exact: true })
+		.first()
+		.waitFor();
+	assert.equal(
+		await page.getByText("No cards match these filters.").count(),
+		0,
+		"the Timeline shows the card, so nothing says that no card matches",
+	);
+
 	await openProjectBoard();
 	await page.getByRole("button", { name: "Project settings" }).click();
 	await page.getByRole("button", { name: "Use workspace columns" }).click();

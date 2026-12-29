@@ -20,16 +20,15 @@ export function useNoMatches({
 	scope?: (card: Card) => boolean;
 	unplaced: readonly WorkItem[];
 	visibleUnplaced: readonly WorkItem[];
-	/** Cards of customized projects that the Board view shows (#472). */
+	/** Cards of customized projects that the Board and Timeline show (#472). */
 	guests: readonly Card[];
 	boardViewMode: string;
 }) {
 	return useMemo(() => {
 		if (!cardFilter || !columns) return false;
+		const placed = [...columns.flatMap((column) => column.cards), ...guests];
 		const all =
-			boardViewMode === "board"
-				? [...columns.flatMap((column) => column.cards), ...guests]
-				: columns.flatMap(columnTasks);
+			boardViewMode === "board" ? placed : columnTasks({ cards: placed });
 		const cards = scope ? all.filter(scope) : all;
 		return (
 			cards.length + unplaced.length > 0 &&
