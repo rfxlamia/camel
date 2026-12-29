@@ -48,7 +48,7 @@ function ItemEstimate({
 		item,
 		revision,
 	);
-	/** Why a save was refused whose fields are no longer here. */
+	/** Why a save was refused whose fields may no longer be here. */
 	const [notice, setNotice] = useState<string | null>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const visible = loaded && loaded.kind !== "none";
@@ -123,7 +123,7 @@ function ItemEstimate({
 			await reload();
 			setNotice(refusal.message);
 			setClosed((count) => count + 1);
-			return null;
+			return false;
 		}
 	};
 

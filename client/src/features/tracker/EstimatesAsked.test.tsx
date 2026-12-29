@@ -246,3 +246,24 @@ it("tells when the request is over, and loads the list again", async () => {
 	expect(showToast).toHaveBeenCalledWith("Someone else changed this.", "error");
 	expect(onReload).not.toHaveBeenCalled();
 });
+
+it.each([
+	["Submit", apiMock.saveEstimatePart],
+	["Save draft", apiMock.saveEstimateDraft],
+])("keeps the typed time when %s is refused (#528)", async (action, save) => {
+	const busy = "Someone else is changing this task. Try again.";
+	render(view());
+	const answer = await form("CA-12");
+	answer.type("3", "15");
+	save.mockRejectedValueOnce(new ApiError(busy, 409, "tasks_busy"));
+	await act(async () => answer.press(action));
+	expect(showToast.mock.calls).toEqual([[busy, "error"]]);
+	expect(apiMock.listEstimateRequests).toHaveBeenCalledTimes(2);
+	expect(answer.times()).toEqual(["3", "15"]);
+	expect(screen.queryByRole("alert")).toBeNull();
+
+	save.mockResolvedValueOnce({ request: { dueDate: null, draft: 195 } });
+	await act(async () => answer.press(action));
+	expect(save).toHaveBeenCalledTimes(2);
+	expect(save.mock.calls[1]).toEqual(save.mock.calls[0]);
+});
