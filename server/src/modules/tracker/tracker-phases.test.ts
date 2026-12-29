@@ -156,6 +156,7 @@ vi.mock("../../realtime.js", () => ({
 vi.mock("../../lib/helpers.js", () => ({ recordActivity: vi.fn() }));
 
 import { recordActivity } from "../../lib/helpers.js";
+import { createErrorHandler } from "../../middleware/error-handler.js";
 import { publishEvent } from "../../realtime.js";
 import { trackerPhasesRouter } from "./tracker-phases.js";
 
@@ -166,6 +167,7 @@ app.use((req, _res, next) => {
 	next();
 });
 app.use("/workspaces/:workspaceId", trackerPhasesRouter);
+app.use(createErrorHandler());
 
 function useTransactionalTrx() {
 	mockTransaction.mockImplementation(() => ({
@@ -312,6 +314,7 @@ describe("PATCH /tracker/phases/:id", () => {
 			.patch("/workspaces/7/tracker/phases/11")
 			.send({ name: "Eksekusi", version: 1 });
 		expect(res.status).toBe(409);
+		expect(res.body.code).toBe("version_conflict");
 	});
 
 	it("updates explicit dates when provided", async () => {
@@ -368,6 +371,65 @@ describe("PATCH /tracker/phases/:id", () => {
 				endDate: "2026-09-01",
 			});
 		expect(res.status).toBe(400);
+	});
+});
+
+describe("a phase name the project already has (#599)", () => {
+	const violation = (constraint: string) =>
+		Object.assign(
+			new Error(
+				`duplicate key value violates unique constraint "${constraint}"`,
+			),
+			{ code: "23505", constraint },
+		);
+	/** The phase write itself fails, inside the transaction. */
+	function failWrite(error: Error) {
+		const failing = () => {
+			const b = chainable(undefined);
+			b.executeTakeFirst = vi.fn().mockRejectedValue(error);
+			b.executeTakeFirstOrThrow = b.executeTakeFirst;
+			return b;
+		};
+		const trx = makeTrx();
+		trx.insertInto = vi.fn(() => ({ values: vi.fn(failing) }));
+		trx.updateTable = vi.fn(() => ({ set: vi.fn(failing) }));
+		mockTransaction.mockImplementation(() => ({
+			execute: async (cb: (trx: unknown) => unknown) => cb(trx),
+		}));
+		mockSelectFrom.mockImplementation((table: string) =>
+			chainable({ id: 11, project_id: 3 }, table),
+		);
+	}
+	const create = () =>
+		request(app)
+			.post("/workspaces/7/tracker/projects/3/phases")
+			.send({ name: " Design " });
+	const rename = () =>
+		request(app)
+			.patch("/workspaces/7/tracker/phases/11")
+			.send({ name: " Design ", version: 1 });
+
+	it.each([
+		["create", create],
+		["rename", rename],
+	])("answers a %s with 409 and the name", async (_what, send) => {
+		failWrite(violation("idx_tracker_phases_project_name"));
+		const res = await send();
+		expect(res.status).toBe(409);
+		expect(res.body).toEqual({
+			error: 'This project already has a phase named "Design".',
+			code: "name_taken",
+		});
+		expect(publishEvent).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["create", create],
+		["rename", rename],
+	])("leaves another database error of a %s a 500", async (_what, send) => {
+		failWrite(violation("some_other_index"));
+		expect((await send()).status).toBe(500);
+		expect(publishEvent).not.toHaveBeenCalled();
 	});
 });
 

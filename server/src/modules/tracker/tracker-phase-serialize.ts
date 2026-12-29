@@ -58,3 +58,25 @@ export function serializePhase(row: PhaseRow) {
 		updatedAt: formatTimestamp(row.updated_at),
 	};
 }
+
+/** 409 body for a name that another phase of the project has. */
+export const phaseNameTaken = (name: string) => ({
+	error: `This project already has a phase named "${name}".`,
+	code: "name_taken",
+});
+
+/** Names are unique among a project's phases that are not deleted. */
+export function isPhaseNameTaken(error: unknown): boolean {
+	const { code, constraint } = (error ?? {}) as Record<string, unknown>;
+	return code === "23505" && constraint === "idx_tracker_phases_project_name";
+}
+
+/** Runs a write of a phase's name; the database decides who has it. */
+export async function uniquePhaseName<T>(write: () => Promise<T>) {
+	try {
+		return await write();
+	} catch (error) {
+		if (isPhaseNameTaken(error)) return "name_taken" as const;
+		throw error;
+	}
+}

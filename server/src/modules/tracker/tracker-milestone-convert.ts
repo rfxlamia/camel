@@ -9,7 +9,11 @@ import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { recordPhaseActivity } from "./tracker-phase-queries.js";
-import { PHASE_COLUMNS, serializePhase } from "./tracker-phase-serialize.js";
+import {
+	isPhaseNameTaken,
+	PHASE_COLUMNS,
+	serializePhase,
+} from "./tracker-phase-serialize.js";
 import {
 	checkProjectManager,
 	manageRefusal,
@@ -34,17 +38,6 @@ const NAME_CONFLICT = {
 	error: "A phase already uses this name. Rename the milestone to continue.",
 	code: "name_conflict",
 };
-
-function isNameIndexConflict(err: unknown): boolean {
-	return (
-		typeof err === "object" &&
-		err !== null &&
-		"code" in err &&
-		err.code === "23505" &&
-		"constraint" in err &&
-		err.constraint === "idx_tracker_phases_project_name"
-	);
-}
 
 trackerMilestoneConvertRouter.post(
 	"/tracker/projects/:projectId/milestones/convert",
@@ -190,7 +183,7 @@ trackerMilestoneConvertRouter.post(
 				return { created };
 			});
 		} catch (err) {
-			if (isNameIndexConflict(err)) {
+			if (isPhaseNameTaken(err)) {
 				return res.status(409).json({ ...NAME_CONFLICT, conflicts: [] });
 			}
 			throw err;
