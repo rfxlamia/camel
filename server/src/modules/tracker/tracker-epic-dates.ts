@@ -26,7 +26,10 @@ export function planDates(
 		input.startDate === undefined ? currentStart : input.startDate;
 	const targetDate =
 		input.targetDate === undefined ? currentTarget : input.targetDate;
-	if (startDate && targetDate && startDate > targetDate) {
+	// Dates stored inverted (a converted Task may have them) must not block
+	// other edits; only a request that sets a date is checked.
+	const sent = input.startDate !== undefined || input.targetDate !== undefined;
+	if (sent && startDate && targetDate && startDate > targetDate) {
 		const error = "Start date must be on or before the target date.";
 		return {
 			kind: "invalid",

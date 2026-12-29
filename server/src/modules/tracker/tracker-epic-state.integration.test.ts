@@ -335,6 +335,87 @@ describe.runIf(process.env.RUN_INTEGRATION)("an Epic's state", () => {
 			expect(edge.body.completedOn).toBe(await day(1));
 		});
 
+		const addSubtask = async (parentId: number, slot: Slot) => {
+			nextKey += 1;
+			const [row] = await q(
+				`INSERT INTO cards (workspace_id, title, item_type, parent_id, status_id, position, key_number)
+				 VALUES ($1, 'Sub', 'subtask', $2, $3, 0, $4) RETURNING id`,
+				[fx.workspaceId, parentId, await statusId(slot), nextKey],
+			);
+			return row.id as number;
+		};
+
+		it("completes with a reason when an open Task has an open Subtask", async () => {
+			const id = await epic();
+			const parent = await addTask("todo", { epicId: id, placed: false });
+			await addSubtask(parent, "in_progress");
+			const res = await patchEpic(id, {
+				version: 1,
+				state: "done",
+				reason: "Later",
+			});
+			expect(res.status).toBe(200);
+		});
+
+		it("keeps refusing Done while a canceled Task still has an open Subtask", async () => {
+			const id = await epic();
+			const parent = await addTask("todo", { epicId: id, placed: false });
+			await addSubtask(parent, "in_progress");
+			await setState(parent, "canceled");
+			const res = await patchEpic(id, { version: 1, state: "done" });
+			expect([res.status, res.body.code]).toEqual([
+				409,
+				"epic_has_open_subtasks",
+			]);
+		});
+
+		it("lets an open Task of a Done Epic come back from the trash and hold an open Subtask", async () => {
+			const id = await epic();
+			const kept = await addTask("todo", { epicId: id, placed: false });
+			const trashed = await addTask("todo", { epicId: id, placed: false });
+			await q("UPDATE cards SET deleted_at = now() WHERE id = $1", [trashed]);
+			const res = await patchEpic(id, {
+				version: 1,
+				state: "done",
+				reason: "Later",
+			});
+			expect(res.status).toBe(200);
+			await q("UPDATE cards SET deleted_at = NULL WHERE id = $1", [trashed]);
+			await addSubtask(kept, "todo");
+			expect((await stored(trashed)).deleted_at).toBeNull();
+		});
+
+		it("refuses an open Subtask under a canceled Task of a Done Epic", async () => {
+			const id = await epic();
+			const parent = await addTask("done", { epicId: id, placed: false });
+			await patchEpic(id, { version: 1, state: "done" });
+			await setState(parent, "canceled");
+			await expect(addSubtask(parent, "todo")).rejects.toMatchObject({
+				constraint: "cards_done_epic",
+			});
+		});
+
+		it("refuses to complete or reopen an Epic of an archived project", async () => {
+			const id = await epic();
+			const done = await patchEpic(id, { version: 1, state: "done" });
+			expect(done.status).toBe(200);
+			const before = await stored(id);
+			await q("UPDATE tracker_projects SET archived_at = now() WHERE id = $1", [
+				project,
+			]);
+			for (const body of [
+				{ version: 2, state: "in_progress" },
+				{ version: 2, title: "Renamed" },
+			]) {
+				const res = await patchEpic(id, body);
+				expect(res.status).toBeGreaterThanOrEqual(400);
+				expect(res.status).toBeLessThan(500);
+			}
+			const row = await stored(id);
+			expect(row).toMatchObject({ version: 2, title: before.title });
+			expect(row.completed_on).not.toBeNull();
+		});
+
 		it("takes a reason or date only together with Done", async () => {
 			const id = await epic();
 			const res = await patchEpic(id, { version: 1, reason: "Why" });

@@ -33,8 +33,11 @@ export function EpicDates({
 					value={value ?? ""}
 					onChange={(event) => {
 						onChange(name, event.target.value || null);
-						onCommit();
+						// A browser answers "" while one part of the date is
+						// being retyped, so only a whole date is saved at once.
+						if (event.target.value) onCommit();
 					}}
+					onBlur={onCommit}
 					className="w-44"
 				/>
 			)}

@@ -120,6 +120,14 @@ C1 plan (Epic dates, read fields, schema):
 
 - 2026-12-30 C4b DONE 185a8e98. Verify: EpicDrawer 38 tests (reason panel, refused 400 keeps panel and reason and "Complete epic" retries, network failure and "Try again" resends both, unexpected server demand opens the panel, Escape/Cancel, zero tasks and canceled to done, completed date and reason, leave-with-reason question); TrackerPlanningPanel 27, EpicFilter, TrackerPlanningGroups, TrackerCreateModal, useEpicDraft pass; `make typecheck`, `make lint`, `make check` clean.
 
+- 2026-12-30 Close-out: test-gate green on 6855152c+ (HEAD before hardening). AC audit round 1 FAIL (test gaps only: archived completion, My Work, "other data unchanged"); code review PASS with 1 Medium; bug hunt found 2 High and 2 Medium, each proven by a failing test before the fix (failing: Subtask under an open Task blocked completion with a reason; inverted stored dates blocked every PATCH; restoring a trashed open Task into a Done Epic; open Subtask under an open Task of a Done Epic).
+- 2026-12-30 H1 hardening plan (written after the fix draft; reviewed with the draft diff):
+  1. `completionRefusal`: the open-Subtask refusal counts only Subtasks of canceled Tasks (what its message already says).
+  2. `planDates`: the start-before-target check runs only when the request sets a date, so Epics holding inverted dates (converted Tasks) can still be edited, reordered, completed and reopened.
+  3. `cards_check_epic`: restoring a Task from the trash no longer counts as opening a card; `cards_check_subtask`: the Done Epic refusal applies only below a canceled Task.
+  4. Client: a date input commits at once only for a whole date; an emptied value waits for blur. Event label `reopened` is not set for Done to Canceled.
+  5. Tests: the four failing server tests, archived completion/reopen, inverted stored dates, drawer date-blur test with "other data unchanged"; tracker-epic-move expectation back to 400 `fieldErrors.reason`.
+
 ## Amendments
 
 (none)

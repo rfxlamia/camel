@@ -227,6 +227,24 @@ describe.runIf(process.env.RUN_INTEGRATION)("epic dates", () => {
 		});
 	});
 
+	it("still saves other changes of an Epic whose stored dates are inverted", async () => {
+		const id = await epic();
+		await q(
+			"UPDATE cards SET start_date = '2027-03-02', end_date = '2027-03-01' WHERE id = $1",
+			[id],
+		);
+		const title = await patchEpic(id, { version: 1, title: "Renamed" });
+		expect(title.status).toBe(200);
+		const order = await patchEpic(id, { version: 2, afterEpicId: null });
+		expect(order.status).toBe(200);
+		const state = await patchEpic(id, { version: 2, state: "in_progress" });
+		expect(state.status).toBe(200);
+		const fixed = await patchEpic(id, { version: 3, startDate: "2027-02-01" });
+		expect(fixed.status).toBe(200);
+		const worse = await patchEpic(id, { version: 4, startDate: "2027-04-01" });
+		expect(worse.status).toBe(400);
+	});
+
 	it("answers 409 before 400 when the version is stale", async () => {
 		const id = await epic();
 		const res = await patchEpic(id, {

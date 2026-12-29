@@ -1562,12 +1562,13 @@ BEGIN
       OR NEW.project_id IS DISTINCT FROM OLD.project_id
       OR NEW.workspace_id <> OLD.workspace_id;
     -- A Task that was already open may stay open in a Done epic (#633), so a
-    -- change of status counts only when it leaves a finished one.
+    -- change of status counts only when it leaves a finished one. A Task
+    -- restored from the trash returns to the Epic it was in, so it counts
+    -- no more.
     check_open := check_link
       OR (NEW.status_id IS DISTINCT FROM OLD.status_id AND COALESCE((
             SELECT st.category IN ('completed', 'canceled')
-            FROM tracker_vocabularies AS st WHERE st.id = OLD.status_id), false))
-      OR (NEW.deleted_at IS NULL AND OLD.deleted_at IS NOT NULL);
+            FROM tracker_vocabularies AS st WHERE st.id = OLD.status_id), false));
   END IF;
   -- Finished work may stay in, join or leave a Done epic. A canceled Task that
   -- joins still brings its open Subtasks; its row lock keeps others out.
@@ -1752,8 +1753,11 @@ BEGIN
     RAISE EXCEPTION 'task % is done and cannot hold an open subtask', NEW.parent_id
       USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_done_task';
   END IF;
-  -- Only below a canceled Task: an open one cannot be in a Done Epic.
-  IF opens AND parent.epic_id IS NOT NULL THEN
+  -- Only below a canceled Task: an open one may be in a Done Epic (#633).
+  IF opens AND parent.epic_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM tracker_vocabularies AS st
+    WHERE st.id = parent.status_id AND st.category = 'canceled'
+  ) THEN
     SELECT e.status_id INTO epic_status_id
     FROM cards AS e WHERE e.id = parent.epic_id FOR SHARE;
     IF EXISTS (

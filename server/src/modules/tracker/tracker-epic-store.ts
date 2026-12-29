@@ -285,7 +285,7 @@ async function updateInTransaction(
 			changed,
 			...(moved && { from: before.state, to: state }),
 			...(completion?.kind === "ok" && completion.details),
-			...(reopening && { reopened: true }),
+			...(reopening && state !== "canceled" && { reopened: true }),
 			...(target !== null && { fromProjectId: current.project_id }),
 		},
 	);

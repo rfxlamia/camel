@@ -40,8 +40,10 @@ export async function completionRefusal(
 			sql<number>`(
 				SELECT count(*) FROM cards AS sub
 				JOIN cards AS task ON task.id = sub.parent_id
+				JOIN tracker_vocabularies AS task_st ON task_st.id = task.status_id
 				LEFT JOIN tracker_vocabularies AS sub_st ON sub_st.id = sub.status_id
 				WHERE task.epic_id = ${epicId} AND task.deleted_at IS NULL
+				  AND task_st.category = 'canceled'
 				  AND sub.deleted_at IS NULL
 				  AND COALESCE(sub_st.category, '') NOT IN ('completed', 'canceled')
 			)::int`.as("open_subtasks"),

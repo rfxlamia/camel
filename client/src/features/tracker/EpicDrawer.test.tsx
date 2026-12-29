@@ -256,6 +256,8 @@ describe("EpicDrawer schedule", () => {
 		fireEvent.change(targetDate(), { target: { value: "2027-02-01" } });
 		await screen.findByText("All changes saved");
 		fireEvent.change(startDate(), { target: { value: "" } });
+		fireEvent.blur(startDate());
+		await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
 		await screen.findByText("All changes saved");
 		expect(save.mock.calls).toEqual([
 			[{ startDate: "2027-01-10" }, 1],
@@ -264,6 +266,22 @@ describe("EpicDrawer schedule", () => {
 		]);
 		expect(startDate().value).toBe("");
 		expect(targetDate().value).toBe("2027-02-01");
+	});
+
+	it("waits for the field to lose focus while a date is emptied, and saves other data untouched", async () => {
+		open();
+		fireEvent.change(startDate(), { target: { value: "2027-01-10" } });
+		await screen.findByText("All changes saved");
+		fireEvent.change(startDate(), { target: { value: "" } });
+		expect(save).toHaveBeenCalledTimes(1);
+		fireEvent.blur(startDate());
+		await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+		expect(save).toHaveBeenLastCalledWith({ startDate: null }, 2);
+		await screen.findByText("All changes saved");
+		expect(stored).toMatchObject({
+			title: "Checkout",
+			description: "Old text",
+		});
 	});
 
 	it("shows the server's reason for dates it refused and saves again after a fix", async () => {
