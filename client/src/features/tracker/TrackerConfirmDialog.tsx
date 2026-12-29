@@ -13,6 +13,26 @@ interface Props {
 	confirmDisabled?: boolean;
 }
 
+/** Where Tab stops: of a radio group with a choice, only at that choice. */
+function tabStops(panel: HTMLElement): HTMLElement[] {
+	const chosen = new Set(
+		Array.from(
+			panel.querySelectorAll<HTMLInputElement>("input[type=radio]:checked"),
+			(radio) => radio.name,
+		),
+	);
+	return Array.from(
+		panel.querySelectorAll<HTMLElement>(
+			":is(button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])):not(:disabled)",
+		),
+	).filter(
+		(el) =>
+			!(el instanceof HTMLInputElement && el.type === "radio") ||
+			el.checked ||
+			!chosen.has(el.name),
+	);
+}
+
 export default function TrackerConfirmDialog({
 	ariaLabel,
 	title,
@@ -54,19 +74,27 @@ export default function TrackerConfirmDialog({
 			}
 			if (e.key !== "Tab") return;
 
-			const focusable = panel.querySelectorAll<HTMLElement>(
-				":is(button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])):not(:disabled)",
-			);
+			const focusable = tabStops(panel);
 			const first = focusable[0];
-			const last = focusable[focusable.length - 1];
+			const last = focusable.at(-1);
 			if (!first || !last) return;
 
-			if (e.shiftKey) {
-				if (document.activeElement === first) {
+			// A button that becomes disabled drops the focus onto the page, or
+			// keeps it without being a tab stop.
+			const active = document.activeElement;
+			const lost =
+				!active ||
+				active === document.body ||
+				(panel.contains(active) && active.matches(":disabled"));
+			if (lost) {
+				e.preventDefault();
+				(e.shiftKey ? last : first).focus();
+			} else if (e.shiftKey) {
+				if (active === first) {
 					e.preventDefault();
 					last.focus();
 				}
-			} else if (document.activeElement === last) {
+			} else if (active === last) {
 				e.preventDefault();
 				first.focus();
 			}

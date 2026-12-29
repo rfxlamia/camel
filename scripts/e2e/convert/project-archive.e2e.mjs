@@ -200,6 +200,16 @@ test("Trash brings a project back with the work deleted with it", async () => {
 	await ask.getByRole("radio", { name: /to Trash/ }).check();
 	const confirm = ask.getByRole("button", { name: "Move to Trash" });
 	assert.ok(await confirm.isDisabled(), "one more confirmation is needed");
+	// #604: the keyboard stays in the dialog while that button is disabled.
+	for (const key of ["Shift+Tab", "Tab"]) {
+		for (let press = 0; press < 5; press++) {
+			await page.keyboard.press(key);
+			assert.ok(
+				await ask.evaluate((el) => el.contains(document.activeElement)),
+				`${key} ${press + 1} stays in the dialog`,
+			);
+		}
+	}
 	await ask
 		.getByRole("checkbox", { name: "Yes, move 1 Task to Trash too" })
 		.check();
