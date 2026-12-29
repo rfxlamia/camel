@@ -49,9 +49,11 @@ import {
 	dropCollabWorkspaces,
 	setupCollabFixture,
 } from "../../db/collab-fixture.test-support.js";
+import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
+import { summarizeAssignedActiveTasks } from "../my-work/my-work-count.js";
 
 const BASE = 633100; // Unused by the other collab-fixture suites.
 const app = express();
@@ -243,6 +245,36 @@ describe.runIf(process.env.RUN_INTEGRATION)("epic dates", () => {
 		expect(fixed.status).toBe(200);
 		const worse = await patchEpic(id, { version: 4, startDate: "2027-04-01" });
 		expect(worse.status).toBe(400);
+	});
+
+	it("keeps an Epic with a target date out of My Work, also when it was an assigned Task", async () => {
+		const made = await request(app)
+			.post(at("/work-items"))
+			.send({ title: "Assigned", projectId: project });
+		await q("INSERT INTO card_assignees (card_id, user_id) VALUES ($1, $2)", [
+			made.body.id,
+			fx.member.id,
+		]);
+		expect((await summarizeAssignedActiveTasks(db, fx.member.id)).count).toBe(
+			1,
+		);
+		const ask = await request(app)
+			.post(at(`/work-items/${made.body.key}/convert`))
+			.send({ version: made.body.version, to: "epic" });
+		const res = await request(app)
+			.post(at(`/work-items/${made.body.key}/convert`))
+			.send({
+				version: made.body.version,
+				to: "epic",
+				confirm: ask.body.conversion?.token,
+			});
+		expect(res.status).toBe(200);
+		const [{ version }] = await q("SELECT version FROM cards WHERE id = $1", [
+			made.body.id,
+		]);
+		await patchEpic(made.body.id, { version, targetDate: "2020-01-01" });
+		const summary = await summarizeAssignedActiveTasks(db, fx.member.id);
+		expect(summary.count).toBe(0);
 	});
 
 	it("answers 409 before 400 when the version is stale", async () => {
