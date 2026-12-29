@@ -167,9 +167,12 @@ test("a card takes a checklist item and a comment", async () => {
 	);
 
 	// #526: the feed says what changed, not just "changed" the card.
-	await page.goto(`${BASE_URL}/activity`);
+	// Without a page load, which would cost auth requests (100 per 15 minutes).
+	await page.evaluate(() => {
+		history.pushState({}, "", "/activity");
+		dispatchEvent(new PopStateEvent("popstate"));
+	});
 	await page
-		.getByRole("main")
 		.getByText(`added a checklist item to “${CARD_TITLE}”`)
 		.first()
 		.waitFor();

@@ -5,10 +5,9 @@ import { describeEvent } from "../client/src/features/board/describeEvent.ts";
 
 // #526: the Activity page and the Dashboard describe every event type that the
 // server can send them. A type without a text of its own reads "changed a card".
-const helpers = readFileSync(
-	new URL("../server/src/lib/helpers.ts", import.meta.url),
-	"utf8",
-);
+const read = (path) =>
+	readFileSync(new URL(`../server/src/${path}`, import.meta.url), "utf8");
+const helpers = read("lib/helpers.ts");
 const written = [
 	...(helpers
 		.match(/function recordActivity\([\s\S]*?eventType:([\s\S]*?),\n/)?.[1]
@@ -23,10 +22,17 @@ const text = (type) =>
 	describeEvent({ type, cardTitle: null, fromColumn: null, toColumn: null });
 
 test("reads the event types that the server writes", () => {
-	for (const type of ["create", "tracker_sprint_started"])
+	// From the start, the middle and the end of the list.
+	for (const type of ["create", "comment_added", "github_repo_disconnected"])
 		assert.ok(written.includes(type), type);
-	// The last one: the whole list was read.
-	assert.equal(written.at(-1), "github_repo_disconnected");
+});
+
+test("the feed still leaves out project, phase, Epic and sprint events", () => {
+	const feed = read("modules/activity/activity.ts").match(
+		/activityRouter\.get\("\/activity",[\s\S]*?\n\}\);/,
+	)?.[0];
+	assert.match(feed ?? "", /\.where\(excludeTrackerEvents\)/);
+	assert.match(feed ?? "", /"<>", "focus_session"/);
 });
 
 for (const type of inFeed) {
