@@ -128,6 +128,9 @@ C1 plan (Epic dates, read fields, schema):
   4. Client: a date input commits at once only for a whole date; an emptied value waits for blur. Event label `reopened` is not set for Done to Canceled.
   5. Tests: the four failing server tests, archived completion/reopen, inverted stored dates, drawer date-blur test with "other data unchanged"; tracker-epic-move expectation back to 400 `fieldErrors.reason`.
 
+- 2026-12-30 H1 plan review round 1: APPROVED. Decisions recorded: restoring a trashed open Task into a Done Epic is now allowed (D5 addendum; reverses the earlier "a join" reading, because a Done Epic may now legitimately hold open Tasks); canceling an open Task that holds open Subtasks inside a Done Epic is checked by no trigger (predates the branch; to be filed as an issue after a second opinion).
+- 2026-12-30 H1 DONE 5ac5516c. Verify: tracker-epic-state 29 passed, tracker-epic-schedule 22, tracker-epic-move 11, other epic/convert/subtask suites pass, EpicDrawer 39, `make check`, `make typecheck` clean.
+
 ## Amendments
 
 (none)
