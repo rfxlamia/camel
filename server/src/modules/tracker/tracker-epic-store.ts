@@ -2,8 +2,7 @@
 import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { allocateWorkItemKey } from "../../core/allocate-work-item-key.js";
-import { formatKey } from "../../core/tracker-key.js";
-import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
+import { type DBTransaction, db } from "../../db/kysely.js";
 import type { ConfirmedAncestors } from "../../lib/ancestor-reopening.js";
 import {
 	type ColumnChoices,
@@ -12,7 +11,6 @@ import {
 } from "../../lib/column-mapping.js";
 import {
 	type EpicState,
-	epicState,
 	recordEpicActivity,
 	statusIdForEpicState,
 } from "../../lib/epic-state.js";
@@ -30,68 +28,18 @@ import {
 } from "../board/index.js";
 import { type EpicMove, planEpicMove } from "./tracker-epic-move.js";
 import {
+	type Epic,
+	readEpic,
+	selectEpics,
+	serializeEpic,
+} from "./tracker-epic-serialize.js";
+import {
 	type CompletionRefusal,
 	completionRefusal,
 } from "./tracker-epic-state.js";
 import { workspacePrefix } from "./tracker-item-create-queries.js";
 import { liveProject } from "./tracker-milestones.js";
-import { formatTimestamp } from "./tracker-phase-serialize.js";
-
-type EpicRow = {
-	id: number;
-	key_number: number | null;
-	project_id: number | null;
-	title: string;
-	description: string;
-	version: number;
-	created_at: Date;
-	updated_at: Date | null;
-	status_slot: string | null;
-};
-
-export type Epic = ReturnType<typeof serializeEpic>;
-
-function serializeEpic(row: EpicRow, prefix: string) {
-	return {
-		id: row.id,
-		key: formatKey(prefix, row.key_number!),
-		projectId: row.project_id!,
-		title: row.title,
-		description: row.description,
-		state: epicState(row.status_slot),
-		version: row.version,
-		createdAt: formatTimestamp(row.created_at),
-		updatedAt: formatTimestamp(row.updated_at ?? row.created_at),
-	};
-}
-
-/** Live Epics of one workspace; every caller narrows it further. */
-function selectEpics(dbExec: DBExecutor, workspaceId: number) {
-	return dbExec
-		.selectFrom("cards as e")
-		.innerJoin("tracker_vocabularies as st", "st.id", "e.status_id")
-		.select([
-			"e.id",
-			"e.key_number",
-			"e.project_id",
-			"e.title",
-			"e.description",
-			"e.version",
-			"e.created_at",
-			"e.updated_at",
-			"st.slot as status_slot",
-		])
-		.where("e.workspace_id", "=", workspaceId)
-		.where("e.item_type", "=", "epic")
-		.where("e.deleted_at", "is", null);
-}
-
-async function readEpic(trx: DBExecutor, workspaceId: number, id: number) {
-	const row = await selectEpics(trx, workspaceId)
-		.where("e.id", "=", id)
-		.executeTakeFirstOrThrow();
-	return serializeEpic(row, (await workspacePrefix(trx, workspaceId))!);
-}
+import { formatDate } from "./tracker-phase-serialize.js";
 
 /** The project's live Epics by key; `null` when the project is not live. */
 export async function listEpics(
@@ -156,6 +104,7 @@ export type EpicUpdateResult =
 	| { kind: "move"; move: EpicMove }
 	| { kind: "refused"; refusal: CompletionRefusal | ReopenRefused["body"] }
 	| { kind: "bad_columns"; error: string }
+	| { kind: "bad_dates"; error: string; fieldErrors: Record<string, string> }
 	| { kind: "ok"; epic: Epic; changed: boolean; mapped?: MappedMoves };
 
 type EpicUpdate = {
@@ -166,6 +115,9 @@ type EpicUpdate = {
 	title?: string;
 	description?: string;
 	state?: EpicState;
+	/** `YYYY-MM-DD`, or `null` to clear; left out keeps the stored date. */
+	startDate?: string | null;
+	targetDate?: string | null;
 	/** Another project takes the Epic's Tasks along (#478). */
 	projectId?: number;
 	confirmMove?: string;
@@ -197,7 +149,15 @@ async function updateInTransaction(
 	else await shareWorkspaceLock(trx, workspaceId);
 	const current = await trx
 		.selectFrom("cards")
-		.select(["title", "description", "version", "project_id", "key_number"])
+		.select([
+			"title",
+			"description",
+			"version",
+			"project_id",
+			"key_number",
+			"start_date",
+			"end_date",
+		])
 		.where("id", "=", epicId)
 		.where("workspace_id", "=", workspaceId)
 		.where("item_type", "=", "epic")
@@ -214,6 +174,23 @@ async function updateInTransaction(
 	const changed: string[] = [];
 	if (title !== current.title) changed.push("title");
 	if (description !== current.description) changed.push("description");
+	// Dates are compared as YYYY-MM-DD text: a DATE reads back as local midnight.
+	const currentStart = formatDate(current.start_date);
+	const currentTarget = formatDate(current.end_date);
+	const startDate =
+		input.startDate === undefined ? currentStart : input.startDate;
+	const targetDate =
+		input.targetDate === undefined ? currentTarget : input.targetDate;
+	if (startDate && targetDate && startDate > targetDate) {
+		const error = "Start date must be on or before the target date.";
+		return {
+			kind: "bad_dates",
+			error,
+			fieldErrors: { startDate: error, targetDate: error },
+		};
+	}
+	if (startDate !== currentStart) changed.push("startDate");
+	if (targetDate !== currentTarget) changed.push("targetDate");
 	const before = await readEpic(trx, workspaceId, epicId);
 	const state = input.state ?? before.state;
 	if (state !== before.state) changed.push("state");
@@ -261,6 +238,12 @@ async function updateInTransaction(
 		.set({
 			title,
 			description,
+			...(startDate !== currentStart && {
+				start_date: startDate === null ? null : sql<Date>`${startDate}::date`,
+			}),
+			...(targetDate !== currentTarget && {
+				end_date: targetDate === null ? null : sql<Date>`${targetDate}::date`,
+			}),
 			...(moved && {
 				status_id: await statusIdForEpicState(trx, workspaceId, state),
 			}),

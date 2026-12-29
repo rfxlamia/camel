@@ -1334,6 +1334,33 @@ BEGIN
   END IF;
 END $cards_epic_checks$;
 
+-- Epic schedule (#633): start and target date reuse start_date and end_date.
+-- Completion date and reason exist only on Epics. The order check is NOT VALID
+-- so Epics written before it cannot fail the migration; new writes are checked.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS completed_on DATE;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS completion_reason TEXT;
+DO $cards_epic_schedule$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_epic_completion_shape'
+  ) THEN
+    ALTER TABLE cards ADD CONSTRAINT cards_epic_completion_shape CHECK (
+      (item_type = 'epic' OR (completed_on IS NULL AND completion_reason IS NULL))
+      AND (completed_on IS NOT NULL OR completion_reason IS NULL)
+    );
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_epic_date_order'
+  ) THEN
+    ALTER TABLE cards ADD CONSTRAINT cards_epic_date_order CHECK (
+      item_type <> 'epic' OR start_date IS NULL OR end_date IS NULL
+      OR start_date <= end_date
+    ) NOT VALID;
+  END IF;
+END $cards_epic_schedule$;
+
 -- Sprints (#409): a Task's current sprint, and its order on Planning in that
 -- sprint or, without one, in "No sprint". Subtasks read both from their Task.
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS sprint_id INTEGER

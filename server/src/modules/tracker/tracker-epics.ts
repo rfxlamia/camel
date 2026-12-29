@@ -12,6 +12,7 @@ import { parseWith, sendValidationError } from "../../validators/http.js";
 import { intField, requiredVersion } from "../../validators/schemas.js";
 import { announceMappedMoves } from "../board/index.js";
 import { createEpic, listEpics, updateEpic } from "./tracker-epic-store.js";
+import { calendarDate } from "./tracker-milestone-schemas.js";
 import {
 	cardDescriptionField,
 	cardTitleField,
@@ -37,6 +38,8 @@ const updateBody = z.strictObject({
 		.optional(),
 	title: cardTitleField.optional(),
 	description: cardDescriptionField.optional(),
+	startDate: calendarDate("startDate").nullable().optional(),
+	targetDate: calendarDate("targetDate").nullable().optional(),
 	// Not nullable: an Epic always belongs to a project.
 	projectId: intField(PROJECT_MESSAGE)
 		.positive({ error: PROJECT_MESSAGE })
@@ -87,7 +90,7 @@ trackerEpicsRouter.patch(
 	async (req, res) => {
 		const epicId = parseWith(epicParam, req.params.id);
 		if (!epicId.ok) return sendValidationError(res, epicId.body);
-		const body = parseWith(updateBody, req.body);
+		const body = parseWith(updateBody, req.body, { fieldErrors: true });
 		if (!body.ok) return sendValidationError(res, body.body);
 
 		const result = await updateEpic({
@@ -117,6 +120,11 @@ trackerEpicsRouter.patch(
 				return res.status(409).json(projectMoveAnswer(result.move));
 			case "bad_columns":
 				return sendValidationError(res, { error: result.error });
+			case "bad_dates":
+				return sendValidationError(res, {
+					error: result.error,
+					fieldErrors: result.fieldErrors,
+				});
 			case "bad_project":
 				return sendValidationError(res, { error: "project not found" });
 			case "busy":
