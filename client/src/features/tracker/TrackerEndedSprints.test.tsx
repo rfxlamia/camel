@@ -143,8 +143,8 @@ describe("ended sprints on Planning", () => {
 			facts.getAllByRole("definition").map((el) => el.textContent),
 		).toEqual([
 			"14–18 Dec",
-			expect.stringMatching(/^14 Dec 2026, \d\d:\d\d$/),
-			expect.stringMatching(/^21 Dec 2026, \d\d:\d\d$/),
+			"14 Dec 2026, 12:00 UTC",
+			"21 Dec 2026, 12:00 UTC",
 		]);
 		expect(
 			within(facts.getByRole("list", { name: "Tasks of Sprint 2" }))
@@ -157,6 +157,20 @@ describe("ended sprints on Planning", () => {
 			"CA-4RefundAdded laterMoved to Sprint 3",
 			"CA-5MailMoved to No sprint",
 		]);
+	});
+
+	// Run with TZ=Asia/Jakarta and TZ=UTC: the reader's own zone changes nothing.
+	it.each([
+		["UTC", "24 Dec 2026", "24 Dec 2026, 20:00 UTC"],
+		["Asia/Jakarta", "25 Dec 2026", "25 Dec 2026, 03:00 GMT+7"],
+		["Not/AZone", "24 Dec 2026", "24 Dec 2026, 20:00 UTC"],
+	])("shows the end in the sprint's zone %s (#576)", async (timeZone, day, minute) => {
+		stored = [{ ...stored[1], endedAt: "2026-12-24T20:00:00.000Z", timeZone }];
+		await open(on);
+		expect(sprintButtons()[0].textContent).toBe(`Sprint 2Ended ${day}`);
+		await toggle(0);
+		const facts = within(section() as HTMLElement);
+		expect(facts.getAllByRole("definition")[2].textContent).toBe(minute);
 	});
 
 	it("mounts the trends and each ended sprint's burndown (#413)", async () => {

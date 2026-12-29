@@ -12,14 +12,28 @@ import { doneTime } from "./TrackerSprintTrends";
 import type { SprintHistory, TrendSprint } from "./trackerSprintApi";
 import type { TrackerSprint } from "./trackerTypes";
 
-const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
-const minute = new Intl.DateTimeFormat("en-GB", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-/** In the reader's own time zone. */
-const format = (moment: string | null, how: Intl.DateTimeFormat) =>
-	moment ? how.format(new Date(moment)) : "";
+const day = { day: "numeric", month: "short", year: "numeric" } as const;
+/** Names the zone, because it may not be the reader's. */
+const minute = {
+	...day,
+	hour: "2-digit",
+	minute: "2-digit",
+	timeZoneName: "short",
+} as const;
+function formatter(how: typeof day | typeof minute, timeZone: string) {
+	try {
+		return new Intl.DateTimeFormat("en-GB", { ...how, timeZone });
+	} catch {
+		// An older browser may not know the zone.
+		return new Intl.DateTimeFormat("en-GB", { ...how, timeZone: "UTC" });
+	}
+}
+/** In the sprint's zone, so that its days match the trends and burndown (#576). */
+const format = (
+	moment: string | null,
+	how: typeof day | typeof minute,
+	zone: string | null,
+) => (moment ? formatter(how, zone ?? "UTC").format(new Date(moment)) : "");
 
 export function EndedSprint({
 	result,
@@ -84,7 +98,7 @@ export function EndedSprint({
 				<span
 					className={`text-muted text-xs tabular-nums ${reportView ? "sr-only" : ""}`}
 				>
-					Ended {format(sprint.endedAt, day)}
+					Ended {format(sprint.endedAt, day, sprint.timeZone)}
 				</span>
 				{result && (
 					<>
@@ -129,8 +143,14 @@ export function EndedSprint({
 						endedEarly={result?.endedEarly}
 						facts={[
 							{ label: "Planned", value: plannedDates(sprint) },
-							{ label: "Started", value: format(sprint.startedAt, minute) },
-							{ label: "Ended", value: format(sprint.endedAt, minute) },
+							{
+								label: "Started",
+								value: format(sprint.startedAt, minute, sprint.timeZone),
+							},
+							{
+								label: "Ended",
+								value: format(sprint.endedAt, minute, sprint.timeZone),
+							},
 							...(estimate
 								? [
 										{
@@ -161,9 +181,9 @@ export function EndedSprint({
 							<dt>Planned</dt>
 							<dd>{plannedDates(sprint)}</dd>
 							<dt>Started</dt>
-							<dd>{format(sprint.startedAt, minute)}</dd>
+							<dd>{format(sprint.startedAt, minute, sprint.timeZone)}</dd>
 							<dt>Ended</dt>
-							<dd>{format(sprint.endedAt, minute)}</dd>
+							<dd>{format(sprint.endedAt, minute, sprint.timeZone)}</dd>
 							{estimate && (
 								<>
 									<dt>Estimate at the start</dt>

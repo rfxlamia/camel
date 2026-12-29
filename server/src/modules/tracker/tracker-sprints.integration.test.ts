@@ -197,6 +197,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("project sprints API", () => {
 			endDate: null,
 			startedAt: null,
 			endedAt: null,
+			timeZone: null,
 			state: "planned",
 			overdue: false,
 			version: 1,

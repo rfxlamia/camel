@@ -65,6 +65,10 @@ const setZone = (zone: string) =>
 const storedZone = async () =>
 	(await q("SELECT time_zone FROM tracker_sprints WHERE id = $1", [sprint]))[0]
 		.time_zone as string | null;
+/** The zone the list of sprints says its days are in (#576). */
+const listedZone = async () =>
+	(await ok(h.get(`/tracker/projects/${h.project}/sprints`))).sprints[0]
+		.timeZone as string | null;
 const taskIn = (title: string) =>
 	h.task(title, { projectId: h.project, sprintId: sprint });
 
@@ -104,6 +108,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			await taskIn("Task");
 			await act(sprint, "start", { version: 1 });
 			expect(await storedZone()).toBeNull();
+			expect(await listedZone()).toBeNull();
 			await act(sprint, "end", { version: 2, moveTo: null });
 			expect(await storedZone()).toBe("Asia/Jakarta");
 
@@ -122,6 +127,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(before).toMatchObject({ endedEarly: true, zoneRecorded: true });
 			await setZone("America/New_York");
 			expect((await burndown()).body).toEqual(before);
+			expect(await listedZone()).toBe("Asia/Jakarta");
 
 			// A sprint from before the zone was recorded is read in UTC.
 			await q("UPDATE tracker_sprints SET time_zone = NULL WHERE id = $1", [
@@ -132,6 +138,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(old.days[0].date).toBe("2026-01-02");
 			await setZone("Asia/Tokyo");
 			expect((await burndown()).body).toEqual(old);
+			expect(await listedZone()).toBe("UTC");
 		});
 
 		it("is not ended early on its planned end date", async () => {
