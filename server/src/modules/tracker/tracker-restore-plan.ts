@@ -3,15 +3,8 @@ import type { DBTransaction } from "../../db/kysely.js";
 import type { ItemType, Names } from "./tracker-convert-read.js";
 import { belongs, type Context, refused } from "./tracker-restore-belongs.js";
 import { type DeadLink, deadLinks } from "./tracker-restore-links.js";
-import { placeRestored, type Unplaceable } from "./tracker-restore-place.js";
-import {
-	hasLiveSubtasks,
-	projectIsLive,
-	readSprint,
-	type Trashed,
-} from "./tracker-restore-read.js";
-import { filesMayBeGone } from "./tracker-trash-read.js";
-
+import { createPlacement, type Unplaceable } from "./tracker-restore-place.js";
+import { readRestore, type Trashed } from "./tracker-restore-read.js";
 export type Restored = {
 	card: Trashed;
 	type: ItemType;
@@ -66,8 +59,9 @@ export async function planRestore(
 	const line = (card: Trashed, text: string) =>
 		cards.length > 1 ? `${names.key(card)} ${text}` : text;
 	const done = new Map<number, Restored>();
-	const context: Context = { trx, workspaceId, names, done, plan, line };
-	const added = new Map<number, number>();
+	const data = await readRestore(trx, workspaceId, cards, !!whole);
+	const context: Context = { data, trx, workspaceId, names, done, plan, line };
+	const placeRestored = createPlacement(trx, workspaceId, whole);
 	// Old positions, so that cards moved to one column keep their order.
 	const ordered = [...cards].sort(
 		(a, b) =>
@@ -80,7 +74,10 @@ export async function planRestore(
 		if (
 			cards.length > 1 &&
 			card.item_type === "epic" &&
-			!(card.project_id !== null && (await projectIsLive(trx, card.project_id)))
+			!(
+				card.project_id !== null &&
+				data.projects.get(card.project_id)?.deleted_at === null
+			)
 		) {
 			plan.losses.push(
 				`${names.key(card)} stays in Trash: its project is deleted`,
@@ -99,13 +96,9 @@ export async function planRestore(
 		};
 		if (card.column_id !== null) {
 			const place = await placeRestored(
-				trx,
-				workspaceId,
 				{ column_id: card.column_id, status_id: card.status_id! },
 				where.type,
 				workflowId,
-				added,
-				whole,
 			);
 			if (place.kind !== "placed") return place;
 			if (place.moved) {
@@ -120,7 +113,7 @@ export async function planRestore(
 			restored.assigneeId = place.assigneeId;
 		}
 		if (card.left_sprint_id !== null) {
-			const sprint = await readSprint(trx, card.left_sprint_id);
+			const sprint = data.sprints.get(card.left_sprint_id);
 			if (whole && sprint?.deleted_at === null) {
 				restored.sprint = {
 					id: card.left_sprint_id,
@@ -133,7 +126,7 @@ export async function planRestore(
 			restored.sprint = { id: null, position: card.left_sprint_position };
 		}
 		// Whoever deleted a project left an entry for each of its cards.
-		if (!whole && (await filesMayBeGone(trx, workspaceId, card))) {
+		if (!whole && data.missing.has(card.id)) {
 			plan.notes.push(
 				line(
 					card,
@@ -151,10 +144,11 @@ export async function planRestore(
 		);
 	}
 	// Those of a project were in Trash before it, and change nothing now.
+	const returningParents = new Set(plan.restored.map((r) => r.parentId));
 	for (const { card, type } of whole ? [] : plan.restored) {
 		if (type !== "task" || card.time_source !== "subtasks") continue;
-		const back = plan.restored.some((other) => other.parentId === card.id);
-		if (!back && !(await hasLiveSubtasks(trx, card.id))) {
+		const back = returningParents.has(card.id);
+		if (!back && !data.children.has(card.id)) {
 			plan.losses.push(
 				line(card, "Subtasks its estimate came from stay in Trash"),
 			);

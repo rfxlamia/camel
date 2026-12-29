@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { ApiError } from "../../shared/apiRequest";
 import { TrashedProjects } from "./TrashedProjects";
+import { type Choice, TrashSearch } from "./TrashSearch";
 import { deletedLine, trashRowButton as rowButton } from "./trashRow";
 import type { Restored, TrashEntry, TrashedProject } from "./trashTypes";
+import { TRASH_PAGE_SIZE } from "./trashTypes";
 
 const TYPES = { task: "Task", subtask: "Subtask", epic: "Epic" };
 
@@ -44,27 +46,46 @@ function groupsOf(entries: TrashEntry[]) {
 }
 
 export function TrashList({ workspaceId }: { workspaceId: number }) {
+	const [choice, choose] = useState<Choice | "search" | null>(null);
+	const [reset, setReset] = useState(0);
 	const [entries, setEntries] = useState<TrashEntry[] | null>(null);
 	const [projects, setProjects] = useState<TrashedProject[]>([]);
-	const [failed, setFailed] = useState(false);
+	const [failed, setFailed] = useState<number | null>(null);
+	const [offset, setOffset] = useState(0);
+	const [more, setMore] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [outcome, setOutcome] = useState<Outcome | null>(null);
 	const [settled, setSettled] = useState(0);
 	const sending = useRef(false);
 	const headingRef = useRef<HTMLHeadingElement>(null);
 
-	const load = useCallback(async () => {
-		setFailed(false);
-		try {
-			const trash = await api.listTrash(workspaceId);
-			setEntries(trash.entries);
-			// A server from before #564 does not list them.
-			setProjects(trash.projects ?? []);
-		} catch {
-			setFailed(true);
-		}
-	}, [workspaceId]);
+	const load = useCallback(
+		async (target = 0) => {
+			setFailed(null);
+			try {
+				const trash = await api.listTrash(workspaceId, target);
+				setOffset(target);
+				setMore(!!trash.hasMore);
+				setEntries(trash.entries);
+				// A server from before #564 does not list them.
+				setProjects(trash.projects ?? []);
+			} catch {
+				setFailed(target);
+			}
+		},
+		[workspaceId],
+	);
 
+	const navigate = async (target: number) => {
+		if (sending.current) return;
+		sending.current = true;
+		setBusy(true);
+		setOutcome(null);
+		await load(target);
+		sending.current = false;
+		setBusy(false);
+		headingRef.current?.focus();
+	};
 	useEffect(() => {
 		void load();
 	}, [load]);
@@ -89,6 +110,17 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 			failure = err;
 			// The row of the project says this itself.
 			if (!isNameTaken(err)) setOutcome(outcomeOf(err));
+		}
+		const missing = failure instanceof ApiError && failure.status === 404;
+		if (missing) {
+			setEntries(null);
+			setProjects([]);
+			setOffset(0);
+			setMore(false);
+		}
+		if (failure === null || missing) {
+			choose(null);
+			setReset((n) => n + 1);
 		}
 		if (!(failure instanceof ApiError && failure.code === "change_declined"))
 			await load();
@@ -134,6 +166,12 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 				Trash
 			</h2>
 			<p className="text-muted text-xs">Deleted work stays here for 30 days.</p>
+			<TrashSearch
+				key={reset}
+				workspaceId={workspaceId}
+				busy={busy}
+				choose={choose}
+			/>
 			{outcome && (
 				<div
 					role={outcome.role}
@@ -146,33 +184,52 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 					))}
 				</div>
 			)}
-			{failed && (
+			{choice === null && failed !== null && (
 				<div role="alert" className="mt-3 flex items-center gap-2 text-sm">
 					<p className="text-error-900">Couldn't load Trash.</p>
-					<button type="button" onClick={load} className={rowButton}>
+					<button
+						type="button"
+						onClick={() => navigate(failed)}
+						className={rowButton}
+					>
 						Try again
 					</button>
 				</div>
 			)}
-			{!failed && entries === null && (
+			{choice === null && failed === null && entries === null && (
 				<p role="status" className="mt-3 text-muted text-sm">
 					Loading Trash…
 				</p>
 			)}
-			{entries?.length === 0 && projects.length === 0 && (
-				<p className="mt-3 text-sm">Trash is empty.</p>
-			)}
+			{choice === null &&
+				offset === 0 &&
+				entries?.length === 0 &&
+				projects.length === 0 && (
+					<p className="mt-3 text-sm">Trash is empty.</p>
+				)}
 			<TrashedProjects
-				projects={projects}
+				projects={
+					choice === null
+						? projects
+						: choice !== "search" && "name" in choice
+							? [choice]
+							: []
+				}
 				busy={busy}
 				onRestore={restoreProject}
 			/>
-			{groupsOf(entries ?? []).map(([group, items]) => (
+			{groupsOf(
+				choice === null
+					? (entries ?? [])
+					: choice !== "search" && "kind" in choice
+						? [choice]
+						: [],
+			).map(([group, items]) => (
 				<div key={group} className="mt-3 border-line border-t pt-2">
-					{items.length > 1 && (
+					{(items[0]!.groupSize ?? items.length) > 1 && (
 						<div className="flex items-center justify-between gap-2">
 							<p className="text-muted text-xs">
-								{items.length} items deleted together
+								{items[0]!.groupSize ?? items.length} items deleted together
 							</p>
 							<button
 								type="button"
@@ -215,6 +272,26 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 					</ul>
 				</div>
 			))}
+			{choice === null && (offset > 0 || more) && (
+				<div className="mt-3 flex justify-between">
+					<button
+						type="button"
+						className={rowButton}
+						disabled={busy || !offset}
+						onClick={() => navigate(offset - TRASH_PAGE_SIZE)}
+					>
+						Previous
+					</button>
+					<button
+						type="button"
+						className={rowButton}
+						disabled={busy || !more}
+						onClick={() => navigate(offset + TRASH_PAGE_SIZE)}
+					>
+						Next
+					</button>
+				</div>
+			)}
 		</section>
 	);
 }

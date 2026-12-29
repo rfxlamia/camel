@@ -1,7 +1,11 @@
 // #557: what a restore locks and looks up. The rows are the deleted ones.
 import { sql } from "kysely";
 import type { DBTransaction } from "../../db/kysely.js";
-import { selectTrash } from "./tracker-trash-read.js";
+import {
+	missingFiles,
+	selectTrash,
+	selectTrashedProjects,
+} from "./tracker-trash-read.js";
 
 /** Deleted cards still in Trash, locked; NOWAIT, so run in `retryWhileBusy`. */
 export function lockTrashed(trx: DBTransaction, workspaceId: number) {
@@ -24,6 +28,7 @@ export function lockTrashed(trx: DBTransaction, workspaceId: number) {
 			"c.left_sprint_id",
 			"c.left_sprint_position",
 			"c.position",
+			"c.plan_position",
 		])
 		.orderBy("c.id")
 		.forNoKeyUpdate("c")
@@ -34,83 +39,107 @@ export type Trashed = Awaited<
 	ReturnType<ReturnType<typeof lockTrashed>["executeTakeFirstOrThrow"]>
 >;
 
-/** A card in any state. */
-export const readCard = (
+const byId = <T extends { id: number }>(rows: T[]) =>
+	new Map(rows.map((row) => [row.id, row]));
+export async function readCards(
 	trx: DBTransaction,
 	workspaceId: number,
-	id: number | null,
-) =>
-	trx
-		.selectFrom("cards")
-		.select([
-			"id",
-			"key_number",
-			"title",
-			"item_type",
-			"project_id",
-			"epic_id",
-			"deleted_at",
-		])
-		.where("workspace_id", "=", workspaceId)
-		.where("id", "=", id)
-		.executeTakeFirst();
-
-export async function projectIsLive(trx: DBTransaction, id: number) {
-	const row = await trx
-		.selectFrom("tracker_projects")
-		.select("id")
-		.where("id", "=", id)
-		.where("deleted_at", "is", null)
-		.executeTakeFirst();
-	return row !== undefined;
+	ids: (number | null)[],
+) {
+	return byId(
+		await trx
+			.selectFrom("cards")
+			.select([
+				"id",
+				"key_number",
+				"title",
+				"item_type",
+				"project_id",
+				"epic_id",
+				"deleted_at",
+			])
+			.where("workspace_id", "=", workspaceId)
+			.where(sql<boolean>`id=ANY(${ids}::int[])`)
+			.execute(),
+	);
 }
 
-/** `live` is false for a deleted phase and for one of another project. */
-export async function readPhase(
+export async function readRestore(
 	trx: DBTransaction,
-	id: number,
-	projectId: number | null,
+	workspaceId: number,
+	cards: Trashed[],
+	whole: boolean,
 ) {
-	const row = await trx
-		.selectFrom("tracker_phases")
-		.select(["name", "project_id", "deleted_at"])
-		.where("id", "=", id)
-		.executeTakeFirst();
+	const parentIds = cards.map((c) => c.parent_id).filter((id) => id !== null);
+	const parents = await readCards(trx, workspaceId, parentIds);
+	const linked = [...cards, ...parents.values()];
+	const epics = await readCards(
+		trx,
+		workspaceId,
+		linked.map((c) => c.epic_id),
+	);
+	const projects = byId(
+		await trx
+			.selectFrom("tracker_projects")
+			.select(["id", "name", "deleted_at"])
+			.where("workspace_id", "=", workspaceId)
+			.where(sql<boolean>`id=ANY(${linked.map((c) => c.project_id)}::int[])`)
+			.execute(),
+	);
+	const phases = byId(
+		await trx
+			.selectFrom("tracker_phases")
+			.select(["id", "name", "project_id", "deleted_at"])
+			.where(sql<boolean>`id=ANY(${cards.map((c) => c.phase_id)}::int[])`)
+			.execute(),
+	);
+	const sprints = byId(
+		await trx
+			.selectFrom("tracker_sprints")
+			.select(["id", "name", "deleted_at"])
+			.where(sql<boolean>`id=ANY(${cards.map((c) => c.left_sprint_id)}::int[])`)
+			.execute(),
+	);
+	const children = new Set(
+		(
+			await trx
+				.selectFrom("cards")
+				.select("parent_id")
+				.where("deleted_at", "is", null)
+				.where(
+					sql<boolean>`parent_id=ANY(${cards.filter((c) => c.time_source === "subtasks").map((c) => c.id)}::int[])`,
+				)
+				.execute()
+		).map((c) => c.parent_id),
+	);
+	const waiting = byId(
+		await selectTrash(trx, workspaceId)
+			.select(["c.id", "c.key_number"])
+			.where("c.item_type", "=", "task")
+			.where(sql<boolean>`c.id=ANY(${parentIds}::int[])`)
+			.execute(),
+	);
+	const gone = byId(
+		await selectTrashedProjects(trx, workspaceId)
+			.innerJoin("cards as c", "c.delete_group", "p.delete_group")
+			.select(["c.id", "p.name"])
+			.where(sql<boolean>`c.id=ANY(${parentIds}::int[])`)
+			.execute(),
+	);
+	const missing = await missingFiles(
+		trx,
+		workspaceId,
+		whole ? [] : cards.filter((c) => c.column_id !== null).map((c) => c.id),
+	);
 	return {
-		name: row?.name ?? "",
-		live: row?.deleted_at === null && row.project_id === projectId,
+		parents,
+		epics,
+		projects,
+		phases,
+		sprints,
+		children,
+		waiting,
+		gone,
+		missing,
 	};
 }
-
-export const readSprint = (trx: DBTransaction, id: number) =>
-	trx
-		.selectFrom("tracker_sprints")
-		.select(["name", "deleted_at"])
-		.where("id", "=", id)
-		.executeTakeFirst();
-
-export async function hasLiveSubtasks(trx: DBTransaction, taskId: number) {
-	const row = await trx
-		.selectFrom("cards")
-		.select(sql<number>`1`.as("one"))
-		.where("parent_id", "=", taskId)
-		.where("deleted_at", "is", null)
-		.limit(1)
-		.executeTakeFirst();
-	return row !== undefined;
-}
-
-/** Every stored link of a Task, also to deleted ones. */
-export const linksOf = (trx: DBTransaction, taskId: number) =>
-	trx
-		.selectFrom("tracker_dependencies")
-		.select(["predecessor_id", "successor_id", "project_id"])
-		.where((eb) =>
-			eb.or([
-				eb("predecessor_id", "=", taskId),
-				eb("successor_id", "=", taskId),
-			]),
-		)
-		.orderBy("predecessor_id")
-		.orderBy("successor_id")
-		.execute();

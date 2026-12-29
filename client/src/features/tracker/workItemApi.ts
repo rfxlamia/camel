@@ -77,10 +77,16 @@ export function createWorkItemApi(request: ApiRequest) {
 				{ method: "POST", body: JSON.stringify(body) },
 			),
 
-		listTrash: (workspaceId: number) =>
-			request<{ entries: TrashEntry[]; projects: TrashedProject[] }>(
-				`/workspaces/${workspaceId}/trash`,
-			),
+		listTrash: (workspaceId: number, offset = 0, q = "") => {
+			const params = new URLSearchParams();
+			if (offset) params.set("offset", String(offset));
+			if (q) params.set("q", q);
+			return request<{
+				hasMore?: boolean;
+				entries: TrashEntry[];
+				projects: TrashedProject[];
+			}>(`/workspaces/${workspaceId}/trash${params.size ? `?${params}` : ""}`);
+		},
 
 		/** With `group`, everything deleted together; asks with a preview first. */
 		restoreFromTrash: (

@@ -1,5 +1,6 @@
 // #557: a member restores everything that was deleted together.
 // Run: RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/modules/tracker/tracker-restore-group.integration.test.ts
+import pg from "pg";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { currentUser, mockPublishEvent } = vi.hoisted(() => ({
@@ -129,6 +130,88 @@ async function tree() {
 }
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("restore a group", () => {
+	it("uses the same number of reads for 250 and 1000 cards sharing a column", async () => {
+		const counts: number[] = [];
+		for (const size of [250, 1000]) {
+			const task = await h.task("Group", { projectId: h.project });
+			await q(
+				`INSERT INTO cards(workspace_id,title,position,status_id,key_number,column_id,project_id)
+SELECT workspace_id,'batch'||$2::text,n,status_id,$2::int*100+n,column_id,project_id FROM cards CROSS JOIN generate_series(1,$2::int-1) n WHERE id=$1`,
+				[task.id, size],
+			);
+			const rows = await q(
+				`UPDATE cards SET deleted_at=now() WHERE workspace_id=$1 AND (id=$2 OR title=$3) RETURNING id`,
+				[h.fx.workspaceId, task.id, "batch" + size],
+			);
+			expect(rows).toHaveLength(size);
+			await q(
+				`INSERT INTO tracker_dependencies(predecessor_id,successor_id,project_id) SELECT id,id2,$2 FROM (SELECT id,lead(id) OVER(ORDER BY id) id2 FROM unnest($1::int[]) id) t WHERE id2 IS NOT NULL`,
+				[rows.map((r) => r.id), h.project],
+			);
+			const spy = vi.spyOn(pg.Client.prototype, "query");
+			try {
+				const res = await restore(task);
+				expect(res.status, JSON.stringify(res.body).slice(0, 200)).toBe(200);
+				expect(res.body.count).toBe(size);
+				const reads = spy.mock.calls.filter((call) => {
+					const query = call[0] as unknown as string | { text: string };
+					return /^\s*select\b/i.test(
+						typeof query === "string" ? query : query.text,
+					);
+				});
+				expect(reads.length).toBeGreaterThan(0);
+				counts.push(reads.length);
+				process.stdout.write(`restore ${size} SELECTs ${reads.length}\n`);
+			} finally {
+				spy.mockRestore();
+			}
+			expect(
+				await q(
+					"SELECT id FROM cards WHERE id=ANY($1::int[]) AND deleted_at IS NULL",
+					[rows.map((r) => r.id)],
+				),
+			).toHaveLength(size);
+		}
+		expect(counts[1]).toBe(counts[0]);
+	}, 30000);
+	it("pages projects and cards together and keeps the full group count", async () => {
+		const task = await h.task("First");
+		await q(
+			`INSERT INTO cards(workspace_id,title,position,status_id,key_number,deleted_at,delete_group)
+SELECT workspace_id,'gone',n,status_id,10000+n,now(),'00000000-0000-4000-8000-000000000598'::uuid FROM cards CROSS JOIN generate_series(1,51) n WHERE id=$1`,
+			[task.id],
+		);
+		const first = await h.get("/trash");
+		expect(first.body.entries).toHaveLength(50);
+		expect(first.body.hasMore).toBe(true);
+		const last = await h.get("/trash?offset=50");
+		expect(last.body.entries).toMatchObject([{ groupSize: 51 }]);
+		expect(last.body.hasMore).toBe(false);
+		expect((await h.get("/trash?offset=-1")).status).toBe(400);
+		await q(
+			`INSERT INTO tracker_projects(workspace_id,name,position,deleted_at,delete_group) SELECT $1,'gone'||n,n,now(),gen_random_uuid() FROM generate_series(1,50) n`,
+			[h.fx.workspaceId],
+		);
+		const key = last.body.entries[0].key;
+		expect(
+			(await h.get("/trash?q=" + encodeURIComponent(key.toLowerCase()))).body
+				.entries,
+		).toEqual(last.body.entries);
+		expect((await h.get("/trash?q=GONE50")).body.projects).toMatchObject([
+			{ name: "gone50" },
+		]);
+		expect((await h.get("/trash?q=GONE&offset=50")).body.entries).toEqual(
+			first.body.entries,
+		);
+		expect((await h.get("/trash?q=%25")).body.entries).toHaveLength(0);
+		const projects = await h.get("/trash");
+		expect(projects.body.projects).toHaveLength(50);
+		expect(projects.body.entries).toHaveLength(0);
+		expect(projects.body.hasMore).toBe(true);
+		expect((await h.get("/trash?offset=50")).body.entries).toEqual(
+			first.body.entries,
+		);
+	});
 	it("brings back what was deleted together and nothing earlier", async () => {
 		const { epic, task, sub } = await tree();
 		const early = await h.subtask(task.key, "Early");

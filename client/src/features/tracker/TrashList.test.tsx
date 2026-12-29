@@ -56,10 +56,12 @@ const preview = (token: string): Answer => [
 let entries: TrashEntry[] = [];
 let projects: TrashedProject[] = [];
 let answers: Answer[] = [];
+let paged = false;
 let listFails = false;
 const sent: { url: string; body: object }[] = [];
 
 beforeEach(() => {
+	paged = false;
 	entries = [entry(1)];
 	projects = [];
 	answers = [];
@@ -68,6 +70,23 @@ beforeEach(() => {
 	configureRequestBoundaryForTests({
 		fetchImpl: (async (url: string, init?: RequestInit) => {
 			if (!url.endsWith("/restore")) {
+				const params = new URL(url, "http://localhost").searchParams;
+				if (params.get("q") === "old")
+					return Response.json({ entries: [], projects });
+				if (params.get("q") === "CA-")
+					return Response.json(
+						params.get("offset") === "50"
+							? { entries: [entry(51)] }
+							: { entries, hasMore: true },
+					);
+				if (paged)
+					return new Response(
+						JSON.stringify(
+							url.endsWith("?offset=50")
+								? { entries: [entry(51, { groupSize: 51 })] }
+								: { entries, hasMore: true },
+						),
+					);
 				return listFails
 					? new Response("{}", { status: 500 })
 					: new Response(JSON.stringify({ entries, projects }));
@@ -296,4 +315,55 @@ it("says when a project was deleted permanently", async () => {
 	open();
 	await press("Restore Old site");
 	expect((await screen.findByRole("alert")).textContent).toBe(error);
+});
+
+it("replaces pages and restores a full group from its last visible member", async () => {
+	paged = true;
+	open();
+	await press("Next");
+	await screen.findByText("51 items deleted together");
+	expect(screen.queryByText("Title 1")).toBeNull();
+	await press("Previous");
+	await screen.findByText("Title 1");
+	await press("Next");
+	answers = [restored(["CA-51", "CA-1"])];
+	await press("Restore all");
+	await screen.findByText("Title 1");
+	expect(sent[0]?.url).toContain("/trash/CA-51/restore");
+	expect(sent[0]?.body).toMatchObject({ group: true });
+});
+
+it("searches across pages and selects without restoring", async () => {
+	projects = [site()];
+	open();
+	const input = screen.getByRole("combobox", { name: "Search Trash" });
+	fireEvent.change(input, { target: { value: "old" } });
+	await screen.findByRole("option", { name: /Old site/ });
+	fireEvent.keyDown(input, { key: "ArrowDown" });
+	fireEvent.keyDown(input, { key: "Enter" });
+	await button("Restore Old site");
+	expect(screen.queryByText("Title 1")).toBeNull();
+	fireEvent.change(input, { target: { value: "CA-" } });
+	await press("Next");
+	fireEvent.click(await screen.findByRole("option", { name: /CA-51/ }));
+	await button("Restore CA-51");
+	expect(screen.queryByText("Old site")).toBeNull();
+	expect(sent).toHaveLength(0);
+	fireEvent.keyDown(input, { key: "Escape" });
+	await button("Restore Old site");
+});
+
+it("drops the selected result when it has already left Trash", async () => {
+	answers = [[404, { error: "Not found" }]];
+	open();
+	await button("Restore CA-1");
+	fireEvent.change(screen.getByRole("combobox"), {
+		target: { value: "Title" },
+	});
+	fireEvent.click(await screen.findByRole("option"));
+	entries = [];
+	await press("Restore CA-1");
+	await screen.findByText("This is no longer in Trash.");
+	await screen.findByText("Trash is empty.");
+	expect(screen.queryByRole("button", { name: "Restore CA-1" })).toBeNull();
 });

@@ -1,5 +1,7 @@
 import type { WorkCounts } from "./projectDeletion";
 
+export const TRASH_PAGE_SIZE = 50;
+
 /** One item of `GET /trash` (#557). */
 export type TrashEntry = {
 	kind: "item";
@@ -11,6 +13,7 @@ export type TrashEntry = {
 	deletedBy: string | null;
 	/** Entries deleted together share it. */
 	group: string;
+	groupSize?: number;
 	filesMayBeGone: boolean;
 };
 

@@ -1,9 +1,9 @@
-// #557: which dependencies of restored Tasks are still valid.
+import { sql } from "kysely"; // #557: which dependencies of restored Tasks are still valid.
 import type { DBTransaction } from "../../db/kysely.js";
 import { selectLiveLinks } from "../../lib/work-item-dependencies.js";
 import type { Names } from "./tracker-convert-read.js";
 import { wouldCreateCycle } from "./tracker-dependency-graph.js";
-import { linksOf, readCard } from "./tracker-restore-read.js";
+import { readCards } from "./tracker-restore-read.js";
 
 export type DeadLink = {
 	projectId: number;
@@ -27,17 +27,42 @@ export async function deadLinks(
 	names: Names,
 	tasks: RestoredTask[],
 ): Promise<DeadLink[]> {
+	if (!tasks.length) return [];
+	const ids = tasks.map((t) => t.id);
+	const links = await trx
+		.selectFrom("tracker_dependencies")
+		.select(["predecessor_id", "successor_id", "project_id"])
+		.where(
+			sql<boolean>`(predecessor_id=ANY(${ids}::int[]) OR successor_id=ANY(${ids}::int[]))`,
+		)
+		.orderBy("predecessor_id")
+		.orderBy("successor_id")
+		.execute();
+	if (!links.length) return [];
+	const byTask = new Map<number, typeof links>();
+	for (const link of links) {
+		for (const id of [link.predecessor_id, link.successor_id]) {
+			const rows = byTask.get(id) ?? [];
+			rows.push(link);
+			byTask.set(id, rows);
+		}
+	}
+	const endpoints = await readCards(trx, workspaceId, [...byTask.keys()]);
+	const graphs = new Map<
+		number,
+		{ predecessorId: number; successorId: number }[]
+	>();
 	const restored = new Map(tasks.map((task) => [task.id, task.projectId]));
 	const accepted: { predecessorId: number; successorId: number }[] = [];
 	const seen = new Set<string>();
 	const dead: DeadLink[] = [];
 	for (const task of tasks) {
-		for (const link of await linksOf(trx, task.id)) {
+		for (const link of byTask.get(task.id) ?? []) {
 			const pair = `${link.predecessor_id}:${link.successor_id}`;
 			if (seen.has(pair)) continue;
 			seen.add(pair);
-			const predecessor = await readCard(trx, workspaceId, link.predecessor_id);
-			const successor = await readCard(trx, workspaceId, link.successor_id);
+			const predecessor = endpoints.get(link.predecessor_id);
+			const successor = endpoints.get(link.successor_id);
 			if (!predecessor || !successor) continue;
 			const ends = [predecessor, successor];
 			// One that comes back outside the project of the link has left it.
@@ -61,9 +86,12 @@ export async function deadLinks(
 				predecessorId: predecessor.id,
 				successorId: successor.id,
 			};
-			const live = together
-				? await selectLiveLinks(trx, link.project_id).execute()
-				: [];
+			if (together && !graphs.has(link.project_id))
+				graphs.set(
+					link.project_id,
+					await selectLiveLinks(trx, link.project_id).execute(),
+				);
+			const live = graphs.get(link.project_id) ?? [];
 			if (
 				together &&
 				!wouldCreateCycle(
