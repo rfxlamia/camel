@@ -4,6 +4,7 @@ import {
 	fireEvent,
 	render,
 	screen,
+	within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -132,16 +133,12 @@ it("distinguishes zero durations from missing starts and labels live work", asyn
 		],
 	});
 	render(view());
-	expect(await screen.findByText("Last 7 days")).toBeTruthy();
-	expect(
-		screen.getByText("Avg. lead time").nextElementSibling?.textContent,
-	).toBe("0m");
+	expect(await screen.findByText("Tasks completed")).toBeTruthy();
+	expect(screen.getByText("Lead time 0m")).toBeTruthy();
 	expect(
 		screen.getByText("Avg. cycle time").nextElementSibling?.textContent,
 	).toBe("—");
-	expect(
-		screen.getByText("In progress now").nextElementSibling?.textContent,
-	).toBe("3");
+	expect(screen.queryByText("In progress now")).toBeNull();
 	const info = screen.getByRole("button", { name: "How metrics work" });
 	fireEvent.focus(info);
 	expect(screen.getByRole("tooltip").textContent).toContain("waiting time");
@@ -154,10 +151,10 @@ it("uses dashboard week, current WIP and only this project’s workload", async 
 		(await screen.findByText("Tasks completed")).nextElementSibling
 			?.textContent,
 	).toBe("5");
-	expect(screen.getByText("+4 vs prior week")).toBeTruthy();
-	expect(screen.getByText("2d")).toBeTruthy();
+	expect(screen.getByText("+4")).toBeTruthy();
+	expect(screen.getByText("vs prior week")).toBeTruthy();
+	expect(screen.getByText("Lead time 2d")).toBeTruthy();
 	expect(screen.getByText("3h")).toBeTruthy();
-	expect(screen.getByText("3")).toBeTruthy();
 	await showWorkload();
 	expect(screen.getByText("4 open")).toBeTruthy();
 	expect(screen.queryByText("Project items (1)")).toBeNull();
@@ -252,18 +249,14 @@ it("uses the running report and burndown without workspace capacity", async () =
 		},
 	});
 	render(view(1, true, [running]));
-	expect(await screen.findByText("On track")).toBeTruthy();
-	// The redesigned summary shows "Tasks done" with the count as its caption.
-	expect(screen.getByText("1 of 2 tasks")).toBeTruthy();
-	expect(screen.getByText("Time elapsed")).toBeTruthy();
-	const summary = screen.getByRole("region", { name: "Launch" });
-	expect(summary.textContent).toContain("Launch");
-	expect(summary.textContent).not.toContain("1 task remaining");
-	expect(await screen.findByText("1 task remaining")).toBeTruthy();
-	expect(screen.getByText("−2 tasks net")).toBeTruthy();
+	expect(await screen.findByText(/1 of 2 tasks done/)).toBeTruthy();
+	expect(screen.getByText("Launch")).toBeTruthy();
+	expect(
+		await screen.findByRole("img", { name: /Net change −2/ }),
+	).toBeTruthy();
 	expect(await screen.findByText("Remaining work")).toBeTruthy();
 	expect(
-		await screen.findByRole("img", { name: /Remaining tasks for/ }),
+		await screen.findByRole("list", { name: /Remaining tasks for/ }),
 	).toBeTruthy();
 	expect(screen.queryByText(/outlined and below zero/)).toBeNull();
 	expect(screen.queryByText(/Committed at start/)).toBeNull();
@@ -368,9 +361,6 @@ it("refreshes WIP and workload after an item-only deletion", async () => {
 	vi.mocked(workloadApi.get).mockResolvedValue({ members: [], unassigned: 0 });
 	rerender(page([]));
 	expect(await screen.findByText("No assigned open items.")).toBeTruthy();
-	expect(
-		screen.getByText("In progress now").nextElementSibling?.textContent,
-	).toBe("0");
 });
 
 it("changes the chart period without refetching or changing the seven-day metrics", async () => {
@@ -393,7 +383,7 @@ it("changes the chart period without refetching or changing the seven-day metric
 	expect(bars.children).toHaveLength(8);
 	const widths = Array.from(
 		bars.querySelectorAll<HTMLElement>("[aria-hidden=true]"),
-		(bar) => parseFloat(bar.style.width),
+		(bar) => parseFloat(bar.style.height) || 0,
 	);
 	expect(widths[0]).toBe(0);
 	expect(widths[7]).toBeGreaterThan(widths[6]);
@@ -512,7 +502,11 @@ it("keeps daily figures available before a sprint has a trend", async () => {
 	await screen.findByText("Daily workload changes");
 	expect(screen.queryByText("Today")).toBeNull();
 	expect(screen.queryByText("Remaining work")).toBeNull();
-	expect(screen.getByText("No net change")).toBeTruthy();
+	// One day is no trend: no chart card either, not an untitled one.
+	expect(
+		screen.queryByRole("list", { name: /Remaining tasks for/ }),
+	).toBeNull();
+	expect(screen.getByRole("img", { name: /Net change 0/ })).toBeTruthy();
 });
 
 it("shows a single early sprint without a misleading trend or average", async () => {
@@ -577,7 +571,7 @@ it("keeps early endings visible when trends fail", async () => {
 });
 
 async function showWorkload() {
-	fireEvent.click(await screen.findByRole("tab", { name: "Team workload" }));
+	await screen.findByRole("heading", { name: "Team workload" });
 }
 it("keeps quiet days visible without a spreadsheet", async () => {
 	const day = taskBurndown.days[0];
@@ -597,40 +591,31 @@ it("keeps quiet days visible without a spreadsheet", async () => {
 		],
 	});
 	render(view(1, true, [running]));
-	expect(await screen.findByText("No changes")).toBeTruthy();
-	expect(screen.getByText("3 tasks remaining")).toBeTruthy();
+	expect(
+		await screen.findByText("No changes in this sprint yet."),
+	).toBeTruthy();
 	expect(screen.queryByRole("table")).toBeNull();
 });
 it("distinguishes estimates from task counts", async () => {
 	vi.mocked(api.getSprintBurndown).mockResolvedValue(timeBurndown);
 	render(view(1, true, [running]));
-	expect(await screen.findByText("1h 30m remaining")).toBeTruthy();
-	expect(screen.getByText(/re-estimated/)).toBeTruthy();
+	expect(
+		await screen.findByRole("img", { name: /Net change −1h 30m/ }),
+	).toBeTruthy();
 	expect(screen.getByText(/2 tasks not fully estimated/)).toBeTruthy();
 });
 
-it("reconciles workload on one timeline without hiding offsetting changes", async () => {
+it("sums what the sprint added, finished and took out without hiding offsetting changes", async () => {
 	render(view(1, true, [running]));
-	const timeline = await screen.findByRole("list", {
-		name: "Daily workload changes",
-	});
-	expect(screen.getByText("3 tasks at sprint start")).toBeTruthy();
-	expect(timeline.children).toHaveLength(2);
-	for (const part of [
-		"No net change",
-		"+1 added",
-		"+1 reopened",
-		"−1 completed",
-		"−1 removed",
-		"3 tasks remaining",
-	])
-		expect(timeline.children[0].textContent).toContain(part);
-	expect(timeline.children[0].textContent).not.toContain("canceled");
-	for (const part of [
-		"−2 tasks",
-		"−1 completed",
-		"−1 canceled",
-		"1 task remaining",
-	])
-		expect(timeline.children[1].textContent).toContain(part);
+	const gauge = await screen.findByRole("img", { name: /Net change −2/ });
+	expect(gauge).toBeTruthy();
+	const cards = within(
+		screen.getByRole("region", { name: "Daily workload changes" }),
+	).getAllByRole("listitem");
+	// Added and reopened, completed, then removed and canceled.
+	expect(cards.slice(3).map((item) => item.textContent)).toEqual([
+		"2Added",
+		"2Completed",
+		"2Removed",
+	]);
 });

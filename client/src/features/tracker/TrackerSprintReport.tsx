@@ -79,12 +79,10 @@ export function TrackerSprintReport({
 	signals,
 	showCapacity = true,
 	reportView,
-	dates,
 	name,
 }: {
 	showCapacity?: boolean;
 	reportView?: boolean;
-	dates?: string | null;
 	/** The sprint's name, which heads the Reports summary. */
 	name?: string;
 	workspaceId: number;
@@ -118,16 +116,7 @@ export function TrackerSprintReport({
 	const { remaining, overdueBy } = report.days;
 	const timeLeft =
 		overdueBy > 0 ? `Overdue by ${days(overdueBy)}` : `${days(remaining)} left`;
-	if (reportView) {
-		const { progress, effort } = report;
-		return (
-			<SprintStats name={name ?? ""} dates={dates} report={report}>
-				{effort && progress.eligible > 0 && effort.totalMinutes !== null && (
-					<Effort effort={effort} />
-				)}
-			</SprintStats>
-		);
-	}
+	if (reportView) return <SprintStats name={name ?? ""} report={report} />;
 	return (
 		<div className="mt-2 flex flex-col gap-2 border-line border-t pt-2">
 			<TrackerSprintHealth

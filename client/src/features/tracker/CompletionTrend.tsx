@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { MetricsHistoryBucket } from "../../types";
+import { ColumnBars } from "./ColumnBars";
+import { SegmentedToggle } from "./SegmentedToggle";
 
 const weekLabel = new Intl.DateTimeFormat("en-US", {
 	month: "short",
@@ -12,26 +14,22 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 	const peak = Math.max(0, ...visible.map((week) => week.throughput));
 	const total = visible.reduce((sum, week) => sum + week.throughput, 0);
 	return (
-		<section className="min-w-0" aria-label="Completion trend">
-			<div className="float-right ml-3">
+		<section
+			className="flex min-w-0 flex-1 flex-col"
+			aria-label="Completion trend"
+		>
+			<div className="flex min-h-10 flex-wrap items-center justify-between gap-2">
+				<h2>Completion trend</h2>
 				{weeks.length > 4 && (
-					<div
-						role="group"
-						aria-label="Chart period"
-						className="flex rounded-md bg-subtle p-1"
-					>
-						{[4, 8].map((n) => (
-							<button
-								key={n}
-								type="button"
-								aria-pressed={period === n}
-								onClick={() => setPeriod(n)}
-								className="cursor-pointer rounded-sm px-3 py-1 text-sm font-medium text-label hover:text-strong aria-pressed:bg-surface aria-pressed:text-primary-700 motion-safe:active:scale-[.97]"
-							>
-								{n} weeks
-							</button>
-						))}
-					</div>
+					<SegmentedToggle
+						label="Chart period"
+						value={period}
+						onChange={setPeriod}
+						options={[
+							{ value: 4, text: "4 weeks" },
+							{ value: 8, text: "8 weeks" },
+						]}
+					/>
 				)}
 			</div>
 			{!visible.length ? (
@@ -45,45 +43,26 @@ export function CompletionTrend({ weeks }: { weeks: MetricsHistoryBucket[] }) {
 				</p>
 			) : (
 				<>
-					<p className="mt-2 text-neutral-700">
+					<p className="mt-1 text-sm text-label">
 						{total} {total === 1 ? "task" : "tasks"} completed in{" "}
 						{visible.length} {visible.length === 1 ? "week" : "weeks"}
 					</p>
-					<ol
-						aria-label="Tasks completed by week starting date"
-						className="mt-4 grid gap-2"
-					>
-						{visible.map(({ weekStart, throughput }) => {
-							const date = weekLabel.format(new Date(weekStart));
-							return (
-								<li
-									key={weekStart}
-									className="grid grid-cols-[4rem_minmax(0,1fr)_2.5rem] items-center gap-3 tabular-nums"
-								>
-									<span className="col-start-3 row-start-1 text-right font-semibold">
-										{throughput}
+					<ColumnBars
+						label="Tasks completed by week starting date"
+						columns={visible.map(({ weekStart, throughput }) => ({
+							key: weekStart,
+							value: throughput,
+							foot: (
+								<time dateTime={weekStart}>
+									<span className="sr-only">
+										{" "}
+										tasks completed for week starting{" "}
 									</span>
-									<time
-										className="col-start-1 row-start-1 text-label"
-										dateTime={weekStart}
-									>
-										<span className="sr-only">
-											{" "}
-											tasks completed for week starting{" "}
-										</span>
-										{date}
-									</time>
-									<div className="col-start-2 row-start-1 h-3 rounded-sm bg-subtle">
-										<div
-											aria-hidden
-											className="h-full rounded-sm bg-[var(--chart-throughput)]"
-											style={{ width: `${(throughput / peak) * 100}%` }}
-										/>
-									</div>
-								</li>
-							);
-						})}
-					</ol>
+									{weekLabel.format(new Date(weekStart))}
+								</time>
+							),
+						}))}
+					/>
 				</>
 			)}
 		</section>

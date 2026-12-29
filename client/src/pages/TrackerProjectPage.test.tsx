@@ -1583,10 +1583,7 @@ describe("TrackerProjectPage Board view (#480)", () => {
 				name: "Project reports",
 			});
 			expect(reports.classList.contains("col-span-full")).toBe(true);
-			expect(
-				(await within(reports).findByText("In progress now")).nextElementSibling
-					?.textContent,
-			).toBe("2");
+			expect(await within(reports).findByText("Tasks completed")).toBeTruthy();
 		} finally {
 			workload.mockRestore();
 		}
