@@ -4,6 +4,7 @@ import { api } from "../../api";
 import { Input } from "../../shared/ui";
 import { trashRowButton } from "./trashRow";
 import type { TrashEntry, TrashedProject } from "./trashTypes";
+import { TRASH_PAGE_SIZE } from "./trashTypes";
 
 export type Choice = TrashEntry | TrashedProject;
 const label = (row: Choice) =>
@@ -168,7 +169,7 @@ export function TrashSearch({
 								type="button"
 								disabled={!offset}
 								className={trashRowButton}
-								onClick={() => page(offset - 50)}
+								onClick={() => page(offset - TRASH_PAGE_SIZE)}
 							>
 								Previous
 							</button>
@@ -176,7 +177,7 @@ export function TrashSearch({
 								type="button"
 								disabled={!more}
 								className={trashRowButton}
-								onClick={() => page(offset + 50)}
+								onClick={() => page(offset + TRASH_PAGE_SIZE)}
 							>
 								Next
 							</button>

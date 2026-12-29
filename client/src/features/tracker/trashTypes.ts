@@ -1,5 +1,7 @@
 import type { WorkCounts } from "./projectDeletion";
 
+export const TRASH_PAGE_SIZE = 50;
+
 /** One item of `GET /trash` (#557). */
 export type TrashEntry = {
 	kind: "item";

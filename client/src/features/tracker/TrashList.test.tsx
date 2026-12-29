@@ -70,6 +70,15 @@ beforeEach(() => {
 	configureRequestBoundaryForTests({
 		fetchImpl: (async (url: string, init?: RequestInit) => {
 			if (!url.endsWith("/restore")) {
+				const params = new URL(url, "http://localhost").searchParams;
+				if (params.get("q") === "old")
+					return Response.json({ entries: [], projects });
+				if (params.get("q") === "CA-")
+					return Response.json(
+						params.get("offset") === "50"
+							? { entries: [entry(51)] }
+							: { entries, hasMore: true },
+					);
 				if (paged)
 					return new Response(
 						JSON.stringify(
@@ -334,11 +343,27 @@ it("searches across pages and selects without restoring", async () => {
 	fireEvent.keyDown(input, { key: "Enter" });
 	await button("Restore Old site");
 	expect(screen.queryByText("Title 1")).toBeNull();
-	fireEvent.change(input, { target: { value: "CA-1" } });
-	fireEvent.click(await screen.findByRole("option", { name: /CA-1/ }));
-	await button("Restore CA-1");
+	fireEvent.change(input, { target: { value: "CA-" } });
+	await press("Next");
+	fireEvent.click(await screen.findByRole("option", { name: /CA-51/ }));
+	await button("Restore CA-51");
 	expect(screen.queryByText("Old site")).toBeNull();
 	expect(sent).toHaveLength(0);
 	fireEvent.keyDown(input, { key: "Escape" });
 	await button("Restore Old site");
+});
+
+it("drops the selected result when it has already left Trash", async () => {
+	answers = [[404, { error: "Not found" }]];
+	open();
+	await button("Restore CA-1");
+	fireEvent.change(screen.getByRole("combobox"), {
+		target: { value: "Title" },
+	});
+	fireEvent.click(await screen.findByRole("option"));
+	entries = [];
+	await press("Restore CA-1");
+	await screen.findByText("This is no longer in Trash.");
+	await screen.findByText("Trash is empty.");
+	expect(screen.queryByRole("button", { name: "Restore CA-1" })).toBeNull();
 });

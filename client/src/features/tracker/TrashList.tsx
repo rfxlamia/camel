@@ -7,6 +7,7 @@ import { TrashedProjects } from "./TrashedProjects";
 import { type Choice, TrashSearch } from "./TrashSearch";
 import { deletedLine, trashRowButton as rowButton } from "./trashRow";
 import type { Restored, TrashEntry, TrashedProject } from "./trashTypes";
+import { TRASH_PAGE_SIZE } from "./trashTypes";
 
 const TYPES = { task: "Task", subtask: "Subtask", epic: "Epic" };
 
@@ -105,12 +106,21 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 		let failure: unknown = null;
 		try {
 			setOutcome({ role: "status", lines: await send() });
-			choose(null);
-			setReset((n) => n + 1);
 		} catch (err) {
 			failure = err;
 			// The row of the project says this itself.
 			if (!isNameTaken(err)) setOutcome(outcomeOf(err));
+		}
+		const missing = failure instanceof ApiError && failure.status === 404;
+		if (missing) {
+			setEntries(null);
+			setProjects([]);
+			setOffset(0);
+			setMore(false);
+		}
+		if (failure === null || missing) {
+			choose(null);
+			setReset((n) => n + 1);
 		}
 		if (!(failure instanceof ApiError && failure.code === "change_declined"))
 			await load();
@@ -268,7 +278,7 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 						type="button"
 						className={rowButton}
 						disabled={busy || !offset}
-						onClick={() => navigate(offset - 50)}
+						onClick={() => navigate(offset - TRASH_PAGE_SIZE)}
 					>
 						Previous
 					</button>
@@ -276,7 +286,7 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 						type="button"
 						className={rowButton}
 						disabled={busy || !more}
-						onClick={() => navigate(offset + 50)}
+						onClick={() => navigate(offset + TRASH_PAGE_SIZE)}
 					>
 						Next
 					</button>
