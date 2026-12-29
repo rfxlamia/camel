@@ -12,6 +12,9 @@ import { readTime } from "./estimateTime";
 
 const touch = "any-pointer-coarse:min-h-11";
 
+/** Why it was not saved, or false when that is already shown elsewhere. */
+type Refused = string | false;
+
 /** The answer to a request for an estimate: a draft first, or at once (#410). */
 export function EstimateAnswerForm({
 	itemKey,
@@ -21,9 +24,9 @@ export function EstimateAnswerForm({
 }: {
 	itemKey: string;
 	draft: number | null;
-	/** Both resolve to why it was not saved, or null. */
-	onSaveDraft: (minutes: number | null) => Promise<string | null>;
-	onSubmit: (minutes: number) => Promise<string | null>;
+	/** Both resolve to null once saved. */
+	onSaveDraft: (minutes: number | null) => Promise<Refused | null>;
+	onSubmit: (minutes: number) => Promise<Refused | null>;
 }) {
 	const errorId = useId();
 	/** What was typed since the last save; without it the draft shows. */
@@ -35,7 +38,7 @@ export function EstimateAnswerForm({
 
 	const run = async (
 		action: "draft" | "submit",
-		send: () => Promise<string | null>,
+		send: () => Promise<Refused | null>,
 	) => {
 		busyRef.current = true;
 		setBusy(action);
@@ -43,8 +46,8 @@ export function EstimateAnswerForm({
 		const refused = await send();
 		busyRef.current = false;
 		setBusy(null);
-		if (refused) setError({ text: refused, invalid: false });
-		else setTyped(null);
+		if (refused === null) setTyped(null);
+		else if (refused) setError({ text: refused, invalid: false });
 	};
 	const read = () => {
 		const time = readTime(text.hours, text.minutes);

@@ -165,6 +165,17 @@ test("a card takes a checklist item and a comment", async () => {
 		(await saved.json()).comments.map((comment) => comment.body),
 		["Looks good to me"],
 	);
+
+	// #526: the feed says what changed, not just "changed" the card.
+	// Without a page load, which would cost auth requests (100 per 15 minutes).
+	await page.evaluate(() => {
+		history.pushState({}, "", "/activity");
+		dispatchEvent(new PopStateEvent("popstate"));
+	});
+	await page
+		.getByText(`added a checklist item to “${CARD_TITLE}”`)
+		.first()
+		.waitFor();
 });
 
 test("a project timeline takes a one-day phase", async () => {

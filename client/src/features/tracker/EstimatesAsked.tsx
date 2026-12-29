@@ -82,13 +82,13 @@ function Requests({
 	const { user } = useWorkspace();
 	const headingId = useId();
 
-	/** The request may be gone, so its form cannot tell. */
-	const refuse = (error: unknown): string | null => {
+	/** The request may be gone, and its form with it, so a toast tells. */
+	const refuse = (error: unknown) => {
 		const refusal = refusalOf(error);
 		if (!refusal) return FAILED;
 		showToast(refusal.message, "error");
 		void reload();
-		return null;
+		return false;
 	};
 	const saveDraft = async (
 		{ id, key }: EstimateRequest,

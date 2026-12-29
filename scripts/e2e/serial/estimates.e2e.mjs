@@ -145,6 +145,29 @@ const answerTo = (method, path) =>
 			new URL(res.url()).pathname === wsPath(path),
 	);
 
+/** Presses the button while a fake server refuses its save as busy. */
+async function pressRefused(form, name, path) {
+	const at = (url) => url.pathname === wsPath(path);
+	const error = `Refused ${name}. Try again.`;
+	await page.route(at, (route) =>
+		route.request().method() === "PUT"
+			? route.fulfill({
+					status: 409,
+					contentType: "application/json",
+					body: JSON.stringify({ error, code: "tasks_busy" }),
+				})
+			: route.fallback(),
+	);
+	try {
+		await form.getByRole("button", { name, exact: true }).click();
+		await page.getByRole("status").filter({ hasText: error }).waitFor();
+		// The button has another name until the form took the answer.
+		await form.getByRole("button", { name, exact: true }).waitFor();
+	} finally {
+		await page.unroute(at);
+	}
+}
+
 async function fillTime(form, hours, minutes) {
 	await form.getByLabel("Hours", { exact: true }).fill(hours);
 	await form.getByLabel("Minutes", { exact: true }).fill(minutes);
@@ -383,6 +406,16 @@ test("time estimates are made, asked for and read back, live for others", async 
 		const form = answerForm(page, "Design");
 		const draft = `/work-items/${tasks.Design.key}/estimate/draft`;
 		await fillTime(form, "3", "0");
+		// A refused save keeps what was typed (#528).
+		const part = `/work-items/${tasks.Design.key}/estimate/people/${me.id}`;
+		for (const [name, path] of [
+			["Save draft", draft],
+			["Submit", part],
+		]) {
+			await pressRefused(form, name, path);
+			assert.equal(await form.getByLabel("Hours").inputValue(), "3", name);
+			assert.equal(await form.getByLabel("Minutes").inputValue(), "0", name);
+		}
 		const saved = answerTo("PUT", draft);
 		await form.getByRole("button", { name: "Save draft", exact: true }).click();
 		assert.equal((await saved).status(), 200, "saving the draft");

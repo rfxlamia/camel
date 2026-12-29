@@ -20,6 +20,20 @@ export function describeEvent(e: ActivityEvent): string {
 			return `removed an image from ${card}`;
 		case "comment_added":
 			return `commented on ${card}`;
+		case "reorder":
+			return `reordered ${card}${e.toColumn ? ` in ${e.toColumn}` : ""}`;
+		case "checklist_item_added":
+			return `added a checklist item to ${card}`;
+		case "checklist_item_renamed":
+			return `renamed a checklist item on ${card}`;
+		case "checklist_item_checked":
+			return `checked off a checklist item on ${card}`;
+		case "checklist_item_unchecked":
+			return `unchecked a checklist item on ${card}`;
+		case "checklist_item_removed":
+			return `removed a checklist item from ${card}`;
+		case "linear_ticket_created":
+			return `created a Linear ticket${e.cardTitle ? ` from ${card}` : ""}`;
 		case "github_repo_connected":
 			return "connected a GitHub repository";
 		case "github_repo_disconnected":

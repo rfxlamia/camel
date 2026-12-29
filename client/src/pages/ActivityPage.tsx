@@ -10,10 +10,15 @@ import { formatRelativeTime } from "../types";
 // Kept for existing importers; the helper lives in the board module.
 export { describeEvent };
 
-const TYPE_META: Record<
-	ActivityEvent["type"],
-	{ label: string; badge: string; dot: string }
-> = {
+type TypeMeta = { label: string; badge: string; dot: string };
+
+const CHECKLIST_META: TypeMeta = {
+	label: "Checklist",
+	badge: "bg-primary-100 text-primary-800",
+	dot: "bg-primary-500",
+};
+
+const TYPE_META: Record<ActivityEvent["type"], TypeMeta> = {
 	create: {
 		label: "Added",
 		badge: "bg-success-100 text-success-900",
@@ -48,6 +53,21 @@ const TYPE_META: Record<
 		label: "Commented",
 		badge: "bg-info-100 text-info-900",
 		dot: "bg-info-500",
+	},
+	reorder: {
+		label: "Moved",
+		badge: "bg-info-100 text-info-900",
+		dot: "bg-info-500",
+	},
+	checklist_item_added: CHECKLIST_META,
+	checklist_item_renamed: CHECKLIST_META,
+	checklist_item_checked: CHECKLIST_META,
+	checklist_item_unchecked: CHECKLIST_META,
+	checklist_item_removed: CHECKLIST_META,
+	linear_ticket_created: {
+		label: "Linear",
+		badge: "bg-neutral-100 text-neutral-800",
+		dot: "bg-neutral-500",
 	},
 	github_repo_connected: {
 		label: "GitHub",
