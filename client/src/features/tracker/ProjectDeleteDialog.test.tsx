@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "../../api";
 import {
 	renderPromptHost,
 	serveWorkItems,
@@ -182,7 +183,55 @@ describe("the two choices", () => {
 		await chooseTrash();
 		button("Cancel").focus();
 		fireEvent.keyDown(button("Cancel"), { key: "Tab" });
+		// A browser stops only at the checked radio of a group.
+		expect(document.activeElement).toBe(await choice(/to Trash/));
+	});
+
+	it("keeps Shift+Tab inside from the chosen option (#604)", async () => {
+		serve([deletion("t1")]);
+		open();
+		await chooseTrash();
+		const chosen = await choice(/to Trash/);
+		chosen.focus();
+		fireEvent.keyDown(chosen, { key: "Tab", shiftKey: true });
+		expect(document.activeElement).toBe(button("Cancel"));
+	});
+
+	it("takes Tab back when the pressed button loses focus (#604)", async () => {
+		serve([deletion("t1")]);
+		// The answer does not come during this test.
+		vi.spyOn(api, "deleteTrackerProject").mockReturnValueOnce(
+			new Promise(() => {}),
+		);
+		open();
+		await choice(/^Keep/);
+		button("Delete project").focus();
+		await press("Delete project");
+		expect(button("Delete project").disabled).toBe(true);
+		// The focus is on the disabled button here, and on the page in Chrome.
+		fireEvent.keyDown(document.body, { key: "Tab" });
 		expect(document.activeElement).toBe(await choice(/^Keep/));
+		const drop = () => {
+			(document.activeElement as HTMLElement).blur();
+			expect(document.activeElement).toBe(document.body);
+		};
+		drop();
+		fireEvent.keyDown(document.body, { key: "Tab" });
+		expect(document.activeElement).toBe(await choice(/^Keep/));
+		drop();
+		fireEvent.keyDown(document.body, { key: "Tab", shiftKey: true });
+		expect(document.activeElement).toBe(button("Cancel"));
+	});
+
+	it("leaves Tab to an overlay above the dialog", async () => {
+		serve([deletion("t1")]);
+		open();
+		await choice(/^Keep/);
+		const search = document.body.appendChild(document.createElement("input"));
+		search.focus();
+		expect(fireEvent.keyDown(search, { key: "Tab" })).toBe(true);
+		expect(document.activeElement).toBe(search);
+		search.remove();
 	});
 });
 
