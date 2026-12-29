@@ -395,4 +395,26 @@ describe("your own request (E5.5)", () => {
 		);
 		expect(screen.queryByRole("form")).toBeNull();
 	});
+
+	it.each([
+		["Submit", apiMock.saveEstimatePart],
+		["Save draft", apiMock.saveEstimateDraft],
+	])("keeps the typed time when %s is refused (#528)", async (action, save) => {
+		loads(asked(60));
+		render(view());
+		const answer = await form();
+		answer.type("3");
+		save.mockRejectedValueOnce(new ApiError("Try again.", 409, "tasks_busy"));
+		await answer.send(action);
+		// One alert: the form does not say it again.
+		expect(screen.getByRole("alert").textContent).toBe("Try again.");
+		expect(answer.hours.value).toBe("3");
+
+		save.mockResolvedValueOnce(asked(180));
+		loads(asked(180));
+		await answer.send(action);
+		expect(save).toHaveBeenCalledTimes(2);
+		expect(save.mock.calls[1]).toEqual(save.mock.calls[0]);
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
 });
