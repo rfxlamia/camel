@@ -108,6 +108,14 @@ C1 plan (Epic dates, read fields, schema):
 
 - 2026-12-30 C4a DONE 6855152c. Verify: EpicDrawer 30 tests, TrackerPlanningPanel 29 (incl. reorder success and 409 toast), EpicFilter, useEpicDraft, epicMove, TrackerPlanningGroups all pass; `make typecheck`, `make check`, `make lint` clean.
 
+- 2026-12-30 C4b plan (client: completion with a reason; no code yet):
+  1. `canOfferDone` goes away: Done is always offered (server rule D4). `epicState.ts` keeps `EPIC_STATES` and `newTaskEpicId`.
+  2. `useEpicDraft`: new `setReason(text)`; when the state edit being sent is `done` and a trimmed reason exists, the PATCH carries `reason`; a successful save clears it. `EpicChanges` gains `reason?: string`; `trackerEpicApi` patch gains `reason?: string`. A 4xx on the state keeps today's handling (state edit dropped, message shown); the typed reason lives in the drawer, so it survives. A network or 5xx failure keeps the state edit and the reason, and "Try again" resends both.
+  3. New `EpicCompletion.tsx`: when the person picks Done and the Epic has open Tasks (count from `items`: no Subtasks, status category not completed or canceled), the drawer shows a panel "N open tasks stay open. Say why this epic is done." with a required Reason textarea (max 500), buttons "Complete epic" (sends state done + reason) and "Cancel". With no open Tasks, Done saves at once, as for other states. Picking another state closes the panel.
+  4. A Done Epic shows "Completed on <date>" (nothing when `completedOn` is null, as for Epics completed before this change) and its reason.
+  5. Tests: Done is offered without a completed task; Done with open tasks opens the panel and sends nothing until a reason is typed; confirm sends `{state: "done", reason}`; a refused save (400) shows the server message and keeps the typed reason and the panel; a network failure then Try again resends state and reason; Done with no open tasks sends at once; a Done Epic shows its date and reason; update the old "offers Done only with a completed task" test.
+  Files: epicState.ts, useEpicDraft.ts, trackerEpicApi.ts, new EpicCompletion.tsx, EpicDrawer.tsx (about 300 lines: extract if over), EpicDrawer.test.tsx, and callers of `canOfferDone`.
+
 ## Amendments
 
 (none)
