@@ -1,9 +1,11 @@
 // #557: `GET /trash` lists what was deleted in the last 30 days.
 import { Router } from "express";
 import { sql } from "kysely";
+import { z } from "zod";
 import { formatCardKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
+import { parseWith, sendValidationError } from "../../validators/http.js";
 import { trackerProjectRestoreRouter } from "./tracker-project-restore.js";
 import {
 	DELETIONS,
@@ -25,7 +27,11 @@ type Deletion = {
 	old: boolean;
 };
 
-async function readDeletions(workspaceId: number): Promise<Deletion[]> {
+async function readDeletions(
+	workspaceId: number,
+	page: { id: number; at: string }[],
+): Promise<Deletion[]> {
+	if (!page.length) return [];
 	return (
 		db
 			.selectFrom("card_events as e")
@@ -45,6 +51,9 @@ async function readDeletions(workspaceId: number): Promise<Deletion[]> {
 			])
 			.where("e.workspace_id", "=", workspaceId)
 			.where("e.event_type", "in", DELETIONS)
+			.where(
+				sql<boolean>`(COALESCE(e.card_id, (e.payload->>'cardId')::int) = ANY(${page.map((r) => r.id)}::int[]) OR e.created_at::text = ANY(${page.map((r) => r.at)}::text[]))`,
+			)
 			// A day wider than the list, so a card at the edge keeps its entry.
 			.where(
 				sql<boolean>`e.created_at > now() - make_interval(days => ${TRASH_DAYS + 1})`,
@@ -76,7 +85,8 @@ const deleted = (type: "epic" | "task" | "subtask") =>
 			AND c.deleted_at IS NOT NULL AND c.item_type = ${type})`;
 
 /** Deleted projects, each with the work that was deleted with it (#564). */
-async function readProjects(workspaceId: number) {
+const PAGE = 50;
+async function readProjects(workspaceId: number, offset: number) {
 	const rows = await selectTrashedProjects(db, workspaceId)
 		.select([
 			"p.id",
@@ -97,6 +107,8 @@ async function readProjects(workspaceId: number) {
 		])
 		.orderBy("p.deleted_at", "desc")
 		.orderBy("p.id", "desc")
+		.offset(offset)
+		.limit(PAGE + 1)
 		.execute();
 	return rows.map((row) => ({
 		id: row.id,
@@ -111,8 +123,32 @@ async function readProjects(workspaceId: number) {
 
 trackerTrashRouter.get("/trash", requireWorkspaceMember, async (req, res) => {
 	const { workspaceId } = req.workspace!;
-	const [projects, rows, deletions, workspace] = await Promise.all([
-		readProjects(workspaceId),
+	const parsed = parseWith(
+		z
+			.string()
+			.regex(/^\d+$/)
+			.transform(Number)
+			.pipe(z.number().int().nonnegative()),
+		req.query.offset ?? "0",
+	);
+	if (!parsed.ok) return sendValidationError(res, parsed.body);
+	const offset = parsed.data;
+	const projects = await readProjects(workspaceId, offset);
+	if (projects.length > PAGE)
+		return res.json({
+			projects: projects.slice(0, PAGE),
+			entries: [],
+			hasMore: true,
+		});
+	let skip = 0;
+	if (offset && !projects.length) {
+		const count = await selectTrashedProjects(db, workspaceId)
+			.select((eb) => eb.fn.countAll<number>().as("n"))
+			.executeTakeFirstOrThrow();
+		skip = Math.max(0, offset - Number(count.n));
+	}
+	const room = PAGE - projects.length;
+	const [rows, workspace] = await Promise.all([
 		selectTrash(db, workspaceId)
 			.select([
 				"c.id",
@@ -123,23 +159,32 @@ trackerTrashRouter.get("/trash", requireWorkspaceMember, async (req, res) => {
 				"c.deleted_at",
 				sql<string>`c.deleted_at::text`.as("at"),
 				groupOf.as("group"),
+				sql<number>`(count(*) over(partition by ${groupOf}))::int`.as(
+					"groupSize",
+				),
 			])
 			.where((eb) => eb.not(wentWithProject))
 			.orderBy("c.deleted_at", "desc")
 			.orderBy("c.id", "desc")
+			.offset(skip)
+			.limit(room + 1)
 			.execute(),
-		readDeletions(workspaceId),
+
 		db
 			.selectFrom("workspaces")
 			.select("name")
 			.where("id", "=", workspaceId)
 			.executeTakeFirstOrThrow(),
 	]);
+	const hasMore = rows.length > room;
+	if (hasMore) rows.pop();
+	const deletions = await readDeletions(workspaceId, rows);
 	const deletedBy = deletersOf(deletions);
 	// A deletion before #557 names no card, and removed a Board card's files.
 	const named = new Set(deletions.map((entry) => entry.cardId));
 	res.json({
 		projects,
+		hasMore,
 		entries: rows.map((row) => ({
 			kind: "item",
 			id: row.id,
@@ -149,6 +194,7 @@ trackerTrashRouter.get("/trash", requireWorkspaceMember, async (req, res) => {
 			deletedAt: row.deleted_at!.toISOString(),
 			deletedBy: deletedBy(row.id, row.at),
 			group: row.group,
+			groupSize: row.groupSize,
 			filesMayBeGone: row.column_id !== null && !named.has(row.id),
 		})),
 	});

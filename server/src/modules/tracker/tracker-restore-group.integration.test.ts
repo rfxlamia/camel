@@ -129,6 +129,32 @@ async function tree() {
 }
 
 describe.skipIf(!process.env.RUN_INTEGRATION)("restore a group", () => {
+	it("pages projects and cards together and keeps the full group count", async () => {
+		const task = await h.task("First");
+		await q(
+			`INSERT INTO cards(workspace_id,title,position,status_id,key_number,deleted_at,delete_group)
+SELECT workspace_id,'gone',n,status_id,10000+n,now(),'00000000-0000-4000-8000-000000000598'::uuid FROM cards CROSS JOIN generate_series(1,51) n WHERE id=$1`,
+			[task.id],
+		);
+		const first = await h.get("/trash");
+		expect(first.body.entries).toHaveLength(50);
+		expect(first.body.hasMore).toBe(true);
+		const last = await h.get("/trash?offset=50");
+		expect(last.body.entries).toMatchObject([{ groupSize: 51 }]);
+		expect(last.body.hasMore).toBe(false);
+		expect((await h.get("/trash?offset=-1")).status).toBe(400);
+		await q(
+			`INSERT INTO tracker_projects(workspace_id,name,position,deleted_at,delete_group) SELECT $1,'gone'||n,n,now(),gen_random_uuid() FROM generate_series(1,50) n`,
+			[h.fx.workspaceId],
+		);
+		const projects = await h.get("/trash");
+		expect(projects.body.projects).toHaveLength(50);
+		expect(projects.body.entries).toHaveLength(0);
+		expect(projects.body.hasMore).toBe(true);
+		expect((await h.get("/trash?offset=50")).body.entries).toEqual(
+			first.body.entries,
+		);
+	});
 	it("brings back what was deleted together and nothing earlier", async () => {
 		const { epic, task, sub } = await tree();
 		const early = await h.subtask(task.key, "Early");

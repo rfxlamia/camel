@@ -56,10 +56,12 @@ const preview = (token: string): Answer => [
 let entries: TrashEntry[] = [];
 let projects: TrashedProject[] = [];
 let answers: Answer[] = [];
+let paged = false;
 let listFails = false;
 const sent: { url: string; body: object }[] = [];
 
 beforeEach(() => {
+	paged = false;
 	entries = [entry(1)];
 	projects = [];
 	answers = [];
@@ -68,6 +70,14 @@ beforeEach(() => {
 	configureRequestBoundaryForTests({
 		fetchImpl: (async (url: string, init?: RequestInit) => {
 			if (!url.endsWith("/restore")) {
+				if (paged)
+					return new Response(
+						JSON.stringify(
+							url.endsWith("?offset=50")
+								? { entries: [entry(51, { groupSize: 51 })] }
+								: { entries, hasMore: true },
+						),
+					);
 				return listFails
 					? new Response("{}", { status: 500 })
 					: new Response(JSON.stringify({ entries, projects }));
@@ -296,4 +306,20 @@ it("says when a project was deleted permanently", async () => {
 	open();
 	await press("Restore Old site");
 	expect((await screen.findByRole("alert")).textContent).toBe(error);
+});
+
+it("replaces pages and restores a full group from its last visible member", async () => {
+	paged = true;
+	open();
+	await press("Next");
+	await screen.findByText("51 items deleted together");
+	expect(screen.queryByText("Title 1")).toBeNull();
+	await press("Previous");
+	await screen.findByText("Title 1");
+	await press("Next");
+	answers = [restored(["CA-51", "CA-1"])];
+	await press("Restore all");
+	await screen.findByText("Title 1");
+	expect(sent[0]?.url).toContain("/trash/CA-51/restore");
+	expect(sent[0]?.body).toMatchObject({ group: true });
 });

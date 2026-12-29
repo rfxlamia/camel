@@ -11,6 +11,7 @@ export type TrashEntry = {
 	deletedBy: string | null;
 	/** Entries deleted together share it. */
 	group: string;
+	groupSize?: number;
 	filesMayBeGone: boolean;
 };
 
