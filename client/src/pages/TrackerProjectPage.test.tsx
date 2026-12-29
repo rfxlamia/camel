@@ -2082,7 +2082,10 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		mockListWorkItems.mockResolvedValue([]);
 		mockListTrackerProjects.mockResolvedValue([{ ...project, phases: [] }]);
 		open("/projects/1?view=timeline&epic=41");
-		await filterField();
+		// Until the Epics are loaded, the page can't know this one is Done.
+		await waitFor(async () =>
+			expect((await filterField()).title).toBe("Dark theme"),
+		);
 		fireEvent.click(await screen.findByRole("button", { name: "Add task" }));
 		fireEvent.change(
 			await screen.findByRole("combobox", { name: "Item title" }),
