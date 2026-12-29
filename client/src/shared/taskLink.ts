@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef } from "react";
 import { type Location, useLocation, useNavigate } from "react-router";
 
 const TASK = "task";
-/** Kept in the history entry: the page without the task is one step back. */
+/**
+ * Kept in the history entry: the page below is one step back. That is the page
+ * without the task, or the Board below a card's panel (#630).
+ */
 const OVER_PAGE = "taskOverPage";
 
 /** A task's address: its drawer over the Board. `useTaskLink` keeps the page. */
@@ -27,9 +30,11 @@ export const isOverPage = (state: unknown) =>
 function linkFrom({ pathname, search, state }: Location, href: string) {
 	const url = new URL(href, window.location.origin);
 	const key = url.pathname === "/board" ? openTaskKey(url.search) : null;
+	const open = openTaskKey(search) !== null;
+	if (pathname === "/board" && !open && /^\/board\/card\/\w+$/.test(href))
+		return { to: href, state: { [OVER_PAGE]: true } };
 	// Focus mode shows nothing but its own task.
 	if (key === null || pathname.startsWith("/focus")) return { to: href };
-	const open = openTaskKey(search) !== null;
 	return {
 		to: `${pathname}${searchWithTask(search, key)}${url.hash}`,
 		replace: open,
@@ -39,8 +44,9 @@ function linkFrom({ pathname, search, state }: Location, href: string) {
 
 /**
  * Link props that open a task's address over the current page (#600). Any other
- * address stays as it is. From one task to another the entry is replaced, so
- * that Back always closes the drawer.
+ * address stays as it is; a card opened on the Board also notes that the Board is
+ * below it (#630). From one task to another the entry is replaced, so that Back
+ * always closes the drawer.
  */
 export function useTaskLink() {
 	const location = useLocation();
