@@ -131,6 +131,8 @@ C1 plan (Epic dates, read fields, schema):
 - 2026-12-30 H1 plan review round 1: APPROVED. Decisions recorded: restoring a trashed open Task into a Done Epic is now allowed (D5 addendum; reverses the earlier "a join" reading, because a Done Epic may now legitimately hold open Tasks); canceling an open Task that holds open Subtasks inside a Done Epic is checked by no trigger (predates the branch; to be filed as an issue after a second opinion).
 - 2026-12-30 H1 DONE 5ac5516c. Verify: tracker-epic-state 29 passed, tracker-epic-schedule 22, tracker-epic-move 11, other epic/convert/subtask suites pass, EpicDrawer 39, `make check`, `make typecheck` clean.
 
+- 2026-12-30 Close-out restart: test-gate green on the H1 HEAD (server 2077 passed, client 4471, scripts 192). AC audit round 2 FAIL on AC1.1a only (My Work claim needed a test, not an argument). Test added at 4834d024: an assigned Task is converted to an Epic and given a target date in the past; `summarizeAssignedActiveTasks` goes from 1 to 0, so it never reaches My Work (the test passed without a code change, so no fix was needed).
+
 ## Amendments
 
 (none)
