@@ -419,7 +419,11 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 			links: [],
 		});
 		await navigate(`/projects/${project.id}?view=planning`);
-		await page.getByTestId(`tracker-row-${blocker.key}`).waitFor();
+		// The List has the same rows, and stays for a moment.
+		await page
+			.getByRole("region", { name: "Open tasks" })
+			.getByTestId(`tracker-row-${blocker.key}`)
+			.waitFor();
 		assert.equal(await row.count(), 0);
 
 		await navigate(`/projects/${target.id}`);

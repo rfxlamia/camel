@@ -281,6 +281,8 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 		await openFilter();
 		await page.getByRole("checkbox", { name: new RegExp(CHECKOUT) }).click();
 		await page.keyboard.press("Escape");
+		// The two tasks that stay were there before the filter was.
+		await task(LOOSE).waitFor({ state: "detached" });
 		await expectTasks([FORM, RECEIPT], [SWITCH, LOOSE]);
 		const url = page.url();
 		await page.reload();

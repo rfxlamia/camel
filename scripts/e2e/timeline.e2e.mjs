@@ -382,6 +382,11 @@ async function savedDates({ key }) {
 
 const linkBar = ({ key }) =>
 	page.getByRole("button", { name: new RegExp(`^${key} .*: `) });
+/** The same bar, once it shows these dates. */
+const datedBar = ({ key }, start, due) =>
+	page.getByRole("button", {
+		name: new RegExp(`^${key} .*: ${short(start)} to ${short(due)},`),
+	});
 
 /** Drags from a point by whole days and waits for the card's save. */
 async function dragDays(card, point, dayCount) {
@@ -396,6 +401,9 @@ async function dragDays(card, point, dayCount) {
 	await page.mouse.move(point.x + column.width * dayCount, point.y, {
 		steps: 10,
 	});
+	// People stop before they let go. The bar has followed the pointer by then,
+	// which must not count against the drag (#653).
+	await page.waitForTimeout(100);
 	await page.mouse.up();
 	assert.equal((await saved).status(), 200, "saving the drag succeeds");
 }
@@ -420,11 +428,21 @@ test("connectors cross bars without blocking them and follow link changes", asyn
 	await connector.waitFor({ state: "attached" });
 	assert.equal(await connector.count(), 1);
 
-	// A point on the curve that lies inside the middle task's bar.
-	await linkBar(middle).scrollIntoViewIfNeeded();
-	const crossing = async () => {
-		const box = await linkBar(middle).boundingBox();
-		const point = await connector.locator("path").evaluate((path, bar) => {
+	/**
+	 * A point on the curve that lies inside the middle task's bar. Both are read
+	 * at once, and again until they meet: a live update can still move them
+	 * (#546).
+	 */
+	const crossing = async (start, due) => {
+		await datedBar(middle, start, due).scrollIntoViewIfNeeded();
+		const found = await page.waitForFunction((key) => {
+			const path = document.querySelector(
+				'[data-testid="gantt-connector"] path',
+			);
+			const bar = document
+				.querySelector(`[data-gantt-feature="${key}"]`)
+				?.getBoundingClientRect();
+			if (!path || !bar) return null;
 			const toScreen = path.getScreenCTM();
 			const length = path.getTotalLength();
 			for (let i = 0; i <= 200; i++) {
@@ -439,19 +457,24 @@ test("connectors cross bars without blocking them and follow link changes", asyn
 				if (inside) return { x, y };
 			}
 			return null;
-		}, box);
-		assert.ok(point, "the connector should cross the middle bar");
-		return point;
+		}, middle.key);
+		return found.jsonValue();
+	};
+	const middleOf = async (bar) => {
+		const { x, y, width, height } = await bar.boundingBox();
+		return { x: x + width / 2, y: y + height / 2 };
 	};
 
 	// Drag, then resize at the edge where the connector starts, then click.
-	await dragDays(middle, await crossing(), 1);
+	await dragDays(middle, await crossing(today, addDays(today, 3)), 1);
 	assert.deepEqual(await savedDates(middle), [
 		addDays(today, 1),
 		addDays(today, 4),
 	]);
-	await dragDays(middle, await crossing(), -1);
-	const edge = await linkBar(first).boundingBox();
+	const later = datedBar(middle, addDays(today, 1), addDays(today, 4));
+	await dragDays(middle, await middleOf(later), -1);
+	await datedBar(middle, today, addDays(today, 3)).waitFor();
+	const edge = await datedBar(first, today, today).boundingBox();
 	await dragDays(
 		first,
 		{ x: edge.x + edge.width - 3, y: edge.y + edge.height / 2 },
@@ -482,7 +505,7 @@ test("connectors cross bars without blocking them and follow link changes", asyn
 		"the connector changed without a page load",
 	);
 
-	const { x, y } = await crossing();
+	const { x, y } = await crossing(today, addDays(today, 3));
 	await page.mouse.click(x, y);
 	await page.waitForURL(
 		(url) =>

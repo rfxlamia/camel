@@ -77,6 +77,16 @@ async function createTask(title, projectId = project.id) {
 	});
 }
 
+/** Opens Planning's Sprint history, which starts closed (#602). */
+async function openSprintHistory(session) {
+	const summary = session
+		.locator("summary")
+		.filter({ hasText: /^Sprint history \(\d+\)$/ });
+	await summary.waitFor();
+	if (!(await summary.evaluate(({ parentElement }) => parentElement.open)))
+		await summary.click();
+}
+
 /** Moves inside the app, without a page load. */
 async function navigate(path) {
 	await page.evaluate((to) => {
@@ -524,6 +534,7 @@ test("time estimates are made, asked for and read back, live for others", async 
 		await dialog.getByRole("button", { name: "End sprint" }).click();
 		await dialog.waitFor({ state: "detached" });
 		await both(async (session) => {
+			await openSprintHistory(session);
 			const ended = session.getByRole("region", { name: "Ended sprints" });
 			await ended
 				.getByRole("button", { name: new RegExp(`^${SPRINT}`) })

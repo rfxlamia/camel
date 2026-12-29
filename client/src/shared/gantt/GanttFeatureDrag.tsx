@@ -39,6 +39,14 @@ const silent = {
 };
 
 /**
+ * The preview moves the dragged bar itself. dnd-kit measures it again when it
+ * resizes or the page changes, and takes that movement off the drag, which
+ * would lose days (#653). A constant leaves the pointer and the scroll.
+ */
+const noRect = { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 };
+const measuring = { draggable: { measure: () => noRect } };
+
+/**
  * One drag area for every bar. Bars and their edge handles are draggables
  * whose data says which feature and which part; a drop reports the whole
  * days moved.
@@ -65,6 +73,7 @@ export function GanttDragArea({
 	return (
 		<DndContext
 			sensors={sensors}
+			measuring={measuring}
 			accessibility={{ announcements: silent }}
 			onDragMove={(event) => setPreview(read(event))}
 			onDragCancel={() => setPreview(null)}
