@@ -2,7 +2,7 @@
 import { Router } from "express";
 import { sql } from "kysely";
 import { z } from "zod";
-import { formatCardKey } from "../../core/tracker-key.js";
+import { derivePrefix, formatCardKey } from "../../core/tracker-key.js";
 import { db } from "../../db/kysely.js";
 import { requireWorkspaceMember } from "../../middleware/workspace.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
@@ -86,8 +86,13 @@ const deleted = (type: "epic" | "task" | "subtask") =>
 
 /** Deleted projects, each with the work that was deleted with it (#564). */
 const PAGE = 50;
-async function readProjects(workspaceId: number, offset: number) {
-	const rows = await selectTrashedProjects(db, workspaceId)
+function matchingProjects(workspaceId: number, q: string) {
+	return selectTrashedProjects(db, workspaceId).$if(!!q, (b) =>
+		b.where(sql<boolean>`strpos(lower(p.name), lower(${q}::text)) > 0`),
+	);
+}
+async function readProjects(workspaceId: number, offset: number, q: string) {
+	const rows = await matchingProjects(workspaceId, q)
 		.select([
 			"p.id",
 			"p.name",
@@ -133,7 +138,10 @@ trackerTrashRouter.get("/trash", requireWorkspaceMember, async (req, res) => {
 	);
 	if (!parsed.ok) return sendValidationError(res, parsed.body);
 	const offset = parsed.data;
-	const projects = await readProjects(workspaceId, offset);
+	const search = parseWith(z.string().trim().max(256), req.query.q ?? "");
+	if (!search.ok) return sendValidationError(res, search.body);
+	const q = search.data;
+	const projects = await readProjects(workspaceId, offset, q);
 	if (projects.length > PAGE)
 		return res.json({
 			projects: projects.slice(0, PAGE),
@@ -142,40 +150,46 @@ trackerTrashRouter.get("/trash", requireWorkspaceMember, async (req, res) => {
 		});
 	let skip = 0;
 	if (offset && !projects.length) {
-		const count = await selectTrashedProjects(db, workspaceId)
+		const count = await matchingProjects(workspaceId, q)
 			.select((eb) => eb.fn.countAll<number>().as("n"))
 			.executeTakeFirstOrThrow();
 		skip = Math.max(0, offset - Number(count.n));
 	}
 	const room = PAGE - projects.length;
-	const [rows, workspace] = await Promise.all([
-		selectTrash(db, workspaceId)
-			.select([
-				"c.id",
-				"c.key_number",
-				"c.title",
-				"c.item_type",
-				"c.column_id",
-				"c.deleted_at",
-				sql<string>`c.deleted_at::text`.as("at"),
-				groupOf.as("group"),
-				sql<number>`(count(*) over(partition by ${groupOf}))::int`.as(
-					"groupSize",
-				),
-			])
-			.where((eb) => eb.not(wentWithProject))
-			.orderBy("c.deleted_at", "desc")
-			.orderBy("c.id", "desc")
-			.offset(skip)
-			.limit(room + 1)
-			.execute(),
-
-		db
-			.selectFrom("workspaces")
-			.select("name")
-			.where("id", "=", workspaceId)
-			.executeTakeFirstOrThrow(),
-	]);
+	const workspace = await db
+		.selectFrom("workspaces")
+		.select("name")
+		.where("id", "=", workspaceId)
+		.executeTakeFirstOrThrow();
+	const eligible = selectTrash(db, workspaceId)
+		.select([
+			"c.id",
+			"c.key_number",
+			"c.title",
+			"c.item_type",
+			"c.column_id",
+			"c.deleted_at",
+			sql<string>`c.deleted_at::text`.as("at"),
+			groupOf.as("group"),
+			sql<number>`(count(*) over(partition by ${groupOf}))::int`.as(
+				"groupSize",
+			),
+		])
+		.where((eb) => eb.not(wentWithProject))
+		.as("eligible");
+	const rows = await db
+		.selectFrom(eligible)
+		.selectAll()
+		.$if(!!q, (b) =>
+			b.where(
+				sql<boolean>`(strpos(lower(title),lower(${q}::text))>0 OR strpos(lower(${derivePrefix(workspace.name)}::text || '-' || key_number),lower(${q}::text))>0)`,
+			),
+		)
+		.orderBy("deleted_at", "desc")
+		.orderBy("id", "desc")
+		.offset(skip)
+		.limit(room + 1)
+		.execute();
 	const hasMore = rows.length > room;
 	if (hasMore) rows.pop();
 	const deletions = await readDeletions(workspaceId, rows);

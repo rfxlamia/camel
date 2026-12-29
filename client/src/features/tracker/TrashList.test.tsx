@@ -323,3 +323,22 @@ it("replaces pages and restores a full group from its last visible member", asyn
 	expect(sent[0]?.url).toContain("/trash/CA-51/restore");
 	expect(sent[0]?.body).toMatchObject({ group: true });
 });
+
+it("searches across pages and selects without restoring", async () => {
+	projects = [site()];
+	open();
+	const input = screen.getByRole("combobox", { name: "Search Trash" });
+	fireEvent.change(input, { target: { value: "old" } });
+	await screen.findByRole("option", { name: /Old site/ });
+	fireEvent.keyDown(input, { key: "ArrowDown" });
+	fireEvent.keyDown(input, { key: "Enter" });
+	await button("Restore Old site");
+	expect(screen.queryByText("Title 1")).toBeNull();
+	fireEvent.change(input, { target: { value: "CA-1" } });
+	fireEvent.click(await screen.findByRole("option", { name: /CA-1/ }));
+	await button("Restore CA-1");
+	expect(screen.queryByText("Old site")).toBeNull();
+	expect(sent).toHaveLength(0);
+	fireEvent.keyDown(input, { key: "Escape" });
+	await button("Restore Old site");
+});

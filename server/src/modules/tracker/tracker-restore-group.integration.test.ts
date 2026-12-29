@@ -192,6 +192,18 @@ SELECT workspace_id,'gone',n,status_id,10000+n,now(),'00000000-0000-4000-8000-00
 			`INSERT INTO tracker_projects(workspace_id,name,position,deleted_at,delete_group) SELECT $1,'gone'||n,n,now(),gen_random_uuid() FROM generate_series(1,50) n`,
 			[h.fx.workspaceId],
 		);
+		const key = last.body.entries[0].key;
+		expect(
+			(await h.get("/trash?q=" + encodeURIComponent(key.toLowerCase()))).body
+				.entries,
+		).toEqual(last.body.entries);
+		expect((await h.get("/trash?q=GONE50")).body.projects).toMatchObject([
+			{ name: "gone50" },
+		]);
+		expect((await h.get("/trash?q=GONE&offset=50")).body.entries).toEqual(
+			first.body.entries,
+		);
+		expect((await h.get("/trash?q=%25")).body.entries).toHaveLength(0);
 		const projects = await h.get("/trash");
 		expect(projects.body.projects).toHaveLength(50);
 		expect(projects.body.entries).toHaveLength(0);

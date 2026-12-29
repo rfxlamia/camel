@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import { ApiError } from "../../shared/apiRequest";
 import { TrashedProjects } from "./TrashedProjects";
+import { type Choice, TrashSearch } from "./TrashSearch";
 import { deletedLine, trashRowButton as rowButton } from "./trashRow";
 import type { Restored, TrashEntry, TrashedProject } from "./trashTypes";
 
@@ -44,6 +45,8 @@ function groupsOf(entries: TrashEntry[]) {
 }
 
 export function TrashList({ workspaceId }: { workspaceId: number }) {
+	const [choice, choose] = useState<Choice | "search" | null>(null);
+	const [reset, setReset] = useState(0);
 	const [entries, setEntries] = useState<TrashEntry[] | null>(null);
 	const [projects, setProjects] = useState<TrashedProject[]>([]);
 	const [failed, setFailed] = useState<number | null>(null);
@@ -102,6 +105,8 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 		let failure: unknown = null;
 		try {
 			setOutcome({ role: "status", lines: await send() });
+			choose(null);
+			setReset((n) => n + 1);
 		} catch (err) {
 			failure = err;
 			// The row of the project says this itself.
@@ -151,6 +156,12 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 				Trash
 			</h2>
 			<p className="text-muted text-xs">Deleted work stays here for 30 days.</p>
+			<TrashSearch
+				key={reset}
+				workspaceId={workspaceId}
+				busy={busy}
+				choose={choose}
+			/>
 			{outcome && (
 				<div
 					role={outcome.role}
@@ -163,7 +174,7 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 					))}
 				</div>
 			)}
-			{failed !== null && (
+			{choice === null && failed !== null && (
 				<div role="alert" className="mt-3 flex items-center gap-2 text-sm">
 					<p className="text-error-900">Couldn't load Trash.</p>
 					<button
@@ -175,20 +186,35 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 					</button>
 				</div>
 			)}
-			{failed === null && entries === null && (
+			{choice === null && failed === null && entries === null && (
 				<p role="status" className="mt-3 text-muted text-sm">
 					Loading Trash…
 				</p>
 			)}
-			{offset === 0 && entries?.length === 0 && projects.length === 0 && (
-				<p className="mt-3 text-sm">Trash is empty.</p>
-			)}
+			{choice === null &&
+				offset === 0 &&
+				entries?.length === 0 &&
+				projects.length === 0 && (
+					<p className="mt-3 text-sm">Trash is empty.</p>
+				)}
 			<TrashedProjects
-				projects={projects}
+				projects={
+					choice === null
+						? projects
+						: choice !== "search" && "name" in choice
+							? [choice]
+							: []
+				}
 				busy={busy}
 				onRestore={restoreProject}
 			/>
-			{groupsOf(entries ?? []).map(([group, items]) => (
+			{groupsOf(
+				choice === null
+					? (entries ?? [])
+					: choice !== "search" && "kind" in choice
+						? [choice]
+						: [],
+			).map(([group, items]) => (
 				<div key={group} className="mt-3 border-line border-t pt-2">
 					{(items[0]!.groupSize ?? items.length) > 1 && (
 						<div className="flex items-center justify-between gap-2">
@@ -236,7 +262,7 @@ export function TrashList({ workspaceId }: { workspaceId: number }) {
 					</ul>
 				</div>
 			))}
-			{(offset > 0 || more) && (
+			{choice === null && (offset > 0 || more) && (
 				<div className="mt-3 flex justify-between">
 					<button
 						type="button"
