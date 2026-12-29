@@ -165,6 +165,14 @@ test("a card takes a checklist item and a comment", async () => {
 		(await saved.json()).comments.map((comment) => comment.body),
 		["Looks good to me"],
 	);
+
+	// #526: the feed says what changed, not just "changed" the card.
+	await page.goto(`${BASE_URL}/activity`);
+	await page
+		.getByRole("main")
+		.getByText(`added a checklist item to “${CARD_TITLE}”`)
+		.first()
+		.waitFor();
 });
 
 test("a project timeline takes a one-day phase", async () => {

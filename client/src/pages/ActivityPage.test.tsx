@@ -43,6 +43,41 @@ describe("describeEvent GitHub repo activity (#269)", () => {
 	});
 });
 
+describe("describeEvent names what changed (#526)", () => {
+	it("does not call a Linear ticket a card", () => {
+		const type = "linear_ticket_created";
+		expect(
+			describeEvent(makeEvent({ type, cardId: null, cardTitle: null })),
+		).toBe("created a Linear ticket");
+		expect(describeEvent(makeEvent({ type }))).toBe(
+			"created a Linear ticket from “Screenshot card”",
+		);
+	});
+
+	it("describes a reorder with its column", () => {
+		expect(
+			describeEvent(
+				makeEvent({ type: "reorder", fromColumn: "Doing", toColumn: "Doing" }),
+			),
+		).toBe("reordered “Screenshot card” in Doing");
+		expect(describeEvent(makeEvent({ type: "reorder" }))).toBe(
+			"reordered “Screenshot card”",
+		);
+	});
+
+	it.each([
+		["checklist_item_added", "added a checklist item to"],
+		["checklist_item_renamed", "renamed a checklist item on"],
+		["checklist_item_checked", "checked off a checklist item on"],
+		["checklist_item_unchecked", "unchecked a checklist item on"],
+		["checklist_item_removed", "removed a checklist item from"],
+	] as const)("describes %s", (type, text) => {
+		expect(describeEvent(makeEvent({ type }))).toBe(
+			`${text} “Screenshot card”`,
+		);
+	});
+});
+
 describe("describeEvent attachment activity", () => {
 	it("describes attachment_added with card title and no image markup", () => {
 		const event = makeEvent({
