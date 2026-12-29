@@ -96,6 +96,14 @@ C1 plan (Epic dates, read fields, schema):
 - 2026-12-30 C3 plan review round 1 (with draft diff): CRITICAL x1, fixed: ancestor-reopening path had no test and its event lacked `reopened: true`; both added. Warnings noted: restoring a deleted open Task into a Done Epic is refused (stricter than D5, kept: it is a join); legacy Done Epics have `completedOn` null (client must handle); concurrent test not added (lock analysis: Epic row lock plus trigger FOR SHARE).
 - 2026-12-30 C3 DONE 3f3e7523. Verify: tracker-epic-state 24 passed, tracker-epic-reopening 20, tracker-ancestor-reopening 29, tracker-epic-move 11, other epic suites green; `make check` and `tsc` clean.
 
+- 2026-12-30 C4a plan (client: dates and order in the Epic drawer, no code yet):
+  1. Types and transport: `TrackerEpic` gains `startDate`, `targetDate`, `completedOn`, `completionReason` (string | null) and `position` (number | null); `updateTrackerEpic` patch gains `startDate`, `targetDate`, `afterEpicId`, `reason`, `completedOn`; the `makeEpic` fixture gets the nulls.
+  2. `useEpicDraft`: `startDate` and `targetDate` become draft fields saved with the text fields (null clears); comparisons stay string-safe; a 4xx on dates keeps the draft and shows the server message with Try again, like a refused title.
+  3. `EpicDrawer`: two `type="date"` inputs "Start date" and "Target date" (clear by emptying), committed on change/blur through the draft.
+  4. Order: the drawer shows "Position N of M" with "Move earlier" and "Move later" buttons (disabled at the ends, hidden when the list is not loaded). They call a new prop `onReorder(afterEpicId | null)` that `TrackerEpicPanels` sends as `PATCH {version: latest.version, afterEpicId}` through `epics.change`, so the list reloads in saved order; a failure toasts the server message. `EpicManager` lists in saved order, closed ones no longer pushed last (search still filters). Picker is unchanged.
+  5. Tests: drawer test for dates save, rejected-date message with kept draft and Try again that saves; reorder buttons call `onReorder` with the right anchor and disable at the ends; Manager shows saved order. `make test-focused` for the touched client tests, `make typecheck`, `make check`.
+  Files: trackerTypes.ts, trackerEpicApi.ts, useEpicDraft.ts, EpicDrawer.tsx (272 lines: the new fields go into a new `EpicSchedule.tsx` component), TrackerEpicPanels.tsx, EpicManager.tsx, fixture, tests. C4b (completion reason UI) follows with its own plan.
+
 ## Amendments
 
 (none)
