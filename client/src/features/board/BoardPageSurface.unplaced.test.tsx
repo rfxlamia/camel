@@ -441,15 +441,18 @@ describe("Unplaced while a card is dragged (#490)", () => {
 });
 
 describe("Tasks without a column on the workspace Timeline (#490)", () => {
-	const today = new Date().toISOString().slice(0, 10);
+	// The first day of the Timeline's week. In Jakarta, UTC is still on Sunday (#639).
+	const monday = "2026-12-28";
 	const group = () => screen.queryAllByRole("group", { name: "Unplaced" });
 	const path = () => screen.getByTestId("location").textContent;
 
 	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(2026, 11, 28, 2, 53));
 		workspace.viewMode = "timeline";
 		list().mockResolvedValue([
 			...placed,
-			loose(31, "Old idea", { endDate: today }),
+			loose(31, "Old idea", { endDate: monday }),
 			loose(32, "Older idea"),
 		]);
 	});
