@@ -43,6 +43,8 @@ vi.mock("../../shared/workItemPrompts", async (original) => ({
 }));
 
 const save = vi.fn<SaveEpic>();
+const reorder =
+	vi.fn<(after: number | null, version: number) => Promise<void>>();
 const onAddTask = vi.fn();
 const onMove = vi.fn();
 const projects: TrackerProject[] = [
@@ -66,6 +68,7 @@ const task = (id: number, done = false): WorkItem =>
 	});
 
 let stored: TrackerEpic;
+let siblings: TrackerEpic[] = [];
 const offline = () => new Error("offline");
 
 function Harness({ items = [] }: { items?: WorkItem[] }) {
@@ -96,6 +99,8 @@ function Harness({ items = [] }: { items?: WorkItem[] }) {
 					showEstimates={false}
 					onAddTask={onAddTask}
 					onMove={onMove}
+					siblings={siblings}
+					onReorder={reorder}
 					onShowInPlanning={vi.fn()}
 					save={async (changes, version) => {
 						try {
@@ -142,7 +147,13 @@ const question = () =>
 
 beforeEach(() => {
 	stored = makeEpic({ id: 40, title: "Checkout", description: "Old text" });
+	siblings = [
+		makeEpic({ id: 39, title: "First" }),
+		stored,
+		makeEpic({ id: 41, title: "Third" }),
+	];
 	vi.clearAllMocks();
+	reorder.mockReset().mockResolvedValue(undefined);
 	save.mockReset();
 	save.mockImplementation(async (changes, version) => {
 		if (version !== stored.version)
@@ -229,6 +240,88 @@ describe("EpicDrawer saving", () => {
 		fireEvent.blur(title());
 		await screen.findByText("Enter a title for this epic.");
 		expect(save).not.toHaveBeenCalled();
+	});
+});
+
+const startDate = () => screen.getByLabelText("Start date") as HTMLInputElement;
+const targetDate = () =>
+	screen.getByLabelText("Target date") as HTMLInputElement;
+
+describe("EpicDrawer schedule", () => {
+	it("saves a start and a target date, and clears one", async () => {
+		open();
+		fireEvent.change(startDate(), { target: { value: "2027-01-10" } });
+		await screen.findByText("All changes saved");
+		fireEvent.change(targetDate(), { target: { value: "2027-02-01" } });
+		await screen.findByText("All changes saved");
+		fireEvent.change(startDate(), { target: { value: "" } });
+		await screen.findByText("All changes saved");
+		expect(save.mock.calls).toEqual([
+			[{ startDate: "2027-01-10" }, 1],
+			[{ targetDate: "2027-02-01" }, 2],
+			[{ startDate: null }, 3],
+		]);
+		expect(startDate().value).toBe("");
+		expect(targetDate().value).toBe("2027-02-01");
+	});
+
+	it("shows the server's reason for dates it refused and saves again after a fix", async () => {
+		save.mockRejectedValueOnce(
+			new ApiError("Start date must be on or before the target date.", 400),
+		);
+		open();
+		fireEvent.change(startDate(), { target: { value: "2027-03-02" } });
+		expect((await screen.findByRole("alert")).textContent).toMatch(
+			/Start date must be on or before the target date/,
+		);
+		expect(startDate().value).toBe("2027-03-02");
+		press("Try again");
+		await screen.findByText("All changes saved");
+		expect(stored.startDate).toBe("2027-03-02");
+	});
+
+	it("shows the position and moves the Epic one step earlier or later", async () => {
+		open();
+		screen.getByText("Position 2 of 3");
+		press("Move CA-40 earlier");
+		await waitFor(() => expect(reorder).toHaveBeenLastCalledWith(null, 1));
+		press("Move CA-40 later");
+		await waitFor(() => expect(reorder).toHaveBeenLastCalledWith(41, 1));
+	});
+
+	it("puts the Epic after the one two places up", async () => {
+		siblings = [
+			makeEpic({ id: 37 }),
+			makeEpic({ id: 38 }),
+			makeEpic({ id: 39 }),
+			stored,
+		];
+		open();
+		press("Move CA-40 earlier");
+		await waitFor(() => expect(reorder).toHaveBeenLastCalledWith(38, 1));
+	});
+
+	it("cannot move past the ends, and waits while a save is unsaved", () => {
+		siblings = [stored, makeEpic({ id: 41 })];
+		open();
+		const earlier = screen.getByRole("button", {
+			name: "Move CA-40 earlier",
+		}) as HTMLButtonElement;
+		expect(earlier.disabled).toBe(true);
+		type("Changed");
+		expect(
+			(
+				screen.getByRole("button", {
+					name: "Move CA-40 later",
+				}) as HTMLButtonElement
+			).disabled,
+		).toBe(true);
+	});
+
+	it("shows no order for an Epic that is alone", () => {
+		siblings = [stored];
+		open();
+		expect(screen.queryByText(/Position \d+ of/)).toBeNull();
 	});
 });
 

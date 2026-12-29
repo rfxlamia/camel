@@ -18,6 +18,7 @@ import { FormField, Input, Select, Textarea } from "../../shared/ui";
 import { EpicActionsMenu } from "./EpicActionsMenu";
 import { EpicDrawerTasks } from "./EpicDrawerTasks";
 import { EpicLeaveDialog } from "./EpicLeaveDialog";
+import { EpicDates, EpicOrder } from "./EpicSchedule";
 import { canOfferDone, EPIC_STATES } from "./epicState";
 import type {
 	EpicState,
@@ -38,6 +39,10 @@ interface Props {
 	projects: TrackerProject[];
 	showEstimates: boolean;
 	save: SaveEpic;
+	/** The project's Epics in saved order, to place this one among them. */
+	siblings: TrackerEpic[];
+	/** Puts the Epic after another one (`null`: first), on this version. */
+	onReorder: (afterEpicId: number | null, version: number) => Promise<void>;
 	/** Starts a new Task in this Epic, after the drawer closed. */
 	onAddTask: () => void;
 	/** The same for a move to another project (#478). */
@@ -66,6 +71,8 @@ export function EpicDrawer({
 	projects,
 	showEstimates,
 	save,
+	siblings,
+	onReorder,
 	onAddTask,
 	onMove,
 	onShowInPlanning,
@@ -79,6 +86,15 @@ export function EpicDrawer({
 	const { values, saving, unsaved, error, titleMissing } = draft;
 	const exitRef = useRef<Exit | null>(null);
 	const [asking, setAsking] = useState(false);
+	const [moving, setMoving] = useState(false);
+	const reorder = async (afterEpicId: number | null) => {
+		setMoving(true);
+		try {
+			await onReorder(afterEpicId, draft.latest().version);
+		} finally {
+			setMoving(false);
+		}
+	};
 
 	const settle = (outcome: "go" | "stay") => {
 		const exit = exitRef.current;
@@ -207,6 +223,19 @@ export function EpicDrawer({
 							</Select>
 						)}
 					</FormField>
+					<EpicDates
+						id={id}
+						startDate={values.startDate}
+						targetDate={values.targetDate}
+						onChange={draft.edit}
+						onCommit={() => void draft.commit()}
+					/>
+					<EpicOrder
+						epic={epic}
+						siblings={siblings}
+						busy={moving || saving || unsaved}
+						onMove={(after) => void reorder(after)}
+					/>
 					<FormField id={`${id}-description`} label="Description">
 						{(field) => (
 							<Textarea

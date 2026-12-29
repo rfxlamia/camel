@@ -30,6 +30,14 @@ export function findEpics(epics: TrackerEpic[], query: string) {
 	];
 }
 
+/** The Epics whose title or key has the text, in the project's saved order. */
+export function searchEpics(epics: TrackerEpic[], query: string) {
+	const text = query.trim().toLowerCase();
+	return epics.filter(({ key, title }) =>
+		[key, title].some((value) => value.toLowerCase().includes(text)),
+	);
+}
+
 /** Arrow keys, Home and End between the search and each row's own control. */
 export function moveEpicFocus(
 	event: KeyboardEvent,

@@ -26,6 +26,11 @@ export function createTrackerEpicApi(request: ApiRequest) {
 				title?: string;
 				description?: string;
 				state?: EpicState;
+				/** `YYYY-MM-DD`, or null to clear. */
+				startDate?: string | null;
+				targetDate?: string | null;
+				/** The Epic to follow; null puts this one first. */
+				afterEpicId?: number | null;
 				/** Takes the Epic's Tasks along, after the member's yes. */
 				projectId?: number;
 			},

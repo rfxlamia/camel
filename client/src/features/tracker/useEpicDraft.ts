@@ -7,7 +7,10 @@ import {
 } from "./projectSaveError";
 import type { TrackerEpic } from "./trackerTypes";
 
-type EpicFields = Pick<TrackerEpic, "title" | "description" | "state">;
+type EpicFields = Pick<
+	TrackerEpic,
+	"title" | "description" | "state" | "startDate" | "targetDate"
+>;
 type Field = keyof EpicFields;
 export type EpicChanges = Partial<EpicFields>;
 export type SaveEpic = (
@@ -15,7 +18,7 @@ export type SaveEpic = (
 	version: number,
 ) => Promise<TrackerEpic>;
 
-const TEXT: Field[] = ["title", "description"];
+const TEXT: Field[] = ["title", "description", "startDate", "targetDate"];
 const FAILED = "Couldn't save your changes.";
 const CONFLICT =
 	"Someone else changed this epic first. Check it, then try again.";
@@ -43,11 +46,16 @@ function createEpicDraft(epic: TrackerEpic, send: SaveEpic) {
 	const listeners = new Set<() => void>();
 
 	const touched = () => Object.keys(edits) as Field[];
+	/** A date is `null` when empty, so it never needs trimming. */
+	const shown = <F extends Field>(field: F): EpicFields[F] =>
+		(edits[field] ? edits[field].draft : latest[field]) as EpicFields[F];
 	const read = () => ({
 		values: {
 			title: edits.title?.draft ?? latest.title,
 			description: edits.description?.draft ?? latest.description,
 			state: edits.state?.draft ?? latest.state,
+			startDate: shown("startDate"),
+			targetDate: shown("targetDate"),
 		} satisfies EpicFields,
 		saving,
 		unsaved: touched().length > 0,
@@ -71,7 +79,7 @@ function createEpicDraft(epic: TrackerEpic, send: SaveEpic) {
 		for (const field of fields) {
 			const edit = edits[field];
 			if (!edit) continue;
-			if (field === "title" && edit.draft.trim() === "") {
+			if (field === "title" && String(edit.draft).trim() === "") {
 				titleMissing = true;
 				continue;
 			}
@@ -116,7 +124,12 @@ function createEpicDraft(epic: TrackerEpic, send: SaveEpic) {
 
 	const run = async () => {
 		for (const field of touched()) {
-			if (edits[field]?.draft.trim() === latest[field]) delete edits[field];
+			const draft = edits[field]?.draft;
+			if (
+				(typeof draft === "string" ? draft.trim() : draft) === latest[field]
+			) {
+				delete edits[field];
+			}
 		}
 		if (touched().length === 0) {
 			// The reason of a refused state stays to be read.

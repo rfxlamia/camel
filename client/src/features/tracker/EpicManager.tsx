@@ -7,8 +7,8 @@ import {
 	EpicDetailsButton,
 	EpicListMessage,
 	EpicMark,
-	findEpics,
 	moveEpicFocus,
+	searchEpics,
 } from "./EpicList";
 import { EPIC_STATES } from "./epicState";
 import type { WorkItem } from "./trackerTypes";
@@ -34,7 +34,7 @@ export function EpicManager({
 	const [query, setQuery] = useState("");
 	const searchRef = useRef<HTMLInputElement>(null);
 	const rowRef = useRef<HTMLButtonElement>(null);
-	const found = findEpics(epics.epics, query);
+	const found = searchEpics(epics.epics, query);
 	const cameBack = found.some((epic) => epic.id === focusId);
 	const [initialFocusRef] = useState(cameBack ? rowRef : searchRef);
 	return (
