@@ -49,7 +49,7 @@ Source for all: issue body, sections 1.1 and 1.2, plus the 2026-12-30 triage com
 
 | # | Scope (plan bullets go in the Log before each chunk) | Completes | Advances | Status | Commit |
 |---|-------|-----------|----------|--------|--------|
-| C1 | Server: `completed_on`, `completion_reason` columns and CHECKs, serialize all four fields, PATCH dates + 400, activity | — | AC1.1 a,b,e,f,g | TODO | — |
+| C1 | Server: `completed_on`, `completion_reason` columns and CHECKs, serialize all four fields, PATCH dates + 400, activity | — | AC1.1 a,b,e,f,g | DONE | b336332e |
 | C2 | Server: `position` backfill, ordered list, reorder PATCH with version and rebalance | — | AC1.1 c,e,f | TODO | — |
 | C3a | Server: completion rule in PATCH (reason, completedOn, drop prerequisite), reopen clears (PATCH and ancestor reopening) | — | AC1.2 a,b,d,e | TODO | — |
 | C3b | Server: D5 exception in `cards_check_epic` (fold into C3a if small) | — | AC1.2 c | TODO | — |
@@ -62,6 +62,19 @@ Source for all: issue body, sections 1.1 and 1.2, plus the 2026-12-30 triage com
 - 2026-12-30 AC review round 1: RETURNED (product questions on D3-D5, technical on columns, triggers, ancestor reopening). Draft revised with design choices D1-D5.
 
 - 2026-12-30 AC review round 2: APPROVED. Notes applied: D5 touches only `cards_check_epic`; open-task count excludes deleted; My Work `end_date` check added.
+
+- 2026-12-30 C1 plan (pre-review):
+C1 plan (Epic dates, read fields, schema):
+  1. schema.sql: `ALTER TABLE cards ADD COLUMN IF NOT EXISTS completed_on DATE, completion_reason TEXT`; idempotent DO-block CHECKs `cards_epic_completion_shape` (completed_on/completion_reason NULL unless item_type='epic'; reason NULL when completed_on NULL) and `cards_epic_date_order` (epics: start_date <= end_date when both set). Add both columns to `Cards` in db/types.ts.
+  2. New `tracker-epic-serialize.ts` (EpicRow, serializeEpic) extracted from tracker-epic-store.ts (299 lines, over the cap); serialization adds startDate, targetDate (cards.end_date), completedOn, completionReason via `formatDate`. selectEpics selects the four columns.
+  3. tracker-epics.ts: updateBody gains `startDate`, `targetDate` (calendarDate | null, optional); route parses with `fieldErrors: true`.
+  4. updateEpic: `updateInTransaction` merges dates with stored values, returns new `bad_dates` result when start > target (route answers via sendValidationError with fieldErrors on the date field, nothing written, no version bump); writes start_date/end_date; `changed` gets "startDate"/"targetDate" so the existing `recordEpicActivity` event carries them; bump version as today.
+  5. Tests in new `tracker-epic-schedule.integration.test.ts`: null defaults (list + PATCH response), set/clear, equal OK, inverted -> 400 with fieldErrors (both inputs, and one input vs stored), stale version 409, archived project refusal, activity row in same transaction, plus running the schema twice leaves Epic and assigned-Task rows identical; grep-based check that My Work does not read Epic end_date.
+  Files: schema.sql, db/types.ts, tracker-epic-store.ts, tracker-epic-serialize.ts (new), tracker-epics.ts, new test (6; tests exempt from size).
+  
+- 2026-12-30 C1 plan review round 1: CRITICAL x3, all addressed in the plan: (1) `cards_epic_date_order` is added `NOT VALID` so existing rows cannot break migration (the generic work-item path already excludes epics: `tracker-item-update-write.ts:140,200`); (2) stale version is checked first, so 409 wins over 400, with a test; (3) dates are compared and written as `YYYY-MM-DD` strings (`::date`), an unchanged date is a no-op (no version bump, no event), with a test. Test list also covers POST/GET reads, `changed` payload, archived write with a real change, row hash before and after a second schema run, and My Work with an Epic that has a target date.
+
+- 2026-12-30 C1 DONE b336332e. Verify: `RUN_INTEGRATION=1 make test-focused ... tracker-epic-schedule.integration.test.ts` -> 9 passed; all 8 other tracker-epic*.integration suites pass (tracker-ancestor-reopening had one 5s timeout under load, passes on rerun 29/29); `make check` clean; `tsc --noEmit` clean; `make db-migrate` twice OK on own DB. My Work: Epics cannot be assigned (assignee writes go through the work-item path that excludes `item_type='epic'`, tracker-item-update-write.ts:140,200), so Epic `end_date` never reaches My Work.
 
 ## Amendments
 
