@@ -170,13 +170,10 @@ async function expectProgress(epic, words) {
 	await closeEpic(epic);
 }
 
-/** Waits for the given tasks, then until the others are gone. */
+/** Waits for the given tasks, then checks that the others are not there. */
 async function expectTasks(shown, hidden) {
 	for (const title of shown) await task(title).first().waitFor();
-	// The given tasks can be there before a filter is, so the others may
-	// still show for a moment.
-	for (const title of hidden)
-		await task(title).first().waitFor({ state: "detached" });
+	for (const title of hidden) assert.equal(await task(title).count(), 0, title);
 }
 
 before(async () => {
@@ -284,6 +281,8 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 		await openFilter();
 		await page.getByRole("checkbox", { name: new RegExp(CHECKOUT) }).click();
 		await page.keyboard.press("Escape");
+		// The two tasks that stay were there before the filter was.
+		await task(LOOSE).waitFor({ state: "detached" });
 		await expectTasks([FORM, RECEIPT], [SWITCH, LOOSE]);
 		const url = page.url();
 		await page.reload();
