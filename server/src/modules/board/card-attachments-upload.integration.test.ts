@@ -59,12 +59,19 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 						createdAt: expect.any(String),
 					},
 				]);
+				// toEqual walks 2 MiB byte by byte and takes seconds (#588).
 				expect(
-					await readFile(path.join(fixture.storage.root, added.thumbnail_path)),
-				).toEqual(image);
+					(
+						await readFile(
+							path.join(fixture.storage.root, added.thumbnail_path),
+						)
+					).equals(image),
+				).toBe(true);
 				expect(
-					await readFile(path.join(fixture.storage.root, added.original_path)),
-				).toEqual(image);
+					(
+						await readFile(path.join(fixture.storage.root, added.original_path))
+					).equals(image),
+				).toBe(true);
 				const activities = await db
 					.selectFrom("card_events")
 					.select(["event_type", "to_column_id", "payload"])
