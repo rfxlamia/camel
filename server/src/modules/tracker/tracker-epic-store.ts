@@ -26,7 +26,13 @@ import {
 	type MappedMoves,
 	NO_MOVES,
 } from "../board/index.js";
-import { type EpicMove, planEpicMove } from "./tracker-epic-move.js";
+import { planEpicMove } from "./tracker-epic-move.js";
+import {
+	lastEpicPosition,
+	lockEpicsOfProjectOf,
+	planEpicOrder,
+	respaceSiblings,
+} from "./tracker-epic-order.js";
 import {
 	type Epic,
 	readEpic,
@@ -37,11 +43,15 @@ import {
 	type CompletionRefusal,
 	completionRefusal,
 } from "./tracker-epic-state.js";
+import type {
+	EpicUpdate,
+	EpicUpdateResult,
+} from "./tracker-epic-update-types.js";
 import { workspacePrefix } from "./tracker-item-create-queries.js";
 import { liveProject } from "./tracker-milestones.js";
 import { formatDate } from "./tracker-phase-serialize.js";
 
-/** The project's live Epics by key; `null` when the project is not live. */
+/** The project's live Epics in their saved order; `null` when the project is not live. */
 export async function listEpics(
 	workspaceId: number,
 	projectId: number,
@@ -49,6 +59,7 @@ export async function listEpics(
 	if (!(await liveProject(db, workspaceId, projectId))) return null;
 	const rows = await selectEpics(db, workspaceId)
 		.where("e.project_id", "=", projectId)
+		.orderBy(sql`e.epic_position NULLS LAST`)
 		.orderBy("e.key_number")
 		.execute();
 	const prefix = (await workspacePrefix(db, workspaceId))!;
@@ -82,6 +93,7 @@ export async function createEpic(input: {
 				status_id: await statusIdForEpicState(trx, workspaceId, "planned"),
 				// Required by the table; only cards in a column are ordered by it.
 				position: 0,
+				epic_position: await lastEpicPosition(trx, workspaceId, projectId),
 				updated_at: sql`now()`,
 			})
 			.returning("id")
@@ -97,33 +109,6 @@ export async function createEpic(input: {
 		return epic;
 	});
 }
-
-export type EpicUpdateResult =
-	| { kind: "not_found" | "conflict" | "bad_project" | "busy" }
-	/** The move still has to be confirmed; nothing is written. */
-	| { kind: "move"; move: EpicMove }
-	| { kind: "refused"; refusal: CompletionRefusal | ReopenRefused["body"] }
-	| { kind: "bad_columns"; error: string }
-	| { kind: "bad_dates"; error: string; fieldErrors: Record<string, string> }
-	| { kind: "ok"; epic: Epic; changed: boolean; mapped?: MappedMoves };
-
-type EpicUpdate = {
-	actor: AuthUser;
-	workspaceId: number;
-	epicId: number;
-	version: number;
-	title?: string;
-	description?: string;
-	state?: EpicState;
-	/** `YYYY-MM-DD`, or `null` to clear; left out keeps the stored date. */
-	startDate?: string | null;
-	targetDate?: string | null;
-	/** Another project takes the Epic's Tasks along (#478). */
-	projectId?: number;
-	confirmMove?: string;
-	moveColumns?: ColumnChoices;
-	reopenAncestors?: ConfirmedAncestors;
-};
 
 export async function updateEpic(input: EpicUpdate): Promise<EpicUpdateResult> {
 	try {
@@ -147,6 +132,10 @@ async function updateInTransaction(
 	const moving = projectId !== undefined;
 	if (moving) await lockWorkspaceMutation(trx, workspaceId);
 	else await shareWorkspaceLock(trx, workspaceId);
+	// Reorders of one project take the same locks in the same order.
+	if (input.afterEpicId !== undefined && !moving) {
+		await lockEpicsOfProjectOf(trx, workspaceId, epicId);
+	}
 	const current = await trx
 		.selectFrom("cards")
 		.select([
@@ -184,7 +173,7 @@ async function updateInTransaction(
 	if (startDate && targetDate && startDate > targetDate) {
 		const error = "Start date must be on or before the target date.";
 		return {
-			kind: "bad_dates",
+			kind: "invalid",
 			error,
 			fieldErrors: { startDate: error, targetDate: error },
 		};
@@ -192,6 +181,23 @@ async function updateInTransaction(
 	if (startDate !== currentStart) changed.push("startDate");
 	if (targetDate !== currentTarget) changed.push("targetDate");
 	const before = await readEpic(trx, workspaceId, epicId);
+	const order =
+		input.afterEpicId === undefined
+			? undefined
+			: await planEpicOrder(trx, {
+					workspaceId,
+					projectId: current.project_id!,
+					epicId,
+					afterEpicId: input.afterEpicId,
+				});
+	if (order?.kind === "bad_anchor") {
+		return {
+			kind: "invalid",
+			error: order.error,
+			fieldErrors: { afterEpicId: order.error },
+		};
+	}
+	if (order?.kind === "place") changed.push("order");
 	const state = input.state ?? before.state;
 	if (state !== before.state) changed.push("state");
 	const target = moving && projectId !== current.project_id ? projectId : null;
@@ -247,12 +253,17 @@ async function updateInTransaction(
 			...(moved && {
 				status_id: await statusIdForEpicState(trx, workspaceId, state),
 			}),
-			...(target !== null && { project_id: target }),
+			...(target !== null && {
+				project_id: target,
+				epic_position: await lastEpicPosition(trx, workspaceId, target),
+			}),
+			...(order?.kind === "place" && { epic_position: order.position }),
 			version: sql`version + 1`,
 			updated_at: sql`now()`,
 		})
 		.where("id", "=", epicId)
 		.execute();
+	if (order?.kind === "place") await respaceSiblings(trx, order.siblings);
 	await move?.apply();
 	// Before the Epic is read: opening work below it can reopen it.
 	const mapped =

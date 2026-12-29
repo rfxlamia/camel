@@ -118,8 +118,6 @@ async function epic(title = "Checkout", projectId = project) {
 }
 const linkTask = (taskId: number, epicId: number | null) =>
 	q("UPDATE cards SET epic_id = $2 WHERE id = $1", [taskId, epicId]);
-const refused = (constraint: string) =>
-	expect.objectContaining({ code: "23514", constraint });
 
 const SCHEMA = readFileSync(
 	fileURLToPath(new URL("../../db/schema.sql", import.meta.url)),
@@ -309,16 +307,198 @@ describe.runIf(process.env.RUN_INTEGRATION)("epic dates", () => {
 		expect(await snapshot()).toBe(before);
 	});
 
-	it("accepts a schema run over an Epic whose dates are inverted", async () => {
-		const id = await epic();
-		await q("ALTER TABLE cards DROP CONSTRAINT cards_epic_date_order");
-		await q(
-			"UPDATE cards SET start_date = '2027-03-02', end_date = '2027-03-01' WHERE id = $1",
-			[id],
+	const order = async () => (await listEpics()).map((e) => e.title);
+	const named = async (...titles: string[]) => {
+		const ids: number[] = [];
+		for (const title of titles) ids.push(await epic(title));
+		return ids;
+	};
+	const reorder = (id: number, version: number, afterEpicId: number | null) =>
+		patchEpic(id, { version, afterEpicId });
+
+	it("lists new Epics last, in the order they were made", async () => {
+		await named("A", "B", "C");
+		expect(await order()).toEqual(["A", "B", "C"]);
+		expect((await listEpics()).map((e: any) => e.position)).toEqual([
+			1024, 2048, 3072,
+		]);
+	});
+
+	it.each([
+		["last", 0, "B", ["B", "C", "A"]],
+		["first", 2, null, ["C", "A", "B"]],
+		["the middle", 2, "A", ["A", "C", "B"]],
+	])("moves an Epic to %s and keeps it after a reload", async (_n, which, after, expected) => {
+		const ids = await named("A", "B", "C");
+		const anchor = after === null ? null : ids["ABC".indexOf(after as string)]!;
+		const res = await reorder(ids[which as number]!, 1, anchor);
+		expect(res.status).toBe(200);
+		expect(res.body.version).toBe(2);
+		if (after === "B" && which === 0) {
+			const last = await reorder(ids[0]!, 2, ids[2]!);
+			expect(last.status).toBe(200);
+		}
+		expect(await order()).toEqual(expected);
+	});
+
+	it("answers 409 for a stale version and changes nothing", async () => {
+		const [a, b] = await named("A", "B");
+		const res = await reorder(b!, 7, null);
+		expect(res.status).toBe(409);
+		expect(res.body.code).toBe("version_conflict");
+		expect(a).toBeDefined();
+		expect(await order()).toEqual(["A", "B"]);
+	});
+
+	it("refuses an anchor that is itself, deleted or of another project", async () => {
+		const [a, b] = await named("A", "B");
+		const other = await insertProject("Second");
+		const foreign = await epic("Elsewhere", other);
+		await q("UPDATE cards SET deleted_at = now() WHERE id = $1", [b]);
+		for (const anchor of [a!, b!, foreign, 999999]) {
+			const res = await reorder(a!, 1, anchor);
+			expect(res.status).toBe(400);
+			expect(res.body.fieldErrors).toHaveProperty("afterEpicId");
+		}
+		const both = await patchEpic(a!, {
+			version: 1,
+			projectId: other,
+			afterEpicId: null,
+		});
+		expect(both.status).toBe(400);
+		expect(both.body.fieldErrors).toHaveProperty("afterEpicId");
+		const [row] = await q("SELECT version FROM cards WHERE id = $1", [a]);
+		expect(row.version).toBe(1);
+	});
+
+	it("treats a move to where the Epic already is as no change", async () => {
+		const [a, b] = await named("A", "B");
+		await q("DELETE FROM card_events WHERE workspace_id = $1", [
+			fx.workspaceId,
+		]);
+		const res = await reorder(b!, 1, a!);
+		expect(res.status).toBe(200);
+		expect(res.body.version).toBe(1);
+		expect(await epicEvents()).toEqual([]);
+	});
+
+	it("respaces the project when the positions are too close", async () => {
+		const [a, b, c] = await named("A", "B", "C");
+		await q("UPDATE cards SET epic_position = 5 WHERE id = $1", [a]);
+		await q("UPDATE cards SET epic_position = 5 + 1e-10 WHERE id = $1", [b]);
+		await q("UPDATE cards SET epic_position = 6 WHERE id = $1", [c]);
+		const res = await reorder(c!, 1, a!);
+		expect(res.status).toBe(200);
+		expect(await order()).toEqual(["A", "C", "B"]);
+		const rows = await q(
+			"SELECT epic_position FROM cards WHERE project_id = $1 AND item_type = 'epic' ORDER BY epic_position",
+			[project],
 		);
-		await expect(pool.query(SCHEMA)).resolves.toBeDefined();
-		await expect(
-			q("UPDATE cards SET end_date = '2027-01-01' WHERE id = $1", [id]),
-		).rejects.toMatchObject(refused("cards_epic_date_order"));
+		expect(rows.map((r) => r.epic_position)).toEqual([1024, 2048, 3072]);
+		const [sibling] = await q("SELECT version FROM cards WHERE id = $1", [b]);
+		expect(sibling.version).toBe(1);
+	});
+
+	it("records the order in the event and refuses it in an archived project", async () => {
+		const [a, b] = await named("A", "B");
+		await q("DELETE FROM card_events WHERE workspace_id = $1", [
+			fx.workspaceId,
+		]);
+		await reorder(b!, 1, null);
+		const events = await epicEvents();
+		expect(events).toHaveLength(1);
+		expect(events[0].payload.changed).toEqual(["order"]);
+		await q("UPDATE tracker_projects SET archived_at = now() WHERE id = $1", [
+			project,
+		]);
+		const res = await reorder(a!, 1, null);
+		expect(res.status).toBeGreaterThanOrEqual(400);
+		expect(res.status).toBeLessThan(500);
+		expect(await order()).toEqual(["B", "A"]);
+	});
+
+	it("refuses a whole PATCH that is refused: the order stays", async () => {
+		const [a, b] = await named("A", "B");
+		const res = await patchEpic(b!, {
+			version: 1,
+			afterEpicId: null,
+			startDate: "2027-03-02",
+			targetDate: "2027-03-01",
+		});
+		expect(res.status).toBe(400);
+		expect(await order()).toEqual(["A", "B"]);
+		expect(a).toBeDefined();
+	});
+
+	it("places an Epic last when it moves to another project", async () => {
+		const [a] = await named("A");
+		const other = await insertProject("Second");
+		await epic("X", other);
+		const preview = await patchEpic(a!, { version: 1, projectId: other });
+		expect(preview.status).toBe(409);
+		const done = await patchEpic(a!, {
+			version: 1,
+			projectId: other,
+			confirmMove: preview.body.move.token,
+		});
+		expect(done.status).toBe(200);
+		expect((await listEpics(other)).map((e) => e.title)).toEqual(["X", "A"]);
+	});
+
+	it("gives existing Epics their key order once and leaves it alone afterwards", async () => {
+		const ids = await named("A", "B", "C");
+		await q("UPDATE cards SET epic_position = NULL WHERE id = ANY($1)", [ids]);
+		await q("UPDATE tracker_projects SET archived_at = now() WHERE id = $1", [
+			project,
+		]);
+		await pool.query(SCHEMA);
+		expect((await listEpics()).map((e) => e.title)).toEqual(["A", "B", "C"]);
+		const [{ hash }] = await q(
+			"SELECT md5(string_agg(epic_position::text, ',' ORDER BY id)) AS hash FROM cards WHERE project_id = $1 AND item_type = 'epic'",
+			[project],
+		);
+		await pool.query(SCHEMA);
+		const [{ hash: again }] = await q(
+			"SELECT md5(string_agg(epic_position::text, ',' ORDER BY id)) AS hash FROM cards WHERE project_id = $1 AND item_type = 'epic'",
+			[project],
+		);
+		expect(again).toBe(hash);
+	});
+
+	it("keeps the order through conversion in both directions", async () => {
+		await named("A", "B");
+		const made = await request(app)
+			.post(at("/work-items"))
+			.send({ title: "Was a task", projectId: project });
+		const convert = async (key: string, version: number, to: string) => {
+			const body = { version, to };
+			const ask = await request(app)
+				.post(at(`/work-items/${key}/convert`))
+				.send(body);
+			const res = await request(app)
+				.post(at(`/work-items/${key}/convert`))
+				.send({ ...body, confirm: ask.body.conversion?.token });
+			expect(res.status).toBe(200);
+			return res.body.converted;
+		};
+		const converted = await convert(made.body.key, made.body.version, "epic");
+		expect(await order()).toEqual(["A", "B", "Was a task"]);
+		await q(
+			"UPDATE cards SET completed_on = '2027-01-01', completion_reason = 'x' WHERE id = $1",
+			[converted.id],
+		);
+		const [{ version }] = await q("SELECT version FROM cards WHERE id = $1", [
+			converted.id,
+		]);
+		await convert(converted.key, version, "task");
+		const [row] = await q(
+			"SELECT epic_position, completed_on, completion_reason FROM cards WHERE id = $1",
+			[converted.id],
+		);
+		expect(row).toEqual({
+			epic_position: null,
+			completed_on: null,
+			completion_reason: null,
+		});
 	});
 });

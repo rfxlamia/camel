@@ -169,6 +169,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("epics", () => {
 				targetDate: null,
 				completedOn: null,
 				completionReason: null,
+				position: 1024,
 				version: 1,
 				createdAt: expect.any(String),
 				updatedAt: expect.any(String),

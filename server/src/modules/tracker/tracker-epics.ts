@@ -24,31 +24,46 @@ export const trackerEpicsRouter = Router({ mergeParams: true });
 const projectParam = trackerIdParam("invalid project id");
 const epicParam = trackerIdParam("invalid epic id");
 
+const AFTER_MESSAGE = "afterEpicId must be an Epic id or null";
 const PROJECT_MESSAGE = "projectId must be a project id";
 const createBody = z.strictObject({
 	title: cardTitleField,
 	description: cardDescriptionField.optional(),
 });
-const updateBody = z.strictObject({
-	version: requiredVersion,
-	state: z
-		.enum(EPIC_STATES, {
-			error: `state must be one of ${EPIC_STATES.join(", ")}`,
-		})
-		.optional(),
-	title: cardTitleField.optional(),
-	description: cardDescriptionField.optional(),
-	startDate: calendarDate("startDate").nullable().optional(),
-	targetDate: calendarDate("targetDate").nullable().optional(),
-	// Not nullable: an Epic always belongs to a project.
-	projectId: intField(PROJECT_MESSAGE)
-		.positive({ error: PROJECT_MESSAGE })
-		.max(2_147_483_647, { error: PROJECT_MESSAGE })
-		.optional(),
-	confirmMove: confirmMoveField,
-	moveColumns: moveColumnsField,
-	reopenAncestors: reopenManyAncestorsField,
-});
+const updateBody = z
+	.strictObject({
+		version: requiredVersion,
+		state: z
+			.enum(EPIC_STATES, {
+				error: `state must be one of ${EPIC_STATES.join(", ")}`,
+			})
+			.optional(),
+		title: cardTitleField.optional(),
+		description: cardDescriptionField.optional(),
+		// The Epic that comes before; `null` puts it first.
+		afterEpicId: intField(AFTER_MESSAGE)
+			.positive({ error: AFTER_MESSAGE })
+			.max(2_147_483_647, { error: AFTER_MESSAGE })
+			.nullable()
+			.optional(),
+		startDate: calendarDate("startDate").nullable().optional(),
+		targetDate: calendarDate("targetDate").nullable().optional(),
+		// Not nullable: an Epic always belongs to a project.
+		projectId: intField(PROJECT_MESSAGE)
+			.positive({ error: PROJECT_MESSAGE })
+			.max(2_147_483_647, { error: PROJECT_MESSAGE })
+			.optional(),
+		confirmMove: confirmMoveField,
+		moveColumns: moveColumnsField,
+		reopenAncestors: reopenManyAncestorsField,
+	})
+	.refine(
+		(body) => body.projectId === undefined || body.afterEpicId === undefined,
+		{
+			error: "afterEpicId cannot be sent with projectId",
+			path: ["afterEpicId"],
+		},
+	);
 
 const epicsPath = "/tracker/projects/:projectId/epics";
 
@@ -120,7 +135,7 @@ trackerEpicsRouter.patch(
 				return res.status(409).json(projectMoveAnswer(result.move));
 			case "bad_columns":
 				return sendValidationError(res, { error: result.error });
-			case "bad_dates":
+			case "invalid":
 				return sendValidationError(res, {
 					error: result.error,
 					fieldErrors: result.fieldErrors,

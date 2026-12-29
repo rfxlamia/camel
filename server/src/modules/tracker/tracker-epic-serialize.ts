@@ -18,6 +18,7 @@ export type EpicRow = {
 	end_date: Date | string | null;
 	completed_on: Date | string | null;
 	completion_reason: string | null;
+	epic_position: number | null;
 	status_slot: string | null;
 };
 
@@ -35,6 +36,7 @@ export function serializeEpic(row: EpicRow, prefix: string) {
 		targetDate: formatDate(row.end_date),
 		completedOn: formatDate(row.completed_on),
 		completionReason: row.completion_reason,
+		position: row.epic_position,
 		version: row.version,
 		createdAt: formatTimestamp(row.created_at),
 		updatedAt: formatTimestamp(row.updated_at ?? row.created_at),
@@ -59,6 +61,7 @@ export function selectEpics(dbExec: DBExecutor, workspaceId: number) {
 			"e.end_date",
 			"e.completed_on",
 			"e.completion_reason",
+			"e.epic_position",
 			"st.slot as status_slot",
 		])
 		.where("e.workspace_id", "=", workspaceId)

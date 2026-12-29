@@ -11,6 +11,7 @@ import { setSprintLogActor } from "../../lib/sprint-log-actor.js";
 import { recordTrackerItemActivity } from "../../lib/tracker-item-activity.js";
 import { removeTaskLinks } from "../../lib/work-item-dependencies.js";
 import type { Card, ItemType } from "./tracker-convert-read.js";
+import { lastEpicPosition } from "./tracker-epic-order.js";
 import { endOfBucketPosition } from "./tracker-item-create-queries.js";
 
 export type Change = {
@@ -109,6 +110,18 @@ async function writeCard(
 			...(change.doneAt !== undefined && { done_at: change.doneAt }),
 			...(change.completedAt !== undefined && { completed_at: null }),
 			...(type !== "task" && { time_source: "assignees" }),
+			// What only an Epic has (#633): an Epic that becomes a Task drops it,
+			// a Task that becomes an Epic goes last in its project.
+			...(type !== "epic" && {
+				epic_position: null,
+				completed_on: null,
+				completion_reason: null,
+			}),
+			...(type === "epic" &&
+				card.item_type !== "epic" &&
+				projectId !== null && {
+					epic_position: await lastEpicPosition(trx, workspaceId, projectId),
+				}),
 			...(rank !== undefined && { plan_position: rank }),
 			version: sql`version + 1`,
 			updated_at: sql`now()`,
