@@ -479,6 +479,73 @@ describe("sprints on Planning", () => {
 	});
 });
 
+describe("sprint planning switched elsewhere (#622)", () => {
+	let main: HTMLElement;
+	beforeEach(() => {
+		main = document.createElement("main");
+		main.id = "main-content";
+		main.tabIndex = -1;
+		document.body.append(main);
+		items = [
+			makeWorkItem({
+				id: 5,
+				key: "CA-5",
+				projectId: 1,
+				status: backlogStatus,
+			}),
+		];
+	});
+	afterEach(() => main.remove());
+
+	const off = { ...managed, sprintsEnabled: false };
+	const openTasks = () =>
+		screen.getByRole("heading", { name: "Open tasks", level: 3 });
+
+	it("moves lost focus to the page when switched on", async () => {
+		const { reload } = await open(off);
+		const add = button("Add task to Open tasks");
+		add.focus();
+		await reload({ sprintsEnabled: true });
+		expect(add.isConnected).toBe(false);
+		expect(document.activeElement).toBe(main);
+	});
+
+	it.each([
+		["New sprint", () => button("New sprint")],
+		["a sprint's menu button", () => button("More actions for Sprint 1")],
+		["a task link", () => screen.getByRole("link", { name: /CA-5/ })],
+	])("moves focus from %s to the first group when switched off", async (_what, find) => {
+		const { reload } = await open();
+		const control = find();
+		control.focus();
+		await reload({ sprintsEnabled: false });
+		expect(control.isConnected).toBe(false);
+		expect(document.activeElement).toBe(openTasks());
+	});
+
+	it("keeps focus on the view when switched off under an open menu", async () => {
+		const { reload } = await open();
+		const [edit] = actions("Sprint 1");
+		await waitFor(() => expect(document.activeElement).toBe(edit));
+		await reload({ sprintsEnabled: false });
+		expect(document.activeElement).toBe(openTasks());
+	});
+
+	it.each([
+		["on", off, true],
+		["off", managed, false],
+	])("leaves other focus alone when switched %s", async (_way, project, sprintsEnabled) => {
+		const { reload } = await open(project);
+		const stays = button("New epic");
+		stays.focus();
+		await reload({ sprintsEnabled });
+		expect(document.activeElement).toBe(stays);
+		stays.blur();
+		await reload({ sprintsEnabled: !sprintsEnabled });
+		expect(document.activeElement).toBe(document.body);
+	});
+});
+
 describe("asking for estimates (#410)", () => {
 	const estimating = { ...managed, timeEstimatesEnabled: true };
 	const task = (id: number, more: Partial<WorkItem> = {}) =>

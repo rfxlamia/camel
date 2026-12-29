@@ -101,6 +101,16 @@ async function act(sprint, name) {
 const group = (session, name) =>
 	session.getByRole("region", { name, exact: true });
 
+/** The name of what has the focus; the whole page's text when nothing has. */
+const focused = (session) =>
+	session.evaluate(() => {
+		const { activeElement } = document;
+		return (
+			activeElement.getAttribute("aria-label") ??
+			activeElement.textContent.trim()
+		);
+	});
+
 /** The groups a session shows on Planning, with their Tasks' titles in order. */
 const planning = (session) =>
 	session.evaluate((names) => {
@@ -499,8 +509,11 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 		await pickView("Timeline");
 		await sprintFilter().waitFor();
 		await pickView("Planning");
+		// #622: the change takes the focused link away in the second session.
+		await group(watcher, NONE).getByRole("link").first().focus();
 		await setSprintPlanning(false);
 		await bothShow({});
+		assert.equal(await focused(watcher), "Open tasks");
 		for (const session of [page, watcher]) {
 			await openSprintHistory(session);
 			await session.getByRole("region", { name: "Ended sprints" }).waitFor();
@@ -514,8 +527,10 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 		assert.equal(await sprintFilter().count(), 0);
 
 		await pickView("Planning");
+		await group(watcher, "Open tasks").getByRole("link").first().focus();
 		await setSprintPlanning(true);
 		await bothShow({ [THREE]: ["Export files"], [NONE]: ["Search"] });
+		assert.equal(await focused(watcher), "Project settings");
 		assert.equal(reloads, 0, "the second session never loaded a page again");
 	});
 
