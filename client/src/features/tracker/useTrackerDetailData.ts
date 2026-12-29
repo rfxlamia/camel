@@ -68,6 +68,7 @@ export function useTrackerDetailData({
 	// draft — see applyItem.
 	const itemRef = useRef<WorkItem | null>(null);
 	const loadSeqRef = useRef(0);
+	const mountedRef = useRef(false);
 	const draftRef = useRef<DetailDraft>({
 		title,
 		description,
@@ -168,7 +169,8 @@ export function useTrackerDetailData({
 				api.getWorkItemChangelog(workspaceId, key),
 			]);
 
-			if (seq !== loadSeqRef.current) return;
+			// Once the drawer is gone, following a new key would open it again.
+			if (seq !== loadSeqRef.current || !mountedRef.current) return;
 
 			if (loaded.canonicalKey && loaded.redirectFrom) {
 				onRenamed(loaded.canonicalKey);
@@ -189,7 +191,13 @@ export function useTrackerDetailData({
 		loadItem().catch(() => undefined);
 	}, [loadItem]);
 
-	useEffect(refreshItem, [refreshItem]);
+	useEffect(() => {
+		mountedRef.current = true;
+		refreshItem();
+		return () => {
+			mountedRef.current = false;
+		};
+	}, [refreshItem]);
 
 	// Ending or deleting a sprint, or turning sprint planning off, changes the
 	// Task without an event of its own, only one of its project (#409).

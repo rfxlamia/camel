@@ -1,7 +1,7 @@
 // End-to-end check of workspace invite links: the owner creates a link, a brand
 // new person registers from it and is not added until they click Join Workspace,
 // an existing person signs in from it, and a link revoked while the page is open
-// cannot be joined.
+// cannot be joined. The last test removes a joined member again.
 //
 // The auth rate limit (100 requests per IP per 15 minutes, every /api/auth call
 // including the /me on each page load) is shared by the whole e2e run, so only
@@ -28,6 +28,7 @@ const stamp = Date.now().toString(36);
 const NEWBIE = `invnew${stamp}`;
 const OLDTIMER = `invold${stamp}`;
 const FOCUSER = `invfoc${stamp}`;
+const LEAVER = `invlea${stamp}`;
 
 let browser;
 let owner;
@@ -286,4 +287,95 @@ test("a person in a focus session joins and is told they joined, staying on the 
 		.waitFor({ timeout: 10_000 });
 	assert.equal(new URL(page.url()).pathname, `/invite/${freshToken}`);
 	await ctx.close();
+});
+
+// #629 and #628: an unsaved task holds the tab open, and a member removed while
+// it is open is not left with the old workspace's task.
+test("a reload asks about an unsaved task, and removal from the workspace closes its drawer", async () => {
+	const ownerApi = async (method, path, data) => {
+		const res = await owner.ctx.request.fetch(
+			`${BASE_URL}/api/workspaces/${workspaceId}${path}`,
+			{ method, headers: await csrf(owner.ctx), data },
+		);
+		assert.ok(res.ok(), `${method} ${path}: ${res.status()}`);
+		return res.status() === 204 ? null : res.json();
+	};
+	const project = await ownerApi("POST", "/tracker/projects", {
+		name: `E2E drawer ${stamp}`,
+	});
+	const ctx = await browser.newContext();
+	let task;
+	try {
+		const [priority] = await ownerApi(
+			"GET",
+			"/tracker/vocabularies?kind=priority",
+		);
+		task = await ownerApi("POST", "/tracker/items", {
+			title: "Open while removed",
+			projectId: project.id,
+			priorityId: priority.id,
+		});
+		const { link } = await ownerApi("POST", "/invite-link");
+
+		const reg = await ctx.request.post(`${BASE_URL}/api/auth/register`, {
+			data: { username: LEAVER, password: PASSWORD },
+		});
+		assert.equal(reg.status(), 201, "registering the member");
+		await markVerified(LEAVER);
+		await apiLogin(ctx, LEAVER);
+		const joined = await ctx.request.post(
+			`${BASE_URL}/api/invite-links/${link.token}/join`,
+			{ headers: await csrf(ctx) },
+		);
+		assert.equal(joined.status(), 200, "joining the workspace");
+		await ctx.addInitScript((id) => {
+			localStorage.setItem("activeWorkspaceId", String(id));
+		}, workspaceId);
+
+		const page = await ctx.newPage();
+		// The removal arrives on this stream.
+		const live = page.waitForResponse(
+			(r) => r.url().includes(`/api/workspaces/${workspaceId}/events/stream`),
+			{ timeout: 30_000 },
+		);
+		await page.goto(`${BASE_URL}/team?task=${task.key}`);
+		await live;
+		const drawer = page.getByRole("dialog", { name: task.key });
+		const title = drawer.getByRole("textbox", { name: "Title", exact: true });
+		await title.click();
+		// Real keys: a browser asks only once the page was used.
+		await page.keyboard.press("End");
+		await page.keyboard.type(" mine");
+
+		const asked = [];
+		page.on("dialog", (dialog) => {
+			asked.push(dialog.type());
+			void dialog.dismiss();
+		});
+		// Staying cancels the reload, which Playwright reports as an error.
+		await page.reload({ timeout: 5_000 }).catch(() => undefined);
+		assert.deepEqual(asked, ["beforeunload"]);
+		assert.equal(await title.inputValue(), "Open while removed mine");
+
+		const { members } = await ownerApi("GET", "/members");
+		const leaver = members.find((m) => m.username === LEAVER);
+		await ownerApi("DELETE", `/members/${leaver.userId}`);
+		// The toast is gone after a few seconds, so it is checked first.
+		await page.getByText(/^You were removed from /).waitFor();
+		await drawer.waitFor({ state: "detached" });
+		await page.waitForURL((u) => u.pathname === "/team" && u.search === "");
+		assert.equal(
+			await page
+				.getByRole("dialog", { name: "Leave with unsaved changes?" })
+				.count(),
+			0,
+			"closing asks nothing",
+		);
+	} finally {
+		await ctx.close();
+		// Best effort: a leftover test project is harmless.
+		const ignore = () => undefined;
+		if (task) await ownerApi("DELETE", `/cards/${task.id}`).catch(ignore);
+		await ownerApi("DELETE", `/tracker/projects/${project.id}`).catch(ignore);
+	}
 });

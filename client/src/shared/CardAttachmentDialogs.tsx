@@ -42,6 +42,7 @@ export function CardAttachmentPreviewDialog({
 				<div className="mt-3 flex justify-end">
 					<a
 						href={attachment.downloadUrl}
+						download
 						className="inline-flex items-center gap-1.5 rounded-pill border border-separator bg-subtle px-3 py-1.5 font-medium text-link-hover text-sm hover:bg-contrast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
 						aria-label="Download original"
 					>
