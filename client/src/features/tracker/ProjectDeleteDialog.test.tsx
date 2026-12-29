@@ -223,6 +223,19 @@ describe("the two choices", () => {
 		expect(document.activeElement).toBe(button("Cancel"));
 	});
 
+	it("leaves Tab to the browser on a scrolling part of the dialog", async () => {
+		serve([deletion("t1")]);
+		open();
+		// Firefox stops at any element that scrolls.
+		const panel = (await choice(/^Keep/)).closest<HTMLElement>(".max-h-full");
+		if (!panel) throw new Error("no panel");
+		panel.tabIndex = -1;
+		panel.focus();
+		expect(document.activeElement).toBe(panel);
+		expect(fireEvent.keyDown(panel, { key: "Tab" })).toBe(true);
+		expect(document.activeElement).toBe(panel);
+	});
+
 	it("leaves Tab to an overlay above the dialog", async () => {
 		serve([deletion("t1")]);
 		open();

@@ -79,13 +79,13 @@ export default function TrackerConfirmDialog({
 			const last = focusable.at(-1);
 			if (!first || !last) return;
 
-			// The page has the focus after its button became disabled. An overlay
-			// above this dialog keeps its own.
+			// A button that becomes disabled drops the focus onto the page, or
+			// keeps it without being a tab stop.
 			const active = document.activeElement;
 			const lost =
 				!active ||
 				active === document.body ||
-				(panel.contains(active) && !focusable.some((el) => el === active));
+				(panel.contains(active) && active.matches(":disabled"));
 			if (lost) {
 				e.preventDefault();
 				(e.shiftKey ? last : first).focus();
