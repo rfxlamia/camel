@@ -118,24 +118,28 @@ export const groupOf = sql<string>`COALESCE(c.delete_group::text,
  * A card deleted before #557 has no entry naming it, and the Board removed its
  * files then. Only a placed card could have had them removed that way.
  */
-export async function filesMayBeGone(
+export async function missingFiles(
 	dbExec: DBExecutor,
 	workspaceId: number,
-	card: { id: number; column_id: number | null },
-): Promise<boolean> {
-	if (card.column_id === null) return false;
-	const entry = await dbExec
+	ids: number[],
+) {
+	const missing = new Set(ids);
+	if (!ids.length) return missing;
+	const rows = await dbExec
 		.selectFrom("card_events")
-		.select("id")
+		.select([
+			"card_id",
+			sql<number | null>`(payload->>'cardId')::int`.as("payloadId"),
+		])
 		.where("workspace_id", "=", workspaceId)
 		.where("event_type", "in", DELETIONS)
-		.where((eb) =>
-			eb.or([
-				eb("card_id", "=", card.id),
-				eb(sql<number>`(payload->>'cardId')::int`, "=", card.id),
-			]),
+		.where(
+			sql<boolean>`(card_id=ANY(${ids}::int[]) OR (payload->>'cardId')::int=ANY(${ids}::int[]))`,
 		)
-		.limit(1)
-		.executeTakeFirst();
-	return !entry;
+		.execute();
+	for (const row of rows) {
+		if (row.card_id !== null) missing.delete(row.card_id);
+		if (row.payloadId !== null) missing.delete(row.payloadId);
+	}
+	return missing;
 }
