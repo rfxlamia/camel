@@ -137,6 +137,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("Done Epic reopening", () => {
 
 	describe.each(CREATE_ROUTES)("creating a Task through POST %s", (url) => {
 		it("asks, uses no key, and reopens the Epic when confirmed", async () => {
+			await q(
+				"UPDATE cards SET completed_on = '2026-12-01', completion_reason = 'Later' WHERE id = $1",
+				[epic.id],
+			);
 			await asks(() => h.post(url, inEpic()), theEpic());
 			const key = await lastKey();
 			const version = await versionOf(epic.id);
@@ -155,6 +159,19 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("Done Epic reopening", () => {
 				"tracker.project.updated",
 				"card.created",
 			]);
+			expect(
+				(
+					await q(
+						"SELECT completed_on, completion_reason FROM cards WHERE id = $1",
+						[epic.id],
+					)
+				)[0],
+			).toEqual({ completed_on: null, completion_reason: null });
+			expect((await h.events(epic.id)).at(-1)?.payload).toMatchObject({
+				from: "done",
+				to: "in_progress",
+				reopened: true,
+			});
 		});
 
 		it("asks again for a stale confirmation", async () => {

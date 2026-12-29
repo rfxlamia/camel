@@ -29,6 +29,9 @@ export type EpicUpdate = {
 	/** `YYYY-MM-DD`, or `null` to clear; left out keeps the stored date. */
 	startDate?: string | null;
 	targetDate?: string | null;
+	/** Only with `state: "done"`: when it was completed, and why. */
+	completedOn?: string;
+	reason?: string;
 	/** Follow this Epic of the project; `null` is the first place. */
 	afterEpicId?: number | null;
 	/** Another project takes the Epic's Tasks along (#478). */

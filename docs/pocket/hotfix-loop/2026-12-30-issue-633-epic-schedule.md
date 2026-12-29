@@ -86,6 +86,13 @@ C1 plan (Epic dates, read fields, schema):
 - 2026-12-30 C2 plan review round 1: CRITICAL x3, addressed: (1) conversion: `writeCard` clears `epic_position`, `completed_on`, `completion_reason` when a card stops being an Epic and places a new Epic last; the epics-only CHECK on `epic_position` is dropped and C1's date-order CHECK is dropped too (Tasks can hold inverted dates and convert; the API alone enforces order); (2) a project move places the Epic last in the target and `afterEpicId` with `projectId` is a 400; (3) a reorder first locks all live Epics of the project in one statement ordered by id, and the order writes happen after the refusal checks. The archive trigger now also lets an `epic_position`-only write pass (sibling respacing needs no version bump; an anchor is an id, so a stale client cannot be misled), and the backfill sits after that trigger in the file.
 - 2026-12-30 C2 DONE 282f70b1. Verify: schedule suite 21 passed (reorder first/middle/last, 409, bad anchors, no-op, respace, archived, refused combined PATCH, move to another project, backfill under an archived project plus second run, conversion both ways); 11 other tracker epic/convert/ancestor suites pass; `make check` clean; `tsc` clean; `make db-migrate` twice OK.
 
+- 2026-12-30 C3 (C3a and C3b merged: the trigger change is ~5 lines) plan, written for the scope after the code draft existed; reviewed with the draft diff attached:
+  1. `tracker-epic-state.ts`: `completionRefusal` keeps only the open-Subtasks-under-canceled-Tasks refusal (D4 drops "open Tasks" and "complete at least one"); new `openTaskCount` (task, `epic_id`, not deleted, not completed/canceled) and `planCompletion` (reason trimmed, max 500, required only when open Tasks exist; `completedOn` not after today+1; sets `completed_on` = given or today, `completion_reason` = reason only if open Tasks).
+  2. PATCH body gains `reason`, `completedOn`; they are a 400 unless the same PATCH moves the state to done. Completing writes the columns and puts `openTasks`, `reason` in the activity payload; leaving Done by PATCH clears both and records `reopened: true`.
+  3. `reopenEpic` (ancestor reopening) clears both columns.
+  4. `cards_check_epic`: a status change only counts as "opens a card" when the OLD status was completed or canceled (D5); `cards_check_subtask` needs no change (its `opens` flag already ignores open-to-open).
+  5. Tests: rewrite the old refusal tests in tracker-epic-state (no prerequisite, reason rules, no reason when nothing is open, reopen clears, open Task of a Done Epic may start but a new one cannot join), adjust tracker-epic-move (open Subtasks refusal) and the two lock-order tests.
+
 ## Amendments
 
 (none)

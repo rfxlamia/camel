@@ -1561,8 +1561,12 @@ BEGIN
       OR NEW.epic_id IS DISTINCT FROM OLD.epic_id
       OR NEW.project_id IS DISTINCT FROM OLD.project_id
       OR NEW.workspace_id <> OLD.workspace_id;
+    -- A Task that was already open may stay open in a Done epic (#633), so a
+    -- change of status counts only when it leaves a finished one.
     check_open := check_link
-      OR NEW.status_id IS DISTINCT FROM OLD.status_id
+      OR (NEW.status_id IS DISTINCT FROM OLD.status_id AND COALESCE((
+            SELECT st.category IN ('completed', 'canceled')
+            FROM tracker_vocabularies AS st WHERE st.id = OLD.status_id), false))
       OR (NEW.deleted_at IS NULL AND OLD.deleted_at IS NOT NULL);
   END IF;
   -- Finished work may stay in, join or leave a Done epic. A canceled Task that

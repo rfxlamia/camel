@@ -298,7 +298,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("a move of an Epic", () => {
 		const preview = await patch(g.epic);
 		for (const body of [{}, { confirmMove: preview.body.move.token }])
 			await keeps(() => patch(g.epic, { ...body, state: "done" }), 409, {
-				code: "epic_has_open_tasks",
+				code: "epic_has_open_subtasks",
 			});
 	});
 

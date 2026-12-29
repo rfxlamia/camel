@@ -11,6 +11,7 @@ import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { intField, requiredVersion } from "../../validators/schemas.js";
 import { announceMappedMoves } from "../board/index.js";
+import { REASON_MAX } from "./tracker-epic-state.js";
 import { createEpic, listEpics, updateEpic } from "./tracker-epic-store.js";
 import { calendarDate } from "./tracker-milestone-schemas.js";
 import {
@@ -46,6 +47,15 @@ const updateBody = z
 			.max(2_147_483_647, { error: AFTER_MESSAGE })
 			.nullable()
 			.optional(),
+		// With state done: why the Epic is completed with open Tasks, and when.
+		reason: z
+			.string({ error: "reason must be text" })
+			.trim()
+			.max(REASON_MAX, {
+				error: `reason must be at most ${REASON_MAX} characters`,
+			})
+			.optional(),
+		completedOn: calendarDate("completedOn").optional(),
 		startDate: calendarDate("startDate").nullable().optional(),
 		targetDate: calendarDate("targetDate").nullable().optional(),
 		// Not nullable: an Epic always belongs to a project.

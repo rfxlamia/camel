@@ -26,6 +26,7 @@ import {
 	type MappedMoves,
 	NO_MOVES,
 } from "../board/index.js";
+import { planDates } from "./tracker-epic-dates.js";
 import { planEpicMove } from "./tracker-epic-move.js";
 import {
 	lastEpicPosition,
@@ -40,8 +41,10 @@ import {
 	serializeEpic,
 } from "./tracker-epic-serialize.js";
 import {
+	type Completion,
 	type CompletionRefusal,
 	completionRefusal,
+	planCompletion,
 } from "./tracker-epic-state.js";
 import type {
 	EpicUpdate,
@@ -49,7 +52,6 @@ import type {
 } from "./tracker-epic-update-types.js";
 import { workspacePrefix } from "./tracker-item-create-queries.js";
 import { liveProject } from "./tracker-milestones.js";
-import { formatDate } from "./tracker-phase-serialize.js";
 
 /** The project's live Epics in their saved order; `null` when the project is not live. */
 export async function listEpics(
@@ -163,23 +165,9 @@ async function updateInTransaction(
 	const changed: string[] = [];
 	if (title !== current.title) changed.push("title");
 	if (description !== current.description) changed.push("description");
-	// Dates are compared as YYYY-MM-DD text: a DATE reads back as local midnight.
-	const currentStart = formatDate(current.start_date);
-	const currentTarget = formatDate(current.end_date);
-	const startDate =
-		input.startDate === undefined ? currentStart : input.startDate;
-	const targetDate =
-		input.targetDate === undefined ? currentTarget : input.targetDate;
-	if (startDate && targetDate && startDate > targetDate) {
-		const error = "Start date must be on or before the target date.";
-		return {
-			kind: "invalid",
-			error,
-			fieldErrors: { startDate: error, targetDate: error },
-		};
-	}
-	if (startDate !== currentStart) changed.push("startDate");
-	if (targetDate !== currentTarget) changed.push("targetDate");
+	const dates = planDates(current, input);
+	if (dates.kind === "invalid") return dates;
+	changed.push(...dates.changed);
 	const before = await readEpic(trx, workspaceId, epicId);
 	const order =
 		input.afterEpicId === undefined
@@ -199,17 +187,30 @@ async function updateInTransaction(
 	}
 	if (order?.kind === "place") changed.push("order");
 	const state = input.state ?? before.state;
-	if (state !== before.state) changed.push("state");
+	const moved = state !== before.state;
+	if (moved) changed.push("state");
+	const completing = moved && state === "done";
+	if (!completing && (input.reason || input.completedOn !== undefined)) {
+		const error = "A reason or completion date goes with state done.";
+		return {
+			kind: "invalid",
+			error,
+			fieldErrors: input.reason ? { reason: error } : { completedOn: error },
+		};
+	}
 	const target = moving && projectId !== current.project_id ? projectId : null;
 	if (target !== null) changed.push("project");
 	if (changed.length === 0) {
 		return { kind: "ok", epic: before, changed: false };
 	}
-	const moved = state !== before.state;
-	if (moved && state === "done") {
+	let completion: Completion | undefined;
+	if (completing) {
 		const refusal = await completionRefusal(trx, epicId);
 		if (refusal) return { kind: "refused", refusal };
+		completion = await planCompletion(trx, epicId, input);
+		if (completion.kind === "invalid") return completion;
 	}
+	const reopening = moved && before.state === "done" && !completing;
 	let move: Awaited<ReturnType<typeof planEpicMove>> | undefined;
 	let cards: MappingCard[] = [];
 	if (target !== null) {
@@ -244,12 +245,9 @@ async function updateInTransaction(
 		.set({
 			title,
 			description,
-			...(startDate !== currentStart && {
-				start_date: startDate === null ? null : sql<Date>`${startDate}::date`,
-			}),
-			...(targetDate !== currentTarget && {
-				end_date: targetDate === null ? null : sql<Date>`${targetDate}::date`,
-			}),
+			...dates.set,
+			...(completion?.kind === "ok" && completion.set),
+			...(reopening && { completed_on: null, completion_reason: null }),
 			...(moved && {
 				status_id: await statusIdForEpicState(trx, workspaceId, state),
 			}),
@@ -286,6 +284,8 @@ async function updateInTransaction(
 		{
 			changed,
 			...(moved && { from: before.state, to: state }),
+			...(completion?.kind === "ok" && completion.details),
+			...(reopening && { reopened: true }),
 			...(target !== null && { fromProjectId: current.project_id }),
 		},
 	);
