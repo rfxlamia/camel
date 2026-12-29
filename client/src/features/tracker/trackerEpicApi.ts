@@ -31,6 +31,8 @@ export function createTrackerEpicApi(request: ApiRequest) {
 				targetDate?: string | null;
 				/** The Epic to follow; null puts this one first. */
 				afterEpicId?: number | null;
+				/** With state done and open Tasks: why it is done. */
+				reason?: string;
 				/** Takes the Epic's Tasks along, after the member's yes. */
 				projectId?: number;
 			},

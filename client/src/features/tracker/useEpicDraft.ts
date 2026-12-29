@@ -12,7 +12,10 @@ type EpicFields = Pick<
 	"title" | "description" | "state" | "startDate" | "targetDate"
 >;
 type Field = keyof EpicFields;
-export type EpicChanges = Partial<EpicFields>;
+export type EpicChanges = Partial<EpicFields> & {
+	/** Why the Epic is Done with Tasks still open; only with `state: "done"`. */
+	reason?: string;
+};
 export type SaveEpic = (
 	changes: EpicChanges,
 	version: number,
@@ -42,6 +45,10 @@ function createEpicDraft(epic: TrackerEpic, send: SaveEpic) {
 	/** The shown reason is of a refused state, whose edit is gone. */
 	let refused = false;
 	let refusals = 0;
+	/** How many times the server refused Done; a reason may be what it wants. */
+	let refusedDone = 0;
+	/** Typed for a completion that is not saved yet. */
+	let reason = "";
 	let chain: Promise<void> = Promise.resolve();
 	const listeners = new Set<() => void>();
 
@@ -58,6 +65,8 @@ function createEpicDraft(epic: TrackerEpic, send: SaveEpic) {
 			targetDate: shown("targetDate"),
 		} satisfies EpicFields,
 		saving,
+		reason,
+		refusedDone,
 		unsaved: touched().length > 0,
 		error,
 		titleMissing,
@@ -90,6 +99,9 @@ function createEpicDraft(epic: TrackerEpic, send: SaveEpic) {
 			Object.assign(sent, { [field]: edit.draft });
 		}
 		if (Object.keys(sent).length === 0) return true;
+		if (sent.state === "done" && reason.trim() !== "") {
+			sent.reason = reason.trim();
+		}
 		saving = true;
 		error = null;
 		refused = false;
@@ -103,6 +115,7 @@ function createEpicDraft(epic: TrackerEpic, send: SaveEpic) {
 				else Object.assign(edit, { seen: answer[field] });
 			}
 			if (answer.version >= latest.version) latest = answer;
+			if (sent.state === "done") reason = "";
 			return true;
 		} catch (err) {
 			if (isVersionConflict(err)) {
@@ -112,6 +125,7 @@ function createEpicDraft(epic: TrackerEpic, send: SaveEpic) {
 			error = versionedSaveError(err, FAILED, CONFLICT);
 			const status = failureStatus(err);
 			if (sent.state && status >= 400 && status < 500) {
+				if (sent.state === "done") refusedDone++;
 				delete edits.state;
 				refused = true;
 				refusals++;
@@ -169,7 +183,7 @@ function createEpicDraft(epic: TrackerEpic, send: SaveEpic) {
 		flush: async () => {
 			const before = refusals;
 			await commit();
-			return touched().length === 0 && refusals === before;
+			return touched().length === 0 && refusals === before && reason === "";
 		},
 		/** Saves the drafts on top of the version that is shown now. */
 		retry: () => {
@@ -179,7 +193,13 @@ function createEpicDraft(epic: TrackerEpic, send: SaveEpic) {
 			}
 			return commit();
 		},
+		/** The reason for a completion with open Tasks; sent with Done. */
+		setReason: (text: string) => {
+			reason = text;
+			emit();
+		},
 		discard: () => {
+			reason = "";
 			for (const field of touched()) delete edits[field];
 			paused = false;
 			error = null;
@@ -190,7 +210,7 @@ function createEpicDraft(epic: TrackerEpic, send: SaveEpic) {
 		/** The newest Epic known, also before the page has it. */
 		latest: () => latest,
 		/** Read at once, before React has rendered again. */
-		isUnsaved: () => saving || touched().length > 0,
+		isUnsaved: () => saving || touched().length > 0 || reason !== "",
 	};
 }
 
@@ -210,7 +230,8 @@ export function useEpicDraft(epic: TrackerEpic, save: SaveEpic) {
 	}, [draft, save]);
 	useEffect(() => draft.receive(epic), [draft, epic]);
 	const shown = useSyncExternalStore(draft.subscribe, draft.getSnapshot);
-	const { edit, commit, flush, retry, discard, latest, isUnsaved } = draft;
+	const { edit, commit, flush, retry, discard, latest, isUnsaved, setReason } =
+		draft;
 	return {
 		...shown,
 		edit,
@@ -220,5 +241,6 @@ export function useEpicDraft(epic: TrackerEpic, save: SaveEpic) {
 		discard,
 		latest,
 		isUnsaved,
+		setReason,
 	};
 }

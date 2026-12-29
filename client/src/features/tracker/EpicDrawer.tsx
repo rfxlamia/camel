@@ -14,14 +14,13 @@ import {
 } from "../../shared/atomClasses";
 import { ModalDialog } from "../../shared/ModalDialog";
 import { rollup } from "../../shared/trackerRollup";
-import { FormField, Input, Select, Textarea } from "../../shared/ui";
+import { FormField, Input, Textarea } from "../../shared/ui";
 import { EpicActionsMenu } from "./EpicActionsMenu";
 import { EpicDrawerTasks } from "./EpicDrawerTasks";
 import { EpicLeaveDialog } from "./EpicLeaveDialog";
 import { EpicDates, EpicOrder } from "./EpicSchedule";
-import { canOfferDone, EPIC_STATES } from "./epicState";
+import { EpicStateField } from "./EpicStateField";
 import type {
-	EpicState,
 	TrackerEpic,
 	TrackerProject,
 	TrackerVocabulary,
@@ -82,6 +81,12 @@ export function EpicDrawer({
 }: Props) {
 	const id = useId();
 	const progress = rollup(items);
+	const openTasks = items.filter(
+		(item) =>
+			!item.parent &&
+			item.status.category !== "completed" &&
+			item.status.category !== "canceled",
+	).length;
 	const draft = useEpicDraft(epic, save);
 	const { values, saving, unsaved, error, titleMissing } = draft;
 	const exitRef = useRef<Exit | null>(null);
@@ -200,29 +205,12 @@ export function EpicDrawer({
 							/>
 						)}
 					</FormField>
-					<FormField id={`${id}-state`} label="State">
-						{(field) => (
-							<Select
-								{...field}
-								value={values.state}
-								onChange={(event) => {
-									draft.edit("state", event.target.value as EpicState);
-									void draft.commit();
-								}}
-								className="w-44"
-							>
-								{EPIC_STATES.map(({ value, label }) => (
-									<option
-										key={value}
-										value={value}
-										disabled={value === "done" && !canOfferDone(epic, progress)}
-									>
-										{label}
-									</option>
-								))}
-							</Select>
-						)}
-					</FormField>
+					<EpicStateField
+						id={id}
+						epic={epic}
+						openTasks={openTasks}
+						draft={draft}
+					/>
 					<EpicDates
 						id={id}
 						startDate={values.startDate}
