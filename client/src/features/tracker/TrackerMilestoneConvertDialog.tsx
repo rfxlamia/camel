@@ -35,16 +35,16 @@ export function TrackerMilestoneConvertDialog({
 	onClose,
 }: Props) {
 	const id = useId();
-	const [names, setNames] = useState(() =>
-		Object.fromEntries(milestones.map((m) => [m.id, m.name])),
-	);
+	// Only what the person typed, so a milestone that arrives later has its name.
+	const [names, setNames] = useState<Record<number, string>>({});
+	const nameOf = (m: TrackerMilestone) => names[m.id] ?? m.name;
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const savingRef = useRef(false);
 	const firstRef = useRef<HTMLInputElement>(null);
 
 	const clashes = nameClashes(
-		milestones.map((m) => ({ id: m.id, name: names[m.id] ?? "" })),
+		milestones.map((m) => ({ id: m.id, name: nameOf(m) })),
 		project.phases.map((phase) => phase.name),
 	);
 
@@ -57,7 +57,7 @@ export function TrackerMilestoneConvertDialog({
 			await api.convertTrackerMilestones(
 				workspaceId,
 				project.id,
-				milestones.map((m) => ({ id: m.id, name: (names[m.id] ?? "").trim() })),
+				milestones.map((m) => ({ id: m.id, name: nameOf(m).trim() })),
 			);
 			await onConverted();
 			onClose();
@@ -99,7 +99,7 @@ export function TrackerMilestoneConvertDialog({
 						label={`Phase name for ${m.name} (${dates(m)})`}
 						error={
 							clashes.has(m.id)
-								? (names[m.id] ?? "").trim() === ""
+								? nameOf(m).trim() === ""
 									? "Enter a name."
 									: "A phase already uses this name. Rename it."
 								: undefined
@@ -109,7 +109,7 @@ export function TrackerMilestoneConvertDialog({
 							<Input
 								{...field}
 								ref={index === 0 ? firstRef : undefined}
-								value={names[m.id] ?? ""}
+								value={nameOf(m)}
 								maxLength={200}
 								aria-invalid={clashes.has(m.id) || undefined}
 								onChange={(event) =>
