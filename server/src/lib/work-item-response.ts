@@ -10,8 +10,8 @@ import { loadEstimatesForItems } from "./work-item-estimates.js";
 import {
 	type BoardWorkItemRow,
 	type MergedWorkItemRow,
-	serializeBoardWorkItem,
 	serializeMergedWorkItem,
+	serializeWorkItem,
 } from "./work-item-serializers.js";
 import { subtaskSelection } from "./work-item-subtasks.js";
 
@@ -19,9 +19,8 @@ export {
 	type BoardWorkItemRow,
 	legacyTrackerItemResponse,
 	type MergedWorkItemRow,
-	serializeBoardWorkItem,
 	serializeMergedWorkItem,
-	serializeTrackerWorkItem,
+	serializeWorkItem,
 	type TrackerItemRow,
 	type WorkItemSource,
 } from "./work-item-serializers.js";
@@ -160,7 +159,7 @@ export async function hydrateBoardWorkItems(
 		loadCardLabelsForCards(dbExec, ids),
 	]);
 	return rows.map((row) =>
-		serializeBoardWorkItem(
+		serializeWorkItem(
 			row,
 			prefix,
 			assigneesByCard.get(row.id) ?? [],

@@ -209,20 +209,12 @@ export function serializeWorkItem(
 	};
 }
 
-export const serializeBoardWorkItem = serializeWorkItem;
-export const serializeTrackerWorkItem = serializeWorkItem;
-
 export function legacyTrackerItemResponse(
 	item: Record<string, unknown>,
 	canonical: boolean,
 ): Record<string, unknown> {
-	if (canonical) return item;
-	if (item.source === "board")
-		return {
-			...item,
-			endDate:
-				typeof item.dueDate === "string" ? formatDateOnly(item.dueDate) : null,
-		};
+	// Only legacy column-less mutations omitted source. Remove with #664 increment 5.
+	if (canonical || item.columnId != null) return item;
 	const { source: _source, ...legacy } = item;
 	return legacy;
 }
@@ -249,9 +241,7 @@ export function serializeMergedWorkItem(
 	labels: VocabularyRow[] = [],
 ) {
 	return serializeWorkItem(
-		row.column_id == null
-			? { ...row, position: row.plan_position }
-			: { ...row, column_id: row.column_id },
+		row.column_id == null ? { ...row, position: row.plan_position } : row,
 		prefix,
 		assignees,
 		labels,

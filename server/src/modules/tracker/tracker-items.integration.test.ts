@@ -244,7 +244,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker items CRUD", () => {
 			expect(r.body).toMatchObject({
 				source: "board",
 				dueDate: "2027-01-02",
-				endDate: null,
+				endDate: "2027-01-02",
 			});
 		const list = await request(app).get(base).expect(200);
 		expect(list.body).toContainEqual(

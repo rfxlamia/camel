@@ -201,6 +201,10 @@ itRun("My Work on the merged table", () => {
 
 	// Cycle 1 — list and detail.
 	it("lists merged items once with source derived from column_id", async () => {
+		await pool.query(
+			"UPDATE cards SET end_date='2026-12-29' WHERE workspace_id=$1",
+			[WS],
+		);
 		const res = await request(app).get(`/api/my-work?scope=active`);
 		expect(res.status).toBe(200);
 		const items = (res.body.items as Listed[]).filter(
@@ -212,6 +216,14 @@ itRun("My Work on the merged table", () => {
 			{ workspaceId: WS, source: "board", key: "ME-1" },
 			{ workspaceId: WS, source: "tracker", key: "ME-2" },
 		]);
+		for (const item of items) {
+			expect(item).toMatchObject({
+				source: item.identity.source,
+				endDate: "2026-12-29",
+				dueDate: "2026-12-29",
+				columnId: item.identity.source === "board" ? expect.any(Number) : null,
+			});
+		}
 		const tracker = items.find((i) => i.identity.source === "tracker")!;
 		expect(tracker.id).toBe(ids.trackerId);
 		expect(tracker.assignees.map((a) => a.id).sort()).toEqual([ALICE, BOB]);

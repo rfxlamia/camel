@@ -1,13 +1,8 @@
 import type { MyWorkDoneTargetInputs } from "../../core/my-work-done-target.js";
 import { resolveMyWorkDoneTarget } from "../../core/my-work-done-target.js";
 import { derivePrefix } from "../../core/tracker-key.js";
-import type { CardAssignee } from "../../lib/card-assignees.js";
-import type { TrackerItemAssignee } from "../../lib/tracker-assignees.js";
 import type { VocabularyRow } from "../../lib/vocabulary-response.js";
-import {
-	serializeBoardWorkItem,
-	serializeTrackerWorkItem,
-} from "../../lib/work-item-response.js";
+import { serializeWorkItem } from "../../lib/work-item-response.js";
 import type {
 	MyWorkAssignee,
 	MyWorkBoardRow,
@@ -177,21 +172,7 @@ export function serializeMyWorkCandidate(
 	const row = candidate.row;
 	const assignees = asAssignees(hydration.assignees ?? row.assignees ?? []);
 	const labels = asLabels(hydration.labels ?? row.labels ?? []);
-	const base =
-		candidate.source === "tracker"
-			? serializeTrackerWorkItem(
-					candidate.row,
-					prefix,
-					assignees as TrackerItemAssignee[],
-					labels,
-				)
-			: serializeBoardWorkItem(
-					candidate.row,
-					prefix,
-					assignees as CardAssignee[],
-					labels,
-				);
-
+	const base = serializeWorkItem(row, prefix, assignees, labels);
 	const key = String(base.key);
 	const category = statusFields(row);
 	const doneCapability = myWorkDoneCapability(
