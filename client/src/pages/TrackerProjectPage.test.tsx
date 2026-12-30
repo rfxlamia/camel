@@ -2082,7 +2082,10 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 		mockListWorkItems.mockResolvedValue([]);
 		mockListTrackerProjects.mockResolvedValue([{ ...project, phases: [] }]);
 		open("/projects/1?view=timeline&epic=41");
-		await filterField();
+		// Until the Epics are loaded, the page can't know this one is Done.
+		await waitFor(async () =>
+			expect((await filterField()).title).toBe("Dark theme"),
+		);
 		fireEvent.click(await screen.findByRole("button", { name: "Add task" }));
 		fireEvent.change(
 			await screen.findByRole("combobox", { name: "Item title" }),
@@ -3840,8 +3843,11 @@ describe("TrackerProjectPage project settings", () => {
 			);
 			expect(mockRemoveManager).toHaveBeenCalledWith(7, 1, 13);
 			expect(options(dialog)).toContain("Budi (@budi.k)");
-			expect(document.activeElement).toBe(
-				dialog.getByRole("button", { name: "Close" }),
+			// The dialog moves the focus in an effect, after the status shows.
+			await waitFor(() =>
+				expect(document.activeElement).toBe(
+					dialog.getByRole("button", { name: "Close" }),
+				),
 			);
 		});
 

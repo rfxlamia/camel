@@ -35,17 +35,16 @@ const ms = (id: number, name: string, startDate: string, endDate = startDate) =>
 const onConverted = vi.fn().mockResolvedValue(undefined);
 const onClose = vi.fn();
 
-function open(milestones: TrackerMilestone[]) {
-	render(
-		<TrackerMilestoneConvertDialog
-			workspaceId={7}
-			project={project}
-			milestones={milestones}
-			onConverted={onConverted}
-			onClose={onClose}
-		/>,
-	);
-}
+const dialog = (milestones: TrackerMilestone[]) => (
+	<TrackerMilestoneConvertDialog
+		workspaceId={7}
+		project={project}
+		milestones={milestones}
+		onConverted={onConverted}
+		onClose={onClose}
+	/>
+);
+const open = (milestones: TrackerMilestone[]) => render(dialog(milestones));
 const field = (name: RegExp) => screen.getByLabelText(name) as HTMLInputElement;
 const submit = () =>
 	fireEvent.click(screen.getByRole("button", { name: "Convert to phases" }));
@@ -116,5 +115,34 @@ describe("TrackerMilestoneConvertDialog (#408)", () => {
 		);
 		expect(onClose).not.toHaveBeenCalled();
 		expect(onConverted).not.toHaveBeenCalled();
+	});
+
+	it("names a milestone that arrives while open and keeps earlier edits (#539)", async () => {
+		convertTrackerMilestones.mockResolvedValue({ phases: [] });
+		const launch = ms(1, "Launch", "2026-12-08");
+		const { rerender } = open([launch]);
+		fireEvent.change(field(/Phase name for Launch/), {
+			target: { value: "Launch week" },
+		});
+
+		rerender(dialog([launch, ms(2, "GA", "2026-12-18")]));
+		expect(field(/Phase name for GA/).value).toBe("GA");
+		expect(screen.queryByText("Enter a name.")).toBeNull();
+		expect(field(/Phase name for Launch/).value).toBe("Launch week");
+
+		submit();
+		await waitFor(() =>
+			expect(convertTrackerMilestones).toHaveBeenCalledWith(7, 3, [
+				{ id: 1, name: "Launch week" },
+				{ id: 2, name: "GA" },
+			]),
+		);
+	});
+
+	it("asks for a name when the person clears one", () => {
+		open([ms(1, "Launch", "2026-12-08")]);
+		fireEvent.change(field(/Phase name for Launch/), { target: { value: "" } });
+		expect(field(/Phase name for Launch/).value).toBe("");
+		expect(screen.getByText("Enter a name.")).toBeTruthy();
 	});
 });
