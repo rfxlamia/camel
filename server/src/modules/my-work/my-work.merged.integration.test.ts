@@ -235,6 +235,16 @@ itRun("My Work on the merged table", () => {
 	});
 
 	it("shares the canonical payload across My Work, Board and legacy reads", async () => {
+		const subtask = await pool.query<{ id: number }>(
+			`INSERT INTO cards(workspace_id,column_id,status_id,key_number,title,position,item_type,parent_id)
+			 SELECT workspace_id,column_id,status_id,4,'Subtask',2048,'subtask',id FROM cards WHERE id=$1 RETURNING id`,
+			[ids.boardId],
+		);
+		const subtaskId = subtask.rows[0]!.id;
+		await pool.query(
+			"INSERT INTO card_assignees(card_id,user_id) VALUES ($1,$2)",
+			[subtaskId, ALICE],
+		);
 		await pool.query(
 			"UPDATE cards SET end_date='2026-12-30', updated_at='2026-12-20T12:00:00Z' WHERE workspace_id=$1",
 			[WS],
@@ -246,6 +256,7 @@ itRun("My Work on the merged table", () => {
 		for (const [key, id] of [
 			["ME-1", ids.boardId],
 			["ME-2", ids.trackerId],
+			["ME-4", subtaskId],
 		] as const) {
 			const detail = await request(app)
 				.get(`${base}/work-items/${key}`)
@@ -261,13 +272,14 @@ itRun("My Work on the merged table", () => {
 				updatedAt: "2026-12-20T12:00:00.000Z",
 				endDate: "2026-12-30",
 				dueDate: "2026-12-30",
-				source: id === ids.boardId ? "board" : "tracker",
+				source: id === ids.trackerId ? "tracker" : "board",
+				itemType: id === subtaskId ? "subtask" : "task",
 			});
 			expect(
 				list.body.items.find((item: Listed) => item.id === id),
 			).toMatchObject(core);
 			const card = await request(app).get(`${base}/cards/${id}`);
-			if (id === ids.boardId) {
+			if (id !== ids.trackerId) {
 				expect(card.status).toBe(200);
 				expect(card.body).toMatchObject(core);
 			} else {

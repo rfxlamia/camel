@@ -126,8 +126,8 @@ function toIso(value: Date | string | null): string | null {
 }
 
 export function computeCardUpdatedAt(row: {
-	done_at: Date | string | null;
-	started_at: Date | string | null;
+	done_at?: Date | string | null;
+	started_at?: Date | string | null;
 	created_at: Date | string;
 }): string {
 	const updatedAt = row.done_at ?? row.started_at ?? row.created_at;
@@ -196,9 +196,7 @@ export function serializeWorkItem(
 		assignees,
 		version: row.version,
 		createdAt: toIso(row.created_at),
-		updatedAt: toIso(
-			row.updated_at ?? row.done_at ?? row.started_at ?? row.created_at,
-		),
+		updatedAt: toIso(row.updated_at ?? null) ?? computeCardUpdatedAt(row),
 		checklist: checklistCounts(row),
 		...serializeSubtaskFields(row, prefix),
 		columnId,
