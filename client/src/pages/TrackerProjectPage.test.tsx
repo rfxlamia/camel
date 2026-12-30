@@ -1217,23 +1217,23 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 		).toBeTruthy();
 	});
 
-	it("saves an undated board card with dueDate and rolls back on failure", async () => {
+	it("saves an undated board card by key with endDate and rolls back on failure", async () => {
 		const task = {
 			...projectItem({ id: 1, title: "Survey" }),
 			source: "board",
 			dueDate: null,
 		};
 		mockListWorkItems.mockResolvedValue([task]);
-		apiMock.updateCard.mockRejectedValueOnce(new Error("offline"));
+		mockUpdateWorkItem.mockRejectedValueOnce(new Error("offline"));
 		render(<TrackerProjectPage />, ["/projects/1?view=timeline"]);
 		const row = await screen.findByRole("button", { name: /Schedule CA-1/ });
 		for (const key of ["Home", "Enter", "Enter"])
 			fireEvent.keyDown(row, { key });
 		await waitFor(() =>
-			expect(apiMock.updateCard).toHaveBeenCalledWith(7, 1, {
+			expect(mockUpdateWorkItem).toHaveBeenCalledWith(7, "CA-1", {
 				version: 1,
 				startDate: "2026-12-07",
-				dueDate: "2026-12-07",
+				endDate: "2026-12-07",
 			}),
 		);
 		expect(
