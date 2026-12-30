@@ -1,20 +1,23 @@
 import { Search } from "lucide-react";
-import type { MyWorkScope, MyWorkWorkspace } from "../../shared/myWorkTypes";
+import type {
+	MyWorkLocation,
+	MyWorkScope,
+	MyWorkWorkspace,
+} from "../../shared/myWorkTypes";
 import { Input, Select } from "../../shared/ui";
-import type { WorkItemSource } from "../../types";
 
 export interface MyWorkToolbarProps {
 	scope: MyWorkScope;
 	q: string;
 	workspaceId: number | "";
-	source: WorkItemSource | "";
+	source: MyWorkLocation | "";
 	workspaces: MyWorkWorkspace[];
 	activeCount?: number;
 	allCount?: number;
 	onScopeChange: (scope: MyWorkScope) => void;
 	onQueryChange: (query: string) => void;
 	onWorkspaceChange: (workspaceId: number | "") => void;
-	onSourceChange: (source: WorkItemSource | "") => void;
+	onSourceChange: (source: MyWorkLocation | "") => void;
 }
 
 /** Visible text lives in each control's aria-label; the wrapping label stays for click targeting. */
@@ -133,8 +136,8 @@ function SourceFilter({
 	source,
 	onSourceChange,
 }: {
-	source: WorkItemSource | "";
-	onSourceChange: (source: WorkItemSource | "") => void;
+	source: MyWorkLocation | "";
+	onSourceChange: (source: MyWorkLocation | "") => void;
 }) {
 	return (
 		<label className={LABEL_CLASS}>
@@ -143,7 +146,7 @@ function SourceFilter({
 				variant="toolbar"
 				value={source}
 				onChange={(event) =>
-					onSourceChange(event.target.value as WorkItemSource | "")
+					onSourceChange(event.target.value as MyWorkLocation | "")
 				}
 				className="min-w-28"
 				aria-label="Filter by source"
@@ -165,9 +168,9 @@ function FilterControls({
 }: {
 	workspaceId: number | "";
 	workspaces: MyWorkWorkspace[];
-	source: WorkItemSource | "";
+	source: MyWorkLocation | "";
 	onWorkspaceChange: (workspaceId: number | "") => void;
-	onSourceChange: (source: WorkItemSource | "") => void;
+	onSourceChange: (source: MyWorkLocation | "") => void;
 }) {
 	return (
 		<div className="flex min-w-0 flex-wrap items-center gap-2">

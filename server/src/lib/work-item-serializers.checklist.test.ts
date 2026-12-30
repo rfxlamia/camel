@@ -56,7 +56,6 @@ describe("work item checklist counts (#237)", () => {
 			),
 		).toMatchObject({
 			itemType: "subtask",
-			source: "board",
 			columnId: 3,
 			columnName: "Done",
 			dueDate: "2026-12-03",

@@ -351,10 +351,10 @@ after(async () => {
 	}
 	const mine = [project, plain].filter(Boolean).map(({ id }) => id);
 	const items = (await attempt(() => call("GET", "/work-items", 200))) ?? [];
-	for (const { id, key, source, projectId } of items)
+	for (const { id, key, columnId, projectId } of items)
 		if (mine.includes(projectId))
 			await attempt(() =>
-				source === "board"
+				columnId != null
 					? call("DELETE", `/cards/${id}`, 204)
 					: call("DELETE", `/work-items/${key}`, 204),
 			);

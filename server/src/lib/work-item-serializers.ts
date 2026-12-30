@@ -15,8 +15,6 @@ import {
 	serializeSubtaskFields,
 } from "./work-item-subtasks.js";
 
-export type WorkItemSource = "board" | "tracker";
-
 export type TrackerItemRow = {
 	id: number;
 	item_type?: "task" | "epic" | "subtask";
@@ -219,7 +217,6 @@ export type MergedWorkItemRow = Omit<
 	completed_at: Date | null;
 };
 
-/** `source` is "tracker" when column_id is NULL, otherwise "board". */
 export function serializeMergedWorkItem(
 	row: MergedWorkItemRow,
 	prefix: string,

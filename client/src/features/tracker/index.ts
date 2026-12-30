@@ -115,7 +115,6 @@ export type {
 	TrackerVocabulary,
 	TrackerVocabularyKind,
 	WorkItem,
-	WorkItemSource,
 } from "./trackerTypes";
 export type { UnifiedListCatalogs } from "./UnifiedListMetadata";
 export { UnifiedListRow } from "./UnifiedListRow";

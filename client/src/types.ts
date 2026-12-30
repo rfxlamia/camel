@@ -64,7 +64,6 @@ export type {
 	TrackerVocabulary,
 	TrackerVocabularyKind,
 	WorkItem,
-	WorkItemSource,
 } from "./features/tracker";
 export type {
 	SwitchConfirmState,

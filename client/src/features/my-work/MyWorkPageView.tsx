@@ -1,6 +1,9 @@
-import type { MyWorkItem, MyWorkWorkspace } from "../../shared/myWorkTypes";
+import type {
+	MyWorkItem,
+	MyWorkLocation,
+	MyWorkWorkspace,
+} from "../../shared/myWorkTypes";
 import { useWorkspace } from "../../shared/WorkspaceContext";
-import type { WorkItemSource } from "../../types";
 import MyWorkDetailSheet from "./MyWorkDetailSheet";
 import MyWorkHeader from "./MyWorkHeader";
 import MyWorkList from "./MyWorkList";
@@ -102,7 +105,7 @@ export function MyWorkPageView(props: MyWorkPageViewProps) {
 						onScopeChange={(scope) => updateView({ scope })}
 						onQueryChange={(q) => updateView({ q })}
 						onWorkspaceChange={(workspaceId) => updateView({ workspaceId })}
-						onSourceChange={(source: WorkItemSource | "") =>
+						onSourceChange={(source: MyWorkLocation | "") =>
 							updateView({ source })
 						}
 					/>

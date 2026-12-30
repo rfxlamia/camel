@@ -79,8 +79,6 @@ export interface SubtaskParent {
 	title: string;
 }
 
-export type WorkItemSource = "board" | "tracker";
-
 /** One assignee's time for an item; null is unknown, which is not 0. */
 export interface EstimatePerson {
 	id: number;

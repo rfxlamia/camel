@@ -21,7 +21,6 @@ export {
 	serializeMergedWorkItem,
 	serializeWorkItem,
 	type TrackerItemRow,
-	type WorkItemSource,
 } from "./work-item-serializers.js";
 
 export function selectBoardWorkItemRows(dbExec: DBExecutor) {

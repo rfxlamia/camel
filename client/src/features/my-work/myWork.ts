@@ -2,9 +2,9 @@ import type {
 	MyWorkDetailResponse,
 	MyWorkListRequest,
 	MyWorkListResponse,
+	MyWorkLocation,
 	MyWorkMarkDoneResponse,
 } from "../../shared/myWorkTypes";
-import type { WorkItemSource } from "../../types";
 
 export type MyWorkRequest = <T>(path: string, init?: RequestInit) => Promise<T>;
 
@@ -27,7 +27,7 @@ function boundedMaxPages(value: number | undefined): number {
 
 function myWorkItemPath(
 	workspaceId: number,
-	source: WorkItemSource,
+	source: MyWorkLocation,
 	key: string,
 ): string {
 	return `/my-work/${workspaceId}/${encodeURIComponent(source)}/${encodeURIComponent(key)}`;
@@ -84,7 +84,7 @@ export function createMyWorkApi(request: MyWorkRequest) {
 	return {
 		listMyWork,
 		listActiveMyWorkCandidates,
-		getMyWorkItem: (workspaceId: number, source: WorkItemSource, key: string) =>
+		getMyWorkItem: (workspaceId: number, source: MyWorkLocation, key: string) =>
 			request<MyWorkDetailResponse>(myWorkItemPath(workspaceId, source, key)),
 		markMyWorkDone: (workspaceId: number, key: string, version: number) =>
 			request<MyWorkMarkDoneResponse>(

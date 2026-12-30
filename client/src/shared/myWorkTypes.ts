@@ -1,12 +1,13 @@
-import type { TrackerStatusCategory, WorkItem, WorkItemSource } from "../types";
+import type { TrackerStatusCategory, WorkItem } from "../types";
 
+export type MyWorkLocation = "board" | "tracker";
 export type MyWorkScope = "active" | "all";
 
 export interface MyWorkListRequest {
 	scope?: MyWorkScope;
 	q?: string;
 	workspaceId?: number | "";
-	source?: WorkItemSource | "";
+	source?: MyWorkLocation | "";
 	cursor?: string | null;
 	limit?: number | "";
 }
