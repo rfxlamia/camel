@@ -443,6 +443,31 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("unified work item list", () => {
 		});
 	});
 
+	it("edits Board fields by key through the card writer", async () => {
+		const base = `/api/workspaces/${WORKSPACE_ID}`;
+		const { body: card } = await request(app)
+			.post(base + "/cards")
+			.send({ columnId: inboxColumnId, title: "Original" })
+			.expect(201);
+		const path = base + "/work-items/" + card.key;
+		await request(app)
+			.patch(path)
+			.send({ endDate: null, dueDate: "2027-01-02", version: 1 })
+			.expect(400);
+		const { body } = await request(app)
+			.patch(path)
+			.send({ title: "Changed", endDate: "2027-01-02", version: 1 })
+			.expect(200);
+		expect(body).toMatchObject({
+			id: card.id,
+			key: card.key,
+			title: "Changed",
+			version: 2,
+			dueDate: "2027-01-02",
+			endDate: "2027-01-02",
+		});
+	});
+
 	it("rejects non-status PATCH on board items via tracker API", async () => {
 		const createRes = await request(app)
 			.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
