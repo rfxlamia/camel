@@ -184,7 +184,8 @@ test("the picker marks In Progress as current, and Done takes the row off Active
 		page.waitForResponse(
 			(res) =>
 				res.request().method() === "POST" &&
-				new URL(res.url()).pathname.endsWith(`/board/${cardKey}/done`),
+				new URL(res.url()).pathname ===
+					`/api/my-work/${workspaceId}/${encodeURIComponent(cardKey)}/done`,
 		),
 		choice("Done").click(),
 	]);
