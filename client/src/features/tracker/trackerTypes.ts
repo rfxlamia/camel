@@ -146,6 +146,14 @@ export interface TrackerEpic {
 	title: string;
 	description: string;
 	state: EpicState;
+	/** `YYYY-MM-DD`, or null while not planned (#633). */
+	startDate: string | null;
+	targetDate: string | null;
+	/** Set when the Epic is Done; the reason only if Tasks were still open. */
+	completedOn: string | null;
+	completionReason: string | null;
+	/** Saved order in the project; null before the server placed it. */
+	position: number | null;
 	version: number;
 	createdAt: string;
 	updatedAt: string;

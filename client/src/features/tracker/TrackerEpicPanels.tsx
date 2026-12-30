@@ -3,7 +3,7 @@ import { api } from "../../api";
 import { useShowToast } from "../../shared/ToastContext";
 import { EpicDrawer } from "./EpicDrawer";
 import { EpicManager } from "./EpicManager";
-import { versionedSaveError } from "./projectSaveError";
+import { isVersionConflict, versionedSaveError } from "./projectSaveError";
 import { type EpicDraft, TrackerEpicDialog } from "./TrackerEpicDialog";
 import type {
 	TrackerEpic,
@@ -116,6 +116,29 @@ export function TrackerEpicPanels({
 		await onReload();
 	};
 
+	const reorderEpic = async (
+		epic: TrackerEpic,
+		afterEpicId: number | null,
+		version: number,
+	) => {
+		try {
+			await change(() =>
+				api.updateTrackerEpic(workspaceId, epic.id, { version, afterEpicId }),
+			);
+		} catch (err) {
+			showToast(
+				isVersionConflict(err)
+					? "Someone else changed this Epic first. The list shows the latest order."
+					: versionedSaveError(
+							err,
+							"Couldn't move the Epic.",
+							"Someone else changed this Epic first. The list shows the latest order.",
+						),
+				"error",
+			);
+		}
+	};
+
 	const close = () => onPanel(null);
 	return (
 		<>
@@ -155,6 +178,8 @@ export function TrackerEpicPanels({
 							? () => onPanel({ kind: "manage", focusId: shown.id })
 							: undefined
 					}
+					siblings={epics.epics}
+					onReorder={(after, version) => reorderEpic(shown, after, version)}
 					save={(changes, version) =>
 						change(() =>
 							api.updateTrackerEpic(workspaceId, shown.id, {

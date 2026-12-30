@@ -87,6 +87,9 @@ export async function reopenEpic(
 		.updateTable("cards")
 		.set({
 			status_id: await statusIdForEpicState(trx, workspaceId, "in_progress"),
+			// Reopened, so it is no longer completed (#633).
+			completed_on: null,
+			completion_reason: null,
 			version: sql`version + 1`,
 			updated_at: sql`now()`,
 		})
@@ -98,7 +101,7 @@ export async function reopenEpic(
 		workspaceId,
 		"tracker_epic_updated",
 		{ ...epic, projectId },
-		{ changed: ["state"], from: "done", to: "in_progress" },
+		{ changed: ["state"], from: "done", to: "in_progress", reopened: true },
 	);
 	return { ...epic, placed: false, moved: false };
 }

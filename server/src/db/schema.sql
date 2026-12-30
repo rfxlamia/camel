@@ -1334,6 +1334,37 @@ BEGIN
   END IF;
 END $cards_epic_checks$;
 
+-- Epic schedule (#633): start and target date reuse start_date and end_date.
+-- Completion date and reason exist only on Epics.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS completed_on DATE;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS completion_reason TEXT;
+-- Manual order of a project's Epics (#633); NULL until the backfill places it.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS epic_position DOUBLE PRECISION;
+DO $cards_epic_schedule$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_epic_completion_shape'
+  ) THEN
+    ALTER TABLE cards ADD CONSTRAINT cards_epic_completion_shape CHECK (
+      (item_type = 'epic' OR (completed_on IS NULL AND completion_reason IS NULL))
+      AND (completed_on IS NOT NULL OR completion_reason IS NULL)
+    );
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_epic_position_shape'
+  ) THEN
+    -- A conversion clears it when an Epic becomes another type.
+    ALTER TABLE cards ADD CONSTRAINT cards_epic_position_shape CHECK (
+      item_type = 'epic' OR epic_position IS NULL
+    );
+  END IF;
+  -- Tasks may carry inverted dates and convert to Epics, so the API alone
+  -- keeps an Epic's start before its target.
+  ALTER TABLE cards DROP CONSTRAINT IF EXISTS cards_epic_date_order;
+END $cards_epic_schedule$;
+
 -- Sprints (#409): a Task's current sprint, and its order on Planning in that
 -- sprint or, without one, in "No sprint". Subtasks read both from their Task.
 ALTER TABLE cards ADD COLUMN IF NOT EXISTS sprint_id INTEGER
@@ -1539,9 +1570,14 @@ BEGIN
       OR NEW.epic_id IS DISTINCT FROM OLD.epic_id
       OR NEW.project_id IS DISTINCT FROM OLD.project_id
       OR NEW.workspace_id <> OLD.workspace_id;
+    -- A Task that was already open may stay open in a Done epic (#633), so a
+    -- change of status counts only when it leaves a finished one. A Task
+    -- restored from the trash returns to the Epic it was in, so it counts
+    -- no more.
     check_open := check_link
-      OR NEW.status_id IS DISTINCT FROM OLD.status_id
-      OR (NEW.deleted_at IS NULL AND OLD.deleted_at IS NOT NULL);
+      OR (NEW.status_id IS DISTINCT FROM OLD.status_id AND COALESCE((
+            SELECT st.category IN ('completed', 'canceled')
+            FROM tracker_vocabularies AS st WHERE st.id = OLD.status_id), false));
   END IF;
   -- Finished work may stay in, join or leave a Done epic. A canceled Task that
   -- joins still brings its open Subtasks; its row lock keeps others out.
@@ -1726,8 +1762,11 @@ BEGIN
     RAISE EXCEPTION 'task % is done and cannot hold an open subtask', NEW.parent_id
       USING ERRCODE = 'check_violation', CONSTRAINT = 'cards_done_task';
   END IF;
-  -- Only below a canceled Task: an open one cannot be in a Done Epic.
-  IF opens AND parent.epic_id IS NOT NULL THEN
+  -- Only below a canceled Task: an open one may be in a Done Epic (#633).
+  IF opens AND parent.epic_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM tracker_vocabularies AS st
+    WHERE st.id = parent.status_id AND st.category = 'canceled'
+  ) THEN
     SELECT e.status_id INTO epic_status_id
     FROM cards AS e WHERE e.id = parent.epic_id FOR SHARE;
     IF EXISTS (
@@ -2624,10 +2663,13 @@ LANGUAGE plpgsql AS $cards_check_archived$
 BEGIN
   IF pg_trigger_depth() > 1 THEN RETURN NEW; END IF;
   IF TG_OP = 'UPDATE' THEN
-    -- The purge blanks deleted cards, and a full column is spaced out again.
+    -- The purge blanks deleted cards, and a full column or the Epics of a project
+    -- are spaced out again.
     IF (OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS NOT NULL)
        OR (NEW.position IS DISTINCT FROM OLD.position
-           AND to_jsonb(NEW) - 'position' = to_jsonb(OLD) - 'position') THEN
+           AND to_jsonb(NEW) - 'position' = to_jsonb(OLD) - 'position')
+       OR (NEW.epic_position IS DISTINCT FROM OLD.epic_position
+           AND to_jsonb(NEW) - 'epic_position' = to_jsonb(OLD) - 'epic_position') THEN
       RETURN NEW;
     END IF;
     PERFORM refuse_archived(COALESCE(OLD.project_id,
@@ -2645,6 +2687,16 @@ DROP TRIGGER IF EXISTS cards_check_archived ON cards;
 CREATE TRIGGER cards_check_archived
   BEFORE INSERT OR UPDATE ON cards
   FOR EACH ROW EXECUTE FUNCTION cards_check_archived();
+
+-- Place Epics that have no order yet, by key within their project (#633). It
+-- follows the archive check above, which lets an `epic_position`-only write pass.
+UPDATE cards AS e SET epic_position = r.slot * 1024
+FROM (
+  SELECT id, row_number() OVER (
+    PARTITION BY project_id ORDER BY key_number, id) AS slot
+  FROM cards WHERE item_type = 'epic'
+) AS r
+WHERE e.id = r.id AND e.epic_position IS NULL;
 
 -- What belongs to a card. The parts of a deleted card are left to the purge.
 CREATE OR REPLACE FUNCTION card_part_check_archived() RETURNS trigger

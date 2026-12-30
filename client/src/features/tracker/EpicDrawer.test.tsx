@@ -43,6 +43,8 @@ vi.mock("../../shared/workItemPrompts", async (original) => ({
 }));
 
 const save = vi.fn<SaveEpic>();
+const reorder =
+	vi.fn<(after: number | null, version: number) => Promise<void>>();
 const onAddTask = vi.fn();
 const onMove = vi.fn();
 const projects: TrackerProject[] = [
@@ -66,6 +68,7 @@ const task = (id: number, done = false): WorkItem =>
 	});
 
 let stored: TrackerEpic;
+let siblings: TrackerEpic[] = [];
 const offline = () => new Error("offline");
 
 function Harness({ items = [] }: { items?: WorkItem[] }) {
@@ -96,6 +99,8 @@ function Harness({ items = [] }: { items?: WorkItem[] }) {
 					showEstimates={false}
 					onAddTask={onAddTask}
 					onMove={onMove}
+					siblings={siblings}
+					onReorder={reorder}
 					onShowInPlanning={vi.fn()}
 					save={async (changes, version) => {
 						try {
@@ -142,7 +147,13 @@ const question = () =>
 
 beforeEach(() => {
 	stored = makeEpic({ id: 40, title: "Checkout", description: "Old text" });
+	siblings = [
+		makeEpic({ id: 39, title: "First" }),
+		stored,
+		makeEpic({ id: 41, title: "Third" }),
+	];
 	vi.clearAllMocks();
+	reorder.mockReset().mockResolvedValue(undefined);
 	save.mockReset();
 	save.mockImplementation(async (changes, version) => {
 		if (version !== stored.version)
@@ -173,18 +184,19 @@ describe("EpicDrawer saving", () => {
 		);
 	});
 
-	it("saves the state when chosen, and offers Done only with a completed task", async () => {
+	it("saves the state when chosen, also Done when no task is open", async () => {
 		open();
-		const done = () =>
-			screen.getByRole("option", { name: "Done" }) as HTMLOptionElement;
-		expect(done().disabled).toBe(true);
 		fireEvent.change(state(), { target: { value: "in_progress" } });
 		await waitFor(() =>
 			expect(save).toHaveBeenCalledWith({ state: "in_progress" }, 1),
 		);
-		cleanup();
-		open({ items: [task(1, true)] });
-		expect(done().disabled).toBe(false);
+		fireEvent.change(state(), { target: { value: "done" } });
+		await waitFor(() =>
+			expect(save).toHaveBeenLastCalledWith({ state: "done" }, 2),
+		);
+		expect(
+			screen.queryByRole("region", { name: "Complete this epic" }),
+		).toBeNull();
 	});
 
 	it("keeps the text of a failed save and sends it again", async () => {
@@ -228,6 +240,234 @@ describe("EpicDrawer saving", () => {
 		type(" ");
 		fireEvent.blur(title());
 		await screen.findByText("Enter a title for this epic.");
+		expect(save).not.toHaveBeenCalled();
+	});
+});
+
+const startDate = () => screen.getByLabelText("Start date") as HTMLInputElement;
+const targetDate = () =>
+	screen.getByLabelText("Target date") as HTMLInputElement;
+
+describe("EpicDrawer schedule", () => {
+	it("saves a start and a target date, and clears one", async () => {
+		open();
+		fireEvent.change(startDate(), { target: { value: "2027-01-10" } });
+		await screen.findByText("All changes saved");
+		fireEvent.change(targetDate(), { target: { value: "2027-02-01" } });
+		await screen.findByText("All changes saved");
+		fireEvent.change(startDate(), { target: { value: "" } });
+		fireEvent.blur(startDate());
+		await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
+		await screen.findByText("All changes saved");
+		expect(save.mock.calls).toEqual([
+			[{ startDate: "2027-01-10" }, 1],
+			[{ targetDate: "2027-02-01" }, 2],
+			[{ startDate: null }, 3],
+		]);
+		expect(startDate().value).toBe("");
+		expect(targetDate().value).toBe("2027-02-01");
+	});
+
+	it("waits for the field to lose focus while a date is emptied, and saves other data untouched", async () => {
+		open();
+		fireEvent.change(startDate(), { target: { value: "2027-01-10" } });
+		await screen.findByText("All changes saved");
+		fireEvent.change(startDate(), { target: { value: "" } });
+		expect(save).toHaveBeenCalledTimes(1);
+		fireEvent.blur(startDate());
+		await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+		expect(save).toHaveBeenLastCalledWith({ startDate: null }, 2);
+		await screen.findByText("All changes saved");
+		expect(stored).toMatchObject({
+			title: "Checkout",
+			description: "Old text",
+		});
+	});
+
+	it("shows the server's reason for dates it refused and saves again after a fix", async () => {
+		save.mockRejectedValueOnce(
+			new ApiError("Start date must be on or before the target date.", 400),
+		);
+		open();
+		fireEvent.change(startDate(), { target: { value: "2027-03-02" } });
+		expect((await screen.findByRole("alert")).textContent).toMatch(
+			/Start date must be on or before the target date/,
+		);
+		expect(startDate().value).toBe("2027-03-02");
+		press("Try again");
+		await screen.findByText("All changes saved");
+		expect(stored.startDate).toBe("2027-03-02");
+	});
+
+	it("shows the position and moves the Epic one step earlier or later", async () => {
+		open();
+		screen.getByText("Position 2 of 3");
+		press("Move CA-40 earlier");
+		await waitFor(() => expect(reorder).toHaveBeenLastCalledWith(null, 1));
+		press("Move CA-40 later");
+		await waitFor(() => expect(reorder).toHaveBeenLastCalledWith(41, 1));
+	});
+
+	it("puts the Epic after the one two places up", async () => {
+		siblings = [
+			makeEpic({ id: 37 }),
+			makeEpic({ id: 38 }),
+			makeEpic({ id: 39 }),
+			stored,
+		];
+		open();
+		press("Move CA-40 earlier");
+		await waitFor(() => expect(reorder).toHaveBeenLastCalledWith(38, 1));
+	});
+
+	it("cannot move past the ends, and waits while a save is unsaved", () => {
+		siblings = [stored, makeEpic({ id: 41 })];
+		open();
+		const earlier = screen.getByRole("button", {
+			name: "Move CA-40 earlier",
+		}) as HTMLButtonElement;
+		expect(earlier.disabled).toBe(true);
+		type("Changed");
+		expect(
+			(
+				screen.getByRole("button", {
+					name: "Move CA-40 later",
+				}) as HTMLButtonElement
+			).disabled,
+		).toBe(true);
+	});
+
+	it("shows no order for an Epic that is alone", () => {
+		siblings = [stored];
+		open();
+		expect(screen.queryByText(/Position \d+ of/)).toBeNull();
+	});
+});
+
+const panel = () =>
+	screen.queryByRole("region", { name: "Complete this epic" });
+const reasonBox = () => screen.getByLabelText("Reason") as HTMLTextAreaElement;
+const withOpenTasks = { items: [task(1), task(2, true)] };
+
+describe("EpicDrawer completing", () => {
+	it("asks for a reason before Done when Tasks are open, and sends it with the state", async () => {
+		open(withOpenTasks);
+		fireEvent.change(state(), { target: { value: "done" } });
+		expect(panel()).not.toBeNull();
+		expect(save).not.toHaveBeenCalled();
+		const confirm = screen.getByRole("button", {
+			name: "Complete epic",
+		}) as HTMLButtonElement;
+		expect(confirm.disabled).toBe(true);
+		expect(document.activeElement).toBe(reasonBox());
+		fireEvent.change(reasonBox(), { target: { value: " Cut scope " } });
+		fireEvent.click(confirm);
+		await waitFor(() =>
+			expect(save).toHaveBeenCalledWith(
+				{ state: "done", reason: "Cut scope" },
+				1,
+			),
+		);
+		await waitFor(() => expect(panel()).toBeNull());
+		expect(stored.state).toBe("done");
+	});
+
+	it("closes on Cancel or Escape without closing the drawer or saving", () => {
+		open(withOpenTasks);
+		fireEvent.change(state(), { target: { value: "done" } });
+		fireEvent.change(reasonBox(), { target: { value: "Later" } });
+		fireEvent.keyDown(reasonBox(), { key: "Escape" });
+		expect(panel()).toBeNull();
+		screen.getByRole("dialog", { name: "CA-40" });
+		expect(document.activeElement).toBe(state());
+		fireEvent.change(state(), { target: { value: "done" } });
+		expect(reasonBox().value).toBe("");
+		press("Cancel");
+		expect(panel()).toBeNull();
+		expect(save).not.toHaveBeenCalled();
+	});
+
+	it("keeps the panel and the typed reason when the server refuses, and Complete epic retries", async () => {
+		save.mockRejectedValueOnce(
+			new ApiError("Reason is not accepted today.", 400),
+		);
+		open(withOpenTasks);
+		fireEvent.change(state(), { target: { value: "done" } });
+		fireEvent.change(reasonBox(), { target: { value: "Cut scope" } });
+		press("Complete epic");
+		expect(
+			(await screen.findAllByText(/Reason is not accepted today/)).length,
+		).toBeGreaterThan(0);
+		expect(panel()).not.toBeNull();
+		expect(reasonBox().value).toBe("Cut scope");
+		press("Complete epic");
+		await waitFor(() => expect(stored.state).toBe("done"));
+		expect(save).toHaveBeenLastCalledWith(
+			{ state: "done", reason: "Cut scope" },
+			1,
+		);
+	});
+
+	it("keeps state and reason after a failed connection, and Try again sends both", async () => {
+		save.mockRejectedValueOnce(offline());
+		open(withOpenTasks);
+		fireEvent.change(state(), { target: { value: "done" } });
+		fireEvent.change(reasonBox(), { target: { value: "Cut scope" } });
+		press("Complete epic");
+		await screen.findByRole("alert");
+		press("Try again");
+		await waitFor(() => expect(stored.state).toBe("done"));
+		expect(save.mock.calls).toEqual([
+			[{ state: "done", reason: "Cut scope" }, 1],
+			[{ state: "done", reason: "Cut scope" }, 1],
+		]);
+	});
+
+	it("opens the panel when the server wants a reason the page did not expect", async () => {
+		save.mockRejectedValueOnce(
+			new ApiError(
+				"This Epic has 1 open task. Give a reason to complete it.",
+				400,
+			),
+		);
+		open();
+		fireEvent.change(state(), { target: { value: "done" } });
+		await screen.findByRole("region", { name: "Complete this epic" });
+		fireEvent.change(reasonBox(), { target: { value: "Cut scope" } });
+		press("Complete epic");
+		await waitFor(() => expect(stored.state).toBe("done"));
+	});
+
+	it("completes a canceled Epic with no tasks at once", async () => {
+		stored = { ...stored, state: "canceled" };
+		open();
+		fireEvent.change(state(), { target: { value: "done" } });
+		await waitFor(() =>
+			expect(save).toHaveBeenCalledWith({ state: "done" }, 1),
+		);
+	});
+
+	it("shows when and why a Done Epic was completed, and nothing for an older one", () => {
+		stored = {
+			...stored,
+			state: "done",
+			completedOn: "2026-12-01",
+			completionReason: "Cut scope",
+		};
+		open();
+		screen.getByText(/Completed on .*Reason: Cut scope/);
+		cleanup();
+		stored = { ...stored, completedOn: null, completionReason: null };
+		open();
+		expect(screen.queryByText(/Completed on/)).toBeNull();
+	});
+
+	it("asks before the drawer closes over a typed reason", async () => {
+		open(withOpenTasks);
+		fireEvent.change(state(), { target: { value: "done" } });
+		fireEvent.change(reasonBox(), { target: { value: "Cut scope" } });
+		press("Close");
+		await question();
 		expect(save).not.toHaveBeenCalled();
 	});
 });
