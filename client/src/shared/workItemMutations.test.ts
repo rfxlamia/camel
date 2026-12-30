@@ -88,8 +88,8 @@ describe("workItemMutations", () => {
 		expect(updated.version).toBe(2);
 	});
 
-	it("routes board field updates to updateCard", async () => {
-		vi.mocked(api.updateCard).mockResolvedValue({
+	it("routes board field updates by key", async () => {
+		vi.mocked(api.updateWorkItem).mockResolvedValue({
 			...boardItem,
 			title: "updated",
 			version: 2,
@@ -101,7 +101,7 @@ describe("workItemMutations", () => {
 			version: 1,
 		});
 
-		expect(api.updateCard).toHaveBeenCalledWith(1, 7, {
+		expect(api.updateWorkItem).toHaveBeenCalledWith(1, "TE-9", {
 			title: "updated",
 			version: 1,
 		});
@@ -112,7 +112,7 @@ describe("workItemMutations", () => {
 
 	it("takes the status a move between workflows gave a card (#472)", async () => {
 		const done = { ...boardItem.status, id: 5, name: "Done", slot: "done" };
-		vi.mocked(api.updateCard).mockResolvedValue({
+		vi.mocked(api.updateWorkItem).mockResolvedValue({
 			...boardItem,
 			status: done,
 			version: 2,
@@ -126,22 +126,26 @@ describe("workItemMutations", () => {
 
 	it("sends the Epic of a board card and of an unplaced task (#475)", async () => {
 		const answer = { ...boardItem, epicId: 40, version: 2 };
-		vi.mocked(api.updateCard).mockResolvedValue(answer as never);
+
 		vi.mocked(api.updateWorkItem).mockResolvedValue(answer);
 		const patch = { epicId: 40, version: 1 };
 
 		const card = await updateWorkItem(1, boardItem, patch);
-		expect(api.updateCard).toHaveBeenLastCalledWith(1, 7, patch);
+		expect(api.updateWorkItem).toHaveBeenLastCalledWith(1, "TE-9", patch);
 		expect(card).toMatchObject({ epicId: 40, source: "board", columnId: 3 });
 
 		const unplaced: WorkItem = { ...boardItem, source: "tracker" };
+		vi.mocked(api.updateWorkItem).mockResolvedValue({
+			...answer,
+			source: "tracker",
+		});
 		const item = await updateWorkItem(1, unplaced, patch);
 		expect(api.updateWorkItem).toHaveBeenLastCalledWith(1, "TE-9", patch);
 		expect(item).toMatchObject({ epicId: 40, source: "tracker" });
 	});
 
-	it("forwards a board card's start and due dates to updateCard (#266)", async () => {
-		vi.mocked(api.updateCard).mockResolvedValue({
+	it("forwards a board card's start and due dates by key (#266)", async () => {
+		vi.mocked(api.updateWorkItem).mockResolvedValue({
 			...boardItem,
 			startDate: "2026-12-07",
 			dueDate: "2026-12-11",
@@ -154,9 +158,9 @@ describe("workItemMutations", () => {
 			version: 1,
 		});
 
-		expect(api.updateCard).toHaveBeenCalledWith(1, 7, {
+		expect(api.updateWorkItem).toHaveBeenCalledWith(1, "TE-9", {
 			startDate: "2026-12-07",
-			dueDate: "2026-12-11",
+			endDate: "2026-12-11",
 			version: 1,
 		});
 		expect(updated.startDate).toBe("2026-12-07");
@@ -172,14 +176,20 @@ describe("workItemMutations", () => {
 			endDate: "2026-12-20",
 			dueDate: "2026-12-20",
 		};
-		vi.mocked(api.updateCard).mockResolvedValue({
+		vi.mocked(api.updateWorkItem).mockResolvedValue({
 			...before,
+			endDate: dueDate,
 			dueDate,
 			version: 2,
 		} as never);
 		expect(
 			await updateWorkItem(1, before, { dueDate, version: 1 }),
 		).toMatchObject({ dueDate, endDate: dueDate });
+		expect(api.updateWorkItem).toHaveBeenLastCalledWith(1, "TE-9", {
+			endDate: dueDate,
+			version: 1,
+		});
+		expect(api.updateCard).not.toHaveBeenCalled();
 	});
 
 	it("routes board status changes through tracker PATCH", async () => {
