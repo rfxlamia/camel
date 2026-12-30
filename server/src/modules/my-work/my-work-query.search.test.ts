@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { listMyWorkBoardRows } from "./my-work-data-source-list.js";
+import { listMyWorkRows } from "./my-work-data-source-list.js";
 import { buildSearchPattern, escapeIlikePattern } from "./my-work-query.js";
 import {
 	ALICE,
 	ATLAS,
 	capturedDb,
-	isTrackerRowsQuery,
+	isWorkRowsQuery,
 } from "./my-work-test-support.js";
 
 describe("My Work search patterns", () => {
@@ -18,18 +18,19 @@ describe("My Work search patterns", () => {
 describe("My Work board search boundary", () => {
 	it("applies the All-scope query to board rows without a tracker shadow lookup", async () => {
 		const { executor, queries } = capturedDb();
-		await listMyWorkBoardRows(executor, {
+		await listMyWorkRows(executor, {
 			userId: ALICE.id,
+			source: "board",
 			workspaceIds: [ATLAS.id],
 			scope: "all",
 			q: "board-only-term",
 			limit: 10,
 		});
 
-		const boardQuery = queries.find(
-			(entry) =>
-				entry.sql.includes('from "cards"') && !isTrackerRowsQuery(entry.sql),
-		);
+		const listings = queries.filter((entry) => isWorkRowsQuery(entry.sql));
+		expect(listings).toHaveLength(1);
+		const [boardQuery] = listings;
+		expect(boardQuery?.sql).toContain('"c"."column_id" is not null');
 		expect(boardQuery).toBeDefined();
 		expect(boardQuery?.sql).not.toContain("tracker_item");
 		expect(boardQuery?.sql).not.toContain("shadow_ti");

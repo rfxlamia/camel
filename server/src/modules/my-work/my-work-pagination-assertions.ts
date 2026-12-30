@@ -10,7 +10,7 @@ import {
 } from "./my-work-response.js";
 import {
 	type CapturedQuery,
-	isTrackerRowsQuery,
+	isWorkRowsQuery,
 	NOW,
 	ORBIT,
 } from "./my-work-test-support.js";
@@ -71,9 +71,7 @@ export function expectOverdueQueries(
 	queries: CapturedQuery[],
 	firstCursor: MyWorkCursor | null,
 ): void {
-	const trackerQueries = queries.filter((entry) =>
-		isTrackerRowsQuery(entry.sql),
-	);
+	const trackerQueries = queries.filter((entry) => isWorkRowsQuery(entry.sql));
 	expect(trackerQueries).toHaveLength(2);
 	const firstQuery = trackerQueries[0]!;
 	const secondQuery = trackerQueries[1]!;
@@ -129,9 +127,7 @@ export function expectPrecisionCursors(pages: MyWorkListResponse[]): void {
 }
 
 export function expectPrecisionQueries(queries: CapturedQuery[]): void {
-	const trackerQueries = queries.filter((entry) =>
-		isTrackerRowsQuery(entry.sql),
-	);
+	const trackerQueries = queries.filter((entry) => isWorkRowsQuery(entry.sql));
 	expect(trackerQueries).toHaveLength(3);
 	const updatedExpression = `date_trunc('milliseconds', "c"."updated_at")`;
 	expect(trackerQueries[0]?.sql).toContain(`${updatedExpression} desc`);

@@ -5,8 +5,7 @@ import {
 } from "./my-work-data-source-detail.js";
 import {
 	listAuthorizedMyWorkspaces,
-	listMyWorkBoardRows,
-	listMyWorkTrackerRows,
+	listMyWorkRows,
 } from "./my-work-data-source-list.js";
 import type { MyWorkDataSource } from "./my-work-types.js";
 
@@ -20,8 +19,7 @@ export function createMyWorkDataSource(
 	return {
 		listAuthorizedWorkspaces: (userId) =>
 			listAuthorizedMyWorkspaces(executor, userId),
-		listTrackerRows: (input) => listMyWorkTrackerRows(executor, input),
-		listBoardRows: (input) => listMyWorkBoardRows(executor, input),
+		listRows: (input) => listMyWorkRows(executor, input),
 		getTrackerRow: (input) => getMyWorkTrackerRow(executor, input),
 		getBoardRow: (input) => getMyWorkBoardRow(executor, input),
 	};

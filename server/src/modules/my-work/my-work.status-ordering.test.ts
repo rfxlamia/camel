@@ -11,7 +11,7 @@ import {
 	ATLAS,
 	capturedDb,
 	hydrateRows,
-	isTrackerRowsQuery,
+	isWorkRowsQuery,
 	NOW,
 	ORBIT,
 	sourceDeps,
@@ -97,8 +97,8 @@ describe("My Work status and ordering boundary", () => {
 		const service = createMyWorkService({
 			executor,
 			listAuthorizedWorkspaces: vi.fn(async () => [ORBIT]),
-			listTrackerRows: source.listTrackerRows,
-			listBoardRows: vi.fn(async () => []),
+			listRows: source.listRows,
+
 			hydrateRows,
 		});
 
@@ -123,7 +123,7 @@ describe("My Work status and ordering boundary", () => {
 		expect(second.nextCursor).toBeNull();
 
 		const trackerQueries = queries.filter((entry) =>
-			isTrackerRowsQuery(entry.sql),
+			isWorkRowsQuery(entry.sql),
 		);
 		expect(trackerQueries).toHaveLength(2);
 		expect(trackerQueries[0]?.sql).toContain('"c"."key_number" asc');
@@ -143,11 +143,11 @@ describe("My Work status and ordering boundary", () => {
 			workspaceLocalDates: new Map([[ORBIT.id, "2026-09-11"]]),
 		};
 
-		await source.listTrackerRows({ ...common, scope: "active" });
-		await source.listTrackerRows({ ...common, scope: "all" });
+		await source.listRows({ ...common, scope: "active" });
+		await source.listRows({ ...common, scope: "all" });
 
 		const trackerQueries = queries.filter((entry) =>
-			isTrackerRowsQuery(entry.sql),
+			isWorkRowsQuery(entry.sql),
 		);
 		expect(trackerQueries).toHaveLength(2);
 		expect(trackerQueries[0]?.sql).not.toContain("ILIKE");
@@ -187,7 +187,7 @@ describe("My Work status and ordering boundary", () => {
 	it("keeps unknown non-null categories active at the SQL boundary", async () => {
 		const { executor, queries } = capturedDb();
 		const source = createMyWorkDataSource(executor);
-		await source.listTrackerRows({
+		await source.listRows({
 			userId: ALICE.id,
 			workspaceIds: [ORBIT.id],
 			q: "",
@@ -196,7 +196,7 @@ describe("My Work status and ordering boundary", () => {
 			workspaceLocalDates: new Map([[ORBIT.id, "2026-09-11"]]),
 		});
 
-		const query = queries.find((entry) => isTrackerRowsQuery(entry.sql));
+		const query = queries.find((entry) => isWorkRowsQuery(entry.sql));
 		expect(query).toBeDefined();
 		const sqlText = query?.sql ?? "";
 		const fallbackGuard = sqlText.indexOf("st.category IS NULL");
@@ -212,7 +212,7 @@ describe("My Work status and ordering boundary", () => {
 	it("RED 6 query: captures canonical All-scope key predicates", async () => {
 		const { executor, queries } = capturedDb();
 		const source = createMyWorkDataSource(executor);
-		await source.listTrackerRows({
+		await source.listRows({
 			userId: ALICE.id,
 			workspaceIds: [ATLAS.id, ORBIT.id],
 			q: "AT-17",
@@ -228,7 +228,7 @@ describe("My Work status and ordering boundary", () => {
 			]),
 		});
 
-		const query = queries.find((entry) => isTrackerRowsQuery(entry.sql));
+		const query = queries.find((entry) => isWorkRowsQuery(entry.sql));
 		expect(query).toBeDefined();
 		expect(query?.sql).toContain('"c"."key_number"');
 		expect(query?.sql).toContain('"c"."workspace_id"');
@@ -254,10 +254,10 @@ describe("My Work status and ordering boundary", () => {
 			now: NOW,
 		});
 
-		const boardQuery = queries.find(
-			(entry) =>
-				entry.sql.includes('from "cards"') && !isTrackerRowsQuery(entry.sql),
-		);
+		const listings = queries.filter((entry) => isWorkRowsQuery(entry.sql));
+		expect(listings).toHaveLength(1);
+		const [boardQuery] = listings;
+		expect(boardQuery?.sql).toContain('"c"."column_id" is not null');
 		expect(boardQuery).toBeDefined();
 		expect(boardQuery?.sql).toContain('"c"."workspace_id" in');
 		expect(boardQuery?.sql).toContain('"c"."workspace_id" =');
@@ -265,7 +265,7 @@ describe("My Work status and ordering boundary", () => {
 		expect(boardQuery?.sql).toContain('"card_assignees"');
 		expect(boardQuery?.parameters).toContain(ATLAS.id);
 		expect(boardQuery?.parameters).toContain(4);
-		expect(queries.some((entry) => isTrackerRowsQuery(entry.sql))).toBe(false);
+
 		expect(boardQuery?.sql).not.toContain("tracker_item");
 		await executor.destroy();
 	});

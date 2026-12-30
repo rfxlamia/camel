@@ -46,6 +46,7 @@ function buildSourceQueryInput(
 		userId: input.userId,
 		workspaceIds,
 		workspaceId: input.workspaceId,
+		source: input.source,
 		q: input.q?.trim() ?? "",
 		scope: input.scope === "all" ? "all" : "active",
 		cursor: input.cursor ? decodeMyWorkCursor(input.cursor) : null,
@@ -64,22 +65,6 @@ function buildSourceQueryInput(
 			]),
 		),
 	};
-}
-
-async function loadSourceRows(
-	source: MyWorkDataSource,
-	input: MyWorkListInput,
-	queryInput: MyWorkSourceQueryInput,
-): Promise<{ trackerRows: MyWorkTrackerRow[]; boardRows: MyWorkBoardRow[] }> {
-	const [trackerRows, boardRows] = await Promise.all([
-		input.source === "board"
-			? Promise.resolve([] as MyWorkTrackerRow[])
-			: source.listTrackerRows(queryInput),
-		input.source === "tracker"
-			? Promise.resolve([] as MyWorkBoardRow[])
-			: source.listBoardRows(queryInput),
-	]);
-	return { trackerRows, boardRows };
 }
 
 function candidateMatchesQuery(
@@ -149,16 +134,10 @@ export function createMyWorkList(
 				pageLimit,
 				now,
 			);
-			const { trackerRows, boardRows } = await loadSourceRows(
-				source,
-				input,
-				queryInput,
-			);
-			const sourceHasMore =
-				usesBoundedSourceQueries &&
-				(trackerRows.length > pageLimit || boardRows.length > pageLimit);
+			const rows = await source.listRows(queryInput);
+			const sourceHasMore = usesBoundedSourceQueries && rows.length > pageLimit;
 			const candidates = filterCandidates(
-				mergeMyWorkRows(trackerRows, boardRows),
+				rows,
 				workspaceMap,
 				input,
 				queryInput,

@@ -5,7 +5,6 @@ import { myWorkCursorKeyNumber } from "./my-work-cursor.js";
 import type {
 	MyWorkCursor,
 	MyWorkScope,
-	MyWorkSource,
 	MyWorkSourceQueryInput,
 } from "./my-work-types.js";
 
@@ -30,7 +29,7 @@ export function boundedPageLimit(value: number | undefined): number {
 	return Math.max(1, Math.min(50, Math.trunc(value ?? 50)));
 }
 
-/** Fetches one sentinel row per source so the service can expose a cursor. */
+/** Fetches one sentinel row per page so the service can expose a cursor. */
 export function sourceQueryLimit(input: MyWorkSourceQueryInput): number {
 	return Math.min(51, boundedPageLimit(input.limit) + 1);
 }
@@ -74,10 +73,7 @@ export function statusGroupExpression() {
 	END`;
 }
 
-function localDateExpression(
-	source: MyWorkSource,
-	input: MyWorkSourceQueryInput,
-) {
+function localDateExpression(input: MyWorkSourceQueryInput) {
 	const alias = ALIAS;
 	const dates = [...(input.workspaceLocalDates ?? new Map())].filter(([id]) =>
 		input.workspaceIds.includes(id),
@@ -91,10 +87,7 @@ function localDateExpression(
 	return sql<string>`CASE ${sql.join(branches, sql` `)} ELSE CURRENT_DATE END`;
 }
 
-export function sourceOrderExpressions(
-	source: MyWorkSource,
-	input: MyWorkSourceQueryInput,
-) {
+export function sourceOrderExpressions(input: MyWorkSourceQueryInput) {
 	const alias = ALIAS;
 	const group = statusGroupExpression();
 	const dueDate = sql<string | null>`c.end_date::date`;
@@ -104,7 +97,7 @@ export function sourceOrderExpressions(
 	const overdueRank = sql<number>`CASE
 		WHEN ${group} NOT IN (2, 3)
 			AND ${dueDate} IS NOT NULL
-			AND ${dueDate} < ${localDateExpression(source, input)}
+			AND ${dueDate} < ${localDateExpression(input)}
 		THEN 0
 		ELSE 1
 	END`;
@@ -228,7 +221,6 @@ function canonicalWorkspaceIds(
 }
 
 export function sourceSearchPredicate(
-	source: MyWorkSource,
 	input: MyWorkSourceQueryInput,
 	pattern: string,
 	tableAlias?: string,

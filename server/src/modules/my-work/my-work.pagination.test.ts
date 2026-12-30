@@ -28,7 +28,7 @@ import {
 	boardRow,
 	capturedDb,
 	hydrateRows,
-	isTrackerRowsQuery,
+	isWorkRowsQuery,
 	NOW,
 	ORBIT,
 	sourceDeps,
@@ -41,13 +41,13 @@ type MyWorkPage = MyWorkListResponse;
 
 function sqlBackedService(
 	executor: DBExecutor,
-	listTrackerRows: MyWorkDataSource["listTrackerRows"],
+	listRows: MyWorkDataSource["listRows"],
 ) {
 	return createMyWorkService({
 		executor,
 		listAuthorizedWorkspaces: vi.fn(async () => [ORBIT]),
-		listTrackerRows,
-		listBoardRows: vi.fn(async () => []),
+		listRows,
+
 		hydrateRows,
 	});
 }
@@ -132,7 +132,7 @@ describe("My Work pagination and query boundary", () => {
 		const rows = overdueOtherRows();
 		const { executor, queries } = multiPageTrackerDb(rows);
 		const source = createMyWorkDataSource(executor);
-		const service = sqlBackedService(executor, source.listTrackerRows);
+		const service = sqlBackedService(executor, source.listRows);
 
 		const pages: MyWorkPage[] = [];
 		let cursor: string | null = null;
@@ -169,7 +169,7 @@ describe("My Work pagination and query boundary", () => {
 	it("RED 8 query: captures deterministic cursor predicates and bounded limits", async () => {
 		const { executor, queries } = capturedDb();
 		const source = createMyWorkDataSource(executor);
-		await source.listTrackerRows({
+		await source.listRows({
 			userId: ALICE.id,
 			workspaceIds: [ORBIT.id],
 			scope: "all",
@@ -187,7 +187,7 @@ describe("My Work pagination and query boundary", () => {
 			workspaceLocalDates: new Map([[ORBIT.id, "2026-09-11"]]),
 		});
 
-		const query = queries.find((entry) => isTrackerRowsQuery(entry.sql));
+		const query = queries.find((entry) => isWorkRowsQuery(entry.sql));
 		expect(query).toBeDefined();
 		expect(query?.sql).toContain('"c"."updated_at"');
 		expect(query?.sql).toContain('"c"."id" asc');
@@ -202,7 +202,7 @@ describe("My Work pagination and query boundary", () => {
 		const rows = precisionRows();
 		const { executor, queries } = subMillisecondTrackerDb(rows);
 		const source = createMyWorkDataSource(executor);
-		const service = sqlBackedService(executor, source.listTrackerRows);
+		const service = sqlBackedService(executor, source.listRows);
 
 		const pages: MyWorkPage[] = [];
 		let cursor: string | null = null;
