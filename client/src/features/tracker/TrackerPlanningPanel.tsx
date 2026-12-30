@@ -60,7 +60,9 @@ export function TrackerPlanningPanel({
 	});
 	const [panel, setPanel] = useState<EpicPanel | null>(null);
 	const createRef = useRef<HTMLButtonElement>(null);
-	const [fromPanel, setFromPanel] = useState(false);
+	/** What opened the dialog, to give the focus back to it. */
+	const [fromPanel, setFromPanel] = useState<"create" | "row" | null>(null);
+	const rowRef = useRef<HTMLButtonElement | null>(null);
 	const filterRef = useRef<HTMLButtonElement>(null);
 	const epicsById = useMemo(
 		() => new Map(projectEpics.epics.map((epic) => [epic.id, epic])),
@@ -101,8 +103,14 @@ export function TrackerPlanningPanel({
 					filter={filter}
 					createRef={createRef}
 					onCreate={() => {
-						setFromPanel(true);
+						setFromPanel("create");
 						setPanel({ kind: "create" });
+					}}
+					onOpen={(id, button) => {
+						rowRef.current = button;
+						setFromPanel("row");
+						filter.remember(id);
+						setPanel({ kind: "epic", id });
 					}}
 				/>
 				<div className="flex min-w-0 flex-1 flex-col gap-3">
@@ -162,12 +170,18 @@ export function TrackerPlanningPanel({
 						filter={filter}
 						panel={panel}
 						onPanel={(next) => {
-							if (!next) setFromPanel(false);
+							if (!next) setFromPanel(null);
 							setPanel(next);
 						}}
 						onAddTask={(epicId) => onAddTask(null, epicId)}
 						onReload={onReload}
-						returnFocusRef={fromPanel ? createRef : filterRef}
+						returnFocusRef={
+							fromPanel === "create"
+								? createRef
+								: fromPanel === "row" && rowRef.current?.isConnected
+									? rowRef
+									: filterRef
+						}
 					/>
 				</div>
 			</div>
