@@ -76,7 +76,10 @@ type Outcome =
 	| { reasonRequired: number }
 	| { phase: ReturnType<typeof serializePhase> };
 
-/** Locks the phase after the manager check; the caller decides what follows. */
+/**
+ * Locks the phase after the manager check; the caller decides what follows.
+ * The lock select checks `deleted_at` again: a delete may commit while it waits.
+ */
 async function lockPhase(trx: DBTransaction, req: Request, phaseId: number) {
 	const { workspaceId, role } = req.workspace!;
 	await shareWorkspaceLock(trx, workspaceId);
@@ -98,7 +101,7 @@ async function lockPhase(trx: DBTransaction, req: Request, phaseId: number) {
 		found.project_id,
 	);
 	if (access !== "ok") return access;
-	return trx
+	const locked = await trx
 		.selectFrom("tracker_phases")
 		.select([
 			"id",
@@ -109,8 +112,10 @@ async function lockPhase(trx: DBTransaction, req: Request, phaseId: number) {
 			"completion_reason",
 		])
 		.where("id", "=", phaseId)
+		.where("deleted_at", "is", null)
 		.forUpdate()
-		.executeTakeFirstOrThrow();
+		.executeTakeFirst();
+	return locked ?? ("not_found" as const);
 }
 
 function reply(res: Response, outcome: Outcome) {

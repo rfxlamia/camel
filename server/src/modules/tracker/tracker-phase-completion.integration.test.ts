@@ -46,6 +46,7 @@ import {
 	setupCollabFixture,
 } from "../../db/collab-fixture.test-support.js";
 import { pool } from "../../db/pool.js";
+import { during } from "../../lib/activity-atomicity.test-support.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
 
@@ -340,5 +341,34 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("phase completion (#408)", () => {
 			(await request(app).post(completePath(999999)).send({ version: 1 }))
 				.status,
 		).toBe(404);
+	});
+
+	it.each([
+		["complete", completePath, null],
+		["reopen", reopenPath, "2026-12-14"],
+	] as const)("answers 404 to %s when the phase is deleted while it waits for the lock (#541)", async (_action, path, completedOn) => {
+		const p = await phase(await project());
+		await pool.query(
+			"UPDATE tracker_phases SET completed_on = $2 WHERE id = $1",
+			[p.id, completedOn],
+		);
+		const before = await row(p.id);
+		const res = await during(
+			[["SELECT 1 FROM tracker_phases WHERE id = $1 FOR UPDATE", [p.id]]],
+			async () => request(app).post(path(p.id)).send({ version: p.version }),
+			{
+				after: [
+					[
+						"UPDATE tracker_phases SET deleted_at = now() WHERE id = $1",
+						[p.id],
+					],
+				],
+			},
+		);
+		expect(res.status).toBe(404);
+		expect(await row(p.id)).toEqual(before);
+		expect(await events("tracker_phase_completed")).toEqual([]);
+		expect(await events("tracker_phase_reopened")).toEqual([]);
+		expect(mockPublishEvent).not.toHaveBeenCalled();
 	});
 });
