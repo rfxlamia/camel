@@ -198,6 +198,7 @@ describe.skipIf(!runIntegration)("work-item single-table contract", () => {
 		try {
 			await applySchema(q);
 			const seed = await seedWorkspace(scratch);
+			await q.query("DROP TRIGGER IF EXISTS cards_sync_completion ON cards");
 			await q.query("DROP TRIGGER IF EXISTS cards_sync_dates ON cards");
 			const id = await insertCard(scratch, seed, 1);
 			await insertCard(scratch, seed, 2);
@@ -210,11 +211,23 @@ describe.skipIf(!runIntegration)("work-item single-table contract", () => {
 				[id],
 			);
 			await q.query(
-				"UPDATE cards SET end_date='2026-01-02' WHERE key_number=2",
+				"UPDATE cards SET completed_at='2026-01-02T00:00:00Z', end_date='2026-01-02' WHERE key_number=2",
 			);
 			await q.query("UPDATE tracker_projects SET archived_at=now()");
 			await applySchema(q);
 			await applySchema(q);
+			const completion = async () =>
+				(
+					await q.query(
+						"SELECT done_at, completed_at FROM cards WHERE key_number=2",
+					)
+				).rows[0];
+			expect((await completion()).done_at).toEqual(
+				new Date("2026-01-02T00:00:00Z"),
+			);
+			await q.query("UPDATE cards SET done_at=NULL WHERE key_number=2");
+			await applySchema(q);
+			expect(await completion()).toEqual({ done_at: null, completed_at: null });
 			const dates = async () =>
 				(
 					await q.query(

@@ -97,7 +97,7 @@ export function selectWorkItemRows(dbExec: DBExecutor) {
 			"c.plan_position",
 			sql<string | null>`c.start_date::text`.as("start_date"),
 			sql<string | null>`c.end_date::text`.as("end_date"),
-			"c.completed_at",
+			"c.done_at as completed_at",
 			"c.status_id",
 			"st.name as status_name",
 			"st.kind as status_kind",

@@ -2707,6 +2707,26 @@ CREATE TRIGGER cards_sync_dates
   BEFORE INSERT OR UPDATE OF due_date, end_date ON cards
   FOR EACH ROW EXECUTE FUNCTION cards_sync_dates();
 
+UPDATE cards SET done_at = completed_at
+WHERE done_at IS NULL AND completed_at IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION cards_sync_completion() RETURNS trigger
+LANGUAGE plpgsql AS $sync_completion$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.done_at := COALESCE(NEW.done_at, NEW.completed_at);
+  ELSIF NEW.done_at IS NOT DISTINCT FROM OLD.done_at
+        AND NEW.completed_at IS DISTINCT FROM OLD.completed_at THEN
+    NEW.done_at := NEW.completed_at;
+  END IF;
+  NEW.completed_at := NEW.done_at;
+  RETURN NEW;
+END $sync_completion$;
+DROP TRIGGER IF EXISTS cards_sync_completion ON cards;
+CREATE TRIGGER cards_sync_completion
+  BEFORE INSERT OR UPDATE OF done_at, completed_at ON cards
+  FOR EACH ROW EXECUTE FUNCTION cards_sync_completion();
+
 CREATE TRIGGER cards_check_archived
   BEFORE INSERT OR UPDATE ON cards
   FOR EACH ROW EXECUTE FUNCTION cards_check_archived();

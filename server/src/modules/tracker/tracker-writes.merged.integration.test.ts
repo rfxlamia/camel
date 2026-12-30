@@ -371,7 +371,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				expect(started.body.version).toBe(2);
 				expect(await row()).toMatchObject({
 					status_id: await statusId("In Progress"),
-					completed_at: null,
+					done_at: null,
 					version: 2,
 					column_id: null,
 				});
@@ -380,7 +380,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					.patch(`${BASE}/work-items/CA-1`)
 					.send({ statusId: await statusId("Done"), version: 2 });
 				expect(done.status).toBe(200);
-				expect((await row()).completed_at).not.toBeNull();
+				expect((await row()).done_at).not.toBeNull();
 				expect((await row()).version).toBe(3);
 
 				const canceled = await request(app)
@@ -389,7 +389,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				expect(canceled.status).toBe(200);
 				expect(await row()).toMatchObject({
 					status_id: await statusId("Canceled"),
-					completed_at: null,
+					done_at: null,
 					version: 4,
 					column_id: null,
 				});
@@ -414,7 +414,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					.send({ statusId: await statusId("Done"), version: 7 });
 				expect(stale.status).toBe(409);
 				expect(stale.body.code).toBe("version_conflict");
-				expect(await row()).toMatchObject({ version: 1, completed_at: null });
+				expect(await row()).toMatchObject({ version: 1, done_at: null });
 
 				const invalid = await request(app)
 					.patch(`${BASE}/tracker/items/CA-1`)

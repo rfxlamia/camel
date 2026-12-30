@@ -27,7 +27,6 @@ export type Change = {
 	position?: RawBuilder<number>;
 	statusId?: number;
 	doneAt?: RawBuilder<Date> | null;
-	completedAt?: null;
 	/** Added with the column, when it names one. */
 	assigneeId?: number | null;
 	/** The card's key, for the activity of an Epic. */
@@ -108,7 +107,6 @@ async function writeCard(
 			...(change.position && { position: change.position }),
 			...(change.statusId !== undefined && { status_id: change.statusId }),
 			...(change.doneAt !== undefined && { done_at: change.doneAt }),
-			...(change.completedAt !== undefined && { completed_at: null }),
 			...(type !== "task" && { time_source: "assignees" }),
 			// What only an Epic has (#633): an Epic that becomes a Task drops it,
 			// a Task that becomes an Epic goes last in its project.
