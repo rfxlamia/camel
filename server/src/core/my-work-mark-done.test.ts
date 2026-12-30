@@ -587,7 +587,6 @@ describe("My Work Mark done command", () => {
 			userId: actor.id,
 			actor,
 			workspaceId: 7,
-			source: "board",
 			keyNumber: 17,
 			version: 4,
 		});
@@ -605,6 +604,7 @@ describe("My Work Mark done command", () => {
 		const { db, tableQueries } = makeTrackerDb({
 			trackerItem: {
 				id: 300,
+				column_id: null,
 				key_number: 4,
 				status_id: 102,
 				title: "Tracker work",
@@ -619,7 +619,6 @@ describe("My Work Mark done command", () => {
 			userId: actor.id,
 			actor,
 			workspaceId: 7,
-			source: "tracker",
 			keyNumber: 4,
 			version: 2,
 		});

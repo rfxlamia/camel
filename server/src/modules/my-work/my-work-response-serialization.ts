@@ -126,16 +126,10 @@ export function myWorkDoneCapability(
 	}
 
 	const doneTarget = resolveMyWorkDoneTarget(
-		candidate.source === "board"
-			? {
-					source: "board",
-					workspaceId: candidate.row.workspace_id,
-					columnId: candidate.row.column_id,
-				}
-			: {
-					source: "tracker",
-					workspaceId: candidate.row.workspace_id,
-				},
+		{
+			workspaceId: candidate.row.workspace_id,
+			columnId: "column_id" in candidate.row ? candidate.row.column_id : null,
+		},
 		doneTargetInputs,
 	);
 	return doneTarget.available
