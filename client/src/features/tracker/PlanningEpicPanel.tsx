@@ -81,7 +81,7 @@ export function PlanningEpicPanel({
 								<div key={id} className="group relative">
 									<button
 										type="button"
-										className={`${row} group-hover:pr-9 group-focus-within:pr-9 any-pointer-coarse:pr-12`}
+										className={`${row} group-hover:pr-9 any-pointer-coarse:pr-12`}
 										aria-pressed={filter.chosen.includes(id)}
 										onClick={() => filter.toggle(id)}
 									>
@@ -101,7 +101,7 @@ export function PlanningEpicPanel({
 										aria-label={`Manage epic ${key}`}
 										title="Manage epic"
 										onClick={(event) => onOpen(id, event.currentTarget)}
-										className="absolute top-1/2 right-1 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md bg-white text-muted opacity-0 hover:bg-contrast hover:text-content focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus group-hover:opacity-100 group-focus-within:opacity-100 any-pointer-coarse:size-11 any-pointer-coarse:opacity-100"
+										className="absolute top-1/2 right-1 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted opacity-0 hover:bg-contrast hover:text-content focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus group-hover:opacity-100 any-pointer-coarse:size-11 any-pointer-coarse:opacity-100"
 									>
 										<ChevronRight size={16} aria-hidden />
 									</button>
