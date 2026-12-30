@@ -9,9 +9,9 @@
 
 |AC|Statement|Status|Evidence|
 |---|---|---|---|
-|1|One serializer for Board, work items and My Work with same id/key/type, vocabulary, refs, labels, assignees, dates and column fields. Preserve enrichments and position semantics.|FAILING|—|
+|1|One serializer for Board, work items and My Work with same id/key/type, vocabulary, refs, labels, assignees, dates and column fields. Preserve enrichments and position semantics.|PASS|ac1f636b|
 |2|endDate=dueDate, completedAt=doneAt, stored updatedAt and nullable column fields for both.|PASS|cc259e10|
-|3|Derive deprecated source from columnId until increment 5 only. Preserve legacy omission, redirects and mutation behavior.|FAILING|—|
+|3|Derive deprecated source from columnId until increment 5 only. Preserve legacy omission, redirects and mutation behavior.|PASS|ac1f636b|
 |4|Verify parity across routes and regressions.|FAILING|—|
 
 ## Chunks
@@ -20,7 +20,7 @@
 |---|---|---|---|---|---|
 |C1|Work-item payload|—|1,2,3|DONE|179852e2|
 |C2|Board native|2|1|DONE|cc259e10|
-|C3|My Work and legacy|1,3|—|TODO|—|
+|C3|My Work and legacy|1,3|—|DONE|ac1f636b|
 |C4|Cross-route verification|4|—|TODO|—|
 
 ## Log
@@ -62,6 +62,29 @@ lib/work-items.merged.integration.test
       Tests  5 passed (5)
 modules/board/board.test
       Tests  11 passed (11)
+> camel-kanban@0.1.0 check:inline-400
+> node scripts/check-inline-400.mjs
+
+```
+
+C3 IN_PROGRESS, agent 4 round 1 APPROVED. Retain plan position null/zero and source identity.
+- Route My Work and Board hydration directly through serializeWorkItem, remove redundant per-source serializer exports and assignee casts, keep My Work identity/done routing.
+- Simplify merged position selection and legacy response adapter using columnId, retain legacy source omission only for columnless, document source removal in increment 5.
+- Verify legacy, redirect and My Work behavior including date aliases with focused tests, make check and typecheck.
+
+C3 ac1f636b RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/<below>.ts and make check (exit 0)
+
+```
+modules/my-work/my-work.merged.integration.test
+      Tests  8 passed (8)
+modules/my-work/my-work.pagination.test
+      Tests  4 passed (4)
+modules/tracker/tracker-items.integration.test
+      Tests  20 passed (20)
+modules/tracker/tracker-items.write.test
+      Tests  19 passed (19)
+modules/tracker/tracker-items.serialize.test
+      Tests  3 passed (3)
 > camel-kanban@0.1.0 check:inline-400
 > node scripts/check-inline-400.mjs
 
