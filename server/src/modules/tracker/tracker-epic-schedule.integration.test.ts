@@ -49,11 +49,9 @@ import {
 	dropCollabWorkspaces,
 	setupCollabFixture,
 } from "../../db/collab-fixture.test-support.js";
-import { db } from "../../db/kysely.js";
 import { pool } from "../../db/pool.js";
 import { createErrorHandler } from "../../middleware/error-handler.js";
 import { api } from "../../routes.js";
-import { summarizeAssignedActiveTasks } from "../my-work/my-work-count.js";
 
 const BASE = 633100; // Unused by the other collab-fixture suites.
 const app = express();
@@ -120,6 +118,13 @@ async function epic(title = "Checkout", projectId = project) {
 }
 const linkTask = (taskId: number, epicId: number | null) =>
 	q("UPDATE cards SET epic_id = $2 WHERE id = $1", [taskId, epicId]);
+
+/** Open work assigned to the signed-in member, as My Work counts it. */
+const myWorkCount = async () => {
+	const res = await request(app).get("/api/my-work/count");
+	expect(res.status).toBe(200);
+	return res.body.count as number;
+};
 
 const SCHEMA = readFileSync(
 	fileURLToPath(new URL("../../db/schema.sql", import.meta.url)),
@@ -255,9 +260,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("epic dates", () => {
 			made.body.id,
 			fx.member.id,
 		]);
-		expect((await summarizeAssignedActiveTasks(db, fx.member.id)).count).toBe(
-			1,
-		);
+		expect(await myWorkCount()).toBe(1);
 		const ask = await request(app)
 			.post(at(`/work-items/${made.body.key}/convert`))
 			.send({ version: made.body.version, to: "epic" });
@@ -273,8 +276,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("epic dates", () => {
 			made.body.id,
 		]);
 		await patchEpic(made.body.id, { version, targetDate: "2020-01-01" });
-		const summary = await summarizeAssignedActiveTasks(db, fx.member.id);
-		expect(summary.count).toBe(0);
+		expect(await myWorkCount()).toBe(0);
 	});
 
 	it("answers 409 before 400 when the version is stale", async () => {

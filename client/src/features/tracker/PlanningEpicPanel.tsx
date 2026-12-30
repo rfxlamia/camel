@@ -81,7 +81,7 @@ export function PlanningEpicPanel({
 								<div key={id} className="group relative">
 									<button
 										type="button"
-										className={`${row} group-hover:pr-9 any-pointer-coarse:pr-12`}
+										className={`${row} group-hover:pr-9 group-focus-within:pr-9 any-pointer-coarse:pr-12`}
 										aria-pressed={filter.chosen.includes(id)}
 										onClick={() => filter.toggle(id)}
 									>
