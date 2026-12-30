@@ -2996,6 +2996,58 @@ describe("TrackerProjectPage project settings", () => {
 		expect(document.activeElement).toBe(back);
 	});
 
+	it("recovers focus when a stale column preview removes the focused select", async () => {
+		const preview = {
+			token: "t",
+			columns: {
+				destinations: [{ id: 1, title: "Todo", status: "To Do" }],
+				rows: [
+					{
+						from: { id: 2, title: "Working", status: "In Progress" },
+						cards: 1,
+						suggested: 1,
+					},
+				],
+			},
+		};
+		const reload = deferred<typeof preview>();
+		const save = deferred<void>();
+		apiMock.getBoard.mockResolvedValue({ columns: [{ projectId: 1 }] });
+		apiMock.getProjectColumnReturn
+			.mockResolvedValueOnce(preview)
+			.mockReturnValueOnce(reload.promise);
+		apiMock.returnProjectColumns.mockImplementationOnce(async () => {
+			await save.promise;
+			throw new ApiError("Check", 409, "workflow_return");
+		});
+		render(<TrackerProjectPage />, ["/projects/1?view=planning"]);
+		const settings = await openSettings();
+		fireEvent.click(
+			await settings.findByRole("button", { name: "Use workspace columns" }),
+		);
+		const dialog = within(
+			await screen.findByRole("dialog", { name: "Use workspace columns?" }),
+		);
+		const select = await dialog.findByRole("combobox");
+		const cancel = dialog.getByRole("button", { name: "Cancel" });
+		const submit = dialog.getByRole("button", {
+			name: "Use workspace columns",
+		});
+		submit.focus();
+		fireEvent.click(submit);
+		fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+		expect(document.activeElement).toBe(select);
+		save.resolve();
+		await waitFor(() => expect(select.isConnected).toBe(false));
+		expect(document.activeElement).toBe(cancel);
+		reload.resolve({ ...preview, token: "new" });
+		const replacement = await dialog.findByRole("combobox");
+		expect(document.activeElement).toBe(cancel);
+		replacement.focus();
+		fireEvent.keyDown(replacement, { key: "Tab", shiftKey: true });
+		expect(document.activeElement).toBe(submit);
+	});
+
 	it("manages the project columns from Planning and keeps Settings on Escape", async () => {
 		const refresh = vi.fn();
 		mockUseBoard.mockReturnValue({ ...mockUseBoard(), refresh });

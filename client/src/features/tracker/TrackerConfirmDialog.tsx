@@ -52,7 +52,7 @@ export default function TrackerConfirmDialog({
 	// Inside a native dialog only keys from the panel reach our listener.
 	useLayoutEffect(() => {
 		const panel = panelRef.current;
-		if (!confirmDisabled || !panel?.closest("dialog")) return;
+		if (!panel?.closest("dialog")) return;
 		const active = document.activeElement;
 		if (
 			active === document.body ||
@@ -60,7 +60,7 @@ export default function TrackerConfirmDialog({
 		) {
 			cancelRef.current?.focus();
 		}
-	}, [confirmDisabled]);
+	});
 
 	useEffect(() => {
 		const panel = panelRef.current;
