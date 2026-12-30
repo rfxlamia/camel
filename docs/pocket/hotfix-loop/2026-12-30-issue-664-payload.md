@@ -1,0 +1,45 @@
+# Hotfix loop — #664 increment 2, one payload
+
+- https://github.com/rfxlamia/camel/issues/664, wt/664-payload, baseline 555415f2f342316aae9c2da2601fa6715a1f02ab
+- Education implement-by-agent, sync off, batch through this increment approved 2026-12-30. 25 files, 4 planned chunks, 8 maximum, 12 agents.
+- No external consumer confirmed in repository or camel-internal search. Owner requires source only until increment 5 because client routing still reads it. No change to mutation routing or schema.
+- Advisor approval via independent reviewer: aligned with #664, retain legacy omission, verify parity.
+
+## Frozen acceptance criteria 2026-12-30
+
+|AC|Statement|Status|Evidence|
+|---|---|---|---|
+|1|One serializer for Board, work items and My Work with same id/key/type, vocabulary, refs, labels, assignees, dates and column fields. Preserve enrichments and position semantics.|FAILING|—|
+|2|endDate=dueDate, completedAt=doneAt, stored updatedAt and nullable column fields for both.|FAILING|—|
+|3|Derive deprecated source from columnId until increment 5 only. Preserve legacy omission, redirects and mutation behavior.|FAILING|—|
+|4|Verify parity across routes and regressions.|FAILING|—|
+
+## Chunks
+
+|Chunk|Scope|Completes|Advances|Status|Commit|
+|---|---|---|---|---|---|
+|C1|Work-item payload|—|1,2,3|DONE|179852e2|
+|C2|Board native|2|1|TODO|—|
+|C3|My Work and legacy|1,3|—|TODO|—|
+|C4|Cross-route verification|4|—|TODO|—|
+
+## Log
+
+C1 round 1 APPROVED, agents 1–2 including AC review.
+- Replace duplicate Board/Tracker work-item bodies in work-item-serializers.ts with one typed serializer and thin existing entry points. Keep key, position, redirect, labels and subtask fields.
+- Emit both date/completion aliases and nullable column fields, derive temporary source from columnId until increment 5. Select item_type in work-item-response.ts and expose itemType.
+- Verify both source shapes in focused serializer and merged integration tests plus make check. Board-native wiring in C2 and legacy/My Work wiring C3.
+
+C1 179852e2 RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/<below>.ts and make check (exit 0)
+
+```
+lib/work-item-serializers.checklist.test
+      Tests  3 passed (3)
+lib/work-items.merged.integration.test
+      Tests  5 passed (5)
+modules/tracker/tracker-items.serialize.test
+      Tests  3 passed (3)
+> camel-kanban@0.1.0 check:inline-400
+> node scripts/check-inline-400.mjs
+
+```
