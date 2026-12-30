@@ -144,6 +144,7 @@ C1 plan (Epic dates, read fields, schema):
 
 - 2026-12-30 U1 fix 3ff2008b (user report: the arrow stayed visible after the drawer opened). Cause: `group-focus-within` kept it shown while the arrow held focus, also after the drawer returned focus to it. Now it shows on hover, on its own keyboard focus (`focus-visible`) and always on touch; the white background is gone so it does not patch a highlighted row. CSS-only correction of U1, no separate plan review; TrackerPlanningPanel 29 tests, typecheck, lint pass.
 
+- 2026-12-30 U2 e5cad2aa (user chose option C after the date-unification opinion): CHECK `cards_epic_position_shape` (item_type = epic OR epic_position IS NULL), safe now because conversion clears the column. Opinion of an independent reviewer on unifying Board/Tracker dates: merge due_date into end_date (dual-write), completed_at into done_at, updated_at NOT NULL, positions left alone; filed as a separate issue. Verify: tracker-epic-schedule 24 passed (new test: a Task cannot have epic_position), convert, convert-history, convert-workflow, convert-races, milestone-convert, epic-move, epic-state, subtasks, epics suites pass; db-migrate twice OK; make check clean. 
 ## Amendments
 
 (none)
