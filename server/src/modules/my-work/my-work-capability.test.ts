@@ -10,6 +10,7 @@ import {
 	NEBULA,
 	NOW,
 	ORBIT,
+	sourceDeps,
 	trackerRow,
 } from "./my-work-test-support.js";
 
@@ -85,31 +86,7 @@ function serviceFor(
 	const { executor, queries } = mappingDb(fixtures);
 	const service = createMyWorkService({
 		executor,
-		listAuthorizedWorkspaces: vi.fn(async () => workspaces),
-		listTrackerRows: vi.fn(async (input) =>
-			rows.tracker.filter((row) =>
-				input.workspaceIds.includes(row.workspace_id),
-			),
-		),
-		listBoardRows: vi.fn(async (input) =>
-			rows.board.filter((row) => input.workspaceIds.includes(row.workspace_id)),
-		),
-		getTrackerRow: vi.fn(
-			async (input) =>
-				rows.tracker.find(
-					(row) =>
-						row.workspace_id === input.workspaceId &&
-						row.key_number === input.keyNumber,
-				) ?? null,
-		),
-		getBoardRow: vi.fn(
-			async (input) =>
-				rows.board.find(
-					(row) =>
-						row.workspace_id === input.workspaceId &&
-						row.key_number === input.keyNumber,
-				) ?? null,
-		),
+		...sourceDeps(rows, workspaces),
 	});
 	return { service, queries };
 }

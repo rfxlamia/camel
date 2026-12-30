@@ -25,9 +25,10 @@ import {
 } from "./my-work-response.js";
 import {
 	ALICE,
+	boardRow,
 	capturedDb,
 	hydrateRows,
-	isTrackerRowsQuery,
+	isWorkRowsQuery,
 	NOW,
 	ORBIT,
 	sourceDeps,
@@ -40,13 +41,13 @@ type MyWorkPage = MyWorkListResponse;
 
 function sqlBackedService(
 	executor: DBExecutor,
-	listTrackerRows: MyWorkDataSource["listTrackerRows"],
+	listRows: MyWorkDataSource["listRows"],
 ) {
 	return createMyWorkService({
 		executor,
 		listAuthorizedWorkspaces: vi.fn(async () => [ORBIT]),
-		listTrackerRows,
-		listBoardRows: vi.fn(async () => []),
+		listRows,
+
 		hydrateRows,
 	});
 }
@@ -68,6 +69,21 @@ function deterministicPageRows() {
 describe("My Work pagination and query boundary", () => {
 	beforeEach(() => vi.clearAllMocks());
 
+	it("orders tied items across columns by numeric key at the page boundary", async () => {
+		const common = { workspace_id: ORBIT.id, updated_at: NOW };
+		const service = createMyWorkService(
+			sourceDeps({
+				tracker: [trackerRow({ ...common, key_number: 2, end_date: null })],
+				board: [boardRow({ ...common, key_number: 10 })],
+			}),
+		);
+		const input = { userId: ALICE.id, scope: "all" as const, limit: 1 };
+		const first = await service.list(input);
+		expect(first.items[0]?.key).toBe("OR-2");
+		expect(decodeMyWorkCursor(first.nextCursor!)).not.toHaveProperty("source");
+		const second = await service.list({ ...input, cursor: first.nextCursor! });
+		expect(second.items[0]?.key).toBe("OR-10");
+	});
 	it("RED 8: returns deterministic cursor pages without duplicates or gaps", async () => {
 		const rows = deterministicPageRows();
 		const service = createMyWorkService(
@@ -116,7 +132,7 @@ describe("My Work pagination and query boundary", () => {
 		const rows = overdueOtherRows();
 		const { executor, queries } = multiPageTrackerDb(rows);
 		const source = createMyWorkDataSource(executor);
-		const service = sqlBackedService(executor, source.listTrackerRows);
+		const service = sqlBackedService(executor, source.listRows);
 
 		const pages: MyWorkPage[] = [];
 		let cursor: string | null = null;
@@ -141,7 +157,6 @@ describe("My Work pagination and query boundary", () => {
 			overdue: true,
 			dueDate: "2026-09-10",
 			workspaceId: ORBIT.id,
-			source: "tracker",
 			key: "OR-47",
 			keyNumber: 47,
 			id: 4046,
@@ -154,7 +169,7 @@ describe("My Work pagination and query boundary", () => {
 	it("RED 8 query: captures deterministic cursor predicates and bounded limits", async () => {
 		const { executor, queries } = capturedDb();
 		const source = createMyWorkDataSource(executor);
-		await source.listTrackerRows({
+		await source.listRows({
 			userId: ALICE.id,
 			workspaceIds: [ORBIT.id],
 			scope: "all",
@@ -166,14 +181,13 @@ describe("My Work pagination and query boundary", () => {
 				dueDate: null,
 				updatedAt: "2026-09-10T00:00:00.000Z",
 				workspaceId: ORBIT.id,
-				source: "tracker",
 				key: "OR-4",
 				id: 100,
 			},
 			workspaceLocalDates: new Map([[ORBIT.id, "2026-09-11"]]),
 		});
 
-		const query = queries.find((entry) => isTrackerRowsQuery(entry.sql));
+		const query = queries.find((entry) => isWorkRowsQuery(entry.sql));
 		expect(query).toBeDefined();
 		expect(query?.sql).toContain('"c"."updated_at"');
 		expect(query?.sql).toContain('"c"."id" asc');
@@ -188,7 +202,7 @@ describe("My Work pagination and query boundary", () => {
 		const rows = precisionRows();
 		const { executor, queries } = subMillisecondTrackerDb(rows);
 		const source = createMyWorkDataSource(executor);
-		const service = sqlBackedService(executor, source.listTrackerRows);
+		const service = sqlBackedService(executor, source.listRows);
 
 		const pages: MyWorkPage[] = [];
 		let cursor: string | null = null;

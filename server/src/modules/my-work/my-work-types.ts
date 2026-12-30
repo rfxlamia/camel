@@ -78,7 +78,6 @@ export type MyWorkCursor = {
 	dueDate: string | null;
 	updatedAt: string;
 	workspaceId: number;
-	source: MyWorkSource;
 	key: string;
 	/** Numeric tie-breaker shared by SQL, cursor predicates, and response sorting. */
 	keyNumber?: number;
@@ -105,12 +104,13 @@ export type MyWorkDetailInput = {
 };
 
 export type MyWorkSourceQueryInput = {
+	source?: MyWorkSource;
 	userId: number;
 	workspaceIds: readonly number[];
 	workspaceId?: number;
 	q: string;
 	scope: MyWorkScope;
-	/** Cursor and page size are applied by each set-based source query. */
+	/** Cursor and page size are applied by the list query. */
 	cursor?: MyWorkCursor | null;
 	limit?: number;
 	now?: Date;
@@ -129,10 +129,7 @@ export type MyWorkDetailQueryInput = {
 
 export type MyWorkDataSource = {
 	listAuthorizedWorkspaces: (userId: number) => Promise<MyWorkWorkspace[]>;
-	listTrackerRows: (
-		input: MyWorkSourceQueryInput,
-	) => Promise<MyWorkTrackerRow[]>;
-	listBoardRows: (input: MyWorkSourceQueryInput) => Promise<MyWorkBoardRow[]>;
+	listRows: (input: MyWorkSourceQueryInput) => Promise<MyWorkCandidate[]>;
 	getTrackerRow: (
 		input: MyWorkDetailQueryInput,
 	) => Promise<MyWorkTrackerRow | null>;

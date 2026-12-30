@@ -82,7 +82,6 @@ function keyNumberForComparison(item: MyWorkItem): number {
 
 function compareStableIdentity(a: MyWorkItem, b: MyWorkItem): number {
 	if (a.workspaceId !== b.workspaceId) return a.workspaceId - b.workspaceId;
-	if (a.source !== b.source) return a.source === "board" ? -1 : 1;
 	const keyNumberDifference =
 		keyNumberForComparison(a) - keyNumberForComparison(b);
 	if (keyNumberDifference !== 0) return keyNumberDifference;

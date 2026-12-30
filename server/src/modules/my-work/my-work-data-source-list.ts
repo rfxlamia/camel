@@ -1,10 +1,7 @@
 import { sql } from "kysely";
 import type { DBExecutor } from "../../db/kysely.js";
 import { notArchived } from "../../lib/archived-projects.js";
-import {
-	selectBoardWorkItemRows,
-	selectWorkItemRows,
-} from "../../lib/work-item-response.js";
+import { selectWorkItemRows } from "../../lib/work-item-response.js";
 import {
 	buildSearchPattern,
 	sourceCursorPredicate,
@@ -14,6 +11,7 @@ import {
 } from "./my-work-query.js";
 import type {
 	MyWorkBoardRow,
+	MyWorkCandidate,
 	MyWorkSourceQueryInput,
 	MyWorkTrackerRow,
 	MyWorkWorkspace,
@@ -50,14 +48,11 @@ function assignedToUser(userId: number) {
 	))`;
 }
 
-function buildTrackerRowsQuery(
-	executor: DBExecutor,
-	input: MyWorkSourceQueryInput,
-) {
-	const order = sourceOrderExpressions("tracker", input);
+function buildRowsQuery(executor: DBExecutor, input: MyWorkSourceQueryInput) {
+	const order = sourceOrderExpressions(input);
 	let query = selectWorkItemRows(executor)
 		.select("c.workspace_id")
-		.where("c.column_id", "is", null)
+
 		.where("c.workspace_id", "in", [...input.workspaceIds])
 		.where("c.deleted_at", "is", null)
 		.where("c.key_number", "is not", null)
@@ -72,6 +67,12 @@ function buildTrackerRowsQuery(
 		)
 		.where(assignedToUser(input.userId))
 		.where(notArchived);
+	if (input.source)
+		query = query.where(
+			"c.column_id",
+			input.source === "board" ? "is not" : "is",
+			null,
+		);
 	if (input.workspaceId !== undefined) {
 		query = query.where("c.workspace_id", "=", input.workspaceId);
 	}
@@ -80,18 +81,18 @@ function buildTrackerRowsQuery(
 	}
 	if (input.scope === "all" && input.q) {
 		query = query.where(
-			sourceSearchPredicate("tracker", input, buildSearchPattern(input.q)),
+			sourceSearchPredicate(input, buildSearchPattern(input.q)),
 		);
 	}
 	return { query, order };
 }
 
-export async function listMyWorkTrackerRows(
+export async function listMyWorkRows(
 	executor: DBExecutor,
 	input: MyWorkSourceQueryInput,
-): Promise<MyWorkTrackerRow[]> {
-	const { query: baseQuery, order } = buildTrackerRowsQuery(executor, input);
-	const cursorPredicate = sourceCursorPredicate("tracker", input.cursor, order);
+): Promise<MyWorkCandidate[]> {
+	const { query: baseQuery, order } = buildRowsQuery(executor, input);
+	const cursorPredicate = sourceCursorPredicate(input.cursor, order);
 	const query = cursorPredicate ? baseQuery.where(cursorPredicate) : baseQuery;
 	const rows = await query
 		.orderBy(order.group, "asc")
@@ -104,65 +105,12 @@ export async function listMyWorkTrackerRows(
 		.orderBy(order.id, "asc")
 		.limit(sourceQueryLimit(input))
 		.execute();
-	// Tracker rows carry their plan order as `position`.
-	return rows.map((row) => ({
-		...row,
-		position: row.plan_position,
-	})) as MyWorkTrackerRow[];
-}
-
-function buildBoardRowsQuery(
-	executor: DBExecutor,
-	input: MyWorkSourceQueryInput,
-) {
-	const order = sourceOrderExpressions("board", input);
-	let query = selectBoardWorkItemRows(executor)
-		.select("c.workspace_id")
-		.where("c.workspace_id", "in", [...input.workspaceIds])
-		.where("c.deleted_at", "is", null)
-		.where("c.key_number", "is not", null)
-		.where((eb) =>
-			eb.exists(
-				eb
-					.selectFrom("workspace_members as auth_wm")
-					.select("auth_wm.workspace_id")
-					.whereRef("auth_wm.workspace_id", "=", "c.workspace_id")
-					.where("auth_wm.user_id", "=", input.userId),
-			),
-		)
-		.where(assignedToUser(input.userId))
-		.where(notArchived);
-	if (input.workspaceId !== undefined) {
-		query = query.where("c.workspace_id", "=", input.workspaceId);
-	}
-	if (input.scope === "active") {
-		query = query.where(sql<boolean>`${order.group} NOT IN (2, 3)`);
-	}
-	if (input.scope === "all" && input.q) {
-		query = query.where(
-			sourceSearchPredicate("board", input, buildSearchPattern(input.q)),
-		);
-	}
-	return { query, order };
-}
-
-export async function listMyWorkBoardRows(
-	executor: DBExecutor,
-	input: MyWorkSourceQueryInput,
-): Promise<MyWorkBoardRow[]> {
-	const { query: baseQuery, order } = buildBoardRowsQuery(executor, input);
-	const cursorPredicate = sourceCursorPredicate("board", input.cursor, order);
-	const query = cursorPredicate ? baseQuery.where(cursorPredicate) : baseQuery;
-	const rows = await query
-		.orderBy(order.group, "asc")
-		.orderBy(order.overdueRank, "asc")
-		.orderBy(order.dueNullRank, "asc")
-		.orderBy(order.dueDate, "asc")
-		.orderBy(order.updatedAt, "desc")
-		.orderBy(order.workspaceId, "asc")
-		.orderBy(order.keyNumber, "asc")
-		.orderBy(order.id, "asc")
-		.limit(sourceQueryLimit(input))
-		.execute();
-	return rows as MyWorkBoardRow[];
+	return rows.map((row) =>
+		row.column_id == null
+			? {
+					source: "tracker",
+					row: { ...row, position: row.plan_position } as MyWorkTrackerRow,
+				}
+			: { source: "board", row: row as MyWorkBoardRow },
+	);
 }

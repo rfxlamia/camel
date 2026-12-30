@@ -86,14 +86,9 @@ export function createMyWorkApi(request: MyWorkRequest) {
 		listActiveMyWorkCandidates,
 		getMyWorkItem: (workspaceId: number, source: WorkItemSource, key: string) =>
 			request<MyWorkDetailResponse>(myWorkItemPath(workspaceId, source, key)),
-		markMyWorkDone: (
-			workspaceId: number,
-			source: WorkItemSource,
-			key: string,
-			version: number,
-		) =>
+		markMyWorkDone: (workspaceId: number, key: string, version: number) =>
 			request<MyWorkMarkDoneResponse>(
-				`${myWorkItemPath(workspaceId, source, key)}/done`,
+				`/my-work/${workspaceId}/${encodeURIComponent(key)}/done`,
 				{
 					method: "POST",
 					body: JSON.stringify({ version }),

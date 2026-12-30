@@ -43,7 +43,7 @@ describe("My Work authorization and source boundary", () => {
 			]),
 		);
 		expect(result.items.every((item) => item.workspace?.name)).toBe(true);
-		expect(deps.listTrackerRows).toHaveBeenCalledWith(
+		expect(deps.listRows).toHaveBeenCalledWith(
 			expect.objectContaining({ userId: ALICE.id, workspaceIds: [7, 12] }),
 		);
 	});
@@ -233,10 +233,10 @@ describe("My Work authorization and source boundary", () => {
 		expect(trackerOnly.items.map((item) => item.identity)).toEqual([
 			{ workspaceId: 12, source: "tracker", key: "OR-14" },
 		]);
-		expect(deps.listTrackerRows).toHaveBeenCalledWith(
+		expect(deps.listRows).toHaveBeenCalledWith(
 			expect.objectContaining({ workspaceIds: [12] }),
 		);
-		expect(deps.listBoardRows).toHaveBeenCalledWith(
+		expect(deps.listRows).toHaveBeenCalledWith(
 			expect.objectContaining({ workspaceIds: [7] }),
 		);
 	});
@@ -246,7 +246,7 @@ describe("My Work authorization and source boundary", () => {
 			tracker: [trackerRow({ id: 130, workspace_id: ORBIT.id })],
 			board: [],
 		});
-		deps.listBoardRows = vi.fn(async () => {
+		deps.listRows = vi.fn(async () => {
 			throw new Error("ETIMEDOUT while querying board rows");
 		});
 		const response = await request(testApp(createMyWorkRouter({ deps }))).get(

@@ -27,24 +27,12 @@ export type MyWorkDoneTargetInputs = {
 	statusVocabularies: readonly MyWorkDoneStatusVocabulary[];
 };
 
-export type MyWorkDoneTargetCandidate =
-	| { source: "board"; workspaceId: number; columnId: number }
-	| { source: "tracker"; workspaceId: number };
-
+export type MyWorkDoneTargetCandidate = {
+	workspaceId: number;
+	columnId: number | null;
+};
 export type MyWorkDoneTarget =
-	| {
-			available: true;
-			source: "board";
-			columnId: number;
-			statusId: number;
-			slot: "done";
-	  }
-	| {
-			available: true;
-			source: "tracker";
-			statusId: number;
-			slot: "done";
-	  }
+	| { available: true; columnId: number | null; statusId: number; slot: "done" }
 	| { available: false; reason: "missing_done_mapping" };
 
 const unavailable = (): MyWorkDoneTarget => ({
@@ -73,10 +61,18 @@ function statusIdForWorkspaceSlot(
 	return statusIdForSlot(rows, slot);
 }
 
-function resolveBoardDoneTarget(
-	candidate: Extract<MyWorkDoneTargetCandidate, { source: "board" }>,
+export function resolveMyWorkDoneTarget(
+	candidate: MyWorkDoneTargetCandidate,
 	inputs: MyWorkDoneTargetInputs,
 ): MyWorkDoneTarget {
+	const statusId = statusIdForWorkspaceSlot(
+		inputs.statusVocabularies,
+		candidate.workspaceId,
+		"done",
+	);
+	if (statusId === null) return unavailable();
+	if (candidate.columnId === null)
+		return { available: true, columnId: null, statusId, slot: "done" };
 	const currentColumn = inputs.boardColumns.find(
 		(column) =>
 			column.workspaceId === candidate.workspaceId &&
@@ -102,54 +98,12 @@ function resolveBoardDoneTarget(
 	const destinationSlot =
 		mapColumnSlots(siblingColumns).get(destinationColumnId);
 	if (destinationSlot !== "done") return unavailable();
-	const statusId = statusIdForWorkspaceSlot(
-		inputs.statusVocabularies,
-		candidate.workspaceId,
-		destinationSlot,
-	);
-	if (statusId === null) return unavailable();
-
 	return {
 		available: true,
-		source: "board",
 		columnId: destinationColumnId,
 		statusId,
 		slot: "done",
 	};
-}
-
-function resolveTrackerDoneTarget(
-	candidate: Extract<MyWorkDoneTargetCandidate, { source: "tracker" }>,
-	inputs: MyWorkDoneTargetInputs,
-): MyWorkDoneTarget {
-	const statusId = statusIdForWorkspaceSlot(
-		inputs.statusVocabularies,
-		candidate.workspaceId,
-		"done",
-	);
-	if (statusId === null) return unavailable();
-	return {
-		available: true,
-		source: "tracker",
-		statusId,
-		slot: "done",
-	};
-}
-
-/**
- * Resolve the canonical source-specific target used by Mark done.
- *
- * This is intentionally pure. The caller supplies already-authorized,
- * batched Board geometry and Tracker vocabulary rows, while the existing
- * source mapping helpers remain the single implementation of their rules.
- */
-export function resolveMyWorkDoneTarget(
-	candidate: MyWorkDoneTargetCandidate,
-	inputs: MyWorkDoneTargetInputs,
-): MyWorkDoneTarget {
-	return candidate.source === "board"
-		? resolveBoardDoneTarget(candidate, inputs)
-		: resolveTrackerDoneTarget(candidate, inputs);
 }
 
 export const resolveDoneTarget = resolveMyWorkDoneTarget;

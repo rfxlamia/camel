@@ -33,10 +33,7 @@ export function createMyWorkService(
 		...createMyWorkDataSource(executor),
 		...overrides,
 	};
-	const usesBoundedSourceQueries =
-		!isDbExecutor(options) &&
-		options.listTrackerRows === undefined &&
-		options.listBoardRows === undefined;
+	const usesBoundedSourceQueries = overrides.listRows === undefined;
 	const customHydrate = !isDbExecutor(options)
 		? options.hydrateRows
 		: undefined;

@@ -134,18 +134,13 @@ export function mergeMyWorkMutationResult(
 	};
 }
 
-/** Execute the source-aware My Work Mark done command with the item's version. */
+/** Execute the My Work Mark done command with the item's version. */
 export async function markWorkItemDone(
 	workspaceId: number,
 	item: MyWorkItem,
 	version = item.version,
 ): Promise<MyWorkItem> {
-	const updated = await api.markMyWorkDone(
-		workspaceId,
-		item.source,
-		item.key,
-		version,
-	);
+	const updated = await api.markMyWorkDone(workspaceId, item.key, version);
 	const result = mergeMyWorkMutationResult(item, updated);
 	followUpWorkItem(workspaceId, item, result);
 	return result;

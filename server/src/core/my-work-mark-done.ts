@@ -13,7 +13,7 @@ export type MyWorkMarkDoneInput = {
 	userId: number;
 	actor: AuthUser;
 	workspaceId: number;
-	source: MyWorkSource;
+	source?: MyWorkSource;
 	keyNumber: number;
 	version?: number;
 };
@@ -22,8 +22,8 @@ export type MyWorkMarkDoneResult =
 	| { kind: "not_found" }
 	| { kind: "busy" }
 	| { kind: "conflict" }
-	| { kind: "unmappable" }
-	| { kind: "invalid_status" }
+	| { kind: "unmappable"; source?: MyWorkSource }
+	| { kind: "invalid_status"; source?: MyWorkSource }
 	| { kind: "wip"; reason?: string }
 	| {
 			kind: "ok";
@@ -35,15 +35,10 @@ export type MyWorkMarkDoneResult =
 			addedSignableAssignee?: number;
 	  };
 
-type BoardMarkDoneRow = Pick<
+type MarkDoneRow = Pick<
 	Selectable<Cards>,
 	"id" | "column_id" | "status_id" | "title" | "version"
 >;
-type TrackerMarkDoneRow = Pick<
-	Selectable<Cards>,
-	"id" | "status_id" | "title" | "version"
->;
-
 type BoardStatusChange = typeof applyBoardCardStatusChange;
 type TrackerStatusChange = typeof applyTrackerItemStatusChange;
 type SourceChangeResult = Awaited<
@@ -86,10 +81,7 @@ async function assignmentExists(
 	return assignment != null;
 }
 
-type AuthorizedMarkDoneItem =
-	| { source: "board"; item: BoardMarkDoneRow }
-	| { source: "tracker"; item: TrackerMarkDoneRow };
-
+type AuthorizedMarkDoneItem = { source: MyWorkSource; item: MarkDoneRow };
 async function readAuthorizedItem(
 	trx: DBExecutor,
 	input: MyWorkMarkDoneInput,
@@ -102,15 +94,14 @@ async function readAuthorizedItem(
 		.where("key_number", "=", input.keyNumber)
 		.where("deleted_at", "is", null)
 		.where("item_type", "<>", "epic")
-		.where("column_id", input.source === "board" ? "is not" : "is", null)
+
 		.forUpdate()
 		.executeTakeFirst();
 	if (!item || !(await assignmentExists(trx, input, item.id))) return null;
-	return input.source === "board"
-		? { source: "board", item }
-		: { source: "tracker", item };
+	const source = item.column_id == null ? "tracker" : "board";
+	if (input.source && input.source !== source) return null;
+	return { source, item };
 }
-
 async function loadDoneTargetInputs(
 	trx: DBExecutor,
 	workspaceId: number,
@@ -157,10 +148,10 @@ function sourceResult(
 	if (result.kind === "not_found") return { kind: "not_found" };
 	if (result.kind === "conflict") return { kind: "conflict" };
 	if (result.kind === "unmappable" || result.kind === "invalid_status") {
-		return { kind: "unmappable" };
+		return { kind: "unmappable", source };
 	}
 	if (result.kind === "wip") return result;
-	if (result.kind !== "ok") return { kind: "invalid_status" };
+	if (result.kind !== "ok") return { kind: "invalid_status", source };
 	if (source === "board" && "moved" in result) {
 		return {
 			kind: "ok",
@@ -206,28 +197,15 @@ async function markSourceDone(
 	const { input } = context;
 	const authorized = await readAuthorizedItem(trx, input);
 	if (!authorized) return { kind: "not_found" };
-	const boardColumnId =
-		authorized.source === "board" ? authorized.item.column_id : null;
-	if (authorized.source === "board" && boardColumnId == null) {
-		return { kind: "unmappable" };
-	}
 	const target = resolveMyWorkDoneTarget(
-		boardColumnId != null
-			? {
-					source: "board",
-					workspaceId: input.workspaceId,
-					columnId: boardColumnId,
-				}
-			: { source: "tracker", workspaceId: input.workspaceId },
+		{ workspaceId: input.workspaceId, columnId: authorized.item.column_id },
 		await loadDoneTargetInputs(trx, input.workspaceId),
 	);
-	if (!target.available) return { kind: "unmappable" };
+	if (!target.available)
+		return { kind: "unmappable", source: authorized.source };
 	const alreadyDone =
-		authorized.source === "board"
-			? target.source === "board" &&
-				authorized.item.column_id === target.columnId &&
-				authorized.item.status_id === target.statusId
-			: authorized.item.status_id === target.statusId;
+		authorized.item.column_id === target.columnId &&
+		authorized.item.status_id === target.statusId;
 	if (alreadyDone) return unchangedResult(authorized);
 	const result =
 		authorized.source === "board"

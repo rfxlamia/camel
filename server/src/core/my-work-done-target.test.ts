@@ -73,13 +73,10 @@ function inputs(
 describe("resolveMyWorkDoneTarget", () => {
 	it("resolves a Board done column and status in the current board geometry", () => {
 		expect(
-			resolveMyWorkDoneTarget(
-				{ source: "board", workspaceId: 7, columnId: 11 },
-				inputs(),
-			),
+			resolveMyWorkDoneTarget({ workspaceId: 7, columnId: 11 }, inputs()),
 		).toEqual({
 			available: true,
-			source: "board",
+
 			columnId: 12,
 			statusId: 102,
 			slot: "done",
@@ -89,7 +86,7 @@ describe("resolveMyWorkDoneTarget", () => {
 	it("does not use a done column from another board", () => {
 		expect(
 			resolveMyWorkDoneTarget(
-				{ source: "board", workspaceId: 7, columnId: 11 },
+				{ workspaceId: 7, columnId: 11 },
 				inputs({
 					boardColumns: [
 						{
@@ -128,7 +125,7 @@ describe("resolveMyWorkDoneTarget", () => {
 		});
 		expect(
 			resolveMyWorkDoneTarget(
-				{ source: "board", workspaceId: 7, columnId: 32 },
+				{ workspaceId: 7, columnId: 32 },
 				inputs({
 					boardColumns: [
 						column(11, null, true),
@@ -167,23 +164,17 @@ describe("resolveMyWorkDoneTarget", () => {
 		});
 
 		expect(
-			resolveMyWorkDoneTarget(
-				{ source: "board", workspaceId: 7, columnId: 11 },
-				noDoneColumn,
-			),
+			resolveMyWorkDoneTarget({ workspaceId: 7, columnId: 11 }, noDoneColumn),
 		).toEqual({ available: false, reason: "missing_done_mapping" });
 		expect(
-			resolveMyWorkDoneTarget(
-				{ source: "board", workspaceId: 7, columnId: 11 },
-				noDoneStatus,
-			),
+			resolveMyWorkDoneTarget({ workspaceId: 7, columnId: 11 }, noDoneStatus),
 		).toEqual({ available: false, reason: "missing_done_mapping" });
 	});
 
 	it("selects the Tracker done vocabulary deterministically by position then id", () => {
 		expect(
 			resolveMyWorkDoneTarget(
-				{ source: "tracker", workspaceId: 7 },
+				{ columnId: null, workspaceId: 7 },
 				inputs({
 					statusVocabularies: [
 						{
@@ -212,7 +203,7 @@ describe("resolveMyWorkDoneTarget", () => {
 			),
 		).toEqual({
 			available: true,
-			source: "tracker",
+			columnId: null,
 			statusId: 201,
 			slot: "done",
 		});
@@ -221,7 +212,7 @@ describe("resolveMyWorkDoneTarget", () => {
 	it("reports an unavailable Tracker target without a done status", () => {
 		expect(
 			resolveMyWorkDoneTarget(
-				{ source: "tracker", workspaceId: 7 },
+				{ columnId: null, workspaceId: 7 },
 				inputs({
 					statusVocabularies: [
 						{
@@ -240,7 +231,7 @@ describe("resolveMyWorkDoneTarget", () => {
 	it("isolates mapping inputs by workspace", () => {
 		expect(
 			resolveMyWorkDoneTarget(
-				{ source: "tracker", workspaceId: 12 },
+				{ columnId: null, workspaceId: 12 },
 				inputs({
 					statusVocabularies: [
 						{

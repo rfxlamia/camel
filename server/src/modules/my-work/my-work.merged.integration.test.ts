@@ -300,6 +300,21 @@ itRun("My Work on the merged table", () => {
 		expect(bobOnly.status).toBe(404);
 	});
 
+	it("uses the stored column for Done and rejects a mismatched legacy path", async () => {
+		await request(app)
+			.post(`/api/my-work/${WS}/tracker/ME-1/done`)
+			.send({})
+			.expect(404);
+		await request(app)
+			.post(`/api/my-work/${WS}/ME-1/done`)
+			.send({})
+			.expect(200);
+		const after = await pool.query(
+			"SELECT c.status_id, col.is_done FROM cards c JOIN columns col ON col.id=c.column_id WHERE c.id=$1",
+			[ids.boardId],
+		);
+		expect(after.rows).toEqual([{ status_id: ids.statusDone, is_done: true }]);
+	});
 	it("marks a column-less item done on cards with version++ and writes no tracker rows", async () => {
 		const before = (
 			await pool.query("SELECT version, status_id FROM cards WHERE id = $1", [
@@ -307,7 +322,7 @@ itRun("My Work on the merged table", () => {
 			])
 		).rows[0];
 		const res = await request(app)
-			.post(`/api/my-work/${WS}/tracker/ME-2/done`)
+			.post(`/api/my-work/${WS}/ME-2/done`)
 			.send({ version: before.version });
 		expect(res.status).toBe(200);
 		const after = (
@@ -338,7 +353,7 @@ itRun("My Work on the merged table", () => {
 			ids.trackerId,
 		]);
 		const res = await request(app)
-			.post(`/api/my-work/${WS}/tracker/ME-2/done`)
+			.post(`/api/my-work/${WS}/ME-2/done`)
 			.send({ version: before.version });
 		expect(res.status).toBe(409);
 		expect(res.body.code).toBe("version_conflict");

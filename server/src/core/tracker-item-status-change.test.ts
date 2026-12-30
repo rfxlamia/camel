@@ -127,12 +127,12 @@ beforeEach(() => {
 describe("applyTrackerItemStatusChange", () => {
 	it("uses the resolved done target and preserves done_at via COALESCE", async () => {
 		const target = resolveMyWorkDoneTarget(
-			{ source: "tracker", workspaceId: 7 },
+			{ columnId: null, workspaceId: 7 },
 			targetInputs,
 		);
 		expect(target).toEqual({
 			available: true,
-			source: "tracker",
+			columnId: null,
 			statusId: 22,
 			slot: "done",
 		});
