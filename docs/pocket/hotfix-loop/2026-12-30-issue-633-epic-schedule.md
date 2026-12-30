@@ -142,6 +142,8 @@ C1 plan (Epic dates, read fields, schema):
 - 2026-12-30 U1 plan review round 1: one CRITICAL (the new button must not share the accessible name "Open details of <key>" with the filter popover's button, which existing tests query); fixed with "Manage epic <key>". Warnings applied: opacity (not display) for the hover reveal so keyboard focus reaches it, focus falls back to the filter button when the row is gone.
 - 2026-12-30 U1 DONE 3e6dcd12. Verify: TrackerPlanningPanel 29 passed (arrow opens the drawer without filtering and returns focus; row still filters), TrackerPlanningGroups, EpicFilter, EpicDrawer pass; typecheck, lint, check clean. Not looked at in a browser by the agent.
 
+- 2026-12-30 U1 fix 3ff2008b (user report: the arrow stayed visible after the drawer opened). Cause: `group-focus-within` kept it shown while the arrow held focus, also after the drawer returned focus to it. Now it shows on hover, on its own keyboard focus (`focus-visible`) and always on touch; the white background is gone so it does not patch a highlighted row. CSS-only correction of U1, no separate plan review; TrackerPlanningPanel 29 tests, typecheck, lint pass.
+
 ## Amendments
 
 (none)
