@@ -16,23 +16,21 @@ export async function findColumnlessItem(
 
 export { classifyColumnlessWriteFailure as classifyWriteFailure } from "../../core/classify-columnless-write-failure.js";
 
-/** Response body for a mutated Tracker item (`source` stripped on legacy routes). */
+/** Response body for a mutated Tracker item. */
 export async function loadMutationResponse(
 	dbExec: DBExecutor,
 	input: {
 		workspaceId: number;
 		keyNumber: number;
 		prefix: string;
-
 		redirectFrom?: string;
 	},
 ): Promise<Record<string, unknown> | null> {
-	const item = await resolveWorkItemByKey(
+	return resolveWorkItemByKey(
 		dbExec,
 		input.workspaceId,
 		input.keyNumber,
 		input.prefix,
 		input.redirectFrom,
 	);
-	return item;
 }

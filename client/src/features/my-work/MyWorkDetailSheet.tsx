@@ -6,6 +6,7 @@ import {
 	useState,
 } from "react";
 import { useWorkspace } from "../../shared/WorkspaceContext";
+import { myWorkMutationIdentity } from "../../shared/workItemMutations";
 import { MyWorkDetailSheetFrame } from "./MyWorkDetailSheetFrame";
 import {
 	type MyWorkDetailSelection,
@@ -154,9 +155,7 @@ export default function MyWorkDetailSheet({
 	const closeTimerRef = useRef<number | null>(null);
 	const closeStartedRef = useRef(false);
 	const [closing, setClosing] = useState(false);
-	const selectionIdentity = selection
-		? `${selection.workspaceId}:${selection.key}`
-		: "";
+	const selectionIdentity = selection ? myWorkMutationIdentity(selection) : "";
 	const selectionIdentityRef = useRef(selectionIdentity);
 	const clearCloseTimer = useCallback(() => {
 		if (closeTimerRef.current !== null) {

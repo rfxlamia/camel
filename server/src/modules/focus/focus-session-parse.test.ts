@@ -26,11 +26,20 @@ describe("parseFocusPostBody", () => {
 	});
 
 	it.each([
+		[7, "board"],
+		[null, "tracker"],
+	] as const)("resolves column %s for a Focus switch", (columnId, source) => {
+		expect(
+			parseFocusPostBody({ action: "switch", taskId: 4, columnId }),
+		).toEqual({ ok: true, data: { action: "switch", taskId: 4, source } });
+	});
+	it.each([
 		[null],
 		[undefined],
 		["x"],
 		[[]],
 		[{}],
+		[{ action: "focus", taskId: 4 }],
 		[{ action: "start", source: "board", taskId: 1 }],
 		[{ action: "focus", source: "other", taskId: 1 }],
 		[{ action: "focus", source: "board", taskId: "1" }],

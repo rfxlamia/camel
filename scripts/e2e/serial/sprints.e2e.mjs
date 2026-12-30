@@ -13,6 +13,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
+import { workItemDeletePath } from "./work-item-cleanup.mjs";
 
 const BASE_URL = process.env.BASE_URL ?? "http://127.0.0.1:5173";
 const USERNAME = process.env.DEMO_USERNAME ?? "demo";
@@ -351,13 +352,9 @@ after(async () => {
 	}
 	const mine = [project, plain].filter(Boolean).map(({ id }) => id);
 	const items = (await attempt(() => call("GET", "/work-items", 200))) ?? [];
-	for (const { id, key, columnId, projectId } of items)
-		if (mine.includes(projectId))
-			await attempt(() =>
-				columnId != null
-					? call("DELETE", `/cards/${id}`, 204)
-					: call("DELETE", `/work-items/${key}`, 204),
-			);
+	for (const item of items)
+		if (mine.includes(item.projectId))
+			await attempt(() => call("DELETE", workItemDeletePath(item), 204));
 	for (const id of mine)
 		await attempt(() => call("DELETE", `/tracker/projects/${id}`, 204));
 	await browser?.close();
