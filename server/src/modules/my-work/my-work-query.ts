@@ -194,33 +194,7 @@ function baseCursorPredicateParts(
 	return { prefix, terms };
 }
 
-function appendSourceCursorPredicate(
-	source: MyWorkSource,
-	cursor: MyWorkCursor,
-	keyNumber: number,
-	expressions: ReturnType<typeof sourceOrderExpressions>,
-	parts: CursorPredicateParts,
-): void {
-	const sourceRank = source === "board" ? 0 : 1;
-	const cursorSourceRank = cursor.source === "board" ? 0 : 1;
-	if (sourceRank > cursorSourceRank) {
-		parts.terms.push(andSql([...parts.prefix, sql`true`]));
-	} else if (sourceRank === cursorSourceRank) {
-		appendCursorTerm(
-			parts.terms,
-			parts.prefix,
-			sql`${expressions.keyNumber} > ${keyNumber}`,
-			sql`${expressions.keyNumber} = ${keyNumber}`,
-		);
-		parts.terms.push(
-			andSql([...parts.prefix, sql`${expressions.id} > ${cursor.id}`]),
-		);
-	}
-}
-
-/** Builds the lexicographic predicate for one source's ordered page. */
 export function sourceCursorPredicate(
-	source: MyWorkSource,
 	cursor: MyWorkCursor | null | undefined,
 	expressions: ReturnType<typeof sourceOrderExpressions>,
 ): RawBuilder<boolean> | null {
@@ -228,7 +202,15 @@ export function sourceCursorPredicate(
 	const keyNumber = cursorKeyNumber(cursor);
 	if (keyNumber === null) return null;
 	const parts = baseCursorPredicateParts(cursor, expressions);
-	appendSourceCursorPredicate(source, cursor, keyNumber, expressions, parts);
+	appendCursorTerm(
+		parts.terms,
+		parts.prefix,
+		sql`${expressions.keyNumber} > ${keyNumber}`,
+		sql`${expressions.keyNumber} = ${keyNumber}`,
+	);
+	parts.terms.push(
+		andSql([...parts.prefix, sql`${expressions.id} > ${cursor.id}`]),
+	);
 	return sql<boolean>`(${sql.join(parts.terms, sql` OR `)})`;
 }
 

@@ -78,7 +78,6 @@ export type MyWorkCursor = {
 	dueDate: string | null;
 	updatedAt: string;
 	workspaceId: number;
-	source: MyWorkSource;
 	key: string;
 	/** Numeric tie-breaker shared by SQL, cursor predicates, and response sorting. */
 	keyNumber?: number;

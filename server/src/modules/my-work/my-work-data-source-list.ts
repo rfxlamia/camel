@@ -91,7 +91,7 @@ export async function listMyWorkTrackerRows(
 	input: MyWorkSourceQueryInput,
 ): Promise<MyWorkTrackerRow[]> {
 	const { query: baseQuery, order } = buildTrackerRowsQuery(executor, input);
-	const cursorPredicate = sourceCursorPredicate("tracker", input.cursor, order);
+	const cursorPredicate = sourceCursorPredicate(input.cursor, order);
 	const query = cursorPredicate ? baseQuery.where(cursorPredicate) : baseQuery;
 	const rows = await query
 		.orderBy(order.group, "asc")
@@ -151,7 +151,7 @@ export async function listMyWorkBoardRows(
 	input: MyWorkSourceQueryInput,
 ): Promise<MyWorkBoardRow[]> {
 	const { query: baseQuery, order } = buildBoardRowsQuery(executor, input);
-	const cursorPredicate = sourceCursorPredicate("board", input.cursor, order);
+	const cursorPredicate = sourceCursorPredicate(input.cursor, order);
 	const query = cursorPredicate ? baseQuery.where(cursorPredicate) : baseQuery;
 	const rows = await query
 		.orderBy(order.group, "asc")

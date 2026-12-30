@@ -80,7 +80,6 @@ function cursorForItem(item: MyWorkSerializedItem, now: Date): MyWorkCursor {
 		dueDate: itemDueDate(item),
 		updatedAt: safeIso(item.updatedAt),
 		workspaceId: item.workspaceId,
-		source: item.source,
 		key: item.key,
 		...(keyNumber === null ? {} : { keyNumber }),
 		id: item.id,
@@ -102,7 +101,6 @@ export function compareMyWorkCursors(a: MyWorkCursor, b: MyWorkCursor): number {
 	if (due !== 0) return due;
 	if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt ? -1 : 1;
 	if (a.workspaceId !== b.workspaceId) return a.workspaceId - b.workspaceId;
-	if (a.source !== b.source) return a.source === "board" ? -1 : 1;
 	const aKeyNumber = myWorkCursorKeyNumber(a) ?? Number.MAX_SAFE_INTEGER;
 	const bKeyNumber = myWorkCursorKeyNumber(b) ?? Number.MAX_SAFE_INTEGER;
 	if (aKeyNumber !== bKeyNumber) return aKeyNumber - bKeyNumber;
@@ -137,7 +135,6 @@ export function decodeMyWorkCursor(value: string): MyWorkCursor | null {
 			(candidate.dueDate !== null && typeof candidate.dueDate !== "string") ||
 			typeof candidate.updatedAt !== "string" ||
 			typeof candidate.workspaceId !== "number" ||
-			(candidate.source !== "board" && candidate.source !== "tracker") ||
 			typeof candidate.key !== "string" ||
 			typeof candidate.id !== "number"
 		) {
@@ -159,7 +156,6 @@ export function decodeMyWorkCursor(value: string): MyWorkCursor | null {
 			dueDate: candidate.dueDate,
 			updatedAt: candidate.updatedAt,
 			workspaceId: candidate.workspaceId,
-			source: candidate.source,
 			key: candidate.key,
 			keyNumber,
 			id: candidate.id,

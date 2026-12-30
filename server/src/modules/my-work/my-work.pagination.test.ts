@@ -25,6 +25,7 @@ import {
 } from "./my-work-response.js";
 import {
 	ALICE,
+	boardRow,
 	capturedDb,
 	hydrateRows,
 	isTrackerRowsQuery,
@@ -68,6 +69,21 @@ function deterministicPageRows() {
 describe("My Work pagination and query boundary", () => {
 	beforeEach(() => vi.clearAllMocks());
 
+	it("orders tied items across columns by numeric key at the page boundary", async () => {
+		const common = { workspace_id: ORBIT.id, updated_at: NOW };
+		const service = createMyWorkService(
+			sourceDeps({
+				tracker: [trackerRow({ ...common, key_number: 2, end_date: null })],
+				board: [boardRow({ ...common, key_number: 10 })],
+			}),
+		);
+		const input = { userId: ALICE.id, scope: "all" as const, limit: 1 };
+		const first = await service.list(input);
+		expect(first.items[0]?.key).toBe("OR-2");
+		expect(decodeMyWorkCursor(first.nextCursor!)).not.toHaveProperty("source");
+		const second = await service.list({ ...input, cursor: first.nextCursor! });
+		expect(second.items[0]?.key).toBe("OR-10");
+	});
 	it("RED 8: returns deterministic cursor pages without duplicates or gaps", async () => {
 		const rows = deterministicPageRows();
 		const service = createMyWorkService(
@@ -141,7 +157,6 @@ describe("My Work pagination and query boundary", () => {
 			overdue: true,
 			dueDate: "2026-09-10",
 			workspaceId: ORBIT.id,
-			source: "tracker",
 			key: "OR-47",
 			keyNumber: 47,
 			id: 4046,
@@ -166,7 +181,6 @@ describe("My Work pagination and query boundary", () => {
 				dueDate: null,
 				updatedAt: "2026-09-10T00:00:00.000Z",
 				workspaceId: ORBIT.id,
-				source: "tracker",
 				key: "OR-4",
 				id: 100,
 			},
