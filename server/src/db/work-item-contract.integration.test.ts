@@ -198,6 +198,10 @@ describe.skipIf(!runIntegration)("work-item single-table contract", () => {
 		try {
 			await applySchema(q);
 			const seed = await seedWorkspace(scratch);
+			await q.query(
+				"DROP TRIGGER IF EXISTS cards_update_activity_time ON cards",
+			);
+			await q.query("ALTER TABLE cards ALTER COLUMN updated_at DROP NOT NULL");
 			await q.query("DROP TRIGGER IF EXISTS cards_sync_completion ON cards");
 			await q.query("DROP TRIGGER IF EXISTS cards_sync_dates ON cards");
 			const id = await insertCard(scratch, seed, 1);
@@ -216,6 +220,16 @@ describe.skipIf(!runIntegration)("work-item single-table contract", () => {
 			await q.query("UPDATE tracker_projects SET archived_at=now()");
 			await applySchema(q);
 			await applySchema(q);
+			expect(
+				(
+					await q.query(
+						"SELECT updated_at = COALESCE(done_at, created_at) AS valid FROM cards",
+					)
+				).rows,
+			).toEqual([{ valid: true }, { valid: true }]);
+			await expect(
+				q.query("UPDATE cards SET updated_at=NULL WHERE key_number=2"),
+			).rejects.toMatchObject({ code: "23502" });
 			const completion = async () =>
 				(
 					await q.query(

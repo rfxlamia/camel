@@ -167,7 +167,7 @@ export interface Cards extends CardTrackerFields {
 	started_at: Timestamp | null;
 	status_id: number | null;
 	title: string;
-	updated_at: Timestamp | null;
+	updated_at: Generated<Timestamp>;
 	version: Generated<number>;
 	workspace_id: number;
 }

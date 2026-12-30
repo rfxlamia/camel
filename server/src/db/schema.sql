@@ -2727,6 +2727,28 @@ CREATE TRIGGER cards_sync_completion
   BEFORE INSERT OR UPDATE OF done_at, completed_at ON cards
   FOR EACH ROW EXECUTE FUNCTION cards_sync_completion();
 
+UPDATE cards SET updated_at = COALESCE(done_at, started_at, created_at)
+WHERE updated_at IS NULL;
+ALTER TABLE cards ALTER COLUMN updated_at SET NOT NULL;
+
+-- Run after cards_sync_completion. Preserve stored activity when it differs
+-- from the historical Board fallback.
+CREATE OR REPLACE FUNCTION cards_update_activity_time() RETURNS trigger
+LANGUAGE plpgsql AS $activity_time$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.updated_at := COALESCE(NEW.updated_at, NEW.done_at, NEW.started_at, NEW.created_at);
+  ELSIF NEW.updated_at IS NOT DISTINCT FROM OLD.updated_at
+      AND OLD.updated_at = COALESCE(OLD.done_at, OLD.started_at, OLD.created_at) THEN
+    NEW.updated_at := COALESCE(NEW.done_at, NEW.started_at, NEW.created_at);
+  END IF;
+  RETURN NEW;
+END $activity_time$;
+DROP TRIGGER IF EXISTS cards_update_activity_time ON cards;
+CREATE TRIGGER cards_update_activity_time
+  BEFORE INSERT OR UPDATE OF started_at, done_at, completed_at ON cards
+  FOR EACH ROW EXECUTE FUNCTION cards_update_activity_time();
+
 CREATE TRIGGER cards_check_archived
   BEFORE INSERT OR UPDATE ON cards
   FOR EACH ROW EXECUTE FUNCTION cards_check_archived();

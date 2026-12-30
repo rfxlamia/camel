@@ -133,23 +133,17 @@ export function expectPrecisionQueries(queries: CapturedQuery[]): void {
 		isTrackerRowsQuery(entry.sql),
 	);
 	expect(trackerQueries).toHaveLength(3);
-	const updatedExpression = `date_trunc('milliseconds', coalesce("c"."updated_at", "c"."created_at"))`;
+	const updatedExpression = `date_trunc('milliseconds', "c"."updated_at")`;
 	expect(trackerQueries[0]?.sql).toContain(`${updatedExpression} desc`);
 	for (const query of trackerQueries) {
 		expect(query.sql).toContain(updatedExpression);
-		expect(query.sql).not.toContain(
-			'coalesce("c"."updated_at", "c"."created_at") desc',
-		);
+		expect(query.sql).not.toContain('"c"."updated_at" desc');
 	}
 	for (const query of trackerQueries.slice(1)) {
 		expect(query.sql).toContain(`${updatedExpression} <`);
 		expect(query.sql).toContain(`${updatedExpression} =`);
-		expect(query.sql).not.toContain(
-			'coalesce("c"."updated_at", "c"."created_at") <',
-		);
-		expect(query.sql).not.toContain(
-			'coalesce("c"."updated_at", "c"."created_at") =',
-		);
+		expect(query.sql).not.toContain('"c"."updated_at" <');
+		expect(query.sql).not.toContain('"c"."updated_at" =');
 	}
 	expect(trackerQueries[1]?.parameters).toContain("2026-09-10T00:00:00.124Z");
 	expect(trackerQueries[2]?.parameters).toContain("2026-09-10T00:00:00.124Z");

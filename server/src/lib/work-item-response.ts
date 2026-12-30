@@ -40,6 +40,7 @@ export function selectBoardWorkItemRows(dbExec: DBExecutor) {
 			"c.description",
 			"c.version",
 			"c.created_at",
+			"c.updated_at",
 			"c.started_at",
 			"c.done_at",
 			sql<string | null>`c.end_date::text`.as("due_date"),
