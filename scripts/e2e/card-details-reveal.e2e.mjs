@@ -235,10 +235,12 @@ test("one Back leaves the Board after a card is deleted under a task drawer (#63
 	await card.getByText(deleted, { exact: true }).click();
 	await revealed.waitFor({ state: "attached" });
 	await openDetails.click();
-	await page
-		.getByRole("dialog", { name: `Card details: ${deleted}` })
-		.waitFor();
+	const panel = page.getByRole("dialog", { name: `Card details: ${deleted}` });
+	await panel.waitFor();
 	await address(`/board/card/${extraCardIds[0]}`);
+	// The "Open details" button still has the focus, and its card keeps keys to
+	// itself, so the search shortcut needs a click in the panel first.
+	await panel.getByPlaceholder("Card title").click();
 
 	await page.keyboard.press("ControlOrMeta+k");
 	const search = page.getByRole("combobox", { name: /^Search tasks/ });
