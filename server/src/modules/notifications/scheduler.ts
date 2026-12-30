@@ -19,10 +19,10 @@ export async function runDueDateReminders(): Promise<void> {
 		])
 		.where("c.deleted_at", "is", null)
 		.where(notArchived)
-		.where("c.due_date", "is not", null)
+		.where("c.end_date", "is not", null)
 		.where("col.is_done", "=", false)
 		.where(
-			sql<boolean>`c.due_date = (CURRENT_TIMESTAMP AT TIME ZONE COALESCE(ws.timezone, 'UTC'))::date`,
+			sql<boolean>`c.end_date = (CURRENT_TIMESTAMP AT TIME ZONE COALESCE(ws.timezone, 'UTC'))::date`,
 		)
 		.where(
 			sql<boolean>`EXTRACT(HOUR FROM CURRENT_TIMESTAMP AT TIME ZONE COALESCE(ws.timezone, 'UTC')) = 0`,

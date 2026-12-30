@@ -97,10 +97,7 @@ export function sourceOrderExpressions(
 ) {
 	const alias = ALIAS;
 	const group = statusGroupExpression();
-	const dueDate =
-		source === "tracker"
-			? sql<string | null>`c.end_date::date`
-			: sql<string | null>`c.due_date::date`;
+	const dueDate = sql<string | null>`c.end_date::date`;
 	const rawUpdatedAt =
 		source === "tracker"
 			? sql<Date>`coalesce(${sql.ref("c.updated_at")}, ${sql.ref("c.created_at")})`

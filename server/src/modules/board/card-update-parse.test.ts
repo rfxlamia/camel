@@ -82,7 +82,7 @@ describe("cardDateOrderError", () => {
 	it("rejects a new due date before the stored start date", () => {
 		expect(
 			cardDateOrderError(
-				{ due_date: "2026-12-07" },
+				{ end_date: "2026-12-07" },
 				flags(false, true),
 				locked,
 			),
@@ -93,14 +93,14 @@ describe("cardDateOrderError", () => {
 		const bothFlags = flags(true, true);
 		expect(
 			cardDateOrderError(
-				{ start_date: "2026-12-20", due_date: "2026-12-22" },
+				{ start_date: "2026-12-20", end_date: "2026-12-22" },
 				bothFlags,
 				locked,
 			),
 		).toBeNull();
 		expect(
 			cardDateOrderError(
-				{ start_date: "2026-12-22", due_date: "2026-12-20" },
+				{ start_date: "2026-12-22", end_date: "2026-12-20" },
 				bothFlags,
 				locked,
 			),
@@ -109,7 +109,7 @@ describe("cardDateOrderError", () => {
 
 	it("passes when either side is cleared or missing", () => {
 		expect(
-			cardDateOrderError({ due_date: null }, flags(false, true), locked),
+			cardDateOrderError({ end_date: null }, flags(false, true), locked),
 		).toBeNull();
 		expect(
 			cardDateOrderError({ start_date: "2026-12-30" }, flags(true, false), {

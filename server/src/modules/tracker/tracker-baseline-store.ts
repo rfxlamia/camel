@@ -75,10 +75,8 @@ export async function insertBaseline(
 					'key', ${prefix}::text || '-' || c.key_number,
 					'title', c.title,
 					'phaseId', c.phase_id,
-					'startDate', LEAST(c.start_date, CASE WHEN c.column_id IS NULL
-						THEN c.end_date ELSE c.due_date END)::text,
-					'endDate', GREATEST(c.start_date, CASE WHEN c.column_id IS NULL
-						THEN c.end_date ELSE c.due_date END)::text,
+					'startDate', LEAST(c.start_date, c.end_date)::text,
+					'endDate', GREATEST(c.start_date, c.end_date)::text,
 					'canceled', st.category IS NOT DISTINCT FROM 'canceled'
 				) ORDER BY c.id), '[]'::jsonb)
 				FROM cards AS c

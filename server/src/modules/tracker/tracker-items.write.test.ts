@@ -239,7 +239,7 @@ describe("POST /tracker/items — assignment, dates, completion", () => {
 		expect(created.project_id).toBe(5);
 		expect(created.phase_id).toBe(9);
 		expect(created.start_date).toBe("2026-09-21");
-		expect(created.due_date).toBe("2026-09-30");
+		expect(created.end_date).toBe("2026-09-30");
 	});
 
 	it("returns 400 for an inverted date range and creates nothing", async () => {
