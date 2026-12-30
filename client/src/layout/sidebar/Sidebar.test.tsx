@@ -258,7 +258,7 @@ function item(
 	id: number,
 	projectId: number,
 	category: TrackerStatusCategory,
-	source: WorkItem["source"] = "tracker",
+	source: "board" | "tracker" = "tracker",
 ): WorkItem {
 	return {
 		id,
@@ -266,7 +266,7 @@ function item(
 		title: `Task ${id}`,
 		description: "",
 		projectId,
-		source,
+		columnId: source === "board" ? 1 : null,
 		status: {
 			id: 1,
 			kind: "status",

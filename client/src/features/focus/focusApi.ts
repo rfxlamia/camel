@@ -1,9 +1,5 @@
 import type { ApiRequest } from "../../shared/apiRequest";
-import type {
-	FocusSession,
-	FocusSessionGetResponse,
-	WorkItemSource,
-} from "../../types";
+import type { FocusSession, FocusSessionGetResponse } from "../../types";
 
 export function createFocusApi(request: ApiRequest) {
 	return {
@@ -20,7 +16,7 @@ export function createFocusApi(request: ApiRequest) {
 				workspaceId: number,
 				body: {
 					action: "focus" | "switch";
-					source: WorkItemSource;
+					columnId: number | null;
 					taskId: number;
 					version?: number;
 					sessionId?: number;

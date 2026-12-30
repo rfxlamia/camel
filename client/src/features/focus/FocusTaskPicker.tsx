@@ -34,9 +34,9 @@ type ListState =
 
 function fromMyWork(item: MyWorkItem): PickerRow {
 	return {
-		rowKey: `${item.source}-${item.id}`,
+		rowKey: `${item.columnId}-${item.id}`,
 		id: item.id,
-		source: item.source,
+		columnId: item.columnId ?? null,
 		title: item.title,
 		taskKey: item.key ?? null,
 	};
@@ -44,12 +44,12 @@ function fromMyWork(item: MyWorkItem): PickerRow {
 
 function fromSearch(results: SearchResult[]): PickerRow[] {
 	return results.flatMap((result) =>
-		result.kind === "task" && result.source
+		result.kind === "task" && result.columnId !== undefined
 			? [
 					{
-						rowKey: `${result.source}-${result.targetId}`,
+						rowKey: `${result.columnId}-${result.targetId}`,
 						id: result.targetId,
-						source: result.source,
+						columnId: result.columnId,
 						title: result.title,
 						taskKey: null,
 					},
@@ -130,7 +130,7 @@ export default function FocusTaskPicker({
 	}, [autoFocusSearch]);
 
 	const pick = useCallback(
-		(row: PickerRow) => void choose(row.source, row.id),
+		(row: PickerRow) => void choose(row.columnId, row.id),
 		[choose],
 	);
 

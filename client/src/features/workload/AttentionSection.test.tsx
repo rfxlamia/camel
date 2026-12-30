@@ -22,7 +22,7 @@ function item(id: number, overrides: Partial<WorkloadItem> = {}): WorkloadItem {
 	return {
 		id,
 		key: `RW-${id}`,
-		source: "board",
+		columnId: 1,
 		title: `Task ${id}`,
 		projectId: null,
 		projectName: null,
@@ -35,7 +35,7 @@ function item(id: number, overrides: Partial<WorkloadItem> = {}): WorkloadItem {
 
 const TWO: WorkAttention = {
 	aging: [],
-	overdue: [item(1), item(2, { source: "tracker" })],
+	overdue: [item(1), item(2, { columnId: null })],
 };
 const NONE: WorkAttention = { aging: [], overdue: [] };
 

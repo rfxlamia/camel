@@ -109,7 +109,7 @@ const OTHER = { id: 500, title: "Task from the other tab" };
 
 const otherTabSession: FocusSession = makeFocusSession({
 	id: 9,
-	source: "board",
+	columnId: 1,
 	taskId: OTHER.id,
 	version: 4,
 });
@@ -142,9 +142,7 @@ beforeEach(() => {
 	}
 	mockFocusGet.mockResolvedValue({ session: null });
 	mockListMyWork.mockResolvedValue({
-		items: [
-			{ id: PICKED.id, key: "CAM-1", title: PICKED.title, source: "board" },
-		],
+		items: [{ id: PICKED.id, key: "CAM-1", title: PICKED.title, columnId: 1 }],
 		nextCursor: null,
 	});
 	mockGetCard.mockImplementation(async (_ws: number, id: number) => ({
@@ -177,7 +175,7 @@ describe("FocusPage picker when another tab already started a session (#363)", (
 		mockFocusPost.mockResolvedValueOnce({
 			session: makeFocusSession({
 				id: 10,
-				source: "board",
+				columnId: 1,
 				taskId: PICKED.id,
 				version: 1,
 			}),
@@ -189,7 +187,7 @@ describe("FocusPage picker when another tab already started a session (#363)", (
 		await waitFor(() =>
 			expect(mockFocusPost).toHaveBeenLastCalledWith(WORKSPACE_ID, {
 				action: "switch",
-				source: "board",
+				columnId: 1,
 				taskId: PICKED.id,
 				version: otherTabSession.version,
 				sessionId: otherTabSession.id,
@@ -219,7 +217,7 @@ it("a normal pick with no conflict opens the task without asking (#363)", async 
 	mockFocusPost.mockResolvedValueOnce({
 		session: makeFocusSession({
 			id: 11,
-			source: "board",
+			columnId: 1,
 			taskId: PICKED.id,
 			version: 1,
 		}),

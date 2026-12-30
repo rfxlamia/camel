@@ -245,14 +245,14 @@ describe("MyWorkDoneAction", () => {
 
 		chooseDoneFromRow();
 		await waitFor(() =>
-			expect(screen.queryByTestId("my-work-row-7-board-AT-20")).toBeNull(),
+			expect(screen.queryByTestId("my-work-row-7-AT-20")).toBeNull(),
 		);
 		resolveMutation(completed);
 		await waitFor(() => expect(mutation).toHaveBeenCalledTimes(1));
 
 		// A late response may cause the parent to render the old item again.
 		view.rerender(<MyWorkRow item={item} scope="active" mutation={mutation} />);
-		expect(screen.queryByTestId("my-work-row-7-board-AT-20")).toBeNull();
+		expect(screen.queryByTestId("my-work-row-7-AT-20")).toBeNull();
 	});
 
 	it("retains the completed result in the All projection", async () => {
@@ -275,9 +275,9 @@ describe("MyWorkDoneAction", () => {
 
 		chooseDoneFromRow();
 		await waitFor(() =>
-			expect(screen.queryByTestId("my-work-status-7-board-AT-21")).toBeNull(),
+			expect(screen.queryByTestId("my-work-status-7-AT-21")).toBeNull(),
 		);
-		const row = screen.getByTestId("my-work-row-7-board-AT-21");
+		const row = screen.getByTestId("my-work-row-7-AT-21");
 		expect(row).toBeTruthy();
 		expect(
 			within(row).queryByRole("button", { name: "Change status" }),

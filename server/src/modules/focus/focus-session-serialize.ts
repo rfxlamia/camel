@@ -24,7 +24,7 @@ export type FocusSessionDto = {
 	accumulatedSeconds: number;
 	runningSince: string | null;
 	version: number;
-	source: "board" | "tracker";
+	columnId: number | null;
 	taskId: number;
 	taskKey: string | null;
 	returnPath: string;
@@ -44,7 +44,7 @@ export function serializeFocusSession(row: FocusSessionRow): FocusSessionDto {
 		accumulatedSeconds: row.accumulated_seconds,
 		runningSince: formatTimestamp(row.running_since),
 		version: row.version,
-		source: row.task_source,
+		columnId: row.column_id ?? null,
 		taskId: row.task_id,
 		taskKey: row.task_key,
 		returnPath: row.return_path,

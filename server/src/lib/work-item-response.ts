@@ -17,7 +17,6 @@ import { subtaskSelection } from "./work-item-subtasks.js";
 
 export {
 	type BoardWorkItemRow,
-	legacyTrackerItemResponse,
 	type MergedWorkItemRow,
 	serializeMergedWorkItem,
 	serializeWorkItem,

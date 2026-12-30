@@ -14,7 +14,7 @@ function item(
 		key,
 		title,
 		description,
-		source: "tracker",
+		columnId: null,
 		status: {
 			id: 1,
 			kind: "status",
@@ -33,7 +33,7 @@ function item(
 		workspace: { id: 1, name: "Atlas", timezone: "Asia/Jakarta" },
 		workspaceId: 1,
 		workspaceName: "Atlas",
-		identity: { workspaceId: 1, source: "tracker", key },
+		identity: { workspaceId: 1, key },
 		statusCategory: "started",
 		canMarkDone: true,
 		markDoneReason: null,

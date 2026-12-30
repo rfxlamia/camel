@@ -14,7 +14,7 @@ async function runErrorRecovery() {
 		id: 21,
 		key: "AT-21",
 		title: "Recovered Atlas work",
-		source: "board",
+		columnId: 1,
 		workspaceId: 7,
 	});
 	let listCalls = 0;
@@ -41,7 +41,7 @@ async function runActiveEmptyNavigation() {
 		id: 22,
 		key: "OR-22",
 		title: "Completed Orbit handoff",
-		source: "tracker",
+		columnId: null,
 		workspaceId: 7,
 		statusCategory: "completed",
 	});
@@ -145,7 +145,7 @@ function raceItems() {
 		id: 26,
 		key: "AT-26",
 		title: "Race-protected Atlas work",
-		source: "board",
+		columnId: 1,
 		workspaceId: 7,
 	});
 	return {
@@ -154,7 +154,7 @@ function raceItems() {
 			id: 26,
 			key: "AT-26",
 			title: "Fresh conflict snapshot",
-			source: "board",
+			columnId: 1,
 			workspaceId: 7,
 			version: 2,
 		}),
@@ -162,7 +162,7 @@ function raceItems() {
 			id: 26,
 			key: "AT-26",
 			title: "Stale older snapshot",
-			source: "board",
+			columnId: 1,
 			workspaceId: 7,
 		}),
 	};
@@ -205,7 +205,7 @@ async function runRollbackRace() {
 	renderSurface("/my-work?scope=active&workspaceId=7");
 	await waitFor(() => expect(screen.getByText(item.title)).toBeTruthy());
 	const detail = await openDetailFor(item);
-	const rowId = "my-work-row-7-board-AT-26";
+	const rowId = "my-work-row-7-AT-26";
 	expect(screen.getByTestId(rowId)).toBeTruthy();
 	fireEvent.click(within(detail).getByRole("button", { name: "Mark done" }));
 	await waitFor(() => expect(screen.queryByTestId(rowId)).toBeNull());
@@ -267,14 +267,14 @@ describe("My Work state integration", () => {
 			id: 27,
 			key: "AT-27",
 			title: "Alpha task",
-			source: "board",
+			columnId: 1,
 			workspaceId: 7,
 		});
 		const beta = makeItem({
 			id: 28,
 			key: "AT-28",
 			title: "Beta task",
-			source: "board",
+			columnId: 1,
 			workspaceId: 7,
 		});
 		let activeListCalls = 0;
@@ -293,9 +293,9 @@ describe("My Work state integration", () => {
 		});
 		renderSurface("/my-work");
 
-		const alphaRowId = "my-work-row-7-board-AT-27";
+		const alphaRowId = "my-work-row-7-AT-27";
 		await waitFor(() => expect(screen.getByTestId(alphaRowId)).toBeTruthy());
-		expect(screen.getByTestId("my-work-row-7-board-AT-28")).toBeTruthy();
+		expect(screen.getByTestId("my-work-row-7-AT-28")).toBeTruthy();
 		expect(
 			screen.getByText(/Showing the first 2 active matches/i),
 		).toBeTruthy();
@@ -307,7 +307,7 @@ describe("My Work state integration", () => {
 			target: { value: "alpha" },
 		});
 		await waitFor(() =>
-			expect(screen.queryByTestId("my-work-row-7-board-AT-28")).toBeNull(),
+			expect(screen.queryByTestId("my-work-row-7-AT-28")).toBeNull(),
 		);
 		expect(screen.getByTestId(alphaRowId)).toBe(alphaRow);
 		expect(
@@ -320,7 +320,7 @@ describe("My Work state integration", () => {
 			target: { value: "zzz-no-match" },
 		});
 		await waitFor(() => expect(screen.queryByTestId(alphaRowId)).toBeNull());
-		expect(screen.queryByTestId("my-work-row-7-board-AT-28")).toBeNull();
+		expect(screen.queryByTestId("my-work-row-7-AT-28")).toBeNull();
 		expect(screen.queryByTestId("my-work-loading")).toBeNull();
 		expect(activeListCalls).toBe(callsAfterLoad);
 
@@ -328,7 +328,7 @@ describe("My Work state integration", () => {
 			target: { value: "" },
 		});
 		await waitFor(() =>
-			expect(screen.getByTestId("my-work-row-7-board-AT-28")).toBeTruthy(),
+			expect(screen.getByTestId("my-work-row-7-AT-28")).toBeTruthy(),
 		);
 		expect(screen.getByTestId(alphaRowId)).toBeTruthy();
 		expect(
@@ -344,7 +344,7 @@ describe("My Work state integration", () => {
 					id: 200 + index,
 					key: `AT-${200 + index}`,
 					title: `Alpha task ${index + 1}`,
-					source: "board",
+					columnId: 1,
 					workspaceId: 7,
 				}),
 			),
@@ -352,7 +352,7 @@ describe("My Work state integration", () => {
 				id: 250,
 				key: "AT-250",
 				title: "Zebra unique",
-				source: "board",
+				columnId: 1,
 				workspaceId: 7,
 			}),
 		];
@@ -389,7 +389,7 @@ describe("My Work state integration", () => {
 			id: 28,
 			key: "AT-28",
 			title: "Atlas only",
-			source: "board",
+			columnId: 1,
 			workspaceId: 7,
 			workspaceName: "Atlas",
 		});
@@ -397,7 +397,7 @@ describe("My Work state integration", () => {
 			id: 29,
 			key: "OR-29",
 			title: "Orbit only",
-			source: "board",
+			columnId: 1,
 			workspaceId: 12,
 			workspaceName: "Orbit",
 		});

@@ -14,7 +14,7 @@ export function makeFocusSession(
 		accumulatedSeconds: 0,
 		runningSince: null,
 		version: 1,
-		source: "board",
+		columnId: 1,
 		taskId: 481,
 		taskKey: "CA-42",
 		returnPath: "/board/card/481",

@@ -6,7 +6,7 @@ export type MyWorkDueTone = "overdue" | "today" | "neutral";
 
 /** The raw due value a row shows: board due date or tracker end date. */
 export function dueValueOf(item: MyWorkItem): string | null {
-	return item.source === "board"
+	return item.columnId != null
 		? (item.dueDate ?? null)
 		: (item.endDate ?? null);
 }

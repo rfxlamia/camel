@@ -82,7 +82,7 @@ describe("My Work timezone ordering", () => {
 		const afterLocalDayEnds = new Date("2026-09-10T17:00:00.000Z");
 
 		expect(tracker).toMatchObject({
-			source: "tracker",
+			columnId: null,
 			endDate: "2026-09-10",
 		});
 		expect(tracker).not.toHaveProperty("dueDate");

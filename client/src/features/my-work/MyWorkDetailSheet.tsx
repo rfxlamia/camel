@@ -155,7 +155,7 @@ export default function MyWorkDetailSheet({
 	const closeStartedRef = useRef(false);
 	const [closing, setClosing] = useState(false);
 	const selectionIdentity = selection
-		? `${selection.workspaceId}:${selection.source}:${selection.key}`
+		? `${selection.workspaceId}:${selection.key}`
 		: "";
 	const selectionIdentityRef = useRef(selectionIdentity);
 	const clearCloseTimer = useCallback(() => {

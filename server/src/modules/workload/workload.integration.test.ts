@@ -228,7 +228,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("workspace workload", () => {
 		expect(byTitle["Project doing"]).toEqual({
 			id: expect.any(Number),
 			key: keyOf("Project doing"),
-			source: "tracker",
+			columnId: null,
 			title: "Project doing",
 			projectId,
 			projectName: "Mobile app",
@@ -237,7 +237,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("workspace workload", () => {
 			dueDate: "2026-12-20",
 		});
 		expect(byTitle["Board todo"]).toMatchObject({
-			source: "board",
+			columnId: expect.any(Number),
 			projectId: null,
 			projectName: null,
 			status: { name: "Todo", inProgress: false },

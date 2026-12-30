@@ -19,11 +19,11 @@ export function deletionEventTargetsFocusedTask(
 	},
 ): boolean {
 	if (event.type === "card.deleted") {
-		if (current.source !== "board") return false;
+		if (current.columnId == null) return false;
 		return event.cardId === current.taskId;
 	}
 	if (event.type === "tracker.deleted") {
-		if (current.source !== "tracker") return false;
+		if (current.columnId != null) return false;
 		if (event.trackerItemId === undefined) return false;
 		return event.trackerItemId === current.taskId;
 	}

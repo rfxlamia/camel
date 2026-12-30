@@ -182,7 +182,7 @@ beforeEach(() => {
 		key: "CAM-42",
 		title: "Old title",
 		description: "Tracker description",
-		source: "tracker",
+		columnId: null,
 	});
 });
 
@@ -273,7 +273,7 @@ describe("FocusPage", () => {
 	it("Given a tracker-sourced focus session, When the surface loads, Then the tracker title and description are visible", async () => {
 		setupSessionMocks({
 			session: makeSession({
-				source: "tracker",
+				columnId: null,
 				taskId: 77,
 				taskKey: "CAM-42",
 			}),
@@ -283,7 +283,7 @@ describe("FocusPage", () => {
 			key: "CAM-42",
 			title: "Tracker item title",
 			description: "Tracker item description",
-			source: "tracker",
+			columnId: null,
 		});
 
 		render(<FocusPage />);
@@ -301,7 +301,7 @@ describe("FocusPage", () => {
 	it("Given a tracker session with null taskKey, When the surface loads, Then a calm task-load error is shown", async () => {
 		setupSessionMocks({
 			session: makeSession({
-				source: "tracker",
+				columnId: null,
 				taskId: 77,
 				taskKey: null,
 			}),
@@ -339,7 +339,7 @@ describe("FocusPage", () => {
 	it("Given a tracker task request rejects, When the surface renders, Then a calm error and route back are available", async () => {
 		setupSessionMocks({
 			session: makeSession({
-				source: "tracker",
+				columnId: null,
 				taskId: 77,
 				taskKey: "CAM-42",
 			}),
@@ -426,7 +426,7 @@ describe("FocusPage", () => {
 	it("Given a tracker-sourced page showing task T with title Old title, When tracker.updated arrives, Then tracker.updated refreshes title", async () => {
 		setupSessionMocks({
 			session: makeSession({
-				source: "tracker",
+				columnId: null,
 				taskId: 77,
 				taskKey: "CAM-42",
 			}),
@@ -437,14 +437,14 @@ describe("FocusPage", () => {
 				key: "CAM-42",
 				title: "Old title",
 				description: "Tracker description",
-				source: "tracker",
+				columnId: null,
 			})
 			.mockResolvedValueOnce({
 				id: 77,
 				key: "CAM-42",
 				title: "New title",
 				description: "Tracker description",
-				source: "tracker",
+				columnId: null,
 			});
 
 		render(<FocusPage />);

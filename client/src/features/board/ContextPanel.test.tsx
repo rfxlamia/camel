@@ -303,7 +303,7 @@ describe("ContextPanel of a customized project's card (#472)", () => {
 
 describe("ContextPanel Escape (#486)", () => {
 	it("closes only the Switch focus? dialog, then the panel on the next Escape", async () => {
-		const live = makeFocusSession({ source: "board", taskId: 99 });
+		const live = makeFocusSession({ columnId: 1, taskId: 99 });
 		mockUseFocusSession.mockReturnValue({
 			session: live,
 			focus: vi

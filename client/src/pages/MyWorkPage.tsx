@@ -45,7 +45,12 @@ export default function MyWorkPage() {
 	);
 	const openDetail = useCallback(
 		(item: MyWorkItem) => {
-			setSearchParams(withMyWorkDetail(searchParams, item.identity));
+			setSearchParams(
+				withMyWorkDetail(searchParams, {
+					...item.identity,
+					source: item.columnId != null ? "board" : "tracker",
+				}),
+			);
 		},
 		[searchParams, setSearchParams],
 	);

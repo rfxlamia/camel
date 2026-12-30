@@ -21,11 +21,11 @@ it("patches sidebar progress for a single-row edit or delete without reloading t
 		id: 1,
 		key: "W-1",
 		projectId: 7,
-		source: "board",
+		columnId: 1,
 		version: 1,
 		status: { category: "started" },
 	} as WorkItem;
-	const task = { ...card, id: 2, key: "W-2", source: "tracker" } as WorkItem;
+	const task = { ...card, id: 2, key: "W-2", columnId: null } as WorkItem;
 	const projects = vi
 		.spyOn(api, "listTrackerProjects")
 		.mockResolvedValue([{ id: 7 } as TrackerProject]);

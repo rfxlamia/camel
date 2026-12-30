@@ -303,13 +303,13 @@ describe("PATCH /tracker/items/:key — assignment, dates, completion", () => {
 		expect(res.body).not.toHaveProperty("source");
 	});
 
-	it("includes source on the canonical /work-items PATCH response", async () => {
+	it("omits source on the canonical /work-items PATCH response", async () => {
 		mockParseProjectPhase.mockResolvedValueOnce({ projectId: 5, phaseId: 9 });
 		const res = await request(canonicalApp)
 			.patch("/workspaces/7/work-items/CT-42")
 			.send({ phaseId: 9, version: 3 });
 		expect(res.status).toBe(200);
-		expect(res.body).toMatchObject({ source: "tracker" });
+		expect(res.body).not.toHaveProperty("source");
 	});
 
 	it("rejects updating a board item via the tracker field API", async () => {

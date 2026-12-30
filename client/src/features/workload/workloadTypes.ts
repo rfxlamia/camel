@@ -26,7 +26,7 @@ export interface WorkspaceWorkload {
 export interface WorkloadItem {
 	id: number;
 	key: string;
-	source: "board" | "tracker";
+	columnId: number | null;
 	title: string;
 	projectId: number | null;
 	projectName: string | null;

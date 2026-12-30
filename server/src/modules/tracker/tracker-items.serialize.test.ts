@@ -113,7 +113,7 @@ describe("GET /tracker/items — serialization", () => {
 		expect(item.endDate).toBe("2026-09-30");
 		expect(item.completedAt).toBeNull();
 		expect(item.position).toBe(1024);
-		expect(item).toMatchObject({ source: "tracker" });
+		expect(item).not.toHaveProperty("source");
 	});
 
 	it("serializes a null project and phase as null, not omitted", async () => {

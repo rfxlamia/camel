@@ -8,14 +8,13 @@ export function makeMyWorkItem(
 	const { id, key, ...rest } = overrides;
 	const workspaceId = overrides.workspaceId ?? 7;
 	const workspaceName = overrides.workspaceName ?? "Atlas";
-	const source = overrides.source ?? "tracker";
+
 	const statusCategory = overrides.statusCategory ?? "started";
 	return {
 		id,
 		key,
 		title: overrides.title ?? key,
 		description: overrides.description ?? "",
-		source,
 		status: {
 			id: overrides.id,
 			kind: "status",
@@ -38,7 +37,7 @@ export function makeMyWorkItem(
 		},
 		workspaceId,
 		workspaceName,
-		identity: { workspaceId, source, key: overrides.key },
+		identity: { workspaceId, key: overrides.key },
 		statusCategory,
 		canMarkDone: true,
 		markDoneReason: null,

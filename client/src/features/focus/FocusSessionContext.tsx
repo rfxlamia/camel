@@ -10,7 +10,7 @@ import {
 import { ApiError, api } from "../../api";
 import { useShowToast } from "../../shared/ToastContext";
 import { useWorkspace } from "../../shared/WorkspaceContext";
-import type { FocusSession, WorkItemSource } from "../../types";
+import type { FocusSession } from "../../types";
 import { useBoard } from "../board";
 import { RadioProvider } from "./FocusRadio";
 import {
@@ -26,9 +26,9 @@ interface FocusSessionContextValue {
 	session: FocusSession | null;
 	loading: boolean;
 	actionError: string | null;
-	focus: (params: { source: WorkItemSource; taskId: number }) => Promise<void>;
+	focus: (params: { columnId: number | null; taskId: number }) => Promise<void>;
 	switchTo: (params: {
-		source: WorkItemSource;
+		columnId: number | null;
 		taskId: number;
 		version: number;
 		sessionId: number;

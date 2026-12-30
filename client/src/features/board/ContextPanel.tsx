@@ -3,7 +3,7 @@ import { useBoard } from "./BoardContext";
 import { ContextPanelSurface } from "./ContextPanelSurface";
 
 type FocusEntryButtonProps = {
-	source: "board";
+	columnId: number;
 	taskId: number;
 	taskKey: string | null;
 };

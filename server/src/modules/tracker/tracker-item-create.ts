@@ -8,7 +8,6 @@ import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js
 import { logger } from "../../lib/logger.js";
 import { parseDateRange } from "../../lib/tracker-item-parsers.js";
 import { requestedEpicId } from "../../lib/work-item-epic.js";
-import { legacyTrackerItemResponse } from "../../lib/work-item-response.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { workspacePrefix } from "./tracker-item-create-queries.js";
@@ -76,12 +75,5 @@ export async function createTrackerItemHandler(req: Request, res: Response) {
 	} catch (error) {
 		logger.error({ err: error }, "Failed to publish card.created event");
 	}
-	return res
-		.status(201)
-		.json(
-			legacyTrackerItemResponse(
-				result.item,
-				Boolean(req.canonicalWorkItemsRoute && !req.legacyTrackerPath),
-			),
-		);
+	return res.status(201).json(result.item);
 }

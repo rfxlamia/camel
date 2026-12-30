@@ -191,7 +191,7 @@ describe("buildBoardResponse", () => {
 			columnId: 1,
 			columnName: null,
 			itemType: "task",
-			source: "board",
+			columnId: expect.any(Number),
 			startDate: null,
 			endDate: "2026-06-10",
 			completedAt: "2026-06-03T16:00:00Z",

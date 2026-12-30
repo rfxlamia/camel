@@ -22,7 +22,7 @@ vi.mock("../../db/kysely.js", () => ({ db: {} }));
 describe("My Work authorization and source boundary", () => {
 	beforeEach(() => vi.clearAllMocks());
 
-	it("RED 1: returns assigned Board/Tracker rows with workspace and source identity", async () => {
+	it("RED 1: returns assigned Board/Tracker rows with workspace and key identity", async () => {
 		const deps = sourceDeps({
 			tracker: [trackerRow({ id: 101, workspace_id: ORBIT.id, key_number: 4 })],
 			board: [boardRow({ id: 201, workspace_id: ATLAS.id, key_number: 17 })],
@@ -38,8 +38,8 @@ describe("My Work authorization and source boundary", () => {
 		expect(result.items).toHaveLength(2);
 		expect(result.items.map((item) => item.identity)).toEqual(
 			expect.arrayContaining([
-				{ workspaceId: 7, source: "board", key: "AT-17" },
-				{ workspaceId: 12, source: "tracker", key: "OR-4" },
+				{ workspaceId: 7, key: "AT-17" },
+				{ workspaceId: 12, key: "OR-4" },
 			]),
 		);
 		expect(result.items.every((item) => item.workspace?.name)).toBe(true);
@@ -59,11 +59,11 @@ describe("My Work authorization and source boundary", () => {
 
 		expect(result.items).toHaveLength(2);
 		expect(
-			result.items.map((item) => [item.workspaceId, item.source, item.key]),
+			result.items.map((item) => [item.workspaceId, item.columnId, item.key]),
 		).toEqual(
 			expect.arrayContaining([
-				[7, "tracker", "AT-17"],
-				[12, "tracker", "OR-17"],
+				[7, null, "AT-17"],
+				[12, null, "OR-17"],
 			]),
 		);
 
@@ -199,7 +199,7 @@ describe("My Work authorization and source boundary", () => {
 		});
 
 		expect(result.items.map((item) => item.identity)).toEqual([
-			{ workspaceId: ATLAS.id, source: "board", key: "AT-17" },
+			{ workspaceId: ATLAS.id, key: "AT-17" },
 		]);
 	});
 
@@ -228,10 +228,10 @@ describe("My Work authorization and source boundary", () => {
 		});
 
 		expect(boardOnly.items.map((item) => item.identity)).toEqual([
-			{ workspaceId: 7, source: "board", key: "AT-14" },
+			{ workspaceId: 7, key: "AT-14" },
 		]);
 		expect(trackerOnly.items.map((item) => item.identity)).toEqual([
-			{ workspaceId: 12, source: "tracker", key: "OR-14" },
+			{ workspaceId: 12, key: "OR-14" },
 		]);
 		expect(deps.listRows).toHaveBeenCalledWith(
 			expect.objectContaining({ workspaceIds: [12] }),

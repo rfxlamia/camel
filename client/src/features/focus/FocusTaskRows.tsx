@@ -1,11 +1,10 @@
 import type { KeyboardEvent, ReactNode } from "react";
-import type { WorkItemSource } from "../../types";
 
 /** One pickable task, whether it came from my work or from search. */
 export type PickerRow = {
 	rowKey: string;
 	id: number;
-	source: WorkItemSource;
+	columnId: number | null;
 	title: string;
 	taskKey: string | null;
 };
@@ -50,7 +49,7 @@ export function TaskRows({
 							</span>
 						) : null}
 						<span className="shrink-0 rounded-full bg-neutral-200 px-2 py-0.5 text-xs text-neutral-600">
-							{row.source === "board" ? "Board" : "Tracker"}
+							{row.columnId != null ? "Board" : "Tracker"}
 						</span>
 					</button>
 				</li>

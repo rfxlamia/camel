@@ -78,7 +78,7 @@ function GroupSection({
 			<ul className="flex flex-col gap-1.5">
 				{items.map((item) => (
 					<MyWorkRow
-						key={`${item.workspaceId}:${item.source}:${item.key}`}
+						key={`${item.workspaceId}:${item.key}`}
 						item={item}
 						showWorkspace={showWorkspace}
 						onSelect={onSelect}

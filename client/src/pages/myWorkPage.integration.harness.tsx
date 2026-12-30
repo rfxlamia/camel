@@ -227,7 +227,7 @@ export function makeItem(
 ): MyWorkItem {
 	const workspaceId = overrides.workspaceId ?? 7;
 	const workspaceName = overrides.workspaceName ?? "Atlas";
-	const source = overrides.source ?? "board";
+	const source = overrides.columnId === null ? "tracker" : "board";
 	return sourceItem(overrides.id, source, overrides.key, {
 		workspaceId,
 		workspace: {

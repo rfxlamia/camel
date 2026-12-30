@@ -103,7 +103,7 @@ function makeTrackerSession(
 		state: "running",
 		accumulatedSeconds: 300,
 		runningSince: FOCUS_RUNNING_SINCE,
-		source: "tracker",
+		columnId: null,
 		taskId: 77,
 		taskKey: "CAM-77",
 		returnPath: "/tracker/CAM-77",

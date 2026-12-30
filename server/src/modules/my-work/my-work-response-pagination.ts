@@ -11,7 +11,7 @@ function safeIso(value: unknown): string {
 }
 
 function itemDueDate(item: MyWorkSerializedItem): string | null {
-	const value = item.source === "board" ? item.dueDate : item.endDate;
+	const value = item.columnId != null ? item.dueDate : item.endDate;
 	return typeof value === "string" && value.length > 0
 		? value.slice(0, 10)
 		: null;

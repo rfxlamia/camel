@@ -196,12 +196,15 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("work needing attention", () => {
 			"Tied late",
 		]);
 		expect(items[2]).toMatchObject({
-			source: "tracker",
+			columnId: null,
 			projectId: null,
 			projectName: null,
 			dueDate: "2026-12-07",
 		});
-		expect(items[4]).toMatchObject({ source: "board", dueDate: "2026-12-09" });
+		expect(items[4]).toMatchObject({
+			columnId: expect.any(Number),
+			dueDate: "2026-12-09",
+		});
 	});
 
 	it("lists only unfinished board cards started over 7 days ago, oldest first", async () => {
@@ -211,7 +214,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("work needing attention", () => {
 			"Tied aging",
 			"Just over 7 days",
 		]);
-		expect(items.every((i) => i.source === "board")).toBe(true);
+		expect(items.every((i) => i.columnId != null)).toBe(true);
 		const elsewhere = await listAgingItems(executor, jakartaWs, NOW);
 		expect(elsewhere.map((i) => i.title)).toEqual(["Aged elsewhere"]);
 	});

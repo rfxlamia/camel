@@ -242,7 +242,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker items CRUD", () => {
 			.expect(200);
 		for (const r of [other, detail])
 			expect(r.body).toMatchObject({
-				source: "board",
+				columnId: expect.any(Number),
 				dueDate: "2027-01-02",
 				endDate: "2027-01-02",
 			});
@@ -252,7 +252,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker items CRUD", () => {
 		);
 		for (const result of [created, read])
 			expect(result.body).toMatchObject({
-				source: "board",
+				columnId: expect.any(Number),
 				endDate: "2027-01-02",
 				dueDate: "2027-01-02",
 			});

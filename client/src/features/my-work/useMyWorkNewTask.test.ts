@@ -110,7 +110,7 @@ describe("useMyWorkNewTask submit payloads", () => {
 		expect(created).toEqual({
 			id: 101,
 			key: "CAM-5",
-			source: "board",
+			columnId: 11,
 			workspaceId: 2,
 			title: "Fix login",
 			description: null,

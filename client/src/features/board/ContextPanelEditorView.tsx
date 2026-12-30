@@ -94,7 +94,7 @@ export function ContextPanelEditorView({
 			{showTaskActions && (
 				<div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-neutral-200 px-4 py-2">
 					{renderFocusEntryButton({
-						source: "board",
+						columnId: card.columnId,
 						taskId: card.id,
 						taskKey: card.key ?? null,
 					})}

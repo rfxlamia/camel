@@ -310,7 +310,7 @@ it.each([
 	const high = { ...low, id: 2, name: "High", position: 2 };
 	const item = {
 		...row(1, "Task to edit"),
-		source,
+		columnId: source === "board" ? 1 : null,
 		version: 7,
 		priority: low,
 		labels: [],
@@ -446,7 +446,7 @@ it.each([
 		assignees: [],
 		priority: null,
 		...(scenario === "columnless" ? {} : { columnId: 7, columnName: "To do" }),
-		source: scenario === "columnless" ? "tracker" : "board",
+
 		status: backlog,
 		version: 7,
 	};

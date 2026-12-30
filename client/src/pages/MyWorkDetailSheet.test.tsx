@@ -75,7 +75,6 @@ function makeItem(
 	overrides: Partial<MyWorkItem> & { id: number; key: string },
 ): MyWorkItem {
 	return makeMyWorkItem({
-		source: "board",
 		description: "A detail description",
 		columnId: 3,
 		columnName: "In progress",
@@ -445,7 +444,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Fix Atlas sync",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		mockListActive.mockResolvedValue(response([item]));
 		mockGetDetail.mockResolvedValue(item);
@@ -503,7 +502,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Quiet detail work",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 			description: "",
 			dueDate: "2026-09-10",
 		});
@@ -534,7 +533,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Quiet tracker work",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "tracker",
+			columnId: null,
 			description: "",
 			endDate: "2026-09-12",
 		});
@@ -564,7 +563,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Fix Atlas sync",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		mockListActive.mockResolvedValueOnce(response([item]));
 		mockGetDetail.mockResolvedValueOnce(item);
@@ -662,7 +661,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Close lifecycle work",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		const detail = await openReadyDetail(item);
 		vi.useFakeTimers();
@@ -706,7 +705,7 @@ describe("MyWorkDetailSheet", () => {
 				title: "Reduced motion work",
 				workspaceId: 7,
 				workspaceName: "Atlas",
-				source: "board",
+				columnId: 1,
 			});
 			const detail = await openReadyDetail(item);
 			fireEvent.click(within(detail).getByRole("button", { name: /close/i }));
@@ -726,7 +725,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Revoked Atlas secret",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		mockListActive.mockResolvedValueOnce(response([item]));
 		mockGetDetail.mockRejectedValueOnce({ status: 404, code: "not_found" });
@@ -759,7 +758,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Atlas loading title",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		const { detail, settle } = await openDetailWhilePending(item);
 
@@ -782,7 +781,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Atlas loading title",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		const { detail, fail } = await openDetailWhilePending(item);
 
@@ -806,7 +805,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Atlas loading title",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		mockListActive.mockResolvedValueOnce(response([item]));
 		mockGetDetail.mockResolvedValueOnce(item);
@@ -863,7 +862,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Detail recovery work",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		mockListActive
 			.mockResolvedValueOnce(response([item]))
@@ -910,7 +909,7 @@ describe("MyWorkDetailSheet", () => {
 				expect(screen.queryByRole("dialog", { name: /AT-17/i })).toBeNull(),
 			);
 			expect(screen.queryByText(item.title)).toBeNull();
-			expect(screen.queryByTestId("my-work-row-7-board-AT-17")).toBeNull();
+			expect(screen.queryByTestId("my-work-row-7-AT-17")).toBeNull();
 			expect(screen.queryByRole("button", { name: "Mark done" })).toBeNull();
 			expect(screen.queryByText(/marked done/i)).toBeNull();
 		}
@@ -923,7 +922,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Closed Atlas work",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 			statusCategory: "completed",
 			canMarkDone: false,
 			markDoneReason: "terminal",
@@ -968,7 +967,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Detail done work",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		const completed = makeItem({
 			id: 17,
@@ -976,7 +975,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Detail done work",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 			statusCategory: "completed",
 			canMarkDone: false,
 			markDoneReason: "terminal",
@@ -1030,7 +1029,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Fix Atlas sync",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		mockListActive.mockResolvedValueOnce(response([item]));
 		mockGetDetail.mockResolvedValueOnce(item);
@@ -1062,7 +1061,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Orbit deploy",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "tracker",
+			columnId: null,
 		});
 		mockListAll.mockResolvedValueOnce(response([item]));
 		mockGetDetail.mockResolvedValueOnce(item);
@@ -1095,7 +1094,7 @@ describe("MyWorkDetailSheet", () => {
 			key: "AT-17",
 			title: "Focus-protected Atlas work",
 			workspaceId: 7,
-			source: "board",
+			columnId: 1,
 		});
 		mockListActive.mockResolvedValueOnce(response([item]));
 		mockGetDetail.mockResolvedValueOnce(item);
@@ -1134,7 +1133,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Unsaved Atlas work",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		mockListActive.mockResolvedValueOnce(response([item]));
 		mockGetDetail.mockResolvedValueOnce(item);
@@ -1207,7 +1206,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Unsaved Atlas work",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		mockListActive.mockResolvedValueOnce(response([item]));
 		mockGetDetail.mockResolvedValueOnce(item);
@@ -1276,7 +1275,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Unsaved Atlas work",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		const detail = await openShellDetail({ item, mobileOpen: false });
 		const desktop = screen.getByTestId("desktop-sidebar");
@@ -1315,7 +1314,7 @@ describe("MyWorkDetailSheet", () => {
 			title: "Unsaved Atlas work",
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source: "board",
+			columnId: 1,
 		});
 		const detail = await openShellDetail({ item, mobileOpen: true });
 		const mobile = screen.getByTestId("mobile-nav");
@@ -1380,7 +1379,7 @@ describe("MyWorkDetailSheet", () => {
 			title,
 			workspaceId: 7,
 			workspaceName: "Atlas",
-			source,
+			columnId: source === "board" ? 1 : null,
 		});
 		const detail = await openShellDetail({ item, mobileOpen });
 		const shell = screen.getByTestId(
@@ -1415,7 +1414,7 @@ describe("MyWorkDetailSheet", () => {
 			key: "AT-17",
 			title: "Unsaved Atlas work",
 			workspaceId: 7,
-			source: "board",
+			columnId: 1,
 		});
 		mockListActive.mockResolvedValueOnce(response([item]));
 		mockGetDetail.mockResolvedValueOnce(item);

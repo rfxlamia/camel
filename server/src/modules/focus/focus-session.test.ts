@@ -45,6 +45,7 @@ function makeRunningSession(
 		running_since: T0,
 		version: 4,
 		task_source: "board",
+		column_id: 7,
 		task_id: 481,
 		task_key: "CA-42",
 		return_path: "/board/card/481",
@@ -67,6 +68,7 @@ function makeReadySession(
 		running_since: null,
 		version: 1,
 		task_source: "board",
+		column_id: 7,
 		task_id: 481,
 		task_key: "CA-42",
 		return_path: "/board/card/481",
@@ -208,7 +210,7 @@ describe("GET /focus-session", () => {
 			accumulatedSeconds: 1200,
 			runningSince: T0.toISOString(),
 			version: 4,
-			source: "board",
+			columnId: 7,
 			taskId: 481,
 			taskKey: "CA-42",
 			returnPath: "/board/card/481",
@@ -313,7 +315,7 @@ describe("POST /focus-session", () => {
 			accumulatedSeconds: 0,
 			runningSince: null,
 			version: 1,
-			source: "board",
+			columnId: 7,
 			taskId: 481,
 		});
 		expect(repo.insert).toHaveBeenCalledWith({
@@ -345,6 +347,7 @@ describe("POST /focus-session", () => {
 		const inserted = makeReadySession({
 			id: 11,
 			task_source: "tracker",
+			column_id: null,
 			task_id: 77,
 			return_path: "/board?task=CA-42",
 		});
@@ -364,7 +367,7 @@ describe("POST /focus-session", () => {
 
 		expect(res.status).toBe(201);
 		expect(res.body.session).toMatchObject({
-			source: "tracker",
+			columnId: null,
 			taskId: 77,
 			returnPath: "/board?task=CA-42",
 		});

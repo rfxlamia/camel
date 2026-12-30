@@ -10,11 +10,11 @@ function toNavigationTarget(
 	created: CreatedTask | null,
 ): MyWorkNavigationTarget | null {
 	if (!created) return null;
-	if (created.source === "tracker" && !created.key) return null;
+	if (created.columnId == null && !created.key) return null;
 	return {
 		id: created.id,
 		key: created.key ?? "",
-		source: created.source,
+		columnId: created.columnId,
 		workspaceId: created.workspaceId,
 	};
 }

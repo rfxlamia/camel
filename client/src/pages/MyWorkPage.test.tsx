@@ -115,7 +115,7 @@ describe("MyWorkPage", () => {
 			id: 1,
 			key: "AT-17",
 			title: "Fix Atlas sync",
-			source: "board",
+			columnId: 1,
 			workspaceId: 7,
 			workspaceName: "Atlas",
 			columnName: "In progress",
@@ -142,7 +142,7 @@ describe("MyWorkPage", () => {
 			</MemoryRouter>,
 		);
 
-		const row = await screen.findByTestId("my-work-row-7-board-AT-17");
+		const row = await screen.findByTestId("my-work-row-7-AT-17");
 		await waitFor(() =>
 			expect(screen.queryByTestId("my-work-loading")).toBeNull(),
 		);
@@ -258,7 +258,7 @@ describe("MyWorkPage", () => {
 			id: 1,
 			key: "AT-17",
 			title: "Fix Atlas sync",
-			source: "board",
+			columnId: 1,
 			workspaceId: 7,
 		});
 		mockListActiveMyWorkCandidates.mockResolvedValue(response([item]));
@@ -271,17 +271,17 @@ describe("MyWorkPage", () => {
 			);
 		});
 
-		expect(await screen.findByTestId("my-work-row-7-board-AT-17")).toBeTruthy();
+		expect(await screen.findByTestId("my-work-row-7-AT-17")).toBeTruthy();
 
 		await act(async () => {
 			beginMyWorkMutation(item);
 		});
-		expect(screen.queryByTestId("my-work-row-7-board-AT-17")).toBeNull();
+		expect(screen.queryByTestId("my-work-row-7-AT-17")).toBeNull();
 
 		await act(async () => {
 			resetMyWorkMutationsForTests();
 		});
-		expect(await screen.findByTestId("my-work-row-7-board-AT-17")).toBeTruthy();
+		expect(await screen.findByTestId("my-work-row-7-AT-17")).toBeTruthy();
 	});
 
 	it("shows the page loading surface while the personal request is pending", async () => {
@@ -553,7 +553,7 @@ describe("MyWorkPage", () => {
 		);
 
 		await waitFor(() => expect(screen.getByText(item.title)).toBeTruthy());
-		fireEvent.click(screen.getByTestId("my-work-done-action-7-tracker-" + key));
+		fireEvent.click(screen.getByTestId("my-work-done-action-7-" + key));
 		fireEvent.click(screen.getByRole("menuitemradio", { name: "Done" }));
 
 		await waitFor(() =>
@@ -563,10 +563,8 @@ describe("MyWorkPage", () => {
 			expect(screen.getByTestId("my-work-empty-active")).toBeTruthy(),
 		);
 		expect(screen.queryByText(item.title)).toBeNull();
-		expect(screen.queryByTestId(`my-work-row-7-tracker-${key}`)).toBeNull();
-		expect(
-			screen.queryByTestId("my-work-done-action-7-tracker-" + key),
-		).toBeNull();
+		expect(screen.queryByTestId(`my-work-row-7-${key}`)).toBeNull();
+		expect(screen.queryByTestId("my-work-done-action-7-" + key)).toBeNull();
 	});
 
 	it("keeps the row busy after In Progress until the refreshed list arrives", async () => {
@@ -603,7 +601,7 @@ describe("MyWorkPage", () => {
 			</MemoryRouter>,
 		);
 		const statusTrigger = await screen.findByTestId(
-			"my-work-done-action-7-tracker-OR-4",
+			"my-work-done-action-7-OR-4",
 		);
 		fireEvent.click(statusTrigger);
 		const inProgress = screen.getByRole("menuitemradio", {
@@ -619,7 +617,7 @@ describe("MyWorkPage", () => {
 		);
 		expect(
 			screen
-				.getByTestId("my-work-done-action-7-tracker-OR-4")
+				.getByTestId("my-work-done-action-7-OR-4")
 				.getAttribute("aria-busy"),
 		).toBe("true");
 		await act(async () => {
@@ -630,7 +628,7 @@ describe("MyWorkPage", () => {
 		await waitFor(() =>
 			expect(
 				screen
-					.getByTestId("my-work-done-action-7-tracker-OR-4")
+					.getByTestId("my-work-done-action-7-OR-4")
 					.getAttribute("aria-busy"),
 			).toBeNull(),
 		);
@@ -643,14 +641,14 @@ describe("MyWorkPage", () => {
 			id: 50,
 			key: "AT-50",
 			title: "Overdue first",
-			source: "board",
+			columnId: 1,
 			dueDate: "2026-09-10",
 		});
 		const dueSoon = makeItem({
 			id: 51,
 			key: "AT-51",
 			title: "Due soon",
-			source: "board",
+			columnId: 1,
 			dueDate: "2026-09-12",
 		});
 		const noDue = makeItem({
@@ -871,7 +869,7 @@ describe("MyWorkPage scope switch", () => {
 		mockListMyWork.mockReturnValueOnce(allRequest.promise);
 		renderPage();
 
-		const row = await screen.findByTestId("my-work-row-7-tracker-AT-1");
+		const row = await screen.findByTestId("my-work-row-7-AT-1");
 		await waitFor(() => expect(refreshButton().textContent).toBe("Refresh"));
 		expect(collapse().getAttribute("data-open")).toBe("true");
 		fireEvent.click(screen.getByRole("button", { name: /All/ }));
@@ -888,7 +886,7 @@ describe("MyWorkPage scope switch", () => {
 		expect(staleGroup.getAttribute("aria-hidden")).toBe("true");
 		expect(staleGroup.hasAttribute("inert")).toBe(true);
 		expect(staleGroup.className).not.toContain("opacity-50");
-		expect(screen.getByTestId("my-work-row-7-tracker-AT-1")).toBe(row);
+		expect(screen.getByTestId("my-work-row-7-AT-1")).toBe(row);
 
 		// Past the delay the loading surfaces take over, once.
 		expect(await screen.findByText("Refreshing…")).toBeTruthy();
@@ -911,7 +909,7 @@ describe("MyWorkPage scope switch", () => {
 		const allRequest = held();
 		mockListMyWork.mockReturnValueOnce(allRequest.promise);
 		renderPage();
-		const row = await screen.findByTestId("my-work-row-7-tracker-AT-1");
+		const row = await screen.findByTestId("my-work-row-7-AT-1");
 		await waitFor(() => expect(refreshButton().textContent).toBe("Refresh"));
 
 		const opens: string[] = [];
@@ -931,7 +929,7 @@ describe("MyWorkPage scope switch", () => {
 		// data-open changes exactly once (true → false); it never flickers.
 		expect(opens).toEqual(["false"]);
 		expect(screen.queryByText("Refreshing…")).toBeNull();
-		expect(screen.getByTestId("my-work-row-7-tracker-AT-1")).toBe(row);
+		expect(screen.getByTestId("my-work-row-7-AT-1")).toBe(row);
 	});
 
 	it("keeps an empty Active state inert while All loads", async () => {
@@ -961,10 +959,10 @@ describe("MyWorkPage scope switch", () => {
 		);
 		mockListMyWork.mockRejectedValueOnce(new Error("Network down"));
 		renderPage();
-		await screen.findByTestId("my-work-row-7-tracker-AT-1");
+		await screen.findByTestId("my-work-row-7-AT-1");
 		fireEvent.click(screen.getByRole("button", { name: /All/ }));
 		await screen.findByText("Network down");
-		expect(screen.queryByTestId("my-work-row-7-tracker-AT-1")).toBeNull();
+		expect(screen.queryByTestId("my-work-row-7-AT-1")).toBeNull();
 		expect(collapse().getAttribute("data-open")).toBe("false");
 	});
 

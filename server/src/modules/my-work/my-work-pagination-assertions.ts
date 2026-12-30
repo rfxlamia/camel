@@ -30,7 +30,7 @@ export function expectOverdueItems(
 	const items = pages.flatMap((page) => page.items);
 	const expectedIdentities = rows.map((row) => ({
 		workspaceId: ORBIT.id,
-		source: "tracker" as const,
+
 		key: `OR-${row.key_number}`,
 	}));
 	expect(items.map((item) => item.identity)).toEqual(expectedIdentities);
@@ -108,7 +108,7 @@ export function expectPrecisionPages(
 	expect(identities).toEqual(
 		rows.map(({ row }) => ({
 			workspaceId: ORBIT.id,
-			source: "tracker" as const,
+
 			key: `OR-${row.key_number}`,
 		})),
 	);

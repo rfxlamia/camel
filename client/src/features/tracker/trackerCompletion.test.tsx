@@ -165,7 +165,7 @@ describe("a Task with open Subtasks", () => {
 
 describe("linking an open Task to a Done Epic", () => {
 	const task = (source: "board" | "tracker") =>
-		subtask({ parent: null, source });
+		subtask({ parent: null, columnId: source === "board" ? 1 : null });
 
 	it.each([
 		"board",

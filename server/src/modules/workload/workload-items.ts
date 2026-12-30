@@ -11,7 +11,7 @@ const AGING_AFTER_MS = AGING_AFTER_DAYS * 24 * 60 * 60 * 1000;
 export interface WorkloadItem {
 	id: number;
 	key: string;
-	source: "board" | "tracker";
+	columnId: number | null;
 	title: string;
 	projectId: number | null;
 	projectName: string | null;
@@ -52,7 +52,7 @@ function toWorkloadItem(row: ItemRow): WorkloadItem {
 	return {
 		id: row.id,
 		key: formatKey(derivePrefix(row.workspace_name), row.key_number!),
-		source: row.column_id === null ? "tracker" : "board",
+		columnId: row.column_id,
 		title: row.title,
 		projectId: row.project_id,
 		projectName: row.project_name,

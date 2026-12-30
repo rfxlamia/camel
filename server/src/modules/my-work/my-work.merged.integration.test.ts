@@ -177,9 +177,10 @@ async function seed(): Promise<Ids> {
 }
 
 type Listed = {
+	columnId: number | null;
 	id: number;
 	title: string;
-	identity: { workspaceId: number; source: string; key: string };
+	identity: { workspaceId: number; key: string };
 	assignees: Array<{ id: number }>;
 	labels: Array<{ name: string }>;
 };
@@ -200,7 +201,7 @@ itRun("My Work on the merged table", () => {
 	});
 
 	// Cycle 1 — list and detail.
-	it("lists merged items once with source derived from column_id", async () => {
+	it("lists merged items once without a source alias", async () => {
 		await pool.query(
 			"UPDATE cards SET end_date='2026-12-29' WHERE workspace_id=$1",
 			[WS],
@@ -213,24 +214,22 @@ itRun("My Work on the merged table", () => {
 		expect(
 			items.map((i) => i.identity).sort((a, b) => (a.key < b.key ? -1 : 1)),
 		).toEqual([
-			{ workspaceId: WS, source: "board", key: "ME-1" },
-			{ workspaceId: WS, source: "tracker", key: "ME-2" },
+			{ workspaceId: WS, key: "ME-1" },
+			{ workspaceId: WS, key: "ME-2" },
 		]);
 		for (const item of items) {
+			expect(item).not.toHaveProperty("source");
 			expect(item).toMatchObject({
-				source: item.identity.source,
 				endDate: "2026-12-29",
 				dueDate: "2026-12-29",
-				columnId: item.identity.source === "board" ? expect.any(Number) : null,
+				columnId: item.id === ids.boardId ? expect.any(Number) : null,
 			});
 		}
-		const tracker = items.find((i) => i.identity.source === "tracker")!;
+		const tracker = items.find((i) => i.columnId == null)!;
 		expect(tracker.id).toBe(ids.trackerId);
 		expect(tracker.assignees.map((a) => a.id).sort()).toEqual([ALICE, BOB]);
 		expect(tracker.labels.map((l) => l.name)).toEqual(["Urgent"]);
-		expect(items.find((i) => i.identity.source === "board")!.id).toBe(
-			ids.boardId,
-		);
+		expect(items.find((i) => i.columnId != null)!.id).toBe(ids.boardId);
 		expect(items.map((i) => i.title)).not.toContain("Bob only");
 	});
 
@@ -272,7 +271,7 @@ itRun("My Work on the merged table", () => {
 				updatedAt: "2026-12-20T12:00:00.000Z",
 				endDate: "2026-12-30",
 				dueDate: "2026-12-30",
-				source: id === ids.trackerId ? "tracker" : "board",
+				columnId: id === ids.trackerId ? null : expect.any(Number),
 				itemType: id === subtaskId ? "subtask" : "task",
 			});
 			expect(
@@ -418,7 +417,7 @@ itRun("My Work on the merged table", () => {
 		expect(res.status).toBe(200);
 		expect(res.body.session).toMatchObject({
 			state: "ready",
-			source: "tracker",
+			columnId: null,
 			taskId: ids.trackerId,
 			returnPath: "/tracker/ME-2",
 		});
@@ -435,7 +434,7 @@ itRun("My Work on the merged table", () => {
 			.patch(`${base}/ME-2`)
 			.send({ title: "Renamed" });
 		expect(title.status).toBe(200);
-		expect(title.body).toMatchObject({ source: "tracker", columnId: null });
+		expect(title.body).toMatchObject({ columnId: null });
 		expect(published()).toContainEqual({
 			type: "tracker.updated",
 			trackerItemId: ids.trackerId,

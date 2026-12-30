@@ -13,7 +13,7 @@ function trackerItem(overrides: Partial<WorkItem> = {}): WorkItem {
 		key: `CA-${id}`,
 		title: "Task",
 		description: "",
-		source: "tracker",
+		columnId: null,
 		status: {
 			id: 1,
 			kind: "status",

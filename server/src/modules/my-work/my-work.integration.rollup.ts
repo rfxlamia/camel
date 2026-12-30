@@ -26,10 +26,10 @@ export function registerRollupScenarios(): void {
 		expect(items).toHaveLength(4);
 		expect(items.map((item) => item.identity)).toEqual(
 			expect.arrayContaining([
-				{ workspaceId: ATLAS_ID, source: "tracker", key: "AT-17" },
-				{ workspaceId: ATLAS_ID, source: "board", key: "AT-18" },
-				{ workspaceId: ORBIT_ID, source: "tracker", key: "OR-4" },
-				{ workspaceId: ORBIT_ID, source: "board", key: "OR-17" },
+				{ workspaceId: ATLAS_ID, key: "AT-17" },
+				{ workspaceId: ATLAS_ID, key: "AT-18" },
+				{ workspaceId: ORBIT_ID, key: "OR-4" },
+				{ workspaceId: ORBIT_ID, key: "OR-17" },
 			]),
 		);
 		expect(items.filter((item) => item.identity.key === "AT-17")).toHaveLength(

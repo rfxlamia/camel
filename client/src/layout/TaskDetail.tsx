@@ -20,16 +20,12 @@ import { useShowToast } from "../shared/ToastContext";
 import { taskPath, useOpenTask, useTaskLink } from "../shared/taskLink";
 import {
 	isCardEditingField,
+	outsideCardLease,
 	useCardEditingLease,
 } from "../shared/useCardEditingLease";
 import { useWorkspace } from "../shared/WorkspaceContext";
 import { TaskDraftFields } from "./TaskDraftFields";
 import { TaskLeaveGuard, useAskFirst, useTaskLeave } from "./TaskLeaveGuard";
-
-/** Parts of the drawer that save on their own, without editing this task. */
-function outsideCardLease(target: EventTarget): boolean {
-	return target instanceof Element && !!target.closest("[data-no-card-lease]");
-}
 
 interface Props {
 	taskKey: string;
@@ -153,7 +149,7 @@ export default function TaskDetail({
 							/>
 						)}
 						<FocusEntryButton
-							source={item.columnId != null ? "board" : "tracker"}
+							columnId={item.columnId ?? null}
 							taskId={item.id}
 							taskKey={item.key}
 							beforeStart={ask}

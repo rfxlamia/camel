@@ -36,8 +36,6 @@ export default function TrackerProjectPage() {
 	const { activeWorkspaceId, user } = useWorkspace();
 	const board = useBoard();
 	const [boardTools, setBoardTools] = useState<HTMLDivElement | null>(null);
-	const { subscribeTrackerEvents, subscribeCardEvents, connectionRevision } =
-		board;
 	const showToast = useShowToast();
 	/** Where a new task starts; null while the dialog is closed. */
 	const [createIn, setCreateIn] = useState<{
@@ -52,9 +50,9 @@ export default function TrackerProjectPage() {
 		workspaceId: activeWorkspaceId,
 		projectId: validId,
 		showToast,
-		subscribeTrackerEvents,
-		subscribeCardEvents,
-		connectionRevision,
+		subscribeTrackerEvents: board.subscribeTrackerEvents,
+		subscribeCardEvents: board.subscribeCardEvents,
+		connectionRevision: board.connectionRevision,
 	});
 	const { project, projectItems, statuses, priorities, loadData } = data;
 	const [view, setView] = useProjectView(project);

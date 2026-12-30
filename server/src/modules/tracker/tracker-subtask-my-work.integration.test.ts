@@ -101,7 +101,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtasks in My Work", () => {
 		const context = {
 			key: child.key,
 			title: "Mine",
-			source: "board",
+			columnId: expect.any(Number),
 			canMarkDone: true,
 			projectId: h.project,
 			epicId: epic.id,
@@ -177,7 +177,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtasks in My Work", () => {
 	it("treats a Subtask without a column alike", async () => {
 		await q("UPDATE cards SET column_id = NULL WHERE id = $1", [child.id]);
 		expect(await items()).toEqual([
-			expect.objectContaining({ key: child.key, source: "tracker" }),
+			expect.objectContaining({ key: child.key, columnId: null }),
 		]);
 		const res = await markDone(child, {}, "tracker");
 		expect(res.status).toBe(200);

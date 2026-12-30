@@ -367,7 +367,7 @@ it("follows a renamed key and still closes by one step back", async () => {
 
 it("asks before a started comment of a column task goes (#600)", async () => {
 	apiMock.getWorkItem.mockResolvedValue(
-		makeWorkItem({ status, id: 1, key: "CK-1", source: "board" }),
+		makeWorkItem({ status, id: 1, key: "CK-1", columnId: 1 }),
 	);
 	const router = start([PLANNING]);
 	await act(() => router.navigate(`${PLANNING}&task=CK-1`));
@@ -411,7 +411,7 @@ it.each([
 	["the Board for a Subtask", { parent }, "/board"],
 ])("goes to %s from Open on board (#600)", async (_what, extra, path) => {
 	apiMock.getWorkItem.mockResolvedValue(
-		makeWorkItem({ status, id: 1, key: "CK-1", source: "board", ...extra }),
+		makeWorkItem({ status, id: 1, key: "CK-1", columnId: 1, ...extra }),
 	);
 	start([`${PLANNING}&task=CK-1`]);
 	fireEvent.click(await screen.findByRole("button", { name: /Open on board/ }));
@@ -458,7 +458,7 @@ describe("reloading or closing the tab (#629)", () => {
 
 	it("warns while a comment is started", async () => {
 		apiMock.getWorkItem.mockResolvedValue(
-			makeWorkItem({ status, id: 1, key: "CK-1", source: "board" }),
+			makeWorkItem({ status, id: 1, key: "CK-1", columnId: 1 }),
 		);
 		start([`${PLANNING}&task=CK-1`]);
 		const comment = await screen.findByRole("textbox", { name: "Comment" });
@@ -627,7 +627,7 @@ describe("Focus on this task from the drawer (#600)", () => {
 		await openFromPlanning();
 		await clickFocus();
 		expect(focusSession.focus).toHaveBeenCalledWith({
-			source: "tracker",
+			columnId: null,
 			taskId: 1,
 		});
 		await waitFor(() => expect(at()).toBe("/focus"));
@@ -651,7 +651,7 @@ describe("Focus on this task from the drawer (#600)", () => {
 	});
 
 	it("asks too when this task is already in focus", async () => {
-		focusSession.session = { source: "tracker", taskId: 1 };
+		focusSession.session = { columnId: null, taskId: 1 };
 		await openFromPlanning();
 		await edit();
 		await clickFocus();

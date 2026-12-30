@@ -86,7 +86,7 @@ export default function FocusPage() {
 			setTaskLoading(true);
 			setTaskError(null);
 			try {
-				if (sess.source === "board") {
+				if (sess.columnId != null) {
 					const card = await api.getCard(activeWorkspaceId, sess.taskId);
 					if (generation !== taskLoadGeneration.current) return;
 					setTask({ title: card.title, description: card.description });
@@ -118,7 +118,7 @@ export default function FocusPage() {
 	}, [session, activeWorkspaceId, loadTask]);
 
 	useEffect(() => {
-		if (!session || session.source !== "board" || activeWorkspaceId === null) {
+		if (!session || session.columnId == null || activeWorkspaceId === null) {
 			return;
 		}
 		const taskId = session.taskId;
@@ -130,11 +130,7 @@ export default function FocusPage() {
 	}, [session, activeWorkspaceId, subscribeCardEvents, loadTask]);
 
 	useEffect(() => {
-		if (
-			!session ||
-			session.source !== "tracker" ||
-			activeWorkspaceId === null
-		) {
+		if (!session || session.columnId != null || activeWorkspaceId === null) {
 			return;
 		}
 		const taskId = session.taskId;

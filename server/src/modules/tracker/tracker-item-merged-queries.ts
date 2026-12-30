@@ -1,10 +1,7 @@
 // Shared lookups for Tracker item writes on the merged `cards` table.
 // A Tracker item is a `cards` row with NULL `column_id`; it never gets a column.
 import type { DBExecutor } from "../../db/kysely.js";
-import {
-	findWorkItemByKeyNumber,
-	legacyTrackerItemResponse,
-} from "../../lib/work-item-response.js";
+import { findWorkItemByKeyNumber } from "../../lib/work-item-response.js";
 import { resolveWorkItemByKey } from "./tracker-item-route-helpers.js";
 
 /** Live column-less row for a key, or undefined (board cards are not matched). */
@@ -26,7 +23,7 @@ export async function loadMutationResponse(
 		workspaceId: number;
 		keyNumber: number;
 		prefix: string;
-		canonical: boolean;
+
 		redirectFrom?: string;
 	},
 ): Promise<Record<string, unknown> | null> {
@@ -37,9 +34,5 @@ export async function loadMutationResponse(
 		input.prefix,
 		input.redirectFrom,
 	);
-	if (!item) return null;
-	return legacyTrackerItemResponse(
-		item as Record<string, unknown>,
-		input.canonical,
-	);
+	return item;
 }

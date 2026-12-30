@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
+import type { UseTrackerDetailDataOptions } from "./trackerDetailOptions";
 import {
 	type DetailDraft,
 	isParentEvent,
@@ -12,24 +13,11 @@ import {
 import type { LiveItemEvent } from "./trackerLiveItemEvent";
 import type { TrackerEvent, WorkItem } from "./trackerTypes";
 import { useArchivedProjects } from "./useArchivedProjects";
-import type { SubscribeLiveEvents } from "./useLiveItemSubscription";
+
+export type { UseTrackerDetailDataOptions } from "./trackerDetailOptions";
+
 import { useReconnect } from "./useReconnect";
 import { useTrackerDetailCatalogs } from "./useTrackerDetailCatalogs";
-
-export interface UseTrackerDetailDataOptions {
-	workspaceId: number | null;
-	routeKey: string | undefined;
-	/** The task was deleted. Must be stable, like `onRenamed`. */
-	onGone: () => void;
-	/** The task has another key now. */
-	onRenamed: (key: string) => void;
-	refreshTrackerList: () => void;
-	subscribeTrackerEvents?: SubscribeLiveEvents;
-	/** `card.*` events, which arrive on their own registry. */
-	subscribeCardEvents?: SubscribeLiveEvents;
-	/** Changes when the live stream connects again. */
-	connectionRevision?: number;
-}
 
 /**
  * Owns the task drawer's server copy, the editable draft built on it, the

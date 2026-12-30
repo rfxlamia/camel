@@ -2,18 +2,17 @@ import { type ReactNode, useCallback, useState } from "react";
 import { ApiError } from "../../api";
 import { refusalMessage } from "../../shared/apiRequest";
 import { useShowToast } from "../../shared/ToastContext";
-import type { WorkItemSource } from "../../types";
 import { useFocusSession } from "./FocusSessionContext";
 import { FocusSwitchDialog } from "./FocusSwitchDialog";
 
-type Target = { source: WorkItemSource; taskId: number };
+type Target = { columnId: number | null; taskId: number };
 
 /**
  * Focus a task, or ask "Switch focus?" when another task is live. Shared by
  * "Focus on this task" and the focus picker so both behave the same way.
  */
 export function useFocusTaskChoice({ onOpened }: { onOpened: () => void }): {
-	choose: (source: WorkItemSource, taskId: number) => Promise<void>;
+	choose: (columnId: number | null, taskId: number) => Promise<void>;
 	pending: boolean;
 	dialog: ReactNode;
 } {
@@ -49,19 +48,15 @@ export function useFocusTaskChoice({ onOpened }: { onOpened: () => void }): {
 	}, [focus, onOpened, session, showToast, switchTarget, switchTo]);
 
 	const choose = useCallback(
-		async (source: WorkItemSource, taskId: number) => {
+		async (columnId: number | null, taskId: number) => {
 			if (pending) return;
-			if (
-				session !== null &&
-				session.source === source &&
-				session.taskId === taskId
-			) {
+			if (session !== null && session.taskId === taskId) {
 				onOpened();
 				return;
 			}
 			setPending(true);
 			try {
-				await focus({ source, taskId });
+				await focus({ columnId, taskId });
 				onOpened();
 			} catch (err) {
 				if (
@@ -70,7 +65,7 @@ export function useFocusTaskChoice({ onOpened }: { onOpened: () => void }): {
 					err.code === "session_active" &&
 					err.session
 				) {
-					setSwitchTarget({ source, taskId });
+					setSwitchTarget({ columnId, taskId });
 					return;
 				}
 				showToast(

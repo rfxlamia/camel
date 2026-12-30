@@ -13,7 +13,6 @@ export interface MyWorkListRequest {
 
 export interface MyWorkIdentity {
 	workspaceId: number;
-	source: WorkItemSource;
 	key: string;
 }
 

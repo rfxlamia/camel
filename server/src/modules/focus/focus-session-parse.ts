@@ -10,13 +10,21 @@ const sessionIdentity = {
 	sessionId: intField(FOCUS_INVALID_BODY).optional(),
 };
 
-const focusPostBody = z.object({
+const focusTarget = z.object({
 	action: z.enum(["focus", "switch"]),
-	source: z.enum(["board", "tracker"]),
 	taskId: intField(FOCUS_INVALID_BODY),
 	...sessionIdentity,
 });
 
+const focusPostBody = z.union([
+	focusTarget
+		.extend({ columnId: intField(FOCUS_INVALID_BODY).nullable() })
+		.transform(({ columnId, ...target }) => ({
+			...target,
+			source: columnId == null ? ("tracker" as const) : ("board" as const),
+		})),
+	focusTarget.extend({ source: z.enum(["board", "tracker"]) }),
+]);
 const focusPatchBody = z.object({
 	action: z.enum(["start", "pause", "resume", "finish"]),
 	version: intField(FOCUS_INVALID_BODY),

@@ -122,7 +122,7 @@ export function makeWorkItem(
 		key: "CA-1",
 		title: "Workspace Rename",
 		description: "",
-		source: "tracker",
+		columnId: null,
 		priority: null,
 		labels: [featureLabel],
 		assignees: [{ id: 7, displayName: "Alice", username: "alice" }],
