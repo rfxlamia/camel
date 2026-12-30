@@ -54,10 +54,11 @@ const PREFIX = "TE";
 const BOARD_COUNT = 25;
 const COLUMN_LESS_COUNT = 53;
 
-const TRACKER_KEYS = [
+const WORK_ITEM_KEYS = [
 	"id",
 	"key",
 	"source",
+	"itemType",
 	"title",
 	"description",
 	"projectId",
@@ -79,9 +80,7 @@ const TRACKER_KEYS = [
 	"sprintPosition",
 	"parent",
 	"subtasks",
-];
-const BOARD_KEYS = [
-	...TRACKER_KEYS,
+
 	"columnId",
 	"columnName",
 	"dueDate",
@@ -273,11 +272,12 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 		}
 
 		const board = items[0];
-		expect(Object.keys(board)).toEqual(BOARD_KEYS);
+		expect(Object.keys(board)).toEqual(WORK_ITEM_KEYS);
 		expect(board).toEqual({
 			id: expect.any(Number),
 			key: "TE-1",
 			source: "board",
+			itemType: "task",
 			title: "item-1",
 			description: "desc",
 			projectId: null,
@@ -322,11 +322,17 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 		});
 
 		const tracker = items[BOARD_COUNT];
-		expect(Object.keys(tracker)).toEqual([...TRACKER_KEYS, "estimate"]);
+		expect(Object.keys(tracker)).toEqual(WORK_ITEM_KEYS);
 		expect(tracker).toEqual({
 			id: columnLessIds[0],
 			key: "TE-26",
+			columnId: null,
+			columnName: null,
+			dueDate: "2026-03-09",
+			startedAt: null,
+			doneAt: "2026-03-05T00:00:00.000Z",
 			source: "tracker",
+			itemType: "task",
 			title: "item-26",
 			description: "desc",
 			projectId: null,

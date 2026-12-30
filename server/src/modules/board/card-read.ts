@@ -20,6 +20,7 @@ export function selectFullCard(dbExec: DBExecutor) {
 	return dbExec
 		.selectFrom("cards as c")
 		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
+		.leftJoin("columns as col", "col.id", "c.column_id")
 		.leftJoin("tracker_vocabularies as st", (join) =>
 			join.onRef("st.id", "=", "c.status_id").on("st.kind", "=", "status"),
 		)
@@ -39,6 +40,9 @@ export function selectFullCard(dbExec: DBExecutor) {
 			"c.id",
 			"c.workspace_id",
 			"c.column_id",
+			"col.title as column_name",
+			"c.updated_at",
+			"c.item_type",
 			"c.title",
 			"c.description",
 			"c.position",

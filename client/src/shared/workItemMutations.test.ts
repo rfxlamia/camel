@@ -163,6 +163,25 @@ describe("workItemMutations", () => {
 		expect(updated.dueDate).toBe("2026-12-11");
 	});
 
+	it.each([
+		"2026-12-25",
+		null,
+	])("mirrors saved Board deadline %s", async (dueDate) => {
+		const before = {
+			...boardItem,
+			endDate: "2026-12-20",
+			dueDate: "2026-12-20",
+		};
+		vi.mocked(api.updateCard).mockResolvedValue({
+			...before,
+			dueDate,
+			version: 2,
+		} as never);
+		expect(
+			await updateWorkItem(1, before, { dueDate, version: 1 }),
+		).toMatchObject({ dueDate, endDate: dueDate });
+	});
+
 	it("routes board status changes through tracker PATCH", async () => {
 		vi.mocked(api.updateWorkItem).mockResolvedValue({
 			...boardItem,
