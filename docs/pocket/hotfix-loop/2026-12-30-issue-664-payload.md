@@ -12,7 +12,7 @@
 |1|One serializer for Board, work items and My Work with same id/key/type, vocabulary, refs, labels, assignees, dates and column fields. Preserve enrichments and position semantics.|PASS|ac1f636b|
 |2|endDate=dueDate, completedAt=doneAt, stored updatedAt and nullable column fields for both.|PASS|cc259e10|
 |3|Derive deprecated source from columnId until increment 5 only. Preserve legacy omission, redirects and mutation behavior.|PASS|ac1f636b|
-|4|Verify parity across routes and regressions.|FAILING|—|
+|4|Verify parity across routes and regressions.|PASS|2395175a|
 
 ## Chunks
 
@@ -21,7 +21,7 @@
 |C1|Work-item payload|—|1,2,3|DONE|179852e2|
 |C2|Board native|2|1|DONE|cc259e10|
 |C3|My Work and legacy|1,3|—|DONE|ac1f636b|
-|C4|Cross-route verification|4|—|TODO|—|
+|C4|Cross-route verification|4|—|DONE|2395175a|
 
 ## Log
 
@@ -85,6 +85,28 @@ modules/tracker/tracker-items.write.test
       Tests  19 passed (19)
 modules/tracker/tracker-items.serialize.test
       Tests  3 passed (3)
+> camel-kanban@0.1.0 check:inline-400
+> node scripts/check-inline-400.mjs
+
+```
+
+C4 IN_PROGRESS, agent 5 round 1 APPROVED.
+- Use composed router in my-work.merged.integration.test.ts for two assigned items, one per membership, with dates and stored activity.
+- Compare entire canonical detail minus estimate to My Work and native Board detail for same id via toMatchObject. Assert legacy read parity and mutation omission of source, Board-only route gate unchanged.
+- Run focused route suites, make check and typecheck.
+Composed PATCH returns source because work-items.ts marks both paths canonical. Preserve that existing behavior. Standalone legacy router omission is covered by tracker-items.write.test.ts.
+
+C4 2395175a RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/<below>.ts and make check (exit 0)
+
+```
+modules/my-work/my-work.merged.integration.test
+      Tests  9 passed (9)
+modules/board/column-less-card-routes.integration.test
+      Tests  3 passed (3)
+modules/tracker/tracker-items.integration.test
+      Tests  20 passed (20)
+modules/tracker/tracker-items.write.test
+      Tests  19 passed (19)
 > camel-kanban@0.1.0 check:inline-400
 > node scripts/check-inline-400.mjs
 
