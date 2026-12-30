@@ -95,7 +95,7 @@ describe("My Work timezone ordering", () => {
 		).toEqual([20, 21]);
 	});
 
-	it("mirrors numeric workspace, source, key, and id tie-breakers across pages", () => {
+	it("mirrors numeric workspace, key, and id tie-breakers across pages", () => {
 		const now = new Date("2026-09-11T10:00:00.000Z");
 		const workspaceTen = sourceItem(10, "tracker", "OR-2", {
 			workspaceId: 10,
@@ -111,7 +111,7 @@ describe("My Work timezone ordering", () => {
 			),
 		).toEqual([20, 10]);
 
-		const keyTen = sourceItem(30, "tracker", "OR-10", {
+		const keyTen = sourceItem(30, "board", "OR-10", {
 			workspaceId: 2,
 		});
 		const keyTwo = sourceItem(40, "tracker", "OR-2", {
@@ -140,7 +140,7 @@ describe("My Work timezone ordering", () => {
 				[trackerWithHigherId, board, trackerWithLowerId],
 				now,
 			).map((entry) => entry.id),
-		).toEqual([50, 2, 10]);
+		).toEqual([2, 10, 50]);
 	});
 
 	it("orders a digit prefix by key number when the smaller key has the larger id", () => {

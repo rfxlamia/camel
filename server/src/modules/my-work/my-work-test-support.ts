@@ -33,7 +33,6 @@ export const NOW = new Date("2026-09-11T06:00:00.000Z");
 export function isWorkRowsQuery(sqlText: string): boolean {
 	return (
 		sqlText.includes('from "cards" as "c"') &&
-		sqlText.includes('"c"."column_id" is null') &&
 		sqlText.includes('"c"."key_number" is not null')
 	);
 }

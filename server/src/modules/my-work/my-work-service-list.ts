@@ -4,23 +4,18 @@ import {
 	decodeMyWorkCursor,
 	paginateMyWorkItems,
 } from "./my-work-response-pagination.js";
-import {
-	isActiveMyWorkCandidate,
-	mergeMyWorkRows,
-} from "./my-work-response-serialization.js";
+import { isActiveMyWorkCandidate } from "./my-work-response-serialization.js";
 import {
 	asUnavailable,
 	type MyWorkHydrate,
 } from "./my-work-service-support.js";
 import type {
-	MyWorkBoardRow,
 	MyWorkCandidate,
 	MyWorkDataSource,
 	MyWorkListInput,
 	MyWorkListResponse,
 	MyWorkService,
 	MyWorkSourceQueryInput,
-	MyWorkTrackerRow,
 	MyWorkWorkspace,
 } from "./my-work-types.js";
 
