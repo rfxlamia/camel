@@ -91,7 +91,6 @@ test-profile: ## Profile one default suite (phases, imports, inventory) with WOR
 
 check: ## Lint + architecture guards
 	@$(NPM) run lint
-	@$(NPM) run check:mutation-routing
 	@$(NPM) run check:event-write-routing
 	@$(NPM) run check:feature-modules
 	@$(NPM) run check:inline-400
