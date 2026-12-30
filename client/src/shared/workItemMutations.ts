@@ -1,4 +1,4 @@
-// Client mutation router for unified work items — see docs/pocket/adr/2026-09-board-tracker-dual-table.md (#103).
+// Shared edits use the item key. See docs/pocket/adr/2026-12-work-items-single-table.md.
 import { api } from "../api";
 import type { MyWorkItem } from "../shared/myWorkTypes";
 import type { Card, TrackerItem, WorkItem } from "../types";

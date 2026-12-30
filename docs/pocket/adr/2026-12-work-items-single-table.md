@@ -24,7 +24,7 @@ The contract step that was meant to follow two weeks later (drop the old tables,
 
 **The table keeps the name `cards`.** The original plan renamed it to `work_items`. That touches roughly 130 server files and every raw SQL string for no change a user can see, and the HTTP paths (`/cards/:id`, `/work-items/:key`) would stay as they are anyway. We decided against it on 2026-12-13. Revisit only if a new feature makes the name actively misleading.
 
-**Client routing by `source` stays.** `/cards` and `/work-items` are still separate endpoints with different payloads, so `client/src/shared/workItemMutations.ts` still picks the endpoint from `item.source`, and `npm run check:mutation-routing` still keeps other callers off `api.updateCard` / `api.updateWorkItem`. `source` is now derived from `column_id` rather than from which table a row came from.
+**Shared edits use the item key (#664, increment 3).** The client calls `PATCH /work-items/:key` for both Board and column-less items. Board field edits share the writer behind the numeric `PATCH /cards/:id` alias. Board status changes still apply column rules. The client no longer selects the PATCH endpoint by `source`, so the mutation-routing guard was retired. Other consumers keep the temporary `source` alias until increment 5.
 
 **The 100 ms p95 gate is retired, knowingly breached.** On 2026-12-13 production reported p95 116–131 ms for `GET /work-items` (p50 about 21 ms, about 139 samples), above the September threshold. That threshold existed to decide whether a table merge was worth doing; the merge is done, so it no longer triggers anything. The 15-minute threshold warning is removed. The per-request `work_items_list_slow` log and the latency snapshot in the internal `/health` payload stay. The larger cost we know of is the Tracker list refetching the whole workspace on every `card.*` event, tracked in [#302](https://github.com/rfxlamia/camel/issues/302).
 
@@ -42,7 +42,6 @@ The contract step that was meant to follow two weeks later (drop the old tables,
 - New work-item features write to `cards` only; a query against a legacy table now fails typecheck (Kysely) or at runtime (raw SQL).
 - A database that still holds unmigrated tracker data cannot be upgraded past this change. Restore the pre-merge backup and run the October 2026 merge first.
 - Once the drop has run in production, the only way back is restoring the dump taken right before that deploy.
-- `client/src/shared/workItemMutations.ts` still links the September ADR in its header comment; the client was left untouched in this change. That ADR now opens with a pointer here.
 
 ## References
 
