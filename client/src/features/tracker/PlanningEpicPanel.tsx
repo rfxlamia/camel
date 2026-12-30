@@ -1,4 +1,9 @@
-import { PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
+import {
+	ChevronRight,
+	PanelLeftClose,
+	PanelLeftOpen,
+	Plus,
+} from "lucide-react";
 import { type RefObject, useMemo, useState } from "react";
 import { buttonGhostClass } from "../../shared/atomClasses";
 import { rollup } from "../../shared/trackerRollup";
@@ -13,12 +18,15 @@ export function PlanningEpicPanel({
 	filter,
 	createRef,
 	onCreate,
+	onOpen,
 }: {
 	epics: ProjectEpics;
 	items: WorkItem[];
 	filter: PlanningFilter;
 	createRef: RefObject<HTMLButtonElement | null>;
 	onCreate: () => void;
+	/** Opens the Epic's drawer; `button` gets the focus back when it closes. */
+	onOpen: (id: number, button: HTMLButtonElement) => void;
 }) {
 	const [expanded, setExpanded] = useState(true);
 	const Toggle = expanded ? PanelLeftClose : PanelLeftOpen;
@@ -67,27 +75,37 @@ export function PlanningEpicPanel({
 					</button>
 					<div className="my-1 max-h-[50dvh] overflow-y-auto p-1">
 						{!epics.epics.length && <EpicListMessage epics={epics} query="" />}
-						{findEpics(epics.epics, "").map(({ id, title }) => {
+						{findEpics(epics.epics, "").map(({ id, key, title }) => {
 							const progress = rollup(groups.get(id) ?? []);
 							return (
-								<button
-									key={id}
-									type="button"
-									className={row}
-									aria-pressed={filter.chosen.includes(id)}
-									onClick={() => filter.toggle(id)}
-								>
-									<EpicMark id={id} />
-									<span className="min-w-0 flex-1 truncate" title={title}>
-										{title}
-									</span>
-									{progress.kind === "percent" && (
-										<span className="text-muted text-xs tabular-nums">
-											{progress.completed}/{progress.total}
-											<span className="sr-only"> tasks done</span>
+								<div key={id} className="group relative">
+									<button
+										type="button"
+										className={`${row} group-hover:pr-9 group-focus-within:pr-9 any-pointer-coarse:pr-12`}
+										aria-pressed={filter.chosen.includes(id)}
+										onClick={() => filter.toggle(id)}
+									>
+										<EpicMark id={id} />
+										<span className="min-w-0 flex-1 truncate" title={title}>
+											{title}
 										</span>
-									)}
-								</button>
+										{progress.kind === "percent" && (
+											<span className="text-muted text-xs tabular-nums">
+												{progress.completed}/{progress.total}
+												<span className="sr-only"> tasks done</span>
+											</span>
+										)}
+									</button>
+									<button
+										type="button"
+										aria-label={`Manage epic ${key}`}
+										title="Manage epic"
+										onClick={(event) => onOpen(id, event.currentTarget)}
+										className="absolute top-1/2 right-1 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted opacity-0 hover:bg-contrast hover:text-content focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus group-hover:opacity-100 any-pointer-coarse:size-11 any-pointer-coarse:opacity-100"
+									>
+										<ChevronRight size={16} aria-hidden />
+									</button>
+								</div>
 							);
 						})}
 					</div>

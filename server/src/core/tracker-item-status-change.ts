@@ -39,13 +39,11 @@ export async function getTrackerStatusCategory(
 	return row?.category ?? null;
 }
 
-/** Keep completed_at derivation identical for status-only and combined writes. */
+/** Keep done_at derivation identical for status-only and combined writes. */
 export function completedAtForTrackerCategory(
 	category: string | null,
 ): RawBuilder<Date> | null {
-	return category === "completed"
-		? sql<Date>`COALESCE(completed_at, now())`
-		: null;
+	return category === "completed" ? sql<Date>`COALESCE(done_at, now())` : null;
 }
 
 type TrackerStatusChangeItem = {
@@ -53,7 +51,7 @@ type TrackerStatusChangeItem = {
 	title: string;
 	status_id: number;
 	version: number;
-	completed_at: Date | null;
+	done_at: Date | null;
 };
 
 type TrackerTargetStatus = {
@@ -73,7 +71,7 @@ async function loadTrackerStatusChangeItem(
 ): Promise<TrackerStatusChangeItem | undefined> {
 	return trx
 		.selectFrom("cards as c")
-		.select(["c.id", "c.title", "c.status_id", "c.version", "c.completed_at"])
+		.select(["c.id", "c.title", "c.status_id", "c.version", "c.done_at"])
 		.where("c.id", "=", params.trackerItemId)
 		.where("c.workspace_id", "=", params.workspaceId)
 		.where("c.column_id", "is", null)
@@ -117,7 +115,7 @@ async function updateTrackerStatus(
 		.updateTable("cards")
 		.set({
 			status_id: params.targetStatusId,
-			completed_at: completedAtForTrackerCategory(targetStatus.category),
+			done_at: completedAtForTrackerCategory(targetStatus.category),
 			version: sql`version + 1`,
 			updated_at: sql`now()`,
 		})

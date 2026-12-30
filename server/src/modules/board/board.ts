@@ -105,6 +105,7 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 	const cardRows = await db
 		.selectFrom("cards as c")
 		.innerJoin("workspaces as w", "w.id", "c.workspace_id")
+		.leftJoin("columns as col", "col.id", "c.column_id")
 		.leftJoin("tracker_vocabularies as st", (join) =>
 			join.onRef("st.id", "=", "c.status_id").on("st.kind", "=", "status"),
 		)
@@ -124,6 +125,8 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			"c.id",
 			"c.workspace_id",
 			"c.column_id",
+			"col.title as column_name",
+			"c.updated_at",
 			"c.item_type",
 			"c.title",
 			"c.description",
@@ -132,7 +135,7 @@ boardRouter.get("/board", requireWorkspaceMember, async (req, res) => {
 			"c.created_at",
 			"c.started_at",
 			"c.done_at",
-			sql<string | null>`c.due_date::text`.as("due_date"),
+			sql<string | null>`c.end_date::text`.as("due_date"),
 			sql<string | null>`c.start_date::text`.as("start_date"),
 			"c.key_number",
 			"w.name as workspace_name",

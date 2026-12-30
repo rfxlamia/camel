@@ -161,7 +161,9 @@ describe("board/tracker migration seed and backfill contract", () => {
 	});
 
 	it("maps statuses null-only, includes deleted cards, and never writes timestamps", () => {
-		const backfillSql = schemaSql.slice(backfillIndex);
+		const end = schemaSql.indexOf("END $board_tracker_key_backfill$;");
+		expect(end).toBeGreaterThan(keyBackfillIndex);
+		const backfillSql = schemaSql.slice(backfillIndex, end);
 		const statusBackfillSql = schemaSql.slice(backfillIndex, keyBackfillIndex);
 		expect(backfillSql).toMatch(/UPDATE\s+cards[\s\S]*?SET\s+status_id\s*=/i);
 		expect(backfillSql).toMatch(/status_id\s+IS\s+NULL/i);

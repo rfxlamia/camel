@@ -2,8 +2,7 @@
 import { sql } from "kysely";
 import type { AuthUser } from "../../auth.js";
 import { allocateWorkItemKey } from "../../core/allocate-work-item-key.js";
-import { formatKey } from "../../core/tracker-key.js";
-import { type DBExecutor, type DBTransaction, db } from "../../db/kysely.js";
+import { type DBTransaction, db } from "../../db/kysely.js";
 import type { ConfirmedAncestors } from "../../lib/ancestor-reopening.js";
 import {
 	type ColumnChoices,
@@ -12,7 +11,6 @@ import {
 } from "../../lib/column-mapping.js";
 import {
 	type EpicState,
-	epicState,
 	recordEpicActivity,
 	statusIdForEpicState,
 } from "../../lib/epic-state.js";
@@ -28,72 +26,34 @@ import {
 	type MappedMoves,
 	NO_MOVES,
 } from "../board/index.js";
-import { type EpicMove, planEpicMove } from "./tracker-epic-move.js";
+import { planDates } from "./tracker-epic-dates.js";
+import { planEpicMove } from "./tracker-epic-move.js";
 import {
+	lastEpicPosition,
+	lockEpicsOfProjectOf,
+	planEpicOrder,
+	respaceSiblings,
+} from "./tracker-epic-order.js";
+import {
+	type Epic,
+	readEpic,
+	selectEpics,
+	serializeEpic,
+} from "./tracker-epic-serialize.js";
+import {
+	type Completion,
 	type CompletionRefusal,
 	completionRefusal,
+	planCompletion,
 } from "./tracker-epic-state.js";
+import type {
+	EpicUpdate,
+	EpicUpdateResult,
+} from "./tracker-epic-update-types.js";
 import { workspacePrefix } from "./tracker-item-create-queries.js";
 import { liveProject } from "./tracker-milestones.js";
-import { formatTimestamp } from "./tracker-phase-serialize.js";
 
-type EpicRow = {
-	id: number;
-	key_number: number | null;
-	project_id: number | null;
-	title: string;
-	description: string;
-	version: number;
-	created_at: Date;
-	updated_at: Date | null;
-	status_slot: string | null;
-};
-
-export type Epic = ReturnType<typeof serializeEpic>;
-
-function serializeEpic(row: EpicRow, prefix: string) {
-	return {
-		id: row.id,
-		key: formatKey(prefix, row.key_number!),
-		projectId: row.project_id!,
-		title: row.title,
-		description: row.description,
-		state: epicState(row.status_slot),
-		version: row.version,
-		createdAt: formatTimestamp(row.created_at),
-		updatedAt: formatTimestamp(row.updated_at ?? row.created_at),
-	};
-}
-
-/** Live Epics of one workspace; every caller narrows it further. */
-function selectEpics(dbExec: DBExecutor, workspaceId: number) {
-	return dbExec
-		.selectFrom("cards as e")
-		.innerJoin("tracker_vocabularies as st", "st.id", "e.status_id")
-		.select([
-			"e.id",
-			"e.key_number",
-			"e.project_id",
-			"e.title",
-			"e.description",
-			"e.version",
-			"e.created_at",
-			"e.updated_at",
-			"st.slot as status_slot",
-		])
-		.where("e.workspace_id", "=", workspaceId)
-		.where("e.item_type", "=", "epic")
-		.where("e.deleted_at", "is", null);
-}
-
-async function readEpic(trx: DBExecutor, workspaceId: number, id: number) {
-	const row = await selectEpics(trx, workspaceId)
-		.where("e.id", "=", id)
-		.executeTakeFirstOrThrow();
-	return serializeEpic(row, (await workspacePrefix(trx, workspaceId))!);
-}
-
-/** The project's live Epics by key; `null` when the project is not live. */
+/** The project's live Epics in their saved order; `null` when the project is not live. */
 export async function listEpics(
 	workspaceId: number,
 	projectId: number,
@@ -101,6 +61,7 @@ export async function listEpics(
 	if (!(await liveProject(db, workspaceId, projectId))) return null;
 	const rows = await selectEpics(db, workspaceId)
 		.where("e.project_id", "=", projectId)
+		.orderBy(sql`e.epic_position NULLS LAST`)
 		.orderBy("e.key_number")
 		.execute();
 	const prefix = (await workspacePrefix(db, workspaceId))!;
@@ -134,6 +95,7 @@ export async function createEpic(input: {
 				status_id: await statusIdForEpicState(trx, workspaceId, "planned"),
 				// Required by the table; only cards in a column are ordered by it.
 				position: 0,
+				epic_position: await lastEpicPosition(trx, workspaceId, projectId),
 				updated_at: sql`now()`,
 			})
 			.returning("id")
@@ -149,29 +111,6 @@ export async function createEpic(input: {
 		return epic;
 	});
 }
-
-export type EpicUpdateResult =
-	| { kind: "not_found" | "conflict" | "bad_project" | "busy" }
-	/** The move still has to be confirmed; nothing is written. */
-	| { kind: "move"; move: EpicMove }
-	| { kind: "refused"; refusal: CompletionRefusal | ReopenRefused["body"] }
-	| { kind: "bad_columns"; error: string }
-	| { kind: "ok"; epic: Epic; changed: boolean; mapped?: MappedMoves };
-
-type EpicUpdate = {
-	actor: AuthUser;
-	workspaceId: number;
-	epicId: number;
-	version: number;
-	title?: string;
-	description?: string;
-	state?: EpicState;
-	/** Another project takes the Epic's Tasks along (#478). */
-	projectId?: number;
-	confirmMove?: string;
-	moveColumns?: ColumnChoices;
-	reopenAncestors?: ConfirmedAncestors;
-};
 
 export async function updateEpic(input: EpicUpdate): Promise<EpicUpdateResult> {
 	try {
@@ -195,9 +134,21 @@ async function updateInTransaction(
 	const moving = projectId !== undefined;
 	if (moving) await lockWorkspaceMutation(trx, workspaceId);
 	else await shareWorkspaceLock(trx, workspaceId);
+	// Reorders of one project take the same locks in the same order.
+	if (input.afterEpicId !== undefined && !moving) {
+		await lockEpicsOfProjectOf(trx, workspaceId, epicId);
+	}
 	const current = await trx
 		.selectFrom("cards")
-		.select(["title", "description", "version", "project_id", "key_number"])
+		.select([
+			"title",
+			"description",
+			"version",
+			"project_id",
+			"key_number",
+			"start_date",
+			"end_date",
+		])
 		.where("id", "=", epicId)
 		.where("workspace_id", "=", workspaceId)
 		.where("item_type", "=", "epic")
@@ -214,19 +165,52 @@ async function updateInTransaction(
 	const changed: string[] = [];
 	if (title !== current.title) changed.push("title");
 	if (description !== current.description) changed.push("description");
+	const dates = planDates(current, input);
+	if (dates.kind === "invalid") return dates;
+	changed.push(...dates.changed);
 	const before = await readEpic(trx, workspaceId, epicId);
+	const order =
+		input.afterEpicId === undefined
+			? undefined
+			: await planEpicOrder(trx, {
+					workspaceId,
+					projectId: current.project_id!,
+					epicId,
+					afterEpicId: input.afterEpicId,
+				});
+	if (order?.kind === "bad_anchor") {
+		return {
+			kind: "invalid",
+			error: order.error,
+			fieldErrors: { afterEpicId: order.error },
+		};
+	}
+	if (order?.kind === "place") changed.push("order");
 	const state = input.state ?? before.state;
-	if (state !== before.state) changed.push("state");
+	const moved = state !== before.state;
+	if (moved) changed.push("state");
+	const completing = moved && state === "done";
+	if (!completing && (input.reason || input.completedOn !== undefined)) {
+		const error = "A reason or completion date goes with state done.";
+		return {
+			kind: "invalid",
+			error,
+			fieldErrors: input.reason ? { reason: error } : { completedOn: error },
+		};
+	}
 	const target = moving && projectId !== current.project_id ? projectId : null;
 	if (target !== null) changed.push("project");
 	if (changed.length === 0) {
 		return { kind: "ok", epic: before, changed: false };
 	}
-	const moved = state !== before.state;
-	if (moved && state === "done") {
+	let completion: Completion | undefined;
+	if (completing) {
 		const refusal = await completionRefusal(trx, epicId);
 		if (refusal) return { kind: "refused", refusal };
+		completion = await planCompletion(trx, epicId, input);
+		if (completion.kind === "invalid") return completion;
 	}
+	const reopening = moved && before.state === "done" && !completing;
 	let move: Awaited<ReturnType<typeof planEpicMove>> | undefined;
 	let cards: MappingCard[] = [];
 	if (target !== null) {
@@ -261,15 +245,23 @@ async function updateInTransaction(
 		.set({
 			title,
 			description,
+			...dates.set,
+			...(completion?.kind === "ok" && completion.set),
+			...(reopening && { completed_on: null, completion_reason: null }),
 			...(moved && {
 				status_id: await statusIdForEpicState(trx, workspaceId, state),
 			}),
-			...(target !== null && { project_id: target }),
+			...(target !== null && {
+				project_id: target,
+				epic_position: await lastEpicPosition(trx, workspaceId, target),
+			}),
+			...(order?.kind === "place" && { epic_position: order.position }),
 			version: sql`version + 1`,
 			updated_at: sql`now()`,
 		})
 		.where("id", "=", epicId)
 		.execute();
+	if (order?.kind === "place") await respaceSiblings(trx, order.siblings);
 	await move?.apply();
 	// Before the Epic is read: opening work below it can reopen it.
 	const mapped =
@@ -292,6 +284,8 @@ async function updateInTransaction(
 		{
 			changed,
 			...(moved && { from: before.state, to: state }),
+			...(completion?.kind === "ok" && completion.details),
+			...(reopening && state !== "canceled" && { reopened: true }),
 			...(target !== null && { fromProjectId: current.project_id }),
 		},
 	);

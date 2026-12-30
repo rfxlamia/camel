@@ -39,6 +39,33 @@ const base = {
 } as unknown as MergedWorkItemRow;
 
 describe("work item checklist counts (#237)", () => {
+	it("uses the column for membership and shares Board dates on Subtasks", () => {
+		const done = new Date("2026-12-03T10:00:00Z");
+		expect(
+			serializeMergedWorkItem(
+				{
+					...base,
+					item_type: "subtask",
+					column_id: 3,
+					column_name: "Done",
+					due_date: "2026-12-03",
+					done_at: done,
+				},
+				"TE",
+				[],
+			),
+		).toMatchObject({
+			itemType: "subtask",
+			source: "board",
+			columnId: 3,
+			columnName: "Done",
+			dueDate: "2026-12-03",
+			endDate: "2026-12-03",
+			doneAt: done.toISOString(),
+			completedAt: done.toISOString(),
+		});
+	});
+
 	it("carries checklist counts on tracker and board items", () => {
 		const counts = { checklist_done: 2, checklist_total: 5 };
 		expect(

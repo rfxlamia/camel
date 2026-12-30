@@ -97,21 +97,10 @@ export function sourceOrderExpressions(
 ) {
 	const alias = ALIAS;
 	const group = statusGroupExpression();
-	const dueDate =
-		source === "tracker"
-			? sql<string | null>`c.end_date::date`
-			: sql<string | null>`c.due_date::date`;
-	const rawUpdatedAt =
-		source === "tracker"
-			? sql<Date>`coalesce(${sql.ref("c.updated_at")}, ${sql.ref("c.created_at")})`
-			: sql<Date>`coalesce(
-				${sql.ref("c.done_at")},
-				${sql.ref("c.started_at")},
-				${sql.ref("c.created_at")}
-			)`;
+	const dueDate = sql<string | null>`c.end_date::date`;
 	// JavaScript Date/ISO cursors retain milliseconds, so every SQL order and
 	// cursor comparison must use the same normalized timestamp expression.
-	const updatedAt = sql<Date>`date_trunc('milliseconds', ${rawUpdatedAt})`;
+	const updatedAt = sql<Date>`date_trunc('milliseconds', ${sql.ref("c.updated_at")})`;
 	const overdueRank = sql<number>`CASE
 		WHEN ${group} NOT IN (2, 3)
 			AND ${dueDate} IS NOT NULL

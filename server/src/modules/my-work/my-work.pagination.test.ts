@@ -175,9 +175,7 @@ describe("My Work pagination and query boundary", () => {
 
 		const query = queries.find((entry) => isTrackerRowsQuery(entry.sql));
 		expect(query).toBeDefined();
-		expect(query?.sql).toContain(
-			'coalesce("c"."updated_at", "c"."created_at")',
-		);
+		expect(query?.sql).toContain('"c"."updated_at"');
 		expect(query?.sql).toContain('"c"."id" asc');
 		expect(query?.sql).toMatch(/limit \$\d+/i);
 		expect(query?.parameters).toContain(3);

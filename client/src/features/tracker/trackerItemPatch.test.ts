@@ -108,3 +108,35 @@ describe("applyItemPatch", () => {
 		expect(ctx.showToast).toHaveBeenCalledWith("failed", "error");
 	});
 });
+
+it.each([
+	"board",
+	"tracker",
+] as const)("mirrors optimistic %s clears and restores both aliases on failure", async (source) => {
+	const before = {
+		...item(1, "Before"),
+		source,
+		dueDate: "2026-12-20",
+		endDate: "2026-12-20",
+	};
+	const ctx = context([before]);
+	const field = source === "board" ? "dueDate" : "endDate";
+	mockUpdateWorkItem.mockRejectedValueOnce(new Error("offline"));
+	const pending = applyItemPatch(
+		ctx,
+		before.key,
+		(current) => ({
+			request: { version: 1, [field]: null },
+			optimistic: { ...current, [field]: null },
+			rollback: (latest) => ({ ...latest, [field]: current[field] }),
+		}),
+		"Failed",
+	);
+	expect(ctx.itemsRef.current[0]).toMatchObject({
+		dueDate: null,
+		endDate: null,
+	});
+	ctx.updateItems((rows) => rows.map((row) => ({ ...row, title: "New" })));
+	await pending;
+	expect(ctx.itemsRef.current[0]).toMatchObject({ ...before, title: "New" });
+});

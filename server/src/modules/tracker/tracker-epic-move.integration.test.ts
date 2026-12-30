@@ -293,12 +293,12 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("a move of an Epic", () => {
 		expect(await stored(task.id)).toMatchObject({ project_id: other });
 	});
 
-	it("changes nothing when the state may not change", async () => {
+	it("changes nothing when Done needs a reason", async () => {
 		const g = await group();
 		const preview = await patch(g.epic);
 		for (const body of [{}, { confirmMove: preview.body.move.token }])
-			await keeps(() => patch(g.epic, { ...body, state: "done" }), 409, {
-				code: "epic_has_open_tasks",
+			await keeps(() => patch(g.epic, { ...body, state: "done" }), 400, {
+				fieldErrors: { reason: expect.any(String) },
 			});
 	});
 

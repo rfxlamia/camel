@@ -152,9 +152,15 @@ export async function applyItemPatch(
 	if (!built) return;
 
 	const { request, optimistic, rollback } = built;
+	const deadline =
+		current.source === "board" ? request.dueDate : request.endDate;
+	const pending =
+		deadline === undefined
+			? optimistic
+			: { ...optimistic, dueDate: deadline, endDate: deadline };
 
 	ctx.updateItems((prev) =>
-		prev.map((it) => (it.key === itemKey ? optimistic : it)),
+		prev.map((it) => (it.key === itemKey ? pending : it)),
 	);
 	let updated: WorkItem;
 	try {
@@ -175,7 +181,13 @@ export async function applyItemPatch(
 		);
 	} catch (err) {
 		ctx.updateItems((prev) =>
-			prev.map((it) => (it.key === itemKey ? rollback(it) : it)),
+			prev.map((it) => {
+				if (it.key !== itemKey) return it;
+				const restored = rollback(it);
+				return deadline === undefined
+					? restored
+					: { ...restored, dueDate: current.dueDate, endDate: current.endDate };
+			}),
 		);
 		if (err instanceof ApiError && err.code === "version_conflict") {
 			ctx.recoveryBlockedItemKeysRef.current.add(itemKey);

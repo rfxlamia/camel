@@ -2956,6 +2956,101 @@ describe("TrackerProjectPage project icon", () => {
 
 describe("TrackerProjectPage project settings", () => {
 	const managed = manager;
+	it("keeps keyboard focus in the column confirmation during a save and after failure", async () => {
+		const save = deferred<void>();
+		apiMock.getBoard.mockResolvedValue({ columns: [{ projectId: 1 }] });
+		apiMock.getProjectColumnReturn.mockResolvedValue({ token: "t" });
+		apiMock.returnProjectColumns.mockImplementationOnce(async () => {
+			await save.promise;
+			throw new Error("Save failed");
+		});
+		render(<TrackerProjectPage />, ["/projects/1?view=planning"]);
+		const settings = await openSettings();
+		const back = await settings.findByRole("button", {
+			name: "Use workspace columns",
+		});
+		back.focus();
+		fireEvent.click(back);
+		const dialog = await screen.findByRole("dialog", {
+			name: "Use workspace columns?",
+		});
+		const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+		const submit = within(dialog).getByRole("button", {
+			name: "Use workspace columns",
+		});
+		await waitFor(() => expect(submit).toHaveProperty("disabled", false));
+		submit.focus();
+		fireEvent.click(submit);
+		expect(submit).toHaveProperty("disabled", true);
+		for (const shiftKey of [false, true]) {
+			expect(document.activeElement).toBe(cancel);
+			expect(
+				fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey }),
+			).toBe(false);
+		}
+		save.resolve();
+		await waitFor(() => expect(submit).toHaveProperty("disabled", false));
+		fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
+		expect(document.activeElement).toBe(submit);
+		apiMock.returnProjectColumns.mockReturnValueOnce(new Promise(() => {}));
+		fireEvent.click(submit);
+		fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+		expect(dialog.isConnected).toBe(false);
+		expect(document.activeElement).toBe(back);
+	});
+
+	it("recovers focus when a stale column preview removes the focused select", async () => {
+		const preview = {
+			token: "t",
+			columns: {
+				destinations: [{ id: 1, title: "Todo", status: "To Do" }],
+				rows: [
+					{
+						from: { id: 2, title: "Working", status: "In Progress" },
+						cards: 1,
+						suggested: 1,
+					},
+				],
+			},
+		};
+		const reload = deferred<typeof preview>();
+		const save = deferred<void>();
+		apiMock.getBoard.mockResolvedValue({ columns: [{ projectId: 1 }] });
+		apiMock.getProjectColumnReturn
+			.mockResolvedValueOnce(preview)
+			.mockReturnValueOnce(reload.promise);
+		apiMock.returnProjectColumns.mockImplementationOnce(async () => {
+			await save.promise;
+			throw new ApiError("Check", 409, "workflow_return");
+		});
+		render(<TrackerProjectPage />, ["/projects/1?view=planning"]);
+		const settings = await openSettings();
+		fireEvent.click(
+			await settings.findByRole("button", { name: "Use workspace columns" }),
+		);
+		const dialog = within(
+			await screen.findByRole("dialog", { name: "Use workspace columns?" }),
+		);
+		const select = await dialog.findByRole("combobox");
+		const cancel = dialog.getByRole("button", { name: "Cancel" });
+		const submit = dialog.getByRole("button", {
+			name: "Use workspace columns",
+		});
+		submit.focus();
+		fireEvent.click(submit);
+		fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+		expect(document.activeElement).toBe(select);
+		save.resolve();
+		await waitFor(() => expect(select.isConnected).toBe(false));
+		expect(document.activeElement).toBe(cancel);
+		reload.resolve({ ...preview, token: "new" });
+		const replacement = await dialog.findByRole("combobox");
+		expect(document.activeElement).toBe(cancel);
+		replacement.focus();
+		fireEvent.keyDown(replacement, { key: "Tab", shiftKey: true });
+		expect(document.activeElement).toBe(submit);
+	});
+
 	it("manages the project columns from Planning and keeps Settings on Escape", async () => {
 		const refresh = vi.fn();
 		mockUseBoard.mockReturnValue({ ...mockUseBoard(), refresh });

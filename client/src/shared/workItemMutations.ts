@@ -9,7 +9,6 @@ type TrackerItemPatch = Parameters<typeof api.updateWorkItem>[2] & {
 	dueDate?: string | null;
 };
 type CardPatch = Parameters<typeof api.updateCard>[2];
-
 export type MyWorkMutationStatus =
 	| "pending"
 	| "success"
@@ -192,6 +191,7 @@ export async function updateWorkItem(
 			version: updated.version,
 			startDate: updated.startDate ?? null,
 			dueDate: updated.dueDate,
+			endDate: updated.dueDate,
 			updatedAt: updated.updatedAt,
 		};
 	}

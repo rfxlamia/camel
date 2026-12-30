@@ -77,7 +77,7 @@ async function insertCreatedCard(
 			column_id: prepared.column.id,
 			title: input.title,
 			description: input.description,
-			due_date: prepared.dueDate,
+			end_date: prepared.dueDate,
 			priority_id: prepared.metadata.priorityId ?? null,
 			project_id: prepared.metadata.projectId ?? null,
 			phase_id: prepared.metadata.phaseId ?? null,

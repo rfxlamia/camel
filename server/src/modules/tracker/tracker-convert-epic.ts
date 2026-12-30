@@ -109,7 +109,7 @@ export async function planEpic(input: PlanInput): Promise<Plan> {
 		columnId: null,
 		statusId: await statusIdForEpicState(trx, workspaceId, state),
 		// Only finished work has a completion time.
-		...(state !== "done" && { doneAt: null, completedAt: null }),
+		...(state !== "done" && { doneAt: null }),
 		key: names.key(card),
 	};
 	return {

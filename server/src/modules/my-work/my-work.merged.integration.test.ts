@@ -201,6 +201,10 @@ itRun("My Work on the merged table", () => {
 
 	// Cycle 1 — list and detail.
 	it("lists merged items once with source derived from column_id", async () => {
+		await pool.query(
+			"UPDATE cards SET end_date='2026-12-29' WHERE workspace_id=$1",
+			[WS],
+		);
 		const res = await request(app).get(`/api/my-work?scope=active`);
 		expect(res.status).toBe(200);
 		const items = (res.body.items as Listed[]).filter(
@@ -212,6 +216,14 @@ itRun("My Work on the merged table", () => {
 			{ workspaceId: WS, source: "board", key: "ME-1" },
 			{ workspaceId: WS, source: "tracker", key: "ME-2" },
 		]);
+		for (const item of items) {
+			expect(item).toMatchObject({
+				source: item.identity.source,
+				endDate: "2026-12-29",
+				dueDate: "2026-12-29",
+				columnId: item.identity.source === "board" ? expect.any(Number) : null,
+			});
+		}
 		const tracker = items.find((i) => i.identity.source === "tracker")!;
 		expect(tracker.id).toBe(ids.trackerId);
 		expect(tracker.assignees.map((a) => a.id).sort()).toEqual([ALICE, BOB]);
@@ -220,6 +232,60 @@ itRun("My Work on the merged table", () => {
 			ids.boardId,
 		);
 		expect(items.map((i) => i.title)).not.toContain("Bob only");
+	});
+
+	it("shares the canonical payload across My Work, Board and legacy reads", async () => {
+		const subtask = await pool.query<{ id: number }>(
+			`INSERT INTO cards(workspace_id,column_id,status_id,key_number,title,position,item_type,parent_id)
+			 SELECT workspace_id,column_id,status_id,4,'Subtask',2048,'subtask',id FROM cards WHERE id=$1 RETURNING id`,
+			[ids.boardId],
+		);
+		const subtaskId = subtask.rows[0]!.id;
+		await pool.query(
+			"INSERT INTO card_assignees(card_id,user_id) VALUES ($1,$2)",
+			[subtaskId, ALICE],
+		);
+		await pool.query(
+			"UPDATE cards SET end_date='2026-12-30', updated_at='2026-12-20T12:00:00Z' WHERE workspace_id=$1",
+			[WS],
+		);
+		const base = `/api/workspaces/${WS}`;
+		const list = await request(app)
+			.get("/api/my-work?scope=active")
+			.expect(200);
+		for (const [key, id] of [
+			["ME-1", ids.boardId],
+			["ME-2", ids.trackerId],
+			["ME-4", subtaskId],
+		] as const) {
+			const detail = await request(app)
+				.get(`${base}/work-items/${key}`)
+				.expect(200);
+			const legacy = await request(app)
+				.get(`${base}/tracker/items/${key}`)
+				.expect(200);
+			expect(legacy.body).toEqual(detail.body);
+			const { estimate: _estimate, ...core } = detail.body;
+			expect(core).toMatchObject({
+				id,
+				key,
+				updatedAt: "2026-12-20T12:00:00.000Z",
+				endDate: "2026-12-30",
+				dueDate: "2026-12-30",
+				source: id === ids.trackerId ? "tracker" : "board",
+				itemType: id === subtaskId ? "subtask" : "task",
+			});
+			expect(
+				list.body.items.find((item: Listed) => item.id === id),
+			).toMatchObject(core);
+			const card = await request(app).get(`${base}/cards/${id}`);
+			if (id !== ids.trackerId) {
+				expect(card.status).toBe(200);
+				expect(card.body).toMatchObject(core);
+			} else {
+				expect(card.status).toBe(404);
+			}
+		}
 	});
 
 	it("loads tracker detail by key from the merged table", async () => {
@@ -354,6 +420,7 @@ itRun("My Work on the merged table", () => {
 			.patch(`${base}/ME-2`)
 			.send({ title: "Renamed" });
 		expect(title.status).toBe(200);
+		expect(title.body).toMatchObject({ source: "tracker", columnId: null });
 		expect(published()).toContainEqual({
 			type: "tracker.updated",
 			trackerItemId: ids.trackerId,

@@ -16,7 +16,7 @@ import { optionalVersion } from "../../validators/schemas.js";
 export type CardSetFields = {
 	title?: string;
 	description?: string;
-	due_date?: string | null;
+	end_date?: string | null;
 	start_date?: string | null;
 	priority_id?: number | null;
 	project_id?: number | null;
@@ -89,11 +89,11 @@ export async function parseCardUpdateBody(
 	if (flags.hasDueDate) {
 		const dueDate = body.dueDate;
 		if (dueDate === null) {
-			setFields.due_date = null;
+			setFields.end_date = null;
 		} else {
 			const v = validateDueDate(dueDate as string);
 			if (!v.valid) return { error: v.error as string };
-			setFields.due_date = v.trimmed as string;
+			setFields.end_date = v.trimmed as string;
 		}
 	}
 
@@ -171,7 +171,7 @@ const DATE_ORDER_ERROR = "start date must not be after due date";
  * unrelated edit never fails on dates that were already out of order.
  */
 export function cardDateOrderError(
-	setFields: Pick<CardSetFields, "start_date" | "due_date">,
+	setFields: Pick<CardSetFields, "start_date" | "end_date">,
 	flags: Pick<CardUpdateFlags, "hasStartDate" | "hasDueDate">,
 	stored: { start_date: string | null; due_date: string | null },
 ): { error: string; fieldErrors: Record<string, string> } | null {
@@ -179,7 +179,7 @@ export function cardDateOrderError(
 	const start = flags.hasStartDate
 		? (setFields.start_date ?? null)
 		: stored.start_date;
-	const due = flags.hasDueDate ? (setFields.due_date ?? null) : stored.due_date;
+	const due = flags.hasDueDate ? (setFields.end_date ?? null) : stored.due_date;
 	if (start === null || due === null || start <= due) return null;
 	return {
 		error: DATE_ORDER_ERROR,

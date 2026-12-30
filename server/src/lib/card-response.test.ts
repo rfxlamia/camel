@@ -34,18 +34,21 @@ const row = {
 
 describe("buildCardResponse", () => {
 	it("formats a keyed card and emits the complete shared card contract", () => {
-		const result = buildCardResponse(row, {
-			assignees: [{ id: 20, username: "alice", displayName: "Alice" }],
-			labels: [
-				{
-					id: 30,
-					kind: "label",
-					name: "Bug",
-					position: 1,
-					colour: "orange",
-				},
-			],
-		});
+		const result = buildCardResponse(
+			{ ...row, updated_at: new Date("2026-09-01T00:00:00Z") },
+			{
+				assignees: [{ id: 20, username: "alice", displayName: "Alice" }],
+				labels: [
+					{
+						id: 30,
+						kind: "label",
+						name: "Bug",
+						position: 1,
+						colour: "orange",
+					},
+				],
+			},
+		);
 
 		expect(result.key).toBe("CT-42");
 		expect(result.status).toEqual({
@@ -70,7 +73,7 @@ describe("buildCardResponse", () => {
 		expect(result.phaseId).toBe(9);
 		expect(result.phaseName).toBe("Phase A");
 		expect(result.assignees[0].username).toBe("alice");
-		expect(result.updatedAt).toBe("2026-08-29T00:00:00.000Z");
+		expect(result.updatedAt).toBe("2026-09-01T00:00:00.000Z");
 	});
 
 	it("carries the comment count and defaults it to 0 (#237)", () => {

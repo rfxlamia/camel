@@ -56,8 +56,7 @@ export async function summarizeAssignedActiveTasks(
 	executor: DBExecutor,
 	userId: number,
 ): Promise<MyWorkSummary> {
-	// Board cards carry due_date; Tracker items (no column) carry end_date.
-	const due = sql`(CASE WHEN c.column_id IS NULL THEN c.end_date ELSE c.due_date END)`;
+	const due = sql`c.end_date`;
 	const today = sql`(now() AT TIME ZONE COALESCE(wset.timezone, 'UTC'))::date`;
 	const soon = sql`${due} BETWEEN ${today} AND ${today} + 6`;
 	const row = await assignedActiveRows(executor, userId)

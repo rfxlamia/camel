@@ -144,6 +144,9 @@ export interface FocusSessions {
 export interface Cards extends CardTrackerFields {
 	column_id: number | null;
 	completed_at: Timestamp | null;
+	completed_on: Timestamp | null;
+	completion_reason: string | null;
+	epic_position: number | null;
 	created_at: Generated<Timestamp>;
 	deleted_at: Timestamp | null;
 	description: Generated<string>;
@@ -164,7 +167,7 @@ export interface Cards extends CardTrackerFields {
 	started_at: Timestamp | null;
 	status_id: number | null;
 	title: string;
-	updated_at: Timestamp | null;
+	updated_at: Generated<Timestamp>;
 	version: Generated<number>;
 	workspace_id: number;
 }

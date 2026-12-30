@@ -248,7 +248,6 @@ async function seedWork() {
 		phase_id: build,
 		start_date: "2026-12-02",
 		end_date: "2026-12-09",
-		due_date: "2030-01-01", // ignored without a column
 	});
 	await insertTask("Undated", { phase_id: build });
 	await insertTask("Start only", { start_date: "2026-12-03" });
@@ -260,7 +259,6 @@ async function seedWork() {
 		column_id: column,
 		start_date: "2026-12-15",
 		due_date: "2026-12-12",
-		end_date: "2030-01-01", // ignored with a column
 	});
 	const custom = await insertedId(
 		"INSERT INTO tracker_vocabularies (workspace_id, kind, name, position, colour) VALUES ($1, 'status', 'Waiting', 9000, 'neutral')",

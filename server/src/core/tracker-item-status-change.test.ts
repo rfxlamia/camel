@@ -47,7 +47,7 @@ function makeTrackerTrx(
 		title: "Retry image upload",
 		status_id: 11,
 		version: 3,
-		completed_at: options.completedAt ?? null,
+		done_at: options.completedAt ?? null,
 	};
 	const trx = {
 		selectFrom: vi.fn((table: string) => {
@@ -73,7 +73,7 @@ function makeTrackerTrx(
 			set: vi.fn((values: Record<string, unknown>) => ({
 				where: vi.fn(() => {
 					updateCalls.push(values);
-					if (values.completed_at === null) persistedItem.completed_at = null;
+					if (values.done_at === null) persistedItem.done_at = null;
 					return chainable({
 						id: 100,
 						title: "Retry image upload",
@@ -125,7 +125,7 @@ beforeEach(() => {
 });
 
 describe("applyTrackerItemStatusChange", () => {
-	it("uses the resolved done target and preserves completed_at via COALESCE", async () => {
+	it("uses the resolved done target and preserves done_at via COALESCE", async () => {
 		const target = resolveMyWorkDoneTarget(
 			{ source: "tracker", workspaceId: 7 },
 			targetInputs,
@@ -160,10 +160,8 @@ describe("applyTrackerItemStatusChange", () => {
 		);
 		expect(tableQueries).not.toContain("tracker_items");
 		expect(updateCalls[0]).not.toHaveProperty("column_id");
-		expect(rawSql(updateCalls[0]?.completed_at)).toBe(
-			"COALESCE(completed_at, now())",
-		);
-		expect(persistedItem.completed_at).toBe(existingCompletedAt);
+		expect(rawSql(updateCalls[0]?.done_at)).toBe("COALESCE(done_at, now())");
+		expect(persistedItem.done_at).toBe(existingCompletedAt);
 		expect(mockRecordActivity).toHaveBeenCalledOnce();
 		expect(mockRecordActivity).toHaveBeenCalledWith(
 			trx,
@@ -174,7 +172,7 @@ describe("applyTrackerItemStatusChange", () => {
 		);
 	});
 
-	it("clears completed_at when the target status is not in the completed category", async () => {
+	it("clears done_at when the target status is not in the completed category", async () => {
 		const { trx, updateCalls } = makeTrackerTrx({ targetCategory: "started" });
 		const result = await applyTrackerItemStatusChange(trx, {
 			workspaceId: 7,
@@ -184,6 +182,6 @@ describe("applyTrackerItemStatusChange", () => {
 		});
 
 		expect(result).toMatchObject({ kind: "ok" });
-		expect(updateCalls[0]?.completed_at).toBeNull();
+		expect(updateCalls[0]?.done_at).toBeNull();
 	});
 });

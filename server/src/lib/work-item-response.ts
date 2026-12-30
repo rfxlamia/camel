@@ -10,8 +10,8 @@ import { loadEstimatesForItems } from "./work-item-estimates.js";
 import {
 	type BoardWorkItemRow,
 	type MergedWorkItemRow,
-	serializeBoardWorkItem,
 	serializeMergedWorkItem,
+	serializeWorkItem,
 } from "./work-item-serializers.js";
 import { subtaskSelection } from "./work-item-subtasks.js";
 
@@ -19,9 +19,8 @@ export {
 	type BoardWorkItemRow,
 	legacyTrackerItemResponse,
 	type MergedWorkItemRow,
-	serializeBoardWorkItem,
 	serializeMergedWorkItem,
-	serializeTrackerWorkItem,
+	serializeWorkItem,
 	type TrackerItemRow,
 	type WorkItemSource,
 } from "./work-item-serializers.js";
@@ -35,14 +34,16 @@ export function selectBoardWorkItemRows(dbExec: DBExecutor) {
 		.leftJoin("cards as par", "par.id", "c.parent_id")
 		.select([
 			"c.id",
+			"c.item_type",
 			"c.key_number",
 			"c.title",
 			"c.description",
 			"c.version",
 			"c.created_at",
+			"c.updated_at",
 			"c.started_at",
 			"c.done_at",
-			sql<string | null>`c.due_date::text`.as("due_date"),
+			sql<string | null>`c.end_date::text`.as("due_date"),
 			sql<string | null>`c.start_date::text`.as("start_date"),
 			"c.column_id",
 			"col.title as column_name",
@@ -82,6 +83,7 @@ export function selectWorkItemRows(dbExec: DBExecutor) {
 		.leftJoin("cards as par", "par.id", "c.parent_id")
 		.select([
 			"c.id",
+			"c.item_type",
 			"c.key_number",
 			"c.title",
 			"c.description",
@@ -90,14 +92,14 @@ export function selectWorkItemRows(dbExec: DBExecutor) {
 			"c.updated_at",
 			"c.started_at",
 			"c.done_at",
-			sql<string | null>`c.due_date::text`.as("due_date"),
+			sql<string | null>`c.end_date::text`.as("due_date"),
 			"c.column_id",
 			"col.title as column_name",
 			"c.position",
 			"c.plan_position",
 			sql<string | null>`c.start_date::text`.as("start_date"),
 			sql<string | null>`c.end_date::text`.as("end_date"),
-			"c.completed_at",
+			"c.done_at as completed_at",
 			"c.status_id",
 			"st.name as status_name",
 			"st.kind as status_kind",
@@ -157,7 +159,7 @@ export async function hydrateBoardWorkItems(
 		loadCardLabelsForCards(dbExec, ids),
 	]);
 	return rows.map((row) =>
-		serializeBoardWorkItem(
+		serializeWorkItem(
 			row,
 			prefix,
 			assigneesByCard.get(row.id) ?? [],

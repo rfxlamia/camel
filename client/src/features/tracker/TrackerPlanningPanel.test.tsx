@@ -332,6 +332,82 @@ describe("TrackerPlanningPanel details", () => {
 		expect(document.activeElement).toBe(trigger());
 	});
 
+	it("moves the Epic in the project's order and shows the new order after the reload", async () => {
+		stored = [
+			makeEpic({ id: 39, title: "First" }),
+			makeEpic({ id: 40, title: "Checkout" }),
+		];
+		apiMock.updateTrackerEpic.mockImplementation(async (_ws, _id, body) => {
+			expect(body).toEqual({ version: 1, afterEpicId: null });
+			stored = [
+				{ ...stored[1], version: 2 },
+				{ ...stored[0], id: 39 },
+			];
+			return stored[0];
+		});
+		open();
+		await details();
+		await screen.findByText("Position 2 of 2");
+		fireEvent.click(screen.getByRole("button", { name: "Move CA-40 earlier" }));
+		await screen.findByText("Position 1 of 2");
+		expect(showToast).not.toHaveBeenCalled();
+	});
+
+	it("tells when someone else changed the Epic first while moving it", async () => {
+		stored = [
+			makeEpic({ id: 39, title: "First" }),
+			makeEpic({ id: 40, title: "Checkout" }),
+		];
+		apiMock.updateTrackerEpic.mockRejectedValue(
+			new ApiError("stale", 409, "version_conflict"),
+		);
+		open();
+		await details();
+		await screen.findByText("Position 2 of 2");
+		fireEvent.click(screen.getByRole("button", { name: "Move CA-40 earlier" }));
+		await waitFor(() =>
+			expect(showToast).toHaveBeenCalledWith(
+				"Someone else changed this Epic first. The list shows the latest order.",
+				"error",
+			),
+		);
+		screen.getByText("Position 2 of 2");
+	});
+
+	it("opens the drawer from the arrow beside an Epic in the side panel, without filtering, and gives the focus back", async () => {
+		open();
+		const side = within(
+			await screen.findByRole("complementary", { name: "Epics" }),
+		);
+		const arrow = await side.findByRole("button", {
+			name: "Manage epic CA-40",
+		});
+		fireEvent.click(arrow);
+		await screen.findByRole("dialog", { name: "CA-40" });
+		expect(
+			(
+				side.getByRole("button", { name: "Checkout" }) as HTMLElement
+			).getAttribute("aria-pressed"),
+		).toBe("false");
+		fireEvent.click(screen.getByRole("button", { name: "Close" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(document.activeElement).toBe(arrow));
+	});
+
+	it("still filters by the Epic's own row in the side panel", async () => {
+		open();
+		const side = within(
+			await screen.findByRole("complementary", { name: "Epics" }),
+		);
+		fireEvent.click(await side.findByRole("button", { name: /^Checkout/ }));
+		expect(
+			side
+				.getByRole("button", { name: /^Checkout/ })
+				.getAttribute("aria-pressed"),
+		).toBe("true");
+		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
 	it("starts a new task in the Epic of the drawer", async () => {
 		open();
 		await details();
