@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 interface Props {
 	ariaLabel: string;
@@ -48,6 +48,19 @@ export default function TrackerConfirmDialog({
 	const cancelRef = useRef<HTMLButtonElement>(null);
 	// Read during render, before the Cancel button takes focus.
 	const [opener] = useState(() => document.activeElement);
+
+	// Inside a native dialog only keys from the panel reach our listener.
+	useLayoutEffect(() => {
+		const panel = panelRef.current;
+		if (!panel?.closest("dialog")) return;
+		const active = document.activeElement;
+		if (
+			active === document.body ||
+			(panel.contains(active) && active?.matches(":disabled"))
+		) {
+			cancelRef.current?.focus();
+		}
+	});
 
 	useEffect(() => {
 		const panel = panelRef.current;
