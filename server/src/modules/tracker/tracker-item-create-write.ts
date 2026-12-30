@@ -169,7 +169,7 @@ async function insertTrackerItem(
 		values.start_date = parsedDateValue(input.dates, "startDate");
 	}
 	if ("endDate" in input.body && !("error" in input.dates)) {
-		values.due_date = parsedDateValue(input.dates, "endDate");
+		values.end_date = parsedDateValue(input.dates, "endDate");
 	}
 
 	if (sprint) await setSprintLogActor(trx, input.actor);

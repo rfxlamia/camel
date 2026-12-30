@@ -62,7 +62,7 @@ function boardCardQuery(
 			"project_id",
 			"epic_id",
 			isArchivedWork("cards").as("archived"),
-			sql<string | null>`due_date::text`.as("due_date"),
+			sql<string | null>`end_date::text`.as("due_date"),
 			sql<string | null>`start_date::text`.as("start_date"),
 		])
 		.where("id", "=", cardId)

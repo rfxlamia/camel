@@ -2684,6 +2684,75 @@ BEGIN
   RETURN NEW;
 END $cards_check_archived$;
 DROP TRIGGER IF EXISTS cards_check_archived ON cards;
+
+-- Backfill archived items too, before restoring the write guard.
+UPDATE cards SET end_date = COALESCE(end_date, due_date),
+                 due_date = COALESCE(due_date, end_date)
+WHERE (end_date IS NULL) <> (due_date IS NULL);
+
+-- Keep legacy writers compatible until the contract release (#663).
+CREATE OR REPLACE FUNCTION cards_sync_dates() RETURNS trigger
+LANGUAGE plpgsql AS $sync_dates$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.end_date := COALESCE(NEW.end_date, NEW.due_date);
+  ELSIF NEW.end_date IS NOT DISTINCT FROM OLD.end_date THEN
+    NEW.end_date := NEW.due_date;
+  END IF;
+  NEW.due_date := NEW.end_date;
+  RETURN NEW;
+END $sync_dates$;
+DROP TRIGGER IF EXISTS cards_sync_dates ON cards;
+CREATE TRIGGER cards_sync_dates
+  BEFORE INSERT OR UPDATE OF due_date, end_date ON cards
+  FOR EACH ROW EXECUTE FUNCTION cards_sync_dates();
+
+UPDATE cards SET done_at = completed_at
+WHERE done_at IS NULL AND completed_at IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION cards_sync_completion() RETURNS trigger
+LANGUAGE plpgsql AS $sync_completion$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.done_at := COALESCE(NEW.done_at, NEW.completed_at);
+  ELSIF NEW.done_at IS NOT DISTINCT FROM OLD.done_at
+        AND NEW.completed_at IS DISTINCT FROM OLD.completed_at THEN
+    NEW.done_at := NEW.completed_at;
+  END IF;
+  NEW.completed_at := NEW.done_at;
+  RETURN NEW;
+END $sync_completion$;
+DROP TRIGGER IF EXISTS cards_sync_completion ON cards;
+CREATE TRIGGER cards_sync_completion
+  BEFORE INSERT OR UPDATE OF done_at, completed_at ON cards
+  FOR EACH ROW EXECUTE FUNCTION cards_sync_completion();
+
+UPDATE cards SET updated_at = COALESCE(done_at, started_at, created_at)
+WHERE updated_at IS NULL;
+ALTER TABLE cards ALTER COLUMN updated_at SET NOT NULL;
+
+-- Run after cards_sync_completion. Derived times follow reopenings.
+-- Explicit activity survives until a newer Board transition.
+CREATE OR REPLACE FUNCTION cards_update_activity_time() RETURNS trigger
+LANGUAGE plpgsql AS $activity_time$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.updated_at := COALESCE(NEW.updated_at, NEW.done_at, NEW.started_at, NEW.created_at);
+  ELSIF NEW.updated_at IS NOT DISTINCT FROM OLD.updated_at
+      AND (NEW.done_at, NEW.started_at) IS DISTINCT FROM (OLD.done_at, OLD.started_at) THEN
+    IF OLD.updated_at = COALESCE(OLD.done_at, OLD.started_at, OLD.created_at) THEN
+      NEW.updated_at := COALESCE(NEW.done_at, NEW.started_at, NEW.created_at);
+    ELSIF NEW.column_id IS NOT NULL THEN
+      NEW.updated_at := GREATEST(OLD.updated_at, COALESCE(NEW.done_at, NEW.started_at));
+    END IF;
+  END IF;
+  RETURN NEW;
+END $activity_time$;
+DROP TRIGGER IF EXISTS cards_update_activity_time ON cards;
+CREATE TRIGGER cards_update_activity_time
+  BEFORE INSERT OR UPDATE OF started_at, done_at, completed_at ON cards
+  FOR EACH ROW EXECUTE FUNCTION cards_update_activity_time();
+
 CREATE TRIGGER cards_check_archived
   BEFORE INSERT OR UPDATE ON cards
   FOR EACH ROW EXECUTE FUNCTION cards_check_archived();

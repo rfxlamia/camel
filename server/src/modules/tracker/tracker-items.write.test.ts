@@ -2,7 +2,7 @@
 //
 // parseProjectPhase/parseDateRange are unit-tested against real DB lookups
 // in tracker-item-parsers.test.ts (T5) — here they are mocked so this file
-// tests only what T7 adds: wiring, position/date/completed_at persistence,
+// tests only what T7 adds: wiring, position/date/done_at persistence,
 // and version semantics.
 import express from "express";
 import request from "supertest";
@@ -239,7 +239,7 @@ describe("POST /tracker/items — assignment, dates, completion", () => {
 		expect(created.project_id).toBe(5);
 		expect(created.phase_id).toBe(9);
 		expect(created.start_date).toBe("2026-09-21");
-		expect(created.due_date).toBe("2026-09-30");
+		expect(created.end_date).toBe("2026-09-30");
 	});
 
 	it("returns 400 for an inverted date range and creates nothing", async () => {
@@ -285,7 +285,7 @@ describe("POST /tracker/items — assignment, dates, completion", () => {
 		expect(res.status).toBe(201);
 		const created = insertedValues.find((v) => "title" in v);
 		expect(created.status_id).toBe(9);
-		expect(created.completed_at).toBeUndefined();
+		expect(created.done_at).toBeUndefined();
 	});
 });
 
@@ -382,7 +382,7 @@ describe("PATCH /tracker/items/:key — assignment, dates, completion", () => {
 		const update = updatedSets.find((s) => "phase_id" in s);
 		expect(update.plan_position).not.toBe(999999);
 		expect(update.position).toBeUndefined();
-		expect(update.completed_at).not.toBe("2020-01-01T00:00:00Z");
+		expect(update.done_at).not.toBe("2020-01-01T00:00:00Z");
 	});
 
 	it("assigns a fresh end-of-bucket position when the bucket changes", async () => {
@@ -399,7 +399,7 @@ describe("PATCH /tracker/items/:key — assignment, dates, completion", () => {
 		expect(update.plan_position).toBe(3072 + POSITION_GAP);
 	});
 
-	it("sets completed_at via COALESCE when transitioning into a completed status", async () => {
+	it("sets done_at via COALESCE when transitioning into a completed status", async () => {
 		mockSelectFrom.mockImplementation((table: string) => {
 			if (table === "workspaces") return chainable({ name: "Camel Team" });
 			if (table === "tracker_vocabularies") {
@@ -412,16 +412,16 @@ describe("PATCH /tracker/items/:key — assignment, dates, completion", () => {
 			.send({ statusId: 4, version: 3 });
 		expect(res.status).toBe(200);
 		const update = updatedSets.find((s) => "status_id" in s);
-		expect(update.completed_at).toBeDefined();
+		expect(update.done_at).toBeDefined();
 	});
 
-	it("clears completed_at when leaving a completed status", async () => {
+	it("clears done_at when leaving a completed status", async () => {
 		trxStatusCategory = "started";
 		const doneRow = {
 			...existingItemRow,
 			status_id: 4,
 			status_category: "completed",
-			completed_at: new Date("2026-08-02T00:00:00Z"),
+			done_at: new Date("2026-08-02T00:00:00Z"),
 		};
 		mockSelectFrom.mockImplementation((table: string) => {
 			if (table === "workspaces") return chainable({ name: "Camel Team" });
@@ -435,10 +435,10 @@ describe("PATCH /tracker/items/:key — assignment, dates, completion", () => {
 			.send({ statusId: 3, version: 3 });
 		expect(res.status).toBe(200);
 		const update = updatedSets.find((s) => "status_id" in s);
-		expect(update.completed_at).toBeNull();
+		expect(update.done_at).toBeNull();
 	});
 
-	it("leaves completed_at NULL when transitioning into canceled", async () => {
+	it("leaves done_at NULL when transitioning into canceled", async () => {
 		trxStatusCategory = "canceled";
 		mockSelectFrom.mockImplementation((table: string) => {
 			if (table === "workspaces") return chainable({ name: "Camel Team" });
@@ -452,7 +452,7 @@ describe("PATCH /tracker/items/:key — assignment, dates, completion", () => {
 			.send({ statusId: 5, version: 3 });
 		expect(res.status).toBe(200);
 		const update = updatedSets.find((s) => "status_id" in s);
-		expect(update.completed_at).toBeNull();
+		expect(update.done_at).toBeNull();
 	});
 });
 

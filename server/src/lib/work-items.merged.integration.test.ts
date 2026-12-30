@@ -96,11 +96,6 @@ app.use(cookieParser());
 app.use("/api", api);
 app.use(createErrorHandler());
 
-/** pg parses DATE as local midnight and the serializer slices toISOString(), so
- * the expected day is computed the same way (stays identical to today's output). */
-const dateOnly = (y: number, m: number, d: number) =>
-	new Date(y, m - 1, d).toISOString().slice(0, 10);
-
 type Fixture = {
 	columnId: number;
 	statusId: number;
@@ -342,8 +337,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 			sprintPosition: null,
 			parent: null,
 			subtasks: { done: 0, total: 0, canceled: 0 },
-			startDate: dateOnly(2026, 3, 1),
-			endDate: dateOnly(2026, 3, 9),
+			startDate: "2026-03-01",
+			endDate: "2026-03-09",
 			completedAt: "2026-03-05T00:00:00.000Z",
 			position: 2048 + 26,
 			status: board.status,
@@ -404,8 +399,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 		await insertCard(fx, 2, { columnId: null, updatedAt: null });
 		await insertCard(fx, 3, { updatedAt: null });
 		await insertCard(fx, 4, { updatedAt: stored });
+		await insertCard(fx, 5, { updatedAt: "2026-02-01T00:00:00Z" });
 		await q(
-			"UPDATE cards SET started_at = $2, done_at = $3 WHERE workspace_id = $1 AND key_number IN (3, 4)",
+			"UPDATE cards SET started_at = $2, done_at = $3 WHERE workspace_id = $1 AND key_number IN (3, 4, 5)",
 			[WORKSPACE_ID, "2026-04-01T00:00:00Z", "2026-04-02T00:00:00Z"],
 		);
 
@@ -423,13 +419,23 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 			});
 		// Column-less item with a stored value: stored.
 		expect(byKey["TE-1"].updatedAt).toBe(stored);
-		// Column-less item with NULL: computed (created_at, nothing newer exists).
-		expect(byKey["TE-2"].updatedAt).toBe(computed(2));
+		// The migrated completion timestamp takes precedence over creation.
+		expect(byKey["TE-2"].updatedAt).toBe("2026-03-05T00:00:00.000Z");
 		// Board card with NULL: computed (done_at wins).
 		expect(byKey["TE-3"].updatedAt).toBe(computed(3));
 		expect(byKey["TE-3"].updatedAt).toBe("2026-04-02T00:00:00.000Z");
 		// Board card with a stored value: stored.
 		expect(byKey["TE-4"].updatedAt).toBe(stored);
+		expect(byKey["TE-5"].updatedAt).toBe(computed(5));
+		await q(
+			"UPDATE cards SET done_at=NULL WHERE workspace_id=$1 AND key_number=5",
+			[WORKSPACE_ID],
+		);
+		const reopened = await request(app).get(listUrl);
+		expect(
+			reopened.body.find((row: { key: string }) => row.key === "TE-5")
+				.updatedAt,
+		).toBe("2026-04-01T00:00:00.000Z");
 	});
 
 	describe("activity feed", () => {

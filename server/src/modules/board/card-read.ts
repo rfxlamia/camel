@@ -46,7 +46,7 @@ export function selectFullCard(dbExec: DBExecutor) {
 			"c.created_at",
 			"c.started_at",
 			"c.done_at",
-			sql<string | null>`c.due_date::text`.as("due_date"),
+			sql<string | null>`c.end_date::text`.as("due_date"),
 			sql<string | null>`c.start_date::text`.as("start_date"),
 			"c.key_number",
 			"w.name as workspace_name",

@@ -217,9 +217,8 @@ export async function planFromEpic(input: PlanInput): Promise<Plan> {
 					statusId,
 					// The row's last change, never now: the Epic was done back then.
 					doneAt: column.is_done
-						? sql<Date>`COALESCE(done_at, completed_at, updated_at, created_at)`
+						? sql<Date>`COALESCE(done_at, updated_at, created_at)`
 						: null,
-					...(after.slot !== "done" && { completedAt: null }),
 					assigneeId: column.is_signable ? column.signable_assignee_id : null,
 					key: names.key(card),
 				},

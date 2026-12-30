@@ -108,10 +108,7 @@ function listMembers(executor: DBExecutor, workspaceId: number) {
 		.execute();
 }
 
-/** Board cards are due on due_date, Tracker items on end_date (My Work's rule). */
-export const dueDate = sql<
-	string | null
->`(CASE WHEN c.column_id IS NULL THEN c.end_date ELSE c.due_date END)::text`;
+export const dueDate = sql<string | null>`c.end_date::text`;
 
 /**
  * Open, keyed, live Tasks and Subtasks in the workspace. "Open" is My Work's

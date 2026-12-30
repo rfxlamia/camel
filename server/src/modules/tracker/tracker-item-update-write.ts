@@ -70,7 +70,7 @@ function changedFields(
 
 type Bucket = { project_id: number | null; phase_id: number | null };
 
-/** Derived columns: bucket move re-ranks at the end, status drives completed_at. */
+/** Derived columns: bucket move re-ranks at the end, status drives done_at. */
 async function derivedFields(
 	trx: DBExecutor,
 	input: TrackerUpdateWriteInput,
@@ -99,7 +99,7 @@ async function derivedFields(
 			workspaceId,
 			input.statusId,
 		);
-		derived.completed_at = completedAtForTrackerCategory(category);
+		derived.done_at = completedAtForTrackerCategory(category);
 	}
 	return derived;
 }
