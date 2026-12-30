@@ -15,6 +15,7 @@ import type {
 	WorkItem,
 } from "./trackerTypes";
 import { usePlanningFilter } from "./usePlanningFilter";
+import { usePlanningFocus } from "./usePlanningFocus";
 import { usePlanningPeople } from "./usePlanningPeople";
 import type { ProjectEpics } from "./useProjectEpics";
 import type { useProjectSprints } from "./useProjectSprints";
@@ -64,6 +65,7 @@ export function TrackerPlanningPanel({
 	const [fromPanel, setFromPanel] = useState<"create" | "row" | null>(null);
 	const rowRef = useRef<HTMLButtonElement | null>(null);
 	const filterRef = useRef<HTMLButtonElement>(null);
+	const groupsRef = usePlanningFocus(project.sprintsEnabled ?? false);
 	const epicsById = useMemo(
 		() => new Map(projectEpics.epics.map((epic) => [epic.id, epic])),
 		[projectEpics.epics],
@@ -113,7 +115,7 @@ export function TrackerPlanningPanel({
 						setPanel({ kind: "epic", id });
 					}}
 				/>
-				<div className="flex min-w-0 flex-1 flex-col gap-3">
+				<div ref={groupsRef} className="flex min-w-0 flex-1 flex-col gap-3">
 					<EstimatesAsked
 						workspaceId={workspaceId}
 						project={project}
