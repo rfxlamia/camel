@@ -176,7 +176,7 @@ export function createMyWorkRouter(
 	router.get("/", createListHandler(methods, observability));
 	router.get("/:workspaceId/:source/:key", createDetailHandler(methods));
 	router.post(
-		"/:workspaceId/:source/:key/done",
+		["/:workspaceId/:key/done", "/:workspaceId/:source/:key/done"],
 		createMarkDoneHandler(methods),
 	);
 	return router;

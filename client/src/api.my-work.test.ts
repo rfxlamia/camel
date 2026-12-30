@@ -207,7 +207,7 @@ describe("My Work API", () => {
 			.mockResolvedValueOnce(jsonResponse({ item: null }));
 
 		await api.getMyWorkItem(7, "board", "AT-17");
-		await api.markMyWorkDone(7, "board", "AT-17", 4);
+		await api.markMyWorkDone(7, "AT-17", 4);
 
 		expect(fakeFetch).toHaveBeenNthCalledWith(
 			1,
@@ -216,7 +216,7 @@ describe("My Work API", () => {
 		);
 		expect(fakeFetch).toHaveBeenNthCalledWith(
 			2,
-			"/api/my-work/7/board/AT-17/done",
+			"/api/my-work/7/AT-17/done",
 			expect.objectContaining({
 				method: "POST",
 				body: JSON.stringify({ version: 4 }),

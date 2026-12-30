@@ -886,7 +886,7 @@ describe("MyWorkDetailSheet", () => {
 		fireEvent.click(within(detail).getByRole("button", { name: "Mark done" }));
 
 		await waitFor(() =>
-			expect(mockMarkMyWorkDone).toHaveBeenCalledWith(7, "board", "AT-17", 1),
+			expect(mockMarkMyWorkDone).toHaveBeenCalledWith(7, "AT-17", 1),
 		);
 		await waitFor(() => expect(mockListActive).toHaveBeenCalledTimes(2));
 		if (keepsDetail) {
@@ -1009,7 +1009,7 @@ describe("MyWorkDetailSheet", () => {
 
 		fireEvent.click(within(detail).getByRole("button", { name: "Mark done" }));
 		await waitFor(() =>
-			expect(mockMarkMyWorkDone).toHaveBeenCalledWith(7, "board", "AT-17", 1),
+			expect(mockMarkMyWorkDone).toHaveBeenCalledWith(7, "AT-17", 1),
 		);
 		await waitFor(() =>
 			expect(within(detail).getByRole("status").textContent).toMatch(

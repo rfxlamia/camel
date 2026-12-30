@@ -78,12 +78,7 @@ describe("workItemMutations", () => {
 
 		const updated = await markWorkItemDone(12, item);
 
-		expect(api.markMyWorkDone).toHaveBeenCalledWith(
-			12,
-			source,
-			item.key,
-			item.version,
-		);
+		expect(api.markMyWorkDone).toHaveBeenCalledWith(12, item.key, item.version);
 		expect(updated.source).toBe(source);
 		expect(updated.version).toBe(2);
 	});

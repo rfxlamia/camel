@@ -5,7 +5,7 @@ import { workItemRefusal } from "../../lib/work-item-refusal.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
 import { optionalVersion } from "../../validators/schemas.js";
-import { workItemParams } from "./my-work-route-params.js";
+import { doneParams } from "./my-work-route-params.js";
 import {
 	type MyWorkServiceMethods,
 	rawWorkItemParams,
@@ -14,10 +14,10 @@ import {
 
 export function createMarkDoneHandler(methods: MyWorkServiceMethods) {
 	return async (req: Request, res: Response) => {
-		const parsedParams = parseWith(
-			workItemParams,
-			rawWorkItemParams(req.params),
-		);
+		const parsedParams = parseWith(doneParams, {
+			...rawWorkItemParams(req.params),
+			source: req.params.source,
+		});
 		if (!parsedParams.ok) return sendValidationError(res, parsedParams.body);
 		const {
 			workspaceId,
@@ -56,7 +56,7 @@ export function createMarkDoneHandler(methods: MyWorkServiceMethods) {
 			if (result.kind === "unmappable" || result.kind === "invalid_status") {
 				return res.status(409).json({
 					error:
-						sourceValue === "tracker"
+						(result.source ?? sourceValue) === "tracker"
 							? "This status cannot be mapped to the current Tracker statuses."
 							: "No column of this workflow is a Done column.",
 					code: "status_column_unmappable",
@@ -73,7 +73,7 @@ export function createMarkDoneHandler(methods: MyWorkServiceMethods) {
 			const item = await methods.detail({
 				userId: req.user!.id,
 				workspaceId,
-				source: sourceValue,
+				source: result.source,
 				key,
 				keyNumber,
 			});

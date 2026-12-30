@@ -238,6 +238,29 @@ describe("My Work status and ordering boundary", () => {
 		await executor.destroy();
 	});
 
+	it.each([
+		undefined,
+		"tracker",
+	] as const)("runs one list query for source %s", async (source) => {
+		const { executor, queries } = capturedDb();
+		const service = createMyWorkService({
+			executor,
+			listAuthorizedWorkspaces: vi.fn(async () => [ATLAS, ORBIT]),
+		});
+		await service.list({
+			userId: ALICE.id,
+			scope: "all",
+			source,
+			limit: 3,
+			now: NOW,
+		});
+		const listings = queries.filter((entry) => isWorkRowsQuery(entry.sql));
+		expect(listings).toHaveLength(1);
+		expect(listings[0]?.sql.match(/"c"\."column_id" is null/g)).toHaveLength(
+			source ? 2 : 1,
+		);
+		await executor.destroy();
+	});
 	it("RED 7 query: captures workspace/source filters at the DB boundary", async () => {
 		const { executor, queries } = capturedDb();
 		const service = createMyWorkService({

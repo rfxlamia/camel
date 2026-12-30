@@ -22,8 +22,8 @@ export type MyWorkMarkDoneResult =
 	| { kind: "not_found" }
 	| { kind: "busy" }
 	| { kind: "conflict" }
-	| { kind: "unmappable" }
-	| { kind: "invalid_status" }
+	| { kind: "unmappable"; source?: MyWorkSource }
+	| { kind: "invalid_status"; source?: MyWorkSource }
 	| { kind: "wip"; reason?: string }
 	| {
 			kind: "ok";
@@ -148,10 +148,10 @@ function sourceResult(
 	if (result.kind === "not_found") return { kind: "not_found" };
 	if (result.kind === "conflict") return { kind: "conflict" };
 	if (result.kind === "unmappable" || result.kind === "invalid_status") {
-		return { kind: "unmappable" };
+		return { kind: "unmappable", source };
 	}
 	if (result.kind === "wip") return result;
-	if (result.kind !== "ok") return { kind: "invalid_status" };
+	if (result.kind !== "ok") return { kind: "invalid_status", source };
 	if (source === "board" && "moved" in result) {
 		return {
 			kind: "ok",
@@ -201,7 +201,8 @@ async function markSourceDone(
 		{ workspaceId: input.workspaceId, columnId: authorized.item.column_id },
 		await loadDoneTargetInputs(trx, input.workspaceId),
 	);
-	if (!target.available) return { kind: "unmappable" };
+	if (!target.available)
+		return { kind: "unmappable", source: authorized.source };
 	const alreadyDone =
 		authorized.item.column_id === target.columnId &&
 		authorized.item.status_id === target.statusId;

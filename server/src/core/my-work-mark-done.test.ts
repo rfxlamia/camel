@@ -526,7 +526,7 @@ describe("My Work Mark done command", () => {
 			keyNumber: 17,
 		});
 
-		expect(result).toEqual({ kind: "unmappable" });
+		expect(result).toEqual({ kind: "unmappable", source: "board" });
 		expect(boardStatusChange).not.toHaveBeenCalled();
 	});
 
