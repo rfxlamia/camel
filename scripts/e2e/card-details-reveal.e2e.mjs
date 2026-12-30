@@ -227,6 +227,9 @@ test("one Back leaves the Board after a card is deleted under a task drawer (#63
 	const nav = page.getByRole("navigation", { name: "Main" }).first();
 	await nav.getByRole("link", { name: "Team", exact: true }).click();
 	await address("/team");
+	// The address changes before the page does. Until then the link to the page
+	// still on screen replaces the entry, and Team would be gone from the history.
+	await page.getByRole("heading", { level: 1, name: "Team" }).waitFor();
 	await nav.getByRole("link", { name: "Tasks", exact: true }).click();
 	await address("/board");
 	const boardStep = await step();
