@@ -133,6 +133,12 @@ C1 plan (Epic dates, read fields, schema):
 
 - 2026-12-30 Close-out restart: test-gate green on the H1 HEAD (server 2077 passed, client 4471, scripts 192). AC audit round 2 FAIL on AC1.1a only (My Work claim needed a test, not an argument). Test added at 4834d024: an assigned Task is converted to an Epic and given a target date in the past; `summarizeAssignedActiveTasks` goes from 1 to 0, so it never reaches My Work (the test passed without a code change, so no fix was needed).
 
+- 2026-12-30 U1 (user request after the increment-1 handoff: "the place to manage an epic in the drawer is hidden; show an arrow icon on hover in the Epics side panel that opens the drawer"). Plan:
+  1. `PlanningEpicPanel`: each Epic row becomes a wrapper holding the existing filter button plus a sibling icon button (ChevronRight, `aria-label="Open details of <key>"`, no nesting of buttons). The icon is hidden until the row is hovered or has focus inside (`group-hover`, `group-focus-within`) and always visible on coarse pointers; it keeps a 44px target there. New prop `onOpen(id, button)`.
+  2. `TrackerPlanningPanel`: `onOpen` remembers the filter choice like the filter popover does (`filter.remember(id)`), opens `{kind: "epic", id}` and returns focus to that row's icon on close (`fromPanel` becomes `"create" | "row" | null`).
+  3. Tests in TrackerPlanningPanel.test.tsx: the icon button opens the drawer of that Epic without changing the filter, closing returns focus to it; the filter button still toggles the filter.
+  Files: PlanningEpicPanel.tsx, TrackerPlanningPanel.tsx, TrackerPlanningPanel.test.tsx. Outside the frozen ACs (UI affordance asked by the user).
+
 ## Amendments
 
 (none)
