@@ -3,6 +3,8 @@
 // opens the detail panel, and a drag that drops in place leaves the row shut.
 // In that panel, Escape in the Assignees list (#505) or the Report issue chat
 // (#506) closes only that layer and keeps an unsaved title.
+// And #630: after a card is deleted under an open task drawer, one Back leaves
+// the Board, in the browser's own history.
 //
 // Needs a running Camel (client + server) with the seeded demo account able to
 // sign in, as the UI screenshots workflow sets up.
@@ -26,6 +28,9 @@ let context;
 let page;
 let workspaceId;
 let cardId;
+let columnId;
+/** Cards of single tests, deleted at the end if they are still there. */
+const extraCardIds = [];
 
 async function csrfHeaders() {
 	const cookies = await context.cookies(BASE_URL);
@@ -69,7 +74,7 @@ before(async () => {
 
 	const board = await page.request.get(wsApi("/board"));
 	assert.equal(board.status(), 200);
-	const columnId = (await board.json()).columns[0]?.id;
+	columnId = (await board.json()).columns[0]?.id;
 	assert.ok(Number.isInteger(columnId), "the board should have a column");
 
 	const card = await page.request.post(wsApi("/cards"), {
@@ -81,18 +86,19 @@ before(async () => {
 });
 
 after(async () => {
-	if (page && cardId) {
+	if (page) {
 		const headers = await csrfHeaders().catch(() => ({}));
-		await page.request
-			.delete(wsApi(`/cards/${cardId}`), { headers })
-			.catch(() => undefined);
+		for (const id of [cardId, ...extraCardIds].filter(Boolean))
+			await page.request
+				.delete(wsApi(`/cards/${id}`), { headers })
+				.catch(() => undefined);
 	}
 	await browser?.close();
 });
 
-function findCard() {
+function findCard(title = CARD_TITLE) {
 	const openDetails = page.getByRole("button", {
-		name: `Open details for ${CARD_TITLE}`,
+		name: `Open details for ${title}`,
 		exact: true,
 	});
 	const card = page
@@ -197,4 +203,79 @@ test("Escape in the Report issue chat keeps the card panel and its edit (#506)",
 	await page.keyboard.press("Escape");
 	await chat.waitFor({ state: "detached" });
 	await assertPanelKeptThenClosed(opened, edited);
+});
+
+test("one Back leaves the Board after a card is deleted under a task drawer (#630)", async () => {
+	const stamp = Date.now();
+	const [deleted, other] = [`E2E deleted ${stamp}`, `E2E drawer ${stamp}`];
+	for (const title of [deleted, other]) {
+		const res = await page.request.post(wsApi("/cards"), {
+			headers: await csrfHeaders(),
+			data: { columnId, title },
+		});
+		assert.equal(res.status(), 201, `creating "${title}" should succeed`);
+		extraCardIds.push((await res.json()).id);
+	}
+	const items = await page.request.get(wsApi("/work-items"));
+	assert.equal(items.status(), 200);
+	const { key } = (await items.json()).find((i) => i.id === extraCardIds[1]);
+	const address = (path) =>
+		page.waitForURL((url) => url.pathname + url.search === path);
+	const step = () => page.evaluate(() => window.history.state?.idx);
+
+	// No page load here: each one spends CI's shared auth budget.
+	const nav = page.getByRole("navigation", { name: "Main" }).first();
+	await nav.getByRole("link", { name: "Team", exact: true }).click();
+	await address("/team");
+	// The address changes before the page does. Until then the link to the page
+	// still on screen replaces the entry, and Team would be gone from the history.
+	await page.getByRole("heading", { level: 1, name: "Team" }).waitFor();
+	await nav.getByRole("link", { name: "Tasks", exact: true }).click();
+	await address("/board");
+	const boardStep = await step();
+
+	const { card, openDetails, revealed } = findCard(deleted);
+	await card.getByText(deleted, { exact: true }).click();
+	await revealed.waitFor({ state: "attached" });
+	await openDetails.click();
+	const panel = page.getByRole("dialog", { name: `Card details: ${deleted}` });
+	await panel.waitFor();
+	await address(`/board/card/${extraCardIds[0]}`);
+	// The "Open details" button still has the focus, and its card keeps keys to
+	// itself, so the search shortcut needs a click in the panel first.
+	await panel.getByPlaceholder("Card title").click();
+
+	await page.keyboard.press("ControlOrMeta+k");
+	const search = page.getByRole("combobox", { name: /^Search tasks/ });
+	await search.fill(other);
+	await page.getByRole("option", { name: other }).click();
+	const drawer = page.getByRole("dialog", { name: key, exact: true });
+	await drawer.waitFor();
+	await address(`/board/card/${extraCardIds[0]}?task=${key}`);
+
+	const gone = await page.request.delete(wsApi(`/cards/${extraCardIds[0]}`), {
+		headers: await csrfHeaders(),
+	});
+	assert.ok(gone.ok(), "deleting the card should succeed");
+	await address(`/board?task=${key}`);
+	assert.equal(await drawer.count(), 1, "the drawer stays open");
+
+	await drawer.getByRole("button", { name: "Close", exact: true }).click();
+	await drawer.waitFor({ state: "detached" });
+	// `/board` is the address before and after the last step back.
+	await page.waitForFunction(
+		(idx) => window.history.state?.idx === idx,
+		boardStep,
+	);
+	await address("/board");
+	await page.goBack();
+	await address("/team");
+
+	await page.goForward();
+	await address("/board");
+	await page.goForward();
+	await address("/board");
+	await page.goForward();
+	await address(`/board?task=${key}`);
+	await drawer.waitFor();
 });

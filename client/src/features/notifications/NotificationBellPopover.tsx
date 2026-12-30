@@ -8,10 +8,9 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { useNavigate } from "react-router";
 import { buttonSecondaryClass } from "../../shared/atomClasses";
 import { computePopoverPosition } from "../../shared/popoverPlacement";
-import { useTaskLink } from "../../shared/taskLink";
+import { useOpenTask, useTaskLink } from "../../shared/taskLink";
 import { useWorkspace } from "../../shared/WorkspaceContext";
 import InboxDetailPane from "./InboxDetailPane";
 import {
@@ -48,7 +47,7 @@ function BellDialog({
 		markAsRead,
 		markAllAsRead,
 	} = useNotificationsContext();
-	const navigate = useNavigate();
+	const openTask = useOpenTask();
 	const taskLink = useTaskLink();
 	const [filter, setFilter] = useState<InboxFilter>("all");
 	const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -173,7 +172,7 @@ function BellDialog({
 						}}
 						onOpenCard={(cardId) => {
 							onClose();
-							navigate(`/board/card/${cardId}`);
+							openTask(`/board/card/${cardId}`);
 						}}
 						showBack
 					/>

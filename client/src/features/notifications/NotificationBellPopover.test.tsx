@@ -13,6 +13,7 @@ import { api } from "../../api";
 import AppHeader from "../../layout/AppHeader";
 import Toast from "../../shared/Toast";
 import { ToastProvider, useToastState } from "../../shared/ToastContext";
+import { isOverPage } from "../../shared/taskLink";
 import type { AppNotification, CardAttachment } from "../../types";
 import { NotificationsProvider } from "./NotificationsContext";
 
@@ -98,8 +99,12 @@ function mockList(notifications: AppNotification[], unreadCount: number) {
 }
 
 function LocationProbe() {
-	const { pathname, search } = useLocation();
-	return <div data-testid="pathname">{pathname + search}</div>;
+	const { pathname, search, state } = useLocation();
+	return (
+		<div data-testid="pathname" data-over-page={isOverPage(state)}>
+			{pathname + search}
+		</div>
+	);
 }
 
 /** Renders the toast like AppLayout does, and marks when there is none. */
@@ -672,6 +677,19 @@ describe("NotificationBellPopover", () => {
 
 		expect(pathname()).toBe("/board/card/7");
 		expect(dialog()).toBeNull();
+	});
+
+	it.each([
+		["/board", "true"],
+		["/my-work", "false"],
+	])("open.card from %s notes whether the Board is below (#630)", async (from, over) => {
+		mockList([{ ...notification(42), cardId: 7 }], 1);
+		renderHeader(from);
+		const panel = openPanel();
+		fireEvent.click(await row(panel, 42));
+		fireEvent.click(within(panel).getByRole("button", { name: "Buka kartu" }));
+		expect(pathname()).toBe("/board/card/7");
+		expect(screen.getByTestId("pathname").dataset.overPage).toBe(over);
 	});
 
 	it("welcome.board closes the dialog on the way to the board", async () => {

@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { api } from "../../api";
 import { ApiError } from "../../shared/apiRequest";
 import { useShowToast } from "../../shared/ToastContext";
-import { openTaskKey, taskPath } from "../../shared/taskLink";
+import { isOverPage, openTaskKey, taskPath } from "../../shared/taskLink";
 import type { Card } from "../../types";
 import { getMissingCardRedirect } from "./cardPanel";
 
@@ -14,7 +14,8 @@ import { getMissingCardRedirect } from "./cardPanel";
  * staleness, with a toast only if the panel was showing that card. A Subtask
  * never opens here (#476): it goes to the task drawer, also when the Board does
  * not show Subtasks. So does a Task of an archived project (#564). A drawer that
- * is open above the panel stays (#600).
+ * is open above the panel stays (#600). When a card opened on the Board is gone,
+ * its panel goes back there and leaves no second Board in the history (#630).
  */
 export function useRoutedCard({
 	workspaceId,
@@ -34,18 +35,20 @@ export function useRoutedCard({
 	const leaveTo = useCallback(
 		(to: string) => {
 			const { search, hash, state } = locationRef.current;
-			if (openTaskKey(search) === null) navigate(to, { replace: true });
-			else
-				navigate(
-					{ pathname: "/board", search, hash },
-					{ replace: true, state },
-				);
+			if (openTaskKey(search) === null) return navigate(to, { replace: true });
+			return navigate(
+				{ pathname: "/board", search, hash },
+				{ replace: true, state },
+			);
 		},
 		[navigate],
 	);
 	const showToast = useShowToast();
 	const shownIdRef = useRef<number | null>(null);
 	const selfDeleteRef = useRef(false);
+	/** The history entry that was left; a second step back would pass the Board. */
+	const leftRef = useRef<string | null>(null);
+	const entry = location.key;
 	const subtaskKey = found?.parent ? found.key : null;
 	const card = subtaskKey ? null : found;
 	const shown = card !== null;
@@ -59,18 +62,25 @@ export function useRoutedCard({
 	}, [shown, cardId]);
 
 	useEffect(() => {
-		if (subtaskKey) leaveTo(taskPath(subtaskKey));
+		if (subtaskKey) void leaveTo(taskPath(subtaskKey));
 	}, [subtaskKey, leaveTo]);
 
 	useEffect(() => {
 		if (!missing) return;
-		const leave = () => {
+		const leave = async () => {
+			if (leftRef.current === entry) return;
+			leftRef.current = entry;
 			const redirect = getMissingCardRedirect({
 				cardId,
 				boardLoaded: true,
 				cardFound: false,
 			});
-			if (redirect) leaveTo(redirect.to);
+			if (!redirect) return;
+			const { search, state } = locationRef.current;
+			const overBoard = openTaskKey(search) === null && isOverPage(state);
+			// Replaced first, so that Forward does not meet the missing card.
+			await leaveTo(redirect.to);
+			if (overBoard) void navigate(-1);
 		};
 		const wasShown = cardId !== null && shownIdRef.current === cardId;
 		if (
@@ -78,17 +88,17 @@ export function useRoutedCard({
 			workspaceId === null ||
 			(wasShown && selfDeleteRef.current)
 		) {
-			leave();
+			void leave();
 			return;
 		}
-		// `missing` stays true across Board refreshes, so this asks once.
+		// `missing` stays true across Board refreshes, so this asks once per entry.
 		let active = true;
 		api
 			.getCard(workspaceId, cardId)
 			.then((other) => {
 				if (!active || shownRef.current) return;
 				if (!(other.parent || other.projectArchived) || !other.key) {
-					leave();
+					void leave();
 					return;
 				}
 				if (wasShown && other.projectArchived)
@@ -96,18 +106,18 @@ export function useRoutedCard({
 						"This card's project was archived. Unsaved changes were not kept.",
 						"info",
 					);
-				leaveTo(taskPath(other.key));
+				void leaveTo(taskPath(other.key));
 			})
 			.catch((error) => {
 				if (!active || shownRef.current) return;
 				if (wasShown && error instanceof ApiError && error.status === 404)
 					showToast("This card was deleted.", "info");
-				leave();
+				void leave();
 			});
 		return () => {
 			active = false;
 		};
-	}, [missing, cardId, workspaceId, leaveTo, showToast]);
+	}, [missing, cardId, workspaceId, entry, leaveTo, navigate, showToast]);
 
 	/** Marks the coming removal as the member's own; call the result to undo. */
 	const onSelfDelete = useCallback(() => {
