@@ -174,6 +174,8 @@ export interface TrackerSprint {
 	/** When it really started and ended. */
 	startedAt: string | null;
 	endedAt: string | null;
+	/** The zone an ended sprint's days are in; null until it ends. */
+	timeZone: string | null;
 	state: SprintState;
 	/** Running past its planned end, by the workspace's calendar. */
 	overdue: boolean;

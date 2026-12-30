@@ -19,6 +19,8 @@ export type Sprint = {
 	endDate: string | null;
 	startedAt: string | null;
 	endedAt: string | null;
+	/** The zone an ended sprint's days are in, as its burndown reads them. */
+	timeZone: string | null;
 	state: SprintState;
 	/** Running past its end date, by the workspace's calendar. */
 	overdue: boolean;
@@ -56,6 +58,7 @@ const SPRINT_SELECT = [
 	sql<string | null>`to_char(s.end_date, 'YYYY-MM-DD')`.as("end_date"),
 	"s.started_at",
 	"s.ended_at",
+	"s.time_zone",
 	"s.version",
 	// A subquery, because the rows may be locked and an outer join cannot be.
 	sql<boolean>`COALESCE(s.end_date < (now() AT TIME ZONE COALESCE((
@@ -86,6 +89,8 @@ export function serializeSprint(row: SprintRow): Sprint {
 		endDate: row.end_date,
 		startedAt: row.started_at && formatTimestamp(row.started_at),
 		endedAt: row.ended_at && formatTimestamp(row.ended_at),
+		// Sprints that ended before #413 recorded none.
+		timeZone: row.ended_at && (row.time_zone ?? "UTC"),
 		state,
 		overdue: state === "running" && row.past_end,
 		version: row.version,

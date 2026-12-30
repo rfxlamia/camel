@@ -570,6 +570,22 @@ it("keeps early endings visible when trends fail", async () => {
 	expect(await screen.findByText(/Ended early, planned/)).toBeTruthy();
 });
 
+it("shows when a sprint ended in the sprint's zone (#576)", async () => {
+	vi.mocked(api.getSprintTrends).mockResolvedValue(trends);
+	const pilot = makeSprint({
+		id: 2,
+		name: "Pilot",
+		state: "ended",
+		endedAt: "2026-12-24T20:00:00.000Z",
+		timeZone: "Asia/Jakarta",
+	});
+	render(view(1, true, [pilot]));
+	const row = await screen.findByRole("button", { name: /Pilot/ });
+	expect(row.textContent).toContain("Ended 25 Dec 2026");
+	fireEvent.click(row);
+	expect(await screen.findByText("25 Dec 2026, 03:00 GMT+7")).toBeTruthy();
+});
+
 async function showWorkload() {
 	await screen.findByRole("heading", { name: "Team workload" });
 }

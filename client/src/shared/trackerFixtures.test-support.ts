@@ -82,6 +82,7 @@ export function makeSprint(
 		endDate: null,
 		startedAt: null,
 		endedAt: null,
+		timeZone: null,
 		state: "planned",
 		overdue: false,
 		version: 1,

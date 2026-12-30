@@ -495,6 +495,49 @@ test("sprints are planned, run, ended and read back, live for others", async (t)
 		);
 	});
 
+	await t.test("a reader elsewhere sees one end date (#576)", async () => {
+		const path = `/tracker/projects/${project.id}/sprints`;
+		const { sprints } = await call("GET", path, 200);
+		const { endedAt, timeZone } = sprints.find(({ name }) => name === ONE);
+		const dayIn = (zone) =>
+			new Date(endedAt).toLocaleDateString("en-CA", { timeZone: zone });
+		// UTC+14 or UTC-12: one of them always has another day.
+		const reader = ["Pacific/Kiritimati", "Etc/GMT+12"].find(
+			(zone) => dayIn(zone) !== dayIn(timeZone),
+		);
+		// The session signed in already, so this costs no sign-in.
+		const elsewhere = await browser.newContext({
+			viewport: { width: 1280, height: 800 },
+			reducedMotion: "reduce",
+			storageState: await context.storageState(),
+			timezoneId: reader,
+		});
+		try {
+			const session = await elsewhere.newPage();
+			session.setDefaultTimeout(TIMEOUT);
+			await session.goto(`${BASE_URL}/projects/${project.id}?view=planning`);
+			await openSprintHistory(session);
+			const ended = session.getByRole("region", { name: "Ended sprints" });
+			const card = await ended
+				.getByRole("button", { name: new RegExp(`^${ONE}`) })
+				.innerText();
+			const trend = await ended
+				.getByRole("row", { name: new RegExp(`^${ONE}`) })
+				.getByRole("cell")
+				.first()
+				.innerText();
+			// "24 Dec 2026" on the card, "24 Dec" in the trends.
+			const shown = /Ended (\d+ \w{3})/.exec(card)?.[1];
+			assert.equal(shown, /^\d+ \w{3}/.exec(trend)?.[0]);
+			assert.equal(
+				Number.parseInt(shown, 10),
+				Number(dayIn(timeZone).slice(8)),
+			);
+		} finally {
+			await elsewhere.close();
+		}
+	});
+
 	await t.test("editing and deleting finished Tasks keeps both", async () => {
 		await rename(tasks.Login, "Sign-in, reworked");
 		await rename(tasks.Refund, "Refund, reworked");
