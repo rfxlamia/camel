@@ -399,8 +399,9 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 		await insertCard(fx, 2, { columnId: null, updatedAt: null });
 		await insertCard(fx, 3, { updatedAt: null });
 		await insertCard(fx, 4, { updatedAt: stored });
+		await insertCard(fx, 5, { updatedAt: "2026-02-01T00:00:00Z" });
 		await q(
-			"UPDATE cards SET started_at = $2, done_at = $3 WHERE workspace_id = $1 AND key_number IN (3, 4)",
+			"UPDATE cards SET started_at = $2, done_at = $3 WHERE workspace_id = $1 AND key_number IN (3, 4, 5)",
 			[WORKSPACE_ID, "2026-04-01T00:00:00Z", "2026-04-02T00:00:00Z"],
 		);
 
@@ -425,6 +426,16 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 		expect(byKey["TE-3"].updatedAt).toBe("2026-04-02T00:00:00.000Z");
 		// Board card with a stored value: stored.
 		expect(byKey["TE-4"].updatedAt).toBe(stored);
+		expect(byKey["TE-5"].updatedAt).toBe(computed(5));
+		await q(
+			"UPDATE cards SET done_at=NULL WHERE workspace_id=$1 AND key_number=5",
+			[WORKSPACE_ID],
+		);
+		const reopened = await request(app).get(listUrl);
+		expect(
+			reopened.body.find((row: { key: string }) => row.key === "TE-5")
+				.updatedAt,
+		).toBe("2026-04-01T00:00:00.000Z");
 	});
 
 	describe("activity feed", () => {
