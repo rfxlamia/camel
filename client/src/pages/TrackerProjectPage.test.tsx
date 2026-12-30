@@ -2953,6 +2953,49 @@ describe("TrackerProjectPage project icon", () => {
 
 describe("TrackerProjectPage project settings", () => {
 	const managed = manager;
+	it("keeps keyboard focus in the column confirmation during a save and after failure", async () => {
+		const save = deferred<void>();
+		apiMock.getBoard.mockResolvedValue({ columns: [{ projectId: 1 }] });
+		apiMock.getProjectColumnReturn.mockResolvedValue({ token: "t" });
+		apiMock.returnProjectColumns.mockImplementationOnce(async () => {
+			await save.promise;
+			throw new Error("Save failed");
+		});
+		render(<TrackerProjectPage />, ["/projects/1?view=planning"]);
+		const settings = await openSettings();
+		const back = await settings.findByRole("button", {
+			name: "Use workspace columns",
+		});
+		back.focus();
+		fireEvent.click(back);
+		const dialog = await screen.findByRole("dialog", {
+			name: "Use workspace columns?",
+		});
+		const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+		const submit = within(dialog).getByRole("button", {
+			name: "Use workspace columns",
+		});
+		await waitFor(() => expect(submit).toHaveProperty("disabled", false));
+		submit.focus();
+		fireEvent.click(submit);
+		expect(submit).toHaveProperty("disabled", true);
+		for (const shiftKey of [false, true]) {
+			expect(document.activeElement).toBe(cancel);
+			expect(
+				fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey }),
+			).toBe(false);
+		}
+		save.resolve();
+		await waitFor(() => expect(submit).toHaveProperty("disabled", false));
+		fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true });
+		expect(document.activeElement).toBe(submit);
+		apiMock.returnProjectColumns.mockReturnValueOnce(new Promise(() => {}));
+		fireEvent.click(submit);
+		fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+		expect(dialog.isConnected).toBe(false);
+		expect(document.activeElement).toBe(back);
+	});
+
 	it("manages the project columns from Planning and keeps Settings on Escape", async () => {
 		const refresh = vi.fn();
 		mockUseBoard.mockReturnValue({ ...mockUseBoard(), refresh });
