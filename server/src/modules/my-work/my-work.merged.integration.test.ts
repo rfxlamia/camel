@@ -234,6 +234,48 @@ itRun("My Work on the merged table", () => {
 		expect(items.map((i) => i.title)).not.toContain("Bob only");
 	});
 
+	it("shares the canonical payload across My Work, Board and legacy reads", async () => {
+		await pool.query(
+			"UPDATE cards SET end_date='2026-12-30', updated_at='2026-12-20T12:00:00Z' WHERE workspace_id=$1",
+			[WS],
+		);
+		const base = `/api/workspaces/${WS}`;
+		const list = await request(app)
+			.get("/api/my-work?scope=active")
+			.expect(200);
+		for (const [key, id] of [
+			["ME-1", ids.boardId],
+			["ME-2", ids.trackerId],
+		] as const) {
+			const detail = await request(app)
+				.get(`${base}/work-items/${key}`)
+				.expect(200);
+			const legacy = await request(app)
+				.get(`${base}/tracker/items/${key}`)
+				.expect(200);
+			expect(legacy.body).toEqual(detail.body);
+			const { estimate: _estimate, ...core } = detail.body;
+			expect(core).toMatchObject({
+				id,
+				key,
+				updatedAt: "2026-12-20T12:00:00.000Z",
+				endDate: "2026-12-30",
+				dueDate: "2026-12-30",
+				source: id === ids.boardId ? "board" : "tracker",
+			});
+			expect(
+				list.body.items.find((item: Listed) => item.id === id),
+			).toMatchObject(core);
+			const card = await request(app).get(`${base}/cards/${id}`);
+			if (id === ids.boardId) {
+				expect(card.status).toBe(200);
+				expect(card.body).toMatchObject(core);
+			} else {
+				expect(card.status).toBe(404);
+			}
+		}
+	});
+
 	it("loads tracker detail by key from the merged table", async () => {
 		const res = await request(app).get(`/api/my-work/${WS}/tracker/ME-2`);
 		expect(res.status).toBe(200);
@@ -366,6 +408,7 @@ itRun("My Work on the merged table", () => {
 			.patch(`${base}/ME-2`)
 			.send({ title: "Renamed" });
 		expect(title.status).toBe(200);
+		expect(title.body).toMatchObject({ source: "tracker", columnId: null });
 		expect(published()).toContainEqual({
 			type: "tracker.updated",
 			trackerItemId: ids.trackerId,
