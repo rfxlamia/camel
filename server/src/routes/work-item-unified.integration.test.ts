@@ -443,6 +443,28 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("unified work item list", () => {
 		});
 	});
 
+	it("updates a Board card with an encoded fallback key", async () => {
+		await pool.query("UPDATE workspaces SET name='東京' WHERE id=$1", [
+			WORKSPACE_ID,
+		]);
+		const base = `/api/workspaces/${WORKSPACE_ID}`;
+		const { body: card } = await request(app)
+			.post(base + "/cards")
+			.send({ columnId: inboxColumnId, title: "Original" })
+			.expect(201);
+		expect(card.key).toMatch(/^\?-\d+$/);
+		const { body } = await request(app)
+			.patch(base + "/work-items/" + encodeURIComponent(card.key))
+			.send({ version: 1, title: "New" })
+			.expect(200);
+		expect(body).toMatchObject({
+			id: card.id,
+			key: card.key,
+			title: "New",
+			version: 2,
+		});
+	});
+
 	it("edits Board fields by key through the card writer", async () => {
 		const base = `/api/workspaces/${WORKSPACE_ID}`;
 		const { body: card } = await request(app)

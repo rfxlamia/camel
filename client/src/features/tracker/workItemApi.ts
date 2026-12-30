@@ -54,10 +54,13 @@ export function createWorkItemApi(request: ApiRequest) {
 				version?: number;
 			},
 		) =>
-			request<WorkItem>(`/workspaces/${workspaceId}/work-items/${key}`, {
-				method: "PATCH",
-				body: JSON.stringify(patch),
-			}),
+			request<WorkItem>(
+				`/workspaces/${workspaceId}/work-items/${encodeURIComponent(key)}`,
+				{
+					method: "PATCH",
+					body: JSON.stringify(patch),
+				},
+			),
 
 		/** Asks with a preview first; `sendAsking` confirms it (#556). */
 		convertWorkItem: (workspaceId: number, key: string, body: ConvertRequest) =>
